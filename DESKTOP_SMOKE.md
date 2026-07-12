@@ -1,0 +1,41 @@
+# Composer desktop smoke checklist
+
+Run this checklist against both `npm run dev` and the packaged macOS application.
+
+## Security and launch
+
+- [ ] The application opens a single Composer window without a terminal or browser server.
+- [ ] DevTools reports `window.process` and `window.require` as unavailable.
+- [ ] The renderer can access only the typed `window.composer` preload API.
+- [ ] No OpenAI key or arbitrary filesystem path is visible in renderer source or logs.
+
+## Editor parity
+
+- [ ] Playback starts on the first explicit Play action and stops cleanly.
+- [ ] Seeking from the ruler updates the transport and resumes safely when appropriate.
+- [ ] Arrangement horizontal zoom and track-height zoom preserve the pointer anchor.
+- [ ] Timeline, clip lanes, and track headers remain scroll-synchronized.
+- [ ] Piano-roll notes can be created, moved, resized, and deleted.
+- [ ] Undo and redo work from buttons and keyboard shortcuts.
+- [ ] MIDI and audio tracks can be added, renamed, muted, soloed, and removed.
+- [ ] Composer previews can be generated, switched, applied, rejected, and regenerated.
+
+## Native files and recovery
+
+- [ ] MIDI import uses a native picker and creates a playable clip.
+- [ ] MIDI export uses a native save dialog and produces a readable `.mid` file.
+- [ ] Audio import copies the source file into the project's `assets/` directory.
+- [ ] New, Open, Save, and Save As use native desktop workflows.
+- [ ] A saved project reopens with MIDI notes, track settings, and copied audio intact.
+- [ ] Moving the entire project folder does not break relative audio references.
+- [ ] Missing audio assets fail safely without crashing playback.
+- [ ] Malformed or unsupported `project.composer` files show an actionable error.
+- [ ] Closing a dirty project prompts to save, discard, or cancel.
+- [ ] An interrupted session offers the latest autosave for recovery.
+
+## Packaged build
+
+- [ ] `npm run package:mac` produces an unsigned local macOS DMG and ZIP.
+- [ ] The installed packaged app launches without a development server.
+- [ ] Playback and native file dialogs work in the packaged app.
+- [ ] The production Content Security Policy blocks unexpected scripts and connections.

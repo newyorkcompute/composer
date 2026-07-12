@@ -1,0 +1,39 @@
+"use client";
+
+import { useEffect } from "react";
+import { playbackEngine } from "@/lib/audio/playback-engine";
+import {
+  domElementToSpaceTransportNode,
+  shouldHandleSpaceTransportKey,
+} from "@/lib/editor/space-transport-shortcut";
+import { useProjectStore } from "./useProjectStore";
+
+export function useSpaceTransportShortcut(): void {
+  const { project } = useProjectStore();
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        !shouldHandleSpaceTransportKey({
+          key: event.key,
+          repeat: event.repeat,
+          target: domElementToSpaceTransportNode(
+            event.target instanceof Element ? event.target : null,
+          ),
+        })
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      if (playbackEngine.isPlaying()) {
+        playbackEngine.stop();
+      } else {
+        void playbackEngine.play(project, playbackEngine.getCurrentBeat());
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [project]);
+}

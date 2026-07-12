@@ -1,0 +1,85 @@
+import type {
+  ComposerPlan,
+  ComposerRequest,
+} from "../renderer/lib/agent/schema";
+import type { Project } from "../renderer/lib/project";
+
+export const IPC_CHANNELS = {
+  plannerPlan: "planner:plan",
+  projectOpen: "project:open",
+  projectSave: "project:save",
+  projectSaveAs: "project:save-as",
+  projectStartNew: "project:start-new",
+  projectAutosave: "project:autosave",
+  projectRecovery: "project:recovery",
+  projectSetDirty: "project:set-dirty",
+  projectConfirmDiscard: "project:confirm-discard",
+  importMidi: "file:import-midi",
+  importAudio: "file:import-audio",
+  exportMidi: "file:export-midi",
+  menuCommand: "menu:command",
+  projectOpened: "menu:project-opened",
+  requestSaveBeforeClose: "app:request-save-before-close",
+  closeResponse: "app:close-response",
+} as const;
+
+export type MenuCommand = "new" | "open" | "save" | "saveAs";
+
+export interface RecentProject {
+  name: string;
+  filePath: string;
+  openedAt: string;
+}
+
+export interface OpenProjectResult {
+  project: Project;
+}
+
+export interface SaveProjectResult {
+  saved: true;
+}
+
+export interface ImportedMidiFile {
+  name: string;
+  data: Uint8Array;
+}
+
+export interface ImportedAudioFile {
+  name: string;
+  assetPath: string;
+  url: string;
+}
+
+export interface ComposerDesktopApi {
+  version: string;
+  planner: {
+    plan(request: ComposerRequest): Promise<ComposerPlan | null>;
+  };
+  projects: {
+    open(): Promise<OpenProjectResult | null>;
+    save(project: Project): Promise<SaveProjectResult | null>;
+    saveAs(project: Project): Promise<SaveProjectResult | null>;
+    startNew(): Promise<void>;
+    autosave(project: Project): Promise<void>;
+    loadRecovery(): Promise<Project | null>;
+    setDirty(dirty: boolean): Promise<void>;
+    confirmDiscard(): Promise<boolean>;
+  };
+  files: {
+    importMidi(): Promise<ImportedMidiFile | null>;
+    importAudio(): Promise<ImportedAudioFile | null>;
+    exportMidi(suggestedName: string, data: Uint8Array): Promise<boolean>;
+  };
+  app: {
+    onMenuCommand(listener: (command: MenuCommand) => void): () => void;
+    onProjectOpened(listener: (result: OpenProjectResult) => void): () => void;
+    onSaveBeforeClose(listener: () => void): () => void;
+    respondToClose(saved: boolean): Promise<void>;
+  };
+}
+
+declare global {
+  interface Window {
+    composer: ComposerDesktopApi;
+  }
+}

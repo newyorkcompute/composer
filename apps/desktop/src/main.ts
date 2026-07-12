@@ -1,0 +1,408 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  Menu,
+  protocol,
+  type IpcMainInvokeEvent,
+} from "electron";
+import started from "electron-squirrel-startup";
+
+import { appMetadata } from "./app-metadata";
+import { PlannerNotConfiguredError, planComposerIntent } from "./main/planner";
+import { ProjectService } from "./main/project-service";
+import { composerRequestSchema } from "./renderer/lib/agent/schema";
+import { projectSchema } from "./shared/project-file";
+import { IPC_CHANNELS, type MenuCommand } from "./shared/ipc";
+
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: "composer-asset",
+    privileges: {
+      standard: true,
+      secure: true,
+      supportFetchAPI: true,
+      corsEnabled: true,
+      stream: true,
+    },
+  },
+]);
+
+if (started) {
+  app.quit();
+}
+
+let mainWindow: BrowserWindow | null = null;
+let projectService: ProjectService | null = null;
+let projectDirty = false;
+let forceClose = false;
+
+function loadDevelopmentEnvironment(): void {
+  if (app.isPackaged) return;
+  const envPath = path.resolve(app.getAppPath(), "../../.env");
+  if (!existsSync(envPath)) return;
+
+  for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
+    const match = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (!match || process.env[match[1]]) continue;
+    const value = match[2].replace(/^(['"])(.*)\1$/, "$2");
+    process.env[match[1]] = value;
+  }
+}
+
+function trustedWindow(event: IpcMainInvokeEvent): BrowserWindow {
+  if (!mainWindow || event.sender !== mainWindow.webContents) {
+    throw new Error("Rejected IPC from an untrusted renderer.");
+  }
+  return mainWindow;
+}
+
+function sendMenuCommand(command: MenuCommand): void {
+  mainWindow?.webContents.send(IPC_CHANNELS.menuCommand, command);
+}
+
+async function rebuildApplicationMenu(): Promise<void> {
+  const recent = (await projectService?.recent()) ?? [];
+  const template: Electron.MenuItemConstructorOptions[] = [
+    ...(process.platform === "darwin"
+      ? [
+          {
+            label: app.name,
+            submenu: [
+              { role: "about" as const },
+              { type: "separator" as const },
+              { role: "hide" as const },
+              { role: "hideOthers" as const },
+              { role: "unhide" as const },
+              { type: "separator" as const },
+              { role: "quit" as const },
+            ],
+          },
+        ]
+      : []),
+    {
+      label: "File",
+      submenu: [
+        {
+          label: "New Project",
+          accelerator: "CmdOrCtrl+N",
+          click: () => sendMenuCommand("new"),
+        },
+        {
+          label: "Open…",
+          accelerator: "CmdOrCtrl+O",
+          click: () => sendMenuCommand("open"),
+        },
+        {
+          label: "Open Recent",
+          submenu:
+            recent.length > 0
+              ? recent.map((item) => ({
+                  label: item.name,
+                  click: async () => {
+                    if (!mainWindow || !projectService) return;
+                    if (
+                      projectDirty &&
+                      !(await projectService.confirmDiscard(mainWindow))
+                    ) {
+                      return;
+                    }
+                    try {
+                      const opened = await projectService.openPath(item.filePath);
+                      projectDirty = false;
+                      mainWindow.webContents.send(
+                        IPC_CHANNELS.projectOpened,
+                        opened,
+                      );
+                      await rebuildApplicationMenu();
+                    } catch (error) {
+                      await dialogError(
+                        "Could not open project",
+                        error instanceof Error ? error.message : "Unknown error",
+                      );
+                    }
+                  },
+                }))
+              : [{ label: "No Recent Projects", enabled: false }],
+        },
+        { type: "separator" },
+        {
+          label: "Save",
+          accelerator: "CmdOrCtrl+S",
+          click: () => sendMenuCommand("save"),
+        },
+        {
+          label: "Save As…",
+          accelerator: "CmdOrCtrl+Shift+S",
+          click: () => sendMenuCommand("saveAs"),
+        },
+        ...(process.platform === "darwin"
+          ? []
+          : [
+              { type: "separator" as const },
+              { role: "quit" as const },
+            ]),
+      ],
+    },
+    {
+      label: "Edit",
+      submenu: [
+        { role: "undo" },
+        { role: "redo" },
+        { type: "separator" },
+        { role: "cut" },
+        { role: "copy" },
+        { role: "paste" },
+        { role: "selectAll" },
+      ],
+    },
+    {
+      label: "View",
+      submenu: [
+        { role: "reload" },
+        { role: "toggleDevTools" },
+        { type: "separator" },
+        { role: "resetZoom" },
+        { role: "zoomIn" },
+        { role: "zoomOut" },
+        { type: "separator" },
+        { role: "togglefullscreen" },
+      ],
+    },
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+async function dialogError(title: string, detail: string): Promise<void> {
+  if (!mainWindow) return;
+  const { dialog } = await import("electron");
+  await dialog.showMessageBox(mainWindow, {
+    type: "error",
+    title,
+    message: title,
+    detail,
+  });
+}
+
+function registerIpcHandlers(service: ProjectService): void {
+  ipcMain.handle(IPC_CHANNELS.plannerPlan, async (event, input: unknown) => {
+    trustedWindow(event);
+    const request = composerRequestSchema.parse(input);
+    if (app.isPackaged) {
+      return null;
+    }
+    try {
+      return await planComposerIntent(request.prompt, request.context);
+    } catch (error) {
+      if (!(error instanceof PlannerNotConfiguredError)) {
+        console.error(
+          "Composer planner failed:",
+          error instanceof Error ? error.message : error,
+        );
+      }
+      return null;
+    }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.projectOpen, async (event) => {
+    try {
+      const result = await service.open(trustedWindow(event));
+      if (result) {
+        projectDirty = false;
+        await rebuildApplicationMenu();
+      }
+      return result;
+    } catch (error) {
+      await dialogError(
+        "Could not open project",
+        error instanceof Error ? error.message : "The project is invalid.",
+      );
+      return null;
+    }
+  });
+  ipcMain.handle(IPC_CHANNELS.projectSave, async (event, input: unknown) => {
+    const project = projectSchema.parse(input);
+    const result = await service.save(trustedWindow(event), project);
+    if (result) {
+      projectDirty = false;
+      await rebuildApplicationMenu();
+    }
+    return result;
+  });
+  ipcMain.handle(IPC_CHANNELS.projectSaveAs, async (event, input: unknown) => {
+    const project = projectSchema.parse(input);
+    const result = await service.saveAs(trustedWindow(event), project);
+    if (result) {
+      projectDirty = false;
+      await rebuildApplicationMenu();
+    }
+    return result;
+  });
+  ipcMain.handle(IPC_CHANNELS.projectStartNew, async (event) => {
+    trustedWindow(event);
+    await service.startNew();
+    projectDirty = false;
+  });
+  ipcMain.handle(IPC_CHANNELS.projectAutosave, async (event, input: unknown) => {
+    trustedWindow(event);
+    await service.autosave(projectSchema.parse(input));
+  });
+  ipcMain.handle(IPC_CHANNELS.projectRecovery, async (event) => {
+    return service.loadRecovery(trustedWindow(event));
+  });
+  ipcMain.handle(IPC_CHANNELS.projectSetDirty, (event, dirty: unknown) => {
+    trustedWindow(event);
+    if (typeof dirty !== "boolean") throw new Error("Invalid dirty state.");
+    projectDirty = dirty;
+  });
+  ipcMain.handle(IPC_CHANNELS.projectConfirmDiscard, (event) => {
+    return service.confirmDiscard(trustedWindow(event));
+  });
+  ipcMain.handle(IPC_CHANNELS.importMidi, (event) => {
+    return service.importMidi(trustedWindow(event));
+  });
+  ipcMain.handle(IPC_CHANNELS.importAudio, (event) => {
+    return service.importAudio(trustedWindow(event));
+  });
+  ipcMain.handle(
+    IPC_CHANNELS.exportMidi,
+    (event, suggestedName: unknown, data: unknown) => {
+      const window = trustedWindow(event);
+      if (
+        typeof suggestedName !== "string" ||
+        suggestedName.length < 1 ||
+        suggestedName.length > 240 ||
+        !(data instanceof Uint8Array)
+      ) {
+        throw new Error("Invalid MIDI export request.");
+      }
+      return service.exportMidi(window, suggestedName, data);
+    },
+  );
+  ipcMain.handle(IPC_CHANNELS.closeResponse, (event, saved: unknown) => {
+    trustedWindow(event);
+    if (saved === true && mainWindow) {
+      projectDirty = false;
+      forceClose = true;
+      mainWindow.close();
+    }
+  });
+}
+
+const createWindow = () => {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    minWidth: 960,
+    minHeight: 600,
+    title: appMetadata.productName,
+    show: false,
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+    },
+  });
+
+  mainWindow.once("ready-to-show", () => {
+    mainWindow?.show();
+  });
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+  mainWindow.webContents.on("will-navigate", (event, url) => {
+    const allowedUrl =
+      MAIN_WINDOW_VITE_DEV_SERVER_URL ??
+      pathToFileURL(
+        path.join(
+          __dirname,
+          `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`,
+        ),
+      ).toString();
+    if (url !== allowedUrl) event.preventDefault();
+  });
+
+  if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
+    mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
+  } else {
+    mainWindow.loadFile(
+      path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`),
+    );
+  }
+
+  if (!app.isPackaged) {
+    mainWindow.webContents.openDevTools({ mode: "detach" });
+  }
+
+  mainWindow.webContents.once("did-finish-load", () => {
+    if (process.env.COMPOSER_DESKTOP_SMOKE !== "1" || !mainWindow) return;
+    void mainWindow.webContents
+      .executeJavaScript(
+        `typeof process === "undefined" &&
+         typeof require === "undefined" &&
+         typeof window.composer?.planner?.plan === "function" &&
+         typeof window.composer?.files?.importAudio === "function" &&
+         !("ipcRenderer" in window.composer)`,
+      )
+      .then((secureBoundary: unknown) => {
+        if (secureBoundary !== true) {
+          console.error("COMPOSER_DESKTOP_SMOKE_SECURITY_FAILED");
+          forceClose = true;
+          app.exit(1);
+          return;
+        }
+        console.log("COMPOSER_DESKTOP_SMOKE_OK");
+        forceClose = true;
+        app.quit();
+      });
+  });
+
+  mainWindow.on("close", (event) => {
+    if (forceClose || !projectDirty || !mainWindow || !projectService) return;
+    event.preventDefault();
+    void projectService
+      .promptClose(mainWindow)
+      .then((choice) => {
+        if (choice === "discard" && mainWindow) {
+          forceClose = true;
+          mainWindow.close();
+        } else if (choice === "save" && mainWindow) {
+          mainWindow.webContents.send(IPC_CHANNELS.requestSaveBeforeClose);
+        }
+      });
+  });
+
+  mainWindow.on("closed", () => {
+    mainWindow = null;
+    forceClose = false;
+  });
+};
+
+app.setName(appMetadata.productName);
+
+app.whenReady().then(async () => {
+  loadDevelopmentEnvironment();
+  projectService = new ProjectService(app.getPath("userData"));
+  await projectService.initialize();
+  protocol.handle("composer-asset", (request) =>
+    projectService!.getAssetResponse(request.url),
+  );
+  registerIpcHandlers(projectService);
+  createWindow();
+  await rebuildApplicationMenu();
+
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) {
+      void projectService?.startNew().then(() => createWindow());
+    }
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") {
+    app.quit();
+  }
+});

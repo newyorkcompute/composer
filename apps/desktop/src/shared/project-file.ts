@@ -1,0 +1,177 @@
+import { z } from "zod";
+import type { Project } from "@/lib/project/types";
+import { NOTE_NAMES } from "@/lib/project/types";
+
+export const PROJECT_FILE_FORMAT_VERSION = 1 as const;
+
+const SCALE_NAMES = [
+  "major",
+  "naturalMinor",
+  "dorian",
+  "mixolydian",
+  "phrygian",
+  "lydian",
+  "locrian",
+  "harmonicMinor",
+  "melodicMinor",
+] as const;
+
+const idSchema = z.string().trim().min(1).max(128);
+const nameSchema = z.string().trim().min(1).max(200);
+const beatSchema = z.number().finite().min(0).max(1_000_000);
+const barSchema = z.number().int().min(0).max(100_000);
+
+const URL_SCHEME_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
+const SAFE_ASSET_PATH_PATTERN = /^assets\/[a-zA-Z0-9][a-zA-Z0-9._/-]*$/;
+
+export const audioAssetPathSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(512)
+  .refine((path) => !URL_SCHEME_PATTERN.test(path), {
+    message: "asset path must not contain a URL scheme",
+  })
+  .refine((path) => !/^[a-zA-Z]:/.test(path), {
+    message: "asset path must not be an absolute path",
+  })
+  .refine((path) => !path.startsWith("/") && !path.startsWith("\\"), {
+    message: "asset path must be project-relative",
+  })
+  .refine((path) => !path.includes("\\"), {
+    message: "asset path must use forward slashes",
+  })
+  .refine((path) => !path.includes(".."), {
+    message: "asset path must not contain traversal segments",
+  })
+  .refine((path) => path.startsWith("assets/"), {
+    message: "asset path must be under assets/",
+  })
+  .refine((path) => SAFE_ASSET_PATH_PATTERN.test(path), {
+    message: "asset path contains invalid characters",
+  });
+
+export const timeSignatureSchema = z.object({
+  beatsPerBar: z.number().int().min(1).max(32),
+  beatUnit: z.number().int().min(1).max(32),
+});
+
+export const barRangeSchema = z
+  .object({
+    startBar: barSchema,
+    endBar: barSchema,
+  })
+  .refine((range) => range.endBar > range.startBar, {
+    message: "endBar must be greater than startBar",
+  });
+
+export const selectionSchema = z.object({
+  trackIds: z.array(idSchema).max(256),
+  clipIds: z.array(idSchema).max(1024),
+  noteIds: z.array(idSchema).max(4096),
+  barRange: barRangeSchema.nullable(),
+});
+
+export const sectionSchema = z
+  .object({
+    id: idSchema,
+    name: nameSchema,
+    startBar: barSchema,
+    endBar: barSchema,
+    color: z
+      .string()
+      .regex(/^#[0-9A-Fa-f]{6}$/)
+      .optional(),
+  })
+  .refine((section) => section.endBar > section.startBar, {
+    message: "section endBar must be greater than startBar",
+  });
+
+export const midiNoteSchema = z.object({
+  id: idSchema,
+  pitch: z.number().int().min(0).max(127),
+  startBeat: beatSchema,
+  durationBeats: beatSchema.min(0.001),
+  velocity: z.number().int().min(1).max(127),
+});
+
+export const midiClipSchema = z.object({
+  id: idSchema,
+  trackId: idSchema,
+  name: nameSchema,
+  startBeat: beatSchema,
+  durationBeats: beatSchema.min(0.001),
+  notes: z.array(midiNoteSchema).max(10_000),
+  locked: z.boolean(),
+});
+
+export const audioClipSchema = z.object({
+  id: idSchema,
+  trackId: idSchema,
+  name: nameSchema,
+  startBeat: beatSchema,
+  durationBeats: beatSchema.min(0.001),
+  assetPath: audioAssetPathSchema,
+  locked: z.boolean(),
+});
+
+const trackBaseSchema = z.object({
+  id: idSchema,
+  name: nameSchema,
+  mute: z.boolean(),
+  solo: z.boolean(),
+  volume: z.number().finite().min(0).max(2),
+  locked: z.boolean(),
+});
+
+export const midiTrackSchema = trackBaseSchema.extend({
+  kind: z.literal("midi"),
+  clips: z.array(midiClipSchema).max(1024),
+});
+
+export const audioTrackSchema = trackBaseSchema.extend({
+  kind: z.literal("audio"),
+  clips: z.array(audioClipSchema).max(1024),
+});
+
+export const trackSchema = z.discriminatedUnion("kind", [
+  midiTrackSchema,
+  audioTrackSchema,
+]);
+
+export const projectSchema = z.object({
+  id: idSchema,
+  name: nameSchema,
+  tempo: z.number().finite().min(20).max(300),
+  key: z.enum(NOTE_NAMES),
+  scale: z.enum(SCALE_NAMES),
+  timeSignature: timeSignatureSchema,
+  lengthBars: z.number().int().min(1).max(10_000),
+  tracks: z.array(trackSchema).max(256),
+  sections: z.array(sectionSchema).max(256),
+  selection: selectionSchema,
+});
+
+export const projectFileDocumentSchema = z.object({
+  formatVersion: z.literal(PROJECT_FILE_FORMAT_VERSION),
+  project: projectSchema,
+});
+
+export type ProjectFileDocument = z.infer<typeof projectFileDocumentSchema>;
+
+export function safeParseProjectFile(body: unknown) {
+  return projectFileDocumentSchema.safeParse(body);
+}
+
+export function parseProjectFile(body: unknown): ProjectFileDocument {
+  return projectFileDocumentSchema.parse(body);
+}
+
+export function createProjectFile(project: Project): ProjectFileDocument {
+  return projectFileDocumentSchema.parse({
+    formatVersion: PROJECT_FILE_FORMAT_VERSION,
+    project,
+  });
+}
+
+export const createProjectFileDocument = createProjectFile;

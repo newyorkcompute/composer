@@ -1,0 +1,171 @@
+import { describe, expect, it } from "vitest";
+import { DEMO_PROJECT } from "@/lib/project/demo";
+import type { Project } from "@/lib/project/types";
+import {
+  createProjectFileDocument,
+  safeParseProjectFile,
+  PROJECT_FILE_FORMAT_VERSION,
+} from "./project-file";
+
+const DEMO_WITH_AUDIO: Project = {
+  ...DEMO_PROJECT,
+  tracks: [
+    ...DEMO_PROJECT.tracks,
+    {
+      id: "trk-vox",
+      name: "Vocals",
+      kind: "audio",
+      mute: false,
+      solo: false,
+      volume: 0.75,
+      locked: false,
+      clips: [
+        {
+          id: "clip-vox-hook",
+          trackId: "trk-vox",
+          name: "Hook Vocal",
+          startBeat: 32,
+          durationBeats: 16,
+          assetPath: "assets/vocals/hook.wav",
+          locked: false,
+        },
+      ],
+    },
+  ],
+};
+
+const FIRST_DEMO_MIDI_TRACK = DEMO_PROJECT.tracks.find(
+  (track) => track.kind === "midi",
+);
+if (!FIRST_DEMO_MIDI_TRACK) {
+  throw new Error("Demo project must contain a MIDI track.");
+}
+
+describe("project file document schema", () => {
+  it("accepts a valid demo project document", () => {
+    const document = createProjectFileDocument(DEMO_WITH_AUDIO);
+    const parsed = safeParseProjectFile(document);
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      expect(parsed.data.project.name).toBe("Neon Pulse");
+      expect(parsed.data.project.tracks.some((track) => track.kind === "audio")).toBe(
+        true,
+      );
+    }
+  });
+
+  it("rejects unsafe audio asset paths", () => {
+    const unsafePaths = [
+      "/assets/vocals/hook.wav",
+      "assets/../secret.wav",
+      "http://evil.example/hook.wav",
+      "file:///tmp/hook.wav",
+      "C:/assets/hook.wav",
+      "assets\\vocals\\hook.wav",
+      "vocals/hook.wav",
+    ];
+
+    for (const assetPath of unsafePaths) {
+      const document = {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: {
+          ...DEMO_WITH_AUDIO,
+          tracks: [
+            {
+              id: "trk-vox",
+              name: "Vocals",
+              kind: "audio" as const,
+              mute: false,
+              solo: false,
+              volume: 0.75,
+              locked: false,
+              clips: [
+                {
+                  id: "clip-vox-hook",
+                  trackId: "trk-vox",
+                  name: "Hook Vocal",
+                  startBeat: 32,
+                  durationBeats: 16,
+                  assetPath,
+                  locked: false,
+                },
+              ],
+            },
+          ],
+        },
+      };
+
+      expect(safeParseProjectFile(document).success, `expected rejection for ${assetPath}`).toBe(
+        false,
+      );
+    }
+  });
+
+  it("rejects malformed numeric fields", () => {
+    const invalidDocuments = [
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: { ...DEMO_PROJECT, tempo: Number.NaN },
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: { ...DEMO_PROJECT, tempo: Number.POSITIVE_INFINITY },
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: {
+          ...DEMO_PROJECT,
+          tracks: [
+            {
+              ...FIRST_DEMO_MIDI_TRACK,
+              clips: [
+                {
+                  ...FIRST_DEMO_MIDI_TRACK.clips[0],
+                  notes: [
+                    {
+                      ...FIRST_DEMO_MIDI_TRACK.clips[0].notes[0],
+                      pitch: 128,
+                    },
+                  ],
+                },
+              ],
+            },
+            ...DEMO_PROJECT.tracks.slice(1),
+          ],
+        },
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: {
+          ...DEMO_PROJECT,
+          selection: {
+            ...DEMO_PROJECT.selection,
+            barRange: { startBar: 8, endBar: 8 },
+          },
+        },
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: {
+          ...DEMO_PROJECT,
+          timeSignature: { beatsPerBar: 0, beatUnit: 4 },
+        },
+      },
+    ];
+
+    for (const document of invalidDocuments) {
+      expect(safeParseProjectFile(document).success).toBe(false);
+    }
+  });
+
+  it("rejects unsupported format versions", () => {
+    const parsed = safeParseProjectFile({
+      formatVersion: 2,
+      project: DEMO_PROJECT,
+    });
+
+    expect(parsed.success).toBe(false);
+  });
+});

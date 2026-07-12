@@ -1,0 +1,499 @@
+"use client";
+
+import {
+  useRef,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useState,
+} from "react";
+import { Plus, Upload, FileAudio } from "lucide-react";
+import { TransportBar } from "./TransportBar";
+import { SectionLane } from "./SectionLane";
+import { TimelineRuler } from "./TimelineRuler";
+import { TrackList } from "./TrackList";
+import { ClipLane } from "./ClipLane";
+import { PianoRoll } from "./PianoRoll";
+import { ComposerPanel } from "./ComposerPanel";
+import { ZoomControls } from "./ZoomControls";
+import { TRACK_HEADER_WIDTH } from "./constants";
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  ArrangementZoomProvider,
+  useArrangementZoom,
+} from "@/hooks/useArrangementZoom";
+import { useProjectStore } from "@/hooks/useProjectStore";
+import { useEditorHistoryShortcuts } from "@/hooks/useEditorHistoryShortcuts";
+import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
+import {
+  applyShiftWheelHorizontalScroll,
+  barToPx,
+  clampPixelsPerBeat,
+  clampTrackRowHeight,
+  computeHorizontalZoomScroll,
+  computeVerticalZoomScroll,
+  wheelZoomFactor,
+} from "@/lib/editor/zoom";
+import { createCoalescedHorizontalWheelZoom } from "@/lib/editor/wheel-zoom-coalescer";
+import {
+  COMPOSER_LAYOUT_BREAKPOINT,
+  COMPOSER_PANEL_DEFAULT_WIDTH,
+  PIANO_ROLL_DEFAULT_HEIGHT,
+  clampToBounds,
+  composerPanelDesktopBounds,
+  composerPanelMobileBounds,
+  pianoRollBounds,
+} from "@/lib/editor/panel-resize";
+import {
+  createClipId,
+  createEmptyAudioTrack,
+  createEmptyMidiTrack,
+  barsToBeats,
+} from "@/lib/project";
+import { importMidiToClip, MidiImportError } from "@/lib/midi/io";
+import { createArrangementScrollSync } from "@/lib/editor/arrangement-scroll-sync";
+
+function EditorAppInner() {
+  const { project, store, dispatch } = useProjectStore();
+  useSpaceTransportShortcut();
+  useEditorHistoryShortcuts();
+  const {
+    pixelsPerBeat,
+    trackRowHeight,
+    setPixelsPerBeat,
+    setTrackRowHeight,
+  } = useArrangementZoom();
+  const [importError, setImportError] = useState<string | null>(null);
+  const [composerOpen, setComposerOpen] = useState(true);
+  const [pianoRollPanelHeight, setPianoRollPanelHeight] = useState(
+    PIANO_ROLL_DEFAULT_HEIGHT,
+  );
+  const [composerPanelWidth, setComposerPanelWidth] = useState(
+    COMPOSER_PANEL_DEFAULT_WIDTH,
+  );
+  const [composerPanelMobileHeight, setComposerPanelMobileHeight] = useState(280);
+  const [viewport, setViewport] = useState({ width: 1280, height: 800 });
+  const timelineScrollRef = useRef<HTMLDivElement>(null);
+  const clipScrollRef = useRef<HTMLDivElement>(null);
+  const trackScrollRef = useRef<HTMLDivElement>(null);
+  const scrollSyncRef = useRef(
+    createArrangementScrollSync(() => ({
+      clip: clipScrollRef.current,
+      timeline: timelineScrollRef.current,
+      track: trackScrollRef.current,
+    })),
+  );
+  const didSetInitialScroll = useRef(false);
+  const pendingZoomScroll = useRef<{
+    scrollLeft?: number;
+    scrollTop?: number;
+  } | null>(null);
+  const prevZoom = useRef({ pixelsPerBeat, trackRowHeight });
+  const pixelsPerBeatRef = useRef(pixelsPerBeat);
+  const setPixelsPerBeatRef = useRef(setPixelsPerBeat);
+  const horizontalWheelZoomRef = useRef<ReturnType<
+    typeof createCoalescedHorizontalWheelZoom
+  > | null>(null);
+
+  pixelsPerBeatRef.current = pixelsPerBeat;
+  setPixelsPerBeatRef.current = setPixelsPerBeat;
+
+  if (!horizontalWheelZoomRef.current) {
+    horizontalWheelZoomRef.current = createCoalescedHorizontalWheelZoom({
+      getPixelsPerBeat: () => pixelsPerBeatRef.current,
+      setPixelsPerBeat: (value) => setPixelsPerBeatRef.current(value),
+      applyWheelDelta: (current, delta) =>
+        clampPixelsPerBeat(current * wheelZoomFactor(delta)),
+      pendingZoomScroll,
+    });
+  }
+
+  useEffect(() => {
+    const updateViewport = () => {
+      setViewport({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
+    };
+
+    updateViewport();
+    window.addEventListener("resize", updateViewport);
+    return () => window.removeEventListener("resize", updateViewport);
+  }, []);
+
+  const pianoRollSizeBounds = pianoRollBounds(viewport.height);
+  const composerDesktopBounds = composerPanelDesktopBounds(viewport.width);
+  const composerMobileBounds = composerPanelMobileBounds(viewport.height);
+
+  const pianoRollHeight = clampToBounds(pianoRollPanelHeight, pianoRollSizeBounds);
+  const composerWidth = clampToBounds(composerPanelWidth, composerDesktopBounds);
+  const composerMobileHeight = clampToBounds(
+    composerPanelMobileHeight,
+    composerMobileBounds,
+  );
+
+  const shellStyle = {
+    "--composer-panel-width": `${composerWidth}px`,
+    "--composer-panel-mobile-height": `${composerMobileHeight}px`,
+    "--piano-roll-height": `${pianoRollHeight}px`,
+  } as React.CSSProperties;
+
+  useEffect(() => () => scrollSyncRef.current.cancel(), []);
+
+  useEffect(() => {
+    horizontalWheelZoomRef.current?.syncPixelsPerBeat(pixelsPerBeat);
+  }, [pixelsPerBeat]);
+
+  useEffect(
+    () => () => horizontalWheelZoomRef.current?.dispose(),
+    [],
+  );
+
+  useEffect(() => {
+    if (didSetInitialScroll.current) return;
+    const startBar = project.selection.barRange?.startBar;
+    if (startBar === undefined) return;
+
+    const left = Math.max(
+      0,
+      barToPx(startBar - 1, project.timeSignature.beatsPerBar, pixelsPerBeat),
+    );
+    if (timelineScrollRef.current) timelineScrollRef.current.scrollLeft = left;
+    if (clipScrollRef.current) clipScrollRef.current.scrollLeft = left;
+    didSetInitialScroll.current = true;
+  }, [project.selection.barRange, project.timeSignature.beatsPerBar, pixelsPerBeat]);
+
+  useLayoutEffect(() => {
+    const clipEl = clipScrollRef.current;
+    if (!clipEl) {
+      prevZoom.current = { pixelsPerBeat, trackRowHeight };
+      return;
+    }
+
+    const prev = prevZoom.current;
+    const pending = pendingZoomScroll.current;
+    let scrollLeft = clipEl.scrollLeft;
+    let scrollTop = clipEl.scrollTop;
+
+    if (prev.pixelsPerBeat !== pixelsPerBeat) {
+      scrollLeft =
+        pending?.scrollLeft ??
+        computeHorizontalZoomScroll(
+          clipEl.scrollLeft,
+          clipEl.clientWidth / 2,
+          prev.pixelsPerBeat,
+          pixelsPerBeat,
+        );
+    }
+
+    if (prev.trackRowHeight !== trackRowHeight) {
+      scrollTop =
+        pending?.scrollTop ??
+        computeVerticalZoomScroll(
+          clipEl.scrollTop,
+          clipEl.clientHeight / 2,
+          prev.trackRowHeight,
+          trackRowHeight,
+        );
+    }
+
+    clipEl.scrollLeft = scrollLeft;
+    clipEl.scrollTop = scrollTop;
+    scrollSyncRef.current.applyFollowersFromClip(scrollLeft, scrollTop);
+    pendingZoomScroll.current = null;
+    prevZoom.current = { pixelsPerBeat, trackRowHeight };
+  }, [pixelsPerBeat, trackRowHeight]);
+
+  useEffect(() => {
+    const clipEl = clipScrollRef.current;
+    const timelineEl = timelineScrollRef.current;
+    if (!clipEl || !timelineEl) return;
+
+    const onClipWheel = (e: WheelEvent) => {
+      if (e.metaKey || e.ctrlKey) {
+        horizontalWheelZoomRef.current?.handleWheel(e, clipEl);
+        return;
+      }
+
+      if (e.altKey) {
+        const delta = e.deltaY || e.deltaX;
+        if (delta === 0) return;
+
+        e.preventDefault();
+        const factor = delta > 0 ? 0.92 : 1.08;
+        const newTrackRowHeight = clampTrackRowHeight(trackRowHeight * factor);
+        if (newTrackRowHeight === trackRowHeight) return;
+
+        const rect = clipEl.getBoundingClientRect();
+        pendingZoomScroll.current = {
+          ...pendingZoomScroll.current,
+          scrollTop: computeVerticalZoomScroll(
+            clipEl.scrollTop,
+            e.clientY - rect.top,
+            trackRowHeight,
+            newTrackRowHeight,
+          ),
+        };
+        setTrackRowHeight(newTrackRowHeight);
+        return;
+      }
+
+      applyShiftWheelHorizontalScroll(clipEl, e);
+    };
+
+    const onTimelineWheel = (e: WheelEvent) => {
+      if (e.metaKey || e.ctrlKey) {
+        horizontalWheelZoomRef.current?.handleWheel(e, timelineEl);
+        return;
+      }
+      applyShiftWheelHorizontalScroll(timelineEl, e);
+    };
+
+    clipEl.addEventListener("wheel", onClipWheel, { passive: false });
+    timelineEl.addEventListener("wheel", onTimelineWheel, { passive: false });
+    return () => {
+      clipEl.removeEventListener("wheel", onClipWheel);
+      timelineEl.removeEventListener("wheel", onTimelineWheel);
+    };
+  }, [trackRowHeight, setTrackRowHeight]);
+
+  const handleClipScroll = useCallback(
+    (e: React.UIEvent<HTMLDivElement>) => {
+      const { scrollLeft, scrollTop } = e.currentTarget;
+      scrollSyncRef.current.handleClipScroll(scrollLeft, scrollTop);
+    },
+    [],
+  );
+
+  const handleTimelineScroll = useCallback(
+    (e: React.UIEvent<HTMLDivElement>) => {
+      scrollSyncRef.current.handleTimelineScroll(e.currentTarget.scrollLeft);
+    },
+    [],
+  );
+
+  const handleAddMidiTrack = () => {
+    const track = createEmptyMidiTrack(`MIDI ${project.tracks.filter((t) => t.kind === "midi").length + 1}`);
+    dispatch({ type: "ADD_MIDI_TRACK", track });
+    dispatch({
+      type: "SET_SELECTION",
+      selection: { ...project.selection, trackIds: [track.id], clipIds: [], noteIds: [] },
+    });
+  };
+
+  const handleMidiImport = async () => {
+    setImportError(null);
+    const imported = await window.composer.files.importMidi();
+    if (!imported) return;
+    const buffer = imported.data.buffer.slice(
+      imported.data.byteOffset,
+      imported.data.byteOffset + imported.data.byteLength,
+    ) as ArrayBuffer;
+    let trackId = store.committed.selection.trackIds.find((id) => {
+      const t = store.committed.tracks.find((tr) => tr.id === id);
+      return t?.kind === "midi";
+    });
+    if (!trackId) {
+      const track = createEmptyMidiTrack(
+        imported.name.replace(/\.(mid|midi)$/i, ""),
+      );
+      dispatch({ type: "ADD_MIDI_TRACK", track });
+      trackId = track.id;
+    }
+    const startBar = store.committed.selection.barRange?.startBar ?? 0;
+    try {
+      const clip = importMidiToClip(buffer, trackId, store.committed, startBar);
+      dispatch({
+        type: "COMMIT_PATCHES",
+        patches: [{ type: "addMidiClip", trackId, clip }],
+      });
+      dispatch({
+        type: "SET_SELECTION",
+        selection: {
+          ...project.selection,
+          trackIds: [trackId],
+          clipIds: [clip.id],
+          noteIds: [],
+        },
+      });
+    } catch (error) {
+      const message =
+        error instanceof MidiImportError
+          ? error.message
+          : error instanceof Error
+            ? error.message
+            : "MIDI import failed.";
+      setImportError(message);
+    }
+  };
+
+  const handleAudioImport = async () => {
+    setImportError(null);
+    const imported = await window.composer.files.importAudio();
+    if (!imported) return;
+    const audio = new Audio(imported.url);
+    await new Promise<void>((resolve) => {
+      audio.onloadedmetadata = () => resolve();
+      audio.onerror = () => resolve();
+    });
+    const durationBeats =
+      audio.duration && Number.isFinite(audio.duration)
+        ? (audio.duration * project.tempo) / 60
+        : project.timeSignature.beatsPerBar * 4;
+
+    let trackId = project.selection.trackIds.find((id) => {
+      const t = project.tracks.find((tr) => tr.id === id);
+      return t?.kind === "audio";
+    });
+    if (!trackId) {
+      const track = createEmptyAudioTrack(
+        imported.name.replace(/\.[^.]+$/, ""),
+      );
+      dispatch({ type: "ADD_AUDIO_TRACK", track });
+      trackId = track.id;
+    }
+
+    const startBeat = barsToBeats(
+      project.selection.barRange?.startBar ?? 0,
+      project.timeSignature,
+    );
+    const clip = {
+      id: createClipId("audio"),
+      trackId,
+      name: imported.name.replace(/\.[^.]+$/, ""),
+      startBeat,
+      durationBeats: durationBeats,
+      assetPath: imported.assetPath,
+      locked: false,
+    };
+    dispatch({ type: "ADD_AUDIO_CLIP", trackId, clip });
+    dispatch({
+      type: "SET_SELECTION",
+      selection: {
+        ...project.selection,
+        trackIds: [trackId],
+        clipIds: [clip.id],
+      },
+    });
+  };
+
+  return (
+    <div
+      className={composerOpen ? "editor-shell" : "editor-shell editor-shell-composer-collapsed"}
+      style={shellStyle}
+    >
+      <div className="editor-main">
+        <TransportBar
+          composerOpen={composerOpen}
+          onComposerToggle={() => setComposerOpen((open) => !open)}
+        />
+
+        <div className="editor-toolbar-secondary">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button type="button" variant="ghost" size="sm" onClick={handleAddMidiTrack}>
+                <Plus size={14} />
+                MIDI track
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Add MIDI track</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => void handleMidiImport()}
+              >
+                <Upload size={14} />
+                Import MIDI
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Import MIDI file</TooltipContent>
+          </Tooltip>
+          {importError && (
+            <span className="text-[10px] text-destructive" role="alert">
+              {importError}
+            </span>
+          )}
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => void handleAudioImport()}
+              >
+                <FileAudio size={14} />
+                Add audio
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Import audio file</TooltipContent>
+          </Tooltip>
+          <ZoomControls />
+        </div>
+
+        <div className="editor-timeline-header">
+          <div className="editor-timeline-gutter" style={{ width: TRACK_HEADER_WIDTH }} aria-hidden />
+          <div
+            className="editor-timeline-scroll"
+            ref={timelineScrollRef}
+            onScroll={handleTimelineScroll}
+            title="Scroll horizontally · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom"
+          >
+            <SectionLane />
+            <TimelineRuler />
+          </div>
+        </div>
+
+        <div className="editor-arrangement">
+          <div className="editor-track-gutter" style={{ width: TRACK_HEADER_WIDTH }}>
+            <div ref={trackScrollRef} className="editor-track-scroll">
+              <TrackList />
+            </div>
+          </div>
+          <div
+            ref={clipScrollRef}
+            className="editor-clip-scroll-wrap editor-scrollbar"
+            onScroll={handleClipScroll}
+            title="Scroll: trackpad or wheel · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom · Option/Alt+wheel: track height"
+          >
+            <ClipLane />
+          </div>
+        </div>
+
+        <PianoRoll
+          panelHeight={pianoRollHeight}
+          onPanelHeightChange={setPianoRollPanelHeight}
+          panelHeightBounds={pianoRollSizeBounds}
+        />
+      </div>
+
+      <ComposerPanel
+        hidden={!composerOpen}
+        onClose={() => setComposerOpen(false)}
+        desktopWidth={composerWidth}
+        onDesktopWidthChange={setComposerPanelWidth}
+        desktopWidthBounds={composerDesktopBounds}
+        mobileHeight={composerMobileHeight}
+        onMobileHeightChange={setComposerPanelMobileHeight}
+        mobileHeightBounds={composerMobileBounds}
+        layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
+      />
+    </div>
+  );
+}
+
+export function EditorApp() {
+  return (
+    <ArrangementZoomProvider>
+      <EditorAppInner />
+    </ArrangementZoomProvider>
+  );
+}

@@ -1,0 +1,203 @@
+import { applyPatches, cloneProject, normalizeTrackName, selectionAfterTrackRemoval } from "./helpers";
+import { DEMO_PROJECT } from "./demo";
+import type { PreviewTake, Project, ProjectStore, StoreAction } from "./types";
+
+const MAX_HISTORY = 50;
+
+export function createInitialStore(project: Project = DEMO_PROJECT): ProjectStore {
+  return {
+    committed: cloneProject(project),
+    past: [],
+    future: [],
+    preview: null,
+  };
+}
+
+export function projectReducer(state: ProjectStore, action: StoreAction): ProjectStore {
+  switch (action.type) {
+    case "LOAD_PROJECT":
+      return createInitialStore(action.project);
+
+    case "SET_SELECTION":
+      return {
+        ...state,
+        committed: {
+          ...state.committed,
+          selection: action.selection,
+        },
+      };
+
+    case "SET_TRACK_MUTE":
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((track) =>
+          track.id === action.trackId ? { ...track, mute: action.mute } : track,
+        ),
+      }));
+
+    case "SET_TRACK_SOLO":
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((track) => {
+          if (track.id === action.trackId) return { ...track, solo: action.solo };
+          if (action.solo) return { ...track, solo: false };
+          return track;
+        }),
+      }));
+
+    case "SET_TRACK_VOLUME":
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((track) =>
+          track.id === action.trackId
+            ? { ...track, volume: clamp(action.volume, 0, 1) }
+            : track,
+        ),
+      }));
+
+    case "START_PREVIEW":
+      return {
+        ...state,
+        preview: {
+          takes: action.transaction.takes,
+          activeTakeId: action.transaction.activeTakeId,
+        },
+      };
+
+    case "SET_ACTIVE_TAKE":
+      if (!state.preview) return state;
+      return {
+        ...state,
+        preview: { ...state.preview, activeTakeId: action.takeId },
+      };
+
+    case "APPLY_PREVIEW": {
+      const take = getActiveTake(state);
+      if (!take) return state;
+      const next = applyPatches(state.committed, take.patches);
+      return {
+        committed: next,
+        past: pushHistory(state.past, state.committed),
+        future: [],
+        preview: null,
+      };
+    }
+
+    case "REJECT_PREVIEW":
+      return { ...state, preview: null };
+
+    case "COMMIT_PATCHES":
+      return withCommitted(state, (project) => applyPatches(project, action.patches));
+
+    case "ADD_MIDI_TRACK":
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: [...project.tracks, action.track],
+      }));
+
+    case "ADD_AUDIO_TRACK":
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: [...project.tracks, action.track],
+      }));
+
+    case "ADD_AUDIO_CLIP":
+      return withCommitted(state, (project) =>
+        applyPatches(project, [
+          { type: "addAudioClip", trackId: action.trackId, clip: action.clip },
+        ]),
+      );
+
+    case "RENAME_TRACK": {
+      const normalized = normalizeTrackName(action.name);
+      if (!normalized) return state;
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.name === normalized) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, name: normalized } : t,
+        ),
+      }));
+    }
+
+    case "REMOVE_TRACK": {
+      const removed = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!removed) return state;
+      const resolved = resolveProject(state);
+      const resolvedRemoved =
+        resolved.tracks.find((track) => track.id === action.trackId) ?? removed;
+      const next = {
+        ...state.committed,
+        tracks: state.committed.tracks.filter((t) => t.id !== action.trackId),
+        selection: selectionAfterTrackRemoval(resolved, resolvedRemoved),
+      };
+      return {
+        committed: next,
+        past: pushHistory(state.past, state.committed),
+        future: [],
+        preview: null,
+      };
+    }
+
+    case "UNDO":
+      if (state.past.length === 0) return state;
+      return {
+        committed: state.past[state.past.length - 1],
+        past: state.past.slice(0, -1),
+        future: [state.committed, ...state.future],
+        preview: null,
+      };
+
+    case "REDO":
+      if (state.future.length === 0) return state;
+      return {
+        committed: state.future[0],
+        past: pushHistory(state.past, state.committed),
+        future: state.future.slice(1),
+        preview: null,
+      };
+
+    default: {
+      const _exhaustive: never = action;
+      return _exhaustive;
+    }
+  }
+}
+
+export function resolveProject(state: ProjectStore): Project {
+  const take = getActiveTake(state);
+  if (!take) return state.committed;
+  return applyPatches(state.committed, take.patches);
+}
+
+export function getActiveTake(state: ProjectStore): PreviewTake | null {
+  if (!state.preview) return null;
+  return (
+    state.preview.takes.find((t) => t.id === state.preview!.activeTakeId) ?? null
+  );
+}
+
+function withCommitted(
+  state: ProjectStore,
+  fn: (project: Project) => Project,
+): ProjectStore {
+  const next = fn(state.committed);
+  if (next === state.committed) return state;
+  return {
+    committed: next,
+    past: pushHistory(state.past, state.committed),
+    future: [],
+    preview: state.preview,
+  };
+}
+
+function pushHistory(past: readonly Project[], project: Project): Project[] {
+  const next = [...past, cloneProject(project)];
+  return next.length > MAX_HISTORY ? next.slice(next.length - MAX_HISTORY) : next;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+

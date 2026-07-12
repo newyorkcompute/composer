@@ -2,40 +2,47 @@
   "name": "composer",
   "version": "0.1.0",
   "private": true,
-  "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint",
-    "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+  "engines": {
+    "node": ">=20.19.0"
   },
-  "dependencies": {
-    "@ai-sdk/openai": "^3.0.84",
-    "@tonejs/midi": "^2.0.28",
-    "ai": "^6.0.224",
-    "class-variance-authority": "^0.7.1",
-    "clsx": "^2.1.1",
-    "lucide-react": "^1.24.0",
-    "next": "16.2.10",
-    "radix-ui": "^1.6.2",
-    "react": "19.2.4",
-    "react-dom": "19.2.4",
-    "shadcn": "^4.13.0",
-    "tailwind-merge": "^3.6.0",
-    "tone": "^15.1.22",
-    "tw-animate-css": "^1.4.0",
-    "zod": "^4.4.3"
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "nx run desktop:dev",
+    "build": "nx run desktop:package",
+    "start": "nx run desktop:dev",
+    "lint": "nx run desktop:lint",
+    "test": "nx run desktop:test",
+    "typecheck": "nx run desktop:typecheck",
+    "smoke": "nx run desktop:smoke",
+    "smoke:packaged": "nx run desktop:smoke-packaged",
+    "package:mac": "nx run desktop:make"
   },
   "devDependencies": {
+    "@electron-forge/cli": "^7.11.2",
+    "@electron-forge/maker-dmg": "^7.11.2",
+    "@electron-forge/maker-zip": "^7.11.2",
+    "@electron-forge/plugin-fuses": "^7.11.2",
+    "@electron-forge/plugin-vite": "^7.11.2",
+    "@electron-forge/shared-types": "^7.11.2",
+    "@electron/fuses": "^1.8.0",
+    "@eslint/js": "^9.39.1",
     "@tailwindcss/postcss": "^4",
+    "@types/electron-squirrel-startup": "^1.0.2",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitejs/plugin-react": "^5.2.0",
     "eslint": "^9",
-    "eslint-config-next": "16.2.10",
+    "nx": "^23.0.2",
     "tailwindcss": "^4",
     "typescript": "^5",
+    "typescript-eslint": "^8.46.4",
+    "vite": "^6.4.1",
     "vitest": "^4.1.10"
+  },
+  "optionalDependencies": {
+    "appdmg": "^0.6.6"
   }
 }
