@@ -1,6 +1,13 @@
 import * as Tone from "tone";
 import { clampBeat } from "@/lib/editor/zoom";
-import { barsToBeats, type AudioClip, type MidiClip, type Project, type Track } from "@/lib/project";
+import {
+  barsToBeats,
+  expandedMidiClipNotes,
+  type AudioClip,
+  type MidiClip,
+  type Project,
+  type Track,
+} from "@/lib/project";
 import {
   createMeterBallisticsState,
   isMeterDisplaySilent,
@@ -30,6 +37,10 @@ export interface PlaybackSnapshot {
 type Listener = (snapshot: PlaybackSnapshot) => void;
 
 const HAT_PITCHES = new Set([42, 44, 46]);
+
+export function midiNotesForPlayback(clip: MidiClip) {
+  return expandedMidiClipNotes(clip);
+}
 
 function assetUrl(assetPath: string): string {
   if (!assetPath.startsWith("assets/")) return assetPath;
@@ -265,7 +276,7 @@ class PlaybackEngine {
     const channel = this.getChannel(track);
     const voice = trackVoiceKind(track);
 
-    for (const note of clip.notes) {
+    for (const note of midiNotesForPlayback(clip)) {
       const time = (note.startBeat - this.startBeat) * secondsPerBeat;
       if (time < 0) continue;
       const duration = Math.max(0.05, note.durationBeats * secondsPerBeat);

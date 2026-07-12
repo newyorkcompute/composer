@@ -56,6 +56,42 @@ describe("project file document schema", () => {
     }
   });
 
+  it("migrates v1 project documents to the current format", () => {
+    const parsed = safeParseProjectFile({
+      formatVersion: 1,
+      project: DEMO_PROJECT,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      expect(parsed.data.project.tracks[0].kind).toBe("midi");
+    }
+  });
+
+  it("accepts looped MIDI clips whose loop region fits in the timeline duration", () => {
+    const firstTrack = FIRST_DEMO_MIDI_TRACK;
+    const document = createProjectFileDocument({
+      ...DEMO_PROJECT,
+      tracks: [
+        {
+          ...firstTrack,
+          clips: [
+            {
+              ...firstTrack.clips[0],
+              durationBeats: 16,
+              loopOffsetBeats: 0,
+              loopLengthBeats: 4,
+            },
+          ],
+        },
+        ...DEMO_PROJECT.tracks.slice(1),
+      ],
+    });
+
+    expect(safeParseProjectFile(document).success).toBe(true);
+  });
+
   it("rejects unsafe audio asset paths", () => {
     const unsafePaths = [
       "/assets/vocals/hook.wav",
@@ -153,6 +189,26 @@ describe("project file document schema", () => {
           timeSignature: { beatsPerBar: 0, beatUnit: 4 },
         },
       },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: {
+          ...DEMO_PROJECT,
+          tracks: [
+            {
+              ...FIRST_DEMO_MIDI_TRACK,
+              clips: [
+                {
+                  ...FIRST_DEMO_MIDI_TRACK.clips[0],
+                  durationBeats: 4,
+                  loopOffsetBeats: 1,
+                  loopLengthBeats: 4,
+                },
+              ],
+            },
+            ...DEMO_PROJECT.tracks.slice(1),
+          ],
+        },
+      },
     ];
 
     for (const document of invalidDocuments) {
@@ -162,7 +218,7 @@ describe("project file document schema", () => {
 
   it("rejects unsupported format versions", () => {
     const parsed = safeParseProjectFile({
-      formatVersion: 2,
+      formatVersion: PROJECT_FILE_FORMAT_VERSION + 1,
       project: DEMO_PROJECT,
     });
 

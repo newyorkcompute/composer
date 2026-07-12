@@ -145,6 +145,31 @@ export function computeVerticalZoomScroll(
 }
 
 export function barGridBackground(beatsPerBar: number, pixelsPerBeat: number): string {
-  const period = beatsPerBar * pixelsPerBeat;
-  return `repeating-linear-gradient(90deg, transparent, transparent ${period - 1}px, var(--border-subtle) ${period - 1}px, var(--border-subtle) ${period}px)`;
+  const gridLine = (period: number, color: string) => {
+    const lineStart = Math.max(0, period - 1);
+    return `repeating-linear-gradient(90deg, transparent 0, transparent ${lineStart}px, ${color} ${lineStart}px, ${color} ${period}px)`;
+  };
+
+  const barPeriod = beatsPerBar * pixelsPerBeat;
+  const beatPeriod = pixelsPerBeat;
+  const sixteenthPeriod = pixelsPerBeat / 4;
+  const layers = [
+    gridLine(barPeriod, "color-mix(in srgb, var(--gray-400) 48%, transparent)"),
+  ];
+
+  if (pixelsPerBeat >= 12) {
+    layers.push(
+      gridLine(beatPeriod, "color-mix(in srgb, var(--gray-400) 26%, transparent)"),
+    );
+  }
+  if (pixelsPerBeat >= DEFAULT_PIXELS_PER_BEAT) {
+    layers.push(
+      gridLine(
+        sixteenthPeriod,
+        "color-mix(in srgb, var(--gray-400) 13%, transparent)",
+      ),
+    );
+  }
+
+  return layers.join(", ");
 }

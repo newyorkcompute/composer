@@ -11,6 +11,7 @@ import type {
   ProjectPatch,
   ProjectStore,
   PreviewTake,
+  SectionId,
   TimeSignature,
   Track,
   TrackId,
@@ -96,6 +97,11 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
         ...track,
         clips: track.clips.map((c) => (c.id === patch.clipId ? patch.clip : c)),
       }));
+    case "replaceAudioClip":
+      return mapAudioTrack(project, patch.trackId, (track) => ({
+        ...track,
+        clips: track.clips.map((c) => (c.id === patch.clipId ? patch.clip : c)),
+      }));
     case "removeMidiClip":
       return mapMidiTrack(project, patch.trackId, (track) => ({
         ...track,
@@ -155,6 +161,10 @@ export function createTrackId(prefix = "trk"): TrackId {
   return `${prefix}-${crypto.randomUUID()}`;
 }
 
+export function createSectionId(prefix = "section"): SectionId {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
 export function createEmptyMidiTrack(name: string): MidiTrack {
   return {
     id: createTrackId(),
@@ -169,12 +179,20 @@ export function createEmptyMidiTrack(name: string): MidiTrack {
 }
 
 export const MAX_TRACK_NAME_LENGTH = 80;
+export const MAX_SECTION_NAME_LENGTH = 200;
 
 /** Trim, reject empty names, and cap length. Returns null when the result would be empty. */
 export function normalizeTrackName(name: string): string | null {
   const trimmed = name.trim();
   if (!trimmed) return null;
   return trimmed.slice(0, MAX_TRACK_NAME_LENGTH);
+}
+
+/** Trim, reject empty names, and cap length. Returns null when the result would be empty. */
+export function normalizeSectionName(name: string): string | null {
+  const trimmed = name.trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, MAX_SECTION_NAME_LENGTH);
 }
 
 export function selectionAfterTrackRemoval(

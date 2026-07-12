@@ -1,6 +1,7 @@
 import type { MidiExcerptNote, MidiTrackExcerpt } from "@/lib/agent/schema";
 import {
   barRangeToBeatRange,
+  expandedMidiClipNotes,
   notesInBeatRange,
   sortNotes,
   type BarRange,
@@ -100,7 +101,7 @@ function excerptForTrack(
     clipOverlapsRange(clip, startBeat, endBeat),
   );
   const inRangeNotes = overlappingClips.flatMap((clip) =>
-    notesInBeatRange(clip.notes, startBeat, endBeat),
+    notesInBeatRange(expandedMidiClipNotes(clip), startBeat, endBeat),
   );
 
   if (inRangeNotes.length > 0) {
@@ -122,7 +123,7 @@ function excerptForTrack(
       id: track.id,
       name: track.name,
       scope: nearest.scope,
-      notes: capNotes(nearest.clip.notes),
+      notes: capNotes(expandedMidiClipNotes(nearest.clip)),
     };
   }
 

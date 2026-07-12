@@ -57,6 +57,8 @@ export interface MidiClip {
   name: string;
   startBeat: Beat;
   durationBeats: Beat;
+  loopOffsetBeats?: Beat;
+  loopLengthBeats?: Beat;
   notes: readonly MidiNote[];
   locked: boolean;
 }
@@ -131,6 +133,7 @@ export type ProjectPatch =
   | { type: "addMidiClip"; trackId: TrackId; clip: MidiClip }
   | { type: "addAudioClip"; trackId: TrackId; clip: AudioClip }
   | { type: "replaceMidiClip"; trackId: TrackId; clipId: ClipId; clip: MidiClip }
+  | { type: "replaceAudioClip"; trackId: TrackId; clipId: ClipId; clip: AudioClip }
   | { type: "removeMidiClip"; trackId: TrackId; clipId: ClipId }
   | { type: "setMidiClipNotes"; trackId: TrackId; clipId: ClipId; notes: readonly MidiNote[] };
 
@@ -170,4 +173,19 @@ export type StoreAction =
   | { type: "ADD_AUDIO_TRACK"; track: AudioTrack }
   | { type: "ADD_AUDIO_CLIP"; trackId: TrackId; clip: AudioClip }
   | { type: "RENAME_TRACK"; trackId: TrackId; name: string }
-  | { type: "REMOVE_TRACK"; trackId: TrackId };
+  | { type: "REMOVE_TRACK"; trackId: TrackId }
+  | {
+      type: "SPLIT_SECTION";
+      sectionId: SectionId;
+      bar: Bar;
+      newSection: Pick<Section, "id" | "name" | "color">;
+    }
+  | {
+      type: "UPDATE_SECTION";
+      sectionId: SectionId;
+      name?: string;
+      color?: string | null;
+      startBar?: Bar;
+      endBar?: Bar;
+    }
+  | { type: "REMOVE_SECTION"; sectionId: SectionId };

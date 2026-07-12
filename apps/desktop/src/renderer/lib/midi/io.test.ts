@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Midi } from "@tonejs/midi";
-import { DEMO_PROJECT } from "@/lib/project";
+import { DEMO_PROJECT, type MidiTrack, type Project } from "@/lib/project";
 import { createInitialStore, projectReducer, resolveProject } from "@/lib/project/store";
 import { exportProjectMidi, importMidiToClip, MidiImportError } from "./io";
 
@@ -52,5 +52,42 @@ describe("midi io", () => {
 
     expect(resolvedNotes.some((n) => n.midi === 99)).toBe(true);
     expect(committedNotes.some((n) => n.midi === 99)).toBe(false);
+  });
+
+  it("exports expanded notes for looped MIDI clips", () => {
+    const firstTrack = DEMO_PROJECT.tracks[0] as MidiTrack;
+    const project: Project = {
+      ...DEMO_PROJECT,
+      tracks: [
+        {
+          ...firstTrack,
+          clips: [
+            {
+              id: "clip-looped-export",
+              trackId: firstTrack.id,
+              name: "Looped",
+              startBeat: 0,
+              durationBeats: 8,
+              loopLengthBeats: 4,
+              locked: false,
+              notes: [
+                { id: "n-loop", pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 },
+              ],
+            },
+          ],
+        },
+        ...DEMO_PROJECT.tracks.slice(1),
+      ],
+    };
+
+    const midi = new Midi(exportProjectMidi(project));
+    const loopedTrack = midi.tracks[0];
+    const pitches = loopedTrack.notes.map((note) => note.midi);
+    const starts = loopedTrack.notes.map((note) => note.time);
+
+    expect(pitches.filter((pitch) => pitch === 60)).toHaveLength(2);
+    expect(starts).toContain(0);
+    expect(starts.some((start) => Math.abs(start - (60 / project.tempo) * 4) < 0.001))
+      .toBe(true);
   });
 });

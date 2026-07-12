@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   applyShiftWheelHorizontalScroll,
+  barGridBackground,
   barToPx,
   beatToPx,
   clampBeat,
@@ -51,6 +52,25 @@ describe("beat/px conversions", () => {
   it("uses the scrolled content rect for pointer position", () => {
     expect(pointerXToContentPx(200, -280)).toBe(480);
     expect(pxToBeat(pointerXToContentPx(200, -280), 24)).toBe(20);
+  });
+});
+
+describe("barGridBackground", () => {
+  it("draws bar, beat, and sixteenth-note layers at normal zoom", () => {
+    const background = barGridBackground(4, 24);
+
+    expect(background).toContain("95px");
+    expect(background).toContain("23px");
+    expect(background).toContain("5px");
+    expect(background.match(/repeating-linear-gradient/g)).toHaveLength(3);
+  });
+
+  it("removes fine grid layers while zooming out", () => {
+    const mediumZoom = barGridBackground(4, 16);
+    const farZoom = barGridBackground(4, 8);
+
+    expect(mediumZoom.match(/repeating-linear-gradient/g)).toHaveLength(2);
+    expect(farZoom.match(/repeating-linear-gradient/g)).toHaveLength(1);
   });
 });
 

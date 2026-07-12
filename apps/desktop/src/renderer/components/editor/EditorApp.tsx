@@ -9,7 +9,7 @@ import {
 } from "react";
 import { Plus, Upload, FileAudio } from "lucide-react";
 import { TransportBar } from "./TransportBar";
-import { SectionLane } from "./SectionLane";
+import { SectionAddButton, SectionLane } from "./SectionLane";
 import { TimelineRuler } from "./TimelineRuler";
 import { TrackList } from "./TrackList";
 import { ClipLane } from "./ClipLane";
@@ -450,7 +450,12 @@ function EditorAppInner() {
         </div>
 
         <div className="editor-timeline-header">
-          <div className="editor-timeline-gutter" style={{ width: TRACK_HEADER_WIDTH }} aria-hidden />
+          <div className="editor-timeline-gutter" style={{ width: TRACK_HEADER_WIDTH }}>
+            <div className="editor-section-gutter">
+              <SectionAddButton />
+            </div>
+            <div className="editor-ruler-gutter" aria-hidden />
+          </div>
           <div
             className="editor-timeline-scroll"
             ref={timelineScrollRef}
@@ -474,7 +479,7 @@ function EditorAppInner() {
             onScroll={handleClipScroll}
             title="Scroll: trackpad or wheel · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom · Option/Alt+wheel: track height"
           >
-            <ClipLane />
+            <ClipLane onMidiClipOpen={() => setPianoRollCollapsed(false)} />
           </div>
         </div>
 

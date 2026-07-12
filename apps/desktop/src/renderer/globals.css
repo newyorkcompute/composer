@@ -64,14 +64,18 @@
   --track-5: var(--yellow);
   --playhead: var(--yellow);
   --clip-preview: rgba(0, 0, 255, 0.2);
+
+  /* Typography */
+  --font-family-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-family-mono: "Geist Mono Variable", ui-monospace, monospace;
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "Roboto Mono", ui-monospace, monospace;
-  --font-heading: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-family-sans);
+  --font-mono: var(--font-family-mono);
+  --font-heading: var(--font-family-sans);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -106,7 +110,7 @@ body {
 
 body {
   margin: 0;
-  font-family: "Inter Tight", "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-family-sans);
 }
 
 button[data-slot="button"][data-variant="default"] {
@@ -201,7 +205,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   background: var(--surface-3);
   border-radius: var(--radius);
   border: 1px solid var(--border-subtle);
-  font-family: var(--font-roboto-mono), ui-monospace, monospace;
+  font-family: var(--font-family-mono);
   line-height: 1.25;
 }
 
@@ -249,6 +253,20 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-timeline-scroll::-webkit-scrollbar {
   display: none;
+}
+
+.editor-section-gutter {
+  display: flex;
+  align-items: center;
+  height: 32px;
+  padding: 0 0.5rem;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+}
+
+.editor-ruler-gutter {
+  height: 28px;
+  background: var(--surface-1);
 }
 
 /* Compact dark scrollbars for the arrangement viewport */
@@ -299,9 +317,14 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  cursor: pointer;
-  transition: opacity 0.15s;
-  padding: 0 0.5rem;
+  cursor: grab;
+  transition:
+    opacity 0.15s,
+    transform 0.12s,
+    box-shadow 0.12s;
+  padding: 0 0.75rem;
+  touch-action: none;
+  user-select: none;
 }
 
 .editor-section-chip:hover,
@@ -309,6 +332,139 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   opacity: 1;
   outline: 1px solid var(--gray-300);
   outline-offset: -1px;
+}
+
+.editor-section-chip:focus-visible {
+  opacity: 1;
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.editor-section-chip.is-dragging {
+  cursor: grabbing;
+  opacity: 1;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 35%);
+}
+
+.editor-section-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-section-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: ew-resize;
+}
+
+.editor-section-resize-handle.is-start {
+  left: 0;
+}
+
+.editor-section-resize-handle.is-end {
+  right: 0;
+}
+
+.editor-section-resize-handle:hover {
+  background: rgb(255 255 255 / 18%);
+}
+
+.editor-section-rename-input {
+  width: 100%;
+  height: 1.25rem;
+  min-width: 0;
+  border-color: rgb(255 255 255 / 45%);
+  background: rgb(10 11 13 / 70%);
+  color: var(--base-white);
+  font-size: 0.625rem;
+  font-weight: 600;
+  text-align: center;
+  text-transform: none;
+  letter-spacing: 0;
+  padding: 0 0.25rem;
+}
+
+.editor-section-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  height: 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+  color: var(--muted-foreground);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  padding: 0 0.4rem;
+}
+
+.editor-section-add:hover,
+.editor-section-add:focus-visible {
+  border-color: var(--gray-400);
+  color: var(--foreground);
+  outline: none;
+}
+
+.editor-section-menu {
+  position: fixed;
+  z-index: 40;
+  display: grid;
+  gap: 0.25rem;
+  min-width: 9rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-1);
+  box-shadow: 0 10px 24px rgb(0 0 0 / 45%);
+  padding: 0.35rem;
+}
+
+.editor-section-menu button,
+.editor-section-menu-label {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.5rem;
+  border: none;
+  border-radius: calc(var(--radius) * 0.75);
+  background: transparent;
+  color: var(--foreground);
+  font-size: 0.75rem;
+  text-align: left;
+  padding: 0 0.45rem;
+}
+
+.editor-section-menu button:hover,
+.editor-section-menu button:focus-visible {
+  background: var(--surface-2);
+  outline: none;
+}
+
+.editor-section-menu button.is-danger {
+  color: var(--danger);
+}
+
+.editor-section-menu-label {
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+
+.editor-section-color-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.25rem;
+  padding: 0 0.25rem 0.25rem;
+}
+
+.editor-section-color-grid .editor-section-color {
+  min-height: 1.25rem;
+  border: 1px solid rgb(255 255 255 / 20%);
+  border-radius: 2px;
+  padding: 0;
 }
 
 .editor-ruler {
@@ -344,7 +500,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   padding-left: 0.25rem;
   font-size: 0.625rem;
   color: var(--text-muted);
-  font-family: var(--font-roboto-mono), ui-monospace, monospace;
+  font-family: var(--font-family-mono);
 }
 
 .editor-ruler-tick span {
@@ -572,13 +728,17 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   position: absolute;
   top: 6px;
   bottom: 6px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
   border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: var(--radius);
   padding: 0.25rem 0.5rem;
-  cursor: pointer;
-  overflow: hidden;
   opacity: 0.9;
   transition: opacity 0.15s;
+  cursor: grab;
+  touch-action: none;
+  overflow: hidden;
 }
 
 .editor-clip:hover {
@@ -597,11 +757,76 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   outline-offset: 1px;
 }
 
+.editor-clip:active {
+  cursor: grabbing;
+}
+
 .editor-clip-label {
+  position: absolute;
+  z-index: 2;
+  top: 4px;
+  right: 12px;
+  left: 8px;
+  overflow: hidden;
   font-size: 0.625rem;
   font-weight: 600;
   color: var(--base-white);
+  line-height: 1;
+  text-align: left;
+  text-overflow: ellipsis;
   white-space: nowrap;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+}
+
+.editor-clip-notes {
+  position: absolute;
+  z-index: 1;
+  inset: 17px 10px 5px 8px;
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+.editor-clip-notes rect {
+  fill: rgb(255 255 255 / 92%);
+}
+
+.editor-clip-notes rect.is-repeat {
+  fill: rgb(255 255 255 / 68%);
+}
+
+.editor-clip-loop-separator {
+  position: absolute;
+  z-index: 1;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: rgb(255 255 255 / 22%);
+  pointer-events: none;
+}
+
+.editor-clip-loop-handle {
+  position: absolute;
+  z-index: 3;
+  top: 4px;
+  right: 0;
+  bottom: 4px;
+  width: 9px;
+  cursor: ew-resize;
+}
+
+.editor-clip-loop-handle::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  right: 3px;
+  bottom: 2px;
+  width: 2px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 42%);
+}
+
+.editor-clip-loop-handle:hover::after {
+  background: var(--base-white);
 }
 
 .editor-playhead {
@@ -804,7 +1029,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   top: 50%;
   transform: translateY(-50%);
   font-size: 0.5625rem;
-  font-family: var(--font-roboto-mono), ui-monospace, monospace;
+  font-family: var(--font-family-mono);
   color: var(--text-muted);
   line-height: 1;
   pointer-events: none;
@@ -939,7 +1164,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   padding: 0 3px;
   overflow: hidden;
   color: var(--base-white);
-  font-family: var(--font-roboto-mono), ui-monospace, monospace;
+  font-family: var(--font-family-mono);
   font-size: 8px;
   font-weight: 600;
   line-height: 1;

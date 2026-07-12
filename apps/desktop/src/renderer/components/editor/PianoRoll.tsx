@@ -20,7 +20,13 @@ import { ZoomGroup } from "./ZoomGroup";
 import { usePlaybackBeat } from "@/hooks/usePlaybackBeat";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { usePianoRollZoom } from "@/hooks/usePianoRollZoom";
-import { createNoteId, findMidiClip, isPreviewOnlyClip, type MidiNote } from "@/lib/project";
+import {
+  createNoteId,
+  findMidiClip,
+  isPreviewOnlyClip,
+  sourceDurationForMidiClip,
+  type MidiNote,
+} from "@/lib/project";
 import {
   PIANO_KEYBOARD_WIDTH,
   PIANO_SNAP_BEATS,
@@ -228,8 +234,12 @@ export function PianoRoll({
     return isPreviewOnlyClip(store, trackId, clipId);
   }, [project.selection.clipIds, project.selection.trackIds, store]);
 
+  const selectedSourceDuration = selectedClip ? sourceDurationForMidiClip(selectedClip) : 0;
+  const selectedSourceBounds = selectedClip
+    ? { startBeat: selectedClip.startBeat, durationBeats: selectedSourceDuration }
+    : null;
   const gridWidth = selectedClip
-    ? beatToPx(selectedClip.durationBeats, pixelsPerBeat)
+    ? beatToPx(selectedSourceDuration, pixelsPerBeat)
     : 400;
   const contentWidth = Math.max(gridWidth, 300);
   const rollHeight = pianoRollHeight(rowHeight);
@@ -498,7 +508,7 @@ export function PianoRoll({
       x: pointer.x,
       y: pointer.y,
       clipStartBeat: selectedClip.startBeat,
-      clipDurationBeats: selectedClip.durationBeats,
+      clipDurationBeats: selectedSourceDuration,
       pixelsPerBeat,
       rowHeight,
     });
@@ -506,7 +516,7 @@ export function PianoRoll({
       clipboard,
       anchorBeat: beat,
       anchorPitch: pitch,
-      bounds: clipBoundsFromClip(selectedClip),
+      bounds: clipBoundsFromClip(selectedSourceBounds ?? selectedClip),
     }).map((note) => ({
       ...note,
       id: createNoteId(),
@@ -814,7 +824,7 @@ export function PianoRoll({
             selectedIds: activeDrag.selectedIds,
             rawBeatDelta,
             rawPitchDelta,
-            bounds: clipBoundsFromClip(selectedClip),
+            bounds: clipBoundsFromClip(selectedSourceBounds ?? selectedClip),
           });
           activeDrag.previewNotes = nextNotes;
           setPreviewNotes(nextNotes);
@@ -965,7 +975,7 @@ export function PianoRoll({
       const pitch = pointToPitch(y, rowHeight);
       const snappedBeat = Math.min(
         selectedClip.startBeat +
-          selectedClip.durationBeats -
+          selectedSourceDuration -
           PIANO_SNAP_BEATS,
         Math.max(
           selectedClip.startBeat,
@@ -1180,7 +1190,7 @@ export function PianoRoll({
               />
             ))}
             {selectedClip &&
-              Array.from({ length: Math.ceil(selectedClip.durationBeats) }, (_, i) => (
+              Array.from({ length: Math.ceil(selectedSourceDuration) }, (_, i) => (
                 <div
                   key={i}
                   className="editor-piano-roll-beat-line"
@@ -1190,7 +1200,7 @@ export function PianoRoll({
             {selectedClip && (
               <PianoRollPlayhead
                 clipStartBeat={selectedClip.startBeat}
-                clipDurationBeats={selectedClip.durationBeats}
+                clipDurationBeats={selectedSourceDuration}
                 pixelsPerBeat={pixelsPerBeat}
               />
             )}

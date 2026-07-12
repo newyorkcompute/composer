@@ -1,4 +1,18 @@
-import { applyPatches, cloneProject, normalizeTrackName, selectionAfterTrackRemoval } from "./helpers";
+import {
+  applyPatches,
+  cloneProject,
+  normalizeSectionName,
+  normalizeTrackName,
+  selectionAfterTrackRemoval,
+} from "./helpers";
+import {
+  barRangesEqual,
+  clampSectionBounds,
+  sectionRange,
+  selectionAfterSectionRemoval,
+  splitSectionAtBar,
+  syncSelectionAfterSectionUpdate,
+} from "@/lib/editor/section-edit";
 import { DEMO_PROJECT } from "./demo";
 import type { PreviewTake, Project, ProjectStore, StoreAction } from "./types";
 
@@ -138,6 +152,77 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         future: [],
         preview: null,
       };
+    }
+
+    case "SPLIT_SECTION": {
+      const normalized = normalizeSectionName(action.newSection.name);
+      if (!normalized) return state;
+      const next = splitSectionAtBar(state.committed, action.sectionId, action.bar, {
+        ...action.newSection,
+        name: normalized,
+      });
+      if (!next) return state;
+      return withCommitted(state, () => next);
+    }
+
+    case "UPDATE_SECTION": {
+      const oldSection = state.committed.sections.find(
+        (section) => section.id === action.sectionId,
+      );
+      if (!oldSection) return state;
+
+      const normalizedName =
+        action.name === undefined ? oldSection.name : normalizeSectionName(action.name);
+      if (!normalizedName) return state;
+
+      const bounds = clampSectionBounds(state.committed, action.sectionId, {
+        startBar: action.startBar ?? oldSection.startBar,
+        endBar: action.endBar ?? oldSection.endBar,
+      });
+      if (!bounds) return state;
+
+      const nextColor =
+        action.color === undefined
+          ? oldSection.color
+          : action.color === null
+            ? undefined
+            : action.color;
+
+      const nextSection = {
+        ...oldSection,
+        name: normalizedName,
+        color: nextColor,
+        startBar: bounds.startBar,
+        endBar: bounds.endBar,
+      };
+
+      if (
+        oldSection.name === nextSection.name &&
+        oldSection.color === nextSection.color &&
+        barRangesEqual(sectionRange(oldSection), sectionRange(nextSection))
+      ) {
+        return state;
+      }
+
+      return withCommitted(state, (project) => ({
+        ...project,
+        sections: project.sections.map((section) =>
+          section.id === action.sectionId ? nextSection : section,
+        ),
+        selection: syncSelectionAfterSectionUpdate(project, oldSection, nextSection),
+      }));
+    }
+
+    case "REMOVE_SECTION": {
+      const removed = state.committed.sections.find(
+        (section) => section.id === action.sectionId,
+      );
+      if (!removed) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        sections: project.sections.filter((section) => section.id !== action.sectionId),
+        selection: selectionAfterSectionRemoval(project, removed),
+      }));
     }
 
     case "UNDO":

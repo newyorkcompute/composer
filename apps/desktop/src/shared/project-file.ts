@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { Project } from "@/lib/project/types";
 import { NOTE_NAMES } from "@/lib/project/types";
 
-export const PROJECT_FILE_FORMAT_VERSION = 1 as const;
+export const PROJECT_FILE_FORMAT_VERSION = 2 as const;
+const LEGACY_PROJECT_FILE_FORMAT_VERSION = 1 as const;
 
 const SCALE_NAMES = [
   "major",
@@ -95,15 +96,26 @@ export const midiNoteSchema = z.object({
   velocity: z.number().int().min(1).max(127),
 });
 
-export const midiClipSchema = z.object({
-  id: idSchema,
-  trackId: idSchema,
-  name: nameSchema,
-  startBeat: beatSchema,
-  durationBeats: beatSchema.min(0.001),
-  notes: z.array(midiNoteSchema).max(10_000),
-  locked: z.boolean(),
-});
+export const midiClipSchema = z
+  .object({
+    id: idSchema,
+    trackId: idSchema,
+    name: nameSchema,
+    startBeat: beatSchema,
+    durationBeats: beatSchema.min(0.001),
+    loopOffsetBeats: beatSchema.optional(),
+    loopLengthBeats: beatSchema.min(0.001).optional(),
+    notes: z.array(midiNoteSchema).max(10_000),
+    locked: z.boolean(),
+  })
+  .refine(
+    (clip) =>
+      clip.loopLengthBeats === undefined ||
+      (clip.loopOffsetBeats ?? 0) + clip.loopLengthBeats <= clip.durationBeats,
+    {
+      message: "loop region must fit within clip duration",
+    },
+  );
 
 export const audioClipSchema = z.object({
   id: idSchema,
@@ -157,13 +169,29 @@ export const projectFileDocumentSchema = z.object({
   project: projectSchema,
 });
 
+const legacyProjectFileDocumentSchema = z.object({
+  formatVersion: z.literal(LEGACY_PROJECT_FILE_FORMAT_VERSION),
+  project: projectSchema,
+});
+
 export type ProjectFileDocument = z.infer<typeof projectFileDocumentSchema>;
 
 export function safeParseProjectFile(body: unknown) {
-  return projectFileDocumentSchema.safeParse(body);
+  const current = projectFileDocumentSchema.safeParse(body);
+  if (current.success) return current;
+
+  const legacy = legacyProjectFileDocumentSchema.safeParse(body);
+  if (!legacy.success) return current;
+
+  return projectFileDocumentSchema.safeParse({
+    formatVersion: PROJECT_FILE_FORMAT_VERSION,
+    project: legacy.data.project,
+  });
 }
 
 export function parseProjectFile(body: unknown): ProjectFileDocument {
+  const parsed = safeParseProjectFile(body);
+  if (parsed.success) return parsed.data;
   return projectFileDocumentSchema.parse(body);
 }
 

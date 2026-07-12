@@ -427,6 +427,209 @@ describe("projectReducer", () => {
     });
     expect(state.committed.tracks.find((t) => t.id === "trk-drums")?.name).toHaveLength(80);
   });
+
+  it("splits sections with undo support and selects the new section", () => {
+    let state = createInitialStore();
+    state = projectReducer(state, {
+      type: "SPLIT_SECTION",
+      sectionId: "sec-drop1",
+      bar: 12,
+      newSection: { id: "section-build", name: "  Build  ", color: "#66c800" },
+    });
+
+    expect(state.committed.sections.map((section) => [section.id, section.startBar, section.endBar]))
+      .toContainEqual(["sec-drop1", 8, 12]);
+    expect(state.committed.sections.map((section) => [section.id, section.startBar, section.endBar]))
+      .toContainEqual(["section-build", 12, 24]);
+    expect(state.committed.sections.find((section) => section.id === "section-build")?.name)
+      .toBe("Build");
+    expect(state.committed.selection.barRange).toEqual({ startBar: 12, endBar: 24 });
+
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.sections.some((section) => section.id === "section-build"))
+      .toBe(false);
+    expect(state.committed.sections.find((section) => section.id === "sec-drop1")?.endBar)
+      .toBe(24);
+  });
+
+  it("renames and recolors sections without affecting ranges", () => {
+    let state = createInitialStore();
+    state = projectReducer(state, {
+      type: "UPDATE_SECTION",
+      sectionId: "sec-drop1",
+      name: "Main Drop",
+      color: "#fc401f",
+    });
+
+    const section = state.committed.sections.find((candidate) => candidate.id === "sec-drop1");
+    expect(section).toMatchObject({
+      name: "Main Drop",
+      color: "#fc401f",
+      startBar: 8,
+      endBar: 24,
+    });
+    expect(state.past).toHaveLength(1);
+  });
+
+  it("no-ops invalid or unchanged section updates without history", () => {
+    let state = createInitialStore();
+    const pastLen = state.past.length;
+
+    state = projectReducer(state, {
+      type: "UPDATE_SECTION",
+      sectionId: "sec-drop1",
+      name: "   ",
+    });
+    state = projectReducer(state, {
+      type: "UPDATE_SECTION",
+      sectionId: "sec-drop1",
+      name: "Drop",
+      startBar: 8,
+      endBar: 24,
+    });
+    state = projectReducer(state, {
+      type: "SPLIT_SECTION",
+      sectionId: "sec-drop1",
+      bar: 8,
+      newSection: { id: "section-invalid", name: "Invalid" },
+    });
+
+    expect(state.past).toHaveLength(pastLen);
+  });
+
+  it("updates selected section ranges when resized", () => {
+    let state = createInitialStore();
+    state = projectReducer(state, {
+      type: "SET_SELECTION",
+      selection: {
+        ...state.committed.selection,
+        barRange: { startBar: 8, endBar: 24 },
+      },
+    });
+
+    state = projectReducer(state, {
+      type: "UPDATE_SECTION",
+      sectionId: "sec-drop1",
+      endBar: 20,
+    });
+
+    expect(state.committed.sections.find((section) => section.id === "sec-drop1")?.endBar)
+      .toBe(20);
+    expect(state.committed.selection.barRange).toEqual({ startBar: 8, endBar: 20 });
+  });
+
+  it("clamps section updates to non-overlapping ranges", () => {
+    let state = createInitialStore();
+    state = projectReducer(state, {
+      type: "UPDATE_SECTION",
+      sectionId: "sec-drop1",
+      startBar: 0,
+      endBar: 32,
+    });
+
+    expect(state.committed.sections.find((section) => section.id === "sec-drop1"))
+      .toMatchObject({ startBar: 8, endBar: 24 });
+  });
+
+  it("removes selected sections and restores them on undo", () => {
+    let state = createInitialStore();
+    state = projectReducer(state, {
+      type: "SET_SELECTION",
+      selection: {
+        ...state.committed.selection,
+        barRange: { startBar: 24, endBar: 32 },
+      },
+    });
+
+    state = projectReducer(state, { type: "REMOVE_SECTION", sectionId: "sec-break" });
+    expect(state.committed.sections.some((section) => section.id === "sec-break"))
+      .toBe(false);
+    expect(state.committed.selection.barRange).toBeNull();
+
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.sections.some((section) => section.id === "sec-break"))
+      .toBe(true);
+    expect(state.committed.selection.barRange).toEqual({ startBar: 24, endBar: 32 });
+  });
+
+  it("replaces MIDI and audio clips with undo support", () => {
+    let state = createInitialStore();
+    const midiTrack = state.committed.tracks.find(
+      (track) => track.id === "trk-drums" && track.kind === "midi",
+    );
+    expect(midiTrack?.kind).toBe("midi");
+    if (midiTrack?.kind !== "midi") return;
+    const midiClip = midiTrack.clips[0];
+    const movedMidiClip = {
+      ...midiClip,
+      startBeat: midiClip.startBeat + 4,
+      notes: midiClip.notes.map((note) => ({ ...note, startBeat: note.startBeat + 4 })),
+    };
+
+    state = projectReducer(state, {
+      type: "COMMIT_PATCHES",
+      patches: [
+        {
+          type: "replaceMidiClip",
+          trackId: midiTrack.id,
+          clipId: midiClip.id,
+          clip: movedMidiClip,
+        },
+      ],
+    });
+    expect(
+      state.committed.tracks
+        .find((track) => track.id === midiTrack.id && track.kind === "midi")
+        ?.clips[0].startBeat,
+    ).toBe(midiClip.startBeat + 4);
+
+    state = projectReducer(state, { type: "UNDO" });
+    expect(
+      state.committed.tracks
+        .find((track) => track.id === midiTrack.id && track.kind === "midi")
+        ?.clips[0].startBeat,
+    ).toBe(midiClip.startBeat);
+
+    const audioTrack = {
+      id: "trk-audio-replace",
+      name: "Audio",
+      kind: "audio" as const,
+      mute: false,
+      solo: false,
+      volume: 0.8,
+      locked: false,
+      clips: [
+        {
+          id: "clip-audio-replace",
+          trackId: "trk-audio-replace",
+          name: "Audio Clip",
+          startBeat: 0,
+          durationBeats: 4,
+          assetPath: "assets/audio/hook.wav",
+          locked: false,
+        },
+      ],
+    };
+    state = projectReducer(state, { type: "ADD_AUDIO_TRACK", track: audioTrack });
+    state = projectReducer(state, {
+      type: "COMMIT_PATCHES",
+      patches: [
+        {
+          type: "replaceAudioClip",
+          trackId: audioTrack.id,
+          clipId: audioTrack.clips[0].id,
+          clip: { ...audioTrack.clips[0], startBeat: 8 },
+        },
+      ],
+    });
+
+    const replacedAudio = state.committed.tracks.find(
+      (track) => track.id === audioTrack.id && track.kind === "audio",
+    );
+    expect(replacedAudio?.kind).toBe("audio");
+    if (replacedAudio?.kind !== "audio") return;
+    expect(replacedAudio.clips[0].startBeat).toBe(8);
+  });
 });
 
 describe("DEMO_PROJECT", () => {

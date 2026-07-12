@@ -7,6 +7,7 @@ import {
   applyPatches,
   findMidiTrackByName,
   resolveMidiTrackForTool,
+  sourceDurationForMidiClip,
   type BarRange,
   type PreviewTake,
   type PreviewTransaction,
@@ -61,7 +62,7 @@ function replaceOrAddClipPatch(
   const track = project.tracks.find((t) => t.id === trackId && t.kind === "midi");
   const existing = track?.kind === "midi"
     ? track.clips.find(
-        (c) => c.startBeat === clip.startBeat && c.durationBeats === clip.durationBeats,
+        (c) => c.startBeat === clip.startBeat && sourceDurationForMidiClip(c) === clip.durationBeats,
       )
     : undefined;
   if (existing) {

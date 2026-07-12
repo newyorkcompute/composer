@@ -1,6 +1,8 @@
 import {
   barRangeToBeatRange,
+  expandedMidiClipNotes,
   findMidiTrackByName,
+  isMidiClipLooping,
   notesInBeatRange,
   type BarRange,
   type Beat,
@@ -188,17 +190,23 @@ function gatherTrackNotesWithExpansion(
   for (const track of tracks) {
     for (const clip of track.clips) {
       if (!clipOverlapsRange(clip, startBeat, endBeat)) continue;
-      const clipEnd = clip.startBeat + clip.durationBeats;
-      const patternNotes = notesInBeatRange(clip.notes, clip.startBeat, clipEnd);
-      expandedDirect.push(
-        ...expandNotesToBeatRange(
-          patternNotes,
-          clip.startBeat,
-          clipEnd,
-          startBeat,
-          endBeat,
-        ),
-      );
+      if (isMidiClipLooping(clip)) {
+        expandedDirect.push(
+          ...notesInBeatRange(expandedMidiClipNotes(clip), startBeat, endBeat),
+        );
+      } else {
+        const clipEnd = clip.startBeat + clip.durationBeats;
+        const patternNotes = notesInBeatRange(clip.notes, clip.startBeat, clipEnd);
+        expandedDirect.push(
+          ...expandNotesToBeatRange(
+            patternNotes,
+            clip.startBeat,
+            clipEnd,
+            startBeat,
+            endBeat,
+          ),
+        );
+      }
     }
   }
   if (expandedDirect.length > 0) {

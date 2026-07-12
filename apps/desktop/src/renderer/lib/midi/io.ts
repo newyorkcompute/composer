@@ -3,6 +3,7 @@ import {
   barsToBeats,
   createClipId,
   createNoteId,
+  expandedMidiClipNotes,
   type MidiClip,
   type MidiNote,
   type Project,
@@ -90,7 +91,7 @@ export function exportProjectMidi(project: Project): ArrayBuffer {
     const midiTrack = midi.addTrack();
     midiTrack.name = track.name;
     for (const clip of track.clips) {
-      for (const note of clip.notes) {
+      for (const note of expandedMidiClipNotes(clip)) {
         midiTrack.addNote({
           midi: note.pitch,
           time: note.startBeat * secondsPerBeat,
