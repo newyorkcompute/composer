@@ -4,6 +4,8 @@ import { createRoot } from "react-dom/client";
 import { EditorApp } from "@/components/editor/EditorApp";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { ProjectStoreProvider } from "@/hooks/useProjectStore";
+import "@fontsource-variable/geist/index.css";
+import "@fontsource-variable/geist-mono/index.css";
 import "./globals.css";
 
 document.documentElement.classList.add("dark", "h-full", "antialiased");
