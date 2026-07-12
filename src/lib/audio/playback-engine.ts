@@ -1,5 +1,8 @@
 import * as Tone from "tone";
+import { clampBeat } from "@/lib/editor/zoom";
 import { barsToBeats, type AudioClip, type MidiClip, type Project, type Track } from "@/lib/project";
+import { PlaybackRequestState } from "./playback-request-state";
+import { resolveStopBeat } from "./playback-stop-beat";
 
 export type PlaybackState = "stopped" | "playing" | "paused";
 
@@ -34,6 +37,7 @@ class PlaybackEngine {
   private polySynths = new Map<string, Tone.PolySynth>();
   private players = new Map<string, Tone.Player>();
   private scheduledIds: number[] = [];
+  private playRequests = new PlaybackRequestState();
 
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
@@ -125,7 +129,7 @@ class PlaybackEngine {
     }
   }
 
-  async loadProject(project: Project): Promise<void> {
+  loadProject(project: Project): void {
     this.project = project;
     Tone.Transport.bpm.value = project.tempo;
     this.endBeat = barsToBeats(project.lengthBars, project.timeSignature);
@@ -193,6 +197,7 @@ class PlaybackEngine {
     clip: AudioClip,
     secondsPerBeat: number,
     audible: boolean,
+    playGeneration: number,
   ): void {
     if (!audible || track.kind !== "audio") return;
     const channel = this.getChannel(track);
@@ -201,7 +206,13 @@ class PlaybackEngine {
 
     const id = Tone.Transport.schedule(() => {
       void this.loadPlayer(clip).then((player) => {
-        if (!player?.loaded) return;
+        if (
+          !player?.loaded ||
+          !this.playRequests.isCurrent(playGeneration) ||
+          this.state !== "playing"
+        ) {
+          return;
+        }
         player.connect(channel);
         player.start(0, 0, clip.durationBeats * secondsPerBeat);
       });
@@ -222,15 +233,25 @@ class PlaybackEngine {
   }
 
   async play(project: Project, fromBeat?: number): Promise<void> {
-    await Tone.start();
-    this.clearSchedule();
-    await this.loadProject(project);
+    const playGeneration = this.playRequests.requestPlay();
+    const maxBeat = barsToBeats(project.lengthBars, project.timeSignature);
+    const requestedBeat = clampBeat(fromBeat ?? 0, maxBeat);
 
-    this.startBeat = fromBeat ?? 0;
+    try {
+      await Tone.start();
+    } catch {
+      if (this.playRequests.isCurrent(playGeneration)) this.stop();
+      return;
+    }
+
+    if (!this.playRequests.isCurrent(playGeneration)) return;
+
+    this.stopActivePlayback(false);
+    this.loadProject(project);
+
+    this.startBeat = requestedBeat;
     const secondsPerBeat = 60 / project.tempo;
-    Tone.Transport.stop();
     Tone.Transport.position = 0;
-    Tone.Transport.cancel();
 
     for (const track of project.tracks) {
       const audible = this.isAudible(track, project.tracks);
@@ -240,7 +261,13 @@ class PlaybackEngine {
         }
       } else {
         for (const clip of track.clips) {
-          this.scheduleAudioClip(track, clip, secondsPerBeat, audible);
+          this.scheduleAudioClip(
+            track,
+            clip,
+            secondsPerBeat,
+            audible,
+            playGeneration,
+          );
         }
       }
     }
@@ -256,6 +283,19 @@ class PlaybackEngine {
   }
 
   stop(): void {
+    this.playRequests.cancel();
+    this.startBeat = clampBeat(
+      resolveStopBeat(
+        this.state,
+        this.startBeat,
+        this.beatFromTransport(),
+      ),
+      this.endBeat,
+    );
+    this.stopActivePlayback();
+  }
+
+  private stopActivePlayback(emit = true): void {
     Tone.Transport.stop();
     Tone.Transport.cancel();
     this.clearSchedule();
@@ -265,15 +305,20 @@ class PlaybackEngine {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
-    this.emit();
+    if (emit) this.emit();
   }
 
   seek(beat: number): void {
-    const wasPlaying = this.state === "playing";
-    this.stop();
-    this.startBeat = beat;
-    if (wasPlaying && this.project) void this.play(this.project, beat);
-    else this.emit();
+    const maxBeat = this.endBeat > 0 ? this.endBeat : 0;
+    const clampedBeat = clampBeat(beat, maxBeat);
+    const shouldResume = this.playRequests.supersede();
+
+    this.startBeat = clampedBeat;
+    this.stopActivePlayback();
+
+    if (shouldResume && this.project) {
+      void this.play(this.project, clampedBeat);
+    }
   }
 
   private startRaf(): void {

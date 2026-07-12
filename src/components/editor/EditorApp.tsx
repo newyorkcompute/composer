@@ -28,6 +28,7 @@ import {
   useArrangementZoom,
 } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
+import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
 import {
   barToPx,
   clampPixelsPerBeat,
@@ -45,6 +46,7 @@ import { importMidiToClip, MidiImportError } from "@/lib/midi/io";
 
 function EditorAppInner() {
   const { project, store, dispatch } = useProjectStore();
+  useSpaceTransportShortcut();
   const {
     pixelsPerBeat,
     trackRowHeight,

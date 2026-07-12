@@ -22,6 +22,40 @@ export function pxToBeat(px: number, pixelsPerBeat: number): number {
   return px / pixelsPerBeat;
 }
 
+/** Clamp a beat position to the valid project range [0, maxBeat]. */
+export function clampBeat(beat: number, maxBeat: number): number {
+  if (maxBeat <= 0) return 0;
+  return Math.min(Math.max(0, beat), maxBeat);
+}
+
+/** Map a viewport pointer X coordinate to a clamped seek beat. */
+export function pointerToSeekBeat(
+  clientX: number,
+  contentRectLeft: number,
+  pixelsPerBeat: number,
+  maxBeat: number,
+): number {
+  const contentPx = pointerXToContentPx(clientX, contentRectLeft);
+  return clampBeat(pxToBeat(contentPx, pixelsPerBeat), maxBeat);
+}
+
+export function formatSeekAriaValue(beat: number, beatsPerBar: number): string {
+  const bar = Math.floor(beat / beatsPerBar) + 1;
+  const beatInBar = Math.floor(beat % beatsPerBar) + 1;
+  return `Bar ${bar}, beat ${beatInBar}`;
+}
+
+export function stepSeekBeat(
+  currentBeat: number,
+  direction: -1 | 1,
+  beatsPerBar: number,
+  maxBeat: number,
+  step: "beat" | "bar" = "beat",
+): number {
+  const delta = step === "bar" ? beatsPerBar : 1;
+  return clampBeat(currentBeat + direction * delta, maxBeat);
+}
+
 /**
  * Convert a pointer's viewport X coordinate to content pixels. A scrolled
  * element's bounding rect already includes its scroll offset.

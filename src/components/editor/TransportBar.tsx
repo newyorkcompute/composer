@@ -47,7 +47,7 @@ export function TransportBar() {
                 {isPlaying ? <Square size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
               </Button>
             </TooltipTrigger>
-            <TooltipContent>{isPlaying ? "Stop" : "Play"}</TooltipContent>
+            <TooltipContent>{isPlaying ? "Stop (Space)" : "Play (Space)"}</TooltipContent>
           </Tooltip>
         </div>
         <div className="flex items-center gap-1">
