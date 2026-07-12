@@ -28,14 +28,25 @@ import {
   useArrangementZoom,
 } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
+import { useEditorHistoryShortcuts } from "@/hooks/useEditorHistoryShortcuts";
 import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
 import {
+  applyShiftWheelHorizontalScroll,
   barToPx,
   clampPixelsPerBeat,
   clampTrackRowHeight,
   computeHorizontalZoomScroll,
   computeVerticalZoomScroll,
 } from "@/lib/editor/zoom";
+import {
+  COMPOSER_LAYOUT_BREAKPOINT,
+  COMPOSER_PANEL_DEFAULT_WIDTH,
+  PIANO_ROLL_DEFAULT_HEIGHT,
+  clampToBounds,
+  composerPanelDesktopBounds,
+  composerPanelMobileBounds,
+  pianoRollBounds,
+} from "@/lib/editor/panel-resize";
 import {
   createClipId,
   createEmptyAudioTrack,
@@ -47,6 +58,7 @@ import { importMidiToClip, MidiImportError } from "@/lib/midi/io";
 function EditorAppInner() {
   const { project, store, dispatch } = useProjectStore();
   useSpaceTransportShortcut();
+  useEditorHistoryShortcuts();
   const {
     pixelsPerBeat,
     trackRowHeight,
@@ -54,6 +66,15 @@ function EditorAppInner() {
     setTrackRowHeight,
   } = useArrangementZoom();
   const [importError, setImportError] = useState<string | null>(null);
+  const [composerOpen, setComposerOpen] = useState(true);
+  const [pianoRollPanelHeight, setPianoRollPanelHeight] = useState(
+    PIANO_ROLL_DEFAULT_HEIGHT,
+  );
+  const [composerPanelWidth, setComposerPanelWidth] = useState(
+    COMPOSER_PANEL_DEFAULT_WIDTH,
+  );
+  const [composerPanelMobileHeight, setComposerPanelMobileHeight] = useState(280);
+  const [viewport, setViewport] = useState({ width: 1280, height: 800 });
   const timelineScrollRef = useRef<HTMLDivElement>(null);
   const clipScrollRef = useRef<HTMLDivElement>(null);
   const trackScrollRef = useRef<HTMLDivElement>(null);
@@ -65,6 +86,36 @@ function EditorAppInner() {
   const prevZoom = useRef({ pixelsPerBeat, trackRowHeight });
   const midiInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const updateViewport = () => {
+      setViewport({
+        width: window.innerWidth,
+        height: window.innerHeight,
+      });
+    };
+
+    updateViewport();
+    window.addEventListener("resize", updateViewport);
+    return () => window.removeEventListener("resize", updateViewport);
+  }, []);
+
+  const pianoRollSizeBounds = pianoRollBounds(viewport.height);
+  const composerDesktopBounds = composerPanelDesktopBounds(viewport.width);
+  const composerMobileBounds = composerPanelMobileBounds(viewport.height);
+
+  const pianoRollHeight = clampToBounds(pianoRollPanelHeight, pianoRollSizeBounds);
+  const composerWidth = clampToBounds(composerPanelWidth, composerDesktopBounds);
+  const composerMobileHeight = clampToBounds(
+    composerPanelMobileHeight,
+    composerMobileBounds,
+  );
+
+  const shellStyle = {
+    "--composer-panel-width": `${composerWidth}px`,
+    "--composer-panel-mobile-height": `${composerMobileHeight}px`,
+    "--piano-roll-height": `${pianoRollHeight}px`,
+  } as React.CSSProperties;
 
   const syncFromClip = useCallback(
     (scrollLeft: number, scrollTop: number) => {
@@ -176,13 +227,6 @@ function EditorAppInner() {
     const timelineEl = timelineScrollRef.current;
     if (!clipEl || !timelineEl) return;
 
-    const handleShiftWheel = (e: WheelEvent, sourceEl: HTMLDivElement) => {
-      if (!e.shiftKey || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return false;
-      e.preventDefault();
-      sourceEl.scrollLeft += e.deltaY;
-      return true;
-    };
-
     const onClipWheel = (e: WheelEvent) => {
       if (e.metaKey || e.ctrlKey) {
         queueHorizontalWheelZoom(e, clipEl);
@@ -212,7 +256,7 @@ function EditorAppInner() {
         return;
       }
 
-      handleShiftWheel(e, clipEl);
+      applyShiftWheelHorizontalScroll(clipEl, e);
     };
 
     const onTimelineWheel = (e: WheelEvent) => {
@@ -220,7 +264,7 @@ function EditorAppInner() {
         queueHorizontalWheelZoom(e, timelineEl);
         return;
       }
-      handleShiftWheel(e, timelineEl);
+      applyShiftWheelHorizontalScroll(timelineEl, e);
     };
 
     clipEl.addEventListener("wheel", onClipWheel, { passive: false });
@@ -345,9 +389,15 @@ function EditorAppInner() {
   };
 
   return (
-    <div className="editor-shell">
+    <div
+      className={composerOpen ? "editor-shell" : "editor-shell editor-shell-composer-collapsed"}
+      style={shellStyle}
+    >
       <div className="editor-main">
-        <TransportBar />
+        <TransportBar
+          composerOpen={composerOpen}
+          onComposerToggle={() => setComposerOpen((open) => !open)}
+        />
 
         <div className="editor-toolbar-secondary">
           <Tooltip>
@@ -446,10 +496,24 @@ function EditorAppInner() {
           </div>
         </div>
 
-        <PianoRoll />
+        <PianoRoll
+          panelHeight={pianoRollHeight}
+          onPanelHeightChange={setPianoRollPanelHeight}
+          panelHeightBounds={pianoRollSizeBounds}
+        />
       </div>
 
-      <ComposerPanel />
+      <ComposerPanel
+        hidden={!composerOpen}
+        onClose={() => setComposerOpen(false)}
+        desktopWidth={composerWidth}
+        onDesktopWidthChange={setComposerPanelWidth}
+        desktopWidthBounds={composerDesktopBounds}
+        mobileHeight={composerMobileHeight}
+        onMobileHeightChange={setComposerPanelMobileHeight}
+        mobileHeightBounds={composerMobileBounds}
+        layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
+      />
     </div>
   );
 }

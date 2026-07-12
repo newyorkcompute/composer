@@ -1,4 +1,4 @@
-import { applyPatches, cloneProject } from "./helpers";
+import { applyPatches, cloneProject, normalizeTrackName, selectionAfterTrackRemoval } from "./helpers";
 import { DEMO_PROJECT } from "./demo";
 import type { PreviewTake, Project, ProjectStore, StoreAction } from "./types";
 
@@ -104,6 +104,38 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
           { type: "addAudioClip", trackId: action.trackId, clip: action.clip },
         ]),
       );
+
+    case "RENAME_TRACK": {
+      const normalized = normalizeTrackName(action.name);
+      if (!normalized) return state;
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.name === normalized) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, name: normalized } : t,
+        ),
+      }));
+    }
+
+    case "REMOVE_TRACK": {
+      const removed = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!removed) return state;
+      const resolved = resolveProject(state);
+      const resolvedRemoved =
+        resolved.tracks.find((track) => track.id === action.trackId) ?? removed;
+      const next = {
+        ...state.committed,
+        tracks: state.committed.tracks.filter((t) => t.id !== action.trackId),
+        selection: selectionAfterTrackRemoval(resolved, resolvedRemoved),
+      };
+      return {
+        committed: next,
+        past: pushHistory(state.past, state.committed),
+        future: [],
+        preview: null,
+      };
+    }
 
     case "UNDO":
       if (state.past.length === 0) return state;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project";
+import { DEMO_AUDIO_TRACK } from "@/lib/project/test-fixtures";
 import {
   generateBassClip,
   generateChordClip,
@@ -111,6 +112,7 @@ describe("deterministic generators", () => {
       ...store,
       committed: {
         ...store.committed,
+        tracks: [...store.committed.tracks, DEMO_AUDIO_TRACK],
         selection: {
           ...store.committed.selection,
           trackIds: ["trk-vox"],

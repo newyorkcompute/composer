@@ -3,14 +3,16 @@ import {
   composerProjectContextSchema,
   type ComposerProjectContext,
 } from "@/lib/agent/schema";
+import { buildMidiExcerpt } from "@/lib/agent/midi-excerpt";
 
 export function buildCompactProjectContext(project: Project): ComposerProjectContext {
+  const barRange = project.selection.barRange;
   return composerProjectContextSchema.parse({
     name: project.name,
     tempo: project.tempo,
     key: project.key,
     scale: project.scale,
-    barRange: project.selection.barRange,
+    barRange,
     selectedTrackIds: [...project.selection.trackIds],
     tracks: project.tracks.map((track) => ({
       id: track.id,
@@ -18,5 +20,6 @@ export function buildCompactProjectContext(project: Project): ComposerProjectCon
       kind: track.kind,
       clipCount: track.clips.length,
     })),
+    midiExcerpt: buildMidiExcerpt(project, barRange),
   });
 }

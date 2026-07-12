@@ -168,6 +168,37 @@ export function createEmptyMidiTrack(name: string): MidiTrack {
   };
 }
 
+export const MAX_TRACK_NAME_LENGTH = 80;
+
+/** Trim, reject empty names, and cap length. Returns null when the result would be empty. */
+export function normalizeTrackName(name: string): string | null {
+  const trimmed = name.trim();
+  if (!trimmed) return null;
+  return trimmed.slice(0, MAX_TRACK_NAME_LENGTH);
+}
+
+export function selectionAfterTrackRemoval(
+  project: Project,
+  removedTrack: Track,
+): Project["selection"] {
+  const removedClipIds = new Set(removedTrack.clips.map((c) => c.id));
+  const removedNoteIds = new Set<NoteId>();
+  if (removedTrack.kind === "midi") {
+    for (const clip of removedTrack.clips) {
+      for (const note of clip.notes) {
+        removedNoteIds.add(note.id);
+      }
+    }
+  }
+
+  return {
+    trackIds: project.selection.trackIds.filter((id) => id !== removedTrack.id),
+    clipIds: project.selection.clipIds.filter((id) => !removedClipIds.has(id)),
+    noteIds: project.selection.noteIds.filter((id) => !removedNoteIds.has(id)),
+    barRange: project.selection.barRange,
+  };
+}
+
 export function createEmptyAudioTrack(name: string): AudioTrack {
   return {
     id: createTrackId(),

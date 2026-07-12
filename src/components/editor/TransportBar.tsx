@@ -7,6 +7,8 @@ import {
   Redo2,
   Download,
   Music2,
+  PanelRightClose,
+  PanelRightOpen,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,7 +21,12 @@ import { usePlayback } from "@/hooks/usePlayback";
 import { exportProjectMidi, downloadMidi } from "@/lib/midi/io";
 import { beatsToBars } from "@/lib/project";
 
-export function TransportBar() {
+interface TransportBarProps {
+  composerOpen: boolean;
+  onComposerToggle: () => void;
+}
+
+export function TransportBar({ composerOpen, onComposerToggle }: TransportBarProps) {
   const { project, store, dispatch, canUndo, canRedo } = useProjectStore();
   const { isPlaying, play, stop, currentBeat } = usePlayback();
 
@@ -83,13 +90,16 @@ export function TransportBar() {
           </Tooltip>
         </div>
         <div className="editor-transport-readout" aria-live="polite">
-          <span className="font-mono text-sm tabular-nums">
+          <span className="font-mono text-sm tabular-nums whitespace-nowrap">
             {String(currentBar + 1).padStart(2, "0")}
             <span className="text-muted-foreground">
               :{String(Math.floor((currentBeat % project.timeSignature.beatsPerBar) + 1)).padStart(2, "0")}
             </span>
+            <span className="editor-transport-readout-sep" aria-hidden>
+              ·
+            </span>
+            <span className="text-muted-foreground">{project.tempo} BPM</span>
           </span>
-          <span className="text-xs text-muted-foreground">{project.tempo} BPM</span>
         </div>
       </div>
 
@@ -110,6 +120,21 @@ export function TransportBar() {
             </Button>
           </TooltipTrigger>
           <TooltipContent>Export MIDI</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              onClick={onComposerToggle}
+              aria-label={composerOpen ? "Hide Composer" : "Show Composer"}
+              aria-pressed={composerOpen}
+            >
+              {composerOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{composerOpen ? "Hide Composer" : "Show Composer"}</TooltipContent>
         </Tooltip>
       </div>
     </header>

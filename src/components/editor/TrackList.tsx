@@ -1,6 +1,7 @@
 "use client";
 
-import { Volume2, VolumeX, Headphones } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Headphones, Pencil, Trash2, Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -17,6 +18,45 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
   const { project, dispatch } = useProjectStore();
   const { trackRowHeight } = useArrangementZoom();
   const isSelected = project.selection.trackIds.includes(track.id);
+  const [isRenaming, setIsRenaming] = useState(false);
+  const [draftName, setDraftName] = useState(track.name);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const skipBlurCommitRef = useRef(false);
+
+  useEffect(() => {
+    if (!isRenaming) return;
+    const input = inputRef.current;
+    input?.focus();
+    input?.select();
+  }, [isRenaming]);
+
+  const startRename = (event: { stopPropagation: () => void }) => {
+    event.stopPropagation();
+    skipBlurCommitRef.current = false;
+    setDraftName(track.name);
+    setIsRenaming(true);
+  };
+
+  const commitRename = () => {
+    setIsRenaming(false);
+    dispatch({ type: "RENAME_TRACK", trackId: track.id, name: draftName });
+  };
+
+  const cancelRename = () => {
+    setIsRenaming(false);
+  };
+
+  const handleRenameBlur = () => {
+    if (skipBlurCommitRef.current) {
+      skipBlurCommitRef.current = false;
+      return;
+    }
+    commitRename();
+  };
+
+  const stopRowOverlay = (event: { stopPropagation: () => void }) => {
+    event.stopPropagation();
+  };
 
   return (
     <div
@@ -24,18 +64,87 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
       style={{ height: trackRowHeight }}
       role="row"
     >
-      <div className="flex items-center gap-2 min-w-0 flex-1">
+      <div className="relative z-1 flex min-w-0 flex-1 items-center gap-2">
         <span
           className="editor-track-dot"
           style={{ backgroundColor: `var(--track-${index % 6})` }}
           aria-hidden
         />
-        <span className="truncate text-xs font-medium">{track.name}</span>
+        {isRenaming ? (
+          <input
+            ref={inputRef}
+            type="text"
+            className="editor-track-rename-input"
+            value={draftName}
+            onChange={(event) => setDraftName(event.target.value)}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === "Enter") {
+                event.preventDefault();
+                commitRename();
+              } else if (event.key === "Escape") {
+                event.preventDefault();
+                skipBlurCommitRef.current = true;
+                cancelRename();
+              }
+            }}
+            onBlur={handleRenameBlur}
+            onClick={stopRowOverlay}
+            onPointerDown={stopRowOverlay}
+            aria-label={`Rename ${track.name}`}
+          />
+        ) : (
+          <span
+            className="truncate text-xs font-medium"
+            onDoubleClick={startRename}
+          >
+            {track.name}
+          </span>
+        )}
         <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
           {track.kind}
         </span>
+        <div className="editor-track-actions ml-auto flex items-center gap-0.5">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="relative z-1"
+                onClick={startRename}
+                onPointerDown={stopRowOverlay}
+                aria-label={`Rename ${track.name}`}
+              >
+                <Pencil size={12} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>Rename</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="relative z-1 text-destructive hover:text-destructive"
+                onClick={(event) => {
+                  stopRowOverlay(event);
+                  dispatch({ type: "REMOVE_TRACK", trackId: track.id });
+                }}
+                onPointerDown={stopRowOverlay}
+                aria-label={`Remove ${track.name}`}
+              >
+                <Trash2 size={12} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              Remove {track.name} (undo with Cmd+Z)
+            </TooltipContent>
+          </Tooltip>
+        </div>
       </div>
-      <div className="flex items-center gap-1.5">
+      <div className="relative z-1 flex items-center gap-1.5">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -43,12 +152,14 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
               variant="ghost"
               size="icon-xs"
               className={cn(
-                "relative z-[1]",
+                "relative z-1",
                 track.mute && "border-primary bg-primary/10 text-primary",
               )}
-              onClick={() =>
-                dispatch({ type: "SET_TRACK_MUTE", trackId: track.id, mute: !track.mute })
-              }
+              onClick={(event) => {
+                stopRowOverlay(event);
+                dispatch({ type: "SET_TRACK_MUTE", trackId: track.id, mute: !track.mute });
+              }}
+              onPointerDown={stopRowOverlay}
               aria-label={track.mute ? "Unmute track" : "Mute track"}
               aria-pressed={track.mute}
             >
@@ -64,12 +175,14 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
               variant="ghost"
               size="icon-xs"
               className={cn(
-                "relative z-[1]",
+                "relative z-1",
                 track.solo && "border-primary bg-primary/10 text-primary",
               )}
-              onClick={() =>
-                dispatch({ type: "SET_TRACK_SOLO", trackId: track.id, solo: !track.solo })
-              }
+              onClick={(event) => {
+                stopRowOverlay(event);
+                dispatch({ type: "SET_TRACK_SOLO", trackId: track.id, solo: !track.solo });
+              }}
+              onPointerDown={stopRowOverlay}
               aria-label={track.solo ? "Unsolo track" : "Solo track"}
               aria-pressed={track.solo}
             >
@@ -79,7 +192,7 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
           <TooltipContent>{track.solo ? "Unsolo" : "Solo"}</TooltipContent>
         </Tooltip>
         <Slider
-          className="relative z-[1] w-12"
+          className="relative z-1 w-12"
           min={0}
           max={1}
           step={0.01}
@@ -91,6 +204,7 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
               volume,
             })
           }
+          onPointerDown={stopRowOverlay}
           aria-label={`${track.name} volume`}
         />
         <Volume2 size={12} className="text-muted-foreground shrink-0" aria-hidden />

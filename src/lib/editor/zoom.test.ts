@@ -1,9 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  applyShiftWheelHorizontalScroll,
   barToPx,
   beatToPx,
   clampBeat,
   clampPixelsPerBeat,
+  clampScrollOffset,
   clampTrackRowHeight,
   computeHorizontalZoomScroll,
   computeVerticalZoomScroll,
@@ -19,6 +21,7 @@ import {
   pxToBeat,
   stepSeekBeat,
   stepZoom,
+  wheelZoomFactor,
   zoomPercent,
 } from "./zoom";
 
@@ -86,6 +89,52 @@ describe("computeVerticalZoomScroll", () => {
 
   it("never returns negative scroll", () => {
     expect(computeVerticalZoomScroll(0, 10, 84, 56)).toBe(0);
+  });
+});
+
+describe("clampScrollOffset", () => {
+  it("clamps scroll offsets to content bounds", () => {
+    expect(clampScrollOffset(50, 200, 100)).toBe(50);
+    expect(clampScrollOffset(150, 200, 100)).toBe(100);
+    expect(clampScrollOffset(-10, 200, 100)).toBe(0);
+    expect(clampScrollOffset(20, 80, 100)).toBe(0);
+  });
+});
+
+describe("wheelZoomFactor", () => {
+  it("returns zoom multipliers from delta direction", () => {
+    expect(wheelZoomFactor(1)).toBeLessThan(1);
+    expect(wheelZoomFactor(-1)).toBeGreaterThan(1);
+  });
+});
+
+describe("applyShiftWheelHorizontalScroll", () => {
+  it("scrolls horizontally for shift+vertical wheel", () => {
+    const element = { scrollLeft: 10 } as HTMLElement;
+    const preventDefault = vi.fn();
+    const handled = applyShiftWheelHorizontalScroll(element, {
+      shiftKey: true,
+      deltaX: 0,
+      deltaY: 24,
+      preventDefault,
+    });
+    expect(handled).toBe(true);
+    expect(element.scrollLeft).toBe(34);
+    expect(preventDefault).toHaveBeenCalledOnce();
+  });
+
+  it("ignores non-shift wheel events", () => {
+    const element = { scrollLeft: 10 } as HTMLElement;
+    const preventDefault = vi.fn();
+    const handled = applyShiftWheelHorizontalScroll(element, {
+      shiftKey: false,
+      deltaX: 0,
+      deltaY: 24,
+      preventDefault,
+    });
+    expect(handled).toBe(false);
+    expect(element.scrollLeft).toBe(10);
+    expect(preventDefault).not.toHaveBeenCalled();
   });
 });
 

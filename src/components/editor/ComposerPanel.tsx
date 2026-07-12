@@ -1,12 +1,13 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import { Send, Sparkles, Check, X, RefreshCw, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import {
   buildCompactProjectContext,
@@ -22,7 +23,37 @@ import {
 } from "@/lib/agent/intent";
 import { cn } from "@/lib/utils";
 
-export function ComposerPanel() {
+interface ComposerPanelProps {
+  hidden?: boolean;
+  onClose?: () => void;
+  desktopWidth: number;
+  onDesktopWidthChange: (width: number) => void;
+  desktopWidthBounds: {
+    min: number;
+    max: number;
+    default: number;
+  };
+  mobileHeight: number;
+  onMobileHeightChange: (height: number) => void;
+  mobileHeightBounds: {
+    min: number;
+    max: number;
+    default: number;
+  };
+  layoutBreakpoint: number;
+}
+
+export function ComposerPanel({
+  hidden,
+  onClose,
+  desktopWidth,
+  onDesktopWidthChange,
+  desktopWidthBounds,
+  mobileHeight,
+  onMobileHeightChange,
+  mobileHeightBounds,
+  layoutBreakpoint,
+}: ComposerPanelProps) {
   const { store, dispatch } = useProjectStore();
   const [messages, setMessages] = useState<ComposerMessage[]>([
     createMessage(
@@ -35,6 +66,15 @@ export function ComposerPanel() {
   const [isPending, setIsPending] = useState(false);
   const [plannerNotice, setPlannerNotice] = useState<string | null>(null);
   const submitLock = useRef(false);
+  const [isNarrowLayout, setIsNarrowLayout] = useState(false);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia(`(max-width: ${layoutBreakpoint}px)`);
+    const updateLayout = () => setIsNarrowLayout(mediaQuery.matches);
+    updateLayout();
+    mediaQuery.addEventListener("change", updateLayout);
+    return () => mediaQuery.removeEventListener("change", updateLayout);
+  }, [layoutBreakpoint]);
 
   const barRange = store.committed.selection.barRange;
   const scopeLabel = barRange
@@ -111,10 +151,50 @@ export function ComposerPanel() {
   const activeTake = preview?.takes.find((t) => t.id === preview.activeTakeId);
 
   return (
-    <aside className="editor-composer" aria-label="Composer assistant">
+    <aside
+      className="editor-composer"
+      aria-label="Composer assistant"
+      hidden={hidden}
+      inert={hidden ? true : undefined}
+    >
+      <PanelResizeSeparator
+        orientation="vertical"
+        value={desktopWidth}
+        min={desktopWidthBounds.min}
+        max={desktopWidthBounds.max}
+        defaultValue={desktopWidthBounds.default}
+        onChange={onDesktopWidthChange}
+        className="editor-resize-handle-composer-desktop"
+        label="Resize Composer panel. Drag left to widen, right to narrow. Double-click to reset."
+        hidden={isNarrowLayout}
+      />
+      <PanelResizeSeparator
+        orientation="horizontal"
+        value={mobileHeight}
+        min={mobileHeightBounds.min}
+        max={mobileHeightBounds.max}
+        defaultValue={mobileHeightBounds.default}
+        onChange={onMobileHeightChange}
+        className="editor-resize-handle-composer-mobile"
+        label="Resize Composer panel. Drag up to expand, down to shrink. Double-click to reset."
+        hidden={!isNarrowLayout}
+      />
+
       <header className="editor-composer-header">
         <Sparkles size={16} className="text-muted-foreground" aria-hidden />
         <h2 className="text-sm font-semibold">Composer</h2>
+        {onClose && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="ml-auto"
+            onClick={onClose}
+            aria-label="Hide Composer"
+          >
+            <X size={14} />
+          </Button>
+        )}
       </header>
 
       <div className="editor-composer-scope">
@@ -132,7 +212,7 @@ export function ComposerPanel() {
       </div>
 
       {plannerNotice && (
-        <p className="px-3 py-2 text-[10px] text-[var(--yellow)] border-b border-border">
+        <p className="px-3 py-2 text-[10px] text-(--yellow) border-b border-border">
           {plannerNotice}
         </p>
       )}

@@ -91,6 +91,37 @@ export function stepZoom(
   return Math.min(max, Math.max(min, next));
 }
 
+/** Multiplier for modifier-wheel zoom from wheel delta sign. */
+export function wheelZoomFactor(delta: number): number {
+  return delta > 0 ? 0.92 : 1.08;
+}
+
+/** Clamp a scroll offset to valid content bounds. */
+export function clampScrollOffset(
+  offset: number,
+  contentSize: number,
+  viewportSize: number,
+): number {
+  const maxOffset = Math.max(0, contentSize - viewportSize);
+  return Math.min(maxOffset, Math.max(0, offset));
+}
+
+/**
+ * Normalize Shift+wheel to horizontal scroll when the browser reports
+ * vertical delta only. Returns true when the event was handled.
+ */
+export function applyShiftWheelHorizontalScroll(
+  element: HTMLElement,
+  event: Pick<WheelEvent, "shiftKey" | "deltaX" | "deltaY" | "preventDefault">,
+): boolean {
+  if (!event.shiftKey || Math.abs(event.deltaY) <= Math.abs(event.deltaX)) {
+    return false;
+  }
+  event.preventDefault();
+  element.scrollLeft += event.deltaY;
+  return true;
+}
+
 /** Keep the beat under the cursor fixed on screen when zooming horizontally. */
 export function computeHorizontalZoomScroll(
   scrollLeft: number,

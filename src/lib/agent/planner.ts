@@ -1,6 +1,8 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { generateText, Output } from "ai";
+import { formatMidiExcerptForPrompt } from "@/lib/agent/midi-excerpt";
 import {
+  composerModelPlanSchema,
   composerPlanSchema,
   type ComposerPlan,
   type ComposerProjectContext,
@@ -24,8 +26,16 @@ Allowed tools:
 - generateChords: diatonic chord pads or stabs
 - generateBass: root-focused bass grooves
 - generateDrums: drum patterns (four-on-the-floor, breakbeat, etc.)
-- generateMelodyContinuation: extend or continue existing melodic material
-- generateDropPack: multi-track drop variations with several preview takes`;
+- generateMelodyContinuation: extend or continue existing melodic material, or write a new lead that fits the bass/chords in scope
+- generateDropPack: multi-track drop variations with several preview takes
+
+Always return melodyDirection. For generateMelodyContinuation, return all five fields:
+- relationship: followBass | complementBass | independent (prompts like "goes with the bass" should prefer complementBass or followBass, not independent)
+- density: sparse | medium | dense
+- contour: arch | wave | descending | ascending | mixed
+- register: low | mid | high
+- rhythmicFeel: straight | syncopated
+Derive these from the user wording and the MIDI excerpt. Return melodyDirection as null for every other tool.`;
 
 function getOpenAIProvider() {
   const apiKey = process.env.OPENAI_API_KEY?.trim();
@@ -66,6 +76,7 @@ function formatContext(context: ComposerProjectContext): string {
     `Selected tracks: ${selectedTracks}`,
     "Tracks:",
     trackLines,
+    formatMidiExcerptForPrompt(context.midiExcerpt),
   ].join("\n");
 }
 
@@ -94,14 +105,21 @@ export async function planComposerIntent(
     output: Output.object({
       name: "ComposerIntentPlan",
       description: "Structured intent for a deterministic MIDI preview tool",
-      schema: composerPlanSchema,
+      schema: composerModelPlanSchema,
     }),
   });
 
-  const parsed = composerPlanSchema.safeParse(output);
+  const parsed = composerModelPlanSchema.safeParse(output);
   if (!parsed.success) {
     throw new Error("Model returned an invalid intent plan");
   }
 
-  return parsed.data;
+  return composerPlanSchema.parse({
+    tool: parsed.data.tool,
+    reply: parsed.data.reply,
+    seed: parsed.data.seed,
+    ...(parsed.data.melodyDirection
+      ? { melodyDirection: parsed.data.melodyDirection }
+      : {}),
+  });
 }

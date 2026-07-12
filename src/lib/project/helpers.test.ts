@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "./demo";
+import { DEMO_AUDIO_TRACK } from "./test-fixtures";
 import {
   isPreviewOnlyClip,
   NoMidiTrackError,
@@ -14,6 +15,7 @@ describe("project helpers", () => {
       ...store,
       committed: {
         ...store.committed,
+        tracks: [...store.committed.tracks, DEMO_AUDIO_TRACK],
         selection: {
           ...store.committed.selection,
           trackIds: ["trk-vox"],
@@ -37,7 +39,7 @@ describe("project helpers", () => {
   it("throws when no MIDI tracks exist", () => {
     const audioOnly = {
       ...DEMO_PROJECT,
-      tracks: DEMO_PROJECT.tracks.filter((t) => t.kind === "audio"),
+      tracks: [DEMO_AUDIO_TRACK],
     };
     expect(() =>
       resolveMidiTrackForTool(audioOnly, "generateDrums", []),

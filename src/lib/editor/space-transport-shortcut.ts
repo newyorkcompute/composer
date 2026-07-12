@@ -16,6 +16,7 @@ const INTERACTIVE_ROLES = new Set([
   "combobox",
   "listbox",
   "option",
+  "separator",
 ]);
 
 export function domElementToSpaceTransportNode(

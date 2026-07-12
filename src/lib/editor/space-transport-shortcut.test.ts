@@ -78,6 +78,12 @@ describe("isSpaceTransportBlockedTarget", () => {
     ).toBe(false);
   });
 
+  it("blocks resize separators so arrow keys and Space do not toggle transport", () => {
+    expect(
+      isSpaceTransportBlockedTarget(node("DIV", { role: "separator" })),
+    ).toBe(true);
+  });
+
   it("allows transport from generic editor surfaces", () => {
     expect(isSpaceTransportBlockedTarget(node("DIV"))).toBe(false);
     expect(isSpaceTransportBlockedTarget(null)).toBe(false);

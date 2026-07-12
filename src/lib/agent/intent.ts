@@ -1,8 +1,10 @@
 import { buildCompactProjectContext } from "@/lib/agent/context";
+import { inferMelodyDirectionFromPrompt, withMelodyDirectionDefaults } from "@/lib/agent/melody-direction";
 import {
   composerPlanResponseSchema,
   type ComposerPlan,
   type ComposerProjectContext,
+  type MelodyDirection,
 } from "@/lib/agent/schema";
 import { agentTools, type AgentToolName } from "@/lib/agent/tools";
 import {
@@ -28,14 +30,15 @@ export interface IntentResult {
   barRange: BarRange;
   seed: number;
   reply: string;
+  melodyDirection?: MelodyDirection;
 }
 
 const INTENT_PATTERNS: { pattern: RegExp; tool: AgentToolName; reply: string }[] = [
   { pattern: /\b(drop|pack|full)\b/i, tool: "generateDropPack", reply: "Generated three drop variations (A/B/C)." },
   { pattern: /\b(chord|pad|stab)\b/i, tool: "generateChords", reply: "Generated chord pad preview." },
+  { pattern: /\b(melody|lead|hook|continue)\b/i, tool: "generateMelodyContinuation", reply: "Generated contextual lead preview for the selected bars." },
   { pattern: /\b(bass|sub|groove)\b/i, tool: "generateBass", reply: "Generated bass groove preview." },
   { pattern: /\b(drum|kick|snare|hat)\b/i, tool: "generateDrums", reply: "Generated drum pattern preview." },
-  { pattern: /\b(melody|lead|hook|continue)\b/i, tool: "generateMelodyContinuation", reply: "Generated melody continuation preview." },
 ];
 
 export const DEFAULT_SUGGESTIONS = [
@@ -72,6 +75,9 @@ export function intentFromPlan(plan: ComposerPlan, store: ProjectStore): IntentR
     barRange,
     seed: plan.seed,
     reply: plan.reply,
+    ...(plan.tool === "generateMelodyContinuation" && plan.melodyDirection
+      ? { melodyDirection: withMelodyDirectionDefaults(plan.melodyDirection) }
+      : {}),
   };
 }
 
@@ -79,7 +85,16 @@ export function resolveIntent(prompt: string, store: ProjectStore): IntentResult
   for (const { pattern, tool, reply } of INTENT_PATTERNS) {
     if (pattern.test(prompt)) {
       const { trackId, barRange } = resolveLocalTargets(store, tool);
-      return { tool, trackId, barRange, seed: Date.now() % 10000, reply };
+      return {
+        tool,
+        trackId,
+        barRange,
+        seed: Date.now() % 10000,
+        reply,
+        ...(tool === "generateMelodyContinuation"
+          ? { melodyDirection: inferMelodyDirectionFromPrompt(prompt) }
+          : {}),
+      };
     }
   }
 
@@ -123,6 +138,7 @@ export function runLocalAgent(intent: IntentResult, store: ProjectStore) {
     trackId: intent.trackId,
     barRange: intent.barRange,
     seed: intent.seed,
+    melodyDirection: intent.melodyDirection,
   });
 }
 

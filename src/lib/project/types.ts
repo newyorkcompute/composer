@@ -167,4 +167,6 @@ export type StoreAction =
   | { type: "COMMIT_PATCHES"; patches: readonly ProjectPatch[] }
   | { type: "ADD_MIDI_TRACK"; track: MidiTrack }
   | { type: "ADD_AUDIO_TRACK"; track: AudioTrack }
-  | { type: "ADD_AUDIO_CLIP"; trackId: TrackId; clip: AudioClip };
+  | { type: "ADD_AUDIO_CLIP"; trackId: TrackId; clip: AudioClip }
+  | { type: "RENAME_TRACK"; trackId: TrackId; name: string }
+  | { type: "REMOVE_TRACK"; trackId: TrackId };

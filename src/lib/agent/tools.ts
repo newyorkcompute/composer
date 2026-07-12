@@ -1,3 +1,8 @@
+import type { MelodyDirection } from "@/lib/agent/schema";
+import {
+  gatherMelodyAccompaniment,
+  selectMelodySourceMaterial,
+} from "@/lib/music/melody-context";
 import {
   applyPatches,
   findMidiTrackByName,
@@ -30,6 +35,7 @@ export interface AgentToolInput {
   seed?: number;
   sourceTrackId?: string;
   sourceClipId?: string;
+  melodyDirection?: MelodyDirection;
 }
 
 export interface AgentToolResult {
@@ -123,7 +129,7 @@ export function runGenerateDrums(input: AgentToolInput): AgentToolResult {
 }
 
 export function runGenerateMelodyContinuation(input: AgentToolInput): AgentToolResult {
-  const { store, barRange, seed, sourceTrackId, sourceClipId } = input;
+  const { store, barRange, seed, sourceTrackId, melodyDirection } = input;
   const trackId = resolveMidiTrackForTool(
     store.committed,
     "generateMelodyContinuation",
@@ -131,26 +137,30 @@ export function runGenerateMelodyContinuation(input: AgentToolInput): AgentToolR
   ).id;
   const range = barRange ?? store.committed.selection.barRange ?? { startBar: 8, endBar: 16 };
   const srcTrackId = sourceTrackId ?? trackId;
-  const track = store.committed.tracks.find((t) => t.id === srcTrackId && t.kind === "midi");
-  const clip =
-    track?.kind === "midi"
-      ? track.clips.find((c) => (sourceClipId ? c.id === sourceClipId : true))
-      : undefined;
-  const sourceNotes = clip?.notes ?? [];
+  const { sourceNotes, preserveNotes, referenceNotes } = selectMelodySourceMaterial(
+    store.committed,
+    srcTrackId,
+    range,
+  );
+  const accompaniment = gatherMelodyAccompaniment(store.committed, range);
   const generated = generateMelodyContinuationClip({
     project: store.committed,
     trackId,
     barRange: range,
     seed,
     sourceNotes,
-    preserveNotes: sourceNotes,
+    preserveNotes,
+    referenceNotes,
+    accompanimentBassNotes: accompaniment.bassNotes,
+    accompanimentChordNotes: accompaniment.chordNotes,
+    melodyDirection,
   });
   const patch = replaceOrAddClipPatch(store.committed, trackId, generated);
   const take = buildTake(
     "take-melody",
-    "Melody Extend",
+    "Lead Preview",
     [patch],
-    "Continues existing hook material",
+    "Contextual lead for selected bars (fits bass/chords when present)",
   );
   return buildResult("generateMelodyContinuation", store, [take], take.id);
 }
