@@ -1,0 +1,302 @@
+import * as Tone from "tone";
+import { barsToBeats, type AudioClip, type MidiClip, type Project, type Track } from "@/lib/project";
+
+export type PlaybackState = "stopped" | "playing" | "paused";
+
+export interface PlaybackSnapshot {
+  state: PlaybackState;
+  currentBeat: number;
+}
+
+type Listener = (snapshot: PlaybackSnapshot) => void;
+
+const HAT_PITCHES = new Set([42, 44, 46]);
+
+function trackVoiceKind(track: Track): "drums" | "bass" | "chords" | "lead" | "default" {
+  const name = track.name.toLowerCase();
+  if (name.includes("drum")) return "drums";
+  if (name.includes("bass")) return "bass";
+  if (name.includes("chord") || name.includes("pad")) return "chords";
+  if (name.includes("lead") || name.includes("melody") || name.includes("hook")) return "lead";
+  return "default";
+}
+
+class PlaybackEngine {
+  private listeners = new Set<Listener>();
+  private state: PlaybackState = "stopped";
+  private rafId: number | null = null;
+  private project: Project | null = null;
+  private startBeat = 0;
+  private endBeat = 0;
+  private trackChannels = new Map<string, Tone.Volume>();
+  private drumSynths = new Map<string, Tone.MembraneSynth>();
+  private hatSynths = new Map<string, Tone.NoiseSynth>();
+  private polySynths = new Map<string, Tone.PolySynth>();
+  private players = new Map<string, Tone.Player>();
+  private scheduledIds: number[] = [];
+
+  subscribe(listener: Listener): () => void {
+    this.listeners.add(listener);
+    listener(this.snapshot());
+    return () => this.listeners.delete(listener);
+  }
+
+  private snapshot(): PlaybackSnapshot {
+    return {
+      state: this.state,
+      currentBeat: this.state === "playing" ? this.beatFromTransport() : this.startBeat,
+    };
+  }
+
+  private emit(): void {
+    const snap = this.snapshot();
+    for (const l of this.listeners) l(snap);
+  }
+
+  private beatFromTransport(): number {
+    if (!this.project) return 0;
+    const secondsPerBeat = 60 / this.project.tempo;
+    return this.startBeat + Tone.Transport.seconds / secondsPerBeat;
+  }
+
+  private getChannel(track: Track): Tone.Volume {
+    if (this.trackChannels.has(track.id)) return this.trackChannels.get(track.id)!;
+    const channel = new Tone.Volume(Tone.gainToDb(track.volume)).toDestination();
+    this.trackChannels.set(track.id, channel);
+    return channel;
+  }
+
+  private getPolySynth(trackId: string, kind: ReturnType<typeof trackVoiceKind>, channel: Tone.Volume) {
+    const key = `${trackId}-${kind}`;
+    if (this.polySynths.has(key)) return this.polySynths.get(key)!;
+
+    const options =
+      kind === "bass"
+        ? {
+            oscillator: { type: "sawtooth" as const },
+            envelope: { attack: 0.01, decay: 0.2, sustain: 0.4, release: 0.3 },
+          }
+        : kind === "chords"
+          ? {
+              oscillator: { type: "triangle" as const },
+              envelope: { attack: 0.05, decay: 0.3, sustain: 0.6, release: 0.8 },
+            }
+          : kind === "lead"
+            ? {
+                oscillator: { type: "square" as const },
+                envelope: { attack: 0.005, decay: 0.1, sustain: 0.5, release: 0.2 },
+              }
+            : {};
+
+    const synth = new Tone.PolySynth(Tone.Synth, options).connect(channel);
+    this.polySynths.set(key, synth);
+    return synth;
+  }
+
+  private getDrumSynth(trackId: string, channel: Tone.Volume): Tone.MembraneSynth {
+    if (!this.drumSynths.has(trackId)) {
+      const synth = new Tone.MembraneSynth({
+        pitchDecay: 0.02,
+        octaves: 4,
+        envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.1 },
+      }).connect(channel);
+      this.drumSynths.set(trackId, synth);
+    }
+    return this.drumSynths.get(trackId)!;
+  }
+
+  private getHatSynth(trackId: string, channel: Tone.Volume): Tone.NoiseSynth {
+    if (!this.hatSynths.has(trackId)) {
+      const synth = new Tone.NoiseSynth({
+        envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
+      }).connect(channel);
+      this.hatSynths.set(trackId, synth);
+    }
+    return this.hatSynths.get(trackId)!;
+  }
+
+  private stopPlayers(): void {
+    for (const player of this.players.values()) {
+      try {
+        player.stop();
+      } catch {
+        // Player may not have started yet.
+      }
+    }
+  }
+
+  async loadProject(project: Project): Promise<void> {
+    this.project = project;
+    Tone.Transport.bpm.value = project.tempo;
+    this.endBeat = barsToBeats(project.lengthBars, project.timeSignature);
+    for (const track of project.tracks) {
+      const channel = this.getChannel(track);
+      channel.volume.value = Tone.gainToDb(track.volume);
+    }
+  }
+
+  private clearSchedule(): void {
+    for (const id of this.scheduledIds) Tone.Transport.clear(id);
+    this.scheduledIds = [];
+  }
+
+  private isAudible(track: Track, tracks: readonly Track[]): boolean {
+    const anySolo = tracks.some((t) => t.solo);
+    if (anySolo) return track.solo && !track.mute;
+    return !track.mute;
+  }
+
+  private scheduleMidiClip(
+    track: Track,
+    clip: MidiClip,
+    secondsPerBeat: number,
+    audible: boolean,
+  ): void {
+    if (!audible || track.kind !== "midi") return;
+    const channel = this.getChannel(track);
+    const voice = trackVoiceKind(track);
+
+    for (const note of clip.notes) {
+      const time = (note.startBeat - this.startBeat) * secondsPerBeat;
+      if (time < 0) continue;
+      const duration = Math.max(0.05, note.durationBeats * secondsPerBeat);
+      const vel = note.velocity / 127;
+
+      const id = Tone.Transport.schedule((t) => {
+        if (voice === "drums") {
+          if (HAT_PITCHES.has(note.pitch)) {
+            this.getHatSynth(track.id, channel).triggerAttackRelease(0.05, t, vel);
+          } else {
+            this.getDrumSynth(track.id, channel).triggerAttackRelease(
+              Tone.Frequency(note.pitch, "midi").toFrequency(),
+              duration,
+              t,
+              vel,
+            );
+          }
+        } else {
+          const synth = this.getPolySynth(track.id, voice, channel);
+          synth.triggerAttackRelease(
+            Tone.Frequency(note.pitch, "midi").toNote(),
+            duration,
+            t,
+            vel,
+          );
+        }
+      }, time);
+      this.scheduledIds.push(id);
+    }
+  }
+
+  private scheduleAudioClip(
+    track: Track,
+    clip: AudioClip,
+    secondsPerBeat: number,
+    audible: boolean,
+  ): void {
+    if (!audible || track.kind !== "audio") return;
+    const channel = this.getChannel(track);
+    const time = (clip.startBeat - this.startBeat) * secondsPerBeat;
+    if (time < 0) return;
+
+    const id = Tone.Transport.schedule(() => {
+      void this.loadPlayer(clip).then((player) => {
+        if (!player?.loaded) return;
+        player.connect(channel);
+        player.start(0, 0, clip.durationBeats * secondsPerBeat);
+      });
+    }, time);
+    this.scheduledIds.push(id);
+  }
+
+  private async loadPlayer(clip: AudioClip): Promise<Tone.Player | null> {
+    if (this.players.has(clip.id)) return this.players.get(clip.id)!;
+    try {
+      const player = new Tone.Player(clip.assetPath);
+      await player.load(clip.assetPath);
+      this.players.set(clip.id, player);
+      return player;
+    } catch {
+      return null;
+    }
+  }
+
+  async play(project: Project, fromBeat?: number): Promise<void> {
+    await Tone.start();
+    this.clearSchedule();
+    await this.loadProject(project);
+
+    this.startBeat = fromBeat ?? 0;
+    const secondsPerBeat = 60 / project.tempo;
+    Tone.Transport.stop();
+    Tone.Transport.position = 0;
+    Tone.Transport.cancel();
+
+    for (const track of project.tracks) {
+      const audible = this.isAudible(track, project.tracks);
+      if (track.kind === "midi") {
+        for (const clip of track.clips) {
+          this.scheduleMidiClip(track, clip, secondsPerBeat, audible);
+        }
+      } else {
+        for (const clip of track.clips) {
+          this.scheduleAudioClip(track, clip, secondsPerBeat, audible);
+        }
+      }
+    }
+
+    const duration = (this.endBeat - this.startBeat) * secondsPerBeat;
+    const stopId = Tone.Transport.schedule(() => this.stop(), duration);
+    this.scheduledIds.push(stopId);
+
+    this.state = "playing";
+    this.emit();
+    this.startRaf();
+    Tone.Transport.start();
+  }
+
+  stop(): void {
+    Tone.Transport.stop();
+    Tone.Transport.cancel();
+    this.clearSchedule();
+    this.stopPlayers();
+    this.state = "stopped";
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.emit();
+  }
+
+  seek(beat: number): void {
+    const wasPlaying = this.state === "playing";
+    this.stop();
+    this.startBeat = beat;
+    if (wasPlaying && this.project) void this.play(this.project, beat);
+    else this.emit();
+  }
+
+  private startRaf(): void {
+    const tick = () => {
+      this.emit();
+      if (this.state === "playing") this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  dispose(): void {
+    this.stop();
+    for (const c of this.trackChannels.values()) c.dispose();
+    for (const s of this.polySynths.values()) s.dispose();
+    for (const s of this.drumSynths.values()) s.dispose();
+    for (const s of this.hatSynths.values()) s.dispose();
+    for (const p of this.players.values()) p.dispose();
+    this.trackChannels.clear();
+    this.polySynths.clear();
+    this.drumSynths.clear();
+    this.hatSynths.clear();
+    this.players.clear();
+  }
+}
+
+export const playbackEngine = new PlaybackEngine();

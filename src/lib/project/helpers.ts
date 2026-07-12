@@ -1,0 +1,272 @@
+import type {
+  AudioTrack,
+  Bar,
+  Beat,
+  ClipId,
+  MidiClip,
+  MidiNote,
+  MidiTrack,
+  NoteId,
+  Project,
+  ProjectPatch,
+  ProjectStore,
+  PreviewTake,
+  TimeSignature,
+  Track,
+  TrackId,
+} from "./types";
+
+function getActiveTakeFromStore(state: ProjectStore): PreviewTake | null {
+  if (!state.preview) return null;
+  return (
+    state.preview.takes.find((t) => t.id === state.preview!.activeTakeId) ?? null
+  );
+}
+
+export function barsToBeats(bar: Bar, timeSignature: TimeSignature): Beat {
+  return bar * timeSignature.beatsPerBar;
+}
+
+export function beatsToBars(beat: Beat, timeSignature: TimeSignature): Bar {
+  return beat / timeSignature.beatsPerBar;
+}
+
+export function barRangeToBeatRange(
+  startBar: Bar,
+  endBar: Bar,
+  timeSignature: TimeSignature,
+): { startBeat: Beat; endBeat: Beat } {
+  return {
+    startBeat: barsToBeats(startBar, timeSignature),
+    endBeat: barsToBeats(endBar, timeSignature),
+  };
+}
+
+export function findTrack(project: Project, trackId: TrackId): Track | undefined {
+  return project.tracks.find((t) => t.id === trackId);
+}
+
+export function findMidiTrack(project: Project, trackId: TrackId): MidiTrack | undefined {
+  const track = findTrack(project, trackId);
+  return track?.kind === "midi" ? track : undefined;
+}
+
+export function findMidiClip(
+  project: Project,
+  trackId: TrackId,
+  clipId: ClipId,
+): MidiClip | undefined {
+  const track = findMidiTrack(project, trackId);
+  return track?.clips.find((c) => c.id === clipId);
+}
+
+export function cloneProject(project: Project): Project {
+  return structuredClone(project) as Project;
+}
+
+export function applyPatches(
+  project: Project,
+  patches: readonly ProjectPatch[],
+): Project {
+  let next = cloneProject(project);
+  for (const patch of patches) {
+    next = applyPatch(next, patch);
+  }
+  return next;
+}
+
+export function applyPatch(project: Project, patch: ProjectPatch): Project {
+  switch (patch.type) {
+    case "addMidiTrack":
+      return { ...project, tracks: [...project.tracks, patch.track] };
+    case "addAudioTrack":
+      return { ...project, tracks: [...project.tracks, patch.track] };
+    case "addAudioClip":
+      return mapAudioTrack(project, patch.trackId, (track) => ({
+        ...track,
+        clips: [...track.clips, patch.clip],
+      }));
+    case "addMidiClip":
+      return mapMidiTrack(project, patch.trackId, (track) => ({
+        ...track,
+        clips: [...track.clips, patch.clip],
+      }));
+    case "replaceMidiClip":
+      return mapMidiTrack(project, patch.trackId, (track) => ({
+        ...track,
+        clips: track.clips.map((c) => (c.id === patch.clipId ? patch.clip : c)),
+      }));
+    case "removeMidiClip":
+      return mapMidiTrack(project, patch.trackId, (track) => ({
+        ...track,
+        clips: track.clips.filter((c) => c.id !== patch.clipId),
+      }));
+    case "setMidiClipNotes":
+      return mapMidiTrack(project, patch.trackId, (track) => ({
+        ...track,
+        clips: track.clips.map((c) =>
+          c.id === patch.clipId ? { ...c, notes: [...patch.notes] } : c,
+        ),
+      }));
+    default: {
+      const _exhaustive: never = patch;
+      return _exhaustive;
+    }
+  }
+}
+
+function mapMidiTrack(
+  project: Project,
+  trackId: TrackId,
+  fn: (track: MidiTrack) => MidiTrack,
+): Project {
+  return {
+    ...project,
+    tracks: project.tracks.map((track) => {
+      if (track.id !== trackId || track.kind !== "midi") return track;
+      return fn(track);
+    }),
+  };
+}
+
+function mapAudioTrack(
+  project: Project,
+  trackId: TrackId,
+  fn: (track: AudioTrack) => AudioTrack,
+): Project {
+  return {
+    ...project,
+    tracks: project.tracks.map((track) => {
+      if (track.id !== trackId || track.kind !== "audio") return track;
+      return fn(track);
+    }),
+  };
+}
+
+export function createNoteId(prefix = "note"): NoteId {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
+export function createClipId(prefix = "clip"): ClipId {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
+export function createTrackId(prefix = "trk"): TrackId {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
+export function createEmptyMidiTrack(name: string): MidiTrack {
+  return {
+    id: createTrackId(),
+    name,
+    kind: "midi",
+    mute: false,
+    solo: false,
+    volume: 0.85,
+    locked: false,
+    clips: [],
+  };
+}
+
+export function createEmptyAudioTrack(name: string): AudioTrack {
+  return {
+    id: createTrackId(),
+    name,
+    kind: "audio",
+    mute: false,
+    solo: false,
+    volume: 0.85,
+    locked: false,
+    clips: [],
+  };
+}
+
+export function sortNotes(notes: readonly MidiNote[]): MidiNote[] {
+  return [...notes].sort((a, b) => a.startBeat - b.startBeat || a.pitch - b.pitch);
+}
+
+export function notesInBeatRange(
+  notes: readonly MidiNote[],
+  startBeat: Beat,
+  endBeat: Beat,
+): MidiNote[] {
+  return notes.filter(
+    (n) => n.startBeat < endBeat && n.startBeat + n.durationBeats > startBeat,
+  );
+}
+
+const TOOL_TRACK_HINTS: Record<string, readonly string[]> = {
+  generateDrums: ["drum"],
+  generateBass: ["bass", "sub"],
+  generateChords: ["chord", "pad", "stab"],
+  generateMelodyContinuation: ["lead", "melody", "hook"],
+};
+
+export class NoMidiTrackError extends Error {
+  constructor() {
+    super("No MIDI tracks in project. Add a MIDI track first.");
+    this.name = "NoMidiTrackError";
+  }
+}
+
+/** Pick a MIDI track for generation: semantic name, then selection, then first MIDI track. */
+export function resolveMidiTrackForTool(
+  project: Project,
+  tool: string,
+  selectedTrackIds: readonly TrackId[],
+): MidiTrack {
+  const midiTracks = project.tracks.filter((t): t is MidiTrack => t.kind === "midi");
+  if (midiTracks.length === 0) {
+    throw new NoMidiTrackError();
+  }
+
+  const hints = TOOL_TRACK_HINTS[tool] ?? [];
+  for (const hint of hints) {
+    const match = midiTracks.find((t) => t.name.toLowerCase().includes(hint));
+    if (match) return match;
+  }
+
+  for (const id of selectedTrackIds) {
+    const track = midiTracks.find((t) => t.id === id);
+    if (track) return track;
+  }
+
+  return midiTracks[0];
+}
+
+export function findMidiTrackByName(project: Project, name: string): MidiTrack | undefined {
+  const lower = name.toLowerCase();
+  const track = project.tracks.find(
+    (t): t is MidiTrack => t.kind === "midi" && t.name.toLowerCase() === lower,
+  );
+  return track;
+}
+
+export function isPreviewOnlyClip(
+  store: ProjectStore,
+  trackId: TrackId,
+  clipId: ClipId,
+): boolean {
+  const inCommitted =
+    findMidiTrack(store.committed, trackId)?.clips.some((c) => c.id === clipId) ?? false;
+  if (inCommitted) return false;
+  if (!store.preview) return false;
+  const take = getActiveTakeFromStore(store);
+  if (!take) return false;
+  return take.patches.some((patch) => {
+    if (patch.type === "addMidiClip" && patch.clip.id === clipId) return true;
+    if (patch.type === "replaceMidiClip" && patch.clip.id === clipId) return true;
+    return false;
+  });
+}
+
+export function projectPlaybackFingerprint(store: ProjectStore): string {
+  const take = getActiveTakeFromStore(store);
+  return JSON.stringify({
+    id: store.committed.id,
+    tempo: store.committed.tempo,
+    tracks: store.committed.tracks,
+    previewTakeId: take?.id ?? null,
+    previewPatches: take?.patches ?? null,
+  });
+}
