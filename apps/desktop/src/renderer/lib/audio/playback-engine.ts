@@ -1,8 +1,24 @@
 import * as Tone from "tone";
 import { clampBeat } from "@/lib/editor/zoom";
 import { barsToBeats, type AudioClip, type MidiClip, type Project, type Track } from "@/lib/project";
+import {
+  createMeterBallisticsState,
+  isMeterDisplaySilent,
+  normalizeMeterSamples,
+  meterDisplayFromState,
+  updateMeterBallistics,
+  type MeterBallisticsState,
+  type MeterWaveformValue,
+  type TrackMeterDisplay,
+} from "./meter-levels";
+import { meterAnimationRunner } from "./meter-animation-runner";
 import { PlaybackRequestState } from "./playback-request-state";
 import { resolveStopBeat } from "./playback-stop-beat";
+import { isTrackAudible } from "./track-audible";
+
+export type { TrackMeterDisplay } from "./meter-levels";
+export { isTrackAudible } from "./track-audible";
+export { meterAnimationRunner };
 
 export type PlaybackState = "stopped" | "playing" | "paused";
 
@@ -40,6 +56,8 @@ class PlaybackEngine {
   private startBeat = 0;
   private endBeat = 0;
   private trackChannels = new Map<string, Tone.Volume>();
+  private trackAnalysers = new Map<string, Tone.Analyser>();
+  private trackMeterBallistics = new Map<string, MeterBallisticsState>();
   private drumSynths = new Map<string, Tone.MembraneSynth>();
   private hatSynths = new Map<string, Tone.NoiseSynth>();
   private polySynths = new Map<string, Tone.PolySynth>();
@@ -81,9 +99,75 @@ class PlaybackEngine {
 
   private getChannel(track: Track): Tone.Volume {
     if (this.trackChannels.has(track.id)) return this.trackChannels.get(track.id)!;
-    const channel = new Tone.Volume(Tone.gainToDb(track.volume)).toDestination();
+
+    const channel = new Tone.Volume(Tone.gainToDb(track.volume));
+    channel.toDestination();
+
+    const analyser = new Tone.Analyser({
+      type: "waveform",
+      size: 256,
+      channels: 2,
+      smoothing: 0,
+    });
+    channel.connect(analyser);
+
     this.trackChannels.set(track.id, channel);
+    this.trackAnalysers.set(track.id, analyser);
+    this.trackMeterBallistics.set(track.id, createMeterBallisticsState());
     return channel;
+  }
+
+  private disposeTrackResources(trackId: string): void {
+    this.trackAnalysers.get(trackId)?.dispose();
+    this.trackAnalysers.delete(trackId);
+    this.trackMeterBallistics.delete(trackId);
+
+    this.trackChannels.get(trackId)?.dispose();
+    this.trackChannels.delete(trackId);
+
+    for (const key of [...this.polySynths.keys()]) {
+      if (!key.startsWith(`${trackId}-`)) continue;
+      this.polySynths.get(key)?.dispose();
+      this.polySynths.delete(key);
+    }
+
+    this.drumSynths.get(trackId)?.dispose();
+    this.drumSynths.delete(trackId);
+    this.hatSynths.get(trackId)?.dispose();
+    this.hatSynths.delete(trackId);
+  }
+
+  readTrackWaveform(trackId: string): MeterWaveformValue {
+    const analyser = this.trackAnalysers.get(trackId);
+    if (!analyser) return null;
+    return analyser.getValue() as MeterWaveformValue;
+  }
+
+  getTrackMeterLevels(trackId: string): TrackMeterDisplay | null {
+    const state = this.trackMeterBallistics.get(trackId);
+    if (!state) return null;
+    return meterDisplayFromState(state);
+  }
+
+  advanceTrackMeter(trackId: string, deltaMs: number): boolean {
+    const analyser = this.trackAnalysers.get(trackId);
+    const state = this.trackMeterBallistics.get(trackId);
+    if (!analyser || !state) return false;
+
+    const raw =
+      this.state === "playing" && this.isTrackAudibleById(trackId)
+        ? normalizeMeterSamples(analyser.getValue() as MeterWaveformValue)
+        : normalizeMeterSamples(null);
+    const next = updateMeterBallistics(state, raw, deltaMs);
+    this.trackMeterBallistics.set(trackId, next);
+    return !isMeterDisplaySilent(meterDisplayFromState(next));
+  }
+
+  isTrackAudibleById(trackId: string): boolean {
+    if (!this.project) return false;
+    const track = this.project.tracks.find((candidate) => candidate.id === trackId);
+    if (!track) return false;
+    return isTrackAudible(track, this.project.tracks);
   }
 
   private getPolySynth(trackId: string, kind: ReturnType<typeof trackVoiceKind>, channel: Tone.Volume) {
@@ -149,6 +233,12 @@ class PlaybackEngine {
     this.project = project;
     Tone.getTransport().bpm.value = project.tempo;
     this.endBeat = barsToBeats(project.lengthBars, project.timeSignature);
+
+    const activeTrackIds = new Set(project.tracks.map((track) => track.id));
+    for (const trackId of [...this.trackChannels.keys()]) {
+      if (!activeTrackIds.has(trackId)) this.disposeTrackResources(trackId);
+    }
+
     for (const track of project.tracks) {
       const channel = this.getChannel(track);
       channel.volume.value = Tone.gainToDb(track.volume);
@@ -162,9 +252,7 @@ class PlaybackEngine {
   }
 
   private isAudible(track: Track, tracks: readonly Track[]): boolean {
-    const anySolo = tracks.some((t) => t.solo);
-    if (anySolo) return track.solo && !track.mute;
-    return !track.mute;
+    return isTrackAudible(track, tracks);
   }
 
   private scheduleMidiClip(
@@ -297,6 +385,7 @@ class PlaybackEngine {
 
     this.state = "playing";
     this.emit();
+    meterAnimationRunner.ensureRunning();
     this.startRaf();
     transport.start();
   }
@@ -351,15 +440,8 @@ class PlaybackEngine {
 
   dispose(): void {
     this.stop();
-    for (const c of this.trackChannels.values()) c.dispose();
-    for (const s of this.polySynths.values()) s.dispose();
-    for (const s of this.drumSynths.values()) s.dispose();
-    for (const s of this.hatSynths.values()) s.dispose();
+    for (const trackId of [...this.trackChannels.keys()]) this.disposeTrackResources(trackId);
     for (const p of this.players.values()) p.dispose();
-    this.trackChannels.clear();
-    this.polySynths.clear();
-    this.drumSynths.clear();
-    this.hatSynths.clear();
     this.players.clear();
   }
 }

@@ -3,6 +3,8 @@ import {
   PIANO_HIGH_PITCH,
   PIANO_LOW_PITCH,
   PIANO_SNAP_BEATS,
+  pitchToY,
+  pointToPitch,
 } from "./piano-roll";
 
 export type NoteDragMode = "move" | "resize-start" | "resize-end";
@@ -10,6 +12,27 @@ export type NoteDragMode = "move" | "resize-start" | "resize-end";
 export const MIN_NOTE_DURATION_BEATS = PIANO_SNAP_BEATS;
 export const NOTE_EDGE_GRIP_PX = 8;
 export const NOTE_DRAG_THRESHOLD_PX = 3;
+export const MIN_NOTE_VISUAL_WIDTH_PX = 6;
+
+export interface ContentRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+export interface PianoRollClipboardNote {
+  beatOffset: number;
+  pitchOffset: number;
+  durationBeats: number;
+  velocity: number;
+}
+
+export interface PianoRollNoteClipboard {
+  notes: readonly PianoRollClipboardNote[];
+}
+
+export type NotePosition = Pick<MidiNote, "startBeat" | "durationBeats" | "pitch">;
 
 export interface ClipBounds {
   clipStartBeat: number;
@@ -66,7 +89,7 @@ export function getSelectedNotes(
 }
 
 export function getNoteAggregateBounds(
-  notes: readonly MidiNote[],
+  notes: readonly NotePosition[],
 ): NoteAggregateBounds | null {
   if (notes.length === 0) return null;
 
@@ -273,4 +296,188 @@ export function hasExceededDragThreshold(
   return (
     Math.abs(deltaXPx) >= threshold || Math.abs(deltaYPx) >= threshold
   );
+}
+
+export function normalizeContentRect(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  bounds?: { width: number; height: number },
+): ContentRect {
+  let left = Math.min(x1, x2);
+  let right = Math.max(x1, x2);
+  let top = Math.min(y1, y2);
+  let bottom = Math.max(y1, y2);
+
+  if (bounds) {
+    left = Math.max(0, Math.min(left, bounds.width));
+    right = Math.max(0, Math.min(right, bounds.width));
+    top = Math.max(0, Math.min(top, bounds.height));
+    bottom = Math.max(0, Math.min(bottom, bounds.height));
+  }
+
+  return { left, top, right, bottom };
+}
+
+export function rectsIntersect(a: ContentRect, b: ContentRect): boolean {
+  return (
+    a.left < b.right &&
+    a.right > b.left &&
+    a.top < b.bottom &&
+    a.bottom > b.top
+  );
+}
+
+export function noteToVisualRect(input: {
+  note: NotePosition;
+  clipStartBeat: number;
+  pixelsPerBeat: number;
+  rowHeight: number;
+}): ContentRect {
+  const relBeat = input.note.startBeat - input.clipStartBeat;
+  const noteHeight = input.rowHeight - 2;
+  const left = relBeat * input.pixelsPerBeat;
+  const width = Math.max(
+    input.note.durationBeats * input.pixelsPerBeat,
+    MIN_NOTE_VISUAL_WIDTH_PX,
+  );
+  const top = pitchToY(input.note.pitch, input.rowHeight) + 1;
+  return {
+    left,
+    top,
+    right: left + width,
+    bottom: top + noteHeight,
+  };
+}
+
+export function getNotesInMarquee(input: {
+  notes: readonly MidiNote[];
+  marquee: ContentRect;
+  clipStartBeat: number;
+  pixelsPerBeat: number;
+  rowHeight: number;
+}): string[] {
+  const ids: string[] = [];
+  for (const note of input.notes) {
+    const rect = noteToVisualRect({
+      note,
+      clipStartBeat: input.clipStartBeat,
+      pixelsPerBeat: input.pixelsPerBeat,
+      rowHeight: input.rowHeight,
+    });
+    if (rectsIntersect(rect, input.marquee)) {
+      ids.push(note.id);
+    }
+  }
+  return ids;
+}
+
+export function applyMarqueeSelection(
+  existingIds: readonly string[],
+  marqueeIds: readonly string[],
+  additive: boolean,
+): string[] {
+  if (!additive) return [...marqueeIds];
+  const merged = new Set(existingIds);
+  for (const id of marqueeIds) {
+    merged.add(id);
+  }
+  return [...merged];
+}
+
+export function normalizeNotesForClipboard(
+  notes: readonly MidiNote[],
+): PianoRollNoteClipboard | null {
+  if (notes.length === 0) return null;
+  const bounds = getNoteAggregateBounds(notes);
+  if (!bounds) return null;
+
+  const anchorBeat = bounds.minStartBeat;
+  const anchorPitch = bounds.maxPitch;
+
+  return {
+    notes: notes.map((note) => ({
+      beatOffset: note.startBeat - anchorBeat,
+      pitchOffset: anchorPitch - note.pitch,
+      durationBeats: note.durationBeats,
+      velocity: note.velocity,
+    })),
+  };
+}
+
+export function clampNoteGroupToBounds<T extends NotePosition>(
+  notes: readonly T[],
+  bounds: ClipBounds,
+): T[] {
+  const aggregate = getNoteAggregateBounds(notes);
+  if (!aggregate || notes.length === 0) return [...notes];
+
+  let beatDelta = 0;
+  let pitchDelta = 0;
+
+  if (aggregate.minStartBeat < bounds.clipStartBeat) {
+    beatDelta = bounds.clipStartBeat - aggregate.minStartBeat;
+  }
+  if (aggregate.maxEndBeat + beatDelta > bounds.clipEndBeat) {
+    beatDelta = bounds.clipEndBeat - aggregate.maxEndBeat;
+  }
+  if (aggregate.minPitch + pitchDelta < PIANO_LOW_PITCH) {
+    pitchDelta = PIANO_LOW_PITCH - aggregate.minPitch;
+  }
+  if (aggregate.maxPitch + pitchDelta > PIANO_HIGH_PITCH) {
+    pitchDelta = PIANO_HIGH_PITCH - aggregate.maxPitch;
+  }
+
+  if (beatDelta === 0 && pitchDelta === 0) return [...notes];
+
+  return notes.map((note) => ({
+    ...note,
+    startBeat: note.startBeat + beatDelta,
+    pitch: note.pitch + pitchDelta,
+  }));
+}
+
+export function buildPastedNotes(input: {
+  clipboard: PianoRollNoteClipboard;
+  anchorBeat: number;
+  anchorPitch: number;
+  bounds: ClipBounds;
+}): Omit<MidiNote, "id">[] {
+  const draft = input.clipboard.notes.map((entry) => ({
+    pitch: input.anchorPitch - entry.pitchOffset,
+    startBeat: input.anchorBeat + entry.beatOffset,
+    durationBeats: entry.durationBeats,
+    velocity: entry.velocity,
+  }));
+
+  return clampNoteGroupToBounds(draft, input.bounds);
+}
+
+export function clientPointToGridContent(input: {
+  clientX: number;
+  clientY: number;
+  gridRect: Pick<DOMRect, "left" | "top" | "width" | "height">;
+}): { x: number; y: number } {
+  return {
+    x: input.clientX - input.gridRect.left,
+    y: input.clientY - input.gridRect.top,
+  };
+}
+
+export function gridContentPointToSnappedBeatPitch(input: {
+  x: number;
+  y: number;
+  clipStartBeat: number;
+  clipDurationBeats: number;
+  pixelsPerBeat: number;
+  rowHeight: number;
+}): { beat: number; pitch: number } {
+  const beat = input.clipStartBeat + input.x / input.pixelsPerBeat;
+  const pitch = pointToPitch(input.y, input.rowHeight);
+  const snappedBeat = Math.min(
+    input.clipStartBeat + input.clipDurationBeats - PIANO_SNAP_BEATS,
+    Math.max(input.clipStartBeat, snapBeat(beat)),
+  );
+  return { beat: snappedBeat, pitch };
 }

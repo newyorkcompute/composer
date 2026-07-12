@@ -7,4 +7,11 @@ describe("playbackEngine queries", () => {
     expect(typeof playbackEngine.getCurrentBeat()).toBe("number");
     expect(Number.isFinite(playbackEngine.getCurrentBeat())).toBe(true);
   });
+
+  it("returns null meter reads for unknown tracks", () => {
+    expect(playbackEngine.readTrackWaveform("missing-track")).toBeNull();
+    expect(playbackEngine.getTrackMeterLevels("missing-track")).toBeNull();
+    expect(playbackEngine.advanceTrackMeter("missing-track", 16)).toBe(false);
+    expect(playbackEngine.isTrackAudibleById("missing-track")).toBe(false);
+  });
 });

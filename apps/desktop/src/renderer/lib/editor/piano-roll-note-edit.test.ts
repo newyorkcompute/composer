@@ -1,21 +1,29 @@
 import { describe, expect, it } from "vitest";
 import type { MidiNote } from "@/lib/project";
 import {
+  applyMarqueeSelection,
   applyMoveEdit,
   applyNoteDragEdit,
   applyResizeEndEdit,
   applyResizeStartEdit,
+  buildPastedNotes,
   clampMoveDelta,
   clipBoundsFromClip,
   deleteSelectedNotes,
   getNoteAggregateBounds,
+  getNotesInMarquee,
   getSelectedNotes,
+  gridContentPointToSnappedBeatPitch,
   hasExceededDragThreshold,
   hitTestNoteEdge,
   isNoOpNoteEdit,
   MIN_NOTE_DURATION_BEATS,
+  normalizeContentRect,
+  normalizeNotesForClipboard,
   noteEndBeat,
+  noteToVisualRect,
   pointerDeltaToEditDeltas,
+  rectsIntersect,
   snapBeat,
   snapBeatDelta,
   snapPitchDelta,
@@ -199,5 +207,133 @@ describe("piano-roll-note-edit helpers", () => {
     expect(hasExceededDragThreshold(2, 0)).toBe(false);
     expect(hasExceededDragThreshold(3, 0)).toBe(true);
     expect(hasExceededDragThreshold(0, -4)).toBe(true);
+  });
+
+  it("normalizes marquee rectangles and clamps to content bounds", () => {
+    expect(normalizeContentRect(10, 20, 30, 5)).toEqual({
+      left: 10,
+      top: 5,
+      right: 30,
+      bottom: 20,
+    });
+    expect(
+      normalizeContentRect(-5, 10, 400, 50, { width: 300, height: 200 }),
+    ).toEqual({
+      left: 0,
+      top: 10,
+      right: 300,
+      bottom: 50,
+    });
+  });
+
+  it("detects rectangle intersection for note hit testing", () => {
+    const noteRect = noteToVisualRect({
+      note: note("a", 60, 32, 1),
+      clipStartBeat: 32,
+      pixelsPerBeat: 40,
+      rowHeight: 13,
+    });
+    expect(
+      rectsIntersect(noteRect, { left: 0, top: 0, right: 5, bottom: 5 }),
+    ).toBe(false);
+    expect(
+      rectsIntersect(noteRect, {
+        left: noteRect.left,
+        top: noteRect.top,
+        right: noteRect.right,
+        bottom: noteRect.bottom,
+      }),
+    ).toBe(true);
+  });
+
+  it("selects notes intersecting a marquee", () => {
+    const notes = [
+      note("a", 60, 32, 1),
+      note("b", 64, 34, 1),
+      note("c", 48, 40, 1),
+    ];
+    const marqueeIds = getNotesInMarquee({
+      notes,
+      marquee: { left: 0, top: 800, right: 120, bottom: 900 },
+      clipStartBeat: 32,
+      pixelsPerBeat: 40,
+      rowHeight: 13,
+    });
+    expect(marqueeIds).toEqual(["a", "b"]);
+  });
+
+  it("merges marquee selection additively or replaces it", () => {
+    expect(applyMarqueeSelection(["a"], ["b", "c"], false)).toEqual(["b", "c"]);
+    expect(applyMarqueeSelection(["a"], ["b"], true)).toEqual(["a", "b"]);
+    expect(applyMarqueeSelection(["a", "b"], ["b", "c"], true)).toEqual([
+      "a",
+      "b",
+      "c",
+    ]);
+  });
+
+  it("normalizes copied notes without ids and preserves spacing", () => {
+    const clipboard = normalizeNotesForClipboard([
+      note("a", 64, 32, 1),
+      note("b", 60, 34, 0.5),
+    ]);
+    expect(clipboard).toEqual({
+      notes: [
+        { beatOffset: 0, pitchOffset: 0, durationBeats: 1, velocity: 100 },
+        { beatOffset: 2, pitchOffset: 4, durationBeats: 0.5, velocity: 100 },
+      ],
+    });
+  });
+
+  it("pastes clipboard notes at the pointer anchor with clamping", () => {
+    const clipboard = normalizeNotesForClipboard([
+      note("a", 64, 32, 1),
+      note("b", 60, 34, 0.5),
+    ]);
+    expect(clipboard).not.toBeNull();
+
+    const pasted = buildPastedNotes({
+      clipboard: clipboard!,
+      anchorBeat: 36,
+      anchorPitch: 64,
+      bounds,
+    });
+    expect(pasted).toEqual([
+      {
+        pitch: 64,
+        startBeat: 36,
+        durationBeats: 1,
+        velocity: 100,
+      },
+      {
+        pitch: 60,
+        startBeat: 38,
+        durationBeats: 0.5,
+        velocity: 100,
+      },
+    ]);
+
+    const clamped = buildPastedNotes({
+      clipboard: clipboard!,
+      anchorBeat: 47,
+      anchorPitch: 64,
+      bounds,
+    });
+    expect(clamped[0]?.startBeat).toBeGreaterThanOrEqual(32);
+    expect(noteEndBeat(clamped[0]!)).toBeLessThanOrEqual(48);
+    expect(noteEndBeat(clamped[1]!)).toBeLessThanOrEqual(48);
+  });
+
+  it("snaps grid pointer positions to beat and pitch", () => {
+    expect(
+      gridContentPointToSnappedBeatPitch({
+        x: 40,
+        y: 26,
+        clipStartBeat: 32,
+        clipDurationBeats: 16,
+        pixelsPerBeat: 40,
+        rowHeight: 13,
+      }),
+    ).toEqual({ beat: 33, pitch: 125 });
   });
 });

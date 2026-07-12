@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   isEditorTextEntryTarget,
   resolveEditorHistoryAction,
+  resolvePianoRollClipboardAction,
   shouldHandleEditorHistoryKey,
   shouldHandleNoteDeleteKey,
+  shouldHandlePianoRollClipboardKey,
   type EditorKeyboardDomNode,
 } from "./editor-history-shortcut";
 
@@ -177,5 +179,115 @@ describe("domElementToEditorKeyboardNode", () => {
         node("DIV", { isContentEditable: true }),
       ),
     ).toBe(true);
+  });
+});
+
+describe("resolvePianoRollClipboardAction", () => {
+  it("maps copy and paste shortcuts", () => {
+    expect(
+      resolvePianoRollClipboardAction({
+        key: "c",
+        metaKey: true,
+        ctrlKey: false,
+      }),
+    ).toBe("copy");
+    expect(
+      resolvePianoRollClipboardAction({
+        key: "V",
+        metaKey: false,
+        ctrlKey: true,
+      }),
+    ).toBe("paste");
+  });
+});
+
+describe("shouldHandlePianoRollClipboardKey", () => {
+  it("handles copy when notes are selected", () => {
+    expect(
+      shouldHandlePianoRollClipboardKey({
+        key: "c",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("DIV"),
+        hasEditableClip: true,
+        isPreviewClip: false,
+        hasNoteSelection: true,
+        hasClipboard: false,
+        hasGridPointer: false,
+      }),
+    ).toBe("copy");
+  });
+
+  it("handles paste at the latest grid pointer", () => {
+    expect(
+      shouldHandlePianoRollClipboardKey({
+        key: "v",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("DIV"),
+        hasEditableClip: true,
+        isPreviewClip: false,
+        hasNoteSelection: false,
+        hasClipboard: true,
+        hasGridPointer: true,
+      }),
+    ).toBe("paste");
+  });
+
+  it("ignores preview clips, text entry, and missing paste prerequisites", () => {
+    expect(
+      shouldHandlePianoRollClipboardKey({
+        key: "v",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("DIV"),
+        hasEditableClip: true,
+        isPreviewClip: true,
+        hasNoteSelection: true,
+        hasClipboard: true,
+        hasGridPointer: true,
+      }),
+    ).toBeNull();
+    expect(
+      shouldHandlePianoRollClipboardKey({
+        key: "c",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("TEXTAREA"),
+        hasEditableClip: true,
+        isPreviewClip: false,
+        hasNoteSelection: true,
+        hasClipboard: false,
+        hasGridPointer: false,
+      }),
+    ).toBeNull();
+    expect(
+      shouldHandlePianoRollClipboardKey({
+        key: "v",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("DIV"),
+        hasEditableClip: true,
+        isPreviewClip: false,
+        hasNoteSelection: false,
+        hasClipboard: true,
+        hasGridPointer: false,
+      }),
+    ).toBeNull();
   });
 });

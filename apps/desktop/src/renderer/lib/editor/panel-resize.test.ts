@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  PIANO_ROLL_COLLAPSED_HEIGHT,
   PIANO_ROLL_DEFAULT_HEIGHT,
   PIANO_ROLL_MIN_HEIGHT,
   COMPOSER_PANEL_DEFAULT_WIDTH,
@@ -10,6 +11,7 @@ import {
   clampDimension,
   composerPanelDesktopBounds,
   composerPanelMobileBounds,
+  effectivePianoRollHeight,
   pianoRollBounds,
 } from "./panel-resize";
 
@@ -86,6 +88,24 @@ describe("applySeparatorKeyboardResize", () => {
     expect(
       applySeparatorKeyboardResize(200, "Enter", false, "horizontal", 140, 520),
     ).toBeNull();
+  });
+});
+
+describe("effectivePianoRollHeight", () => {
+  const bounds = { min: PIANO_ROLL_MIN_HEIGHT, max: 520 };
+
+  it("returns the collapsed header height when collapsed", () => {
+    expect(effectivePianoRollHeight(280, true, bounds)).toBe(
+      PIANO_ROLL_COLLAPSED_HEIGHT,
+    );
+  });
+
+  it("clamps the stored expanded height when expanded", () => {
+    expect(effectivePianoRollHeight(280, false, bounds)).toBe(280);
+    expect(effectivePianoRollHeight(80, false, bounds)).toBe(
+      PIANO_ROLL_MIN_HEIGHT,
+    );
+    expect(effectivePianoRollHeight(600, false, bounds)).toBe(520);
   });
 });
 

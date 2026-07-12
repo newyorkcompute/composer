@@ -47,6 +47,7 @@ import {
   clampToBounds,
   composerPanelDesktopBounds,
   composerPanelMobileBounds,
+  effectivePianoRollHeight,
   pianoRollBounds,
 } from "@/lib/editor/panel-resize";
 import {
@@ -70,6 +71,7 @@ function EditorAppInner() {
   } = useArrangementZoom();
   const [importError, setImportError] = useState<string | null>(null);
   const [composerOpen, setComposerOpen] = useState(true);
+  const [pianoRollCollapsed, setPianoRollCollapsed] = useState(false);
   const [pianoRollPanelHeight, setPianoRollPanelHeight] = useState(
     PIANO_ROLL_DEFAULT_HEIGHT,
   );
@@ -130,7 +132,15 @@ function EditorAppInner() {
   const composerDesktopBounds = composerPanelDesktopBounds(viewport.width);
   const composerMobileBounds = composerPanelMobileBounds(viewport.height);
 
-  const pianoRollHeight = clampToBounds(pianoRollPanelHeight, pianoRollSizeBounds);
+  const pianoRollExpandedHeight = clampToBounds(
+    pianoRollPanelHeight,
+    pianoRollSizeBounds,
+  );
+  const pianoRollHeight = effectivePianoRollHeight(
+    pianoRollExpandedHeight,
+    pianoRollCollapsed,
+    pianoRollSizeBounds,
+  );
   const composerWidth = clampToBounds(composerPanelWidth, composerDesktopBounds);
   const composerMobileHeight = clampToBounds(
     composerPanelMobileHeight,
@@ -469,7 +479,9 @@ function EditorAppInner() {
         </div>
 
         <PianoRoll
-          panelHeight={pianoRollHeight}
+          collapsed={pianoRollCollapsed}
+          onCollapsedChange={setPianoRollCollapsed}
+          panelHeight={pianoRollExpandedHeight}
           onPanelHeightChange={setPianoRollPanelHeight}
           panelHeightBounds={pianoRollSizeBounds}
         />

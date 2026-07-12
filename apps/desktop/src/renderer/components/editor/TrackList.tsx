@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Headphones, Pencil, Trash2, Volume2, VolumeX } from "lucide-react";
+import { Headphones, Pencil, Trash2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -13,6 +13,7 @@ import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import type { Track } from "@/lib/project";
 import { cn } from "@/lib/utils";
+import { TrackLevelMeter } from "./TrackLevelMeter";
 
 function TrackRow({ track, index }: { track: Track; index: number }) {
   const { project, dispatch } = useProjectStore();
@@ -191,23 +192,25 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
           </TooltipTrigger>
           <TooltipContent>{track.solo ? "Unsolo" : "Solo"}</TooltipContent>
         </Tooltip>
-        <Slider
-          className="relative z-1 w-12"
-          min={0}
-          max={1}
-          step={0.01}
-          value={[track.volume]}
-          onValueChange={([volume]) =>
-            dispatch({
-              type: "SET_TRACK_VOLUME",
-              trackId: track.id,
-              volume,
-            })
-          }
-          onPointerDown={stopRowOverlay}
-          aria-label={`${track.name} volume`}
-        />
-        <Volume2 size={12} className="text-muted-foreground shrink-0" aria-hidden />
+        <div className="editor-track-volume-control">
+          <TrackLevelMeter trackId={track.id} trackName={track.name} />
+          <Slider
+            className="editor-track-volume-slider"
+            min={0}
+            max={1}
+            step={0.01}
+            value={[track.volume]}
+            onValueChange={([volume]) =>
+              dispatch({
+                type: "SET_TRACK_VOLUME",
+                trackId: track.id,
+                volume,
+              })
+            }
+            onPointerDown={stopRowOverlay}
+            aria-label={`${track.name} volume`}
+          />
+        </div>
       </div>
       <button
         type="button"

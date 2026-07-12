@@ -80,3 +80,47 @@ export function shouldHandleNoteDeleteKey(input: {
   if (isEditorTextEntryTarget(input.target)) return false;
   return input.key === "Delete" || input.key === "Backspace";
 }
+
+export type PianoRollClipboardAction = "copy" | "paste";
+
+export function resolvePianoRollClipboardAction(input: {
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+}): PianoRollClipboardAction | null {
+  const mod = input.metaKey || input.ctrlKey;
+  if (!mod) return null;
+
+  const key = input.key.toLowerCase();
+  if (key === "c") return "copy";
+  if (key === "v") return "paste";
+  return null;
+}
+
+export function shouldHandlePianoRollClipboardKey(input: {
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  repeat: boolean;
+  target: EditorKeyboardDomNode | null;
+  hasEditableClip: boolean;
+  isPreviewClip: boolean;
+  hasNoteSelection: boolean;
+  hasClipboard: boolean;
+  hasGridPointer: boolean;
+}): PianoRollClipboardAction | null {
+  if (input.repeat) return null;
+  if (input.altKey) return null;
+  if (isEditorTextEntryTarget(input.target)) return null;
+  if (!input.hasEditableClip || input.isPreviewClip) return null;
+
+  const action = resolvePianoRollClipboardAction(input);
+  if (!action) return null;
+  if (action === "copy" && !input.hasNoteSelection) return null;
+  if (action === "paste" && (!input.hasClipboard || !input.hasGridPointer)) {
+    return null;
+  }
+  return action;
+}

@@ -1,6 +1,7 @@
 export const PIANO_ROLL_DEFAULT_HEIGHT = 200;
 export const PIANO_ROLL_MIN_HEIGHT = 140;
 export const PIANO_ROLL_ABSOLUTE_MAX_HEIGHT = 520;
+export const PIANO_ROLL_COLLAPSED_HEIGHT = 40;
 
 export const COMPOSER_PANEL_DEFAULT_WIDTH = 360;
 export const COMPOSER_PANEL_MIN_WIDTH = 320;
@@ -114,4 +115,14 @@ export function clampToBounds(
   bounds: { min: number; max: number },
 ): number {
   return clampDimension(value, bounds.min, bounds.max);
+}
+
+/** Layout height for the piano-roll drawer; collapsed height never mutates expanded storage. */
+export function effectivePianoRollHeight(
+  expandedHeight: number,
+  collapsed: boolean,
+  bounds: { min: number; max: number },
+): number {
+  if (collapsed) return PIANO_ROLL_COLLAPSED_HEIGHT;
+  return clampToBounds(expandedHeight, bounds);
 }

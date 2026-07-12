@@ -8,7 +8,7 @@ import {
   useEffect,
   useState,
 } from "react";
-import { ArrowDownUp, ArrowLeftRight, Trash2 } from "lucide-react";
+import { ArrowDownUp, ArrowLeftRight, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -48,16 +48,26 @@ import { createCoalescedHorizontalWheelZoom } from "@/lib/editor/wheel-zoom-coal
 import {
   domElementToEditorKeyboardNode,
   shouldHandleNoteDeleteKey,
+  shouldHandlePianoRollClipboardKey,
 } from "@/lib/editor/editor-history-shortcut";
 import {
+  applyMarqueeSelection,
   applyNoteDragEdit,
+  buildPastedNotes,
+  clientPointToGridContent,
   clipBoundsFromClip,
   deleteSelectedNotes,
+  getNotesInMarquee,
+  gridContentPointToSnappedBeatPitch,
   hasExceededDragThreshold,
   hitTestNoteEdge,
   isNoOpNoteEdit,
+  normalizeContentRect,
+  normalizeNotesForClipboard,
   pointerDeltaToEditDeltas,
+  type ContentRect,
   type NoteDragMode,
+  type PianoRollNoteClipboard,
 } from "@/lib/editor/piano-roll-note-edit";
 import {
   applyShiftWheelHorizontalScroll,
@@ -76,6 +86,25 @@ interface NoteDragState {
   didDrag: boolean;
   pointerId: number;
   previewNotes: readonly MidiNote[] | null;
+  windowHandlers: {
+    move: (event: PointerEvent) => void;
+    up: (event: PointerEvent) => void;
+    cancel: (event: PointerEvent) => void;
+  };
+}
+
+interface MarqueeDragState {
+  startX: number;
+  startY: number;
+  startClientX: number;
+  startClientY: number;
+  pointerId: number;
+  didMarquee: boolean;
+  additive: boolean;
+  preSelection: readonly string[];
+  previewNoteIds: readonly string[];
+  pendingClient: { clientX: number; clientY: number } | null;
+  rafId: number | null;
   windowHandlers: {
     move: (event: PointerEvent) => void;
     up: (event: PointerEvent) => void;
@@ -114,6 +143,8 @@ function PianoRollPlayhead({
 }
 
 interface PianoRollProps {
+  collapsed: boolean;
+  onCollapsedChange: (collapsed: boolean) => void;
   panelHeight: number;
   onPanelHeightChange: (height: number) => void;
   panelHeightBounds: {
@@ -124,6 +155,8 @@ interface PianoRollProps {
 }
 
 export function PianoRoll({
+  collapsed,
+  onCollapsedChange,
   panelHeight,
   onPanelHeightChange,
   panelHeightBounds,
@@ -142,6 +175,7 @@ export function PianoRoll({
     resetVerticalZoom,
   } = usePianoRollZoom();
   const gridScrollRef = useRef<HTMLDivElement>(null);
+  const gridContentRef = useRef<HTMLDivElement>(null);
   const keyboardScrollRef = useRef<HTMLDivElement>(null);
   const centeredClipIdRef = useRef<string | null | undefined>(undefined);
   const prevZoom = useRef({ pixelsPerBeat, rowHeight });
@@ -155,11 +189,18 @@ export function PianoRoll({
     typeof createCoalescedHorizontalWheelZoom
   > | null>(null);
   const noteDragRef = useRef<NoteDragState | null>(null);
+  const marqueeDragRef = useRef<MarqueeDragState | null>(null);
   const suppressGridClickRef = useRef(false);
+  const gridPointerRef = useRef<{ x: number; y: number } | null>(null);
+  const noteClipboardRef = useRef<PianoRollNoteClipboard | null>(null);
   const [previewNotes, setPreviewNotes] = useState<readonly MidiNote[] | null>(
     null,
   );
   const [draggingNoteId, setDraggingNoteId] = useState<string | null>(null);
+  const [marqueeRect, setMarqueeRect] = useState<ContentRect | null>(null);
+  const [marqueePreviewNoteIds, setMarqueePreviewNoteIds] = useState<
+    readonly string[] | null
+  >(null);
 
   pixelsPerBeatRef.current = pixelsPerBeat;
   setPixelsPerBeatRef.current = setPixelsPerBeat;
@@ -196,6 +237,7 @@ export function PianoRoll({
   const isDisabled = !selectedClip;
   const trackId = project.selection.trackIds[0] ?? null;
   const selectedNoteIds = project.selection.noteIds;
+  const displaySelectedNoteIds = marqueePreviewNoteIds ?? selectedNoteIds;
   const selectedClipNoteIds = useMemo(() => {
     if (!selectedClip) return [];
     const clipNoteIds = new Set(selectedClip.notes.map((note) => note.id));
@@ -367,11 +409,26 @@ export function PianoRoll({
   useEffect(() => {
     return () => {
       const drag = noteDragRef.current;
-      if (!drag) return;
-      window.removeEventListener("pointermove", drag.windowHandlers.move);
-      window.removeEventListener("pointerup", drag.windowHandlers.up);
-      window.removeEventListener("pointercancel", drag.windowHandlers.cancel);
-      noteDragRef.current = null;
+      if (drag) {
+        window.removeEventListener("pointermove", drag.windowHandlers.move);
+        window.removeEventListener("pointerup", drag.windowHandlers.up);
+        window.removeEventListener("pointercancel", drag.windowHandlers.cancel);
+        noteDragRef.current = null;
+      }
+
+      const marquee = marqueeDragRef.current;
+      if (marquee) {
+        if (marquee.rafId !== null) {
+          window.cancelAnimationFrame(marquee.rafId);
+        }
+        window.removeEventListener("pointermove", marquee.windowHandlers.move);
+        window.removeEventListener("pointerup", marquee.windowHandlers.up);
+        window.removeEventListener(
+          "pointercancel",
+          marquee.windowHandlers.cancel,
+        );
+        marqueeDragRef.current = null;
+      }
     };
   }, []);
 
@@ -409,6 +466,73 @@ export function PianoRoll({
     [dispatch, project.selection, selectedClip, isPreviewClip, selectedNoteIds],
   );
 
+  const updateGridPointer = useCallback((clientX: number, clientY: number) => {
+    const grid = gridContentRef.current;
+    if (!grid) return;
+    const rect = grid.getBoundingClientRect();
+    gridPointerRef.current = clientPointToGridContent({
+      clientX,
+      clientY,
+      gridRect: rect,
+    });
+  }, []);
+
+  const handleCopySelectedNotes = useCallback(() => {
+    if (!selectedClip || isPreviewClip || selectedClipNoteIds.length === 0) {
+      return;
+    }
+    const selectedNotes = selectedClip.notes.filter((note) =>
+      selectedClipNoteIds.includes(note.id),
+    );
+    noteClipboardRef.current = normalizeNotesForClipboard(selectedNotes);
+  }, [isPreviewClip, selectedClip, selectedClipNoteIds]);
+
+  const handlePasteNotes = useCallback(() => {
+    const clipboard = noteClipboardRef.current;
+    const pointer = gridPointerRef.current;
+    if (!selectedClip || !trackId || isPreviewClip || !clipboard || !pointer) {
+      return;
+    }
+
+    const { beat, pitch } = gridContentPointToSnappedBeatPitch({
+      x: pointer.x,
+      y: pointer.y,
+      clipStartBeat: selectedClip.startBeat,
+      clipDurationBeats: selectedClip.durationBeats,
+      pixelsPerBeat,
+      rowHeight,
+    });
+    const pasted = buildPastedNotes({
+      clipboard,
+      anchorBeat: beat,
+      anchorPitch: pitch,
+      bounds: clipBoundsFromClip(selectedClip),
+    }).map((note) => ({
+      ...note,
+      id: createNoteId(),
+    }));
+
+    if (pasted.length === 0) return;
+
+    commitClipNotes([...selectedClip.notes, ...pasted]);
+    dispatch({
+      type: "SET_SELECTION",
+      selection: {
+        ...project.selection,
+        noteIds: pasted.map((note) => note.id),
+      },
+    });
+  }, [
+    commitClipNotes,
+    dispatch,
+    isPreviewClip,
+    pixelsPerBeat,
+    project.selection,
+    rowHeight,
+    selectedClip,
+    trackId,
+  ]);
+
   const handleDeleteSelectedNotes = useCallback(() => {
     if (
       !selectedClip ||
@@ -437,6 +561,34 @@ export function PianoRoll({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      const target = domElementToEditorKeyboardNode(
+        event.target instanceof Element ? event.target : null,
+      );
+
+      const clipboardAction = shouldHandlePianoRollClipboardKey({
+        key: event.key,
+        metaKey: event.metaKey,
+        ctrlKey: event.ctrlKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+        repeat: event.repeat,
+        target,
+        hasEditableClip: Boolean(selectedClip && trackId),
+        isPreviewClip,
+        hasNoteSelection: selectedClipNoteIds.length > 0,
+        hasClipboard: noteClipboardRef.current !== null,
+        hasGridPointer: gridPointerRef.current !== null,
+      });
+      if (clipboardAction) {
+        event.preventDefault();
+        if (clipboardAction === "copy") {
+          handleCopySelectedNotes();
+        } else {
+          handlePasteNotes();
+        }
+        return;
+      }
+
       if (!selectedClip || isPreviewClip || selectedClipNoteIds.length === 0) return;
       if (
         !shouldHandleNoteDeleteKey({
@@ -445,9 +597,7 @@ export function PianoRoll({
           ctrlKey: event.ctrlKey,
           altKey: event.altKey,
           repeat: event.repeat,
-          target: domElementToEditorKeyboardNode(
-            event.target instanceof Element ? event.target : null,
-          ),
+          target,
         })
       ) {
         return;
@@ -459,10 +609,13 @@ export function PianoRoll({
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
+    handleCopySelectedNotes,
     handleDeleteSelectedNotes,
+    handlePasteNotes,
     isPreviewClip,
     selectedClip,
     selectedClipNoteIds.length,
+    trackId,
   ]);
 
   const finishNoteDrag = useCallback(
@@ -496,6 +649,97 @@ export function PianoRoll({
       setDraggingNoteId(null);
     },
     [commitClipNotes, handleNoteSelection],
+  );
+
+  const applyMarqueeAtClientPoint = useCallback(
+    (clientX: number, clientY: number) => {
+      const marquee = marqueeDragRef.current;
+      const grid = gridContentRef.current;
+      if (!marquee || !grid || !selectedClip) return;
+
+      const rect = grid.getBoundingClientRect();
+      const { x, y } = clientPointToGridContent({
+        clientX,
+        clientY,
+        gridRect: rect,
+      });
+      gridPointerRef.current = { x, y };
+
+      const nextRect = normalizeContentRect(
+        marquee.startX,
+        marquee.startY,
+        x,
+        y,
+        { width: contentWidth, height: rollHeight },
+      );
+      const marqueeIds = getNotesInMarquee({
+        notes: selectedClip.notes,
+        marquee: nextRect,
+        clipStartBeat: selectedClip.startBeat,
+        pixelsPerBeat,
+        rowHeight,
+      });
+      const previewIds = applyMarqueeSelection(
+        marquee.preSelection,
+        marqueeIds,
+        marquee.additive,
+      );
+
+      marquee.previewNoteIds = previewIds;
+      setMarqueeRect(nextRect);
+      setMarqueePreviewNoteIds(previewIds);
+    },
+    [contentWidth, pixelsPerBeat, rollHeight, rowHeight, selectedClip],
+  );
+
+  const finishMarqueeDrag = useCallback(
+    (pointerId: number, commit: boolean) => {
+      const marquee = marqueeDragRef.current;
+      if (!marquee || marquee.pointerId !== pointerId) return;
+
+      if (marquee.rafId !== null) {
+        window.cancelAnimationFrame(marquee.rafId);
+      }
+
+      const handlers = marquee.windowHandlers;
+      window.removeEventListener("pointermove", handlers.move);
+      window.removeEventListener("pointerup", handlers.up);
+      window.removeEventListener("pointercancel", handlers.cancel);
+
+      if (marquee.pendingClient) {
+        applyMarqueeAtClientPoint(
+          marquee.pendingClient.clientX,
+          marquee.pendingClient.clientY,
+        );
+      }
+
+      if (marquee.didMarquee) {
+        suppressGridClickRef.current = true;
+        window.setTimeout(() => {
+          suppressGridClickRef.current = false;
+        }, 0);
+        if (commit && selectedClip && !isPreviewClip) {
+          dispatch({
+            type: "SET_SELECTION",
+            selection: {
+              ...project.selection,
+              noteIds: [...marquee.previewNoteIds],
+            },
+          });
+        }
+      }
+
+      marqueeDragRef.current = null;
+      setMarqueeRect(null);
+      setMarqueePreviewNoteIds(null);
+    },
+    [
+      applyMarqueeAtClientPoint,
+      dispatch,
+      isPreviewClip,
+      project.selection,
+      selectedClip,
+    ],
   );
 
   const handleNotePointerDown = useCallback(
@@ -602,6 +846,110 @@ export function PianoRoll({
     ],
   );
 
+  const handleGridPointerDown = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      if (!selectedClip || isPreviewClip || event.button !== 0) return;
+      if (noteDragRef.current || marqueeDragRef.current) return;
+
+      const rect = event.currentTarget.getBoundingClientRect();
+      const { x, y } = clientPointToGridContent({
+        clientX: event.clientX,
+        clientY: event.clientY,
+        gridRect: rect,
+      });
+      updateGridPointer(event.clientX, event.clientY);
+
+      const marqueeState: MarqueeDragState = {
+        startX: x,
+        startY: y,
+        startClientX: event.clientX,
+        startClientY: event.clientY,
+        pointerId: event.pointerId,
+        didMarquee: false,
+        additive: event.shiftKey || event.metaKey || event.ctrlKey,
+        preSelection: selectedNoteIds,
+        previewNoteIds: [...selectedNoteIds],
+        pendingClient: null,
+        rafId: null,
+        windowHandlers: {
+          move: () => {},
+          up: () => {},
+          cancel: () => {},
+        },
+      };
+
+      marqueeState.windowHandlers = {
+        move: (pointerEvent: PointerEvent) => {
+          const activeMarquee = marqueeDragRef.current;
+          if (
+            !activeMarquee ||
+            activeMarquee.pointerId !== pointerEvent.pointerId
+          ) {
+            return;
+          }
+
+          const deltaXPx =
+            pointerEvent.clientX - activeMarquee.startClientX;
+          const deltaYPx =
+            pointerEvent.clientY - activeMarquee.startClientY;
+          if (
+            !activeMarquee.didMarquee &&
+            hasExceededDragThreshold(deltaXPx, deltaYPx)
+          ) {
+            activeMarquee.didMarquee = true;
+          }
+          if (!activeMarquee.didMarquee) return;
+
+          activeMarquee.pendingClient = {
+            clientX: pointerEvent.clientX,
+            clientY: pointerEvent.clientY,
+          };
+          if (activeMarquee.rafId !== null) return;
+
+          activeMarquee.rafId = window.requestAnimationFrame(() => {
+            const current = marqueeDragRef.current;
+            if (!current) return;
+            current.rafId = null;
+            if (!current.pendingClient) return;
+            const pending = current.pendingClient;
+            current.pendingClient = null;
+            applyMarqueeAtClientPoint(pending.clientX, pending.clientY);
+          });
+        },
+        up: (pointerEvent: PointerEvent) => {
+          finishMarqueeDrag(pointerEvent.pointerId, true);
+        },
+        cancel: (pointerEvent: PointerEvent) => {
+          finishMarqueeDrag(pointerEvent.pointerId, false);
+        },
+      };
+
+      marqueeDragRef.current = marqueeState;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      window.addEventListener("pointermove", marqueeState.windowHandlers.move);
+      window.addEventListener("pointerup", marqueeState.windowHandlers.up);
+      window.addEventListener(
+        "pointercancel",
+        marqueeState.windowHandlers.cancel,
+      );
+    },
+    [
+      applyMarqueeAtClientPoint,
+      finishMarqueeDrag,
+      isPreviewClip,
+      selectedClip,
+      selectedNoteIds,
+      updateGridPointer,
+    ],
+  );
+
+  const handleGridPointerMove = useCallback(
+    (event: React.PointerEvent<HTMLDivElement>) => {
+      updateGridPointer(event.clientX, event.clientY);
+    },
+    [updateGridPointer],
+  );
+
   const handleGridClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
       if (!selectedClip || isPreviewClip) return;
@@ -656,85 +1004,116 @@ export function PianoRoll({
 
   return (
     <div
-      className={cn("editor-piano-roll", isDisabled && "is-disabled")}
+      className={cn(
+        "editor-piano-roll",
+        isDisabled && "is-disabled",
+        collapsed && "is-collapsed",
+      )}
       role="region"
       aria-label="Piano roll"
     >
-      <PanelResizeSeparator
-        orientation="horizontal"
-        value={panelHeight}
-        min={panelHeightBounds.min}
-        max={panelHeightBounds.max}
-        defaultValue={panelHeightBounds.default}
-        onChange={onPanelHeightChange}
-        className="editor-resize-handle-piano"
-        label="Resize piano roll. Drag up to expand, down to shrink. Double-click to reset."
-      />
+      {!collapsed && (
+        <PanelResizeSeparator
+          orientation="horizontal"
+          value={panelHeight}
+          min={panelHeightBounds.min}
+          max={panelHeightBounds.max}
+          defaultValue={panelHeightBounds.default}
+          onChange={onPanelHeightChange}
+          className="editor-resize-handle-piano"
+          label="Resize piano roll. Drag up to expand, down to shrink. Double-click to reset."
+        />
+      )}
 
       <div className="editor-piano-roll-header">
         <div className="flex min-w-0 items-center gap-2">
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="h-6 w-6 shrink-0"
+                onClick={() => onCollapsedChange(!collapsed)}
+                aria-label={collapsed ? "Expand piano roll" : "Collapse piano roll"}
+                aria-expanded={!collapsed}
+                aria-pressed={!collapsed}
+              >
+                {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom">
+              {collapsed ? "Expand piano roll" : "Collapse piano roll"}
+            </TooltipContent>
+          </Tooltip>
           <span className="truncate text-xs font-medium">
             {selectedClip ? selectedClip.name : "Piano roll"}
           </span>
           {selectedClip && (
             <span className="shrink-0 text-[10px] text-muted-foreground">
               {selectedClip.notes.length} notes
-              {isPreviewClip ? " · preview (read-only)" : ""}
+              {!collapsed && isPreviewClip ? " · preview (read-only)" : ""}
             </span>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {editableSelectedCount > 0 && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                  onClick={handleDeleteSelectedNotes}
-                  aria-label={`Delete ${editableSelectedCount} selected note${editableSelectedCount === 1 ? "" : "s"}`}
-                >
-                  <Trash2 size={12} />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                Delete {editableSelectedCount} selected note
-                {editableSelectedCount === 1 ? "" : "s"}
-              </TooltipContent>
-            </Tooltip>
-          )}
-          <ZoomGroup
-            label="Time"
-            icon={<ArrowLeftRight size={12} />}
-            percent={horizontalZoomPercent}
-            onZoomIn={() => zoomHorizontal("in")}
-            onZoomOut={() => zoomHorizontal("out")}
-            onReset={resetHorizontalZoom}
-            tooltip={`Time zoom · ${PIANO_GESTURE_HELP}`}
-          />
-          <ZoomGroup
-            label="Pitch height"
-            icon={<ArrowDownUp size={12} />}
-            percent={verticalZoomPercent}
-            onZoomIn={() => zoomVertical("in")}
-            onZoomOut={() => zoomVertical("out")}
-            onReset={resetVerticalZoom}
-            tooltip={`Pitch height zoom · ${PIANO_GESTURE_HELP}`}
-          />
-          <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
-            {pitchRangeLabel()} · 1/4 beat
-          </span>
-        </div>
+        {!collapsed && (
+          <div className="flex shrink-0 items-center gap-2">
+            {editableSelectedCount > 0 && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                    onClick={handleDeleteSelectedNotes}
+                    aria-label={`Delete ${editableSelectedCount} selected note${editableSelectedCount === 1 ? "" : "s"}`}
+                  >
+                    <Trash2 size={12} />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom">
+                  Delete {editableSelectedCount} selected note
+                  {editableSelectedCount === 1 ? "" : "s"}
+                </TooltipContent>
+              </Tooltip>
+            )}
+            <ZoomGroup
+              label="Time"
+              icon={<ArrowLeftRight size={12} />}
+              percent={horizontalZoomPercent}
+              onZoomIn={() => zoomHorizontal("in")}
+              onZoomOut={() => zoomHorizontal("out")}
+              onReset={resetHorizontalZoom}
+              tooltip={`Time zoom · ${PIANO_GESTURE_HELP}`}
+            />
+            <ZoomGroup
+              label="Pitch height"
+              icon={<ArrowDownUp size={12} />}
+              percent={verticalZoomPercent}
+              onZoomIn={() => zoomVertical("in")}
+              onZoomOut={() => zoomVertical("out")}
+              onReset={resetVerticalZoom}
+              tooltip={`Pitch height zoom · ${PIANO_GESTURE_HELP}`}
+            />
+            <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+              {pitchRangeLabel()} · 1/4 beat
+            </span>
+          </div>
+        )}
       </div>
 
-      {isPreviewClip && (
+      {!collapsed && isPreviewClip && (
         <p className="px-2 pb-1 text-[10px] text-(--yellow)">
           Apply or reject the preview to edit notes in this clip.
         </p>
       )}
 
-      <div className="editor-piano-roll-body">
+      <div
+        className="editor-piano-roll-body"
+        hidden={collapsed}
+        inert={collapsed}
+      >
         <div
           ref={keyboardScrollRef}
           className="editor-piano-keyboard-scroll"
@@ -772,11 +1151,18 @@ export function PianoRoll({
           title={`Scroll: trackpad or wheel · ${PIANO_GESTURE_HELP}`}
         >
           <div
+            ref={gridContentRef}
             className="editor-piano-roll-grid"
             style={{
               width: contentWidth,
               height: rollHeight,
             }}
+            onPointerDown={
+              isDisabled || isPreviewClip ? undefined : handleGridPointerDown
+            }
+            onPointerMove={
+              isDisabled || isPreviewClip ? undefined : handleGridPointerMove
+            }
             onClick={isDisabled || isPreviewClip ? undefined : handleGridClick}
           >
             {pitches.map((pitch) => (
@@ -808,10 +1194,22 @@ export function PianoRoll({
                 pixelsPerBeat={pixelsPerBeat}
               />
             )}
+            {marqueeRect && (
+              <div
+                className="editor-piano-roll-marquee"
+                style={{
+                  left: marqueeRect.left,
+                  top: marqueeRect.top,
+                  width: marqueeRect.right - marqueeRect.left,
+                  height: marqueeRect.bottom - marqueeRect.top,
+                }}
+                aria-hidden
+              />
+            )}
             {selectedClip &&
               displayNotes.map((note) => {
                 const relBeat = note.startBeat - selectedClip.startBeat;
-                const isSelected = selectedNoteIds.includes(note.id);
+                const isSelected = displaySelectedNoteIds.includes(note.id);
                 const noteWidth = Math.max(
                   beatToPx(note.durationBeats, pixelsPerBeat),
                   6,
