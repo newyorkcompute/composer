@@ -20,6 +20,7 @@ import {
 } from "./meter-levels";
 import { meterAnimationRunner } from "./meter-animation-runner";
 import { PlaybackRequestState } from "./playback-request-state";
+import { SegmentGenerationState } from "./playback-segment-state";
 import { resolveStopBeat } from "./playback-stop-beat";
 import { isTrackAudible } from "./track-audible";
 import {
@@ -129,6 +130,44 @@ export function playbackScheduleEvent(
   };
 }
 
+export function midiPlaybackDurationSeconds(
+  playDurationBeats: number,
+  secondsPerBeat: number,
+): number {
+  return Math.max(0, playDurationBeats * secondsPerBeat);
+}
+
+export function audioClipsForPlaybackSegment(
+  tracks: readonly Track[],
+  playbackStartBeat: number,
+  scheduleHorizonBeat: number,
+  cycleEnabled: boolean,
+  cycleRange: CycleBeatRange | null,
+): AudioClip[] {
+  const clipIds = new Set<string>();
+  const clips: AudioClip[] = [];
+
+  for (const track of tracks) {
+    if (!isTrackAudible(track, tracks) || track.kind !== "audio") continue;
+    for (const clip of track.clips) {
+      if (clipIds.has(clip.id)) continue;
+      const event = playbackScheduleEvent(
+        clip.startBeat,
+        clip.durationBeats,
+        playbackStartBeat,
+        scheduleHorizonBeat,
+        cycleEnabled,
+        cycleRange,
+      );
+      if (!event) continue;
+      clipIds.add(clip.id);
+      clips.push(clip);
+    }
+  }
+
+  return clips;
+}
+
 function assetUrl(assetPath: string): string {
   if (!assetPath.startsWith("assets/")) return assetPath;
   return `composer-asset://local/${assetPath
@@ -160,8 +199,10 @@ class PlaybackEngine {
   private hatSynths = new Map<string, Tone.NoiseSynth>();
   private polySynths = new Map<string, Tone.PolySynth>();
   private players = new Map<string, Tone.Player>();
+  private loadingPlayers = new Map<string, Promise<Tone.Player | null>>();
   private scheduledIds: number[] = [];
   private playRequests = new PlaybackRequestState();
+  private segmentState = new SegmentGenerationState();
   private cycleEnabled = false;
   private cycleRange: CycleBeatRange | null = null;
   private activePlayGeneration: number | null = null;
@@ -330,6 +371,18 @@ class PlaybackEngine {
     }
   }
 
+  private releaseSynthVoices(): void {
+    for (const synth of this.polySynths.values()) {
+      synth.releaseAll();
+    }
+    for (const synth of this.drumSynths.values()) {
+      synth.triggerRelease();
+    }
+    for (const synth of this.hatSynths.values()) {
+      synth.triggerRelease();
+    }
+  }
+
   private applyNormalizedCycleConfig(
     cycleEnabled: boolean,
     cycleRange: CycleBeatRange | null,
@@ -409,6 +462,7 @@ class PlaybackEngine {
     audible: boolean,
     scheduleHorizonBeat: number,
     playGeneration: number,
+    segmentGeneration: number,
   ): void {
     if (!audible || track.kind !== "midi") return;
     const channel = this.getChannel(track);
@@ -426,19 +480,20 @@ class PlaybackEngine {
       if (!event) continue;
 
       const time = event.transportDelayBeats * secondsPerBeat;
-      const duration = Math.max(0.05, event.playDurationBeats * secondsPerBeat);
+      const duration = midiPlaybackDurationSeconds(event.playDurationBeats, secondsPerBeat);
       const vel = note.velocity / 127;
 
       const id = Tone.getTransport().schedule((t) => {
         if (
           !this.playRequests.isCurrent(playGeneration) ||
+          !this.segmentState.isCurrent(segmentGeneration) ||
           this.state !== "playing"
         ) {
           return;
         }
         if (voice === "drums") {
           if (HAT_PITCHES.has(note.pitch)) {
-            this.getHatSynth(track.id, channel).triggerAttackRelease(0.05, t, vel);
+            this.getHatSynth(track.id, channel).triggerAttackRelease(duration, t, vel);
           } else {
             this.getDrumSynth(track.id, channel).triggerAttackRelease(
               Tone.Frequency(note.pitch, "midi").toFrequency(),
@@ -468,9 +523,12 @@ class PlaybackEngine {
     audible: boolean,
     scheduleHorizonBeat: number,
     playGeneration: number,
+    segmentGeneration: number,
   ): void {
     if (!audible || track.kind !== "audio") return;
     const channel = this.getChannel(track);
+    const player = this.players.get(clip.id);
+    if (!player?.loaded) return;
 
     const event = playbackScheduleEvent(
       clip.startBeat,
@@ -488,23 +546,24 @@ class PlaybackEngine {
       secondsPerBeat;
     const durationSeconds = event.playDurationBeats * secondsPerBeat;
 
-    const id = Tone.getTransport().schedule(() => {
-      void this.loadPlayer(clip).then((player) => {
-        if (
-          !player?.loaded ||
-          !this.playRequests.isCurrent(playGeneration) ||
-          this.state !== "playing"
-        ) {
-          return;
-        }
-        player.connect(channel);
-        player.start(0, sourceOffsetSeconds, durationSeconds);
-      });
+    player.disconnect();
+    player.connect(channel);
+
+    const id = Tone.getTransport().schedule((t) => {
+      if (
+        !this.playRequests.isCurrent(playGeneration) ||
+        !this.segmentState.isCurrent(segmentGeneration) ||
+        this.state !== "playing"
+      ) {
+        return;
+      }
+      player.start(t, sourceOffsetSeconds, durationSeconds);
     }, time);
     this.scheduledIds.push(id);
   }
 
   private schedulePlaybackSegment(project: Project, playGeneration: number): void {
+    const segmentGeneration = this.segmentState.beginSegment();
     const secondsPerBeat = 60 / project.tempo;
     const scheduleHorizonBeat = this.scheduleHorizon(this.startBeat);
     const transport = Tone.getTransport();
@@ -520,6 +579,7 @@ class PlaybackEngine {
             audible,
             scheduleHorizonBeat,
             playGeneration,
+            segmentGeneration,
           );
         }
       } else {
@@ -531,6 +591,7 @@ class PlaybackEngine {
             audible,
             scheduleHorizonBeat,
             playGeneration,
+            segmentGeneration,
           );
         }
       }
@@ -557,26 +618,54 @@ class PlaybackEngine {
     }
   }
 
-  private stopTransportSegment(): void {
+  private stopTransportSegment(): number {
+    const invalidatedSegmentGeneration = this.segmentState.invalidate();
     const transport = Tone.getTransport();
     transport.stop();
     transport.cancel();
     this.clearSchedule();
     this.stopPlayers();
+    this.releaseSynthVoices();
     transport.position = 0;
+    return invalidatedSegmentGeneration;
   }
 
-  private restartActiveTransportSegment(
+  private async preloadSegmentAudio(
+    project: Project,
+    scheduleHorizonBeat: number,
+  ): Promise<void> {
+    const clips = audioClipsForPlaybackSegment(
+      project.tracks,
+      this.startBeat,
+      scheduleHorizonBeat,
+      this.cycleEnabled,
+      this.cycleRange,
+    );
+    await Promise.all(clips.map((clip) => this.loadPlayer(clip)));
+  }
+
+  private async restartActiveTransportSegment(
     desiredProjectBeat: number,
     playGeneration: number,
-  ): void {
+  ): Promise<void> {
     if (!this.project || this.state !== "playing") return;
     if (playGeneration !== this.activePlayGeneration) return;
     if (!this.playRequests.isCurrent(playGeneration)) return;
 
-    this.stopTransportSegment();
+    const restartGeneration = this.stopTransportSegment();
 
     this.startBeat = this.resolvePlaybackStart(desiredProjectBeat);
+    const scheduleHorizonBeat = this.scheduleHorizon(this.startBeat);
+    await this.preloadSegmentAudio(this.project, scheduleHorizonBeat);
+    if (
+      playGeneration !== this.activePlayGeneration ||
+      !this.playRequests.isCurrent(playGeneration) ||
+      !this.segmentState.isCurrent(restartGeneration) ||
+      this.state !== "playing"
+    ) {
+      return;
+    }
+
     this.schedulePlaybackSegment(this.project, playGeneration);
 
     Tone.getTransport().start();
@@ -600,7 +689,25 @@ class PlaybackEngine {
   }
 
   private async loadPlayer(clip: AudioClip): Promise<Tone.Player | null> {
-    if (this.players.has(clip.id)) return this.players.get(clip.id)!;
+    const cached = this.players.get(clip.id);
+    if (cached?.loaded) return cached;
+
+    const inFlight = this.loadingPlayers.get(clip.id);
+    if (inFlight) return inFlight;
+
+    const loadPromise = this.createPlayer(clip);
+    this.loadingPlayers.set(clip.id, loadPromise);
+    try {
+      return await loadPromise;
+    } finally {
+      this.loadingPlayers.delete(clip.id);
+    }
+  }
+
+  private async createPlayer(clip: AudioClip): Promise<Tone.Player | null> {
+    const existing = this.players.get(clip.id);
+    if (existing?.loaded) return existing;
+
     try {
       const url = assetUrl(clip.assetPath);
       const player = new Tone.Player(url);
@@ -634,6 +741,10 @@ class PlaybackEngine {
     const transport = Tone.getTransport();
     transport.position = 0;
 
+    const scheduleHorizonBeat = this.scheduleHorizon(this.startBeat);
+    await this.preloadSegmentAudio(project, scheduleHorizonBeat);
+    if (!this.playRequests.isCurrent(playGeneration)) return;
+
     this.schedulePlaybackSegment(project, playGeneration);
 
     this.state = "playing";
@@ -662,6 +773,7 @@ class PlaybackEngine {
     transport.cancel();
     this.clearSchedule();
     this.stopPlayers();
+    this.releaseSynthVoices();
     this.activePlayGeneration = null;
     this.state = "stopped";
     if (this.rafId !== null) {

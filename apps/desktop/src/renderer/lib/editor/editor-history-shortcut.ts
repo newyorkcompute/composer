@@ -1,3 +1,5 @@
+import type { EditorEditingSurface } from "./active-editing-surface";
+
 export interface EditorKeyboardDomNode {
   tagName: string;
   isContentEditable: boolean;
@@ -81,6 +83,24 @@ export function shouldHandleNoteDeleteKey(input: {
   return input.key === "Delete" || input.key === "Backspace";
 }
 
+export function shouldHandlePianoRollNoteDeleteKey(input: {
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  altKey: boolean;
+  repeat: boolean;
+  target: EditorKeyboardDomNode | null;
+  activeEditingSurface: EditorEditingSurface;
+  isPreviewClip: boolean;
+  isLockedClip: boolean;
+  hasNoteSelection: boolean;
+}): boolean {
+  if (input.activeEditingSurface !== "piano-roll") return false;
+  if (input.isPreviewClip || input.isLockedClip) return false;
+  if (!input.hasNoteSelection) return false;
+  return shouldHandleNoteDeleteKey(input);
+}
+
 export type PianoRollClipboardAction = "copy" | "paste";
 
 export function resolvePianoRollClipboardAction(input: {
@@ -105,16 +125,19 @@ export function shouldHandlePianoRollClipboardKey(input: {
   altKey: boolean;
   repeat: boolean;
   target: EditorKeyboardDomNode | null;
+  activeEditingSurface: EditorEditingSurface;
   hasEditableClip: boolean;
   isPreviewClip: boolean;
+  isLockedClip: boolean;
   hasNoteSelection: boolean;
   hasClipboard: boolean;
   hasGridPointer: boolean;
 }): PianoRollClipboardAction | null {
   if (input.repeat) return null;
   if (input.altKey) return null;
+  if (input.activeEditingSurface !== "piano-roll") return null;
   if (isEditorTextEntryTarget(input.target)) return null;
-  if (!input.hasEditableClip || input.isPreviewClip) return null;
+  if (!input.hasEditableClip || input.isPreviewClip || input.isLockedClip) return null;
 
   const action = resolvePianoRollClipboardAction(input);
   if (!action) return null;
@@ -165,7 +188,7 @@ export function shouldHandleArrangementClipKey(input: {
   altKey: boolean;
   repeat: boolean;
   target: EditorKeyboardDomNode | null;
-  isInsidePianoRoll: boolean;
+  activeEditingSurface: EditorEditingSurface;
   hasCopySelection: boolean;
   hasClipboard: boolean;
   canDuplicate: boolean;
@@ -173,7 +196,7 @@ export function shouldHandleArrangementClipKey(input: {
   canSplit: boolean;
 }): ArrangementClipAction | null {
   if (input.repeat) return null;
-  if (input.isInsidePianoRoll) return null;
+  if (input.activeEditingSurface !== "arrangement") return null;
   if (isEditorTextEntryTarget(input.target)) return null;
 
   const action = resolveArrangementClipAction(input);

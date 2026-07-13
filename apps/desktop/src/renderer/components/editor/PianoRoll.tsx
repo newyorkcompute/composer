@@ -51,9 +51,13 @@ import {
 } from "@/lib/editor/piano-roll-zoom";
 import { createCoalescedHorizontalWheelZoom } from "@/lib/editor/wheel-zoom-coalescer";
 import {
+  getActiveEditingSurface,
+  setActiveEditingSurface,
+} from "@/lib/editor/active-editing-surface";
+import {
   domElementToEditorKeyboardNode,
-  shouldHandleNoteDeleteKey,
   shouldHandlePianoRollClipboardKey,
+  shouldHandlePianoRollNoteDeleteKey,
 } from "@/lib/editor/editor-history-shortcut";
 import {
   applyMarqueeSelection,
@@ -240,6 +244,9 @@ export function PianoRoll({
     return isPreviewOnlyClip(store, trackId, selectedClip.id);
   }, [selectedClip, trackId, store]);
 
+  const isLockedClip = selectedClip?.locked ?? false;
+  const isNotesEditable = Boolean(selectedClip && !isPreviewClip && !isLockedClip);
+
   const selectedSourceDuration = selectedClip ? sourceDurationForMidiClip(selectedClip) : 0;
   const selectedSourceBounds = selectedClip
     ? { startBeat: selectedClip.startBeat, durationBeats: selectedSourceDuration }
@@ -259,7 +266,7 @@ export function PianoRoll({
     return selectedNoteIds.filter((noteId) => clipNoteIds.has(noteId));
   }, [selectedClip, selectedNoteIds]);
   const editableSelectedCount =
-    selectedClip && !isPreviewClip ? selectedClipNoteIds.length : 0;
+    isNotesEditable ? selectedClipNoteIds.length : 0;
   const displayNotes = previewNotes ?? selectedClip?.notes ?? [];
 
   const pitches = useMemo(
@@ -449,7 +456,7 @@ export function PianoRoll({
 
   const commitClipNotes = useCallback(
     (notes: readonly MidiNote[]) => {
-      if (!selectedClip || !trackId || isPreviewClip) return;
+      if (!selectedClip || !trackId || !isNotesEditable) return;
       dispatch({
         type: "COMMIT_PATCHES",
         patches: [
@@ -462,7 +469,7 @@ export function PianoRoll({
         ],
       });
     },
-    [dispatch, isPreviewClip, selectedClip, trackId],
+    [dispatch, isNotesEditable, selectedClip, trackId],
   );
 
   const handleNoteSelection = useCallback(
@@ -493,19 +500,19 @@ export function PianoRoll({
   }, []);
 
   const handleCopySelectedNotes = useCallback(() => {
-    if (!selectedClip || isPreviewClip || selectedClipNoteIds.length === 0) {
+    if (!selectedClip || !isNotesEditable || selectedClipNoteIds.length === 0) {
       return;
     }
     const selectedNotes = selectedClip.notes.filter((note) =>
       selectedClipNoteIds.includes(note.id),
     );
     noteClipboardRef.current = normalizeNotesForClipboard(selectedNotes);
-  }, [isPreviewClip, selectedClip, selectedClipNoteIds]);
+  }, [isNotesEditable, selectedClip, selectedClipNoteIds]);
 
   const handlePasteNotes = useCallback(() => {
     const clipboard = noteClipboardRef.current;
     const pointer = gridPointerRef.current;
-    if (!selectedClip || !trackId || isPreviewClip || !clipboard || !pointer) {
+    if (!selectedClip || !trackId || !isNotesEditable || !clipboard || !pointer) {
       return;
     }
 
@@ -540,7 +547,7 @@ export function PianoRoll({
   }, [
     commitClipNotes,
     dispatch,
-    isPreviewClip,
+    isNotesEditable,
     pixelsPerBeat,
     project.selection,
     rowHeight,
@@ -552,7 +559,7 @@ export function PianoRoll({
     if (
       !selectedClip ||
       !trackId ||
-      isPreviewClip ||
+      !isNotesEditable ||
       selectedClipNoteIds.length === 0
     ) {
       return;
@@ -567,7 +574,7 @@ export function PianoRoll({
   }, [
     commitClipNotes,
     dispatch,
-    isPreviewClip,
+    isNotesEditable,
     project.selection,
     selectedClip,
     selectedClipNoteIds,
@@ -576,6 +583,8 @@ export function PianoRoll({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+
       const target = domElementToEditorKeyboardNode(
         event.target instanceof Element ? event.target : null,
       );
@@ -588,8 +597,10 @@ export function PianoRoll({
         altKey: event.altKey,
         repeat: event.repeat,
         target,
+        activeEditingSurface: getActiveEditingSurface(),
         hasEditableClip: Boolean(selectedClip && trackId),
         isPreviewClip,
+        isLockedClip,
         hasNoteSelection: selectedClipNoteIds.length > 0,
         hasClipboard: noteClipboardRef.current !== null,
         hasGridPointer: gridPointerRef.current !== null,
@@ -604,15 +615,18 @@ export function PianoRoll({
         return;
       }
 
-      if (!selectedClip || isPreviewClip || selectedClipNoteIds.length === 0) return;
       if (
-        !shouldHandleNoteDeleteKey({
+        !shouldHandlePianoRollNoteDeleteKey({
           key: event.key,
           metaKey: event.metaKey,
           ctrlKey: event.ctrlKey,
           altKey: event.altKey,
           repeat: event.repeat,
           target,
+          activeEditingSurface: getActiveEditingSurface(),
+          isPreviewClip,
+          isLockedClip,
+          hasNoteSelection: selectedClipNoteIds.length > 0,
         })
       ) {
         return;
@@ -627,6 +641,7 @@ export function PianoRoll({
     handleCopySelectedNotes,
     handleDeleteSelectedNotes,
     handlePasteNotes,
+    isLockedClip,
     isPreviewClip,
     selectedClip,
     selectedClipNoteIds.length,
@@ -763,6 +778,11 @@ export function PianoRoll({
       event.stopPropagation();
       event.preventDefault();
 
+      if (isLockedClip) {
+        handleNoteSelection(noteId, event.metaKey || event.ctrlKey);
+        return;
+      }
+
       const isSelected = selectedNoteIds.includes(noteId);
       const nextSelectedIds = isSelected ? selectedNoteIds : [noteId];
       if (!isSelected) {
@@ -852,6 +872,8 @@ export function PianoRoll({
     [
       dispatch,
       finishNoteDrag,
+      handleNoteSelection,
+      isLockedClip,
       isPreviewClip,
       pixelsPerBeat,
       project.selection,
@@ -967,7 +989,7 @@ export function PianoRoll({
 
   const handleGridClick = useCallback(
     (e: React.MouseEvent<HTMLDivElement>) => {
-      if (!selectedClip || isPreviewClip) return;
+      if (!selectedClip || !isNotesEditable) return;
       if (suppressGridClickRef.current) {
         suppressGridClickRef.current = false;
         return;
@@ -1008,9 +1030,9 @@ export function PianoRoll({
     [
       commitClipNotes,
       dispatch,
+      isNotesEditable,
       project.selection,
       selectedClip,
-      isPreviewClip,
       pixelsPerBeat,
       rowHeight,
       trackId,
@@ -1026,6 +1048,9 @@ export function PianoRoll({
       )}
       role="region"
       aria-label="Piano roll"
+      onPointerDownCapture={() => {
+        setActiveEditingSurface("piano-roll");
+      }}
     >
       {!collapsed && (
         <PanelResizeSeparator
@@ -1068,6 +1093,7 @@ export function PianoRoll({
             <span className="shrink-0 text-[10px] text-muted-foreground">
               {selectedClip.notes.length} notes
               {!collapsed && isPreviewClip ? " · preview (read-only)" : ""}
+              {!collapsed && !isPreviewClip && isLockedClip ? " · locked (read-only)" : ""}
             </span>
           )}
         </div>
@@ -1124,6 +1150,12 @@ export function PianoRoll({
         </p>
       )}
 
+      {!collapsed && !isPreviewClip && isLockedClip && (
+        <p className="px-2 pb-1 text-[10px] text-muted-foreground">
+          This clip is locked. Notes are read-only, but you can still view and select them.
+        </p>
+      )}
+
       <div
         className="editor-piano-roll-body"
         hidden={collapsed}
@@ -1160,7 +1192,7 @@ export function PianoRoll({
           ref={gridScrollRef}
           className={cn(
             "editor-piano-roll-grid-scroll editor-scrollbar",
-            isPreviewClip && "is-read-only",
+            !isNotesEditable && "is-read-only",
           )}
           onScroll={handleGridScroll}
           title={`Scroll: trackpad or wheel · ${PIANO_GESTURE_HELP}`}
@@ -1178,7 +1210,7 @@ export function PianoRoll({
             onPointerMove={
               isDisabled || isPreviewClip ? undefined : handleGridPointerMove
             }
-            onClick={isDisabled || isPreviewClip ? undefined : handleGridClick}
+            onClick={isDisabled || !isNotesEditable ? undefined : handleGridClick}
           >
             {pitches.map((pitch) => (
               <div
@@ -1253,7 +1285,7 @@ export function PianoRoll({
                         : (event) => handleNotePointerDown(event, note.id)
                     }
                     onPointerMove={
-                      isPreviewClip
+                      isPreviewClip || isLockedClip
                         ? undefined
                         : (event) => {
                             if (noteDragRef.current) return;
@@ -1267,7 +1299,7 @@ export function PianoRoll({
                           }
                     }
                     onPointerLeave={
-                      isPreviewClip
+                      isPreviewClip || isLockedClip
                         ? undefined
                         : (event) => {
                             delete event.currentTarget.dataset.dragMode;
@@ -1281,7 +1313,7 @@ export function PianoRoll({
                     aria-label={`Note ${noteLabel}, beat ${relBeat.toFixed(2)}, duration ${note.durationBeats} beats`}
                     tabIndex={isDisabled || isPreviewClip ? -1 : 0}
                   >
-                    {isSelected && !isPreviewClip && (
+                    {isSelected && isNotesEditable && (
                       <>
                         <span className="editor-note-grip is-start" aria-hidden />
                         <span className="editor-note-grip is-end" aria-hidden />

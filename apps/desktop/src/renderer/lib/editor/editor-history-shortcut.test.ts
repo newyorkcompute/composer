@@ -8,6 +8,7 @@ import {
   shouldHandleEditorHistoryKey,
   shouldHandleNoteDeleteKey,
   shouldHandlePianoRollClipboardKey,
+  shouldHandlePianoRollNoteDeleteKey,
   type EditorKeyboardDomNode,
 } from "./editor-history-shortcut";
 
@@ -214,8 +215,10 @@ describe("shouldHandlePianoRollClipboardKey", () => {
         altKey: false,
         repeat: false,
         target: node("DIV"),
+        activeEditingSurface: "piano-roll",
         hasEditableClip: true,
         isPreviewClip: false,
+        isLockedClip: false,
         hasNoteSelection: true,
         hasClipboard: false,
         hasGridPointer: false,
@@ -233,8 +236,10 @@ describe("shouldHandlePianoRollClipboardKey", () => {
         altKey: false,
         repeat: false,
         target: node("DIV"),
+        activeEditingSurface: "piano-roll",
         hasEditableClip: true,
         isPreviewClip: false,
+        isLockedClip: false,
         hasNoteSelection: false,
         hasClipboard: true,
         hasGridPointer: true,
@@ -242,7 +247,7 @@ describe("shouldHandlePianoRollClipboardKey", () => {
     ).toBe("paste");
   });
 
-  it("ignores preview clips, text entry, and missing paste prerequisites", () => {
+  it("ignores preview clips, locked clips, inactive surfaces, text entry, and missing paste prerequisites", () => {
     expect(
       shouldHandlePianoRollClipboardKey({
         key: "v",
@@ -252,8 +257,10 @@ describe("shouldHandlePianoRollClipboardKey", () => {
         altKey: false,
         repeat: false,
         target: node("DIV"),
+        activeEditingSurface: "piano-roll",
         hasEditableClip: true,
         isPreviewClip: true,
+        isLockedClip: false,
         hasNoteSelection: true,
         hasClipboard: true,
         hasGridPointer: true,
@@ -267,9 +274,47 @@ describe("shouldHandlePianoRollClipboardKey", () => {
         shiftKey: false,
         altKey: false,
         repeat: false,
-        target: node("TEXTAREA"),
+        target: node("DIV"),
+        activeEditingSurface: "piano-roll",
         hasEditableClip: true,
         isPreviewClip: false,
+        isLockedClip: true,
+        hasNoteSelection: true,
+        hasClipboard: false,
+        hasGridPointer: false,
+      }),
+    ).toBeNull();
+    expect(
+      shouldHandlePianoRollClipboardKey({
+        key: "c",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("DIV"),
+        activeEditingSurface: "arrangement",
+        hasEditableClip: true,
+        isPreviewClip: false,
+        isLockedClip: false,
+        hasNoteSelection: true,
+        hasClipboard: false,
+        hasGridPointer: false,
+      }),
+    ).toBeNull();
+    expect(
+      shouldHandlePianoRollClipboardKey({
+        key: "c",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("TEXTAREA"),
+        activeEditingSurface: "piano-roll",
+        hasEditableClip: true,
+        isPreviewClip: false,
+        isLockedClip: false,
         hasNoteSelection: true,
         hasClipboard: false,
         hasGridPointer: false,
@@ -284,13 +329,79 @@ describe("shouldHandlePianoRollClipboardKey", () => {
         altKey: false,
         repeat: false,
         target: node("DIV"),
+        activeEditingSurface: "piano-roll",
         hasEditableClip: true,
         isPreviewClip: false,
+        isLockedClip: false,
         hasNoteSelection: false,
         hasClipboard: true,
         hasGridPointer: false,
       }),
     ).toBeNull();
+  });
+});
+
+describe("shouldHandlePianoRollNoteDeleteKey", () => {
+  it("handles delete only on the active piano-roll surface", () => {
+    expect(
+      shouldHandlePianoRollNoteDeleteKey({
+        key: "Delete",
+        metaKey: false,
+        ctrlKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("DIV"),
+        activeEditingSurface: "piano-roll",
+        isPreviewClip: false,
+        isLockedClip: false,
+        hasNoteSelection: true,
+      }),
+    ).toBe(true);
+    expect(
+      shouldHandlePianoRollNoteDeleteKey({
+        key: "Delete",
+        metaKey: false,
+        ctrlKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("DIV"),
+        activeEditingSurface: "arrangement",
+        isPreviewClip: false,
+        isLockedClip: false,
+        hasNoteSelection: true,
+      }),
+    ).toBe(false);
+  });
+
+  it("ignores locked and preview clips", () => {
+    expect(
+      shouldHandlePianoRollNoteDeleteKey({
+        key: "Delete",
+        metaKey: false,
+        ctrlKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("DIV"),
+        activeEditingSurface: "piano-roll",
+        isPreviewClip: false,
+        isLockedClip: true,
+        hasNoteSelection: true,
+      }),
+    ).toBe(false);
+    expect(
+      shouldHandlePianoRollNoteDeleteKey({
+        key: "Delete",
+        metaKey: false,
+        ctrlKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("DIV"),
+        activeEditingSurface: "piano-roll",
+        isPreviewClip: true,
+        isLockedClip: false,
+        hasNoteSelection: true,
+      }),
+    ).toBe(false);
   });
 });
 
@@ -364,7 +475,7 @@ describe("shouldHandleArrangementClipKey", () => {
         altKey: false,
         repeat: false,
         target: node("DIV"),
-        isInsidePianoRoll: false,
+        activeEditingSurface: "arrangement",
         hasCopySelection: true,
         hasClipboard: false,
         canDuplicate: true,
@@ -381,7 +492,7 @@ describe("shouldHandleArrangementClipKey", () => {
         altKey: false,
         repeat: false,
         target: node("DIV"),
-        isInsidePianoRoll: false,
+        activeEditingSurface: "arrangement",
         hasCopySelection: false,
         hasClipboard: true,
         canDuplicate: false,
@@ -391,7 +502,7 @@ describe("shouldHandleArrangementClipKey", () => {
     ).toBe("paste");
   });
 
-  it("ignores piano-roll targets, text entry, repeats, and unavailable actions", () => {
+  it("ignores inactive surfaces, text entry, repeats, and unavailable actions", () => {
     expect(
       shouldHandleArrangementClipKey({
         key: "c",
@@ -401,7 +512,7 @@ describe("shouldHandleArrangementClipKey", () => {
         altKey: false,
         repeat: false,
         target: node("DIV"),
-        isInsidePianoRoll: true,
+        activeEditingSurface: "piano-roll",
         hasCopySelection: true,
         hasClipboard: true,
         canDuplicate: true,
@@ -418,7 +529,7 @@ describe("shouldHandleArrangementClipKey", () => {
         altKey: false,
         repeat: true,
         target: node("DIV"),
-        isInsidePianoRoll: false,
+        activeEditingSurface: "arrangement",
         hasCopySelection: true,
         hasClipboard: false,
         canDuplicate: true,
@@ -435,7 +546,7 @@ describe("shouldHandleArrangementClipKey", () => {
         altKey: false,
         repeat: false,
         target: node("INPUT"),
-        isInsidePianoRoll: false,
+        activeEditingSurface: "arrangement",
         hasCopySelection: true,
         hasClipboard: false,
         canDuplicate: true,
@@ -452,7 +563,7 @@ describe("shouldHandleArrangementClipKey", () => {
         altKey: false,
         repeat: false,
         target: node("DIV"),
-        isInsidePianoRoll: false,
+        activeEditingSurface: "arrangement",
         hasCopySelection: true,
         hasClipboard: true,
         canDuplicate: true,

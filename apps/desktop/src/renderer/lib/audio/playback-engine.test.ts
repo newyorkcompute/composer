@@ -1,13 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { PlaybackRequestState } from "./playback-request-state";
 import {
+  audioClipsForPlaybackSegment,
   audioSourceOffsetBeats,
   midiNotesForPlayback,
+  midiPlaybackDurationSeconds,
   normalizeActiveCycleRange,
   playbackEngine,
   playbackScheduleEvent,
   resolveActivePlaybackStartBeat,
 } from "./playback-engine";
+import type { AudioClip, AudioTrack, Track } from "@/lib/project";
 
 const cycle = { startBeat: 16, endBeat: 32 };
 
@@ -197,5 +200,84 @@ describe("resolveActivePlaybackStartBeat", () => {
 
   it("uses linear playback when normalization disables an invalid range", () => {
     expect(resolveActivePlaybackStartBeat(40, true, { startBeat: 48, endBeat: 64 }, 32)).toBe(40);
+  });
+});
+
+describe("midiPlaybackDurationSeconds", () => {
+  it("uses the exact capped duration without a playback floor", () => {
+    expect(midiPlaybackDurationSeconds(4, 0.5)).toBe(2);
+    expect(midiPlaybackDurationSeconds(0.02, 0.5)).toBe(0.01);
+  });
+
+  it("never extends a note past the cycle boundary via a minimum duration", () => {
+    const secondsPerBeat = 60 / 120;
+    const event = playbackScheduleEvent(31.98, 2, 16, 32, true, cycle);
+
+    expect(event?.playDurationBeats).toBeCloseTo(0.02, 5);
+    const durationSeconds = midiPlaybackDurationSeconds(event!.playDurationBeats, secondsPerBeat);
+    expect(durationSeconds).toBeCloseTo(0.01, 5);
+    expect(durationSeconds).toBeLessThan(0.05);
+  });
+});
+
+describe("audioClipsForPlaybackSegment", () => {
+  const audioClip = (
+    id: string,
+    startBeat: number,
+    durationBeats: number,
+  ): AudioClip => ({
+    id,
+    trackId: "audio-track",
+    name: id,
+    startBeat,
+    durationBeats,
+    assetPath: `assets/${id}.wav`,
+    locked: false,
+  });
+
+  const audioTrack = (clips: AudioClip[]): AudioTrack => ({
+    id: "audio-track",
+    name: "Audio",
+    kind: "audio",
+    mute: false,
+    solo: false,
+    volume: 1,
+    locked: false,
+    clips,
+  });
+
+  it("collects audible clips intersecting the playback window", () => {
+    const tracks: Track[] = [
+      audioTrack([
+        audioClip("clip-a", 20, 4),
+        audioClip("clip-b", 40, 4),
+      ]),
+    ];
+
+    expect(
+      audioClipsForPlaybackSegment(tracks, 16, 32, true, cycle).map((clip) => clip.id),
+    ).toEqual(["clip-a"]);
+  });
+
+  it("deduplicates repeated clip references in the same segment", () => {
+    const shared = audioClip("shared", 20, 4);
+    const tracks: Track[] = [
+      audioTrack([shared]),
+      {
+        ...audioTrack([shared]),
+        id: "audio-track-2",
+        clips: [{ ...shared, trackId: "audio-track-2" }],
+      },
+    ];
+
+    expect(audioClipsForPlaybackSegment(tracks, 16, 32, true, cycle)).toHaveLength(1);
+  });
+
+  it("skips muted tracks when no solo is active", () => {
+    const tracks: Track[] = [
+      { ...audioTrack([audioClip("muted", 20, 4)]), mute: true },
+    ];
+
+    expect(audioClipsForPlaybackSegment(tracks, 16, 32, true, cycle)).toEqual([]);
   });
 });

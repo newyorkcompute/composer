@@ -122,13 +122,19 @@ export function TimelineRuler() {
       setCycleRange(preview);
     };
 
+    const cancelDrag = (event: PointerEvent) => {
+      if (event.pointerId !== cycleDrag.pointerId) return;
+      setCycleDrag(null);
+      setCyclePreview(null);
+    };
+
     window.addEventListener("pointermove", handlePointerMove, { passive: false });
     window.addEventListener("pointerup", commitDrag);
-    window.addEventListener("pointercancel", commitDrag);
+    window.addEventListener("pointercancel", cancelDrag);
     return () => {
       window.removeEventListener("pointermove", handlePointerMove);
       window.removeEventListener("pointerup", commitDrag);
-      window.removeEventListener("pointercancel", commitDrag);
+      window.removeEventListener("pointercancel", cancelDrag);
     };
   }, [applyCycleDrag, cycleDrag, setCycleRange]);
 
@@ -232,6 +238,21 @@ export function TimelineRuler() {
       queuePointerSeek(e.clientX);
     },
     [queuePointerSeek],
+  );
+
+  const handlePointerCancel = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
+      if (pointerSeekRafRef.current !== null) {
+        cancelAnimationFrame(pointerSeekRafRef.current);
+        pointerSeekRafRef.current = null;
+      }
+      pendingPointerXRef.current = null;
+      lastAppliedPointerXRef.current = null;
+      e.currentTarget.releasePointerCapture(e.pointerId);
+      setIsScrubbing(false);
+    },
+    [],
   );
 
   const handlePointerUp = useCallback(
@@ -346,7 +367,7 @@ export function TimelineRuler() {
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
     >

@@ -139,12 +139,43 @@ export function snapClipBeat(beat: Beat, snap: Beat | null = CLIP_SNAP_BEATS): B
   return Math.round(beat / snap) * snap;
 }
 
+export function snapClipBeatForward(
+  beat: Beat,
+  snap: Beat | null = CLIP_SNAP_BEATS,
+): Beat {
+  if (snap === null || snap <= 0) return beat;
+  return Math.ceil((beat - EPSILON) / snap) * snap;
+}
+
 export function snapBeatForMode(
   beat: Beat,
   mode: SnapMode,
   beatsPerBar: number,
 ): Beat {
   return snapClipBeat(beat, snapBeatsForMode(mode, beatsPerBar));
+}
+
+export function snapBeatForwardForMode(
+  beat: Beat,
+  mode: SnapMode,
+  beatsPerBar: number,
+): Beat {
+  return snapClipBeatForward(beat, snapBeatsForMode(mode, beatsPerBar));
+}
+
+export function movePreviewFingerprint(
+  previews: ReadonlyMap<
+    ClipId,
+    { clip: Pick<MidiClip | AudioClip, "startBeat" | "durationBeats"> }
+  >,
+): string {
+  return [...previews.entries()]
+    .sort(([leftId], [rightId]) => leftId.localeCompare(rightId))
+    .map(
+      ([clipId, entry]) =>
+        `${clipId}:${entry.clip.startBeat}:${entry.clip.durationBeats}`,
+    )
+    .join("|");
 }
 
 export function projectEndBeat(lengthBars: number, beatsPerBar: number): Beat {
@@ -357,6 +388,22 @@ export function buildPasteClipPatches(input: {
   const nextClipId = input.createClipId ?? createClipId;
   const nextNoteId = input.createNoteId ?? createNoteId;
 
+  for (const entry of input.clipboard.entries) {
+    const destinationTrackId = resolveDestinationTrack(
+      input.destinationTracks,
+      input.anchorTrackIndex,
+      entry.trackOffset,
+      entry.kind,
+    );
+    if (!destinationTrackId) return null;
+
+    const startBeat = input.anchorBeat + entry.beatOffset;
+    const endBeat = startBeat + entry.durationBeats;
+    if (startBeat < 0 || endBeat > input.maxBeat + EPSILON) {
+      return null;
+    }
+  }
+
   const patches: ProjectPatch[] = [];
   const newClipIds: ClipId[] = [];
 
@@ -367,14 +414,9 @@ export function buildPasteClipPatches(input: {
       entry.trackOffset,
       entry.kind,
     );
-    if (!destinationTrackId) continue;
+    if (!destinationTrackId) return null;
 
     const startBeat = input.anchorBeat + entry.beatOffset;
-    const endBeat = startBeat + entry.durationBeats;
-    if (startBeat < 0 || endBeat > input.maxBeat + EPSILON) {
-      return null;
-    }
-
     const clipId = nextClipId();
     newClipIds.push(clipId);
 

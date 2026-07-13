@@ -34,6 +34,7 @@ import { useArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import {
   ArrangementSessionProvider,
   useArrangementSession,
+  useArrangementSessionProjectSync,
   type SnapMode,
 } from "@/hooks/useArrangementSession";
 import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
@@ -196,6 +197,7 @@ function ArrangementEditControls() {
 
 function EditorAppInner() {
   const { project, store, dispatch } = useProjectStore();
+  useArrangementSessionProjectSync();
   useSpaceTransportShortcut();
   useEditorHistoryShortcuts();
   const {

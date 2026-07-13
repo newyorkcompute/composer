@@ -10,6 +10,7 @@ import {
   buildPasteClipPatches,
   normalizeClipsForClipboard,
   projectEndBeat,
+  snapBeatForwardForMode,
   snapBeatForMode,
   type ClipClipboard,
   type ClipGroupItem,
@@ -19,6 +20,7 @@ import {
   domElementToEditorKeyboardNode,
   shouldHandleArrangementClipKey,
 } from "@/lib/editor/editor-history-shortcut";
+import { getActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import {
   createClipId,
   createNoteId,
@@ -91,7 +93,7 @@ function duplicateAnchor(
     anchorTrackIndex = Math.min(anchorTrackIndex, item.trackIndex);
   }
   return {
-    anchorBeat: snapBeatForMode(maxEndBeat, snapMode, beatsPerBar),
+    anchorBeat: snapBeatForwardForMode(maxEndBeat, snapMode, beatsPerBar),
     anchorTrackIndex,
   };
 }
@@ -360,7 +362,8 @@ export function useArrangementClipCommands() {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const targetElement = event.target instanceof Element ? event.target : null;
+      if (event.defaultPrevented) return;
+
       const action = shouldHandleArrangementClipKey({
         key: event.key,
         metaKey: event.metaKey,
@@ -368,8 +371,10 @@ export function useArrangementClipCommands() {
         shiftKey: event.shiftKey,
         altKey: event.altKey,
         repeat: event.repeat,
-        target: domElementToEditorKeyboardNode(targetElement),
-        isInsidePianoRoll: targetElement?.closest(".editor-piano-roll") != null,
+        target: domElementToEditorKeyboardNode(
+          event.target instanceof Element ? event.target : null,
+        ),
+        activeEditingSurface: getActiveEditingSurface(),
         hasCopySelection: commandStateRef.current.canCopy,
         hasClipboard: hasClipboard,
         canDuplicate: commandStateRef.current.canDuplicate,

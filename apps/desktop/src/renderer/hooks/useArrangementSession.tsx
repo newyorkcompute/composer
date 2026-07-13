@@ -4,7 +4,9 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -12,9 +14,11 @@ import type { Beat } from "@/lib/project";
 import type { SnapMode } from "@/lib/editor/clip-edit";
 import {
   createDefaultCycleRange,
+  reconcileCycleRangeForProjectChange,
   type CycleBeatRange,
   type CycleRangeContext,
 } from "@/lib/editor/cycle-range-edit";
+import { useProjectStore } from "./useProjectStore";
 
 export type { SnapMode } from "@/lib/editor/clip-edit";
 
@@ -24,13 +28,18 @@ export interface CycleEnableContext {
   projectEndBeat: Beat;
 }
 
+type CycleRangeUpdater =
+  | CycleBeatRange
+  | null
+  | ((current: CycleBeatRange | null) => CycleBeatRange | null);
+
 type ArrangementSessionContextValue = {
   snapMode: SnapMode;
   setSnapMode: (mode: SnapMode) => void;
   cycleEnabled: boolean;
   cycleRange: CycleBeatRange | null;
   setCycleEnabled: (enabled: boolean, context?: CycleEnableContext) => void;
-  setCycleRange: (range: CycleBeatRange | null) => void;
+  setCycleRange: (range: CycleRangeUpdater) => void;
   toggleCycle: (context?: CycleEnableContext) => void;
 };
 
@@ -60,7 +69,11 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
     setSnapModeState(mode);
   }, []);
 
-  const setCycleRange = useCallback((range: CycleBeatRange | null) => {
+  const setCycleRange = useCallback((range: CycleRangeUpdater) => {
+    if (typeof range === "function") {
+      setCycleRangeState(range);
+      return;
+    }
     setCycleRangeState(range);
   }, []);
 
@@ -135,4 +148,48 @@ export function useArrangementSession(): ArrangementSessionContextValue {
     throw new Error("useArrangementSession must be used within ArrangementSessionProvider");
   }
   return ctx;
+}
+
+export function useArrangementSessionProjectSync() {
+  const { project } = useProjectStore();
+  const { snapMode, setCycleRange, setCycleEnabled } = useArrangementSession();
+  const previousProjectRef = useRef({
+    projectId: project.id,
+    lengthBars: project.lengthBars,
+    beatsPerBar: project.timeSignature.beatsPerBar,
+  });
+
+  useEffect(() => {
+    const previous = previousProjectRef.current;
+    const next = {
+      projectId: project.id,
+      lengthBars: project.lengthBars,
+      beatsPerBar: project.timeSignature.beatsPerBar,
+    };
+
+    if (previous.projectId !== next.projectId) {
+      setCycleRange(null);
+      setCycleEnabled(false);
+      previousProjectRef.current = next;
+      return;
+    }
+
+    if (
+      previous.lengthBars !== next.lengthBars ||
+      previous.beatsPerBar !== next.beatsPerBar
+    ) {
+      setCycleRange((current) =>
+        reconcileCycleRangeForProjectChange(previous, next, current, snapMode).range,
+      );
+    }
+
+    previousProjectRef.current = next;
+  }, [
+    project.id,
+    project.lengthBars,
+    project.timeSignature.beatsPerBar,
+    setCycleEnabled,
+    setCycleRange,
+    snapMode,
+  ]);
 }

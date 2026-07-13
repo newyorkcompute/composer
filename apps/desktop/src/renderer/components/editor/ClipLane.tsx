@@ -15,6 +15,7 @@ import {
   buildClipGroupMovePatches,
   getClipsInMarquee,
   midiClipMiniNoteRects,
+  movePreviewFingerprint,
   normalizeBeatInterval,
   normalizeTrackIndexInterval,
   projectEndBeat,
@@ -22,6 +23,10 @@ import {
   snapBeatsForMode,
   type ClipGroupItem,
 } from "@/lib/editor/clip-edit";
+import {
+  focusClipById,
+  setActiveEditingSurface,
+} from "@/lib/editor/active-editing-surface";
 import { hasExceededDragThreshold } from "@/lib/editor/piano-roll-note-edit";
 import {
   beatToPx,
@@ -56,6 +61,9 @@ type ClipDragState = {
   moveItems: readonly ClipGroupItem[];
   loopSourceClip: MidiClip | null;
   previewByClipId: Map<ClipId, MovePreviewEntry>;
+  pendingMoveClientX: number | null;
+  movePreviewRafId: number | null;
+  lastPreviewFingerprint: string | null;
   windowHandlers: {
     move: (event: PointerEvent) => void;
     up: (event: PointerEvent) => void;
@@ -268,7 +276,7 @@ function ClipBlock({
         onKeyboardSelect(event.shiftKey || event.metaKey || event.ctrlKey);
       }}
       aria-pressed={isSelected}
-      aria-disabled={isLocked || isPreview}
+      aria-readonly={isLocked || isPreview ? true : undefined}
       aria-label={`${clip.name} on ${track.name}${isLocked ? ", locked" : ""}${isPreview ? ", preview" : ""}`}
     >
       {noteRects.length > 0 && (
@@ -387,6 +395,7 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
   const setClipSelection = useCallback(
     (clipId: ClipId, trackId: TrackId, additive: boolean) => {
       const currentProject = projectRef.current;
+      setActiveEditingSurface("arrangement");
       dispatchRef.current({
         type: "SET_SELECTION",
         selection: applyClipClickSelection(
@@ -397,12 +406,14 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
           additive,
         ),
       });
+      focusClipById(clipAreaRef.current, clipId);
     },
     [],
   );
 
   const setClipIdsSelection = useCallback((clipIds: readonly ClipId[]) => {
     const currentProject = projectRef.current;
+    setActiveEditingSurface("arrangement");
     dispatchRef.current({
       type: "SET_SELECTION",
       selection: {
@@ -410,11 +421,16 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
         ...selectionForClipIds(currentProject.tracks, clipIds),
       },
     });
+    const primaryClipId = clipIds[clipIds.length - 1];
+    if (primaryClipId) {
+      focusClipById(clipAreaRef.current, primaryClipId);
+    }
   }, []);
 
   const handleLaneClick = useCallback(
     (beat: number, trackId: TrackId) => {
       const bar = Math.floor(beat / beatsPerBar);
+      setActiveEditingSurface("arrangement");
       dispatchRef.current({
         type: "SET_SELECTION",
         selection: {
@@ -438,6 +454,10 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
       window.removeEventListener("pointermove", handlers.move);
       window.removeEventListener("pointerup", handlers.up);
       window.removeEventListener("pointercancel", handlers.cancel);
+      if (drag.movePreviewRafId !== null) {
+        cancelAnimationFrame(drag.movePreviewRafId);
+        drag.movePreviewRafId = null;
+      }
 
       if (drag.didDrag) {
         suppressLaneClickRef.current = true;
@@ -492,13 +512,21 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
     [beatsPerBar, setClipSelection],
   );
 
-  const updateMovePreview = useCallback(
+  const applyMovePreview = useCallback(
     (drag: ClipDragState, clientX: number) => {
       drag.lastClientX = clientX;
       const currentProject = projectRef.current;
       const maxBeat = projectEndBeat(currentProject.lengthBars, beatsPerBar);
       const snap = snapBeatsForMode(snapModeRef.current, beatsPerBar);
       const rawDeltaBeats = pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current);
+
+      const commitPreview = (next: Map<ClipId, MovePreviewEntry>) => {
+        const fingerprint = movePreviewFingerprint(next);
+        if (fingerprint === drag.lastPreviewFingerprint) return;
+        drag.lastPreviewFingerprint = fingerprint;
+        drag.previewByClipId = next;
+        setMovePreviewByClipId(next);
+      };
 
       if (drag.mode === "loop-end" && drag.loopSourceClip) {
         const previewClip = resizeMidiClipLoop(
@@ -507,11 +535,11 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
           maxBeat,
           snap,
         );
-        const next = new Map<ClipId, MovePreviewEntry>([
-          [drag.clipId, { kind: "midi", clip: previewClip }],
-        ]);
-        drag.previewByClipId = next;
-        setMovePreviewByClipId(next);
+        commitPreview(
+          new Map<ClipId, MovePreviewEntry>([
+            [drag.clipId, { kind: "midi", clip: previewClip }],
+          ]),
+        );
         return;
       }
 
@@ -529,8 +557,7 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
             clip: item.clip,
           });
         }
-        drag.previewByClipId = baseline;
-        setMovePreviewByClipId(baseline);
+        commitPreview(baseline);
         return;
       }
 
@@ -542,10 +569,32 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
           next.set(patch.clipId, { kind: "audio", clip: patch.clip });
         }
       }
-      drag.previewByClipId = next;
-      setMovePreviewByClipId(next);
+      commitPreview(next);
     },
     [beatsPerBar],
+  );
+
+  const queueMovePreview = useCallback(
+    (drag: ClipDragState, clientX: number) => {
+      drag.pendingMoveClientX = clientX;
+      if (drag.movePreviewRafId !== null) return;
+
+      drag.movePreviewRafId = requestAnimationFrame(() => {
+        drag.movePreviewRafId = null;
+        const pendingClientX = drag.pendingMoveClientX;
+        drag.pendingMoveClientX = null;
+        if (pendingClientX === null) return;
+        applyMovePreview(drag, pendingClientX);
+      });
+    },
+    [applyMovePreview],
+  );
+
+  const updateMovePreview = useCallback(
+    (drag: ClipDragState, clientX: number) => {
+      queueMovePreview(drag, clientX);
+    },
+    [queueMovePreview],
   );
 
   const beginClipDrag = useCallback(
@@ -560,6 +609,7 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
       if (mode === "loop-end" && track.kind !== "midi") return;
       if (clipDragRef.current || marqueeDragRef.current) return;
 
+      setActiveEditingSurface("arrangement");
       event.preventDefault();
       event.stopPropagation();
 
@@ -588,6 +638,9 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
         moveItems,
         loopSourceClip: mode === "loop-end" ? (clip as MidiClip) : null,
         previewByClipId: new Map(),
+        pendingMoveClientX: null,
+        movePreviewRafId: null,
+        lastPreviewFingerprint: null,
         windowHandlers: {
           move: () => {},
           up: () => {},
@@ -725,6 +778,8 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
     (event: ReactPointerEvent<HTMLDivElement>, trackIndex: number, trackId: TrackId) => {
       if (event.button !== 0 || clipDragRef.current || marqueeDragRef.current) return;
       if (event.target !== event.currentTarget) return;
+
+      setActiveEditingSurface("arrangement");
 
       const marqueeState: MarqueeDragState = {
         pointerId: event.pointerId,

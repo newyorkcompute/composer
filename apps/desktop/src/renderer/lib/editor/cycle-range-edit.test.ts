@@ -5,6 +5,7 @@ import {
   cycleRangeLength,
   minCycleBeats,
   moveCycleRange,
+  reconcileCycleRangeForProjectChange,
   resizeCycleRangeEnd,
   resizeCycleRangeStart,
   snapBeatForMode,
@@ -139,5 +140,43 @@ describe("cycle-range-edit", () => {
       startBeat: 40,
       endBeat: 40.25,
     });
+  });
+
+  it("resets cycle range when project identity changes", () => {
+    const current = { startBeat: 8, endBeat: 24 };
+    const result = reconcileCycleRangeForProjectChange(
+      { projectId: "a", lengthBars: 16, beatsPerBar: 4 },
+      { projectId: "b", lengthBars: 16, beatsPerBar: 4 },
+      current,
+      "quarter-beat",
+    );
+
+    expect(result).toEqual({ range: null, resetCycle: true });
+  });
+
+  it("clamps cycle range when project length shrinks", () => {
+    const current = { startBeat: 48, endBeat: 64 };
+    const result = reconcileCycleRangeForProjectChange(
+      { projectId: "a", lengthBars: 16, beatsPerBar: 4 },
+      { projectId: "a", lengthBars: 12, beatsPerBar: 4 },
+      current,
+      "quarter-beat",
+    );
+
+    expect(result.resetCycle).toBe(false);
+    expect(result.range).toEqual({ startBeat: 47.75, endBeat: 48 });
+  });
+
+  it("clamps cycle range when time signature changes", () => {
+    const current = { startBeat: 8, endBeat: 24 };
+    const result = reconcileCycleRangeForProjectChange(
+      { projectId: "a", lengthBars: 16, beatsPerBar: 4 },
+      { projectId: "a", lengthBars: 16, beatsPerBar: 3 },
+      current,
+      "quarter-beat",
+    );
+
+    expect(result.resetCycle).toBe(false);
+    expect(result.range?.endBeat).toBeLessThanOrEqual(48);
   });
 });

@@ -126,6 +126,45 @@ export function moveCycleRange(
   };
 }
 
+export function reconcileCycleRangeForProjectChange(
+  previous: {
+    projectId: string;
+    lengthBars: number;
+    beatsPerBar: number;
+  },
+  next: {
+    projectId: string;
+    lengthBars: number;
+    beatsPerBar: number;
+  },
+  currentRange: CycleBeatRange | null,
+  snapMode: SnapMode,
+): { range: CycleBeatRange | null; resetCycle: boolean } {
+  if (previous.projectId !== next.projectId) {
+    return { range: null, resetCycle: true };
+  }
+
+  if (!currentRange) {
+    return { range: null, resetCycle: false };
+  }
+
+  if (
+    previous.lengthBars === next.lengthBars &&
+    previous.beatsPerBar === next.beatsPerBar
+  ) {
+    return { range: currentRange, resetCycle: false };
+  }
+
+  return {
+    range: clampCycleRange(currentRange, {
+      beatsPerBar: next.beatsPerBar,
+      projectEndBeat: next.lengthBars * next.beatsPerBar,
+      snapMode,
+    }),
+    resetCycle: false,
+  };
+}
+
 export function clampCycleRange(
   range: CycleBeatRange,
   context: CycleRangeContext,

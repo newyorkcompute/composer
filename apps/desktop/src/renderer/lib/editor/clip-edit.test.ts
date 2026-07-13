@@ -14,13 +14,16 @@ import {
   moveClipGroup,
   moveMidiClip,
   midiClipMiniNoteRects,
+  movePreviewFingerprint,
   normalizeBeatInterval,
   normalizeClipsForClipboard,
   normalizeTrackIndexInterval,
   resizeMidiClipLoop,
+  snapBeatForwardForMode,
   snapBeatForMode,
   snapBeatsForMode,
   snapClipBeat,
+  snapClipBeatForward,
   splitAudioClipAtBeat,
   splitMidiClipAtBeat,
   type ClipGroupItem,
@@ -104,6 +107,30 @@ describe("clip-edit", () => {
     expect(snapBeatForMode(9.37, "quarter-beat", 4)).toBe(9.25);
     expect(snapBeatForMode(9.37, "off", 4)).toBe(9.37);
     expect(snapClipBeat(9.37, null)).toBe(9.37);
+  });
+
+  it("ceil-snaps beats forward for duplicate placement", () => {
+    expect(snapClipBeatForward(4.37)).toBe(4.5);
+    expect(snapClipBeatForward(4)).toBe(4);
+    expect(snapBeatForwardForMode(12.37, "quarter-beat", 4)).toBe(12.5);
+    expect(snapBeatForwardForMode(12.37, "off", 4)).toBe(12.37);
+  });
+
+  it("fingerprints move previews by snapped clip positions", () => {
+    const first = new Map([
+      ["clip-a", { clip: { startBeat: 8, durationBeats: 4 } }],
+      ["clip-b", { clip: { startBeat: 12, durationBeats: 2 } }],
+    ]);
+    const unchanged = new Map([
+      ["clip-b", { clip: { startBeat: 12, durationBeats: 2 } }],
+      ["clip-a", { clip: { startBeat: 8, durationBeats: 4 } }],
+    ]);
+    const moved = new Map([
+      ["clip-a", { clip: { startBeat: 8.25, durationBeats: 4 } }],
+    ]);
+
+    expect(movePreviewFingerprint(first)).toBe(movePreviewFingerprint(unchanged));
+    expect(movePreviewFingerprint(first)).not.toBe(movePreviewFingerprint(moved));
   });
 
   it("moves MIDI clips and shifts source notes by the same delta", () => {
@@ -254,11 +281,11 @@ describe("clip-edit", () => {
     });
   });
 
-  it("skips clipboard entries when destination track kinds do not match", () => {
+  it("rejects paste operations when any destination track is incompatible", () => {
     const clipboard = normalizeClipsForClipboard([midiItem(midiClip, 0)]);
     expect(clipboard).not.toBeNull();
 
-    const pasted = buildPasteClipPatches({
+    const incompatibleTrack = buildPasteClipPatches({
       clipboard: clipboard!,
       anchorBeat: 4,
       anchorTrackIndex: 1,
@@ -268,7 +295,27 @@ describe("clip-edit", () => {
       createNoteId: () => "note-new",
     });
 
-    expect(pasted).toBeNull();
+    expect(incompatibleTrack).toBeNull();
+  });
+
+  it("rejects mixed paste batches when any entry cannot be placed", () => {
+    const clipboard = normalizeClipsForClipboard([
+      midiItem(midiClip, 0),
+      audioItem(audioClip, 1),
+    ]);
+    expect(clipboard).not.toBeNull();
+
+    const partial = buildPasteClipPatches({
+      clipboard: clipboard!,
+      anchorBeat: 20,
+      anchorTrackIndex: 0,
+      destinationTracks: [{ id: "trk-midi", kind: "midi" }],
+      maxBeat: 48,
+      createClipId: () => "clip-new",
+      createNoteId: () => "note-new",
+    });
+
+    expect(partial).toBeNull();
   });
 
   it("rejects paste operations that would overflow the project", () => {
@@ -286,6 +333,44 @@ describe("clip-edit", () => {
     });
 
     expect(overflow).toBeNull();
+  });
+
+  it("duplicates selected clips at a ceil-snapped anchor after the originals", () => {
+    const offGrid = {
+      ...midiClip,
+      startBeat: 8,
+      durationBeats: 4.37,
+      notes: midiClip.notes.map((note) => ({ ...note, startBeat: note.startBeat })),
+    };
+    let noteCounter = 0;
+    const duplicated = buildDuplicateClipPatches({
+      items: [midiItem(offGrid, 0)],
+      anchorBeat: snapBeatForwardForMode(
+        offGrid.startBeat + offGrid.durationBeats,
+        "quarter-beat",
+        4,
+      ),
+      anchorTrackIndex: 0,
+      destinationTracks,
+      maxBeat: 48,
+      createClipId: () => "dup-clip",
+      createNoteId: () => `dup-note-${++noteCounter}`,
+    });
+
+    expect(duplicated?.patches[0]).toMatchObject({
+      type: "addMidiClip",
+      clip: {
+        id: "dup-clip",
+        startBeat: 12.5,
+      },
+    });
+    expect(duplicated?.patches[0]).toMatchObject({
+      clip: {
+        startBeat: expect.any(Number),
+      },
+    });
+    const duplicateStart = (duplicated?.patches[0] as { clip: MidiClip }).clip.startBeat;
+    expect(duplicateStart).toBeGreaterThanOrEqual(offGrid.startBeat + offGrid.durationBeats - 1e-6);
   });
 
   it("duplicates selected clips at a requested anchor beat", () => {
