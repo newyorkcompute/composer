@@ -71,6 +71,12 @@ export interface AudioClip {
   durationBeats: Beat;
   assetPath: string;
   sourceOffsetBeats?: Beat;
+  /** Linear gain 0–2 (1 = unity). Default 1. */
+  gain?: number;
+  /** Fade-in duration in beats. Default 0. */
+  fadeInBeats?: Beat;
+  /** Fade-out duration in beats. Default 0. */
+  fadeOutBeats?: Beat;
   locked: boolean;
 }
 

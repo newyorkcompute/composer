@@ -29,6 +29,8 @@ import {
   resolvePlaybackStartBeat,
   type CycleBeatRange,
 } from "./playback-cycle";
+import { assetUrl } from "./asset-url";
+import { buildClipEnvelopeAutomation } from "./clip-envelope";
 
 export type { TrackMeterDisplay } from "./meter-levels";
 export { isTrackAudible } from "./track-audible";
@@ -168,14 +170,6 @@ export function audioClipsForPlaybackSegment(
   return clips;
 }
 
-function assetUrl(assetPath: string): string {
-  if (!assetPath.startsWith("assets/")) return assetPath;
-  return `composer-asset://local/${assetPath
-    .split("/")
-    .map(encodeURIComponent)
-    .join("/")}`;
-}
-
 function trackVoiceKind(track: Track): "drums" | "bass" | "chords" | "lead" | "default" {
   const name = track.name.toLowerCase();
   if (name.includes("drum")) return "drums";
@@ -199,6 +193,7 @@ class PlaybackEngine {
   private hatSynths = new Map<string, Tone.NoiseSynth>();
   private polySynths = new Map<string, Tone.PolySynth>();
   private players = new Map<string, Tone.Player>();
+  private clipGains = new Map<string, Tone.Gain>();
   private loadingPlayers = new Map<string, Promise<Tone.Player | null>>();
   private scheduledIds: number[] = [];
   private playRequests = new PlaybackRequestState();
@@ -361,6 +356,30 @@ class PlaybackEngine {
     return this.hatSynths.get(trackId)!;
   }
 
+  private getClipGain(clipId: string): Tone.Gain {
+    const existing = this.clipGains.get(clipId);
+    if (existing) return existing;
+
+    const gain = new Tone.Gain(1);
+    this.clipGains.set(clipId, gain);
+    return gain;
+  }
+
+  private resetClipGains(): void {
+    const now = Tone.now();
+    for (const clipGain of this.clipGains.values()) {
+      clipGain.gain.cancelScheduledValues(now);
+      clipGain.gain.setValueAtTime(1, now);
+    }
+  }
+
+  private disposeClipGains(): void {
+    for (const clipGain of this.clipGains.values()) {
+      clipGain.dispose();
+    }
+    this.clipGains.clear();
+  }
+
   private stopPlayers(): void {
     for (const player of this.players.values()) {
       try {
@@ -369,6 +388,7 @@ class PlaybackEngine {
         // Player may not have started yet.
       }
     }
+    this.resetClipGains();
   }
 
   private releaseSynthVoices(): void {
@@ -546,8 +566,18 @@ class PlaybackEngine {
       secondsPerBeat;
     const durationSeconds = event.playDurationBeats * secondsPerBeat;
 
+    const clipGain = this.getClipGain(clip.id);
+    const envelope = buildClipEnvelopeAutomation(
+      clip,
+      event.timelineOffsetBeats,
+      event.playDurationBeats,
+      secondsPerBeat,
+    );
+
     player.disconnect();
-    player.connect(channel);
+    clipGain.disconnect();
+    player.connect(clipGain);
+    clipGain.connect(channel);
 
     const id = Tone.getTransport().schedule((t) => {
       if (
@@ -556,6 +586,12 @@ class PlaybackEngine {
         this.state !== "playing"
       ) {
         return;
+      }
+      clipGain.gain.cancelScheduledValues(t);
+      clipGain.gain.setValueAtTime(envelope.initialGain, t);
+      for (const point of envelope.points) {
+        if (point.timeSeconds <= 0) continue;
+        clipGain.gain.linearRampToValueAtTime(point.gain, t + point.timeSeconds);
       }
       player.start(t, sourceOffsetSeconds, durationSeconds);
     }, time);
@@ -809,6 +845,7 @@ class PlaybackEngine {
     for (const trackId of [...this.trackChannels.keys()]) this.disposeTrackResources(trackId);
     for (const p of this.players.values()) p.dispose();
     this.players.clear();
+    this.disposeClipGains();
   }
 }
 

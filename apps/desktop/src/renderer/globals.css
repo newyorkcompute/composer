@@ -149,12 +149,36 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   --composer-panel-width: 360px;
   --composer-panel-mobile-height: 40vh;
   --piano-roll-height: 200px;
+  position: relative;
   display: grid;
   grid-template-columns: 1fr var(--composer-panel-width);
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
   background: var(--background);
+}
+
+.editor-file-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--background) 55%, transparent);
+  border: 2px dashed var(--primary);
+  border-radius: var(--radius);
+}
+
+.editor-file-drop-message {
+  padding: 0.75rem 1.25rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--foreground);
+  background: var(--background);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
 }
 
 .editor-shell-composer-collapsed {
@@ -896,6 +920,127 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   fill: rgb(255 255 255 / 68%);
 }
 
+.editor-clip-waveform {
+  position: absolute;
+  z-index: 1;
+  inset: 17px 4px 4px 4px;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.editor-waveform {
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+}
+
+.editor-waveform canvas,
+.editor-waveform-error {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.editor-waveform.is-loading {
+  opacity: 0.35;
+}
+
+.editor-waveform.is-error {
+  opacity: 0.45;
+}
+
+.editor-audio-editor-waveform-canvas {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.editor-clip-fade-handle {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  padding: 4px;
+  margin: -4px;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 70%);
+  cursor: ew-resize;
+}
+
+.editor-clip-fade-handle:hover {
+  background: var(--base-white);
+}
+
+.editor-clip-fade-in {
+  left: 0;
+  top: 0;
+}
+
+.editor-clip-fade-out {
+  right: 0;
+  top: 0;
+}
+
+.editor-clip-gain-line {
+  position: absolute;
+  z-index: 2;
+  left: 4px;
+  right: 4px;
+  height: 2px;
+  background: rgb(255 255 255 / 55%);
+  cursor: ns-resize;
+  pointer-events: auto;
+}
+
+.editor-clip-gain-line:hover {
+  background: var(--base-white);
+}
+
+.editor-clip-trim-handle {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.editor-clip-trim-handle.trim-start {
+  left: 0;
+}
+
+.editor-clip-trim-handle.trim-end {
+  right: 0;
+}
+
+.editor-clip-trim-handle::after {
+  content: "";
+  position: absolute;
+  top: 20%;
+  bottom: 20%;
+  width: 2px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 40%);
+}
+
+.editor-clip-trim-handle.trim-start::after {
+  left: 2px;
+}
+
+.editor-clip-trim-handle.trim-end::after {
+  right: 2px;
+}
+
+.editor-clip-trim-handle:hover::after {
+  background: var(--base-white);
+}
+
+.editor-clip[data-clip-kind="audio"] .editor-clip-label {
+  z-index: 2;
+}
+
 .editor-clip-loop-separator {
   position: absolute;
   z-index: 1;
@@ -1088,6 +1233,74 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   flex: 1;
   min-height: 0;
   overflow: hidden;
+}
+
+.editor-audio-editor-body {
+  gap: 0;
+  background: var(--surface-1);
+}
+
+.editor-audio-editor-waveform {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  margin: 0.5rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface-2) 80%, black);
+  overflow: hidden;
+}
+
+.editor-audio-editor-meta {
+  flex-shrink: 0;
+  width: 200px;
+  padding: 0.75rem;
+  border-left: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.editor-audio-editor-meta-list {
+  display: grid;
+  gap: 0.65rem;
+  margin: 0;
+}
+
+.editor-audio-editor-meta-list > div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.editor-audio-editor-meta-list dt {
+  font-size: 0.625rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+}
+
+.editor-audio-editor-meta-list dd {
+  margin: 0;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-audio-editor-hint {
+  margin: 1rem 0 0;
+  font-size: 0.625rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+.editor-audio-editor-empty {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
 }
 
 .editor-piano-keyboard-scroll {

@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useState,
 } from "react";
 import { Plus, Upload, FileAudio, Copy, ClipboardPaste, CopyPlus, Trash2, Scissors } from "lucide-react";
@@ -14,6 +15,7 @@ import { TimelineRuler } from "./TimelineRuler";
 import { TrackList } from "./TrackList";
 import { ClipLane } from "./ClipLane";
 import { PianoRoll } from "./PianoRoll";
+import { AudioEditor } from "./AudioEditor";
 import { ComposerPanel } from "./ComposerPanel";
 import { ZoomControls } from "./ZoomControls";
 import { TRACK_HEADER_WIDTH } from "./constants";
@@ -48,6 +50,9 @@ import {
   wheelZoomFactor,
 } from "@/lib/editor/zoom";
 import { createCoalescedHorizontalWheelZoom } from "@/lib/editor/wheel-zoom-coalescer";
+import { resolveDropImportPlacement } from "@/lib/editor/drop-import-position";
+import { snapBeatForMode, projectEndBeat } from "@/lib/editor/clip-edit";
+import { resolveBottomEditorKind } from "@/lib/editor/bottom-editor-kind";
 import {
   COMPOSER_LAYOUT_BREAKPOINT,
   COMPOSER_PANEL_DEFAULT_WIDTH,
@@ -63,9 +68,24 @@ import {
   createEmptyAudioTrack,
   createEmptyMidiTrack,
   barsToBeats,
+  type Beat,
+  type TrackId,
 } from "@/lib/project";
 import { importMidiToClip, MidiImportError } from "@/lib/midi/io";
 import { createArrangementScrollSync } from "@/lib/editor/arrangement-scroll-sync";
+import { classifyImportFileName } from "../../../shared/import-file-types";
+import type {
+  ImportedAudioFile,
+  ImportedMidiFile,
+} from "../../../shared/ipc";
+
+type DropImportOptions = {
+  startBeat?: Beat;
+  /** Prefer this track when it matches the import kind; otherwise create a new track. */
+  preferTrackId?: TrackId;
+  /** When true, always create a new track of the import kind. */
+  forceNewTrack?: boolean;
+};
 
 const SNAP_OPTIONS: { mode: SnapMode; label: string }[] = [
   { mode: "bar", label: "Bar" },
@@ -200,6 +220,7 @@ function EditorAppInner() {
   useArrangementSessionProjectSync();
   useSpaceTransportShortcut();
   useEditorHistoryShortcuts();
+  const { snapMode } = useArrangementSession();
   const {
     pixelsPerBeat,
     trackRowHeight,
@@ -207,8 +228,9 @@ function EditorAppInner() {
     setTrackRowHeight,
   } = useArrangementZoom();
   const [importError, setImportError] = useState<string | null>(null);
+  const [isFileDragOver, setIsFileDragOver] = useState(false);
   const [composerOpen, setComposerOpen] = useState(true);
-  const [pianoRollCollapsed, setPianoRollCollapsed] = useState(false);
+  const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(false);
   const [pianoRollPanelHeight, setPianoRollPanelHeight] = useState(
     PIANO_ROLL_DEFAULT_HEIGHT,
   );
@@ -268,6 +290,10 @@ function EditorAppInner() {
   const pianoRollSizeBounds = pianoRollBounds(viewport.height);
   const composerDesktopBounds = composerPanelDesktopBounds(viewport.width);
   const composerMobileBounds = composerPanelMobileBounds(viewport.height);
+  const bottomEditorKind = useMemo(
+    () => resolveBottomEditorKind(project),
+    [project],
+  );
 
   const pianoRollExpandedHeight = clampToBounds(
     pianoRollPanelHeight,
@@ -275,7 +301,7 @@ function EditorAppInner() {
   );
   const pianoRollHeight = effectivePianoRollHeight(
     pianoRollExpandedHeight,
-    pianoRollCollapsed,
+    bottomEditorCollapsed,
     pianoRollSizeBounds,
   );
   const composerWidth = clampToBounds(composerPanelWidth, composerDesktopBounds);
@@ -433,108 +459,297 @@ function EditorAppInner() {
     });
   };
 
-  const handleMidiImport = async () => {
-    setImportError(null);
-    const imported = await window.composer.files.importMidi();
-    if (!imported) return;
-    const buffer = imported.data.buffer.slice(
-      imported.data.byteOffset,
-      imported.data.byteOffset + imported.data.byteLength,
-    ) as ArrayBuffer;
-    let trackId = store.committed.selection.trackIds.find((id) => {
-      const t = store.committed.tracks.find((tr) => tr.id === id);
-      return t?.kind === "midi";
-    });
-    if (!trackId) {
-      const track = createEmptyMidiTrack(
-        imported.name.replace(/\.(mid|midi)$/i, ""),
-      );
-      dispatch({ type: "ADD_MIDI_TRACK", track });
-      trackId = track.id;
-    }
-    const startBar = store.committed.selection.barRange?.startBar ?? 0;
-    try {
-      const clip = importMidiToClip(buffer, trackId, store.committed, startBar);
-      dispatch({
-        type: "COMMIT_PATCHES",
-        patches: [{ type: "addMidiClip", trackId, clip }],
+  const applyImportedMidi = useCallback(
+    async (imported: ImportedMidiFile, options: DropImportOptions = {}) => {
+      const buffer = imported.data.buffer.slice(
+        imported.data.byteOffset,
+        imported.data.byteOffset + imported.data.byteLength,
+      ) as ArrayBuffer;
+
+      let trackId: TrackId | undefined;
+      if (options.forceNewTrack) {
+        trackId = undefined;
+      } else if (options.preferTrackId !== undefined) {
+        const preferred = store.committed.tracks.find(
+          (track) => track.id === options.preferTrackId && track.kind === "midi",
+        );
+        trackId = preferred?.id;
+        // Explicit drop target of the wrong kind → create a new track (don't use selection).
+      } else {
+        trackId = store.committed.selection.trackIds.find((id) => {
+          const t = store.committed.tracks.find((tr) => tr.id === id);
+          return t?.kind === "midi";
+        });
+      }
+
+      if (!trackId) {
+        const track = createEmptyMidiTrack(
+          imported.name.replace(/\.(mid|midi)$/i, ""),
+        );
+        dispatch({ type: "ADD_MIDI_TRACK", track });
+        trackId = track.id;
+      }
+
+      const resolvedStartBeat =
+        options.startBeat ??
+        barsToBeats(
+          store.committed.selection.barRange?.startBar ?? 0,
+          store.committed.timeSignature,
+        );
+      try {
+        const clip = importMidiToClip(
+          buffer,
+          trackId,
+          store.committed,
+          resolvedStartBeat,
+        );
+        dispatch({
+          type: "COMMIT_PATCHES",
+          patches: [{ type: "addMidiClip", trackId, clip }],
+        });
+        dispatch({
+          type: "SET_SELECTION",
+          selection: {
+            ...project.selection,
+            trackIds: [trackId],
+            clipIds: [clip.id],
+            noteIds: [],
+          },
+        });
+      } catch (error) {
+        const message =
+          error instanceof MidiImportError
+            ? error.message
+            : error instanceof Error
+              ? error.message
+              : "MIDI import failed.";
+        setImportError(message);
+      }
+    },
+    [dispatch, project.selection, store.committed],
+  );
+
+  const applyImportedAudio = useCallback(
+    async (imported: ImportedAudioFile, options: DropImportOptions = {}) => {
+      const audio = new Audio(imported.url);
+      await new Promise<void>((resolve) => {
+        audio.onloadedmetadata = () => resolve();
+        audio.onerror = () => resolve();
       });
+      const durationBeats =
+        audio.duration && Number.isFinite(audio.duration)
+          ? (audio.duration * project.tempo) / 60
+          : project.timeSignature.beatsPerBar * 4;
+
+      let trackId: TrackId | undefined;
+      if (options.forceNewTrack) {
+        trackId = undefined;
+      } else if (options.preferTrackId !== undefined) {
+        const preferred = project.tracks.find(
+          (track) => track.id === options.preferTrackId && track.kind === "audio",
+        );
+        trackId = preferred?.id;
+        // Explicit drop target of the wrong kind → create a new track (don't use selection).
+      } else {
+        trackId = project.selection.trackIds.find((id) => {
+          const t = project.tracks.find((tr) => tr.id === id);
+          return t?.kind === "audio";
+        });
+      }
+
+      if (!trackId) {
+        const track = createEmptyAudioTrack(
+          imported.name.replace(/\.[^.]+$/, ""),
+        );
+        dispatch({ type: "ADD_AUDIO_TRACK", track });
+        trackId = track.id;
+      }
+
+      const resolvedStartBeat =
+        options.startBeat ??
+        barsToBeats(
+          project.selection.barRange?.startBar ?? 0,
+          project.timeSignature,
+        );
+      const clip = {
+        id: createClipId("audio"),
+        trackId,
+        name: imported.name.replace(/\.[^.]+$/, ""),
+        startBeat: resolvedStartBeat,
+        durationBeats: durationBeats,
+        assetPath: imported.assetPath,
+        sourceOffsetBeats: 0,
+        gain: 1,
+        fadeInBeats: 0,
+        fadeOutBeats: 0,
+        locked: false,
+      };
+      dispatch({ type: "ADD_AUDIO_CLIP", trackId, clip });
       dispatch({
         type: "SET_SELECTION",
         selection: {
           ...project.selection,
           trackIds: [trackId],
           clipIds: [clip.id],
-          noteIds: [],
         },
       });
-    } catch (error) {
-      const message =
-        error instanceof MidiImportError
-          ? error.message
-          : error instanceof Error
-            ? error.message
-            : "MIDI import failed.";
-      setImportError(message);
-    }
-  };
+    },
+    [
+      dispatch,
+      project.selection,
+      project.tempo,
+      project.timeSignature,
+      project.tracks,
+    ],
+  );
 
-  const handleAudioImport = async () => {
+  const resolveDropImportOptions = useCallback(
+    (clientX: number, clientY: number): DropImportOptions => {
+      const placement = resolveDropImportPlacement(clientX, clientY, {
+        clipScroll: clipScrollRef.current,
+        trackScroll: trackScrollRef.current,
+        pixelsPerBeat,
+        trackRowHeight,
+        maxBeat: projectEndBeat(
+          project.lengthBars,
+          project.timeSignature.beatsPerBar,
+        ),
+        trackCount: project.tracks.length,
+      });
+
+      const startBeat =
+        placement.startBeat === null
+          ? undefined
+          : snapBeatForMode(
+              placement.startBeat,
+              snapMode,
+              project.timeSignature.beatsPerBar,
+            );
+
+      if (!placement.overArrangement) {
+        return { startBeat };
+      }
+
+      if (placement.trackIndex === null) {
+        return { startBeat, forceNewTrack: true };
+      }
+
+      const track = project.tracks[placement.trackIndex];
+      return {
+        startBeat,
+        preferTrackId: track?.id,
+        // Wrong kind under the pointer → create a matching new track.
+        forceNewTrack: track === undefined,
+      };
+    },
+    [
+      pixelsPerBeat,
+      project.lengthBars,
+      project.timeSignature.beatsPerBar,
+      project.tracks,
+      snapMode,
+      trackRowHeight,
+    ],
+  );
+
+  const handleMidiImport = useCallback(async () => {
+    setImportError(null);
+    const imported = await window.composer.files.importMidi();
+    if (!imported) return;
+    await applyImportedMidi(imported);
+  }, [applyImportedMidi]);
+
+  const handleAudioImport = useCallback(async () => {
     setImportError(null);
     const imported = await window.composer.files.importAudio();
     if (!imported) return;
-    const audio = new Audio(imported.url);
-    await new Promise<void>((resolve) => {
-      audio.onloadedmetadata = () => resolve();
-      audio.onerror = () => resolve();
-    });
-    const durationBeats =
-      audio.duration && Number.isFinite(audio.duration)
-        ? (audio.duration * project.tempo) / 60
-        : project.timeSignature.beatsPerBar * 4;
+    await applyImportedAudio(imported);
+  }, [applyImportedAudio]);
 
-    let trackId = project.selection.trackIds.find((id) => {
-      const t = project.tracks.find((tr) => tr.id === id);
-      return t?.kind === "audio";
-    });
-    if (!trackId) {
-      const track = createEmptyAudioTrack(
-        imported.name.replace(/\.[^.]+$/, ""),
-      );
-      dispatch({ type: "ADD_AUDIO_TRACK", track });
-      trackId = track.id;
-    }
+  const handleDroppedFiles = useCallback(
+    async (fileList: FileList | File[], dropOptions: DropImportOptions = {}) => {
+      setImportError(null);
+      const files = Array.from(fileList);
+      const supported = files.filter((file) => classifyImportFileName(file.name));
+      if (supported.length === 0) {
+        setImportError("Drop a MIDI (.mid/.midi) or audio file to import.");
+        return;
+      }
+      for (const file of supported) {
+        try {
+          const kind = classifyImportFileName(file.name);
+          const bytes = new Uint8Array(await file.arrayBuffer());
+          if (kind === "midi") {
+            await applyImportedMidi({ name: file.name, data: bytes }, dropOptions);
+          } else if (kind === "audio") {
+            if (typeof window.composer.files.importAudioData !== "function") {
+              throw new Error(
+                "Audio drop import needs an app restart (preload out of date). Quit and relaunch Composer.",
+              );
+            }
+            const imported = await window.composer.files.importAudioData(
+              file.name,
+              bytes,
+            );
+            await applyImportedAudio(imported, dropOptions);
+          }
+        } catch (error) {
+          setImportError(
+            error instanceof Error ? error.message : "Import failed.",
+          );
+          break;
+        }
+      }
+    },
+    [applyImportedAudio, applyImportedMidi],
+  );
 
-    const startBeat = barsToBeats(
-      project.selection.barRange?.startBar ?? 0,
-      project.timeSignature,
-    );
-    const clip = {
-      id: createClipId("audio"),
-      trackId,
-      name: imported.name.replace(/\.[^.]+$/, ""),
-      startBeat,
-      durationBeats: durationBeats,
-      assetPath: imported.assetPath,
-      sourceOffsetBeats: 0,
-      locked: false,
-    };
-    dispatch({ type: "ADD_AUDIO_CLIP", trackId, clip });
-    dispatch({
-      type: "SET_SELECTION",
-      selection: {
-        ...project.selection,
-        trackIds: [trackId],
-        clipIds: [clip.id],
-      },
-    });
-  };
+  const handleFileDragEnter = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    setIsFileDragOver(true);
+  }, []);
+
+  const handleFileDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    setIsFileDragOver(true);
+  }, []);
+
+  const handleFileDragLeave = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    const related = event.relatedTarget as Node | null;
+    if (related && event.currentTarget.contains(related)) return;
+    setIsFileDragOver(false);
+  }, []);
+
+  const handleFileDrop = useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      setIsFileDragOver(false);
+      if (event.dataTransfer.files.length > 0) {
+        const dropOptions = resolveDropImportOptions(event.clientX, event.clientY);
+        void handleDroppedFiles(event.dataTransfer.files, dropOptions);
+      }
+    },
+    [handleDroppedFiles, resolveDropImportOptions],
+  );
 
   return (
     <div
       className={composerOpen ? "editor-shell" : "editor-shell editor-shell-composer-collapsed"}
       style={shellStyle}
+      onDragEnter={handleFileDragEnter}
+      onDragOver={handleFileDragOver}
+      onDragLeave={handleFileDragLeave}
+      onDrop={handleFileDrop}
     >
+      {isFileDragOver && (
+        <div className="editor-file-drop-overlay" aria-hidden>
+          <div className="editor-file-drop-message">Drop MIDI or audio to import</div>
+        </div>
+      )}
       <div className="editor-main">
         <TransportBar
           composerOpen={composerOpen}
@@ -618,17 +833,27 @@ function EditorAppInner() {
             onScroll={handleClipScroll}
             title="Scroll: trackpad or wheel · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom · Option/Alt+wheel: track height"
           >
-            <ClipLane onMidiClipOpen={() => setPianoRollCollapsed(false)} />
+            <ClipLane onClipOpen={() => setBottomEditorCollapsed(false)} />
           </div>
         </div>
 
-        <PianoRoll
-          collapsed={pianoRollCollapsed}
-          onCollapsedChange={setPianoRollCollapsed}
-          panelHeight={pianoRollExpandedHeight}
-          onPanelHeightChange={setPianoRollPanelHeight}
-          panelHeightBounds={pianoRollSizeBounds}
-        />
+        {bottomEditorKind === "audio" ? (
+          <AudioEditor
+            collapsed={bottomEditorCollapsed}
+            onCollapsedChange={setBottomEditorCollapsed}
+            panelHeight={pianoRollExpandedHeight}
+            onPanelHeightChange={setPianoRollPanelHeight}
+            panelHeightBounds={pianoRollSizeBounds}
+          />
+        ) : (
+          <PianoRoll
+            collapsed={bottomEditorCollapsed}
+            onCollapsedChange={setBottomEditorCollapsed}
+            panelHeight={pianoRollExpandedHeight}
+            onPanelHeightChange={setPianoRollPanelHeight}
+            panelHeightBounds={pianoRollSizeBounds}
+          />
+        )}
       </div>
 
       <ComposerPanel

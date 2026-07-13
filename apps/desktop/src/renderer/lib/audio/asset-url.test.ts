@@ -1,0 +1,28 @@
+import { describe, expect, it } from "vitest";
+import { assetUrl } from "./asset-url";
+
+describe("assetUrl", () => {
+  it("encodes assets/ path segments", () => {
+    expect(assetUrl("assets/audio/kick.wav")).toBe(
+      "composer-asset://local/assets/audio/kick.wav",
+    );
+  });
+
+  it("passes through non-assets paths unchanged", () => {
+    expect(assetUrl("https://example.com/audio.wav")).toBe("https://example.com/audio.wav");
+    expect(assetUrl("/absolute/path.wav")).toBe("/absolute/path.wav");
+    expect(assetUrl("other/audio.wav")).toBe("other/audio.wav");
+  });
+
+  it("encodes special characters in path segments", () => {
+    expect(assetUrl("assets/audio/my file.wav")).toBe(
+      "composer-asset://local/assets/audio/my%20file.wav",
+    );
+    expect(assetUrl("assets/audio/foo#bar.wav")).toBe(
+      "composer-asset://local/assets/audio/foo%23bar.wav",
+    );
+    expect(assetUrl("assets/audio/café.wav")).toBe(
+      "composer-asset://local/assets/audio/caf%C3%A9.wav",
+    );
+  });
+});

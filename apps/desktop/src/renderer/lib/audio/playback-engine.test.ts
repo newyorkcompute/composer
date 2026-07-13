@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildClipEnvelopeAutomation } from "./clip-envelope";
 import { PlaybackRequestState } from "./playback-request-state";
 import {
   audioClipsForPlaybackSegment,
@@ -279,5 +280,28 @@ describe("audioClipsForPlaybackSegment", () => {
     ];
 
     expect(audioClipsForPlaybackSegment(tracks, 16, 32, true, cycle)).toEqual([]);
+  });
+});
+
+describe("clip envelope with playbackScheduleEvent", () => {
+  const secondsPerBeat = 0.5;
+
+  it("builds mid-clip fade automation from schedule offsets", () => {
+    const event = playbackScheduleEvent(12, 12, 16, 32, true, cycle);
+    expect(event).toEqual({
+      transportDelayBeats: 0,
+      playDurationBeats: 8,
+      timelineOffsetBeats: 4,
+    });
+
+    const envelope = buildClipEnvelopeAutomation(
+      { durationBeats: 12, gain: 1, fadeInBeats: 2, fadeOutBeats: 2 },
+      event!.timelineOffsetBeats,
+      event!.playDurationBeats,
+      secondsPerBeat,
+    );
+
+    expect(envelope.initialGain).toBe(1);
+    expect(envelope.points).toEqual([{ timeSeconds: 4, gain: 0 }]);
   });
 });

@@ -1,0 +1,165 @@
+/** Pure min/max waveform peak generation for multi-resolution display. */
+
+export type PeakSample = { min: number; max: number };
+
+export type WaveformPeakLevel = {
+  samplesPerPeak: number;
+  /** Interleaved min/max pairs: length = peakCount * 2 */
+  peaks: Float32Array;
+};
+
+export type WaveformPeaks = {
+  /** Sample rate of the source audio */
+  sampleRate: number;
+  /** Duration in seconds */
+  durationSeconds: number;
+  /** Number of channels merged into mono peaks */
+  channelCount: number;
+  /**
+   * Multi-resolution peak levels. levels[i] has roughly
+   * samplesPerPeak = PEAK_BUCKET_SIZES[i] source samples per peak.
+   * Each level is a Float32Array of interleaved [min, max, min, max, ...]
+   */
+  levels: readonly WaveformPeakLevel[];
+};
+
+/** Bucket sizes (source samples per peak) from fine to coarse */
+export const PEAK_BUCKET_SIZES = [256, 1024, 4096, 16384, 65536] as const;
+
+export function mergeChannelsToMono(channelData: Float32Array[]): Float32Array {
+  if (channelData.length === 0) {
+    return new Float32Array(0);
+  }
+
+  const length = channelData.reduce((max, channel) => Math.max(max, channel.length), 0);
+  if (length === 0) {
+    return new Float32Array(0);
+  }
+
+  const mono = new Float32Array(length);
+  const channelCount = channelData.length;
+
+  for (let i = 0; i < length; i += 1) {
+    let sum = 0;
+    for (let channelIndex = 0; channelIndex < channelCount; channelIndex += 1) {
+      sum += channelData[channelIndex]?.[i] ?? 0;
+    }
+    mono[i] = sum / channelCount;
+  }
+
+  return mono;
+}
+
+export function generatePeakLevel(mono: Float32Array, samplesPerPeak: number): WaveformPeakLevel {
+  if (mono.length === 0 || samplesPerPeak <= 0) {
+    return { samplesPerPeak, peaks: new Float32Array(0) };
+  }
+
+  const peakCount = Math.ceil(mono.length / samplesPerPeak);
+  const peaks = new Float32Array(peakCount * 2);
+
+  for (let peakIndex = 0; peakIndex < peakCount; peakIndex += 1) {
+    const start = peakIndex * samplesPerPeak;
+    const end = Math.min(start + samplesPerPeak, mono.length);
+
+    let min = mono[start] ?? 0;
+    let max = mono[start] ?? 0;
+
+    for (let sampleIndex = start + 1; sampleIndex < end; sampleIndex += 1) {
+      const sample = mono[sampleIndex] ?? 0;
+      if (sample < min) min = sample;
+      if (sample > max) max = sample;
+    }
+
+    peaks[peakIndex * 2] = min;
+    peaks[peakIndex * 2 + 1] = max;
+  }
+
+  return { samplesPerPeak, peaks };
+}
+
+export function generateWaveformPeaks(
+  channelData: Float32Array[],
+  sampleRate: number,
+): WaveformPeaks {
+  const mono = mergeChannelsToMono(channelData);
+  const safeSampleRate = sampleRate > 0 ? sampleRate : 0;
+  const durationSeconds = safeSampleRate > 0 ? mono.length / safeSampleRate : 0;
+
+  const levels: WaveformPeakLevel[] = [];
+  if (mono.length > 0) {
+    for (const samplesPerPeak of PEAK_BUCKET_SIZES) {
+      levels.push(generatePeakLevel(mono, samplesPerPeak));
+    }
+  }
+
+  return {
+    sampleRate: safeSampleRate,
+    durationSeconds,
+    channelCount: channelData.length,
+    levels,
+  };
+}
+
+export function selectPeakLevel(
+  peaks: WaveformPeaks,
+  pixelsWide: number,
+  sourceStartSeconds: number,
+  sourceEndSeconds: number,
+): WaveformPeakLevel {
+  if (peaks.levels.length === 0) {
+    return { samplesPerPeak: PEAK_BUCKET_SIZES[0], peaks: new Float32Array(0) };
+  }
+
+  const visibleDuration = Math.max(0, sourceEndSeconds - sourceStartSeconds);
+  const visibleSamples = visibleDuration * peaks.sampleRate;
+  const desiredSamplesPerPeak = visibleSamples / Math.max(1, pixelsWide);
+
+  let selected = peaks.levels[0]!;
+  for (const level of peaks.levels) {
+    if (level.samplesPerPeak <= desiredSamplesPerPeak) {
+      selected = level;
+    } else {
+      break;
+    }
+  }
+
+  return selected;
+}
+
+export function slicePeaksForWindow(
+  level: WaveformPeakLevel,
+  sampleRate: number,
+  sourceStartSeconds: number,
+  sourceEndSeconds: number,
+): Float32Array {
+  const { peaks, samplesPerPeak } = level;
+  if (peaks.length === 0 || samplesPerPeak <= 0 || sampleRate <= 0) {
+    return new Float32Array(0);
+  }
+
+  const peakCount = peaks.length / 2;
+  const startSample = Math.max(0, sourceStartSeconds * sampleRate);
+  const endSample = Math.max(startSample, sourceEndSeconds * sampleRate);
+
+  let startPeak = Math.floor(startSample / samplesPerPeak);
+  let endPeak = Math.ceil(endSample / samplesPerPeak);
+
+  startPeak = Math.max(0, Math.min(startPeak, peakCount));
+  endPeak = Math.max(startPeak, Math.min(endPeak, peakCount));
+
+  const sliceLength = (endPeak - startPeak) * 2;
+  const slice = new Float32Array(sliceLength);
+  slice.set(peaks.subarray(startPeak * 2, endPeak * 2));
+  return slice;
+}
+
+export function getPeaksForDisplay(
+  peaks: WaveformPeaks,
+  pixelsWide: number,
+  sourceStartSeconds: number,
+  sourceEndSeconds: number,
+): Float32Array {
+  const level = selectPeakLevel(peaks, pixelsWide, sourceStartSeconds, sourceEndSeconds);
+  return slicePeaksForWindow(level, peaks.sampleRate, sourceStartSeconds, sourceEndSeconds);
+}

@@ -41,6 +41,15 @@ let projectService: ProjectService | null = null;
 let projectDirty = false;
 let forceClose = false;
 
+function toUint8Array(data: unknown): Uint8Array | null {
+  if (data instanceof Uint8Array) return data;
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  if (ArrayBuffer.isView(data)) {
+    return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  }
+  return null;
+}
+
 function loadDevelopmentEnvironment(): void {
   if (app.isPackaged) return;
   const envPath = path.resolve(app.getAppPath(), "../../.env");
@@ -279,6 +288,20 @@ function registerIpcHandlers(service: ProjectService): void {
     return service.importAudio(trustedWindow(event));
   });
   ipcMain.handle(
+    IPC_CHANNELS.importAudioData,
+    (event, name: unknown, data: unknown) => {
+      trustedWindow(event);
+      if (typeof name !== "string" || name.length < 1 || name.length > 240) {
+        throw new Error("Invalid audio import request.");
+      }
+      const bytes = toUint8Array(data);
+      if (!bytes || bytes.byteLength === 0) {
+        throw new Error("Invalid audio import request.");
+      }
+      return service.importAudioFromBytes(name, bytes);
+    },
+  );
+  ipcMain.handle(
     IPC_CHANNELS.exportMidi,
     (event, suggestedName: unknown, data: unknown) => {
       const window = trustedWindow(event);
@@ -356,6 +379,7 @@ const createWindow = () => {
          typeof require === "undefined" &&
          typeof window.composer?.planner?.plan === "function" &&
          typeof window.composer?.files?.importAudio === "function" &&
+         typeof window.composer?.files?.importAudioData === "function" &&
          !("ipcRenderer" in window.composer)`,
       )
       .then((secureBoundary: unknown) => {

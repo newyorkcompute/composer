@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import {
   access,
-  copyFile,
   cp,
   mkdir,
   readFile,
@@ -13,6 +12,10 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { BrowserWindow, dialog, net } from "electron";
 
+import {
+  isAudioFileName,
+  isMidiFileName,
+} from "../shared/import-file-types";
 import {
   createProjectFile,
   parseProjectFile,
@@ -261,6 +264,61 @@ export class ProjectService {
         : "cancel";
   }
 
+  async importMidiFromPath(filePath: string): Promise<ImportedMidiFile> {
+    if (!isMidiFileName(filePath)) {
+      throw new Error(
+        "Unsupported file type. Expected a MIDI file (.mid or .midi).",
+      );
+    }
+    return {
+      name: path.basename(filePath),
+      data: new Uint8Array(await readFile(filePath)),
+    };
+  }
+
+  async importAudioFromPath(filePath: string): Promise<ImportedAudioFile> {
+    if (!isAudioFileName(filePath)) {
+      throw new Error(
+        "Unsupported file type. Expected an audio file (wav, aif, aiff, mp3, m4a, flac, ogg).",
+      );
+    }
+    if (!(await exists(filePath))) {
+      throw new Error(`Audio file not found: ${path.basename(filePath)}`);
+    }
+
+    const originalName = path.basename(filePath);
+    const data = new Uint8Array(await readFile(filePath));
+    return this.importAudioFromBytes(originalName, data);
+  }
+
+  async importAudioFromBytes(
+    originalName: string,
+    data: Uint8Array,
+  ): Promise<ImportedAudioFile> {
+    if (!isAudioFileName(originalName)) {
+      throw new Error(
+        "Unsupported file type. Expected an audio file (wav, aif, aiff, mp3, m4a, flac, ogg).",
+      );
+    }
+    if (!(data instanceof Uint8Array) || data.byteLength === 0) {
+      throw new Error("Audio file data is empty or invalid.");
+    }
+
+    const filename = safeFilename(path.basename(originalName));
+    const relativePath = `${ASSETS_DIRECTORY}/${filename}`;
+    const targetPath = path.join(this.assetRoot, relativePath);
+    await mkdir(path.dirname(targetPath), { recursive: true });
+    await writeFile(targetPath, data);
+    return {
+      name: path.basename(originalName),
+      assetPath: relativePath,
+      url: `composer-asset://local/${relativePath
+        .split("/")
+        .map(encodeURIComponent)
+        .join("/")}`,
+    };
+  }
+
   async importMidi(parent: BrowserWindow): Promise<ImportedMidiFile | null> {
     const result = await dialog.showOpenDialog(parent, {
       title: "Import MIDI",
@@ -268,11 +326,7 @@ export class ProjectService {
       filters: [{ name: "MIDI files", extensions: ["mid", "midi"] }],
     });
     if (result.canceled || !result.filePaths[0]) return null;
-    const filePath = result.filePaths[0];
-    return {
-      name: path.basename(filePath),
-      data: new Uint8Array(await readFile(filePath)),
-    };
+    return this.importMidiFromPath(result.filePaths[0]);
   }
 
   async importAudio(parent: BrowserWindow): Promise<ImportedAudioFile | null> {
@@ -287,21 +341,7 @@ export class ProjectService {
       ],
     });
     if (result.canceled || !result.filePaths[0]) return null;
-
-    const sourcePath = result.filePaths[0];
-    const filename = safeFilename(path.basename(sourcePath));
-    const relativePath = `${ASSETS_DIRECTORY}/${filename}`;
-    const targetPath = path.join(this.assetRoot, relativePath);
-    await mkdir(path.dirname(targetPath), { recursive: true });
-    await copyFile(sourcePath, targetPath);
-    return {
-      name: path.basename(sourcePath),
-      assetPath: relativePath,
-      url: `composer-asset://local/${relativePath
-        .split("/")
-        .map(encodeURIComponent)
-        .join("/")}`,
-    };
+    return this.importAudioFromPath(result.filePaths[0]);
   }
 
   async exportMidi(

@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { Project } from "@/lib/project/types";
 import { NOTE_NAMES } from "@/lib/project/types";
 
-export const PROJECT_FILE_FORMAT_VERSION = 3 as const;
+export const PROJECT_FILE_FORMAT_VERSION = 4 as const;
+const LEGACY_PROJECT_FILE_FORMAT_VERSION_V3 = 3 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V2 = 2 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V1 = 1 as const;
 
@@ -128,9 +129,23 @@ const legacyAudioClipSchema = z.object({
   locked: z.boolean(),
 });
 
-export const audioClipSchema = legacyAudioClipSchema.extend({
+const v3AudioClipSchema = legacyAudioClipSchema.extend({
   sourceOffsetBeats: beatSchema.optional(),
 });
+
+export const audioClipSchema = v3AudioClipSchema
+  .extend({
+    gain: z.number().finite().min(0).max(2).optional(),
+    fadeInBeats: beatSchema.optional(),
+    fadeOutBeats: beatSchema.optional(),
+  })
+  .refine(
+    (clip) =>
+      (clip.fadeInBeats ?? 0) + (clip.fadeOutBeats ?? 0) <= clip.durationBeats,
+    {
+      message: "fade durations must fit within clip duration",
+    },
+  );
 
 const trackBaseSchema = z.object({
   id: idSchema,
@@ -166,6 +181,16 @@ const legacyTrackSchema = z.discriminatedUnion("kind", [
   legacyAudioTrackSchema,
 ]);
 
+const v3AudioTrackSchema = trackBaseSchema.extend({
+  kind: z.literal("audio"),
+  clips: z.array(v3AudioClipSchema).max(1024),
+});
+
+const v3TrackSchema = z.discriminatedUnion("kind", [
+  midiTrackSchema,
+  v3AudioTrackSchema,
+]);
+
 export const projectSchema = z.object({
   id: idSchema,
   name: nameSchema,
@@ -192,9 +217,27 @@ const legacyProjectSchema = z.object({
   selection: selectionSchema,
 });
 
+const v3ProjectSchema = z.object({
+  id: idSchema,
+  name: nameSchema,
+  tempo: z.number().finite().min(20).max(300),
+  key: z.enum(NOTE_NAMES),
+  scale: z.enum(SCALE_NAMES),
+  timeSignature: timeSignatureSchema,
+  lengthBars: z.number().int().min(1).max(10_000),
+  tracks: z.array(v3TrackSchema).max(256),
+  sections: z.array(sectionSchema).max(256),
+  selection: selectionSchema,
+});
+
 export const projectFileDocumentSchema = z.object({
   formatVersion: z.literal(PROJECT_FILE_FORMAT_VERSION),
   project: projectSchema,
+});
+
+const legacyV3ProjectFileDocumentSchema = z.object({
+  formatVersion: z.literal(LEGACY_PROJECT_FILE_FORMAT_VERSION_V3),
+  project: v3ProjectSchema,
 });
 
 const legacyV2ProjectFileDocumentSchema = z.object({
@@ -208,8 +251,9 @@ const legacyV1ProjectFileDocumentSchema = z.object({
 });
 
 type LegacyProject = z.infer<typeof legacyProjectSchema>;
+type V3Project = z.infer<typeof v3ProjectSchema>;
 
-function migrateLegacyProjectToV3(project: LegacyProject): z.infer<typeof projectSchema> {
+function migrateLegacyProjectToV3(project: LegacyProject): V3Project {
   return {
     ...project,
     tracks: project.tracks.map((track) => {
@@ -219,6 +263,25 @@ function migrateLegacyProjectToV3(project: LegacyProject): z.infer<typeof projec
         clips: track.clips.map((clip) => ({
           ...clip,
           sourceOffsetBeats: 0,
+        })),
+      };
+    }),
+  };
+}
+
+function migrateProjectToV4(project: V3Project): z.infer<typeof projectSchema> {
+  return {
+    ...project,
+    tracks: project.tracks.map((track) => {
+      if (track.kind !== "audio") return track;
+      return {
+        ...track,
+        clips: track.clips.map((clip) => ({
+          ...clip,
+          sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
+          gain: 1,
+          fadeInBeats: 0,
+          fadeOutBeats: 0,
         })),
       };
     }),
@@ -235,6 +298,9 @@ function canonicalizeProjectForSave(project: Project): Project {
         clips: track.clips.map((clip) => ({
           ...clip,
           sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
+          gain: clip.gain ?? 1,
+          fadeInBeats: clip.fadeInBeats ?? 0,
+          fadeOutBeats: clip.fadeOutBeats ?? 0,
         })),
       };
     }),
@@ -247,11 +313,19 @@ export function safeParseProjectFile(body: unknown) {
   const current = projectFileDocumentSchema.safeParse(body);
   if (current.success) return current;
 
+  const legacyV3 = legacyV3ProjectFileDocumentSchema.safeParse(body);
+  if (legacyV3.success) {
+    return projectFileDocumentSchema.safeParse({
+      formatVersion: PROJECT_FILE_FORMAT_VERSION,
+      project: migrateProjectToV4(legacyV3.data.project),
+    });
+  }
+
   const legacyV2 = legacyV2ProjectFileDocumentSchema.safeParse(body);
   if (legacyV2.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateLegacyProjectToV3(legacyV2.data.project),
+      project: migrateProjectToV4(migrateLegacyProjectToV3(legacyV2.data.project)),
     });
   }
 
@@ -259,7 +333,7 @@ export function safeParseProjectFile(body: unknown) {
   if (legacyV1.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateLegacyProjectToV3(legacyV1.data.project),
+      project: migrateProjectToV4(migrateLegacyProjectToV3(legacyV1.data.project)),
     });
   }
 

@@ -1,0 +1,221 @@
+import type { AudioClip, Beat } from "@/lib/project";
+import { clampAudioClipFades, snapClipBeat } from "./clip-edit";
+
+export const DEFAULT_AUDIO_GAIN = 1;
+export const MIN_AUDIO_GAIN = 0;
+export const MAX_AUDIO_GAIN = 2;
+export const MIN_CLIP_DURATION_BEATS = 0.001;
+
+const EPSILON = 1e-6;
+
+function clampRange(value: Beat, min: Beat, max: Beat): Beat {
+  return Math.min(max, Math.max(min, value));
+}
+
+function snapIfProvided(beat: Beat, snap: Beat | null | undefined): Beat {
+  if (snap === undefined || snap === null) return beat;
+  return snapClipBeat(beat, snap);
+}
+
+function sourceOffsetBeats(clip: AudioClip): Beat {
+  return clip.sourceOffsetBeats ?? 0;
+}
+
+function audioClipUnchanged(clip: AudioClip, next: AudioClip): boolean {
+  return (
+    next.startBeat === clip.startBeat &&
+    next.durationBeats === clip.durationBeats &&
+    (next.sourceOffsetBeats ?? 0) === (clip.sourceOffsetBeats ?? 0) &&
+    (next.fadeInBeats ?? 0) === (clip.fadeInBeats ?? 0) &&
+    (next.fadeOutBeats ?? 0) === (clip.fadeOutBeats ?? 0) &&
+    (next.gain ?? DEFAULT_AUDIO_GAIN) === (clip.gain ?? DEFAULT_AUDIO_GAIN)
+  );
+}
+
+function withSourceOffset(clip: AudioClip, offset: Beat): AudioClip {
+  if (offset === 0 && clip.sourceOffsetBeats === undefined) {
+    return clip;
+  }
+  return { ...clip, sourceOffsetBeats: offset };
+}
+
+/** Source extent of the clip window within the file, in beats */
+export function audioClipSourceStartBeats(clip: AudioClip): Beat {
+  return sourceOffsetBeats(clip);
+}
+
+export function audioClipSourceEndBeats(clip: AudioClip): Beat {
+  return sourceOffsetBeats(clip) + clip.durationBeats;
+}
+
+/** Convert source file duration (seconds) to beats at project tempo. */
+export function sourceDurationSecondsToBeats(
+  durationSeconds: number,
+  tempoBpm: number,
+): Beat {
+  return (durationSeconds * tempoBpm) / 60;
+}
+
+/**
+ * Maximum source end beat available for this asset (full file length in beats).
+ * If durationSeconds is null/unknown, return null (caller disables outward trim).
+ */
+export function audioSourceDurationBeats(
+  durationSeconds: number | null | undefined,
+  tempoBpm: number,
+): Beat | null {
+  if (durationSeconds == null || !Number.isFinite(durationSeconds)) {
+    return null;
+  }
+  return sourceDurationSecondsToBeats(durationSeconds, tempoBpm);
+}
+
+export function trimAudioClipStart(
+  clip: AudioClip,
+  rawNewStartBeat: Beat,
+  options: {
+    maxBeat: Beat;
+    snap?: Beat | null;
+    sourceDurationBeats?: Beat | null;
+  },
+): AudioClip {
+  const rightEdge = clip.startBeat + clip.durationBeats;
+  const sourceOffset = sourceOffsetBeats(clip);
+
+  let newStart = snapIfProvided(rawNewStartBeat, options.snap);
+  newStart = clampRange(newStart, 0, rightEdge - MIN_CLIP_DURATION_BEATS);
+
+  if (options.sourceDurationBeats == null) {
+    newStart = Math.max(newStart, clip.startBeat);
+  } else {
+    newStart = Math.max(newStart, clip.startBeat - sourceOffset);
+    const sourceEnd = sourceOffset + clip.durationBeats;
+    if (sourceEnd > options.sourceDurationBeats + EPSILON) {
+      const maxStart = rightEdge - (sourceEnd - options.sourceDurationBeats);
+      newStart = Math.max(newStart, maxStart);
+    }
+  }
+
+  const deltaStart = newStart - clip.startBeat;
+  if (Math.abs(deltaStart) < EPSILON) {
+    const clamped = clampAudioClipFades(clip);
+    return audioClipUnchanged(clip, clamped) ? clip : clamped;
+  }
+
+  const newSourceOffset = sourceOffset + deltaStart;
+  const newDuration = rightEdge - newStart;
+
+  let next = withSourceOffset(
+    {
+      ...clip,
+      startBeat: newStart,
+      durationBeats: newDuration,
+    },
+    newSourceOffset,
+  );
+  next = clampAudioClipFades(next);
+  return audioClipUnchanged(clip, next) ? clip : next;
+}
+
+export function trimAudioClipEnd(
+  clip: AudioClip,
+  rawNewEndBeat: Beat,
+  options: {
+    maxBeat: Beat;
+    snap?: Beat | null;
+    sourceDurationBeats?: Beat | null;
+  },
+): AudioClip {
+  const sourceOffset = sourceOffsetBeats(clip);
+
+  let newEnd = snapIfProvided(rawNewEndBeat, options.snap);
+  newEnd = clampRange(
+    newEnd,
+    clip.startBeat + MIN_CLIP_DURATION_BEATS,
+    options.maxBeat,
+  );
+
+  let newDuration = newEnd - clip.startBeat;
+  if (options.sourceDurationBeats != null) {
+    newDuration = Math.min(
+      newDuration,
+      Math.max(0, options.sourceDurationBeats - sourceOffset),
+    );
+  } else {
+    // Without decoded source length, only allow inward trim (shortening).
+    newDuration = Math.min(newDuration, clip.durationBeats);
+  }
+  newDuration = clampRange(
+    newDuration,
+    MIN_CLIP_DURATION_BEATS,
+    options.maxBeat - clip.startBeat,
+  );
+
+  if (Math.abs(newDuration - clip.durationBeats) < EPSILON) {
+    const clamped = clampAudioClipFades(clip);
+    return audioClipUnchanged(clip, clamped) ? clip : clamped;
+  }
+
+  const next = clampAudioClipFades({
+    ...clip,
+    durationBeats: newDuration,
+  });
+  return audioClipUnchanged(clip, next) ? clip : next;
+}
+
+export function setAudioClipFadeIn(clip: AudioClip, fadeInBeats: Beat): AudioClip {
+  const fadeOut = clip.fadeOutBeats ?? 0;
+  const clampedFadeIn = clampRange(
+    fadeInBeats,
+    0,
+    Math.max(0, clip.durationBeats - fadeOut),
+  );
+  if (Math.abs(clampedFadeIn - (clip.fadeInBeats ?? 0)) < EPSILON) {
+    return clip;
+  }
+  return { ...clip, fadeInBeats: clampedFadeIn };
+}
+
+export function setAudioClipFadeOut(clip: AudioClip, fadeOutBeats: Beat): AudioClip {
+  const fadeIn = clip.fadeInBeats ?? 0;
+  const clampedFadeOut = clampRange(
+    fadeOutBeats,
+    0,
+    Math.max(0, clip.durationBeats - fadeIn),
+  );
+  if (Math.abs(clampedFadeOut - (clip.fadeOutBeats ?? 0)) < EPSILON) {
+    return clip;
+  }
+  return { ...clip, fadeOutBeats: clampedFadeOut };
+}
+
+export function setAudioClipGain(clip: AudioClip, gain: number): AudioClip {
+  const clampedGain = clampRange(gain, MIN_AUDIO_GAIN, MAX_AUDIO_GAIN);
+  const currentGain = clip.gain ?? DEFAULT_AUDIO_GAIN;
+  if (Math.abs(clampedGain - currentGain) < EPSILON) {
+    return clip;
+  }
+  return { ...clip, gain: clampedGain };
+}
+
+export function gainToDb(gain: number): number {
+  if (gain <= 0) return Number.NEGATIVE_INFINITY;
+  return 20 * Math.log10(gain);
+}
+
+export function dbToGain(db: number): number {
+  if (!Number.isFinite(db) || db === Number.NEGATIVE_INFINITY) {
+    return 0;
+  }
+  return 10 ** (db / 20);
+}
+
+export function gainFromClipYRatio(yRatio: number): number {
+  const clamped = clampRange(yRatio, 0, 1);
+  return MAX_AUDIO_GAIN * (1 - clamped);
+}
+
+export function clipYRatioFromGain(gain: number): number {
+  const clampedGain = clampRange(gain, MIN_AUDIO_GAIN, MAX_AUDIO_GAIN);
+  return 1 - clampedGain / MAX_AUDIO_GAIN;
+}

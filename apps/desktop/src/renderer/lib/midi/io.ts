@@ -1,6 +1,5 @@
 import { Midi } from "@tonejs/midi";
 import {
-  barsToBeats,
   createClipId,
   createNoteId,
   expandedMidiClipNotes,
@@ -36,7 +35,7 @@ export function importMidiToClip(
   data: ArrayBuffer,
   trackId: TrackId,
   project: Project,
-  startBar = 0,
+  startBeat = 0,
 ): MidiClip {
   const midi = new Midi(data);
   if (midi.tracks.length === 0) {
@@ -49,7 +48,6 @@ export function importMidiToClip(
   }
 
   const tempo = midi.header.tempos[0]?.bpm ?? project.tempo;
-  const startBeat = barsToBeats(startBar, project.timeSignature);
   const notes = midiNotesToClipNotes(
     track.notes.map((n) => ({
       midi: n.midi,

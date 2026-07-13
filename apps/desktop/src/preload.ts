@@ -29,6 +29,8 @@ const api: ComposerDesktopApi = {
   files: {
     importMidi: () => ipcRenderer.invoke(IPC_CHANNELS.importMidi),
     importAudio: () => ipcRenderer.invoke(IPC_CHANNELS.importAudio),
+    importAudioData: (name, data) =>
+      ipcRenderer.invoke(IPC_CHANNELS.importAudioData, name, data),
     exportMidi: (suggestedName, data) =>
       ipcRenderer.invoke(IPC_CHANNELS.exportMidi, suggestedName, data),
   },

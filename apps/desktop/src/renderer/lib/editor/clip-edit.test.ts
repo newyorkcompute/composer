@@ -24,6 +24,7 @@ import {
   snapBeatsForMode,
   snapClipBeat,
   snapClipBeatForward,
+  clampAudioClipFades,
   splitAudioClipAtBeat,
   splitMidiClipAtBeat,
   type ClipGroupItem,
@@ -479,6 +480,45 @@ describe("clip-edit", () => {
     ]);
   });
 
+  it("preserves gain and fades in clipboard normalization and paste", () => {
+    const enrichedAudio = {
+      ...audioClip,
+      sourceOffsetBeats: 2,
+      gain: 1.25,
+      fadeInBeats: 1,
+      fadeOutBeats: 3,
+    };
+    const clipboard = normalizeClipsForClipboard([audioItem(enrichedAudio, 1)]);
+    expect(clipboard?.entries[0]).toMatchObject({
+      kind: "audio",
+      sourceOffsetBeats: 2,
+      gain: 1.25,
+      fadeInBeats: 1,
+      fadeOutBeats: 3,
+    });
+
+    const pasted = buildPasteClipPatches({
+      clipboard: clipboard!,
+      anchorBeat: 0,
+      anchorTrackIndex: 1,
+      destinationTracks,
+      maxBeat: 48,
+      createClipId: () => "clip-pasted",
+      createNoteId: () => "note-pasted",
+    });
+
+    expect(pasted?.patches[0]).toMatchObject({
+      type: "addAudioClip",
+      clip: {
+        id: "clip-pasted",
+        sourceOffsetBeats: 2,
+        gain: 1.25,
+        fadeInBeats: 1,
+        fadeOutBeats: 3,
+      },
+    });
+  });
+
   it("splits audio clips, shares the asset, and advances right source offsets", () => {
     const split = splitAudioClipAtBeat(
       { ...audioClip, sourceOffsetBeats: 2 },
@@ -491,6 +531,8 @@ describe("clip-edit", () => {
         ...audioClip,
         durationBeats: 4,
         sourceOffsetBeats: 2,
+        fadeInBeats: 0,
+        fadeOutBeats: 0,
       },
       right: {
         ...audioClip,
@@ -498,7 +540,63 @@ describe("clip-edit", () => {
         startBeat: 16,
         durationBeats: 4,
         sourceOffsetBeats: 6,
+        fadeInBeats: 0,
+        fadeOutBeats: 0,
       },
+    });
+  });
+
+  it("splits audio clips with fade envelope preservation", () => {
+    const split = splitAudioClipAtBeat(
+      {
+        ...audioClip,
+        gain: 1.5,
+        fadeInBeats: 6,
+        fadeOutBeats: 5,
+      },
+      16,
+      () => "clip-right",
+    );
+
+    expect(split?.left).toMatchObject({
+      durationBeats: 4,
+      gain: 1.5,
+      fadeInBeats: 4,
+      fadeOutBeats: 0,
+    });
+    expect(split?.right).toMatchObject({
+      id: "clip-right",
+      startBeat: 16,
+      durationBeats: 4,
+      gain: 1.5,
+      fadeInBeats: 0,
+      fadeOutBeats: 4,
+    });
+  });
+
+  it("clamps audio clip fades to fit within duration", () => {
+    expect(
+      clampAudioClipFades({
+        durationBeats: 8,
+        fadeInBeats: 10,
+        fadeOutBeats: 6,
+      }),
+    ).toEqual({
+      durationBeats: 8,
+      fadeInBeats: 8,
+      fadeOutBeats: 0,
+    });
+
+    expect(
+      clampAudioClipFades({
+        durationBeats: 8,
+        fadeInBeats: 2,
+        fadeOutBeats: 10,
+      }),
+    ).toEqual({
+      durationBeats: 8,
+      fadeInBeats: 2,
+      fadeOutBeats: 6,
     });
   });
 

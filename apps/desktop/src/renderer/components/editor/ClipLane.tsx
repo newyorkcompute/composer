@@ -24,6 +24,18 @@ import {
   type ClipGroupItem,
 } from "@/lib/editor/clip-edit";
 import {
+  audioSourceDurationBeats,
+  clipYRatioFromGain,
+  DEFAULT_AUDIO_GAIN,
+  gainFromClipYRatio,
+  setAudioClipFadeIn,
+  setAudioClipFadeOut,
+  setAudioClipGain,
+  trimAudioClipEnd,
+  trimAudioClipStart,
+} from "@/lib/editor/audio-clip-edit";
+import { waveformCache } from "@/lib/audio/waveform-cache";
+import {
   focusClipById,
   setActiveEditingSurface,
 } from "@/lib/editor/active-editing-surface";
@@ -38,8 +50,28 @@ import {
 import { isMidiClipLooping, isPreviewOnlyClip, normalizeMidiClipLoop } from "@/lib/project";
 import type { AudioClip, ClipId, MidiClip, Selection, Track, TrackId } from "@/lib/project";
 import { CLIP_COLORS } from "./constants";
+import { AudioClipWaveform } from "./AudioClipWaveform";
 
-type ClipDragMode = "move" | "loop-end";
+type ClipDragMode =
+  | "move"
+  | "loop-end"
+  | "trim-start"
+  | "trim-end"
+  | "fade-in"
+  | "fade-out"
+  | "gain";
+
+const AUDIO_EDIT_MODES: readonly ClipDragMode[] = [
+  "trim-start",
+  "trim-end",
+  "fade-in",
+  "fade-out",
+  "gain",
+];
+
+function isAudioEditMode(mode: ClipDragMode): boolean {
+  return AUDIO_EDIT_MODES.includes(mode);
+}
 
 type MovePreviewEntry = {
   kind: "midi" | "audio";
@@ -60,8 +92,15 @@ type ClipDragState = {
   startDurationBeats: number;
   moveItems: readonly ClipGroupItem[];
   loopSourceClip: MidiClip | null;
+  audioSourceClip: AudioClip | null;
+  sourceDurationBeats: number | null;
+  startGain: number;
+  startFadeInBeats: number;
+  startFadeOutBeats: number;
+  startClipTopClientY: number;
+  clipHeightPx: number;
   previewByClipId: Map<ClipId, MovePreviewEntry>;
-  pendingMoveClientX: number | null;
+  pendingMoveClient: { clientX: number; clientY: number } | null;
   movePreviewRafId: number | null;
   lastPreviewFingerprint: string | null;
   windowHandlers: {
@@ -212,9 +251,15 @@ function ClipBlock({
   isLocked,
   trackRowHeight,
   pixelsPerBeat,
+  tempoBpm,
   onOpen,
   onPointerDown,
   onLoopPointerDown,
+  onTrimStartPointerDown,
+  onTrimEndPointerDown,
+  onFadeInPointerDown,
+  onFadeOutPointerDown,
+  onGainPointerDown,
   onKeyboardSelect,
 }: {
   clip: MidiClip | AudioClip;
@@ -225,17 +270,33 @@ function ClipBlock({
   isLocked: boolean;
   trackRowHeight: number;
   pixelsPerBeat: number;
+  tempoBpm: number;
   onOpen?: () => void;
   onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
   onLoopPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
+  onTrimStartPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
+  onTrimEndPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
+  onFadeInPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
+  onFadeOutPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
+  onGainPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
   onKeyboardSelect: (additive: boolean) => void;
 }) {
   const left = beatToPx(clip.startBeat, pixelsPerBeat);
   const width = beatToPx(clip.durationBeats, pixelsPerBeat);
   const isMidi = track.kind === "midi";
+  const isAudio = track.kind === "audio";
   const midiClip = isMidi ? (clip as MidiClip) : null;
+  const audioClip = isAudio ? (clip as AudioClip) : null;
   const noteRects = midiClip ? midiClipMiniNoteRects(midiClip) : [];
   const loop = midiClip ? normalizeMidiClipLoop(midiClip) : null;
+  const gain = audioClip?.gain ?? DEFAULT_AUDIO_GAIN;
+  const fadeInBeats = audioClip?.fadeInBeats ?? 0;
+  const fadeOutBeats = audioClip?.fadeOutBeats ?? 0;
+  const fadeInPercent =
+    clip.durationBeats > 0 ? (fadeInBeats / clip.durationBeats) * 100 : 0;
+  const fadeOutPercent =
+    clip.durationBeats > 0 ? (fadeOutBeats / clip.durationBeats) * 100 : 0;
+  const gainTopPercent = clipYRatioFromGain(gain) * 100;
   const loopSeparators =
     midiClip && isMidiClipLooping(midiClip) && loop
       ? Array.from(
@@ -294,6 +355,18 @@ function ClipBlock({
           ))}
         </svg>
       )}
+      {audioClip && (
+        <AudioClipWaveform
+          assetPath={audioClip.assetPath}
+          sourceOffsetBeats={audioClip.sourceOffsetBeats ?? 0}
+          durationBeats={clip.durationBeats}
+          tempoBpm={tempoBpm}
+          gain={audioClip.gain}
+          fadeInBeats={audioClip.fadeInBeats}
+          fadeOutBeats={audioClip.fadeOutBeats}
+          className="editor-clip-waveform"
+        />
+      )}
       {loopSeparators.map((beat) => (
         <span
           key={beat}
@@ -303,6 +376,53 @@ function ClipBlock({
         />
       ))}
       <span className="editor-clip-label">{clip.name}</span>
+      {isAudio && isSelected && !isPreview && !isLocked && (
+        <>
+          <span
+            className="editor-clip-trim-handle trim-start"
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              onTrimStartPointerDown?.(event);
+            }}
+            aria-label="Trim start"
+          />
+          <span
+            className="editor-clip-trim-handle trim-end"
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              onTrimEndPointerDown?.(event);
+            }}
+            aria-label="Trim end"
+          />
+          <span
+            className="editor-clip-fade-handle editor-clip-fade-in"
+            style={{ left: `calc(${fadeInPercent}% - 5px)` }}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              onFadeInPointerDown?.(event);
+            }}
+            aria-label="Fade in"
+          />
+          <span
+            className="editor-clip-fade-handle editor-clip-fade-out"
+            style={{ right: `calc(${fadeOutPercent}% - 5px)` }}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              onFadeOutPointerDown?.(event);
+            }}
+            aria-label="Fade out"
+          />
+          <span
+            className="editor-clip-gain-line"
+            style={{ top: `${gainTopPercent}%` }}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              onGainPointerDown?.(event);
+            }}
+            aria-label="Clip gain"
+          />
+        </>
+      )}
       {midiClip && !isPreview && !isLocked && (
         <span
           className="editor-clip-loop-handle"
@@ -318,7 +438,7 @@ function ClipBlock({
   );
 }
 
-export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
+export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
   const { project, store, dispatch } = useProjectStore();
   const { snapMode } = useArrangementSession();
   const { pixelsPerBeat, trackRowHeight } = useArrangementZoom();
@@ -487,6 +607,21 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
                 ],
               });
             }
+          } else if (isAudioEditMode(drag.mode) && drag.audioSourceClip) {
+            const preview = drag.previewByClipId.get(drag.clipId)?.clip as AudioClip | undefined;
+            if (preview && JSON.stringify(preview) !== JSON.stringify(drag.audioSourceClip)) {
+              dispatchRef.current({
+                type: "COMMIT_PATCHES",
+                patches: [
+                  {
+                    type: "replaceAudioClip",
+                    trackId: drag.trackId,
+                    clipId: drag.clipId,
+                    clip: preview,
+                  },
+                ],
+              });
+            }
           } else if (drag.mode === "move" && drag.moveItems.length > 0) {
             const patches = buildClipGroupMovePatches(
               drag.moveItems,
@@ -513,7 +648,7 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
   );
 
   const applyMovePreview = useCallback(
-    (drag: ClipDragState, clientX: number) => {
+    (drag: ClipDragState, clientX: number, clientY: number) => {
       drag.lastClientX = clientX;
       const currentProject = projectRef.current;
       const maxBeat = projectEndBeat(currentProject.lengthBars, beatsPerBar);
@@ -527,6 +662,59 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
         drag.previewByClipId = next;
         setMovePreviewByClipId(next);
       };
+
+      if (isAudioEditMode(drag.mode) && drag.audioSourceClip) {
+        const baseline = drag.audioSourceClip;
+        const trimOptions = {
+          maxBeat,
+          snap,
+          sourceDurationBeats: drag.sourceDurationBeats,
+        };
+        let previewClip: AudioClip;
+
+        switch (drag.mode) {
+          case "trim-start": {
+            const rawNewStart =
+              baseline.startBeat + pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current);
+            previewClip = trimAudioClipStart(baseline, rawNewStart, trimOptions);
+            break;
+          }
+          case "trim-end": {
+            const rawNewEnd =
+              baseline.startBeat +
+              baseline.durationBeats +
+              pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current);
+            previewClip = trimAudioClipEnd(baseline, rawNewEnd, trimOptions);
+            break;
+          }
+          case "fade-in":
+            previewClip = setAudioClipFadeIn(
+              baseline,
+              drag.startFadeInBeats + rawDeltaBeats,
+            );
+            break;
+          case "fade-out":
+            previewClip = setAudioClipFadeOut(
+              baseline,
+              drag.startFadeOutBeats - rawDeltaBeats,
+            );
+            break;
+          case "gain": {
+            const yRatio = (clientY - drag.startClipTopClientY) / drag.clipHeightPx;
+            previewClip = setAudioClipGain(baseline, gainFromClipYRatio(yRatio));
+            break;
+          }
+          default:
+            return;
+        }
+
+        commitPreview(
+          new Map<ClipId, MovePreviewEntry>([
+            [drag.clipId, { kind: "audio", clip: previewClip }],
+          ]),
+        );
+        return;
+      }
 
       if (drag.mode === "loop-end" && drag.loopSourceClip) {
         const previewClip = resizeMidiClipLoop(
@@ -575,24 +763,24 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
   );
 
   const queueMovePreview = useCallback(
-    (drag: ClipDragState, clientX: number) => {
-      drag.pendingMoveClientX = clientX;
+    (drag: ClipDragState, clientX: number, clientY: number) => {
+      drag.pendingMoveClient = { clientX, clientY };
       if (drag.movePreviewRafId !== null) return;
 
       drag.movePreviewRafId = requestAnimationFrame(() => {
         drag.movePreviewRafId = null;
-        const pendingClientX = drag.pendingMoveClientX;
-        drag.pendingMoveClientX = null;
-        if (pendingClientX === null) return;
-        applyMovePreview(drag, pendingClientX);
+        const pending = drag.pendingMoveClient;
+        drag.pendingMoveClient = null;
+        if (!pending) return;
+        applyMovePreview(drag, pending.clientX, pending.clientY);
       });
     },
     [applyMovePreview],
   );
 
   const updateMovePreview = useCallback(
-    (drag: ClipDragState, clientX: number) => {
-      queueMovePreview(drag, clientX);
+    (drag: ClipDragState, clientX: number, clientY: number) => {
+      queueMovePreview(drag, clientX, clientY);
     },
     [queueMovePreview],
   );
@@ -607,6 +795,7 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
     ) => {
       if (event.button !== 0) return;
       if (mode === "loop-end" && track.kind !== "midi") return;
+      if (isAudioEditMode(mode) && track.kind !== "audio") return;
       if (clipDragRef.current || marqueeDragRef.current) return;
 
       setActiveEditingSurface("arrangement");
@@ -614,7 +803,7 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
       event.stopPropagation();
 
       const canDrag = !isPreview && !clip.locked;
-      if (mode === "loop-end" && !canDrag) return;
+      if ((mode === "loop-end" || isAudioEditMode(mode)) && !canDrag) return;
 
       const currentProject = projectRef.current;
       const moveItems =
@@ -622,6 +811,22 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
           ? resolveMoveItems(track.id, clip.id, currentProject.selection.clipIds)
           : [];
       if (mode === "move" && canDrag && moveItems.length === 0) return;
+
+      const clipElement = event.currentTarget.closest(".editor-clip") as HTMLElement | null;
+      const clipRect = clipElement?.getBoundingClientRect();
+      const startClipTopClientY = clipRect?.top ?? event.clientY;
+      const clipHeightPx = clipRect?.height ?? trackRowHeightRef.current;
+
+      let sourceDurationBeats: number | null = null;
+      if (isAudioEditMode(mode) && track.kind === "audio") {
+        const cacheStatus = waveformCache.getStatus((clip as AudioClip).assetPath);
+        if (cacheStatus.state === "ready") {
+          sourceDurationBeats = audioSourceDurationBeats(
+            cacheStatus.entry.durationSeconds,
+            currentProject.tempo,
+          );
+        }
+      }
 
       const dragState: ClipDragState = {
         mode,
@@ -637,8 +842,15 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
         startDurationBeats: clip.durationBeats,
         moveItems,
         loopSourceClip: mode === "loop-end" ? (clip as MidiClip) : null,
+        audioSourceClip: isAudioEditMode(mode) ? (clip as AudioClip) : null,
+        sourceDurationBeats,
+        startGain: (clip as AudioClip).gain ?? DEFAULT_AUDIO_GAIN,
+        startFadeInBeats: (clip as AudioClip).fadeInBeats ?? 0,
+        startFadeOutBeats: (clip as AudioClip).fadeOutBeats ?? 0,
+        startClipTopClientY,
+        clipHeightPx,
         previewByClipId: new Map(),
-        pendingMoveClientX: null,
+        pendingMoveClient: null,
         movePreviewRafId: null,
         lastPreviewFingerprint: null,
         windowHandlers: {
@@ -665,7 +877,7 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
           if (!active.didDrag) return;
 
           pointerEvent.preventDefault();
-          updateMovePreview(active, pointerEvent.clientX);
+          updateMovePreview(active, pointerEvent.clientX, pointerEvent.clientY);
         },
         up: (pointerEvent: PointerEvent) => {
           finishClipDrag(pointerEvent.pointerId, true);
@@ -862,12 +1074,12 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
     [movePreviewByClipId],
   );
 
-  const handleMidiDoubleClick = useCallback(
-    (track: Track, clip: MidiClip) => {
+  const handleClipDoubleClick = useCallback(
+    (track: Track, clip: MidiClip | AudioClip) => {
       setClipSelection(clip.id, track.id, false);
-      onMidiClipOpen?.();
+      onClipOpen?.();
     },
-    [onMidiClipOpen, setClipSelection],
+    [onClipOpen, setClipSelection],
   );
 
   return (
@@ -897,17 +1109,14 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
                 key={clip.id}
                 clip={displayClip}
                 track={track}
-                colorIndex={trackIndex + clipIndex}
+                colorIndex={trackIndex}
                 isSelected={isSelected}
                 isPreview={isPreview}
                 isLocked={clip.locked}
                 trackRowHeight={trackRowHeight}
                 pixelsPerBeat={pixelsPerBeat}
-                onOpen={
-                  track.kind === "midi"
-                    ? () => handleMidiDoubleClick(track, clip as MidiClip)
-                    : undefined
-                }
+                tempoBpm={project.tempo}
+                onOpen={() => handleClipDoubleClick(track, clip)}
                 onPointerDown={(event) =>
                   beginClipDrag(event, track, clip, "move", isPreview)
                 }
@@ -917,6 +1126,31 @@ export function ClipLane({ onMidiClipOpen }: { onMidiClipOpen?: () => void }) {
                 onLoopPointerDown={
                   track.kind === "midi"
                     ? (event) => beginClipDrag(event, track, clip, "loop-end", isPreview)
+                    : undefined
+                }
+                onTrimStartPointerDown={
+                  track.kind === "audio"
+                    ? (event) => beginClipDrag(event, track, clip, "trim-start", isPreview)
+                    : undefined
+                }
+                onTrimEndPointerDown={
+                  track.kind === "audio"
+                    ? (event) => beginClipDrag(event, track, clip, "trim-end", isPreview)
+                    : undefined
+                }
+                onFadeInPointerDown={
+                  track.kind === "audio"
+                    ? (event) => beginClipDrag(event, track, clip, "fade-in", isPreview)
+                    : undefined
+                }
+                onFadeOutPointerDown={
+                  track.kind === "audio"
+                    ? (event) => beginClipDrag(event, track, clip, "fade-out", isPreview)
+                    : undefined
+                }
+                onGainPointerDown={
+                  track.kind === "audio"
+                    ? (event) => beginClipDrag(event, track, clip, "gain", isPreview)
                     : undefined
                 }
               />

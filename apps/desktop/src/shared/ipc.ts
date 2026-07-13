@@ -16,6 +16,7 @@ export const IPC_CHANNELS = {
   projectConfirmDiscard: "project:confirm-discard",
   importMidi: "file:import-midi",
   importAudio: "file:import-audio",
+  importAudioData: "file:import-audio-data",
   exportMidi: "file:export-midi",
   menuCommand: "menu:command",
   projectOpened: "menu:project-opened",
@@ -68,6 +69,8 @@ export interface ComposerDesktopApi {
   files: {
     importMidi(): Promise<ImportedMidiFile | null>;
     importAudio(): Promise<ImportedAudioFile | null>;
+    /** Import a dropped audio file by writing its bytes into project assets. */
+    importAudioData(name: string, data: Uint8Array): Promise<ImportedAudioFile>;
     exportMidi(suggestedName: string, data: Uint8Array): Promise<boolean>;
   };
   app: {
