@@ -1,5 +1,5 @@
 import type { AudioClip, Beat } from "@/lib/project";
-import { clampAudioClipFades, snapClipBeat } from "./clip-edit";
+import { snapClipBeat } from "./clip-edit";
 
 export const DEFAULT_AUDIO_GAIN = 1;
 export const MIN_AUDIO_GAIN = 0;
@@ -37,6 +37,33 @@ function withSourceOffset(clip: AudioClip, offset: Beat): AudioClip {
     return clip;
   }
   return { ...clip, sourceOffsetBeats: offset };
+}
+
+function clampClipFades(clip: AudioClip): AudioClip {
+  const fadeIn = Math.max(0, Math.min(clip.fadeInBeats ?? 0, clip.durationBeats));
+  const fadeInOffset = Math.max(0, Math.min(clip.fadeInOffsetBeats ?? 0, fadeIn));
+  const fadeOut = Math.max(
+    0,
+    Math.min(clip.fadeOutBeats ?? 0, clip.durationBeats - fadeIn),
+  );
+  const fadeOutOffset = Math.max(0, Math.min(clip.fadeOutOffsetBeats ?? 0, fadeOut));
+
+  if (
+    fadeIn === (clip.fadeInBeats ?? 0) &&
+    fadeOut === (clip.fadeOutBeats ?? 0) &&
+    fadeInOffset === (clip.fadeInOffsetBeats ?? 0) &&
+    fadeOutOffset === (clip.fadeOutOffsetBeats ?? 0)
+  ) {
+    return clip;
+  }
+
+  return {
+    ...clip,
+    fadeInBeats: fadeIn,
+    fadeOutBeats: fadeOut,
+    fadeInOffsetBeats: fadeInOffset,
+    fadeOutOffsetBeats: fadeOutOffset,
+  };
 }
 
 /** Source extent of the clip window within the file, in beats */
@@ -98,7 +125,7 @@ export function trimAudioClipStart(
 
   const deltaStart = newStart - clip.startBeat;
   if (Math.abs(deltaStart) < EPSILON) {
-    const clamped = clampAudioClipFades(clip);
+    const clamped = clampClipFades(clip);
     return audioClipUnchanged(clip, clamped) ? clip : clamped;
   }
 
@@ -113,7 +140,7 @@ export function trimAudioClipStart(
     },
     newSourceOffset,
   );
-  next = clampAudioClipFades(next);
+  next = clampClipFades(next);
   return audioClipUnchanged(clip, next) ? clip : next;
 }
 
@@ -152,11 +179,11 @@ export function trimAudioClipEnd(
   );
 
   if (Math.abs(newDuration - clip.durationBeats) < EPSILON) {
-    const clamped = clampAudioClipFades(clip);
+    const clamped = clampClipFades(clip);
     return audioClipUnchanged(clip, clamped) ? clip : clamped;
   }
 
-  const next = clampAudioClipFades({
+  const next = clampClipFades({
     ...clip,
     durationBeats: newDuration,
   });

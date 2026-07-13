@@ -1,0 +1,45 @@
+import type { Beat } from "@/lib/project";
+
+export const AUDIO_FADE_HANDLE_SIZE_PX = 10;
+export const AUDIO_TRIM_HANDLE_WIDTH_PX = 6;
+/** Minimum inset so zero-fade handles stay inside the clip and clear trim targets. */
+export const AUDIO_FADE_HANDLE_EDGE_INSET_PX = AUDIO_TRIM_HANDLE_WIDTH_PX + 2;
+
+function clampFadeHandleOffset(
+  centerPx: number,
+  clipWidthPx: number,
+): number {
+  const minOffset = AUDIO_FADE_HANDLE_EDGE_INSET_PX;
+  const maxOffset = Math.max(
+    minOffset,
+    clipWidthPx - AUDIO_FADE_HANDLE_SIZE_PX,
+  );
+  const desired = centerPx - AUDIO_FADE_HANDLE_SIZE_PX / 2;
+  return Math.min(maxOffset, Math.max(minOffset, desired));
+}
+
+/** Left offset (px) for the fade-in handle within the clip. */
+export function audioFadeInHandleLeftPx(
+  fadeInBeats: Beat,
+  clipDurationBeats: Beat,
+  clipWidthPx: number,
+): number {
+  if (clipWidthPx <= 0 || clipDurationBeats <= 0) {
+    return AUDIO_FADE_HANDLE_EDGE_INSET_PX;
+  }
+  const centerX = (fadeInBeats / clipDurationBeats) * clipWidthPx;
+  return clampFadeHandleOffset(centerX, clipWidthPx);
+}
+
+/** Right offset (px) for the fade-out handle within the clip. */
+export function audioFadeOutHandleRightPx(
+  fadeOutBeats: Beat,
+  clipDurationBeats: Beat,
+  clipWidthPx: number,
+): number {
+  if (clipWidthPx <= 0 || clipDurationBeats <= 0) {
+    return AUDIO_FADE_HANDLE_EDGE_INSET_PX;
+  }
+  const centerFromRight = (fadeOutBeats / clipDurationBeats) * clipWidthPx;
+  return clampFadeHandleOffset(centerFromRight, clipWidthPx);
+}

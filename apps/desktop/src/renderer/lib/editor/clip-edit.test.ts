@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { expandedMidiClipNotes } from "@/lib/project";
 import type { AudioClip, MidiClip } from "@/lib/project";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import {
   buildAudioSplitPatches,
   buildClipDeletePatches,
@@ -52,6 +53,7 @@ const audioClip: AudioClip = {
   durationBeats: 8,
   assetPath: "assets/audio/hook.wav",
   locked: false,
+  ...DEFAULT_AUDIO_CLIP_FIELDS,
 };
 
 const loopedMidiClip: MidiClip = {
@@ -233,6 +235,13 @@ describe("clip-edit", () => {
           name: "Audio",
           durationBeats: 8,
           assetPath: "assets/audio/hook.wav",
+          sourceOffsetBeats: 0,
+          gain: 1,
+          fadeInBeats: 0,
+          fadeOutBeats: 0,
+          fadeInOffsetBeats: 0,
+          fadeOutOffsetBeats: 0,
+          fadeOutAnchorBeats: 0,
           locked: false,
         },
       ],
@@ -533,6 +542,9 @@ describe("clip-edit", () => {
         sourceOffsetBeats: 2,
         fadeInBeats: 0,
         fadeOutBeats: 0,
+        fadeInOffsetBeats: 0,
+        fadeOutOffsetBeats: 0,
+        fadeOutAnchorBeats: 0,
       },
       right: {
         ...audioClip,
@@ -542,6 +554,9 @@ describe("clip-edit", () => {
         sourceOffsetBeats: 6,
         fadeInBeats: 0,
         fadeOutBeats: 0,
+        fadeInOffsetBeats: 0,
+        fadeOutOffsetBeats: 0,
+        fadeOutAnchorBeats: 0,
       },
     });
   });
@@ -561,16 +576,22 @@ describe("clip-edit", () => {
     expect(split?.left).toMatchObject({
       durationBeats: 4,
       gain: 1.5,
-      fadeInBeats: 4,
-      fadeOutBeats: 0,
+      fadeInBeats: 6,
+      fadeOutBeats: 5,
+      fadeInOffsetBeats: 0,
+      fadeOutOffsetBeats: 0,
+      fadeOutAnchorBeats: 3,
     });
     expect(split?.right).toMatchObject({
       id: "clip-right",
       startBeat: 16,
       durationBeats: 4,
       gain: 1.5,
-      fadeInBeats: 0,
+      fadeInBeats: 2,
       fadeOutBeats: 4,
+      fadeInOffsetBeats: 4,
+      fadeOutOffsetBeats: 1,
+      fadeOutAnchorBeats: 0,
     });
   });
 
@@ -580,11 +601,17 @@ describe("clip-edit", () => {
         durationBeats: 8,
         fadeInBeats: 10,
         fadeOutBeats: 6,
+        fadeInOffsetBeats: 0,
+        fadeOutOffsetBeats: 0,
+        fadeOutAnchorBeats: 0,
       }),
     ).toEqual({
       durationBeats: 8,
-      fadeInBeats: 8,
-      fadeOutBeats: 0,
+      fadeInBeats: 10,
+      fadeOutBeats: 6,
+      fadeInOffsetBeats: 0,
+      fadeOutOffsetBeats: 0,
+      fadeOutAnchorBeats: 0,
     });
 
     expect(
@@ -592,11 +619,17 @@ describe("clip-edit", () => {
         durationBeats: 8,
         fadeInBeats: 2,
         fadeOutBeats: 10,
+        fadeInOffsetBeats: 0,
+        fadeOutOffsetBeats: 0,
+        fadeOutAnchorBeats: 0,
       }),
     ).toEqual({
       durationBeats: 8,
       fadeInBeats: 2,
-      fadeOutBeats: 6,
+      fadeOutBeats: 10,
+      fadeInOffsetBeats: 0,
+      fadeOutOffsetBeats: 0,
+      fadeOutAnchorBeats: 0,
     });
   });
 

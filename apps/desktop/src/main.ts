@@ -17,6 +17,7 @@ import { PlannerNotConfiguredError, planComposerIntent } from "./main/planner";
 import { ProjectService } from "./main/project-service";
 import { composerRequestSchema } from "./renderer/lib/agent/schema";
 import { projectSchema } from "./shared/project-file";
+import { assertImportFileSize } from "./shared/import-limits";
 import { IPC_CHANNELS, type MenuCommand } from "./shared/ipc";
 
 protocol.registerSchemesAsPrivileged([
@@ -48,6 +49,21 @@ function toUint8Array(data: unknown): Uint8Array | null {
     return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
   }
   return null;
+}
+
+function parseImportContext(context: unknown): number {
+  if (
+    typeof context !== "object" ||
+    context === null ||
+    typeof (context as { projectGeneration?: unknown }).projectGeneration !==
+      "number" ||
+    !Number.isInteger(
+      (context as { projectGeneration: number }).projectGeneration,
+    )
+  ) {
+    throw new Error("Invalid import context.");
+  }
+  return (context as { projectGeneration: number }).projectGeneration;
 }
 
 function loadDevelopmentEnvironment(): void {
@@ -263,8 +279,13 @@ function registerIpcHandlers(service: ProjectService): void {
   });
   ipcMain.handle(IPC_CHANNELS.projectStartNew, async (event) => {
     trustedWindow(event);
-    await service.startNew();
+    const result = await service.startNew();
     projectDirty = false;
+    return result;
+  });
+  ipcMain.handle(IPC_CHANNELS.projectGetGeneration, (event) => {
+    trustedWindow(event);
+    return service.getGeneration();
   });
   ipcMain.handle(IPC_CHANNELS.projectAutosave, async (event, input: unknown) => {
     trustedWindow(event);
@@ -289,7 +310,7 @@ function registerIpcHandlers(service: ProjectService): void {
   });
   ipcMain.handle(
     IPC_CHANNELS.importAudioData,
-    (event, name: unknown, data: unknown) => {
+    (event, name: unknown, data: unknown, context: unknown) => {
       trustedWindow(event);
       if (typeof name !== "string" || name.length < 1 || name.length > 240) {
         throw new Error("Invalid audio import request.");
@@ -298,7 +319,20 @@ function registerIpcHandlers(service: ProjectService): void {
       if (!bytes || bytes.byteLength === 0) {
         throw new Error("Invalid audio import request.");
       }
-      return service.importAudioFromBytes(name, bytes);
+      assertImportFileSize(bytes.byteLength, name);
+      const generation = parseImportContext(context);
+      return service.importAudioFromBytes(name, bytes, generation);
+    },
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.deleteStagedAsset,
+    (event, assetPath: unknown, context: unknown) => {
+      trustedWindow(event);
+      if (typeof assetPath !== "string" || assetPath.length < 1) {
+        throw new Error("Invalid staged asset cleanup request.");
+      }
+      const generation = parseImportContext(context);
+      return service.deleteStagedAsset(assetPath, generation);
     },
   );
   ipcMain.handle(
@@ -380,6 +414,7 @@ const createWindow = () => {
          typeof window.composer?.planner?.plan === "function" &&
          typeof window.composer?.files?.importAudio === "function" &&
          typeof window.composer?.files?.importAudioData === "function" &&
+         typeof window.composer?.files?.deleteStagedAsset === "function" &&
          !("ipcRenderer" in window.composer)`,
       )
       .then((secureBoundary: unknown) => {

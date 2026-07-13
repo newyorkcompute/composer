@@ -6,6 +6,7 @@ import {
   projectReducer,
   resolveProject,
 } from "./store";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "./types";
 
 describe("projectReducer", () => {
   it("loads a project with clean history and no preview", () => {
@@ -171,6 +172,7 @@ describe("projectReducer", () => {
       durationBeats: 8,
       assetPath: "blob:test",
       locked: false,
+      ...DEFAULT_AUDIO_CLIP_FIELDS,
     };
     state = projectReducer(state, {
       type: "ADD_AUDIO_CLIP",
@@ -607,6 +609,7 @@ describe("projectReducer", () => {
           durationBeats: 4,
           assetPath: "assets/audio/hook.wav",
           locked: false,
+          ...DEFAULT_AUDIO_CLIP_FIELDS,
         },
       ],
     };

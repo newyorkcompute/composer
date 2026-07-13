@@ -3,6 +3,7 @@ import {
   buildClipEnvelopeAutomation,
   clipEnvelopeGainAtBeat,
   envelopeGainAtEventTime,
+  splitClipEnvelopeAtBeat,
 } from "./clip-envelope";
 
 const SECONDS_PER_BEAT = 0.5;
@@ -54,6 +55,7 @@ describe("buildClipEnvelopeAutomation", () => {
     expect(envelope.initialGain).toBeCloseTo(0);
     expect(envelope.points).toEqual([
       { timeSeconds: 0.5, gain: 1 },
+      { timeSeconds: 3.5, gain: 1 },
       { timeSeconds: 4, gain: 0 },
     ]);
   });
@@ -94,7 +96,7 @@ describe("buildClipEnvelopeAutomation", () => {
     expect(envelope.points).toEqual([]);
   });
 
-  it("includes partial fade-out when the play window ends during fade-out", () => {
+  it("includes fade-out hold before the ramp when offset is zero", () => {
     const envelope = buildClipEnvelopeAutomation(
       { durationBeats: 8, gain: 1, fadeInBeats: 0, fadeOutBeats: 2 },
       6,
@@ -104,6 +106,150 @@ describe("buildClipEnvelopeAutomation", () => {
 
     expect(envelope.initialGain).toBeCloseTo(1);
     expect(envelope.points).toEqual([{ timeSeconds: 1, gain: 0 }]);
+  });
+
+  it("includes fade-out hold earlier when fade-out offset is pre-consumed", () => {
+    const envelope = buildClipEnvelopeAutomation(
+      {
+        durationBeats: 8,
+        gain: 1,
+        fadeInBeats: 0,
+        fadeOutBeats: 4,
+        fadeOutOffsetBeats: 2,
+      },
+      0,
+      8,
+      SECONDS_PER_BEAT,
+    );
+
+    expect(envelope.initialGain).toBeCloseTo(2 / 3);
+    expect(envelope.points).toEqual([{ timeSeconds: 2, gain: 0 }]);
+  });
+});
+
+describe("splitClipEnvelopeAtBeat", () => {
+  const expectSplitPreservesEnvelope = (
+    clip: Parameters<typeof splitClipEnvelopeAtBeat>[0],
+    splitBeat: number,
+  ) => {
+    const split = splitClipEnvelopeAtBeat(clip, splitBeat);
+    expect(split).not.toBeNull();
+    if (!split) return;
+
+    const boundaryGain = clipEnvelopeGainAtBeat(clip, splitBeat);
+    expect(clipEnvelopeGainAtBeat(split.left, splitBeat - 1e-6)).toBeCloseTo(
+      boundaryGain,
+      5,
+    );
+    expect(clipEnvelopeGainAtBeat(split.right, 0)).toBeCloseTo(boundaryGain, 5);
+
+    for (const beat of [0, splitBeat / 2, splitBeat - 1e-6]) {
+      expect(clipEnvelopeGainAtBeat(split.left, beat)).toBeCloseTo(
+        clipEnvelopeGainAtBeat(clip, beat),
+        5,
+      );
+    }
+    const rightDuration = clip.durationBeats - splitBeat;
+    for (const beat of [0, rightDuration / 2, rightDuration - 1e-6]) {
+      expect(clipEnvelopeGainAtBeat(split.right, beat)).toBeCloseTo(
+        clipEnvelopeGainAtBeat(clip, splitBeat + beat),
+        5,
+      );
+    }
+
+    const parentWindow = buildClipEnvelopeAutomation(
+      clip,
+      splitBeat,
+      rightDuration,
+      SECONDS_PER_BEAT,
+    );
+    const childWindow = buildClipEnvelopeAutomation(
+      split.right,
+      0,
+      rightDuration,
+      SECONDS_PER_BEAT,
+    );
+    expect(childWindow.initialGain).toBeCloseTo(parentWindow.initialGain, 5);
+    expect(childWindow.points).toEqual(parentWindow.points);
+  };
+
+  it("preserves the boundary value when splitting within fade-in", () => {
+    const clip = {
+      durationBeats: 8,
+      gain: 1,
+      fadeInBeats: 6,
+      fadeOutBeats: 0,
+    };
+    const split = splitClipEnvelopeAtBeat(clip, 4);
+
+    expect(split?.left).toMatchObject({
+      fadeInBeats: 6,
+      fadeInOffsetBeats: 0,
+    });
+    expect(split?.right).toMatchObject({
+      fadeInBeats: 2,
+      fadeInOffsetBeats: 4,
+    });
+    expect(clipEnvelopeGainAtBeat(clip, 4)).toBeCloseTo(2 / 3);
+    expect(clipEnvelopeGainAtBeat(split!.right, 0)).toBeCloseTo(2 / 3);
+    expectSplitPreservesEnvelope(clip, 4);
+  });
+
+  it("preserves the boundary value when splitting within fade-out", () => {
+    const clip = {
+      durationBeats: 8,
+      gain: 1,
+      fadeInBeats: 0,
+      fadeOutBeats: 4,
+    };
+    const split = splitClipEnvelopeAtBeat(clip, 6);
+
+    expect(split?.right).toMatchObject({
+      fadeOutBeats: 2,
+      fadeOutOffsetBeats: 2,
+      fadeOutAnchorBeats: 0,
+    });
+    expect(clipEnvelopeGainAtBeat(clip, 6)).toBeCloseTo(0.5);
+    expect(clipEnvelopeGainAtBeat(split!.right, 0)).toBeCloseTo(0.5);
+    expectSplitPreservesEnvelope(clip, 6);
+  });
+
+  it("preserves fade-out precedence and boundary value for overlapping fades", () => {
+    const clip = {
+      durationBeats: 8,
+      gain: 1.5,
+      fadeInBeats: 6,
+      fadeOutBeats: 5,
+    };
+    const split = splitClipEnvelopeAtBeat(clip, 4);
+
+    expect(clipEnvelopeGainAtBeat(clip, 4)).toBeCloseTo(1.2);
+    expect(clipEnvelopeGainAtBeat(split!.right, 0)).toBeCloseTo(1.2);
+    expectSplitPreservesEnvelope(clip, 4);
+  });
+
+  it("preserves unity gain and emits no automation for a no-fade split", () => {
+    const clip = {
+      durationBeats: 8,
+      gain: 0.75,
+      fadeInBeats: 0,
+      fadeOutBeats: 0,
+    };
+    const split = splitClipEnvelopeAtBeat(clip, 4);
+
+    expect(clipEnvelopeGainAtBeat(split!.left, 2)).toBe(0.75);
+    expect(clipEnvelopeGainAtBeat(split!.right, 0)).toBe(0.75);
+    expect(buildClipEnvelopeAutomation(split!.right, 0, 4, SECONDS_PER_BEAT)).toEqual({
+      initialGain: 0.75,
+      points: [],
+    });
+    expectSplitPreservesEnvelope(clip, 4);
+  });
+
+  it("returns null for invalid split offsets", () => {
+    const clip = { durationBeats: 8, gain: 1, fadeInBeats: 2, fadeOutBeats: 2 };
+    expect(splitClipEnvelopeAtBeat(clip, 0)).toBeNull();
+    expect(splitClipEnvelopeAtBeat(clip, 8)).toBeNull();
   });
 });
 

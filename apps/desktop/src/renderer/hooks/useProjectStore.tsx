@@ -19,11 +19,13 @@ import {
   type ProjectStore,
   type StoreAction,
 } from "@/lib/project";
+import { resetWaveformCacheForSession } from "@/lib/audio/waveform-cache";
 
 interface ProjectStoreContextValue {
   store: ProjectStore;
   project: ReturnType<typeof resolveProject>;
   dispatch: (action: StoreAction) => void;
+  projectGeneration: number;
   canUndo: boolean;
   canRedo: boolean;
   isDirty: boolean;
@@ -35,8 +37,13 @@ interface ProjectStoreContextValue {
 
 const ProjectStoreContext = createContext<ProjectStoreContextValue | null>(null);
 
+function activateWaveformSession(projectId: string, generation: number): void {
+  resetWaveformCacheForSession(`${generation}:${projectId}`);
+}
+
 export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   const [store, dispatch] = useReducer(projectReducer, undefined, createInitialStore);
+  const [projectGeneration, setProjectGeneration] = useState(1);
   const [savedSnapshot, setSavedSnapshot] = useState(() =>
     JSON.stringify(DEMO_PROJECT),
   );
@@ -75,10 +82,15 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const openLoadedProject = useCallback((project: ProjectStore["committed"]) => {
-    dispatch({ type: "LOAD_PROJECT", project });
-    setSavedSnapshot(JSON.stringify(project));
-  }, []);
+  const openLoadedProject = useCallback(
+    (project: ProjectStore["committed"], generation: number) => {
+      activateWaveformSession(project.id, generation);
+      dispatch({ type: "LOAD_PROJECT", project });
+      setSavedSnapshot(JSON.stringify(project));
+      setProjectGeneration(generation);
+    },
+    [],
+  );
 
   const confirmReplacement = useCallback(async (): Promise<boolean> => {
     if (
@@ -94,7 +106,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     if (!(await confirmReplacement())) return;
     try {
       const result = await window.composer.projects.open();
-      if (result) openLoadedProject(result.project);
+      if (result) openLoadedProject(result.project, result.projectGeneration);
     } catch (error) {
       console.error("Could not open Composer project:", error);
     }
@@ -103,9 +115,11 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   const newProject = useCallback(async () => {
     if (!(await confirmReplacement())) return;
     try {
-      await window.composer.projects.startNew();
+      const result = await window.composer.projects.startNew();
+      activateWaveformSession(DEMO_PROJECT.id, result.projectGeneration);
       dispatch({ type: "LOAD_PROJECT", project: DEMO_PROJECT });
       setSavedSnapshot(JSON.stringify(DEMO_PROJECT));
+      setProjectGeneration(result.projectGeneration);
     } catch (error) {
       console.error("Could not create Composer project:", error);
     }
@@ -130,10 +144,12 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     recoveryChecked.current = true;
     void window.composer.projects
       .loadRecovery()
-      .then((project) => {
-        if (!project) return;
-        dispatch({ type: "LOAD_PROJECT", project });
+      .then((result) => {
+        if (!result) return;
+        activateWaveformSession(result.project.id, result.projectGeneration);
+        dispatch({ type: "LOAD_PROJECT", project: result.project });
         setSavedSnapshot("__recovered_project__");
+        setProjectGeneration(result.projectGeneration);
       })
       .catch(console.error);
   }, []);
@@ -152,7 +168,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       window.composer.app.onProjectOpened((result) => {
-        openLoadedProject(result.project);
+        openLoadedProject(result.project, result.projectGeneration);
       }),
     [openLoadedProject],
   );
@@ -167,11 +183,25 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     [saveProject],
   );
 
+  useEffect(() => {
+    void window.composer.projects
+      .getGeneration()
+      .then((result) => {
+        activateWaveformSession(
+          storeRef.current.committed.id,
+          result.projectGeneration,
+        );
+        setProjectGeneration(result.projectGeneration);
+      })
+      .catch(console.error);
+  }, []);
+
   const value = useMemo<ProjectStoreContextValue>(
     () => ({
       store,
       project: resolveProject(store),
       dispatch,
+      projectGeneration,
       canUndo: store.past.length > 0,
       canRedo: store.future.length > 0,
       isDirty,
@@ -180,7 +210,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       saveProject,
       saveProjectAs,
     }),
-    [isDirty, newProject, openProject, saveProject, saveProjectAs, store],
+    [isDirty, newProject, openProject, projectGeneration, saveProject, saveProjectAs, store],
   );
 
   return (

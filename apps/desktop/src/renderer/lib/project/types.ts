@@ -70,15 +70,46 @@ export interface AudioClip {
   startBeat: Beat;
   durationBeats: Beat;
   assetPath: string;
-  sourceOffsetBeats?: Beat;
-  /** Linear gain 0–2 (1 = unity). Default 1. */
-  gain?: number;
-  /** Fade-in duration in beats. Default 0. */
-  fadeInBeats?: Beat;
-  /** Fade-out duration in beats. Default 0. */
-  fadeOutBeats?: Beat;
+  /** Source window offset within the asset, in beats. */
+  sourceOffsetBeats: Beat;
+  /** Linear gain 0–2 (1 = unity). */
+  gain: number;
+  /** Fade-in ramp beats remaining from this clip's start. */
+  fadeInBeats: Beat;
+  /** Fade-out ramp beats remaining from this clip's fade-out anchor. */
+  fadeOutBeats: Beat;
+  /** Beats already consumed of the fade-in ramp at clip start. */
+  fadeInOffsetBeats: Beat;
+  /** Beats already consumed of the fade-out ramp at clip start. */
+  fadeOutOffsetBeats: Beat;
+  /**
+   * Beat within the clip where the fade-out ramp is measured from.
+   * Zero derives the anchor from duration for ordinary clips; when
+   * fadeOutOffsetBeats is positive, zero is the explicit local start anchor.
+   */
+  fadeOutAnchorBeats: Beat;
   locked: boolean;
 }
+
+/** Defaults for v4 audio clip envelope fields. */
+export const DEFAULT_AUDIO_CLIP_FIELDS = {
+  sourceOffsetBeats: 0,
+  gain: 1,
+  fadeInBeats: 0,
+  fadeOutBeats: 0,
+  fadeInOffsetBeats: 0,
+  fadeOutOffsetBeats: 0,
+  fadeOutAnchorBeats: 0,
+} as const satisfies Pick<
+  AudioClip,
+  | "sourceOffsetBeats"
+  | "gain"
+  | "fadeInBeats"
+  | "fadeOutBeats"
+  | "fadeInOffsetBeats"
+  | "fadeOutOffsetBeats"
+  | "fadeOutAnchorBeats"
+>;
 
 export interface TrackBase {
   id: TrackId;

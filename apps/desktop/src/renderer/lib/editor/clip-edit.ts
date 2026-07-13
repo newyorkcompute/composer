@@ -11,15 +11,12 @@ import {
   type TrackId,
 } from "@/lib/project";
 import { createClipId, createNoteId } from "@/lib/project/helpers";
+import { splitClipEnvelopeAtBeat } from "@/lib/audio/clip-envelope";
 
 export const CLIP_SNAP_BEATS = 0.25;
 export const MIN_CLIP_VISUAL_WIDTH_PX = 24;
 
 export type SnapMode = "bar" | "beat" | "quarter-beat" | "off";
-
-export type AudioClipWithSourceOffset = AudioClip & {
-  sourceOffsetBeats?: Beat;
-};
 
 export interface MiniMidiNoteRect {
   id: string;
@@ -78,10 +75,13 @@ export interface ClipClipboardAudioEntry {
   name: string;
   durationBeats: Beat;
   assetPath: string;
-  sourceOffsetBeats?: Beat;
-  gain?: number;
-  fadeInBeats?: Beat;
-  fadeOutBeats?: Beat;
+  sourceOffsetBeats: Beat;
+  gain: number;
+  fadeInBeats: Beat;
+  fadeOutBeats: Beat;
+  fadeInOffsetBeats: Beat;
+  fadeOutOffsetBeats: Beat;
+  fadeOutAnchorBeats: Beat;
   locked: boolean;
 }
 
@@ -117,8 +117,8 @@ export interface MidiSplitResult {
 }
 
 export interface AudioSplitResult {
-  left: AudioClipWithSourceOffset;
-  right: AudioClipWithSourceOffset;
+  left: AudioClip;
+  right: AudioClip;
 }
 
 const MIN_CLIP_DURATION_BEATS = 0.001;
@@ -171,7 +171,7 @@ export function movePreviewFingerprint(
     ClipId,
     {
       clip: Pick<MidiClip | AudioClip, "startBeat" | "durationBeats"> &
-        Partial<Pick<AudioClip, "sourceOffsetBeats" | "gain" | "fadeInBeats" | "fadeOutBeats">>;
+        Partial<Pick<AudioClip, "sourceOffsetBeats" | "gain" | "fadeInBeats" | "fadeOutBeats" | "fadeInOffsetBeats" | "fadeOutOffsetBeats" | "fadeOutAnchorBeats">>;
     }
   >,
 ): string {
@@ -179,7 +179,7 @@ export function movePreviewFingerprint(
     .sort(([leftId], [rightId]) => leftId.localeCompare(rightId))
     .map(([clipId, entry]) => {
       const clip = entry.clip;
-      return `${clipId}:${clip.startBeat}:${clip.durationBeats}:${clip.sourceOffsetBeats ?? 0}:${clip.gain ?? 1}:${clip.fadeInBeats ?? 0}:${clip.fadeOutBeats ?? 0}`;
+      return `${clipId}:${clip.startBeat}:${clip.durationBeats}:${clip.sourceOffsetBeats}:${clip.gain}:${clip.fadeInBeats}:${clip.fadeOutBeats}:${clip.fadeInOffsetBeats}:${clip.fadeOutOffsetBeats}:${clip.fadeOutAnchorBeats}`;
     })
     .join("|");
 }
@@ -366,7 +366,7 @@ export function normalizeClipsForClipboard(
       };
     }
 
-    const clip = item.clip as AudioClipWithSourceOffset;
+    const clip = item.clip as AudioClip;
     return {
       kind: "audio",
       trackOffset,
@@ -378,6 +378,9 @@ export function normalizeClipsForClipboard(
       gain: clip.gain,
       fadeInBeats: clip.fadeInBeats,
       fadeOutBeats: clip.fadeOutBeats,
+      fadeInOffsetBeats: clip.fadeInOffsetBeats,
+      fadeOutOffsetBeats: clip.fadeOutOffsetBeats,
+      fadeOutAnchorBeats: clip.fadeOutAnchorBeats,
       locked: clip.locked,
     };
   });
@@ -451,20 +454,21 @@ export function buildPasteClipPatches(input: {
       continue;
     }
 
-    const clip: AudioClipWithSourceOffset = {
+    const clip: AudioClip = {
       id: clipId,
       trackId: destinationTrackId,
       name: entry.name,
       startBeat,
       durationBeats: entry.durationBeats,
       assetPath: entry.assetPath,
+      sourceOffsetBeats: entry.sourceOffsetBeats,
+      gain: entry.gain,
+      fadeInBeats: entry.fadeInBeats,
+      fadeOutBeats: entry.fadeOutBeats,
+      fadeInOffsetBeats: entry.fadeInOffsetBeats,
+      fadeOutOffsetBeats: entry.fadeOutOffsetBeats,
+      fadeOutAnchorBeats: entry.fadeOutAnchorBeats,
       locked: entry.locked,
-      ...(entry.sourceOffsetBeats !== undefined
-        ? { sourceOffsetBeats: entry.sourceOffsetBeats }
-        : {}),
-      ...(entry.gain !== undefined ? { gain: entry.gain } : {}),
-      ...(entry.fadeInBeats !== undefined ? { fadeInBeats: entry.fadeInBeats } : {}),
-      ...(entry.fadeOutBeats !== undefined ? { fadeOutBeats: entry.fadeOutBeats } : {}),
     };
     patches.push({ type: "addAudioClip", trackId: destinationTrackId, clip });
   }
@@ -619,15 +623,35 @@ export function buildMidiSplitPatches(
 }
 
 export function clampAudioClipFades<
-  T extends { durationBeats: Beat; fadeInBeats?: Beat; fadeOutBeats?: Beat },
+  T extends {
+    durationBeats: Beat;
+    fadeInBeats: Beat;
+    fadeOutBeats: Beat;
+    fadeInOffsetBeats: Beat;
+    fadeOutOffsetBeats: Beat;
+    fadeOutAnchorBeats: Beat;
+  },
 >(clip: T): T {
-  const fadeIn = Math.max(0, Math.min(clip.fadeInBeats ?? 0, clip.durationBeats));
-  const fadeOut = Math.max(0, Math.min(clip.fadeOutBeats ?? 0, clip.durationBeats - fadeIn));
-  return { ...clip, fadeInBeats: fadeIn, fadeOutBeats: fadeOut };
+  const fadeIn = Math.max(0, clip.fadeInBeats ?? 0);
+  const fadeInOffset = Math.max(0, clip.fadeInOffsetBeats ?? 0);
+  const fadeOut = Math.max(0, clip.fadeOutBeats ?? 0);
+  const fadeOutOffset = Math.max(0, clip.fadeOutOffsetBeats ?? 0);
+  const fadeOutAnchor = Math.max(
+    0,
+    Math.min(clip.fadeOutAnchorBeats ?? 0, clip.durationBeats),
+  );
+  return {
+    ...clip,
+    fadeInBeats: fadeIn,
+    fadeOutBeats: fadeOut,
+    fadeInOffsetBeats: fadeInOffset,
+    fadeOutOffsetBeats: fadeOutOffset,
+    fadeOutAnchorBeats: fadeOutAnchor,
+  };
 }
 
 export function splitAudioClipAtBeat(
-  clip: AudioClipWithSourceOffset,
+  clip: AudioClip,
   splitBeat: Beat,
   createId: () => ClipId = createClipId,
 ): AudioSplitResult | null {
@@ -645,29 +669,38 @@ export function splitAudioClipAtBeat(
     return null;
   }
 
-  const sourceOffset = clip.sourceOffsetBeats ?? 0;
   const splitOffset = splitBeat - clip.startBeat;
+  const envelope = splitClipEnvelopeAtBeat(clip, splitOffset);
+  if (!envelope) return null;
 
   return {
     left: clampAudioClipFades({
       ...clip,
       durationBeats: leftDuration,
-      fadeOutBeats: 0,
+      fadeInBeats: envelope.left.fadeInBeats ?? 0,
+      fadeOutBeats: envelope.left.fadeOutBeats ?? 0,
+      fadeInOffsetBeats: envelope.left.fadeInOffsetBeats ?? 0,
+      fadeOutOffsetBeats: envelope.left.fadeOutOffsetBeats ?? 0,
+      fadeOutAnchorBeats: envelope.left.fadeOutAnchorBeats ?? 0,
     }),
     right: clampAudioClipFades({
       ...clip,
       id: createId(),
       startBeat: splitBeat,
       durationBeats: rightDuration,
-      sourceOffsetBeats: sourceOffset + splitOffset,
-      fadeInBeats: 0,
+      sourceOffsetBeats: clip.sourceOffsetBeats + splitOffset,
+      fadeInBeats: envelope.right.fadeInBeats ?? 0,
+      fadeOutBeats: envelope.right.fadeOutBeats ?? 0,
+      fadeInOffsetBeats: envelope.right.fadeInOffsetBeats ?? 0,
+      fadeOutOffsetBeats: envelope.right.fadeOutOffsetBeats ?? 0,
+      fadeOutAnchorBeats: envelope.right.fadeOutAnchorBeats ?? 0,
     }),
   };
 }
 
 export function buildAudioSplitPatches(
   trackId: TrackId,
-  clip: AudioClipWithSourceOffset,
+  clip: AudioClip,
   splitBeat: Beat,
   createId: () => ClipId = createClipId,
 ): ProjectPatch[] | null {

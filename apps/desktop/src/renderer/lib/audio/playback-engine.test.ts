@@ -12,6 +12,7 @@ import {
   resolveActivePlaybackStartBeat,
 } from "./playback-engine";
 import type { AudioClip, AudioTrack, Track } from "@/lib/project";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 
 const cycle = { startBeat: 16, endBeat: 32 };
 
@@ -234,6 +235,7 @@ describe("audioClipsForPlaybackSegment", () => {
     durationBeats,
     assetPath: `assets/${id}.wav`,
     locked: false,
+    ...DEFAULT_AUDIO_CLIP_FIELDS,
   });
 
   const audioTrack = (clips: AudioClip[]): AudioTrack => ({
@@ -302,6 +304,9 @@ describe("clip envelope with playbackScheduleEvent", () => {
     );
 
     expect(envelope.initialGain).toBe(1);
-    expect(envelope.points).toEqual([{ timeSeconds: 4, gain: 0 }]);
+    expect(envelope.points).toEqual([
+      { timeSeconds: 3, gain: 1 },
+      { timeSeconds: 4, gain: 0 },
+    ]);
   });
 });

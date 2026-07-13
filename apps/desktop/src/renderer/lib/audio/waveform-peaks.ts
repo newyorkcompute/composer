@@ -13,7 +13,7 @@ export type WaveformPeaks = {
   sampleRate: number;
   /** Duration in seconds */
   durationSeconds: number;
-  /** Number of channels merged into mono peaks */
+  /** Number of source channels merged into peaks */
   channelCount: number;
   /**
    * Multi-resolution peak levels. levels[i] has roughly
@@ -25,6 +25,26 @@ export type WaveformPeaks = {
 
 /** Bucket sizes (source samples per peak) from fine to coarse */
 export const PEAK_BUCKET_SIZES = [256, 1024, 4096, 16384, 65536] as const;
+
+/** Peaks processed per cooperative yield slice within a single level. */
+export const PEAK_GENERATION_CHUNK_SIZE = 512;
+
+export type GenerateWaveformPeaksOptions = {
+  yieldEveryPeaks?: number;
+  scheduleYield?: () => Promise<void>;
+  shouldAbort?: () => boolean;
+  onProgress?: (completedLevels: number, totalLevels: number) => void;
+};
+
+function defaultScheduleYield(): Promise<void> {
+  return new Promise((resolve) => {
+    if (typeof requestIdleCallback !== "undefined") {
+      requestIdleCallback(() => resolve());
+    } else {
+      setTimeout(resolve, 0);
+    }
+  });
+}
 
 export function mergeChannelsToMono(channelData: Float32Array[]): Float32Array {
   if (channelData.length === 0) {
@@ -78,19 +98,167 @@ export function generatePeakLevel(mono: Float32Array, samplesPerPeak: number): W
   return { samplesPerPeak, peaks };
 }
 
+/**
+ * Compute min/max peaks across all channels without phase-canceling averaging.
+ * For each source sample index, extrema are taken over every channel's value.
+ */
+export function generatePeakLevelFromChannels(
+  channelData: Float32Array[],
+  samplesPerPeak: number,
+): WaveformPeakLevel {
+  if (channelData.length === 0 || samplesPerPeak <= 0) {
+    return { samplesPerPeak, peaks: new Float32Array(0) };
+  }
+
+  const length = channelData.reduce((max, channel) => Math.max(max, channel.length), 0);
+  if (length === 0) {
+    return { samplesPerPeak, peaks: new Float32Array(0) };
+  }
+
+  const peakCount = Math.ceil(length / samplesPerPeak);
+  const peaks = new Float32Array(peakCount * 2);
+
+  for (let peakIndex = 0; peakIndex < peakCount; peakIndex += 1) {
+    const start = peakIndex * samplesPerPeak;
+    const end = Math.min(start + samplesPerPeak, length);
+
+    let min = Number.POSITIVE_INFINITY;
+    let max = Number.NEGATIVE_INFINITY;
+
+    for (let sampleIndex = start; sampleIndex < end; sampleIndex += 1) {
+      for (let channelIndex = 0; channelIndex < channelData.length; channelIndex += 1) {
+        const sample = channelData[channelIndex]?.[sampleIndex] ?? 0;
+        if (sample < min) min = sample;
+        if (sample > max) max = sample;
+      }
+    }
+
+    if (!Number.isFinite(min) || !Number.isFinite(max)) {
+      min = 0;
+      max = 0;
+    }
+
+    peaks[peakIndex * 2] = min;
+    peaks[peakIndex * 2 + 1] = max;
+  }
+
+  return { samplesPerPeak, peaks };
+}
+
+export async function generatePeakLevelFromChannelsAsync(
+  channelData: Float32Array[],
+  samplesPerPeak: number,
+  options?: GenerateWaveformPeaksOptions,
+): Promise<WaveformPeakLevel> {
+  const yieldEveryPeaks = options?.yieldEveryPeaks ?? PEAK_GENERATION_CHUNK_SIZE;
+  const scheduleYield = options?.scheduleYield ?? defaultScheduleYield;
+  const shouldAbort = options?.shouldAbort ?? (() => false);
+
+  if (channelData.length === 0 || samplesPerPeak <= 0) {
+    return { samplesPerPeak, peaks: new Float32Array(0) };
+  }
+
+  const length = channelData.reduce((max, channel) => Math.max(max, channel.length), 0);
+  if (length === 0) {
+    return { samplesPerPeak, peaks: new Float32Array(0) };
+  }
+
+  const peakCount = Math.ceil(length / samplesPerPeak);
+  const peaks = new Float32Array(peakCount * 2);
+
+  for (let peakIndex = 0; peakIndex < peakCount; peakIndex += 1) {
+    if (shouldAbort()) {
+      throw new Error("Peak generation aborted");
+    }
+
+    const start = peakIndex * samplesPerPeak;
+    const end = Math.min(start + samplesPerPeak, length);
+
+    let min = Number.POSITIVE_INFINITY;
+    let max = Number.NEGATIVE_INFINITY;
+
+    for (let sampleIndex = start; sampleIndex < end; sampleIndex += 1) {
+      for (let channelIndex = 0; channelIndex < channelData.length; channelIndex += 1) {
+        const sample = channelData[channelIndex]?.[sampleIndex] ?? 0;
+        if (sample < min) min = sample;
+        if (sample > max) max = sample;
+      }
+    }
+
+    if (!Number.isFinite(min) || !Number.isFinite(max)) {
+      min = 0;
+      max = 0;
+    }
+
+    peaks[peakIndex * 2] = min;
+    peaks[peakIndex * 2 + 1] = max;
+
+    if (peakIndex > 0 && peakIndex % yieldEveryPeaks === 0) {
+      await scheduleYield();
+      if (shouldAbort()) {
+        throw new Error("Peak generation aborted");
+      }
+    }
+  }
+
+  return { samplesPerPeak, peaks };
+}
+
 export function generateWaveformPeaks(
   channelData: Float32Array[],
   sampleRate: number,
 ): WaveformPeaks {
-  const mono = mergeChannelsToMono(channelData);
   const safeSampleRate = sampleRate > 0 ? sampleRate : 0;
-  const durationSeconds = safeSampleRate > 0 ? mono.length / safeSampleRate : 0;
+  const length = channelData.reduce((max, channel) => Math.max(max, channel.length), 0);
+  const durationSeconds = safeSampleRate > 0 ? length / safeSampleRate : 0;
 
   const levels: WaveformPeakLevel[] = [];
-  if (mono.length > 0) {
+  if (length > 0) {
     for (const samplesPerPeak of PEAK_BUCKET_SIZES) {
-      levels.push(generatePeakLevel(mono, samplesPerPeak));
+      levels.push(generatePeakLevelFromChannels(channelData, samplesPerPeak));
     }
+  }
+
+  return {
+    sampleRate: safeSampleRate,
+    durationSeconds,
+    channelCount: channelData.length,
+    levels,
+  };
+}
+
+export async function generateWaveformPeaksAsync(
+  channelData: Float32Array[],
+  sampleRate: number,
+  options?: GenerateWaveformPeaksOptions,
+): Promise<WaveformPeaks> {
+  const scheduleYield = options?.scheduleYield ?? defaultScheduleYield;
+  const shouldAbort = options?.shouldAbort ?? (() => false);
+  const onProgress = options?.onProgress;
+
+  const safeSampleRate = sampleRate > 0 ? sampleRate : 0;
+  const length = channelData.reduce((max, channel) => Math.max(max, channel.length), 0);
+  const durationSeconds = safeSampleRate > 0 ? length / safeSampleRate : 0;
+
+  const levels: WaveformPeakLevel[] = [];
+  const totalLevels = length > 0 ? PEAK_BUCKET_SIZES.length : 0;
+
+  for (let levelIndex = 0; levelIndex < PEAK_BUCKET_SIZES.length; levelIndex += 1) {
+    if (length === 0) break;
+    if (shouldAbort()) {
+      throw new Error("Peak generation aborted");
+    }
+
+    const samplesPerPeak = PEAK_BUCKET_SIZES[levelIndex]!;
+    levels.push(
+      await generatePeakLevelFromChannelsAsync(channelData, samplesPerPeak, {
+        ...options,
+        scheduleYield,
+        shouldAbort,
+      }),
+    );
+    onProgress?.(levelIndex + 1, totalLevels);
+    await scheduleYield();
   }
 
   return {

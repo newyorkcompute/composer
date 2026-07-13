@@ -29,8 +29,11 @@ import {
   resolvePlaybackStartBeat,
   type CycleBeatRange,
 } from "./playback-cycle";
-import { assetUrl } from "./asset-url";
 import { buildClipEnvelopeAutomation } from "./clip-envelope";
+import {
+  activeAudioClipPaths,
+  PlaybackResourceCache,
+} from "./playback-resources";
 
 export type { TrackMeterDisplay } from "./meter-levels";
 export { isTrackAudible } from "./track-audible";
@@ -100,10 +103,10 @@ export interface PlaybackScheduleEvent {
 }
 
 export function audioSourceOffsetBeats(
-  clipSourceOffset: number | undefined,
+  clipSourceOffset: number,
   timelineOffsetBeats: number,
 ): number {
-  return (clipSourceOffset ?? 0) + timelineOffsetBeats;
+  return clipSourceOffset + timelineOffsetBeats;
 }
 
 export function playbackScheduleEvent(
@@ -192,9 +195,7 @@ class PlaybackEngine {
   private drumSynths = new Map<string, Tone.MembraneSynth>();
   private hatSynths = new Map<string, Tone.NoiseSynth>();
   private polySynths = new Map<string, Tone.PolySynth>();
-  private players = new Map<string, Tone.Player>();
-  private clipGains = new Map<string, Tone.Gain>();
-  private loadingPlayers = new Map<string, Promise<Tone.Player | null>>();
+  private resources = new PlaybackResourceCache();
   private scheduledIds: number[] = [];
   private playRequests = new PlaybackRequestState();
   private segmentState = new SegmentGenerationState();
@@ -357,38 +358,15 @@ class PlaybackEngine {
   }
 
   private getClipGain(clipId: string): Tone.Gain {
-    const existing = this.clipGains.get(clipId);
-    if (existing) return existing;
-
-    const gain = new Tone.Gain(1);
-    this.clipGains.set(clipId, gain);
-    return gain;
+    return this.resources.getClipGain(clipId);
   }
 
   private resetClipGains(): void {
-    const now = Tone.now();
-    for (const clipGain of this.clipGains.values()) {
-      clipGain.gain.cancelScheduledValues(now);
-      clipGain.gain.setValueAtTime(1, now);
-    }
-  }
-
-  private disposeClipGains(): void {
-    for (const clipGain of this.clipGains.values()) {
-      clipGain.dispose();
-    }
-    this.clipGains.clear();
+    this.resources.resetClipGains();
   }
 
   private stopPlayers(): void {
-    for (const player of this.players.values()) {
-      try {
-        player.stop();
-      } catch {
-        // Player may not have started yet.
-      }
-    }
-    this.resetClipGains();
+    this.resources.stopPlayers();
   }
 
   private releaseSynthVoices(): void {
@@ -431,6 +409,9 @@ class PlaybackEngine {
     Tone.getTransport().bpm.value = project.tempo;
     this.endBeat = barsToBeats(project.lengthBars, project.timeSignature);
     const cycleChanged = this.applyNormalizedCycleConfig(this.cycleEnabled, this.cycleRange);
+
+    this.resources.beginSession();
+    this.resources.pruneToActiveClips(activeAudioClipPaths(project.tracks));
 
     const activeTrackIds = new Set(project.tracks.map((track) => track.id));
     for (const trackId of [...this.trackChannels.keys()]) {
@@ -547,8 +528,8 @@ class PlaybackEngine {
   ): void {
     if (!audible || track.kind !== "audio") return;
     const channel = this.getChannel(track);
-    const player = this.players.get(clip.id);
-    if (!player?.loaded) return;
+    const player = this.resources.getLoadedPlayer(clip.id);
+    if (!player) return;
 
     const event = playbackScheduleEvent(
       clip.startBeat,
@@ -725,34 +706,7 @@ class PlaybackEngine {
   }
 
   private async loadPlayer(clip: AudioClip): Promise<Tone.Player | null> {
-    const cached = this.players.get(clip.id);
-    if (cached?.loaded) return cached;
-
-    const inFlight = this.loadingPlayers.get(clip.id);
-    if (inFlight) return inFlight;
-
-    const loadPromise = this.createPlayer(clip);
-    this.loadingPlayers.set(clip.id, loadPromise);
-    try {
-      return await loadPromise;
-    } finally {
-      this.loadingPlayers.delete(clip.id);
-    }
-  }
-
-  private async createPlayer(clip: AudioClip): Promise<Tone.Player | null> {
-    const existing = this.players.get(clip.id);
-    if (existing?.loaded) return existing;
-
-    try {
-      const url = assetUrl(clip.assetPath);
-      const player = new Tone.Player(url);
-      await player.load(url);
-      this.players.set(clip.id, player);
-      return player;
-    } catch {
-      return null;
-    }
+    return this.resources.loadPlayer(clip, this.resources.getSessionGeneration());
   }
 
   async play(project: Project, fromBeat?: number): Promise<void> {
@@ -843,9 +797,7 @@ class PlaybackEngine {
   dispose(): void {
     this.stop();
     for (const trackId of [...this.trackChannels.keys()]) this.disposeTrackResources(trackId);
-    for (const p of this.players.values()) p.dispose();
-    this.players.clear();
-    this.disposeClipGains();
+    this.resources.disposeAll();
   }
 }
 

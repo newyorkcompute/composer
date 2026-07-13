@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import type { Project } from "@/lib/project";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import { resolveBottomEditorKind } from "./bottom-editor-kind";
 
 const PROJECT_WITH_AUDIO: Project = {
@@ -24,6 +25,7 @@ const PROJECT_WITH_AUDIO: Project = {
           durationBeats: 8,
           assetPath: "assets/vocals/hook.wav",
           locked: false,
+          ...DEFAULT_AUDIO_CLIP_FIELDS,
         },
       ],
     },

@@ -24,14 +24,15 @@ async function waitForStatus(
   cache: WaveformCache,
   assetPath: string,
   predicate: (status: WaveformCacheStatus) => boolean,
-  attempts = 20,
+  attempts = 40,
+  options?: { namespace?: string },
 ): Promise<WaveformCacheStatus> {
   for (let i = 0; i < attempts; i += 1) {
-    const status = cache.getStatus(assetPath);
+    const status = cache.getStatus(assetPath, options);
     if (predicate(status)) return status;
     await flushAsync();
   }
-  return cache.getStatus(assetPath);
+  return cache.getStatus(assetPath, options);
 }
 
 function mockFetchForPaths(
@@ -146,6 +147,33 @@ describe("WaveformCache", () => {
     expect(cache.getStatus("assets/audio/c.wav").state).toBe("ready");
   });
 
+  it("notifies subscribers when entries are evicted", async () => {
+    const cache = new WaveformCache({
+      maxEntries: 1,
+      fetchImpl: mockFetchForPaths({
+        "assets/audio/a.wav": { data: new ArrayBuffer(8) },
+        "assets/audio/b.wav": { data: new ArrayBuffer(8) },
+      }),
+      decodeAudioData: mockDecode(),
+      scheduleIdle: (cb) => cb(),
+    });
+
+    const evicted: WaveformCacheStatus["state"][] = [];
+    cache.subscribe((key, status) => {
+      if (key.assetPath === "assets/audio/a.wav") {
+        evicted.push(status.state);
+      }
+    });
+
+    cache.request("assets/audio/a.wav");
+    await waitForStatus(cache, "assets/audio/a.wav", (s) => s.state === "ready");
+
+    cache.request("assets/audio/b.wav");
+    await waitForStatus(cache, "assets/audio/b.wav", (s) => s.state === "ready");
+
+    expect(evicted).toContain("idle");
+  });
+
   it("reports fetch failures and allows retry", async () => {
     let shouldFail = true;
     const fetchImpl = vi.fn(async () => {
@@ -218,8 +246,8 @@ describe("WaveformCache", () => {
     });
 
     const updates: WaveformCacheStatus["state"][] = [];
-    cache.subscribe((assetPath, status) => {
-      if (assetPath === "assets/audio/sub.wav") updates.push(status.state);
+    cache.subscribe((key, status) => {
+      if (key.assetPath === "assets/audio/sub.wav") updates.push(status.state);
     });
 
     cache.request("assets/audio/sub.wav");
@@ -257,5 +285,149 @@ describe("WaveformCache", () => {
       expect(status.canRetry).toBe(true);
     }
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("isolates the same asset path across namespaces", async () => {
+    const fetchImpl = mockFetchForPaths({
+      "assets/audio/shared.wav": { data: new ArrayBuffer(8) },
+    });
+    const decodeA = mockDecode(48_000, 1024);
+    const decodeB = mockDecode(44_100, 2048);
+    let decodeCall = 0;
+    const decodeAudioData = vi.fn(async () => {
+      decodeCall += 1;
+      return decodeCall === 1 ? await decodeA() : await decodeB();
+    });
+
+    const cache = new WaveformCache({
+      fetchImpl,
+      decodeAudioData,
+      scheduleIdle: (cb) => cb(),
+    });
+
+    cache.request("assets/audio/shared.wav", { namespace: "project-a" });
+    await waitForStatus(cache, "assets/audio/shared.wav", (s) => s.state === "ready", 40, {
+      namespace: "project-a",
+    });
+
+    cache.request("assets/audio/shared.wav", { namespace: "project-b" });
+    const statusB = await waitForStatus(
+      cache,
+      "assets/audio/shared.wav",
+      (s) => s.state === "ready",
+      40,
+      { namespace: "project-b" },
+    );
+
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    expect(statusB.state).toBe("ready");
+    if (statusB.state !== "ready") return;
+    expect(statusB.entry.namespace).toBe("project-b");
+  });
+
+  it("clear() bumps generation so stale in-flight loads cannot repopulate", async () => {
+    let resolveDecode: (() => void) | undefined;
+    const decodeGate = new Promise<void>((resolve) => {
+      resolveDecode = resolve;
+    });
+
+    const fetchImpl = mockFetchForPaths({
+      "assets/audio/stale.wav": { data: new ArrayBuffer(8) },
+    });
+    const decodeAudioData = vi.fn(async () => {
+      await decodeGate;
+      return fakeAudioBuffer({
+        length: 1024,
+        sampleRate: 48_000,
+        channels: [new Float32Array(1024)],
+      });
+    });
+
+    const cache = new WaveformCache({
+      fetchImpl,
+      decodeAudioData,
+      scheduleIdle: (cb) => cb(),
+    });
+
+    cache.request("assets/audio/stale.wav");
+    await flushAsync();
+    await flushAsync();
+
+    const generationBefore = cache.getGeneration();
+    cache.clear();
+    expect(cache.getGeneration()).toBe(generationBefore + 1);
+
+    resolveDecode?.();
+    await flushAsync();
+    await flushAsync();
+
+    expect(cache.getStatus("assets/audio/stale.wav").state).toBe("idle");
+    expect(decodeAudioData).toHaveBeenCalledTimes(1);
+  });
+
+  it("setNamespace() clears cache and switches active namespace", async () => {
+    const cache = new WaveformCache({
+      fetchImpl: mockFetchForPaths({ "assets/audio/ns.wav": { data: new ArrayBuffer(8) } }),
+      decodeAudioData: mockDecode(),
+      scheduleIdle: (cb) => cb(),
+    });
+
+    cache.setNamespace("project-a");
+    cache.request("assets/audio/ns.wav");
+    await waitForStatus(cache, "assets/audio/ns.wav", (s) => s.state === "ready");
+    expect(cache.getNamespace()).toBe("project-a");
+    expect(cache.size()).toBe(1);
+
+    cache.setNamespace("project-b");
+    expect(cache.getNamespace()).toBe("project-b");
+    expect(cache.size()).toBe(0);
+    expect(cache.getStatus("assets/audio/ns.wav").state).toBe("idle");
+  });
+
+  it("clear(namespace) only removes entries for that namespace", async () => {
+    const cache = new WaveformCache({
+      fetchImpl: mockFetchForPaths({
+        "assets/audio/a.wav": { data: new ArrayBuffer(8) },
+        "assets/audio/b.wav": { data: new ArrayBuffer(8) },
+      }),
+      decodeAudioData: mockDecode(),
+      scheduleIdle: (cb) => cb(),
+    });
+
+    cache.request("assets/audio/a.wav", { namespace: "project-a" });
+    cache.request("assets/audio/b.wav", { namespace: "project-b" });
+    await waitForStatus(cache, "assets/audio/a.wav", (s) => s.state === "ready", 40, {
+      namespace: "project-a",
+    });
+    await waitForStatus(cache, "assets/audio/b.wav", (s) => s.state === "ready", 40, {
+      namespace: "project-b",
+    });
+
+    cache.clear("project-a");
+
+    expect(cache.getStatus("assets/audio/a.wav", { namespace: "project-a" }).state).toBe("idle");
+    expect(cache.getStatus("assets/audio/b.wav", { namespace: "project-b" }).state).toBe("ready");
+    expect(cache.size("project-a")).toBe(0);
+    expect(cache.size("project-b")).toBe(1);
+  });
+
+  it("clear() notifies subscribers for removed entries", async () => {
+    const cache = new WaveformCache({
+      fetchImpl: mockFetchForPaths({ "assets/audio/clear-me.wav": { data: new ArrayBuffer(8) } }),
+      decodeAudioData: mockDecode(),
+      scheduleIdle: (cb) => cb(),
+    });
+
+    const cleared: WaveformCacheStatus["state"][] = [];
+    cache.subscribe((key, status) => {
+      if (key.assetPath === "assets/audio/clear-me.wav") cleared.push(status.state);
+    });
+
+    cache.request("assets/audio/clear-me.wav");
+    await waitForStatus(cache, "assets/audio/clear-me.wav", (s) => s.state === "ready");
+
+    cache.clear();
+    expect(cleared).toContain("idle");
+    expect(cache.getStatus("assets/audio/clear-me.wav").state).toBe("idle");
   });
 });

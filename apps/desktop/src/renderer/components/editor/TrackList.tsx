@@ -221,6 +221,8 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
             selection: {
               ...project.selection,
               trackIds: [track.id],
+              clipIds: [],
+              noteIds: [],
             },
           })
         }

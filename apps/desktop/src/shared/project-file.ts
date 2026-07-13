@@ -133,19 +133,24 @@ const v3AudioClipSchema = legacyAudioClipSchema.extend({
   sourceOffsetBeats: beatSchema.optional(),
 });
 
-export const audioClipSchema = v3AudioClipSchema
-  .extend({
-    gain: z.number().finite().min(0).max(2).optional(),
-    fadeInBeats: beatSchema.optional(),
-    fadeOutBeats: beatSchema.optional(),
-  })
-  .refine(
-    (clip) =>
-      (clip.fadeInBeats ?? 0) + (clip.fadeOutBeats ?? 0) <= clip.durationBeats,
-    {
-      message: "fade durations must fit within clip duration",
-    },
-  );
+const legacyV4AudioClipSchema = v3AudioClipSchema.safeExtend({
+  gain: z.number().finite().min(0).max(2).optional(),
+  fadeInBeats: beatSchema.optional(),
+  fadeOutBeats: beatSchema.optional(),
+  fadeInOffsetBeats: beatSchema.optional(),
+  fadeOutOffsetBeats: beatSchema.optional(),
+  fadeOutAnchorBeats: beatSchema.optional(),
+});
+
+export const audioClipSchema = legacyV4AudioClipSchema.safeExtend({
+  sourceOffsetBeats: beatSchema,
+  gain: z.number().finite().min(0).max(2),
+  fadeInBeats: beatSchema,
+  fadeOutBeats: beatSchema,
+  fadeInOffsetBeats: beatSchema,
+  fadeOutOffsetBeats: beatSchema,
+  fadeOutAnchorBeats: beatSchema,
+});
 
 const trackBaseSchema = z.object({
   id: idSchema,
@@ -184,6 +189,11 @@ const legacyTrackSchema = z.discriminatedUnion("kind", [
 const v3AudioTrackSchema = trackBaseSchema.extend({
   kind: z.literal("audio"),
   clips: z.array(v3AudioClipSchema).max(1024),
+});
+
+const legacyV4AudioTrackSchema = trackBaseSchema.extend({
+  kind: z.literal("audio"),
+  clips: z.array(legacyV4AudioClipSchema).max(1024),
 });
 
 const v3TrackSchema = z.discriminatedUnion("kind", [
@@ -230,6 +240,21 @@ const v3ProjectSchema = z.object({
   selection: selectionSchema,
 });
 
+const legacyV4ProjectSchema = z.object({
+  id: idSchema,
+  name: nameSchema,
+  tempo: z.number().finite().min(20).max(300),
+  key: z.enum(NOTE_NAMES),
+  scale: z.enum(SCALE_NAMES),
+  timeSignature: timeSignatureSchema,
+  lengthBars: z.number().int().min(1).max(10_000),
+  tracks: z.array(
+    z.discriminatedUnion("kind", [midiTrackSchema, legacyV4AudioTrackSchema]),
+  ).max(256),
+  sections: z.array(sectionSchema).max(256),
+  selection: selectionSchema,
+});
+
 export const projectFileDocumentSchema = z.object({
   formatVersion: z.literal(PROJECT_FILE_FORMAT_VERSION),
   project: projectSchema,
@@ -252,6 +277,38 @@ const legacyV1ProjectFileDocumentSchema = z.object({
 
 type LegacyProject = z.infer<typeof legacyProjectSchema>;
 type V3Project = z.infer<typeof v3ProjectSchema>;
+type LegacyV4Project = z.infer<typeof legacyV4ProjectSchema>;
+
+function canonicalizeAudioClipForV4<
+  T extends {
+    sourceOffsetBeats?: number;
+    gain?: number;
+    fadeInBeats?: number;
+    fadeOutBeats?: number;
+    fadeInOffsetBeats?: number;
+    fadeOutOffsetBeats?: number;
+    fadeOutAnchorBeats?: number;
+  },
+>(clip: T): T & {
+  sourceOffsetBeats: number;
+  gain: number;
+  fadeInBeats: number;
+  fadeOutBeats: number;
+  fadeInOffsetBeats: number;
+  fadeOutOffsetBeats: number;
+  fadeOutAnchorBeats: number;
+} {
+  return {
+    ...clip,
+    sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
+    gain: clip.gain ?? 1,
+    fadeInBeats: clip.fadeInBeats ?? 0,
+    fadeOutBeats: clip.fadeOutBeats ?? 0,
+    fadeInOffsetBeats: clip.fadeInOffsetBeats ?? 0,
+    fadeOutOffsetBeats: clip.fadeOutOffsetBeats ?? 0,
+    fadeOutAnchorBeats: clip.fadeOutAnchorBeats ?? 0,
+  };
+}
 
 function migrateLegacyProjectToV3(project: LegacyProject): V3Project {
   return {
@@ -269,20 +326,14 @@ function migrateLegacyProjectToV3(project: LegacyProject): V3Project {
   };
 }
 
-function migrateProjectToV4(project: V3Project): z.infer<typeof projectSchema> {
+function migrateProjectToV4(project: V3Project | LegacyV4Project): z.infer<typeof projectSchema> {
   return {
     ...project,
     tracks: project.tracks.map((track) => {
       if (track.kind !== "audio") return track;
       return {
         ...track,
-        clips: track.clips.map((clip) => ({
-          ...clip,
-          sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
-          gain: 1,
-          fadeInBeats: 0,
-          fadeOutBeats: 0,
-        })),
+        clips: track.clips.map((clip) => canonicalizeAudioClipForV4(clip)),
       };
     }),
   };
@@ -295,13 +346,7 @@ function canonicalizeProjectForSave(project: Project): Project {
       if (track.kind !== "audio") return track;
       return {
         ...track,
-        clips: track.clips.map((clip) => ({
-          ...clip,
-          sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
-          gain: clip.gain ?? 1,
-          fadeInBeats: clip.fadeInBeats ?? 0,
-          fadeOutBeats: clip.fadeOutBeats ?? 0,
-        })),
+        clips: track.clips.map((clip) => canonicalizeAudioClipForV4(clip)),
       };
     }),
   };
@@ -318,6 +363,19 @@ export function safeParseProjectFile(body: unknown) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
       project: migrateProjectToV4(legacyV3.data.project),
+    });
+  }
+
+  const legacySparseV4 = z
+    .object({
+      formatVersion: z.literal(PROJECT_FILE_FORMAT_VERSION),
+      project: legacyV4ProjectSchema,
+    })
+    .safeParse(body);
+  if (legacySparseV4.success) {
+    return projectFileDocumentSchema.safeParse({
+      formatVersion: PROJECT_FILE_FORMAT_VERSION,
+      project: migrateProjectToV4(legacySparseV4.data.project),
     });
   }
 

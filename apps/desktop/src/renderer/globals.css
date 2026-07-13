@@ -958,8 +958,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-clip-fade-handle {
   position: absolute;
-  z-index: 3;
-  top: 0;
+  z-index: 4;
+  top: 2px;
   width: 10px;
   height: 10px;
   padding: 4px;
@@ -967,20 +967,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   border-radius: 2px;
   background: rgb(255 255 255 / 70%);
   cursor: ew-resize;
+  touch-action: none;
 }
 
 .editor-clip-fade-handle:hover {
   background: var(--base-white);
-}
-
-.editor-clip-fade-in {
-  left: 0;
-  top: 0;
-}
-
-.editor-clip-fade-out {
-  right: 0;
-  top: 0;
 }
 
 .editor-clip-gain-line {
@@ -989,9 +980,13 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   left: 4px;
   right: 4px;
   height: 2px;
+  padding: 4px 0;
+  margin: -4px 0;
   background: rgb(255 255 255 / 55%);
+  background-clip: content-box;
   cursor: ns-resize;
   pointer-events: auto;
+  touch-action: none;
 }
 
 .editor-clip-gain-line:hover {
@@ -1005,6 +1000,19 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   bottom: 0;
   width: 6px;
   cursor: ew-resize;
+  touch-action: none;
+}
+
+.editor-clip-trim-handle:focus-visible,
+.editor-clip-fade-handle:focus-visible,
+.editor-clip-gain-line:focus-visible,
+.editor-clip:focus-visible {
+  outline: 2px solid var(--base-white);
+  outline-offset: 1px;
+}
+
+.editor-clip.is-selected:focus-visible {
+  outline-color: var(--primary);
 }
 
 .editor-clip-trim-handle.trim-start {

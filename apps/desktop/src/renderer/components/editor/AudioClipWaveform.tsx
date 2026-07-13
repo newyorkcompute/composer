@@ -3,10 +3,17 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { waveformCache, type WaveformCacheStatus } from "@/lib/audio/waveform-cache";
 import { getPeaksForDisplay } from "@/lib/audio/waveform-peaks";
+import {
+  computeCanvasLayout,
+  intersectWithViewport,
+  mapVisibleRegionToSource,
+} from "@/lib/audio/waveform-viewport";
 import { DEFAULT_AUDIO_GAIN } from "@/lib/editor/audio-clip-edit";
 
 type AudioClipWaveformProps = {
   assetPath: string;
+  /** Scopes cache keys so project-relative paths cannot collide across sessions. */
+  cacheNamespace?: string;
   sourceOffsetBeats?: number;
   durationBeats: number;
   tempoBpm: number;
@@ -37,14 +44,17 @@ function drawWaveform(
   fadeInBeats: number,
   fadeOutBeats: number,
   durationBeats: number,
-  drawWidth: number,
+  waveformLeft: number,
+  waveformWidth: number,
+  clipWidth: number,
+  visibleLeft: number,
 ): void {
   const centerY = height / 2;
   const halfHeight = (height / 2) * PEAK_FILL_RATIO;
   const peakCount = peaks.length / 2;
 
   ctx.clearRect(0, 0, width, height);
-  if (peakCount === 0 || drawWidth <= 0) return;
+  if (peakCount === 0 || waveformWidth <= 0) return;
 
   let peakAbs = 0;
   for (let peakIndex = 0; peakIndex < peakCount; peakIndex += 1) {
@@ -56,41 +66,46 @@ function drawWaveform(
   const amplitudeScale = Math.max(0, gain) * halfHeight * normalize;
 
   ctx.fillStyle = "rgb(255 255 255 / 88%)";
-  const barWidth = Math.max(1, drawWidth / peakCount);
+  const barWidth = Math.max(1, waveformWidth / peakCount);
+  const waveformRight = waveformLeft + waveformWidth;
 
   for (let peakIndex = 0; peakIndex < peakCount; peakIndex += 1) {
     const min = peaks[peakIndex * 2] ?? 0;
     const max = peaks[peakIndex * 2 + 1] ?? 0;
-    const x = (peakIndex / peakCount) * drawWidth;
+    const x = waveformLeft + (peakIndex / peakCount) * waveformWidth;
     const top = centerY - max * amplitudeScale;
     const bottom = centerY - min * amplitudeScale;
-    ctx.fillRect(x, top, barWidth, Math.max(1.5, bottom - top));
+    const visibleBarWidth = Math.max(0, Math.min(barWidth, waveformRight - x));
+    ctx.fillRect(x, top, visibleBarWidth, Math.max(1.5, bottom - top));
   }
 
-  if (durationBeats <= 0) return;
+  if (durationBeats <= 0 || clipWidth <= 0) return;
 
-  const fadeInWidth = (fadeInBeats / durationBeats) * width;
-  const fadeOutWidth = (fadeOutBeats / durationBeats) * width;
+  const fadeInWidth = (fadeInBeats / durationBeats) * clipWidth;
+  const fadeOutWidth = (fadeOutBeats / durationBeats) * clipWidth;
+  const fadeInStart = -visibleLeft;
+  const fadeOutStart = clipWidth - fadeOutWidth - visibleLeft;
 
-  if (fadeInWidth > 0) {
-    const gradient = ctx.createLinearGradient(0, 0, fadeInWidth, 0);
+  if (fadeInWidth > 0 && fadeInStart < width) {
+    const gradient = ctx.createLinearGradient(fadeInStart, 0, fadeInStart + fadeInWidth, 0);
     gradient.addColorStop(0, "rgb(0 0 0 / 35%)");
     gradient.addColorStop(1, "rgb(0 0 0 / 0%)");
     ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, fadeInWidth, height);
+    ctx.fillRect(Math.max(0, fadeInStart), 0, fadeInWidth, height);
   }
 
-  if (fadeOutWidth > 0) {
-    const gradient = ctx.createLinearGradient(width - fadeOutWidth, 0, width, 0);
+  if (fadeOutWidth > 0 && fadeOutStart < width) {
+    const gradient = ctx.createLinearGradient(fadeOutStart, 0, fadeOutStart + fadeOutWidth, 0);
     gradient.addColorStop(0, "rgb(0 0 0 / 0%)");
     gradient.addColorStop(1, "rgb(0 0 0 / 35%)");
     ctx.fillStyle = gradient;
-    ctx.fillRect(width - fadeOutWidth, 0, fadeOutWidth, height);
+    ctx.fillRect(Math.max(0, fadeOutStart), 0, fadeOutWidth, height);
   }
 }
 
 export const AudioClipWaveform = memo(function AudioClipWaveform({
   assetPath,
+  cacheNamespace,
   sourceOffsetBeats = 0,
   durationBeats,
   tempoBpm,
@@ -102,25 +117,46 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
 }: AudioClipWaveformProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [status, setStatus] = useState<WaveformCacheStatus>(() =>
-    waveformCache.getStatus(assetPath),
-  );
-  const [isVisible, setIsVisible] = useState(true);
+  const isVisibleRef = useRef(false);
+  const [status, setStatus] = useState<WaveformCacheStatus>({ state: "idle" });
+  const [isVisible, setIsVisible] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
 
+  const namespace = cacheNamespace?.trim() || waveformCache.getNamespace();
+  const cacheOptions = { namespace };
+
+  isVisibleRef.current = isVisible;
+
   useEffect(() => {
-    const current = waveformCache.getStatus(assetPath);
-    if (current.state === "error" && current.canRetry) {
-      setStatus(waveformCache.retry(assetPath));
-    } else {
-      setStatus(waveformCache.request(assetPath));
+    if (!isVisible) {
+      setStatus({ state: "idle" });
+      return;
     }
-    return waveformCache.subscribe((path, nextStatus) => {
-      if (path === assetPath) {
-        setStatus(nextStatus);
+
+    const current = waveformCache.getStatus(assetPath, cacheOptions);
+    if (current.state === "error" && current.canRetry) {
+      setStatus(waveformCache.retry(assetPath, cacheOptions));
+    } else if (current.state === "ready") {
+      setStatus(current);
+    } else {
+      setStatus(waveformCache.request(assetPath, cacheOptions));
+    }
+
+    return waveformCache.subscribe((key, nextStatus) => {
+      if (key.namespace !== namespace || key.assetPath !== assetPath) return;
+
+      if (nextStatus.state === "idle") {
+        if (isVisibleRef.current) {
+          setStatus(waveformCache.request(assetPath, cacheOptions));
+        } else {
+          setStatus({ state: "idle" });
+        }
+        return;
       }
+
+      setStatus(nextStatus);
     });
-  }, [assetPath]);
+  }, [assetPath, isVisible, namespace]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -162,48 +198,97 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     const container = containerRef.current;
     if (!canvas || !container || !isVisible || status.state !== "ready") return;
 
-    const rect = container.getBoundingClientRect();
-    const cssWidth = Math.max(size.width, rect.width);
-    const cssHeight = Math.max(size.height, rect.height);
-    if (cssWidth <= 0 || cssHeight <= 0) return;
+    const containerRect = container.getBoundingClientRect();
+    const cssHeight = Math.max(size.height, containerRect.height);
+    if (cssHeight <= 0) return;
 
-    const dpr = window.devicePixelRatio || 1;
-    canvas.width = Math.max(1, Math.floor(cssWidth * dpr));
-    canvas.height = Math.max(1, Math.floor(cssHeight * dpr));
-    canvas.style.width = "100%";
-    canvas.style.height = "100%";
+    const viewport = {
+      left: 0,
+      top: 0,
+      width: window.innerWidth,
+      height: window.innerHeight,
+    };
+    const intersection = intersectWithViewport(
+      {
+        left: containerRect.left,
+        top: containerRect.top,
+        width: Math.max(size.width, containerRect.width),
+        height: cssHeight,
+      },
+      viewport,
+    );
 
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!intersection.isIntersecting || intersection.visibleWidth <= 0) {
+      canvas.width = 0;
+      canvas.height = 0;
+      return;
+    }
 
     const startSec = beatsToSeconds(sourceOffsetBeats, tempoBpm);
     const endSec = beatsToSeconds(sourceOffsetBeats + durationBeats, tempoBpm);
     const windowSeconds = Math.max(0, endSec - startSec);
     const sourceEndSec = Math.min(endSec, status.entry.durationSeconds);
     const audibleSeconds = Math.max(0, sourceEndSec - startSec);
+    const fullCssWidth = Math.max(size.width, containerRect.width);
     const drawWidth =
-      fit === "stretch" || windowSeconds <= 0
-        ? cssWidth
-        : cssWidth * Math.min(1, audibleSeconds / windowSeconds);
+      audibleSeconds <= 0
+        ? 0
+        : fit === "stretch" || windowSeconds <= 0
+        ? fullCssWidth
+        : fullCssWidth * Math.min(1, audibleSeconds / windowSeconds);
+
+    const visibleSource = mapVisibleRegionToSource(
+      intersection.visibleLeft,
+      intersection.visibleWidth,
+      drawWidth,
+      startSec,
+      sourceEndSec,
+    );
+
+    const layout = computeCanvasLayout(
+      intersection.visibleLeft,
+      intersection.visibleWidth,
+      cssHeight,
+      window.devicePixelRatio || 1,
+    );
+
+    if (layout.canvasWidth <= 0 || layout.canvasHeight <= 0) return;
+
+    canvas.width = layout.canvasWidth;
+    canvas.height = layout.canvasHeight;
+    canvas.style.position = "absolute";
+    canvas.style.left = `${layout.cssLeft}px`;
+    canvas.style.width = `${layout.cssWidth}px`;
+    canvas.style.height = "100%";
+    canvas.style.top = "0";
+
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const scaleX = layout.cssWidth > 0 ? layout.canvasWidth / layout.cssWidth : layout.dpr;
+    const scaleY = layout.cssHeight > 0 ? layout.canvasHeight / layout.cssHeight : layout.dpr;
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
 
     const peaks = getPeaksForDisplay(
       status.entry.peaks,
-      Math.max(1, Math.floor(drawWidth)),
-      startSec,
-      Math.max(startSec + 1e-6, sourceEndSec),
+      visibleSource.pixelsWide,
+      visibleSource.sourceStartSeconds,
+      visibleSource.sourceEndSeconds,
     );
 
     drawWaveform(
       ctx,
       peaks,
-      cssWidth,
+      layout.cssWidth,
       cssHeight,
       gain,
       fadeInBeats,
       fadeOutBeats,
       durationBeats,
-      drawWidth,
+      visibleSource.audibleLeft,
+      visibleSource.audibleWidth,
+      fullCssWidth,
+      intersection.visibleLeft,
     );
   }, [
     durationBeats,
@@ -223,7 +308,17 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     redraw();
   }, [redraw]);
 
-  const isLoading = status.state === "idle" || status.state === "loading";
+  useEffect(() => {
+    const onViewportChange = () => redraw();
+    window.addEventListener("scroll", onViewportChange, true);
+    window.addEventListener("resize", onViewportChange);
+    return () => {
+      window.removeEventListener("scroll", onViewportChange, true);
+      window.removeEventListener("resize", onViewportChange);
+    };
+  }, [redraw]);
+
+  const isLoading = isVisible && (status.state === "idle" || status.state === "loading");
   const isError = status.state === "error";
   const classNames = [
     "editor-waveform",
@@ -235,7 +330,12 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     .join(" ");
 
   return (
-    <div ref={containerRef} className={classNames} aria-hidden>
+    <div
+      ref={containerRef}
+      className={classNames}
+      style={{ position: "relative", overflow: "hidden" }}
+      aria-hidden
+    >
       {isError ? (
         <svg
           className="editor-waveform-error"

@@ -8,6 +8,7 @@ import {
   resolveMidiTrackForTool,
 } from "./helpers";
 import { createInitialStore, projectReducer } from "./store";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "./types";
 
 describe("project helpers", () => {
   it("resolves MIDI tracks by tool semantics, not audio selection", () => {
@@ -94,6 +95,7 @@ describe("project helpers", () => {
         durationBeats: 8,
         assetPath: "assets/vocals/preview.wav",
         locked: false,
+        ...DEFAULT_AUDIO_CLIP_FIELDS,
       },
     };
     store = projectReducer(store, {
@@ -154,6 +156,7 @@ describe("project helpers", () => {
           durationBeats: 16,
           assetPath: "assets/vocals/hook.wav",
           locked: false,
+          ...DEFAULT_AUDIO_CLIP_FIELDS,
         },
       ],
     };

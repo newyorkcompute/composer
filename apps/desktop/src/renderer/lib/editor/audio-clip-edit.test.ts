@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { AudioClip } from "@/lib/project";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import {
   audioClipSourceEndBeats,
   audioClipSourceStartBeats,
@@ -27,6 +28,7 @@ const baseClip: AudioClip = {
   durationBeats: 8,
   assetPath: "assets/audio/hook.wav",
   locked: false,
+  ...DEFAULT_AUDIO_CLIP_FIELDS,
 };
 
 describe("audio-clip-edit", () => {

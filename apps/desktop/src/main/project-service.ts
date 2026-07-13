@@ -6,6 +6,7 @@ import {
   readFile,
   rename,
   rm,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import path from "node:path";
@@ -16,6 +17,11 @@ import {
   isAudioFileName,
   isMidiFileName,
 } from "../shared/import-file-types";
+import { assertImportFileSize } from "../shared/import-limits";
+import {
+  assertSupportedAudioBytes,
+  assertSupportedMidiBytes,
+} from "../shared/import-file-signatures";
 import {
   createProjectFile,
   parseProjectFile,
@@ -25,9 +31,15 @@ import type {
   ImportedAudioFile,
   ImportedMidiFile,
   OpenProjectResult,
+  ProjectSessionResult,
   RecentProject,
   SaveProjectResult,
 } from "../shared/ipc";
+import {
+  assertRelativeAssetPath,
+  deleteProjectAsset,
+  writeProjectAsset,
+} from "./project-asset-write";
 
 const PROJECT_FILENAME = "project.composer";
 const ASSETS_DIRECTORY = "assets";
@@ -55,16 +67,7 @@ function projectDirectoryName(name: string): string {
 }
 
 function assertAssetPath(assetPath: string): string {
-  const normalized = assetPath.replaceAll("\\", "/");
-  if (
-    !normalized.startsWith(`${ASSETS_DIRECTORY}/`) ||
-    normalized.includes("..") ||
-    path.posix.isAbsolute(normalized) ||
-    /^[a-z][a-z0-9+.-]*:/i.test(normalized)
-  ) {
-    throw new Error("Audio asset path must stay inside the project assets directory.");
-  }
-  return normalized;
+  return assertRelativeAssetPath(assetPath);
 }
 
 async function exists(filePath: string): Promise<boolean> {
@@ -76,11 +79,28 @@ async function exists(filePath: string): Promise<boolean> {
   }
 }
 
+function assetUrl(relativePath: string): string {
+  return `composer-asset://local/${relativePath
+    .split("/")
+    .map(encodeURIComponent)
+    .join("/")}`;
+}
+
+export class StaleImportError extends Error {
+  constructor(message = "Import was cancelled because the project changed.") {
+    super(message);
+    this.name = "StaleImportError";
+  }
+}
+
 export class ProjectService {
   private currentProjectDirectory: string | null = null;
   private assetRoot: string;
   private readonly recoveryDirectory: string;
   private readonly recentFile: string;
+  private projectGeneration = 1;
+  private operationTail: Promise<void> = Promise.resolve();
+  private readonly stagedAssetRoots = new Map<string, string>();
 
   constructor(private readonly userDataDirectory: string) {
     this.assetRoot = path.join(
@@ -96,6 +116,50 @@ export class ProjectService {
     await mkdir(path.join(this.assetRoot, ASSETS_DIRECTORY), {
       recursive: true,
     });
+  }
+
+  getGeneration(): ProjectSessionResult {
+    return { projectGeneration: this.projectGeneration };
+  }
+
+  private bumpProjectGeneration(): number {
+    this.projectGeneration += 1;
+    return this.projectGeneration;
+  }
+
+  private assertCurrentGeneration(projectGeneration: number): void {
+    if (projectGeneration !== this.projectGeneration) {
+      throw new StaleImportError();
+    }
+  }
+
+  private enqueueOperation<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.operationTail.then(operation, operation);
+    this.operationTail = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
+
+  private stagedAssetKey(
+    projectGeneration: number,
+    assetPath: string,
+  ): string {
+    return `${projectGeneration}:${assetPath}`;
+  }
+
+  private migrateStagedAssets(
+    projectGeneration: number,
+    oldRoot: string,
+    newRoot: string,
+  ): void {
+    const prefix = `${projectGeneration}:`;
+    for (const [key, root] of this.stagedAssetRoots) {
+      if (key.startsWith(prefix) && path.resolve(root) === path.resolve(oldRoot)) {
+        this.stagedAssetRoots.set(key, newRoot);
+      }
+    }
   }
 
   getAssetResponse(requestUrl: string): Promise<Response> | Response {
@@ -123,19 +187,22 @@ export class ProjectService {
     }
   }
 
-  async startNew(): Promise<void> {
-    const previousAssetRoot = this.assetRoot;
-    this.currentProjectDirectory = null;
-    this.assetRoot = path.join(
-      this.userDataDirectory,
-      "working-projects",
-      randomUUID(),
-    );
-    await mkdir(path.join(this.assetRoot, ASSETS_DIRECTORY), {
-      recursive: true,
+  async startNew(): Promise<ProjectSessionResult> {
+    return this.enqueueOperation(async () => {
+      const previousAssetRoot = this.assetRoot;
+      this.currentProjectDirectory = null;
+      this.assetRoot = path.join(
+        this.userDataDirectory,
+        "working-projects",
+        randomUUID(),
+      );
+      await mkdir(path.join(this.assetRoot, ASSETS_DIRECTORY), {
+        recursive: true,
+      });
+      await this.clearRecovery();
+      await this.cleanupWorkingRoot(previousAssetRoot);
+      return { projectGeneration: this.bumpProjectGeneration() };
     });
-    await this.clearRecovery();
-    await this.cleanupWorkingRoot(previousAssetRoot);
   }
 
   async open(parent: BrowserWindow): Promise<OpenProjectResult | null> {
@@ -152,26 +219,32 @@ export class ProjectService {
   }
 
   async openPath(filePath: string): Promise<OpenProjectResult> {
-    const previousAssetRoot = this.assetRoot;
     const document = parseProjectFile(
       JSON.parse(await readFile(filePath, "utf8")) as unknown,
     );
-    this.currentProjectDirectory = path.dirname(filePath);
-    this.assetRoot = this.currentProjectDirectory;
-    await this.addRecent(document.project.name, filePath);
-    await this.clearRecovery();
-    await this.cleanupWorkingRoot(previousAssetRoot);
-    return { project: document.project };
+    return this.enqueueOperation(async () => {
+      const previousAssetRoot = this.assetRoot;
+      this.currentProjectDirectory = path.dirname(filePath);
+      this.assetRoot = this.currentProjectDirectory;
+      await this.addRecent(document.project.name, filePath);
+      await this.clearRecovery();
+      await this.cleanupWorkingRoot(previousAssetRoot);
+      return {
+        project: document.project,
+        projectGeneration: this.bumpProjectGeneration(),
+      };
+    });
   }
 
   async save(
     parent: BrowserWindow,
     project: Project,
   ): Promise<SaveProjectResult | null> {
-    if (!this.currentProjectDirectory) {
+    const directory = this.currentProjectDirectory;
+    if (!directory) {
       return this.saveAs(parent, project);
     }
-    return this.writeProject(this.currentProjectDirectory, project);
+    return this.enqueueOperation(() => this.writeProject(directory, project));
   }
 
   async saveAs(
@@ -185,27 +258,36 @@ export class ProjectService {
     });
     if (result.canceled || !result.filePath) return null;
 
-    const targetDirectory = result.filePath;
-    const oldAssetRoot = this.assetRoot;
-    await mkdir(targetDirectory, { recursive: true });
-    await this.copyAssets(oldAssetRoot, targetDirectory);
-    this.currentProjectDirectory = targetDirectory;
-    this.assetRoot = targetDirectory;
-    const saved = await this.writeProject(targetDirectory, project);
-    await this.cleanupWorkingRoot(oldAssetRoot);
-    return saved;
+    return this.enqueueOperation(async () => {
+      const targetDirectory = result.filePath!;
+      const oldAssetRoot = this.assetRoot;
+      await mkdir(targetDirectory, { recursive: true });
+      await this.copyAssets(oldAssetRoot, targetDirectory);
+      this.currentProjectDirectory = targetDirectory;
+      this.assetRoot = targetDirectory;
+      this.migrateStagedAssets(
+        this.projectGeneration,
+        oldAssetRoot,
+        targetDirectory,
+      );
+      const saved = await this.writeProject(targetDirectory, project);
+      await this.cleanupWorkingRoot(oldAssetRoot);
+      return saved;
+    });
   }
 
   async autosave(project: Project): Promise<void> {
-    await mkdir(this.recoveryDirectory, { recursive: true });
-    await this.copyAssets(this.assetRoot, this.recoveryDirectory);
-    await this.atomicWrite(
-      path.join(this.recoveryDirectory, PROJECT_FILENAME),
-      JSON.stringify(createProjectFile(project), null, 2),
-    );
+    await this.enqueueOperation(async () => {
+      await mkdir(this.recoveryDirectory, { recursive: true });
+      await this.copyAssets(this.assetRoot, this.recoveryDirectory);
+      await this.atomicWrite(
+        path.join(this.recoveryDirectory, PROJECT_FILENAME),
+        JSON.stringify(createProjectFile(project), null, 2),
+      );
+    });
   }
 
-  async loadRecovery(parent: BrowserWindow): Promise<Project | null> {
+  async loadRecovery(parent: BrowserWindow): Promise<OpenProjectResult | null> {
     const recoveryFile = path.join(
       this.recoveryDirectory,
       PROJECT_FILENAME,
@@ -229,9 +311,14 @@ export class ProjectService {
     const document = parseProjectFile(
       JSON.parse(await readFile(recoveryFile, "utf8")) as unknown,
     );
-    this.currentProjectDirectory = null;
-    this.assetRoot = this.recoveryDirectory;
-    return document.project;
+    return this.enqueueOperation(async () => {
+      this.currentProjectDirectory = null;
+      this.assetRoot = this.recoveryDirectory;
+      return {
+        project: document.project,
+        projectGeneration: this.bumpProjectGeneration(),
+      };
+    });
   }
 
   async confirmDiscard(parent: BrowserWindow): Promise<boolean> {
@@ -270,9 +357,17 @@ export class ProjectService {
         "Unsupported file type. Expected a MIDI file (.mid or .midi).",
       );
     }
+    const fileStat = await stat(filePath);
+    if (!fileStat.isFile()) {
+      throw new Error("MIDI import path is not a regular file.");
+    }
+    assertImportFileSize(fileStat.size, path.basename(filePath));
+    const data = new Uint8Array(await readFile(filePath));
+    assertImportFileSize(data.byteLength, path.basename(filePath));
+    assertSupportedMidiBytes(data, path.basename(filePath));
     return {
       name: path.basename(filePath),
-      data: new Uint8Array(await readFile(filePath)),
+      data,
     };
   }
 
@@ -282,18 +377,21 @@ export class ProjectService {
         "Unsupported file type. Expected an audio file (wav, aif, aiff, mp3, m4a, flac, ogg).",
       );
     }
-    if (!(await exists(filePath))) {
-      throw new Error(`Audio file not found: ${path.basename(filePath)}`);
-    }
-
     const originalName = path.basename(filePath);
+    const projectGeneration = this.projectGeneration;
+    const fileStat = await stat(filePath);
+    if (!fileStat.isFile()) {
+      throw new Error("Audio import path is not a regular file.");
+    }
+    assertImportFileSize(fileStat.size, originalName);
     const data = new Uint8Array(await readFile(filePath));
-    return this.importAudioFromBytes(originalName, data);
+    return this.importAudioFromBytes(originalName, data, projectGeneration);
   }
 
   async importAudioFromBytes(
     originalName: string,
     data: Uint8Array,
+    projectGeneration: number,
   ): Promise<ImportedAudioFile> {
     if (!isAudioFileName(originalName)) {
       throw new Error(
@@ -303,20 +401,39 @@ export class ProjectService {
     if (!(data instanceof Uint8Array) || data.byteLength === 0) {
       throw new Error("Audio file data is empty or invalid.");
     }
+    assertImportFileSize(data.byteLength, originalName);
+    assertSupportedAudioBytes(data, originalName);
 
     const filename = safeFilename(path.basename(originalName));
     const relativePath = `${ASSETS_DIRECTORY}/${filename}`;
-    const targetPath = path.join(this.assetRoot, relativePath);
-    await mkdir(path.dirname(targetPath), { recursive: true });
-    await writeFile(targetPath, data);
-    return {
-      name: path.basename(originalName),
-      assetPath: relativePath,
-      url: `composer-asset://local/${relativePath
-        .split("/")
-        .map(encodeURIComponent)
-        .join("/")}`,
-    };
+    return this.enqueueOperation(async () => {
+      this.assertCurrentGeneration(projectGeneration);
+      const originatingRoot = this.assetRoot;
+      await writeProjectAsset(originatingRoot, relativePath, data);
+      this.stagedAssetRoots.set(
+        this.stagedAssetKey(projectGeneration, relativePath),
+        originatingRoot,
+      );
+      return {
+        name: path.basename(originalName),
+        assetPath: relativePath,
+        url: assetUrl(relativePath),
+      };
+    });
+  }
+
+  async deleteStagedAsset(
+    assetPath: string,
+    projectGeneration: number,
+  ): Promise<void> {
+    const normalized = assertRelativeAssetPath(assetPath);
+    await this.enqueueOperation(async () => {
+      const key = this.stagedAssetKey(projectGeneration, normalized);
+      const originatingRoot = this.stagedAssetRoots.get(key);
+      if (!originatingRoot) return;
+      await deleteProjectAsset(originatingRoot, normalized);
+      this.stagedAssetRoots.delete(key);
+    });
   }
 
   async importMidi(parent: BrowserWindow): Promise<ImportedMidiFile | null> {

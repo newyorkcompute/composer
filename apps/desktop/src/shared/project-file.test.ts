@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import type { Project } from "@/lib/project/types";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import {
   createProjectFileDocument,
   safeParseProjectFile,
@@ -28,6 +29,7 @@ const DEMO_WITH_AUDIO: Project = {
           durationBeats: 16,
           assetPath: "assets/vocals/hook.wav",
           locked: false,
+          ...DEFAULT_AUDIO_CLIP_FIELDS,
         },
       ],
     },
@@ -47,12 +49,18 @@ function expectMigratedAudioClipDefaults(
     gain?: number;
     fadeInBeats?: number;
     fadeOutBeats?: number;
+    fadeInOffsetBeats?: number;
+    fadeOutOffsetBeats?: number;
+    fadeOutAnchorBeats?: number;
   },
 ) {
   expect(clip.sourceOffsetBeats).toBe(0);
   expect(clip.gain).toBe(1);
   expect(clip.fadeInBeats).toBe(0);
   expect(clip.fadeOutBeats).toBe(0);
+  expect(clip.fadeInOffsetBeats).toBe(0);
+  expect(clip.fadeOutOffsetBeats).toBe(0);
+  expect(clip.fadeOutAnchorBeats).toBe(0);
 }
 
 describe("project file document schema", () => {
@@ -157,6 +165,8 @@ describe("project file document schema", () => {
       expect(audioTrack.clips[0].gain).toBe(1);
       expect(audioTrack.clips[0].fadeInBeats).toBe(0);
       expect(audioTrack.clips[0].fadeOutBeats).toBe(0);
+      expect(audioTrack.clips[0].fadeInOffsetBeats).toBe(0);
+      expect(audioTrack.clips[0].fadeOutOffsetBeats).toBe(0);
     }
     expect(safeParseProjectFile(document).success).toBe(true);
   });
@@ -182,6 +192,9 @@ describe("project file document schema", () => {
               gain: 1.5,
               fadeInBeats: 2,
               fadeOutBeats: 4,
+              fadeInOffsetBeats: 0,
+              fadeOutOffsetBeats: 0,
+              fadeOutAnchorBeats: 0,
               locked: false,
             },
           ],
@@ -440,8 +453,7 @@ describe("project file document schema", () => {
                   startBeat: 32,
                   durationBeats: 8,
                   assetPath: "assets/vocals/hook.wav",
-                  fadeInBeats: 6,
-                  fadeOutBeats: 4,
+                  fadeInOffsetBeats: -1,
                   locked: false,
                 },
               ],

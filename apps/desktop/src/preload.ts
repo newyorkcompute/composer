@@ -18,6 +18,7 @@ const api: ComposerDesktopApi = {
     saveAs: (project) =>
       ipcRenderer.invoke(IPC_CHANNELS.projectSaveAs, project),
     startNew: () => ipcRenderer.invoke(IPC_CHANNELS.projectStartNew),
+    getGeneration: () => ipcRenderer.invoke(IPC_CHANNELS.projectGetGeneration),
     autosave: (project) =>
       ipcRenderer.invoke(IPC_CHANNELS.projectAutosave, project),
     loadRecovery: () => ipcRenderer.invoke(IPC_CHANNELS.projectRecovery),
@@ -29,8 +30,10 @@ const api: ComposerDesktopApi = {
   files: {
     importMidi: () => ipcRenderer.invoke(IPC_CHANNELS.importMidi),
     importAudio: () => ipcRenderer.invoke(IPC_CHANNELS.importAudio),
-    importAudioData: (name, data) =>
-      ipcRenderer.invoke(IPC_CHANNELS.importAudioData, name, data),
+    importAudioData: (name, data, context) =>
+      ipcRenderer.invoke(IPC_CHANNELS.importAudioData, name, data, context),
+    deleteStagedAsset: (assetPath, context) =>
+      ipcRenderer.invoke(IPC_CHANNELS.deleteStagedAsset, assetPath, context),
     exportMidi: (suggestedName, data) =>
       ipcRenderer.invoke(IPC_CHANNELS.exportMidi, suggestedName, data),
   },

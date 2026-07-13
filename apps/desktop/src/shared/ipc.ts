@@ -17,7 +17,9 @@ export const IPC_CHANNELS = {
   importMidi: "file:import-midi",
   importAudio: "file:import-audio",
   importAudioData: "file:import-audio-data",
+  deleteStagedAsset: "file:delete-staged-asset",
   exportMidi: "file:export-midi",
+  projectGetGeneration: "project:get-generation",
   menuCommand: "menu:command",
   projectOpened: "menu:project-opened",
   requestSaveBeforeClose: "app:request-save-before-close",
@@ -32,8 +34,16 @@ export interface RecentProject {
   openedAt: string;
 }
 
-export interface OpenProjectResult {
+export interface ProjectSessionResult {
+  projectGeneration: number;
+}
+
+export interface OpenProjectResult extends ProjectSessionResult {
   project: Project;
+}
+
+export interface ImportContext {
+  projectGeneration: number;
 }
 
 export interface SaveProjectResult {
@@ -60,9 +70,10 @@ export interface ComposerDesktopApi {
     open(): Promise<OpenProjectResult | null>;
     save(project: Project): Promise<SaveProjectResult | null>;
     saveAs(project: Project): Promise<SaveProjectResult | null>;
-    startNew(): Promise<void>;
+    startNew(): Promise<ProjectSessionResult>;
+    getGeneration(): Promise<ProjectSessionResult>;
     autosave(project: Project): Promise<void>;
-    loadRecovery(): Promise<Project | null>;
+    loadRecovery(): Promise<OpenProjectResult | null>;
     setDirty(dirty: boolean): Promise<void>;
     confirmDiscard(): Promise<boolean>;
   };
@@ -70,7 +81,13 @@ export interface ComposerDesktopApi {
     importMidi(): Promise<ImportedMidiFile | null>;
     importAudio(): Promise<ImportedAudioFile | null>;
     /** Import a dropped audio file by writing its bytes into project assets. */
-    importAudioData(name: string, data: Uint8Array): Promise<ImportedAudioFile>;
+    importAudioData(
+      name: string,
+      data: Uint8Array,
+      context: ImportContext,
+    ): Promise<ImportedAudioFile>;
+    /** Remove a staged asset when renderer-side import validation fails. */
+    deleteStagedAsset(assetPath: string, context: ImportContext): Promise<void>;
     exportMidi(suggestedName: string, data: Uint8Array): Promise<boolean>;
   };
   app: {

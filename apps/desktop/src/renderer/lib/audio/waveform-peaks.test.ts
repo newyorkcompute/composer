@@ -1,8 +1,11 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   PEAK_BUCKET_SIZES,
+  PEAK_GENERATION_CHUNK_SIZE,
   generatePeakLevel,
+  generatePeakLevelFromChannels,
   generateWaveformPeaks,
+  generateWaveformPeaksAsync,
   getPeaksForDisplay,
   mergeChannelsToMono,
   selectPeakLevel,
@@ -37,6 +40,23 @@ describe("mergeChannelsToMono", () => {
   it("returns empty mono for empty channel lists", () => {
     expect(mergeChannelsToMono([]).length).toBe(0);
     expect(mergeChannelsToMono([new Float32Array(0)]).length).toBe(0);
+  });
+});
+
+describe("generatePeakLevelFromChannels", () => {
+  it("preserves extrema for out-of-phase stereo instead of averaging to silence", () => {
+    const left = new Float32Array([1, 0.5, -0.25]);
+    const right = new Float32Array([-1, -0.5, 0.25]);
+    const level = generatePeakLevelFromChannels([left, right], 1);
+
+    expect(level.peaks).toEqual(new Float32Array([-1, 1, -0.5, 0.5, -0.25, 0.25]));
+  });
+
+  it("matches mono peak generation for a single channel", () => {
+    const mono = ramp(512);
+    const fromChannels = generatePeakLevelFromChannels([mono], 256);
+    const fromMono = generatePeakLevel(mono, 256);
+    expect(Array.from(fromChannels.peaks)).toEqual(Array.from(fromMono.peaks));
   });
 });
 
@@ -110,6 +130,53 @@ describe("generateWaveformPeaks", () => {
     expect(peaks.levels).toEqual([]);
     expect(peaks.durationSeconds).toBe(0);
     expect(peaks.channelCount).toBe(0);
+  });
+
+  it("uses channel extrema for stereo peaks", () => {
+    const left = new Float32Array(256).fill(1);
+    const right = new Float32Array(256).fill(-1);
+    const peaks = generateWaveformPeaks([left, right], SAMPLE_RATE);
+    const finest = peaks.levels[0]!;
+    expect(finest.peaks[0]).toBe(-1);
+    expect(finest.peaks[1]).toBe(1);
+  });
+});
+
+describe("generateWaveformPeaksAsync", () => {
+  it("yields cooperatively between chunks", async () => {
+    const channel = ramp(PEAK_GENERATION_CHUNK_SIZE * 4);
+    const yields: number[] = [];
+    let progressCalls = 0;
+
+    await generateWaveformPeaksAsync([channel], SAMPLE_RATE, {
+      yieldEveryPeaks: 2,
+      scheduleYield: async () => {
+        yields.push(yields.length);
+      },
+      onProgress: () => {
+        progressCalls += 1;
+      },
+    });
+
+    expect(yields.length).toBeGreaterThan(0);
+    expect(progressCalls).toBe(PEAK_BUCKET_SIZES.length);
+  });
+
+  it("aborts when shouldAbort returns true", async () => {
+    const channel = ramp(4096);
+    const shouldAbort = vi
+      .fn()
+      .mockReturnValueOnce(false)
+      .mockReturnValueOnce(false)
+      .mockReturnValue(true);
+
+    await expect(
+      generateWaveformPeaksAsync([channel], SAMPLE_RATE, {
+        yieldEveryPeaks: 1,
+        scheduleYield: async () => undefined,
+        shouldAbort,
+      }),
+    ).rejects.toThrow("Peak generation aborted");
   });
 });
 
