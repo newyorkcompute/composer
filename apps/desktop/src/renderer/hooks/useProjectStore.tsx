@@ -20,6 +20,7 @@ import {
   type ProjectStore,
   type StoreAction,
 } from "@/lib/project";
+import "@/lib/audio/asset-byte-cache";
 import { resetWaveformCacheForSession } from "@/lib/audio/waveform-cache";
 
 interface ProjectStoreContextValue {

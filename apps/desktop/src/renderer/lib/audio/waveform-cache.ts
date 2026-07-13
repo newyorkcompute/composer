@@ -1,6 +1,13 @@
-import { assetByteCache } from "./asset-byte-cache";
 import { generateWaveformPeaksWithWorker } from "./waveform-peaks-worker-client";
 import { type GenerateWaveformPeaksOptions, type WaveformPeaks } from "./waveform-peaks";
+import { assetUrl } from "./asset-url";
+import {
+  getSharedByteCache,
+  type WaveformAssetByteCache,
+} from "./waveform-byte-cache-bridge";
+
+export type { WaveformAssetByteCache };
+export { bindWaveformAssetByteCache } from "./waveform-byte-cache-bridge";
 
 export type GenerateWaveformPeaksFn = (
   channelData: Float32Array[],
@@ -119,7 +126,7 @@ export class WaveformCache {
     const nextNamespace = normalizeNamespace(namespace);
     const shouldClear = options?.clear ?? true;
     this.activeNamespace = nextNamespace;
-    assetByteCache.setNamespace(nextNamespace, { clear: false });
+    getSharedByteCache()?.setNamespace(nextNamespace, { clear: false });
     if (shouldClear) {
       this.clear();
     }
@@ -184,7 +191,7 @@ export class WaveformCache {
    */
   clear(namespace?: string): void {
     this.generation += 1;
-    assetByteCache.clear(namespace);
+    getSharedByteCache()?.clear(namespace);
 
     if (namespace === undefined) {
       const evictedIds = [...this.lruOrder];
@@ -232,11 +239,16 @@ export class WaveformCache {
     const isStale = () => loadGeneration !== this.generation;
 
     try {
-      const arrayBuffer = await assetByteCache.fetchBytes(
-        namespace,
-        assetPath,
-        this.fetchImpl,
-      );
+      const byteCache = getSharedByteCache();
+      const arrayBuffer = byteCache
+        ? await byteCache.fetchBytes(namespace, assetPath, this.fetchImpl)
+        : await (async () => {
+            const response = await this.fetchImpl(assetUrl(assetPath));
+            if (!response.ok) {
+              throw new Error(`Failed to fetch asset: ${response.status}`);
+            }
+            return response.arrayBuffer();
+          })();
       if (isStale()) return;
 
       const audioBuffer = await this.decodeAudioData(arrayBuffer);
@@ -337,6 +349,8 @@ export const waveformCache = new WaveformCache();
  * project-relative asset paths cannot satisfy requests in a new context.
  */
 export function resetWaveformCacheForSession(namespace: string): void {
+  const byteCache = getSharedByteCache();
+  byteCache?.setNamespace(namespace, { clear: true });
   waveformCache.setNamespace(namespace, { clear: true });
 }
 
@@ -344,5 +358,6 @@ export function resetWaveformCacheForSession(namespace: string): void {
  * Integration hook: invalidate all cached waveforms (e.g. on project unload).
  */
 export function clearWaveformCache(namespace?: string): void {
+  getSharedByteCache()?.clear(namespace);
   waveformCache.clear(namespace);
 }

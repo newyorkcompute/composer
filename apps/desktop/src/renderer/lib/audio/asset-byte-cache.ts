@@ -1,4 +1,5 @@
 import { assetUrl } from "./asset-url";
+import { bindWaveformAssetByteCache } from "./waveform-byte-cache-bridge";
 
 const DEFAULT_NAMESPACE = "default";
 
@@ -183,3 +184,4 @@ export class AssetByteCache {
 }
 
 export const assetByteCache = new AssetByteCache();
+bindWaveformAssetByteCache(assetByteCache);
