@@ -102,6 +102,155 @@ export function generatePeakLevel(mono: Float32Array, samplesPerPeak: number): W
  * Compute min/max peaks across all channels without phase-canceling averaging.
  * For each source sample index, extrema are taken over every channel's value.
  */
+/**
+ * Build a coarser peak level by merging groups of adjacent fine peaks.
+ * Each coarse bucket spans `coarseSamplesPerPeak / fine.samplesPerPeak` fine peaks.
+ */
+export function downsamplePeakLevel(
+  fine: WaveformPeakLevel,
+  coarseSamplesPerPeak: number,
+): WaveformPeakLevel {
+  if (fine.peaks.length === 0 || coarseSamplesPerPeak <= 0) {
+    return { samplesPerPeak: coarseSamplesPerPeak, peaks: new Float32Array(0) };
+  }
+
+  if (coarseSamplesPerPeak <= fine.samplesPerPeak) {
+    return { samplesPerPeak: coarseSamplesPerPeak, peaks: fine.peaks.slice() };
+  }
+
+  const ratio = coarseSamplesPerPeak / fine.samplesPerPeak;
+  if (!Number.isInteger(ratio) || ratio < 1) {
+    throw new Error(
+      `coarseSamplesPerPeak (${coarseSamplesPerPeak}) must be an integer multiple of fine.samplesPerPeak (${fine.samplesPerPeak})`,
+    );
+  }
+
+  const finePeakCount = fine.peaks.length / 2;
+  const coarsePeakCount = Math.ceil(finePeakCount / ratio);
+  const peaks = new Float32Array(coarsePeakCount * 2);
+
+  for (let coarseIndex = 0; coarseIndex < coarsePeakCount; coarseIndex += 1) {
+    const startFine = coarseIndex * ratio;
+    const endFine = Math.min(startFine + ratio, finePeakCount);
+
+    let min = fine.peaks[startFine * 2] ?? 0;
+    let max = fine.peaks[startFine * 2 + 1] ?? 0;
+
+    for (let fineIndex = startFine + 1; fineIndex < endFine; fineIndex += 1) {
+      const fineMin = fine.peaks[fineIndex * 2] ?? 0;
+      const fineMax = fine.peaks[fineIndex * 2 + 1] ?? 0;
+      if (fineMin < min) min = fineMin;
+      if (fineMax > max) max = fineMax;
+    }
+
+    peaks[coarseIndex * 2] = min;
+    peaks[coarseIndex * 2 + 1] = max;
+  }
+
+  return { samplesPerPeak: coarseSamplesPerPeak, peaks };
+}
+
+export async function downsamplePeakLevelAsync(
+  fine: WaveformPeakLevel,
+  coarseSamplesPerPeak: number,
+  options?: GenerateWaveformPeaksOptions,
+): Promise<WaveformPeakLevel> {
+  const yieldEveryPeaks = options?.yieldEveryPeaks ?? PEAK_GENERATION_CHUNK_SIZE;
+  const scheduleYield = options?.scheduleYield ?? defaultScheduleYield;
+  const shouldAbort = options?.shouldAbort ?? (() => false);
+
+  if (fine.peaks.length === 0 || coarseSamplesPerPeak <= 0) {
+    return { samplesPerPeak: coarseSamplesPerPeak, peaks: new Float32Array(0) };
+  }
+
+  if (coarseSamplesPerPeak <= fine.samplesPerPeak) {
+    return { samplesPerPeak: coarseSamplesPerPeak, peaks: fine.peaks.slice() };
+  }
+
+  const ratio = coarseSamplesPerPeak / fine.samplesPerPeak;
+  if (!Number.isInteger(ratio) || ratio < 1) {
+    throw new Error(
+      `coarseSamplesPerPeak (${coarseSamplesPerPeak}) must be an integer multiple of fine.samplesPerPeak (${fine.samplesPerPeak})`,
+    );
+  }
+
+  const finePeakCount = fine.peaks.length / 2;
+  const coarsePeakCount = Math.ceil(finePeakCount / ratio);
+  const peaks = new Float32Array(coarsePeakCount * 2);
+
+  for (let coarseIndex = 0; coarseIndex < coarsePeakCount; coarseIndex += 1) {
+    if (shouldAbort()) {
+      throw new Error("Peak generation aborted");
+    }
+
+    const startFine = coarseIndex * ratio;
+    const endFine = Math.min(startFine + ratio, finePeakCount);
+
+    let min = fine.peaks[startFine * 2] ?? 0;
+    let max = fine.peaks[startFine * 2 + 1] ?? 0;
+
+    for (let fineIndex = startFine + 1; fineIndex < endFine; fineIndex += 1) {
+      const fineMin = fine.peaks[fineIndex * 2] ?? 0;
+      const fineMax = fine.peaks[fineIndex * 2 + 1] ?? 0;
+      if (fineMin < min) min = fineMin;
+      if (fineMax > max) max = fineMax;
+    }
+
+    peaks[coarseIndex * 2] = min;
+    peaks[coarseIndex * 2 + 1] = max;
+
+    if (coarseIndex > 0 && coarseIndex % yieldEveryPeaks === 0) {
+      await scheduleYield();
+      if (shouldAbort()) {
+        throw new Error("Peak generation aborted");
+      }
+    }
+  }
+
+  return { samplesPerPeak: coarseSamplesPerPeak, peaks };
+}
+
+export function buildPeakPyramidFromFinest(
+  finest: WaveformPeakLevel,
+  bucketSizes: readonly number[] = PEAK_BUCKET_SIZES,
+): WaveformPeakLevel[] {
+  if (finest.peaks.length === 0) {
+    return [];
+  }
+
+  const levels: WaveformPeakLevel[] = [finest];
+  for (let index = 1; index < bucketSizes.length; index += 1) {
+    const coarseSamplesPerPeak = bucketSizes[index]!;
+    levels.push(downsamplePeakLevel(levels[index - 1]!, coarseSamplesPerPeak));
+  }
+  return levels;
+}
+
+export async function buildPeakPyramidFromFinestAsync(
+  finest: WaveformPeakLevel,
+  options?: GenerateWaveformPeaksOptions,
+  bucketSizes: readonly number[] = PEAK_BUCKET_SIZES,
+): Promise<WaveformPeakLevel[]> {
+  if (finest.peaks.length === 0) {
+    return [];
+  }
+
+  const levels: WaveformPeakLevel[] = [finest];
+  for (let index = 1; index < bucketSizes.length; index += 1) {
+    if (options?.shouldAbort?.()) {
+      throw new Error("Peak generation aborted");
+    }
+
+    const coarseSamplesPerPeak = bucketSizes[index]!;
+    levels.push(
+      await downsamplePeakLevelAsync(levels[index - 1]!, coarseSamplesPerPeak, options),
+    );
+    options?.onProgress?.(index + 1, bucketSizes.length);
+    await (options?.scheduleYield ?? defaultScheduleYield)();
+  }
+  return levels;
+}
+
 export function generatePeakLevelFromChannels(
   channelData: Float32Array[],
   samplesPerPeak: number,
@@ -214,9 +363,8 @@ export function generateWaveformPeaks(
 
   const levels: WaveformPeakLevel[] = [];
   if (length > 0) {
-    for (const samplesPerPeak of PEAK_BUCKET_SIZES) {
-      levels.push(generatePeakLevelFromChannels(channelData, samplesPerPeak));
-    }
+    const finest = generatePeakLevelFromChannels(channelData, PEAK_BUCKET_SIZES[0]!);
+    levels.push(...buildPeakPyramidFromFinest(finest));
   }
 
   return {
@@ -243,22 +391,32 @@ export async function generateWaveformPeaksAsync(
   const levels: WaveformPeakLevel[] = [];
   const totalLevels = length > 0 ? PEAK_BUCKET_SIZES.length : 0;
 
-  for (let levelIndex = 0; levelIndex < PEAK_BUCKET_SIZES.length; levelIndex += 1) {
-    if (length === 0) break;
+  if (length > 0) {
     if (shouldAbort()) {
       throw new Error("Peak generation aborted");
     }
 
-    const samplesPerPeak = PEAK_BUCKET_SIZES[levelIndex]!;
-    levels.push(
-      await generatePeakLevelFromChannelsAsync(channelData, samplesPerPeak, {
+    const finest = await generatePeakLevelFromChannelsAsync(
+      channelData,
+      PEAK_BUCKET_SIZES[0]!,
+      {
         ...options,
         scheduleYield,
         shouldAbort,
-      }),
+      },
     );
-    onProgress?.(levelIndex + 1, totalLevels);
+    onProgress?.(1, totalLevels);
     await scheduleYield();
+
+    const pyramid = await buildPeakPyramidFromFinestAsync(finest, {
+      ...options,
+      scheduleYield,
+      shouldAbort,
+      onProgress: (completedCoarseLevels, coarseTotal) => {
+        onProgress?.(completedCoarseLevels, coarseTotal);
+      },
+    });
+    levels.push(...pyramid);
   }
 
   return {

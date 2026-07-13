@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import {
   PEAK_BUCKET_SIZES,
   PEAK_GENERATION_CHUNK_SIZE,
+  buildPeakPyramidFromFinest,
+  downsamplePeakLevel,
   generatePeakLevel,
   generatePeakLevelFromChannels,
   generateWaveformPeaks,
@@ -105,6 +107,60 @@ describe("generatePeakLevel", () => {
   it("does not throw for empty or tiny buffers", () => {
     expect(generatePeakLevel(new Float32Array(0), 256).peaks.length).toBe(0);
     expect(generatePeakLevel(new Float32Array(1), 256).peaks).toEqual(new Float32Array([0, 0]));
+  });
+});
+
+describe("downsamplePeakLevel", () => {
+  function directLevels(channelData: Float32Array[]) {
+    return PEAK_BUCKET_SIZES.map((samplesPerPeak) =>
+      generatePeakLevelFromChannels(channelData, samplesPerPeak),
+    );
+  }
+
+  function pyramidLevels(channelData: Float32Array[]) {
+    const finest = generatePeakLevelFromChannels(channelData, PEAK_BUCKET_SIZES[0]!);
+    return buildPeakPyramidFromFinest(finest);
+  }
+
+  function expectLevelsEquivalent(
+    actual: ReturnType<typeof pyramidLevels>,
+    expected: ReturnType<typeof directLevels>,
+  ) {
+    expect(actual.length).toBe(expected.length);
+    for (let levelIndex = 0; levelIndex < expected.length; levelIndex += 1) {
+      const actualLevel = actual[levelIndex]!;
+      const expectedLevel = expected[levelIndex]!;
+      expect(actualLevel.samplesPerPeak).toBe(expectedLevel.samplesPerPeak);
+      expect(actualLevel.peaks.length).toBe(expectedLevel.peaks.length);
+      for (let i = 0; i < expectedLevel.peaks.length; i += 1) {
+        expect(actualLevel.peaks[i]).toBeCloseTo(expectedLevel.peaks[i]!, 6);
+      }
+    }
+  }
+
+  it("matches direct channel scans for mono ramps", () => {
+    const channelData = [ramp(65_536)];
+    expectLevelsEquivalent(pyramidLevels(channelData), directLevels(channelData));
+  });
+
+  it("matches direct channel scans for stereo extrema", () => {
+    const left = sine(16_384, 220);
+    const right = sine(16_384, 330);
+    const channelData = [left, right];
+    expectLevelsEquivalent(pyramidLevels(channelData), directLevels(channelData));
+  });
+
+  it("matches direct channel scans when the final bucket is partial", () => {
+    const channelData = [ramp(300)];
+    expectLevelsEquivalent(pyramidLevels(channelData), directLevels(channelData));
+  });
+
+  it("merges four adjacent fine peaks into one coarse peak", () => {
+    const fine = generatePeakLevel(ramp(1024), 256);
+    const coarse = downsamplePeakLevel(fine, 1024);
+    const direct = generatePeakLevel(ramp(1024), 1024);
+
+    expect(Array.from(coarse.peaks)).toEqual(Array.from(direct.peaks));
   });
 });
 

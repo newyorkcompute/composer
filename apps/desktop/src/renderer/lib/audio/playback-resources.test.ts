@@ -1,10 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AudioClip } from "@/lib/project";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
-import {
-  activeAudioClipPaths,
-  PlaybackResourceCache,
-} from "./playback-resources";
 
 const mockDispose = vi.fn();
 const mockStop = vi.fn();
@@ -52,6 +48,19 @@ vi.mock("./asset-url", () => ({
   assetUrl: (path: string) => `mock://${path}`,
 }));
 
+vi.mock("./asset-byte-cache", () => ({
+  assetByteCache: {
+    getNamespace: () => "default",
+    getBlobUrl: vi.fn(async (_namespace: string, path: string) => `blob:mock://${path}`),
+  },
+}));
+
+import {
+  activeAudioClipPaths,
+  PlaybackResourceCache,
+} from "./playback-resources";
+import { assetByteCache } from "./asset-byte-cache";
+
 function testClip(id: string, assetPath = `assets/${id}.wav`): AudioClip {
   return {
     id,
@@ -69,6 +78,11 @@ function flushPendingLoads(): void {
   const resolves = [...pendingLoads];
   pendingLoads = [];
   for (const resolve of resolves) resolve();
+}
+
+async function advancePlayerLoad(): Promise<void> {
+  await Promise.resolve();
+  flushPendingLoads();
 }
 
 describe("activeAudioClipPaths", () => {
@@ -115,6 +129,7 @@ describe("PlaybackResourceCache", () => {
     mockStop.mockClear();
     mockDisconnect.mockClear();
     mockConnect.mockClear();
+    vi.mocked(assetByteCache.getBlobUrl).mockClear();
   });
 
   it("rejects stale in-flight loads after a new session begins", async () => {
@@ -124,7 +139,7 @@ describe("PlaybackResourceCache", () => {
 
     const loadPromise = cache.loadPlayer(clip, session);
     cache.beginSession();
-    flushPendingLoads();
+    await advancePlayerLoad();
 
     const player = await loadPromise;
 
@@ -138,7 +153,7 @@ describe("PlaybackResourceCache", () => {
     const clip = testClip("clip-a", "assets/old.wav");
 
     const loadPromise = cache.loadPlayer(clip, session);
-    flushPendingLoads();
+    await advancePlayerLoad();
     await loadPromise;
     cache.getClipGain("clip-a");
 
@@ -157,12 +172,25 @@ describe("PlaybackResourceCache", () => {
     const clip = testClip("clip-a");
 
     const firstPromise = cache.loadPlayer(clip, session);
-    flushPendingLoads();
+    await advancePlayerLoad();
     const first = await firstPromise;
 
     const second = await cache.loadPlayer(clip, session);
 
     expect(first).toBe(second);
     expect(pendingLoads).toHaveLength(0);
+  });
+
+  it("loads players from shared cached bytes via blob URL", async () => {
+    const cache = new PlaybackResourceCache();
+    const session = cache.beginSession();
+    const clip = testClip("clip-a", "assets/a.wav");
+
+    const loadPromise = cache.loadPlayer(clip, session);
+    await advancePlayerLoad();
+    await loadPromise;
+
+    expect(assetByteCache.getBlobUrl).toHaveBeenCalledWith("default", "assets/a.wav");
+    expect(assetByteCache.getBlobUrl).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_CANVAS_DIMENSION,
+  MAX_TIMELINE_WAVEFORM_DPR,
   computeCanvasLayout,
   intersectWithViewport,
   mapVisibleRegionToSource,
@@ -126,5 +127,21 @@ describe("computeCanvasLayout", () => {
 
   it("exports a conservative default max dimension", () => {
     expect(MAX_CANVAS_DIMENSION).toBeGreaterThan(0);
+  });
+
+  it("caps effective DPR for timeline waveforms", () => {
+    const layout = computeCanvasLayout(0, 200, 40, 3);
+
+    expect(layout.dpr).toBe(MAX_TIMELINE_WAVEFORM_DPR);
+    expect(layout.canvasWidth).toBe(400);
+    expect(layout.canvasHeight).toBe(80);
+  });
+
+  it("uses at least 1x DPR when device ratio is below 1", () => {
+    const layout = computeCanvasLayout(0, 100, 20, 0.5);
+
+    expect(layout.dpr).toBe(1);
+    expect(layout.canvasWidth).toBe(100);
+    expect(layout.canvasHeight).toBe(20);
   });
 });

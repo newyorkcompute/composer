@@ -1,5 +1,12 @@
-import { assetUrl } from "./asset-url";
-import { generateWaveformPeaksAsync, type WaveformPeaks } from "./waveform-peaks";
+import { assetByteCache } from "./asset-byte-cache";
+import { generateWaveformPeaksWithWorker } from "./waveform-peaks-worker-client";
+import { type GenerateWaveformPeaksOptions, type WaveformPeaks } from "./waveform-peaks";
+
+export type GenerateWaveformPeaksFn = (
+  channelData: Float32Array[],
+  sampleRate: number,
+  options?: GenerateWaveformPeaksOptions,
+) => Promise<WaveformPeaks>;
 
 export type WaveformCacheKey = {
   namespace: string;
@@ -37,7 +44,7 @@ function getAudioContext(): AudioContext {
 }
 
 function defaultDecodeAudioData(arrayBuffer: ArrayBuffer): Promise<AudioBuffer> {
-  return getAudioContext().decodeAudioData(arrayBuffer.slice(0));
+  return getAudioContext().decodeAudioData(arrayBuffer);
 }
 
 function defaultScheduleIdle(cb: () => void): void {
@@ -77,6 +84,7 @@ export class WaveformCache {
   private readonly fetchImpl: typeof fetch;
   private readonly decodeAudioData: (arrayBuffer: ArrayBuffer) => Promise<AudioBuffer>;
   private readonly scheduleIdle: (cb: () => void) => void;
+  private readonly generateWaveformPeaks: GenerateWaveformPeaksFn;
 
   private generation = 0;
   private activeNamespace = DEFAULT_NAMESPACE;
@@ -90,11 +98,13 @@ export class WaveformCache {
     fetchImpl?: typeof fetch;
     decodeAudioData?: (arrayBuffer: ArrayBuffer) => Promise<AudioBuffer>;
     scheduleIdle?: (cb: () => void) => void;
+    generateWaveformPeaks?: GenerateWaveformPeaksFn;
   }) {
     this.maxEntries = options?.maxEntries ?? 32;
     this.fetchImpl = options?.fetchImpl ?? fetch.bind(globalThis);
     this.decodeAudioData = options?.decodeAudioData ?? defaultDecodeAudioData;
     this.scheduleIdle = options?.scheduleIdle ?? defaultScheduleIdle;
+    this.generateWaveformPeaks = options?.generateWaveformPeaks ?? generateWaveformPeaksWithWorker;
   }
 
   getNamespace(): string {
@@ -109,6 +119,7 @@ export class WaveformCache {
     const nextNamespace = normalizeNamespace(namespace);
     const shouldClear = options?.clear ?? true;
     this.activeNamespace = nextNamespace;
+    assetByteCache.setNamespace(nextNamespace, { clear: false });
     if (shouldClear) {
       this.clear();
     }
@@ -173,6 +184,7 @@ export class WaveformCache {
    */
   clear(namespace?: string): void {
     this.generation += 1;
+    assetByteCache.clear(namespace);
 
     if (namespace === undefined) {
       const evictedIds = [...this.lruOrder];
@@ -220,17 +232,14 @@ export class WaveformCache {
     const isStale = () => loadGeneration !== this.generation;
 
     try {
-      const response = await this.fetchImpl(assetUrl(assetPath));
+      const arrayBuffer = await assetByteCache.fetchBytes(
+        namespace,
+        assetPath,
+        this.fetchImpl,
+      );
       if (isStale()) return;
 
-      if (!response.ok) {
-        throw new Error(`Failed to fetch asset: ${response.status}`);
-      }
-
-      const arrayBuffer = await response.arrayBuffer();
-      if (isStale()) return;
-
-      const audioBuffer = await this.decodeAudioData(arrayBuffer.slice(0));
+      const audioBuffer = await this.decodeAudioData(arrayBuffer);
       if (isStale()) return;
 
       const channelData: Float32Array[] = [];
@@ -241,7 +250,7 @@ export class WaveformCache {
       const durationSeconds = audioBuffer.duration;
       const sampleRate = audioBuffer.sampleRate;
 
-      const peaks = await generateWaveformPeaksAsync(channelData, sampleRate, {
+      const peaks = await this.generateWaveformPeaks(channelData, sampleRate, {
         scheduleYield: () =>
           new Promise<void>((resolve) => {
             this.scheduleIdle(() => resolve());

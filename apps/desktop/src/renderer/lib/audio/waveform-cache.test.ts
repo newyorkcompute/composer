@@ -1,6 +1,17 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("./waveform-peaks-worker-client", async () => {
+  const { generateWaveformPeaksAsync } = await import("./waveform-peaks");
+  return {
+    generateWaveformPeaksWithWorker: generateWaveformPeaksAsync,
+    isWaveformPeaksWorkerAvailable: () => false,
+    resetWaveformPeaksWorkerClientForTests: () => {},
+  };
+});
+
 import { assetUrl } from "./asset-url";
-import { WaveformCache, type WaveformCacheStatus } from "./waveform-cache";
+import { generateWaveformPeaksAsync } from "./waveform-peaks";
+import { clearWaveformCache, WaveformCache, type WaveformCacheStatus } from "./waveform-cache";
 
 function fakeAudioBuffer(opts: {
   length: number;
@@ -69,8 +80,13 @@ function mockDecode(sampleRate = 48_000, length = 1024) {
   );
 }
 
+function mainThreadPeakGenerator() {
+  return generateWaveformPeaksAsync;
+}
+
 describe("WaveformCache", () => {
   afterEach(() => {
+    clearWaveformCache();
     vi.restoreAllMocks();
   });
 
@@ -83,6 +99,7 @@ describe("WaveformCache", () => {
       fetchImpl,
       decodeAudioData,
       scheduleIdle: (cb) => cb(),
+      generateWaveformPeaks: mainThreadPeakGenerator(),
     });
 
     expect(cache.request("assets/audio/a.wav").state).toBe("loading");
@@ -103,6 +120,7 @@ describe("WaveformCache", () => {
       fetchImpl,
       decodeAudioData: mockDecode(),
       scheduleIdle: (cb) => cb(),
+      generateWaveformPeaks: mainThreadPeakGenerator(),
     });
 
     cache.request("assets/audio/a.wav");
@@ -127,6 +145,7 @@ describe("WaveformCache", () => {
       fetchImpl,
       decodeAudioData: mockDecode(),
       scheduleIdle: (cb) => cb(),
+      generateWaveformPeaks: mainThreadPeakGenerator(),
     });
 
     cache.request("assets/audio/a.wav");
@@ -156,6 +175,7 @@ describe("WaveformCache", () => {
       }),
       decodeAudioData: mockDecode(),
       scheduleIdle: (cb) => cb(),
+      generateWaveformPeaks: mainThreadPeakGenerator(),
     });
 
     const evicted: WaveformCacheStatus["state"][] = [];
@@ -191,6 +211,7 @@ describe("WaveformCache", () => {
       fetchImpl,
       decodeAudioData: mockDecode(),
       scheduleIdle: (cb) => cb(),
+      generateWaveformPeaks: mainThreadPeakGenerator(),
     });
 
     cache.request("assets/audio/fail.wav");
@@ -223,6 +244,7 @@ describe("WaveformCache", () => {
       fetchImpl: mockFetchForPaths({ "assets/audio/clip.wav": { data: new ArrayBuffer(16) } }),
       decodeAudioData: mockDecode(sampleRate, length),
       scheduleIdle: (cb) => cb(),
+      generateWaveformPeaks: mainThreadPeakGenerator(),
     });
 
     cache.request("assets/audio/clip.wav");
@@ -243,6 +265,7 @@ describe("WaveformCache", () => {
       fetchImpl: mockFetchForPaths({ "assets/audio/sub.wav": { data: new ArrayBuffer(8) } }),
       decodeAudioData: mockDecode(),
       scheduleIdle: (cb) => cb(),
+      generateWaveformPeaks: mainThreadPeakGenerator(),
     });
 
     const updates: WaveformCacheStatus["state"][] = [];
@@ -262,6 +285,7 @@ describe("WaveformCache", () => {
       fetchImpl: mockFetchForPaths({ "assets/audio/shared.wav": { data: new ArrayBuffer(8) } }),
       decodeAudioData: mockDecode(),
       scheduleIdle: (cb) => cb(),
+      generateWaveformPeaks: mainThreadPeakGenerator(),
     });
 
     cache.request("assets/audio/shared.wav");
@@ -303,6 +327,7 @@ describe("WaveformCache", () => {
       fetchImpl,
       decodeAudioData,
       scheduleIdle: (cb) => cb(),
+      generateWaveformPeaks: mainThreadPeakGenerator(),
     });
 
     cache.request("assets/audio/shared.wav", { namespace: "project-a" });
@@ -347,6 +372,7 @@ describe("WaveformCache", () => {
       fetchImpl,
       decodeAudioData,
       scheduleIdle: (cb) => cb(),
+      generateWaveformPeaks: mainThreadPeakGenerator(),
     });
 
     cache.request("assets/audio/stale.wav");
@@ -370,6 +396,7 @@ describe("WaveformCache", () => {
       fetchImpl: mockFetchForPaths({ "assets/audio/ns.wav": { data: new ArrayBuffer(8) } }),
       decodeAudioData: mockDecode(),
       scheduleIdle: (cb) => cb(),
+      generateWaveformPeaks: mainThreadPeakGenerator(),
     });
 
     cache.setNamespace("project-a");
@@ -392,6 +419,7 @@ describe("WaveformCache", () => {
       }),
       decodeAudioData: mockDecode(),
       scheduleIdle: (cb) => cb(),
+      generateWaveformPeaks: mainThreadPeakGenerator(),
     });
 
     cache.request("assets/audio/a.wav", { namespace: "project-a" });
@@ -416,6 +444,7 @@ describe("WaveformCache", () => {
       fetchImpl: mockFetchForPaths({ "assets/audio/clear-me.wav": { data: new ArrayBuffer(8) } }),
       decodeAudioData: mockDecode(),
       scheduleIdle: (cb) => cb(),
+      generateWaveformPeaks: mainThreadPeakGenerator(),
     });
 
     const cleared: WaveformCacheStatus["state"][] = [];

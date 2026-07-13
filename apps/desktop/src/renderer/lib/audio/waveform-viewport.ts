@@ -3,6 +3,9 @@
 /** Conservative browser canvas dimension limit (varies by GPU; stay well under). */
 export const MAX_CANVAS_DIMENSION = 16_384;
 
+/** Cap timeline waveform backing-store density on high-DPR displays. */
+export const MAX_TIMELINE_WAVEFORM_DPR = 2;
+
 export type Rect = {
   left: number;
   top: number;
@@ -125,7 +128,7 @@ export function computeCanvasLayout(
   devicePixelRatio: number,
   maxDimension = MAX_CANVAS_DIMENSION,
 ): CanvasLayout {
-  const dpr = Math.max(1, devicePixelRatio);
+  const dpr = Math.min(Math.max(1, devicePixelRatio), MAX_TIMELINE_WAVEFORM_DPR);
   const cssWidth = Math.max(0, visibleWidth);
   const safeHeight = Math.max(0, cssHeight);
 

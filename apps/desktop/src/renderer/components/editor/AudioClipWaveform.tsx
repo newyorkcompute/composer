@@ -2,6 +2,7 @@
 
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { waveformCache, type WaveformCacheStatus } from "@/lib/audio/waveform-cache";
+import { drawWaveform } from "@/lib/audio/waveform-draw";
 import { getPeaksForDisplay } from "@/lib/audio/waveform-peaks";
 import { subscribeWaveformViewport } from "@/lib/audio/waveform-viewport-scheduler";
 import {
@@ -29,79 +30,9 @@ type AudioClipWaveformProps = {
   className?: string;
 };
 
-const PEAK_FILL_RATIO = 0.9;
-
 function beatsToSeconds(beats: number, tempoBpm: number): number {
   if (tempoBpm <= 0) return 0;
   return (beats * 60) / tempoBpm;
-}
-
-function drawWaveform(
-  ctx: CanvasRenderingContext2D,
-  peaks: Float32Array,
-  width: number,
-  height: number,
-  gain: number,
-  fadeInBeats: number,
-  fadeOutBeats: number,
-  durationBeats: number,
-  waveformLeft: number,
-  waveformWidth: number,
-  clipWidth: number,
-  visibleLeft: number,
-): void {
-  const centerY = height / 2;
-  const halfHeight = (height / 2) * PEAK_FILL_RATIO;
-  const peakCount = peaks.length / 2;
-
-  ctx.clearRect(0, 0, width, height);
-  if (peakCount === 0 || waveformWidth <= 0) return;
-
-  let peakAbs = 0;
-  for (let peakIndex = 0; peakIndex < peakCount; peakIndex += 1) {
-    const min = peaks[peakIndex * 2] ?? 0;
-    const max = peaks[peakIndex * 2 + 1] ?? 0;
-    peakAbs = Math.max(peakAbs, Math.abs(min), Math.abs(max));
-  }
-  const normalize = peakAbs > 1e-6 ? 1 / peakAbs : 1;
-  const amplitudeScale = Math.max(0, gain) * halfHeight * normalize;
-
-  ctx.fillStyle = "rgb(255 255 255 / 88%)";
-  const barWidth = Math.max(1, waveformWidth / peakCount);
-  const waveformRight = waveformLeft + waveformWidth;
-
-  for (let peakIndex = 0; peakIndex < peakCount; peakIndex += 1) {
-    const min = peaks[peakIndex * 2] ?? 0;
-    const max = peaks[peakIndex * 2 + 1] ?? 0;
-    const x = waveformLeft + (peakIndex / peakCount) * waveformWidth;
-    const top = centerY - max * amplitudeScale;
-    const bottom = centerY - min * amplitudeScale;
-    const visibleBarWidth = Math.max(0, Math.min(barWidth, waveformRight - x));
-    ctx.fillRect(x, top, visibleBarWidth, Math.max(1.5, bottom - top));
-  }
-
-  if (durationBeats <= 0 || clipWidth <= 0) return;
-
-  const fadeInWidth = (fadeInBeats / durationBeats) * clipWidth;
-  const fadeOutWidth = (fadeOutBeats / durationBeats) * clipWidth;
-  const fadeInStart = -visibleLeft;
-  const fadeOutStart = clipWidth - fadeOutWidth - visibleLeft;
-
-  if (fadeInWidth > 0 && fadeInStart < width) {
-    const gradient = ctx.createLinearGradient(fadeInStart, 0, fadeInStart + fadeInWidth, 0);
-    gradient.addColorStop(0, "rgb(0 0 0 / 35%)");
-    gradient.addColorStop(1, "rgb(0 0 0 / 0%)");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(Math.max(0, fadeInStart), 0, fadeInWidth, height);
-  }
-
-  if (fadeOutWidth > 0 && fadeOutStart < width) {
-    const gradient = ctx.createLinearGradient(fadeOutStart, 0, fadeOutStart + fadeOutWidth, 0);
-    gradient.addColorStop(0, "rgb(0 0 0 / 0%)");
-    gradient.addColorStop(1, "rgb(0 0 0 / 35%)");
-    ctx.fillStyle = gradient;
-    ctx.fillRect(Math.max(0, fadeOutStart), 0, fadeOutWidth, height);
-  }
 }
 
 export const AudioClipWaveform = memo(function AudioClipWaveform({
@@ -255,8 +186,12 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
 
     if (layout.canvasWidth <= 0 || layout.canvasHeight <= 0) return;
 
-    canvas.width = layout.canvasWidth;
-    canvas.height = layout.canvasHeight;
+    if (canvas.width !== layout.canvasWidth) {
+      canvas.width = layout.canvasWidth;
+    }
+    if (canvas.height !== layout.canvasHeight) {
+      canvas.height = layout.canvasHeight;
+    }
     canvas.style.position = "absolute";
     canvas.style.left = `${layout.cssLeft}px`;
     canvas.style.width = `${layout.cssWidth}px`;

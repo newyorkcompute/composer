@@ -1,5 +1,6 @@
 import * as Tone from "tone";
 import type { AudioClip, Track } from "@/lib/project";
+import { assetByteCache } from "./asset-byte-cache";
 import { assetUrl } from "./asset-url";
 
 type CachedPlayer = {
@@ -140,7 +141,13 @@ export class PlaybackResourceCache {
     }
 
     try {
-      const url = assetUrl(clip.assetPath);
+      const namespace = assetByteCache.getNamespace();
+      let url: string;
+      try {
+        url = await assetByteCache.getBlobUrl(namespace, clip.assetPath);
+      } catch {
+        url = assetUrl(clip.assetPath);
+      }
       const player = new Tone.Player(url);
       await player.load(url);
 
