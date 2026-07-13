@@ -74,8 +74,10 @@ import {
   clampToBounds,
   composerPanelDesktopBounds,
   composerPanelMobileBounds,
+  EDITOR_SHELL_CSS_VARS,
   effectivePianoRollHeight,
   pianoRollBounds,
+  setEditorShellCssVar,
 } from "@/lib/editor/panel-resize";
 import {
   createClipId,
@@ -280,6 +282,7 @@ function EditorAppInner() {
   const timelineScrollRef = useRef<HTMLDivElement>(null);
   const clipScrollRef = useRef<HTMLDivElement>(null);
   const trackScrollRef = useRef<HTMLDivElement>(null);
+  const shellRef = useRef<HTMLDivElement>(null);
   const scrollSyncRef = useRef(
     createArrangementScrollSync(() => ({
       clip: clipScrollRef.current,
@@ -349,10 +352,41 @@ function EditorAppInner() {
   );
 
   const shellStyle = {
-    "--composer-panel-width": `${composerWidth}px`,
-    "--composer-panel-mobile-height": `${composerMobileHeight}px`,
-    "--piano-roll-height": `${pianoRollHeight}px`,
+    [EDITOR_SHELL_CSS_VARS.composerPanelWidth]: `${composerWidth}px`,
+    [EDITOR_SHELL_CSS_VARS.composerPanelMobileHeight]: `${composerMobileHeight}px`,
+    [EDITOR_SHELL_CSS_VARS.pianoRollHeight]: `${pianoRollHeight}px`,
   } as React.CSSProperties;
+
+  const previewShellPanelSize = useCallback(
+    (varName: string, valuePx: number) => {
+      setEditorShellCssVar(shellRef.current, varName, valuePx);
+    },
+    [],
+  );
+
+  const previewPianoRollHeight = useCallback(
+    (height: number) => {
+      previewShellPanelSize(EDITOR_SHELL_CSS_VARS.pianoRollHeight, height);
+    },
+    [previewShellPanelSize],
+  );
+
+  const previewComposerPanelWidth = useCallback(
+    (width: number) => {
+      previewShellPanelSize(EDITOR_SHELL_CSS_VARS.composerPanelWidth, width);
+    },
+    [previewShellPanelSize],
+  );
+
+  const previewComposerPanelMobileHeight = useCallback(
+    (height: number) => {
+      previewShellPanelSize(
+        EDITOR_SHELL_CSS_VARS.composerPanelMobileHeight,
+        height,
+      );
+    },
+    [previewShellPanelSize],
+  );
 
   useEffect(() => () => scrollSyncRef.current.cancel(), []);
 
@@ -936,6 +970,7 @@ function EditorAppInner() {
 
   return (
     <div
+      ref={shellRef}
       className={composerOpen ? "editor-shell" : "editor-shell editor-shell-composer-collapsed"}
       style={shellStyle}
       onDragEnter={handleFileDragEnter}
@@ -1040,6 +1075,7 @@ function EditorAppInner() {
             collapsed={bottomEditorCollapsed}
             onCollapsedChange={setBottomEditorCollapsed}
             panelHeight={pianoRollExpandedHeight}
+            onPanelHeightPreview={previewPianoRollHeight}
             onPanelHeightChange={setPianoRollPanelHeight}
             panelHeightBounds={pianoRollSizeBounds}
           />
@@ -1048,6 +1084,7 @@ function EditorAppInner() {
             collapsed={bottomEditorCollapsed}
             onCollapsedChange={setBottomEditorCollapsed}
             panelHeight={pianoRollExpandedHeight}
+            onPanelHeightPreview={previewPianoRollHeight}
             onPanelHeightChange={setPianoRollPanelHeight}
             panelHeightBounds={pianoRollSizeBounds}
           />
@@ -1058,9 +1095,11 @@ function EditorAppInner() {
         hidden={!composerOpen}
         onClose={() => setComposerOpen(false)}
         desktopWidth={composerWidth}
+        onDesktopWidthPreview={previewComposerPanelWidth}
         onDesktopWidthChange={setComposerPanelWidth}
         desktopWidthBounds={composerDesktopBounds}
         mobileHeight={composerMobileHeight}
+        onMobileHeightPreview={previewComposerPanelMobileHeight}
         onMobileHeightChange={setComposerPanelMobileHeight}
         mobileHeightBounds={composerMobileBounds}
         layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}

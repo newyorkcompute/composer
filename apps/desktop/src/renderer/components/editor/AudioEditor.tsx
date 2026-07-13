@@ -25,6 +25,7 @@ interface AudioEditorProps {
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   panelHeight: number;
+  onPanelHeightPreview: (height: number) => void;
   onPanelHeightChange: (height: number) => void;
   panelHeightBounds: {
     min: number;
@@ -48,6 +49,7 @@ export function AudioEditor({
   collapsed,
   onCollapsedChange,
   panelHeight,
+  onPanelHeightPreview,
   onPanelHeightChange,
   panelHeightBounds,
 }: AudioEditorProps) {
@@ -100,7 +102,8 @@ export function AudioEditor({
           min={panelHeightBounds.min}
           max={panelHeightBounds.max}
           defaultValue={panelHeightBounds.default}
-          onChange={onPanelHeightChange}
+          onChange={onPanelHeightPreview}
+          onCommit={onPanelHeightChange}
           className="editor-resize-handle-piano"
           label="Resize audio editor. Drag up to expand, down to shrink. Double-click to reset."
         />

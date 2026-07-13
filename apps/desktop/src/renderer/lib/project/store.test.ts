@@ -3,6 +3,7 @@ import { DEMO_PROJECT } from "./demo";
 import {
   createInitialStore,
   getActiveTake,
+  isProjectContentDirty,
   projectReducer,
   resolveProject,
 } from "./store";
@@ -632,6 +633,97 @@ describe("projectReducer", () => {
     expect(replacedAudio?.kind).toBe("audio");
     if (replacedAudio?.kind !== "audio") return;
     expect(replacedAudio.clips[0].startBeat).toBe(8);
+  });
+});
+
+describe("content revision dirty tracking", () => {
+  it("starts clean at revision 0", () => {
+    const state = createInitialStore();
+    expect(state.contentRevision).toBe(0);
+    expect(isProjectContentDirty(state, 0)).toBe(false);
+  });
+
+  it("bumps revision on content edits but not selection-only changes", () => {
+    let state = createInitialStore();
+    const savedRevision = 0;
+
+    state = projectReducer(state, {
+      type: "SET_SELECTION",
+      selection: {
+        ...state.committed.selection,
+        trackIds: ["trk-drums"],
+        clipIds: ["clip-drums-drop1"],
+      },
+    });
+    expect(state.contentRevision).toBe(0);
+    expect(isProjectContentDirty(state, savedRevision)).toBe(false);
+
+    state = projectReducer(state, {
+      type: "SET_TRACK_MUTE",
+      trackId: "trk-drums",
+      mute: true,
+    });
+    expect(state.contentRevision).toBe(1);
+    expect(isProjectContentDirty(state, savedRevision)).toBe(true);
+  });
+
+  it("restores saved revision on undo and marks dirty again on redo", () => {
+    let state = createInitialStore();
+    const savedRevision = 0;
+
+    state = projectReducer(state, {
+      type: "SET_TRACK_VOLUME",
+      trackId: "trk-drums",
+      volume: 0.5,
+    });
+    expect(isProjectContentDirty(state, savedRevision)).toBe(true);
+
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.contentRevision).toBe(0);
+    expect(isProjectContentDirty(state, savedRevision)).toBe(false);
+
+    state = projectReducer(state, { type: "REDO" });
+    expect(state.contentRevision).toBe(1);
+    expect(isProjectContentDirty(state, savedRevision)).toBe(true);
+  });
+
+  it("treats active preview as dirty without bumping content revision", () => {
+    let state = createInitialStore();
+    state = projectReducer(state, {
+      type: "START_PREVIEW",
+      transaction: {
+        takes: [{ id: "t1", name: "Take", patches: [] }],
+        activeTakeId: "t1",
+      },
+    });
+    expect(state.contentRevision).toBe(0);
+    expect(isProjectContentDirty(state, 0)).toBe(true);
+
+    state = projectReducer(state, { type: "REJECT_PREVIEW" });
+    expect(isProjectContentDirty(state, 0)).toBe(false);
+  });
+
+  it("resets revision on load project", () => {
+    let state = createInitialStore();
+    state = projectReducer(state, {
+      type: "SET_TRACK_MUTE",
+      trackId: "trk-drums",
+      mute: true,
+    });
+    expect(state.contentRevision).toBe(1);
+
+    state = projectReducer(state, {
+      type: "LOAD_PROJECT",
+      project: { ...DEMO_PROJECT, name: "Reloaded" },
+    });
+    expect(state.contentRevision).toBe(0);
+    expect(isProjectContentDirty(state, 0)).toBe(false);
+  });
+
+  it("marks recovered projects dirty until saved revision catches up", () => {
+    const state = createInitialStore();
+    expect(isProjectContentDirty(state, -1)).toBe(true);
+    expect(isProjectContentDirty(state, 0)).toBe(false);
   });
 });
 

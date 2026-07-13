@@ -27,6 +27,7 @@ interface ComposerPanelProps {
   hidden?: boolean;
   onClose?: () => void;
   desktopWidth: number;
+  onDesktopWidthPreview: (width: number) => void;
   onDesktopWidthChange: (width: number) => void;
   desktopWidthBounds: {
     min: number;
@@ -34,6 +35,7 @@ interface ComposerPanelProps {
     default: number;
   };
   mobileHeight: number;
+  onMobileHeightPreview: (height: number) => void;
   onMobileHeightChange: (height: number) => void;
   mobileHeightBounds: {
     min: number;
@@ -47,9 +49,11 @@ export function ComposerPanel({
   hidden,
   onClose,
   desktopWidth,
+  onDesktopWidthPreview,
   onDesktopWidthChange,
   desktopWidthBounds,
   mobileHeight,
+  onMobileHeightPreview,
   onMobileHeightChange,
   mobileHeightBounds,
   layoutBreakpoint,
@@ -165,7 +169,8 @@ export function ComposerPanel({
         min={desktopWidthBounds.min}
         max={desktopWidthBounds.max}
         defaultValue={desktopWidthBounds.default}
-        onChange={onDesktopWidthChange}
+        onChange={onDesktopWidthPreview}
+        onCommit={onDesktopWidthChange}
         className="editor-resize-handle-composer-desktop"
         label="Resize Composer panel. Drag left to widen, right to narrow. Double-click to reset."
         hidden={isNarrowLayout}
@@ -176,7 +181,8 @@ export function ComposerPanel({
         min={mobileHeightBounds.min}
         max={mobileHeightBounds.max}
         defaultValue={mobileHeightBounds.default}
-        onChange={onMobileHeightChange}
+        onChange={onMobileHeightPreview}
+        onCommit={onMobileHeightChange}
         className="editor-resize-handle-composer-mobile"
         label="Resize Composer panel. Drag up to expand, down to shrink. Double-click to reset."
         hidden={!isNarrowLayout}

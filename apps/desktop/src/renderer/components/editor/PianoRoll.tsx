@@ -155,6 +155,7 @@ interface PianoRollProps {
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   panelHeight: number;
+  onPanelHeightPreview: (height: number) => void;
   onPanelHeightChange: (height: number) => void;
   panelHeightBounds: {
     min: number;
@@ -167,6 +168,7 @@ export function PianoRoll({
   collapsed,
   onCollapsedChange,
   panelHeight,
+  onPanelHeightPreview,
   onPanelHeightChange,
   panelHeightBounds,
 }: PianoRollProps) {
@@ -1059,7 +1061,8 @@ export function PianoRoll({
           min={panelHeightBounds.min}
           max={panelHeightBounds.max}
           defaultValue={panelHeightBounds.default}
-          onChange={onPanelHeightChange}
+          onChange={onPanelHeightPreview}
+          onCommit={onPanelHeightChange}
           className="editor-resize-handle-piano"
           label="Resize piano roll. Drag up to expand, down to shrink. Double-click to reset."
         />

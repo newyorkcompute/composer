@@ -14,6 +14,7 @@ import {
 import {
   createInitialStore,
   DEMO_PROJECT,
+  isProjectContentDirty,
   projectReducer,
   resolveProject,
   type ProjectStore,
@@ -44,15 +45,12 @@ function activateWaveformSession(projectId: string, generation: number): void {
 export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   const [store, dispatch] = useReducer(projectReducer, undefined, createInitialStore);
   const [projectGeneration, setProjectGeneration] = useState(1);
-  const [savedSnapshot, setSavedSnapshot] = useState(() =>
-    JSON.stringify(DEMO_PROJECT),
-  );
+  const [savedRevision, setSavedRevision] = useState(0);
   const storeRef = useRef(store);
   const recoveryChecked = useRef(false);
   storeRef.current = store;
 
-  const committedSnapshot = JSON.stringify(store.committed);
-  const isDirty = committedSnapshot !== savedSnapshot || store.preview !== null;
+  const isDirty = isProjectContentDirty(store, savedRevision);
 
   const saveProject = useCallback(async (): Promise<boolean> => {
     try {
@@ -60,7 +58,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
         storeRef.current.committed,
       );
       if (!result) return false;
-      setSavedSnapshot(JSON.stringify(storeRef.current.committed));
+      setSavedRevision(storeRef.current.contentRevision);
       return true;
     } catch (error) {
       console.error("Could not save Composer project:", error);
@@ -74,7 +72,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
         storeRef.current.committed,
       );
       if (!result) return false;
-      setSavedSnapshot(JSON.stringify(storeRef.current.committed));
+      setSavedRevision(storeRef.current.contentRevision);
       return true;
     } catch (error) {
       console.error("Could not save Composer project:", error);
@@ -86,21 +84,18 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     (project: ProjectStore["committed"], generation: number) => {
       activateWaveformSession(project.id, generation);
       dispatch({ type: "LOAD_PROJECT", project });
-      setSavedSnapshot(JSON.stringify(project));
+      setSavedRevision(0);
       setProjectGeneration(generation);
     },
     [],
   );
 
   const confirmReplacement = useCallback(async (): Promise<boolean> => {
-    if (
-      JSON.stringify(storeRef.current.committed) === savedSnapshot &&
-      storeRef.current.preview === null
-    ) {
+    if (!isProjectContentDirty(storeRef.current, savedRevision)) {
       return true;
     }
     return window.composer.projects.confirmDiscard();
-  }, [savedSnapshot]);
+  }, [savedRevision]);
 
   const openProject = useCallback(async () => {
     if (!(await confirmReplacement())) return;
@@ -118,7 +113,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       const result = await window.composer.projects.startNew();
       activateWaveformSession(DEMO_PROJECT.id, result.projectGeneration);
       dispatch({ type: "LOAD_PROJECT", project: DEMO_PROJECT });
-      setSavedSnapshot(JSON.stringify(DEMO_PROJECT));
+      setSavedRevision(0);
       setProjectGeneration(result.projectGeneration);
     } catch (error) {
       console.error("Could not create Composer project:", error);
@@ -148,7 +143,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
         if (!result) return;
         activateWaveformSession(result.project.id, result.projectGeneration);
         dispatch({ type: "LOAD_PROJECT", project: result.project });
-        setSavedSnapshot("__recovered_project__");
+        setSavedRevision(-1);
         setProjectGeneration(result.projectGeneration);
       })
       .catch(console.error);

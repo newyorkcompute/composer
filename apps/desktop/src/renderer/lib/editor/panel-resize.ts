@@ -15,6 +15,12 @@ export const COMPOSER_PANEL_MOBILE_DEFAULT_VH_RATIO = 0.4;
 
 export const COMPOSER_LAYOUT_BREAKPOINT = 680;
 
+export const EDITOR_SHELL_CSS_VARS = {
+  composerPanelWidth: "--composer-panel-width",
+  composerPanelMobileHeight: "--composer-panel-mobile-height",
+  pianoRollHeight: "--piano-roll-height",
+} as const;
+
 export const RESIZE_KEYBOARD_STEP = 8;
 export const RESIZE_KEYBOARD_SHIFT_STEP = 24;
 
@@ -115,6 +121,19 @@ export function clampToBounds(
   bounds: { min: number; max: number },
 ): number {
   return clampDimension(value, bounds.min, bounds.max);
+}
+
+export function formatPanelCssVarValue(valuePx: number): string {
+  return `${valuePx}px`;
+}
+
+export function setEditorShellCssVar(
+  shell: HTMLElement | null,
+  varName: string,
+  valuePx: number,
+): void {
+  if (!shell) return;
+  shell.style.setProperty(varName, formatPanelCssVarValue(valuePx));
 }
 
 /** Layout height for the piano-roll drawer; collapsed height never mutates expanded storage. */

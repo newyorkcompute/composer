@@ -188,10 +188,17 @@ export interface PreviewTransaction {
   activeTakeId: TakeId;
 }
 
+export interface HistoryEntry {
+  project: Project;
+  contentRevision: number;
+}
+
 export interface ProjectStore {
   committed: Project;
-  past: readonly Project[];
-  future: readonly Project[];
+  /** Monotonic counter bumped only when project content changes (not selection). */
+  contentRevision: number;
+  past: readonly HistoryEntry[];
+  future: readonly HistoryEntry[];
   preview: PreviewTransaction | null;
 }
 

@@ -14,17 +14,32 @@ import {
   syncSelectionAfterSectionUpdate,
 } from "@/lib/editor/section-edit";
 import { DEMO_PROJECT } from "./demo";
-import type { PreviewTake, Project, ProjectStore, StoreAction } from "./types";
+import type {
+  HistoryEntry,
+  PreviewTake,
+  Project,
+  ProjectStore,
+  StoreAction,
+} from "./types";
 
 const MAX_HISTORY = 50;
 
 export function createInitialStore(project: Project = DEMO_PROJECT): ProjectStore {
   return {
     committed: cloneProject(project),
+    contentRevision: 0,
     past: [],
     future: [],
     preview: null,
   };
+}
+
+/** True when committed content differs from last save/load or a preview is active. */
+export function isProjectContentDirty(
+  store: ProjectStore,
+  savedRevision: number,
+): boolean {
+  return store.contentRevision !== savedRevision || store.preview !== null;
 }
 
 export function projectReducer(state: ProjectStore, action: StoreAction): ProjectStore {
@@ -91,7 +106,8 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       const next = applyPatches(state.committed, take.patches);
       return {
         committed: next,
-        past: pushHistory(state.past, state.committed),
+        contentRevision: state.contentRevision + 1,
+        past: pushHistory(state.past, state.committed, state.contentRevision),
         future: [],
         preview: null,
       };
@@ -148,7 +164,8 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       };
       return {
         committed: next,
-        past: pushHistory(state.past, state.committed),
+        contentRevision: state.contentRevision + 1,
+        past: pushHistory(state.past, state.committed, state.contentRevision),
         future: [],
         preview: null,
       };
@@ -225,23 +242,32 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       }));
     }
 
-    case "UNDO":
+    case "UNDO": {
       if (state.past.length === 0) return state;
+      const entry = state.past[state.past.length - 1];
       return {
-        committed: state.past[state.past.length - 1],
+        committed: entry.project,
+        contentRevision: entry.contentRevision,
         past: state.past.slice(0, -1),
-        future: [state.committed, ...state.future],
+        future: [
+          { project: state.committed, contentRevision: state.contentRevision },
+          ...state.future,
+        ],
         preview: null,
       };
+    }
 
-    case "REDO":
+    case "REDO": {
       if (state.future.length === 0) return state;
+      const entry = state.future[0];
       return {
-        committed: state.future[0],
-        past: pushHistory(state.past, state.committed),
+        committed: entry.project,
+        contentRevision: entry.contentRevision,
+        past: pushHistory(state.past, state.committed, state.contentRevision),
         future: state.future.slice(1),
         preview: null,
       };
+    }
 
     default: {
       const _exhaustive: never = action;
@@ -271,14 +297,19 @@ function withCommitted(
   if (next === state.committed) return state;
   return {
     committed: next,
-    past: pushHistory(state.past, state.committed),
+    contentRevision: state.contentRevision + 1,
+    past: pushHistory(state.past, state.committed, state.contentRevision),
     future: [],
     preview: state.preview,
   };
 }
 
-function pushHistory(past: readonly Project[], project: Project): Project[] {
-  const next = [...past, cloneProject(project)];
+function pushHistory(
+  past: readonly HistoryEntry[],
+  project: Project,
+  contentRevision: number,
+): HistoryEntry[] {
+  const next = [...past, { project: cloneProject(project), contentRevision }];
   return next.length > MAX_HISTORY ? next.slice(next.length - MAX_HISTORY) : next;
 }
 

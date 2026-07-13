@@ -21,8 +21,10 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
   const isSelected = project.selection.trackIds.includes(track.id);
   const [isRenaming, setIsRenaming] = useState(false);
   const [draftName, setDraftName] = useState(track.name);
+  const [draftVolume, setDraftVolume] = useState(track.volume);
   const inputRef = useRef<HTMLInputElement>(null);
   const skipBlurCommitRef = useRef(false);
+  const isDraggingVolumeRef = useRef(false);
 
   useEffect(() => {
     if (!isRenaming) return;
@@ -30,6 +32,11 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
     input?.focus();
     input?.select();
   }, [isRenaming]);
+
+  useEffect(() => {
+    if (isDraggingVolumeRef.current) return;
+    setDraftVolume(track.volume);
+  }, [track.volume]);
 
   const startRename = (event: { stopPropagation: () => void }) => {
     event.stopPropagation();
@@ -57,6 +64,27 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
 
   const stopRowOverlay = (event: { stopPropagation: () => void }) => {
     event.stopPropagation();
+  };
+
+  const beginVolumeDrag = (event: { stopPropagation: () => void }) => {
+    stopRowOverlay(event);
+    isDraggingVolumeRef.current = true;
+    setDraftVolume(track.volume);
+  };
+
+  const cancelVolumeDrag = () => {
+    isDraggingVolumeRef.current = false;
+    setDraftVolume(track.volume);
+  };
+
+  const commitVolume = ([volume]: number[]) => {
+    isDraggingVolumeRef.current = false;
+    setDraftVolume(volume);
+    dispatch({
+      type: "SET_TRACK_VOLUME",
+      trackId: track.id,
+      volume,
+    });
   };
 
   return (
@@ -199,15 +227,18 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
             min={0}
             max={1}
             step={0.01}
-            value={[track.volume]}
-            onValueChange={([volume]) =>
-              dispatch({
-                type: "SET_TRACK_VOLUME",
-                trackId: track.id,
-                volume,
-              })
-            }
-            onPointerDown={stopRowOverlay}
+            value={[draftVolume]}
+            onValueChange={([volume]) => setDraftVolume(volume)}
+            onValueCommit={commitVolume}
+            onPointerDown={beginVolumeDrag}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === "Escape") {
+                event.preventDefault();
+                cancelVolumeDrag();
+              }
+            }}
+            onBlur={cancelVolumeDrag}
             aria-label={`${track.name} volume`}
           />
         </div>

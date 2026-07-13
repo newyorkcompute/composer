@@ -15,7 +15,10 @@ interface PanelResizeSeparatorProps {
   min: number;
   max: number;
   defaultValue: number;
+  /** Live preview during pointer drag; omit side effects when only onCommit is provided. */
   onChange: (value: number) => void;
+  /** Persist the final value on pointer-up, keyboard, and double-click reset. */
+  onCommit?: (value: number) => void;
   className?: string;
   label: string;
   hidden?: boolean;
@@ -28,12 +31,18 @@ export function PanelResizeSeparator({
   max,
   defaultValue,
   onChange,
+  onCommit,
   className,
   label,
   hidden = false,
 }: PanelResizeSeparatorProps) {
   const dragStartRef = useRef<{ value: number; pointer: number } | null>(null);
+  const lastDragValueRef = useRef<number | null>(null);
   const [isActive, setIsActive] = useState(false);
+  const [dragPreviewValue, setDragPreviewValue] = useState<number | null>(null);
+
+  const commitValue = onCommit ?? onChange;
+  const displayValue = dragPreviewValue ?? value;
 
   const endDrag = useCallback((target: HTMLElement, pointerId: number) => {
     dragStartRef.current = null;
@@ -50,6 +59,8 @@ export function PanelResizeSeparator({
         value,
         pointer: orientation === "horizontal" ? e.clientY : e.clientX,
       };
+      lastDragValueRef.current = null;
+      setDragPreviewValue(null);
       setIsActive(true);
       e.currentTarget.setPointerCapture(e.pointerId);
       e.preventDefault();
@@ -62,41 +73,50 @@ export function PanelResizeSeparator({
       const start = dragStartRef.current;
       if (!start || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
 
-      if (orientation === "horizontal") {
-        onChange(
-          applyVerticalTopEdgeDrag(
-            start.value,
-            e.clientY - start.pointer,
-            min,
-            max,
-          ),
-        );
-      } else {
-        onChange(
-          applyHorizontalLeftEdgeDrag(
-            start.value,
-            e.clientX - start.pointer,
-            min,
-            max,
-          ),
-        );
-      }
+      const next =
+        orientation === "horizontal"
+          ? applyVerticalTopEdgeDrag(
+              start.value,
+              e.clientY - start.pointer,
+              min,
+              max,
+            )
+          : applyHorizontalLeftEdgeDrag(
+              start.value,
+              e.clientX - start.pointer,
+              min,
+              max,
+            );
+
+      lastDragValueRef.current = next;
+      setDragPreviewValue(next);
+      onChange(next);
     },
     [max, min, onChange, orientation],
   );
 
   const handlePointerUp = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
+      if (dragStartRef.current && lastDragValueRef.current !== null) {
+        commitValue(lastDragValueRef.current);
+      }
+      lastDragValueRef.current = null;
+      setDragPreviewValue(null);
       endDrag(e.currentTarget, e.pointerId);
     },
-    [endDrag],
+    [commitValue, endDrag],
   );
 
   const handlePointerCancel = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
+      if (dragStartRef.current) {
+        onChange(value);
+      }
+      lastDragValueRef.current = null;
+      setDragPreviewValue(null);
       endDrag(e.currentTarget, e.pointerId);
     },
-    [endDrag],
+    [endDrag, onChange, value],
   );
 
   const handleKeyDown = useCallback(
@@ -111,20 +131,20 @@ export function PanelResizeSeparator({
       );
       if (next === null) return;
       e.preventDefault();
-      onChange(next);
+      commitValue(next);
     },
-    [max, min, onChange, orientation, value],
+    [commitValue, max, min, orientation, value],
   );
 
   const handleDoubleClick = useCallback(() => {
-    onChange(defaultValue);
-  }, [defaultValue, onChange]);
+    commitValue(defaultValue);
+  }, [commitValue, defaultValue]);
 
   return (
     <div
       role="separator"
       aria-orientation={orientation}
-      aria-valuenow={Math.round(value)}
+      aria-valuenow={Math.round(displayValue)}
       aria-valuemin={min}
       aria-valuemax={Math.round(max)}
       aria-label={label}

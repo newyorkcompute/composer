@@ -12,6 +12,7 @@ import {
   composerPanelDesktopBounds,
   composerPanelMobileBounds,
   effectivePianoRollHeight,
+  formatPanelCssVarValue,
   pianoRollBounds,
 } from "./panel-resize";
 
@@ -147,5 +148,11 @@ describe("composerPanelMobileBounds", () => {
     const bounds = composerPanelMobileBounds(700);
     expect(bounds.min).toBe(180);
     expect(bounds.max).toBe(455);
+  });
+});
+
+describe("formatPanelCssVarValue", () => {
+  it("formats pixel values for CSS custom properties", () => {
+    expect(formatPanelCssVarValue(360)).toBe("360px");
   });
 });
