@@ -6,6 +6,7 @@ import {
   BrowserWindow,
   ipcMain,
   Menu,
+  nativeImage,
   protocol,
   type IpcMainInvokeEvent,
 } from "electron";
@@ -50,6 +51,16 @@ function loadDevelopmentEnvironment(): void {
     if (!match || process.env[match[1]]) continue;
     const value = match[2].replace(/^(['"])(.*)\1$/, "$2");
     process.env[match[1]] = value;
+  }
+}
+
+function setDevelopmentDockIcon(): void {
+  if (process.platform !== "darwin" || app.isPackaged) return;
+  const icon = nativeImage.createFromPath(
+    path.resolve(app.getAppPath(), "assets/Composer.png"),
+  );
+  if (!icon.isEmpty()) {
+    app.dock?.setIcon(icon);
   }
 }
 
@@ -385,6 +396,7 @@ app.setName(appMetadata.productName);
 
 app.whenReady().then(async () => {
   loadDevelopmentEnvironment();
+  setDevelopmentDockIcon();
   projectService = new ProjectService(app.getPath("userData"));
   await projectService.initialize();
   protocol.handle("composer-asset", (request) =>

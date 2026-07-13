@@ -7,10 +7,10 @@ import {
   Undo2,
   Redo2,
   Download,
-  Music2,
   PanelRightClose,
   PanelRightOpen,
 } from "lucide-react";
+import { ComposerLogo } from "@/components/brand/ComposerLogo";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -135,7 +135,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
       </div>
 
       <div className="flex items-center gap-2 min-w-0">
-        <Music2 size={18} className="text-muted-foreground shrink-0" aria-hidden />
+        <ComposerLogo size={18} className="text-muted-foreground" />
         <h1 className="truncate text-sm font-semibold tracking-tight">{project.name}</h1>
         <span className="hidden sm:inline font-mono text-xs text-muted-foreground">
           {project.key} {project.scale} · {project.lengthBars} bars
