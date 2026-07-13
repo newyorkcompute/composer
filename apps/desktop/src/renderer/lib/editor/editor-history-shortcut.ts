@@ -124,3 +124,64 @@ export function shouldHandlePianoRollClipboardKey(input: {
   }
   return action;
 }
+
+export type ArrangementClipAction =
+  | "copy"
+  | "paste"
+  | "duplicate"
+  | "delete"
+  | "split";
+
+export function resolveArrangementClipAction(input: {
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+}): ArrangementClipAction | null {
+  const mod = input.metaKey || input.ctrlKey;
+  const key = input.key.toLowerCase();
+
+  if (mod && !input.shiftKey && !input.altKey) {
+    if (key === "c") return "copy";
+    if (key === "v") return "paste";
+    if (key === "d") return "duplicate";
+    if (key === "e") return "split";
+    return null;
+  }
+
+  if (!mod && !input.altKey) {
+    if (input.key === "Delete" || input.key === "Backspace") return "delete";
+  }
+
+  return null;
+}
+
+export function shouldHandleArrangementClipKey(input: {
+  key: string;
+  metaKey: boolean;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  repeat: boolean;
+  target: EditorKeyboardDomNode | null;
+  isInsidePianoRoll: boolean;
+  hasCopySelection: boolean;
+  hasClipboard: boolean;
+  canDuplicate: boolean;
+  canDelete: boolean;
+  canSplit: boolean;
+}): ArrangementClipAction | null {
+  if (input.repeat) return null;
+  if (input.isInsidePianoRoll) return null;
+  if (isEditorTextEntryTarget(input.target)) return null;
+
+  const action = resolveArrangementClipAction(input);
+  if (!action) return null;
+  if (action === "copy" && !input.hasCopySelection) return null;
+  if (action === "paste" && !input.hasClipboard) return null;
+  if (action === "duplicate" && !input.canDuplicate) return null;
+  if (action === "delete" && !input.canDelete) return null;
+  if (action === "split" && !input.canSplit) return null;
+  return action;
+}

@@ -1,0 +1,418 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { playbackEngine } from "@/lib/audio/playback-engine";
+import {
+  buildAudioSplitPatches,
+  buildClipDeletePatches,
+  buildDuplicateClipPatches,
+  buildMidiSplitPatches,
+  buildPasteClipPatches,
+  normalizeClipsForClipboard,
+  projectEndBeat,
+  snapBeatForMode,
+  type ClipClipboard,
+  type ClipGroupItem,
+  type DestinationTrackRef,
+} from "@/lib/editor/clip-edit";
+import {
+  domElementToEditorKeyboardNode,
+  shouldHandleArrangementClipKey,
+} from "@/lib/editor/editor-history-shortcut";
+import {
+  createClipId,
+  createNoteId,
+  isPreviewOnlyClip,
+  type AudioClip,
+  type ClipId,
+  type MidiClip,
+  type Project,
+  type ProjectPatch,
+  type ProjectStore,
+} from "@/lib/project";
+import { usePlaybackBeat } from "@/hooks/usePlaybackBeat";
+import { useArrangementSession } from "./useArrangementSession";
+import { useProjectStore } from "./useProjectStore";
+
+const EPSILON = 1e-6;
+
+function buildSelectedClipGroupItems(
+  project: Project,
+  store: ProjectStore,
+): ClipGroupItem[] {
+  const selectedIds = new Set(project.selection.clipIds);
+  if (selectedIds.size === 0) return [];
+
+  const items: ClipGroupItem[] = [];
+  project.tracks.forEach((track, trackIndex) => {
+    const clips =
+      track.kind === "midi"
+        ? track.clips
+        : track.kind === "audio"
+          ? track.clips
+          : [];
+    for (const clip of clips) {
+      if (!selectedIds.has(clip.id)) continue;
+      if (isPreviewOnlyClip(store, track.id, clip.id)) continue;
+      items.push({
+        kind: track.kind,
+        trackId: track.id,
+        trackIndex,
+        clip,
+      });
+    }
+  });
+  return items;
+}
+
+function editableSelectedItems(items: readonly ClipGroupItem[]): ClipGroupItem[] {
+  return items.filter((item) => !item.clip.locked);
+}
+
+function destinationTracks(project: Project): DestinationTrackRef[] {
+  return project.tracks.map((track) => ({
+    id: track.id,
+    kind: track.kind,
+  }));
+}
+
+function duplicateAnchor(
+  items: readonly ClipGroupItem[],
+  snapMode: ReturnType<typeof useArrangementSession>["snapMode"],
+  beatsPerBar: number,
+): { anchorBeat: number; anchorTrackIndex: number } {
+  let maxEndBeat = -Infinity;
+  let anchorTrackIndex = Infinity;
+  for (const item of items) {
+    maxEndBeat = Math.max(
+      maxEndBeat,
+      item.clip.startBeat + item.clip.durationBeats,
+    );
+    anchorTrackIndex = Math.min(anchorTrackIndex, item.trackIndex);
+  }
+  return {
+    anchorBeat: snapBeatForMode(maxEndBeat, snapMode, beatsPerBar),
+    anchorTrackIndex,
+  };
+}
+
+function pasteAnchorTrackIndex(
+  project: Project,
+  selectedItems: readonly ClipGroupItem[],
+): number {
+  if (selectedItems.length > 0) {
+    return Math.min(...selectedItems.map((item) => item.trackIndex));
+  }
+  const selectedTrackId = project.selection.trackIds[0];
+  if (selectedTrackId) {
+    const index = project.tracks.findIndex((track) => track.id === selectedTrackId);
+    if (index >= 0) return index;
+  }
+  return 0;
+}
+
+function buildSplitPatches(
+  items: readonly ClipGroupItem[],
+  splitBeat: number,
+): { patches: ProjectPatch[]; newClipIds: ClipId[] } {
+  const patches: ProjectPatch[] = [];
+  const newClipIds: ClipId[] = [];
+
+  for (const item of items) {
+    if (item.clip.locked) continue;
+
+    const clipEnd = item.clip.startBeat + item.clip.durationBeats;
+    if (
+      splitBeat <= item.clip.startBeat + EPSILON ||
+      splitBeat >= clipEnd - EPSILON
+    ) {
+      continue;
+    }
+
+    const splitPatches =
+      item.kind === "midi"
+        ? buildMidiSplitPatches(
+            item.trackId,
+            item.clip as MidiClip,
+            splitBeat,
+            { createClipId, createNoteId },
+          )
+        : buildAudioSplitPatches(
+            item.trackId,
+            item.clip as AudioClip,
+            splitBeat,
+            createClipId,
+          );
+
+    if (!splitPatches) continue;
+
+    patches.push(...splitPatches);
+    const rightPatch = splitPatches[1];
+    if (rightPatch.type === "addMidiClip") {
+      newClipIds.push(rightPatch.clip.id);
+    } else if (rightPatch.type === "addAudioClip") {
+      newClipIds.push(rightPatch.clip.id);
+    }
+  }
+
+  return { patches, newClipIds };
+}
+
+function splitEligibleItems(
+  items: readonly ClipGroupItem[],
+  splitBeat: number,
+): ClipGroupItem[] {
+  return items.filter((item) => {
+    if (item.clip.locked) return false;
+    const clipEnd = item.clip.startBeat + item.clip.durationBeats;
+    return (
+      splitBeat > item.clip.startBeat + EPSILON &&
+      splitBeat < clipEnd - EPSILON
+    );
+  });
+}
+
+export function useArrangementClipCommands() {
+  const { project, store, dispatch } = useProjectStore();
+  const { snapMode } = useArrangementSession();
+  const clipboardRef = useRef<ClipClipboard | null>(null);
+  const [hasClipboard, setHasClipboard] = useState(false);
+
+  const { beatsPerBar } = project.timeSignature;
+  const maxBeat = projectEndBeat(project.lengthBars, beatsPerBar);
+  const tracks = useMemo(() => destinationTracks(project), [project.tracks]);
+
+  const selectedItems = useMemo(
+    () => buildSelectedClipGroupItems(project, store),
+    [project, store],
+  );
+  const editableItems = useMemo(
+    () => editableSelectedItems(selectedItems),
+    [selectedItems],
+  );
+
+  const playheadBeat = usePlaybackBeat();
+
+  const snappedPlayheadBeat = useMemo(
+    () => snapBeatForMode(playheadBeat, snapMode, beatsPerBar),
+    [playheadBeat, snapMode, beatsPerBar],
+  );
+
+  const splittableItems = useMemo(
+    () => splitEligibleItems(editableItems, snappedPlayheadBeat),
+    [editableItems, snappedPlayheadBeat],
+  );
+
+  const canCopy = selectedItems.length > 0;
+  const canPaste = hasClipboard;
+  const canDuplicate = selectedItems.length > 0;
+  const canDelete = editableItems.length > 0;
+  const canSplit = splittableItems.length > 0;
+
+  const copy = useCallback(() => {
+    const clipboard = normalizeClipsForClipboard(selectedItems);
+    if (!clipboard) return;
+    clipboardRef.current = clipboard;
+    setHasClipboard(true);
+  }, [selectedItems]);
+
+  const paste = useCallback(() => {
+    const clipboard = clipboardRef.current;
+    if (!clipboard) return;
+
+    const anchorBeat = snapBeatForMode(
+      playbackEngine.getCurrentBeat(),
+      snapMode,
+      beatsPerBar,
+    );
+    const batch = buildPasteClipPatches({
+      clipboard,
+      anchorBeat,
+      anchorTrackIndex: pasteAnchorTrackIndex(project, selectedItems),
+      destinationTracks: tracks,
+      maxBeat,
+      createClipId,
+      createNoteId,
+    });
+    if (!batch) return;
+
+    dispatch({ type: "COMMIT_PATCHES", patches: batch.patches });
+    dispatch({
+      type: "SET_SELECTION",
+      selection: {
+        ...project.selection,
+        clipIds: batch.newClipIds,
+        noteIds: [],
+      },
+    });
+  }, [
+    beatsPerBar,
+    dispatch,
+    maxBeat,
+    project.selection,
+    selectedItems,
+    snapMode,
+    tracks,
+  ]);
+
+  const duplicate = useCallback(() => {
+    if (selectedItems.length === 0) return;
+
+    const { anchorBeat, anchorTrackIndex } = duplicateAnchor(
+      selectedItems,
+      snapMode,
+      beatsPerBar,
+    );
+    const batch = buildDuplicateClipPatches({
+      items: selectedItems,
+      anchorBeat,
+      anchorTrackIndex,
+      destinationTracks: tracks,
+      maxBeat,
+      createClipId,
+      createNoteId,
+    });
+    if (!batch) return;
+
+    dispatch({ type: "COMMIT_PATCHES", patches: batch.patches });
+    dispatch({
+      type: "SET_SELECTION",
+      selection: {
+        ...project.selection,
+        clipIds: batch.newClipIds,
+        noteIds: [],
+      },
+    });
+  }, [
+    beatsPerBar,
+    dispatch,
+    maxBeat,
+    project.selection,
+    selectedItems,
+    snapMode,
+    tracks,
+  ]);
+
+  const deleteClips = useCallback(() => {
+    if (editableItems.length === 0) return;
+
+    const { patches, removedClipIds } = buildClipDeletePatches(editableItems);
+    if (patches.length === 0) return;
+
+    dispatch({ type: "COMMIT_PATCHES", patches });
+    dispatch({
+      type: "SET_SELECTION",
+      selection: {
+        ...project.selection,
+        clipIds: project.selection.clipIds.filter(
+          (id) => !removedClipIds.includes(id),
+        ),
+        noteIds: [],
+      },
+    });
+  }, [dispatch, editableItems, project.selection]);
+
+  const split = useCallback(() => {
+    const splitBeat = snapBeatForMode(
+      playbackEngine.getCurrentBeat(),
+      snapMode,
+      beatsPerBar,
+    );
+    const items = splitEligibleItems(editableItems, splitBeat);
+    const { patches, newClipIds } = buildSplitPatches(items, splitBeat);
+    if (patches.length === 0) return;
+
+    dispatch({ type: "COMMIT_PATCHES", patches });
+    dispatch({
+      type: "SET_SELECTION",
+      selection: {
+        ...project.selection,
+        clipIds: newClipIds,
+        noteIds: [],
+      },
+    });
+  }, [beatsPerBar, dispatch, editableItems, project.selection, snapMode]);
+
+  const commandStateRef = useRef({
+    canCopy,
+    canPaste,
+    canDuplicate,
+    canDelete,
+    canSplit,
+    copy,
+    paste,
+    duplicate,
+    deleteClips,
+    split,
+  });
+  commandStateRef.current = {
+    canCopy,
+    canPaste,
+    canDuplicate,
+    canDelete,
+    canSplit,
+    copy,
+    paste,
+    duplicate,
+    deleteClips,
+    split,
+  };
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const targetElement = event.target instanceof Element ? event.target : null;
+      const action = shouldHandleArrangementClipKey({
+        key: event.key,
+        metaKey: event.metaKey,
+        ctrlKey: event.ctrlKey,
+        shiftKey: event.shiftKey,
+        altKey: event.altKey,
+        repeat: event.repeat,
+        target: domElementToEditorKeyboardNode(targetElement),
+        isInsidePianoRoll: targetElement?.closest(".editor-piano-roll") != null,
+        hasCopySelection: commandStateRef.current.canCopy,
+        hasClipboard: hasClipboard,
+        canDuplicate: commandStateRef.current.canDuplicate,
+        canDelete: commandStateRef.current.canDelete,
+        canSplit: commandStateRef.current.canSplit,
+      });
+      if (!action) return;
+
+      event.preventDefault();
+      const commands = commandStateRef.current;
+      switch (action) {
+        case "copy":
+          commands.copy();
+          break;
+        case "paste":
+          commands.paste();
+          break;
+        case "duplicate":
+          commands.duplicate();
+          break;
+        case "delete":
+          commands.deleteClips();
+          break;
+        case "split":
+          commands.split();
+          break;
+      }
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [hasClipboard]);
+
+  return {
+    copy,
+    paste,
+    duplicate,
+    deleteClips,
+    split,
+    canCopy,
+    canPaste,
+    canDuplicate,
+    canDelete,
+    canSplit,
+  };
+}

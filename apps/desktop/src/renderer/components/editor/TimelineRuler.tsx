@@ -1,33 +1,157 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   barToPx,
   beatToPx,
   formatSeekAriaValue,
   pointerToSeekBeat,
+  pxToBeat,
   stepSeekBeat,
 } from "@/lib/editor/zoom";
+import {
+  moveCycleRange,
+  resizeCycleRangeEnd,
+  resizeCycleRangeStart,
+  snapBeatsForMode,
+  type CycleBeatRange,
+  type CycleRangeContext,
+} from "@/lib/editor/cycle-range-edit";
+import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
 import { barsToBeats } from "@/lib/project";
 
+type CycleDragMode = "start" | "end" | "move";
+
+type CycleDragState = {
+  mode: CycleDragMode;
+  pointerId: number;
+  startClientX: number;
+  startRange: CycleBeatRange;
+};
+
 export function TimelineRuler() {
   const { project } = useProjectStore();
   const { pixelsPerBeat } = useArrangementZoom();
   const { currentBeat, seek } = usePlayback();
+  const { snapMode, cycleEnabled, cycleRange, setCycleRange } = useArrangementSession();
   const { beatsPerBar } = project.timeSignature;
   const maxBeat = barsToBeats(project.lengthBars, project.timeSignature);
   const totalWidth = barToPx(project.lengthBars, beatsPerBar, pixelsPerBeat);
   const bars = Array.from({ length: project.lengthBars }, (_, i) => i);
+
+  const rangeContext = useMemo<CycleRangeContext>(
+    () => ({
+      beatsPerBar,
+      projectEndBeat: maxBeat,
+      snapMode,
+    }),
+    [beatsPerBar, maxBeat, snapMode],
+  );
 
   const rulerRef = useRef<HTMLDivElement>(null);
   const didDragRef = useRef(false);
   const pointerSeekRafRef = useRef<number | null>(null);
   const pendingPointerXRef = useRef<number | null>(null);
   const lastAppliedPointerXRef = useRef<number | null>(null);
+  const cyclePreviewRef = useRef<CycleBeatRange | null>(null);
   const [isScrubbing, setIsScrubbing] = useState(false);
+  const [cycleDrag, setCycleDrag] = useState<CycleDragState | null>(null);
+  const [cyclePreview, setCyclePreview] = useState<CycleBeatRange | null>(null);
+
+  useEffect(() => {
+    cyclePreviewRef.current = cyclePreview;
+  }, [cyclePreview]);
+
+  const beatFromClientX = useCallback(
+    (clientX: number) => {
+      const el = rulerRef.current;
+      if (!el) return 0;
+      return pointerToSeekBeat(
+        clientX,
+        el.getBoundingClientRect().left,
+        pixelsPerBeat,
+        maxBeat,
+      );
+    },
+    [maxBeat, pixelsPerBeat],
+  );
+
+  const applyCycleDrag = useCallback(
+    (drag: CycleDragState, clientX: number) => {
+      const { mode, startRange, startClientX } = drag;
+      let nextRange: CycleBeatRange;
+
+      if (mode === "start") {
+        nextRange = resizeCycleRangeStart(startRange, beatFromClientX(clientX), rangeContext);
+      } else if (mode === "end") {
+        nextRange = resizeCycleRangeEnd(startRange, beatFromClientX(clientX), rangeContext);
+      } else {
+        const deltaBeat = pxToBeat(clientX - startClientX, pixelsPerBeat);
+        nextRange = moveCycleRange(startRange, deltaBeat, rangeContext);
+      }
+
+      setCyclePreview(nextRange);
+    },
+    [beatFromClientX, rangeContext],
+  );
+
+  useEffect(() => {
+    if (!cycleDrag) return;
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerId !== cycleDrag.pointerId) return;
+      event.preventDefault();
+      applyCycleDrag(cycleDrag, event.clientX);
+    };
+
+    const commitDrag = (event: PointerEvent) => {
+      if (event.pointerId !== cycleDrag.pointerId) return;
+      const preview = cyclePreviewRef.current;
+      setCycleDrag(null);
+      setCyclePreview(null);
+      if (!preview) return;
+      if (
+        preview.startBeat === cycleDrag.startRange.startBeat &&
+        preview.endBeat === cycleDrag.startRange.endBeat
+      ) {
+        return;
+      }
+      setCycleRange(preview);
+    };
+
+    window.addEventListener("pointermove", handlePointerMove, { passive: false });
+    window.addEventListener("pointerup", commitDrag);
+    window.addEventListener("pointercancel", commitDrag);
+    return () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", commitDrag);
+      window.removeEventListener("pointercancel", commitDrag);
+    };
+  }, [applyCycleDrag, cycleDrag, setCycleRange]);
+
+  const beginCycleDrag = useCallback(
+    (event: React.PointerEvent<HTMLElement>, mode: CycleDragMode) => {
+      if (event.button !== 0 || !cycleRange) return;
+      event.preventDefault();
+      event.stopPropagation();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setCycleDrag({
+        mode,
+        pointerId: event.pointerId,
+        startClientX: event.clientX,
+        startRange: cyclePreview ?? cycleRange,
+      });
+      setCyclePreview(cyclePreview ?? cycleRange);
+    },
+    [cyclePreview, cycleRange],
+  );
+
+  const isCycleTarget = useCallback((target: EventTarget | null) => {
+    return target instanceof Element && Boolean(target.closest(".editor-cycle-band"));
+  }, []);
 
   const seekFromPointer = useCallback(
     (clientX: number) => {
@@ -91,14 +215,14 @@ export function TimelineRuler() {
 
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (e.button !== 0) return;
+      if (e.button !== 0 || isCycleTarget(e.target)) return;
       didDragRef.current = false;
       lastAppliedPointerXRef.current = null;
       setIsScrubbing(true);
       e.currentTarget.setPointerCapture(e.pointerId);
       applyPointerSeek(e.clientX);
     },
-    [applyPointerSeek],
+    [applyPointerSeek, isCycleTarget],
   );
 
   const handlePointerMove = useCallback(
@@ -112,21 +236,23 @@ export function TimelineRuler() {
 
   const handlePointerUp = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
       flushPointerSeek(e.clientX);
-      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
-        e.currentTarget.releasePointerCapture(e.pointerId);
-      }
+      e.currentTarget.releasePointerCapture(e.pointerId);
       setIsScrubbing(false);
     },
     [flushPointerSeek],
   );
 
-  const handleClick = useCallback((e: React.MouseEvent<HTMLDivElement>) => {
-    if (didDragRef.current) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-  }, []);
+  const handleClick = useCallback(
+    (e: React.MouseEvent<HTMLDivElement>) => {
+      if (didDragRef.current || isCycleTarget(e.target)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    },
+    [isCycleTarget],
+  );
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -167,6 +293,44 @@ export function TimelineRuler() {
     [beatsPerBar, currentBeat, maxBeat, seek],
   );
 
+  const snapStep = snapBeatsForMode(snapMode, beatsPerBar) ?? 1;
+
+  const nudgeCycleRange = useCallback(
+    (mode: CycleDragMode, direction: -1 | 1) => {
+      if (!cycleRange) return;
+      const base = cyclePreview ?? cycleRange;
+
+      if (mode === "move") {
+        setCycleRange(moveCycleRange(base, direction * snapStep, rangeContext));
+        return;
+      }
+
+      if (mode === "start") {
+        setCycleRange(
+          resizeCycleRangeStart(base, base.startBeat + direction * snapStep, rangeContext),
+        );
+        return;
+      }
+
+      setCycleRange(
+        resizeCycleRangeEnd(base, base.endBeat + direction * snapStep, rangeContext),
+      );
+    },
+    [cyclePreview, cycleRange, rangeContext, setCycleRange, snapStep],
+  );
+
+  const handleCycleHandleKeyDown = useCallback(
+    (event: React.KeyboardEvent<HTMLElement>, mode: CycleDragMode) => {
+      if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+      event.preventDefault();
+      event.stopPropagation();
+      nudgeCycleRange(mode, event.key === "ArrowLeft" ? -1 : 1);
+    },
+    [nudgeCycleRange],
+  );
+
+  const displayRange = cyclePreview ?? cycleRange;
+
   return (
     <div
       ref={rulerRef}
@@ -196,6 +360,58 @@ export function TimelineRuler() {
           <span>{bar + 1}</span>
         </div>
       ))}
+
+      {displayRange && (
+        <div
+          className={`editor-cycle-band${cycleEnabled ? " is-enabled" : ""}${
+            cycleDrag ? " is-dragging" : ""
+          }`}
+          style={{
+            left: beatToPx(displayRange.startBeat, pixelsPerBeat),
+            width: Math.max(
+              beatToPx(displayRange.endBeat - displayRange.startBeat, pixelsPerBeat),
+              2,
+            ),
+          }}
+          role="group"
+          aria-label="Cycle range"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+        >
+          <span
+            className="editor-cycle-handle is-start"
+            role="slider"
+            tabIndex={0}
+            aria-label="Cycle start"
+            aria-valuemin={0}
+            aria-valuemax={displayRange.endBeat}
+            aria-valuenow={displayRange.startBeat}
+            aria-valuetext={formatSeekAriaValue(displayRange.startBeat, beatsPerBar)}
+            onPointerDown={(event) => beginCycleDrag(event, "start")}
+            onKeyDown={(event) => handleCycleHandleKeyDown(event, "start")}
+          />
+          <button
+            type="button"
+            className="editor-cycle-body"
+            aria-label="Move cycle range"
+            onPointerDown={(event) => beginCycleDrag(event, "move")}
+            onKeyDown={(event) => handleCycleHandleKeyDown(event, "move")}
+          />
+          <span
+            className="editor-cycle-handle is-end"
+            role="slider"
+            tabIndex={0}
+            aria-label="Cycle end"
+            aria-valuemin={displayRange.startBeat}
+            aria-valuemax={maxBeat}
+            aria-valuenow={displayRange.endBeat}
+            aria-valuetext={formatSeekAriaValue(displayRange.endBeat, beatsPerBar)}
+            onPointerDown={(event) => beginCycleDrag(event, "end")}
+            onKeyDown={(event) => handleCycleHandleKeyDown(event, "end")}
+          />
+        </div>
+      )}
+
       <div
         className="editor-playhead editor-playhead-ruler"
         style={{ left: beatToPx(currentBeat, pixelsPerBeat) }}

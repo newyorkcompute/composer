@@ -2,8 +2,9 @@ import { z } from "zod";
 import type { Project } from "@/lib/project/types";
 import { NOTE_NAMES } from "@/lib/project/types";
 
-export const PROJECT_FILE_FORMAT_VERSION = 2 as const;
-const LEGACY_PROJECT_FILE_FORMAT_VERSION = 1 as const;
+export const PROJECT_FILE_FORMAT_VERSION = 3 as const;
+const LEGACY_PROJECT_FILE_FORMAT_VERSION_V2 = 2 as const;
+const LEGACY_PROJECT_FILE_FORMAT_VERSION_V1 = 1 as const;
 
 const SCALE_NAMES = [
   "major",
@@ -117,7 +118,7 @@ export const midiClipSchema = z
     },
   );
 
-export const audioClipSchema = z.object({
+const legacyAudioClipSchema = z.object({
   id: idSchema,
   trackId: idSchema,
   name: nameSchema,
@@ -125,6 +126,10 @@ export const audioClipSchema = z.object({
   durationBeats: beatSchema.min(0.001),
   assetPath: audioAssetPathSchema,
   locked: z.boolean(),
+});
+
+export const audioClipSchema = legacyAudioClipSchema.extend({
+  sourceOffsetBeats: beatSchema.optional(),
 });
 
 const trackBaseSchema = z.object({
@@ -151,6 +156,16 @@ export const trackSchema = z.discriminatedUnion("kind", [
   audioTrackSchema,
 ]);
 
+const legacyAudioTrackSchema = trackBaseSchema.extend({
+  kind: z.literal("audio"),
+  clips: z.array(legacyAudioClipSchema).max(1024),
+});
+
+const legacyTrackSchema = z.discriminatedUnion("kind", [
+  midiTrackSchema,
+  legacyAudioTrackSchema,
+]);
+
 export const projectSchema = z.object({
   id: idSchema,
   name: nameSchema,
@@ -164,15 +179,67 @@ export const projectSchema = z.object({
   selection: selectionSchema,
 });
 
+const legacyProjectSchema = z.object({
+  id: idSchema,
+  name: nameSchema,
+  tempo: z.number().finite().min(20).max(300),
+  key: z.enum(NOTE_NAMES),
+  scale: z.enum(SCALE_NAMES),
+  timeSignature: timeSignatureSchema,
+  lengthBars: z.number().int().min(1).max(10_000),
+  tracks: z.array(legacyTrackSchema).max(256),
+  sections: z.array(sectionSchema).max(256),
+  selection: selectionSchema,
+});
+
 export const projectFileDocumentSchema = z.object({
   formatVersion: z.literal(PROJECT_FILE_FORMAT_VERSION),
   project: projectSchema,
 });
 
-const legacyProjectFileDocumentSchema = z.object({
-  formatVersion: z.literal(LEGACY_PROJECT_FILE_FORMAT_VERSION),
-  project: projectSchema,
+const legacyV2ProjectFileDocumentSchema = z.object({
+  formatVersion: z.literal(LEGACY_PROJECT_FILE_FORMAT_VERSION_V2),
+  project: legacyProjectSchema,
 });
+
+const legacyV1ProjectFileDocumentSchema = z.object({
+  formatVersion: z.literal(LEGACY_PROJECT_FILE_FORMAT_VERSION_V1),
+  project: legacyProjectSchema,
+});
+
+type LegacyProject = z.infer<typeof legacyProjectSchema>;
+
+function migrateLegacyProjectToV3(project: LegacyProject): z.infer<typeof projectSchema> {
+  return {
+    ...project,
+    tracks: project.tracks.map((track) => {
+      if (track.kind !== "audio") return track;
+      return {
+        ...track,
+        clips: track.clips.map((clip) => ({
+          ...clip,
+          sourceOffsetBeats: 0,
+        })),
+      };
+    }),
+  };
+}
+
+function canonicalizeProjectForSave(project: Project): Project {
+  return {
+    ...project,
+    tracks: project.tracks.map((track) => {
+      if (track.kind !== "audio") return track;
+      return {
+        ...track,
+        clips: track.clips.map((clip) => ({
+          ...clip,
+          sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
+        })),
+      };
+    }),
+  };
+}
 
 export type ProjectFileDocument = z.infer<typeof projectFileDocumentSchema>;
 
@@ -180,13 +247,23 @@ export function safeParseProjectFile(body: unknown) {
   const current = projectFileDocumentSchema.safeParse(body);
   if (current.success) return current;
 
-  const legacy = legacyProjectFileDocumentSchema.safeParse(body);
-  if (!legacy.success) return current;
+  const legacyV2 = legacyV2ProjectFileDocumentSchema.safeParse(body);
+  if (legacyV2.success) {
+    return projectFileDocumentSchema.safeParse({
+      formatVersion: PROJECT_FILE_FORMAT_VERSION,
+      project: migrateLegacyProjectToV3(legacyV2.data.project),
+    });
+  }
 
-  return projectFileDocumentSchema.safeParse({
-    formatVersion: PROJECT_FILE_FORMAT_VERSION,
-    project: legacy.data.project,
-  });
+  const legacyV1 = legacyV1ProjectFileDocumentSchema.safeParse(body);
+  if (legacyV1.success) {
+    return projectFileDocumentSchema.safeParse({
+      formatVersion: PROJECT_FILE_FORMAT_VERSION,
+      project: migrateLegacyProjectToV3(legacyV1.data.project),
+    });
+  }
+
+  return current;
 }
 
 export function parseProjectFile(body: unknown): ProjectFileDocument {
@@ -198,7 +275,7 @@ export function parseProjectFile(body: unknown): ProjectFileDocument {
 export function createProjectFile(project: Project): ProjectFileDocument {
   return projectFileDocumentSchema.parse({
     formatVersion: PROJECT_FILE_FORMAT_VERSION,
-    project,
+    project: canonicalizeProjectForSave(project),
   });
 }
 

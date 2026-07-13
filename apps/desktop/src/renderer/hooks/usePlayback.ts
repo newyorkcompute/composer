@@ -3,10 +3,12 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
 import { playbackEngine, type PlaybackSnapshot } from "@/lib/audio/playback-engine";
 import { projectPlaybackFingerprint } from "@/lib/project";
+import { useArrangementSession } from "./useArrangementSession";
 import { useProjectStore } from "./useProjectStore";
 
 export function usePlayback() {
   const { project, store } = useProjectStore();
+  const { cycleEnabled, cycleRange } = useArrangementSession();
   const [snapshot, setSnapshot] = useState<PlaybackSnapshot>({
     state: "stopped",
     currentBeat: 0,
@@ -25,6 +27,10 @@ export function usePlayback() {
   useEffect(() => {
     void playbackEngine.loadProject(project);
   }, [project]);
+
+  useEffect(() => {
+    playbackEngine.setCycleConfig(cycleEnabled, cycleRange);
+  }, [cycleEnabled, cycleRange]);
 
   useEffect(() => {
     if (prevFingerprintRef.current === contentFingerprint) return;

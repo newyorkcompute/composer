@@ -69,6 +69,63 @@ describe("project file document schema", () => {
     }
   });
 
+  it("migrates v2 project documents to the current format with sourceOffsetBeats", () => {
+    const parsed = safeParseProjectFile({
+      formatVersion: 2,
+      project: DEMO_WITH_AUDIO,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
+      expect(audioTrack?.kind).toBe("audio");
+      if (audioTrack?.kind === "audio") {
+        expect(audioTrack.clips[0].sourceOffsetBeats).toBe(0);
+      }
+    }
+  });
+
+  it("canonicalizes sourceOffsetBeats when saving v3 project documents", () => {
+    const document = createProjectFileDocument(DEMO_WITH_AUDIO);
+    const audioTrack = document.project.tracks.find((track) => track.kind === "audio");
+
+    expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+    expect(audioTrack?.kind).toBe("audio");
+    if (audioTrack?.kind === "audio") {
+      expect(audioTrack.clips[0].sourceOffsetBeats).toBe(0);
+    }
+    expect(safeParseProjectFile(document).success).toBe(true);
+  });
+
+  it("accepts v3 audio clips with explicit sourceOffsetBeats", () => {
+    const document = createProjectFileDocument({
+      ...DEMO_WITH_AUDIO,
+      tracks: [
+        {
+          ...(DEMO_WITH_AUDIO.tracks.find((track) => track.kind === "audio") as Extract<
+            (typeof DEMO_WITH_AUDIO.tracks)[number],
+            { kind: "audio" }
+          >),
+          clips: [
+            {
+              id: "clip-vox-hook",
+              trackId: "trk-vox",
+              name: "Hook Vocal",
+              startBeat: 32,
+              durationBeats: 16,
+              assetPath: "assets/vocals/hook.wav",
+              sourceOffsetBeats: 4,
+              locked: false,
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(safeParseProjectFile(document).success).toBe(true);
+  });
+
   it("accepts looped MIDI clips whose loop region fits in the timeline duration", () => {
     const firstTrack = FIRST_DEMO_MIDI_TRACK;
     const document = createProjectFileDocument({
@@ -206,6 +263,35 @@ describe("project file document schema", () => {
               ],
             },
             ...DEMO_PROJECT.tracks.slice(1),
+          ],
+        },
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: {
+          ...DEMO_WITH_AUDIO,
+          tracks: [
+            {
+              id: "trk-vox",
+              name: "Vocals",
+              kind: "audio" as const,
+              mute: false,
+              solo: false,
+              volume: 0.75,
+              locked: false,
+              clips: [
+                {
+                  id: "clip-vox-hook",
+                  trackId: "trk-vox",
+                  name: "Hook Vocal",
+                  startBeat: 32,
+                  durationBeats: 16,
+                  assetPath: "assets/vocals/hook.wav",
+                  sourceOffsetBeats: -1,
+                  locked: false,
+                },
+              ],
+            },
           ],
         },
       },

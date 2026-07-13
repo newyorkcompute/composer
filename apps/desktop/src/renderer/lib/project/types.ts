@@ -70,6 +70,7 @@ export interface AudioClip {
   startBeat: Beat;
   durationBeats: Beat;
   assetPath: string;
+  sourceOffsetBeats?: Beat;
   locked: boolean;
 }
 
@@ -135,6 +136,7 @@ export type ProjectPatch =
   | { type: "replaceMidiClip"; trackId: TrackId; clipId: ClipId; clip: MidiClip }
   | { type: "replaceAudioClip"; trackId: TrackId; clipId: ClipId; clip: AudioClip }
   | { type: "removeMidiClip"; trackId: TrackId; clipId: ClipId }
+  | { type: "removeAudioClip"; trackId: TrackId; clipId: ClipId }
   | { type: "setMidiClipNotes"; trackId: TrackId; clipId: ClipId; notes: readonly MidiNote[] };
 
 export interface PreviewTake {

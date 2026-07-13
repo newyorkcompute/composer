@@ -1,11 +1,30 @@
 import { describe, expect, it } from "vitest";
+import { expandedMidiClipNotes } from "@/lib/project";
 import type { AudioClip, MidiClip } from "@/lib/project";
 import {
-  midiClipMiniNoteRects,
+  buildAudioSplitPatches,
+  buildClipDeletePatches,
+  buildClipGroupMovePatches,
+  buildDuplicateClipPatches,
+  buildMidiSplitPatches,
+  buildPasteClipPatches,
+  clipIntersectsBeatInterval,
+  getClipsInMarquee,
   moveAudioClip,
+  moveClipGroup,
   moveMidiClip,
+  midiClipMiniNoteRects,
+  normalizeBeatInterval,
+  normalizeClipsForClipboard,
+  normalizeTrackIndexInterval,
   resizeMidiClipLoop,
+  snapBeatForMode,
+  snapBeatsForMode,
   snapClipBeat,
+  splitAudioClipAtBeat,
+  splitMidiClipAtBeat,
+  type ClipGroupItem,
+  type DestinationTrackRef,
 } from "./clip-edit";
 
 const midiClip: MidiClip = {
@@ -31,10 +50,60 @@ const audioClip: AudioClip = {
   locked: false,
 };
 
+const loopedMidiClip: MidiClip = {
+  id: "clip-loop",
+  trackId: "trk-midi",
+  name: "Loop",
+  startBeat: 8,
+  durationBeats: 16,
+  loopLengthBeats: 4,
+  locked: false,
+  notes: [
+    { id: "n1", pitch: 60, startBeat: 8, durationBeats: 1, velocity: 90 },
+    { id: "n2", pitch: 64, startBeat: 10, durationBeats: 0.5, velocity: 80 },
+  ],
+};
+
+const destinationTracks: DestinationTrackRef[] = [
+  { id: "trk-midi", kind: "midi" },
+  { id: "trk-audio", kind: "audio" },
+];
+
+function midiItem(
+  clip: MidiClip,
+  trackIndex = 0,
+  trackId = clip.trackId,
+): ClipGroupItem {
+  return { kind: "midi", trackId, trackIndex, clip };
+}
+
+function audioItem(
+  clip: AudioClip,
+  trackIndex = 1,
+  trackId = clip.trackId,
+): ClipGroupItem {
+  return { kind: "audio", trackId, trackIndex, clip };
+}
+
 describe("clip-edit", () => {
   it("snaps clip edits to sixteenth-note beats", () => {
     expect(snapClipBeat(1.12)).toBe(1);
     expect(snapClipBeat(1.13)).toBe(1.25);
+  });
+
+  it("resolves snap intervals for each snap mode", () => {
+    expect(snapBeatsForMode("bar", 4)).toBe(4);
+    expect(snapBeatsForMode("beat", 4)).toBe(1);
+    expect(snapBeatsForMode("quarter-beat", 4)).toBe(0.25);
+    expect(snapBeatsForMode("off", 4)).toBeNull();
+  });
+
+  it("snaps beats by mode and leaves raw beats when snap is off", () => {
+    expect(snapBeatForMode(9.37, "bar", 4)).toBe(8);
+    expect(snapBeatForMode(9.37, "beat", 4)).toBe(9);
+    expect(snapBeatForMode(9.37, "quarter-beat", 4)).toBe(9.25);
+    expect(snapBeatForMode(9.37, "off", 4)).toBe(9.37);
+    expect(snapClipBeat(9.37, null)).toBe(9.37);
   });
 
   it("moves MIDI clips and shifts source notes by the same delta", () => {
@@ -59,6 +128,327 @@ describe("clip-edit", () => {
   it("clamps clip movement to the project bounds", () => {
     expect(moveMidiClip(midiClip, -99, 48).startBeat).toBe(0);
     expect(moveAudioClip(audioClip, 99, 24).startBeat).toBe(16);
+  });
+
+  it("moves mixed clip groups together and clamps the whole group", () => {
+    const items = [midiItem(midiClip, 0), audioItem(audioClip, 1)];
+    const moved = moveClipGroup(items, 20, 24, 1);
+
+    expect(moved?.deltaBeats).toBe(4);
+    expect((moved?.items[0].clip as MidiClip).startBeat).toBe(12);
+    expect((moved?.items[1].clip as AudioClip).startBeat).toBe(16);
+
+    const clampedLeft = moveClipGroup(items, -99, 24, null);
+    expect((clampedLeft?.items[0].clip as MidiClip).startBeat).toBe(0);
+    expect((clampedLeft?.items[1].clip as AudioClip).startBeat).toBe(4);
+  });
+
+  it("builds replace patches for a moved clip group", () => {
+    const patches = buildClipGroupMovePatches([midiItem(midiClip, 0)], 2, 48, 1);
+    expect(patches).toEqual([
+      {
+        type: "replaceMidiClip",
+        trackId: "trk-midi",
+        clipId: "clip-midi",
+        clip: expect.objectContaining({ startBeat: 10 }),
+      },
+    ]);
+  });
+
+  it("normalizes marquee intervals and selects intersecting clips", () => {
+    expect(normalizeBeatInterval(12, 4)).toEqual({ startBeat: 4, endBeat: 12 });
+    expect(normalizeTrackIndexInterval(3, 1)).toEqual({
+      startIndex: 1,
+      endIndex: 3,
+    });
+
+    const items = [midiItem(midiClip, 0), audioItem(audioClip, 1)];
+    const hits = getClipsInMarquee(
+      items,
+      { startBeat: 7, endBeat: 13 },
+      { startIndex: 0, endIndex: 1 },
+    );
+
+    expect(hits.map((item) => item.clip.id)).toEqual(["clip-midi", "clip-audio"]);
+    expect(
+      clipIntersectsBeatInterval(midiClip, { startBeat: 11.5, endBeat: 12 }),
+    ).toBe(true);
+    expect(
+      getClipsInMarquee(items, { startBeat: 0, endBeat: 1 }, { startIndex: 0, endIndex: 0 }),
+    ).toEqual([]);
+  });
+
+  it("normalizes clipboard entries with relative beat and track offsets", () => {
+    const clipboard = normalizeClipsForClipboard([
+      midiItem(midiClip, 0),
+      audioItem(audioClip, 1),
+    ]);
+
+    expect(clipboard).toEqual({
+      entries: [
+        {
+          kind: "midi",
+          trackOffset: 0,
+          beatOffset: 0,
+          name: "MIDI",
+          durationBeats: 4,
+          locked: false,
+          notes: [
+            { beatOffset: 0, pitch: 60, durationBeats: 1, velocity: 90 },
+            { beatOffset: 2, pitch: 64, durationBeats: 0.5, velocity: 80 },
+          ],
+        },
+        {
+          kind: "audio",
+          trackOffset: 1,
+          beatOffset: 4,
+          name: "Audio",
+          durationBeats: 8,
+          assetPath: "assets/audio/hook.wav",
+          locked: false,
+        },
+      ],
+    });
+  });
+
+  it("pastes clipboard clips with fresh ids and matching track layout", () => {
+    const clipboard = normalizeClipsForClipboard([
+      midiItem(midiClip, 0),
+      audioItem(audioClip, 1),
+    ]);
+    expect(clipboard).not.toBeNull();
+
+    let clipCounter = 0;
+    let noteCounter = 0;
+    const pasted = buildPasteClipPatches({
+      clipboard: clipboard!,
+      anchorBeat: 20,
+      anchorTrackIndex: 0,
+      destinationTracks,
+      maxBeat: 48,
+      createClipId: () => `clip-new-${++clipCounter}`,
+      createNoteId: () => `note-new-${++noteCounter}`,
+    });
+
+    expect(pasted?.newClipIds).toEqual(["clip-new-1", "clip-new-2"]);
+    expect(pasted?.patches).toHaveLength(2);
+    expect(pasted?.patches[0]).toMatchObject({
+      type: "addMidiClip",
+      trackId: "trk-midi",
+      clip: {
+        id: "clip-new-1",
+        startBeat: 20,
+        notes: [
+          expect.objectContaining({ id: "note-new-1", startBeat: 20 }),
+          expect.objectContaining({ id: "note-new-2", startBeat: 22 }),
+        ],
+      },
+    });
+    expect(pasted?.patches[1]).toMatchObject({
+      type: "addAudioClip",
+      trackId: "trk-audio",
+      clip: {
+        id: "clip-new-2",
+        startBeat: 24,
+      },
+    });
+  });
+
+  it("skips clipboard entries when destination track kinds do not match", () => {
+    const clipboard = normalizeClipsForClipboard([midiItem(midiClip, 0)]);
+    expect(clipboard).not.toBeNull();
+
+    const pasted = buildPasteClipPatches({
+      clipboard: clipboard!,
+      anchorBeat: 4,
+      anchorTrackIndex: 1,
+      destinationTracks,
+      maxBeat: 48,
+      createClipId: () => "clip-new",
+      createNoteId: () => "note-new",
+    });
+
+    expect(pasted).toBeNull();
+  });
+
+  it("rejects paste operations that would overflow the project", () => {
+    const clipboard = normalizeClipsForClipboard([audioItem(audioClip, 1)]);
+    expect(clipboard).not.toBeNull();
+
+    const overflow = buildPasteClipPatches({
+      clipboard: clipboard!,
+      anchorBeat: 20,
+      anchorTrackIndex: 0,
+      destinationTracks,
+      maxBeat: 24,
+      createClipId: () => "clip-new",
+      createNoteId: () => "note-new",
+    });
+
+    expect(overflow).toBeNull();
+  });
+
+  it("duplicates selected clips at a requested anchor beat", () => {
+    let noteCounter = 0;
+    const duplicated = buildDuplicateClipPatches({
+      items: [midiItem(midiClip, 0)],
+      anchorBeat: 16,
+      anchorTrackIndex: 0,
+      destinationTracks,
+      maxBeat: 48,
+      createClipId: () => "dup-clip",
+      createNoteId: () => `dup-note-${++noteCounter}`,
+    });
+
+    expect(duplicated?.patches[0]).toMatchObject({
+      type: "addMidiClip",
+      clip: {
+        id: "dup-clip",
+        startBeat: 16,
+        notes: [
+          expect.objectContaining({ id: "dup-note-1", startBeat: 16 }),
+          expect.objectContaining({ id: "dup-note-2", startBeat: 18 }),
+        ],
+      },
+    });
+  });
+
+  it("rejects duplicate operations that would overflow the project", () => {
+    const duplicated = buildDuplicateClipPatches({
+      items: [audioItem(audioClip, 1)],
+      anchorBeat: 20,
+      anchorTrackIndex: 0,
+      destinationTracks,
+      maxBeat: 24,
+      createClipId: () => "dup-clip",
+      createNoteId: () => "dup-note",
+    });
+
+    expect(duplicated).toBeNull();
+  });
+
+  it("splits MIDI clips at a beat, trims crossing notes, and materializes loops", () => {
+    const split = splitMidiClipAtBeat(loopedMidiClip, 12, {
+      createClipId: () => "clip-right",
+      createNoteId: () => `note-${Math.random()}`,
+    });
+
+    expect(split).not.toBeNull();
+    expect(split?.left).toMatchObject({
+      startBeat: 8,
+      durationBeats: 4,
+      loopOffsetBeats: undefined,
+      loopLengthBeats: undefined,
+    });
+    expect(split?.right).toMatchObject({
+      id: "clip-right",
+      startBeat: 12,
+      durationBeats: 12,
+      loopOffsetBeats: undefined,
+      loopLengthBeats: undefined,
+    });
+
+    const leftStarts = split!.left.notes.map((note) => note.startBeat);
+    const rightStarts = split!.right.notes.map((note) => note.startBeat);
+    expect(leftStarts).toEqual([8, 10]);
+    expect(rightStarts).toEqual([12, 14, 16, 18, 20, 22]);
+    expect(new Set(split!.right.notes.map((note) => note.id)).size).toBe(
+      split!.right.notes.length,
+    );
+
+    const audibleBefore = expandedMidiClipNotes(loopedMidiClip).map((note) => [
+      note.startBeat,
+      note.durationBeats,
+      note.pitch,
+    ]);
+    const audibleAfter = [
+      ...expandedMidiClipNotes(split!.left),
+      ...expandedMidiClipNotes(split!.right),
+    ].map((note) => [note.startBeat, note.durationBeats, note.pitch]);
+    expect(audibleAfter).toEqual(audibleBefore);
+  });
+
+  it("rejects invalid MIDI split boundaries", () => {
+    expect(splitMidiClipAtBeat(midiClip, 8)).toBeNull();
+    expect(splitMidiClipAtBeat(midiClip, 12)).toBeNull();
+  });
+
+  it("builds MIDI split patches for a single commit batch", () => {
+    const patches = buildMidiSplitPatches("trk-midi", midiClip, 10, {
+      createClipId: () => "clip-right",
+      createNoteId: () => "note-right",
+    });
+
+    expect(patches).toEqual([
+      {
+        type: "replaceMidiClip",
+        trackId: "trk-midi",
+        clipId: "clip-midi",
+        clip: expect.objectContaining({ durationBeats: 2 }),
+      },
+      {
+        type: "addMidiClip",
+        trackId: "trk-midi",
+        clip: expect.objectContaining({ id: "clip-right", startBeat: 10 }),
+      },
+    ]);
+  });
+
+  it("splits audio clips, shares the asset, and advances right source offsets", () => {
+    const split = splitAudioClipAtBeat(
+      { ...audioClip, sourceOffsetBeats: 2 },
+      16,
+      () => "clip-right",
+    );
+
+    expect(split).toEqual({
+      left: {
+        ...audioClip,
+        durationBeats: 4,
+        sourceOffsetBeats: 2,
+      },
+      right: {
+        ...audioClip,
+        id: "clip-right",
+        startBeat: 16,
+        durationBeats: 4,
+        sourceOffsetBeats: 6,
+      },
+    });
+  });
+
+  it("builds audio split patches for a single commit batch", () => {
+    const patches = buildAudioSplitPatches(
+      "trk-audio",
+      { ...audioClip, sourceOffsetBeats: 1 },
+      14,
+      () => "clip-right",
+    );
+
+    expect(patches?.[0]).toMatchObject({
+      type: "replaceAudioClip",
+      clip: { durationBeats: 2, sourceOffsetBeats: 1 },
+    });
+    expect(patches?.[1]).toMatchObject({
+      type: "addAudioClip",
+      clip: { id: "clip-right", startBeat: 14, sourceOffsetBeats: 3 },
+    });
+  });
+
+  it("builds delete patches and skips locked clips", () => {
+    const lockedMidi = { ...midiClip, id: "clip-locked", locked: true };
+    const result = buildClipDeletePatches([
+      midiItem(midiClip, 0),
+      midiItem(lockedMidi, 0),
+      audioItem(audioClip, 1),
+    ]);
+
+    expect(result.skippedLockedClipIds).toEqual(["clip-locked"]);
+    expect(result.removedClipIds).toEqual(["clip-midi", "clip-audio"]);
+    expect(result.patches).toEqual([
+      { type: "removeMidiClip", trackId: "trk-midi", clipId: "clip-midi" },
+      { type: "removeAudioClip", trackId: "trk-audio", clipId: "clip-audio" },
+    ]);
   });
 
   it("resizes MIDI loop duration without shrinking below source length", () => {

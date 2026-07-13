@@ -3,12 +3,23 @@ import {
   sourceDurationForMidiClip,
   type AudioClip,
   type Beat,
+  type ClipId,
   type MidiClip,
   type MidiNote,
+  type NoteId,
+  type ProjectPatch,
+  type TrackId,
 } from "@/lib/project";
+import { createClipId, createNoteId } from "@/lib/project/helpers";
 
 export const CLIP_SNAP_BEATS = 0.25;
 export const MIN_CLIP_VISUAL_WIDTH_PX = 24;
+
+export type SnapMode = "bar" | "beat" | "quarter-beat" | "off";
+
+export type AudioClipWithSourceOffset = AudioClip & {
+  sourceOffsetBeats?: Beat;
+};
 
 export interface MiniMidiNoteRect {
   id: string;
@@ -19,8 +30,121 @@ export interface MiniMidiNoteRect {
   isRepeat: boolean;
 }
 
-export function snapClipBeat(beat: Beat, snap = CLIP_SNAP_BEATS): Beat {
+export interface BeatInterval {
+  startBeat: Beat;
+  endBeat: Beat;
+}
+
+export interface TrackIndexInterval {
+  startIndex: number;
+  endIndex: number;
+}
+
+export interface ClipGroupItem {
+  kind: "midi" | "audio";
+  trackId: TrackId;
+  trackIndex: number;
+  clip: MidiClip | AudioClip;
+}
+
+export interface ClipGroupMoveResult {
+  items: ClipGroupItem[];
+  deltaBeats: Beat;
+}
+
+export interface ClipClipboardMidiNoteEntry {
+  beatOffset: Beat;
+  pitch: number;
+  durationBeats: Beat;
+  velocity: number;
+}
+
+export interface ClipClipboardMidiEntry {
+  kind: "midi";
+  trackOffset: number;
+  beatOffset: Beat;
+  name: string;
+  durationBeats: Beat;
+  loopOffsetBeats?: Beat;
+  loopLengthBeats?: Beat;
+  locked: boolean;
+  notes: readonly ClipClipboardMidiNoteEntry[];
+}
+
+export interface ClipClipboardAudioEntry {
+  kind: "audio";
+  trackOffset: number;
+  beatOffset: Beat;
+  name: string;
+  durationBeats: Beat;
+  assetPath: string;
+  sourceOffsetBeats?: Beat;
+  locked: boolean;
+}
+
+export type ClipClipboardEntry = ClipClipboardMidiEntry | ClipClipboardAudioEntry;
+
+export interface ClipClipboard {
+  entries: readonly ClipClipboardEntry[];
+}
+
+export interface DestinationTrackRef {
+  id: TrackId;
+  kind: "midi" | "audio";
+}
+
+export interface ClipPatchBatch {
+  patches: ProjectPatch[];
+  newClipIds: ClipId[];
+}
+
+export type ClipDeletePatch =
+  | { type: "removeMidiClip"; trackId: TrackId; clipId: ClipId }
+  | { type: "removeAudioClip"; trackId: TrackId; clipId: ClipId };
+
+export interface ClipDeletePatchesResult {
+  patches: ClipDeletePatch[];
+  removedClipIds: ClipId[];
+  skippedLockedClipIds: ClipId[];
+}
+
+export interface MidiSplitResult {
+  left: MidiClip;
+  right: MidiClip;
+}
+
+export interface AudioSplitResult {
+  left: AudioClipWithSourceOffset;
+  right: AudioClipWithSourceOffset;
+}
+
+const MIN_CLIP_DURATION_BEATS = 0.001;
+const EPSILON = 1e-6;
+
+export function snapBeatsForMode(mode: SnapMode, beatsPerBar: number): number | null {
+  switch (mode) {
+    case "bar":
+      return beatsPerBar;
+    case "beat":
+      return 1;
+    case "quarter-beat":
+      return 0.25;
+    case "off":
+      return null;
+  }
+}
+
+export function snapClipBeat(beat: Beat, snap: Beat | null = CLIP_SNAP_BEATS): Beat {
+  if (snap === null || snap <= 0) return beat;
   return Math.round(beat / snap) * snap;
+}
+
+export function snapBeatForMode(
+  beat: Beat,
+  mode: SnapMode,
+  beatsPerBar: number,
+): Beat {
+  return snapClipBeat(beat, snapBeatsForMode(mode, beatsPerBar));
 }
 
 export function projectEndBeat(lengthBars: number, beatsPerBar: number): Beat {
@@ -31,7 +155,7 @@ export function moveMidiClip(
   clip: MidiClip,
   rawDeltaBeats: Beat,
   maxBeat: Beat,
-  snap = CLIP_SNAP_BEATS,
+  snap: Beat | null = CLIP_SNAP_BEATS,
 ): MidiClip {
   const delta = clampedMoveDelta(
     clip.startBeat,
@@ -52,7 +176,7 @@ export function moveAudioClip(
   clip: AudioClip,
   rawDeltaBeats: Beat,
   maxBeat: Beat,
-  snap = CLIP_SNAP_BEATS,
+  snap: Beat | null = CLIP_SNAP_BEATS,
 ): AudioClip {
   const delta = clampedMoveDelta(
     clip.startBeat,
@@ -68,11 +192,444 @@ export function moveAudioClip(
   };
 }
 
+export function moveClipGroup(
+  items: readonly ClipGroupItem[],
+  rawDeltaBeats: Beat,
+  maxBeat: Beat,
+  snap: Beat | null = CLIP_SNAP_BEATS,
+): ClipGroupMoveResult | null {
+  if (items.length === 0) return null;
+
+  const bounds = clipGroupBounds(items);
+  const delta = clampedGroupMoveDelta(bounds, rawDeltaBeats, maxBeat, snap);
+  if (delta === 0) {
+    return { items: [...items], deltaBeats: 0 };
+  }
+
+  return {
+    deltaBeats: delta,
+    items: items.map((item) => {
+      if (item.kind === "midi") {
+        return {
+          ...item,
+          clip: moveMidiClip(item.clip as MidiClip, delta, maxBeat, null),
+        };
+      }
+      return {
+        ...item,
+        clip: moveAudioClip(item.clip as AudioClip, delta, maxBeat, null),
+      };
+    }),
+  };
+}
+
+export function buildClipGroupMovePatches(
+  items: readonly ClipGroupItem[],
+  rawDeltaBeats: Beat,
+  maxBeat: Beat,
+  snap: Beat | null = CLIP_SNAP_BEATS,
+): ProjectPatch[] | null {
+  const moved = moveClipGroup(items, rawDeltaBeats, maxBeat, snap);
+  if (!moved || moved.deltaBeats === 0) return null;
+
+  return moved.items.map((item) => {
+    if (item.kind === "midi") {
+      return {
+        type: "replaceMidiClip" as const,
+        trackId: item.trackId,
+        clipId: item.clip.id,
+        clip: item.clip as MidiClip,
+      };
+    }
+    return {
+      type: "replaceAudioClip" as const,
+      trackId: item.trackId,
+      clipId: item.clip.id,
+      clip: item.clip as AudioClip,
+    };
+  });
+}
+
+export function normalizeBeatInterval(startBeat: Beat, endBeat: Beat): BeatInterval {
+  return {
+    startBeat: Math.min(startBeat, endBeat),
+    endBeat: Math.max(startBeat, endBeat),
+  };
+}
+
+export function normalizeTrackIndexInterval(
+  startIndex: number,
+  endIndex: number,
+): TrackIndexInterval {
+  return {
+    startIndex: Math.min(startIndex, endIndex),
+    endIndex: Math.max(startIndex, endIndex),
+  };
+}
+
+export function clipIntersectsBeatInterval(
+  clip: Pick<MidiClip | AudioClip, "startBeat" | "durationBeats">,
+  beatInterval: BeatInterval,
+): boolean {
+  const clipEnd = clip.startBeat + clip.durationBeats;
+  return (
+    clip.startBeat < beatInterval.endBeat - EPSILON &&
+    clipEnd > beatInterval.startBeat + EPSILON
+  );
+}
+
+export function trackIndexInInterval(
+  trackIndex: number,
+  trackInterval: TrackIndexInterval,
+): boolean {
+  return trackIndex >= trackInterval.startIndex && trackIndex <= trackInterval.endIndex;
+}
+
+export function getClipsInMarquee(
+  items: readonly ClipGroupItem[],
+  beatInterval: BeatInterval,
+  trackInterval: TrackIndexInterval,
+): ClipGroupItem[] {
+  return items.filter(
+    (item) =>
+      trackIndexInInterval(item.trackIndex, trackInterval) &&
+      clipIntersectsBeatInterval(item.clip, beatInterval),
+  );
+}
+
+export function normalizeClipsForClipboard(
+  items: readonly ClipGroupItem[],
+): ClipClipboard | null {
+  if (items.length === 0) return null;
+
+  const anchorBeat = Math.min(...items.map((item) => item.clip.startBeat));
+  const anchorTrackIndex = Math.min(...items.map((item) => item.trackIndex));
+
+  const entries = items.map((item): ClipClipboardEntry => {
+    const beatOffset = item.clip.startBeat - anchorBeat;
+    const trackOffset = item.trackIndex - anchorTrackIndex;
+
+    if (item.kind === "midi") {
+      const clip = item.clip as MidiClip;
+      return {
+        kind: "midi",
+        trackOffset,
+        beatOffset,
+        name: clip.name,
+        durationBeats: clip.durationBeats,
+        loopOffsetBeats: clip.loopOffsetBeats,
+        loopLengthBeats: clip.loopLengthBeats,
+        locked: clip.locked,
+        notes: clip.notes.map((note) => ({
+          beatOffset: note.startBeat - clip.startBeat,
+          pitch: note.pitch,
+          durationBeats: note.durationBeats,
+          velocity: note.velocity,
+        })),
+      };
+    }
+
+    const clip = item.clip as AudioClipWithSourceOffset;
+    return {
+      kind: "audio",
+      trackOffset,
+      beatOffset,
+      name: clip.name,
+      durationBeats: clip.durationBeats,
+      assetPath: clip.assetPath,
+      sourceOffsetBeats: clip.sourceOffsetBeats,
+      locked: clip.locked,
+    };
+  });
+
+  return { entries };
+}
+
+export function buildPasteClipPatches(input: {
+  clipboard: ClipClipboard;
+  anchorBeat: Beat;
+  anchorTrackIndex: number;
+  destinationTracks: readonly DestinationTrackRef[];
+  maxBeat: Beat;
+  createClipId?: () => ClipId;
+  createNoteId?: () => NoteId;
+}): ClipPatchBatch | null {
+  const nextClipId = input.createClipId ?? createClipId;
+  const nextNoteId = input.createNoteId ?? createNoteId;
+
+  const patches: ProjectPatch[] = [];
+  const newClipIds: ClipId[] = [];
+
+  for (const entry of input.clipboard.entries) {
+    const destinationTrackId = resolveDestinationTrack(
+      input.destinationTracks,
+      input.anchorTrackIndex,
+      entry.trackOffset,
+      entry.kind,
+    );
+    if (!destinationTrackId) continue;
+
+    const startBeat = input.anchorBeat + entry.beatOffset;
+    const endBeat = startBeat + entry.durationBeats;
+    if (startBeat < 0 || endBeat > input.maxBeat + EPSILON) {
+      return null;
+    }
+
+    const clipId = nextClipId();
+    newClipIds.push(clipId);
+
+    if (entry.kind === "midi") {
+      const clip: MidiClip = {
+        id: clipId,
+        trackId: destinationTrackId,
+        name: entry.name,
+        startBeat,
+        durationBeats: entry.durationBeats,
+        loopOffsetBeats: entry.loopOffsetBeats,
+        loopLengthBeats: entry.loopLengthBeats,
+        locked: entry.locked,
+        notes: entry.notes.map((note) => ({
+          id: nextNoteId(),
+          pitch: note.pitch,
+          startBeat: startBeat + note.beatOffset,
+          durationBeats: note.durationBeats,
+          velocity: note.velocity,
+        })),
+      };
+      patches.push({ type: "addMidiClip", trackId: destinationTrackId, clip });
+      continue;
+    }
+
+    const clip: AudioClipWithSourceOffset = {
+      id: clipId,
+      trackId: destinationTrackId,
+      name: entry.name,
+      startBeat,
+      durationBeats: entry.durationBeats,
+      assetPath: entry.assetPath,
+      locked: entry.locked,
+      ...(entry.sourceOffsetBeats !== undefined
+        ? { sourceOffsetBeats: entry.sourceOffsetBeats }
+        : {}),
+    };
+    patches.push({ type: "addAudioClip", trackId: destinationTrackId, clip });
+  }
+
+  if (patches.length === 0) return null;
+  return { patches, newClipIds };
+}
+
+export function buildDuplicateClipPatches(input: {
+  items: readonly ClipGroupItem[];
+  anchorBeat: Beat;
+  anchorTrackIndex: number;
+  destinationTracks: readonly DestinationTrackRef[];
+  maxBeat: Beat;
+  createClipId?: () => ClipId;
+  createNoteId?: () => NoteId;
+}): ClipPatchBatch | null {
+  const clipboard = normalizeClipsForClipboard(input.items);
+  if (!clipboard) return null;
+  return buildPasteClipPatches({
+    clipboard,
+    anchorBeat: input.anchorBeat,
+    anchorTrackIndex: input.anchorTrackIndex,
+    destinationTracks: input.destinationTracks,
+    maxBeat: input.maxBeat,
+    createClipId: input.createClipId,
+    createNoteId: input.createNoteId,
+  });
+}
+
+export function buildClipDeletePatches(
+  items: readonly ClipGroupItem[],
+): ClipDeletePatchesResult {
+  const patches: ClipDeletePatch[] = [];
+  const removedClipIds: ClipId[] = [];
+  const skippedLockedClipIds: ClipId[] = [];
+
+  for (const item of items) {
+    if (item.clip.locked) {
+      skippedLockedClipIds.push(item.clip.id);
+      continue;
+    }
+
+    removedClipIds.push(item.clip.id);
+    if (item.kind === "midi") {
+      patches.push({
+        type: "removeMidiClip",
+        trackId: item.trackId,
+        clipId: item.clip.id,
+      });
+      continue;
+    }
+
+    patches.push({
+      type: "removeAudioClip",
+      trackId: item.trackId,
+      clipId: item.clip.id,
+    });
+  }
+
+  return { patches, removedClipIds, skippedLockedClipIds };
+}
+
+export function splitMidiClipAtBeat(
+  clip: MidiClip,
+  splitBeat: Beat,
+  options: {
+    createClipId?: () => ClipId;
+    createNoteId?: () => NoteId;
+  } = {},
+): MidiSplitResult | null {
+  const nextClipId = options.createClipId ?? createClipId;
+  const nextNoteId = options.createNoteId ?? createNoteId;
+
+  const clipEnd = clip.startBeat + clip.durationBeats;
+  if (
+    splitBeat <= clip.startBeat + EPSILON ||
+    splitBeat >= clipEnd - EPSILON
+  ) {
+    return null;
+  }
+
+  const sourceNotes = expandedMidiClipNotes(clip);
+  const leftNotes: MidiNote[] = [];
+  const rightNotes: MidiNote[] = [];
+
+  for (const note of sourceNotes) {
+    const parts = partitionNoteAtBeat(note, splitBeat);
+    if (parts.left && parts.left.durationBeats > EPSILON) {
+      leftNotes.push(parts.left);
+    }
+    if (parts.right && parts.right.durationBeats > EPSILON) {
+      rightNotes.push({
+        ...parts.right,
+        id: nextNoteId(),
+      });
+    }
+  }
+
+  const leftDuration = splitBeat - clip.startBeat;
+  const rightDuration = clipEnd - splitBeat;
+  if (leftDuration < MIN_CLIP_DURATION_BEATS || rightDuration < MIN_CLIP_DURATION_BEATS) {
+    return null;
+  }
+
+  return {
+    left: {
+      ...clip,
+      startBeat: clip.startBeat,
+      durationBeats: leftDuration,
+      notes: leftNotes,
+      loopOffsetBeats: undefined,
+      loopLengthBeats: undefined,
+    },
+    right: {
+      ...clip,
+      id: nextClipId(),
+      startBeat: splitBeat,
+      durationBeats: rightDuration,
+      notes: rightNotes,
+      loopOffsetBeats: undefined,
+      loopLengthBeats: undefined,
+    },
+  };
+}
+
+export function buildMidiSplitPatches(
+  trackId: TrackId,
+  clip: MidiClip,
+  splitBeat: Beat,
+  options: {
+    createClipId?: () => ClipId;
+    createNoteId?: () => NoteId;
+  } = {},
+): ProjectPatch[] | null {
+  const result = splitMidiClipAtBeat(clip, splitBeat, options);
+  if (!result) return null;
+
+  return [
+    {
+      type: "replaceMidiClip",
+      trackId,
+      clipId: clip.id,
+      clip: result.left,
+    },
+    {
+      type: "addMidiClip",
+      trackId,
+      clip: result.right,
+    },
+  ];
+}
+
+export function splitAudioClipAtBeat(
+  clip: AudioClipWithSourceOffset,
+  splitBeat: Beat,
+  createId: () => ClipId = createClipId,
+): AudioSplitResult | null {
+  const clipEnd = clip.startBeat + clip.durationBeats;
+  if (
+    splitBeat <= clip.startBeat + EPSILON ||
+    splitBeat >= clipEnd - EPSILON
+  ) {
+    return null;
+  }
+
+  const leftDuration = splitBeat - clip.startBeat;
+  const rightDuration = clipEnd - splitBeat;
+  if (leftDuration < MIN_CLIP_DURATION_BEATS || rightDuration < MIN_CLIP_DURATION_BEATS) {
+    return null;
+  }
+
+  const sourceOffset = clip.sourceOffsetBeats ?? 0;
+  const splitOffset = splitBeat - clip.startBeat;
+
+  return {
+    left: {
+      ...clip,
+      durationBeats: leftDuration,
+    },
+    right: {
+      ...clip,
+      id: createId(),
+      startBeat: splitBeat,
+      durationBeats: rightDuration,
+      sourceOffsetBeats: sourceOffset + splitOffset,
+    },
+  };
+}
+
+export function buildAudioSplitPatches(
+  trackId: TrackId,
+  clip: AudioClipWithSourceOffset,
+  splitBeat: Beat,
+  createId: () => ClipId = createClipId,
+): ProjectPatch[] | null {
+  const result = splitAudioClipAtBeat(clip, splitBeat, createId);
+  if (!result) return null;
+
+  return [
+    {
+      type: "replaceAudioClip",
+      trackId,
+      clipId: clip.id,
+      clip: result.left,
+    },
+    {
+      type: "addAudioClip",
+      trackId,
+      clip: result.right,
+    },
+  ];
+}
+
 export function resizeMidiClipLoop(
   clip: MidiClip,
   rawDurationBeats: Beat,
   maxBeat: Beat,
-  snap = CLIP_SNAP_BEATS,
+  snap: Beat | null = CLIP_SNAP_BEATS,
 ): MidiClip {
   const sourceDuration = sourceDurationForMidiClip(clip);
   const maxDuration = Math.max(sourceDuration, maxBeat - clip.startBeat);
@@ -129,14 +686,86 @@ export function shiftNotes(notes: readonly MidiNote[], deltaBeats: Beat): MidiNo
   }));
 }
 
+function clipGroupBounds(items: readonly ClipGroupItem[]): {
+  minStartBeat: Beat;
+  maxEndBeat: Beat;
+} {
+  let minStartBeat = Infinity;
+  let maxEndBeat = -Infinity;
+  for (const item of items) {
+    minStartBeat = Math.min(minStartBeat, item.clip.startBeat);
+    maxEndBeat = Math.max(maxEndBeat, item.clip.startBeat + item.clip.durationBeats);
+  }
+  return { minStartBeat, maxEndBeat };
+}
+
+function clampedGroupMoveDelta(
+  bounds: { minStartBeat: Beat; maxEndBeat: Beat },
+  rawDeltaBeats: Beat,
+  maxBeat: Beat,
+  snap: Beat | null,
+): Beat {
+  const rawNextStart = bounds.minStartBeat + rawDeltaBeats;
+  const snappedStart =
+    snap === null ? rawNextStart : snapClipBeat(rawNextStart, snap);
+  const groupDuration = bounds.maxEndBeat - bounds.minStartBeat;
+  const nextStart = clampBeat(snappedStart, 0, Math.max(0, maxBeat - groupDuration));
+  return nextStart - bounds.minStartBeat;
+}
+
+function resolveDestinationTrack(
+  destinationTracks: readonly DestinationTrackRef[],
+  anchorTrackIndex: number,
+  trackOffset: number,
+  entryKind: "midi" | "audio",
+): TrackId | null {
+  const destinationIndex = anchorTrackIndex + trackOffset;
+  if (destinationIndex < 0 || destinationIndex >= destinationTracks.length) {
+    return null;
+  }
+
+  const destination = destinationTracks[destinationIndex];
+  if (destination.kind !== entryKind) return null;
+  return destination.id;
+}
+
+function partitionNoteAtBeat(
+  note: MidiNote,
+  splitBeat: Beat,
+): { left?: MidiNote; right?: MidiNote } {
+  const noteEnd = note.startBeat + note.durationBeats;
+
+  if (noteEnd <= splitBeat + EPSILON) {
+    return { left: note };
+  }
+  if (note.startBeat >= splitBeat - EPSILON) {
+    return { right: note };
+  }
+
+  const leftDuration = splitBeat - note.startBeat;
+  const rightDuration = noteEnd - splitBeat;
+  return {
+    left: {
+      ...note,
+      durationBeats: leftDuration,
+    },
+    right: {
+      ...note,
+      startBeat: splitBeat,
+      durationBeats: rightDuration,
+    },
+  };
+}
+
 function clampedMoveDelta(
   startBeat: Beat,
   durationBeats: Beat,
   rawDeltaBeats: Beat,
   maxBeat: Beat,
-  snap: Beat,
+  snap: Beat | null,
 ): Beat {
-  const snappedStart = snapClipBeat(startBeat + rawDeltaBeats, snap);
+  const rawNext = startBeat + rawDeltaBeats;
+  const snappedStart = snap === null ? rawNext : snapClipBeat(rawNext, snap);
   const nextStart = clampBeat(snappedStart, 0, Math.max(0, maxBeat - durationBeats));
   return nextStart - startBeat;
 }

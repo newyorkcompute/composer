@@ -7,7 +7,7 @@ import {
   useLayoutEffect,
   useState,
 } from "react";
-import { Plus, Upload, FileAudio } from "lucide-react";
+import { Plus, Upload, FileAudio, Copy, ClipboardPaste, CopyPlus, Trash2, Scissors } from "lucide-react";
 import { TransportBar } from "./TransportBar";
 import { SectionAddButton, SectionLane } from "./SectionLane";
 import { TimelineRuler } from "./TimelineRuler";
@@ -18,6 +18,7 @@ import { ComposerPanel } from "./ComposerPanel";
 import { ZoomControls } from "./ZoomControls";
 import { TRACK_HEADER_WIDTH } from "./constants";
 import { Button } from "@/components/ui/button";
+import { Separator } from "@/components/ui/separator";
 import {
   Tooltip,
   TooltipContent,
@@ -29,6 +30,12 @@ import {
 } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useEditorHistoryShortcuts } from "@/hooks/useEditorHistoryShortcuts";
+import { useArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
+import {
+  ArrangementSessionProvider,
+  useArrangementSession,
+  type SnapMode,
+} from "@/hooks/useArrangementSession";
 import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
 import {
   applyShiftWheelHorizontalScroll,
@@ -58,6 +65,134 @@ import {
 } from "@/lib/project";
 import { importMidiToClip, MidiImportError } from "@/lib/midi/io";
 import { createArrangementScrollSync } from "@/lib/editor/arrangement-scroll-sync";
+
+const SNAP_OPTIONS: { mode: SnapMode; label: string }[] = [
+  { mode: "bar", label: "Bar" },
+  { mode: "beat", label: "Beat" },
+  { mode: "quarter-beat", label: "1/4" },
+  { mode: "off", label: "Off" },
+];
+
+function ArrangementEditControls() {
+  const { snapMode, setSnapMode } = useArrangementSession();
+  const {
+    copy,
+    paste,
+    duplicate,
+    deleteClips,
+    split,
+    canCopy,
+    canPaste,
+    canDuplicate,
+    canDelete,
+    canSplit,
+  } = useArrangementClipCommands();
+
+  return (
+    <>
+      <Separator orientation="vertical" className="mx-1 h-5" />
+      <div className="flex items-center gap-0.5" role="group" aria-label="Snap grid">
+        {SNAP_OPTIONS.map((option) => (
+          <Tooltip key={option.mode}>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                variant={snapMode === option.mode ? "secondary" : "ghost"}
+                size="sm"
+                className="h-7 px-2 text-[10px]"
+                aria-pressed={snapMode === option.mode}
+                onClick={() => setSnapMode(option.mode)}
+              >
+                {option.label}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              Snap {option.label === "1/4" ? "1/4 beat" : option.label.toLowerCase()}
+            </TooltipContent>
+          </Tooltip>
+        ))}
+      </div>
+      <Separator orientation="vertical" className="mx-1 h-5" />
+      <div className="flex items-center gap-0.5" role="group" aria-label="Clip editing">
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={!canCopy}
+              aria-label="Copy clips"
+              onClick={copy}
+            >
+              <Copy size={14} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Copy (Cmd/Ctrl+C)</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={!canPaste}
+              aria-label="Paste clips"
+              onClick={paste}
+            >
+              <ClipboardPaste size={14} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Paste at playhead (Cmd/Ctrl+V)</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={!canDuplicate}
+              aria-label="Duplicate clips"
+              onClick={duplicate}
+            >
+              <CopyPlus size={14} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Duplicate (Cmd/Ctrl+D)</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={!canDelete}
+              aria-label="Delete clips"
+              onClick={deleteClips}
+            >
+              <Trash2 size={14} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Delete (Delete/Backspace)</TooltipContent>
+        </Tooltip>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              disabled={!canSplit}
+              aria-label="Split clips at playhead"
+              onClick={split}
+            >
+              <Scissors size={14} />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Split at playhead (Cmd/Ctrl+E)</TooltipContent>
+        </Tooltip>
+      </div>
+    </>
+  );
+}
 
 function EditorAppInner() {
   const { project, store, dispatch } = useProjectStore();
@@ -379,6 +514,7 @@ function EditorAppInner() {
       startBeat,
       durationBeats: durationBeats,
       assetPath: imported.assetPath,
+      sourceOffsetBeats: 0,
       locked: false,
     };
     dispatch({ type: "ADD_AUDIO_CLIP", trackId, clip });
@@ -446,6 +582,7 @@ function EditorAppInner() {
             </TooltipTrigger>
             <TooltipContent>Import audio file</TooltipContent>
           </Tooltip>
+          <ArrangementEditControls />
           <ZoomControls />
         </div>
 
@@ -510,7 +647,9 @@ function EditorAppInner() {
 export function EditorApp() {
   return (
     <ArrangementZoomProvider>
-      <EditorAppInner />
+      <ArrangementSessionProvider>
+        <EditorAppInner />
+      </ArrangementSessionProvider>
     </ArrangementZoomProvider>
   );
 }

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   isEditorTextEntryTarget,
+  resolveArrangementClipAction,
   resolveEditorHistoryAction,
   resolvePianoRollClipboardAction,
+  shouldHandleArrangementClipKey,
   shouldHandleEditorHistoryKey,
   shouldHandleNoteDeleteKey,
   shouldHandlePianoRollClipboardKey,
@@ -287,6 +289,175 @@ describe("shouldHandlePianoRollClipboardKey", () => {
         hasNoteSelection: false,
         hasClipboard: true,
         hasGridPointer: false,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("resolveArrangementClipAction", () => {
+  it("maps arrangement clip shortcuts", () => {
+    expect(
+      resolveArrangementClipAction({
+        key: "c",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+      }),
+    ).toBe("copy");
+    expect(
+      resolveArrangementClipAction({
+        key: "V",
+        metaKey: false,
+        ctrlKey: true,
+        shiftKey: false,
+        altKey: false,
+      }),
+    ).toBe("paste");
+    expect(
+      resolveArrangementClipAction({
+        key: "d",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+      }),
+    ).toBe("duplicate");
+    expect(
+      resolveArrangementClipAction({
+        key: "e",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+      }),
+    ).toBe("split");
+    expect(
+      resolveArrangementClipAction({
+        key: "Delete",
+        metaKey: false,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+      }),
+    ).toBe("delete");
+    expect(
+      resolveArrangementClipAction({
+        key: "Backspace",
+        metaKey: false,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+      }),
+    ).toBe("delete");
+  });
+});
+
+describe("shouldHandleArrangementClipKey", () => {
+  it("handles copy and paste when prerequisites are met", () => {
+    expect(
+      shouldHandleArrangementClipKey({
+        key: "c",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("DIV"),
+        isInsidePianoRoll: false,
+        hasCopySelection: true,
+        hasClipboard: false,
+        canDuplicate: true,
+        canDelete: true,
+        canSplit: true,
+      }),
+    ).toBe("copy");
+    expect(
+      shouldHandleArrangementClipKey({
+        key: "v",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("DIV"),
+        isInsidePianoRoll: false,
+        hasCopySelection: false,
+        hasClipboard: true,
+        canDuplicate: false,
+        canDelete: false,
+        canSplit: false,
+      }),
+    ).toBe("paste");
+  });
+
+  it("ignores piano-roll targets, text entry, repeats, and unavailable actions", () => {
+    expect(
+      shouldHandleArrangementClipKey({
+        key: "c",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("DIV"),
+        isInsidePianoRoll: true,
+        hasCopySelection: true,
+        hasClipboard: true,
+        canDuplicate: true,
+        canDelete: true,
+        canSplit: true,
+      }),
+    ).toBeNull();
+    expect(
+      shouldHandleArrangementClipKey({
+        key: "d",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        repeat: true,
+        target: node("DIV"),
+        isInsidePianoRoll: false,
+        hasCopySelection: true,
+        hasClipboard: false,
+        canDuplicate: true,
+        canDelete: true,
+        canSplit: true,
+      }),
+    ).toBeNull();
+    expect(
+      shouldHandleArrangementClipKey({
+        key: "e",
+        metaKey: true,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("INPUT"),
+        isInsidePianoRoll: false,
+        hasCopySelection: true,
+        hasClipboard: false,
+        canDuplicate: true,
+        canDelete: true,
+        canSplit: true,
+      }),
+    ).toBeNull();
+    expect(
+      shouldHandleArrangementClipKey({
+        key: "Delete",
+        metaKey: false,
+        ctrlKey: false,
+        shiftKey: false,
+        altKey: false,
+        repeat: false,
+        target: node("DIV"),
+        isInsidePianoRoll: false,
+        hasCopySelection: true,
+        hasClipboard: true,
+        canDuplicate: true,
+        canDelete: false,
+        canSplit: true,
       }),
     ).toBeNull();
   });

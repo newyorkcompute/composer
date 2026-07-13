@@ -3,6 +3,7 @@
 import {
   Play,
   Square,
+  Repeat,
   Undo2,
   Redo2,
   Download,
@@ -16,10 +17,11 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
 import { exportProjectMidi } from "@/lib/midi/io";
-import { beatsToBars } from "@/lib/project";
+import { barsToBeats, beatsToBars } from "@/lib/project";
 
 interface TransportBarProps {
   composerOpen: boolean;
@@ -29,6 +31,9 @@ interface TransportBarProps {
 export function TransportBar({ composerOpen, onComposerToggle }: TransportBarProps) {
   const { project, store, dispatch, canUndo, canRedo } = useProjectStore();
   const { isPlaying, play, stop, currentBeat } = usePlayback();
+  const { cycleEnabled, toggleCycle } = useArrangementSession();
+  const { beatsPerBar } = project.timeSignature;
+  const projectEndBeat = barsToBeats(project.lengthBars, project.timeSignature);
 
   const currentBar = Math.floor(
     beatsToBars(currentBeat, project.timeSignature),
@@ -58,6 +63,29 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
               </Button>
             </TooltipTrigger>
             <TooltipContent>{isPlaying ? "Stop (Space)" : "Play (Space)"}</TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon-sm"
+                variant={cycleEnabled ? "default" : "ghost"}
+                onClick={() =>
+                  toggleCycle({
+                    playheadBeat: currentBeat,
+                    beatsPerBar,
+                    projectEndBeat,
+                  })
+                }
+                aria-label={cycleEnabled ? "Disable cycle" : "Enable cycle"}
+                aria-pressed={cycleEnabled}
+              >
+                <Repeat size={16} />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              {cycleEnabled ? "Disable cycle playback" : "Enable cycle playback"}
+            </TooltipContent>
           </Tooltip>
         </div>
         <div className="flex items-center gap-1">

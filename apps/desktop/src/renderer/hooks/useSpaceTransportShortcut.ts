@@ -6,10 +6,16 @@ import {
   domElementToSpaceTransportNode,
   shouldHandleSpaceTransportKey,
 } from "@/lib/editor/space-transport-shortcut";
+import { useArrangementSession } from "./useArrangementSession";
 import { useProjectStore } from "./useProjectStore";
 
 export function useSpaceTransportShortcut(): void {
   const { project } = useProjectStore();
+  const { cycleEnabled, cycleRange } = useArrangementSession();
+
+  useEffect(() => {
+    playbackEngine.setCycleConfig(cycleEnabled, cycleRange);
+  }, [cycleEnabled, cycleRange]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

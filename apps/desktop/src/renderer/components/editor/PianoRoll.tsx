@@ -22,7 +22,6 @@ import { useProjectStore } from "@/hooks/useProjectStore";
 import { usePianoRollZoom } from "@/hooks/usePianoRollZoom";
 import {
   createNoteId,
-  findMidiClip,
   isPreviewOnlyClip,
   sourceDurationForMidiClip,
   type MidiNote,
@@ -220,19 +219,26 @@ export function PianoRoll({
     });
   }
 
-  const selectedClip = useMemo(() => {
+  const selectedClipContext = useMemo(() => {
+    if (project.selection.clipIds.length !== 1) return null;
     const clipId = project.selection.clipIds[0];
-    const trackId = project.selection.trackIds[0];
-    if (!clipId || !trackId) return null;
-    return findMidiClip(project, trackId, clipId) ?? null;
+    for (const track of project.tracks) {
+      if (track.kind !== "midi") continue;
+      const clip = track.clips.find((candidate) => candidate.id === clipId);
+      if (clip) {
+        return { clip, trackId: track.id };
+      }
+    }
+    return null;
   }, [project]);
 
+  const selectedClip = selectedClipContext?.clip ?? null;
+  const trackId = selectedClipContext?.trackId ?? null;
+
   const isPreviewClip = useMemo(() => {
-    const clipId = project.selection.clipIds[0];
-    const trackId = project.selection.trackIds[0];
-    if (!clipId || !trackId) return false;
-    return isPreviewOnlyClip(store, trackId, clipId);
-  }, [project.selection.clipIds, project.selection.trackIds, store]);
+    if (!selectedClip || !trackId) return false;
+    return isPreviewOnlyClip(store, trackId, selectedClip.id);
+  }, [selectedClip, trackId, store]);
 
   const selectedSourceDuration = selectedClip ? sourceDurationForMidiClip(selectedClip) : 0;
   const selectedSourceBounds = selectedClip
@@ -245,7 +251,6 @@ export function PianoRoll({
   const rollHeight = pianoRollHeight(rowHeight);
   const noteHeight = rowHeight - 2;
   const isDisabled = !selectedClip;
-  const trackId = project.selection.trackIds[0] ?? null;
   const selectedNoteIds = project.selection.noteIds;
   const displaySelectedNoteIds = marqueePreviewNoteIds ?? selectedNoteIds;
   const selectedClipNoteIds = useMemo(() => {

@@ -1,4 +1,5 @@
 import type {
+  AudioClip,
   AudioTrack,
   Bar,
   Beat,
@@ -61,6 +62,20 @@ export function findMidiClip(
   return track?.clips.find((c) => c.id === clipId);
 }
 
+export function findAudioTrack(project: Project, trackId: TrackId): AudioTrack | undefined {
+  const track = findTrack(project, trackId);
+  return track?.kind === "audio" ? track : undefined;
+}
+
+export function findAudioClip(
+  project: Project,
+  trackId: TrackId,
+  clipId: ClipId,
+): AudioClip | undefined {
+  const track = findAudioTrack(project, trackId);
+  return track?.clips.find((c) => c.id === clipId);
+}
+
 export function cloneProject(project: Project): Project {
   return structuredClone(project) as Project;
 }
@@ -102,11 +117,30 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
         ...track,
         clips: track.clips.map((c) => (c.id === patch.clipId ? patch.clip : c)),
       }));
-    case "removeMidiClip":
-      return mapMidiTrack(project, patch.trackId, (track) => ({
+    case "removeMidiClip": {
+      const clip = findMidiClip(project, patch.trackId, patch.clipId);
+      const next = mapMidiTrack(project, patch.trackId, (track) => ({
         ...track,
         clips: track.clips.filter((c) => c.id !== patch.clipId),
       }));
+      if (!clip) return next;
+      return {
+        ...next,
+        selection: selectionAfterClipRemoval(project, clip),
+      };
+    }
+    case "removeAudioClip": {
+      const clip = findAudioClip(project, patch.trackId, patch.clipId);
+      const next = mapAudioTrack(project, patch.trackId, (track) => ({
+        ...track,
+        clips: track.clips.filter((c) => c.id !== patch.clipId),
+      }));
+      if (!clip) return next;
+      return {
+        ...next,
+        selection: selectionAfterClipRemoval(project, clip),
+      };
+    }
     case "setMidiClipNotes":
       return mapMidiTrack(project, patch.trackId, (track) => ({
         ...track,
@@ -193,6 +227,25 @@ export function normalizeSectionName(name: string): string | null {
   const trimmed = name.trim();
   if (!trimmed) return null;
   return trimmed.slice(0, MAX_SECTION_NAME_LENGTH);
+}
+
+export function selectionAfterClipRemoval(
+  project: Project,
+  removedClip: MidiClip | AudioClip,
+): Project["selection"] {
+  const removedNoteIds = new Set<NoteId>();
+  if ("notes" in removedClip) {
+    for (const note of removedClip.notes) {
+      removedNoteIds.add(note.id);
+    }
+  }
+
+  return {
+    trackIds: project.selection.trackIds,
+    clipIds: project.selection.clipIds.filter((id) => id !== removedClip.id),
+    noteIds: project.selection.noteIds.filter((id) => !removedNoteIds.has(id)),
+    barRange: project.selection.barRange,
+  };
 }
 
 export function selectionAfterTrackRemoval(
@@ -296,15 +349,19 @@ export function isPreviewOnlyClip(
   trackId: TrackId,
   clipId: ClipId,
 ): boolean {
-  const inCommitted =
+  const inCommittedMidi =
     findMidiTrack(store.committed, trackId)?.clips.some((c) => c.id === clipId) ?? false;
-  if (inCommitted) return false;
+  const inCommittedAudio =
+    findAudioTrack(store.committed, trackId)?.clips.some((c) => c.id === clipId) ?? false;
+  if (inCommittedMidi || inCommittedAudio) return false;
   if (!store.preview) return false;
   const take = getActiveTakeFromStore(store);
   if (!take) return false;
   return take.patches.some((patch) => {
     if (patch.type === "addMidiClip" && patch.clip.id === clipId) return true;
     if (patch.type === "replaceMidiClip" && patch.clip.id === clipId) return true;
+    if (patch.type === "addAudioClip" && patch.clip.id === clipId) return true;
+    if (patch.type === "replaceAudioClip" && patch.clip.id === clipId) return true;
     return false;
   });
 }
