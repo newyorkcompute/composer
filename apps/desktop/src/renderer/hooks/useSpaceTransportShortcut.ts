@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { isBounceActive } from "@/lib/audio/bounce-lock";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import {
   domElementToSpaceTransportNode,
@@ -19,6 +20,7 @@ export function useSpaceTransportShortcut(): void {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (isBounceActive()) return;
       if (
         !shouldHandleSpaceTransportKey({
           key: event.key,

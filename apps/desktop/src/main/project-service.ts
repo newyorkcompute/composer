@@ -476,6 +476,21 @@ export class ProjectService {
     return true;
   }
 
+  async exportWav(
+    parent: BrowserWindow,
+    suggestedName: string,
+    data: Uint8Array,
+  ): Promise<boolean> {
+    const result = await dialog.showSaveDialog(parent, {
+      title: "Export WAV",
+      defaultPath: suggestedName,
+      filters: [{ name: "WAV audio", extensions: ["wav"] }],
+    });
+    if (result.canceled || !result.filePath) return false;
+    await writeFile(result.filePath, data);
+    return true;
+  }
+
   async recent(): Promise<RecentProject[]> {
     try {
       const value = JSON.parse(await readFile(this.recentFile, "utf8")) as unknown;

@@ -6,6 +6,9 @@ export const MAX_IMPORT_FILE_BYTES = 50 * 1024 * 1024;
 /** Maximum total bytes across a multi-file drop/import batch. */
 export const MAX_IMPORT_BATCH_BYTES = 100 * 1024 * 1024;
 
+/** Maximum bytes for a single WAV bounce export over IPC (~50 min stereo 44.1kHz 16-bit). */
+export const MAX_EXPORT_WAV_BYTES = 500 * 1024 * 1024;
+
 export class ImportSizeError extends Error {
   constructor(message: string) {
     super(message);
@@ -56,6 +59,24 @@ export function assertDeclaredFileSizeMatches(
     const label = fileName ? `"${fileName}"` : "File";
     throw new ImportSizeError(
       `${label} size does not match its declared length.`,
+    );
+  }
+}
+
+export class ExportSizeError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ExportSizeError";
+  }
+}
+
+export function assertExportWavSize(byteLength: number): void {
+  if (!Number.isFinite(byteLength) || byteLength <= 0) {
+    throw new ExportSizeError("WAV export is empty or invalid.");
+  }
+  if (byteLength > MAX_EXPORT_WAV_BYTES) {
+    throw new ExportSizeError(
+      `WAV export exceeds the ${formatMegabytes(MAX_EXPORT_WAV_BYTES)} size limit.`,
     );
   }
 }

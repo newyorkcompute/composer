@@ -8,7 +8,7 @@ Composer is an open-source, AI-native desktop music workstation. The flagship ap
 - Edit MIDI notes in the piano roll and preview changes before applying them
 - Generate deterministic drums, bass, chords, and melodies locally or through the optional AI planner
 - Open, save, autosave, and recover portable `.composer-project` folders
-- Export MIDI and package unsigned macOS app, DMG, and ZIP builds
+- Export MIDI or bounce the audible mix to WAV, and package unsigned macOS app, DMG, and ZIP builds
 
 Editor shortcuts:
 

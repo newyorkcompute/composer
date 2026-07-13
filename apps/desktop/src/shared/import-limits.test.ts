@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  assertExportWavSize,
   assertImportBatchSize,
   assertImportFileSize,
   assertDeclaredFileSizeMatches,
+  ExportSizeError,
   ImportSizeError,
+  MAX_EXPORT_WAV_BYTES,
   MAX_IMPORT_BATCH_BYTES,
   MAX_IMPORT_FILE_BYTES,
   sumFileSizes,
@@ -63,6 +66,25 @@ describe("assertDeclaredFileSizeMatches", () => {
   it("rejects mismatched declared and actual sizes", () => {
     expect(() => assertDeclaredFileSizeMatches(10, 20, "lying.wav")).toThrow(
       ImportSizeError,
+    );
+  });
+});
+
+describe("assertExportWavSize", () => {
+  it("accepts exports within the WAV size limit", () => {
+    expect(() => assertExportWavSize(1024)).not.toThrow();
+  });
+
+  it("rejects empty exports", () => {
+    expect(() => assertExportWavSize(0)).toThrow(ExportSizeError);
+  });
+
+  it("rejects exports above the WAV size limit", () => {
+    expect(() => assertExportWavSize(MAX_EXPORT_WAV_BYTES + 1)).toThrow(
+      ExportSizeError,
+    );
+    expect(() => assertExportWavSize(MAX_EXPORT_WAV_BYTES + 1)).toThrow(
+      /size limit/i,
     );
   });
 });

@@ -17,7 +17,10 @@ import { PlannerNotConfiguredError, planComposerIntent } from "./main/planner";
 import { ProjectService } from "./main/project-service";
 import { composerRequestSchema } from "./renderer/lib/agent/schema";
 import { projectSchema } from "./shared/project-file";
-import { assertImportFileSize } from "./shared/import-limits";
+import {
+  assertExportWavSize,
+  assertImportFileSize,
+} from "./shared/import-limits";
 import { IPC_CHANNELS, type MenuCommand } from "./shared/ipc";
 
 protocol.registerSchemesAsPrivileged([
@@ -348,6 +351,22 @@ function registerIpcHandlers(service: ProjectService): void {
         throw new Error("Invalid MIDI export request.");
       }
       return service.exportMidi(window, suggestedName, data);
+    },
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.exportWav,
+    (event, suggestedName: unknown, data: unknown) => {
+      const window = trustedWindow(event);
+      if (
+        typeof suggestedName !== "string" ||
+        suggestedName.length < 1 ||
+        suggestedName.length > 240 ||
+        !(data instanceof Uint8Array)
+      ) {
+        throw new Error("Invalid WAV export request.");
+      }
+      assertExportWavSize(data.byteLength);
+      return service.exportWav(window, suggestedName, data);
     },
   );
   ipcMain.handle(IPC_CHANNELS.closeResponse, (event, saved: unknown) => {

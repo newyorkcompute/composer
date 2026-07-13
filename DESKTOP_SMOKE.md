@@ -24,6 +24,7 @@ Run this checklist against both `npm run dev` and the packaged macOS application
 
 - [ ] MIDI import uses a native picker and creates a playable clip.
 - [ ] MIDI export uses a native save dialog and produces a readable `.mid` file.
+- [ ] WAV bounce/export uses a native save dialog and produces a playable `.wav` of the audible mix.
 - [ ] Audio import copies the source file into the project's `assets/` directory.
 - [ ] New, Open, Save, and Save As use native desktop workflows.
 - [ ] A saved project reopens with MIDI notes, track settings, and copied audio intact.

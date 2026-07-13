@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   Play,
   Square,
@@ -23,9 +23,16 @@ import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
 import { usePlaybackBeat } from "@/hooks/usePlaybackBeat";
+import {
+  BounceCancelledError,
+  bounceProjectToWav,
+  type BounceProgress,
+} from "@/lib/audio/bounce-engine";
+import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { exportProjectMidi } from "@/lib/midi/io";
 import { barsToBeats, beatsToBars } from "@/lib/project";
+import { assertExportWavSize } from "../../../shared/import-limits";
 
 interface TransportBarProps {
   composerOpen: boolean;
@@ -68,20 +75,86 @@ function TransportBeatReadout({
   );
 }
 
+function bounceProgressLabel(progress: BounceProgress): string {
+  const percent = Math.round(progress.progress * 100);
+  if (progress.phase === "loading") return `Loading assets ${percent}%`;
+  if (progress.phase === "rendering") return `Bouncing ${percent}%`;
+  return `Encoding ${percent}%`;
+}
+
+function suggestedExportStem(name: string): string {
+  return name.replace(/\s+/g, "-").toLowerCase();
+}
+
+function throwIfExportAborted(signal: AbortSignal): void {
+  if (signal.aborted) throw new BounceCancelledError();
+}
+
 export function TransportBar({ composerOpen, onComposerToggle }: TransportBarProps) {
   const { project, store, dispatch, canUndo, canRedo } = useProjectStore();
   const { isPlaying, play, stop } = usePlayback();
   const { cycleEnabled, toggleCycle } = useArrangementSession();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [bounceProgress, setBounceProgress] = useState<BounceProgress | null>(null);
+  const bounceAbortRef = useRef<AbortController | null>(null);
   const { beatsPerBar } = project.timeSignature;
   const projectEndBeat = barsToBeats(project.lengthBars, project.timeSignature);
+  const isBouncing = bounceProgress !== null;
 
-  const handleExport = async () => {
+  const handleExportMidi = async () => {
     const buffer = exportProjectMidi(store.committed);
     await window.composer.files.exportMidi(
-      `${store.committed.name.replace(/\s+/g, "-").toLowerCase()}.mid`,
+      `${suggestedExportStem(store.committed.name)}.mid`,
       new Uint8Array(buffer),
     );
+  };
+
+  const handleCancelBounce = () => {
+    bounceAbortRef.current?.abort();
+  };
+
+  const handleExportWav = async () => {
+    if (isBounceActive() || bounceAbortRef.current) return;
+
+    if (isPlaying) stop();
+
+    const controller = new AbortController();
+    bounceAbortRef.current = controller;
+    setBounceActive(true);
+    setBounceProgress({ phase: "loading", progress: 0, missingAssets: [] });
+
+    try {
+      const result = await bounceProjectToWav(store.committed, {
+        signal: controller.signal,
+        onProgress: setBounceProgress,
+      });
+
+      throwIfExportAborted(controller.signal);
+
+      if (result.missingAssets.length > 0) {
+        const skipped = result.missingAssets.length;
+        const proceed = window.confirm(
+          `${skipped} audio asset${skipped === 1 ? " was" : "s were"} missing and skipped in this bounce. Save the WAV anyway?`,
+        );
+        if (!proceed) return;
+      }
+
+      throwIfExportAborted(controller.signal);
+      assertExportWavSize(result.wav.byteLength);
+
+      await window.composer.files.exportWav(
+        `${suggestedExportStem(store.committed.name)}.wav`,
+        result.wav,
+      );
+    } catch (error) {
+      if (!(error instanceof BounceCancelledError)) {
+        console.error("WAV bounce failed", error);
+      }
+    } finally {
+      bounceAbortRef.current = null;
+      setBounceActive(false);
+      setBounceProgress(null);
+    }
   };
 
   return (
@@ -95,6 +168,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
                 size="icon-sm"
                 onClick={isPlaying ? stop : play}
                 aria-label={isPlaying ? "Stop" : "Play"}
+                disabled={isBouncing}
               >
                 {isPlaying ? <Square size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
               </Button>
@@ -116,6 +190,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
                 }
                 aria-label={cycleEnabled ? "Disable cycle" : "Enable cycle"}
                 aria-pressed={cycleEnabled}
+                disabled={isBouncing}
               >
                 <Repeat size={16} />
               </Button>
@@ -171,20 +246,52 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
       </div>
 
       <div className="flex items-center gap-2">
-        <Tooltip>
-          <TooltipTrigger asChild>
+        {isBouncing ? (
+          <div className="flex items-center gap-2" aria-live="polite">
+            <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
+              {bounceProgressLabel(bounceProgress)}
+            </span>
             <Button
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
-              onClick={() => void handleExport()}
+              onClick={handleCancelBounce}
             >
-              <Download size={14} />
-              <span className="hidden sm:inline">Export MIDI</span>
+              Cancel
             </Button>
-          </TooltipTrigger>
-          <TooltipContent>Export MIDI</TooltipContent>
-        </Tooltip>
+          </div>
+        ) : (
+          <>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void handleExportMidi()}
+                >
+                  <Download size={14} />
+                  <span className="hidden sm:inline">Export MIDI</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Export MIDI</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void handleExportWav()}
+                >
+                  <Download size={14} />
+                  <span className="hidden sm:inline">Export WAV</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Bounce mix to WAV</TooltipContent>
+            </Tooltip>
+          </>
+        )}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -194,6 +301,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
               onClick={onComposerToggle}
               aria-label={composerOpen ? "Hide Composer" : "Show Composer"}
               aria-pressed={composerOpen}
+              disabled={isBouncing}
             >
               {composerOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
             </Button>

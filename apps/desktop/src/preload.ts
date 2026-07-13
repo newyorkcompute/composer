@@ -36,6 +36,8 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.deleteStagedAsset, assetPath, context),
     exportMidi: (suggestedName, data) =>
       ipcRenderer.invoke(IPC_CHANNELS.exportMidi, suggestedName, data),
+    exportWav: (suggestedName, data) =>
+      ipcRenderer.invoke(IPC_CHANNELS.exportWav, suggestedName, data),
   },
   app: {
     onMenuCommand: (listener) => {

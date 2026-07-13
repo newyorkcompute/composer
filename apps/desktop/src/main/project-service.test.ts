@@ -74,6 +74,33 @@ describe("ProjectService path imports", () => {
   });
 });
 
+describe("ProjectService exportWav", () => {
+  it("writes WAV bytes when save dialog returns a path", async () => {
+    const userData = await makeTempDir();
+    const exportPath = path.join(await makeTempDir(), "bounce.wav");
+    const service = new ProjectService(userData);
+    await service.initialize();
+    showSaveDialog.mockResolvedValue({ canceled: false, filePath: exportPath });
+
+    const data = wavBytes(128);
+    const result = await service.exportWav({} as never, "bounce.wav", data);
+
+    expect(result).toBe(true);
+    expect(new Uint8Array(await readFile(exportPath))).toEqual(data);
+  });
+
+  it("returns false when save dialog is canceled", async () => {
+    const userData = await makeTempDir();
+    const service = new ProjectService(userData);
+    await service.initialize();
+    showSaveDialog.mockResolvedValue({ canceled: true });
+
+    const result = await service.exportWav({} as never, "bounce.wav", wavBytes());
+
+    expect(result).toBe(false);
+  });
+});
+
 describe("ProjectService asset operation serialization", () => {
   it("copies a complete concurrent staged write during Save As", async () => {
     const userData = await makeTempDir();
