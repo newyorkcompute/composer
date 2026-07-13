@@ -145,7 +145,7 @@ function PianoRollPlayhead({
   return (
     <div
       className="editor-playhead editor-playhead-piano"
-      style={{ left: beatToPx(localPlayheadBeat, pixelsPerBeat) }}
+      style={{ transform: `translate3d(${beatToPx(localPlayheadBeat, pixelsPerBeat)}px, 0, 0)` }}
       aria-hidden
     />
   );

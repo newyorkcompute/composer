@@ -3,6 +3,7 @@
 import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { waveformCache, type WaveformCacheStatus } from "@/lib/audio/waveform-cache";
 import { getPeaksForDisplay } from "@/lib/audio/waveform-peaks";
+import { subscribeWaveformViewport } from "@/lib/audio/waveform-viewport-scheduler";
 import {
   computeCanvasLayout,
   intersectWithViewport,
@@ -308,15 +309,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     redraw();
   }, [redraw]);
 
-  useEffect(() => {
-    const onViewportChange = () => redraw();
-    window.addEventListener("scroll", onViewportChange, true);
-    window.addEventListener("resize", onViewportChange);
-    return () => {
-      window.removeEventListener("scroll", onViewportChange, true);
-      window.removeEventListener("resize", onViewportChange);
-    };
-  }, [redraw]);
+  useEffect(() => subscribeWaveformViewport(redraw), [redraw]);
 
   const isLoading = isVisible && (status.state === "idle" || status.state === "loading");
   const isError = status.state === "error";

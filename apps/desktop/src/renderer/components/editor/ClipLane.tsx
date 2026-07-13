@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  memo,
   useCallback,
   useMemo,
   useRef,
@@ -255,13 +256,13 @@ function ClipLanePlayhead({ pixelsPerBeat }: { pixelsPerBeat: number }) {
   return (
     <div
       className="editor-playhead"
-      style={{ left: beatToPx(currentBeat, pixelsPerBeat) }}
+      style={{ transform: `translate3d(${beatToPx(currentBeat, pixelsPerBeat)}px, 0, 0)` }}
       aria-hidden
     />
   );
 }
 
-function ClipBlock({
+const ClipBlock = memo(function ClipBlock({
   clip,
   track,
   colorIndex,
@@ -271,6 +272,7 @@ function ClipBlock({
   trackRowHeight,
   pixelsPerBeat,
   tempoBpm,
+  cacheNamespace,
   onOpen,
   onPointerDown,
   onLoopPointerDown,
@@ -292,6 +294,7 @@ function ClipBlock({
   trackRowHeight: number;
   pixelsPerBeat: number;
   tempoBpm: number;
+  cacheNamespace?: string;
   onOpen?: () => void;
   onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
   onLoopPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -422,6 +425,7 @@ function ClipBlock({
       {audioClip && (
         <AudioClipWaveform
           assetPath={audioClip.assetPath}
+          cacheNamespace={cacheNamespace}
           sourceOffsetBeats={audioClip.sourceOffsetBeats ?? 0}
           durationBeats={clip.durationBeats}
           tempoBpm={tempoBpm}
@@ -540,7 +544,7 @@ function ClipBlock({
       )}
     </div>
   );
-}
+});
 
 export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
   const { project, store, dispatch } = useProjectStore();
@@ -583,6 +587,10 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
 
   const selectedClipIds = project.selection.clipIds;
   const displaySelectedClipIds = marqueePreviewClipIds ?? selectedClipIds;
+  const selectedClipIdSet = useMemo(
+    () => new Set(displaySelectedClipIds),
+    [displaySelectedClipIds],
+  );
 
   const getMovableSelectedItems = useCallback(
     (selectedIds: readonly ClipId[]): ClipGroupItem[] => {
@@ -1268,6 +1276,16 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
 
   const projectMaxBeat = projectEndBeat(project.lengthBars, beatsPerBar);
   const audioSnap = snapBeatsForMode(snapMode, beatsPerBar);
+  const waveformCacheNamespace = waveformCache.getNamespace();
+
+  const beginClipDragRef = useRef(beginClipDrag);
+  beginClipDragRef.current = beginClipDrag;
+  const handleClipDoubleClickRef = useRef(handleClipDoubleClick);
+  handleClipDoubleClickRef.current = handleClipDoubleClick;
+  const handleAudioControlKeyDownRef = useRef(handleAudioControlKeyDown);
+  handleAudioControlKeyDownRef.current = handleAudioControlKeyDown;
+  const setClipSelectionRef = useRef(setClipSelection);
+  setClipSelectionRef.current = setClipSelection;
 
   return (
     <div
@@ -1289,9 +1307,11 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
           {track.clips.map((clip) => {
             const isPreview = isPreviewOnlyClip(store, track.id, clip.id);
             const displayClip = resolveDisplayClip(clip);
-            const isSelected = displaySelectedClipIds.includes(clip.id);
+            const isSelected = selectedClipIdSet.has(clip.id);
+            const showAudioTrimOptions =
+              track.kind === "audio" && isSelected && !isPreview && !clip.locked;
             let audioTrimOptions: AudioClipTrimOptions | null = null;
-            if (track.kind === "audio") {
+            if (showAudioTrimOptions) {
               const audioClip = clip as AudioClip;
               let sourceDurationBeats: number | null = null;
               const cacheStatus = waveformCache.getStatus(audioClip.assetPath);
@@ -1320,48 +1340,55 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
                 trackRowHeight={trackRowHeight}
                 pixelsPerBeat={pixelsPerBeat}
                 tempoBpm={project.tempo}
+                cacheNamespace={waveformCacheNamespace}
                 audioTrimOptions={audioTrimOptions}
-                onOpen={() => handleClipDoubleClick(track, clip)}
+                onOpen={() => handleClipDoubleClickRef.current(track, clip)}
                 onPointerDown={(event) =>
-                  beginClipDrag(event, track, clip, "move", isPreview)
+                  beginClipDragRef.current(event, track, clip, "move", isPreview)
                 }
                 onKeyboardSelect={(additive) =>
-                  setClipSelection(clip.id, track.id, additive)
+                  setClipSelectionRef.current(clip.id, track.id, additive)
                 }
                 onLoopPointerDown={
                   track.kind === "midi"
-                    ? (event) => beginClipDrag(event, track, clip, "loop-end", isPreview)
+                    ? (event) =>
+                        beginClipDragRef.current(event, track, clip, "loop-end", isPreview)
                     : undefined
                 }
                 onTrimStartPointerDown={
                   track.kind === "audio"
-                    ? (event) => beginClipDrag(event, track, clip, "trim-start", isPreview)
+                    ? (event) =>
+                        beginClipDragRef.current(event, track, clip, "trim-start", isPreview)
                     : undefined
                 }
                 onTrimEndPointerDown={
                   track.kind === "audio"
-                    ? (event) => beginClipDrag(event, track, clip, "trim-end", isPreview)
+                    ? (event) =>
+                        beginClipDragRef.current(event, track, clip, "trim-end", isPreview)
                     : undefined
                 }
                 onFadeInPointerDown={
                   track.kind === "audio"
-                    ? (event) => beginClipDrag(event, track, clip, "fade-in", isPreview)
+                    ? (event) =>
+                        beginClipDragRef.current(event, track, clip, "fade-in", isPreview)
                     : undefined
                 }
                 onFadeOutPointerDown={
                   track.kind === "audio"
-                    ? (event) => beginClipDrag(event, track, clip, "fade-out", isPreview)
+                    ? (event) =>
+                        beginClipDragRef.current(event, track, clip, "fade-out", isPreview)
                     : undefined
                 }
                 onGainPointerDown={
                   track.kind === "audio"
-                    ? (event) => beginClipDrag(event, track, clip, "gain", isPreview)
+                    ? (event) =>
+                        beginClipDragRef.current(event, track, clip, "gain", isPreview)
                     : undefined
                 }
                 onAudioControlKeyDown={
                   track.kind === "audio"
                     ? (kind, event) =>
-                        handleAudioControlKeyDown(
+                        handleAudioControlKeyDownRef.current(
                           track,
                           clip as AudioClip,
                           kind,

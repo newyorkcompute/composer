@@ -15,6 +15,7 @@ import {
   type ClipClipboard,
   type ClipGroupItem,
   type DestinationTrackRef,
+  type SnapMode,
 } from "@/lib/editor/clip-edit";
 import {
   domElementToEditorKeyboardNode,
@@ -32,7 +33,6 @@ import {
   type ProjectPatch,
   type ProjectStore,
 } from "@/lib/project";
-import { usePlaybackBeat } from "@/hooks/usePlaybackBeat";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectStore } from "./useProjectStore";
 
@@ -160,7 +160,19 @@ function buildSplitPatches(
   return { patches, newClipIds };
 }
 
-function splitEligibleItems(
+/** Reads playhead beat from the engine at action time (no React subscription). */
+export function resolveSplitBeatAtActionTime(
+  snapMode: SnapMode,
+  beatsPerBar: number,
+): number {
+  return snapBeatForMode(
+    playbackEngine.getCurrentBeat(),
+    snapMode,
+    beatsPerBar,
+  );
+}
+
+export function splitEligibleItems(
   items: readonly ClipGroupItem[],
   splitBeat: number,
 ): ClipGroupItem[] {
@@ -193,23 +205,13 @@ export function useArrangementClipCommands() {
     [selectedItems],
   );
 
-  const playheadBeat = usePlaybackBeat();
-
-  const snappedPlayheadBeat = useMemo(
-    () => snapBeatForMode(playheadBeat, snapMode, beatsPerBar),
-    [playheadBeat, snapMode, beatsPerBar],
-  );
-
-  const splittableItems = useMemo(
-    () => splitEligibleItems(editableItems, snappedPlayheadBeat),
-    [editableItems, snappedPlayheadBeat],
-  );
-
+  // Split eligibility is checked at action time via playbackEngine.getCurrentBeat()
+  // so this hook does not subscribe to the 60fps playhead (which would re-render EditorApp).
   const canCopy = selectedItems.length > 0;
   const canPaste = hasClipboard;
   const canDuplicate = selectedItems.length > 0;
   const canDelete = editableItems.length > 0;
-  const canSplit = splittableItems.length > 0;
+  const canSplit = editableItems.length > 0;
 
   const copy = useCallback(() => {
     const clipboard = normalizeClipsForClipboard(selectedItems);
@@ -315,11 +317,7 @@ export function useArrangementClipCommands() {
   }, [dispatch, editableItems, project.selection]);
 
   const split = useCallback(() => {
-    const splitBeat = snapBeatForMode(
-      playbackEngine.getCurrentBeat(),
-      snapMode,
-      beatsPerBar,
-    );
+    const splitBeat = resolveSplitBeatAtActionTime(snapMode, beatsPerBar);
     const items = splitEligibleItems(editableItems, splitBeat);
     const { patches, newClipIds } = buildSplitPatches(items, splitBeat);
     if (patches.length === 0) return;

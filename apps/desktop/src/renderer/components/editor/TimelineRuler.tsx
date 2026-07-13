@@ -21,6 +21,8 @@ import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
+import { usePlaybackBeat } from "@/hooks/usePlaybackBeat";
+import { playbackEngine } from "@/lib/audio/playback-engine";
 import { barsToBeats } from "@/lib/project";
 
 type CycleDragMode = "start" | "end" | "move";
@@ -32,10 +34,39 @@ type CycleDragState = {
   startRange: CycleBeatRange;
 };
 
+function TimelineRulerPlayhead({
+  rulerRef,
+  pixelsPerBeat,
+  beatsPerBar,
+}: {
+  rulerRef: React.RefObject<HTMLDivElement | null>;
+  pixelsPerBeat: number;
+  beatsPerBar: number;
+}) {
+  const currentBeat = usePlaybackBeat();
+
+  useEffect(() => {
+    const el = rulerRef.current;
+    if (!el) return;
+    el.setAttribute("aria-valuenow", String(currentBeat));
+    el.setAttribute("aria-valuetext", formatSeekAriaValue(currentBeat, beatsPerBar));
+  }, [beatsPerBar, currentBeat, rulerRef]);
+
+  return (
+    <div
+      className="editor-playhead editor-playhead-ruler"
+      style={{ transform: `translate3d(${beatToPx(currentBeat, pixelsPerBeat)}px, 0, 0)` }}
+      aria-hidden
+    >
+      <div className="editor-playhead-handle" />
+    </div>
+  );
+}
+
 export function TimelineRuler() {
   const { project } = useProjectStore();
   const { pixelsPerBeat } = useArrangementZoom();
-  const { currentBeat, seek } = usePlayback();
+  const { seek } = usePlayback();
   const { snapMode, cycleEnabled, cycleRange, setCycleRange } = useArrangementSession();
   const { beatsPerBar } = project.timeSignature;
   const maxBeat = barsToBeats(project.lengthBars, project.timeSignature);
@@ -288,7 +319,7 @@ export function TimelineRuler() {
           break;
         case "ArrowLeft":
           nextBeat = stepSeekBeat(
-            currentBeat,
+            playbackEngine.getCurrentBeat(),
             -1,
             beatsPerBar,
             maxBeat,
@@ -297,7 +328,7 @@ export function TimelineRuler() {
           break;
         case "ArrowRight":
           nextBeat = stepSeekBeat(
-            currentBeat,
+            playbackEngine.getCurrentBeat(),
             1,
             beatsPerBar,
             maxBeat,
@@ -311,7 +342,7 @@ export function TimelineRuler() {
       e.preventDefault();
       seek(nextBeat);
     },
-    [beatsPerBar, currentBeat, maxBeat, seek],
+    [beatsPerBar, maxBeat, seek],
   );
 
   const snapStep = snapBeatsForMode(snapMode, beatsPerBar) ?? 1;
@@ -362,8 +393,8 @@ export function TimelineRuler() {
       aria-label="Timeline playhead position"
       aria-valuemin={0}
       aria-valuemax={maxBeat}
-      aria-valuenow={currentBeat}
-      aria-valuetext={formatSeekAriaValue(currentBeat, beatsPerBar)}
+      aria-valuenow={0}
+      aria-valuetext={formatSeekAriaValue(0, beatsPerBar)}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -433,13 +464,11 @@ export function TimelineRuler() {
         </div>
       )}
 
-      <div
-        className="editor-playhead editor-playhead-ruler"
-        style={{ left: beatToPx(currentBeat, pixelsPerBeat) }}
-        aria-hidden
-      >
-        <div className="editor-playhead-handle" />
-      </div>
+      <TimelineRulerPlayhead
+        rulerRef={rulerRef}
+        pixelsPerBeat={pixelsPerBeat}
+        beatsPerBar={beatsPerBar}
+      />
     </div>
   );
 }

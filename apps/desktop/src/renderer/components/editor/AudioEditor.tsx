@@ -17,6 +17,7 @@ import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { isPreviewOnlyClip } from "@/lib/project";
 import type { AudioClip, TrackId } from "@/lib/project";
 import { cn } from "@/lib/utils";
+import { waveformCache } from "@/lib/audio/waveform-cache";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 
@@ -154,6 +155,7 @@ export function AudioEditor({
             <div className="editor-audio-editor-waveform">
               <AudioClipWaveform
                 assetPath={selectedClip.assetPath}
+                cacheNamespace={waveformCache.getNamespace()}
                 sourceOffsetBeats={sourceOffset}
                 durationBeats={selectedClip.durationBeats}
                 tempoBpm={project.tempo}

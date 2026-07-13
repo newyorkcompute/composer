@@ -20,6 +20,8 @@ import {
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
+import { usePlaybackBeat } from "@/hooks/usePlaybackBeat";
+import { playbackEngine } from "@/lib/audio/playback-engine";
 import { exportProjectMidi } from "@/lib/midi/io";
 import { barsToBeats, beatsToBars } from "@/lib/project";
 
@@ -28,16 +30,39 @@ interface TransportBarProps {
   onComposerToggle: () => void;
 }
 
+function TransportBeatReadout({
+  tempo,
+  timeSignature,
+}: {
+  tempo: number;
+  timeSignature: { beatsPerBar: number; beatUnit: number };
+}) {
+  const currentBeat = usePlaybackBeat();
+  const currentBar = Math.floor(beatsToBars(currentBeat, timeSignature));
+  const { beatsPerBar } = timeSignature;
+
+  return (
+    <div className="editor-transport-readout" aria-live="polite">
+      <span className="font-mono text-sm tabular-nums whitespace-nowrap">
+        {String(currentBar + 1).padStart(2, "0")}
+        <span className="text-muted-foreground">
+          :{String(Math.floor((currentBeat % beatsPerBar) + 1)).padStart(2, "0")}
+        </span>
+        <span className="editor-transport-readout-sep" aria-hidden>
+          ·
+        </span>
+        <span className="text-muted-foreground">{tempo} BPM</span>
+      </span>
+    </div>
+  );
+}
+
 export function TransportBar({ composerOpen, onComposerToggle }: TransportBarProps) {
   const { project, store, dispatch, canUndo, canRedo } = useProjectStore();
-  const { isPlaying, play, stop, currentBeat } = usePlayback();
+  const { isPlaying, play, stop } = usePlayback();
   const { cycleEnabled, toggleCycle } = useArrangementSession();
   const { beatsPerBar } = project.timeSignature;
   const projectEndBeat = barsToBeats(project.lengthBars, project.timeSignature);
-
-  const currentBar = Math.floor(
-    beatsToBars(currentBeat, project.timeSignature),
-  );
 
   const handleExport = async () => {
     const buffer = exportProjectMidi(store.committed);
@@ -72,7 +97,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
                 variant={cycleEnabled ? "default" : "ghost"}
                 onClick={() =>
                   toggleCycle({
-                    playheadBeat: currentBeat,
+                    playheadBeat: playbackEngine.getCurrentBeat(),
                     beatsPerBar,
                     projectEndBeat,
                   })
@@ -120,18 +145,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
             <TooltipContent>Redo</TooltipContent>
           </Tooltip>
         </div>
-        <div className="editor-transport-readout" aria-live="polite">
-          <span className="font-mono text-sm tabular-nums whitespace-nowrap">
-            {String(currentBar + 1).padStart(2, "0")}
-            <span className="text-muted-foreground">
-              :{String(Math.floor((currentBeat % project.timeSignature.beatsPerBar) + 1)).padStart(2, "0")}
-            </span>
-            <span className="editor-transport-readout-sep" aria-hidden>
-              ·
-            </span>
-            <span className="text-muted-foreground">{project.tempo} BPM</span>
-          </span>
-        </div>
+        <TransportBeatReadout tempo={project.tempo} timeSignature={project.timeSignature} />
       </div>
 
       <div className="flex items-center gap-2 min-w-0">

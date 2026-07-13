@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
-import { playbackEngine, type PlaybackSnapshot } from "@/lib/audio/playback-engine";
+import {
+  playbackEngine,
+  type PlaybackState,
+} from "@/lib/audio/playback-engine";
 import { projectPlaybackFingerprint } from "@/lib/project";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectStore } from "./useProjectStore";
@@ -9,10 +12,7 @@ import { useProjectStore } from "./useProjectStore";
 export function usePlayback() {
   const { project, store } = useProjectStore();
   const { cycleEnabled, cycleRange } = useArrangementSession();
-  const [snapshot, setSnapshot] = useState<PlaybackSnapshot>({
-    state: "stopped",
-    currentBeat: 0,
-  });
+  const [state, setState] = useState<PlaybackState>("stopped");
 
   const contentFingerprint = useMemo(
     () => projectPlaybackFingerprint(store),
@@ -21,7 +21,9 @@ export function usePlayback() {
   const prevFingerprintRef = useRef(contentFingerprint);
 
   useEffect(() => {
-    return playbackEngine.subscribe(setSnapshot);
+    return playbackEngine.subscribe((snapshot) => {
+      setState((prev) => (prev === snapshot.state ? prev : snapshot.state));
+    });
   }, []);
 
   useEffect(() => {
@@ -35,14 +37,14 @@ export function usePlayback() {
   useEffect(() => {
     if (prevFingerprintRef.current === contentFingerprint) return;
     prevFingerprintRef.current = contentFingerprint;
-    if (snapshot.state === "playing") {
+    if (state === "playing") {
       playbackEngine.stop();
     }
-  }, [contentFingerprint, snapshot.state]);
+  }, [contentFingerprint, state]);
 
   const play = useCallback(() => {
-    void playbackEngine.play(project, snapshot.currentBeat);
-  }, [project, snapshot.currentBeat]);
+    void playbackEngine.play(project, playbackEngine.getCurrentBeat());
+  }, [project]);
 
   const stop = useCallback(() => {
     playbackEngine.stop();
@@ -56,10 +58,10 @@ export function usePlayback() {
   );
 
   return {
-    ...snapshot,
+    state,
     play,
     stop,
     seek,
-    isPlaying: snapshot.state === "playing",
+    isPlaying: state === "playing",
   };
 }
