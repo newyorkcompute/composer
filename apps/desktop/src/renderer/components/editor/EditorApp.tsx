@@ -35,6 +35,7 @@ import { useEditorHistoryShortcuts } from "@/hooks/useEditorHistoryShortcuts";
 import { useArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import {
   ArrangementSessionProvider,
+  ScopeRangeSyncProvider,
   useArrangementSession,
   useArrangementSessionProjectSync,
   type SnapMode,
@@ -1112,7 +1113,9 @@ export function EditorApp() {
   return (
     <ArrangementZoomProvider>
       <ArrangementSessionProvider>
-        <EditorAppInner />
+        <ScopeRangeSyncProvider>
+          <EditorAppInner />
+        </ScopeRangeSyncProvider>
       </ArrangementSessionProvider>
     </ArrangementZoomProvider>
   );

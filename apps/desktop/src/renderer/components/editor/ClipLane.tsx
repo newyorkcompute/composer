@@ -10,7 +10,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useArrangementScrollViewport } from "@/hooks/useArrangementScrollViewport";
-import { useArrangementSession } from "@/hooks/useArrangementSession";
+import { useArrangementSession, useSetSelectionBarRange } from "@/hooks/useArrangementSession";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { usePlaybackBeat } from "@/hooks/usePlaybackBeat";
 import { useProjectStore } from "@/hooks/useProjectStore";
@@ -551,6 +551,7 @@ const ClipBlock = memo(function ClipBlock({
 export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
   const { project, store, dispatch } = useProjectStore();
   const { snapMode } = useArrangementSession();
+  const setSelectionBarRange = useSetSelectionBarRange();
   const { pixelsPerBeat, trackRowHeight } = useArrangementZoom();
   const { beatsPerBar } = project.timeSignature;
   const totalWidth = barToPx(project.lengthBars, beatsPerBar, pixelsPerBeat);
@@ -688,18 +689,16 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
     (beat: number, trackId: TrackId) => {
       const bar = Math.floor(beat / beatsPerBar);
       setActiveEditingSurface("arrangement");
-      dispatchRef.current({
-        type: "SET_SELECTION",
-        selection: {
-          ...projectRef.current.selection,
+      setSelectionBarRange(
+        { startBar: bar, endBar: bar + 4 },
+        {
           trackIds: [trackId],
           clipIds: [],
           noteIds: [],
-          barRange: { startBar: bar, endBar: bar + 4 },
         },
-      });
+      );
     },
-    [beatsPerBar],
+    [beatsPerBar, setSelectionBarRange],
   );
 
   const applyMovePreview = useCallback(

@@ -10,10 +10,12 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { Beat } from "@/lib/project";
+import type { BarRange, Beat, Selection } from "@/lib/project";
 import type { SnapMode } from "@/lib/editor/clip-edit";
 import {
+  barRangeToCycleRange,
   createDefaultCycleRange,
+  cycleRangeToBarRange,
   reconcileCycleRangeForProjectChange,
   type CycleBeatRange,
   type CycleRangeContext,
@@ -150,14 +152,124 @@ export function useArrangementSession(): ArrangementSessionContextValue {
   return ctx;
 }
 
+function selectionBarRangesEqual(
+  a: BarRange | null,
+  b: BarRange | null,
+): boolean {
+  if (a === null || b === null) return a === b;
+  return a.startBar === b.startBar && a.endBar === b.endBar;
+}
+
+type ScopeRangeSyncContextValue = {
+  setSelectionBarRange: (
+    barRange: BarRange | null,
+    selectionOverrides?: Partial<Selection>,
+  ) => void;
+};
+
+const ScopeRangeSyncContext = createContext<ScopeRangeSyncContextValue | null>(null);
+
+export function ScopeRangeSyncProvider({ children }: { children: ReactNode }) {
+  const value = useScopeRangeSyncValue();
+  return (
+    <ScopeRangeSyncContext.Provider value={value}>
+      {children}
+    </ScopeRangeSyncContext.Provider>
+  );
+}
+
+export function useSetSelectionBarRange(): ScopeRangeSyncContextValue["setSelectionBarRange"] {
+  const ctx = useContext(ScopeRangeSyncContext);
+  if (!ctx) {
+    throw new Error("useSetSelectionBarRange must be used within ScopeRangeSyncProvider");
+  }
+  return ctx.setSelectionBarRange;
+}
+
+function useScopeRangeSyncValue(): ScopeRangeSyncContextValue {
+  const { project, dispatch } = useProjectStore();
+  const { cycleRange, setCycleRange } = useArrangementSession();
+  const projectRef = useRef(project);
+  projectRef.current = project;
+  const projectIdRef = useRef(project.id);
+  const beatsPerBar = project.timeSignature.beatsPerBar;
+
+  const setSelectionBarRange = useCallback(
+    (barRange: BarRange | null, selectionOverrides?: Partial<Selection>) => {
+      const current = projectRef.current;
+      const currentBeatsPerBar = current.timeSignature.beatsPerBar;
+      const selection = { ...current.selection, ...selectionOverrides, barRange };
+
+      setCycleRange(
+        barRange ? barRangeToCycleRange(barRange, currentBeatsPerBar) : null,
+      );
+
+      if (selectionBarRangesEqual(current.selection.barRange, barRange)) {
+        const hasOverrides =
+          selectionOverrides !== undefined && Object.keys(selectionOverrides).length > 0;
+        if (!hasOverrides) return;
+      }
+
+      dispatch({
+        type: "SET_SELECTION",
+        selection,
+      });
+    },
+    [dispatch, setCycleRange],
+  );
+
+  useEffect(() => {
+    if (projectIdRef.current !== project.id) {
+      projectIdRef.current = project.id;
+      return;
+    }
+
+    if (!cycleRange) {
+      return; // do not wipe document barRange when session cycle is unset
+    }
+
+    const current = projectRef.current;
+    const nextBarRange = cycleRangeToBarRange(cycleRange, beatsPerBar);
+    if (selectionBarRangesEqual(current.selection.barRange, nextBarRange)) {
+      return;
+    }
+
+    dispatch({
+      type: "SET_SELECTION",
+      selection: { ...current.selection, barRange: nextBarRange },
+    });
+  }, [beatsPerBar, cycleRange, dispatch, project.id]);
+
+  useEffect(() => {
+    const barRange = project.selection.barRange;
+
+    if (!barRange) {
+      setCycleRange((current) => (current === null ? current : null));
+      return;
+    }
+
+    setCycleRange((current) => {
+      if (
+        current &&
+        selectionBarRangesEqual(cycleRangeToBarRange(current, beatsPerBar), barRange)
+      ) {
+        return current;
+      }
+      return barRangeToCycleRange(barRange, beatsPerBar);
+    });
+  }, [project.selection.barRange, beatsPerBar, setCycleRange]);
+
+  return { setSelectionBarRange };
+}
+
 export function useArrangementSessionProjectSync() {
   const { project } = useProjectStore();
   const { snapMode, setCycleRange, setCycleEnabled } = useArrangementSession();
-  const previousProjectRef = useRef({
-    projectId: project.id,
-    lengthBars: project.lengthBars,
-    beatsPerBar: project.timeSignature.beatsPerBar,
-  });
+  const previousProjectRef = useRef<{
+    projectId: string;
+    lengthBars: number;
+    beatsPerBar: number;
+  } | null>(null);
 
   useEffect(() => {
     const previous = previousProjectRef.current;
@@ -167,8 +279,11 @@ export function useArrangementSessionProjectSync() {
       beatsPerBar: project.timeSignature.beatsPerBar,
     };
 
-    if (previous.projectId !== next.projectId) {
-      setCycleRange(null);
+    if (!previous || previous.projectId !== next.projectId) {
+      const barRange = project.selection.barRange;
+      setCycleRange(
+        barRange ? barRangeToCycleRange(barRange, next.beatsPerBar) : null,
+      );
       setCycleEnabled(false);
       previousProjectRef.current = next;
       return;

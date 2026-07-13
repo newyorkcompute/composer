@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  barRangeToCycleRange,
   clampCycleRange,
   createDefaultCycleRange,
   cycleRangeLength,
+  cycleRangeToBarRange,
+  cycleRangesEqual,
   minCycleBeats,
   moveCycleRange,
   reconcileCycleRangeForProjectChange,
@@ -178,5 +181,62 @@ describe("cycle-range-edit", () => {
 
     expect(result.resetCycle).toBe(false);
     expect(result.range?.endBeat).toBeLessThanOrEqual(48);
+  });
+
+  describe("cycleRangeToBarRange", () => {
+    it("maps bar-aligned cycle beats to the same bars", () => {
+      expect(cycleRangeToBarRange({ startBeat: 8, endBeat: 24 }, 4)).toEqual({
+        startBar: 2,
+        endBar: 6,
+      });
+    });
+
+    it("covers partial bars with floor and ceil", () => {
+      expect(cycleRangeToBarRange({ startBeat: 9, endBeat: 23 }, 4)).toEqual({
+        startBar: 2,
+        endBar: 6,
+      });
+    });
+
+    it("enforces at least one bar of length when start and end coincide", () => {
+      expect(cycleRangeToBarRange({ startBeat: 8, endBeat: 8 }, 4)).toEqual({
+        startBar: 2,
+        endBar: 3,
+      });
+    });
+
+    it("enforces at least one bar for zero-length ranges at bar zero", () => {
+      expect(cycleRangeToBarRange({ startBeat: 0, endBeat: 0 }, 4)).toEqual({
+        startBar: 0,
+        endBar: 1,
+      });
+    });
+  });
+
+  describe("barRangeToCycleRange", () => {
+    it("maps bar edges to exact beat boundaries", () => {
+      expect(barRangeToCycleRange({ startBar: 2, endBar: 6 }, 4)).toEqual({
+        startBeat: 8,
+        endBeat: 24,
+      });
+    });
+  });
+
+  describe("cycle ↔ bar round-trip", () => {
+    it("preserves integer bar edges through bar → cycle → bar", () => {
+      const barRange = { startBar: 2, endBar: 6 };
+      const cycleRange = barRangeToCycleRange(barRange, 4);
+      expect(cycleRangeToBarRange(cycleRange, 4)).toEqual(barRange);
+    });
+  });
+
+  describe("cycleRangesEqual", () => {
+    it("compares beat edges and handles null", () => {
+      const range = { startBeat: 8, endBeat: 24 };
+      expect(cycleRangesEqual(range, { ...range })).toBe(true);
+      expect(cycleRangesEqual(range, { startBeat: 8, endBeat: 16 })).toBe(false);
+      expect(cycleRangesEqual(null, null)).toBe(true);
+      expect(cycleRangesEqual(range, null)).toBe(false);
+    });
   });
 });

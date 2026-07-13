@@ -1,4 +1,4 @@
-import type { Beat } from "@/lib/project";
+import type { BarRange, Beat } from "@/lib/project";
 import {
   snapBeatForMode,
   snapBeatsForMode,
@@ -23,6 +23,35 @@ export interface CycleRangeContext {
 
 export function cycleRangeLength(range: CycleBeatRange): Beat {
   return Math.max(0, range.endBeat - range.startBeat);
+}
+
+/** Convert cycle beats to bars that fully cover the cycle. */
+export function cycleRangeToBarRange(
+  range: CycleBeatRange,
+  beatsPerBar: number,
+): BarRange {
+  const startBar = Math.floor(range.startBeat / beatsPerBar);
+  const endBar = Math.max(startBar + 1, Math.ceil(range.endBeat / beatsPerBar));
+  return { startBar, endBar };
+}
+
+/** Convert bar range to exact bar-edge cycle beats. */
+export function barRangeToCycleRange(
+  barRange: BarRange,
+  beatsPerBar: number,
+): CycleBeatRange {
+  return {
+    startBeat: barRange.startBar * beatsPerBar,
+    endBeat: barRange.endBar * beatsPerBar,
+  };
+}
+
+export function cycleRangesEqual(
+  a: CycleBeatRange | null,
+  b: CycleBeatRange | null,
+): boolean {
+  if (a === null || b === null) return a === b;
+  return a.startBeat === b.startBeat && a.endBeat === b.endBeat;
 }
 
 export function minCycleBeats(snapMode: SnapMode, beatsPerBar: number): Beat {

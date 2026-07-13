@@ -5,6 +5,7 @@ import { Palette, Plus, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
+import { useSetSelectionBarRange } from "@/hooks/useArrangementSession";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import {
   barFromBeat,
@@ -105,6 +106,7 @@ export function SectionAddButton() {
 
 export function SectionLane() {
   const { project, dispatch } = useProjectStore();
+  const setSelectionBarRange = useSetSelectionBarRange();
   const { pixelsPerBeat } = useArrangementZoom();
   const { beatsPerBar } = project.timeSignature;
   const totalWidth = barToPxZoom(project.lengthBars, beatsPerBar, pixelsPerBeat);
@@ -203,13 +205,7 @@ export function SectionLane() {
   }, [beatsPerBar, dispatch, dragState, pixelsPerBeat, project]);
 
   const selectSection = (section: Section) => {
-    dispatch({
-      type: "SET_SELECTION",
-      selection: {
-        ...project.selection,
-        barRange: sectionRange(section),
-      },
-    });
+    setSelectionBarRange(sectionRange(section));
   };
 
   const startRename = (section: Section) => {
