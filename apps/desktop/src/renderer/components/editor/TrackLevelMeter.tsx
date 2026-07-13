@@ -7,15 +7,15 @@ import {
   type TrackMeterDisplay,
 } from "@/lib/audio/playback-engine";
 
-function meterPercent(value: number): string {
-  return `${Math.max(0, Math.min(1, value)) * 100}%`;
+function meterRatio(value: number): string {
+  return String(Math.max(0, Math.min(1, value)));
 }
 
 function paintMeter(root: HTMLDivElement, display: TrackMeterDisplay): void {
-  root.style.setProperty("--meter-left", meterPercent(display.bars[0]));
-  root.style.setProperty("--meter-right", meterPercent(display.bars[1]));
-  root.style.setProperty("--meter-peak-left", meterPercent(display.peaks[0]));
-  root.style.setProperty("--meter-peak-right", meterPercent(display.peaks[1]));
+  root.style.setProperty("--meter-left", meterRatio(display.bars[0]));
+  root.style.setProperty("--meter-right", meterRatio(display.bars[1]));
+  root.style.setProperty("--meter-peak-left", meterRatio(display.peaks[0]));
+  root.style.setProperty("--meter-peak-right", meterRatio(display.peaks[1]));
   root.dataset.clippedLeft = String(display.clipped[0]);
   root.dataset.clippedRight = String(display.clipped[1]);
 }

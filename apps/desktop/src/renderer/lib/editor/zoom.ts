@@ -144,6 +144,13 @@ export function computeVerticalZoomScroll(
   return Math.max(0, rowAtCursor * newRowHeight - cursorYInViewport);
 }
 
+/** Repeating beat grid for piano roll (one vertical line per beat). */
+export function beatGridBackground(pixelsPerBeat: number): string {
+  const lineStart = Math.max(0, pixelsPerBeat - 1);
+  const color = "var(--border-subtle)";
+  return `repeating-linear-gradient(90deg, transparent 0, transparent ${lineStart}px, ${color} ${lineStart}px, ${color} ${pixelsPerBeat}px)`;
+}
+
 export function barGridBackground(beatsPerBar: number, pixelsPerBeat: number): string {
   const gridLine = (period: number, color: string) => {
     const lineStart = Math.max(0, period - 1);

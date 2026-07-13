@@ -1,0 +1,170 @@
+import { pxToBeat } from "./zoom";
+
+export const DEFAULT_OVERSCAN_BARS = 2;
+
+export type BeatRange = {
+  startBeat: number;
+  endBeat: number;
+};
+
+export type BarRange = {
+  startBar: number;
+  endBar: number;
+};
+
+export type IndexRange = {
+  startIndex: number;
+  endIndex: number;
+};
+
+/** Visible beat span from horizontal scroll, padded by overscan and optionally clamped. */
+export function visibleBeatRange(
+  scrollLeft: number,
+  viewportWidth: number,
+  pixelsPerBeat: number,
+  overscanBeats: number,
+  maxBeat?: number,
+): BeatRange {
+  if (pixelsPerBeat <= 0) {
+    return maxBeat !== undefined
+      ? { startBeat: 0, endBeat: maxBeat }
+      : { startBeat: 0, endBeat: 0 };
+  }
+
+  const rawStart = pxToBeat(scrollLeft, pixelsPerBeat) - overscanBeats;
+  const rawEnd = pxToBeat(scrollLeft + viewportWidth, pixelsPerBeat) + overscanBeats;
+
+  return {
+    startBeat: Math.max(0, rawStart),
+    endBeat: maxBeat !== undefined ? Math.min(maxBeat, rawEnd) : rawEnd,
+  };
+}
+
+/** Bar indices [startBar, endBar) intersecting the horizontal viewport (+ overscan). */
+export function visibleBarRange(
+  scrollLeft: number,
+  viewportWidth: number,
+  pixelsPerBeat: number,
+  beatsPerBar: number,
+  lengthBars: number,
+  overscanBars = DEFAULT_OVERSCAN_BARS,
+): BarRange {
+  if (lengthBars <= 0) {
+    return { startBar: 0, endBar: 0 };
+  }
+
+  const maxBeat = lengthBars * beatsPerBar;
+  const { startBeat, endBeat } = visibleBeatRange(
+    scrollLeft,
+    viewportWidth,
+    pixelsPerBeat,
+    overscanBars * beatsPerBar,
+    maxBeat,
+  );
+
+  return {
+    startBar: Math.max(0, Math.floor(startBeat / beatsPerBar)),
+    endBar: Math.min(lengthBars, Math.ceil(endBeat / beatsPerBar)),
+  };
+}
+
+export function barRangeLength(range: BarRange): number {
+  return Math.max(0, range.endBar - range.startBar);
+}
+
+/** Visible item index span [startIndex, endIndex) for vertical virtual lists. */
+export function visibleIndexRange(
+  scrollTop: number,
+  viewportHeight: number,
+  itemHeight: number,
+  itemCount: number,
+  overscanItems: number,
+): IndexRange {
+  if (itemCount <= 0) {
+    return { startIndex: 0, endIndex: 0 };
+  }
+
+  if (itemHeight <= 0 || viewportHeight <= 0) {
+    return { startIndex: 0, endIndex: itemCount };
+  }
+
+  const overscan = Math.max(0, overscanItems);
+  const startIndex = Math.max(0, Math.floor(scrollTop / itemHeight) - overscan);
+  const endIndex = Math.min(
+    itemCount,
+    Math.ceil((scrollTop + viewportHeight) / itemHeight) + overscan,
+  );
+
+  return {
+    startIndex: Math.min(startIndex, endIndex),
+    endIndex,
+  };
+}
+
+export function indexRangeSpacerHeights(
+  range: IndexRange,
+  itemHeight: number,
+  itemCount: number,
+): { topHeight: number; bottomHeight: number } {
+  if (itemCount <= 0 || itemHeight <= 0) {
+    return { topHeight: 0, bottomHeight: 0 };
+  }
+
+  const totalHeight = itemCount * itemHeight;
+  const topHeight = range.startIndex * itemHeight;
+  const visibleHeight = (range.endIndex - range.startIndex) * itemHeight;
+  const bottomHeight = Math.max(0, totalHeight - topHeight - visibleHeight);
+  return { topHeight, bottomHeight };
+}
+
+export function clipIntersectsBeatRange(
+  clip: { startBeat: number; durationBeats: number },
+  range: BeatRange,
+): boolean {
+  return noteIntersectsBeatRange(
+    clip.startBeat,
+    clip.durationBeats,
+    range.startBeat,
+    range.endBeat,
+  );
+}
+
+export function noteIntersectsBeatRange(
+  noteStartBeat: number,
+  noteDurationBeats: number,
+  visibleStartBeat: number,
+  visibleEndBeat: number,
+): boolean {
+  const noteEndBeat = noteStartBeat + noteDurationBeats;
+  return noteEndBeat > visibleStartBeat && noteStartBeat < visibleEndBeat;
+}
+
+export function filterClipsInViewport<T extends { id: string; startBeat: number; durationBeats: number }>(
+  clips: readonly T[],
+  beatRange: BeatRange,
+  alwaysKeepIds: ReadonlySet<string>,
+): T[] {
+  return clips.filter(
+    (clip) =>
+      alwaysKeepIds.has(clip.id) || clipIntersectsBeatRange(clip, beatRange),
+  );
+}
+
+export function filterNotesInVisibleBeatRange<T extends { id: string; startBeat: number; durationBeats: number }>(
+  notes: readonly T[],
+  clipStartBeat: number,
+  visibleStartBeat: number,
+  visibleEndBeat: number,
+  alwaysVisibleNoteIds: ReadonlySet<string>,
+): T[] {
+  return notes.filter((note) => {
+    if (alwaysVisibleNoteIds.has(note.id)) return true;
+    const relStartBeat = note.startBeat - clipStartBeat;
+    return noteIntersectsBeatRange(
+      relStartBeat,
+      note.durationBeats,
+      visibleStartBeat,
+      visibleEndBeat,
+    );
+  });
+}

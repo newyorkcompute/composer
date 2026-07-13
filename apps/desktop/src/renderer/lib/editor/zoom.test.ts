@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   applyShiftWheelHorizontalScroll,
   barGridBackground,
+  beatGridBackground,
   barToPx,
   beatToPx,
   clampBeat,
@@ -52,6 +53,15 @@ describe("beat/px conversions", () => {
   it("uses the scrolled content rect for pointer position", () => {
     expect(pointerXToContentPx(200, -280)).toBe(480);
     expect(pxToBeat(pointerXToContentPx(200, -280), 24)).toBe(20);
+  });
+});
+
+describe("beatGridBackground", () => {
+  it("draws one vertical line per beat", () => {
+    const background = beatGridBackground(24);
+    expect(background).toContain("23px");
+    expect(background).toContain("var(--border-subtle)");
+    expect(background).toContain("repeating-linear-gradient");
   });
 });
 

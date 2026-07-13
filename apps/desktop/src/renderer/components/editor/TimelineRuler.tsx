@@ -10,6 +10,11 @@ import {
   stepSeekBeat,
 } from "@/lib/editor/zoom";
 import {
+  barRangeLength,
+  visibleBarRange,
+} from "@/lib/editor/viewport-window";
+import { useHorizontalScrollViewport } from "@/hooks/useHorizontalScrollViewport";
+import {
   moveCycleRange,
   resizeCycleRangeEnd,
   resizeCycleRangeStart,
@@ -71,7 +76,28 @@ export function TimelineRuler() {
   const { beatsPerBar } = project.timeSignature;
   const maxBeat = barsToBeats(project.lengthBars, project.timeSignature);
   const totalWidth = barToPx(project.lengthBars, beatsPerBar, pixelsPerBeat);
-  const bars = Array.from({ length: project.lengthBars }, (_, i) => i);
+
+  const rulerRef = useRef<HTMLDivElement>(null);
+  const { scrollLeft, viewportWidth } = useHorizontalScrollViewport({
+    contentRef: rulerRef,
+  });
+  const visibleBars = useMemo(() => {
+    const { startBar, endBar } = visibleBarRange(
+      scrollLeft,
+      viewportWidth,
+      pixelsPerBeat,
+      beatsPerBar,
+      project.lengthBars,
+    );
+    const count = barRangeLength({ startBar, endBar });
+    return Array.from({ length: count }, (_, index) => startBar + index);
+  }, [
+    beatsPerBar,
+    pixelsPerBeat,
+    project.lengthBars,
+    scrollLeft,
+    viewportWidth,
+  ]);
 
   const rangeContext = useMemo<CycleRangeContext>(
     () => ({
@@ -82,7 +108,6 @@ export function TimelineRuler() {
     [beatsPerBar, maxBeat, snapMode],
   );
 
-  const rulerRef = useRef<HTMLDivElement>(null);
   const didDragRef = useRef(false);
   const pointerSeekRafRef = useRef<number | null>(null);
   const pendingPointerXRef = useRef<number | null>(null);
@@ -402,7 +427,7 @@ export function TimelineRuler() {
       onClick={handleClick}
       onKeyDown={handleKeyDown}
     >
-      {bars.map((bar) => (
+      {visibleBars.map((bar) => (
         <div
           key={bar}
           className="editor-ruler-tick"

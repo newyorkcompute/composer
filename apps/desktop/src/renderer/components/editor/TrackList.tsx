@@ -9,6 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useArrangementScrollViewport } from "@/hooks/useArrangementScrollViewport";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import type { Track } from "@/lib/project";
@@ -265,12 +266,41 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
 
 export function TrackList() {
   const { project } = useProjectStore();
+  const { trackRowHeight } = useArrangementZoom();
+  const listRef = useRef<HTMLDivElement>(null);
+  const viewport = useArrangementScrollViewport(listRef, ".editor-track-scroll", {
+    trackRowHeight,
+    pixelsPerBeat: 1,
+    trackCount: project.tracks.length,
+    includeHorizontal: false,
+  });
 
   return (
-    <div className="editor-track-list" role="table" aria-label="Tracks">
-      {project.tracks.map((track, i) => (
-        <TrackRow key={track.id} track={track} index={i} />
-      ))}
+    <div ref={listRef} className="editor-track-list" role="table" aria-label="Tracks">
+      {viewport.topSpacerHeight > 0 && (
+        <div
+          className="editor-track-spacer"
+          style={{ height: viewport.topSpacerHeight }}
+          data-track-spacer="top"
+          data-track-index={Math.max(0, viewport.trackIndexRange.startIndex - 1)}
+          aria-hidden
+        />
+      )}
+      {project.tracks
+        .slice(viewport.trackIndexRange.startIndex, viewport.trackIndexRange.endIndex)
+        .map((track, sliceIndex) => {
+          const index = viewport.trackIndexRange.startIndex + sliceIndex;
+          return <TrackRow key={track.id} track={track} index={index} />;
+        })}
+      {viewport.bottomSpacerHeight > 0 && (
+        <div
+          className="editor-track-spacer"
+          style={{ height: viewport.bottomSpacerHeight }}
+          data-track-spacer="bottom"
+          data-track-index={viewport.trackIndexRange.endIndex}
+          aria-hidden
+        />
+      )}
     </div>
   );
 }

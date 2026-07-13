@@ -78,10 +78,17 @@ import {
   type NoteDragMode,
   type PianoRollNoteClipboard,
 } from "@/lib/editor/piano-roll-note-edit";
+import { useHorizontalScrollViewport } from "@/hooks/useHorizontalScrollViewport";
 import {
   applyShiftWheelHorizontalScroll,
+  beatGridBackground,
   beatToPx,
 } from "@/lib/editor/zoom";
+import {
+  DEFAULT_OVERSCAN_BARS,
+  filterNotesInVisibleBeatRange,
+  visibleBeatRange,
+} from "@/lib/editor/viewport-window";
 import { cn } from "@/lib/utils";
 
 interface NoteDragState {
@@ -270,6 +277,46 @@ export function PianoRoll({
   const editableSelectedCount =
     isNotesEditable ? selectedClipNoteIds.length : 0;
   const displayNotes = previewNotes ?? selectedClip?.notes ?? [];
+  const { scrollLeft, viewportWidth } = useHorizontalScrollViewport({
+    scrollRef: gridScrollRef,
+  });
+  const beatGridStyle = useMemo(
+    () => ({ backgroundImage: beatGridBackground(pixelsPerBeat) }),
+    [pixelsPerBeat],
+  );
+  const visibleNotes = useMemo(() => {
+    if (!selectedClip) return displayNotes;
+    const overscanBeats =
+      DEFAULT_OVERSCAN_BARS * project.timeSignature.beatsPerBar;
+    const { startBeat, endBeat } = visibleBeatRange(
+      scrollLeft,
+      viewportWidth,
+      pixelsPerBeat,
+      overscanBeats,
+      selectedSourceDuration,
+    );
+    const alwaysVisibleNoteIds = new Set(displaySelectedNoteIds);
+    if (draggingNoteId) {
+      alwaysVisibleNoteIds.add(draggingNoteId);
+    }
+    return filterNotesInVisibleBeatRange(
+      displayNotes,
+      selectedClip.startBeat,
+      startBeat,
+      endBeat,
+      alwaysVisibleNoteIds,
+    );
+  }, [
+    displayNotes,
+    displaySelectedNoteIds,
+    draggingNoteId,
+    pixelsPerBeat,
+    project.timeSignature.beatsPerBar,
+    scrollLeft,
+    selectedClip,
+    selectedSourceDuration,
+    viewportWidth,
+  ]);
 
   const pitches = useMemo(
     () => Array.from({ length: PIANO_PITCH_COUNT }, (_, i) => rowIndexToPitch(i)),
@@ -1229,14 +1276,11 @@ export function PianoRoll({
                 }}
               />
             ))}
-            {selectedClip &&
-              Array.from({ length: Math.ceil(selectedSourceDuration) }, (_, i) => (
-                <div
-                  key={i}
-                  className="editor-piano-roll-beat-line"
-                  style={{ left: beatToPx(i, pixelsPerBeat) }}
-                />
-              ))}
+            <div
+              className="editor-piano-roll-beat-grid"
+              style={beatGridStyle}
+              aria-hidden
+            />
             {selectedClip && (
               <PianoRollPlayhead
                 clipStartBeat={selectedClip.startBeat}
@@ -1257,7 +1301,7 @@ export function PianoRoll({
               />
             )}
             {selectedClip &&
-              displayNotes.map((note) => {
+              visibleNotes.map((note) => {
                 const relBeat = note.startBeat - selectedClip.startBeat;
                 const isSelected = displaySelectedNoteIds.includes(note.id);
                 const noteWidth = Math.max(
@@ -1314,7 +1358,9 @@ export function PianoRoll({
                     }}
                     aria-pressed={isSelected}
                     aria-label={`Note ${noteLabel}, beat ${relBeat.toFixed(2)}, duration ${note.durationBeats} beats`}
-                    tabIndex={isDisabled || isPreviewClip ? -1 : 0}
+                    tabIndex={
+                      isDisabled || isPreviewClip ? -1 : isSelected ? 0 : -1
+                    }
                   >
                     {isSelected && isNotesEditable && (
                       <>
