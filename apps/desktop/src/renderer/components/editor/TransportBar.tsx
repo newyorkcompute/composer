@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import {
   Play,
   Square,
@@ -11,6 +12,7 @@ import {
   PanelRightOpen,
 } from "lucide-react";
 import { ComposerLogo } from "@/components/brand/ComposerLogo";
+import { ProjectSettingsPopover } from "@/components/editor/ProjectSettingsPopover";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -33,9 +35,11 @@ interface TransportBarProps {
 function TransportBeatReadout({
   tempo,
   timeSignature,
+  onTempoClick,
 }: {
   tempo: number;
   timeSignature: { beatsPerBar: number; beatUnit: number };
+  onTempoClick: () => void;
 }) {
   const currentBeat = usePlaybackBeat();
   const currentBar = Math.floor(beatsToBars(currentBeat, timeSignature));
@@ -51,7 +55,14 @@ function TransportBeatReadout({
         <span className="editor-transport-readout-sep" aria-hidden>
           ·
         </span>
-        <span className="text-muted-foreground">{tempo} BPM</span>
+        <button
+          type="button"
+          className="text-muted-foreground hover:text-foreground transition-colors"
+          onClick={onTempoClick}
+          aria-label={`Tempo ${tempo} BPM. Open project settings`}
+        >
+          {tempo} BPM
+        </button>
       </span>
     </div>
   );
@@ -61,6 +72,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
   const { project, store, dispatch, canUndo, canRedo } = useProjectStore();
   const { isPlaying, play, stop } = usePlayback();
   const { cycleEnabled, toggleCycle } = useArrangementSession();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const { beatsPerBar } = project.timeSignature;
   const projectEndBeat = barsToBeats(project.lengthBars, project.timeSignature);
 
@@ -145,15 +157,17 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
             <TooltipContent>Redo</TooltipContent>
           </Tooltip>
         </div>
-        <TransportBeatReadout tempo={project.tempo} timeSignature={project.timeSignature} />
+        <TransportBeatReadout
+          tempo={project.tempo}
+          timeSignature={project.timeSignature}
+          onTempoClick={() => setSettingsOpen(true)}
+        />
       </div>
 
       <div className="flex items-center gap-2 min-w-0">
         <ComposerLogo size={18} className="text-muted-foreground" />
         <h1 className="truncate text-sm font-semibold tracking-tight">{project.name}</h1>
-        <span className="hidden sm:inline font-mono text-xs text-muted-foreground">
-          {project.key} {project.scale} · {project.lengthBars} bars
-        </span>
+        <ProjectSettingsPopover open={settingsOpen} onOpenChange={setSettingsOpen} />
       </div>
 
       <div className="flex items-center gap-2">

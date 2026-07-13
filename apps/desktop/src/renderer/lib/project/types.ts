@@ -27,16 +27,19 @@ export const NOTE_NAMES = [
 
 export type NoteName = (typeof NOTE_NAMES)[number];
 
-export type ScaleName =
-  | "major"
-  | "naturalMinor"
-  | "dorian"
-  | "mixolydian"
-  | "phrygian"
-  | "lydian"
-  | "locrian"
-  | "harmonicMinor"
-  | "melodicMinor";
+export const SCALE_NAMES = [
+  "major",
+  "naturalMinor",
+  "dorian",
+  "mixolydian",
+  "phrygian",
+  "lydian",
+  "locrian",
+  "harmonicMinor",
+  "melodicMinor",
+] as const;
+
+export type ScaleName = (typeof SCALE_NAMES)[number];
 
 export interface TimeSignature {
   beatsPerBar: number;
@@ -234,4 +237,8 @@ export type StoreAction =
       startBar?: Bar;
       endBar?: Bar;
     }
-  | { type: "REMOVE_SECTION"; sectionId: SectionId };
+  | { type: "REMOVE_SECTION"; sectionId: SectionId }
+  | { type: "SET_TEMPO"; tempo: number }
+  | { type: "SET_KEY"; key: NoteName }
+  | { type: "SET_SCALE"; scale: ScaleName }
+  | { type: "SET_LENGTH_BARS"; lengthBars: Bar };

@@ -1,23 +1,11 @@
 import { z } from "zod";
 import type { Project } from "@/lib/project/types";
-import { NOTE_NAMES } from "@/lib/project/types";
+import { NOTE_NAMES, SCALE_NAMES } from "@/lib/project/types";
 
 export const PROJECT_FILE_FORMAT_VERSION = 4 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V3 = 3 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V2 = 2 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V1 = 1 as const;
-
-const SCALE_NAMES = [
-  "major",
-  "naturalMinor",
-  "dorian",
-  "mixolydian",
-  "phrygian",
-  "lydian",
-  "locrian",
-  "harmonicMinor",
-  "melodicMinor",
-] as const;
 
 const idSchema = z.string().trim().min(1).max(128);
 const nameSchema = z.string().trim().min(1).max(200);

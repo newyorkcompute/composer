@@ -21,6 +21,7 @@ import type {
   ProjectStore,
   StoreAction,
 } from "./types";
+import { NOTE_NAMES, SCALE_NAMES } from "./types";
 
 const MAX_HISTORY = 50;
 
@@ -240,6 +241,32 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         sections: project.sections.filter((section) => section.id !== action.sectionId),
         selection: selectionAfterSectionRemoval(project, removed),
       }));
+    }
+
+    case "SET_TEMPO": {
+      if (!Number.isFinite(action.tempo)) return state;
+      const tempo = clamp(action.tempo, 20, 300);
+      if (state.committed.tempo === tempo) return state;
+      return withCommitted(state, (project) => ({ ...project, tempo }));
+    }
+
+    case "SET_KEY": {
+      if (!(NOTE_NAMES as readonly string[]).includes(action.key)) return state;
+      if (state.committed.key === action.key) return state;
+      return withCommitted(state, (project) => ({ ...project, key: action.key }));
+    }
+
+    case "SET_SCALE": {
+      if (!(SCALE_NAMES as readonly string[]).includes(action.scale)) return state;
+      if (state.committed.scale === action.scale) return state;
+      return withCommitted(state, (project) => ({ ...project, scale: action.scale }));
+    }
+
+    case "SET_LENGTH_BARS": {
+      if (!Number.isFinite(action.lengthBars)) return state;
+      const lengthBars = clamp(Math.round(action.lengthBars), 1, 10_000);
+      if (state.committed.lengthBars === lengthBars) return state;
+      return withCommitted(state, (project) => ({ ...project, lengthBars }));
     }
 
     case "UNDO": {

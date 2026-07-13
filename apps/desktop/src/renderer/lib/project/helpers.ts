@@ -370,7 +370,7 @@ export function projectPlaybackFingerprint(store: ProjectStore): string {
   const take = getActiveTakeFromStore(store);
   return JSON.stringify({
     id: store.committed.id,
-    tempo: store.committed.tempo,
+    // Tempo is omitted so live BPM edits via loadProject do not stop playback.
     tracks: store.committed.tracks,
     previewTakeId: take?.id ?? null,
     previewPatches: take?.patches ?? null,

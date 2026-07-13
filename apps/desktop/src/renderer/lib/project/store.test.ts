@@ -636,6 +636,99 @@ describe("projectReducer", () => {
   });
 });
 
+describe("project settings", () => {
+  it("updates tempo with clamping, no-ops when unchanged, and supports undo", () => {
+    let state = createInitialStore();
+    const originalTempo = state.committed.tempo;
+    expect(originalTempo).toBe(128);
+
+    state = projectReducer(state, { type: "SET_TEMPO", tempo: 140 });
+    expect(state.committed.tempo).toBe(140);
+    expect(state.past).toHaveLength(1);
+
+    state = projectReducer(state, { type: "SET_TEMPO", tempo: 140 });
+    expect(state.past).toHaveLength(1);
+
+    state = projectReducer(state, { type: "SET_TEMPO", tempo: 10 });
+    expect(state.committed.tempo).toBe(20);
+
+    state = projectReducer(state, { type: "SET_TEMPO", tempo: 500 });
+    expect(state.committed.tempo).toBe(300);
+
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.tempo).toBe(20);
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.tempo).toBe(140);
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.tempo).toBe(originalTempo);
+  });
+
+  it("ignores invalid tempo values", () => {
+    let state = createInitialStore();
+    const pastLen = state.past.length;
+    const originalTempo = state.committed.tempo;
+
+    state = projectReducer(state, { type: "SET_TEMPO", tempo: Number.NaN });
+    expect(state.committed.tempo).toBe(originalTempo);
+    expect(state.past).toHaveLength(pastLen);
+
+    state = projectReducer(state, { type: "SET_TEMPO", tempo: Number.POSITIVE_INFINITY });
+    expect(state.committed.tempo).toBe(originalTempo);
+    expect(state.past).toHaveLength(pastLen);
+  });
+
+  it("updates key with undo support", () => {
+    let state = createInitialStore();
+    expect(state.committed.key).toBe("A");
+
+    state = projectReducer(state, { type: "SET_KEY", key: "D" });
+    expect(state.committed.key).toBe("D");
+    expect(state.past).toHaveLength(1);
+
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.key).toBe("A");
+  });
+
+  it("updates scale with undo support", () => {
+    let state = createInitialStore();
+    expect(state.committed.scale).toBe("naturalMinor");
+
+    state = projectReducer(state, { type: "SET_SCALE", scale: "dorian" });
+    expect(state.committed.scale).toBe("dorian");
+    expect(state.past).toHaveLength(1);
+
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.scale).toBe("naturalMinor");
+  });
+
+  it("updates lengthBars with clamping and undo support", () => {
+    let state = createInitialStore();
+    expect(state.committed.lengthBars).toBe(48);
+
+    state = projectReducer(state, { type: "SET_LENGTH_BARS", lengthBars: 64 });
+    expect(state.committed.lengthBars).toBe(64);
+    expect(state.past).toHaveLength(1);
+
+    state = projectReducer(state, { type: "SET_LENGTH_BARS", lengthBars: 0 });
+    expect(state.committed.lengthBars).toBe(1);
+
+    state = projectReducer(state, { type: "SET_LENGTH_BARS", lengthBars: 20_000 });
+    expect(state.committed.lengthBars).toBe(10_000);
+
+    state = projectReducer(state, { type: "SET_LENGTH_BARS", lengthBars: 32.6 });
+    expect(state.committed.lengthBars).toBe(33);
+
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.lengthBars).toBe(10_000);
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.lengthBars).toBe(1);
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.lengthBars).toBe(64);
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.lengthBars).toBe(48);
+  });
+});
+
 describe("content revision dirty tracking", () => {
   it("starts clean at revision 0", () => {
     const state = createInitialStore();
