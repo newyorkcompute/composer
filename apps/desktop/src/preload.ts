@@ -48,6 +48,8 @@ const api: ComposerDesktopApi = {
       ipcRenderer.on(IPC_CHANNELS.menuCommand, wrapped);
       return () => ipcRenderer.removeListener(IPC_CHANNELS.menuCommand, wrapped);
     },
+    setHistoryState: (state) =>
+      ipcRenderer.invoke(IPC_CHANNELS.menuSetHistoryState, state),
     onProjectOpened: (listener) => {
       const wrapped = (
         _event: Electron.IpcRendererEvent,

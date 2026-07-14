@@ -22,7 +22,11 @@ import {
   assertExportWavSize,
   assertImportFileSize,
 } from "./shared/import-limits";
-import { IPC_CHANNELS, type MenuCommand } from "./shared/ipc";
+import {
+  IPC_CHANNELS,
+  type EditHistoryState,
+  type MenuCommand,
+} from "./shared/ipc";
 
 protocol.registerSchemesAsPrivileged([
   {
@@ -45,6 +49,8 @@ let mainWindow: BrowserWindow | null = null;
 let projectService: ProjectService | null = null;
 let projectDirty = false;
 let forceClose = false;
+let menuCanUndo = false;
+let menuCanRedo = false;
 
 function toUint8Array(data: unknown): Uint8Array | null {
   if (data instanceof Uint8Array) return data;
@@ -102,6 +108,29 @@ function trustedWindow(event: IpcMainInvokeEvent): BrowserWindow {
 
 function sendMenuCommand(command: MenuCommand): void {
   mainWindow?.webContents.send(IPC_CHANNELS.menuCommand, command);
+}
+
+function syncEditHistoryMenuState(): void {
+  const menu = Menu.getApplicationMenu();
+  const undoItem = menu?.getMenuItemById("edit-undo");
+  const redoItem = menu?.getMenuItemById("edit-redo");
+  if (undoItem) undoItem.enabled = menuCanUndo;
+  if (redoItem) redoItem.enabled = menuCanRedo;
+}
+
+function parseEditHistoryState(input: unknown): EditHistoryState {
+  if (
+    typeof input !== "object" ||
+    input === null ||
+    typeof (input as { canUndo?: unknown }).canUndo !== "boolean" ||
+    typeof (input as { canRedo?: unknown }).canRedo !== "boolean"
+  ) {
+    throw new Error("Invalid edit history state.");
+  }
+  return {
+    canUndo: (input as EditHistoryState).canUndo,
+    canRedo: (input as EditHistoryState).canRedo,
+  };
 }
 
 async function rebuildApplicationMenu(): Promise<void> {
@@ -190,8 +219,21 @@ async function rebuildApplicationMenu(): Promise<void> {
     {
       label: "Edit",
       submenu: [
-        { role: "undo" },
-        { role: "redo" },
+        {
+          id: "edit-undo",
+          label: "Undo",
+          accelerator: "CmdOrCtrl+Z",
+          enabled: menuCanUndo,
+          click: () => sendMenuCommand("undo"),
+        },
+        {
+          id: "edit-redo",
+          label: "Redo",
+          accelerator:
+            process.platform === "win32" ? "Ctrl+Y" : "CmdOrCtrl+Shift+Z",
+          enabled: menuCanRedo,
+          click: () => sendMenuCommand("redo"),
+        },
         { type: "separator" },
         { role: "cut" },
         { role: "copy" },
@@ -302,6 +344,13 @@ function registerIpcHandlers(service: ProjectService): void {
     trustedWindow(event);
     if (typeof dirty !== "boolean") throw new Error("Invalid dirty state.");
     projectDirty = dirty;
+  });
+  ipcMain.handle(IPC_CHANNELS.menuSetHistoryState, (event, input: unknown) => {
+    trustedWindow(event);
+    const state = parseEditHistoryState(input);
+    menuCanUndo = state.canUndo;
+    menuCanRedo = state.canRedo;
+    syncEditHistoryMenuState();
   });
   ipcMain.handle(IPC_CHANNELS.projectConfirmDiscard, (event) => {
     return service.confirmDiscard(trustedWindow(event));

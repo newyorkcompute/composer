@@ -20,6 +20,11 @@ import {
   type ProjectStore,
   type StoreAction,
 } from "@/lib/project";
+import {
+  domElementToEditorKeyboardNode,
+  isEditorTextEntryTarget,
+  resolveEditorMenuHistoryTarget,
+} from "@/lib/editor/editor-history-shortcut";
 import "@/lib/audio/asset-byte-cache";
 import { resetWaveformCacheForSession } from "@/lib/audio/waveform-cache";
 
@@ -52,6 +57,11 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   storeRef.current = store;
 
   const isDirty = isProjectContentDirty(store, savedRevision);
+  const canUndo = store.past.length > 0;
+  const canRedo = store.future.length > 0;
+  const [textEntryFocused, setTextEntryFocused] = useState(false);
+  const textEntryFocusedRef = useRef(false);
+  textEntryFocusedRef.current = textEntryFocused;
 
   const saveProject = useCallback(async (): Promise<boolean> => {
     try {
@@ -126,6 +136,44 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   }, [isDirty]);
 
   useEffect(() => {
+    const readTextEntryFocus = (target: EventTarget | null): boolean =>
+      isEditorTextEntryTarget(
+        domElementToEditorKeyboardNode(
+          target instanceof Element ? target : null,
+        ),
+      );
+
+    const onFocusIn = (event: FocusEvent) => {
+      setTextEntryFocused(readTextEntryFocus(event.target));
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      // Opening the menu bar blurs the webContents with no relatedTarget.
+      // Keep the last text-entry state so Edit → Undo still targets the field.
+      if (!event.relatedTarget) return;
+      setTextEntryFocused(readTextEntryFocus(event.relatedTarget));
+    };
+
+    setTextEntryFocused(readTextEntryFocus(document.activeElement));
+    window.addEventListener("focusin", onFocusIn);
+    window.addEventListener("focusout", onFocusOut);
+    return () => {
+      window.removeEventListener("focusin", onFocusIn);
+      window.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+
+  useEffect(() => {
+    // Keep Undo/Redo enabled while typing so menu accelerators still reach
+    // text fields even when project history is empty.
+    void window.composer.app
+      .setHistoryState({
+        canUndo: canUndo || textEntryFocused,
+        canRedo: canRedo || textEntryFocused,
+      })
+      .catch(console.error);
+  }, [canRedo, canUndo, textEntryFocused]);
+
+  useEffect(() => {
     if (!isDirty) return;
     const timeout = window.setTimeout(() => {
       void window.composer.projects
@@ -157,6 +205,21 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
         if (command === "open") void openProject();
         if (command === "save") void saveProject();
         if (command === "saveAs") void saveProjectAs();
+        if (command === "undo" || command === "redo") {
+          const target = resolveEditorMenuHistoryTarget({
+            action: command,
+            textEntryFocused: textEntryFocusedRef.current,
+            canUndo: storeRef.current.past.length > 0,
+            canRedo: storeRef.current.future.length > 0,
+          });
+          if (target === "text") {
+            document.execCommand(command);
+            return;
+          }
+          if (target === "app") {
+            dispatch({ type: command === "undo" ? "UNDO" : "REDO" });
+          }
+        }
       }),
     [newProject, openProject, saveProject, saveProjectAs],
   );
@@ -198,15 +261,25 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       project: resolveProject(store),
       dispatch,
       projectGeneration,
-      canUndo: store.past.length > 0,
-      canRedo: store.future.length > 0,
+      canUndo,
+      canRedo,
       isDirty,
       newProject,
       openProject,
       saveProject,
       saveProjectAs,
     }),
-    [isDirty, newProject, openProject, projectGeneration, saveProject, saveProjectAs, store],
+    [
+      canRedo,
+      canUndo,
+      isDirty,
+      newProject,
+      openProject,
+      projectGeneration,
+      saveProject,
+      saveProjectAs,
+      store,
+    ],
   );
 
   return (

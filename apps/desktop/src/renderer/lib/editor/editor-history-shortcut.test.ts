@@ -3,6 +3,7 @@ import {
   isEditorTextEntryTarget,
   resolveArrangementClipAction,
   resolveEditorHistoryAction,
+  resolveEditorMenuHistoryTarget,
   resolvePianoRollClipboardAction,
   shouldHandleArrangementClipKey,
   shouldHandleEditorHistoryKey,
@@ -107,6 +108,57 @@ describe("shouldHandleEditorHistoryKey", () => {
         ctrlKey: false,
         repeat: false,
         target: node("TEXTAREA"),
+        canUndo: true,
+        canRedo: false,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("resolveEditorMenuHistoryTarget", () => {
+  it("routes to app history when available outside text entry", () => {
+    expect(
+      resolveEditorMenuHistoryTarget({
+        action: "undo",
+        textEntryFocused: false,
+        canUndo: true,
+        canRedo: false,
+      }),
+    ).toBe("app");
+    expect(
+      resolveEditorMenuHistoryTarget({
+        action: "redo",
+        textEntryFocused: false,
+        canUndo: false,
+        canRedo: true,
+      }),
+    ).toBe("app");
+  });
+
+  it("routes to text undo when a text entry target is focused", () => {
+    expect(
+      resolveEditorMenuHistoryTarget({
+        action: "undo",
+        textEntryFocused: true,
+        canUndo: true,
+        canRedo: true,
+      }),
+    ).toBe("text");
+  });
+
+  it("no-ops when app history is unavailable outside text entry", () => {
+    expect(
+      resolveEditorMenuHistoryTarget({
+        action: "undo",
+        textEntryFocused: false,
+        canUndo: false,
+        canRedo: true,
+      }),
+    ).toBeNull();
+    expect(
+      resolveEditorMenuHistoryTarget({
+        action: "redo",
+        textEntryFocused: false,
         canUndo: true,
         canRedo: false,
       }),

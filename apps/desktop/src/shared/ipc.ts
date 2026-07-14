@@ -23,12 +23,18 @@ export const IPC_CHANNELS = {
   exportWavStems: "file:export-wav-stems",
   projectGetGeneration: "project:get-generation",
   menuCommand: "menu:command",
+  menuSetHistoryState: "menu:set-history-state",
   projectOpened: "menu:project-opened",
   requestSaveBeforeClose: "app:request-save-before-close",
   closeResponse: "app:close-response",
 } as const;
 
-export type MenuCommand = "new" | "open" | "save" | "saveAs";
+export type MenuCommand = "new" | "open" | "save" | "saveAs" | "undo" | "redo";
+
+export interface EditHistoryState {
+  canUndo: boolean;
+  canRedo: boolean;
+}
 
 export interface RecentProject {
   name: string;
@@ -101,6 +107,7 @@ export interface ComposerDesktopApi {
   };
   app: {
     onMenuCommand(listener: (command: MenuCommand) => void): () => void;
+    setHistoryState(state: EditHistoryState): Promise<void>;
     onProjectOpened(listener: (result: OpenProjectResult) => void): () => void;
     onSaveBeforeClose(listener: () => void): () => void;
     respondToClose(saved: boolean): Promise<void>;
