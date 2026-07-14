@@ -9,6 +9,7 @@ export const DEMO_PROJECT: Project = {
   scale: "naturalMinor",
   timeSignature: { beatsPerBar: 4, beatUnit: 4 },
   lengthBars: 48,
+  masterVolume: 1,
   sections: [
     { id: "sec-intro", name: "Intro", startBar: 0, endBar: 8, color: "#32353d" },
     { id: "sec-drop1", name: "Drop", startBar: 8, endBar: 24, color: "#0000ff" },
@@ -30,6 +31,7 @@ export const DEMO_PROJECT: Project = {
       mute: false,
       solo: false,
       volume: 0.9,
+      pan: 0,
       locked: false,
       clips: [
         {
@@ -57,6 +59,7 @@ export const DEMO_PROJECT: Project = {
       mute: false,
       solo: false,
       volume: 0.7,
+      pan: 0,
       locked: false,
       clips: [
         {
@@ -85,6 +88,7 @@ export const DEMO_PROJECT: Project = {
       mute: false,
       solo: false,
       volume: 0.8,
+      pan: 0,
       locked: false,
       clips: [
         {
@@ -112,6 +116,7 @@ export const DEMO_PROJECT: Project = {
       mute: false,
       solo: false,
       volume: 0.85,
+      pan: 0,
       locked: false,
       clips: [
         {
@@ -138,6 +143,7 @@ export const DEMO_PROJECT: Project = {
       mute: false,
       solo: false,
       volume: 0.75,
+      pan: 0,
       locked: false,
       clips: [],
     },

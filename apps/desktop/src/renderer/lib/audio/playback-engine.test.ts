@@ -245,6 +245,7 @@ describe("audioClipsForPlaybackSegment", () => {
     mute: false,
     solo: false,
     volume: 1,
+    pan: 0,
     locked: false,
     clips,
   });

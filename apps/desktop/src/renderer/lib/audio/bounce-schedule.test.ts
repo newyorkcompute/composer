@@ -33,6 +33,7 @@ function projectWithAudio(overrides?: Partial<Project>): Project {
         mute: false,
         solo: false,
         volume: 0.8,
+        pan: -0.25,
         locked: false,
         clips: [silentAudioClip()],
       },
@@ -44,6 +45,7 @@ function projectWithAudio(overrides?: Partial<Project>): Project {
         mute: false,
         solo: false,
         volume: 1,
+        pan: 0.25,
         locked: false,
         clips: [
           {
@@ -87,6 +89,7 @@ describe("buildBounceSchedule instrumentId", () => {
             mute: false,
             solo: false,
             volume: 0.8,
+            pan: -0.25,
             locked: false,
             clips: [silentAudioClip()],
           },
@@ -98,6 +101,7 @@ describe("buildBounceSchedule instrumentId", () => {
             mute: false,
             solo: false,
             volume: 1,
+            pan: 0.25,
             locked: false,
             clips: [
               {
@@ -128,9 +132,14 @@ describe("buildBounceSchedule instrumentId", () => {
 
 describe("buildBounceSchedule", () => {
   it("includes audible midi and audio events with project duration", () => {
-    const schedule = buildBounceSchedule(projectWithAudio());
+    const schedule = buildBounceSchedule(projectWithAudio({ masterVolume: 0.6 }));
     expect(schedule.durationSeconds).toBeCloseTo((8 / 128) * 60, 5);
+    expect(schedule.masterVolume).toBe(0.6);
     expect(schedule.channels).toHaveLength(2);
+    expect(schedule.channels).toEqual([
+      { trackId: "trk-audio", volume: 0.8, pan: -0.25 },
+      { trackId: "trk-midi", volume: 1, pan: 0.25 },
+    ]);
     expect(schedule.midiEvents).toHaveLength(1);
     expect(schedule.audioEvents).toHaveLength(1);
     expect(schedule.requiredAssetPaths).toEqual(["assets/take.wav"]);
@@ -148,6 +157,7 @@ describe("buildBounceSchedule", () => {
             mute: true,
             solo: false,
             volume: 0.8,
+            pan: -0.25,
             locked: false,
             clips: [silentAudioClip()],
           },
@@ -159,6 +169,7 @@ describe("buildBounceSchedule", () => {
             mute: false,
             solo: false,
             volume: 1,
+            pan: 0.25,
             locked: false,
             clips: [
               {
@@ -199,6 +210,7 @@ describe("buildBounceSchedule", () => {
             mute: false,
             solo: true,
             volume: 0.8,
+            pan: -0.25,
             locked: false,
             clips: [silentAudioClip()],
           },
@@ -210,6 +222,7 @@ describe("buildBounceSchedule", () => {
             mute: false,
             solo: false,
             volume: 1,
+            pan: 0.25,
             locked: false,
             clips: [
               {
@@ -250,6 +263,7 @@ describe("buildBounceSchedule", () => {
             mute: false,
             solo: false,
             volume: 1,
+            pan: -0.25,
             locked: false,
             clips: [
               silentAudioClip({
@@ -290,6 +304,17 @@ describe("buildBounceSchedule", () => {
     expect(schedule.audioEvents).toHaveLength(0);
   });
 
+  it("can render pre-master schedules for stems", () => {
+    const schedule = buildBounceSchedule(projectWithAudio({ masterVolume: 0.4 }), {
+      includeTrackIds: ["trk-midi"],
+      ignoreMixAudibility: true,
+      applyMasterVolume: false,
+    });
+
+    expect(schedule.masterVolume).toBe(1);
+    expect(schedule.channels).toEqual([{ trackId: "trk-midi", volume: 1, pan: 0.25 }]);
+  });
+
   it("schedules muted tracks when ignoreMixAudibility is true", () => {
     const schedule = buildBounceSchedule(
       projectWithAudio({
@@ -301,6 +326,7 @@ describe("buildBounceSchedule", () => {
             mute: true,
             solo: false,
             volume: 0.8,
+            pan: -0.25,
             locked: false,
             clips: [silentAudioClip()],
           },
@@ -312,6 +338,7 @@ describe("buildBounceSchedule", () => {
             mute: false,
             solo: false,
             volume: 1,
+            pan: 0.25,
             locked: false,
             clips: [
               {

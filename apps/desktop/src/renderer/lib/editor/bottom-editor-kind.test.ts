@@ -15,6 +15,7 @@ const PROJECT_WITH_AUDIO: Project = {
       mute: false,
       solo: false,
       volume: 0.8,
+      pan: 0,
       locked: false,
       clips: [
         {

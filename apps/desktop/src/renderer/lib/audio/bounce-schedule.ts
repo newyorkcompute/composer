@@ -43,11 +43,13 @@ export type BounceAudioEvent = {
 export type BounceTrackChannel = {
   trackId: string;
   volume: number;
+  pan: number;
 };
 
 export type BounceSchedule = {
   durationSeconds: number;
   secondsPerBeat: number;
+  masterVolume: number;
   channels: readonly BounceTrackChannel[];
   midiEvents: readonly BounceMidiEvent[];
   audioEvents: readonly BounceAudioEvent[];
@@ -132,6 +134,8 @@ export type BounceScheduleOptions = {
   includeTrackIds?: readonly string[];
   /** When true, mute/solo are ignored and included tracks are always scheduled. */
   ignoreMixAudibility?: boolean;
+  /** Stem renders stay pre-master so they can be balanced independently later. */
+  applyMasterVolume?: boolean;
 };
 
 /** Build a linear schedule of the audible mix from beat 0 through project end. */
@@ -154,7 +158,7 @@ export function buildBounceSchedule(
   for (const track of project.tracks) {
     if (includeTrackIds && !includeTrackIds.includes(track.id)) continue;
     if (!ignoreMixAudibility && !isTrackAudible(track, project.tracks)) continue;
-    channels.push({ trackId: track.id, volume: track.volume });
+    channels.push({ trackId: track.id, volume: track.volume, pan: track.pan });
 
     if (track.kind === "midi") {
       for (const clip of track.clips) {
@@ -174,6 +178,7 @@ export function buildBounceSchedule(
   return {
     durationSeconds,
     secondsPerBeat,
+    masterVolume: options.applyMasterVolume === false ? 1 : project.masterVolume,
     channels,
     midiEvents,
     audioEvents,

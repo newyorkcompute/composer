@@ -8,6 +8,7 @@ export const DEMO_AUDIO_TRACK: AudioTrack = {
   mute: false,
   solo: false,
   volume: 0.75,
+  pan: 0,
   locked: false,
   clips: [],
 };

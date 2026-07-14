@@ -36,9 +36,11 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
   const [isRenaming, setIsRenaming] = useState(false);
   const [draftName, setDraftName] = useState(track.name);
   const [draftVolume, setDraftVolume] = useState(track.volume);
+  const [draftPan, setDraftPan] = useState(track.pan);
   const inputRef = useRef<HTMLInputElement>(null);
   const skipBlurCommitRef = useRef(false);
   const isDraggingVolumeRef = useRef(false);
+  const isDraggingPanRef = useRef(false);
 
   useEffect(() => {
     if (!isRenaming) return;
@@ -51,6 +53,11 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
     if (isDraggingVolumeRef.current) return;
     setDraftVolume(track.volume);
   }, [track.volume]);
+
+  useEffect(() => {
+    if (isDraggingPanRef.current) return;
+    setDraftPan(track.pan);
+  }, [track.pan]);
 
   const startRename = (event: { stopPropagation: () => void }) => {
     event.stopPropagation();
@@ -98,6 +105,27 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
       type: "SET_TRACK_VOLUME",
       trackId: track.id,
       volume,
+    });
+  };
+
+  const beginPanDrag = (event: { stopPropagation: () => void }) => {
+    stopRowOverlay(event);
+    isDraggingPanRef.current = true;
+    setDraftPan(track.pan);
+  };
+
+  const cancelPanDrag = () => {
+    isDraggingPanRef.current = false;
+    setDraftPan(track.pan);
+  };
+
+  const commitPan = ([pan]: number[]) => {
+    isDraggingPanRef.current = false;
+    setDraftPan(pan);
+    dispatch({
+      type: "SET_TRACK_PAN",
+      trackId: track.id,
+      pan,
     });
   };
 
@@ -263,27 +291,53 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
           </TooltipTrigger>
           <TooltipContent>{track.solo ? "Unsolo" : "Solo"}</TooltipContent>
         </Tooltip>
-        <div className="editor-track-volume-control">
-          <TrackLevelMeter trackId={track.id} trackName={track.name} />
-          <Slider
-            className="editor-track-volume-slider"
-            min={0}
-            max={1}
-            step={0.01}
-            value={[draftVolume]}
-            onValueChange={([volume]) => setDraftVolume(volume)}
-            onValueCommit={commitVolume}
-            onPointerDown={beginVolumeDrag}
-            onKeyDown={(event) => {
-              event.stopPropagation();
-              if (event.key === "Escape") {
-                event.preventDefault();
-                cancelVolumeDrag();
-              }
-            }}
-            onBlur={cancelVolumeDrag}
-            aria-label={`${track.name} volume`}
-          />
+        <div className="editor-track-mix-controls">
+          <div className="editor-track-pan-control">
+            <span className="editor-track-pan-label" aria-hidden>
+              Pan
+            </span>
+            <Slider
+              className="editor-track-pan-slider"
+              min={-1}
+              max={1}
+              step={0.01}
+              value={[draftPan]}
+              onValueChange={([pan]) => setDraftPan(pan)}
+              onValueCommit={commitPan}
+              onPointerDown={beginPanDrag}
+              onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  cancelPanDrag();
+                }
+              }}
+              onBlur={cancelPanDrag}
+              aria-label={`${track.name} pan`}
+            />
+          </div>
+          <div className="editor-track-volume-control">
+            <TrackLevelMeter trackId={track.id} trackName={track.name} />
+            <Slider
+              className="editor-track-volume-slider"
+              min={0}
+              max={1}
+              step={0.01}
+              value={[draftVolume]}
+              onValueChange={([volume]) => setDraftVolume(volume)}
+              onValueCommit={commitVolume}
+              onPointerDown={beginVolumeDrag}
+              onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  cancelVolumeDrag();
+                }
+              }}
+              onBlur={cancelVolumeDrag}
+              aria-label={`${track.name} volume`}
+            />
+          </div>
         </div>
       </div>
       <button

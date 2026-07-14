@@ -19,6 +19,7 @@ const DEMO_WITH_AUDIO: Project = {
       mute: false,
       solo: false,
       volume: 0.75,
+      pan: 0,
       locked: false,
       clips: [
         {
@@ -87,6 +88,8 @@ describe("project file document schema", () => {
     expect(parsed.success).toBe(true);
     if (parsed.success) {
       expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      expect(parsed.data.project.masterVolume).toBe(1);
+      expect(parsed.data.project.tracks.every((track) => track.pan === 0)).toBe(true);
       const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
       expect(audioTrack?.kind).toBe("audio");
       if (audioTrack?.kind === "audio") {
@@ -104,6 +107,8 @@ describe("project file document schema", () => {
     expect(parsed.success).toBe(true);
     if (parsed.success) {
       expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      expect(parsed.data.project.masterVolume).toBe(1);
+      expect(parsed.data.project.tracks.every((track) => track.pan === 0)).toBe(true);
       const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
       expect(audioTrack?.kind).toBe("audio");
       if (audioTrack?.kind === "audio") {
@@ -143,6 +148,8 @@ describe("project file document schema", () => {
     expect(parsed.success).toBe(true);
     if (parsed.success) {
       expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      expect(parsed.data.project.masterVolume).toBe(1);
+      expect(parsed.data.project.tracks.every((track) => track.pan === 0)).toBe(true);
       const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
       expect(audioTrack?.kind).toBe("audio");
       if (audioTrack?.kind === "audio") {
@@ -252,6 +259,7 @@ describe("project file document schema", () => {
               mute: false,
               solo: false,
               volume: 0.75,
+              pan: 0,
               locked: false,
               clips: [
                 {
@@ -357,6 +365,7 @@ describe("project file document schema", () => {
               mute: false,
               solo: false,
               volume: 0.75,
+              pan: 0,
               locked: false,
               clips: [
                 {
@@ -386,6 +395,7 @@ describe("project file document schema", () => {
               mute: false,
               solo: false,
               volume: 0.75,
+              pan: 0,
               locked: false,
               clips: [
                 {
@@ -415,6 +425,7 @@ describe("project file document schema", () => {
               mute: false,
               solo: false,
               volume: 0.75,
+              pan: 0,
               locked: false,
               clips: [
                 {
@@ -444,6 +455,7 @@ describe("project file document schema", () => {
               mute: false,
               solo: false,
               volume: 0.75,
+              pan: 0,
               locked: false,
               clips: [
                 {
@@ -486,6 +498,8 @@ describe("project file document schema", () => {
     expect(parsed.success).toBe(true);
     if (parsed.success) {
       expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      expect(parsed.data.project.masterVolume).toBe(1);
+      expect(parsed.data.project.tracks.every((track) => track.pan === 0)).toBe(true);
       const drums = parsed.data.project.tracks.find((track) => track.name === "Drums");
       const chords = parsed.data.project.tracks.find((track) => track.name === "Chords");
       const lead = parsed.data.project.tracks.find((track) => track.name === "Lead");
@@ -502,6 +516,26 @@ describe("project file document schema", () => {
       if (bass?.kind === "midi") expect(bass.instrumentId).toBe("sub-bass");
       expect(arp?.kind).toBe("midi");
       if (arp?.kind === "midi") expect(arp.instrumentId).toBe("arp-pluck");
+    }
+  });
+
+  it("migrates v5 project documents to v6 mixer defaults", () => {
+    const v5Project = {
+      ...DEMO_WITH_AUDIO,
+      masterVolume: undefined,
+      tracks: DEMO_WITH_AUDIO.tracks.map(({ pan: _pan, ...track }) => track),
+    };
+
+    const parsed = safeParseProjectFile({
+      formatVersion: 5,
+      project: v5Project,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      expect(parsed.data.project.masterVolume).toBe(1);
+      expect(parsed.data.project.tracks.every((track) => track.pan === 0)).toBe(true);
     }
   });
 

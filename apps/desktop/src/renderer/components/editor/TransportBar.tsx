@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Play,
   Square,
@@ -14,6 +14,7 @@ import {
 import { ComposerLogo } from "@/components/brand/ComposerLogo";
 import { ProjectSettingsPopover } from "@/components/editor/ProjectSettingsPopover";
 import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
 import {
   Tooltip,
   TooltipContent,
@@ -110,10 +111,33 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
   const { cycleEnabled, toggleCycle } = useArrangementSession();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [bounceProgress, setBounceProgress] = useState<BounceProgress | null>(null);
+  const [draftMasterVolume, setDraftMasterVolume] = useState(project.masterVolume);
   const bounceAbortRef = useRef<AbortController | null>(null);
+  const isDraggingMasterRef = useRef(false);
   const { beatsPerBar } = project.timeSignature;
   const projectEndBeat = barsToBeats(project.lengthBars, project.timeSignature);
   const isBouncing = bounceProgress !== null;
+
+  useEffect(() => {
+    if (isDraggingMasterRef.current) return;
+    setDraftMasterVolume(project.masterVolume);
+  }, [project.masterVolume]);
+
+  const beginMasterDrag = () => {
+    isDraggingMasterRef.current = true;
+    setDraftMasterVolume(project.masterVolume);
+  };
+
+  const cancelMasterDrag = () => {
+    isDraggingMasterRef.current = false;
+    setDraftMasterVolume(project.masterVolume);
+  };
+
+  const commitMasterVolume = ([volume]: number[]) => {
+    isDraggingMasterRef.current = false;
+    setDraftMasterVolume(volume);
+    dispatch({ type: "SET_MASTER_VOLUME", volume });
+  };
 
   const handleExportMidi = async () => {
     const buffer = exportProjectMidi(store.committed);
@@ -329,6 +353,30 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
           </div>
         ) : (
           <>
+            <div className="editor-master-volume-control">
+              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                Master
+              </span>
+              <Slider
+                className="editor-master-volume-slider"
+                min={0}
+                max={1}
+                step={0.01}
+                value={[draftMasterVolume]}
+                onValueChange={([volume]) => setDraftMasterVolume(volume)}
+                onValueCommit={commitMasterVolume}
+                onPointerDown={beginMasterDrag}
+                onKeyDown={(event) => {
+                  event.stopPropagation();
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    cancelMasterDrag();
+                  }
+                }}
+                onBlur={cancelMasterDrag}
+                aria-label="Master volume"
+              />
+            </div>
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button

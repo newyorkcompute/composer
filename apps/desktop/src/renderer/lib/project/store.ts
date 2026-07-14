@@ -86,6 +86,20 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         ),
       }));
 
+    case "SET_TRACK_PAN":
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((track) =>
+          track.id === action.trackId ? { ...track, pan: clamp(action.pan, -1, 1) } : track,
+        ),
+      }));
+
+    case "SET_MASTER_VOLUME":
+      return withCommitted(state, (project) => ({
+        ...project,
+        masterVolume: clamp(action.volume, 0, 1),
+      }));
+
     case "SET_TRACK_INSTRUMENT": {
       if (!isInstrumentId(action.instrumentId)) return state;
       const track = state.committed.tracks.find((t) => t.id === action.trackId);

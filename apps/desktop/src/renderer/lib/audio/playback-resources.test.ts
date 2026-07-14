@@ -96,6 +96,7 @@ describe("activeAudioClipPaths", () => {
         mute: false,
         solo: false,
         volume: 1,
+        pan: 0,
         locked: false,
         clips: [],
       },
@@ -106,6 +107,7 @@ describe("activeAudioClipPaths", () => {
         mute: false,
         solo: false,
         volume: 1,
+        pan: 0,
         locked: false,
         clips: [
           testClip("clip-a", "assets/a.wav"),

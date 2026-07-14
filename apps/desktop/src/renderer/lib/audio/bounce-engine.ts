@@ -192,14 +192,14 @@ async function loadAssetBuffers(
 
 function scheduleMidiEvents(
   events: readonly BounceMidiEvent[],
-  channels: Map<string, Tone.Volume>,
+  channels: Map<string, Tone.Panner>,
   transport: BounceTransport,
 ): void {
   const polySynths = new Map<string, Tone.PolySynth>();
   const drumSynths = new Map<string, Tone.MembraneSynth>();
   const hatSynths = new Map<string, Tone.NoiseSynth>();
 
-  const getPoly = (trackId: string, instrumentId: InstrumentId, channel: Tone.Volume) => {
+  const getPoly = (trackId: string, instrumentId: InstrumentId, channel: Tone.Panner) => {
     const key = `${trackId}-${instrumentId}`;
     let synth = polySynths.get(key);
     if (!synth) {
@@ -259,7 +259,7 @@ function scheduleMidiEvents(
 
 function scheduleAudioEvents(
   events: readonly BounceAudioEvent[],
-  channels: Map<string, Tone.Volume>,
+  channels: Map<string, Tone.Panner>,
   buffers: Map<string, AudioBuffer>,
   transport: BounceTransport,
 ): void {
@@ -304,10 +304,14 @@ async function renderSchedule(
 
   const rendered = await Tone.Offline(
     ({ transport }) => {
-      const channels = new Map<string, Tone.Volume>();
+      const master = new Tone.Volume(Tone.gainToDb(schedule.masterVolume)).toDestination();
+      const channels = new Map<string, Tone.Panner>();
       for (const channel of schedule.channels) {
-        const volume = new Tone.Volume(Tone.gainToDb(channel.volume)).toDestination();
-        channels.set(channel.trackId, volume);
+        const panner = new Tone.Panner(channel.pan);
+        const volume = new Tone.Volume(Tone.gainToDb(channel.volume));
+        panner.connect(volume);
+        volume.connect(master);
+        channels.set(channel.trackId, panner);
       }
 
       scheduleMidiEvents(schedule.midiEvents, channels, transport);
@@ -419,6 +423,7 @@ export async function bounceProjectStemsToWav(
     const schedule = buildBounceSchedule(project, {
       includeTrackIds: [track.id],
       ignoreMixAudibility: true,
+      applyMasterVolume: false,
     });
     return scheduleHasRenderableContent(schedule);
   });
@@ -431,6 +436,7 @@ export async function bounceProjectStemsToWav(
     const schedule = buildBounceSchedule(project, {
       includeTrackIds: [track.id],
       ignoreMixAudibility: true,
+      applyMasterVolume: false,
     });
     schedules.set(track.id, schedule);
     for (const assetPath of schedule.requiredAssetPaths) {

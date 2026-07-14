@@ -7,6 +7,7 @@ import {
   projectReducer,
   resolveProject,
 } from "./store";
+import { projectPlaybackFingerprint } from "./helpers";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "./types";
 
 describe("projectReducer", () => {
@@ -34,7 +35,7 @@ describe("projectReducer", () => {
     expect(state.preview).toBeNull();
   });
 
-  it("tracks mute, solo, and volume immutably", () => {
+  it("tracks mute, solo, volume, pan, and master volume immutably", () => {
     let state = createInitialStore();
     state = projectReducer(state, {
       type: "SET_TRACK_MUTE",
@@ -59,6 +60,19 @@ describe("projectReducer", () => {
       volume: 1.5,
     });
     expect(state.committed.tracks.find((t) => t.id === "trk-lead")?.volume).toBe(1);
+
+    state = projectReducer(state, {
+      type: "SET_TRACK_PAN",
+      trackId: "trk-lead",
+      pan: -1.5,
+    });
+    expect(state.committed.tracks.find((t) => t.id === "trk-lead")?.pan).toBe(-1);
+
+    state = projectReducer(state, {
+      type: "SET_MASTER_VOLUME",
+      volume: 1.5,
+    });
+    expect(state.committed.masterVolume).toBe(1);
   });
 
   it("updates midi track instrument id", () => {
@@ -148,6 +162,35 @@ describe("projectReducer", () => {
     expect(state.committed.tracks[0].volume).toBe(0.25);
   });
 
+  it("keeps playback fingerprint stable for live mix changes", () => {
+    let state = createInitialStore();
+    const before = projectPlaybackFingerprint(state);
+
+    state = projectReducer(state, {
+      type: "SET_TRACK_VOLUME",
+      trackId: "trk-drums",
+      volume: 0.25,
+    });
+    state = projectReducer(state, {
+      type: "SET_TRACK_PAN",
+      trackId: "trk-drums",
+      pan: 0.5,
+    });
+    state = projectReducer(state, {
+      type: "SET_MASTER_VOLUME",
+      volume: 0.5,
+    });
+
+    expect(projectPlaybackFingerprint(state)).toBe(before);
+
+    state = projectReducer(state, {
+      type: "SET_TRACK_MUTE",
+      trackId: "trk-drums",
+      mute: true,
+    });
+    expect(projectPlaybackFingerprint(state)).not.toBe(before);
+  });
+
   it("switches active preview take", () => {
     let state = createInitialStore();
     state = projectReducer(state, {
@@ -174,6 +217,7 @@ describe("projectReducer", () => {
       mute: false,
       solo: false,
       volume: 0.8,
+      pan: 0,
       locked: false,
       clips: [],
     };
@@ -187,6 +231,7 @@ describe("projectReducer", () => {
       mute: false,
       solo: false,
       volume: 0.8,
+      pan: 0,
       locked: false,
       clips: [],
     };
@@ -627,6 +672,7 @@ describe("projectReducer", () => {
       mute: false,
       solo: false,
       volume: 0.8,
+      pan: 0,
       locked: false,
       clips: [
         {

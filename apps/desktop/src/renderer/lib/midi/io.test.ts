@@ -104,6 +104,7 @@ describe("midi io", () => {
           mute: false,
           solo: false,
           volume: 1,
+          pan: 0,
           locked: false,
           clips: [
             {
@@ -127,6 +128,7 @@ describe("midi io", () => {
           mute: false,
           solo: false,
           volume: 1,
+          pan: 0,
           locked: false,
           clips: [
             {

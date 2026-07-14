@@ -3,14 +3,32 @@ import { DEMO_PROJECT } from "@/lib/project";
 import type { Project } from "@/lib/project";
 import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, sanitizeStemFilePart } from "./bounce-engine";
 
-const { Offline } = vi.hoisted(() => ({
+const { Offline, pannerPans, volumeDbs } = vi.hoisted(() => ({
   Offline: vi.fn(),
+  pannerPans: [] as number[],
+  volumeDbs: [] as number[],
 }));
 
 vi.mock("tone", () => {
   class FakeVolume {
-    constructor(_db?: number) {}
+    constructor(db?: number) {
+      volumeDbs.push(db ?? 0);
+    }
+    connect() {
+      return this;
+    }
     toDestination() {
+      return this;
+    }
+  }
+
+  class FakePanner {
+    pan: { value: number };
+    constructor(pan = 0) {
+      this.pan = { value: pan };
+      pannerPans.push(pan);
+    }
+    connect() {
       return this;
     }
   }
@@ -18,6 +36,7 @@ vi.mock("tone", () => {
   return {
     Offline,
     Volume: FakeVolume,
+    Panner: FakePanner,
     Gain: class FakeGain {
       gain = {
         cancelScheduledValues: vi.fn(),
@@ -67,6 +86,7 @@ function shortProject(): Project {
   return {
     ...DEMO_PROJECT,
     lengthBars: 1,
+    masterVolume: 0.5,
     tracks: [
       {
         id: "trk-bass",
@@ -76,6 +96,7 @@ function shortProject(): Project {
         mute: false,
         solo: false,
         volume: 1,
+        pan: 0.2,
         locked: false,
         clips: [
           {
@@ -104,6 +125,7 @@ function shortProject(): Project {
         mute: false,
         solo: false,
         volume: 0.8,
+        pan: -0.4,
         locked: false,
         clips: [
           {
@@ -147,6 +169,8 @@ function fakeAudioBuffer(sampleRate = 44100): AudioBuffer {
 
 afterEach(() => {
   Offline.mockReset();
+  pannerPans.length = 0;
+  volumeDbs.length = 0;
 });
 
 describe("bounceProjectToWav", () => {
@@ -175,6 +199,8 @@ describe("bounceProjectToWav", () => {
     expect(result.missingAssets).toEqual(["assets/missing.wav"]);
     expect(result.wav.byteLength).toBeGreaterThan(44);
     expect(new TextDecoder().decode(result.wav.slice(0, 4))).toBe("RIFF");
+    expect(pannerPans).toEqual([0.2, -0.4]);
+    expect(volumeDbs[0]).toBeCloseTo(20 * Math.log10(0.5), 5);
     expect(phases).toContain("loading");
     expect(phases).toContain("rendering");
     expect(phases).toContain("encoding");
@@ -266,6 +292,7 @@ describe("bounceProjectStemsToWav", () => {
           mute: true,
           solo: false,
           volume: 1,
+          pan: 0,
           locked: false,
           clips: [],
         },
@@ -327,6 +354,7 @@ describe("bounceProjectStemsToWav", () => {
           mute: false,
           solo: false,
           volume: 1,
+          pan: 0,
           locked: false,
           clips: [],
         },

@@ -209,6 +209,7 @@ export function createEmptyMidiTrack(name: string): MidiTrack {
     mute: false,
     solo: false,
     volume: 0.85,
+    pan: 0,
     locked: false,
     clips: [],
   };
@@ -280,6 +281,7 @@ export function createEmptyAudioTrack(name: string): AudioTrack {
     mute: false,
     solo: false,
     volume: 0.85,
+    pan: 0,
     locked: false,
     clips: [],
   };
@@ -372,8 +374,9 @@ export function projectPlaybackFingerprint(store: ProjectStore): string {
   const take = getActiveTakeFromStore(store);
   return JSON.stringify({
     id: store.committed.id,
-    // Tempo is omitted so live BPM edits via loadProject do not stop playback.
-    tracks: store.committed.tracks,
+    // Live mix fields are omitted so balancing changes do not stop playback.
+    // Mute/solo stay in the fingerprint because they change scheduled content.
+    tracks: store.committed.tracks.map(({ volume: _volume, pan: _pan, ...track }) => track),
     previewTakeId: take?.id ?? null,
     previewPatches: take?.patches ?? null,
   });

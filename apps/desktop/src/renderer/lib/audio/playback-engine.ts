@@ -98,6 +98,11 @@ type Listener = (snapshot: PlaybackSnapshot) => void;
 
 const HAT_PITCHES = new Set([42, 44, 46]);
 
+type PlaybackTrackChannel = {
+  panner: Tone.Panner;
+  volume: Tone.Volume;
+};
+
 export function midiNotesForPlayback(clip: MidiClip) {
   return expandedMidiClipNotes(clip);
 }
@@ -186,7 +191,8 @@ class PlaybackEngine {
   private project: Project | null = null;
   private startBeat = 0;
   private endBeat = 0;
-  private trackChannels = new Map<string, Tone.Volume>();
+  private masterChannel: Tone.Volume | null = null;
+  private trackChannels = new Map<string, PlaybackTrackChannel>();
   private trackAnalysers = new Map<string, Tone.Analyser>();
   private trackMeterBallistics = new Map<string, MeterBallisticsState>();
   private trackInstrumentIds = new Map<string, InstrumentId>();
@@ -233,11 +239,20 @@ class PlaybackEngine {
     return this.startBeat + Tone.getTransport().seconds / secondsPerBeat;
   }
 
-  private getChannel(track: Track): Tone.Volume {
+  private getMasterChannel(): Tone.Volume {
+    if (!this.masterChannel) {
+      this.masterChannel = new Tone.Volume(0).toDestination();
+    }
+    return this.masterChannel;
+  }
+
+  private getChannel(track: Track): PlaybackTrackChannel {
     if (this.trackChannels.has(track.id)) return this.trackChannels.get(track.id)!;
 
-    const channel = new Tone.Volume(Tone.gainToDb(track.volume));
-    channel.toDestination();
+    const panner = new Tone.Panner(track.pan);
+    const volume = new Tone.Volume(Tone.gainToDb(track.volume));
+    panner.connect(volume);
+    volume.connect(this.getMasterChannel());
 
     const analyser = new Tone.Analyser({
       type: "waveform",
@@ -245,8 +260,9 @@ class PlaybackEngine {
       channels: 2,
       smoothing: 0,
     });
-    channel.connect(analyser);
+    volume.connect(analyser);
 
+    const channel = { panner, volume };
     this.trackChannels.set(track.id, channel);
     this.trackAnalysers.set(track.id, analyser);
     this.trackMeterBallistics.set(track.id, createMeterBallisticsState());
@@ -271,7 +287,9 @@ class PlaybackEngine {
     this.trackAnalysers.delete(trackId);
     this.trackMeterBallistics.delete(trackId);
 
-    this.trackChannels.get(trackId)?.dispose();
+    const channel = this.trackChannels.get(trackId);
+    channel?.panner.dispose();
+    channel?.volume.dispose();
     this.trackChannels.delete(trackId);
 
     this.disposeTrackSynths(trackId);
@@ -311,7 +329,7 @@ class PlaybackEngine {
     return isTrackAudible(track, this.project.tracks);
   }
 
-  private getPolySynth(trackId: string, instrumentId: InstrumentId, channel: Tone.Volume) {
+  private getPolySynth(trackId: string, instrumentId: InstrumentId, channel: Tone.Panner) {
     const key = `${trackId}-${instrumentId}`;
     if (this.polySynths.has(key)) return this.polySynths.get(key)!;
 
@@ -323,7 +341,7 @@ class PlaybackEngine {
     return synth;
   }
 
-  private getDrumSynth(trackId: string, channel: Tone.Volume): Tone.MembraneSynth {
+  private getDrumSynth(trackId: string, channel: Tone.Panner): Tone.MembraneSynth {
     if (!this.drumSynths.has(trackId)) {
       const synth = new Tone.MembraneSynth({
         pitchDecay: 0.02,
@@ -335,7 +353,7 @@ class PlaybackEngine {
     return this.drumSynths.get(trackId)!;
   }
 
-  private getHatSynth(trackId: string, channel: Tone.Volume): Tone.NoiseSynth {
+  private getHatSynth(trackId: string, channel: Tone.Panner): Tone.NoiseSynth {
     if (!this.hatSynths.has(trackId)) {
       const synth = new Tone.NoiseSynth({
         envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
@@ -395,6 +413,7 @@ class PlaybackEngine {
   loadProject(project: Project): void {
     this.project = project;
     Tone.getTransport().bpm.value = project.tempo;
+    this.getMasterChannel().volume.value = Tone.gainToDb(project.masterVolume);
     this.endBeat = barsToBeats(project.lengthBars, project.timeSignature);
     const cycleChanged = this.applyNormalizedCycleConfig(this.cycleEnabled, this.cycleRange);
 
@@ -420,7 +439,8 @@ class PlaybackEngine {
       }
 
       const channel = this.getChannel(track);
-      channel.volume.value = Tone.gainToDb(track.volume);
+      channel.panner.pan.value = track.pan;
+      channel.volume.volume.value = Tone.gainToDb(track.volume);
     }
 
     if (cycleChanged && this.state === "playing") {
@@ -495,9 +515,9 @@ class PlaybackEngine {
         }
         if (instrument.isDrumKit) {
           if (HAT_PITCHES.has(note.pitch)) {
-            this.getHatSynth(track.id, channel).triggerAttackRelease(duration, t, vel);
+            this.getHatSynth(track.id, channel.panner).triggerAttackRelease(duration, t, vel);
           } else {
-            this.getDrumSynth(track.id, channel).triggerAttackRelease(
+            this.getDrumSynth(track.id, channel.panner).triggerAttackRelease(
               Tone.Frequency(note.pitch, "midi").toFrequency(),
               duration,
               t,
@@ -505,7 +525,7 @@ class PlaybackEngine {
             );
           }
         } else {
-          const synth = this.getPolySynth(track.id, instrumentId, channel);
+          const synth = this.getPolySynth(track.id, instrumentId, channel.panner);
           synth.triggerAttackRelease(
             Tone.Frequency(note.pitch, "midi").toNote(),
             duration,
@@ -559,7 +579,7 @@ class PlaybackEngine {
     player.disconnect();
     clipGain.disconnect();
     player.connect(clipGain);
-    clipGain.connect(channel);
+    clipGain.connect(channel.panner);
 
     const id = Tone.getTransport().schedule((t) => {
       if (
@@ -799,6 +819,8 @@ class PlaybackEngine {
     this.stop();
     for (const trackId of [...this.trackChannels.keys()]) this.disposeTrackResources(trackId);
     this.resources.disposeAll();
+    this.masterChannel?.dispose();
+    this.masterChannel = null;
   }
 }
 

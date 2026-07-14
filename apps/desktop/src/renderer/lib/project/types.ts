@@ -124,6 +124,7 @@ export interface TrackBase {
   mute: boolean;
   solo: boolean;
   volume: number;
+  pan: number;
   locked: boolean;
 }
 
@@ -168,6 +169,7 @@ export interface Project {
   scale: ScaleName;
   timeSignature: TimeSignature;
   lengthBars: Bar;
+  masterVolume: number;
   tracks: readonly Track[];
   sections: readonly Section[];
   selection: Selection;
@@ -216,6 +218,8 @@ export type StoreAction =
   | { type: "SET_TRACK_MUTE"; trackId: TrackId; mute: boolean }
   | { type: "SET_TRACK_SOLO"; trackId: TrackId; solo: boolean }
   | { type: "SET_TRACK_VOLUME"; trackId: TrackId; volume: number }
+  | { type: "SET_TRACK_PAN"; trackId: TrackId; pan: number }
+  | { type: "SET_MASTER_VOLUME"; volume: number }
   | { type: "SET_TRACK_INSTRUMENT"; trackId: TrackId; instrumentId: InstrumentId }
   | { type: "START_PREVIEW"; transaction: PreviewTransaction }
   | { type: "SET_ACTIVE_TAKE"; takeId: TakeId }
