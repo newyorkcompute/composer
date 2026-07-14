@@ -7,6 +7,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: {
     alias: {
+      "@composer/desktop": path.join(__dirname, "src"),
       "@": path.join(__dirname, "src/renderer"),
     },
   },

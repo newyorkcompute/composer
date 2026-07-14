@@ -61,7 +61,6 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   const canRedo = store.future.length > 0;
   const [textEntryFocused, setTextEntryFocused] = useState(false);
   const textEntryFocusedRef = useRef(false);
-  textEntryFocusedRef.current = textEntryFocused;
 
   const saveProject = useCallback(async (): Promise<boolean> => {
     try {
@@ -149,14 +148,22 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       setTextEntryFocused(newValue);
     };
     const onFocusOut = (event: FocusEvent) => {
-      // Opening the menu bar blurs the webContents with no relatedTarget.
-      // Keep the last text-entry state so Edit → Undo still targets the field.
-      if (!event.relatedTarget) {
+      if (event.relatedTarget) {
+        const newValue = readTextEntryFocus(event.relatedTarget);
+        textEntryFocusedRef.current = newValue;
+        setTextEntryFocused(newValue);
         return;
       }
-      const newValue = readTextEntryFocus(event.relatedTarget);
-      textEntryFocusedRef.current = newValue;
-      setTextEntryFocused(newValue);
+
+      // relatedTarget is null for both native menu-bar blur and in-window
+      // clicks on non-focusable UI. Defer so document.hasFocus() reflects
+      // menu-bar focus steal; keep the flag for menu, otherwise re-read.
+      window.setTimeout(() => {
+        if (!document.hasFocus()) return;
+        const newValue = readTextEntryFocus(document.activeElement);
+        textEntryFocusedRef.current = newValue;
+        setTextEntryFocused(newValue);
+      }, 0);
     };
 
     const initialValue = readTextEntryFocus(document.activeElement);
