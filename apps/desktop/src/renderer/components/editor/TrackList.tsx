@@ -12,9 +12,22 @@ import {
 import { useArrangementScrollViewport } from "@/hooks/useArrangementScrollViewport";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
+import {
+  INSTRUMENT_CATEGORIES,
+  INSTRUMENT_CATEGORY_LABELS,
+  INSTRUMENTS,
+  type InstrumentId,
+} from "@/lib/audio/instruments";
 import type { Track } from "@/lib/project";
 import { cn } from "@/lib/utils";
 import { TrackLevelMeter } from "./TrackLevelMeter";
+
+const trackInstrumentSelectClassName = cn(
+  "h-6 max-w-28 min-w-0 truncate rounded-md border border-input bg-transparent px-1.5 py-0 text-[10px] transition-colors outline-none",
+  "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50",
+  "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
+  "dark:bg-input/30",
+);
 
 function TrackRow({ track, index }: { track: Track; index: number }) {
   const { project, dispatch } = useProjectStore();
@@ -131,9 +144,38 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
             {track.name}
           </span>
         )}
-        <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-          {track.kind}
-        </span>
+        {track.kind === "audio" ? (
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            audio
+          </span>
+        ) : (
+          <select
+            className={trackInstrumentSelectClassName}
+            value={track.instrumentId}
+            onChange={(event) => {
+              dispatch({
+                type: "SET_TRACK_INSTRUMENT",
+                trackId: track.id,
+                instrumentId: event.target.value as InstrumentId,
+              });
+            }}
+            onClick={stopRowOverlay}
+            onPointerDown={stopRowOverlay}
+            aria-label={`${track.name} instrument`}
+          >
+            {INSTRUMENT_CATEGORIES.map((category) => (
+              <optgroup key={category} label={INSTRUMENT_CATEGORY_LABELS[category]}>
+                {INSTRUMENTS.filter((instrument) => instrument.category === category).map(
+                  (instrument) => (
+                    <option key={instrument.id} value={instrument.id}>
+                      {instrument.label}
+                    </option>
+                  ),
+                )}
+              </optgroup>
+            ))}
+          </select>
+        )}
         <div className="editor-track-actions ml-auto flex items-center gap-0.5">
           <Tooltip>
             <TooltipTrigger asChild>

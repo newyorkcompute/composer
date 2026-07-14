@@ -61,6 +61,32 @@ describe("projectReducer", () => {
     expect(state.committed.tracks.find((t) => t.id === "trk-lead")?.volume).toBe(1);
   });
 
+  it("updates midi track instrument id", () => {
+    let state = createInitialStore();
+    state = projectReducer(state, {
+      type: "SET_TRACK_INSTRUMENT",
+      trackId: "trk-bass",
+      instrumentId: "piano",
+    });
+    const bass = state.committed.tracks.find((t) => t.id === "trk-bass");
+    expect(bass?.kind).toBe("midi");
+    if (bass?.kind === "midi") {
+      expect(bass.instrumentId).toBe("piano");
+    }
+  });
+
+  it("ignores invalid instrument ids", () => {
+    let state = createInitialStore();
+    const before = state.committed.tracks.find((t) => t.id === "trk-bass");
+    state = projectReducer(state, {
+      type: "SET_TRACK_INSTRUMENT",
+      trackId: "trk-bass",
+      instrumentId: "not-an-instrument" as "piano",
+    });
+    const after = state.committed.tracks.find((t) => t.id === "trk-bass");
+    expect(after).toEqual(before);
+  });
+
   it("supports preview apply and reject", () => {
     let state = createInitialStore();
     const patch = {
@@ -144,6 +170,7 @@ describe("projectReducer", () => {
       id: "trk-new-midi",
       name: "New MIDI",
       kind: "midi" as const,
+      instrumentId: "basic-synth" as const,
       mute: false,
       solo: false,
       volume: 0.8,

@@ -154,7 +154,7 @@ describe("project file document schema", () => {
     }
   });
 
-  it("canonicalizes audio clip defaults when saving v4 project documents", () => {
+  it("canonicalizes audio clip defaults when saving v5 project documents", () => {
     const document = createProjectFileDocument(DEMO_WITH_AUDIO);
     const audioTrack = document.project.tracks.find((track) => track.kind === "audio");
 
@@ -465,6 +465,53 @@ describe("project file document schema", () => {
 
     for (const document of invalidDocuments) {
       expect(safeParseProjectFile(document).success).toBe(false);
+    }
+  });
+
+  it("migrates v4 project documents without instrumentId to v5 defaults", () => {
+    const v4Project = {
+      ...DEMO_WITH_AUDIO,
+      tracks: DEMO_WITH_AUDIO.tracks.map((track) =>
+        track.kind === "midi"
+          ? (({ instrumentId: _instrumentId, ...legacyTrack }) => legacyTrack)(track)
+          : track,
+      ),
+    };
+
+    const parsed = safeParseProjectFile({
+      formatVersion: 4,
+      project: v4Project,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      const drums = parsed.data.project.tracks.find((track) => track.name === "Drums");
+      const chords = parsed.data.project.tracks.find((track) => track.name === "Chords");
+      const lead = parsed.data.project.tracks.find((track) => track.name === "Lead");
+      const bass = parsed.data.project.tracks.find((track) => track.name === "Bass");
+      const arp = parsed.data.project.tracks.find((track) => track.name === "Arp");
+
+      expect(drums?.kind).toBe("midi");
+      if (drums?.kind === "midi") expect(drums.instrumentId).toBe("drum-kit");
+      expect(chords?.kind).toBe("midi");
+      if (chords?.kind === "midi") expect(chords.instrumentId).toBe("warm-pad");
+      expect(lead?.kind).toBe("midi");
+      if (lead?.kind === "midi") expect(lead.instrumentId).toBe("square-lead");
+      expect(bass?.kind).toBe("midi");
+      if (bass?.kind === "midi") expect(bass.instrumentId).toBe("sub-bass");
+      expect(arp?.kind).toBe("midi");
+      if (arp?.kind === "midi") expect(arp.instrumentId).toBe("arp-pluck");
+    }
+  });
+
+  it("round-trips the demo project through save and load", () => {
+    const document = createProjectFileDocument(DEMO_PROJECT);
+    const parsed = safeParseProjectFile(document);
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.project).toEqual(document.project);
     }
   });
 

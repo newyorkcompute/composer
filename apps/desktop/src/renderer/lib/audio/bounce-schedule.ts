@@ -6,26 +6,15 @@ import {
   type Project,
   type Track,
 } from "@/lib/project";
+import type { InstrumentId } from "@composer/desktop/shared/instruments";
 import {
   buildClipEnvelopeAutomation,
   type EnvelopeAutomationPoint,
 } from "./clip-envelope";
+import { resolveTrackInstrumentId } from "./instruments";
 import { isTrackAudible } from "./track-audible";
 
 const HAT_PITCHES = new Set([42, 44, 46]);
-
-export type BounceVoiceKind = "drums" | "bass" | "chords" | "lead" | "default";
-
-export function bounceTrackVoiceKind(track: Track): BounceVoiceKind {
-  const name = track.name.toLowerCase();
-  if (name.includes("drum")) return "drums";
-  if (name.includes("bass")) return "bass";
-  if (name.includes("chord") || name.includes("pad")) return "chords";
-  if (name.includes("lead") || name.includes("melody") || name.includes("hook")) {
-    return "lead";
-  }
-  return "default";
-}
 
 export function isHatPitch(pitch: number): boolean {
   return HAT_PITCHES.has(pitch);
@@ -33,7 +22,7 @@ export function isHatPitch(pitch: number): boolean {
 
 export type BounceMidiEvent = {
   trackId: string;
-  voice: BounceVoiceKind;
+  instrumentId: InstrumentId;
   pitch: number;
   velocity: number;
   startSeconds: number;
@@ -79,7 +68,7 @@ function scheduleMidiClip(
   if (track.kind !== "midi") return;
   if (!clipOverlapsProject(clip, endBeat)) return;
 
-  const voice = bounceTrackVoiceKind(track);
+  const instrumentId = resolveTrackInstrumentId(track);
   for (const note of expandedMidiClipNotes(clip)) {
     if (note.startBeat >= endBeat || note.startBeat + note.durationBeats <= 0) continue;
     const startSeconds = Math.max(0, note.startBeat) * secondsPerBeat;
@@ -92,7 +81,7 @@ function scheduleMidiClip(
 
     events.push({
       trackId: track.id,
-      voice,
+      instrumentId,
       pitch: note.pitch,
       velocity: note.velocity / 127,
       startSeconds,

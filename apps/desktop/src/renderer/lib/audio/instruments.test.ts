@@ -1,0 +1,48 @@
+import { describe, expect, it } from "vitest";
+import {
+  defaultInstrumentIdForTrackName,
+  getInstrument,
+  INSTRUMENT_IDS,
+  INSTRUMENTS,
+  INSTRUMENTS_BY_ID,
+  isInstrumentId,
+} from "./instruments";
+
+describe("instruments catalog", () => {
+  it("defines every instrument id with a valid gmProgram", () => {
+    expect(INSTRUMENTS.length).toBe(INSTRUMENT_IDS.length);
+    for (const id of INSTRUMENT_IDS) {
+      const definition = INSTRUMENTS_BY_ID.get(id);
+      expect(definition, `missing definition for ${id}`).toBeDefined();
+      expect(definition!.id).toBe(id);
+      expect(definition!.gmProgram).toBeGreaterThanOrEqual(0);
+      expect(definition!.gmProgram).toBeLessThanOrEqual(127);
+    }
+  });
+
+  it("validates instrument ids", () => {
+    expect(isInstrumentId("drum-kit")).toBe(true);
+    expect(isInstrumentId("not-an-instrument")).toBe(false);
+  });
+
+  it("returns instrument definitions by id", () => {
+    expect(getInstrument("sub-bass").category).toBe("bass");
+    expect(getInstrument("drum-kit").isDrumKit).toBe(true);
+  });
+});
+
+describe("defaultInstrumentIdForTrackName", () => {
+  it("maps track names using legacy heuristics", () => {
+    expect(defaultInstrumentIdForTrackName("Drums")).toBe("drum-kit");
+    expect(defaultInstrumentIdForTrackName("Sub Bass")).toBe("sub-bass");
+    expect(defaultInstrumentIdForTrackName("Chord Stabs")).toBe("warm-pad");
+    expect(defaultInstrumentIdForTrackName("Warm Pad")).toBe("warm-pad");
+    expect(defaultInstrumentIdForTrackName("Lead Synth")).toBe("square-lead");
+    expect(defaultInstrumentIdForTrackName("Main Melody")).toBe("square-lead");
+    expect(defaultInstrumentIdForTrackName("Vocal Hook")).toBe("square-lead");
+    expect(defaultInstrumentIdForTrackName("Arp Layer")).toBe("arp-pluck");
+    expect(defaultInstrumentIdForTrackName("Grand Piano")).toBe("piano");
+    expect(defaultInstrumentIdForTrackName("Keys")).toBe("piano");
+    expect(defaultInstrumentIdForTrackName("FX")).toBe("basic-synth");
+  });
+});

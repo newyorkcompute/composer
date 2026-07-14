@@ -19,6 +19,12 @@ import {
   type TrackMeterDisplay,
 } from "./meter-levels";
 import { meterAnimationRunner } from "./meter-animation-runner";
+import {
+  getInstrument,
+  polySynthOptionsForInstrument,
+  resolveTrackInstrumentId,
+  type InstrumentId,
+} from "./instruments";
 import { PlaybackRequestState } from "./playback-request-state";
 import { SegmentGenerationState } from "./playback-segment-state";
 import { resolveStopBeat } from "./playback-stop-beat";
@@ -173,15 +179,6 @@ export function audioClipsForPlaybackSegment(
   return clips;
 }
 
-function trackVoiceKind(track: Track): "drums" | "bass" | "chords" | "lead" | "default" {
-  const name = track.name.toLowerCase();
-  if (name.includes("drum")) return "drums";
-  if (name.includes("bass")) return "bass";
-  if (name.includes("chord") || name.includes("pad")) return "chords";
-  if (name.includes("lead") || name.includes("melody") || name.includes("hook")) return "lead";
-  return "default";
-}
-
 class PlaybackEngine {
   private listeners = new Set<Listener>();
   private state: PlaybackState = "stopped";
@@ -192,6 +189,7 @@ class PlaybackEngine {
   private trackChannels = new Map<string, Tone.Volume>();
   private trackAnalysers = new Map<string, Tone.Analyser>();
   private trackMeterBallistics = new Map<string, MeterBallisticsState>();
+  private trackInstrumentIds = new Map<string, InstrumentId>();
   private drumSynths = new Map<string, Tone.MembraneSynth>();
   private hatSynths = new Map<string, Tone.NoiseSynth>();
   private polySynths = new Map<string, Tone.PolySynth>();
@@ -255,14 +253,7 @@ class PlaybackEngine {
     return channel;
   }
 
-  private disposeTrackResources(trackId: string): void {
-    this.trackAnalysers.get(trackId)?.dispose();
-    this.trackAnalysers.delete(trackId);
-    this.trackMeterBallistics.delete(trackId);
-
-    this.trackChannels.get(trackId)?.dispose();
-    this.trackChannels.delete(trackId);
-
+  private disposeTrackSynths(trackId: string): void {
     for (const key of [...this.polySynths.keys()]) {
       if (!key.startsWith(`${trackId}-`)) continue;
       this.polySynths.get(key)?.dispose();
@@ -273,6 +264,18 @@ class PlaybackEngine {
     this.drumSynths.delete(trackId);
     this.hatSynths.get(trackId)?.dispose();
     this.hatSynths.delete(trackId);
+  }
+
+  private disposeTrackResources(trackId: string): void {
+    this.trackAnalysers.get(trackId)?.dispose();
+    this.trackAnalysers.delete(trackId);
+    this.trackMeterBallistics.delete(trackId);
+
+    this.trackChannels.get(trackId)?.dispose();
+    this.trackChannels.delete(trackId);
+
+    this.disposeTrackSynths(trackId);
+    this.trackInstrumentIds.delete(trackId);
   }
 
   readTrackWaveform(trackId: string): MeterWaveformValue {
@@ -308,29 +311,14 @@ class PlaybackEngine {
     return isTrackAudible(track, this.project.tracks);
   }
 
-  private getPolySynth(trackId: string, kind: ReturnType<typeof trackVoiceKind>, channel: Tone.Volume) {
-    const key = `${trackId}-${kind}`;
+  private getPolySynth(trackId: string, instrumentId: InstrumentId, channel: Tone.Volume) {
+    const key = `${trackId}-${instrumentId}`;
     if (this.polySynths.has(key)) return this.polySynths.get(key)!;
 
-    const options =
-      kind === "bass"
-        ? {
-            oscillator: { type: "sawtooth" as const },
-            envelope: { attack: 0.01, decay: 0.2, sustain: 0.4, release: 0.3 },
-          }
-        : kind === "chords"
-          ? {
-              oscillator: { type: "triangle" as const },
-              envelope: { attack: 0.05, decay: 0.3, sustain: 0.6, release: 0.8 },
-            }
-          : kind === "lead"
-            ? {
-                oscillator: { type: "square" as const },
-                envelope: { attack: 0.005, decay: 0.1, sustain: 0.5, release: 0.2 },
-              }
-            : {};
-
-    const synth = new Tone.PolySynth(Tone.Synth, options).connect(channel);
+    const synth = new Tone.PolySynth(
+      Tone.Synth,
+      polySynthOptionsForInstrument(instrumentId),
+    ).connect(channel);
     this.polySynths.set(key, synth);
     return synth;
   }
@@ -419,6 +407,18 @@ class PlaybackEngine {
     }
 
     for (const track of project.tracks) {
+      if (track.kind === "midi") {
+        const instrumentId = resolveTrackInstrumentId(track);
+        const previousInstrumentId = this.trackInstrumentIds.get(track.id);
+        if (
+          previousInstrumentId !== undefined &&
+          previousInstrumentId !== instrumentId
+        ) {
+          this.disposeTrackSynths(track.id);
+        }
+        this.trackInstrumentIds.set(track.id, instrumentId);
+      }
+
       const channel = this.getChannel(track);
       channel.volume.value = Tone.gainToDb(track.volume);
     }
@@ -467,7 +467,8 @@ class PlaybackEngine {
   ): void {
     if (!audible || track.kind !== "midi") return;
     const channel = this.getChannel(track);
-    const voice = trackVoiceKind(track);
+    const instrumentId = resolveTrackInstrumentId(track);
+    const instrument = getInstrument(instrumentId);
 
     for (const note of midiNotesForPlayback(clip)) {
       const event = playbackScheduleEvent(
@@ -492,7 +493,7 @@ class PlaybackEngine {
         ) {
           return;
         }
-        if (voice === "drums") {
+        if (instrument.isDrumKit) {
           if (HAT_PITCHES.has(note.pitch)) {
             this.getHatSynth(track.id, channel).triggerAttackRelease(duration, t, vel);
           } else {
@@ -504,7 +505,7 @@ class PlaybackEngine {
             );
           }
         } else {
-          const synth = this.getPolySynth(track.id, voice, channel);
+          const synth = this.getPolySynth(track.id, instrumentId, channel);
           synth.triggerAttackRelease(
             Tone.Frequency(note.pitch, "midi").toNote(),
             duration,

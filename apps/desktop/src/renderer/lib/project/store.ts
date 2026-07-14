@@ -13,6 +13,7 @@ import {
   splitSectionAtBar,
   syncSelectionAfterSectionUpdate,
 } from "@/lib/editor/section-edit";
+import { isInstrumentId } from "@/lib/audio/instruments";
 import { DEMO_PROJECT } from "./demo";
 import type {
   HistoryEntry,
@@ -84,6 +85,22 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
             : track,
         ),
       }));
+
+    case "SET_TRACK_INSTRUMENT": {
+      if (!isInstrumentId(action.instrumentId)) return state;
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.kind !== "midi" || track.instrumentId === action.instrumentId) {
+        return state;
+      }
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId && t.kind === "midi"
+            ? { ...t, instrumentId: action.instrumentId }
+            : t,
+        ),
+      }));
+    }
 
     case "START_PREVIEW":
       return {

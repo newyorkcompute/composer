@@ -8,6 +8,7 @@ import {
   type Project,
   type TrackId,
 } from "@/lib/project";
+import { getInstrument, resolveTrackInstrumentId } from "@/lib/audio/instruments";
 
 export function midiNotesToClipNotes(
   midiNotes: { midi: number; time: number; duration: number; velocity: number }[],
@@ -88,6 +89,11 @@ export function exportProjectMidi(project: Project): ArrayBuffer {
     if (track.kind !== "midi") continue;
     const midiTrack = midi.addTrack();
     midiTrack.name = track.name;
+    const instrument = getInstrument(resolveTrackInstrumentId(track));
+    midiTrack.instrument.number = instrument.gmProgram;
+    if (instrument.isDrumKit) {
+      midiTrack.channel = 9;
+    }
     for (const clip of track.clips) {
       for (const note of expandedMidiClipNotes(clip)) {
         midiTrack.addNote({

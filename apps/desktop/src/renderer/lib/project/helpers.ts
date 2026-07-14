@@ -17,6 +17,7 @@ import type {
   Track,
   TrackId,
 } from "./types";
+import { defaultInstrumentIdForTrackName } from "@composer/desktop/shared/instruments";
 
 function getActiveTakeFromStore(state: ProjectStore): PreviewTake | null {
   if (!state.preview) return null;
@@ -204,6 +205,7 @@ export function createEmptyMidiTrack(name: string): MidiTrack {
     id: createTrackId(),
     name,
     kind: "midi",
+    instrumentId: defaultInstrumentIdForTrackName(name),
     mute: false,
     solo: false,
     volume: 0.85,

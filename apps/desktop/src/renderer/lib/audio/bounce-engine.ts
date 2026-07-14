@@ -7,8 +7,8 @@ import {
   type BounceAudioEvent,
   type BounceMidiEvent,
   type BounceSchedule,
-  type BounceVoiceKind,
 } from "./bounce-schedule";
+import { getInstrument, polySynthOptionsForInstrument, type InstrumentId } from "./instruments";
 import type { Project } from "@/lib/project";
 
 export class BounceCancelledError extends Error {
@@ -138,28 +138,6 @@ type BounceTransport = {
   start: (time?: number) => unknown;
 };
 
-function polySynthOptions(kind: BounceVoiceKind) {
-  if (kind === "bass") {
-    return {
-      oscillator: { type: "sawtooth" as const },
-      envelope: { attack: 0.01, decay: 0.2, sustain: 0.4, release: 0.3 },
-    };
-  }
-  if (kind === "chords") {
-    return {
-      oscillator: { type: "triangle" as const },
-      envelope: { attack: 0.05, decay: 0.3, sustain: 0.6, release: 0.8 },
-    };
-  }
-  if (kind === "lead") {
-    return {
-      oscillator: { type: "square" as const },
-      envelope: { attack: 0.005, decay: 0.1, sustain: 0.5, release: 0.2 },
-    };
-  }
-  return undefined;
-}
-
 function createEmptyOfflineBuffer(
   durationSeconds: number,
   numberOfChannels: number,
@@ -221,11 +199,14 @@ function scheduleMidiEvents(
   const drumSynths = new Map<string, Tone.MembraneSynth>();
   const hatSynths = new Map<string, Tone.NoiseSynth>();
 
-  const getPoly = (trackId: string, voice: BounceVoiceKind, channel: Tone.Volume) => {
-    const key = `${trackId}-${voice}`;
+  const getPoly = (trackId: string, instrumentId: InstrumentId, channel: Tone.Volume) => {
+    const key = `${trackId}-${instrumentId}`;
     let synth = polySynths.get(key);
     if (!synth) {
-      synth = new Tone.PolySynth(Tone.Synth, polySynthOptions(voice)).connect(channel);
+      synth = new Tone.PolySynth(
+        Tone.Synth,
+        polySynthOptionsForInstrument(instrumentId),
+      ).connect(channel);
       polySynths.set(key, synth);
     }
     return synth;
@@ -234,9 +215,10 @@ function scheduleMidiEvents(
   for (const event of events) {
     const channel = channels.get(event.trackId);
     if (!channel) continue;
+    const instrument = getInstrument(event.instrumentId);
 
     transport.schedule((time) => {
-      if (event.voice === "drums") {
+      if (instrument.isDrumKit) {
         if (isHatPitch(event.pitch)) {
           let hat = hatSynths.get(event.trackId);
           if (!hat) {
@@ -264,7 +246,7 @@ function scheduleMidiEvents(
           );
         }
       } else {
-        getPoly(event.trackId, event.voice, channel).triggerAttackRelease(
+        getPoly(event.trackId, event.instrumentId, channel).triggerAttackRelease(
           Tone.Frequency(event.pitch, "midi").toNote(),
           event.durationSeconds,
           time,

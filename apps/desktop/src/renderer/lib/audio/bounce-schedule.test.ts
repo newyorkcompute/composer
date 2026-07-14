@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project";
 import type { AudioClip, Project } from "@/lib/project";
-import { buildBounceSchedule, bounceTrackVoiceKind } from "./bounce-schedule";
+import { buildBounceSchedule } from "./bounce-schedule";
 
 const silentAudioClip = (overrides: Partial<AudioClip> = {}): AudioClip => ({
   id: "clip-audio",
@@ -40,6 +40,7 @@ function projectWithAudio(overrides?: Partial<Project>): Project {
         id: "trk-midi",
         name: "Bass",
         kind: "midi",
+        instrumentId: "sub-bass",
         mute: false,
         solo: false,
         volume: 1,
@@ -69,32 +70,59 @@ function projectWithAudio(overrides?: Partial<Project>): Project {
   };
 }
 
-describe("bounceTrackVoiceKind", () => {
-  it("maps track names to synth voices", () => {
-    expect(
-      bounceTrackVoiceKind({
-        id: "1",
-        name: "Drums",
-        kind: "midi",
-        mute: false,
-        solo: false,
-        volume: 1,
-        locked: false,
-        clips: [],
+describe("buildBounceSchedule instrumentId", () => {
+  it("stamps instrumentId from the track", () => {
+    const schedule = buildBounceSchedule(projectWithAudio());
+    expect(schedule.midiEvents[0]?.instrumentId).toBe("sub-bass");
+  });
+
+  it("uses explicit instrumentId instead of name heuristics", () => {
+    const schedule = buildBounceSchedule(
+      projectWithAudio({
+        tracks: [
+          {
+            id: "trk-audio",
+            name: "Vocals",
+            kind: "audio",
+            mute: false,
+            solo: false,
+            volume: 0.8,
+            locked: false,
+            clips: [silentAudioClip()],
+          },
+          {
+            id: "trk-midi",
+            name: "Bass",
+            kind: "midi",
+            instrumentId: "piano",
+            mute: false,
+            solo: false,
+            volume: 1,
+            locked: false,
+            clips: [
+              {
+                id: "clip-bass",
+                trackId: "trk-midi",
+                name: "Bass",
+                startBeat: 0,
+                durationBeats: 4,
+                locked: false,
+                notes: [
+                  {
+                    id: "n1",
+                    pitch: 36,
+                    startBeat: 0,
+                    durationBeats: 1,
+                    velocity: 100,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
       }),
-    ).toBe("drums");
-    expect(
-      bounceTrackVoiceKind({
-        id: "1",
-        name: "Sub Bass",
-        kind: "midi",
-        mute: false,
-        solo: false,
-        volume: 1,
-        locked: false,
-        clips: [],
-      }),
-    ).toBe("bass");
+    );
+    expect(schedule.midiEvents[0]?.instrumentId).toBe("piano");
   });
 });
 
@@ -106,7 +134,7 @@ describe("buildBounceSchedule", () => {
     expect(schedule.midiEvents).toHaveLength(1);
     expect(schedule.audioEvents).toHaveLength(1);
     expect(schedule.requiredAssetPaths).toEqual(["assets/take.wav"]);
-    expect(schedule.midiEvents[0]?.voice).toBe("bass");
+    expect(schedule.midiEvents[0]?.instrumentId).toBe("sub-bass");
   });
 
   it("respects mute", () => {
@@ -127,6 +155,7 @@ describe("buildBounceSchedule", () => {
             id: "trk-midi",
             name: "Bass",
             kind: "midi",
+            instrumentId: "sub-bass",
             mute: false,
             solo: false,
             volume: 1,
@@ -177,6 +206,7 @@ describe("buildBounceSchedule", () => {
             id: "trk-midi",
             name: "Bass",
             kind: "midi",
+            instrumentId: "sub-bass",
             mute: false,
             solo: false,
             volume: 1,
@@ -278,6 +308,7 @@ describe("buildBounceSchedule", () => {
             id: "trk-midi",
             name: "Bass",
             kind: "midi",
+            instrumentId: "sub-bass",
             mute: false,
             solo: false,
             volume: 1,

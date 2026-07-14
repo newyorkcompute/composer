@@ -1,5 +1,9 @@
 /** Canonical beat-unit project model for EDM songwriting. */
 
+import type { InstrumentId } from "@composer/desktop/shared/instruments";
+
+export type { InstrumentId };
+
 export type Beat = number;
 export type Bar = number;
 
@@ -125,6 +129,7 @@ export interface TrackBase {
 
 export interface MidiTrack extends TrackBase {
   kind: "midi";
+  instrumentId: InstrumentId;
   clips: readonly MidiClip[];
 }
 
@@ -211,6 +216,7 @@ export type StoreAction =
   | { type: "SET_TRACK_MUTE"; trackId: TrackId; mute: boolean }
   | { type: "SET_TRACK_SOLO"; trackId: TrackId; solo: boolean }
   | { type: "SET_TRACK_VOLUME"; trackId: TrackId; volume: number }
+  | { type: "SET_TRACK_INSTRUMENT"; trackId: TrackId; instrumentId: InstrumentId }
   | { type: "START_PREVIEW"; transaction: PreviewTransaction }
   | { type: "SET_ACTIVE_TAKE"; takeId: TakeId }
   | { type: "APPLY_PREVIEW" }

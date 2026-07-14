@@ -90,4 +90,68 @@ describe("midi io", () => {
     expect(starts.some((start) => Math.abs(start - (60 / project.tempo) * 4) < 0.001))
       .toBe(true);
   });
+
+  it("exports GM program and drum channel per track instrument", () => {
+    const project: Project = {
+      ...DEMO_PROJECT,
+      lengthBars: 1,
+      tracks: [
+        {
+          id: "trk-drums",
+          name: "Drums",
+          kind: "midi",
+          instrumentId: "drum-kit",
+          mute: false,
+          solo: false,
+          volume: 1,
+          locked: false,
+          clips: [
+            {
+              id: "clip-drums",
+              trackId: "trk-drums",
+              name: "Beat",
+              startBeat: 0,
+              durationBeats: 4,
+              locked: false,
+              notes: [
+                { id: "n1", pitch: 36, startBeat: 0, durationBeats: 1, velocity: 100 },
+              ],
+            },
+          ],
+        },
+        {
+          id: "trk-bass",
+          name: "Bass",
+          kind: "midi",
+          instrumentId: "sub-bass",
+          mute: false,
+          solo: false,
+          volume: 1,
+          locked: false,
+          clips: [
+            {
+              id: "clip-bass",
+              trackId: "trk-bass",
+              name: "Bass",
+              startBeat: 0,
+              durationBeats: 4,
+              locked: false,
+              notes: [
+                { id: "n2", pitch: 36, startBeat: 0, durationBeats: 1, velocity: 100 },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const midi = new Midi(exportProjectMidi(project));
+    const drumTrack = midi.tracks.find((track) => track.name === "Drums");
+    const bassTrack = midi.tracks.find((track) => track.name === "Bass");
+
+    expect(drumTrack?.instrument.number).toBe(0);
+    expect(drumTrack?.channel).toBe(9);
+    expect(bassTrack?.instrument.number).toBe(38);
+    expect(bassTrack?.channel).toBe(0);
+  });
 });

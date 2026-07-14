@@ -92,6 +92,7 @@ describe("activeAudioClipPaths", () => {
         id: "trk-midi",
         name: "MIDI",
         kind: "midi",
+        instrumentId: "basic-synth",
         mute: false,
         solo: false,
         volume: 1,
