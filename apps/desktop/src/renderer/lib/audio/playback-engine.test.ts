@@ -3,7 +3,9 @@ import { buildClipEnvelopeAutomation } from "./clip-envelope";
 import { PlaybackRequestState } from "./playback-request-state";
 import {
   audioClipsForPlaybackSegment,
+  audioLookaheadScheduleEvent,
   audioSourceOffsetBeats,
+  midiLookaheadScheduleEvent,
   midiNotesForPlayback,
   midiPlaybackDurationSeconds,
   normalizeActiveCycleRange,
@@ -43,6 +45,54 @@ describe("playbackEngine queries", () => {
     });
 
     expect(notes.map((note) => note.startBeat)).toEqual([0, 4]);
+  });
+});
+
+describe("midiLookaheadScheduleEvent", () => {
+  it("schedules a note inside the window with full duration past scheduleUntil", () => {
+    const event = midiLookaheadScheduleEvent(
+      4,
+      6,
+      0,
+      0,
+      8,
+      64,
+      false,
+      null,
+    );
+
+    expect(event).toEqual({
+      transportDelayBeats: 4,
+      playDurationBeats: 6,
+      timelineOffsetBeats: 0,
+    });
+  });
+
+  it("returns null when the note onset is outside the window", () => {
+    expect(
+      midiLookaheadScheduleEvent(8, 2, 0, 0, 8, 64, false, null),
+    ).toBeNull();
+    expect(
+      midiLookaheadScheduleEvent(2, 2, 0, 4, 8, 64, false, null),
+    ).toBeNull();
+  });
+
+  it("caps duration at the content horizon and cycle end", () => {
+    expect(
+      midiLookaheadScheduleEvent(28, 8, 16, 16, 32, 64, true, cycle),
+    ).toEqual({
+      transportDelayBeats: 12,
+      playDurationBeats: 4,
+      timelineOffsetBeats: 0,
+    });
+
+    expect(
+      midiLookaheadScheduleEvent(20, 12, 16, 16, 24, 30, false, null),
+    ).toEqual({
+      transportDelayBeats: 4,
+      playDurationBeats: 10,
+      timelineOffsetBeats: 0,
+    });
   });
 });
 
@@ -222,6 +272,33 @@ describe("midiPlaybackDurationSeconds", () => {
   });
 });
 
+describe("audioLookaheadScheduleEvent", () => {
+  it("schedules full remaining duration when play onset is inside the window", () => {
+    const event = audioLookaheadScheduleEvent(0, 32, 0, 0, 8, 64, false, null);
+
+    expect(event).toEqual({
+      transportDelayBeats: 0,
+      playDurationBeats: 32,
+      timelineOffsetBeats: 0,
+    });
+  });
+
+  it("returns null when play onset is outside the lookahead window", () => {
+    expect(audioLookaheadScheduleEvent(0, 32, 0, 8, 16, 64, false, null)).toBeNull();
+    expect(audioLookaheadScheduleEvent(20, 4, 0, 0, 8, 64, false, null)).toBeNull();
+  });
+
+  it("schedules mid-clip seek onset once with remaining duration to content horizon", () => {
+    const event = audioLookaheadScheduleEvent(12, 12, 16, 16, 24, 32, true, cycle);
+
+    expect(event).toEqual({
+      transportDelayBeats: 0,
+      playDurationBeats: 8,
+      timelineOffsetBeats: 4,
+    });
+  });
+});
+
 describe("audioClipsForPlaybackSegment", () => {
   const audioClip = (
     id: string,
@@ -250,7 +327,7 @@ describe("audioClipsForPlaybackSegment", () => {
     clips,
   });
 
-  it("collects audible clips intersecting the playback window", () => {
+  it("collects audible clips whose play onset falls in the window", () => {
     const tracks: Track[] = [
       audioTrack([
         audioClip("clip-a", 20, 4),
@@ -259,7 +336,9 @@ describe("audioClipsForPlaybackSegment", () => {
     ];
 
     expect(
-      audioClipsForPlaybackSegment(tracks, 16, 32, true, cycle).map((clip) => clip.id),
+      audioClipsForPlaybackSegment(tracks, 16, 16, 32, 32, true, cycle).map(
+        (clip) => clip.id,
+      ),
     ).toEqual(["clip-a"]);
   });
 
@@ -274,7 +353,9 @@ describe("audioClipsForPlaybackSegment", () => {
       },
     ];
 
-    expect(audioClipsForPlaybackSegment(tracks, 16, 32, true, cycle)).toHaveLength(1);
+    expect(
+      audioClipsForPlaybackSegment(tracks, 16, 16, 32, 32, true, cycle),
+    ).toHaveLength(1);
   });
 
   it("skips muted tracks when no solo is active", () => {
@@ -282,7 +363,9 @@ describe("audioClipsForPlaybackSegment", () => {
       { ...audioTrack([audioClip("muted", 20, 4)]), mute: true },
     ];
 
-    expect(audioClipsForPlaybackSegment(tracks, 16, 32, true, cycle)).toEqual([]);
+    expect(
+      audioClipsForPlaybackSegment(tracks, 16, 16, 32, 32, true, cycle),
+    ).toEqual([]);
   });
 });
 
