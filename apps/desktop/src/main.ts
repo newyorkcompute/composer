@@ -18,6 +18,7 @@ import { ProjectService } from "./main/project-service";
 import { composerRequestSchema } from "./renderer/lib/agent/schema";
 import { projectSchema } from "./shared/project-file";
 import {
+  assertExportStemBatch,
   assertExportWavSize,
   assertImportFileSize,
 } from "./shared/import-limits";
@@ -369,6 +370,31 @@ function registerIpcHandlers(service: ProjectService): void {
       return service.exportWav(window, suggestedName, data);
     },
   );
+  ipcMain.handle(IPC_CHANNELS.exportWavStems, (event, stems: unknown) => {
+    const window = trustedWindow(event);
+    if (!Array.isArray(stems) || stems.length === 0) {
+      throw new Error("Invalid stem export request.");
+    }
+    for (const stem of stems) {
+      if (
+        typeof stem !== "object" ||
+        stem === null ||
+        typeof (stem as { fileName?: unknown }).fileName !== "string" ||
+        (stem as { fileName: string }).fileName.length < 1 ||
+        (stem as { fileName: string }).fileName.length > 240 ||
+        !((stem as { data?: unknown }).data instanceof Uint8Array)
+      ) {
+        throw new Error("Invalid stem export request.");
+      }
+    }
+    assertExportStemBatch(
+      stems as { fileName: string; data: Uint8Array }[],
+    );
+    return service.exportWavStems(
+      window,
+      stems as { fileName: string; data: Uint8Array }[],
+    );
+  });
   ipcMain.handle(IPC_CHANNELS.closeResponse, (event, saved: unknown) => {
     trustedWindow(event);
     if (saved === true && mainWindow) {

@@ -138,8 +138,18 @@ function scheduleAudioClip(
   });
 }
 
+export type BounceScheduleOptions = {
+  /** When set, only these tracks are included in the schedule. */
+  includeTrackIds?: readonly string[];
+  /** When true, mute/solo are ignored and included tracks are always scheduled. */
+  ignoreMixAudibility?: boolean;
+};
+
 /** Build a linear schedule of the audible mix from beat 0 through project end. */
-export function buildBounceSchedule(project: Project): BounceSchedule {
+export function buildBounceSchedule(
+  project: Project,
+  options: BounceScheduleOptions = {},
+): BounceSchedule {
   const endBeat = barsToBeats(project.lengthBars, project.timeSignature);
   const secondsPerBeat = 60 / project.tempo;
   const durationSeconds = Math.max(0, endBeat * secondsPerBeat);
@@ -149,8 +159,12 @@ export function buildBounceSchedule(project: Project): BounceSchedule {
   const audioEvents: BounceAudioEvent[] = [];
   const assetPaths = new Set<string>();
 
+  const includeTrackIds = options.includeTrackIds;
+  const ignoreMixAudibility = options.ignoreMixAudibility === true;
+
   for (const track of project.tracks) {
-    if (!isTrackAudible(track, project.tracks)) continue;
+    if (includeTrackIds && !includeTrackIds.includes(track.id)) continue;
+    if (!ignoreMixAudibility && !isTrackAudible(track, project.tracks)) continue;
     channels.push({ trackId: track.id, volume: track.volume });
 
     if (track.kind === "midi") {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project";
 import type { Project } from "@/lib/project";
-import { BounceCancelledError, bounceProjectToWav } from "./bounce-engine";
+import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, sanitizeStemFilePart } from "./bounce-engine";
 
 const { Offline } = vi.hoisted(() => ({
   Offline: vi.fn(),
@@ -216,5 +216,125 @@ describe("bounceProjectToWav", () => {
         },
       }),
     ).rejects.toBeInstanceOf(BounceCancelledError);
+  });
+});
+
+describe("sanitizeStemFilePart", () => {
+  it("strips invalid characters and collapses whitespace", () => {
+    expect(sanitizeStemFilePart('  My Track: "Live"  ')).toBe("My-Track-Live");
+    expect(sanitizeStemFilePart("a/b\\c*d?")).toBe("abcd");
+  });
+});
+
+describe("buildStemFileNames", () => {
+  it("dedupes colliding track names with numeric suffixes", () => {
+    const names = buildStemFileNames("My Song", [
+      { trackId: "1", trackName: "Bass" },
+      { trackId: "2", trackName: "Bass" },
+      { trackId: "3", trackName: "Bass" },
+    ]);
+    expect(names.get("1")).toBe("My-Song-Bass.wav");
+    expect(names.get("2")).toBe("My-Song-Bass-2.wav");
+    expect(names.get("3")).toBe("My-Song-Bass-3.wav");
+  });
+});
+
+describe("bounceProjectStemsToWav", () => {
+  it("renders one stem per track with content and skips empty tracks", async () => {
+    const buffer = fakeAudioBuffer();
+    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+      callback({
+        transport: {
+          schedule: () => 1,
+          start: () => undefined,
+        },
+      });
+      return { get: () => buffer };
+    });
+
+    const project: Project = {
+      ...shortProject(),
+      name: "Demo",
+      tracks: [
+        ...shortProject().tracks,
+        {
+          id: "trk-empty",
+          name: "Empty",
+          kind: "midi",
+          mute: true,
+          solo: false,
+          volume: 1,
+          locked: false,
+          clips: [],
+        },
+      ],
+    };
+
+    const progress: string[] = [];
+    const stems = await bounceProjectStemsToWav(project, {
+      loadAudioBuffer: async () => null,
+      onProgress: (value) => {
+        if (value.trackName) progress.push(value.trackName);
+      },
+    });
+
+    expect(stems).toHaveLength(2);
+    expect(stems.map((stem) => stem.fileName)).toEqual([
+      "Demo-Bass.wav",
+      "Demo-Vocals.wav",
+    ]);
+    expect(stems[1]?.missingAssets).toEqual(["assets/missing.wav"]);
+    expect(Offline).toHaveBeenCalledTimes(2);
+    expect(progress).toContain("Bass");
+    expect(progress).toContain("Vocals");
+  });
+
+  it("throws when aborted between stems", async () => {
+    const controller = new AbortController();
+    let renderCount = 0;
+    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+      renderCount += 1;
+      if (renderCount === 2) controller.abort();
+      callback({
+        transport: {
+          schedule: () => 1,
+          start: () => undefined,
+        },
+      });
+      return { get: () => fakeAudioBuffer() };
+    });
+
+    await expect(
+      bounceProjectStemsToWav(shortProject(), {
+        signal: controller.signal,
+        loadAudioBuffer: async () => null,
+      }),
+    ).rejects.toBeInstanceOf(BounceCancelledError);
+  });
+
+  it("returns an empty array when no tracks have content", async () => {
+    const project: Project = {
+      ...DEMO_PROJECT,
+      lengthBars: 1,
+      tracks: [
+        {
+          id: "trk-empty",
+          name: "Empty",
+          kind: "midi",
+          mute: false,
+          solo: false,
+          volume: 1,
+          locked: false,
+          clips: [],
+        },
+      ],
+    };
+
+    const stems = await bounceProjectStemsToWav(project, {
+      loadAudioBuffer: async () => null,
+    });
+
+    expect(stems).toEqual([]);
+    expect(Offline).not.toHaveBeenCalled();
   });
 });

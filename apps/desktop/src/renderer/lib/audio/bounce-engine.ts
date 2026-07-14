@@ -25,6 +25,10 @@ export type BounceProgress = {
   /** Overall 0–1 progress across phases. */
   progress: number;
   missingAssets: readonly string[];
+  trackIndex?: number;
+  trackCount?: number;
+  trackId?: string;
+  trackName?: string;
 };
 
 export type BounceOptions = {
@@ -42,6 +46,57 @@ export type BounceResult = {
   missingAssets: readonly string[];
   sampleRate: number;
 };
+
+export type StemBounceResult = {
+  trackId: string;
+  fileName: string;
+  wav: Uint8Array;
+  durationSeconds: number;
+  missingAssets: readonly string[];
+};
+
+const INVALID_FILENAME_CHARS = /[\\/:*?"<>|]/g;
+
+/** Strip invalid path characters and collapse whitespace for stem file parts. */
+export function sanitizeStemFilePart(name: string): string {
+  return (
+    name
+      .trim()
+      .replace(INVALID_FILENAME_CHARS, "")
+      .replace(/\s+/g, "-")
+      .replace(/-+/g, "-")
+      .replace(/^-+|-+$/g, "") || "untitled"
+  );
+}
+
+/** Build `{project}-{track}.wav` names; dedupe collisions with `-2`, `-3`, … */
+export function buildStemFileNames(
+  projectName: string,
+  tracks: readonly { trackId: string; trackName: string }[],
+): Map<string, string> {
+  const projectPart = sanitizeStemFilePart(projectName);
+  const usedCounts = new Map<string, number>();
+  const fileNames = new Map<string, string>();
+
+  for (const { trackId, trackName } of tracks) {
+    const trackPart = sanitizeStemFilePart(trackName);
+    const base = `${projectPart}-${trackPart}.wav`;
+    const key = base.toLowerCase();
+    const count = usedCounts.get(key) ?? 0;
+    usedCounts.set(key, count + 1);
+    if (count === 0) {
+      fileNames.set(trackId, base);
+    } else {
+      fileNames.set(trackId, `${projectPart}-${trackPart}-${count + 1}.wav`);
+    }
+  }
+
+  return fileNames;
+}
+
+function scheduleHasRenderableContent(schedule: BounceSchedule): boolean {
+  return schedule.midiEvents.length > 0 || schedule.audioEvents.length > 0;
+}
 
 const DEFAULT_SAMPLE_RATE = 44100;
 const DEFAULT_CHANNELS = 2;
@@ -332,4 +387,157 @@ export async function bounceProjectToWav(
     missingAssets,
     sampleRate: audioBuffer.sampleRate,
   };
+}
+
+function stemMissingAssetsForSchedule(
+  schedule: BounceSchedule,
+  buffers: Map<string, AudioBuffer>,
+): string[] {
+  return schedule.requiredAssetPaths.filter((assetPath) => !buffers.has(assetPath));
+}
+
+function reportStemProgress(
+  onProgress: BounceOptions["onProgress"],
+  trackIndex: number,
+  trackCount: number,
+  trackId: string,
+  trackName: string,
+  phase: BouncePhase,
+  phaseProgress: number,
+  missingAssets: readonly string[],
+): void {
+  const stemSlice = 0.75 / trackCount;
+  const stemBase = 0.25 + (trackIndex - 1) * stemSlice;
+  let withinStem = 0;
+  if (phase === "rendering") withinStem = phaseProgress * 0.65 * stemSlice;
+  else if (phase === "encoding") withinStem = (0.65 + phaseProgress * 0.35) * stemSlice;
+
+  onProgress?.({
+    phase,
+    progress: Math.min(1, stemBase + withinStem),
+    missingAssets,
+    trackIndex,
+    trackCount,
+    trackId,
+    trackName,
+  });
+}
+
+/**
+ * Offline-bounce one WAV per track with content. Ignores mute/solo. Skips empty tracks.
+ * Loads shared assets once across the batch.
+ */
+export async function bounceProjectStemsToWav(
+  project: Project,
+  options: BounceOptions = {},
+): Promise<StemBounceResult[]> {
+  throwIfAborted(options.signal);
+
+  const tracksWithContent = project.tracks.filter((track) => {
+    const schedule = buildBounceSchedule(project, {
+      includeTrackIds: [track.id],
+      ignoreMixAudibility: true,
+    });
+    return scheduleHasRenderableContent(schedule);
+  });
+
+  if (tracksWithContent.length === 0) return [];
+
+  const schedules = new Map<string, BounceSchedule>();
+  const allAssetPaths = new Set<string>();
+  for (const track of tracksWithContent) {
+    const schedule = buildBounceSchedule(project, {
+      includeTrackIds: [track.id],
+      ignoreMixAudibility: true,
+    });
+    schedules.set(track.id, schedule);
+    for (const assetPath of schedule.requiredAssetPaths) {
+      allAssetPaths.add(assetPath);
+    }
+  }
+
+  const loadAudioBuffer = options.loadAudioBuffer ?? defaultLoadAudioBuffer;
+  const { buffers, missingAssets } = await loadAssetBuffers(
+    [...allAssetPaths],
+    loadAudioBuffer,
+    options.signal,
+    options.onProgress,
+  );
+
+  const fileNames = buildStemFileNames(
+    project.name,
+    tracksWithContent.map((track) => ({ trackId: track.id, trackName: track.name })),
+  );
+
+  const trackCount = tracksWithContent.length;
+  const results: StemBounceResult[] = [];
+
+  for (let index = 0; index < tracksWithContent.length; index++) {
+    throwIfAborted(options.signal);
+    const track = tracksWithContent[index]!;
+    const schedule = schedules.get(track.id)!;
+    const trackIndex = index + 1;
+    const stemMissingAssets = stemMissingAssetsForSchedule(schedule, buffers);
+
+    reportStemProgress(
+      options.onProgress,
+      trackIndex,
+      trackCount,
+      track.id,
+      track.name,
+      "rendering",
+      0,
+      missingAssets,
+    );
+
+    const audioBuffer = await renderSchedule(schedule, buffers, missingAssets, {
+      ...options,
+      onProgress: undefined,
+    });
+
+    throwIfAborted(options.signal);
+    reportStemProgress(
+      options.onProgress,
+      trackIndex,
+      trackCount,
+      track.id,
+      track.name,
+      "rendering",
+      1,
+      missingAssets,
+    );
+    reportStemProgress(
+      options.onProgress,
+      trackIndex,
+      trackCount,
+      track.id,
+      track.name,
+      "encoding",
+      0,
+      missingAssets,
+    );
+
+    const wav = encodeAudioBufferToWav(audioBuffer);
+    throwIfAborted(options.signal);
+    reportStemProgress(
+      options.onProgress,
+      trackIndex,
+      trackCount,
+      track.id,
+      track.name,
+      "encoding",
+      1,
+      missingAssets,
+    );
+
+    results.push({
+      trackId: track.id,
+      fileName: fileNames.get(track.id)!,
+      wav,
+      durationSeconds: schedule.durationSeconds,
+      missingAssets: stemMissingAssets,
+    });
+  }
+
+  return results;
 }

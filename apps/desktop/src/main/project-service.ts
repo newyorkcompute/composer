@@ -34,6 +34,7 @@ import type {
   ProjectSessionResult,
   RecentProject,
   SaveProjectResult,
+  StemWavExport,
 } from "../shared/ipc";
 import {
   assertRelativeAssetPath,
@@ -488,6 +489,27 @@ export class ProjectService {
     });
     if (result.canceled || !result.filePath) return false;
     await writeFile(result.filePath, data);
+    return true;
+  }
+
+  async exportWavStems(
+    parent: BrowserWindow,
+    stems: readonly StemWavExport[],
+  ): Promise<boolean> {
+    const result = await dialog.showOpenDialog(parent, {
+      title: "Export stems",
+      properties: ["openDirectory", "createDirectory"],
+    });
+    if (result.canceled || !result.filePaths[0]) return false;
+
+    const directory = result.filePaths[0];
+    for (const stem of stems) {
+      const fileName = path.basename(stem.fileName);
+      if (fileName.length < 1 || fileName === "." || fileName === "..") {
+        throw new Error("Invalid stem file name.");
+      }
+      await writeFile(path.join(directory, fileName), stem.data);
+    }
     return true;
   }
 

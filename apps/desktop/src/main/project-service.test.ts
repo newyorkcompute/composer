@@ -10,14 +10,15 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const { showSaveDialog } = vi.hoisted(() => ({
+const { showSaveDialog, showOpenDialog } = vi.hoisted(() => ({
   showSaveDialog: vi.fn(),
+  showOpenDialog: vi.fn(),
 }));
 
 vi.mock("electron", () => ({
   BrowserWindow: class BrowserWindow {},
   dialog: {
-    showOpenDialog: vi.fn(),
+    showOpenDialog,
     showSaveDialog,
     showMessageBox: vi.fn(),
   },
@@ -45,6 +46,7 @@ function wavBytes(size = 12): Uint8Array {
 
 afterEach(async () => {
   showSaveDialog.mockReset();
+  showOpenDialog.mockReset();
   await Promise.all(
     tempDirs.splice(0).map((directory) =>
       rm(directory, { recursive: true, force: true }),
@@ -96,6 +98,44 @@ describe("ProjectService exportWav", () => {
     showSaveDialog.mockResolvedValue({ canceled: true });
 
     const result = await service.exportWav({} as never, "bounce.wav", wavBytes());
+
+    expect(result).toBe(false);
+  });
+});
+
+describe("ProjectService exportWavStems", () => {
+  it("writes stem files into the chosen directory", async () => {
+    const userData = await makeTempDir();
+    const exportDir = await makeTempDir();
+    const service = new ProjectService(userData);
+    await service.initialize();
+    showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [exportDir] });
+
+    const bass = wavBytes(64);
+    const drums = wavBytes(96);
+    const result = await service.exportWavStems({} as never, [
+      { fileName: "demo-bass.wav", data: bass },
+      { fileName: "demo-drums.wav", data: drums },
+    ]);
+
+    expect(result).toBe(true);
+    expect(new Uint8Array(await readFile(path.join(exportDir, "demo-bass.wav")))).toEqual(
+      bass,
+    );
+    expect(new Uint8Array(await readFile(path.join(exportDir, "demo-drums.wav")))).toEqual(
+      drums,
+    );
+  });
+
+  it("returns false when directory picker is canceled", async () => {
+    const userData = await makeTempDir();
+    const service = new ProjectService(userData);
+    await service.initialize();
+    showOpenDialog.mockResolvedValue({ canceled: true });
+
+    const result = await service.exportWavStems({} as never, [
+      { fileName: "demo-bass.wav", data: wavBytes() },
+    ]);
 
     expect(result).toBe(false);
   });

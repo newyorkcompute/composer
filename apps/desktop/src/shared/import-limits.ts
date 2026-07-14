@@ -9,6 +9,12 @@ export const MAX_IMPORT_BATCH_BYTES = 100 * 1024 * 1024;
 /** Maximum bytes for a single WAV bounce export over IPC (~50 min stereo 44.1kHz 16-bit). */
 export const MAX_EXPORT_WAV_BYTES = 500 * 1024 * 1024;
 
+/** Maximum stems in a single batch export. */
+export const MAX_EXPORT_STEM_COUNT = 64;
+
+/** Maximum total bytes across a stem batch export. */
+export const MAX_EXPORT_STEM_BATCH_BYTES = MAX_EXPORT_WAV_BYTES * MAX_EXPORT_STEM_COUNT;
+
 export class ImportSizeError extends Error {
   constructor(message: string) {
     super(message);
@@ -77,6 +83,29 @@ export function assertExportWavSize(byteLength: number): void {
   if (byteLength > MAX_EXPORT_WAV_BYTES) {
     throw new ExportSizeError(
       `WAV export exceeds the ${formatMegabytes(MAX_EXPORT_WAV_BYTES)} size limit.`,
+    );
+  }
+}
+
+export function assertExportStemBatch(
+  stems: readonly { fileName: string; data: Uint8Array }[],
+): void {
+  if (stems.length === 0) {
+    throw new ExportSizeError("No stems to export.");
+  }
+  if (stems.length > MAX_EXPORT_STEM_COUNT) {
+    throw new ExportSizeError(
+      `Stem export exceeds the ${MAX_EXPORT_STEM_COUNT} file limit.`,
+    );
+  }
+  let totalBytes = 0;
+  for (const stem of stems) {
+    assertExportWavSize(stem.data.byteLength);
+    totalBytes += stem.data.byteLength;
+  }
+  if (totalBytes > MAX_EXPORT_STEM_BATCH_BYTES) {
+    throw new ExportSizeError(
+      `Stem batch exceeds the ${formatMegabytes(MAX_EXPORT_STEM_BATCH_BYTES)} size limit.`,
     );
   }
 }

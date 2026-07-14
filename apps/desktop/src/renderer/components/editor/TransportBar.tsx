@@ -25,6 +25,7 @@ import { usePlayback } from "@/hooks/usePlayback";
 import { usePlaybackBeat } from "@/hooks/usePlaybackBeat";
 import {
   BounceCancelledError,
+  bounceProjectStemsToWav,
   bounceProjectToWav,
   type BounceProgress,
 } from "@/lib/audio/bounce-engine";
@@ -32,7 +33,7 @@ import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { exportProjectMidi } from "@/lib/midi/io";
 import { barsToBeats, beatsToBars } from "@/lib/project";
-import { assertExportWavSize } from "../../../shared/import-limits";
+import { assertExportStemBatch, assertExportWavSize } from "../../../shared/import-limits";
 
 interface TransportBarProps {
   composerOpen: boolean;
@@ -77,6 +78,19 @@ function TransportBeatReadout({
 
 function bounceProgressLabel(progress: BounceProgress): string {
   const percent = Math.round(progress.progress * 100);
+  if (
+    progress.trackIndex !== undefined &&
+    progress.trackCount !== undefined &&
+    progress.trackName
+  ) {
+    if (progress.phase === "loading") {
+      return `Loading assets ${percent}% (stem ${progress.trackIndex}/${progress.trackCount})`;
+    }
+    if (progress.phase === "rendering") {
+      return `Bouncing stem ${progress.trackIndex}/${progress.trackCount}: ${progress.trackName}`;
+    }
+    return `Encoding stem ${progress.trackIndex}/${progress.trackCount}: ${progress.trackName}`;
+  }
   if (progress.phase === "loading") return `Loading assets ${percent}%`;
   if (progress.phase === "rendering") return `Bouncing ${percent}%`;
   return `Encoding ${percent}%`;
@@ -149,6 +163,59 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
     } catch (error) {
       if (!(error instanceof BounceCancelledError)) {
         console.error("WAV bounce failed", error);
+      }
+    } finally {
+      bounceAbortRef.current = null;
+      setBounceActive(false);
+      setBounceProgress(null);
+    }
+  };
+
+  const handleExportStems = async () => {
+    if (isBounceActive() || bounceAbortRef.current) return;
+
+    if (isPlaying) stop();
+
+    const controller = new AbortController();
+    bounceAbortRef.current = controller;
+    setBounceActive(true);
+    setBounceProgress({ phase: "loading", progress: 0, missingAssets: [] });
+
+    try {
+      const stems = await bounceProjectStemsToWav(store.committed, {
+        signal: controller.signal,
+        onProgress: setBounceProgress,
+      });
+
+      throwIfExportAborted(controller.signal);
+
+      if (stems.length === 0) {
+        window.alert("No tracks with content to export as stems.");
+        return;
+      }
+
+      const missingAssets = [
+        ...new Set(stems.flatMap((stem) => stem.missingAssets)),
+      ];
+      if (missingAssets.length > 0) {
+        const skipped = missingAssets.length;
+        const proceed = window.confirm(
+          `${skipped} audio asset${skipped === 1 ? " was" : "s were"} missing and skipped in this bounce. Save the stems anyway?`,
+        );
+        if (!proceed) return;
+      }
+
+      throwIfExportAborted(controller.signal);
+      const exports = stems.map((stem) => ({
+        fileName: stem.fileName,
+        data: stem.wav,
+      }));
+      assertExportStemBatch(exports);
+
+      await window.composer.files.exportWavStems(exports);
+    } catch (error) {
+      if (!(error instanceof BounceCancelledError)) {
+        console.error("Stem bounce failed", error);
       }
     } finally {
       bounceAbortRef.current = null;
@@ -289,6 +356,20 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
                 </Button>
               </TooltipTrigger>
               <TooltipContent>Bounce mix to WAV</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void handleExportStems()}
+                >
+                  <Download size={14} />
+                  <span className="hidden sm:inline">Export Stems</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Bounce one WAV per track</TooltipContent>
             </Tooltip>
           </>
         )}

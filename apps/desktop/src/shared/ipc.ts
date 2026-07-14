@@ -20,6 +20,7 @@ export const IPC_CHANNELS = {
   deleteStagedAsset: "file:delete-staged-asset",
   exportMidi: "file:export-midi",
   exportWav: "file:export-wav",
+  exportWavStems: "file:export-wav-stems",
   projectGetGeneration: "project:get-generation",
   menuCommand: "menu:command",
   projectOpened: "menu:project-opened",
@@ -62,6 +63,11 @@ export interface ImportedAudioFile {
   url: string;
 }
 
+export interface StemWavExport {
+  fileName: string;
+  data: Uint8Array;
+}
+
 export interface ComposerDesktopApi {
   version: string;
   planner: {
@@ -91,6 +97,7 @@ export interface ComposerDesktopApi {
     deleteStagedAsset(assetPath: string, context: ImportContext): Promise<void>;
     exportMidi(suggestedName: string, data: Uint8Array): Promise<boolean>;
     exportWav(suggestedName: string, data: Uint8Array): Promise<boolean>;
+    exportWavStems(stems: StemWavExport[]): Promise<boolean>;
   };
   app: {
     onMenuCommand(listener: (command: MenuCommand) => void): () => void;

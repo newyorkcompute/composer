@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  assertExportStemBatch,
   assertExportWavSize,
   assertImportBatchSize,
   assertImportFileSize,
   assertDeclaredFileSizeMatches,
   ExportSizeError,
   ImportSizeError,
+  MAX_EXPORT_STEM_COUNT,
   MAX_EXPORT_WAV_BYTES,
   MAX_IMPORT_BATCH_BYTES,
   MAX_IMPORT_FILE_BYTES,
@@ -86,5 +88,34 @@ describe("assertExportWavSize", () => {
     expect(() => assertExportWavSize(MAX_EXPORT_WAV_BYTES + 1)).toThrow(
       /size limit/i,
     );
+  });
+});
+
+describe("assertExportStemBatch", () => {
+  it("accepts valid stem batches", () => {
+    expect(() =>
+      assertExportStemBatch([
+        { fileName: "song-bass.wav", data: new Uint8Array(1024) },
+        { fileName: "song-drums.wav", data: new Uint8Array(2048) },
+      ]),
+    ).not.toThrow();
+  });
+
+  it("rejects empty stem batches", () => {
+    expect(() => assertExportStemBatch([])).toThrow(ExportSizeError);
+  });
+
+  it("rejects batches above the file count limit", () => {
+    const stems = Array.from({ length: MAX_EXPORT_STEM_COUNT + 1 }, (_, index) => ({
+      fileName: `song-${index}.wav`,
+      data: new Uint8Array(8),
+    }));
+    expect(() => assertExportStemBatch(stems)).toThrow(/file limit/i);
+  });
+
+  it("rejects stems with invalid per-file sizes", () => {
+    expect(() =>
+      assertExportStemBatch([{ fileName: "empty.wav", data: new Uint8Array(0) }]),
+    ).toThrow(ExportSizeError);
   });
 });

@@ -249,4 +249,68 @@ describe("buildBounceSchedule", () => {
     expect(schedule.midiEvents).toHaveLength(0);
     expect(schedule.audioEvents).toHaveLength(0);
   });
+
+  it("isolates a single track when includeTrackIds is set", () => {
+    const schedule = buildBounceSchedule(projectWithAudio(), {
+      includeTrackIds: ["trk-midi"],
+      ignoreMixAudibility: true,
+    });
+    expect(schedule.channels.map((channel) => channel.trackId)).toEqual(["trk-midi"]);
+    expect(schedule.midiEvents).toHaveLength(1);
+    expect(schedule.audioEvents).toHaveLength(0);
+  });
+
+  it("schedules muted tracks when ignoreMixAudibility is true", () => {
+    const schedule = buildBounceSchedule(
+      projectWithAudio({
+        tracks: [
+          {
+            id: "trk-audio",
+            name: "Vocals",
+            kind: "audio",
+            mute: true,
+            solo: false,
+            volume: 0.8,
+            locked: false,
+            clips: [silentAudioClip()],
+          },
+          {
+            id: "trk-midi",
+            name: "Bass",
+            kind: "midi",
+            mute: false,
+            solo: false,
+            volume: 1,
+            locked: false,
+            clips: [
+              {
+                id: "clip-bass",
+                trackId: "trk-midi",
+                name: "Bass",
+                startBeat: 0,
+                durationBeats: 4,
+                locked: false,
+                notes: [
+                  {
+                    id: "n1",
+                    pitch: 36,
+                    startBeat: 0,
+                    durationBeats: 1,
+                    velocity: 100,
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+      { ignoreMixAudibility: true },
+    );
+    expect(schedule.channels.map((channel) => channel.trackId)).toEqual([
+      "trk-audio",
+      "trk-midi",
+    ]);
+    expect(schedule.audioEvents).toHaveLength(1);
+    expect(schedule.midiEvents).toHaveLength(1);
+  });
 });
