@@ -890,6 +890,20 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   contain: layout paint;
 }
 
+.editor-clip[data-clip-kind="midi"] {
+  padding: 0;
+}
+
+.editor-clip[data-clip-kind="midi"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: rgb(0 0 0 / 28%);
+  pointer-events: none;
+}
+
 .editor-clip:hover {
   opacity: 1;
 }
@@ -926,10 +940,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-clip-label {
   position: absolute;
   z-index: 2;
-  top: 4px;
-  right: 12px;
-  left: 8px;
+  top: 0;
+  right: 14px;
+  left: 0;
   overflow: hidden;
+  padding: 3px 8px 6px;
   font-size: 0.625rem;
   font-weight: 600;
   color: var(--base-white);
@@ -937,23 +952,29 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-shadow: 0 1px 2px rgb(0 0 0 / 45%);
+  text-shadow: 0 1px 2px rgb(0 0 0 / 55%);
+  background: linear-gradient(to bottom, rgb(0 0 0 / 22%), transparent 70%);
+  pointer-events: none;
 }
 
 .editor-clip-notes {
   position: absolute;
   z-index: 1;
-  inset: 17px 10px 5px 8px;
-  opacity: 0.78;
+  inset: 0;
   pointer-events: none;
+  overflow: hidden;
 }
 
-.editor-clip-notes rect {
-  fill: rgb(255 255 255 / 92%);
+.editor-clip-note {
+  position: absolute;
+  border-radius: 1px;
+  background: rgb(255 255 255 / 92%);
+  min-height: 2px;
+  box-shadow: none;
 }
 
-.editor-clip-notes rect.is-repeat {
-  fill: rgb(255 255 255 / 68%);
+.editor-clip-note.is-repeat {
+  background: rgb(255 255 255 / 52%);
 }
 
 .editor-clip-waveform {
@@ -1091,33 +1112,85 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   top: 4px;
   bottom: 4px;
   width: 1px;
-  background: rgb(255 255 255 / 22%);
+  background: rgb(255 255 255 / 28%);
   pointer-events: none;
 }
 
-.editor-clip-loop-handle {
+.editor-clip-edge-handle {
   position: absolute;
   z-index: 3;
-  top: 4px;
   right: 0;
-  bottom: 4px;
-  width: 9px;
+  width: min(40%, 48px);
+  min-width: 14px;
+  opacity: 0;
+  transition: opacity 80ms ease-out;
+  touch-action: none;
+}
+
+.editor-clip:hover .editor-clip-edge-handle,
+.editor-clip.is-selected .editor-clip-edge-handle,
+.editor-clip-edge-handle:hover {
+  opacity: 1;
+}
+
+.editor-clip-edge-handle--content {
+  top: 0;
+  height: 50%;
   cursor: ew-resize;
 }
 
-.editor-clip-loop-handle::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  right: 3px;
-  bottom: 2px;
-  width: 2px;
-  border-radius: 999px;
-  background: rgb(255 255 255 / 42%);
+.editor-clip-edge-handle--loop {
+  bottom: 0;
+  height: 50%;
+  cursor: col-resize;
 }
 
-.editor-clip-loop-handle:hover::after {
+.editor-clip-edge-handle--content::after,
+.editor-clip-edge-handle--loop::after {
+  content: "";
+  position: absolute;
+  right: 3px;
+  width: 2px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 45%);
+  transition: background 80ms ease-out, box-shadow 80ms ease-out;
+}
+
+.editor-clip-edge-handle--content::after {
+  top: 18%;
+  bottom: 22%;
+}
+
+.editor-clip-edge-handle--loop::after {
+  top: 22%;
+  bottom: 18%;
+}
+
+.editor-clip-edge-handle--content:hover::after {
   background: var(--base-white);
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 35%);
+}
+
+.editor-clip-edge-handle--loop:hover::after {
+  background: var(--base-white);
+  /* Double bar suggests repeat/loop, distinct from cut/expand */
+  box-shadow: -3px 0 0 rgb(255 255 255 / 85%);
+}
+
+.editor-clip-edge-handle--content:hover {
+  background: linear-gradient(to left, rgb(255 255 255 / 14%), transparent);
+}
+
+.editor-clip-edge-handle--loop:hover {
+  background: linear-gradient(to left, rgb(255 255 255 / 14%), transparent);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-clip-edge-handle,
+  .editor-clip-edge-handle--content::after,
+  .editor-clip-edge-handle--loop::after {
+    transition: none;
+  }
 }
 
 .editor-playhead {

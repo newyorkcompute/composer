@@ -1,5 +1,6 @@
 import {
   expandedMidiClipNotes,
+  normalizeMidiClipLoop,
   sourceDurationForMidiClip,
   type AudioClip,
   type Beat,
@@ -747,6 +748,66 @@ export function resizeMidiClipLoop(
   };
 }
 
+/**
+ * Logic-style top-right resize: change content length (cut/expand), exiting loop mode.
+ * Shortening crops notes at the new end; expanding leaves empty space after the notes.
+ */
+export function resizeMidiClipContent(
+  clip: MidiClip,
+  rawDurationBeats: Beat,
+  maxBeat: Beat,
+  snap: Beat | null = CLIP_SNAP_BEATS,
+): MidiClip {
+  const maxDuration = Math.max(MIN_CLIP_DURATION_BEATS, maxBeat - clip.startBeat);
+  const minDuration = Math.max(MIN_CLIP_DURATION_BEATS, snap ?? MIN_CLIP_DURATION_BEATS);
+  const durationBeats = clampBeat(
+    snapClipBeat(rawDurationBeats, snap),
+    minDuration,
+    maxDuration,
+  );
+  const clipEnd = clip.startBeat + durationBeats;
+  const loop = normalizeMidiClipLoop(clip);
+  const sourceNotes = clip.notes.filter(
+    (note) =>
+      note.startBeat < loop.sourceEndBeat - EPSILON &&
+      note.startBeat + note.durationBeats > loop.sourceStartBeat + EPSILON,
+  );
+
+  const notes: MidiNote[] = [];
+  for (const note of sourceNotes) {
+    const clippedStart = Math.max(note.startBeat, clip.startBeat);
+    const clippedEnd = Math.min(note.startBeat + note.durationBeats, clipEnd);
+    if (clippedEnd - clippedStart <= EPSILON) continue;
+    notes.push({
+      ...note,
+      startBeat: clippedStart,
+      durationBeats: clippedEnd - clippedStart,
+    });
+  }
+
+  if (
+    durationBeats === clip.durationBeats &&
+    clip.loopLengthBeats == null &&
+    clip.loopOffsetBeats == null &&
+    notes.length === clip.notes.length &&
+    notes.every(
+      (note, index) =>
+        note.startBeat === clip.notes[index]?.startBeat &&
+        note.durationBeats === clip.notes[index]?.durationBeats,
+    )
+  ) {
+    return clip;
+  }
+
+  return {
+    ...clip,
+    durationBeats,
+    notes,
+    loopOffsetBeats: undefined,
+    loopLengthBeats: undefined,
+  };
+}
+
 export function midiClipMiniNoteRects(clip: MidiClip): MiniMidiNoteRect[] {
   const notes = expandedMidiClipNotes(clip);
   if (notes.length === 0 || clip.durationBeats <= 0) return [];
@@ -755,6 +816,13 @@ export function midiClipMiniNoteRects(clip: MidiClip): MiniMidiNoteRect[] {
   const maxPitch = Math.max(...notes.map((note) => note.pitch));
   const pitchSpan = maxPitch - minPitch;
   const sourceIds = new Set(clip.notes.map((note) => note.id));
+  const topPad = 8;
+  const bottomPad = 4;
+  const usable = 100 - topPad - bottomPad;
+  const heightPercent =
+    pitchSpan === 0
+      ? 14
+      : Math.max(5, Math.min(12, usable / (pitchSpan + 1)));
 
   return notes.map((note) => {
     const relativeStart = note.startBeat - clip.startBeat;
@@ -763,14 +831,14 @@ export function midiClipMiniNoteRects(clip: MidiClip): MiniMidiNoteRect[] {
     const right = clampBeat(relativeEnd / clip.durationBeats, 0, 1);
     const topPercent =
       pitchSpan === 0
-        ? 47
-        : 8 + ((maxPitch - note.pitch) / pitchSpan) * 78;
+        ? topPad + (usable - heightPercent) * 0.5
+        : topPad + ((maxPitch - note.pitch) / pitchSpan) * (usable - heightPercent);
     return {
       id: note.id,
       leftPercent: left * 100,
-      widthPercent: Math.max(0.6, (right - left) * 100),
+      widthPercent: Math.max(1.8, (right - left) * 100),
       topPercent,
-      heightPercent: 6,
+      heightPercent,
       isRepeat: !sourceIds.has(note.id),
     };
   });

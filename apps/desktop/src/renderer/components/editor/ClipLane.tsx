@@ -22,6 +22,7 @@ import {
   normalizeBeatInterval,
   normalizeTrackIndexInterval,
   projectEndBeat,
+  resizeMidiClipContent,
   resizeMidiClipLoop,
   snapBeatsForMode,
   type ClipGroupItem,
@@ -77,6 +78,7 @@ import { AudioClipWaveform } from "./AudioClipWaveform";
 type ClipDragMode =
   | "move"
   | "loop-end"
+  | "content-end"
   | "trim-start"
   | "trim-end"
   | "fade-in"
@@ -91,8 +93,14 @@ const AUDIO_EDIT_MODES: readonly ClipDragMode[] = [
   "gain",
 ];
 
+const MIDI_EDGE_EDIT_MODES: readonly ClipDragMode[] = ["loop-end", "content-end"];
+
 function isAudioEditMode(mode: ClipDragMode): boolean {
   return AUDIO_EDIT_MODES.includes(mode);
+}
+
+function isMidiEdgeEditMode(mode: ClipDragMode): boolean {
+  return MIDI_EDGE_EDIT_MODES.includes(mode);
 }
 
 type MovePreviewEntry = {
@@ -113,7 +121,7 @@ type ClipDragState = {
   clipId: ClipId;
   startDurationBeats: number;
   moveItems: readonly ClipGroupItem[];
-  loopSourceClip: MidiClip | null;
+  midiSourceClip: MidiClip | null;
   audioSourceClip: AudioClip | null;
   sourceDurationBeats: number | null;
   startGain: number;
@@ -272,6 +280,7 @@ const ClipBlock = memo(function ClipBlock({
   cacheNamespace,
   onOpen,
   onPointerDown,
+  onContentPointerDown,
   onLoopPointerDown,
   onTrimStartPointerDown,
   onTrimEndPointerDown,
@@ -294,6 +303,7 @@ const ClipBlock = memo(function ClipBlock({
   cacheNamespace?: string;
   onOpen?: () => void;
   onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
+  onContentPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
   onLoopPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
   onTrimStartPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
   onTrimEndPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -405,19 +415,22 @@ const ClipBlock = memo(function ClipBlock({
       aria-label={accessibility.ariaLabel}
     >
       {noteRects.length > 0 && (
-        <svg className="editor-clip-notes" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
+        <div className="editor-clip-notes" aria-hidden>
           {noteRects.map((rect) => (
-            <rect
+            <span
               key={rect.id}
-              className={rect.isRepeat ? "is-repeat" : undefined}
-              x={rect.leftPercent}
-              y={rect.topPercent}
-              width={rect.widthPercent}
-              height={rect.heightPercent}
-              rx="1.5"
+              className={`editor-clip-note${rect.isRepeat ? " is-repeat" : ""}`}
+              style={{
+                left: `${rect.leftPercent}%`,
+                width: `${rect.widthPercent}%`,
+                top: `${rect.topPercent}%`,
+                height: `${rect.heightPercent}%`,
+                minWidth: 3,
+                minHeight: 2,
+              }}
             />
           ))}
-        </svg>
+        </div>
       )}
       {audioClip && (
         <AudioClipWaveform
@@ -529,15 +542,28 @@ const ClipBlock = memo(function ClipBlock({
         </>
       )}
       {midiClip && !isPreview && !isLocked && (
-        <span
-          className="editor-clip-loop-handle"
-          style={{ minHeight: Math.max(12, trackRowHeight - 18) }}
-          onPointerDown={(event) => {
-            event.stopPropagation();
-            onLoopPointerDown?.(event);
-          }}
-          aria-hidden
-        />
+        <>
+          <span
+            className="editor-clip-edge-handle editor-clip-edge-handle--content"
+            style={{ minHeight: Math.max(10, (trackRowHeight - 12) / 2) }}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              onContentPointerDown?.(event);
+            }}
+            title="Cut / expand"
+            aria-label="Cut or expand clip"
+          />
+          <span
+            className="editor-clip-edge-handle editor-clip-edge-handle--loop"
+            style={{ minHeight: Math.max(10, (trackRowHeight - 12) / 2) }}
+            onPointerDown={(event) => {
+              event.stopPropagation();
+              onLoopPointerDown?.(event);
+            }}
+            title="Repeat / loop"
+            aria-label="Repeat or loop clip"
+          />
+        </>
       )}
     </div>
   );
@@ -765,9 +791,24 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
         return;
       }
 
-      if (drag.mode === "loop-end" && drag.loopSourceClip) {
+      if (drag.mode === "content-end" && drag.midiSourceClip) {
+        const previewClip = resizeMidiClipContent(
+          drag.midiSourceClip,
+          drag.startDurationBeats + rawDeltaBeats,
+          maxBeat,
+          snap,
+        );
+        commitPreview(
+          new Map<ClipId, MovePreviewEntry>([
+            [drag.clipId, { kind: "midi", clip: previewClip }],
+          ]),
+        );
+        return;
+      }
+
+      if (drag.mode === "loop-end" && drag.midiSourceClip) {
         const previewClip = resizeMidiClipLoop(
-          drag.loopSourceClip,
+          drag.midiSourceClip,
           drag.startDurationBeats + rawDeltaBeats,
           maxBeat,
           snap,
@@ -883,9 +924,12 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
           const deltaXPx = commitClientX - drag.startClientX;
           const rawDelta = pxToBeat(deltaXPx, pixelsPerBeatRef.current);
 
-          if (drag.mode === "loop-end" && drag.loopSourceClip) {
+          if (
+            isMidiEdgeEditMode(drag.mode) &&
+            drag.midiSourceClip
+          ) {
             const preview = drag.previewByClipId.get(drag.clipId)?.clip as MidiClip | undefined;
-            if (preview && JSON.stringify(preview) !== JSON.stringify(drag.loopSourceClip)) {
+            if (preview && JSON.stringify(preview) !== JSON.stringify(drag.midiSourceClip)) {
               dispatchRef.current({
                 type: "COMMIT_PATCHES",
                 patches: [
@@ -947,7 +991,7 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
       isPreview: boolean,
     ) => {
       if (event.button !== 0) return;
-      if (mode === "loop-end" && track.kind !== "midi") return;
+      if (isMidiEdgeEditMode(mode) && track.kind !== "midi") return;
       if (isAudioEditMode(mode) && track.kind !== "audio") return;
       if (clipDragRef.current || marqueeDragRef.current) return;
 
@@ -956,7 +1000,7 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
       event.stopPropagation();
 
       const canDrag = !isPreview && !clip.locked;
-      if ((mode === "loop-end" || isAudioEditMode(mode)) && !canDrag) return;
+      if ((isMidiEdgeEditMode(mode) || isAudioEditMode(mode)) && !canDrag) return;
 
       const currentProject = projectRef.current;
       const moveItems =
@@ -994,7 +1038,7 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
         clipId: clip.id,
         startDurationBeats: clip.durationBeats,
         moveItems,
-        loopSourceClip: mode === "loop-end" ? (clip as MidiClip) : null,
+        midiSourceClip: isMidiEdgeEditMode(mode) ? (clip as MidiClip) : null,
         audioSourceClip: isAudioEditMode(mode) ? (clip as AudioClip) : null,
         sourceDurationBeats,
         startGain: (clip as AudioClip).gain ?? DEFAULT_AUDIO_GAIN,
@@ -1411,6 +1455,12 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
                     }
                     onKeyboardSelect={(additive) =>
                       setClipSelectionRef.current(clip.id, track.id, additive)
+                    }
+                    onContentPointerDown={
+                      track.kind === "midi"
+                        ? (event) =>
+                            beginClipDragRef.current(event, track, clip, "content-end", isPreview)
+                        : undefined
                     }
                     onLoopPointerDown={
                       track.kind === "midi"

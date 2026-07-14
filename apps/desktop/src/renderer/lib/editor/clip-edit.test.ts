@@ -19,6 +19,7 @@ import {
   normalizeBeatInterval,
   normalizeClipsForClipboard,
   normalizeTrackIndexInterval,
+  resizeMidiClipContent,
   resizeMidiClipLoop,
   snapBeatForwardForMode,
   snapBeatForMode,
@@ -679,6 +680,28 @@ describe("clip-edit", () => {
     expect(resizeMidiClipLoop(midiClip, 10.1, 48, 4).durationBeats).toBe(12);
   });
 
+  it("cuts MIDI content shorter and crops notes at the new end", () => {
+    const shortened = resizeMidiClipContent(midiClip, 2, 48);
+    expect(shortened.durationBeats).toBe(2);
+    expect(shortened.loopLengthBeats).toBeUndefined();
+    expect(shortened.notes).toHaveLength(1);
+    expect(shortened.notes[0]).toMatchObject({
+      startBeat: 8,
+      durationBeats: 1,
+    });
+  });
+
+  it("expands MIDI content without looping and clears loop state", () => {
+    const looped = resizeMidiClipLoop(midiClip, 12, 48);
+    const expanded = resizeMidiClipContent(looped, 6, 48);
+    expect(expanded).toMatchObject({
+      durationBeats: 6,
+      loopOffsetBeats: undefined,
+      loopLengthBeats: undefined,
+    });
+    expect(expanded.notes).toHaveLength(2);
+  });
+
   it("creates compressed mini-note rectangles for repeated MIDI content", () => {
     const looped = resizeMidiClipLoop(midiClip, 8, 48);
     const rects = midiClipMiniNoteRects(looped);
@@ -687,7 +710,18 @@ describe("clip-edit", () => {
     expect(rects.some((rect) => rect.isRepeat)).toBe(true);
     expect(rects.every((rect) => rect.leftPercent >= 0 && rect.leftPercent <= 100))
       .toBe(true);
-    expect(rects.every((rect) => rect.heightPercent === 6)).toBe(true);
+    expect(rects.every((rect) => rect.heightPercent >= 5)).toBe(true);
     expect(new Set(rects.map((rect) => rect.topPercent)).size).toBe(2);
+  });
+
+  it("renders taller mini-notes when a clip has a single pitch", () => {
+    const mono: MidiClip = {
+      ...midiClip,
+      notes: [{ id: "n1", pitch: 60, startBeat: 8, durationBeats: 1, velocity: 100 }],
+    };
+    const rects = midiClipMiniNoteRects(mono);
+    expect(rects).toHaveLength(1);
+    expect(rects[0].heightPercent).toBeGreaterThanOrEqual(12);
+    expect(rects[0].heightPercent).toBeLessThanOrEqual(16);
   });
 });
