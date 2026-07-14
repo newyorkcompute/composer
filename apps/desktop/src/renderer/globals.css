@@ -1272,6 +1272,19 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   flex-shrink: 0;
 }
 
+.editor-piano-roll-velocity {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.625rem;
+  color: var(--muted-foreground);
+}
+
+.editor-piano-roll-velocity input {
+  width: 4.5rem;
+  accent-color: var(--primary);
+}
+
 .editor-piano-roll-body {
   position: relative;
   display: flex;
@@ -1473,7 +1486,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   position: absolute;
   display: flex;
   align-items: center;
-  background: var(--primary);
+  background: color-mix(
+    in srgb,
+    var(--primary) var(--note-velocity-mix, 70%),
+    var(--surface-2)
+  );
   border: 1px solid var(--base-blue);
   border-radius: 2px;
   padding: 0;

@@ -1,4 +1,5 @@
 import type { MidiNote } from "@/lib/project";
+import { clampVelocity } from "../music/validation";
 import {
   PIANO_HIGH_PITCH,
   PIANO_LOW_PITCH,
@@ -51,11 +52,19 @@ export interface NoteAggregateBounds {
   maxPitch: number;
 }
 
-export function snapBeat(beat: number, snap = PIANO_SNAP_BEATS): number {
+export function snapBeat(
+  beat: number,
+  snap: number | null = PIANO_SNAP_BEATS,
+): number {
+  if (snap === null || snap <= 0) return beat;
   return Math.round(beat / snap) * snap;
 }
 
-export function snapBeatDelta(delta: number, snap = PIANO_SNAP_BEATS): number {
+export function snapBeatDelta(
+  delta: number,
+  snap: number | null = PIANO_SNAP_BEATS,
+): number {
+  if (snap === null || snap <= 0) return delta;
   return Math.round(delta / snap) * snap;
 }
 
@@ -114,12 +123,13 @@ export function clampMoveDelta(
   rawBeatDelta: number,
   rawPitchDelta: number,
   bounds: ClipBounds,
+  snapBeats: number | null = PIANO_SNAP_BEATS,
 ): MoveDelta {
   const selected = getSelectedNotes(notes, selectedIds);
   const aggregate = getNoteAggregateBounds(selected);
   if (!aggregate) return { beatDelta: 0, pitchDelta: 0 };
 
-  let beatDelta = snapBeatDelta(rawBeatDelta);
+  let beatDelta = snapBeatDelta(rawBeatDelta, snapBeats);
   let pitchDelta = snapPitchDelta(rawPitchDelta);
 
   if (aggregate.minStartBeat + beatDelta < bounds.clipStartBeat) {
@@ -159,9 +169,10 @@ export function applyResizeStartEdit(
   note: MidiNote,
   targetStartBeat: number,
   bounds: ClipBounds,
+  snapBeats: number | null = PIANO_SNAP_BEATS,
 ): MidiNote {
   const originalEnd = noteEndBeat(note);
-  const snappedStart = snapBeat(targetStartBeat);
+  const snappedStart = snapBeat(targetStartBeat, snapBeats);
   const clampedStart = Math.max(
     bounds.clipStartBeat,
     Math.min(snappedStart, originalEnd - MIN_NOTE_DURATION_BEATS),
@@ -177,9 +188,10 @@ export function applyResizeEndEdit(
   note: MidiNote,
   targetEndBeat: number,
   bounds: ClipBounds,
+  snapBeats: number | null = PIANO_SNAP_BEATS,
 ): MidiNote {
   const start = note.startBeat;
-  const snappedEnd = snapBeat(targetEndBeat);
+  const snappedEnd = snapBeat(targetEndBeat, snapBeats);
   const clampedEnd = Math.min(
     bounds.clipEndBeat,
     Math.max(snappedEnd, start + MIN_NOTE_DURATION_BEATS),
@@ -198,6 +210,7 @@ export function applyNoteDragEdit(input: {
   rawBeatDelta: number;
   rawPitchDelta: number;
   bounds: ClipBounds;
+  snapBeats?: number | null;
 }): MidiNote[] {
   const {
     notes,
@@ -207,6 +220,7 @@ export function applyNoteDragEdit(input: {
     rawBeatDelta,
     rawPitchDelta,
     bounds,
+    snapBeats = PIANO_SNAP_BEATS,
   } = input;
 
   if (mode === "move") {
@@ -216,6 +230,7 @@ export function applyNoteDragEdit(input: {
       rawBeatDelta,
       rawPitchDelta,
       bounds,
+      snapBeats,
     );
     return applyMoveEdit(notes, selectedIds, delta);
   }
@@ -226,16 +241,18 @@ export function applyNoteDragEdit(input: {
   if (mode === "resize-start") {
     const updated = applyResizeStartEdit(
       grabbed,
-      grabbed.startBeat + snapBeatDelta(rawBeatDelta),
+      grabbed.startBeat + snapBeatDelta(rawBeatDelta, snapBeats),
       bounds,
+      snapBeats,
     );
     return notes.map((note) => (note.id === grabbedNoteId ? updated : note));
   }
 
   const updated = applyResizeEndEdit(
     grabbed,
-    noteEndBeat(grabbed) + snapBeatDelta(rawBeatDelta),
+    noteEndBeat(grabbed) + snapBeatDelta(rawBeatDelta, snapBeats),
     bounds,
+    snapBeats,
   );
   return notes.map((note) => (note.id === grabbedNoteId ? updated : note));
 }
@@ -264,6 +281,44 @@ export function deleteSelectedNotes(
   if (selectedIds.length === 0) return [...notes];
   const remove = new Set(selectedIds);
   return notes.filter((note) => !remove.has(note.id));
+}
+
+export function setSelectedNotesVelocity(
+  notes: readonly MidiNote[],
+  selectedIds: readonly string[],
+  velocity: number,
+): MidiNote[] {
+  if (selectedIds.length === 0) return [...notes];
+  const selected = new Set(selectedIds);
+  const nextVelocity = clampVelocity(velocity);
+  return notes.map((note) =>
+    selected.has(note.id) ? { ...note, velocity: nextVelocity } : note,
+  );
+}
+
+export function quantizeSelectedNotes(
+  notes: readonly MidiNote[],
+  selectedIds: readonly string[],
+  snapBeats: number | null,
+  bounds: ClipBounds,
+): MidiNote[] {
+  if (selectedIds.length === 0 || snapBeats === null || snapBeats <= 0) {
+    return [...notes];
+  }
+
+  const selected = new Set(selectedIds);
+  return notes.map((note) => {
+    if (!selected.has(note.id)) return note;
+    const maxStartBeat = Math.max(
+      bounds.clipStartBeat,
+      bounds.clipEndBeat - note.durationBeats,
+    );
+    const startBeat = Math.min(
+      maxStartBeat,
+      Math.max(bounds.clipStartBeat, snapBeat(note.startBeat, snapBeats)),
+    );
+    return { ...note, startBeat };
+  });
 }
 
 export function clipBoundsFromClip(clip: {
@@ -472,12 +527,16 @@ export function gridContentPointToSnappedBeatPitch(input: {
   clipDurationBeats: number;
   pixelsPerBeat: number;
   rowHeight: number;
+  snapBeats?: number | null;
 }): { beat: number; pitch: number } {
   const beat = input.clipStartBeat + input.x / input.pixelsPerBeat;
   const pitch = pointToPitch(input.y, input.rowHeight);
+  const snapBeats =
+    input.snapBeats === undefined ? PIANO_SNAP_BEATS : input.snapBeats;
+  const minDuration = snapBeats === null || snapBeats <= 0 ? 0 : snapBeats;
   const snappedBeat = Math.min(
-    input.clipStartBeat + input.clipDurationBeats - PIANO_SNAP_BEATS,
-    Math.max(input.clipStartBeat, snapBeat(beat)),
+    input.clipStartBeat + input.clipDurationBeats - minDuration,
+    Math.max(input.clipStartBeat, snapBeat(beat, snapBeats)),
   );
   return { beat: snappedBeat, pitch };
 }

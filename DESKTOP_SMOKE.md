@@ -16,6 +16,9 @@ Run this checklist against both `npm run dev` and the packaged macOS application
 - [ ] Arrangement horizontal zoom and track-height zoom preserve the pointer anchor.
 - [ ] Timeline, clip lanes, and track headers remain scroll-synchronized.
 - [ ] Piano-roll notes can be created, moved, resized, and deleted.
+- [ ] Piano-roll selected notes can have velocity changed from the header control.
+- [ ] Piano-roll selected notes quantize to the active snap mode, and quantize is disabled when snap is off.
+- [ ] Undo and redo restore piano-roll velocity and quantize edits.
 - [ ] Undo and redo work from buttons and keyboard shortcuts.
 - [ ] MIDI and audio tracks can be added, renamed, muted, soloed, and removed.
 - [ ] Composer previews can be generated, switched, applied, rejected, and regenerated.

@@ -7,6 +7,7 @@ import {
   useRef,
   useEffect,
   useState,
+  type CSSProperties,
 } from "react";
 import { ArrowDownUp, ArrowLeftRight, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -20,6 +21,7 @@ import { ZoomGroup } from "./ZoomGroup";
 import { usePlaybackBeat } from "@/hooks/usePlaybackBeat";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { usePianoRollZoom } from "@/hooks/usePianoRollZoom";
+import { useArrangementSession } from "@/hooks/useArrangementSession";
 import {
   createNoteId,
   isPreviewOnlyClip,
@@ -28,7 +30,6 @@ import {
 } from "@/lib/project";
 import {
   PIANO_KEYBOARD_WIDTH,
-  PIANO_SNAP_BEATS,
   PIANO_PITCH_COUNT,
   centeredPianoScrollTop,
   cNoteLabel,
@@ -74,10 +75,13 @@ import {
   normalizeContentRect,
   normalizeNotesForClipboard,
   pointerDeltaToEditDeltas,
+  quantizeSelectedNotes,
+  setSelectedNotesVelocity,
   type ContentRect,
   type NoteDragMode,
   type PianoRollNoteClipboard,
 } from "@/lib/editor/piano-roll-note-edit";
+import { snapBeatsForMode, type SnapMode } from "@/lib/editor/clip-edit";
 import { useHorizontalScrollViewport } from "@/hooks/useHorizontalScrollViewport";
 import {
   applyShiftWheelHorizontalScroll,
@@ -130,6 +134,19 @@ interface MarqueeDragState {
 
 const PIANO_GESTURE_HELP =
   "Shift+wheel scrolls horizontally · Cmd/Ctrl+wheel zooms time · Option/Alt+wheel zooms pitch height";
+
+function snapModeLabel(mode: SnapMode): string {
+  switch (mode) {
+    case "bar":
+      return "Bar";
+    case "beat":
+      return "Beat";
+    case "quarter-beat":
+      return "1/4";
+    case "off":
+      return "Off";
+  }
+}
 
 function PianoRollPlayhead({
   clipStartBeat,
@@ -192,6 +209,7 @@ export function PianoRoll({
     resetHorizontalZoom,
     resetVerticalZoom,
   } = usePianoRollZoom();
+  const { snapMode } = useArrangementSession();
   const gridScrollRef = useRef<HTMLDivElement>(null);
   const gridContentRef = useRef<HTMLDivElement>(null);
   const keyboardScrollRef = useRef<HTMLDivElement>(null);
@@ -219,9 +237,16 @@ export function PianoRoll({
   const [marqueePreviewNoteIds, setMarqueePreviewNoteIds] = useState<
     readonly string[] | null
   >(null);
+  const [velocityDraft, setVelocityDraft] = useState<number | null>(null);
 
   pixelsPerBeatRef.current = pixelsPerBeat;
   setPixelsPerBeatRef.current = setPixelsPerBeat;
+
+  const snapBeats = useMemo(
+    () => snapBeatsForMode(snapMode, project.timeSignature.beatsPerBar),
+    [project.timeSignature.beatsPerBar, snapMode],
+  );
+  const snapLabel = snapModeLabel(snapMode);
 
   if (!horizontalWheelZoomRef.current) {
     horizontalWheelZoomRef.current = createCoalescedHorizontalWheelZoom({
@@ -276,6 +301,27 @@ export function PianoRoll({
   }, [selectedClip, selectedNoteIds]);
   const editableSelectedCount =
     isNotesEditable ? selectedClipNoteIds.length : 0;
+  const selectedClipNotes = useMemo(() => {
+    if (!selectedClip || selectedClipNoteIds.length === 0) return [];
+    const selected = new Set(selectedClipNoteIds);
+    return selectedClip.notes.filter((note) => selected.has(note.id));
+  }, [selectedClip, selectedClipNoteIds]);
+  const selectedVelocity = useMemo(() => {
+    if (selectedClipNotes.length === 0) {
+      return { value: null, sliderValue: 90 };
+    }
+    const first = selectedClipNotes[0]?.velocity ?? 90;
+    const isMixed = selectedClipNotes.some((note) => note.velocity !== first);
+    if (!isMixed) return { value: first, sliderValue: first };
+    const average =
+      selectedClipNotes.reduce((sum, note) => sum + note.velocity, 0) /
+      selectedClipNotes.length;
+    return { value: null, sliderValue: Math.round(average) };
+  }, [selectedClipNotes]);
+  const velocityControlValue = velocityDraft ?? selectedVelocity.sliderValue;
+  const velocityReadout =
+    velocityDraft ?? selectedVelocity.value ?? (selectedClipNotes.length > 0 ? "Mixed" : "--");
+  const canQuantizeSelectedNotes = editableSelectedCount > 0 && snapBeats !== null;
   const displayNotes = previewNotes ?? selectedClip?.notes ?? [];
   const { scrollLeft, viewportWidth } = useHorizontalScrollViewport({
     scrollRef: gridScrollRef,
@@ -521,6 +567,71 @@ export function PianoRoll({
     [dispatch, isNotesEditable, selectedClip, trackId],
   );
 
+  useEffect(() => {
+    setVelocityDraft(null);
+  }, [selectedClip?.id, selectedClipNoteIds]);
+
+  const commitSelectedVelocity = useCallback(
+    (velocity: number) => {
+      if (
+        !selectedClip ||
+        !trackId ||
+        !isNotesEditable ||
+        selectedClipNoteIds.length === 0
+      ) {
+        return;
+      }
+      const notes = setSelectedNotesVelocity(
+        selectedClip.notes,
+        selectedClipNoteIds,
+        velocity,
+      );
+      if (isNoOpNoteEdit(selectedClip.notes, notes)) return;
+      commitClipNotes(notes);
+    },
+    [
+      commitClipNotes,
+      isNotesEditable,
+      selectedClip,
+      selectedClipNoteIds,
+      trackId,
+    ],
+  );
+
+  const commitVelocityDraft = useCallback(() => {
+    if (velocityDraft === null) return;
+    commitSelectedVelocity(velocityDraft);
+    setVelocityDraft(null);
+  }, [commitSelectedVelocity, velocityDraft]);
+
+  const handleQuantizeSelectedNotes = useCallback(() => {
+    if (
+      !selectedClip ||
+      !trackId ||
+      !isNotesEditable ||
+      selectedClipNoteIds.length === 0 ||
+      snapBeats === null
+    ) {
+      return;
+    }
+    const notes = quantizeSelectedNotes(
+      selectedClip.notes,
+      selectedClipNoteIds,
+      snapBeats,
+      clipBoundsFromClip(selectedSourceBounds ?? selectedClip),
+    );
+    if (isNoOpNoteEdit(selectedClip.notes, notes)) return;
+    commitClipNotes(notes);
+  }, [
+    commitClipNotes,
+    isNotesEditable,
+    selectedClip,
+    selectedClipNoteIds,
+    selectedSourceBounds,
+    snapBeats,
+    trackId,
+  ]);
+
   const handleNoteSelection = useCallback(
     (noteId: string, additive: boolean) => {
       if (!selectedClip || isPreviewClip) return;
@@ -572,6 +683,7 @@ export function PianoRoll({
       clipDurationBeats: selectedSourceDuration,
       pixelsPerBeat,
       rowHeight,
+      snapBeats,
     });
     const pasted = buildPastedNotes({
       clipboard,
@@ -601,6 +713,9 @@ export function PianoRoll({
     project.selection,
     rowHeight,
     selectedClip,
+    selectedSourceBounds,
+    selectedSourceDuration,
+    snapBeats,
     trackId,
   ]);
 
@@ -899,6 +1014,7 @@ export function PianoRoll({
             rawBeatDelta,
             rawPitchDelta,
             bounds: clipBoundsFromClip(selectedSourceBounds ?? selectedClip),
+            snapBeats,
           });
           activeDrag.previewNotes = nextNotes;
           setPreviewNotes(nextNotes);
@@ -929,6 +1045,8 @@ export function PianoRoll({
       rowHeight,
       selectedClip,
       selectedNoteIds,
+      selectedSourceBounds,
+      snapBeats,
     ],
   );
 
@@ -1049,21 +1167,25 @@ export function PianoRoll({
       const y = e.clientY - rect.top;
       const beat = selectedClip.startBeat + x / pixelsPerBeat;
       const pitch = pointToPitch(y, rowHeight);
+      const defaultDurationBeats = 0.5;
+      const snappedRawBeat =
+        snapBeats === null || snapBeats <= 0
+          ? beat
+          : Math.round(beat / snapBeats) * snapBeats;
+      const maxStartBeat = Math.max(
+        selectedClip.startBeat,
+        selectedClip.startBeat + selectedSourceDuration - defaultDurationBeats,
+      );
       const snappedBeat = Math.min(
-        selectedClip.startBeat +
-          selectedSourceDuration -
-          PIANO_SNAP_BEATS,
-        Math.max(
-          selectedClip.startBeat,
-          Math.round(beat / PIANO_SNAP_BEATS) * PIANO_SNAP_BEATS,
-        ),
+        maxStartBeat,
+        Math.max(selectedClip.startBeat, snappedRawBeat),
       );
 
       const newNote: MidiNote = {
         id: createNoteId(),
         pitch,
         startBeat: snappedBeat,
-        durationBeats: 0.5,
+        durationBeats: defaultDurationBeats,
         velocity: 90,
       };
 
@@ -1082,8 +1204,10 @@ export function PianoRoll({
       isNotesEditable,
       project.selection,
       selectedClip,
+      selectedSourceDuration,
       pixelsPerBeat,
       rowHeight,
+      snapBeats,
       trackId,
     ],
   );
@@ -1150,24 +1274,66 @@ export function PianoRoll({
         {!collapsed && (
           <div className="flex shrink-0 items-center gap-2">
             {editableSelectedCount > 0 && (
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                    onClick={handleDeleteSelectedNotes}
-                    aria-label={`Delete ${editableSelectedCount} selected note${editableSelectedCount === 1 ? "" : "s"}`}
-                  >
-                    <Trash2 size={12} />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  Delete {editableSelectedCount} selected note
-                  {editableSelectedCount === 1 ? "" : "s"}
-                </TooltipContent>
-              </Tooltip>
+              <>
+                <label className="editor-piano-roll-velocity">
+                  <span>Vel</span>
+                  <input
+                    type="range"
+                    min={1}
+                    max={127}
+                    step={1}
+                    value={velocityControlValue}
+                    onChange={(event) =>
+                      setVelocityDraft(Number(event.currentTarget.value))
+                    }
+                    onPointerUp={commitVelocityDraft}
+                    onKeyUp={(event) => {
+                      if (event.key === "Enter") commitVelocityDraft();
+                    }}
+                    onBlur={commitVelocityDraft}
+                    aria-label={`Velocity for ${editableSelectedCount} selected note${editableSelectedCount === 1 ? "" : "s"}`}
+                  />
+                  <span className="font-mono tabular-nums">{velocityReadout}</span>
+                </label>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-2 text-[10px] text-muted-foreground"
+                      onClick={handleQuantizeSelectedNotes}
+                      disabled={!canQuantizeSelectedNotes}
+                      aria-label={`Quantize ${editableSelectedCount} selected note${editableSelectedCount === 1 ? "" : "s"} to ${snapLabel}`}
+                    >
+                      Quantize
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    {snapBeats === null
+                      ? "Enable snap to quantize selected notes"
+                      : `Quantize selected notes to ${snapLabel}`}
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                      onClick={handleDeleteSelectedNotes}
+                      aria-label={`Delete ${editableSelectedCount} selected note${editableSelectedCount === 1 ? "" : "s"}`}
+                    >
+                      <Trash2 size={12} />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">
+                    Delete {editableSelectedCount} selected note
+                    {editableSelectedCount === 1 ? "" : "s"}
+                  </TooltipContent>
+                </Tooltip>
+              </>
             )}
             <ZoomGroup
               label="Time"
@@ -1188,7 +1354,7 @@ export function PianoRoll({
               tooltip={`Pitch height zoom · ${PIANO_GESTURE_HELP}`}
             />
             <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
-              {pitchRangeLabel()} · 1/4 beat
+              {pitchRangeLabel()} · Snap {snapLabel}
             </span>
           </div>
         )}
@@ -1325,7 +1491,11 @@ export function PianoRoll({
                       width: noteWidth,
                       top: pitchToY(note.pitch, rowHeight) + 1,
                       height: noteHeight,
-                    }}
+                      "--note-velocity-mix": `${Math.max(
+                        35,
+                        Math.round((note.velocity / 127) * 100),
+                      )}%`,
+                    } as CSSProperties}
                     onPointerDown={
                       isPreviewClip
                         ? undefined

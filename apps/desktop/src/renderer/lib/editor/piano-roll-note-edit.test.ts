@@ -23,7 +23,9 @@ import {
   noteEndBeat,
   noteToVisualRect,
   pointerDeltaToEditDeltas,
+  quantizeSelectedNotes,
   rectsIntersect,
+  setSelectedNotesVelocity,
   snapBeat,
   snapBeatDelta,
   snapPitchDelta,
@@ -47,6 +49,8 @@ describe("piano-roll-note-edit helpers", () => {
     expect(snapBeat(32.13)).toBe(32.25);
     expect(snapBeatDelta(0.37)).toBe(0.25);
     expect(snapBeatDelta(-0.37)).toBe(-0.25);
+    expect(snapBeat(32.6, 1)).toBe(33);
+    expect(snapBeatDelta(0.37, null)).toBe(0.37);
     expect(snapPitchDelta(1.6)).toBe(2);
     expect(snapPitchDelta(-0.4)).toBe(-0);
   });
@@ -184,6 +188,59 @@ describe("piano-roll-note-edit helpers", () => {
     expect(isNoOpNoteEdit(notes, same)).toBe(true);
     const changed = applyMoveEdit(notes, ["a"], { beatDelta: 1, pitchDelta: 0 });
     expect(isNoOpNoteEdit(notes, changed)).toBe(false);
+  });
+
+  it("sets selected note velocity and clamps to midi range", () => {
+    const notes = [note("a", 60, 34, 1), note("b", 64, 36, 1)];
+    const loud = setSelectedNotesVelocity(notes, ["a"], 140);
+    expect(loud[0]?.velocity).toBe(127);
+    expect(loud[1]?.velocity).toBe(100);
+
+    const quiet = setSelectedNotesVelocity(notes, ["a", "b"], -5);
+    expect(quiet.map((entry) => entry.velocity)).toEqual([1, 1]);
+  });
+
+  it("quantizes selected note starts and preserves duration and velocity", () => {
+    const notes = [
+      { ...note("a", 60, 32.4, 1), velocity: 90 },
+      { ...note("b", 64, 33.6, 0.5), velocity: 80 },
+      { ...note("c", 67, 34.1, 1), velocity: 70 },
+    ];
+    const quantized = quantizeSelectedNotes(notes, ["a", "b"], 1, bounds);
+
+    expect(quantized[0]).toMatchObject({
+      startBeat: 32,
+      durationBeats: 1,
+      velocity: 90,
+    });
+    expect(quantized[1]).toMatchObject({
+      startBeat: 34,
+      durationBeats: 0.5,
+      velocity: 80,
+    });
+    expect(quantized[2]).toEqual(notes[2]);
+  });
+
+  it("quantizes selected notes to bar and quarter-beat grids", () => {
+    const notes = [note("a", 60, 34.37, 1), note("b", 64, 38.62, 1)];
+    const quarter = quantizeSelectedNotes(notes, ["a", "b"], 0.25, bounds);
+    expect(quarter.map((entry) => entry.startBeat)).toEqual([34.25, 38.5]);
+
+    const bar = quantizeSelectedNotes(notes, ["a", "b"], 4, bounds);
+    expect(bar.map((entry) => entry.startBeat)).toEqual([36, 40]);
+  });
+
+  it("leaves quantize unchanged when snap is off or selection is empty", () => {
+    const notes = [note("a", 60, 34.37, 1)];
+    expect(quantizeSelectedNotes(notes, ["a"], null, bounds)).toEqual(notes);
+    expect(quantizeSelectedNotes(notes, [], 1, bounds)).toEqual(notes);
+  });
+
+  it("clamps quantized starts so notes stay inside clip bounds", () => {
+    const notes = [note("a", 60, 47.7, 1)];
+    const quantized = quantizeSelectedNotes(notes, ["a"], 1, bounds);
+    expect(quantized[0]?.startBeat).toBe(47);
+    expect(noteEndBeat(quantized[0]!)).toBe(48);
   });
 
   it("deletes only selected notes", () => {
@@ -335,5 +392,16 @@ describe("piano-roll-note-edit helpers", () => {
         rowHeight: 13,
       }),
     ).toEqual({ beat: 33, pitch: 125 });
+    expect(
+      gridContentPointToSnappedBeatPitch({
+        x: 26,
+        y: 26,
+        clipStartBeat: 32,
+        clipDurationBeats: 16,
+        pixelsPerBeat: 40,
+        rowHeight: 13,
+        snapBeats: null,
+      }).beat,
+    ).toBe(32.65);
   });
 });
