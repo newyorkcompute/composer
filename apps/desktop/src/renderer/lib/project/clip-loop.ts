@@ -71,6 +71,65 @@ export function expandedMidiClipNotes(clip: MidiClip): MidiNote[] {
   return notes.filter((note) => note.durationBeats > EPSILON);
 }
 
+/**
+ * Notes whose onset falls in the half-open range [rangeStartBeat, rangeEndBeat).
+ * For looping clips, only materializes loop iterations that can produce onsets in range.
+ */
+export function expandedMidiClipNotesInRange(
+  clip: MidiClip,
+  rangeStartBeat: Beat,
+  rangeEndBeat: Beat,
+): MidiNote[] {
+  if (rangeEndBeat <= rangeStartBeat) return [];
+
+  if (!isMidiClipLooping(clip)) {
+    return clip.notes.filter(
+      (note) =>
+        note.startBeat >= rangeStartBeat - EPSILON &&
+        note.startBeat < rangeEndBeat - EPSILON,
+    );
+  }
+
+  const loop = normalizeMidiClipLoop(clip);
+  const sourceNotes = clip.notes.filter(
+    (note) =>
+      note.startBeat < loop.sourceEndBeat &&
+      note.startBeat + note.durationBeats > loop.sourceStartBeat,
+  );
+  const notes: MidiNote[] = [];
+  const iterations = Math.ceil(
+    (loop.clipEndBeat - loop.sourceStartBeat) / loop.loopLengthBeats,
+  );
+  const loopLength = loop.loopLengthBeats;
+
+  for (const note of sourceNotes) {
+    const iterationMin = Math.max(
+      0,
+      Math.ceil((rangeStartBeat - note.startBeat) / loopLength - EPSILON),
+    );
+    const iterationMax = Math.min(
+      iterations - 1,
+      Math.floor((rangeEndBeat - note.startBeat - EPSILON) / loopLength),
+    );
+    if (iterationMin > iterationMax) continue;
+
+    for (let iteration = iterationMin; iteration <= iterationMax; iteration += 1) {
+      const offset = iteration * loopLength;
+      const startBeat = note.startBeat + offset;
+      const endBeat = startBeat + note.durationBeats;
+      if (startBeat >= loop.clipEndBeat || endBeat <= clip.startBeat) continue;
+      notes.push({
+        ...note,
+        id: iteration === 0 ? note.id : `${note.id}-loop-${iteration}`,
+        startBeat,
+        durationBeats: Math.min(note.durationBeats, loop.clipEndBeat - startBeat),
+      });
+    }
+  }
+
+  return notes.filter((note) => note.durationBeats > EPSILON);
+}
+
 export function sourceDurationForMidiClip(clip: MidiClip): Beat {
   return normalizeMidiClipLoop(clip).loopLengthBeats;
 }

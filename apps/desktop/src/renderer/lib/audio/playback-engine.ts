@@ -3,6 +3,7 @@ import { clampBeat } from "@/lib/editor/zoom";
 import {
   barsToBeats,
   expandedMidiClipNotes,
+  expandedMidiClipNotesInRange,
   type AudioClip,
   type MidiClip,
   type Project,
@@ -106,7 +107,17 @@ type PlaybackTrackChannel = {
   volume: Tone.Volume;
 };
 
-export function midiNotesForPlayback(clip: MidiClip) {
+export function midiNotesForPlayback(
+  clip: MidiClip,
+  scheduleFromBeat?: number,
+  scheduleUntilBeat?: number,
+) {
+  if (
+    scheduleFromBeat !== undefined &&
+    scheduleUntilBeat !== undefined
+  ) {
+    return expandedMidiClipNotesInRange(clip, scheduleFromBeat, scheduleUntilBeat);
+  }
   return expandedMidiClipNotes(clip);
 }
 
@@ -578,7 +589,7 @@ class PlaybackEngine {
     const instrumentId = resolveTrackInstrumentId(track);
     const instrument = getInstrument(instrumentId);
 
-    for (const note of midiNotesForPlayback(clip)) {
+    for (const note of midiNotesForPlayback(clip, scheduleFromBeat, scheduleUntilBeat)) {
       const event = midiLookaheadScheduleEvent(
         note.startBeat,
         note.durationBeats,

@@ -46,6 +46,31 @@ describe("playbackEngine queries", () => {
 
     expect(notes.map((note) => note.startBeat)).toEqual([0, 4]);
   });
+
+  it("windowed midiNotesForPlayback only materializes onsets in the schedule range", () => {
+    const clip = {
+      id: "clip-long-loop",
+      trackId: "trk",
+      name: "Loop",
+      startBeat: 8,
+      durationBeats: 64,
+      loopLengthBeats: 4,
+      locked: false,
+      notes: [
+        { id: "n1", pitch: 60, startBeat: 8, durationBeats: 1, velocity: 90 },
+        { id: "n2", pitch: 64, startBeat: 10, durationBeats: 0.5, velocity: 80 },
+      ],
+    };
+
+    const windowed = midiNotesForPlayback(clip, 16, 24);
+    const full = midiNotesForPlayback(clip);
+
+    expect(windowed.map((note) => note.startBeat).sort((a, b) => a - b)).toEqual([
+      16, 18, 20, 22,
+    ]);
+    expect(full.length).toBeGreaterThan(windowed.length);
+    expect(full.length).toBe(32);
+  });
 });
 
 describe("midiLookaheadScheduleEvent", () => {
