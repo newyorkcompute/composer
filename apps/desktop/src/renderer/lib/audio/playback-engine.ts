@@ -290,7 +290,6 @@ class PlaybackEngine {
   private cycleEnabled = false;
   private cycleRange: CycleBeatRange | null = null;
   private activePlayGeneration: number | null = null;
-  private activeSegmentGeneration: number | null = null;
   private scheduledUntilBeat = 0;
 
   subscribe(listener: Listener): () => void {
@@ -786,7 +785,7 @@ class PlaybackEngine {
       ) {
         return;
       }
-      this.schedulePlaybackWindow(
+      void this.extendPlaybackWindow(
         project,
         playGeneration,
         segmentGeneration,
@@ -796,12 +795,53 @@ class PlaybackEngine {
     this.scheduledIds.push(refillId);
   }
 
-  private schedulePlaybackSegment(project: Project, playGeneration: number): void {
-    this.activeSegmentGeneration = this.segmentState.beginSegment();
+  private async extendPlaybackWindow(
+    project: Project,
+    playGeneration: number,
+    segmentGeneration: number,
+    scheduleFromBeat: number,
+  ): Promise<void> {
+    if (
+      !this.playRequests.isCurrent(playGeneration) ||
+      !this.segmentState.isCurrent(segmentGeneration) ||
+      this.state !== "playing"
+    ) {
+      return;
+    }
+
+    const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
+    const scheduleUntilBeat = playbackLookaheadWindowEnd(
+      scheduleFromBeat,
+      contentHorizonBeat,
+    );
+    await this.preloadSegmentAudio(
+      project,
+      scheduleFromBeat,
+      scheduleUntilBeat,
+      contentHorizonBeat,
+    );
+    if (
+      !this.playRequests.isCurrent(playGeneration) ||
+      !this.segmentState.isCurrent(segmentGeneration) ||
+      this.state !== "playing"
+    ) {
+      return;
+    }
+
     this.schedulePlaybackWindow(
       project,
       playGeneration,
-      this.activeSegmentGeneration,
+      segmentGeneration,
+      scheduleFromBeat,
+    );
+  }
+
+  private schedulePlaybackSegment(project: Project, playGeneration: number): void {
+    const segmentGeneration = this.segmentState.beginSegment();
+    this.schedulePlaybackWindow(
+      project,
+      playGeneration,
+      segmentGeneration,
       this.startBeat,
     );
   }
@@ -814,6 +854,7 @@ class PlaybackEngine {
     this.clearSchedule();
     this.stopPlayers();
     this.releaseSynthVoices();
+    this.scheduledUntilBeat = 0;
     transport.position = 0;
     return invalidatedSegmentGeneration;
   }
@@ -968,7 +1009,6 @@ class PlaybackEngine {
     this.stopPlayers();
     this.releaseSynthVoices();
     this.activePlayGeneration = null;
-    this.activeSegmentGeneration = null;
     this.scheduledUntilBeat = 0;
     this.state = "stopped";
     if (this.rafId !== null) {
