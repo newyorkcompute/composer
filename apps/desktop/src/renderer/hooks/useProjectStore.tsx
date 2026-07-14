@@ -144,21 +144,24 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       );
 
     const onFocusIn = (event: FocusEvent) => {
-      setTextEntryFocused(readTextEntryFocus(event.target));
+      const newValue = readTextEntryFocus(event.target);
+      textEntryFocusedRef.current = newValue;
+      setTextEntryFocused(newValue);
     };
     const onFocusOut = (event: FocusEvent) => {
       // Opening the menu bar blurs the webContents with no relatedTarget.
       // Keep the last text-entry state so Edit → Undo still targets the field.
       if (!event.relatedTarget) {
-        // However, if the text entry has been unmounted or we've moved to non-focusable
-        // UI, clear the flag so project undo/redo works correctly.
-        setTextEntryFocused(readTextEntryFocus(document.activeElement));
         return;
       }
-      setTextEntryFocused(readTextEntryFocus(event.relatedTarget));
+      const newValue = readTextEntryFocus(event.relatedTarget);
+      textEntryFocusedRef.current = newValue;
+      setTextEntryFocused(newValue);
     };
 
-    setTextEntryFocused(readTextEntryFocus(document.activeElement));
+    const initialValue = readTextEntryFocus(document.activeElement);
+    textEntryFocusedRef.current = initialValue;
+    setTextEntryFocused(initialValue);
     window.addEventListener("focusin", onFocusIn);
     window.addEventListener("focusout", onFocusOut);
     return () => {
