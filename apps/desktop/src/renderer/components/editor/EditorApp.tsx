@@ -31,7 +31,6 @@ import {
   useArrangementZoom,
 } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
-import { useEditorHistoryShortcuts } from "@/hooks/useEditorHistoryShortcuts";
 import { useArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import {
   ArrangementSessionProvider,
@@ -251,7 +250,6 @@ function EditorAppInner() {
   const { project, store, dispatch, projectGeneration } = useProjectStore();
   useArrangementSessionProjectSync();
   useSpaceTransportShortcut();
-  useEditorHistoryShortcuts();
   const { snapMode } = useArrangementSession();
   const {
     pixelsPerBeat,

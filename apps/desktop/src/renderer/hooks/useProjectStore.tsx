@@ -20,6 +20,11 @@ import {
   type ProjectStore,
   type StoreAction,
 } from "@/lib/project";
+import {
+  domElementToEditorKeyboardNode,
+  isEditorTextEntryTarget,
+  resolveEditorMenuHistoryTarget,
+} from "@/lib/editor/editor-history-shortcut";
 import "@/lib/audio/asset-byte-cache";
 import { resetWaveformCacheForSession } from "@/lib/audio/waveform-cache";
 
@@ -52,6 +57,10 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   storeRef.current = store;
 
   const isDirty = isProjectContentDirty(store, savedRevision);
+  const canUndo = store.past.length > 0;
+  const canRedo = store.future.length > 0;
+  const [textEntryFocused, setTextEntryFocused] = useState(false);
+  const textEntryFocusedRef = useRef(false);
 
   const saveProject = useCallback(async (): Promise<boolean> => {
     try {
@@ -126,6 +135,60 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   }, [isDirty]);
 
   useEffect(() => {
+    const readTextEntryFocus = (target: EventTarget | null): boolean =>
+      isEditorTextEntryTarget(
+        domElementToEditorKeyboardNode(
+          target instanceof Element ? target : null,
+        ),
+      );
+
+    const onFocusIn = (event: FocusEvent) => {
+      const newValue = readTextEntryFocus(event.target);
+      textEntryFocusedRef.current = newValue;
+      setTextEntryFocused(newValue);
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (event.relatedTarget) {
+        const newValue = readTextEntryFocus(event.relatedTarget);
+        textEntryFocusedRef.current = newValue;
+        setTextEntryFocused(newValue);
+        return;
+      }
+
+      // relatedTarget is null for both native menu-bar blur and in-window
+      // clicks on non-focusable UI. Defer so document.hasFocus() reflects
+      // menu-bar focus steal; keep the flag for menu, otherwise re-read.
+      window.setTimeout(() => {
+        if (!document.hasFocus()) return;
+        const newValue = readTextEntryFocus(document.activeElement);
+        textEntryFocusedRef.current = newValue;
+        setTextEntryFocused(newValue);
+      }, 0);
+    };
+
+    const initialValue = readTextEntryFocus(document.activeElement);
+    textEntryFocusedRef.current = initialValue;
+    setTextEntryFocused(initialValue);
+    window.addEventListener("focusin", onFocusIn);
+    window.addEventListener("focusout", onFocusOut);
+    return () => {
+      window.removeEventListener("focusin", onFocusIn);
+      window.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+
+  useEffect(() => {
+    // Keep Undo/Redo enabled while typing so menu accelerators still reach
+    // text fields even when project history is empty.
+    void window.composer.app
+      .setHistoryState({
+        canUndo: canUndo || textEntryFocused,
+        canRedo: canRedo || textEntryFocused,
+      })
+      .catch(console.error);
+  }, [canRedo, canUndo, textEntryFocused]);
+
+  useEffect(() => {
     if (!isDirty) return;
     const timeout = window.setTimeout(() => {
       void window.composer.projects
@@ -157,6 +220,21 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
         if (command === "open") void openProject();
         if (command === "save") void saveProject();
         if (command === "saveAs") void saveProjectAs();
+        if (command === "undo" || command === "redo") {
+          const target = resolveEditorMenuHistoryTarget({
+            action: command,
+            textEntryFocused: textEntryFocusedRef.current,
+            canUndo: storeRef.current.past.length > 0,
+            canRedo: storeRef.current.future.length > 0,
+          });
+          if (target === "text") {
+            document.execCommand(command);
+            return;
+          }
+          if (target === "app") {
+            dispatch({ type: command === "undo" ? "UNDO" : "REDO" });
+          }
+        }
       }),
     [newProject, openProject, saveProject, saveProjectAs],
   );
@@ -198,15 +276,25 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       project: resolveProject(store),
       dispatch,
       projectGeneration,
-      canUndo: store.past.length > 0,
-      canRedo: store.future.length > 0,
+      canUndo,
+      canRedo,
       isDirty,
       newProject,
       openProject,
       saveProject,
       saveProjectAs,
     }),
-    [isDirty, newProject, openProject, projectGeneration, saveProject, saveProjectAs, store],
+    [
+      canRedo,
+      canUndo,
+      isDirty,
+      newProject,
+      openProject,
+      projectGeneration,
+      saveProject,
+      saveProjectAs,
+      store,
+    ],
   );
 
   return (

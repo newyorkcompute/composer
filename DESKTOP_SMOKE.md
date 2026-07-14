@@ -19,7 +19,8 @@ Run this checklist against both `npm run dev` and the packaged macOS application
 - [ ] Piano-roll selected notes can have velocity changed from the header control.
 - [ ] Piano-roll selected notes quantize to the active snap mode, and quantize is disabled when snap is off.
 - [ ] Undo and redo restore piano-roll velocity and quantize edits.
-- [ ] Undo and redo work from buttons and keyboard shortcuts.
+- [ ] Undo and redo work from buttons, keyboard shortcuts, and the native Edit menu.
+- [ ] Native Edit menu Undo/Redo enablement tracks history availability (and stays available while typing in text fields).
 - [ ] MIDI and audio tracks can be added, renamed, muted, soloed, and removed.
 - [ ] Composer previews can be generated, switched, applied, rejected, and regenerated.
 

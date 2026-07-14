@@ -69,6 +69,25 @@ export function shouldHandleEditorHistoryKey(input: {
   return action;
 }
 
+export type EditorMenuHistoryTarget = "app" | "text" | null;
+
+/**
+ * Decide where a native Edit-menu undo/redo action should apply.
+ * Uses a tracked text-entry focus flag because opening the menu bar
+ * blurs the webContents, so `document.activeElement` is unreliable.
+ */
+export function resolveEditorMenuHistoryTarget(input: {
+  action: EditorHistoryAction;
+  textEntryFocused: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+}): EditorMenuHistoryTarget {
+  if (input.textEntryFocused) return "text";
+  if (input.action === "undo" && !input.canUndo) return null;
+  if (input.action === "redo" && !input.canRedo) return null;
+  return "app";
+}
+
 export function shouldHandleNoteDeleteKey(input: {
   key: string;
   metaKey: boolean;
