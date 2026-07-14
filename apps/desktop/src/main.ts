@@ -114,8 +114,10 @@ function syncEditHistoryMenuState(): void {
   const menu = Menu.getApplicationMenu();
   const undoItem = menu?.getMenuItemById("edit-undo");
   const redoItem = menu?.getMenuItemById("edit-redo");
+  const redoAltItem = menu?.getMenuItemById("edit-redo-alt");
   if (undoItem) undoItem.enabled = menuCanUndo;
   if (redoItem) redoItem.enabled = menuCanRedo;
+  if (redoAltItem) redoAltItem.enabled = menuCanRedo;
 }
 
 function parseEditHistoryState(input: unknown): EditHistoryState {
@@ -234,11 +236,23 @@ async function rebuildApplicationMenu(): Promise<void> {
           enabled: menuCanRedo,
           click: () => sendMenuCommand("redo"),
         },
-        { type: "separator" },
-        { role: "cut" },
-        { role: "copy" },
-        { role: "paste" },
-        { role: "selectAll" },
+        ...(process.platform === "win32"
+          ? [
+              {
+                id: "edit-redo-alt",
+                label: "Redo",
+                accelerator: "Ctrl+Shift+Z" as const,
+                enabled: menuCanRedo,
+                visible: false,
+                click: () => sendMenuCommand("redo"),
+              },
+            ]
+          : []),
+        { type: "separator" as const },
+        { role: "cut" as const },
+        { role: "copy" as const },
+        { role: "paste" as const },
+        { role: "selectAll" as const },
       ],
     },
     {
