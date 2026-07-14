@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Play,
   Square,
@@ -23,7 +23,7 @@ import {
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
-import { usePlaybackBeat } from "@/hooks/usePlaybackBeat";
+import { transportBeatDigits } from "@/lib/editor/transport-readout";
 import {
   BounceCancelledError,
   bounceProjectStemsToWav,
@@ -33,7 +33,7 @@ import {
 import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { exportProjectMidi } from "@/lib/midi/io";
-import { barsToBeats, beatsToBars } from "@/lib/project";
+import { barsToBeats } from "@/lib/project";
 import { assertExportStemBatch, assertExportWavSize } from "../../../shared/import-limits";
 
 interface TransportBarProps {
@@ -50,16 +50,33 @@ function TransportBeatReadout({
   timeSignature: { beatsPerBar: number; beatUnit: number };
   onTempoClick: () => void;
 }) {
-  const currentBeat = usePlaybackBeat();
-  const currentBar = Math.floor(beatsToBars(currentBeat, timeSignature));
-  const { beatsPerBar } = timeSignature;
+  const barRef = useRef<HTMLSpanElement>(null);
+  const beatRef = useRef<HTMLSpanElement>(null);
+  const lastDigitsRef = useRef<{ bar: string; beat: string } | null>(null);
+  const initialDigits = transportBeatDigits(playbackEngine.getCurrentBeat(), timeSignature);
+
+  useLayoutEffect(() => {
+    const paintBeat = (projectBeat: number) => {
+      const digits = transportBeatDigits(projectBeat, timeSignature);
+      const last = lastDigitsRef.current;
+      if (last?.bar === digits.bar && last?.beat === digits.beat) return;
+      lastDigitsRef.current = digits;
+      if (barRef.current) barRef.current.textContent = digits.bar;
+      if (beatRef.current) beatRef.current.textContent = digits.beat;
+    };
+
+    paintBeat(playbackEngine.getCurrentBeat());
+    return playbackEngine.subscribe((snapshot) => {
+      paintBeat(snapshot.currentBeat);
+    });
+  }, [timeSignature]);
 
   return (
     <div className="editor-transport-readout" aria-live="polite">
       <span className="font-mono text-sm tabular-nums whitespace-nowrap">
-        {String(currentBar + 1).padStart(2, "0")}
+        <span ref={barRef}>{initialDigits.bar}</span>
         <span className="text-muted-foreground">
-          :{String(Math.floor((currentBeat % beatsPerBar) + 1)).padStart(2, "0")}
+          :<span ref={beatRef}>{initialDigits.beat}</span>
         </span>
         <span className="editor-transport-readout-sep" aria-hidden>
           ·

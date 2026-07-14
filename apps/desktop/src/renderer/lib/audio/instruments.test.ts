@@ -6,6 +6,7 @@ import {
   INSTRUMENTS,
   INSTRUMENTS_BY_ID,
   isInstrumentId,
+  POLY_SYNTH_MAX_POLYPHONY,
 } from "./instruments";
 
 describe("instruments catalog", () => {
@@ -28,6 +29,11 @@ describe("instruments catalog", () => {
   it("returns instrument definitions by id", () => {
     expect(getInstrument("sub-bass").category).toBe("bass");
     expect(getInstrument("drum-kit").isDrumKit).toBe(true);
+  });
+
+  it("keeps PolySynth max polyphony in a sane range", () => {
+    expect(POLY_SYNTH_MAX_POLYPHONY).toBeGreaterThanOrEqual(8);
+    expect(POLY_SYNTH_MAX_POLYPHONY).toBeLessThanOrEqual(64);
   });
 });
 

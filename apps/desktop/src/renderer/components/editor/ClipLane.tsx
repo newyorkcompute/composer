@@ -12,7 +12,7 @@ import {
 import { useArrangementScrollViewport } from "@/hooks/useArrangementScrollViewport";
 import { useArrangementSession, useSetSelectionBarRange } from "@/hooks/useArrangementSession";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
-import { usePlaybackBeat } from "@/hooks/usePlaybackBeat";
+import { useImperativePlayhead } from "@/hooks/useImperativePlayhead";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import {
   buildClipGroupMovePatches,
@@ -253,15 +253,10 @@ function normalizeMarqueeRect(
 }
 
 function ClipLanePlayhead({ pixelsPerBeat }: { pixelsPerBeat: number }) {
-  const currentBeat = usePlaybackBeat();
+  const playheadRef = useRef<HTMLDivElement>(null);
+  useImperativePlayhead(playheadRef, { pixelsPerBeat });
 
-  return (
-    <div
-      className="editor-playhead"
-      style={{ transform: `translate3d(${beatToPx(currentBeat, pixelsPerBeat)}px, 0, 0)` }}
-      aria-hidden
-    />
-  );
+  return <div ref={playheadRef} className="editor-playhead" aria-hidden />;
 }
 
 const ClipBlock = memo(function ClipBlock({

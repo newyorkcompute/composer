@@ -8,7 +8,12 @@ import {
   type BounceMidiEvent,
   type BounceSchedule,
 } from "./bounce-schedule";
-import { getInstrument, polySynthOptionsForInstrument, type InstrumentId } from "./instruments";
+import {
+  getInstrument,
+  POLY_SYNTH_MAX_POLYPHONY,
+  polySynthOptionsForInstrument,
+  type InstrumentId,
+} from "./instruments";
 import type { Project } from "@/lib/project";
 
 export class BounceCancelledError extends Error {
@@ -203,10 +208,11 @@ function scheduleMidiEvents(
     const key = `${trackId}-${instrumentId}`;
     let synth = polySynths.get(key);
     if (!synth) {
-      synth = new Tone.PolySynth(
-        Tone.Synth,
-        polySynthOptionsForInstrument(instrumentId),
-      ).connect(channel);
+      synth = new Tone.PolySynth({
+        voice: Tone.Synth,
+        maxPolyphony: POLY_SYNTH_MAX_POLYPHONY,
+        options: polySynthOptionsForInstrument(instrumentId) ?? {},
+      }).connect(channel);
       polySynths.set(key, synth);
     }
     return synth;

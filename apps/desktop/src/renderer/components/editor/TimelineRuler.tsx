@@ -26,7 +26,7 @@ import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
-import { usePlaybackBeat } from "@/hooks/usePlaybackBeat";
+import { useImperativePlayhead } from "@/hooks/useImperativePlayhead";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { barsToBeats } from "@/lib/project";
 
@@ -48,21 +48,20 @@ function TimelineRulerPlayhead({
   pixelsPerBeat: number;
   beatsPerBar: number;
 }) {
-  const currentBeat = usePlaybackBeat();
-
-  useEffect(() => {
-    const el = rulerRef.current;
-    if (!el) return;
-    el.setAttribute("aria-valuenow", String(currentBeat));
-    el.setAttribute("aria-valuetext", formatSeekAriaValue(currentBeat, beatsPerBar));
-  }, [beatsPerBar, currentBeat, rulerRef]);
+  const playheadRef = useRef<HTMLDivElement>(null);
+  const onBeat = useCallback(
+    (projectBeat: number) => {
+      const el = rulerRef.current;
+      if (!el) return;
+      el.setAttribute("aria-valuenow", String(projectBeat));
+      el.setAttribute("aria-valuetext", formatSeekAriaValue(projectBeat, beatsPerBar));
+    },
+    [beatsPerBar, rulerRef],
+  );
+  useImperativePlayhead(playheadRef, { pixelsPerBeat, onBeat });
 
   return (
-    <div
-      className="editor-playhead editor-playhead-ruler"
-      style={{ transform: `translate3d(${beatToPx(currentBeat, pixelsPerBeat)}px, 0, 0)` }}
-      aria-hidden
-    >
+    <div ref={playheadRef} className="editor-playhead editor-playhead-ruler" aria-hidden>
       <div className="editor-playhead-handle" />
     </div>
   );

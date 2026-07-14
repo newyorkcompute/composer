@@ -21,6 +21,7 @@ import {
 import { meterAnimationRunner } from "./meter-animation-runner";
 import {
   getInstrument,
+  POLY_SYNTH_MAX_POLYPHONY,
   polySynthOptionsForInstrument,
   resolveTrackInstrumentId,
   type InstrumentId,
@@ -333,10 +334,11 @@ class PlaybackEngine {
     const key = `${trackId}-${instrumentId}`;
     if (this.polySynths.has(key)) return this.polySynths.get(key)!;
 
-    const synth = new Tone.PolySynth(
-      Tone.Synth,
-      polySynthOptionsForInstrument(instrumentId),
-    ).connect(channel);
+    const synth = new Tone.PolySynth({
+      voice: Tone.Synth,
+      maxPolyphony: POLY_SYNTH_MAX_POLYPHONY,
+      options: polySynthOptionsForInstrument(instrumentId) ?? {},
+    }).connect(channel);
     this.polySynths.set(key, synth);
     return synth;
   }

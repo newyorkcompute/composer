@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/tooltip";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { ZoomGroup } from "./ZoomGroup";
-import { usePlaybackBeat } from "@/hooks/usePlaybackBeat";
+import { useImperativePlayhead } from "@/hooks/useImperativePlayhead";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { usePianoRollZoom } from "@/hooks/usePianoRollZoom";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
@@ -157,19 +157,18 @@ function PianoRollPlayhead({
   clipDurationBeats: number;
   pixelsPerBeat: number;
 }) {
-  const currentBeat = usePlaybackBeat();
-  const localPlayheadBeat = projectBeatToClipBeat(
-    currentBeat,
-    clipStartBeat,
-    clipDurationBeats,
+  const playheadRef = useRef<HTMLDivElement>(null);
+  const mapBeat = useCallback(
+    (projectBeat: number) =>
+      projectBeatToClipBeat(projectBeat, clipStartBeat, clipDurationBeats),
+    [clipDurationBeats, clipStartBeat],
   );
-
-  if (localPlayheadBeat === null) return null;
+  useImperativePlayhead(playheadRef, { pixelsPerBeat, mapBeat });
 
   return (
     <div
+      ref={playheadRef}
       className="editor-playhead editor-playhead-piano"
-      style={{ transform: `translate3d(${beatToPx(localPlayheadBeat, pixelsPerBeat)}px, 0, 0)` }}
       aria-hidden
     />
   );

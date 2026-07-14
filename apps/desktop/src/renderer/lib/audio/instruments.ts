@@ -203,6 +203,9 @@ export function resolveTrackInstrumentId(track: {
   return defaultInstrumentIdForTrackName(track.name);
 }
 
+/** Tighter than Tone's default 32 to limit CPU and voice stealing on dense MIDI. */
+export const POLY_SYNTH_MAX_POLYPHONY = 24;
+
 export function polySynthOptionsForInstrument(
   id: InstrumentId,
 ): InstrumentDefinition["polySynthOptions"] {
