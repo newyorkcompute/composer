@@ -9,10 +9,10 @@ Images used by the GitHub README and social preview.
 
 ## Adding product screenshots later
 
-Drop captures here, then link them from the README Features section:
+Put captures here, then link them from the README Features section:
 
-- `arrangement.png` — multitrack timeline
-- `piano-roll.png` — note editor
-- `composer-panel.png` — AI / generate panel
+- `arrangement.png`: multitrack timeline
+- `piano-roll.png`: note editor
+- `composer-panel.png`: AI / generate panel
 
-Prefer dark UI, cropped to the app window, ~1600px wide PNG or WebP.
+Prefer dark UI, cropped to the app window, about 1600px wide PNG or WebP.

@@ -1,10 +1,10 @@
 # Contributing to Composer
 
-Thanks for helping improve Composer. This guide covers the fastest path from clone to useful contribution.
+Thanks for helping improve Composer. This guide is the shortest path from clone to a useful contribution.
 
 ## Development setup
 
-**Prerequisites:** Node.js 20.19+ and npm.
+Prerequisites: Node.js 20.19+ and npm.
 
 ```bash
 npm install
@@ -20,7 +20,7 @@ npm test
 npm run smoke
 ```
 
-The desktop app lives in `apps/desktop`. Manual and packaged-app checks are documented in [`DESKTOP_SMOKE.md`](DESKTOP_SMOKE.md).
+The desktop app lives in `apps/desktop`. Manual and packaged-app checks are in [`DESKTOP_SMOKE.md`](DESKTOP_SMOKE.md).
 
 ### Optional AI planner
 
@@ -28,9 +28,9 @@ Copy `.env.example` to `.env` and set `OPENAI_API_KEY` if you need the OpenAI in
 
 ## How to contribute
 
-1. **Bugs** — open an issue with steps to reproduce, expected vs actual behavior, and OS / Node versions.
-2. **Features** — open an issue first for larger ideas so we can align on scope.
-3. **Pull requests** — keep changes focused; prefer Conventional Commits (`feat:`, `fix:`, `docs:`, …).
+1. Bugs: open an issue with steps to reproduce, expected vs actual behavior, and OS / Node versions.
+2. Features: for larger ideas, open an issue first so we can agree on scope.
+3. Pull requests: keep changes focused. Prefer Conventional Commits (`feat:`, `fix:`, `docs:`, and so on).
 
 ### Pull request checklist
 
@@ -53,4 +53,4 @@ By participating, you agree to uphold our [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Questions
 
-Open a GitHub issue if something in setup or contribution process is unclear.
+Open a GitHub issue if setup or the contribution process is unclear.
