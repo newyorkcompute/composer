@@ -691,6 +691,32 @@ describe("clip-edit", () => {
     });
   });
 
+  it("truncates notes that straddle the new content end", () => {
+    const withCrossingNote: MidiClip = {
+      ...midiClip,
+      notes: [
+        { id: "n1", pitch: 60, startBeat: 8, durationBeats: 1, velocity: 90 },
+        { id: "n-cross", pitch: 67, startBeat: 9.5, durationBeats: 2, velocity: 85 },
+      ],
+    };
+    const shortened = resizeMidiClipContent(withCrossingNote, 2, 48);
+
+    expect(shortened.durationBeats).toBe(2);
+    expect(shortened.notes).toEqual([
+      expect.objectContaining({ id: "n1", startBeat: 8, durationBeats: 1 }),
+      expect.objectContaining({ id: "n-cross", startBeat: 9.5, durationBeats: 0.5 }),
+    ]);
+  });
+
+  it("expands a non-looped clip without changing notes", () => {
+    const expanded = resizeMidiClipContent(midiClip, 8, 48);
+
+    expect(expanded.durationBeats).toBe(8);
+    expect(expanded.loopOffsetBeats).toBeUndefined();
+    expect(expanded.loopLengthBeats).toBeUndefined();
+    expect(expanded.notes).toEqual(midiClip.notes);
+  });
+
   it("expands MIDI content without looping and clears loop state", () => {
     const looped = resizeMidiClipLoop(midiClip, 12, 48);
     const expanded = resizeMidiClipContent(looped, 6, 48);
@@ -700,6 +726,17 @@ describe("clip-edit", () => {
       loopLengthBeats: undefined,
     });
     expect(expanded.notes).toHaveLength(2);
+  });
+
+  it("clamps content resize to snap grid and min/max duration", () => {
+    expect(resizeMidiClipContent(midiClip, 2.12, 48).durationBeats).toBe(2);
+    expect(resizeMidiClipContent(midiClip, 2.13, 48).durationBeats).toBe(2.25);
+    // Default sixteenth snap also floors the minimum duration
+    expect(resizeMidiClipContent(midiClip, 0.01, 48).durationBeats).toBe(0.25);
+    // Snap off: still reject near-zero durations
+    expect(resizeMidiClipContent(midiClip, 0.0001, 48, null).durationBeats).toBe(0.001);
+    // Cannot expand past the project end
+    expect(resizeMidiClipContent(midiClip, 100, 12).durationBeats).toBe(4);
   });
 
   it("creates compressed mini-note rectangles for repeated MIDI content", () => {
