@@ -705,6 +705,37 @@ class PlaybackEngine {
     this.scheduledIds.push(id);
   }
 
+  /**
+   * Schedule cycle wrap or project-end stop at segment start.
+   * Must not wait for rolling lookahead refills — slow audio preload can
+   * miss the absolute transport time if wrap is deferred to the horizon window.
+   */
+  private scheduleSegmentBoundary(project: Project, playGeneration: number): void {
+    const secondsPerBeat = 60 / project.tempo;
+    const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
+    const segmentDurationBeats = contentHorizonBeat - this.startBeat;
+    if (segmentDurationBeats <= 0) return;
+
+    const duration = segmentDurationBeats * secondsPerBeat;
+    const transport = Tone.getTransport();
+
+    if (this.cycleEnabled && this.cycleRange) {
+      const wrapId = transport.schedule(() => {
+        if (
+          !this.playRequests.isCurrent(playGeneration) ||
+          this.state !== "playing"
+        ) {
+          return;
+        }
+        void this.wrapCycle(playGeneration);
+      }, duration);
+      this.scheduledIds.push(wrapId);
+    } else {
+      const stopId = transport.schedule(() => this.stop(), duration);
+      this.scheduledIds.push(stopId);
+    }
+  }
+
   private schedulePlaybackWindow(
     project: Project,
     playGeneration: number,
@@ -761,25 +792,6 @@ class PlaybackEngine {
     }
 
     if (scheduleUntilBeat >= contentHorizonBeat - SCHEDULE_BOUNDARY_EPSILON) {
-      const segmentDurationBeats = contentHorizonBeat - this.startBeat;
-      if (segmentDurationBeats <= 0) return;
-
-      const duration = segmentDurationBeats * secondsPerBeat;
-      if (this.cycleEnabled && this.cycleRange) {
-        const wrapId = transport.schedule(() => {
-          if (
-            !this.playRequests.isCurrent(playGeneration) ||
-            this.state !== "playing"
-          ) {
-            return;
-          }
-          void this.wrapCycle(playGeneration);
-        }, duration);
-        this.scheduledIds.push(wrapId);
-      } else {
-        const stopId = transport.schedule(() => this.stop(), duration);
-        this.scheduledIds.push(stopId);
-      }
       return;
     }
 
@@ -849,6 +861,7 @@ class PlaybackEngine {
 
   private schedulePlaybackSegment(project: Project, playGeneration: number): void {
     const segmentGeneration = this.segmentState.beginSegment();
+    this.scheduleSegmentBoundary(project, playGeneration);
     this.schedulePlaybackWindow(
       project,
       playGeneration,
@@ -957,7 +970,7 @@ class PlaybackEngine {
     if (!this.project || !this.cycleEnabled || !this.cycleRange) return;
     if (!this.playRequests.isCurrent(playGeneration) || this.state !== "playing") return;
 
-    this.restartActiveTransportSegment(this.cycleRange.startBeat, playGeneration);
+    await this.restartActiveTransportSegment(this.cycleRange.startBeat, playGeneration);
   }
 
   private async loadPlayer(clip: AudioClip): Promise<Tone.Player | null> {

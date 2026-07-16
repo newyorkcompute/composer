@@ -12,6 +12,7 @@ import {
   resizeCycleRangeEnd,
   resizeCycleRangeStart,
   snapBeatForMode,
+  snapCycleRange,
 } from "./cycle-range-edit";
 
 const context = {
@@ -133,6 +134,35 @@ describe("cycle-range-edit", () => {
     expect(resizeCycleRangeStart(range, 9.37, offContext)).toEqual({
       startBeat: 9.37,
       endBeat: 24,
+    });
+  });
+
+  it("snaps off-grid cycle range edges to the active grid", () => {
+    expect(
+      snapCycleRange({ startBeat: 8.37, endBeat: 24.62 }, context),
+    ).toEqual({
+      startBeat: 8.25,
+      endBeat: 24.5,
+    });
+  });
+
+  it("leaves snapCycleRange values alone when snap is off", () => {
+    const offContext = { ...context, snapMode: "off" as const };
+
+    expect(
+      snapCycleRange({ startBeat: 8.12, endBeat: 24.37 }, offContext),
+    ).toEqual({
+      startBeat: 8.12,
+      endBeat: 24.37,
+    });
+  });
+
+  it("clamps snapCycleRange through clampCycleRange when needed", () => {
+    expect(
+      snapCycleRange({ startBeat: 62.37, endBeat: 70 }, context),
+    ).toEqual({
+      startBeat: 62.25,
+      endBeat: 64,
     });
   });
 

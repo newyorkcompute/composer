@@ -194,6 +194,19 @@ export function reconcileCycleRangeForProjectChange(
   };
 }
 
+export function snapCycleRange(
+  range: CycleBeatRange,
+  context: CycleRangeContext,
+): CycleBeatRange {
+  return clampCycleRange(
+    {
+      startBeat: snapBeatForMode(range.startBeat, context.snapMode, context.beatsPerBar),
+      endBeat: snapBeatForMode(range.endBeat, context.snapMode, context.beatsPerBar),
+    },
+    context,
+  );
+}
+
 export function clampCycleRange(
   range: CycleBeatRange,
   context: CycleRangeContext,

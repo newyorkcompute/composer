@@ -572,7 +572,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-cycle-body {
   position: absolute;
-  inset: 3px 9px;
+  inset: 3px 0;
   margin: 0;
   padding: 0;
   border: 1px solid color-mix(in srgb, var(--primary) 48%, transparent);
@@ -616,11 +616,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-cycle-handle.is-start::after {
-  left: 2px;
+  left: 0;
 }
 
 .editor-cycle-handle.is-end::after {
-  right: 2px;
+  right: 0;
 }
 
 .editor-cycle-handle:hover::after,
