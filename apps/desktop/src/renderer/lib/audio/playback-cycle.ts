@@ -43,6 +43,16 @@ export function resolvePlaybackStartBeat(
   return cycleRange.startBeat;
 }
 
+/** Play/Space transport start beat — always loop start when cycle is on. */
+export function resolveTransportPlayStartBeat(
+  playheadBeat: Beat,
+  cycleEnabled: boolean,
+  cycleRange: CycleBeatRange | null,
+): Beat {
+  if (cycleEnabled && cycleRange) return cycleRange.startBeat;
+  return playheadBeat;
+}
+
 export function activeCycleBoundary(
   beat: Beat,
   cycleRange: CycleBeatRange,

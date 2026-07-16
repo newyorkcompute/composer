@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import { resolveTransportPlayStartBeat } from "@/lib/audio/playback-cycle";
 import {
   playbackEngine,
   type PlaybackState,
@@ -43,8 +44,13 @@ export function usePlayback() {
   }, [contentFingerprint, state]);
 
   const play = useCallback(() => {
-    void playbackEngine.play(project, playbackEngine.getCurrentBeat());
-  }, [project]);
+    const fromBeat = resolveTransportPlayStartBeat(
+      playbackEngine.getCurrentBeat(),
+      cycleEnabled,
+      cycleRange,
+    );
+    void playbackEngine.play(project, fromBeat);
+  }, [project, cycleEnabled, cycleRange]);
 
   const stop = useCallback(() => {
     playbackEngine.stop();

@@ -11,12 +11,26 @@ import {
   playbackScheduleHorizonBeat,
   remainingDurationBeforeCycleEnd,
   resolvePlaybackStartBeat,
+  resolveTransportPlayStartBeat,
   wrapBeatAtCycleEnd,
 } from "./playback-cycle";
 
 const cycle = { startBeat: 16, endBeat: 32 };
 
 describe("playback-cycle", () => {
+  describe("resolveTransportPlayStartBeat", () => {
+    it("starts at the cycle start when cycle is enabled", () => {
+      expect(resolveTransportPlayStartBeat(20, true, cycle)).toBe(16);
+      expect(resolveTransportPlayStartBeat(0, true, cycle)).toBe(16);
+      expect(resolveTransportPlayStartBeat(32, true, cycle)).toBe(16);
+    });
+
+    it("keeps the playhead when cycle is disabled", () => {
+      expect(resolveTransportPlayStartBeat(20, false, cycle)).toBe(20);
+      expect(resolveTransportPlayStartBeat(40, false, null)).toBe(40);
+    });
+  });
+
   describe("resolvePlaybackStartBeat", () => {
     it("keeps the requested beat when cycle is disabled", () => {
       expect(resolvePlaybackStartBeat(10, false, cycle)).toBe(10);

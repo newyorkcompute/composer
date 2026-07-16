@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { isBounceActive } from "@/lib/audio/bounce-lock";
+import { resolveTransportPlayStartBeat } from "@/lib/audio/playback-cycle";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import {
   domElementToSpaceTransportNode,
@@ -37,11 +38,16 @@ export function useSpaceTransportShortcut(): void {
       if (playbackEngine.isPlaying()) {
         playbackEngine.stop();
       } else {
-        void playbackEngine.play(project, playbackEngine.getCurrentBeat());
+        const fromBeat = resolveTransportPlayStartBeat(
+          playbackEngine.getCurrentBeat(),
+          cycleEnabled,
+          cycleRange,
+        );
+        void playbackEngine.play(project, fromBeat);
       }
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [project]);
+  }, [project, cycleEnabled, cycleRange]);
 }

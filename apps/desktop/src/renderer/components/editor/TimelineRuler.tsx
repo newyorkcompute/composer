@@ -18,6 +18,7 @@ import {
   moveCycleRange,
   resizeCycleRangeEnd,
   resizeCycleRangeStart,
+  snapCycleRange,
   snapBeatsForMode,
   type CycleBeatRange,
   type CycleRangeContext,
@@ -168,13 +169,14 @@ export function TimelineRuler() {
       setCycleDrag(null);
       setCyclePreview(null);
       if (!preview) return;
+      const snapped = snapCycleRange(preview, rangeContext);
       if (
-        preview.startBeat === cycleDrag.startRange.startBeat &&
-        preview.endBeat === cycleDrag.startRange.endBeat
+        snapped.startBeat === cycleDrag.startRange.startBeat &&
+        snapped.endBeat === cycleDrag.startRange.endBeat
       ) {
         return;
       }
-      setCycleRange(preview);
+      setCycleRange(snapped);
     };
 
     const cancelDrag = (event: PointerEvent) => {
@@ -191,7 +193,7 @@ export function TimelineRuler() {
       window.removeEventListener("pointerup", commitDrag);
       window.removeEventListener("pointercancel", cancelDrag);
     };
-  }, [applyCycleDrag, cycleDrag, setCycleRange]);
+  }, [applyCycleDrag, cycleDrag, rangeContext, setCycleRange]);
 
   const beginCycleDrag = useCallback(
     (event: React.PointerEvent<HTMLElement>, mode: CycleDragMode) => {
