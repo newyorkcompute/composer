@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ['v*']
 
 jobs:
   verify:
@@ -21,7 +22,10 @@ jobs:
       - run: npm run build
 
   package-macos:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Smoke-test packaging on main; upload artifacts only for version tags.
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
     runs-on: macos-latest
     needs: verify
     steps:
@@ -33,7 +37,9 @@ jobs:
       - run: npm ci
       - run: npm run package:mac
       - run: node apps/desktop/scripts/smoke-packaged.mjs
-      - uses: actions/upload-artifact@v4
+      - if: startsWith(github.ref, 'refs/tags/v')
+        uses: actions/upload-artifact@v4
         with:
           name: composer-macos-unsigned
           path: apps/desktop/out/make/**
+          retention-days: 7
