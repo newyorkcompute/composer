@@ -10,6 +10,7 @@ import {
   resolveNextTrackIndex,
   shouldHandleArrangementTrackKey,
 } from "@/lib/editor/track-keyboard-shortcut";
+import { selectionAfterClearingTrackSelection } from "@/lib/editor/track-selection-outside-click";
 import { useProjectStore } from "./useProjectStore";
 
 interface UseTrackKeyboardShortcutsOptions {
@@ -39,6 +40,20 @@ export function useTrackKeyboardShortcuts(
         activeEditingSurface: getActiveEditingSurface(),
       });
       if (!action) return;
+
+      if (action === "clear-selection") {
+        const nextSelection = selectionAfterClearingTrackSelection(
+          project.selection,
+        );
+        if (!nextSelection) return;
+
+        event.preventDefault();
+        dispatch({
+          type: "SET_SELECTION",
+          selection: nextSelection,
+        });
+        return;
+      }
 
       if (action === "toggle-mute" || action === "toggle-solo") {
         const selectedTrack = project.tracks.find((track) =>

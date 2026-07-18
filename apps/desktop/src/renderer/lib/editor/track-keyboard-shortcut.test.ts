@@ -53,6 +53,12 @@ describe("resolveArrangementTrackAction", () => {
     );
   });
 
+  it("maps Escape to clear selection", () => {
+    expect(resolveArrangementTrackAction({ key: "Escape" })).toBe(
+      "clear-selection",
+    );
+  });
+
   it("returns null for unrelated keys", () => {
     expect(resolveArrangementTrackAction({ key: "a" })).toBeNull();
     expect(resolveArrangementTrackAction({ key: "Enter" })).toBeNull();
@@ -82,6 +88,12 @@ describe("shouldHandleArrangementTrackKey", () => {
     expect(
       shouldHandleArrangementTrackKey(trackKeyInput({ key: "ArrowDown" })),
     ).toBe("select-next");
+  });
+
+  it("handles Escape to clear selection in arrangement", () => {
+    expect(
+      shouldHandleArrangementTrackKey(trackKeyInput({ key: "Escape" })),
+    ).toBe("clear-selection");
   });
 
   it("ignores repeated keydowns for mute and solo", () => {
@@ -120,6 +132,11 @@ describe("shouldHandleArrangementTrackKey", () => {
       expect(
         shouldHandleArrangementTrackKey(
           trackKeyInput({ key: "ArrowDown", [modifier]: true }),
+        ),
+      ).toBeNull();
+      expect(
+        shouldHandleArrangementTrackKey(
+          trackKeyInput({ key: "Escape", [modifier]: true }),
         ),
       ).toBeNull();
     }

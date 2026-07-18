@@ -8,7 +8,8 @@ export type ArrangementTrackAction =
   | "toggle-mute"
   | "toggle-solo"
   | "select-previous"
-  | "select-next";
+  | "select-next"
+  | "clear-selection";
 
 export type TrackNavigationDirection = "previous" | "next";
 
@@ -20,6 +21,7 @@ export function resolveArrangementTrackAction(input: {
   if (key === "s") return "toggle-solo";
   if (input.key === "ArrowUp") return "select-previous";
   if (input.key === "ArrowDown") return "select-next";
+  if (input.key === "Escape") return "clear-selection";
   return null;
 }
 
