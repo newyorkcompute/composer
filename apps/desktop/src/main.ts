@@ -8,13 +8,18 @@ import {
   Menu,
   nativeImage,
   protocol,
+  safeStorage,
   type IpcMainInvokeEvent,
 } from "electron";
 import started from "electron-squirrel-startup";
 
 import { appMetadata } from "./app-metadata";
+import { ElevenLabsCredentialStore } from "./main/elevenlabs-credential-store";
+import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
+import { generateMusic } from "./main/music-service";
 import { handlePlannerPlan } from "./main/planner-handler";
 import { ProjectService } from "./main/project-service";
+import { musicGenerationRequestSchema } from "./shared/music-generation-schema";
 import { projectSchema } from "./shared/project-file";
 import {
   assertExportStemBatch,
@@ -144,6 +149,12 @@ async function rebuildApplicationMenu(): Promise<void> {
             submenu: [
               { role: "about" as const },
               { type: "separator" as const },
+              {
+                label: "Settings…",
+                accelerator: "CmdOrCtrl+,",
+                click: () => sendMenuCommand("settings"),
+              },
+              { type: "separator" as const },
               { role: "hide" as const },
               { role: "hideOthers" as const },
               { role: "unhide" as const },
@@ -212,6 +223,12 @@ async function rebuildApplicationMenu(): Promise<void> {
         ...(process.platform === "darwin"
           ? []
           : [
+              { type: "separator" as const },
+              {
+                label: "Settings…",
+                accelerator: "CmdOrCtrl+," as const,
+                click: () => sendMenuCommand("settings"),
+              },
               { type: "separator" as const },
               { role: "quit" as const },
             ]),
@@ -282,10 +299,47 @@ async function dialogError(title: string, detail: string): Promise<void> {
   });
 }
 
-function registerIpcHandlers(service: ProjectService): void {
+function registerIpcHandlers(
+  service: ProjectService,
+  settings: ElevenLabsSettingsService,
+): void {
   ipcMain.handle(IPC_CHANNELS.plannerPlan, async (event, input: unknown) => {
     trustedWindow(event);
     return handlePlannerPlan(input, { isPackaged: app.isPackaged });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.musicGenerate, async (event, input: unknown) => {
+    trustedWindow(event);
+    const request = musicGenerationRequestSchema.parse(input);
+    const apiKey = await settings.resolveApiKey();
+    const audio = await generateMusic(request, {
+      env: { ELEVENLABS_API_KEY: apiKey },
+    });
+    return service.importAudioFromBytes(
+      `eleven-music-${Date.now()}.mp3`,
+      audio,
+      request.projectGeneration,
+    );
+  });
+
+  ipcMain.handle(IPC_CHANNELS.settingsGetElevenLabs, (event) => {
+    trustedWindow(event);
+    return settings.getStatus();
+  });
+  ipcMain.handle(
+    IPC_CHANNELS.settingsSetElevenLabs,
+    (event, apiKey: unknown) => {
+      trustedWindow(event);
+      return settings.setApiKey(apiKey);
+    },
+  );
+  ipcMain.handle(IPC_CHANNELS.settingsRemoveElevenLabs, (event) => {
+    trustedWindow(event);
+    return settings.removeApiKey();
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsTestElevenLabs, (event) => {
+    trustedWindow(event);
+    return settings.testConnection();
   });
 
   ipcMain.handle(IPC_CHANNELS.projectOpen, async (event) => {
@@ -508,6 +562,10 @@ const createWindow = () => {
          typeof window.composer?.files?.importAudio === "function" &&
          typeof window.composer?.files?.importAudioData === "function" &&
          typeof window.composer?.files?.deleteStagedAsset === "function" &&
+         typeof window.composer?.settings?.getElevenLabs === "function" &&
+         typeof window.composer?.settings?.setElevenLabs === "function" &&
+         typeof window.composer?.settings?.removeElevenLabs === "function" &&
+         typeof window.composer?.settings?.testElevenLabs === "function" &&
          !("ipcRenderer" in window.composer)`,
       )
       .then((secureBoundary: unknown) => {
@@ -550,11 +608,16 @@ app.whenReady().then(async () => {
   loadDevelopmentEnvironment();
   setDevelopmentDockIcon();
   projectService = new ProjectService(app.getPath("userData"));
+  const credentialStore = new ElevenLabsCredentialStore(
+    app.getPath("userData"),
+    safeStorage,
+  );
+  const settingsService = new ElevenLabsSettingsService(credentialStore);
   await projectService.initialize();
   protocol.handle("composer-asset", (request) =>
     projectService!.getAssetResponse(request.url),
   );
-  registerIpcHandlers(projectService);
+  registerIpcHandlers(projectService, settingsService);
   createWindow();
   await rebuildApplicationMenu();
 

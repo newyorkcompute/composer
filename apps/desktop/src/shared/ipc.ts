@@ -2,10 +2,20 @@ import type {
   ComposerPlan,
   ComposerRequest,
 } from "./composer-planner-schema";
+import type { MusicGenerationRequest } from "./music-generation-schema";
+import type {
+  ElevenLabsConnectionTestResult,
+  ElevenLabsSettingsStatus,
+} from "./elevenlabs-settings";
 import type { Project } from "../renderer/lib/project";
 
 export const IPC_CHANNELS = {
   plannerPlan: "planner:plan",
+  musicGenerate: "music:generate",
+  settingsGetElevenLabs: "settings:elevenlabs:get",
+  settingsSetElevenLabs: "settings:elevenlabs:set",
+  settingsRemoveElevenLabs: "settings:elevenlabs:remove",
+  settingsTestElevenLabs: "settings:elevenlabs:test",
   projectOpen: "project:open",
   projectSave: "project:save",
   projectSaveAs: "project:save-as",
@@ -29,7 +39,14 @@ export const IPC_CHANNELS = {
   closeResponse: "app:close-response",
 } as const;
 
-export type MenuCommand = "new" | "open" | "save" | "saveAs" | "undo" | "redo";
+export type MenuCommand =
+  | "new"
+  | "open"
+  | "save"
+  | "saveAs"
+  | "settings"
+  | "undo"
+  | "redo";
 
 export interface EditHistoryState {
   canUndo: boolean;
@@ -78,6 +95,15 @@ export interface ComposerDesktopApi {
   version: string;
   planner: {
     plan(request: ComposerRequest): Promise<ComposerPlan | null>;
+  };
+  music: {
+    generate(request: MusicGenerationRequest): Promise<ImportedAudioFile>;
+  };
+  settings: {
+    getElevenLabs(): Promise<ElevenLabsSettingsStatus>;
+    setElevenLabs(apiKey: string): Promise<ElevenLabsSettingsStatus>;
+    removeElevenLabs(): Promise<ElevenLabsSettingsStatus>;
+    testElevenLabs(): Promise<ElevenLabsConnectionTestResult>;
   };
   projects: {
     open(): Promise<OpenProjectResult | null>;

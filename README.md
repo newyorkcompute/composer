@@ -73,6 +73,10 @@ Optional overrides:
 
 The renderer never receives the key. Without one, Composer uses local keyword intent matching, so the app still works offline.
 
+### ElevenLabs Music (optional)
+
+Open **Composer → Settings…** (`Cmd/Ctrl+,`) to save an ElevenLabs API key in encrypted operating-system storage, test Music API access, or remove the saved key. In development, `ELEVENLABS_API_KEY` in `.env` remains available as a fallback.
+
 ## Projects
 
 A Composer project is a portable folder:

@@ -1,0 +1,66 @@
+import type { Project } from "@/lib/project";
+
+export const MIN_MUSIC_LENGTH_MS = 3_000;
+export const MAX_MUSIC_LENGTH_MS = 30_000;
+export const DEFAULT_MUSIC_BAR_COUNT = 4;
+export const MAX_USER_MUSIC_PROMPT_LENGTH = 1_600;
+
+export interface MusicGenerationTiming {
+  musicLengthMs: number;
+  requestedLengthMs: number;
+  startBeat: number;
+  barCount: number;
+  wasClamped: boolean;
+}
+
+export function resolveMusicGenerationTiming(
+  project: Project,
+): MusicGenerationTiming {
+  const range = project.selection.barRange ?? {
+    startBar: 0,
+    endBar: Math.min(DEFAULT_MUSIC_BAR_COUNT, project.lengthBars),
+  };
+  const barCount = Math.max(1, range.endBar - range.startBar);
+  const beatCount = barCount * project.timeSignature.beatsPerBar;
+  const requestedLengthMs = Math.round(
+    (beatCount * 60_000) / project.tempo,
+  );
+  const musicLengthMs = Math.min(
+    MAX_MUSIC_LENGTH_MS,
+    Math.max(MIN_MUSIC_LENGTH_MS, requestedLengthMs),
+  );
+
+  return {
+    musicLengthMs,
+    requestedLengthMs,
+    startBeat: range.startBar * project.timeSignature.beatsPerBar,
+    barCount,
+    wasClamped: musicLengthMs !== requestedLengthMs,
+  };
+}
+
+export function buildElevenLabsMusicPrompt(
+  userPrompt: string,
+  project: Project,
+  barCount: number,
+): string {
+  const trimmed = userPrompt.trim();
+  if (!trimmed) {
+    throw new Error("Describe the audio layer you want to generate.");
+  }
+  if (trimmed.length > MAX_USER_MUSIC_PROMPT_LENGTH) {
+    throw new Error(
+      `Music prompts must be ${MAX_USER_MUSIC_PROMPT_LENGTH} characters or fewer.`,
+    );
+  }
+
+  const scale = project.scale.replace(
+    /([a-z])([A-Z])/g,
+    "$1 $2",
+  ).toLowerCase();
+  return [
+    trimmed,
+    `Create an instrumental audio layer for a DAW project at ${project.tempo} BPM in ${project.key} ${scale}.`,
+    `Structure it to fit approximately ${barCount} bars and end cleanly for arrangement.`,
+  ].join(" ");
+}

@@ -1,7 +1,15 @@
 "use client";
 
 import { useState, useCallback, useRef, useEffect } from "react";
-import { Send, Sparkles, Check, X, RefreshCw, Loader2 } from "lucide-react";
+import {
+  Send,
+  Sparkles,
+  Check,
+  X,
+  RefreshCw,
+  Loader2,
+  Music2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -26,6 +34,7 @@ import { cn } from "@/lib/utils";
 interface ComposerPanelProps {
   hidden?: boolean;
   onClose?: () => void;
+  onGenerateMusic: (prompt: string) => Promise<string>;
   desktopWidth: number;
   onDesktopWidthPreview: (width: number) => void;
   onDesktopWidthChange: (width: number) => void;
@@ -48,6 +57,7 @@ interface ComposerPanelProps {
 export function ComposerPanel({
   hidden,
   onClose,
+  onGenerateMusic,
   desktopWidth,
   onDesktopWidthPreview,
   onDesktopWidthChange,
@@ -68,6 +78,7 @@ export function ComposerPanel({
   const [prompt, setPrompt] = useState(DEFAULT_PROMPT);
   const [refineText, setRefineText] = useState("");
   const [isPending, setIsPending] = useState(false);
+  const [pendingLabel, setPendingLabel] = useState("Planning preview…");
   const [plannerNotice, setPlannerNotice] = useState<string | null>(null);
   const submitLock = useRef(false);
   const [isNarrowLayout, setIsNarrowLayout] = useState(false);
@@ -96,6 +107,7 @@ export function ComposerPanel({
 
       submitLock.current = true;
       setIsPending(true);
+      setPendingLabel("Planning preview…");
       setPlannerNotice(null);
 
       const userMsg = createMessage("user", trimmed);
@@ -143,6 +155,41 @@ export function ComposerPanel({
       }
     },
     [dispatch, isPending, store],
+  );
+
+  const handleGenerateMusic = useCallback(
+    async (text: string) => {
+      const trimmed = text.trim();
+      if (!trimmed || submitLock.current || isPending) return;
+
+      submitLock.current = true;
+      setIsPending(true);
+      setPendingLabel("Generating instrumental audio…");
+      setPlannerNotice(null);
+      setMessages((messages) => [
+        ...messages,
+        createMessage("user", trimmed),
+      ]);
+
+      try {
+        const message = await onGenerateMusic(trimmed);
+        setMessages((messages) => [
+          ...messages,
+          createMessage("assistant", message),
+        ]);
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : "Music generation failed.";
+        setMessages((messages) => [
+          ...messages,
+          createMessage("assistant", message),
+        ]);
+      } finally {
+        setIsPending(false);
+        submitLock.current = false;
+      }
+    },
+    [isPending, onGenerateMusic],
   );
 
   const handleApply = () => dispatch({ type: "APPLY_PREVIEW" });
@@ -245,7 +292,7 @@ export function ComposerPanel({
           {isPending && (
             <div className="editor-message editor-message-assistant flex items-center gap-2">
               <Loader2 size={12} className="animate-spin" aria-hidden />
-              <p className="text-xs text-muted-foreground">Planning preview…</p>
+              <p className="text-xs text-muted-foreground">{pendingLabel}</p>
             </div>
           )}
         </div>
@@ -364,6 +411,16 @@ export function ComposerPanel({
         >
           {isPending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
           {isPending ? "Planning…" : "Generate preview"}
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          className="w-full"
+          disabled={isPending || !prompt.trim()}
+          onClick={() => void handleGenerateMusic(prompt)}
+        >
+          {isPending ? <Loader2 size={14} className="animate-spin" /> : <Music2 size={14} />}
+          Generate audio layer
         </Button>
       </form>
     </aside>

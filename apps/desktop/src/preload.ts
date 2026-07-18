@@ -12,6 +12,20 @@ const api: ComposerDesktopApi = {
   planner: {
     plan: (request) => ipcRenderer.invoke(IPC_CHANNELS.plannerPlan, request),
   },
+  music: {
+    generate: (request) =>
+      ipcRenderer.invoke(IPC_CHANNELS.musicGenerate, request),
+  },
+  settings: {
+    getElevenLabs: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsGetElevenLabs),
+    setElevenLabs: (apiKey) =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsSetElevenLabs, apiKey),
+    removeElevenLabs: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsRemoveElevenLabs),
+    testElevenLabs: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsTestElevenLabs),
+  },
   projects: {
     open: () => ipcRenderer.invoke(IPC_CHANNELS.projectOpen),
     save: (project) => ipcRenderer.invoke(IPC_CHANNELS.projectSave, project),

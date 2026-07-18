@@ -1,0 +1,247 @@
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  readdir,
+  rm,
+  writeFile,
+} from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it } from "vitest";
+
+import {
+  ELEVENLABS_CREDENTIALS_FILENAME,
+  ELEVENLABS_CREDENTIALS_VERSION,
+  ElevenLabsCredentialStore,
+  ElevenLabsCredentialStoreError,
+  type SafeStorageAdapter,
+} from "./elevenlabs-credential-store";
+
+const tempDirs: string[] = [];
+
+async function makeTempDir(): Promise<string> {
+  const directory = await mkdtemp(
+    path.join(os.tmpdir(), "composer-elevenlabs-credentials-"),
+  );
+  tempDirs.push(directory);
+  return directory;
+}
+
+function createFakeSafeStorage(options?: {
+  available?: boolean;
+}): SafeStorageAdapter {
+  const available = options?.available ?? true;
+  return {
+    isEncryptionAvailable: () => available,
+    encryptString: (plainText: string) =>
+      Buffer.from(`enc:${plainText}`, "utf8"),
+    decryptString: (encrypted: Buffer) => {
+      const text = encrypted.toString("utf8");
+      if (!text.startsWith("enc:")) {
+        throw new Error("invalid encrypted buffer");
+      }
+      return text.slice(4);
+    },
+  };
+}
+
+function credentialPath(userDataDirectory: string): string {
+  return path.join(userDataDirectory, ELEVENLABS_CREDENTIALS_FILENAME);
+}
+
+afterEach(async () => {
+  await Promise.all(
+    tempDirs.splice(0).map((directory) =>
+      rm(directory, { recursive: true, force: true }),
+    ),
+  );
+});
+
+describe("ElevenLabsCredentialStore", () => {
+  it("roundtrips an API key through encrypted storage", async () => {
+    const userDataDirectory = await makeTempDir();
+    const store = new ElevenLabsCredentialStore(
+      userDataDirectory,
+      createFakeSafeStorage(),
+    );
+
+    await store.set("  sk-test-key-123  ");
+    await expect(store.get()).resolves.toBe("sk-test-key-123");
+  });
+
+  it("persists only encrypted data with no plaintext key material", async () => {
+    const userDataDirectory = await makeTempDir();
+    const apiKey = "sk-live-secret-value";
+    const store = new ElevenLabsCredentialStore(
+      userDataDirectory,
+      createFakeSafeStorage(),
+    );
+
+    await store.set(apiKey);
+
+    const rawContents = await readFile(
+      credentialPath(userDataDirectory),
+      "utf8",
+    );
+    expect(rawContents).not.toContain(apiKey);
+    expect(rawContents).toContain('"version":1');
+    expect(rawContents).toMatch(/"encryptedPayload":"[^"]+"/);
+
+    const parsed = JSON.parse(rawContents) as {
+      version: number;
+      encryptedPayload: string;
+    };
+    expect(parsed.version).toBe(ELEVENLABS_CREDENTIALS_VERSION);
+    expect(Buffer.from(parsed.encryptedPayload, "base64").toString("utf8")).toBe(
+      `enc:${apiKey}`,
+    );
+  });
+
+  it("returns null when credentials are missing", async () => {
+    const userDataDirectory = await makeTempDir();
+    const store = new ElevenLabsCredentialStore(
+      userDataDirectory,
+      createFakeSafeStorage(),
+    );
+
+    await expect(store.get()).resolves.toBeNull();
+  });
+
+  it("removes stored credentials", async () => {
+    const userDataDirectory = await makeTempDir();
+    const store = new ElevenLabsCredentialStore(
+      userDataDirectory,
+      createFakeSafeStorage(),
+    );
+
+    await store.set("sk-remove-me");
+    await store.remove();
+
+    await expect(store.get()).resolves.toBeNull();
+    await expect(store.remove()).resolves.toBeUndefined();
+  });
+
+  it("rejects empty API keys on set", async () => {
+    const userDataDirectory = await makeTempDir();
+    const store = new ElevenLabsCredentialStore(
+      userDataDirectory,
+      createFakeSafeStorage(),
+    );
+
+    await expect(store.set("   ")).rejects.toThrow(
+      /must be a non-empty string/i,
+    );
+    await expect(store.set("   ")).rejects.toBeInstanceOf(
+      ElevenLabsCredentialStoreError,
+    );
+    await expect(store.get()).resolves.toBeNull();
+  });
+
+  it("refuses to set credentials when encryption is unavailable", async () => {
+    const userDataDirectory = await makeTempDir();
+    const store = new ElevenLabsCredentialStore(
+      userDataDirectory,
+      createFakeSafeStorage({ available: false }),
+    );
+
+    await expect(store.set("sk-no-encryption")).rejects.toThrow(
+      /secure encryption is not available/i,
+    );
+    await expect(store.get()).resolves.toBeNull();
+  });
+
+  it("refuses to read credentials when encryption is unavailable", async () => {
+    const userDataDirectory = await makeTempDir();
+    const writableStore = new ElevenLabsCredentialStore(
+      userDataDirectory,
+      createFakeSafeStorage(),
+    );
+    await writableStore.set("sk-existing");
+
+    const unreadableStore = new ElevenLabsCredentialStore(
+      userDataDirectory,
+      createFakeSafeStorage({ available: false }),
+    );
+
+    await expect(unreadableStore.get()).rejects.toThrow(
+      /secure encryption is not available/i,
+    );
+  });
+
+  it("rejects malformed credential documents", async () => {
+    const userDataDirectory = await makeTempDir();
+    await writeFile(
+      credentialPath(userDataDirectory),
+      JSON.stringify({ version: 1 }),
+      "utf8",
+    );
+
+    const store = new ElevenLabsCredentialStore(
+      userDataDirectory,
+      createFakeSafeStorage(),
+    );
+
+    await expect(store.get()).rejects.toThrow(/missing required fields/i);
+    await expect(store.get()).rejects.toBeInstanceOf(
+      ElevenLabsCredentialStoreError,
+    );
+  });
+
+  it("rejects unsupported credential versions", async () => {
+    const userDataDirectory = await makeTempDir();
+    await writeFile(
+      credentialPath(userDataDirectory),
+      JSON.stringify({
+        version: 99,
+        encryptedPayload: Buffer.from("enc:legacy").toString("base64"),
+      }),
+      "utf8",
+    );
+
+    const store = new ElevenLabsCredentialStore(
+      userDataDirectory,
+      createFakeSafeStorage(),
+    );
+
+    await expect(store.get()).rejects.toThrow(/unsupported.*version/i);
+  });
+
+  it("rejects undecryptable credential payloads without leaking secrets", async () => {
+    const userDataDirectory = await makeTempDir();
+    const secretPayload = "not-the-expected-prefix";
+    await writeFile(
+      credentialPath(userDataDirectory),
+      JSON.stringify({
+        version: ELEVENLABS_CREDENTIALS_VERSION,
+        encryptedPayload: Buffer.from(secretPayload, "utf8").toString("base64"),
+      }),
+      "utf8",
+    );
+
+    const store = new ElevenLabsCredentialStore(
+      userDataDirectory,
+      createFakeSafeStorage(),
+    );
+
+    await expect(store.get()).rejects.toThrow(/could not be decrypted/i);
+    await expect(store.get()).rejects.not.toThrow(secretPayload);
+  });
+
+  it("cleans up temporary files when atomic rename fails", async () => {
+    const userDataDirectory = await makeTempDir();
+    const store = new ElevenLabsCredentialStore(
+      userDataDirectory,
+      createFakeSafeStorage(),
+    );
+    const targetPath = credentialPath(userDataDirectory);
+    await mkdir(targetPath);
+
+    await expect(store.set("sk-atomic-failure")).rejects.toThrow();
+
+    const entries = await readdir(userDataDirectory);
+    expect(
+      entries.filter((entry) => entry.includes(".tmp-")),
+    ).toEqual([]);
+  });
+});

@@ -17,6 +17,7 @@ import { ClipLane } from "./ClipLane";
 import { PianoRoll } from "./PianoRoll";
 import { AudioEditor } from "./AudioEditor";
 import { ComposerPanel } from "./ComposerPanel";
+import { AppSettingsDialog } from "./AppSettingsDialog";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { ZoomControls } from "./ZoomControls";
 import { Button } from "@/components/ui/button";
@@ -99,6 +100,10 @@ import {
   type TrackId,
 } from "@/lib/project";
 import { importMidiToClip, MidiImportError } from "@/lib/midi/io";
+import {
+  buildElevenLabsMusicPrompt,
+  resolveMusicGenerationTiming,
+} from "@/lib/music/elevenlabs-generation";
 import { createArrangementScrollSync } from "@/lib/editor/arrangement-scroll-sync";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { useActiveEditingSurface } from "@/hooks/useActiveEditingSurface";
@@ -286,6 +291,7 @@ function EditorAppInner() {
     );
   }
   const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(false);
   const [pianoRollPanelHeight, setPianoRollPanelHeight] = useState(
     PIANO_ROLL_DEFAULT_HEIGHT,
@@ -297,6 +303,15 @@ function EditorAppInner() {
   const [trackHeaderPanelWidth, setTrackHeaderPanelWidth] = useState(
     TRACK_HEADER_DEFAULT_WIDTH,
   );
+
+  useEffect(
+    () =>
+      window.composer.app.onMenuCommand((command) => {
+        if (command === "settings") setSettingsOpen(true);
+      }),
+    [],
+  );
+
   const [viewport, setViewport] = useState({ width: 1280, height: 800 });
   const timelineScrollRef = useRef<HTMLDivElement>(null);
   const clipScrollRef = useRef<HTMLDivElement>(null);
@@ -996,6 +1011,44 @@ function EditorAppInner() {
     }
   }, [applyImportedAudio, cleanupStagedAsset]);
 
+  const handleMusicGeneration = useCallback(
+    async (prompt: string): Promise<string> => {
+      setImportError(null);
+      const timing = resolveMusicGenerationTiming(project);
+      const enrichedPrompt = buildElevenLabsMusicPrompt(
+        prompt,
+        project,
+        timing.barCount,
+      );
+      const batch = beginImportBatch(importGuardRef.current);
+      importGuardRef.current = batch.guard;
+
+      const imported = await window.composer.music.generate({
+        prompt: enrichedPrompt,
+        musicLengthMs: timing.musicLengthMs,
+        projectGeneration: batch.token.projectGeneration,
+      });
+
+      if (isImportStale(importGuardRef.current, batch.token)) {
+        await cleanupStagedAsset(imported.assetPath, batch.token);
+        throw new Error("Music generation was cancelled because the project changed.");
+      }
+
+      await applyImportedAudio(
+        imported,
+        { startBeat: timing.startBeat },
+        batch.token,
+      );
+
+      const seconds = Math.round(timing.musicLengthMs / 1_000);
+      const capNotice = timing.wasClamped
+        ? " The first MVP is capped at 30 seconds per generation."
+        : "";
+      return `Added a ${seconds}-second ElevenLabs Music v2 instrumental layer to the timeline.${capNotice}`;
+    },
+    [applyImportedAudio, cleanupStagedAsset, project],
+  );
+
   const handleDroppedFiles = useCallback(
     async (fileList: FileList | File[], dropOptions: DropImportOptions = {}) => {
       setImportError(null);
@@ -1282,6 +1335,7 @@ function EditorAppInner() {
       <ComposerPanel
         hidden={!composerOpen}
         onClose={() => setComposerOpen(false)}
+        onGenerateMusic={handleMusicGeneration}
         desktopWidth={composerWidth}
         onDesktopWidthPreview={previewComposerPanelWidth}
         onDesktopWidthChange={setComposerPanelWidth}
@@ -1291,6 +1345,10 @@ function EditorAppInner() {
         onMobileHeightChange={setComposerPanelMobileHeight}
         mobileHeightBounds={composerMobileBounds}
         layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
+      />
+      <AppSettingsDialog
+        open={settingsOpen}
+        onOpenChange={setSettingsOpen}
       />
     </div>
   );
