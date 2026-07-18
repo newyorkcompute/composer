@@ -3,9 +3,11 @@ import {
   barRangeToCycleRange,
   clampCycleRange,
   createDefaultCycleRange,
+  CYCLE_RANGE_HORIZONTAL_DRAG_THRESHOLD_PX,
   cycleRangeLength,
   cycleRangeToBarRange,
   cycleRangesEqual,
+  hasExceededCycleRangeHorizontalDragThreshold,
   minCycleBeats,
   moveCycleRange,
   reconcileCycleRangeForProjectChange,
@@ -267,6 +269,50 @@ describe("cycle-range-edit", () => {
       expect(cycleRangesEqual(range, { startBeat: 8, endBeat: 16 })).toBe(false);
       expect(cycleRangesEqual(null, null)).toBe(true);
       expect(cycleRangesEqual(range, null)).toBe(false);
+    });
+  });
+
+  describe("hasExceededCycleRangeHorizontalDragThreshold", () => {
+    const start = 100;
+
+    it("returns false when there is no horizontal movement", () => {
+      expect(hasExceededCycleRangeHorizontalDragThreshold(start, start)).toBe(false);
+    });
+
+    it("returns false for sub-threshold movement in either direction", () => {
+      expect(
+        hasExceededCycleRangeHorizontalDragThreshold(
+          start,
+          start + CYCLE_RANGE_HORIZONTAL_DRAG_THRESHOLD_PX - 1,
+        ),
+      ).toBe(false);
+      expect(
+        hasExceededCycleRangeHorizontalDragThreshold(
+          start,
+          start - (CYCLE_RANGE_HORIZONTAL_DRAG_THRESHOLD_PX - 1),
+        ),
+      ).toBe(false);
+    });
+
+    it("returns true at and beyond the horizontal drag threshold", () => {
+      expect(
+        hasExceededCycleRangeHorizontalDragThreshold(
+          start,
+          start + CYCLE_RANGE_HORIZONTAL_DRAG_THRESHOLD_PX,
+        ),
+      ).toBe(true);
+      expect(
+        hasExceededCycleRangeHorizontalDragThreshold(
+          start,
+          start - CYCLE_RANGE_HORIZONTAL_DRAG_THRESHOLD_PX,
+        ),
+      ).toBe(true);
+      expect(
+        hasExceededCycleRangeHorizontalDragThreshold(
+          start,
+          start + CYCLE_RANGE_HORIZONTAL_DRAG_THRESHOLD_PX + 5,
+        ),
+      ).toBe(true);
     });
   });
 });

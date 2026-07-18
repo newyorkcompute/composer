@@ -15,6 +15,7 @@ import {
 } from "@/lib/editor/viewport-window";
 import { useHorizontalScrollViewport } from "@/hooks/useHorizontalScrollViewport";
 import {
+  hasExceededCycleRangeHorizontalDragThreshold,
   moveCycleRange,
   resizeCycleRangeEnd,
   resizeCycleRangeStart,
@@ -72,7 +73,13 @@ export function TimelineRuler() {
   const { project } = useProjectStore();
   const { pixelsPerBeat } = useArrangementZoom();
   const { seek } = usePlayback();
-  const { snapMode, cycleEnabled, cycleRange, setCycleRange } = useArrangementSession();
+  const {
+    snapMode,
+    cycleEnabled,
+    cycleRange,
+    setCycleRange,
+    toggleCycle,
+  } = useArrangementSession();
   const { beatsPerBar } = project.timeSignature;
   const maxBeat = barsToBeats(project.lengthBars, project.timeSignature);
   const totalWidth = barToPx(project.lengthBars, beatsPerBar, pixelsPerBeat);
@@ -113,6 +120,7 @@ export function TimelineRuler() {
   const pendingPointerXRef = useRef<number | null>(null);
   const lastAppliedPointerXRef = useRef<number | null>(null);
   const cyclePreviewRef = useRef<CycleBeatRange | null>(null);
+  const cycleDidMoveRef = useRef(false);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [cycleDrag, setCycleDrag] = useState<CycleDragState | null>(null);
   const [cyclePreview, setCyclePreview] = useState<CycleBeatRange | null>(null);
@@ -160,6 +168,16 @@ export function TimelineRuler() {
     const handlePointerMove = (event: PointerEvent) => {
       if (event.pointerId !== cycleDrag.pointerId) return;
       event.preventDefault();
+      const exceededDragThreshold =
+        hasExceededCycleRangeHorizontalDragThreshold(
+          cycleDrag.startClientX,
+          event.clientX,
+        );
+      if (exceededDragThreshold) {
+        cycleDidMoveRef.current = true;
+      } else if (cycleDrag.mode === "move") {
+        return;
+      }
       applyCycleDrag(cycleDrag, event.clientX);
     };
 
@@ -181,6 +199,7 @@ export function TimelineRuler() {
 
     const cancelDrag = (event: PointerEvent) => {
       if (event.pointerId !== cycleDrag.pointerId) return;
+      cycleDidMoveRef.current = false;
       setCycleDrag(null);
       setCyclePreview(null);
     };
@@ -200,6 +219,7 @@ export function TimelineRuler() {
       if (event.button !== 0 || !cycleRange) return;
       event.preventDefault();
       event.stopPropagation();
+      cycleDidMoveRef.current = false;
       event.currentTarget.setPointerCapture(event.pointerId);
       setCycleDrag({
         mode,
@@ -452,7 +472,7 @@ export function TimelineRuler() {
             ),
           }}
           role="group"
-          aria-label="Cycle range"
+          aria-label={`Cycle range ${cycleEnabled ? "enabled" : "disabled"}`}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => event.stopPropagation()}
         >
@@ -471,8 +491,22 @@ export function TimelineRuler() {
           <button
             type="button"
             className="editor-cycle-body"
-            aria-label="Move cycle range"
+            aria-label={
+              cycleEnabled
+                ? "Disable cycle playback or drag to move range"
+                : "Enable cycle playback or drag to move range"
+            }
+            aria-pressed={cycleEnabled}
+            title={`${cycleEnabled ? "Disable" : "Enable"} cycle playback · Drag to move`}
             onPointerDown={(event) => beginCycleDrag(event, "move")}
+            onClick={(event) => {
+              event.stopPropagation();
+              if (event.detail > 0 && cycleDidMoveRef.current) {
+                cycleDidMoveRef.current = false;
+                return;
+              }
+              toggleCycle();
+            }}
             onKeyDown={(event) => handleCycleHandleKeyDown(event, "move")}
           />
           <span

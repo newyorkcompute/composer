@@ -9,6 +9,16 @@ export type { SnapMode } from "./clip-edit";
 export { snapBeatForMode, snapBeatsForMode } from "./clip-edit";
 
 export const DEFAULT_CYCLE_BAR_COUNT = 4;
+export const CYCLE_RANGE_HORIZONTAL_DRAG_THRESHOLD_PX = 3;
+
+/** True when horizontal pointer movement exceeds the click-vs-drag threshold. */
+export function hasExceededCycleRangeHorizontalDragThreshold(
+  startClientX: number,
+  currentClientX: number,
+  threshold = CYCLE_RANGE_HORIZONTAL_DRAG_THRESHOLD_PX,
+): boolean {
+  return Math.abs(currentClientX - startClientX) >= threshold;
+}
 
 export interface CycleBeatRange {
   startBeat: Beat;
