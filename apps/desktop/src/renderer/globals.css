@@ -68,6 +68,8 @@
   --accent-cycle: var(--yellow);
   --track-midi: var(--cerulean);
   --track-audio: var(--tan);
+  --clip-midi: var(--green);
+  --clip-audio: var(--cerulean);
   --track-0: var(--cerulean);
   --track-1: var(--green);
   --track-2: var(--tan);

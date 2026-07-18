@@ -72,7 +72,7 @@ import {
 import { isMidiClipLooping, isPreviewOnlyClip, normalizeMidiClipLoop } from "@/lib/project";
 import type { AudioClip, ClipId, MidiClip, Selection, Track, TrackId } from "@/lib/project";
 import { filterClipsInViewport } from "@/lib/editor/viewport-window";
-import { CLIP_COLORS } from "./constants";
+import { resolveArrangementClipBackgroundColor } from "@/lib/editor/arrangement-clip-color";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 
 type ClipDragMode =
@@ -314,7 +314,6 @@ function ClipLanePlayhead({ pixelsPerBeat }: { pixelsPerBeat: number }) {
 const ClipBlock = memo(function ClipBlock({
   clip,
   track,
-  colorIndex,
   isSelected,
   isDragging,
   isPreview,
@@ -332,7 +331,6 @@ const ClipBlock = memo(function ClipBlock({
 }: {
   clip: MidiClip | AudioClip;
   track: Track;
-  colorIndex: number;
   isSelected: boolean;
   isDragging: boolean;
   isPreview: boolean;
@@ -430,7 +428,7 @@ const ClipBlock = memo(function ClipBlock({
       style={{
         left: `calc(${left}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
         width: `max(calc(${width}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1)), 24px)`,
-        backgroundColor: CLIP_COLORS[colorIndex % CLIP_COLORS.length],
+        backgroundColor: resolveArrangementClipBackgroundColor(track.kind),
       }}
       data-clip-action="move"
       onPointerDown={onClipPointerDown}
@@ -1589,7 +1587,6 @@ export function ClipLane({
                     key={clip.id}
                     clip={displayClip}
                     track={track}
-                    colorIndex={trackIndex}
                     isSelected={isSelected}
                     isDragging={movePreviewByClipId?.has(clip.id) ?? false}
                     isPreview={isPreview}

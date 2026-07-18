@@ -34,11 +34,3 @@ export const TRACK_COLORS: Record<string, string> = {
   audio: "var(--track-audio)",
 };
 
-export const CLIP_COLORS = [
-  "#3c8aff",
-  "#66c800",
-  "#b8a581",
-  "#fea8cd",
-  "#717886",
-  "#ffd12f",
-];
