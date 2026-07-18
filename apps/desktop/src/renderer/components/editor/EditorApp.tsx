@@ -52,7 +52,6 @@ import {
   clampTrackRowHeight,
   computeHorizontalZoomScroll,
   computeVerticalZoomScroll,
-  HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR,
   HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
   wheelZoomFactor,
 } from "@/lib/editor/zoom";
@@ -99,6 +98,8 @@ import {
 } from "@/lib/project";
 import { importMidiToClip, MidiImportError } from "@/lib/midi/io";
 import { createArrangementScrollSync } from "@/lib/editor/arrangement-scroll-sync";
+import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
+import { useActiveEditingSurface } from "@/hooks/useActiveEditingSurface";
 import { classifyImportFileName } from "../../../shared/import-file-types";
 import {
   assertImportBatchSize,
@@ -349,19 +350,8 @@ function EditorAppInner() {
     (scale: number, scrollLeft: number) => {
       const clipScroll = clipScrollRef.current;
       const timelineScroll = timelineScrollRef.current;
-      const previewContents = [
-        timelineScroll?.querySelector<HTMLElement>(".editor-section-lane"),
-        timelineScroll?.querySelector<HTMLElement>(".editor-ruler"),
-      ];
       const clipArea =
         clipScroll?.querySelector<HTMLElement>(".editor-clip-area");
-
-      for (const content of previewContents) {
-        if (!content) continue;
-        content.style.transformOrigin = "left top";
-        content.style.willChange = "transform";
-        content.style.transform = `scaleX(${scale})`;
-      }
 
       if (clipArea) {
         clipArea.dataset.zoomPreview = "true";
@@ -374,8 +364,8 @@ function EditorAppInner() {
       if (timelineScroll) {
         timelineScroll.dataset.zoomPreview = "true";
         timelineScroll.style.setProperty(
-          HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR,
-          String(1 / scale),
+          HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
+          String(scale),
         );
       }
 
@@ -395,30 +385,19 @@ function EditorAppInner() {
   const clearHorizontalZoomPreview = useCallback(() => {
     const clipScroll = clipScrollRef.current;
     const timelineScroll = timelineScrollRef.current;
-    const previewContents = [
-      timelineScroll?.querySelector<HTMLElement>(".editor-section-lane"),
-      timelineScroll?.querySelector<HTMLElement>(".editor-ruler"),
-    ];
     const clipArea =
       clipScroll?.querySelector<HTMLElement>(".editor-clip-area");
-
-    for (const content of previewContents) {
-      if (!content) continue;
-      content.style.removeProperty("transform");
-      content.style.removeProperty("transform-origin");
-      content.style.removeProperty("will-change");
-    }
 
     if (clipArea) {
       delete clipArea.dataset.zoomPreview;
       clipArea.style.removeProperty(HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR);
     }
+    if (timelineScroll) {
+      timelineScroll.style.removeProperty(HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR);
+    }
     for (const scrollElement of [clipScroll, timelineScroll]) {
       if (!scrollElement?.dataset.zoomPreview) continue;
       delete scrollElement.dataset.zoomPreview;
-      scrollElement.style.removeProperty(
-        HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR,
-      );
       scrollElement.dispatchEvent(new Event("scroll", { bubbles: true }));
     }
   }, []);
@@ -455,6 +434,13 @@ function EditorAppInner() {
     () => resolveBottomEditorKind(project),
     [project],
   );
+  const activeEditingSurface = useActiveEditingSurface();
+  const visualActiveEditingSurface =
+    bottomEditorKind === "audio" ? "arrangement" : activeEditingSurface;
+
+  const handleArrangementPanePointerDownCapture = useCallback(() => {
+    setActiveEditingSurface("arrangement");
+  }, []);
 
   const pianoRollExpandedHeight = clampToBounds(
     pianoRollPanelHeight,
@@ -1107,88 +1093,96 @@ function EditorAppInner() {
         composerOpen={composerOpen}
         onComposerToggle={() => setComposerOpen((open) => !open)}
       />
-      <div className="editor-main">
-        <div className="editor-toolbar-secondary">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button type="button" variant="ghost" size="sm" onClick={handleAddMidiTrack}>
-                <Plus size={14} />
-                MIDI track
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Add MIDI track</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => void handleMidiImport()}
-              >
-                <Upload size={14} />
-                Import MIDI
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Import MIDI file</TooltipContent>
-          </Tooltip>
-          {importError && (
-            <span className="text-[10px] text-destructive" role="alert">
-              {importError}
-            </span>
-          )}
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={() => void handleAudioImport()}
-              >
-                <FileAudio size={14} />
-                Add audio
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Import audio file</TooltipContent>
-          </Tooltip>
-          <ArrangementEditControls commands={clipCommands} />
-          <ZoomControls />
-        </div>
+      <div
+        className="editor-main"
+        data-active-editing-surface={visualActiveEditingSurface}
+      >
+        <div
+          className="editor-arrangement-pane"
+          onPointerDownCapture={handleArrangementPanePointerDownCapture}
+        >
+          <div className="editor-toolbar-secondary">
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button type="button" variant="ghost" size="sm" onClick={handleAddMidiTrack}>
+                  <Plus size={14} />
+                  MIDI track
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Add MIDI track</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void handleMidiImport()}
+                >
+                  <Upload size={14} />
+                  Import MIDI
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Import MIDI file</TooltipContent>
+            </Tooltip>
+            {importError && (
+              <span className="text-[10px] text-destructive" role="alert">
+                {importError}
+              </span>
+            )}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void handleAudioImport()}
+                >
+                  <FileAudio size={14} />
+                  Add audio
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Import audio file</TooltipContent>
+            </Tooltip>
+            <ArrangementEditControls commands={clipCommands} />
+            <ZoomControls />
+          </div>
 
-        <div className="editor-timeline-header">
-          <div className="editor-timeline-gutter" style={{ width: TRACK_HEADER_WIDTH }}>
-            <div className="editor-section-gutter">
-              <SectionAddButton />
+          <div className="editor-timeline-header">
+            <div className="editor-timeline-gutter" style={{ width: TRACK_HEADER_WIDTH }}>
+              <div className="editor-section-gutter">
+                <SectionAddButton />
+              </div>
+              <div className="editor-ruler-gutter" aria-hidden />
             </div>
-            <div className="editor-ruler-gutter" aria-hidden />
+            <div
+              className="editor-timeline-scroll"
+              ref={timelineScrollRef}
+              onScroll={handleTimelineScroll}
+              title="Scroll horizontally · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom"
+            >
+              <SectionLane />
+              <TimelineRuler />
+            </div>
           </div>
-          <div
-            className="editor-timeline-scroll"
-            ref={timelineScrollRef}
-            onScroll={handleTimelineScroll}
-            title="Scroll horizontally · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom"
-          >
-            <SectionLane />
-            <TimelineRuler />
-          </div>
-        </div>
 
-        <div className="editor-arrangement">
-          <div className="editor-track-gutter" style={{ width: TRACK_HEADER_WIDTH }}>
-            <div ref={trackScrollRef} className="editor-track-scroll">
-              <TrackList />
+          <div className="editor-arrangement">
+            <div className="editor-track-gutter" style={{ width: TRACK_HEADER_WIDTH }}>
+              <div ref={trackScrollRef} className="editor-track-scroll">
+                <TrackList />
+              </div>
             </div>
-          </div>
-          <div
-            ref={clipScrollRef}
-            className="editor-clip-scroll-wrap editor-scrollbar"
-            onScroll={handleClipScroll}
-            title="Scroll: trackpad or wheel · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom · Option/Alt+wheel: track height"
-          >
-            <ClipLane
-              commands={clipCommands}
-              onClipOpen={() => setBottomEditorCollapsed(false)}
-            />
+            <div
+              ref={clipScrollRef}
+              className="editor-clip-scroll-wrap editor-scrollbar"
+              onScroll={handleClipScroll}
+              title="Scroll: trackpad or wheel · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom · Option/Alt+wheel: track height"
+            >
+              <ClipLane
+                commands={clipCommands}
+                onClipOpen={() => setBottomEditorCollapsed(false)}
+              />
+            </div>
           </div>
         </div>
 

@@ -11,6 +11,11 @@ export const HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR =
 export const HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR =
   "--editor-horizontal-zoom-preview-inverse-scale";
 
+/** CSS length that scales committed layout px by the inherited zoom-preview factor. */
+export function previewScaledCssPx(basePx: number): string {
+  return `calc(${basePx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
+}
+
 export function clampPixelsPerBeat(value: number): number {
   return Math.min(MAX_PIXELS_PER_BEAT, Math.max(MIN_PIXELS_PER_BEAT, value));
 }

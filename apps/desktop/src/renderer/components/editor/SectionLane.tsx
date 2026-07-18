@@ -17,7 +17,11 @@ import {
   SECTION_COLOR_SWATCHES,
   type SectionResizeEdge,
 } from "@/lib/editor/section-edit";
-import { barToPx as barToPxZoom, pxToBeat } from "@/lib/editor/zoom";
+import {
+  barToPx as barToPxZoom,
+  previewScaledCssPx,
+  pxToBeat,
+} from "@/lib/editor/zoom";
 import { createSectionId, type Bar, type Section, type SectionId } from "@/lib/project";
 
 type SectionMenuState = {
@@ -264,7 +268,7 @@ export function SectionLane() {
     <div
       ref={laneRef}
       className="editor-section-lane"
-      style={{ width: totalWidth }}
+      style={{ width: previewScaledCssPx(totalWidth) }}
       aria-label="Song sections"
     >
       {project.sections.map((section) => {
@@ -288,8 +292,8 @@ export function SectionLane() {
               dragPreview?.sectionId === section.id ? "is-dragging" : ""
             }`}
             style={{
-              left,
-              width,
+              left: previewScaledCssPx(left),
+              width: previewScaledCssPx(width),
               backgroundColor: section.color ?? "var(--gray-500)",
             }}
             onClick={() => selectSection(section)}

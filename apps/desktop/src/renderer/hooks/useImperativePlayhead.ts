@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, type RefObject } from "react";
-import { beatToPx } from "@/lib/editor/zoom";
+import { beatToPx, HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 
 export type ImperativePlayheadOptions = {
@@ -9,6 +9,15 @@ export type ImperativePlayheadOptions = {
   mapBeat?: (projectBeat: number) => number | null;
   onBeat?: (projectBeat: number) => void;
 };
+
+/** X translation for imperative playheads; inherits clip-lane zoom preview scale when set. */
+export function playheadTranslateX(basePx: number): string {
+  return `calc(${basePx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
+}
+
+export function playheadTransform(basePx: number): string {
+  return `translate3d(${playheadTranslateX(basePx)}, 0, 0)`;
+}
 
 function paintPlayhead(
   el: HTMLElement,
@@ -22,7 +31,7 @@ function paintPlayhead(
     return;
   }
   el.style.visibility = "visible";
-  el.style.transform = `translate3d(${beatToPx(mappedBeat, pixelsPerBeat)}px, 0, 0)`;
+  el.style.transform = playheadTransform(beatToPx(mappedBeat, pixelsPerBeat));
 }
 
 /** Imperatively positions a playhead element from playbackEngine without React state. */

@@ -6,6 +6,7 @@ import {
   beatToPx,
   formatSeekAriaValue,
   pointerToSeekBeat,
+  previewScaledCssPx,
   pxToBeat,
   stepSeekBeat,
 } from "@/lib/editor/zoom";
@@ -433,7 +434,7 @@ export function TimelineRuler() {
     <div
       ref={rulerRef}
       className={`editor-ruler editor-ruler-interactive${isScrubbing ? " is-scrubbing" : ""}`}
-      style={{ width: totalWidth }}
+      style={{ width: previewScaledCssPx(totalWidth) }}
       role="slider"
       tabIndex={0}
       aria-label="Timeline playhead position"
@@ -452,7 +453,9 @@ export function TimelineRuler() {
         <div
           key={bar}
           className="editor-ruler-tick"
-          style={{ left: barToPx(bar, beatsPerBar, pixelsPerBeat) }}
+          style={{
+            left: previewScaledCssPx(barToPx(bar, beatsPerBar, pixelsPerBeat)),
+          }}
           aria-hidden
         >
           <span>{bar + 1}</span>
@@ -465,10 +468,17 @@ export function TimelineRuler() {
             cycleDrag ? " is-dragging" : ""
           }`}
           style={{
-            left: beatToPx(displayRange.startBeat, pixelsPerBeat),
-            width: Math.max(
-              beatToPx(displayRange.endBeat - displayRange.startBeat, pixelsPerBeat),
-              2,
+            left: previewScaledCssPx(
+              beatToPx(displayRange.startBeat, pixelsPerBeat),
+            ),
+            width: previewScaledCssPx(
+              Math.max(
+                beatToPx(
+                  displayRange.endBeat - displayRange.startBeat,
+                  pixelsPerBeat,
+                ),
+                2,
+              ),
             ),
           }}
           role="group"

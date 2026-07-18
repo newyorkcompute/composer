@@ -21,6 +21,7 @@ import {
   MIN_TRACK_ROW_HEIGHT,
   pointerToSeekBeat,
   pointerXToContentPx,
+  previewScaledCssPx,
   pxToBeat,
   stepSeekBeat,
   stepZoom,
@@ -41,6 +42,14 @@ describe("clampTrackRowHeight", () => {
     expect(clampTrackRowHeight(20)).toBe(MIN_TRACK_ROW_HEIGHT);
     expect(clampTrackRowHeight(56)).toBe(56);
     expect(clampTrackRowHeight(120)).toBe(MAX_TRACK_ROW_HEIGHT);
+  });
+});
+
+describe("previewScaledCssPx", () => {
+  it("scales committed layout px by the inherited preview factor", () => {
+    expect(previewScaledCssPx(96)).toBe(
+      `calc(96px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
+    );
   });
 });
 
