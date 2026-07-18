@@ -1,4 +1,4 @@
-import type { ScaleName } from "@/lib/project/types";
+import type { NoteName, ScaleName } from "@/lib/project/types";
 import { SCALE_NAMES } from "@/lib/project/types";
 
 export const SCALE_LABELS: Record<ScaleName, string> = {
@@ -15,6 +15,12 @@ export const SCALE_LABELS: Record<ScaleName, string> = {
 
 export function scaleLabel(scale: ScaleName): string {
   return SCALE_LABELS[scale];
+}
+
+export function compactScaleLabel(key: NoteName, scale: ScaleName): string {
+  if (scale === "major") return key;
+  if (scale === "naturalMinor") return `${key}m`;
+  return `${key} ${SCALE_LABELS[scale]}`;
 }
 
 export { SCALE_NAMES };

@@ -39,7 +39,7 @@ import {
 import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { exportProjectMidi } from "@/lib/midi/io";
-import { scaleLabel } from "@/lib/music/scale-labels";
+import { compactScaleLabel, scaleLabel } from "@/lib/music/scale-labels";
 import { barsToBeats } from "@/lib/project";
 import { assertExportStemBatch, assertExportWavSize } from "../../../shared/import-limits";
 
@@ -52,6 +52,7 @@ function TransportBeatReadout({
   tempo,
   projectKey,
   scaleLabelText,
+  compactScaleLabelText,
   timeSignature,
   settingsOpen,
   onTempoClick,
@@ -60,6 +61,7 @@ function TransportBeatReadout({
   tempo: number;
   projectKey: string;
   scaleLabelText: string;
+  compactScaleLabelText: string;
   timeSignature: { beatsPerBar: number; beatUnit: number };
   settingsOpen: boolean;
   onTempoClick: () => void;
@@ -116,7 +118,7 @@ function TransportBeatReadout({
               className="text-muted-foreground hover:text-foreground transition-colors"
               aria-label={`Key ${projectKey} ${scaleLabelText}. Open project settings`}
             >
-              {projectKey} {scaleLabelText}
+              {compactScaleLabelText}
             </button>
           }
         />
@@ -379,6 +381,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
           tempo={project.tempo}
           projectKey={project.key}
           scaleLabelText={scaleLabel(project.scale)}
+          compactScaleLabelText={compactScaleLabel(project.key, project.scale)}
           timeSignature={project.timeSignature}
           settingsOpen={settingsOpen}
           onTempoClick={() => setSettingsOpen(true)}

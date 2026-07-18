@@ -430,18 +430,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-project-settings-popover {
-  position: fixed !important;
-  top: 7rem !important;
-  left: 50vw !important;
-  width: min(32rem, calc(100vw - 2rem)) !important;
-  transform: translateX(-50%) !important;
-  transform-origin: top center !important;
-}
-
-@media (max-width: 680px) {
-  .editor-project-settings-popover {
-    top: 5rem !important;
-  }
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: min(36rem, calc(100vh - 2rem));
+  overflow: auto;
+  padding: 1rem;
 }
 
 .editor-master-volume-control {

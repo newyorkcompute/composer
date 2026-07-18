@@ -127,7 +127,9 @@ export function ProjectSettingsPopover({
       )}
       <PopoverContent
         align="center"
-        className="editor-project-settings-popover w-64"
+        side="bottom"
+        sideOffset={8}
+        className="editor-project-settings-popover"
       >
         <div className="space-y-3">
           <h2 className="text-sm font-medium">Project settings</h2>
