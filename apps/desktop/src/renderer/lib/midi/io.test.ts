@@ -2,9 +2,95 @@ import { describe, expect, it } from "vitest";
 import { Midi } from "@tonejs/midi";
 import { DEMO_PROJECT, type MidiTrack, type Project } from "@/lib/project";
 import { createInitialStore, projectReducer, resolveProject } from "@/lib/project/store";
-import { exportProjectMidi, importMidiToClip, MidiImportError } from "./io";
+import {
+  exportProjectMidi,
+  importMidiToClip,
+  MidiImportError,
+  projectHasExportableMidi,
+} from "./io";
 
 describe("midi io", () => {
+  it("projectHasExportableMidi returns true when MIDI notes exist", () => {
+    expect(projectHasExportableMidi(DEMO_PROJECT)).toBe(true);
+  });
+
+  it("projectHasExportableMidi returns false for audio-only projects", () => {
+    const project: Project = {
+      ...DEMO_PROJECT,
+      tracks: [
+        {
+          id: "trk-vox",
+          name: "Vocals",
+          kind: "audio",
+          mute: false,
+          solo: false,
+          volume: 0.75,
+          pan: 0,
+          locked: false,
+          clips: [],
+        },
+      ],
+    };
+
+    expect(projectHasExportableMidi(project)).toBe(false);
+  });
+
+  it("projectHasExportableMidi returns false for empty MIDI tracks and noteless clips", () => {
+    const firstTrack = DEMO_PROJECT.tracks[0] as MidiTrack;
+    const project: Project = {
+      ...DEMO_PROJECT,
+      tracks: [
+        { ...firstTrack, clips: [] },
+        {
+          ...firstTrack,
+          id: "trk-empty-clip",
+          name: "Empty Clip",
+          clips: [
+            {
+              id: "clip-empty",
+              trackId: "trk-empty-clip",
+              name: "Empty",
+              startBeat: 0,
+              durationBeats: 4,
+              locked: false,
+              notes: [],
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(projectHasExportableMidi(project)).toBe(false);
+  });
+
+  it("projectHasExportableMidi returns true for loop-expanded MIDI notes", () => {
+    const firstTrack = DEMO_PROJECT.tracks[0] as MidiTrack;
+    const project: Project = {
+      ...DEMO_PROJECT,
+      tracks: [
+        {
+          ...firstTrack,
+          clips: [
+            {
+              id: "clip-looped",
+              trackId: firstTrack.id,
+              name: "Looped",
+              startBeat: 0,
+              durationBeats: 8,
+              loopLengthBeats: 4,
+              locked: false,
+              notes: [
+                { id: "n-loop", pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    expect(projectHasExportableMidi(project)).toBe(true);
+  });
+
   it("rejects empty or header-only MIDI files", () => {
     const empty = new Midi();
     const buffer = empty.toArray().buffer as ArrayBuffer;

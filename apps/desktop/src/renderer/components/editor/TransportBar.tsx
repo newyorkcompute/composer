@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Play,
   Square,
@@ -9,6 +10,9 @@ import {
   Redo2,
   Download,
   ChevronDown,
+  CheckCircle2,
+  CircleAlert,
+  LoaderCircle,
   PanelRightClose,
   PanelRightOpen,
 } from "lucide-react";
@@ -38,7 +42,7 @@ import {
 } from "@/lib/audio/bounce-engine";
 import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
 import { playbackEngine } from "@/lib/audio/playback-engine";
-import { exportProjectMidi } from "@/lib/midi/io";
+import { exportProjectMidi, projectHasExportableMidi } from "@/lib/midi/io";
 import { compactScaleLabel, scaleLabel } from "@/lib/music/scale-labels";
 import { barsToBeats } from "@/lib/project";
 import { assertExportStemBatch, assertExportWavSize } from "../../../shared/import-limits";
@@ -47,6 +51,11 @@ interface TransportBarProps {
   composerOpen: boolean;
   onComposerToggle: () => void;
 }
+
+type ExportNotice = {
+  kind: "success" | "error";
+  message: string;
+};
 
 function TransportBeatReadout({
   tempo,
@@ -138,13 +147,13 @@ function bounceProgressLabel(progress: BounceProgress): string {
       return `Loading assets ${percent}% (stem ${progress.trackIndex}/${progress.trackCount})`;
     }
     if (progress.phase === "rendering") {
-      return `Bouncing stem ${progress.trackIndex}/${progress.trackCount}: ${progress.trackName}`;
+      return `Rendering stem ${progress.trackIndex}/${progress.trackCount}: ${progress.trackName}`;
     }
     return `Encoding stem ${progress.trackIndex}/${progress.trackCount}: ${progress.trackName}`;
   }
   if (progress.phase === "loading") return `Loading assets ${percent}%`;
-  if (progress.phase === "rendering") return `Bouncing ${percent}%`;
-  return `Encoding ${percent}%`;
+  if (progress.phase === "rendering") return "Rendering audio…";
+  return "Encoding WAV…";
 }
 
 function suggestedExportStem(name: string): string {
@@ -162,17 +171,25 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [bounceProgress, setBounceProgress] = useState<BounceProgress | null>(null);
+  const [exportNotice, setExportNotice] = useState<ExportNotice | null>(null);
   const [draftMasterVolume, setDraftMasterVolume] = useState(project.masterVolume);
   const bounceAbortRef = useRef<AbortController | null>(null);
   const isDraggingMasterRef = useRef(false);
   const { beatsPerBar } = project.timeSignature;
   const projectEndBeat = barsToBeats(project.lengthBars, project.timeSignature);
   const isBouncing = bounceProgress !== null;
+  const canExportMidi = projectHasExportableMidi(store.committed);
 
   useEffect(() => {
     if (isDraggingMasterRef.current) return;
     setDraftMasterVolume(project.masterVolume);
   }, [project.masterVolume]);
+
+  useEffect(() => {
+    if (!exportNotice) return;
+    const timeout = window.setTimeout(() => setExportNotice(null), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [exportNotice]);
 
   const beginMasterDrag = () => {
     isDraggingMasterRef.current = true;
@@ -191,11 +208,22 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
   };
 
   const handleExportMidi = async () => {
-    const buffer = exportProjectMidi(store.committed);
-    await window.composer.files.exportMidi(
-      `${suggestedExportStem(store.committed.name)}.mid`,
-      new Uint8Array(buffer),
-    );
+    if (!canExportMidi) return;
+    setExportNotice(null);
+
+    try {
+      const buffer = exportProjectMidi(store.committed);
+      const saved = await window.composer.files.exportMidi(
+        `${suggestedExportStem(store.committed.name)}.mid`,
+        new Uint8Array(buffer),
+      );
+      if (saved) {
+        setExportNotice({ kind: "success", message: "MIDI tracks exported." });
+      }
+    } catch (error) {
+      console.error("MIDI export failed", error);
+      setExportNotice({ kind: "error", message: "Couldn’t export MIDI." });
+    }
   };
 
   const handleCancelBounce = () => {
@@ -205,6 +233,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
   const handleExportWav = async () => {
     if (isBounceActive() || bounceAbortRef.current) return;
 
+    setExportNotice(null);
     if (isPlaying) stop();
 
     const controller = new AbortController();
@@ -231,13 +260,17 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
       throwIfExportAborted(controller.signal);
       assertExportWavSize(result.wav.byteLength);
 
-      await window.composer.files.exportWav(
+      const saved = await window.composer.files.exportWav(
         `${suggestedExportStem(store.committed.name)}.wav`,
         result.wav,
       );
+      if (saved) {
+        setExportNotice({ kind: "success", message: "Song exported as WAV." });
+      }
     } catch (error) {
       if (!(error instanceof BounceCancelledError)) {
         console.error("WAV bounce failed", error);
+        setExportNotice({ kind: "error", message: "Couldn’t export the song as WAV." });
       }
     } finally {
       bounceAbortRef.current = null;
@@ -249,6 +282,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
   const handleExportStems = async () => {
     if (isBounceActive() || bounceAbortRef.current) return;
 
+    setExportNotice(null);
     if (isPlaying) stop();
 
     const controller = new AbortController();
@@ -265,7 +299,10 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
       throwIfExportAborted(controller.signal);
 
       if (stems.length === 0) {
-        window.alert("No tracks with content to export as stems.");
+        setExportNotice({
+          kind: "error",
+          message: "No tracks contain content to export as stems.",
+        });
         return;
       }
 
@@ -287,10 +324,17 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
       }));
       assertExportStemBatch(exports);
 
-      await window.composer.files.exportWavStems(exports);
+      const saved = await window.composer.files.exportWavStems(exports);
+      if (saved) {
+        setExportNotice({
+          kind: "success",
+          message: `${exports.length} ${exports.length === 1 ? "stem" : "stems"} exported.`,
+        });
+      }
     } catch (error) {
       if (!(error instanceof BounceCancelledError)) {
         console.error("Stem bounce failed", error);
+        setExportNotice({ kind: "error", message: "Couldn’t export track stems." });
       }
     } finally {
       bounceAbortRef.current = null;
@@ -396,6 +440,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
       <div className="editor-transport-end">
         {isBouncing ? (
           <div className="flex min-w-0 items-center gap-2" aria-live="polite">
+            <LoaderCircle size={14} className="shrink-0 animate-spin text-muted-foreground" />
             <span className="truncate text-xs text-muted-foreground tabular-nums">
               {bounceProgressLabel(bounceProgress)}
             </span>
@@ -443,43 +488,53 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
                   <ChevronDown size={14} className="opacity-60" />
                 </Button>
               </PopoverTrigger>
-              <PopoverContent align="end" className="w-48 p-1">
+              <PopoverContent align="end" className="w-60 p-1">
                 <div className="flex flex-col gap-0.5">
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="justify-start"
-                    onClick={() => {
-                      setExportOpen(false);
-                      void handleExportMidi();
-                    }}
-                  >
-                    Export MIDI
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="justify-start"
+                    className="h-auto flex-col items-start gap-0.5 py-2"
                     onClick={() => {
                       setExportOpen(false);
                       void handleExportWav();
                     }}
                   >
-                    Export WAV
+                    <span>Song as WAV</span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      Full audible mix
+                    </span>
                   </Button>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="justify-start"
+                    className="h-auto flex-col items-start gap-0.5 py-2"
+                    disabled={!canExportMidi}
+                    onClick={() => {
+                      setExportOpen(false);
+                      void handleExportMidi();
+                    }}
+                  >
+                    <span>MIDI tracks</span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      {canExportMidi ? "All MIDI clips in the song" : "No MIDI notes in this song"}
+                    </span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-auto flex-col items-start gap-0.5 py-2"
                     onClick={() => {
                       setExportOpen(false);
                       void handleExportStems();
                     }}
                   >
-                    Export Stems
+                    <span>Track stems as WAV</span>
+                    <span className="text-xs font-normal text-muted-foreground">
+                      One pre-master file per track
+                    </span>
                   </Button>
                 </div>
               </PopoverContent>
@@ -504,6 +559,23 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
           <TooltipContent>{composerOpen ? "Hide Composer" : "Show Composer"}</TooltipContent>
         </Tooltip>
       </div>
+      {exportNotice
+        ? createPortal(
+            <div
+              className="fixed right-4 bottom-4 z-50 flex max-w-sm items-center gap-2 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md"
+              role={exportNotice.kind === "error" ? "alert" : "status"}
+              aria-live={exportNotice.kind === "error" ? "assertive" : "polite"}
+            >
+              {exportNotice.kind === "success" ? (
+                <CheckCircle2 size={16} className="shrink-0 text-emerald-500" />
+              ) : (
+                <CircleAlert size={16} className="shrink-0 text-destructive" />
+              )}
+              <span>{exportNotice.message}</span>
+            </div>,
+            document.body,
+          )
+        : null}
     </header>
   );
 }

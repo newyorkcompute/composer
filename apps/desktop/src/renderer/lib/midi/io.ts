@@ -74,6 +74,18 @@ export function importMidiToClip(
   };
 }
 
+export function projectHasExportableMidi(project: Project): boolean {
+  for (const track of project.tracks) {
+    if (track.kind !== "midi") continue;
+    for (const clip of track.clips) {
+      if (expandedMidiClipNotes(clip).length > 0) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 export function exportProjectMidi(project: Project): ArrayBuffer {
   const midi = new Midi();
   midi.header.setTempo(project.tempo);
