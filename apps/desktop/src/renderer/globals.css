@@ -1548,10 +1548,71 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-piano-roll-body {
   position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: var(--piano-keyboard-width, 52px) minmax(0, 1fr);
+  grid-template-rows: 24px minmax(0, 1fr);
   flex: 1;
   min-height: 0;
   overflow: hidden;
+}
+
+.editor-piano-roll-ruler-gutter {
+  grid-column: 1;
+  grid-row: 1;
+  flex-shrink: 0;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--surface-2);
+}
+
+.editor-piano-roll-ruler-scroll {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-bottom: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-2) 88%, black 12%);
+}
+
+.editor-piano-roll-ruler {
+  position: relative;
+  height: 24px;
+  background-color: color-mix(in srgb, var(--surface-2) 88%, black 12%);
+  background-repeat: repeat;
+  will-change: transform;
+}
+
+.editor-piano-roll-ruler.is-empty {
+  width: 100% !important;
+  transform: none !important;
+  background-image: none !important;
+}
+
+.editor-piano-roll-ruler-tick {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  border-left: 1px solid color-mix(in srgb, var(--gray-400) 48%, transparent);
+  padding-left: 0.25rem;
+  font-size: 0.5625rem;
+  color: var(--text-muted);
+  font-family: var(--font-family-mono);
+  pointer-events: none;
+}
+
+.editor-piano-roll-ruler-tick span {
+  position: relative;
+  top: 0.25rem;
+}
+
+.editor-piano-keyboard-scroll {
+  grid-column: 1;
+  grid-row: 2;
+  flex-shrink: 0;
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+  background: var(--surface-2);
 }
 
 .editor-audio-editor-body {
@@ -1622,13 +1683,6 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   color: var(--muted-foreground);
 }
 
-.editor-piano-keyboard-scroll {
-  flex-shrink: 0;
-  overflow: hidden;
-  border-right: 1px solid var(--border);
-  background: var(--surface-2);
-}
-
 .editor-piano-keyboard {
   display: flex;
   flex-direction: column;
@@ -1674,7 +1728,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-piano-roll-grid-scroll {
-  flex: 1;
+  grid-column: 2;
+  grid-row: 2;
   min-width: 0;
   overflow: auto;
   background: var(--surface-2);
@@ -1719,6 +1774,16 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   inset: 0;
   pointer-events: none;
   z-index: 0;
+}
+
+.editor-piano-roll-post-roll {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  pointer-events: none;
+  z-index: 0;
+  background: color-mix(in srgb, var(--surface-1) 28%, transparent);
+  border-left: 1px solid color-mix(in srgb, var(--border-subtle) 70%, transparent);
 }
 
 .editor-piano-roll-beat-line {

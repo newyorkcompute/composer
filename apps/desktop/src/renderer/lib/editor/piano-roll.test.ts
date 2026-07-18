@@ -9,12 +9,15 @@ import {
   isBlackKey,
   midiNoteName,
   midiPitchLabel,
+  pianoRollRulerBarSpan,
   pitchRangeLabel,
   pitchToRowIndex,
   pitchToY,
   pointToPitch,
+  projectBarBoundaryToClipLocalBeat,
   projectBeatToClipBeat,
   rowIndexToPitch,
+  visiblePianoRollRulerTicks,
 } from "./piano-roll";
 
 describe("piano-roll helpers", () => {
@@ -78,5 +81,69 @@ describe("piano-roll helpers", () => {
     expect(centeredPianoScrollTop(127, 160)).toBe(0);
     expect(centeredPianoScrollTop(60, 160)).toBe(797.5);
     expect(centeredPianoScrollTop(0, 160)).toBe(1504);
+  });
+});
+
+describe("piano roll ruler ticks", () => {
+  it("maps project bar boundaries to clip-local beats", () => {
+    expect(projectBarBoundaryToClipLocalBeat(8, 34, 4)).toBe(-2);
+    expect(projectBarBoundaryToClipLocalBeat(9, 34, 4)).toBe(2);
+  });
+
+  it("covers bars that intersect a clip even when it starts mid-bar", () => {
+    expect(pianoRollRulerBarSpan(34, 8, 4)).toEqual({ startBar: 8, endBar: 10 });
+  });
+
+  it("includes the ending bar boundary only when the clip reaches it", () => {
+    expect(pianoRollRulerBarSpan(32, 16, 4)).toEqual({
+      startBar: 8,
+      endBar: 12,
+    });
+    expect(pianoRollRulerBarSpan(32, 15.5, 4)).toEqual({
+      startBar: 8,
+      endBar: 11,
+    });
+  });
+
+  it("returns visible ticks aligned to project bar numbers", () => {
+    const ticks = visiblePianoRollRulerTicks({
+      clipStartBeat: 34,
+      clipDurationBeats: 8,
+      scrollLeft: 0,
+      viewportWidth: 120,
+      pixelsPerBeat: 24,
+      beatsPerBar: 4,
+      overscanBeats: 4,
+    });
+    expect(ticks).toEqual([
+      { localBeat: -2, barNumber: 9 },
+      { localBeat: 2, barNumber: 10 },
+      { localBeat: 6, barNumber: 11 },
+    ]);
+  });
+
+  it("labels the exact ending project bar boundary", () => {
+    const ticks = visiblePianoRollRulerTicks({
+      clipStartBeat: 32,
+      clipDurationBeats: 16,
+      scrollLeft: 0,
+      viewportWidth: 16 * 24,
+      pixelsPerBeat: 24,
+      beatsPerBar: 4,
+    });
+    expect(ticks.map((tick) => tick.barNumber)).toEqual([9, 10, 11, 12, 13]);
+  });
+
+  it("virtualizes ticks to the horizontal viewport", () => {
+    const ticks = visiblePianoRollRulerTicks({
+      clipStartBeat: 0,
+      clipDurationBeats: 64,
+      scrollLeft: 24 * 20,
+      viewportWidth: 240,
+      pixelsPerBeat: 24,
+      beatsPerBar: 4,
+      overscanBeats: 0,
+    });
+    expect(ticks.map((tick) => tick.barNumber)).toEqual([6, 7, 8]);
   });
 });

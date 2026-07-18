@@ -42,11 +42,14 @@ import {
   pointToPitch,
   projectBeatToClipBeat,
   rowIndexToPitch,
+  visiblePianoRollRulerTicks,
 } from "@/lib/editor/piano-roll";
 import {
   clampScrollOffset,
+  computeFittedPianoPixelsPerBeat,
   computeHorizontalZoomScroll,
   computeVerticalZoomScroll,
+  pianoRollContentWidth,
   pianoWheelZoomPixelsPerBeat,
   pianoWheelZoomRowHeight,
 } from "@/lib/editor/piano-roll-zoom";
@@ -214,6 +217,8 @@ export function PianoRoll({
   const gridContentRef = useRef<HTMLDivElement>(null);
   const keyboardScrollRef = useRef<HTMLDivElement>(null);
   const centeredClipIdRef = useRef<string | null | undefined>(undefined);
+  const fitClipModeRef = useRef(false);
+  const fitClipClipIdRef = useRef<string | null>(null);
   const prevZoom = useRef({ pixelsPerBeat, rowHeight });
   const pendingZoomScroll = useRef<{
     scrollLeft?: number;
@@ -240,7 +245,20 @@ export function PianoRoll({
   const [velocityDraft, setVelocityDraft] = useState<number | null>(null);
 
   pixelsPerBeatRef.current = pixelsPerBeat;
-  setPixelsPerBeatRef.current = setPixelsPerBeat;
+
+  const exitFitClipMode = useCallback(() => {
+    fitClipModeRef.current = false;
+  }, []);
+
+  const applyUserPixelsPerBeat = useCallback(
+    (value: number) => {
+      exitFitClipMode();
+      setPixelsPerBeat(value);
+    },
+    [exitFitClipMode, setPixelsPerBeat],
+  );
+
+  setPixelsPerBeatRef.current = applyUserPixelsPerBeat;
 
   const previewHorizontalZoom = useCallback(
     (scale: number, scrollLeft: number) => {
@@ -323,10 +341,13 @@ export function PianoRoll({
   const selectedSourceBounds = selectedClip
     ? { startBeat: selectedClip.startBeat, durationBeats: selectedSourceDuration }
     : null;
-  const gridWidth = selectedClip
+  const clipPixelWidth = selectedClip
     ? beatToPx(selectedSourceDuration, pixelsPerBeat)
-    : 400;
-  const contentWidth = Math.max(gridWidth, 300);
+    : 0;
+  const { scrollLeft, viewportWidth } = useHorizontalScrollViewport({
+    scrollRef: gridScrollRef,
+  });
+  const contentWidth = pianoRollContentWidth(viewportWidth, clipPixelWidth);
   const rollHeight = pianoRollHeight(rowHeight);
   const noteHeight = rowHeight - 2;
   const isDisabled = !selectedClip;
@@ -361,13 +382,31 @@ export function PianoRoll({
     velocityDraft ?? selectedVelocity.value ?? (selectedClipNotes.length > 0 ? "Mixed" : "--");
   const canQuantizeSelectedNotes = editableSelectedCount > 0 && snapBeats !== null;
   const displayNotes = previewNotes ?? selectedClip?.notes ?? [];
-  const { scrollLeft, viewportWidth } = useHorizontalScrollViewport({
-    scrollRef: gridScrollRef,
-  });
   const beatGridStyle = useMemo(
     () => ({ backgroundImage: beatGridBackground(pixelsPerBeat) }),
     [pixelsPerBeat],
   );
+  const rulerTicks = useMemo(() => {
+    if (!selectedClip) return [];
+    const overscanBeats =
+      DEFAULT_OVERSCAN_BARS * project.timeSignature.beatsPerBar;
+    return visiblePianoRollRulerTicks({
+      clipStartBeat: selectedClip.startBeat,
+      clipDurationBeats: selectedSourceDuration,
+      scrollLeft,
+      viewportWidth,
+      pixelsPerBeat,
+      beatsPerBar: project.timeSignature.beatsPerBar,
+      overscanBeats,
+    });
+  }, [
+    pixelsPerBeat,
+    project.timeSignature.beatsPerBar,
+    scrollLeft,
+    selectedClip,
+    selectedSourceDuration,
+    viewportWidth,
+  ]);
   const visibleNotes = useMemo(() => {
     if (!selectedClip) return displayNotes;
     const overscanBeats =
@@ -424,6 +463,44 @@ export function PianoRoll({
     },
     [contentWidth, rollHeight],
   );
+
+  useLayoutEffect(() => {
+    const clipId = selectedClip?.id ?? null;
+    if (fitClipClipIdRef.current !== clipId) {
+      fitClipClipIdRef.current = clipId;
+      fitClipModeRef.current = clipId !== null;
+    }
+  }, [selectedClip?.id]);
+
+  useLayoutEffect(() => {
+    if (!fitClipModeRef.current || !selectedClip || viewportWidth <= 0) return;
+
+    const fitted = computeFittedPianoPixelsPerBeat(
+      selectedSourceDuration,
+      viewportWidth,
+    );
+    if (fitted !== pixelsPerBeatRef.current) {
+      pendingZoomScroll.current = {
+        ...pendingZoomScroll.current,
+        scrollLeft: 0,
+      };
+      setPixelsPerBeat(fitted);
+      return;
+    }
+
+    const pendingScrollTop = pendingZoomScroll.current?.scrollTop;
+    pendingZoomScroll.current =
+      pendingScrollTop === undefined ? null : { scrollTop: pendingScrollTop };
+    const grid = gridScrollRef.current;
+    if (grid && grid.scrollLeft !== 0) {
+      grid.scrollLeft = 0;
+    }
+  }, [
+    selectedClip?.id,
+    selectedSourceDuration,
+    setPixelsPerBeat,
+    viewportWidth,
+  ]);
 
   useLayoutEffect(() => {
     const grid = gridScrollRef.current;
@@ -1250,6 +1327,47 @@ export function PianoRoll({
     ],
   );
 
+  const handleResetTimeZoom = useCallback(() => {
+    fitClipModeRef.current = true;
+    if (selectedClip && viewportWidth > 0 && selectedSourceDuration > 0) {
+      const fitted = computeFittedPianoPixelsPerBeat(
+        selectedSourceDuration,
+        viewportWidth,
+      );
+      if (fitted !== pixelsPerBeatRef.current) {
+        pendingZoomScroll.current = {
+          ...pendingZoomScroll.current,
+          scrollLeft: 0,
+        };
+        setPixelsPerBeat(fitted);
+      } else {
+        const pendingScrollTop = pendingZoomScroll.current?.scrollTop;
+        pendingZoomScroll.current =
+          pendingScrollTop === undefined ? null : { scrollTop: pendingScrollTop };
+        const grid = gridScrollRef.current;
+        if (grid && grid.scrollLeft !== 0) {
+          grid.scrollLeft = 0;
+        }
+      }
+      return;
+    }
+    resetHorizontalZoom();
+  }, [
+    resetHorizontalZoom,
+    selectedClip,
+    selectedSourceDuration,
+    setPixelsPerBeat,
+    viewportWidth,
+  ]);
+
+  const handleZoomHorizontal = useCallback(
+    (direction: "in" | "out") => {
+      exitFitClipMode();
+      zoomHorizontal(direction);
+    },
+    [exitFitClipMode, zoomHorizontal],
+  );
+
   return (
     <div
       className={cn(
@@ -1377,9 +1495,9 @@ export function PianoRoll({
               label="Time"
               icon={<ArrowLeftRight size={12} />}
               percent={horizontalZoomPercent}
-              onZoomIn={() => zoomHorizontal("in")}
-              onZoomOut={() => zoomHorizontal("out")}
-              onReset={resetHorizontalZoom}
+              onZoomIn={() => handleZoomHorizontal("in")}
+              onZoomOut={() => handleZoomHorizontal("out")}
+              onReset={handleResetTimeZoom}
               tooltip={`Time zoom · ${PIANO_GESTURE_HELP}`}
             />
             <ZoomGroup
@@ -1415,6 +1533,37 @@ export function PianoRoll({
         hidden={collapsed}
         inert={collapsed}
       >
+        <div
+          className="editor-piano-roll-ruler-gutter"
+          style={{ width: PIANO_KEYBOARD_WIDTH }}
+          aria-hidden
+        />
+
+        <div className="editor-piano-roll-ruler-scroll" aria-hidden>
+          <div
+            className={cn(
+              "editor-piano-roll-ruler",
+              !selectedClip && "is-empty",
+            )}
+            style={{
+              width: contentWidth,
+              transform: `translateX(${-scrollLeft}px)`,
+              backgroundImage: beatGridStyle.backgroundImage,
+            }}
+          >
+            {selectedClip &&
+              rulerTicks.map((tick) => (
+                <div
+                  key={tick.barNumber}
+                  className="editor-piano-roll-ruler-tick"
+                  style={{ left: beatToPx(tick.localBeat, pixelsPerBeat) }}
+                >
+                  <span>{tick.barNumber}</span>
+                </div>
+              ))}
+          </div>
+        </div>
+
         <div
           ref={keyboardScrollRef}
           className="editor-piano-keyboard-scroll"
@@ -1485,6 +1634,16 @@ export function PianoRoll({
               style={beatGridStyle}
               aria-hidden
             />
+            {selectedClip && clipPixelWidth < contentWidth && (
+              <div
+                className="editor-piano-roll-post-roll"
+                style={{
+                  left: clipPixelWidth,
+                  width: contentWidth - clipPixelWidth,
+                }}
+                aria-hidden
+              />
+            )}
             {selectedClip && (
               <PianoRollPlayhead
                 clipStartBeat={selectedClip.startBeat}

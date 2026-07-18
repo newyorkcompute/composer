@@ -99,3 +99,91 @@ export function centeredPianoScrollTop(
 export function pitchRangeLabel(): string {
   return `${midiPitchLabel(PIANO_LOW_PITCH)}–${midiPitchLabel(PIANO_HIGH_PITCH)}`;
 }
+
+export type PianoRollRulerTick = {
+  /** Clip-local beat position (x = localBeat * pixelsPerBeat). */
+  localBeat: number;
+  /** 1-based project bar number shown at this tick. */
+  barNumber: number;
+};
+
+/** Inclusive project bar-boundary indices covered by a clip's project-time span. */
+export function pianoRollRulerBarSpan(
+  clipStartBeat: number,
+  clipDurationBeats: number,
+  beatsPerBar: number,
+): { startBar: number; endBar: number } {
+  if (!Number.isFinite(beatsPerBar) || beatsPerBar <= 0) {
+    return { startBar: 0, endBar: 0 };
+  }
+  if (!Number.isFinite(clipDurationBeats) || clipDurationBeats <= 0) {
+    return { startBar: 0, endBar: 0 };
+  }
+  const clipEndBeat = clipStartBeat + clipDurationBeats;
+  return {
+    startBar: Math.floor(clipStartBeat / beatsPerBar),
+    endBar: Math.floor(clipEndBeat / beatsPerBar),
+  };
+}
+
+/** Clip-local beat for a project bar boundary (may be negative when the clip starts mid-bar). */
+export function projectBarBoundaryToClipLocalBeat(
+  barIndex: number,
+  clipStartBeat: number,
+  beatsPerBar: number,
+): number {
+  return barIndex * beatsPerBar - clipStartBeat;
+}
+
+/**
+ * Visible project bar ticks for the piano-roll ruler. Bar labels follow project bar numbers
+ * even when the clip starts off a bar boundary.
+ */
+export function visiblePianoRollRulerTicks(params: {
+  clipStartBeat: number;
+  clipDurationBeats: number;
+  scrollLeft: number;
+  viewportWidth: number;
+  pixelsPerBeat: number;
+  beatsPerBar: number;
+  overscanBeats?: number;
+}): PianoRollRulerTick[] {
+  const {
+    clipStartBeat,
+    clipDurationBeats,
+    scrollLeft,
+    viewportWidth,
+    pixelsPerBeat,
+    beatsPerBar,
+  } = params;
+  const overscanBeats = params.overscanBeats ?? 0;
+
+  if (pixelsPerBeat <= 0 || beatsPerBar <= 0 || clipDurationBeats <= 0) {
+    return [];
+  }
+
+  const visibleStartBeat = scrollLeft / pixelsPerBeat - overscanBeats;
+  const visibleEndBeat =
+    (scrollLeft + Math.max(0, viewportWidth)) / pixelsPerBeat + overscanBeats;
+
+  const { startBar, endBar } = pianoRollRulerBarSpan(
+    clipStartBeat,
+    clipDurationBeats,
+    beatsPerBar,
+  );
+
+  const ticks: PianoRollRulerTick[] = [];
+  for (let bar = startBar; bar <= endBar; bar++) {
+    const localBeat = projectBarBoundaryToClipLocalBeat(
+      bar,
+      clipStartBeat,
+      beatsPerBar,
+    );
+    if (localBeat < visibleStartBeat || localBeat > visibleEndBeat) {
+      continue;
+    }
+    ticks.push({ localBeat, barNumber: bar + 1 });
+  }
+
+  return ticks;
+}
