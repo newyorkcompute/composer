@@ -76,6 +76,7 @@ import { snapBeatForMode, projectEndBeat } from "@/lib/editor/clip-edit";
 import { resolveBottomEditorKind } from "@/lib/editor/bottom-editor-kind";
 import {
   COMPOSER_LAYOUT_BREAKPOINT,
+  COMPOSER_PANEL_DEFAULT_OPEN,
   COMPOSER_PANEL_DEFAULT_WIDTH,
   PIANO_ROLL_DEFAULT_HEIGHT,
   clampToBounds,
@@ -281,7 +282,7 @@ function EditorAppInner() {
       projectGeneration,
     );
   }
-  const [composerOpen, setComposerOpen] = useState(true);
+  const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(false);
   const [pianoRollPanelHeight, setPianoRollPanelHeight] = useState(
     PIANO_ROLL_DEFAULT_HEIGHT,
