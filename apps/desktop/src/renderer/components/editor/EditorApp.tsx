@@ -982,12 +982,11 @@ function EditorAppInner() {
           <div className="editor-file-drop-message">Drop MIDI or audio to import</div>
         </div>
       )}
+      <TransportBar
+        composerOpen={composerOpen}
+        onComposerToggle={() => setComposerOpen((open) => !open)}
+      />
       <div className="editor-main">
-        <TransportBar
-          composerOpen={composerOpen}
-          onComposerToggle={() => setComposerOpen((open) => !open)}
-        />
-
         <div className="editor-toolbar-secondary">
           <Tooltip>
             <TooltipTrigger asChild>

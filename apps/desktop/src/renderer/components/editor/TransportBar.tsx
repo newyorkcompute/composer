@@ -8,12 +8,18 @@ import {
   Undo2,
   Redo2,
   Download,
+  ChevronDown,
   PanelRightClose,
   PanelRightOpen,
 } from "lucide-react";
 import { ComposerLogo } from "@/components/brand/ComposerLogo";
 import { ProjectSettingsPopover } from "@/components/editor/ProjectSettingsPopover";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
 import {
   Tooltip,
@@ -127,6 +133,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
   const { isPlaying, play, stop } = usePlayback();
   const { cycleEnabled, toggleCycle } = useArrangementSession();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [bounceProgress, setBounceProgress] = useState<BounceProgress | null>(null);
   const [draftMasterVolume, setDraftMasterVolume] = useState(project.masterVolume);
   const bounceAbortRef = useRef<AbortController | null>(null);
@@ -267,8 +274,8 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
 
   return (
     <header className="editor-transport" role="toolbar" aria-label="Transport controls">
-      <div className="flex items-center gap-2 min-w-0">
-        <div className="flex items-center gap-1 rounded-md bg-secondary p-1">
+      <div className="editor-transport-start">
+        <div className="flex shrink-0 items-center gap-1 rounded-md bg-secondary p-1">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -308,7 +315,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
             </TooltipContent>
           </Tooltip>
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -347,22 +354,23 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
         />
       </div>
 
-      <div className="flex items-center gap-2 min-w-0">
-        <ComposerLogo size={18} className="text-muted-foreground" />
+      <div className="editor-transport-center">
+        <ComposerLogo size={18} className="shrink-0 text-muted-foreground" />
         <h1 className="truncate text-sm font-semibold tracking-tight">{project.name}</h1>
         <ProjectSettingsPopover open={settingsOpen} onOpenChange={setSettingsOpen} />
       </div>
 
-      <div className="flex items-center gap-2">
+      <div className="editor-transport-end">
         {isBouncing ? (
-          <div className="flex items-center gap-2" aria-live="polite">
-            <span className="text-xs text-muted-foreground whitespace-nowrap tabular-nums">
+          <div className="flex min-w-0 items-center gap-2" aria-live="polite">
+            <span className="truncate text-xs text-muted-foreground tabular-nums">
               {bounceProgressLabel(bounceProgress)}
             </span>
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="shrink-0"
               onClick={handleCancelBounce}
             >
               Cancel
@@ -370,8 +378,8 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
           </div>
         ) : (
           <>
-            <div className="editor-master-volume-control">
-              <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
+            <div className="editor-master-volume-control min-w-0">
+              <span className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground">
                 Master
               </span>
               <Slider
@@ -394,48 +402,55 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
                 aria-label="Master volume"
               />
             </div>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void handleExportMidi()}
-                >
+            <Popover open={exportOpen} onOpenChange={setExportOpen}>
+              <PopoverTrigger asChild>
+                <Button type="button" variant="ghost" size="sm" className="shrink-0">
                   <Download size={14} />
-                  <span className="hidden sm:inline">Export MIDI</span>
+                  Export
+                  <ChevronDown size={14} className="opacity-60" />
                 </Button>
-              </TooltipTrigger>
-              <TooltipContent>Export MIDI</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void handleExportWav()}
-                >
-                  <Download size={14} />
-                  <span className="hidden sm:inline">Export WAV</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Bounce mix to WAV</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void handleExportStems()}
-                >
-                  <Download size={14} />
-                  <span className="hidden sm:inline">Export Stems</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Bounce one WAV per track</TooltipContent>
-            </Tooltip>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-48 p-1">
+                <div className="flex flex-col gap-0.5">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="justify-start"
+                    onClick={() => {
+                      setExportOpen(false);
+                      void handleExportMidi();
+                    }}
+                  >
+                    Export MIDI
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="justify-start"
+                    onClick={() => {
+                      setExportOpen(false);
+                      void handleExportWav();
+                    }}
+                  >
+                    Export WAV
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="justify-start"
+                    onClick={() => {
+                      setExportOpen(false);
+                      void handleExportStems();
+                    }}
+                  >
+                    Export Stems
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
           </>
         )}
         <Tooltip>
@@ -444,6 +459,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
               type="button"
               variant="outline"
               size="icon-sm"
+              className="shrink-0"
               onClick={onComposerToggle}
               aria-label={composerOpen ? "Hide Composer" : "Show Composer"}
               aria-pressed={composerOpen}
