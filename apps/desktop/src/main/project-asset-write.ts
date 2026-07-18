@@ -1,5 +1,14 @@
-import { constants } from "node:fs";
-import { lstat, mkdir, open, realpath, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { constants, type Stats } from "node:fs";
+import {
+  lstat,
+  mkdir,
+  open,
+  realpath,
+  rename,
+  rm,
+  type FileHandle,
+} from "node:fs/promises";
 import path from "node:path";
 
 const ASSETS_DIRECTORY = "assets";
@@ -136,4 +145,156 @@ export async function deleteProjectAsset(
   }
 
   await rm(targetPath, { force: true });
+}
+
+type OpenReadableProjectAsset = {
+  filePath: string;
+  handle: FileHandle;
+  fileStat: Stats;
+};
+
+async function openReadableProjectAsset(
+  assetRoot: string,
+  relativeAssetPath: string,
+): Promise<OpenReadableProjectAsset> {
+  const normalized = assertRelativeAssetPath(relativeAssetPath);
+  const assetsRoot = path.join(assetRoot, ASSETS_DIRECTORY);
+  const targetPath = path.join(assetRoot, normalized);
+  const resolvedAssetsRoot = await assertAssetsRoot(assetRoot);
+  await assertNoSymlinkedPath(assetsRoot, targetPath);
+  const resolvedTarget = await realpath(targetPath);
+  if (
+    resolvedTarget !== resolvedAssetsRoot &&
+    !resolvedTarget.startsWith(`${resolvedAssetsRoot}${path.sep}`)
+  ) {
+    throw new AssetPathError("Asset path escapes project assets directory.");
+  }
+  const entry = await lstat(targetPath);
+  if (!entry.isFile()) {
+    throw new AssetPathError("Audio asset path is not a regular file.");
+  }
+
+  const handle = await open(
+    targetPath,
+    constants.O_RDONLY | constants.O_NOFOLLOW,
+  );
+  try {
+    const fileStat = await handle.stat();
+    if (!fileStat.isFile()) {
+      throw new AssetPathError("Audio asset path is not a regular file.");
+    }
+    return { filePath: targetPath, handle, fileStat };
+  } catch (error) {
+    await handle.close();
+    throw error;
+  }
+}
+
+/**
+ * Read inexpensive asset metadata after validating that the path is a regular,
+ * non-symlinked file contained by the canonical project assets directory.
+ */
+export async function statReadableProjectAsset(
+  assetRoot: string,
+  relativeAssetPath: string,
+): Promise<{ size: number; mtimeMs: number }> {
+  const readable = await openReadableProjectAsset(
+    assetRoot,
+    relativeAssetPath,
+  );
+  try {
+    return {
+      size: readable.fileStat.size,
+      mtimeMs: readable.fileStat.mtimeMs,
+    };
+  } finally {
+    await readable.handle.close();
+  }
+}
+
+/**
+ * Copy a project asset between roots without following symlinks or escaping
+ * the canonical assets directory.
+ */
+export async function copyProjectAsset(
+  sourceRoot: string,
+  targetRoot: string,
+  relativeAssetPath: string,
+): Promise<void> {
+  const normalized = assertRelativeAssetPath(relativeAssetPath);
+  const targetPath = path.join(targetRoot, normalized);
+  if (
+    path.resolve(sourceRoot, normalized) === path.resolve(targetPath)
+  ) {
+    await statReadableProjectAsset(sourceRoot, normalized);
+    return;
+  }
+
+  const targetAssetsRoot = path.join(targetRoot, ASSETS_DIRECTORY);
+  await mkdir(targetAssetsRoot, { recursive: true });
+  const resolvedTargetAssetsRoot = await assertAssetsRoot(targetRoot);
+  const parentDirectory = path.dirname(targetPath);
+  await mkdir(parentDirectory, { recursive: true });
+  const resolvedParent = await realpath(parentDirectory);
+  if (
+    resolvedParent !== resolvedTargetAssetsRoot &&
+    !resolvedParent.startsWith(`${resolvedTargetAssetsRoot}${path.sep}`)
+  ) {
+    throw new AssetPathError("Asset path escapes project assets directory.");
+  }
+  await assertNoSymlinkedPath(targetAssetsRoot, parentDirectory);
+
+  const temporaryPath = `${targetPath}.copy-${randomUUID()}.tmp`;
+  let sourceHandle: FileHandle | null = null;
+  let targetHandle: FileHandle | null = null;
+  let temporaryCreated = false;
+  try {
+    const readable = await openReadableProjectAsset(sourceRoot, normalized);
+    sourceHandle = readable.handle;
+    targetHandle = await open(
+      temporaryPath,
+      constants.O_WRONLY |
+        constants.O_CREAT |
+        constants.O_EXCL |
+        constants.O_NOFOLLOW,
+      0o600,
+    );
+    temporaryCreated = true;
+
+    const buffer = Buffer.allocUnsafe(64 * 1024);
+    while (true) {
+      const { bytesRead } = await sourceHandle.read(
+        buffer,
+        0,
+        buffer.byteLength,
+        null,
+      );
+      if (bytesRead === 0) break;
+
+      let written = 0;
+      while (written < bytesRead) {
+        const result = await targetHandle.write(
+          buffer,
+          written,
+          bytesRead - written,
+          null,
+        );
+        written += result.bytesWritten;
+      }
+    }
+
+    await targetHandle.close();
+    targetHandle = null;
+    await sourceHandle.close();
+    sourceHandle = null;
+    await rename(temporaryPath, targetPath);
+    temporaryCreated = false;
+    await assertNoSymlinkedPath(targetAssetsRoot, targetPath);
+  } finally {
+    await targetHandle?.close().catch(() => undefined);
+    await sourceHandle?.close().catch(() => undefined);
+    if (temporaryCreated) {
+      await rm(temporaryPath, { force: true }).catch(() => undefined);
+    }
+  }
 }

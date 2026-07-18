@@ -1,10 +1,20 @@
-import { mkdir, mkdtemp, readlink, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readlink,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   AssetPathError,
   assertRelativeAssetPath,
+  copyProjectAsset,
   deleteProjectAsset,
   writeProjectAsset,
 } from "./project-asset-write";
@@ -101,5 +111,30 @@ describe("deleteProjectAsset", () => {
     await expect(
       deleteProjectAsset(root, "assets/linked/staged.wav"),
     ).rejects.toThrow(AssetPathError);
+  });
+});
+
+describe("copyProjectAsset", () => {
+  it("removes its private temporary file when atomic replacement fails", async () => {
+    const sourceRoot = await makeTempDir();
+    const targetRoot = await makeTempDir();
+    const relativePath = "assets/take.wav";
+    await writeProjectAsset(
+      sourceRoot,
+      relativePath,
+      Uint8Array.from([1, 2, 3]),
+    );
+    await mkdir(path.join(targetRoot, relativePath), { recursive: true });
+
+    await expect(
+      copyProjectAsset(sourceRoot, targetRoot, relativePath),
+    ).rejects.toThrow();
+
+    const targetEntries = await readdir(
+      path.join(targetRoot, "assets"),
+    );
+    expect(
+      targetEntries.filter((entry) => entry.includes(".copy-")),
+    ).toEqual([]);
   });
 });

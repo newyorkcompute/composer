@@ -41,9 +41,13 @@ import {
   deleteProjectAsset,
   writeProjectAsset,
 } from "./project-asset-write";
-
-const PROJECT_FILENAME = "project.composer";
-const ASSETS_DIRECTORY = "assets";
+import { runManualSaveWithBackup } from "./project-manual-backup";
+import {
+  ASSETS_DIRECTORY,
+  clearRecoveryDirectory,
+  PROJECT_FILENAME,
+  runRecoveryAutosave,
+} from "./recovery-autosave";
 
 function safeFilename(filename: string): string {
   const extension = path.extname(filename).toLowerCase();
@@ -279,12 +283,7 @@ export class ProjectService {
 
   async autosave(project: Project): Promise<void> {
     await this.enqueueOperation(async () => {
-      await mkdir(this.recoveryDirectory, { recursive: true });
-      await this.copyAssets(this.assetRoot, this.recoveryDirectory);
-      await this.atomicWrite(
-        path.join(this.recoveryDirectory, PROJECT_FILENAME),
-        JSON.stringify(createProjectFile(project), null, 2),
-      );
+      await runRecoveryAutosave(project, this.assetRoot, this.recoveryDirectory);
     });
   }
 
@@ -541,10 +540,11 @@ export class ProjectService {
   ): Promise<SaveProjectResult> {
     await mkdir(path.join(directory, ASSETS_DIRECTORY), { recursive: true });
     const filePath = path.join(directory, PROJECT_FILENAME);
-    await this.atomicWrite(
-      filePath,
-      JSON.stringify(createProjectFile(project), null, 2),
-    );
+    const contents = JSON.stringify(createProjectFile(project), null, 2);
+    await runManualSaveWithBackup(directory, contents, {
+      writeProjectDocument: (projectPath, projectContents) =>
+        this.atomicWrite(projectPath, projectContents),
+    });
     await this.addRecent(project.name, filePath);
     await this.clearRecovery();
     return { saved: true };
@@ -580,7 +580,7 @@ export class ProjectService {
     if (path.resolve(this.assetRoot) === path.resolve(this.recoveryDirectory)) {
       return;
     }
-    await rm(this.recoveryDirectory, { recursive: true, force: true });
+    await clearRecoveryDirectory(this.recoveryDirectory);
   }
 
   private async cleanupWorkingRoot(candidate: string): Promise<void> {
