@@ -5,11 +5,8 @@ import {
   audioClipSourceEndBeats,
   audioClipSourceStartBeats,
   audioSourceDurationBeats,
-  clipYRatioFromGain,
   dbToGain,
-  gainFromClipYRatio,
   gainToDb,
-  MAX_AUDIO_GAIN,
   MIN_CLIP_DURATION_BEATS,
   setAudioClipFadeIn,
   setAudioClipFadeOut,
@@ -303,16 +300,6 @@ describe("audio-clip-edit", () => {
       expect(dbToGain(0)).toBeCloseTo(1);
       expect(dbToGain(6.0206)).toBeCloseTo(2, 2);
       expect(dbToGain(Number.NEGATIVE_INFINITY)).toBe(0);
-    });
-
-    it("maps clip y ratio to gain and back", () => {
-      expect(gainFromClipYRatio(0)).toBe(MAX_AUDIO_GAIN);
-      expect(gainFromClipYRatio(0.5)).toBe(1);
-      expect(gainFromClipYRatio(1)).toBe(0);
-
-      expect(clipYRatioFromGain(2)).toBe(0);
-      expect(clipYRatioFromGain(1)).toBe(0.5);
-      expect(clipYRatioFromGain(0)).toBe(1);
     });
   });
 

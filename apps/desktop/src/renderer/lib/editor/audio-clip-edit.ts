@@ -236,13 +236,3 @@ export function dbToGain(db: number): number {
   }
   return 10 ** (db / 20);
 }
-
-export function gainFromClipYRatio(yRatio: number): number {
-  const clamped = clampRange(yRatio, 0, 1);
-  return MAX_AUDIO_GAIN * (1 - clamped);
-}
-
-export function clipYRatioFromGain(gain: number): number {
-  const clampedGain = clampRange(gain, MIN_AUDIO_GAIN, MAX_AUDIO_GAIN);
-  return 1 - clampedGain / MAX_AUDIO_GAIN;
-}

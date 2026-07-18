@@ -1218,25 +1218,6 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   background: var(--base-white);
 }
 
-.editor-clip-gain-line {
-  position: absolute;
-  z-index: 2;
-  left: 4px;
-  right: 4px;
-  height: 2px;
-  padding: 4px 0;
-  margin: -4px 0;
-  background: rgb(255 255 255 / 55%);
-  background-clip: content-box;
-  cursor: ns-resize;
-  pointer-events: auto;
-  touch-action: none;
-}
-
-.editor-clip-gain-line:hover {
-  background: var(--base-white);
-}
-
 .editor-clip-trim-handle {
   position: absolute;
   z-index: 3;
@@ -1249,7 +1230,6 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-clip-trim-handle:focus-visible,
 .editor-clip-fade-handle:focus-visible,
-.editor-clip-gain-line:focus-visible,
 .editor-clip:focus-visible {
   outline: 2px solid var(--base-white);
   outline-offset: 1px;

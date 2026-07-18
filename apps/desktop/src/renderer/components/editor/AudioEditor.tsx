@@ -162,7 +162,6 @@ export function AudioEditor({
                 sourceOffsetBeats={sourceOffset}
                 durationBeats={selectedClip.durationBeats}
                 tempoBpm={project.tempo}
-                gain={gain}
                 fadeInBeats={fadeIn}
                 fadeOutBeats={fadeOut}
                 fit="stretch"
@@ -193,7 +192,7 @@ export function AudioEditor({
                 </div>
               </dl>
               <p className="editor-audio-editor-hint">
-                Trim, fades, and gain can be edited on the clip in the arrangement.
+                Trim and fades can be edited on the clip in the arrangement.
               </p>
             </aside>
           </>

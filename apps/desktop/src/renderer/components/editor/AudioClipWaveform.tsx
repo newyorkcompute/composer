@@ -10,7 +10,6 @@ import {
   intersectWithViewport,
   mapVisibleRegionToSource,
 } from "@/lib/audio/waveform-viewport";
-import { DEFAULT_AUDIO_GAIN } from "@/lib/editor/audio-clip-edit";
 import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
 
 const WAVEFORM_CANVAS_LEFT_VAR = "--editor-waveform-canvas-left";
@@ -22,7 +21,6 @@ type AudioClipWaveformProps = {
   sourceOffsetBeats?: number;
   durationBeats: number;
   tempoBpm: number;
-  gain?: number;
   fadeInBeats?: number;
   fadeOutBeats?: number;
   /**
@@ -44,7 +42,6 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
   sourceOffsetBeats = 0,
   durationBeats,
   tempoBpm,
-  gain = DEFAULT_AUDIO_GAIN,
   fadeInBeats = 0,
   fadeOutBeats = 0,
   fit = "source",
@@ -223,7 +220,6 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       peaks,
       layout.cssWidth,
       cssHeight,
-      gain,
       fadeInBeats,
       fadeOutBeats,
       durationBeats,
@@ -237,7 +233,6 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     fadeInBeats,
     fadeOutBeats,
     fit,
-    gain,
     isVisible,
     size.height,
     sourceOffsetBeats,

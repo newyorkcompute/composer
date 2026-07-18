@@ -35,7 +35,6 @@ import {
   applyAudioClipControlKeyboard,
   audioFadeInSliderBounds,
   audioFadeOutSliderBounds,
-  audioGainSliderBounds,
   audioTrimEndSliderBounds,
   audioTrimStartSliderBounds,
   parseAudioClipControlKeyboard,
@@ -49,13 +48,8 @@ import {
 import { clipAccessibilitySemantics } from "@/lib/editor/clip-accessibility";
 import {
   audioSourceDurationBeats,
-  clipYRatioFromGain,
-  DEFAULT_AUDIO_GAIN,
-  gainFromClipYRatio,
-  gainToDb,
   setAudioClipFadeIn,
   setAudioClipFadeOut,
-  setAudioClipGain,
   trimAudioClipEnd,
   trimAudioClipStart,
 } from "@/lib/editor/audio-clip-edit";
@@ -88,15 +82,13 @@ type ClipDragMode =
   | "trim-start"
   | "trim-end"
   | "fade-in"
-  | "fade-out"
-  | "gain";
+  | "fade-out";
 
 const AUDIO_EDIT_MODES: readonly ClipDragMode[] = [
   "trim-start",
   "trim-end",
   "fade-in",
   "fade-out",
-  "gain",
 ];
 
 const MIDI_EDGE_EDIT_MODES: readonly ClipDragMode[] = ["loop-end", "content-end"];
@@ -130,11 +122,8 @@ type ClipDragState = {
   midiSourceClip: MidiClip | null;
   audioSourceClip: AudioClip | null;
   sourceDurationBeats: number | null;
-  startGain: number;
   startFadeInBeats: number;
   startFadeOutBeats: number;
-  startClipTopClientY: number;
-  clipHeightPx: number;
   previewByClipId: Map<ClipId, MovePreviewEntry>;
   pendingMoveClient: { clientX: number; clientY: number } | null;
   movePreviewRafId: number | null;
@@ -300,7 +289,6 @@ const ClipBlock = memo(function ClipBlock({
   onTrimEndPointerDown,
   onFadeInPointerDown,
   onFadeOutPointerDown,
-  onGainPointerDown,
   onAudioControlKeyDown,
   audioTrimOptions,
   onKeyboardSelect,
@@ -323,7 +311,6 @@ const ClipBlock = memo(function ClipBlock({
   onTrimEndPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
   onFadeInPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
   onFadeOutPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
-  onGainPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
   onAudioControlKeyDown?: (
     kind: AudioClipControlKind,
     event: ReactKeyboardEvent<HTMLElement>,
@@ -340,7 +327,6 @@ const ClipBlock = memo(function ClipBlock({
   const audioClip = isAudio ? (clip as AudioClip) : null;
   const noteRects = midiClip ? midiClipMiniNoteRects(midiClip) : [];
   const loop = midiClip ? normalizeMidiClipLoop(midiClip) : null;
-  const gain = audioClip?.gain ?? DEFAULT_AUDIO_GAIN;
   const fadeInBeats = audioClip?.fadeInBeats ?? 0;
   const fadeOutBeats = audioClip?.fadeOutBeats ?? 0;
   const fadeInLeftPx = audioFadeInHandleLeftPx(
@@ -353,7 +339,6 @@ const ClipBlock = memo(function ClipBlock({
     clip.durationBeats,
     clipWidthPx,
   );
-  const gainTopPercent = clipYRatioFromGain(gain) * 100;
   const trimStartBounds =
     audioClip && audioTrimOptions
       ? audioTrimStartSliderBounds(audioClip, audioTrimOptions)
@@ -364,7 +349,6 @@ const ClipBlock = memo(function ClipBlock({
       : null;
   const fadeInBounds = audioClip ? audioFadeInSliderBounds(audioClip) : null;
   const fadeOutBounds = audioClip ? audioFadeOutSliderBounds(audioClip) : null;
-  const gainBounds = audioClip ? audioGainSliderBounds(audioClip) : null;
 
   const handleAudioControlKeyDown = (
     kind: AudioClipControlKind,
@@ -453,7 +437,6 @@ const ClipBlock = memo(function ClipBlock({
           sourceOffsetBeats={audioClip.sourceOffsetBeats ?? 0}
           durationBeats={clip.durationBeats}
           tempoBpm={tempoBpm}
-          gain={audioClip.gain}
           fadeInBeats={audioClip.fadeInBeats}
           fadeOutBeats={audioClip.fadeOutBeats}
           className="editor-clip-waveform"
@@ -539,23 +522,6 @@ const ClipBlock = memo(function ClipBlock({
             aria-valuemax={fadeOutBounds?.max}
             aria-valuenow={fadeOutBounds?.now}
             aria-valuetext={`${fadeOutBounds?.now.toFixed(2)} beats`}
-          />
-          <span
-            role="slider"
-            tabIndex={0}
-            className="editor-clip-gain-line"
-            style={{ top: `${gainTopPercent}%` }}
-            onPointerDown={(event) => {
-              event.stopPropagation();
-              onGainPointerDown?.(event);
-            }}
-            onKeyDown={(event) => handleAudioControlKeyDown("gain", event)}
-            aria-label="Clip gain"
-            aria-orientation="vertical"
-            aria-valuemin={gainBounds?.min}
-            aria-valuemax={gainBounds?.max}
-            aria-valuenow={gainBounds?.now}
-            aria-valuetext={`${gainBounds?.now.toFixed(2)} (${gainToDb(gainBounds?.now ?? gain).toFixed(1)} dB)`}
           />
         </>
       )}
@@ -828,7 +794,7 @@ export function ClipLane({
   );
 
   const applyMovePreview = useCallback(
-    (drag: ClipDragState, clientX: number, clientY: number) => {
+    (drag: ClipDragState, clientX: number, _clientY: number) => {
       drag.lastClientX = clientX;
       const currentProject = projectRef.current;
       const maxBeat = projectEndBeat(currentProject.lengthBars, beatsPerBar);
@@ -879,11 +845,6 @@ export function ClipLane({
               drag.startFadeOutBeats - rawDeltaBeats,
             );
             break;
-          case "gain": {
-            const yRatio = (clientY - drag.startClipTopClientY) / drag.clipHeightPx;
-            previewClip = setAudioClipGain(baseline, gainFromClipYRatio(yRatio));
-            break;
-          }
           default:
             return;
         }
@@ -1114,11 +1075,6 @@ export function ClipLane({
           : [];
       if (mode === "move" && canDrag && moveItems.length === 0) return;
 
-      const clipElement = event.currentTarget.closest(".editor-clip") as HTMLElement | null;
-      const clipRect = clipElement?.getBoundingClientRect();
-      const startClipTopClientY = clipRect?.top ?? event.clientY;
-      const clipHeightPx = clipRect?.height ?? trackRowHeightRef.current;
-
       let sourceDurationBeats: number | null = null;
       if (isAudioEditMode(mode) && track.kind === "audio") {
         const cacheStatus = waveformCache.getStatus((clip as AudioClip).assetPath);
@@ -1146,11 +1102,8 @@ export function ClipLane({
         midiSourceClip: isMidiEdgeEditMode(mode) ? (clip as MidiClip) : null,
         audioSourceClip: isAudioEditMode(mode) ? (clip as AudioClip) : null,
         sourceDurationBeats,
-        startGain: (clip as AudioClip).gain ?? DEFAULT_AUDIO_GAIN,
         startFadeInBeats: (clip as AudioClip).fadeInBeats ?? 0,
         startFadeOutBeats: (clip as AudioClip).fadeOutBeats ?? 0,
-        startClipTopClientY,
-        clipHeightPx,
         previewByClipId: new Map(),
         pendingMoveClient: null,
         movePreviewRafId: null,
@@ -1614,12 +1567,6 @@ export function ClipLane({
                       track.kind === "audio"
                         ? (event) =>
                             beginClipDragRef.current(event, track, clip, "fade-out", isPreview)
-                        : undefined
-                    }
-                    onGainPointerDown={
-                      track.kind === "audio"
-                        ? (event) =>
-                            beginClipDragRef.current(event, track, clip, "gain", isPreview)
                         : undefined
                     }
                     onAudioControlKeyDown={

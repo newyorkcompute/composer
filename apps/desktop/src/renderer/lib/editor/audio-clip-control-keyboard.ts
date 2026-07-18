@@ -1,11 +1,8 @@
 import type { AudioClip, Beat } from "@/lib/project";
 import {
-  MAX_AUDIO_GAIN,
-  MIN_AUDIO_GAIN,
   MIN_CLIP_DURATION_BEATS,
   setAudioClipFadeIn,
   setAudioClipFadeOut,
-  setAudioClipGain,
   trimAudioClipEnd,
   trimAudioClipStart,
 } from "./audio-clip-edit";
@@ -14,17 +11,13 @@ export type AudioClipControlKind =
   | "trim-start"
   | "trim-end"
   | "fade-in"
-  | "fade-out"
-  | "gain";
+  | "fade-out";
 
 export const AUDIO_CLIP_KEYBOARD_STEP_BEATS = 0.25;
 export const AUDIO_CLIP_KEYBOARD_SHIFT_STEP_BEATS = 1;
-export const AUDIO_CLIP_KEYBOARD_GAIN_STEP = 0.05;
-export const AUDIO_CLIP_KEYBOARD_GAIN_SHIFT_STEP = 0.2;
 
 export type AudioClipControlKeyboardInput =
   | { kind: "delta-beats"; deltaBeats: Beat }
-  | { kind: "delta-gain"; deltaGain: number }
   | { kind: "extremum"; extremum: "min" | "max" };
 
 export type AudioClipTrimOptions = {
@@ -36,14 +29,11 @@ export type AudioClipTrimOptions = {
 export function parseAudioClipControlKeyboard(
   key: string,
   shiftKey: boolean,
-  control: AudioClipControlKind,
+  _control: AudioClipControlKind,
 ): AudioClipControlKeyboardInput | null {
   const beatStep = shiftKey
     ? AUDIO_CLIP_KEYBOARD_SHIFT_STEP_BEATS
     : AUDIO_CLIP_KEYBOARD_STEP_BEATS;
-  const gainStep = shiftKey
-    ? AUDIO_CLIP_KEYBOARD_GAIN_SHIFT_STEP
-    : AUDIO_CLIP_KEYBOARD_GAIN_STEP;
 
   switch (key) {
     case "Home":
@@ -51,17 +41,12 @@ export function parseAudioClipControlKeyboard(
     case "End":
       return { kind: "extremum", extremum: "max" };
     case "ArrowLeft":
-      if (control === "gain") return null;
       return { kind: "delta-beats", deltaBeats: -beatStep };
     case "ArrowRight":
-      if (control === "gain") return null;
       return { kind: "delta-beats", deltaBeats: beatStep };
     case "ArrowUp":
-      if (control !== "gain") return null;
-      return { kind: "delta-gain", deltaGain: gainStep };
     case "ArrowDown":
-      if (control !== "gain") return null;
-      return { kind: "delta-gain", deltaGain: -gainStep };
+      return null;
     default:
       return null;
   }
@@ -127,15 +112,6 @@ export function audioFadeOutSliderBounds(clip: AudioClip): {
   };
 }
 
-export function audioGainSliderBounds(clip: AudioClip): {
-  min: number;
-  max: number;
-  now: number;
-} {
-  const now = clip.gain ?? 1;
-  return { min: MIN_AUDIO_GAIN, max: MAX_AUDIO_GAIN, now };
-}
-
 export function applyAudioClipControlKeyboard(
   control: AudioClipControlKind,
   clip: AudioClip,
@@ -174,20 +150,9 @@ export function applyAudioClipControlKeyboard(
           input.extremum === "min" ? min : max,
         );
       }
-      case "gain":
-        return setAudioClipGain(
-          clip,
-          input.extremum === "min" ? MIN_AUDIO_GAIN : MAX_AUDIO_GAIN,
-        );
       default:
         return null;
     }
-  }
-
-  if (input.kind === "delta-gain") {
-    if (control !== "gain") return null;
-    const current = clip.gain ?? 1;
-    return setAudioClipGain(clip, current + input.deltaGain);
   }
 
   const { deltaBeats } = input;

@@ -5,7 +5,6 @@ import {
   applyAudioClipControlKeyboard,
   audioFadeInSliderBounds,
   audioFadeOutSliderBounds,
-  audioGainSliderBounds,
   audioTrimEndSliderBounds,
   audioTrimStartSliderBounds,
   parseAudioClipControlKeyboard,
@@ -43,20 +42,12 @@ describe("audio-clip-control-keyboard", () => {
       expect(parseAudioClipControlKeyboard("ArrowUp", false, "fade-in")).toBeNull();
     });
 
-    it("maps vertical keys for gain only", () => {
-      expect(parseAudioClipControlKeyboard("ArrowUp", false, "gain")).toEqual({
-        kind: "delta-gain",
-        deltaGain: 0.05,
-      });
-      expect(parseAudioClipControlKeyboard("ArrowRight", false, "gain")).toBeNull();
-    });
-
     it("maps Home and End to extremum steps", () => {
       expect(parseAudioClipControlKeyboard("Home", false, "fade-out")).toEqual({
         kind: "extremum",
         extremum: "min",
       });
-      expect(parseAudioClipControlKeyboard("End", false, "gain")).toEqual({
+      expect(parseAudioClipControlKeyboard("End", false, "fade-in")).toEqual({
         kind: "extremum",
         extremum: "max",
       });
@@ -64,7 +55,7 @@ describe("audio-clip-control-keyboard", () => {
   });
 
   describe("slider bounds", () => {
-    it("exposes trim, fade, and gain ranges", () => {
+    it("exposes trim and fade ranges", () => {
       expect(audioTrimStartSliderBounds(baseClip, trimOptions)).toEqual({
         min: 8,
         max: 15.999,
@@ -83,11 +74,6 @@ describe("audio-clip-control-keyboard", () => {
       expect(audioFadeOutSliderBounds(baseClip)).toEqual({
         min: 0,
         max: 7,
-        now: 1,
-      });
-      expect(audioGainSliderBounds(baseClip)).toEqual({
-        min: 0,
-        max: 2,
         now: 1,
       });
     });
@@ -112,25 +98,6 @@ describe("audio-clip-control-keyboard", () => {
         trimOptions,
       );
       expect(next?.fadeOutBeats).toBe(0.75);
-    });
-
-    it("sets gain extremes with Home and End", () => {
-      expect(
-        applyAudioClipControlKeyboard(
-          "gain",
-          baseClip,
-          { kind: "extremum", extremum: "min" },
-          trimOptions,
-        )?.gain,
-      ).toBe(0);
-      expect(
-        applyAudioClipControlKeyboard(
-          "gain",
-          baseClip,
-          { kind: "extremum", extremum: "max" },
-          trimOptions,
-        )?.gain,
-      ).toBe(2);
     });
 
     it("trims start and end via keyboard deltas", () => {

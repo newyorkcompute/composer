@@ -1180,7 +1180,9 @@ function EditorAppInner() {
             >
               <ClipLane
                 commands={clipCommands}
-                onClipOpen={() => setBottomEditorCollapsed(false)}
+                onClipOpen={() =>
+                  setBottomEditorCollapsed((collapsed) => !collapsed)
+                }
               />
             </div>
           </div>

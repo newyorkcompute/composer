@@ -136,7 +136,6 @@ export function drawWaveform(
   peaks: Float32Array,
   width: number,
   height: number,
-  gain: number,
   fadeInBeats: number,
   fadeOutBeats: number,
   durationBeats: number,
@@ -153,7 +152,7 @@ export function drawWaveform(
   if (peakCount === 0 || waveformWidth <= 0) return;
 
   const normalize = computePeakNormalization(peaks);
-  const amplitudeScale = Math.max(0, gain) * halfHeight * normalize;
+  const amplitudeScale = halfHeight * normalize;
   const waveformRight = waveformLeft + waveformWidth;
 
   ctx.fillStyle = "rgb(255 255 255 / 88%)";
