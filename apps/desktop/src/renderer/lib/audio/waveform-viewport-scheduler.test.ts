@@ -39,6 +39,20 @@ function createMockWindow() {
   };
 }
 
+function createZoomPreviewTarget(descendant = false): EventTarget {
+  const zoomPreview = {
+    closest(selector: string) {
+      return selector === '[data-zoom-preview="true"]' ? zoomPreview : null;
+    },
+  };
+  if (!descendant) return zoomPreview as unknown as EventTarget;
+  return {
+    closest(selector: string) {
+      return selector === '[data-zoom-preview="true"]' ? zoomPreview : null;
+    },
+  } as unknown as EventTarget;
+}
+
 describe("subscribeWaveformViewport", () => {
   const unsubscribes: Array<() => void> = [];
   let rafCallbacks: FrameRequestCallback[] = [];
@@ -117,5 +131,44 @@ describe("subscribeWaveformViewport", () => {
     expect(rafCallbacks).toHaveLength(1);
     flushRaf();
     expect(listener).toHaveBeenCalledTimes(2);
+  });
+
+  it("ignores scroll events from zoom-preview containers", () => {
+    const listener = vi.fn();
+    subscribe(listener);
+
+    const scrollEvent = new Event("scroll", { bubbles: true });
+    Object.defineProperty(scrollEvent, "target", { value: createZoomPreviewTarget() });
+    window.dispatchEvent(scrollEvent);
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(rafCallbacks).toHaveLength(0);
+  });
+
+  it("ignores scroll events from descendants of zoom-preview containers", () => {
+    const listener = vi.fn();
+    subscribe(listener);
+
+    const scrollEvent = new Event("scroll", { bubbles: true });
+    Object.defineProperty(scrollEvent, "target", { value: createZoomPreviewTarget(true) });
+    window.dispatchEvent(scrollEvent);
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(rafCallbacks).toHaveLength(0);
+  });
+
+  it("still flushes on resize inside zoom-preview containers", () => {
+    const listener = vi.fn();
+    subscribe(listener);
+
+    const resizeEvent = new Event("resize", { bubbles: true });
+    Object.defineProperty(resizeEvent, "target", { value: createZoomPreviewTarget() });
+    window.dispatchEvent(resizeEvent);
+
+    expect(listener).not.toHaveBeenCalled();
+    expect(rafCallbacks).toHaveLength(1);
+
+    flushRaf();
+    expect(listener).toHaveBeenCalledTimes(1);
   });
 });

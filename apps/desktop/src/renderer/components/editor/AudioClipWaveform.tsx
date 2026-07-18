@@ -11,6 +11,9 @@ import {
   mapVisibleRegionToSource,
 } from "@/lib/audio/waveform-viewport";
 import { DEFAULT_AUDIO_GAIN } from "@/lib/editor/audio-clip-edit";
+import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
+
+const WAVEFORM_CANVAS_LEFT_VAR = "--editor-waveform-canvas-left";
 
 type AudioClipWaveformProps = {
   assetPath: string;
@@ -95,6 +98,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     if (!container) return;
 
     const updateSize = () => {
+      if (container.closest('[data-zoom-preview="true"]')) return;
       const rect = container.getBoundingClientRect();
       const width = Math.max(0, rect.width);
       const height = Math.max(0, rect.height);
@@ -140,11 +144,12 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       width: window.innerWidth,
       height: window.innerHeight,
     };
+    const cssWidth = containerRect.width;
     const intersection = intersectWithViewport(
       {
         left: containerRect.left,
         top: containerRect.top,
-        width: Math.max(size.width, containerRect.width),
+        width: cssWidth,
         height: cssHeight,
       },
       viewport,
@@ -161,7 +166,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     const windowSeconds = Math.max(0, endSec - startSec);
     const sourceEndSec = Math.min(endSec, status.entry.durationSeconds);
     const audibleSeconds = Math.max(0, sourceEndSec - startSec);
-    const fullCssWidth = Math.max(size.width, containerRect.width);
+    const fullCssWidth = cssWidth;
     const drawWidth =
       audibleSeconds <= 0
         ? 0
@@ -193,7 +198,8 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       canvas.height = layout.canvasHeight;
     }
     canvas.style.position = "absolute";
-    canvas.style.left = `${layout.cssLeft}px`;
+    canvas.style.setProperty(WAVEFORM_CANVAS_LEFT_VAR, `${layout.cssLeft}px`);
+    canvas.style.left = `calc(var(${WAVEFORM_CANVAS_LEFT_VAR}) * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
     canvas.style.width = `${layout.cssWidth}px`;
     canvas.style.height = "100%";
     canvas.style.top = "0";
@@ -234,7 +240,6 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     gain,
     isVisible,
     size.height,
-    size.width,
     sourceOffsetBeats,
     status,
     tempoBpm,

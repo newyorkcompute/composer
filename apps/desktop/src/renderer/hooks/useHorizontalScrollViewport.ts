@@ -59,6 +59,7 @@ export function useHorizontalScrollViewport(
     };
 
     const scheduleUpdate = () => {
+      if (scrollEl?.dataset.zoomPreview === "true") return;
       if (rafRef.current !== null) return;
       rafRef.current = requestAnimationFrame(() => {
         rafRef.current = null;

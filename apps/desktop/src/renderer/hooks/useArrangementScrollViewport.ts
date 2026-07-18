@@ -193,6 +193,7 @@ export function useArrangementScrollViewport(
     };
 
     const scheduleUpdate = () => {
+      if (scrollElement.dataset.zoomPreview === "true") return;
       if (rafIdRef.current !== null) return;
       rafIdRef.current = requestAnimationFrame(updateIfChanged);
     };

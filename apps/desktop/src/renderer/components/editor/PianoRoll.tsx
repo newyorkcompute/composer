@@ -87,6 +87,7 @@ import {
   applyShiftWheelHorizontalScroll,
   beatGridBackground,
   beatToPx,
+  HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR,
 } from "@/lib/editor/zoom";
 import {
   DEFAULT_OVERSCAN_BARS,
@@ -241,6 +242,42 @@ export function PianoRoll({
   pixelsPerBeatRef.current = pixelsPerBeat;
   setPixelsPerBeatRef.current = setPixelsPerBeat;
 
+  const previewHorizontalZoom = useCallback(
+    (scale: number, scrollLeft: number) => {
+      const gridScroll = gridScrollRef.current;
+      const gridContent = gridContentRef.current;
+      if (!gridScroll || !gridContent) return;
+
+      gridScroll.dataset.zoomPreview = "true";
+      gridScroll.style.setProperty(
+        HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR,
+        String(1 / scale),
+      );
+      gridContent.style.transformOrigin = "left top";
+      gridContent.style.willChange = "transform";
+      gridContent.style.transform = `scaleX(${scale})`;
+      gridScroll.scrollLeft = scrollLeft;
+    },
+    [],
+  );
+
+  const clearHorizontalZoomPreview = useCallback(() => {
+    const gridScroll = gridScrollRef.current;
+    const gridContent = gridContentRef.current;
+    if (gridContent) {
+      gridContent.style.removeProperty("transform");
+      gridContent.style.removeProperty("transform-origin");
+      gridContent.style.removeProperty("will-change");
+    }
+    if (gridScroll?.dataset.zoomPreview) {
+      delete gridScroll.dataset.zoomPreview;
+      gridScroll.style.removeProperty(
+        HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR,
+      );
+      gridScroll.dispatchEvent(new Event("scroll"));
+    }
+  }, []);
+
   const snapBeats = useMemo(
     () => snapBeatsForMode(snapMode, project.timeSignature.beatsPerBar),
     [project.timeSignature.beatsPerBar, snapMode],
@@ -253,6 +290,8 @@ export function PianoRoll({
       setPixelsPerBeat: (value) => setPixelsPerBeatRef.current(value),
       applyWheelDelta: pianoWheelZoomPixelsPerBeat,
       pendingZoomScroll,
+      previewZoom: previewHorizontalZoom,
+      clearZoomPreview: clearHorizontalZoomPreview,
     });
   }
 
@@ -472,7 +511,7 @@ export function PianoRoll({
     [syncKeyboardScroll],
   );
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     horizontalWheelZoomRef.current?.syncPixelsPerBeat(pixelsPerBeat);
   }, [pixelsPerBeat]);
 

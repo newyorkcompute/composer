@@ -70,6 +70,7 @@ import {
   beatToPx,
   barToPx,
   barGridBackground,
+  HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
   pointerXToContentPx,
   pxToBeat,
 } from "@/lib/editor/zoom";
@@ -407,8 +408,8 @@ const ClipBlock = memo(function ClipBlock({
       data-preview={isPreview ? "true" : "false"}
       data-locked={isLocked ? "true" : "false"}
       style={{
-        left,
-        width: clipWidthPx,
+        left: `calc(${left}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
+        width: `max(calc(${width}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1)), 24px)`,
         backgroundColor: CLIP_COLORS[colorIndex % CLIP_COLORS.length],
       }}
       onPointerDown={onPointerDown}
@@ -504,7 +505,9 @@ const ClipBlock = memo(function ClipBlock({
             role="slider"
             tabIndex={0}
             className="editor-clip-fade-handle editor-clip-fade-in"
-            style={{ left: `${fadeInLeftPx}px` }}
+            style={{
+              left: `calc(${fadeInLeftPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
+            }}
             onPointerDown={(event) => {
               event.stopPropagation();
               onFadeInPointerDown?.(event);
@@ -521,7 +524,9 @@ const ClipBlock = memo(function ClipBlock({
             role="slider"
             tabIndex={0}
             className="editor-clip-fade-handle editor-clip-fade-out"
-            style={{ right: `${fadeOutRightPx}px` }}
+            style={{
+              right: `calc(${fadeOutRightPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
+            }}
             onPointerDown={(event) => {
               event.stopPropagation();
               onFadeOutPointerDown?.(event);
@@ -1488,7 +1493,10 @@ export function ClipLane({
     <div
       ref={clipAreaRef}
       className="editor-clip-area"
-      style={{ width: totalWidth, background: gridBackground }}
+      style={{
+        width: `calc(${totalWidth}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
+        background: gridBackground,
+      }}
       data-marquee-active={marqueeRect ? "true" : "false"}
     >
       {viewport.topSpacerHeight > 0 && (

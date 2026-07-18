@@ -10,8 +10,16 @@ export interface CoalescedHorizontalWheelZoomOptions {
   setPixelsPerBeat: (value: number) => void;
   applyWheelDelta: (current: number, delta: number) => number;
   pendingZoomScroll: { current: PendingZoomScroll | null };
+  previewZoom?: (scale: number, scrollLeft: number) => void;
+  clearZoomPreview?: () => void;
+  commitDelayMs?: number;
   requestAnimationFrame?: typeof requestAnimationFrame;
   cancelAnimationFrame?: typeof cancelAnimationFrame;
+  setTimeout?: (
+    callback: () => void,
+    delayMs: number,
+  ) => ReturnType<typeof setTimeout>;
+  clearTimeout?: (timerId: ReturnType<typeof setTimeout>) => void;
 }
 
 export interface AccumulateHorizontalWheelZoomInput {
@@ -56,7 +64,9 @@ export function accumulateHorizontalWheelZoomStep(
   };
 }
 
-/** Coalesce rapid ctrl/meta wheel zoom to one React update per animation frame. */
+const DEFAULT_COMMIT_DELAY_MS = 80;
+
+/** Drive live wheel zoom on rAF, with optional compositor preview and idle commit. */
 export function createCoalescedHorizontalWheelZoom(
   options: CoalescedHorizontalWheelZoomOptions,
 ) {
@@ -65,19 +75,52 @@ export function createCoalescedHorizontalWheelZoom(
     setPixelsPerBeat,
     applyWheelDelta,
     pendingZoomScroll,
+    previewZoom,
+    clearZoomPreview,
+    commitDelayMs = DEFAULT_COMMIT_DELAY_MS,
     requestAnimationFrame: raf = requestAnimationFrame,
     cancelAnimationFrame: cancelRaf = cancelAnimationFrame,
+    setTimeout: scheduleTimeout = setTimeout,
+    clearTimeout: cancelTimeout = clearTimeout,
   } = options;
 
-  let livePixelsPerBeat = getPixelsPerBeat();
-  let rafId: number | null = null;
+  const previewMode = previewZoom !== undefined && clearZoomPreview !== undefined;
 
-  const syncPixelsPerBeat = (value: number) => {
-    livePixelsPerBeat = value;
+  let committedPixelsPerBeat = getPixelsPerBeat();
+  let livePixelsPerBeat = committedPixelsPerBeat;
+  let latestPendingScrollLeft = 0;
+  let rafId: number | null = null;
+  let idleTimerId: ReturnType<typeof setTimeout> | null = null;
+
+  const cancelIdleTimer = () => {
+    if (idleTimerId === null) return;
+    cancelTimeout(idleTimerId);
+    idleTimerId = null;
+  };
+
+  const scheduleIdleCommit = () => {
+    if (!previewMode) return;
+    cancelIdleTimer();
+    idleTimerId = scheduleTimeout(() => {
+      idleTimerId = null;
+      if (livePixelsPerBeat === committedPixelsPerBeat) {
+        pendingZoomScroll.current = null;
+        clearZoomPreview!();
+        return;
+      }
+      setPixelsPerBeat(livePixelsPerBeat);
+    }, commitDelayMs);
   };
 
   const flush = () => {
     rafId = null;
+    if (previewMode) {
+      previewZoom!(
+        livePixelsPerBeat / committedPixelsPerBeat,
+        latestPendingScrollLeft,
+      );
+      return;
+    }
     setPixelsPerBeat(livePixelsPerBeat);
   };
 
@@ -108,14 +151,30 @@ export function createCoalescedHorizontalWheelZoom(
       ...pendingZoomScroll.current,
       scrollLeft: result.scrollLeft,
     };
+    latestPendingScrollLeft = result.scrollLeft;
     livePixelsPerBeat = result.pixelsPerBeat;
     scheduleFlush();
+    scheduleIdleCommit();
+  };
+
+  const syncPixelsPerBeat = (value: number) => {
+    cancelIdleTimer();
+    committedPixelsPerBeat = value;
+    livePixelsPerBeat = value;
+    if (previewMode) {
+      clearZoomPreview!();
+    }
   };
 
   const dispose = () => {
-    if (rafId === null) return;
-    cancelRaf(rafId);
-    rafId = null;
+    if (rafId !== null) {
+      cancelRaf(rafId);
+      rafId = null;
+    }
+    cancelIdleTimer();
+    if (previewMode) {
+      clearZoomPreview!();
+    }
   };
 
   return { handleWheel, syncPixelsPerBeat, dispose };

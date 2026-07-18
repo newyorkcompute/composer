@@ -6,6 +6,11 @@ export const MAX_PIXELS_PER_BEAT = 64;
 export const MIN_TRACK_ROW_HEIGHT = 36;
 export const MAX_TRACK_ROW_HEIGHT = 96;
 
+export const HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR =
+  "--editor-horizontal-zoom-preview-scale";
+export const HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR =
+  "--editor-horizontal-zoom-preview-inverse-scale";
+
 export function clampPixelsPerBeat(value: number): number {
   return Math.min(MAX_PIXELS_PER_BEAT, Math.max(MIN_PIXELS_PER_BEAT, value));
 }
@@ -91,9 +96,22 @@ export function stepZoom(
   return Math.min(max, Math.max(min, next));
 }
 
-/** Multiplier for modifier-wheel zoom from wheel delta sign. */
+/** ~1% zoom change per wheel delta unit (macOS trackpad pinch). */
+const WHEEL_ZOOM_RATE = 0.01;
+/** Cap single-event delta so zoom stays within ~25% per wheel event. */
+const WHEEL_ZOOM_MAX_DELTA = 22;
+
+/**
+ * Continuous zoom multiplier from modifier-wheel delta magnitude.
+ * Neutral at zero; symmetric so opposite deltas are reciprocal.
+ */
 export function wheelZoomFactor(delta: number): number {
-  return delta > 0 ? 0.92 : 1.08;
+  if (delta === 0) return 1;
+  const clamped = Math.max(
+    -WHEEL_ZOOM_MAX_DELTA,
+    Math.min(WHEEL_ZOOM_MAX_DELTA, delta),
+  );
+  return Math.exp(-WHEEL_ZOOM_RATE * clamped);
 }
 
 /** Clamp a scroll offset to valid content bounds. */
@@ -153,8 +171,9 @@ export function beatGridBackground(pixelsPerBeat: number): string {
 
 export function barGridBackground(beatsPerBar: number, pixelsPerBeat: number): string {
   const gridLine = (period: number, color: string) => {
-    const lineStart = Math.max(0, period - 1);
-    return `repeating-linear-gradient(90deg, transparent 0, transparent ${lineStart}px, ${color} ${lineStart}px, ${color} ${period}px)`;
+    const scaledPeriod = `calc(${period}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
+    const lineStart = `calc(${period}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1) - 1px)`;
+    return `repeating-linear-gradient(90deg, transparent 0, transparent ${lineStart}, ${color} ${lineStart}, ${color} ${scaledPeriod})`;
   };
 
   const barPeriod = beatsPerBar * pixelsPerBeat;

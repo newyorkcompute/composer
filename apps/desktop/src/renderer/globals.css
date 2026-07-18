@@ -625,6 +625,21 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   top: 0.375rem;
 }
 
+.editor-timeline-scroll[data-zoom-preview="true"] .editor-section-label,
+.editor-timeline-scroll[data-zoom-preview="true"] .editor-ruler-tick > span,
+.editor-piano-roll-grid-scroll[data-zoom-preview="true"] .editor-note-label {
+  transform: scaleX(
+    var(--editor-horizontal-zoom-preview-inverse-scale, 1)
+  );
+  transform-origin: left center;
+  will-change: transform;
+}
+
+.editor-timeline-scroll[data-zoom-preview="true"] .editor-ruler-tick > span,
+.editor-piano-roll-grid-scroll[data-zoom-preview="true"] .editor-note-label {
+  display: inline-block;
+}
+
 .editor-cycle-band {
   position: absolute;
   top: 0;
@@ -1070,6 +1085,12 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.editor-clip-area[data-zoom-preview="true"] .editor-clip-waveform canvas {
+  transform: scaleX(var(--editor-horizontal-zoom-preview-scale, 1));
+  transform-origin: left top;
+  will-change: transform;
 }
 
 .editor-waveform.is-loading {

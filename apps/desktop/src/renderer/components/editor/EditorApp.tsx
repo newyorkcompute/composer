@@ -50,6 +50,8 @@ import {
   clampTrackRowHeight,
   computeHorizontalZoomScroll,
   computeVerticalZoomScroll,
+  HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR,
+  HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
   wheelZoomFactor,
 } from "@/lib/editor/zoom";
 import { createCoalescedHorizontalWheelZoom } from "@/lib/editor/wheel-zoom-coalescer";
@@ -312,6 +314,84 @@ function EditorAppInner() {
   pixelsPerBeatRef.current = pixelsPerBeat;
   setPixelsPerBeatRef.current = setPixelsPerBeat;
 
+  const previewHorizontalZoom = useCallback(
+    (scale: number, scrollLeft: number) => {
+      const clipScroll = clipScrollRef.current;
+      const timelineScroll = timelineScrollRef.current;
+      const previewContents = [
+        timelineScroll?.querySelector<HTMLElement>(".editor-section-lane"),
+        timelineScroll?.querySelector<HTMLElement>(".editor-ruler"),
+      ];
+      const clipArea =
+        clipScroll?.querySelector<HTMLElement>(".editor-clip-area");
+
+      for (const content of previewContents) {
+        if (!content) continue;
+        content.style.transformOrigin = "left top";
+        content.style.willChange = "transform";
+        content.style.transform = `scaleX(${scale})`;
+      }
+
+      if (clipArea) {
+        clipArea.dataset.zoomPreview = "true";
+        clipArea.style.setProperty(
+          HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
+          String(scale),
+        );
+      }
+      if (clipScroll) clipScroll.dataset.zoomPreview = "true";
+      if (timelineScroll) {
+        timelineScroll.dataset.zoomPreview = "true";
+        timelineScroll.style.setProperty(
+          HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR,
+          String(1 / scale),
+        );
+      }
+
+      if (clipScroll) {
+        clipScroll.scrollLeft = scrollLeft;
+        scrollSyncRef.current.applyFollowersFromClip(
+          scrollLeft,
+          clipScroll.scrollTop,
+        );
+      } else if (timelineScroll) {
+        timelineScroll.scrollLeft = scrollLeft;
+      }
+    },
+    [],
+  );
+
+  const clearHorizontalZoomPreview = useCallback(() => {
+    const clipScroll = clipScrollRef.current;
+    const timelineScroll = timelineScrollRef.current;
+    const previewContents = [
+      timelineScroll?.querySelector<HTMLElement>(".editor-section-lane"),
+      timelineScroll?.querySelector<HTMLElement>(".editor-ruler"),
+    ];
+    const clipArea =
+      clipScroll?.querySelector<HTMLElement>(".editor-clip-area");
+
+    for (const content of previewContents) {
+      if (!content) continue;
+      content.style.removeProperty("transform");
+      content.style.removeProperty("transform-origin");
+      content.style.removeProperty("will-change");
+    }
+
+    if (clipArea) {
+      delete clipArea.dataset.zoomPreview;
+      clipArea.style.removeProperty(HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR);
+    }
+    for (const scrollElement of [clipScroll, timelineScroll]) {
+      if (!scrollElement?.dataset.zoomPreview) continue;
+      delete scrollElement.dataset.zoomPreview;
+      scrollElement.style.removeProperty(
+        HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR,
+      );
+      scrollElement.dispatchEvent(new Event("scroll", { bubbles: true }));
+    }
+  }, []);
+
   if (!horizontalWheelZoomRef.current) {
     horizontalWheelZoomRef.current = createCoalescedHorizontalWheelZoom({
       getPixelsPerBeat: () => pixelsPerBeatRef.current,
@@ -319,6 +399,8 @@ function EditorAppInner() {
       applyWheelDelta: (current, delta) =>
         clampPixelsPerBeat(current * wheelZoomFactor(delta)),
       pendingZoomScroll,
+      previewZoom: previewHorizontalZoom,
+      clearZoomPreview: clearHorizontalZoomPreview,
     });
   }
 
@@ -397,7 +479,7 @@ function EditorAppInner() {
 
   useEffect(() => () => scrollSyncRef.current.cancel(), []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     horizontalWheelZoomRef.current?.syncPixelsPerBeat(pixelsPerBeat);
   }, [pixelsPerBeat]);
 

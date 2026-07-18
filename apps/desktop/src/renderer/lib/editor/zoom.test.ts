@@ -14,6 +14,7 @@ import {
   DEFAULT_PIXELS_PER_BEAT,
   DEFAULT_TRACK_ROW_HEIGHT,
   formatSeekAriaValue,
+  HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
   MAX_PIXELS_PER_BEAT,
   MAX_TRACK_ROW_HEIGHT,
   MIN_PIXELS_PER_BEAT,
@@ -69,9 +70,10 @@ describe("barGridBackground", () => {
   it("draws bar, beat, and sixteenth-note layers at normal zoom", () => {
     const background = barGridBackground(4, 24);
 
-    expect(background).toContain("95px");
-    expect(background).toContain("23px");
-    expect(background).toContain("5px");
+    expect(background).toContain("96px");
+    expect(background).toContain("24px");
+    expect(background).toContain("6px");
+    expect(background).toContain(`var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1)`);
     expect(background.match(/repeating-linear-gradient/g)).toHaveLength(3);
   });
 
@@ -132,9 +134,29 @@ describe("clampScrollOffset", () => {
 });
 
 describe("wheelZoomFactor", () => {
-  it("returns zoom multipliers from delta direction", () => {
-    expect(wheelZoomFactor(1)).toBeLessThan(1);
-    expect(wheelZoomFactor(-1)).toBeGreaterThan(1);
+  it("is neutral at zero", () => {
+    expect(wheelZoomFactor(0)).toBe(1);
+  });
+
+  it("scales zoom roughly 1% per delta unit", () => {
+    expect(wheelZoomFactor(1)).toBeCloseTo(0.99, 2);
+    expect(wheelZoomFactor(-1)).toBeCloseTo(1.01, 2);
+    expect(wheelZoomFactor(3)).toBeCloseTo(Math.exp(-0.03), 4);
+  });
+
+  it("is symmetric and reciprocal for opposite deltas", () => {
+    for (const delta of [0.5, 1, 4, 12]) {
+      expect(wheelZoomFactor(delta) * wheelZoomFactor(-delta)).toBeCloseTo(1, 10);
+    }
+  });
+
+  it("caps extreme single-event deltas around 25%", () => {
+    const zoomIn = wheelZoomFactor(-100);
+    const zoomOut = wheelZoomFactor(100);
+    expect(zoomIn).toBeLessThanOrEqual(1.25);
+    expect(zoomOut).toBeGreaterThanOrEqual(0.8);
+    expect(zoomIn).toBeCloseTo(Math.exp(0.22), 3);
+    expect(zoomOut).toBeCloseTo(Math.exp(-0.22), 3);
   });
 });
 
