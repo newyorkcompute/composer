@@ -102,6 +102,14 @@ export interface ClipPatchBatch {
   newClipIds: ClipId[];
 }
 
+export interface EmptyMidiClipPatchInput {
+  trackId: TrackId;
+  startBeat: Beat;
+  beatsPerBar: number;
+  maxBeat: Beat;
+  createClipId?: () => ClipId;
+}
+
 export type ClipDeletePatch =
   | { type: "removeMidiClip"; trackId: TrackId; clipId: ClipId }
   | { type: "removeAudioClip"; trackId: TrackId; clipId: ClipId };
@@ -476,6 +484,56 @@ export function buildPasteClipPatches(input: {
 
   if (patches.length === 0) return null;
   return { patches, newClipIds };
+}
+
+export function canPasteClipClipboardAt(input: {
+  clipboard: ClipClipboard;
+  anchorBeat: Beat;
+  anchorTrackIndex: number;
+  destinationTracks: readonly DestinationTrackRef[];
+  maxBeat: Beat;
+}): boolean {
+  for (const entry of input.clipboard.entries) {
+    const destinationTrackId = resolveDestinationTrack(
+      input.destinationTracks,
+      input.anchorTrackIndex,
+      entry.trackOffset,
+      entry.kind,
+    );
+    if (!destinationTrackId) return false;
+
+    const startBeat = input.anchorBeat + entry.beatOffset;
+    const endBeat = startBeat + entry.durationBeats;
+    if (startBeat < 0 || endBeat > input.maxBeat + EPSILON) {
+      return false;
+    }
+  }
+
+  return input.clipboard.entries.length > 0;
+}
+
+export function buildEmptyMidiClipPatch(
+  input: EmptyMidiClipPatchInput,
+): ClipPatchBatch | null {
+  const startBeat = Math.max(0, Math.min(input.startBeat, input.maxBeat));
+  const durationBeats = Math.min(input.beatsPerBar * 4, input.maxBeat - startBeat);
+  if (durationBeats <= EPSILON) return null;
+
+  const clipId = (input.createClipId ?? createClipId)();
+  const clip: MidiClip = {
+    id: clipId,
+    trackId: input.trackId,
+    name: "MIDI Region",
+    startBeat,
+    durationBeats,
+    notes: [],
+    locked: false,
+  };
+
+  return {
+    patches: [{ type: "addMidiClip", trackId: input.trackId, clip }],
+    newClipIds: [clipId],
+  };
 }
 
 export function buildDuplicateClipPatches(input: {

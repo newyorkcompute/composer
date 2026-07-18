@@ -31,7 +31,10 @@ import {
   useArrangementZoom,
 } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
-import { useArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
+import {
+  useArrangementClipCommands,
+  type ArrangementClipCommands,
+} from "@/hooks/useArrangementClipCommands";
 import {
   ArrangementSessionProvider,
   ScopeRangeSyncProvider,
@@ -125,7 +128,11 @@ const SNAP_OPTIONS: { mode: SnapMode; label: string }[] = [
   { mode: "off", label: "Off" },
 ];
 
-function ArrangementEditControls() {
+function ArrangementEditControls({
+  commands,
+}: {
+  commands: ArrangementClipCommands;
+}) {
   const { snapMode, setSnapMode } = useArrangementSession();
   const {
     copy,
@@ -138,7 +145,7 @@ function ArrangementEditControls() {
     canDuplicate,
     canDelete,
     canSplit,
-  } = useArrangementClipCommands();
+  } = commands;
 
   return (
     <>
@@ -251,6 +258,7 @@ function EditorAppInner() {
   useArrangementSessionProjectSync();
   useSpaceTransportShortcut();
   const { snapMode } = useArrangementSession();
+  const clipCommands = useArrangementClipCommands();
   const {
     pixelsPerBeat,
     trackRowHeight,
@@ -1030,7 +1038,7 @@ function EditorAppInner() {
             </TooltipTrigger>
             <TooltipContent>Import audio file</TooltipContent>
           </Tooltip>
-          <ArrangementEditControls />
+          <ArrangementEditControls commands={clipCommands} />
           <ZoomControls />
         </div>
 
@@ -1064,7 +1072,10 @@ function EditorAppInner() {
             onScroll={handleClipScroll}
             title="Scroll: trackpad or wheel · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom · Option/Alt+wheel: track height"
           >
-            <ClipLane onClipOpen={() => setBottomEditorCollapsed(false)} />
+            <ClipLane
+              commands={clipCommands}
+              onClipOpen={() => setBottomEditorCollapsed(false)}
+            />
           </div>
         </div>
 

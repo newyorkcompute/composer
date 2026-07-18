@@ -3,10 +3,12 @@
 import {
   memo,
   useCallback,
+  useEffect,
   useMemo,
   useRef,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { useArrangementScrollViewport } from "@/hooks/useArrangementScrollViewport";
@@ -24,9 +26,11 @@ import {
   projectEndBeat,
   resizeMidiClipContent,
   resizeMidiClipLoop,
+  snapBeatForMode,
   snapBeatsForMode,
   type ClipGroupItem,
 } from "@/lib/editor/clip-edit";
+import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import {
   applyAudioClipControlKeyboard,
   audioFadeInSliderBounds,
@@ -164,6 +168,14 @@ type MarqueeRect = {
   top: number;
   width: number;
   height: number;
+};
+
+type LaneContextMenuState = {
+  trackId: TrackId;
+  trackIndex: number;
+  beat: number;
+  x: number;
+  y: number;
 };
 
 function buildClipGroupItems(tracks: readonly Track[]): ClipGroupItem[] {
@@ -569,7 +581,13 @@ const ClipBlock = memo(function ClipBlock({
   );
 });
 
-export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
+export function ClipLane({
+  commands,
+  onClipOpen,
+}: {
+  commands: ArrangementClipCommands;
+  onClipOpen?: () => void;
+}) {
   const { project, store, dispatch } = useProjectStore();
   const { snapMode } = useArrangementSession();
   const setSelectionBarRange = useSetSelectionBarRange();
@@ -603,11 +621,23 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
   const [marqueePreviewClipIds, setMarqueePreviewClipIds] = useState<readonly ClipId[] | null>(
     null,
   );
+  const [laneMenu, setLaneMenu] = useState<LaneContextMenuState | null>(null);
 
   const clipGroupItems = useMemo(
     () => buildClipGroupItems(project.tracks),
     [project.tracks],
   );
+
+  useEffect(() => {
+    if (!laneMenu) return;
+    const close = () => setLaneMenu(null);
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", close);
+    };
+  }, [laneMenu]);
 
   const selectedClipIds = project.selection.clipIds;
   const displaySelectedClipIds = marqueePreviewClipIds ?? selectedClipIds;
@@ -720,6 +750,75 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
       );
     },
     [beatsPerBar, setSelectionBarRange],
+  );
+
+  const selectTrackOnly = useCallback((trackId: TrackId) => {
+    const currentProject = projectRef.current;
+    setActiveEditingSurface("arrangement");
+    dispatchRef.current({
+      type: "SET_SELECTION",
+      selection: {
+        ...currentProject.selection,
+        trackIds: [trackId],
+        clipIds: [],
+        noteIds: [],
+      },
+    });
+  }, []);
+
+  const selectAllClipsOnTrack = useCallback((trackId: TrackId) => {
+    const currentProject = projectRef.current;
+    const track = currentProject.tracks.find((candidate) => candidate.id === trackId);
+    if (!track) return;
+
+    setActiveEditingSurface("arrangement");
+    dispatchRef.current({
+      type: "SET_SELECTION",
+      selection: {
+        ...currentProject.selection,
+        trackIds: [trackId],
+        clipIds: track.clips.map((clip) => clip.id),
+        noteIds: [],
+      },
+    });
+  }, []);
+
+  const beatFromContextMenuEvent = useCallback(
+    (event: ReactMouseEvent<HTMLDivElement>): number => {
+      const rawBeat = pxToBeat(
+        pointerXToContentPx(event.clientX, event.currentTarget.getBoundingClientRect().left),
+        pixelsPerBeatRef.current,
+      );
+      return snapBeatForMode(rawBeat, snapModeRef.current, beatsPerBar);
+    },
+    [beatsPerBar],
+  );
+
+  const openLaneContextMenu = useCallback(
+    (
+      event: ReactMouseEvent<HTMLDivElement>,
+      trackIndex: number,
+      trackId: TrackId,
+    ) => {
+      if (event.target !== event.currentTarget) return;
+      if (clipDragRef.current || marqueeDragRef.current) return;
+
+      event.preventDefault();
+      const track = projectRef.current.tracks[trackIndex];
+      if (!track || track.id !== trackId) return;
+
+      const maxBeat = projectEndBeat(projectRef.current.lengthBars, beatsPerBar);
+      const beat = Math.min(beatFromContextMenuEvent(event), maxBeat);
+      selectTrackOnly(trackId);
+      setLaneMenu({
+        trackId,
+        trackIndex,
+        beat,
+        x: event.clientX,
+        y: event.clientY,
+      });
+    },
+    [beatFromContextMenuEvent, beatsPerBar, selectTrackOnly],
   );
 
   const applyMovePreview = useCallback(
@@ -1291,6 +1390,18 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
     [handleRowPointerDown, resolveTrackIndexFromClientY],
   );
 
+  const handleSpacerContextMenu = useCallback(
+    (event: ReactMouseEvent<HTMLDivElement>) => {
+      if (event.target !== event.currentTarget) return;
+      const trackIndex = resolveTrackIndexFromClientY(event.clientY);
+      if (trackIndex === null) return;
+      const track = projectRef.current.tracks[trackIndex];
+      if (!track) return;
+      openLaneContextMenu(event, trackIndex, track.id);
+    },
+    [openLaneContextMenu, resolveTrackIndexFromClientY],
+  );
+
   const resolveDisplayClip = useCallback(
     (clip: MidiClip | AudioClip): MidiClip | AudioClip => {
       const preview = movePreviewByClipId?.get(clip.id);
@@ -1389,6 +1500,7 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
           data-track-index={Math.max(0, viewport.trackIndexRange.startIndex - 1)}
           aria-hidden
           onPointerDown={handleSpacerPointerDown}
+          onContextMenu={handleSpacerContextMenu}
         />
       )}
       {project.tracks
@@ -1407,6 +1519,7 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
               className="editor-clip-row"
               style={{ height: trackRowHeight }}
               onPointerDown={(event) => handleRowPointerDown(event, trackIndex, track.id)}
+              onContextMenu={(event) => openLaneContextMenu(event, trackIndex, track.id)}
               role="row"
               data-track-id={track.id}
               data-track-index={trackIndex}
@@ -1524,7 +1637,64 @@ export function ClipLane({ onClipOpen }: { onClipOpen?: () => void }) {
           data-track-index={viewport.trackIndexRange.endIndex}
           aria-hidden
           onPointerDown={handleSpacerPointerDown}
+          onContextMenu={handleSpacerContextMenu}
         />
+      )}
+      {laneMenu && (
+        <div
+          className="editor-section-menu editor-lane-menu"
+          style={{ left: laneMenu.x, top: laneMenu.y }}
+          onPointerDown={(event) => event.stopPropagation()}
+          onContextMenu={(event) => event.preventDefault()}
+        >
+          {(() => {
+            const track = project.tracks[laneMenu.trackIndex];
+            if (!track || track.id !== laneMenu.trackId) return null;
+            const canPasteHere = commands.canPasteAt(laneMenu.beat, laneMenu.trackIndex);
+
+            return (
+              <>
+                {track.kind === "midi" && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        commands.createEmptyMidiRegion(laneMenu.trackId, laneMenu.beat);
+                        setLaneMenu(null);
+                      }}
+                    >
+                      <span>Create MIDI Region</span>
+                    </button>
+                    <div className="editor-menu-separator" role="separator" />
+                  </>
+                )}
+                <button
+                  type="button"
+                  disabled={!canPasteHere}
+                  onClick={() => {
+                    if (commands.pasteAt(laneMenu.beat, laneMenu.trackIndex)) {
+                      setLaneMenu(null);
+                    }
+                  }}
+                >
+                  <span>Paste</span>
+                  <span className="editor-menu-shortcut">⌘V</span>
+                </button>
+                <div className="editor-menu-separator" role="separator" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    selectAllClipsOnTrack(laneMenu.trackId);
+                    setLaneMenu(null);
+                  }}
+                >
+                  <span>Select All</span>
+                  <span className="editor-menu-shortcut">⌘A</span>
+                </button>
+              </>
+            );
+          })()}
+        </div>
       )}
       {marqueeRect && (
         <div

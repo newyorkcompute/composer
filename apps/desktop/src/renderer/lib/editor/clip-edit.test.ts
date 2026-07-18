@@ -7,8 +7,10 @@ import {
   buildClipDeletePatches,
   buildClipGroupMovePatches,
   buildDuplicateClipPatches,
+  buildEmptyMidiClipPatch,
   buildMidiSplitPatches,
   buildPasteClipPatches,
+  canPasteClipClipboardAt,
   clipIntersectsBeatInterval,
   getClipsInMarquee,
   moveAudioClip,
@@ -292,6 +294,42 @@ describe("clip-edit", () => {
     });
   });
 
+  it("reports whether a clipboard can paste at a clicked track and beat", () => {
+    const clipboard = normalizeClipsForClipboard([
+      midiItem(midiClip, 0),
+      audioItem(audioClip, 1),
+    ]);
+    expect(clipboard).not.toBeNull();
+
+    expect(
+      canPasteClipClipboardAt({
+        clipboard: clipboard!,
+        anchorBeat: 20,
+        anchorTrackIndex: 0,
+        destinationTracks,
+        maxBeat: 48,
+      }),
+    ).toBe(true);
+    expect(
+      canPasteClipClipboardAt({
+        clipboard: clipboard!,
+        anchorBeat: 20,
+        anchorTrackIndex: 1,
+        destinationTracks,
+        maxBeat: 48,
+      }),
+    ).toBe(false);
+    expect(
+      canPasteClipClipboardAt({
+        clipboard: clipboard!,
+        anchorBeat: 44,
+        anchorTrackIndex: 0,
+        destinationTracks,
+        maxBeat: 48,
+      }),
+    ).toBe(false);
+  });
+
   it("rejects paste operations when any destination track is incompatible", () => {
     const clipboard = normalizeClipsForClipboard([midiItem(midiClip, 0)]);
     expect(clipboard).not.toBeNull();
@@ -344,6 +382,35 @@ describe("clip-edit", () => {
     });
 
     expect(overflow).toBeNull();
+  });
+
+  it("builds an empty MIDI region and clamps duration near project end", () => {
+    const region = buildEmptyMidiClipPatch({
+      trackId: "trk-midi",
+      startBeat: 36,
+      beatsPerBar: 4,
+      maxBeat: 48,
+      createClipId: () => "clip-empty",
+    });
+
+    expect(region).toEqual({
+      patches: [
+        {
+          type: "addMidiClip",
+          trackId: "trk-midi",
+          clip: {
+            id: "clip-empty",
+            trackId: "trk-midi",
+            name: "MIDI Region",
+            startBeat: 36,
+            durationBeats: 12,
+            notes: [],
+            locked: false,
+          },
+        },
+      ],
+      newClipIds: ["clip-empty"],
+    });
   });
 
   it("duplicates selected clips at a ceil-snapped anchor after the originals", () => {

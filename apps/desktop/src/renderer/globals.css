@@ -509,6 +509,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   padding: 0.35rem;
 }
 
+.editor-lane-menu {
+  min-width: 13rem;
+}
+
 .editor-section-menu button,
 .editor-section-menu-label {
   display: flex;
@@ -524,14 +528,41 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   padding: 0 0.45rem;
 }
 
+.editor-section-menu button {
+  justify-content: space-between;
+}
+
 .editor-section-menu button:hover,
 .editor-section-menu button:focus-visible {
   background: var(--surface-2);
   outline: none;
 }
 
+.editor-section-menu button:disabled {
+  color: var(--text-muted);
+  cursor: default;
+  opacity: 0.55;
+}
+
+.editor-section-menu button:disabled:hover {
+  background: transparent;
+}
+
 .editor-section-menu button.is-danger {
   color: var(--danger);
+}
+
+.editor-menu-shortcut {
+  margin-left: 1.5rem;
+  color: var(--text-muted);
+  font-family: var(--font-family-mono);
+  font-size: 0.6875rem;
+}
+
+.editor-menu-separator {
+  height: 1px;
+  margin: 0.25rem 0.2rem;
+  background: var(--border-subtle);
 }
 
 .editor-section-menu-label {

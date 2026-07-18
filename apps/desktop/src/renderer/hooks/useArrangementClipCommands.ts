@@ -6,8 +6,10 @@ import {
   buildAudioSplitPatches,
   buildClipDeletePatches,
   buildDuplicateClipPatches,
+  buildEmptyMidiClipPatch,
   buildMidiSplitPatches,
   buildPasteClipPatches,
+  canPasteClipClipboardAt,
   normalizeClipsForClipboard,
   projectEndBeat,
   snapBeatForwardForMode,
@@ -32,6 +34,7 @@ import {
   type Project,
   type ProjectPatch,
   type ProjectStore,
+  type TrackId,
 } from "@/lib/project";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectStore } from "./useProjectStore";
@@ -220,25 +223,21 @@ export function useArrangementClipCommands() {
     setHasClipboard(true);
   }, [selectedItems]);
 
-  const paste = useCallback(() => {
+  const pasteAt = useCallback((anchorBeat: number, anchorTrackIndex: number) => {
     const clipboard = clipboardRef.current;
-    if (!clipboard) return;
+    if (!clipboard) return false;
 
-    const anchorBeat = snapBeatForMode(
-      playbackEngine.getCurrentBeat(),
-      snapMode,
-      beatsPerBar,
-    );
+    const snappedAnchorBeat = snapBeatForMode(anchorBeat, snapMode, beatsPerBar);
     const batch = buildPasteClipPatches({
       clipboard,
-      anchorBeat,
-      anchorTrackIndex: pasteAnchorTrackIndex(project, selectedItems),
+      anchorBeat: snappedAnchorBeat,
+      anchorTrackIndex,
       destinationTracks: tracks,
       maxBeat,
       createClipId,
       createNoteId,
     });
-    if (!batch) return;
+    if (!batch) return false;
 
     dispatch({ type: "COMMIT_PATCHES", patches: batch.patches });
     dispatch({
@@ -249,15 +248,57 @@ export function useArrangementClipCommands() {
         noteIds: [],
       },
     });
+    return true;
   }, [
     beatsPerBar,
     dispatch,
     maxBeat,
     project.selection,
-    selectedItems,
     snapMode,
     tracks,
   ]);
+
+  const canPasteAt = useCallback((anchorBeat: number, anchorTrackIndex: number) => {
+    const clipboard = clipboardRef.current;
+    if (!clipboard) return false;
+
+    return canPasteClipClipboardAt({
+      clipboard,
+      anchorBeat: snapBeatForMode(anchorBeat, snapMode, beatsPerBar),
+      anchorTrackIndex,
+      destinationTracks: tracks,
+      maxBeat,
+    });
+  }, [beatsPerBar, maxBeat, snapMode, tracks]);
+
+  const paste = useCallback(() => {
+    const anchorBeat = playbackEngine.getCurrentBeat();
+    return pasteAt(anchorBeat, pasteAnchorTrackIndex(project, selectedItems));
+  }, [pasteAt, project, selectedItems]);
+
+  const createEmptyMidiRegion = useCallback((trackId: TrackId, startBeat: number) => {
+    const snappedStartBeat = snapBeatForMode(startBeat, snapMode, beatsPerBar);
+    const batch = buildEmptyMidiClipPatch({
+      trackId,
+      startBeat: snappedStartBeat,
+      beatsPerBar,
+      maxBeat,
+      createClipId,
+    });
+    if (!batch) return false;
+
+    dispatch({ type: "COMMIT_PATCHES", patches: batch.patches });
+    dispatch({
+      type: "SET_SELECTION",
+      selection: {
+        ...project.selection,
+        trackIds: [trackId],
+        clipIds: batch.newClipIds,
+        noteIds: [],
+      },
+    });
+    return true;
+  }, [beatsPerBar, dispatch, maxBeat, project.selection, snapMode]);
 
   const duplicate = useCallback(() => {
     if (selectedItems.length === 0) return;
@@ -341,6 +382,9 @@ export function useArrangementClipCommands() {
     canSplit,
     copy,
     paste,
+    pasteAt,
+    canPasteAt,
+    createEmptyMidiRegion,
     duplicate,
     deleteClips,
     split,
@@ -353,6 +397,9 @@ export function useArrangementClipCommands() {
     canSplit,
     copy,
     paste,
+    pasteAt,
+    canPasteAt,
+    createEmptyMidiRegion,
     duplicate,
     deleteClips,
     split,
@@ -409,6 +456,9 @@ export function useArrangementClipCommands() {
   return {
     copy,
     paste,
+    pasteAt,
+    canPasteAt,
+    createEmptyMidiRegion,
     duplicate,
     deleteClips,
     split,
@@ -419,3 +469,5 @@ export function useArrangementClipCommands() {
     canSplit,
   };
 }
+
+export type ArrangementClipCommands = ReturnType<typeof useArrangementClipCommands>;
