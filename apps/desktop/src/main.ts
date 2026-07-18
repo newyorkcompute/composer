@@ -13,9 +13,8 @@ import {
 import started from "electron-squirrel-startup";
 
 import { appMetadata } from "./app-metadata";
-import { PlannerNotConfiguredError, planComposerIntent } from "./main/planner";
+import { handlePlannerPlan } from "./main/planner-handler";
 import { ProjectService } from "./main/project-service";
-import { composerRequestSchema } from "./renderer/lib/agent/schema";
 import { projectSchema } from "./shared/project-file";
 import {
   assertExportStemBatch,
@@ -286,21 +285,7 @@ async function dialogError(title: string, detail: string): Promise<void> {
 function registerIpcHandlers(service: ProjectService): void {
   ipcMain.handle(IPC_CHANNELS.plannerPlan, async (event, input: unknown) => {
     trustedWindow(event);
-    const request = composerRequestSchema.parse(input);
-    if (app.isPackaged) {
-      return null;
-    }
-    try {
-      return await planComposerIntent(request.prompt, request.context);
-    } catch (error) {
-      if (!(error instanceof PlannerNotConfiguredError)) {
-        console.error(
-          "Composer planner failed:",
-          error instanceof Error ? error.message : error,
-        );
-      }
-      return null;
-    }
+    return handlePlannerPlan(input, { isPackaged: app.isPackaged });
   });
 
   ipcMain.handle(IPC_CHANNELS.projectOpen, async (event) => {

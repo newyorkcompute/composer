@@ -1,7 +1,7 @@
 import type {
   ComposerPlan,
   ComposerRequest,
-} from "../renderer/lib/agent/schema";
+} from "./composer-planner-schema";
 import type { Project } from "../renderer/lib/project";
 
 export const IPC_CHANNELS = {

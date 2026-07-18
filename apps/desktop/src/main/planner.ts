@@ -1,12 +1,12 @@
 import { createOpenAI } from "@ai-sdk/openai";
 import { generateText, Output } from "ai";
-import { formatMidiExcerptForPrompt } from "@/lib/agent/midi-excerpt";
+import { formatMidiExcerptForPrompt } from "@composer/desktop/shared/composer-midi-excerpt-format";
 import {
   composerModelPlanSchema,
   composerPlanSchema,
   type ComposerPlan,
   type ComposerProjectContext,
-} from "@/lib/agent/schema";
+} from "@composer/desktop/shared/composer-planner-schema";
 
 const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini";
 

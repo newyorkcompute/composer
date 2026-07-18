@@ -525,10 +525,10 @@ export class ProjectService {
           typeof (item as RecentProject).filePath === "string" &&
           typeof (item as RecentProject).openedAt === "string",
       );
-      const available: RecentProject[] = [];
-      for (const project of projects) {
-        if (await exists(project.filePath)) available.push(project);
-      }
+      const availability = await Promise.all(
+        projects.map((project) => exists(project.filePath)),
+      );
+      const available = projects.filter((_, index) => availability[index]);
       return available.slice(0, 10);
     } catch {
       return [];

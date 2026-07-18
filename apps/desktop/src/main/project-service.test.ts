@@ -1,5 +1,6 @@
 import {
   mkdtemp,
+  mkdir,
   readFile,
   rm,
   stat,
@@ -138,6 +139,93 @@ describe("ProjectService exportWavStems", () => {
     ]);
 
     expect(result).toBe(false);
+  });
+});
+
+describe("ProjectService recent", () => {
+  it("returns available projects in file order and filters missing paths", async () => {
+    const userData = await makeTempDir();
+    const existingFirst = path.join(await makeTempDir(), "first.composer-project");
+    const existingSecond = path.join(await makeTempDir(), "second.composer-project");
+    const missing = path.join(userData, "missing.composer-project");
+    await mkdir(existingFirst, { recursive: true });
+    await mkdir(existingSecond, { recursive: true });
+
+    const recentPath = path.join(userData, "recent-projects.json");
+    await writeFile(
+      recentPath,
+      JSON.stringify([
+        {
+          name: "First",
+          filePath: existingFirst,
+          openedAt: "2025-01-01T00:00:00.000Z",
+        },
+        {
+          name: "Missing",
+          filePath: missing,
+          openedAt: "2025-01-02T00:00:00.000Z",
+        },
+        {
+          name: "Second",
+          filePath: existingSecond,
+          openedAt: "2025-01-03T00:00:00.000Z",
+        },
+        { name: "Malformed", filePath: 123, openedAt: "2025-01-04T00:00:00.000Z" },
+      ]),
+    );
+
+    const service = new ProjectService(userData);
+    const result = await service.recent();
+
+    expect(result).toEqual([
+      {
+        name: "First",
+        filePath: existingFirst,
+        openedAt: "2025-01-01T00:00:00.000Z",
+      },
+      {
+        name: "Second",
+        filePath: existingSecond,
+        openedAt: "2025-01-03T00:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("limits results to 10 available projects after filtering", async () => {
+    const userData = await makeTempDir();
+    const projects = await Promise.all(
+      Array.from({ length: 12 }, async (_, index) => {
+        const filePath = path.join(await makeTempDir(), `project-${index}.composer-project`);
+        await mkdir(filePath, { recursive: true });
+        return {
+          name: `Project ${index}`,
+          filePath,
+          openedAt: `2025-01-${String(index + 1).padStart(2, "0")}T00:00:00.000Z`,
+        };
+      }),
+    );
+
+    await writeFile(
+      path.join(userData, "recent-projects.json"),
+      JSON.stringify(projects),
+    );
+
+    const service = new ProjectService(userData);
+    const result = await service.recent();
+
+    expect(result).toHaveLength(10);
+    expect(result.map((project) => project.name)).toEqual(
+      projects.slice(0, 10).map((project) => project.name),
+    );
+  });
+
+  it("returns an empty list for malformed recent files", async () => {
+    const userData = await makeTempDir();
+    await writeFile(path.join(userData, "recent-projects.json"), "{ not json");
+
+    const service = new ProjectService(userData);
+
+    await expect(service.recent()).resolves.toEqual([]);
   });
 });
 
