@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AudioWaveform, Music2 } from "lucide-react";
 import { SelectField } from "@/components/ui/select-field";
@@ -29,24 +29,26 @@ import {
   trackVolumeDbToLinear,
 } from "@/lib/audio/track-volume";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
-import type { Track } from "@/lib/project";
+import {
+  areTrackRowPropsEqual,
+  createSelectTrackSelection,
+  getTrackRowDensity,
+  type TrackRowProps,
+} from "@/lib/editor/track-list";
+import type { TrackId } from "@/lib/project";
 import { cn } from "@/lib/utils";
 import { TrackLevelMeter } from "./TrackLevelMeter";
 
-type TrackRowDensity = "compact" | "default" | "spacious";
-
-function getTrackRowDensity(height: number): TrackRowDensity {
-  if (height <= 40) return "compact";
-  if (height >= 72) return "spacious";
-  return "default";
-}
-
-function TrackRow({ track, index }: { track: Track; index: number }) {
-  const { project, dispatch } = useProjectStore();
-  const { trackRowHeight } = useArrangementZoom();
+const TrackRow = memo(function TrackRow({
+  track,
+  index,
+  isSelected,
+  isAudible,
+  trackRowHeight,
+  dispatch,
+  onSelectTrack,
+}: TrackRowProps) {
   const rowDensity = getTrackRowDensity(trackRowHeight);
-  const isSelected = project.selection.trackIds.includes(track.id);
-  const isAudible = isTrackAudible(track, project.tracks);
   const [isRenaming, setIsRenaming] = useState(false);
   const [draftName, setDraftName] = useState(track.name);
   const [draftVolumeDb, setDraftVolumeDb] = useState(() =>
@@ -94,15 +96,7 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
   }, [menu]);
 
   const selectTrack = () => {
-    dispatch({
-      type: "SET_SELECTION",
-      selection: {
-        ...project.selection,
-        trackIds: [track.id],
-        clipIds: [],
-        noteIds: [],
-      },
-    });
+    onSelectTrack(track.id);
   };
 
   const startRename = (event?: { stopPropagation: () => void }) => {
@@ -461,16 +455,29 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
         )}
     </div>
   );
-}
+}, areTrackRowPropsEqual);
 
 export function TrackList() {
-  const { project } = useProjectStore();
+  const { project, dispatch } = useProjectStore();
   const { trackRowHeight } = useArrangementZoom();
   const listRef = useRef<HTMLDivElement>(null);
+  const selectionBarRangeRef = useRef(project.selection.barRange);
+  selectionBarRangeRef.current = project.selection.barRange;
+  const selectedTrackIds = project.selection.trackIds;
+  const tracks = project.tracks;
+  const onSelectTrack = useCallback(
+    (trackId: TrackId) => {
+      dispatch({
+        type: "SET_SELECTION",
+        selection: createSelectTrackSelection(trackId, selectionBarRangeRef.current),
+      });
+    },
+    [dispatch],
+  );
   const viewport = useArrangementScrollViewport(listRef, ".editor-track-scroll", {
     trackRowHeight,
     pixelsPerBeat: 1,
-    trackCount: project.tracks.length,
+    trackCount: tracks.length,
     includeHorizontal: false,
   });
 
@@ -485,11 +492,22 @@ export function TrackList() {
           aria-hidden
         />
       )}
-      {project.tracks
+      {tracks
         .slice(viewport.trackIndexRange.startIndex, viewport.trackIndexRange.endIndex)
         .map((track, sliceIndex) => {
           const index = viewport.trackIndexRange.startIndex + sliceIndex;
-          return <TrackRow key={track.id} track={track} index={index} />;
+          return (
+            <TrackRow
+              key={track.id}
+              track={track}
+              index={index}
+              isSelected={selectedTrackIds.includes(track.id)}
+              isAudible={isTrackAudible(track, tracks)}
+              trackRowHeight={trackRowHeight}
+              dispatch={dispatch}
+              onSelectTrack={onSelectTrack}
+            />
+          );
         })}
       {viewport.bottomSpacerHeight > 0 && (
         <div

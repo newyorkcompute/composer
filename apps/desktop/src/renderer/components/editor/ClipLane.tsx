@@ -19,7 +19,7 @@ import { useProjectStore } from "@/hooks/useProjectStore";
 import {
   buildClipGroupMovePatches,
   getClipsInMarquee,
-  midiClipMiniNoteRects,
+  getMidiClipMiniNoteRects,
   movePreviewFingerprint,
   normalizeBeatInterval,
   normalizeTrackIndexInterval,
@@ -263,6 +263,47 @@ function normalizeMarqueeRect(
   };
 }
 
+function resolveClipFromElement(
+  element: HTMLElement,
+  tracks: readonly Track[],
+): { track: Track; clip: MidiClip | AudioClip } | null {
+  const clipElement = element.closest("[data-clip-id]") as HTMLElement | null;
+  if (!clipElement) return null;
+
+  const clipId = clipElement.dataset.clipId as ClipId | undefined;
+  const trackId = clipElement.dataset.trackId as TrackId | undefined;
+  if (!clipId || !trackId) return null;
+
+  const track = tracks.find((candidate) => candidate.id === trackId);
+  if (!track) return null;
+
+  const clip = track.clips.find((candidate) => candidate.id === clipId);
+  if (!clip) return null;
+
+  return { track, clip };
+}
+
+function isClipDragMode(value: string): value is ClipDragMode {
+  return (
+    value === "move" ||
+    value === "loop-end" ||
+    value === "content-end" ||
+    value === "trim-start" ||
+    value === "trim-end" ||
+    value === "fade-in" ||
+    value === "fade-out"
+  );
+}
+
+function isAudioClipControlKind(value: string): value is AudioClipControlKind {
+  return (
+    value === "trim-start" ||
+    value === "trim-end" ||
+    value === "fade-in" ||
+    value === "fade-out"
+  );
+}
+
 function ClipLanePlayhead({ pixelsPerBeat }: { pixelsPerBeat: number }) {
   const playheadRef = useRef<HTMLDivElement>(null);
   useImperativePlayhead(playheadRef, { pixelsPerBeat });
@@ -282,17 +323,12 @@ const ClipBlock = memo(function ClipBlock({
   pixelsPerBeat,
   tempoBpm,
   cacheNamespace,
-  onOpen,
-  onPointerDown,
-  onContentPointerDown,
-  onLoopPointerDown,
-  onTrimStartPointerDown,
-  onTrimEndPointerDown,
-  onFadeInPointerDown,
-  onFadeOutPointerDown,
-  onAudioControlKeyDown,
-  audioTrimOptions,
-  onKeyboardSelect,
+  projectMaxBeat,
+  audioSnap,
+  audioSourceDurationBeats,
+  onClipPointerDown,
+  onClipDoubleClick,
+  onClipKeyDown,
 }: {
   clip: MidiClip | AudioClip;
   track: Track;
@@ -305,20 +341,12 @@ const ClipBlock = memo(function ClipBlock({
   pixelsPerBeat: number;
   tempoBpm: number;
   cacheNamespace?: string;
-  onOpen?: () => void;
-  onPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
-  onContentPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
-  onLoopPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
-  onTrimStartPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
-  onTrimEndPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
-  onFadeInPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
-  onFadeOutPointerDown?: (event: ReactPointerEvent<HTMLElement>) => void;
-  onAudioControlKeyDown?: (
-    kind: AudioClipControlKind,
-    event: ReactKeyboardEvent<HTMLElement>,
-  ) => void;
-  audioTrimOptions?: AudioClipTrimOptions | null;
-  onKeyboardSelect: (additive: boolean) => void;
+  projectMaxBeat: number;
+  audioSnap: number | null;
+  audioSourceDurationBeats: number | null;
+  onClipPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
+  onClipDoubleClick: (event: ReactMouseEvent<HTMLElement>) => void;
+  onClipKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
 }) {
   const left = beatToPx(clip.startBeat, pixelsPerBeat);
   const width = beatToPx(clip.durationBeats, pixelsPerBeat);
@@ -327,7 +355,7 @@ const ClipBlock = memo(function ClipBlock({
   const isAudio = track.kind === "audio";
   const midiClip = isMidi ? (clip as MidiClip) : null;
   const audioClip = isAudio ? (clip as AudioClip) : null;
-  const noteRects = midiClip ? midiClipMiniNoteRects(midiClip) : [];
+  const noteRects = midiClip ? getMidiClipMiniNoteRects(midiClip) : [];
   const loop = midiClip ? normalizeMidiClipLoop(midiClip) : null;
   const fadeInBeats = audioClip?.fadeInBeats ?? 0;
   const fadeOutBeats = audioClip?.fadeOutBeats ?? 0;
@@ -341,6 +369,22 @@ const ClipBlock = memo(function ClipBlock({
     clip.durationBeats,
     clipWidthPx,
   );
+  const audioTrimOptions = useMemo((): AudioClipTrimOptions | null => {
+    if (!audioClip || !isSelected || isPreview || isLocked) return null;
+    return {
+      maxBeat: projectMaxBeat,
+      snap: audioSnap,
+      sourceDurationBeats: audioSourceDurationBeats,
+    };
+  }, [
+    audioClip,
+    audioSnap,
+    audioSourceDurationBeats,
+    isLocked,
+    isPreview,
+    isSelected,
+    projectMaxBeat,
+  ]);
   const trimStartBounds =
     audioClip && audioTrimOptions
       ? audioTrimStartSliderBounds(audioClip, audioTrimOptions)
@@ -351,17 +395,6 @@ const ClipBlock = memo(function ClipBlock({
       : null;
   const fadeInBounds = audioClip ? audioFadeInSliderBounds(audioClip) : null;
   const fadeOutBounds = audioClip ? audioFadeOutSliderBounds(audioClip) : null;
-
-  const handleAudioControlKeyDown = (
-    kind: AudioClipControlKind,
-    event: ReactKeyboardEvent<HTMLElement>,
-  ) => {
-    const input = parseAudioClipControlKeyboard(event.key, event.shiftKey, kind);
-    if (!input) return;
-    event.preventDefault();
-    event.stopPropagation();
-    onAudioControlKeyDown?.(kind, event);
-  };
   const loopSeparators =
     midiClip && isMidiClipLooping(midiClip) && loop
       ? Array.from(
@@ -399,18 +432,10 @@ const ClipBlock = memo(function ClipBlock({
         width: `max(calc(${width}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1)), 24px)`,
         backgroundColor: CLIP_COLORS[colorIndex % CLIP_COLORS.length],
       }}
-      onPointerDown={onPointerDown}
-      onDoubleClick={(event) => {
-        event.stopPropagation();
-        event.preventDefault();
-        onOpen?.();
-      }}
-      onKeyDown={(event) => {
-        if (event.target !== event.currentTarget) return;
-        if (event.key !== "Enter" && event.key !== " ") return;
-        event.preventDefault();
-        onKeyboardSelect(event.shiftKey || event.metaKey || event.ctrlKey);
-      }}
+      data-clip-action="move"
+      onPointerDown={onClipPointerDown}
+      onDoubleClick={onClipDoubleClick}
+      onKeyDown={onClipKeyDown}
       aria-pressed={accessibility.ariaPressed}
       aria-label={accessibility.ariaLabel}
     >
@@ -459,11 +484,9 @@ const ClipBlock = memo(function ClipBlock({
             role="slider"
             tabIndex={0}
             className="editor-clip-trim-handle trim-start"
-            onPointerDown={(event) => {
-              event.stopPropagation();
-              onTrimStartPointerDown?.(event);
-            }}
-            onKeyDown={(event) => handleAudioControlKeyDown("trim-start", event)}
+            data-clip-action="trim-start"
+            onPointerDown={onClipPointerDown}
+            onKeyDown={onClipKeyDown}
             aria-label="Trim start"
             aria-orientation="horizontal"
             aria-valuemin={trimStartBounds?.min}
@@ -475,11 +498,9 @@ const ClipBlock = memo(function ClipBlock({
             role="slider"
             tabIndex={0}
             className="editor-clip-trim-handle trim-end"
-            onPointerDown={(event) => {
-              event.stopPropagation();
-              onTrimEndPointerDown?.(event);
-            }}
-            onKeyDown={(event) => handleAudioControlKeyDown("trim-end", event)}
+            data-clip-action="trim-end"
+            onPointerDown={onClipPointerDown}
+            onKeyDown={onClipKeyDown}
             aria-label="Trim end"
             aria-orientation="horizontal"
             aria-valuemin={trimEndBounds?.min}
@@ -494,11 +515,9 @@ const ClipBlock = memo(function ClipBlock({
             style={{
               left: `calc(${fadeInLeftPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
             }}
-            onPointerDown={(event) => {
-              event.stopPropagation();
-              onFadeInPointerDown?.(event);
-            }}
-            onKeyDown={(event) => handleAudioControlKeyDown("fade-in", event)}
+            data-clip-action="fade-in"
+            onPointerDown={onClipPointerDown}
+            onKeyDown={onClipKeyDown}
             aria-label="Fade in"
             aria-orientation="horizontal"
             aria-valuemin={fadeInBounds?.min}
@@ -513,11 +532,9 @@ const ClipBlock = memo(function ClipBlock({
             style={{
               right: `calc(${fadeOutRightPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
             }}
-            onPointerDown={(event) => {
-              event.stopPropagation();
-              onFadeOutPointerDown?.(event);
-            }}
-            onKeyDown={(event) => handleAudioControlKeyDown("fade-out", event)}
+            data-clip-action="fade-out"
+            onPointerDown={onClipPointerDown}
+            onKeyDown={onClipKeyDown}
             aria-label="Fade out"
             aria-orientation="horizontal"
             aria-valuemin={fadeOutBounds?.min}
@@ -532,20 +549,16 @@ const ClipBlock = memo(function ClipBlock({
           <span
             className="editor-clip-edge-handle editor-clip-edge-handle--content"
             style={{ minHeight: Math.max(10, (trackRowHeight - 12) / 2) }}
-            onPointerDown={(event) => {
-              event.stopPropagation();
-              onContentPointerDown?.(event);
-            }}
+            data-clip-action="content-end"
+            onPointerDown={onClipPointerDown}
             title="Cut / expand"
             aria-label="Cut or expand clip"
           />
           <span
             className="editor-clip-edge-handle editor-clip-edge-handle--loop"
             style={{ minHeight: Math.max(10, (trackRowHeight - 12) / 2) }}
-            onPointerDown={(event) => {
-              event.stopPropagation();
-              onLoopPointerDown?.(event);
-            }}
+            data-clip-action="loop-end"
+            onPointerDown={onClipPointerDown}
             title="Repeat / loop"
             aria-label="Repeat or loop clip"
           />
@@ -1445,6 +1458,65 @@ export function ClipLane({
   const setClipSelectionRef = useRef(setClipSelection);
   setClipSelectionRef.current = setClipSelection;
 
+  const handleClipPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    const action = event.currentTarget.dataset.clipAction;
+    if (!action || !isClipDragMode(action)) return;
+    if (action !== "move") {
+      event.stopPropagation();
+    }
+
+    const resolved = resolveClipFromElement(event.currentTarget, projectRef.current.tracks);
+    if (!resolved) return;
+
+    const isPreview = isPreviewOnlyClip(
+      storeRef.current,
+      resolved.track.id,
+      resolved.clip.id,
+    );
+    beginClipDragRef.current(event, resolved.track, resolved.clip, action, isPreview);
+  }, []);
+
+  const handleClipDoubleClickEvent = useCallback((event: ReactMouseEvent<HTMLElement>) => {
+    event.stopPropagation();
+    event.preventDefault();
+
+    const resolved = resolveClipFromElement(event.currentTarget, projectRef.current.tracks);
+    if (!resolved) return;
+    handleClipDoubleClickRef.current(resolved.track, resolved.clip);
+  }, []);
+
+  const handleClipKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
+    const action = event.currentTarget.dataset.clipAction;
+    if (action && isAudioClipControlKind(action)) {
+      const input = parseAudioClipControlKeyboard(event.key, event.shiftKey, action);
+      if (!input) return;
+      event.preventDefault();
+      event.stopPropagation();
+
+      const resolved = resolveClipFromElement(event.currentTarget, projectRef.current.tracks);
+      if (!resolved || resolved.track.kind !== "audio") return;
+      handleAudioControlKeyDownRef.current(
+        resolved.track,
+        resolved.clip as AudioClip,
+        action,
+        event,
+      );
+      return;
+    }
+
+    if (event.target !== event.currentTarget) return;
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+
+    const resolved = resolveClipFromElement(event.currentTarget, projectRef.current.tracks);
+    if (!resolved) return;
+    setClipSelectionRef.current(
+      resolved.clip.id,
+      resolved.track.id,
+      event.shiftKey || event.metaKey || event.ctrlKey,
+    );
+  }, []);
+
   return (
     <div
       ref={clipAreaRef}
@@ -1500,24 +1572,16 @@ export function ClipLane({
                 const isPreview = isPreviewOnlyClip(store, track.id, clip.id);
                 const displayClip = resolveDisplayClip(clip);
                 const isSelected = selectedClipIdSet.has(clip.id);
-                const showAudioTrimOptions =
-                  track.kind === "audio" && isSelected && !isPreview && !clip.locked;
-                let audioTrimOptions: AudioClipTrimOptions | null = null;
-                if (showAudioTrimOptions) {
+                let clipSourceDurationBeats: number | null = null;
+                if (track.kind === "audio" && isSelected && !isPreview && !clip.locked) {
                   const audioClip = clip as AudioClip;
-                  let sourceDurationBeats: number | null = null;
                   const cacheStatus = waveformCache.getStatus(audioClip.assetPath);
                   if (cacheStatus.state === "ready") {
-                    sourceDurationBeats = audioSourceDurationBeats(
+                    clipSourceDurationBeats = audioSourceDurationBeats(
                       cacheStatus.entry.durationSeconds,
                       project.tempo,
                     );
                   }
-                  audioTrimOptions = {
-                    maxBeat: projectMaxBeat,
-                    snap: audioSnap,
-                    sourceDurationBeats,
-                  };
                 }
 
                 return (
@@ -1534,61 +1598,12 @@ export function ClipLane({
                     pixelsPerBeat={pixelsPerBeat}
                     tempoBpm={project.tempo}
                     cacheNamespace={waveformCacheNamespace}
-                    audioTrimOptions={audioTrimOptions}
-                    onOpen={() => handleClipDoubleClickRef.current(track, clip)}
-                    onPointerDown={(event) =>
-                      beginClipDragRef.current(event, track, clip, "move", isPreview)
-                    }
-                    onKeyboardSelect={(additive) =>
-                      setClipSelectionRef.current(clip.id, track.id, additive)
-                    }
-                    onContentPointerDown={
-                      track.kind === "midi"
-                        ? (event) =>
-                            beginClipDragRef.current(event, track, clip, "content-end", isPreview)
-                        : undefined
-                    }
-                    onLoopPointerDown={
-                      track.kind === "midi"
-                        ? (event) =>
-                            beginClipDragRef.current(event, track, clip, "loop-end", isPreview)
-                        : undefined
-                    }
-                    onTrimStartPointerDown={
-                      track.kind === "audio"
-                        ? (event) =>
-                            beginClipDragRef.current(event, track, clip, "trim-start", isPreview)
-                        : undefined
-                    }
-                    onTrimEndPointerDown={
-                      track.kind === "audio"
-                        ? (event) =>
-                            beginClipDragRef.current(event, track, clip, "trim-end", isPreview)
-                        : undefined
-                    }
-                    onFadeInPointerDown={
-                      track.kind === "audio"
-                        ? (event) =>
-                            beginClipDragRef.current(event, track, clip, "fade-in", isPreview)
-                        : undefined
-                    }
-                    onFadeOutPointerDown={
-                      track.kind === "audio"
-                        ? (event) =>
-                            beginClipDragRef.current(event, track, clip, "fade-out", isPreview)
-                        : undefined
-                    }
-                    onAudioControlKeyDown={
-                      track.kind === "audio"
-                        ? (kind, event) =>
-                            handleAudioControlKeyDownRef.current(
-                              track,
-                              clip as AudioClip,
-                              kind,
-                              event,
-                            )
-                        : undefined
-                    }
+                    projectMaxBeat={projectMaxBeat}
+                    audioSnap={audioSnap}
+                    audioSourceDurationBeats={clipSourceDurationBeats}
+                    onClipPointerDown={handleClipPointerDown}
+                    onClipDoubleClick={handleClipDoubleClickEvent}
+                    onClipKeyDown={handleClipKeyDown}
                   />
                 );
               })}

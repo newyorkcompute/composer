@@ -16,6 +16,7 @@ import {
   moveAudioClip,
   moveClipGroup,
   moveMidiClip,
+  getMidiClipMiniNoteRects,
   midiClipMiniNoteRects,
   movePreviewFingerprint,
   normalizeBeatInterval,
@@ -804,6 +805,19 @@ describe("clip-edit", () => {
     expect(resizeMidiClipContent(midiClip, 0.0001, 48, null).durationBeats).toBe(0.001);
     // Cannot expand past the project end
     expect(resizeMidiClipContent(midiClip, 100, 12).durationBeats).toBe(4);
+  });
+
+  it("reuses cached mini-note rectangles for the same immutable clip", () => {
+    const first = getMidiClipMiniNoteRects(midiClip);
+    const second = getMidiClipMiniNoteRects(midiClip);
+    expect(second).toBe(first);
+
+    const changed = getMidiClipMiniNoteRects({
+      ...midiClip,
+      durationBeats: midiClip.durationBeats + 1,
+    });
+    expect(changed).not.toBe(first);
+    expect(changed.length).toBeGreaterThan(0);
   });
 
   it("creates compressed mini-note rectangles for repeated MIDI content", () => {

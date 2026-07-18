@@ -866,6 +866,20 @@ export function resizeMidiClipContent(
   };
 }
 
+const midiClipMiniNoteRectsCache = new WeakMap<
+  MidiClip,
+  readonly MiniMidiNoteRect[]
+>();
+
+export function getMidiClipMiniNoteRects(clip: MidiClip): readonly MiniMidiNoteRect[] {
+  const cached = midiClipMiniNoteRectsCache.get(clip);
+  if (cached) return cached;
+
+  const rects = midiClipMiniNoteRects(clip);
+  midiClipMiniNoteRectsCache.set(clip, rects);
+  return rects;
+}
+
 export function midiClipMiniNoteRects(clip: MidiClip): MiniMidiNoteRect[] {
   const notes = expandedMidiClipNotes(clip);
   if (notes.length === 0 || clip.durationBeats <= 0) return [];
