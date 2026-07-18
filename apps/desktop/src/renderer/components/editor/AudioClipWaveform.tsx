@@ -263,12 +263,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     .join(" ");
 
   return (
-    <div
-      ref={containerRef}
-      className={classNames}
-      style={{ position: "relative", overflow: "hidden" }}
-      aria-hidden
-    >
+    <div ref={containerRef} className={classNames} aria-hidden>
       {isError ? (
         <svg
           className="editor-waveform-error"

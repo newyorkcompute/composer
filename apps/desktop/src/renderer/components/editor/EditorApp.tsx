@@ -44,6 +44,7 @@ import {
 } from "@/hooks/useArrangementSession";
 import { useClearTrackSelectionOnOutsideClick } from "@/hooks/useClearTrackSelectionOnOutsideClick";
 import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
+import { useTrackKeyboardShortcuts } from "@/hooks/useTrackKeyboardShortcuts";
 import {
   applyShiftWheelHorizontalScroll,
   barToPx,
@@ -301,6 +302,33 @@ function EditorAppInner() {
       track: trackScrollRef.current,
     })),
   );
+  const revealSelectedTrack = useCallback(
+    (trackIndex: number) => {
+      const clipScroll = clipScrollRef.current;
+      if (!clipScroll) return;
+
+      const trackTop = trackIndex * trackRowHeight;
+      const trackBottom = trackTop + trackRowHeight;
+      const viewportTop = clipScroll.scrollTop;
+      const viewportBottom = viewportTop + clipScroll.clientHeight;
+      let nextScrollTop = viewportTop;
+
+      if (trackTop < viewportTop) {
+        nextScrollTop = trackTop;
+      } else if (trackBottom > viewportBottom) {
+        nextScrollTop = Math.max(0, trackBottom - clipScroll.clientHeight);
+      }
+
+      if (nextScrollTop === viewportTop) return;
+      clipScroll.scrollTop = nextScrollTop;
+      scrollSyncRef.current.applyFollowersFromClip(
+        clipScroll.scrollLeft,
+        nextScrollTop,
+      );
+    },
+    [trackRowHeight],
+  );
+  useTrackKeyboardShortcuts({ onTrackSelected: revealSelectedTrack });
   const didSetInitialScroll = useRef(false);
   const pendingZoomScroll = useRef<{
     scrollLeft?: number;

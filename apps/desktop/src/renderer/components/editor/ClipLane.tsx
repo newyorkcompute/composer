@@ -59,6 +59,7 @@ import {
   trimAudioClipEnd,
   trimAudioClipStart,
 } from "@/lib/editor/audio-clip-edit";
+import { isTrackAudible } from "@/lib/audio/track-audible";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import { resolveClipDragFlushClient } from "@/lib/editor/clip-drag-flush";
 import {
@@ -1515,6 +1516,7 @@ export function ClipLane({
         .slice(viewport.trackIndexRange.startIndex, viewport.trackIndexRange.endIndex)
         .map((track, sliceIndex) => {
           const trackIndex = viewport.trackIndexRange.startIndex + sliceIndex;
+          const isAudible = isTrackAudible(track, project.tracks);
           const visibleClips = filterClipsInViewport(
             track.clips as readonly (MidiClip | AudioClip)[],
             viewport.beatRange,
@@ -1524,8 +1526,9 @@ export function ClipLane({
           return (
             <div
               key={track.id}
-              className="editor-clip-row"
+              className={`editor-clip-row${isAudible ? "" : " is-inaudible"}`}
               style={{ height: trackRowHeight }}
+              data-audible={isAudible ? "true" : "false"}
               onPointerDown={(event) => handleRowPointerDown(event, trackIndex, track.id)}
               onContextMenu={(event) => openLaneContextMenu(event, trackIndex, track.id)}
               role="row"

@@ -18,6 +18,8 @@ import {
   INSTRUMENTS,
   type InstrumentId,
 } from "@/lib/audio/instruments";
+import { isTrackAudible } from "@/lib/audio/track-audible";
+import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import type { Track } from "@/lib/project";
 import { cn } from "@/lib/utils";
 import { TrackLevelMeter } from "./TrackLevelMeter";
@@ -33,6 +35,7 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
   const { project, dispatch } = useProjectStore();
   const { trackRowHeight } = useArrangementZoom();
   const isSelected = project.selection.trackIds.includes(track.id);
+  const isAudible = isTrackAudible(track, project.tracks);
   const [isRenaming, setIsRenaming] = useState(false);
   const [draftName, setDraftName] = useState(track.name);
   const [draftVolume, setDraftVolume] = useState(track.volume);
@@ -131,12 +134,18 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
 
   return (
     <div
-      className={cn("editor-track-header", isSelected && "is-selected")}
+      className={cn(
+        "editor-track-header",
+        isSelected && "is-selected",
+        !isAudible && "is-inaudible",
+      )}
       style={{ height: trackRowHeight }}
       role="row"
       data-track-id={track.id}
+      data-audible={isAudible ? "true" : "false"}
+      onPointerDownCapture={() => setActiveEditingSurface("arrangement")}
     >
-      <div className="relative z-1 flex min-w-0 flex-1 items-center gap-2">
+      <div className="editor-track-identity relative z-1 flex min-w-0 flex-1 items-center gap-2">
         <span
           className="editor-track-dot"
           style={{ backgroundColor: `var(--track-${index % 6})` }}

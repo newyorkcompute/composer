@@ -16,6 +16,10 @@ export function computePeakNormalization(peaks: Float32Array): number {
   return peakAbs > 1e-6 ? 1 / peakAbs : 1;
 }
 
+function peakAmplitude(min: number, max: number): number {
+  return Math.max(Math.abs(min), Math.abs(max));
+}
+
 function drawWaveformPath(
   ctx: CanvasRenderingContext2D,
   peaks: Float32Array,
@@ -28,31 +32,41 @@ function drawWaveformPath(
   if (peakCount === 1) {
     const min = peaks[0] ?? 0;
     const max = peaks[1] ?? 0;
+    const amplitude = peakAmplitude(min, max);
     const x = waveformLeft;
-    const top = centerY - max * amplitudeScale;
-    const bottom = centerY - min * amplitudeScale;
+    const top = centerY - amplitude * amplitudeScale;
+    const bottom = centerY + amplitude * amplitudeScale;
     ctx.fillRect(x, top, Math.max(1, waveformWidth), Math.max(1.5, bottom - top));
     return;
   }
 
   ctx.beginPath();
-  const firstMax = peaks[1] ?? 0;
-  ctx.moveTo(waveformLeft, centerY - firstMax * amplitudeScale);
+  const firstAmplitude = peakAmplitude(peaks[0] ?? 0, peaks[1] ?? 0);
+  ctx.moveTo(waveformLeft, centerY - firstAmplitude * amplitudeScale);
 
   for (let peakIndex = 1; peakIndex < peakCount; peakIndex += 1) {
-    const max = peaks[peakIndex * 2 + 1] ?? 0;
+    const amplitude = peakAmplitude(
+      peaks[peakIndex * 2] ?? 0,
+      peaks[peakIndex * 2 + 1] ?? 0,
+    );
     const x = waveformLeft + (peakIndex / peakCount) * waveformWidth;
-    ctx.lineTo(x, centerY - max * amplitudeScale);
+    ctx.lineTo(x, centerY - amplitude * amplitudeScale);
   }
 
-  const lastMin = peaks[(peakCount - 1) * 2] ?? 0;
+  const lastAmplitude = peakAmplitude(
+    peaks[(peakCount - 1) * 2] ?? 0,
+    peaks[(peakCount - 1) * 2 + 1] ?? 0,
+  );
   const lastX = waveformLeft + ((peakCount - 1) / peakCount) * waveformWidth;
-  ctx.lineTo(lastX, centerY - lastMin * amplitudeScale);
+  ctx.lineTo(lastX, centerY + lastAmplitude * amplitudeScale);
 
   for (let peakIndex = peakCount - 2; peakIndex >= 0; peakIndex -= 1) {
-    const min = peaks[peakIndex * 2] ?? 0;
+    const amplitude = peakAmplitude(
+      peaks[peakIndex * 2] ?? 0,
+      peaks[peakIndex * 2 + 1] ?? 0,
+    );
     const x = waveformLeft + (peakIndex / peakCount) * waveformWidth;
-    ctx.lineTo(x, centerY - min * amplitudeScale);
+    ctx.lineTo(x, centerY + amplitude * amplitudeScale);
   }
 
   ctx.closePath();
@@ -74,9 +88,10 @@ function drawWaveformBars(
   for (let peakIndex = 0; peakIndex < peakCount; peakIndex += 1) {
     const min = peaks[peakIndex * 2] ?? 0;
     const max = peaks[peakIndex * 2 + 1] ?? 0;
+    const amplitude = peakAmplitude(min, max);
     const x = waveformLeft + (peakIndex / peakCount) * waveformWidth;
-    const top = centerY - max * amplitudeScale;
-    const bottom = centerY - min * amplitudeScale;
+    const top = centerY - amplitude * amplitudeScale;
+    const bottom = centerY + amplitude * amplitudeScale;
     const visibleBarWidth = Math.max(0, Math.min(barWidth, waveformRight - x));
     ctx.fillRect(x, top, visibleBarWidth, Math.max(1.5, bottom - top));
   }

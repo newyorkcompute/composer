@@ -1,5 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
-import { computePeakNormalization, drawWaveform } from "./waveform-draw";
+import { computePeakNormalization, drawWaveform, PEAK_FILL_RATIO } from "./waveform-draw";
+
+function symmetricBarBounds(
+  height: number,
+  gain: number,
+  min: number,
+  max: number,
+): { top: number; bottom: number } {
+  const centerY = height / 2;
+  const halfHeight = (height / 2) * PEAK_FILL_RATIO;
+  const normalize = computePeakNormalization(new Float32Array([min, max]));
+  const amplitudeScale = Math.max(0, gain) * halfHeight * normalize;
+  const amplitude = Math.max(Math.abs(min), Math.abs(max));
+  return {
+    top: centerY - amplitude * amplitudeScale,
+    bottom: centerY + amplitude * amplitudeScale,
+  };
+}
 
 describe("computePeakNormalization", () => {
   it("scales by the largest absolute min/max sample", () => {
@@ -64,5 +81,94 @@ describe("drawWaveform", () => {
 
     expect(fill).toHaveBeenCalled();
     expect(ctx.fillRect).not.toHaveBeenCalled();
+  });
+
+  it("renders asymmetric signed peaks symmetrically around center for sparse bars", () => {
+    const fillRect = vi.fn();
+    const ctx = {
+      clearRect: vi.fn(),
+      fillRect,
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      rect: vi.fn(),
+      clip: vi.fn(),
+      fill: vi.fn(),
+      fillStyle: "",
+      createLinearGradient: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+
+    const min = -0.8;
+    const max = 0.2;
+    const height = 32;
+    const { top, bottom } = symmetricBarBounds(height, 1, min, max);
+
+    drawWaveform(
+      ctx,
+      new Float32Array([min, max]),
+      100,
+      height,
+      1,
+      0,
+      0,
+      4,
+      0,
+      100,
+      100,
+      0,
+    );
+
+    expect(fillRect).toHaveBeenCalledTimes(1);
+    const [x, actualTop, barWidth, barHeight] = fillRect.mock.calls[0] ?? [];
+    expect(x).toBe(0);
+    expect(barWidth).toBe(100);
+    expect(actualTop).toBeCloseTo(top, 5);
+    expect(barHeight).toBeCloseTo(Math.max(1.5, bottom - top), 5);
+    expect(actualTop).toBeCloseTo(height / 2 - (bottom - height / 2), 5);
+  });
+
+  it("renders asymmetric signed peaks symmetrically around center for dense paths", () => {
+    const moveTo = vi.fn();
+    const lineTo = vi.fn();
+    const ctx = {
+      clearRect: vi.fn(),
+      fillRect: vi.fn(),
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo,
+      lineTo,
+      closePath: vi.fn(),
+      rect: vi.fn(),
+      clip: vi.fn(),
+      fill: vi.fn(),
+      fillStyle: "",
+      createLinearGradient: vi.fn(),
+    } as unknown as CanvasRenderingContext2D;
+
+    const min = -0.8;
+    const max = 0.2;
+    const height = 32;
+    const centerY = height / 2;
+    const { top, bottom } = symmetricBarBounds(height, 1, min, max);
+
+    const peaks = new Float32Array(600);
+    for (let peakIndex = 0; peakIndex < 300; peakIndex += 1) {
+      peaks[peakIndex * 2] = min;
+      peaks[peakIndex * 2 + 1] = max;
+    }
+
+    drawWaveform(ctx, peaks, 100, height, 1, 0, 0, 4, 0, 100, 100, 0);
+
+    expect(moveTo).toHaveBeenCalledTimes(1);
+    const [, actualTop] = moveTo.mock.calls[0] ?? [];
+    expect(actualTop).toBeCloseTo(top, 5);
+    expect(actualTop).toBeCloseTo(centerY - (bottom - centerY), 5);
+
+    const lastX = ((300 - 1) / 300) * 100;
+    const bottomEdgeCall = lineTo.mock.calls.find(
+      ([x, y]) => Math.abs(x - lastX) < 1e-6 && y !== undefined && Math.abs(y - bottom) < 1e-5,
+    );
+    expect(bottomEdgeCall).toBeDefined();
   });
 });
