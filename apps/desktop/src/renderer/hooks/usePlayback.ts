@@ -6,7 +6,10 @@ import {
   playbackEngine,
   type PlaybackState,
 } from "@/lib/audio/playback-engine";
-import { projectPlaybackFingerprint } from "@/lib/project";
+import {
+  projectPlaybackFingerprint,
+  projectPlaybackLoadKey,
+} from "@/lib/project";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectStore } from "./useProjectStore";
 
@@ -19,7 +22,13 @@ export function usePlayback() {
     () => projectPlaybackFingerprint(store),
     [store],
   );
+  const playbackLoadKey = useMemo(
+    () => projectPlaybackLoadKey(store),
+    [store.contentRevision, store.preview, store.committed.id],
+  );
   const prevFingerprintRef = useRef(contentFingerprint);
+  const projectRef = useRef(project);
+  projectRef.current = project;
 
   useEffect(() => {
     return playbackEngine.subscribe((snapshot) => {
@@ -28,8 +37,8 @@ export function usePlayback() {
   }, []);
 
   useEffect(() => {
-    void playbackEngine.loadProject(project);
-  }, [project]);
+    void playbackEngine.loadProject(projectRef.current);
+  }, [playbackLoadKey]);
 
   useEffect(() => {
     playbackEngine.setCycleConfig(cycleEnabled, cycleRange);

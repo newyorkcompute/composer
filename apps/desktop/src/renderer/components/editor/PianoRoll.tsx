@@ -65,7 +65,7 @@ import {
 } from "@/lib/editor/editor-history-shortcut";
 import {
   applyMarqueeSelection,
-  applyNoteDragEdit,
+  buildNoteDragPreviewAtClient,
   buildPastedNotes,
   clientPointToGridContent,
   clipBoundsFromClip,
@@ -77,7 +77,6 @@ import {
   isNoOpNoteEdit,
   normalizeContentRect,
   normalizeNotesForClipboard,
-  pointerDeltaToEditDeltas,
   quantizeSelectedNotes,
   setSelectedNotesVelocity,
   type ContentRect,
@@ -85,6 +84,7 @@ import {
   type PianoRollNoteClipboard,
 } from "@/lib/editor/piano-roll-note-edit";
 import { snapBeatsForMode, type SnapMode } from "@/lib/editor/clip-edit";
+import { resolveClipDragFlushClient } from "@/lib/editor/clip-drag-flush";
 import { useHorizontalScrollViewport } from "@/hooks/useHorizontalScrollViewport";
 import {
   applyShiftWheelHorizontalScroll,
@@ -110,6 +110,9 @@ interface NoteDragState {
   didDrag: boolean;
   pointerId: number;
   previewNotes: readonly MidiNote[] | null;
+  pendingMoveClient: { clientX: number; clientY: number } | null;
+  movePreviewRafId: number | null;
+  lastClientX: number;
   windowHandlers: {
     move: (event: PointerEvent) => void;
     up: (event: PointerEvent) => void;
@@ -642,6 +645,9 @@ export function PianoRoll({
     return () => {
       const drag = noteDragRef.current;
       if (drag) {
+        if (drag.movePreviewRafId !== null) {
+          window.cancelAnimationFrame(drag.movePreviewRafId);
+        }
         window.removeEventListener("pointermove", drag.windowHandlers.move);
         window.removeEventListener("pointerup", drag.windowHandlers.up);
         window.removeEventListener("pointercancel", drag.windowHandlers.cancel);
@@ -927,8 +933,53 @@ export function PianoRoll({
     trackId,
   ]);
 
+  const applyNoteDragPreview = useCallback(
+    (drag: NoteDragState, clientX: number, clientY: number) => {
+      if (!selectedClip) return;
+      drag.lastClientX = clientX;
+      const nextNotes = buildNoteDragPreviewAtClient({
+        startNotes: drag.startNotes,
+        mode: drag.mode,
+        grabbedNoteId: drag.noteId,
+        selectedIds: drag.selectedIds,
+        startClientX: drag.startClientX,
+        startClientY: drag.startClientY,
+        clientX,
+        clientY,
+        pixelsPerBeat,
+        rowHeight,
+        bounds: clipBoundsFromClip(selectedSourceBounds ?? selectedClip),
+        snapBeats,
+      });
+      drag.previewNotes = nextNotes;
+      setPreviewNotes(nextNotes);
+    },
+    [pixelsPerBeat, rowHeight, selectedClip, selectedSourceBounds, snapBeats],
+  );
+
+  const queueNoteDragPreview = useCallback(
+    (drag: NoteDragState, clientX: number, clientY: number) => {
+      drag.pendingMoveClient = { clientX, clientY };
+      if (drag.movePreviewRafId !== null) return;
+
+      drag.movePreviewRafId = window.requestAnimationFrame(() => {
+        drag.movePreviewRafId = null;
+        const pending = drag.pendingMoveClient;
+        drag.pendingMoveClient = null;
+        if (!pending) return;
+        applyNoteDragPreview(drag, pending.clientX, pending.clientY);
+      });
+    },
+    [applyNoteDragPreview],
+  );
+
   const finishNoteDrag = useCallback(
-    (pointerId: number, commit: boolean) => {
+    (
+      pointerId: number,
+      commit: boolean,
+      finalClientX?: number,
+      finalClientY?: number,
+    ) => {
       const drag = noteDragRef.current;
       if (!drag || drag.pointerId !== pointerId) return;
 
@@ -936,6 +987,24 @@ export function PianoRoll({
       window.removeEventListener("pointermove", handlers.move);
       window.removeEventListener("pointerup", handlers.up);
       window.removeEventListener("pointercancel", handlers.cancel);
+      if (drag.movePreviewRafId !== null) {
+        window.cancelAnimationFrame(drag.movePreviewRafId);
+        drag.movePreviewRafId = null;
+      }
+
+      if (drag.didDrag && commit) {
+        const flushed = resolveClipDragFlushClient(
+          finalClientX,
+          finalClientY,
+          drag.pendingMoveClient,
+          drag.lastClientX,
+          drag.startClientY,
+        );
+        drag.pendingMoveClient = null;
+        applyNoteDragPreview(drag, flushed.clientX, flushed.clientY);
+      } else {
+        drag.pendingMoveClient = null;
+      }
 
       if (drag.didDrag) {
         suppressGridClickRef.current = true;
@@ -957,7 +1026,7 @@ export function PianoRoll({
       setPreviewNotes(null);
       setDraggingNoteId(null);
     },
-    [commitClipNotes, handleNoteSelection],
+    [applyNoteDragPreview, commitClipNotes, handleNoteSelection],
   );
 
   const applyMarqueeAtClientPoint = useCallback(
@@ -1088,6 +1157,9 @@ export function PianoRoll({
         didDrag: false,
         pointerId: event.pointerId,
         previewNotes: null,
+        pendingMoveClient: null,
+        movePreviewRafId: null,
+        lastClientX: event.clientX,
         windowHandlers: {
           move: () => {},
           up: () => {},
@@ -1115,27 +1187,19 @@ export function PianoRoll({
           }
           if (!activeDrag.didDrag) return;
 
-          const { rawBeatDelta, rawPitchDelta } = pointerDeltaToEditDeltas({
-            deltaXPx,
-            deltaYPx,
-            pixelsPerBeat,
-            rowHeight,
-          });
-          const nextNotes = applyNoteDragEdit({
-            notes: activeDrag.startNotes,
-            mode: activeDrag.mode,
-            grabbedNoteId: activeDrag.noteId,
-            selectedIds: activeDrag.selectedIds,
-            rawBeatDelta,
-            rawPitchDelta,
-            bounds: clipBoundsFromClip(selectedSourceBounds ?? selectedClip),
-            snapBeats,
-          });
-          activeDrag.previewNotes = nextNotes;
-          setPreviewNotes(nextNotes);
+          queueNoteDragPreview(
+            activeDrag,
+            pointerEvent.clientX,
+            pointerEvent.clientY,
+          );
         },
         up: (pointerEvent: PointerEvent) => {
-          finishNoteDrag(pointerEvent.pointerId, true);
+          finishNoteDrag(
+            pointerEvent.pointerId,
+            true,
+            pointerEvent.clientX,
+            pointerEvent.clientY,
+          );
         },
         cancel: (pointerEvent: PointerEvent) => {
           finishNoteDrag(pointerEvent.pointerId, false);
@@ -1155,13 +1219,10 @@ export function PianoRoll({
       handleNoteSelection,
       isLockedClip,
       isPreviewClip,
-      pixelsPerBeat,
+      queueNoteDragPreview,
       project.selection,
-      rowHeight,
       selectedClip,
       selectedNoteIds,
-      selectedSourceBounds,
-      snapBeats,
     ],
   );
 

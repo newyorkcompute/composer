@@ -4,6 +4,7 @@ import {
   applyMarqueeSelection,
   applyMoveEdit,
   applyNoteDragEdit,
+  buildNoteDragPreviewAtClient,
   applyResizeEndEdit,
   applyResizeStartEdit,
   buildPastedNotes,
@@ -142,6 +143,42 @@ describe("piano-roll-note-edit helpers", () => {
     const minDuration = applyResizeEndEdit(original, 46.1, bounds);
     expect(noteEndBeat(minDuration)).toBe(46.25);
     expect(minDuration.durationBeats).toBe(MIN_NOTE_DURATION_BEATS);
+  });
+
+  it("builds drag preview from pointer client coordinates", () => {
+    const notes = [note("a", 60, 34, 1), note("b", 64, 36, 1)];
+    const moved = buildNoteDragPreviewAtClient({
+      startNotes: notes,
+      mode: "move",
+      grabbedNoteId: "a",
+      selectedIds: ["a", "b"],
+      startClientX: 100,
+      startClientY: 200,
+      clientX: 140,
+      clientY: 174,
+      pixelsPerBeat: 40,
+      rowHeight: 13,
+      bounds,
+    });
+    expect(moved[0]?.startBeat).toBe(35);
+    expect(moved[1]?.startBeat).toBe(37);
+    expect(moved[0]?.pitch).toBe(62);
+    expect(moved[1]?.pitch).toBe(66);
+
+    const resizedEnd = buildNoteDragPreviewAtClient({
+      startNotes: notes,
+      mode: "resize-end",
+      grabbedNoteId: "b",
+      selectedIds: ["b"],
+      startClientX: 100,
+      startClientY: 200,
+      clientX: 80,
+      clientY: 200,
+      pixelsPerBeat: 40,
+      rowHeight: 13,
+      bounds,
+    });
+    expect(noteEndBeat(resizedEnd[1]!)).toBe(36.5);
   });
 
   it("applies move and resize edits through applyNoteDragEdit", () => {

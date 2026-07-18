@@ -8,7 +8,7 @@ import {
   projectReducer,
   resolveProject,
 } from "./store";
-import { projectPlaybackFingerprint } from "./helpers";
+import { projectPlaybackFingerprint, projectPlaybackLoadKey } from "./helpers";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "./types";
 
 describe("projectReducer", () => {
@@ -197,6 +197,63 @@ describe("projectReducer", () => {
       solo: true,
     });
     expect(projectPlaybackFingerprint(state)).toBe(before);
+  });
+
+  it("keeps playback load key stable for selection-only changes", () => {
+    let state = createInitialStore();
+    const before = projectPlaybackLoadKey(state);
+
+    state = projectReducer(state, {
+      type: "SET_SELECTION",
+      selection: {
+        ...state.committed.selection,
+        trackIds: ["trk-drums"],
+        clipIds: ["clip-drums-drop1"],
+        noteIds: ["n-k1"],
+        barRange: { startBar: 4, endBar: 8 },
+      },
+    });
+
+    expect(projectPlaybackLoadKey(state)).toBe(before);
+    expect(state.contentRevision).toBe(0);
+  });
+
+  it("bumps playback load key for mix, content, and preview changes", () => {
+    let state = createInitialStore();
+    const initialKey = projectPlaybackLoadKey(state);
+
+    state = projectReducer(state, {
+      type: "SET_TRACK_VOLUME",
+      trackId: "trk-drums",
+      volume: 0.25,
+    });
+    const afterMixKey = projectPlaybackLoadKey(state);
+    expect(afterMixKey).not.toBe(initialKey);
+    expect(projectPlaybackFingerprint(state)).toBe(
+      projectPlaybackFingerprint(createInitialStore()),
+    );
+
+    state = projectReducer(state, {
+      type: "SET_TEMPO",
+      tempo: 140,
+    });
+    expect(projectPlaybackLoadKey(state)).not.toBe(afterMixKey);
+
+    state = projectReducer(state, {
+      type: "START_PREVIEW",
+      transaction: {
+        takes: [
+          { id: "a", name: "A", patches: [] },
+          { id: "b", name: "B", patches: [] },
+        ],
+        activeTakeId: "a",
+      },
+    });
+    const afterPreviewKey = projectPlaybackLoadKey(state);
+    expect(afterPreviewKey).not.toBe(projectPlaybackLoadKey(createInitialStore()));
+
+    state = projectReducer(state, { type: "SET_ACTIVE_TAKE", takeId: "b" });
+    expect(projectPlaybackLoadKey(state)).not.toBe(afterPreviewKey);
   });
 
   it("switches active preview take", () => {

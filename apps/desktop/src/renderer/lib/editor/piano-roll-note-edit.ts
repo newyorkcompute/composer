@@ -202,6 +202,38 @@ export function applyResizeEndEdit(
   };
 }
 
+export function buildNoteDragPreviewAtClient(input: {
+  startNotes: readonly MidiNote[];
+  mode: NoteDragMode;
+  grabbedNoteId: string;
+  selectedIds: readonly string[];
+  startClientX: number;
+  startClientY: number;
+  clientX: number;
+  clientY: number;
+  pixelsPerBeat: number;
+  rowHeight: number;
+  bounds: ClipBounds;
+  snapBeats?: number | null;
+}): MidiNote[] {
+  const { rawBeatDelta, rawPitchDelta } = pointerDeltaToEditDeltas({
+    deltaXPx: input.clientX - input.startClientX,
+    deltaYPx: input.clientY - input.startClientY,
+    pixelsPerBeat: input.pixelsPerBeat,
+    rowHeight: input.rowHeight,
+  });
+  return applyNoteDragEdit({
+    notes: input.startNotes,
+    mode: input.mode,
+    grabbedNoteId: input.grabbedNoteId,
+    selectedIds: input.selectedIds,
+    rawBeatDelta,
+    rawPitchDelta,
+    bounds: input.bounds,
+    snapBeats: input.snapBeats,
+  });
+}
+
 export function applyNoteDragEdit(input: {
   notes: readonly MidiNote[];
   mode: NoteDragMode;

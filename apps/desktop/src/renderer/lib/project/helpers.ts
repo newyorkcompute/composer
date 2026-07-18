@@ -382,3 +382,17 @@ export function projectPlaybackFingerprint(store: ProjectStore): string {
     previewPatches: take?.patches ?? null,
   });
 }
+
+/** Stable key for reloading playback; bumps on content/mix/preview, not selection. */
+export function projectPlaybackLoadKey(store: ProjectStore): string {
+  const previewKey = store.preview
+    ? JSON.stringify({
+        activeTakeId: store.preview.activeTakeId,
+        takes: store.preview.takes.map((take) => ({
+          id: take.id,
+          patches: take.patches,
+        })),
+      })
+    : "";
+  return `${store.committed.id}:${store.contentRevision}:${previewKey}`;
+}
