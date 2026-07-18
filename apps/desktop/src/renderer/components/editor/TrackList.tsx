@@ -134,6 +134,7 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
       className={cn("editor-track-header", isSelected && "is-selected")}
       style={{ height: trackRowHeight }}
       role="row"
+      data-track-id={track.id}
     >
       <div className="relative z-1 flex min-w-0 flex-1 items-center gap-2">
         <span

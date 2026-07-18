@@ -42,6 +42,7 @@ import {
   useArrangementSessionProjectSync,
   type SnapMode,
 } from "@/hooks/useArrangementSession";
+import { useClearTrackSelectionOnOutsideClick } from "@/hooks/useClearTrackSelectionOnOutsideClick";
 import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
 import {
   applyShiftWheelHorizontalScroll,
@@ -258,6 +259,7 @@ function ArrangementEditControls({
 function EditorAppInner() {
   const { project, store, dispatch, projectGeneration } = useProjectStore();
   useArrangementSessionProjectSync();
+  useClearTrackSelectionOnOutsideClick();
   useSpaceTransportShortcut();
   const { snapMode } = useArrangementSession();
   const clipCommands = useArrangementClipCommands();
