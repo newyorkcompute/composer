@@ -8,10 +8,9 @@
     "types": ["node", "react", "react-dom"],
     "jsx": "react-jsx",
     "noEmit": true,
-    "baseUrl": ".",
     "paths": {
-      "@composer/desktop/*": ["src/*"],
-      "@/*": ["src/renderer/*"]
+      "@composer/desktop/*": ["./src/*"],
+      "@/*": ["./src/renderer/*"]
     }
   },
   "include": [
