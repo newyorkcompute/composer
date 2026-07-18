@@ -23,6 +23,7 @@ import {
   pointerXToContentPx,
   previewScaledCssPx,
   pxToBeat,
+  rulerLabelStep,
   stepSeekBeat,
   stepZoom,
   wheelZoomFactor,
@@ -31,7 +32,8 @@ import {
 
 describe("clampPixelsPerBeat", () => {
   it("clamps to the usable horizontal range", () => {
-    expect(clampPixelsPerBeat(4)).toBe(MIN_PIXELS_PER_BEAT);
+    expect(clampPixelsPerBeat(0.5)).toBe(MIN_PIXELS_PER_BEAT);
+    expect(clampPixelsPerBeat(4)).toBe(4);
     expect(clampPixelsPerBeat(24)).toBe(24);
     expect(clampPixelsPerBeat(100)).toBe(MAX_PIXELS_PER_BEAT);
   });
@@ -89,9 +91,11 @@ describe("barGridBackground", () => {
   it("removes fine grid layers while zooming out", () => {
     const mediumZoom = barGridBackground(4, 16);
     const farZoom = barGridBackground(4, 8);
+    const overviewZoom = barGridBackground(4, 1);
 
     expect(mediumZoom.match(/repeating-linear-gradient/g)).toHaveLength(2);
     expect(farZoom.match(/repeating-linear-gradient/g)).toHaveLength(1);
+    expect(overviewZoom.match(/repeating-linear-gradient/g)).toHaveLength(1);
   });
 });
 
@@ -103,10 +107,18 @@ describe("zoomPercent", () => {
   });
 });
 
+describe("rulerLabelStep", () => {
+  it("uses powers-of-two bar intervals as labels get dense", () => {
+    expect(rulerLabelStep(96)).toBe(1);
+    expect(rulerLabelStep(16)).toBe(8);
+    expect(rulerLabelStep(4)).toBe(32);
+  });
+});
+
 describe("stepZoom", () => {
   it("steps within bounds", () => {
     expect(stepZoom(24, "in", MIN_PIXELS_PER_BEAT, MAX_PIXELS_PER_BEAT)).toBeGreaterThan(24);
-    expect(stepZoom(8, "out", MIN_PIXELS_PER_BEAT, MAX_PIXELS_PER_BEAT)).toBe(8);
+    expect(stepZoom(1, "out", MIN_PIXELS_PER_BEAT, MAX_PIXELS_PER_BEAT)).toBe(1);
     expect(stepZoom(64, "in", MIN_PIXELS_PER_BEAT, MAX_PIXELS_PER_BEAT)).toBe(64);
   });
 });

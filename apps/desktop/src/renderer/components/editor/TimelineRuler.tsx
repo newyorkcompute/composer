@@ -8,6 +8,7 @@ import {
   pointerToSeekBeat,
   previewScaledCssPx,
   pxToBeat,
+  rulerLabelStep,
   stepSeekBeat,
 } from "@/lib/editor/zoom";
 import {
@@ -106,6 +107,10 @@ export function TimelineRuler() {
     scrollLeft,
     viewportWidth,
   ]);
+  const labelStep = useMemo(() => {
+    const pixelsPerBar = beatsPerBar * pixelsPerBeat;
+    return rulerLabelStep(pixelsPerBar);
+  }, [beatsPerBar, pixelsPerBeat]);
 
   const rangeContext = useMemo<CycleRangeContext>(
     () => ({
@@ -449,18 +454,21 @@ export function TimelineRuler() {
       onClick={handleClick}
       onKeyDown={handleKeyDown}
     >
-      {visibleBars.map((bar) => (
-        <div
-          key={bar}
-          className="editor-ruler-tick"
-          style={{
-            left: previewScaledCssPx(barToPx(bar, beatsPerBar, pixelsPerBeat)),
-          }}
-          aria-hidden
-        >
-          <span>{bar + 1}</span>
-        </div>
-      ))}
+      {visibleBars.map((bar) => {
+        const shouldShowLabel = bar === 0 || bar % labelStep === 0;
+        return (
+          <div
+            key={bar}
+            className="editor-ruler-tick"
+            style={{
+              left: previewScaledCssPx(barToPx(bar, beatsPerBar, pixelsPerBeat)),
+            }}
+            aria-hidden
+          >
+            {shouldShowLabel && <span>{bar + 1}</span>}
+          </div>
+        );
+      })}
 
       {displayRange && (
         <div

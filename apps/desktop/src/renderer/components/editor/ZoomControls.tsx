@@ -6,7 +6,6 @@ import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import {
   MAX_PIXELS_PER_BEAT,
   MAX_TRACK_ROW_HEIGHT,
-  MIN_PIXELS_PER_BEAT,
   MIN_TRACK_ROW_HEIGHT,
 } from "@/lib/editor/zoom";
 
@@ -17,6 +16,7 @@ export function ZoomControls() {
   const {
     pixelsPerBeat,
     trackRowHeight,
+    minPixelsPerBeat,
     horizontalZoomPercent,
     verticalZoomPercent,
     setPixelsPerBeat,
@@ -54,7 +54,7 @@ export function ZoomControls() {
           <ArrowLeftRight size={14} aria-hidden />
           <Slider
             className="editor-zoom-slider"
-            min={MIN_PIXELS_PER_BEAT}
+            min={minPixelsPerBeat}
             max={MAX_PIXELS_PER_BEAT}
             step={1}
             value={[pixelsPerBeat]}

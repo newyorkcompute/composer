@@ -51,6 +51,7 @@ import {
   clampTrackRowHeight,
   computeHorizontalZoomScroll,
   computeVerticalZoomScroll,
+  DEFAULT_PIXELS_PER_BEAT,
   HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
   wheelZoomFactor,
 } from "@/lib/editor/zoom";
@@ -268,6 +269,8 @@ function EditorAppInner() {
   const {
     pixelsPerBeat,
     trackRowHeight,
+    minPixelsPerBeat,
+    setMinPixelsPerBeat,
     setPixelsPerBeat,
     setTrackRowHeight,
   } = useArrangementZoom();
@@ -340,12 +343,14 @@ function EditorAppInner() {
   } | null>(null);
   const prevZoom = useRef({ pixelsPerBeat, trackRowHeight });
   const pixelsPerBeatRef = useRef(pixelsPerBeat);
+  const minPixelsPerBeatRef = useRef(minPixelsPerBeat);
   const setPixelsPerBeatRef = useRef(setPixelsPerBeat);
   const horizontalWheelZoomRef = useRef<ReturnType<
     typeof createCoalescedHorizontalWheelZoom
   > | null>(null);
 
   pixelsPerBeatRef.current = pixelsPerBeat;
+  minPixelsPerBeatRef.current = minPixelsPerBeat;
   setPixelsPerBeatRef.current = setPixelsPerBeat;
 
   const previewHorizontalZoom = useCallback(
@@ -409,7 +414,10 @@ function EditorAppInner() {
       getPixelsPerBeat: () => pixelsPerBeatRef.current,
       setPixelsPerBeat: (value) => setPixelsPerBeatRef.current(value),
       applyWheelDelta: (current, delta) =>
-        clampPixelsPerBeat(current * wheelZoomFactor(delta)),
+        Math.max(
+          minPixelsPerBeatRef.current,
+          clampPixelsPerBeat(current * wheelZoomFactor(delta)),
+        ),
       pendingZoomScroll,
       previewZoom: previewHorizontalZoom,
       clearZoomPreview: clearHorizontalZoomPreview,
@@ -466,6 +474,29 @@ function EditorAppInner() {
     trackHeaderPanelWidth,
     trackHeaderSizeBounds,
   );
+
+  useEffect(() => {
+    const maxBeat = projectEndBeat(
+      project.lengthBars,
+      project.timeSignature.beatsPerBar,
+    );
+    const clipViewportWidth = clipScrollRef.current?.clientWidth ?? 0;
+    if (maxBeat <= 0 || clipViewportWidth <= 0) return;
+    setMinPixelsPerBeat(
+      Math.min(
+        DEFAULT_PIXELS_PER_BEAT,
+        clampPixelsPerBeat(clipViewportWidth / maxBeat),
+      ),
+    );
+  }, [
+    composerOpen,
+    composerWidth,
+    project.lengthBars,
+    project.timeSignature.beatsPerBar,
+    setMinPixelsPerBeat,
+    trackHeaderWidth,
+    viewport.width,
+  ]);
 
   const shellStyle = {
     [EDITOR_SHELL_CSS_VARS.composerPanelWidth]: `${composerWidth}px`,

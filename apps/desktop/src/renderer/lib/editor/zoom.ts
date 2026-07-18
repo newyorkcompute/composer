@@ -1,7 +1,7 @@
 export const DEFAULT_PIXELS_PER_BEAT = 24;
 export const DEFAULT_TRACK_ROW_HEIGHT = 56;
 
-export const MIN_PIXELS_PER_BEAT = 8;
+export const MIN_PIXELS_PER_BEAT = 1;
 export const MAX_PIXELS_PER_BEAT = 64;
 export const MIN_TRACK_ROW_HEIGHT = 36;
 export const MAX_TRACK_ROW_HEIGHT = 96;
@@ -99,6 +99,17 @@ export function stepZoom(
   const next =
     direction === "in" ? current * factor : current / factor;
   return Math.min(max, Math.max(min, next));
+}
+
+export function rulerLabelStep(
+  pixelsPerBar: number,
+  minLabelSpacingPx = 72,
+): number {
+  if (pixelsPerBar <= 0) return 1;
+  const minimumStep = Math.max(1, Math.ceil(minLabelSpacingPx / pixelsPerBar));
+  let step = 1;
+  while (step < minimumStep) step *= 2;
+  return step;
 }
 
 /** ~1% zoom change per wheel delta unit (macOS trackpad pinch). */
