@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TRACK_VOLUME_MAX_LINEAR } from "@/lib/audio/track-volume";
 import { DEMO_PROJECT } from "./demo";
 import {
   createInitialStore,
@@ -57,9 +58,11 @@ describe("projectReducer", () => {
     state = projectReducer(state, {
       type: "SET_TRACK_VOLUME",
       trackId: "trk-lead",
-      volume: 1.5,
+      volume: TRACK_VOLUME_MAX_LINEAR * 2,
     });
-    expect(state.committed.tracks.find((t) => t.id === "trk-lead")?.volume).toBe(1);
+    expect(
+      state.committed.tracks.find((t) => t.id === "trk-lead")?.volume,
+    ).toBeCloseTo(TRACK_VOLUME_MAX_LINEAR, 12);
 
     state = projectReducer(state, {
       type: "SET_TRACK_PAN",
@@ -501,6 +504,84 @@ describe("projectReducer", () => {
       name: longName,
     });
     expect(state.committed.tracks.find((t) => t.id === "trk-drums")?.name).toHaveLength(80);
+  });
+
+  it("adds sections with undo support and rejects invalid additions", () => {
+    const emptySectionsProject = {
+      ...DEMO_PROJECT,
+      sections: [],
+      selection: {
+        trackIds: [],
+        clipIds: [],
+        noteIds: [],
+        barRange: null,
+      },
+    };
+    let state = createInitialStore(emptySectionsProject);
+    const pastLen = state.past.length;
+
+    state = projectReducer(state, {
+      type: "ADD_SECTION",
+      section: {
+        id: "section-first",
+        name: "  Section 1  ",
+        startBar: 0,
+        endBar: 48,
+        color: "#0000ff",
+      },
+    });
+
+    expect(state.committed.sections).toEqual([
+      {
+        id: "section-first",
+        name: "Section 1",
+        startBar: 0,
+        endBar: 48,
+        color: "#0000ff",
+      },
+    ]);
+    expect(state.past).toHaveLength(pastLen + 1);
+
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.sections).toEqual([]);
+
+    state = projectReducer(state, {
+      type: "ADD_SECTION",
+      section: {
+        id: "section-first",
+        name: "   ",
+        startBar: 0,
+        endBar: 48,
+      },
+    });
+    expect(state.committed.sections).toEqual([]);
+
+    state = createInitialStore();
+    const sectionCount = state.committed.sections.length;
+    state = projectReducer(state, {
+      type: "ADD_SECTION",
+      section: {
+        id: "section-overlap",
+        name: "Overlap",
+        startBar: 4,
+        endBar: 12,
+      },
+    });
+    expect(state.committed.sections).toHaveLength(sectionCount);
+
+    state = projectReducer(state, {
+      type: "ADD_SECTION",
+      section: {
+        id: "sec-drop1",
+        name: "Duplicate",
+        startBar: 40,
+        endBar: 48,
+      },
+    });
+    expect(state.committed.sections).toHaveLength(DEMO_PROJECT.sections.length);
+    expect(
+      state.committed.sections.find((section) => section.id === "sec-drop1")?.name,
+    ).toBe("Drop");
   });
 
   it("splits sections with undo support and selects the new section", () => {

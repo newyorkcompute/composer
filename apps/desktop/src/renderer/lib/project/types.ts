@@ -234,6 +234,10 @@ export type StoreAction =
   | { type: "RENAME_TRACK"; trackId: TrackId; name: string }
   | { type: "REMOVE_TRACK"; trackId: TrackId }
   | {
+      type: "ADD_SECTION";
+      section: Pick<Section, "id" | "name" | "startBar" | "endBar" | "color">;
+    }
+  | {
       type: "SPLIT_SECTION";
       sectionId: SectionId;
       bar: Bar;

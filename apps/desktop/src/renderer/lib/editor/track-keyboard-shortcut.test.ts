@@ -32,6 +32,9 @@ function trackKeyInput(
     repeat: false,
     target: node("DIV"),
     activeEditingSurface: "arrangement" as const,
+    hasTrackSelection: true,
+    hasClipSelection: false,
+    hasNoteSelection: false,
     ...overrides,
   };
 }
@@ -56,6 +59,15 @@ describe("resolveArrangementTrackAction", () => {
   it("maps Escape to clear selection", () => {
     expect(resolveArrangementTrackAction({ key: "Escape" })).toBe(
       "clear-selection",
+    );
+  });
+
+  it("maps Delete and Backspace to track deletion", () => {
+    expect(resolveArrangementTrackAction({ key: "Delete" })).toBe(
+      "delete-track",
+    );
+    expect(resolveArrangementTrackAction({ key: "Backspace" })).toBe(
+      "delete-track",
     );
   });
 
@@ -94,6 +106,61 @@ describe("shouldHandleArrangementTrackKey", () => {
     expect(
       shouldHandleArrangementTrackKey(trackKeyInput({ key: "Escape" })),
     ).toBe("clear-selection");
+  });
+
+  it("handles track deletion when tracks exclusively own the selection", () => {
+    expect(
+      shouldHandleArrangementTrackKey(trackKeyInput({ key: "Delete" })),
+    ).toBe("delete-track");
+    expect(
+      shouldHandleArrangementTrackKey(trackKeyInput({ key: "Backspace" })),
+    ).toBe("delete-track");
+  });
+
+  it("does not delete tracks when clips or notes own Delete", () => {
+    expect(
+      shouldHandleArrangementTrackKey(
+        trackKeyInput({ key: "Delete", hasClipSelection: true }),
+      ),
+    ).toBeNull();
+    expect(
+      shouldHandleArrangementTrackKey(
+        trackKeyInput({ key: "Backspace", hasNoteSelection: true }),
+      ),
+    ).toBeNull();
+    expect(
+      shouldHandleArrangementTrackKey(
+        trackKeyInput({ key: "Delete", hasTrackSelection: false }),
+      ),
+    ).toBeNull();
+  });
+
+  it("ignores repeated track deletion", () => {
+    expect(
+      shouldHandleArrangementTrackKey(
+        trackKeyInput({ key: "Delete", repeat: true }),
+      ),
+    ).toBeNull();
+  });
+
+  it("ignores track deletion with modifiers or in text entry", () => {
+    for (const modifier of [
+      "metaKey",
+      "ctrlKey",
+      "altKey",
+      "shiftKey",
+    ] as const) {
+      expect(
+        shouldHandleArrangementTrackKey(
+          trackKeyInput({ key: "Delete", [modifier]: true }),
+        ),
+      ).toBeNull();
+    }
+    expect(
+      shouldHandleArrangementTrackKey(
+        trackKeyInput({ key: "Backspace", target: node("INPUT") }),
+      ),
+    ).toBeNull();
   });
 
   it("ignores repeated keydowns for mute and solo", () => {

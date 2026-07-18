@@ -1,4 +1,6 @@
+import { normalizeSectionName } from "@/lib/project/helpers";
 import type { Bar, BarRange, Project, Section, SectionId } from "@/lib/project/types";
+import { pointerXToContentPx, pxToBeat } from "./zoom";
 
 export const SECTION_COLOR_SWATCHES = [
   "#0000ff",
@@ -24,12 +26,32 @@ export interface SectionSplitDraft {
   color?: string;
 }
 
+export interface SectionAddDraft {
+  id: SectionId;
+  name: string;
+  startBar: Bar;
+  endBar: Bar;
+  color?: string;
+}
+
+export type SectionInsertionPlan =
+  | { kind: "split"; sectionId: SectionId; bar: Bar }
+  | { kind: "add"; startBar: Bar; endBar: Bar };
+
 export function sectionRange(section: Section): BarRange {
   return { startBar: section.startBar, endBar: section.endBar };
 }
 
 export function barRangesEqual(a: BarRange | null, b: BarRange): boolean {
   return a?.startBar === b.startBar && a.endBar === b.endBar;
+}
+
+export function sectionMatchingBarRange(
+  sections: readonly Section[],
+  barRange: BarRange | null,
+): Section | undefined {
+  if (!barRange) return undefined;
+  return sections.find((section) => barRangesEqual(barRange, sectionRange(section)));
 }
 
 export function sectionAtBar(
@@ -51,6 +73,71 @@ export function nearestSectionAtOrBeforeBar(
 export function barFromBeat(beat: number, beatsPerBar: number, lengthBars: Bar): Bar {
   if (beatsPerBar <= 0) return 0;
   return clampBar(Math.floor(beat / beatsPerBar), 0, Math.max(0, lengthBars));
+}
+
+export function barFromLaneClientX(
+  clientX: number,
+  laneRectLeft: number,
+  beatsPerBar: number,
+  pixelsPerBeat: number,
+  lengthBars: Bar,
+): Bar {
+  const beat = pxToBeat(pointerXToContentPx(clientX, laneRectLeft), pixelsPerBeat);
+  return barFromBeat(beat, beatsPerBar, lengthBars);
+}
+
+export function sectionStartingAtBar(
+  sections: readonly Section[],
+  bar: Bar,
+): Section | undefined {
+  return sections.find((section) => section.startBar === bar);
+}
+
+export function nextSectionStartAfter(
+  sections: readonly Section[],
+  bar: Bar,
+  lengthBars: Bar,
+): Bar {
+  const next = [...sections]
+    .map((section) => section.startBar)
+    .filter((startBar) => startBar > bar)
+    .sort((a, b) => a - b)[0];
+  return next ?? lengthBars;
+}
+
+export function planSectionInsertion(
+  sections: readonly Section[],
+  lengthBars: Bar,
+  requestedStartBar: Bar,
+): SectionInsertionPlan | null {
+  const bar = Math.round(requestedStartBar);
+  if (!Number.isFinite(bar) || bar < 0 || bar >= lengthBars) return null;
+  if (sectionStartingAtBar(sections, bar)) return null;
+
+  const containing = sectionAtBar(sections, bar);
+  if (containing) {
+    return { kind: "split", sectionId: containing.id, bar };
+  }
+
+  const endBar = nextSectionStartAfter(sections, bar, lengthBars);
+  if (endBar <= bar) return null;
+
+  return { kind: "add", startBar: bar, endBar };
+}
+
+export function defaultSectionInsertionName(
+  sections: readonly Section[],
+  plan: SectionInsertionPlan,
+): string {
+  if (plan.kind === "split") {
+    const section = sections.find((candidate) => candidate.id === plan.sectionId);
+    return section ? `${section.name} 2` : "Section 2";
+  }
+  return `Section ${sections.length + 1}`;
+}
+
+export function defaultSectionInsertionColor(sections: readonly Section[]): string {
+  return SECTION_COLOR_SWATCHES[sections.length % SECTION_COLOR_SWATCHES.length];
 }
 
 export function clampSectionBounds(
@@ -106,6 +193,46 @@ export function resizeSectionBounds(
     startBar: edge === "start" ? targetBar : section.startBar,
     endBar: edge === "end" ? targetBar : section.endBar,
   });
+}
+
+export function addSectionToProject(
+  project: Project,
+  draft: SectionAddDraft,
+): Project | null {
+  const name = normalizeSectionName(draft.name);
+  if (!name) return null;
+
+  if (project.sections.some((section) => section.id === draft.id)) return null;
+
+  if (!Number.isFinite(draft.startBar) || !Number.isFinite(draft.endBar)) return null;
+
+  const startBar = Math.round(draft.startBar);
+  const endBar = Math.round(draft.endBar);
+  if (startBar < 0 || endBar > project.lengthBars || endBar <= startBar) return null;
+
+  const bounds = { startBar, endBar };
+  if (
+    project.sections.some((section) =>
+      sectionRangesOverlap(sectionRange(section), bounds),
+    )
+  ) {
+    return null;
+  }
+
+  const newSection: Section = {
+    id: draft.id,
+    name,
+    startBar,
+    endBar,
+    color: draft.color,
+  };
+
+  return {
+    ...project,
+    sections: [...project.sections, newSection].sort(
+      (a, b) => a.startBar - b.startBar || a.id.localeCompare(b.id),
+    ),
+  };
 }
 
 export function splitSectionAtBar(
@@ -168,6 +295,10 @@ export function selectionAfterSectionRemoval(
 
 function clampBar(value: Bar, min: Bar, max: Bar): Bar {
   return Math.min(max, Math.max(min, value));
+}
+
+function sectionRangesOverlap(a: SectionBounds, b: SectionBounds): boolean {
+  return a.startBar < b.endBar && a.endBar > b.startBar;
 }
 
 function sectionLimits(

@@ -22,7 +22,7 @@ describe("isTrackAudible", () => {
     expect(isTrackAudible(tracks[1]!, tracks)).toBe(false);
   });
 
-  it("only allows soloed unmuted tracks when any solo is active", () => {
+  it("allows every soloed track even when its mute state is set", () => {
     const tracks = [
       track({ id: "a", solo: true }),
       track({ id: "b" }),
@@ -30,6 +30,18 @@ describe("isTrackAudible", () => {
     ];
     expect(isTrackAudible(tracks[0]!, tracks)).toBe(true);
     expect(isTrackAudible(tracks[1]!, tracks)).toBe(false);
-    expect(isTrackAudible(tracks[2]!, tracks)).toBe(false);
+    expect(isTrackAudible(tracks[2]!, tracks)).toBe(true);
+  });
+
+  it("restores mute behavior after solo is turned off", () => {
+    const mutedTrack = track({ id: "a", solo: true, mute: true });
+    const otherTrack = track({ id: "b" });
+
+    expect(isTrackAudible(mutedTrack, [mutedTrack, otherTrack])).toBe(true);
+
+    const noLongerSoloed = { ...mutedTrack, solo: false };
+    expect(isTrackAudible(noLongerSoloed, [noLongerSoloed, otherTrack])).toBe(
+      false,
+    );
   });
 });

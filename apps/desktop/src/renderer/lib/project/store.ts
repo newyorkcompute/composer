@@ -6,6 +6,7 @@ import {
   selectionAfterTrackRemoval,
 } from "./helpers";
 import {
+  addSectionToProject,
   barRangesEqual,
   clampSectionBounds,
   sectionRange,
@@ -14,6 +15,7 @@ import {
   syncSelectionAfterSectionUpdate,
 } from "@/lib/editor/section-edit";
 import { isInstrumentId } from "@/lib/audio/instruments";
+import { TRACK_VOLUME_MAX_LINEAR } from "@/lib/audio/track-volume";
 import { DEMO_PROJECT } from "./demo";
 import type {
   HistoryEntry,
@@ -81,7 +83,10 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         ...project,
         tracks: project.tracks.map((track) =>
           track.id === action.trackId
-            ? { ...track, volume: clamp(action.volume, 0, 1) }
+            ? {
+                ...track,
+                volume: clamp(action.volume, 0, TRACK_VOLUME_MAX_LINEAR),
+              }
             : track,
         ),
       }));
@@ -201,6 +206,12 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         future: [],
         preview: null,
       };
+    }
+
+    case "ADD_SECTION": {
+      const next = addSectionToProject(state.committed, action.section);
+      if (!next) return state;
+      return withCommitted(state, () => next);
     }
 
     case "SPLIT_SECTION": {

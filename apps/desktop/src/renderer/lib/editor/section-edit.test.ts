@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
+import type { Bar, Section } from "@/lib/project/types";
 import {
   barFromBeat,
+  barFromLaneClientX,
   clampSectionBounds,
   moveSectionBounds,
+  planSectionInsertion,
   resizeSectionBounds,
   sectionAtBar,
+  sectionMatchingBarRange,
   splitSectionAtBar,
 } from "./section-edit";
 
@@ -19,6 +23,15 @@ describe("section-edit helpers", () => {
   it("finds only splittable bars inside a section", () => {
     expect(sectionAtBar(DEMO_PROJECT.sections, 12)?.id).toBe("sec-drop1");
     expect(sectionAtBar(DEMO_PROJECT.sections, 8)).toBeUndefined();
+  });
+
+  it("matches sections by exact bar range", () => {
+    expect(
+      sectionMatchingBarRange(DEMO_PROJECT.sections, { startBar: 8, endBar: 24 }),
+    ).toMatchObject({ id: "sec-drop1" });
+    expect(sectionMatchingBarRange(DEMO_PROJECT.sections, { startBar: 8, endBar: 20 }))
+      .toBeUndefined();
+    expect(sectionMatchingBarRange(DEMO_PROJECT.sections, null)).toBeUndefined();
   });
 
   it("clamps section bounds to neighbors with a one-bar minimum", () => {
@@ -68,5 +81,54 @@ describe("section-edit helpers", () => {
     expect(next?.sections.map((section) => [section.id, section.startBar, section.endBar]))
       .toContainEqual(["section-new", 12, 24]);
     expect(next?.selection.barRange).toEqual({ startBar: 12, endBar: 24 });
+  });
+});
+
+describe("planSectionInsertion", () => {
+  const emptySections: readonly Section[] = [];
+  const lengthBars = 48 as Bar;
+
+  it("plans a split when the marker is strictly inside a section", () => {
+    expect(planSectionInsertion(DEMO_PROJECT.sections, lengthBars, 12)).toEqual({
+      kind: "split",
+      sectionId: "sec-drop1",
+      bar: 12,
+    });
+  });
+
+  it("plans an add from a nonzero marker on an empty project", () => {
+    expect(planSectionInsertion(emptySections, lengthBars, 8)).toEqual({
+      kind: "add",
+      startBar: 8,
+      endBar: 48,
+    });
+  });
+
+  it("plans an add that fills a gap before the next section", () => {
+    const sections: readonly Section[] = [
+      { id: "sec-a", name: "A", startBar: 0, endBar: 8 },
+      { id: "sec-b", name: "B", startBar: 16, endBar: 24 },
+    ];
+
+    expect(planSectionInsertion(sections, lengthBars, 10)).toEqual({
+      kind: "add",
+      startBar: 10,
+      endBar: 16,
+    });
+  });
+
+  it("rejects when a section already starts at the requested bar", () => {
+    expect(planSectionInsertion(DEMO_PROJECT.sections, lengthBars, 8)).toBeNull();
+    expect(planSectionInsertion(DEMO_PROJECT.sections, lengthBars, 0)).toBeNull();
+  });
+
+  it("rejects at project end or when there is no positive room", () => {
+    expect(planSectionInsertion(DEMO_PROJECT.sections, lengthBars, 48)).toBeNull();
+    expect(planSectionInsertion(emptySections, 8 as Bar, 8)).toBeNull();
+  });
+
+  it("converts lane client X to the clicked bar", () => {
+    expect(barFromLaneClientX(96, 0, 4, 24, 48)).toBe(1);
+    expect(barFromLaneClientX(0, 0, 4, 24, 48)).toBe(0);
   });
 });

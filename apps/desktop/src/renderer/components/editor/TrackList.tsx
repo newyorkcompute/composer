@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Headphones, Pencil, Trash2, VolumeX } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { createPortal } from "react-dom";
+import { AudioWaveform, Music2 } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
 import {
   Tooltip,
@@ -19,31 +19,50 @@ import {
   type InstrumentId,
 } from "@/lib/audio/instruments";
 import { isTrackAudible } from "@/lib/audio/track-audible";
+import {
+  formatTrackVolumeDb,
+  linearTrackVolumeToDb,
+  TRACK_VOLUME_DB_STEP,
+  TRACK_VOLUME_MAX_DB,
+  TRACK_VOLUME_MIN_DB,
+  trackVolumeDbToLinear,
+} from "@/lib/audio/track-volume";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import type { Track } from "@/lib/project";
 import { cn } from "@/lib/utils";
 import { TrackLevelMeter } from "./TrackLevelMeter";
 
-const trackInstrumentSelectClassName = cn(
-  "h-6 max-w-28 min-w-0 truncate rounded-md border border-input bg-transparent px-1.5 py-0 text-[10px] transition-colors outline-none",
-  "focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50",
-  "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
-  "dark:bg-input/30",
-);
+type TrackRowDensity = "compact" | "default" | "spacious";
+
+function getTrackRowDensity(height: number): TrackRowDensity {
+  if (height <= 40) return "compact";
+  if (height >= 72) return "spacious";
+  return "default";
+}
 
 function TrackRow({ track, index }: { track: Track; index: number }) {
   const { project, dispatch } = useProjectStore();
   const { trackRowHeight } = useArrangementZoom();
+  const rowDensity = getTrackRowDensity(trackRowHeight);
   const isSelected = project.selection.trackIds.includes(track.id);
   const isAudible = isTrackAudible(track, project.tracks);
   const [isRenaming, setIsRenaming] = useState(false);
   const [draftName, setDraftName] = useState(track.name);
-  const [draftVolume, setDraftVolume] = useState(track.volume);
+  const [draftVolumeDb, setDraftVolumeDb] = useState(() =>
+    linearTrackVolumeToDb(track.volume),
+  );
   const [draftPan, setDraftPan] = useState(track.pan);
+  const [isVolumeHovered, setIsVolumeHovered] = useState(false);
+  const [isVolumeFocused, setIsVolumeFocused] = useState(false);
+  const [isDraggingVolume, setIsDraggingVolume] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const skipBlurCommitRef = useRef(false);
   const isDraggingVolumeRef = useRef(false);
   const isDraggingPanRef = useRef(false);
+  const trackColor = `var(--track-${index % 6})`;
+  const isVolumeTooltipOpen =
+    isVolumeHovered || isVolumeFocused || isDraggingVolume;
 
   useEffect(() => {
     if (!isRenaming) return;
@@ -54,7 +73,7 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
 
   useEffect(() => {
     if (isDraggingVolumeRef.current) return;
-    setDraftVolume(track.volume);
+    setDraftVolumeDb(linearTrackVolumeToDb(track.volume));
   }, [track.volume]);
 
   useEffect(() => {
@@ -62,8 +81,32 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
     setDraftPan(track.pan);
   }, [track.pan]);
 
-  const startRename = (event: { stopPropagation: () => void }) => {
-    event.stopPropagation();
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(null);
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", close);
+    };
+  }, [menu]);
+
+  const selectTrack = () => {
+    dispatch({
+      type: "SET_SELECTION",
+      selection: {
+        ...project.selection,
+        trackIds: [track.id],
+        clipIds: [],
+        noteIds: [],
+      },
+    });
+  };
+
+  const startRename = (event?: { stopPropagation: () => void }) => {
+    event?.stopPropagation();
+    setMenu(null);
     skipBlurCommitRef.current = false;
     setDraftName(track.name);
     setIsRenaming(true);
@@ -93,21 +136,24 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
   const beginVolumeDrag = (event: { stopPropagation: () => void }) => {
     stopRowOverlay(event);
     isDraggingVolumeRef.current = true;
-    setDraftVolume(track.volume);
+    setIsDraggingVolume(true);
+    setDraftVolumeDb(linearTrackVolumeToDb(track.volume));
   };
 
   const cancelVolumeDrag = () => {
     isDraggingVolumeRef.current = false;
-    setDraftVolume(track.volume);
+    setIsDraggingVolume(false);
+    setDraftVolumeDb(linearTrackVolumeToDb(track.volume));
   };
 
-  const commitVolume = ([volume]: number[]) => {
+  const commitVolume = ([volumeDb]: number[]) => {
     isDraggingVolumeRef.current = false;
-    setDraftVolume(volume);
+    setIsDraggingVolume(false);
+    setDraftVolumeDb(volumeDb);
     dispatch({
       type: "SET_TRACK_VOLUME",
       trackId: track.id,
-      volume,
+      volume: trackVolumeDbToLinear(volumeDb),
     });
   };
 
@@ -138,133 +184,108 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
         "editor-track-header",
         isSelected && "is-selected",
         !isAudible && "is-inaudible",
+        rowDensity === "compact" && "is-row-compact",
+        rowDensity === "spacious" && "is-row-spacious",
       )}
       style={{ height: trackRowHeight }}
       role="row"
       data-track-id={track.id}
+      data-track-kind={track.kind}
       data-audible={isAudible ? "true" : "false"}
       onPointerDownCapture={() => setActiveEditingSurface("arrangement")}
+      onContextMenu={(event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setActiveEditingSurface("arrangement");
+        selectTrack();
+        setMenu({ x: event.clientX, y: event.clientY });
+      }}
     >
-      <div className="editor-track-identity relative z-1 flex min-w-0 flex-1 items-center gap-2">
-        <span
-          className="editor-track-dot"
-          style={{ backgroundColor: `var(--track-${index % 6})` }}
-          aria-hidden
-        />
-        {isRenaming ? (
-          <input
-            ref={inputRef}
-            type="text"
-            className="editor-track-rename-input"
-            value={draftName}
-            onChange={(event) => setDraftName(event.target.value)}
-            onKeyDown={(event) => {
-              event.stopPropagation();
-              if (event.key === "Enter") {
-                event.preventDefault();
-                commitRename();
-              } else if (event.key === "Escape") {
-                event.preventDefault();
-                skipBlurCommitRef.current = true;
-                cancelRename();
-              }
-            }}
-            onBlur={handleRenameBlur}
-            onClick={stopRowOverlay}
-            onPointerDown={stopRowOverlay}
-            aria-label={`Rename ${track.name}`}
-          />
-        ) : (
-          <span
-            className="truncate text-xs font-medium"
-            onDoubleClick={startRename}
-          >
-            {track.name}
-          </span>
-        )}
+      <div
+        className="editor-track-type-tile"
+        style={{ backgroundColor: trackColor }}
+        aria-hidden
+      >
         {track.kind === "audio" ? (
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-            audio
-          </span>
+          <AudioWaveform className="editor-track-type-icon" strokeWidth={2.25} />
         ) : (
-          <select
-            className={trackInstrumentSelectClassName}
-            value={track.instrumentId}
-            onChange={(event) => {
-              dispatch({
-                type: "SET_TRACK_INSTRUMENT",
-                trackId: track.id,
-                instrumentId: event.target.value as InstrumentId,
-              });
-            }}
-            onClick={stopRowOverlay}
-            onPointerDown={stopRowOverlay}
-            aria-label={`${track.name} instrument`}
-          >
-            {INSTRUMENT_CATEGORIES.map((category) => (
-              <optgroup key={category} label={INSTRUMENT_CATEGORY_LABELS[category]}>
-                {INSTRUMENTS.filter((instrument) => instrument.category === category).map(
-                  (instrument) => (
-                    <option key={instrument.id} value={instrument.id}>
-                      {instrument.label}
-                    </option>
-                  ),
-                )}
-              </optgroup>
-            ))}
-          </select>
+          <Music2 className="editor-track-type-icon" strokeWidth={2.25} />
         )}
-        <div className="editor-track-actions ml-auto flex items-center gap-0.5">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="relative z-1"
-                onClick={startRename}
-                onPointerDown={stopRowOverlay}
-                aria-label={`Rename ${track.name}`}
-              >
-                <Pencil size={12} />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Rename</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="relative z-1 text-destructive hover:text-destructive"
-                onClick={(event) => {
-                  stopRowOverlay(event);
-                  dispatch({ type: "REMOVE_TRACK", trackId: track.id });
-                }}
-                onPointerDown={stopRowOverlay}
-                aria-label={`Remove ${track.name}`}
-              >
-                <Trash2 size={12} />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              Remove {track.name} (undo with Cmd+Z)
-            </TooltipContent>
-          </Tooltip>
-        </div>
       </div>
-      <div className="relative z-1 flex items-center gap-1.5">
+
+      <div className="editor-track-identity">
+        <div className="editor-track-name-row">
+          {isRenaming ? (
+            <input
+              ref={inputRef}
+              type="text"
+              className="editor-track-rename-input"
+              value={draftName}
+              onChange={(event) => setDraftName(event.target.value)}
+              onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  commitRename();
+                } else if (event.key === "Escape") {
+                  event.preventDefault();
+                  skipBlurCommitRef.current = true;
+                  cancelRename();
+                }
+              }}
+              onBlur={handleRenameBlur}
+              onClick={stopRowOverlay}
+              onPointerDown={stopRowOverlay}
+              aria-label={`Rename ${track.name}`}
+            />
+          ) : (
+            <span className="editor-track-name" onDoubleClick={startRename}>
+              {track.name}
+            </span>
+          )}
+        </div>
+        {!isRenaming && (
+          <div className="editor-track-detail">
+            {track.kind === "audio" ? (
+              <span className="editor-track-kind-label">Audio</span>
+            ) : (
+              <select
+                className="editor-track-instrument-select"
+                value={track.instrumentId}
+                onChange={(event) => {
+                  dispatch({
+                    type: "SET_TRACK_INSTRUMENT",
+                    trackId: track.id,
+                    instrumentId: event.target.value as InstrumentId,
+                  });
+                }}
+                onClick={stopRowOverlay}
+                onPointerDown={stopRowOverlay}
+                aria-label={`${track.name} instrument`}
+              >
+                {INSTRUMENT_CATEGORIES.map((category) => (
+                  <optgroup key={category} label={INSTRUMENT_CATEGORY_LABELS[category]}>
+                    {INSTRUMENTS.filter((instrument) => instrument.category === category).map(
+                      (instrument) => (
+                        <option key={instrument.id} value={instrument.id}>
+                          {instrument.label}
+                        </option>
+                      ),
+                    )}
+                  </optgroup>
+                ))}
+              </select>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="editor-track-ms">
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button
+            <button
               type="button"
-              variant="ghost"
-              size="icon-xs"
-              className={cn(
-                "relative z-1",
-                track.mute && "border-primary bg-primary/10 text-primary",
-              )}
+              className="editor-track-ms-btn is-mute"
               onClick={(event) => {
                 stopRowOverlay(event);
                 dispatch({ type: "SET_TRACK_MUTE", trackId: track.id, mute: !track.mute });
@@ -273,21 +294,16 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
               aria-label={track.mute ? "Unmute track" : "Mute track"}
               aria-pressed={track.mute}
             >
-              <VolumeX size={14} />
-            </Button>
+              M
+            </button>
           </TooltipTrigger>
           <TooltipContent>{track.mute ? "Unmute" : "Mute"}</TooltipContent>
         </Tooltip>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button
+            <button
               type="button"
-              variant="ghost"
-              size="icon-xs"
-              className={cn(
-                "relative z-1",
-                track.solo && "border-primary bg-primary/10 text-primary",
-              )}
+              className="editor-track-ms-btn is-solo"
               onClick={(event) => {
                 stopRowOverlay(event);
                 dispatch({ type: "SET_TRACK_SOLO", trackId: track.id, solo: !track.solo });
@@ -296,76 +312,152 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
               aria-label={track.solo ? "Unsolo track" : "Solo track"}
               aria-pressed={track.solo}
             >
-              <Headphones size={14} />
-            </Button>
+              S
+            </button>
           </TooltipTrigger>
           <TooltipContent>{track.solo ? "Unsolo" : "Solo"}</TooltipContent>
         </Tooltip>
-        <div className="editor-track-mix-controls">
-          <div className="editor-track-pan-control">
-            <span className="editor-track-pan-label" aria-hidden>
-              Pan
-            </span>
-            <Slider
-              className="editor-track-pan-slider"
-              min={-1}
-              max={1}
-              step={0.01}
-              value={[draftPan]}
-              onValueChange={([pan]) => setDraftPan(pan)}
-              onValueCommit={commitPan}
-              onPointerDown={beginPanDrag}
-              onKeyDown={(event) => {
-                event.stopPropagation();
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  cancelPanDrag();
-                }
-              }}
-              onBlur={cancelPanDrag}
-              aria-label={`${track.name} pan`}
-            />
-          </div>
-          <div className="editor-track-volume-control">
-            <TrackLevelMeter trackId={track.id} trackName={track.name} />
-            <Slider
-              className="editor-track-volume-slider"
-              min={0}
-              max={1}
-              step={0.01}
-              value={[draftVolume]}
-              onValueChange={([volume]) => setDraftVolume(volume)}
-              onValueCommit={commitVolume}
-              onPointerDown={beginVolumeDrag}
-              onKeyDown={(event) => {
-                event.stopPropagation();
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  cancelVolumeDrag();
-                }
-              }}
-              onBlur={cancelVolumeDrag}
-              aria-label={`${track.name} volume`}
-            />
-          </div>
-        </div>
       </div>
+
+      <div className="editor-track-mix-controls">
+        <div className="editor-track-pan-control">
+          <span className="editor-track-pan-label" aria-hidden>
+            Pan
+          </span>
+          <Slider
+            className="editor-track-pan-slider"
+            min={-1}
+            max={1}
+            step={0.01}
+            value={[draftPan]}
+            onValueChange={([pan]) => setDraftPan(pan)}
+            onValueCommit={commitPan}
+            onPointerDown={beginPanDrag}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === "Escape") {
+                event.preventDefault();
+                cancelPanDrag();
+              }
+            }}
+            onBlur={cancelPanDrag}
+            aria-label={`${track.name} pan`}
+          />
+        </div>
+        <Tooltip open={isVolumeTooltipOpen}>
+          <TooltipTrigger asChild>
+            <div
+              className={cn(
+                "editor-track-volume-control",
+                isDraggingVolume && "is-dragging",
+              )}
+              onPointerEnter={() => setIsVolumeHovered(true)}
+              onPointerLeave={() => setIsVolumeHovered(false)}
+              onFocusCapture={() => setIsVolumeFocused(true)}
+              onBlurCapture={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  setIsVolumeFocused(false);
+                }
+              }}
+            >
+              <TrackLevelMeter trackId={track.id} trackName={track.name} />
+              <Slider
+                className="editor-track-volume-slider"
+                min={TRACK_VOLUME_MIN_DB}
+                max={TRACK_VOLUME_MAX_DB}
+                step={TRACK_VOLUME_DB_STEP}
+                value={[draftVolumeDb]}
+                onValueChange={([volumeDb]) => setDraftVolumeDb(volumeDb)}
+                onValueCommit={commitVolume}
+                onPointerDown={beginVolumeDrag}
+                onPointerUp={() => {
+                  isDraggingVolumeRef.current = false;
+                  setIsDraggingVolume(false);
+                }}
+                onKeyDown={(event) => {
+                  event.stopPropagation();
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    cancelVolumeDrag();
+                  }
+                }}
+                onBlur={cancelVolumeDrag}
+                aria-label={`${track.name} volume`}
+                aria-valuetext={formatTrackVolumeDb(draftVolumeDb)}
+              />
+            </div>
+          </TooltipTrigger>
+          <TooltipContent side="top" sideOffset={5}>
+            {formatTrackVolumeDb(draftVolumeDb)}
+          </TooltipContent>
+        </Tooltip>
+      </div>
+
       <button
         type="button"
-        className="absolute inset-0 z-0 border-0 bg-transparent cursor-pointer"
-        onClick={() =>
-          dispatch({
-            type: "SET_SELECTION",
-            selection: {
-              ...project.selection,
-              trackIds: [track.id],
-              clipIds: [],
-              noteIds: [],
-            },
-          })
-        }
+        className="editor-track-select-overlay"
+        onClick={selectTrack}
         aria-label={`Select ${track.name}`}
       />
+      {menu &&
+        createPortal(
+          <div
+            className="editor-section-menu editor-track-menu"
+            style={{ left: menu.x, top: menu.y }}
+            role="menu"
+            aria-label={`${track.name} track actions`}
+            onPointerDown={(event) => event.stopPropagation()}
+            onContextMenu={(event) => event.preventDefault()}
+          >
+            <button type="button" role="menuitem" onClick={startRename}>
+              <span>Rename Track</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                dispatch({
+                  type: "SET_TRACK_MUTE",
+                  trackId: track.id,
+                  mute: !track.mute,
+                });
+                setMenu(null);
+              }}
+            >
+              <span>{track.mute ? "Unmute" : "Mute"}</span>
+              <span className="editor-menu-shortcut">M</span>
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                dispatch({
+                  type: "SET_TRACK_SOLO",
+                  trackId: track.id,
+                  solo: !track.solo,
+                });
+                setMenu(null);
+              }}
+            >
+              <span>{track.solo ? "Unsolo" : "Solo"}</span>
+              <span className="editor-menu-shortcut">S</span>
+            </button>
+            <div className="editor-menu-separator" role="separator" />
+            <button
+              type="button"
+              role="menuitem"
+              className="is-danger"
+              onClick={() => {
+                dispatch({ type: "REMOVE_TRACK", trackId: track.id });
+                setMenu(null);
+              }}
+            >
+              <span>Delete Track</span>
+              <span className="editor-menu-shortcut">Delete / ⌫</span>
+            </button>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

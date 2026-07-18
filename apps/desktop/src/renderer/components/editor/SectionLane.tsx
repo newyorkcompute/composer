@@ -1,31 +1,48 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Palette, Plus, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useSetSelectionBarRange } from "@/hooks/useArrangementSession";
 import { playbackEngine } from "@/lib/audio/playback-engine";
+import { getActiveEditingSurface } from "@/lib/editor/active-editing-surface";
+import {
+  domElementToEditorKeyboardNode,
+} from "@/lib/editor/editor-history-shortcut";
 import {
   barFromBeat,
+  barFromLaneClientX,
+  defaultSectionInsertionColor,
+  defaultSectionInsertionName,
   moveSectionBounds,
-  nearestSectionAtOrBeforeBar,
+  planSectionInsertion,
   resizeSectionBounds,
-  sectionAtBar,
+  sectionMatchingBarRange,
   sectionRange,
   SECTION_COLOR_SWATCHES,
+  type SectionInsertionPlan,
   type SectionResizeEdge,
 } from "@/lib/editor/section-edit";
+import { shouldHandleSectionDeleteKey } from "@/lib/editor/section-keyboard-shortcut";
 import {
   barToPx as barToPxZoom,
   previewScaledCssPx,
   pxToBeat,
 } from "@/lib/editor/zoom";
-import { createSectionId, type Bar, type Section, type SectionId } from "@/lib/project";
+import {
+  createSectionId,
+  type Bar,
+  type Project,
+  type Section,
+  type SectionId,
+  type Selection,
+} from "@/lib/project";
 
 type SectionMenuState = {
-  sectionId: SectionId;
+  sectionId: SectionId | null;
+  clickedBar: Bar;
   x: number;
   y: number;
 } | null;
@@ -39,25 +56,99 @@ type DragState = {
   startBounds: { startBar: Bar; endBar: Bar };
 };
 
+type RenameSectionEventDetail = {
+  sectionId: SectionId;
+  name: string;
+  cancelOnEscape?: boolean;
+  previousSelection?: Selection;
+};
+
 const RENAME_SECTION_EVENT = "composer:rename-section";
 
-function sectionNameForSplit(section: Section): string {
-  return `${section.name} 2`;
+function requestSectionRename(detail: RenameSectionEventDetail) {
+  window.dispatchEvent(
+    new CustomEvent<RenameSectionEventDetail>(RENAME_SECTION_EVENT, { detail }),
+  );
+}
+
+function barRangeForInsertionPlan(
+  project: Project,
+  plan: SectionInsertionPlan,
+): { startBar: Bar; endBar: Bar } {
+  if (plan.kind === "add") {
+    return { startBar: plan.startBar, endBar: plan.endBar };
+  }
+  const source = project.sections.find((section) => section.id === plan.sectionId);
+  return { startBar: plan.bar, endBar: source?.endBar ?? plan.bar };
+}
+
+function useSectionInsertion() {
+  const { project, dispatch } = useProjectStore();
+  const setSelectionBarRange = useSetSelectionBarRange();
+
+  const insertSectionAtBar = useCallback(
+    (startBar: Bar): boolean => {
+      const plan = planSectionInsertion(
+        project.sections,
+        project.lengthBars,
+        startBar,
+      );
+      if (!plan) return false;
+
+      const previousSelection = project.selection;
+      const newSectionId = createSectionId("sec");
+      const name = defaultSectionInsertionName(project.sections, plan);
+      const barRange = barRangeForInsertionPlan(project, plan);
+
+      if (plan.kind === "split") {
+        const source = project.sections.find((section) => section.id === plan.sectionId);
+        if (!source) return false;
+
+        dispatch({
+          type: "SPLIT_SECTION",
+          sectionId: plan.sectionId,
+          bar: plan.bar,
+          newSection: {
+            id: newSectionId,
+            name,
+            color: source.color,
+          },
+        });
+      } else {
+        dispatch({
+          type: "ADD_SECTION",
+          section: {
+            id: newSectionId,
+            name,
+            startBar: plan.startBar,
+            endBar: plan.endBar,
+            color: defaultSectionInsertionColor(project.sections),
+          },
+        });
+      }
+
+      setSelectionBarRange(barRange, {
+        trackIds: [],
+        clipIds: [],
+        noteIds: [],
+      });
+      requestSectionRename({
+        sectionId: newSectionId,
+        name,
+        cancelOnEscape: true,
+        previousSelection,
+      });
+      return true;
+    },
+    [dispatch, project, setSelectionBarRange],
+  );
+
+  return { project, dispatch, insertSectionAtBar };
 }
 
 export function SectionAddButton() {
-  const { project, dispatch } = useProjectStore();
+  const { project, insertSectionAtBar } = useSectionInsertion();
   const { beatsPerBar } = project.timeSignature;
-
-  const selectedSection = useMemo(
-    () =>
-      project.sections.find(
-        (section) =>
-          project.selection.barRange?.startBar === section.startBar &&
-          project.selection.barRange?.endBar === section.endBar,
-      ),
-    [project.sections, project.selection.barRange],
-  );
 
   const handleAddSection = () => {
     const currentBar = barFromBeat(
@@ -65,34 +156,7 @@ export function SectionAddButton() {
       beatsPerBar,
       project.lengthBars,
     );
-    const section =
-      sectionAtBar(project.sections, currentBar) ??
-      selectedSection ??
-      nearestSectionAtOrBeforeBar(project.sections, currentBar);
-    if (!section) return;
-
-    const splitBar =
-      currentBar > section.startBar && currentBar < section.endBar
-        ? currentBar
-        : Math.min(section.endBar - 1, Math.max(section.startBar + 1, currentBar));
-    if (splitBar <= section.startBar || splitBar >= section.endBar) return;
-
-    const newSection = {
-      id: createSectionId("sec"),
-      name: sectionNameForSplit(section),
-      color: section.color,
-    };
-    dispatch({
-      type: "SPLIT_SECTION",
-      sectionId: section.id,
-      bar: splitBar,
-      newSection,
-    });
-    window.dispatchEvent(
-      new CustomEvent<{ sectionId: SectionId; name: string }>(RENAME_SECTION_EVENT, {
-        detail: { sectionId: newSection.id, name: newSection.name },
-      }),
-    );
+    insertSectionAtBar(currentBar);
   };
 
   return (
@@ -100,7 +164,8 @@ export function SectionAddButton() {
       type="button"
       className="editor-section-add"
       onClick={handleAddSection}
-      title="Split the current section at the playhead"
+      title="Add a section at the playhead marker. Right-click the section lane to add at a specific bar."
+      aria-label="Add section at playhead marker. Right-click the section lane to add at a specific bar."
     >
       <Plus size={12} />
       Section
@@ -109,7 +174,7 @@ export function SectionAddButton() {
 }
 
 export function SectionLane() {
-  const { project, dispatch } = useProjectStore();
+  const { project, dispatch, insertSectionAtBar } = useSectionInsertion();
   const setSelectionBarRange = useSetSelectionBarRange();
   const { pixelsPerBeat } = useArrangementZoom();
   const { beatsPerBar } = project.timeSignature;
@@ -120,8 +185,12 @@ export function SectionLane() {
     startBar: Bar;
     endBar: Bar;
   } | null>(null);
+  const skipBlurCommitRef = useRef(false);
   const [editingSectionId, setEditingSectionId] = useState<SectionId | null>(null);
   const [editingName, setEditingName] = useState("");
+  const [pendingCreationRename, setPendingCreationRename] = useState<Selection | null>(
+    null,
+  );
   const [menu, setMenu] = useState<SectionMenuState>(null);
   const [dragState, setDragState] = useState<DragState | null>(null);
   const [dragPreview, setDragPreview] = useState<{
@@ -130,16 +199,29 @@ export function SectionLane() {
     endBar: Bar;
   } | null>(null);
 
+  const menuInsertionPlan = useMemo(() => {
+    if (!menu) return null;
+    return planSectionInsertion(
+      project.sections,
+      project.lengthBars,
+      menu.clickedBar,
+    );
+  }, [menu, project.lengthBars, project.sections]);
+
   useEffect(() => {
     dragPreviewRef.current = dragPreview;
   }, [dragPreview]);
 
   useEffect(() => {
     const handleRenameRequest = (event: Event) => {
-      const detail = (event as CustomEvent<{ sectionId: SectionId; name: string }>).detail;
+      const detail = (event as CustomEvent<RenameSectionEventDetail>).detail;
       if (!detail?.sectionId) return;
+      skipBlurCommitRef.current = false;
       setEditingSectionId(detail.sectionId);
       setEditingName(detail.name);
+      setPendingCreationRename(
+        detail.cancelOnEscape ? (detail.previousSelection ?? null) : null,
+      );
     };
 
     window.addEventListener(RENAME_SECTION_EVENT, handleRenameRequest);
@@ -208,12 +290,77 @@ export function SectionLane() {
     };
   }, [beatsPerBar, dispatch, dragState, pixelsPerBeat, project]);
 
+  const barFromContextEvent = useCallback(
+    (clientX: number): Bar => {
+      const laneLeft = laneRef.current?.getBoundingClientRect().left ?? 0;
+      return barFromLaneClientX(
+        clientX,
+        laneLeft,
+        beatsPerBar,
+        pixelsPerBeat,
+        project.lengthBars,
+      );
+    },
+    [beatsPerBar, pixelsPerBeat, project.lengthBars],
+  );
+
   const selectSection = (section: Section) => {
-    setSelectionBarRange(sectionRange(section));
+    setSelectionBarRange(sectionRange(section), {
+      trackIds: [],
+      clipIds: [],
+      noteIds: [],
+    });
   };
+
+  const removeSection = useCallback(
+    (sectionId: SectionId) => {
+      dispatch({ type: "REMOVE_SECTION", sectionId });
+    },
+    [dispatch],
+  );
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
+
+      const selectedSection = sectionMatchingBarRange(
+        project.sections,
+        project.selection.barRange,
+      );
+      if (
+        !shouldHandleSectionDeleteKey({
+          key: event.key,
+          metaKey: event.metaKey,
+          ctrlKey: event.ctrlKey,
+          altKey: event.altKey,
+          shiftKey: event.shiftKey,
+          repeat: event.repeat,
+          target: domElementToEditorKeyboardNode(
+            event.target instanceof Element ? event.target : null,
+          ),
+          activeEditingSurface: getActiveEditingSurface(),
+          hasSelectedSection: selectedSection !== undefined,
+          hasTrackSelection: project.selection.trackIds.length > 0,
+          hasClipSelection: project.selection.clipIds.length > 0,
+          hasNoteSelection: project.selection.noteIds.length > 0,
+          isRenaming: editingSectionId !== null,
+        })
+      ) {
+        return;
+      }
+
+      event.preventDefault();
+      removeSection(selectedSection!.id);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editingSectionId, project, removeSection]);
 
   const startRename = (section: Section) => {
     setMenu(null);
+    skipBlurCommitRef.current = false;
+    setPendingCreationRename(null);
     setEditingSectionId(section.id);
     setEditingName(section.name);
   };
@@ -221,12 +368,35 @@ export function SectionLane() {
   const commitRename = () => {
     if (!editingSectionId) return;
     dispatch({ type: "UPDATE_SECTION", sectionId: editingSectionId, name: editingName });
+    skipBlurCommitRef.current = false;
     setEditingSectionId(null);
+    setEditingName("");
+    setPendingCreationRename(null);
   };
 
   const cancelRename = () => {
+    if (pendingCreationRename) {
+      dispatch({ type: "UNDO" });
+      setSelectionBarRange(pendingCreationRename.barRange, {
+        trackIds: [...pendingCreationRename.trackIds],
+        clipIds: [...pendingCreationRename.clipIds],
+        noteIds: [...pendingCreationRename.noteIds],
+      });
+      setPendingCreationRename(null);
+      setEditingSectionId(null);
+      setEditingName("");
+      return;
+    }
+
     setEditingSectionId(null);
     setEditingName("");
+  };
+
+  const handleAddSectionHere = () => {
+    if (!menu) return;
+    const clickedBar = menu.clickedBar;
+    setMenu(null);
+    insertSectionAtBar(clickedBar);
   };
 
   const beginDrag = (
@@ -260,8 +430,24 @@ export function SectionLane() {
       return;
     }
     if (event.key !== "Backspace" && event.key !== "Delete") return;
+    if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    if (event.repeat || editingSectionId) return;
     event.preventDefault();
-    dispatch({ type: "REMOVE_SECTION", sectionId: section.id });
+    removeSection(section.id);
+  };
+
+  const openContextMenu = (
+    event: React.MouseEvent<HTMLElement>,
+    sectionId: SectionId | null,
+  ) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setMenu({
+      sectionId,
+      clickedBar: barFromContextEvent(event.clientX),
+      x: event.clientX,
+      y: event.clientY,
+    });
   };
 
   return (
@@ -270,6 +456,10 @@ export function SectionLane() {
       className="editor-section-lane"
       style={{ width: previewScaledCssPx(totalWidth) }}
       aria-label="Song sections"
+      onContextMenu={(event) => {
+        if ((event.target as HTMLElement).closest(".editor-section-chip")) return;
+        openContextMenu(event, null);
+      }}
     >
       {project.sections.map((section) => {
         const preview =
@@ -298,9 +488,8 @@ export function SectionLane() {
             }}
             onClick={() => selectSection(section)}
             onContextMenu={(event) => {
-              event.preventDefault();
               selectSection(section);
-              setMenu({ sectionId: section.id, x: event.clientX, y: event.clientY });
+              openContextMenu(event, section.id);
             }}
             onDoubleClick={(event) => {
               event.preventDefault();
@@ -326,11 +515,21 @@ export function SectionLane() {
                 onChange={(event) => setEditingName(event.target.value)}
                 onClick={(event) => event.stopPropagation()}
                 onPointerDown={(event) => event.stopPropagation()}
-                onBlur={commitRename}
+                onBlur={() => {
+                  if (skipBlurCommitRef.current) {
+                    skipBlurCommitRef.current = false;
+                    return;
+                  }
+                  commitRename();
+                }}
                 onKeyDown={(event) => {
                   event.stopPropagation();
                   if (event.key === "Enter") commitRename();
-                  if (event.key === "Escape") cancelRename();
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    skipBlurCommitRef.current = true;
+                    cancelRename();
+                  }
                 }}
                 aria-label="Section name"
               />
@@ -354,8 +553,10 @@ export function SectionLane() {
           style={{ left: menu.x, top: menu.y }}
           onPointerDown={(event) => event.stopPropagation()}
         >
-          {(() => {
-            const section = project.sections.find((candidate) => candidate.id === menu.sectionId);
+          {menu.sectionId && (() => {
+            const section = project.sections.find(
+              (candidate) => candidate.id === menu.sectionId,
+            );
             if (!section) return null;
             return (
               <>
@@ -389,7 +590,7 @@ export function SectionLane() {
                   type="button"
                   className="is-danger"
                   onClick={() => {
-                    dispatch({ type: "REMOVE_SECTION", sectionId: section.id });
+                    removeSection(section.id);
                     setMenu(null);
                   }}
                 >
@@ -399,6 +600,14 @@ export function SectionLane() {
               </>
             );
           })()}
+          <button
+            type="button"
+            disabled={!menuInsertionPlan}
+            onClick={handleAddSectionHere}
+          >
+            <Plus size={12} />
+            Add Section Here
+          </button>
         </div>
       )}
     </div>

@@ -7,6 +7,7 @@ import {
 export type ArrangementTrackAction =
   | "toggle-mute"
   | "toggle-solo"
+  | "delete-track"
   | "select-previous"
   | "select-next"
   | "clear-selection";
@@ -19,6 +20,9 @@ export function resolveArrangementTrackAction(input: {
   const key = input.key.toLowerCase();
   if (key === "m") return "toggle-mute";
   if (key === "s") return "toggle-solo";
+  if (input.key === "Delete" || input.key === "Backspace") {
+    return "delete-track";
+  }
   if (input.key === "ArrowUp") return "select-previous";
   if (input.key === "ArrowDown") return "select-next";
   if (input.key === "Escape") return "clear-selection";
@@ -34,6 +38,9 @@ export function shouldHandleArrangementTrackKey(input: {
   repeat: boolean;
   target: EditorKeyboardDomNode | null;
   activeEditingSurface: EditorEditingSurface;
+  hasTrackSelection: boolean;
+  hasClipSelection: boolean;
+  hasNoteSelection: boolean;
 }): ArrangementTrackAction | null {
   if (input.activeEditingSurface !== "arrangement") return null;
   if (isEditorTextEntryTarget(input.target)) return null;
@@ -43,6 +50,16 @@ export function shouldHandleArrangementTrackKey(input: {
 
   const action = resolveArrangementTrackAction(input);
   if (!action) return null;
+
+  if (
+    action === "delete-track" &&
+    (!input.hasTrackSelection ||
+      input.hasClipSelection ||
+      input.hasNoteSelection ||
+      input.repeat)
+  ) {
+    return null;
+  }
 
   if (
     input.repeat &&

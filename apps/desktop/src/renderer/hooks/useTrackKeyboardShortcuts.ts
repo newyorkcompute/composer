@@ -38,6 +38,9 @@ export function useTrackKeyboardShortcuts(
           event.target instanceof Element ? event.target : null,
         ),
         activeEditingSurface: getActiveEditingSurface(),
+        hasTrackSelection: project.selection.trackIds.length > 0,
+        hasClipSelection: project.selection.clipIds.length > 0,
+        hasNoteSelection: project.selection.noteIds.length > 0,
       });
       if (!action) return;
 
@@ -55,14 +58,20 @@ export function useTrackKeyboardShortcuts(
         return;
       }
 
-      if (action === "toggle-mute" || action === "toggle-solo") {
+      if (
+        action === "toggle-mute" ||
+        action === "toggle-solo" ||
+        action === "delete-track"
+      ) {
         const selectedTrack = project.tracks.find((track) =>
           project.selection.trackIds.includes(track.id),
         );
         if (!selectedTrack) return;
 
         event.preventDefault();
-        if (action === "toggle-mute") {
+        if (action === "delete-track") {
+          dispatch({ type: "REMOVE_TRACK", trackId: selectedTrack.id });
+        } else if (action === "toggle-mute") {
           dispatch({
             type: "SET_TRACK_MUTE",
             trackId: selectedTrack.id,
