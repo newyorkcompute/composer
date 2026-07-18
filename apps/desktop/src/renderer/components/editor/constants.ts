@@ -12,7 +12,7 @@ export {
 
 export const RULER_HEIGHT = 28;
 export const SECTION_LANE_HEIGHT = 32;
-export const TRACK_HEADER_WIDTH = 200;
+export { TRACK_HEADER_DEFAULT_WIDTH as TRACK_HEADER_WIDTH } from "@/lib/editor/panel-resize";
 export const PIANO_ROLL_HEIGHT = 200;
 
 /** Static beat-to-pixel conversion for the piano roll (independent zoom). */

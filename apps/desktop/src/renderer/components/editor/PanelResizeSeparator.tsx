@@ -3,14 +3,18 @@
 import { useCallback, useRef, useState } from "react";
 import {
   applyHorizontalLeftEdgeDrag,
+  applyHorizontalRightEdgeDrag,
   applySeparatorKeyboardResize,
   applyVerticalTopEdgeDrag,
+  type ResizeEdge,
   type ResizeOrientation,
 } from "@/lib/editor/panel-resize";
 import { cn } from "@/lib/utils";
 
 interface PanelResizeSeparatorProps {
   orientation: ResizeOrientation;
+  /** Which edge of the panel moves with the separator. Defaults to start (top/left). */
+  edge?: ResizeEdge;
   value: number;
   min: number;
   max: number;
@@ -26,6 +30,7 @@ interface PanelResizeSeparatorProps {
 
 export function PanelResizeSeparator({
   orientation,
+  edge = "start",
   value,
   min,
   max,
@@ -73,26 +78,20 @@ export function PanelResizeSeparator({
       const start = dragStartRef.current;
       if (!start || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
 
+      const delta =
+        orientation === "horizontal" ? e.clientY - start.pointer : e.clientX - start.pointer;
       const next =
         orientation === "horizontal"
-          ? applyVerticalTopEdgeDrag(
-              start.value,
-              e.clientY - start.pointer,
-              min,
-              max,
-            )
-          : applyHorizontalLeftEdgeDrag(
-              start.value,
-              e.clientX - start.pointer,
-              min,
-              max,
-            );
+          ? applyVerticalTopEdgeDrag(start.value, delta, min, max)
+          : edge === "start"
+            ? applyHorizontalLeftEdgeDrag(start.value, delta, min, max)
+            : applyHorizontalRightEdgeDrag(start.value, delta, min, max);
 
       lastDragValueRef.current = next;
       setDragPreviewValue(next);
       onChange(next);
     },
-    [max, min, onChange, orientation],
+    [edge, max, min, onChange, orientation],
   );
 
   const handlePointerUp = useCallback(
@@ -128,12 +127,13 @@ export function PanelResizeSeparator({
         orientation,
         min,
         max,
+        edge,
       );
       if (next === null) return;
       e.preventDefault();
       commitValue(next);
     },
-    [commitValue, max, min, orientation, value],
+    [commitValue, edge, max, min, orientation, value],
   );
 
   const handleDoubleClick = useCallback(() => {

@@ -149,6 +149,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   --composer-panel-width: 360px;
   --composer-panel-mobile-height: 40vh;
   --piano-roll-height: 200px;
+  --track-header-width: 200px;
   position: relative;
   display: grid;
   grid-template-columns: 1fr var(--composer-panel-width);
@@ -208,6 +209,15 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   min-width: 0;
   min-height: 0;
   isolation: isolate;
+}
+
+.editor-arrangement-content {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 
 .editor-main[data-active-editing-surface="arrangement"]
@@ -346,6 +356,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-timeline-gutter,
 .editor-track-gutter {
   flex-shrink: 0;
+  width: var(--track-header-width);
   background: var(--surface-1);
   border-right: 1px solid var(--border);
   min-height: 0;
@@ -1477,6 +1488,12 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-resize-handle-piano {
   z-index: 6;
+}
+
+.editor-resize-handle-track-header {
+  z-index: 6;
+  left: var(--track-header-width);
+  margin-left: -3px;
 }
 
 .editor-resize-handle-composer-desktop {

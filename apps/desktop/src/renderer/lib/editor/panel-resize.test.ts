@@ -6,7 +6,12 @@ import {
   COMPOSER_PANEL_DEFAULT_OPEN,
   COMPOSER_PANEL_DEFAULT_WIDTH,
   COMPOSER_PANEL_MIN_WIDTH,
+  TRACK_HEADER_CLIP_MIN_WIDTH,
+  TRACK_HEADER_DEFAULT_WIDTH,
+  TRACK_HEADER_MAX_WIDTH_CAP,
+  TRACK_HEADER_MIN_WIDTH,
   applyHorizontalLeftEdgeDrag,
+  applyHorizontalRightEdgeDrag,
   applySeparatorKeyboardResize,
   applyVerticalTopEdgeDrag,
   clampDimension,
@@ -15,6 +20,7 @@ import {
   effectivePianoRollHeight,
   formatPanelCssVarValue,
   pianoRollBounds,
+  trackHeaderBounds,
 } from "./panel-resize";
 
 describe("clampDimension", () => {
@@ -55,6 +61,21 @@ describe("applyHorizontalLeftEdgeDrag", () => {
   });
 });
 
+describe("applyHorizontalRightEdgeDrag", () => {
+  it("widens when dragging right", () => {
+    expect(applyHorizontalRightEdgeDrag(200, 40, 160, 480)).toBe(240);
+  });
+
+  it("narrows when dragging left", () => {
+    expect(applyHorizontalRightEdgeDrag(200, -25, 160, 480)).toBe(175);
+  });
+
+  it("clamps to min and max", () => {
+    expect(applyHorizontalRightEdgeDrag(165, -20, 160, 480)).toBe(160);
+    expect(applyHorizontalRightEdgeDrag(470, 20, 160, 480)).toBe(480);
+  });
+});
+
 describe("applySeparatorKeyboardResize", () => {
   it("resizes horizontal separators with arrow keys", () => {
     expect(
@@ -75,6 +96,42 @@ describe("applySeparatorKeyboardResize", () => {
     expect(
       applySeparatorKeyboardResize(360, "ArrowRight", false, "vertical", 320, 640),
     ).toBe(352);
+  });
+
+  it("resizes right-edge vertical separators with inverted arrow keys", () => {
+    expect(
+      applySeparatorKeyboardResize(
+        200,
+        "ArrowRight",
+        false,
+        "vertical",
+        160,
+        480,
+        "end",
+      ),
+    ).toBe(208);
+    expect(
+      applySeparatorKeyboardResize(
+        200,
+        "ArrowLeft",
+        false,
+        "vertical",
+        160,
+        480,
+        "end",
+      ),
+    ).toBe(192);
+    expect(
+      applySeparatorKeyboardResize(
+        200,
+        "ArrowRight",
+        true,
+        "vertical",
+        160,
+        480,
+        "end",
+      ),
+    ).toBe(224);
   });
 
   it("jumps to min and max with Home and End", () => {
@@ -153,6 +210,26 @@ describe("composerPanelMobileBounds", () => {
     const bounds = composerPanelMobileBounds(700);
     expect(bounds.min).toBe(180);
     expect(bounds.max).toBe(455);
+  });
+});
+
+describe("trackHeaderBounds", () => {
+  it("keeps the default width at 200px on wide editor areas", () => {
+    const bounds = trackHeaderBounds(1200);
+    expect(bounds.default).toBe(TRACK_HEADER_DEFAULT_WIDTH);
+    expect(bounds.min).toBe(TRACK_HEADER_MIN_WIDTH);
+  });
+
+  it("caps width to leave room for the clip timeline", () => {
+    const bounds = trackHeaderBounds(500);
+    expect(bounds.max).toBeLessThanOrEqual(TRACK_HEADER_MAX_WIDTH_CAP);
+    expect(bounds.max).toBeLessThanOrEqual(500 - TRACK_HEADER_CLIP_MIN_WIDTH);
+  });
+
+  it("uses the minimum width when the editor area is very narrow", () => {
+    const bounds = trackHeaderBounds(420);
+    expect(bounds.max).toBe(TRACK_HEADER_MIN_WIDTH);
+    expect(bounds.default).toBe(TRACK_HEADER_MIN_WIDTH);
   });
 });
 

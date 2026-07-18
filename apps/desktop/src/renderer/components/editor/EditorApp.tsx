@@ -17,8 +17,8 @@ import { ClipLane } from "./ClipLane";
 import { PianoRoll } from "./PianoRoll";
 import { AudioEditor } from "./AudioEditor";
 import { ComposerPanel } from "./ComposerPanel";
+import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { ZoomControls } from "./ZoomControls";
-import { TRACK_HEADER_WIDTH } from "./constants";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -78,6 +78,7 @@ import {
   COMPOSER_PANEL_DEFAULT_OPEN,
   COMPOSER_PANEL_DEFAULT_WIDTH,
   PIANO_ROLL_DEFAULT_HEIGHT,
+  TRACK_HEADER_DEFAULT_WIDTH,
   clampToBounds,
   composerPanelDesktopBounds,
   composerPanelMobileBounds,
@@ -85,6 +86,7 @@ import {
   effectivePianoRollHeight,
   pianoRollBounds,
   setEditorShellCssVar,
+  trackHeaderBounds,
 } from "@/lib/editor/panel-resize";
 import {
   createClipId,
@@ -292,6 +294,9 @@ function EditorAppInner() {
     COMPOSER_PANEL_DEFAULT_WIDTH,
   );
   const [composerPanelMobileHeight, setComposerPanelMobileHeight] = useState(280);
+  const [trackHeaderPanelWidth, setTrackHeaderPanelWidth] = useState(
+    TRACK_HEADER_DEFAULT_WIDTH,
+  );
   const [viewport, setViewport] = useState({ width: 1280, height: 800 });
   const timelineScrollRef = useRef<HTMLDivElement>(null);
   const clipScrollRef = useRef<HTMLDivElement>(null);
@@ -452,15 +457,24 @@ function EditorAppInner() {
     pianoRollSizeBounds,
   );
   const composerWidth = clampToBounds(composerPanelWidth, composerDesktopBounds);
+  const editorMainWidth = composerOpen && viewport.width > COMPOSER_LAYOUT_BREAKPOINT
+    ? viewport.width - composerWidth
+    : viewport.width;
+  const trackHeaderSizeBounds = trackHeaderBounds(editorMainWidth);
   const composerMobileHeight = clampToBounds(
     composerPanelMobileHeight,
     composerMobileBounds,
+  );
+  const trackHeaderWidth = clampToBounds(
+    trackHeaderPanelWidth,
+    trackHeaderSizeBounds,
   );
 
   const shellStyle = {
     [EDITOR_SHELL_CSS_VARS.composerPanelWidth]: `${composerWidth}px`,
     [EDITOR_SHELL_CSS_VARS.composerPanelMobileHeight]: `${composerMobileHeight}px`,
     [EDITOR_SHELL_CSS_VARS.pianoRollHeight]: `${pianoRollHeight}px`,
+    [EDITOR_SHELL_CSS_VARS.trackHeaderWidth]: `${trackHeaderWidth}px`,
   } as React.CSSProperties;
 
   const previewShellPanelSize = useCallback(
@@ -490,6 +504,13 @@ function EditorAppInner() {
         EDITOR_SHELL_CSS_VARS.composerPanelMobileHeight,
         height,
       );
+    },
+    [previewShellPanelSize],
+  );
+
+  const previewTrackHeaderWidth = useCallback(
+    (width: number) => {
+      previewShellPanelSize(EDITOR_SHELL_CSS_VARS.trackHeaderWidth, width);
     },
     [previewShellPanelSize],
   );
@@ -1148,43 +1169,58 @@ function EditorAppInner() {
             <ZoomControls />
           </div>
 
-          <div className="editor-timeline-header">
-            <div className="editor-timeline-gutter" style={{ width: TRACK_HEADER_WIDTH }}>
-              <div className="editor-section-gutter">
-                <SectionAddButton />
+          <div className="editor-arrangement-content">
+            <div className="editor-timeline-header">
+              <div className="editor-timeline-gutter">
+                <div className="editor-section-gutter">
+                  <SectionAddButton />
+                </div>
+                <div className="editor-ruler-gutter" aria-hidden />
               </div>
-              <div className="editor-ruler-gutter" aria-hidden />
+              <div
+                className="editor-timeline-scroll"
+                ref={timelineScrollRef}
+                onScroll={handleTimelineScroll}
+                title="Scroll horizontally · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom"
+              >
+                <SectionLane />
+                <TimelineRuler />
+              </div>
             </div>
-            <div
-              className="editor-timeline-scroll"
-              ref={timelineScrollRef}
-              onScroll={handleTimelineScroll}
-              title="Scroll horizontally · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom"
-            >
-              <SectionLane />
-              <TimelineRuler />
-            </div>
-          </div>
 
-          <div className="editor-arrangement">
-            <div className="editor-track-gutter" style={{ width: TRACK_HEADER_WIDTH }}>
-              <div ref={trackScrollRef} className="editor-track-scroll">
-                <TrackList />
+            <div className="editor-arrangement">
+              <div className="editor-track-gutter">
+                <div ref={trackScrollRef} className="editor-track-scroll">
+                  <TrackList />
+                </div>
+              </div>
+              <div
+                ref={clipScrollRef}
+                className="editor-clip-scroll-wrap editor-scrollbar"
+                onScroll={handleClipScroll}
+                title="Scroll: trackpad or wheel · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom · Option/Alt+wheel: track height"
+              >
+                <ClipLane
+                  commands={clipCommands}
+                  onClipOpen={() =>
+                    setBottomEditorCollapsed((collapsed) => !collapsed)
+                  }
+                />
               </div>
             </div>
-            <div
-              ref={clipScrollRef}
-              className="editor-clip-scroll-wrap editor-scrollbar"
-              onScroll={handleClipScroll}
-              title="Scroll: trackpad or wheel · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom · Option/Alt+wheel: track height"
-            >
-              <ClipLane
-                commands={clipCommands}
-                onClipOpen={() =>
-                  setBottomEditorCollapsed((collapsed) => !collapsed)
-                }
-              />
-            </div>
+
+            <PanelResizeSeparator
+              orientation="vertical"
+              edge="end"
+              value={trackHeaderWidth}
+              min={trackHeaderSizeBounds.min}
+              max={trackHeaderSizeBounds.max}
+              defaultValue={trackHeaderSizeBounds.default}
+              onChange={previewTrackHeaderWidth}
+              onCommit={setTrackHeaderPanelWidth}
+              className="editor-resize-handle-track-header"
+              label="Resize track controls. Drag right to widen, left to narrow. Double-click to reset."
+            />
           </div>
         </div>
 

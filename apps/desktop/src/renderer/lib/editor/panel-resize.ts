@@ -16,16 +16,23 @@ export const COMPOSER_PANEL_MOBILE_DEFAULT_VH_RATIO = 0.4;
 
 export const COMPOSER_LAYOUT_BREAKPOINT = 680;
 
+export const TRACK_HEADER_DEFAULT_WIDTH = 200;
+export const TRACK_HEADER_MIN_WIDTH = 160;
+export const TRACK_HEADER_CLIP_MIN_WIDTH = 320;
+export const TRACK_HEADER_MAX_WIDTH_CAP = 480;
+
 export const EDITOR_SHELL_CSS_VARS = {
   composerPanelWidth: "--composer-panel-width",
   composerPanelMobileHeight: "--composer-panel-mobile-height",
   pianoRollHeight: "--piano-roll-height",
+  trackHeaderWidth: "--track-header-width",
 } as const;
 
 export const RESIZE_KEYBOARD_STEP = 8;
 export const RESIZE_KEYBOARD_SHIFT_STEP = 24;
 
 export type ResizeOrientation = "horizontal" | "vertical";
+export type ResizeEdge = "start" | "end";
 
 export function clampDimension(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -51,6 +58,16 @@ export function applyHorizontalLeftEdgeDrag(
   return clampDimension(current - deltaX, min, max);
 }
 
+/** Right-edge horizontal drag: rightward pointer movement increases size. */
+export function applyHorizontalRightEdgeDrag(
+  current: number,
+  deltaX: number,
+  min: number,
+  max: number,
+): number {
+  return clampDimension(current + deltaX, min, max);
+}
+
 export function applySeparatorKeyboardResize(
   current: number,
   key: string,
@@ -58,15 +75,19 @@ export function applySeparatorKeyboardResize(
   orientation: ResizeOrientation,
   min: number,
   max: number,
+  edge: ResizeEdge = "start",
 ): number | null {
   const step = shiftKey ? RESIZE_KEYBOARD_SHIFT_STEP : RESIZE_KEYBOARD_STEP;
 
   if (orientation === "horizontal") {
     if (key === "ArrowUp") return clampDimension(current + step, min, max);
     if (key === "ArrowDown") return clampDimension(current - step, min, max);
-  } else {
+  } else if (edge === "start") {
     if (key === "ArrowLeft") return clampDimension(current + step, min, max);
     if (key === "ArrowRight") return clampDimension(current - step, min, max);
+  } else {
+    if (key === "ArrowRight") return clampDimension(current + step, min, max);
+    if (key === "ArrowLeft") return clampDimension(current - step, min, max);
   }
 
   if (key === "Home") return min;
@@ -99,6 +120,20 @@ export function composerPanelDesktopBounds(viewportWidth: number) {
     min,
     max,
     default: clampDimension(COMPOSER_PANEL_DEFAULT_WIDTH, min, max),
+  };
+}
+
+export function trackHeaderBounds(editorMainWidth: number) {
+  const min = TRACK_HEADER_MIN_WIDTH;
+  const byEditor = editorMainWidth - TRACK_HEADER_CLIP_MIN_WIDTH;
+  const max = Math.max(
+    min,
+    Math.min(TRACK_HEADER_MAX_WIDTH_CAP, byEditor),
+  );
+  return {
+    min,
+    max,
+    default: clampDimension(TRACK_HEADER_DEFAULT_WIDTH, min, max),
   };
 }
 
