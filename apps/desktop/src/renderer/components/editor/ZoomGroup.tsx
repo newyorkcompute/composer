@@ -40,7 +40,7 @@ export function ZoomGroup({
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             onClick={onZoomOut}
             aria-label={`Zoom out ${label.toLowerCase()}`}
           >
@@ -55,7 +55,7 @@ export function ZoomGroup({
             type="button"
             variant="ghost"
             size="xs"
-            className="min-w-10 px-1 font-mono text-[10px] text-muted-foreground tabular-nums"
+            className="h-7 min-w-10 px-1 font-mono text-[0.6875rem] text-muted-foreground tabular-nums"
             onClick={onReset}
             aria-label={`Reset ${label.toLowerCase()} zoom, currently ${percent} percent`}
           >
@@ -69,7 +69,7 @@ export function ZoomGroup({
           <Button
             type="button"
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             onClick={onZoomIn}
             aria-label={`Zoom in ${label.toLowerCase()}`}
           >

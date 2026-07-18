@@ -130,11 +130,15 @@ export function AudioEditor({
               {collapsed ? "Expand audio editor" : "Collapse audio editor"}
             </TooltipContent>
           </Tooltip>
+          <span className="editor-detail-mode">
+            <span>Detail</span>
+            <strong>Audio Inspector</strong>
+          </span>
           <span className="truncate text-xs font-medium">
-            {selectedClip ? selectedClip.name : "Audio editor"}
+            {selectedClip ? selectedClip.name : "No audio clip selected"}
           </span>
           {selectedClip && (
-            <span className="shrink-0 text-[10px] text-muted-foreground">
+            <span className="editor-detail-meta">
               {formatBeats(selectedClip.durationBeats)} beats
               {!collapsed && isPreviewClip ? " · preview (read-only)" : ""}
               {!collapsed && !isPreviewClip && isLocked ? " · locked (read-only)" : ""}
@@ -142,7 +146,7 @@ export function AudioEditor({
           )}
         </div>
         {selectedClipContext && (
-          <span className="shrink-0 text-[10px] text-muted-foreground">
+          <span className="editor-detail-meta">
             {selectedClipContext.trackName}
           </span>
         )}

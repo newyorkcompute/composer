@@ -551,6 +551,8 @@ export function SectionLane() {
         <div
           className="editor-section-menu"
           style={{ left: menu.x, top: menu.y }}
+          role="menu"
+          aria-label="Section actions"
           onPointerDown={(event) => event.stopPropagation()}
         >
           {menu.sectionId && (() => {
@@ -560,7 +562,7 @@ export function SectionLane() {
             if (!section) return null;
             return (
               <>
-                <button type="button" onClick={() => startRename(section)}>
+                <button type="button" role="menuitem" onClick={() => startRename(section)}>
                   Rename
                 </button>
                 <div className="editor-section-menu-label">
@@ -573,6 +575,7 @@ export function SectionLane() {
                       key={color}
                       type="button"
                       className="editor-section-color"
+                      role="menuitem"
                       style={{ backgroundColor: color }}
                       onClick={() => {
                         dispatch({
@@ -588,6 +591,7 @@ export function SectionLane() {
                 </div>
                 <button
                   type="button"
+                  role="menuitem"
                   className="is-danger"
                   onClick={() => {
                     removeSection(section.id);
@@ -602,6 +606,7 @@ export function SectionLane() {
           })()}
           <button
             type="button"
+            role="menuitem"
             disabled={!menuInsertionPlan}
             onClick={handleAddSectionHere}
           >

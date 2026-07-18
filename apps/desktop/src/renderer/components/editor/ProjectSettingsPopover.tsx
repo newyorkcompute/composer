@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -8,6 +15,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { SelectField } from "@/components/ui/select-field";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { scaleLabel } from "@/lib/music/scale-labels";
 import {
@@ -16,23 +24,17 @@ import {
   type NoteName,
   type ScaleName,
 } from "@/lib/project";
-import { cn } from "@/lib/utils";
-
-const selectClassName = cn(
-  "h-8 w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-1 text-sm transition-colors outline-none",
-  "focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
-  "disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50",
-  "dark:bg-input/30",
-);
 
 interface ProjectSettingsPopoverProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  trigger?: ReactNode;
 }
 
 export function ProjectSettingsPopover({
   open,
   onOpenChange,
+  trigger,
 }: ProjectSettingsPopoverProps) {
   const { project, dispatch } = useProjectStore();
   const fieldId = useId();
@@ -106,20 +108,27 @@ export function ProjectSettingsPopover({
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="h-auto max-w-full truncate px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
-          aria-label="Project settings"
-        >
-          <span className="truncate">
-            {project.key} {scaleLabel(project.scale)} · {project.lengthBars} bars
-          </span>
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="center" className="w-64">
+      {trigger !== null && (
+        <PopoverTrigger asChild>
+          {trigger ?? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-auto max-w-full truncate px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
+              aria-label="Project settings"
+            >
+              <span className="truncate">
+                {project.key} {scaleLabel(project.scale)}
+              </span>
+            </Button>
+          )}
+        </PopoverTrigger>
+      )}
+      <PopoverContent
+        align="center"
+        className="editor-project-settings-popover w-64"
+      >
         <div className="space-y-3">
           <h2 className="text-sm font-medium">Project settings</h2>
           <div className="grid gap-3">
@@ -150,9 +159,9 @@ export function ProjectSettingsPopover({
               <label htmlFor={keyId} className="text-xs text-muted-foreground">
                 Key
               </label>
-              <select
+              <SelectField
                 id={keyId}
-                className={selectClassName}
+                className="h-8 w-full text-sm"
                 value={project.key}
                 onChange={(event) =>
                   dispatch({ type: "SET_KEY", key: event.target.value as NoteName })
@@ -163,16 +172,16 @@ export function ProjectSettingsPopover({
                     {note}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </div>
 
             <div className="grid gap-1">
               <label htmlFor={scaleId} className="text-xs text-muted-foreground">
                 Scale
               </label>
-              <select
+              <SelectField
                 id={scaleId}
-                className={selectClassName}
+                className="h-8 w-full text-sm"
                 value={project.scale}
                 onChange={(event) =>
                   dispatch({ type: "SET_SCALE", scale: event.target.value as ScaleName })
@@ -183,7 +192,7 @@ export function ProjectSettingsPopover({
                     {scaleLabel(scale)}
                   </option>
                 ))}
-              </select>
+              </SelectField>
             </div>
 
             <div className="grid gap-1">

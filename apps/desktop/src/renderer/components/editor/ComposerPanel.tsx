@@ -84,6 +84,10 @@ export function ComposerPanel({
   const scopeLabel = barRange
     ? `Bars ${barRange.startBar + 1}–${barRange.endBar}`
     : "Full project";
+  const selectedTracks = store.committed.selection.trackIds.flatMap((id) => {
+    const track = store.committed.tracks.find((t) => t.id === id);
+    return track ? [{ id, name: track.name }] : [];
+  });
 
   const handleSubmit = useCallback(
     async (text: string) => {
@@ -206,21 +210,24 @@ export function ComposerPanel({
       </header>
 
       <div className="editor-composer-scope">
-        <Badge variant="secondary" className="text-[10px]">
-          {scopeLabel}
-        </Badge>
-        {store.committed.selection.trackIds.map((id) => {
-          const track = store.committed.tracks.find((t) => t.id === id);
-          return track ? (
-            <Badge key={id} variant="outline" className="text-[10px]">
+        <div className="editor-composer-scope-header">
+          <span>Scope</span>
+          <strong>{scopeLabel}</strong>
+        </div>
+        <div className="editor-composer-scope-chips">
+          <Badge variant="secondary" className="editor-composer-chip">
+            {scopeLabel}
+          </Badge>
+          {selectedTracks.map((track) => (
+            <Badge key={track.id} variant="outline" className="editor-composer-chip">
               {track.name}
             </Badge>
-          ) : null;
-        })}
+          ))}
+        </div>
       </div>
 
       {plannerNotice && (
-        <p className="px-3 py-2 text-[10px] text-(--yellow) border-b border-border">
+        <p className="px-3 py-2 text-[0.6875rem] text-(--yellow) border-b border-border">
           {plannerNotice}
         </p>
       )}
@@ -231,7 +238,7 @@ export function ComposerPanel({
             <div key={msg.id} className={cn("editor-message", `editor-message-${msg.role}`)}>
               <p className="text-xs leading-relaxed">{msg.content}</p>
               {msg.tool && (
-                <span className="font-mono text-[10px] text-muted-foreground">{msg.tool}</span>
+                <span className="font-mono text-[0.6875rem] text-muted-foreground">{msg.tool}</span>
               )}
             </div>
           ))}
@@ -251,7 +258,7 @@ export function ComposerPanel({
             type="button"
             variant="outline"
             size="xs"
-            className="h-auto rounded-md px-2 py-1 text-[10px] font-normal text-muted-foreground"
+            className="h-auto rounded-md px-2 py-1 text-[0.6875rem] font-normal text-muted-foreground"
             disabled={isPending}
             onClick={() => {
               setPrompt(s);
@@ -265,9 +272,10 @@ export function ComposerPanel({
 
       {preview && (
         <div className="editor-preview-controls">
-          <p className="mb-2 text-[10px] uppercase tracking-wider text-muted-foreground">
-            Preview takes
-          </p>
+          <div className="editor-preview-header">
+            <span>Preview</span>
+            <strong>{activeTake?.name ?? "Take"}</strong>
+          </div>
           <div className="mb-3 flex gap-1">
             {preview.takes.map((take, index) => (
               <Button

@@ -1,44 +1,69 @@
 "use client";
 
 import { ArrowDownUp, ArrowLeftRight } from "lucide-react";
-import { Separator } from "@/components/ui/separator";
+import { Slider } from "@/components/ui/slider";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
-import { ZoomGroup } from "./ZoomGroup";
+import {
+  MAX_PIXELS_PER_BEAT,
+  MAX_TRACK_ROW_HEIGHT,
+  MIN_PIXELS_PER_BEAT,
+  MIN_TRACK_ROW_HEIGHT,
+} from "@/lib/editor/zoom";
 
 const GESTURE_HELP =
   "Shift+wheel scrolls horizontally · Cmd/Ctrl+wheel zooms time · Option/Alt+wheel zooms track height";
 
 export function ZoomControls() {
   const {
+    pixelsPerBeat,
+    trackRowHeight,
     horizontalZoomPercent,
     verticalZoomPercent,
-    zoomHorizontal,
-    zoomVertical,
+    setPixelsPerBeat,
+    setTrackRowHeight,
     resetHorizontalZoom,
     resetVerticalZoom,
   } = useArrangementZoom();
 
   return (
     <>
-      <Separator orientation="vertical" className="mx-1 h-5" />
-      <ZoomGroup
-        label="Time"
-        icon={<ArrowLeftRight size={12} />}
-        percent={horizontalZoomPercent}
-        onZoomIn={() => zoomHorizontal("in")}
-        onZoomOut={() => zoomHorizontal("out")}
-        onReset={resetHorizontalZoom}
-        tooltip={`Time zoom · ${GESTURE_HELP}`}
-      />
-      <ZoomGroup
-        label="Track height"
-        icon={<ArrowDownUp size={12} />}
-        percent={verticalZoomPercent}
-        onZoomIn={() => zoomVertical("in")}
-        onZoomOut={() => zoomVertical("out")}
-        onReset={resetVerticalZoom}
-        tooltip={`Track height zoom · ${GESTURE_HELP}`}
-      />
+      <div className="editor-zoom-capsule" aria-label="Zoom controls">
+        <label
+          className="editor-zoom-slider-row"
+          title={`Track height zoom · ${GESTURE_HELP} · Double-click to reset`}
+          onDoubleClick={resetVerticalZoom}
+        >
+          <ArrowDownUp size={14} aria-hidden />
+          <Slider
+            className="editor-zoom-slider"
+            min={MIN_TRACK_ROW_HEIGHT}
+            max={MAX_TRACK_ROW_HEIGHT}
+            step={1}
+            value={[trackRowHeight]}
+            onValueChange={([value]) => setTrackRowHeight(value)}
+            aria-label="Track height zoom"
+            aria-valuetext={`${verticalZoomPercent}%`}
+          />
+        </label>
+        <span className="editor-zoom-divider" aria-hidden />
+        <label
+          className="editor-zoom-slider-row"
+          title={`Time zoom · ${GESTURE_HELP} · Double-click to reset`}
+          onDoubleClick={resetHorizontalZoom}
+        >
+          <ArrowLeftRight size={14} aria-hidden />
+          <Slider
+            className="editor-zoom-slider"
+            min={MIN_PIXELS_PER_BEAT}
+            max={MAX_PIXELS_PER_BEAT}
+            step={1}
+            value={[pixelsPerBeat]}
+            onValueChange={([value]) => setPixelsPerBeat(value)}
+            aria-label="Time zoom"
+            aria-valuetext={`${horizontalZoomPercent}%`}
+          />
+        </label>
+      </div>
     </>
   );
 }

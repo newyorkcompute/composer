@@ -275,6 +275,7 @@ const ClipBlock = memo(function ClipBlock({
   track,
   colorIndex,
   isSelected,
+  isDragging,
   isPreview,
   isLocked,
   trackRowHeight,
@@ -297,6 +298,7 @@ const ClipBlock = memo(function ClipBlock({
   track: Track;
   colorIndex: number;
   isSelected: boolean;
+  isDragging: boolean;
   isPreview: boolean;
   isLocked: boolean;
   trackRowHeight: number;
@@ -385,7 +387,7 @@ const ClipBlock = memo(function ClipBlock({
     <div
       role={accessibility.role}
       tabIndex={accessibility.tabIndex}
-      className={`editor-clip ${isSelected ? "is-selected" : ""} ${isPreview ? "is-preview" : ""} ${isLocked ? "is-locked" : ""}`}
+      className={`editor-clip ${isSelected ? "is-selected" : ""} ${isDragging ? "is-dragging" : ""} ${isPreview ? "is-preview" : ""} ${isLocked ? "is-locked" : ""}`}
       data-clip-id={clip.id}
       data-track-id={track.id}
       data-clip-kind={track.kind}
@@ -1453,6 +1455,12 @@ export function ClipLane({
       }}
       data-marquee-active={marqueeRect ? "true" : "false"}
     >
+      {project.tracks.length === 0 && (
+        <div className="editor-arrangement-empty" role="status">
+          <strong>Start with a track</strong>
+          <span>Add a MIDI track, import MIDI, or drop an audio file into the arrangement.</span>
+        </div>
+      )}
       {viewport.topSpacerHeight > 0 && (
         <div
           key="track-spacer-top"
@@ -1519,6 +1527,7 @@ export function ClipLane({
                     track={track}
                     colorIndex={trackIndex}
                     isSelected={isSelected}
+                    isDragging={movePreviewByClipId?.has(clip.id) ?? false}
                     isPreview={isPreview}
                     isLocked={clip.locked}
                     trackRowHeight={trackRowHeight}
@@ -1602,6 +1611,8 @@ export function ClipLane({
         <div
           className="editor-section-menu editor-lane-menu"
           style={{ left: laneMenu.x, top: laneMenu.y }}
+          role="menu"
+          aria-label="Lane actions"
           onPointerDown={(event) => event.stopPropagation()}
           onContextMenu={(event) => event.preventDefault()}
         >
@@ -1616,6 +1627,7 @@ export function ClipLane({
                   <>
                     <button
                       type="button"
+                      role="menuitem"
                       onClick={() => {
                         commands.createEmptyMidiRegion(laneMenu.trackId, laneMenu.beat);
                         setLaneMenu(null);
@@ -1628,6 +1640,7 @@ export function ClipLane({
                 )}
                 <button
                   type="button"
+                  role="menuitem"
                   disabled={!canPasteHere}
                   onClick={() => {
                     if (commands.pasteAt(laneMenu.beat, laneMenu.trackIndex)) {
@@ -1641,6 +1654,7 @@ export function ClipLane({
                 <div className="editor-menu-separator" role="separator" />
                 <button
                   type="button"
+                  role="menuitem"
                   onClick={() => {
                     selectAllClipsOnTrack(laneMenu.trackId);
                     setLaneMenu(null);

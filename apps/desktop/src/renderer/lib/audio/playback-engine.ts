@@ -107,6 +107,26 @@ type PlaybackTrackChannel = {
   volume: Tone.Volume;
 };
 
+function trackAudibilityById(project: Project | null): Map<string, boolean> {
+  const audibility = new Map<string, boolean>();
+  if (!project) return audibility;
+  for (const track of project.tracks) {
+    audibility.set(track.id, isTrackAudible(track, project.tracks));
+  }
+  return audibility;
+}
+
+function trackAudibilityChanged(
+  before: Map<string, boolean>,
+  after: Map<string, boolean>,
+): boolean {
+  if (before.size !== after.size) return true;
+  for (const [trackId, wasAudible] of before) {
+    if (after.get(trackId) !== wasAudible) return true;
+  }
+  return false;
+}
+
 export function midiNotesForPlayback(
   clip: MidiClip,
   scheduleFromBeat?: number,
@@ -508,11 +528,14 @@ class PlaybackEngine {
   }
 
   loadProject(project: Project): void {
+    const previousAudibility = trackAudibilityById(this.project);
     this.project = project;
     Tone.getTransport().bpm.value = project.tempo;
     this.getMasterChannel().volume.value = Tone.gainToDb(project.masterVolume);
     this.endBeat = barsToBeats(project.lengthBars, project.timeSignature);
     const cycleChanged = this.applyNormalizedCycleConfig(this.cycleEnabled, this.cycleRange);
+    const nextAudibility = trackAudibilityById(project);
+    const audibilityChanged = trackAudibilityChanged(previousAudibility, nextAudibility);
 
     this.resources.beginSession();
     this.resources.pruneToActiveClips(activeAudioClipPaths(project.tracks));
@@ -537,10 +560,12 @@ class PlaybackEngine {
 
       const channel = this.getChannel(track);
       channel.panner.pan.value = track.pan;
-      channel.volume.volume.value = Tone.gainToDb(track.volume);
+      channel.volume.volume.value = nextAudibility.get(track.id)
+        ? Tone.gainToDb(track.volume)
+        : -Infinity;
     }
 
-    if (cycleChanged && this.state === "playing") {
+    if ((cycleChanged || audibilityChanged) && this.state === "playing") {
       void this.rescheduleFromCurrentBeat();
     }
   }

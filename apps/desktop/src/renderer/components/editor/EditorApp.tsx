@@ -20,7 +20,6 @@ import { ComposerPanel } from "./ComposerPanel";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { ZoomControls } from "./ZoomControls";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import {
   Tooltip,
   TooltipContent,
@@ -157,7 +156,6 @@ function ArrangementEditControls({
 
   return (
     <>
-      <Separator orientation="vertical" className="mx-1 h-5" />
       <div className="flex items-center gap-0.5" role="group" aria-label="Snap grid">
         {SNAP_OPTIONS.map((option) => (
           <Tooltip key={option.mode}>
@@ -166,7 +164,7 @@ function ArrangementEditControls({
                 type="button"
                 variant={snapMode === option.mode ? "secondary" : "ghost"}
                 size="sm"
-                className="h-7 px-2 text-[10px]"
+                className="h-7 px-2 text-[0.6875rem]"
                 aria-pressed={snapMode === option.mode}
                 onClick={() => setSnapMode(option.mode)}
               >
@@ -179,7 +177,6 @@ function ArrangementEditControls({
           </Tooltip>
         ))}
       </div>
-      <Separator orientation="vertical" className="mx-1 h-5" />
       <div className="flex items-center gap-0.5" role="group" aria-label="Clip editing">
         <Tooltip>
           <TooltipTrigger asChild>
@@ -1123,50 +1120,56 @@ function EditorAppInner() {
           onPointerDownCapture={handleArrangementPanePointerDownCapture}
         >
           <div className="editor-toolbar-secondary">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button type="button" variant="ghost" size="sm" onClick={handleAddMidiTrack}>
-                  <Plus size={14} />
-                  MIDI track
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Add MIDI track</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void handleMidiImport()}
-                >
-                  <Upload size={14} />
-                  Import MIDI
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Import MIDI file</TooltipContent>
-            </Tooltip>
-            {importError && (
-              <span className="text-[10px] text-destructive" role="alert">
-                {importError}
-              </span>
-            )}
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => void handleAudioImport()}
-                >
-                  <FileAudio size={14} />
-                  Add audio
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Import audio file</TooltipContent>
-            </Tooltip>
-            <ArrangementEditControls commands={clipCommands} />
-            <ZoomControls />
+            <div className="editor-toolbar-group editor-toolbar-group-tracks" aria-label="Track creation">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button type="button" variant="ghost" size="sm" onClick={handleAddMidiTrack}>
+                    <Plus size={14} />
+                    MIDI track
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Add MIDI track</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void handleMidiImport()}
+                  >
+                    <Upload size={14} />
+                    Import MIDI
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Import MIDI file</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => void handleAudioImport()}
+                  >
+                    <FileAudio size={14} />
+                    Add audio
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Import audio file</TooltipContent>
+              </Tooltip>
+              {importError && (
+                <span className="editor-toolbar-status is-error" role="alert">
+                  {importError}
+                </span>
+              )}
+            </div>
+            <div className="editor-toolbar-group editor-toolbar-group-edit" aria-label="Edit controls">
+              <ArrangementEditControls commands={clipCommands} />
+            </div>
+            <div className="editor-toolbar-group editor-toolbar-group-zoom" aria-label="Zoom controls">
+              <ZoomControls />
+            </div>
           </div>
 
           <div className="editor-arrangement-content">

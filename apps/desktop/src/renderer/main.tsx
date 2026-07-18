@@ -19,7 +19,7 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <TooltipProvider delayDuration={300}>
+    <TooltipProvider delayDuration={300} skipDelayDuration={0}>
       <ProjectStoreProvider>
         <EditorApp />
       </ProjectStoreProvider>

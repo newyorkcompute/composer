@@ -1416,11 +1416,15 @@ export function PianoRoll({
               {collapsed ? "Expand piano roll" : "Collapse piano roll"}
             </TooltipContent>
           </Tooltip>
+          <span className="editor-detail-mode">
+            <span>Detail</span>
+            <strong>Piano Roll</strong>
+          </span>
           <span className="truncate text-xs font-medium">
-            {selectedClip ? selectedClip.name : "Piano roll"}
+            {selectedClip ? selectedClip.name : "No MIDI clip selected"}
           </span>
           {selectedClip && (
-            <span className="shrink-0 text-[10px] text-muted-foreground">
+            <span className="editor-detail-meta">
               {selectedClip.notes.length} notes
               {!collapsed && isPreviewClip ? " · preview (read-only)" : ""}
               {!collapsed && !isPreviewClip && isLockedClip ? " · locked (read-only)" : ""}
@@ -1457,7 +1461,7 @@ export function PianoRoll({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="h-6 px-2 text-[10px] text-muted-foreground"
+                      className="h-6 px-2 text-[0.6875rem] text-muted-foreground"
                       onClick={handleQuantizeSelectedNotes}
                       disabled={!canQuantizeSelectedNotes}
                       aria-label={`Quantize ${editableSelectedCount} selected note${editableSelectedCount === 1 ? "" : "s"} to ${snapLabel}`}
@@ -1509,7 +1513,7 @@ export function PianoRoll({
               onReset={resetVerticalZoom}
               tooltip={`Pitch height zoom · ${PIANO_GESTURE_HELP}`}
             />
-            <span className="font-mono text-[10px] tabular-nums text-muted-foreground">
+            <span className="editor-detail-meta font-mono tabular-nums">
               {pitchRangeLabel()} · Snap {snapLabel}
             </span>
           </div>
@@ -1517,13 +1521,13 @@ export function PianoRoll({
       </div>
 
       {!collapsed && isPreviewClip && (
-        <p className="px-2 pb-1 text-[10px] text-(--yellow)">
+        <p className="editor-detail-notice is-warning">
           Apply or reject the preview to edit notes in this clip.
         </p>
       )}
 
       {!collapsed && !isPreviewClip && isLockedClip && (
-        <p className="px-2 pb-1 text-[10px] text-muted-foreground">
+        <p className="editor-detail-notice">
           This clip is locked. Notes are read-only, but you can still view and select them.
         </p>
       )}

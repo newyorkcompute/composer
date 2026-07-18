@@ -39,6 +39,7 @@ import {
 import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { exportProjectMidi } from "@/lib/midi/io";
+import { scaleLabel } from "@/lib/music/scale-labels";
 import { barsToBeats } from "@/lib/project";
 import { assertExportStemBatch, assertExportWavSize } from "../../../shared/import-limits";
 
@@ -49,12 +50,20 @@ interface TransportBarProps {
 
 function TransportBeatReadout({
   tempo,
+  projectKey,
+  scaleLabelText,
   timeSignature,
+  settingsOpen,
   onTempoClick,
+  onSettingsOpenChange,
 }: {
   tempo: number;
+  projectKey: string;
+  scaleLabelText: string;
   timeSignature: { beatsPerBar: number; beatUnit: number };
+  settingsOpen: boolean;
   onTempoClick: () => void;
+  onSettingsOpenChange: (open: boolean) => void;
 }) {
   const barRef = useRef<HTMLSpanElement>(null);
   const beatRef = useRef<HTMLSpanElement>(null);
@@ -95,6 +104,22 @@ function TransportBeatReadout({
         >
           {tempo} BPM
         </button>
+        <span className="editor-transport-readout-sep" aria-hidden>
+          ·
+        </span>
+        <ProjectSettingsPopover
+          open={settingsOpen}
+          onOpenChange={onSettingsOpenChange}
+          trigger={
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-foreground transition-colors"
+              aria-label={`Key ${projectKey} ${scaleLabelText}. Open project settings`}
+            >
+              {projectKey} {scaleLabelText}
+            </button>
+          }
+        />
       </span>
     </div>
   );
@@ -275,7 +300,10 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
   return (
     <header className="editor-transport" role="toolbar" aria-label="Transport controls">
       <div className="editor-transport-start">
-        <div className="flex shrink-0 items-center gap-1 rounded-md bg-secondary p-1">
+        <div className="editor-transport-brand" aria-label="Composer">
+          <ComposerLogo size={18} className="shrink-0" />
+        </div>
+        <div className="editor-transport-playback-cluster">
           <Tooltip>
             <TooltipTrigger asChild>
               <Button
@@ -349,15 +377,17 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
         </div>
         <TransportBeatReadout
           tempo={project.tempo}
+          projectKey={project.key}
+          scaleLabelText={scaleLabel(project.scale)}
           timeSignature={project.timeSignature}
+          settingsOpen={settingsOpen}
           onTempoClick={() => setSettingsOpen(true)}
+          onSettingsOpenChange={setSettingsOpen}
         />
       </div>
 
       <div className="editor-transport-center">
-        <ComposerLogo size={18} className="shrink-0 text-muted-foreground" />
         <h1 className="truncate text-sm font-semibold tracking-tight">{project.name}</h1>
-        <ProjectSettingsPopover open={settingsOpen} onOpenChange={setSettingsOpen} />
       </div>
 
       <div className="editor-transport-end">
@@ -379,7 +409,7 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
         ) : (
           <>
             <div className="editor-master-volume-control min-w-0">
-              <span className="shrink-0 text-[10px] uppercase tracking-wider text-muted-foreground">
+              <span className="editor-ui-caption shrink-0 uppercase text-muted-foreground">
                 Master
               </span>
               <Slider

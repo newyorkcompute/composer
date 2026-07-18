@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AudioWaveform, Music2 } from "lucide-react";
+import { SelectField } from "@/components/ui/select-field";
 import { Slider } from "@/components/ui/slider";
 import {
   Tooltip,
@@ -249,7 +250,7 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
             {track.kind === "audio" ? (
               <span className="editor-track-kind-label">Audio</span>
             ) : (
-              <select
+              <SelectField
                 className="editor-track-instrument-select"
                 value={track.instrumentId}
                 onChange={(event) => {
@@ -274,7 +275,7 @@ function TrackRow({ track, index }: { track: Track; index: number }) {
                     )}
                   </optgroup>
                 ))}
-              </select>
+              </SelectField>
             )}
           </div>
         )}

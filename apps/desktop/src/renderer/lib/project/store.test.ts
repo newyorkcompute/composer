@@ -165,7 +165,7 @@ describe("projectReducer", () => {
     expect(state.committed.tracks[0].volume).toBe(0.25);
   });
 
-  it("keeps playback fingerprint stable for live mix changes", () => {
+  it("keeps playback fingerprint stable for live mix and audibility changes", () => {
     let state = createInitialStore();
     const before = projectPlaybackFingerprint(state);
 
@@ -191,7 +191,12 @@ describe("projectReducer", () => {
       trackId: "trk-drums",
       mute: true,
     });
-    expect(projectPlaybackFingerprint(state)).not.toBe(before);
+    state = projectReducer(state, {
+      type: "SET_TRACK_SOLO",
+      trackId: "trk-bass",
+      solo: true,
+    });
+    expect(projectPlaybackFingerprint(state)).toBe(before);
   });
 
   it("switches active preview take", () => {

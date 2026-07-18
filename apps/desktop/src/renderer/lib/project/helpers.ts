@@ -374,9 +374,10 @@ export function projectPlaybackFingerprint(store: ProjectStore): string {
   const take = getActiveTakeFromStore(store);
   return JSON.stringify({
     id: store.committed.id,
-    // Live mix fields are omitted so balancing changes do not stop playback.
-    // Mute/solo stay in the fingerprint because they change scheduled content.
-    tracks: store.committed.tracks.map(({ volume: _volume, pan: _pan, ...track }) => track),
+    // Live mix fields are omitted so balancing and M/S changes do not stop playback.
+    tracks: store.committed.tracks.map(
+      ({ volume: _volume, pan: _pan, mute: _mute, solo: _solo, ...track }) => track,
+    ),
     previewTakeId: take?.id ?? null,
     previewPatches: take?.patches ?? null,
   });
