@@ -1,0 +1,129 @@
+import { describe, expect, it } from "vitest";
+import {
+  createEmptyAudioTrack,
+  DEMO_PROJECT,
+  type Project,
+} from "@/lib/project";
+import {
+  buildAudioGenerationResult,
+  resolveAudioGenerationBarRange,
+} from "./audio-generation-preview";
+
+function projectWithAudioTrack(): {
+  project: Project;
+  trackId: string;
+} {
+  const track = createEmptyAudioTrack("Atmosphere");
+  return {
+    trackId: track.id,
+    project: {
+      ...DEMO_PROJECT,
+      tempo: 120,
+      tracks: [...DEMO_PROJECT.tracks, track],
+    },
+  };
+}
+
+describe("buildAudioGenerationResult", () => {
+  it("targets the requested audio track and stores safe provenance metadata", () => {
+    const { project, trackId } = projectWithAudioTrack();
+    const result = buildAudioGenerationResult({
+      project,
+      target: {
+        trackId,
+        barRange: { startBar: 4, endBar: 8 },
+      },
+      imported: {
+        name: "eleven-music.mp3",
+        assetPath: "assets/eleven-music.mp3",
+        url: "composer-asset://project/assets/eleven-music.mp3",
+      },
+      durationBeats: 16,
+      prompt: "  Dark atmospheric pad  ",
+      timing: {
+        musicLengthMs: 8_000,
+        requestedLengthMs: 8_000,
+        startBeat: 16,
+        barCount: 4,
+        wasClamped: false,
+      },
+      generatedAt: "2026-07-18T22:00:00.000Z",
+    });
+
+    expect(result.clip).toMatchObject({
+      trackId,
+      name: "Dark atmospheric pad",
+      startBeat: 16,
+      durationBeats: 16,
+      assetPath: "assets/eleven-music.mp3",
+      generationMetadata: {
+        provider: "elevenlabs",
+        modelId: "music_v2",
+        prompt: "Dark atmospheric pad",
+        generatedAt: "2026-07-18T22:00:00.000Z",
+        musicLengthMs: 8_000,
+        barRange: { startBar: 4, endBar: 8 },
+        outputFormat: "mp3_48000_192",
+      },
+    });
+    expect(result.patches).toEqual([
+      {
+        type: "addAudioClip",
+        trackId,
+        clip: result.clip,
+      },
+    ]);
+    expect(result.clip.generationMetadata).not.toHaveProperty("enrichedPrompt");
+    expect(result.clip.generationMetadata).not.toHaveProperty("apiKey");
+  });
+
+  it("rejects a target that is not an audio track", () => {
+    expect(() =>
+      buildAudioGenerationResult({
+        project: DEMO_PROJECT,
+        target: {
+          trackId: DEMO_PROJECT.tracks[0].id,
+          barRange: { startBar: 0, endBar: 4 },
+        },
+        imported: {
+          name: "music.mp3",
+          assetPath: "assets/music.mp3",
+          url: "composer-asset://project/assets/music.mp3",
+        },
+        durationBeats: 16,
+        prompt: "Ambient pad",
+        timing: {
+          musicLengthMs: 8_000,
+          requestedLengthMs: 8_000,
+          startBeat: 0,
+          barCount: 4,
+          wasClamped: false,
+        },
+      }),
+    ).toThrow(/target audio track/i);
+  });
+});
+
+describe("resolveAudioGenerationBarRange", () => {
+  it("keeps an existing selection when the click lands inside it", () => {
+    expect(
+      resolveAudioGenerationBarRange({
+        clickedBeat: 20,
+        beatsPerBar: 4,
+        projectLengthBars: 32,
+        selectedRange: { startBar: 4, endBar: 8 },
+      }),
+    ).toEqual({ startBar: 4, endBar: 8 });
+  });
+
+  it("creates a four-bar range and clamps it at the project end", () => {
+    expect(
+      resolveAudioGenerationBarRange({
+        clickedBeat: 29,
+        beatsPerBar: 4,
+        projectLengthBars: 8,
+        selectedRange: null,
+      }),
+    ).toEqual({ startBar: 7, endBar: 8 });
+  });
+});

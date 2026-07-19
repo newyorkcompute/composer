@@ -20,10 +20,7 @@ import {
   type CycleBeatRange,
   type CycleRangeContext,
 } from "@/lib/editor/cycle-range-edit";
-import {
-  nextCycleRangeFromSelectionBarRange,
-  selectionBarRangesEqual,
-} from "@/lib/editor/scope-range-sync";
+import { selectionBarRangesEqual } from "@/lib/editor/scope-range-sync";
 import { useProjectStore } from "./useProjectStore";
 
 export type { SnapMode } from "@/lib/editor/clip-edit";
@@ -184,30 +181,16 @@ export function useSetSelectionBarRange(): ScopeRangeSyncContextValue["setSelect
 
 function useScopeRangeSyncValue(): ScopeRangeSyncContextValue {
   const { project, dispatch } = useProjectStore();
-  const { cycleEnabled, cycleRange, setCycleRange } = useArrangementSession();
+  const { cycleRange } = useArrangementSession();
   const projectRef = useRef(project);
   projectRef.current = project;
   const projectIdRef = useRef(project.id);
-  const cycleEnabledRef = useRef(cycleEnabled);
-  cycleEnabledRef.current = cycleEnabled;
   const beatsPerBar = project.timeSignature.beatsPerBar;
 
   const setSelectionBarRange = useCallback(
     (barRange: BarRange | null, selectionOverrides?: Partial<Selection>) => {
       const current = projectRef.current;
-      const currentBeatsPerBar = current.timeSignature.beatsPerBar;
       const selection = { ...current.selection, ...selectionOverrides, barRange };
-
-      setCycleRange((currentCycle) => {
-        const next = nextCycleRangeFromSelectionBarRange(
-          barRange,
-          currentCycle,
-          currentBeatsPerBar,
-          cycleEnabledRef.current,
-        );
-        if (next === undefined) return currentCycle;
-        return next;
-      });
 
       if (selectionBarRangesEqual(current.selection.barRange, barRange)) {
         const hasOverrides =
@@ -220,7 +203,7 @@ function useScopeRangeSyncValue(): ScopeRangeSyncContextValue {
         selection,
       });
     },
-    [dispatch, setCycleRange],
+    [dispatch],
   );
 
   useEffect(() => {
@@ -244,21 +227,6 @@ function useScopeRangeSyncValue(): ScopeRangeSyncContextValue {
       selection: { ...current.selection, barRange: nextBarRange },
     });
   }, [beatsPerBar, cycleRange, dispatch, project.id]);
-
-  useEffect(() => {
-    const barRange = project.selection.barRange;
-
-    setCycleRange((current) => {
-      const next = nextCycleRangeFromSelectionBarRange(
-        barRange,
-        current,
-        beatsPerBar,
-        cycleEnabledRef.current,
-      );
-      if (next === undefined) return current;
-      return next;
-    });
-  }, [project.selection.barRange, beatsPerBar, setCycleRange]);
 
   return { setSelectionBarRange };
 }

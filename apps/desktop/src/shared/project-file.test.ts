@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
-import type { Project } from "@/lib/project/types";
+import type { ElevenLabsAudioGenerationMetadata, Project } from "@/lib/project/types";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import {
   createProjectFileDocument,
@@ -62,6 +62,45 @@ function expectMigratedAudioClipDefaults(
   expect(clip.fadeInOffsetBeats).toBe(0);
   expect(clip.fadeOutOffsetBeats).toBe(0);
   expect(clip.fadeOutAnchorBeats).toBe(0);
+}
+
+const VALID_ELEVENLABS_GENERATION_METADATA: ElevenLabsAudioGenerationMetadata = {
+  provider: "elevenlabs",
+  modelId: "music_v2",
+  prompt: "Warm analog pad swell",
+  generatedAt: "2026-07-18T18:30:00.000Z",
+  musicLengthMs: 12_000,
+  barRange: { startBar: 0, endBar: 4 },
+  outputFormat: "mp3_48000_192",
+};
+
+function demoWithElevenLabsAudioClip(
+  generationMetadata: ElevenLabsAudioGenerationMetadata = VALID_ELEVENLABS_GENERATION_METADATA,
+): Project {
+  return {
+    ...DEMO_WITH_AUDIO,
+    tracks: [
+      {
+        ...(DEMO_WITH_AUDIO.tracks.find((track) => track.kind === "audio") as Extract<
+          (typeof DEMO_WITH_AUDIO.tracks)[number],
+          { kind: "audio" }
+        >),
+        clips: [
+          {
+            id: "clip-vox-hook",
+            trackId: "trk-vox",
+            name: "Hook Vocal",
+            startBeat: 32,
+            durationBeats: 16,
+            assetPath: "assets/vocals/hook.wav",
+            locked: false,
+            ...DEFAULT_AUDIO_CLIP_FIELDS,
+            generationMetadata,
+          },
+        ],
+      },
+    ],
+  };
 }
 
 describe("project file document schema", () => {
@@ -536,6 +575,165 @@ describe("project file document schema", () => {
       expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
       expect(parsed.data.project.masterVolume).toBe(1);
       expect(parsed.data.project.tracks.every((track) => track.pan === 0)).toBe(true);
+    }
+  });
+
+  it("migrates v6 project documents unchanged to v7", () => {
+    const v6Project = {
+      ...DEMO_WITH_AUDIO,
+      masterVolume: 0.85,
+    };
+
+    const parsed = safeParseProjectFile({
+      formatVersion: 6,
+      project: v6Project,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      expect(parsed.data.project).toEqual(v6Project);
+      const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
+      expect(audioTrack?.kind).toBe("audio");
+      if (audioTrack?.kind === "audio") {
+        expect(audioTrack.clips[0].generationMetadata).toBeUndefined();
+      }
+    }
+  });
+
+  it("round-trips v7 audio clip generation metadata through save and load", () => {
+    const project = demoWithElevenLabsAudioClip();
+    const document = createProjectFileDocument(project);
+    const parsed = safeParseProjectFile(document);
+
+    expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
+      expect(audioTrack?.kind).toBe("audio");
+      if (audioTrack?.kind === "audio") {
+        expect(audioTrack.clips[0].generationMetadata).toEqual(
+          VALID_ELEVENLABS_GENERATION_METADATA,
+        );
+      }
+      expect(parsed.data.project).toEqual(document.project);
+    }
+  });
+
+  it("rejects malformed ElevenLabs generation metadata", () => {
+    const invalidMetadataDocuments = [
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: demoWithElevenLabsAudioClip({
+          ...VALID_ELEVENLABS_GENERATION_METADATA,
+          provider: "openai" as "elevenlabs",
+        }),
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: demoWithElevenLabsAudioClip({
+          ...VALID_ELEVENLABS_GENERATION_METADATA,
+          modelId: "music_v1" as "music_v2",
+        }),
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: demoWithElevenLabsAudioClip({
+          ...VALID_ELEVENLABS_GENERATION_METADATA,
+          prompt: "",
+        }),
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: demoWithElevenLabsAudioClip({
+          ...VALID_ELEVENLABS_GENERATION_METADATA,
+          generatedAt: "not-an-iso-timestamp",
+        }),
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: demoWithElevenLabsAudioClip({
+          ...VALID_ELEVENLABS_GENERATION_METADATA,
+          musicLengthMs: 2_999,
+        }),
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: demoWithElevenLabsAudioClip({
+          ...VALID_ELEVENLABS_GENERATION_METADATA,
+          musicLengthMs: 600_001,
+        }),
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: demoWithElevenLabsAudioClip({
+          ...VALID_ELEVENLABS_GENERATION_METADATA,
+          barRange: { startBar: 4, endBar: 4 },
+        }),
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: demoWithElevenLabsAudioClip({
+          ...VALID_ELEVENLABS_GENERATION_METADATA,
+          outputFormat: "mp3_44100_128" as "mp3_48000_192",
+        }),
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: {
+          ...demoWithElevenLabsAudioClip(),
+          tracks: [
+            {
+              ...(demoWithElevenLabsAudioClip().tracks[0] as Extract<
+                (typeof DEMO_WITH_AUDIO.tracks)[number],
+                { kind: "audio" }
+              >),
+              clips: [
+                {
+                  ...(demoWithElevenLabsAudioClip().tracks[0] as Extract<
+                    (typeof DEMO_WITH_AUDIO.tracks)[number],
+                    { kind: "audio" }
+                  >).clips[0],
+                  generationMetadata: {
+                    ...VALID_ELEVENLABS_GENERATION_METADATA,
+                    apiKey: "secret-key",
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: {
+          ...demoWithElevenLabsAudioClip(),
+          tracks: [
+            {
+              ...(demoWithElevenLabsAudioClip().tracks[0] as Extract<
+                (typeof DEMO_WITH_AUDIO.tracks)[number],
+                { kind: "audio" }
+              >),
+              clips: [
+                {
+                  ...(demoWithElevenLabsAudioClip().tracks[0] as Extract<
+                    (typeof DEMO_WITH_AUDIO.tracks)[number],
+                    { kind: "audio" }
+                  >).clips[0],
+                  generationMetadata: {
+                    ...VALID_ELEVENLABS_GENERATION_METADATA,
+                    enrichedPrompt: "internal prompt must not be stored",
+                  },
+                },
+              ],
+            },
+          ],
+        },
+      },
+    ];
+
+    for (const document of invalidMetadataDocuments) {
+      expect(safeParseProjectFile(document).success).toBe(false);
     }
   });
 

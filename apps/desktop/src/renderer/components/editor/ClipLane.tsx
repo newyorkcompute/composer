@@ -73,6 +73,10 @@ import { isMidiClipLooping, isPreviewOnlyClip, normalizeMidiClipLoop } from "@/l
 import type { AudioClip, ClipId, MidiClip, Selection, Track, TrackId } from "@/lib/project";
 import { filterClipsInViewport } from "@/lib/editor/viewport-window";
 import { resolveArrangementClipBackgroundColor } from "@/lib/editor/arrangement-clip-color";
+import {
+  resolveAudioGenerationBarRange,
+  type AudioGenerationTarget,
+} from "@/lib/music/audio-generation-preview";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 
 type ClipDragMode =
@@ -425,6 +429,7 @@ const ClipBlock = memo(function ClipBlock({
       data-selected={isSelected ? "true" : "false"}
       data-preview={isPreview ? "true" : "false"}
       data-locked={isLocked ? "true" : "false"}
+      data-ai-generated={audioClip?.generationMetadata ? "true" : "false"}
       style={{
         left: `calc(${left}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
         width: `max(calc(${width}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1)), 24px)`,
@@ -475,7 +480,12 @@ const ClipBlock = memo(function ClipBlock({
           aria-hidden
         />
       ))}
-      <span className="editor-clip-label">{clip.name}</span>
+      <span className="editor-clip-label">
+        {audioClip?.generationMetadata && (
+          <span className="editor-clip-ai-badge">AI</span>
+        )}
+        <span className="editor-clip-label-text">{clip.name}</span>
+      </span>
       {showAudioControls && (
         <>
           <span
@@ -569,9 +579,11 @@ const ClipBlock = memo(function ClipBlock({
 export function ClipLane({
   commands,
   onClipOpen,
+  onGenerateAudioHere,
 }: {
   commands: ArrangementClipCommands;
   onClipOpen?: () => void;
+  onGenerateAudioHere?: (target: AudioGenerationTarget) => void;
 }) {
   const { project, store, dispatch } = useProjectStore();
   const { snapMode } = useArrangementSession();
@@ -1646,6 +1658,35 @@ export function ClipLane({
                       }}
                     >
                       <span>Create MIDI Region</span>
+                    </button>
+                    <div className="editor-menu-separator" role="separator" />
+                  </>
+                )}
+                {track.kind === "audio" && onGenerateAudioHere && (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        const barRange = resolveAudioGenerationBarRange({
+                          clickedBeat: laneMenu.beat,
+                          beatsPerBar,
+                          projectLengthBars: project.lengthBars,
+                          selectedRange: project.selection.barRange,
+                        });
+                        setSelectionBarRange(barRange, {
+                          trackIds: [laneMenu.trackId],
+                          clipIds: [],
+                          noteIds: [],
+                        });
+                        onGenerateAudioHere({
+                          trackId: laneMenu.trackId,
+                          barRange,
+                        });
+                        setLaneMenu(null);
+                      }}
+                    >
+                      <span>Generate audio here…</span>
                     </button>
                     <div className="editor-menu-separator" role="separator" />
                   </>

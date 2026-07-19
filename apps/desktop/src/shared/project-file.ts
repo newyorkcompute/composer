@@ -6,7 +6,8 @@ import {
   INSTRUMENT_IDS,
 } from "./instruments";
 
-export const PROJECT_FILE_FORMAT_VERSION = 6 as const;
+export const PROJECT_FILE_FORMAT_VERSION = 7 as const;
+const LEGACY_PROJECT_FILE_FORMAT_VERSION_V6 = 6 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V5 = 5 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V4 = 4 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V3 = 3 as const;
@@ -136,7 +137,7 @@ const legacyV4AudioClipSchema = v3AudioClipSchema.safeExtend({
   fadeOutAnchorBeats: beatSchema.optional(),
 });
 
-export const audioClipSchema = legacyV4AudioClipSchema.safeExtend({
+const v6AudioClipSchema = legacyV4AudioClipSchema.safeExtend({
   sourceOffsetBeats: beatSchema,
   gain: z.number().finite().min(0).max(2),
   fadeInBeats: beatSchema,
@@ -144,6 +145,22 @@ export const audioClipSchema = legacyV4AudioClipSchema.safeExtend({
   fadeInOffsetBeats: beatSchema,
   fadeOutOffsetBeats: beatSchema,
   fadeOutAnchorBeats: beatSchema,
+});
+
+export const elevenLabsAudioGenerationMetadataSchema = z
+  .object({
+    provider: z.literal("elevenlabs"),
+    modelId: z.literal("music_v2"),
+    prompt: z.string().trim().min(1).max(1_600),
+    generatedAt: z.string().datetime(),
+    musicLengthMs: z.number().int().min(3_000).max(600_000),
+    barRange: barRangeSchema,
+    outputFormat: z.literal("mp3_48000_192"),
+  })
+  .strict();
+
+export const audioClipSchema = v6AudioClipSchema.safeExtend({
+  generationMetadata: elevenLabsAudioGenerationMetadataSchema.optional(),
 });
 
 const legacyTrackBaseSchema = z.object({
@@ -208,7 +225,7 @@ const legacyV4AudioTrackSchema = legacyTrackBaseSchema.extend({
 
 const v5AudioTrackSchema = legacyTrackBaseSchema.extend({
   kind: z.literal("audio"),
-  clips: z.array(audioClipSchema).max(1024),
+  clips: z.array(v6AudioClipSchema).max(1024),
 });
 
 const v3TrackSchema = z.discriminatedUnion("kind", [
@@ -289,6 +306,30 @@ const legacyV5ProjectSchema = z.object({
   selection: selectionSchema,
 });
 
+const legacyV6AudioTrackSchema = trackBaseSchema.extend({
+  kind: z.literal("audio"),
+  clips: z.array(v6AudioClipSchema).max(1024),
+});
+
+const legacyV6TrackSchema = z.discriminatedUnion("kind", [
+  midiTrackSchema,
+  legacyV6AudioTrackSchema,
+]);
+
+const legacyV6ProjectSchema = z.object({
+  id: idSchema,
+  name: nameSchema,
+  tempo: z.number().finite().min(20).max(300),
+  key: z.enum(NOTE_NAMES),
+  scale: z.enum(SCALE_NAMES),
+  timeSignature: timeSignatureSchema,
+  lengthBars: z.number().int().min(1).max(10_000),
+  masterVolume: z.number().finite().min(0).max(1),
+  tracks: z.array(legacyV6TrackSchema).max(256),
+  sections: z.array(sectionSchema).max(256),
+  selection: selectionSchema,
+});
+
 export const projectFileDocumentSchema = z.object({
   formatVersion: z.literal(PROJECT_FILE_FORMAT_VERSION),
   project: projectSchema,
@@ -319,10 +360,16 @@ const legacyV5ProjectFileDocumentSchema = z.object({
   project: legacyV5ProjectSchema,
 });
 
+const legacyV6ProjectFileDocumentSchema = z.object({
+  formatVersion: z.literal(LEGACY_PROJECT_FILE_FORMAT_VERSION_V6),
+  project: legacyV6ProjectSchema,
+});
+
 type LegacyProject = z.infer<typeof legacyProjectSchema>;
 type V3Project = z.infer<typeof v3ProjectSchema>;
 type LegacyV4Project = z.infer<typeof legacyV4ProjectSchema>;
 type LegacyV5Project = z.infer<typeof legacyV5ProjectSchema>;
+type LegacyV6Project = z.infer<typeof legacyV6ProjectSchema>;
 
 function canonicalizeAudioClipForV4<
   T extends {
@@ -401,7 +448,7 @@ function migrateProjectToV5(project: PreV5Project): LegacyV5Project {
   };
 }
 
-function migrateProjectToV6(project: LegacyV5Project): z.infer<typeof projectSchema> {
+function migrateProjectToV6(project: LegacyV5Project): LegacyV6Project {
   return {
     ...project,
     masterVolume: 1,
@@ -410,6 +457,10 @@ function migrateProjectToV6(project: LegacyV5Project): z.infer<typeof projectSch
       pan: 0,
     })),
   };
+}
+
+function migrateProjectToV7(project: LegacyV6Project): z.infer<typeof projectSchema> {
+  return project;
 }
 
 function canonicalizeProjectForSave(project: Project): Project {
@@ -436,11 +487,19 @@ export function safeParseProjectFile(body: unknown) {
   const current = projectFileDocumentSchema.safeParse(body);
   if (current.success) return current;
 
+  const legacyV6 = legacyV6ProjectFileDocumentSchema.safeParse(body);
+  if (legacyV6.success) {
+    return projectFileDocumentSchema.safeParse({
+      formatVersion: PROJECT_FILE_FORMAT_VERSION,
+      project: migrateProjectToV7(legacyV6.data.project),
+    });
+  }
+
   const legacyV5 = legacyV5ProjectFileDocumentSchema.safeParse(body);
   if (legacyV5.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV6(legacyV5.data.project),
+      project: migrateProjectToV7(migrateProjectToV6(legacyV5.data.project)),
     });
   }
 
@@ -448,7 +507,9 @@ export function safeParseProjectFile(body: unknown) {
   if (legacyV4.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV6(migrateProjectToV5(migrateProjectToV4(legacyV4.data.project))),
+      project: migrateProjectToV7(
+        migrateProjectToV6(migrateProjectToV5(migrateProjectToV4(legacyV4.data.project))),
+      ),
     });
   }
 
@@ -456,7 +517,9 @@ export function safeParseProjectFile(body: unknown) {
   if (legacyV3.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV6(migrateProjectToV5(migrateProjectToV4(legacyV3.data.project))),
+      project: migrateProjectToV7(
+        migrateProjectToV6(migrateProjectToV5(migrateProjectToV4(legacyV3.data.project))),
+      ),
     });
   }
 
@@ -464,9 +527,11 @@ export function safeParseProjectFile(body: unknown) {
   if (legacyV2.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV6(
-        migrateProjectToV5(
-          migrateProjectToV4(migrateLegacyProjectToV3(legacyV2.data.project)),
+      project: migrateProjectToV7(
+        migrateProjectToV6(
+          migrateProjectToV5(
+            migrateProjectToV4(migrateLegacyProjectToV3(legacyV2.data.project)),
+          ),
         ),
       ),
     });
@@ -476,9 +541,11 @@ export function safeParseProjectFile(body: unknown) {
   if (legacyV1.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV6(
-        migrateProjectToV5(
-          migrateProjectToV4(migrateLegacyProjectToV3(legacyV1.data.project)),
+      project: migrateProjectToV7(
+        migrateProjectToV6(
+          migrateProjectToV5(
+            migrateProjectToV4(migrateLegacyProjectToV3(legacyV1.data.project)),
+          ),
         ),
       ),
     });

@@ -1,9 +1,14 @@
-import type { Project } from "@/lib/project";
+import type { BarRange, Project } from "@/lib/project";
 
 export const MIN_MUSIC_LENGTH_MS = 3_000;
 export const MAX_MUSIC_LENGTH_MS = 30_000;
 export const DEFAULT_MUSIC_BAR_COUNT = 4;
 export const MAX_USER_MUSIC_PROMPT_LENGTH = 1_600;
+
+const VOCAL_PROMPT_PATTERN =
+  /\b(vocals?|voice|singers?|singing|sung|choir|chant|rappers?|rap|lyrics?|a\s*cappella|acapella)\b/i;
+const NO_VOCALS_PROMPT_PATTERN =
+  /\b(no|without)\s+(vocals?|voice|singing|lyrics?)\b/i;
 
 export interface MusicGenerationTiming {
   musicLengthMs: number;
@@ -20,6 +25,13 @@ export function resolveMusicGenerationTiming(
     startBar: 0,
     endBar: Math.min(DEFAULT_MUSIC_BAR_COUNT, project.lengthBars),
   };
+  return resolveMusicGenerationTimingForRange(project, range);
+}
+
+export function resolveMusicGenerationTimingForRange(
+  project: Project,
+  range: BarRange,
+): MusicGenerationTiming {
   const barCount = Math.max(1, range.endBar - range.startBar);
   const beatCount = barCount * project.timeSignature.beatsPerBar;
   const requestedLengthMs = Math.round(
@@ -37,6 +49,11 @@ export function resolveMusicGenerationTiming(
     barCount,
     wasClamped: musicLengthMs !== requestedLengthMs,
   };
+}
+
+export function shouldForceInstrumental(userPrompt: string): boolean {
+  if (NO_VOCALS_PROMPT_PATTERN.test(userPrompt)) return true;
+  return !VOCAL_PROMPT_PATTERN.test(userPrompt);
 }
 
 export function buildElevenLabsMusicPrompt(
@@ -58,9 +75,14 @@ export function buildElevenLabsMusicPrompt(
     /([a-z])([A-Z])/g,
     "$1 $2",
   ).toLowerCase();
+  const punctuatedPrompt = /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+  const forceInstrumental = shouldForceInstrumental(trimmed);
+  const layerDirection = forceInstrumental
+    ? `Create an instrumental audio layer for a DAW project at ${project.tempo} BPM in ${project.key} ${scale}.`
+    : `Create a vocal-forward audio layer for a DAW project at ${project.tempo} BPM in ${project.key} ${scale}. Include clearly audible vocals rather than an instrumental-only result, with minimal accompaniment so it layers cleanly.`;
   return [
-    trimmed,
-    `Create an instrumental audio layer for a DAW project at ${project.tempo} BPM in ${project.key} ${scale}.`,
+    punctuatedPrompt,
+    layerDirection,
     `Structure it to fit approximately ${barCount} bars and end cleanly for arrangement.`,
   ].join(" ");
 }

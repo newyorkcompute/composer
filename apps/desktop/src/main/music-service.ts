@@ -37,10 +37,40 @@ export type MusicServiceDeps = {
 };
 
 class MusicProviderResponseError extends Error {
-  constructor(readonly status: number) {
+  constructor(
+    readonly status: number,
+    readonly promptSuggestion?: string,
+  ) {
     super(`ElevenLabs returned HTTP ${status}.`);
     this.name = "MusicProviderResponseError";
   }
+}
+
+function extractPromptSuggestion(body: unknown): string | undefined {
+  if (!body || typeof body !== "object") {
+    return undefined;
+  }
+
+  const record = body as Record<string, unknown>;
+  if (
+    typeof record.prompt_suggestion === "string" &&
+    record.prompt_suggestion.trim()
+  ) {
+    return record.prompt_suggestion.trim();
+  }
+
+  const detail = record.detail;
+  if (detail && typeof detail === "object") {
+    const detailRecord = detail as Record<string, unknown>;
+    if (
+      typeof detailRecord.prompt_suggestion === "string" &&
+      detailRecord.prompt_suggestion.trim()
+    ) {
+      return detailRecord.prompt_suggestion.trim();
+    }
+  }
+
+  return undefined;
 }
 
 function getApiKey(env: MusicServiceEnvironment | undefined): string | null {
@@ -77,6 +107,11 @@ export function normalizeMusicProviderError(
       );
     }
     if (statusCode === 422) {
+      if (error.promptSuggestion) {
+        return new MusicGenerationError(
+          `ElevenLabs rejected the music generation request. ${error.promptSuggestion}`,
+        );
+      }
       return new MusicGenerationError(
         "ElevenLabs rejected the music generation request.",
       );
@@ -150,6 +185,7 @@ export async function generateMusic(
   deps: MusicServiceDeps = {},
 ): Promise<Uint8Array> {
   const parsed = musicGenerationRequestSchema.parse(request);
+  const forceInstrumental = parsed.forceInstrumental ?? true;
   const apiKey = getApiKey(deps.env);
   if (!apiKey) {
     throw new MusicNotConfiguredError();
@@ -163,24 +199,32 @@ export async function generateMusic(
   );
 
   try {
-    const response = await fetchMusic(ELEVENLABS_MUSIC_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "xi-api-key": apiKey,
+    const response = await fetchMusic(
+      `${ELEVENLABS_MUSIC_URL}?output_format=${MUSIC_OUTPUT_FORMAT}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "xi-api-key": apiKey,
+        },
+        body: JSON.stringify({
+          prompt: parsed.prompt,
+          music_length_ms: parsed.musicLengthMs,
+          model_id: MUSIC_MODEL_ID,
+          force_instrumental: forceInstrumental,
+        }),
+        signal: controller.signal,
       },
-      body: JSON.stringify({
-        prompt: parsed.prompt,
-        music_length_ms: parsed.musicLengthMs,
-        model_id: MUSIC_MODEL_ID,
-        force_instrumental: true,
-        output_format: MUSIC_OUTPUT_FORMAT,
-      }),
-      signal: controller.signal,
-    });
+    );
 
     if (!response.ok) {
-      throw new MusicProviderResponseError(response.status);
+      let promptSuggestion: string | undefined;
+      try {
+        promptSuggestion = extractPromptSuggestion(await response.json());
+      } catch {
+        // Ignore absent or malformed provider error bodies.
+      }
+      throw new MusicProviderResponseError(response.status, promptSuggestion);
     }
     if (!response.body) {
       throw new MusicGenerationError(

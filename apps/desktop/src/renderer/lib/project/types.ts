@@ -70,6 +70,19 @@ export interface MidiClip {
   locked: boolean;
 }
 
+export interface ElevenLabsAudioGenerationMetadata {
+  provider: "elevenlabs";
+  modelId: "music_v2";
+  /** User-facing prompt submitted for generation. */
+  prompt: string;
+  /** ISO-8601 timestamp when generation completed. */
+  generatedAt: string;
+  /** Requested music length in milliseconds (ElevenLabs API range). */
+  musicLengthMs: number;
+  barRange: BarRange;
+  outputFormat: "mp3_48000_192";
+}
+
 export interface AudioClip {
   id: ClipId;
   trackId: TrackId;
@@ -96,6 +109,8 @@ export interface AudioClip {
    */
   fadeOutAnchorBeats: Beat;
   locked: boolean;
+  /** Provenance for ElevenLabs-generated audio, when present. */
+  generationMetadata?: ElevenLabsAudioGenerationMetadata;
 }
 
 /** Defaults for v4 audio clip envelope fields. */

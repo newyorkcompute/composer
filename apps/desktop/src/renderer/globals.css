@@ -1741,6 +1741,9 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   top: 0;
   right: 14px;
   left: 0;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   overflow: hidden;
   padding: 3px 8px 6px;
   font-size: var(--type-caption-size);
@@ -1754,6 +1757,25 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   background: linear-gradient(to bottom, rgb(0 0 0 / 16%), transparent 72%);
   opacity: 0.84;
   pointer-events: none;
+}
+
+.editor-clip-label-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.editor-clip-ai-badge {
+  flex: 0 0 auto;
+  border: 1px solid rgb(255 255 255 / 30%);
+  border-radius: 3px;
+  padding: 1px 3px;
+  color: var(--base-white);
+  font-size: 0.5625rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  background: rgb(10 11 13 / 44%);
 }
 
 .editor-clip[data-clip-kind="audio"] .editor-clip-label {

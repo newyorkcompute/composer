@@ -1,9 +1,5 @@
 import type { BarRange } from "@/lib/project";
-import {
-  barRangeToCycleRange,
-  cycleRangeToBarRange,
-  type CycleBeatRange,
-} from "./cycle-range-edit";
+import { cycleRangeToBarRange, type CycleBeatRange } from "./cycle-range-edit";
 
 export function selectionBarRangesEqual(
   a: BarRange | null,
@@ -20,32 +16,4 @@ export function barRangeFromCycleMirror(
 ): BarRange | undefined {
   if (!cycleRange) return undefined;
   return cycleRangeToBarRange(cycleRange, beatsPerBar);
-}
-
-/**
- * Selection→cycle mirror used by the barRange watcher and setSelectionBarRange.
- * Returns undefined when cycle is disabled so the current cycle range is preserved.
- */
-export function nextCycleRangeFromSelectionBarRange(
-  barRange: BarRange | null,
-  currentCycle: CycleBeatRange | null,
-  beatsPerBar: number,
-  cycleEnabled: boolean,
-): CycleBeatRange | null | undefined {
-  if (!cycleEnabled) {
-    return undefined;
-  }
-
-  if (!barRange) {
-    return null;
-  }
-
-  if (
-    currentCycle &&
-    selectionBarRangesEqual(cycleRangeToBarRange(currentCycle, beatsPerBar), barRange)
-  ) {
-    return currentCycle;
-  }
-
-  return barRangeToCycleRange(barRange, beatsPerBar);
 }

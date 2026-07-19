@@ -29,6 +29,14 @@ function musicResponse(
   return new Response(streamFromChunks(chunks), { status });
 }
 
+function musicErrorResponse(status: number, body?: unknown): Response {
+  return new Response(body === undefined ? null : JSON.stringify(body), {
+    status,
+    headers:
+      body === undefined ? undefined : { "Content-Type": "application/json" },
+  });
+}
+
 describe("collectMusicStream", () => {
   it("concatenates stream chunks into one Uint8Array", async () => {
     const data = await collectMusicStream(
@@ -92,7 +100,9 @@ describe("generateMusic", () => {
 
     expect(fetchMusic).toHaveBeenCalledOnce();
     const [url, options] = fetchMusic.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("https://api.elevenlabs.io/v1/music");
+    expect(url).toBe(
+      "https://api.elevenlabs.io/v1/music?output_format=mp3_48000_192",
+    );
     expect(options).toMatchObject({
       method: "POST",
       headers: {
@@ -101,13 +111,114 @@ describe("generateMusic", () => {
       },
     });
     expect(JSON.parse(String(options.body))).toEqual({
-        prompt: "Warm lo-fi beat",
-        music_length_ms: 10000,
-        model_id: "music_v2",
-        force_instrumental: true,
-        output_format: "mp3_48000_192",
+      prompt: "Warm lo-fi beat",
+      music_length_ms: 10000,
+      model_id: "music_v2",
+      force_instrumental: true,
     });
     expect(data).toEqual(Uint8Array.from([9, 8, 7]));
+  });
+
+  it("sends force_instrumental false when forceInstrumental is false", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      musicResponse([Uint8Array.from([1])]),
+    );
+
+    await generateMusic(
+      {
+        prompt: "Vocal hook",
+        musicLengthMs: 5000,
+        projectGeneration: 0,
+        forceInstrumental: false,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+      },
+    );
+
+    const [, options] = fetchMusic.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(options.body))).toMatchObject({
+      force_instrumental: false,
+    });
+  });
+
+  it("returns a prompt suggestion for 422 responses", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      musicErrorResponse(422, {
+        detail: {
+          prompt_suggestion:
+            "Try an original instrumental track with warm analog synths.",
+        },
+      }),
+    );
+
+    await expect(
+      generateMusic(
+        {
+          prompt: "A song like The Beatles",
+          musicLengthMs: 8000,
+          projectGeneration: 1,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message:
+        "ElevenLabs rejected the music generation request. Try an original instrumental track with warm analog synths.",
+    });
+  });
+
+  it("returns a prompt suggestion from a top-level provider field", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      musicErrorResponse(422, {
+        prompt_suggestion: "Describe an upbeat funk groove without artist names.",
+      }),
+    );
+
+    await expect(
+      generateMusic(
+        {
+          prompt: "Copy a famous funk band",
+          musicLengthMs: 8000,
+          projectGeneration: 1,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message:
+        "ElevenLabs rejected the music generation request. Describe an upbeat funk groove without artist names.",
+    });
+  });
+
+  it("keeps generic 422 handling when no prompt suggestion is present", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      musicErrorResponse(422, { detail: { status: "bad_prompt" } }),
+    );
+
+    await expect(
+      generateMusic(
+        {
+          prompt: "Invalid prompt",
+          musicLengthMs: 8000,
+          projectGeneration: 1,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs rejected the music generation request.",
+    });
   });
 
   it("normalizes provider failures from compose", async () => {

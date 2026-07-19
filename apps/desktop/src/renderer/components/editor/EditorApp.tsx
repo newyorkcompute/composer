@@ -18,6 +18,10 @@ import { PianoRoll } from "./PianoRoll";
 import { AudioEditor } from "./AudioEditor";
 import { ComposerPanel } from "./ComposerPanel";
 import { AppSettingsDialog } from "./AppSettingsDialog";
+import {
+  AudioGenerationDialog,
+  type AudioGenerationPhase,
+} from "./AudioGenerationDialog";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { ZoomControls } from "./ZoomControls";
 import { Button } from "@/components/ui/button";
@@ -96,6 +100,7 @@ import {
   DEFAULT_AUDIO_CLIP_FIELDS,
   barsToBeats,
   type Beat,
+  type ElevenLabsAudioGenerationMetadata,
   type ProjectPatch,
   type TrackId,
 } from "@/lib/project";
@@ -103,7 +108,13 @@ import { importMidiToClip, MidiImportError } from "@/lib/midi/io";
 import {
   buildElevenLabsMusicPrompt,
   resolveMusicGenerationTiming,
+  resolveMusicGenerationTimingForRange,
+  shouldForceInstrumental,
 } from "@/lib/music/elevenlabs-generation";
+import {
+  buildAudioGenerationResult,
+  type AudioGenerationTarget,
+} from "@/lib/music/audio-generation-preview";
 import { createArrangementScrollSync } from "@/lib/editor/arrangement-scroll-sync";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { useActiveEditingSurface } from "@/hooks/useActiveEditingSurface";
@@ -132,6 +143,8 @@ type DropImportOptions = {
   plannedTrackKind?: "midi" | "audio";
   /** When true, always create a new track of the import kind. */
   forceNewTrack?: boolean;
+  /** Optional persisted provenance for generated audio imports. */
+  generationMetadata?: ElevenLabsAudioGenerationMetadata;
 };
 
 const SNAP_OPTIONS: { mode: SnapMode; label: string }[] = [
@@ -292,6 +305,12 @@ function EditorAppInner() {
   }
   const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [audioGenerationTarget, setAudioGenerationTarget] =
+    useState<AudioGenerationTarget | null>(null);
+  const [audioGenerationPhase, setAudioGenerationPhase] =
+    useState<AudioGenerationPhase>("ready");
+  const [audioGenerationError, setAudioGenerationError] =
+    useState<string | null>(null);
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(false);
   const [pianoRollPanelHeight, setPianoRollPanelHeight] = useState(
     PIANO_ROLL_DEFAULT_HEIGHT,
@@ -311,6 +330,21 @@ function EditorAppInner() {
       }),
     [],
   );
+
+  const audioGenerationTiming = useMemo(
+    () =>
+      audioGenerationTarget
+        ? resolveMusicGenerationTimingForRange(
+            store.committed,
+            audioGenerationTarget.barRange,
+          )
+        : null,
+    [audioGenerationTarget, store.committed],
+  );
+  const audioGenerationTrackName =
+    store.committed.tracks.find(
+      (track) => track.id === audioGenerationTarget?.trackId,
+    )?.name ?? "Audio track";
 
   const [viewport, setViewport] = useState({ width: 1280, height: 800 });
   const timelineScrollRef = useRef<HTMLDivElement>(null);
@@ -701,6 +735,22 @@ function EditorAppInner() {
     });
   };
 
+  const handleAddAudioTrack = () => {
+    const track = createEmptyAudioTrack(
+      `Audio ${project.tracks.filter((candidate) => candidate.kind === "audio").length + 1}`,
+    );
+    dispatch({ type: "ADD_AUDIO_TRACK", track });
+    dispatch({
+      type: "SET_SELECTION",
+      selection: {
+        ...project.selection,
+        trackIds: [track.id],
+        clipIds: [],
+        noteIds: [],
+      },
+    });
+  };
+
   const importContext = useCallback(
     (): ImportContext => ({ projectGeneration: projectGenerationRef.current }),
     [],
@@ -718,6 +768,130 @@ function EditorAppInner() {
       }
     },
     [],
+  );
+
+  const handleOpenAudioGeneration = useCallback(
+    (target: AudioGenerationTarget) => {
+      const invalidated = beginImportBatch(importGuardRef.current);
+      importGuardRef.current = invalidated.guard;
+      if (store.preview) {
+        dispatch({ type: "REJECT_PREVIEW" });
+      }
+      setAudioGenerationTarget(target);
+      setAudioGenerationPhase("ready");
+      setAudioGenerationError(null);
+    },
+    [dispatch, store.preview],
+  );
+
+  const handleAudioGenerationOpenChange = useCallback(
+    (open: boolean) => {
+      if (open) return;
+      const invalidated = beginImportBatch(importGuardRef.current);
+      importGuardRef.current = invalidated.guard;
+      setAudioGenerationTarget(null);
+      setAudioGenerationPhase("ready");
+      setAudioGenerationError(null);
+    },
+    [],
+  );
+
+  const handleGenerateAudio = useCallback(
+    async (prompt: string) => {
+      const target = audioGenerationTarget;
+      if (!target || audioGenerationPhase === "generating") return;
+
+      const timing = resolveMusicGenerationTimingForRange(
+        store.committed,
+        target.barRange,
+      );
+      const enrichedPrompt = buildElevenLabsMusicPrompt(
+        prompt,
+        store.committed,
+        timing.barCount,
+      );
+      const batch = beginImportBatch(importGuardRef.current);
+      importGuardRef.current = batch.guard;
+      setAudioGenerationPhase("generating");
+      setAudioGenerationError(null);
+
+      try {
+        const imported = await window.composer.music.generate({
+          prompt: enrichedPrompt,
+          musicLengthMs: timing.musicLengthMs,
+          forceInstrumental: shouldForceInstrumental(prompt),
+          projectGeneration: batch.token.projectGeneration,
+        });
+
+        if (isImportStale(importGuardRef.current, batch.token)) {
+          await cleanupStagedAsset(imported.assetPath, batch.token);
+          return;
+        }
+
+        let durationBeats: Beat;
+        try {
+          durationBeats = await loadAudioDurationBeats(
+            imported.url,
+            store.committed.tempo,
+          );
+        } catch (error) {
+          await cleanupStagedAsset(imported.assetPath, batch.token);
+          throw error;
+        }
+
+        if (isImportStale(importGuardRef.current, batch.token)) {
+          await cleanupStagedAsset(imported.assetPath, batch.token);
+          return;
+        }
+
+        let generated: ReturnType<typeof buildAudioGenerationResult>;
+        try {
+          generated = buildAudioGenerationResult({
+            project: store.committed,
+            target,
+            imported,
+            durationBeats,
+            prompt,
+            timing,
+          });
+        } catch (error) {
+          await cleanupStagedAsset(imported.assetPath, batch.token);
+          throw error;
+        }
+        dispatch({
+          type: "COMMIT_PATCHES",
+          patches: generated.patches,
+        });
+        dispatch({
+          type: "SET_SELECTION",
+          selection: {
+            ...store.committed.selection,
+            trackIds: [target.trackId],
+            clipIds: [generated.clip.id],
+            noteIds: [],
+            barRange: target.barRange,
+          },
+        });
+        setAudioGenerationTarget(null);
+        setAudioGenerationPhase("ready");
+        setAudioGenerationError(null);
+      } catch (error) {
+        if (isImportStale(importGuardRef.current, batch.token)) return;
+        setAudioGenerationError(
+          error instanceof Error
+            ? error.message
+            : "Audio generation failed.",
+        );
+        setAudioGenerationPhase("ready");
+      }
+    },
+    [
+      audioGenerationPhase,
+      audioGenerationTarget,
+      cleanupStagedAsset,
+      dispatch,
+      store.committed,
+    ],
   );
 
   const applyImportedMidi = useCallback(
@@ -896,6 +1070,9 @@ function EditorAppInner() {
         assetPath: imported.assetPath,
         locked: false,
         ...DEFAULT_AUDIO_CLIP_FIELDS,
+        ...(options.generationMetadata
+          ? { generationMetadata: options.generationMetadata }
+          : {}),
       };
 
       const patches: ProjectPatch[] = [];
@@ -1014,10 +1191,15 @@ function EditorAppInner() {
   const handleMusicGeneration = useCallback(
     async (prompt: string): Promise<string> => {
       setImportError(null);
-      const timing = resolveMusicGenerationTiming(project);
+      const sourceProject = store.committed;
+      const barRange = sourceProject.selection.barRange ?? {
+        startBar: 0,
+        endBar: Math.min(4, sourceProject.lengthBars),
+      };
+      const timing = resolveMusicGenerationTiming(sourceProject);
       const enrichedPrompt = buildElevenLabsMusicPrompt(
         prompt,
-        project,
+        sourceProject,
         timing.barCount,
       );
       const batch = beginImportBatch(importGuardRef.current);
@@ -1026,6 +1208,7 @@ function EditorAppInner() {
       const imported = await window.composer.music.generate({
         prompt: enrichedPrompt,
         musicLengthMs: timing.musicLengthMs,
+        forceInstrumental: shouldForceInstrumental(prompt),
         projectGeneration: batch.token.projectGeneration,
       });
 
@@ -1036,7 +1219,18 @@ function EditorAppInner() {
 
       await applyImportedAudio(
         imported,
-        { startBeat: timing.startBeat },
+        {
+          startBeat: timing.startBeat,
+          generationMetadata: {
+            provider: "elevenlabs",
+            modelId: "music_v2",
+            prompt: prompt.trim(),
+            generatedAt: new Date().toISOString(),
+            musicLengthMs: timing.musicLengthMs,
+            barRange,
+            outputFormat: "mp3_48000_192",
+          },
+        },
         batch.token,
       );
 
@@ -1046,7 +1240,11 @@ function EditorAppInner() {
         : "";
       return `Added a ${seconds}-second ElevenLabs Music v2 instrumental layer to the timeline.${capNotice}`;
     },
-    [applyImportedAudio, cleanupStagedAsset, project],
+    [
+      applyImportedAudio,
+      cleanupStagedAsset,
+      store.committed,
+    ],
   );
 
   const handleDroppedFiles = useCallback(
@@ -1220,6 +1418,20 @@ function EditorAppInner() {
                     type="button"
                     variant="ghost"
                     size="sm"
+                    onClick={handleAddAudioTrack}
+                  >
+                    <Plus size={14} />
+                    Audio track
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Add empty audio track</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
                     onClick={() => void handleMidiImport()}
                   >
                     <Upload size={14} />
@@ -1237,7 +1449,7 @@ function EditorAppInner() {
                     onClick={() => void handleAudioImport()}
                   >
                     <FileAudio size={14} />
-                    Add audio
+                    Import audio
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>Import audio file</TooltipContent>
@@ -1289,6 +1501,7 @@ function EditorAppInner() {
               >
                 <ClipLane
                   commands={clipCommands}
+                  onGenerateAudioHere={handleOpenAudioGeneration}
                   onClipOpen={() =>
                     setBottomEditorCollapsed((collapsed) => !collapsed)
                   }
@@ -1350,6 +1563,19 @@ function EditorAppInner() {
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
       />
+      {audioGenerationTarget && audioGenerationTiming && (
+        <AudioGenerationDialog
+          open
+          trackName={audioGenerationTrackName}
+          barRange={audioGenerationTarget.barRange}
+          musicLengthMs={audioGenerationTiming.musicLengthMs}
+          wasClamped={audioGenerationTiming.wasClamped}
+          phase={audioGenerationPhase}
+          error={audioGenerationError}
+          onOpenChange={handleAudioGenerationOpenChange}
+          onGenerate={(prompt) => void handleGenerateAudio(prompt)}
+        />
+      )}
     </div>
   );
 }
