@@ -19,7 +19,7 @@ import { AudioEditor } from "./AudioEditor";
 import { ComposerPanel } from "./ComposerPanel";
 import { AppSettingsDialog } from "./AppSettingsDialog";
 import {
-  AudioGenerationDialog,
+  AudioGenerationPanel,
   type AudioGenerationPhase,
 } from "./AudioGenerationDialog";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
@@ -311,7 +311,9 @@ function EditorAppInner() {
     useState<AudioGenerationPhase>("ready");
   const [audioGenerationError, setAudioGenerationError] =
     useState<string | null>(null);
-  const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(false);
+  const audioGenerationOpen = audioGenerationTarget !== null;
+  const rightRailOpen = composerOpen || audioGenerationOpen;
+  const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
   const [pianoRollPanelHeight, setPianoRollPanelHeight] = useState(
     PIANO_ROLL_DEFAULT_HEIGHT,
   );
@@ -511,7 +513,7 @@ function EditorAppInner() {
     pianoRollSizeBounds,
   );
   const composerWidth = clampToBounds(composerPanelWidth, composerDesktopBounds);
-  const editorMainWidth = composerOpen && viewport.width > COMPOSER_LAYOUT_BREAKPOINT
+  const editorMainWidth = rightRailOpen && viewport.width > COMPOSER_LAYOUT_BREAKPOINT
     ? viewport.width - composerWidth
     : viewport.width;
   const trackHeaderSizeBounds = trackHeaderBounds(editorMainWidth);
@@ -538,7 +540,7 @@ function EditorAppInner() {
       ),
     );
   }, [
-    composerOpen,
+    rightRailOpen,
     composerWidth,
     project.lengthBars,
     project.timeSignature.beatsPerBar,
@@ -791,6 +793,16 @@ function EditorAppInner() {
       importGuardRef.current = invalidated.guard;
       setAudioGenerationTarget(null);
       setAudioGenerationPhase("ready");
+      setAudioGenerationError(null);
+    },
+    [],
+  );
+
+  const handleAudioGenerationRangeChange = useCallback(
+    (barRange: AudioGenerationTarget["barRange"]) => {
+      setAudioGenerationTarget((current) =>
+        current ? { ...current, barRange } : current,
+      );
       setAudioGenerationError(null);
     },
     [],
@@ -1377,7 +1389,11 @@ function EditorAppInner() {
   return (
     <div
       ref={shellRef}
-      className={composerOpen ? "editor-shell" : "editor-shell editor-shell-composer-collapsed"}
+      className={
+        rightRailOpen
+          ? "editor-shell"
+          : "editor-shell editor-shell-composer-collapsed"
+      }
       style={shellStyle}
       onDragEnter={handleFileDragEnter}
       onDragOver={handleFileDragOver}
@@ -1390,8 +1406,15 @@ function EditorAppInner() {
         </div>
       )}
       <TransportBar
-        composerOpen={composerOpen}
-        onComposerToggle={() => setComposerOpen((open) => !open)}
+        composerOpen={composerOpen && !audioGenerationOpen}
+        onComposerToggle={() => {
+          if (audioGenerationOpen) {
+            handleAudioGenerationOpenChange(false);
+            setComposerOpen(true);
+            return;
+          }
+          setComposerOpen((open) => !open);
+        }}
       />
       <div
         className="editor-main"
@@ -1501,10 +1524,14 @@ function EditorAppInner() {
               >
                 <ClipLane
                   commands={clipCommands}
-                  onGenerateAudioHere={handleOpenAudioGeneration}
-                  onClipOpen={() =>
-                    setBottomEditorCollapsed((collapsed) => !collapsed)
+                  audioGenerationDraft={audioGenerationTarget}
+                  onAudioGenerationDraftRangeChange={
+                    audioGenerationPhase === "generating"
+                      ? undefined
+                      : handleAudioGenerationRangeChange
                   }
+                  onGenerateAudioHere={handleOpenAudioGeneration}
+                  onClipOpen={() => setBottomEditorCollapsed(false)}
                 />
               </div>
             </div>
@@ -1524,29 +1551,30 @@ function EditorAppInner() {
           </div>
         </div>
 
-        {bottomEditorKind === "audio" ? (
-          <AudioEditor
-            collapsed={bottomEditorCollapsed}
-            onCollapsedChange={setBottomEditorCollapsed}
-            panelHeight={pianoRollExpandedHeight}
-            onPanelHeightPreview={previewPianoRollHeight}
-            onPanelHeightChange={setPianoRollPanelHeight}
-            panelHeightBounds={pianoRollSizeBounds}
-          />
-        ) : (
-          <PianoRoll
-            collapsed={bottomEditorCollapsed}
-            onCollapsedChange={setBottomEditorCollapsed}
-            panelHeight={pianoRollExpandedHeight}
-            onPanelHeightPreview={previewPianoRollHeight}
-            onPanelHeightChange={setPianoRollPanelHeight}
-            panelHeightBounds={pianoRollSizeBounds}
-          />
-        )}
+        {!bottomEditorCollapsed &&
+          (bottomEditorKind === "audio" ? (
+            <AudioEditor
+              collapsed={false}
+              onCollapsedChange={setBottomEditorCollapsed}
+              panelHeight={pianoRollExpandedHeight}
+              onPanelHeightPreview={previewPianoRollHeight}
+              onPanelHeightChange={setPianoRollPanelHeight}
+              panelHeightBounds={pianoRollSizeBounds}
+            />
+          ) : (
+            <PianoRoll
+              collapsed={false}
+              onCollapsedChange={setBottomEditorCollapsed}
+              panelHeight={pianoRollExpandedHeight}
+              onPanelHeightPreview={previewPianoRollHeight}
+              onPanelHeightChange={setPianoRollPanelHeight}
+              panelHeightBounds={pianoRollSizeBounds}
+            />
+          ))}
       </div>
 
       <ComposerPanel
-        hidden={!composerOpen}
+        hidden={!composerOpen || audioGenerationOpen}
         onClose={() => setComposerOpen(false)}
         onGenerateMusic={handleMusicGeneration}
         desktopWidth={composerWidth}
@@ -1564,16 +1592,26 @@ function EditorAppInner() {
         onOpenChange={setSettingsOpen}
       />
       {audioGenerationTarget && audioGenerationTiming && (
-        <AudioGenerationDialog
-          open
+        <AudioGenerationPanel
           trackName={audioGenerationTrackName}
           barRange={audioGenerationTarget.barRange}
           musicLengthMs={audioGenerationTiming.musicLengthMs}
           wasClamped={audioGenerationTiming.wasClamped}
           phase={audioGenerationPhase}
           error={audioGenerationError}
-          onOpenChange={handleAudioGenerationOpenChange}
+          projectLengthBars={store.committed.lengthBars}
+          onClose={() => handleAudioGenerationOpenChange(false)}
+          onBarRangeChange={handleAudioGenerationRangeChange}
           onGenerate={(prompt) => void handleGenerateAudio(prompt)}
+          desktopWidth={composerWidth}
+          onDesktopWidthPreview={previewComposerPanelWidth}
+          onDesktopWidthChange={setComposerPanelWidth}
+          desktopWidthBounds={composerDesktopBounds}
+          mobileHeight={composerMobileHeight}
+          onMobileHeightPreview={previewComposerPanelMobileHeight}
+          onMobileHeightChange={setComposerPanelMobileHeight}
+          mobileHeightBounds={composerMobileBounds}
+          layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
         />
       )}
     </div>

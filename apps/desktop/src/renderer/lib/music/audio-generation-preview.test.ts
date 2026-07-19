@@ -77,6 +77,36 @@ describe("buildAudioGenerationResult", () => {
     expect(result.clip.generationMetadata).not.toHaveProperty("apiKey");
   });
 
+  it("trims provider overrun to the selected bar range", () => {
+    const { project, trackId } = projectWithAudioTrack();
+    const result = buildAudioGenerationResult({
+      project,
+      target: {
+        trackId,
+        barRange: { startBar: 4, endBar: 6 },
+      },
+      imported: {
+        name: "eleven-music.mp3",
+        assetPath: "assets/eleven-music.mp3",
+        url: "composer-asset://project/assets/eleven-music.mp3",
+      },
+      durationBeats: 9,
+      prompt: "Short texture",
+      timing: {
+        musicLengthMs: 4_000,
+        requestedLengthMs: 4_000,
+        startBeat: 16,
+        barCount: 2,
+        wasClamped: false,
+      },
+    });
+
+    expect(result.clip).toMatchObject({
+      startBeat: 16,
+      durationBeats: 8,
+    });
+  });
+
   it("rejects a target that is not an audio track", () => {
     expect(() =>
       buildAudioGenerationResult({

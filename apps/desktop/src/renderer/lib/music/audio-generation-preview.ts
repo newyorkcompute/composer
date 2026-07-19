@@ -72,9 +72,12 @@ export function buildAudioGenerationResult(input: {
     throw new Error("The target audio track is no longer available.");
   }
 
+  const targetDurationBeats =
+    (input.target.barRange.endBar - input.target.barRange.startBar) *
+    input.project.timeSignature.beatsPerBar;
   const fitted = fitClipWithinProject(
     input.timing.startBeat,
-    input.durationBeats,
+    Math.min(input.durationBeats, targetDurationBeats),
     input.project.lengthBars,
     input.project.timeSignature.beatsPerBar,
   );

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Dialog as DialogPrimitive } from "radix-ui";
 import {
   Clock3,
   Loader2,
@@ -14,19 +13,43 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import type { BarRange } from "@/lib/project";
 import { MAX_USER_MUSIC_PROMPT_LENGTH } from "@/lib/music/elevenlabs-generation";
+import {
+  AUDIO_GENERATION_BAR_PRESETS,
+  applyAudioGenerationBarCount,
+} from "@/lib/music/audio-generation-range";
+import { PanelResizeSeparator } from "./PanelResizeSeparator";
 
 export type AudioGenerationPhase = "ready" | "generating";
 
-interface AudioGenerationDialogProps {
-  open: boolean;
+interface AudioGenerationPanelProps {
+  hidden?: boolean;
   trackName: string;
   barRange: BarRange;
   musicLengthMs: number;
   wasClamped: boolean;
   phase: AudioGenerationPhase;
   error: string | null;
-  onOpenChange: (open: boolean) => void;
+  projectLengthBars: number;
+  onClose: () => void;
+  onBarRangeChange: (barRange: BarRange) => void;
   onGenerate: (prompt: string) => void;
+  desktopWidth: number;
+  onDesktopWidthPreview: (width: number) => void;
+  onDesktopWidthChange: (width: number) => void;
+  desktopWidthBounds: {
+    min: number;
+    max: number;
+    default: number;
+  };
+  mobileHeight: number;
+  onMobileHeightPreview: (height: number) => void;
+  onMobileHeightChange: (height: number) => void;
+  mobileHeightBounds: {
+    min: number;
+    max: number;
+    default: number;
+  };
+  layoutBreakpoint: number;
 }
 
 const PROMPT_SUGGESTIONS = [
@@ -35,25 +58,43 @@ const PROMPT_SUGGESTIONS = [
   "Cinematic riser that builds tension",
 ] as const;
 
-export function AudioGenerationDialog({
-  open,
+export function AudioGenerationPanel({
+  hidden,
   trackName,
   barRange,
   musicLengthMs,
   wasClamped,
   phase,
   error,
-  onOpenChange,
+  projectLengthBars,
+  onClose,
+  onBarRangeChange,
   onGenerate,
-}: AudioGenerationDialogProps) {
+  desktopWidth,
+  onDesktopWidthPreview,
+  onDesktopWidthChange,
+  desktopWidthBounds,
+  mobileHeight,
+  onMobileHeightPreview,
+  onMobileHeightChange,
+  mobileHeightBounds,
+  layoutBreakpoint,
+}: AudioGenerationPanelProps) {
   const [prompt, setPrompt] = useState("");
+  const [isNarrowLayout, setIsNarrowLayout] = useState(false);
   const promptRef = useRef<HTMLTextAreaElement>(null);
-  const rangeKey = `${trackName}:${barRange.startBar}:${barRange.endBar}`;
 
   useEffect(() => {
-    if (!open) return;
-    setPrompt("");
-  }, [open, rangeKey]);
+    const mediaQuery = window.matchMedia(`(max-width: ${layoutBreakpoint}px)`);
+    const updateLayout = () => setIsNarrowLayout(mediaQuery.matches);
+    updateLayout();
+    mediaQuery.addEventListener("change", updateLayout);
+    return () => mediaQuery.removeEventListener("change", updateLayout);
+  }, [layoutBreakpoint]);
+
+  useEffect(() => {
+    if (!hidden) promptRef.current?.focus();
+  }, [hidden]);
 
   const submit = () => {
     const trimmed = prompt.trim();
@@ -62,49 +103,64 @@ export function AudioGenerationDialog({
   };
 
   const seconds = Math.round(musicLengthMs / 1_000);
+  const barCount = barRange.endBar - barRange.startBar;
   const rangeLabel = `Bars ${barRange.startBar + 1}–${barRange.endBar}`;
 
   return (
-    <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
-      <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-60 bg-black/65 backdrop-blur-[2px]" />
-        <DialogPrimitive.Content
-          className="fixed left-1/2 top-1/2 z-60 w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-(--surface-floating) text-foreground shadow-(--shadow-floating) outline-none"
-          aria-describedby="audio-generation-description"
-          onOpenAutoFocus={(event) => {
-            event.preventDefault();
-            promptRef.current?.focus();
-          }}
-        >
-          <header className="flex items-start gap-3 border-b border-border px-5 py-4">
-            <div className="rounded-lg border border-border bg-(--surface-control) p-2 text-(--pink)">
-              <Sparkles size={17} aria-hidden />
-            </div>
-            <div className="min-w-0">
-              <DialogPrimitive.Title className="text-sm font-semibold">
-                Generate audio here
-              </DialogPrimitive.Title>
-              <DialogPrimitive.Description
-                id="audio-generation-description"
-                className="mt-0.5 text-xs leading-relaxed text-muted-foreground"
-              >
-                Create an audio layer for this exact timeline range.
-              </DialogPrimitive.Description>
-            </div>
-            <DialogPrimitive.Close asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="ml-auto"
-                aria-label="Close audio generation"
-              >
-                <X size={14} />
-              </Button>
-            </DialogPrimitive.Close>
-          </header>
+    <aside
+      className="editor-composer editor-audio-generation-panel"
+      aria-label="Generate audio"
+      hidden={hidden}
+      inert={hidden ? true : undefined}
+    >
+      <PanelResizeSeparator
+        orientation="vertical"
+        value={desktopWidth}
+        min={desktopWidthBounds.min}
+        max={desktopWidthBounds.max}
+        defaultValue={desktopWidthBounds.default}
+        onChange={onDesktopWidthPreview}
+        onCommit={onDesktopWidthChange}
+        className="editor-resize-handle-composer-desktop"
+        label="Resize Generate Audio panel. Drag left to widen, right to narrow. Double-click to reset."
+        hidden={isNarrowLayout}
+      />
+      <PanelResizeSeparator
+        orientation="horizontal"
+        value={mobileHeight}
+        min={mobileHeightBounds.min}
+        max={mobileHeightBounds.max}
+        defaultValue={mobileHeightBounds.default}
+        onChange={onMobileHeightPreview}
+        onCommit={onMobileHeightChange}
+        className="editor-resize-handle-composer-mobile"
+        label="Resize Generate Audio panel. Drag up to expand, down to shrink. Double-click to reset."
+        hidden={!isNarrowLayout}
+      />
 
-          <div className="p-5">
+      <header className="editor-composer-header editor-audio-generation-panel-header">
+        <div className="rounded-md border border-border bg-(--surface-control) p-1.5 text-(--pink)">
+          <Sparkles size={15} aria-hidden />
+        </div>
+        <div className="min-w-0">
+          <h2 className="text-sm font-semibold">Generate audio</h2>
+          <p className="mt-0.5 text-[0.6875rem] leading-snug text-muted-foreground">
+            Create a layer for the highlighted timeline range.
+          </p>
+        </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="ml-auto"
+          onClick={onClose}
+          aria-label="Close audio generation"
+        >
+          <X size={14} />
+        </Button>
+      </header>
+
+      <div className="editor-audio-generation-panel-body p-4">
             <div className="flex flex-wrap gap-2" aria-label="Generation scope">
               <Badge variant="secondary">
                 <Music2 size={12} aria-hidden />
@@ -115,6 +171,7 @@ export function AudioGenerationDialog({
                 <Clock3 size={12} aria-hidden />
                 {seconds}s
               </Badge>
+              <Badge variant="outline">{barCount} bars</Badge>
               <Badge variant="outline">ElevenLabs · Music v2</Badge>
             </div>
 
@@ -123,6 +180,42 @@ export function AudioGenerationDialog({
                 This generation is capped at 30 seconds for the initial integration.
               </p>
             )}
+
+            <div className="mt-5">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-medium">Length</span>
+                <span className="text-[0.6875rem] text-muted-foreground">
+                  Drag either edge of the highlighted range
+                </span>
+              </div>
+              <div
+                className="mt-2 flex flex-wrap gap-2"
+                role="group"
+                aria-label="Audio generation length"
+              >
+                {AUDIO_GENERATION_BAR_PRESETS.map((preset) => (
+                  <Button
+                    key={preset}
+                    type="button"
+                    variant={barCount === preset ? "default" : "outline"}
+                    size="xs"
+                    disabled={phase === "generating"}
+                    aria-pressed={barCount === preset}
+                    onClick={() =>
+                      onBarRangeChange(
+                        applyAudioGenerationBarCount(
+                          barRange,
+                          preset,
+                          projectLengthBars,
+                        ),
+                      )
+                    }
+                  >
+                    {preset} bars
+                  </Button>
+                ))}
+              </div>
+            </div>
 
             <label
               htmlFor="audio-generation-prompt"
@@ -203,9 +296,7 @@ export function AudioGenerationDialog({
                 Uses your ElevenLabs account.
               </span>
             </footer>
-          </div>
-        </DialogPrimitive.Content>
-      </DialogPrimitive.Portal>
-    </DialogPrimitive.Root>
+      </div>
+    </aside>
   );
 }

@@ -70,13 +70,25 @@ import {
   pxToBeat,
 } from "@/lib/editor/zoom";
 import { isMidiClipLooping, isPreviewOnlyClip, normalizeMidiClipLoop } from "@/lib/project";
-import type { AudioClip, ClipId, MidiClip, Selection, Track, TrackId } from "@/lib/project";
+import type {
+  AudioClip,
+  BarRange,
+  ClipId,
+  MidiClip,
+  Selection,
+  Track,
+  TrackId,
+} from "@/lib/project";
 import { filterClipsInViewport } from "@/lib/editor/viewport-window";
 import { resolveArrangementClipBackgroundColor } from "@/lib/editor/arrangement-clip-color";
 import {
   resolveAudioGenerationBarRange,
   type AudioGenerationTarget,
 } from "@/lib/music/audio-generation-preview";
+import {
+  resizeAudioGenerationRangeEnd,
+  resizeAudioGenerationRangeStart,
+} from "@/lib/music/audio-generation-range";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 
 type ClipDragMode =
@@ -171,6 +183,15 @@ type LaneContextMenuState = {
   beat: number;
   x: number;
   y: number;
+};
+
+type AudioGenerationDraftDragState = {
+  pointerId: number;
+  handlers: {
+    move: (event: PointerEvent) => void;
+    up: (event: PointerEvent) => void;
+    cancel: (event: PointerEvent) => void;
+  };
 };
 
 function buildClipGroupItems(tracks: readonly Track[]): ClipGroupItem[] {
@@ -580,10 +601,14 @@ export function ClipLane({
   commands,
   onClipOpen,
   onGenerateAudioHere,
+  audioGenerationDraft,
+  onAudioGenerationDraftRangeChange,
 }: {
   commands: ArrangementClipCommands;
   onClipOpen?: () => void;
   onGenerateAudioHere?: (target: AudioGenerationTarget) => void;
+  audioGenerationDraft?: AudioGenerationTarget | null;
+  onAudioGenerationDraftRangeChange?: (barRange: BarRange) => void;
 }) {
   const { project, store, dispatch } = useProjectStore();
   const { snapMode } = useArrangementSession();
@@ -596,6 +621,8 @@ export function ClipLane({
   const clipAreaRef = useRef<HTMLDivElement>(null);
   const clipDragRef = useRef<ClipDragState | null>(null);
   const marqueeDragRef = useRef<MarqueeDragState | null>(null);
+  const audioGenerationDraftDragRef =
+    useRef<AudioGenerationDraftDragState | null>(null);
   const suppressLaneClickRef = useRef(false);
   const projectRef = useRef(project);
   const storeRef = useRef(store);
@@ -635,6 +662,146 @@ export function ClipLane({
       window.removeEventListener("keydown", close);
     };
   }, [laneMenu]);
+
+  const finishAudioGenerationDraftDrag = useCallback((pointerId?: number) => {
+    const active = audioGenerationDraftDragRef.current;
+    if (!active || (pointerId !== undefined && active.pointerId !== pointerId)) {
+      return;
+    }
+    window.removeEventListener("pointermove", active.handlers.move);
+    window.removeEventListener("pointerup", active.handlers.up);
+    window.removeEventListener("pointercancel", active.handlers.cancel);
+    audioGenerationDraftDragRef.current = null;
+  }, []);
+
+  useEffect(
+    () => () => {
+      finishAudioGenerationDraftDrag();
+    },
+    [finishAudioGenerationDraftDrag],
+  );
+
+  const beginAudioGenerationDraftDrag = useCallback(
+    (
+      event: ReactPointerEvent<HTMLButtonElement>,
+      edge: "start" | "end",
+    ) => {
+      if (
+        event.button !== 0 ||
+        !audioGenerationDraft ||
+        !onAudioGenerationDraftRangeChange
+      ) {
+        return;
+      }
+      const area = clipAreaRef.current;
+      if (!area) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      finishAudioGenerationDraftDrag();
+      const pointerId = event.pointerId;
+      event.currentTarget.setPointerCapture(pointerId);
+      const initialRange = audioGenerationDraft.barRange;
+
+      const rangeFromPointer = (clientX: number): BarRange => {
+        const rawBeat = pxToBeat(
+          pointerXToContentPx(clientX, area.getBoundingClientRect().left),
+          pixelsPerBeatRef.current,
+        );
+        return edge === "start"
+          ? resizeAudioGenerationRangeStart(
+              initialRange,
+              rawBeat,
+              beatsPerBar,
+              project.lengthBars,
+            )
+          : resizeAudioGenerationRangeEnd(
+              initialRange,
+              rawBeat,
+              beatsPerBar,
+              project.lengthBars,
+            );
+      };
+
+      const handlers = {
+        move: (pointerEvent: PointerEvent) => {
+          if (pointerEvent.pointerId !== pointerId) return;
+          pointerEvent.preventDefault();
+          onAudioGenerationDraftRangeChange(
+            rangeFromPointer(pointerEvent.clientX),
+          );
+        },
+        up: (pointerEvent: PointerEvent) => {
+          if (pointerEvent.pointerId !== pointerId) return;
+          onAudioGenerationDraftRangeChange(
+            rangeFromPointer(pointerEvent.clientX),
+          );
+          suppressLaneClickRef.current = true;
+          window.setTimeout(() => {
+            suppressLaneClickRef.current = false;
+          }, 0);
+          finishAudioGenerationDraftDrag(pointerId);
+        },
+        cancel: (pointerEvent: PointerEvent) => {
+          finishAudioGenerationDraftDrag(pointerEvent.pointerId);
+        },
+      };
+
+      audioGenerationDraftDragRef.current = { pointerId, handlers };
+      window.addEventListener("pointermove", handlers.move, { passive: false });
+      window.addEventListener("pointerup", handlers.up);
+      window.addEventListener("pointercancel", handlers.cancel);
+    },
+    [
+      audioGenerationDraft,
+      beatsPerBar,
+      finishAudioGenerationDraftDrag,
+      onAudioGenerationDraftRangeChange,
+      project.lengthBars,
+    ],
+  );
+
+  const handleAudioGenerationDraftHandleKeyDown = useCallback(
+    (
+      event: ReactKeyboardEvent<HTMLButtonElement>,
+      edge: "start" | "end",
+    ) => {
+      if (
+        (event.key !== "ArrowLeft" && event.key !== "ArrowRight") ||
+        !audioGenerationDraft ||
+        !onAudioGenerationDraftRangeChange
+      ) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      const direction = event.key === "ArrowLeft" ? -1 : 1;
+      const range = audioGenerationDraft.barRange;
+      const pointerBar =
+        (edge === "start" ? range.startBar : range.endBar) + direction;
+      onAudioGenerationDraftRangeChange(
+        edge === "start"
+          ? resizeAudioGenerationRangeStart(
+              range,
+              pointerBar * beatsPerBar,
+              beatsPerBar,
+              project.lengthBars,
+            )
+          : resizeAudioGenerationRangeEnd(
+              range,
+              pointerBar * beatsPerBar,
+              beatsPerBar,
+              project.lengthBars,
+            ),
+      );
+    },
+    [
+      audioGenerationDraft,
+      beatsPerBar,
+      onAudioGenerationDraftRangeChange,
+      project.lengthBars,
+    ],
+  );
 
   const selectedClipIds = project.selection.clipIds;
   const displaySelectedClipIds = marqueePreviewClipIds ?? selectedClipIds;
@@ -1565,6 +1732,11 @@ export function ClipLane({
             viewport.beatRange,
             alwaysKeepClipIds,
           );
+          const draftRange =
+            track.kind === "audio" &&
+            audioGenerationDraft?.trackId === track.id
+              ? audioGenerationDraft.barRange
+              : null;
 
           return (
             <div
@@ -1578,6 +1750,51 @@ export function ClipLane({
               data-track-id={track.id}
               data-track-index={trackIndex}
             >
+              {draftRange && (
+                <div
+                  className="editor-audio-generation-draft"
+                  style={{
+                    left: beatToPx(
+                      draftRange.startBar * beatsPerBar,
+                      pixelsPerBeat,
+                    ),
+                    width: beatToPx(
+                      (draftRange.endBar - draftRange.startBar) * beatsPerBar,
+                      pixelsPerBeat,
+                    ),
+                  }}
+                  aria-label={`AI audio generation range, bars ${draftRange.startBar + 1} through ${draftRange.endBar}`}
+                >
+                  <span className="editor-audio-generation-draft-label">
+                    <span aria-hidden>✦</span>
+                    AI draft · {draftRange.endBar - draftRange.startBar} bars
+                  </span>
+                  <button
+                    type="button"
+                    className="editor-audio-generation-draft-handle is-start"
+                    aria-label="Resize AI audio range start"
+                    disabled={!onAudioGenerationDraftRangeChange}
+                    onPointerDown={(event) =>
+                      beginAudioGenerationDraftDrag(event, "start")
+                    }
+                    onKeyDown={(event) =>
+                      handleAudioGenerationDraftHandleKeyDown(event, "start")
+                    }
+                  />
+                  <button
+                    type="button"
+                    className="editor-audio-generation-draft-handle is-end"
+                    aria-label="Resize AI audio range end"
+                    disabled={!onAudioGenerationDraftRangeChange}
+                    onPointerDown={(event) =>
+                      beginAudioGenerationDraftDrag(event, "end")
+                    }
+                    onKeyDown={(event) =>
+                      handleAudioGenerationDraftHandleKeyDown(event, "end")
+                    }
+                  />
+                </div>
+              )}
               {visibleClips.map((clip) => {
                 const isPreview = isPreviewOnlyClip(store, track.id, clip.id);
                 const displayClip = resolveDisplayClip(clip);
