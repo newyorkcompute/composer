@@ -177,6 +177,54 @@ export const AGENT_TOOL_DEFINITIONS = {
       name: z.string().min(1).max(120).describe("Track name, e.g. 'Drums'."),
     }),
   },
+  repeatClips: {
+    description:
+      "Place consecutive copies of clip(s) end-to-end on the same track(s). Use for loop/repeat requests (e.g. repeat this clip 4 times). Applied immediately (undoable).",
+    inputSchema: z.object({
+      clipIds: z
+        .array(z.string().min(1))
+        .optional()
+        .describe("Clip ids to repeat. Defaults to the current clip selection."),
+      count: z
+        .number()
+        .int()
+        .min(2)
+        .max(32)
+        .describe(
+          "Total consecutive instances desired (original counts as 1). count=4 keeps the original and adds 3 copies after it.",
+        ),
+    }),
+  },
+  moveClips: {
+    description:
+      "Move selected clips along the timeline by a bar offset. Applied immediately (undoable).",
+    inputSchema: z.object({
+      clipIds: z
+        .array(z.string().min(1))
+        .optional()
+        .describe("Clip ids to move. Defaults to the current clip selection."),
+      deltaBars: z
+        .number()
+        .describe("Bars to move (negative moves earlier). Fractional bars are allowed."),
+    }),
+  },
+  deleteClips: {
+    description:
+      "Delete arrangement clips by id. Skips locked clips. Applied immediately (undoable).",
+    inputSchema: z.object({
+      clipIds: z
+        .array(z.string().min(1))
+        .optional()
+        .describe("Clip ids to delete. Defaults to the current clip selection."),
+    }),
+  },
+  renameClip: {
+    description: "Rename a single arrangement clip. Applied immediately (undoable).",
+    inputSchema: z.object({
+      clipId: z.string().min(1),
+      name: z.string().min(1).max(120),
+    }),
+  },
   addSection: {
     description:
       "Add a named arrangement section (e.g. Intro, Verse, Drop) spanning a bar range. Applied immediately (undoable).",
