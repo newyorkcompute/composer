@@ -1,11 +1,32 @@
 import type { Selection, TrackId } from "@/lib/project";
 
-/** Whether a pointer target lies inside the bottom clip editor panel. */
-export function isPointerInsideBottomEditor(target: EventTarget | null): boolean {
+function isPointerInsideSelector(
+  target: EventTarget | null,
+  selector: string,
+): boolean {
   if (!target || typeof (target as Element).closest !== "function") {
     return false;
   }
-  return Boolean((target as Element).closest(".editor-piano-roll"));
+  return Boolean((target as Element).closest(selector));
+}
+
+/** Whether a pointer target lies inside the bottom clip editor panel. */
+export function isPointerInsideBottomEditor(target: EventTarget | null): boolean {
+  return isPointerInsideSelector(target, ".editor-piano-roll");
+}
+
+/** Whether a pointer target lies inside the right-side Composer chat panel. */
+export function isPointerInsideComposerPanel(target: EventTarget | null): boolean {
+  return isPointerInsideSelector(target, ".editor-composer");
+}
+
+/** Whether a pointer target lies inside UI that should not clear track selection. */
+export function isPointerInsideSelectionSafeChrome(
+  target: EventTarget | null,
+): boolean {
+  return (
+    isPointerInsideBottomEditor(target) || isPointerInsideComposerPanel(target)
+  );
 }
 
 /** Whether a pointer target lies inside any selected track row (header or clip lane). */

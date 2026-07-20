@@ -2,8 +2,8 @@
 
 import { useEffect, useRef } from "react";
 import {
-  isPointerInsideBottomEditor,
   isPointerInsideSelectedTracks,
+  isPointerInsideSelectionSafeChrome,
   selectionAfterClearingTrackSelection,
 } from "@/lib/editor/track-selection-outside-click";
 import { useProjectStore } from "./useProjectStore";
@@ -16,7 +16,7 @@ export function useClearTrackSelectionOnOutsideClick(): void {
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
       const { selection } = projectRef.current;
-      if (isPointerInsideBottomEditor(event.target)) {
+      if (isPointerInsideSelectionSafeChrome(event.target)) {
         return;
       }
       if (isPointerInsideSelectedTracks(event.target, selection.trackIds)) {
