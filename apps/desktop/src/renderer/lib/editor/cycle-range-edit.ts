@@ -10,6 +10,8 @@ export { snapBeatForMode, snapBeatsForMode } from "./clip-edit";
 
 export const DEFAULT_CYCLE_BAR_COUNT = 4;
 export const CYCLE_RANGE_HORIZONTAL_DRAG_THRESHOLD_PX = 3;
+/** Must match the --editor-cycle-lane-height CSS variable. */
+export const CYCLE_LANE_HEIGHT_PX = 24;
 
 /** True when horizontal pointer movement exceeds the click-vs-drag threshold. */
 export function hasExceededCycleRangeHorizontalDragThreshold(
@@ -101,6 +103,27 @@ export function createDefaultCycleRange(
     {
       startBeat: snapBeatForMode(startBeat, snapMode, beatsPerBar),
       endBeat: snapBeatForMode(endBeat, snapMode, beatsPerBar),
+    },
+    context,
+  );
+}
+
+/**
+ * Draw a new cycle range between a fixed anchor and the current pointer beat.
+ * Works in either direction; both edges snap and the result is clamped to the
+ * project with the minimum cycle length enforced.
+ */
+export function drawCycleRange(
+  anchorBeat: Beat,
+  pointerBeat: Beat,
+  context: CycleRangeContext,
+): CycleBeatRange {
+  const start = Math.min(anchorBeat, pointerBeat);
+  const end = Math.max(anchorBeat, pointerBeat);
+  return clampCycleRange(
+    {
+      startBeat: snapBeatForMode(start, context.snapMode, context.beatsPerBar),
+      endBeat: snapBeatForMode(end, context.snapMode, context.beatsPerBar),
     },
     context,
   );
