@@ -17,7 +17,11 @@
     "typecheck": "nx run desktop:typecheck",
     "smoke": "nx run desktop:smoke",
     "smoke:packaged": "nx run desktop:smoke-packaged",
-    "package:mac": "nx run desktop:make"
+    "package:mac": "nx run desktop:make",
+    "prepare": "husky"
+  },
+  "lint-staged": {
+    "apps/desktop/**/*.{ts,tsx,mjs}": "eslint --config apps/desktop/eslint.config.mjs --max-warnings=0"
   },
   "devDependencies": {
     "@electron-forge/cli": "^7.11.2",
@@ -36,6 +40,8 @@
     "@typescript/native": "npm:typescript@^7.0.2",
     "@vitejs/plugin-react": "^5.2.0",
     "eslint": "^9",
+    "husky": "^9.1.7",
+    "lint-staged": "^16.4.0",
     "nx": "^23.0.2",
     "tailwindcss": "^4",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
