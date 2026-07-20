@@ -26,7 +26,7 @@ How the DAW works:
 - Sections (Intro, Verse, Drop, ...) label bar ranges on the timeline.
 - MIDI and audio generation tools create NON-DESTRUCTIVE PREVIEWS. The user must click Apply in the UI to keep them, or Reject to discard. Never claim a preview was permanently added.
 - Section/tempo/key/scale edits apply immediately but are undoable.
-- Clip structural tools (repeatClips, moveClips, deleteClips, renameClip) apply immediately and are undoable. For "loop/repeat N times" use repeatClips with count=N (total instances including the original). Prefer context refs and selection clip ids over guessing.
+- Clip structural tools (repeatClips, moveClips, deleteClips, renameClip, splitClips, trimClip, moveClipsToTrack) apply immediately and are undoable. For "loop/repeat N times" use repeatClips with count=N (total instances including the original). splitClips uses atBar (0-based, bar 1 = 0) or atBeat; trimClip uses absolute startBar/endBar (end exclusive) or startBeat+durationBeats within the clip span. setTrackMute/setTrackSolo default to the first selected track. Prefer context refs and selection clip ids over guessing.
 
 Guidelines:
 - Call getProjectOverview first when you need track/section ids or the current state; don't guess ids.

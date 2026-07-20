@@ -225,6 +225,90 @@ export const AGENT_TOOL_DEFINITIONS = {
       name: z.string().min(1).max(120),
     }),
   },
+  splitClips: {
+    description:
+      "Split clip(s) at a bar line or beat. Each clip crossing the split point becomes two adjacent clips. Skips locked clips. Applied immediately (undoable).",
+    inputSchema: z
+      .object({
+        clipIds: z
+          .array(z.string().min(1))
+          .optional()
+          .describe("Clip ids to split. Defaults to the current clip selection."),
+        atBar: z
+          .number()
+          .optional()
+          .describe(
+            "0-based bar index where the split occurs at the start of that bar (bar 1 in the UI is 0). Fractional values split mid-bar.",
+          ),
+        atBeat: z
+          .number()
+          .optional()
+          .describe("Absolute timeline beat for the split. If both atBar and atBeat are set, atBeat wins."),
+      })
+      .refine((value) => value.atBar !== undefined || value.atBeat !== undefined, {
+        message: "Provide atBar or atBeat for the split position.",
+      }),
+  },
+  trimClip: {
+    description:
+      "Trim a single clip to new absolute timeline bounds. Applied immediately (undoable).",
+    inputSchema: z
+      .object({
+        clipId: z.string().min(1),
+        startBar: z
+          .number()
+          .optional()
+          .describe("0-based absolute start bar (bar 1 in the UI is 0)."),
+        endBar: z
+          .number()
+          .optional()
+          .describe("0-based absolute end bar, exclusive (same as sections)."),
+        startBeat: z.number().optional().describe("Absolute timeline start beat."),
+        durationBeats: z
+          .number()
+          .positive()
+          .optional()
+          .describe("Resulting clip length in beats."),
+      })
+      .refine(
+        (value) =>
+          (value.startBar !== undefined && value.endBar !== undefined) ||
+          (value.startBeat !== undefined && value.durationBeats !== undefined),
+        {
+          message:
+            "Provide startBar and endBar (0-based, end exclusive) or startBeat and durationBeats.",
+        },
+      ),
+  },
+  moveClipsToTrack: {
+    description:
+      "Move clip(s) to another track of the same kind (MIDI→MIDI, audio→audio). Preserves timeline position. Applied immediately (undoable).",
+    inputSchema: z.object({
+      clipIds: z
+        .array(z.string().min(1))
+        .optional()
+        .describe("Clip ids to move. Defaults to the current clip selection."),
+      trackId: z.string().min(1).describe("Destination track id from getProjectOverview."),
+    }),
+  },
+  setTrackMute: {
+    description: "Mute or unmute a track. Applied immediately (undoable).",
+    inputSchema: z.object({
+      trackId: optionalTrackId.describe(
+        "Track id. Defaults to the first selected track.",
+      ),
+      mute: z.boolean(),
+    }),
+  },
+  setTrackSolo: {
+    description: "Solo or unsolo a track. Applied immediately (undoable).",
+    inputSchema: z.object({
+      trackId: optionalTrackId.describe(
+        "Track id. Defaults to the first selected track.",
+      ),
+      solo: z.boolean(),
+    }),
+  },
   addSection: {
     description:
       "Add a named arrangement section (e.g. Intro, Verse, Drop) spanning a bar range. Applied immediately (undoable).",
