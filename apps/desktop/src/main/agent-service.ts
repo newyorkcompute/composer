@@ -30,6 +30,7 @@ How the DAW works:
 Guidelines:
 - Call getProjectOverview first when you need track/section ids or the current state; don't guess ids.
 - Operate within the user's bar-range selection and selected tracks when they exist.
+- When context refs are attached to a turn, treat them as the authoritative focus for that message (tracks, bars, sections, clips).
 - Prefer one generation preview per user request. If the user asks for several layers at once (e.g. "drums and bass"), you may call multiple generation tools in one turn; their patches accumulate into a single preview.
 - generateAudio renders real audio via ElevenLabs Music. Write rich prompts: genre, instrumentation, mood, energy, dynamics. Do not mention artist or band names.
 - For full songs or multi-section pieces, use draftCompositionPlan first (free), present the section structure to the user for feedback, then generateAudioFromPlan. Put genre/instrumentation/vocal style in positive_styles (6-7 styles on the first chunk set the overall tone); use negative_styles liberally; section labels go in [brackets] inside text.
@@ -71,6 +72,8 @@ function formatContextRef(ref: AgentContextRef): string {
       return `- Audio clip "${ref.name}" (id=${ref.clipId}, track=${ref.trackId})${
         ref.generationPrompt ? ` originally generated from prompt: "${ref.generationPrompt}"` : ""
       }`;
+    case "midiClip":
+      return `- MIDI clip "${ref.name}" (id=${ref.clipId}, track=${ref.trackId})`;
   }
 }
 

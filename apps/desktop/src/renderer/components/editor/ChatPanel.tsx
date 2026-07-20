@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { UIMessage } from "ai";
 import { ArrowUp, Check, Sparkles, Square, X } from "lucide-react";
 
@@ -23,6 +23,10 @@ import { useProjectStore } from "@/hooks/useProjectStore";
 import { useComposerChat } from "@/hooks/useComposerChat";
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
+import {
+  buildChatContextRefs,
+  chatContextRefKey,
+} from "@/lib/agent/chat-context-refs";
 import { cn } from "@/lib/utils";
 
 const SUGGESTIONS = [
@@ -91,26 +95,29 @@ function hasStreamingVisibleText(messages: UIMessage[]): boolean {
   );
 }
 
-function buildContextRefs(
-  audioTarget: AudioGenerationTarget | null,
-  tracks: ReadonlyArray<{ id: string; name: string }>,
-): AgentContextRef[] | undefined {
-  if (!audioTarget) return undefined;
-  const track = tracks.find((t) => t.id === audioTarget.trackId);
-  if (!track) return undefined;
-  return [
-    {
-      kind: "track",
-      trackId: audioTarget.trackId,
-      name: track.name,
-      trackKind: "audio",
-    },
-    {
-      kind: "barRange",
-      startBar: audioTarget.barRange.startBar,
-      endBar: audioTarget.barRange.endBar,
-    },
-  ];
+function formatContextRefLabel(ref: AgentContextRef): string {
+  switch (ref.kind) {
+    case "barRange":
+      return formatBarRange(ref.startBar, ref.endBar);
+    case "track":
+      return ref.name;
+    case "section":
+      return ref.name;
+    case "audioClip":
+      return `Clip · ${ref.name}`;
+    case "midiClip":
+      return `MIDI · ${ref.name}`;
+  }
+}
+
+/** Media kind for chip coloring — matches arrangement clip colors. */
+function contextChipMediaKind(
+  ref: AgentContextRef,
+): "midi" | "audio" | null {
+  if (ref.kind === "midiClip") return "midi";
+  if (ref.kind === "audioClip") return "audio";
+  if (ref.kind === "track") return ref.trackKind;
+  return null;
 }
 
 function ToolMarker({
@@ -243,15 +250,10 @@ export function ChatPanel({
     return () => mediaQuery.removeEventListener("change", updateLayout);
   }, [layoutBreakpoint]);
 
-  const barRange = store.committed.selection.barRange;
-  const scopeLabel = barRange
-    ? formatBarRange(barRange.startBar, barRange.endBar)
-    : "Full project";
-
-  const selectedTracks = store.committed.selection.trackIds.flatMap((id) => {
-    const track = store.committed.tracks.find((t) => t.id === id);
-    return track ? [{ id, name: track.name }] : [];
-  });
+  const contextRefs = useMemo(
+    () => buildChatContextRefs(store.committed, { audioTarget }),
+    [audioTarget, store.committed],
+  );
 
   const audioTrack = audioTarget
     ? store.committed.tracks.find((t) => t.id === audioTarget.trackId)
@@ -266,14 +268,68 @@ export function ChatPanel({
       const trimmed = text.trim();
       if (!trimmed || isBusy) return;
 
-      const contextRefs = buildContextRefs(
-        audioTarget,
-        store.committed.tracks,
-      );
-      sendChatMessage(trimmed, contextRefs);
+      const refs = buildChatContextRefs(store.committed, { audioTarget });
+      sendChatMessage(trimmed, refs.length > 0 ? refs : undefined);
       setPrompt("");
     },
-    [audioTarget, isBusy, sendChatMessage, store.committed.tracks],
+    [audioTarget, isBusy, sendChatMessage, store.committed],
+  );
+
+  const dismissContextRef = useCallback(
+    (ref: AgentContextRef) => {
+      const selection = store.committed.selection;
+
+      switch (ref.kind) {
+        case "barRange": {
+          const matchesSelection =
+            selection.barRange?.startBar === ref.startBar &&
+            selection.barRange?.endBar === ref.endBar;
+          const matchesAudioTarget =
+            audioTarget?.barRange.startBar === ref.startBar &&
+            audioTarget?.barRange.endBar === ref.endBar;
+          if (matchesSelection) {
+            dispatch({
+              type: "SET_SELECTION",
+              selection: { ...selection, barRange: null },
+            });
+          }
+          if (matchesAudioTarget) {
+            onAudioTargetClear();
+          }
+          break;
+        }
+        case "track": {
+          dispatch({
+            type: "SET_SELECTION",
+            selection: {
+              ...selection,
+              trackIds: selection.trackIds.filter((id) => id !== ref.trackId),
+            },
+          });
+          if (audioTarget?.trackId === ref.trackId) {
+            onAudioTargetClear();
+          }
+          break;
+        }
+        case "section":
+          dispatch({
+            type: "SET_SELECTION",
+            selection: { ...selection, barRange: null },
+          });
+          break;
+        case "audioClip":
+        case "midiClip":
+          dispatch({
+            type: "SET_SELECTION",
+            selection: {
+              ...selection,
+              clipIds: selection.clipIds.filter((id) => id !== ref.clipId),
+            },
+          });
+          break;
+      }
+    },
+    [audioTarget, dispatch, onAudioTargetClear, store.committed.selection],
   );
 
   return (
@@ -336,7 +392,7 @@ export function ChatPanel({
               {messages.length === 0 ? (
                 <div className="flex min-h-full flex-col items-center justify-center gap-4 py-8 text-center">
                   <p className="text-sm text-muted-foreground">
-                    Describe what you want to hear…
+                    Select bars, tracks, or clips, then describe what you want…
                   </p>
                   <div className="flex max-w-full flex-wrap justify-center gap-2">
                     {SUGGESTIONS.map((suggestion) => (
@@ -472,20 +528,40 @@ export function ChatPanel({
         }}
       >
         <div className="editor-composer-scope-chips">
-          <Badge variant="secondary" className="editor-composer-chip">
-            {scopeLabel}
-          </Badge>
-          {selectedTracks.map((track) => (
-            <Badge
-              key={track.id}
-              variant="outline"
-              className="editor-composer-chip"
-            >
-              {track.name}
+          {contextRefs.length === 0 && !audioTarget && (
+            <Badge variant="secondary" className="editor-composer-chip">
+              Full project
             </Badge>
-          ))}
+          )}
+          {contextRefs.map((ref) => {
+            const mediaKind = contextChipMediaKind(ref);
+            return (
+              <Badge
+                key={chatContextRefKey(ref)}
+                variant="outline"
+                className="editor-composer-chip gap-1 pr-1"
+                data-context-kind={mediaKind ?? undefined}
+              >
+                <span>{formatContextRefLabel(ref)}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="size-4 shrink-0"
+                  onClick={() => dismissContextRef(ref)}
+                  aria-label={`Remove ${formatContextRefLabel(ref)} from context`}
+                >
+                  <X size={10} />
+                </Button>
+              </Badge>
+            );
+          })}
           {audioTarget && audioTrack && (
-            <Badge variant="default" className="editor-composer-chip gap-1 pr-1">
+            <Badge
+              variant="outline"
+              className="editor-composer-chip gap-1 pr-1"
+              data-context-kind="audio"
+            >
               <span>
                 Audio → {audioTrack.name} ·{" "}
                 {formatBarRange(

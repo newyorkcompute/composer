@@ -476,6 +476,24 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   background: color-mix(in srgb, var(--surface-control) 38%, transparent);
 }
 
+.editor-track-menu-heading {
+  margin: 0.25rem 0.5rem 0.125rem;
+  font-size: 0.625rem;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+}
+
+.editor-track-menu-heading[data-track-kind="midi"] {
+  color: color-mix(in srgb, var(--clip-midi) 82%, white);
+}
+
+.editor-track-menu-heading[data-track-kind="audio"] {
+  margin-top: 0.5rem;
+  color: color-mix(in srgb, var(--clip-audio) 82%, white);
+}
+
 .editor-toolbar-group-edit {
   margin-left: auto;
 }
@@ -2820,6 +2838,18 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-composer-chip {
   font-size: var(--type-caption-size);
+}
+
+.editor-composer-chip[data-context-kind="midi"] {
+  color: color-mix(in srgb, var(--clip-midi) 88%, white);
+  border-color: color-mix(in srgb, var(--clip-midi) 55%, transparent);
+  background: color-mix(in srgb, var(--clip-midi) 18%, var(--surface-chrome));
+}
+
+.editor-composer-chip[data-context-kind="audio"] {
+  color: color-mix(in srgb, var(--clip-audio) 88%, white);
+  border-color: color-mix(in srgb, var(--clip-audio) 55%, transparent);
+  background: color-mix(in srgb, var(--clip-audio) 18%, var(--surface-chrome));
 }
 
 .editor-composer-messages {

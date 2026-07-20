@@ -44,7 +44,8 @@ export type AgentContextRef =
       name: string;
       /** Prompt used to generate the clip, when it has generation metadata. */
       generationPrompt?: string;
-    };
+    }
+  | { kind: "midiClip"; clipId: string; trackId: string; name: string };
 
 export type AgentChunkEnvelope =
   | { requestId: string; type: "chunk"; chunk: UIMessageChunk }
