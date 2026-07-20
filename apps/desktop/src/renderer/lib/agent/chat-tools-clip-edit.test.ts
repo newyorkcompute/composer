@@ -5,8 +5,11 @@ import { createInitialStore } from "@/lib/project/store";
 import {
   buildClipDeletePatches,
   buildMoveClipsPatches,
+  buildMoveClipsToTrackPatches,
   buildRepeatClipPatches,
   buildRenameClipPatches,
+  buildSplitClipsPatches,
+  buildTrimClipPatches,
   destinationTracksFromProject,
   resolveClipGroupItems,
 } from "@/lib/agent/chat-tools-clip-edit";
@@ -93,6 +96,69 @@ describe("chat-tools-clip-edit", () => {
       expect((patches[0].clip as MidiClip).startBeat).toBe(96);
     }
   });
+
+  it("buildSplitClipsPatches produces replace and add patches", () => {
+    const store = createInitialStore(projectWithChordsSelected());
+    const items = resolveClipGroupItems(store.committed, store);
+    const { patches, splitCount } = buildSplitClipsPatches(items, 112, {
+      createClipId: () => "clip-split-right" as never,
+      createNoteId: () => "note-split" as never,
+    });
+    expect(splitCount).toBe(1);
+    expect(patches).toHaveLength(2);
+    expect(patches[0]?.type).toBe("replaceMidiClip");
+    expect(patches[1]?.type).toBe("addMidiClip");
+    if (patches[0]?.type === "replaceMidiClip") {
+      expect(patches[0].clip.durationBeats).toBe(16);
+    }
+    if (patches[1]?.type === "addMidiClip") {
+      expect(patches[1].clip.startBeat).toBe(112);
+      expect(patches[1].clip.durationBeats).toBe(16);
+    }
+  });
+
+  it("buildTrimClipPatches shortens clip duration", () => {
+    const store = createInitialStore(projectWithChordsSelected());
+    const items = resolveClipGroupItems(store.committed, store);
+    const maxBeat =
+      store.committed.lengthBars * store.committed.timeSignature.beatsPerBar;
+    const result = buildTrimClipPatches(items[0]!, 100, 120, maxBeat);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.patches[0]?.type).toBe("replaceMidiClip");
+    if (result.patches[0]?.type === "replaceMidiClip") {
+      expect(result.patches[0].clip.startBeat).toBe(100);
+      expect(result.patches[0].clip.durationBeats).toBe(20);
+    }
+  });
+
+  it("buildMoveClipsToTrackPatches removes from source and adds to destination", () => {
+    const store = createInitialStore(projectWithChordsSelected());
+    const items = resolveClipGroupItems(store.committed, store);
+    const result = buildMoveClipsToTrackPatches(
+      items,
+      "trk-lead",
+      store.committed,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.patches).toEqual([
+      {
+        type: "removeMidiClip",
+        trackId: "trk-chords",
+        clipId: chordsClipId,
+      },
+      {
+        type: "addMidiClip",
+        trackId: "trk-lead",
+        clip: expect.objectContaining({
+          id: chordsClipId,
+          trackId: "trk-lead",
+          startBeat: 96,
+        }),
+      },
+    ]);
+  });
 });
 
 describe("executeChatTool clip edits", () => {
@@ -151,6 +217,60 @@ describe("executeChatTool clip edits", () => {
           clipId: "clip-chords-break",
         },
       ],
+    });
+  });
+
+  it("splitClips dispatches split patches", async () => {
+    const store = createInitialStore({
+      ...DEMO_PROJECT,
+      selection: {
+        ...DEMO_PROJECT.selection,
+        clipIds: ["clip-chords-break"],
+      },
+    });
+    const dispatch = vi.fn();
+    const result = await executeChatTool(
+      "splitClips",
+      { atBar: 28 },
+      {
+        getStore: () => store,
+        dispatch,
+        getProjectGeneration: () => 0,
+      },
+    );
+    expect(result.ok).toBe(true);
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "COMMIT_PATCHES",
+      patches: expect.arrayContaining([
+        expect.objectContaining({ type: "replaceMidiClip" }),
+        expect.objectContaining({ type: "addMidiClip" }),
+      ]),
+    });
+  });
+
+  it("setTrackMute dispatches SET_TRACK_MUTE", async () => {
+    const store = createInitialStore({
+      ...DEMO_PROJECT,
+      selection: {
+        ...DEMO_PROJECT.selection,
+        trackIds: ["trk-chords"],
+      },
+    });
+    const dispatch = vi.fn();
+    const result = await executeChatTool(
+      "setTrackMute",
+      { mute: true },
+      {
+        getStore: () => store,
+        dispatch,
+        getProjectGeneration: () => 0,
+      },
+    );
+    expect(result.ok).toBe(true);
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SET_TRACK_MUTE",
+      trackId: "trk-chords",
+      mute: true,
     });
   });
 });

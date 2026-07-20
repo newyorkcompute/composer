@@ -33,6 +33,10 @@ import {
   buildClipDeletePatches,
   buildRepeatClipPatches,
   buildRenameClipPatches,
+  buildSplitClipsPatches,
+  buildTrimClipPatches,
+  buildMoveClipsToTrackPatches,
+  resolveTrackIdOrDefault,
   destinationTracksFromProject,
   buildMoveClipsPatches,
   resolveClipGroupItems,
@@ -744,6 +748,141 @@ export async function executeChatTool(
           name,
           note: "Renamed clip immediately (undoable).",
         };
+      }
+
+      case "splitClips": {
+        const { clipIds, atBar, atBeat } = input as {
+          clipIds?: string[];
+          atBar?: number;
+          atBeat?: number;
+        };
+        const store = deps.getStore();
+        const project = store.committed;
+        const bpb = project.timeSignature.beatsPerBar;
+        const splitBeat =
+          atBeat !== undefined ? atBeat : (atBar as number) * bpb;
+        const items = resolveClipGroupItems(project, store, clipIds);
+        if (items.length === 0) {
+          return {
+            ok: false,
+            error: "No clips to split (check clipIds or selection).",
+          };
+        }
+        const { patches, newClipIds, splitCount } = buildSplitClipsPatches(
+          items,
+          splitBeat,
+        );
+        if (patches.length === 0 || splitCount === 0) {
+          return {
+            ok: false,
+            error:
+              "No clips were split (split position must be strictly inside each clip; locked clips are skipped).",
+            splitBeat,
+          };
+        }
+        deps.dispatch({ type: "COMMIT_PATCHES", patches });
+        return {
+          ok: true,
+          splitBeat,
+          splitClipCount: splitCount,
+          newClipIds,
+          note: "Split clip(s) immediately (undoable).",
+        };
+      }
+
+      case "trimClip": {
+        const body = input as {
+          clipId: string;
+          startBar?: number;
+          endBar?: number;
+          startBeat?: number;
+          durationBeats?: number;
+        };
+        const store = deps.getStore();
+        const project = store.committed;
+        const bpb = project.timeSignature.beatsPerBar;
+        const maxBeat = project.lengthBars * bpb;
+        let newStartBeat: number;
+        let newEndBeat: number;
+        if (body.startBeat !== undefined && body.durationBeats !== undefined) {
+          newStartBeat = body.startBeat;
+          newEndBeat = body.startBeat + body.durationBeats;
+        } else {
+          newStartBeat = (body.startBar as number) * bpb;
+          newEndBeat = (body.endBar as number) * bpb;
+        }
+        const items = resolveClipGroupItems(project, store, [body.clipId]);
+        const item = items[0];
+        if (!item) {
+          return { ok: false, error: `Clip not found: ${body.clipId}` };
+        }
+        const result = buildTrimClipPatches(
+          item,
+          newStartBeat,
+          newEndBeat,
+          maxBeat,
+        );
+        if (!result.ok) {
+          return { ok: false, error: result.error };
+        }
+        deps.dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
+        return {
+          ok: true,
+          clipId: body.clipId,
+          startBeat: newStartBeat,
+          endBeat: newEndBeat,
+          durationBeats: newEndBeat - newStartBeat,
+          note: "Trimmed clip immediately (undoable).",
+        };
+      }
+
+      case "moveClipsToTrack": {
+        const { clipIds, trackId } = input as {
+          clipIds?: string[];
+          trackId: string;
+        };
+        const store = deps.getStore();
+        const project = store.committed;
+        const items = resolveClipGroupItems(project, store, clipIds);
+        const result = buildMoveClipsToTrackPatches(items, trackId, project);
+        if (!result.ok) {
+          return { ok: false, error: result.error };
+        }
+        deps.dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
+        return {
+          ok: true,
+          trackId,
+          movedClipIds: result.movedClipIds,
+          note: "Moved clip(s) to track immediately (undoable).",
+        };
+      }
+
+      case "setTrackMute": {
+        const { trackId: rawTrackId, mute } = input as {
+          trackId?: string;
+          mute: boolean;
+        };
+        const project = deps.getStore().committed;
+        const trackId = resolveTrackIdOrDefault(project, rawTrackId);
+        if (!trackId) {
+          return { ok: false, error: "No track found (provide trackId or select a track)." };
+        }
+        deps.dispatch({ type: "SET_TRACK_MUTE", trackId, mute });
+        return { ok: true, trackId, mute, note: "Updated track mute (undoable)." };
+      }
+
+      case "setTrackSolo": {
+        const { trackId: rawTrackId, solo } = input as {
+          trackId?: string;
+          solo: boolean;
+        };
+        const project = deps.getStore().committed;
+        const trackId = resolveTrackIdOrDefault(project, rawTrackId);
+        if (!trackId) {
+          return { ok: false, error: "No track found (provide trackId or select a track)." };
+        }
+        deps.dispatch({ type: "SET_TRACK_SOLO", trackId, solo });
+        return { ok: true, trackId, solo, note: "Updated track solo (undoable)." };
       }
     }
   } catch (error) {

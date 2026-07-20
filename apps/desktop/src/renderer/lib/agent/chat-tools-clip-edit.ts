@@ -1,11 +1,20 @@
 import {
+  buildAudioSplitPatches,
   buildClipDeletePatches,
   buildClipGroupMovePatches,
   buildDuplicateClipPatches,
+  buildMidiSplitPatches,
   projectEndBeat,
+  resizeMidiClipContent,
+  splitMidiClipAtBeat,
   type ClipGroupItem,
   type DestinationTrackRef,
 } from "@/lib/editor/clip-edit";
+import {
+  MIN_CLIP_DURATION_BEATS,
+  trimAudioClipEnd,
+  trimAudioClipStart,
+} from "@/lib/editor/audio-clip-edit";
 import {
   isPreviewOnlyClip,
   type AudioClip,
@@ -158,3 +167,226 @@ export function buildMoveClipsPatches(
 }
 
 export { buildClipDeletePatches };
+
+const EPSILON = 1e-6;
+
+export function buildSplitClipsPatches(
+  items: readonly ClipGroupItem[],
+  splitBeat: Beat,
+  options: {
+    createClipId?: () => ClipId;
+    createNoteId?: () => NoteId;
+  } = {},
+): { patches: ProjectPatch[]; newClipIds: ClipId[]; splitCount: number } {
+  const nextClipId = options.createClipId ?? createClipId;
+  const nextNoteId = options.createNoteId ?? createNoteId;
+  const patches: ProjectPatch[] = [];
+  const newClipIds: ClipId[] = [];
+  let splitCount = 0;
+
+  for (const item of items) {
+    if (item.clip.locked) continue;
+
+    const clipEnd = item.clip.startBeat + item.clip.durationBeats;
+    if (
+      splitBeat <= item.clip.startBeat + EPSILON ||
+      splitBeat >= clipEnd - EPSILON
+    ) {
+      continue;
+    }
+
+    const splitPatches =
+      item.kind === "midi"
+        ? buildMidiSplitPatches(
+            item.trackId,
+            item.clip as MidiClip,
+            splitBeat,
+            { createClipId: nextClipId, createNoteId: nextNoteId },
+          )
+        : buildAudioSplitPatches(
+            item.trackId,
+            item.clip as AudioClip,
+            splitBeat,
+            nextClipId,
+          );
+
+    if (!splitPatches) continue;
+
+    patches.push(...splitPatches);
+    splitCount += 1;
+    const rightPatch = splitPatches[1];
+    if (rightPatch?.type === "addMidiClip") {
+      newClipIds.push(rightPatch.clip.id);
+    } else if (rightPatch?.type === "addAudioClip") {
+      newClipIds.push(rightPatch.clip.id);
+    }
+  }
+
+  return { patches, newClipIds, splitCount };
+}
+
+export type TrimClipPatchesResult =
+  | { ok: true; patches: ProjectPatch[] }
+  | { ok: false; error: string };
+
+export function buildTrimClipPatches(
+  item: ClipGroupItem,
+  newStartBeat: Beat,
+  newEndBeat: Beat,
+  maxBeat: Beat,
+): TrimClipPatchesResult {
+  if (item.clip.locked) {
+    return { ok: false, error: "Clip is locked." };
+  }
+
+  const duration = newEndBeat - newStartBeat;
+  if (duration < MIN_CLIP_DURATION_BEATS - EPSILON) {
+    return { ok: false, error: "Trim range is too short." };
+  }
+
+  const clipEnd = item.clip.startBeat + item.clip.durationBeats;
+  if (
+    newStartBeat < item.clip.startBeat - EPSILON ||
+    newEndBeat > clipEnd + EPSILON
+  ) {
+    return {
+      ok: false,
+      error:
+        "Trim bounds must lie within the clip (use absolute timeline bars/beats inside the clip span).",
+    };
+  }
+
+  if (item.kind === "midi") {
+    const clip = item.clip as MidiClip;
+    let working = clip;
+    if (newStartBeat > clip.startBeat + EPSILON) {
+      const split = splitMidiClipAtBeat(working, newStartBeat);
+      if (!split) {
+        return { ok: false, error: "Could not trim clip start." };
+      }
+      working = { ...split.right, id: clip.id };
+    }
+    const trimmed = resizeMidiClipContent(
+      working,
+      newEndBeat - working.startBeat,
+      maxBeat,
+      null,
+    );
+    return {
+      ok: true,
+      patches: [
+        {
+          type: "replaceMidiClip",
+          trackId: item.trackId,
+          clipId: clip.id,
+          clip: trimmed,
+        },
+      ],
+    };
+  }
+
+  const clip = item.clip as AudioClip;
+  const trimOptions = {
+    maxBeat,
+    snap: null as Beat | null,
+    sourceDurationBeats: null as Beat | null,
+  };
+  let working = clip;
+  if (newStartBeat > clip.startBeat + EPSILON) {
+    working = trimAudioClipStart(working, newStartBeat, trimOptions);
+  }
+  if (newEndBeat < working.startBeat + working.durationBeats - EPSILON) {
+    working = trimAudioClipEnd(working, newEndBeat, trimOptions);
+  }
+
+  return {
+    ok: true,
+    patches: [
+      {
+        type: "replaceAudioClip",
+        trackId: item.trackId,
+        clipId: clip.id,
+        clip: working,
+      },
+    ],
+  };
+}
+
+export type MoveClipsToTrackResult =
+  | { ok: true; patches: ProjectPatch[]; movedClipIds: ClipId[] }
+  | { ok: false; error: string };
+
+export function buildMoveClipsToTrackPatches(
+  items: readonly ClipGroupItem[],
+  destinationTrackId: string,
+  project: Project,
+): MoveClipsToTrackResult {
+  const destination = project.tracks.find((track) => track.id === destinationTrackId);
+  if (!destination) {
+    return { ok: false, error: `Track not found: ${destinationTrackId}` };
+  }
+  if (destination.kind !== "midi" && destination.kind !== "audio") {
+    return { ok: false, error: "Destination must be a MIDI or audio track." };
+  }
+
+  const patches: ProjectPatch[] = [];
+  const movedClipIds: ClipId[] = [];
+
+  for (const item of items) {
+    if (item.trackId === destinationTrackId) continue;
+    if (item.clip.locked) continue;
+    if (item.kind !== destination.kind) {
+      return {
+        ok: false,
+        error: `Clip ${item.clip.id} is ${item.kind} but destination track is ${destination.kind}.`,
+      };
+    }
+
+    if (item.kind === "midi") {
+      const clip = item.clip as MidiClip;
+      patches.push({
+        type: "removeMidiClip",
+        trackId: item.trackId,
+        clipId: clip.id,
+      });
+      patches.push({
+        type: "addMidiClip",
+        trackId: destinationTrackId,
+        clip: { ...clip, trackId: destinationTrackId },
+      });
+    } else {
+      const clip = item.clip as AudioClip;
+      patches.push({
+        type: "removeAudioClip",
+        trackId: item.trackId,
+        clipId: clip.id,
+      });
+      patches.push({
+        type: "addAudioClip",
+        trackId: destinationTrackId,
+        clip: { ...clip, trackId: destinationTrackId },
+      });
+    }
+    movedClipIds.push(item.clip.id);
+  }
+
+  if (patches.length === 0) {
+    return {
+      ok: false,
+      error:
+        "No clips moved (check clipIds or selection, locked clips, or clips already on that track).",
+    };
+  }
+
+  return { ok: true, patches, movedClipIds };
+}
+
+export function resolveTrackIdOrDefault(
+  project: Project,
+  trackId?: string,
+): string | null {
+  if (trackId) {
+    return project.tracks.some((track) => track.id === trackId) ? trackId : null;
+  }
+  return project.selection.trackIds[0] ?? project.tracks[0]?.id ?? null;
+}
