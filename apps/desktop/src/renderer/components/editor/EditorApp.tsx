@@ -8,7 +8,17 @@ import {
   useMemo,
   useState,
 } from "react";
-import { Plus, Upload, FileAudio, Copy, ClipboardPaste, CopyPlus, Trash2, Scissors } from "lucide-react";
+import {
+  ChevronDown,
+  Plus,
+  Upload,
+  FileAudio,
+  Copy,
+  ClipboardPaste,
+  CopyPlus,
+  Trash2,
+  Scissors,
+} from "lucide-react";
 import { TransportBar } from "./TransportBar";
 import { SectionAddButton, SectionLane } from "./SectionLane";
 import { TimelineRuler } from "./TimelineRuler";
@@ -21,6 +31,11 @@ import { AppSettingsDialog } from "./AppSettingsDialog";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { ZoomControls } from "./ZoomControls";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Tooltip,
   TooltipContent,
@@ -134,11 +149,11 @@ type DropImportOptions = {
   generationMetadata?: ElevenLabsAudioGenerationMetadata;
 };
 
-const SNAP_OPTIONS: { mode: SnapMode; label: string }[] = [
-  { mode: "bar", label: "Bar" },
-  { mode: "beat", label: "Beat" },
-  { mode: "quarter-beat", label: "1/4" },
-  { mode: "off", label: "Off" },
+const SNAP_OPTIONS: { mode: SnapMode; label: string; description: string }[] = [
+  { mode: "bar", label: "Bar", description: "Snap to bar lines" },
+  { mode: "beat", label: "Beat", description: "Snap to beats" },
+  { mode: "quarter-beat", label: "1/4", description: "Snap to 1/4 beat" },
+  { mode: "off", label: "Off", description: "No snap" },
 ];
 
 function ArrangementEditControls({
@@ -147,6 +162,7 @@ function ArrangementEditControls({
   commands: ArrangementClipCommands;
 }) {
   const { snapMode, setSnapMode } = useArrangementSession();
+  const [snapMenuOpen, setSnapMenuOpen] = useState(false);
   const {
     copy,
     paste,
@@ -159,30 +175,50 @@ function ArrangementEditControls({
     canDelete,
     canSplit,
   } = commands;
+  const activeSnap =
+    SNAP_OPTIONS.find((option) => option.mode === snapMode) ?? SNAP_OPTIONS[1]!;
 
   return (
     <>
-      <div className="flex items-center gap-0.5" role="group" aria-label="Snap grid">
-        {SNAP_OPTIONS.map((option) => (
-          <Tooltip key={option.mode}>
-            <TooltipTrigger asChild>
+      <Popover open={snapMenuOpen} onOpenChange={setSnapMenuOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label={`Snap grid: ${activeSnap.label}`}
+          >
+            Snap {activeSnap.label}
+            <ChevronDown size={14} className="opacity-60" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-44 p-1">
+          <div className="flex flex-col gap-0.5" role="menu" aria-label="Snap grid">
+            {SNAP_OPTIONS.map((option) => (
               <Button
+                key={option.mode}
                 type="button"
                 variant={snapMode === option.mode ? "secondary" : "ghost"}
                 size="sm"
-                className="h-7 px-2 text-[0.6875rem]"
-                aria-pressed={snapMode === option.mode}
-                onClick={() => setSnapMode(option.mode)}
+                className="h-auto justify-start py-2"
+                role="menuitemradio"
+                aria-checked={snapMode === option.mode}
+                onClick={() => {
+                  setSnapMenuOpen(false);
+                  setSnapMode(option.mode);
+                }}
               >
-                {option.label}
+                <span className="flex flex-col items-start gap-0.5">
+                  <span>{option.label}</span>
+                  <span className="text-xs font-normal text-muted-foreground">
+                    {option.description}
+                  </span>
+                </span>
               </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              Snap {option.label === "1/4" ? "1/4 beat" : option.label.toLowerCase()}
-            </TooltipContent>
-          </Tooltip>
-        ))}
-      </div>
+            ))}
+          </div>
+        </PopoverContent>
+      </Popover>
       <div className="flex items-center gap-0.5" role="group" aria-label="Clip editing">
         <Tooltip>
           <TooltipTrigger asChild>
@@ -280,6 +316,7 @@ function EditorAppInner() {
     setTrackRowHeight,
   } = useArrangementZoom();
   const [importError, setImportError] = useState<string | null>(null);
+  const [addTrackMenuOpen, setAddTrackMenuOpen] = useState(false);
   const [isFileDragOver, setIsFileDragOver] = useState(false);
   const importGuardRef = useRef(createImportGuard());
   const projectGenerationRef = useRef(projectGeneration);
@@ -1211,57 +1248,82 @@ function EditorAppInner() {
         >
           <div className="editor-toolbar-secondary">
             <div className="editor-toolbar-group editor-toolbar-group-tracks" aria-label="Track creation">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button type="button" variant="ghost" size="sm" onClick={handleAddMidiTrack}>
-                    <Plus size={14} />
-                    MIDI track
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Add MIDI track</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
+              <Popover open={addTrackMenuOpen} onOpenChange={setAddTrackMenuOpen}>
+                <PopoverTrigger asChild>
                   <Button
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={handleAddAudioTrack}
+                    aria-label="Add track or import"
                   >
                     <Plus size={14} />
-                    Audio track
+                    Add
+                    <ChevronDown size={14} className="opacity-60" />
                   </Button>
-                </TooltipTrigger>
-                <TooltipContent>Add empty audio track</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void handleMidiImport()}
-                  >
-                    <Upload size={14} />
-                    Import MIDI
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Import MIDI file</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => void handleAudioImport()}
-                  >
-                    <FileAudio size={14} />
-                    Import audio
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Import audio file</TooltipContent>
-              </Tooltip>
+                </PopoverTrigger>
+                <PopoverContent align="start" className="w-56 p-1">
+                  <div className="flex flex-col gap-0.5">
+                    <p className="editor-track-menu-heading" data-track-kind="midi">
+                      MIDI
+                    </p>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-auto justify-start gap-2 py-2"
+                      onClick={() => {
+                        setAddTrackMenuOpen(false);
+                        handleAddMidiTrack();
+                      }}
+                    >
+                      <Plus size={14} />
+                      <span>New MIDI track</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-auto justify-start gap-2 py-2"
+                      onClick={() => {
+                        setAddTrackMenuOpen(false);
+                        void handleMidiImport();
+                      }}
+                    >
+                      <Upload size={14} />
+                      <span>Import MIDI…</span>
+                    </Button>
+                    <p className="editor-track-menu-heading" data-track-kind="audio">
+                      Audio
+                    </p>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-auto justify-start gap-2 py-2"
+                      onClick={() => {
+                        setAddTrackMenuOpen(false);
+                        handleAddAudioTrack();
+                      }}
+                    >
+                      <Plus size={14} />
+                      <span>New audio track</span>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-auto justify-start gap-2 py-2"
+                      onClick={() => {
+                        setAddTrackMenuOpen(false);
+                        void handleAudioImport();
+                      }}
+                    >
+                      <FileAudio size={14} />
+                      <span>Import audio…</span>
+                    </Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
               {importError && (
                 <span className="editor-toolbar-status is-error" role="alert">
                   {importError}
