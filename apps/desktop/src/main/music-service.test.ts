@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import {
   collectMusicStream,
+  draftCompositionPlan,
   generateMusic,
   MusicGenerationError,
   MusicNotConfiguredError,
@@ -239,6 +240,182 @@ describe("generateMusic", () => {
     ).rejects.toMatchObject({
       name: "MusicGenerationError",
       message: "ElevenLabs rate limit exceeded. Try again later.",
+    });
+  });
+
+  it("sends composition_plan without music_length_ms for plan-based requests", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      musicResponse([Uint8Array.from([4, 5, 6])]),
+    );
+
+    const data = await generateMusic(
+      {
+        compositionPlan: {
+          chunks: [
+            {
+              text: "Intro groove",
+              durationMs: 5000,
+              positiveStyles: ["funk"],
+              negativeStyles: ["distorted"],
+              contextAdherence: "medium",
+            },
+            {
+              text: "Outro fade",
+              durationMs: 7000,
+              positiveStyles: ["smooth"],
+              negativeStyles: [],
+            },
+          ],
+        },
+        projectGeneration: 2,
+        forceInstrumental: false,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+      },
+    );
+
+    expect(fetchMusic).toHaveBeenCalledOnce();
+    const [, options] = fetchMusic.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(options.body))).toEqual({
+      composition_plan: {
+        chunks: [
+          {
+            text: "Intro groove",
+            duration_ms: 5000,
+            positive_styles: ["funk"],
+            negative_styles: ["distorted"],
+            context_adherence: "medium",
+          },
+          {
+            text: "Outro fade",
+            duration_ms: 7000,
+            positive_styles: ["smooth"],
+            negative_styles: [],
+          },
+        ],
+      },
+      model_id: "music_v2",
+      force_instrumental: false,
+    });
+    expect(data).toEqual(Uint8Array.from([4, 5, 6]));
+  });
+});
+
+describe("draftCompositionPlan", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("maps snake_case plan chunks into the schema shape", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          chunks: [
+            {
+              text: "Intro with soft pads",
+              duration_ms: 5000,
+              positive_styles: ["ambient", "warm"],
+              negative_styles: ["harsh"],
+              context_adherence: "high",
+            },
+            {
+              text: "Build with percussion",
+              duration_ms: 8000,
+              positive_styles: ["driving"],
+            },
+          ],
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
+    );
+
+    const plan = await draftCompositionPlan(
+      {
+        prompt: "Ambient electronic track",
+        musicLengthMs: 13000,
+        projectGeneration: 0,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+      },
+    );
+
+    expect(fetchMusic).toHaveBeenCalledOnce();
+    const [url, options] = fetchMusic.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://api.elevenlabs.io/v1/music/plan");
+    expect(options).toMatchObject({
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "xi-api-key": "test-key",
+      },
+    });
+    expect(JSON.parse(String(options.body))).toEqual({
+      prompt: "Ambient electronic track",
+      music_length_ms: 13000,
+      model_id: "music_v2",
+    });
+    expect(plan).toEqual({
+      chunks: [
+        {
+          text: "Intro with soft pads",
+          durationMs: 5000,
+          positiveStyles: ["ambient", "warm"],
+          negativeStyles: ["harsh"],
+          contextAdherence: "high",
+        },
+        {
+          text: "Build with percussion",
+          durationMs: 8000,
+          positiveStyles: ["driving"],
+          negativeStyles: [],
+        },
+      ],
+    });
+  });
+
+  it("throws when the API key is missing", async () => {
+    await expect(
+      draftCompositionPlan(
+        {
+          prompt: "Ambient pads",
+          musicLengthMs: 5000,
+          projectGeneration: 0,
+        },
+        { env: { ELEVENLABS_API_KEY: "   " } },
+      ),
+    ).rejects.toBeInstanceOf(MusicNotConfiguredError);
+  });
+
+  it("throws when the provider returns an invalid plan shape", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ chunks: [{ text: "Missing duration" }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    await expect(
+      draftCompositionPlan(
+        {
+          prompt: "Ambient pads",
+          musicLengthMs: 5000,
+          projectGeneration: 0,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs returned an invalid composition plan.",
     });
   });
 });

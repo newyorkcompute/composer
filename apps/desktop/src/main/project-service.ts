@@ -127,6 +127,10 @@ export class ProjectService {
     return { projectGeneration: this.projectGeneration };
   }
 
+  getCurrentProjectDirectory(): string | null {
+    return this.currentProjectDirectory;
+  }
+
   private bumpProjectGeneration(): number {
     this.projectGeneration += 1;
     return this.projectGeneration;

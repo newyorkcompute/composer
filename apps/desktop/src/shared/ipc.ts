@@ -2,16 +2,29 @@ import type {
   ComposerPlan,
   ComposerRequest,
 } from "./composer-planner-schema";
-import type { MusicGenerationRequest } from "./music-generation-schema";
+import type {
+  CompositionPlan,
+  MusicGenerationRequest,
+  MusicPlanRequest,
+} from "./music-generation-schema";
 import type {
   ElevenLabsConnectionTestResult,
   ElevenLabsSettingsStatus,
 } from "./elevenlabs-settings";
+import type {
+  AgentChunkEnvelope,
+  AgentStatus,
+  AgentStreamRequest,
+} from "./agent-chat";
+import { AGENT_IPC_CHANNELS } from "./agent-chat";
+import type { StoredChat } from "./chat-file";
 import type { Project } from "../renderer/lib/project";
 
 export const IPC_CHANNELS = {
+  ...AGENT_IPC_CHANNELS,
   plannerPlan: "planner:plan",
   musicGenerate: "music:generate",
+  musicPlan: "music:plan",
   settingsGetElevenLabs: "settings:elevenlabs:get",
   settingsSetElevenLabs: "settings:elevenlabs:set",
   settingsRemoveElevenLabs: "settings:elevenlabs:remove",
@@ -37,6 +50,8 @@ export const IPC_CHANNELS = {
   projectOpened: "menu:project-opened",
   requestSaveBeforeClose: "app:request-save-before-close",
   closeResponse: "app:close-response",
+  chatLoad: "chat:load",
+  chatSave: "chat:save",
 } as const;
 
 export type MenuCommand =
@@ -93,11 +108,20 @@ export interface StemWavExport {
 
 export interface ComposerDesktopApi {
   version: string;
+  agent: {
+    /** Starts streaming one agent turn; resolves when the stream ends. */
+    stream(request: AgentStreamRequest): Promise<void>;
+    abort(requestId: string): Promise<void>;
+    status(): Promise<AgentStatus>;
+    onChunk(listener: (envelope: AgentChunkEnvelope) => void): () => void;
+  };
   planner: {
     plan(request: ComposerRequest): Promise<ComposerPlan | null>;
   };
   music: {
     generate(request: MusicGenerationRequest): Promise<ImportedAudioFile>;
+    /** Drafts an ElevenLabs composition plan (free; no credits). */
+    plan(request: MusicPlanRequest): Promise<CompositionPlan>;
   };
   settings: {
     getElevenLabs(): Promise<ElevenLabsSettingsStatus>;
@@ -137,6 +161,10 @@ export interface ComposerDesktopApi {
     onProjectOpened(listener: (result: OpenProjectResult) => void): () => void;
     onSaveBeforeClose(listener: () => void): () => void;
     respondToClose(saved: boolean): Promise<void>;
+  };
+  chat: {
+    load(): Promise<StoredChat | null>;
+    save(chat: StoredChat): Promise<boolean>;
   };
 }
 

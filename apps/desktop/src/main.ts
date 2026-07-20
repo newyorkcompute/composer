@@ -14,12 +14,18 @@ import {
 import started from "electron-squirrel-startup";
 
 import { appMetadata } from "./app-metadata";
+import { AgentService } from "./main/agent-service";
+import { ChatStore, storedChatSchema } from "./main/chat-store";
 import { ElevenLabsCredentialStore } from "./main/elevenlabs-credential-store";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
-import { generateMusic } from "./main/music-service";
+import { draftCompositionPlan, generateMusic } from "./main/music-service";
 import { handlePlannerPlan } from "./main/planner-handler";
 import { ProjectService } from "./main/project-service";
-import { musicGenerationRequestSchema } from "./shared/music-generation-schema";
+import { parseAgentStreamRequest } from "./shared/agent-chat";
+import {
+  musicGenerationRequestSchema,
+  musicPlanRequestSchema,
+} from "./shared/music-generation-schema";
 import { projectSchema } from "./shared/project-file";
 import {
   assertExportStemBatch,
@@ -302,10 +308,34 @@ async function dialogError(title: string, detail: string): Promise<void> {
 function registerIpcHandlers(
   service: ProjectService,
   settings: ElevenLabsSettingsService,
+  agentService: AgentService,
+  chatStore: ChatStore,
 ): void {
   ipcMain.handle(IPC_CHANNELS.plannerPlan, async (event, input: unknown) => {
     trustedWindow(event);
     return handlePlannerPlan(input, { isPackaged: app.isPackaged });
+  });
+
+  ipcMain.handle(IPC_CHANNELS.agentStream, async (event, input: unknown) => {
+    const window = trustedWindow(event);
+    const request = parseAgentStreamRequest(input);
+    await agentService.stream(request, {
+      send: (envelope) => {
+        if (window.isDestroyed()) return;
+        window.webContents.send(IPC_CHANNELS.agentChunk, envelope);
+      },
+    });
+  });
+  ipcMain.handle(IPC_CHANNELS.agentAbort, (event, requestId: unknown) => {
+    trustedWindow(event);
+    if (typeof requestId !== "string" || requestId.length === 0) {
+      throw new Error("Invalid agent abort request.");
+    }
+    agentService.abort(requestId);
+  });
+  ipcMain.handle(IPC_CHANNELS.agentStatus, (event) => {
+    trustedWindow(event);
+    return { configured: agentService.isConfigured() };
   });
 
   ipcMain.handle(IPC_CHANNELS.musicGenerate, async (event, input: unknown) => {
@@ -320,6 +350,15 @@ function registerIpcHandlers(
       audio,
       request.projectGeneration,
     );
+  });
+
+  ipcMain.handle(IPC_CHANNELS.musicPlan, async (event, input: unknown) => {
+    trustedWindow(event);
+    const request = musicPlanRequestSchema.parse(input);
+    const apiKey = await settings.resolveApiKey();
+    return draftCompositionPlan(request, {
+      env: { ELEVENLABS_API_KEY: apiKey },
+    });
   });
 
   ipcMain.handle(IPC_CHANNELS.settingsGetElevenLabs, (event) => {
@@ -505,6 +544,14 @@ function registerIpcHandlers(
       mainWindow.close();
     }
   });
+  ipcMain.handle(IPC_CHANNELS.chatLoad, (event) => {
+    trustedWindow(event);
+    return chatStore.load();
+  });
+  ipcMain.handle(IPC_CHANNELS.chatSave, (event, input: unknown) => {
+    trustedWindow(event);
+    return chatStore.save(storedChatSchema.parse(input));
+  });
 }
 
 const createWindow = () => {
@@ -613,11 +660,18 @@ app.whenReady().then(async () => {
     safeStorage,
   );
   const settingsService = new ElevenLabsSettingsService(credentialStore);
+  const agentService = new AgentService();
+  const chatStore = new ChatStore(() => projectService!.getCurrentProjectDirectory());
   await projectService.initialize();
   protocol.handle("composer-asset", (request) =>
     projectService!.getAssetResponse(request.url),
   );
-  registerIpcHandlers(projectService, settingsService);
+  registerIpcHandlers(
+    projectService,
+    settingsService,
+    agentService,
+    chatStore,
+  );
   createWindow();
   await rebuildApplicationMenu();
 

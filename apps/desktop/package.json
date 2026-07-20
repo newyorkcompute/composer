@@ -9,8 +9,11 @@
   },
   "dependencies": {
     "@ai-sdk/openai": "^3.0.84",
+    "@ai-sdk/react": "^3.0.232",
     "@fontsource-variable/geist": "^5.2.9",
     "@fontsource-variable/geist-mono": "^5.2.8",
+    "@shadcn/helpers": "^0.1.0",
+    "@shadcn/react": "^0.2.1",
     "@tonejs/midi": "^2.0.28",
     "ai": "^6.0.224",
     "class-variance-authority": "^0.7.1",

@@ -1,0 +1,177 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useChat } from "@ai-sdk/react";
+import {
+  lastAssistantMessageIsCompleteWithToolCalls,
+  type UIMessage,
+} from "ai";
+
+import type { AgentContextRef } from "../../shared/agent-chat";
+import type { StoredChat } from "../../shared/chat-file";
+import { buildCompactProjectContext } from "@/lib/agent/context";
+import {
+  clearPendingPreviewAssets,
+  executeChatTool,
+  takePendingPreviewAssets,
+  type ChatToolDeps,
+} from "@/lib/agent/chat-tools";
+import { IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
+import { useProjectStore } from "@/hooks/useProjectStore";
+
+export interface ComposerChatHelpers {
+  messages: UIMessage[];
+  status: ReturnType<typeof useChat>["status"];
+  error: Error | undefined;
+  isBusy: boolean;
+  sendChatMessage(text: string, contextRefs?: AgentContextRef[]): void;
+  stop(): void;
+  clearError(): void;
+  applyPreview(): void;
+  rejectPreview(): void;
+}
+
+/**
+ * Wires `useChat` to the main-process agent over IPC and executes every
+ * tool call against the project store (client-side tool pattern).
+ */
+export function useComposerChat(): ComposerChatHelpers {
+  const { store, dispatch, projectGeneration } = useProjectStore();
+  const storeRef = useRef(store);
+  storeRef.current = store;
+  const generationRef = useRef(projectGeneration);
+  generationRef.current = projectGeneration;
+
+  const transport = useMemo(
+    () =>
+      new IpcChatTransport({
+        getContext: () => buildCompactProjectContext(storeRef.current.committed),
+      }),
+    [],
+  );
+
+  const addToolResultRef = useRef<
+    ReturnType<typeof useChat>["addToolResult"] | null
+  >(null);
+
+  const chat = useChat({
+    transport,
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
+    onToolCall: async ({ toolCall }) => {
+      const deps: ChatToolDeps = {
+        getStore: () => storeRef.current,
+        dispatch,
+        getProjectGeneration: () => generationRef.current,
+      };
+      const addToolResult = addToolResultRef.current;
+      if (!addToolResult) return;
+      try {
+        const output = await executeChatTool(
+          toolCall.toolName,
+          toolCall.input,
+          deps,
+        );
+        void addToolResult({
+          tool: toolCall.toolName,
+          toolCallId: toolCall.toolCallId,
+          output,
+        });
+      } catch (error) {
+        void addToolResult({
+          state: "output-error",
+          tool: toolCall.toolName,
+          toolCallId: toolCall.toolCallId,
+          errorText:
+            error instanceof Error ? error.message : "Tool execution failed.",
+        });
+      }
+    },
+  });
+  addToolResultRef.current = chat.addToolResult;
+
+  const { sendMessage, stop, clearError, status, messages, error, setMessages } =
+    chat;
+
+  // Persist chat history as a chat.json sidecar in the project directory.
+  // Reload whenever the project session changes (open/new project).
+  const projectId = store.committed.id;
+  const persistenceKey = `${projectGeneration}:${projectId}`;
+  const loadedKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (loadedKeyRef.current === persistenceKey) return;
+    loadedKeyRef.current = persistenceKey;
+    clearPendingPreviewAssets();
+    let cancelled = false;
+    void window.composer.chat
+      .load()
+      .then((stored) => {
+        if (cancelled || loadedKeyRef.current !== persistenceKey) return;
+        setMessages(
+          stored && stored.chatId === projectId
+            ? (stored.messages as UIMessage[])
+            : [],
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setMessages([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [persistenceKey, projectId, setMessages]);
+
+  useEffect(() => {
+    if (status !== "ready" || messages.length === 0) return;
+    if (loadedKeyRef.current !== persistenceKey) return;
+    const timeout = window.setTimeout(() => {
+      void window.composer.chat
+        .save({
+          version: 1,
+          chatId: projectId,
+          updatedAt: new Date().toISOString(),
+          messages: messages as StoredChat["messages"],
+        })
+        .catch(() => {
+          // Unsaved projects have no sidecar; ignore.
+        });
+    }, 1000);
+    return () => window.clearTimeout(timeout);
+  }, [messages, persistenceKey, projectId, status]);
+
+  const sendChatMessage = useCallback(
+    (text: string, contextRefs?: AgentContextRef[]) => {
+      const body: AgentSendBody = contextRefs?.length ? { contextRefs } : {};
+      void sendMessage({ text }, { body });
+    },
+    [sendMessage],
+  );
+
+  const applyPreview = useCallback(() => {
+    clearPendingPreviewAssets();
+    dispatch({ type: "APPLY_PREVIEW" });
+  }, [dispatch]);
+
+  const rejectPreview = useCallback(() => {
+    dispatch({ type: "REJECT_PREVIEW" });
+    const generation = generationRef.current;
+    for (const assetPath of takePendingPreviewAssets()) {
+      void window.composer.files
+        .deleteStagedAsset(assetPath, { projectGeneration: generation })
+        .catch(() => {
+          // Best-effort cleanup of rejected generated audio.
+        });
+    }
+  }, [dispatch]);
+
+  return {
+    messages,
+    status,
+    error,
+    isBusy: status === "submitted" || status === "streaming",
+    sendChatMessage,
+    stop: () => void stop(),
+    clearError,
+    applyPreview,
+    rejectPreview,
+  };
+}

@@ -6,15 +6,31 @@ import {
   type MenuCommand,
   type OpenProjectResult,
 } from "./shared/ipc";
+import type { AgentChunkEnvelope } from "./shared/agent-chat";
 
 const api: ComposerDesktopApi = {
   version: "0.1.0",
+  agent: {
+    stream: (request) => ipcRenderer.invoke(IPC_CHANNELS.agentStream, request),
+    abort: (requestId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.agentAbort, requestId),
+    status: () => ipcRenderer.invoke(IPC_CHANNELS.agentStatus),
+    onChunk: (listener) => {
+      const wrapped = (
+        _event: Electron.IpcRendererEvent,
+        envelope: AgentChunkEnvelope,
+      ) => listener(envelope);
+      ipcRenderer.on(IPC_CHANNELS.agentChunk, wrapped);
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.agentChunk, wrapped);
+    },
+  },
   planner: {
     plan: (request) => ipcRenderer.invoke(IPC_CHANNELS.plannerPlan, request),
   },
   music: {
     generate: (request) =>
       ipcRenderer.invoke(IPC_CHANNELS.musicGenerate, request),
+    plan: (request) => ipcRenderer.invoke(IPC_CHANNELS.musicPlan, request),
   },
   settings: {
     getElevenLabs: () =>
@@ -54,6 +70,10 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.exportWav, suggestedName, data),
     exportWavStems: (stems) =>
       ipcRenderer.invoke(IPC_CHANNELS.exportWavStems, stems),
+  },
+  chat: {
+    load: () => ipcRenderer.invoke(IPC_CHANNELS.chatLoad),
+    save: (chat) => ipcRenderer.invoke(IPC_CHANNELS.chatSave, chat),
   },
   app: {
     onMenuCommand: (listener) => {
