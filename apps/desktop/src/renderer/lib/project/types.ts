@@ -247,7 +247,7 @@ export type StoreAction =
   | { type: "ADD_AUDIO_TRACK"; track: AudioTrack }
   | { type: "ADD_AUDIO_CLIP"; trackId: TrackId; clip: AudioClip }
   | { type: "RENAME_TRACK"; trackId: TrackId; name: string }
-  | { type: "REMOVE_TRACK"; trackId: TrackId }
+  | { type: "REMOVE_TRACKS"; trackIds: TrackId[] }
   | {
       type: "ADD_SECTION";
       section: Pick<Section, "id" | "name" | "startBar" | "endBar" | "color">;

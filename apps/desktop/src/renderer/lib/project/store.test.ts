@@ -472,7 +472,7 @@ describe("projectReducer", () => {
       },
     });
 
-    state = projectReducer(state, { type: "REMOVE_TRACK", trackId: "trk-lead" });
+    state = projectReducer(state, { type: "REMOVE_TRACKS", trackIds: ["trk-lead"] });
     expect(state.preview).toBeNull();
     expect(state.committed.tracks.some((t) => t.id === "trk-lead")).toBe(false);
     expect(state.committed.selection.trackIds).toEqual(["trk-drums"]);
@@ -493,13 +493,50 @@ describe("projectReducer", () => {
         noteIds: [],
       },
     });
-    state = projectReducer(state, { type: "REMOVE_TRACK", trackId: "trk-arp" });
+    state = projectReducer(state, { type: "REMOVE_TRACKS", trackIds: ["trk-arp"] });
     expect(state.committed.tracks).toHaveLength(4);
 
     state = projectReducer(state, { type: "UNDO" });
     expect(state.committed.tracks).toHaveLength(5);
     expect(state.committed.tracks.find((t) => t.id === "trk-arp")).toBeDefined();
     expect(state.committed.selection.trackIds).toEqual(["trk-arp"]);
+  });
+
+  it("removes multiple tracks in one action and restores them with a single undo", () => {
+    let state = createInitialStore();
+    const totalTracks = state.committed.tracks.length;
+    state = projectReducer(state, {
+      type: "SET_SELECTION",
+      selection: {
+        ...state.committed.selection,
+        trackIds: ["trk-lead", "trk-drums"],
+        clipIds: [],
+        noteIds: [],
+      },
+    });
+
+    state = projectReducer(state, {
+      type: "REMOVE_TRACKS",
+      trackIds: ["trk-lead", "trk-drums"],
+    });
+    expect(state.committed.tracks).toHaveLength(totalTracks - 2);
+    expect(state.committed.selection.trackIds).toEqual([]);
+
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.tracks).toHaveLength(totalTracks);
+    expect(state.committed.selection.trackIds).toEqual([
+      "trk-lead",
+      "trk-drums",
+    ]);
+  });
+
+  it("ignores REMOVE_TRACKS when no ids match", () => {
+    const state = createInitialStore();
+    const next = projectReducer(state, {
+      type: "REMOVE_TRACKS",
+      trackIds: ["missing-track"],
+    });
+    expect(next).toBe(state);
   });
 
   it("cleans selection that points to a preview-only clip on a removed track", () => {
@@ -549,7 +586,7 @@ describe("projectReducer", () => {
       },
     });
 
-    state = projectReducer(state, { type: "REMOVE_TRACK", trackId: "trk-lead" });
+    state = projectReducer(state, { type: "REMOVE_TRACKS", trackIds: ["trk-lead"] });
 
     expect(state.preview).toBeNull();
     expect(state.committed.selection.trackIds).toEqual([]);

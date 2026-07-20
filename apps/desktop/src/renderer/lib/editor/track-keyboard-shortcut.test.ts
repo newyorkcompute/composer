@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type EditorKeyboardDomNode } from "./editor-history-shortcut";
 import {
   resolveArrangementTrackAction,
+  resolveExtendedTrackSelection,
   resolveNextTrackIndex,
   shouldHandleArrangementTrackKey,
 } from "./track-keyboard-shortcut";
@@ -54,6 +55,15 @@ describe("resolveArrangementTrackAction", () => {
     expect(resolveArrangementTrackAction({ key: "ArrowDown" })).toBe(
       "select-next",
     );
+  });
+
+  it("maps shift+arrow keys to selection extension", () => {
+    expect(
+      resolveArrangementTrackAction({ key: "ArrowUp", shiftKey: true }),
+    ).toBe("extend-previous");
+    expect(
+      resolveArrangementTrackAction({ key: "ArrowDown", shiftKey: true }),
+    ).toBe("extend-next");
   });
 
   it("maps Escape to clear selection", () => {
@@ -198,15 +208,35 @@ describe("shouldHandleArrangementTrackKey", () => {
       ).toBeNull();
       expect(
         shouldHandleArrangementTrackKey(
-          trackKeyInput({ key: "ArrowDown", [modifier]: true }),
-        ),
-      ).toBeNull();
-      expect(
-        shouldHandleArrangementTrackKey(
           trackKeyInput({ key: "Escape", [modifier]: true }),
         ),
       ).toBeNull();
     }
+    for (const modifier of ["metaKey", "ctrlKey", "altKey"] as const) {
+      expect(
+        shouldHandleArrangementTrackKey(
+          trackKeyInput({ key: "ArrowDown", [modifier]: true }),
+        ),
+      ).toBeNull();
+    }
+  });
+
+  it("handles shift+arrow as selection extension", () => {
+    expect(
+      shouldHandleArrangementTrackKey(
+        trackKeyInput({ key: "ArrowUp", shiftKey: true }),
+      ),
+    ).toBe("extend-previous");
+    expect(
+      shouldHandleArrangementTrackKey(
+        trackKeyInput({ key: "ArrowDown", shiftKey: true, repeat: true }),
+      ),
+    ).toBe("extend-next");
+    expect(
+      shouldHandleArrangementTrackKey(
+        trackKeyInput({ key: "ArrowDown", shiftKey: true, metaKey: true }),
+      ),
+    ).toBeNull();
   });
 
   it("ignores shortcuts in text-entry targets", () => {
@@ -262,6 +292,112 @@ describe("shouldHandleArrangementTrackKey", () => {
         }),
       ),
     ).toBeNull();
+  });
+});
+
+describe("resolveExtendedTrackSelection", () => {
+  const trackIds = ["track-a", "track-b", "track-c", "track-d"];
+
+  it("returns null when there are no tracks", () => {
+    expect(
+      resolveExtendedTrackSelection({
+        trackIds: [],
+        selectedTrackIds: [],
+        direction: "next",
+      }),
+    ).toBeNull();
+  });
+
+  it("starts a selection like a plain arrow press when nothing is selected", () => {
+    expect(
+      resolveExtendedTrackSelection({
+        trackIds,
+        selectedTrackIds: [],
+        direction: "next",
+      }),
+    ).toEqual(["track-a"]);
+    expect(
+      resolveExtendedTrackSelection({
+        trackIds,
+        selectedTrackIds: [],
+        direction: "previous",
+      }),
+    ).toEqual(["track-d"]);
+  });
+
+  it("grows the selection from the lead track", () => {
+    expect(
+      resolveExtendedTrackSelection({
+        trackIds,
+        selectedTrackIds: ["track-b"],
+        direction: "next",
+      }),
+    ).toEqual(["track-b", "track-c"]);
+    expect(
+      resolveExtendedTrackSelection({
+        trackIds,
+        selectedTrackIds: ["track-b", "track-c"],
+        direction: "next",
+      }),
+    ).toEqual(["track-b", "track-c", "track-d"]);
+    expect(
+      resolveExtendedTrackSelection({
+        trackIds,
+        selectedTrackIds: ["track-c"],
+        direction: "previous",
+      }),
+    ).toEqual(["track-c", "track-b"]);
+  });
+
+  it("shrinks the selection when stepping back toward the anchor", () => {
+    expect(
+      resolveExtendedTrackSelection({
+        trackIds,
+        selectedTrackIds: ["track-b", "track-c", "track-d"],
+        direction: "previous",
+      }),
+    ).toEqual(["track-b", "track-c"]);
+    expect(
+      resolveExtendedTrackSelection({
+        trackIds,
+        selectedTrackIds: ["track-c", "track-b"],
+        direction: "next",
+      }),
+    ).toEqual(["track-c"]);
+  });
+
+  it("does not wrap past the ends of the track list", () => {
+    expect(
+      resolveExtendedTrackSelection({
+        trackIds,
+        selectedTrackIds: ["track-c", "track-d"],
+        direction: "next",
+      }),
+    ).toBeNull();
+    expect(
+      resolveExtendedTrackSelection({
+        trackIds,
+        selectedTrackIds: ["track-b", "track-a"],
+        direction: "previous",
+      }),
+    ).toBeNull();
+  });
+
+  it("ignores selected ids that are not in the track list", () => {
+    expect(
+      resolveExtendedTrackSelection({
+        trackIds,
+        selectedTrackIds: ["missing", "track-b"],
+        direction: "next",
+      }),
+    ).toEqual(["track-b", "track-c"]);
+    expect(
+      resolveExtendedTrackSelection({
+        trackIds,
+        selectedTrackIds: ["missing"],
+        direction: "next",
+      }),
+    ).toEqual(["track-a"]);
   });
 });
 

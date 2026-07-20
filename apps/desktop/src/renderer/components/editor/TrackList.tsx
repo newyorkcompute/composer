@@ -443,7 +443,7 @@ const TrackRow = memo(function TrackRow({
               role="menuitem"
               className="is-danger"
               onClick={() => {
-                dispatch({ type: "REMOVE_TRACK", trackId: track.id });
+                dispatch({ type: "REMOVE_TRACKS", trackIds: [track.id] });
                 setMenu(null);
               }}
             >
