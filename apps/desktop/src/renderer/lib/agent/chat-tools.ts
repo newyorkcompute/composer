@@ -29,6 +29,16 @@ import {
   type ProjectStore,
   type StoreAction,
 } from "@/lib/project";
+import {
+  buildClipDeletePatches,
+  buildRepeatClipPatches,
+  buildRenameClipPatches,
+  destinationTracksFromProject,
+  buildMoveClipsPatches,
+  resolveClipGroupItems,
+} from "@/lib/agent/chat-tools-clip-edit";
+
+export { resolveClipGroupItems } from "@/lib/agent/chat-tools-clip-edit";
 
 /**
  * Renderer-side execution of the chat agent's client tools. Every tool call
@@ -630,6 +640,110 @@ export async function executeChatTool(
         const { scale } = input as { scale: never };
         deps.dispatch({ type: "SET_SCALE", scale });
         return { ok: true, scale: deps.getStore().committed.scale };
+      }
+
+      case "repeatClips": {
+        const { clipIds, count } = input as {
+          clipIds?: string[];
+          count: number;
+        };
+        const store = deps.getStore();
+        const project = store.committed;
+        const items = resolveClipGroupItems(project, store, clipIds);
+        const result = buildRepeatClipPatches({
+          items,
+          count,
+          destinationTracks: destinationTracksFromProject(project),
+          maxBeat:
+            project.lengthBars * project.timeSignature.beatsPerBar,
+        });
+        if (!result.ok) {
+          return { ok: false, error: result.error };
+        }
+        deps.dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
+        return {
+          ok: true,
+          addedClipIds: result.newClipIds,
+          note: `Repeated clip(s) to ${count} consecutive instance(s) (undoable).`,
+        };
+      }
+
+      case "moveClips": {
+        const { clipIds, deltaBars } = input as {
+          clipIds?: string[];
+          deltaBars: number;
+        };
+        const store = deps.getStore();
+        const project = store.committed;
+        const items = resolveClipGroupItems(project, store, clipIds);
+        if (items.length === 0) {
+          return {
+            ok: false,
+            error: "No clips to move (check clipIds or selection).",
+          };
+        }
+        const deltaBeats = deltaBars * project.timeSignature.beatsPerBar;
+        const patches = buildMoveClipsPatches(items, deltaBeats, project);
+        if (!patches || patches.length === 0) {
+          return {
+            ok: false,
+            error: "Clips could not be moved (already at timeline bounds or zero delta).",
+          };
+        }
+        deps.dispatch({ type: "COMMIT_PATCHES", patches });
+        return {
+          ok: true,
+          deltaBars,
+          deltaBeats,
+          movedClipIds: items.map((item) => item.clip.id),
+          note: "Moved clip(s) immediately (undoable).",
+        };
+      }
+
+      case "deleteClips": {
+        const { clipIds } = input as { clipIds?: string[] };
+        const store = deps.getStore();
+        const project = store.committed;
+        const items = resolveClipGroupItems(project, store, clipIds);
+        const editable = items.filter((item) => !item.clip.locked);
+        const { patches, removedClipIds, skippedLockedClipIds } =
+          buildClipDeletePatches(editable);
+        if (patches.length === 0) {
+          return {
+            ok: false,
+            error:
+              items.length === 0
+                ? "No clips to delete (check clipIds or selection)."
+                : "No deletable clips (all selected clips are locked).",
+            skippedLockedClipIds,
+          };
+        }
+        deps.dispatch({ type: "COMMIT_PATCHES", patches });
+        return {
+          ok: true,
+          removedClipIds,
+          skippedLockedClipIds,
+          note: "Deleted clip(s) immediately (undoable).",
+        };
+      }
+
+      case "renameClip": {
+        const { clipId, name } = input as { clipId: string; name: string };
+        const store = deps.getStore();
+        const project = store.committed;
+        const items = resolveClipGroupItems(project, store, [clipId]);
+        const item = items[0];
+        if (!item) {
+          return { ok: false, error: `Clip not found: ${clipId}` };
+        }
+        const patches = buildRenameClipPatches(item, name);
+        deps.dispatch({ type: "COMMIT_PATCHES", patches });
+        return {
+          ok: true,
+          clipId,
+          name,
+          note: "Renamed clip immediately (undoable).",
+        };
       }
     }
   } catch (error) {
