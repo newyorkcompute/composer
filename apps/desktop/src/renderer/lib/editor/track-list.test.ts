@@ -1,10 +1,25 @@
 import { describe, expect, it } from "vitest";
-import type { Track } from "@/lib/project";
+import type { MidiClip, Track } from "@/lib/project";
 import {
   areTrackRowPropsEqual,
+  createOpenTrackSelection,
   createSelectTrackSelection,
   getTrackRowDensity,
+  resolveClipIdForTrackOpen,
 } from "./track-list";
+
+const midiClip = (
+  id: string,
+  startBeat: number,
+  durationBeats: number,
+): MidiClip =>
+  ({
+    id,
+    name: id,
+    startBeat,
+    durationBeats,
+    notes: [],
+  }) as MidiClip;
 
 const midiTrack = (id: string, overrides: Partial<Track> = {}): Track =>
   ({
@@ -42,9 +57,47 @@ describe("createSelectTrackSelection", () => {
   });
 });
 
+describe("resolveClipIdForTrackOpen", () => {
+  const track = midiTrack("trk-a", {
+    clips: [
+      midiClip("clip-a", 0, 4),
+      midiClip("clip-b", 8, 4),
+      midiClip("clip-c", 16, 4),
+    ],
+  });
+
+  it("prefers the clip under the playhead", () => {
+    expect(resolveClipIdForTrackOpen(track, 9)).toBe("clip-b");
+  });
+
+  it("falls back to the first clip when nothing else matches", () => {
+    expect(resolveClipIdForTrackOpen(track, 100)).toBe("clip-a");
+  });
+
+  it("returns null when the track has no clips", () => {
+    expect(resolveClipIdForTrackOpen(midiTrack("empty"), 0)).toBeNull();
+  });
+});
+
+describe("createOpenTrackSelection", () => {
+  it("selects the track and focused clip while preserving bar range", () => {
+    const track = midiTrack("trk-bass", {
+      clips: [midiClip("clip-bass", 0, 8)],
+    });
+    const barRange = { startBar: 4, endBar: 8 };
+    expect(createOpenTrackSelection(track, barRange, 2)).toEqual({
+      trackIds: ["trk-bass"],
+      clipIds: ["clip-bass"],
+      noteIds: [],
+      barRange,
+    });
+  });
+});
+
 describe("areTrackRowPropsEqual", () => {
   const dispatch = () => {};
   const onSelectTrack = () => {};
+  const onOpenTrack = () => {};
   const baseTrack = midiTrack("trk-a");
 
   const props = {
@@ -55,6 +108,7 @@ describe("areTrackRowPropsEqual", () => {
     trackRowHeight: 56,
     dispatch,
     onSelectTrack,
+    onOpenTrack,
   };
 
   it("skips re-render when row data and callbacks are unchanged", () => {

@@ -1,4 +1,11 @@
-import type { BarRange, Selection, StoreAction, Track, TrackId } from "@/lib/project";
+import type {
+  BarRange,
+  ClipId,
+  Selection,
+  StoreAction,
+  Track,
+  TrackId,
+} from "@/lib/project";
 
 export type TrackRowDensity = "compact" | "default" | "spacious";
 
@@ -10,6 +17,7 @@ export type TrackRowProps = {
   trackRowHeight: number;
   dispatch: (action: StoreAction) => void;
   onSelectTrack: (trackId: TrackId) => void;
+  onOpenTrack: (trackId: TrackId) => void;
 };
 
 export function getTrackRowDensity(height: number): TrackRowDensity {
@@ -31,6 +39,39 @@ export function createSelectTrackSelection(
   };
 }
 
+/**
+ * Pick which clip to focus when opening the bottom editor from a track.
+ * Prefers the clip under the playhead, then the first clip on the track.
+ */
+export function resolveClipIdForTrackOpen(
+  track: Track,
+  playheadBeat: number,
+): ClipId | null {
+  const atPlayhead = track.clips.find(
+    (clip) =>
+      playheadBeat >= clip.startBeat &&
+      playheadBeat < clip.startBeat + clip.durationBeats,
+  );
+  if (atPlayhead) return atPlayhead.id;
+
+  return track.clips[0]?.id ?? null;
+}
+
+/** Selection payload when a track is opened into the piano roll / audio editor. */
+export function createOpenTrackSelection(
+  track: Track,
+  barRange: BarRange | null,
+  playheadBeat: number,
+): Selection {
+  const clipId = resolveClipIdForTrackOpen(track, playheadBeat);
+  return {
+    trackIds: [track.id],
+    clipIds: clipId ? [clipId] : [],
+    noteIds: [],
+    barRange,
+  };
+}
+
 /** Compare row props so memoized rows skip unrelated store updates. */
 export function areTrackRowPropsEqual(
   previous: TrackRowProps,
@@ -43,6 +84,7 @@ export function areTrackRowPropsEqual(
     previous.isAudible === next.isAudible &&
     previous.trackRowHeight === next.trackRowHeight &&
     previous.dispatch === next.dispatch &&
-    previous.onSelectTrack === next.onSelectTrack
+    previous.onSelectTrack === next.onSelectTrack &&
+    previous.onOpenTrack === next.onOpenTrack
   );
 }

@@ -28,9 +28,11 @@ import {
   TRACK_VOLUME_MIN_DB,
   trackVolumeDbToLinear,
 } from "@/lib/audio/track-volume";
+import { playbackEngine } from "@/lib/audio/playback-engine";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import {
   areTrackRowPropsEqual,
+  createOpenTrackSelection,
   createSelectTrackSelection,
   getTrackRowDensity,
   type TrackRowProps,
@@ -47,6 +49,7 @@ const TrackRow = memo(function TrackRow({
   trackRowHeight,
   dispatch,
   onSelectTrack,
+  onOpenTrack,
 }: TrackRowProps) {
   const rowDensity = getTrackRowDensity(trackRowHeight);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -97,6 +100,11 @@ const TrackRow = memo(function TrackRow({
 
   const selectTrack = () => {
     onSelectTrack(track.id);
+  };
+
+  const openTrack = (event: { stopPropagation: () => void }) => {
+    event.stopPropagation();
+    onOpenTrack(track.id);
   };
 
   const startRename = (event?: { stopPropagation: () => void }) => {
@@ -188,6 +196,7 @@ const TrackRow = memo(function TrackRow({
       data-track-kind={track.kind}
       data-audible={isAudible ? "true" : "false"}
       onPointerDownCapture={() => setActiveEditingSurface("arrangement")}
+      onDoubleClick={openTrack}
       onContextMenu={(event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -256,6 +265,7 @@ const TrackRow = memo(function TrackRow({
                 }}
                 onClick={stopRowOverlay}
                 onPointerDown={stopRowOverlay}
+                onDoubleClick={stopRowOverlay}
                 aria-label={`${track.name} instrument`}
               >
                 {INSTRUMENT_CATEGORIES.map((category) => (
@@ -286,6 +296,7 @@ const TrackRow = memo(function TrackRow({
                 dispatch({ type: "SET_TRACK_MUTE", trackId: track.id, mute: !track.mute });
               }}
               onPointerDown={stopRowOverlay}
+              onDoubleClick={stopRowOverlay}
               aria-label={track.mute ? "Unmute track" : "Mute track"}
               aria-pressed={track.mute}
             >
@@ -304,6 +315,7 @@ const TrackRow = memo(function TrackRow({
                 dispatch({ type: "SET_TRACK_SOLO", trackId: track.id, solo: !track.solo });
               }}
               onPointerDown={stopRowOverlay}
+              onDoubleClick={stopRowOverlay}
               aria-label={track.solo ? "Unsolo track" : "Solo track"}
               aria-pressed={track.solo}
             >
@@ -328,6 +340,7 @@ const TrackRow = memo(function TrackRow({
             onValueChange={([pan]) => setDraftPan(pan)}
             onValueCommit={commitPan}
             onPointerDown={beginPanDrag}
+            onDoubleClick={stopRowOverlay}
             onKeyDown={(event) => {
               event.stopPropagation();
               if (event.key === "Escape") {
@@ -354,6 +367,7 @@ const TrackRow = memo(function TrackRow({
                   setIsVolumeFocused(false);
                 }
               }}
+              onDoubleClick={stopRowOverlay}
             >
               <TrackLevelMeter trackId={track.id} trackName={track.name} />
               <Slider
@@ -365,6 +379,7 @@ const TrackRow = memo(function TrackRow({
                 onValueChange={([volumeDb]) => setDraftVolumeDb(volumeDb)}
                 onValueCommit={commitVolume}
                 onPointerDown={beginVolumeDrag}
+                onDoubleClick={stopRowOverlay}
                 onPointerUp={() => {
                   isDraggingVolumeRef.current = false;
                   setIsDraggingVolume(false);
@@ -457,12 +472,18 @@ const TrackRow = memo(function TrackRow({
   );
 }, areTrackRowPropsEqual);
 
-export function TrackList() {
+export function TrackList({
+  onOpenTrack,
+}: {
+  onOpenTrack?: () => void;
+} = {}) {
   const { project, dispatch } = useProjectStore();
   const { trackRowHeight } = useArrangementZoom();
   const listRef = useRef<HTMLDivElement>(null);
   const selectionBarRangeRef = useRef(project.selection.barRange);
   selectionBarRangeRef.current = project.selection.barRange;
+  const tracksRef = useRef(project.tracks);
+  tracksRef.current = project.tracks;
   const selectedTrackIds = project.selection.trackIds;
   const tracks = project.tracks;
   const onSelectTrack = useCallback(
@@ -473,6 +494,22 @@ export function TrackList() {
       });
     },
     [dispatch],
+  );
+  const handleOpenTrack = useCallback(
+    (trackId: TrackId) => {
+      const track = tracksRef.current.find((candidate) => candidate.id === trackId);
+      if (!track) return;
+      dispatch({
+        type: "SET_SELECTION",
+        selection: createOpenTrackSelection(
+          track,
+          selectionBarRangeRef.current,
+          playbackEngine.getCurrentBeat(),
+        ),
+      });
+      onOpenTrack?.();
+    },
+    [dispatch, onOpenTrack],
   );
   const viewport = useArrangementScrollViewport(listRef, ".editor-track-scroll", {
     trackRowHeight,
@@ -506,6 +543,7 @@ export function TrackList() {
               trackRowHeight={trackRowHeight}
               dispatch={dispatch}
               onSelectTrack={onSelectTrack}
+              onOpenTrack={handleOpenTrack}
             />
           );
         })}
