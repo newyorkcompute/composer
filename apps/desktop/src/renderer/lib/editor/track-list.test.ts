@@ -12,14 +12,15 @@ const midiClip = (
   id: string,
   startBeat: number,
   durationBeats: number,
-): MidiClip =>
-  ({
-    id,
-    name: id,
-    startBeat,
-    durationBeats,
-    notes: [],
-  }) as MidiClip;
+): MidiClip => ({
+  id,
+  trackId: "trk",
+  name: id,
+  startBeat,
+  durationBeats,
+  locked: false,
+  notes: [],
+});
 
 const midiTrack = (id: string, overrides: Partial<Track> = {}): Track =>
   ({
