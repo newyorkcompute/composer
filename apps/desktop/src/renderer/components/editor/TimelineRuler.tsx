@@ -17,6 +17,8 @@ import {
 } from "@/lib/editor/viewport-window";
 import { useHorizontalScrollViewport } from "@/hooks/useHorizontalScrollViewport";
 import {
+  CYCLE_LANE_HEIGHT_PX,
+  drawCycleRange,
   hasExceededCycleRangeHorizontalDragThreshold,
   moveCycleRange,
   resizeCycleRangeEnd,
@@ -34,13 +36,15 @@ import { useImperativePlayhead } from "@/hooks/useImperativePlayhead";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { barsToBeats } from "@/lib/project";
 
-type CycleDragMode = "start" | "end" | "move";
+type CycleDragMode = "start" | "end" | "move" | "draw";
 
 type CycleDragState = {
   mode: CycleDragMode;
   pointerId: number;
   startClientX: number;
   startRange: CycleBeatRange;
+  /** Fixed beat the range grows from when drawing a new cycle range. */
+  anchorBeat?: number;
 };
 
 function TimelineRulerPlayhead({
@@ -80,6 +84,7 @@ export function TimelineRuler() {
     cycleEnabled,
     cycleRange,
     setCycleRange,
+    setCycleEnabled,
     toggleCycle,
   } = useArrangementSession();
   const { beatsPerBar } = project.timeSignature;
@@ -154,7 +159,13 @@ export function TimelineRuler() {
       const { mode, startRange, startClientX } = drag;
       let nextRange: CycleBeatRange;
 
-      if (mode === "start") {
+      if (mode === "draw") {
+        nextRange = drawCycleRange(
+          drag.anchorBeat ?? startRange.startBeat,
+          beatFromClientX(clientX),
+          rangeContext,
+        );
+      } else if (mode === "start") {
         nextRange = resizeCycleRangeStart(startRange, beatFromClientX(clientX), rangeContext);
       } else if (mode === "end") {
         nextRange = resizeCycleRangeEnd(startRange, beatFromClientX(clientX), rangeContext);
@@ -181,7 +192,7 @@ export function TimelineRuler() {
         );
       if (exceededDragThreshold) {
         cycleDidMoveRef.current = true;
-      } else if (cycleDrag.mode === "move") {
+      } else if (cycleDrag.mode === "move" || cycleDrag.mode === "draw") {
         return;
       }
       applyCycleDrag(cycleDrag, event.clientX);
@@ -192,6 +203,15 @@ export function TimelineRuler() {
       const preview = cyclePreviewRef.current;
       setCycleDrag(null);
       setCyclePreview(null);
+
+      if (cycleDrag.mode === "draw") {
+        // A plain click in the lane (no drag) leaves the cycle untouched.
+        if (!cycleDidMoveRef.current || !preview) return;
+        setCycleRange(snapCycleRange(preview, rangeContext));
+        setCycleEnabled(true);
+        return;
+      }
+
       if (!preview) return;
       const snapped = snapCycleRange(preview, rangeContext);
       if (
@@ -218,7 +238,7 @@ export function TimelineRuler() {
       window.removeEventListener("pointerup", commitDrag);
       window.removeEventListener("pointercancel", cancelDrag);
     };
-  }, [applyCycleDrag, cycleDrag, rangeContext, setCycleRange]);
+  }, [applyCycleDrag, cycleDrag, rangeContext, setCycleEnabled, setCycleRange]);
 
   const beginCycleDrag = useCallback(
     (event: React.PointerEvent<HTMLElement>, mode: CycleDragMode) => {
@@ -305,13 +325,32 @@ export function TimelineRuler() {
   const handlePointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.button !== 0 || isCycleTarget(e.target)) return;
+
+      // Pointer down in the top cycle lane draws a new cycle range instead of
+      // seeking. Window listeners drive the drag; skip pointer capture so the
+      // ruler's own scrub handlers stay inert.
+      const rulerTop = e.currentTarget.getBoundingClientRect().top;
+      if (e.clientY - rulerTop <= CYCLE_LANE_HEIGHT_PX) {
+        e.preventDefault();
+        const anchorBeat = beatFromClientX(e.clientX);
+        cycleDidMoveRef.current = false;
+        setCycleDrag({
+          mode: "draw",
+          pointerId: e.pointerId,
+          startClientX: e.clientX,
+          startRange: { startBeat: anchorBeat, endBeat: anchorBeat },
+          anchorBeat,
+        });
+        return;
+      }
+
       didDragRef.current = false;
       lastAppliedPointerXRef.current = null;
       setIsScrubbing(true);
       e.currentTarget.setPointerCapture(e.pointerId);
       applyPointerSeek(e.clientX);
     },
-    [applyPointerSeek, isCycleTarget],
+    [applyPointerSeek, beatFromClientX, isCycleTarget],
   );
 
   const handlePointerMove = useCallback(

@@ -7,6 +7,7 @@ import {
   cycleRangeLength,
   cycleRangeToBarRange,
   cycleRangesEqual,
+  drawCycleRange,
   hasExceededCycleRangeHorizontalDragThreshold,
   minCycleBeats,
   moveCycleRange,
@@ -53,6 +54,34 @@ describe("cycle-range-edit", () => {
 
     expect(cycleRangeLength(short)).toBeGreaterThanOrEqual(minCycleBeats("quarter-beat", 4));
     expect(short.endBeat).toBeLessThanOrEqual(2);
+  });
+
+  it("draws a range forward from the anchor", () => {
+    expect(drawCycleRange(8, 20, context)).toEqual({
+      startBeat: 8,
+      endBeat: 20,
+    });
+  });
+
+  it("draws a range backward when dragging left of the anchor", () => {
+    expect(drawCycleRange(20, 8, context)).toEqual({
+      startBeat: 8,
+      endBeat: 20,
+    });
+  });
+
+  it("snaps drawn edges and enforces the minimum length", () => {
+    expect(drawCycleRange(8.13, 8.2, context)).toEqual({
+      startBeat: 8.25,
+      endBeat: 8.5,
+    });
+  });
+
+  it("clamps drawn ranges to the project bounds", () => {
+    expect(drawCycleRange(60, 99, context)).toEqual({
+      startBeat: 60,
+      endBeat: 64,
+    });
   });
 
   it("snaps default range edges to the active snap mode", () => {
