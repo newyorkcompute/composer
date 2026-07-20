@@ -1,0 +1,658 @@
+import {
+  isAgentToolName,
+  type AgentToolCallName,
+} from "../../../shared/agent-tools";
+import { agentTools, type AgentToolName } from "@/lib/agent/tools";
+import { buildMidiExcerpt } from "@/lib/agent/midi-excerpt";
+import { withMelodyDirectionDefaults } from "@/lib/agent/melody-direction";
+import type { MelodyDirectionInput } from "@/lib/agent/schema";
+import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
+import { fitClipWithinProject } from "@/lib/editor/drop-import-batch";
+import {
+  buildElevenLabsMusicPrompt,
+  resolveMusicGenerationTimingForRange,
+  DEFAULT_MUSIC_BAR_COUNT,
+} from "@/lib/music/elevenlabs-generation";
+import {
+  createClipId,
+  createEmptyAudioTrack,
+  createEmptyMidiTrack,
+  createSectionId,
+  getActiveTake,
+  DEFAULT_AUDIO_CLIP_FIELDS,
+  NoMidiTrackError,
+  type AudioClip,
+  type BarRange,
+  type PreviewTake,
+  type PreviewTransaction,
+  type ProjectPatch,
+  type ProjectStore,
+  type StoreAction,
+} from "@/lib/project";
+
+/**
+ * Renderer-side execution of the chat agent's client tools. Every tool call
+ * emitted by the main-process model loop lands here and runs against the
+ * project store; the JSON result is sent back so the loop can continue.
+ */
+
+export interface ChatToolDeps {
+  getStore(): ProjectStore;
+  dispatch(action: StoreAction): void;
+  getProjectGeneration(): number;
+}
+
+/** Staged asset paths belonging to the active (unapplied) audio preview. */
+const pendingPreviewAssets = new Set<string>();
+
+export function takePendingPreviewAssets(): string[] {
+  const assets = [...pendingPreviewAssets];
+  pendingPreviewAssets.clear();
+  return assets;
+}
+
+export function clearPendingPreviewAssets(): void {
+  pendingPreviewAssets.clear();
+}
+
+type ToolResult = Record<string, unknown>;
+
+const PREVIEW_NOTE =
+  "Created a non-destructive preview. The user must click Apply to keep it or Reject to discard it.";
+
+function resolveBarRange(
+  store: ProjectStore,
+  input: { barRange?: BarRange },
+): BarRange {
+  return (
+    input.barRange ??
+    store.committed.selection.barRange ?? {
+      startBar: 0,
+      endBar: Math.min(DEFAULT_MUSIC_BAR_COUNT, store.committed.lengthBars),
+    }
+  );
+}
+
+/** Merges new patches onto the active preview take so layered requests accumulate. */
+function mergeIntoPreview(
+  store: ProjectStore,
+  transaction: PreviewTransaction,
+): PreviewTransaction {
+  const activeTake = getActiveTake(store);
+  if (!activeTake) return transaction;
+  const takes: PreviewTake[] = transaction.takes.map((take) => ({
+    ...take,
+    patches: [...activeTake.patches, ...take.patches],
+  }));
+  return { takes, activeTakeId: transaction.activeTakeId };
+}
+
+function describePatchTargets(
+  store: ProjectStore,
+  patches: readonly ProjectPatch[],
+): string[] {
+  const names = new Set<string>();
+  for (const patch of patches) {
+    if ("trackId" in patch) {
+      const track = store.committed.tracks.find((t) => t.id === patch.trackId);
+      if (track) names.add(track.name);
+    }
+    if (patch.type === "addMidiTrack" || patch.type === "addAudioTrack") {
+      names.add(`${patch.track.name} (new track)`);
+    }
+  }
+  return [...names];
+}
+
+function runMidiGenerationTool(
+  tool: AgentToolName,
+  input: {
+    barRange?: BarRange;
+    seed?: number;
+    style?: string;
+    melodyDirection?: MelodyDirectionInput;
+    trackId?: string;
+  },
+  deps: ChatToolDeps,
+): ToolResult {
+  const store = deps.getStore();
+  const barRange = resolveBarRange(store, input);
+  const result = agentTools[tool]({
+    store,
+    trackId: input.trackId ?? "",
+    barRange,
+    seed: input.seed,
+    ...(input.melodyDirection
+      ? { melodyDirection: withMelodyDirectionDefaults(input.melodyDirection) }
+      : {}),
+  });
+
+  const transaction = mergeIntoPreview(store, result.transaction);
+  deps.dispatch({ type: "START_PREVIEW", transaction });
+
+  const activeTake =
+    transaction.takes.find((t) => t.id === transaction.activeTakeId) ??
+    transaction.takes[0];
+  return {
+    status: "preview-created",
+    tool,
+    barRange,
+    takes: transaction.takes.map((take) => ({
+      name: take.name,
+      description: take.description,
+    })),
+    targetTracks: describePatchTargets(store, activeTake.patches),
+    note: PREVIEW_NOTE,
+  };
+}
+
+interface PlaceGeneratedAudioInput {
+  imported: { assetPath: string; url: string };
+  clipName: string;
+  prompt: string;
+  musicLengthMs: number;
+  barRange: BarRange;
+  maxDurationBeats?: number;
+  trackId?: string;
+  description: string;
+}
+
+/**
+ * Places freshly generated audio as a preview clip on an audio track
+ * (creating one when needed) and registers the staged asset for cleanup
+ * if the user rejects the preview.
+ */
+async function placeGeneratedAudioPreview(
+  input: PlaceGeneratedAudioInput,
+  deps: ChatToolDeps,
+): Promise<{ trackName: string; clip: AudioClip }> {
+  const store = deps.getStore();
+  const project = store.committed;
+
+  const durationBeats = await loadAudioDurationBeats(
+    input.imported.url,
+    project.tempo,
+  );
+
+  const requestedTrack = input.trackId
+    ? project.tracks.find(
+        (track) => track.id === input.trackId && track.kind === "audio",
+      )
+    : undefined;
+  const selectedAudioTrack = project.selection.trackIds
+    .map((id) => project.tracks.find((track) => track.id === id))
+    .find((track) => track?.kind === "audio");
+  const targetTrack = requestedTrack ?? selectedAudioTrack;
+
+  const startBeat =
+    input.barRange.startBar * project.timeSignature.beatsPerBar;
+  const fitted = fitClipWithinProject(
+    startBeat,
+    Math.min(durationBeats, input.maxDurationBeats ?? durationBeats),
+    project.lengthBars,
+    project.timeSignature.beatsPerBar,
+  );
+  if (!fitted) {
+    throw new Error("Generated audio does not fit in the project timeline.");
+  }
+
+  const patches: ProjectPatch[] = [];
+  let trackId = targetTrack?.id;
+  let trackName = targetTrack?.name ?? "";
+  if (!trackId) {
+    const track = createEmptyAudioTrack(input.clipName);
+    trackId = track.id;
+    trackName = `${track.name} (new track)`;
+    patches.push({ type: "addAudioTrack", track });
+  }
+
+  const clip: AudioClip = {
+    id: createClipId("audio-ai"),
+    trackId,
+    name: input.clipName,
+    startBeat: fitted.startBeat,
+    durationBeats: fitted.durationBeats,
+    assetPath: input.imported.assetPath,
+    locked: false,
+    ...DEFAULT_AUDIO_CLIP_FIELDS,
+    generationMetadata: {
+      provider: "elevenlabs",
+      modelId: "music_v2",
+      prompt: input.prompt,
+      generatedAt: new Date().toISOString(),
+      musicLengthMs: input.musicLengthMs,
+      barRange: input.barRange,
+      outputFormat: "mp3_48000_192",
+    },
+  };
+  patches.push({ type: "addAudioClip", trackId, clip });
+
+  const take: PreviewTake = {
+    id: `take-audio-${clip.id}`,
+    name: clip.name,
+    description: input.description,
+    patches,
+  };
+  const transaction = mergeIntoPreview(store, {
+    takes: [take],
+    activeTakeId: take.id,
+  });
+  deps.dispatch({ type: "START_PREVIEW", transaction });
+  pendingPreviewAssets.add(input.imported.assetPath);
+
+  return { trackName, clip };
+}
+
+async function cleanupStagedAsset(
+  assetPath: string,
+  projectGeneration: number,
+): Promise<void> {
+  try {
+    await window.composer.files.deleteStagedAsset(assetPath, {
+      projectGeneration,
+    });
+  } catch {
+    // Best-effort cleanup of abandoned generations.
+  }
+}
+
+async function runGenerateAudio(
+  input: {
+    prompt: string;
+    barRange?: BarRange;
+    trackId?: string;
+    vocals?: boolean;
+  },
+  deps: ChatToolDeps,
+): Promise<ToolResult> {
+  const store = deps.getStore();
+  const project = store.committed;
+  const barRange = resolveBarRange(store, input);
+  const timing = resolveMusicGenerationTimingForRange(project, barRange);
+  const enrichedPrompt = buildElevenLabsMusicPrompt(
+    input.prompt,
+    project,
+    timing.barCount,
+  );
+  const generationAtStart = deps.getProjectGeneration();
+
+  const imported = await window.composer.music.generate({
+    prompt: enrichedPrompt,
+    musicLengthMs: timing.musicLengthMs,
+    forceInstrumental: !input.vocals,
+    projectGeneration: generationAtStart,
+  });
+
+  if (deps.getProjectGeneration() !== generationAtStart) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    return {
+      status: "cancelled",
+      reason: "The project changed while audio was generating.",
+    };
+  }
+
+  try {
+    const targetDurationBeats =
+      (barRange.endBar - barRange.startBar) *
+      project.timeSignature.beatsPerBar;
+    const { trackName } = await placeGeneratedAudioPreview(
+      {
+        imported,
+        clipName: clipNameFromPrompt(input.prompt),
+        prompt: input.prompt.trim(),
+        musicLengthMs: timing.musicLengthMs,
+        barRange,
+        maxDurationBeats: targetDurationBeats,
+        trackId: input.trackId,
+        description: "ElevenLabs Music v2 audio layer",
+      },
+      deps,
+    );
+    return {
+      status: "preview-created",
+      tool: "generateAudio",
+      seconds: Math.round(timing.musicLengthMs / 1000),
+      wasClampedTo30s: timing.wasClamped,
+      barRange,
+      targetTrack: trackName,
+      note: PREVIEW_NOTE,
+    };
+  } catch (error) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    throw error;
+  }
+}
+
+interface PlanChunkInput {
+  text: string;
+  durationMs: number;
+  positiveStyles: string[];
+  negativeStyles?: string[];
+  contextAdherence?: "low" | "medium" | "high";
+}
+
+function chunkSectionName(chunk: PlanChunkInput, index: number): string {
+  const match = chunk.text.match(/^\s*\[([^\]]+)\]/);
+  return match ? match[1].trim() : `Section ${index + 1}`;
+}
+
+async function runDraftCompositionPlan(
+  input: { prompt: string; lengthBars?: number },
+  deps: ChatToolDeps,
+): Promise<ToolResult> {
+  const store = deps.getStore();
+  const project = store.committed;
+  const selection = project.selection.barRange;
+  const lengthBars =
+    input.lengthBars ??
+    (selection ? selection.endBar - selection.startBar : 32);
+  const beats = lengthBars * project.timeSignature.beatsPerBar;
+  const musicLengthMs = Math.min(
+    600_000,
+    Math.max(3_000, Math.round((beats * 60_000) / project.tempo)),
+  );
+
+  const plan = await window.composer.music.plan({
+    prompt: input.prompt,
+    musicLengthMs,
+    projectGeneration: deps.getProjectGeneration(),
+  });
+
+  return {
+    plan,
+    requestedLengthBars: lengthBars,
+    requestedLengthMs: musicLengthMs,
+    note: "Draft plan only — nothing was generated. Review and edit the chunks (styles, lyrics, durations), summarize the structure for the user, and call generateAudioFromPlan when they are happy.",
+  };
+}
+
+async function runGenerateAudioFromPlan(
+  input: {
+    compositionPlan: { chunks: PlanChunkInput[] };
+    startBar?: number;
+    trackId?: string;
+    vocals?: boolean;
+    syncSections?: boolean;
+  },
+  deps: ChatToolDeps,
+): Promise<ToolResult> {
+  const store = deps.getStore();
+  const project = store.committed;
+  const chunks = input.compositionPlan.chunks;
+  const startBar =
+    input.startBar ?? project.selection.barRange?.startBar ?? 0;
+  const totalMs = chunks.reduce((sum, chunk) => sum + chunk.durationMs, 0);
+  const beatsPerBar = project.timeSignature.beatsPerBar;
+  const msPerBar = (beatsPerBar * 60_000) / project.tempo;
+  const totalBars = Math.max(1, Math.round(totalMs / msPerBar));
+  const barRange: BarRange = { startBar, endBar: startBar + totalBars };
+  const generationAtStart = deps.getProjectGeneration();
+
+  const imported = await window.composer.music.generate({
+    compositionPlan: {
+      chunks: chunks.map((chunk) => ({
+        ...chunk,
+        negativeStyles: chunk.negativeStyles ?? [],
+      })),
+    },
+    forceInstrumental: !input.vocals,
+    projectGeneration: generationAtStart,
+  });
+
+  if (deps.getProjectGeneration() !== generationAtStart) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    return {
+      status: "cancelled",
+      reason: "The project changed while audio was generating.",
+    };
+  }
+
+  const planSummary = chunks
+    .map((chunk, index) => chunkSectionName(chunk, index))
+    .join(" · ");
+
+  try {
+    const { trackName } = await placeGeneratedAudioPreview(
+      {
+        imported,
+        clipName: clipNameFromPrompt(planSummary || "Composition"),
+        prompt: `Composition plan: ${planSummary}`,
+        musicLengthMs: totalMs,
+        barRange,
+        trackId: input.trackId,
+        description: "ElevenLabs Music v2 composition",
+      },
+      deps,
+    );
+
+    const sectionNames: string[] = [];
+    if (input.syncSections !== false) {
+      let cursorBar = startBar;
+      for (const [index, chunk] of chunks.entries()) {
+        const chunkBars = Math.max(1, Math.round(chunk.durationMs / msPerBar));
+        const name = chunkSectionName(chunk, index);
+        deps.dispatch({
+          type: "ADD_SECTION",
+          section: {
+            id: createSectionId("sec"),
+            name,
+            startBar: cursorBar,
+            endBar: Math.min(cursorBar + chunkBars, project.lengthBars),
+          },
+        });
+        sectionNames.push(name);
+        cursorBar += chunkBars;
+        if (cursorBar >= project.lengthBars) break;
+      }
+    }
+
+    return {
+      status: "preview-created",
+      tool: "generateAudioFromPlan",
+      seconds: Math.round(totalMs / 1000),
+      barRange,
+      targetTrack: trackName,
+      sectionsAdded: sectionNames,
+      note: `${PREVIEW_NOTE} Timeline sections were added immediately (undoable).`,
+    };
+  } catch (error) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    throw error;
+  }
+}
+
+function clipNameFromPrompt(prompt: string): string {
+  const normalized = prompt.trim().replace(/\s+/g, " ");
+  if (normalized.length <= 44) return normalized;
+  return `${normalized.slice(0, 43).trimEnd()}…`;
+}
+
+function projectOverview(deps: ChatToolDeps): ToolResult {
+  const project = deps.getStore().committed;
+  return {
+    name: project.name,
+    tempo: project.tempo,
+    key: project.key,
+    scale: project.scale,
+    timeSignature: `${project.timeSignature.beatsPerBar}/${project.timeSignature.beatUnit}`,
+    lengthBars: project.lengthBars,
+    tracks: project.tracks.map((track) => ({
+      id: track.id,
+      name: track.name,
+      kind: track.kind,
+      clipCount: track.clips.length,
+      mute: track.mute,
+      clips: track.clips.map((clip) => ({
+        id: clip.id,
+        name: clip.name,
+        startBeat: clip.startBeat,
+        durationBeats: clip.durationBeats,
+      })),
+    })),
+    sections: project.sections.map((section) => ({
+      id: section.id,
+      name: section.name,
+      startBar: section.startBar,
+      endBar: section.endBar,
+    })),
+    selection: {
+      trackIds: project.selection.trackIds,
+      barRange: project.selection.barRange,
+    },
+    activePreview: deps.getStore().preview !== null,
+  };
+}
+
+export async function executeChatTool(
+  toolName: string,
+  rawInput: unknown,
+  deps: ChatToolDeps,
+): Promise<ToolResult> {
+  if (!isAgentToolName(toolName)) {
+    throw new Error(`Unknown tool: ${toolName}`);
+  }
+  const name: AgentToolCallName = toolName;
+  const input = (rawInput ?? {}) as Record<string, unknown>;
+
+  try {
+    switch (name) {
+      case "getProjectOverview":
+        return projectOverview(deps);
+
+      case "getMidiNotes": {
+        const store = deps.getStore();
+        const barRange = resolveBarRange(store, input as { barRange?: BarRange });
+        return {
+          barRange,
+          tracks: buildMidiExcerpt(store.committed, barRange),
+        };
+      }
+
+      case "generateChords":
+      case "generateBass":
+      case "generateDrums":
+      case "generateMelodyContinuation":
+      case "generateDropPack":
+        return runMidiGenerationTool(
+          name,
+          input as Parameters<typeof runMidiGenerationTool>[1],
+          deps,
+        );
+
+      case "generateAudio":
+        return await runGenerateAudio(
+          input as Parameters<typeof runGenerateAudio>[0],
+          deps,
+        );
+
+      case "draftCompositionPlan":
+        return await runDraftCompositionPlan(
+          input as Parameters<typeof runDraftCompositionPlan>[0],
+          deps,
+        );
+
+      case "generateAudioFromPlan":
+        return await runGenerateAudioFromPlan(
+          input as Parameters<typeof runGenerateAudioFromPlan>[0],
+          deps,
+        );
+
+      case "createTrack": {
+        const { kind, name: trackName } = input as {
+          kind: "midi" | "audio";
+          name: string;
+        };
+        let track: { id: string; name: string };
+        if (kind === "midi") {
+          const midiTrack = createEmptyMidiTrack(trackName);
+          deps.dispatch({ type: "ADD_MIDI_TRACK", track: midiTrack });
+          track = midiTrack;
+        } else {
+          const audioTrack = createEmptyAudioTrack(trackName);
+          deps.dispatch({ type: "ADD_AUDIO_TRACK", track: audioTrack });
+          track = audioTrack;
+        }
+        return {
+          ok: true,
+          track: { id: track.id, name: track.name, kind },
+          note: "Track created immediately (undoable).",
+        };
+      }
+
+      case "addSection": {
+        const { name: sectionName, startBar, endBar, color } = input as {
+          name: string;
+          startBar: number;
+          endBar: number;
+          color?: string;
+        };
+        const section = {
+          id: createSectionId("sec"),
+          name: sectionName,
+          startBar,
+          endBar,
+          ...(color ? { color } : {}),
+        };
+        deps.dispatch({ type: "ADD_SECTION", section });
+        return sectionsResult(deps, `Added section "${sectionName}".`);
+      }
+
+      case "updateSection": {
+        const { sectionId, ...rest } = input as {
+          sectionId: string;
+          name?: string;
+          startBar?: number;
+          endBar?: number;
+        };
+        deps.dispatch({ type: "UPDATE_SECTION", sectionId, ...rest });
+        return sectionsResult(deps, "Updated section.");
+      }
+
+      case "removeSection": {
+        const { sectionId } = input as { sectionId: string };
+        deps.dispatch({ type: "REMOVE_SECTION", sectionId });
+        return sectionsResult(deps, "Removed section.");
+      }
+
+      case "setTempo": {
+        const { tempo } = input as { tempo: number };
+        deps.dispatch({ type: "SET_TEMPO", tempo });
+        return { ok: true, tempo: deps.getStore().committed.tempo };
+      }
+
+      case "setKey": {
+        const { key } = input as { key: never };
+        deps.dispatch({ type: "SET_KEY", key });
+        return { ok: true, key: deps.getStore().committed.key };
+      }
+
+      case "setScale": {
+        const { scale } = input as { scale: never };
+        deps.dispatch({ type: "SET_SCALE", scale });
+        return { ok: true, scale: deps.getStore().committed.scale };
+      }
+    }
+  } catch (error) {
+    if (error instanceof NoMidiTrackError) {
+      return {
+        status: "error",
+        message: error.message,
+        hint: "Create a MIDI track first with createTrack({ kind: 'midi', name: ... }), then retry.",
+      };
+    }
+    throw error;
+  }
+}
+
+function sectionsResult(deps: ChatToolDeps, summary: string): ToolResult {
+  return {
+    ok: true,
+    summary,
+    sections: deps.getStore().committed.sections.map((section) => ({
+      id: section.id,
+      name: section.name,
+      startBar: section.startBar,
+      endBar: section.endBar,
+    })),
+  };
+}

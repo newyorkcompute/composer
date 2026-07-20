@@ -4,14 +4,20 @@ import {
   MAX_IMPORT_FILE_BYTES,
 } from "@composer/desktop/shared/import-limits";
 import {
+  compositionPlanSchema,
   musicGenerationRequestSchema,
+  musicPlanRequestSchema,
+  type CompositionPlan,
   type MusicGenerationRequest,
+  type MusicPlanRequest,
 } from "@composer/desktop/shared/music-generation-schema";
 
 const MUSIC_MODEL_ID = "music_v2" as const;
 const MUSIC_OUTPUT_FORMAT = "mp3_48000_192" as const;
 const DEFAULT_MUSIC_TIMEOUT_SECONDS = 90;
+const DEFAULT_PLAN_TIMEOUT_SECONDS = 60;
 const ELEVENLABS_MUSIC_URL = "https://api.elevenlabs.io/v1/music";
+const ELEVENLABS_MUSIC_PLAN_URL = "https://api.elevenlabs.io/v1/music/plan";
 
 export class MusicNotConfiguredError extends Error {
   constructor() {
@@ -40,6 +46,7 @@ class MusicProviderResponseError extends Error {
   constructor(
     readonly status: number,
     readonly promptSuggestion?: string,
+    readonly hasCompositionPlanSuggestion = false,
   ) {
     super(`ElevenLabs returned HTTP ${status}.`);
     this.name = "MusicProviderResponseError";
@@ -71,6 +78,25 @@ function extractPromptSuggestion(body: unknown): string | undefined {
   }
 
   return undefined;
+}
+
+function hasCompositionPlanSuggestion(body: unknown): boolean {
+  if (!body || typeof body !== "object") {
+    return false;
+  }
+
+  const record = body as Record<string, unknown>;
+  if (record.composition_plan_suggestion !== undefined) {
+    return true;
+  }
+
+  const detail = record.detail;
+  if (detail && typeof detail === "object") {
+    const detailRecord = detail as Record<string, unknown>;
+    return detailRecord.composition_plan_suggestion !== undefined;
+  }
+
+  return false;
 }
 
 function getApiKey(env: MusicServiceEnvironment | undefined): string | null {
@@ -107,6 +133,16 @@ export function normalizeMusicProviderError(
       );
     }
     if (statusCode === 422) {
+      if (error.hasCompositionPlanSuggestion) {
+        if (error.promptSuggestion) {
+          return new MusicGenerationError(
+            `ElevenLabs rejected the composition plan. ${error.promptSuggestion}`,
+          );
+        }
+        return new MusicGenerationError(
+          "ElevenLabs rejected the composition plan.",
+        );
+      }
       if (error.promptSuggestion) {
         return new MusicGenerationError(
           `ElevenLabs rejected the music generation request. ${error.promptSuggestion}`,
@@ -180,6 +216,143 @@ export async function collectMusicStream(
   return merged;
 }
 
+type ElevenLabsCompositionPlanChunk = {
+  text?: unknown;
+  duration_ms?: unknown;
+  positive_styles?: unknown;
+  negative_styles?: unknown;
+  context_adherence?: unknown;
+};
+
+type ElevenLabsCompositionPlanResponse = {
+  chunks?: unknown;
+};
+
+function mapCompositionPlanResponse(body: unknown): CompositionPlan {
+  if (!body || typeof body !== "object") {
+    throw new MusicGenerationError(
+      "ElevenLabs returned an invalid composition plan.",
+    );
+  }
+
+  const record = body as ElevenLabsCompositionPlanResponse;
+  if (!Array.isArray(record.chunks)) {
+    throw new MusicGenerationError(
+      "ElevenLabs returned an invalid composition plan.",
+    );
+  }
+
+  const mapped = {
+    chunks: record.chunks.map((chunk) => {
+      if (!chunk || typeof chunk !== "object") {
+        throw new MusicGenerationError(
+          "ElevenLabs returned an invalid composition plan.",
+        );
+      }
+
+      const chunkRecord = chunk as ElevenLabsCompositionPlanChunk;
+      return {
+        text: chunkRecord.text,
+        durationMs: chunkRecord.duration_ms,
+        positiveStyles: chunkRecord.positive_styles,
+        negativeStyles: chunkRecord.negative_styles ?? [],
+        contextAdherence: chunkRecord.context_adherence,
+      };
+    }),
+  };
+
+  try {
+    return compositionPlanSchema.parse(mapped);
+  } catch {
+    throw new MusicGenerationError(
+      "ElevenLabs returned an invalid composition plan.",
+    );
+  }
+}
+
+function toElevenLabsCompositionPlan(plan: CompositionPlan) {
+  return {
+    chunks: plan.chunks.map((chunk) => ({
+      text: chunk.text,
+      duration_ms: chunk.durationMs,
+      positive_styles: chunk.positiveStyles,
+      negative_styles: chunk.negativeStyles,
+      ...(chunk.contextAdherence
+        ? { context_adherence: chunk.contextAdherence }
+        : {}),
+    })),
+  };
+}
+
+export async function draftCompositionPlan(
+  request: MusicPlanRequest,
+  deps: MusicServiceDeps = {},
+): Promise<CompositionPlan> {
+  const parsed = musicPlanRequestSchema.parse(request);
+  const apiKey = getApiKey(deps.env);
+  if (!apiKey) {
+    throw new MusicNotConfiguredError();
+  }
+
+  const fetchMusic = deps.fetch ?? fetch;
+  const controller = new AbortController();
+  const timeout = setTimeout(
+    () => controller.abort(),
+    DEFAULT_PLAN_TIMEOUT_SECONDS * 1_000,
+  );
+
+  try {
+    const response = await fetchMusic(ELEVENLABS_MUSIC_PLAN_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "xi-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        prompt: parsed.prompt,
+        music_length_ms: parsed.musicLengthMs,
+        model_id: MUSIC_MODEL_ID,
+      }),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      let promptSuggestion: string | undefined;
+      let compositionPlanSuggestion = false;
+      try {
+        const errorBody = await response.json();
+        promptSuggestion = extractPromptSuggestion(errorBody);
+        compositionPlanSuggestion = hasCompositionPlanSuggestion(errorBody);
+      } catch {
+        // Ignore absent or malformed provider error bodies.
+      }
+      throw new MusicProviderResponseError(
+        response.status,
+        promptSuggestion,
+        compositionPlanSuggestion,
+      );
+    }
+
+    let responseBody: unknown;
+    try {
+      responseBody = await response.json();
+    } catch {
+      throw new MusicGenerationError(
+        "ElevenLabs returned an invalid composition plan.",
+      );
+    }
+
+    return mapCompositionPlanResponse(responseBody);
+  } catch (error) {
+    if (error instanceof MusicNotConfiguredError || error instanceof MusicGenerationError) {
+      throw error;
+    }
+    throw normalizeMusicProviderError(error, apiKey);
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function generateMusic(
   request: MusicGenerationRequest,
   deps: MusicServiceDeps = {},
@@ -198,6 +371,20 @@ export async function generateMusic(
     DEFAULT_MUSIC_TIMEOUT_SECONDS * 1_000,
   );
 
+  const requestBody =
+    "compositionPlan" in parsed
+      ? {
+          composition_plan: toElevenLabsCompositionPlan(parsed.compositionPlan),
+          model_id: MUSIC_MODEL_ID,
+          force_instrumental: forceInstrumental,
+        }
+      : {
+          prompt: parsed.prompt,
+          music_length_ms: parsed.musicLengthMs,
+          model_id: MUSIC_MODEL_ID,
+          force_instrumental: forceInstrumental,
+        };
+
   try {
     const response = await fetchMusic(
       `${ELEVENLABS_MUSIC_URL}?output_format=${MUSIC_OUTPUT_FORMAT}`,
@@ -207,24 +394,26 @@ export async function generateMusic(
           "Content-Type": "application/json",
           "xi-api-key": apiKey,
         },
-        body: JSON.stringify({
-          prompt: parsed.prompt,
-          music_length_ms: parsed.musicLengthMs,
-          model_id: MUSIC_MODEL_ID,
-          force_instrumental: forceInstrumental,
-        }),
+        body: JSON.stringify(requestBody),
         signal: controller.signal,
       },
     );
 
     if (!response.ok) {
       let promptSuggestion: string | undefined;
+      let compositionPlanSuggestion = false;
       try {
-        promptSuggestion = extractPromptSuggestion(await response.json());
+        const errorBody = await response.json();
+        promptSuggestion = extractPromptSuggestion(errorBody);
+        compositionPlanSuggestion = hasCompositionPlanSuggestion(errorBody);
       } catch {
         // Ignore absent or malformed provider error bodies.
       }
-      throw new MusicProviderResponseError(response.status, promptSuggestion);
+      throw new MusicProviderResponseError(
+        response.status,
+        promptSuggestion,
+        compositionPlanSuggestion,
+      );
     }
     if (!response.body) {
       throw new MusicGenerationError(

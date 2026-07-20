@@ -1,0 +1,237 @@
+import { z } from "zod";
+
+import { NOTE_NAMES } from "../renderer/lib/project/types";
+import {
+  barRangeSchema,
+  melodyDirectionSchema,
+} from "./composer-planner-schema";
+
+/**
+ * Shared tool contract for the Composer chat agent.
+ *
+ * The main process declares these tools on `streamText` WITHOUT `execute`
+ * so the model can call them; the renderer executes each call against the
+ * project store (client-side tool pattern) and returns the result.
+ */
+
+const seedSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(2_147_483_647)
+  .optional()
+  .describe("Stable seed so repeated previews are reproducible.");
+
+const optionalBarRange = barRangeSchema
+  .optional()
+  .describe(
+    "Bar range to operate on (0-based startBar, exclusive endBar). Defaults to the user's timeline selection.",
+  );
+
+const optionalTrackId = z
+  .string()
+  .optional()
+  .describe("Target track id from the project overview. Omit to auto-pick.");
+
+export const AGENT_TOOL_DEFINITIONS = {
+  getProjectOverview: {
+    description:
+      "Read the current project: tempo, key/scale, length, tracks (ids, kinds, clips), sections, and the user's current selection. Call this before editing when you need ids or an up-to-date picture.",
+    inputSchema: z.object({}),
+  },
+  getMidiNotes: {
+    description:
+      "Read a compact MIDI excerpt (notes per track) for a bar range. Use it to understand existing musical material before generating complementary parts.",
+    inputSchema: z.object({ barRange: optionalBarRange }),
+  },
+  generateChords: {
+    description:
+      "Generate a diatonic chord pad/stab MIDI clip as a non-destructive preview the user can apply or reject.",
+    inputSchema: z.object({
+      barRange: optionalBarRange,
+      trackId: optionalTrackId,
+      seed: seedSchema,
+    }),
+  },
+  generateBass: {
+    description:
+      "Generate a root-focused bass groove MIDI clip as a non-destructive preview.",
+    inputSchema: z.object({
+      barRange: optionalBarRange,
+      trackId: optionalTrackId,
+      seed: seedSchema,
+    }),
+  },
+  generateDrums: {
+    description:
+      "Generate a drum pattern MIDI clip (four-on-the-floor or breakbeat) as a non-destructive preview.",
+    inputSchema: z.object({
+      barRange: optionalBarRange,
+      trackId: optionalTrackId,
+      seed: seedSchema,
+      style: z.enum(["fourOnFloor", "breakbeat"]).optional(),
+    }),
+  },
+  generateMelodyContinuation: {
+    description:
+      "Extend or write a lead melody that fits the existing bass/chords in scope, as a non-destructive preview. Provide melodyDirection derived from the user's wording.",
+    inputSchema: z.object({
+      barRange: optionalBarRange,
+      trackId: optionalTrackId,
+      seed: seedSchema,
+      melodyDirection: melodyDirectionSchema.optional(),
+    }),
+  },
+  generateDropPack: {
+    description:
+      "Generate a multi-track drop (drums + bass + chords) with several alternative preview takes the user can switch between.",
+    inputSchema: z.object({
+      barRange: optionalBarRange,
+      seed: seedSchema,
+    }),
+  },
+  generateAudio: {
+    description:
+      "Generate an audio layer with ElevenLabs Music and place it on an audio track as a non-destructive preview. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. Best for single layers up to 30 seconds. Takes roughly 15-60 seconds.",
+    inputSchema: z.object({
+      prompt: z
+        .string()
+        .min(1)
+        .max(1600)
+        .describe("Musical description of the layer to generate."),
+      barRange: optionalBarRange,
+      trackId: optionalTrackId,
+      vocals: z
+        .boolean()
+        .optional()
+        .describe("True to allow vocals. Defaults to instrumental."),
+    }),
+  },
+  draftCompositionPlan: {
+    description:
+      "Draft an ElevenLabs composition plan (ordered song sections with styles, lyrics, and durations) from a prompt. Free to call. Use for multi-section songs; review/edit the returned chunks, discuss with the user, then generate with generateAudioFromPlan.",
+    inputSchema: z.object({
+      prompt: z
+        .string()
+        .min(1)
+        .max(2000)
+        .describe("Description of the full song or multi-section piece."),
+      lengthBars: z
+        .number()
+        .int()
+        .min(1)
+        .max(1024)
+        .optional()
+        .describe(
+          "Total length in bars; converted to milliseconds using the project tempo. Defaults to the selection or 32 bars.",
+        ),
+    }),
+  },
+  generateAudioFromPlan: {
+    description:
+      "Generate audio from an ElevenLabs composition plan (from draftCompositionPlan, optionally edited) and place it on an audio track as a non-destructive preview. Also mirrors the plan's sections onto the timeline. Supports up to 10 minutes.",
+    inputSchema: z.object({
+      compositionPlan: z.object({
+        chunks: z
+          .array(
+            z.object({
+              text: z
+                .string()
+                .max(2000)
+                .describe(
+                  "Section label in [brackets], optional lyric lines, and short inline cues in {braces}.",
+                ),
+              durationMs: z.number().int().min(3000).max(120000),
+              positiveStyles: z.array(z.string().max(200)).max(50),
+              negativeStyles: z.array(z.string().max(200)).max(50).default([]),
+              contextAdherence: z.enum(["low", "medium", "high"]).optional(),
+            }),
+          )
+          .min(1)
+          .max(30),
+      }),
+      startBar: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe("Bar to place the audio at. Defaults to the selection start or bar 0."),
+      trackId: optionalTrackId,
+      vocals: z
+        .boolean()
+        .optional()
+        .describe("True to allow vocals. Defaults to instrumental."),
+      syncSections: z
+        .boolean()
+        .optional()
+        .describe(
+          "When true (default), replace/add timeline sections matching the plan chunks.",
+        ),
+    }),
+  },
+  createTrack: {
+    description:
+      "Create a new empty MIDI or audio track. Applied immediately (undoable). Use before MIDI generation when the project lacks a suitable track, or to set up song scaffolding (e.g. Drums, Bass, Chords, Lead).",
+    inputSchema: z.object({
+      kind: z.enum(["midi", "audio"]),
+      name: z.string().min(1).max(120).describe("Track name, e.g. 'Drums'."),
+    }),
+  },
+  addSection: {
+    description:
+      "Add a named arrangement section (e.g. Intro, Verse, Drop) spanning a bar range. Applied immediately (undoable).",
+    inputSchema: z.object({
+      name: z.string().min(1).max(64),
+      startBar: z.number().int().min(0),
+      endBar: z.number().int().min(1),
+      color: z.string().optional(),
+    }),
+  },
+  updateSection: {
+    description: "Rename or move an existing section. Applied immediately (undoable).",
+    inputSchema: z.object({
+      sectionId: z.string().min(1),
+      name: z.string().min(1).max(64).optional(),
+      startBar: z.number().int().min(0).optional(),
+      endBar: z.number().int().min(1).optional(),
+    }),
+  },
+  removeSection: {
+    description: "Remove a section by id. Applied immediately (undoable).",
+    inputSchema: z.object({ sectionId: z.string().min(1) }),
+  },
+  setTempo: {
+    description: "Set the project tempo in BPM (20-300). Applied immediately (undoable).",
+    inputSchema: z.object({ tempo: z.number().min(20).max(300) }),
+  },
+  setKey: {
+    description: "Set the project key. Applied immediately (undoable).",
+    inputSchema: z.object({ key: z.enum(NOTE_NAMES) }),
+  },
+  setScale: {
+    description: "Set the project scale. Applied immediately (undoable).",
+    inputSchema: z.object({
+      scale: z.enum([
+        "major",
+        "naturalMinor",
+        "dorian",
+        "mixolydian",
+        "phrygian",
+        "lydian",
+        "locrian",
+        "harmonicMinor",
+        "melodicMinor",
+      ]),
+    }),
+  },
+} as const;
+
+export type AgentToolCallName = keyof typeof AGENT_TOOL_DEFINITIONS;
+
+export const AGENT_TOOL_NAMES = Object.keys(
+  AGENT_TOOL_DEFINITIONS,
+) as AgentToolCallName[];
+
+export function isAgentToolName(name: string): name is AgentToolCallName {
+  return name in AGENT_TOOL_DEFINITIONS;
+}

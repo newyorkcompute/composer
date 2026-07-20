@@ -16,12 +16,8 @@ import { TrackList } from "./TrackList";
 import { ClipLane } from "./ClipLane";
 import { PianoRoll } from "./PianoRoll";
 import { AudioEditor } from "./AudioEditor";
-import { ComposerPanel } from "./ComposerPanel";
+import { ChatPanel } from "./ChatPanel";
 import { AppSettingsDialog } from "./AppSettingsDialog";
-import {
-  AudioGenerationPanel,
-  type AudioGenerationPhase,
-} from "./AudioGenerationDialog";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { ZoomControls } from "./ZoomControls";
 import { Button } from "@/components/ui/button";
@@ -105,16 +101,7 @@ import {
   type TrackId,
 } from "@/lib/project";
 import { importMidiToClip, MidiImportError } from "@/lib/midi/io";
-import {
-  buildElevenLabsMusicPrompt,
-  resolveMusicGenerationTiming,
-  resolveMusicGenerationTimingForRange,
-  shouldForceInstrumental,
-} from "@/lib/music/elevenlabs-generation";
-import {
-  buildAudioGenerationResult,
-  type AudioGenerationTarget,
-} from "@/lib/music/audio-generation-preview";
+import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import { createArrangementScrollSync } from "@/lib/editor/arrangement-scroll-sync";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { useActiveEditingSurface } from "@/hooks/useActiveEditingSurface";
@@ -307,12 +294,7 @@ function EditorAppInner() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [audioGenerationTarget, setAudioGenerationTarget] =
     useState<AudioGenerationTarget | null>(null);
-  const [audioGenerationPhase, setAudioGenerationPhase] =
-    useState<AudioGenerationPhase>("ready");
-  const [audioGenerationError, setAudioGenerationError] =
-    useState<string | null>(null);
-  const audioGenerationOpen = audioGenerationTarget !== null;
-  const rightRailOpen = composerOpen || audioGenerationOpen;
+  const rightRailOpen = composerOpen;
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
   const [pianoRollPanelHeight, setPianoRollPanelHeight] = useState(
     PIANO_ROLL_DEFAULT_HEIGHT,
@@ -332,21 +314,6 @@ function EditorAppInner() {
       }),
     [],
   );
-
-  const audioGenerationTiming = useMemo(
-    () =>
-      audioGenerationTarget
-        ? resolveMusicGenerationTimingForRange(
-            store.committed,
-            audioGenerationTarget.barRange,
-          )
-        : null,
-    [audioGenerationTarget, store.committed],
-  );
-  const audioGenerationTrackName =
-    store.committed.tracks.find(
-      (track) => track.id === audioGenerationTarget?.trackId,
-    )?.name ?? "Audio track";
 
   const [viewport, setViewport] = useState({ width: 1280, height: 800 });
   const timelineScrollRef = useRef<HTMLDivElement>(null);
@@ -772,28 +739,11 @@ function EditorAppInner() {
     [],
   );
 
+  /** "Generate audio here" now routes into the unified chat as attached context. */
   const handleOpenAudioGeneration = useCallback(
     (target: AudioGenerationTarget) => {
-      const invalidated = beginImportBatch(importGuardRef.current);
-      importGuardRef.current = invalidated.guard;
-      if (store.preview) {
-        dispatch({ type: "REJECT_PREVIEW" });
-      }
       setAudioGenerationTarget(target);
-      setAudioGenerationPhase("ready");
-      setAudioGenerationError(null);
-    },
-    [dispatch, store.preview],
-  );
-
-  const handleAudioGenerationOpenChange = useCallback(
-    (open: boolean) => {
-      if (open) return;
-      const invalidated = beginImportBatch(importGuardRef.current);
-      importGuardRef.current = invalidated.guard;
-      setAudioGenerationTarget(null);
-      setAudioGenerationPhase("ready");
-      setAudioGenerationError(null);
+      setComposerOpen(true);
     },
     [],
   );
@@ -803,107 +753,8 @@ function EditorAppInner() {
       setAudioGenerationTarget((current) =>
         current ? { ...current, barRange } : current,
       );
-      setAudioGenerationError(null);
     },
     [],
-  );
-
-  const handleGenerateAudio = useCallback(
-    async (prompt: string) => {
-      const target = audioGenerationTarget;
-      if (!target || audioGenerationPhase === "generating") return;
-
-      const timing = resolveMusicGenerationTimingForRange(
-        store.committed,
-        target.barRange,
-      );
-      const enrichedPrompt = buildElevenLabsMusicPrompt(
-        prompt,
-        store.committed,
-        timing.barCount,
-      );
-      const batch = beginImportBatch(importGuardRef.current);
-      importGuardRef.current = batch.guard;
-      setAudioGenerationPhase("generating");
-      setAudioGenerationError(null);
-
-      try {
-        const imported = await window.composer.music.generate({
-          prompt: enrichedPrompt,
-          musicLengthMs: timing.musicLengthMs,
-          forceInstrumental: shouldForceInstrumental(prompt),
-          projectGeneration: batch.token.projectGeneration,
-        });
-
-        if (isImportStale(importGuardRef.current, batch.token)) {
-          await cleanupStagedAsset(imported.assetPath, batch.token);
-          return;
-        }
-
-        let durationBeats: Beat;
-        try {
-          durationBeats = await loadAudioDurationBeats(
-            imported.url,
-            store.committed.tempo,
-          );
-        } catch (error) {
-          await cleanupStagedAsset(imported.assetPath, batch.token);
-          throw error;
-        }
-
-        if (isImportStale(importGuardRef.current, batch.token)) {
-          await cleanupStagedAsset(imported.assetPath, batch.token);
-          return;
-        }
-
-        let generated: ReturnType<typeof buildAudioGenerationResult>;
-        try {
-          generated = buildAudioGenerationResult({
-            project: store.committed,
-            target,
-            imported,
-            durationBeats,
-            prompt,
-            timing,
-          });
-        } catch (error) {
-          await cleanupStagedAsset(imported.assetPath, batch.token);
-          throw error;
-        }
-        dispatch({
-          type: "COMMIT_PATCHES",
-          patches: generated.patches,
-        });
-        dispatch({
-          type: "SET_SELECTION",
-          selection: {
-            ...store.committed.selection,
-            trackIds: [target.trackId],
-            clipIds: [generated.clip.id],
-            noteIds: [],
-            barRange: target.barRange,
-          },
-        });
-        setAudioGenerationTarget(null);
-        setAudioGenerationPhase("ready");
-        setAudioGenerationError(null);
-      } catch (error) {
-        if (isImportStale(importGuardRef.current, batch.token)) return;
-        setAudioGenerationError(
-          error instanceof Error
-            ? error.message
-            : "Audio generation failed.",
-        );
-        setAudioGenerationPhase("ready");
-      }
-    },
-    [
-      audioGenerationPhase,
-      audioGenerationTarget,
-      cleanupStagedAsset,
-      dispatch,
-      store.committed,
-    ],
   );
 
   const applyImportedMidi = useCallback(
@@ -1200,65 +1051,6 @@ function EditorAppInner() {
     }
   }, [applyImportedAudio, cleanupStagedAsset]);
 
-  const handleMusicGeneration = useCallback(
-    async (prompt: string): Promise<string> => {
-      setImportError(null);
-      const sourceProject = store.committed;
-      const barRange = sourceProject.selection.barRange ?? {
-        startBar: 0,
-        endBar: Math.min(4, sourceProject.lengthBars),
-      };
-      const timing = resolveMusicGenerationTiming(sourceProject);
-      const enrichedPrompt = buildElevenLabsMusicPrompt(
-        prompt,
-        sourceProject,
-        timing.barCount,
-      );
-      const batch = beginImportBatch(importGuardRef.current);
-      importGuardRef.current = batch.guard;
-
-      const imported = await window.composer.music.generate({
-        prompt: enrichedPrompt,
-        musicLengthMs: timing.musicLengthMs,
-        forceInstrumental: shouldForceInstrumental(prompt),
-        projectGeneration: batch.token.projectGeneration,
-      });
-
-      if (isImportStale(importGuardRef.current, batch.token)) {
-        await cleanupStagedAsset(imported.assetPath, batch.token);
-        throw new Error("Music generation was cancelled because the project changed.");
-      }
-
-      await applyImportedAudio(
-        imported,
-        {
-          startBeat: timing.startBeat,
-          generationMetadata: {
-            provider: "elevenlabs",
-            modelId: "music_v2",
-            prompt: prompt.trim(),
-            generatedAt: new Date().toISOString(),
-            musicLengthMs: timing.musicLengthMs,
-            barRange,
-            outputFormat: "mp3_48000_192",
-          },
-        },
-        batch.token,
-      );
-
-      const seconds = Math.round(timing.musicLengthMs / 1_000);
-      const capNotice = timing.wasClamped
-        ? " The first MVP is capped at 30 seconds per generation."
-        : "";
-      return `Added a ${seconds}-second ElevenLabs Music v2 instrumental layer to the timeline.${capNotice}`;
-    },
-    [
-      applyImportedAudio,
-      cleanupStagedAsset,
-      store.committed,
-    ],
-  );
-
   const handleDroppedFiles = useCallback(
     async (fileList: FileList | File[], dropOptions: DropImportOptions = {}) => {
       setImportError(null);
@@ -1406,15 +1198,8 @@ function EditorAppInner() {
         </div>
       )}
       <TransportBar
-        composerOpen={composerOpen && !audioGenerationOpen}
-        onComposerToggle={() => {
-          if (audioGenerationOpen) {
-            handleAudioGenerationOpenChange(false);
-            setComposerOpen(true);
-            return;
-          }
-          setComposerOpen((open) => !open);
-        }}
+        composerOpen={composerOpen}
+        onComposerToggle={() => setComposerOpen((open) => !open)}
       />
       <div
         className="editor-main"
@@ -1526,9 +1311,7 @@ function EditorAppInner() {
                   commands={clipCommands}
                   audioGenerationDraft={audioGenerationTarget}
                   onAudioGenerationDraftRangeChange={
-                    audioGenerationPhase === "generating"
-                      ? undefined
-                      : handleAudioGenerationRangeChange
+                    handleAudioGenerationRangeChange
                   }
                   onGenerateAudioHere={handleOpenAudioGeneration}
                   onClipOpen={() => setBottomEditorCollapsed(false)}
@@ -1573,10 +1356,11 @@ function EditorAppInner() {
           ))}
       </div>
 
-      <ComposerPanel
-        hidden={!composerOpen || audioGenerationOpen}
+      <ChatPanel
+        hidden={!composerOpen}
         onClose={() => setComposerOpen(false)}
-        onGenerateMusic={handleMusicGeneration}
+        audioTarget={audioGenerationTarget}
+        onAudioTargetClear={() => setAudioGenerationTarget(null)}
         desktopWidth={composerWidth}
         onDesktopWidthPreview={previewComposerPanelWidth}
         onDesktopWidthChange={setComposerPanelWidth}
@@ -1591,29 +1375,6 @@ function EditorAppInner() {
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
       />
-      {audioGenerationTarget && audioGenerationTiming && (
-        <AudioGenerationPanel
-          trackName={audioGenerationTrackName}
-          barRange={audioGenerationTarget.barRange}
-          musicLengthMs={audioGenerationTiming.musicLengthMs}
-          wasClamped={audioGenerationTiming.wasClamped}
-          phase={audioGenerationPhase}
-          error={audioGenerationError}
-          projectLengthBars={store.committed.lengthBars}
-          onClose={() => handleAudioGenerationOpenChange(false)}
-          onBarRangeChange={handleAudioGenerationRangeChange}
-          onGenerate={(prompt) => void handleGenerateAudio(prompt)}
-          desktopWidth={composerWidth}
-          onDesktopWidthPreview={previewComposerPanelWidth}
-          onDesktopWidthChange={setComposerPanelWidth}
-          desktopWidthBounds={composerDesktopBounds}
-          mobileHeight={composerMobileHeight}
-          onMobileHeightPreview={previewComposerPanelMobileHeight}
-          onMobileHeightChange={setComposerPanelMobileHeight}
-          mobileHeightBounds={composerMobileBounds}
-          layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
-        />
-      )}
     </div>
   );
 }
