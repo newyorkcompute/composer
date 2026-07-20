@@ -1360,7 +1360,7 @@ function EditorAppInner() {
             <div className="editor-arrangement">
               <div className="editor-track-gutter">
                 <div ref={trackScrollRef} className="editor-track-scroll">
-                  <TrackList />
+                  <TrackList onOpenTrack={() => setBottomEditorCollapsed(false)} />
                 </div>
               </div>
               <div
