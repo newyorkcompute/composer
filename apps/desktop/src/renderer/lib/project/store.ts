@@ -188,16 +188,24 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       }));
     }
 
-    case "REMOVE_TRACK": {
-      const removed = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!removed) return state;
+    case "REMOVE_TRACKS": {
+      const ids = new Set(action.trackIds);
+      const removed = state.committed.tracks.filter((t) => ids.has(t.id));
+      if (removed.length === 0) return state;
       const resolved = resolveProject(state);
-      const resolvedRemoved =
-        resolved.tracks.find((track) => track.id === action.trackId) ?? removed;
+      let selection = resolved.selection;
+      for (const track of removed) {
+        const resolvedRemoved =
+          resolved.tracks.find((t) => t.id === track.id) ?? track;
+        selection = selectionAfterTrackRemoval(
+          { ...resolved, selection },
+          resolvedRemoved,
+        );
+      }
       const next = {
         ...state.committed,
-        tracks: state.committed.tracks.filter((t) => t.id !== action.trackId),
-        selection: selectionAfterTrackRemoval(resolved, resolvedRemoved),
+        tracks: state.committed.tracks.filter((t) => !ids.has(t.id)),
+        selection,
       };
       return {
         committed: next,

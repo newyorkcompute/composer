@@ -7,6 +7,7 @@ import {
 } from "@/lib/editor/active-editing-surface";
 import { domElementToEditorKeyboardNode } from "@/lib/editor/editor-history-shortcut";
 import {
+  resolveExtendedTrackSelection,
   resolveNextTrackIndex,
   shouldHandleArrangementTrackKey,
 } from "@/lib/editor/track-keyboard-shortcut";
@@ -58,20 +59,25 @@ export function useTrackKeyboardShortcuts(
         return;
       }
 
-      if (
-        action === "toggle-mute" ||
-        action === "toggle-solo" ||
-        action === "delete-track"
-      ) {
+      if (action === "delete-track") {
+        const selectedTrackIds = project.tracks
+          .filter((track) => project.selection.trackIds.includes(track.id))
+          .map((track) => track.id);
+        if (selectedTrackIds.length === 0) return;
+
+        event.preventDefault();
+        dispatch({ type: "REMOVE_TRACKS", trackIds: selectedTrackIds });
+        return;
+      }
+
+      if (action === "toggle-mute" || action === "toggle-solo") {
         const selectedTrack = project.tracks.find((track) =>
           project.selection.trackIds.includes(track.id),
         );
         if (!selectedTrack) return;
 
         event.preventDefault();
-        if (action === "delete-track") {
-          dispatch({ type: "REMOVE_TRACK", trackId: selectedTrack.id });
-        } else if (action === "toggle-mute") {
+        if (action === "toggle-mute") {
           dispatch({
             type: "SET_TRACK_MUTE",
             trackId: selectedTrack.id,
@@ -84,6 +90,33 @@ export function useTrackKeyboardShortcuts(
             solo: !selectedTrack.solo,
           });
         }
+        return;
+      }
+
+      if (action === "extend-previous" || action === "extend-next") {
+        const trackIds = project.tracks.map((track) => track.id);
+        const nextTrackIds = resolveExtendedTrackSelection({
+          trackIds,
+          selectedTrackIds: project.selection.trackIds,
+          direction: action === "extend-next" ? "next" : "previous",
+        });
+        if (!nextTrackIds) return;
+
+        event.preventDefault();
+        setActiveEditingSurface("arrangement");
+        dispatch({
+          type: "SET_SELECTION",
+          selection: {
+            ...project.selection,
+            trackIds: nextTrackIds,
+            clipIds: [],
+            noteIds: [],
+          },
+        });
+        const leadIndex = trackIds.indexOf(
+          nextTrackIds[nextTrackIds.length - 1]!,
+        );
+        if (leadIndex !== -1) onTrackSelected?.(leadIndex);
         return;
       }
 
