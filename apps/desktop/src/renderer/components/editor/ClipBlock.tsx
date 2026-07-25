@@ -22,13 +22,17 @@ import {
 import { clipAccessibilitySemantics } from "@/lib/editor/clip-accessibility";
 import { beatToPx, HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
 import { isMidiClipLooping, normalizeMidiClipLoop } from "@/lib/project";
-import type { AudioClip, MidiClip, Track } from "@/lib/project";
+import type { AudioClip, MidiClip, MidiNote, Track, TrackId } from "@/lib/project";
 import { resolveArrangementClipBackgroundColor } from "@/lib/editor/arrangement-clip-color";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 
+export type ClipBlockTrackKind = Track["kind"];
+
 export type ClipBlockProps = {
   clip: MidiClip | AudioClip;
-  track: Track;
+  trackId: TrackId;
+  trackKind: ClipBlockTrackKind;
+  trackName: string;
   isSelected: boolean;
   isDragging: boolean;
   isPreview: boolean;
@@ -46,9 +50,112 @@ export type ClipBlockProps = {
   onClipKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
 };
 
+function midiNotesAreEqual(
+  prev: readonly MidiNote[],
+  next: readonly MidiNote[],
+): boolean {
+  if (prev.length !== next.length) return false;
+  for (let index = 0; index < prev.length; index += 1) {
+    const prevNote = prev[index];
+    const nextNote = next[index];
+    if (
+      prevNote.id !== nextNote.id ||
+      prevNote.startBeat !== nextNote.startBeat ||
+      prevNote.durationBeats !== nextNote.durationBeats ||
+      prevNote.pitch !== nextNote.pitch ||
+      prevNote.velocity !== nextNote.velocity
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function midiClipsAreVisuallyEqual(prev: MidiClip, next: MidiClip): boolean {
+  return (
+    prev.id === next.id &&
+    prev.name === next.name &&
+    prev.startBeat === next.startBeat &&
+    prev.durationBeats === next.durationBeats &&
+    prev.locked === next.locked &&
+    (prev.loopOffsetBeats ?? 0) === (next.loopOffsetBeats ?? 0) &&
+    (prev.loopLengthBeats ?? 0) === (next.loopLengthBeats ?? 0) &&
+    midiNotesAreEqual(prev.notes, next.notes)
+  );
+}
+
+function audioClipsAreVisuallyEqual(prev: AudioClip, next: AudioClip): boolean {
+  return (
+    prev.id === next.id &&
+    prev.name === next.name &&
+    prev.startBeat === next.startBeat &&
+    prev.durationBeats === next.durationBeats &&
+    prev.locked === next.locked &&
+    prev.assetPath === next.assetPath &&
+    (prev.sourceOffsetBeats ?? 0) === (next.sourceOffsetBeats ?? 0) &&
+    prev.fadeInBeats === next.fadeInBeats &&
+    prev.fadeOutBeats === next.fadeOutBeats &&
+    Boolean(prev.generationMetadata) === Boolean(next.generationMetadata)
+  );
+}
+
+function clipsAreVisuallyEqual(
+  prev: MidiClip | AudioClip,
+  next: MidiClip | AudioClip,
+  trackKind: ClipBlockTrackKind,
+): boolean {
+  if (prev.id !== next.id) return false;
+  if (trackKind === "midi") {
+    return midiClipsAreVisuallyEqual(prev as MidiClip, next as MidiClip);
+  }
+  return audioClipsAreVisuallyEqual(prev as AudioClip, next as AudioClip);
+}
+
+function clipBlockPropsAreEqual(
+  prev: ClipBlockProps,
+  next: ClipBlockProps,
+): boolean {
+  if (
+    prev.isSelected !== next.isSelected ||
+    prev.isDragging !== next.isDragging ||
+    prev.isPreview !== next.isPreview ||
+    prev.isLocked !== next.isLocked ||
+    prev.trackRowHeight !== next.trackRowHeight ||
+    prev.pixelsPerBeat !== next.pixelsPerBeat ||
+    prev.tempoBpm !== next.tempoBpm ||
+    prev.cacheNamespace !== next.cacheNamespace ||
+    prev.trackId !== next.trackId ||
+    prev.trackKind !== next.trackKind ||
+    prev.trackName !== next.trackName
+  ) {
+    return false;
+  }
+
+  if (!clipsAreVisuallyEqual(prev.clip, next.clip, prev.trackKind)) {
+    return false;
+  }
+
+  if (
+    next.isSelected &&
+    next.trackKind === "audio" &&
+    !next.isPreview &&
+    !next.isLocked
+  ) {
+    return (
+      prev.projectMaxBeat === next.projectMaxBeat &&
+      prev.audioSnap === next.audioSnap &&
+      prev.audioSourceDurationBeats === next.audioSourceDurationBeats
+    );
+  }
+
+  return true;
+}
+
 export const ClipBlock = memo(function ClipBlock({
   clip,
-  track,
+  trackId,
+  trackKind,
+  trackName,
   isSelected,
   isDragging,
   isPreview,
@@ -68,8 +175,8 @@ export const ClipBlock = memo(function ClipBlock({
   const left = beatToPx(clip.startBeat, pixelsPerBeat);
   const width = beatToPx(clip.durationBeats, pixelsPerBeat);
   const clipWidthPx = Math.max(width, 24);
-  const isMidi = track.kind === "midi";
-  const isAudio = track.kind === "audio";
+  const isMidi = trackKind === "midi";
+  const isAudio = trackKind === "audio";
   const midiClip = isMidi ? (clip as MidiClip) : null;
   const audioClip = isAudio ? (clip as AudioClip) : null;
   const noteRects = midiClip ? getMidiClipMiniNoteRects(midiClip) : [];
@@ -126,7 +233,7 @@ export const ClipBlock = memo(function ClipBlock({
   const showAudioControls = isAudio && isSelected && !isPreview && !isLocked;
   const accessibility = clipAccessibilitySemantics({
     clipName: clip.name,
-    trackName: track.name,
+    trackName,
     selected: isSelected,
     locked: isLocked,
     preview: isPreview,
@@ -140,8 +247,8 @@ export const ClipBlock = memo(function ClipBlock({
       tabIndex={accessibility.tabIndex}
       className={`editor-clip ${isSelected ? "is-selected" : ""} ${isDragging ? "is-dragging" : ""} ${isPreview ? "is-preview" : ""} ${isLocked ? "is-locked" : ""}`}
       data-clip-id={clip.id}
-      data-track-id={track.id}
-      data-clip-kind={track.kind}
+      data-track-id={trackId}
+      data-clip-kind={trackKind}
       data-selected={isSelected ? "true" : "false"}
       data-preview={isPreview ? "true" : "false"}
       data-locked={isLocked ? "true" : "false"}
@@ -149,7 +256,7 @@ export const ClipBlock = memo(function ClipBlock({
       style={{
         left: `calc(${left}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
         width: `max(calc(${width}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1)), 24px)`,
-        backgroundColor: resolveArrangementClipBackgroundColor(track.kind),
+        backgroundColor: resolveArrangementClipBackgroundColor(trackKind),
       }}
       data-clip-action="move"
       onPointerDown={onClipPointerDown}
@@ -290,4 +397,4 @@ export const ClipBlock = memo(function ClipBlock({
       )}
     </div>
   );
-});
+}, clipBlockPropsAreEqual);

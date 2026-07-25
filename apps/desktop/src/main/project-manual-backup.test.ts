@@ -232,7 +232,11 @@ describe("runManualSaveWithBackup", () => {
     const third = projectDocument("Version Three");
 
     await runManualSaveWithBackup(projectDirectory, first);
+    // Backup filenames include UTC milliseconds; space saves so ordering is
+    // stable when sorting by name (UUID tie-break is not chronological).
+    await new Promise((resolve) => setTimeout(resolve, 5));
     await runManualSaveWithBackup(projectDirectory, second);
+    await new Promise((resolve) => setTimeout(resolve, 5));
     await runManualSaveWithBackup(projectDirectory, third);
 
     const backups = await listProjectManualBackups(projectDirectory);
