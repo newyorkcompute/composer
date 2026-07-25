@@ -60,9 +60,13 @@ export function useTrackKeyboardShortcuts(
       }
 
       if (action === "delete-track") {
-        const selectedTrackIds = project.tracks
-          .filter((track) => project.selection.trackIds.includes(track.id))
-          .map((track) => track.id);
+        const selectedTrackIdSet = new Set(project.selection.trackIds);
+        const selectedTrackIds = [];
+        for (const track of project.tracks) {
+          if (selectedTrackIdSet.has(track.id)) {
+            selectedTrackIds.push(track.id);
+          }
+        }
         if (selectedTrackIds.length === 0) return;
 
         event.preventDefault();
@@ -71,8 +75,9 @@ export function useTrackKeyboardShortcuts(
       }
 
       if (action === "toggle-mute" || action === "toggle-solo") {
+        const selectedTrackIdSet = new Set(project.selection.trackIds);
         const selectedTrack = project.tracks.find((track) =>
-          project.selection.trackIds.includes(track.id),
+          selectedTrackIdSet.has(track.id),
         );
         if (!selectedTrack) return;
 

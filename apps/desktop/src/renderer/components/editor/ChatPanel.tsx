@@ -203,10 +203,12 @@ function AssistantMessageParts({
 }
 
 function UserMessageBubble({ message }: { message: UIMessage }) {
-  const text = message.parts
-    .filter((part) => part.type === "text")
-    .map((part) => (part.type === "text" ? part.text : ""))
-    .join("");
+  let text = "";
+  for (const part of message.parts) {
+    if (part.type === "text") {
+      text += part.text;
+    }
+  }
 
   if (!text) return null;
 

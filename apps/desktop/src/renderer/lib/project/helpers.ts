@@ -288,7 +288,7 @@ export function createEmptyAudioTrack(name: string): AudioTrack {
 }
 
 export function sortNotes(notes: readonly MidiNote[]): MidiNote[] {
-  return [...notes].sort((a, b) => a.startBeat - b.startBeat || a.pitch - b.pitch);
+  return notes.toSorted((a, b) => a.startBeat - b.startBeat || a.pitch - b.pitch);
 }
 
 export function notesInBeatRange(
@@ -332,8 +332,9 @@ export function resolveMidiTrackForTool(
     if (match) return match;
   }
 
+  const midiTracksById = new Map(midiTracks.map((track) => [track.id, track]));
   for (const id of selectedTrackIds) {
-    const track = midiTracks.find((t) => t.id === id);
+    const track = midiTracksById.get(id);
     if (track) return track;
   }
 

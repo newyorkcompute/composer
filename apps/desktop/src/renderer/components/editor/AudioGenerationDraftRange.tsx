@@ -1,17 +1,11 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type PointerEvent as ReactPointerEvent,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent, type RefObject, useLayoutEffect } from "react";
 import {
   resizeAudioGenerationRangeEnd,
   resizeAudioGenerationRangeStart,
 } from "@/lib/music/audio-generation-range";
+import { bindWindowPointerListeners } from "@/lib/editor/window-pointer-session";
 import { beatToPx, pointerXToContentPx, pxToBeat } from "@/lib/editor/zoom";
 import type { BarRange } from "@/lib/project";
 
@@ -22,6 +16,7 @@ type AudioGenerationDraftDragState = {
     up: (event: PointerEvent) => void;
     cancel: (event: PointerEvent) => void;
   };
+  unbindWindowListeners: () => void;
 };
 
 export type AudioGenerationDraftRangeProps = {
@@ -45,16 +40,16 @@ export function AudioGenerationDraftRange({
 }: AudioGenerationDraftRangeProps) {
   const dragRef = useRef<AudioGenerationDraftDragState | null>(null);
   const pixelsPerBeatRef = useRef(pixelsPerBeat);
-  pixelsPerBeatRef.current = pixelsPerBeat;
+  useLayoutEffect(() => {
+    pixelsPerBeatRef.current = pixelsPerBeat;
+  });
 
   const finishDrag = useCallback((pointerId?: number) => {
     const active = dragRef.current;
     if (!active || (pointerId !== undefined && active.pointerId !== pointerId)) {
       return;
     }
-    window.removeEventListener("pointermove", active.handlers.move);
-    window.removeEventListener("pointerup", active.handlers.up);
-    window.removeEventListener("pointercancel", active.handlers.cancel);
+    active.unbindWindowListeners();
     dragRef.current = null;
   }, []);
 
@@ -116,10 +111,13 @@ export function AudioGenerationDraftRange({
         },
       };
 
-      dragRef.current = { pointerId, handlers };
-      window.addEventListener("pointermove", handlers.move, { passive: false });
-      window.addEventListener("pointerup", handlers.up);
-      window.addEventListener("pointercancel", handlers.cancel);
+      dragRef.current = {
+        pointerId,
+        handlers,
+        unbindWindowListeners: bindWindowPointerListeners(handlers, {
+          moveListenerOptions: { passive: false },
+        }),
+      };
     },
     [clipAreaRef, draftRange, finishDrag, onDragComplete, onRangeChange, rangeFromPointer],
   );

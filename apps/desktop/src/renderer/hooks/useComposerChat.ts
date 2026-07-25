@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useChat } from "@ai-sdk/react";
 import {
   lastAssistantMessageIsCompleteWithToolCalls,
@@ -38,9 +38,13 @@ export interface ComposerChatHelpers {
 export function useComposerChat(): ComposerChatHelpers {
   const { store, dispatch, projectGeneration } = useProjectStore();
   const storeRef = useRef(store);
-  storeRef.current = store;
+  useLayoutEffect(() => {
+    storeRef.current = store;
+  });
   const generationRef = useRef(projectGeneration);
-  generationRef.current = projectGeneration;
+  useLayoutEffect(() => {
+    generationRef.current = projectGeneration;
+  });
 
   const transport = useMemo(
     () =>
@@ -87,7 +91,9 @@ export function useComposerChat(): ComposerChatHelpers {
       }
     },
   });
-  addToolResultRef.current = chat.addToolResult;
+  useLayoutEffect(() => {
+    addToolResultRef.current = chat.addToolResult;
+  }, [chat.addToolResult]);
 
   const { sendMessage, stop, clearError, status, messages, error, setMessages } =
     chat;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import {
   buildAudioSplitPatches,
@@ -197,7 +197,7 @@ export function useArrangementClipCommands() {
 
   const { beatsPerBar } = project.timeSignature;
   const maxBeat = projectEndBeat(project.lengthBars, beatsPerBar);
-  const tracks = useMemo(() => destinationTracks(project), [project.tracks]);
+  const tracks = useMemo(() => destinationTracks(project), [project]);
 
   const selectedItems = useMemo(
     () => buildSelectedClipGroupItems(project, store),
@@ -344,13 +344,14 @@ export function useArrangementClipCommands() {
     const { patches, removedClipIds } = buildClipDeletePatches(editableItems);
     if (patches.length === 0) return;
 
+    const removedClipIdSet = new Set(removedClipIds);
     dispatch({ type: "COMMIT_PATCHES", patches });
     dispatch({
       type: "SET_SELECTION",
       selection: {
         ...project.selection,
         clipIds: project.selection.clipIds.filter(
-          (id) => !removedClipIds.includes(id),
+          (id) => !removedClipIdSet.has(id),
         ),
         noteIds: [],
       },
@@ -389,21 +390,23 @@ export function useArrangementClipCommands() {
     deleteClips,
     split,
   });
-  commandStateRef.current = {
-    canCopy,
-    canPaste,
-    canDuplicate,
-    canDelete,
-    canSplit,
-    copy,
-    paste,
-    pasteAt,
-    canPasteAt,
-    createEmptyMidiRegion,
-    duplicate,
-    deleteClips,
-    split,
-  };
+  useLayoutEffect(() => {
+    commandStateRef.current = {
+      canCopy,
+      canPaste,
+      canDuplicate,
+      canDelete,
+      canSplit,
+      copy,
+      paste,
+      pasteAt,
+      canPasteAt,
+      createEmptyMidiRegion,
+      duplicate,
+      deleteClips,
+      split,
+    };
+  });
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

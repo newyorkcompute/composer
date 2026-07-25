@@ -178,10 +178,15 @@ async function loadAssetBuffers(
   const missingAssets: string[] = [];
   const total = Math.max(1, assetPaths.length);
 
-  for (let index = 0; index < assetPaths.length; index++) {
-    throwIfAborted(signal);
-    const assetPath = assetPaths[index]!;
-    const buffer = await loadAudioBuffer(assetPath);
+  const results = await Promise.all(
+    assetPaths.map(async (assetPath, index) => {
+      throwIfAborted(signal);
+      const buffer = await loadAudioBuffer(assetPath);
+      return { assetPath, buffer, index };
+    }),
+  );
+
+  for (const { assetPath, buffer, index } of results) {
     if (buffer) {
       buffers.set(assetPath, buffer);
     } else {

@@ -30,7 +30,7 @@ export type WindowPointerSessionHolder = ReturnType<
 
 export function useRafCoalescedWindowPointerSession() {
   const holderRef = useRef<WindowPointerSessionHolder | null>(null);
-  if (!holderRef.current) {
+  if (holderRef.current === null) {
     holderRef.current = createWindowPointerSessionHolder();
   }
 

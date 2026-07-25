@@ -591,17 +591,18 @@ export function buildClipDeletePatches(
   const skippedLockedClipIds: ClipId[] = [];
 
   for (const item of items) {
+    const clipId = item.clip.id;
     if (item.clip.locked) {
-      skippedLockedClipIds.push(item.clip.id);
+      skippedLockedClipIds.push(clipId);
       continue;
     }
 
-    removedClipIds.push(item.clip.id);
+    removedClipIds.push(clipId);
     if (item.kind === "midi") {
       patches.push({
         type: "removeMidiClip",
         trackId: item.trackId,
-        clipId: item.clip.id,
+        clipId,
       });
       continue;
     }
@@ -609,7 +610,7 @@ export function buildClipDeletePatches(
     patches.push({
       type: "removeAudioClip",
       trackId: item.trackId,
-      clipId: item.clip.id,
+      clipId,
     });
   }
 

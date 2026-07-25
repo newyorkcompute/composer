@@ -106,9 +106,12 @@ function describePatchTargets(
   patches: readonly ProjectPatch[],
 ): string[] {
   const names = new Set<string>();
+  const tracksById = new Map(
+    store.committed.tracks.map((track) => [track.id, track]),
+  );
   for (const patch of patches) {
     if ("trackId" in patch) {
-      const track = store.committed.tracks.find((t) => t.id === patch.trackId);
+      const track = tracksById.get(patch.trackId);
       if (track) names.add(track.name);
     }
     if (patch.type === "addMidiTrack" || patch.type === "addAudioTrack") {

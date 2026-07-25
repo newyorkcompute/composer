@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, useLayoutEffect } from "react";
 import type { BarRange, Beat, Selection } from "@/lib/project";
 import type { SnapMode } from "@/lib/editor/clip-edit";
 import {
@@ -67,6 +58,10 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
   const [snapMode, setSnapModeState] = useState<SnapMode>(DEFAULT_SNAP_MODE);
   const [cycleEnabled, setCycleEnabledState] = useState(false);
   const [cycleRange, setCycleRangeState] = useState<CycleBeatRange | null>(null);
+  const cycleEnabledRef = useRef(cycleEnabled);
+  useLayoutEffect(() => {
+    cycleEnabledRef.current = cycleEnabled;
+  });
 
   const setSnapMode = useCallback((mode: SnapMode) => {
     setSnapModeState(mode);
@@ -97,22 +92,19 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
 
   const toggleCycle = useCallback(
     (context?: CycleEnableContext) => {
-      setCycleEnabledState((wasEnabled) => {
-        const nextEnabled = !wasEnabled;
+      const nextEnabled = !cycleEnabledRef.current;
+      setCycleEnabledState(nextEnabled);
 
-        if (nextEnabled) {
-          setCycleRangeState((current) => {
-            if (current) return current;
-            if (!context) return null;
-            return createDefaultCycleRange(
-              context.playheadBeat,
-              rangeContext(context, snapMode),
-            );
-          });
-        }
-
-        return nextEnabled;
-      });
+      if (nextEnabled) {
+        setCycleRangeState((current) => {
+          if (current) return current;
+          if (!context) return null;
+          return createDefaultCycleRange(
+            context.playheadBeat,
+            rangeContext(context, snapMode),
+          );
+        });
+      }
     },
     [snapMode],
   );
@@ -183,7 +175,9 @@ function useScopeRangeSyncValue(): ScopeRangeSyncContextValue {
   const { project, dispatch } = useProjectStore();
   const { cycleRange } = useArrangementSession();
   const projectRef = useRef(project);
-  projectRef.current = project;
+  useLayoutEffect(() => {
+    projectRef.current = project;
+  });
   const projectIdRef = useRef(project.id);
   const beatsPerBar = project.timeSignature.beatsPerBar;
 
@@ -271,6 +265,7 @@ export function useArrangementSessionProjectSync() {
   }, [
     project.id,
     project.lengthBars,
+    project.selection.barRange,
     project.timeSignature.beatsPerBar,
     setCycleEnabled,
     setCycleRange,

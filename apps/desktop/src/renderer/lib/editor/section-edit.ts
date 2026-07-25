@@ -65,8 +65,8 @@ export function nearestSectionAtOrBeforeBar(
   sections: readonly Section[],
   bar: Bar,
 ): Section | undefined {
-  return [...sections]
-    .sort((a, b) => b.startBar - a.startBar)
+  return sections
+    .toSorted((a, b) => b.startBar - a.startBar)
     .find((section) => bar >= section.startBar);
 }
 
@@ -98,10 +98,13 @@ export function nextSectionStartAfter(
   bar: Bar,
   lengthBars: Bar,
 ): Bar {
-  const next = [...sections]
-    .map((section) => section.startBar)
-    .filter((startBar) => startBar > bar)
-    .sort((a, b) => a - b)[0];
+  const nextStarts: Bar[] = [];
+  for (const section of sections) {
+    if (section.startBar > bar) {
+      nextStarts.push(section.startBar);
+    }
+  }
+  const next = nextStarts.toSorted((a, b) => a - b)[0];
   return next ?? lengthBars;
 }
 
@@ -305,7 +308,7 @@ function sectionLimits(
   project: Project,
   sectionId: SectionId,
 ): { minStart: Bar; maxEnd: Bar } {
-  const sorted = [...project.sections].sort((a, b) => a.startBar - b.startBar);
+  const sorted = project.sections.toSorted((a, b) => a.startBar - b.startBar);
   const sortedIndex = sorted.findIndex((candidate) => candidate.id === sectionId);
   const prev = sortedIndex > 0 ? sorted[sortedIndex - 1] : undefined;
   const next = sortedIndex >= 0 ? sorted[sortedIndex + 1] : undefined;

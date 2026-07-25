@@ -215,7 +215,10 @@ export function usePianoRollClipContext(
     (selectedClipNotes.length > 0 ? "Mixed" : "--");
 
   const canQuantizeSelectedNotes = editableSelectedCount > 0 && snapBeats !== null;
-  const displayNotes = selectedClip?.notes ?? [];
+  const displayNotes = useMemo(
+    () => selectedClip?.notes ?? [],
+    [selectedClip],
+  );
 
   const beatGridStyle = useMemo(
     () => ({ backgroundImage: beatGridBackground(pixelsPerBeat) }),

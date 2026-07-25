@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, type RefObject } from "react";
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
   applyImportedAudio,
   applyImportedMidi,
@@ -44,25 +44,33 @@ export function useEditorFileImport(params: {
 
   const [importError, setImportError] = useState<string | null>(null);
   const [isFileDragOver, setIsFileDragOver] = useState(false);
-  const importGuardRef = useRef(createImportGuard());
-  const projectGenerationRef = useRef(projectGeneration);
-  projectGenerationRef.current = projectGeneration;
-  if (importGuardRef.current.projectGeneration !== projectGeneration) {
-    importGuardRef.current = bumpProjectGeneration(
-      importGuardRef.current,
-      projectGeneration,
-    );
+  const importGuardRef = useRef<ReturnType<typeof createImportGuard> | null>(null);
+  if (importGuardRef.current === null) {
+    importGuardRef.current = createImportGuard();
   }
+  const projectGenerationRef = useRef(projectGeneration);
+  useLayoutEffect(() => {
+    projectGenerationRef.current = projectGeneration;
+  });
+
+  useLayoutEffect(() => {
+    if (importGuardRef.current!.projectGeneration !== projectGeneration) {
+      importGuardRef.current = bumpProjectGeneration(
+        importGuardRef.current!,
+        projectGeneration,
+      );
+    }
+  }, [projectGeneration]);
 
   const importContext = useCallback(
     (): ImportContext => ({ projectGeneration: projectGenerationRef.current }),
-    [],
+    [projectGenerationRef],
   );
 
   const getImportDeps = useCallback(
     (): EditorFileImportDeps => ({
       guard: {
-        get: () => importGuardRef.current,
+        get: () => importGuardRef.current!,
         set: (guard) => {
           importGuardRef.current = guard;
         },
@@ -108,7 +116,7 @@ export function useEditorFileImport(params: {
 
   const handleMidiImport = useCallback(async () => {
     setImportError(null);
-    const batch = beginImportBatch(importGuardRef.current);
+    const batch = beginImportBatch(importGuardRef.current!);
     importGuardRef.current = batch.guard;
     const imported = await window.composer.files.importMidi();
     if (!imported) return;
@@ -129,11 +137,11 @@ export function useEditorFileImport(params: {
 
   const handleAudioImport = useCallback(async () => {
     setImportError(null);
-    const batch = beginImportBatch(importGuardRef.current);
+    const batch = beginImportBatch(importGuardRef.current!);
     importGuardRef.current = batch.guard;
     const imported = await window.composer.files.importAudio();
     if (!imported) return;
-    if (isImportStale(importGuardRef.current, batch.token)) {
+    if (isImportStale(importGuardRef.current!, batch.token)) {
       await cleanupStagedAsset(imported.assetPath, batch.token);
       return;
     }

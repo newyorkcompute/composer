@@ -152,11 +152,13 @@ export function buildBounceSchedule(
   const audioEvents: BounceAudioEvent[] = [];
   const assetPaths = new Set<string>();
 
-  const includeTrackIds = options.includeTrackIds;
+  const includeTrackIdSet = options.includeTrackIds
+    ? new Set(options.includeTrackIds)
+    : null;
   const ignoreMixAudibility = options.ignoreMixAudibility === true;
 
   for (const track of project.tracks) {
-    if (includeTrackIds && !includeTrackIds.includes(track.id)) continue;
+    if (includeTrackIdSet && !includeTrackIdSet.has(track.id)) continue;
     if (!ignoreMixAudibility && !isTrackAudible(track, project.tracks)) continue;
     channels.push({ trackId: track.id, volume: track.volume, pan: track.pan });
 

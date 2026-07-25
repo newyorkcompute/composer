@@ -63,8 +63,9 @@ export function buildChatContextRefs(
     });
   }
 
+  const tracksById = new Map(project.tracks.map((track) => [track.id, track]));
   for (const trackId of project.selection.trackIds) {
-    const track = project.tracks.find((t) => t.id === trackId);
+    const track = tracksById.get(trackId);
     if (!track) {
       continue;
     }

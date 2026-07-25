@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Palette, Plus, Trash2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
@@ -172,9 +172,7 @@ export function SectionLane() {
   const skipBlurCommitRef = useRef(false);
   const [editingSectionId, setEditingSectionId] = useState<SectionId | null>(null);
   const [editingName, setEditingName] = useState("");
-  const [pendingCreationRename, setPendingCreationRename] = useState<Selection | null>(
-    null,
-  );
+  const pendingCreationRenameRef = useRef<Selection | null>(null);
   const [menu, setMenu] = useState<SectionMenuState>(null);
 
   const { dragPreview, beginSectionDrag } = useSectionDrag({
@@ -201,9 +199,9 @@ export function SectionLane() {
       skipBlurCommitRef.current = false;
       setEditingSectionId(detail.sectionId);
       setEditingName(detail.name);
-      setPendingCreationRename(
-        detail.cancelOnEscape ? (detail.previousSelection ?? null) : null,
-      );
+      pendingCreationRenameRef.current = detail.cancelOnEscape
+        ? (detail.previousSelection ?? null)
+        : null;
     };
 
     window.addEventListener(RENAME_SECTION_EVENT, handleRenameRequest);
@@ -249,6 +247,10 @@ export function SectionLane() {
     },
     [dispatch],
   );
+  const removeSectionRef = useRef(removeSection);
+  useLayoutEffect(() => {
+    removeSectionRef.current = removeSection;
+  });
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -281,17 +283,17 @@ export function SectionLane() {
       }
 
       event.preventDefault();
-      removeSection(selectedSection!.id);
+      removeSectionRef.current(selectedSection!.id);
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [editingSectionId, project, removeSection]);
+  }, [editingSectionId, project]);
 
   const startRename = (section: Section) => {
     setMenu(null);
     skipBlurCommitRef.current = false;
-    setPendingCreationRename(null);
+    pendingCreationRenameRef.current = null;
     setEditingSectionId(section.id);
     setEditingName(section.name);
   };
@@ -302,10 +304,11 @@ export function SectionLane() {
     skipBlurCommitRef.current = false;
     setEditingSectionId(null);
     setEditingName("");
-    setPendingCreationRename(null);
+    pendingCreationRenameRef.current = null;
   };
 
   const cancelRename = () => {
+    const pendingCreationRename = pendingCreationRenameRef.current;
     if (pendingCreationRename) {
       dispatch({ type: "UNDO" });
       setSelectionBarRange(pendingCreationRename.barRange, {
@@ -313,7 +316,7 @@ export function SectionLane() {
         clipIds: [...pendingCreationRename.clipIds],
         noteIds: [...pendingCreationRename.noteIds],
       });
-      setPendingCreationRename(null);
+      pendingCreationRenameRef.current = null;
       setEditingSectionId(null);
       setEditingName("");
       return;
@@ -392,33 +395,16 @@ export function SectionLane() {
           project.selection.barRange?.startBar === section.startBar &&
           project.selection.barRange?.endBar === section.endBar;
         const isEditing = editingSectionId === section.id;
-
-        return (
-          <div
-            key={section.id}
-            role="button"
-            tabIndex={0}
-            className={`editor-section-chip ${isSelected ? "is-selected" : ""} ${
-              dragPreview?.sectionId === section.id ? "is-dragging" : ""
-            }`}
-            style={{
-              left: previewScaledCssPx(left),
-              width: previewScaledCssPx(width),
-              backgroundColor: section.color ?? "var(--gray-500)",
-            }}
-            onClick={() => selectSection(section)}
-            onContextMenu={(event) => {
-              selectSection(section);
-              openContextMenu(event, section.id);
-            }}
-            onDoubleClick={(event) => {
-              event.preventDefault();
-              startRename(section);
-            }}
-            onKeyDown={(event) => handleSectionKeyDown(event, section)}
-            onPointerDown={(event) => beginDrag(event, section, "move")}
-            aria-pressed={isSelected}
-          >
+        const chipClassName = `editor-section-chip ${isSelected ? "is-selected" : ""} ${
+          dragPreview?.sectionId === section.id ? "is-dragging" : ""
+        }`;
+        const chipStyle = {
+          left: previewScaledCssPx(left),
+          width: previewScaledCssPx(width),
+          backgroundColor: section.color ?? "var(--gray-500)",
+        };
+        const chipChildren = (
+          <>
             <span
               className="editor-section-resize-handle is-start"
               onPointerDown={(event) => {
@@ -464,7 +450,52 @@ export function SectionLane() {
               }}
               aria-hidden
             />
-          </div>
+          </>
+        );
+        const chipHandlers = {
+          onClick: () => selectSection(section),
+          onContextMenu: (event: React.MouseEvent<HTMLElement>) => {
+            selectSection(section);
+            openContextMenu(event, section.id);
+          },
+          onDoubleClick: (event: React.MouseEvent<HTMLElement>) => {
+            event.preventDefault();
+            startRename(section);
+          },
+          onKeyDown: (event: React.KeyboardEvent<HTMLElement>) =>
+            handleSectionKeyDown(event, section),
+          onPointerDown: (event: React.PointerEvent<HTMLElement>) =>
+            beginDrag(event, section, "move"),
+        };
+
+        if (isEditing) {
+          return (
+            // react-doctor-disable-next-line react-doctor/prefer-tag-over-role -- rename input cannot be nested inside button
+            <div
+              key={section.id}
+              role="button"
+              tabIndex={0}
+              className={chipClassName}
+              style={chipStyle}
+              aria-pressed={isSelected}
+              {...chipHandlers}
+            >
+              {chipChildren}
+            </div>
+          );
+        }
+
+        return (
+          <button
+            key={section.id}
+            type="button"
+            className={chipClassName}
+            style={chipStyle}
+            aria-pressed={isSelected}
+            {...chipHandlers}
+          >
+            {chipChildren}
+          </button>
         );
       })}
       {menu && (

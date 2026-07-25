@@ -183,13 +183,14 @@ export function useEditorShell(params: {
   const timelineScrollRef = useRef<HTMLDivElement>(null);
   const clipScrollRef = useRef<HTMLDivElement>(null);
   const trackScrollRef = useRef<HTMLDivElement>(null);
-  const scrollSyncRef = useRef(
-    createArrangementScrollSync(() => ({
+  const scrollSyncRef = useRef<ReturnType<typeof createArrangementScrollSync> | null>(null);
+  if (scrollSyncRef.current === null) {
+    scrollSyncRef.current = createArrangementScrollSync(() => ({
       clip: clipScrollRef.current,
       timeline: timelineScrollRef.current,
       track: trackScrollRef.current,
-    })),
-  );
+    }));
+  }
   const revealSelectedTrack = useCallback(
     (trackIndex: number) => {
       const clipScroll = clipScrollRef.current;
@@ -209,7 +210,7 @@ export function useEditorShell(params: {
 
       if (nextScrollTop === viewportTop) return;
       clipScroll.scrollTop = nextScrollTop;
-      scrollSyncRef.current.applyFollowersFromClip(
+      scrollSyncRef.current!.applyFollowersFromClip(
         clipScroll.scrollLeft,
         nextScrollTop,
       );
@@ -223,15 +224,20 @@ export function useEditorShell(params: {
   } | null>(null);
   const prevZoom = useRef({ pixelsPerBeat, trackRowHeight });
   const pixelsPerBeatRef = useRef(pixelsPerBeat);
+  useLayoutEffect(() => {
+    pixelsPerBeatRef.current = pixelsPerBeat;
+  });
   const minPixelsPerBeatRef = useRef(minPixelsPerBeat);
+  useLayoutEffect(() => {
+    minPixelsPerBeatRef.current = minPixelsPerBeat;
+  });
   const setPixelsPerBeatRef = useRef(setPixelsPerBeat);
+  useLayoutEffect(() => {
+    setPixelsPerBeatRef.current = setPixelsPerBeat;
+  });
   const horizontalWheelZoomRef = useRef<ReturnType<
     typeof createCoalescedHorizontalWheelZoom
   > | null>(null);
-
-  pixelsPerBeatRef.current = pixelsPerBeat;
-  minPixelsPerBeatRef.current = minPixelsPerBeat;
-  setPixelsPerBeatRef.current = setPixelsPerBeat;
 
   const previewHorizontalZoom = useCallback(
     (scale: number, scrollLeft: number) => {
@@ -258,7 +264,7 @@ export function useEditorShell(params: {
 
       if (clipScroll) {
         clipScroll.scrollLeft = scrollLeft;
-        scrollSyncRef.current.applyFollowersFromClip(
+        scrollSyncRef.current!.applyFollowersFromClip(
           scrollLeft,
           clipScroll.scrollTop,
         );
@@ -289,7 +295,7 @@ export function useEditorShell(params: {
     }
   }, []);
 
-  if (!horizontalWheelZoomRef.current) {
+  if (horizontalWheelZoomRef.current === null) {
     horizontalWheelZoomRef.current = createCoalescedHorizontalWheelZoom({
       getPixelsPerBeat: () => pixelsPerBeatRef.current,
       setPixelsPerBeat: (value) => setPixelsPerBeatRef.current(value),
@@ -327,7 +333,7 @@ export function useEditorShell(params: {
     viewport.width,
   ]);
 
-  useEffect(() => () => scrollSyncRef.current.cancel(), []);
+  useEffect(() => () => scrollSyncRef.current!.cancel(), []);
 
   useLayoutEffect(() => {
     horizontalWheelZoomRef.current?.syncPixelsPerBeat(pixelsPerBeat);
@@ -388,7 +394,7 @@ export function useEditorShell(params: {
 
     clipEl.scrollLeft = scrollLeft;
     clipEl.scrollTop = scrollTop;
-    scrollSyncRef.current.applyFollowersFromClip(scrollLeft, scrollTop);
+    scrollSyncRef.current!.applyFollowersFromClip(scrollLeft, scrollTop);
     pendingZoomScroll.current = null;
     prevZoom.current = { pixelsPerBeat, trackRowHeight };
   }, [pixelsPerBeat, trackRowHeight]);
@@ -449,14 +455,14 @@ export function useEditorShell(params: {
   const handleClipScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement>) => {
       const { scrollLeft, scrollTop } = e.currentTarget;
-      scrollSyncRef.current.handleClipScroll(scrollLeft, scrollTop);
+      scrollSyncRef.current!.handleClipScroll(scrollLeft, scrollTop);
     },
     [],
   );
 
   const handleTimelineScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement>) => {
-      scrollSyncRef.current.handleTimelineScroll(e.currentTarget.scrollLeft);
+      scrollSyncRef.current!.handleTimelineScroll(e.currentTarget.scrollLeft);
     },
     [],
   );

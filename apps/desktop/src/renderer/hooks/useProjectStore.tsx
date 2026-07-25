@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useReducer,
   useRef,
@@ -120,7 +121,9 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   const [store, dispatch] = useReducer(projectReducer, undefined, createInitialStore);
   const [projectGeneration, setProjectGeneration] = useState(1);
   const storeRef = useRef(store);
-  storeRef.current = store;
+  useLayoutEffect(() => {
+    storeRef.current = store;
+  });
 
   const canUndo = store.past.length > 0;
   const canRedo = store.future.length > 0;
@@ -128,15 +131,17 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   const textEntryFocusedRef = useRef(false);
 
   const subscriptionsRef = useRef<ProjectStoreSubscriptions | null>(null);
-  if (!subscriptionsRef.current) {
+  if (subscriptionsRef.current === null) {
     subscriptionsRef.current = new ProjectStoreSubscriptions(store, canUndo, canRedo);
   }
 
   const prevStoreRef = useRef(store);
-  if (prevStoreRef.current !== store) {
-    subscriptionsRef.current.update(prevStoreRef.current, store, canUndo, canRedo);
-    prevStoreRef.current = store;
-  }
+  useLayoutEffect(() => {
+    if (prevStoreRef.current !== store) {
+      subscriptionsRef.current!.update(prevStoreRef.current, store, canUndo, canRedo);
+      prevStoreRef.current = store;
+    }
+  }, [store, canUndo, canRedo]);
 
   const onRecoveryProject = useCallback(
     (project: ProjectStore["committed"], generation: number) => {
@@ -290,7 +295,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
 
   const subscriptions = subscriptionsRef.current;
   const runtimeRef = useRef<ProjectStoreRuntimeContextValue | null>(null);
-  if (!runtimeRef.current) {
+  if (runtimeRef.current === null) {
     runtimeRef.current = {
       dispatch,
       subscribeContent: subscriptions.subscribeContent,
@@ -299,7 +304,9 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       getSelectionSnapshot: subscriptions.getSelectionSnapshot,
     };
   }
-  runtimeRef.current.dispatch = dispatch;
+  useLayoutEffect(() => {
+    runtimeRef.current!.dispatch = dispatch;
+  }, [dispatch]);
 
   const metaValue = useMemo<ProjectStoreMetaContextValue>(
     () => ({

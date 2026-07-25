@@ -67,12 +67,12 @@ export function usePianoRollScrollZoom({
     scrollTop?: number;
   } | null>(null);
   const pixelsPerBeatRef = useRef(pixelsPerBeat);
-  const setPixelsPerBeatRef = useRef(setPixelsPerBeat);
+  useLayoutEffect(() => {
+    pixelsPerBeatRef.current = pixelsPerBeat;
+  });
   const horizontalWheelZoomRef = useRef<ReturnType<
     typeof createCoalescedHorizontalWheelZoom
   > | null>(null);
-
-  pixelsPerBeatRef.current = pixelsPerBeat;
 
   const exitFitClipMode = useCallback(() => {
     fitClipModeRef.current = false;
@@ -86,7 +86,10 @@ export function usePianoRollScrollZoom({
     [exitFitClipMode, setPixelsPerBeat],
   );
 
-  setPixelsPerBeatRef.current = applyUserPixelsPerBeat;
+  const setPixelsPerBeatRef = useRef(applyUserPixelsPerBeat);
+  useLayoutEffect(() => {
+    setPixelsPerBeatRef.current = applyUserPixelsPerBeat;
+  });
 
   const previewHorizontalZoom = useCallback(
     (scale: number, scrollLeft: number) => {
@@ -124,7 +127,7 @@ export function usePianoRollScrollZoom({
     }
   }, [gridContentRef, gridScrollRef]);
 
-  if (!horizontalWheelZoomRef.current) {
+  if (horizontalWheelZoomRef.current === null) {
     horizontalWheelZoomRef.current = createCoalescedHorizontalWheelZoom({
       getPixelsPerBeat: () => pixelsPerBeatRef.current,
       setPixelsPerBeat: (value) => setPixelsPerBeatRef.current(value),

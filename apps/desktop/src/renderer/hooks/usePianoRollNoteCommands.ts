@@ -190,8 +190,9 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
     if (!selectedClip || !isNotesEditable || selectedClipNoteIds.length === 0) {
       return;
     }
+    const selectedNoteIdSet = new Set(selectedClipNoteIds);
     const selectedNotes = selectedClip.notes.filter((note) =>
-      selectedClipNoteIds.includes(note.id),
+      selectedNoteIdSet.has(note.id),
     );
     noteClipboardRef.current = normalizeNotesForClipboard(selectedNotes);
   }, [isNotesEditable, selectedClip, selectedClipNoteIds]);

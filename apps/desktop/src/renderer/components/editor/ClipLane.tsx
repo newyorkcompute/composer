@@ -142,6 +142,7 @@ export function ClipLane({
               onPointerDown={(event) => handleRowPointerDown(event, trackIndex, track.id)}
               onContextMenu={(event) => openLaneContextMenu(event, trackIndex, track.id)}
               role="row"
+              tabIndex={0}
               data-track-id={track.id}
               data-track-index={trackIndex}
             >
