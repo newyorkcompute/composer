@@ -1,0 +1,172 @@
+import { describe, expect, it } from "vitest";
+import type { AudioClip, MidiClip } from "@/lib/project";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
+import type { ClipGroupItem } from "./clip-edit";
+import {
+  buildBaselinePreviewMap,
+  clearGeometricClipPreview,
+  clipPreviewWidthStyle,
+  isGeometricDragMode,
+  paintGeometricClipPreview,
+  previewClipIdKey,
+  type MovePreviewEntry,
+} from "./clip-geometric-preview";
+
+const midiClip: MidiClip = {
+  id: "clip-midi",
+  trackId: "trk-midi",
+  name: "MIDI",
+  startBeat: 8,
+  durationBeats: 4,
+  locked: false,
+  notes: [],
+};
+
+const audioClip: AudioClip = {
+  id: "clip-audio",
+  trackId: "trk-audio",
+  name: "Audio",
+  startBeat: 4,
+  durationBeats: 8,
+  assetPath: "assets/audio/hook.wav",
+  locked: false,
+  ...DEFAULT_AUDIO_CLIP_FIELDS,
+};
+
+function createMockElement(): HTMLElement {
+  const style = new Map<string, string>();
+  const classes = new Set<string>();
+
+  return {
+    style: {
+      get transform() {
+        return style.get("transform") ?? "";
+      },
+      set transform(value: string) {
+        style.set("transform", value);
+      },
+      get width() {
+        return style.get("width") ?? "";
+      },
+      set width(value: string) {
+        style.set("width", value);
+      },
+      removeProperty(prop: string) {
+        style.delete(prop);
+      },
+    },
+    classList: {
+      add(cls: string) {
+        classes.add(cls);
+      },
+      remove(cls: string) {
+        classes.delete(cls);
+      },
+      contains(cls: string) {
+        return classes.has(cls);
+      },
+    },
+  } as unknown as HTMLElement;
+}
+
+describe("isGeometricDragMode", () => {
+  it("returns true for move and MIDI edge resize modes", () => {
+    expect(isGeometricDragMode("move")).toBe(true);
+    expect(isGeometricDragMode("loop-end")).toBe(true);
+    expect(isGeometricDragMode("content-end")).toBe(true);
+  });
+
+  it("returns false for trim and fade modes", () => {
+    expect(isGeometricDragMode("trim-start")).toBe(false);
+    expect(isGeometricDragMode("trim-end")).toBe(false);
+    expect(isGeometricDragMode("fade-in")).toBe(false);
+    expect(isGeometricDragMode("fade-out")).toBe(false);
+  });
+});
+
+describe("previewClipIdKey", () => {
+  it("sorts clip ids for a stable fingerprint", () => {
+    const previews = new Map<string, MovePreviewEntry>([
+      ["clip-z", { kind: "midi", clip: { ...midiClip, id: "clip-z" } }],
+      ["clip-a", { kind: "midi", clip: { ...midiClip, id: "clip-a" } }],
+      ["clip-m", { kind: "audio", clip: { ...audioClip, id: "clip-m" } }],
+    ]);
+
+    expect(previewClipIdKey(previews)).toBe("clip-a\0clip-m\0clip-z");
+    expect(previewClipIdKey(previews)).toBe(
+      previewClipIdKey(
+        new Map([
+          ["clip-m", previews.get("clip-m")!],
+          ["clip-z", previews.get("clip-z")!],
+          ["clip-a", previews.get("clip-a")!],
+        ]),
+      ),
+    );
+  });
+});
+
+describe("clipPreviewWidthStyle", () => {
+  it("includes scaled beat width and minimum clip width", () => {
+    const style = clipPreviewWidthStyle(4, 24);
+
+    expect(style).toContain("max(");
+    expect(style).toContain("calc(96px * var(--editor-horizontal-zoom-preview-scale, 1))");
+    expect(style).toContain("24px");
+  });
+});
+
+describe("paintGeometricClipPreview", () => {
+  it("does not throw on a mock element for move and resize modes", () => {
+    const element = createMockElement();
+    const baseline = { startBeat: 8, durationBeats: 4 };
+    const preview = { startBeat: 12, durationBeats: 6 };
+
+    expect(() =>
+      paintGeometricClipPreview(element, preview, baseline, 24, "move"),
+    ).not.toThrow();
+    expect(() =>
+      paintGeometricClipPreview(element, preview, baseline, 24, "loop-end"),
+    ).not.toThrow();
+  });
+});
+
+describe("clearGeometricClipPreview", () => {
+  it("does not throw on a mock element for move and resize modes", () => {
+    const element = createMockElement();
+    const baseline = { durationBeats: 4 };
+
+    expect(() => clearGeometricClipPreview(element, baseline, 24, "move")).not.toThrow();
+    expect(() => clearGeometricClipPreview(element, baseline, 24, "content-end")).not.toThrow();
+  });
+});
+
+describe("buildBaselinePreviewMap", () => {
+  it("collects move items that match requested clip ids", () => {
+    const moveItems: ClipGroupItem[] = [
+      { kind: "midi", trackId: "trk-midi", trackIndex: 0, clip: midiClip },
+      { kind: "audio", trackId: "trk-audio", trackIndex: 1, clip: audioClip },
+    ];
+
+    const map = buildBaselinePreviewMap(
+      { mode: "move", clipId: midiClip.id, moveItems, midiSourceClip: null },
+      [midiClip.id],
+    );
+
+    expect(map.size).toBe(1);
+    expect(map.get(midiClip.id)).toEqual({ kind: "midi", clip: midiClip });
+  });
+
+  it("uses the midi source clip for edge resize drags", () => {
+    const map = buildBaselinePreviewMap(
+      {
+        mode: "loop-end",
+        clipId: midiClip.id,
+        moveItems: [],
+        midiSourceClip: midiClip,
+      },
+      [midiClip.id],
+    );
+
+    expect(map.get(midiClip.id)).toEqual({ kind: "midi", clip: midiClip });
+  });
+});

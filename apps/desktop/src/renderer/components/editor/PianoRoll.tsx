@@ -86,18 +86,25 @@ import {
 import { snapBeatsForMode, type SnapMode } from "@/lib/editor/clip-edit";
 import { resolveClipDragFlushClient } from "@/lib/editor/clip-drag-flush";
 import { useHorizontalScrollViewport } from "@/hooks/useHorizontalScrollViewport";
+import { useVerticalScrollViewport } from "@/hooks/useVerticalScrollViewport";
 import {
   applyShiftWheelHorizontalScroll,
   beatGridBackground,
   beatToPx,
   HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR,
 } from "@/lib/editor/zoom";
+import { paintNoteDragPreviewStyles } from "@/lib/editor/piano-roll-drag-preview";
 import {
   DEFAULT_OVERSCAN_BARS,
   filterNotesInVisibleBeatRange,
+  filterNotesInVisiblePitchRange,
   visibleBeatRange,
+  visibleIndexRange,
+  visiblePitchBandFromRowRange,
 } from "@/lib/editor/viewport-window";
 import { cn } from "@/lib/utils";
+
+const PIANO_PITCH_OVERSCAN_ROWS = 6;
 
 interface NoteDragState {
   mode: NoteDragMode;
@@ -237,10 +244,10 @@ export function PianoRoll({
   const suppressGridClickRef = useRef(false);
   const gridPointerRef = useRef<{ x: number; y: number } | null>(null);
   const noteClipboardRef = useRef<PianoRollNoteClipboard | null>(null);
-  const [previewNotes, setPreviewNotes] = useState<readonly MidiNote[] | null>(
+  const noteElementsByIdRef = useRef(new Map<string, HTMLElement>());
+  const [draggingNoteIds, setDraggingNoteIds] = useState<readonly string[] | null>(
     null,
   );
-  const [draggingNoteId, setDraggingNoteId] = useState<string | null>(null);
   const [marqueeRect, setMarqueeRect] = useState<ContentRect | null>(null);
   const [marqueePreviewNoteIds, setMarqueePreviewNoteIds] = useState<
     readonly string[] | null
@@ -350,9 +357,36 @@ export function PianoRoll({
   const { scrollLeft, viewportWidth } = useHorizontalScrollViewport({
     scrollRef: gridScrollRef,
   });
+  const { scrollTop: gridScrollTop, viewportHeight: gridViewportHeight } =
+    useVerticalScrollViewport({
+      scrollRef: gridScrollRef,
+      measureKey: `${collapsed}:${rowHeight}`,
+    });
   const contentWidth = pianoRollContentWidth(viewportWidth, clipPixelWidth);
   const rollHeight = pianoRollHeight(rowHeight);
   const noteHeight = rowHeight - 2;
+  const visiblePitchRange = useMemo(
+    () =>
+      visibleIndexRange(
+        gridScrollTop,
+        gridViewportHeight,
+        rowHeight,
+        PIANO_PITCH_COUNT,
+        PIANO_PITCH_OVERSCAN_ROWS,
+      ),
+    [gridScrollTop, gridViewportHeight, rowHeight],
+  );
+  const visiblePitches = useMemo(() => {
+    const pitches: number[] = [];
+    for (
+      let row = visiblePitchRange.startIndex;
+      row < visiblePitchRange.endIndex;
+      row += 1
+    ) {
+      pitches.push(rowIndexToPitch(row));
+    }
+    return pitches;
+  }, [visiblePitchRange.endIndex, visiblePitchRange.startIndex]);
   const isDisabled = !selectedClip;
   const selectedNoteIds = project.selection.noteIds;
   const displaySelectedNoteIds = marqueePreviewNoteIds ?? selectedNoteIds;
@@ -384,7 +418,7 @@ export function PianoRoll({
   const velocityReadout =
     velocityDraft ?? selectedVelocity.value ?? (selectedClipNotes.length > 0 ? "Mixed" : "--");
   const canQuantizeSelectedNotes = editableSelectedCount > 0 && snapBeats !== null;
-  const displayNotes = previewNotes ?? selectedClip?.notes ?? [];
+  const displayNotes = selectedClip?.notes ?? [];
   const beatGridStyle = useMemo(
     () => ({ backgroundImage: beatGridBackground(pixelsPerBeat) }),
     [pixelsPerBeat],
@@ -422,32 +456,43 @@ export function PianoRoll({
       selectedSourceDuration,
     );
     const alwaysVisibleNoteIds = new Set(displaySelectedNoteIds);
-    if (draggingNoteId) {
-      alwaysVisibleNoteIds.add(draggingNoteId);
+    if (draggingNoteIds) {
+      for (const noteId of draggingNoteIds) {
+        alwaysVisibleNoteIds.add(noteId);
+      }
     }
-    return filterNotesInVisibleBeatRange(
+    const beatFiltered = filterNotesInVisibleBeatRange(
       displayNotes,
       selectedClip.startBeat,
       startBeat,
       endBeat,
       alwaysVisibleNoteIds,
     );
+    const pitchBand = visiblePitchBandFromRowRange(
+      visiblePitchRange.startIndex,
+      visiblePitchRange.endIndex,
+      rowIndexToPitch,
+    );
+    if (!pitchBand) return beatFiltered;
+    return filterNotesInVisiblePitchRange(
+      beatFiltered,
+      pitchBand.minPitch,
+      pitchBand.maxPitch,
+      alwaysVisibleNoteIds,
+    );
   }, [
     displayNotes,
     displaySelectedNoteIds,
-    draggingNoteId,
+    draggingNoteIds,
     pixelsPerBeat,
     project.timeSignature.beatsPerBar,
     scrollLeft,
     selectedClip,
     selectedSourceDuration,
     viewportWidth,
+    visiblePitchRange.endIndex,
+    visiblePitchRange.startIndex,
   ]);
-
-  const pitches = useMemo(
-    () => Array.from({ length: PIANO_PITCH_COUNT }, (_, i) => rowIndexToPitch(i)),
-    [],
-  );
 
   const syncKeyboardScroll = useCallback((scrollTop: number) => {
     if (keyboardScrollRef.current) {
@@ -933,6 +978,21 @@ export function PianoRoll({
     trackId,
   ]);
 
+  const paintImperativeNoteDragPreview = useCallback(
+    (notes: readonly MidiNote[], selectedIds: readonly string[]) => {
+      if (!selectedClip) return;
+      paintNoteDragPreviewStyles({
+        notes,
+        selectedIds,
+        clipStartBeat: selectedClip.startBeat,
+        pixelsPerBeat,
+        rowHeight,
+        noteElementsById: noteElementsByIdRef.current,
+      });
+    },
+    [pixelsPerBeat, rowHeight, selectedClip],
+  );
+
   const applyNoteDragPreview = useCallback(
     (drag: NoteDragState, clientX: number, clientY: number) => {
       if (!selectedClip) return;
@@ -952,9 +1012,17 @@ export function PianoRoll({
         snapBeats,
       });
       drag.previewNotes = nextNotes;
-      setPreviewNotes(nextNotes);
+      // Keep preview in the drag ref for commit; paint DOM so React does not re-render the roll.
+      paintImperativeNoteDragPreview(nextNotes, drag.selectedIds);
     },
-    [pixelsPerBeat, rowHeight, selectedClip, selectedSourceBounds, snapBeats],
+    [
+      paintImperativeNoteDragPreview,
+      pixelsPerBeat,
+      rowHeight,
+      selectedClip,
+      selectedSourceBounds,
+      snapBeats,
+    ],
   );
 
   const queueNoteDragPreview = useCallback(
@@ -1017,16 +1085,23 @@ export function PianoRoll({
           !isNoOpNoteEdit(drag.startNotes, drag.previewNotes)
         ) {
           commitClipNotes(drag.previewNotes);
+        } else {
+          // Restore baseline geometry. React may skip style writes when props are unchanged.
+          paintImperativeNoteDragPreview(drag.startNotes, drag.selectedIds);
         }
       } else if (!drag.didDrag) {
         handleNoteSelection(drag.noteId, drag.additive);
       }
 
       noteDragRef.current = null;
-      setPreviewNotes(null);
-      setDraggingNoteId(null);
+      setDraggingNoteIds(null);
     },
-    [applyNoteDragPreview, commitClipNotes, handleNoteSelection],
+    [
+      applyNoteDragPreview,
+      commitClipNotes,
+      handleNoteSelection,
+      paintImperativeNoteDragPreview,
+    ],
   );
 
   const applyMarqueeAtClientPoint = useCallback(
@@ -1207,7 +1282,7 @@ export function PianoRoll({
       };
 
       noteDragRef.current = dragState;
-      setDraggingNoteId(noteId);
+      setDraggingNoteIds(nextSelectedIds);
       event.currentTarget.setPointerCapture(event.pointerId);
       window.addEventListener("pointermove", dragState.windowHandlers.move);
       window.addEventListener("pointerup", dragState.windowHandlers.up);
@@ -1636,7 +1711,7 @@ export function PianoRoll({
           aria-hidden
         >
           <div className="editor-piano-keyboard" style={{ height: rollHeight }}>
-            {pitches.map((pitch) => {
+            {visiblePitches.map((pitch) => {
               const black = isBlackKey(pitch);
               const label = cNoteLabel(pitch);
               return (
@@ -1647,7 +1722,10 @@ export function PianoRoll({
                     black ? "is-black" : "is-white",
                     isCNote(pitch) && "is-c-note",
                   )}
-                  style={{ height: rowHeight }}
+                  style={{
+                    top: pitchToY(pitch, rowHeight),
+                    height: rowHeight,
+                  }}
                 >
                   {label && <span className="editor-piano-key-label">{label}</span>}
                 </div>
@@ -1680,7 +1758,7 @@ export function PianoRoll({
             }
             onClick={isDisabled || !isNotesEditable ? undefined : handleGridClick}
           >
-            {pitches.map((pitch) => (
+            {visiblePitches.map((pitch) => (
               <div
                 key={pitch}
                 className={cn(
@@ -1738,11 +1816,18 @@ export function PianoRoll({
                 );
                 const noteLabel = midiPitchLabel(note.pitch);
                 const showNoteLabel = noteWidth >= 20 && noteHeight >= 10;
-                const isDragging = draggingNoteId === note.id;
+                const isDragging = draggingNoteIds?.includes(note.id) ?? false;
                 return (
                   <button
                     key={note.id}
                     type="button"
+                    ref={(element) => {
+                      if (element) {
+                        noteElementsByIdRef.current.set(note.id, element);
+                      } else {
+                        noteElementsByIdRef.current.delete(note.id);
+                      }
+                    }}
                     className={cn(
                       "editor-note",
                       isSelected && "is-selected",
