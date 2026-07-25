@@ -328,23 +328,12 @@ function EditorAppInner() {
     );
   }
   const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
-  /** Keep ChatPanel mounted through the close slide; layout rail follows composerOpen immediately. */
-  const [composerMounted, setComposerMounted] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
-  const composerOpenRef = useRef(composerOpen);
-  composerOpenRef.current = composerOpen;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [audioGenerationTarget, setAudioGenerationTarget] =
     useState<AudioGenerationTarget | null>(null);
   const rightRailOpen = composerOpen;
 
-  useEffect(() => {
-    if (composerOpen) {
-      setComposerMounted(true);
-    }
-  }, [composerOpen]);
-
   const openComposer = useCallback(() => {
-    setComposerMounted(true);
     setComposerOpen(true);
   }, []);
 
@@ -353,19 +342,7 @@ function EditorAppInner() {
   }, []);
 
   const toggleComposer = useCallback(() => {
-    setComposerOpen((open) => {
-      if (!open) {
-        setComposerMounted(true);
-        return true;
-      }
-      return false;
-    });
-  }, []);
-
-  const handleComposerExitComplete = useCallback(() => {
-    if (!composerOpenRef.current) {
-      setComposerMounted(false);
-    }
+    setComposerOpen((open) => !open);
   }, []);
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
   const [pianoRollPanelHeight, setPianoRollPanelHeight] = useState(
@@ -1453,10 +1430,8 @@ function EditorAppInner() {
           ))}
       </div>
 
-      {composerMounted && (
-        <ChatPanel
+      <ChatPanel
           open={composerOpen}
-          onExitComplete={handleComposerExitComplete}
           onClose={closeComposer}
           audioTarget={audioGenerationTarget}
           onAudioTargetClear={() => setAudioGenerationTarget(null)}
@@ -1470,7 +1445,6 @@ function EditorAppInner() {
           mobileHeightBounds={composerMobileBounds}
           layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
         />
-      )}
       <AppSettingsDialog
         open={settingsOpen}
         onOpenChange={setSettingsOpen}

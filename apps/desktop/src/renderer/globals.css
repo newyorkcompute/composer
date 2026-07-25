@@ -2808,20 +2808,28 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-composer[data-state="closed"] {
-  transform: translateX(100%);
   opacity: 0;
   pointer-events: none;
 }
 
 .editor-composer[data-state="open"] {
-  transform: translateX(0);
   opacity: 1;
 }
 
-@starting-style {
-  .editor-composer[data-state="open"] {
+@media (min-width: 681px) {
+  .editor-composer[data-state="closed"] {
     transform: translateX(100%);
-    opacity: 0;
+  }
+
+  .editor-composer[data-state="open"] {
+    transform: translateX(0);
+  }
+
+  @starting-style {
+    .editor-composer[data-state="open"] {
+      transform: translateX(100%);
+      opacity: 0;
+    }
   }
 }
 
