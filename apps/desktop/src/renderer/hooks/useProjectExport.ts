@@ -29,9 +29,9 @@ function bounceProgressLabel(progress: BounceProgress): string {
       return `Loading assets ${percent}% (stem ${progress.trackIndex}/${progress.trackCount})`;
     }
     if (progress.phase === "rendering") {
-      return `Rendering stem ${progress.trackIndex}/${progress.trackCount}: ${progress.trackName}`;
+      return `Rendering stems (${progress.trackIndex}/${progress.trackCount}): ${progress.trackName}`;
     }
-    return `Encoding stem ${progress.trackIndex}/${progress.trackCount}: ${progress.trackName}`;
+    return `Encoding stems (${progress.trackIndex}/${progress.trackCount}): ${progress.trackName}`;
   }
   if (progress.phase === "loading") return `Loading assets ${percent}%`;
   if (progress.phase === "rendering") return "Rendering audio…";
