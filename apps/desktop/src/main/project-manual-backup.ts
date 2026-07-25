@@ -206,9 +206,9 @@ export async function listProjectManualBackups(
   return entries
     .filter((entry): entry is ManualBackupEntry => entry !== null)
     .sort((left, right) => {
-      const byName = left.fileName.localeCompare(right.fileName);
-      if (byName !== 0) return byName;
-      return left.mtimeMs - right.mtimeMs;
+      const byMtime = left.mtimeMs - right.mtimeMs;
+      if (byMtime !== 0) return byMtime;
+      return left.fileName.localeCompare(right.fileName);
     });
 }
 
