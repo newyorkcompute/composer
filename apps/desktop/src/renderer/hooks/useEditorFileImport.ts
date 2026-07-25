@@ -40,7 +40,7 @@ export function useEditorFileImport(params: {
 } {
   const { clipScrollRef, trackScrollRef, pixelsPerBeat, trackRowHeight, snapMode } =
     params;
-  const { store, dispatch, projectGeneration } = useProjectStore();
+  const { project, store, dispatch, projectGeneration } = useProjectStore();
 
   const [importError, setImportError] = useState<string | null>(null);
   const [isFileDragOver, setIsFileDragOver] = useState(false);
@@ -78,6 +78,8 @@ export function useEditorFileImport(params: {
     [dispatch, importContext],
   );
 
+  // Drop targeting must match on-screen layout (committed + active preview).
+  // Apply/patch paths still use store.committed only.
   const resolveDropImportOptions = useCallback(
     (clientX: number, clientY: number): DropImportOptions =>
       resolveDropImportOptionsFromLib(clientX, clientY, {
@@ -85,17 +87,17 @@ export function useEditorFileImport(params: {
         trackScroll: trackScrollRef.current,
         pixelsPerBeat,
         trackRowHeight,
-        lengthBars: store.committed.lengthBars,
-        beatsPerBar: store.committed.timeSignature.beatsPerBar,
-        tracks: store.committed.tracks,
+        lengthBars: project.lengthBars,
+        beatsPerBar: project.timeSignature.beatsPerBar,
+        tracks: project.tracks,
         snapMode,
       }),
     [
       clipScrollRef,
       pixelsPerBeat,
-      store.committed.lengthBars,
-      store.committed.timeSignature.beatsPerBar,
-      store.committed.tracks,
+      project.lengthBars,
+      project.timeSignature.beatsPerBar,
+      project.tracks,
       snapMode,
       trackRowHeight,
       trackScrollRef,
