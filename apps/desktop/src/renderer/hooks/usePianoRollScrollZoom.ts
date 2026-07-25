@@ -165,7 +165,9 @@ export function usePianoRollScrollZoom({
   }, [selectedClip?.id]);
 
   useLayoutEffect(() => {
-    if (!fitClipModeRef.current || !selectedClip || viewportWidth <= 0) return;
+    if (!fitClipModeRef.current || selectedClip?.id == null || viewportWidth <= 0) {
+      return;
+    }
 
     const fitted = computeFittedPianoPixelsPerBeat(
       selectedSourceDuration,
@@ -189,7 +191,7 @@ export function usePianoRollScrollZoom({
     }
   }, [
     gridScrollRef,
-    selectedClip,
+    selectedClip?.id,
     selectedSourceDuration,
     setPixelsPerBeat,
     viewportWidth,
