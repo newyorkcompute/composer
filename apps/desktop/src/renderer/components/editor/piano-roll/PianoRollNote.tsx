@@ -24,13 +24,38 @@ export type PianoRollNoteProps = {
   isLockedClip: boolean;
   isDisabled: boolean;
   getIsNoteDragActive: () => boolean;
-  onNoteElement?: (noteId: string, element: HTMLElement | null) => void;
+  onNoteElement?: (element: HTMLElement | null) => void;
   onNotePointerDown?: (
     event: ReactPointerEvent<HTMLButtonElement>,
     noteId: string,
   ) => void;
   onNoteClick?: () => void;
 };
+
+function pianoRollNotePropsAreEqual(
+  prev: PianoRollNoteProps,
+  next: PianoRollNoteProps,
+): boolean {
+  const prevNote = prev.note;
+  const nextNote = next.note;
+  return (
+    prevNote.id === nextNote.id &&
+    prevNote.startBeat === nextNote.startBeat &&
+    prevNote.durationBeats === nextNote.durationBeats &&
+    prevNote.pitch === nextNote.pitch &&
+    prevNote.velocity === nextNote.velocity &&
+    prev.clipStartBeat === next.clipStartBeat &&
+    prev.pixelsPerBeat === next.pixelsPerBeat &&
+    prev.rowHeight === next.rowHeight &&
+    prev.noteHeight === next.noteHeight &&
+    prev.isSelected === next.isSelected &&
+    prev.isDragging === next.isDragging &&
+    prev.isNotesEditable === next.isNotesEditable &&
+    prev.isPreviewClip === next.isPreviewClip &&
+    prev.isLockedClip === next.isLockedClip &&
+    prev.isDisabled === next.isDisabled
+  );
+}
 
 export const PianoRollNote = memo(function PianoRollNote({
   note,
@@ -57,7 +82,7 @@ export const PianoRollNote = memo(function PianoRollNote({
   return (
     <button
       type="button"
-      ref={(element) => onNoteElement?.(note.id, element)}
+      ref={onNoteElement}
       className={cn(
         "editor-note",
         isSelected && "is-selected",
@@ -119,4 +144,4 @@ export const PianoRollNote = memo(function PianoRollNote({
       )}
     </button>
   );
-});
+}, pianoRollNotePropsAreEqual);

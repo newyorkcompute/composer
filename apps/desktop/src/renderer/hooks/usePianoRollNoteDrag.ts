@@ -76,6 +76,53 @@ export function usePianoRollNoteDrag({
 }: UsePianoRollNoteDragOptions) {
   const noteDragRefTyped = noteDragRef as RefObject<NoteDragState | null>;
   const noteElementsByIdRef = useRef(new Map<string, HTMLElement>());
+  const noteElementCallbacksRef = useRef(
+    new Map<string, (element: HTMLElement | null) => void>(),
+  );
+
+  const selectedClipRef = useRef(selectedClip);
+  const isPreviewClipRef = useRef(isPreviewClip);
+  const isLockedClipRef = useRef(isLockedClip);
+  const selectedNoteIdsRef = useRef(selectedNoteIds);
+  const projectRef = useRef(project);
+  const dispatchRef = useRef(dispatch);
+  const handleNoteSelectionRef = useRef(handleNoteSelection);
+  const finishNoteDragRef = useRef<
+    (
+      pointerId: number,
+      commit: boolean,
+      finalClientX?: number,
+      finalClientY?: number,
+    ) => void
+  >(() => {});
+  const queueNoteDragPreviewRef = useRef<
+    (drag: NoteDragState, clientX: number, clientY: number) => void
+  >(() => {});
+  const setDraggingNoteIdsRef = useRef(setDraggingNoteIds);
+
+  selectedClipRef.current = selectedClip;
+  isPreviewClipRef.current = isPreviewClip;
+  isLockedClipRef.current = isLockedClip;
+  selectedNoteIdsRef.current = selectedNoteIds;
+  projectRef.current = project;
+  dispatchRef.current = dispatch;
+  handleNoteSelectionRef.current = handleNoteSelection;
+  setDraggingNoteIdsRef.current = setDraggingNoteIds;
+
+  const bindNoteElement = useCallback((noteId: string) => {
+    let callback = noteElementCallbacksRef.current.get(noteId);
+    if (!callback) {
+      callback = (element: HTMLElement | null) => {
+        if (element) {
+          noteElementsByIdRef.current.set(noteId, element);
+        } else {
+          noteElementsByIdRef.current.delete(noteId);
+        }
+      };
+      noteElementCallbacksRef.current.set(noteId, callback);
+    }
+    return callback;
+  }, []);
 
   const paintImperativeNoteDragPreview = useCallback(
     (notes: readonly MidiNote[], selectedIds: readonly string[]) => {
@@ -204,6 +251,9 @@ export function usePianoRollNoteDrag({
     ],
   );
 
+  finishNoteDragRef.current = finishNoteDrag;
+  queueNoteDragPreviewRef.current = queueNoteDragPreview;
+
   useEffect(() => {
     return () => {
       const drag = noteDragRefTyped.current;
@@ -221,21 +271,27 @@ export function usePianoRollNoteDrag({
 
   const handleNotePointerDown = useCallback(
     (event: React.PointerEvent<HTMLButtonElement>, noteId: string) => {
-      if (!selectedClip || isPreviewClip || event.button !== 0) return;
+      const clip = selectedClipRef.current;
+      const previewClip = isPreviewClipRef.current;
+      const lockedClip = isLockedClipRef.current;
+      const noteIds = selectedNoteIdsRef.current;
+      const currentProject = projectRef.current;
+
+      if (!clip || previewClip || event.button !== 0) return;
       event.stopPropagation();
       event.preventDefault();
 
-      if (isLockedClip) {
-        handleNoteSelection(noteId, event.metaKey || event.ctrlKey);
+      if (lockedClip) {
+        handleNoteSelectionRef.current(noteId, event.metaKey || event.ctrlKey);
         return;
       }
 
-      const isSelected = selectedNoteIds.includes(noteId);
-      const nextSelectedIds = isSelected ? selectedNoteIds : [noteId];
+      const isSelected = noteIds.includes(noteId);
+      const nextSelectedIds = isSelected ? noteIds : [noteId];
       if (!isSelected) {
-        dispatch({
+        dispatchRef.current({
           type: "SET_SELECTION",
-          selection: { ...project.selection, noteIds: [noteId] },
+          selection: { ...currentProject.selection, noteIds: [noteId] },
         });
       }
 
@@ -249,7 +305,7 @@ export function usePianoRollNoteDrag({
         mode,
         noteId,
         selectedIds: nextSelectedIds,
-        startNotes: selectedClip.notes,
+        startNotes: clip.notes,
         startClientX: event.clientX,
         startClientY: event.clientY,
         additive: event.metaKey || event.ctrlKey,
@@ -270,7 +326,7 @@ export function usePianoRollNoteDrag({
         move: (pointerEvent: PointerEvent) => {
           if (
             noteDragRefTyped.current?.pointerId !== pointerEvent.pointerId ||
-            !selectedClip
+            !selectedClipRef.current
           ) {
             return;
           }
@@ -286,14 +342,14 @@ export function usePianoRollNoteDrag({
           }
           if (!activeDrag.didDrag) return;
 
-          queueNoteDragPreview(
+          queueNoteDragPreviewRef.current(
             activeDrag,
             pointerEvent.clientX,
             pointerEvent.clientY,
           );
         },
         up: (pointerEvent: PointerEvent) => {
-          finishNoteDrag(
+          finishNoteDragRef.current(
             pointerEvent.pointerId,
             true,
             pointerEvent.clientX,
@@ -301,34 +357,23 @@ export function usePianoRollNoteDrag({
           );
         },
         cancel: (pointerEvent: PointerEvent) => {
-          finishNoteDrag(pointerEvent.pointerId, false);
+          finishNoteDragRef.current(pointerEvent.pointerId, false);
         },
       };
 
       noteDragRefTyped.current = dragState;
-      setDraggingNoteIds(nextSelectedIds);
+      setDraggingNoteIdsRef.current(nextSelectedIds);
       event.currentTarget.setPointerCapture(event.pointerId);
       window.addEventListener("pointermove", dragState.windowHandlers.move);
       window.addEventListener("pointerup", dragState.windowHandlers.up);
       window.addEventListener("pointercancel", dragState.windowHandlers.cancel);
     },
-    [
-      dispatch,
-      finishNoteDrag,
-      handleNoteSelection,
-      isLockedClip,
-      isPreviewClip,
-      noteDragRef,
-      project.selection,
-      queueNoteDragPreview,
-      selectedClip,
-      selectedNoteIds,
-      setDraggingNoteIds,
-    ],
+    [],
   );
 
   return {
     handleNotePointerDown,
     noteElementsByIdRef,
+    bindNoteElement,
   };
 }

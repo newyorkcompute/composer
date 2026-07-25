@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { PianoRollHeader } from "./piano-roll/PianoRollHeader";
 import { PianoRollKeyboard } from "./piano-roll/PianoRollKeyboard";
@@ -110,7 +110,7 @@ export function PianoRoll({
     visiblePitches,
     isDisabled,
     selectedNoteIds,
-    displaySelectedNoteIds,
+    displaySelectedNoteIdSet,
     selectedClipNoteIds,
     editableSelectedCount,
     velocityControlValue,
@@ -163,7 +163,7 @@ export function PianoRoll({
     setVelocityDraft,
   });
 
-  const { handleNotePointerDown, noteElementsByIdRef } = usePianoRollNoteDrag({
+  const { handleNotePointerDown, bindNoteElement } = usePianoRollNoteDrag({
       noteDragRef,
       suppressGridClickRef,
       setDraggingNoteIds,
@@ -205,6 +205,15 @@ export function PianoRoll({
   contentWidthRef.current = contentWidth;
   rollHeightRef.current = rollHeight;
   updateGridPointerRef.current = updateGridPointer;
+
+  const draggingNoteIdSet = useMemo(
+    () => (draggingNoteIds ? new Set(draggingNoteIds) : null),
+    [draggingNoteIds],
+  );
+  const getIsNoteDragActive = useCallback(() => noteDragRef.current !== null, []);
+  const handleNoteClick = useCallback(() => {
+    suppressGridClickRef.current = false;
+  }, []);
 
   return (
     <div
@@ -371,24 +380,16 @@ export function PianoRoll({
                   pixelsPerBeat={pixelsPerBeat}
                   rowHeight={rowHeight}
                   noteHeight={noteHeight}
-                  isSelected={displaySelectedNoteIds.includes(note.id)}
-                  isDragging={draggingNoteIds?.includes(note.id) ?? false}
+                  isSelected={displaySelectedNoteIdSet.has(note.id)}
+                  isDragging={draggingNoteIdSet?.has(note.id) ?? false}
                   isNotesEditable={isNotesEditable}
                   isPreviewClip={isPreviewClip}
                   isLockedClip={isLockedClip}
                   isDisabled={isDisabled}
-                  getIsNoteDragActive={() => noteDragRef.current !== null}
-                  onNoteElement={(noteId, element) => {
-                    if (element) {
-                      noteElementsByIdRef.current.set(noteId, element);
-                    } else {
-                      noteElementsByIdRef.current.delete(noteId);
-                    }
-                  }}
+                  getIsNoteDragActive={getIsNoteDragActive}
+                  onNoteElement={bindNoteElement(note.id)}
                   onNotePointerDown={handleNotePointerDown}
-                  onNoteClick={() => {
-                    suppressGridClickRef.current = false;
-                  }}
+                  onNoteClick={handleNoteClick}
                 />
               ))}
           </div>
