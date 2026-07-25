@@ -2,7 +2,6 @@
 
 import {
   useCallback,
-  useEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -20,7 +19,6 @@ import {
   type MarqueeRect,
 } from "@/lib/editor/clip-lane-selection";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
-import { hasExceededDragThreshold } from "@/lib/editor/piano-roll-note-edit";
 import { pointerXToContentPx, pxToBeat } from "@/lib/editor/zoom";
 import {
   isPreviewOnlyClip,
@@ -29,6 +27,7 @@ import {
   type ProjectStore,
   type TrackId,
 } from "@/lib/project";
+import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWindowPointerSession";
 
 type MarqueeDragState = {
   pointerId: number;
@@ -36,17 +35,9 @@ type MarqueeDragState = {
   startClientY: number;
   startBeat: number;
   startTrackIndex: number;
-  didMarquee: boolean;
   additive: boolean;
   preSelection: readonly ClipId[];
   previewClipIds: ClipId[];
-  pendingClient: { clientX: number; clientY: number } | null;
-  rafId: number | null;
-  windowHandlers: {
-    move: (event: PointerEvent) => void;
-    up: (event: PointerEvent) => void;
-    cancel: (event: PointerEvent) => void;
-  };
 };
 
 export type UseClipMarqueeSelectionOptions = {
@@ -79,6 +70,13 @@ export function useClipMarqueeSelection({
   const [marqueePreviewClipIds, setMarqueePreviewClipIds] = useState<
     readonly ClipId[] | null
   >(null);
+  const beginWindowPointerSession = useRafCoalescedWindowPointerSession();
+
+  const clearMarqueeState = useCallback(() => {
+    marqueeDragRef.current = null;
+    setMarqueeRect(null);
+    setMarqueePreviewClipIds(null);
+  }, []);
 
   const applyMarqueeAtClientPoint = useCallback(
     (clientX: number, clientY: number) => {
@@ -126,44 +124,6 @@ export function useClipMarqueeSelection({
     [clipAreaRef, clipGroupItems, pixelsPerBeatRef, storeRef, trackRowHeightRef],
   );
 
-  const finishMarqueeDrag = useCallback(
-    (pointerId: number, commit: boolean) => {
-      const marquee = marqueeDragRef.current;
-      if (!marquee || marquee.pointerId !== pointerId) return;
-
-      if (marquee.rafId !== null) {
-        window.cancelAnimationFrame(marquee.rafId);
-      }
-
-      const handlers = marquee.windowHandlers;
-      window.removeEventListener("pointermove", handlers.move);
-      window.removeEventListener("pointerup", handlers.up);
-      window.removeEventListener("pointercancel", handlers.cancel);
-
-      if (marquee.pendingClient) {
-        applyMarqueeAtClientPoint(
-          marquee.pendingClient.clientX,
-          marquee.pendingClient.clientY,
-        );
-      }
-
-      if (marquee.didMarquee) {
-        suppressLaneClickRef.current = true;
-        window.setTimeout(() => {
-          suppressLaneClickRef.current = false;
-        }, 0);
-        if (commit) {
-          setClipIdsSelection(marquee.previewClipIds);
-        }
-      }
-
-      marqueeDragRef.current = null;
-      setMarqueeRect(null);
-      setMarqueePreviewClipIds(null);
-    },
-    [applyMarqueeAtClientPoint, setClipIdsSelection, suppressLaneClickRef],
-  );
-
   const resolveTrackIndexFromClientY = useCallback(
     (clientY: number): number | null => {
       const area = clipAreaRef.current;
@@ -194,74 +154,52 @@ export function useClipMarqueeSelection({
           pixelsPerBeatRef.current,
         ),
         startTrackIndex: trackIndex,
-        didMarquee: false,
         additive: event.shiftKey || event.metaKey || event.ctrlKey,
         preSelection: projectRef.current.selection.clipIds,
         previewClipIds: [...projectRef.current.selection.clipIds],
-        pendingClient: null,
-        rafId: null,
-        windowHandlers: {
-          move: () => {},
-          up: () => {},
-          cancel: () => {},
-        },
-      };
-
-      marqueeState.windowHandlers = {
-        move: (pointerEvent: PointerEvent) => {
-          const active = marqueeDragRef.current;
-          if (!active || active.pointerId !== pointerEvent.pointerId) return;
-
-          const deltaXPx = pointerEvent.clientX - active.startClientX;
-          const deltaYPx = pointerEvent.clientY - active.startClientY;
-          if (!active.didMarquee && hasExceededDragThreshold(deltaXPx, deltaYPx)) {
-            active.didMarquee = true;
-          }
-          if (!active.didMarquee) return;
-
-          active.pendingClient = {
-            clientX: pointerEvent.clientX,
-            clientY: pointerEvent.clientY,
-          };
-          if (active.rafId !== null) return;
-
-          active.rafId = window.requestAnimationFrame(() => {
-            const current = marqueeDragRef.current;
-            if (!current) return;
-            current.rafId = null;
-            if (!current.pendingClient) return;
-            const pending = current.pendingClient;
-            current.pendingClient = null;
-            applyMarqueeAtClientPoint(pending.clientX, pending.clientY);
-          });
-        },
-        up: (pointerEvent: PointerEvent) => {
-          const active = marqueeDragRef.current;
-          if (!active || active.pointerId !== pointerEvent.pointerId) return;
-
-          if (!active.didMarquee && !suppressLaneClickRef.current) {
-            handleLaneClick(active.startBeat, trackId);
-          }
-          finishMarqueeDrag(pointerEvent.pointerId, active.didMarquee);
-        },
-        cancel: (pointerEvent: PointerEvent) => {
-          finishMarqueeDrag(pointerEvent.pointerId, false);
-        },
       };
 
       marqueeDragRef.current = marqueeState;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      window.addEventListener("pointermove", marqueeState.windowHandlers.move);
-      window.addEventListener("pointerup", marqueeState.windowHandlers.up);
-      window.addEventListener("pointercancel", marqueeState.windowHandlers.cancel);
+
+      beginWindowPointerSession({
+        pointerId: event.pointerId,
+        startClient: { clientX: event.clientX, clientY: event.clientY },
+        captureTarget: event.currentTarget,
+        onMoveCoalesced: (client) => {
+          applyMarqueeAtClientPoint(client.clientX, client.clientY);
+        },
+        onUp: (_client, ctx) => {
+          const active = marqueeDragRef.current;
+          if (!active) return;
+
+          if (!ctx.didExceedThreshold && !suppressLaneClickRef.current) {
+            handleLaneClick(active.startBeat, trackId);
+          }
+
+          if (ctx.didExceedThreshold) {
+            suppressLaneClickRef.current = true;
+            window.setTimeout(() => {
+              suppressLaneClickRef.current = false;
+            }, 0);
+            setClipIdsSelection(active.previewClipIds);
+          }
+
+          clearMarqueeState();
+        },
+        onCancel: () => {
+          clearMarqueeState();
+        },
+      });
     },
     [
       applyMarqueeAtClientPoint,
+      beginWindowPointerSession,
+      clearMarqueeState,
       clipDragRef,
-      finishMarqueeDrag,
       handleLaneClick,
       pixelsPerBeatRef,
       projectRef,
+      setClipIdsSelection,
       suppressLaneClickRef,
     ],
   );
@@ -277,21 +215,6 @@ export function useClipMarqueeSelection({
     },
     [handleRowPointerDown, projectRef, resolveTrackIndexFromClientY],
   );
-
-  useEffect(() => {
-    return () => {
-      const marquee = marqueeDragRef.current;
-      if (!marquee) return;
-
-      if (marquee.rafId !== null) {
-        window.cancelAnimationFrame(marquee.rafId);
-      }
-      window.removeEventListener("pointermove", marquee.windowHandlers.move);
-      window.removeEventListener("pointerup", marquee.windowHandlers.up);
-      window.removeEventListener("pointercancel", marquee.windowHandlers.cancel);
-      marqueeDragRef.current = null;
-    };
-  }, []);
 
   return {
     marqueeDragRef,

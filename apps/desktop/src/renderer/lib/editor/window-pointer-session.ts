@@ -1,0 +1,148 @@
+import { hasExceededDragThreshold } from "@/lib/editor/piano-roll-note-edit";
+
+export type PointerClient = { clientX: number; clientY: number };
+
+export type WindowPointerSessionOptions = {
+  pointerId: number;
+  startClient: PointerClient;
+  captureTarget: HTMLElement;
+  onMove?: (client: PointerClient, ctx: { didExceedThreshold: boolean }) => void;
+  /** Called inside rAF after threshold exceeded (when coalesceMoves true). */
+  onMoveCoalesced?: (client: PointerClient) => void;
+  onUp?: (client: PointerClient, ctx: { didExceedThreshold: boolean }) => void;
+  onCancel?: () => void;
+  coalesceMoves?: boolean;
+  moveListenerOptions?: AddEventListenerOptions;
+};
+
+export type WindowPointerSession = {
+  readonly didExceedThreshold: boolean;
+  /** End session: remove listeners, cancel RAF, optionally flush pending coalesced move, then invoke nothing further from listeners. */
+  end: (options?: { flushPending?: boolean }) => void;
+  dispose: () => void;
+};
+
+/** Window-level pointer capture with optional RAF-coalesced move callbacks. */
+export function createWindowPointerSession(
+  options: WindowPointerSessionOptions,
+): WindowPointerSession {
+  const {
+    pointerId,
+    startClient,
+    captureTarget,
+    onMove,
+    onMoveCoalesced,
+    onUp,
+    onCancel,
+    coalesceMoves = true,
+    moveListenerOptions,
+  } = options;
+
+  let disposed = false;
+  let thresholdExceeded = false;
+  let pendingClient: PointerClient | null = null;
+  let rafId: number | null = null;
+
+  const cancelRaf = () => {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  };
+
+  const flushPending = () => {
+    if (!pendingClient) return;
+    const client = pendingClient;
+    pendingClient = null;
+    onMoveCoalesced?.(client);
+  };
+
+  const removeListeners = () => {
+    window.removeEventListener("pointermove", handleMove, moveListenerOptions);
+    window.removeEventListener("pointerup", handleUp);
+    window.removeEventListener("pointercancel", handleCancel);
+  };
+
+  const cleanup = ({
+    flushPending: shouldFlush = false,
+  }: { flushPending?: boolean } = {}) => {
+    if (disposed) return;
+    disposed = true;
+    cancelRaf();
+    removeListeners();
+    if (shouldFlush && coalesceMoves) {
+      flushPending();
+    } else {
+      pendingClient = null;
+    }
+  };
+
+  const scheduleCoalesced = () => {
+    if (!coalesceMoves || rafId !== null) return;
+
+    rafId = requestAnimationFrame(() => {
+      rafId = null;
+      if (disposed) return;
+      const client = pendingClient;
+      pendingClient = null;
+      if (client) {
+        onMoveCoalesced?.(client);
+      }
+    });
+  };
+
+  const updateThreshold = (client: PointerClient) => {
+    if (thresholdExceeded) return;
+    const deltaXPx = client.clientX - startClient.clientX;
+    const deltaYPx = client.clientY - startClient.clientY;
+    if (hasExceededDragThreshold(deltaXPx, deltaYPx)) {
+      thresholdExceeded = true;
+    }
+  };
+
+  const handleMove = (event: PointerEvent) => {
+    if (disposed || event.pointerId !== pointerId) return;
+
+    const client = { clientX: event.clientX, clientY: event.clientY };
+    updateThreshold(client);
+    onMove?.(client, { didExceedThreshold: thresholdExceeded });
+
+    if (coalesceMoves && thresholdExceeded) {
+      pendingClient = client;
+      scheduleCoalesced();
+    }
+  };
+
+  const handleUp = (event: PointerEvent) => {
+    if (disposed || event.pointerId !== pointerId) return;
+
+    const client = { clientX: event.clientX, clientY: event.clientY };
+    updateThreshold(client);
+    cleanup({ flushPending: coalesceMoves });
+    onUp?.(client, { didExceedThreshold: thresholdExceeded });
+  };
+
+  const handleCancel = (event: PointerEvent) => {
+    if (disposed || event.pointerId !== pointerId) return;
+
+    cleanup({ flushPending: false });
+    onCancel?.();
+  };
+
+  captureTarget.setPointerCapture(pointerId);
+  window.addEventListener("pointermove", handleMove, moveListenerOptions);
+  window.addEventListener("pointerup", handleUp);
+  window.addEventListener("pointercancel", handleCancel);
+
+  return {
+    get didExceedThreshold() {
+      return thresholdExceeded;
+    },
+    end: (endOptions) => {
+      cleanup({ flushPending: endOptions?.flushPending ?? false });
+    },
+    dispose: () => {
+      cleanup({ flushPending: false });
+    },
+  };
+}
