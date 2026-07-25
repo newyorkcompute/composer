@@ -456,15 +456,30 @@ async function mapWithBoundedConcurrency<T, R>(
   let activeCount = 0;
 
   return new Promise((resolve, reject) => {
+    let settled = false;
     const maybeFinish = () => {
+      if (settled) return;
       if (nextIndex >= items.length && activeCount === 0) {
+        settled = true;
         resolve(results);
       }
     };
 
+    const fail = (error: unknown) => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+
     const startNext = () => {
+      if (settled) return;
       while (activeCount < concurrency && nextIndex < items.length) {
-        throwIfAborted(signal);
+        try {
+          throwIfAborted(signal);
+        } catch (error) {
+          fail(error);
+          return;
+        }
         const index = nextIndex;
         nextIndex += 1;
         activeCount += 1;
@@ -476,11 +491,19 @@ async function mapWithBoundedConcurrency<T, R>(
             startNext();
             maybeFinish();
           })
-          .catch(reject);
+          .catch((error) => {
+            activeCount -= 1;
+            fail(error);
+          });
       }
     };
 
-    startNext();
+    try {
+      startNext();
+      maybeFinish();
+    } catch (error) {
+      fail(error);
+    }
   });
 }
 
