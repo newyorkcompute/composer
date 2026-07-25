@@ -1,0 +1,22 @@
+import type { BrowserWindow } from "electron";
+import { ipcMain } from "electron";
+
+import { IPC_CHANNELS } from "../../shared/ipc";
+import type { MainAppState } from "./types";
+import type { TrustedWindow } from "./trusted-window";
+
+export function registerCloseIpcHandlers(
+  trustedWindow: TrustedWindow,
+  getMainWindow: () => BrowserWindow | null,
+  appState: MainAppState,
+): void {
+  ipcMain.handle(IPC_CHANNELS.closeResponse, (event, saved: unknown) => {
+    trustedWindow(event);
+    const mainWindow = getMainWindow();
+    if (saved === true && mainWindow) {
+      appState.projectDirty = false;
+      appState.forceClose = true;
+      mainWindow.close();
+    }
+  });
+}
