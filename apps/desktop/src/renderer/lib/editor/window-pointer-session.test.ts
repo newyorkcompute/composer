@@ -182,4 +182,26 @@ describe("createWindowPointerSession", () => {
 
     session.dispose();
   });
+
+  it("does not flip didExceedThreshold from pointerup coordinates alone", () => {
+    const onUp = vi.fn();
+    vi.stubGlobal("requestAnimationFrame", vi.fn());
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+    createWindowPointerSession({
+      pointerId: 1,
+      startClient: { clientX: 0, clientY: 0 },
+      captureTarget: createCaptureTarget(),
+      onUp,
+    });
+
+    dispatchPointerEvent("pointermove", { pointerId: 1, clientX: 2, clientY: 0 });
+    dispatchPointerEvent("pointerup", { pointerId: 1, clientX: 10, clientY: 0 });
+
+    expect(onUp).toHaveBeenCalledTimes(1);
+    expect(onUp).toHaveBeenCalledWith(
+      { clientX: 10, clientY: 0 },
+      { didExceedThreshold: false },
+    );
+  });
 });

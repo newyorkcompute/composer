@@ -116,8 +116,10 @@ export function createWindowPointerSession(
   const handleUp = (event: PointerEvent) => {
     if (disposed || event.pointerId !== pointerId) return;
 
+    // Do not re-evaluate threshold on up — only pointermove may set it
+    // (matches prior marquee/drag semantics; release coords alone must not
+    // flip a click into a drag).
     const client = { clientX: event.clientX, clientY: event.clientY };
-    updateThreshold(client);
     cleanup({ flushPending: coalesceMoves });
     onUp?.(client, { didExceedThreshold: thresholdExceeded });
   };
