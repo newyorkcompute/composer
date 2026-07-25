@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type TransitionEvent } from "react";
 import type { UIMessage } from "ai";
 import { ArrowUp, Check, Sparkles, Square, X } from "lucide-react";
 
@@ -65,8 +65,11 @@ const TOOL_LABELS: Record<string, string> = {
   setScale: "Setting scale",
 };
 
+const COMPOSER_EXIT_FALLBACK_MS = 250;
+
 export interface ChatPanelProps {
-  hidden?: boolean;
+  open: boolean;
+  onExitComplete?: () => void;
   onClose?: () => void;
   /** Set when the user chose "Generate audio here" on a track lane. */
   audioTarget: AudioGenerationTarget | null;
@@ -222,7 +225,8 @@ function UserMessageBubble({ message }: { message: UIMessage }) {
 }
 
 export function ChatPanel({
-  hidden,
+  open,
+  onExitComplete,
   onClose,
   audioTarget,
   onAudioTargetClear,
@@ -250,6 +254,51 @@ export function ChatPanel({
 
   const [prompt, setPrompt] = useState("");
   const [isNarrowLayout, setIsNarrowLayout] = useState(false);
+  const exitFallbackTimeoutRef = useRef<number | null>(null);
+  const exitNotifiedRef = useRef(false);
+  const onExitCompleteRef = useRef(onExitComplete);
+  onExitCompleteRef.current = onExitComplete;
+
+  const clearExitFallback = useCallback(() => {
+    if (exitFallbackTimeoutRef.current !== null) {
+      window.clearTimeout(exitFallbackTimeoutRef.current);
+      exitFallbackTimeoutRef.current = null;
+    }
+  }, []);
+
+  const notifyExitComplete = useCallback(() => {
+    if (exitNotifiedRef.current) return;
+    exitNotifiedRef.current = true;
+    clearExitFallback();
+    onExitCompleteRef.current?.();
+  }, [clearExitFallback]);
+
+  useEffect(() => {
+    if (open) {
+      exitNotifiedRef.current = false;
+      clearExitFallback();
+      return;
+    }
+    exitNotifiedRef.current = false;
+    clearExitFallback();
+    exitFallbackTimeoutRef.current = window.setTimeout(() => {
+      exitFallbackTimeoutRef.current = null;
+      notifyExitComplete();
+    }, COMPOSER_EXIT_FALLBACK_MS);
+    return clearExitFallback;
+  }, [clearExitFallback, notifyExitComplete, open]);
+
+  const handleComposerTransitionEnd = useCallback(
+    (event: TransitionEvent<HTMLElement>) => {
+      if (event.target !== event.currentTarget) return;
+      if (event.propertyName !== "transform" && event.propertyName !== "opacity") {
+        return;
+      }
+      if (open) return;
+      notifyExitComplete();
+    },
+    [notifyExitComplete, open],
+  );
 
   useEffect(() => {
     const mediaQuery = window.matchMedia(`(max-width: ${layoutBreakpoint}px)`);
@@ -345,8 +394,10 @@ export function ChatPanel({
     <aside
       className="editor-composer"
       aria-label="Composer assistant"
-      hidden={hidden}
-      inert={hidden ? true : undefined}
+      data-state={open ? "open" : "closed"}
+      aria-hidden={!open}
+      inert={!open ? true : undefined}
+      onTransitionEnd={handleComposerTransitionEnd}
     >
       <PanelResizeSeparator
         orientation="vertical"

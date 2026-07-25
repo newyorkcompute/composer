@@ -328,10 +328,45 @@ function EditorAppInner() {
     );
   }
   const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
+  /** Keep ChatPanel mounted through the close slide; layout rail follows composerOpen immediately. */
+  const [composerMounted, setComposerMounted] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
+  const composerOpenRef = useRef(composerOpen);
+  composerOpenRef.current = composerOpen;
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [audioGenerationTarget, setAudioGenerationTarget] =
     useState<AudioGenerationTarget | null>(null);
   const rightRailOpen = composerOpen;
+
+  useEffect(() => {
+    if (composerOpen) {
+      setComposerMounted(true);
+    }
+  }, [composerOpen]);
+
+  const openComposer = useCallback(() => {
+    setComposerMounted(true);
+    setComposerOpen(true);
+  }, []);
+
+  const closeComposer = useCallback(() => {
+    setComposerOpen(false);
+  }, []);
+
+  const toggleComposer = useCallback(() => {
+    setComposerOpen((open) => {
+      if (!open) {
+        setComposerMounted(true);
+        return true;
+      }
+      return false;
+    });
+  }, []);
+
+  const handleComposerExitComplete = useCallback(() => {
+    if (!composerOpenRef.current) {
+      setComposerMounted(false);
+    }
+  }, []);
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
   const [pianoRollPanelHeight, setPianoRollPanelHeight] = useState(
     PIANO_ROLL_DEFAULT_HEIGHT,
@@ -780,9 +815,9 @@ function EditorAppInner() {
   const handleOpenAudioGeneration = useCallback(
     (target: AudioGenerationTarget) => {
       setAudioGenerationTarget(target);
-      setComposerOpen(true);
+      openComposer();
     },
-    [],
+    [openComposer],
   );
 
   const handleAudioGenerationRangeChange = useCallback(
@@ -1219,7 +1254,7 @@ function EditorAppInner() {
     <div
       ref={shellRef}
       className={
-        rightRailOpen
+        composerOpen
           ? "editor-shell"
           : "editor-shell editor-shell-composer-collapsed"
       }
@@ -1236,7 +1271,7 @@ function EditorAppInner() {
       )}
       <TransportBar
         composerOpen={composerOpen}
-        onComposerToggle={() => setComposerOpen((open) => !open)}
+        onComposerToggle={toggleComposer}
       />
       <div
         className="editor-main"
@@ -1418,21 +1453,24 @@ function EditorAppInner() {
           ))}
       </div>
 
-      <ChatPanel
-        hidden={!composerOpen}
-        onClose={() => setComposerOpen(false)}
-        audioTarget={audioGenerationTarget}
-        onAudioTargetClear={() => setAudioGenerationTarget(null)}
-        desktopWidth={composerWidth}
-        onDesktopWidthPreview={previewComposerPanelWidth}
-        onDesktopWidthChange={setComposerPanelWidth}
-        desktopWidthBounds={composerDesktopBounds}
-        mobileHeight={composerMobileHeight}
-        onMobileHeightPreview={previewComposerPanelMobileHeight}
-        onMobileHeightChange={setComposerPanelMobileHeight}
-        mobileHeightBounds={composerMobileBounds}
-        layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
-      />
+      {composerMounted && (
+        <ChatPanel
+          open={composerOpen}
+          onExitComplete={handleComposerExitComplete}
+          onClose={closeComposer}
+          audioTarget={audioGenerationTarget}
+          onAudioTargetClear={() => setAudioGenerationTarget(null)}
+          desktopWidth={composerWidth}
+          onDesktopWidthPreview={previewComposerPanelWidth}
+          onDesktopWidthChange={setComposerPanelWidth}
+          desktopWidthBounds={composerDesktopBounds}
+          mobileHeight={composerMobileHeight}
+          onMobileHeightPreview={previewComposerPanelMobileHeight}
+          onMobileHeightChange={setComposerPanelMobileHeight}
+          mobileHeightBounds={composerMobileBounds}
+          layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
+        />
+      )}
       <AppSettingsDialog
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
