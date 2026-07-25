@@ -1,14 +1,10 @@
 import { projectEndBeat } from "@/lib/editor/clip-edit";
 import type { Beat } from "@/lib/project";
+import type { DropImportOptions } from "./drop-import-options";
 
 export type DropImportKind = "midi" | "audio";
 
-export type DropImportBatchOptions = {
-  startBeat?: Beat;
-  preferTrackId?: string;
-  plannedTrackKind?: DropImportKind;
-  forceNewTrack?: boolean;
-};
+export type DropImportBatchOptions = DropImportOptions;
 
 export type DropImportBatchState = {
   /** Tracks created by this batch, keyed by import kind. */

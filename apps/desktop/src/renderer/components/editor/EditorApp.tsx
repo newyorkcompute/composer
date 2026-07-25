@@ -43,13 +43,20 @@ import {
   wheelZoomFactor,
 } from "@/lib/editor/zoom";
 import { createCoalescedHorizontalWheelZoom } from "@/lib/editor/wheel-zoom-coalescer";
-import { resolveDropImportPlacement } from "@/lib/editor/drop-import-position";
+import {
+  buildImportedAudioApply,
+  buildImportedMidiApply,
+} from "@/lib/editor/drop-import-apply";
 import {
   createDropImportBatchState,
   fitClipWithinProject,
   recordBatchClipPlacement,
   resolveBatchFileOptions,
 } from "@/lib/editor/drop-import-batch";
+import {
+  resolveDropImportOptions as resolveDropImportOptionsFromLib,
+  type DropImportOptions,
+} from "@/lib/editor/drop-import-options";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import {
   beginImportBatch,
@@ -58,7 +65,7 @@ import {
   isImportStale,
   type ImportGuardSnapshot,
 } from "@/lib/editor/import-guard";
-import { snapBeatForMode, projectEndBeat } from "@/lib/editor/clip-edit";
+import { projectEndBeat } from "@/lib/editor/clip-edit";
 import { resolveBottomEditorKind } from "@/lib/editor/bottom-editor-kind";
 import {
   COMPOSER_LAYOUT_BREAKPOINT,
@@ -76,14 +83,10 @@ import {
   trackHeaderBounds,
 } from "@/lib/editor/panel-resize";
 import {
-  createClipId,
   createEmptyAudioTrack,
   createEmptyMidiTrack,
-  DEFAULT_AUDIO_CLIP_FIELDS,
   barsToBeats,
   type Beat,
-  type ElevenLabsAudioGenerationMetadata,
-  type ProjectPatch,
   type TrackId,
 } from "@/lib/project";
 import { importMidiToClip, MidiImportError } from "@/lib/midi/io";
@@ -107,18 +110,6 @@ import type {
   ImportedMidiFile,
   ImportContext,
 } from "../../../shared/ipc";
-
-type DropImportOptions = {
-  startBeat?: Beat;
-  /** Prefer this track when it matches the import kind; otherwise create a new track. */
-  preferTrackId?: TrackId;
-  /** Marks a matching track created or confirmed earlier in this import batch. */
-  plannedTrackKind?: "midi" | "audio";
-  /** When true, always create a new track of the import kind. */
-  forceNewTrack?: boolean;
-  /** Optional persisted provenance for generated audio imports. */
-  generationMetadata?: ElevenLabsAudioGenerationMetadata;
-};
 
 function EditorAppInner() {
   const { project, store, dispatch, projectGeneration } = useProjectStore();
@@ -672,61 +663,23 @@ function EditorAppInner() {
         throw new Error("Import was cancelled because the project changed.");
       }
 
-      let trackId: TrackId | undefined;
-      if (options.forceNewTrack) {
-        trackId = undefined;
-      } else if (options.preferTrackId !== undefined) {
-        if (options.plannedTrackKind === "midi") {
-          trackId = options.preferTrackId;
-        } else {
-          const preferred = store.committed.tracks.find(
-            (track) =>
-              track.id === options.preferTrackId && track.kind === "midi",
-          );
-          trackId = preferred?.id;
-        }
-      } else {
-        trackId = store.committed.selection.trackIds.find((id) => {
-          const track = store.committed.tracks.find((entry) => entry.id === id);
-          return track?.kind === "midi";
-        });
-      }
-
-      const clip = {
-        ...parsedClip,
-        trackId: trackId ?? parsedClip.trackId,
-        startBeat: fitted.startBeat,
-        durationBeats: fitted.durationBeats,
-      };
-
-      const patches: ProjectPatch[] = [];
-
-      if (!trackId) {
-        const track = createEmptyMidiTrack(
-          imported.name.replace(/\.(mid|midi)$/i, ""),
-        );
-        trackId = track.id;
-        clip.trackId = trackId;
-        patches.push({ type: "addMidiTrack", track });
-      }
-
-      patches.push({ type: "addMidiClip", trackId, clip });
-      dispatch({ type: "COMMIT_PATCHES", patches });
-      dispatch({
-        type: "SET_SELECTION",
-        selection: {
-          ...project.selection,
-          trackIds: [trackId],
-          clipIds: [clip.id],
-          noteIds: [],
-        },
+      const result = buildImportedMidiApply({
+        parsedClip,
+        fitted,
+        options,
+        tracks: store.committed.tracks,
+        selectedTrackIds: store.committed.selection.trackIds,
+        selection: project.selection,
+        fileName: imported.name,
       });
 
-      return {
-        trackId,
-        startBeat: clip.startBeat,
-        durationBeats: clip.durationBeats,
-      };
+      dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
+      dispatch({
+        type: "SET_SELECTION",
+        selection: result.selection,
+      });
+
+      return result.placement;
     },
     [dispatch, project.selection, store.committed],
   );
@@ -772,109 +725,39 @@ function EditorAppInner() {
         throw new Error("Imported audio does not fit in the project timeline.");
       }
 
-      let trackId: TrackId | undefined;
-      if (options.forceNewTrack) {
-        trackId = undefined;
-      } else if (options.preferTrackId !== undefined) {
-        if (options.plannedTrackKind === "audio") {
-          trackId = options.preferTrackId;
-        } else {
-          const preferred = project.tracks.find(
-            (track) =>
-              track.id === options.preferTrackId && track.kind === "audio",
-          );
-          trackId = preferred?.id;
-        }
-      } else {
-        trackId = project.selection.trackIds.find((id) => {
-          const track = project.tracks.find((entry) => entry.id === id);
-          return track?.kind === "audio";
-        });
-      }
-
-      const clip = {
-        id: createClipId("audio"),
-        trackId: trackId ?? "pending-import-track",
-        name: imported.name.replace(/\.[^.]+$/, ""),
-        startBeat: fitted.startBeat,
-        durationBeats: fitted.durationBeats,
+      const result = buildImportedAudioApply({
+        importedName: imported.name,
         assetPath: imported.assetPath,
-        locked: false,
-        ...DEFAULT_AUDIO_CLIP_FIELDS,
-        ...(options.generationMetadata
-          ? { generationMetadata: options.generationMetadata }
-          : {}),
-      };
-
-      const patches: ProjectPatch[] = [];
-
-      if (!trackId) {
-        const track = createEmptyAudioTrack(clip.name);
-        trackId = track.id;
-        clip.trackId = trackId;
-        patches.push({ type: "addAudioTrack", track });
-      }
-
-      patches.push({ type: "addAudioClip", trackId, clip });
-      dispatch({ type: "COMMIT_PATCHES", patches });
-      dispatch({
-        type: "SET_SELECTION",
-        selection: {
-          ...project.selection,
-          trackIds: [trackId],
-          clipIds: [clip.id],
-          noteIds: [],
-        },
+        fitted,
+        options,
+        tracks: project.tracks,
+        selectedTrackIds: project.selection.trackIds,
+        selection: project.selection,
       });
 
-      return {
-        trackId,
-        startBeat: clip.startBeat,
-        durationBeats: clip.durationBeats,
-      };
+      dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
+      dispatch({
+        type: "SET_SELECTION",
+        selection: result.selection,
+      });
+
+      return result.placement;
     },
     [cleanupStagedAsset, dispatch, project, project.tempo],
   );
 
   const resolveDropImportOptions = useCallback(
-    (clientX: number, clientY: number): DropImportOptions => {
-      const placement = resolveDropImportPlacement(clientX, clientY, {
+    (clientX: number, clientY: number): DropImportOptions =>
+      resolveDropImportOptionsFromLib(clientX, clientY, {
         clipScroll: clipScrollRef.current,
         trackScroll: trackScrollRef.current,
         pixelsPerBeat,
         trackRowHeight,
-        maxBeat: projectEndBeat(
-          project.lengthBars,
-          project.timeSignature.beatsPerBar,
-        ),
-        trackCount: project.tracks.length,
-      });
-
-      const startBeat =
-        placement.startBeat === null
-          ? undefined
-          : snapBeatForMode(
-              placement.startBeat,
-              snapMode,
-              project.timeSignature.beatsPerBar,
-            );
-
-      if (!placement.overArrangement) {
-        return { startBeat };
-      }
-
-      if (placement.trackIndex === null) {
-        return { startBeat, forceNewTrack: true };
-      }
-
-      const track = project.tracks[placement.trackIndex];
-      return {
-        startBeat,
-        preferTrackId: track?.id,
-        // Wrong kind under the pointer → create a matching new track.
-        forceNewTrack: track === undefined,
-      };
-    },
+        lengthBars: project.lengthBars,
+        beatsPerBar: project.timeSignature.beatsPerBar,
+        tracks: project.tracks,
+        snapMode,
+      }),
     [
       pixelsPerBeat,
       project.lengthBars,
