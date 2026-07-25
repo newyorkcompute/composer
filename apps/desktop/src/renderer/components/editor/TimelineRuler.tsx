@@ -187,6 +187,7 @@ export function TimelineRuler() {
       }
 
       setCyclePreview(nextRange);
+      cyclePreviewRef.current = nextRange;
     },
     [beatFromClientX, rangeContext],
   );
@@ -250,6 +251,7 @@ export function TimelineRuler() {
       cycleDidMoveRef.current = false;
       setCycleDrag(null);
       setCyclePreview(null);
+      cyclePreviewRef.current = null;
     };
 
     window.addEventListener("pointermove", handlePointerMove, { passive: false });
@@ -275,7 +277,9 @@ export function TimelineRuler() {
         startClientX: event.clientX,
         startRange: cyclePreview ?? cycleRange,
       });
-      setCyclePreview(cyclePreview ?? cycleRange);
+      const initialPreview = cyclePreview ?? cycleRange;
+      setCyclePreview(initialPreview);
+      cyclePreviewRef.current = initialPreview;
     },
     [cyclePreview, cycleRange],
   );
