@@ -11,13 +11,11 @@ import { PianoRoll } from "./PianoRoll";
 import { AudioEditor } from "./AudioEditor";
 import { ChatPanel } from "./ChatPanel";
 import { AppSettingsDialog } from "./AppSettingsDialog";
-import { EditorToolbarSecondary } from "./EditorToolbarSecondary";
-import { FileDropOverlay } from "./FileDropOverlay";
+import { AddTrackMenu } from "./AddTrackMenu";
+import { ArrangementEditControls } from "./ArrangementEditControls";
+import { ZoomControls } from "./ZoomControls";
 import { ArrangementGrid } from "./ArrangementGrid";
-import {
-  ArrangementZoomProvider,
-  useArrangementZoom,
-} from "@/hooks/useArrangementZoom";
+import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import {
@@ -42,8 +40,7 @@ import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { useActiveEditingSurface } from "@/hooks/useActiveEditingSurface";
 import { useEditorFileImport } from "@/hooks/useEditorFileImport";
-import { useEditorArrangementScroll } from "@/hooks/useEditorArrangementScroll";
-import { useEditorShellLayout } from "@/hooks/useEditorShellLayout";
+import { useEditorShell } from "@/hooks/useEditorShell";
 
 function EditorAppInner() {
   const { project, dispatch } = useProjectStore();
@@ -52,12 +49,10 @@ function EditorAppInner() {
   useSpaceTransportShortcut();
   const { snapMode } = useArrangementSession();
   const clipCommands = useArrangementClipCommands();
-  const { pixelsPerBeat, trackRowHeight } = useArrangementZoom();
   const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [audioGenerationTarget, setAudioGenerationTarget] =
     useState<AudioGenerationTarget | null>(null);
-  const rightRailOpen = composerOpen;
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
 
   const openComposer = useCallback(() => {
@@ -82,7 +77,6 @@ function EditorAppInner() {
 
   const {
     shellRef,
-    viewport,
     pianoRollExpandedHeight,
     pianoRollSizeBounds,
     composerWidth,
@@ -100,21 +94,15 @@ function EditorAppInner() {
     previewComposerPanelWidth,
     previewComposerPanelMobileHeight,
     previewTrackHeaderWidth,
-  } = useEditorShellLayout({ rightRailOpen, bottomEditorCollapsed });
-
-  const {
     timelineScrollRef,
     clipScrollRef,
     trackScrollRef,
     revealSelectedTrack,
     handleClipScroll,
     handleTimelineScroll,
-  } = useEditorArrangementScroll({
-    rightRailOpen,
-    composerWidth,
-    trackHeaderWidth,
-    viewportWidth: viewport.width,
-  });
+    pixelsPerBeat,
+    trackRowHeight,
+  } = useEditorShell({ composerOpen, bottomEditorCollapsed });
 
   const {
     importError,
@@ -204,7 +192,11 @@ function EditorAppInner() {
       onDragLeave={handleFileDragLeave}
       onDrop={handleFileDrop}
     >
-      <FileDropOverlay visible={isFileDragOver} />
+      {isFileDragOver && (
+        <div className="editor-file-drop-overlay" aria-hidden>
+          <div className="editor-file-drop-message">Drop MIDI or audio to import</div>
+        </div>
+      )}
       <TransportBar
         composerOpen={composerOpen}
         onComposerToggle={toggleComposer}
@@ -217,14 +209,21 @@ function EditorAppInner() {
           className="editor-arrangement-pane"
           onPointerDownCapture={handleArrangementPanePointerDownCapture}
         >
-          <EditorToolbarSecondary
-            importError={importError}
-            clipCommands={clipCommands}
-            onAddMidiTrack={handleAddMidiTrack}
-            onAddAudioTrack={handleAddAudioTrack}
-            onImportMidi={handleMidiImport}
-            onImportAudio={handleAudioImport}
-          />
+          <div className="editor-toolbar-secondary">
+            <AddTrackMenu
+              importError={importError}
+              onAddMidiTrack={handleAddMidiTrack}
+              onAddAudioTrack={handleAddAudioTrack}
+              onImportMidi={handleMidiImport}
+              onImportAudio={handleAudioImport}
+            />
+            <div className="editor-toolbar-group editor-toolbar-group-edit" aria-label="Edit controls">
+              <ArrangementEditControls commands={clipCommands} />
+            </div>
+            <div className="editor-toolbar-group editor-toolbar-group-zoom" aria-label="Zoom controls">
+              <ZoomControls />
+            </div>
+          </div>
 
           <ArrangementGrid
             timelineScrollRef={timelineScrollRef}
