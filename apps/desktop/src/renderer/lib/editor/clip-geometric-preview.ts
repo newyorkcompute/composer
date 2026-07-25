@@ -70,6 +70,7 @@ export interface BaselinePreviewDragSource {
   clipId: ClipId;
   moveItems: readonly ClipGroupItem[];
   midiSourceClip: MidiClip | null;
+  audioSourceClip?: AudioClip | null;
 }
 
 export function buildBaselinePreviewMap(
@@ -90,6 +91,10 @@ export function buildBaselinePreviewMap(
 
   if (drag.midiSourceClip && idSet.has(drag.clipId)) {
     map.set(drag.clipId, { kind: "midi", clip: drag.midiSourceClip });
+  }
+
+  if (drag.audioSourceClip && idSet.has(drag.clipId)) {
+    map.set(drag.clipId, { kind: "audio", clip: drag.audioSourceClip });
   }
   return map;
 }

@@ -169,4 +169,19 @@ describe("buildBaselinePreviewMap", () => {
 
     expect(map.get(midiClip.id)).toEqual({ kind: "midi", clip: midiClip });
   });
+
+  it("uses the audio source clip for trim and fade drags", () => {
+    const map = buildBaselinePreviewMap(
+      {
+        mode: "trim-start",
+        clipId: audioClip.id,
+        moveItems: [],
+        midiSourceClip: null,
+        audioSourceClip: audioClip,
+      },
+      [audioClip.id],
+    );
+
+    expect(map.get(audioClip.id)).toEqual({ kind: "audio", clip: audioClip });
+  });
 });

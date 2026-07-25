@@ -285,6 +285,7 @@ export const ClipBlock = memo(function ClipBlock({
       )}
       {audioClip && (
         <AudioClipWaveform
+          clipId={clip.id}
           assetPath={audioClip.assetPath}
           cacheNamespace={cacheNamespace}
           sourceOffsetBeats={audioClip.sourceOffsetBeats ?? 0}
