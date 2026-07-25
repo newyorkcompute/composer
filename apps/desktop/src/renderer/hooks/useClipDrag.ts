@@ -1,0 +1,575 @@
+"use client";
+
+import {
+  useCallback,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type RefObject,
+} from "react";
+import {
+  buildClipGroupMovePatches,
+  movePreviewFingerprint,
+  projectEndBeat,
+  resizeMidiClipContent,
+  resizeMidiClipLoop,
+  snapBeatsForMode,
+  type ClipGroupItem,
+  type SnapMode,
+} from "@/lib/editor/clip-edit";
+import {
+  audioSourceDurationBeats,
+  setAudioClipFadeIn,
+  setAudioClipFadeOut,
+  trimAudioClipEnd,
+  trimAudioClipStart,
+} from "@/lib/editor/audio-clip-edit";
+import { waveformCache } from "@/lib/audio/waveform-cache";
+import { resolveClipDragFlushClient } from "@/lib/editor/clip-drag-flush";
+import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
+import { hasExceededDragThreshold } from "@/lib/editor/piano-roll-note-edit";
+import { pxToBeat } from "@/lib/editor/zoom";
+import type {
+  AudioClip,
+  ClipId,
+  MidiClip,
+  Project,
+  StoreAction,
+  Track,
+  TrackId,
+} from "@/lib/project";
+import {
+  buildBaselinePreviewMap,
+  clearGeometricClipPreview,
+  isGeometricDragMode,
+  paintGeometricClipPreview,
+  previewClipIdKey,
+  type MovePreviewEntry,
+} from "@/lib/editor/clip-geometric-preview";
+import {
+  isAudioEditMode,
+  isMidiEdgeEditMode,
+  type ClipDragMode,
+} from "@/lib/editor/clip-lane-selection";
+
+type ClipDragState = {
+  mode: ClipDragMode;
+  pointerId: number;
+  startClientX: number;
+  startClientY: number;
+  lastClientX: number;
+  didDrag: boolean;
+  canDrag: boolean;
+  additive: boolean;
+  trackId: TrackId;
+  clipId: ClipId;
+  startDurationBeats: number;
+  moveItems: readonly ClipGroupItem[];
+  midiSourceClip: MidiClip | null;
+  audioSourceClip: AudioClip | null;
+  sourceDurationBeats: number | null;
+  startFadeInBeats: number;
+  startFadeOutBeats: number;
+  previewByClipId: Map<ClipId, MovePreviewEntry>;
+  pendingMoveClient: { clientX: number; clientY: number } | null;
+  movePreviewRafId: number | null;
+  lastPreviewFingerprint: string | null;
+  windowHandlers: {
+    move: (event: PointerEvent) => void;
+    up: (event: PointerEvent) => void;
+    cancel: (event: PointerEvent) => void;
+  };
+};
+
+export type UseClipDragOptions = {
+  clipDragRef: RefObject<unknown | null>;
+  marqueeDragRef: RefObject<unknown | null>;
+  suppressLaneClickRef: RefObject<boolean>;
+  projectRef: RefObject<Project>;
+  dispatchRef: RefObject<(action: StoreAction) => void>;
+  pixelsPerBeatRef: RefObject<number>;
+  snapModeRef: RefObject<SnapMode>;
+  beatsPerBar: number;
+  resolveMoveItems: (
+    trackId: TrackId,
+    clipId: ClipId,
+    selectedIds: readonly ClipId[],
+  ) => ClipGroupItem[];
+  setClipSelection: (clipId: ClipId, trackId: TrackId, additive: boolean) => void;
+  setClipIdsSelection: (clipIds: readonly ClipId[]) => void;
+};
+
+export function useClipDrag({
+  clipDragRef,
+  marqueeDragRef,
+  suppressLaneClickRef,
+  projectRef,
+  dispatchRef,
+  pixelsPerBeatRef,
+  snapModeRef,
+  beatsPerBar,
+  resolveMoveItems,
+  setClipSelection,
+  setClipIdsSelection,
+}: UseClipDragOptions) {
+  const clipDragRefTyped = clipDragRef as RefObject<ClipDragState | null>;
+  const clipElementsByIdRef = useRef(new Map<ClipId, HTMLElement>());
+  const movePreviewReactIdsRef = useRef<string | null>(null);
+  const [movePreviewByClipId, setMovePreviewByClipId] = useState<Map<
+    ClipId,
+    MovePreviewEntry
+  > | null>(null);
+
+  const applyMovePreview = useCallback(
+    (drag: ClipDragState, clientX: number, _clientY: number) => {
+      drag.lastClientX = clientX;
+      const currentProject = projectRef.current;
+      const maxBeat = projectEndBeat(currentProject.lengthBars, beatsPerBar);
+      const snap = snapBeatsForMode(snapModeRef.current, beatsPerBar);
+      const rawDeltaBeats = pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current);
+      const geometricDragMode = isGeometricDragMode(drag.mode) ? drag.mode : null;
+
+      const paintGeometricPreviews = (next: Map<ClipId, MovePreviewEntry>) => {
+        if (!geometricDragMode) return;
+        const pixelsPerBeat = pixelsPerBeatRef.current;
+        const baselines = buildBaselinePreviewMap(drag, next.keys());
+        for (const [clipId, entry] of next) {
+          const element = clipElementsByIdRef.current.get(clipId);
+          const baseline = baselines.get(clipId)?.clip;
+          if (!element || !baseline) continue;
+          paintGeometricClipPreview(
+            element,
+            entry.clip,
+            baseline,
+            pixelsPerBeat,
+            geometricDragMode,
+          );
+        }
+      };
+
+      const commitPreview = (next: Map<ClipId, MovePreviewEntry>) => {
+        const fingerprint = movePreviewFingerprint(next);
+        if (fingerprint === drag.lastPreviewFingerprint) return;
+        drag.lastPreviewFingerprint = fingerprint;
+        drag.previewByClipId = next;
+
+        if (geometricDragMode) {
+          paintGeometricPreviews(next);
+          const nextIdKey = previewClipIdKey(next);
+          if (nextIdKey !== movePreviewReactIdsRef.current) {
+            movePreviewReactIdsRef.current = nextIdKey;
+            setMovePreviewByClipId(buildBaselinePreviewMap(drag, next.keys()));
+          }
+          return;
+        }
+
+        setMovePreviewByClipId(next);
+      };
+
+      if (isAudioEditMode(drag.mode) && drag.audioSourceClip) {
+        const baseline = drag.audioSourceClip;
+        const trimOptions = {
+          maxBeat,
+          snap,
+          sourceDurationBeats: drag.sourceDurationBeats,
+        };
+        let previewClip: AudioClip;
+
+        switch (drag.mode) {
+          case "trim-start": {
+            const rawNewStart =
+              baseline.startBeat + pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current);
+            previewClip = trimAudioClipStart(baseline, rawNewStart, trimOptions);
+            break;
+          }
+          case "trim-end": {
+            const rawNewEnd =
+              baseline.startBeat +
+              baseline.durationBeats +
+              pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current);
+            previewClip = trimAudioClipEnd(baseline, rawNewEnd, trimOptions);
+            break;
+          }
+          case "fade-in":
+            previewClip = setAudioClipFadeIn(
+              baseline,
+              drag.startFadeInBeats + rawDeltaBeats,
+            );
+            break;
+          case "fade-out":
+            previewClip = setAudioClipFadeOut(
+              baseline,
+              drag.startFadeOutBeats - rawDeltaBeats,
+            );
+            break;
+          default:
+            return;
+        }
+
+        commitPreview(
+          new Map<ClipId, MovePreviewEntry>([
+            [drag.clipId, { kind: "audio", clip: previewClip }],
+          ]),
+        );
+        return;
+      }
+
+      if (drag.mode === "content-end" && drag.midiSourceClip) {
+        const previewClip = resizeMidiClipContent(
+          drag.midiSourceClip,
+          drag.startDurationBeats + rawDeltaBeats,
+          maxBeat,
+          snap,
+        );
+        commitPreview(
+          new Map<ClipId, MovePreviewEntry>([
+            [drag.clipId, { kind: "midi", clip: previewClip }],
+          ]),
+        );
+        return;
+      }
+
+      if (drag.mode === "loop-end" && drag.midiSourceClip) {
+        const previewClip = resizeMidiClipLoop(
+          drag.midiSourceClip,
+          drag.startDurationBeats + rawDeltaBeats,
+          maxBeat,
+          snap,
+        );
+        commitPreview(
+          new Map<ClipId, MovePreviewEntry>([
+            [drag.clipId, { kind: "midi", clip: previewClip }],
+          ]),
+        );
+        return;
+      }
+
+      const patches = buildClipGroupMovePatches(
+        drag.moveItems,
+        rawDeltaBeats,
+        maxBeat,
+        snap,
+      );
+      if (!patches) {
+        const baseline = new Map<ClipId, MovePreviewEntry>();
+        for (const item of drag.moveItems) {
+          baseline.set(item.clip.id, {
+            kind: item.kind,
+            clip: item.clip,
+          });
+        }
+        commitPreview(baseline);
+        return;
+      }
+
+      const next = new Map<ClipId, MovePreviewEntry>();
+      for (const patch of patches) {
+        if (patch.type === "replaceMidiClip") {
+          next.set(patch.clipId, { kind: "midi", clip: patch.clip });
+        } else if (patch.type === "replaceAudioClip") {
+          next.set(patch.clipId, { kind: "audio", clip: patch.clip });
+        }
+      }
+      commitPreview(next);
+    },
+    [beatsPerBar, pixelsPerBeatRef, projectRef, snapModeRef],
+  );
+
+  const queueMovePreview = useCallback(
+    (drag: ClipDragState, clientX: number, clientY: number) => {
+      drag.pendingMoveClient = { clientX, clientY };
+      if (drag.movePreviewRafId !== null) return;
+
+      drag.movePreviewRafId = requestAnimationFrame(() => {
+        drag.movePreviewRafId = null;
+        const pending = drag.pendingMoveClient;
+        drag.pendingMoveClient = null;
+        if (!pending) return;
+        applyMovePreview(drag, pending.clientX, pending.clientY);
+      });
+    },
+    [applyMovePreview],
+  );
+
+  const updateMovePreview = useCallback(
+    (drag: ClipDragState, clientX: number, clientY: number) => {
+      queueMovePreview(drag, clientX, clientY);
+    },
+    [queueMovePreview],
+  );
+
+  const finishClipDrag = useCallback(
+    (
+      pointerId: number,
+      commit: boolean,
+      finalClientX?: number,
+      finalClientY?: number,
+    ) => {
+      const drag = clipDragRefTyped.current;
+      if (!drag || drag.pointerId !== pointerId) return;
+
+      const handlers = drag.windowHandlers;
+      window.removeEventListener("pointermove", handlers.move);
+      window.removeEventListener("pointerup", handlers.up);
+      window.removeEventListener("pointercancel", handlers.cancel);
+      if (drag.movePreviewRafId !== null) {
+        cancelAnimationFrame(drag.movePreviewRafId);
+        drag.movePreviewRafId = null;
+      }
+
+      let commitClientX = drag.lastClientX;
+
+      if (drag.didDrag && drag.canDrag && commit) {
+        const flushed = resolveClipDragFlushClient(
+          finalClientX,
+          finalClientY,
+          drag.pendingMoveClient,
+          drag.lastClientX,
+          drag.startClientY,
+        );
+        drag.pendingMoveClient = null;
+        applyMovePreview(drag, flushed.clientX, flushed.clientY);
+        commitClientX = flushed.clientX;
+      } else {
+        drag.pendingMoveClient = null;
+      }
+
+      if (drag.didDrag) {
+        suppressLaneClickRef.current = true;
+        window.setTimeout(() => {
+          suppressLaneClickRef.current = false;
+        }, 0);
+
+        if (commit) {
+          const currentProject = projectRef.current;
+          const maxBeat = projectEndBeat(currentProject.lengthBars, beatsPerBar);
+          const snap = snapBeatsForMode(snapModeRef.current, beatsPerBar);
+          const deltaXPx = commitClientX - drag.startClientX;
+          const rawDelta = pxToBeat(deltaXPx, pixelsPerBeatRef.current);
+
+          if (isMidiEdgeEditMode(drag.mode) && drag.midiSourceClip) {
+            const preview = drag.previewByClipId.get(drag.clipId)?.clip as MidiClip | undefined;
+            if (preview && JSON.stringify(preview) !== JSON.stringify(drag.midiSourceClip)) {
+              dispatchRef.current({
+                type: "COMMIT_PATCHES",
+                patches: [
+                  {
+                    type: "replaceMidiClip",
+                    trackId: drag.trackId,
+                    clipId: drag.clipId,
+                    clip: preview,
+                  },
+                ],
+              });
+            }
+          } else if (isAudioEditMode(drag.mode) && drag.audioSourceClip) {
+            const preview = drag.previewByClipId.get(drag.clipId)?.clip as AudioClip | undefined;
+            if (preview && JSON.stringify(preview) !== JSON.stringify(drag.audioSourceClip)) {
+              dispatchRef.current({
+                type: "COMMIT_PATCHES",
+                patches: [
+                  {
+                    type: "replaceAudioClip",
+                    trackId: drag.trackId,
+                    clipId: drag.clipId,
+                    clip: preview,
+                  },
+                ],
+              });
+            }
+          } else if (drag.mode === "move" && drag.moveItems.length > 0) {
+            const patches = buildClipGroupMovePatches(
+              drag.moveItems,
+              rawDelta,
+              maxBeat,
+              snap,
+            );
+            if (patches && patches.length > 0) {
+              dispatchRef.current({
+                type: "COMMIT_PATCHES",
+                patches,
+              });
+            }
+          }
+        }
+      } else {
+        setClipSelection(drag.clipId, drag.trackId, drag.additive);
+      }
+
+      if (isGeometricDragMode(drag.mode)) {
+        const baselines = buildBaselinePreviewMap(drag, drag.previewByClipId.keys());
+        const pixelsPerBeat = pixelsPerBeatRef.current;
+        const restoreFromPreview = Boolean(drag.didDrag && commit);
+        for (const clipId of drag.previewByClipId.keys()) {
+          const element = clipElementsByIdRef.current.get(clipId);
+          if (!element) continue;
+          const widthSource = restoreFromPreview
+            ? (drag.previewByClipId.get(clipId)?.clip ?? null)
+            : (baselines.get(clipId)?.clip ?? null);
+          clearGeometricClipPreview(
+            element,
+            widthSource,
+            pixelsPerBeat,
+            drag.mode,
+          );
+        }
+      }
+
+      movePreviewReactIdsRef.current = null;
+      clipDragRefTyped.current = null;
+      setMovePreviewByClipId(null);
+    },
+    [
+      applyMovePreview,
+      beatsPerBar,
+      clipDragRef,
+      dispatchRef,
+      pixelsPerBeatRef,
+      projectRef,
+      setClipSelection,
+      snapModeRef,
+      suppressLaneClickRef,
+    ],
+  );
+
+  const beginClipDrag = useCallback(
+    (
+      event: ReactPointerEvent<HTMLElement>,
+      track: Track,
+      clip: MidiClip | AudioClip,
+      mode: ClipDragMode,
+      isPreview: boolean,
+    ) => {
+      if (event.button !== 0) return;
+      if (isMidiEdgeEditMode(mode) && track.kind !== "midi") return;
+      if (isAudioEditMode(mode) && track.kind !== "audio") return;
+      if (clipDragRefTyped.current || marqueeDragRef.current) return;
+
+      setActiveEditingSurface("arrangement");
+      event.preventDefault();
+      event.stopPropagation();
+
+      const canDrag = !isPreview && !clip.locked;
+      if ((isMidiEdgeEditMode(mode) || isAudioEditMode(mode)) && !canDrag) return;
+
+      const currentProject = projectRef.current;
+      const moveItems =
+        canDrag && mode === "move"
+          ? resolveMoveItems(track.id, clip.id, currentProject.selection.clipIds)
+          : [];
+      if (mode === "move" && canDrag && moveItems.length === 0) return;
+
+      let sourceDurationBeats: number | null = null;
+      if (isAudioEditMode(mode) && track.kind === "audio") {
+        const cacheStatus = waveformCache.getStatus((clip as AudioClip).assetPath);
+        if (cacheStatus.state === "ready") {
+          sourceDurationBeats = audioSourceDurationBeats(
+            cacheStatus.entry.durationSeconds,
+            currentProject.tempo,
+          );
+        }
+      }
+
+      const dragState: ClipDragState = {
+        mode,
+        pointerId: event.pointerId,
+        startClientX: event.clientX,
+        startClientY: event.clientY,
+        lastClientX: event.clientX,
+        didDrag: false,
+        canDrag,
+        additive: event.shiftKey || event.metaKey || event.ctrlKey,
+        trackId: track.id,
+        clipId: clip.id,
+        startDurationBeats: clip.durationBeats,
+        moveItems,
+        midiSourceClip: isMidiEdgeEditMode(mode) ? (clip as MidiClip) : null,
+        audioSourceClip: isAudioEditMode(mode) ? (clip as AudioClip) : null,
+        sourceDurationBeats,
+        startFadeInBeats: (clip as AudioClip).fadeInBeats ?? 0,
+        startFadeOutBeats: (clip as AudioClip).fadeOutBeats ?? 0,
+        previewByClipId: new Map(),
+        pendingMoveClient: null,
+        movePreviewRafId: null,
+        lastPreviewFingerprint: null,
+        windowHandlers: {
+          move: () => {},
+          up: () => {},
+          cancel: () => {},
+        },
+      };
+
+      dragState.windowHandlers = {
+        move: (pointerEvent: PointerEvent) => {
+          const active = clipDragRefTyped.current;
+          if (!active || active.pointerId !== pointerEvent.pointerId || !active.canDrag) return;
+
+          const deltaXPx = pointerEvent.clientX - active.startClientX;
+          const deltaYPx = pointerEvent.clientY - active.startClientY;
+          if (!active.didDrag && hasExceededDragThreshold(deltaXPx, deltaYPx)) {
+            active.didDrag = true;
+            if (active.mode === "move" && !currentProject.selection.clipIds.includes(active.clipId)) {
+              setClipIdsSelection([active.clipId]);
+              active.moveItems = resolveMoveItems(active.trackId, active.clipId, [active.clipId]);
+            }
+          }
+          if (!active.didDrag) return;
+
+          pointerEvent.preventDefault();
+          updateMovePreview(active, pointerEvent.clientX, pointerEvent.clientY);
+        },
+        up: (pointerEvent: PointerEvent) => {
+          finishClipDrag(
+            pointerEvent.pointerId,
+            true,
+            pointerEvent.clientX,
+            pointerEvent.clientY,
+          );
+        },
+        cancel: (pointerEvent: PointerEvent) => {
+          finishClipDrag(pointerEvent.pointerId, false);
+        },
+      };
+
+      clipDragRefTyped.current = dragState;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      window.addEventListener("pointermove", dragState.windowHandlers.move, { passive: false });
+      window.addEventListener("pointerup", dragState.windowHandlers.up);
+      window.addEventListener("pointercancel", dragState.windowHandlers.cancel);
+    },
+    [
+      clipDragRef,
+      finishClipDrag,
+      marqueeDragRef,
+      projectRef,
+      resolveMoveItems,
+      setClipIdsSelection,
+      updateMovePreview,
+    ],
+  );
+
+  const clipElementCallbacksRef = useRef(
+    new Map<ClipId, (element: HTMLElement | null) => void>(),
+  );
+
+  const bindClipElement = useCallback((clipId: ClipId) => {
+    let callback = clipElementCallbacksRef.current.get(clipId);
+    if (!callback) {
+      callback = (element: HTMLElement | null) => {
+        if (element) {
+          clipElementsByIdRef.current.set(clipId, element);
+        } else {
+          clipElementsByIdRef.current.delete(clipId);
+        }
+      };
+      clipElementCallbacksRef.current.set(clipId, callback);
+    }
+    return callback;
+  }, []);
+
+  return {
+    movePreviewByClipId,
+    beginClipDrag,
+    bindClipElement,
+  };
+}
