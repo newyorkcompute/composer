@@ -503,10 +503,7 @@ class PlaybackEngine {
       secondsPerBeat,
     );
 
-    player.disconnect();
-    clipGain.disconnect();
-    player.connect(clipGain);
-    clipGain.connect(channel.panner);
+    this.resources.ensureClipWired(clip.id, track.id, channel.panner);
 
     const id = Tone.getTransport().schedule((t) => {
       if (

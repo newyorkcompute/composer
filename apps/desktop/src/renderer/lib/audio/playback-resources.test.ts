@@ -196,4 +196,71 @@ describe("PlaybackResourceCache", () => {
     expect(assetByteCache.getBlobUrl).toHaveBeenCalledWith("default", "assets/a.wav");
     expect(assetByteCache.getBlobUrl).toHaveBeenCalledTimes(1);
   });
+
+  it("wires player to gain and destination once per clip", async () => {
+    const cache = new PlaybackResourceCache();
+    const session = cache.beginSession();
+    const clip = testClip("clip-a");
+    const destination = { connect: vi.fn() };
+
+    const loadPromise = cache.loadPlayer(clip, session);
+    await advancePlayerLoad();
+    await loadPromise;
+
+    cache.ensureClipWired("clip-a", "trk-audio", destination as never);
+    cache.ensureClipWired("clip-a", "trk-audio", destination as never);
+    cache.ensureClipWired("clip-a", "trk-audio", destination as never);
+
+    expect(mockConnect).toHaveBeenCalledTimes(2);
+    const clipGain = cache.getClipGain("clip-a");
+    expect(mockConnect).toHaveBeenNthCalledWith(1, clipGain);
+    expect(mockConnect).toHaveBeenNthCalledWith(2, destination);
+    expect(mockDisconnect).not.toHaveBeenCalled();
+  });
+
+  it("rewires when the destination track changes", async () => {
+    const cache = new PlaybackResourceCache();
+    const session = cache.beginSession();
+    const clip = testClip("clip-a");
+    const destinationA = { connect: vi.fn() };
+    const destinationB = { connect: vi.fn() };
+
+    const loadPromise = cache.loadPlayer(clip, session);
+    await advancePlayerLoad();
+    await loadPromise;
+
+    cache.ensureClipWired("clip-a", "trk-a", destinationA as never);
+    mockConnect.mockClear();
+    mockDisconnect.mockClear();
+
+    cache.ensureClipWired("clip-a", "trk-b", destinationB as never);
+
+    expect(mockDisconnect).toHaveBeenCalledTimes(2);
+    expect(mockConnect).toHaveBeenCalledTimes(2);
+    expect(mockConnect).toHaveBeenNthCalledWith(2, destinationB);
+  });
+
+  it("disconnects clip wiring on stop and asset path change", async () => {
+    const cache = new PlaybackResourceCache();
+    const session = cache.beginSession();
+    const clip = testClip("clip-a", "assets/old.wav");
+    const destination = { connect: vi.fn() };
+
+    const loadPromise = cache.loadPlayer(clip, session);
+    await advancePlayerLoad();
+    await loadPromise;
+    cache.ensureClipWired("clip-a", "trk-audio", destination as never);
+    mockDisconnect.mockClear();
+
+    cache.stopPlayers();
+    expect(mockDisconnect).toHaveBeenCalledTimes(2);
+
+    cache.ensureClipWired("clip-a", "trk-audio", destination as never);
+    mockDisconnect.mockClear();
+    mockConnect.mockClear();
+
+    cache.pruneToActiveClips(new Map([["clip-a", "assets/new.wav"]]));
+    expect(mockDisconnect).toHaveBeenCalled();
+    expect(mockConnect).not.toHaveBeenCalled();
+  });
 });

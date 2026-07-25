@@ -22,6 +22,8 @@ export class PlaybackResourceCache {
   private players = new Map<string, CachedPlayer>();
   private clipGains = new Map<string, Tone.Gain>();
   private loadingPlayers = new Map<string, InFlightLoad>();
+  /** Track id each clip's player→gain→channel graph is wired to, if connected. */
+  private wiredClips = new Map<string, string>();
 
   beginSession(): number {
     this.sessionGeneration += 1;
@@ -44,6 +46,31 @@ export class PlaybackResourceCache {
     const gain = new Tone.Gain(1);
     this.clipGains.set(clipId, gain);
     return gain;
+  }
+
+  /**
+   * Wire player → clip gain → track channel once per clip/track pair.
+   * Subsequent schedule windows only need gain automation updates.
+   */
+  ensureClipWired(
+    clipId: string,
+    trackId: string,
+    destination: Tone.ToneAudioNode,
+  ): void {
+    if (this.wiredClips.get(clipId) === trackId) return;
+
+    const cached = this.players.get(clipId);
+    if (!cached) return;
+
+    const clipGain = this.getClipGain(clipId);
+
+    if (this.wiredClips.has(clipId)) {
+      this.disconnectClipWiring(clipId);
+    }
+
+    cached.player.connect(clipGain);
+    clipGain.connect(destination);
+    this.wiredClips.set(clipId, trackId);
   }
 
   resetClipGains(now = Tone.now()): void {
@@ -82,6 +109,7 @@ export class PlaybackResourceCache {
         // Player may not have started yet.
       }
     }
+    this.disconnectAllClipWiring();
     this.resetClipGains();
   }
 
@@ -163,13 +191,43 @@ export class PlaybackResourceCache {
     }
   }
 
+  private disconnectClipWiring(clipId: string): void {
+    const cached = this.players.get(clipId);
+    if (cached) {
+      try {
+        cached.player.disconnect();
+      } catch {
+        // Player may already be disconnected.
+      }
+    }
+
+    const clipGain = this.clipGains.get(clipId);
+    if (clipGain) {
+      try {
+        clipGain.disconnect();
+      } catch {
+        // Gain may already be disconnected.
+      }
+    }
+
+    this.wiredClips.delete(clipId);
+  }
+
+  private disconnectAllClipWiring(): void {
+    for (const clipId of [...this.wiredClips.keys()]) {
+      this.disconnectClipWiring(clipId);
+    }
+  }
+
   private disposePlayer(clipId: string): void {
+    this.disconnectClipWiring(clipId);
     this.players.get(clipId)?.player.dispose();
     this.players.delete(clipId);
     this.loadingPlayers.delete(clipId);
   }
 
   private disposeClipGain(clipId: string): void {
+    this.disconnectClipWiring(clipId);
     this.clipGains.get(clipId)?.dispose();
     this.clipGains.delete(clipId);
   }
@@ -182,6 +240,7 @@ export class PlaybackResourceCache {
       this.disposeClipGain(clipId);
     }
     this.loadingPlayers.clear();
+    this.wiredClips.clear();
   }
 }
 
