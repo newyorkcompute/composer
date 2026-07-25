@@ -78,4 +78,43 @@ describe("MeterAnimationRunner", () => {
     expect(runner.getRegisteredTrackIds()).toEqual([]);
     expect(flushFrame()).toBe(false);
   });
+
+  it("does not start its own RAF while delegated", () => {
+    const { runner, flushFrame } = createQueuedRunner();
+    runner.register("a", () => true);
+    expect(flushFrame()).toBe(true);
+    expect(runner.isRunning()).toBe(true);
+
+    runner.setDelegated(true);
+    expect(runner.isRunning()).toBe(false);
+    expect(flushFrame()).toBe(false);
+  });
+
+  it("ticks registered tracks via tickFrame while delegated", () => {
+    const { runner } = createQueuedRunner();
+    const frames: number[] = [];
+
+    runner.register("a", (deltaMs) => {
+      frames.push(deltaMs);
+      return true;
+    });
+    runner.setDelegated(true);
+
+    runner.tickFrame(16);
+    runner.tickFrame(32);
+
+    expect(frames).toEqual([16, 16]);
+    expect(runner.isRunning()).toBe(false);
+  });
+
+  it("resumes its own RAF after delegation ends", () => {
+    const { runner, flushFrame } = createQueuedRunner();
+    runner.register("a", () => true);
+
+    runner.setDelegated(true);
+    runner.setDelegated(false);
+
+    expect(runner.isRunning()).toBe(true);
+    expect(flushFrame()).toBe(true);
+  });
 });

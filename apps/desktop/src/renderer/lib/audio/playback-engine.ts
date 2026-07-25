@@ -826,7 +826,7 @@ class PlaybackEngine {
 
     this.state = "playing";
     this.emit();
-    meterAnimationRunner.ensureRunning();
+    meterAnimationRunner.setDelegated(true);
     this.startRaf();
     transport.start();
   }
@@ -858,6 +858,7 @@ class PlaybackEngine {
       cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+    meterAnimationRunner.setDelegated(false);
     if (emit) this.emit();
   }
 
@@ -875,8 +876,9 @@ class PlaybackEngine {
   }
 
   private startRaf(): void {
-    const tick = () => {
+    const tick = (timestamp: number) => {
       this.emit();
+      meterAnimationRunner.tickFrame(timestamp);
       if (this.state === "playing") this.rafId = requestAnimationFrame(tick);
     };
     this.rafId = requestAnimationFrame(tick);
