@@ -332,6 +332,18 @@ function EditorAppInner() {
   const [audioGenerationTarget, setAudioGenerationTarget] =
     useState<AudioGenerationTarget | null>(null);
   const rightRailOpen = composerOpen;
+
+  const openComposer = useCallback(() => {
+    setComposerOpen(true);
+  }, []);
+
+  const closeComposer = useCallback(() => {
+    setComposerOpen(false);
+  }, []);
+
+  const toggleComposer = useCallback(() => {
+    setComposerOpen((open) => !open);
+  }, []);
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
   const [pianoRollPanelHeight, setPianoRollPanelHeight] = useState(
     PIANO_ROLL_DEFAULT_HEIGHT,
@@ -780,9 +792,9 @@ function EditorAppInner() {
   const handleOpenAudioGeneration = useCallback(
     (target: AudioGenerationTarget) => {
       setAudioGenerationTarget(target);
-      setComposerOpen(true);
+      openComposer();
     },
-    [],
+    [openComposer],
   );
 
   const handleAudioGenerationRangeChange = useCallback(
@@ -1219,7 +1231,7 @@ function EditorAppInner() {
     <div
       ref={shellRef}
       className={
-        rightRailOpen
+        composerOpen
           ? "editor-shell"
           : "editor-shell editor-shell-composer-collapsed"
       }
@@ -1236,7 +1248,7 @@ function EditorAppInner() {
       )}
       <TransportBar
         composerOpen={composerOpen}
-        onComposerToggle={() => setComposerOpen((open) => !open)}
+        onComposerToggle={toggleComposer}
       />
       <div
         className="editor-main"
@@ -1419,20 +1431,20 @@ function EditorAppInner() {
       </div>
 
       <ChatPanel
-        hidden={!composerOpen}
-        onClose={() => setComposerOpen(false)}
-        audioTarget={audioGenerationTarget}
-        onAudioTargetClear={() => setAudioGenerationTarget(null)}
-        desktopWidth={composerWidth}
-        onDesktopWidthPreview={previewComposerPanelWidth}
-        onDesktopWidthChange={setComposerPanelWidth}
-        desktopWidthBounds={composerDesktopBounds}
-        mobileHeight={composerMobileHeight}
-        onMobileHeightPreview={previewComposerPanelMobileHeight}
-        onMobileHeightChange={setComposerPanelMobileHeight}
-        mobileHeightBounds={composerMobileBounds}
-        layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
-      />
+          open={composerOpen}
+          onClose={closeComposer}
+          audioTarget={audioGenerationTarget}
+          onAudioTargetClear={() => setAudioGenerationTarget(null)}
+          desktopWidth={composerWidth}
+          onDesktopWidthPreview={previewComposerPanelWidth}
+          onDesktopWidthChange={setComposerPanelWidth}
+          desktopWidthBounds={composerDesktopBounds}
+          mobileHeight={composerMobileHeight}
+          onMobileHeightPreview={previewComposerPanelMobileHeight}
+          onMobileHeightChange={setComposerPanelMobileHeight}
+          mobileHeightBounds={composerMobileBounds}
+          layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
+        />
       <AppSettingsDialog
         open={settingsOpen}
         onOpenChange={setSettingsOpen}

@@ -66,7 +66,7 @@ const TOOL_LABELS: Record<string, string> = {
 };
 
 export interface ChatPanelProps {
-  hidden?: boolean;
+  open: boolean;
   onClose?: () => void;
   /** Set when the user chose "Generate audio here" on a track lane. */
   audioTarget: AudioGenerationTarget | null;
@@ -222,7 +222,7 @@ function UserMessageBubble({ message }: { message: UIMessage }) {
 }
 
 export function ChatPanel({
-  hidden,
+  open,
   onClose,
   audioTarget,
   onAudioTargetClear,
@@ -345,8 +345,9 @@ export function ChatPanel({
     <aside
       className="editor-composer"
       aria-label="Composer assistant"
-      hidden={hidden}
-      inert={hidden ? true : undefined}
+      data-state={open ? "open" : "closed"}
+      aria-hidden={!open}
+      inert={!open ? true : undefined}
     >
       <PanelResizeSeparator
         orientation="vertical"
