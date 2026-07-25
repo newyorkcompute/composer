@@ -18,7 +18,10 @@ npm run typecheck
 npm run lint
 npm test
 npm run smoke
+npm run doctor
 ```
+
+`npm run doctor` runs React Doctor against `apps/desktop` (advisory; not required for PRs yet).
 
 The desktop app lives in `apps/desktop`. Manual and packaged-app checks are in [`DESKTOP_SMOKE.md`](DESKTOP_SMOKE.md).
 
