@@ -76,6 +76,24 @@ export function usePianoRollNoteDrag({
 }: UsePianoRollNoteDragOptions) {
   const noteDragRefTyped = noteDragRef as RefObject<NoteDragState | null>;
   const noteElementsByIdRef = useRef(new Map<string, HTMLElement>());
+  const noteElementCallbacksRef = useRef(
+    new Map<string, (element: HTMLElement | null) => void>(),
+  );
+
+  const bindNoteElement = useCallback((noteId: string) => {
+    let callback = noteElementCallbacksRef.current.get(noteId);
+    if (!callback) {
+      callback = (element: HTMLElement | null) => {
+        if (element) {
+          noteElementsByIdRef.current.set(noteId, element);
+        } else {
+          noteElementsByIdRef.current.delete(noteId);
+        }
+      };
+      noteElementCallbacksRef.current.set(noteId, callback);
+    }
+    return callback;
+  }, []);
 
   const paintImperativeNoteDragPreview = useCallback(
     (notes: readonly MidiNote[], selectedIds: readonly string[]) => {
@@ -330,5 +348,6 @@ export function usePianoRollNoteDrag({
   return {
     handleNotePointerDown,
     noteElementsByIdRef,
+    bindNoteElement,
   };
 }

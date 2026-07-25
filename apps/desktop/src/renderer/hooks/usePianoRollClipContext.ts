@@ -66,6 +66,7 @@ export type PianoRollClipContext = {
   isDisabled: boolean;
   selectedNoteIds: readonly string[];
   displaySelectedNoteIds: readonly string[];
+  displaySelectedNoteIdSet: ReadonlySet<string>;
   selectedClipNoteIds: string[];
   editableSelectedCount: number;
   selectedClipNotes: MidiNote[];
@@ -175,6 +176,10 @@ export function usePianoRollClipContext(
   const isDisabled = !selectedClip;
   const selectedNoteIds = project.selection.noteIds;
   const displaySelectedNoteIds = marqueePreviewNoteIds ?? selectedNoteIds;
+  const displaySelectedNoteIdSet = useMemo(
+    () => new Set(displaySelectedNoteIds),
+    [displaySelectedNoteIds],
+  );
 
   const selectedClipNoteIds = useMemo(() => {
     if (!selectedClip) return [];
@@ -250,7 +255,7 @@ export function usePianoRollClipContext(
       overscanBeats,
       selectedSourceDuration,
     );
-    const alwaysVisibleNoteIds = new Set(displaySelectedNoteIds);
+    const alwaysVisibleNoteIds = new Set(displaySelectedNoteIdSet);
     if (draggingNoteIds) {
       for (const noteId of draggingNoteIds) {
         alwaysVisibleNoteIds.add(noteId);
@@ -277,7 +282,7 @@ export function usePianoRollClipContext(
     );
   }, [
     displayNotes,
-    displaySelectedNoteIds,
+    displaySelectedNoteIdSet,
     draggingNoteIds,
     pixelsPerBeat,
     project.timeSignature.beatsPerBar,
@@ -310,6 +315,7 @@ export function usePianoRollClipContext(
     isDisabled,
     selectedNoteIds,
     displaySelectedNoteIds,
+    displaySelectedNoteIdSet,
     selectedClipNoteIds,
     editableSelectedCount,
     selectedClipNotes,
