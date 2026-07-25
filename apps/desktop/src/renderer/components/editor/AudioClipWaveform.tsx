@@ -5,6 +5,7 @@ import { waveformCache, type WaveformCacheStatus } from "@/lib/audio/waveform-ca
 import { drawWaveform } from "@/lib/audio/waveform-draw";
 import { getPeaksForDisplay } from "@/lib/audio/waveform-peaks";
 import { subscribeWaveformViewport } from "@/lib/audio/waveform-viewport-scheduler";
+import { readAudioClipPreviewOverrides, subscribeAudioClipPreview } from "@/lib/editor/clip-audio-preview";
 import {
   computeCanvasLayout,
   intersectWithViewport,
@@ -131,6 +132,18 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     const container = containerRef.current;
     if (!canvas || !container || !isVisible || status.state !== "ready") return;
 
+    const clipElement = container.closest("[data-clip-id]") as HTMLElement | null;
+    const previewOverrides = readAudioClipPreviewOverrides(clipElement, {
+      sourceOffsetBeats,
+      durationBeats,
+      fadeInBeats,
+      fadeOutBeats,
+    });
+    const drawSourceOffsetBeats = previewOverrides.sourceOffsetBeats;
+    const drawDurationBeats = previewOverrides.durationBeats;
+    const drawFadeInBeats = previewOverrides.fadeInBeats;
+    const drawFadeOutBeats = previewOverrides.fadeOutBeats;
+
     const containerRect = container.getBoundingClientRect();
     const cssHeight = Math.max(size.height, containerRect.height);
     if (cssHeight <= 0) return;
@@ -158,8 +171,8 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       return;
     }
 
-    const startSec = beatsToSeconds(sourceOffsetBeats, tempoBpm);
-    const endSec = beatsToSeconds(sourceOffsetBeats + durationBeats, tempoBpm);
+    const startSec = beatsToSeconds(drawSourceOffsetBeats, tempoBpm);
+    const endSec = beatsToSeconds(drawSourceOffsetBeats + drawDurationBeats, tempoBpm);
     const windowSeconds = Math.max(0, endSec - startSec);
     const sourceEndSec = Math.min(endSec, status.entry.durationSeconds);
     const audibleSeconds = Math.max(0, sourceEndSec - startSec);
@@ -220,9 +233,9 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       peaks,
       layout.cssWidth,
       cssHeight,
-      fadeInBeats,
-      fadeOutBeats,
-      durationBeats,
+      drawFadeInBeats,
+      drawFadeOutBeats,
+      drawDurationBeats,
       visibleSource.audibleLeft,
       visibleSource.audibleWidth,
       fullCssWidth,
@@ -245,6 +258,8 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
   }, [redraw]);
 
   useEffect(() => subscribeWaveformViewport(redraw), [redraw]);
+
+  useEffect(() => subscribeAudioClipPreview(redraw), [redraw]);
 
   const isLoading = isVisible && (status.state === "idle" || status.state === "loading");
   const isError = status.state === "error";

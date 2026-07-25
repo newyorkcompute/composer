@@ -47,6 +47,11 @@ import {
   type MovePreviewEntry,
 } from "@/lib/editor/clip-geometric-preview";
 import {
+  clearAudioClipPreview,
+  paintAudioClipPreview,
+  type AudioClipDragMode,
+} from "@/lib/editor/clip-audio-preview";
+import {
   isAudioEditMode,
   isMidiEdgeEditMode,
   type ClipDragMode,
@@ -128,6 +133,7 @@ export function useClipDrag({
       const snap = snapBeatsForMode(snapModeRef.current, beatsPerBar);
       const rawDeltaBeats = pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current);
       const geometricDragMode = isGeometricDragMode(drag.mode) ? drag.mode : null;
+      const audioDragMode = isAudioEditMode(drag.mode) ? (drag.mode as AudioClipDragMode) : null;
 
       const paintGeometricPreviews = (next: Map<ClipId, MovePreviewEntry>) => {
         if (!geometricDragMode) return;
@@ -147,6 +153,25 @@ export function useClipDrag({
         }
       };
 
+      const paintAudioPreviews = (next: Map<ClipId, MovePreviewEntry>) => {
+        if (!audioDragMode) return;
+        const pixelsPerBeat = pixelsPerBeatRef.current;
+        const baselines = buildBaselinePreviewMap(drag, next.keys());
+        for (const [clipId, entry] of next) {
+          if (entry.kind !== "audio") continue;
+          const element = clipElementsByIdRef.current.get(clipId);
+          const baseline = baselines.get(clipId)?.clip as AudioClip | undefined;
+          if (!element || !baseline) continue;
+          paintAudioClipPreview(
+            element,
+            entry.clip as AudioClip,
+            baseline,
+            pixelsPerBeat,
+            audioDragMode,
+          );
+        }
+      };
+
       const commitPreview = (next: Map<ClipId, MovePreviewEntry>) => {
         const fingerprint = movePreviewFingerprint(next);
         if (fingerprint === drag.lastPreviewFingerprint) return;
@@ -155,6 +180,16 @@ export function useClipDrag({
 
         if (geometricDragMode) {
           paintGeometricPreviews(next);
+          const nextIdKey = previewClipIdKey(next);
+          if (nextIdKey !== movePreviewReactIdsRef.current) {
+            movePreviewReactIdsRef.current = nextIdKey;
+            setMovePreviewByClipId(buildBaselinePreviewMap(drag, next.keys()));
+          }
+          return;
+        }
+
+        if (audioDragMode) {
+          paintAudioPreviews(next);
           const nextIdKey = previewClipIdKey(next);
           if (nextIdKey !== movePreviewReactIdsRef.current) {
             movePreviewReactIdsRef.current = nextIdKey;
@@ -411,6 +446,25 @@ export function useClipDrag({
             widthSource,
             pixelsPerBeat,
             drag.mode,
+          );
+        }
+      }
+
+      if (isAudioEditMode(drag.mode) && drag.audioSourceClip) {
+        const baselines = buildBaselinePreviewMap(drag, drag.previewByClipId.keys());
+        const pixelsPerBeat = pixelsPerBeatRef.current;
+        const restoreFromPreview = Boolean(drag.didDrag && commit);
+        for (const clipId of drag.previewByClipId.keys()) {
+          const element = clipElementsByIdRef.current.get(clipId);
+          if (!element) continue;
+          const restoreClip = restoreFromPreview
+            ? ((drag.previewByClipId.get(clipId)?.clip as AudioClip | undefined) ?? null)
+            : ((baselines.get(clipId)?.clip as AudioClip | undefined) ?? drag.audioSourceClip);
+          clearAudioClipPreview(
+            element,
+            restoreClip,
+            pixelsPerBeat,
+            drag.mode as AudioClipDragMode,
           );
         }
       }

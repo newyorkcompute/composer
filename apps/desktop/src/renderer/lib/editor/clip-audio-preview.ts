@@ -1,0 +1,197 @@
+import type { AudioClip } from "@/lib/project";
+import {
+  audioFadeInHandleLeftPx,
+  audioFadeOutHandleRightPx,
+} from "./audio-clip-control-layout";
+import { MIN_CLIP_VISUAL_WIDTH_PX } from "./clip-edit";
+import { clipPreviewWidthStyle } from "./clip-geometric-preview";
+import { beatToPx, HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "./zoom";
+
+export type AudioClipDragMode = "trim-start" | "trim-end" | "fade-in" | "fade-out";
+
+export const AUDIO_CLIP_PREVIEW_ACTIVE_ATTR = "data-audio-clip-preview-active";
+export const AUDIO_CLIP_PREVIEW_SOURCE_OFFSET_VAR =
+  "--editor-audio-clip-preview-source-offset-beats";
+export const AUDIO_CLIP_PREVIEW_DURATION_VAR =
+  "--editor-audio-clip-preview-duration-beats";
+export const AUDIO_CLIP_PREVIEW_FADE_IN_VAR =
+  "--editor-audio-clip-preview-fade-in-beats";
+export const AUDIO_CLIP_PREVIEW_FADE_OUT_VAR =
+  "--editor-audio-clip-preview-fade-out-beats";
+
+type AudioClipPreviewListener = () => void;
+
+const listeners = new Set<AudioClipPreviewListener>();
+
+function previewScaledLeftStyle(startBeat: number, pixelsPerBeat: number): string {
+  const leftPx = beatToPx(startBeat, pixelsPerBeat);
+  return `calc(${leftPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
+}
+
+function previewScaledFadeHandleOffsetStyle(offsetPx: number): string {
+  return `calc(${offsetPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
+}
+
+function clipVisualWidthPx(durationBeats: number, pixelsPerBeat: number): number {
+  return Math.max(beatToPx(durationBeats, pixelsPerBeat), MIN_CLIP_VISUAL_WIDTH_PX);
+}
+
+function paintFadeHandles(
+  element: HTMLElement,
+  clip: AudioClip,
+  pixelsPerBeat: number,
+): void {
+  const clipWidthPx = clipVisualWidthPx(clip.durationBeats, pixelsPerBeat);
+  const fadeInHandle = element.querySelector<HTMLElement>(".editor-clip-fade-in");
+  const fadeOutHandle = element.querySelector<HTMLElement>(".editor-clip-fade-out");
+
+  if (fadeInHandle) {
+    const fadeInLeftPx = audioFadeInHandleLeftPx(
+      clip.fadeInBeats ?? 0,
+      clip.durationBeats,
+      clipWidthPx,
+    );
+    fadeInHandle.style.left = previewScaledFadeHandleOffsetStyle(fadeInLeftPx);
+  }
+
+  if (fadeOutHandle) {
+    const fadeOutRightPx = audioFadeOutHandleRightPx(
+      clip.fadeOutBeats ?? 0,
+      clip.durationBeats,
+      clipWidthPx,
+    );
+    fadeOutHandle.style.right = previewScaledFadeHandleOffsetStyle(fadeOutRightPx);
+  }
+}
+
+function setPreviewWaveformVars(element: HTMLElement, clip: AudioClip): void {
+  element.style.setProperty(
+    AUDIO_CLIP_PREVIEW_SOURCE_OFFSET_VAR,
+    String(clip.sourceOffsetBeats ?? 0),
+  );
+  element.style.setProperty(
+    AUDIO_CLIP_PREVIEW_DURATION_VAR,
+    String(clip.durationBeats),
+  );
+  element.style.setProperty(
+    AUDIO_CLIP_PREVIEW_FADE_IN_VAR,
+    String(clip.fadeInBeats ?? 0),
+  );
+  element.style.setProperty(
+    AUDIO_CLIP_PREVIEW_FADE_OUT_VAR,
+    String(clip.fadeOutBeats ?? 0),
+  );
+  element.setAttribute(AUDIO_CLIP_PREVIEW_ACTIVE_ATTR, "true");
+}
+
+function clearPreviewWaveformVars(element: HTMLElement): void {
+  element.style.removeProperty(AUDIO_CLIP_PREVIEW_SOURCE_OFFSET_VAR);
+  element.style.removeProperty(AUDIO_CLIP_PREVIEW_DURATION_VAR);
+  element.style.removeProperty(AUDIO_CLIP_PREVIEW_FADE_IN_VAR);
+  element.style.removeProperty(AUDIO_CLIP_PREVIEW_FADE_OUT_VAR);
+  element.removeAttribute(AUDIO_CLIP_PREVIEW_ACTIVE_ATTR);
+}
+
+export function notifyAudioClipPreview(): void {
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+export function subscribeAudioClipPreview(listener: AudioClipPreviewListener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function readAudioClipPreviewOverrides(
+  clipElement: HTMLElement | null,
+  fallback: {
+    sourceOffsetBeats: number;
+    durationBeats: number;
+    fadeInBeats: number;
+    fadeOutBeats: number;
+  },
+): {
+  sourceOffsetBeats: number;
+  durationBeats: number;
+  fadeInBeats: number;
+  fadeOutBeats: number;
+} {
+  if (!clipElement?.hasAttribute(AUDIO_CLIP_PREVIEW_ACTIVE_ATTR)) {
+    return fallback;
+  }
+
+  const read = (varName: string, defaultValue: number): number => {
+    const raw = clipElement.style.getPropertyValue(varName).trim();
+    if (!raw) return defaultValue;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : defaultValue;
+  };
+
+  return {
+    sourceOffsetBeats: read(
+      AUDIO_CLIP_PREVIEW_SOURCE_OFFSET_VAR,
+      fallback.sourceOffsetBeats,
+    ),
+    durationBeats: read(AUDIO_CLIP_PREVIEW_DURATION_VAR, fallback.durationBeats),
+    fadeInBeats: read(AUDIO_CLIP_PREVIEW_FADE_IN_VAR, fallback.fadeInBeats),
+    fadeOutBeats: read(AUDIO_CLIP_PREVIEW_FADE_OUT_VAR, fallback.fadeOutBeats),
+  };
+}
+
+export function paintAudioClipPreview(
+  element: HTMLElement,
+  previewClip: AudioClip,
+  _baselineClip: AudioClip,
+  pixelsPerBeat: number,
+  mode: AudioClipDragMode,
+): void {
+  if (mode === "trim-start") {
+    element.style.left = previewScaledLeftStyle(previewClip.startBeat, pixelsPerBeat);
+    element.style.width = clipPreviewWidthStyle(previewClip.durationBeats, pixelsPerBeat);
+  } else if (mode === "trim-end") {
+    element.style.removeProperty("left");
+    element.style.width = clipPreviewWidthStyle(previewClip.durationBeats, pixelsPerBeat);
+  } else {
+    element.style.removeProperty("left");
+    element.style.removeProperty("width");
+  }
+
+  paintFadeHandles(element, previewClip, pixelsPerBeat);
+  setPreviewWaveformVars(element, previewClip);
+  element.classList.add("is-dragging");
+  notifyAudioClipPreview();
+}
+
+export function clearAudioClipPreview(
+  element: HTMLElement,
+  baseline: AudioClip | null,
+  pixelsPerBeat: number,
+  mode: AudioClipDragMode,
+): void {
+  element.classList.remove("is-dragging");
+  clearPreviewWaveformVars(element);
+
+  if (!baseline) {
+    element.style.removeProperty("left");
+    element.style.removeProperty("width");
+    notifyAudioClipPreview();
+    return;
+  }
+
+  if (mode === "trim-start") {
+    element.style.left = previewScaledLeftStyle(baseline.startBeat, pixelsPerBeat);
+    element.style.width = clipPreviewWidthStyle(baseline.durationBeats, pixelsPerBeat);
+  } else if (mode === "trim-end") {
+    element.style.removeProperty("left");
+    element.style.width = clipPreviewWidthStyle(baseline.durationBeats, pixelsPerBeat);
+  } else {
+    element.style.removeProperty("left");
+    element.style.removeProperty("width");
+  }
+
+  paintFadeHandles(element, baseline, pixelsPerBeat);
+  notifyAudioClipPreview();
+}
