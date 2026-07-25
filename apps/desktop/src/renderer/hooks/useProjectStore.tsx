@@ -14,7 +14,6 @@ import {
 import {
   createInitialStore,
   DEMO_PROJECT,
-  isProjectContentDirty,
   projectReducer,
   resolveProject,
   type ProjectStore,
@@ -27,6 +26,7 @@ import {
 } from "@/lib/editor/editor-history-shortcut";
 import "@/lib/audio/asset-byte-cache";
 import { resetWaveformCacheForSession } from "@/lib/audio/waveform-cache";
+import { useProjectPersistence } from "./useProjectPersistence";
 
 interface ProjectStoreContextValue {
   store: ProjectStore;
@@ -51,44 +51,34 @@ function activateWaveformSession(projectId: string, generation: number): void {
 export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   const [store, dispatch] = useReducer(projectReducer, undefined, createInitialStore);
   const [projectGeneration, setProjectGeneration] = useState(1);
-  const [savedRevision, setSavedRevision] = useState(0);
   const storeRef = useRef(store);
-  const recoveryChecked = useRef(false);
   storeRef.current = store;
 
-  const isDirty = isProjectContentDirty(store, savedRevision);
   const canUndo = store.past.length > 0;
   const canRedo = store.future.length > 0;
   const [textEntryFocused, setTextEntryFocused] = useState(false);
   const textEntryFocusedRef = useRef(false);
 
-  const saveProject = useCallback(async (): Promise<boolean> => {
-    try {
-      const result = await window.composer.projects.save(
-        storeRef.current.committed,
-      );
-      if (!result) return false;
-      setSavedRevision(storeRef.current.contentRevision);
-      return true;
-    } catch (error) {
-      console.error("Could not save Composer project:", error);
-      return false;
-    }
-  }, []);
+  const onRecoveryProject = useCallback(
+    (project: ProjectStore["committed"], generation: number) => {
+      activateWaveformSession(project.id, generation);
+      dispatch({ type: "LOAD_PROJECT", project });
+      setProjectGeneration(generation);
+    },
+    [],
+  );
 
-  const saveProjectAs = useCallback(async (): Promise<boolean> => {
-    try {
-      const result = await window.composer.projects.saveAs(
-        storeRef.current.committed,
-      );
-      if (!result) return false;
-      setSavedRevision(storeRef.current.contentRevision);
-      return true;
-    } catch (error) {
-      console.error("Could not save Composer project:", error);
-      return false;
-    }
-  }, []);
+  const {
+    isDirty,
+    setSavedRevision,
+    saveProject,
+    saveProjectAs,
+    confirmReplacement,
+  } = useProjectPersistence({
+    store,
+    storeRef,
+    onRecoveryProject,
+  });
 
   const openLoadedProject = useCallback(
     (project: ProjectStore["committed"], generation: number) => {
@@ -97,15 +87,8 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       setSavedRevision(0);
       setProjectGeneration(generation);
     },
-    [],
+    [setSavedRevision],
   );
-
-  const confirmReplacement = useCallback(async (): Promise<boolean> => {
-    if (!isProjectContentDirty(storeRef.current, savedRevision)) {
-      return true;
-    }
-    return window.composer.projects.confirmDiscard();
-  }, [savedRevision]);
 
   const openProject = useCallback(async () => {
     if (!(await confirmReplacement())) return;
@@ -128,11 +111,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       console.error("Could not create Composer project:", error);
     }
-  }, [confirmReplacement]);
-
-  useEffect(() => {
-    void window.composer.projects.setDirty(isDirty).catch(console.error);
-  }, [isDirty]);
+  }, [confirmReplacement, setSavedRevision]);
 
   useEffect(() => {
     const readTextEntryFocus = (target: EventTarget | null): boolean =>
@@ -188,31 +167,6 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       .catch(console.error);
   }, [canRedo, canUndo, textEntryFocused]);
 
-  useEffect(() => {
-    if (!isDirty) return;
-    const timeout = window.setTimeout(() => {
-      void window.composer.projects
-        .autosave(store.committed)
-        .catch(console.error);
-    }, 1500);
-    return () => window.clearTimeout(timeout);
-  }, [isDirty, store.committed]);
-
-  useEffect(() => {
-    if (recoveryChecked.current) return;
-    recoveryChecked.current = true;
-    void window.composer.projects
-      .loadRecovery()
-      .then((result) => {
-        if (!result) return;
-        activateWaveformSession(result.project.id, result.projectGeneration);
-        dispatch({ type: "LOAD_PROJECT", project: result.project });
-        setSavedRevision(-1);
-        setProjectGeneration(result.projectGeneration);
-      })
-      .catch(console.error);
-  }, []);
-
   useEffect(
     () =>
       window.composer.app.onMenuCommand((command) => {
@@ -245,16 +199,6 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
         openLoadedProject(result.project, result.projectGeneration);
       }),
     [openLoadedProject],
-  );
-
-  useEffect(
-    () =>
-      window.composer.app.onSaveBeforeClose(() => {
-        void saveProject().then((saved) =>
-          window.composer.app.respondToClose(saved),
-        );
-      }),
-    [saveProject],
   );
 
   useEffect(() => {
