@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useSetSelectionBarRange } from "@/hooks/useArrangementSession";
+import { useSectionDrag } from "@/hooks/useSectionDrag";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { getActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import {
@@ -16,9 +17,7 @@ import {
   barFromLaneClientX,
   defaultSectionInsertionColor,
   defaultSectionInsertionName,
-  moveSectionBounds,
   planSectionInsertion,
-  resizeSectionBounds,
   sectionMatchingBarRange,
   sectionRange,
   SECTION_COLOR_SWATCHES,
@@ -29,7 +28,6 @@ import { shouldHandleSectionDeleteKey } from "@/lib/editor/section-keyboard-shor
 import {
   barToPx as barToPxZoom,
   previewScaledCssPx,
-  pxToBeat,
 } from "@/lib/editor/zoom";
 import {
   createSectionId,
@@ -46,15 +44,6 @@ type SectionMenuState = {
   x: number;
   y: number;
 } | null;
-
-type DragState = {
-  sectionId: SectionId;
-  mode: "move" | SectionResizeEdge;
-  pointerId: number;
-  startClientX: number;
-  startBar: Bar;
-  startBounds: { startBar: Bar; endBar: Bar };
-};
 
 type RenameSectionEventDetail = {
   sectionId: SectionId;
@@ -180,11 +169,6 @@ export function SectionLane() {
   const { beatsPerBar } = project.timeSignature;
   const totalWidth = barToPxZoom(project.lengthBars, beatsPerBar, pixelsPerBeat);
   const laneRef = useRef<HTMLDivElement>(null);
-  const dragPreviewRef = useRef<{
-    sectionId: SectionId;
-    startBar: Bar;
-    endBar: Bar;
-  } | null>(null);
   const skipBlurCommitRef = useRef(false);
   const [editingSectionId, setEditingSectionId] = useState<SectionId | null>(null);
   const [editingName, setEditingName] = useState("");
@@ -192,12 +176,14 @@ export function SectionLane() {
     null,
   );
   const [menu, setMenu] = useState<SectionMenuState>(null);
-  const [dragState, setDragState] = useState<DragState | null>(null);
-  const [dragPreview, setDragPreview] = useState<{
-    sectionId: SectionId;
-    startBar: Bar;
-    endBar: Bar;
-  } | null>(null);
+
+  const { dragPreview, beginSectionDrag } = useSectionDrag({
+    project,
+    dispatch,
+    pixelsPerBeat,
+    beatsPerBar,
+    editingSectionId,
+  });
 
   const menuInsertionPlan = useMemo(() => {
     if (!menu) return null;
@@ -207,10 +193,6 @@ export function SectionLane() {
       menu.clickedBar,
     );
   }, [menu, project.lengthBars, project.sections]);
-
-  useEffect(() => {
-    dragPreviewRef.current = dragPreview;
-  }, [dragPreview]);
 
   useEffect(() => {
     const handleRenameRequest = (event: Event) => {
@@ -238,57 +220,6 @@ export function SectionLane() {
       window.removeEventListener("keydown", close);
     };
   }, [menu]);
-
-  useEffect(() => {
-    if (!dragState) return;
-
-    const handlePointerMove = (event: PointerEvent) => {
-      if (event.pointerId !== dragState.pointerId) return;
-      event.preventDefault();
-      const deltaBeat = pxToBeat(event.clientX - dragState.startClientX, pixelsPerBeat);
-      const deltaBar = Math.round(deltaBeat / beatsPerBar);
-      const bounds =
-        dragState.mode === "move"
-          ? moveSectionBounds(project, dragState.sectionId, deltaBar)
-          : resizeSectionBounds(
-              project,
-              dragState.sectionId,
-              dragState.mode,
-              dragState.startBar + deltaBar,
-            );
-      if (!bounds) return;
-      setDragPreview({ sectionId: dragState.sectionId, ...bounds });
-    };
-
-    const commitDrag = (event: PointerEvent) => {
-      if (event.pointerId !== dragState.pointerId) return;
-      const preview = dragPreviewRef.current;
-      setDragState(null);
-      setDragPreview(null);
-      if (!preview) return;
-      if (
-        preview.startBar === dragState.startBounds.startBar &&
-        preview.endBar === dragState.startBounds.endBar
-      ) {
-        return;
-      }
-      dispatch({
-        type: "UPDATE_SECTION",
-        sectionId: dragState.sectionId,
-        startBar: preview.startBar,
-        endBar: preview.endBar,
-      });
-    };
-
-    window.addEventListener("pointermove", handlePointerMove, { passive: false });
-    window.addEventListener("pointerup", commitDrag);
-    window.addEventListener("pointercancel", commitDrag);
-    return () => {
-      window.removeEventListener("pointermove", handlePointerMove);
-      window.removeEventListener("pointerup", commitDrag);
-      window.removeEventListener("pointercancel", commitDrag);
-    };
-  }, [beatsPerBar, dispatch, dragState, pixelsPerBeat, project]);
 
   const barFromContextEvent = useCallback(
     (clientX: number): Bar => {
@@ -404,20 +335,9 @@ export function SectionLane() {
     section: Section,
     mode: "move" | SectionResizeEdge,
   ) => {
-    if (event.button !== 0 || editingSectionId) return;
-    event.preventDefault();
-    event.currentTarget.setPointerCapture(event.pointerId);
     selectSection(section);
     setMenu(null);
-    setDragState({
-      sectionId: section.id,
-      mode,
-      pointerId: event.pointerId,
-      startClientX: event.clientX,
-      startBar: mode === "start" ? section.startBar : section.endBar,
-      startBounds: sectionRange(section),
-    });
-    setDragPreview({ sectionId: section.id, ...sectionRange(section) });
+    beginSectionDrag(event, section, mode);
   };
 
   const handleSectionKeyDown = (

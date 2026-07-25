@@ -6,6 +6,8 @@ export type WindowPointerSessionOptions = {
   pointerId: number;
   startClient: PointerClient;
   captureTarget: HTMLElement;
+  /** When false, window listeners still run but pointer capture is skipped. */
+  capturePointer?: boolean;
   onMove?: (client: PointerClient, ctx: { didExceedThreshold: boolean }) => void;
   /** Called inside rAF after threshold exceeded (when coalesceMoves true). */
   onMoveCoalesced?: (client: PointerClient) => void;
@@ -30,6 +32,7 @@ export function createWindowPointerSession(
     pointerId,
     startClient,
     captureTarget,
+    capturePointer = true,
     onMove,
     onMoveCoalesced,
     onUp,
@@ -131,7 +134,9 @@ export function createWindowPointerSession(
     onCancel?.();
   };
 
-  captureTarget.setPointerCapture(pointerId);
+  if (capturePointer) {
+    captureTarget.setPointerCapture(pointerId);
+  }
   window.addEventListener("pointermove", handleMove, moveListenerOptions);
   window.addEventListener("pointerup", handleUp);
   window.addEventListener("pointercancel", handleCancel);
