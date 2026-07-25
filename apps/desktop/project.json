@@ -38,6 +38,12 @@
         "command": "eslint --config apps/desktop/eslint.config.mjs apps/desktop/src apps/desktop/*.ts --max-warnings=0"
       }
     },
+    "doctor": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "react-doctor --project apps/desktop"
+      }
+    },
     "test": {
       "executor": "nx:run-commands",
       "options": {

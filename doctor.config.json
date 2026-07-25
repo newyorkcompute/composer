@@ -1,0 +1,14 @@
+{
+  "$schema": "https://react.doctor/schema/config.json",
+  "projects": ["apps/desktop"],
+  "ignore": {
+    "files": [
+      "apps/desktop/src/main/**",
+      "apps/desktop/src/shared/**",
+      "**/*.test.ts",
+      "**/*.test.tsx",
+      "**/vitest.config.ts",
+      "**/forge.config.*"
+    ]
+  }
+}
