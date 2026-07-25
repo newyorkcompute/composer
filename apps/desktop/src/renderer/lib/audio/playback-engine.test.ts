@@ -1,5 +1,105 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const transport = vi.hoisted(() => ({
+  bpm: { value: 120 },
+  seconds: 0,
+  position: 0,
+  stop: vi.fn(),
+  cancel: vi.fn(),
+  start: vi.fn(),
+  schedule: vi.fn(() => 1),
+  clear: vi.fn(),
+}));
+
+vi.mock("tone", () => {
+  class MockVolume {
+    volume = { value: 0 };
+    constructor(_db?: number) {}
+    connect() {
+      return this;
+    }
+    toDestination() {
+      return this;
+    }
+    dispose() {}
+  }
+
+  class MockPanner {
+    pan = { value: 0 };
+    constructor(_pan?: number) {}
+    connect() {
+      return this;
+    }
+    dispose() {}
+  }
+
+  return {
+    Volume: MockVolume,
+    Panner: MockPanner,
+    Gain: class MockGain {
+      gain = {
+        cancelScheduledValues: vi.fn(),
+        setValueAtTime: vi.fn(),
+        linearRampToValueAtTime: vi.fn(),
+      };
+      connect() {
+        return this;
+      }
+      disconnect() {}
+      dispose() {}
+    },
+    PolySynth: class MockPolySynth {
+      constructor() {}
+      connect() {
+        return this;
+      }
+      triggerAttackRelease() {}
+      releaseAll() {}
+      dispose() {}
+    },
+    MembraneSynth: class MockMembraneSynth {
+      constructor() {}
+      connect() {
+        return this;
+      }
+      triggerAttackRelease() {}
+      triggerRelease() {}
+      dispose() {}
+    },
+    NoiseSynth: class MockNoiseSynth {
+      constructor() {}
+      connect() {
+        return this;
+      }
+      triggerAttackRelease() {}
+      triggerRelease() {}
+      dispose() {}
+    },
+    Analyser: class MockAnalyser {
+      constructor() {}
+      connect() {
+        return this;
+      }
+      getValue() {
+        return new Float32Array(256);
+      }
+      dispose() {}
+    },
+    Synth: class MockSynth {},
+    Frequency: vi.fn((value: number | string) => ({
+      toFrequency: () => (typeof value === "number" ? value : 440),
+      toNote: () => "C4",
+    })),
+    getTransport: () => transport,
+    gainToDb: (gain: number) => gain,
+    now: () => 0,
+  };
+});
+
+import { cloneProject } from "@/lib/project";
+import { DEMO_PROJECT } from "@/lib/project/demo";
 import { PlaybackRequestState } from "./playback-request-state";
+import { PlaybackResourceCache } from "./playback-resources";
 import { playbackEngine } from "./playback-engine";
 
 describe("playbackEngine queries", () => {
@@ -48,5 +148,51 @@ describe("PlaybackRequestState cancellation", () => {
     requests.cancel();
 
     expect(requests.isCurrent(wrapGeneration)).toBe(false);
+  });
+});
+
+describe("playbackEngine applyMix", () => {
+  let beginSession: ReturnType<typeof vi.spyOn>;
+  let pruneToActiveClips: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    beginSession = vi.spyOn(PlaybackResourceCache.prototype, "beginSession");
+    pruneToActiveClips = vi.spyOn(PlaybackResourceCache.prototype, "pruneToActiveClips");
+    playbackEngine.loadProject(cloneProject(DEMO_PROJECT));
+    beginSession.mockClear();
+    pruneToActiveClips.mockClear();
+  });
+
+  it("updates volume and pan without starting a resource session", () => {
+    const next = cloneProject(DEMO_PROJECT);
+    next.tracks[0].volume = 0.25;
+    next.tracks[0].pan = 0.5;
+    next.masterVolume = 0.75;
+
+    playbackEngine.applyMix(next);
+
+    expect(beginSession).not.toHaveBeenCalled();
+    expect(pruneToActiveClips).not.toHaveBeenCalled();
+  });
+
+  it("updates mute and solo without pruning clips", () => {
+    const next = cloneProject(DEMO_PROJECT);
+    next.tracks[0].mute = true;
+    next.tracks[1].solo = true;
+
+    playbackEngine.applyMix(next);
+
+    expect(beginSession).not.toHaveBeenCalled();
+    expect(pruneToActiveClips).not.toHaveBeenCalled();
+  });
+
+  it("still begins a resource session on full loadProject", () => {
+    const next = cloneProject(DEMO_PROJECT);
+    next.tempo = 140;
+
+    playbackEngine.loadProject(next);
+
+    expect(beginSession).toHaveBeenCalledTimes(1);
+    expect(pruneToActiveClips).toHaveBeenCalledTimes(1);
   });
 });

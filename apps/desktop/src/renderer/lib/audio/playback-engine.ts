@@ -302,11 +302,37 @@ class PlaybackEngine {
     }
   }
 
+  private applyMixLevels(
+    project: Project,
+    audibility: Map<string, boolean>,
+  ): void {
+    this.getMasterChannel().volume.value = Tone.gainToDb(project.masterVolume);
+    for (const track of project.tracks) {
+      const channel = this.getChannel(track);
+      channel.panner.pan.value = track.pan;
+      channel.volume.volume.value = audibility.get(track.id)
+        ? Tone.gainToDb(track.volume)
+        : -Infinity;
+    }
+  }
+
+  applyMix(project: Project): void {
+    const previousAudibility = trackAudibilityById(this.project);
+    this.project = project;
+    const nextAudibility = trackAudibilityById(project);
+    const audibilityChanged = trackAudibilityChanged(previousAudibility, nextAudibility);
+
+    this.applyMixLevels(project, nextAudibility);
+
+    if (audibilityChanged && this.state === "playing") {
+      void this.rescheduleFromCurrentBeat();
+    }
+  }
+
   loadProject(project: Project): void {
     const previousAudibility = trackAudibilityById(this.project);
     this.project = project;
     Tone.getTransport().bpm.value = project.tempo;
-    this.getMasterChannel().volume.value = Tone.gainToDb(project.masterVolume);
     this.endBeat = barsToBeats(project.lengthBars, project.timeSignature);
     const cycleChanged = this.applyNormalizedCycleConfig(this.cycleEnabled, this.cycleRange);
     const nextAudibility = trackAudibilityById(project);
@@ -332,13 +358,9 @@ class PlaybackEngine {
         }
         this.trackInstrumentIds.set(track.id, instrumentId);
       }
-
-      const channel = this.getChannel(track);
-      channel.panner.pan.value = track.pan;
-      channel.volume.volume.value = nextAudibility.get(track.id)
-        ? Tone.gainToDb(track.volume)
-        : -Infinity;
     }
+
+    this.applyMixLevels(project, nextAudibility);
 
     if ((cycleChanged || audibilityChanged) && this.state === "playing") {
       void this.rescheduleFromCurrentBeat();

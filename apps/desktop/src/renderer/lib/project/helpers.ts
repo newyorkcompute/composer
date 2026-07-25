@@ -383,16 +383,48 @@ export function projectPlaybackFingerprint(store: ProjectStore): string {
   });
 }
 
-/** Stable key for reloading playback; bumps on content/mix/preview, not selection. */
+function projectPlaybackPreviewKey(store: ProjectStore): string {
+  if (!store.preview) return "";
+  return JSON.stringify({
+    activeTakeId: store.preview.activeTakeId,
+    takes: store.preview.takes.map((take) => ({
+      id: take.id,
+      patches: take.patches,
+    })),
+  });
+}
+
+/** Stable key for full playback reload; bumps on content/tempo/preview, not mix or selection. */
+export function projectPlaybackContentLoadKey(store: ProjectStore): string {
+  const { committed } = store;
+  return JSON.stringify({
+    id: committed.id,
+    tempo: committed.tempo,
+    lengthBars: committed.lengthBars,
+    timeSignature: committed.timeSignature,
+    tracks: committed.tracks.map(
+      ({ volume: _volume, pan: _pan, mute: _mute, solo: _solo, ...track }) => track,
+    ),
+    preview: projectPlaybackPreviewKey(store),
+  });
+}
+
+/** Stable key for live mix updates; bumps on master/track volume, pan, mute, and solo. */
+export function projectPlaybackMixLoadKey(store: ProjectStore): string {
+  const { committed } = store;
+  return JSON.stringify({
+    masterVolume: committed.masterVolume,
+    tracks: committed.tracks.map(({ id, volume, pan, mute, solo }) => ({
+      id,
+      volume,
+      pan,
+      mute,
+      solo,
+    })),
+  });
+}
+
+/** @deprecated Prefer {@link projectPlaybackContentLoadKey} or {@link projectPlaybackMixLoadKey}. */
 export function projectPlaybackLoadKey(store: ProjectStore): string {
-  const previewKey = store.preview
-    ? JSON.stringify({
-        activeTakeId: store.preview.activeTakeId,
-        takes: store.preview.takes.map((take) => ({
-          id: take.id,
-          patches: take.patches,
-        })),
-      })
-    : "";
-  return `${store.committed.id}:${store.contentRevision}:${previewKey}`;
+  return projectPlaybackContentLoadKey(store);
 }
