@@ -7,16 +7,8 @@ import {
   type Project,
   type Track,
 } from "@/lib/project";
-import {
-  createMeterBallisticsState,
-  isMeterDisplaySilent,
-  normalizeMeterSamples,
-  meterDisplayFromState,
-  updateMeterBallistics,
-  type MeterBallisticsState,
-  type MeterWaveformValue,
-  type TrackMeterDisplay,
-} from "./meter-levels";
+import { type MeterWaveformValue, type TrackMeterDisplay } from "./meter-levels";
+import { PlaybackMeters } from "./playback-meters";
 import { meterAnimationRunner } from "./meter-animation-runner";
 import {
   getInstrument,
@@ -116,8 +108,7 @@ class PlaybackEngine {
   private endBeat = 0;
   private masterChannel: Tone.Volume | null = null;
   private trackChannels = new Map<string, PlaybackTrackChannel>();
-  private trackAnalysers = new Map<string, Tone.Analyser>();
-  private trackMeterBallistics = new Map<string, MeterBallisticsState>();
+  private meters = new PlaybackMeters();
   private trackInstrumentIds = new Map<string, InstrumentId>();
   private drumSynths = new Map<string, Tone.MembraneSynth>();
   private hatSynths = new Map<string, Tone.NoiseSynth>();
@@ -178,18 +169,9 @@ class PlaybackEngine {
     panner.connect(volume);
     volume.connect(this.getMasterChannel());
 
-    const analyser = new Tone.Analyser({
-      type: "waveform",
-      size: 256,
-      channels: 2,
-      smoothing: 0,
-    });
-    volume.connect(analyser);
-
     const channel = { panner, volume };
     this.trackChannels.set(track.id, channel);
-    this.trackAnalysers.set(track.id, analyser);
-    this.trackMeterBallistics.set(track.id, createMeterBallisticsState());
+    this.meters.attachToTrackVolume(track.id, volume);
     return channel;
   }
 
@@ -207,9 +189,7 @@ class PlaybackEngine {
   }
 
   private disposeTrackResources(trackId: string): void {
-    this.trackAnalysers.get(trackId)?.dispose();
-    this.trackAnalysers.delete(trackId);
-    this.trackMeterBallistics.delete(trackId);
+    this.meters.disposeTrack(trackId);
 
     const channel = this.trackChannels.get(trackId);
     channel?.panner.dispose();
@@ -221,29 +201,16 @@ class PlaybackEngine {
   }
 
   readTrackWaveform(trackId: string): MeterWaveformValue {
-    const analyser = this.trackAnalysers.get(trackId);
-    if (!analyser) return null;
-    return analyser.getValue() as MeterWaveformValue;
+    return this.meters.readTrackWaveform(trackId);
   }
 
   getTrackMeterLevels(trackId: string): TrackMeterDisplay | null {
-    const state = this.trackMeterBallistics.get(trackId);
-    if (!state) return null;
-    return meterDisplayFromState(state);
+    return this.meters.getTrackMeterLevels(trackId);
   }
 
   advanceTrackMeter(trackId: string, deltaMs: number): boolean {
-    const analyser = this.trackAnalysers.get(trackId);
-    const state = this.trackMeterBallistics.get(trackId);
-    if (!analyser || !state) return false;
-
-    const raw =
-      this.state === "playing" && this.isTrackAudibleById(trackId)
-        ? normalizeMeterSamples(analyser.getValue() as MeterWaveformValue)
-        : normalizeMeterSamples(null);
-    const next = updateMeterBallistics(state, raw, deltaMs);
-    this.trackMeterBallistics.set(trackId, next);
-    return !isMeterDisplaySilent(meterDisplayFromState(next));
+    const sampleAudio = this.state === "playing" && this.isTrackAudibleById(trackId);
+    return this.meters.advanceTrackMeter(trackId, deltaMs, sampleAudio);
   }
 
   isTrackAudibleById(trackId: string): boolean {
