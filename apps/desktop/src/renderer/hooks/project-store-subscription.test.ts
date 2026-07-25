@@ -1,0 +1,132 @@
+import { describe, expect, it } from "vitest";
+import { createInitialStore, projectReducer } from "@/lib/project";
+import {
+  ProjectStoreSubscriptions,
+  contentSnapshotChanged,
+  overlayStoreSelection,
+  selectionSnapshotChanged,
+} from "./project-store-subscription";
+
+describe("project store subscriptions", () => {
+  it("detects selection-only changes without content revision bumps", () => {
+    const initial = createInitialStore();
+    const next = projectReducer(initial, {
+      type: "SET_SELECTION",
+      selection: {
+        ...initial.committed.selection,
+        trackIds: ["trk-drums"],
+      },
+    });
+
+    expect(contentSnapshotChanged(initial, next)).toBe(false);
+    expect(selectionSnapshotChanged(initial, next)).toBe(true);
+    expect(next.contentRevision).toBe(initial.contentRevision);
+  });
+
+  it("notifies only selection listeners for SET_SELECTION", () => {
+    const store = createInitialStore();
+    const subscriptions = new ProjectStoreSubscriptions(store, false, false);
+    let contentNotifications = 0;
+    let selectionNotifications = 0;
+
+    subscriptions.subscribeContent(() => {
+      contentNotifications += 1;
+    });
+    subscriptions.subscribeSelection(() => {
+      selectionNotifications += 1;
+    });
+
+    const next = projectReducer(store, {
+      type: "SET_SELECTION",
+      selection: {
+        ...store.committed.selection,
+        clipIds: ["clip-drums-drop1"],
+      },
+    });
+    subscriptions.update(store, next, false, false);
+
+    expect(contentNotifications).toBe(0);
+    expect(selectionNotifications).toBe(1);
+    expect(subscriptions.getContentSnapshot().version).toBe(0);
+    expect(subscriptions.getSelectionSnapshot().version).toBe(1);
+  });
+
+  it("notifies content listeners for content edits without selection changes", () => {
+    const store = createInitialStore();
+    const subscriptions = new ProjectStoreSubscriptions(store, false, false);
+    let contentNotifications = 0;
+    let selectionNotifications = 0;
+
+    subscriptions.subscribeContent(() => {
+      contentNotifications += 1;
+    });
+    subscriptions.subscribeSelection(() => {
+      selectionNotifications += 1;
+    });
+
+    const next = projectReducer(store, {
+      type: "SET_TRACK_MUTE",
+      trackId: "trk-drums",
+      mute: true,
+    });
+    subscriptions.update(store, next, true, false);
+
+    expect(contentNotifications).toBe(1);
+    expect(selectionNotifications).toBe(0);
+    expect(subscriptions.getContentSnapshot().version).toBe(1);
+    expect(subscriptions.getSelectionSnapshot().version).toBe(0);
+  });
+
+  it("overlays latest selection onto a stale content snapshot store", () => {
+    const initial = createInitialStore();
+    const next = projectReducer(initial, {
+      type: "SET_SELECTION",
+      selection: {
+        ...initial.committed.selection,
+        trackIds: ["trk-drums"],
+      },
+    });
+    const subscriptions = new ProjectStoreSubscriptions(initial, false, false);
+    subscriptions.update(initial, next, false, false);
+
+    const content = subscriptions.getContentSnapshot();
+    const selection = subscriptions.getSelectionSnapshot();
+
+    expect(content.store.committed.selection).not.toBe(selection.selection);
+    expect(content.store.committed.selection.trackIds).not.toEqual(
+      selection.selection.trackIds,
+    );
+
+    const overlaid = overlayStoreSelection(content.store, selection.selection);
+    expect(overlaid.committed.selection).toBe(selection.selection);
+    expect(overlaid.committed.selection.trackIds).toEqual(["trk-drums"]);
+  });
+
+  it("returns the same store reference when selection already matches", () => {
+    const store = createInitialStore();
+    expect(overlayStoreSelection(store, store.committed.selection)).toBe(store);
+  });
+
+  it("notifies both listeners when content edits also change selection", () => {
+    const store = createInitialStore();
+    const subscriptions = new ProjectStoreSubscriptions(store, false, false);
+    let contentNotifications = 0;
+    let selectionNotifications = 0;
+
+    subscriptions.subscribeContent(() => {
+      contentNotifications += 1;
+    });
+    subscriptions.subscribeSelection(() => {
+      selectionNotifications += 1;
+    });
+
+    const next = projectReducer(store, {
+      type: "REMOVE_TRACKS",
+      trackIds: [store.committed.tracks[0]?.id ?? "missing"],
+    });
+    subscriptions.update(store, next, false, false);
+
+    expect(contentNotifications).toBe(1);
+    expect(selectionNotifications).toBe(1);
+  });
+});

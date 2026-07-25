@@ -11,10 +11,10 @@ import {
   projectPlaybackLoadKey,
 } from "@/lib/project";
 import { useArrangementSession } from "./useArrangementSession";
-import { useProjectStore } from "./useProjectStore";
+import { useProjectContent } from "./useProjectStore";
 
 export function usePlayback() {
-  const { project, store } = useProjectStore();
+  const { project, store } = useProjectContent();
   const { cycleEnabled, cycleRange } = useArrangementSession();
   const [state, setState] = useState<PlaybackState>("stopped");
 

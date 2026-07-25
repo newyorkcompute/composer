@@ -8,7 +8,7 @@ import { PianoRollNote } from "./piano-roll/PianoRollNote";
 import { PianoRollPlayhead } from "./piano-roll/PianoRollPlayhead";
 import { PianoRollRuler } from "./piano-roll/PianoRollRuler";
 import { PIANO_GESTURE_HELP, snapModeLabel } from "./piano-roll/piano-roll-ui";
-import { useProjectStore } from "@/hooks/useProjectStore";
+import { useProjectStoreWithSelection } from "@/hooks/useProjectStore";
 import { usePianoRollZoom } from "@/hooks/usePianoRollZoom";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { usePianoRollClipContext } from "@/hooks/usePianoRollClipContext";
@@ -42,7 +42,7 @@ export function PianoRoll({
   onPanelHeightChange,
   panelHeightBounds,
 }: PianoRollProps) {
-  const { project, store, dispatch } = useProjectStore();
+  const { project, store, dispatch } = useProjectStoreWithSelection();
   const {
     pixelsPerBeat,
     rowHeight,

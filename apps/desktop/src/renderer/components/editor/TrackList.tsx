@@ -3,7 +3,7 @@
 import { useCallback, useRef } from "react";
 import { useArrangementScrollViewport } from "@/hooks/useArrangementScrollViewport";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
-import { useProjectStore } from "@/hooks/useProjectStore";
+import { useProjectStoreWithSelection } from "@/hooks/useProjectStore";
 import { isTrackAudible } from "@/lib/audio/track-audible";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import {
@@ -18,7 +18,7 @@ export function TrackList({
 }: {
   onOpenTrack?: () => void;
 } = {}) {
-  const { project, dispatch } = useProjectStore();
+  const { project, dispatch } = useProjectStoreWithSelection();
   const { trackRowHeight } = useArrangementZoom();
   const listRef = useRef<HTMLDivElement>(null);
   const selectionBarRangeRef = useRef(project.selection.barRange);

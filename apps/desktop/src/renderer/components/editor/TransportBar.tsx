@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useProjectExport } from "@/hooks/useProjectExport";
-import { useProjectStore } from "@/hooks/useProjectStore";
+import { useProjectContent } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
 import { transportBeatDigits } from "@/lib/editor/transport-readout";
 import { playbackEngine } from "@/lib/audio/playback-engine";
@@ -124,7 +124,7 @@ function TransportBeatReadout({
 }
 
 export function TransportBar({ composerOpen, onComposerToggle }: TransportBarProps) {
-  const { project, dispatch, canUndo, canRedo } = useProjectStore();
+  const { project, dispatch, canUndo, canRedo } = useProjectContent();
   const { isPlaying, play, stop } = usePlayback();
   const { cycleEnabled, toggleCycle } = useArrangementSession();
   const {
