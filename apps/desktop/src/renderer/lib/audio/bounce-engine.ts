@@ -43,6 +43,8 @@ export type BounceOptions = {
   numberOfChannels?: number;
   /** Override asset decode for tests. */
   loadAudioBuffer?: (assetPath: string) => Promise<AudioBuffer | null>;
+  /** Override stem bounce concurrency for tests. */
+  stemConcurrency?: number;
 };
 
 export type BounceResult = {
@@ -388,31 +390,148 @@ function stemMissingAssetsForSchedule(
   return schedule.requiredAssetPaths.filter((assetPath) => !buffers.has(assetPath));
 }
 
-function reportStemProgress(
-  onProgress: BounceOptions["onProgress"],
-  trackIndex: number,
-  trackCount: number,
-  trackId: string,
-  trackName: string,
-  phase: BouncePhase,
-  phaseProgress: number,
-  missingAssets: readonly string[],
-): void {
-  const stemSlice = 0.75 / trackCount;
-  const stemBase = 0.25 + (trackIndex - 1) * stemSlice;
-  let withinStem = 0;
-  if (phase === "rendering") withinStem = phaseProgress * 0.65 * stemSlice;
-  else if (phase === "encoding") withinStem = (0.65 + phaseProgress * 0.35) * stemSlice;
+const DEFAULT_STEM_CONCURRENCY_CAP = 4;
 
-  onProgress?.({
-    phase,
-    progress: Math.min(1, stemBase + withinStem),
-    missingAssets,
-    trackIndex,
-    trackCount,
-    trackId,
-    trackName,
+/** Bounded parallelism for multi-track stem bounce. */
+export function getStemBounceConcurrency(override?: number): number {
+  if (override !== undefined) return Math.max(1, override);
+  if (typeof navigator !== "undefined" && navigator.hardwareConcurrency) {
+    return Math.min(DEFAULT_STEM_CONCURRENCY_CAP, navigator.hardwareConcurrency);
+  }
+  return DEFAULT_STEM_CONCURRENCY_CAP;
+}
+
+function stemPhaseProgress(phase: BouncePhase, phaseProgress: number): number {
+  if (phase === "rendering") return phaseProgress * 0.65;
+  if (phase === "encoding") return 0.65 + phaseProgress * 0.35;
+  return 0;
+}
+
+function createParallelStemProgressReporter(
+  onProgress: BounceOptions["onProgress"],
+  tracks: readonly { trackId: string; trackIndex: number; trackName: string }[],
+  trackCount: number,
+  missingAssets: readonly string[],
+): (trackId: string, phase: BouncePhase, phaseProgress: number) => void {
+  const stemSlice = 0.75 / trackCount;
+  const progressByTrack = new Map<string, number>();
+  const trackMeta = new Map(tracks.map((track) => [track.trackId, track]));
+  let maxReported = 0.25;
+
+  return (trackId, phase, phaseProgress) => {
+    progressByTrack.set(trackId, stemPhaseProgress(phase, phaseProgress));
+
+    let totalWithin = 0;
+    for (const withinStem of progressByTrack.values()) {
+      totalWithin += withinStem * stemSlice;
+    }
+
+    const progress = Math.max(maxReported, Math.min(1, 0.25 + totalWithin));
+    maxReported = progress;
+
+    const meta = trackMeta.get(trackId);
+    onProgress?.({
+      phase,
+      progress,
+      missingAssets,
+      trackIndex: meta?.trackIndex,
+      trackCount,
+      trackId,
+      trackName: meta?.trackName,
+    });
+  };
+}
+
+async function mapWithBoundedConcurrency<T, R>(
+  items: readonly T[],
+  concurrency: number,
+  worker: (item: T, index: number) => Promise<R>,
+  signal?: AbortSignal,
+): Promise<R[]> {
+  if (items.length === 0) return [];
+  throwIfAborted(signal);
+
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+  let activeCount = 0;
+
+  return new Promise((resolve, reject) => {
+    const maybeFinish = () => {
+      if (nextIndex >= items.length && activeCount === 0) {
+        resolve(results);
+      }
+    };
+
+    const startNext = () => {
+      while (activeCount < concurrency && nextIndex < items.length) {
+        throwIfAborted(signal);
+        const index = nextIndex;
+        nextIndex += 1;
+        activeCount += 1;
+
+        Promise.resolve(worker(items[index]!, index))
+          .then((result) => {
+            results[index] = result;
+            activeCount -= 1;
+            startNext();
+            maybeFinish();
+          })
+          .catch(reject);
+      }
+    };
+
+    startNext();
   });
+}
+
+type RenderStemParams = {
+  track: Project["tracks"][number];
+  schedule: BounceSchedule;
+  fileName: string;
+  buffers: ReadonlyMap<string, AudioBuffer>;
+  missingAssets: readonly string[];
+  options: BounceOptions;
+  onStemProgress: (trackId: string, phase: BouncePhase, phaseProgress: number) => void;
+};
+
+async function renderStemToWav({
+  track,
+  schedule,
+  fileName,
+  buffers,
+  missingAssets,
+  options,
+  onStemProgress,
+}: RenderStemParams): Promise<StemBounceResult> {
+  const stemMissingAssets = stemMissingAssetsForSchedule(
+    schedule,
+    buffers as Map<string, AudioBuffer>,
+  );
+
+  throwIfAborted(options.signal);
+  onStemProgress(track.id, "rendering", 0);
+
+  const audioBuffer = await renderSchedule(schedule, buffers as Map<string, AudioBuffer>, missingAssets, {
+    ...options,
+    onProgress: undefined,
+  });
+
+  throwIfAborted(options.signal);
+  onStemProgress(track.id, "rendering", 1);
+  onStemProgress(track.id, "encoding", 0);
+
+  const wav = encodeAudioBufferToWav(audioBuffer);
+
+  throwIfAborted(options.signal);
+  onStemProgress(track.id, "encoding", 1);
+
+  return {
+    trackId: track.id,
+    fileName,
+    wav,
+    durationSeconds: schedule.durationSeconds,
+    missingAssets: stemMissingAssets,
+  };
 }
 
 /**
@@ -464,74 +583,34 @@ export async function bounceProjectStemsToWav(
   );
 
   const trackCount = tracksWithContent.length;
-  const results: StemBounceResult[] = [];
+  const trackMeta = tracksWithContent.map((track, index) => ({
+    trackId: track.id,
+    trackIndex: index + 1,
+    trackName: track.name,
+  }));
+  const reportStemProgress = createParallelStemProgressReporter(
+    options.onProgress,
+    trackMeta,
+    trackCount,
+    missingAssets,
+  );
+  const concurrency = getStemBounceConcurrency(options.stemConcurrency);
 
-  for (let index = 0; index < tracksWithContent.length; index++) {
-    throwIfAborted(options.signal);
-    const track = tracksWithContent[index]!;
-    const schedule = schedules.get(track.id)!;
-    const trackIndex = index + 1;
-    const stemMissingAssets = stemMissingAssetsForSchedule(schedule, buffers);
-
-    reportStemProgress(
-      options.onProgress,
-      trackIndex,
-      trackCount,
-      track.id,
-      track.name,
-      "rendering",
-      0,
-      missingAssets,
-    );
-
-    const audioBuffer = await renderSchedule(schedule, buffers, missingAssets, {
-      ...options,
-      onProgress: undefined,
-    });
-
-    throwIfAborted(options.signal);
-    reportStemProgress(
-      options.onProgress,
-      trackIndex,
-      trackCount,
-      track.id,
-      track.name,
-      "rendering",
-      1,
-      missingAssets,
-    );
-    reportStemProgress(
-      options.onProgress,
-      trackIndex,
-      trackCount,
-      track.id,
-      track.name,
-      "encoding",
-      0,
-      missingAssets,
-    );
-
-    const wav = encodeAudioBufferToWav(audioBuffer);
-    throwIfAborted(options.signal);
-    reportStemProgress(
-      options.onProgress,
-      trackIndex,
-      trackCount,
-      track.id,
-      track.name,
-      "encoding",
-      1,
-      missingAssets,
-    );
-
-    results.push({
-      trackId: track.id,
-      fileName: fileNames.get(track.id)!,
-      wav,
-      durationSeconds: schedule.durationSeconds,
-      missingAssets: stemMissingAssets,
-    });
-  }
-
-  return results;
+  return mapWithBoundedConcurrency(
+    tracksWithContent,
+    concurrency,
+    async (track) => {
+      const schedule = schedules.get(track.id)!;
+      return renderStemToWav({
+        track,
+        schedule,
+        fileName: fileNames.get(track.id)!,
+        buffers,
+        missingAssets,
+        options,
+        onStemProgress: reportStemProgress,
+      });
+    },
+    options.signal,
+  );
 }

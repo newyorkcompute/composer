@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project";
 import type { Project } from "@/lib/project";
-import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, sanitizeStemFilePart } from "./bounce-engine";
+import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, getStemBounceConcurrency, sanitizeStemFilePart } from "./bounce-engine";
 
 const { Offline, pannerPans, volumeDbs } = vi.hoisted(() => ({
   Offline: vi.fn(),
@@ -367,5 +367,250 @@ describe("bounceProjectStemsToWav", () => {
 
     expect(stems).toEqual([]);
     expect(Offline).not.toHaveBeenCalled();
+  });
+
+  it("renders stems with bounded parallelism and preserves output order", async () => {
+    const buffer = fakeAudioBuffer();
+    let activeRenders = 0;
+    let maxActiveRenders = 0;
+
+    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+      activeRenders += 1;
+      maxActiveRenders = Math.max(maxActiveRenders, activeRenders);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      callback({
+        transport: {
+          schedule: () => 1,
+          start: () => undefined,
+        },
+      });
+      activeRenders -= 1;
+      return { get: () => buffer };
+    });
+
+    const project: Project = {
+      ...shortProject(),
+      name: "Parallel",
+      tracks: [
+        ...shortProject().tracks,
+        {
+          id: "trk-drums",
+          name: "Drums",
+          kind: "midi",
+          instrumentId: "drum-kit",
+          mute: false,
+          solo: false,
+          volume: 1,
+          pan: 0,
+          locked: false,
+          clips: [
+            {
+              id: "clip-drums",
+              trackId: "trk-drums",
+              name: "Drums",
+              startBeat: 0,
+              durationBeats: 4,
+              locked: false,
+              notes: [
+                {
+                  id: "n2",
+                  pitch: 36,
+                  startBeat: 0,
+                  durationBeats: 0.25,
+                  velocity: 100,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const stems = await bounceProjectStemsToWav(project, {
+      stemConcurrency: 2,
+      loadAudioBuffer: async () => null,
+    });
+
+    expect(stems).toHaveLength(3);
+    expect(stems.map((stem) => stem.fileName)).toEqual([
+      "Parallel-Bass.wav",
+      "Parallel-Vocals.wav",
+      "Parallel-Drums.wav",
+    ]);
+    expect(Offline).toHaveBeenCalledTimes(3);
+    expect(maxActiveRenders).toBe(2);
+  });
+
+  it("matches sequential stem output when rendered in parallel", async () => {
+    const buffer = fakeAudioBuffer();
+    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+      callback({
+        transport: {
+          schedule: () => 1,
+          start: () => undefined,
+        },
+      });
+      return { get: () => buffer };
+    });
+
+    const project: Project = {
+      ...shortProject(),
+      name: "Match",
+      tracks: [
+        ...shortProject().tracks,
+        {
+          id: "trk-drums",
+          name: "Drums",
+          kind: "midi",
+          instrumentId: "drum-kit",
+          mute: false,
+          solo: false,
+          volume: 1,
+          pan: 0,
+          locked: false,
+          clips: [
+            {
+              id: "clip-drums",
+              trackId: "trk-drums",
+              name: "Drums",
+              startBeat: 0,
+              durationBeats: 4,
+              locked: false,
+              notes: [
+                {
+                  id: "n2",
+                  pitch: 36,
+                  startBeat: 0,
+                  durationBeats: 0.25,
+                  velocity: 100,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+
+    const sequential = await bounceProjectStemsToWav(project, {
+      stemConcurrency: 1,
+      loadAudioBuffer: async () => null,
+    });
+    Offline.mockClear();
+
+    const parallel = await bounceProjectStemsToWav(project, {
+      stemConcurrency: 3,
+      loadAudioBuffer: async () => null,
+    });
+
+    expect(parallel.map((stem) => stem.trackId)).toEqual(sequential.map((stem) => stem.trackId));
+    expect(parallel.map((stem) => stem.fileName)).toEqual(sequential.map((stem) => stem.fileName));
+    for (let index = 0; index < sequential.length; index += 1) {
+      expect(parallel[index]?.wav).toEqual(sequential[index]?.wav);
+      expect(parallel[index]?.missingAssets).toEqual(sequential[index]?.missingAssets);
+      expect(parallel[index]?.durationSeconds).toBe(sequential[index]?.durationSeconds);
+    }
+  });
+
+  it("reports monotonic progress while stems render in parallel", async () => {
+    const buffer = fakeAudioBuffer();
+    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      callback({
+        transport: {
+          schedule: () => 1,
+          start: () => undefined,
+        },
+      });
+      return { get: () => buffer };
+    });
+
+    const progressValues: number[] = [];
+    await bounceProjectStemsToWav(shortProject(), {
+      stemConcurrency: 2,
+      loadAudioBuffer: async () => null,
+      onProgress: (progress) => {
+        progressValues.push(progress.progress);
+      },
+    });
+
+    for (let index = 1; index < progressValues.length; index += 1) {
+      expect(progressValues[index]).toBeGreaterThanOrEqual(progressValues[index - 1]!);
+    }
+    expect(progressValues.at(-1)).toBe(1);
+  });
+
+  it("aborts in-flight parallel stem renders", async () => {
+    const controller = new AbortController();
+    const buffer = fakeAudioBuffer();
+    let activeRenders = 0;
+
+    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+      activeRenders += 1;
+      if (activeRenders >= 2) controller.abort();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      callback({
+        transport: {
+          schedule: () => 1,
+          start: () => undefined,
+        },
+      });
+      activeRenders -= 1;
+      return { get: () => buffer };
+    });
+
+    await expect(
+      bounceProjectStemsToWav(
+        {
+          ...shortProject(),
+          tracks: [
+            ...shortProject().tracks,
+            {
+              id: "trk-drums",
+              name: "Drums",
+              kind: "midi",
+              instrumentId: "drum-kit",
+              mute: false,
+              solo: false,
+              volume: 1,
+              pan: 0,
+              locked: false,
+              clips: [
+                {
+                  id: "clip-drums",
+                  trackId: "trk-drums",
+                  name: "Drums",
+                  startBeat: 0,
+                  durationBeats: 4,
+                  locked: false,
+                  notes: [
+                    {
+                      id: "n2",
+                      pitch: 36,
+                      startBeat: 0,
+                      durationBeats: 0.25,
+                      velocity: 100,
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          signal: controller.signal,
+          stemConcurrency: 3,
+          loadAudioBuffer: async () => null,
+        },
+      ),
+    ).rejects.toBeInstanceOf(BounceCancelledError);
+  });
+});
+
+describe("getStemBounceConcurrency", () => {
+  it("caps concurrency at four by default", () => {
+    expect(getStemBounceConcurrency(8)).toBe(8);
+    expect(getStemBounceConcurrency(1)).toBe(1);
+    expect(getStemBounceConcurrency()).toBeLessThanOrEqual(4);
+    expect(getStemBounceConcurrency()).toBeGreaterThanOrEqual(1);
   });
 });
