@@ -156,7 +156,8 @@ export function useTimelineRulerDrag({
 
   const clearCycleDrag = useCallback(() => {
     cycleCoalescerRef.current.cancel();
-    cycleDidMoveRef.current = false;
+    // Keep cycleDidMoveRef until handleCycleBodyClick can suppress the
+    // synthesized click after a body drag (clearing here would toggle cycle).
     cycleDragRef.current = null;
     cyclePreviewRef.current = null;
     setCycleDrag(null);
@@ -230,6 +231,7 @@ export function useTimelineRulerDrag({
           setCycleRangeRef.current(snapped);
         },
         onCancel: () => {
+          cycleDidMoveRef.current = false;
           clearCycleDrag();
         },
       });

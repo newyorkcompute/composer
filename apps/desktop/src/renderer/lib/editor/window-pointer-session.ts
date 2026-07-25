@@ -106,6 +106,10 @@ export function createWindowPointerSession(
   const handleMove = (event: PointerEvent) => {
     if (disposed || event.pointerId !== pointerId) return;
 
+    if (moveListenerOptions?.passive === false) {
+      event.preventDefault();
+    }
+
     const client = { clientX: event.clientX, clientY: event.clientY };
     updateThreshold(client);
     onMove?.(client, { didExceedThreshold: thresholdExceeded });
