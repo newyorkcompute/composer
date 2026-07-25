@@ -8,7 +8,6 @@ import {
   useMemo,
   useState,
 } from "react";
-import { ChevronDown, Plus, Upload, FileAudio } from "lucide-react";
 import { TransportBar } from "./TransportBar";
 import { SectionAddButton, SectionLane } from "./SectionLane";
 import { TimelineRuler } from "./TimelineRuler";
@@ -19,14 +18,7 @@ import { AudioEditor } from "./AudioEditor";
 import { ChatPanel } from "./ChatPanel";
 import { AppSettingsDialog } from "./AppSettingsDialog";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
-import { ZoomControls } from "./ZoomControls";
-import { ArrangementEditControls } from "./ArrangementEditControls";
-import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { EditorToolbarSecondary } from "./EditorToolbarSecondary";
 import {
   ArrangementZoomProvider,
   useArrangementZoom,
@@ -147,7 +139,6 @@ function EditorAppInner() {
     setTrackRowHeight,
   } = useArrangementZoom();
   const [importError, setImportError] = useState<string | null>(null);
-  const [addTrackMenuOpen, setAddTrackMenuOpen] = useState(false);
   const [isFileDragOver, setIsFileDragOver] = useState(false);
   const importGuardRef = useRef(createImportGuard());
   const projectGenerationRef = useRef(projectGeneration);
@@ -1089,97 +1080,14 @@ function EditorAppInner() {
           className="editor-arrangement-pane"
           onPointerDownCapture={handleArrangementPanePointerDownCapture}
         >
-          <div className="editor-toolbar-secondary">
-            <div className="editor-toolbar-group editor-toolbar-group-tracks" aria-label="Track creation">
-              <Popover open={addTrackMenuOpen} onOpenChange={setAddTrackMenuOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    aria-label="Add track or import"
-                  >
-                    <Plus size={14} />
-                    Add
-                    <ChevronDown size={14} className="opacity-60" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent align="start" className="w-56 p-1">
-                  <div className="flex flex-col gap-0.5">
-                    <p className="editor-track-menu-heading" data-track-kind="midi">
-                      MIDI
-                    </p>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-auto justify-start gap-2 py-2"
-                      onClick={() => {
-                        setAddTrackMenuOpen(false);
-                        handleAddMidiTrack();
-                      }}
-                    >
-                      <Plus size={14} />
-                      <span>New MIDI track</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-auto justify-start gap-2 py-2"
-                      onClick={() => {
-                        setAddTrackMenuOpen(false);
-                        void handleMidiImport();
-                      }}
-                    >
-                      <Upload size={14} />
-                      <span>Import MIDI…</span>
-                    </Button>
-                    <p className="editor-track-menu-heading" data-track-kind="audio">
-                      Audio
-                    </p>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-auto justify-start gap-2 py-2"
-                      onClick={() => {
-                        setAddTrackMenuOpen(false);
-                        handleAddAudioTrack();
-                      }}
-                    >
-                      <Plus size={14} />
-                      <span>New audio track</span>
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-auto justify-start gap-2 py-2"
-                      onClick={() => {
-                        setAddTrackMenuOpen(false);
-                        void handleAudioImport();
-                      }}
-                    >
-                      <FileAudio size={14} />
-                      <span>Import audio…</span>
-                    </Button>
-                  </div>
-                </PopoverContent>
-              </Popover>
-              {importError && (
-                <span className="editor-toolbar-status is-error" role="alert">
-                  {importError}
-                </span>
-              )}
-            </div>
-            <div className="editor-toolbar-group editor-toolbar-group-edit" aria-label="Edit controls">
-              <ArrangementEditControls commands={clipCommands} />
-            </div>
-            <div className="editor-toolbar-group editor-toolbar-group-zoom" aria-label="Zoom controls">
-              <ZoomControls />
-            </div>
-          </div>
+          <EditorToolbarSecondary
+            importError={importError}
+            clipCommands={clipCommands}
+            onAddMidiTrack={handleAddMidiTrack}
+            onAddAudioTrack={handleAddAudioTrack}
+            onImportMidi={handleMidiImport}
+            onImportAudio={handleAudioImport}
+          />
 
           <div className="editor-arrangement-content">
             <div className="editor-timeline-header">
