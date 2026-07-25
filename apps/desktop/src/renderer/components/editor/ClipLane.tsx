@@ -176,7 +176,9 @@ export function ClipLane({
                   <ClipBlock
                     key={clip.id}
                     clip={displayClip}
-                    track={track}
+                    trackId={track.id}
+                    trackKind={track.kind}
+                    trackName={track.name}
                     isSelected={isSelected}
                     isDragging={movePreviewByClipId?.has(clip.id) ?? false}
                     isPreview={isPreview}
