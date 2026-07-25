@@ -44,6 +44,7 @@ export class MeterAnimationRunner {
   private rafId: number | null = null;
   private lastTimestamp: number | null = null;
   private silentFrameCount = 0;
+  private delegated = false;
 
   constructor(options: MeterAnimationRunnerOptions = {}) {
     this.idleFrames = options.idleFrames ?? DEFAULT_IDLE_FRAMES;
@@ -68,14 +69,32 @@ export class MeterAnimationRunner {
     return this.rafId !== null;
   }
 
+  isDelegated(): boolean {
+    return this.delegated;
+  }
+
+  setDelegated(delegated: boolean): void {
+    if (this.delegated === delegated) return;
+    this.delegated = delegated;
+    if (delegated) {
+      this.stopRaf();
+      return;
+    }
+    this.ensureRunning();
+  }
+
   ensureRunning(): void {
-    if (this.tracks.size === 0 || this.rafId !== null) return;
+    if (this.delegated || this.tracks.size === 0 || this.rafId !== null) return;
     this.silentFrameCount = 0;
     this.lastTimestamp = null;
     this.rafId = this.deps.requestAnimationFrame(this.tick);
   }
 
-  private tick = (timestamp: number): void => {
+  tickFrame(timestamp: number): void {
+    this.runFrame(timestamp);
+  }
+
+  private runFrame(timestamp: number): boolean {
     const deltaMs =
       this.lastTimestamp === null ? 16 : Math.max(0, timestamp - this.lastTimestamp);
     this.lastTimestamp = timestamp;
@@ -91,7 +110,11 @@ export class MeterAnimationRunner {
       this.silentFrameCount += 1;
     }
 
-    if (this.tracks.size === 0 || this.silentFrameCount >= this.idleFrames) {
+    return this.tracks.size > 0 && this.silentFrameCount < this.idleFrames;
+  }
+
+  private tick = (timestamp: number): void => {
+    if (!this.runFrame(timestamp)) {
       this.stop();
       return;
     }
@@ -99,11 +122,15 @@ export class MeterAnimationRunner {
     this.rafId = this.deps.requestAnimationFrame(this.tick);
   };
 
-  private stop(): void {
+  private stopRaf(): void {
     if (this.rafId !== null) {
       this.deps.cancelAnimationFrame(this.rafId);
       this.rafId = null;
     }
+  }
+
+  private stop(): void {
+    this.stopRaf();
     this.lastTimestamp = null;
     this.silentFrameCount = 0;
   }

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const transport = vi.hoisted(() => ({
   bpm: { value: 120 },
@@ -93,6 +93,7 @@ vi.mock("tone", () => {
     getTransport: () => transport,
     gainToDb: (gain: number) => gain,
     now: () => 0,
+    start: vi.fn().mockResolvedValue(undefined),
   };
 });
 
@@ -100,7 +101,7 @@ import { cloneProject } from "@/lib/project";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { PlaybackRequestState } from "./playback-request-state";
 import { PlaybackResourceCache } from "./playback-resources";
-import { playbackEngine } from "./playback-engine";
+import { meterAnimationRunner, playbackEngine } from "./playback-engine";
 
 describe("playbackEngine queries", () => {
   it("exposes playing state and current beat without subscribing", () => {
@@ -194,5 +195,65 @@ describe("playbackEngine applyMix", () => {
 
     expect(beginSession).toHaveBeenCalledTimes(1);
     expect(pruneToActiveClips).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("playbackEngine unified RAF", () => {
+  const scheduled: Array<(time: number) => void> = [];
+  let nextRafId = 0;
+
+  beforeEach(() => {
+    scheduled.length = 0;
+    nextRafId = 0;
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn((callback: (time: number) => void) => {
+        scheduled.push(callback);
+        nextRafId += 1;
+        return nextRafId;
+      }),
+    );
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    transport.seconds = 0;
+    playbackEngine.stop();
+    for (const trackId of meterAnimationRunner.getRegisteredTrackIds()) {
+      meterAnimationRunner.unregister(trackId);
+    }
+  });
+
+  afterEach(() => {
+    playbackEngine.stop();
+    for (const trackId of meterAnimationRunner.getRegisteredTrackIds()) {
+      meterAnimationRunner.unregister(trackId);
+    }
+    vi.unstubAllGlobals();
+  });
+
+  it("runs exactly one RAF loop while playing", async () => {
+    const tickFrame = vi.spyOn(meterAnimationRunner, "tickFrame");
+    const playingBeats: number[] = [];
+    playbackEngine.subscribe((snapshot) => {
+      if (snapshot.state === "playing") playingBeats.push(snapshot.currentBeat);
+    });
+
+    await playbackEngine.play(cloneProject(DEMO_PROJECT));
+
+    expect(playbackEngine.isPlaying()).toBe(true);
+    expect(meterAnimationRunner.isDelegated()).toBe(true);
+    expect(meterAnimationRunner.isRunning()).toBe(false);
+    expect(scheduled).toHaveLength(1);
+
+    const frame = scheduled.shift();
+    expect(frame).toBeTypeOf("function");
+    frame!(16);
+
+    expect(playingBeats.length).toBeGreaterThan(0);
+    expect(tickFrame).toHaveBeenCalledWith(16);
+    expect(scheduled).toHaveLength(1);
+
+    playbackEngine.stop();
+
+    expect(meterAnimationRunner.isDelegated()).toBe(false);
+    tickFrame.mockRestore();
   });
 });
