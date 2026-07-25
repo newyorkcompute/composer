@@ -78,8 +78,8 @@ export function useEditorFileImport(params: {
     [dispatch, importContext],
   );
 
-  // Row targeting and timeline bounds must match on-screen layout
-  // (committed + active preview) so drop targets align with visible UI.
+  // Rows: resolved project (matches TrackList/ClipLane under preview).
+  // Beats: committed timeline so apply/fit cannot be asked past what patches write.
   const resolveDropImportOptions = useCallback(
     (clientX: number, clientY: number): DropImportOptions =>
       resolveDropImportOptionsFromLib(clientX, clientY, {
@@ -87,18 +87,18 @@ export function useEditorFileImport(params: {
         trackScroll: trackScrollRef.current,
         pixelsPerBeat,
         trackRowHeight,
-        lengthBars: project.lengthBars,
-        beatsPerBar: project.timeSignature.beatsPerBar,
+        lengthBars: store.committed.lengthBars,
+        beatsPerBar: store.committed.timeSignature.beatsPerBar,
         tracks: project.tracks,
         snapMode,
       }),
     [
       clipScrollRef,
       pixelsPerBeat,
-      project.lengthBars,
-      project.timeSignature.beatsPerBar,
       project.tracks,
       snapMode,
+      store.committed.lengthBars,
+      store.committed.timeSignature.beatsPerBar,
       trackRowHeight,
       trackScrollRef,
     ],
