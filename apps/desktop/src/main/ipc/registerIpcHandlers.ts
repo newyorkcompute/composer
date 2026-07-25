@@ -1,0 +1,36 @@
+import { createTrustedWindow } from "./trusted-window";
+import { registerAgentIpcHandlers } from "./registerAgentIpcHandlers";
+import { registerChatIpcHandlers } from "./registerChatIpcHandlers";
+import { registerCloseIpcHandlers } from "./registerCloseIpcHandlers";
+import { registerImportExportIpcHandlers } from "./registerImportExportIpcHandlers";
+import { registerMusicIpcHandlers } from "./registerMusicIpcHandlers";
+import { registerProjectIpcHandlers } from "./registerProjectIpcHandlers";
+import { registerSettingsIpcHandlers } from "./registerSettingsIpcHandlers";
+import type { RegisterIpcHandlersDeps } from "./types";
+
+export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
+  const trustedWindow = createTrustedWindow(deps.getMainWindow);
+
+  registerAgentIpcHandlers(trustedWindow, deps.agentService);
+  registerMusicIpcHandlers(
+    trustedWindow,
+    deps.projectService,
+    deps.settings,
+  );
+  registerSettingsIpcHandlers(trustedWindow, deps.settings);
+  registerProjectIpcHandlers(
+    trustedWindow,
+    deps.projectService,
+    deps.appState,
+    deps.rebuildApplicationMenu,
+    deps.dialogError,
+    deps.syncEditHistoryMenuState,
+  );
+  registerImportExportIpcHandlers(trustedWindow, deps.projectService);
+  registerCloseIpcHandlers(
+    trustedWindow,
+    deps.getMainWindow,
+    deps.appState,
+  );
+  registerChatIpcHandlers(trustedWindow, deps.chatStore);
+}

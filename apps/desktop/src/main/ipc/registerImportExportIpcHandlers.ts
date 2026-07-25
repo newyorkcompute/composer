@@ -1,0 +1,106 @@
+import { ipcMain } from "electron";
+
+import {
+  assertExportStemBatch,
+  assertExportWavSize,
+  assertImportFileSize,
+} from "../../shared/import-limits";
+import { IPC_CHANNELS } from "../../shared/ipc";
+import type { ProjectService } from "../project-service";
+import { parseImportContext, toUint8Array } from "./ipc-utils";
+import type { TrustedWindow } from "./trusted-window";
+
+export function registerImportExportIpcHandlers(
+  trustedWindow: TrustedWindow,
+  service: ProjectService,
+): void {
+  ipcMain.handle(IPC_CHANNELS.importMidi, (event) => {
+    return service.importMidi(trustedWindow(event));
+  });
+  ipcMain.handle(IPC_CHANNELS.importAudio, (event) => {
+    return service.importAudio(trustedWindow(event));
+  });
+  ipcMain.handle(
+    IPC_CHANNELS.importAudioData,
+    (event, name: unknown, data: unknown, context: unknown) => {
+      trustedWindow(event);
+      if (typeof name !== "string" || name.length < 1 || name.length > 240) {
+        throw new Error("Invalid audio import request.");
+      }
+      const bytes = toUint8Array(data);
+      if (!bytes || bytes.byteLength === 0) {
+        throw new Error("Invalid audio import request.");
+      }
+      assertImportFileSize(bytes.byteLength, name);
+      const generation = parseImportContext(context);
+      return service.importAudioFromBytes(name, bytes, generation);
+    },
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.deleteStagedAsset,
+    (event, assetPath: unknown, context: unknown) => {
+      trustedWindow(event);
+      if (typeof assetPath !== "string" || assetPath.length < 1) {
+        throw new Error("Invalid staged asset cleanup request.");
+      }
+      const generation = parseImportContext(context);
+      return service.deleteStagedAsset(assetPath, generation);
+    },
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.exportMidi,
+    (event, suggestedName: unknown, data: unknown) => {
+      const window = trustedWindow(event);
+      if (
+        typeof suggestedName !== "string" ||
+        suggestedName.length < 1 ||
+        suggestedName.length > 240 ||
+        !(data instanceof Uint8Array)
+      ) {
+        throw new Error("Invalid MIDI export request.");
+      }
+      return service.exportMidi(window, suggestedName, data);
+    },
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.exportWav,
+    (event, suggestedName: unknown, data: unknown) => {
+      const window = trustedWindow(event);
+      if (
+        typeof suggestedName !== "string" ||
+        suggestedName.length < 1 ||
+        suggestedName.length > 240 ||
+        !(data instanceof Uint8Array)
+      ) {
+        throw new Error("Invalid WAV export request.");
+      }
+      assertExportWavSize(data.byteLength);
+      return service.exportWav(window, suggestedName, data);
+    },
+  );
+  ipcMain.handle(IPC_CHANNELS.exportWavStems, (event, stems: unknown) => {
+    const window = trustedWindow(event);
+    if (!Array.isArray(stems) || stems.length === 0) {
+      throw new Error("Invalid stem export request.");
+    }
+    for (const stem of stems) {
+      if (
+        typeof stem !== "object" ||
+        stem === null ||
+        typeof (stem as { fileName?: unknown }).fileName !== "string" ||
+        (stem as { fileName: string }).fileName.length < 1 ||
+        (stem as { fileName: string }).fileName.length > 240 ||
+        !((stem as { data?: unknown }).data instanceof Uint8Array)
+      ) {
+        throw new Error("Invalid stem export request.");
+      }
+    }
+    assertExportStemBatch(
+      stems as { fileName: string; data: Uint8Array }[],
+    );
+    return service.exportWavStems(
+      window,
+      stems as { fileName: string; data: Uint8Array }[],
+    );
+  });
+}

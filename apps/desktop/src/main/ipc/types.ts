@@ -1,0 +1,25 @@
+import type { BrowserWindow } from "electron";
+
+import type { AgentService } from "../agent-service";
+import type { ChatStore } from "../chat-store";
+import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
+import type { ProjectService } from "../project-service";
+
+export interface MainAppState {
+  projectDirty: boolean;
+  forceClose: boolean;
+  menuCanUndo: boolean;
+  menuCanRedo: boolean;
+}
+
+export interface RegisterIpcHandlersDeps {
+  getMainWindow: () => BrowserWindow | null;
+  appState: MainAppState;
+  projectService: ProjectService;
+  settings: ElevenLabsSettingsService;
+  agentService: AgentService;
+  chatStore: ChatStore;
+  rebuildApplicationMenu: () => Promise<void>;
+  dialogError: (title: string, detail: string) => Promise<void>;
+  syncEditHistoryMenuState: () => void;
+}
