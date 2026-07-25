@@ -1,4 +1,4 @@
-import { fitClipWithinProject } from "@/lib/editor/drop-import-batch";
+import { fitClipWithinProject } from "@/lib/editor/clip-edit";
 import {
   createClipId,
   DEFAULT_AUDIO_CLIP_FIELDS,

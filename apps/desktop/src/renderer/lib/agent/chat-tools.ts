@@ -7,7 +7,7 @@ import { buildMidiExcerpt } from "@/lib/agent/midi-excerpt";
 import { withMelodyDirectionDefaults } from "@/lib/agent/melody-direction";
 import type { MelodyDirectionInput } from "@/lib/agent/schema";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
-import { fitClipWithinProject } from "@/lib/editor/drop-import-batch";
+import { fitClipWithinProject } from "@/lib/editor/clip-edit";
 import {
   buildElevenLabsMusicPrompt,
   resolveMusicGenerationTimingForRange,

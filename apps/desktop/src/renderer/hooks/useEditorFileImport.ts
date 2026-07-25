@@ -2,50 +2,24 @@
 
 import { useCallback, useRef, useState, type RefObject } from "react";
 import {
-  buildImportedAudioApply,
-  buildImportedMidiApply,
-} from "@/lib/editor/drop-import-apply";
-import {
-  createDropImportBatchState,
-  fitClipWithinProject,
-  recordBatchClipPlacement,
-  resolveBatchFileOptions,
-} from "@/lib/editor/drop-import-batch";
+  applyImportedAudio,
+  applyImportedMidi,
+  cleanupStagedAsset,
+  importDroppedFiles,
+  type EditorFileImportDeps,
+} from "@/lib/editor/editor-file-import";
 import {
   resolveDropImportOptions as resolveDropImportOptionsFromLib,
   type DropImportOptions,
 } from "@/lib/editor/drop-import-options";
-import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
+import type { SnapMode } from "@/lib/editor/clip-edit";
 import {
   beginImportBatch,
   bumpProjectGeneration,
   createImportGuard,
   isImportStale,
-  type ImportGuardSnapshot,
 } from "@/lib/editor/import-guard";
-import type { SnapMode } from "@/lib/editor/clip-edit";
-import {
-  barsToBeats,
-  type Beat,
-  type TrackId,
-} from "@/lib/project";
-import { importMidiToClip, MidiImportError } from "@/lib/midi/io";
-import { classifyImportFileName } from "../../shared/import-file-types";
-import {
-  assertImportBatchSize,
-  assertImportFileSize,
-  assertDeclaredFileSizeMatches,
-  sumFileSizes,
-} from "../../shared/import-limits";
-import {
-  assertSupportedAudioBytes,
-  assertSupportedMidiBytes,
-} from "../../shared/import-file-signatures";
-import type {
-  ImportedAudioFile,
-  ImportedMidiFile,
-  ImportContext,
-} from "../../shared/ipc";
+import type { ImportContext } from "../../shared/ipc";
 import { useProjectStore } from "./useProjectStore";
 
 export function useEditorFileImport(params: {
@@ -66,7 +40,7 @@ export function useEditorFileImport(params: {
 } {
   const { clipScrollRef, trackScrollRef, pixelsPerBeat, trackRowHeight, snapMode } =
     params;
-  const { project, store, dispatch, projectGeneration } = useProjectStore();
+  const { store, dispatch, projectGeneration } = useProjectStore();
 
   const [importError, setImportError] = useState<string | null>(null);
   const [isFileDragOver, setIsFileDragOver] = useState(false);
@@ -85,148 +59,23 @@ export function useEditorFileImport(params: {
     [],
   );
 
-  const cleanupStagedAsset = useCallback(
-    async (assetPath: string, token: ImportGuardSnapshot) => {
-      if (typeof window.composer.files.deleteStagedAsset !== "function") return;
-      try {
-        await window.composer.files.deleteStagedAsset(assetPath, {
-          projectGeneration: token.projectGeneration,
-        });
-      } catch {
-        // Best-effort cleanup for abandoned imports.
-      }
-    },
-    [],
-  );
-
-  const applyImportedMidi = useCallback(
-    async (
-      imported: ImportedMidiFile,
-      options: DropImportOptions = {},
-      token: ImportGuardSnapshot,
-    ): Promise<{ trackId: TrackId; startBeat: Beat; durationBeats: Beat }> => {
-      if (isImportStale(importGuardRef.current, token)) {
-        throw new Error("Import was cancelled because the project changed.");
-      }
-
-      const buffer = imported.data.buffer.slice(
-        imported.data.byteOffset,
-        imported.data.byteOffset + imported.data.byteLength,
-      ) as ArrayBuffer;
-
-      assertSupportedMidiBytes(imported.data, imported.name);
-
-      const resolvedStartBeat =
-        options.startBeat ??
-        barsToBeats(
-          store.committed.selection.barRange?.startBar ?? 0,
-          store.committed.timeSignature,
-        );
-
-      const parsedClip = importMidiToClip(
-        buffer,
-        "pending-import-track",
-        store.committed,
-        resolvedStartBeat,
-      );
-
-      const fitted = fitClipWithinProject(
-        parsedClip.startBeat,
-        parsedClip.durationBeats,
-        store.committed.lengthBars,
-        store.committed.timeSignature.beatsPerBar,
-      );
-      if (!fitted) {
-        throw new MidiImportError(
-          "Imported MIDI does not fit in the project timeline.",
-        );
-      }
-
-      if (isImportStale(importGuardRef.current, token)) {
-        throw new Error("Import was cancelled because the project changed.");
-      }
-
-      const result = buildImportedMidiApply({
-        parsedClip,
-        fitted,
-        options,
-        tracks: store.committed.tracks,
-        selectedTrackIds: store.committed.selection.trackIds,
-        selection: project.selection,
-        fileName: imported.name,
-      });
-
-      dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
-      dispatch({
-        type: "SET_SELECTION",
-        selection: result.selection,
-      });
-
-      return result.placement;
-    },
-    [dispatch, project.selection, store.committed],
-  );
-
-  const applyImportedAudio = useCallback(
-    async (
-      imported: ImportedAudioFile,
-      options: DropImportOptions = {},
-      token: ImportGuardSnapshot,
-    ): Promise<{ trackId: TrackId; startBeat: Beat; durationBeats: Beat }> => {
-      if (isImportStale(importGuardRef.current, token)) {
-        throw new Error("Import was cancelled because the project changed.");
-      }
-
-      let durationBeats: Beat;
-      try {
-        durationBeats = await loadAudioDurationBeats(imported.url, project.tempo);
-      } catch (error) {
-        await cleanupStagedAsset(imported.assetPath, token);
-        throw error;
-      }
-
-      if (isImportStale(importGuardRef.current, token)) {
-        await cleanupStagedAsset(imported.assetPath, token);
-        throw new Error("Import was cancelled because the project changed.");
-      }
-
-      const resolvedStartBeat =
-        options.startBeat ??
-        barsToBeats(
-          project.selection.barRange?.startBar ?? 0,
-          project.timeSignature,
-        );
-
-      const fitted = fitClipWithinProject(
-        resolvedStartBeat,
-        durationBeats,
-        project.lengthBars,
-        project.timeSignature.beatsPerBar,
-      );
-      if (!fitted) {
-        await cleanupStagedAsset(imported.assetPath, token);
-        throw new Error("Imported audio does not fit in the project timeline.");
-      }
-
-      const result = buildImportedAudioApply({
-        importedName: imported.name,
-        assetPath: imported.assetPath,
-        fitted,
-        options,
-        tracks: project.tracks,
-        selectedTrackIds: project.selection.trackIds,
-        selection: project.selection,
-      });
-
-      dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
-      dispatch({
-        type: "SET_SELECTION",
-        selection: result.selection,
-      });
-
-      return result.placement;
-    },
-    [cleanupStagedAsset, dispatch, project, project.tempo],
+  const getImportDeps = useCallback(
+    (): EditorFileImportDeps => ({
+      guard: {
+        get: () => importGuardRef.current,
+        set: (guard) => {
+          importGuardRef.current = guard;
+        },
+      },
+      dispatch,
+      cleanupStagedAsset,
+      importAudioData:
+        typeof window.composer.files.importAudioData === "function"
+          ? window.composer.files.importAudioData
+          : undefined,
+      importContext,
+    }),
+    [dispatch, importContext],
   );
 
   const resolveDropImportOptions = useCallback(
@@ -236,17 +85,17 @@ export function useEditorFileImport(params: {
         trackScroll: trackScrollRef.current,
         pixelsPerBeat,
         trackRowHeight,
-        lengthBars: project.lengthBars,
-        beatsPerBar: project.timeSignature.beatsPerBar,
-        tracks: project.tracks,
+        lengthBars: store.committed.lengthBars,
+        beatsPerBar: store.committed.timeSignature.beatsPerBar,
+        tracks: store.committed.tracks,
         snapMode,
       }),
     [
       clipScrollRef,
       pixelsPerBeat,
-      project.lengthBars,
-      project.timeSignature.beatsPerBar,
-      project.tracks,
+      store.committed.lengthBars,
+      store.committed.timeSignature.beatsPerBar,
+      store.committed.tracks,
       snapMode,
       trackRowHeight,
       trackScrollRef,
@@ -260,13 +109,19 @@ export function useEditorFileImport(params: {
     const imported = await window.composer.files.importMidi();
     if (!imported) return;
     try {
-      await applyImportedMidi(imported, {}, batch.token);
+      await applyImportedMidi(
+        store.committed,
+        imported,
+        {},
+        batch.token,
+        getImportDeps(),
+      );
     } catch (error) {
       setImportError(
         error instanceof Error ? error.message : "MIDI import failed.",
       );
     }
-  }, [applyImportedMidi]);
+  }, [getImportDeps, store.committed]);
 
   const handleAudioImport = useCallback(async () => {
     setImportError(null);
@@ -279,107 +134,34 @@ export function useEditorFileImport(params: {
       return;
     }
     try {
-      await applyImportedAudio(imported, {}, batch.token);
+      await applyImportedAudio(
+        store.committed,
+        imported,
+        {},
+        batch.token,
+        getImportDeps(),
+      );
     } catch (error) {
       setImportError(
         error instanceof Error ? error.message : "Audio import failed.",
       );
     }
-  }, [applyImportedAudio, cleanupStagedAsset]);
+  }, [getImportDeps, store.committed]);
 
   const handleDroppedFiles = useCallback(
     async (fileList: FileList | File[], dropOptions: DropImportOptions = {}) => {
       setImportError(null);
-      const files = Array.from(fileList);
-      const supported = files.filter((file) => classifyImportFileName(file.name));
-      if (supported.length === 0) {
-        setImportError("Drop a MIDI (.mid/.midi) or audio file to import.");
-        return;
-      }
-
-      try {
-        assertImportBatchSize(sumFileSizes(supported), supported.length);
-      } catch (error) {
-        setImportError(error instanceof Error ? error.message : "Import failed.");
-        return;
-      }
-
-      const batch = beginImportBatch(importGuardRef.current);
-      importGuardRef.current = batch.guard;
-      const token = batch.token;
-      let batchState = createDropImportBatchState(dropOptions);
-
-      for (const [index, file] of supported.entries()) {
-        if (isImportStale(importGuardRef.current, token)) {
-          return;
-        }
-
-        const kind = classifyImportFileName(file.name);
-        if (!kind) continue;
-        const fileOptions = resolveBatchFileOptions(
-          batchState,
-          dropOptions,
-          index,
-          kind,
-        );
-
-        try {
-          assertImportFileSize(file.size, file.name);
-          const bytes = new Uint8Array(await file.arrayBuffer());
-          assertDeclaredFileSizeMatches(file.size, bytes.byteLength, file.name);
-          assertImportFileSize(bytes.byteLength, file.name);
-
-          if (kind === "midi") {
-            assertSupportedMidiBytes(bytes, file.name);
-            const placement = await applyImportedMidi(
-              { name: file.name, data: bytes },
-              fileOptions,
-              token,
-            );
-            batchState = recordBatchClipPlacement(batchState, {
-              ...placement,
-              kind,
-            });
-          } else if (kind === "audio") {
-            assertSupportedAudioBytes(bytes, file.name);
-            if (typeof window.composer.files.importAudioData !== "function") {
-              throw new Error(
-                "Audio drop import needs an app restart (preload out of date). Quit and relaunch Composer.",
-              );
-            }
-            const imported = await window.composer.files.importAudioData(
-              file.name,
-              bytes,
-              importContext(),
-            );
-            if (isImportStale(importGuardRef.current, token)) {
-              await cleanupStagedAsset(imported.assetPath, token);
-              return;
-            }
-            const placement = await applyImportedAudio(
-              imported,
-              fileOptions,
-              token,
-            );
-            batchState = recordBatchClipPlacement(batchState, {
-              ...placement,
-              kind,
-            });
-          }
-        } catch (error) {
-          setImportError(
-            error instanceof Error ? error.message : "Import failed.",
-          );
-          break;
-        }
+      const error = await importDroppedFiles(
+        store.committed,
+        fileList,
+        dropOptions,
+        getImportDeps(),
+      );
+      if (error) {
+        setImportError(error);
       }
     },
-    [
-      applyImportedAudio,
-      applyImportedMidi,
-      cleanupStagedAsset,
-      importContext,
-    ],
+    [getImportDeps, store.committed],
   );
 
   const handleFileDragEnter = useCallback((event: React.DragEvent<HTMLDivElement>) => {

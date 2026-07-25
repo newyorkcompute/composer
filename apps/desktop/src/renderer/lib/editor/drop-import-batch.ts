@@ -1,10 +1,7 @@
-import { projectEndBeat } from "@/lib/editor/clip-edit";
 import type { Beat } from "@/lib/project";
 import type { DropImportOptions } from "./drop-import-options";
 
 export type DropImportKind = "midi" | "audio";
-
-export type DropImportBatchOptions = DropImportOptions;
 
 export type DropImportBatchState = {
   /** Tracks created by this batch, keyed by import kind. */
@@ -16,7 +13,7 @@ export type DropImportBatchState = {
 };
 
 export function createDropImportBatchState(
-  dropOptions: DropImportBatchOptions,
+  dropOptions: DropImportOptions,
 ): DropImportBatchState {
   return {
     separateTracks: dropOptions.forceNewTrack === true,
@@ -32,10 +29,10 @@ export function createDropImportBatchState(
  */
 export function resolveBatchFileOptions(
   state: DropImportBatchState,
-  dropOptions: DropImportBatchOptions,
+  dropOptions: DropImportOptions,
   fileIndex: number,
   kind?: DropImportKind,
-): DropImportBatchOptions {
+): DropImportOptions {
   if (fileIndex === 0) {
     return { ...dropOptions };
   }
@@ -77,30 +74,5 @@ export function recordBatchClipPlacement(
       [placement.kind]: placement.trackId,
     },
     nextSequentialBeat: placement.startBeat + placement.durationBeats,
-  };
-}
-
-/**
- * Fit a clip inside the project timeline. Returns null when it cannot fit at all.
- * Partial overlap at the right edge clamps duration instead of extending the project.
- */
-export function fitClipWithinProject(
-  startBeat: Beat,
-  durationBeats: Beat,
-  lengthBars: number,
-  beatsPerBar: number,
-): { startBeat: Beat; durationBeats: Beat } | null {
-  if (durationBeats <= 0) return null;
-
-  const endBeat = projectEndBeat(lengthBars, beatsPerBar);
-  if (startBeat >= endBeat) return null;
-
-  const maxDuration = endBeat - startBeat;
-  const fittedDuration = Math.min(durationBeats, maxDuration);
-  if (fittedDuration <= 0) return null;
-
-  return {
-    startBeat,
-    durationBeats: fittedDuration,
   };
 }
