@@ -9,6 +9,7 @@ import {
   useReducer,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import {
@@ -26,6 +27,11 @@ import {
 } from "@/lib/editor/editor-history-shortcut";
 import "@/lib/audio/asset-byte-cache";
 import { resetWaveformCacheForSession } from "@/lib/audio/waveform-cache";
+import {
+  ProjectStoreSubscriptions,
+  type ProjectContentSnapshot,
+  type ProjectSelectionSnapshot,
+} from "./project-store-subscription";
 import { useProjectPersistence } from "./useProjectPersistence";
 
 interface ProjectStoreContextValue {
@@ -42,10 +48,71 @@ interface ProjectStoreContextValue {
   saveProjectAs: () => Promise<boolean>;
 }
 
-const ProjectStoreContext = createContext<ProjectStoreContextValue | null>(null);
+interface ProjectStoreRuntimeContextValue {
+  dispatch: (action: StoreAction) => void;
+  subscribeContent: (listener: () => void) => () => void;
+  getContentSnapshot: () => ProjectContentSnapshot;
+  subscribeSelection: (listener: () => void) => () => void;
+  getSelectionSnapshot: () => ProjectSelectionSnapshot;
+}
+
+interface ProjectStoreMetaContextValue {
+  projectGeneration: number;
+  isDirty: boolean;
+  newProject: () => Promise<void>;
+  openProject: () => Promise<void>;
+  saveProject: () => Promise<boolean>;
+  saveProjectAs: () => Promise<boolean>;
+}
+
+const ProjectStoreRuntimeContext = createContext<ProjectStoreRuntimeContextValue | null>(null);
+const ProjectStoreMetaContext = createContext<ProjectStoreMetaContextValue | null>(null);
+
+const SERVER_CONTENT_SNAPSHOT: ProjectContentSnapshot = {
+  version: 0,
+  store: createInitialStore(),
+  project: DEMO_PROJECT,
+  canUndo: false,
+  canRedo: false,
+};
+
+const SERVER_SELECTION_SNAPSHOT: ProjectSelectionSnapshot = {
+  version: 0,
+  selection: DEMO_PROJECT.selection,
+};
 
 function activateWaveformSession(projectId: string, generation: number): void {
   resetWaveformCacheForSession(`${generation}:${projectId}`);
+}
+
+function useProjectStoreRuntime(): ProjectStoreRuntimeContextValue {
+  const ctx = useContext(ProjectStoreRuntimeContext);
+  if (!ctx) throw new Error("useProjectStore must be used within ProjectStoreProvider");
+  return ctx;
+}
+
+function useProjectStoreMeta(): ProjectStoreMetaContextValue {
+  const ctx = useContext(ProjectStoreMetaContext);
+  if (!ctx) throw new Error("useProjectStore must be used within ProjectStoreProvider");
+  return ctx;
+}
+
+function useProjectContentSnapshot(): ProjectContentSnapshot {
+  const runtime = useProjectStoreRuntime();
+  return useSyncExternalStore(
+    runtime.subscribeContent,
+    runtime.getContentSnapshot,
+    () => SERVER_CONTENT_SNAPSHOT,
+  );
+}
+
+function useProjectSelectionSnapshot(): ProjectSelectionSnapshot {
+  const runtime = useProjectStoreRuntime();
+  return useSyncExternalStore(
+    runtime.subscribeSelection,
+    runtime.getSelectionSnapshot,
+    () => SERVER_SELECTION_SNAPSHOT,
+  );
 }
 
 export function ProjectStoreProvider({ children }: { children: ReactNode }) {
@@ -58,6 +125,17 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   const canRedo = store.future.length > 0;
   const [textEntryFocused, setTextEntryFocused] = useState(false);
   const textEntryFocusedRef = useRef(false);
+
+  const subscriptionsRef = useRef<ProjectStoreSubscriptions | null>(null);
+  if (!subscriptionsRef.current) {
+    subscriptionsRef.current = new ProjectStoreSubscriptions(store, canUndo, canRedo);
+  }
+
+  const prevStoreRef = useRef(store);
+  if (prevStoreRef.current !== store) {
+    subscriptionsRef.current.update(prevStoreRef.current, store, canUndo, canRedo);
+    prevStoreRef.current = store;
+  }
 
   const onRecoveryProject = useCallback(
     (project: ProjectStore["committed"], generation: number) => {
@@ -134,9 +212,6 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      // relatedTarget is null for both native menu-bar blur and in-window
-      // clicks on non-focusable UI. Defer so document.hasFocus() reflects
-      // menu-bar focus steal; keep the flag for menu, otherwise re-read.
       window.setTimeout(() => {
         if (!document.hasFocus()) return;
         const newValue = readTextEntryFocus(document.activeElement);
@@ -157,8 +232,6 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // Keep Undo/Redo enabled while typing so menu accelerators still reach
-    // text fields even when project history is empty.
     void window.composer.app
       .setHistoryState({
         canUndo: canUndo || textEntryFocused,
@@ -214,59 +287,132 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       .catch(console.error);
   }, []);
 
-  const value = useMemo<ProjectStoreContextValue>(
-    () => ({
-      store,
-      project: resolveProject(store),
+  const subscriptions = subscriptionsRef.current;
+  const runtimeRef = useRef<ProjectStoreRuntimeContextValue | null>(null);
+  if (!runtimeRef.current) {
+    runtimeRef.current = {
       dispatch,
+      subscribeContent: subscriptions.subscribeContent,
+      getContentSnapshot: subscriptions.getContentSnapshot,
+      subscribeSelection: subscriptions.subscribeSelection,
+      getSelectionSnapshot: subscriptions.getSelectionSnapshot,
+    };
+  }
+  runtimeRef.current.dispatch = dispatch;
+
+  const metaValue = useMemo<ProjectStoreMetaContextValue>(
+    () => ({
       projectGeneration,
-      canUndo,
-      canRedo,
       isDirty,
       newProject,
       openProject,
       saveProject,
       saveProjectAs,
     }),
-    [
-      canRedo,
-      canUndo,
-      isDirty,
-      newProject,
-      openProject,
-      projectGeneration,
-      saveProject,
-      saveProjectAs,
-      store,
-    ],
+    [isDirty, newProject, openProject, projectGeneration, saveProject, saveProjectAs],
   );
 
   return (
-    <ProjectStoreContext.Provider value={value}>{children}</ProjectStoreContext.Provider>
+    <ProjectStoreRuntimeContext.Provider value={runtimeRef.current}>
+      <ProjectStoreMetaContext.Provider value={metaValue}>
+        {children}
+      </ProjectStoreMetaContext.Provider>
+    </ProjectStoreRuntimeContext.Provider>
+  );
+}
+
+export function useProjectContent(): Pick<
+  ProjectStoreContextValue,
+  "store" | "project" | "canUndo" | "canRedo" | "dispatch"
+> {
+  const runtime = useProjectStoreRuntime();
+  const content = useProjectContentSnapshot();
+  return useMemo(
+    () => ({
+      store: content.store,
+      project: content.project,
+      canUndo: content.canUndo,
+      canRedo: content.canRedo,
+      dispatch: runtime.dispatch,
+    }),
+    [runtime.dispatch, content],
+  );
+}
+
+export function useProjectSelection(): {
+  selection: ProjectStoreContextValue["project"]["selection"];
+  dispatch: ProjectStoreContextValue["dispatch"];
+} {
+  const runtime = useProjectStoreRuntime();
+  const selection = useProjectSelectionSnapshot();
+  return useMemo(
+    () => ({
+      selection: selection.selection,
+      dispatch: runtime.dispatch,
+    }),
+    [runtime.dispatch, selection],
+  );
+}
+
+/** Content + selection without persistence/generation subscriptions. */
+export function useProjectStoreWithSelection(): Pick<
+  ProjectStoreContextValue,
+  "store" | "project" | "dispatch" | "canUndo" | "canRedo"
+> {
+  const content = useProjectContent();
+  const { selection } = useProjectSelection();
+  return useMemo(
+    () => ({
+      store: content.store,
+      project: { ...content.project, selection },
+      dispatch: content.dispatch,
+      canUndo: content.canUndo,
+      canRedo: content.canRedo,
+    }),
+    [content, selection],
   );
 }
 
 export function useProjectStore(): ProjectStoreContextValue {
-  const ctx = useContext(ProjectStoreContext);
-  if (!ctx) throw new Error("useProjectStore must be used within ProjectStoreProvider");
-  return ctx;
+  const runtime = useProjectStoreRuntime();
+  const meta = useProjectStoreMeta();
+  const content = useProjectContentSnapshot();
+  const selection = useProjectSelectionSnapshot();
+
+  return useMemo(
+    () => ({
+      store: content.store,
+      project: { ...content.project, selection: selection.selection },
+      dispatch: runtime.dispatch,
+      projectGeneration: meta.projectGeneration,
+      canUndo: content.canUndo,
+      canRedo: content.canRedo,
+      isDirty: meta.isDirty,
+      newProject: meta.newProject,
+      openProject: meta.openProject,
+      saveProject: meta.saveProject,
+      saveProjectAs: meta.saveProjectAs,
+    }),
+    [runtime.dispatch, meta, content, selection],
+  );
 }
 
 export function useProjectDispatch(): (action: StoreAction) => void {
-  return useProjectStore().dispatch;
+  return useProjectStoreRuntime().dispatch;
 }
 
 export function useSelectionActions() {
-  const { project, dispatch } = useProjectStore();
+  const { selection } = useProjectSelection();
+  const dispatch = useProjectDispatch();
 
   const setSelection = useCallback(
-    (partial: Partial<typeof project.selection>) => {
+    (partial: Partial<typeof selection>) => {
       dispatch({
         type: "SET_SELECTION",
-        selection: { ...project.selection, ...partial },
+        selection: { ...selection, ...partial },
       });
     },
-    [dispatch, project],
+    [dispatch, selection],
   );
 
   return { setSelection };

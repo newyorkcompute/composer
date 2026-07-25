@@ -16,7 +16,7 @@ import { useClipDrag } from "@/hooks/useClipDrag";
 import { useClipMarqueeSelection } from "@/hooks/useClipMarqueeSelection";
 import { useArrangementSession, useSetSelectionBarRange } from "@/hooks/useArrangementSession";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
-import { useProjectStore } from "@/hooks/useProjectStore";
+import { useProjectStoreWithSelection } from "@/hooks/useProjectStore";
 import {
   projectEndBeat,
   snapBeatForMode,
@@ -65,7 +65,7 @@ export function useClipLaneInteraction({
   viewportBeatRange: BeatRange;
   viewportTrackIndexRange: IndexRange;
 }) {
-  const { project, store, dispatch } = useProjectStore();
+  const { project, store, dispatch } = useProjectStoreWithSelection();
   const { snapMode } = useArrangementSession();
   const setSelectionBarRange = useSetSelectionBarRange();
   const { pixelsPerBeat, trackRowHeight } = useArrangementZoom();

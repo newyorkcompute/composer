@@ -11,7 +11,7 @@ import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
 import { exportProjectMidi, projectHasExportableMidi } from "@/lib/midi/io";
 import { assertExportStemBatch, assertExportWavSize } from "../../shared/import-limits";
 import { usePlayback } from "./usePlayback";
-import { useProjectStore } from "./useProjectStore";
+import { useProjectContent } from "./useProjectStore";
 
 export type ExportNotice = {
   kind: "success" | "error";
@@ -57,7 +57,7 @@ export function useProjectExport(): {
   canExportMidi: boolean;
   bounceProgressText: string;
 } {
-  const { store } = useProjectStore();
+  const { store } = useProjectContent();
   const { isPlaying, stop } = usePlayback();
   const [bounceProgress, setBounceProgress] = useState<BounceProgress | null>(null);
   const [exportNotice, setExportNotice] = useState<ExportNotice | null>(null);

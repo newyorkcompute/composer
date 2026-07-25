@@ -5,7 +5,7 @@ import { useArrangementScrollViewport } from "@/hooks/useArrangementScrollViewpo
 import { useClipLaneInteraction } from "@/hooks/useClipLaneInteraction";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useSetSelectionBarRange } from "@/hooks/useArrangementSession";
-import { useProjectStore } from "@/hooks/useProjectStore";
+import { useProjectContent } from "@/hooks/useProjectStore";
 import { projectEndBeat } from "@/lib/editor/clip-edit";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import { audioSourceDurationBeats } from "@/lib/editor/audio-clip-edit";
@@ -40,7 +40,7 @@ export function ClipLane({
 }) {
   const clipAreaRef = useRef<HTMLDivElement>(null);
   const setSelectionBarRange = useSetSelectionBarRange();
-  const { project: viewportProject } = useProjectStore();
+  const { project: viewportProject } = useProjectContent();
   const { pixelsPerBeat: viewportPixelsPerBeat, trackRowHeight: viewportTrackRowHeight } =
     useArrangementZoom();
   const viewportBeatsPerBar = viewportProject.timeSignature.beatsPerBar;

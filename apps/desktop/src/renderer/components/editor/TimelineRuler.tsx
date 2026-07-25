@@ -16,7 +16,7 @@ import {
 import { useHorizontalScrollViewport } from "@/hooks/useHorizontalScrollViewport";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
-import { useProjectStore } from "@/hooks/useProjectStore";
+import { useProjectContent } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
 import { useImperativePlayhead } from "@/hooks/useImperativePlayhead";
 import { useTimelineRulerDrag } from "@/hooks/useTimelineRulerDrag";
@@ -52,7 +52,7 @@ function TimelineRulerPlayhead({
 }
 
 export function TimelineRuler() {
-  const { project } = useProjectStore();
+  const { project } = useProjectContent();
   const { pixelsPerBeat } = useArrangementZoom();
   const { seek } = usePlayback();
   const {
