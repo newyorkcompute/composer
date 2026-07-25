@@ -7,20 +7,41 @@ import {
   type WindowPointerSessionOptions,
 } from "@/lib/editor/window-pointer-session";
 
+/** Imperative holder mirroring the hook's ref lifecycle — testable without renderHook. */
+export function createWindowPointerSessionHolder() {
+  let current: WindowPointerSession | null = null;
+
+  return {
+    beginSession(opts: WindowPointerSessionOptions) {
+      current?.dispose();
+      current = createWindowPointerSession(opts);
+      return current;
+    },
+    dispose() {
+      current?.dispose();
+      current = null;
+    },
+  };
+}
+
+export type WindowPointerSessionHolder = ReturnType<
+  typeof createWindowPointerSessionHolder
+>;
+
 export function useRafCoalescedWindowPointerSession() {
-  const sessionRef = useRef<WindowPointerSession | null>(null);
+  const holderRef = useRef<WindowPointerSessionHolder | null>(null);
+  if (!holderRef.current) {
+    holderRef.current = createWindowPointerSessionHolder();
+  }
 
   const beginSession = useCallback((opts: WindowPointerSessionOptions) => {
-    sessionRef.current?.dispose();
-    const session = createWindowPointerSession(opts);
-    sessionRef.current = session;
-    return session;
+    return holderRef.current!.beginSession(opts);
   }, []);
 
   useEffect(() => {
+    const holder = holderRef.current;
     return () => {
-      sessionRef.current?.dispose();
-      sessionRef.current = null;
+      holder?.dispose();
     };
   }, []);
 
