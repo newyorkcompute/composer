@@ -78,8 +78,10 @@ export function useEditorFileImport(params: {
     [dispatch, importContext],
   );
 
-  // Drop targeting uses committed state to match what apply/fit can reference,
-  // avoiding mismatches where preferTrackId or startBeat cannot be honored.
+  // Hybrid is intentional — do not "fix" to all-project or all-committed:
+  // - tracks: resolved project (matches TrackList/ClipLane under preview)
+  // - length/timeSig: committed (apply/fit write committed; preview-only
+  //   preferTrackId → resolveImportTrackId misses → new track, which is correct)
   const resolveDropImportOptions = useCallback(
     (clientX: number, clientY: number): DropImportOptions =>
       resolveDropImportOptionsFromLib(clientX, clientY, {
@@ -89,16 +91,16 @@ export function useEditorFileImport(params: {
         trackRowHeight,
         lengthBars: store.committed.lengthBars,
         beatsPerBar: store.committed.timeSignature.beatsPerBar,
-        tracks: store.committed.tracks,
+        tracks: project.tracks,
         snapMode,
       }),
     [
       clipScrollRef,
       pixelsPerBeat,
+      project.tracks,
       snapMode,
       store.committed.lengthBars,
       store.committed.timeSignature.beatsPerBar,
-      store.committed.tracks,
       trackRowHeight,
       trackScrollRef,
     ],
