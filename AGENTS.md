@@ -14,6 +14,14 @@ Never push commits directly to `main`. Always work on a feature branch and open 
 
 Do not merge your own PR into `main` unless the user explicitly asks you to.
 
+# Pull requests / Bugbot
+
+When opening or merging a PR:
+
+- Wait for both required CI (`verify`) and Cursor Bugbot to finish before merging.
+- Triage every Bugbot finding before merge: fix valid issues on the branch; for invalid or unclear findings, say so briefly (PR comment or chat) rather than merging past them silently.
+- Do not treat a Bugbot `COMMENTED` / `NEUTRAL` check as approval. “CI green” means verify (and any other required checks) plus Bugbot triage complete—not verify alone.
+
 # Agent delegation
 
 Delegate small, well-scoped implementation tasks to the `composer-2.5` model.
