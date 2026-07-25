@@ -1,0 +1,102 @@
+"use client";
+
+import type { RefObject } from "react";
+import { SectionAddButton, SectionLane } from "./SectionLane";
+import { TimelineRuler } from "./TimelineRuler";
+import { TrackList } from "./TrackList";
+import { ClipLane } from "./ClipLane";
+import { PanelResizeSeparator } from "./PanelResizeSeparator";
+import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
+import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
+import type { BarRange } from "@/lib/project";
+
+export function ArrangementGrid({
+  timelineScrollRef,
+  clipScrollRef,
+  trackScrollRef,
+  onTimelineScroll,
+  onClipScroll,
+  clipCommands,
+  audioGenerationDraft,
+  onAudioGenerationDraftRangeChange,
+  onGenerateAudioHere,
+  onClipOpen,
+  onOpenTrack,
+  trackHeaderWidth,
+  trackHeaderSizeBounds,
+  onTrackHeaderWidthPreview,
+  onTrackHeaderWidthChange,
+}: {
+  timelineScrollRef: RefObject<HTMLDivElement | null>;
+  clipScrollRef: RefObject<HTMLDivElement | null>;
+  trackScrollRef: RefObject<HTMLDivElement | null>;
+  onTimelineScroll: (e: React.UIEvent<HTMLDivElement>) => void;
+  onClipScroll: (e: React.UIEvent<HTMLDivElement>) => void;
+  clipCommands: ArrangementClipCommands;
+  audioGenerationDraft: AudioGenerationTarget | null;
+  onAudioGenerationDraftRangeChange: (barRange: BarRange) => void;
+  onGenerateAudioHere: (target: AudioGenerationTarget) => void;
+  onClipOpen: () => void;
+  onOpenTrack: () => void;
+  trackHeaderWidth: number;
+  trackHeaderSizeBounds: { min: number; max: number; default: number };
+  onTrackHeaderWidthPreview: (width: number) => void;
+  onTrackHeaderWidthChange: (width: number) => void;
+}) {
+  return (
+    <div className="editor-arrangement-content">
+      <div className="editor-timeline-header">
+        <div className="editor-timeline-gutter">
+          <div className="editor-section-gutter">
+            <SectionAddButton />
+          </div>
+          <div className="editor-ruler-gutter" aria-hidden />
+        </div>
+        <div
+          className="editor-timeline-scroll"
+          ref={timelineScrollRef}
+          onScroll={onTimelineScroll}
+          title="Scroll horizontally · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom"
+        >
+          <SectionLane />
+          <TimelineRuler />
+        </div>
+      </div>
+
+      <div className="editor-arrangement">
+        <div className="editor-track-gutter">
+          <div ref={trackScrollRef} className="editor-track-scroll">
+            <TrackList onOpenTrack={onOpenTrack} />
+          </div>
+        </div>
+        <div
+          ref={clipScrollRef}
+          className="editor-clip-scroll-wrap editor-scrollbar"
+          onScroll={onClipScroll}
+          title="Scroll: trackpad or wheel · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom · Option/Alt+wheel: track height"
+        >
+          <ClipLane
+            commands={clipCommands}
+            audioGenerationDraft={audioGenerationDraft}
+            onAudioGenerationDraftRangeChange={onAudioGenerationDraftRangeChange}
+            onGenerateAudioHere={onGenerateAudioHere}
+            onClipOpen={onClipOpen}
+          />
+        </div>
+      </div>
+
+      <PanelResizeSeparator
+        orientation="vertical"
+        edge="end"
+        value={trackHeaderWidth}
+        min={trackHeaderSizeBounds.min}
+        max={trackHeaderSizeBounds.max}
+        defaultValue={trackHeaderSizeBounds.default}
+        onChange={onTrackHeaderWidthPreview}
+        onCommit={onTrackHeaderWidthChange}
+        className="editor-resize-handle-track-header"
+        label="Resize track controls. Drag right to widen, left to narrow. Double-click to reset."
+      />
+    </div>
+  );
+}

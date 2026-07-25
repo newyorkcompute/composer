@@ -9,16 +9,13 @@ import {
   useState,
 } from "react";
 import { TransportBar } from "./TransportBar";
-import { SectionAddButton, SectionLane } from "./SectionLane";
-import { TimelineRuler } from "./TimelineRuler";
-import { TrackList } from "./TrackList";
-import { ClipLane } from "./ClipLane";
 import { PianoRoll } from "./PianoRoll";
 import { AudioEditor } from "./AudioEditor";
 import { ChatPanel } from "./ChatPanel";
 import { AppSettingsDialog } from "./AppSettingsDialog";
-import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { EditorToolbarSecondary } from "./EditorToolbarSecondary";
+import { FileDropOverlay } from "./FileDropOverlay";
+import { ArrangementGrid } from "./ArrangementGrid";
 import {
   ArrangementZoomProvider,
   useArrangementZoom,
@@ -1063,11 +1060,7 @@ function EditorAppInner() {
       onDragLeave={handleFileDragLeave}
       onDrop={handleFileDrop}
     >
-      {isFileDragOver && (
-        <div className="editor-file-drop-overlay" aria-hidden>
-          <div className="editor-file-drop-message">Drop MIDI or audio to import</div>
-        </div>
-      )}
+      <FileDropOverlay visible={isFileDragOver} />
       <TransportBar
         composerOpen={composerOpen}
         onComposerToggle={toggleComposer}
@@ -1089,62 +1082,23 @@ function EditorAppInner() {
             onImportAudio={handleAudioImport}
           />
 
-          <div className="editor-arrangement-content">
-            <div className="editor-timeline-header">
-              <div className="editor-timeline-gutter">
-                <div className="editor-section-gutter">
-                  <SectionAddButton />
-                </div>
-                <div className="editor-ruler-gutter" aria-hidden />
-              </div>
-              <div
-                className="editor-timeline-scroll"
-                ref={timelineScrollRef}
-                onScroll={handleTimelineScroll}
-                title="Scroll horizontally · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom"
-              >
-                <SectionLane />
-                <TimelineRuler />
-              </div>
-            </div>
-
-            <div className="editor-arrangement">
-              <div className="editor-track-gutter">
-                <div ref={trackScrollRef} className="editor-track-scroll">
-                  <TrackList onOpenTrack={() => setBottomEditorCollapsed(false)} />
-                </div>
-              </div>
-              <div
-                ref={clipScrollRef}
-                className="editor-clip-scroll-wrap editor-scrollbar"
-                onScroll={handleClipScroll}
-                title="Scroll: trackpad or wheel · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom · Option/Alt+wheel: track height"
-              >
-                <ClipLane
-                  commands={clipCommands}
-                  audioGenerationDraft={audioGenerationTarget}
-                  onAudioGenerationDraftRangeChange={
-                    handleAudioGenerationRangeChange
-                  }
-                  onGenerateAudioHere={handleOpenAudioGeneration}
-                  onClipOpen={() => setBottomEditorCollapsed(false)}
-                />
-              </div>
-            </div>
-
-            <PanelResizeSeparator
-              orientation="vertical"
-              edge="end"
-              value={trackHeaderWidth}
-              min={trackHeaderSizeBounds.min}
-              max={trackHeaderSizeBounds.max}
-              defaultValue={trackHeaderSizeBounds.default}
-              onChange={previewTrackHeaderWidth}
-              onCommit={setTrackHeaderPanelWidth}
-              className="editor-resize-handle-track-header"
-              label="Resize track controls. Drag right to widen, left to narrow. Double-click to reset."
-            />
-          </div>
+          <ArrangementGrid
+            timelineScrollRef={timelineScrollRef}
+            clipScrollRef={clipScrollRef}
+            trackScrollRef={trackScrollRef}
+            onTimelineScroll={handleTimelineScroll}
+            onClipScroll={handleClipScroll}
+            clipCommands={clipCommands}
+            audioGenerationDraft={audioGenerationTarget}
+            onAudioGenerationDraftRangeChange={handleAudioGenerationRangeChange}
+            onGenerateAudioHere={handleOpenAudioGeneration}
+            onClipOpen={() => setBottomEditorCollapsed(false)}
+            onOpenTrack={() => setBottomEditorCollapsed(false)}
+            trackHeaderWidth={trackHeaderWidth}
+            trackHeaderSizeBounds={trackHeaderSizeBounds}
+            onTrackHeaderWidthPreview={previewTrackHeaderWidth}
+            onTrackHeaderWidthChange={setTrackHeaderPanelWidth}
+          />
         </div>
 
         {!bottomEditorCollapsed &&
