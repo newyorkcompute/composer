@@ -28,6 +28,7 @@ import {
 import "@/lib/audio/asset-byte-cache";
 import { resetWaveformCacheForSession } from "@/lib/audio/waveform-cache";
 import {
+  overlayStoreSelection,
   ProjectStoreSubscriptions,
   type ProjectContentSnapshot,
   type ProjectSelectionSnapshot,
@@ -363,7 +364,7 @@ export function useProjectStoreWithSelection(): Pick<
   const { selection } = useProjectSelection();
   return useMemo(
     () => ({
-      store: content.store,
+      store: overlayStoreSelection(content.store, selection),
       project: { ...content.project, selection },
       dispatch: content.dispatch,
       canUndo: content.canUndo,
@@ -381,7 +382,7 @@ export function useProjectStore(): ProjectStoreContextValue {
 
   return useMemo(
     () => ({
-      store: content.store,
+      store: overlayStoreSelection(content.store, selection.selection),
       project: { ...content.project, selection: selection.selection },
       dispatch: runtime.dispatch,
       projectGeneration: meta.projectGeneration,

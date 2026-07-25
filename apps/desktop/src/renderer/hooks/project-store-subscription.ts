@@ -52,6 +52,21 @@ export function createSelectionSnapshot(
   };
 }
 
+/** Overlay the latest selection onto a possibly stale content snapshot store. */
+export function overlayStoreSelection(
+  store: ProjectStore,
+  selection: Selection,
+): ProjectStore {
+  if (store.committed.selection === selection) return store;
+  return {
+    ...store,
+    committed: {
+      ...store.committed,
+      selection,
+    },
+  };
+}
+
 export class ProjectStoreSubscriptions {
   private contentVersion = 0;
   private selectionVersion = 0;

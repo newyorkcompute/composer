@@ -3,6 +3,7 @@ import { createInitialStore, projectReducer } from "@/lib/project";
 import {
   ProjectStoreSubscriptions,
   contentSnapshotChanged,
+  overlayStoreSelection,
   selectionSnapshotChanged,
 } from "./project-store-subscription";
 
@@ -74,6 +75,36 @@ describe("project store subscriptions", () => {
     expect(selectionNotifications).toBe(0);
     expect(subscriptions.getContentSnapshot().version).toBe(1);
     expect(subscriptions.getSelectionSnapshot().version).toBe(0);
+  });
+
+  it("overlays latest selection onto a stale content snapshot store", () => {
+    const initial = createInitialStore();
+    const next = projectReducer(initial, {
+      type: "SET_SELECTION",
+      selection: {
+        ...initial.committed.selection,
+        trackIds: ["trk-drums"],
+      },
+    });
+    const subscriptions = new ProjectStoreSubscriptions(initial, false, false);
+    subscriptions.update(initial, next, false, false);
+
+    const content = subscriptions.getContentSnapshot();
+    const selection = subscriptions.getSelectionSnapshot();
+
+    expect(content.store.committed.selection).not.toBe(selection.selection);
+    expect(content.store.committed.selection.trackIds).not.toEqual(
+      selection.selection.trackIds,
+    );
+
+    const overlaid = overlayStoreSelection(content.store, selection.selection);
+    expect(overlaid.committed.selection).toBe(selection.selection);
+    expect(overlaid.committed.selection.trackIds).toEqual(["trk-drums"]);
+  });
+
+  it("returns the same store reference when selection already matches", () => {
+    const store = createInitialStore();
+    expect(overlayStoreSelection(store, store.committed.selection)).toBe(store);
   });
 
   it("notifies both listeners when content edits also change selection", () => {
