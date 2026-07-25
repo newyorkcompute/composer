@@ -193,7 +193,16 @@ export function useClipDrag({
           const nextIdKey = previewClipIdKey(next);
           if (nextIdKey !== movePreviewReactIdsRef.current) {
             movePreviewReactIdsRef.current = nextIdKey;
+            const dragClipId = drag.clipId;
             setMovePreviewByClipId(buildBaselinePreviewMap(drag, next.keys()));
+            // React re-render reapplies baseline left/width when isDragging flips.
+            requestAnimationFrame(() => {
+              const active = clipDragRefTyped.current;
+              if (!active || active.clipId !== dragClipId || !isAudioEditMode(active.mode)) {
+                return;
+              }
+              paintAudioPreviews(active.previewByClipId);
+            });
           }
           return;
         }

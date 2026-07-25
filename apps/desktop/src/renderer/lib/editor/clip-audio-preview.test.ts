@@ -7,7 +7,6 @@ import {
   AUDIO_CLIP_PREVIEW_FADE_IN_VAR,
   AUDIO_CLIP_PREVIEW_SOURCE_OFFSET_VAR,
   clearAudioClipPreview,
-  notifyAudioClipPreview,
   paintAudioClipPreview,
   readAudioClipPreviewOverrides,
   subscribeAudioClipPreview,
@@ -58,6 +57,9 @@ function createMockElement(): HTMLElement {
   } as unknown as HTMLElement;
 
   const element = {
+    dataset: {
+      clipId: "clip-audio",
+    },
     style: {
       get left() {
         return style.get("left") ?? "";
@@ -258,15 +260,56 @@ describe("readAudioClipPreviewOverrides", () => {
 });
 
 describe("subscribeAudioClipPreview", () => {
-  it("notifies listeners when preview paint runs", () => {
-    const listener = vi.fn();
-    const unsubscribe = subscribeAudioClipPreview(listener);
+  it("notifies only listeners for the matching clip", () => {
+    const matchingListener = vi.fn();
+    const otherListener = vi.fn();
+    const unsubscribeMatching = subscribeAudioClipPreview("clip-audio", matchingListener);
+    const unsubscribeOther = subscribeAudioClipPreview("clip-other", otherListener);
     const element = createMockElement();
 
     paintAudioClipPreview(element, audioClip, audioClip, 24, "fade-out");
-    notifyAudioClipPreview();
 
-    expect(listener).toHaveBeenCalledTimes(2);
-    unsubscribe();
+    expect(matchingListener).toHaveBeenCalledTimes(1);
+    expect(otherListener).not.toHaveBeenCalled();
+
+    unsubscribeMatching();
+    unsubscribeOther();
+  });
+
+  it("ignores stale deferred clears when a new preview paint starts", () => {
+    const rafCallbacks: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+
+    const flushDeferredClear = () => {
+      while (rafCallbacks.length > 0) {
+        const callbacks = rafCallbacks.splice(0, rafCallbacks.length);
+        for (const callback of callbacks) {
+          callback(0);
+        }
+      }
+    };
+
+    const element = createMockElement();
+    const preview: AudioClip = {
+      ...audioClip,
+      fadeInBeats: 3,
+      fadeOutBeats: 1,
+    };
+
+    paintAudioClipPreview(element, preview, audioClip, 24, "fade-out");
+    clearAudioClipPreview(element, audioClip, 24, "fade-out", {
+      deferWaveformClear: true,
+    });
+
+    paintAudioClipPreview(element, preview, audioClip, 24, "fade-out");
+    flushDeferredClear();
+
+    expect(element.hasAttribute(AUDIO_CLIP_PREVIEW_ACTIVE_ATTR)).toBe(true);
+    expect(element.style.getPropertyValue(AUDIO_CLIP_PREVIEW_FADE_IN_VAR)).toBe("3");
+
+    vi.unstubAllGlobals();
   });
 });

@@ -1,4 +1,4 @@
-import type { AudioClip } from "@/lib/project";
+import type { AudioClip, ClipId } from "@/lib/project";
 import {
   audioFadeInHandleLeftPx,
   audioFadeOutHandleRightPx,
@@ -21,7 +21,9 @@ export const AUDIO_CLIP_PREVIEW_FADE_OUT_VAR =
 
 type AudioClipPreviewListener = () => void;
 
-const listeners = new Set<AudioClipPreviewListener>();
+const listenersByClipId = new Map<ClipId, Set<AudioClipPreviewListener>>();
+const deferredClearGenerationByElement = new WeakMap<HTMLElement, number>();
+let nextDeferredClearGeneration = 0;
 
 function previewScaledLeftStyle(startBeat: number, pixelsPerBeat: number): string {
   const leftPx = beatToPx(startBeat, pixelsPerBeat);
@@ -34,6 +36,15 @@ function previewScaledFadeHandleOffsetStyle(offsetPx: number): string {
 
 function clipVisualWidthPx(durationBeats: number, pixelsPerBeat: number): number {
   return Math.max(beatToPx(durationBeats, pixelsPerBeat), MIN_CLIP_VISUAL_WIDTH_PX);
+}
+
+function readClipId(element: HTMLElement): ClipId | null {
+  const clipId = element.dataset.clipId?.trim();
+  return clipId ? clipId : null;
+}
+
+function cancelDeferredClears(element: HTMLElement): void {
+  deferredClearGenerationByElement.set(element, ++nextDeferredClearGeneration);
 }
 
 function paintFadeHandles(
@@ -92,16 +103,31 @@ function clearPreviewWaveformVars(element: HTMLElement): void {
   element.removeAttribute(AUDIO_CLIP_PREVIEW_ACTIVE_ATTR);
 }
 
-export function notifyAudioClipPreview(): void {
+export function notifyAudioClipPreview(clipId: ClipId): void {
+  const listeners = listenersByClipId.get(clipId);
+  if (!listeners) return;
   for (const listener of listeners) {
     listener();
   }
 }
 
-export function subscribeAudioClipPreview(listener: AudioClipPreviewListener): () => void {
+export function subscribeAudioClipPreview(
+  clipId: ClipId,
+  listener: AudioClipPreviewListener,
+): () => void {
+  let listeners = listenersByClipId.get(clipId);
+  if (!listeners) {
+    listeners = new Set();
+    listenersByClipId.set(clipId, listeners);
+  }
   listeners.add(listener);
   return () => {
-    listeners.delete(listener);
+    const current = listenersByClipId.get(clipId);
+    if (!current) return;
+    current.delete(listener);
+    if (current.size === 0) {
+      listenersByClipId.delete(clipId);
+    }
   };
 }
 
@@ -159,7 +185,10 @@ function finishAudioClipPreviewClear(
   if (baseline) {
     paintFadeHandles(element, baseline, pixelsPerBeat);
   }
-  notifyAudioClipPreview();
+  const clipId = readClipId(element);
+  if (clipId) {
+    notifyAudioClipPreview(clipId);
+  }
 }
 
 export function paintAudioClipPreview(
@@ -169,11 +198,15 @@ export function paintAudioClipPreview(
   pixelsPerBeat: number,
   _mode: AudioClipDragMode,
 ): void {
+  cancelDeferredClears(element);
   restoreClipGeometry(element, previewClip, pixelsPerBeat);
   paintFadeHandles(element, previewClip, pixelsPerBeat);
   setPreviewWaveformVars(element, previewClip);
   element.classList.add("is-dragging");
-  notifyAudioClipPreview();
+  const clipId = readClipId(element);
+  if (clipId) {
+    notifyAudioClipPreview(clipId);
+  }
 }
 
 export type ClearAudioClipPreviewOptions = {
@@ -188,6 +221,8 @@ export function clearAudioClipPreview(
   _mode: AudioClipDragMode,
   options?: ClearAudioClipPreviewOptions,
 ): void {
+  cancelDeferredClears(element);
+  const deferredGeneration = deferredClearGenerationByElement.get(element) ?? 0;
   element.classList.remove("is-dragging");
 
   if (!baseline) {
@@ -200,6 +235,7 @@ export function clearAudioClipPreview(
   if (options?.deferWaveformClear) {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
+        if (deferredClearGenerationByElement.get(element) !== deferredGeneration) return;
         finishAudioClipPreviewClear(element, baseline, pixelsPerBeat);
       });
     });

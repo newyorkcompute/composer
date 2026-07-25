@@ -17,6 +17,8 @@ const WAVEFORM_CANVAS_LEFT_VAR = "--editor-waveform-canvas-left";
 
 type AudioClipWaveformProps = {
   assetPath: string;
+  /** When set, redraws only for arrangement preview updates on this clip. */
+  clipId?: string;
   /** Scopes cache keys so project-relative paths cannot collide across sessions. */
   cacheNamespace?: string;
   sourceOffsetBeats?: number;
@@ -39,6 +41,7 @@ function beatsToSeconds(beats: number, tempoBpm: number): number {
 
 export const AudioClipWaveform = memo(function AudioClipWaveform({
   assetPath,
+  clipId,
   cacheNamespace,
   sourceOffsetBeats = 0,
   durationBeats,
@@ -259,7 +262,10 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
 
   useEffect(() => subscribeWaveformViewport(redraw), [redraw]);
 
-  useEffect(() => subscribeAudioClipPreview(redraw), [redraw]);
+  useEffect(() => {
+    if (!clipId) return;
+    return subscribeAudioClipPreview(clipId, redraw);
+  }, [clipId, redraw]);
 
   const isLoading = isVisible && (status.state === "idle" || status.state === "loading");
   const isError = status.state === "error";
