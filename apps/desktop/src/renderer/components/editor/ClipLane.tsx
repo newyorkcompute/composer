@@ -89,6 +89,14 @@ import {
   resizeAudioGenerationRangeEnd,
   resizeAudioGenerationRangeStart,
 } from "@/lib/music/audio-generation-range";
+import {
+  buildBaselinePreviewMap,
+  clearGeometricClipPreview,
+  isGeometricDragMode,
+  paintGeometricClipPreview,
+  previewClipIdKey,
+  type MovePreviewEntry,
+} from "@/lib/editor/clip-geometric-preview";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 
 type ClipDragMode =
@@ -116,11 +124,6 @@ function isAudioEditMode(mode: ClipDragMode): boolean {
 function isMidiEdgeEditMode(mode: ClipDragMode): boolean {
   return MIDI_EDGE_EDIT_MODES.includes(mode);
 }
-
-type MovePreviewEntry = {
-  kind: "midi" | "audio";
-  clip: MidiClip | AudioClip;
-};
 
 type ClipDragState = {
   mode: ClipDragMode;
@@ -350,6 +353,7 @@ const ClipBlock = memo(function ClipBlock({
   projectMaxBeat,
   audioSnap,
   audioSourceDurationBeats,
+  onClipElement,
   onClipPointerDown,
   onClipDoubleClick,
   onClipKeyDown,
@@ -367,6 +371,7 @@ const ClipBlock = memo(function ClipBlock({
   projectMaxBeat: number;
   audioSnap: number | null;
   audioSourceDurationBeats: number | null;
+  onClipElement?: (element: HTMLElement | null) => void;
   onClipPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
   onClipDoubleClick: (event: ReactMouseEvent<HTMLElement>) => void;
   onClipKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
@@ -441,6 +446,7 @@ const ClipBlock = memo(function ClipBlock({
 
   return (
     <div
+      ref={onClipElement}
       role={accessibility.role}
       tabIndex={accessibility.tabIndex}
       className={`editor-clip ${isSelected ? "is-selected" : ""} ${isDragging ? "is-dragging" : ""} ${isPreview ? "is-preview" : ""} ${isLocked ? "is-locked" : ""}`}
@@ -620,6 +626,8 @@ export function ClipLane({
 
   const clipAreaRef = useRef<HTMLDivElement>(null);
   const clipDragRef = useRef<ClipDragState | null>(null);
+  const clipElementsByIdRef = useRef(new Map<ClipId, HTMLElement>());
+  const movePreviewReactIdsRef = useRef<string | null>(null);
   const marqueeDragRef = useRef<MarqueeDragState | null>(null);
   const audioGenerationDraftDragRef =
     useRef<AudioGenerationDraftDragState | null>(null);
@@ -992,12 +1000,42 @@ export function ClipLane({
       const maxBeat = projectEndBeat(currentProject.lengthBars, beatsPerBar);
       const snap = snapBeatsForMode(snapModeRef.current, beatsPerBar);
       const rawDeltaBeats = pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current);
+      const geometricDragMode = isGeometricDragMode(drag.mode) ? drag.mode : null;
+
+      const paintGeometricPreviews = (next: Map<ClipId, MovePreviewEntry>) => {
+        if (!geometricDragMode) return;
+        const pixelsPerBeat = pixelsPerBeatRef.current;
+        const baselines = buildBaselinePreviewMap(drag, next.keys());
+        for (const [clipId, entry] of next) {
+          const element = clipElementsByIdRef.current.get(clipId);
+          const baseline = baselines.get(clipId)?.clip;
+          if (!element || !baseline) continue;
+          paintGeometricClipPreview(
+            element,
+            entry.clip,
+            baseline,
+            pixelsPerBeat,
+            geometricDragMode,
+          );
+        }
+      };
 
       const commitPreview = (next: Map<ClipId, MovePreviewEntry>) => {
         const fingerprint = movePreviewFingerprint(next);
         if (fingerprint === drag.lastPreviewFingerprint) return;
         drag.lastPreviewFingerprint = fingerprint;
         drag.previewByClipId = next;
+
+        if (geometricDragMode) {
+          paintGeometricPreviews(next);
+          const nextIdKey = previewClipIdKey(next);
+          if (nextIdKey !== movePreviewReactIdsRef.current) {
+            movePreviewReactIdsRef.current = nextIdKey;
+            setMovePreviewByClipId(buildBaselinePreviewMap(drag, next.keys()));
+          }
+          return;
+        }
+
         setMovePreviewByClipId(next);
       };
 
@@ -1234,6 +1272,26 @@ export function ClipLane({
         setClipSelection(drag.clipId, drag.trackId, drag.additive);
       }
 
+      if (isGeometricDragMode(drag.mode)) {
+        const baselines = buildBaselinePreviewMap(drag, drag.previewByClipId.keys());
+        const pixelsPerBeat = pixelsPerBeatRef.current;
+        const restoreFromPreview = Boolean(drag.didDrag && commit);
+        for (const clipId of drag.previewByClipId.keys()) {
+          const element = clipElementsByIdRef.current.get(clipId);
+          if (!element) continue;
+          const widthSource = restoreFromPreview
+            ? (drag.previewByClipId.get(clipId)?.clip ?? null)
+            : (baselines.get(clipId)?.clip ?? null);
+          clearGeometricClipPreview(
+            element,
+            widthSource,
+            pixelsPerBeat,
+            drag.mode,
+          );
+        }
+      }
+
+      movePreviewReactIdsRef.current = null;
       clipDragRef.current = null;
       setMovePreviewByClipId(null);
     },
@@ -1626,6 +1684,25 @@ export function ClipLane({
   const audioSnap = snapBeatsForMode(snapMode, beatsPerBar);
   const waveformCacheNamespace = waveformCache.getNamespace();
 
+  const clipElementCallbacksRef = useRef(
+    new Map<ClipId, (element: HTMLElement | null) => void>(),
+  );
+
+  const bindClipElement = useCallback((clipId: ClipId) => {
+    let callback = clipElementCallbacksRef.current.get(clipId);
+    if (!callback) {
+      callback = (element: HTMLElement | null) => {
+        if (element) {
+          clipElementsByIdRef.current.set(clipId, element);
+        } else {
+          clipElementsByIdRef.current.delete(clipId);
+        }
+      };
+      clipElementCallbacksRef.current.set(clipId, callback);
+    }
+    return callback;
+  }, []);
+
   const beginClipDragRef = useRef(beginClipDrag);
   beginClipDragRef.current = beginClipDrag;
   const handleClipDoubleClickRef = useRef(handleClipDoubleClick);
@@ -1827,6 +1904,7 @@ export function ClipLane({
                     projectMaxBeat={projectMaxBeat}
                     audioSnap={audioSnap}
                     audioSourceDurationBeats={clipSourceDurationBeats}
+                    onClipElement={bindClipElement(clip.id)}
                     onClipPointerDown={handleClipPointerDown}
                     onClipDoubleClick={handleClipDoubleClickEvent}
                     onClipKeyDown={handleClipKeyDown}

@@ -5,11 +5,13 @@ import {
   DEFAULT_OVERSCAN_BARS,
   filterClipsInViewport,
   filterNotesInVisibleBeatRange,
+  filterNotesInVisiblePitchRange,
   indexRangeSpacerHeights,
   noteIntersectsBeatRange,
   visibleBarRange,
   visibleBeatRange,
   visibleIndexRange,
+  visiblePitchBandFromRowRange,
 } from "./viewport-window";
 
 describe("visibleBeatRange", () => {
@@ -144,6 +146,41 @@ describe("filterNotesInVisibleBeatRange", () => {
     expect(
       filterNotesInVisibleBeatRange(notes, 0, 0, 2, new Set(["c"])),
     ).toEqual([notes[0], notes[2]]);
+  });
+});
+
+describe("filterNotesInVisiblePitchRange", () => {
+  const notes = [
+    { id: "a", pitch: 48 },
+    { id: "b", pitch: 60 },
+    { id: "c", pitch: 72 },
+  ] as const;
+
+  it("keeps notes inside the visible pitch band", () => {
+    expect(
+      filterNotesInVisiblePitchRange(notes, 55, 65, new Set()),
+    ).toEqual([notes[1]]);
+  });
+
+  it("always keeps pinned note ids", () => {
+    expect(
+      filterNotesInVisiblePitchRange(notes, 55, 65, new Set(["a", "c"])),
+    ).toEqual([notes[0], notes[1], notes[2]]);
+  });
+});
+
+describe("visiblePitchBandFromRowRange", () => {
+  const rowIndexToPitch = (row: number) => 127 - row;
+
+  it("maps row indices to min/max pitch", () => {
+    expect(visiblePitchBandFromRowRange(2, 5, rowIndexToPitch)).toEqual({
+      minPitch: 123,
+      maxPitch: 125,
+    });
+  });
+
+  it("returns null for empty row ranges", () => {
+    expect(visiblePitchBandFromRowRange(3, 3, rowIndexToPitch)).toBeNull();
   });
 });
 

@@ -168,3 +168,29 @@ export function filterNotesInVisibleBeatRange<T extends { id: string; startBeat:
     );
   });
 }
+
+/** Pitch span for a visible row index range (caller supplies rowIndexToPitch to avoid circular imports). */
+export function visiblePitchBandFromRowRange(
+  startIndex: number,
+  endIndex: number,
+  rowIndexToPitch: (rowIndex: number) => number,
+): { minPitch: number; maxPitch: number } | null {
+  if (endIndex <= startIndex) return null;
+  return {
+    minPitch: rowIndexToPitch(endIndex - 1),
+    maxPitch: rowIndexToPitch(startIndex),
+  };
+}
+
+export function filterNotesInVisiblePitchRange<T extends { id: string; pitch: number }>(
+  notes: readonly T[],
+  minPitch: number,
+  maxPitch: number,
+  alwaysVisibleNoteIds: ReadonlySet<string>,
+): T[] {
+  return notes.filter(
+    (note) =>
+      alwaysVisibleNoteIds.has(note.id) ||
+      (note.pitch >= minPitch && note.pitch <= maxPitch),
+  );
+}
