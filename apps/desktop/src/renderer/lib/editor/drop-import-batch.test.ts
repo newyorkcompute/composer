@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { fitClipWithinProject } from "./clip-edit";
 import {
   createDropImportBatchState,
-  fitClipWithinProject,
   recordBatchClipPlacement,
   resolveBatchFileOptions,
 } from "./drop-import-batch";

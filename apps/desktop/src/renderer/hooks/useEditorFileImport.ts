@@ -1,0 +1,213 @@
+"use client";
+
+import { useCallback, useRef, useState, type RefObject } from "react";
+import {
+  applyImportedAudio,
+  applyImportedMidi,
+  cleanupStagedAsset,
+  importDroppedFiles,
+  type EditorFileImportDeps,
+} from "@/lib/editor/editor-file-import";
+import {
+  resolveDropImportOptions as resolveDropImportOptionsFromLib,
+  type DropImportOptions,
+} from "@/lib/editor/drop-import-options";
+import type { SnapMode } from "@/lib/editor/clip-edit";
+import {
+  beginImportBatch,
+  bumpProjectGeneration,
+  createImportGuard,
+  isImportStale,
+} from "@/lib/editor/import-guard";
+import type { ImportContext } from "../../shared/ipc";
+import { useProjectStore } from "./useProjectStore";
+
+export function useEditorFileImport(params: {
+  clipScrollRef: RefObject<HTMLDivElement | null>;
+  trackScrollRef: RefObject<HTMLDivElement | null>;
+  pixelsPerBeat: number;
+  trackRowHeight: number;
+  snapMode: SnapMode;
+}): {
+  importError: string | null;
+  isFileDragOver: boolean;
+  handleMidiImport: () => void | Promise<void>;
+  handleAudioImport: () => void | Promise<void>;
+  handleFileDragEnter: (event: React.DragEvent<HTMLDivElement>) => void;
+  handleFileDragOver: (event: React.DragEvent<HTMLDivElement>) => void;
+  handleFileDragLeave: (event: React.DragEvent<HTMLDivElement>) => void;
+  handleFileDrop: (event: React.DragEvent<HTMLDivElement>) => void;
+} {
+  const { clipScrollRef, trackScrollRef, pixelsPerBeat, trackRowHeight, snapMode } =
+    params;
+  const { project, store, dispatch, projectGeneration } = useProjectStore();
+
+  const [importError, setImportError] = useState<string | null>(null);
+  const [isFileDragOver, setIsFileDragOver] = useState(false);
+  const importGuardRef = useRef(createImportGuard());
+  const projectGenerationRef = useRef(projectGeneration);
+  projectGenerationRef.current = projectGeneration;
+  if (importGuardRef.current.projectGeneration !== projectGeneration) {
+    importGuardRef.current = bumpProjectGeneration(
+      importGuardRef.current,
+      projectGeneration,
+    );
+  }
+
+  const importContext = useCallback(
+    (): ImportContext => ({ projectGeneration: projectGenerationRef.current }),
+    [],
+  );
+
+  const getImportDeps = useCallback(
+    (): EditorFileImportDeps => ({
+      guard: {
+        get: () => importGuardRef.current,
+        set: (guard) => {
+          importGuardRef.current = guard;
+        },
+      },
+      dispatch,
+      cleanupStagedAsset,
+      importAudioData:
+        typeof window.composer.files.importAudioData === "function"
+          ? window.composer.files.importAudioData
+          : undefined,
+      importContext,
+    }),
+    [dispatch, importContext],
+  );
+
+  // Hybrid is intentional — do not "fix" to all-project or all-committed:
+  // - tracks: resolved project (matches TrackList/ClipLane under preview)
+  // - length/timeSig: committed (apply/fit write committed; preview-only
+  //   preferTrackId → resolveImportTrackId misses → new track, which is correct)
+  const resolveDropImportOptions = useCallback(
+    (clientX: number, clientY: number): DropImportOptions =>
+      resolveDropImportOptionsFromLib(clientX, clientY, {
+        clipScroll: clipScrollRef.current,
+        trackScroll: trackScrollRef.current,
+        pixelsPerBeat,
+        trackRowHeight,
+        lengthBars: store.committed.lengthBars,
+        beatsPerBar: store.committed.timeSignature.beatsPerBar,
+        tracks: project.tracks,
+        snapMode,
+      }),
+    [
+      clipScrollRef,
+      pixelsPerBeat,
+      project.tracks,
+      snapMode,
+      store.committed.lengthBars,
+      store.committed.timeSignature.beatsPerBar,
+      trackRowHeight,
+      trackScrollRef,
+    ],
+  );
+
+  const handleMidiImport = useCallback(async () => {
+    setImportError(null);
+    const batch = beginImportBatch(importGuardRef.current);
+    importGuardRef.current = batch.guard;
+    const imported = await window.composer.files.importMidi();
+    if (!imported) return;
+    try {
+      await applyImportedMidi(
+        store.committed,
+        imported,
+        {},
+        batch.token,
+        getImportDeps(),
+      );
+    } catch (error) {
+      setImportError(
+        error instanceof Error ? error.message : "MIDI import failed.",
+      );
+    }
+  }, [getImportDeps, store.committed]);
+
+  const handleAudioImport = useCallback(async () => {
+    setImportError(null);
+    const batch = beginImportBatch(importGuardRef.current);
+    importGuardRef.current = batch.guard;
+    const imported = await window.composer.files.importAudio();
+    if (!imported) return;
+    if (isImportStale(importGuardRef.current, batch.token)) {
+      await cleanupStagedAsset(imported.assetPath, batch.token);
+      return;
+    }
+    try {
+      await applyImportedAudio(
+        store.committed,
+        imported,
+        {},
+        batch.token,
+        getImportDeps(),
+      );
+    } catch (error) {
+      setImportError(
+        error instanceof Error ? error.message : "Audio import failed.",
+      );
+    }
+  }, [getImportDeps, store.committed]);
+
+  const handleDroppedFiles = useCallback(
+    async (fileList: FileList | File[], dropOptions: DropImportOptions = {}) => {
+      setImportError(null);
+      const error = await importDroppedFiles(
+        store.committed,
+        fileList,
+        dropOptions,
+        getImportDeps(),
+      );
+      if (error) {
+        setImportError(error);
+      }
+    },
+    [getImportDeps, store.committed],
+  );
+
+  const handleFileDragEnter = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    setIsFileDragOver(true);
+  }, []);
+
+  const handleFileDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    if (!event.dataTransfer.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+    setIsFileDragOver(true);
+  }, []);
+
+  const handleFileDragLeave = useCallback((event: React.DragEvent<HTMLDivElement>) => {
+    const related = event.relatedTarget as Node | null;
+    if (related && event.currentTarget.contains(related)) return;
+    setIsFileDragOver(false);
+  }, []);
+
+  const handleFileDrop = useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      setIsFileDragOver(false);
+      if (event.dataTransfer.files.length > 0) {
+        const dropOptions = resolveDropImportOptions(event.clientX, event.clientY);
+        void handleDroppedFiles(event.dataTransfer.files, dropOptions);
+      }
+    },
+    [handleDroppedFiles, resolveDropImportOptions],
+  );
+
+  return {
+    importError,
+    isFileDragOver,
+    handleMidiImport,
+    handleAudioImport,
+    handleFileDragEnter,
+    handleFileDragOver,
+    handleFileDragLeave,
+    handleFileDrop,
+  };
+}

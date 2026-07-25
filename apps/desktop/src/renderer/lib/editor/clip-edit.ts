@@ -197,6 +197,31 @@ export function projectEndBeat(lengthBars: number, beatsPerBar: number): Beat {
   return lengthBars * beatsPerBar;
 }
 
+/**
+ * Fit a clip inside the project timeline. Returns null when it cannot fit at all.
+ * Partial overlap at the right edge clamps duration instead of extending the project.
+ */
+export function fitClipWithinProject(
+  startBeat: Beat,
+  durationBeats: Beat,
+  lengthBars: number,
+  beatsPerBar: number,
+): { startBeat: Beat; durationBeats: Beat } | null {
+  if (durationBeats <= 0) return null;
+
+  const endBeat = projectEndBeat(lengthBars, beatsPerBar);
+  if (startBeat >= endBeat) return null;
+
+  const maxDuration = endBeat - startBeat;
+  const fittedDuration = Math.min(durationBeats, maxDuration);
+  if (fittedDuration <= 0) return null;
+
+  return {
+    startBeat,
+    durationBeats: fittedDuration,
+  };
+}
+
 export function moveMidiClip(
   clip: MidiClip,
   rawDeltaBeats: Beat,
