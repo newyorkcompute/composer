@@ -140,7 +140,7 @@ describe("paintAudioClipPreview", () => {
     expect((element.querySelector(".editor-clip-fade-in") as HTMLElement).style.left).toContain("px");
   });
 
-  it("only updates width for trim-end", () => {
+  it("keeps clip geometry for trim-end", () => {
     const element = createMockElement();
     const preview: AudioClip = {
       ...audioClip,
@@ -149,12 +149,42 @@ describe("paintAudioClipPreview", () => {
 
     paintAudioClipPreview(element, preview, audioClip, 24, "trim-end");
 
-    expect(element.style.left).toBe("");
+    expect(element.style.left).toContain("96px");
     expect(element.style.width).toContain("120px");
+  });
+
+  it("keeps clip geometry for fade-only drags", () => {
+    const element = createMockElement();
+    const preview: AudioClip = {
+      ...audioClip,
+      fadeInBeats: 2,
+      fadeOutBeats: 3,
+    };
+
+    paintAudioClipPreview(element, preview, audioClip, 24, "fade-in");
+
+    expect(element.style.left).toContain("96px");
+    expect(element.style.width).toContain("192px");
   });
 });
 
 describe("clearAudioClipPreview", () => {
+  it("restores baseline geometry for fade-only drags", () => {
+    const element = createMockElement();
+    const preview: AudioClip = {
+      ...audioClip,
+      fadeInBeats: 3,
+      fadeOutBeats: 1,
+    };
+
+    paintAudioClipPreview(element, preview, audioClip, 24, "fade-out");
+    clearAudioClipPreview(element, audioClip, 24, "fade-out");
+
+    expect(element.style.left).toContain("96px");
+    expect(element.style.width).toContain("192px");
+    expect(element.hasAttribute(AUDIO_CLIP_PREVIEW_ACTIVE_ATTR)).toBe(false);
+  });
+
   it("restores baseline geometry and clears preview vars", () => {
     const element = createMockElement();
     const preview: AudioClip = {

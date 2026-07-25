@@ -141,57 +141,70 @@ export function readAudioClipPreviewOverrides(
   };
 }
 
+function restoreClipGeometry(
+  element: HTMLElement,
+  clip: AudioClip,
+  pixelsPerBeat: number,
+): void {
+  element.style.left = previewScaledLeftStyle(clip.startBeat, pixelsPerBeat);
+  element.style.width = clipPreviewWidthStyle(clip.durationBeats, pixelsPerBeat);
+}
+
+function finishAudioClipPreviewClear(
+  element: HTMLElement,
+  baseline: AudioClip | null,
+  pixelsPerBeat: number,
+): void {
+  clearPreviewWaveformVars(element);
+  if (baseline) {
+    paintFadeHandles(element, baseline, pixelsPerBeat);
+  }
+  notifyAudioClipPreview();
+}
+
 export function paintAudioClipPreview(
   element: HTMLElement,
   previewClip: AudioClip,
   _baselineClip: AudioClip,
   pixelsPerBeat: number,
-  mode: AudioClipDragMode,
+  _mode: AudioClipDragMode,
 ): void {
-  if (mode === "trim-start") {
-    element.style.left = previewScaledLeftStyle(previewClip.startBeat, pixelsPerBeat);
-    element.style.width = clipPreviewWidthStyle(previewClip.durationBeats, pixelsPerBeat);
-  } else if (mode === "trim-end") {
-    element.style.removeProperty("left");
-    element.style.width = clipPreviewWidthStyle(previewClip.durationBeats, pixelsPerBeat);
-  } else {
-    element.style.removeProperty("left");
-    element.style.removeProperty("width");
-  }
-
+  restoreClipGeometry(element, previewClip, pixelsPerBeat);
   paintFadeHandles(element, previewClip, pixelsPerBeat);
   setPreviewWaveformVars(element, previewClip);
   element.classList.add("is-dragging");
   notifyAudioClipPreview();
 }
 
+export type ClearAudioClipPreviewOptions = {
+  /** Defer waveform var clear until after React commits patched clip props. */
+  deferWaveformClear?: boolean;
+};
+
 export function clearAudioClipPreview(
   element: HTMLElement,
   baseline: AudioClip | null,
   pixelsPerBeat: number,
-  mode: AudioClipDragMode,
+  _mode: AudioClipDragMode,
+  options?: ClearAudioClipPreviewOptions,
 ): void {
   element.classList.remove("is-dragging");
-  clearPreviewWaveformVars(element);
 
   if (!baseline) {
     element.style.removeProperty("left");
     element.style.removeProperty("width");
-    notifyAudioClipPreview();
+  } else {
+    restoreClipGeometry(element, baseline, pixelsPerBeat);
+  }
+
+  if (options?.deferWaveformClear) {
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        finishAudioClipPreviewClear(element, baseline, pixelsPerBeat);
+      });
+    });
     return;
   }
 
-  if (mode === "trim-start") {
-    element.style.left = previewScaledLeftStyle(baseline.startBeat, pixelsPerBeat);
-    element.style.width = clipPreviewWidthStyle(baseline.durationBeats, pixelsPerBeat);
-  } else if (mode === "trim-end") {
-    element.style.removeProperty("left");
-    element.style.width = clipPreviewWidthStyle(baseline.durationBeats, pixelsPerBeat);
-  } else {
-    element.style.removeProperty("left");
-    element.style.removeProperty("width");
-  }
-
-  paintFadeHandles(element, baseline, pixelsPerBeat);
-  notifyAudioClipPreview();
+  finishAudioClipPreviewClear(element, baseline, pixelsPerBeat);
 }

@@ -465,6 +465,7 @@ export function useClipDrag({
             restoreClip,
             pixelsPerBeat,
             drag.mode as AudioClipDragMode,
+            restoreFromPreview ? { deferWaveformClear: true } : undefined,
           );
         }
       }
