@@ -245,7 +245,9 @@ export function PianoRoll({
   const gridPointerRef = useRef<{ x: number; y: number } | null>(null);
   const noteClipboardRef = useRef<PianoRollNoteClipboard | null>(null);
   const noteElementsByIdRef = useRef(new Map<string, HTMLElement>());
-  const [draggingNoteId, setDraggingNoteId] = useState<string | null>(null);
+  const [draggingNoteIds, setDraggingNoteIds] = useState<readonly string[] | null>(
+    null,
+  );
   const [marqueeRect, setMarqueeRect] = useState<ContentRect | null>(null);
   const [marqueePreviewNoteIds, setMarqueePreviewNoteIds] = useState<
     readonly string[] | null
@@ -454,8 +456,10 @@ export function PianoRoll({
       selectedSourceDuration,
     );
     const alwaysVisibleNoteIds = new Set(displaySelectedNoteIds);
-    if (draggingNoteId) {
-      alwaysVisibleNoteIds.add(draggingNoteId);
+    if (draggingNoteIds) {
+      for (const noteId of draggingNoteIds) {
+        alwaysVisibleNoteIds.add(noteId);
+      }
     }
     const beatFiltered = filterNotesInVisibleBeatRange(
       displayNotes,
@@ -479,7 +483,7 @@ export function PianoRoll({
   }, [
     displayNotes,
     displaySelectedNoteIds,
-    draggingNoteId,
+    draggingNoteIds,
     pixelsPerBeat,
     project.timeSignature.beatsPerBar,
     scrollLeft,
@@ -1090,7 +1094,7 @@ export function PianoRoll({
       }
 
       noteDragRef.current = null;
-      setDraggingNoteId(null);
+      setDraggingNoteIds(null);
     },
     [
       applyNoteDragPreview,
@@ -1278,7 +1282,7 @@ export function PianoRoll({
       };
 
       noteDragRef.current = dragState;
-      setDraggingNoteId(noteId);
+      setDraggingNoteIds(nextSelectedIds);
       event.currentTarget.setPointerCapture(event.pointerId);
       window.addEventListener("pointermove", dragState.windowHandlers.move);
       window.addEventListener("pointerup", dragState.windowHandlers.up);
@@ -1812,7 +1816,7 @@ export function PianoRoll({
                 );
                 const noteLabel = midiPitchLabel(note.pitch);
                 const showNoteLabel = noteWidth >= 20 && noteHeight >= 10;
-                const isDragging = draggingNoteId === note.id;
+                const isDragging = draggingNoteIds?.includes(note.id) ?? false;
                 return (
                   <button
                     key={note.id}

@@ -131,7 +131,6 @@ export function TimelineRuler() {
   const lastAppliedPointerXRef = useRef<number | null>(null);
   const cycleDragRef = useRef<CycleDragState | null>(null);
   const cyclePreviewRef = useRef<CycleBeatRange | null>(null);
-  const lastComputedCycleRangeRef = useRef<CycleBeatRange | null>(null);
   const cycleDidMoveRef = useRef(false);
   const applyPointerSeekRef = useRef<(clientX: number) => void>(() => {});
   const applyCycleDragRef = useRef<(clientX: number) => void>(() => {});
@@ -187,7 +186,6 @@ export function TimelineRuler() {
         nextRange = moveCycleRange(startRange, deltaBeat, rangeContext);
       }
 
-      lastComputedCycleRangeRef.current = nextRange;
       setCyclePreview(nextRange);
       cyclePreviewRef.current = nextRange;
     },
@@ -223,10 +221,20 @@ export function TimelineRuler() {
 
     const commitDrag = (event: PointerEvent) => {
       if (event.pointerId !== cycleDrag.pointerId) return;
-      flushCycleDrag(event.clientX);
-      const preview = lastComputedCycleRangeRef.current;
+      // move/draw ignore sub-threshold motion during pointermove — do not flush a
+      // click-sized offset into the preview on pointerup.
+      const shouldFlushPreview =
+        cycleDidMoveRef.current ||
+        (cycleDrag.mode !== "move" && cycleDrag.mode !== "draw");
+      if (shouldFlushPreview) {
+        flushCycleDrag(event.clientX);
+      } else {
+        cycleCoalescerRef.current.cancel();
+      }
+      const preview = cyclePreviewRef.current;
       setCycleDrag(null);
       setCyclePreview(null);
+      cyclePreviewRef.current = null;
 
       if (cycleDrag.mode === "draw") {
         // A plain click in the lane (no drag) leaves the cycle untouched.
