@@ -9,9 +9,7 @@
 
 <p align="center">
   <a href="#quick-start"><img src="https://img.shields.io/badge/quick_start-npm_run_dev-0a0b0d?style=flat-square" alt="Quick start" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0a0b0d?style=flat-square" alt="MIT License" /></a>
   <a href="#quick-start"><img src="https://img.shields.io/badge/node-%3E%3D20.19-0a0b0d?style=flat-square" alt="Node.js 20.19+" /></a>
-  <a href="CONTRIBUTING.md"><img src="https://img.shields.io/badge/contributions-welcome-0a0b0d?style=flat-square" alt="Contributions welcome" /></a>
 </p>
 
 ---
@@ -108,10 +106,6 @@ Creating a DMG needs macOS build tools and Python 3.8+ for the optional `appdmg`
 PYTHON=/usr/bin/python3 npm install
 ```
 
-## Contributing
-
-Ideas, bugs, and PRs are welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) and the [`Code of Conduct`](CODE_OF_CONDUCT.md).
-
 ## License
 
-[MIT](LICENSE) © newyorkcompute
+Proprietary. See [LICENSE](LICENSE). All rights reserved © newyorkcompute.
