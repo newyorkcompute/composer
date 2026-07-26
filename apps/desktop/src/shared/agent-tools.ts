@@ -33,6 +33,34 @@ const optionalTrackId = z
   .optional()
   .describe("Target track id from the project overview. Omit to auto-pick.");
 
+export const editNotesOpSchema = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("delete") }),
+  z.object({
+    type: z.literal("setVelocity"),
+    velocity: z.number().int().min(1).max(127),
+  }),
+  z.object({
+    type: z.literal("scaleVelocity"),
+    factor: z.number().min(0).max(4),
+  }),
+  z.object({
+    type: z.literal("transpose"),
+    semitones: z.number().int().min(-48).max(48),
+  }),
+  z.object({
+    type: z.literal("quantize"),
+    snapBeats: z.number().positive().optional(),
+  }),
+  z.object({
+    type: z.literal("shorten"),
+    endBeat: z
+      .number()
+      .describe("Absolute timeline beat to trim note ends to."),
+  }),
+]);
+
+export type EditNotesOp = z.infer<typeof editNotesOpSchema>;
+
 export const AGENT_TOOL_DEFINITIONS = {
   getProjectOverview: {
     description:
@@ -43,6 +71,42 @@ export const AGENT_TOOL_DEFINITIONS = {
     description:
       "Read a compact MIDI excerpt (notes per track) for a bar range. Use it to understand existing musical material before generating complementary parts.",
     inputSchema: z.object({ barRange: optionalBarRange }),
+  },
+  editNotes: {
+    description:
+      "Edit MIDI notes in a clip (velocity, transpose, quantize, delete, shorten) as a non-destructive preview the user can apply or reject. Defaults to the selected MIDI clip, timeline bar range, and selected notes when present.",
+    inputSchema: z.object({
+      clipId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("MIDI clip id. Defaults to the single selected MIDI clip."),
+      barRange: optionalBarRange,
+      noteIds: z
+        .array(z.string().min(1))
+        .optional()
+        .describe(
+          "Note ids to edit. Defaults to the piano-roll note selection when non-empty.",
+        ),
+      pitchMin: z
+        .number()
+        .int()
+        .min(0)
+        .max(127)
+        .optional()
+        .describe("Inclusive minimum MIDI pitch filter."),
+      pitchMax: z
+        .number()
+        .int()
+        .min(0)
+        .max(127)
+        .optional()
+        .describe("Inclusive maximum MIDI pitch filter."),
+      ops: z
+        .array(editNotesOpSchema)
+        .min(1)
+        .describe("Ordered note operations to apply to the resolved targets."),
+    }),
   },
   generateChords: {
     description:

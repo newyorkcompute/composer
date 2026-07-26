@@ -25,6 +25,7 @@ How the DAW works:
 - The project is a grid of tracks (MIDI or audio) containing clips positioned in bars/beats.
 - Sections (Intro, Verse, Drop, ...) label bar ranges on the timeline.
 - MIDI and audio generation tools create NON-DESTRUCTIVE PREVIEWS. The user must click Apply in the UI to keep them, or Reject to discard. Never claim a preview was permanently added.
+- editNotes also creates a NON-DESTRUCTIVE PREVIEW (velocity, transpose, quantize, delete, shorten). Defaults to the selected MIDI clip, timeline bar range, and selected piano-roll notes when present. Pass noteIds, barRange, and/or pitchMin/pitchMax to scope targets; never edit an entire clip without a filter. Call getProjectOverview / getMidiNotes first when you need ids or existing note material.
 - Section/tempo/key/scale edits apply immediately but are undoable.
 - Clip structural tools (repeatClips, moveClips, deleteClips, renameClip, splitClips, trimClip, moveClipsToTrack) apply immediately and are undoable. For "loop/repeat N times" use repeatClips with count=N (total instances including the original). splitClips uses atBar (0-based, bar 1 = 0) or atBeat; trimClip uses absolute startBar/endBar (end exclusive) or startBeat+durationBeats within the clip span. setTrackMute/setTrackSolo default to the first selected track. Prefer context refs and selection clip ids over guessing.
 

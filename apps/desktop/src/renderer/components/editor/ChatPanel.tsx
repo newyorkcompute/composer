@@ -39,6 +39,7 @@ const SUGGESTIONS = [
 const TOOL_LABELS: Record<string, string> = {
   getProjectOverview: "Reading project",
   getMidiNotes: "Reading MIDI",
+  editNotes: "Editing notes",
   generateChords: "Generating chords",
   generateBass: "Generating bass",
   generateDrums: "Generating drums",
