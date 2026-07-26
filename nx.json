@@ -12,6 +12,7 @@
       "!{projectRoot}/scripts/**"
     ],
     "sharedGlobals": [
+      "{workspaceRoot}/package-lock.json",
       "{workspaceRoot}/tsconfig.base.json"
     ]
   },
@@ -33,6 +34,26 @@
       "inputs": [
         "default",
         "^production"
+      ],
+      "cache": true
+    },
+    "test-coverage": {
+      "inputs": [
+        "default",
+        "^production"
+      ],
+      "outputs": [
+        "{projectRoot}/coverage"
+      ],
+      "cache": true
+    },
+    "package": {
+      "inputs": [
+        "production",
+        "^production"
+      ],
+      "outputs": [
+        "{projectRoot}/out"
       ],
       "cache": true
     }
