@@ -51,6 +51,30 @@ describe("project store subscriptions", () => {
     expect(subscriptions.getSelectionSnapshot().version).toBe(1);
   });
 
+  it("syncFromReact tracks the previous store and updates snapshots", () => {
+    const store = createInitialStore();
+    const subscriptions = new ProjectStoreSubscriptions(store, false, false);
+    let selectionNotifications = 0;
+    subscriptions.subscribeSelection(() => {
+      selectionNotifications += 1;
+    });
+
+    const next = projectReducer(store, {
+      type: "SET_SELECTION",
+      selection: {
+        ...store.committed.selection,
+        clipIds: ["clip-drums-drop1"],
+      },
+    });
+    subscriptions.syncFromReact(next, false, false);
+    subscriptions.syncFromReact(next, false, false);
+
+    expect(selectionNotifications).toBe(1);
+    expect(subscriptions.getSelectionSnapshot().selection.clipIds).toEqual([
+      "clip-drums-drop1",
+    ]);
+  });
+
   it("notifies content listeners for content edits without selection changes", () => {
     const store = createInitialStore();
     const subscriptions = new ProjectStoreSubscriptions(store, false, false);

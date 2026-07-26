@@ -58,10 +58,6 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
   const [snapMode, setSnapModeState] = useState<SnapMode>(DEFAULT_SNAP_MODE);
   const [cycleEnabled, setCycleEnabledState] = useState(false);
   const [cycleRange, setCycleRangeState] = useState<CycleBeatRange | null>(null);
-  const cycleEnabledRef = useRef(cycleEnabled);
-  useLayoutEffect(() => {
-    cycleEnabledRef.current = cycleEnabled;
-  });
 
   const setSnapMode = useCallback((mode: SnapMode) => {
     setSnapModeState(mode);
@@ -92,7 +88,7 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
 
   const toggleCycle = useCallback(
     (context?: CycleEnableContext) => {
-      const nextEnabled = !cycleEnabledRef.current;
+      const nextEnabled = !cycleEnabled;
       setCycleEnabledState(nextEnabled);
 
       if (nextEnabled) {
@@ -106,7 +102,7 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
         });
       }
     },
-    [snapMode],
+    [cycleEnabled, snapMode],
   );
 
   const value = useMemo(

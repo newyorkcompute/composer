@@ -70,14 +70,26 @@ export function overlayStoreSelection(
 export class ProjectStoreSubscriptions {
   private contentVersion = 0;
   private selectionVersion = 0;
+  private lastStore: ProjectStore;
   private contentSnapshot: ProjectContentSnapshot;
   private selectionSnapshot: ProjectSelectionSnapshot;
   private readonly contentListeners = new Set<() => void>();
   private readonly selectionListeners = new Set<() => void>();
 
   constructor(store: ProjectStore, canUndo: boolean, canRedo: boolean) {
+    this.lastStore = store;
     this.contentSnapshot = createContentSnapshot(store, canUndo, canRedo, this.contentVersion);
     this.selectionSnapshot = createSelectionSnapshot(store, this.selectionVersion);
+  }
+
+  /**
+   * Keep cached useSyncExternalStore snapshots in lockstep with React state.
+   * Call during render (not in an effect) so getSnapshot never lags dispatch.
+   */
+  syncFromReact(next: ProjectStore, canUndo: boolean, canRedo: boolean): void {
+    if (this.lastStore === next) return;
+    this.update(this.lastStore, next, canUndo, canRedo);
+    this.lastStore = next;
   }
 
   subscribeContent = (listener: () => void): (() => void) => {
