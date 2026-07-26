@@ -3,12 +3,155 @@ import { DEMO_PROJECT } from "./demo";
 import { DEMO_AUDIO_TRACK } from "./test-fixtures";
 import {
   applyPatch,
+  applyPatches,
+  barRangeToBeatRange,
+  barsToBeats,
+  beatsToBars,
   isPreviewOnlyClip,
+  MAX_SECTION_NAME_LENGTH,
+  MAX_TRACK_NAME_LENGTH,
   NoMidiTrackError,
+  normalizeSectionName,
+  normalizeTrackName,
+  notesInBeatRange,
+  projectPlaybackContentLoadKey,
+  projectPlaybackFingerprint,
+  projectPlaybackLoadKey,
+  projectPlaybackMixLoadKey,
   resolveMidiTrackForTool,
 } from "./helpers";
 import { createInitialStore, projectReducer } from "./store";
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "./types";
+import { DEFAULT_AUDIO_CLIP_FIELDS, type MidiNote } from "./types";
+
+const TIME_SIGNATURE = DEMO_PROJECT.timeSignature;
+
+describe("bars and beats conversion", () => {
+  it("converts bars to beats and back", () => {
+    expect(barsToBeats(4, TIME_SIGNATURE)).toBe(16);
+    expect(beatsToBars(16, TIME_SIGNATURE)).toBe(4);
+  });
+
+  it("maps bar ranges to beat ranges", () => {
+    expect(barRangeToBeatRange(2, 6, TIME_SIGNATURE)).toEqual({
+      startBeat: 8,
+      endBeat: 24,
+    });
+  });
+});
+
+describe("applyPatches", () => {
+  it("applies multiple patches in order", () => {
+    const drums = DEMO_PROJECT.tracks.find((track) => track.kind === "midi");
+    if (!drums || drums.kind !== "midi") {
+      throw new Error("Demo project must contain a MIDI track.");
+    }
+    const clip = drums.clips[0];
+
+    const next = applyPatches(DEMO_PROJECT, [
+      {
+        type: "addMidiClip",
+        trackId: drums.id,
+        clip: {
+          ...clip,
+          id: "clip-added",
+          name: "Added",
+          startBeat: 0,
+        },
+      },
+      {
+        type: "removeMidiClip",
+        trackId: drums.id,
+        clipId: clip.id,
+      },
+    ]);
+
+    const updated = next.tracks.find((track) => track.id === drums.id);
+    expect(updated?.kind).toBe("midi");
+    if (updated?.kind === "midi") {
+      expect(updated.clips.map((candidate) => candidate.id)).toEqual(["clip-added"]);
+    }
+  });
+});
+
+describe("notesInBeatRange", () => {
+  const notes: MidiNote[] = [
+    { id: "n1", pitch: 60, startBeat: 0, durationBeats: 2, velocity: 100 },
+    { id: "n2", pitch: 62, startBeat: 4, durationBeats: 1, velocity: 90 },
+    { id: "n3", pitch: 64, startBeat: 8, durationBeats: 2, velocity: 80 },
+  ];
+
+  it("returns notes overlapping the beat range", () => {
+    expect(notesInBeatRange(notes, 1, 5).map((note) => note.id)).toEqual([
+      "n1",
+      "n2",
+    ]);
+    expect(notesInBeatRange(notes, 9, 10).map((note) => note.id)).toEqual([
+      "n3",
+    ]);
+    expect(notesInBeatRange(notes, 3, 4)).toEqual([]);
+  });
+});
+
+describe("name normalization", () => {
+  it("trims and caps track names", () => {
+    expect(normalizeTrackName("  Drums  ")).toBe("Drums");
+    expect(normalizeTrackName("   ")).toBeNull();
+    expect(normalizeTrackName("x".repeat(MAX_TRACK_NAME_LENGTH + 10))).toHaveLength(
+      MAX_TRACK_NAME_LENGTH,
+    );
+  });
+
+  it("trims and caps section names", () => {
+    expect(normalizeSectionName("  Intro  ")).toBe("Intro");
+    expect(normalizeSectionName("")).toBeNull();
+    expect(normalizeSectionName("x".repeat(MAX_SECTION_NAME_LENGTH + 5))).toHaveLength(
+      MAX_SECTION_NAME_LENGTH,
+    );
+  });
+});
+
+describe("playback load keys", () => {
+  it("keeps fingerprint stable for mix-only changes", () => {
+    let store = createInitialStore();
+    const before = projectPlaybackFingerprint(store);
+
+    store = projectReducer(store, {
+      type: "SET_TRACK_VOLUME",
+      trackId: "trk-drums",
+      volume: 0.2,
+    });
+
+    expect(projectPlaybackFingerprint(store)).toBe(before);
+  });
+
+  it("splits content and mix load keys", () => {
+    let store = createInitialStore();
+    const contentBefore = projectPlaybackContentLoadKey(store);
+    const mixBefore = projectPlaybackMixLoadKey(store);
+
+    store = projectReducer(store, {
+      type: "SET_TRACK_PAN",
+      trackId: "trk-drums",
+      pan: -0.5,
+    });
+
+    expect(projectPlaybackContentLoadKey(store)).toBe(contentBefore);
+    expect(projectPlaybackMixLoadKey(store)).not.toBe(mixBefore);
+    expect(projectPlaybackLoadKey(store)).toBe(projectPlaybackContentLoadKey(store));
+  });
+
+  it("bumps content load key for tempo changes", () => {
+    let store = createInitialStore();
+    const before = projectPlaybackContentLoadKey(store);
+
+    store = projectReducer(store, {
+      type: "SET_TEMPO",
+      tempo: 140,
+    });
+
+    expect(projectPlaybackContentLoadKey(store)).not.toBe(before);
+  });
+});
 
 describe("project helpers", () => {
   it("resolves MIDI tracks by tool semantics, not audio selection", () => {

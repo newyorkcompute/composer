@@ -1,0 +1,81 @@
+import { describe, expect, it } from "vitest";
+import { resolveDropImportOptions } from "./drop-import-options";
+
+function fakeScroll(opts: {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  scrollLeft?: number;
+  scrollTop?: number;
+}) {
+  return {
+    scrollLeft: opts.scrollLeft ?? 0,
+    scrollTop: opts.scrollTop ?? 0,
+    getBoundingClientRect: () =>
+      ({
+        left: opts.left,
+        top: opts.top,
+        right: opts.left + opts.width,
+        bottom: opts.top + opts.height,
+        width: opts.width,
+        height: opts.height,
+      }) as DOMRect,
+  };
+}
+
+describe("resolveDropImportOptions", () => {
+  const baseParams = {
+    clipScroll: fakeScroll({
+      left: 200,
+      top: 100,
+      width: 800,
+      height: 400,
+    }),
+    trackScroll: null,
+    pixelsPerBeat: 24,
+    trackRowHeight: 56,
+    lengthBars: 16,
+    beatsPerBar: 4,
+    tracks: [{ id: "trk-a" }, { id: "trk-b" }],
+    snapMode: "beat" as const,
+  };
+
+  it("returns only startBeat when dropped outside the arrangement", () => {
+    expect(resolveDropImportOptions(50, 200, baseParams)).toEqual({
+      startBeat: undefined,
+    });
+  });
+
+  it("forces a new track when dropped below existing tracks", () => {
+    const options = resolveDropImportOptions(400, 320, baseParams);
+    expect(options.forceNewTrack).toBe(true);
+    expect(options.preferTrackId).toBeUndefined();
+    expect(options.startBeat).toBe(8);
+  });
+
+  it("prefers the track under the pointer when over the arrangement", () => {
+    const options = resolveDropImportOptions(400, 130, baseParams);
+    expect(options).toEqual({
+      startBeat: 8,
+      preferTrackId: "trk-a",
+      forceNewTrack: false,
+    });
+  });
+
+  it("snaps startBeat according to snapMode", () => {
+    const barSnapped = resolveDropImportOptions(425, 130, {
+      ...baseParams,
+      snapMode: "bar",
+    });
+    // raw beat ≈ 9.375 → nearest bar (4 beats) = 8
+    expect(barSnapped.startBeat).toBe(8);
+
+    const quarterSnapped = resolveDropImportOptions(425, 130, {
+      ...baseParams,
+      snapMode: "quarter-beat",
+    });
+    // raw beat ≈ 9.375 → nearest quarter beat = 9.5
+    expect(quarterSnapped.startBeat).toBe(9.5);
+  });
+});
