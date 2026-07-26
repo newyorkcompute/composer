@@ -13,6 +13,19 @@ type UseHorizontalScrollViewportOptions = {
   scrollParentSelector?: string;
 };
 
+function bindScrollElementViewport(
+  scrollEl: HTMLElement,
+  scheduleUpdate: () => void,
+): () => void {
+  scrollEl.addEventListener("scroll", scheduleUpdate, { passive: true });
+  const resizeObserver = new ResizeObserver(scheduleUpdate);
+  resizeObserver.observe(scrollEl);
+  return () => {
+    scrollEl.removeEventListener("scroll", scheduleUpdate);
+    resizeObserver.disconnect();
+  };
+}
+
 function resolveScrollElement({
   scrollRef,
   contentRef,
@@ -34,19 +47,21 @@ export function useHorizontalScrollViewport(
   });
   const rafRef = useRef<number | null>(null);
   const optionsRef = useRef(options);
-  optionsRef.current = options;
+  useLayoutEffect(() => {
+    optionsRef.current = options;
+  });
 
   useLayoutEffect(() => {
     let cancelled = false;
-    let scrollEl: HTMLElement | null = null;
-    let resizeObserver: ResizeObserver | null = null;
+    let detach: (() => void) | null = null;
 
     const update = () => {
+      const scrollEl = resolveScrollElement(optionsRef.current);
       if (!scrollEl) return;
       setViewport((prev) => {
         const next = {
-          scrollLeft: scrollEl!.scrollLeft,
-          viewportWidth: scrollEl!.clientWidth,
+          scrollLeft: scrollEl.scrollLeft,
+          viewportWidth: scrollEl.clientWidth,
         };
         if (
           prev.scrollLeft === next.scrollLeft &&
@@ -59,6 +74,7 @@ export function useHorizontalScrollViewport(
     };
 
     const scheduleUpdate = () => {
+      const scrollEl = resolveScrollElement(optionsRef.current);
       if (scrollEl?.dataset.zoomPreview === "true") return;
       if (rafRef.current !== null) return;
       rafRef.current = requestAnimationFrame(() => {
@@ -68,7 +84,7 @@ export function useHorizontalScrollViewport(
     };
 
     const attach = () => {
-      scrollEl = resolveScrollElement(optionsRef.current);
+      const scrollEl = resolveScrollElement(optionsRef.current);
       if (!scrollEl) {
         if (!cancelled) {
           rafRef.current = requestAnimationFrame(() => {
@@ -80,19 +96,15 @@ export function useHorizontalScrollViewport(
       }
 
       update();
-      scrollEl.addEventListener("scroll", scheduleUpdate, { passive: true });
-      resizeObserver = new ResizeObserver(scheduleUpdate);
-      resizeObserver.observe(scrollEl);
+      detach = bindScrollElementViewport(scrollEl, scheduleUpdate);
     };
 
     attach();
 
     return () => {
       cancelled = true;
-      if (scrollEl) {
-        scrollEl.removeEventListener("scroll", scheduleUpdate);
-      }
-      resizeObserver?.disconnect();
+      detach?.();
+      detach = null;
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;

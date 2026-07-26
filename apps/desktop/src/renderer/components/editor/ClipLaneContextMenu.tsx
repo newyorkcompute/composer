@@ -73,7 +73,7 @@ export function ClipLaneContextMenu({
           >
             <span>Create MIDI Region</span>
           </button>
-          <div className="editor-menu-separator" role="separator" />
+          <hr className="editor-menu-separator" />
         </>
       )}
       {track.kind === "audio" && onGenerateAudioHere && (
@@ -102,7 +102,7 @@ export function ClipLaneContextMenu({
           >
             <span>Generate audio here…</span>
           </button>
-          <div className="editor-menu-separator" role="separator" />
+          <hr className="editor-menu-separator" />
         </>
       )}
       <button
@@ -118,7 +118,7 @@ export function ClipLaneContextMenu({
         <span>Paste</span>
         <span className="editor-menu-shortcut">⌘V</span>
       </button>
-      <div className="editor-menu-separator" role="separator" />
+      <hr className="editor-menu-separator" />
       <button
         type="button"
         role="menuitem"

@@ -194,9 +194,11 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       if (removed.length === 0) return state;
       const resolved = resolveProject(state);
       let selection = resolved.selection;
+      const resolvedTracksById = new Map(
+        resolved.tracks.map((track) => [track.id, track]),
+      );
       for (const track of removed) {
-        const resolvedRemoved =
-          resolved.tracks.find((t) => t.id === track.id) ?? track;
+        const resolvedRemoved = resolvedTracksById.get(track.id) ?? track;
         selection = selectionAfterTrackRemoval(
           { ...resolved, selection },
           resolvedRemoved,

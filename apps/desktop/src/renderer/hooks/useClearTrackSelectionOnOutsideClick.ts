@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useLayoutEffect } from "react";
 import {
   isPointerInsideSelectedTracks,
   isPointerInsideSelectionSafeChrome,
@@ -11,7 +11,9 @@ import { useProjectStore } from "./useProjectStore";
 export function useClearTrackSelectionOnOutsideClick(): void {
   const { project, dispatch } = useProjectStore();
   const projectRef = useRef(project);
-  projectRef.current = project;
+  useLayoutEffect(() => {
+    projectRef.current = project;
+  });
 
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {

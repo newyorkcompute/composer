@@ -1,16 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject, useLayoutEffect } from "react";
 import type { BeatRange, IndexRange } from "@/lib/editor/viewport-window";
 import { useClipDrag } from "@/hooks/useClipDrag";
 import { useClipMarqueeSelection } from "@/hooks/useClipMarqueeSelection";
@@ -74,18 +64,29 @@ export function useClipLaneInteraction({
   const clipDragRef = useRef<unknown | null>(null);
   const suppressLaneClickRef = useRef(false);
   const projectRef = useRef(project);
+  useLayoutEffect(() => {
+    projectRef.current = project;
+  });
   const storeRef = useRef(store);
+  useLayoutEffect(() => {
+    storeRef.current = store;
+  });
   const dispatchRef = useRef(dispatch);
+  useLayoutEffect(() => {
+    dispatchRef.current = dispatch;
+  });
   const pixelsPerBeatRef = useRef(pixelsPerBeat);
+  useLayoutEffect(() => {
+    pixelsPerBeatRef.current = pixelsPerBeat;
+  });
   const trackRowHeightRef = useRef(trackRowHeight);
+  useLayoutEffect(() => {
+    trackRowHeightRef.current = trackRowHeight;
+  });
   const snapModeRef = useRef(snapMode);
-
-  projectRef.current = project;
-  storeRef.current = store;
-  dispatchRef.current = dispatch;
-  pixelsPerBeatRef.current = pixelsPerBeat;
-  trackRowHeightRef.current = trackRowHeight;
-  snapModeRef.current = snapMode;
+  useLayoutEffect(() => {
+    snapModeRef.current = snapMode;
+  });
 
   const [laneMenu, setLaneMenu] = useState<LaneContextMenuState | null>(null);
 
@@ -162,7 +163,7 @@ export function useClipLaneInteraction({
       });
       focusClipById(clipAreaRef.current, clipId);
     },
-    [],
+    [clipAreaRef],
   );
 
   const setClipIdsSelection = useCallback((clipIds: readonly ClipId[]) => {
@@ -179,7 +180,7 @@ export function useClipLaneInteraction({
     if (primaryClipId) {
       focusClipById(clipAreaRef.current, primaryClipId);
     }
-  }, []);
+  }, [clipAreaRef]);
 
   const handleLaneClick = useCallback(
     (beat: number, trackId: TrackId) => {
@@ -252,6 +253,7 @@ export function useClipLaneInteraction({
     }
     return ids;
   }, [
+    clipAreaRef,
     displaySelectedClipIds,
     movePreviewByClipId,
     viewportBeatRange,
@@ -324,7 +326,7 @@ export function useClipLaneInteraction({
         y: event.clientY,
       });
     },
-    [beatFromContextMenuEvent, beatsPerBar, selectTrackOnly],
+    [beatFromContextMenuEvent, beatsPerBar, clipDragRef, marqueeDragRef, selectTrackOnly],
   );
 
   const handleSpacerContextMenu = useCallback(
@@ -409,13 +411,21 @@ export function useClipLaneInteraction({
   );
 
   const beginClipDragRef = useRef(beginClipDrag);
-  beginClipDragRef.current = beginClipDrag;
+  useLayoutEffect(() => {
+    beginClipDragRef.current = beginClipDrag;
+  });
   const handleClipDoubleClickRef = useRef(handleClipDoubleClick);
-  handleClipDoubleClickRef.current = handleClipDoubleClick;
+  useLayoutEffect(() => {
+    handleClipDoubleClickRef.current = handleClipDoubleClick;
+  });
   const handleAudioControlKeyDownRef = useRef(handleAudioControlKeyDown);
-  handleAudioControlKeyDownRef.current = handleAudioControlKeyDown;
+  useLayoutEffect(() => {
+    handleAudioControlKeyDownRef.current = handleAudioControlKeyDown;
+  });
   const setClipSelectionRef = useRef(setClipSelection);
-  setClipSelectionRef.current = setClipSelection;
+  useLayoutEffect(() => {
+    setClipSelectionRef.current = setClipSelection;
+  });
 
   const handleClipPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
     const action = event.currentTarget.dataset.clipAction;

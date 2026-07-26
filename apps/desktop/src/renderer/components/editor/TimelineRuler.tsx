@@ -169,38 +169,49 @@ export function TimelineRuler() {
 
   return (
     <div
-      ref={rulerRef}
-      className={`editor-ruler editor-ruler-interactive${isScrubbing ? " is-scrubbing" : ""}`}
+      className="editor-ruler"
       style={{ width: previewScaledCssPx(totalWidth) }}
-      role="slider"
-      tabIndex={0}
-      aria-label="Timeline playhead position"
-      aria-valuemin={0}
-      aria-valuemax={maxBeat}
-      aria-valuenow={0}
-      aria-valuetext={formatSeekAriaValue(0, beatsPerBar)}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerCancel}
-      onClick={handleClick}
-      onKeyDown={handleKeyDown}
     >
-      {visibleBars.map((bar) => {
-        const shouldShowLabel = bar === 0 || bar % labelStep === 0;
-        return (
-          <div
-            key={bar}
-            className="editor-ruler-tick"
-            style={{
-              left: previewScaledCssPx(barToPx(bar, beatsPerBar, pixelsPerBeat)),
-            }}
-            aria-hidden
-          >
-            {shouldShowLabel && <span>{bar + 1}</span>}
-          </div>
-        );
-      })}
+      <div
+        ref={rulerRef}
+        className={`editor-ruler-interactive${isScrubbing ? " is-scrubbing" : ""}`}
+        style={{ position: "absolute", inset: 0 }}
+        role="slider"
+        tabIndex={0}
+        aria-label="Timeline playhead position"
+        aria-valuemin={0}
+        aria-valuemax={maxBeat}
+        aria-valuenow={0}
+        aria-valuetext={formatSeekAriaValue(0, beatsPerBar)}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+        onClick={handleClick}
+        onKeyDown={handleKeyDown}
+      >
+        {visibleBars.map((bar) => {
+          const shouldShowLabel = bar === 0 || bar % labelStep === 0;
+          return (
+            <div
+              key={bar}
+              className="editor-ruler-tick"
+              style={{
+                left: previewScaledCssPx(barToPx(bar, beatsPerBar, pixelsPerBeat)),
+              }}
+              aria-hidden
+            >
+              {shouldShowLabel && <span>{bar + 1}</span>}
+            </div>
+          );
+        })}
+
+        <TimelineRulerPlayhead
+          rulerRef={rulerRef}
+          pixelsPerBeat={pixelsPerBeat}
+          beatsPerBar={beatsPerBar}
+        />
+      </div>
 
       {displayRange && (
         <div
@@ -266,12 +277,6 @@ export function TimelineRuler() {
           />
         </div>
       )}
-
-      <TimelineRulerPlayhead
-        rulerRef={rulerRef}
-        pixelsPerBeat={pixelsPerBeat}
-        beatsPerBar={beatsPerBar}
-      />
     </div>
   );
 }

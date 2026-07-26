@@ -200,6 +200,7 @@ export async function downsamplePeakLevelAsync(
     peaks[coarseIndex * 2 + 1] = max;
 
     if (coarseIndex > 0 && coarseIndex % yieldEveryPeaks === 0) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- cooperative yield keeps peak downsampling off the main thread
       await scheduleYield();
       if (shouldAbort()) {
         throw new Error("Peak generation aborted");
@@ -343,6 +344,7 @@ export async function generatePeakLevelFromChannelsAsync(
     peaks[peakIndex * 2 + 1] = max;
 
     if (peakIndex > 0 && peakIndex % yieldEveryPeaks === 0) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- cooperative yield keeps peak generation off the main thread
       await scheduleYield();
       if (shouldAbort()) {
         throw new Error("Peak generation aborted");

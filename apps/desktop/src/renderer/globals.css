@@ -914,6 +914,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-menu-separator {
   height: 1px;
   margin: 0.25rem 0.2rem;
+  border: none;
   background: var(--border-subtle);
 }
 

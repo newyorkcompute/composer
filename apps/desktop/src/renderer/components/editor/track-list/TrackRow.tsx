@@ -33,6 +33,10 @@ import {
 import { cn } from "@/lib/utils";
 import { TrackLevelMeter } from "../TrackLevelMeter";
 
+function stopRowOverlay(event: { stopPropagation: () => void }) {
+  event.stopPropagation();
+}
+
 export const TrackRow = memo(function TrackRow({
   track,
   index,
@@ -124,10 +128,6 @@ export const TrackRow = memo(function TrackRow({
     commitRename();
   };
 
-  const stopRowOverlay = (event: { stopPropagation: () => void }) => {
-    event.stopPropagation();
-  };
-
   const beginVolumeDrag = (event: { stopPropagation: () => void }) => {
     stopRowOverlay(event);
     isDraggingVolumeRef.current = true;
@@ -184,6 +184,7 @@ export const TrackRow = memo(function TrackRow({
       )}
       style={{ height: trackRowHeight }}
       role="row"
+      tabIndex={0}
       data-track-id={track.id}
       data-track-kind={track.kind}
       data-audible={isAudible ? "true" : "false"}
@@ -260,17 +261,22 @@ export const TrackRow = memo(function TrackRow({
                 onDoubleClick={stopRowOverlay}
                 aria-label={`${track.name} instrument`}
               >
-                {INSTRUMENT_CATEGORIES.map((category) => (
-                  <optgroup key={category} label={INSTRUMENT_CATEGORY_LABELS[category]}>
-                    {INSTRUMENTS.filter((instrument) => instrument.category === category).map(
-                      (instrument) => (
-                        <option key={instrument.id} value={instrument.id}>
-                          {instrument.label}
-                        </option>
-                      ),
-                    )}
-                  </optgroup>
-                ))}
+                {INSTRUMENT_CATEGORIES.map((category) => {
+                  const options = [];
+                  for (const instrument of INSTRUMENTS) {
+                    if (instrument.category !== category) continue;
+                    options.push(
+                      <option key={instrument.id} value={instrument.id}>
+                        {instrument.label}
+                      </option>,
+                    );
+                  }
+                  return (
+                    <optgroup key={category} label={INSTRUMENT_CATEGORY_LABELS[category]}>
+                      {options}
+                    </optgroup>
+                  );
+                })}
               </SelectField>
             )}
           </div>
@@ -444,7 +450,7 @@ export const TrackRow = memo(function TrackRow({
               <span>{track.solo ? "Unsolo" : "Solo"}</span>
               <span className="editor-menu-shortcut">S</span>
             </button>
-            <div className="editor-menu-separator" role="separator" />
+            <hr className="editor-menu-separator" />
             <button
               type="button"
               role="menuitem"

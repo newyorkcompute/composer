@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, useLayoutEffect } from "react";
 import { useArrangementScrollViewport } from "@/hooks/useArrangementScrollViewport";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStoreWithSelection } from "@/hooks/useProjectStore";
@@ -22,10 +22,14 @@ export function TrackList({
   const { trackRowHeight } = useArrangementZoom();
   const listRef = useRef<HTMLDivElement>(null);
   const selectionBarRangeRef = useRef(project.selection.barRange);
-  selectionBarRangeRef.current = project.selection.barRange;
+  useLayoutEffect(() => {
+    selectionBarRangeRef.current = project.selection.barRange;
+  });
   const tracksRef = useRef(project.tracks);
-  tracksRef.current = project.tracks;
-  const selectedTrackIds = project.selection.trackIds;
+  useLayoutEffect(() => {
+    tracksRef.current = project.tracks;
+  });
+  const selectedTrackIdSet = new Set(project.selection.trackIds);
   const tracks = project.tracks;
   const onSelectTrack = useCallback(
     (trackId: TrackId) => {
@@ -60,6 +64,7 @@ export function TrackList({
   });
 
   return (
+    // react-doctor-disable-next-line react-doctor/prefer-tag-over-role -- CSS grid track list cannot use table layout
     <div ref={listRef} className="editor-track-list" role="table" aria-label="Tracks">
       {viewport.topSpacerHeight > 0 && (
         <div
@@ -79,7 +84,7 @@ export function TrackList({
               key={track.id}
               track={track}
               index={index}
-              isSelected={selectedTrackIds.includes(track.id)}
+              isSelected={selectedTrackIdSet.has(track.id)}
               isAudible={isTrackAudible(track, tracks)}
               trackRowHeight={trackRowHeight}
               dispatch={dispatch}

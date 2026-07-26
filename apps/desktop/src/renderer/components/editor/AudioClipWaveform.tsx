@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { waveformCache, type WaveformCacheStatus } from "@/lib/audio/waveform-cache";
 import { drawWaveform } from "@/lib/audio/waveform-draw";
 import { getPeaksForDisplay } from "@/lib/audio/waveform-peaks";
@@ -53,15 +53,16 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
 }: AudioClipWaveformProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const isVisibleRef = useRef(false);
   const [status, setStatus] = useState<WaveformCacheStatus>({ state: "idle" });
   const [isVisible, setIsVisible] = useState(false);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const isVisibleRef = useRef(isVisible);
+  useLayoutEffect(() => {
+    isVisibleRef.current = isVisible;
+  });
 
   const namespace = cacheNamespace?.trim() || waveformCache.getNamespace();
-  const cacheOptions = { namespace };
-
-  isVisibleRef.current = isVisible;
+  const cacheOptions = useMemo(() => ({ namespace }), [namespace]);
 
   useEffect(() => {
     if (!isVisible) {
@@ -92,7 +93,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
 
       setStatus(nextStatus);
     });
-  }, [assetPath, isVisible, namespace]);
+  }, [assetPath, cacheOptions, isVisible, namespace]);
 
   useEffect(() => {
     const container = containerRef.current;

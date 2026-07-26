@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { PianoRollHeader } from "./piano-roll/PianoRollHeader";
 import { PianoRollKeyboard } from "./piano-roll/PianoRollKeyboard";
@@ -200,11 +200,13 @@ export function PianoRoll({
       zoomHorizontal,
     });
 
-  selectedClipRef.current = selectedClip;
-  isPreviewClipRef.current = isPreviewClip;
-  contentWidthRef.current = contentWidth;
-  rollHeightRef.current = rollHeight;
-  updateGridPointerRef.current = updateGridPointer;
+  useLayoutEffect(() => {
+    selectedClipRef.current = selectedClip;
+    isPreviewClipRef.current = isPreviewClip;
+    contentWidthRef.current = contentWidth;
+    rollHeightRef.current = rollHeight;
+    updateGridPointerRef.current = updateGridPointer;
+  }, [selectedClip, isPreviewClip, contentWidth, rollHeight, updateGridPointer]);
 
   const draggingNoteIdSet = useMemo(
     () => (draggingNoteIds ? new Set(draggingNoteIds) : null),
@@ -308,6 +310,7 @@ export function PianoRoll({
           onScroll={handleGridScroll}
           title={`Scroll: trackpad or wheel · ${PIANO_GESTURE_HELP}`}
         >
+          {/* react-doctor-disable-next-line react-doctor/click-events-have-key-events, react-doctor/no-static-element-interactions -- canvas-like MIDI note grid uses pointer events for editing */}
           <div
             ref={gridContentRef}
             className="editor-piano-roll-grid"

@@ -100,16 +100,17 @@ export function useClipMarqueeSelection({
       const startTrackIndex = Math.floor(Math.min(startY, y) / trackRowHeightRef.current);
       const endTrackIndex = Math.floor(Math.max(startY, y) / trackRowHeightRef.current);
 
-      const hits = getClipsInMarquee(
+      const hits: string[] = [];
+      for (const item of getClipsInMarquee(
         clipGroupItems,
         normalizeBeatInterval(startBeat, endBeat),
         normalizeTrackIndexInterval(startTrackIndex, endTrackIndex),
-      )
-        .filter(
-          (item) =>
-            !isPreviewOnlyClip(storeRef.current, item.trackId, item.clip.id),
-        )
-        .map((item) => item.clip.id);
+      )) {
+        if (isPreviewOnlyClip(storeRef.current, item.trackId, item.clip.id)) {
+          continue;
+        }
+        hits.push(item.clip.id);
+      }
 
       const previewIds = applyMarqueeClipSelection(
         marquee.preSelection,

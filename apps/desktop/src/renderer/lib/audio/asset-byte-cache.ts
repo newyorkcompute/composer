@@ -105,6 +105,12 @@ export class AssetByteCache {
       throw new Error("Asset byte cache entry missing after fetch");
     }
 
+    const staleUrl = this.blobUrls.get(id);
+    if (staleUrl) {
+      URL.revokeObjectURL(staleUrl);
+      this.blobUrls.delete(id);
+    }
+    // react-doctor-disable-next-line react-doctor/no-create-object-url-without-revoke -- cached URLs are revoked in revokeBlobUrl/clear
     const url = URL.createObjectURL(new Blob([stored]));
     this.blobUrls.set(id, url);
     return url;
@@ -165,6 +171,7 @@ export class AssetByteCache {
     }
 
     const owned = buffer.slice(0);
+    this.revokeBlobUrl(id);
     this.entries.set(id, owned);
     return owned;
   }

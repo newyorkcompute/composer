@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -56,6 +57,7 @@ import {
   isMidiEdgeEditMode,
   type ClipDragMode,
 } from "@/lib/editor/clip-lane-selection";
+import { bindWindowPointerListeners } from "@/lib/editor/window-pointer-session";
 
 type ClipDragState = {
   mode: ClipDragMode;
@@ -84,6 +86,7 @@ type ClipDragState = {
     up: (event: PointerEvent) => void;
     cancel: (event: PointerEvent) => void;
   };
+  unbindWindowListeners: (() => void) | null;
 };
 
 export type UseClipDragOptions = {
@@ -316,7 +319,7 @@ export function useClipDrag({
       }
       commitPreview(next);
     },
-    [beatsPerBar, pixelsPerBeatRef, projectRef, snapModeRef],
+    [beatsPerBar, clipDragRef, pixelsPerBeatRef, projectRef, snapModeRef],
   );
 
   const queueMovePreview = useCallback(
@@ -352,10 +355,8 @@ export function useClipDrag({
       const drag = clipDragRefTyped.current;
       if (!drag || drag.pointerId !== pointerId) return;
 
-      const handlers = drag.windowHandlers;
-      window.removeEventListener("pointermove", handlers.move);
-      window.removeEventListener("pointerup", handlers.up);
-      window.removeEventListener("pointercancel", handlers.cancel);
+      drag.unbindWindowListeners?.();
+      drag.unbindWindowListeners = null;
       if (drag.movePreviewRafId !== null) {
         cancelAnimationFrame(drag.movePreviewRafId);
         drag.movePreviewRafId = null;
@@ -561,6 +562,7 @@ export function useClipDrag({
           up: () => {},
           cancel: () => {},
         },
+        unbindWindowListeners: null,
       };
 
       dragState.windowHandlers = {
@@ -597,9 +599,10 @@ export function useClipDrag({
 
       clipDragRefTyped.current = dragState;
       event.currentTarget.setPointerCapture(event.pointerId);
-      window.addEventListener("pointermove", dragState.windowHandlers.move, { passive: false });
-      window.addEventListener("pointerup", dragState.windowHandlers.up);
-      window.addEventListener("pointercancel", dragState.windowHandlers.cancel);
+      dragState.unbindWindowListeners = bindWindowPointerListeners(
+        dragState.windowHandlers,
+        { moveListenerOptions: { passive: false } },
+      );
     },
     [
       clipDragRef,
@@ -611,6 +614,20 @@ export function useClipDrag({
       updateMovePreview,
     ],
   );
+
+  useEffect(() => {
+    return () => {
+      const drag = clipDragRefTyped.current;
+      if (drag) {
+        if (drag.movePreviewRafId !== null) {
+          cancelAnimationFrame(drag.movePreviewRafId);
+        }
+        drag.unbindWindowListeners?.();
+        drag.unbindWindowListeners = null;
+        clipDragRefTyped.current = null;
+      }
+    };
+  }, [clipDragRef]);
 
   const clipElementCallbacksRef = useRef(
     new Map<ClipId, (element: HTMLElement | null) => void>(),

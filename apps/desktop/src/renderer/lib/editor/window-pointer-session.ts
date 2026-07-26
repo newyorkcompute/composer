@@ -24,6 +24,28 @@ export type WindowPointerSession = {
   dispose: () => void;
 };
 
+export type WindowPointerListenerHandlers = {
+  move: (event: PointerEvent) => void;
+  up: (event: PointerEvent) => void;
+  cancel: (event: PointerEvent) => void;
+};
+
+/** Bind window pointer listeners; returns a dispose function with matching removeEventListener calls. */
+export function bindWindowPointerListeners(
+  handlers: WindowPointerListenerHandlers,
+  options?: { moveListenerOptions?: AddEventListenerOptions },
+): () => void {
+  const { moveListenerOptions } = options ?? {};
+  window.addEventListener("pointermove", handlers.move, moveListenerOptions);
+  window.addEventListener("pointerup", handlers.up);
+  window.addEventListener("pointercancel", handlers.cancel);
+  return () => {
+    window.removeEventListener("pointermove", handlers.move, moveListenerOptions);
+    window.removeEventListener("pointerup", handlers.up);
+    window.removeEventListener("pointercancel", handlers.cancel);
+  };
+}
+
 /** Window-level pointer capture with optional RAF-coalesced move callbacks. */
 export function createWindowPointerSession(
   options: WindowPointerSessionOptions,

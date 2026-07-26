@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback, useMemo } from "react";
+import { useEffect, useRef, useState, useCallback, useMemo, useLayoutEffect } from "react";
 import { resolveTransportPlayStartBeat } from "@/lib/audio/playback-cycle";
 import {
   playbackEngine,
@@ -10,6 +10,7 @@ import {
   projectPlaybackContentLoadKey,
   projectPlaybackFingerprint,
   projectPlaybackMixLoadKey,
+  type ProjectStore,
 } from "@/lib/project";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectContent } from "./useProjectStore";
@@ -23,17 +24,24 @@ export function usePlayback() {
     () => projectPlaybackFingerprint(store),
     [store],
   );
+  const { committed, preview } = store;
   const contentLoadKey = useMemo(
-    () => projectPlaybackContentLoadKey(store),
-    [store.committed, store.preview],
+    () =>
+      projectPlaybackContentLoadKey({
+        committed,
+        preview,
+      } as ProjectStore),
+    [committed, preview],
   );
   const mixLoadKey = useMemo(
-    () => projectPlaybackMixLoadKey(store),
-    [store.committed, store.contentRevision],
+    () => projectPlaybackMixLoadKey({ committed } as ProjectStore),
+    [committed],
   );
   const prevFingerprintRef = useRef(contentFingerprint);
   const projectRef = useRef(project);
-  projectRef.current = project;
+  useLayoutEffect(() => {
+    projectRef.current = project;
+  });
 
   useEffect(() => {
     return playbackEngine.subscribe((snapshot) => {

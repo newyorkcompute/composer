@@ -1,15 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
-  type PointerEvent as ReactPointerEvent,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject, useLayoutEffect } from "react";
 import { createPointerClientXCoalescer } from "@/lib/editor/pointer-client-x-coalescer";
 import {
   CYCLE_LANE_HEIGHT_PX,
@@ -71,26 +62,26 @@ export function useTimelineRulerDrag({
   const cycleDragRef = useRef<CycleDragState | null>(null);
   const cyclePreviewRef = useRef<CycleBeatRange | null>(null);
   const cycleDidMoveRef = useRef(false);
-  const applyPointerSeekRef = useRef<(clientX: number) => void>(() => {});
-  const applyCycleDragRef = useRef<(clientX: number) => void>(() => {});
-  const scrubCoalescerRef = useRef(
-    createPointerClientXCoalescer((clientX) => applyPointerSeekRef.current(clientX)),
-  );
-  const cycleCoalescerRef = useRef(
-    createPointerClientXCoalescer((clientX) => applyCycleDragRef.current(clientX)),
-  );
-
   const pixelsPerBeatRef = useRef(pixelsPerBeat);
+  useLayoutEffect(() => {
+    pixelsPerBeatRef.current = pixelsPerBeat;
+  });
   const maxBeatRef = useRef(maxBeat);
+  useLayoutEffect(() => {
+    maxBeatRef.current = maxBeat;
+  });
   const rangeContextRef = useRef(rangeContext);
+  useLayoutEffect(() => {
+    rangeContextRef.current = rangeContext;
+  });
   const setCycleRangeRef = useRef(setCycleRange);
+  useLayoutEffect(() => {
+    setCycleRangeRef.current = setCycleRange;
+  });
   const setCycleEnabledRef = useRef(setCycleEnabled);
-
-  pixelsPerBeatRef.current = pixelsPerBeat;
-  maxBeatRef.current = maxBeat;
-  rangeContextRef.current = rangeContext;
-  setCycleRangeRef.current = setCycleRange;
-  setCycleEnabledRef.current = setCycleEnabled;
+  useLayoutEffect(() => {
+    setCycleEnabledRef.current = setCycleEnabled;
+  });
 
   const [isScrubbing, setIsScrubbing] = useState(false);
   const [cycleDrag, setCycleDrag] = useState<CycleDragState | null>(null);
@@ -146,16 +137,33 @@ export function useTimelineRulerDrag({
     cyclePreviewRef.current = nextRange;
   }, [beatFromClientX]);
 
+  const handleCoalescedCycleDrag = useCallback((clientX: number) => {
+    const drag = cycleDragRef.current;
+    if (drag) applyCycleDrag(drag, clientX);
+  }, [applyCycleDrag]);
+  const applyCycleDragRef = useRef(handleCoalescedCycleDrag);
+  useLayoutEffect(() => {
+    applyCycleDragRef.current = handleCoalescedCycleDrag;
+  });
+  const cycleCoalescerRef = useRef<ReturnType<typeof createPointerClientXCoalescer> | null>(
+    null,
+  );
+  if (cycleCoalescerRef.current === null) {
+    cycleCoalescerRef.current = createPointerClientXCoalescer((clientX) =>
+      applyCycleDragRef.current(clientX),
+    );
+  }
+
   const queueCycleDrag = useCallback((clientX: number) => {
-    cycleCoalescerRef.current.queue(clientX);
+    cycleCoalescerRef.current!.queue(clientX);
   }, []);
 
   const flushCycleDrag = useCallback((clientX: number) => {
-    cycleCoalescerRef.current.flush(clientX);
+    cycleCoalescerRef.current!.flush(clientX);
   }, []);
 
   const clearCycleDrag = useCallback(() => {
-    cycleCoalescerRef.current.cancel();
+    cycleCoalescerRef.current!.cancel();
     // Keep cycleDidMoveRef until handleCycleBodyClick can suppress the
     // synthesized click after a body drag (clearing here would toggle cycle).
     cycleDragRef.current = null;
@@ -206,7 +214,7 @@ export function useTimelineRulerDrag({
           if (shouldFlushPreview) {
             flushCycleDrag(client.clientX);
           } else {
-            cycleCoalescerRef.current.cancel();
+            cycleCoalescerRef.current!.cancel();
           }
           const preview = cyclePreviewRef.current;
           const didMove = cycleDidMoveRef.current;
@@ -291,25 +299,31 @@ export function useTimelineRulerDrag({
     [seekFromPointer],
   );
 
-  applyPointerSeekRef.current = applyPointerSeek;
-
-  applyCycleDragRef.current = (clientX: number) => {
-    const drag = cycleDragRef.current;
-    if (drag) applyCycleDrag(drag, clientX);
-  };
+  const applyPointerSeekRef = useRef(applyPointerSeek);
+  useLayoutEffect(() => {
+    applyPointerSeekRef.current = applyPointerSeek;
+  });
+  const scrubCoalescerRef = useRef<ReturnType<typeof createPointerClientXCoalescer> | null>(
+    null,
+  );
+  if (scrubCoalescerRef.current === null) {
+    scrubCoalescerRef.current = createPointerClientXCoalescer((clientX) =>
+      applyPointerSeekRef.current(clientX),
+    );
+  }
 
   const queuePointerSeek = useCallback((clientX: number) => {
-    scrubCoalescerRef.current.queue(clientX);
+    scrubCoalescerRef.current!.queue(clientX);
   }, []);
 
   const flushPointerSeek = useCallback((clientX: number) => {
-    scrubCoalescerRef.current.flush(clientX);
+    scrubCoalescerRef.current!.flush(clientX);
   }, []);
 
   useEffect(
     () => () => {
-      scrubCoalescerRef.current.dispose();
-      cycleCoalescerRef.current.dispose();
+      scrubCoalescerRef.current!.dispose();
+      cycleCoalescerRef.current!.dispose();
     },
     [],
   );
@@ -361,7 +375,7 @@ export function useTimelineRulerDrag({
   const handlePointerCancel = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
-      scrubCoalescerRef.current.cancel();
+      scrubCoalescerRef.current!.cancel();
       lastAppliedPointerXRef.current = null;
       e.currentTarget.releasePointerCapture(e.pointerId);
       setIsScrubbing(false);

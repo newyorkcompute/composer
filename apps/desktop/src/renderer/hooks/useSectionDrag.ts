@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type PointerEvent as ReactPointerEvent,
-} from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, useLayoutEffect } from "react";
 import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWindowPointerSession";
 import {
   moveSectionBounds,
@@ -48,14 +42,21 @@ export function useSectionDrag({
     endBar: Bar;
   } | null>(null);
   const projectRef = useRef(project);
+  useLayoutEffect(() => {
+    projectRef.current = project;
+  });
   const pixelsPerBeatRef = useRef(pixelsPerBeat);
+  useLayoutEffect(() => {
+    pixelsPerBeatRef.current = pixelsPerBeat;
+  });
   const beatsPerBarRef = useRef(beatsPerBar);
+  useLayoutEffect(() => {
+    beatsPerBarRef.current = beatsPerBar;
+  });
   const dispatchRef = useRef(dispatch);
-
-  projectRef.current = project;
-  pixelsPerBeatRef.current = pixelsPerBeat;
-  beatsPerBarRef.current = beatsPerBar;
-  dispatchRef.current = dispatch;
+  useLayoutEffect(() => {
+    dispatchRef.current = dispatch;
+  });
 
   const [dragPreview, setDragPreview] = useState<{
     sectionId: SectionId;

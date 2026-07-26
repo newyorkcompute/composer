@@ -5,6 +5,19 @@ export type VerticalScrollViewport = {
   viewportHeight: number;
 };
 
+function bindScrollElementViewport(
+  scrollEl: HTMLElement,
+  scheduleUpdate: () => void,
+): () => void {
+  scrollEl.addEventListener("scroll", scheduleUpdate, { passive: true });
+  const resizeObserver = new ResizeObserver(scheduleUpdate);
+  resizeObserver.observe(scrollEl);
+  return () => {
+    scrollEl.removeEventListener("scroll", scheduleUpdate);
+    resizeObserver.disconnect();
+  };
+}
+
 type UseVerticalScrollViewportOptions = {
   scrollRef: RefObject<HTMLElement | null>;
   /** Re-attach and re-measure when this value changes (e.g. panel collapse). */
@@ -24,15 +37,15 @@ export function useVerticalScrollViewport({
 
   useLayoutEffect(() => {
     let cancelled = false;
-    let scrollEl: HTMLElement | null = null;
-    let resizeObserver: ResizeObserver | null = null;
+    let detach: (() => void) | null = null;
 
     const update = () => {
+      const scrollEl = scrollRef.current;
       if (!scrollEl) return;
       setViewport((prev) => {
         const next = {
-          scrollTop: scrollEl!.scrollTop,
-          viewportHeight: scrollEl!.clientHeight,
+          scrollTop: scrollEl.scrollTop,
+          viewportHeight: scrollEl.clientHeight,
         };
         if (
           prev.scrollTop === next.scrollTop &&
@@ -45,6 +58,7 @@ export function useVerticalScrollViewport({
     };
 
     const scheduleUpdate = () => {
+      const scrollEl = scrollRef.current;
       if (scrollEl?.dataset.zoomPreview === "true") return;
       if (rafRef.current !== null) return;
       rafRef.current = requestAnimationFrame(() => {
@@ -54,7 +68,7 @@ export function useVerticalScrollViewport({
     };
 
     const attach = () => {
-      scrollEl = scrollRef.current;
+      const scrollEl = scrollRef.current;
       if (!scrollEl) {
         if (!cancelled) {
           rafRef.current = requestAnimationFrame(() => {
@@ -66,19 +80,15 @@ export function useVerticalScrollViewport({
       }
 
       update();
-      scrollEl.addEventListener("scroll", scheduleUpdate, { passive: true });
-      resizeObserver = new ResizeObserver(scheduleUpdate);
-      resizeObserver.observe(scrollEl);
+      detach = bindScrollElementViewport(scrollEl, scheduleUpdate);
     };
 
     attach();
 
     return () => {
       cancelled = true;
-      if (scrollEl) {
-        scrollEl.removeEventListener("scroll", scheduleUpdate);
-      }
-      resizeObserver?.disconnect();
+      detach?.();
+      detach = null;
       if (rafRef.current !== null) {
         cancelAnimationFrame(rafRef.current);
         rafRef.current = null;
