@@ -63,6 +63,19 @@ export function findMidiClip(
   return track?.clips.find((c) => c.id === clipId);
 }
 
+/** Locate a MIDI clip by id across all tracks. */
+export function findMidiClipById(
+  project: Project,
+  clipId: ClipId,
+): { trackId: TrackId; clip: MidiClip } | undefined {
+  for (const track of project.tracks) {
+    if (track.kind !== "midi") continue;
+    const clip = track.clips.find((candidate) => candidate.id === clipId);
+    if (clip) return { trackId: track.id, clip };
+  }
+  return undefined;
+}
+
 export function findAudioTrack(project: Project, trackId: TrackId): AudioTrack | undefined {
   const track = findTrack(project, trackId);
   return track?.kind === "audio" ? track : undefined;

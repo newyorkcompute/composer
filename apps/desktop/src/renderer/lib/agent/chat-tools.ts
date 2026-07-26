@@ -1,6 +1,7 @@
 import {
   isAgentToolName,
   type AgentToolCallName,
+  type EditNotesOp,
 } from "../../../shared/agent-tools";
 import { agentTools, type AgentToolName } from "@/lib/agent/tools";
 import { buildMidiExcerpt } from "@/lib/agent/midi-excerpt";
@@ -41,6 +42,7 @@ import {
   buildMoveClipsPatches,
   resolveClipGroupItems,
 } from "@/lib/agent/chat-tools-clip-edit";
+import { buildEditNotesResult } from "@/lib/agent/chat-tools-note-edit";
 
 export { resolveClipGroupItems } from "@/lib/agent/chat-tools-clip-edit";
 
@@ -159,6 +161,57 @@ function runMidiGenerationTool(
       description: take.description,
     })),
     targetTracks: describePatchTargets(store, activeTake.patches),
+    note: PREVIEW_NOTE,
+  };
+}
+
+function runEditNotesTool(
+  input: {
+    clipId?: string;
+    barRange?: BarRange;
+    noteIds?: string[];
+    pitchMin?: number;
+    pitchMax?: number;
+    ops?: EditNotesOp[];
+  },
+  deps: ChatToolDeps,
+): ToolResult {
+  const store = deps.getStore();
+  const result = buildEditNotesResult({
+    store,
+    clipId: input.clipId,
+    barRange: input.barRange,
+    noteIds: input.noteIds,
+    pitchMin: input.pitchMin,
+    pitchMax: input.pitchMax,
+    ops: input.ops ?? [],
+  });
+  if (!result.ok) {
+    return { ok: false, error: result.error };
+  }
+
+  const take: PreviewTake = {
+    id: `take-edit-notes-${result.clipId}`,
+    name: "Note edits",
+    description: result.summary,
+    patches: result.patches,
+  };
+  const transaction = mergeIntoPreview(store, {
+    takes: [take],
+    activeTakeId: take.id,
+  });
+  deps.dispatch({ type: "START_PREVIEW", transaction });
+  return {
+    status: "preview-created",
+    tool: "editNotes",
+    clipId: result.clipId,
+    editedNoteCount: result.editedNoteCount,
+    barRange: result.barRange,
+    takes: transaction.takes.map((previewTake) => ({
+      name: previewTake.name,
+      description: previewTake.description,
+    })),
+    targetTracks: describePatchTargets(store, result.patches),
     note: PREVIEW_NOTE,
   };
 }
@@ -514,6 +567,8 @@ function projectOverview(deps: ChatToolDeps): ToolResult {
     })),
     selection: {
       trackIds: project.selection.trackIds,
+      clipIds: project.selection.clipIds,
+      noteIds: project.selection.noteIds,
       barRange: project.selection.barRange,
     },
     activePreview: deps.getStore().preview !== null,
@@ -544,6 +599,12 @@ export async function executeChatTool(
           tracks: buildMidiExcerpt(store.committed, barRange),
         };
       }
+
+      case "editNotes":
+        return runEditNotesTool(
+          input as Parameters<typeof runEditNotesTool>[0],
+          deps,
+        );
 
       case "generateChords":
       case "generateBass":

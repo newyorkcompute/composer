@@ -328,6 +328,20 @@ export function setSelectedNotesVelocity(
   );
 }
 
+export function scaleSelectedNotesVelocity(
+  notes: readonly MidiNote[],
+  selectedIds: readonly string[],
+  factor: number,
+): MidiNote[] {
+  if (selectedIds.length === 0) return [...notes];
+  const selected = new Set(selectedIds);
+  return notes.map((note) =>
+    selected.has(note.id)
+      ? { ...note, velocity: clampVelocity(Math.round(note.velocity * factor)) }
+      : note,
+  );
+}
+
 export function quantizeSelectedNotes(
   notes: readonly MidiNote[],
   selectedIds: readonly string[],
