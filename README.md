@@ -91,6 +91,7 @@ Imported audio is copied into `assets/`. The project document stores only valida
 
 ```bash
 npm test
+npm run test:coverage
 npm run typecheck
 npm run lint
 npm run smoke

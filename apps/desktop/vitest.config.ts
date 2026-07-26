@@ -11,6 +11,20 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.{ts,tsx}"],
+    coverage: {
+      provider: "v8",
+      reportsDirectory: "./coverage",
+      reporter: ["text", "text-summary", "html", "json-summary", "lcov"],
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: [
+        "src/**/*.test.{ts,tsx}",
+        "src/test/**",
+        "src/**/test-fixtures.ts",
+        "src/**/demo.ts",
+        "src/**/types.ts",
+        "src/**/index.ts",
+      ],
+    },
   },
   resolve: {
     alias: {
