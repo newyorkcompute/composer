@@ -12,6 +12,7 @@
 
 # testing
 /coverage
+apps/desktop/coverage
 
 # production
 /build
