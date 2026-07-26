@@ -27,3 +27,16 @@ When opening or merging a PR:
 Delegate small, well-scoped implementation tasks to the `composer-2.5` model.
 
 Planning, tracking, coordination, architecture decisions, and final synthesis stay with the parent session's current default frontier model. Do not hardcode a frontier-model slug.
+
+# Agent skills
+
+Project skills live in `.agents/skills/<skill-name>/SKILL.md`. Cursor and Codex read that path natively.
+
+Claude Code reads `.claude/skills/`, which is a symlink to `.agents/skills/`:
+
+```bash
+mkdir -p .claude
+ln -sfn ../.agents/skills .claude/skills
+```
+
+When adding a new skill, put it under `.agents/skills/` only. Do not duplicate skill folders under `.claude/`. Keep the `.claude/skills` → `.agents/skills` symlink committed; if it is missing or broken, recreate it with the command above before relying on Claude Code to see the skills.
