@@ -113,6 +113,18 @@ describe("resolveEditNoteTargets", () => {
     expect(withNoteIds.noteIds).toEqual(["n-k1"]);
   });
 
+  it("ignores piano-roll selection when tool provides barRange", () => {
+    const result = resolveEditNoteTargets(notes, {
+      selectionNoteIds: ["n-k1"],
+      explicitBeatRange: { startBeat: 32, endBeat: 34 },
+      pitchMin: 42,
+      pitchMax: 42,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.noteIds).toEqual(["n-h1", "n-h2"]);
+  });
+
   it("errors when no targets and no filters", () => {
     const result = resolveEditNoteTargets(notes, {});
     expect(result.ok).toBe(false);

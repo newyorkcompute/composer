@@ -100,11 +100,12 @@ export function resolveTargetMidiClip(
 
 /**
  * Resolve which notes to edit.
- * Priority: explicit noteIds → selection noteIds → beat/pitch filters.
+ * Priority:
+ * 1. Explicit tool `noteIds`
+ * 2. Tool-provided bar/pitch scope (ignores incidental piano-roll selection)
+ * 3. Piano-roll `selectionNoteIds`
+ * 4. Timeline `selectionBeatRange`
  * Never silently targets the entire clip without a filter.
- *
- * `selectionBeatRange` applies only when not targeting by note id, so
- * "transpose selected notes" ignores the timeline bar selection.
  */
 export function resolveEditNoteTargets(
   notes: readonly MidiNote[],
@@ -122,19 +123,23 @@ export function resolveEditNoteTargets(
   const selectionIds = (filter.selectionNoteIds ?? []).filter((id) =>
     clipNoteIds.has(id),
   );
+  const hasPitchFilter =
+    filter.pitchMin !== undefined || filter.pitchMax !== undefined;
+  const hasToolScope =
+    filter.explicitBeatRange != null || hasPitchFilter;
 
+  // Tool bar/pitch scope wins over leftover piano-roll selection so
+  // "make bar 9 quieter" edits the bar, not only the selected note.
   const idFilter =
     explicitIds.length > 0
       ? new Set(explicitIds)
-      : selectionIds.length > 0
+      : !hasToolScope && selectionIds.length > 0
         ? new Set(selectionIds)
         : null;
 
   const beatRange =
     filter.explicitBeatRange ??
     (idFilter ? null : (filter.selectionBeatRange ?? null));
-  const hasPitchFilter =
-    filter.pitchMin !== undefined || filter.pitchMax !== undefined;
 
   if (!idFilter && !beatRange && !hasPitchFilter) {
     return {
@@ -284,6 +289,10 @@ export function buildEditNotesResult(input: {
 
   const { trackId, clip } = resolved;
   const explicitBarRange = input.barRange ?? null;
+  const hasToolScope =
+    explicitBarRange != null ||
+    input.pitchMin !== undefined ||
+    input.pitchMax !== undefined;
   const targets = resolveEditNoteTargets(clip.notes, {
     noteIds: input.noteIds,
     selectionNoteIds: project.selection.noteIds,
@@ -308,14 +317,18 @@ export function buildEditNotesResult(input: {
     };
   }
 
-  const targetedByNoteId =
-    (input.noteIds?.length ?? 0) > 0 ||
+  const targetedByExplicitNoteIds = (input.noteIds?.length ?? 0) > 0;
+  const targetedBySelectionNotes =
+    !hasToolScope &&
+    !targetedByExplicitNoteIds &&
     project.selection.noteIds.some((id) =>
       clip.notes.some((note) => note.id === id),
     );
   const reportedBarRange =
     explicitBarRange ??
-    (targetedByNoteId ? null : project.selection.barRange);
+    (targetedByExplicitNoteIds || targetedBySelectionNotes
+      ? null
+      : project.selection.barRange);
 
   return {
     ok: true,
