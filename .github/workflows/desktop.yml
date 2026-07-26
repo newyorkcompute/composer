@@ -5,8 +5,6 @@ on:
     paths-ignore:
       - '**/*.md'
       - '.agents/**'
-      - 'AGENTS.md'
-      - 'CLAUDE.md'
   push:
     branches: [main]
     tags: ['v*']
@@ -14,6 +12,10 @@ on:
 concurrency:
   group: desktop-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
+
+env:
+  ELECTRON_CACHE: ${{ github.workspace }}/.cache/electron
+  ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
 
 jobs:
   verify:
@@ -24,31 +26,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Cache Electron downloads
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/.cache/electron
-            ~/.cache/electron-builder
-          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            electron-${{ runner.os }}-
+      - uses: ./.github/actions/cache-electron
       - run: npm ci
-      - name: Lint, typecheck, and test
-        run: |
-          set -eu
-          npm run lint &
-          lint_pid=$!
-          npm run typecheck &
-          typecheck_pid=$!
-          npm run test:coverage &
-          test_pid=$!
-
-          status=0
-          wait "$lint_pid" || status=1
-          wait "$typecheck_pid" || status=1
-          wait "$test_pid" || status=1
-          exit "$status"
+      - run: npx nx run-many -t lint,typecheck,test-coverage -p desktop --parallel=3 --outputStyle=static
       - run: npm run build
       - uses: actions/upload-artifact@v4
         if: always()
@@ -75,15 +55,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Cache Electron downloads
-        uses: actions/cache@v4
-        with:
-          path: |
-            ~/Library/Caches/electron
-            ~/Library/Caches/electron-builder
-          key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
-          restore-keys: |
-            electron-${{ runner.os }}-
+      - uses: ./.github/actions/cache-electron
       - run: npm ci
       - run: npm run package:mac
       - run: node apps/desktop/scripts/smoke-packaged.mjs

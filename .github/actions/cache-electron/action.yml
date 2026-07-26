@@ -1,0 +1,13 @@
+name: Cache Electron downloads
+description: Restore and save Electron / electron-builder download caches under the workspace
+runs:
+  using: composite
+  steps:
+    - uses: actions/cache@v4
+      with:
+        path: |
+          .cache/electron
+          .cache/electron-builder
+        key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+        restore-keys: |
+          electron-${{ runner.os }}-
