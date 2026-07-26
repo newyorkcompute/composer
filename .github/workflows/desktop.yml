@@ -2,9 +2,20 @@ name: Desktop
 
 on:
   pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - '.agents/**'
   push:
     branches: [main]
     tags: ['v*']
+
+concurrency:
+  group: desktop-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  ELECTRON_CACHE: ${{ github.workspace }}/.cache/electron
+  ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
 
 jobs:
   verify:
@@ -15,10 +26,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: ./.github/actions/cache-electron
       - run: npm ci
-      - run: npm run lint
-      - run: npm run test:coverage
-      - run: npm run typecheck
+      - run: npx nx run-many -t lint,typecheck,test-coverage -p desktop --parallel=3 --outputStyle=static
       - run: npm run build
       - uses: actions/upload-artifact@v4
         if: always()
@@ -45,6 +55,7 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: ./.github/actions/cache-electron
       - run: npm ci
       - run: npm run package:mac
       - run: node apps/desktop/scripts/smoke-packaged.mjs
