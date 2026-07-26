@@ -78,7 +78,7 @@ describe("PianoRollNote", () => {
     fireEvent.pointerDown(note, { pointerId: 1, clientX: 12, button: 0 });
 
     expect(onNotePointerDown).toHaveBeenCalledTimes(1);
-    expect(onNotePointerDown.mock.calls[0]?.[1]).toBe("note-1");
+    expect(vi.mocked(onNotePointerDown).mock.calls[0]?.[1]).toBe("note-1");
   });
 
   it("does not wire pointer down for preview clips", () => {
