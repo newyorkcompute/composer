@@ -9,7 +9,7 @@ import {
 import { TransportBar } from "./TransportBar";
 import { PianoRoll } from "./PianoRoll";
 import { AudioEditor } from "./AudioEditor";
-import { ChatPanel } from "./ChatPanel";
+import { RightRail } from "./RightRail";
 import { AppSettingsDialog } from "./AppSettingsDialog";
 import { AddTrackMenu } from "./AddTrackMenu";
 import { ArrangementEditControls } from "./ArrangementEditControls";
@@ -194,7 +194,7 @@ function EditorAppInner() {
     >
       {isFileDragOver && (
         <div className="editor-file-drop-overlay" aria-hidden>
-          <div className="editor-file-drop-message">Drop MIDI or audio to import</div>
+          <div className="editor-file-drop-message">Drop MIDI, audio, or a library sample to import</div>
         </div>
       )}
       <TransportBar
@@ -266,7 +266,7 @@ function EditorAppInner() {
           ))}
       </div>
 
-      <ChatPanel
+      <RightRail
           open={composerOpen}
           onClose={closeComposer}
           audioTarget={audioGenerationTarget}

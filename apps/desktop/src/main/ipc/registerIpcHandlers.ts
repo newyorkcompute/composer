@@ -5,6 +5,7 @@ import { registerCloseIpcHandlers } from "./registerCloseIpcHandlers";
 import { registerImportExportIpcHandlers } from "./registerImportExportIpcHandlers";
 import { registerMusicIpcHandlers } from "./registerMusicIpcHandlers";
 import { registerProjectIpcHandlers } from "./registerProjectIpcHandlers";
+import { registerSampleLibraryIpcHandlers } from "./registerSampleLibraryIpcHandlers";
 import { registerSettingsIpcHandlers } from "./registerSettingsIpcHandlers";
 import type { RegisterIpcHandlersDeps } from "./types";
 
@@ -27,6 +28,11 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.syncEditHistoryMenuState,
   );
   registerImportExportIpcHandlers(trustedWindow, deps.projectService);
+  registerSampleLibraryIpcHandlers(
+    trustedWindow,
+    deps.sampleLibrary,
+    deps.projectService,
+  );
   registerCloseIpcHandlers(
     trustedWindow,
     deps.getMainWindow,

@@ -19,6 +19,10 @@ import type {
 import { AGENT_IPC_CHANNELS } from "./agent-chat";
 import type { StoredChat } from "./chat-file";
 import type { Project } from "../renderer/lib/project";
+import type {
+  SampleLibraryRoot,
+  SampleLibraryScanResult,
+} from "./sample-library";
 
 export const IPC_CHANNELS = {
   ...AGENT_IPC_CHANNELS,
@@ -44,6 +48,12 @@ export const IPC_CHANNELS = {
   exportMidi: "file:export-midi",
   exportWav: "file:export-wav",
   exportWavStems: "file:export-wav-stems",
+  libraryListRoots: "library:list-roots",
+  libraryAddRoot: "library:add-root",
+  libraryRemoveRoot: "library:remove-root",
+  libraryListEntries: "library:list-entries",
+  libraryReadFile: "library:read-file",
+  libraryImportEntry: "library:import-entry",
   projectGetGeneration: "project:get-generation",
   menuCommand: "menu:command",
   menuSetHistoryState: "menu:set-history-state",
@@ -154,6 +164,18 @@ export interface ComposerDesktopApi {
     exportMidi(suggestedName: string, data: Uint8Array): Promise<boolean>;
     exportWav(suggestedName: string, data: Uint8Array): Promise<boolean>;
     exportWavStems(stems: StemWavExport[]): Promise<boolean>;
+  };
+  library: {
+    listRoots(): Promise<SampleLibraryRoot[]>;
+    addRoot(): Promise<SampleLibraryRoot | null>;
+    removeRoot(rootPath: string): Promise<SampleLibraryRoot[]>;
+    listEntries(forceRefresh?: boolean): Promise<SampleLibraryScanResult>;
+    readFile(entryId: string): Promise<{ name: string; data: Uint8Array }>;
+    /** Stage a library sample into the current project (path-gated). */
+    importEntry(
+      entryId: string,
+      context: ImportContext,
+    ): Promise<ImportedAudioFile>;
   };
   app: {
     onMenuCommand(listener: (command: MenuCommand) => void): () => void;

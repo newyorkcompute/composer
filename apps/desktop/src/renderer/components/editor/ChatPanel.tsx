@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { UIMessage } from "ai";
-import { ArrowUp, Check, Sparkles, Square, X } from "lucide-react";
+import { ArrowUp, Check, Square, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -18,7 +18,6 @@ import {
 import { Message, MessageContent, MessageGroup } from "@/components/ui/message";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Marker, MarkerContent, MarkerIcon } from "@/components/ui/marker";
-import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useComposerChat } from "@/hooks/useComposerChat";
 import type { AgentContextRef } from "../../../shared/agent-chat";
@@ -67,20 +66,22 @@ const TOOL_LABELS: Record<string, string> = {
 };
 
 export interface ChatPanelProps {
-  open: boolean;
+  /** When true, render body only (chrome owned by RightRail). */
+  embedded?: boolean;
+  open?: boolean;
   onClose?: () => void;
   /** Set when the user chose "Generate audio here" on a track lane. */
   audioTarget: AudioGenerationTarget | null;
   onAudioTargetClear: () => void;
-  desktopWidth: number;
-  onDesktopWidthPreview: (width: number) => void;
-  onDesktopWidthChange: (width: number) => void;
-  desktopWidthBounds: { min: number; max: number; default: number };
-  mobileHeight: number;
-  onMobileHeightPreview: (height: number) => void;
-  onMobileHeightChange: (height: number) => void;
-  mobileHeightBounds: { min: number; max: number; default: number };
-  layoutBreakpoint: number;
+  desktopWidth?: number;
+  onDesktopWidthPreview?: (width: number) => void;
+  onDesktopWidthChange?: (width: number) => void;
+  desktopWidthBounds?: { min: number; max: number; default: number };
+  mobileHeight?: number;
+  onMobileHeightPreview?: (height: number) => void;
+  onMobileHeightChange?: (height: number) => void;
+  mobileHeightBounds?: { min: number; max: number; default: number };
+  layoutBreakpoint?: number;
 }
 
 function formatBarRange(startBar: number, endBar: number): string {
@@ -225,19 +226,9 @@ function UserMessageBubble({ message }: { message: UIMessage }) {
 }
 
 export function ChatPanel({
-  open,
-  onClose,
+  embedded = false,
   audioTarget,
   onAudioTargetClear,
-  desktopWidth,
-  onDesktopWidthPreview,
-  onDesktopWidthChange,
-  desktopWidthBounds,
-  mobileHeight,
-  onMobileHeightPreview,
-  onMobileHeightChange,
-  mobileHeightBounds,
-  layoutBreakpoint,
 }: ChatPanelProps) {
   const { store, dispatch } = useProjectStore();
   const {
@@ -252,15 +243,6 @@ export function ChatPanel({
   } = useComposerChat();
 
   const [prompt, setPrompt] = useState("");
-  const [isNarrowLayout, setIsNarrowLayout] = useState(false);
-
-  useEffect(() => {
-    const mediaQuery = window.matchMedia(`(max-width: ${layoutBreakpoint}px)`);
-    const updateLayout = () => setIsNarrowLayout(mediaQuery.matches);
-    updateLayout();
-    mediaQuery.addEventListener("change", updateLayout);
-    return () => mediaQuery.removeEventListener("change", updateLayout);
-  }, [layoutBreakpoint]);
 
   const contextRefs = useMemo(
     () => buildChatContextRefs(store.committed, { audioTarget }),
@@ -345,55 +327,13 @@ export function ChatPanel({
   );
 
   return (
-    <aside
-      className="editor-composer"
+    <div
+      className={cn(
+        "editor-chat-panel",
+        embedded ? "editor-chat-panel-embedded" : undefined,
+      )}
       aria-label="Composer assistant"
-      data-state={open ? "open" : "closed"}
-      aria-hidden={!open}
-      inert={!open ? true : undefined}
     >
-      <PanelResizeSeparator
-        orientation="vertical"
-        value={desktopWidth}
-        min={desktopWidthBounds.min}
-        max={desktopWidthBounds.max}
-        defaultValue={desktopWidthBounds.default}
-        onChange={onDesktopWidthPreview}
-        onCommit={onDesktopWidthChange}
-        className="editor-resize-handle-composer-desktop"
-        label="Resize Composer panel. Drag left to widen, right to narrow. Double-click to reset."
-        hidden={isNarrowLayout}
-      />
-      <PanelResizeSeparator
-        orientation="horizontal"
-        value={mobileHeight}
-        min={mobileHeightBounds.min}
-        max={mobileHeightBounds.max}
-        defaultValue={mobileHeightBounds.default}
-        onChange={onMobileHeightPreview}
-        onCommit={onMobileHeightChange}
-        className="editor-resize-handle-composer-mobile"
-        label="Resize Composer panel. Drag up to expand, down to shrink. Double-click to reset."
-        hidden={!isNarrowLayout}
-      />
-
-      <header className="editor-composer-header">
-        <Sparkles size={16} className="text-muted-foreground" aria-hidden />
-        <h2 className="text-sm font-semibold">Composer</h2>
-        {onClose && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="ml-auto"
-            onClick={onClose}
-            aria-label="Hide Composer"
-          >
-            <X size={14} />
-          </Button>
-        )}
-      </header>
-
       <MessageScrollerProvider autoScroll>
         <MessageScroller className="editor-composer-messages">
           <MessageScrollerViewport>
@@ -636,6 +576,6 @@ export function ChatPanel({
           )}
         </div>
       </form>
-    </aside>
+    </div>
   );
 }
