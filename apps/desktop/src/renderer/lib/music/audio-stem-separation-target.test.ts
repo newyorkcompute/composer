@@ -6,6 +6,7 @@ import {
 } from "@/lib/project";
 import {
   reconcileAudioStemSeparationTarget,
+  resolveStemSeparationClipId,
   stemSeparationTargetMatchesClip,
   stemSeparationTargetMatchesTrack,
 } from "./audio-stem-separation-target";
@@ -46,7 +47,7 @@ describe("reconcileAudioStemSeparationTarget", () => {
     ).toEqual(target);
   });
 
-  it("clears the target when the user selects a different clip", () => {
+  it("keeps the target when selection drifts to another clip or track", () => {
     expect(
       reconcileAudioStemSeparationTarget(
         {
@@ -54,28 +55,63 @@ describe("reconcileAudioStemSeparationTarget", () => {
           selection: {
             ...project.selection,
             clipIds: ["clip-other"],
-            trackIds: [track.id],
-          },
-        },
-        target,
-      ),
-    ).toBeNull();
-  });
-
-  it("clears the target when the user selects a different track", () => {
-    expect(
-      reconcileAudioStemSeparationTarget(
-        {
-          ...project,
-          selection: {
-            ...project.selection,
-            clipIds: [clip.id],
             trackIds: ["trk-other"],
           },
         },
         target,
       ),
+    ).toEqual(target);
+  });
+
+  it("clears the target when the clip is deleted or moved off its track", () => {
+    expect(
+      reconcileAudioStemSeparationTarget(
+        {
+          ...project,
+          tracks: [...DEMO_PROJECT.tracks, { ...track, clips: [] }],
+        },
+        target,
+      ),
     ).toBeNull();
+  });
+});
+
+describe("resolveStemSeparationClipId", () => {
+  it("prefers explicit clipId over attached target and selection", () => {
+    expect(
+      resolveStemSeparationClipId({
+        explicitClipId: "clip-explicit",
+        attachedTarget: target,
+        selectedClipIds: ["clip-selected"],
+      }),
+    ).toBe("clip-explicit");
+  });
+
+  it("uses attached target when explicit clipId is omitted", () => {
+    expect(
+      resolveStemSeparationClipId({
+        attachedTarget: target,
+        selectedClipIds: ["clip-selected"],
+      }),
+    ).toBe("clip-hook");
+  });
+
+  it("falls back to a single selected clip when no target is attached", () => {
+    expect(
+      resolveStemSeparationClipId({
+        attachedTarget: null,
+        selectedClipIds: ["clip-selected"],
+      }),
+    ).toBe("clip-selected");
+  });
+
+  it("returns undefined when nothing resolves a clip", () => {
+    expect(
+      resolveStemSeparationClipId({
+        attachedTarget: null,
+        selectedClipIds: [],
+      }),
+    ).toBeUndefined();
   });
 });
 

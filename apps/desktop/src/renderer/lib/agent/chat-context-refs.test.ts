@@ -326,6 +326,77 @@ describe("buildChatContextRefs", () => {
     expect(refs.filter((ref) => ref.kind === "track")).toHaveLength(1);
   });
 
+  it("includes stem-separation target refs when selection has drifted elsewhere", () => {
+    const project = projectWithSelection(
+      { clipIds: ["clip-other"], trackIds: ["trk-other"], barRange: null },
+      [
+        ...DEMO_PROJECT.tracks,
+        {
+          id: "trk-vox",
+          name: "Vox",
+          kind: "audio",
+          mute: false,
+          solo: false,
+          volume: 1,
+          pan: 0,
+          locked: false,
+          clips: [
+            {
+              id: "clip-vox",
+              trackId: "trk-vox",
+              name: "Short Hook",
+              startBeat: 0,
+              durationBeats: 2,
+              assetPath: "/tmp/vox.mp3",
+              locked: false,
+              ...DEFAULT_AUDIO_CLIP_FIELDS,
+            },
+          ],
+        },
+        {
+          id: "trk-other",
+          name: "Other",
+          kind: "audio",
+          mute: false,
+          solo: false,
+          volume: 1,
+          pan: 0,
+          locked: false,
+          clips: [
+            {
+              id: "clip-other",
+              trackId: "trk-other",
+              name: "Other Clip",
+              startBeat: 0,
+              durationBeats: 2,
+              assetPath: "/tmp/other.mp3",
+              locked: false,
+              ...DEFAULT_AUDIO_CLIP_FIELDS,
+            },
+          ],
+        },
+      ],
+    );
+    const refs = buildChatContextRefs(project, {
+      audioStemSeparationTarget: {
+        clipId: "clip-vox",
+        trackId: "trk-vox",
+      },
+    });
+    expect(refs).toContainEqual({
+      kind: "audioClip",
+      clipId: "clip-vox",
+      trackId: "trk-vox",
+      name: "Short Hook",
+    });
+    expect(refs).toContainEqual({
+      kind: "audioClip",
+      clipId: "clip-other",
+      trackId: "trk-other",
+      name: "Other Clip",
+    });
+  });
+
   it("ignores stale track and clip ids", () => {
     const project = projectWithSelection({
       trackIds: ["trk-missing", "trk-lead"],

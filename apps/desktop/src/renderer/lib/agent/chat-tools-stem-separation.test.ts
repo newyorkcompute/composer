@@ -49,6 +49,7 @@ function projectWithAudioClip(options?: {
   durationBeats?: number;
   tempo?: number;
   clipId?: string;
+  assetPath?: string;
 }) {
   const track = createEmptyAudioTrack("Hook");
   const clip = {
@@ -57,7 +58,7 @@ function projectWithAudioClip(options?: {
     name: "Hook",
     startBeat: 0,
     durationBeats: options?.durationBeats ?? 16,
-    assetPath: "assets/hook.mp3",
+    assetPath: options?.assetPath ?? "assets/hook.mp3",
     locked: false,
     ...DEFAULT_AUDIO_CLIP_FIELDS,
     sourceOffsetBeats: 4,
@@ -67,6 +68,46 @@ function projectWithAudioClip(options?: {
     tempo: options?.tempo ?? DEMO_PROJECT.tempo,
     selection: { ...DEMO_PROJECT.selection, clipIds: [clip.id] },
     tracks: [...DEMO_PROJECT.tracks, { ...track, clips: [clip] }],
+  });
+}
+
+function projectWithTwoAudioClips() {
+  const boundTrack = createEmptyAudioTrack("Bound");
+  const otherTrack = createEmptyAudioTrack("Other");
+  const boundClip = {
+    id: "clip-bound",
+    trackId: boundTrack.id,
+    name: "Bound",
+    startBeat: 0,
+    durationBeats: 16,
+    assetPath: "assets/bound.mp3",
+    locked: false,
+    ...DEFAULT_AUDIO_CLIP_FIELDS,
+    sourceOffsetBeats: 4,
+  };
+  const otherClip = {
+    id: "clip-other",
+    trackId: otherTrack.id,
+    name: "Other",
+    startBeat: 0,
+    durationBeats: 16,
+    assetPath: "assets/other.mp3",
+    locked: false,
+    ...DEFAULT_AUDIO_CLIP_FIELDS,
+    sourceOffsetBeats: 4,
+  };
+  return createInitialStore({
+    ...DEMO_PROJECT,
+    selection: {
+      ...DEMO_PROJECT.selection,
+      clipIds: ["clip-other"],
+      trackIds: [otherTrack.id],
+    },
+    tracks: [
+      ...DEMO_PROJECT.tracks,
+      { ...boundTrack, clips: [boundClip] },
+      { ...otherTrack, clips: [otherClip] },
+    ],
   });
 }
 
@@ -309,21 +350,14 @@ describe("separateAudioStems chat tool", () => {
     expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledTimes(2);
   });
 
-  it("uses the bound stem target clip even when selection points elsewhere", async () => {
+  it("uses the bound stem target clip when selection drifts and confirmCost is true", async () => {
     invokeMusicSeparateStems.mockResolvedValue(stemSuccess());
-    const store = projectWithAudioClip({ clipId: "clip-bound" });
-    store.committed = {
-      ...store.committed,
-      selection: {
-        ...store.committed.selection,
-        clipIds: ["clip-other"],
-      },
-    };
-    const track = store.committed.tracks.find((candidate) =>
+    const store = projectWithTwoAudioClips();
+    const boundTrack = store.committed.tracks.find((candidate) =>
       candidate.clips.some((clip) => clip.id === "clip-bound"),
     );
-    expect(track?.kind).toBe("audio");
-    if (!track || track.kind !== "audio") {
+    expect(boundTrack?.kind).toBe("audio");
+    if (!boundTrack || boundTrack.kind !== "audio") {
       throw new Error("expected bound audio clip track");
     }
 
@@ -336,13 +370,62 @@ describe("separateAudioStems chat tool", () => {
         getProjectGeneration: () => 0,
         getAudioStemSeparationTarget: () => ({
           clipId: "clip-bound",
-          trackId: track.id,
+          trackId: boundTrack.id,
         }),
       },
     );
 
     expect(invokeMusicSeparateStems).toHaveBeenCalledWith(
-      expect.objectContaining({ assetPath: "assets/hook.mp3" }),
+      expect.objectContaining({ assetPath: "assets/bound.mp3" }),
+    );
+  });
+
+  it("uses an explicit clipId even when it mismatches the attached target", async () => {
+    invokeMusicSeparateStems.mockResolvedValue(stemSuccess());
+    const store = projectWithTwoAudioClips();
+    const boundTrack = store.committed.tracks.find((candidate) =>
+      candidate.clips.some((clip) => clip.id === "clip-bound"),
+    );
+    expect(boundTrack?.kind).toBe("audio");
+    if (!boundTrack || boundTrack.kind !== "audio") {
+      throw new Error("expected bound audio clip track");
+    }
+
+    await executeChatTool(
+      "separateAudioStems",
+      { confirmCost: true, clipId: "clip-other" },
+      {
+        getStore: () => store,
+        dispatch: vi.fn(),
+        getProjectGeneration: () => 0,
+        getAudioStemSeparationTarget: () => ({
+          clipId: "clip-bound",
+          trackId: boundTrack.id,
+        }),
+      },
+    );
+
+    expect(invokeMusicSeparateStems).toHaveBeenCalledWith(
+      expect.objectContaining({ assetPath: "assets/other.mp3" }),
+    );
+  });
+
+  it("falls back to the single selected clip when no target is attached", async () => {
+    invokeMusicSeparateStems.mockResolvedValue(stemSuccess());
+    const store = projectWithTwoAudioClips();
+
+    await executeChatTool(
+      "separateAudioStems",
+      { confirmCost: true },
+      {
+        getStore: () => store,
+        dispatch: vi.fn(),
+        getProjectGeneration: () => 0,
+      },
+    );
+
+    expect(invokeMusicSeparateStems).toHaveBeenCalledWith(
+      expect.objectContaining({ assetPath: "assets/other.mp3" }),
     );
   });
 });

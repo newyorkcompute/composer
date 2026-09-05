@@ -37,6 +37,7 @@ import {
   computeRequiredStemCoverageBeats,
   validateStemSeparationDurations,
 } from "@/lib/music/stem-separation-duration";
+import { resolveStemSeparationClipId } from "@/lib/music/audio-stem-separation-target";
 import {
   captureInpaintSourceSnapshot,
   findAudioClipById,
@@ -707,23 +708,11 @@ async function runSeparateAudioStems(
   const project = store.committed;
 
   const boundStemTarget = deps.getAudioStemSeparationTarget?.() ?? null;
-  let clipId = input.clipId;
-  if (boundStemTarget) {
-    if (clipId && clipId !== boundStemTarget.clipId) {
-      return {
-        ok: false,
-        error:
-          "Stem separation is bound to a different clip than the one requested.",
-      };
-    }
-    clipId = boundStemTarget.clipId;
-  } else {
-    clipId =
-      clipId ??
-      (project.selection.clipIds.length === 1
-        ? project.selection.clipIds[0]
-        : undefined);
-  }
+  const clipId = resolveStemSeparationClipId({
+    explicitClipId: input.clipId,
+    attachedTarget: boundStemTarget,
+    selectedClipIds: project.selection.clipIds,
+  });
   if (!clipId) {
     return {
       ok: false,

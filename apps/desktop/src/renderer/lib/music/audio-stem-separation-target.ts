@@ -12,21 +12,24 @@ export function reconcileAudioStemSeparationTarget(
     return null;
   }
 
-  const { selection } = project;
-  if (
-    selection.clipIds.length > 0 &&
-    !selection.clipIds.includes(target.clipId)
-  ) {
-    return null;
-  }
-  if (
-    selection.trackIds.length > 0 &&
-    !selection.trackIds.includes(target.trackId)
-  ) {
-    return null;
-  }
-
   return target;
+}
+
+export function resolveStemSeparationClipId(input: {
+  explicitClipId?: string;
+  attachedTarget: AudioStemSeparationTarget | null;
+  selectedClipIds: readonly string[];
+}): string | undefined {
+  if (input.explicitClipId) {
+    return input.explicitClipId;
+  }
+  if (input.attachedTarget) {
+    return input.attachedTarget.clipId;
+  }
+  if (input.selectedClipIds.length === 1) {
+    return input.selectedClipIds[0];
+  }
+  return undefined;
 }
 
 export function stemSeparationTargetMatchesClip(
