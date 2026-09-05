@@ -1,6 +1,7 @@
 import {
   mkdir,
   mkdtemp,
+  realpath,
   rm,
   symlink,
   unlink,
@@ -8,12 +9,23 @@ import {
 } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { dialog, type BrowserWindow } from "electron";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   isPathInsideRoot,
   SampleLibraryService,
 } from "./sample-library-service";
+
+vi.mock("electron", () => ({
+  dialog: {
+    showOpenDialog: vi.fn(),
+  },
+}));
+
+beforeEach(() => {
+  vi.mocked(dialog.showOpenDialog).mockReset();
+});
 
 describe("isPathInsideRoot", () => {
   const root = path.resolve("/Users/me/Samples");
@@ -71,6 +83,66 @@ describe("SampleLibraryService path gating", () => {
       await expect(service.readFile(scan.entries[0].id)).rejects.toThrow(
         "outside registered library folders",
       );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("SampleLibraryService roots", () => {
+  it("replaces a nested child root when its parent is added", async () => {
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), "composer-sample-roots-"),
+    );
+    const parent = path.join(directory, "Samples");
+    const child = path.join(parent, "Drums");
+
+    try {
+      await mkdir(child, { recursive: true });
+      vi.mocked(dialog.showOpenDialog)
+        .mockResolvedValueOnce({ canceled: false, filePaths: [child] })
+        .mockResolvedValueOnce({ canceled: false, filePaths: [parent] });
+
+      const service = new SampleLibraryService(directory);
+      await service.addRoot({} as BrowserWindow);
+      await service.addRoot({} as BrowserWindow);
+      const canonicalParent = await realpath(parent);
+
+      await expect(service.listRoots()).resolves.toEqual([
+        expect.objectContaining({ path: canonicalParent, name: "Samples" }),
+      ]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("deduplicates entries from legacy nested roots", async () => {
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), "composer-sample-roots-"),
+    );
+    const parent = path.join(directory, "Samples");
+    const child = path.join(parent, "Drums");
+    const sample = path.join(child, "kick.wav");
+
+    try {
+      await mkdir(child, { recursive: true });
+      await writeFile(sample, new Uint8Array([0x52, 0x49, 0x46, 0x46]));
+      await writeFile(
+        path.join(directory, "sample-library.json"),
+        JSON.stringify({
+          roots: [
+            { path: parent, name: "Samples", addedAt: new Date(0).toISOString() },
+            { path: child, name: "Drums", addedAt: new Date(0).toISOString() },
+          ],
+        }),
+      );
+
+      const service = new SampleLibraryService(directory);
+      const scan = await service.listEntries();
+      const canonicalSample = await realpath(sample);
+
+      expect(scan.entries).toHaveLength(1);
+      expect(scan.entries[0].absolutePath).toBe(canonicalSample);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

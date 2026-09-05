@@ -56,6 +56,7 @@ export function isPathInsideRoot(root: string, candidate: string): boolean {
 export class SampleLibraryService {
   private cache: SampleLibraryScanResult | null = null;
   private cacheKey: string | null = null;
+  private latestScanRequest = 0;
 
   constructor(private readonly userDataDirectory: string) {}
 
@@ -83,8 +84,11 @@ export class SampleLibraryService {
     }
 
     const data = await this.readStore();
-    if (data.roots.some((root) => path.resolve(root.path) === folderPath)) {
-      return data.roots.find((root) => path.resolve(root.path) === folderPath)!;
+    const containingRoot = data.roots.find((root) =>
+      isPathInsideRoot(root.path, folderPath),
+    );
+    if (containingRoot) {
+      return containingRoot;
     }
 
     const root: SampleLibraryRoot = {
@@ -92,6 +96,9 @@ export class SampleLibraryService {
       name: path.basename(folderPath),
       addedAt: new Date().toISOString(),
     };
+    data.roots = data.roots.filter(
+      (existing) => !isPathInsideRoot(folderPath, existing.path),
+    );
     data.roots.push(root);
     await this.writeStore(data);
     this.invalidateCache();
@@ -118,8 +125,11 @@ export class SampleLibraryService {
     if (!forceRefresh && this.cache && this.cacheKey === key) {
       return this.cache;
     }
+    const scanRequest = this.latestScanRequest + 1;
+    this.latestScanRequest = scanRequest;
 
     const entries: SampleLibraryEntry[] = [];
+    const seenEntryIds = new Set<string>();
     let truncated = false;
 
     for (const root of data.roots) {
@@ -129,7 +139,11 @@ export class SampleLibraryService {
         break;
       }
       const scanned = await this.scanRoot(root.path, remaining);
-      entries.push(...scanned.entries);
+      for (const entry of scanned.entries) {
+        if (seenEntryIds.has(entry.id)) continue;
+        seenEntryIds.add(entry.id);
+        entries.push(entry);
+      }
       if (scanned.truncated) truncated = true;
     }
 
@@ -142,8 +156,10 @@ export class SampleLibraryService {
       truncated,
       rootCount: data.roots.length,
     };
-    this.cache = result;
-    this.cacheKey = key;
+    if (scanRequest === this.latestScanRequest) {
+      this.cache = result;
+      this.cacheKey = key;
+    }
     return result;
   }
 
@@ -276,6 +292,7 @@ export class SampleLibraryService {
   }
 
   private invalidateCache(): void {
+    this.latestScanRequest += 1;
     this.cache = null;
     this.cacheKey = null;
   }

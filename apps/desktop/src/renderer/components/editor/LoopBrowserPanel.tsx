@@ -42,7 +42,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
   const [roots, setRoots] = useState<SampleLibraryRoot[]>([]);
   const [entries, setEntries] = useState<SampleLibraryEntry[]>([]);
   const [truncated, setTruncated] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loadingRequest, setLoadingRequest] = useState<number | null>(0);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [instrument, setInstrument] = useState<InstrumentFilter>("All");
@@ -50,27 +50,38 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
   const [previewVolume, setPreviewVolume] = useState(0.8);
   const [foldersOpen, setFoldersOpen] = useState(false);
   const previewRequestRef = useRef(0);
+  const refreshRequestRef = useRef(0);
+  const loading = loadingRequest !== null;
 
   const refresh = useCallback(async (force = false) => {
-    setLoading(true);
+    const requestId = refreshRequestRef.current + 1;
+    refreshRequestRef.current = requestId;
+    setLoadingRequest(requestId);
     setError(null);
     try {
       const [nextRoots, scan] = await Promise.all([
         window.composer.library.listRoots(),
         window.composer.library.listEntries(force),
       ]);
+      if (refreshRequestRef.current !== requestId) return;
       setRoots(nextRoots);
       setEntries(scan.entries);
       setTruncated(scan.truncated);
     } catch (err) {
+      if (refreshRequestRef.current !== requestId) return;
       setError(err instanceof Error ? err.message : "Failed to load library.");
     } finally {
-      setLoading(false);
+      if (refreshRequestRef.current === requestId) {
+        setLoadingRequest(null);
+      }
     }
   }, []);
 
   useEffect(() => {
     void refresh(false);
+    return () => {
+      refreshRequestRef.current += 1;
+    };
   }, [refresh]);
 
   useEffect(() => {
