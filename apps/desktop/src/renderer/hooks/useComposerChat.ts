@@ -20,6 +20,7 @@ import {
 } from "@/lib/agent/chat-tools";
 import { IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
 import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
+import { clearTrackedMusicProgress } from "@/lib/music/music-ipc";
 import { commitPreviewWhenAllowed } from "@/lib/project/preview-apply";
 import { useProjectStore } from "@/hooks/useProjectStore";
 
@@ -126,6 +127,7 @@ export function useComposerChat(
 
   useEffect(() => {
     cancelTrackedMusicRequests();
+    clearTrackedMusicProgress();
   }, [projectGeneration]);
 
   const { sendMessage, stop, clearError, status, messages, error, setMessages } =
@@ -209,6 +211,7 @@ export function useComposerChat(
     sendChatMessage,
     stop: () => {
       cancelTrackedMusicRequests();
+      clearTrackedMusicProgress();
       stop();
     },
     clearError,

@@ -21,17 +21,27 @@ const trustedWindow = vi.fn();
 const importAudioFromBytes = vi.fn();
 const deleteStagedAsset = vi.fn();
 const resolveApiKey = vi.fn();
-const generateMusicDetailed = vi.fn();
+const generateMusicWithDetailedStream = vi.fn();
 const draftCompositionPlan = vi.fn();
 const inpaintMusic = vi.fn();
 const separateMusicStems = vi.fn();
 const generateMusicWithReference = vi.fn();
+const progressEmit = vi.fn();
+const progressRelease = vi.fn();
+
+vi.mock("../music-progress-emitter", () => ({
+  createMusicProgressEmitter: vi.fn(() => ({
+    emit: progressEmit,
+    complete: vi.fn(),
+    release: progressRelease,
+  })),
+}));
 
 vi.mock("../music-service", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../music-service")>();
   return {
     ...actual,
-    generateMusicDetailed,
+    generateMusicWithDetailedStream,
     draftCompositionPlan,
     inpaintMusic,
     separateMusicStems,
@@ -76,18 +86,24 @@ describe("registerMusicIpcHandlers", () => {
     importAudioFromBytes.mockReset();
     deleteStagedAsset.mockReset();
     resolveApiKey.mockReset();
-    generateMusicDetailed.mockReset();
+    generateMusicWithDetailedStream.mockReset();
     draftCompositionPlan.mockReset();
     inpaintMusic.mockReset();
+    progressEmit.mockReset();
+    progressRelease.mockReset();
     resolveApiKey.mockResolvedValue("test-key");
     importAudioFromBytes.mockResolvedValue(IMPORTED_AUDIO);
     deleteStagedAsset.mockResolvedValue(undefined);
-    generateMusicDetailed.mockResolvedValue({
+    generateMusicWithDetailedStream.mockResolvedValue({
       audio: new Uint8Array([1, 2, 3]),
       metadata: {
         clientRequestId: REQUEST_ID,
         generationMode: "prompt",
         providerPrompt: "Warm pads",
+      },
+      streamMetrics: {
+        audioChunkCount: 2,
+        decodedAudioBytes: 4096,
       },
     });
     draftCompositionPlan.mockResolvedValue({ chunks: [] });
@@ -123,7 +139,7 @@ describe("registerMusicIpcHandlers", () => {
     expect(handler).toBeTypeOf("function");
 
     let capturedSignal: AbortSignal | undefined;
-    generateMusicDetailed.mockImplementation(async (_request, deps) => {
+    generateMusicWithDetailedStream.mockImplementation(async (_request, deps) => {
       capturedSignal = deps?.signal;
       return {
         audio: new Uint8Array([1]),
@@ -137,7 +153,7 @@ describe("registerMusicIpcHandlers", () => {
 
     await handler?.({}, GENERATE_INPUT);
 
-    expect(generateMusicDetailed).toHaveBeenCalledOnce();
+    expect(generateMusicWithDetailedStream).toHaveBeenCalledOnce();
     expect(capturedSignal?.aborted).toBe(false);
   });
 
@@ -148,7 +164,7 @@ describe("registerMusicIpcHandlers", () => {
     expect(cancelHandler).toBeTypeOf("function");
 
     let capturedSignal: AbortSignal | undefined;
-    generateMusicDetailed.mockImplementation((_request, deps) =>
+    generateMusicWithDetailedStream.mockImplementation((_request, deps) =>
       new Promise((resolve, reject) => {
         const signal = deps?.signal;
         capturedSignal = signal;
@@ -191,11 +207,11 @@ describe("registerMusicIpcHandlers", () => {
     expect(importAudioFromBytes).not.toHaveBeenCalled();
   });
 
-  it("does not import when cancelled after generateMusicDetailed returns", async () => {
+  it("does not import when cancelled after generateMusicWithDetailedStream returns", async () => {
     const handler = handlers.get(IPC_CHANNELS.musicGenerate);
     expect(handler).toBeTypeOf("function");
 
-    generateMusicDetailed.mockImplementation(async (_request, deps) => {
+    generateMusicWithDetailedStream.mockImplementation(async (_request, deps) => {
       expect(deps?.signal?.aborted).toBe(false);
       registry.cancel(REQUEST_ID);
       return {
@@ -210,6 +226,10 @@ describe("registerMusicIpcHandlers", () => {
 
     await expect(handler?.({}, GENERATE_INPUT)).rejects.toThrow(/cancelled/i);
     expect(importAudioFromBytes).not.toHaveBeenCalled();
+    expect(progressEmit).not.toHaveBeenCalledWith(
+      "complete",
+      expect.anything(),
+    );
   });
 
   it("discards staged audio when cancelled during import", async () => {
@@ -240,6 +260,10 @@ describe("registerMusicIpcHandlers", () => {
     expect(deleteStagedAsset).toHaveBeenCalledWith(
       IMPORTED_AUDIO.assetPath,
       GENERATE_INPUT.projectGeneration,
+    );
+    expect(progressEmit).not.toHaveBeenCalledWith(
+      "complete",
+      expect.anything(),
     );
   });
 
@@ -293,7 +317,7 @@ describe("registerMusicIpcHandlers", () => {
         negativeStyles: ["harsh"],
       },
     ]);
-    generateMusicDetailed.mockRejectedValue(
+    generateMusicWithDetailedStream.mockRejectedValue(
       new MusicGenerationError(
         "ElevenLabs rejected the composition plan and provided a corrected suggestion. (Request ID: req-plan)",
         {
@@ -331,6 +355,81 @@ describe("registerMusicIpcHandlers", () => {
         providerPrompt: "Warm pads",
       },
     });
+  });
+
+  it("returns structured provider failures without importing when stream parsing fails", async () => {
+    generateMusicWithDetailedStream.mockRejectedValue(
+      new MusicGenerationError("ElevenLabs returned malformed stream metadata."),
+    );
+
+    const handler = handlers.get(IPC_CHANNELS.musicGenerate);
+    const result = await handler?.({}, GENERATE_INPUT);
+
+    expect(result).toEqual({
+      kind: "music-provider-failure",
+      message: "ElevenLabs returned malformed stream metadata.",
+    });
+    expect(importAudioFromBytes).not.toHaveBeenCalled();
+    expect(progressEmit).not.toHaveBeenCalledWith(
+      "complete",
+      expect.anything(),
+    );
+  });
+
+  it("returns structured failure without importing when generation metadata is invalid", async () => {
+    generateMusicWithDetailedStream.mockResolvedValue({
+      audio: new Uint8Array([1, 2, 3]),
+      metadata: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+      },
+      streamMetrics: {
+        audioChunkCount: 1,
+        decodedAudioBytes: 2048,
+      },
+    });
+
+    const handler = handlers.get(IPC_CHANNELS.musicGenerate);
+    const result = await handler?.({}, GENERATE_INPUT);
+
+    expect(result).toEqual({
+      kind: "music-provider-failure",
+      message: "ElevenLabs returned invalid generation metadata.",
+    });
+    expect(importAudioFromBytes).not.toHaveBeenCalled();
+    expect(progressEmit).not.toHaveBeenCalledWith(
+      "complete",
+      expect.anything(),
+    );
+  });
+
+  it("emits complete only after metadata validation and successful import", async () => {
+    const handler = handlers.get(IPC_CHANNELS.musicGenerate);
+    await handler?.({}, GENERATE_INPUT);
+
+    expect(importAudioFromBytes).toHaveBeenCalledOnce();
+    expect(progressEmit.mock.calls.at(-1)).toEqual([
+      "complete",
+      {
+        audioChunkCount: 2,
+        decodedAudioBytes: 4096,
+      },
+    ]);
+    expect(progressRelease).toHaveBeenCalledOnce();
+  });
+
+  it("does not emit complete when import fails", async () => {
+    importAudioFromBytes.mockRejectedValue(new StaleImportError());
+
+    const handler = handlers.get(IPC_CHANNELS.musicGenerate);
+    await expect(handler?.({}, GENERATE_INPUT)).rejects.toBeInstanceOf(
+      StaleImportError,
+    );
+    expect(progressEmit).not.toHaveBeenCalledWith(
+      "complete",
+      expect.anything(),
+    );
+    expect(progressRelease).toHaveBeenCalledOnce();
   });
 });
 

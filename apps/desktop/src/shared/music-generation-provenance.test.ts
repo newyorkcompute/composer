@@ -12,6 +12,7 @@ import {
   MAX_PROVIDER_PROMPT_LENGTH,
   MAX_WORD_TIMESTAMP_COUNT,
   musicGenerationSuccessMetadataSchema,
+  parseElevenLabsAudioGenerationMetadata,
   redactDisallowedProviderHeaders,
   safeParseElevenLabsAudioGenerationMetadata,
 } from "./music-generation-provenance";
@@ -306,6 +307,60 @@ describe("music-generation-provenance", () => {
     expect(display.rows.some((row) => row.value.includes("chunks"))).toBe(false);
     expect(display.rightsText).toMatch(/ElevenLabs plan and terms/i);
     expect(display.exportData.submittedCompositionPlan).toEqual(VALID_PLAN);
+  });
+
+  it("shows compact song metadata and timestamp counts in the inspector", () => {
+    const display = buildAudioProvenanceDisplay(
+      parseElevenLabsAudioGenerationMetadata({
+        ...VALID_V7_METADATA,
+        generationMode: "prompt",
+        clientRequestId: REQUEST_ID,
+        providerPrompt: "Dark pad",
+        songMetadata: {
+          title: "Night Drive",
+          genres: ["synthwave"],
+          languages: ["en"],
+          explicit: false,
+        },
+        wordTimestamps: [{ word: "drive", startMs: 0, endMs: 500 }],
+        waveformVisual: [1, 2, 3],
+        providerCompositionPlan: VALID_PLAN,
+      }),
+    );
+
+    expect(display.rows.some((row) => row.label === "Song title")).toBe(true);
+    expect(display.rows.some((row) => row.label === "Genres")).toBe(true);
+    expect(display.rows.some((row) => row.label === "Languages")).toBe(true);
+    expect(display.rows.some((row) => row.label === "Explicit")).toBe(true);
+    expect(display.rows.some((row) => row.label === "Word timestamps")).toBe(true);
+    expect(display.rows.some((row) => row.label === "Waveform samples")).toBe(true);
+    expect(display.rows.some((row) => row.value.includes("drive"))).toBe(false);
+    expect(
+      display.rows.find((row) => row.label === "Word timestamps")?.value,
+    ).toBe("1");
+  });
+
+  it("shows provider song ID conflict warnings in the compact inspector", () => {
+    const display = buildAudioProvenanceDisplay(
+      parseElevenLabsAudioGenerationMetadata({
+        ...VALID_V7_METADATA,
+        generationMode: "prompt",
+        clientRequestId: REQUEST_ID,
+        providerPrompt: "Dark pad",
+        providerSongId: "header-song",
+        streamProviderSongId: "stream-song",
+        providerSongIdConflict: true,
+      }),
+    );
+
+    expect(
+      display.rows.some(
+        (row) =>
+          row.label === "Song ID note"
+          && row.value.includes("Header song ID differs"),
+      ),
+    ).toBe(true);
+    expect(JSON.stringify(display.rows)).toContain("stream-song");
   });
 
   it("shows provider prompt only when it differs from the user prompt", () => {

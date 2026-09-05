@@ -24,6 +24,11 @@ import {
   trackMusicRequest,
   untrackMusicRequest,
 } from "./music-request-tracker";
+import {
+  clearMusicProgressOwnership,
+  registerMusicProgressOwnership,
+  unregisterMusicProgressOwnership,
+} from "./music-progress-store";
 
 export {
   isMusicCancelledError,
@@ -38,8 +43,12 @@ function createMusicRequestId(): string {
 async function invokeTrackedMusicRequest<T>(
   requestId: string,
   invoke: () => Promise<T>,
+  options?: { trackProgress?: boolean },
 ): Promise<T> {
   trackMusicRequest(requestId);
+  if (options?.trackProgress) {
+    registerMusicProgressOwnership(requestId);
+  }
   try {
     return await invoke();
   } catch (error) {
@@ -48,8 +57,15 @@ async function invokeTrackedMusicRequest<T>(
     }
     throw error;
   } finally {
+    if (options?.trackProgress) {
+      unregisterMusicProgressOwnership(requestId);
+    }
     untrackMusicRequest(requestId);
   }
+}
+
+export function clearTrackedMusicProgress(): void {
+  clearMusicProgressOwnership();
 }
 
 function unwrapMusicIpcResult<T>(result: unknown): T {
@@ -63,13 +79,17 @@ export async function invokeMusicGenerate(
   request: MusicGenerationRequestInput,
 ): Promise<ImportedAudioFile> {
   const requestId = createMusicRequestId();
-  return invokeTrackedMusicRequest(requestId, async () => {
-    const result = await window.composer.music.generate({
-      ...request,
-      requestId,
-    });
-    return unwrapMusicIpcResult(result);
-  });
+  return invokeTrackedMusicRequest(
+    requestId,
+    async () => {
+      const result = await window.composer.music.generate({
+        ...request,
+        requestId,
+      });
+      return unwrapMusicIpcResult(result);
+    },
+    { trackProgress: true },
+  );
 }
 
 export async function invokeMusicPlan(

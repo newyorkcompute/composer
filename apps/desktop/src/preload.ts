@@ -7,6 +7,7 @@ import {
   type OpenProjectResult,
 } from "./shared/ipc";
 import type { AgentChunkEnvelope } from "./shared/agent-chat";
+import type { MusicProgressEvent } from "./shared/music-progress-schema";
 
 const api: ComposerDesktopApi = {
   version: "0.1.0",
@@ -39,6 +40,15 @@ const api: ComposerDesktopApi = {
     plan: (request) => ipcRenderer.invoke(IPC_CHANNELS.musicPlan, request),
     cancel: (requestId) =>
       ipcRenderer.invoke(IPC_CHANNELS.musicCancel, requestId),
+    onProgress: (listener) => {
+      const wrapped = (
+        _event: Electron.IpcRendererEvent,
+        envelope: MusicProgressEvent,
+      ) => listener(envelope);
+      ipcRenderer.on(IPC_CHANNELS.musicProgress, wrapped);
+      return () =>
+        ipcRenderer.removeListener(IPC_CHANNELS.musicProgress, wrapped);
+    },
   },
   settings: {
     getElevenLabs: () =>
