@@ -18,6 +18,15 @@ describe("parseRetryAfterMs", () => {
     expect(parseRetryAfterMs("30")).toBe(30_000);
   });
 
+  it("parses Retry-After zero as immediate retry", () => {
+    expect(parseRetryAfterMs("0")).toBe(0);
+  });
+
+  it("parses past Retry-After HTTP dates as zero delay", () => {
+    const nowMs = Date.parse("2026-09-05T18:00:00.000Z");
+    expect(parseRetryAfterMs("Sat, 05 Sep 2026 17:59:59 GMT", nowMs)).toBe(0);
+  });
+
   it("parses Retry-After HTTP dates", () => {
     const nowMs = Date.parse("2026-09-05T18:00:00.000Z");
     expect(
@@ -59,6 +68,15 @@ describe("retry policy helpers", () => {
         retryAfterMs: 12_000,
       }),
     ).toBe(12_000);
+  });
+
+  it("preserves zero Retry-After delay for immediate retry", () => {
+    expect(
+      calculateRetryDelayMs({
+        attempt: 2,
+        retryAfterMs: 0,
+      }),
+    ).toBe(0);
   });
 
   it("uses deterministic jitter when random is injected", () => {
