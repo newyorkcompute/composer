@@ -34,9 +34,9 @@ As of 2026-09-05, verified against `apps/desktop/src/main/music-service.ts`, `ap
 | Atomic plan-section previews (agent/project preview store) | **Implemented** |
 | Upload for inpainting (main-process only; no general upload UI) | **Implemented** — paid upload happens only inside inpaint when no stored provider song ID |
 | Selected-clip inpainting (`music:inpaint`) | **Implemented** — requires upload-cost confirmation when needed |
+| Selected-clip reference conditioning (`music:generate-with-reference`) | **Implemented** — upload confirmation when needed; separate generation billing |
 | Provider stem separation (`/v1/music/stem-separation`) | **Implemented** — paid confirmation, main-process ZIP hardening, preview with source mute on Apply |
 | `music.stream`, detailed compose/stream metadata | **Not implemented** |
-| Audio references / conditioning | **Not implemented** |
 | Music finetunes (`finetune_id`) | **Not implemented** |
 | Video-to-music | **Not implemented** |
 | Local WAV stem bounce (export) | **Implemented** — separate from provider stem separation |
