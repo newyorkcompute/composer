@@ -96,6 +96,33 @@ describe("music-ipc", () => {
     ).rejects.toBeInstanceOf(MusicCancelledError);
   });
 
+  it("passes through generation success metadata from IPC", async () => {
+    vi.mocked(window.composer.music.generate).mockResolvedValue({
+      name: "clip.mp3",
+      assetPath: "assets/clip.mp3",
+      url: "composer-asset://clip.mp3",
+      generationSuccess: {
+        clientRequestId: "00000000-0000-4000-8000-000000000099",
+        generationMode: "prompt",
+        providerPrompt: "Warm pads",
+        providerRequestId: "req-abc",
+      },
+    });
+
+    const imported = await invokeMusicGenerate({
+      prompt: "Warm pads",
+      musicLengthMs: 5000,
+      projectGeneration: 0,
+    });
+
+    expect(imported.generationSuccess).toEqual({
+      clientRequestId: "00000000-0000-4000-8000-000000000099",
+      generationMode: "prompt",
+      providerPrompt: "Warm pads",
+      providerRequestId: "req-abc",
+    });
+  });
+
   it("rehydrates provider failure envelopes into MusicGenerationError", async () => {
     const correctedPlan = {
       chunks: [

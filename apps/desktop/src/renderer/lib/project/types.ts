@@ -1,8 +1,10 @@
 /** Canonical beat-unit project model for EDM songwriting. */
 
 import type { InstrumentId } from "@composer/desktop/shared/instruments";
+import type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 
 export type { InstrumentId };
+export type { ElevenLabsAudioGenerationMetadata };
 
 export type Beat = number;
 export type Bar = number;
@@ -68,19 +70,6 @@ export interface MidiClip {
   loopLengthBeats?: Beat;
   notes: readonly MidiNote[];
   locked: boolean;
-}
-
-export interface ElevenLabsAudioGenerationMetadata {
-  provider: "elevenlabs";
-  modelId: "music_v2";
-  /** User-facing prompt submitted for generation. */
-  prompt: string;
-  /** ISO-8601 timestamp when generation completed. */
-  generatedAt: string;
-  /** Requested music length in milliseconds (ElevenLabs API range). */
-  musicLengthMs: number;
-  barRange: BarRange;
-  outputFormat: "mp3_48000_192";
 }
 
 export interface AudioClip {

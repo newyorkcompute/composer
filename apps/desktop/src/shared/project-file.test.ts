@@ -578,7 +578,7 @@ describe("project file document schema", () => {
     }
   });
 
-  it("migrates v6 project documents unchanged to v7", () => {
+  it("migrates v6 project documents unchanged to v8", () => {
     const v6Project = {
       ...DEMO_WITH_AUDIO,
       masterVolume: 0.85,
@@ -601,7 +601,77 @@ describe("project file document schema", () => {
     }
   });
 
-  it("round-trips v7 audio clip generation metadata through save and load", () => {
+  it("migrates v7 project documents with generation metadata unchanged to v8", () => {
+    const v7Project = demoWithElevenLabsAudioClip();
+    const parsed = safeParseProjectFile({
+      formatVersion: 7,
+      project: v7Project,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      expect(parsed.data.project).toEqual(v7Project);
+      const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
+      expect(audioTrack?.kind).toBe("audio");
+      if (audioTrack?.kind === "audio") {
+        expect(audioTrack.clips[0].generationMetadata).toEqual(
+          VALID_ELEVENLABS_GENERATION_METADATA,
+        );
+      }
+    }
+  });
+
+  it("round-trips v8 prompt and plan provenance through save and load", () => {
+    const planMetadata = {
+      ...VALID_ELEVENLABS_GENERATION_METADATA,
+      generationMode: "compositionPlan" as const,
+      clientRequestId: "00000000-0000-4000-8000-000000000002",
+      submittedCompositionPlan: {
+        chunks: [
+          {
+            text: "[Intro] Warm pad",
+            durationMs: 5000,
+            positiveStyles: ["ambient"],
+            negativeStyles: ["harsh"],
+          },
+        ],
+      },
+      providerRequestId: "req-plan",
+    };
+    const promptMetadata = {
+      ...VALID_ELEVENLABS_GENERATION_METADATA,
+      generationMode: "prompt" as const,
+      clientRequestId: "00000000-0000-4000-8000-000000000001",
+      providerPrompt: "Warm analog pad swell. Create an instrumental audio layer...",
+      providerRequestId: "req-prompt",
+    };
+    const project = demoWithElevenLabsAudioClip(promptMetadata);
+    const document = createProjectFileDocument(project);
+    const parsed = safeParseProjectFile(document);
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
+      expect(audioTrack?.kind).toBe("audio");
+      if (audioTrack?.kind === "audio") {
+        expect(audioTrack.clips[0].generationMetadata).toEqual(promptMetadata);
+      }
+    }
+
+    const planProject = demoWithElevenLabsAudioClip(planMetadata);
+    const planParsed = safeParseProjectFile(createProjectFileDocument(planProject));
+    expect(planParsed.success).toBe(true);
+    if (planParsed.success) {
+      const audioTrack = planParsed.data.project.tracks.find((track) => track.kind === "audio");
+      expect(audioTrack?.kind).toBe("audio");
+      if (audioTrack?.kind === "audio") {
+        expect(audioTrack.clips[0].generationMetadata).toEqual(planMetadata);
+      }
+    }
+  });
+
+  it("round-trips v8 audio clip generation metadata through save and load", () => {
     const project = demoWithElevenLabsAudioClip();
     const document = createProjectFileDocument(project);
     const parsed = safeParseProjectFile(document);
@@ -677,6 +747,35 @@ describe("project file document schema", () => {
           ...VALID_ELEVENLABS_GENERATION_METADATA,
           outputFormat: "mp3_44100_128" as "mp3_48000_192",
         }),
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: {
+          ...demoWithElevenLabsAudioClip(),
+          tracks: [
+            {
+              ...(demoWithElevenLabsAudioClip().tracks[0] as Extract<
+                (typeof DEMO_WITH_AUDIO.tracks)[number],
+                { kind: "audio" }
+              >),
+              clips: [
+                {
+                  ...(demoWithElevenLabsAudioClip().tracks[0] as Extract<
+                    (typeof DEMO_WITH_AUDIO.tracks)[number],
+                    { kind: "audio" }
+                  >).clips[0],
+                  generationMetadata: {
+                    ...VALID_ELEVENLABS_GENERATION_METADATA,
+                    conditioningReference: {
+                      identity: "ref-1",
+                      authorization: "Bearer secret",
+                    },
+                  },
+                },
+              ],
+            },
+          ],
+        },
       },
       {
         formatVersion: PROJECT_FILE_FORMAT_VERSION,

@@ -10,6 +10,7 @@ import {
   collectMusicStream,
   draftCompositionPlan,
   generateMusic,
+  generateMusicDetailed,
   MusicNotConfiguredError,
   normalizeMusicProviderError,
 } from "./music-service";
@@ -190,6 +191,78 @@ describe("generateMusic", () => {
     expect(data).toEqual(Uint8Array.from([9, 8, 7]));
   });
 
+  it("returns bounded provider metadata and client request id from generateMusicDetailed", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      new Response(streamFromChunks([Uint8Array.from([9, 8, 7])]), {
+        status: 200,
+        headers: {
+          "request-id": "req-123",
+          "x-trace-id": "trace-456",
+          "song-id": "song-789",
+          authorization: "Bearer secret",
+        },
+      }),
+    );
+
+    const result = await generateMusicDetailed(
+      {
+        prompt: "Warm lo-fi beat",
+        musicLengthMs: 10000,
+        projectGeneration: 3,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+      },
+    );
+
+    expect(result.audio).toEqual(Uint8Array.from([9, 8, 7]));
+    expect(result.metadata).toEqual({
+      clientRequestId: REQUEST_ID,
+      generationMode: "prompt",
+      providerPrompt: "Warm lo-fi beat",
+      providerRequestId: "req-123",
+      providerTraceId: "trace-456",
+      providerSongId: "song-789",
+    });
+  });
+
+  it("stores the exact submitted composition plan for plan-based generation", async () => {
+    const plan = {
+      chunks: [
+        {
+          text: "[Intro] Warm pad",
+          durationMs: 5000,
+          positiveStyles: ["ambient"],
+          negativeStyles: ["harsh"],
+        },
+      ],
+    };
+    const fetchMusic = vi.fn().mockResolvedValue(
+      musicResponse([Uint8Array.from([1])]),
+    );
+
+    const result = await generateMusicDetailed(
+      {
+        compositionPlan: plan,
+        projectGeneration: 0,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+      },
+    );
+
+    expect(result.metadata).toMatchObject({
+      clientRequestId: REQUEST_ID,
+      generationMode: "compositionPlan",
+      submittedCompositionPlan: plan,
+    });
+    expect(result.metadata).not.toHaveProperty("providerPrompt");
+  });
+
   it("sends force_instrumental false when forceInstrumental is false", async () => {
     const fetchMusic = vi.fn().mockResolvedValue(
       musicResponse([Uint8Array.from([1])]),
@@ -331,6 +404,55 @@ describe("generateMusic", () => {
     expect(fetchMusic).toHaveBeenCalledTimes(3);
     expect(sleep).toHaveBeenCalledTimes(2);
     expect(data).toEqual(Uint8Array.from([1]));
+  });
+
+  it("extracts provider IDs only from the final successful compose response after retry", async () => {
+    const fetchMusic = vi
+      .fn()
+      .mockResolvedValueOnce(
+        musicErrorResponse(
+          429,
+          { detail: { status: "rate_limited" } },
+          { "request-id": "req-failed", "x-trace-id": "trace-failed" },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(streamFromChunks([Uint8Array.from([1])]), {
+          status: 200,
+          headers: {
+            "request-id": "req-success",
+            "x-trace-id": "trace-success",
+            "song-id": "song-success",
+          },
+        }),
+      );
+
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const result = await generateMusicDetailed(
+      {
+        prompt: "Driving techno",
+        musicLengthMs: 8000,
+        projectGeneration: 1,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+        sleep,
+        retryDelayDeps: { random: () => 0 },
+      },
+    );
+
+    expect(fetchMusic).toHaveBeenCalledTimes(2);
+    expect(result.metadata).toMatchObject({
+      clientRequestId: REQUEST_ID,
+      generationMode: "prompt",
+      providerRequestId: "req-success",
+      providerTraceId: "trace-success",
+      providerSongId: "song-success",
+    });
+    expect(result.metadata.providerRequestId).not.toBe("req-failed");
+    expect(result.metadata.providerTraceId).not.toBe("trace-failed");
   });
 
   it("does not retry paid compose on 503 or network failures", async () => {

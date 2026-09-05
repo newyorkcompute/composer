@@ -9,6 +9,18 @@ import {
   resolveAudioGenerationBarRange,
 } from "./audio-generation-preview";
 
+const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
+
+function generationSuccess(overrides: Record<string, unknown> = {}) {
+  return {
+    clientRequestId: REQUEST_ID,
+    generationMode: "prompt" as const,
+    providerPrompt: "Dark atmospheric pad. Create an instrumental audio layer...",
+    providerRequestId: "req-123",
+    ...overrides,
+  };
+}
+
 function projectWithAudioTrack(): {
   project: Project;
   trackId: string;
@@ -37,9 +49,11 @@ describe("buildAudioGenerationResult", () => {
         name: "eleven-music.mp3",
         assetPath: "assets/eleven-music.mp3",
         url: "composer-asset://project/assets/eleven-music.mp3",
+        generationSuccess: generationSuccess(),
       },
       durationBeats: 16,
       prompt: "  Dark atmospheric pad  ",
+      providerPrompt: "Dark atmospheric pad. Create an instrumental audio layer...",
       timing: {
         musicLengthMs: 8_000,
         requestedLengthMs: 8_000,
@@ -60,6 +74,10 @@ describe("buildAudioGenerationResult", () => {
         provider: "elevenlabs",
         modelId: "music_v2",
         prompt: "Dark atmospheric pad",
+        providerPrompt: "Dark atmospheric pad. Create an instrumental audio layer...",
+        generationMode: "prompt",
+        clientRequestId: REQUEST_ID,
+        providerRequestId: "req-123",
         generatedAt: "2026-07-18T22:00:00.000Z",
         musicLengthMs: 8_000,
         barRange: { startBar: 4, endBar: 8 },
@@ -77,6 +95,50 @@ describe("buildAudioGenerationResult", () => {
     expect(result.clip.generationMetadata).not.toHaveProperty("apiKey");
   });
 
+  it("stores the exact submitted composition plan for plan generations", () => {
+    const plan = {
+      chunks: [
+        {
+          text: "[Intro] Warm pad",
+          durationMs: 5000,
+          positiveStyles: ["ambient"],
+          negativeStyles: ["harsh"],
+        },
+      ],
+    };
+    const { project, trackId } = projectWithAudioTrack();
+    const result = buildAudioGenerationResult({
+      project,
+      target: {
+        trackId,
+        barRange: { startBar: 0, endBar: 4 },
+      },
+      imported: {
+        name: "eleven-music.mp3",
+        assetPath: "assets/eleven-music.mp3",
+        url: "composer-asset://project/assets/eleven-music.mp3",
+        generationSuccess: generationSuccess({
+          generationMode: "compositionPlan",
+          submittedCompositionPlan: plan,
+          providerPrompt: undefined,
+        }),
+      },
+      durationBeats: 16,
+      prompt: "Composition plan: Intro",
+      compositionPlan: plan,
+      timing: {
+        musicLengthMs: 5_000,
+        requestedLengthMs: 5_000,
+        startBeat: 0,
+        barCount: 4,
+        wasClamped: false,
+      },
+    });
+
+    expect(result.clip.generationMetadata?.submittedCompositionPlan).toEqual(plan);
+    expect(result.clip.generationMetadata?.generationMode).toBe("compositionPlan");
+  });
+
   it("trims provider overrun to the selected bar range", () => {
     const { project, trackId } = projectWithAudioTrack();
     const result = buildAudioGenerationResult({
@@ -89,6 +151,7 @@ describe("buildAudioGenerationResult", () => {
         name: "eleven-music.mp3",
         assetPath: "assets/eleven-music.mp3",
         url: "composer-asset://project/assets/eleven-music.mp3",
+        generationSuccess: generationSuccess(),
       },
       durationBeats: 9,
       prompt: "Short texture",
