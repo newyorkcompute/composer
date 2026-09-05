@@ -1,6 +1,7 @@
 import {
   mkdir,
   mkdtemp,
+  readFile,
   realpath,
   rm,
   symlink,
@@ -143,6 +144,193 @@ describe("SampleLibraryService roots", () => {
 
       expect(scan.entries).toHaveLength(1);
       expect(scan.entries[0].absolutePath).toBe(canonicalSample);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("removes hidden nested roots with their visible parent", async () => {
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), "composer-sample-roots-"),
+    );
+    const parent = path.join(directory, "Samples");
+    const child = path.join(parent, "Drums");
+    const storePath = path.join(directory, "sample-library.json");
+
+    try {
+      await mkdir(child, { recursive: true });
+      await writeFile(
+        storePath,
+        JSON.stringify({
+          roots: [
+            { path: parent, name: "Samples", addedAt: new Date(0).toISOString() },
+            { path: child, name: "Drums", addedAt: new Date(0).toISOString() },
+          ],
+        }),
+      );
+
+      const service = new SampleLibraryService(directory);
+      await expect(service.removeRoot(await realpath(parent))).resolves.toEqual(
+        [],
+      );
+      const persisted = JSON.parse(await readFile(storePath, "utf8")) as {
+        roots: unknown[];
+      };
+      expect(persisted.roots).toEqual([]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves concurrent root additions", async () => {
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), "composer-sample-roots-"),
+    );
+    const drums = path.join(directory, "Drums");
+    const bass = path.join(directory, "Bass");
+
+    try {
+      await Promise.all([mkdir(drums), mkdir(bass)]);
+      vi.mocked(dialog.showOpenDialog)
+        .mockResolvedValueOnce({ canceled: false, filePaths: [drums] })
+        .mockResolvedValueOnce({ canceled: false, filePaths: [bass] });
+
+      const service = new SampleLibraryService(directory);
+      await Promise.all([
+        service.addRoot({} as BrowserWindow),
+        service.addRoot({} as BrowserWindow),
+      ]);
+
+      const roots = await service.listRoots();
+      expect(roots.map((root) => root.name).sort()).toEqual(["Bass", "Drums"]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("ignores missing persisted roots", async () => {
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), "composer-sample-roots-"),
+    );
+    const valid = path.join(directory, "Samples");
+
+    try {
+      await mkdir(valid);
+      await writeFile(
+        path.join(directory, "sample-library.json"),
+        JSON.stringify({
+          roots: [
+            { path: valid, name: "Old name", addedAt: new Date(0).toISOString() },
+            {
+              path: path.join(directory, "Missing"),
+              name: "Missing",
+              addedAt: new Date(0).toISOString(),
+            },
+          ],
+        }),
+      );
+
+      const service = new SampleLibraryService(directory);
+      await expect(service.listRoots()).resolves.toEqual([
+        expect.objectContaining({
+          path: await realpath(valid),
+          name: "Samples",
+        }),
+      ]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves unavailable roots during another root mutation", async () => {
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), "composer-sample-roots-"),
+    );
+    const available = path.join(directory, "Available");
+    const unavailable = path.join(directory, "Unmounted");
+    const added = path.join(directory, "Added");
+    const storePath = path.join(directory, "sample-library.json");
+
+    try {
+      await Promise.all([mkdir(available), mkdir(added)]);
+      await writeFile(
+        storePath,
+        JSON.stringify({
+          roots: [
+            {
+              path: available,
+              name: "Available",
+              addedAt: new Date(0).toISOString(),
+            },
+            {
+              path: unavailable,
+              name: "Unmounted",
+              addedAt: new Date(0).toISOString(),
+            },
+          ],
+        }),
+      );
+      vi.mocked(dialog.showOpenDialog).mockResolvedValueOnce({
+        canceled: false,
+        filePaths: [added],
+      });
+
+      const service = new SampleLibraryService(directory);
+      await service.addRoot({} as BrowserWindow);
+      const persisted = JSON.parse(await readFile(storePath, "utf8")) as {
+        roots: Array<{ path: string }>;
+      };
+
+      expect(persisted.roots.map((root) => root.path)).toContain(unavailable);
+      expect(persisted.roots.map((root) => root.path)).toContain(
+        await realpath(added),
+      );
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("serializes forced scans", async () => {
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), "composer-sample-roots-"),
+    );
+    const root = path.join(directory, "Samples");
+
+    try {
+      await mkdir(root);
+      await writeFile(
+        path.join(directory, "sample-library.json"),
+        JSON.stringify({
+          roots: [
+            { path: root, name: "Samples", addedAt: new Date(0).toISOString() },
+          ],
+        }),
+      );
+
+      const service = new SampleLibraryService(directory);
+      const mutableService = service as unknown as {
+        scanRoot(
+          rootPath: string,
+          maxEntries: number,
+        ): Promise<{ entries: []; truncated: boolean }>;
+      };
+      let activeScans = 0;
+      let maxActiveScans = 0;
+      mutableService.scanRoot = async () => {
+        activeScans += 1;
+        maxActiveScans = Math.max(maxActiveScans, activeScans);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        activeScans -= 1;
+        return { entries: [], truncated: false };
+      };
+
+      await Promise.all([
+        service.listEntries(true),
+        service.listEntries(true),
+        service.listEntries(true),
+      ]);
+
+      expect(maxActiveScans).toBe(1);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
