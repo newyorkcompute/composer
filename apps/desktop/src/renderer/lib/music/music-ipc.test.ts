@@ -7,6 +7,10 @@ import {
   MusicCancelledError,
 } from "./music-ipc";
 import {
+  getOwnedMusicProgressRequestIdsForTest,
+  resetMusicProgressStoreForTest,
+} from "./music-progress-store";
+import {
   cancelTrackedMusicRequests,
   getTrackedMusicRequestIdsForTest,
 } from "./music-request-tracker";
@@ -19,6 +23,7 @@ function installComposerMock(): void {
         inpaint: vi.fn(),
         plan: vi.fn(),
         cancel: vi.fn().mockResolvedValue(undefined),
+        onProgress: vi.fn(() => () => {}),
       },
     },
   } as unknown as Window & typeof globalThis;
@@ -27,10 +32,12 @@ function installComposerMock(): void {
 describe("music-ipc", () => {
   beforeEach(() => {
     installComposerMock();
+    resetMusicProgressStoreForTest();
     cancelTrackedMusicRequests();
   });
 
   afterEach(() => {
+    resetMusicProgressStoreForTest();
     vi.restoreAllMocks();
   });
 
@@ -56,6 +63,41 @@ describe("music-ipc", () => {
       /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
     );
     expect(getTrackedMusicRequestIdsForTest()).toEqual([]);
+  });
+
+  it("registers progress ownership only for music.generate", async () => {
+    vi.mocked(window.composer.music.generate).mockResolvedValue({
+      name: "clip.mp3",
+      assetPath: "assets/clip.mp3",
+      url: "composer-asset://clip.mp3",
+    });
+    vi.mocked(window.composer.music.plan).mockResolvedValue(
+      createGenerationCompositionPlan([
+        {
+          text: "Intro",
+          durationMs: 5000,
+          positiveStyles: ["ambient"],
+          negativeStyles: [],
+        },
+      ]),
+    );
+
+    const generatePromise = invokeMusicGenerate({
+      prompt: "Warm pads",
+      musicLengthMs: 5000,
+      projectGeneration: 0,
+    });
+    expect(getOwnedMusicProgressRequestIdsForTest()).toHaveLength(1);
+
+    await generatePromise;
+    expect(getOwnedMusicProgressRequestIdsForTest()).toEqual([]);
+
+    await invokeMusicPlan({
+      prompt: "Ambient track",
+      musicLengthMs: 5000,
+      projectGeneration: 1,
+    });
+    expect(getOwnedMusicProgressRequestIdsForTest()).toEqual([]);
   });
 
   it("passes a unique request id to music.plan", async () => {

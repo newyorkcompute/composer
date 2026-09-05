@@ -2,6 +2,7 @@ import { ipcMain } from "electron";
 
 import {
   isMusicGenerationError,
+  MusicGenerationError,
   toMusicProviderFailureEnvelope,
   type MusicProviderFailureEnvelope,
 } from "@composer/desktop/shared/music-generation-failure";
@@ -28,10 +29,11 @@ import {
 } from "../../shared/music-generation-schema";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
+import { createMusicProgressEmitter } from "../music-progress-emitter";
 import { MusicRequestRegistry } from "../music-request-registry";
 import {
   draftCompositionPlan,
-  generateMusicDetailed,
+  generateMusicWithDetailedStream,
   generateMusicWithReference,
   inpaintMusic,
   separateMusicStems,
@@ -152,31 +154,49 @@ export function registerMusicIpcHandlers(
     trustedWindow(event);
     const request = musicGenerationRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
+    const progress = createMusicProgressEmitter({
+      sender: event.sender,
+      requestId: request.requestId,
+      channel: IPC_CHANNELS.musicProgress,
+    });
     try {
       const apiKey = await settings.resolveApiKey();
-      const generation = await generateMusicDetailed(request, {
+      const generation = await generateMusicWithDetailedStream(request, {
         env: { ELEVENLABS_API_KEY: apiKey },
         signal,
+        onProgress: (phase, metrics) => progress.emit(phase, metrics),
       });
       if (signal.aborted) {
         throw new MusicCancelledError();
+      }
+      let generationSuccess;
+      try {
+        generationSuccess = parseMusicGenerationSuccessMetadata(
+          generation.metadata,
+        );
+      } catch {
+        return toMusicIpcResult<ImportedAudioFile>(
+          new MusicGenerationError(
+            "ElevenLabs returned invalid generation metadata.",
+          ),
+        );
       }
       const imported = await service.importAudioFromBytes(
         `eleven-music-${Date.now()}.mp3`,
         generation.audio,
         request.projectGeneration,
       );
-      return discardImportedAudioIfCancelled(
+      const result = await discardImportedAudioIfCancelled(
         service,
         signal,
         {
           ...imported,
-          generationSuccess: parseMusicGenerationSuccessMetadata(
-            generation.metadata,
-          ),
+          generationSuccess,
         },
         request.projectGeneration,
       );
+      progress.emit("complete", generation.streamMetrics);
+      return result;
     } catch (error) {
       if (error instanceof MusicCancelledError) {
         throw error;
@@ -186,6 +206,7 @@ export function registerMusicIpcHandlers(
       }
       return toMusicIpcResult<ImportedAudioFile>(error);
     } finally {
+      progress.release();
       registry.release(request.requestId);
     }
   });

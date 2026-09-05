@@ -8,6 +8,7 @@ import type {
   MusicPlanRequest,
 } from "./music-generation-schema";
 import type { MusicProviderFailureEnvelope } from "./music-generation-failure";
+import type { MusicProgressEvent } from "./music-progress-schema";
 import type {
   ElevenLabsConnectionTestResult,
   ElevenLabsSettingsStatus,
@@ -46,6 +47,7 @@ export const IPC_CHANNELS = {
   musicSeparateStems: "music:separate-stems",
   musicPlan: "music:plan",
   musicCancel: "music:cancel",
+  musicProgress: "music:progress",
   settingsGetElevenLabs: "settings:elevenlabs:get",
   settingsSetElevenLabs: "settings:elevenlabs:set",
   settingsRemoveElevenLabs: "settings:elevenlabs:remove",
@@ -178,6 +180,8 @@ export interface ComposerDesktopApi {
     ): Promise<CompositionPlan | MusicProviderFailureEnvelope>;
     /** Aborts an in-flight music request by request id. */
     cancel(requestId: string): Promise<void>;
+    /** Subscribes to sanitized music generation progress for a request id. */
+    onProgress(listener: (event: MusicProgressEvent) => void): () => void;
   };
   settings: {
     getElevenLabs(): Promise<ElevenLabsSettingsStatus>;

@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { ChatContextChips } from "./ChatContextChips";
 import { ChatMessageLog } from "./ChatMessageLog";
 import { ChatPreviewControls } from "./ChatPreviewControls";
+import { MusicGenerationProgressMarker } from "./MusicGenerationProgress";
 
 const TOOL_LABELS: Record<string, string> = {
   getProjectOverview: "Reading project",
@@ -86,6 +87,26 @@ export interface ChatPanelProps {
   onMobileHeightChange?: (height: number) => void;
   mobileHeightBounds?: { min: number; max: number; default: number };
   layoutBreakpoint?: number;
+}
+
+const MUSIC_TOOL_NAMES = new Set([
+  "generateAudio",
+  "draftCompositionPlan",
+  "generateAudioFromPlan",
+]);
+
+function messageHasActiveMusicTool(message: UIMessage): boolean {
+  return message.parts.some((part) => {
+    if (!isToolPart(part) || !("state" in part)) {
+      return false;
+    }
+    const toolName = getToolNameFromPart(part);
+    if (!toolName || !MUSIC_TOOL_NAMES.has(toolName)) {
+      return false;
+    }
+    const state = part.state as string;
+    return state === "input-streaming" || state === "input-available";
+  });
 }
 
 function getToolNameFromPart(part: UIMessage["parts"][number]): string | null {
@@ -274,6 +295,8 @@ export function ChatPanel({
   const preview = store.preview;
   const showThinking = isBusy && !hasStreamingVisibleText(messages);
 
+  const showMusicProgress = messages.some(messageHasActiveMusicTool);
+
   const handleSend = useCallback(
     (text: string) => {
       const trimmed = text.trim();
@@ -349,6 +372,11 @@ export function ChatPanel({
               <AssistantMessageParts message={message} />
             )}
           />
+          {showMusicProgress ? (
+            <div className="px-4 pb-2">
+              <MusicGenerationProgressMarker />
+            </div>
+          ) : null}
         </MessageScroller>
       </MessageScrollerProvider>
 

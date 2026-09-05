@@ -83,6 +83,14 @@ import {
   calculatePlanDraftTimeoutMs,
   getComposeAudioDurationMs,
 } from "@composer/desktop/shared/music-timeout-policy";
+import type { MusicProgressPhase } from "@composer/desktop/shared/music-progress-schema";
+import { createReceivingAudioProgressThrottler } from "@composer/desktop/shared/music-progress-throttle";
+import {
+  consumeDetailedMusicStream,
+  mergeDetailedStreamProviderSongId,
+  type DetailedStreamSongMetadata,
+} from "./music-detailed-stream-parser";
+import type { SongMetadata } from "@composer/desktop/shared/music-generation-provenance";
 
 export type MusicInpaintDeps = MusicServiceDeps & {
   readAsset?: (assetPath: string, signal?: AbortSignal) => Promise<Uint8Array>;
@@ -98,11 +106,17 @@ const defaultMusicUploadCache = createMusicUploadCache();
 export interface MusicGenerationResult {
   audio: Uint8Array;
   metadata: MusicGenerationSuccessMetadata;
+  streamMetrics?: {
+    audioChunkCount: number;
+    decodedAudioBytes: number;
+  };
 }
 
 const MUSIC_MODEL_ID = "music_v2" as const;
 const MUSIC_OUTPUT_FORMAT = "mp3_48000_192" as const;
 const ELEVENLABS_MUSIC_URL = "https://api.elevenlabs.io/v1/music";
+const ELEVENLABS_MUSIC_DETAILED_STREAM_URL =
+  "https://api.elevenlabs.io/v1/music/detailed/stream";
 const ELEVENLABS_MUSIC_PLAN_URL = "https://api.elevenlabs.io/v1/music/plan";
 const ELEVENLABS_MUSIC_UPLOAD_URL = "https://api.elevenlabs.io/v1/music/upload";
 
@@ -126,6 +140,10 @@ export type MusicServiceDeps = {
   retryDelayDeps?: RetryDelayDeps;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   now?: () => number;
+  onProgress?: (phase: MusicProgressPhase, metrics?: {
+    audioChunkCount?: number;
+    decodedAudioBytes?: number;
+  }) => void;
 };
 
 class MusicProviderResponseError extends Error {
@@ -1037,29 +1055,107 @@ export async function draftCompositionPlan(
   }
 }
 
-export async function generateMusicDetailed(
-  request: MusicGenerationRequest,
-  deps: MusicServiceDeps = {},
+function mapStreamSongMetadata(
+  metadata: DetailedStreamSongMetadata | undefined,
+): SongMetadata | undefined {
+  if (!metadata) {
+    return undefined;
+  }
+  const hasContent =
+    metadata.title ||
+    metadata.description ||
+    (metadata.genres && metadata.genres.length > 0) ||
+    (metadata.languages && metadata.languages.length > 0) ||
+    metadata.explicit !== undefined;
+  return hasContent ? metadata : undefined;
+}
+
+function compositionPlansEqual(
+  left: CompositionPlan,
+  right: CompositionPlan,
+): boolean {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function resolveProviderCompositionPlan(input: {
+  generationMode: "prompt" | "compositionPlan";
+  submittedCompositionPlan?: CompositionPlan;
+  streamPlan?: CompositionPlan;
+}): CompositionPlan | undefined {
+  if (!input.streamPlan) {
+    return undefined;
+  }
+  if (input.generationMode === "prompt") {
+    return input.streamPlan;
+  }
+  if (
+    input.submittedCompositionPlan &&
+    compositionPlansEqual(input.submittedCompositionPlan, input.streamPlan)
+  ) {
+    return undefined;
+  }
+  return input.streamPlan;
+}
+
+function emitMusicProgress(
+  deps: MusicServiceDeps,
+  phase: MusicProgressPhase,
+  metrics?: {
+    audioChunkCount?: number;
+    decodedAudioBytes?: number;
+  },
+): void {
+  if (!deps.onProgress) {
+    return;
+  }
+  try {
+    deps.onProgress(phase, metrics);
+  } catch {
+    // Progress delivery is best-effort and must not fail generation.
+  }
+}
+
+function redactMusicGenerationError(
+  error: MusicGenerationError,
+  apiKey: string,
+): MusicGenerationError {
+  const redactedMessage = redactApiKey(error.message, apiKey);
+  const redactedPromptSuggestion = error.promptSuggestion
+    ? redactApiKey(error.promptSuggestion, apiKey)
+    : undefined;
+  if (
+    redactedMessage === error.message
+    && redactedPromptSuggestion === error.promptSuggestion
+  ) {
+    return error;
+  }
+  return new MusicGenerationError(
+    redactedMessage === error.message
+      ? error.message
+      : "ElevenLabs music generation failed.",
+    {
+      requestId: error.requestId,
+      promptSuggestion:
+        redactedPromptSuggestion !== error.promptSuggestion
+          ? undefined
+          : error.promptSuggestion,
+      compositionPlanSuggestion: error.compositionPlanSuggestion,
+      retryAfterMs: error.retryAfterMs,
+      compositionPlanSuggestionUnusable: error.compositionPlanSuggestionUnusable,
+    },
+  );
+}
+
+async function composeMusicFromPrompt(
+  parsed: Extract<MusicGenerationRequest, { prompt: string }>,
+  deps: MusicServiceDeps,
 ): Promise<MusicGenerationResult> {
-  const parsed = musicGenerationRequestSchema.parse(request);
   const apiKey = getApiKey(deps.env);
   if (!apiKey) {
     throw new MusicNotConfiguredError();
   }
   if (deps.signal?.aborted) {
     throw new MusicCancelledError();
-  }
-
-  if ("compositionPlan" in parsed) {
-    return composeMusicFromPlan(
-      parsed.compositionPlan,
-      {
-        clientRequestId: parsed.requestId,
-        generationMode: "compositionPlan",
-        submittedCompositionPlan: parsed.compositionPlan,
-      },
-      deps,
-    );
   }
 
   const fetchMusic = deps.fetch ?? fetch;
@@ -1137,6 +1233,246 @@ export async function generateMusicDetailed(
   } finally {
     disposeResponseAbort();
   }
+}
+
+export async function composeMusicWithDetailedStream(
+  requestBody: Record<string, unknown>,
+  metadataBase: Pick<
+    MusicGenerationSuccessMetadata,
+    | "clientRequestId"
+    | "generationMode"
+    | "providerPrompt"
+    | "submittedCompositionPlan"
+    | "sourceProviderSongId"
+  >,
+  deps: MusicServiceDeps,
+  deadlineMs: number,
+): Promise<MusicGenerationResult> {
+  const apiKey = getApiKey(deps.env);
+  if (!apiKey) {
+    throw new MusicNotConfiguredError();
+  }
+  if (deps.signal?.aborted) {
+    throw new MusicCancelledError();
+  }
+
+  const fetchMusic = deps.fetch ?? fetch;
+  let disposeResponseAbort = () => {};
+  emitMusicProgress(deps, "connecting");
+
+  try {
+    const { response, abort } = await fetchMusicWithRetries(
+      `${ELEVENLABS_MUSIC_DETAILED_STREAM_URL}?output_format=${MUSIC_OUTPUT_FORMAT}`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+          "xi-api-key": apiKey,
+        },
+        body: JSON.stringify({
+          ...requestBody,
+          model_id: MUSIC_MODEL_ID,
+          with_timestamps: true,
+          with_waveform_visual: true,
+        }),
+      },
+      {
+        mode: "compose",
+        externalSignal: deps.signal,
+        deadlineMs,
+        fetchMusic,
+        apiKey,
+        retryDelayDeps: deps.retryDelayDeps,
+        sleep: deps.sleep,
+        now: deps.now,
+      },
+    );
+    disposeResponseAbort = abort.dispose;
+
+    if (!response.body) {
+      throw new MusicGenerationError(
+        "ElevenLabs returned an empty music response.",
+      );
+    }
+
+    let planReadyEmitted = false;
+    let metadataReadyEmitted = false;
+    const throttleReceivingAudio = createReceivingAudioProgressThrottler({
+      now: deps.now,
+    });
+
+    const accumulator = await consumeDetailedMusicStream(response.body, {
+      signal: abort.signal,
+      externalSignal: deps.signal,
+      onEvent: (state) => {
+        if (state.providerCompositionPlan && !planReadyEmitted) {
+          planReadyEmitted = true;
+          emitMusicProgress(deps, "plan-ready");
+        }
+        if (state.songMetadata && !metadataReadyEmitted) {
+          metadataReadyEmitted = true;
+          emitMusicProgress(deps, "metadata-ready");
+        }
+        if (state.audioChunkCount > 0) {
+          throttleReceivingAudio(
+            {
+              audioChunkCount: state.audioChunkCount,
+              decodedAudioBytes: state.decodedAudioBytes,
+            },
+            () =>
+              emitMusicProgress(deps, "receiving-audio", {
+                audioChunkCount: state.audioChunkCount,
+                decodedAudioBytes: state.decodedAudioBytes,
+              }),
+          );
+        }
+      },
+    });
+
+    const streamMetrics = {
+      audioChunkCount: accumulator.audioChunkCount,
+      decodedAudioBytes: accumulator.decodedAudioBytes,
+    };
+    emitMusicProgress(deps, "finalizing", streamMetrics);
+    const audio = accumulator.finalize();
+    assertImportFileSize(audio.byteLength);
+
+    const responseMetadata = extractMusicGenerationResponseMetadata(
+      response.headers,
+    );
+    const mergedSongId = mergeDetailedStreamProviderSongId({
+      headerSongId: responseMetadata.providerSongId,
+      streamSongId: accumulator.providerSongId,
+    });
+    const providerCompositionPlan = resolveProviderCompositionPlan({
+      generationMode: metadataBase.generationMode as
+        | "prompt"
+        | "compositionPlan",
+      submittedCompositionPlan: metadataBase.submittedCompositionPlan,
+      streamPlan: accumulator.providerCompositionPlan,
+    });
+
+    const songMetadata = mapStreamSongMetadata(accumulator.songMetadata);
+    const metadata: MusicGenerationSuccessMetadata = {
+      ...metadataBase,
+      ...responseMetadata,
+      ...(mergedSongId.providerSongId
+        ? { providerSongId: mergedSongId.providerSongId }
+        : {}),
+      ...(mergedSongId.streamProviderSongId
+        ? { streamProviderSongId: mergedSongId.streamProviderSongId }
+        : {}),
+      ...(mergedSongId.providerSongIdConflict
+        ? { providerSongIdConflict: true as const }
+        : {}),
+      ...(songMetadata ? { songMetadata } : {}),
+      ...(accumulator.wordTimestamps
+        ? { wordTimestamps: accumulator.wordTimestamps }
+        : {}),
+      ...(accumulator.waveformVisual
+        ? { waveformVisual: accumulator.waveformVisual }
+        : {}),
+      ...(providerCompositionPlan
+        ? { providerCompositionPlan }
+        : {}),
+    };
+
+    return { audio, metadata, streamMetrics };
+  } catch (error) {
+    if (
+      error instanceof MusicNotConfiguredError ||
+      error instanceof ImportSizeError ||
+      error instanceof MusicCancelledError
+    ) {
+      throw error;
+    }
+    if (error instanceof MusicGenerationError) {
+      throw redactMusicGenerationError(error, apiKey);
+    }
+    throwMusicFetchError(error, deps.signal, apiKey);
+  } finally {
+    disposeResponseAbort();
+  }
+}
+
+export async function generateMusicWithDetailedStream(
+  request: MusicGenerationRequest,
+  deps: MusicServiceDeps = {},
+): Promise<MusicGenerationResult> {
+  const parsed = musicGenerationRequestSchema.parse(request);
+  const now = deps.now ?? Date.now;
+
+  if ("compositionPlan" in parsed) {
+    const musicLengthMs = parsed.compositionPlan.chunks.reduce((sum, chunk) => {
+      if (chunk.kind === "audioReference") {
+        return sum + (chunk.rangeMs.endMs - chunk.rangeMs.startMs);
+      }
+      return sum + chunk.durationMs;
+    }, 0);
+    const deadlineMs =
+      now() + calculateComposeTimeoutMs(musicLengthMs);
+
+    return composeMusicWithDetailedStream(
+      {
+        composition_plan: toElevenLabsCompositionPlan(parsed.compositionPlan),
+        force_instrumental: parsed.forceInstrumental ?? true,
+      },
+      {
+        clientRequestId: parsed.requestId,
+        generationMode: "compositionPlan",
+        submittedCompositionPlan: parsed.compositionPlan,
+      },
+      deps,
+      deadlineMs,
+    );
+  }
+
+  const deadlineMs =
+    now() + calculateComposeTimeoutMs(getComposeAudioDurationMs(parsed));
+
+  return composeMusicWithDetailedStream(
+    {
+      prompt: parsed.prompt,
+      music_length_ms: parsed.musicLengthMs,
+      force_instrumental: parsed.forceInstrumental ?? true,
+    },
+    {
+      clientRequestId: parsed.requestId,
+      generationMode: "prompt",
+      providerPrompt: parsed.prompt,
+    },
+    deps,
+    deadlineMs,
+  );
+}
+
+export async function generateMusicDetailed(
+  request: MusicGenerationRequest,
+  deps: MusicServiceDeps = {},
+): Promise<MusicGenerationResult> {
+  const parsed = musicGenerationRequestSchema.parse(request);
+  const apiKey = getApiKey(deps.env);
+  if (!apiKey) {
+    throw new MusicNotConfiguredError();
+  }
+  if (deps.signal?.aborted) {
+    throw new MusicCancelledError();
+  }
+
+  if ("compositionPlan" in parsed) {
+    return composeMusicFromPlan(
+      parsed.compositionPlan,
+      {
+        clientRequestId: parsed.requestId,
+        generationMode: "compositionPlan",
+        submittedCompositionPlan: parsed.compositionPlan,
+      },
+      deps,
+    );
+  }
+
+  return composeMusicFromPrompt(parsed, deps);
 }
 
 export async function generateMusic(

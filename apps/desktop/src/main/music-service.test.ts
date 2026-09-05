@@ -12,17 +12,53 @@ import {
   draftCompositionPlan,
   generateMusic,
   generateMusicDetailed,
+  composeMusicWithDetailedStream,
   generateMusicWithReference,
   inpaintMusic,
   MusicNotConfiguredError,
   normalizeMusicProviderError,
 } from "./music-service";
+import {
+  encodeSseFrame,
+} from "./music-detailed-stream-parser";
 import { createMusicUploadCache } from "./music-upload-cache";
 import { AssetPathError } from "./project-asset-write";
 import { StaleImportError } from "./project-service";
 import { STALE_PROJECT_GENERATION_MESSAGE } from "./music-local-errors";
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
+const DETAILED_STREAM_URL =
+  "https://api.elevenlabs.io/v1/music/detailed/stream?output_format=mp3_48000_192";
+
+function detailedMusicStreamResponse(
+  audio: Uint8Array,
+  extras: Array<{ event?: string; data: unknown }> = [],
+  status = 200,
+  extraHeaders?: Record<string, string>,
+): Response {
+  const frames = [
+    ...extras.map((entry) =>
+      encodeSseFrame({
+        event: entry.event,
+        data:
+          typeof entry.data === "string"
+            ? entry.data
+            : JSON.stringify(entry.data),
+      }),
+    ),
+    encodeSseFrame({
+      event: "audio_chunk",
+      data: JSON.stringify({
+        audio_base64: Buffer.from(audio).toString("base64"),
+      }),
+    }),
+    encodeSseFrame({ event: "done", data: "[DONE]" }),
+  ].join("");
+  return new Response(streamFromChunks([new TextEncoder().encode(frames)]), {
+    status,
+    headers: extraHeaders,
+  });
+}
 
 function streamFromChunks(chunks: Uint8Array[]): ReadableStream<Uint8Array> {
   let index = 0;
@@ -190,7 +226,7 @@ describe("generateMusic", () => {
     ).rejects.toBeInstanceOf(MusicNotConfiguredError);
   });
 
-  it("calls ElevenLabs with music_v2 options", async () => {
+  it("calls ElevenLabs with music_v2 options on the raw compose path", async () => {
     const fetchMusic = vi.fn().mockResolvedValue(
       musicResponse([Uint8Array.from([9, 8, 7])]),
     );
@@ -228,6 +264,7 @@ describe("generateMusic", () => {
       force_instrumental: true,
     });
     expect(requestBody).not.toHaveProperty("composition_plan");
+    expect(requestBody).not.toHaveProperty("with_timestamps");
     expect(data).toEqual(Uint8Array.from([9, 8, 7]));
   });
 
@@ -1020,6 +1057,201 @@ describe("generateMusic", () => {
 
     queueMicrotask(() => controller.abort());
     await expect(promise).rejects.toBeInstanceOf(MusicCancelledError);
+  });
+});
+
+describe("composeMusicWithDetailedStream", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("calls the detailed stream endpoint with timestamp and waveform flags", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      detailedMusicStreamResponse(Uint8Array.from([9, 8, 7])),
+    );
+
+    const result = await composeMusicWithDetailedStream(
+      {
+        prompt: "Warm lo-fi beat",
+        music_length_ms: 10000,
+        force_instrumental: true,
+      },
+      {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Warm lo-fi beat",
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+      },
+      Date.now() + 60_000,
+    );
+
+    expect(fetchMusic).toHaveBeenCalledOnce();
+    const [url, options] = fetchMusic.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(DETAILED_STREAM_URL);
+    expect(options.headers).toMatchObject({
+      Accept: "text/event-stream",
+    });
+    const requestBody = JSON.parse(String(options.body)) as Record<string, unknown>;
+    expect(requestBody).toMatchObject({
+      prompt: "Warm lo-fi beat",
+      music_length_ms: 10000,
+      model_id: "music_v2",
+      force_instrumental: true,
+      with_timestamps: true,
+      with_waveform_visual: true,
+    });
+    expect(result.audio).toEqual(Uint8Array.from([9, 8, 7]));
+  });
+
+  it("throttles receiving-audio progress callbacks", async () => {
+    const onProgress = vi.fn();
+    const fetchMusic = vi.fn().mockResolvedValue(
+      detailedMusicStreamResponse(Uint8Array.from([1, 2, 3, 4, 5])),
+    );
+
+    await composeMusicWithDetailedStream(
+      {
+        prompt: "Warm lo-fi beat",
+        music_length_ms: 10000,
+        force_instrumental: true,
+      },
+      {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Warm lo-fi beat",
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+        onProgress,
+        now: () => 0,
+      },
+      Date.now() + 60_000,
+    );
+
+    const receivingPhases = onProgress.mock.calls.filter(
+      ([phase]) => phase === "receiving-audio",
+    );
+    expect(receivingPhases.length).toBeLessThanOrEqual(2);
+    expect(onProgress).toHaveBeenCalledWith(
+      "finalizing",
+      expect.objectContaining({
+        audioChunkCount: expect.any(Number),
+        decodedAudioBytes: expect.any(Number),
+      }),
+    );
+    expect(onProgress).not.toHaveBeenCalledWith("complete", expect.anything());
+  });
+
+  it("ends detailed stream progress at finalizing before IPC import", async () => {
+    const onProgress = vi.fn();
+    const fetchMusic = vi.fn().mockResolvedValue(
+      detailedMusicStreamResponse(Uint8Array.from([9, 8, 7])),
+    );
+
+    await composeMusicWithDetailedStream(
+      {
+        prompt: "Warm lo-fi beat",
+        music_length_ms: 10000,
+        force_instrumental: true,
+      },
+      {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Warm lo-fi beat",
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+        onProgress,
+      },
+      Date.now() + 60_000,
+    );
+
+    const phases = onProgress.mock.calls.map(([phase]) => phase);
+    expect(phases.at(-1)).toBe("finalizing");
+    expect(phases).not.toContain("complete");
+  });
+
+  it("redacts api keys from structured stream provider errors", async () => {
+    const apiKey = "super-secret-stream-key";
+    const fetchMusic = vi.fn().mockResolvedValue(
+      detailedMusicStreamResponse(Uint8Array.from([1]), [
+        {
+          event: "error",
+          data: {
+            message: `Invalid request for key ${apiKey}`,
+            request_id: "req-redact",
+          },
+        },
+      ]),
+    );
+
+    await expect(
+      composeMusicWithDetailedStream(
+        {
+          prompt: "Warm lo-fi beat",
+          music_length_ms: 10000,
+          force_instrumental: true,
+        },
+        {
+          clientRequestId: REQUEST_ID,
+          generationMode: "prompt",
+          providerPrompt: "Warm lo-fi beat",
+        },
+        {
+          env: { ELEVENLABS_API_KEY: apiKey },
+          fetch: fetchMusic,
+        },
+        Date.now() + 60_000,
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs music generation failed.",
+      requestId: "req-redact",
+    });
+  });
+
+  it("continues generation when progress callbacks throw", async () => {
+    const onProgress = vi
+      .fn()
+      .mockImplementationOnce(() => {})
+      .mockImplementationOnce(() => {
+        throw new Error("ui progress failed");
+      })
+      .mockImplementation(() => {});
+    const fetchMusic = vi.fn().mockResolvedValue(
+      detailedMusicStreamResponse(Uint8Array.from([7, 8])),
+    );
+
+    const result = await composeMusicWithDetailedStream(
+      {
+        prompt: "Warm lo-fi beat",
+        music_length_ms: 10000,
+        force_instrumental: true,
+      },
+      {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Warm lo-fi beat",
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+        onProgress,
+      },
+      Date.now() + 60_000,
+    );
+
+    expect(result.audio).toEqual(Uint8Array.from([7, 8]));
+    expect(result.streamMetrics).toEqual({
+      audioChunkCount: expect.any(Number),
+      decodedAudioBytes: expect.any(Number),
+    });
+    expect(onProgress).not.toHaveBeenCalledWith("complete", expect.anything());
   });
 });
 

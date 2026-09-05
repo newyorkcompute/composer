@@ -3,6 +3,15 @@ import {
   compositionPlanSchema,
   type CompositionPlan,
 } from "./music-generation-schema";
+import {
+  MAX_DETAILED_STREAM_WAVEFORM_SAMPLES,
+  MAX_SONG_METADATA_DESCRIPTION_LENGTH,
+  MAX_SONG_METADATA_GENRE_COUNT,
+  MAX_SONG_METADATA_GENRE_LENGTH,
+  MAX_SONG_METADATA_LANGUAGE_COUNT,
+  MAX_SONG_METADATA_LANGUAGE_LENGTH,
+  MAX_SONG_METADATA_TITLE_LENGTH,
+} from "./music-detailed-stream-constants";
 
 const barSchema = z.number().int().min(0).max(100_000);
 
@@ -92,6 +101,35 @@ export const wordTimestampSchema = z
     message: "endMs must be greater than startMs",
   });
 
+export type WordTimestamp = z.infer<typeof wordTimestampSchema>;
+
+export const songMetadataSchema = z
+  .object({
+    title: z.string().trim().min(1).max(MAX_SONG_METADATA_TITLE_LENGTH).optional(),
+    description: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_SONG_METADATA_DESCRIPTION_LENGTH)
+      .optional(),
+    genres: z
+      .array(z.string().trim().min(1).max(MAX_SONG_METADATA_GENRE_LENGTH))
+      .max(MAX_SONG_METADATA_GENRE_COUNT)
+      .optional(),
+    languages: z
+      .array(z.string().trim().min(1).max(MAX_SONG_METADATA_LANGUAGE_LENGTH))
+      .max(MAX_SONG_METADATA_LANGUAGE_COUNT)
+      .optional(),
+    explicit: z.boolean().optional(),
+  })
+  .strict();
+
+export type SongMetadata = z.infer<typeof songMetadataSchema>;
+
+export const waveformVisualSchema = z
+  .array(z.number().finite())
+  .max(MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
+
 export const MUSIC_LENGTH_MS_MAX = 600_000;
 export const MUSIC_LENGTH_MS_GENERATION_MIN = 3_000;
 export const MUSIC_LENGTH_MS_STEM_SEPARATION_MIN = 1;
@@ -132,7 +170,12 @@ const elevenLabsAudioGenerationMetadataV8FieldsSchema = z
       .max(MAX_PROVIDER_PROMPT_LENGTH)
       .optional(),
     submittedCompositionPlan: compositionPlanSchema.optional(),
+    providerCompositionPlan: compositionPlanSchema.optional(),
+    songMetadata: songMetadataSchema.optional(),
+    waveformVisual: waveformVisualSchema.optional(),
     providerSongId: providerIdSchema.optional(),
+    streamProviderSongId: providerIdSchema.optional(),
+    providerSongIdConflict: z.literal(true).optional(),
     sourceProviderSongId: providerIdSchema.optional(),
     providerRequestId: providerIdSchema.optional(),
     providerTraceId: providerIdSchema.optional(),
@@ -306,9 +349,18 @@ export const musicGenerationSuccessMetadataSchema = z
       .max(MAX_PROVIDER_PROMPT_LENGTH)
       .optional(),
     submittedCompositionPlan: compositionPlanSchema.optional(),
+    providerCompositionPlan: compositionPlanSchema.optional(),
+    songMetadata: songMetadataSchema.optional(),
+    wordTimestamps: z
+      .array(wordTimestampSchema)
+      .max(MAX_WORD_TIMESTAMP_COUNT)
+      .optional(),
+    waveformVisual: waveformVisualSchema.optional(),
     providerRequestId: providerIdSchema.optional(),
     providerTraceId: providerIdSchema.optional(),
     providerSongId: providerIdSchema.optional(),
+    streamProviderSongId: providerIdSchema.optional(),
+    providerSongIdConflict: z.literal(true).optional(),
     sourceProviderSongId: providerIdSchema.optional(),
     stemLabel: z.string().trim().min(1).max(64).optional(),
   })
@@ -508,6 +560,18 @@ export function buildElevenLabsGenerationMetadata(
     ...(input.success.submittedCompositionPlan
       ? { submittedCompositionPlan: input.success.submittedCompositionPlan }
       : {}),
+    ...(input.success.providerCompositionPlan
+      ? { providerCompositionPlan: input.success.providerCompositionPlan }
+      : {}),
+    ...(input.success.songMetadata
+      ? { songMetadata: input.success.songMetadata }
+      : {}),
+    ...(input.success.wordTimestamps
+      ? { wordTimestamps: input.success.wordTimestamps }
+      : {}),
+    ...(input.success.waveformVisual
+      ? { waveformVisual: input.success.waveformVisual }
+      : {}),
     ...(input.success.providerRequestId
       ? { providerRequestId: input.success.providerRequestId }
       : {}),
@@ -516,6 +580,12 @@ export function buildElevenLabsGenerationMetadata(
       : {}),
     ...(input.success.providerSongId
       ? { providerSongId: input.success.providerSongId }
+      : {}),
+    ...(input.success.streamProviderSongId
+      ? { streamProviderSongId: input.success.streamProviderSongId }
+      : {}),
+    ...(input.success.providerSongIdConflict
+      ? { providerSongIdConflict: input.success.providerSongIdConflict }
       : {}),
     ...(input.success.sourceProviderSongId
       ? { sourceProviderSongId: input.success.sourceProviderSongId }
@@ -654,6 +724,58 @@ export function buildAudioProvenanceDisplay(
     });
   }
 
+  if (metadata.providerCompositionPlan) {
+    rows.push({
+      label: "Provider plan sections",
+      value: String(metadata.providerCompositionPlan.chunks.length),
+    });
+  }
+
+  if (metadata.songMetadata?.title) {
+    rows.push({
+      label: "Song title",
+      value: metadata.songMetadata.title,
+    });
+  }
+
+  if (metadata.songMetadata?.genres && metadata.songMetadata.genres.length > 0) {
+    rows.push({
+      label: "Genres",
+      value: metadata.songMetadata.genres.join(", "),
+    });
+  }
+
+  if (
+    metadata.songMetadata?.languages &&
+    metadata.songMetadata.languages.length > 0
+  ) {
+    rows.push({
+      label: "Languages",
+      value: metadata.songMetadata.languages.join(", "),
+    });
+  }
+
+  if (metadata.songMetadata?.explicit !== undefined) {
+    rows.push({
+      label: "Explicit",
+      value: metadata.songMetadata.explicit ? "Yes" : "No",
+    });
+  }
+
+  if (metadata.wordTimestamps && metadata.wordTimestamps.length > 0) {
+    rows.push({
+      label: "Word timestamps",
+      value: String(metadata.wordTimestamps.length),
+    });
+  }
+
+  if (metadata.waveformVisual && metadata.waveformVisual.length > 0) {
+    rows.push({
+      label: "Waveform samples",
+      value: String(metadata.waveformVisual.length),
+    });
+  }
+
   if (metadata.providerRequestId) {
     rows.push({
       label: "Provider request ID",
@@ -672,6 +794,15 @@ export function buildAudioProvenanceDisplay(
     rows.push({
       label: "Provider song ID",
       value: metadata.providerSongId,
+    });
+  }
+
+  if (metadata.providerSongIdConflict) {
+    rows.push({
+      label: "Song ID note",
+      value: metadata.streamProviderSongId
+        ? `Header song ID differs from stream ID (${metadata.streamProviderSongId})`
+        : "Header song ID differs from stream ID",
     });
   }
 

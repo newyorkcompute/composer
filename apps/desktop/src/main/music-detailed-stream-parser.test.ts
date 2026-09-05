@@ -1,0 +1,565 @@
+import { describe, expect, it, vi } from "vitest";
+import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
+import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import {
+  MAX_DETAILED_STREAM_LINE_BYTES,
+  MAX_DETAILED_STREAM_WAVEFORM_SAMPLES,
+} from "@composer/desktop/shared/music-detailed-stream-constants";
+import {
+  consumeDetailedMusicStream,
+  createDetailedStreamAccumulatorWithFeed,
+  encodeNdjsonEvent,
+  encodeSseFrame,
+  mergeDetailedStreamProviderSongId,
+} from "./music-detailed-stream-parser";
+
+function splitEvery(value: string, size: number): Uint8Array[] {
+  const chunks: Uint8Array[] = [];
+  for (let index = 0; index < value.length; index += size) {
+    chunks.push(new TextEncoder().encode(value.slice(index, index + size)));
+  }
+  return chunks;
+}
+
+function streamFromChunks(chunks: Uint8Array[]): ReadableStream<Uint8Array> {
+  let index = 0;
+  return new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (index >= chunks.length) {
+        controller.close();
+        return;
+      }
+      controller.enqueue(chunks[index]);
+      index += 1;
+    },
+  });
+}
+
+function audioChunkEvent(bytes: Uint8Array, eventName = "audio_chunk") {
+  const encoded = Buffer.from(bytes).toString("base64");
+  return encodeSseFrame({
+    event: eventName,
+    data: JSON.stringify({ audio_base64: encoded }),
+  });
+}
+
+function completionFrame() {
+  return encodeSseFrame({ event: "done", data: "[DONE]" });
+}
+
+function feedString(
+  accumulator: ReturnType<typeof createDetailedStreamAccumulatorWithFeed>,
+  value: string,
+  chunkSize = 1024,
+): void {
+  for (const chunk of splitEvery(value, chunkSize)) {
+    accumulator.feed(chunk);
+  }
+}
+
+describe("music-detailed-stream-parser", () => {
+  it("parses fragmented SSE frames with CRLF, comments, multiline data, and UTF-8 splits", () => {
+    const plan = createGenerationCompositionPlan([
+      {
+        text: "[Intro] café",
+        durationMs: 5000,
+        positiveStyles: ["ambient"],
+        negativeStyles: [],
+      },
+    ]);
+    const audio = Uint8Array.from([1, 2, 3, 4]);
+    const payload = [
+      ": heartbeat\r\n",
+      encodeSseFrame({
+        event: "composition_plan",
+        id: "ignored",
+        data: JSON.stringify({
+          composition_plan: {
+            chunks: plan.chunks
+              .filter((chunk) => chunk.kind === "generation")
+              .map((chunk) => ({
+                text: chunk.text,
+                duration_ms: chunk.durationMs,
+                positive_styles: chunk.positiveStyles,
+                negative_styles: chunk.negativeStyles,
+              })),
+          },
+        }),
+      }),
+      audioChunkEvent(audio),
+      completionFrame(),
+    ].join("");
+
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    feedString(accumulator, payload, 3);
+    accumulator.finish();
+
+    expect(accumulator.providerCompositionPlan).toEqual(plan);
+    expect(accumulator.finalize()).toEqual(audio);
+    expect(accumulator.completed).toBe(true);
+  });
+
+  it("parses NDJSON events and nested JSON string payloads", () => {
+    const audio = Uint8Array.from([9, 9]);
+    const payload = [
+      encodeNdjsonEvent({
+        type: "song_metadata",
+        song_metadata: { title: "Night Drive", genres: ["synthwave"] },
+      }),
+      encodeNdjsonEvent(
+        JSON.stringify({
+          message_type: "audio",
+          audio: Buffer.from(audio).toString("base64"),
+        }),
+      ),
+      encodeNdjsonEvent({ event: "completed" }),
+    ].join("");
+
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    feedString(accumulator, payload, 5);
+    accumulator.finish();
+
+    expect(accumulator.songMetadata).toMatchObject({
+      title: "Night Drive",
+      genres: ["synthwave"],
+    });
+    expect(accumulator.finalize()).toEqual(audio);
+  });
+
+  it("derives event type from SSE event name when payload type differs", () => {
+    const audio = Uint8Array.from([7]);
+    const payload = [
+      encodeSseFrame({
+        event: "waveform_visual",
+        data: JSON.stringify({ type: "ignored", waveform_visual: [1, 2, 3] }),
+      }),
+      audioChunkEvent(audio, "audio"),
+      completionFrame(),
+    ].join("");
+
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    feedString(accumulator, payload);
+    accumulator.finish();
+
+    expect(accumulator.waveformVisual).toEqual([1, 2, 3]);
+    expect(accumulator.finalize()).toEqual(audio);
+  });
+
+  it("counts unknown well-formed events without failing", () => {
+    const audio = Uint8Array.from([1]);
+    const payload = [
+      encodeSseFrame({
+        event: "debug",
+        data: JSON.stringify({ type: "debug", foo: "bar" }),
+      }),
+      audioChunkEvent(audio),
+      completionFrame(),
+    ].join("");
+
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    feedString(accumulator, payload);
+    accumulator.finish();
+
+    expect(accumulator.unknownEventCount).toBe(1);
+    expect(accumulator.finalize()).toEqual(audio);
+  });
+
+  it("rejects malformed recognized audio events and invalid base64", () => {
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    expect(() => {
+      feedString(
+        accumulator,
+        [
+          encodeSseFrame({
+            event: "audio_chunk",
+            data: JSON.stringify({ audio_base64: "data:audio/mp3;base64,AAA" }),
+          }),
+        ].join(""),
+      );
+      accumulator.finish();
+    }).toThrow(/invalid stream audio/i);
+
+    const badPadding = createDetailedStreamAccumulatorWithFeed();
+    expect(() => {
+      feedString(
+        badPadding,
+        [
+          encodeSseFrame({
+            event: "audio_chunk",
+            data: JSON.stringify({ audio_base64: "A" }),
+          }),
+          completionFrame(),
+        ].join(""),
+      );
+      badPadding.finish();
+    }).toThrow(/invalid stream audio/i);
+  });
+
+  it("enforces parser bounds for lines, frames, events, json, and waveform samples", () => {
+    const longLine = `data: ${"a".repeat(MAX_DETAILED_STREAM_LINE_BYTES + 1)}`;
+    const lineAccumulator = createDetailedStreamAccumulatorWithFeed();
+    expect(() => {
+      feedString(lineAccumulator, `${longLine}\n\n`);
+      lineAccumulator.finish();
+    }).toThrow(/oversized stream line/i);
+
+    const bigFrame = [
+      "event: audio_chunk",
+      ...Array.from({ length: 5 }, () => `data: ${"a".repeat(60_000)}`),
+      "",
+      "",
+    ].join("\n");
+    const frameAccumulator = createDetailedStreamAccumulatorWithFeed();
+    expect(() => {
+      feedString(frameAccumulator, bigFrame);
+      frameAccumulator.finish();
+    }).toThrow(/oversized stream frame/i);
+
+    const jsonAccumulator = createDetailedStreamAccumulatorWithFeed({
+      maxJsonChars: 32,
+    });
+    expect(() => {
+      feedString(
+        jsonAccumulator,
+        encodeSseFrame({
+          event: "song_metadata",
+          data: JSON.stringify({ title: "x".repeat(40) }),
+        }),
+      );
+      jsonAccumulator.finish();
+    }).toThrow(/oversized stream metadata/i);
+
+    const oversizedWaveform = encodeSseFrame({
+      event: "waveform_visual",
+      data: JSON.stringify({
+        waveform_visual: Array.from(
+          { length: MAX_DETAILED_STREAM_WAVEFORM_SAMPLES + 1 },
+          () => 1,
+        ),
+      }),
+    });
+    const waveformAccumulator = createDetailedStreamAccumulatorWithFeed();
+    expect(() => {
+      feedString(
+        waveformAccumulator,
+        `${oversizedWaveform}${audioChunkEvent(Uint8Array.from([1]))}${completionFrame()}`,
+      );
+      waveformAccumulator.finish();
+    }).toThrow(/oversized waveform/i);
+
+    let manyEvents = "";
+    for (let index = 0; index <= 3; index += 1) {
+      manyEvents += encodeSseFrame({
+        event: "song_metadata",
+        data: JSON.stringify({ type: "song_metadata", title: `Song ${index}` }),
+      });
+    }
+    manyEvents += `${audioChunkEvent(Uint8Array.from([1]))}${completionFrame()}`;
+    const eventsAccumulator = createDetailedStreamAccumulatorWithFeed({
+      maxEvents: 3,
+    });
+    expect(() => {
+      feedString(eventsAccumulator, manyEvents);
+      eventsAccumulator.finish();
+    }).toThrow(/too many stream events/i);
+  });
+
+  it("rejects oversized encoded audio chunks and decoded totals", () => {
+    const oversizedChunk = "A".repeat(12);
+    const chunkAccumulator = createDetailedStreamAccumulatorWithFeed({
+      maxBase64ChunkChars: 8,
+    });
+    expect(() => {
+      feedString(
+        chunkAccumulator,
+        [
+          encodeSseFrame({
+            event: "audio_chunk",
+            data: JSON.stringify({ audio_base64: oversizedChunk }),
+          }),
+          completionFrame(),
+        ].join(""),
+      );
+      chunkAccumulator.finish();
+    }).toThrow(/oversized stream audio/i);
+
+    const badPadding = createDetailedStreamAccumulatorWithFeed();
+    expect(() => {
+      feedString(
+        badPadding,
+        [
+          encodeSseFrame({
+            event: "audio_chunk",
+            data: JSON.stringify({ audio_base64: "A" }),
+          }),
+          completionFrame(),
+        ].join(""),
+      );
+      badPadding.finish();
+    }).toThrow(/invalid stream audio/i);
+
+    const totalAccumulator = createDetailedStreamAccumulatorWithFeed({
+      maxDecodedAudioBytes: 3,
+    });
+    expect(() => {
+      feedString(
+        totalAccumulator,
+        `${audioChunkEvent(Uint8Array.from([1, 2]))}${audioChunkEvent(Uint8Array.from([3, 4]))}${completionFrame()}`,
+      );
+      totalAccumulator.finish();
+    }).toThrow(/per-file import limit/i);
+  });
+
+  it("recognizes a bare [DONE] completion line", () => {
+    const audio = Uint8Array.from([5, 6]);
+    const payload = [
+      audioChunkEvent(audio),
+      "[DONE]\n",
+    ].join("");
+
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    feedString(accumulator, payload);
+    accumulator.finish();
+
+    expect(accumulator.completed).toBe(true);
+    expect(accumulator.finalize()).toEqual(audio);
+  });
+
+  it("ignores replayed SSE event ids but still processes events without ids", () => {
+    const firstAudio = Uint8Array.from([1]);
+    const replayAudio = Uint8Array.from([9, 9, 9]);
+    const secondAudio = Uint8Array.from([2]);
+
+    const payload = [
+      encodeSseFrame({
+        id: "evt-1",
+        event: "audio_chunk",
+        data: JSON.stringify({
+          audio_base64: Buffer.from(firstAudio).toString("base64"),
+        }),
+      }),
+      encodeSseFrame({
+        id: "evt-1",
+        event: "audio_chunk",
+        data: JSON.stringify({
+          audio_base64: Buffer.from(replayAudio).toString("base64"),
+        }),
+      }),
+      encodeSseFrame({
+        event: "audio_chunk",
+        data: JSON.stringify({
+          audio_base64: Buffer.from(secondAudio).toString("base64"),
+        }),
+      }),
+      completionFrame(),
+    ].join("");
+
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    feedString(accumulator, payload);
+    accumulator.finish();
+
+    expect(accumulator.finalize()).toEqual(
+      Uint8Array.from([...firstAudio, ...secondAudio]),
+    );
+  });
+
+  it("concatenates independently padded base64 audio chunks", () => {
+    const chunkA = Uint8Array.from([1, 2]);
+    const chunkB = Uint8Array.from([3]);
+    const payload = [
+      encodeSseFrame({
+        event: "audio_chunk",
+        data: JSON.stringify({
+          audio_base64: Buffer.from(chunkA).toString("base64"),
+        }),
+      }),
+      encodeSseFrame({
+        event: "audio_chunk",
+        data: JSON.stringify({
+          audio_base64: Buffer.from(chunkB).toString("base64"),
+        }),
+      }),
+      completionFrame(),
+    ].join("");
+
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    feedString(accumulator, payload);
+    accumulator.finish();
+
+    expect(accumulator.finalize()).toEqual(Uint8Array.from([1, 2, 3]));
+  });
+
+  it("extracts structured provider errors with bounded diagnostics", async () => {
+    const correctedPlan = createGenerationCompositionPlan([
+      {
+        text: "Safer intro",
+        durationMs: 5000,
+        positiveStyles: ["ambient"],
+        negativeStyles: [],
+      },
+    ]);
+    const providerError = streamFromChunks(
+      splitEvery(
+        encodeSseFrame({
+          event: "error",
+          data: JSON.stringify({
+            message: "Invalid plan",
+            request_id: "req-stream-1",
+            prompt_suggestion: "Use simpler styles.",
+            composition_plan_suggestion: {
+              chunks: correctedPlan.chunks
+                .filter((chunk) => chunk.kind === "generation")
+                .map((chunk) => ({
+                  text: chunk.text,
+                  duration_ms: chunk.durationMs,
+                  positive_styles: chunk.positiveStyles,
+                  negative_styles: chunk.negativeStyles,
+                })),
+            },
+            raw_secret: "never-forward",
+          }),
+        }),
+        7,
+      ),
+    );
+
+    await expect(consumeDetailedMusicStream(providerError)).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "Invalid plan",
+      requestId: "req-stream-1",
+      promptSuggestion: "Use simpler styles.",
+      compositionPlanSuggestion: correctedPlan,
+    });
+  });
+
+  it("merges cumulative song metadata with bounded dedupe during parsing", () => {
+    const payload = [
+      encodeSseFrame({
+        event: "song_metadata",
+        data: JSON.stringify({
+          song_metadata: {
+            title: "Original",
+            genres: ["Rock"],
+            explicit: false,
+          },
+        }),
+      }),
+      encodeSseFrame({
+        event: "song_metadata",
+        data: JSON.stringify({
+          song_metadata: {
+            title: "Ignored",
+            genres: ["rock", "Jazz"],
+            explicit: true,
+          },
+        }),
+      }),
+      audioChunkEvent(Uint8Array.from([1])),
+      completionFrame(),
+    ].join("");
+
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    feedString(accumulator, payload);
+    accumulator.finish();
+
+    expect(accumulator.songMetadata).toMatchObject({
+      title: "Original",
+      genres: ["Rock", "Jazz"],
+      explicit: true,
+    });
+  });
+
+  it("requires explicit completion and provider errors fail safely", async () => {
+    const truncated = streamFromChunks(
+      splitEvery(audioChunkEvent(Uint8Array.from([1])), 2),
+    );
+    await expect(consumeDetailedMusicStream(truncated)).rejects.toThrow(
+      /ended before completion/i,
+    );
+
+    const providerError = streamFromChunks(
+      splitEvery(
+        encodeSseFrame({
+          event: "error",
+          data: JSON.stringify({ message: "quota exceeded" }),
+        }),
+        4,
+      ),
+    );
+    await expect(consumeDetailedMusicStream(providerError)).rejects.toBeInstanceOf(
+      MusicGenerationError,
+    );
+  });
+
+  it("supports cancellation on stalled fragmented streams without completing", async () => {
+    const controller = new AbortController();
+    const partialPayload = audioChunkEvent(Uint8Array.from([1, 2]));
+    const stream = new ReadableStream<Uint8Array>({
+      start(streamController) {
+        for (const chunk of splitEvery(partialPayload, 3)) {
+          streamController.enqueue(chunk);
+        }
+      },
+      pull(streamController) {
+        controller.abort();
+        streamController.close();
+      },
+    });
+
+    await expect(
+      consumeDetailedMusicStream(stream, { externalSignal: controller.signal }),
+    ).rejects.toBeInstanceOf(MusicCancelledError);
+  });
+
+  it("rejects when onEvent callbacks throw and aborts the reader", async () => {
+    const onEvent = vi.fn(() => {
+      throw new Error("progress callback exploded");
+    });
+    const stream = streamFromChunks(
+      splitEvery(
+        `${audioChunkEvent(Uint8Array.from([1]))}${completionFrame()}`,
+        5,
+      ),
+    );
+
+    await expect(
+      consumeDetailedMusicStream(stream, { onEvent }),
+    ).rejects.toThrow(/progress callback exploded/i);
+    expect(onEvent).toHaveBeenCalled();
+  });
+
+  it("supports reader failures without leaving dangling locks", async () => {
+    const failingStream = new ReadableStream<Uint8Array>({
+      pull() {
+        throw new Error("reader exploded");
+      },
+    });
+    await expect(consumeDetailedMusicStream(failingStream)).rejects.toMatchObject({
+      name: "MusicGenerationError",
+    });
+  });
+
+  it("merges provider song IDs without overriding conflicting header IDs", () => {
+    expect(
+      mergeDetailedStreamProviderSongId({
+        headerSongId: "header-song",
+        streamSongId: "stream-song",
+      }),
+    ).toEqual({
+      providerSongId: "header-song",
+      streamProviderSongId: "stream-song",
+      providerSongIdConflict: true,
+    });
+
+    expect(
+      mergeDetailedStreamProviderSongId({
+        streamSongId: "stream-song",
+      }),
+    ).toEqual({
+      providerSongId: "stream-song",
+      streamProviderSongId: "stream-song",
+      providerSongIdConflict: false,
+    });
+  });
+});
