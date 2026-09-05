@@ -10,6 +10,7 @@ import {
   buildFinetuneListQuery,
   createMusicFinetuneCreateConfirmationRequiredEnvelope,
   createMusicFinetuneProviderFailureEnvelope,
+  isFinetuneProfileNotFoundFailure,
   isMusicFinetuneCreateConfirmationRequiredEnvelope,
   mapProviderFinetune,
   mapProviderFinetuneListPage,
@@ -469,6 +470,9 @@ export class MusicFinetuneService {
       return result;
     }
     if (!result.ok) {
+      if (isFinetuneProfileNotFoundFailure(result.failure)) {
+        return { deleted: true };
+      }
       return result.failure;
     }
     return { deleted: true };

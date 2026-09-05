@@ -135,4 +135,59 @@ describe("registerMusicFinetuneIpcHandlers", () => {
     );
     expect(pickFinetuneTrainingFiles).not.toHaveBeenCalled();
   });
+
+  it("treats ownership precheck 404 as idempotent delete", async () => {
+    selectionService.assertOwnedProfile.mockResolvedValue(
+      createMusicFinetuneProviderFailureEnvelope("Not found.", { httpStatus: 404 }),
+    );
+    const deleteHandler = ipcMainHandle.mock.calls.find(
+      ([channel]) => channel === "music:finetune:delete",
+    )?.[1] as (event: unknown, id: unknown) => Promise<unknown>;
+
+    const outcome = await deleteHandler({}, "ft_missing");
+    expect(outcome).toEqual({ deleted: true });
+    expect(finetuneService.deleteFinetune).not.toHaveBeenCalled();
+    expect(selectionService.clearSelectionIfDeleted).toHaveBeenCalledWith(
+      "ft_missing",
+    );
+    expect(selectionService.invalidateVerification).toHaveBeenCalledWith(
+      "ft_missing",
+    );
+  });
+
+  it("returns forbidden from ownership precheck without clearing selection", async () => {
+    selectionService.assertOwnedProfile.mockResolvedValue(
+      createMusicFinetuneProviderFailureEnvelope("Forbidden", { httpStatus: 403 }),
+    );
+    const deleteHandler = ipcMainHandle.mock.calls.find(
+      ([channel]) => channel === "music:finetune:delete",
+    )?.[1] as (event: unknown, id: unknown) => Promise<unknown>;
+
+    const outcome = await deleteHandler({}, "ft_forbidden");
+    expect(outcome).toMatchObject({ httpStatus: 403 });
+    expect(finetuneService.deleteFinetune).not.toHaveBeenCalled();
+    expect(selectionService.clearSelectionIfDeleted).not.toHaveBeenCalled();
+  });
+
+  it("clears selection when delete returns idempotent success", async () => {
+    selectionService.assertOwnedProfile.mockResolvedValue({
+      id: "ft_owned",
+      name: "Owned",
+      primaryGenre: "ambient",
+      tags: [],
+      status: "completed",
+      visibility: "private",
+      createdBy: "self",
+    });
+    finetuneService.deleteFinetune.mockResolvedValue({ deleted: true });
+    const deleteHandler = ipcMainHandle.mock.calls.find(
+      ([channel]) => channel === "music:finetune:delete",
+    )?.[1] as (event: unknown, id: unknown) => Promise<unknown>;
+
+    const outcome = await deleteHandler({}, "ft_owned");
+    expect(outcome).toEqual({ deleted: true });
+    expect(selectionService.clearSelectionIfDeleted).toHaveBeenCalledWith(
+      "ft_owned",
+    );
+  });
 });

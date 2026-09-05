@@ -269,4 +269,38 @@ describe("MusicFinetuneService", () => {
     controller.abort();
     await expect(promise).resolves.toBeInstanceOf(MusicCancelledError);
   });
+
+  it("treats delete 404 as idempotent success", async () => {
+    const fetchMock = vi.fn(async () => new Response(null, { status: 404 }));
+    const settings = {
+      resolveApiKey: vi.fn(async () => "test-key"),
+    };
+    const service = new MusicFinetuneService(settings as never, {
+      fetch: fetchMock as typeof fetch,
+    });
+
+    await expect(service.deleteFinetune("ft_missing")).resolves.toEqual({
+      deleted: true,
+    });
+  });
+
+  it("returns forbidden failures from delete without treating them as success", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ detail: "Forbidden" }), {
+        status: 403,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const settings = {
+      resolveApiKey: vi.fn(async () => "test-key"),
+    };
+    const service = new MusicFinetuneService(settings as never, {
+      fetch: fetchMock as typeof fetch,
+    });
+
+    await expect(service.deleteFinetune("ft_forbidden")).resolves.toMatchObject({
+      kind: "music-finetune-provider-failure",
+      httpStatus: 403,
+    });
+  });
 });

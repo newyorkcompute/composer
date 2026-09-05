@@ -5,6 +5,7 @@ import { isMusicGenerationError } from "@composer/desktop/shared/music-generatio
 import {
   createMusicFinetuneCreateCancelledEnvelope,
   createMusicFinetuneCreateConfirmationRequiredEnvelope,
+  isFinetuneProfileNotFoundFailure,
   isMusicFinetuneProviderFailureEnvelope,
   musicFinetuneCreateRequestSchema,
   musicFinetuneListFilterSchema,
@@ -149,6 +150,11 @@ export function registerMusicFinetuneIpcHandlers(
         throw owned;
       }
       if (isMusicFinetuneProviderFailureEnvelope(owned)) {
+        if (isFinetuneProfileNotFoundFailure(owned)) {
+          await selectionService.clearSelectionIfDeleted(trimmedId);
+          selectionService.invalidateVerification(trimmedId);
+          return { deleted: true };
+        }
         return owned;
       }
 

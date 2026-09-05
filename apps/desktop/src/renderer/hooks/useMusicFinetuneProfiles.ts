@@ -10,6 +10,7 @@ import {
 } from "../../shared/music-finetune-constants";
 import {
   isFinetuneFeatureUnavailableFailure,
+  isFinetuneProfileNotFoundFailure,
   isMusicFinetuneProviderFailureEnvelope,
   isMusicFinetuneTerminalStatus,
   type MusicFinetune,
@@ -66,7 +67,10 @@ function collectPollingProfileIds(profiles: readonly MusicFinetune[]): string[] 
 async function pollProfilesSequentially(
   profileIds: readonly string[],
   getProfile: (profileId: string) => Promise<MusicFinetune | MusicFinetuneProviderFailureEnvelope>,
-  onProfileUpdated: (profileId: string, profile: MusicFinetune) => void,
+  callbacks: {
+    onProfileUpdated: (profileId: string, profile: MusicFinetune) => void;
+    onProfileDeleted: (profileId: string) => void;
+  },
   shouldContinue: () => boolean,
 ): Promise<void> {
   let chain: Promise<void> = Promise.resolve();
@@ -81,9 +85,12 @@ async function pollProfilesSequentially(
           return;
         }
         if (isMusicFinetuneProviderFailureEnvelope(response)) {
+          if (isFinetuneProfileNotFoundFailure(response)) {
+            callbacks.onProfileDeleted(profileId);
+          }
           return;
         }
-        onProfileUpdated(profileId, response);
+        callbacks.onProfileUpdated(profileId, response);
       } catch {
         // Ignore transient poll failures; the next poll will retry.
       }
@@ -239,6 +246,47 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
     setNextCursor(undefined);
   }, []);
 
+  const clearSelectionForDeletedProfile = useCallback(
+    async (finetuneId: string) => {
+      if (selectionRef.current?.finetuneId !== finetuneId) {
+        return;
+      }
+      const mutationVersion = beginSelectionMutation();
+      clearStrengthDebounceTimer();
+      try {
+        await window.composer.music.finetunes.clearSelection();
+        if (!mountedRef.current) return;
+        if (!isCurrentSelectionMutation(mutationVersion)) {
+          return;
+        }
+        if (selectionRef.current?.finetuneId !== finetuneId) {
+          return;
+        }
+        setSelection(null);
+        setStrength(1);
+        setStrengthSaveState("idle");
+      } catch (clearError) {
+        if (!mountedRef.current) return;
+        if (!isCurrentSelectionMutation(mutationVersion)) {
+          return;
+        }
+        if (selectionRef.current?.finetuneId !== finetuneId) {
+          return;
+        }
+        setError(
+          clearError instanceof Error
+            ? clearError.message
+            : "Could not clear sound profile selection.",
+        );
+      }
+    },
+    [
+      beginSelectionMutation,
+      clearStrengthDebounceTimer,
+      isCurrentSelectionMutation,
+    ],
+  );
+
   const schedulePoll = useCallback(() => {
     clearPollTimer();
     if (!enabled || !profilesNeedPolling(profiles)) {
@@ -255,18 +303,26 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
           await pollProfilesSequentially(
             collectPollingProfileIds(profiles),
             (profileId) => window.composer.music.finetunes.get(profileId),
-            (profileId, profile) => {
-              setProfiles((current) => {
-                const index = current.findIndex(
-                  (entry) => entry.id === profileId,
+            {
+              onProfileUpdated: (profileId, profile) => {
+                setProfiles((current) => {
+                  const index = current.findIndex(
+                    (entry) => entry.id === profileId,
+                  );
+                  if (index < 0) {
+                    return current;
+                  }
+                  const next = [...current];
+                  next[index] = profile;
+                  return next;
+                });
+              },
+              onProfileDeleted: (profileId) => {
+                setProfiles((current) =>
+                  current.filter((entry) => entry.id !== profileId),
                 );
-                if (index < 0) {
-                  return current;
-                }
-                const next = [...current];
-                next[index] = profile;
-                return next;
-              });
+                void clearSelectionForDeletedProfile(profileId);
+              },
             },
             () => mountedRef.current,
           );
@@ -278,7 +334,7 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
         }
       })();
     }, FINETUNE_LIST_POLL_INTERVAL_MS);
-  }, [clearPollTimer, enabled, profiles]);
+  }, [clearPollTimer, clearSelectionForDeletedProfile, enabled, profiles]);
 
   useEffect(() => {
     mountedRef.current = true;
