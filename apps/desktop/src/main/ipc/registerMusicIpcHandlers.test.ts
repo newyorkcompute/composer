@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MusicGenerationError } from "../../shared/music-generation-failure";
 import { MusicCancelledError } from "../../shared/music-errors";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import { MusicRequestRegistry } from "../music-request-registry";
@@ -20,10 +21,14 @@ const resolveApiKey = vi.fn();
 const generateMusic = vi.fn();
 const draftCompositionPlan = vi.fn();
 
-vi.mock("../music-service", () => ({
-  generateMusic,
-  draftCompositionPlan,
-}));
+vi.mock("../music-service", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../music-service")>();
+  return {
+    ...actual,
+    generateMusic,
+    draftCompositionPlan,
+  };
+});
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 const GENERATE_INPUT = {
@@ -201,5 +206,43 @@ describe("registerMusicIpcHandlers", () => {
     expect(cancelHandler).toBeTypeOf("function");
 
     await expect(cancelHandler?.({}, "not-a-uuid")).rejects.toThrow();
+  });
+
+  it("returns a serializable provider failure envelope with a corrected plan", async () => {
+    const handler = handlers.get(IPC_CHANNELS.musicGenerate);
+    expect(handler).toBeTypeOf("function");
+
+    const correctedPlan = {
+      chunks: [
+        {
+          text: "Safer intro",
+          durationMs: 5000,
+          positiveStyles: ["ambient"],
+          negativeStyles: ["harsh"],
+        },
+      ],
+    };
+    generateMusic.mockRejectedValue(
+      new MusicGenerationError(
+        "ElevenLabs rejected the composition plan and provided a corrected suggestion. (Request ID: req-plan)",
+        {
+          requestId: "req-plan",
+          promptSuggestion: "Use original styles only.",
+          compositionPlanSuggestion: correctedPlan,
+        },
+      ),
+    );
+
+    const result = await handler?.({}, GENERATE_INPUT);
+
+    expect(result).toEqual({
+      kind: "music-provider-failure",
+      message:
+        "ElevenLabs rejected the composition plan and provided a corrected suggestion. (Request ID: req-plan)",
+      requestId: "req-plan",
+      promptSuggestion: "Use original styles only.",
+      compositionPlanSuggestion: correctedPlan,
+    });
+    expect(importAudioFromBytes).not.toHaveBeenCalled();
   });
 });

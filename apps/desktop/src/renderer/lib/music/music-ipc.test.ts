@@ -95,4 +95,71 @@ describe("music-ipc", () => {
       }),
     ).rejects.toBeInstanceOf(MusicCancelledError);
   });
+
+  it("rehydrates provider failure envelopes into MusicGenerationError", async () => {
+    const correctedPlan = {
+      chunks: [
+        {
+          text: "Safer intro",
+          durationMs: 5000,
+          positiveStyles: ["ambient"],
+          negativeStyles: ["harsh"],
+        },
+      ],
+    };
+    vi.mocked(window.composer.music.generate).mockResolvedValue({
+      kind: "music-provider-failure",
+      message:
+        "ElevenLabs rejected the composition plan and provided a corrected suggestion. (Request ID: req-plan)",
+      requestId: "req-plan",
+      promptSuggestion: "Use original styles only.",
+      compositionPlanSuggestion: correctedPlan,
+      retryAfterMs: 15_000,
+    });
+
+    await expect(
+      invokeMusicGenerate({
+        prompt: "Beatles-style beat",
+        musicLengthMs: 8000,
+        projectGeneration: 0,
+      }),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message:
+        "ElevenLabs rejected the composition plan and provided a corrected suggestion. (Request ID: req-plan)",
+      requestId: "req-plan",
+      promptSuggestion: "Use original styles only.",
+      compositionPlanSuggestion: correctedPlan,
+      retryAfterMs: 15_000,
+    });
+  });
+
+  it("rehydrates plan provider failures with corrected plans", async () => {
+    const correctedPlan = {
+      chunks: [
+        {
+          text: "Safer intro",
+          durationMs: 5000,
+          positiveStyles: ["ambient"],
+          negativeStyles: [],
+        },
+      ],
+    };
+    vi.mocked(window.composer.music.plan).mockResolvedValue({
+      kind: "music-provider-failure",
+      message: "ElevenLabs rejected the music generation request.",
+      compositionPlanSuggestion: correctedPlan,
+    });
+
+    await expect(
+      invokeMusicPlan({
+        prompt: "Ambient track",
+        musicLengthMs: 5000,
+        projectGeneration: 0,
+      }),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      compositionPlanSuggestion: correctedPlan,
+    });
+  });
 });

@@ -18,6 +18,7 @@ import {
   invokeMusicGenerate,
   invokeMusicPlan,
   isMusicCancelledError,
+  MusicGenerationError,
 } from "@/lib/music/music-ipc";
 import {
   createClipId,
@@ -85,6 +86,18 @@ const MUSIC_CANCELLED_RESULT: ToolResult = {
   status: "cancelled",
   reason: "Music generation was stopped.",
 };
+
+function musicProviderFailureResult(error: MusicGenerationError): ToolResult {
+  return {
+    status: "music-provider-error",
+    message: error.message,
+    requestId: error.requestId,
+    promptSuggestion: error.promptSuggestion,
+    compositionPlanSuggestion: error.compositionPlanSuggestion,
+    retryAfterMs: error.retryAfterMs,
+    compositionPlanSuggestionUnusable: error.compositionPlanSuggestionUnusable,
+  };
+}
 
 function resolveBarRange(
   store: ProjectStore,
@@ -368,6 +381,9 @@ async function runGenerateAudio(
     if (isMusicCancelledError(error)) {
       return MUSIC_CANCELLED_RESULT;
     }
+    if (error instanceof MusicGenerationError) {
+      return musicProviderFailureResult(error);
+    }
     throw error;
   }
 
@@ -448,6 +464,9 @@ async function runDraftCompositionPlan(
     if (isMusicCancelledError(error)) {
       return MUSIC_CANCELLED_RESULT;
     }
+    if (error instanceof MusicGenerationError) {
+      return musicProviderFailureResult(error);
+    }
     throw error;
   }
 
@@ -496,6 +515,9 @@ async function runGenerateAudioFromPlan(
   } catch (error) {
     if (isMusicCancelledError(error)) {
       return MUSIC_CANCELLED_RESULT;
+    }
+    if (error instanceof MusicGenerationError) {
+      return musicProviderFailureResult(error);
     }
     throw error;
   }

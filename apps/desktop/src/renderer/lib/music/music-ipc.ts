@@ -4,6 +4,10 @@ import type {
   MusicPlanRequestInput,
 } from "../../../shared/music-generation-schema";
 import {
+  isMusicProviderFailureEnvelope,
+  MusicGenerationError,
+} from "../../../shared/music-generation-failure";
+import {
   isMusicCancelledError,
   MusicCancelledError,
 } from "../../../shared/music-errors";
@@ -13,7 +17,11 @@ import {
   untrackMusicRequest,
 } from "./music-request-tracker";
 
-export { isMusicCancelledError, MusicCancelledError };
+export {
+  isMusicCancelledError,
+  MusicCancelledError,
+  MusicGenerationError,
+};
 
 function createMusicRequestId(): string {
   return crypto.randomUUID();
@@ -36,20 +44,32 @@ async function invokeTrackedMusicRequest<T>(
   }
 }
 
+function unwrapMusicIpcResult<T>(result: unknown): T {
+  if (isMusicProviderFailureEnvelope(result)) {
+    throw MusicGenerationError.fromEnvelope(result);
+  }
+  return result as T;
+}
+
 export async function invokeMusicGenerate(
   request: MusicGenerationRequestInput,
 ): Promise<ImportedAudioFile> {
   const requestId = createMusicRequestId();
-  return invokeTrackedMusicRequest(requestId, () =>
-    window.composer.music.generate({ ...request, requestId }),
-  );
+  return invokeTrackedMusicRequest(requestId, async () => {
+    const result = await window.composer.music.generate({
+      ...request,
+      requestId,
+    });
+    return unwrapMusicIpcResult(result);
+  });
 }
 
 export async function invokeMusicPlan(
   request: MusicPlanRequestInput,
 ): Promise<CompositionPlan> {
   const requestId = createMusicRequestId();
-  return invokeTrackedMusicRequest(requestId, () =>
-    window.composer.music.plan({ ...request, requestId }),
-  );
+  return invokeTrackedMusicRequest(requestId, async () => {
+    const result = await window.composer.music.plan({ ...request, requestId });
+    return unwrapMusicIpcResult(result);
+  });
 }
