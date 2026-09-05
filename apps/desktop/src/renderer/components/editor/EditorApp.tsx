@@ -202,7 +202,6 @@ function EditorAppInner() {
       <TransportBar
         composerOpen={composerOpen}
         onComposerToggle={toggleComposer}
-        sidePanelLabel={rightRailTab === "loops" ? "Loops" : "Composer"}
       />
       <div
         className="editor-main"
