@@ -8,6 +8,7 @@ class SamplePreviewPlayer {
   private blobUrl: string | null = null;
   private volumeDb = Tone.gainToDb(0.8);
   private playingId: string | null = null;
+  private requestId = 0;
 
   get activeEntryId(): string | null {
     return this.playingId;
@@ -22,54 +23,62 @@ class SamplePreviewPlayer {
   }
 
   async play(entryId: string, data: Uint8Array, mimeHint?: string): Promise<void> {
+    const requestId = this.requestId + 1;
+    this.requestId = requestId;
     await Tone.start();
-    this.stop();
+    if (requestId !== this.requestId) return;
+    this.disposeActivePlayer(true);
 
     const mime = mimeHint ?? "audio/wav";
     const blob = new Blob([data.slice()], { type: mime });
     const url = URL.createObjectURL(blob);
-    this.blobUrl = url;
 
-    const player = new Tone.Player({
-      url,
-      volume: this.volumeDb,
-      onload: () => {
-        // no-op; load() below awaits
-      },
-    }).toDestination();
+    const player = new Tone.Player({ volume: this.volumeDb }).toDestination();
 
     try {
       await player.load(url);
     } catch (error) {
       player.dispose();
       URL.revokeObjectURL(url);
-      this.blobUrl = null;
+      if (requestId !== this.requestId) return;
       throw error;
     }
 
+    if (requestId !== this.requestId) {
+      player.dispose();
+      URL.revokeObjectURL(url);
+      return;
+    }
+
     this.player = player;
+    this.blobUrl = url;
     this.playingId = entryId;
     player.onstop = () => {
       if (this.player === player) {
-        this.cleanupPlayer();
+        this.disposeActivePlayer(false);
       }
     };
     player.start();
   }
 
   stop(): void {
-    this.cleanupPlayer();
+    this.requestId += 1;
+    this.disposeActivePlayer(true);
   }
 
-  private cleanupPlayer(): void {
+  private disposeActivePlayer(stopFirst: boolean): void {
     if (this.player) {
-      try {
-        this.player.stop();
-      } catch {
-        // already stopped
-      }
-      this.player.dispose();
+      const player = this.player;
       this.player = null;
+      player.onstop = () => {};
+      if (stopFirst) {
+        try {
+          player.stop();
+        } catch {
+          // already stopped
+        }
+      }
+      player.dispose();
     }
     if (this.blobUrl) {
       URL.revokeObjectURL(this.blobUrl);

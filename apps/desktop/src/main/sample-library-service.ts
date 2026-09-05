@@ -1,9 +1,20 @@
 import { createHash } from "node:crypto";
-import { readdir, readFile, rename, stat, writeFile, mkdir } from "node:fs/promises";
+import { constants } from "node:fs";
+import {
+  mkdir,
+  open,
+  readdir,
+  readFile,
+  realpath,
+  rename,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 import { dialog, type BrowserWindow } from "electron";
 
 import { isAudioFileName, extensionOf } from "../shared/import-file-types";
+import { assertSupportedAudioBytes } from "../shared/import-file-signatures";
 import { assertImportFileSize } from "../shared/import-limits";
 import {
   inferSampleTags,
@@ -65,7 +76,7 @@ export class SampleLibraryService {
     });
     if (result.canceled || !result.filePaths[0]) return null;
 
-    const folderPath = path.resolve(result.filePaths[0]);
+    const folderPath = await realpath(path.resolve(result.filePaths[0]));
     const folderStat = await stat(folderPath);
     if (!folderStat.isDirectory()) {
       throw new Error("Selected path is not a folder.");
@@ -139,13 +150,22 @@ export class SampleLibraryService {
   async readFile(entryId: string): Promise<{ name: string; data: Uint8Array }> {
     const absolutePath = await this.resolveEntryPath(entryId);
     const originalName = path.basename(absolutePath);
-    const fileStat = await stat(absolutePath);
-    if (!fileStat.isFile()) {
-      throw new Error("Sample library path is not a regular file.");
+    const handle = await open(
+      absolutePath,
+      constants.O_RDONLY | constants.O_NOFOLLOW,
+    );
+    try {
+      const fileStat = await handle.stat();
+      if (!fileStat.isFile()) {
+        throw new Error("Sample library path is not a regular file.");
+      }
+      assertImportFileSize(fileStat.size, originalName);
+      const data = new Uint8Array(await handle.readFile());
+      assertSupportedAudioBytes(data, originalName);
+      return { name: originalName, data };
+    } finally {
+      await handle.close();
     }
-    assertImportFileSize(fileStat.size, originalName);
-    const data = new Uint8Array(await readFile(absolutePath));
-    return { name: originalName, data };
   }
 
   /**
@@ -161,13 +181,14 @@ export class SampleLibraryService {
     if (!entry) {
       throw new Error("Sample not found in library.");
     }
-    if (!this.isUnderRegisteredRoot(entry.absolutePath)) {
+    const canonicalPath = await realpath(entry.absolutePath);
+    if (!(await this.isUnderRegisteredRoot(canonicalPath))) {
       throw new Error("Sample path is outside registered library folders.");
     }
     if (!isAudioFileName(entry.absolutePath)) {
       throw new Error("Unsupported sample file type.");
     }
-    return entry.absolutePath;
+    return canonicalPath;
   }
 
   isUnderRegisteredRootSync(
@@ -180,14 +201,31 @@ export class SampleLibraryService {
 
   private async isUnderRegisteredRoot(candidate: string): Promise<boolean> {
     const roots = await this.listRoots();
-    return this.isUnderRegisteredRootSync(roots, candidate);
+    const canonicalRoots = await Promise.all(
+      roots.map(async (root) => {
+        try {
+          return { ...root, path: await realpath(root.path) };
+        } catch {
+          return null;
+        }
+      }),
+    );
+    return this.isUnderRegisteredRootSync(
+      canonicalRoots.filter((root): root is SampleLibraryRoot => root !== null),
+      candidate,
+    );
   }
 
   private async scanRoot(
     rootPath: string,
     maxEntries: number,
   ): Promise<{ entries: SampleLibraryEntry[]; truncated: boolean }> {
-    const resolvedRoot = path.resolve(rootPath);
+    let resolvedRoot: string;
+    try {
+      resolvedRoot = await realpath(rootPath);
+    } catch {
+      return { entries: [], truncated: false };
+    }
     const entries: SampleLibraryEntry[] = [];
     let truncated = false;
 

@@ -15,6 +15,8 @@ export type RightRailTab = "composer" | "loops";
 export interface RightRailProps {
   open: boolean;
   onClose?: () => void;
+  tab: RightRailTab;
+  onTabChange: (tab: RightRailTab) => void;
   audioTarget: AudioGenerationTarget | null;
   onAudioTargetClear: () => void;
   desktopWidth: number;
@@ -31,6 +33,8 @@ export interface RightRailProps {
 export function RightRail({
   open,
   onClose,
+  tab,
+  onTabChange,
   audioTarget,
   onAudioTargetClear,
   desktopWidth,
@@ -43,7 +47,6 @@ export function RightRail({
   mobileHeightBounds,
   layoutBreakpoint,
 }: RightRailProps) {
-  const [tab, setTab] = useState<RightRailTab>("composer");
   const [isNarrowLayout, setIsNarrowLayout] = useState(false);
 
   useEffect(() => {
@@ -53,11 +56,6 @@ export function RightRail({
     mediaQuery.addEventListener("change", updateLayout);
     return () => mediaQuery.removeEventListener("change", updateLayout);
   }, [layoutBreakpoint]);
-
-  // Jump to Composer when the user starts an audio-generation target.
-  useEffect(() => {
-    if (audioTarget) setTab("composer");
-  }, [audioTarget]);
 
   return (
     <aside
@@ -108,7 +106,7 @@ export function RightRail({
               "editor-rail-tab",
               tab === "composer" && "is-selected",
             )}
-            onClick={() => setTab("composer")}
+            onClick={() => onTabChange("composer")}
           >
             <Sparkles size={14} aria-hidden />
             Composer
@@ -120,7 +118,7 @@ export function RightRail({
             aria-controls="right-rail-panel-loops"
             aria-selected={tab === "loops"}
             className={cn("editor-rail-tab", tab === "loops" && "is-selected")}
-            onClick={() => setTab("loops")}
+            onClick={() => onTabChange("loops")}
           >
             <AudioLines size={14} aria-hidden />
             Loops

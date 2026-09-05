@@ -9,7 +9,7 @@ import {
 import { TransportBar } from "./TransportBar";
 import { PianoRoll } from "./PianoRoll";
 import { AudioEditor } from "./AudioEditor";
-import { RightRail } from "./RightRail";
+import { RightRail, type RightRailTab } from "./RightRail";
 import { AppSettingsDialog } from "./AppSettingsDialog";
 import { AddTrackMenu } from "./AddTrackMenu";
 import { ArrangementEditControls } from "./ArrangementEditControls";
@@ -50,6 +50,7 @@ function EditorAppInner() {
   const { snapMode } = useArrangementSession();
   const clipCommands = useArrangementClipCommands();
   const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
+  const [rightRailTab, setRightRailTab] = useState<RightRailTab>("composer");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [audioGenerationTarget, setAudioGenerationTarget] =
     useState<AudioGenerationTarget | null>(null);
@@ -164,6 +165,7 @@ function EditorAppInner() {
   const handleOpenAudioGeneration = useCallback(
     (target: AudioGenerationTarget) => {
       setAudioGenerationTarget(target);
+      setRightRailTab("composer");
       openComposer();
     },
     [openComposer],
@@ -200,6 +202,7 @@ function EditorAppInner() {
       <TransportBar
         composerOpen={composerOpen}
         onComposerToggle={toggleComposer}
+        sidePanelLabel={rightRailTab === "loops" ? "Loops" : "Composer"}
       />
       <div
         className="editor-main"
@@ -269,6 +272,8 @@ function EditorAppInner() {
       <RightRail
           open={composerOpen}
           onClose={closeComposer}
+          tab={rightRailTab}
+          onTabChange={setRightRailTab}
           audioTarget={audioGenerationTarget}
           onAudioTargetClear={() => setAudioGenerationTarget(null)}
           desktopWidth={composerWidth}

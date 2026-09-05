@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AudioWaveform,
   FolderPlus,
@@ -49,6 +49,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewVolume, setPreviewVolume] = useState(0.8);
   const [foldersOpen, setFoldersOpen] = useState(false);
+  const previewRequestRef = useRef(0);
 
   const refresh = useCallback(async (force = false) => {
     setLoading(true);
@@ -78,13 +79,14 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
 
   useEffect(() => {
     if (!active) {
+      previewRequestRef.current += 1;
       samplePreviewPlayer.stop();
-      setSelectedId(null);
     }
   }, [active]);
 
   useEffect(() => {
     return () => {
+      previewRequestRef.current += 1;
       samplePreviewPlayer.stop();
     };
   }, []);
@@ -126,15 +128,20 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
   );
 
   const handlePreview = useCallback(async (entry: SampleLibraryEntry) => {
+    const requestId = previewRequestRef.current + 1;
+    previewRequestRef.current = requestId;
     setSelectedId(entry.id);
+    setError(null);
     try {
       const { data } = await window.composer.library.readFile(entry.id);
+      if (previewRequestRef.current !== requestId) return;
       await samplePreviewPlayer.play(
         entry.id,
         data,
         mimeTypeForAudioExtension(entry.extension),
       );
     } catch (err) {
+      if (previewRequestRef.current !== requestId) return;
       setError(err instanceof Error ? err.message : "Preview failed.");
       samplePreviewPlayer.stop();
     }
@@ -307,7 +314,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
             No samples match these filters.
           </div>
         ) : (
-          <ul className="editor-loop-browser-rows" role="listbox" aria-label="Samples">
+          <ul className="editor-loop-browser-rows" aria-label="Samples">
             {filtered.map((entry) => {
               const selected = entry.id === selectedId;
               return (
@@ -321,12 +328,12 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
                     draggable
                     onDragStart={(event) => handleDragStart(event, entry)}
                     onClick={() => void handlePreview(entry)}
-                    aria-selected={selected}
+                    aria-pressed={selected}
                     title={`${entry.name}\n${entry.relativePath}`}
                   >
                     <AudioWaveform
                       size={14}
-                      className="shrink-0 text-[var(--clip-audio)]"
+                      className="shrink-0 text-(--clip-audio)"
                       aria-hidden
                     />
                     <span className="editor-loop-browser-row-text">

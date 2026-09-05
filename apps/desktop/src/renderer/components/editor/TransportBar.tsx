@@ -42,6 +42,7 @@ import { barsToBeats } from "@/lib/project";
 interface TransportBarProps {
   composerOpen: boolean;
   onComposerToggle: () => void;
+  sidePanelLabel?: string;
 }
 
 function TransportBeatReadout({
@@ -123,7 +124,11 @@ function TransportBeatReadout({
   );
 }
 
-export function TransportBar({ composerOpen, onComposerToggle }: TransportBarProps) {
+export function TransportBar({
+  composerOpen,
+  onComposerToggle,
+  sidePanelLabel = "Composer",
+}: TransportBarProps) {
   const { project, dispatch, canUndo, canRedo } = useProjectContent();
   const { isPlaying, play, stop } = usePlayback();
   const { cycleEnabled, toggleCycle } = useArrangementSession();
@@ -371,14 +376,16 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
               size="icon-sm"
               className="shrink-0"
               onClick={onComposerToggle}
-              aria-label={composerOpen ? "Hide Composer" : "Show Composer"}
+              aria-label={`${composerOpen ? "Hide" : "Show"} ${sidePanelLabel}`}
               aria-pressed={composerOpen}
               disabled={isBouncing}
             >
               {composerOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
             </Button>
           </TooltipTrigger>
-          <TooltipContent>{composerOpen ? "Hide Composer" : "Show Composer"}</TooltipContent>
+          <TooltipContent>
+            {composerOpen ? "Hide" : "Show"} {sidePanelLabel}
+          </TooltipContent>
         </Tooltip>
       </div>
       {exportNotice
