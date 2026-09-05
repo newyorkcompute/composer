@@ -759,7 +759,8 @@ export function createDetailedStreamAccumulator(
         "ElevenLabs returned an oversized stream.",
       );
     }
-    if (line.length > MAX_DETAILED_STREAM_LINE_BYTES) {
+    const lineByteLength = Buffer.byteLength(line, "utf8");
+    if (lineByteLength > MAX_DETAILED_STREAM_LINE_BYTES) {
       throw new MusicDetailedStreamParserError(
         "ElevenLabs returned an oversized stream line.",
       );
@@ -809,7 +810,7 @@ export function createDetailedStreamAccumulator(
         ? ""
         : line.slice(colonIndex + 1).replace(/^\s/, "");
 
-    currentFrameBytes += line.length;
+    currentFrameBytes += lineByteLength;
     if (currentFrameBytes > MAX_DETAILED_STREAM_FRAME_BYTES) {
       throw new MusicDetailedStreamParserError(
         "ElevenLabs returned an oversized stream frame.",
@@ -839,7 +840,6 @@ export function createDetailedStreamAccumulator(
     }
     const text = decoder.decode(chunk, { stream: true });
     lineBuffer += text;
-    assertPartialLineWithinBounds();
 
     while (true) {
       const newlineIndex = lineBuffer.indexOf("\n");
@@ -848,12 +848,13 @@ export function createDetailedStreamAccumulator(
       }
       let line = lineBuffer.slice(0, newlineIndex);
       lineBuffer = lineBuffer.slice(newlineIndex + 1);
-      assertPartialLineWithinBounds();
       if (line.endsWith("\r")) {
         line = line.slice(0, -1);
       }
       processLine(line, false);
     }
+
+    assertPartialLineWithinBounds();
   };
 
   const cancel = (): void => {

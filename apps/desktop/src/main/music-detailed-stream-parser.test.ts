@@ -196,6 +196,57 @@ describe("music-detailed-stream-parser", () => {
     }).toThrow(/invalid stream audio/i);
   });
 
+  it("processes many complete lines in one read even when aggregate exceeds line limit", () => {
+    const line = ": heartbeat\n";
+    const lineBytes = Buffer.byteLength(line, "utf8");
+    const repeatCount = Math.ceil(MAX_DETAILED_STREAM_LINE_BYTES / lineBytes) + 1;
+    expect(lineBytes * repeatCount).toBeGreaterThan(MAX_DETAILED_STREAM_LINE_BYTES);
+
+    const payload =
+      line.repeat(repeatCount)
+      + audioChunkEvent(Uint8Array.from([1]))
+      + completionFrame();
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    feedString(accumulator, payload, 16_384);
+    accumulator.finish();
+
+    expect(accumulator.finalize()).toEqual(Uint8Array.from([1]));
+  });
+
+  it("completes a line split across chunks before enforcing partial-line bounds", () => {
+    const payload = audioChunkEvent(Uint8Array.from([3, 4])) + completionFrame();
+    const splitAt = payload.indexOf("\n") + 1;
+    const firstChunk = payload.slice(0, splitAt);
+    const secondChunk = payload.slice(splitAt);
+
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    accumulator.feed(new TextEncoder().encode(firstChunk));
+    accumulator.feed(new TextEncoder().encode(secondChunk));
+    accumulator.finish();
+
+    expect(accumulator.finalize()).toEqual(Uint8Array.from([3, 4]));
+  });
+
+  it("rejects oversized complete lines and multibyte lines by UTF-8 byte length", () => {
+    const oversizedCompleteLine = `data: ${"a".repeat(MAX_DETAILED_STREAM_LINE_BYTES)}\n`;
+    const completeLineAccumulator = createDetailedStreamAccumulatorWithFeed();
+    expect(() => {
+      completeLineAccumulator.feed(new TextEncoder().encode(oversizedCompleteLine));
+    }).toThrow(/oversized stream line/i);
+
+    const multibyteChar = "é";
+    const overByteCount = Math.floor(MAX_DETAILED_STREAM_LINE_BYTES / 2) + 1;
+    const multibyteLine = `data: ${multibyteChar.repeat(overByteCount)}\n`;
+    expect(Buffer.byteLength(multibyteLine.slice(0, -1), "utf8")).toBeGreaterThan(
+      MAX_DETAILED_STREAM_LINE_BYTES,
+    );
+    expect(multibyteLine.length - 1).toBeLessThan(MAX_DETAILED_STREAM_LINE_BYTES);
+    const multibyteAccumulator = createDetailedStreamAccumulatorWithFeed();
+    expect(() => {
+      multibyteAccumulator.feed(new TextEncoder().encode(multibyteLine));
+    }).toThrow(/oversized stream line/i);
+  });
+
   it("rejects unterminated lines as soon as the byte bound is exceeded", () => {
     const oversizedChunk = new TextEncoder().encode(
       "data: " + "a".repeat(MAX_DETAILED_STREAM_LINE_BYTES),
