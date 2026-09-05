@@ -16,7 +16,7 @@ REST endpoints default to `music_v1`. All examples below pass `music_v2`, the cu
 
 ## Composer support matrix (current implementation)
 
-As of 2026-09-05, verified against `apps/desktop/src/main/music-service.ts`, `apps/desktop/src/main/music-detailed-stream-parser.ts`, `apps/desktop/src/main/ipc/registerMusicIpcHandlers.ts`, and `apps/desktop/src/shared/music-progress-schema.ts`:
+As of 2026-09-05, verified against `apps/desktop/src/main/music-service.ts`, `apps/desktop/src/main/music-finetune-service.ts`, `apps/desktop/src/main/ipc/registerMusicFinetuneIpcHandlers.ts`, and `apps/desktop/src/main/music-finetune-selection-service.ts`:
 
 | Area | Status |
 |------|--------|
@@ -38,7 +38,7 @@ As of 2026-09-05, verified against `apps/desktop/src/main/music-service.ts`, `ap
 | Provider stem separation (`/v1/music/stem-separation`) | **Implemented** — paid confirmation, main-process ZIP hardening, preview with source mute on Apply |
 | Detailed SSE progress + stream metadata (composition plan, song metadata, word timestamps, waveform visual) | **Implemented** — ordinary prompt/plan generation |
 | Raw `music.stream`, multipart `compose_detailed` | **Not implemented** |
-| Music finetunes (`finetune_id`) | **Not implemented** |
+| Music finetunes / Sound Profiles (`finetune_id`, `finetune_strength`) | **Implemented** — Settings list/create/get/update/delete, main-process training file picker, status polling, completed-only selection + strength, injected into prompt/plan/inpaint/reference generation. Tier, copyright, and training limits are provider-enforced. |
 | Video-to-music | **Not implemented** |
 | Local WAV stem bounce (export) | **Implemented** — separate from provider stem separation |
 | `sign_with_c2pa`, `use_phonetic_names`, `seed` | **Not implemented** |
