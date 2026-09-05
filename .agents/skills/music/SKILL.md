@@ -16,11 +16,11 @@ REST endpoints default to `music_v1`. All examples below pass `music_v2`, the cu
 
 ## Composer support matrix (current implementation)
 
-As of 2026-09-05, verified against `apps/desktop/src/main/music-service.ts`, `apps/desktop/src/main/elevenlabs-settings-service.ts`, `apps/desktop/src/main/ipc/registerMusicIpcHandlers.ts`, and `apps/desktop/src/shared/music-generation-schema.ts`:
+As of 2026-09-05, verified against `apps/desktop/src/main/music-service.ts`, `apps/desktop/src/main/music-detailed-stream-parser.ts`, `apps/desktop/src/main/ipc/registerMusicIpcHandlers.ts`, and `apps/desktop/src/shared/music-progress-schema.ts`:
 
 | Area | Status |
 |------|--------|
-| Direct main-process REST (`POST /v1/music`, `POST /v1/music/plan`) | **Implemented** — no ElevenLabs JS SDK in Electron main process |
+| Direct main-process REST (`POST /v1/music/detailed/stream` compose, `POST /v1/music/plan` draft) | **Implemented** — no ElevenLabs JS SDK in Electron main process |
 | Credentials via `ElevenLabsSettingsService` (secure store + env fallback) | **Implemented** — never expose keys in renderer/tests |
 | Prompt compose | **Implemented** |
 | Composition-plan draft + compose | **Implemented** |
@@ -36,11 +36,12 @@ As of 2026-09-05, verified against `apps/desktop/src/main/music-service.ts`, `ap
 | Selected-clip inpainting (`music:inpaint`) | **Implemented** — requires upload-cost confirmation when needed |
 | Selected-clip reference conditioning (`music:generate-with-reference`) | **Implemented** — upload confirmation when needed; separate generation billing |
 | Provider stem separation (`/v1/music/stem-separation`) | **Implemented** — paid confirmation, main-process ZIP hardening, preview with source mute on Apply |
-| `music.stream`, detailed compose/stream metadata | **Not implemented** |
+| Detailed SSE progress + stream metadata (composition plan, song metadata, word timestamps, waveform visual) | **Implemented** — ordinary prompt/plan generation |
+| Raw `music.stream`, multipart `compose_detailed` | **Not implemented** |
 | Music finetunes (`finetune_id`) | **Not implemented** |
 | Video-to-music | **Not implemented** |
 | Local WAV stem bounce (export) | **Implemented** — separate from provider stem separation |
-| `sign_with_c2pa`, `with_timestamps`, `with_waveform_visual`, `use_phonetic_names`, `seed` | **Not implemented** |
+| `sign_with_c2pa`, `use_phonetic_names`, `seed` | **Not implemented** |
 
 When extending Composer, keep using `music-service.ts` and direct HTTP. Do not add `@elevenlabs/elevenlabs-js` to the packaged main-process bundle.
 
