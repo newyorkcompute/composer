@@ -1,3 +1,4 @@
+import { addSectionToProject } from "./section-mutations";
 import type {
   AudioClip,
   AudioTrack,
@@ -162,6 +163,10 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
           c.id === patch.clipId ? { ...c, notes: [...patch.notes] } : c,
         ),
       }));
+    case "addSection": {
+      const next = addSectionToProject(project, patch.section);
+      return next ?? project;
+    }
     default: {
       const _exhaustive: never = patch;
       return _exhaustive;
@@ -229,7 +234,6 @@ export function createEmptyMidiTrack(name: string): MidiTrack {
 }
 
 export const MAX_TRACK_NAME_LENGTH = 80;
-export const MAX_SECTION_NAME_LENGTH = 200;
 
 /** Trim, reject empty names, and cap length. Returns null when the result would be empty. */
 export function normalizeTrackName(name: string): string | null {
@@ -238,12 +242,7 @@ export function normalizeTrackName(name: string): string | null {
   return trimmed.slice(0, MAX_TRACK_NAME_LENGTH);
 }
 
-/** Trim, reject empty names, and cap length. Returns null when the result would be empty. */
-export function normalizeSectionName(name: string): string | null {
-  const trimmed = name.trim();
-  if (!trimmed) return null;
-  return trimmed.slice(0, MAX_SECTION_NAME_LENGTH);
-}
+export { MAX_SECTION_NAME_LENGTH, normalizeSectionName } from "./section-mutations";
 
 export function selectionAfterClipRemoval(
   project: Project,

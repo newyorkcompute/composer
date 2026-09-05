@@ -199,13 +199,19 @@ export type ProjectPatch =
   | { type: "replaceAudioClip"; trackId: TrackId; clipId: ClipId; clip: AudioClip }
   | { type: "removeMidiClip"; trackId: TrackId; clipId: ClipId }
   | { type: "removeAudioClip"; trackId: TrackId; clipId: ClipId }
-  | { type: "setMidiClipNotes"; trackId: TrackId; clipId: ClipId; notes: readonly MidiNote[] };
+  | { type: "setMidiClipNotes"; trackId: TrackId; clipId: ClipId; notes: readonly MidiNote[] }
+  | {
+      type: "addSection";
+      section: Pick<Section, "id" | "name" | "startBar" | "endBar" | "color">;
+    };
 
 export interface PreviewTake {
   id: TakeId;
   name: string;
   description?: string;
   patches: readonly ProjectPatch[];
+  /** Applied on preview commit but omitted from {@link resolveProject}. */
+  commitOnlyPatches?: readonly ProjectPatch[];
 }
 
 export interface PreviewTransaction {

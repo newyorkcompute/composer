@@ -1,6 +1,19 @@
-import { normalizeSectionName } from "@/lib/project/helpers";
+import {
+  sectionRange,
+  sectionStartingAtBar,
+  type SectionBounds,
+} from "@/lib/project/section-mutations";
 import type { Bar, BarRange, Project, Section, SectionId } from "@/lib/project/types";
 import { pointerXToContentPx, pxToBeat } from "./zoom";
+
+export type { SectionAddDraft, AddSectionRejectionReason, SectionBounds } from "@/lib/project/section-mutations";
+export {
+  addSectionToProject,
+  explainAddSectionRejection,
+  normalizeSectionName,
+  sectionRange,
+  sectionStartingAtBar,
+} from "@/lib/project/section-mutations";
 
 export const SECTION_COLOR_SWATCHES = [
   "#0000ff",
@@ -15,32 +28,15 @@ export const SECTION_COLOR_SWATCHES = [
 
 export type SectionResizeEdge = "start" | "end";
 
-export interface SectionBounds {
-  startBar: Bar;
-  endBar: Bar;
-}
-
 export interface SectionSplitDraft {
   id: SectionId;
   name: string;
   color?: string;
 }
 
-export interface SectionAddDraft {
-  id: SectionId;
-  name: string;
-  startBar: Bar;
-  endBar: Bar;
-  color?: string;
-}
-
 export type SectionInsertionPlan =
   | { kind: "split"; sectionId: SectionId; bar: Bar }
   | { kind: "add"; startBar: Bar; endBar: Bar };
-
-export function sectionRange(section: Section): BarRange {
-  return { startBar: section.startBar, endBar: section.endBar };
-}
 
 export function barRangesEqual(a: BarRange | null, b: BarRange): boolean {
   return a?.startBar === b.startBar && a.endBar === b.endBar;
@@ -84,13 +80,6 @@ export function barFromLaneClientX(
 ): Bar {
   const beat = pxToBeat(pointerXToContentPx(clientX, laneRectLeft), pixelsPerBeat);
   return barFromBeat(beat, beatsPerBar, lengthBars);
-}
-
-export function sectionStartingAtBar(
-  sections: readonly Section[],
-  bar: Bar,
-): Section | undefined {
-  return sections.find((section) => section.startBar === bar);
 }
 
 export function nextSectionStartAfter(
@@ -198,46 +187,6 @@ export function resizeSectionBounds(
   });
 }
 
-export function addSectionToProject(
-  project: Project,
-  draft: SectionAddDraft,
-): Project | null {
-  const name = normalizeSectionName(draft.name);
-  if (!name) return null;
-
-  if (project.sections.some((section) => section.id === draft.id)) return null;
-
-  if (!Number.isFinite(draft.startBar) || !Number.isFinite(draft.endBar)) return null;
-
-  const startBar = Math.round(draft.startBar);
-  const endBar = Math.round(draft.endBar);
-  if (startBar < 0 || endBar > project.lengthBars || endBar <= startBar) return null;
-
-  const bounds = { startBar, endBar };
-  if (
-    project.sections.some((section) =>
-      sectionRangesOverlap(sectionRange(section), bounds),
-    )
-  ) {
-    return null;
-  }
-
-  const newSection: Section = {
-    id: draft.id,
-    name,
-    startBar,
-    endBar,
-    color: draft.color,
-  };
-
-  return {
-    ...project,
-    sections: [...project.sections, newSection].sort(
-      (a, b) => a.startBar - b.startBar || a.id.localeCompare(b.id),
-    ),
-  };
-}
-
 export function splitSectionAtBar(
   project: Project,
   sectionId: SectionId,
@@ -298,10 +247,6 @@ export function selectionAfterSectionRemoval(
 
 function clampBar(value: Bar, min: Bar, max: Bar): Bar {
   return Math.min(max, Math.max(min, value));
-}
-
-function sectionRangesOverlap(a: SectionBounds, b: SectionBounds): boolean {
-  return a.startBar < b.endBar && a.endBar > b.startBar;
 }
 
 function sectionLimits(

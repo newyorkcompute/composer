@@ -154,6 +154,95 @@ describe("projectReducer", () => {
       .toHaveLength(2);
   });
 
+  it("hides commit-only section patches during preview and applies them atomically", () => {
+    let state = createInitialStore({
+      ...DEMO_PROJECT,
+      sections: [],
+    });
+    const committedSectionCount = state.committed.sections.length;
+    const clipPatch = {
+      type: "addMidiClip" as const,
+      trackId: "trk-drums",
+      clip: {
+        id: "clip-plan",
+        trackId: "trk-drums",
+        name: "Plan Clip",
+        startBeat: 0,
+        durationBeats: 16,
+        locked: false,
+        notes: [],
+      },
+    };
+    const sectionPatch = {
+      type: "addSection" as const,
+      section: {
+        id: "sec-plan",
+        name: "Verse",
+        startBar: 0,
+        endBar: 8,
+      },
+    };
+
+    state = projectReducer(state, {
+      type: "START_PREVIEW",
+      transaction: {
+        takes: [
+          {
+            id: "take-plan",
+            name: "Plan",
+            patches: [clipPatch],
+            commitOnlyPatches: [sectionPatch],
+          },
+        ],
+        activeTakeId: "take-plan",
+      },
+    });
+
+    expect(resolveProject(state).sections).toHaveLength(committedSectionCount);
+    expect(state.committed.sections).toHaveLength(committedSectionCount);
+    const previewClips =
+      resolveProject(state).tracks.find((t) => t.id === "trk-drums" && t.kind === "midi")
+        ?.clips.length ?? 0;
+    expect(previewClips).toBe(2);
+
+    state = projectReducer(state, { type: "REJECT_PREVIEW" });
+    expect(state.committed.sections).toHaveLength(committedSectionCount);
+    expect(
+      state.committed.tracks.find((t) => t.id === "trk-drums" && t.kind === "midi")?.clips,
+    ).toHaveLength(1);
+
+    state = projectReducer(state, {
+      type: "START_PREVIEW",
+      transaction: {
+        takes: [
+          {
+            id: "take-plan",
+            name: "Plan",
+            patches: [clipPatch],
+            commitOnlyPatches: [sectionPatch],
+          },
+        ],
+        activeTakeId: "take-plan",
+      },
+    });
+    state = projectReducer(state, { type: "APPLY_PREVIEW" });
+    expect(state.committed.sections).toHaveLength(committedSectionCount + 1);
+    expect(state.committed.sections[0]).toMatchObject({
+      name: "Verse",
+      startBar: 0,
+      endBar: 8,
+    });
+    expect(
+      state.committed.tracks.find((t) => t.id === "trk-drums" && t.kind === "midi")?.clips,
+    ).toHaveLength(2);
+
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.sections).toHaveLength(committedSectionCount);
+    expect(
+      state.committed.tracks.find((t) => t.id === "trk-drums" && t.kind === "midi")?.clips,
+    ).toHaveLength(1);
+  });
+
   it("undo and redo committed changes", () => {
     let state = createInitialStore();
     const originalVolume = state.committed.tracks[0].volume;

@@ -20,18 +20,21 @@ import {
   isMusicCancelledError,
   MusicGenerationError,
 } from "@/lib/music/music-ipc";
+import { mergeIntoPreview } from "@/lib/project/preview-transaction";
+import {
+  buildPlanSectionPatchesFromStore,
+  chunkSectionName,
+} from "@/lib/agent/plan-section-patches";
 import {
   createClipId,
   createEmptyAudioTrack,
   createEmptyMidiTrack,
   createSectionId,
-  getActiveTake,
   DEFAULT_AUDIO_CLIP_FIELDS,
   NoMidiTrackError,
   type AudioClip,
   type BarRange,
   type PreviewTake,
-  type PreviewTransaction,
   type ProjectPatch,
   type ProjectStore,
   type StoreAction,
@@ -110,20 +113,6 @@ function resolveBarRange(
       endBar: Math.min(DEFAULT_MUSIC_BAR_COUNT, store.committed.lengthBars),
     }
   );
-}
-
-/** Merges new patches onto the active preview take so layered requests accumulate. */
-function mergeIntoPreview(
-  store: ProjectStore,
-  transaction: PreviewTransaction,
-): PreviewTransaction {
-  const activeTake = getActiveTake(store);
-  if (!activeTake) return transaction;
-  const takes: PreviewTake[] = transaction.takes.map((take) => ({
-    ...take,
-    patches: [...activeTake.patches, ...take.patches],
-  }));
-  return { takes, activeTakeId: transaction.activeTakeId };
 }
 
 function describePatchTargets(
@@ -248,6 +237,7 @@ interface PlaceGeneratedAudioInput {
   maxDurationBeats?: number;
   trackId?: string;
   description: string;
+  commitOnlyPatches?: readonly ProjectPatch[];
 }
 
 /**
@@ -325,6 +315,7 @@ async function placeGeneratedAudioPreview(
     name: clip.name,
     description: input.description,
     patches,
+    commitOnlyPatches: input.commitOnlyPatches,
   };
   const transaction = mergeIntoPreview(store, {
     takes: [take],
@@ -432,11 +423,6 @@ interface PlanChunkInput {
   contextAdherence?: "low" | "medium" | "high";
 }
 
-function chunkSectionName(chunk: PlanChunkInput, index: number): string {
-  const match = chunk.text.match(/^\s*\[([^\]]+)\]/);
-  return match ? match[1].trim() : `Section ${index + 1}`;
-}
-
 async function runDraftCompositionPlan(
   input: { prompt: string; lengthBars?: number },
   deps: ChatToolDeps,
@@ -527,6 +513,15 @@ async function runGenerateAudioFromPlan(
     return MUSIC_CANCELLED_RESULT;
   }
 
+  const freshStore = deps.getStore();
+  const sectionPlan = buildPlanSectionPatchesFromStore(
+    freshStore,
+    chunks,
+    startBar,
+    msPerBar,
+    input.syncSections,
+  );
+
   const planSummary = chunks
     .map((chunk, index) => chunkSectionName(chunk, index))
     .join(" · ");
@@ -541,30 +536,10 @@ async function runGenerateAudioFromPlan(
         barRange,
         trackId: input.trackId,
         description: "ElevenLabs Music v2 composition",
+        commitOnlyPatches: sectionPlan.patches,
       },
       deps,
     );
-
-    const sectionNames: string[] = [];
-    if (input.syncSections !== false) {
-      let cursorBar = startBar;
-      for (const [index, chunk] of chunks.entries()) {
-        const chunkBars = Math.max(1, Math.round(chunk.durationMs / msPerBar));
-        const name = chunkSectionName(chunk, index);
-        deps.dispatch({
-          type: "ADD_SECTION",
-          section: {
-            id: createSectionId("sec"),
-            name,
-            startBar: cursorBar,
-            endBar: Math.min(cursorBar + chunkBars, project.lengthBars),
-          },
-        });
-        sectionNames.push(name);
-        cursorBar += chunkBars;
-        if (cursorBar >= project.lengthBars) break;
-      }
-    }
 
     return {
       status: "preview-created",
@@ -572,8 +547,9 @@ async function runGenerateAudioFromPlan(
       seconds: Math.round(totalMs / 1000),
       barRange,
       targetTrack: trackName,
-      sectionsAdded: sectionNames,
-      note: `${PREVIEW_NOTE} Timeline sections were added immediately (undoable).`,
+      sectionsAdded: sectionPlan.accepted,
+      sectionsSkipped: sectionPlan.skipped.length > 0 ? sectionPlan.skipped : undefined,
+      note: `${PREVIEW_NOTE} Timeline sections will be added on Apply.`,
     };
   } catch (error) {
     await cleanupStagedAsset(imported.assetPath, generationAtStart);

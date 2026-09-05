@@ -18,6 +18,7 @@ import {
 } from "@/lib/agent/chat-tools";
 import { IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
 import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
+import { commitPreviewWhenAllowed } from "@/lib/project/preview-apply";
 import { useProjectStore } from "@/hooks/useProjectStore";
 
 export interface ComposerChatHelpers {
@@ -158,8 +159,7 @@ export function useComposerChat(): ComposerChatHelpers {
   );
 
   const applyPreview = useCallback(() => {
-    clearPendingPreviewAssets();
-    dispatch({ type: "APPLY_PREVIEW" });
+    commitPreviewWhenAllowed(storeRef.current, dispatch, clearPendingPreviewAssets);
   }, [dispatch]);
 
   const rejectPreview = useCallback(() => {

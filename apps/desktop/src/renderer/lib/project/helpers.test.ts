@@ -71,6 +71,45 @@ describe("applyPatches", () => {
       expect(updated.clips.map((candidate) => candidate.id)).toEqual(["clip-added"]);
     }
   });
+
+  it("addSection patch matches ADD_SECTION validation", () => {
+    const emptySectionsProject = {
+      ...DEMO_PROJECT,
+      sections: [],
+    };
+    const valid = applyPatches(emptySectionsProject, [
+      {
+        type: "addSection",
+        section: {
+          id: "section-valid",
+          name: "  Verse  ",
+          startBar: 0,
+          endBar: 8,
+        },
+      },
+    ]);
+    expect(valid.sections).toEqual([
+      {
+        id: "section-valid",
+        name: "Verse",
+        startBar: 0,
+        endBar: 8,
+      },
+    ]);
+
+    const rejected = applyPatches(valid, [
+      {
+        type: "addSection",
+        section: {
+          id: "section-overlap",
+          name: "Overlap",
+          startBar: 4,
+          endBar: 12,
+        },
+      },
+    ]);
+    expect(rejected.sections).toEqual(valid.sections);
+  });
 });
 
 describe("notesInBeatRange", () => {
