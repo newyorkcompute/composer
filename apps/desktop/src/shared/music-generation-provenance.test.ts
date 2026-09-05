@@ -428,4 +428,54 @@ describe("music-generation-provenance", () => {
       }).success,
     ).toBe(false);
   });
+
+  it("rejects finetuneId without finetuneStrength in metadata schema", () => {
+    const result = musicGenerationSuccessMetadataSchema.safeParse({
+      clientRequestId: REQUEST_ID,
+      generationMode: "prompt",
+      providerPrompt: "Warm pad",
+      finetuneId: "ft_123",
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some((issue) => issue.path.includes("finetuneStrength"))).toBe(
+        true,
+      );
+    }
+  });
+
+  it("rejects finetuneStrength without finetuneId in metadata schema", () => {
+    const result = musicGenerationSuccessMetadataSchema.safeParse({
+      clientRequestId: REQUEST_ID,
+      generationMode: "prompt",
+      providerPrompt: "Warm pad",
+      finetuneStrength: 0.7,
+    });
+    expect(result.success).toBe(false);
+    if (!result.success) {
+      expect(result.error.issues.some((issue) => issue.path.includes("finetuneId"))).toBe(true);
+    }
+  });
+
+  it("round-trips paired finetune fields through buildElevenLabsGenerationMetadata", () => {
+    const metadata = buildElevenLabsGenerationMetadata({
+      userPrompt: "Dark pad",
+      barRange: { startBar: 0, endBar: 4 },
+      musicLengthMs: 8000,
+      generatedAt: "2026-07-18T22:00:00.000Z",
+      success: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Dark pad",
+        finetuneId: "ft_abc",
+        finetuneStrength: 0.55,
+      },
+    });
+
+    expect(metadata.finetuneId).toBe("ft_abc");
+    expect(metadata.finetuneStrength).toBe(0.55);
+    expect(
+      credentialSafeElevenLabsAudioGenerationMetadataSchema.safeParse(metadata).success,
+    ).toBe(true);
+  });
 });

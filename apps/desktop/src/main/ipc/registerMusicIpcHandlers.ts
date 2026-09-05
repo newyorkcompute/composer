@@ -29,6 +29,7 @@ import {
 } from "../../shared/music-generation-schema";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
+import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
 import { createMusicProgressEmitter } from "../music-progress-emitter";
 import { MusicRequestRegistry } from "../music-request-registry";
 import {
@@ -144,10 +145,30 @@ function toMusicIpcResult<T>(
   throw error;
 }
 
+async function buildMusicServiceDeps(
+  settings: ElevenLabsSettingsService,
+  finetuneSelection: MusicFinetuneSelectionService,
+  signal: AbortSignal,
+  onProgress?: (phase: import("@composer/desktop/shared/music-progress-schema").MusicProgressPhase, metrics?: {
+    audioChunkCount?: number;
+    decodedAudioBytes?: number;
+  }) => void,
+) {
+  const apiKey = await settings.resolveApiKey();
+  const selectedFinetune = await finetuneSelection.resolveForGeneration();
+  return {
+    env: { ELEVENLABS_API_KEY: apiKey },
+    signal,
+    selectedFinetune,
+    ...(onProgress ? { onProgress } : {}),
+  };
+}
+
 export function registerMusicIpcHandlers(
   trustedWindow: TrustedWindow,
   service: ProjectService,
   settings: ElevenLabsSettingsService,
+  finetuneSelection: MusicFinetuneSelectionService,
   registry: MusicRequestRegistry = defaultMusicRequestRegistry,
 ): void {
   ipcMain.handle(IPC_CHANNELS.musicGenerate, async (event, input: unknown) => {
@@ -160,12 +181,13 @@ export function registerMusicIpcHandlers(
       channel: IPC_CHANNELS.musicProgress,
     });
     try {
-      const apiKey = await settings.resolveApiKey();
-      const generation = await generateMusicWithDetailedStream(request, {
-        env: { ELEVENLABS_API_KEY: apiKey },
+      const musicDeps = await buildMusicServiceDeps(
+        settings,
+        finetuneSelection,
         signal,
-        onProgress: (phase, metrics) => progress.emit(phase, metrics),
-      });
+        (phase, metrics) => progress.emit(phase, metrics),
+      );
+      const generation = await generateMusicWithDetailedStream(request, musicDeps);
       if (signal.aborted) {
         throw new MusicCancelledError();
       }
@@ -216,10 +238,13 @@ export function registerMusicIpcHandlers(
     const request = musicInpaintRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
     try {
-      const apiKey = await settings.resolveApiKey();
-      const outcome = await inpaintMusic(request, {
-        env: { ELEVENLABS_API_KEY: apiKey },
+      const musicDeps = await buildMusicServiceDeps(
+        settings,
+        finetuneSelection,
         signal,
+      );
+      const outcome = await inpaintMusic(request, {
+        ...musicDeps,
         readAsset: (assetPath, readSignal) =>
           service.readProjectAssetBytes(
             assetPath,
@@ -269,10 +294,13 @@ export function registerMusicIpcHandlers(
       const request = musicReferenceConditioningRequestSchema.parse(input);
       const signal = registry.register(request.requestId);
       try {
-        const apiKey = await settings.resolveApiKey();
-        const outcome = await generateMusicWithReference(request, {
-          env: { ELEVENLABS_API_KEY: apiKey },
+        const musicDeps = await buildMusicServiceDeps(
+          settings,
+          finetuneSelection,
           signal,
+        );
+        const outcome = await generateMusicWithReference(request, {
+          ...musicDeps,
           readAsset: (assetPath, readSignal) =>
             service.readProjectAssetBytes(
               assetPath,

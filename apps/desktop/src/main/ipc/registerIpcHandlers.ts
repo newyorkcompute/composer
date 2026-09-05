@@ -3,6 +3,7 @@ import { registerAgentIpcHandlers } from "./registerAgentIpcHandlers";
 import { registerChatIpcHandlers } from "./registerChatIpcHandlers";
 import { registerCloseIpcHandlers } from "./registerCloseIpcHandlers";
 import { registerImportExportIpcHandlers } from "./registerImportExportIpcHandlers";
+import { registerMusicFinetuneIpcHandlers } from "./registerMusicFinetuneIpcHandlers";
 import { registerMusicIpcHandlers } from "./registerMusicIpcHandlers";
 import { registerProjectIpcHandlers } from "./registerProjectIpcHandlers";
 import { registerSampleLibraryIpcHandlers } from "./registerSampleLibraryIpcHandlers";
@@ -17,6 +18,12 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     trustedWindow,
     deps.projectService,
     deps.settings,
+    deps.finetuneSelection,
+  );
+  registerMusicFinetuneIpcHandlers(
+    trustedWindow,
+    deps.finetuneService,
+    deps.finetuneSelection,
   );
   registerSettingsIpcHandlers(trustedWindow, deps.settings);
   registerProjectIpcHandlers(

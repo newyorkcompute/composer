@@ -240,7 +240,7 @@ describe("generateMusic", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
       },
     );
 
@@ -290,7 +290,7 @@ describe("generateMusic", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
       },
     );
 
@@ -326,7 +326,7 @@ describe("generateMusic", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
       },
     );
 
@@ -353,7 +353,7 @@ describe("generateMusic", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
       },
     );
 
@@ -385,7 +385,7 @@ describe("generateMusic", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
         },
       ),
     ).rejects.toMatchObject({
@@ -412,7 +412,7 @@ describe("generateMusic", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
         },
       ),
     ).rejects.toMatchObject({
@@ -437,7 +437,7 @@ describe("generateMusic", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
         },
       ),
     ).rejects.toMatchObject({
@@ -470,7 +470,7 @@ describe("generateMusic", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         sleep,
         retryDelayDeps: { random: () => 0 },
       },
@@ -512,7 +512,7 @@ describe("generateMusic", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         sleep,
         retryDelayDeps: { random: () => 0 },
       },
@@ -542,7 +542,7 @@ describe("generateMusic", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
         },
       ),
     ).rejects.toMatchObject({
@@ -597,7 +597,7 @@ describe("generateMusic", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
           sleep,
           retryDelayDeps: { random: () => 0 },
         },
@@ -647,7 +647,7 @@ describe("generateMusic", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
         },
       ),
     ).rejects.toMatchObject({
@@ -690,7 +690,7 @@ describe("generateMusic", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
           signal: controller.signal,
           sleep,
           retryDelayDeps: { random: () => 0 },
@@ -723,7 +723,7 @@ describe("generateMusic", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
           now: () => nowMs,
           sleep,
           retryDelayDeps: { random: () => 0 },
@@ -755,7 +755,7 @@ describe("generateMusic", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
           signal: controller.signal,
         },
       ),
@@ -788,7 +788,7 @@ describe("generateMusic", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
         },
       );
       const assertion = expect(promise).rejects.toMatchObject({
@@ -824,7 +824,7 @@ describe("generateMusic", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         signal: controller.signal,
       },
     );
@@ -856,7 +856,7 @@ describe("generateMusic", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
         },
       ),
     ).rejects.toMatchObject({
@@ -886,7 +886,7 @@ describe("generateMusic", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         sleep,
         retryDelayDeps: { random: () => 0 },
       },
@@ -914,7 +914,7 @@ describe("generateMusic", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
           now: () => nowMs,
           retryDelayDeps: { random: () => 0 },
         },
@@ -954,7 +954,7 @@ describe("generateMusic", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
       },
     );
 
@@ -1003,7 +1003,7 @@ describe("generateMusic", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
           signal: controller.signal,
         },
       ),
@@ -1026,7 +1026,7 @@ describe("generateMusic", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         signal: controller.signal,
       },
     );
@@ -1050,7 +1050,7 @@ describe("generateMusic", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         signal: controller.signal,
       },
     );
@@ -1083,7 +1083,7 @@ describe("composeMusicWithDetailedStream", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
       },
       Date.now() + 60_000,
     );
@@ -1125,7 +1125,7 @@ describe("composeMusicWithDetailedStream", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         onProgress,
         now: () => 0,
       },
@@ -1165,7 +1165,7 @@ describe("composeMusicWithDetailedStream", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         onProgress,
       },
       Date.now() + 60_000,
@@ -1319,7 +1319,7 @@ describe("composeMusicWithDetailedStream", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: apiKey },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
         },
         Date.now() + 60_000,
       ),
@@ -1355,7 +1355,7 @@ describe("composeMusicWithDetailedStream", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         onProgress,
       },
       Date.now() + 60_000,
@@ -1410,7 +1410,7 @@ describe("draftCompositionPlan", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
       },
     );
 
@@ -1482,7 +1482,7 @@ describe("draftCompositionPlan", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
         },
       ),
     ).rejects.toMatchObject({
@@ -1506,7 +1506,7 @@ describe("draftCompositionPlan", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
           signal: controller.signal,
         },
       ),
@@ -1540,7 +1540,7 @@ describe("draftCompositionPlan", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
         },
       );
       const assertion = expect(promise).rejects.toMatchObject({
@@ -1575,7 +1575,7 @@ describe("draftCompositionPlan", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         signal: controller.signal,
       },
     );
@@ -1619,7 +1619,7 @@ describe("draftCompositionPlan", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         sleep,
         retryDelayDeps: { random: () => 0 },
       },
@@ -1663,7 +1663,7 @@ describe("draftCompositionPlan", () => {
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         sleep,
         retryDelayDeps: { random: () => 0 },
       },
@@ -1689,7 +1689,7 @@ describe("draftCompositionPlan", () => {
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
         },
       ),
     ).rejects.toMatchObject({
@@ -1771,7 +1771,7 @@ describe("inpaintMusic", () => {
     await inpaintMusic(
       { ...INPAINT_REQUEST, confirmUploadCost: true },
       inpaintDeps({
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         readAsset: async () => MP3_BYTES,
       }),
     );
@@ -1814,7 +1814,7 @@ describe("inpaintMusic", () => {
         confirmUploadCost: true,
       },
       inpaintDeps({
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         readAsset: async () => wavBytes,
       }),
     );
@@ -1948,7 +1948,7 @@ describe("inpaintMusic", () => {
       inpaintMusic(
         { ...INPAINT_REQUEST, confirmUploadCost: true },
         inpaintDeps({
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
           readAsset: async () => MP3_BYTES,
         }),
       ),
@@ -1974,7 +1974,7 @@ describe("inpaintMusic", () => {
       inpaintMusic(
         { ...INPAINT_REQUEST, confirmUploadCost: true },
         inpaintDeps({
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
           readAsset: async () => MP3_BYTES,
           sleep,
           retryDelayDeps: { random: () => 0 },
@@ -2003,7 +2003,7 @@ describe("inpaintMusic", () => {
       inpaintMusic(
         { ...INPAINT_REQUEST, confirmUploadCost: true },
         inpaintDeps({
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
           readAsset: async () => MP3_BYTES,
         }),
       ),
@@ -2029,7 +2029,7 @@ describe("inpaintMusic", () => {
       inpaintMusic(
         { ...INPAINT_REQUEST, confirmUploadCost: true },
         inpaintDeps({
-          fetch: fetchMusic,
+          fetch: fetchMusic as typeof fetch,
           readAsset: async () => MP3_BYTES,
           signal: controller.signal,
         }),
@@ -2327,7 +2327,7 @@ describe("generateMusicWithReference", () => {
     await generateMusicWithReference(
       { ...REFERENCE_REQUEST, confirmUploadCost: true },
       referenceDeps({
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         readAsset: async () => MP3_BYTES,
       }),
     );
@@ -2585,7 +2585,7 @@ describe("separateMusicStems", () => {
       { ...STEM_REQUEST, confirmCost: true },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         readAsset: async () => MP3_BYTES,
       },
     );
@@ -2617,11 +2617,315 @@ describe("separateMusicStems", () => {
       { ...STEM_REQUEST, confirmCost: true },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
+        fetch: fetchMusic as typeof fetch,
         readAsset: async () => MP3_BYTES,
         sleep: async () => {},
       },
     );
     expect(attempts).toBe(2);
+  });
+});
+
+describe("selected finetune injection", () => {
+  it("includes finetune fields in detailed stream requests and metadata", async () => {
+    const audio = new Uint8Array([1, 2, 3, 4]);
+    const fetchMusic = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      expect(body).toMatchObject({
+        prompt: "Warm pad",
+        finetune_id: "ft_123",
+        finetune_strength: 0.7,
+      });
+      return detailedMusicStreamResponse(audio);
+    });
+
+    const result = await composeMusicWithDetailedStream(
+      {
+        prompt: "Warm pad",
+        music_length_ms: 5000,
+        force_instrumental: true,
+      },
+      {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Warm pad",
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic as typeof fetch,
+        selectedFinetune: {
+          finetuneId: "ft_123",
+          strength: 0.7,
+        },
+      },
+      Date.now() + calculateComposeTimeoutMs(5000),
+    );
+
+    expect(result.metadata).toMatchObject({
+      finetuneId: "ft_123",
+      finetuneStrength: 0.7,
+    });
+  });
+
+  it("leaves generation unchanged when no profile is selected", async () => {
+    const audio = new Uint8Array([1, 2, 3, 4]);
+    const fetchMusic = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      expect(body.finetune_id).toBeUndefined();
+      expect(body.finetune_strength).toBeUndefined();
+      return detailedMusicStreamResponse(audio);
+    });
+
+    await composeMusicWithDetailedStream(
+      {
+        prompt: "Warm pad",
+        music_length_ms: 5000,
+        force_instrumental: true,
+      },
+      {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Warm pad",
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic as typeof fetch,
+        selectedFinetune: null,
+      },
+      Date.now() + calculateComposeTimeoutMs(5000),
+    );
+  });
+
+  const SELECTED_FINETUNE = {
+    finetuneId: "ft_123",
+    strength: 0.65,
+  };
+
+  it("includes finetune fields in raw prompt compose requests and metadata", async () => {
+    const fetchMusic = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      expect(body).toMatchObject({
+        prompt: "Warm lo-fi beat",
+        finetune_id: "ft_123",
+        finetune_strength: 0.65,
+      });
+      return musicResponse([Uint8Array.from([9, 8, 7])]);
+    });
+
+    const result = await generateMusicDetailed(
+      {
+        prompt: "Warm lo-fi beat",
+        musicLengthMs: 10_000,
+        projectGeneration: 0,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic as typeof fetch,
+        selectedFinetune: SELECTED_FINETUNE,
+      },
+    );
+
+    expect(result.metadata).toMatchObject({
+      finetuneId: "ft_123",
+      finetuneStrength: 0.65,
+    });
+    expect(fetchMusic).toHaveBeenCalledOnce();
+  });
+
+  it("includes finetune fields in composition-plan compose requests and metadata", async () => {
+    const plan = createGenerationCompositionPlan([
+      {
+        text: "[Intro] Warm pad",
+        durationMs: 5000,
+        positiveStyles: ["ambient"],
+        negativeStyles: ["harsh"],
+      },
+    ]);
+    const fetchMusic = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      expect(body).toMatchObject({
+        finetune_id: "ft_123",
+        finetune_strength: 0.65,
+      });
+      expect(body.composition_plan).toBeDefined();
+      expect(body.prompt).toBeUndefined();
+      return musicResponse([Uint8Array.from([1])]);
+    });
+
+    const result = await generateMusicDetailed(
+      {
+        compositionPlan: plan,
+        projectGeneration: 0,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic as typeof fetch,
+        selectedFinetune: SELECTED_FINETUNE,
+      },
+    );
+
+    expect(result.metadata).toMatchObject({
+      finetuneId: "ft_123",
+      finetuneStrength: 0.65,
+    });
+  });
+
+  it("includes finetune fields in inpaint compose requests", async () => {
+    const MP3_BYTES = Uint8Array.from([0xff, 0xfb, 0x90, 0x00, 0x00, 0x00, 0x00]);
+    const fetchMusic = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/upload")) {
+        return new Response(JSON.stringify({ song_id: "uploaded-song" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      const body = JSON.parse(String(init?.body));
+      expect(body).toMatchObject({
+        finetune_id: "ft_123",
+        finetune_strength: 0.65,
+        store_for_inpainting: true,
+      });
+      return new Response(streamFromChunks([Uint8Array.from([9, 8, 7])]), {
+        status: 200,
+        headers: { "song-id": "new-song" },
+      });
+    });
+
+    await inpaintMusic(
+      {
+        requestId: REQUEST_ID,
+        projectGeneration: 0,
+        assetPath: "assets/clip.mp3",
+        sourceWindowMs: { startMs: 0, endMs: 10_000 },
+        replaceRangeMs: { startMs: 3_000, endMs: 6_000 },
+        replacement: {
+          text: "[Edit] Warmer tone",
+          positiveStyles: ["warm"],
+          negativeStyles: [],
+        },
+        confirmUploadCost: true,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        uploadCache: createMusicUploadCache(),
+        fetch: fetchMusic as typeof fetch,
+        readAsset: async () => MP3_BYTES,
+        selectedFinetune: SELECTED_FINETUNE,
+      },
+    );
+  });
+
+  it("includes finetune fields in reference conditioning compose requests", async () => {
+    const MP3_BYTES = Uint8Array.from([0xff, 0xfb, 0x90, 0x00, 0x00, 0x00, 0x00]);
+    const fetchMusic = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/upload")) {
+        return new Response(JSON.stringify({ song_id: "uploaded-song" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      const body = JSON.parse(String(init?.body));
+      expect(body).toMatchObject({
+        finetune_id: "ft_123",
+        finetune_strength: 0.65,
+      });
+      return new Response(streamFromChunks([Uint8Array.from([9, 8, 7])]), {
+        status: 200,
+        headers: { "song-id": "new-song" },
+      });
+    });
+
+    await generateMusicWithReference(
+      {
+        requestId: REQUEST_ID,
+        projectGeneration: 0,
+        assetPath: "assets/clip.mp3",
+        referenceRangeMs: { startMs: 1_000, endMs: 5_000 },
+        outputDurationMs: 8_000,
+        generation: {
+          text: "[Layer] Driving drums",
+          positiveStyles: ["driving"],
+          negativeStyles: [],
+        },
+        conditionStrength: "high",
+        confirmUploadCost: true,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        uploadCache: createMusicUploadCache(),
+        fetch: fetchMusic as typeof fetch,
+        readAsset: async () => MP3_BYTES,
+        selectedFinetune: SELECTED_FINETUNE,
+      },
+    );
+  });
+
+  it("does not inject finetune fields into plan draft requests", async () => {
+    const fetchMusic = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      new Response(
+        JSON.stringify({
+          chunks: [
+            {
+              text: "Intro with soft pads",
+              duration_ms: 5000,
+              positive_styles: ["ambient"],
+            },
+          ],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    await draftCompositionPlan(
+      {
+        prompt: "Ambient electronic track",
+        musicLengthMs: 5000,
+        projectGeneration: 0,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic as typeof fetch,
+        selectedFinetune: SELECTED_FINETUNE,
+      },
+    );
+
+    const body = JSON.parse(String(fetchMusic.mock.calls[0]?.[1]?.body));
+    expect(body.finetune_id).toBeUndefined();
+    expect(body.finetune_strength).toBeUndefined();
+  });
+
+  it("does not inject finetune fields into stem separation requests", async () => {
+    const { buildStoreOnlyZip, MP3_FRAME_BYTES } = await import(
+      "./music-stem-zip.test-helpers"
+    );
+    const zipBytes = buildStoreOnlyZip([
+      { name: "vocals.mp3", data: MP3_FRAME_BYTES },
+    ]);
+    const MP3_BYTES = Uint8Array.from([0xff, 0xfb, 0x90, 0x00, 0x00, 0x00, 0x00]);
+    const fetchMusic = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect(init?.body).toBeInstanceOf(FormData);
+      return new Response(streamFromChunks([zipBytes]), { status: 200 });
+    });
+    const { separateMusicStems } = await import("./music-service");
+    await separateMusicStems(
+      {
+        requestId: REQUEST_ID,
+        projectGeneration: 0,
+        assetPath: "assets/clip.mp3",
+        confirmCost: true,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic as typeof fetch,
+        readAsset: async () => MP3_BYTES,
+        selectedFinetune: SELECTED_FINETUNE,
+      },
+    );
+    expect(fetchMusic).toHaveBeenCalledOnce();
   });
 });

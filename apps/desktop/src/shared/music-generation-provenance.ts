@@ -320,6 +320,25 @@ function refineMusicLengthMs(
   }
 }
 
+function refineFinetunePairing(
+  metadata: {
+    finetuneId?: string;
+    finetuneStrength?: number;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const hasId = metadata.finetuneId !== undefined;
+  const hasStrength = metadata.finetuneStrength !== undefined;
+  if (hasId !== hasStrength) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: hasId ? ["finetuneStrength"] : ["finetuneId"],
+      message:
+        "finetuneId and finetuneStrength must both be present or both be omitted.",
+    });
+  }
+}
+
 export const elevenLabsAudioGenerationMetadataSchema =
   elevenLabsAudioGenerationMetadataCoreSchema
     .extend({
@@ -330,6 +349,7 @@ export const elevenLabsAudioGenerationMetadataSchema =
     .superRefine((metadata, ctx) => {
       refineGenerationModeInvariants(metadata, ctx);
       refineMusicLengthMs(metadata, ctx);
+      refineFinetunePairing(metadata, ctx);
     });
 
 export type ElevenLabsAudioGenerationMetadata = z.infer<
@@ -362,6 +382,13 @@ export const musicGenerationSuccessMetadataSchema = z
     streamProviderSongId: providerIdSchema.optional(),
     providerSongIdConflict: z.literal(true).optional(),
     sourceProviderSongId: providerIdSchema.optional(),
+    finetuneId: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_FINETUNE_ID_LENGTH)
+      .optional(),
+    finetuneStrength: z.number().finite().min(0).max(1).optional(),
     stemLabel: z.string().trim().min(1).max(64).optional(),
   })
   .strict()
@@ -414,6 +441,7 @@ export const musicGenerationSuccessMetadataSchema = z
         message: "stemLabel is required when generationMode is stemSeparation.",
       });
     }
+    refineFinetunePairing(metadata, ctx);
   });
 
 export type MusicGenerationSuccessMetadata = z.infer<
@@ -589,6 +617,12 @@ export function buildElevenLabsGenerationMetadata(
       : {}),
     ...(input.success.sourceProviderSongId
       ? { sourceProviderSongId: input.success.sourceProviderSongId }
+      : {}),
+    ...(input.success.finetuneId && input.success.finetuneStrength !== undefined
+      ? {
+          finetuneId: input.success.finetuneId,
+          finetuneStrength: input.success.finetuneStrength,
+        }
       : {}),
     ...(input.success.stemLabel ? { stemLabel: input.success.stemLabel } : {}),
   };
@@ -810,6 +844,15 @@ export function buildAudioProvenanceDisplay(
     rows.push({
       label: "Client request ID",
       value: metadata.clientRequestId,
+    });
+  }
+
+  if (metadata.finetuneId) {
+    rows.push({
+      label: "Sound profile",
+      value: metadata.finetuneStrength !== undefined
+        ? `${metadata.finetuneId} · strength ${metadata.finetuneStrength.toFixed(2)}`
+        : metadata.finetuneId,
     });
   }
 

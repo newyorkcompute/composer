@@ -21,6 +21,7 @@ const trustedWindow = vi.fn();
 const importAudioFromBytes = vi.fn();
 const deleteStagedAsset = vi.fn();
 const resolveApiKey = vi.fn();
+const resolveForGeneration = vi.fn();
 const generateMusicWithDetailedStream = vi.fn();
 const draftCompositionPlan = vi.fn();
 const inpaintMusic = vi.fn();
@@ -86,12 +87,14 @@ describe("registerMusicIpcHandlers", () => {
     importAudioFromBytes.mockReset();
     deleteStagedAsset.mockReset();
     resolveApiKey.mockReset();
+    resolveForGeneration.mockReset();
     generateMusicWithDetailedStream.mockReset();
     draftCompositionPlan.mockReset();
     inpaintMusic.mockReset();
     progressEmit.mockReset();
     progressRelease.mockReset();
     resolveApiKey.mockResolvedValue("test-key");
+    resolveForGeneration.mockResolvedValue(null);
     importAudioFromBytes.mockResolvedValue(IMPORTED_AUDIO);
     deleteStagedAsset.mockResolvedValue(undefined);
     generateMusicWithDetailedStream.mockResolvedValue({
@@ -130,6 +133,7 @@ describe("registerMusicIpcHandlers", () => {
       trustedWindow,
       { importAudioFromBytes, deleteStagedAsset } as never,
       { resolveApiKey } as never,
+      { resolveForGeneration } as never,
       registry,
     );
   });
@@ -164,10 +168,15 @@ describe("registerMusicIpcHandlers", () => {
     expect(cancelHandler).toBeTypeOf("function");
 
     let capturedSignal: AbortSignal | undefined;
+    let reachedCompose!: () => void;
+    const composeReached = new Promise<void>((resolve) => {
+      reachedCompose = resolve;
+    });
     generateMusicWithDetailedStream.mockImplementation((_request, deps) =>
       new Promise((resolve, reject) => {
         const signal = deps?.signal;
         capturedSignal = signal;
+        reachedCompose();
         if (!signal) {
           reject(new Error("missing signal"));
           return;
@@ -199,6 +208,7 @@ describe("registerMusicIpcHandlers", () => {
     );
 
     const generatePromise = generateHandler?.({}, GENERATE_INPUT);
+    await composeReached;
 
     await cancelHandler?.({}, REQUEST_ID);
     expect(capturedSignal?.aborted).toBe(true);
@@ -445,6 +455,7 @@ describe("registerMusicIpcHandlers inpaint", () => {
     resolveApiKey.mockReset();
     inpaintMusic.mockReset();
     resolveApiKey.mockResolvedValue("test-key");
+    resolveForGeneration.mockResolvedValue(null);
     importAudioFromBytes.mockResolvedValue({
       ...IMPORTED_AUDIO,
       assetPath: "assets/inpaint.mp3",
@@ -473,6 +484,7 @@ describe("registerMusicIpcHandlers inpaint", () => {
       trustedWindow,
       { importAudioFromBytes, deleteStagedAsset } as never,
       { resolveApiKey } as never,
+      { resolveForGeneration } as never,
       registry,
     );
   });
@@ -580,9 +592,14 @@ describe("registerMusicIpcHandlers inpaint", () => {
     const cancelHandler = handlers.get(IPC_CHANNELS.musicCancel);
 
     let capturedSignal: AbortSignal | undefined;
+    let reachedInpaint!: () => void;
+    const inpaintReached = new Promise<void>((resolve) => {
+      reachedInpaint = resolve;
+    });
     inpaintMusic.mockImplementation((_request, deps) =>
       new Promise((_resolve, reject) => {
         capturedSignal = deps?.signal;
+        reachedInpaint();
         if (!deps?.signal) {
           reject(new Error("missing signal"));
           return;
@@ -600,6 +617,7 @@ describe("registerMusicIpcHandlers inpaint", () => {
     );
 
     const promise = inpaintHandler?.({}, INPAINT_INPUT);
+    await inpaintReached;
     await cancelHandler?.({}, REQUEST_ID);
     expect(capturedSignal?.aborted).toBe(true);
     await expect(promise).rejects.toThrow(/cancelled/i);
@@ -703,6 +721,7 @@ describe("registerMusicIpcHandlers stem separation", () => {
     resolveApiKey.mockReset();
     separateMusicStems.mockReset();
     resolveApiKey.mockResolvedValue("test-key");
+    resolveForGeneration.mockResolvedValue(null);
     deleteStagedAsset.mockResolvedValue(undefined);
     separateMusicStems.mockResolvedValue({
       stems: [
@@ -740,6 +759,7 @@ describe("registerMusicIpcHandlers stem separation", () => {
       trustedWindow,
       { importAudioFromBytes, deleteStagedAsset } as never,
       { resolveApiKey } as never,
+      { resolveForGeneration } as never,
       registry,
     );
   });
@@ -894,6 +914,7 @@ describe("registerMusicIpcHandlers generate with reference", () => {
     resolveApiKey.mockReset();
     generateMusicWithReference.mockReset();
     resolveApiKey.mockResolvedValue("test-key");
+    resolveForGeneration.mockResolvedValue(null);
     importAudioFromBytes.mockResolvedValue({
       ...IMPORTED_AUDIO,
       assetPath: "assets/reference.mp3",
@@ -927,6 +948,7 @@ describe("registerMusicIpcHandlers generate with reference", () => {
       trustedWindow,
       { importAudioFromBytes, deleteStagedAsset } as never,
       { resolveApiKey } as never,
+      { resolveForGeneration } as never,
       registry,
     );
   });
@@ -972,9 +994,14 @@ describe("registerMusicIpcHandlers generate with reference", () => {
     const cancelHandler = handlers.get(IPC_CHANNELS.musicCancel);
 
     let capturedSignal: AbortSignal | undefined;
+    let reachedReference!: () => void;
+    const referenceReached = new Promise<void>((resolve) => {
+      reachedReference = resolve;
+    });
     generateMusicWithReference.mockImplementation((_request, deps) =>
       new Promise((_resolve, reject) => {
         capturedSignal = deps?.signal;
+        reachedReference();
         if (!deps?.signal) {
           reject(new Error("missing signal"));
           return;
@@ -992,6 +1019,7 @@ describe("registerMusicIpcHandlers generate with reference", () => {
     );
 
     const promise = referenceHandler?.({}, REFERENCE_INPUT);
+    await referenceReached;
     await cancelHandler?.({}, REQUEST_ID);
     expect(capturedSignal?.aborted).toBe(true);
     await expect(promise).rejects.toThrow(/cancelled/i);
