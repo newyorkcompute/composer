@@ -1,6 +1,7 @@
 import {
   mkdir,
   mkdtemp,
+  readFile,
   realpath,
   rm,
   symlink,
@@ -203,6 +204,54 @@ describe("SampleLibraryService roots", () => {
           name: "Samples",
         }),
       ]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("preserves unavailable roots during another root mutation", async () => {
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), "composer-sample-roots-"),
+    );
+    const available = path.join(directory, "Available");
+    const unavailable = path.join(directory, "Unmounted");
+    const added = path.join(directory, "Added");
+    const storePath = path.join(directory, "sample-library.json");
+
+    try {
+      await Promise.all([mkdir(available), mkdir(added)]);
+      await writeFile(
+        storePath,
+        JSON.stringify({
+          roots: [
+            {
+              path: available,
+              name: "Available",
+              addedAt: new Date(0).toISOString(),
+            },
+            {
+              path: unavailable,
+              name: "Unmounted",
+              addedAt: new Date(0).toISOString(),
+            },
+          ],
+        }),
+      );
+      vi.mocked(dialog.showOpenDialog).mockResolvedValueOnce({
+        canceled: false,
+        filePaths: [added],
+      });
+
+      const service = new SampleLibraryService(directory);
+      await service.addRoot({} as BrowserWindow);
+      const persisted = JSON.parse(await readFile(storePath, "utf8")) as {
+        roots: Array<{ path: string }>;
+      };
+
+      expect(persisted.roots.map((root) => root.path)).toContain(unavailable);
+      expect(persisted.roots.map((root) => root.path)).toContain(
+        await realpath(added),
+      );
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

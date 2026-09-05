@@ -86,10 +86,16 @@ export class SampleLibraryService {
     }
 
     return this.enqueueStoreMutation(async () => {
-      const data = await this.readStore();
-      const containingRoot = data.roots.find((root) =>
-        isPathInsideRoot(root.path, folderPath),
+      const data = await this.readPersistedStore();
+      const comparableRoots = await Promise.all(
+        data.roots.map(async (root) => ({
+          root,
+          path: await this.canonicalPathOrResolved(root.path),
+        })),
       );
+      const containingRoot = comparableRoots.find(({ path: rootPath }) =>
+        isPathInsideRoot(rootPath, folderPath),
+      )?.root;
       if (containingRoot) {
         return containingRoot;
       }
@@ -99,9 +105,11 @@ export class SampleLibraryService {
         name: path.basename(folderPath),
         addedAt: new Date().toISOString(),
       };
-      data.roots = data.roots.filter(
-        (existing) => !isPathInsideRoot(folderPath, existing.path),
-      );
+      data.roots = comparableRoots
+        .filter(({ path: existingPath }) =>
+          !isPathInsideRoot(folderPath, existingPath),
+        )
+        .map(({ root: existing }) => existing);
       data.roots.push(root);
       await this.writeStore(data);
       this.invalidateCache();
@@ -115,13 +123,19 @@ export class SampleLibraryService {
     }
     const resolved = path.resolve(rootPath);
     return this.enqueueStoreMutation(async () => {
-      const data = await this.readStore();
-      data.roots = data.roots.filter(
-        (root) => path.resolve(root.path) !== resolved,
+      const data = await this.readPersistedStore();
+      const rootsWithComparablePaths = await Promise.all(
+        data.roots.map(async (root) => ({
+          root,
+          path: await this.canonicalPathOrResolved(root.path),
+        })),
       );
+      data.roots = rootsWithComparablePaths
+        .filter(({ path: existingPath }) => existingPath !== resolved)
+        .map(({ root }) => root);
       await this.writeStore(data);
       this.invalidateCache();
-      return data.roots;
+      return (await this.readStore()).roots;
     });
   }
 
@@ -338,7 +352,15 @@ export class SampleLibraryService {
     return result;
   }
 
-  private async readStore(): Promise<PersistedLibrary> {
+  private async canonicalPathOrResolved(filePath: string): Promise<string> {
+    try {
+      return await realpath(path.resolve(filePath));
+    } catch {
+      return path.resolve(filePath);
+    }
+  }
+
+  private async readPersistedStore(): Promise<PersistedLibrary> {
     try {
       const raw = await readFile(this.storePath, "utf8");
       const parsed = JSON.parse(raw) as unknown;
@@ -358,6 +380,15 @@ export class SampleLibraryService {
           typeof root.name === "string" &&
           typeof root.addedAt === "string",
       );
+      return { roots: storedRoots };
+    } catch {
+      return emptyLibrary();
+    }
+  }
+
+  private async readStore(): Promise<PersistedLibrary> {
+    const { roots: storedRoots } = await this.readPersistedStore();
+    try {
       const canonicalRoots: SampleLibraryRoot[] = [];
       for (const root of storedRoots) {
         try {
