@@ -1,6 +1,7 @@
 import { ipcMain } from "electron";
 
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
+import type { ImportedAudioFile } from "../../shared/ipc";
 import {
   musicGenerationRequestSchema,
   musicPlanRequestSchema,
@@ -17,6 +18,23 @@ const defaultMusicRequestRegistry = new MusicRequestRegistry();
 
 function parseMusicCancelRequestId(requestId: unknown): string {
   return musicRequestIdSchema.parse(requestId);
+}
+
+async function discardImportedAudioIfCancelled(
+  service: ProjectService,
+  signal: AbortSignal,
+  imported: ImportedAudioFile,
+  projectGeneration: number,
+): Promise<ImportedAudioFile> {
+  if (!signal.aborted) {
+    return imported;
+  }
+  try {
+    await service.deleteStagedAsset(imported.assetPath, projectGeneration);
+  } catch {
+    // Best-effort cleanup: cancellation stays authoritative even when delete fails.
+  }
+  throw new MusicCancelledError();
 }
 
 export function registerMusicIpcHandlers(
@@ -38,9 +56,15 @@ export function registerMusicIpcHandlers(
       if (signal.aborted) {
         throw new MusicCancelledError();
       }
-      return service.importAudioFromBytes(
+      const imported = await service.importAudioFromBytes(
         `eleven-music-${Date.now()}.mp3`,
         audio,
+        request.projectGeneration,
+      );
+      return discardImportedAudioIfCancelled(
+        service,
+        signal,
+        imported,
         request.projectGeneration,
       );
     } finally {

@@ -15,6 +15,7 @@ vi.mock("electron", () => ({
 
 const trustedWindow = vi.fn();
 const importAudioFromBytes = vi.fn();
+const deleteStagedAsset = vi.fn();
 const resolveApiKey = vi.fn();
 const generateMusic = vi.fn();
 const draftCompositionPlan = vi.fn();
@@ -25,6 +26,17 @@ vi.mock("../music-service", () => ({
 }));
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
+const GENERATE_INPUT = {
+  prompt: "Warm pads",
+  musicLengthMs: 5000,
+  projectGeneration: 2,
+  requestId: REQUEST_ID,
+};
+const IMPORTED_AUDIO = {
+  name: "clip.mp3",
+  assetPath: "assets/generated.mp3",
+  url: "composer-asset://generated.mp3",
+};
 
 describe("registerMusicIpcHandlers", () => {
   let registry: MusicRequestRegistry;
@@ -34,22 +46,20 @@ describe("registerMusicIpcHandlers", () => {
     registry = new MusicRequestRegistry();
     trustedWindow.mockReset();
     importAudioFromBytes.mockReset();
+    deleteStagedAsset.mockReset();
     resolveApiKey.mockReset();
     generateMusic.mockReset();
     draftCompositionPlan.mockReset();
     resolveApiKey.mockResolvedValue("test-key");
-    importAudioFromBytes.mockResolvedValue({
-      name: "clip.mp3",
-      assetPath: "assets/clip.mp3",
-      url: "composer-asset://clip.mp3",
-    });
+    importAudioFromBytes.mockResolvedValue(IMPORTED_AUDIO);
+    deleteStagedAsset.mockResolvedValue(undefined);
     generateMusic.mockResolvedValue(new Uint8Array([1, 2, 3]));
     draftCompositionPlan.mockResolvedValue({ chunks: [] });
 
     const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
     registerMusicIpcHandlers(
       trustedWindow,
-      { importAudioFromBytes } as never,
+      { importAudioFromBytes, deleteStagedAsset } as never,
       { resolveApiKey } as never,
       registry,
     );
@@ -65,12 +75,7 @@ describe("registerMusicIpcHandlers", () => {
       return new Uint8Array([1]);
     });
 
-    await handler?.({}, {
-      prompt: "Warm pads",
-      musicLengthMs: 5000,
-      projectGeneration: 0,
-      requestId: REQUEST_ID,
-    });
+    await handler?.({}, GENERATE_INPUT);
 
     expect(generateMusic).toHaveBeenCalledOnce();
     expect(capturedSignal?.aborted).toBe(false);
@@ -106,12 +111,7 @@ describe("registerMusicIpcHandlers", () => {
       }),
     );
 
-    const generatePromise = generateHandler?.({}, {
-      prompt: "Warm pads",
-      musicLengthMs: 5000,
-      projectGeneration: 0,
-      requestId: REQUEST_ID,
-    });
+    const generatePromise = generateHandler?.({}, GENERATE_INPUT);
 
     await cancelHandler?.({}, REQUEST_ID);
     expect(capturedSignal?.aborted).toBe(true);
@@ -130,15 +130,70 @@ describe("registerMusicIpcHandlers", () => {
       return new Uint8Array([1, 2, 3]);
     });
 
-    await expect(
-      handler?.({}, {
-        prompt: "Warm pads",
-        musicLengthMs: 5000,
-        projectGeneration: 0,
-        requestId: REQUEST_ID,
-      }),
-    ).rejects.toThrow(/cancelled/i);
+    await expect(handler?.({}, GENERATE_INPUT)).rejects.toThrow(/cancelled/i);
     expect(importAudioFromBytes).not.toHaveBeenCalled();
+  });
+
+  it("discards staged audio when cancelled during import", async () => {
+    const generateHandler = handlers.get(IPC_CHANNELS.musicGenerate);
+    const cancelHandler = handlers.get(IPC_CHANNELS.musicCancel);
+    expect(generateHandler).toBeTypeOf("function");
+    expect(cancelHandler).toBeTypeOf("function");
+
+    let resolveImport!: (value: typeof IMPORTED_AUDIO) => void;
+    let importStarted!: () => void;
+    const importStartedPromise = new Promise<void>((resolve) => {
+      importStarted = resolve;
+    });
+    importAudioFromBytes.mockImplementation(() => {
+      importStarted();
+      return new Promise((resolve) => {
+        resolveImport = resolve;
+      });
+    });
+
+    const generatePromise = generateHandler?.({}, GENERATE_INPUT);
+    await importStartedPromise;
+    await cancelHandler?.({}, REQUEST_ID);
+    resolveImport(IMPORTED_AUDIO);
+
+    await expect(generatePromise).rejects.toThrow(/cancelled/i);
+    expect(deleteStagedAsset).toHaveBeenCalledOnce();
+    expect(deleteStagedAsset).toHaveBeenCalledWith(
+      IMPORTED_AUDIO.assetPath,
+      GENERATE_INPUT.projectGeneration,
+    );
+  });
+
+  it("still rejects cancellation when staged asset cleanup fails", async () => {
+    const generateHandler = handlers.get(IPC_CHANNELS.musicGenerate);
+    const cancelHandler = handlers.get(IPC_CHANNELS.musicCancel);
+    expect(generateHandler).toBeTypeOf("function");
+    expect(cancelHandler).toBeTypeOf("function");
+
+    let resolveImport!: (value: typeof IMPORTED_AUDIO) => void;
+    let importStarted!: () => void;
+    const importStartedPromise = new Promise<void>((resolve) => {
+      importStarted = resolve;
+    });
+    importAudioFromBytes.mockImplementation(() => {
+      importStarted();
+      return new Promise((resolve) => {
+        resolveImport = resolve;
+      });
+    });
+    deleteStagedAsset.mockRejectedValue(new Error("disk unavailable"));
+
+    const generatePromise = generateHandler?.({}, GENERATE_INPUT);
+    await importStartedPromise;
+    await cancelHandler?.({}, REQUEST_ID);
+    resolveImport(IMPORTED_AUDIO);
+
+    await expect(generatePromise).rejects.toBeInstanceOf(MusicCancelledError);
+    expect(deleteStagedAsset).toHaveBeenCalledWith(
+      IMPORTED_AUDIO.assetPath,
+      GENERATE_INPUT.projectGeneration,
+    );
   });
 
   it("rejects invalid music cancel request ids", async () => {
