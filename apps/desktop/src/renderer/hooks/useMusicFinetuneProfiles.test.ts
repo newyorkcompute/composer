@@ -539,14 +539,11 @@ describe("useMusicFinetuneProfiles", () => {
     expect(result.current.profiles.map((profile) => profile.id)).toEqual([
       "ft_selected",
     ]);
-    expect(clearSelection).toHaveBeenCalledWith({
-      expectedFinetuneId: "ft_pending",
-    });
+    expect(clearSelection).not.toHaveBeenCalled();
     expect(result.current.selection).toEqual({
       finetuneId: "ft_selected",
       strength: 0.6,
     });
-    expect(clearSelection).not.toHaveBeenCalledWith(undefined);
   });
 
   it("removes a polled pending profile on definitive 404 and clears selected profile", async () => {
@@ -682,5 +679,130 @@ describe("useMusicFinetuneProfiles", () => {
       strength: 0.9,
     });
     expect(result.current.strength).toBe(0.9);
+  });
+});
+
+describe("useMusicFinetuneProfiles poll 404 debounce preservation", () => {
+  const SHORT_POLL_MS = 250;
+
+  beforeEach(async () => {
+    vi.resetModules();
+    vi.doMock("../../shared/music-finetune-constants", async (importOriginal) => {
+      const actual = await importOriginal<
+        typeof import("../../shared/music-finetune-constants")
+      >();
+      return {
+        ...actual,
+        FINETUNE_LIST_POLL_INTERVAL_MS: SHORT_POLL_MS,
+      };
+    });
+    vi.useFakeTimers();
+    Object.assign(window, {
+      composer: {
+        music: {
+          finetunes: {
+            list: vi.fn(async () => ({
+              finetunes: [
+                {
+                  id: "ft_pending",
+                  name: "Pending",
+                  primaryGenre: "ambient",
+                  tags: [],
+                  status: "pending",
+                  visibility: "private",
+                  createdBy: "self",
+                },
+                {
+                  id: "ft_selected",
+                  name: "Selected",
+                  primaryGenre: "rock",
+                  tags: [],
+                  status: "completed",
+                  visibility: "private",
+                  createdBy: "self",
+                },
+              ],
+              hasMore: false,
+            })),
+            get: vi.fn(),
+            create: vi.fn(),
+            update: vi.fn(),
+            delete: vi.fn(),
+            getSelection: vi.fn(async () => ({
+              finetuneId: "ft_selected",
+              strength: 0.6,
+            })),
+            setSelection: vi.fn(
+              async (input: { finetuneId: string; strength: number }) => input,
+            ),
+            clearSelection: vi.fn(async () => null),
+            cancel: vi.fn(),
+          },
+        },
+      },
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.doUnmock("../../shared/music-finetune-constants");
+    vi.resetModules();
+  });
+
+  it("preserves pending debounced strength when unrelated pending profile polls 404", async () => {
+    const { useMusicFinetuneProfiles } = await import("./useMusicFinetuneProfiles");
+    const get = window.composer.music.finetunes.get as ReturnType<typeof vi.fn>;
+    const setSelection = window.composer.music.finetunes.setSelection as ReturnType<
+      typeof vi.fn
+    >;
+    const clearSelection = window.composer.music.finetunes.clearSelection as ReturnType<
+      typeof vi.fn
+    >;
+    get.mockResolvedValue(
+      createMusicFinetuneProviderFailureEnvelope("Not found.", { httpStatus: 404 }),
+    );
+
+    const { result } = renderHook(() => useMusicFinetuneProfiles(true));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    act(() => {
+      result.current.persistStrength(0.55);
+    });
+    expect(result.current.strength).toBe(0.55);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(SHORT_POLL_MS);
+    });
+
+    expect(get).toHaveBeenCalledWith("ft_pending");
+    expect(result.current.profiles.map((profile) => profile.id)).toEqual([
+      "ft_selected",
+    ]);
+    expect(clearSelection).not.toHaveBeenCalled();
+    expect(setSelection).not.toHaveBeenCalled();
+    expect(result.current.selection).toEqual({
+      finetuneId: "ft_selected",
+      strength: 0.6,
+    });
+    expect(result.current.strength).toBe(0.55);
+    expect(result.current.strengthSaveState).toBe("idle");
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(
+        FINETUNE_SELECTION_STRENGTH_DEBOUNCE_MS - SHORT_POLL_MS,
+      );
+    });
+
+    expect(setSelection).toHaveBeenCalledWith({
+      finetuneId: "ft_selected",
+      strength: 0.55,
+    });
+    expect(result.current.selection).toEqual({
+      finetuneId: "ft_selected",
+      strength: 0.55,
+    });
+    expect(result.current.strength).toBe(0.55);
   });
 });

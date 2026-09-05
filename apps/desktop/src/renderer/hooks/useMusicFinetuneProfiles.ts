@@ -319,6 +319,9 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
                 setProfiles((current) =>
                   current.filter((entry) => entry.id !== profileId),
                 );
+                if (selectionRef.current?.finetuneId !== profileId) {
+                  return;
+                }
                 void clearSelectionForDeletedProfile(profileId);
               },
             },
