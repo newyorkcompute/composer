@@ -448,6 +448,28 @@ describe("registerMusicIpcHandlers inpaint", () => {
     expect(importAudioFromBytes).not.toHaveBeenCalled();
   });
 
+  it("returns structured local asset read failures without importing audio", async () => {
+    const handler = handlers.get(IPC_CHANNELS.musicInpaint);
+    const { MusicGenerationError } = await import(
+      "@composer/desktop/shared/music-generation-failure"
+    );
+    inpaintMusic.mockRejectedValue(
+      new MusicGenerationError("Audio asset file is empty."),
+    );
+
+    const result = await handler?.({}, {
+      ...INPAINT_INPUT,
+      providerSongId: undefined,
+      confirmUploadCost: true,
+    });
+
+    expect(result).toEqual({
+      kind: "music-provider-failure",
+      message: "Audio asset file is empty.",
+    });
+    expect(importAudioFromBytes).not.toHaveBeenCalled();
+  });
+
   it("aborts inpaint when the matching request id is cancelled", async () => {
     const inpaintHandler = handlers.get(IPC_CHANNELS.musicInpaint);
     const cancelHandler = handlers.get(IPC_CHANNELS.musicCancel);

@@ -51,6 +51,7 @@ import {
   normalizeUploadAssetPath,
   type MusicUploadCache,
 } from "./music-upload-cache";
+import { normalizeMusicLocalError } from "./music-local-errors";
 import {
   extractMusicGenerationResponseMetadata,
   type MusicGenerationSuccessMetadata,
@@ -193,6 +194,10 @@ function rethrowMusicServiceError(
     error instanceof MusicGenerationError
   ) {
     throw error;
+  }
+  const localError = normalizeMusicLocalError(error);
+  if (localError) {
+    throw localError;
   }
   throwMusicFetchError(error, signal, apiKey);
 }

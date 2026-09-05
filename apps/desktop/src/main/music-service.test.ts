@@ -17,6 +17,9 @@ import {
   normalizeMusicProviderError,
 } from "./music-service";
 import { createMusicUploadCache } from "./music-upload-cache";
+import { AssetPathError } from "./project-asset-write";
+import { StaleImportError } from "./project-service";
+import { STALE_PROJECT_GENERATION_MESSAGE } from "./music-local-errors";
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -1788,6 +1791,86 @@ describe("inpaintMusic", () => {
       String(url).includes("/upload"),
     );
     expect(uploadCalls).toHaveLength(2);
+  });
+
+  it("preserves empty asset read errors as structured local failures", async () => {
+    await expect(
+      inpaintMusic(
+        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        inpaintDeps({
+          readAsset: async () => {
+            throw new AssetPathError("Audio asset file is empty.");
+          },
+        }),
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "Audio asset file is empty.",
+    });
+  });
+
+  it("preserves oversize asset read errors without exposing paths", async () => {
+    await expect(
+      inpaintMusic(
+        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        inpaintDeps({
+          readAsset: async () => {
+            throw new AssetPathError("Audio asset exceeds the 50 MB limit.");
+          },
+        }),
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "Audio asset exceeds the 50 MB limit.",
+    });
+  });
+
+  it("preserves symlink and traversal asset read errors", async () => {
+    await expect(
+      inpaintMusic(
+        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        inpaintDeps({
+          readAsset: async () => {
+            throw new AssetPathError("Refusing to use a symlinked asset path.");
+          },
+        }),
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "Refusing to use a symlinked asset path.",
+    });
+  });
+
+  it("maps stale project generation read failures to a safe message", async () => {
+    await expect(
+      inpaintMusic(
+        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        inpaintDeps({
+          readAsset: async () => {
+            throw new StaleImportError();
+          },
+        }),
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: STALE_PROJECT_GENERATION_MESSAGE,
+    });
+  });
+
+  it("redacts unknown readAsset failures to a generic provider message", async () => {
+    await expect(
+      inpaintMusic(
+        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        inpaintDeps({
+          readAsset: async () => {
+            throw new Error("ENOENT: /Users/me/secret/assets/clip.mp3");
+          },
+        }),
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs music generation failed.",
+    });
   });
 });
 
