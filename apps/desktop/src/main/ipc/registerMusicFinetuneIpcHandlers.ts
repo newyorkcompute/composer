@@ -7,6 +7,7 @@ import {
   createMusicFinetuneCreateConfirmationRequiredEnvelope,
   isFinetuneProfileNotFoundFailure,
   isMusicFinetuneProviderFailureEnvelope,
+  musicFinetuneClearSelectionRequestSchema,
   musicFinetuneCreateRequestSchema,
   musicFinetuneListFilterSchema,
   musicFinetuneUpdateRequestSchema,
@@ -198,10 +199,18 @@ export function registerMusicFinetuneIpcHandlers(
     },
   );
 
-  ipcMain.handle(IPC_CHANNELS.musicFinetuneClearSelection, async (event) => {
-    trustedWindow(event);
-    await selectionService.clearSelection();
-  });
+  ipcMain.handle(
+    IPC_CHANNELS.musicFinetuneClearSelection,
+    async (event, input: unknown) => {
+      trustedWindow(event);
+      if (input === undefined || input === null) {
+        await selectionService.clearSelection();
+        return null;
+      }
+      const request = musicFinetuneClearSelectionRequestSchema.parse(input);
+      return selectionService.clearSelectionIfMatches(request.expectedFinetuneId);
+    },
+  );
 
   ipcMain.handle(
     IPC_CHANNELS.musicFinetuneCancel,

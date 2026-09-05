@@ -248,29 +248,27 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
 
   const clearSelectionForDeletedProfile = useCallback(
     async (finetuneId: string) => {
-      if (selectionRef.current?.finetuneId !== finetuneId) {
-        return;
-      }
       const mutationVersion = beginSelectionMutation();
       clearStrengthDebounceTimer();
       try {
-        await window.composer.music.finetunes.clearSelection();
+        const authoritativeSelection =
+          await window.composer.music.finetunes.clearSelection({
+            expectedFinetuneId: finetuneId,
+          });
         if (!mountedRef.current) return;
         if (!isCurrentSelectionMutation(mutationVersion)) {
           return;
         }
-        if (selectionRef.current?.finetuneId !== finetuneId) {
-          return;
+        setSelection(authoritativeSelection);
+        if (authoritativeSelection) {
+          setStrength(authoritativeSelection.strength);
+        } else {
+          setStrength(1);
         }
-        setSelection(null);
-        setStrength(1);
         setStrengthSaveState("idle");
       } catch (clearError) {
         if (!mountedRef.current) return;
         if (!isCurrentSelectionMutation(mutationVersion)) {
-          return;
-        }
-        if (selectionRef.current?.finetuneId !== finetuneId) {
           return;
         }
         setError(

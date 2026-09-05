@@ -231,4 +231,62 @@ describe("MusicFinetuneSelectionService", () => {
       strength: 0.3,
     });
   });
+
+  it("clears selection only when compare-and-clear matches the expected id", async () => {
+    store.get.mockResolvedValue({ finetuneId: "ft_a", strength: 0.8 });
+    store.clear.mockResolvedValue(undefined);
+    const service = new MusicFinetuneSelectionService(
+      store as never,
+      finetuneService as never,
+    );
+
+    await expect(service.clearSelectionIfMatches("ft_a")).resolves.toBeNull();
+    expect(store.clear).toHaveBeenCalledOnce();
+  });
+
+  it("returns the current selection without clearing on compare-and-clear mismatch", async () => {
+    store.get.mockResolvedValue({ finetuneId: "ft_b", strength: 0.9 });
+    const service = new MusicFinetuneSelectionService(
+      store as never,
+      finetuneService as never,
+    );
+
+    await expect(service.clearSelectionIfMatches("ft_a")).resolves.toEqual({
+      finetuneId: "ft_b",
+      strength: 0.9,
+    });
+    expect(store.clear).not.toHaveBeenCalled();
+  });
+
+  it("preserves newer selection when stale missing-id compare-and-clear runs later", async () => {
+    finetuneService.getFinetune.mockImplementation(async (id: string) => ({
+      ...completedProfile,
+      id,
+    }));
+    store.set.mockResolvedValue(undefined);
+    store.get.mockResolvedValue({ finetuneId: "ft_b", strength: 0.9 });
+    const service = new MusicFinetuneSelectionService(
+      store as never,
+      finetuneService as never,
+    );
+
+    await service.setSelection({ finetuneId: "ft_b", strength: 0.9 });
+    await expect(service.clearSelectionIfMatches("ft_a")).resolves.toEqual({
+      finetuneId: "ft_b",
+      strength: 0.9,
+    });
+    expect(store.clear).not.toHaveBeenCalled();
+  });
+
+  it("clears unconditionally for manual clearSelection", async () => {
+    store.get.mockResolvedValue({ finetuneId: "ft_a", strength: 0.8 });
+    store.clear.mockResolvedValue(undefined);
+    const service = new MusicFinetuneSelectionService(
+      store as never,
+      finetuneService as never,
+    );
+
+    await service.clearSelection();
+    expect(store.clear).toHaveBeenCalledOnce();
+  });
 });

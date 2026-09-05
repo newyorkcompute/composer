@@ -8,6 +8,7 @@ import {
 } from "./shared/ipc";
 import type { AgentChunkEnvelope } from "./shared/agent-chat";
 import type { MusicProgressEvent } from "./shared/music-progress-schema";
+import type { MusicFinetuneClearSelectionRequest } from "./shared/music-finetune-schema";
 
 const api: ComposerDesktopApi = {
   version: "0.1.0",
@@ -62,8 +63,8 @@ const api: ComposerDesktopApi = {
         ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneGetSelection),
       setSelection: (request) =>
         ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneSetSelection, request),
-      clearSelection: () =>
-        ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneClearSelection),
+      clearSelection: (request?: MusicFinetuneClearSelectionRequest) =>
+        ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneClearSelection, request),
       cancel: (requestId) =>
         ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneCancel, requestId),
     },

@@ -35,6 +35,7 @@ import type {
 } from "@composer/desktop/shared/music-stem-separation-schema";
 import type {
   MusicFinetune,
+  MusicFinetuneClearSelectionRequest,
   MusicFinetuneCreateCancelledEnvelope,
   MusicFinetuneCreateConfirmationRequiredEnvelope,
   MusicFinetuneCreateRequest,
@@ -234,7 +235,9 @@ export interface ComposerDesktopApi {
       ): Promise<
         MusicFinetuneSelection | MusicFinetuneProviderFailureEnvelope
       >;
-      clearSelection(): Promise<void>;
+      clearSelection(
+        request?: MusicFinetuneClearSelectionRequest,
+      ): Promise<MusicFinetuneSelection | null>;
       cancel(requestId: string): Promise<void>;
     };
   };

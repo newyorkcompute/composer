@@ -215,6 +215,16 @@ export type MusicFinetuneSetSelectionRequest = z.infer<
   typeof musicFinetuneSetSelectionRequestSchema
 >;
 
+export const musicFinetuneClearSelectionRequestSchema = z
+  .object({
+    expectedFinetuneId: finetuneIdSchema,
+  })
+  .strict();
+
+export type MusicFinetuneClearSelectionRequest = z.infer<
+  typeof musicFinetuneClearSelectionRequestSchema
+>;
+
 export const MUSIC_FINETUNE_CREATE_CONFIRMATION_REQUIRED_KIND =
   "music-finetune-create-confirmation-required" as const;
 

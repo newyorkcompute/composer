@@ -40,7 +40,7 @@ describe("useMusicFinetuneProfiles", () => {
               strength: 0.8,
             })),
             setSelection: vi.fn(async (input: { finetuneId: string; strength: number }) => input),
-            clearSelection: vi.fn(),
+            clearSelection: vi.fn(async () => null),
             cancel: vi.fn(),
           },
         },
@@ -521,6 +521,10 @@ describe("useMusicFinetuneProfiles", () => {
     get.mockResolvedValue(
       createMusicFinetuneProviderFailureEnvelope("Not found.", { httpStatus: 404 }),
     );
+    clearSelection.mockResolvedValue({
+      finetuneId: "ft_selected",
+      strength: 0.6,
+    });
 
     const { result } = renderHook(() => useMusicFinetuneProfiles(true));
     await act(async () => {
@@ -535,11 +539,14 @@ describe("useMusicFinetuneProfiles", () => {
     expect(result.current.profiles.map((profile) => profile.id)).toEqual([
       "ft_selected",
     ]);
+    expect(clearSelection).toHaveBeenCalledWith({
+      expectedFinetuneId: "ft_pending",
+    });
     expect(result.current.selection).toEqual({
       finetuneId: "ft_selected",
       strength: 0.6,
     });
-    expect(clearSelection).not.toHaveBeenCalled();
+    expect(clearSelection).not.toHaveBeenCalledWith(undefined);
   });
 
   it("removes a polled pending profile on definitive 404 and clears selected profile", async () => {
@@ -561,7 +568,9 @@ describe("useMusicFinetuneProfiles", () => {
     });
 
     expect(result.current.profiles).toEqual([]);
-    expect(clearSelection).toHaveBeenCalledTimes(1);
+    expect(clearSelection).toHaveBeenCalledWith({
+      expectedFinetuneId: "ft_pending",
+    });
     expect(result.current.selection).toBeNull();
     expect(result.current.strength).toBe(1);
     expect(result.current.strengthSaveState).toBe("idle");
@@ -588,5 +597,90 @@ describe("useMusicFinetuneProfiles", () => {
     expect(result.current.profiles).toHaveLength(1);
     expect(result.current.selection?.finetuneId).toBe("ft_pending");
     expect(clearSelection).not.toHaveBeenCalled();
+  });
+
+  it("preserves newer selection when deferred poll 404 compare-and-clear resolves after selectProfile", async () => {
+    const get = window.composer.music.finetunes.get as ReturnType<typeof vi.fn>;
+    const clearSelection = window.composer.music.finetunes.clearSelection as ReturnType<
+      typeof vi.fn
+    >;
+    const setSelection = window.composer.music.finetunes.setSelection as ReturnType<
+      typeof vi.fn
+    >;
+    const list = window.composer.music.finetunes.list as ReturnType<typeof vi.fn>;
+    list.mockResolvedValue({
+      finetunes: [
+        {
+          id: "ft_pending",
+          name: "Pending",
+          primaryGenre: "ambient",
+          tags: [],
+          status: "pending",
+          visibility: "private",
+          createdBy: "self",
+        },
+        {
+          id: "ft_b",
+          name: "Profile B",
+          primaryGenre: "rock",
+          tags: [],
+          status: "completed",
+          visibility: "private",
+          createdBy: "self",
+        },
+      ],
+      hasMore: false,
+    });
+    get.mockResolvedValue(
+      createMusicFinetuneProviderFailureEnvelope("Not found.", { httpStatus: 404 }),
+    );
+    setSelection.mockImplementation(
+      async (input: { finetuneId: string; strength: number }) => input,
+    );
+
+    let resolveCompareAndClear: (
+      value: { finetuneId: string; strength: number } | null,
+    ) => void = () => {};
+    const compareAndClearGate = new Promise<{
+      finetuneId: string;
+      strength: number;
+    } | null>((resolve) => {
+      resolveCompareAndClear = resolve;
+    });
+    clearSelection.mockImplementation(
+      async (request?: { expectedFinetuneId?: string }) => {
+        if (request?.expectedFinetuneId === "ft_pending") {
+          return compareAndClearGate;
+        }
+        return null;
+      },
+    );
+
+    const { result } = renderHook(() => useMusicFinetuneProfiles(true));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FINETUNE_LIST_POLL_INTERVAL_MS);
+    });
+
+    await act(async () => {
+      await result.current.selectProfile("ft_b", 0.9);
+    });
+
+    resolveCompareAndClear({ finetuneId: "ft_b", strength: 0.9 });
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(clearSelection).toHaveBeenCalledWith({
+      expectedFinetuneId: "ft_pending",
+    });
+    expect(result.current.selection).toEqual({
+      finetuneId: "ft_b",
+      strength: 0.9,
+    });
+    expect(result.current.strength).toBe(0.9);
   });
 });

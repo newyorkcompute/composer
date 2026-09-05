@@ -65,6 +65,20 @@ export class MusicFinetuneSelectionService {
     });
   }
 
+  async clearSelectionIfMatches(
+    expectedFinetuneId: string,
+  ): Promise<MusicFinetuneSelection | null> {
+    return this.enqueueMutation(async () => {
+      const current = await this.store.get();
+      if (current?.finetuneId !== expectedFinetuneId) {
+        return current;
+      }
+      this.verificationCache.delete(expectedFinetuneId);
+      await this.store.clear();
+      return null;
+    });
+  }
+
   invalidateVerification(finetuneId?: string): void {
     if (finetuneId) {
       this.verificationCache.delete(finetuneId);
@@ -160,13 +174,7 @@ export class MusicFinetuneSelectionService {
   }
 
   async clearSelectionIfDeleted(finetuneId: string): Promise<void> {
-    return this.enqueueMutation(async () => {
-      const selection = await this.store.get();
-      if (selection?.finetuneId === finetuneId) {
-        this.verificationCache.delete(finetuneId);
-        await this.store.clear();
-      }
-    });
+    await this.clearSelectionIfMatches(finetuneId);
   }
 
   async reconcileSelectionAfterSuccessfulList(): Promise<boolean> {

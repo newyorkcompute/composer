@@ -37,6 +37,7 @@ describe("registerMusicFinetuneIpcHandlers", () => {
     getSelection: vi.fn(),
     setSelection: vi.fn(),
     clearSelection: vi.fn(),
+    clearSelectionIfMatches: vi.fn(),
     clearSelectionIfDeleted: vi.fn(),
     assertOwnedProfile: vi.fn(),
     invalidateVerification: vi.fn(),
@@ -189,5 +190,30 @@ describe("registerMusicFinetuneIpcHandlers", () => {
     expect(selectionService.clearSelectionIfDeleted).toHaveBeenCalledWith(
       "ft_owned",
     );
+  });
+
+  it("uses compare-and-clear when clear-selection includes expectedFinetuneId", async () => {
+    selectionService.clearSelectionIfMatches.mockResolvedValue(null);
+    const clearHandler = ipcMainHandle.mock.calls.find(
+      ([channel]) => channel === "music:finetune:clear-selection",
+    )?.[1] as (event: unknown, input: unknown) => Promise<unknown>;
+
+    await expect(
+      clearHandler({}, { expectedFinetuneId: "ft_missing" }),
+    ).resolves.toBeNull();
+    expect(selectionService.clearSelectionIfMatches).toHaveBeenCalledWith(
+      "ft_missing",
+    );
+    expect(selectionService.clearSelection).not.toHaveBeenCalled();
+  });
+
+  it("clears selection unconditionally when clear-selection has no request", async () => {
+    const clearHandler = ipcMainHandle.mock.calls.find(
+      ([channel]) => channel === "music:finetune:clear-selection",
+    )?.[1] as (event: unknown, input: unknown) => Promise<unknown>;
+
+    await expect(clearHandler({}, undefined)).resolves.toBeNull();
+    expect(selectionService.clearSelection).toHaveBeenCalledOnce();
+    expect(selectionService.clearSelectionIfMatches).not.toHaveBeenCalled();
   });
 });
