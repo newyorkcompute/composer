@@ -5,6 +5,7 @@ import {
   normalizeTrackName,
   selectionAfterTrackRemoval,
 } from "./helpers";
+import { preflightCommitOnlySectionPatches } from "./preview-apply";
 import {
   addSectionToProject,
   barRangesEqual,
@@ -21,6 +22,7 @@ import type {
   HistoryEntry,
   PreviewTake,
   Project,
+  ProjectPatch,
   ProjectStore,
   StoreAction,
 } from "./types";
@@ -140,7 +142,10 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     case "APPLY_PREVIEW": {
       const take = getActiveTake(state);
       if (!take) return state;
-      const next = applyPatches(state.committed, take.patches);
+      if (!preflightCommitOnlySectionPatches(state.committed, take.commitOnlyPatches)) {
+        return state;
+      }
+      const next = applyPatches(state.committed, patchesForPreviewApply(take));
       return {
         committed: next,
         contentRevision: state.contentRevision + 1,
@@ -366,6 +371,11 @@ export function getActiveTake(state: ProjectStore): PreviewTake | null {
   return (
     state.preview.takes.find((t) => t.id === state.preview!.activeTakeId) ?? null
   );
+}
+
+/** Visible preview patches plus commit-only patches applied together on Apply. */
+export function patchesForPreviewApply(take: PreviewTake): readonly ProjectPatch[] {
+  return [...take.patches, ...(take.commitOnlyPatches ?? [])];
 }
 
 function withCommitted(

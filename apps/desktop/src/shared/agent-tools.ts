@@ -193,7 +193,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudioFromPlan: {
     description:
-      "Generate audio from an ElevenLabs composition plan (from draftCompositionPlan, optionally edited) and place it on an audio track as a non-destructive preview. Also mirrors the plan's sections onto the timeline. Supports up to 10 minutes.",
+      "Generate audio from an ElevenLabs composition plan (from draftCompositionPlan, optionally edited) and place it on an audio track as a non-destructive preview. When syncSections is enabled (default), matching timeline sections are added on Apply. Supports up to 10 minutes.",
     inputSchema: z.object({
       compositionPlan: z.object({
         chunks: z
@@ -229,7 +229,7 @@ export const AGENT_TOOL_DEFINITIONS = {
         .boolean()
         .optional()
         .describe(
-          "When true (default), replace/add timeline sections matching the plan chunks.",
+          "When true (default), add timeline sections matching the plan chunks on Apply.",
         ),
     }),
   },
