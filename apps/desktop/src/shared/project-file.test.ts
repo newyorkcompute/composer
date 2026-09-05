@@ -726,6 +726,29 @@ describe("project file document schema", () => {
     }
   });
 
+  it("round-trips v8 stemSeparation provenance with sub-3s musicLengthMs", () => {
+    const stemMetadata: ElevenLabsAudioGenerationMetadata = {
+      ...VALID_ELEVENLABS_GENERATION_METADATA,
+      generationMode: "stemSeparation",
+      clientRequestId: "00000000-0000-4000-8000-000000000004",
+      stemLabel: "vocals",
+      musicLengthMs: 1_500,
+      outputFormat: "mp3_44100_128",
+      sourceClipId: "clip-source",
+    };
+    const project = demoWithElevenLabsAudioClip(stemMetadata);
+    const parsed = safeParseProjectFile(createProjectFileDocument(project));
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
+      expect(audioTrack?.kind).toBe("audio");
+      if (audioTrack?.kind === "audio") {
+        expect(audioTrack.clips[0].generationMetadata).toEqual(stemMetadata);
+      }
+    }
+  });
+
   it("rejects malformed ElevenLabs generation metadata", () => {
     const invalidMetadataDocuments = [
       {
@@ -781,7 +804,7 @@ describe("project file document schema", () => {
         formatVersion: PROJECT_FILE_FORMAT_VERSION,
         project: demoWithElevenLabsAudioClip({
           ...VALID_ELEVENLABS_GENERATION_METADATA,
-          outputFormat: "mp3_44100_128" as "mp3_48000_192",
+          outputFormat: "mp3_22050_64" as "mp3_48000_192",
         }),
       },
       {

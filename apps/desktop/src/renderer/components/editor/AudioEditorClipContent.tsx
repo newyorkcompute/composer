@@ -15,6 +15,8 @@ interface AudioEditorClipContentProps {
   tempoBpm: number;
   canRegenerateSelection: boolean;
   onRegenerateSelection?: () => void;
+  canSeparateStems: boolean;
+  onSeparateStems?: () => void;
 }
 
 function formatBeats(beats: number): string {
@@ -33,6 +35,8 @@ export function AudioEditorClipContent({
   tempoBpm,
   canRegenerateSelection,
   onRegenerateSelection,
+  canSeparateStems,
+  onSeparateStems,
 }: AudioEditorClipContentProps) {
   const gain = clip.gain ?? DEFAULT_AUDIO_GAIN;
   const fadeIn = clip.fadeInBeats ?? 0;
@@ -77,18 +81,38 @@ export function AudioEditorClipContent({
             <dd>{formatBeats(clip.durationBeats)} beats</dd>
           </div>
         </dl>
-        {canRegenerateSelection && onRegenerateSelection && (
+        {(canRegenerateSelection && onRegenerateSelection) ||
+        (canSeparateStems && onSeparateStems) ? (
           <div className="editor-audio-editor-actions">
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              aria-label="Regenerate selection in Composer"
-              onClick={onRegenerateSelection}
-            >
-              Regenerate selection
-            </Button>
+            {canRegenerateSelection && onRegenerateSelection && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                aria-label="Regenerate selection in Composer"
+                onClick={onRegenerateSelection}
+              >
+                Regenerate selection
+              </Button>
+            )}
+            {canSeparateStems && onSeparateStems && (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                aria-label="Separate stems in Composer"
+                onClick={onSeparateStems}
+              >
+                Separate stems
+              </Button>
+            )}
           </div>
+        ) : null}
+        {canSeparateStems && (
+          <p className="editor-audio-editor-hint">
+            Separating stems opens Composer without spending credits. Apply mutes
+            this track and adds stem tracks; one Undo restores the original.
+          </p>
         )}
         <p className="editor-audio-editor-hint">
           Trim and fades can be edited on the clip in the arrangement.

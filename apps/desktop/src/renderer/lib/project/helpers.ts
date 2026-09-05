@@ -167,6 +167,13 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
       const next = addSectionToProject(project, patch.section);
       return next ?? project;
     }
+    case "setTrackMute":
+      return {
+        ...project,
+        tracks: project.tracks.map((track) =>
+          track.id === patch.trackId ? { ...track, mute: patch.mute } : track,
+        ),
+      };
     default: {
       const _exhaustive: never = patch;
       return _exhaustive;

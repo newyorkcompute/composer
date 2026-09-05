@@ -24,6 +24,11 @@ import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/mu
 import type { MusicInpaintConfirmationRequiredEnvelope } from "@composer/desktop/shared/music-inpaint-schema";
 import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
 import type {
+  MusicStemSeparationConfirmationRequiredEnvelope,
+  MusicStemSeparationRequest,
+  MusicStemSeparationSuccess,
+} from "@composer/desktop/shared/music-stem-separation-schema";
+import type {
   SampleLibraryRoot,
   SampleLibraryScanResult,
 } from "./sample-library";
@@ -33,6 +38,7 @@ export const IPC_CHANNELS = {
   plannerPlan: "planner:plan",
   musicGenerate: "music:generate",
   musicInpaint: "music:inpaint",
+  musicSeparateStems: "music:separate-stems",
   musicPlan: "music:plan",
   musicCancel: "music:cancel",
   settingsGetElevenLabs: "settings:elevenlabs:get",
@@ -146,6 +152,13 @@ export interface ComposerDesktopApi {
       | ImportedAudioFile
       | MusicProviderFailureEnvelope
       | MusicInpaintConfirmationRequiredEnvelope
+    >;
+    separateStems(
+      request: MusicStemSeparationRequest,
+    ): Promise<
+      | MusicStemSeparationSuccess
+      | MusicProviderFailureEnvelope
+      | MusicStemSeparationConfirmationRequiredEnvelope
     >;
     /** Drafts an ElevenLabs composition plan (free; no credits). */
     plan(

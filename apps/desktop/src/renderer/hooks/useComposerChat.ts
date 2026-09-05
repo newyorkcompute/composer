@@ -9,6 +9,7 @@ import {
 
 import type { AgentContextRef } from "../../shared/agent-chat";
 import type { StoredChat } from "../../shared/chat-file";
+import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { buildCompactProjectContext } from "@/lib/agent/context";
 import {
   clearPendingPreviewAssets,
@@ -33,12 +34,25 @@ export interface ComposerChatHelpers {
   rejectPreview(): void;
 }
 
+export interface UseComposerChatOptions {
+  getAudioStemSeparationTarget?: () => AudioStemSeparationTarget | null;
+}
+
 /**
  * Wires `useChat` to the main-process agent over IPC and executes every
  * tool call against the project store (client-side tool pattern).
  */
-export function useComposerChat(): ComposerChatHelpers {
+export function useComposerChat(
+  options: UseComposerChatOptions = {},
+): ComposerChatHelpers {
   const { store, dispatch, projectGeneration } = useProjectStore();
+  const getAudioStemSeparationTargetRef = useRef(
+    options.getAudioStemSeparationTarget,
+  );
+  useLayoutEffect(() => {
+    getAudioStemSeparationTargetRef.current =
+      options.getAudioStemSeparationTarget;
+  });
   const storeRef = useRef(store);
   useLayoutEffect(() => {
     storeRef.current = store;
@@ -68,6 +82,8 @@ export function useComposerChat(): ComposerChatHelpers {
         getStore: () => storeRef.current,
         dispatch,
         getProjectGeneration: () => generationRef.current,
+        getAudioStemSeparationTarget: () =>
+          getAudioStemSeparationTargetRef.current?.() ?? null,
       };
       const addToolResult = addToolResultRef.current;
       if (!addToolResult) return;

@@ -26,6 +26,7 @@ function Harness() {
     audioTarget: null,
     onAudioTargetClear: vi.fn(),
     onAudioInpaintTargetClear: vi.fn(),
+    onAudioStemSeparationTargetClear: vi.fn(),
     desktopWidth: 360,
     onDesktopWidthPreview: vi.fn(),
     onDesktopWidthChange: vi.fn(),

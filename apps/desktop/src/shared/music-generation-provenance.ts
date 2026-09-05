@@ -17,6 +17,13 @@ export const barRangeSchema = z
 
 export const ELEVENLABS_MUSIC_MODEL_ID = "music_v2" as const;
 export const ELEVENLABS_MUSIC_OUTPUT_FORMAT = "mp3_48000_192" as const;
+export const ELEVENLABS_STEM_SEPARATION_OUTPUT_FORMAT =
+  "mp3_44100_128" as const;
+
+export const ELEVENLABS_MUSIC_OUTPUT_FORMATS = [
+  ELEVENLABS_MUSIC_OUTPUT_FORMAT,
+  ELEVENLABS_STEM_SEPARATION_OUTPUT_FORMAT,
+] as const;
 
 export const MAX_GENERATION_PROMPT_LENGTH = 1_600;
 export const MAX_PROVIDER_PROMPT_LENGTH = 4_000;
@@ -37,6 +44,7 @@ export const generationModeSchema = z.enum([
   "prompt",
   "compositionPlan",
   "inpaint",
+  "stemSeparation",
 ]);
 
 export const conditioningReferenceStrengthSchema = z.enum([
@@ -79,17 +87,31 @@ export const wordTimestampSchema = z
     message: "endMs must be greater than startMs",
   });
 
-export const elevenLabsAudioGenerationMetadataV7Schema = z
+export const MUSIC_LENGTH_MS_MAX = 600_000;
+export const MUSIC_LENGTH_MS_GENERATION_MIN = 3_000;
+export const MUSIC_LENGTH_MS_STEM_SEPARATION_MIN = 1;
+
+const elevenLabsAudioGenerationMetadataCoreSchema = z
   .object({
     provider: z.literal("elevenlabs"),
     modelId: z.literal(ELEVENLABS_MUSIC_MODEL_ID),
     prompt: z.string().trim().min(1).max(MAX_GENERATION_PROMPT_LENGTH),
     generatedAt: z.string().datetime(),
-    musicLengthMs: z.number().int().min(3_000).max(600_000),
     barRange: barRangeSchema,
-    outputFormat: z.literal(ELEVENLABS_MUSIC_OUTPUT_FORMAT),
+    outputFormat: z.enum(ELEVENLABS_MUSIC_OUTPUT_FORMATS),
   })
   .strict();
+
+export const elevenLabsAudioGenerationMetadataV7Schema =
+  elevenLabsAudioGenerationMetadataCoreSchema
+    .extend({
+      musicLengthMs: z
+        .number()
+        .int()
+        .min(MUSIC_LENGTH_MS_GENERATION_MIN)
+        .max(MUSIC_LENGTH_MS_MAX),
+    })
+    .strict();
 
 export type ElevenLabsAudioGenerationMetadataV7 = z.infer<
   typeof elevenLabsAudioGenerationMetadataV7Schema
@@ -152,6 +174,8 @@ const elevenLabsAudioGenerationMetadataV8FieldsSchema = z
       })
       .strict()
       .optional(),
+    stemLabel: z.string().trim().min(1).max(64).optional(),
+    sourceClipId: providerIdSchema.optional(),
   })
   .strict();
 
@@ -161,6 +185,7 @@ function refineGenerationModeInvariants(
     providerPrompt?: string;
     submittedCompositionPlan?: CompositionPlan;
     sourceProviderSongId?: string;
+    stemLabel?: string;
     c2pa?: { requested: boolean; status?: z.infer<typeof c2paStatusSchema> };
   },
   ctx: z.RefinementCtx,
@@ -195,6 +220,13 @@ function refineGenerationModeInvariants(
         "submittedCompositionPlan is required when generationMode is inpaint.",
     });
   }
+  if (metadata.generationMode === "stemSeparation" && !metadata.stemLabel) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["stemLabel"],
+      message: "stemLabel is required when generationMode is stemSeparation.",
+    });
+  }
   if (
     metadata.c2pa?.requested === false &&
     metadata.c2pa.status &&
@@ -209,11 +241,37 @@ function refineGenerationModeInvariants(
   }
 }
 
+function refineMusicLengthMs(
+  metadata: {
+    generationMode?: z.infer<typeof generationModeSchema>;
+    musicLengthMs: number;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const minMs =
+    metadata.generationMode === "stemSeparation"
+      ? MUSIC_LENGTH_MS_STEM_SEPARATION_MIN
+      : MUSIC_LENGTH_MS_GENERATION_MIN;
+  if (metadata.musicLengthMs < minMs) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["musicLengthMs"],
+      message: `musicLengthMs must be at least ${minMs}.`,
+    });
+  }
+}
+
 export const elevenLabsAudioGenerationMetadataSchema =
-  elevenLabsAudioGenerationMetadataV7Schema
-    .extend(elevenLabsAudioGenerationMetadataV8FieldsSchema.shape)
+  elevenLabsAudioGenerationMetadataCoreSchema
+    .extend({
+      musicLengthMs: z.number().int().min(1).max(MUSIC_LENGTH_MS_MAX),
+      ...elevenLabsAudioGenerationMetadataV8FieldsSchema.shape,
+    })
     .strict()
-    .superRefine(refineGenerationModeInvariants);
+    .superRefine((metadata, ctx) => {
+      refineGenerationModeInvariants(metadata, ctx);
+      refineMusicLengthMs(metadata, ctx);
+    });
 
 export type ElevenLabsAudioGenerationMetadata = z.infer<
   typeof elevenLabsAudioGenerationMetadataSchema
@@ -236,6 +294,7 @@ export const musicGenerationSuccessMetadataSchema = z
     providerTraceId: providerIdSchema.optional(),
     providerSongId: providerIdSchema.optional(),
     sourceProviderSongId: providerIdSchema.optional(),
+    stemLabel: z.string().trim().min(1).max(64).optional(),
   })
   .strict()
   .superRefine((metadata, ctx) => {
@@ -267,6 +326,13 @@ export const musicGenerationSuccessMetadataSchema = z
         path: ["submittedCompositionPlan"],
         message:
           "submittedCompositionPlan is required when generationMode is inpaint.",
+      });
+    }
+    if (metadata.generationMode === "stemSeparation" && !metadata.stemLabel) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["stemLabel"],
+        message: "stemLabel is required when generationMode is stemSeparation.",
       });
     }
   });
@@ -427,6 +493,7 @@ export function buildElevenLabsGenerationMetadata(
     ...(input.success.sourceProviderSongId
       ? { sourceProviderSongId: input.success.sourceProviderSongId }
       : {}),
+    ...(input.success.stemLabel ? { stemLabel: input.success.stemLabel } : {}),
   };
 
   return parseElevenLabsAudioGenerationMetadata(metadata);
@@ -468,8 +535,9 @@ export function assembleClipGenerationMetadata(input: {
   success: MusicGenerationSuccessMetadata;
   providerPrompt?: string;
   compositionPlan?: CompositionPlan;
+  sourceClipId?: string;
 }): ElevenLabsAudioGenerationMetadata {
-  return buildElevenLabsGenerationMetadata({
+  const metadata = buildElevenLabsGenerationMetadata({
     userPrompt: input.userPrompt,
     barRange: input.barRange,
     musicLengthMs: input.musicLengthMs,
@@ -478,6 +546,13 @@ export function assembleClipGenerationMetadata(input: {
       providerPrompt: input.providerPrompt,
       submittedCompositionPlan: input.compositionPlan,
     }),
+  });
+  if (!input.sourceClipId) {
+    return metadata;
+  }
+  return parseElevenLabsAudioGenerationMetadata({
+    ...metadata,
+    sourceClipId: input.sourceClipId,
   });
 }
 

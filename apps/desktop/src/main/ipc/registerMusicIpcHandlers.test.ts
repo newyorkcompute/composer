@@ -4,6 +4,8 @@ import { MusicCancelledError } from "../../shared/music-errors";
 import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import { MusicRequestRegistry } from "../music-request-registry";
+import { StaleImportError } from "../project-service";
+import { musicStemSeparationSuccessSchema } from "../../shared/music-stem-separation-schema";
 
 const handlers = new Map<string, (...args: unknown[]) => unknown>();
 
@@ -22,6 +24,7 @@ const resolveApiKey = vi.fn();
 const generateMusicDetailed = vi.fn();
 const draftCompositionPlan = vi.fn();
 const inpaintMusic = vi.fn();
+const separateMusicStems = vi.fn();
 
 vi.mock("../music-service", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../music-service")>();
@@ -30,6 +33,7 @@ vi.mock("../music-service", async (importOriginal) => {
     generateMusicDetailed,
     draftCompositionPlan,
     inpaintMusic,
+    separateMusicStems,
   };
 });
 
@@ -576,5 +580,187 @@ describe("registerMusicIpcHandlers inpaint", () => {
     await expect(promise).resolves.toMatchObject({
       generationSuccess: { providerSongId: "new-song" },
     });
+  });
+});
+
+describe("registerMusicIpcHandlers stem separation", () => {
+  const STEM_REQUEST = {
+    requestId: REQUEST_ID,
+    projectGeneration: 2,
+    assetPath: "assets/clip.mp3",
+    confirmCost: true,
+  };
+
+  let registry: MusicRequestRegistry;
+
+  beforeEach(async () => {
+    handlers.clear();
+    registry = new MusicRequestRegistry();
+    trustedWindow.mockReset();
+    importAudioFromBytes.mockReset();
+    deleteStagedAsset.mockReset();
+    resolveApiKey.mockReset();
+    separateMusicStems.mockReset();
+    resolveApiKey.mockResolvedValue("test-key");
+    deleteStagedAsset.mockResolvedValue(undefined);
+    separateMusicStems.mockResolvedValue({
+      stems: [
+        {
+          stemLabel: "vocals",
+          importName: "vocals.mp3",
+          bytes: new Uint8Array([1, 2, 3]),
+        },
+        {
+          stemLabel: "drums",
+          importName: "drums.mp3",
+          bytes: new Uint8Array([4, 5, 6]),
+        },
+      ],
+      metadata: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "stemSeparation",
+        providerRequestId: "provider-req-1",
+      },
+    });
+    importAudioFromBytes
+      .mockResolvedValueOnce({
+        name: "vocals.mp3",
+        assetPath: "assets/vocals.mp3",
+        url: "composer-asset://vocals.mp3",
+      })
+      .mockResolvedValueOnce({
+        name: "drums.mp3",
+        assetPath: "assets/drums.mp3",
+        url: "composer-asset://drums.mp3",
+      });
+
+    const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
+    registerMusicIpcHandlers(
+      trustedWindow,
+      { importAudioFromBytes, deleteStagedAsset } as never,
+      { resolveApiKey } as never,
+      registry,
+    );
+  });
+
+  it("returns confirmation without importing when confirmCost is false", async () => {
+    separateMusicStems.mockResolvedValue({
+      kind: "music-stem-separation-confirmation-required",
+      message: "Confirm paid stem separation.",
+      requiresPaidOperation: true,
+    });
+    const handler = handlers.get(IPC_CHANNELS.musicSeparateStems);
+    const result = await handler?.({}, { ...STEM_REQUEST, confirmCost: false });
+    expect(result).toMatchObject({
+      kind: "music-stem-separation-confirmation-required",
+      requiresPaidOperation: true,
+    });
+    expect(importAudioFromBytes).not.toHaveBeenCalled();
+  });
+
+  it("imports all stems and returns a validated success payload", async () => {
+    const handler = handlers.get(IPC_CHANNELS.musicSeparateStems);
+    const result = await handler?.({}, STEM_REQUEST);
+    expect(musicStemSeparationSuccessSchema.parse(result)).toEqual({
+      clientRequestId: REQUEST_ID,
+      providerRequestId: "provider-req-1",
+      stems: [
+        {
+          name: "vocals.mp3",
+          assetPath: "assets/vocals.mp3",
+          url: "composer-asset://vocals.mp3",
+          stemLabel: "vocals",
+        },
+        {
+          name: "drums.mp3",
+          assetPath: "assets/drums.mp3",
+          url: "composer-asset://drums.mp3",
+          stemLabel: "drums",
+        },
+      ],
+    });
+  });
+
+  it("rolls back partial imports when project generation is stale", async () => {
+    importAudioFromBytes
+      .mockReset()
+      .mockResolvedValueOnce({
+        name: "vocals.mp3",
+        assetPath: "assets/vocals.mp3",
+        url: "composer-asset://vocals.mp3",
+      })
+      .mockRejectedValueOnce(new StaleImportError());
+    const handler = handlers.get(IPC_CHANNELS.musicSeparateStems);
+    await expect(handler?.({}, STEM_REQUEST)).rejects.toThrow(
+      /project changed/i,
+    );
+    expect(deleteStagedAsset).toHaveBeenCalledWith(
+      "assets/vocals.mp3",
+      STEM_REQUEST.projectGeneration,
+    );
+  });
+
+  it("rolls back partial imports when a later import fails", async () => {
+    importAudioFromBytes
+      .mockReset()
+      .mockResolvedValueOnce({
+        name: "vocals.mp3",
+        assetPath: "assets/vocals.mp3",
+        url: "composer-asset://vocals.mp3",
+      })
+      .mockRejectedValueOnce(new Error("import failed"));
+    const handler = handlers.get(IPC_CHANNELS.musicSeparateStems);
+    await expect(handler?.({}, STEM_REQUEST)).rejects.toThrow(/import failed/i);
+    expect(deleteStagedAsset).toHaveBeenCalledWith(
+      "assets/vocals.mp3",
+      STEM_REQUEST.projectGeneration,
+    );
+  });
+
+  it("cleans up imported stems when cancelled mid-import", async () => {
+    importAudioFromBytes
+      .mockReset()
+      .mockImplementation(async () => {
+        registry.cancel(REQUEST_ID);
+        return {
+          name: "vocals.mp3",
+          assetPath: "assets/vocals.mp3",
+          url: "composer-asset://vocals.mp3",
+        };
+      });
+    const handler = handlers.get(IPC_CHANNELS.musicSeparateStems);
+    await expect(handler?.({}, STEM_REQUEST)).rejects.toThrow(/cancelled/i);
+    expect(deleteStagedAsset).toHaveBeenCalledWith(
+      "assets/vocals.mp3",
+      STEM_REQUEST.projectGeneration,
+    );
+  });
+
+  it("cleans up imported stems when cancelled after import completes", async () => {
+    importAudioFromBytes
+      .mockReset()
+      .mockResolvedValueOnce({
+        name: "vocals.mp3",
+        assetPath: "assets/vocals.mp3",
+        url: "composer-asset://vocals.mp3",
+      })
+      .mockImplementation(async () => {
+        registry.cancel(REQUEST_ID);
+        return {
+          name: "drums.mp3",
+          assetPath: "assets/drums.mp3",
+          url: "composer-asset://drums.mp3",
+        };
+      });
+    const handler = handlers.get(IPC_CHANNELS.musicSeparateStems);
+    await expect(handler?.({}, STEM_REQUEST)).rejects.toThrow(/cancelled/i);
+    expect(deleteStagedAsset).toHaveBeenCalledWith(
+      "assets/vocals.mp3",
+      STEM_REQUEST.projectGeneration,
+    );
+    expect(deleteStagedAsset).toHaveBeenCalledWith(
+      "assets/drums.mp3",
+      STEM_REQUEST.projectGeneration,
+    );
   });
 });

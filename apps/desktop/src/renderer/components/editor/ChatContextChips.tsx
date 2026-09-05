@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
+import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { chatContextRefKey } from "@/lib/agent/chat-context-refs";
 import type { Track } from "@/lib/project";
 import { InpaintContextChip } from "./InpaintContextChip";
@@ -43,24 +44,33 @@ interface ChatContextChipsProps {
   contextRefs: readonly AgentContextRef[];
   audioTarget: AudioGenerationTarget | null;
   audioInpaintTarget: AudioInpaintTarget | null | undefined;
+  audioStemSeparationTarget: AudioStemSeparationTarget | null | undefined;
   audioTrack: Track | null | undefined;
+  stemSeparationClipName?: string | null;
   onDismissContextRef: (ref: AgentContextRef) => void;
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
+  onAudioStemSeparationTargetClear: () => void;
 }
 
 export function ChatContextChips({
   contextRefs,
   audioTarget,
   audioInpaintTarget,
+  audioStemSeparationTarget,
   audioTrack,
+  stemSeparationClipName,
   onDismissContextRef,
   onAudioTargetClear,
   onAudioInpaintTargetClear,
+  onAudioStemSeparationTargetClear,
 }: ChatContextChipsProps) {
   return (
     <div className="editor-composer-scope-chips">
-      {contextRefs.length === 0 && !audioTarget && !audioInpaintTarget && (
+      {contextRefs.length === 0 &&
+        !audioTarget &&
+        !audioInpaintTarget &&
+        !audioStemSeparationTarget && (
         <Badge variant="secondary" className="editor-composer-chip">
           Full project
         </Badge>
@@ -94,6 +104,27 @@ export function ChatContextChips({
           target={audioInpaintTarget}
           onClear={onAudioInpaintTargetClear}
         />
+      )}
+      {audioStemSeparationTarget && (
+        <Badge
+          variant="outline"
+          className="editor-composer-chip gap-1 pr-1"
+          data-context-kind="audio"
+        >
+          <span>
+            Separate stems · {stemSeparationClipName ?? "selected clip"}
+          </span>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-xs"
+            className="size-4 shrink-0"
+            onClick={onAudioStemSeparationTargetClear}
+            aria-label="Clear stem separation target"
+          >
+            <X size={10} />
+          </Button>
+        </Badge>
       )}
       {audioTarget && audioTrack && (
         <Badge

@@ -10,6 +10,11 @@ import {
   isMusicInpaintConfirmationRequiredEnvelope,
   musicInpaintRequestSchema,
 } from "@composer/desktop/shared/music-inpaint-schema";
+import {
+  isMusicStemSeparationConfirmationRequiredEnvelope,
+  musicStemSeparationRequestSchema,
+  type MusicStemSeparationSuccess,
+} from "@composer/desktop/shared/music-stem-separation-schema";
 import type { ImportedAudioFile } from "../../shared/ipc";
 import { parseMusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
@@ -24,6 +29,7 @@ import {
   draftCompositionPlan,
   generateMusicDetailed,
   inpaintMusic,
+  separateMusicStems,
   MusicNotConfiguredError,
 } from "../music-service";
 import type { ProjectService } from "../project-service";
@@ -50,6 +56,76 @@ async function discardImportedAudioIfCancelled(
     // Best-effort cleanup: cancellation stays authoritative even when delete fails.
   }
   throw new MusicCancelledError();
+}
+
+async function importStemSeparationStems(
+  service: ProjectService,
+  request: {
+    projectGeneration: number;
+    requestId: string;
+  },
+  outcome: Extract<
+    Awaited<ReturnType<typeof separateMusicStems>>,
+    { stems: unknown }
+  >,
+  signal: AbortSignal,
+): Promise<MusicStemSeparationSuccess> {
+  const importedStems: ImportedAudioFile[] = [];
+  try {
+    for (const stem of outcome.stems) {
+      if (signal.aborted) {
+        await cleanupImportedStems(service, importedStems, request.projectGeneration);
+        throw new MusicCancelledError();
+      }
+      const imported = await service.importAudioFromBytes(
+        stem.importName,
+        stem.bytes,
+        request.projectGeneration,
+      );
+      importedStems.push(imported);
+      if (signal.aborted) {
+        await cleanupImportedStems(service, importedStems, request.projectGeneration);
+        throw new MusicCancelledError();
+      }
+    }
+
+    if (signal.aborted) {
+      await cleanupImportedStems(service, importedStems, request.projectGeneration);
+      throw new MusicCancelledError();
+    }
+
+    return {
+      stems: importedStems.map((imported, index) => ({
+        name: imported.name,
+        assetPath: imported.assetPath,
+        url: imported.url,
+        stemLabel: outcome.stems[index]?.stemLabel ?? imported.name,
+      })),
+      clientRequestId: request.requestId,
+      ...(outcome.metadata.providerRequestId
+        ? { providerRequestId: outcome.metadata.providerRequestId }
+        : {}),
+    };
+  } catch (error) {
+    await cleanupImportedStems(service, importedStems, request.projectGeneration);
+    throw error;
+  }
+}
+
+async function cleanupImportedStems(
+  service: ProjectService,
+  importedStems: readonly ImportedAudioFile[],
+  projectGeneration: number,
+): Promise<void> {
+  await Promise.all(
+    importedStems.map(async (stem) => {
+      try {
+        await service.deleteStagedAsset(stem.assetPath, projectGeneration);
+      } catch {
+        // Best-effort cleanup.
+      }
+    }),
+  );
 }
 
 function toMusicIpcResult<T>(
@@ -155,6 +231,50 @@ export function registerMusicIpcHandlers(
         throw error;
       }
       return toMusicIpcResult<ImportedAudioFile>(error);
+    } finally {
+      registry.release(request.requestId);
+    }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.musicSeparateStems, async (event, input: unknown) => {
+    trustedWindow(event);
+    const request = musicStemSeparationRequestSchema.parse(input);
+    const signal = registry.register(request.requestId);
+    try {
+      const apiKey = await settings.resolveApiKey();
+      const outcome = await separateMusicStems(request, {
+        env: { ELEVENLABS_API_KEY: apiKey },
+        signal,
+        readAsset: (assetPath, readSignal) =>
+          service.readProjectAssetBytes(
+            assetPath,
+            request.projectGeneration,
+            readSignal,
+          ),
+      });
+      if (isMusicStemSeparationConfirmationRequiredEnvelope(outcome)) {
+        return outcome;
+      }
+      if (signal.aborted) {
+        throw new MusicCancelledError();
+      }
+      return await importStemSeparationStems(
+        service,
+        {
+          projectGeneration: request.projectGeneration,
+          requestId: request.requestId,
+        },
+        outcome,
+        signal,
+      );
+    } catch (error) {
+      if (error instanceof MusicCancelledError) {
+        throw error;
+      }
+      if (error instanceof MusicNotConfiguredError) {
+        throw error;
+      }
+      return toMusicIpcResult<MusicStemSeparationSuccess>(error);
     } finally {
       registry.release(request.requestId);
     }

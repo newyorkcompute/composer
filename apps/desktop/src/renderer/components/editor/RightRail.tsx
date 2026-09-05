@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
+import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { ChatPanel } from "./ChatPanel";
 import { LoopBrowserPanel } from "./LoopBrowserPanel";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
@@ -20,8 +21,10 @@ export interface RightRailProps {
   onTabChange: (tab: RightRailTab) => void;
   audioTarget: AudioGenerationTarget | null;
   audioInpaintTarget?: AudioInpaintTarget | null;
+  audioStemSeparationTarget?: AudioStemSeparationTarget | null;
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
+  onAudioStemSeparationTargetClear: () => void;
   desktopWidth: number;
   onDesktopWidthPreview: (width: number) => void;
   onDesktopWidthChange: (width: number) => void;
@@ -40,8 +43,10 @@ export function RightRail({
   onTabChange,
   audioTarget,
   audioInpaintTarget,
+  audioStemSeparationTarget,
   onAudioTargetClear,
   onAudioInpaintTargetClear,
+  onAudioStemSeparationTargetClear,
   desktopWidth,
   onDesktopWidthPreview,
   onDesktopWidthChange,
@@ -177,8 +182,10 @@ export function RightRail({
           embedded
           audioTarget={audioTarget}
           audioInpaintTarget={audioInpaintTarget}
+          audioStemSeparationTarget={audioStemSeparationTarget}
           onAudioTargetClear={onAudioTargetClear}
           onAudioInpaintTargetClear={onAudioInpaintTargetClear}
+          onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
         />
       </div>
 

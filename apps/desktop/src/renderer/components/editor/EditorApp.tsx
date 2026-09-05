@@ -38,6 +38,7 @@ import {
 } from "@/lib/project";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import { useAudioInpaintTarget } from "@/hooks/useAudioInpaintTarget";
+import { useAudioStemSeparationTarget } from "@/hooks/useAudioStemSeparationTarget";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { useActiveEditingSurface } from "@/hooks/useActiveEditingSurface";
 import { useEditorFileImport } from "@/hooks/useEditorFileImport";
@@ -60,6 +61,11 @@ function EditorAppInner() {
     openAudioInpaintTarget,
     clearAudioInpaintTarget,
   } = useAudioInpaintTarget();
+  const {
+    audioStemSeparationTarget,
+    openAudioStemSeparationTarget,
+    clearAudioStemSeparationTarget,
+  } = useAudioStemSeparationTarget();
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
 
   const openComposer = useCallback(() => {
@@ -172,20 +178,33 @@ function EditorAppInner() {
     (target: AudioGenerationTarget) => {
       setAudioGenerationTarget(target);
       clearAudioInpaintTarget();
+      clearAudioStemSeparationTarget();
       setRightRailTab("composer");
       openComposer();
     },
-    [clearAudioInpaintTarget, openComposer],
+    [clearAudioInpaintTarget, clearAudioStemSeparationTarget, openComposer],
   );
 
   const handleOpenInpaintSelection = useCallback(
     (target: Parameters<typeof openAudioInpaintTarget>[0]) => {
       openAudioInpaintTarget(target);
       setAudioGenerationTarget(null);
+      clearAudioStemSeparationTarget();
       setRightRailTab("composer");
       openComposer();
     },
-    [openAudioInpaintTarget, openComposer],
+    [openAudioInpaintTarget, clearAudioStemSeparationTarget, openComposer],
+  );
+
+  const handleOpenStemSeparation = useCallback(
+    (target: Parameters<typeof openAudioStemSeparationTarget>[0]) => {
+      openAudioStemSeparationTarget(target);
+      setAudioGenerationTarget(null);
+      clearAudioInpaintTarget();
+      setRightRailTab("composer");
+      openComposer();
+    },
+    [clearAudioInpaintTarget, openAudioStemSeparationTarget, openComposer],
   );
 
   const handleAudioGenerationRangeChange = useCallback(
@@ -273,6 +292,7 @@ function EditorAppInner() {
               onPanelHeightChange={setPianoRollPanelHeight}
               panelHeightBounds={pianoRollSizeBounds}
               onOpenInpaintSelection={handleOpenInpaintSelection}
+              onOpenStemSeparation={handleOpenStemSeparation}
             />
           ) : (
             <PianoRoll
@@ -293,8 +313,10 @@ function EditorAppInner() {
           onTabChange={setRightRailTab}
           audioTarget={audioGenerationTarget}
           audioInpaintTarget={audioInpaintTarget}
+          audioStemSeparationTarget={audioStemSeparationTarget}
           onAudioTargetClear={() => setAudioGenerationTarget(null)}
           onAudioInpaintTargetClear={clearAudioInpaintTarget}
+          onAudioStemSeparationTargetClear={clearAudioStemSeparationTarget}
           desktopWidth={composerWidth}
           onDesktopWidthPreview={previewComposerPanelWidth}
           onDesktopWidthChange={setComposerPanelWidth}
