@@ -11,6 +11,10 @@ import {
   musicInpaintRequestSchema,
 } from "@composer/desktop/shared/music-inpaint-schema";
 import {
+  isMusicReferenceConditioningConfirmationRequiredEnvelope,
+  musicReferenceConditioningRequestSchema,
+} from "@composer/desktop/shared/music-reference-conditioning-schema";
+import {
   isMusicStemSeparationConfirmationRequiredEnvelope,
   musicStemSeparationRequestSchema,
   type MusicStemSeparationSuccess,
@@ -28,6 +32,7 @@ import { MusicRequestRegistry } from "../music-request-registry";
 import {
   draftCompositionPlan,
   generateMusicDetailed,
+  generateMusicWithReference,
   inpaintMusic,
   separateMusicStems,
   MusicNotConfiguredError,
@@ -235,6 +240,60 @@ export function registerMusicIpcHandlers(
       registry.release(request.requestId);
     }
   });
+
+  ipcMain.handle(
+    IPC_CHANNELS.musicGenerateWithReference,
+    async (event, input: unknown) => {
+      trustedWindow(event);
+      const request = musicReferenceConditioningRequestSchema.parse(input);
+      const signal = registry.register(request.requestId);
+      try {
+        const apiKey = await settings.resolveApiKey();
+        const outcome = await generateMusicWithReference(request, {
+          env: { ELEVENLABS_API_KEY: apiKey },
+          signal,
+          readAsset: (assetPath, readSignal) =>
+            service.readProjectAssetBytes(
+              assetPath,
+              request.projectGeneration,
+              readSignal,
+            ),
+        });
+        if (isMusicReferenceConditioningConfirmationRequiredEnvelope(outcome)) {
+          return outcome;
+        }
+        if (signal.aborted) {
+          throw new MusicCancelledError();
+        }
+        const imported = await service.importAudioFromBytes(
+          `eleven-reference-${Date.now()}.mp3`,
+          outcome.audio,
+          request.projectGeneration,
+        );
+        return discardImportedAudioIfCancelled(
+          service,
+          signal,
+          {
+            ...imported,
+            generationSuccess: parseMusicGenerationSuccessMetadata(
+              outcome.metadata,
+            ),
+          },
+          request.projectGeneration,
+        );
+      } catch (error) {
+        if (error instanceof MusicCancelledError) {
+          throw error;
+        }
+        if (error instanceof MusicNotConfiguredError) {
+          throw error;
+        }
+        return toMusicIpcResult<ImportedAudioFile>(error);
+      } finally {
+        registry.release(request.requestId);
+      }
+    },
+  );
 
   ipcMain.handle(IPC_CHANNELS.musicSeparateStems, async (event, input: unknown) => {
     trustedWindow(event);

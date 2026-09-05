@@ -17,6 +17,10 @@ import {
   type MusicInpaintRequestInput,
 } from "../../../shared/music-inpaint-schema";
 import {
+  isMusicReferenceConditioningConfirmationRequiredEnvelope,
+  type MusicReferenceConditioningRequestInput,
+} from "../../../shared/music-reference-conditioning-schema";
+import {
   trackMusicRequest,
   untrackMusicRequest,
 } from "./music-request-tracker";
@@ -90,6 +94,27 @@ export async function invokeMusicInpaint(
       requestId,
     });
     if (isMusicInpaintConfirmationRequiredEnvelope(result)) {
+      return {
+        requiresUploadConfirmation: true,
+        message: result.message,
+      };
+    }
+    return unwrapMusicIpcResult(result);
+  });
+}
+
+export async function invokeMusicGenerateWithReference(
+  request: MusicReferenceConditioningRequestInput,
+): Promise<
+  ImportedAudioFile | { requiresUploadConfirmation: true; message: string }
+> {
+  const requestId = createMusicRequestId();
+  return invokeTrackedMusicRequest(requestId, async () => {
+    const result = await window.composer.music.generateWithReference({
+      ...request,
+      requestId,
+    });
+    if (isMusicReferenceConditioningConfirmationRequiredEnvelope(result)) {
       return {
         requiresUploadConfirmation: true,
         message: result.message,

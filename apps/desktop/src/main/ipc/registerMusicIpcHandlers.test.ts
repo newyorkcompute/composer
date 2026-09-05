@@ -25,6 +25,7 @@ const generateMusicDetailed = vi.fn();
 const draftCompositionPlan = vi.fn();
 const inpaintMusic = vi.fn();
 const separateMusicStems = vi.fn();
+const generateMusicWithReference = vi.fn();
 
 vi.mock("../music-service", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../music-service")>();
@@ -34,6 +35,7 @@ vi.mock("../music-service", async (importOriginal) => {
     draftCompositionPlan,
     inpaintMusic,
     separateMusicStems,
+    generateMusicWithReference,
   };
 });
 
@@ -762,5 +764,240 @@ describe("registerMusicIpcHandlers stem separation", () => {
       "assets/drums.mp3",
       STEM_REQUEST.projectGeneration,
     );
+  });
+});
+
+describe("registerMusicIpcHandlers generate with reference", () => {
+  const REFERENCE_INPUT = {
+    requestId: REQUEST_ID,
+    projectGeneration: 2,
+    assetPath: "assets/clip.mp3",
+    referenceRangeMs: { startMs: 1_000, endMs: 5_000 },
+    outputDurationMs: 8_000,
+    generation: {
+      text: "[Layer] Driving drums",
+      positiveStyles: ["driving"],
+      negativeStyles: [] as string[],
+    },
+    conditionStrength: "high" as const,
+    confirmUploadCost: true,
+    providerSongId: "stored-song",
+  };
+
+  let registry: MusicRequestRegistry;
+
+  beforeEach(async () => {
+    handlers.clear();
+    registry = new MusicRequestRegistry();
+    trustedWindow.mockReset();
+    importAudioFromBytes.mockReset();
+    deleteStagedAsset.mockReset();
+    resolveApiKey.mockReset();
+    generateMusicWithReference.mockReset();
+    resolveApiKey.mockResolvedValue("test-key");
+    importAudioFromBytes.mockResolvedValue({
+      ...IMPORTED_AUDIO,
+      assetPath: "assets/reference.mp3",
+    });
+    deleteStagedAsset.mockResolvedValue(undefined);
+    generateMusicWithReference.mockResolvedValue({
+      audio: new Uint8Array([9, 8, 7]),
+      metadata: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "referenceConditioning",
+        providerSongId: "new-song",
+        sourceProviderSongId: "stored-song",
+        submittedCompositionPlan: createGenerationCompositionPlan([
+          {
+            text: "[Layer] Driving drums",
+            durationMs: 8000,
+            positiveStyles: ["driving"],
+            negativeStyles: [],
+            conditioningRef: {
+              songId: "stored-song",
+              rangeMs: { startMs: 1000, endMs: 5000 },
+            },
+            conditionStrength: "high",
+          },
+        ]),
+      },
+    });
+
+    const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
+    registerMusicIpcHandlers(
+      trustedWindow,
+      { importAudioFromBytes, deleteStagedAsset } as never,
+      { resolveApiKey } as never,
+      registry,
+    );
+  });
+
+  it("returns a confirmation envelope without importing audio", async () => {
+    const handler = handlers.get(IPC_CHANNELS.musicGenerateWithReference);
+    generateMusicWithReference.mockResolvedValue({
+      kind: "music-reference-conditioning-confirmation-required",
+      message: "Upload confirmation required.",
+      requiresUpload: true,
+    });
+
+    const result = await handler?.({}, {
+      ...REFERENCE_INPUT,
+      providerSongId: undefined,
+      confirmUploadCost: false,
+    });
+
+    expect(result).toMatchObject({
+      kind: "music-reference-conditioning-confirmation-required",
+      requiresUpload: true,
+    });
+    expect(importAudioFromBytes).not.toHaveBeenCalled();
+  });
+
+  it("imports reference-conditioned audio with provenance metadata", async () => {
+    const handler = handlers.get(IPC_CHANNELS.musicGenerateWithReference);
+    const result = await handler?.({}, REFERENCE_INPUT);
+
+    expect(result).toMatchObject({
+      assetPath: "assets/reference.mp3",
+      generationSuccess: {
+        generationMode: "referenceConditioning",
+        providerSongId: "new-song",
+        sourceProviderSongId: "stored-song",
+      },
+    });
+    expect(generateMusicWithReference).toHaveBeenCalledOnce();
+  });
+
+  it("aborts when the matching request id is cancelled during compose", async () => {
+    const referenceHandler = handlers.get(IPC_CHANNELS.musicGenerateWithReference);
+    const cancelHandler = handlers.get(IPC_CHANNELS.musicCancel);
+
+    let capturedSignal: AbortSignal | undefined;
+    generateMusicWithReference.mockImplementation((_request, deps) =>
+      new Promise((_resolve, reject) => {
+        capturedSignal = deps?.signal;
+        if (!deps?.signal) {
+          reject(new Error("missing signal"));
+          return;
+        }
+        if (deps.signal.aborted) {
+          reject(new MusicCancelledError());
+          return;
+        }
+        deps.signal.addEventListener(
+          "abort",
+          () => reject(new MusicCancelledError()),
+          { once: true },
+        );
+      }),
+    );
+
+    const promise = referenceHandler?.({}, REFERENCE_INPUT);
+    await cancelHandler?.({}, REQUEST_ID);
+    expect(capturedSignal?.aborted).toBe(true);
+    await expect(promise).rejects.toThrow(/cancelled/i);
+    expect(importAudioFromBytes).not.toHaveBeenCalled();
+  });
+
+  it("discards staged reference audio when cancelled during import", async () => {
+    const referenceHandler = handlers.get(IPC_CHANNELS.musicGenerateWithReference);
+    const cancelHandler = handlers.get(IPC_CHANNELS.musicCancel);
+
+    let resolveImport!: (value: typeof IMPORTED_AUDIO) => void;
+    let importStarted!: () => void;
+    const importStartedPromise = new Promise<void>((resolve) => {
+      importStarted = resolve;
+    });
+    importAudioFromBytes.mockImplementation(() => {
+      importStarted();
+      return new Promise((resolve) => {
+        resolveImport = resolve;
+      });
+    });
+
+    const promise = referenceHandler?.({}, REFERENCE_INPUT);
+    await importStartedPromise;
+    await cancelHandler?.({}, REQUEST_ID);
+    resolveImport({
+      ...IMPORTED_AUDIO,
+      assetPath: "assets/reference.mp3",
+    });
+
+    await expect(promise).rejects.toThrow(/cancelled/i);
+    expect(deleteStagedAsset).toHaveBeenCalledWith(
+      "assets/reference.mp3",
+      REFERENCE_INPUT.projectGeneration,
+    );
+  });
+
+  it("returns a provider failure envelope without importing audio", async () => {
+    const handler = handlers.get(IPC_CHANNELS.musicGenerateWithReference);
+    generateMusicWithReference.mockRejectedValue(
+      new MusicGenerationError("Copyright screening rejected the upload."),
+    );
+
+    const result = await handler?.({}, REFERENCE_INPUT);
+
+    expect(result).toEqual({
+      kind: "music-provider-failure",
+      message: "Copyright screening rejected the upload.",
+    });
+    expect(importAudioFromBytes).not.toHaveBeenCalled();
+  });
+
+  it("rolls back staged import when project generation is stale", async () => {
+    importAudioFromBytes.mockRejectedValueOnce(new StaleImportError());
+    const handler = handlers.get(IPC_CHANNELS.musicGenerateWithReference);
+
+    await expect(handler?.({}, REFERENCE_INPUT)).rejects.toThrow(
+      /project changed/i,
+    );
+    expect(generateMusicWithReference).toHaveBeenCalledOnce();
+  });
+
+  it("only aborts the cancelled reference request id", async () => {
+    const referenceHandler = handlers.get(IPC_CHANNELS.musicGenerateWithReference);
+    const cancelHandler = handlers.get(IPC_CHANNELS.musicCancel);
+    const otherRequestId = "00000000-0000-4000-8000-000000000099";
+
+    generateMusicWithReference.mockImplementation((_request, deps) =>
+      new Promise((resolve, reject) => {
+        deps?.signal?.addEventListener(
+          "abort",
+          () => reject(new MusicCancelledError()),
+          { once: true },
+        );
+        setTimeout(
+          () =>
+            resolve({
+              audio: new Uint8Array([1]),
+              metadata: {
+                clientRequestId: otherRequestId,
+                generationMode: "referenceConditioning",
+                providerSongId: "new-song",
+                sourceProviderSongId: "stored-song",
+                submittedCompositionPlan: createGenerationCompositionPlan([
+                  {
+                    text: "[Layer]",
+                    durationMs: 8000,
+                    positiveStyles: ["driving"],
+                    negativeStyles: [],
+                  },
+                ]),
+              },
+            }),
+          50,
+        );
+      }),
+    );
+
+    const promise = referenceHandler?.({}, {
+      ...REFERENCE_INPUT,
+      requestId: otherRequestId,
+    });
+    await cancelHandler?.({}, REQUEST_ID);
+    await expect(promise).resolves.toMatchObject({
+      generationSuccess: { providerSongId: "new-song" },
+    });
   });
 });

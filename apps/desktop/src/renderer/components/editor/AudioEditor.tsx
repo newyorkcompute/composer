@@ -8,11 +8,16 @@ import { AudioEditorHeader } from "./AudioEditorHeader";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { useAudioEditorSelection } from "./useAudioEditorSelection";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
+import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import {
   isGeneratedInpaintEligibleClip,
   resolveInpaintTargetForClip,
 } from "@/lib/music/inpaint-selection";
+import {
+  isReferenceConditioningEligibleClip,
+  resolveReferenceConditioningTargetForClip,
+} from "@/lib/music/reference-conditioning-selection";
 
 interface AudioEditorProps {
   collapsed: boolean;
@@ -26,6 +31,7 @@ interface AudioEditorProps {
     default: number;
   };
   onOpenInpaintSelection?: (target: AudioInpaintTarget) => void;
+  onOpenReferenceConditioning?: (target: AudioReferenceConditioningTarget) => void;
   onOpenStemSeparation?: (target: AudioStemSeparationTarget) => void;
 }
 
@@ -37,6 +43,7 @@ export function AudioEditor({
   onPanelHeightChange,
   panelHeightBounds,
   onOpenInpaintSelection,
+  onOpenReferenceConditioning,
   onOpenStemSeparation,
 }: AudioEditorProps) {
   const {
@@ -72,6 +79,29 @@ export function AudioEditor({
     selectedClip,
   ]);
 
+  const referenceTarget = useMemo(() => {
+    if (
+      !selectedClip ||
+      !isReferenceConditioningEligibleClip(selectedClip, isPreviewClip) ||
+      isLocked
+    ) {
+      return null;
+    }
+    return resolveReferenceConditioningTargetForClip({
+      clip: selectedClip,
+      tempoBpm: project.tempo,
+      beatsPerBar: project.timeSignature.beatsPerBar,
+      selectionBarRange: project.selection.barRange,
+    });
+  }, [
+    isLocked,
+    isPreviewClip,
+    project.selection.barRange,
+    project.tempo,
+    project.timeSignature.beatsPerBar,
+    selectedClip,
+  ]);
+
   const canRegenerateSelection =
     inpaintTarget != null && onOpenInpaintSelection != null;
 
@@ -92,6 +122,30 @@ export function AudioEditor({
   }, [
     inpaintTarget,
     onOpenInpaintSelection,
+    selectedClip,
+    selectedClipContext,
+  ]);
+
+  const canUseAsReference =
+    referenceTarget != null && onOpenReferenceConditioning != null;
+
+  const handleUseAsReference = useCallback(() => {
+    if (
+      !selectedClip ||
+      !selectedClipContext ||
+      !onOpenReferenceConditioning ||
+      !referenceTarget
+    ) {
+      return;
+    }
+    onOpenReferenceConditioning({
+      clipId: selectedClip.id,
+      trackId: selectedClipContext.trackId,
+      barRange: referenceTarget.barRange,
+    });
+  }, [
+    onOpenReferenceConditioning,
+    referenceTarget,
     selectedClip,
     selectedClipContext,
   ]);
@@ -159,6 +213,8 @@ export function AudioEditor({
             tempoBpm={project.tempo}
             canRegenerateSelection={canRegenerateSelection}
             onRegenerateSelection={handleRegenerateSelection}
+            canUseAsReference={canUseAsReference}
+            onUseAsReference={handleUseAsReference}
             canSeparateStems={canSeparateStems}
             onSeparateStems={handleSeparateStems}
           />

@@ -38,6 +38,7 @@ import {
 } from "@/lib/project";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import { useAudioInpaintTarget } from "@/hooks/useAudioInpaintTarget";
+import { useAudioReferenceConditioningTarget } from "@/hooks/useAudioReferenceConditioningTarget";
 import { useAudioStemSeparationTarget } from "@/hooks/useAudioStemSeparationTarget";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { useActiveEditingSurface } from "@/hooks/useActiveEditingSurface";
@@ -61,6 +62,11 @@ function EditorAppInner() {
     openAudioInpaintTarget,
     clearAudioInpaintTarget,
   } = useAudioInpaintTarget();
+  const {
+    audioReferenceConditioningTarget,
+    openAudioReferenceConditioningTarget,
+    clearAudioReferenceConditioningTarget,
+  } = useAudioReferenceConditioningTarget();
   const {
     audioStemSeparationTarget,
     openAudioStemSeparationTarget,
@@ -178,22 +184,41 @@ function EditorAppInner() {
     (target: AudioGenerationTarget) => {
       setAudioGenerationTarget(target);
       clearAudioInpaintTarget();
+      clearAudioReferenceConditioningTarget();
       clearAudioStemSeparationTarget();
       setRightRailTab("composer");
       openComposer();
     },
-    [clearAudioInpaintTarget, clearAudioStemSeparationTarget, openComposer],
+    [clearAudioInpaintTarget, clearAudioReferenceConditioningTarget, clearAudioStemSeparationTarget, openComposer],
   );
 
   const handleOpenInpaintSelection = useCallback(
     (target: Parameters<typeof openAudioInpaintTarget>[0]) => {
       openAudioInpaintTarget(target);
       setAudioGenerationTarget(null);
+      clearAudioReferenceConditioningTarget();
       clearAudioStemSeparationTarget();
       setRightRailTab("composer");
       openComposer();
     },
-    [openAudioInpaintTarget, clearAudioStemSeparationTarget, openComposer],
+    [openAudioInpaintTarget, clearAudioReferenceConditioningTarget, clearAudioStemSeparationTarget, openComposer],
+  );
+
+  const handleOpenReferenceConditioning = useCallback(
+    (target: Parameters<typeof openAudioReferenceConditioningTarget>[0]) => {
+      openAudioReferenceConditioningTarget(target);
+      setAudioGenerationTarget(null);
+      clearAudioInpaintTarget();
+      clearAudioStemSeparationTarget();
+      setRightRailTab("composer");
+      openComposer();
+    },
+    [
+      clearAudioInpaintTarget,
+      clearAudioStemSeparationTarget,
+      openAudioReferenceConditioningTarget,
+      openComposer,
+    ],
   );
 
   const handleOpenStemSeparation = useCallback(
@@ -201,10 +226,11 @@ function EditorAppInner() {
       openAudioStemSeparationTarget(target);
       setAudioGenerationTarget(null);
       clearAudioInpaintTarget();
+      clearAudioReferenceConditioningTarget();
       setRightRailTab("composer");
       openComposer();
     },
-    [clearAudioInpaintTarget, openAudioStemSeparationTarget, openComposer],
+    [clearAudioInpaintTarget, clearAudioReferenceConditioningTarget, openAudioStemSeparationTarget, openComposer],
   );
 
   const handleAudioGenerationRangeChange = useCallback(
@@ -292,6 +318,7 @@ function EditorAppInner() {
               onPanelHeightChange={setPianoRollPanelHeight}
               panelHeightBounds={pianoRollSizeBounds}
               onOpenInpaintSelection={handleOpenInpaintSelection}
+              onOpenReferenceConditioning={handleOpenReferenceConditioning}
               onOpenStemSeparation={handleOpenStemSeparation}
             />
           ) : (
@@ -313,9 +340,11 @@ function EditorAppInner() {
           onTabChange={setRightRailTab}
           audioTarget={audioGenerationTarget}
           audioInpaintTarget={audioInpaintTarget}
+          audioReferenceConditioningTarget={audioReferenceConditioningTarget}
           audioStemSeparationTarget={audioStemSeparationTarget}
           onAudioTargetClear={() => setAudioGenerationTarget(null)}
           onAudioInpaintTargetClear={clearAudioInpaintTarget}
+          onAudioReferenceConditioningTargetClear={clearAudioReferenceConditioningTarget}
           onAudioStemSeparationTargetClear={clearAudioStemSeparationTarget}
           desktopWidth={composerWidth}
           onDesktopWidthPreview={previewComposerPanelWidth}

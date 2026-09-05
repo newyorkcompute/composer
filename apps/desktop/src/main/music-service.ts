@@ -35,11 +35,17 @@ import {
   type MusicPlanRequest,
 } from "@composer/desktop/shared/music-generation-schema";
 import {
-  createMusicInpaintConfirmationRequiredEnvelope,
   musicInpaintRequestSchema,
   type MusicInpaintConfirmationRequiredEnvelope,
   type MusicInpaintRequest,
 } from "@composer/desktop/shared/music-inpaint-schema";
+import {
+  musicReferenceConditioningRequestSchema,
+  type MusicReferenceConditioningConfirmationRequiredEnvelope,
+  type MusicReferenceConditioningRequest,
+} from "@composer/desktop/shared/music-reference-conditioning-schema";
+import { buildReferenceConditioningCompositionPlan } from "@composer/desktop/shared/music-reference-conditioning-plan";
+import { resolveMusicSourceSongId, type MusicSourceSongResolutionResult } from "./music-source-song-resolution";
 import {
   createMusicStemSeparationConfirmationRequiredEnvelope,
   musicStemSeparationRequestSchema,
@@ -61,13 +67,10 @@ import {
 } from "./music-stem-zip";
 import { buildInpaintCompositionPlan } from "@composer/desktop/shared/music-inpaint-plan";
 import {
-  MUSIC_INPAINT_CONFIRMATION_MESSAGE,
   calculateMusicUploadTimeoutMs,
 } from "@composer/desktop/shared/music-inpaint-constants";
 import {
   createMusicUploadCache,
-  fingerprintAudioBytes,
-  normalizeUploadAssetPath,
   type MusicUploadCache,
 } from "./music-upload-cache";
 import { normalizeMusicLocalError } from "./music-local-errors";
@@ -698,6 +701,41 @@ export type MusicInpaintOutcome =
   | MusicGenerationResult
   | MusicInpaintConfirmationRequiredEnvelope;
 
+function createSourceSongResolutionDeps(
+  deps: MusicInpaintDeps,
+): Parameters<typeof resolveMusicSourceSongId>[2] {
+  return {
+    ...deps,
+    uploadCache: deps.uploadCache ?? defaultMusicUploadCache,
+    uploadMusicAsset,
+    pathBasename,
+    rethrowMusicServiceError,
+    throwIfMusicCancelled,
+  };
+}
+
+function isInpaintConfirmationEnvelope(
+  value: unknown,
+): value is MusicInpaintConfirmationRequiredEnvelope {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as MusicInpaintConfirmationRequiredEnvelope).kind ===
+      "music-inpaint-confirmation-required"
+  );
+}
+
+function isReferenceConditioningConfirmationEnvelope(
+  value: unknown,
+): value is MusicReferenceConditioningConfirmationRequiredEnvelope {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    (value as MusicReferenceConditioningConfirmationRequiredEnvelope).kind ===
+      "music-reference-conditioning-confirmation-required"
+  );
+}
+
 export async function inpaintMusic(
   request: MusicInpaintRequest,
   deps: MusicInpaintDeps = {},
@@ -711,49 +749,22 @@ export async function inpaintMusic(
     throw new MusicCancelledError();
   }
 
-  let sourceSongId = parsed.providerSongId;
-  let sourceProviderSongId = parsed.providerSongId;
-  const uploadCache = deps.uploadCache ?? defaultMusicUploadCache;
-
-  if (!sourceSongId) {
-    if (!parsed.confirmUploadCost) {
-      return createMusicInpaintConfirmationRequiredEnvelope(
-        MUSIC_INPAINT_CONFIRMATION_MESSAGE,
-      );
-    }
-    if (!deps.readAsset) {
-      throw new MusicGenerationError(
-        "Audio upload is unavailable for this inpaint request.",
-      );
-    }
-    const filename = pathBasename(parsed.assetPath);
-    let audio: Uint8Array;
-    try {
-      audio = await deps.readAsset(parsed.assetPath, deps.signal);
-    } catch (error) {
-      if (error instanceof DOMException && error.name === "AbortError") {
-        throw new MusicCancelledError();
-      }
-      rethrowMusicServiceError(error, deps.signal, apiKey);
-    }
-    throwIfMusicCancelled(deps.signal);
-
-    const cacheKey = {
+  const sourceResolution = await resolveMusicSourceSongId(
+    {
       projectGeneration: parsed.projectGeneration,
-      assetPath: normalizeUploadAssetPath(parsed.assetPath),
-      contentFingerprint: fingerprintAudioBytes(audio),
-    };
-    const cachedSongId = uploadCache.get(cacheKey);
-    if (cachedSongId) {
-      sourceSongId = cachedSongId;
-      sourceProviderSongId = cachedSongId;
-    } else {
-      sourceSongId = await uploadMusicAsset(audio, filename, apiKey, deps);
-      uploadCache.set(cacheKey, sourceSongId);
-      sourceProviderSongId = sourceSongId;
-      throwIfMusicCancelled(deps.signal);
-    }
+      assetPath: parsed.assetPath,
+      providerSongId: parsed.providerSongId,
+      confirmUploadCost: parsed.confirmUploadCost,
+      purpose: "inpaint",
+    },
+    apiKey,
+    createSourceSongResolutionDeps(deps),
+  );
+  if (isInpaintConfirmationEnvelope(sourceResolution)) {
+    return sourceResolution;
   }
+  const { songId: sourceSongId, sourceProviderSongId } =
+    sourceResolution as MusicSourceSongResolutionResult;
 
   const compositionPlan = buildInpaintCompositionPlan({
     songId: sourceSongId,
@@ -775,6 +786,60 @@ export async function inpaintMusic(
   );
 
   return generationResult;
+}
+
+export type MusicReferenceConditioningOutcome =
+  | MusicGenerationResult
+  | MusicReferenceConditioningConfirmationRequiredEnvelope;
+
+export async function generateMusicWithReference(
+  request: MusicReferenceConditioningRequest,
+  deps: MusicInpaintDeps = {},
+): Promise<MusicReferenceConditioningOutcome> {
+  const parsed = musicReferenceConditioningRequestSchema.parse(request);
+  const apiKey = getApiKey(deps.env);
+  if (!apiKey) {
+    throw new MusicNotConfiguredError();
+  }
+  if (deps.signal?.aborted) {
+    throw new MusicCancelledError();
+  }
+
+  const sourceResolution = await resolveMusicSourceSongId(
+    {
+      projectGeneration: parsed.projectGeneration,
+      assetPath: parsed.assetPath,
+      providerSongId: parsed.providerSongId,
+      confirmUploadCost: parsed.confirmUploadCost,
+      purpose: "referenceConditioning",
+    },
+    apiKey,
+    createSourceSongResolutionDeps(deps),
+  );
+  if (isReferenceConditioningConfirmationEnvelope(sourceResolution)) {
+    return sourceResolution;
+  }
+  const { songId: sourceSongId, sourceProviderSongId } =
+    sourceResolution as MusicSourceSongResolutionResult;
+
+  const compositionPlan = buildReferenceConditioningCompositionPlan({
+    songId: sourceSongId,
+    referenceRangeMs: parsed.referenceRangeMs,
+    outputDurationMs: parsed.outputDurationMs,
+    generation: parsed.generation,
+    conditionStrength: parsed.conditionStrength,
+  });
+
+  return composeMusicFromPlan(
+    compositionPlan,
+    {
+      clientRequestId: parsed.requestId,
+      generationMode: "referenceConditioning",
+      submittedCompositionPlan: compositionPlan,
+      sourceProviderSongId,
+    },
+    deps,
+  );
 }
 
 function pathBasename(assetPath: string): string {
