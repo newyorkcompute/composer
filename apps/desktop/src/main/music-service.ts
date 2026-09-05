@@ -30,10 +30,19 @@ import {
   type MusicPlanRequest,
 } from "@composer/desktop/shared/music-generation-schema";
 import {
+  extractMusicGenerationResponseMetadata,
+  type MusicGenerationSuccessMetadata,
+} from "@composer/desktop/shared/music-generation-provenance";
+import {
   calculateComposeTimeoutMs,
   calculatePlanDraftTimeoutMs,
   getComposeAudioDurationMs,
 } from "@composer/desktop/shared/music-timeout-policy";
+
+export interface MusicGenerationResult {
+  audio: Uint8Array;
+  metadata: MusicGenerationSuccessMetadata;
+}
 
 const MUSIC_MODEL_ID = "music_v2" as const;
 const MUSIC_OUTPUT_FORMAT = "mp3_48000_192" as const;
@@ -598,10 +607,10 @@ export async function draftCompositionPlan(
   }
 }
 
-export async function generateMusic(
+export async function generateMusicDetailed(
   request: MusicGenerationRequest,
   deps: MusicServiceDeps = {},
-): Promise<Uint8Array> {
+): Promise<MusicGenerationResult> {
   const parsed = musicGenerationRequestSchema.parse(request);
   const apiKey = getApiKey(deps.env);
   if (!apiKey) {
@@ -661,10 +670,30 @@ export async function generateMusic(
       );
     }
 
-    return await collectMusicStream(response.body, MAX_IMPORT_FILE_BYTES, {
+    const audio = await collectMusicStream(response.body, MAX_IMPORT_FILE_BYTES, {
       signal: abort.signal,
       externalSignal: deps.signal,
     });
+
+    const responseMetadata = extractMusicGenerationResponseMetadata(
+      response.headers,
+    );
+    const metadata: MusicGenerationSuccessMetadata =
+      "compositionPlan" in parsed
+        ? {
+            clientRequestId: parsed.requestId,
+            generationMode: "compositionPlan",
+            submittedCompositionPlan: parsed.compositionPlan,
+            ...responseMetadata,
+          }
+        : {
+            clientRequestId: parsed.requestId,
+            generationMode: "prompt",
+            providerPrompt: parsed.prompt,
+            ...responseMetadata,
+          };
+
+    return { audio, metadata };
   } catch (error) {
     if (
       error instanceof MusicNotConfiguredError ||
@@ -680,4 +709,12 @@ export async function generateMusic(
   } finally {
     disposeResponseAbort();
   }
+}
+
+export async function generateMusic(
+  request: MusicGenerationRequest,
+  deps: MusicServiceDeps = {},
+): Promise<Uint8Array> {
+  const result = await generateMusicDetailed(request, deps);
+  return result.audio;
 }

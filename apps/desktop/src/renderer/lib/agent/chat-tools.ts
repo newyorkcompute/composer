@@ -15,6 +15,14 @@ import {
   DEFAULT_MUSIC_BAR_COUNT,
 } from "@/lib/music/elevenlabs-generation";
 import {
+  buildGenerationSuccessMetadata,
+} from "@/lib/music/audio-generation-preview";
+import {
+  assembleClipGenerationMetadata,
+} from "@composer/desktop/shared/music-generation-provenance";
+import type { CompositionPlan } from "../../../shared/music-generation-schema";
+import type { ImportedAudioFile } from "../../../shared/ipc";
+import {
   invokeMusicGenerate,
   invokeMusicPlan,
   isMusicCancelledError,
@@ -229,9 +237,11 @@ function runEditNotesTool(
 }
 
 interface PlaceGeneratedAudioInput {
-  imported: { assetPath: string; url: string };
+  imported: ImportedAudioFile;
   clipName: string;
-  prompt: string;
+  userPrompt: string;
+  providerPrompt?: string;
+  compositionPlan?: CompositionPlan;
   musicLengthMs: number;
   barRange: BarRange;
   maxDurationBeats?: number;
@@ -289,6 +299,19 @@ async function placeGeneratedAudioPreview(
     patches.push({ type: "addAudioTrack", track });
   }
 
+  const generationMetadata = assembleClipGenerationMetadata({
+    userPrompt: input.userPrompt,
+    barRange: input.barRange,
+    musicLengthMs: input.musicLengthMs,
+    success: buildGenerationSuccessMetadata({
+      imported: input.imported,
+      providerPrompt: input.providerPrompt,
+      compositionPlan: input.compositionPlan,
+    }),
+    providerPrompt: input.providerPrompt,
+    compositionPlan: input.compositionPlan,
+  });
+
   const clip: AudioClip = {
     id: createClipId("audio-ai"),
     trackId,
@@ -298,15 +321,7 @@ async function placeGeneratedAudioPreview(
     assetPath: input.imported.assetPath,
     locked: false,
     ...DEFAULT_AUDIO_CLIP_FIELDS,
-    generationMetadata: {
-      provider: "elevenlabs",
-      modelId: "music_v2",
-      prompt: input.prompt,
-      generatedAt: new Date().toISOString(),
-      musicLengthMs: input.musicLengthMs,
-      barRange: input.barRange,
-      outputFormat: "mp3_48000_192",
-    },
+    generationMetadata,
   };
   patches.push({ type: "addAudioClip", trackId, clip });
 
@@ -391,7 +406,8 @@ async function runGenerateAudio(
       {
         imported,
         clipName: clipNameFromPrompt(input.prompt),
-        prompt: input.prompt.trim(),
+        userPrompt: input.prompt.trim(),
+        providerPrompt: enrichedPrompt,
         musicLengthMs: timing.musicLengthMs,
         barRange,
         maxDurationBeats: targetDurationBeats,
@@ -477,6 +493,12 @@ async function runGenerateAudioFromPlan(
   const store = deps.getStore();
   const project = store.committed;
   const chunks = input.compositionPlan.chunks;
+  const normalizedPlan: CompositionPlan = {
+    chunks: chunks.map((chunk) => ({
+      ...chunk,
+      negativeStyles: chunk.negativeStyles ?? [],
+    })),
+  };
   const startBar =
     input.startBar ?? project.selection.barRange?.startBar ?? 0;
   const totalMs = chunks.reduce((sum, chunk) => sum + chunk.durationMs, 0);
@@ -489,12 +511,7 @@ async function runGenerateAudioFromPlan(
   let imported;
   try {
     imported = await invokeMusicGenerate({
-      compositionPlan: {
-        chunks: chunks.map((chunk) => ({
-          ...chunk,
-          negativeStyles: chunk.negativeStyles ?? [],
-        })),
-      },
+      compositionPlan: normalizedPlan,
       forceInstrumental: !input.vocals,
       projectGeneration: generationAtStart,
     });
@@ -531,7 +548,8 @@ async function runGenerateAudioFromPlan(
       {
         imported,
         clipName: clipNameFromPrompt(planSummary || "Composition"),
-        prompt: `Composition plan: ${planSummary}`,
+        userPrompt: `Composition plan: ${planSummary}`,
+        compositionPlan: normalizedPlan,
         musicLengthMs: totalMs,
         barRange,
         trackId: input.trackId,

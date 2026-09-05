@@ -18,14 +18,14 @@ const trustedWindow = vi.fn();
 const importAudioFromBytes = vi.fn();
 const deleteStagedAsset = vi.fn();
 const resolveApiKey = vi.fn();
-const generateMusic = vi.fn();
+const generateMusicDetailed = vi.fn();
 const draftCompositionPlan = vi.fn();
 
 vi.mock("../music-service", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../music-service")>();
   return {
     ...actual,
-    generateMusic,
+    generateMusicDetailed,
     draftCompositionPlan,
   };
 });
@@ -53,12 +53,19 @@ describe("registerMusicIpcHandlers", () => {
     importAudioFromBytes.mockReset();
     deleteStagedAsset.mockReset();
     resolveApiKey.mockReset();
-    generateMusic.mockReset();
+    generateMusicDetailed.mockReset();
     draftCompositionPlan.mockReset();
     resolveApiKey.mockResolvedValue("test-key");
     importAudioFromBytes.mockResolvedValue(IMPORTED_AUDIO);
     deleteStagedAsset.mockResolvedValue(undefined);
-    generateMusic.mockResolvedValue(new Uint8Array([1, 2, 3]));
+    generateMusicDetailed.mockResolvedValue({
+      audio: new Uint8Array([1, 2, 3]),
+      metadata: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Warm pads",
+      },
+    });
     draftCompositionPlan.mockResolvedValue({ chunks: [] });
 
     const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
@@ -75,14 +82,21 @@ describe("registerMusicIpcHandlers", () => {
     expect(handler).toBeTypeOf("function");
 
     let capturedSignal: AbortSignal | undefined;
-    generateMusic.mockImplementation(async (_request, deps) => {
+    generateMusicDetailed.mockImplementation(async (_request, deps) => {
       capturedSignal = deps?.signal;
-      return new Uint8Array([1]);
+      return {
+        audio: new Uint8Array([1]),
+        metadata: {
+          clientRequestId: REQUEST_ID,
+          generationMode: "prompt",
+          providerPrompt: "Warm pads",
+        },
+      };
     });
 
     await handler?.({}, GENERATE_INPUT);
 
-    expect(generateMusic).toHaveBeenCalledOnce();
+    expect(generateMusicDetailed).toHaveBeenCalledOnce();
     expect(capturedSignal?.aborted).toBe(false);
   });
 
@@ -93,7 +107,7 @@ describe("registerMusicIpcHandlers", () => {
     expect(cancelHandler).toBeTypeOf("function");
 
     let capturedSignal: AbortSignal | undefined;
-    generateMusic.mockImplementation((_request, deps) =>
+    generateMusicDetailed.mockImplementation((_request, deps) =>
       new Promise((resolve, reject) => {
         const signal = deps?.signal;
         capturedSignal = signal;
@@ -112,7 +126,18 @@ describe("registerMusicIpcHandlers", () => {
           },
           { once: true },
         );
-        setTimeout(() => resolve(new Uint8Array([1])), 50);
+        setTimeout(
+          () =>
+            resolve({
+              audio: new Uint8Array([1]),
+              metadata: {
+                clientRequestId: REQUEST_ID,
+                generationMode: "prompt",
+                providerPrompt: "Warm pads",
+              },
+            }),
+          50,
+        );
       }),
     );
 
@@ -125,14 +150,21 @@ describe("registerMusicIpcHandlers", () => {
     expect(importAudioFromBytes).not.toHaveBeenCalled();
   });
 
-  it("does not import when cancelled after generateMusic returns", async () => {
+  it("does not import when cancelled after generateMusicDetailed returns", async () => {
     const handler = handlers.get(IPC_CHANNELS.musicGenerate);
     expect(handler).toBeTypeOf("function");
 
-    generateMusic.mockImplementation(async (_request, deps) => {
+    generateMusicDetailed.mockImplementation(async (_request, deps) => {
       expect(deps?.signal?.aborted).toBe(false);
       registry.cancel(REQUEST_ID);
-      return new Uint8Array([1, 2, 3]);
+      return {
+        audio: new Uint8Array([1, 2, 3]),
+        metadata: {
+          clientRequestId: REQUEST_ID,
+          generationMode: "prompt",
+          providerPrompt: "Warm pads",
+        },
+      };
     });
 
     await expect(handler?.({}, GENERATE_INPUT)).rejects.toThrow(/cancelled/i);
@@ -222,7 +254,7 @@ describe("registerMusicIpcHandlers", () => {
         },
       ],
     };
-    generateMusic.mockRejectedValue(
+    generateMusicDetailed.mockRejectedValue(
       new MusicGenerationError(
         "ElevenLabs rejected the composition plan and provided a corrected suggestion. (Request ID: req-plan)",
         {
@@ -244,5 +276,21 @@ describe("registerMusicIpcHandlers", () => {
       compositionPlanSuggestion: correctedPlan,
     });
     expect(importAudioFromBytes).not.toHaveBeenCalled();
+  });
+
+  it("returns imported audio with generation success metadata", async () => {
+    const handler = handlers.get(IPC_CHANNELS.musicGenerate);
+    expect(handler).toBeTypeOf("function");
+
+    const result = await handler?.({}, GENERATE_INPUT);
+
+    expect(result).toEqual({
+      ...IMPORTED_AUDIO,
+      generationSuccess: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Warm pads",
+      },
+    });
   });
 });

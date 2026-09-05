@@ -7,6 +7,7 @@ import {
 } from "@composer/desktop/shared/music-generation-failure";
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import type { ImportedAudioFile } from "../../shared/ipc";
+import { parseMusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
   musicGenerationRequestSchema,
   musicPlanRequestSchema,
@@ -17,7 +18,7 @@ import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import { MusicRequestRegistry } from "../music-request-registry";
 import {
   draftCompositionPlan,
-  generateMusic,
+  generateMusicDetailed,
   MusicNotConfiguredError,
 } from "../music-service";
 import type { ProjectService } from "../project-service";
@@ -67,7 +68,7 @@ export function registerMusicIpcHandlers(
     const signal = registry.register(request.requestId);
     try {
       const apiKey = await settings.resolveApiKey();
-      const audio = await generateMusic(request, {
+      const generation = await generateMusicDetailed(request, {
         env: { ELEVENLABS_API_KEY: apiKey },
         signal,
       });
@@ -76,13 +77,18 @@ export function registerMusicIpcHandlers(
       }
       const imported = await service.importAudioFromBytes(
         `eleven-music-${Date.now()}.mp3`,
-        audio,
+        generation.audio,
         request.projectGeneration,
       );
       return discardImportedAudioIfCancelled(
         service,
         signal,
-        imported,
+        {
+          ...imported,
+          generationSuccess: parseMusicGenerationSuccessMetadata(
+            generation.metadata,
+          ),
+        },
         request.projectGeneration,
       );
     } catch (error) {

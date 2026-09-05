@@ -20,6 +20,7 @@ import type {
 import { AGENT_IPC_CHANNELS } from "./agent-chat";
 import type { StoredChat } from "./chat-file";
 import type { Project } from "../renderer/lib/project";
+import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import type {
   SampleLibraryRoot,
   SampleLibraryScanResult,
@@ -111,6 +112,8 @@ export interface ImportedAudioFile {
   name: string;
   assetPath: string;
   url: string;
+  /** Successful ElevenLabs generation metadata from the main process. */
+  generationSuccess?: MusicGenerationSuccessMetadata;
 }
 
 export interface StemWavExport {

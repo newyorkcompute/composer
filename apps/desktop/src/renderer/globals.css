@@ -2540,6 +2540,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   margin: 0;
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .editor-audio-editor-hint {
@@ -2547,6 +2549,27 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   font-size: var(--type-caption-size);
   line-height: 1.4;
   color: var(--muted-foreground);
+}
+
+.editor-audio-editor-provenance {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.editor-audio-editor-provenance-title {
+  margin: 0 0 0.5rem;
+  font-size: var(--type-label-size);
+  font-weight: 600;
+}
+
+.editor-audio-editor-provenance-rights {
+  margin: 0.75rem 0 0;
+  font-size: var(--type-caption-size);
+  line-height: 1.4;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .editor-audio-editor-empty {

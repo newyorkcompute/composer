@@ -10,6 +10,12 @@ import {
 } from "@/lib/project";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
+  assembleClipGenerationMetadata,
+  parseMusicGenerationSuccessMetadata,
+  type MusicGenerationSuccessMetadata,
+} from "@composer/desktop/shared/music-generation-provenance";
+import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import {
   DEFAULT_MUSIC_BAR_COUNT,
   type MusicGenerationTiming,
 } from "./elevenlabs-generation";
@@ -56,12 +62,38 @@ function clipNameFromPrompt(prompt: string): string {
   return `${normalized.slice(0, 43).trimEnd()}…`;
 }
 
+export function buildGenerationSuccessMetadata(input: {
+  imported: ImportedAudioFile;
+  providerPrompt?: string;
+  compositionPlan?: CompositionPlan;
+}): MusicGenerationSuccessMetadata {
+  const success = input.imported.generationSuccess;
+  if (!success) {
+    throw new Error("Generated audio is missing provenance metadata.");
+  }
+
+  return parseMusicGenerationSuccessMetadata({
+    ...success,
+    ...(success.generationMode === "prompt"
+      ? { providerPrompt: input.providerPrompt ?? success.providerPrompt }
+      : {
+          submittedCompositionPlan:
+            input.compositionPlan ?? success.submittedCompositionPlan,
+        }),
+  });
+}
+
+/**
+ * @internal Exported for unit tests of the direct UI generation clip path.
+ */
 export function buildAudioGenerationResult(input: {
   project: Project;
   target: AudioGenerationTarget;
   imported: ImportedAudioFile;
   durationBeats: number;
   prompt: string;
+  providerPrompt?: string;
+  compositionPlan?: CompositionPlan;
   timing: MusicGenerationTiming;
   generatedAt?: string;
 }): AudioGenerationResult {
@@ -85,6 +117,21 @@ export function buildAudioGenerationResult(input: {
     throw new Error("Generated audio does not fit in the project timeline.");
   }
 
+  const success = buildGenerationSuccessMetadata({
+    imported: input.imported,
+    providerPrompt: input.providerPrompt,
+    compositionPlan: input.compositionPlan,
+  });
+  const generationMetadata = assembleClipGenerationMetadata({
+    userPrompt: input.prompt,
+    barRange: input.target.barRange,
+    musicLengthMs: input.timing.musicLengthMs,
+    generatedAt: input.generatedAt,
+    success,
+    providerPrompt: input.providerPrompt,
+    compositionPlan: input.compositionPlan,
+  });
+
   const clip: AudioClip = {
     id: createClipId("audio-ai"),
     trackId: track.id,
@@ -94,15 +141,7 @@ export function buildAudioGenerationResult(input: {
     assetPath: input.imported.assetPath,
     locked: false,
     ...DEFAULT_AUDIO_CLIP_FIELDS,
-    generationMetadata: {
-      provider: "elevenlabs",
-      modelId: "music_v2",
-      prompt: input.prompt.trim(),
-      generatedAt: input.generatedAt ?? new Date().toISOString(),
-      musicLengthMs: input.timing.musicLengthMs,
-      barRange: input.target.barRange,
-      outputFormat: "mp3_48000_192",
-    },
+    generationMetadata,
   };
   return {
     clip,
