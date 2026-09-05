@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
-import { findAudioClipById } from "@/lib/music/inpaint-source-stale";
+import { reconcileAudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-target";
 import { useProjectStore } from "@/hooks/useProjectStore";
 
 export function useAudioStemSeparationTarget() {
@@ -30,11 +30,11 @@ export function useAudioStemSeparationTarget() {
 
   useEffect(() => {
     if (!audioStemSeparationTarget) return;
-    const clip = findAudioClipById(project, audioStemSeparationTarget.clipId);
-    if (
-      !clip ||
-      clip.trackId !== audioStemSeparationTarget.trackId
-    ) {
+    const next = reconcileAudioStemSeparationTarget(
+      project,
+      audioStemSeparationTarget,
+    );
+    if (next === null) {
       setAudioStemSeparationTarget(null);
     }
   }, [audioStemSeparationTarget, project]);

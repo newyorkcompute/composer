@@ -6,6 +6,7 @@ import {
   buildElevenLabsGenerationMetadata,
   containsCredentialLikeKey,
   credentialSafeElevenLabsAudioGenerationMetadataSchema,
+  credentialSafeElevenLabsAudioGenerationMetadataV7Schema,
   extractMusicGenerationResponseMetadata,
   MAX_GENERATION_PROMPT_LENGTH,
   MAX_PROVIDER_PROMPT_LENGTH,
@@ -340,6 +341,36 @@ describe("music-generation-provenance", () => {
     );
     expect(
       withSamePrompt.rows.some((row) => row.label === "Provider prompt"),
+    ).toBe(false);
+  });
+
+  it("allows sub-3s musicLengthMs only for stemSeparation metadata", () => {
+    expect(
+      safeParseElevenLabsAudioGenerationMetadata({
+        ...VALID_V7_METADATA,
+        generationMode: "stemSeparation",
+        clientRequestId: REQUEST_ID,
+        stemLabel: "vocals",
+        musicLengthMs: 1_500,
+        outputFormat: "mp3_44100_128",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      safeParseElevenLabsAudioGenerationMetadata({
+        ...VALID_V7_METADATA,
+        generationMode: "prompt",
+        clientRequestId: REQUEST_ID,
+        providerPrompt: "Dark pad",
+        musicLengthMs: 2_999,
+      }).success,
+    ).toBe(false);
+
+    expect(
+      credentialSafeElevenLabsAudioGenerationMetadataV7Schema.safeParse({
+        ...VALID_V7_METADATA,
+        musicLengthMs: 2_999,
+      }).success,
     ).toBe(false);
   });
 });

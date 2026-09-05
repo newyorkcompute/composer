@@ -236,6 +236,96 @@ describe("buildChatContextRefs", () => {
     expect(refs.filter((r) => r.kind === "track")).toHaveLength(1);
   });
 
+  it("adds stem-separation target clip and track refs even without selection", () => {
+    const project = projectWithSelection(
+      { barRange: null, trackIds: [], clipIds: [] },
+      [
+        ...DEMO_PROJECT.tracks,
+        {
+          id: "trk-vox",
+          name: "Vox",
+          kind: "audio",
+          mute: false,
+          solo: false,
+          volume: 1,
+          pan: 0,
+          locked: false,
+          clips: [
+            {
+              id: "clip-vox",
+              trackId: "trk-vox",
+              name: "Short Hook",
+              startBeat: 0,
+              durationBeats: 2,
+              assetPath: "/tmp/vox.mp3",
+              locked: false,
+              ...DEFAULT_AUDIO_CLIP_FIELDS,
+            },
+          ],
+        },
+      ],
+    );
+    const refs = buildChatContextRefs(project, {
+      audioStemSeparationTarget: {
+        clipId: "clip-vox",
+        trackId: "trk-vox",
+      },
+    });
+    expect(refs).toEqual([
+      {
+        kind: "audioClip",
+        clipId: "clip-vox",
+        trackId: "trk-vox",
+        name: "Short Hook",
+      },
+      {
+        kind: "track",
+        trackId: "trk-vox",
+        name: "Vox",
+        trackKind: "audio",
+      },
+    ]);
+  });
+
+  it("dedupes stem-separation target refs when the clip is already selected", () => {
+    const project = projectWithSelection(
+      { clipIds: ["clip-vox"], trackIds: ["trk-vox"], barRange: null },
+      [
+        ...DEMO_PROJECT.tracks,
+        {
+          id: "trk-vox",
+          name: "Vox",
+          kind: "audio",
+          mute: false,
+          solo: false,
+          volume: 1,
+          pan: 0,
+          locked: false,
+          clips: [
+            {
+              id: "clip-vox",
+              trackId: "trk-vox",
+              name: "Short Hook",
+              startBeat: 0,
+              durationBeats: 2,
+              assetPath: "/tmp/vox.mp3",
+              locked: false,
+              ...DEFAULT_AUDIO_CLIP_FIELDS,
+            },
+          ],
+        },
+      ],
+    );
+    const refs = buildChatContextRefs(project, {
+      audioStemSeparationTarget: {
+        clipId: "clip-vox",
+        trackId: "trk-vox",
+      },
+    });
+    expect(refs.filter((ref) => ref.kind === "audioClip")).toHaveLength(1);
+    expect(refs.filter((ref) => ref.kind === "track")).toHaveLength(1);
+  });
+
   it("ignores stale track and clip ids", () => {
     const project = projectWithSelection({
       trackIds: ["trk-missing", "trk-lead"],

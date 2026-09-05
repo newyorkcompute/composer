@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { UIMessage } from "ai";
 import { ArrowUp, Check, Square } from "lucide-react";
 
@@ -206,6 +206,12 @@ export function ChatPanel({
   onAudioStemSeparationTargetClear,
 }: ChatPanelProps) {
   const { store, dispatch } = useProjectStore();
+  const [prompt, setPrompt] = useState("");
+  const audioStemSeparationTargetRef = useRef(audioStemSeparationTarget);
+  useLayoutEffect(() => {
+    audioStemSeparationTargetRef.current = audioStemSeparationTarget;
+  });
+
   const {
     messages,
     error,
@@ -215,17 +221,24 @@ export function ChatPanel({
     clearError,
     applyPreview,
     rejectPreview,
-  } = useComposerChat();
-
-  const [prompt, setPrompt] = useState("");
+  } = useComposerChat({
+    getAudioStemSeparationTarget: () =>
+      audioStemSeparationTargetRef.current ?? null,
+  });
 
   const contextRefs = useMemo(
     () =>
       buildChatContextRefs(store.committed, {
         audioTarget,
         audioInpaintTarget,
+        audioStemSeparationTarget,
       }),
-    [audioInpaintTarget, audioTarget, store.committed],
+    [
+      audioInpaintTarget,
+      audioStemSeparationTarget,
+      audioTarget,
+      store.committed,
+    ],
   );
 
   const audioTrack = audioTarget
@@ -249,11 +262,19 @@ export function ChatPanel({
       const refs = buildChatContextRefs(store.committed, {
         audioTarget,
         audioInpaintTarget,
+        audioStemSeparationTarget,
       });
       sendChatMessage(trimmed, refs.length > 0 ? refs : undefined);
       setPrompt("");
     },
-    [audioInpaintTarget, audioTarget, isBusy, sendChatMessage, store.committed],
+    [
+      audioInpaintTarget,
+      audioStemSeparationTarget,
+      audioTarget,
+      isBusy,
+      sendChatMessage,
+      store.committed,
+    ],
   );
 
   const dismissContextRef = useCallback(
@@ -263,16 +284,20 @@ export function ChatPanel({
         project: store.committed,
         audioTarget,
         audioInpaintTarget,
+        audioStemSeparationTarget,
         dispatch,
         onAudioTargetClear,
         onAudioInpaintTargetClear,
+        onAudioStemSeparationTargetClear,
       });
     },
     [
       audioInpaintTarget,
+      audioStemSeparationTarget,
       audioTarget,
       dispatch,
       onAudioInpaintTargetClear,
+      onAudioStemSeparationTargetClear,
       onAudioTargetClear,
       store.committed,
     ],

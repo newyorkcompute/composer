@@ -93,4 +93,37 @@ describe("buildAudioStemSeparationPreviewResult", () => {
       expect(stemClip.generationMetadata?.providerRequestId).toBe("provider-req-1");
     }
   });
+
+  it("preserves exact sub-3s musicLengthMs for short source clips", () => {
+    const shortClip = {
+      ...clip,
+      durationBeats: 2,
+    };
+    const shortProject = {
+      ...project,
+      tempo: 120,
+      tracks: [...DEMO_PROJECT.tracks, { ...track, clips: [shortClip] }],
+    };
+    const preview = buildAudioStemSeparationPreviewResult({
+      project: shortProject,
+      sourceClip: shortClip,
+      clientRequestId: "00000000-0000-4000-8000-000000000001",
+      separation: {
+        clientRequestId: "00000000-0000-4000-8000-000000000001",
+        providerRequestId: "provider-req-1",
+        stems: [
+          {
+            name: "vocals.mp3",
+            assetPath: "assets/vocals.mp3",
+            url: "composer-asset://vocals.mp3",
+            stemLabel: "vocals",
+          },
+        ],
+      },
+    });
+    const stemClip = preview.patches.find(
+      (patch) => patch.type === "addAudioClip",
+    )?.clip;
+    expect(stemClip?.generationMetadata?.musicLengthMs).toBe(1_000);
+  });
 });

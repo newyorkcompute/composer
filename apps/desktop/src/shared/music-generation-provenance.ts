@@ -87,17 +87,31 @@ export const wordTimestampSchema = z
     message: "endMs must be greater than startMs",
   });
 
-export const elevenLabsAudioGenerationMetadataV7Schema = z
+export const MUSIC_LENGTH_MS_MAX = 600_000;
+export const MUSIC_LENGTH_MS_GENERATION_MIN = 3_000;
+export const MUSIC_LENGTH_MS_STEM_SEPARATION_MIN = 1;
+
+const elevenLabsAudioGenerationMetadataCoreSchema = z
   .object({
     provider: z.literal("elevenlabs"),
     modelId: z.literal(ELEVENLABS_MUSIC_MODEL_ID),
     prompt: z.string().trim().min(1).max(MAX_GENERATION_PROMPT_LENGTH),
     generatedAt: z.string().datetime(),
-    musicLengthMs: z.number().int().min(3_000).max(600_000),
     barRange: barRangeSchema,
     outputFormat: z.enum(ELEVENLABS_MUSIC_OUTPUT_FORMATS),
   })
   .strict();
+
+export const elevenLabsAudioGenerationMetadataV7Schema =
+  elevenLabsAudioGenerationMetadataCoreSchema
+    .extend({
+      musicLengthMs: z
+        .number()
+        .int()
+        .min(MUSIC_LENGTH_MS_GENERATION_MIN)
+        .max(MUSIC_LENGTH_MS_MAX),
+    })
+    .strict();
 
 export type ElevenLabsAudioGenerationMetadataV7 = z.infer<
   typeof elevenLabsAudioGenerationMetadataV7Schema
@@ -227,11 +241,37 @@ function refineGenerationModeInvariants(
   }
 }
 
+function refineMusicLengthMs(
+  metadata: {
+    generationMode?: z.infer<typeof generationModeSchema>;
+    musicLengthMs: number;
+  },
+  ctx: z.RefinementCtx,
+): void {
+  const minMs =
+    metadata.generationMode === "stemSeparation"
+      ? MUSIC_LENGTH_MS_STEM_SEPARATION_MIN
+      : MUSIC_LENGTH_MS_GENERATION_MIN;
+  if (metadata.musicLengthMs < minMs) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["musicLengthMs"],
+      message: `musicLengthMs must be at least ${minMs}.`,
+    });
+  }
+}
+
 export const elevenLabsAudioGenerationMetadataSchema =
-  elevenLabsAudioGenerationMetadataV7Schema
-    .extend(elevenLabsAudioGenerationMetadataV8FieldsSchema.shape)
+  elevenLabsAudioGenerationMetadataCoreSchema
+    .extend({
+      musicLengthMs: z.number().int().min(1).max(MUSIC_LENGTH_MS_MAX),
+      ...elevenLabsAudioGenerationMetadataV8FieldsSchema.shape,
+    })
     .strict()
-    .superRefine(refineGenerationModeInvariants);
+    .superRefine((metadata, ctx) => {
+      refineGenerationModeInvariants(metadata, ctx);
+      refineMusicLengthMs(metadata, ctx);
+    });
 
 export type ElevenLabsAudioGenerationMetadata = z.infer<
   typeof elevenLabsAudioGenerationMetadataSchema

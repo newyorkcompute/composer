@@ -42,6 +42,7 @@ import {
   findAudioClipById,
   inpaintSourceSnapshotMatches,
 } from "@/lib/music/inpaint-source-stale";
+import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { mergeIntoPreview } from "@/lib/project/preview-transaction";
 import {
   buildPlanSectionPatchesFromStore,
@@ -87,6 +88,7 @@ export interface ChatToolDeps {
   getStore(): ProjectStore;
   dispatch(action: StoreAction): void;
   getProjectGeneration(): number;
+  getAudioStemSeparationTarget?(): AudioStemSeparationTarget | null;
 }
 
 /** Staged asset paths belonging to the active (unapplied) audio preview. */
@@ -704,11 +706,24 @@ async function runSeparateAudioStems(
   const store = deps.getStore();
   const project = store.committed;
 
-  const clipId =
-    input.clipId ??
-    (project.selection.clipIds.length === 1
-      ? project.selection.clipIds[0]
-      : undefined);
+  const boundStemTarget = deps.getAudioStemSeparationTarget?.() ?? null;
+  let clipId = input.clipId;
+  if (boundStemTarget) {
+    if (clipId && clipId !== boundStemTarget.clipId) {
+      return {
+        ok: false,
+        error:
+          "Stem separation is bound to a different clip than the one requested.",
+      };
+    }
+    clipId = boundStemTarget.clipId;
+  } else {
+    clipId =
+      clipId ??
+      (project.selection.clipIds.length === 1
+        ? project.selection.clipIds[0]
+        : undefined);
+  }
   if (!clipId) {
     return {
       ok: false,
@@ -751,12 +766,16 @@ async function runSeparateAudioStems(
     };
   }
 
-  if (deps.getProjectGeneration() !== generationAtStart) {
+  const cleanupImportedStems = async () => {
     await Promise.all(
       separation.stems.map((stem) =>
         cleanupStagedAsset(stem.assetPath, generationAtStart),
       ),
     );
+  };
+
+  if (deps.getProjectGeneration() !== generationAtStart) {
+    await cleanupImportedStems();
     return STEM_SEPARATION_GENERATION_STALE_RESULT;
   }
 
@@ -767,86 +786,77 @@ async function runSeparateAudioStems(
     !freshClip ||
     !inpaintSourceSnapshotMatches(sourceSnapshot, freshClip, freshProject)
   ) {
-    await Promise.all(
-      separation.stems.map((stem) =>
-        cleanupStagedAsset(stem.assetPath, generationAtStart),
-      ),
-    );
+    await cleanupImportedStems();
     return STEM_SEPARATION_SOURCE_STALE_RESULT;
   }
 
-  const requiredCoverageBeats = computeRequiredStemCoverageBeats(freshClip);
-  let stemDurationBeats: number[];
   try {
-    stemDurationBeats = await Promise.all(
-      separation.stems.map((stem) =>
-        loadAudioDurationBeats(stem.url, freshProject.tempo),
-      ),
-    );
-  } catch {
-    await Promise.all(
-      separation.stems.map((stem) =>
-        cleanupStagedAsset(stem.assetPath, generationAtStart),
-      ),
-    );
+    const requiredCoverageBeats = computeRequiredStemCoverageBeats(freshClip);
+    let stemDurationBeats: number[];
+    try {
+      stemDurationBeats = await Promise.all(
+        separation.stems.map((stem) =>
+          loadAudioDurationBeats(stem.url, freshProject.tempo),
+        ),
+      );
+    } catch {
+      throw new Error("Returned stems could not be decoded for duration validation.");
+    }
+
+    const durationValidation = validateStemSeparationDurations({
+      requiredCoverageBeats,
+      stemDurationBeats,
+    });
+    if (!durationValidation.ok) {
+      throw new Error(durationValidation.message);
+    }
+
+    const preview = buildAudioStemSeparationPreviewResult({
+      project: freshProject,
+      sourceClip: freshClip,
+      separation,
+      clientRequestId: separation.clientRequestId,
+    });
+
+    const take: PreviewTake = {
+      id: `take-stems-${freshClip.id}`,
+      name: freshClip.name,
+      description: `Stem preview for "${freshClip.name}" (original retained; muted on Apply)`,
+      patches: preview.patches,
+    };
+    const transaction = mergeIntoPreview(freshStore, {
+      takes: [take],
+      activeTakeId: take.id,
+    });
+    deps.dispatch({ type: "START_PREVIEW", transaction });
+    for (const assetPath of preview.stagedAssetPaths) {
+      pendingPreviewAssets.add(assetPath);
+    }
+
+    return {
+      status: "preview-created",
+      tool: "separateAudioStems",
+      clipId: freshClip.id,
+      stemCount: separation.stems.length,
+      stemLabels: separation.stems.map((stem) => stem.stemLabel),
+      providerRequestId: separation.providerRequestId,
+      takes: transaction.takes.map((previewTake) => ({
+        name: previewTake.name,
+        description: previewTake.description,
+      })),
+      targetTracks: describePatchTargets(freshStore, preview.patches),
+      note: STEM_PREVIEW_NOTE,
+    };
+  } catch (error) {
+    await cleanupImportedStems();
     return {
       ok: false,
-      error: "Returned stems could not be decoded for duration validation.",
+      error:
+        error instanceof Error
+          ? error.message
+          : "Stem separation preview could not be created.",
     };
   }
-
-  const durationValidation = validateStemSeparationDurations({
-    requiredCoverageBeats,
-    stemDurationBeats,
-  });
-  if (!durationValidation.ok) {
-    await Promise.all(
-      separation.stems.map((stem) =>
-        cleanupStagedAsset(stem.assetPath, generationAtStart),
-      ),
-    );
-    return {
-      ok: false,
-      error: durationValidation.message,
-    };
-  }
-
-  const preview = buildAudioStemSeparationPreviewResult({
-    project: freshProject,
-    sourceClip: freshClip,
-    separation,
-    clientRequestId: separation.clientRequestId,
-  });
-
-  const take: PreviewTake = {
-    id: `take-stems-${freshClip.id}`,
-    name: freshClip.name,
-    description: `Stem preview for "${freshClip.name}" (original retained; muted on Apply)`,
-    patches: preview.patches,
-  };
-  const transaction = mergeIntoPreview(freshStore, {
-    takes: [take],
-    activeTakeId: take.id,
-  });
-  deps.dispatch({ type: "START_PREVIEW", transaction });
-  for (const assetPath of preview.stagedAssetPaths) {
-    pendingPreviewAssets.add(assetPath);
-  }
-
-  return {
-    status: "preview-created",
-    tool: "separateAudioStems",
-    clipId: freshClip.id,
-    stemCount: separation.stems.length,
-    stemLabels: separation.stems.map((stem) => stem.stemLabel),
-    providerRequestId: separation.providerRequestId,
-    takes: transaction.takes.map((previewTake) => ({
-      name: previewTake.name,
-      description: previewTake.description,
-    })),
-    targetTracks: describePatchTargets(freshStore, preview.patches),
-    note: STEM_PREVIEW_NOTE,
-  };
 }
 
 async function runGenerateAudioFromPlan(

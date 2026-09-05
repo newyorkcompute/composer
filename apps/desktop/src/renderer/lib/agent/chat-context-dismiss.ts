@@ -1,10 +1,15 @@
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
+import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import {
   inpaintTargetMatchesBarRange,
   inpaintTargetMatchesClip,
 } from "@/lib/music/audio-inpaint-target";
+import {
+  stemSeparationTargetMatchesClip,
+  stemSeparationTargetMatchesTrack,
+} from "@/lib/music/audio-stem-separation-target";
 import type { Project, StoreAction } from "@/lib/project";
 
 export function dismissChatContextRef(input: {
@@ -12,13 +17,18 @@ export function dismissChatContextRef(input: {
   project: Project;
   audioTarget: AudioGenerationTarget | null;
   audioInpaintTarget?: AudioInpaintTarget | null;
+  audioStemSeparationTarget?: AudioStemSeparationTarget | null;
   dispatch: (action: StoreAction) => void;
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear?: () => void;
+  onAudioStemSeparationTargetClear?: () => void;
 }): void {
   const selection = input.project.selection;
   const clearInpaint = input.onAudioInpaintTargetClear ?? input.onAudioTargetClear;
+  const clearStemSeparation =
+    input.onAudioStemSeparationTargetClear ?? input.onAudioTargetClear;
   const inpaintTarget = input.audioInpaintTarget;
+  const stemSeparationTarget = input.audioStemSeparationTarget;
 
   switch (input.ref.kind) {
     case "barRange": {
@@ -61,6 +71,12 @@ export function dismissChatContextRef(input: {
       if (inpaintTarget?.trackId === trackRef.trackId) {
         clearInpaint();
       }
+      if (
+        stemSeparationTarget != null &&
+        stemSeparationTargetMatchesTrack(stemSeparationTarget, trackRef.trackId)
+      ) {
+        clearStemSeparation();
+      }
       break;
     }
     case "section":
@@ -90,6 +106,12 @@ export function dismissChatContextRef(input: {
 
       if (matchesInpaintClip) {
         clearInpaint();
+      }
+      if (
+        stemSeparationTarget != null &&
+        stemSeparationTargetMatchesClip(stemSeparationTarget, clipRef.clipId)
+      ) {
+        clearStemSeparation();
       }
       break;
     }
