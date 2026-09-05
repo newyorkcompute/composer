@@ -57,6 +57,8 @@ export class SampleLibraryService {
   private cache: SampleLibraryScanResult | null = null;
   private cacheKey: string | null = null;
   private latestScanRequest = 0;
+  private scanQueue: Promise<void> = Promise.resolve();
+  private storeMutationQueue: Promise<void> = Promise.resolve();
 
   constructor(private readonly userDataDirectory: string) {}
 
@@ -83,26 +85,28 @@ export class SampleLibraryService {
       throw new Error("Selected path is not a folder.");
     }
 
-    const data = await this.readStore();
-    const containingRoot = data.roots.find((root) =>
-      isPathInsideRoot(root.path, folderPath),
-    );
-    if (containingRoot) {
-      return containingRoot;
-    }
+    return this.enqueueStoreMutation(async () => {
+      const data = await this.readStore();
+      const containingRoot = data.roots.find((root) =>
+        isPathInsideRoot(root.path, folderPath),
+      );
+      if (containingRoot) {
+        return containingRoot;
+      }
 
-    const root: SampleLibraryRoot = {
-      path: folderPath,
-      name: path.basename(folderPath),
-      addedAt: new Date().toISOString(),
-    };
-    data.roots = data.roots.filter(
-      (existing) => !isPathInsideRoot(folderPath, existing.path),
-    );
-    data.roots.push(root);
-    await this.writeStore(data);
-    this.invalidateCache();
-    return root;
+      const root: SampleLibraryRoot = {
+        path: folderPath,
+        name: path.basename(folderPath),
+        addedAt: new Date().toISOString(),
+      };
+      data.roots = data.roots.filter(
+        (existing) => !isPathInsideRoot(folderPath, existing.path),
+      );
+      data.roots.push(root);
+      await this.writeStore(data);
+      this.invalidateCache();
+      return root;
+    });
   }
 
   async removeRoot(rootPath: string): Promise<SampleLibraryRoot[]> {
@@ -110,21 +114,40 @@ export class SampleLibraryService {
       throw new Error("Invalid sample library root.");
     }
     const resolved = path.resolve(rootPath);
-    const data = await this.readStore();
-    data.roots = data.roots.filter(
-      (root) => path.resolve(root.path) !== resolved,
-    );
-    await this.writeStore(data);
-    this.invalidateCache();
-    return data.roots;
+    return this.enqueueStoreMutation(async () => {
+      const data = await this.readStore();
+      data.roots = data.roots.filter(
+        (root) => path.resolve(root.path) !== resolved,
+      );
+      await this.writeStore(data);
+      this.invalidateCache();
+      return data.roots;
+    });
   }
 
   async listEntries(forceRefresh = false): Promise<SampleLibraryScanResult> {
-    const data = await this.readStore();
-    const key = data.roots.map((root) => root.path).join("\0");
-    if (!forceRefresh && this.cache && this.cacheKey === key) {
-      return this.cache;
+    if (!forceRefresh) {
+      const data = await this.readStore();
+      const key = data.roots.map((root) => root.path).join("\0");
+      if (this.cache && this.cacheKey === key) {
+        return this.cache;
+      }
     }
+
+    return this.enqueueScan(async () => {
+      const data = await this.readStore();
+      const key = data.roots.map((root) => root.path).join("\0");
+      if (!forceRefresh && this.cache && this.cacheKey === key) {
+        return this.cache;
+      }
+      return this.scanEntries(data, key);
+    });
+  }
+
+  private async scanEntries(
+    data: PersistedLibrary,
+    key: string,
+  ): Promise<SampleLibraryScanResult> {
     const scanRequest = this.latestScanRequest + 1;
     this.latestScanRequest = scanRequest;
 
@@ -297,6 +320,24 @@ export class SampleLibraryService {
     this.cacheKey = null;
   }
 
+  private enqueueScan<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.scanQueue.then(operation, operation);
+    this.scanQueue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
+
+  private enqueueStoreMutation<T>(operation: () => Promise<T>): Promise<T> {
+    const result = this.storeMutationQueue.then(operation, operation);
+    this.storeMutationQueue = result.then(
+      () => undefined,
+      () => undefined,
+    );
+    return result;
+  }
+
   private async readStore(): Promise<PersistedLibrary> {
     try {
       const raw = await readFile(this.storePath, "utf8");
@@ -308,7 +349,7 @@ export class SampleLibraryService {
       ) {
         return emptyLibrary();
       }
-      const roots = (parsed as PersistedLibrary).roots.filter(
+      const storedRoots = (parsed as PersistedLibrary).roots.filter(
         (root): root is SampleLibraryRoot =>
           typeof root === "object" &&
           root !== null &&
@@ -316,6 +357,33 @@ export class SampleLibraryService {
           root.path.length > 0 &&
           typeof root.name === "string" &&
           typeof root.addedAt === "string",
+      );
+      const canonicalRoots: SampleLibraryRoot[] = [];
+      for (const root of storedRoots) {
+        try {
+          const canonicalPath = await realpath(path.resolve(root.path));
+          const rootStat = await stat(canonicalPath);
+          if (!rootStat.isDirectory()) continue;
+          canonicalRoots.push({
+            ...root,
+            path: canonicalPath,
+            name: path.basename(canonicalPath) || canonicalPath,
+          });
+        } catch {
+          // Missing and malformed persisted roots are ignored.
+        }
+      }
+
+      const uniqueRoots = [
+        ...new Map(canonicalRoots.map((root) => [root.path, root])).values(),
+      ];
+      const roots = uniqueRoots.filter(
+        (root) =>
+          !uniqueRoots.some(
+            (candidate) =>
+              candidate.path !== root.path &&
+              isPathInsideRoot(candidate.path, root.path),
+          ),
       );
       return { roots };
     } catch {

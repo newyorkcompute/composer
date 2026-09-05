@@ -51,6 +51,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
   const [foldersOpen, setFoldersOpen] = useState(false);
   const previewRequestRef = useRef(0);
   const refreshRequestRef = useRef(0);
+  const hasLoadedRef = useRef(false);
   const loading = loadingRequest !== null;
 
   const refresh = useCallback(async (force = false) => {
@@ -78,11 +79,16 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
   }, []);
 
   useEffect(() => {
+    if (!active || hasLoadedRef.current) return;
+    hasLoadedRef.current = true;
     void refresh(false);
+  }, [active, refresh]);
+
+  useEffect(() => {
     return () => {
       refreshRequestRef.current += 1;
     };
-  }, [refresh]);
+  }, []);
 
   useEffect(() => {
     samplePreviewPlayer.setVolume(previewVolume);

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AudioLines, Sparkles, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -48,6 +48,8 @@ export function RightRail({
   layoutBreakpoint,
 }: RightRailProps) {
   const [isNarrowLayout, setIsNarrowLayout] = useState(false);
+  const composerTabRef = useRef<HTMLButtonElement>(null);
+  const loopsTabRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia(`(max-width: ${layoutBreakpoint}px)`);
@@ -56,6 +58,21 @@ export function RightRail({
     mediaQuery.addEventListener("change", updateLayout);
     return () => mediaQuery.removeEventListener("change", updateLayout);
   }, [layoutBreakpoint]);
+
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    let nextTab: RightRailTab | null = null;
+    if (event.key === "ArrowLeft" || event.key === "Home") {
+      nextTab = "composer";
+    } else if (event.key === "ArrowRight" || event.key === "End") {
+      nextTab = "loops";
+    }
+    if (!nextTab) return;
+
+    event.preventDefault();
+    onTabChange(nextTab);
+    const nextRef = nextTab === "composer" ? composerTabRef : loopsTabRef;
+    requestAnimationFrame(() => nextRef.current?.focus());
+  };
 
   return (
     <aside
@@ -97,28 +114,34 @@ export function RightRail({
           aria-label="Side panel"
         >
           <button
+            ref={composerTabRef}
             type="button"
             role="tab"
             id="right-rail-tab-composer"
             aria-controls="right-rail-panel-composer"
             aria-selected={tab === "composer"}
+            tabIndex={tab === "composer" ? 0 : -1}
             className={cn(
               "editor-rail-tab",
               tab === "composer" && "is-selected",
             )}
             onClick={() => onTabChange("composer")}
+            onKeyDown={handleTabKeyDown}
           >
             <Sparkles size={14} aria-hidden />
             Composer
           </button>
           <button
+            ref={loopsTabRef}
             type="button"
             role="tab"
             id="right-rail-tab-loops"
             aria-controls="right-rail-panel-loops"
             aria-selected={tab === "loops"}
+            tabIndex={tab === "loops" ? 0 : -1}
             className={cn("editor-rail-tab", tab === "loops" && "is-selected")}
             onClick={() => onTabChange("loops")}
+            onKeyDown={handleTabKeyDown}
           >
             <AudioLines size={14} aria-hidden />
             Loops
