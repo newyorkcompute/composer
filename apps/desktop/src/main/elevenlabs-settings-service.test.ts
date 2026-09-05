@@ -101,6 +101,7 @@ describe("ElevenLabsSettingsService", () => {
           "A minimal warm ambient synthesizer pad with a clean ending.",
         musicLengthMs: 3_000,
         projectGeneration: 0,
+        requestId: "00000000-0000-4000-8000-000000000099",
       },
       { env: { ELEVENLABS_API_KEY: "env-secret" } },
     );

@@ -29,6 +29,7 @@ export const IPC_CHANNELS = {
   plannerPlan: "planner:plan",
   musicGenerate: "music:generate",
   musicPlan: "music:plan",
+  musicCancel: "music:cancel",
   settingsGetElevenLabs: "settings:elevenlabs:get",
   settingsSetElevenLabs: "settings:elevenlabs:set",
   settingsRemoveElevenLabs: "settings:elevenlabs:remove",
@@ -132,6 +133,8 @@ export interface ComposerDesktopApi {
     generate(request: MusicGenerationRequest): Promise<ImportedAudioFile>;
     /** Drafts an ElevenLabs composition plan (free; no credits). */
     plan(request: MusicPlanRequest): Promise<CompositionPlan>;
+    /** Aborts an in-flight music request by request id. */
+    cancel(requestId: string): Promise<void>;
   };
   settings: {
     getElevenLabs(): Promise<ElevenLabsSettingsStatus>;

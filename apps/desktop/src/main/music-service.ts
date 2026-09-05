@@ -3,6 +3,7 @@ import {
   ImportSizeError,
   MAX_IMPORT_FILE_BYTES,
 } from "@composer/desktop/shared/import-limits";
+import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import {
   compositionPlanSchema,
   musicGenerationRequestSchema,
@@ -40,7 +41,38 @@ export type MusicServiceEnvironment = {
 export type MusicServiceDeps = {
   env?: MusicServiceEnvironment;
   fetch?: typeof fetch;
+  signal?: AbortSignal;
 };
+
+function createFetchAbortSignal(
+  externalSignal: AbortSignal | undefined,
+  timeoutMs: number,
+): { signal: AbortSignal; dispose: () => void } {
+  const timeoutController = new AbortController();
+  const timeout = setTimeout(() => timeoutController.abort(), timeoutMs);
+  const signals: AbortSignal[] = [timeoutController.signal];
+  if (externalSignal) {
+    signals.push(externalSignal);
+  }
+  return {
+    signal: AbortSignal.any(signals),
+    dispose: () => clearTimeout(timeout),
+  };
+}
+
+function throwMusicFetchError(
+  error: unknown,
+  externalSignal: AbortSignal | undefined,
+  apiKey: string,
+): never {
+  if (externalSignal?.aborted) {
+    throw new MusicCancelledError();
+  }
+  if (error instanceof DOMException && error.name === "AbortError") {
+    throw new MusicGenerationError("ElevenLabs music generation timed out.");
+  }
+  throw normalizeMusicProviderError(error, apiKey);
+}
 
 class MusicProviderResponseError extends Error {
   constructor(
@@ -170,9 +202,16 @@ export function normalizeMusicProviderError(
   return new MusicGenerationError("ElevenLabs music generation failed.");
 }
 
+function throwIfMusicCancelled(signal?: AbortSignal): void {
+  if (signal?.aborted) {
+    throw new MusicCancelledError();
+  }
+}
+
 export async function collectMusicStream(
   stream: ReadableStream<Uint8Array>,
   maxBytes = MAX_IMPORT_FILE_BYTES,
+  signal?: AbortSignal,
 ): Promise<Uint8Array> {
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
@@ -180,6 +219,7 @@ export async function collectMusicStream(
 
   try {
     while (true) {
+      throwIfMusicCancelled(signal);
       const { done, value } = await reader.read();
       if (done) {
         break;
@@ -200,6 +240,8 @@ export async function collectMusicStream(
   } finally {
     reader.releaseLock();
   }
+
+  throwIfMusicCancelled(signal);
 
   if (totalBytes === 0) {
     throw new ImportSizeError("Import file is empty or invalid.");
@@ -293,11 +335,13 @@ export async function draftCompositionPlan(
   if (!apiKey) {
     throw new MusicNotConfiguredError();
   }
+  if (deps.signal?.aborted) {
+    throw new MusicCancelledError();
+  }
 
   const fetchMusic = deps.fetch ?? fetch;
-  const controller = new AbortController();
-  const timeout = setTimeout(
-    () => controller.abort(),
+  const { signal, dispose } = createFetchAbortSignal(
+    deps.signal,
     DEFAULT_PLAN_TIMEOUT_SECONDS * 1_000,
   );
 
@@ -313,7 +357,7 @@ export async function draftCompositionPlan(
         music_length_ms: parsed.musicLengthMs,
         model_id: MUSIC_MODEL_ID,
       }),
-      signal: controller.signal,
+      signal,
     });
 
     if (!response.ok) {
@@ -344,12 +388,16 @@ export async function draftCompositionPlan(
 
     return mapCompositionPlanResponse(responseBody);
   } catch (error) {
-    if (error instanceof MusicNotConfiguredError || error instanceof MusicGenerationError) {
+    if (
+      error instanceof MusicNotConfiguredError ||
+      error instanceof MusicGenerationError ||
+      error instanceof MusicCancelledError
+    ) {
       throw error;
     }
-    throw normalizeMusicProviderError(error, apiKey);
+    throwMusicFetchError(error, deps.signal, apiKey);
   } finally {
-    clearTimeout(timeout);
+    dispose();
   }
 }
 
@@ -362,11 +410,13 @@ export async function generateMusic(
   if (!apiKey) {
     throw new MusicNotConfiguredError();
   }
+  if (deps.signal?.aborted) {
+    throw new MusicCancelledError();
+  }
 
   const fetchMusic = deps.fetch ?? fetch;
-  const controller = new AbortController();
-  const timeout = setTimeout(
-    () => controller.abort(),
+  const { signal, dispose } = createFetchAbortSignal(
+    deps.signal,
     DEFAULT_MUSIC_TIMEOUT_SECONDS * 1_000,
   );
 
@@ -393,7 +443,7 @@ export async function generateMusic(
           "xi-api-key": apiKey,
         },
         body: JSON.stringify(requestBody),
-        signal: controller.signal,
+        signal,
       },
     );
 
@@ -419,13 +469,20 @@ export async function generateMusic(
       );
     }
 
-    return await collectMusicStream(response.body);
+    return await collectMusicStream(response.body, MAX_IMPORT_FILE_BYTES, deps.signal);
   } catch (error) {
-    if (error instanceof MusicNotConfiguredError || error instanceof ImportSizeError) {
+    if (
+      error instanceof MusicNotConfiguredError ||
+      error instanceof ImportSizeError ||
+      error instanceof MusicCancelledError
+    ) {
       throw error;
     }
-    throw normalizeMusicProviderError(error, apiKey);
+    if (error instanceof MusicGenerationError) {
+      throw error;
+    }
+    throwMusicFetchError(error, deps.signal, apiKey);
   } finally {
-    clearTimeout(timeout);
+    dispose();
   }
 }
