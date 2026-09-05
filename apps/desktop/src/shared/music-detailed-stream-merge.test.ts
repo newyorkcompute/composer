@@ -45,32 +45,74 @@ describe("music-detailed-stream-merge", () => {
     expect(metadata.languages?.[1]).toBe("fr");
   });
 
-  it("dedupes word timestamps and caps total count", () => {
+  it("appends equal-sized incremental word timestamp batches", () => {
     const first = mergeStreamWordTimestamps(undefined, [
       { word: "hello", startMs: 0, endMs: 100 },
       { word: "world", startMs: 100, endMs: 200 },
     ]);
-
-    const deduped = mergeStreamWordTimestamps(first, [
-      { word: "HELLO", startMs: 0, endMs: 100 },
-    ]);
-    expect(deduped).toEqual([
-      { word: "HELLO", startMs: 0, endMs: 100 },
-      { word: "world", startMs: 100, endMs: 200 },
-    ]);
-
-    const merged = mergeStreamWordTimestamps(deduped, [
+    const second = mergeStreamWordTimestamps(first, [
       { word: "again", startMs: 200, endMs: 300 },
+      { word: "soon", startMs: 300, endMs: 400 },
     ]);
-    expect(merged).toEqual([
-      { word: "HELLO", startMs: 0, endMs: 100 },
+
+    expect(second).toEqual([
+      { word: "hello", startMs: 0, endMs: 100 },
       { word: "world", startMs: 100, endMs: 200 },
       { word: "again", startMs: 200, endMs: 300 },
+      { word: "soon", startMs: 300, endMs: 400 },
     ]);
+  });
 
+  it("dedupes repeated word timestamp snapshots and applies timing corrections", () => {
+    const firstSnapshot = mergeStreamWordTimestamps(
+      undefined,
+      [
+        { word: "hello", startMs: 0, endMs: 100 },
+        { word: "world", startMs: 100, endMs: 200 },
+      ],
+      { snapshot: true },
+    );
+    const repeatedSnapshot = mergeStreamWordTimestamps(
+      firstSnapshot,
+      [
+        { word: "hello", startMs: 0, endMs: 100 },
+        { word: "world", startMs: 100, endMs: 200 },
+      ],
+      { snapshot: true },
+    );
+    expect(repeatedSnapshot).toEqual(firstSnapshot);
+
+    const corrected = mergeStreamWordTimestamps(repeatedSnapshot, [
+      { word: "Hello", startMs: 0, endMs: 100 },
+    ]);
+    expect(corrected[0]).toEqual({ word: "Hello", startMs: 0, endMs: 100 });
+  });
+
+  it("replaces incremental timestamps with a larger flagged snapshot", () => {
+    const incremental = mergeStreamWordTimestamps(undefined, [
+      { word: "one", startMs: 0, endMs: 50 },
+    ]);
+    const snapshot = mergeStreamWordTimestamps(
+      incremental,
+      [
+        { word: "one", startMs: 0, endMs: 50 },
+        { word: "two", startMs: 50, endMs: 100 },
+        { word: "three", startMs: 100, endMs: 150 },
+      ],
+      { snapshot: true },
+    );
+
+    expect(snapshot).toEqual([
+      { word: "one", startMs: 0, endMs: 50 },
+      { word: "two", startMs: 50, endMs: 100 },
+      { word: "three", startMs: 100, endMs: 150 },
+    ]);
+  });
+
+  it("caps cumulative word timestamps", () => {
     const overflow = mergeStreamWordTimestamps(
-      merged,
-      Array.from({ length: MAX_DETAILED_STREAM_WORD_TIMESTAMPS }, (_, index) => ({
+      undefined,
+      Array.from({ length: MAX_DETAILED_STREAM_WORD_TIMESTAMPS + 10 }, (_, index) => ({
         word: `w-${index}`,
         startMs: index * 10,
         endMs: index * 10 + 5,
@@ -80,20 +122,36 @@ describe("music-detailed-stream-merge", () => {
     expect(overflow).toHaveLength(MAX_DETAILED_STREAM_WORD_TIMESTAMPS);
   });
 
-  it("supports incremental and snapshot waveform merges without unbounded growth", () => {
+  it("appends incremental waveform batches and detects prefix snapshots", () => {
     const incremental = mergeStreamWaveformVisual(undefined, [1, 2, 3]);
     expect(mergeStreamWaveformVisual(incremental, [4, 5])).toEqual([1, 2, 3, 4, 5]);
 
-    const snapshot = mergeStreamWaveformVisual(incremental, [9, 8, 7], {
-      snapshot: true,
-    });
-    expect(snapshot).toEqual([9, 8, 7]);
+    expect(mergeStreamWaveformVisual(incremental, [1, 2, 3, 4, 5, 6])).toEqual([
+      1, 2, 3, 4, 5, 6,
+    ]);
 
-    const capped = mergeStreamWaveformVisual(
+    expect(mergeStreamWaveformVisual([1, 2, 3, 4, 5], [1, 2, 3])).toEqual([
+      1, 2, 3, 4, 5,
+    ]);
+  });
+
+  it("replaces waveform data for explicit snapshots without prefix overlap", () => {
+    const incremental = mergeStreamWaveformVisual(undefined, [1, 2, 3, 4, 5]);
+    expect(
+      mergeStreamWaveformVisual(incremental, [9, 8, 7], { snapshot: true }),
+    ).toEqual([9, 8, 7]);
+  });
+
+  it("caps waveform merges before exceeding sample limits", () => {
+    const base = mergeStreamWaveformVisual(
       undefined,
-      Array.from({ length: MAX_DETAILED_STREAM_WAVEFORM_SAMPLES + 10 }, () => 1),
-      { snapshot: true },
+      Array.from({ length: MAX_DETAILED_STREAM_WAVEFORM_SAMPLES - 2 }, () => 1),
     );
-    expect(capped).toHaveLength(MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
+    const merged = mergeStreamWaveformVisual(
+      base,
+      Array.from({ length: 10 }, () => 2),
+    );
+    expect(merged).toHaveLength(MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
+    expect(merged.at(-1)).toBe(2);
   });
 });

@@ -1176,6 +1176,121 @@ describe("composeMusicWithDetailedStream", () => {
     expect(phases).not.toContain("complete");
   });
 
+  it("surfaces specific parser failures without losing bounded messages", async () => {
+    const malformedFetch = vi.fn().mockResolvedValue(
+      new Response(
+        streamFromChunks([
+          new TextEncoder().encode(
+            encodeSseFrame({
+              event: "song_metadata",
+              data: "{bad-json",
+            }),
+          ),
+        ]),
+        { status: 200 },
+      ),
+    );
+    await expect(
+      composeMusicWithDetailedStream(
+        {
+          prompt: "Warm lo-fi beat",
+          music_length_ms: 10000,
+          force_instrumental: true,
+        },
+        {
+          clientRequestId: REQUEST_ID,
+          generationMode: "prompt",
+          providerPrompt: "Warm lo-fi beat",
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: malformedFetch,
+        },
+        Date.now() + 60_000,
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs returned malformed stream metadata.",
+    });
+
+    const invalidAudioFetch = vi.fn().mockResolvedValue(
+      new Response(
+        streamFromChunks([
+          new TextEncoder().encode(
+            [
+              encodeSseFrame({
+                event: "audio_chunk",
+                data: JSON.stringify({ audio_base64: "!!!" }),
+              }),
+              encodeSseFrame({ event: "done", data: "[DONE]" }),
+            ].join(""),
+          ),
+        ]),
+        { status: 200 },
+      ),
+    );
+    await expect(
+      composeMusicWithDetailedStream(
+        {
+          prompt: "Warm lo-fi beat",
+          music_length_ms: 10000,
+          force_instrumental: true,
+        },
+        {
+          clientRequestId: REQUEST_ID,
+          generationMode: "prompt",
+          providerPrompt: "Warm lo-fi beat",
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: invalidAudioFetch,
+        },
+        Date.now() + 60_000,
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs returned invalid stream audio.",
+    });
+
+    const truncatedFetch = vi.fn().mockResolvedValue(
+      new Response(
+        streamFromChunks([
+          new TextEncoder().encode(
+            encodeSseFrame({
+              event: "audio_chunk",
+              data: JSON.stringify({
+                audio_base64: Buffer.from([1]).toString("base64"),
+              }),
+            }),
+          ),
+        ]),
+        { status: 200 },
+      ),
+    );
+    await expect(
+      composeMusicWithDetailedStream(
+        {
+          prompt: "Warm lo-fi beat",
+          music_length_ms: 10000,
+          force_instrumental: true,
+        },
+        {
+          clientRequestId: REQUEST_ID,
+          generationMode: "prompt",
+          providerPrompt: "Warm lo-fi beat",
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: truncatedFetch,
+        },
+        Date.now() + 60_000,
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs music stream ended before completion.",
+    });
+  });
+
   it("redacts api keys from structured stream provider errors", async () => {
     const apiKey = "super-secret-stream-key";
     const fetchMusic = vi.fn().mockResolvedValue(

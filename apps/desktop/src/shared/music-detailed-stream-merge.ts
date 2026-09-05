@@ -74,8 +74,8 @@ export function mergeStreamSongMetadata(
   };
 }
 
-function wordTimestampKey(timestamp: WordTimestamp): string {
-  return `${timestamp.startMs}:${timestamp.endMs}:${timestamp.word.toLowerCase()}`;
+function wordTimestampTimingKey(timestamp: WordTimestamp): string {
+  return `${timestamp.startMs}:${timestamp.endMs}`;
 }
 
 function isSnapshotPayload(record: Record<string, unknown> | undefined): boolean {
@@ -88,24 +88,40 @@ function isSnapshotPayload(record: Record<string, unknown> | undefined): boolean
   return false;
 }
 
+function mergeBoundedWordTimestamps(values: WordTimestamp[]): WordTimestamp[] {
+  const byTiming = new Map<string, WordTimestamp>();
+  for (const timestamp of values) {
+    byTiming.set(wordTimestampTimingKey(timestamp), timestamp);
+  }
+
+  return [...byTiming.values()]
+    .sort((left, right) => left.startMs - right.startMs || left.endMs - right.endMs)
+    .slice(0, MAX_DETAILED_STREAM_WORD_TIMESTAMPS);
+}
+
 export function mergeStreamWordTimestamps(
   existing: WordTimestamp[] | undefined,
   incoming: WordTimestamp[],
   options?: { snapshot?: boolean },
 ): WordTimestamp[] {
   const snapshot = options?.snapshot ?? false;
-  const merged = snapshot || !existing || incoming.length >= existing.length
+  const merged = snapshot || !existing
     ? [...incoming]
     : [...existing, ...incoming];
 
-  const byKey = new Map<string, WordTimestamp>();
-  for (const timestamp of merged) {
-    byKey.set(wordTimestampKey(timestamp), timestamp);
-  }
+  return mergeBoundedWordTimestamps(merged);
+}
 
-  return [...byKey.values()]
-    .sort((left, right) => left.startMs - right.startMs || left.endMs - right.endMs)
-    .slice(0, MAX_DETAILED_STREAM_WORD_TIMESTAMPS);
+function isNumericPrefix(prefix: readonly number[], values: readonly number[]): boolean {
+  if (prefix.length > values.length) {
+    return false;
+  }
+  for (let index = 0; index < prefix.length; index += 1) {
+    if (prefix[index] !== values[index]) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function mergeStreamWaveformVisual(
@@ -113,12 +129,40 @@ export function mergeStreamWaveformVisual(
   incoming: number[],
   options?: { snapshot?: boolean },
 ): number[] {
-  const snapshot = options?.snapshot ?? false;
-  const merged =
-    snapshot || !existing || incoming.length >= existing.length
-      ? [...incoming]
-      : [...existing, ...incoming];
-  return merged.slice(0, MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
+  if (options?.snapshot) {
+    return incoming.length <= MAX_DETAILED_STREAM_WAVEFORM_SAMPLES
+      ? incoming
+      : incoming.slice(0, MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
+  }
+
+  if (!existing || existing.length === 0) {
+    return incoming.length <= MAX_DETAILED_STREAM_WAVEFORM_SAMPLES
+      ? incoming
+      : incoming.slice(0, MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
+  }
+
+  if (isNumericPrefix(existing, incoming)) {
+    return incoming.length <= MAX_DETAILED_STREAM_WAVEFORM_SAMPLES
+      ? incoming
+      : incoming.slice(0, MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
+  }
+
+  if (isNumericPrefix(incoming, existing)) {
+    return existing.length <= MAX_DETAILED_STREAM_WAVEFORM_SAMPLES
+      ? existing
+      : existing.slice(0, MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
+  }
+
+  const remaining = MAX_DETAILED_STREAM_WAVEFORM_SAMPLES - existing.length;
+  if (remaining <= 0) {
+    return existing.slice(0, MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
+  }
+
+  const appendCount = Math.min(incoming.length, remaining);
+  const merged = existing.concat(incoming.slice(0, appendCount));
+  return merged.length <= MAX_DETAILED_STREAM_WAVEFORM_SAMPLES
+    ? merged
+    : merged.slice(0, MAX_DETAILED_STREAM_WAVEFORM_SAMPLES);
 }
 
 export function readSnapshotFlag(payload: unknown): boolean {

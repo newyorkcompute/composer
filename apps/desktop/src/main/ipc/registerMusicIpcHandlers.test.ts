@@ -357,6 +357,25 @@ describe("registerMusicIpcHandlers", () => {
     });
   });
 
+  it("returns structured provider failures without importing when stream parsing fails", async () => {
+    generateMusicWithDetailedStream.mockRejectedValue(
+      new MusicGenerationError("ElevenLabs returned malformed stream metadata."),
+    );
+
+    const handler = handlers.get(IPC_CHANNELS.musicGenerate);
+    const result = await handler?.({}, GENERATE_INPUT);
+
+    expect(result).toEqual({
+      kind: "music-provider-failure",
+      message: "ElevenLabs returned malformed stream metadata.",
+    });
+    expect(importAudioFromBytes).not.toHaveBeenCalled();
+    expect(progressEmit).not.toHaveBeenCalledWith(
+      "complete",
+      expect.anything(),
+    );
+  });
+
   it("returns structured failure without importing when generation metadata is invalid", async () => {
     generateMusicWithDetailedStream.mockResolvedValue({
       audio: new Uint8Array([1, 2, 3]),

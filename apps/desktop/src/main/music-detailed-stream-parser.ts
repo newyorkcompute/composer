@@ -110,17 +110,20 @@ export class MusicDetailedStreamParserError extends Error {
   }
 }
 
-function toMusicParserError(error: unknown): MusicGenerationError {
+function toMusicParserError(error: unknown): never {
+  if (error instanceof MusicCancelledError) {
+    throw error;
+  }
   if (error instanceof MusicGenerationError) {
-    return error;
+    throw error;
   }
   if (error instanceof ImportSizeError) {
-    return new MusicGenerationError(error.message);
+    throw new MusicGenerationError(error.message);
   }
   if (error instanceof MusicDetailedStreamParserError) {
-    return new MusicGenerationError(error.message);
+    throw new MusicGenerationError(error.message);
   }
-  return new MusicGenerationError("ElevenLabs music generation failed.");
+  throw new MusicGenerationError("ElevenLabs music generation failed.");
 }
 
 function assertBoundedJsonChars(value: string, limit: number): void {
@@ -741,6 +744,14 @@ export function createDetailedStreamAccumulator(
     currentFrameBytes = 0;
   };
 
+  const assertPartialLineWithinBounds = (): void => {
+    if (Buffer.byteLength(lineBuffer, "utf8") > MAX_DETAILED_STREAM_LINE_BYTES) {
+      throw new MusicDetailedStreamParserError(
+        "ElevenLabs returned an oversized stream line.",
+      );
+    }
+  };
+
   const processLine = (line: string, isFinal: boolean): void => {
     lineCount += 1;
     if (lineCount > MAX_DETAILED_STREAM_LINES) {
@@ -828,6 +839,7 @@ export function createDetailedStreamAccumulator(
     }
     const text = decoder.decode(chunk, { stream: true });
     lineBuffer += text;
+    assertPartialLineWithinBounds();
 
     while (true) {
       const newlineIndex = lineBuffer.indexOf("\n");
@@ -836,6 +848,7 @@ export function createDetailedStreamAccumulator(
       }
       let line = lineBuffer.slice(0, newlineIndex);
       lineBuffer = lineBuffer.slice(newlineIndex + 1);
+      assertPartialLineWithinBounds();
       if (line.endsWith("\r")) {
         line = line.slice(0, -1);
       }
@@ -851,6 +864,7 @@ export function createDetailedStreamAccumulator(
     const trailing = decoder.decode();
     if (trailing) {
       lineBuffer += trailing;
+      assertPartialLineWithinBounds();
     }
     if (lineBuffer.length > 0) {
       processLine(lineBuffer, true);
@@ -968,7 +982,7 @@ export async function consumeDetailedMusicStream(
         accumulator.feed(value);
       } catch (feedError) {
         abortReader();
-        throw feedError;
+        throw toMusicParserError(feedError);
       }
       notifyEvent();
     }
@@ -983,7 +997,7 @@ export async function consumeDetailedMusicStream(
     accumulator.finish();
   } catch (finishError) {
     abortReader();
-    throw finishError;
+    throw toMusicParserError(finishError);
   }
   notifyEvent();
   return accumulator;

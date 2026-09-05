@@ -196,6 +196,65 @@ describe("music-detailed-stream-parser", () => {
     }).toThrow(/invalid stream audio/i);
   });
 
+  it("rejects unterminated lines as soon as the byte bound is exceeded", () => {
+    const oversizedChunk = new TextEncoder().encode(
+      "data: " + "a".repeat(MAX_DETAILED_STREAM_LINE_BYTES),
+    );
+    const singleChunkAccumulator = createDetailedStreamAccumulatorWithFeed();
+    expect(() => {
+      singleChunkAccumulator.feed(oversizedChunk);
+    }).toThrow(/oversized stream line/i);
+
+    const dripAccumulator = createDetailedStreamAccumulatorWithFeed();
+    const payload = "data: " + "a".repeat(MAX_DETAILED_STREAM_LINE_BYTES);
+    expect(() => {
+      for (let index = 0; index < payload.length; index += 32) {
+        dripAccumulator.feed(
+          new TextEncoder().encode(payload.slice(index, index + 32)),
+        );
+      }
+    }).toThrow(/oversized stream line/i);
+  });
+
+  it("preserves specific parser errors through consumeDetailedMusicStream", async () => {
+    const malformed = streamFromChunks([
+      new TextEncoder().encode(
+        encodeSseFrame({
+          event: "song_metadata",
+          data: "{not-json",
+        }),
+      ),
+    ]);
+    await expect(consumeDetailedMusicStream(malformed)).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs returned malformed stream metadata.",
+    });
+
+    const invalidAudio = streamFromChunks([
+      new TextEncoder().encode(
+        [
+          encodeSseFrame({
+            event: "audio_chunk",
+            data: JSON.stringify({ audio_base64: "!!!" }),
+          }),
+          completionFrame(),
+        ].join(""),
+      ),
+    ]);
+    await expect(consumeDetailedMusicStream(invalidAudio)).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs returned invalid stream audio.",
+    });
+
+    const truncated = streamFromChunks(
+      splitEvery(audioChunkEvent(Uint8Array.from([1])), 2),
+    );
+    await expect(consumeDetailedMusicStream(truncated)).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs music stream ended before completion.",
+    });
+  });
+
   it("enforces parser bounds for lines, frames, events, json, and waveform samples", () => {
     const longLine = `data: ${"a".repeat(MAX_DETAILED_STREAM_LINE_BYTES + 1)}`;
     const lineAccumulator = createDetailedStreamAccumulatorWithFeed();

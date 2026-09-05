@@ -37,9 +37,9 @@ export function formatMusicProgressLabel(
       return `Receiving audio (${chunks} chunks · ${kilobytes} KB)`;
     }
     case "finalizing":
-      return "Finalizing audio…";
-    case "complete":
       return "Importing audio…";
+    case "complete":
+      return "Music ready";
     default:
       return null;
   }
