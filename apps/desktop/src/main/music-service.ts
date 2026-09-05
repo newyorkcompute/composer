@@ -91,6 +91,10 @@ import {
   type DetailedStreamSongMetadata,
 } from "./music-detailed-stream-parser";
 import type { SongMetadata } from "@composer/desktop/shared/music-generation-provenance";
+import type { MusicFinetuneSelection } from "@composer/desktop/shared/music-finetune-schema";
+import {
+  finetuneSelectionToProviderFields,
+} from "./music-finetune-selection-service";
 
 export type MusicInpaintDeps = MusicServiceDeps & {
   readAsset?: (assetPath: string, signal?: AbortSignal) => Promise<Uint8Array>;
@@ -140,11 +144,36 @@ export type MusicServiceDeps = {
   retryDelayDeps?: RetryDelayDeps;
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>;
   now?: () => number;
+  selectedFinetune?: MusicFinetuneSelection | null;
   onProgress?: (phase: MusicProgressPhase, metrics?: {
     audioChunkCount?: number;
     decodedAudioBytes?: number;
   }) => void;
 };
+
+function applySelectedFinetuneToBody(
+  body: Record<string, unknown>,
+  deps: MusicServiceDeps,
+): Record<string, unknown> {
+  return {
+    ...body,
+    ...finetuneSelectionToProviderFields(deps.selectedFinetune),
+  };
+}
+
+function applySelectedFinetuneToMetadata(
+  metadata: MusicGenerationSuccessMetadata,
+  deps: MusicServiceDeps,
+): MusicGenerationSuccessMetadata {
+  if (!deps.selectedFinetune) {
+    return metadata;
+  }
+  return {
+    ...metadata,
+    finetuneId: deps.selectedFinetune.finetuneId,
+    finetuneStrength: deps.selectedFinetune.strength,
+  };
+}
 
 class MusicProviderResponseError extends Error {
   constructor(readonly diagnostics: MusicProviderDiagnostics) {
@@ -899,11 +928,14 @@ async function composeMusicFromPlan(
       }, 0),
     );
 
-  const requestBody = {
-    composition_plan: toElevenLabsCompositionPlan(compositionPlan),
-    model_id: MUSIC_MODEL_ID,
-    ...(options.storeForInpainting ? { store_for_inpainting: true } : {}),
-  };
+  const requestBody = applySelectedFinetuneToBody(
+    {
+      composition_plan: toElevenLabsCompositionPlan(compositionPlan),
+      model_id: MUSIC_MODEL_ID,
+      ...(options.storeForInpainting ? { store_for_inpainting: true } : {}),
+    },
+    deps,
+  );
 
   let disposeResponseAbort = () => {};
 
@@ -945,10 +977,13 @@ async function composeMusicFromPlan(
     const responseMetadata = extractMusicGenerationResponseMetadata(
       response.headers,
     );
-    const metadata: MusicGenerationSuccessMetadata = {
-      ...metadataBase,
-      ...responseMetadata,
-    };
+    const metadata: MusicGenerationSuccessMetadata = applySelectedFinetuneToMetadata(
+      {
+        ...metadataBase,
+        ...responseMetadata,
+      },
+      deps,
+    );
 
     if (options.storeForInpainting && !metadata.providerSongId) {
       throw new MusicGenerationError(
@@ -1163,12 +1198,15 @@ async function composeMusicFromPrompt(
   const deadlineMs =
     now() + calculateComposeTimeoutMs(getComposeAudioDurationMs(parsed));
 
-  const requestBody = {
-    prompt: parsed.prompt,
-    music_length_ms: parsed.musicLengthMs,
-    model_id: MUSIC_MODEL_ID,
-    force_instrumental: parsed.forceInstrumental ?? true,
-  };
+  const requestBody = applySelectedFinetuneToBody(
+    {
+      prompt: parsed.prompt,
+      music_length_ms: parsed.musicLengthMs,
+      model_id: MUSIC_MODEL_ID,
+      force_instrumental: parsed.forceInstrumental ?? true,
+    },
+    deps,
+  );
 
   let disposeResponseAbort = () => {};
 
@@ -1210,12 +1248,15 @@ async function composeMusicFromPrompt(
     const responseMetadata = extractMusicGenerationResponseMetadata(
       response.headers,
     );
-    const metadata: MusicGenerationSuccessMetadata = {
-      clientRequestId: parsed.requestId,
-      generationMode: "prompt",
-      providerPrompt: parsed.prompt,
-      ...responseMetadata,
-    };
+    const metadata: MusicGenerationSuccessMetadata = applySelectedFinetuneToMetadata(
+      {
+        clientRequestId: parsed.requestId,
+        generationMode: "prompt",
+        providerPrompt: parsed.prompt,
+        ...responseMetadata,
+      },
+      deps,
+    );
 
     return { audio, metadata };
   } catch (error) {
@@ -1270,12 +1311,17 @@ export async function composeMusicWithDetailedStream(
           Accept: "text/event-stream",
           "xi-api-key": apiKey,
         },
-        body: JSON.stringify({
-          ...requestBody,
-          model_id: MUSIC_MODEL_ID,
-          with_timestamps: true,
-          with_waveform_visual: true,
-        }),
+        body: JSON.stringify(
+          applySelectedFinetuneToBody(
+            {
+              ...requestBody,
+              model_id: MUSIC_MODEL_ID,
+              with_timestamps: true,
+              with_waveform_visual: true,
+            },
+            deps,
+          ),
+        ),
       },
       {
         mode: "compose",
@@ -1354,29 +1400,32 @@ export async function composeMusicWithDetailedStream(
     });
 
     const songMetadata = mapStreamSongMetadata(accumulator.songMetadata);
-    const metadata: MusicGenerationSuccessMetadata = {
-      ...metadataBase,
-      ...responseMetadata,
-      ...(mergedSongId.providerSongId
-        ? { providerSongId: mergedSongId.providerSongId }
-        : {}),
-      ...(mergedSongId.streamProviderSongId
-        ? { streamProviderSongId: mergedSongId.streamProviderSongId }
-        : {}),
-      ...(mergedSongId.providerSongIdConflict
-        ? { providerSongIdConflict: true as const }
-        : {}),
-      ...(songMetadata ? { songMetadata } : {}),
-      ...(accumulator.wordTimestamps
-        ? { wordTimestamps: accumulator.wordTimestamps }
-        : {}),
-      ...(accumulator.waveformVisual
-        ? { waveformVisual: accumulator.waveformVisual }
-        : {}),
-      ...(providerCompositionPlan
-        ? { providerCompositionPlan }
-        : {}),
-    };
+    const metadata: MusicGenerationSuccessMetadata = applySelectedFinetuneToMetadata(
+      {
+        ...metadataBase,
+        ...responseMetadata,
+        ...(mergedSongId.providerSongId
+          ? { providerSongId: mergedSongId.providerSongId }
+          : {}),
+        ...(mergedSongId.streamProviderSongId
+          ? { streamProviderSongId: mergedSongId.streamProviderSongId }
+          : {}),
+        ...(mergedSongId.providerSongIdConflict
+          ? { providerSongIdConflict: true as const }
+          : {}),
+        ...(songMetadata ? { songMetadata } : {}),
+        ...(accumulator.wordTimestamps
+          ? { wordTimestamps: accumulator.wordTimestamps }
+          : {}),
+        ...(accumulator.waveformVisual
+          ? { waveformVisual: accumulator.waveformVisual }
+          : {}),
+        ...(providerCompositionPlan
+          ? { providerCompositionPlan }
+          : {}),
+      },
+      deps,
+    );
 
     return { audio, metadata, streamMetrics };
   } catch (error) {

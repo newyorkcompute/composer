@@ -34,6 +34,18 @@ import type {
   MusicStemSeparationSuccess,
 } from "@composer/desktop/shared/music-stem-separation-schema";
 import type {
+  MusicFinetune,
+  MusicFinetuneCreateCancelledEnvelope,
+  MusicFinetuneCreateConfirmationRequiredEnvelope,
+  MusicFinetuneCreateRequest,
+  MusicFinetuneListFilter,
+  MusicFinetuneListPage,
+  MusicFinetuneProviderFailureEnvelope,
+  MusicFinetuneSelection,
+  MusicFinetuneSetSelectionRequest,
+  MusicFinetuneUpdateRequest,
+} from "./music-finetune-schema";
+import type {
   SampleLibraryRoot,
   SampleLibraryScanResult,
 } from "./sample-library";
@@ -48,6 +60,15 @@ export const IPC_CHANNELS = {
   musicPlan: "music:plan",
   musicCancel: "music:cancel",
   musicProgress: "music:progress",
+  musicFinetuneList: "music:finetune:list",
+  musicFinetuneGet: "music:finetune:get",
+  musicFinetuneCreate: "music:finetune:create",
+  musicFinetuneUpdate: "music:finetune:update",
+  musicFinetuneDelete: "music:finetune:delete",
+  musicFinetuneGetSelection: "music:finetune:get-selection",
+  musicFinetuneSetSelection: "music:finetune:set-selection",
+  musicFinetuneClearSelection: "music:finetune:clear-selection",
+  musicFinetuneCancel: "music:finetune:cancel",
   settingsGetElevenLabs: "settings:elevenlabs:get",
   settingsSetElevenLabs: "settings:elevenlabs:set",
   settingsRemoveElevenLabs: "settings:elevenlabs:remove",
@@ -182,6 +203,40 @@ export interface ComposerDesktopApi {
     cancel(requestId: string): Promise<void>;
     /** Subscribes to sanitized music generation progress for a request id. */
     onProgress(listener: (event: MusicProgressEvent) => void): () => void;
+    finetunes: {
+      list(
+        filter?: MusicFinetuneListFilter,
+      ): Promise<
+        MusicFinetuneListPage | MusicFinetuneProviderFailureEnvelope
+      >;
+      get(
+        id: string,
+      ): Promise<MusicFinetune | MusicFinetuneProviderFailureEnvelope>;
+      create(
+        request: MusicFinetuneCreateRequest,
+      ): Promise<
+        | MusicFinetune
+        | MusicFinetuneProviderFailureEnvelope
+        | MusicFinetuneCreateConfirmationRequiredEnvelope
+        | MusicFinetuneCreateCancelledEnvelope
+      >;
+      update(
+        request: MusicFinetuneUpdateRequest,
+      ): Promise<MusicFinetune | MusicFinetuneProviderFailureEnvelope>;
+      delete(
+        id: string,
+      ): Promise<
+        { deleted: true } | MusicFinetuneProviderFailureEnvelope
+      >;
+      getSelection(): Promise<MusicFinetuneSelection | null>;
+      setSelection(
+        request: MusicFinetuneSetSelectionRequest,
+      ): Promise<
+        MusicFinetuneSelection | MusicFinetuneProviderFailureEnvelope
+      >;
+      clearSelection(): Promise<void>;
+      cancel(requestId: string): Promise<void>;
+    };
   };
   settings: {
     getElevenLabs(): Promise<ElevenLabsSettingsStatus>;

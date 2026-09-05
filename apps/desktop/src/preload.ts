@@ -49,6 +49,24 @@ const api: ComposerDesktopApi = {
       return () =>
         ipcRenderer.removeListener(IPC_CHANNELS.musicProgress, wrapped);
     },
+    finetunes: {
+      list: (filter) =>
+        ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneList, filter ?? {}),
+      get: (id) => ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneGet, id),
+      create: (request) =>
+        ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneCreate, request),
+      update: (request) =>
+        ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneUpdate, request),
+      delete: (id) => ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneDelete, id),
+      getSelection: () =>
+        ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneGetSelection),
+      setSelection: (request) =>
+        ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneSetSelection, request),
+      clearSelection: () =>
+        ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneClearSelection),
+      cancel: (requestId) =>
+        ipcRenderer.invoke(IPC_CHANNELS.musicFinetuneCancel, requestId),
+    },
   },
   settings: {
     getElevenLabs: () =>

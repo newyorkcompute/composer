@@ -16,6 +16,9 @@ import { AgentService } from "./main/agent-service";
 import { ChatStore } from "./main/chat-store";
 import { ElevenLabsCredentialStore } from "./main/elevenlabs-credential-store";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
+import { MusicFinetuneSelectionService } from "./main/music-finetune-selection-service";
+import { MusicFinetuneSelectionStore } from "./main/music-finetune-selection-store";
+import { MusicFinetuneService } from "./main/music-finetune-service";
 import { registerIpcHandlers, type MainAppState } from "./main/ipc";
 import { SampleLibraryService } from "./main/sample-library-service";
 import { ProjectService } from "./main/project-service";
@@ -355,6 +358,14 @@ app.whenReady().then(async () => {
     safeStorage,
   );
   const settingsService = new ElevenLabsSettingsService(credentialStore);
+  const finetuneSelectionStore = new MusicFinetuneSelectionStore(
+    app.getPath("userData"),
+  );
+  const finetuneService = new MusicFinetuneService(settingsService);
+  const finetuneSelectionService = new MusicFinetuneSelectionService(
+    finetuneSelectionStore,
+    finetuneService,
+  );
   const agentService = new AgentService();
   const chatStore = new ChatStore(() => projectService!.getCurrentProjectDirectory());
   await projectService.initialize();
@@ -367,6 +378,8 @@ app.whenReady().then(async () => {
     projectService,
     sampleLibrary,
     settings: settingsService,
+    finetuneService,
+    finetuneSelection: finetuneSelectionService,
     agentService,
     chatStore,
     rebuildApplicationMenu,
