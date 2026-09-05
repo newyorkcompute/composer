@@ -41,10 +41,29 @@ import {
   type MusicInpaintRequest,
 } from "@composer/desktop/shared/music-inpaint-schema";
 import {
+  createMusicStemSeparationConfirmationRequiredEnvelope,
+  musicStemSeparationRequestSchema,
+  type MusicStemSeparationConfirmationRequiredEnvelope,
+  type MusicStemSeparationRequest,
+} from "@composer/desktop/shared/music-stem-separation-schema";
+import {
+  calculateStemSeparationTimeoutMs,
+  ELEVENLABS_STEM_SEPARATION_URL,
+  MAX_STEM_ZIP_COMPRESSED_BYTES,
+  MUSIC_STEM_SEPARATION_CONFIRMATION_MESSAGE,
+  MUSIC_STEM_SEPARATION_OUTPUT_FORMAT,
+} from "@composer/desktop/shared/music-stem-separation-constants";
+import {
+  assertStemZipCompressedSize,
+  extractStemZipEntries,
+  MusicStemZipError,
+  type ExtractedStemEntry,
+} from "./music-stem-zip";
+import { buildInpaintCompositionPlan } from "@composer/desktop/shared/music-inpaint-plan";
+import {
   MUSIC_INPAINT_CONFIRMATION_MESSAGE,
   calculateMusicUploadTimeoutMs,
 } from "@composer/desktop/shared/music-inpaint-constants";
-import { buildInpaintCompositionPlan } from "@composer/desktop/shared/music-inpaint-plan";
 import {
   createMusicUploadCache,
   fingerprintAudioBytes,
@@ -65,6 +84,10 @@ import {
 export type MusicInpaintDeps = MusicServiceDeps & {
   readAsset?: (assetPath: string, signal?: AbortSignal) => Promise<Uint8Array>;
   uploadCache?: MusicUploadCache;
+};
+
+export type MusicStemSeparationDeps = MusicServiceDeps & {
+  readAsset?: (assetPath: string, signal?: AbortSignal) => Promise<Uint8Array>;
 };
 
 const defaultMusicUploadCache = createMusicUploadCache();
@@ -162,6 +185,9 @@ export function normalizeMusicProviderError(
     return new MusicGenerationError(error.message);
   }
   if (error instanceof ImportSignatureError) {
+    return new MusicGenerationError(error.message);
+  }
+  if (error instanceof MusicStemZipError) {
     return new MusicGenerationError(error.message);
   }
   if (error instanceof DOMException && error.name === "AbortError") {
@@ -476,12 +502,15 @@ async function fetchMusicWithRetries(
   }
 }
 
+export type StreamSizeValidator = (byteLength: number) => void;
+
 export async function collectMusicStream(
   stream: ReadableStream<Uint8Array>,
   maxBytes = MAX_IMPORT_FILE_BYTES,
   options?: {
     signal?: AbortSignal;
     externalSignal?: AbortSignal;
+    assertFinalSize?: StreamSizeValidator;
   },
 ): Promise<Uint8Array> {
   const signal = options?.signal;
@@ -552,7 +581,8 @@ export async function collectMusicStream(
     offset += chunk.byteLength;
   }
 
-  assertImportFileSize(merged.byteLength);
+  const assertFinalSize = options?.assertFinalSize ?? assertImportFileSize;
+  assertFinalSize(merged.byteLength);
   return merged;
 }
 
@@ -1050,4 +1080,134 @@ export async function generateMusic(
 ): Promise<Uint8Array> {
   const result = await generateMusicDetailed(request, deps);
   return result.audio;
+}
+
+export interface MusicStemSeparationResult {
+  stems: ExtractedStemEntry[];
+  metadata: MusicGenerationSuccessMetadata;
+}
+
+export type MusicStemSeparationOutcome =
+  | MusicStemSeparationResult
+  | MusicStemSeparationConfirmationRequiredEnvelope;
+
+export async function separateMusicStems(
+  request: MusicStemSeparationRequest,
+  deps: MusicStemSeparationDeps = {},
+): Promise<MusicStemSeparationOutcome> {
+  const parsed = musicStemSeparationRequestSchema.parse(request);
+  const apiKey = getApiKey(deps.env);
+  if (!apiKey) {
+    throw new MusicNotConfiguredError();
+  }
+  if (deps.signal?.aborted) {
+    throw new MusicCancelledError();
+  }
+
+  if (!parsed.confirmCost) {
+    return createMusicStemSeparationConfirmationRequiredEnvelope(
+      MUSIC_STEM_SEPARATION_CONFIRMATION_MESSAGE,
+    );
+  }
+
+  if (!deps.readAsset) {
+    throw new MusicGenerationError(
+      "Stem separation is unavailable for this request.",
+    );
+  }
+
+  const filename = pathBasename(parsed.assetPath);
+  let audio: Uint8Array;
+  try {
+    audio = await deps.readAsset(parsed.assetPath, deps.signal);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new MusicCancelledError();
+    }
+    rethrowMusicServiceError(error, deps.signal, apiKey);
+  }
+  throwIfMusicCancelled(deps.signal);
+
+  const fetchMusic = deps.fetch ?? fetch;
+  const now = deps.now ?? Date.now;
+  const deadlineMs = now() + calculateStemSeparationTimeoutMs(audio.byteLength);
+  const formData = new FormData();
+  const { mimeType } = assertSupportedAudioUpload(audio, filename);
+  formData.append(
+    "file",
+    new Blob([Buffer.from(audio)], { type: mimeType }),
+    filename,
+  );
+
+  let disposeResponseAbort = () => {};
+
+  try {
+    const { response, abort } = await fetchMusicWithRetries(
+      `${ELEVENLABS_STEM_SEPARATION_URL}?output_format=${MUSIC_STEM_SEPARATION_OUTPUT_FORMAT}`,
+      {
+        method: "POST",
+        headers: {
+          "xi-api-key": apiKey,
+        },
+        body: formData,
+      },
+      {
+        mode: "compose",
+        externalSignal: deps.signal,
+        deadlineMs,
+        fetchMusic,
+        apiKey,
+        retryDelayDeps: deps.retryDelayDeps,
+        sleep: deps.sleep,
+        now,
+      },
+    );
+    disposeResponseAbort = abort.dispose;
+    throwIfMusicCancelled(deps.signal);
+
+    if (!response.body) {
+      throw new MusicGenerationError(
+        "ElevenLabs returned an empty stem separation response.",
+      );
+    }
+
+    const zipBytes = await collectMusicStream(
+      response.body,
+      MAX_STEM_ZIP_COMPRESSED_BYTES,
+      {
+        signal: abort.signal,
+        externalSignal: deps.signal,
+        assertFinalSize: assertStemZipCompressedSize,
+      },
+    );
+    throwIfMusicCancelled(deps.signal);
+
+    const stems = await extractStemZipEntries(zipBytes, {
+      signal: deps.signal,
+    });
+    throwIfMusicCancelled(deps.signal);
+
+    const responseMetadata = extractMusicGenerationResponseMetadata(
+      response.headers,
+    );
+    const metadata: MusicGenerationSuccessMetadata = {
+      clientRequestId: parsed.requestId,
+      generationMode: "stemSeparation",
+      ...responseMetadata,
+    };
+
+    return { stems, metadata };
+  } catch (error) {
+    if (
+      error instanceof MusicNotConfiguredError ||
+      error instanceof ImportSizeError ||
+      error instanceof MusicCancelledError ||
+      error instanceof MusicGenerationError
+    ) {
+      throw error;
+    }
+    throwMusicFetchError(error, deps.signal, apiKey);
+  } finally {
+    disposeResponseAbort();
+  }
 }

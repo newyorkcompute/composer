@@ -32,11 +32,14 @@ As of 2026-09-05, verified against `apps/desktop/src/main/music-service.ts`, `ap
 | Cancellation (`music:cancel` IPC + abort signals) | **Implemented** |
 | Duration-aware timeouts, retries, provider error diagnostics (`request_id`, suggestions) | **Implemented** |
 | Atomic plan-section previews (agent/project preview store) | **Implemented** |
+| Upload for inpainting (main-process only; no general upload UI) | **Implemented** — paid upload happens only inside inpaint when no stored provider song ID |
+| Selected-clip inpainting (`music:inpaint`) | **Implemented** — requires upload-cost confirmation when needed |
+| Provider stem separation (`/v1/music/stem-separation`) | **Implemented** — paid confirmation, main-process ZIP hardening, preview with source mute on Apply |
 | `music.stream`, detailed compose/stream metadata | **Not implemented** |
-| Upload, inpainting, audio references / conditioning | **Not implemented** |
+| Audio references / conditioning | **Not implemented** |
 | Music finetunes (`finetune_id`) | **Not implemented** |
 | Video-to-music | **Not implemented** |
-| Provider stem separation (`/v1/music/stem-separation`) | **Not implemented** — local WAV stem bounce is separate |
+| Local WAV stem bounce (export) | **Implemented** — separate from provider stem separation |
 | `sign_with_c2pa`, `with_timestamps`, `with_waveform_visual`, `use_phonetic_names`, `seed` | **Not implemented** |
 
 When extending Composer, keep using `music-service.ts` and direct HTTP. Do not add `@elevenlabs/elevenlabs-js` to the packaged main-process bundle.
@@ -146,7 +149,7 @@ Set `output_format` as a query parameter. With `auto`, `music_v1` selects `mp3_4
 
 ## Stem Separation
 
-[`POST /v1/music/stem-separation`](https://elevenlabs.io/docs/api-reference/music/separate-stems) accepts an audio file and returns a ZIP of stems. Choose layout with `stem_variation_id` (for example 2-stem vs 4-stem). Latency scales with file length.
+[`POST /v1/music/stem-separation`](https://elevenlabs.io/docs/api-reference/music/separate-stems) accepts an audio file and returns a ZIP of stems. Composer omits `stem_variation_id` and uses the provider default layout because allowed enum values are not published. Latency scales with file length. Apply mutes the original track and adds one track per stem; one Undo restores the original.
 
 ## Content Restrictions
 

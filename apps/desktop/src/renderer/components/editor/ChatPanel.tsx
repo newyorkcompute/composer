@@ -18,6 +18,7 @@ import { useComposerChat } from "@/hooks/useComposerChat";
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
+import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import {
   buildChatContextRefs,
 } from "@/lib/agent/chat-context-refs";
@@ -40,6 +41,7 @@ const TOOL_LABELS: Record<string, string> = {
   draftCompositionPlan: "Drafting composition plan",
   generateAudioFromPlan: "Composing full arrangement with ElevenLabs",
   inpaintAudioSelection: "Regenerating audio selection with ElevenLabs",
+  separateAudioStems: "Separating audio stems with ElevenLabs",
   createTrack: "Creating track",
   repeatClips: "Repeating clips",
   moveClips: "Moving clips",
@@ -67,8 +69,10 @@ export interface ChatPanelProps {
   audioTarget: AudioGenerationTarget | null;
   /** Set when the user chose "Regenerate selection" on an audio clip. */
   audioInpaintTarget?: AudioInpaintTarget | null;
+  audioStemSeparationTarget?: AudioStemSeparationTarget | null;
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
+  onAudioStemSeparationTargetClear: () => void;
   desktopWidth?: number;
   onDesktopWidthPreview?: (width: number) => void;
   onDesktopWidthChange?: (width: number) => void;
@@ -196,8 +200,10 @@ export function ChatPanel({
   embedded = false,
   audioTarget,
   audioInpaintTarget,
+  audioStemSeparationTarget,
   onAudioTargetClear,
   onAudioInpaintTargetClear,
+  onAudioStemSeparationTargetClear,
 }: ChatPanelProps) {
   const { store, dispatch } = useProjectStore();
   const {
@@ -225,6 +231,12 @@ export function ChatPanel({
   const audioTrack = audioTarget
     ? store.committed.tracks.find((t) => t.id === audioTarget.trackId)
     : null;
+
+  const stemSeparationClip = audioStemSeparationTarget
+    ? store.committed.tracks
+        .flatMap((track) => (track.kind === "audio" ? track.clips : []))
+        .find((clip) => clip.id === audioStemSeparationTarget.clipId)
+    : undefined;
 
   const preview = store.preview;
   const showThinking = isBusy && !hasStreamingVisibleText(messages);
@@ -326,10 +338,13 @@ export function ChatPanel({
           contextRefs={contextRefs}
           audioTarget={audioTarget}
           audioInpaintTarget={audioInpaintTarget}
+          audioStemSeparationTarget={audioStemSeparationTarget}
           audioTrack={audioTrack}
+          stemSeparationClipName={stemSeparationClip?.name}
           onDismissContextRef={dismissContextRef}
           onAudioTargetClear={onAudioTargetClear}
           onAudioInpaintTargetClear={onAudioInpaintTargetClear}
+          onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
         />
 
         <div className="relative">

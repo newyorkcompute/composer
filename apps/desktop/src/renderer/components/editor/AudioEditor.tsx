@@ -8,6 +8,7 @@ import { AudioEditorHeader } from "./AudioEditorHeader";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { useAudioEditorSelection } from "./useAudioEditorSelection";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
+import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import {
   isGeneratedInpaintEligibleClip,
   resolveInpaintTargetForClip,
@@ -25,6 +26,7 @@ interface AudioEditorProps {
     default: number;
   };
   onOpenInpaintSelection?: (target: AudioInpaintTarget) => void;
+  onOpenStemSeparation?: (target: AudioStemSeparationTarget) => void;
 }
 
 export function AudioEditor({
@@ -35,6 +37,7 @@ export function AudioEditor({
   onPanelHeightChange,
   panelHeightBounds,
   onOpenInpaintSelection,
+  onOpenStemSeparation,
 }: AudioEditorProps) {
   const {
     project,
@@ -93,6 +96,22 @@ export function AudioEditor({
     selectedClipContext,
   ]);
 
+  const canSeparateStems =
+    selectedClip != null &&
+    !isPreviewClip &&
+    !isLocked &&
+    onOpenStemSeparation != null;
+
+  const handleSeparateStems = useCallback(() => {
+    if (!selectedClip || !selectedClipContext || !onOpenStemSeparation) {
+      return;
+    }
+    onOpenStemSeparation({
+      clipId: selectedClip.id,
+      trackId: selectedClipContext.trackId,
+    });
+  }, [onOpenStemSeparation, selectedClip, selectedClipContext]);
+
   return (
     <div
       className={cn(
@@ -140,6 +159,8 @@ export function AudioEditor({
             tempoBpm={project.tempo}
             canRegenerateSelection={canRegenerateSelection}
             onRegenerateSelection={handleRegenerateSelection}
+            canSeparateStems={canSeparateStems}
+            onSeparateStems={handleSeparateStems}
           />
         ) : (
           <div className="editor-audio-editor-empty">

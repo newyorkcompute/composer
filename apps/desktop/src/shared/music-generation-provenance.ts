@@ -17,6 +17,13 @@ export const barRangeSchema = z
 
 export const ELEVENLABS_MUSIC_MODEL_ID = "music_v2" as const;
 export const ELEVENLABS_MUSIC_OUTPUT_FORMAT = "mp3_48000_192" as const;
+export const ELEVENLABS_STEM_SEPARATION_OUTPUT_FORMAT =
+  "mp3_44100_128" as const;
+
+export const ELEVENLABS_MUSIC_OUTPUT_FORMATS = [
+  ELEVENLABS_MUSIC_OUTPUT_FORMAT,
+  ELEVENLABS_STEM_SEPARATION_OUTPUT_FORMAT,
+] as const;
 
 export const MAX_GENERATION_PROMPT_LENGTH = 1_600;
 export const MAX_PROVIDER_PROMPT_LENGTH = 4_000;
@@ -37,6 +44,7 @@ export const generationModeSchema = z.enum([
   "prompt",
   "compositionPlan",
   "inpaint",
+  "stemSeparation",
 ]);
 
 export const conditioningReferenceStrengthSchema = z.enum([
@@ -87,7 +95,7 @@ export const elevenLabsAudioGenerationMetadataV7Schema = z
     generatedAt: z.string().datetime(),
     musicLengthMs: z.number().int().min(3_000).max(600_000),
     barRange: barRangeSchema,
-    outputFormat: z.literal(ELEVENLABS_MUSIC_OUTPUT_FORMAT),
+    outputFormat: z.enum(ELEVENLABS_MUSIC_OUTPUT_FORMATS),
   })
   .strict();
 
@@ -152,6 +160,8 @@ const elevenLabsAudioGenerationMetadataV8FieldsSchema = z
       })
       .strict()
       .optional(),
+    stemLabel: z.string().trim().min(1).max(64).optional(),
+    sourceClipId: providerIdSchema.optional(),
   })
   .strict();
 
@@ -161,6 +171,7 @@ function refineGenerationModeInvariants(
     providerPrompt?: string;
     submittedCompositionPlan?: CompositionPlan;
     sourceProviderSongId?: string;
+    stemLabel?: string;
     c2pa?: { requested: boolean; status?: z.infer<typeof c2paStatusSchema> };
   },
   ctx: z.RefinementCtx,
@@ -193,6 +204,13 @@ function refineGenerationModeInvariants(
       path: ["submittedCompositionPlan"],
       message:
         "submittedCompositionPlan is required when generationMode is inpaint.",
+    });
+  }
+  if (metadata.generationMode === "stemSeparation" && !metadata.stemLabel) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["stemLabel"],
+      message: "stemLabel is required when generationMode is stemSeparation.",
     });
   }
   if (
@@ -236,6 +254,7 @@ export const musicGenerationSuccessMetadataSchema = z
     providerTraceId: providerIdSchema.optional(),
     providerSongId: providerIdSchema.optional(),
     sourceProviderSongId: providerIdSchema.optional(),
+    stemLabel: z.string().trim().min(1).max(64).optional(),
   })
   .strict()
   .superRefine((metadata, ctx) => {
@@ -267,6 +286,13 @@ export const musicGenerationSuccessMetadataSchema = z
         path: ["submittedCompositionPlan"],
         message:
           "submittedCompositionPlan is required when generationMode is inpaint.",
+      });
+    }
+    if (metadata.generationMode === "stemSeparation" && !metadata.stemLabel) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["stemLabel"],
+        message: "stemLabel is required when generationMode is stemSeparation.",
       });
     }
   });
@@ -427,6 +453,7 @@ export function buildElevenLabsGenerationMetadata(
     ...(input.success.sourceProviderSongId
       ? { sourceProviderSongId: input.success.sourceProviderSongId }
       : {}),
+    ...(input.success.stemLabel ? { stemLabel: input.success.stemLabel } : {}),
   };
 
   return parseElevenLabsAudioGenerationMetadata(metadata);
@@ -468,8 +495,9 @@ export function assembleClipGenerationMetadata(input: {
   success: MusicGenerationSuccessMetadata;
   providerPrompt?: string;
   compositionPlan?: CompositionPlan;
+  sourceClipId?: string;
 }): ElevenLabsAudioGenerationMetadata {
-  return buildElevenLabsGenerationMetadata({
+  const metadata = buildElevenLabsGenerationMetadata({
     userPrompt: input.userPrompt,
     barRange: input.barRange,
     musicLengthMs: input.musicLengthMs,
@@ -478,6 +506,13 @@ export function assembleClipGenerationMetadata(input: {
       providerPrompt: input.providerPrompt,
       submittedCompositionPlan: input.compositionPlan,
     }),
+  });
+  if (!input.sourceClipId) {
+    return metadata;
+  }
+  return parseElevenLabsAudioGenerationMetadata({
+    ...metadata,
+    sourceClipId: input.sourceClipId,
   });
 }
 

@@ -781,7 +781,7 @@ describe("project file document schema", () => {
         formatVersion: PROJECT_FILE_FORMAT_VERSION,
         project: demoWithElevenLabsAudioClip({
           ...VALID_ELEVENLABS_GENERATION_METADATA,
-          outputFormat: "mp3_44100_128" as "mp3_48000_192",
+          outputFormat: "mp3_22050_64" as "mp3_48000_192",
         }),
       },
       {

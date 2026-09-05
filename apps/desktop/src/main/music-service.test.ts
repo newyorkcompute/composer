@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
+import { assertImportFileSize, MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
@@ -80,6 +80,39 @@ describe("collectMusicStream", () => {
   it("rejects oversized streams using the import limit", async () => {
     const oversizedChunk = new Uint8Array(MAX_IMPORT_FILE_BYTES + 1);
     await expect(collectMusicStream(streamFromChunks([oversizedChunk]))).rejects.toThrow(
+      /per-file import limit/i,
+    );
+  });
+
+  it("uses a custom final-size validator instead of the import limit", async () => {
+    const allowBytes = 100;
+    const payload = new Uint8Array([1, 2, 3, 4]);
+    const data = await collectMusicStream(streamFromChunks([payload]), allowBytes, {
+      assertFinalSize: (byteLength) => {
+        if (byteLength > allowBytes) {
+          throw new Error("custom final-size limit exceeded");
+        }
+      },
+    });
+    expect(data.byteLength).toBe(4);
+
+    await expect(
+      collectMusicStream(streamFromChunks([payload]), allowBytes, {
+        assertFinalSize: (byteLength) => {
+          if (byteLength > 2) {
+            throw new Error("custom final-size limit exceeded");
+          }
+        },
+      }),
+    ).rejects.toThrow(/custom final-size limit exceeded/i);
+  });
+
+  it("allows stem ZIP sizes above the import limit via assertStemZipCompressedSize", async () => {
+    const { assertStemZipCompressedSize } = await import("./music-stem-zip");
+    expect(() =>
+      assertStemZipCompressedSize(MAX_IMPORT_FILE_BYTES + 1),
+    ).not.toThrow();
+    expect(() => assertImportFileSize(MAX_IMPORT_FILE_BYTES + 1)).toThrow(
       /per-file import limit/i,
     );
   });
@@ -1890,5 +1923,95 @@ describe("normalizeMusicProviderError", () => {
     expect(normalizeMusicProviderError(new Error("socket closed"), "test-key").message).toBe(
       "ElevenLabs music generation failed.",
     );
+  });
+});
+
+describe("separateMusicStems", () => {
+  const STEM_REQUEST = {
+    requestId: REQUEST_ID,
+    projectGeneration: 0,
+    assetPath: "assets/clip.mp3",
+    confirmCost: false,
+  };
+  const MP3_BYTES = Uint8Array.from([0xff, 0xfb, 0x90, 0x00, 0x00, 0x00, 0x00]);
+
+  it("returns confirmation required without side effects when confirmCost is false", async () => {
+    const readAsset = vi.fn();
+    const { separateMusicStems } = await import("./music-service");
+    const result = await separateMusicStems(STEM_REQUEST, {
+      env: { ELEVENLABS_API_KEY: "test-key" },
+      readAsset,
+    });
+    expect(result).toMatchObject({
+      kind: "music-stem-separation-confirmation-required",
+      requiresPaidOperation: true,
+    });
+    expect(readAsset).not.toHaveBeenCalled();
+  });
+
+  it("posts multipart with output_format query and collects stems from ZIP", async () => {
+    const { buildStoreOnlyZip, MP3_FRAME_BYTES } = await import(
+      "./music-stem-zip.test-helpers"
+    );
+    const zipBytes = buildStoreOnlyZip([
+      { name: "vocals.mp3", data: MP3_FRAME_BYTES },
+      { name: "drums.mp3", data: MP3_FRAME_BYTES },
+    ]);
+    const fetchMusic = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
+      expect(url).toContain("output_format=mp3_44100_128");
+      expect(init?.method).toBe("POST");
+      const formData = init?.body as FormData;
+      const file = formData.get("file") as File;
+      expect(file.name).toBe("clip.mp3");
+      expect(file.type).toBe("audio/mpeg");
+      return new Response(streamFromChunks([zipBytes]), {
+        status: 200,
+        headers: { "request-id": "provider-req-1" },
+      });
+    });
+    const { separateMusicStems } = await import("./music-service");
+    const result = await separateMusicStems(
+      { ...STEM_REQUEST, confirmCost: true },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+        readAsset: async () => MP3_BYTES,
+      },
+    );
+    if ("kind" in result) {
+      throw new Error("expected stem separation success");
+    }
+    expect(result.stems).toHaveLength(2);
+    expect(result.metadata.providerRequestId).toBe("provider-req-1");
+    expect(result.metadata.generationMode).toBe("stemSeparation");
+  });
+
+  it("retries only 429 responses for paid stem separation", async () => {
+    const { buildStoreOnlyZip, MP3_FRAME_BYTES } = await import(
+      "./music-stem-zip.test-helpers"
+    );
+    const zipBytes = buildStoreOnlyZip([
+      { name: "vocals.mp3", data: MP3_FRAME_BYTES },
+    ]);
+    let attempts = 0;
+    const fetchMusic = vi.fn(async () => {
+      attempts += 1;
+      if (attempts === 1) {
+        return musicErrorResponse(429, { detail: "rate limited" }, { "retry-after": "0" });
+      }
+      return new Response(streamFromChunks([zipBytes]), { status: 200 });
+    });
+    const { separateMusicStems } = await import("./music-service");
+    await separateMusicStems(
+      { ...STEM_REQUEST, confirmCost: true },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+        readAsset: async () => MP3_BYTES,
+        sleep: async () => {},
+      },
+    );
+    expect(attempts).toBe(2);
   });
 });

@@ -257,6 +257,19 @@ export const AGENT_TOOL_DEFINITIONS = {
         ),
     }),
   },
+  separateAudioStems: {
+    description:
+      "Separate one selected audio clip into provider-returned stems on new tracks using ElevenLabs stem separation. Requires confirmCost:true before any upload or paid API call. Never silently falls back.",
+    inputSchema: z.object({
+      clipId: optionalTrackId.describe(
+        "Audio clip to separate. Defaults to the sole selected audio clip.",
+      ),
+      confirmCost: z
+        .boolean()
+        .optional()
+        .describe("Must be true before starting paid stem separation."),
+    }),
+  },
   createTrack: {
     description:
       "Create a new empty MIDI or audio track. Applied immediately (undoable). Use before MIDI generation when the project lacks a suitable track, or to set up song scaffolding (e.g. Drums, Bass, Chords, Lead).",
