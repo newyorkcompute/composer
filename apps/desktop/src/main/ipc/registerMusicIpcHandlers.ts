@@ -6,6 +6,10 @@ import {
   type MusicProviderFailureEnvelope,
 } from "@composer/desktop/shared/music-generation-failure";
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
+import {
+  isMusicInpaintConfirmationRequiredEnvelope,
+  musicInpaintRequestSchema,
+} from "@composer/desktop/shared/music-inpaint-schema";
 import type { ImportedAudioFile } from "../../shared/ipc";
 import { parseMusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
@@ -19,6 +23,7 @@ import { MusicRequestRegistry } from "../music-request-registry";
 import {
   draftCompositionPlan,
   generateMusicDetailed,
+  inpaintMusic,
   MusicNotConfiguredError,
 } from "../music-service";
 import type { ProjectService } from "../project-service";
@@ -87,6 +92,57 @@ export function registerMusicIpcHandlers(
           ...imported,
           generationSuccess: parseMusicGenerationSuccessMetadata(
             generation.metadata,
+          ),
+        },
+        request.projectGeneration,
+      );
+    } catch (error) {
+      if (error instanceof MusicCancelledError) {
+        throw error;
+      }
+      if (error instanceof MusicNotConfiguredError) {
+        throw error;
+      }
+      return toMusicIpcResult<ImportedAudioFile>(error);
+    } finally {
+      registry.release(request.requestId);
+    }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.musicInpaint, async (event, input: unknown) => {
+    trustedWindow(event);
+    const request = musicInpaintRequestSchema.parse(input);
+    const signal = registry.register(request.requestId);
+    try {
+      const apiKey = await settings.resolveApiKey();
+      const outcome = await inpaintMusic(request, {
+        env: { ELEVENLABS_API_KEY: apiKey },
+        signal,
+        readAsset: (assetPath, readSignal) =>
+          service.readProjectAssetBytes(
+            assetPath,
+            request.projectGeneration,
+            readSignal,
+          ),
+      });
+      if (isMusicInpaintConfirmationRequiredEnvelope(outcome)) {
+        return outcome;
+      }
+      if (signal.aborted) {
+        throw new MusicCancelledError();
+      }
+      const imported = await service.importAudioFromBytes(
+        `eleven-inpaint-${Date.now()}.mp3`,
+        outcome.audio,
+        request.projectGeneration,
+      );
+      return discardImportedAudioIfCancelled(
+        service,
+        signal,
+        {
+          ...imported,
+          generationSuccess: parseMusicGenerationSuccessMetadata(
+            outcome.metadata,
           ),
         },
         request.projectGeneration,

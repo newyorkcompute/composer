@@ -6,6 +6,7 @@ import { AudioLines, Sparkles, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
+import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import { ChatPanel } from "./ChatPanel";
 import { LoopBrowserPanel } from "./LoopBrowserPanel";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
@@ -18,7 +19,9 @@ export interface RightRailProps {
   tab: RightRailTab;
   onTabChange: (tab: RightRailTab) => void;
   audioTarget: AudioGenerationTarget | null;
+  audioInpaintTarget?: AudioInpaintTarget | null;
   onAudioTargetClear: () => void;
+  onAudioInpaintTargetClear: () => void;
   desktopWidth: number;
   onDesktopWidthPreview: (width: number) => void;
   onDesktopWidthChange: (width: number) => void;
@@ -36,7 +39,9 @@ export function RightRail({
   tab,
   onTabChange,
   audioTarget,
+  audioInpaintTarget,
   onAudioTargetClear,
+  onAudioInpaintTargetClear,
   desktopWidth,
   onDesktopWidthPreview,
   onDesktopWidthChange,
@@ -171,7 +176,9 @@ export function RightRail({
         <ChatPanel
           embedded
           audioTarget={audioTarget}
+          audioInpaintTarget={audioInpaintTarget}
           onAudioTargetClear={onAudioTargetClear}
+          onAudioInpaintTargetClear={onAudioInpaintTargetClear}
         />
       </div>
 

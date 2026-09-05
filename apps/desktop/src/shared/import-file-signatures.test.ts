@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   assertSupportedAudioBytes,
+  assertSupportedAudioUpload,
   assertSupportedMidiBytes,
   detectAudioSignature,
   ImportSignatureError,
@@ -47,6 +48,39 @@ describe("assertSupportedAudioBytes", () => {
     expect(() =>
       assertSupportedAudioBytes(asciiBytes("NOT-AUDIO"), "mystery.wav"),
     ).toThrow(/not a supported audio file/i);
+  });
+});
+
+describe("assertSupportedAudioUpload", () => {
+  function asciiBytes(value: string): Uint8Array {
+    return Uint8Array.from(value, (char) => char.charCodeAt(0));
+  }
+
+  it("returns MIME types for each supported audio signature", () => {
+    expect(
+      assertSupportedAudioUpload(asciiBytes("RIFF----WAVE"), "drums.wav"),
+    ).toEqual({ signature: "wav", mimeType: "audio/wav" });
+    expect(
+      assertSupportedAudioUpload(asciiBytes("FORM----AIFF"), "keys.aiff"),
+    ).toEqual({ signature: "aiff", mimeType: "audio/aiff" });
+    expect(
+      assertSupportedAudioUpload(
+        Uint8Array.from([0xff, 0xfb, 0x90, 0x00]),
+        "beat.mp3",
+      ),
+    ).toEqual({ signature: "mp3", mimeType: "audio/mpeg" });
+    expect(
+      assertSupportedAudioUpload(asciiBytes("fLaC"), "pad.flac"),
+    ).toEqual({ signature: "flac", mimeType: "audio/flac" });
+    expect(
+      assertSupportedAudioUpload(asciiBytes("OggS"), "loop.ogg"),
+    ).toEqual({ signature: "ogg", mimeType: "audio/ogg" });
+    expect(
+      assertSupportedAudioUpload(
+        Uint8Array.from([0, 0, 0, 0, ...asciiBytes("ftyp")]),
+        "hook.m4a",
+      ),
+    ).toEqual({ signature: "m4a", mimeType: "audio/mp4" });
   });
 });
 

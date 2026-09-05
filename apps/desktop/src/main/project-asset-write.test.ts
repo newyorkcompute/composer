@@ -16,6 +16,7 @@ import {
   assertRelativeAssetPath,
   copyProjectAsset,
   deleteProjectAsset,
+  readProjectAsset,
   writeProjectAsset,
 } from "./project-asset-write";
 
@@ -136,5 +137,57 @@ describe("copyProjectAsset", () => {
     expect(
       targetEntries.filter((entry) => entry.includes(".copy-")),
     ).toEqual([]);
+  });
+});
+
+describe("readProjectAsset", () => {
+  it("reads validated assets into memory", async () => {
+    const root = await makeTempDir();
+    await writeProjectAsset(root, "assets/read-me.wav", Uint8Array.from([1, 2, 3]));
+
+    const data = await readProjectAsset(root, "assets/read-me.wav", 1024);
+    expect(Array.from(data)).toEqual([1, 2, 3]);
+  });
+
+  it("rejects traversal paths", async () => {
+    const root = await makeTempDir();
+    await expect(
+      readProjectAsset(root, "../escape.wav", 1024),
+    ).rejects.toThrow(AssetPathError);
+  });
+
+  it("rejects symlinked asset files", async () => {
+    const root = await makeTempDir();
+    const outside = await makeTempDir();
+    await writeFile(path.join(outside, "linked.wav"), Buffer.from([9]));
+    const linkPath = path.join(root, "assets", "linked.wav");
+    await mkdir(path.dirname(linkPath), { recursive: true });
+    await symlink(path.join(outside, "linked.wav"), linkPath);
+
+    await expect(
+      readProjectAsset(root, "assets/linked.wav", 1024),
+    ).rejects.toThrow(AssetPathError);
+  });
+
+  it("rejects assets larger than the configured limit", async () => {
+    const root = await makeTempDir();
+    await writeProjectAsset(root, "assets/huge.wav", Uint8Array.from([1, 2, 3]));
+
+    await expect(
+      readProjectAsset(root, "assets/huge.wav", 2),
+    ).rejects.toThrow(/exceeds the .* MB limit/i);
+  });
+
+  it("aborts in-flight reads when the signal is cancelled", async () => {
+    const root = await makeTempDir();
+    const payload = new Uint8Array(256 * 1024);
+    payload.fill(7);
+    await writeProjectAsset(root, "assets/large.wav", payload);
+
+    const controller = new AbortController();
+    controller.abort();
+    await expect(
+      readProjectAsset(root, "assets/large.wav", payload.byteLength, controller.signal),
+    ).rejects.toMatchObject({ name: "AbortError" });
   });
 });

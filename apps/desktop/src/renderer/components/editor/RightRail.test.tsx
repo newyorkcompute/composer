@@ -25,6 +25,7 @@ function Harness() {
     onTabChange: setTab,
     audioTarget: null,
     onAudioTargetClear: vi.fn(),
+    onAudioInpaintTargetClear: vi.fn(),
     desktopWidth: 360,
     onDesktopWidthPreview: vi.fn(),
     onDesktopWidthChange: vi.fn(),

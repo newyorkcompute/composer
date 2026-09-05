@@ -1,0 +1,110 @@
+import { describe, expect, it, vi } from "vitest";
+import { DEMO_PROJECT } from "@/lib/project/demo";
+import { dismissChatContextRef } from "./chat-context-dismiss";
+
+describe("dismissChatContextRef inpaint attachment", () => {
+  const inpaintTarget = {
+    clipId: "clip-ai",
+    trackId: "trk-ai",
+    barRange: { startBar: 2, endBar: 4 },
+  };
+
+  it("clears inpaint target when its bar range chip is dismissed", () => {
+    const dispatch = vi.fn();
+    const onAudioTargetClear = vi.fn();
+    const onAudioInpaintTargetClear = vi.fn();
+
+    dismissChatContextRef({
+      ref: { kind: "barRange", startBar: 2, endBar: 4 },
+      project: {
+        ...DEMO_PROJECT,
+        selection: {
+          ...DEMO_PROJECT.selection,
+          barRange: { startBar: 2, endBar: 4 },
+        },
+      },
+      audioTarget: {
+        trackId: "trk-other",
+        barRange: { startBar: 0, endBar: 2 },
+      },
+      audioInpaintTarget: inpaintTarget,
+      dispatch,
+      onAudioTargetClear,
+      onAudioInpaintTargetClear,
+    });
+
+    expect(onAudioInpaintTargetClear).toHaveBeenCalledOnce();
+    expect(onAudioTargetClear).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SET_SELECTION",
+      selection: expect.objectContaining({ barRange: null }),
+    });
+  });
+
+  it("clears inpaint target and paired bar range when its clip chip is dismissed", () => {
+    const dispatch = vi.fn();
+    const onAudioInpaintTargetClear = vi.fn();
+
+    dismissChatContextRef({
+      ref: {
+        kind: "audioClip",
+        clipId: "clip-ai",
+        trackId: "trk-ai",
+        name: "AI Hook",
+      },
+      project: {
+        ...DEMO_PROJECT,
+        selection: {
+          ...DEMO_PROJECT.selection,
+          clipIds: ["clip-ai"],
+          barRange: { startBar: 2, endBar: 4 },
+        },
+      },
+      audioTarget: null,
+      audioInpaintTarget: inpaintTarget,
+      dispatch,
+      onAudioTargetClear: vi.fn(),
+      onAudioInpaintTargetClear,
+    });
+
+    expect(onAudioInpaintTargetClear).toHaveBeenCalledOnce();
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SET_SELECTION",
+      selection: expect.objectContaining({
+        clipIds: [],
+        barRange: null,
+      }),
+    });
+  });
+
+  it("preserves unrelated selection refs when dismissing a different bar range", () => {
+    const dispatch = vi.fn();
+    const onAudioInpaintTargetClear = vi.fn();
+
+    dismissChatContextRef({
+      ref: { kind: "barRange", startBar: 0, endBar: 2 },
+      project: {
+        ...DEMO_PROJECT,
+        selection: {
+          ...DEMO_PROJECT.selection,
+          clipIds: ["clip-ai"],
+          barRange: { startBar: 0, endBar: 2 },
+        },
+      },
+      audioTarget: null,
+      audioInpaintTarget: inpaintTarget,
+      dispatch,
+      onAudioTargetClear: vi.fn(),
+      onAudioInpaintTargetClear,
+    });
+
+    expect(onAudioInpaintTargetClear).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SET_SELECTION",
+      selection: expect.objectContaining({
+        clipIds: ["clip-ai"],
+        barRange: null,
+      }),
+    });
+  });
+});

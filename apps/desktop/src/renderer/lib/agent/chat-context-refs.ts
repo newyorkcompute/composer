@@ -47,6 +47,11 @@ export function buildChatContextRefs(
   project: Project,
   options?: {
     audioTarget?: { trackId: string; barRange: { startBar: number; endBar: number } } | null;
+    audioInpaintTarget?: {
+      clipId: string;
+      trackId: string;
+      barRange: { startBar: number; endBar: number };
+    } | null;
     suppressedKeys?: ReadonlySet<string>;
   },
 ): AgentContextRef[] {
@@ -118,6 +123,28 @@ export function buildChatContextRefs(
         clipId: midiClip.id,
         trackId: track.id,
         name: midiClip.name,
+      });
+    }
+  }
+
+  const audioInpaintTarget = options?.audioInpaintTarget;
+  if (audioInpaintTarget) {
+    const located = findClipOnProject(project, audioInpaintTarget.clipId);
+    if (located && located.track.kind === "audio") {
+      const audioClip = located.clip as AudioClip;
+      addRef(refs, seen, suppressedKeys, {
+        kind: "audioClip",
+        clipId: audioClip.id,
+        trackId: located.track.id,
+        name: audioClip.name,
+        ...(audioClip.generationMetadata?.prompt
+          ? { generationPrompt: audioClip.generationMetadata.prompt }
+          : {}),
+      });
+      addRef(refs, seen, suppressedKeys, {
+        kind: "barRange",
+        startBar: audioInpaintTarget.barRange.startBar,
+        endBar: audioInpaintTarget.barRange.endBar,
       });
     }
   }

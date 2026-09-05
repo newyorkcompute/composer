@@ -213,6 +213,58 @@ export async function statReadableProjectAsset(
 }
 
 /**
+ * Read a validated project asset into memory without following symlinks.
+ */
+export async function readProjectAsset(
+  assetRoot: string,
+  relativeAssetPath: string,
+  maxBytes: number,
+  signal?: AbortSignal,
+): Promise<Uint8Array> {
+  const readable = await openReadableProjectAsset(assetRoot, relativeAssetPath);
+  const throwIfAborted = () => {
+    if (signal?.aborted) {
+      throw new DOMException("Aborted", "AbortError");
+    }
+  };
+
+  try {
+    throwIfAborted();
+    const size = readable.fileStat.size;
+    if (size <= 0) {
+      throw new AssetPathError("Audio asset file is empty.");
+    }
+    if (size > maxBytes) {
+      throw new AssetPathError(
+        `Audio asset exceeds the ${Math.round(maxBytes / (1024 * 1024))} MB limit.`,
+      );
+    }
+
+    const data = new Uint8Array(size);
+    let offset = 0;
+    const buffer = Buffer.allocUnsafe(Math.min(64 * 1024, size));
+    while (offset < size) {
+      throwIfAborted();
+      const toRead = Math.min(buffer.byteLength, size - offset);
+      const { bytesRead } = await readable.handle.read(
+        buffer,
+        0,
+        toRead,
+        offset,
+      );
+      if (bytesRead === 0) {
+        throw new AssetPathError("Audio asset read ended unexpectedly.");
+      }
+      data.set(buffer.subarray(0, bytesRead), offset);
+      offset += bytesRead;
+    }
+    return data;
+  } finally {
+    await readable.handle.close();
+  }
+}
+
+/**
  * Copy a project asset between roots without following symlinks or escaping
  * the canonical assets directory.
  */

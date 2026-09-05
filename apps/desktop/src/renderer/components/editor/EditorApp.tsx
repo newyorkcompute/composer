@@ -37,6 +37,7 @@ import {
   createEmptyMidiTrack,
 } from "@/lib/project";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
+import { useAudioInpaintTarget } from "@/hooks/useAudioInpaintTarget";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { useActiveEditingSurface } from "@/hooks/useActiveEditingSurface";
 import { useEditorFileImport } from "@/hooks/useEditorFileImport";
@@ -54,6 +55,11 @@ function EditorAppInner() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [audioGenerationTarget, setAudioGenerationTarget] =
     useState<AudioGenerationTarget | null>(null);
+  const {
+    audioInpaintTarget,
+    openAudioInpaintTarget,
+    clearAudioInpaintTarget,
+  } = useAudioInpaintTarget();
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
 
   const openComposer = useCallback(() => {
@@ -165,10 +171,21 @@ function EditorAppInner() {
   const handleOpenAudioGeneration = useCallback(
     (target: AudioGenerationTarget) => {
       setAudioGenerationTarget(target);
+      clearAudioInpaintTarget();
       setRightRailTab("composer");
       openComposer();
     },
-    [openComposer],
+    [clearAudioInpaintTarget, openComposer],
+  );
+
+  const handleOpenInpaintSelection = useCallback(
+    (target: Parameters<typeof openAudioInpaintTarget>[0]) => {
+      openAudioInpaintTarget(target);
+      setAudioGenerationTarget(null);
+      setRightRailTab("composer");
+      openComposer();
+    },
+    [openAudioInpaintTarget, openComposer],
   );
 
   const handleAudioGenerationRangeChange = useCallback(
@@ -255,6 +272,7 @@ function EditorAppInner() {
               onPanelHeightPreview={previewPianoRollHeight}
               onPanelHeightChange={setPianoRollPanelHeight}
               panelHeightBounds={pianoRollSizeBounds}
+              onOpenInpaintSelection={handleOpenInpaintSelection}
             />
           ) : (
             <PianoRoll
@@ -274,7 +292,9 @@ function EditorAppInner() {
           tab={rightRailTab}
           onTabChange={setRightRailTab}
           audioTarget={audioGenerationTarget}
+          audioInpaintTarget={audioInpaintTarget}
           onAudioTargetClear={() => setAudioGenerationTarget(null)}
+          onAudioInpaintTargetClear={clearAudioInpaintTarget}
           desktopWidth={composerWidth}
           onDesktopWidthPreview={previewComposerPanelWidth}
           onDesktopWidthChange={setComposerPanelWidth}

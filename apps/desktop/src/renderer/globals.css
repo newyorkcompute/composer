@@ -2544,6 +2544,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   word-break: break-word;
 }
 
+.editor-audio-editor-actions {
+  margin-top: 0.75rem;
+}
+
 .editor-audio-editor-hint {
   margin: 1rem 0 0;
   font-size: var(--type-caption-size);

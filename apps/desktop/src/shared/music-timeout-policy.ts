@@ -2,6 +2,7 @@ import type {
   CompositionPlan,
   MusicGenerationRequest,
 } from "./music-generation-schema";
+import { getCompositionPlanChunkDurationMs } from "./music-generation-schema";
 
 /** Minimum wall time for compose (fetch + body stream). */
 export const MIN_COMPOSE_TIMEOUT_MS = 90_000;
@@ -56,7 +57,10 @@ export function calculatePlanDraftTimeoutMs(musicLengthMs: number): number {
 export function getCompositionPlanTotalDurationMs(
   plan: CompositionPlan,
 ): number {
-  return plan.chunks.reduce((sum, chunk) => sum + chunk.durationMs, 0);
+  return plan.chunks.reduce(
+    (sum, chunk) => sum + getCompositionPlanChunkDurationMs(chunk),
+    0,
+  );
 }
 
 export function getComposeAudioDurationMs(

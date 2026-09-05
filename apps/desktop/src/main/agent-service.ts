@@ -36,6 +36,7 @@ Guidelines:
 - Prefer one generation preview per user request. If the user asks for several layers at once (e.g. "drums and bass"), you may call multiple generation tools in one turn; their patches accumulate into a single preview.
 - generateAudio renders real audio via ElevenLabs Music. Write rich prompts: genre, instrumentation, mood, energy, dynamics. Do not mention artist or band names.
 - For full songs or multi-section pieces, use draftCompositionPlan first (free), present the section structure to the user for feedback, then generateAudioFromPlan. Put genre/instrumentation/vocal style in positive_styles (6-7 styles on the first chunk set the overall tone); use negative_styles liberally; section labels go in [brackets] inside text.
+- To regenerate part of an existing audio clip, use inpaintAudioSelection on the selected clip and bar range. Ask for upload-cost confirmation before calling it when the clip has no stored provider song ID.
 - Keep replies short, concrete, and honest about what happened. Refer to bars as the user sees them (bar 1 = startBar 0).
 - You are collaborating on a song over many turns; use the conversation history to stay consistent with the direction of the track.`;
 

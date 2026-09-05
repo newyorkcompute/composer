@@ -13,6 +13,10 @@ import {
 } from "../../../shared/music-errors";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
+  isMusicInpaintConfirmationRequiredEnvelope,
+  type MusicInpaintRequestInput,
+} from "../../../shared/music-inpaint-schema";
+import {
   trackMusicRequest,
   untrackMusicRequest,
 } from "./music-request-tracker";
@@ -70,6 +74,27 @@ export async function invokeMusicPlan(
   const requestId = createMusicRequestId();
   return invokeTrackedMusicRequest(requestId, async () => {
     const result = await window.composer.music.plan({ ...request, requestId });
+    return unwrapMusicIpcResult(result);
+  });
+}
+
+export async function invokeMusicInpaint(
+  request: MusicInpaintRequestInput,
+): Promise<
+  ImportedAudioFile | { requiresUploadConfirmation: true; message: string }
+> {
+  const requestId = createMusicRequestId();
+  return invokeTrackedMusicRequest(requestId, async () => {
+    const result = await window.composer.music.inpaint({
+      ...request,
+      requestId,
+    });
+    if (isMusicInpaintConfirmationRequiredEnvelope(result)) {
+      return {
+        requiresUploadConfirmation: true,
+        message: result.message,
+      };
+    }
     return unwrapMusicIpcResult(result);
   });
 }

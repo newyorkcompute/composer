@@ -33,7 +33,11 @@ const CREDENTIAL_LIKE_KEY_PATTERN =
 const providerIdSchema = z.string().trim().min(1).max(MAX_PROVIDER_ID_LENGTH);
 const clientRequestIdSchema = z.string().uuid();
 
-export const generationModeSchema = z.enum(["prompt", "compositionPlan"]);
+export const generationModeSchema = z.enum([
+  "prompt",
+  "compositionPlan",
+  "inpaint",
+]);
 
 export const conditioningReferenceStrengthSchema = z.enum([
   "low",
@@ -102,6 +106,7 @@ const elevenLabsAudioGenerationMetadataV8FieldsSchema = z
       .optional(),
     submittedCompositionPlan: compositionPlanSchema.optional(),
     providerSongId: providerIdSchema.optional(),
+    sourceProviderSongId: providerIdSchema.optional(),
     providerRequestId: providerIdSchema.optional(),
     providerTraceId: providerIdSchema.optional(),
     clientRequestId: clientRequestIdSchema.optional(),
@@ -155,6 +160,7 @@ function refineGenerationModeInvariants(
     generationMode?: z.infer<typeof generationModeSchema>;
     providerPrompt?: string;
     submittedCompositionPlan?: CompositionPlan;
+    sourceProviderSongId?: string;
     c2pa?: { requested: boolean; status?: z.infer<typeof c2paStatusSchema> };
   },
   ctx: z.RefinementCtx,
@@ -176,6 +182,17 @@ function refineGenerationModeInvariants(
       path: ["submittedCompositionPlan"],
       message:
         "submittedCompositionPlan is required when generationMode is compositionPlan.",
+    });
+  }
+  if (
+    metadata.generationMode === "inpaint" &&
+    !metadata.submittedCompositionPlan
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["submittedCompositionPlan"],
+      message:
+        "submittedCompositionPlan is required when generationMode is inpaint.",
     });
   }
   if (
@@ -218,6 +235,7 @@ export const musicGenerationSuccessMetadataSchema = z
     providerRequestId: providerIdSchema.optional(),
     providerTraceId: providerIdSchema.optional(),
     providerSongId: providerIdSchema.optional(),
+    sourceProviderSongId: providerIdSchema.optional(),
   })
   .strict()
   .superRefine((metadata, ctx) => {
@@ -238,6 +256,17 @@ export const musicGenerationSuccessMetadataSchema = z
         path: ["submittedCompositionPlan"],
         message:
           "submittedCompositionPlan is required when generationMode is compositionPlan.",
+      });
+    }
+    if (
+      metadata.generationMode === "inpaint" &&
+      !metadata.submittedCompositionPlan
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["submittedCompositionPlan"],
+        message:
+          "submittedCompositionPlan is required when generationMode is inpaint.",
       });
     }
   });
@@ -395,6 +424,9 @@ export function buildElevenLabsGenerationMetadata(
     ...(input.success.providerSongId
       ? { providerSongId: input.success.providerSongId }
       : {}),
+    ...(input.success.sourceProviderSongId
+      ? { sourceProviderSongId: input.success.sourceProviderSongId }
+      : {}),
   };
 
   return parseElevenLabsAudioGenerationMetadata(metadata);
@@ -414,11 +446,18 @@ export function mergeGenerationSuccessMetadata(
     });
   }
 
-  return parseMusicGenerationSuccessMetadata({
-    ...success,
-    submittedCompositionPlan:
-      overrides.submittedCompositionPlan ?? success.submittedCompositionPlan,
-  });
+  if (
+    success.generationMode === "compositionPlan" ||
+    success.generationMode === "inpaint"
+  ) {
+    return parseMusicGenerationSuccessMetadata({
+      ...success,
+      submittedCompositionPlan:
+        overrides.submittedCompositionPlan ?? success.submittedCompositionPlan,
+    });
+  }
+
+  return parseMusicGenerationSuccessMetadata(success);
 }
 
 export function assembleClipGenerationMetadata(input: {

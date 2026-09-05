@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MusicGenerationError } from "../../shared/music-generation-failure";
 import { MusicCancelledError } from "../../shared/music-errors";
+import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import { MusicRequestRegistry } from "../music-request-registry";
 
@@ -20,6 +21,7 @@ const deleteStagedAsset = vi.fn();
 const resolveApiKey = vi.fn();
 const generateMusicDetailed = vi.fn();
 const draftCompositionPlan = vi.fn();
+const inpaintMusic = vi.fn();
 
 vi.mock("../music-service", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../music-service")>();
@@ -27,6 +29,7 @@ vi.mock("../music-service", async (importOriginal) => {
     ...actual,
     generateMusicDetailed,
     draftCompositionPlan,
+    inpaintMusic,
   };
 });
 
@@ -42,6 +45,20 @@ const IMPORTED_AUDIO = {
   assetPath: "assets/generated.mp3",
   url: "composer-asset://generated.mp3",
 };
+const INPAINT_INPUT = {
+  requestId: REQUEST_ID,
+  projectGeneration: 2,
+  assetPath: "assets/clip.mp3",
+  sourceWindowMs: { startMs: 2_000, endMs: 10_000 },
+  replaceRangeMs: { startMs: 4_000, endMs: 8_000 },
+  replacement: {
+    text: "[Edit] Warmer tone",
+    positiveStyles: ["warm"],
+    negativeStyles: [] as string[],
+  },
+  confirmUploadCost: true,
+  providerSongId: "stored-song",
+};
 
 describe("registerMusicIpcHandlers", () => {
   let registry: MusicRequestRegistry;
@@ -55,6 +72,7 @@ describe("registerMusicIpcHandlers", () => {
     resolveApiKey.mockReset();
     generateMusicDetailed.mockReset();
     draftCompositionPlan.mockReset();
+    inpaintMusic.mockReset();
     resolveApiKey.mockResolvedValue("test-key");
     importAudioFromBytes.mockResolvedValue(IMPORTED_AUDIO);
     deleteStagedAsset.mockResolvedValue(undefined);
@@ -67,6 +85,23 @@ describe("registerMusicIpcHandlers", () => {
       },
     });
     draftCompositionPlan.mockResolvedValue({ chunks: [] });
+    inpaintMusic.mockResolvedValue({
+      audio: new Uint8Array([9, 8, 7]),
+      metadata: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "inpaint",
+        providerSongId: "new-song",
+        sourceProviderSongId: "stored-song",
+        submittedCompositionPlan: createGenerationCompositionPlan([
+          {
+            text: "[Edit] Warmer tone",
+            durationMs: 4000,
+            positiveStyles: ["warm"],
+            negativeStyles: [],
+          },
+        ]),
+      },
+    });
 
     const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
     registerMusicIpcHandlers(
@@ -244,16 +279,14 @@ describe("registerMusicIpcHandlers", () => {
     const handler = handlers.get(IPC_CHANNELS.musicGenerate);
     expect(handler).toBeTypeOf("function");
 
-    const correctedPlan = {
-      chunks: [
-        {
-          text: "Safer intro",
-          durationMs: 5000,
-          positiveStyles: ["ambient"],
-          negativeStyles: ["harsh"],
-        },
-      ],
-    };
+    const correctedPlan = createGenerationCompositionPlan([
+      {
+        text: "Safer intro",
+        durationMs: 5000,
+        positiveStyles: ["ambient"],
+        negativeStyles: ["harsh"],
+      },
+    ]);
     generateMusicDetailed.mockRejectedValue(
       new MusicGenerationError(
         "ElevenLabs rejected the composition plan and provided a corrected suggestion. (Request ID: req-plan)",
@@ -291,6 +324,257 @@ describe("registerMusicIpcHandlers", () => {
         generationMode: "prompt",
         providerPrompt: "Warm pads",
       },
+    });
+  });
+});
+
+describe("registerMusicIpcHandlers inpaint", () => {
+  let registry: MusicRequestRegistry;
+
+  beforeEach(async () => {
+    handlers.clear();
+    registry = new MusicRequestRegistry();
+    trustedWindow.mockReset();
+    importAudioFromBytes.mockReset();
+    deleteStagedAsset.mockReset();
+    resolveApiKey.mockReset();
+    inpaintMusic.mockReset();
+    resolveApiKey.mockResolvedValue("test-key");
+    importAudioFromBytes.mockResolvedValue({
+      ...IMPORTED_AUDIO,
+      assetPath: "assets/inpaint.mp3",
+    });
+    deleteStagedAsset.mockResolvedValue(undefined);
+    inpaintMusic.mockResolvedValue({
+      audio: new Uint8Array([9, 8, 7]),
+      metadata: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "inpaint",
+        providerSongId: "new-song",
+        sourceProviderSongId: "stored-song",
+        submittedCompositionPlan: createGenerationCompositionPlan([
+          {
+            text: "[Edit] Warmer tone",
+            durationMs: 4000,
+            positiveStyles: ["warm"],
+            negativeStyles: [],
+          },
+        ]),
+      },
+    });
+
+    const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
+    registerMusicIpcHandlers(
+      trustedWindow,
+      { importAudioFromBytes, deleteStagedAsset } as never,
+      { resolveApiKey } as never,
+      registry,
+    );
+  });
+
+  it("returns a confirmation envelope without importing audio", async () => {
+    const handler = handlers.get(IPC_CHANNELS.musicInpaint);
+    inpaintMusic.mockResolvedValue({
+      kind: "music-inpaint-confirmation-required",
+      message: "Upload confirmation required.",
+      requiresUpload: true,
+    });
+
+    const result = await handler?.({}, {
+      ...INPAINT_INPUT,
+      providerSongId: undefined,
+      confirmUploadCost: false,
+    });
+
+    expect(result).toMatchObject({
+      kind: "music-inpaint-confirmation-required",
+      requiresUpload: true,
+    });
+    expect(importAudioFromBytes).not.toHaveBeenCalled();
+  });
+
+  it("imports inpainted audio with provenance metadata", async () => {
+    const handler = handlers.get(IPC_CHANNELS.musicInpaint);
+    const plan = createGenerationCompositionPlan([
+      {
+        text: "[Edit] Warmer tone",
+        durationMs: 4000,
+        positiveStyles: ["warm"],
+        negativeStyles: [],
+      },
+    ]);
+    inpaintMusic.mockResolvedValue({
+      audio: new Uint8Array([9, 8, 7]),
+      metadata: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "inpaint",
+        providerSongId: "new-song",
+        sourceProviderSongId: "stored-song",
+        submittedCompositionPlan: plan,
+      },
+    });
+
+    const result = await handler?.({}, INPAINT_INPUT);
+
+    expect(result).toMatchObject({
+      assetPath: "assets/inpaint.mp3",
+      generationSuccess: {
+        generationMode: "inpaint",
+        providerSongId: "new-song",
+        sourceProviderSongId: "stored-song",
+      },
+    });
+    expect(inpaintMusic).toHaveBeenCalledOnce();
+  });
+
+  it("does not import when inpaint compose lacks a reusable song ID", async () => {
+    const handler = handlers.get(IPC_CHANNELS.musicInpaint);
+    const { MusicGenerationError } = await import(
+      "@composer/desktop/shared/music-generation-failure"
+    );
+    inpaintMusic.mockRejectedValue(
+      new MusicGenerationError(
+        "ElevenLabs inpainting succeeded but did not return a reusable song ID.",
+      ),
+    );
+
+    const result = await handler?.({}, INPAINT_INPUT);
+
+    expect(result).toMatchObject({
+      kind: "music-provider-failure",
+      message:
+        "ElevenLabs inpainting succeeded but did not return a reusable song ID.",
+    });
+    expect(importAudioFromBytes).not.toHaveBeenCalled();
+  });
+
+  it("returns structured local asset read failures without importing audio", async () => {
+    const handler = handlers.get(IPC_CHANNELS.musicInpaint);
+    const { MusicGenerationError } = await import(
+      "@composer/desktop/shared/music-generation-failure"
+    );
+    inpaintMusic.mockRejectedValue(
+      new MusicGenerationError("Audio asset file is empty."),
+    );
+
+    const result = await handler?.({}, {
+      ...INPAINT_INPUT,
+      providerSongId: undefined,
+      confirmUploadCost: true,
+    });
+
+    expect(result).toEqual({
+      kind: "music-provider-failure",
+      message: "Audio asset file is empty.",
+    });
+    expect(importAudioFromBytes).not.toHaveBeenCalled();
+  });
+
+  it("aborts inpaint when the matching request id is cancelled", async () => {
+    const inpaintHandler = handlers.get(IPC_CHANNELS.musicInpaint);
+    const cancelHandler = handlers.get(IPC_CHANNELS.musicCancel);
+
+    let capturedSignal: AbortSignal | undefined;
+    inpaintMusic.mockImplementation((_request, deps) =>
+      new Promise((_resolve, reject) => {
+        capturedSignal = deps?.signal;
+        if (!deps?.signal) {
+          reject(new Error("missing signal"));
+          return;
+        }
+        if (deps.signal.aborted) {
+          reject(new MusicCancelledError());
+          return;
+        }
+        deps.signal.addEventListener(
+          "abort",
+          () => reject(new MusicCancelledError()),
+          { once: true },
+        );
+      }),
+    );
+
+    const promise = inpaintHandler?.({}, INPAINT_INPUT);
+    await cancelHandler?.({}, REQUEST_ID);
+    expect(capturedSignal?.aborted).toBe(true);
+    await expect(promise).rejects.toThrow(/cancelled/i);
+    expect(importAudioFromBytes).not.toHaveBeenCalled();
+  });
+
+  it("discards staged inpaint audio when cancelled during import", async () => {
+    const inpaintHandler = handlers.get(IPC_CHANNELS.musicInpaint);
+    const cancelHandler = handlers.get(IPC_CHANNELS.musicCancel);
+
+    let resolveImport!: (value: typeof IMPORTED_AUDIO) => void;
+    let importStarted!: () => void;
+    const importStartedPromise = new Promise<void>((resolve) => {
+      importStarted = resolve;
+    });
+    importAudioFromBytes.mockImplementation(() => {
+      importStarted();
+      return new Promise((resolve) => {
+        resolveImport = resolve;
+      });
+    });
+
+    const promise = inpaintHandler?.({}, INPAINT_INPUT);
+    await importStartedPromise;
+    await cancelHandler?.({}, REQUEST_ID);
+    resolveImport({
+      ...IMPORTED_AUDIO,
+      assetPath: "assets/inpaint.mp3",
+    });
+
+    await expect(promise).rejects.toThrow(/cancelled/i);
+    expect(deleteStagedAsset).toHaveBeenCalledWith(
+      "assets/inpaint.mp3",
+      INPAINT_INPUT.projectGeneration,
+    );
+  });
+
+  it("only aborts the cancelled inpaint request id", async () => {
+    const inpaintHandler = handlers.get(IPC_CHANNELS.musicInpaint);
+    const cancelHandler = handlers.get(IPC_CHANNELS.musicCancel);
+    const otherRequestId = "00000000-0000-4000-8000-000000000099";
+
+    inpaintMusic.mockImplementation((_request, deps) =>
+      new Promise((resolve, reject) => {
+        deps?.signal?.addEventListener(
+          "abort",
+          () => reject(new MusicCancelledError()),
+          { once: true },
+        );
+        setTimeout(
+          () =>
+            resolve({
+              audio: new Uint8Array([1]),
+              metadata: {
+                clientRequestId: otherRequestId,
+                generationMode: "inpaint",
+                providerSongId: "new-song",
+                sourceProviderSongId: "stored-song",
+                submittedCompositionPlan: createGenerationCompositionPlan([
+                  {
+                    text: "[Edit]",
+                    durationMs: 4000,
+                    positiveStyles: ["warm"],
+                    negativeStyles: [],
+                  },
+                ]),
+              },
+            }),
+          50,
+        );
+      }),
+    );
+
+    const promise = inpaintHandler?.({}, {
+      ...INPAINT_INPUT,
+      requestId: otherRequestId,
+    });
+    await cancelHandler?.({}, REQUEST_ID);
+    await expect(promise).resolves.toMatchObject({
+      generationSuccess: { providerSongId: "new-song" },
     });
   });
 });
