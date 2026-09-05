@@ -44,6 +44,7 @@ export const generationModeSchema = z.enum([
   "prompt",
   "compositionPlan",
   "inpaint",
+  "referenceConditioning",
   "stemSeparation",
 ]);
 
@@ -53,6 +54,10 @@ export const conditioningReferenceStrengthSchema = z.enum([
   "high",
   "xhigh",
 ]);
+
+export type ConditioningReferenceStrength = z.infer<
+  typeof conditioningReferenceStrengthSchema
+>;
 
 export const c2paStatusSchema = z.enum([
   "none",
@@ -220,6 +225,17 @@ function refineGenerationModeInvariants(
         "submittedCompositionPlan is required when generationMode is inpaint.",
     });
   }
+  if (
+    metadata.generationMode === "referenceConditioning" &&
+    !metadata.submittedCompositionPlan
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["submittedCompositionPlan"],
+      message:
+        "submittedCompositionPlan is required when generationMode is referenceConditioning.",
+    });
+  }
   if (metadata.generationMode === "stemSeparation" && !metadata.stemLabel) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
@@ -326,6 +342,17 @@ export const musicGenerationSuccessMetadataSchema = z
         path: ["submittedCompositionPlan"],
         message:
           "submittedCompositionPlan is required when generationMode is inpaint.",
+      });
+    }
+    if (
+      metadata.generationMode === "referenceConditioning" &&
+      !metadata.submittedCompositionPlan
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["submittedCompositionPlan"],
+        message:
+          "submittedCompositionPlan is required when generationMode is referenceConditioning.",
       });
     }
     if (metadata.generationMode === "stemSeparation" && !metadata.stemLabel) {
@@ -515,7 +542,8 @@ export function mergeGenerationSuccessMetadata(
 
   if (
     success.generationMode === "compositionPlan" ||
-    success.generationMode === "inpaint"
+    success.generationMode === "inpaint" ||
+    success.generationMode === "referenceConditioning"
   ) {
     return parseMusicGenerationSuccessMetadata({
       ...success,

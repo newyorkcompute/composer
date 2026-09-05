@@ -12,6 +12,7 @@ import {
   draftCompositionPlan,
   generateMusic,
   generateMusicDetailed,
+  generateMusicWithReference,
   inpaintMusic,
   MusicNotConfiguredError,
   normalizeMusicProviderError,
@@ -1904,6 +1905,268 @@ describe("inpaintMusic", () => {
       name: "MusicGenerationError",
       message: "ElevenLabs music generation failed.",
     });
+  });
+});
+
+describe("generateMusicWithReference", () => {
+  const REFERENCE_REQUEST = {
+    requestId: REQUEST_ID,
+    projectGeneration: 0,
+    assetPath: "assets/clip.mp3",
+    referenceRangeMs: { startMs: 1_000, endMs: 5_000 },
+    outputDurationMs: 8_000,
+    generation: {
+      text: "[Layer] Driving drums",
+      positiveStyles: ["driving"],
+      negativeStyles: [] as string[],
+    },
+    conditionStrength: "high" as const,
+    confirmUploadCost: false,
+  };
+  const MP3_BYTES = Uint8Array.from([0xff, 0xfb, 0x90, 0x00, 0x00, 0x00, 0x00]);
+
+  function referenceDeps(
+    overrides: Parameters<typeof generateMusicWithReference>[1] = {},
+  ) {
+    return {
+      env: { ELEVENLABS_API_KEY: "test-key" },
+      uploadCache: createMusicUploadCache(),
+      ...overrides,
+    };
+  }
+
+  function mockReferenceFetch(handlers: {
+    upload?: Response | (() => Response | Promise<Response>);
+    compose?: Response | (() => Response | Promise<Response>);
+  }) {
+    const fallback = musicErrorResponse(500);
+    return vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/upload")) {
+        const response = handlers.upload;
+        return typeof response === "function" ? response() : (response ?? fallback);
+      }
+      const response = handlers.compose;
+      return typeof response === "function" ? response() : (response ?? fallback);
+    });
+  }
+
+  it("returns confirmation required when upload is needed without consent", async () => {
+    const readAsset = vi.fn();
+    const result = await generateMusicWithReference(
+      { ...REFERENCE_REQUEST, confirmUploadCost: false },
+      referenceDeps({ readAsset }),
+    );
+
+    expect(result).toMatchObject({
+      kind: "music-reference-conditioning-confirmation-required",
+      requiresUpload: true,
+    });
+    expect(readAsset).not.toHaveBeenCalled();
+  });
+
+  it("sends conditioning_ref on a single generation chunk without prompt or store_for_inpainting", async () => {
+    const fetchMusic = mockReferenceFetch({
+      upload: new Response(JSON.stringify({ song_id: "uploaded-song" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+      compose: new Response(streamFromChunks([Uint8Array.from([9, 8, 7])]), {
+        status: 200,
+        headers: { "song-id": "new-song" },
+      }),
+    });
+
+    await generateMusicWithReference(
+      { ...REFERENCE_REQUEST, confirmUploadCost: true },
+      referenceDeps({
+        fetch: fetchMusic,
+        readAsset: async () => MP3_BYTES,
+      }),
+    );
+
+    const composeCall = fetchMusic.mock.calls.find(
+      ([url]) => String(url).includes("/v1/music?"),
+    );
+    expect(composeCall).toBeDefined();
+    const [, options] = composeCall as unknown as [string, RequestInit];
+    const requestBody = JSON.parse(String(options.body)) as Record<string, unknown>;
+    expect(requestBody.prompt).toBeUndefined();
+    expect(requestBody.force_instrumental).toBeUndefined();
+    expect(requestBody.store_for_inpainting).toBeUndefined();
+    expect(requestBody.composition_plan).toEqual({
+      chunks: [
+        {
+          text: "[Layer] Driving drums",
+          duration_ms: 8000,
+          positive_styles: ["driving"],
+          negative_styles: [],
+          conditioning_ref: {
+            song_id: "uploaded-song",
+            range: { start_ms: 1000, end_ms: 5000 },
+          },
+          condition_strength: "high",
+        },
+      ],
+    });
+  });
+
+  it("skips upload when providerSongId is present", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      new Response(streamFromChunks([Uint8Array.from([9, 8, 7])]), {
+        status: 200,
+        headers: { "song-id": "new-song" },
+      }),
+    );
+    const readAsset = vi.fn();
+
+    await generateMusicWithReference(
+      {
+        ...REFERENCE_REQUEST,
+        providerSongId: "stored-song",
+      },
+      referenceDeps({ fetch: fetchMusic, readAsset }),
+    );
+
+    expect(readAsset).not.toHaveBeenCalled();
+    expect(fetchMusic).toHaveBeenCalledOnce();
+  });
+
+  it("returns reference-specific confirmation without side effects", async () => {
+    const readAsset = vi.fn();
+    const result = await generateMusicWithReference(
+      { ...REFERENCE_REQUEST, confirmUploadCost: false },
+      referenceDeps({ readAsset }),
+    );
+
+    expect(result).toMatchObject({
+      kind: "music-reference-conditioning-confirmation-required",
+      requiresUpload: true,
+    });
+    expect(readAsset).not.toHaveBeenCalled();
+  });
+
+  it("reuses cached song ID when compose fails after a successful upload", async () => {
+    const uploadCache = createMusicUploadCache();
+    const fetchMusic = mockReferenceFetch({
+      upload: new Response(JSON.stringify({ song_id: "uploaded-song" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+      compose: musicErrorResponse(422, {
+        detail: { prompt_suggestion: "Try a shorter layer." },
+      }),
+    });
+    const deps = referenceDeps({
+      fetch: fetchMusic,
+      readAsset: async () => MP3_BYTES,
+      uploadCache,
+    });
+
+    await expect(
+      generateMusicWithReference(
+        { ...REFERENCE_REQUEST, confirmUploadCost: true },
+        deps,
+      ),
+    ).rejects.toMatchObject({ name: "MusicGenerationError" });
+
+    await expect(
+      generateMusicWithReference(
+        { ...REFERENCE_REQUEST, confirmUploadCost: true },
+        deps,
+      ),
+    ).rejects.toMatchObject({ name: "MusicGenerationError" });
+
+    const uploadCalls = fetchMusic.mock.calls.filter(([url]) =>
+      String(url).includes("/upload"),
+    );
+    expect(uploadCalls).toHaveLength(1);
+  });
+
+  it("reuses cached song ID after cancellation following upload", async () => {
+    const uploadCache = createMusicUploadCache();
+    const controller = new AbortController();
+    let composeAttempts = 0;
+    const fetchMusic = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/upload")) {
+        return new Response(JSON.stringify({ song_id: "uploaded-song" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      composeAttempts += 1;
+      if (composeAttempts === 1) {
+        controller.abort();
+        throw new DOMException("The operation was aborted.", "AbortError");
+      }
+      return musicErrorResponse(422, {
+        detail: { prompt_suggestion: "Try a shorter layer." },
+      });
+    });
+    const readAsset = vi.fn(async () => MP3_BYTES);
+    const deps = referenceDeps({
+      fetch: fetchMusic,
+      readAsset,
+      uploadCache,
+      signal: controller.signal,
+    });
+
+    await expect(
+      generateMusicWithReference(
+        { ...REFERENCE_REQUEST, confirmUploadCost: true },
+        deps,
+      ),
+    ).rejects.toBeInstanceOf(MusicCancelledError);
+
+    await expect(
+      generateMusicWithReference(
+        { ...REFERENCE_REQUEST, confirmUploadCost: true },
+        { ...deps, signal: undefined },
+      ),
+    ).rejects.toMatchObject({ name: "MusicGenerationError" });
+
+    const uploadCalls = fetchMusic.mock.calls.filter(([url]) =>
+      String(url).includes("/upload"),
+    );
+    expect(uploadCalls).toHaveLength(1);
+  });
+
+  it("re-uploads when asset bytes change", async () => {
+    const uploadCache = createMusicUploadCache();
+    let bytes = MP3_BYTES;
+    const fetchMusic = mockReferenceFetch({
+      upload: new Response(JSON.stringify({ song_id: "uploaded-song" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+      compose: musicErrorResponse(422, { detail: { status: "bad_prompt" } }),
+    });
+    const deps = referenceDeps({
+      fetch: fetchMusic,
+      readAsset: async () => bytes,
+      uploadCache,
+    });
+
+    await expect(
+      generateMusicWithReference(
+        { ...REFERENCE_REQUEST, confirmUploadCost: true },
+        deps,
+      ),
+    ).rejects.toMatchObject({ name: "MusicGenerationError" });
+
+    bytes = Uint8Array.from([...MP3_BYTES, 0xff]);
+    await expect(
+      generateMusicWithReference(
+        { ...REFERENCE_REQUEST, confirmUploadCost: true },
+        deps,
+      ),
+    ).rejects.toMatchObject({ name: "MusicGenerationError" });
+
+    const uploadCalls = fetchMusic.mock.calls.filter(([url]) =>
+      String(url).includes("/upload"),
+    );
+    expect(uploadCalls).toHaveLength(2);
   });
 });
 

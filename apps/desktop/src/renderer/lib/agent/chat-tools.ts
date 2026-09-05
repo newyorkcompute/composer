@@ -24,6 +24,7 @@ import type { CompositionPlan } from "../../../shared/music-generation-schema";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
   invokeMusicGenerate,
+  invokeMusicGenerateWithReference,
   invokeMusicInpaint,
   invokeMusicPlan,
   isMusicCancelledError,
@@ -31,7 +32,18 @@ import {
 } from "@/lib/music/music-ipc";
 import { invokeMusicSeparateStems } from "@/lib/music/stem-separation-ipc";
 import { mapInpaintSelectionToSourceRangeMs } from "@composer/desktop/shared/music-inpaint-range";
+import { mapReferenceConditioningSelectionToSourceRangeMs } from "@composer/desktop/shared/music-reference-conditioning-range";
 import { buildAudioInpaintPreviewResult } from "@/lib/music/audio-inpaint-preview";
+import { buildAudioReferenceConditioningPreviewResult } from "@/lib/music/audio-reference-conditioning-preview";
+import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
+import {
+  resolveReferenceConditioningBarRange,
+  resolveReferenceConditioningClipId,
+} from "@/lib/music/reference-conditioning-target-resolution";
+import {
+  resolveReferenceConditioningOutputDurationMs,
+  validateReferenceConditioningOutputBarRange,
+} from "@composer/desktop/shared/music-reference-conditioning-output";
 import { buildAudioStemSeparationPreviewResult } from "@/lib/music/audio-stem-separation-preview";
 import {
   computeRequiredStemCoverageBeats,
@@ -59,9 +71,11 @@ import {
   type AudioClip,
   type BarRange,
   type PreviewTake,
+  type Project,
   type ProjectPatch,
   type ProjectStore,
   type StoreAction,
+  type TrackId,
 } from "@/lib/project";
 import {
   buildClipDeletePatches,
@@ -90,6 +104,7 @@ export interface ChatToolDeps {
   dispatch(action: StoreAction): void;
   getProjectGeneration(): number;
   getAudioStemSeparationTarget?(): AudioStemSeparationTarget | null;
+  getAudioReferenceConditioningTarget?(): AudioReferenceConditioningTarget | null;
 }
 
 /** Staged asset paths belonging to the active (unapplied) audio preview. */
@@ -118,6 +133,16 @@ const MUSIC_CANCELLED_RESULT: ToolResult = {
 const INPAINT_SOURCE_STALE_RESULT: ToolResult = {
   status: "cancelled",
   reason: "The project changed while inpainting was in progress.",
+};
+
+const REFERENCE_CONDITIONING_SOURCE_STALE_RESULT: ToolResult = {
+  status: "cancelled",
+  reason: "The source clip or tempo changed while reference conditioning was in progress.",
+};
+
+const REFERENCE_CONDITIONING_GENERATION_STALE_RESULT: ToolResult = {
+  status: "cancelled",
+  reason: "The project changed while reference conditioning was in progress.",
 };
 
 const STEM_SEPARATION_SOURCE_STALE_RESULT: ToolResult = {
@@ -697,6 +722,261 @@ async function runInpaintAudioSelection(
   };
 }
 
+function validateExplicitReferenceConditioningTargetTrack(
+  project: Project,
+  trackId: TrackId | undefined,
+): ToolResult | null {
+  if (!trackId) {
+    return null;
+  }
+
+  const track = project.tracks.find((candidate) => candidate.id === trackId);
+  if (!track) {
+    return {
+      ok: false,
+      error:
+        "The requested target track is no longer available. Omit trackId to create a new audio track.",
+      code: "invalid-target-track",
+    };
+  }
+
+  if (track.kind !== "audio") {
+    return {
+      ok: false,
+      error:
+        "Reference-conditioned output must be placed on an audio track. Omit trackId to create a new audio track.",
+      code: "invalid-target-track",
+    };
+  }
+
+  return null;
+}
+
+async function runGenerateAudioWithReference(
+  input: {
+    clipId?: string;
+    barRange?: BarRange;
+    outputBarRange?: BarRange;
+    trackId?: string;
+    prompt: string;
+    positiveStyles?: string[];
+    negativeStyles?: string[];
+    contextAdherence?: "low" | "medium" | "high";
+    conditionStrength?: "low" | "medium" | "high" | "xhigh";
+    confirmUploadCost?: boolean;
+  },
+  deps: ChatToolDeps,
+): Promise<ToolResult> {
+  const store = deps.getStore();
+  const project = store.committed;
+  const boundReferenceTarget = deps.getAudioReferenceConditioningTarget?.() ?? null;
+
+  const referenceClipId = resolveReferenceConditioningClipId({
+    explicitClipId: input.clipId,
+    boundTarget: boundReferenceTarget,
+    selectedClipIds: project.selection.clipIds,
+  });
+  if (!referenceClipId) {
+    return {
+      ok: false,
+      error:
+        "Select exactly one source audio clip for reference conditioning, attach a reference target, or pass clipId explicitly.",
+    };
+  }
+
+  const sourceClip = findAudioClipById(project, referenceClipId);
+  if (!sourceClip) {
+    return { ok: false, error: "The source audio clip is no longer available." };
+  }
+
+  const referenceBarRange = resolveReferenceConditioningBarRange({
+    explicitBarRange: input.barRange,
+    boundTarget: boundReferenceTarget,
+    referenceClipId,
+    selectionBarRange: project.selection.barRange,
+    fallbackBarRange: resolveBarRange(store, input),
+  });
+
+  const outputBarRange = input.outputBarRange ?? referenceBarRange;
+  const outputPlacement = validateReferenceConditioningOutputBarRange({
+    barRange: outputBarRange,
+    projectLengthBars: project.lengthBars,
+  });
+  if (!outputPlacement.ok) {
+    return {
+      ok: false,
+      error: outputPlacement.message,
+      code: outputPlacement.code,
+    };
+  }
+
+  const outputDuration = resolveReferenceConditioningOutputDurationMs({
+    tempoBpm: project.tempo,
+    beatsPerBar: project.timeSignature.beatsPerBar,
+    barRange: outputBarRange,
+  });
+  if (!outputDuration.ok) {
+    return {
+      ok: false,
+      error: outputDuration.message,
+      code: outputDuration.code,
+    };
+  }
+  const outputDurationMs = outputDuration.durationMs;
+
+  const targetTrackError = validateExplicitReferenceConditioningTargetTrack(
+    project,
+    input.trackId,
+  );
+  if (targetTrackError) {
+    return targetTrackError;
+  }
+
+  const sourceSnapshot = captureInpaintSourceSnapshot(sourceClip, project);
+  const mapped = mapReferenceConditioningSelectionToSourceRangeMs(
+    {
+      clipId: sourceClip.id,
+      trackId: sourceClip.trackId,
+      startBeat: sourceClip.startBeat,
+      durationBeats: sourceClip.durationBeats,
+      sourceOffsetBeats: sourceClip.sourceOffsetBeats ?? 0,
+    },
+    {
+      tempoBpm: project.tempo,
+      beatsPerBar: project.timeSignature.beatsPerBar,
+      barRange: referenceBarRange,
+    },
+  );
+  if (!mapped.ok) {
+    return { ok: false, error: mapped.message, code: mapped.code };
+  }
+
+  const conditionStrength = input.conditionStrength ?? "medium";
+  const generationAtStart = deps.getProjectGeneration();
+  let imported;
+  try {
+    imported = await invokeMusicGenerateWithReference({
+      assetPath: sourceClip.assetPath,
+      providerSongId: sourceClip.generationMetadata?.providerSongId,
+      referenceRangeMs: mapped.range.referenceRangeMs,
+      outputDurationMs,
+      generation: {
+        text: input.prompt,
+        positiveStyles: input.positiveStyles ?? [],
+        negativeStyles: input.negativeStyles ?? [],
+        ...(input.contextAdherence
+          ? { contextAdherence: input.contextAdherence }
+          : {}),
+      },
+      conditionStrength,
+      confirmUploadCost: input.confirmUploadCost ?? false,
+      projectGeneration: generationAtStart,
+    });
+  } catch (error) {
+    if (isMusicCancelledError(error)) {
+      return MUSIC_CANCELLED_RESULT;
+    }
+    if (error instanceof MusicGenerationError) {
+      return musicProviderFailureResult(error);
+    }
+    throw error;
+  }
+
+  if ("requiresUploadConfirmation" in imported) {
+    return {
+      status: "confirmation-required",
+      requiresUpload: true,
+      message: imported.message,
+      note:
+        "Ask the user to confirm the upload cost (separate from generation), then call generateAudioWithReference again with confirmUploadCost:true.",
+    };
+  }
+
+  if (deps.getProjectGeneration() !== generationAtStart) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    return REFERENCE_CONDITIONING_GENERATION_STALE_RESULT;
+  }
+
+  const freshStore = deps.getStore();
+  const freshProject = freshStore.committed;
+  const freshClip = findAudioClipById(freshProject, referenceClipId);
+  if (
+    !freshClip ||
+    !inpaintSourceSnapshotMatches(sourceSnapshot, freshClip, freshProject)
+  ) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    return REFERENCE_CONDITIONING_SOURCE_STALE_RESULT;
+  }
+
+  const submittedPlan = imported.generationSuccess?.submittedCompositionPlan;
+  if (!submittedPlan) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    return {
+      ok: false,
+      error: "Conditioned audio is missing the submitted composition plan.",
+    };
+  }
+
+  const sourceProviderSongId =
+    imported.generationSuccess?.sourceProviderSongId ??
+    freshClip.generationMetadata?.providerSongId;
+  if (!sourceProviderSongId) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    return {
+      ok: false,
+      error: "Conditioned audio is missing the source provider song ID.",
+    };
+  }
+
+  try {
+    const preview = buildAudioReferenceConditioningPreviewResult({
+      project: freshProject,
+      targetTrackId: input.trackId,
+      outputBarRange,
+      imported,
+      userPrompt: input.prompt,
+      outputDurationMs,
+      compositionPlan: submittedPlan,
+      sourceClip: freshClip,
+      sourceProviderSongId,
+      referenceRangeMs: mapped.range.referenceRangeMs,
+      conditionStrength,
+    });
+
+    const take: PreviewTake = {
+      id: `take-reference-${freshClip.id}`,
+      name: preview.clip.name,
+      description: `Reference-conditioned preview for bars ${outputBarRange.startBar + 1}–${outputBarRange.endBar}`,
+      patches: preview.patches,
+    };
+    const transaction = mergeIntoPreview(freshStore, {
+      takes: [take],
+      activeTakeId: take.id,
+    });
+    deps.dispatch({ type: "START_PREVIEW", transaction });
+    pendingPreviewAssets.add(imported.assetPath);
+
+    return {
+      status: "preview-created",
+      tool: "generateAudioWithReference",
+      sourceClipId: freshClip.id,
+      referenceBarRange,
+      outputBarRange,
+      referenceRangeMs: mapped.range.referenceRangeMs,
+      conditionStrength,
+      takes: transaction.takes.map((previewTake) => ({
+        name: previewTake.name,
+        description: previewTake.description,
+      })),
+      targetTracks: describePatchTargets(freshStore, preview.patches),
+      note: PREVIEW_NOTE,
+    };
+  } catch (error) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    throw error;
+  }
+}
+
 async function runSeparateAudioStems(
   input: {
     clipId?: string;
@@ -1051,6 +1331,12 @@ export async function executeChatTool(
       case "inpaintAudioSelection":
         return await runInpaintAudioSelection(
           input as Parameters<typeof runInpaintAudioSelection>[0],
+          deps,
+        );
+
+      case "generateAudioWithReference":
+        return await runGenerateAudioWithReference(
+          input as Parameters<typeof runGenerateAudioWithReference>[0],
           deps,
         );
 

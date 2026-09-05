@@ -257,6 +257,44 @@ export const AGENT_TOOL_DEFINITIONS = {
         ),
     }),
   },
+  generateAudioWithReference: {
+    description:
+      "Generate a new audio layer conditioned on a selected owned clip or short range using ElevenLabs Music v2 reference conditioning. The source clip stays unchanged; output is a separate non-destructive preview. Requires confirmUploadCost:true before uploading clips without a stored provider song ID. Never silently falls back to text-only generation.",
+    inputSchema: z.object({
+      clipId: optionalTrackId.describe(
+        "Source audio clip for conditioning. Defaults to the attached reference target, then the sole selected audio clip.",
+      ),
+      barRange: optionalBarRange.describe(
+        "Timeline bar range mapped to the source reference. Defaults to the attached reference target or selection.",
+      ),
+      outputBarRange: optionalBarRange.describe(
+        "Where to place the generated preview. Defaults to the reference bar range.",
+      ),
+      trackId: optionalTrackId.describe(
+        "Audio track for the generated preview. Defaults to a selected audio track or creates one.",
+      ),
+      prompt: z
+        .string()
+        .min(1)
+        .max(2000)
+        .describe("Describe what the new layer should sound like."),
+      positiveStyles: z.array(z.string().max(200)).max(50).default([]),
+      negativeStyles: z.array(z.string().max(200)).max(50).default([]),
+      contextAdherence: z.enum(["low", "medium", "high"]).optional(),
+      conditionStrength: z
+        .enum(["low", "medium", "high", "xhigh"])
+        .optional()
+        .describe(
+          "How closely the output follows the reference groove and palette. Defaults to medium.",
+        ),
+      confirmUploadCost: z
+        .boolean()
+        .optional()
+        .describe(
+          "Must be true before uploading source audio when no provider song ID is stored.",
+        ),
+    }),
+  },
   separateAudioStems: {
     description:
       "Separate one selected audio clip into provider-returned stems on new tracks using ElevenLabs stem separation. Requires confirmCost:true before any upload or paid API call. Never silently falls back.",

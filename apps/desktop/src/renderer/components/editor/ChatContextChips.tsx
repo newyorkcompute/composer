@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
+import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { chatContextRefKey } from "@/lib/agent/chat-context-refs";
 import type { Track } from "@/lib/project";
 import { InpaintContextChip } from "./InpaintContextChip";
+import { ReferenceConditioningContextChip } from "./ReferenceConditioningContextChip";
 
 function formatBarRange(startBar: number, endBar: number): string {
   return `Bars ${startBar + 1}–${endBar}`;
@@ -44,12 +46,15 @@ interface ChatContextChipsProps {
   contextRefs: readonly AgentContextRef[];
   audioTarget: AudioGenerationTarget | null;
   audioInpaintTarget: AudioInpaintTarget | null | undefined;
+  audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
   audioStemSeparationTarget: AudioStemSeparationTarget | null | undefined;
   audioTrack: Track | null | undefined;
+  referenceConditioningClipName?: string | null;
   stemSeparationClipName?: string | null;
   onDismissContextRef: (ref: AgentContextRef) => void;
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
+  onAudioReferenceConditioningTargetClear: () => void;
   onAudioStemSeparationTargetClear: () => void;
 }
 
@@ -57,12 +62,15 @@ export function ChatContextChips({
   contextRefs,
   audioTarget,
   audioInpaintTarget,
+  audioReferenceConditioningTarget,
   audioStemSeparationTarget,
   audioTrack,
+  referenceConditioningClipName,
   stemSeparationClipName,
   onDismissContextRef,
   onAudioTargetClear,
   onAudioInpaintTargetClear,
+  onAudioReferenceConditioningTargetClear,
   onAudioStemSeparationTargetClear,
 }: ChatContextChipsProps) {
   return (
@@ -70,6 +78,7 @@ export function ChatContextChips({
       {contextRefs.length === 0 &&
         !audioTarget &&
         !audioInpaintTarget &&
+        !audioReferenceConditioningTarget &&
         !audioStemSeparationTarget && (
         <Badge variant="secondary" className="editor-composer-chip">
           Full project
@@ -103,6 +112,13 @@ export function ChatContextChips({
         <InpaintContextChip
           target={audioInpaintTarget}
           onClear={onAudioInpaintTargetClear}
+        />
+      )}
+      {audioReferenceConditioningTarget && (
+        <ReferenceConditioningContextChip
+          target={audioReferenceConditioningTarget}
+          clipName={referenceConditioningClipName}
+          onClear={onAudioReferenceConditioningTargetClear}
         />
       )}
       {audioStemSeparationTarget && (

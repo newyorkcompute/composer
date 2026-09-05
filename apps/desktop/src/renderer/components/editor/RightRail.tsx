@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
+import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { ChatPanel } from "./ChatPanel";
 import { LoopBrowserPanel } from "./LoopBrowserPanel";
@@ -21,9 +22,11 @@ export interface RightRailProps {
   onTabChange: (tab: RightRailTab) => void;
   audioTarget: AudioGenerationTarget | null;
   audioInpaintTarget?: AudioInpaintTarget | null;
+  audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
   audioStemSeparationTarget?: AudioStemSeparationTarget | null;
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
+  onAudioReferenceConditioningTargetClear: () => void;
   onAudioStemSeparationTargetClear: () => void;
   desktopWidth: number;
   onDesktopWidthPreview: (width: number) => void;
@@ -43,9 +46,11 @@ export function RightRail({
   onTabChange,
   audioTarget,
   audioInpaintTarget,
+  audioReferenceConditioningTarget,
   audioStemSeparationTarget,
   onAudioTargetClear,
   onAudioInpaintTargetClear,
+  onAudioReferenceConditioningTargetClear,
   onAudioStemSeparationTargetClear,
   desktopWidth,
   onDesktopWidthPreview,
@@ -182,9 +187,11 @@ export function RightRail({
           embedded
           audioTarget={audioTarget}
           audioInpaintTarget={audioInpaintTarget}
+          audioReferenceConditioningTarget={audioReferenceConditioningTarget}
           audioStemSeparationTarget={audioStemSeparationTarget}
           onAudioTargetClear={onAudioTargetClear}
           onAudioInpaintTargetClear={onAudioInpaintTargetClear}
+          onAudioReferenceConditioningTargetClear={onAudioReferenceConditioningTargetClear}
           onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
         />
       </div>

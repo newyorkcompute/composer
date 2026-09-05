@@ -18,6 +18,7 @@ import { useComposerChat } from "@/hooks/useComposerChat";
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
+import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import {
   buildChatContextRefs,
@@ -41,6 +42,7 @@ const TOOL_LABELS: Record<string, string> = {
   draftCompositionPlan: "Drafting composition plan",
   generateAudioFromPlan: "Composing full arrangement with ElevenLabs",
   inpaintAudioSelection: "Regenerating audio selection with ElevenLabs",
+  generateAudioWithReference: "Generating audio with reference conditioning",
   separateAudioStems: "Separating audio stems with ElevenLabs",
   createTrack: "Creating track",
   repeatClips: "Repeating clips",
@@ -69,9 +71,11 @@ export interface ChatPanelProps {
   audioTarget: AudioGenerationTarget | null;
   /** Set when the user chose "Regenerate selection" on an audio clip. */
   audioInpaintTarget?: AudioInpaintTarget | null;
+  audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
   audioStemSeparationTarget?: AudioStemSeparationTarget | null;
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
+  onAudioReferenceConditioningTargetClear: () => void;
   onAudioStemSeparationTargetClear: () => void;
   desktopWidth?: number;
   onDesktopWidthPreview?: (width: number) => void;
@@ -200,16 +204,22 @@ export function ChatPanel({
   embedded = false,
   audioTarget,
   audioInpaintTarget,
+  audioReferenceConditioningTarget,
   audioStemSeparationTarget,
   onAudioTargetClear,
   onAudioInpaintTargetClear,
+  onAudioReferenceConditioningTargetClear,
   onAudioStemSeparationTargetClear,
 }: ChatPanelProps) {
   const { store, dispatch } = useProjectStore();
   const [prompt, setPrompt] = useState("");
   const audioStemSeparationTargetRef = useRef(audioStemSeparationTarget);
+  const audioReferenceConditioningTargetRef = useRef(audioReferenceConditioningTarget);
   useLayoutEffect(() => {
     audioStemSeparationTargetRef.current = audioStemSeparationTarget;
+  });
+  useLayoutEffect(() => {
+    audioReferenceConditioningTargetRef.current = audioReferenceConditioningTarget;
   });
 
   const {
@@ -224,6 +234,8 @@ export function ChatPanel({
   } = useComposerChat({
     getAudioStemSeparationTarget: () =>
       audioStemSeparationTargetRef.current ?? null,
+    getAudioReferenceConditioningTarget: () =>
+      audioReferenceConditioningTargetRef.current ?? null,
   });
 
   const contextRefs = useMemo(
@@ -231,10 +243,12 @@ export function ChatPanel({
       buildChatContextRefs(store.committed, {
         audioTarget,
         audioInpaintTarget,
+        audioReferenceConditioningTarget,
         audioStemSeparationTarget,
       }),
     [
       audioInpaintTarget,
+      audioReferenceConditioningTarget,
       audioStemSeparationTarget,
       audioTarget,
       store.committed,
@@ -244,6 +258,12 @@ export function ChatPanel({
   const audioTrack = audioTarget
     ? store.committed.tracks.find((t) => t.id === audioTarget.trackId)
     : null;
+
+  const referenceConditioningClip = audioReferenceConditioningTarget
+    ? store.committed.tracks
+        .flatMap((track) => (track.kind === "audio" ? track.clips : []))
+        .find((clip) => clip.id === audioReferenceConditioningTarget.clipId)
+    : undefined;
 
   const stemSeparationClip = audioStemSeparationTarget
     ? store.committed.tracks
@@ -262,6 +282,7 @@ export function ChatPanel({
       const refs = buildChatContextRefs(store.committed, {
         audioTarget,
         audioInpaintTarget,
+        audioReferenceConditioningTarget,
         audioStemSeparationTarget,
       });
       sendChatMessage(trimmed, refs.length > 0 ? refs : undefined);
@@ -269,6 +290,7 @@ export function ChatPanel({
     },
     [
       audioInpaintTarget,
+      audioReferenceConditioningTarget,
       audioStemSeparationTarget,
       audioTarget,
       isBusy,
@@ -284,19 +306,23 @@ export function ChatPanel({
         project: store.committed,
         audioTarget,
         audioInpaintTarget,
+        audioReferenceConditioningTarget,
         audioStemSeparationTarget,
         dispatch,
         onAudioTargetClear,
         onAudioInpaintTargetClear,
+        onAudioReferenceConditioningTargetClear,
         onAudioStemSeparationTargetClear,
       });
     },
     [
       audioInpaintTarget,
+      audioReferenceConditioningTarget,
       audioStemSeparationTarget,
       audioTarget,
       dispatch,
       onAudioInpaintTargetClear,
+      onAudioReferenceConditioningTargetClear,
       onAudioStemSeparationTargetClear,
       onAudioTargetClear,
       store.committed,
@@ -363,12 +389,15 @@ export function ChatPanel({
           contextRefs={contextRefs}
           audioTarget={audioTarget}
           audioInpaintTarget={audioInpaintTarget}
+          audioReferenceConditioningTarget={audioReferenceConditioningTarget}
           audioStemSeparationTarget={audioStemSeparationTarget}
           audioTrack={audioTrack}
+          referenceConditioningClipName={referenceConditioningClip?.name}
           stemSeparationClipName={stemSeparationClip?.name}
           onDismissContextRef={dismissContextRef}
           onAudioTargetClear={onAudioTargetClear}
           onAudioInpaintTargetClear={onAudioInpaintTargetClear}
+          onAudioReferenceConditioningTargetClear={onAudioReferenceConditioningTargetClear}
           onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
         />
 

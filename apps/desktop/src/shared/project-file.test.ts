@@ -3,6 +3,7 @@ import { DEMO_PROJECT } from "@/lib/project/demo";
 import type { ElevenLabsAudioGenerationMetadata, Project } from "@/lib/project/types";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import { buildInpaintCompositionPlan } from "./music-inpaint-plan";
+import { buildReferenceConditioningCompositionPlan } from "./music-reference-conditioning-plan";
 import { createGenerationCompositionPlan } from "./music-generation-schema";
 import {
   createProjectFileDocument,
@@ -667,6 +668,46 @@ describe("project file document schema", () => {
       expect(audioTrack?.kind).toBe("audio");
       if (audioTrack?.kind === "audio") {
         expect(audioTrack.clips[0].generationMetadata).toEqual(planMetadata);
+      }
+    }
+  });
+
+  it("round-trips v8 reference-conditioning provenance with conditioning_ref plans", () => {
+    const referencePlan = buildReferenceConditioningCompositionPlan({
+      songId: "source-song",
+      referenceRangeMs: { startMs: 1_000, endMs: 5_000 },
+      outputDurationMs: 8_000,
+      generation: {
+        text: "[Layer] Driving drums",
+        positiveStyles: ["driving"],
+        negativeStyles: [],
+      },
+      conditionStrength: "high",
+    });
+    const referenceMetadata: ElevenLabsAudioGenerationMetadata = {
+      ...VALID_ELEVENLABS_GENERATION_METADATA,
+      generationMode: "referenceConditioning",
+      clientRequestId: "00000000-0000-4000-8000-000000000005",
+      musicLengthMs: 8_000,
+      providerSongId: "new-song",
+      sourceProviderSongId: "source-song",
+      submittedCompositionPlan: referencePlan,
+      conditioningReference: {
+        identity: "source-song",
+        rangeMs: { startMs: 1_000, endMs: 5_000 },
+        strength: "high",
+      },
+      sourceClipId: "clip-source",
+    };
+    const project = demoWithElevenLabsAudioClip(referenceMetadata);
+    const parsed = safeParseProjectFile(createProjectFileDocument(project));
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
+      expect(audioTrack?.kind).toBe("audio");
+      if (audioTrack?.kind === "audio") {
+        expect(audioTrack.clips[0].generationMetadata).toEqual(referenceMetadata);
       }
     }
   });

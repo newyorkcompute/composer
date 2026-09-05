@@ -1,5 +1,6 @@
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
+import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioClip, MidiClip, Project, Track } from "@/lib/project";
 
 function findClipOnProject(
@@ -53,6 +54,7 @@ export function buildChatContextRefs(
       trackId: string;
       barRange: { startBar: number; endBar: number };
     } | null;
+    audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
     audioStemSeparationTarget?: AudioStemSeparationTarget | null;
     suppressedKeys?: ReadonlySet<string>;
   },
@@ -147,6 +149,32 @@ export function buildChatContextRefs(
         kind: "barRange",
         startBar: audioInpaintTarget.barRange.startBar,
         endBar: audioInpaintTarget.barRange.endBar,
+      });
+    }
+  }
+
+  const audioReferenceConditioningTarget =
+    options?.audioReferenceConditioningTarget;
+  if (audioReferenceConditioningTarget) {
+    const located = findClipOnProject(
+      project,
+      audioReferenceConditioningTarget.clipId,
+    );
+    if (located && located.track.kind === "audio") {
+      const audioClip = located.clip as AudioClip;
+      addRef(refs, seen, suppressedKeys, {
+        kind: "audioClip",
+        clipId: audioClip.id,
+        trackId: located.track.id,
+        name: audioClip.name,
+        ...(audioClip.generationMetadata?.prompt
+          ? { generationPrompt: audioClip.generationMetadata.prompt }
+          : {}),
+      });
+      addRef(refs, seen, suppressedKeys, {
+        kind: "barRange",
+        startBar: audioReferenceConditioningTarget.barRange.startBar,
+        endBar: audioReferenceConditioningTarget.barRange.endBar,
       });
     }
   }

@@ -24,6 +24,10 @@ import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/mu
 import type { MusicInpaintConfirmationRequiredEnvelope } from "@composer/desktop/shared/music-inpaint-schema";
 import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
 import type {
+  MusicReferenceConditioningConfirmationRequiredEnvelope,
+  MusicReferenceConditioningRequest,
+} from "@composer/desktop/shared/music-reference-conditioning-schema";
+import type {
   MusicStemSeparationConfirmationRequiredEnvelope,
   MusicStemSeparationRequest,
   MusicStemSeparationSuccess,
@@ -38,6 +42,7 @@ export const IPC_CHANNELS = {
   plannerPlan: "planner:plan",
   musicGenerate: "music:generate",
   musicInpaint: "music:inpaint",
+  musicGenerateWithReference: "music:generate-with-reference",
   musicSeparateStems: "music:separate-stems",
   musicPlan: "music:plan",
   musicCancel: "music:cancel",
@@ -152,6 +157,13 @@ export interface ComposerDesktopApi {
       | ImportedAudioFile
       | MusicProviderFailureEnvelope
       | MusicInpaintConfirmationRequiredEnvelope
+    >;
+    generateWithReference(
+      request: MusicReferenceConditioningRequest,
+    ): Promise<
+      | ImportedAudioFile
+      | MusicProviderFailureEnvelope
+      | MusicReferenceConditioningConfirmationRequiredEnvelope
     >;
     separateStems(
       request: MusicStemSeparationRequest,

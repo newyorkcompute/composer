@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
 import {
   DEFAULT_AUDIO_GAIN,
   gainToDb,
@@ -9,12 +8,16 @@ import type { AudioClip } from "@/lib/project";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 import { AudioProvenanceSection } from "./AudioProvenanceSection";
+import { AudioEditorClipActions } from "./AudioEditorClipActions";
+import { AudioEditorClipHints } from "./AudioEditorClipHints";
 
 interface AudioEditorClipContentProps {
   clip: AudioClip;
   tempoBpm: number;
   canRegenerateSelection: boolean;
   onRegenerateSelection?: () => void;
+  canUseAsReference: boolean;
+  onUseAsReference?: () => void;
   canSeparateStems: boolean;
   onSeparateStems?: () => void;
 }
@@ -35,6 +38,8 @@ export function AudioEditorClipContent({
   tempoBpm,
   canRegenerateSelection,
   onRegenerateSelection,
+  canUseAsReference,
+  onUseAsReference,
   canSeparateStems,
   onSeparateStems,
 }: AudioEditorClipContentProps) {
@@ -81,42 +86,18 @@ export function AudioEditorClipContent({
             <dd>{formatBeats(clip.durationBeats)} beats</dd>
           </div>
         </dl>
-        {(canRegenerateSelection && onRegenerateSelection) ||
-        (canSeparateStems && onSeparateStems) ? (
-          <div className="editor-audio-editor-actions">
-            {canRegenerateSelection && onRegenerateSelection && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                aria-label="Regenerate selection in Composer"
-                onClick={onRegenerateSelection}
-              >
-                Regenerate selection
-              </Button>
-            )}
-            {canSeparateStems && onSeparateStems && (
-              <Button
-                type="button"
-                variant="secondary"
-                size="sm"
-                aria-label="Separate stems in Composer"
-                onClick={onSeparateStems}
-              >
-                Separate stems
-              </Button>
-            )}
-          </div>
-        ) : null}
-        {canSeparateStems && (
-          <p className="editor-audio-editor-hint">
-            Separating stems opens Composer without spending credits. Apply mutes
-            this track and adds stem tracks; one Undo restores the original.
-          </p>
-        )}
-        <p className="editor-audio-editor-hint">
-          Trim and fades can be edited on the clip in the arrangement.
-        </p>
+        <AudioEditorClipActions
+          canRegenerateSelection={canRegenerateSelection}
+          onRegenerateSelection={onRegenerateSelection}
+          canUseAsReference={canUseAsReference}
+          onUseAsReference={onUseAsReference}
+          canSeparateStems={canSeparateStems}
+          onSeparateStems={onSeparateStems}
+        />
+        <AudioEditorClipHints
+          canUseAsReference={canUseAsReference}
+          canSeparateStems={canSeparateStems}
+        />
         {clip.generationMetadata && (
           <AudioProvenanceSection generationMetadata={clip.generationMetadata} />
         )}

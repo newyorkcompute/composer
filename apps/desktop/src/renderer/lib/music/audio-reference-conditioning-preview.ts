@@ -1,0 +1,130 @@
+import type { ImportedAudioFile } from "../../../shared/ipc";
+import {
+  assembleClipGenerationMetadata,
+  parseElevenLabsAudioGenerationMetadata,
+  parseMusicGenerationSuccessMetadata,
+  type ConditioningReferenceStrength,
+  type MusicGenerationSuccessMetadata,
+} from "@composer/desktop/shared/music-generation-provenance";
+import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import type {
+  AudioClip,
+  BarRange,
+  Project,
+  ProjectPatch,
+  TrackId,
+} from "@/lib/project";
+import {
+  createClipId,
+  createEmptyAudioTrack,
+  DEFAULT_AUDIO_CLIP_FIELDS,
+} from "@/lib/project";
+
+export interface AudioReferenceConditioningTarget {
+  clipId: string;
+  trackId: TrackId;
+  barRange: BarRange;
+}
+
+export interface AudioReferenceConditioningPreviewResult {
+  clip: AudioClip;
+  patches: readonly ProjectPatch[];
+}
+
+export function buildAudioReferenceConditioningPreviewResult(input: {
+  project: Project;
+  targetTrackId?: TrackId;
+  outputBarRange: BarRange;
+  imported: ImportedAudioFile;
+  userPrompt: string;
+  outputDurationMs: number;
+  compositionPlan: CompositionPlan;
+  sourceClip: AudioClip;
+  sourceProviderSongId: string;
+  referenceRangeMs: { startMs: number; endMs: number };
+  conditionStrength: ConditioningReferenceStrength;
+  generatedAt?: string;
+}): AudioReferenceConditioningPreviewResult {
+  const beatsPerBar = input.project.timeSignature.beatsPerBar;
+  const startBeat = input.outputBarRange.startBar * beatsPerBar;
+  const targetDurationBeats =
+    (input.outputBarRange.endBar - input.outputBarRange.startBar) * beatsPerBar;
+  const projectEndBeat = input.project.lengthBars * beatsPerBar;
+  if (startBeat + targetDurationBeats > projectEndBeat) {
+    throw new Error("Generated audio does not fit in the project timeline.");
+  }
+
+  const requestedTrack = input.targetTrackId
+    ? input.project.tracks.find(
+        (track) => track.id === input.targetTrackId && track.kind === "audio",
+      )
+    : undefined;
+
+  const patches: ProjectPatch[] = [];
+  let trackId = requestedTrack?.id;
+  if (!trackId) {
+    const track = createEmptyAudioTrack(`${input.sourceClip.name} (conditioned)`);
+    trackId = track.id;
+    patches.push({ type: "addAudioTrack", track });
+  }
+
+  const success = buildReferenceConditioningGenerationSuccessMetadata({
+    imported: input.imported,
+    compositionPlan: input.compositionPlan,
+    sourceProviderSongId: input.sourceProviderSongId,
+  });
+
+  const generationMetadata = parseElevenLabsAudioGenerationMetadata({
+    ...assembleClipGenerationMetadata({
+      userPrompt: input.userPrompt,
+      barRange: input.outputBarRange,
+      musicLengthMs: input.outputDurationMs,
+      generatedAt: input.generatedAt,
+      success,
+      compositionPlan: input.compositionPlan,
+      sourceClipId: input.sourceClip.id,
+    }),
+    conditioningReference: {
+      identity: input.sourceProviderSongId,
+      rangeMs: input.referenceRangeMs,
+      strength: input.conditionStrength,
+    },
+  });
+
+  const clip: AudioClip = {
+    id: createClipId("audio-ref"),
+    trackId,
+    name: `${input.sourceClip.name} (conditioned)`,
+    startBeat,
+    durationBeats: targetDurationBeats,
+    assetPath: input.imported.assetPath,
+    locked: false,
+    ...DEFAULT_AUDIO_CLIP_FIELDS,
+    generationMetadata,
+  };
+
+  patches.push({ type: "addAudioClip", trackId, clip });
+
+  return { clip, patches };
+}
+
+function buildReferenceConditioningGenerationSuccessMetadata(input: {
+  imported: ImportedAudioFile;
+  compositionPlan: CompositionPlan;
+  sourceProviderSongId: string;
+}): MusicGenerationSuccessMetadata {
+  const success = input.imported.generationSuccess;
+  if (!success) {
+    throw new Error("Conditioned audio is missing provenance metadata.");
+  }
+  if (!success.submittedCompositionPlan) {
+    throw new Error("Conditioned audio is missing the submitted composition plan.");
+  }
+
+  return parseMusicGenerationSuccessMetadata({
+    ...success,
+    generationMode: "referenceConditioning",
+    submittedCompositionPlan: input.compositionPlan,
+    sourceProviderSongId: input.sourceProviderSongId,
+  });
+}
