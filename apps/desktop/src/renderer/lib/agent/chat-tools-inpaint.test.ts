@@ -135,7 +135,10 @@ describe("inpaintAudioSelection chat tool", () => {
 
   it("returns provider failures without starting preview", async () => {
     invokeMusicInpaint.mockRejectedValue(
-      new MusicGenerationError("ElevenLabs rejected the music generation request."),
+      new MusicGenerationError(
+        "ElevenLabs rejected the music generation request. Avoid copyrighted lyrics in uploaded audio. (Request ID: req-upload-422)",
+        { requestId: "req-upload-422" },
+      ),
     );
     const store = projectWithGeneratedAudioClip();
     const dispatch = vi.fn();
@@ -156,6 +159,9 @@ describe("inpaintAudioSelection chat tool", () => {
 
     expect(result).toMatchObject({
       status: "music-provider-error",
+      message:
+        "ElevenLabs rejected the music generation request. Avoid copyrighted lyrics in uploaded audio. (Request ID: req-upload-422)",
+      requestId: "req-upload-422",
     });
     expect(dispatch).not.toHaveBeenCalled();
   });

@@ -16,6 +16,7 @@ import {
   MusicNotConfiguredError,
   normalizeMusicProviderError,
 } from "./music-service";
+import { createMusicUploadCache } from "./music-upload-cache";
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -1329,15 +1330,39 @@ describe("inpaintMusic", () => {
     },
     confirmUploadCost: false,
   };
+  const MP3_BYTES = Uint8Array.from([0xff, 0xfb, 0x90, 0x00, 0x00, 0x00, 0x00]);
+
+  function inpaintDeps(
+    overrides: Parameters<typeof inpaintMusic>[1] = {},
+  ): NonNullable<Parameters<typeof inpaintMusic>[1]> {
+    return {
+      env: { ELEVENLABS_API_KEY: "test-key" },
+      uploadCache: createMusicUploadCache(),
+      ...overrides,
+    };
+  }
+
+  function mockInpaintFetch(handlers: {
+    upload?: Response | (() => Response | Promise<Response>);
+    compose?: Response | (() => Response | Promise<Response>);
+  }) {
+    const fallback = musicErrorResponse(500);
+    return vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/upload")) {
+        const response = handlers.upload;
+        return typeof response === "function" ? response() : (response ?? fallback);
+      }
+      const response = handlers.compose;
+      return typeof response === "function" ? response() : (response ?? fallback);
+    });
+  }
 
   it("returns confirmation required when upload is needed without consent", async () => {
     const readAsset = vi.fn();
     const result = await inpaintMusic(
       { ...INPAINT_REQUEST, confirmUploadCost: false },
-      {
-        env: { ELEVENLABS_API_KEY: "test-key" },
-        readAsset,
-      },
+      inpaintDeps({ readAsset }),
     );
 
     expect(result).toMatchObject({
@@ -1348,32 +1373,26 @@ describe("inpaintMusic", () => {
   });
 
   it("uploads with detected MIME type when confirmation is granted", async () => {
-    const mp3Bytes = Uint8Array.from([0xff, 0xfb, 0x90, 0x00, 0x00, 0x00, 0x00]);
-    const fetchMusic = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ song_id: "uploaded-song" }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response(streamFromChunks([Uint8Array.from([9, 8, 7])]), {
-          status: 200,
-          headers: { "song-id": "new-song" },
-        }),
-      );
+    const fetchMusic = mockInpaintFetch({
+      upload: new Response(JSON.stringify({ song_id: "uploaded-song" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+      compose: new Response(streamFromChunks([Uint8Array.from([9, 8, 7])]), {
+        status: 200,
+        headers: { "song-id": "new-song" },
+      }),
+    });
 
     await inpaintMusic(
       { ...INPAINT_REQUEST, confirmUploadCost: true },
-      {
-        env: { ELEVENLABS_API_KEY: "test-key" },
+      inpaintDeps({
         fetch: fetchMusic,
-        readAsset: async () => mp3Bytes,
-      },
+        readAsset: async () => MP3_BYTES,
+      }),
     );
 
-    const uploadInit = fetchMusic.mock.calls[0]?.[1] as RequestInit;
+    const uploadInit = (fetchMusic.mock.calls[0] as unknown as [RequestInfo, RequestInit])[1];
     const formData = uploadInit.body as FormData;
     const file = formData.get("file") as File;
     expect(file.name).toBe("clip.mp3");
@@ -1393,20 +1412,16 @@ describe("inpaintMusic", () => {
       0,
       0,
     ]);
-    const fetchMusic = vi
-      .fn()
-      .mockResolvedValueOnce(
-        new Response(JSON.stringify({ song_id: "uploaded-song" }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      )
-      .mockResolvedValueOnce(
-        new Response(streamFromChunks([Uint8Array.from([9, 8, 7])]), {
-          status: 200,
-          headers: { "song-id": "new-song" },
-        }),
-      );
+    const fetchMusic = mockInpaintFetch({
+      upload: new Response(JSON.stringify({ song_id: "uploaded-song" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+      compose: new Response(streamFromChunks([Uint8Array.from([9, 8, 7])]), {
+        status: 200,
+        headers: { "song-id": "new-song" },
+      }),
+    });
 
     await inpaintMusic(
       {
@@ -1414,14 +1429,13 @@ describe("inpaintMusic", () => {
         assetPath: "assets/clip.wav",
         confirmUploadCost: true,
       },
-      {
-        env: { ELEVENLABS_API_KEY: "test-key" },
+      inpaintDeps({
         fetch: fetchMusic,
         readAsset: async () => wavBytes,
-      },
+      }),
     );
 
-    const uploadInit = fetchMusic.mock.calls[0]?.[1] as RequestInit;
+    const uploadInit = (fetchMusic.mock.calls[0] as unknown as [RequestInfo, RequestInit])[1];
     const formData = uploadInit.body as FormData;
     const file = formData.get("file") as File;
     expect(file.name).toBe("clip.wav");
@@ -1432,12 +1446,12 @@ describe("inpaintMusic", () => {
     await expect(
       inpaintMusic(
         { ...INPAINT_REQUEST, confirmUploadCost: true },
-        {
-          env: { ELEVENLABS_API_KEY: "test-key" },
+        inpaintDeps({
           readAsset: async () => Uint8Array.from([0, 1, 2, 3]),
-        },
+        }),
       ),
     ).rejects.toMatchObject({
+      name: "MusicGenerationError",
       message: expect.stringMatching(/not a supported audio file/i),
     });
   });
@@ -1458,13 +1472,13 @@ describe("inpaintMusic", () => {
           assetPath: "assets/clip.mp3",
           confirmUploadCost: true,
         },
-        {
-          env: { ELEVENLABS_API_KEY: "test-key" },
+        inpaintDeps({
           readAsset: async () => wavBytes,
-        },
+        }),
       ),
     ).rejects.toMatchObject({
-      name: "ImportSignatureError",
+      name: "MusicGenerationError",
+      message: expect.stringMatching(/extension does not match file contents/i),
     });
   });
 
@@ -1483,10 +1497,7 @@ describe("inpaintMusic", () => {
         sourceWindowMs: { startMs: 2_000, endMs: 12_000 },
         replaceRangeMs: { startMs: 5_000, endMs: 9_000 },
       },
-      {
-        env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic,
-      },
+      inpaintDeps({ fetch: fetchMusic }),
     );
 
     expect("audio" in result && result.audio).toEqual(Uint8Array.from([9, 8, 7]));
@@ -1527,16 +1538,256 @@ describe("inpaintMusic", () => {
           ...INPAINT_REQUEST,
           providerSongId: "stored-song",
         },
-        {
-          env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: fetchMusic,
-        },
+        inpaintDeps({ fetch: fetchMusic }),
       ),
     ).rejects.toMatchObject({
       name: "MusicGenerationError",
       message:
         "ElevenLabs inpainting succeeded but did not return a reusable song ID.",
     });
+  });
+
+  it("normalizes upload 422 copyright diagnostics with request ID", async () => {
+    const fetchMusic = mockInpaintFetch({
+      upload: musicErrorResponse(
+        422,
+        {
+          detail: {
+            prompt_suggestion: "Avoid copyrighted lyrics in uploaded audio.",
+          },
+        },
+        { "request-id": "req-upload-422" },
+      ),
+    });
+
+    await expect(
+      inpaintMusic(
+        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        inpaintDeps({
+          fetch: fetchMusic,
+          readAsset: async () => MP3_BYTES,
+        }),
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message:
+        "ElevenLabs rejected the music generation request. Avoid copyrighted lyrics in uploaded audio. (Request ID: req-upload-422)",
+      requestId: "req-upload-422",
+    });
+  });
+
+  it("exhausts upload retries for repeated 429 responses", async () => {
+    const fetchMusic = mockInpaintFetch({
+      upload: musicErrorResponse(
+        429,
+        { detail: { status: "rate_limited" } },
+        { "retry-after": "1", "request-id": "req-upload-429" },
+      ),
+    });
+    const sleep = vi.fn().mockResolvedValue(undefined);
+
+    await expect(
+      inpaintMusic(
+        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        inpaintDeps({
+          fetch: fetchMusic,
+          readAsset: async () => MP3_BYTES,
+          sleep,
+          retryDelayDeps: { random: () => 0 },
+        }),
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message:
+        "ElevenLabs rate limit exceeded. Try again in 1 second. (Request ID: req-upload-429)",
+      requestId: "req-upload-429",
+    });
+    expect(fetchMusic).toHaveBeenCalledTimes(4);
+    expect(sleep).toHaveBeenCalledTimes(3);
+  });
+
+  it("normalizes upload network failures", async () => {
+    const fetchMusic = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/upload")) {
+        throw new TypeError("fetch failed");
+      }
+      return musicErrorResponse(500);
+    });
+
+    await expect(
+      inpaintMusic(
+        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        inpaintDeps({
+          fetch: fetchMusic,
+          readAsset: async () => MP3_BYTES,
+        }),
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs music generation failed.",
+    });
+    expect(fetchMusic).toHaveBeenCalledOnce();
+  });
+
+  it("distinguishes upload cancellation from timeouts", async () => {
+    const controller = new AbortController();
+    const fetchMusic = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/upload")) {
+        controller.abort();
+        throw new DOMException("The operation was aborted.", "AbortError");
+      }
+      return musicErrorResponse(500);
+    });
+
+    await expect(
+      inpaintMusic(
+        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        inpaintDeps({
+          fetch: fetchMusic,
+          readAsset: async () => MP3_BYTES,
+          signal: controller.signal,
+        }),
+      ),
+    ).rejects.toBeInstanceOf(MusicCancelledError);
+  });
+
+  it("reuses cached song ID when compose fails after a successful upload", async () => {
+    const uploadCache = createMusicUploadCache();
+    const fetchMusic = mockInpaintFetch({
+      upload: new Response(JSON.stringify({ song_id: "uploaded-song" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+      compose: musicErrorResponse(422, {
+        detail: { prompt_suggestion: "Try a shorter edit." },
+      }),
+    });
+    const deps = inpaintDeps({
+      fetch: fetchMusic,
+      readAsset: async () => MP3_BYTES,
+      uploadCache,
+    });
+
+    await expect(
+      inpaintMusic({ ...INPAINT_REQUEST, confirmUploadCost: true }, deps),
+    ).rejects.toMatchObject({ name: "MusicGenerationError" });
+
+    await expect(
+      inpaintMusic({ ...INPAINT_REQUEST, confirmUploadCost: true }, deps),
+    ).rejects.toMatchObject({ name: "MusicGenerationError" });
+
+    const uploadCalls = fetchMusic.mock.calls.filter(([url]) =>
+      String(url).includes("/upload"),
+    );
+    expect(uploadCalls).toHaveLength(1);
+  });
+
+  it("reuses cached song ID after cancellation following upload", async () => {
+    const uploadCache = createMusicUploadCache();
+    const controller = new AbortController();
+    let composeAttempts = 0;
+    const fetchMusic = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.includes("/upload")) {
+        return new Response(JSON.stringify({ song_id: "uploaded-song" }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      composeAttempts += 1;
+      if (composeAttempts === 1) {
+        controller.abort();
+        throw new DOMException("The operation was aborted.", "AbortError");
+      }
+      return musicErrorResponse(422, {
+        detail: { prompt_suggestion: "Try a shorter edit." },
+      });
+    });
+    const readAsset = vi.fn(async () => MP3_BYTES);
+    const deps = inpaintDeps({
+      fetch: fetchMusic,
+      readAsset,
+      uploadCache,
+      signal: controller.signal,
+    });
+
+    await expect(
+      inpaintMusic({ ...INPAINT_REQUEST, confirmUploadCost: true }, deps),
+    ).rejects.toBeInstanceOf(MusicCancelledError);
+
+    await expect(
+      inpaintMusic(
+        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        { ...deps, signal: undefined },
+      ),
+    ).rejects.toMatchObject({ name: "MusicGenerationError" });
+
+    expect(readAsset).toHaveBeenCalledTimes(2);
+    const uploadCalls = fetchMusic.mock.calls.filter(([url]) =>
+      String(url).includes("/upload"),
+    );
+    expect(uploadCalls).toHaveLength(1);
+  });
+
+  it("re-uploads when asset bytes change", async () => {
+    const uploadCache = createMusicUploadCache();
+    let bytes = MP3_BYTES;
+    const fetchMusic = mockInpaintFetch({
+      upload: new Response(JSON.stringify({ song_id: "uploaded-song" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+      compose: musicErrorResponse(422, { detail: { status: "bad_prompt" } }),
+    });
+    const deps = inpaintDeps({
+      fetch: fetchMusic,
+      readAsset: async () => bytes,
+      uploadCache,
+    });
+
+    await expect(
+      inpaintMusic({ ...INPAINT_REQUEST, confirmUploadCost: true }, deps),
+    ).rejects.toMatchObject({ name: "MusicGenerationError" });
+
+    bytes = Uint8Array.from([...MP3_BYTES, 0xff]);
+    await expect(
+      inpaintMusic({ ...INPAINT_REQUEST, confirmUploadCost: true }, deps),
+    ).rejects.toMatchObject({ name: "MusicGenerationError" });
+
+    const uploadCalls = fetchMusic.mock.calls.filter(([url]) =>
+      String(url).includes("/upload"),
+    );
+    expect(uploadCalls).toHaveLength(2);
+  });
+
+  it("does not cache failed uploads", async () => {
+    const uploadCache = createMusicUploadCache();
+    const fetchMusic = mockInpaintFetch({
+      upload: musicErrorResponse(422, {
+        detail: { prompt_suggestion: "Upload rejected." },
+      }),
+    });
+    const deps = inpaintDeps({
+      fetch: fetchMusic,
+      readAsset: async () => MP3_BYTES,
+      uploadCache,
+    });
+
+    await expect(
+      inpaintMusic({ ...INPAINT_REQUEST, confirmUploadCost: true }, deps),
+    ).rejects.toMatchObject({ name: "MusicGenerationError" });
+    expect(uploadCache.size()).toBe(0);
+
+    await expect(
+      inpaintMusic({ ...INPAINT_REQUEST, confirmUploadCost: true }, deps),
+    ).rejects.toMatchObject({ name: "MusicGenerationError" });
+
+    const uploadCalls = fetchMusic.mock.calls.filter(([url]) =>
+      String(url).includes("/upload"),
+    );
+    expect(uploadCalls).toHaveLength(2);
   });
 });
 

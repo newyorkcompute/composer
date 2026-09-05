@@ -1,6 +1,5 @@
 import {
   compositionPlanSchema,
-  compositionPlanGenerationChunkSchema,
   normalizeCompositionPlanChunks,
   type CompositionPlan,
 } from "./music-generation-schema";
@@ -135,19 +134,9 @@ export function tryMapElevenLabsCompositionPlanBody(
     if (!mapped) {
       return { ok: false, unusable: true };
     }
-    const generationOnly = {
-      chunks: mapped.chunks.filter((chunk) => chunk.kind === "generation"),
-    };
-    if (generationOnly.chunks.length === 0) {
-      return { ok: false, unusable: true };
-    }
     return {
       ok: true,
-      plan: compositionPlanSchema.parse({
-        chunks: generationOnly.chunks.map((chunk) =>
-          compositionPlanGenerationChunkSchema.parse(chunk),
-        ),
-      }),
+      plan: compositionPlanSchema.parse(mapped),
     };
   } catch {
     return { ok: false, unusable: true };

@@ -46,6 +46,12 @@ import {
 } from "@composer/desktop/shared/music-inpaint-constants";
 import { buildInpaintCompositionPlan } from "@composer/desktop/shared/music-inpaint-plan";
 import {
+  createMusicUploadCache,
+  fingerprintAudioBytes,
+  normalizeUploadAssetPath,
+  type MusicUploadCache,
+} from "./music-upload-cache";
+import {
   extractMusicGenerationResponseMetadata,
   type MusicGenerationSuccessMetadata,
 } from "@composer/desktop/shared/music-generation-provenance";
@@ -57,7 +63,10 @@ import {
 
 export type MusicInpaintDeps = MusicServiceDeps & {
   readAsset?: (assetPath: string, signal?: AbortSignal) => Promise<Uint8Array>;
+  uploadCache?: MusicUploadCache;
 };
+
+const defaultMusicUploadCache = createMusicUploadCache();
 
 export interface MusicGenerationResult {
   audio: Uint8Array;
@@ -170,6 +179,22 @@ export function normalizeMusicProviderError(
     }
   }
   return new MusicGenerationError("ElevenLabs music generation failed.");
+}
+
+function rethrowMusicServiceError(
+  error: unknown,
+  signal: AbortSignal | undefined,
+  apiKey: string,
+): never {
+  if (
+    error instanceof MusicNotConfiguredError ||
+    error instanceof ImportSizeError ||
+    error instanceof MusicCancelledError ||
+    error instanceof MusicGenerationError
+  ) {
+    throw error;
+  }
+  throwMusicFetchError(error, signal, apiKey);
 }
 
 async function defaultSleep(
@@ -571,39 +596,43 @@ async function uploadMusicAsset(
   apiKey: string,
   deps: MusicServiceDeps,
 ): Promise<string> {
-  throwIfMusicCancelled(deps.signal);
-  const { mimeType } = assertSupportedAudioUpload(audio, filename);
-  const fetchMusic = deps.fetch ?? fetch;
-  const formData = new FormData();
-  formData.append(
-    "file",
-    new Blob([Buffer.from(audio)], { type: mimeType }),
-    filename,
-  );
-
-  const { response, abort } = await fetchMusicWithRetries(
-    ELEVENLABS_MUSIC_UPLOAD_URL,
-    {
-      method: "POST",
-      headers: {
-        "xi-api-key": apiKey,
-      },
-      body: formData,
-    },
-    {
-      mode: "compose",
-      externalSignal: deps.signal,
-      deadlineMs:
-        (deps.now ?? Date.now)() + calculateMusicUploadTimeoutMs(audio.byteLength),
-      fetchMusic,
-      apiKey,
-      retryDelayDeps: deps.retryDelayDeps,
-      sleep: deps.sleep,
-      now: deps.now,
-    },
-  );
+  let disposeAbort = () => {};
 
   try {
+    throwIfMusicCancelled(deps.signal);
+    const { mimeType } = assertSupportedAudioUpload(audio, filename);
+    const fetchMusic = deps.fetch ?? fetch;
+    const formData = new FormData();
+    formData.append(
+      "file",
+      new Blob([Buffer.from(audio)], { type: mimeType }),
+      filename,
+    );
+
+    const { response, abort } = await fetchMusicWithRetries(
+      ELEVENLABS_MUSIC_UPLOAD_URL,
+      {
+        method: "POST",
+        headers: {
+          "xi-api-key": apiKey,
+        },
+        body: formData,
+      },
+      {
+        mode: "compose",
+        externalSignal: deps.signal,
+        deadlineMs:
+          (deps.now ?? Date.now)() +
+          calculateMusicUploadTimeoutMs(audio.byteLength),
+        fetchMusic,
+        apiKey,
+        retryDelayDeps: deps.retryDelayDeps,
+        sleep: deps.sleep,
+        now: deps.now,
+      },
+    );
+    disposeAbort = abort.dispose;
+
     let body: unknown;
     try {
       body = await readResponseJsonWithAbort(
@@ -623,8 +652,10 @@ async function uploadMusicAsset(
       );
     }
     return parseUploadSongId(body, response.headers);
+  } catch (error) {
+    rethrowMusicServiceError(error, deps.signal, apiKey);
   } finally {
-    abort.dispose();
+    disposeAbort();
   }
 }
 
@@ -647,6 +678,7 @@ export async function inpaintMusic(
 
   let sourceSongId = parsed.providerSongId;
   let sourceProviderSongId = parsed.providerSongId;
+  const uploadCache = deps.uploadCache ?? defaultMusicUploadCache;
 
   if (!sourceSongId) {
     if (!parsed.confirmUploadCost) {
@@ -667,12 +699,25 @@ export async function inpaintMusic(
       if (error instanceof DOMException && error.name === "AbortError") {
         throw new MusicCancelledError();
       }
-      throw error;
+      rethrowMusicServiceError(error, deps.signal, apiKey);
     }
     throwIfMusicCancelled(deps.signal);
-    sourceSongId = await uploadMusicAsset(audio, filename, apiKey, deps);
-    sourceProviderSongId = sourceSongId;
-    throwIfMusicCancelled(deps.signal);
+
+    const cacheKey = {
+      projectGeneration: parsed.projectGeneration,
+      assetPath: normalizeUploadAssetPath(parsed.assetPath),
+      contentFingerprint: fingerprintAudioBytes(audio),
+    };
+    const cachedSongId = uploadCache.get(cacheKey);
+    if (cachedSongId) {
+      sourceSongId = cachedSongId;
+      sourceProviderSongId = cachedSongId;
+    } else {
+      sourceSongId = await uploadMusicAsset(audio, filename, apiKey, deps);
+      uploadCache.set(cacheKey, sourceSongId);
+      sourceProviderSongId = sourceSongId;
+      throwIfMusicCancelled(deps.signal);
+    }
   }
 
   const compositionPlan = buildInpaintCompositionPlan({
