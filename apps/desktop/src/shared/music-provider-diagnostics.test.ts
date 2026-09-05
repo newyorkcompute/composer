@@ -41,6 +41,7 @@ describe("music provider diagnostics", () => {
       plan: {
         chunks: [
           {
+            kind: "generation",
             text: "Safer intro",
             durationMs: 5000,
             positiveStyles: ["ambient"],

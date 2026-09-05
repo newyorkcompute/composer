@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { buildInpaintCompositionPlan } from "./music-inpaint-plan";
+import { createGenerationCompositionPlan } from "./music-generation-schema";
 import {
   buildAudioProvenanceDisplay,
   buildElevenLabsGenerationMetadata,
@@ -15,16 +17,14 @@ import {
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 
-const VALID_PLAN = {
-  chunks: [
-    {
-      text: "[Intro] Warm pad",
-      durationMs: 5000,
-      positiveStyles: ["ambient"],
-      negativeStyles: ["harsh"],
-    },
-  ],
-};
+const VALID_PLAN = createGenerationCompositionPlan([
+  {
+    text: "[Intro] Warm pad",
+    durationMs: 5000,
+    positiveStyles: ["ambient"],
+    negativeStyles: ["harsh"],
+  },
+]);
 
 const VALID_V7_METADATA = {
   provider: "elevenlabs",
@@ -97,6 +97,43 @@ describe("music-generation-provenance", () => {
 
     expect(metadata.submittedCompositionPlan).toEqual(VALID_PLAN);
     expect(metadata.generationMode).toBe("compositionPlan");
+  });
+
+  it("round-trips inpaint metadata with audio-reference plans and song ancestry", () => {
+    const inpaintPlan = buildInpaintCompositionPlan({
+      songId: "source-song",
+      sourceWindowMs: { startMs: 2_000, endMs: 12_000 },
+      replaceRangeMs: { startMs: 5_000, endMs: 9_000 },
+      generationChunk: {
+        text: "[Edit] Warmer tone",
+        positiveStyles: ["warm"],
+        negativeStyles: [],
+      },
+    });
+
+    const metadata = buildElevenLabsGenerationMetadata({
+      userPrompt: "Warmer tone",
+      barRange: { startBar: 2, endBar: 4 },
+      musicLengthMs: 10_000,
+      success: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "inpaint",
+        submittedCompositionPlan: inpaintPlan,
+        providerSongId: "new-song",
+        sourceProviderSongId: "source-song",
+      },
+    });
+
+    expect(metadata).toMatchObject({
+      generationMode: "inpaint",
+      providerSongId: "new-song",
+      sourceProviderSongId: "source-song",
+      musicLengthMs: 10_000,
+    });
+    expect(metadata.submittedCompositionPlan?.chunks).toHaveLength(3);
+    expect(
+      safeParseElevenLabsAudioGenerationMetadata(metadata).success,
+    ).toBe(true);
   });
 
   it("accepts legacy v7 metadata without generationMode", () => {

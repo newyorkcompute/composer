@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import {
   calculateComposeTimeoutMs,
   calculatePlanDraftTimeoutMs,
@@ -52,22 +53,20 @@ describe("getComposeAudioDurationMs", () => {
   it("sums chunk durations for plan-based requests", () => {
     expect(
       getComposeAudioDurationMs({
-        compositionPlan: {
-          chunks: [
-            {
-              text: "Intro",
-              durationMs: 5_000,
-              positiveStyles: ["ambient"],
-              negativeStyles: [],
-            },
-            {
-              text: "Outro",
-              durationMs: 7_000,
-              positiveStyles: ["smooth"],
-              negativeStyles: [],
-            },
-          ],
-        },
+        compositionPlan: createGenerationCompositionPlan([
+          {
+            text: "Intro",
+            durationMs: 5_000,
+            positiveStyles: ["ambient"],
+            negativeStyles: [],
+          },
+          {
+            text: "Outro",
+            durationMs: 7_000,
+            positiveStyles: ["smooth"],
+            negativeStyles: [],
+          },
+        ]),
         projectGeneration: 0,
         requestId: "00000000-0000-4000-8000-000000000001",
       }),

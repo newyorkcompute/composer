@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import {
   invokeMusicGenerate,
+  invokeMusicInpaint,
   invokeMusicPlan,
   MusicCancelledError,
 } from "./music-ipc";
@@ -14,6 +16,7 @@ function installComposerMock(): void {
     composer: {
       music: {
         generate: vi.fn(),
+        inpaint: vi.fn(),
         plan: vi.fn(),
         cancel: vi.fn().mockResolvedValue(undefined),
       },
@@ -56,16 +59,16 @@ describe("music-ipc", () => {
   });
 
   it("passes a unique request id to music.plan", async () => {
-    vi.mocked(window.composer.music.plan).mockResolvedValue({
-      chunks: [
+    vi.mocked(window.composer.music.plan).mockResolvedValue(
+      createGenerationCompositionPlan([
         {
           text: "Intro",
           durationMs: 5000,
           positiveStyles: ["ambient"],
           negativeStyles: [],
         },
-      ],
-    });
+      ]),
+    );
 
     await invokeMusicPlan({
       prompt: "Ambient track",
@@ -124,16 +127,14 @@ describe("music-ipc", () => {
   });
 
   it("rehydrates provider failure envelopes into MusicGenerationError", async () => {
-    const correctedPlan = {
-      chunks: [
-        {
-          text: "Safer intro",
-          durationMs: 5000,
-          positiveStyles: ["ambient"],
-          negativeStyles: ["harsh"],
-        },
-      ],
-    };
+    const correctedPlan = createGenerationCompositionPlan([
+      {
+        text: "Safer intro",
+        durationMs: 5000,
+        positiveStyles: ["ambient"],
+        negativeStyles: ["harsh"],
+      },
+    ]);
     vi.mocked(window.composer.music.generate).mockResolvedValue({
       kind: "music-provider-failure",
       message:
@@ -162,16 +163,14 @@ describe("music-ipc", () => {
   });
 
   it("rehydrates plan provider failures with corrected plans", async () => {
-    const correctedPlan = {
-      chunks: [
-        {
-          text: "Safer intro",
-          durationMs: 5000,
-          positiveStyles: ["ambient"],
-          negativeStyles: [],
-        },
-      ],
-    };
+    const correctedPlan = createGenerationCompositionPlan([
+      {
+        text: "Safer intro",
+        durationMs: 5000,
+        positiveStyles: ["ambient"],
+        negativeStyles: [],
+      },
+    ]);
     vi.mocked(window.composer.music.plan).mockResolvedValue({
       kind: "music-provider-failure",
       message: "ElevenLabs rejected the music generation request.",
@@ -188,5 +187,81 @@ describe("music-ipc", () => {
       name: "MusicGenerationError",
       compositionPlanSuggestion: correctedPlan,
     });
+  });
+
+  it("passes a unique request id to music.inpaint and tracks it during the call", async () => {
+    vi.mocked(window.composer.music.inpaint).mockImplementation(async (request) => {
+      expect(getTrackedMusicRequestIdsForTest()).toEqual([request.requestId]);
+      return {
+        name: "inpaint.mp3",
+        assetPath: "assets/inpaint.mp3",
+        url: "composer-asset://inpaint.mp3",
+      };
+    });
+
+    await invokeMusicInpaint({
+      assetPath: "assets/clip.mp3",
+      sourceWindowMs: { startMs: 0, endMs: 10_000 },
+      replaceRangeMs: { startMs: 3_000, endMs: 6_000 },
+      replacement: {
+        text: "[Edit]",
+        positiveStyles: ["warm"],
+        negativeStyles: [],
+      },
+      confirmUploadCost: true,
+      projectGeneration: 0,
+    });
+
+    expect(window.composer.music.inpaint).toHaveBeenCalledOnce();
+    expect(getTrackedMusicRequestIdsForTest()).toEqual([]);
+  });
+
+  it("rehydrates inpaint confirmation envelopes without throwing", async () => {
+    vi.mocked(window.composer.music.inpaint).mockResolvedValue({
+      kind: "music-inpaint-confirmation-required",
+      message: "Upload is paid and irreversible.",
+      requiresUpload: true,
+    });
+
+    const result = await invokeMusicInpaint({
+      assetPath: "assets/clip.mp3",
+      sourceWindowMs: { startMs: 0, endMs: 10_000 },
+      replaceRangeMs: { startMs: 3_000, endMs: 6_000 },
+      replacement: {
+        text: "[Edit]",
+        positiveStyles: ["warm"],
+        negativeStyles: [],
+      },
+      confirmUploadCost: false,
+      projectGeneration: 0,
+    });
+
+    expect(result).toEqual({
+      requiresUploadConfirmation: true,
+      message: "Upload is paid and irreversible.",
+    });
+  });
+
+  it("maps inpaint IPC cancellation failures to MusicCancelledError", async () => {
+    vi.mocked(window.composer.music.inpaint).mockRejectedValue(
+      new Error(
+        "Error invoking remote method 'music:inpaint': Music generation was cancelled.",
+      ),
+    );
+
+    await expect(
+      invokeMusicInpaint({
+        assetPath: "assets/clip.mp3",
+        sourceWindowMs: { startMs: 0, endMs: 10_000 },
+        replaceRangeMs: { startMs: 3_000, endMs: 6_000 },
+        replacement: {
+          text: "[Edit]",
+          positiveStyles: ["warm"],
+          negativeStyles: [],
+        },
+        confirmUploadCost: true,
+        projectGeneration: 0,
+      }),
+    ).rejects.toBeInstanceOf(MusicCancelledError);
   });
 });

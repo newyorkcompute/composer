@@ -17,7 +17,7 @@ import {
   isAudioFileName,
   isMidiFileName,
 } from "../shared/import-file-types";
-import { assertImportFileSize } from "../shared/import-limits";
+import { assertImportFileSize, MAX_IMPORT_FILE_BYTES } from "../shared/import-limits";
 import {
   assertSupportedAudioBytes,
   assertSupportedMidiBytes,
@@ -39,6 +39,7 @@ import type {
 import {
   assertRelativeAssetPath,
   deleteProjectAsset,
+  readProjectAsset,
   writeProjectAsset,
 } from "./project-asset-write";
 import { runManualSaveWithBackup } from "./project-manual-backup";
@@ -437,6 +438,23 @@ export class ProjectService {
       if (!originatingRoot) return;
       await deleteProjectAsset(originatingRoot, normalized);
       this.stagedAssetRoots.delete(key);
+    });
+  }
+
+  async readProjectAssetBytes(
+    assetPath: string,
+    projectGeneration: number,
+    signal?: AbortSignal,
+  ): Promise<Uint8Array> {
+    const normalized = assertAssetPath(assetPath);
+    return this.enqueueOperation(async () => {
+      this.assertCurrentGeneration(projectGeneration);
+      return readProjectAsset(
+        this.assetRoot,
+        normalized,
+        MAX_IMPORT_FILE_BYTES,
+        signal,
+      );
     });
   }
 

@@ -87,6 +87,32 @@ export function assertSupportedAudioBytes(
   return signature;
 }
 
+const AUDIO_SIGNATURE_MIME_TYPES: Record<SupportedAudioSignature, string> = {
+  wav: "audio/wav",
+  aiff: "audio/aiff",
+  mp3: "audio/mpeg",
+  flac: "audio/flac",
+  ogg: "audio/ogg",
+  m4a: "audio/mp4",
+};
+
+export function mimeTypeForAudioSignature(
+  signature: SupportedAudioSignature,
+): string {
+  return AUDIO_SIGNATURE_MIME_TYPES[signature];
+}
+
+export function assertSupportedAudioUpload(
+  bytes: Uint8Array,
+  fileName: string,
+): { signature: SupportedAudioSignature; mimeType: string } {
+  const signature = assertSupportedAudioBytes(bytes, fileName);
+  return {
+    signature,
+    mimeType: mimeTypeForAudioSignature(signature),
+  };
+}
+
 export function isMidiSignature(bytes: Uint8Array): boolean {
   return bytes.length >= 4 && readAscii(bytes, 0, 4) === "MThd";
 }

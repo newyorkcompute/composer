@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import {
   createEmptyAudioTrack,
   DEMO_PROJECT,
@@ -96,16 +97,14 @@ describe("buildAudioGenerationResult", () => {
   });
 
   it("stores the exact submitted composition plan for plan generations", () => {
-    const plan = {
-      chunks: [
-        {
-          text: "[Intro] Warm pad",
-          durationMs: 5000,
-          positiveStyles: ["ambient"],
-          negativeStyles: ["harsh"],
-        },
-      ],
-    };
+    const plan = createGenerationCompositionPlan([
+      {
+        text: "[Intro] Warm pad",
+        durationMs: 5000,
+        positiveStyles: ["ambient"],
+        negativeStyles: ["harsh"],
+      },
+    ]);
     const { project, trackId } = projectWithAudioTrack();
     const result = buildAudioGenerationResult({
       project,

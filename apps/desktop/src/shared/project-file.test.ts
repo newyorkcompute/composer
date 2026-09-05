@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import type { ElevenLabsAudioGenerationMetadata, Project } from "@/lib/project/types";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
+import { buildInpaintCompositionPlan } from "./music-inpaint-plan";
+import { createGenerationCompositionPlan } from "./music-generation-schema";
 import {
   createProjectFileDocument,
   safeParseProjectFile,
@@ -627,16 +629,14 @@ describe("project file document schema", () => {
       ...VALID_ELEVENLABS_GENERATION_METADATA,
       generationMode: "compositionPlan" as const,
       clientRequestId: "00000000-0000-4000-8000-000000000002",
-      submittedCompositionPlan: {
-        chunks: [
-          {
-            text: "[Intro] Warm pad",
-            durationMs: 5000,
-            positiveStyles: ["ambient"],
-            negativeStyles: ["harsh"],
-          },
-        ],
-      },
+      submittedCompositionPlan: createGenerationCompositionPlan([
+        {
+          text: "[Intro] Warm pad",
+          durationMs: 5000,
+          positiveStyles: ["ambient"],
+          negativeStyles: ["harsh"],
+        },
+      ]),
       providerRequestId: "req-plan",
     };
     const promptMetadata = {
@@ -667,6 +667,42 @@ describe("project file document schema", () => {
       expect(audioTrack?.kind).toBe("audio");
       if (audioTrack?.kind === "audio") {
         expect(audioTrack.clips[0].generationMetadata).toEqual(planMetadata);
+      }
+    }
+  });
+
+  it("round-trips v8 inpaint provenance with audio-reference plans", () => {
+    const inpaintPlan = buildInpaintCompositionPlan({
+      songId: "source-song",
+      sourceWindowMs: { startMs: 2_000, endMs: 12_000 },
+      replaceRangeMs: { startMs: 5_000, endMs: 9_000 },
+      generationChunk: {
+        text: "[Edit] Warmer tone",
+        positiveStyles: ["warm"],
+        negativeStyles: [],
+      },
+    });
+    const inpaintMetadata: ElevenLabsAudioGenerationMetadata = {
+      ...VALID_ELEVENLABS_GENERATION_METADATA,
+      generationMode: "inpaint",
+      clientRequestId: "00000000-0000-4000-8000-000000000003",
+      musicLengthMs: 10_000,
+      providerSongId: "new-song",
+      sourceProviderSongId: "source-song",
+      submittedCompositionPlan: inpaintPlan,
+    };
+    const project = demoWithElevenLabsAudioClip(inpaintMetadata);
+    const parsed = safeParseProjectFile(createProjectFileDocument(project));
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
+      expect(audioTrack?.kind).toBe("audio");
+      if (audioTrack?.kind === "audio") {
+        expect(audioTrack.clips[0].generationMetadata).toEqual(inpaintMetadata);
+        expect(
+          audioTrack.clips[0].generationMetadata?.submittedCompositionPlan?.chunks,
+        ).toHaveLength(3);
       }
     }
   });

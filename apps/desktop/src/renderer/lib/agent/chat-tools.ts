@@ -24,10 +24,18 @@ import type { CompositionPlan } from "../../../shared/music-generation-schema";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
   invokeMusicGenerate,
+  invokeMusicInpaint,
   invokeMusicPlan,
   isMusicCancelledError,
   MusicGenerationError,
 } from "@/lib/music/music-ipc";
+import { mapInpaintSelectionToSourceRangeMs } from "@composer/desktop/shared/music-inpaint-range";
+import { buildAudioInpaintPreviewResult } from "@/lib/music/audio-inpaint-preview";
+import {
+  captureInpaintSourceSnapshot,
+  findAudioClipById,
+  inpaintSourceSnapshotMatches,
+} from "@/lib/music/inpaint-source-stale";
 import { mergeIntoPreview } from "@/lib/project/preview-transaction";
 import {
   buildPlanSectionPatchesFromStore,
@@ -96,6 +104,11 @@ const PREVIEW_NOTE =
 const MUSIC_CANCELLED_RESULT: ToolResult = {
   status: "cancelled",
   reason: "Music generation was stopped.",
+};
+
+const INPAINT_SOURCE_STALE_RESULT: ToolResult = {
+  status: "cancelled",
+  reason: "The project changed while inpainting was in progress.",
 };
 
 function musicProviderFailureResult(error: MusicGenerationError): ToolResult {
@@ -480,6 +493,188 @@ async function runDraftCompositionPlan(
   };
 }
 
+async function runInpaintAudioSelection(
+  input: {
+    clipId?: string;
+    barRange?: BarRange;
+    prompt: string;
+    positiveStyles?: string[];
+    negativeStyles?: string[];
+    contextAdherence?: "low" | "medium" | "high";
+    confirmUploadCost?: boolean;
+  },
+  deps: ChatToolDeps,
+): Promise<ToolResult> {
+  const store = deps.getStore();
+  const project = store.committed;
+  const barRange = resolveBarRange(store, input);
+
+  const clipId =
+    input.clipId ??
+    (project.selection.clipIds.length === 1
+      ? project.selection.clipIds[0]
+      : undefined);
+  if (!clipId) {
+    return {
+      ok: false,
+      error:
+        "Select exactly one audio clip to inpaint, or pass clipId explicitly.",
+    };
+  }
+
+  let sourceClip: AudioClip | undefined;
+  for (const track of project.tracks) {
+    if (track.kind !== "audio") continue;
+    const clip = track.clips.find((candidate) => candidate.id === clipId);
+    if (clip) {
+      sourceClip = clip;
+      break;
+    }
+  }
+  if (!sourceClip) {
+    return { ok: false, error: "The selected audio clip is no longer available." };
+  }
+
+  const sourceSnapshot = captureInpaintSourceSnapshot(sourceClip, project);
+
+  const mapped = mapInpaintSelectionToSourceRangeMs(
+    {
+      clipId: sourceClip.id,
+      trackId: sourceClip.trackId,
+      startBeat: sourceClip.startBeat,
+      durationBeats: sourceClip.durationBeats,
+      sourceOffsetBeats: sourceClip.sourceOffsetBeats ?? 0,
+    },
+    {
+      tempoBpm: project.tempo,
+      beatsPerBar: project.timeSignature.beatsPerBar,
+      barRange,
+    },
+  );
+  if (!mapped.ok) {
+    return { ok: false, error: mapped.message, code: mapped.code };
+  }
+
+  const generationAtStart = deps.getProjectGeneration();
+  let imported;
+  try {
+    imported = await invokeMusicInpaint({
+      assetPath: sourceClip.assetPath,
+      providerSongId: sourceClip.generationMetadata?.providerSongId,
+      sourceWindowMs: mapped.range.sourceWindowMs,
+      replaceRangeMs: mapped.range.replaceRangeMs,
+      replacement: {
+        text: input.prompt,
+        positiveStyles: input.positiveStyles ?? [],
+        negativeStyles: input.negativeStyles ?? [],
+        ...(input.contextAdherence
+          ? { contextAdherence: input.contextAdherence }
+          : {}),
+      },
+      confirmUploadCost: input.confirmUploadCost ?? false,
+      projectGeneration: generationAtStart,
+    });
+  } catch (error) {
+    if (isMusicCancelledError(error)) {
+      return MUSIC_CANCELLED_RESULT;
+    }
+    if (error instanceof MusicGenerationError) {
+      return musicProviderFailureResult(error);
+    }
+    throw error;
+  }
+
+  if ("requiresUploadConfirmation" in imported) {
+    return {
+      status: "confirmation-required",
+      requiresUpload: true,
+      message: imported.message,
+      note:
+        "Ask the user to confirm the upload cost, then call inpaintAudioSelection again with confirmUploadCost:true.",
+    };
+  }
+
+  if (deps.getProjectGeneration() !== generationAtStart) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    return MUSIC_CANCELLED_RESULT;
+  }
+
+  const freshStore = deps.getStore();
+  const freshProject = freshStore.committed;
+  const freshClip = findAudioClipById(freshProject, clipId);
+  if (
+    !freshClip ||
+    !inpaintSourceSnapshotMatches(sourceSnapshot, freshClip, freshProject)
+  ) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    return INPAINT_SOURCE_STALE_RESULT;
+  }
+
+  const submittedPlan = imported.generationSuccess?.submittedCompositionPlan;
+  if (!submittedPlan) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    return {
+      ok: false,
+      error: "Inpainted audio is missing the submitted composition plan.",
+    };
+  }
+
+  const sourceProviderSongId =
+    imported.generationSuccess?.sourceProviderSongId ??
+    freshClip.generationMetadata?.providerSongId;
+  if (!sourceProviderSongId) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    return {
+      ok: false,
+      error: "Inpainted audio is missing the source provider song ID.",
+    };
+  }
+
+  const preview = buildAudioInpaintPreviewResult({
+    project: freshProject,
+    target: {
+      clipId: freshClip.id,
+      trackId: freshClip.trackId,
+      barRange,
+    },
+    sourceClip: freshClip,
+    imported,
+    userPrompt: input.prompt,
+    barRange,
+    sourceWindowMs: mapped.range.sourceWindowMs,
+    compositionPlan: submittedPlan,
+    sourceProviderSongId,
+  });
+
+  const take: PreviewTake = {
+    id: `take-inpaint-${freshClip.id}`,
+    name: freshClip.name,
+    description: `Inpaint preview for bars ${barRange.startBar + 1}–${barRange.endBar}`,
+    patches: preview.patches,
+  };
+  const transaction = mergeIntoPreview(freshStore, {
+    takes: [take],
+    activeTakeId: take.id,
+  });
+  deps.dispatch({ type: "START_PREVIEW", transaction });
+  pendingPreviewAssets.add(imported.assetPath);
+
+  return {
+    status: "preview-created",
+    tool: "inpaintAudioSelection",
+    clipId: freshClip.id,
+    barRange,
+    replaceRangeMs: mapped.range.replaceRangeMs,
+    sourceWindowMs: mapped.range.sourceWindowMs,
+    takes: transaction.takes.map((previewTake) => ({
+      name: previewTake.name,
+      description: previewTake.description,
+    })),
+    targetTracks: describePatchTargets(freshStore, preview.patches),
+    note: PREVIEW_NOTE,
+  };
+}
+
 async function runGenerateAudioFromPlan(
   input: {
     compositionPlan: { chunks: PlanChunkInput[] };
@@ -495,6 +690,7 @@ async function runGenerateAudioFromPlan(
   const chunks = input.compositionPlan.chunks;
   const normalizedPlan: CompositionPlan = {
     chunks: chunks.map((chunk) => ({
+      kind: "generation",
       ...chunk,
       negativeStyles: chunk.negativeStyles ?? [],
     })),
@@ -676,6 +872,12 @@ export async function executeChatTool(
       case "generateAudioFromPlan":
         return await runGenerateAudioFromPlan(
           input as Parameters<typeof runGenerateAudioFromPlan>[0],
+          deps,
+        );
+
+      case "inpaintAudioSelection":
+        return await runInpaintAudioSelection(
+          input as Parameters<typeof runInpaintAudioSelection>[0],
           deps,
         );
 

@@ -2,18 +2,13 @@
 
 import { useCallback, useMemo, useState } from "react";
 import type { UIMessage } from "ai";
-import { ArrowUp, Check, Square, X } from "lucide-react";
+import { ArrowUp, Check, Square } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import {
   MessageScroller,
-  MessageScrollerButton,
-  MessageScrollerContent,
-  MessageScrollerItem,
   MessageScrollerProvider,
-  MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
 import { Message, MessageContent, MessageGroup } from "@/components/ui/message";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
@@ -22,18 +17,15 @@ import { useProjectStore } from "@/hooks/useProjectStore";
 import { useComposerChat } from "@/hooks/useComposerChat";
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
+import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import {
   buildChatContextRefs,
-  chatContextRefKey,
 } from "@/lib/agent/chat-context-refs";
+import { dismissChatContextRef } from "@/lib/agent/chat-context-dismiss";
 import { cn } from "@/lib/utils";
-
-const SUGGESTIONS = [
-  "Add four-on-the-floor drums",
-  "Write a bass groove for bars 9–16",
-  "Generate a dreamy synth pad audio layer",
-  "Create an Intro and Drop section structure",
-] as const;
+import { ChatContextChips } from "./ChatContextChips";
+import { ChatMessageLog } from "./ChatMessageLog";
+import { ChatPreviewControls } from "./ChatPreviewControls";
 
 const TOOL_LABELS: Record<string, string> = {
   getProjectOverview: "Reading project",
@@ -47,6 +39,7 @@ const TOOL_LABELS: Record<string, string> = {
   generateAudio: "Composing audio with ElevenLabs",
   draftCompositionPlan: "Drafting composition plan",
   generateAudioFromPlan: "Composing full arrangement with ElevenLabs",
+  inpaintAudioSelection: "Regenerating audio selection with ElevenLabs",
   createTrack: "Creating track",
   repeatClips: "Repeating clips",
   moveClips: "Moving clips",
@@ -72,7 +65,10 @@ export interface ChatPanelProps {
   onClose?: () => void;
   /** Set when the user chose "Generate audio here" on a track lane. */
   audioTarget: AudioGenerationTarget | null;
+  /** Set when the user chose "Regenerate selection" on an audio clip. */
+  audioInpaintTarget?: AudioInpaintTarget | null;
   onAudioTargetClear: () => void;
+  onAudioInpaintTargetClear: () => void;
   desktopWidth?: number;
   onDesktopWidthPreview?: (width: number) => void;
   onDesktopWidthChange?: (width: number) => void;
@@ -82,10 +78,6 @@ export interface ChatPanelProps {
   onMobileHeightChange?: (height: number) => void;
   mobileHeightBounds?: { min: number; max: number; default: number };
   layoutBreakpoint?: number;
-}
-
-function formatBarRange(startBar: number, endBar: number): string {
-  return `Bars ${startBar + 1}–${endBar}`;
 }
 
 function getToolNameFromPart(part: UIMessage["parts"][number]): string | null {
@@ -104,31 +96,6 @@ function hasStreamingVisibleText(messages: UIMessage[]): boolean {
   return last.parts.some(
     (part) => part.type === "text" && part.text.trim().length > 0,
   );
-}
-
-function formatContextRefLabel(ref: AgentContextRef): string {
-  switch (ref.kind) {
-    case "barRange":
-      return formatBarRange(ref.startBar, ref.endBar);
-    case "track":
-      return ref.name;
-    case "section":
-      return ref.name;
-    case "audioClip":
-      return `Clip · ${ref.name}`;
-    case "midiClip":
-      return `MIDI · ${ref.name}`;
-  }
-}
-
-/** Media kind for chip coloring — matches arrangement clip colors. */
-function contextChipMediaKind(
-  ref: AgentContextRef,
-): "midi" | "audio" | null {
-  if (ref.kind === "midiClip") return "midi";
-  if (ref.kind === "audioClip") return "audio";
-  if (ref.kind === "track") return ref.trackKind;
-  return null;
 }
 
 function ToolMarker({
@@ -228,7 +195,9 @@ function UserMessageBubble({ message }: { message: UIMessage }) {
 export function ChatPanel({
   embedded = false,
   audioTarget,
+  audioInpaintTarget,
   onAudioTargetClear,
+  onAudioInpaintTargetClear,
 }: ChatPanelProps) {
   const { store, dispatch } = useProjectStore();
   const {
@@ -245,8 +214,12 @@ export function ChatPanel({
   const [prompt, setPrompt] = useState("");
 
   const contextRefs = useMemo(
-    () => buildChatContextRefs(store.committed, { audioTarget }),
-    [audioTarget, store.committed],
+    () =>
+      buildChatContextRefs(store.committed, {
+        audioTarget,
+        audioInpaintTarget,
+      }),
+    [audioInpaintTarget, audioTarget, store.committed],
   );
 
   const audioTrack = audioTarget
@@ -254,7 +227,6 @@ export function ChatPanel({
     : null;
 
   const preview = store.preview;
-  const activeTake = preview?.takes.find((t) => t.id === preview.activeTakeId);
   const showThinking = isBusy && !hasStreamingVisibleText(messages);
 
   const handleSend = useCallback(
@@ -262,68 +234,36 @@ export function ChatPanel({
       const trimmed = text.trim();
       if (!trimmed || isBusy) return;
 
-      const refs = buildChatContextRefs(store.committed, { audioTarget });
+      const refs = buildChatContextRefs(store.committed, {
+        audioTarget,
+        audioInpaintTarget,
+      });
       sendChatMessage(trimmed, refs.length > 0 ? refs : undefined);
       setPrompt("");
     },
-    [audioTarget, isBusy, sendChatMessage, store.committed],
+    [audioInpaintTarget, audioTarget, isBusy, sendChatMessage, store.committed],
   );
 
   const dismissContextRef = useCallback(
     (ref: AgentContextRef) => {
-      const selection = store.committed.selection;
-
-      switch (ref.kind) {
-        case "barRange": {
-          const matchesSelection =
-            selection.barRange?.startBar === ref.startBar &&
-            selection.barRange?.endBar === ref.endBar;
-          const matchesAudioTarget =
-            audioTarget?.barRange.startBar === ref.startBar &&
-            audioTarget?.barRange.endBar === ref.endBar;
-          if (matchesSelection) {
-            dispatch({
-              type: "SET_SELECTION",
-              selection: { ...selection, barRange: null },
-            });
-          }
-          if (matchesAudioTarget) {
-            onAudioTargetClear();
-          }
-          break;
-        }
-        case "track": {
-          dispatch({
-            type: "SET_SELECTION",
-            selection: {
-              ...selection,
-              trackIds: selection.trackIds.filter((id) => id !== ref.trackId),
-            },
-          });
-          if (audioTarget?.trackId === ref.trackId) {
-            onAudioTargetClear();
-          }
-          break;
-        }
-        case "section":
-          dispatch({
-            type: "SET_SELECTION",
-            selection: { ...selection, barRange: null },
-          });
-          break;
-        case "audioClip":
-        case "midiClip":
-          dispatch({
-            type: "SET_SELECTION",
-            selection: {
-              ...selection,
-              clipIds: selection.clipIds.filter((id) => id !== ref.clipId),
-            },
-          });
-          break;
-      }
+      dismissChatContextRef({
+        ref,
+        project: store.committed,
+        audioTarget,
+        audioInpaintTarget,
+        dispatch,
+        onAudioTargetClear,
+        onAudioInpaintTargetClear,
+      });
     },
-    [audioTarget, dispatch, onAudioTargetClear, store.committed.selection],
+    [
+      audioInpaintTarget,
+      audioTarget,
+      dispatch,
+      onAudioInpaintTargetClear,
+      onAudioTargetClear,
+      store.committed,
+    ],
   );
 
   return (
@@ -336,71 +276,16 @@ export function ChatPanel({
     >
       <MessageScrollerProvider autoScroll>
         <MessageScroller className="editor-composer-messages">
-          <MessageScrollerViewport>
-            <MessageScrollerContent
-              className="gap-4 px-4 py-3"
-              role="log"
-              aria-live="polite"
-            >
-              {messages.length === 0 ? (
-                <div className="flex min-h-full flex-col items-center justify-center gap-4 py-8 text-center">
-                  <p className="text-sm text-muted-foreground">
-                    Select bars, tracks, or clips, then describe what you want…
-                  </p>
-                  <div className="flex max-w-full flex-wrap justify-center gap-2">
-                    {SUGGESTIONS.map((suggestion) => (
-                      <Button
-                        key={suggestion}
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        className="h-auto rounded-md px-2 py-1 text-xs font-normal text-muted-foreground"
-                        disabled={isBusy}
-                        onClick={() => handleSend(suggestion)}
-                      >
-                        {suggestion}
-                      </Button>
-                    ))}
-                  </div>
-                </div>
-              ) : (
-                messages.map((message) => {
-                  if (message.role === "user") {
-                    return (
-                      <MessageScrollerItem
-                        key={message.id}
-                        messageId={message.id}
-                      >
-                        <UserMessageBubble message={message} />
-                      </MessageScrollerItem>
-                    );
-                  }
-
-                  if (message.role === "assistant") {
-                    return (
-                      <MessageScrollerItem
-                        key={message.id}
-                        messageId={message.id}
-                      >
-                        <AssistantMessageParts message={message} />
-                      </MessageScrollerItem>
-                    );
-                  }
-
-                  return null;
-                })
-              )}
-
-              {showThinking && (
-                <MessageScrollerItem>
-                  <p className="text-xs text-muted-foreground shimmer">
-                    Thinking…
-                  </p>
-                </MessageScrollerItem>
-              )}
-            </MessageScrollerContent>
-          </MessageScrollerViewport>
-          <MessageScrollerButton />
+          <ChatMessageLog
+            messages={messages}
+            isBusy={isBusy}
+            showThinking={showThinking}
+            onSuggestionSelect={handleSend}
+            renderUserMessage={(message) => <UserMessageBubble message={message} />}
+            renderAssistantMessage={(message) => (
+              <AssistantMessageParts message={message} />
+            )}
+          />
         </MessageScroller>
       </MessageScrollerProvider>
 
@@ -419,58 +304,15 @@ export function ChatPanel({
       )}
 
       {preview && (
-        <div className="editor-preview-controls">
-          <div className="editor-preview-header">
-            <span>Preview</span>
-            <strong>{activeTake?.name ?? "Take"}</strong>
-          </div>
-          <div className="mb-3 flex gap-1">
-            {preview.takes.map((take, index) => (
-              <Button
-                key={take.id}
-                type="button"
-                variant={
-                  take.id === preview.activeTakeId ? "default" : "outline"
-                }
-                size="icon-sm"
-                onClick={() =>
-                  dispatch({ type: "SET_ACTIVE_TAKE", takeId: take.id })
-                }
-                aria-pressed={take.id === preview.activeTakeId}
-                title={take.name}
-                disabled={isBusy}
-              >
-                {String.fromCharCode(65 + index)}
-              </Button>
-            ))}
-          </div>
-          {activeTake?.description && (
-            <p className="mb-2 text-xs text-muted-foreground">
-              {activeTake.description}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="button"
-              size="sm"
-              onClick={applyPreview}
-              disabled={isBusy}
-            >
-              <Check size={14} />
-              Apply
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={rejectPreview}
-              disabled={isBusy}
-            >
-              <X size={14} />
-              Reject
-            </Button>
-          </div>
-        </div>
+        <ChatPreviewControls
+          preview={preview}
+          isBusy={isBusy}
+          onSelectTake={(takeId) =>
+            dispatch({ type: "SET_ACTIVE_TAKE", takeId })
+          }
+          onApply={applyPreview}
+          onReject={rejectPreview}
+        />
       )}
 
       <form
@@ -480,61 +322,15 @@ export function ChatPanel({
           handleSend(prompt);
         }}
       >
-        <div className="editor-composer-scope-chips">
-          {contextRefs.length === 0 && !audioTarget && (
-            <Badge variant="secondary" className="editor-composer-chip">
-              Full project
-            </Badge>
-          )}
-          {contextRefs.map((ref) => {
-            const mediaKind = contextChipMediaKind(ref);
-            return (
-              <Badge
-                key={chatContextRefKey(ref)}
-                variant="outline"
-                className="editor-composer-chip gap-1 pr-1"
-                data-context-kind={mediaKind ?? undefined}
-              >
-                <span>{formatContextRefLabel(ref)}</span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-xs"
-                  className="size-4 shrink-0"
-                  onClick={() => dismissContextRef(ref)}
-                  aria-label={`Remove ${formatContextRefLabel(ref)} from context`}
-                >
-                  <X size={10} />
-                </Button>
-              </Badge>
-            );
-          })}
-          {audioTarget && audioTrack && (
-            <Badge
-              variant="outline"
-              className="editor-composer-chip gap-1 pr-1"
-              data-context-kind="audio"
-            >
-              <span>
-                Audio → {audioTrack.name} ·{" "}
-                {formatBarRange(
-                  audioTarget.barRange.startBar,
-                  audioTarget.barRange.endBar,
-                )}
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="size-4 shrink-0"
-                onClick={onAudioTargetClear}
-                aria-label="Clear audio generation target"
-              >
-                <X size={10} />
-              </Button>
-            </Badge>
-          )}
-        </div>
+        <ChatContextChips
+          contextRefs={contextRefs}
+          audioTarget={audioTarget}
+          audioInpaintTarget={audioInpaintTarget}
+          audioTrack={audioTrack}
+          onDismissContextRef={dismissContextRef}
+          onAudioTargetClear={onAudioTargetClear}
+          onAudioInpaintTargetClear={onAudioInpaintTargetClear}
+        />
 
         <div className="relative">
           <Textarea

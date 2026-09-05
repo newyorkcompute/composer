@@ -233,6 +233,30 @@ export const AGENT_TOOL_DEFINITIONS = {
         ),
     }),
   },
+  inpaintAudioSelection: {
+    description:
+      "Regenerate the selected bar range inside one audio clip using ElevenLabs inpainting while preserving surrounding audio. Operates on the selected audio clip and timeline bar range. Requires confirmUploadCost:true before uploading clips that lack a stored provider song ID (including imported or recorded audio). Never silently falls back to text-only generation.",
+    inputSchema: z.object({
+      clipId: optionalTrackId.describe(
+        "Audio clip to inpaint. Defaults to the sole selected audio clip.",
+      ),
+      barRange: optionalBarRange,
+      prompt: z
+        .string()
+        .min(1)
+        .max(2000)
+        .describe("Describe how the selected range should change."),
+      positiveStyles: z.array(z.string().max(200)).max(50).default([]),
+      negativeStyles: z.array(z.string().max(200)).max(50).default([]),
+      contextAdherence: z.enum(["low", "medium", "high"]).optional(),
+      confirmUploadCost: z
+        .boolean()
+        .optional()
+        .describe(
+          "Must be true before uploading source audio when no provider song ID is stored.",
+        ),
+    }),
+  },
   createTrack: {
     description:
       "Create a new empty MIDI or audio track. Applied immediately (undoable). Use before MIDI generation when the project lacks a suitable track, or to set up song scaffolding (e.g. Drums, Bass, Chords, Lead).",

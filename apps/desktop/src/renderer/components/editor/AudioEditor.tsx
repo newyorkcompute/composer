@@ -1,11 +1,17 @@
 "use client";
 
+import { useCallback, useMemo } from "react";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { cn } from "@/lib/utils";
 import { AudioEditorClipContent } from "./AudioEditorClipContent";
 import { AudioEditorHeader } from "./AudioEditorHeader";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { useAudioEditorSelection } from "./useAudioEditorSelection";
+import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
+import {
+  isGeneratedInpaintEligibleClip,
+  resolveInpaintTargetForClip,
+} from "@/lib/music/inpaint-selection";
 
 interface AudioEditorProps {
   collapsed: boolean;
@@ -18,6 +24,7 @@ interface AudioEditorProps {
     max: number;
     default: number;
   };
+  onOpenInpaintSelection?: (target: AudioInpaintTarget) => void;
 }
 
 export function AudioEditor({
@@ -27,6 +34,7 @@ export function AudioEditor({
   onPanelHeightPreview,
   onPanelHeightChange,
   panelHeightBounds,
+  onOpenInpaintSelection,
 }: AudioEditorProps) {
   const {
     project,
@@ -36,6 +44,54 @@ export function AudioEditor({
     isLocked,
     isDisabled,
   } = useAudioEditorSelection();
+
+  const inpaintTarget = useMemo(() => {
+    if (
+      !selectedClip ||
+      isPreviewClip ||
+      isLocked ||
+      !isGeneratedInpaintEligibleClip(selectedClip)
+    ) {
+      return null;
+    }
+    return resolveInpaintTargetForClip({
+      clip: selectedClip,
+      tempoBpm: project.tempo,
+      beatsPerBar: project.timeSignature.beatsPerBar,
+      selectionBarRange: project.selection.barRange,
+    });
+  }, [
+    isLocked,
+    isPreviewClip,
+    project.selection.barRange,
+    project.tempo,
+    project.timeSignature.beatsPerBar,
+    selectedClip,
+  ]);
+
+  const canRegenerateSelection =
+    inpaintTarget != null && onOpenInpaintSelection != null;
+
+  const handleRegenerateSelection = useCallback(() => {
+    if (
+      !selectedClip ||
+      !selectedClipContext ||
+      !onOpenInpaintSelection ||
+      !inpaintTarget
+    ) {
+      return;
+    }
+    onOpenInpaintSelection({
+      clipId: selectedClip.id,
+      trackId: selectedClipContext.trackId,
+      barRange: inpaintTarget.barRange,
+    });
+  }, [
+    inpaintTarget,
+    onOpenInpaintSelection,
+    selectedClip,
+    selectedClipContext,
+  ]);
 
   return (
     <div
@@ -79,7 +135,12 @@ export function AudioEditor({
         inert={collapsed}
       >
         {selectedClip ? (
-          <AudioEditorClipContent clip={selectedClip} tempoBpm={project.tempo} />
+          <AudioEditorClipContent
+            clip={selectedClip}
+            tempoBpm={project.tempo}
+            canRegenerateSelection={canRegenerateSelection}
+            onRegenerateSelection={handleRegenerateSelection}
+          />
         ) : (
           <div className="editor-audio-editor-empty">
             Select an audio clip to inspect its waveform and envelope.

@@ -21,6 +21,8 @@ import { AGENT_IPC_CHANNELS } from "./agent-chat";
 import type { StoredChat } from "./chat-file";
 import type { Project } from "../renderer/lib/project";
 import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
+import type { MusicInpaintConfirmationRequiredEnvelope } from "@composer/desktop/shared/music-inpaint-schema";
+import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
 import type {
   SampleLibraryRoot,
   SampleLibraryScanResult,
@@ -30,6 +32,7 @@ export const IPC_CHANNELS = {
   ...AGENT_IPC_CHANNELS,
   plannerPlan: "planner:plan",
   musicGenerate: "music:generate",
+  musicInpaint: "music:inpaint",
   musicPlan: "music:plan",
   musicCancel: "music:cancel",
   settingsGetElevenLabs: "settings:elevenlabs:get",
@@ -137,6 +140,13 @@ export interface ComposerDesktopApi {
     generate(
       request: MusicGenerationRequest,
     ): Promise<ImportedAudioFile | MusicProviderFailureEnvelope>;
+    inpaint(
+      request: MusicInpaintRequest,
+    ): Promise<
+      | ImportedAudioFile
+      | MusicProviderFailureEnvelope
+      | MusicInpaintConfirmationRequiredEnvelope
+    >;
     /** Drafts an ElevenLabs composition plan (free; no credits). */
     plan(
       request: MusicPlanRequest,

@@ -1,5 +1,6 @@
 "use client";
 
+import { Button } from "@/components/ui/button";
 import {
   DEFAULT_AUDIO_GAIN,
   gainToDb,
@@ -12,6 +13,8 @@ import { AudioProvenanceSection } from "./AudioProvenanceSection";
 interface AudioEditorClipContentProps {
   clip: AudioClip;
   tempoBpm: number;
+  canRegenerateSelection: boolean;
+  onRegenerateSelection?: () => void;
 }
 
 function formatBeats(beats: number): string {
@@ -28,6 +31,8 @@ function formatGainDb(gain: number): string {
 export function AudioEditorClipContent({
   clip,
   tempoBpm,
+  canRegenerateSelection,
+  onRegenerateSelection,
 }: AudioEditorClipContentProps) {
   const gain = clip.gain ?? DEFAULT_AUDIO_GAIN;
   const fadeIn = clip.fadeInBeats ?? 0;
@@ -72,6 +77,19 @@ export function AudioEditorClipContent({
             <dd>{formatBeats(clip.durationBeats)} beats</dd>
           </div>
         </dl>
+        {canRegenerateSelection && onRegenerateSelection && (
+          <div className="editor-audio-editor-actions">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              aria-label="Regenerate selection in Composer"
+              onClick={onRegenerateSelection}
+            >
+              Regenerate selection
+            </Button>
+          </div>
+        )}
         <p className="editor-audio-editor-hint">
           Trim and fades can be edited on the clip in the arrangement.
         </p>
