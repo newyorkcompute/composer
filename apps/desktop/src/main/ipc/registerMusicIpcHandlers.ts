@@ -1,5 +1,10 @@
 import { ipcMain } from "electron";
 
+import {
+  isMusicGenerationError,
+  toMusicProviderFailureEnvelope,
+  type MusicProviderFailureEnvelope,
+} from "@composer/desktop/shared/music-generation-failure";
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import type { ImportedAudioFile } from "../../shared/ipc";
 import {
@@ -10,7 +15,11 @@ import {
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import { MusicRequestRegistry } from "../music-request-registry";
-import { draftCompositionPlan, generateMusic } from "../music-service";
+import {
+  draftCompositionPlan,
+  generateMusic,
+  MusicNotConfiguredError,
+} from "../music-service";
 import type { ProjectService } from "../project-service";
 import type { TrustedWindow } from "./trusted-window";
 
@@ -35,6 +44,15 @@ async function discardImportedAudioIfCancelled(
     // Best-effort cleanup: cancellation stays authoritative even when delete fails.
   }
   throw new MusicCancelledError();
+}
+
+function toMusicIpcResult<T>(
+  error: unknown,
+): T | MusicProviderFailureEnvelope {
+  if (isMusicGenerationError(error)) {
+    return toMusicProviderFailureEnvelope(error);
+  }
+  throw error;
 }
 
 export function registerMusicIpcHandlers(
@@ -67,6 +85,14 @@ export function registerMusicIpcHandlers(
         imported,
         request.projectGeneration,
       );
+    } catch (error) {
+      if (error instanceof MusicCancelledError) {
+        throw error;
+      }
+      if (error instanceof MusicNotConfiguredError) {
+        throw error;
+      }
+      return toMusicIpcResult<ImportedAudioFile>(error);
     } finally {
       registry.release(request.requestId);
     }
@@ -86,6 +112,16 @@ export function registerMusicIpcHandlers(
         throw new MusicCancelledError();
       }
       return plan;
+    } catch (error) {
+      if (error instanceof MusicCancelledError) {
+        throw error;
+      }
+      if (error instanceof MusicNotConfiguredError) {
+        throw error;
+      }
+      return toMusicIpcResult<Awaited<ReturnType<typeof draftCompositionPlan>>>(
+        error,
+      );
     } finally {
       registry.release(request.requestId);
     }

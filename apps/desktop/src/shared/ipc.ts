@@ -7,6 +7,7 @@ import type {
   MusicGenerationRequest,
   MusicPlanRequest,
 } from "./music-generation-schema";
+import type { MusicProviderFailureEnvelope } from "./music-generation-failure";
 import type {
   ElevenLabsConnectionTestResult,
   ElevenLabsSettingsStatus,
@@ -130,9 +131,13 @@ export interface ComposerDesktopApi {
     plan(request: ComposerRequest): Promise<ComposerPlan | null>;
   };
   music: {
-    generate(request: MusicGenerationRequest): Promise<ImportedAudioFile>;
+    generate(
+      request: MusicGenerationRequest,
+    ): Promise<ImportedAudioFile | MusicProviderFailureEnvelope>;
     /** Drafts an ElevenLabs composition plan (free; no credits). */
-    plan(request: MusicPlanRequest): Promise<CompositionPlan>;
+    plan(
+      request: MusicPlanRequest,
+    ): Promise<CompositionPlan | MusicProviderFailureEnvelope>;
     /** Aborts an in-flight music request by request id. */
     cancel(requestId: string): Promise<void>;
   };

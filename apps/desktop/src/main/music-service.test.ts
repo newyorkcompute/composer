@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
+import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import {
+  calculateComposeTimeoutMs,
+  MAX_COMPOSE_TIMEOUT_MS,
+} from "@composer/desktop/shared/music-timeout-policy";
 import {
   collectMusicStream,
   draftCompositionPlan,
   generateMusic,
-  MusicGenerationError,
   MusicNotConfiguredError,
   normalizeMusicProviderError,
 } from "./music-service";
@@ -33,11 +37,18 @@ function musicResponse(
   return new Response(streamFromChunks(chunks), { status });
 }
 
-function musicErrorResponse(status: number, body?: unknown): Response {
+function musicErrorResponse(
+  status: number,
+  body?: unknown,
+  extraHeaders?: Record<string, string>,
+): Response {
+  const headers: Record<string, string> = {
+    ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+    ...extraHeaders,
+  };
   return new Response(body === undefined ? null : JSON.stringify(body), {
     status,
-    headers:
-      body === undefined ? undefined : { "Content-Type": "application/json" },
+    headers: Object.keys(headers).length > 0 ? headers : undefined,
   });
 }
 
@@ -78,10 +89,44 @@ describe("collectMusicStream", () => {
     const promise = collectMusicStream(
       stream,
       MAX_IMPORT_FILE_BYTES,
-      controller.signal,
+      { externalSignal: controller.signal },
     );
     queueMicrotask(() => controller.abort());
     await expect(promise).rejects.toBeInstanceOf(MusicCancelledError);
+  });
+
+  it("times out body streaming separately from user cancellation", async () => {
+    const controller = new AbortController();
+    const timeoutController = new AbortController();
+    const stream = new ReadableStream<Uint8Array>({
+      pull() {
+        return new Promise(() => {});
+      },
+    });
+
+    const promise = collectMusicStream(stream, MAX_IMPORT_FILE_BYTES, {
+      signal: timeoutController.signal,
+      externalSignal: controller.signal,
+    });
+
+    queueMicrotask(() => timeoutController.abort());
+    await expect(promise).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs music generation timed out.",
+    });
+  });
+
+  it("reports generic provider failures for non-abort stream read errors", async () => {
+    const stream = new ReadableStream<Uint8Array>({
+      pull() {
+        throw new Error("stream corrupted");
+      },
+    });
+
+    await expect(collectMusicStream(stream)).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs music generation failed.",
+    });
   });
 });
 
@@ -253,16 +298,50 @@ describe("generateMusic", () => {
     });
   });
 
-  it("normalizes provider failures from compose", async () => {
-    const fetchMusic = vi.fn().mockResolvedValue(musicResponse([], 429));
+  it("retries compose only for 429 responses and surfaces Retry-After", async () => {
+    const fetchMusic = vi
+      .fn()
+      .mockResolvedValueOnce(
+        musicErrorResponse(429, { detail: { status: "rate_limited" } }),
+      )
+      .mockResolvedValueOnce(
+        new Response(null, {
+          status: 429,
+          headers: { "retry-after": "2" },
+        }),
+      )
+      .mockResolvedValue(musicResponse([Uint8Array.from([1])]));
 
+    const sleep = vi.fn().mockResolvedValue(undefined);
+    const data = await generateMusic(
+      {
+        prompt: "Driving techno",
+        musicLengthMs: 8000,
+        projectGeneration: 1,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+        sleep,
+        retryDelayDeps: { random: () => 0 },
+      },
+    );
+
+    expect(fetchMusic).toHaveBeenCalledTimes(3);
+    expect(sleep).toHaveBeenCalledTimes(2);
+    expect(data).toEqual(Uint8Array.from([1]));
+  });
+
+  it("does not retry paid compose on 503 or network failures", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(musicErrorResponse(503));
     await expect(
       generateMusic(
         {
           prompt: "Driving techno",
           musicLengthMs: 8000,
           projectGeneration: 1,
-        requestId: REQUEST_ID,
+          requestId: REQUEST_ID,
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
@@ -271,8 +350,383 @@ describe("generateMusic", () => {
       ),
     ).rejects.toMatchObject({
       name: "MusicGenerationError",
-      message: "ElevenLabs rate limit exceeded. Try again later.",
+      message: "ElevenLabs music generation failed.",
     });
+    expect(fetchMusic).toHaveBeenCalledOnce();
+
+    const networkFetch = vi
+      .fn()
+      .mockRejectedValue(new TypeError("fetch failed"));
+    await expect(
+      generateMusic(
+        {
+          prompt: "Driving techno",
+          musicLengthMs: 8000,
+          projectGeneration: 1,
+          requestId: REQUEST_ID,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: networkFetch,
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs music generation failed.",
+    });
+    expect(networkFetch).toHaveBeenCalledOnce();
+  });
+
+  it("exhausts compose retries for repeated 429 responses", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ detail: { status: "rate_limited" } }), {
+        status: 429,
+        headers: {
+          "Content-Type": "application/json",
+          "retry-after": "1",
+          "request-id": "req-429",
+        },
+      }),
+    );
+    const sleep = vi.fn().mockResolvedValue(undefined);
+
+    await expect(
+      generateMusic(
+        {
+          prompt: "Driving techno",
+          musicLengthMs: 8000,
+          projectGeneration: 1,
+          requestId: REQUEST_ID,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+          sleep,
+          retryDelayDeps: { random: () => 0 },
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message:
+        "ElevenLabs rate limit exceeded. Try again in 1 second. (Request ID: req-429)",
+      requestId: "req-429",
+    });
+    expect(fetchMusic).toHaveBeenCalledTimes(4);
+    expect(sleep).toHaveBeenCalledTimes(3);
+  });
+
+  it("uses duration-aware compose timeouts for long plans", () => {
+    const tenMinutePlanMs = 600_000;
+    expect(calculateComposeTimeoutMs(tenMinutePlanMs)).toBe(MAX_COMPOSE_TIMEOUT_MS);
+  });
+
+  it("returns composition plan suggestions for bad composition plans", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      musicErrorResponse(422, {
+        detail: {
+          prompt_suggestion: "Use original styles only.",
+          composition_plan_suggestion: {
+            chunks: [
+              {
+                text: "Safer intro",
+                duration_ms: 5000,
+                positive_styles: ["ambient"],
+                negative_styles: ["harsh"],
+              },
+            ],
+          },
+          request_id: "req-plan",
+        },
+      }),
+    );
+
+    await expect(
+      generateMusic(
+        {
+          prompt: "Beatles-style intro",
+          musicLengthMs: 8000,
+          projectGeneration: 1,
+          requestId: REQUEST_ID,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message:
+        "ElevenLabs rejected the composition plan. Use original styles only. (Request ID: req-plan)",
+      compositionPlanSuggestion: {
+        chunks: [
+          {
+            text: "Safer intro",
+            durationMs: 5000,
+            positiveStyles: ["ambient"],
+            negativeStyles: ["harsh"],
+          },
+        ],
+      },
+      requestId: "req-plan",
+    });
+  });
+
+  it("aborts compose retry backoff promptly on cancellation", async () => {
+    const controller = new AbortController();
+    const fetchMusic = vi.fn().mockResolvedValue(
+      musicErrorResponse(429, { detail: { status: "rate_limited" } }),
+    );
+    const sleep = vi.fn(async (_ms, signal) => {
+      controller.abort();
+      if (signal?.aborted) {
+        throw new MusicCancelledError();
+      }
+    });
+
+    await expect(
+      generateMusic(
+        {
+          prompt: "Driving techno",
+          musicLengthMs: 8000,
+          projectGeneration: 1,
+          requestId: REQUEST_ID,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+          signal: controller.signal,
+          sleep,
+          retryDelayDeps: { random: () => 0 },
+        },
+      ),
+    ).rejects.toBeInstanceOf(MusicCancelledError);
+  });
+
+  it("times out when Retry-After backoff exceeds the remaining deadline", async () => {
+    let nowMs = 0;
+    const fetchMusic = vi.fn().mockImplementation(async () => {
+      nowMs = 89_500;
+      return musicErrorResponse(
+        429,
+        { detail: { status: "rate_limited" } },
+        { "retry-after": "120" },
+      );
+    });
+    const sleep = vi.fn(async (ms) => {
+      nowMs += ms;
+    });
+
+    await expect(
+      generateMusic(
+        {
+          prompt: "Driving techno",
+          musicLengthMs: 8000,
+          projectGeneration: 1,
+          requestId: REQUEST_ID,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+          now: () => nowMs,
+          sleep,
+          retryDelayDeps: { random: () => 0 },
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs music generation timed out.",
+    });
+    expect(sleep).toHaveBeenCalledWith(500, undefined);
+  });
+
+  it("prefers cancellation over provider errors after response parsing", async () => {
+    const controller = new AbortController();
+    const fetchMusic = vi.fn().mockImplementation(async () => {
+      controller.abort();
+      return musicErrorResponse(422, {
+        detail: { prompt_suggestion: "Try again without artist names." },
+      });
+    });
+
+    await expect(
+      generateMusic(
+        {
+          prompt: "Beatles-style beat",
+          musicLengthMs: 8000,
+          projectGeneration: 1,
+          requestId: REQUEST_ID,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+          signal: controller.signal,
+        },
+      ),
+    ).rejects.toBeInstanceOf(MusicCancelledError);
+  });
+
+  it("times out when a non-retryable error body stalls until the deadline", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMusic = vi.fn().mockResolvedValue(
+        new Response(
+          new ReadableStream({
+            pull() {
+              return new Promise(() => {});
+            },
+          }),
+          {
+            status: 422,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+      );
+
+      const promise = generateMusic(
+        {
+          prompt: "Beatles-style beat",
+          musicLengthMs: 8000,
+          projectGeneration: 1,
+          requestId: REQUEST_ID,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+        },
+      );
+      const assertion = expect(promise).rejects.toMatchObject({
+        name: "MusicGenerationError",
+        message: "ElevenLabs music generation timed out.",
+      });
+
+      await vi.advanceTimersByTimeAsync(90_000);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancels stalled non-retryable error body parsing with MusicCancelledError", async () => {
+    const controller = new AbortController();
+    const fetchMusic = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 422,
+      headers: new Headers({ "Content-Type": "application/json" }),
+      json: () => new Promise(() => {}),
+      body: {
+        cancel: vi.fn().mockResolvedValue(undefined),
+      },
+    } as unknown as Response);
+
+    const promise = generateMusic(
+      {
+        prompt: "Beatles-style beat",
+        musicLengthMs: 8000,
+        projectGeneration: 1,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+        signal: controller.signal,
+      },
+    );
+    const assertion = expect(promise).rejects.toBeInstanceOf(MusicCancelledError);
+
+    queueMicrotask(() => controller.abort());
+    await assertion;
+  });
+
+  it("reports unusable composition plan suggestions without dumping raw data", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      musicErrorResponse(422, {
+        detail: {
+          prompt_suggestion: "Use original styles only.",
+          composition_plan_suggestion: {
+            chunks: [{ text: "Missing duration" }],
+          },
+        },
+      }),
+    );
+
+    await expect(
+      generateMusic(
+        {
+          prompt: "Beatles-style intro",
+          musicLengthMs: 8000,
+          projectGeneration: 1,
+          requestId: REQUEST_ID,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message:
+        "ElevenLabs rejected the composition plan. Use original styles only. The provider returned a corrected plan that could not be applied automatically.",
+      compositionPlanSuggestionUnusable: true,
+      compositionPlanSuggestion: undefined,
+    });
+  });
+
+  it("retries compose immediately when Retry-After is zero", async () => {
+    const fetchMusic = vi
+      .fn()
+      .mockResolvedValueOnce(
+        musicErrorResponse(429, {}, { "retry-after": "0" }),
+      )
+      .mockResolvedValue(musicResponse([Uint8Array.from([1])]));
+    const sleep = vi.fn();
+
+    const data = await generateMusic(
+      {
+        prompt: "Driving techno",
+        musicLengthMs: 8000,
+        projectGeneration: 1,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+        sleep,
+        retryDelayDeps: { random: () => 0 },
+      },
+    );
+
+    expect(fetchMusic).toHaveBeenCalledTimes(2);
+    expect(sleep).not.toHaveBeenCalled();
+    expect(data).toEqual(Uint8Array.from([1]));
+  });
+
+  it("times out when the deadline is exhausted even with Retry-After zero", async () => {
+    let nowMs = 0;
+    const fetchMusic = vi.fn().mockImplementation(async () => {
+      nowMs = 90_000;
+      return musicErrorResponse(429, {}, { "retry-after": "0" });
+    });
+
+    await expect(
+      generateMusic(
+        {
+          prompt: "Driving techno",
+          musicLengthMs: 8000,
+          projectGeneration: 1,
+          requestId: REQUEST_ID,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+          now: () => nowMs,
+          retryDelayDeps: { random: () => 0 },
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs music generation timed out.",
+    });
+    expect(fetchMusic).toHaveBeenCalledOnce();
   });
 
   it("sends composition_plan without music_length_ms for plan-based requests", async () => {
@@ -550,6 +1004,191 @@ describe("draftCompositionPlan", () => {
       ),
     ).rejects.toBeInstanceOf(MusicCancelledError);
     expect(fetchMusic).not.toHaveBeenCalled();
+  });
+
+  it("times out when plan response JSON stalls until the deadline", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMusic = vi.fn().mockResolvedValue(
+        new Response(
+          new ReadableStream({
+            pull() {
+              return new Promise(() => {});
+            },
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+      );
+
+      const promise = draftCompositionPlan(
+        {
+          prompt: "Ambient pads",
+          musicLengthMs: 5000,
+          projectGeneration: 0,
+          requestId: REQUEST_ID,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+        },
+      );
+      const assertion = expect(promise).rejects.toMatchObject({
+        name: "MusicGenerationError",
+        message: "ElevenLabs music generation timed out.",
+      });
+
+      await vi.advanceTimersByTimeAsync(60_250);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancels stalled plan response JSON reads with MusicCancelledError", async () => {
+    const controller = new AbortController();
+    const fetchMusic = vi.fn().mockResolvedValue({
+      ok: true,
+      headers: new Headers({ "Content-Type": "application/json" }),
+      json: () => new Promise(() => {}),
+      body: {
+        cancel: vi.fn().mockResolvedValue(undefined),
+      },
+    } as unknown as Response);
+
+    const promise = draftCompositionPlan(
+      {
+        prompt: "Ambient pads",
+        musicLengthMs: 5000,
+        projectGeneration: 0,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+        signal: controller.signal,
+      },
+    );
+    const assertion = expect(promise).rejects.toBeInstanceOf(MusicCancelledError);
+
+    queueMicrotask(() => controller.abort());
+    await assertion;
+  });
+
+  it("retries plan drafting immediately when Retry-After is zero", async () => {
+    const fetchMusic = vi
+      .fn()
+      .mockResolvedValueOnce(
+        musicErrorResponse(429, {}, { "retry-after": "0" }),
+      )
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            chunks: [
+              {
+                text: "Intro",
+                duration_ms: 5000,
+                positive_styles: ["ambient"],
+              },
+            ],
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+      );
+    const sleep = vi.fn();
+
+    const plan = await draftCompositionPlan(
+      {
+        prompt: "Ambient pads",
+        musicLengthMs: 5000,
+        projectGeneration: 0,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+        sleep,
+        retryDelayDeps: { random: () => 0 },
+      },
+    );
+
+    expect(fetchMusic).toHaveBeenCalledTimes(2);
+    expect(sleep).not.toHaveBeenCalled();
+    expect(plan.chunks).toHaveLength(1);
+  });
+
+  it("retries plan drafting on 503 and transient network failures", async () => {
+    const fetchMusic = vi
+      .fn()
+      .mockResolvedValueOnce(musicErrorResponse(503))
+      .mockRejectedValueOnce(new TypeError("fetch failed"))
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            chunks: [
+              {
+                text: "Intro",
+                duration_ms: 5000,
+                positive_styles: ["ambient"],
+              },
+            ],
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+      );
+    const sleep = vi.fn().mockResolvedValue(undefined);
+
+    const plan = await draftCompositionPlan(
+      {
+        prompt: "Ambient pads",
+        musicLengthMs: 5000,
+        projectGeneration: 0,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+        sleep,
+        retryDelayDeps: { random: () => 0 },
+      },
+    );
+
+    expect(fetchMusic).toHaveBeenCalledTimes(3);
+    expect(sleep).toHaveBeenCalledTimes(2);
+    expect(plan.chunks).toHaveLength(1);
+  });
+
+  it("does not retry non-retryable plan 4xx failures", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      musicErrorResponse(422, { detail: { status: "bad_prompt" } }),
+    );
+
+    await expect(
+      draftCompositionPlan(
+        {
+          prompt: "Ambient pads",
+          musicLengthMs: 5000,
+          projectGeneration: 0,
+          requestId: REQUEST_ID,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs rejected the music generation request.",
+    });
+    expect(fetchMusic).toHaveBeenCalledOnce();
   });
 });
 
