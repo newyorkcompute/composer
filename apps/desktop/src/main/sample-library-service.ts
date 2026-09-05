@@ -131,7 +131,10 @@ export class SampleLibraryService {
         })),
       );
       data.roots = rootsWithComparablePaths
-        .filter(({ path: existingPath }) => existingPath !== resolved)
+        .filter(
+          ({ path: existingPath }) =>
+            !isPathInsideRoot(resolved, existingPath),
+        )
         .map(({ root }) => root);
       await this.writeStore(data);
       this.invalidateCache();

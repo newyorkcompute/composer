@@ -149,6 +149,39 @@ describe("SampleLibraryService roots", () => {
     }
   });
 
+  it("removes hidden nested roots with their visible parent", async () => {
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), "composer-sample-roots-"),
+    );
+    const parent = path.join(directory, "Samples");
+    const child = path.join(parent, "Drums");
+    const storePath = path.join(directory, "sample-library.json");
+
+    try {
+      await mkdir(child, { recursive: true });
+      await writeFile(
+        storePath,
+        JSON.stringify({
+          roots: [
+            { path: parent, name: "Samples", addedAt: new Date(0).toISOString() },
+            { path: child, name: "Drums", addedAt: new Date(0).toISOString() },
+          ],
+        }),
+      );
+
+      const service = new SampleLibraryService(directory);
+      await expect(service.removeRoot(await realpath(parent))).resolves.toEqual(
+        [],
+      );
+      const persisted = JSON.parse(await readFile(storePath, "utf8")) as {
+        roots: unknown[];
+      };
+      expect(persisted.roots).toEqual([]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
   it("preserves concurrent root additions", async () => {
     const directory = await mkdtemp(
       path.join(os.tmpdir(), "composer-sample-roots-"),
