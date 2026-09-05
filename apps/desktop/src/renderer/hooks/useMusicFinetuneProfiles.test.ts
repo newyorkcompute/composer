@@ -52,17 +52,28 @@ describe("useMusicFinetuneProfiles", () => {
     vi.useRealTimers();
   });
 
-  it("polls pending profiles without overlapping refresh calls", async () => {
+  it("polls pending profiles without overlapping get calls", async () => {
+    const get = window.composer.music.finetunes.get as ReturnType<typeof vi.fn>;
+    get.mockImplementation(async (id: string) => ({
+      id,
+      name: "Pending",
+      primaryGenre: "ambient",
+      tags: [],
+      status: "pending",
+      visibility: "private",
+      createdBy: "self",
+    }));
     const list = window.composer.music.finetunes.list as ReturnType<typeof vi.fn>;
-    const { unmount } = renderHook(() => useMusicFinetuneProfiles(true));
+    const { unmount, result } = renderHook(() => useMusicFinetuneProfiles(true));
 
     await act(async () => {
       await Promise.resolve();
     });
     expect(list).toHaveBeenCalledTimes(1);
+    expect(get).not.toHaveBeenCalled();
 
     let inFlight = 0;
-    list.mockImplementation(async () => {
+    get.mockImplementation(async (id: string) => {
       inFlight += 1;
       expect(inFlight).toBeLessThanOrEqual(1);
       await new Promise((resolve) => {
@@ -70,18 +81,13 @@ describe("useMusicFinetuneProfiles", () => {
       });
       inFlight -= 1;
       return {
-        finetunes: [
-          {
-            id: "ft_pending",
-            name: "Pending",
-            primaryGenre: "ambient",
-            tags: [],
-            status: "pending",
-            visibility: "private",
-            createdBy: "self",
-          },
-        ],
-        hasMore: false,
+        id,
+        name: "Pending",
+        primaryGenre: "ambient",
+        tags: [],
+        status: "pending",
+        visibility: "private",
+        createdBy: "self",
       };
     });
 
@@ -89,17 +95,89 @@ describe("useMusicFinetuneProfiles", () => {
       await vi.advanceTimersByTimeAsync(FINETUNE_LIST_POLL_INTERVAL_MS + 20);
     });
 
-    expect(list.mock.calls.length).toBeGreaterThan(1);
+    expect(get.mock.calls.length).toBeGreaterThan(0);
+    expect(list.mock.calls.length).toBe(1);
     unmount();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(FINETUNE_LIST_POLL_INTERVAL_MS * 2);
     });
-    const callsAfterUnmount = list.mock.calls.length;
+    const callsAfterUnmount = get.mock.calls.length;
     await act(async () => {
       await vi.advanceTimersByTimeAsync(FINETUNE_LIST_POLL_INTERVAL_MS * 2);
     });
-    expect(list.mock.calls.length).toBe(callsAfterUnmount);
+    expect(get.mock.calls.length).toBe(callsAfterUnmount);
+    expect(result.current.profiles).toHaveLength(1);
+  });
+
+  it("preserves loaded pages while polling pending profiles", async () => {
+    const list = window.composer.music.finetunes.list as ReturnType<typeof vi.fn>;
+    const get = window.composer.music.finetunes.get as ReturnType<typeof vi.fn>;
+    list
+      .mockResolvedValueOnce({
+        finetunes: [
+          {
+            id: "ft_page_1",
+            name: "Page one pending",
+            primaryGenre: "ambient",
+            tags: [],
+            status: "pending",
+            visibility: "private",
+            createdBy: "self",
+          },
+        ],
+        hasMore: true,
+        nextCursor: "cursor-2",
+      })
+      .mockResolvedValueOnce({
+        finetunes: [
+          {
+            id: "ft_page_2",
+            name: "Page two in progress",
+            primaryGenre: "rock",
+            tags: [],
+            status: "in_progress",
+            visibility: "private",
+            createdBy: "self",
+          },
+        ],
+        hasMore: false,
+      });
+    get.mockImplementation(async (id: string) => ({
+      id,
+      name: id === "ft_page_1" ? "Page one pending" : "Page two in progress",
+      primaryGenre: id === "ft_page_1" ? "ambient" : "rock",
+      tags: [],
+      status: id === "ft_page_1" ? "completed" : "in_progress",
+      visibility: "private",
+      createdBy: "self",
+    }));
+
+    const { result } = renderHook(() => useMusicFinetuneProfiles(true));
+    await act(async () => {
+      await Promise.resolve();
+    });
+    await act(async () => {
+      await result.current.loadMore();
+    });
+
+    expect(result.current.profiles.map((profile) => profile.id)).toEqual([
+      "ft_page_1",
+      "ft_page_2",
+    ]);
+    expect(result.current.hasMore).toBe(false);
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FINETUNE_LIST_POLL_INTERVAL_MS);
+    });
+
+    expect(list.mock.calls.length).toBe(2);
+    expect(get).toHaveBeenCalledWith("ft_page_2");
+    expect(result.current.profiles.map((profile) => profile.id)).toEqual([
+      "ft_page_1",
+      "ft_page_2",
+    ]);
+    expect(result.current.hasMore).toBe(false);
   });
 
   it("syncs strength from persisted selection on load", async () => {
@@ -342,5 +420,65 @@ describe("useMusicFinetuneProfiles", () => {
 
     expect(result.current.selection?.finetuneId).toBe("ft_b");
     expect(result.current.strength).toBe(0.9);
+  });
+
+  it("clears saving state when selection persistence throws", async () => {
+    const setSelection = window.composer.music.finetunes.setSelection as ReturnType<
+      typeof vi.fn
+    >;
+    setSelection.mockRejectedValueOnce(new Error("Disk write failed"));
+
+    const { result } = renderHook(() => useMusicFinetuneProfiles(true));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      await result.current.selectProfile("ft_pending", 0.7);
+    });
+
+    expect(result.current.strengthSaveState).toBe("error");
+    expect(result.current.error).toBe("Disk write failed");
+  });
+
+  it("clears saving state when debounced strength persistence throws", async () => {
+    const setSelection = window.composer.music.finetunes.setSelection as ReturnType<
+      typeof vi.fn
+    >;
+    setSelection.mockRejectedValueOnce(new Error("IPC unavailable"));
+
+    const { result } = renderHook(() => useMusicFinetuneProfiles(true));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    act(() => {
+      result.current.persistStrength(0.55);
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FINETUNE_SELECTION_STRENGTH_DEBOUNCE_MS);
+    });
+
+    expect(result.current.strengthSaveState).toBe("error");
+    expect(result.current.error).toBe("IPC unavailable");
+  });
+
+  it("surfaces clear-selection failures without leaving stale selection", async () => {
+    const clearSelection = window.composer.music.finetunes.clearSelection as ReturnType<
+      typeof vi.fn
+    >;
+    clearSelection.mockRejectedValueOnce(new Error("Auth required"));
+
+    const { result } = renderHook(() => useMusicFinetuneProfiles(true));
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    await act(async () => {
+      await result.current.clearSelectedProfile();
+    });
+
+    expect(result.current.selection?.finetuneId).toBe("ft_pending");
+    expect(result.current.error).toBe("Auth required");
   });
 });

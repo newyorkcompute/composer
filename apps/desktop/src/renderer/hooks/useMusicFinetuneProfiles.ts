@@ -16,6 +16,7 @@ import {
   type MusicFinetuneListFilter,
   type MusicFinetuneListPage,
   type MusicFinetuneSelection,
+  type MusicFinetuneProviderFailureEnvelope,
 } from "../../shared/music-finetune-schema";
 
 type LoadState = "idle" | "loading" | "loading-more";
@@ -52,6 +53,45 @@ function profilesNeedPolling(profiles: readonly MusicFinetune[]): boolean {
   );
 }
 
+function collectPollingProfileIds(profiles: readonly MusicFinetune[]): string[] {
+  const ids: string[] = [];
+  for (const profile of profiles) {
+    if (profile.status === "pending" || profile.status === "in_progress") {
+      ids.push(profile.id);
+    }
+  }
+  return ids;
+}
+
+async function pollProfilesSequentially(
+  profileIds: readonly string[],
+  getProfile: (profileId: string) => Promise<MusicFinetune | MusicFinetuneProviderFailureEnvelope>,
+  onProfileUpdated: (profileId: string, profile: MusicFinetune) => void,
+  shouldContinue: () => boolean,
+): Promise<void> {
+  let chain: Promise<void> = Promise.resolve();
+  for (const profileId of profileIds) {
+    chain = chain.then(async () => {
+      if (!shouldContinue()) {
+        return;
+      }
+      try {
+        const response = await getProfile(profileId);
+        if (!shouldContinue()) {
+          return;
+        }
+        if (isMusicFinetuneProviderFailureEnvelope(response)) {
+          return;
+        }
+        onProfileUpdated(profileId, response);
+      } catch {
+        // Ignore transient poll failures; the next poll will retry.
+      }
+    });
+  }
+  await chain;
+}
+
 export function useMusicFinetuneProfiles(enabled: boolean) {
   const [profiles, setProfiles] = useState<MusicFinetune[]>([]);
   const [selection, setSelection] = useState<MusicFinetuneSelection | null>(
@@ -79,7 +119,10 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
   const strengthDebounceRef = useRef<number | null>(null);
   const selectionRef = useRef<MusicFinetuneSelection | null>(null);
   const selectionMutationVersionRef = useRef(0);
-  selectionRef.current = selection;
+
+  useEffect(() => {
+    selectionRef.current = selection;
+  }, [selection]);
 
   const clearStrengthDebounceTimer = useCallback(() => {
     if (strengthDebounceRef.current !== null) {
@@ -209,7 +252,24 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
         }
         pollInFlightRef.current = true;
         try {
-          await refresh(false);
+          await pollProfilesSequentially(
+            collectPollingProfileIds(profiles),
+            (profileId) => window.composer.music.finetunes.get(profileId),
+            (profileId, profile) => {
+              setProfiles((current) => {
+                const index = current.findIndex(
+                  (entry) => entry.id === profileId,
+                );
+                if (index < 0) {
+                  return current;
+                }
+                const next = [...current];
+                next[index] = profile;
+                return next;
+              });
+            },
+            () => mountedRef.current,
+          );
         } finally {
           pollInFlightRef.current = false;
           if (mountedRef.current) {
@@ -218,7 +278,7 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
         }
       })();
     }, FINETUNE_LIST_POLL_INTERVAL_MS);
-  }, [clearPollTimer, enabled, profiles, refresh]);
+  }, [clearPollTimer, enabled, profiles]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -260,23 +320,46 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
       clearStrengthDebounceTimer();
       setError(null);
       setStrengthSaveState("saving");
-      const response = await window.composer.music.finetunes.setSelection({
-        finetuneId,
-        strength: nextStrength,
-      });
-      if (!mountedRef.current) return false;
-      if (!isCurrentSelectionMutation(mutationVersion)) {
-        return false;
-      }
-      if (isMusicFinetuneProviderFailureEnvelope(response)) {
+      try {
+        const response = await window.composer.music.finetunes.setSelection({
+          finetuneId,
+          strength: nextStrength,
+        });
+        if (!mountedRef.current) return false;
+        if (!isCurrentSelectionMutation(mutationVersion)) {
+          return false;
+        }
+        if (isMusicFinetuneProviderFailureEnvelope(response)) {
+          setStrengthSaveState("error");
+          setError(response.message);
+          return false;
+        }
+        setSelection(response);
+        setStrength(response.strength);
+        setStrengthSaveState("idle");
+        return true;
+      } catch (selectError) {
+        if (!mountedRef.current) return false;
+        if (!isCurrentSelectionMutation(mutationVersion)) {
+          return false;
+        }
         setStrengthSaveState("error");
-        setError(response.message);
+        setError(
+          selectError instanceof Error
+            ? selectError.message
+            : "Could not save sound profile selection.",
+        );
         return false;
+      } finally {
+        if (
+          mountedRef.current &&
+          isCurrentSelectionMutation(mutationVersion)
+        ) {
+          setStrengthSaveState((state) =>
+            state === "saving" ? "error" : state,
+          );
+        }
       }
-      setSelection(response);
-      setStrength(response.strength);
-      setStrengthSaveState("idle");
-      return true;
     },
     [beginSelectionMutation, clearStrengthDebounceTimer, isCurrentSelectionMutation],
   );
@@ -296,25 +379,51 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
           }
           const mutationVersion = beginSelectionMutation();
           setStrengthSaveState("saving");
-          const response = await window.composer.music.finetunes.setSelection({
-            finetuneId: targetFinetuneId,
-            strength: nextStrength,
-          });
-          if (!mountedRef.current) return;
-          if (!isCurrentSelectionMutation(mutationVersion)) {
-            return;
-          }
-          if (selectionRef.current?.finetuneId !== targetFinetuneId) {
-            return;
-          }
-          if (isMusicFinetuneProviderFailureEnvelope(response)) {
+          try {
+            const response = await window.composer.music.finetunes.setSelection({
+              finetuneId: targetFinetuneId,
+              strength: nextStrength,
+            });
+            if (!mountedRef.current) return;
+            if (!isCurrentSelectionMutation(mutationVersion)) {
+              return;
+            }
+            if (selectionRef.current?.finetuneId !== targetFinetuneId) {
+              return;
+            }
+            if (isMusicFinetuneProviderFailureEnvelope(response)) {
+              setStrengthSaveState("error");
+              setError(response.message);
+              return;
+            }
+            setSelection(response);
+            setStrength(response.strength);
+            setStrengthSaveState("idle");
+          } catch (persistError) {
+            if (!mountedRef.current) return;
+            if (!isCurrentSelectionMutation(mutationVersion)) {
+              return;
+            }
+            if (selectionRef.current?.finetuneId !== targetFinetuneId) {
+              return;
+            }
             setStrengthSaveState("error");
-            setError(response.message);
-            return;
+            setError(
+              persistError instanceof Error
+                ? persistError.message
+                : "Could not save sound profile strength.",
+            );
+          } finally {
+            if (
+              mountedRef.current &&
+              isCurrentSelectionMutation(mutationVersion) &&
+              selectionRef.current?.finetuneId === targetFinetuneId
+            ) {
+              setStrengthSaveState((state) =>
+                state === "saving" ? "error" : state,
+              );
+            }
           }
-          setSelection(response);
-          setStrength(response.strength);
-          setStrengthSaveState("idle");
         })();
       }, FINETUNE_SELECTION_STRENGTH_DEBOUNCE_MS);
     },
@@ -330,14 +439,26 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
     const mutationVersion = beginSelectionMutation();
     clearStrengthDebounceTimer();
     setError(null);
-    await window.composer.music.finetunes.clearSelection();
-    if (!mountedRef.current) return;
-    if (!isCurrentSelectionMutation(mutationVersion)) {
-      return;
+    try {
+      await window.composer.music.finetunes.clearSelection();
+      if (!mountedRef.current) return;
+      if (!isCurrentSelectionMutation(mutationVersion)) {
+        return;
+      }
+      setSelection(null);
+      setStrength(1);
+      setStrengthSaveState("idle");
+    } catch (clearError) {
+      if (!mountedRef.current) return;
+      if (!isCurrentSelectionMutation(mutationVersion)) {
+        return;
+      }
+      setError(
+        clearError instanceof Error
+          ? clearError.message
+          : "Could not clear sound profile selection.",
+      );
     }
-    setSelection(null);
-    setStrength(1);
-    setStrengthSaveState("idle");
   }, [
     beginSelectionMutation,
     clearStrengthDebounceTimer,

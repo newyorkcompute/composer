@@ -48,6 +48,8 @@ export type MusicFinetuneCreateOutcome =
   | MusicFinetuneCreateConfirmationRequiredEnvelope
   | MusicFinetuneProviderFailureEnvelope;
 
+const FINETUNE_TIMEOUT_MESSAGE = "ElevenLabs sound profile request timed out.";
+
 function throwIfCancelled(signal?: AbortSignal): void {
   if (signal?.aborted) {
     throw new MusicCancelledError();
@@ -58,35 +60,80 @@ function createFetchAbortSignal(
   externalSignal: AbortSignal | undefined,
   timeoutMs: number,
 ): { signal: AbortSignal; dispose: () => void } {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  const onExternalAbort = () => controller.abort();
-  externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
+  const timeoutController = new AbortController();
+  const timeout = setTimeout(() => timeoutController.abort(), timeoutMs);
+  const signals: AbortSignal[] = [timeoutController.signal];
+  if (externalSignal) {
+    signals.push(externalSignal);
+  }
   return {
-    signal: controller.signal,
-    dispose: () => {
-      clearTimeout(timeout);
-      externalSignal?.removeEventListener("abort", onExternalAbort);
-    },
+    signal: AbortSignal.any(signals),
+    dispose: () => clearTimeout(timeout),
   };
+}
+
+function throwIfConsumingAborted(
+  abortSignal: AbortSignal,
+  externalSignal?: AbortSignal,
+): void {
+  if (externalSignal?.aborted) {
+    throw new MusicCancelledError();
+  }
+  if (abortSignal.aborted) {
+    throw new MusicGenerationError(FINETUNE_TIMEOUT_MESSAGE);
+  }
 }
 
 async function readResponseJsonWithAbort(
   response: Response,
-  signal: AbortSignal,
+  abortSignal: AbortSignal,
   externalSignal?: AbortSignal,
 ): Promise<unknown> {
-  throwIfCancelled(externalSignal);
-  const text = await response.text();
-  throwIfCancelled(externalSignal);
-  if (!text.trim()) {
-    return undefined;
-  }
-  try {
-    return JSON.parse(text);
-  } catch {
-    return undefined;
-  }
+  throwIfConsumingAborted(abortSignal, externalSignal);
+
+  return await new Promise<unknown>((resolve, reject) => {
+    let settled = false;
+    const settle = (handler: () => void) => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      cleanup();
+      handler();
+    };
+
+    const onAbort = () => {
+      void response.body?.cancel().catch(() => {});
+      if (externalSignal?.aborted) {
+        settle(() => reject(new MusicCancelledError()));
+        return;
+      }
+      settle(() => reject(new MusicGenerationError(FINETUNE_TIMEOUT_MESSAGE)));
+    };
+
+    const cleanup = () => {
+      abortSignal.removeEventListener("abort", onAbort);
+      externalSignal?.removeEventListener("abort", onAbort);
+    };
+
+    abortSignal.addEventListener("abort", onAbort);
+    externalSignal?.addEventListener("abort", onAbort);
+
+    void response.text().then(
+      (text) => {
+        if (!text.trim()) {
+          settle(() => resolve(undefined));
+          return;
+        }
+        try {
+          settle(() => resolve(JSON.parse(text)));
+        } catch {
+          settle(() => resolve(undefined));
+        }
+      },
+      (error) => settle(() => reject(error)),
+    );
+  });
 }
 
 function toFinetuneFailure(
@@ -94,6 +141,35 @@ function toFinetuneFailure(
   options?: { requestId?: string; httpStatus?: number },
 ): MusicFinetuneProviderFailureEnvelope {
   return createMusicFinetuneProviderFailureEnvelope(message, options);
+}
+
+function resolveFinetuneFetchError(
+  error: unknown,
+  externalSignal: AbortSignal | undefined,
+  apiKey: string,
+): MusicFinetuneProviderFailureEnvelope | MusicCancelledError {
+  if (externalSignal?.aborted) {
+    return new MusicCancelledError();
+  }
+  if (error instanceof MusicCancelledError) {
+    return error;
+  }
+  if (
+    error instanceof MusicGenerationError &&
+    error.message === FINETUNE_TIMEOUT_MESSAGE
+  ) {
+    return toFinetuneFailure(FINETUNE_TIMEOUT_MESSAGE, {
+      requestId: error.requestId,
+    });
+  }
+  if (error instanceof DOMException && error.name === "AbortError") {
+    return toFinetuneFailure(FINETUNE_TIMEOUT_MESSAGE);
+  }
+  const normalized = normalizeFinetuneError(error, apiKey);
+  if (normalized instanceof MusicCancelledError) {
+    return normalized;
+  }
+  return normalized;
 }
 
 function normalizeFinetuneError(
@@ -168,14 +244,11 @@ async function fetchFinetuneJson(
       }),
     };
   } catch (error) {
-    if (options.signal?.aborted || signal.aborted) {
-      return new MusicCancelledError();
+    const resolved = resolveFinetuneFetchError(error, options.signal, options.apiKey);
+    if (resolved instanceof MusicCancelledError) {
+      return resolved;
     }
-    const normalized = normalizeFinetuneError(error, options.apiKey);
-    if (normalized instanceof MusicCancelledError) {
-      return normalized;
-    }
-    return { ok: false, failure: normalized };
+    return { ok: false, failure: resolved };
   } finally {
     dispose();
   }
@@ -508,10 +581,15 @@ export class MusicFinetuneService {
       }
       return finetune;
     } catch (error) {
-      if (this.deps.signal?.aborted || signal.aborted) {
-        return new MusicCancelledError();
+      const resolved = resolveFinetuneFetchError(
+        error,
+        this.deps.signal,
+        apiKey,
+      );
+      if (resolved instanceof MusicCancelledError) {
+        return resolved;
       }
-      return normalizeFinetuneError(error, apiKey);
+      return resolved;
     } finally {
       dispose();
     }

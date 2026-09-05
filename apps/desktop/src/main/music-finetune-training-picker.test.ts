@@ -92,6 +92,68 @@ describe("pickFinetuneTrainingFiles", () => {
     });
   });
 
+  it("sanitizes realpath failures without leaking absolute paths", async () => {
+    const secretPath = "/Users/secret/training/take.mp3";
+    showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [secretPath] });
+
+    vi.resetModules();
+    vi.doMock("node:fs/promises", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("node:fs/promises")>();
+      return {
+        ...actual,
+        realpath: vi.fn(async () => {
+          throw Object.assign(new Error(`ENOENT: no such file or directory, realpath '${secretPath}'`), {
+            code: "ENOENT",
+          });
+        }),
+      };
+    });
+
+    const { pickFinetuneTrainingFiles } = await import("./music-finetune-training-picker");
+    const rejection = pickFinetuneTrainingFiles({} as never);
+    await expect(rejection).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: expect.not.stringContaining(secretPath),
+    });
+    await expect(rejection).rejects.toMatchObject({
+      message: '"take.mp3" could not be read for training.',
+    });
+
+    vi.doUnmock("node:fs/promises");
+    vi.resetModules();
+  });
+
+  it("sanitizes open failures without leaking absolute paths", async () => {
+    const secretPath = "/Users/secret/training/take.mp3";
+    showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [secretPath] });
+
+    vi.resetModules();
+    vi.doMock("node:fs/promises", async (importOriginal) => {
+      const actual = await importOriginal<typeof import("node:fs/promises")>();
+      return {
+        ...actual,
+        open: vi.fn(async () => {
+          throw Object.assign(new Error(`EACCES: permission denied, open '${secretPath}'`), {
+            code: "EACCES",
+          });
+        }),
+      };
+    });
+
+    const { pickFinetuneTrainingFiles } = await import("./music-finetune-training-picker");
+    const rejection = pickFinetuneTrainingFiles({} as never);
+    await expect(rejection).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: '"take.mp3" could not be read for training.',
+    });
+    await expect(rejection).rejects.toMatchObject({
+      message: expect.not.stringContaining(secretPath),
+    });
+
+    vi.doUnmock("node:fs/promises");
+    vi.resetModules();
+  });
+
   it("rejects cumulative upload size before reading additional files", async () => {
     vi.resetModules();
     vi.doMock("@composer/desktop/shared/music-finetune-constants", async (importOriginal) => {

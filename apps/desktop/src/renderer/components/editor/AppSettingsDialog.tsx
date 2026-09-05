@@ -55,10 +55,11 @@ export function AppSettingsDialog({
           </header>
 
           <div className="p-5">
-            <ElevenLabsSettingsSection
-              open={open}
-              onConfiguredChange={handleConfiguredChange}
-            />
+            {open && (
+              <ElevenLabsSettingsSection
+                onConfiguredChange={handleConfiguredChange}
+              />
+            )}
             <SoundProfilesSection enabled={elevenLabsConfigured} />
           </div>
         </DialogPrimitive.Content>

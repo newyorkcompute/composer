@@ -53,6 +53,32 @@ function isSymlinkOpenError(error: unknown): boolean {
   return code === "ELOOP" || code === "EMLINK";
 }
 
+function rethrowKnownTrainingError(error: unknown): never {
+  if (
+    error instanceof MusicCancelledError ||
+    error instanceof MusicGenerationError ||
+    error instanceof FinetuneTrainingValidationError
+  ) {
+    throw error;
+  }
+  throw error;
+}
+
+function toSafeTrainingFileError(fileName: string, fallback: string): never {
+  throw new MusicGenerationError(`"${fileName}" ${fallback}`);
+}
+
+function wrapFilesystemError(error: unknown, fileName: string): never {
+  if (
+    error instanceof MusicCancelledError ||
+    error instanceof MusicGenerationError ||
+    error instanceof FinetuneTrainingValidationError
+  ) {
+    rethrowKnownTrainingError(error);
+  }
+  toSafeTrainingFileError(fileName, "could not be read for training.");
+}
+
 export async function pickFinetuneTrainingFiles(
   parent: BrowserWindow,
   options: PickFinetuneTrainingFilesOptions = {},
@@ -84,18 +110,25 @@ export async function pickFinetuneTrainingFiles(
 
   for (const selectedPath of result.filePaths) {
     throwIfCancelled(options.signal);
+    const fileName = path.basename(selectedPath);
 
-    const canonicalPath = await realpath(selectedPath);
+    let canonicalPath: string;
+    try {
+      canonicalPath = await realpath(selectedPath);
+    } catch (error) {
+      wrapFilesystemError(error, fileName);
+    }
+
     if (seenCanonicalPaths.has(canonicalPath)) {
       continue;
     }
 
-    const file = await readSecureTrainingFile(selectedPath, {
+    const file = await readSecureTrainingFile(selectedPath, fileName, {
       signal: options.signal,
       validateSizeBeforeRead: (fileSize) => {
         if (fileSize > MAX_FINETUNE_TRAINING_FILE_BYTES) {
           throw new MusicGenerationError(
-            `"${path.basename(selectedPath)}" exceeds the ${formatMegabytes(MAX_FINETUNE_TRAINING_FILE_BYTES)} MB per-file training limit.`,
+            `"${fileName}" exceeds the ${formatMegabytes(MAX_FINETUNE_TRAINING_FILE_BYTES)} MB per-file training limit.`,
           );
         }
         if (cumulativeBytes + fileSize > MAX_FINETUNE_COMPOSER_TOTAL_TRAINING_BYTES) {
@@ -127,9 +160,9 @@ type ReadSecureTrainingFileOptions = {
 
 async function readSecureTrainingFile(
   selectedPath: string,
+  fileName: string,
   options: ReadSecureTrainingFileOptions,
 ): Promise<FinetuneTrainingFile> {
-  const fileName = path.basename(selectedPath);
   let handle;
   try {
     handle = await open(
@@ -142,11 +175,16 @@ async function readSecureTrainingFile(
         `"${fileName}" must be a regular file, not a symbolic link.`,
       );
     }
-    throw error;
+    wrapFilesystemError(error, fileName);
   }
 
   try {
-    const stats = await handle.stat();
+    let stats;
+    try {
+      stats = await handle.stat();
+    } catch (error) {
+      wrapFilesystemError(error, fileName);
+    }
     if (!stats.isFile()) {
       throw new MusicGenerationError(
         "Training audio must be regular files.",
@@ -177,7 +215,13 @@ async function readSecureTrainingFile(
     if (error instanceof FinetuneTrainingValidationError) {
       throw new MusicGenerationError(error.message);
     }
-    throw error;
+    if (
+      error instanceof MusicCancelledError ||
+      error instanceof MusicGenerationError
+    ) {
+      throw error;
+    }
+    wrapFilesystemError(error, fileName);
   } finally {
     await handle.close().catch(() => undefined);
   }
@@ -194,12 +238,17 @@ async function readExactFileBytes(
 
   while (offset < expectedSize) {
     throwIfCancelled(signal);
-    const { bytesRead } = await handle.read(
-      bytes,
-      offset,
-      expectedSize - offset,
-      offset,
-    );
+    let bytesRead: number | null;
+    try {
+      ({ bytesRead } = await handle.read(
+        bytes,
+        offset,
+        expectedSize - offset,
+        offset,
+      ));
+    } catch (error) {
+      wrapFilesystemError(error, fileName);
+    }
     if (bytesRead === null || bytesRead === 0) {
       break;
     }
@@ -212,7 +261,12 @@ async function readExactFileBytes(
     );
   }
 
-  const statsAfter = await handle.stat();
+  let statsAfter;
+  try {
+    statsAfter = await handle.stat();
+  } catch (error) {
+    wrapFilesystemError(error, fileName);
+  }
   if (!statsAfter.isFile() || statsAfter.size !== expectedSize) {
     throw new MusicGenerationError(
       "Training audio changed while reading.",

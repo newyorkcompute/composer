@@ -176,4 +176,97 @@ describe("MusicFinetuneService", () => {
     const outcome = await service.getFinetune("ft_123");
     expect(outcome).toBeInstanceOf(MusicCancelledError);
   });
+
+  it("returns a timeout failure when fetch stalls until the deadline", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn(
+        (_input: RequestInfo | URL, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => {
+              reject(new DOMException("Aborted", "AbortError"));
+            });
+          }),
+      );
+      const settings = {
+        resolveApiKey: vi.fn(async () => "test-key"),
+      };
+      const service = new MusicFinetuneService(settings as never, {
+        fetch: fetchMock as typeof fetch,
+      });
+
+      const promise = service.getFinetune("ft_123");
+      const assertion = expect(promise).resolves.toMatchObject({
+        kind: "music-finetune-provider-failure",
+        message: "ElevenLabs sound profile request timed out.",
+      });
+      await vi.advanceTimersByTimeAsync(60_000);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("returns a timeout failure when response body parsing stalls until the deadline", async () => {
+    vi.useFakeTimers();
+    try {
+      const fetchMock = vi.fn(async () =>
+        new Response(
+          new ReadableStream({
+            pull() {
+              return new Promise(() => {});
+            },
+          }),
+          {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+      );
+      const settings = {
+        resolveApiKey: vi.fn(async () => "test-key"),
+      };
+      const service = new MusicFinetuneService(settings as never, {
+        fetch: fetchMock as typeof fetch,
+      });
+
+      const promise = service.getFinetune("ft_123");
+      const assertion = expect(promise).resolves.toMatchObject({
+        kind: "music-finetune-provider-failure",
+        message: "ElevenLabs sound profile request timed out.",
+      });
+      await vi.advanceTimersByTimeAsync(60_000);
+      await assertion;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("prefers external cancellation over timeout while response body parsing stalls", async () => {
+    const controller = new AbortController();
+    const fetchMock = vi.fn(async () =>
+      new Response(
+        new ReadableStream({
+          pull() {
+            return new Promise(() => {});
+          },
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
+    );
+    const settings = {
+      resolveApiKey: vi.fn(async () => "test-key"),
+    };
+    const service = new MusicFinetuneService(settings as never, {
+      fetch: fetchMock as typeof fetch,
+      signal: controller.signal,
+    });
+
+    const promise = service.getFinetune("ft_123");
+    controller.abort();
+    await expect(promise).resolves.toBeInstanceOf(MusicCancelledError);
+  });
 });
