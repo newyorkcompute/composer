@@ -111,12 +111,14 @@ describe("generateMusic", () => {
         "xi-api-key": "test-key",
       },
     });
-    expect(JSON.parse(String(options.body))).toEqual({
+    const requestBody = JSON.parse(String(options.body)) as Record<string, unknown>;
+    expect(requestBody).toEqual({
       prompt: "Warm lo-fi beat",
       music_length_ms: 10000,
       model_id: "music_v2",
       force_instrumental: true,
     });
+    expect(requestBody).not.toHaveProperty("composition_plan");
     expect(data).toEqual(Uint8Array.from([9, 8, 7]));
   });
 
@@ -139,9 +141,11 @@ describe("generateMusic", () => {
     );
 
     const [, options] = fetchMusic.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(options.body))).toMatchObject({
+    const requestBody = JSON.parse(String(options.body)) as Record<string, unknown>;
+    expect(requestBody).toMatchObject({
       force_instrumental: false,
     });
+    expect(requestBody).not.toHaveProperty("composition_plan");
   });
 
   it("returns a prompt suggestion for 422 responses", async () => {
@@ -278,7 +282,8 @@ describe("generateMusic", () => {
 
     expect(fetchMusic).toHaveBeenCalledOnce();
     const [, options] = fetchMusic.mock.calls[0] as [string, RequestInit];
-    expect(JSON.parse(String(options.body))).toEqual({
+    const requestBody = JSON.parse(String(options.body)) as Record<string, unknown>;
+    expect(requestBody).toEqual({
       composition_plan: {
         chunks: [
           {
@@ -297,8 +302,10 @@ describe("generateMusic", () => {
         ],
       },
       model_id: "music_v2",
-      force_instrumental: false,
     });
+    expect(requestBody).not.toHaveProperty("force_instrumental");
+    expect(requestBody).not.toHaveProperty("prompt");
+    expect(requestBody).not.toHaveProperty("music_length_ms");
     expect(data).toEqual(Uint8Array.from([4, 5, 6]));
   });
 });

@@ -358,7 +358,6 @@ export async function generateMusic(
   deps: MusicServiceDeps = {},
 ): Promise<Uint8Array> {
   const parsed = musicGenerationRequestSchema.parse(request);
-  const forceInstrumental = parsed.forceInstrumental ?? true;
   const apiKey = getApiKey(deps.env);
   if (!apiKey) {
     throw new MusicNotConfiguredError();
@@ -376,13 +375,12 @@ export async function generateMusic(
       ? {
           composition_plan: toElevenLabsCompositionPlan(parsed.compositionPlan),
           model_id: MUSIC_MODEL_ID,
-          force_instrumental: forceInstrumental,
         }
       : {
           prompt: parsed.prompt,
           music_length_ms: parsed.musicLengthMs,
           model_id: MUSIC_MODEL_ID,
-          force_instrumental: forceInstrumental,
+          force_instrumental: parsed.forceInstrumental ?? true,
         };
 
   try {
