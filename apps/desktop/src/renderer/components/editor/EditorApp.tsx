@@ -9,7 +9,7 @@ import {
 import { TransportBar } from "./TransportBar";
 import { PianoRoll } from "./PianoRoll";
 import { AudioEditor } from "./AudioEditor";
-import { ChatPanel } from "./ChatPanel";
+import { RightRail, type RightRailTab } from "./RightRail";
 import { AppSettingsDialog } from "./AppSettingsDialog";
 import { AddTrackMenu } from "./AddTrackMenu";
 import { ArrangementEditControls } from "./ArrangementEditControls";
@@ -50,6 +50,7 @@ function EditorAppInner() {
   const { snapMode } = useArrangementSession();
   const clipCommands = useArrangementClipCommands();
   const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
+  const [rightRailTab, setRightRailTab] = useState<RightRailTab>("composer");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [audioGenerationTarget, setAudioGenerationTarget] =
     useState<AudioGenerationTarget | null>(null);
@@ -164,6 +165,7 @@ function EditorAppInner() {
   const handleOpenAudioGeneration = useCallback(
     (target: AudioGenerationTarget) => {
       setAudioGenerationTarget(target);
+      setRightRailTab("composer");
       openComposer();
     },
     [openComposer],
@@ -194,7 +196,7 @@ function EditorAppInner() {
     >
       {isFileDragOver && (
         <div className="editor-file-drop-overlay" aria-hidden>
-          <div className="editor-file-drop-message">Drop MIDI or audio to import</div>
+          <div className="editor-file-drop-message">Drop MIDI, audio, or a library sample to import</div>
         </div>
       )}
       <TransportBar
@@ -266,9 +268,11 @@ function EditorAppInner() {
           ))}
       </div>
 
-      <ChatPanel
+      <RightRail
           open={composerOpen}
           onClose={closeComposer}
+          tab={rightRailTab}
+          onTabChange={setRightRailTab}
           audioTarget={audioGenerationTarget}
           onAudioTargetClear={() => setAudioGenerationTarget(null)}
           desktopWidth={composerWidth}

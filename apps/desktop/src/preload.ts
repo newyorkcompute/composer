@@ -71,6 +71,18 @@ const api: ComposerDesktopApi = {
     exportWavStems: (stems) =>
       ipcRenderer.invoke(IPC_CHANNELS.exportWavStems, stems),
   },
+  library: {
+    listRoots: () => ipcRenderer.invoke(IPC_CHANNELS.libraryListRoots),
+    addRoot: () => ipcRenderer.invoke(IPC_CHANNELS.libraryAddRoot),
+    removeRoot: (rootPath) =>
+      ipcRenderer.invoke(IPC_CHANNELS.libraryRemoveRoot, rootPath),
+    listEntries: (forceRefresh) =>
+      ipcRenderer.invoke(IPC_CHANNELS.libraryListEntries, forceRefresh),
+    readFile: (entryId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.libraryReadFile, entryId),
+    importEntry: (entryId, context) =>
+      ipcRenderer.invoke(IPC_CHANNELS.libraryImportEntry, entryId, context),
+  },
   chat: {
     load: () => ipcRenderer.invoke(IPC_CHANNELS.chatLoad),
     save: (chat) => ipcRenderer.invoke(IPC_CHANNELS.chatSave, chat),

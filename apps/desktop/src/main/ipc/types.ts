@@ -4,6 +4,7 @@ import type { AgentService } from "../agent-service";
 import type { ChatStore } from "../chat-store";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { ProjectService } from "../project-service";
+import type { SampleLibraryService } from "../sample-library-service";
 
 export interface MainAppState {
   projectDirty: boolean;
@@ -16,6 +17,7 @@ export interface RegisterIpcHandlersDeps {
   getMainWindow: () => BrowserWindow | null;
   appState: MainAppState;
   projectService: ProjectService;
+  sampleLibrary: SampleLibraryService;
   settings: ElevenLabsSettingsService;
   agentService: AgentService;
   chatStore: ChatStore;

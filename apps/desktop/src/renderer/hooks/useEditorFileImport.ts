@@ -20,7 +20,14 @@ import {
   isImportStale,
 } from "@/lib/editor/import-guard";
 import type { ImportContext } from "../../shared/ipc";
+import { LIBRARY_SAMPLE_MIME } from "../../shared/sample-library";
 import { useProjectStore } from "./useProjectStore";
+
+function isImportDrag(types: readonly string[]): boolean {
+  return (
+    types.includes("Files") || types.includes(LIBRARY_SAMPLE_MIME)
+  );
+}
 
 export function useEditorFileImport(params: {
   clipScrollRef: RefObject<HTMLDivElement | null>;
@@ -176,15 +183,49 @@ export function useEditorFileImport(params: {
     [getImportDeps, store.committed],
   );
 
+  const handleLibrarySampleDrop = useCallback(
+    async (entryId: string, dropOptions: DropImportOptions) => {
+      setImportError(null);
+      if (typeof window.composer.library?.importEntry !== "function") {
+        setImportError("Sample library import is unavailable. Restart Composer.");
+        return;
+      }
+      const batch = beginImportBatch(importGuardRef.current!);
+      importGuardRef.current = batch.guard;
+      try {
+        const imported = await window.composer.library.importEntry(
+          entryId,
+          importContext(),
+        );
+        if (isImportStale(importGuardRef.current!, batch.token)) {
+          await cleanupStagedAsset(imported.assetPath, batch.token);
+          return;
+        }
+        await applyImportedAudio(
+          store.committed,
+          imported,
+          dropOptions,
+          batch.token,
+          getImportDeps(),
+        );
+      } catch (error) {
+        setImportError(
+          error instanceof Error ? error.message : "Sample import failed.",
+        );
+      }
+    },
+    [getImportDeps, importContext, store.committed],
+  );
+
   const handleFileDragEnter = useCallback((event: React.DragEvent<HTMLDivElement>) => {
-    if (!event.dataTransfer.types.includes("Files")) return;
+    if (!isImportDrag(event.dataTransfer.types)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "copy";
     setIsFileDragOver(true);
   }, []);
 
   const handleFileDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
-    if (!event.dataTransfer.types.includes("Files")) return;
+    if (!isImportDrag(event.dataTransfer.types)) return;
     event.preventDefault();
     event.dataTransfer.dropEffect = "copy";
     setIsFileDragOver(true);
@@ -200,12 +241,17 @@ export function useEditorFileImport(params: {
     (event: React.DragEvent<HTMLDivElement>) => {
       event.preventDefault();
       setIsFileDragOver(false);
+      const dropOptions = resolveDropImportOptions(event.clientX, event.clientY);
+      const libraryEntryId = event.dataTransfer.getData(LIBRARY_SAMPLE_MIME);
+      if (libraryEntryId) {
+        void handleLibrarySampleDrop(libraryEntryId, dropOptions);
+        return;
+      }
       if (event.dataTransfer.files.length > 0) {
-        const dropOptions = resolveDropImportOptions(event.clientX, event.clientY);
         void handleDroppedFiles(event.dataTransfer.files, dropOptions);
       }
     },
-    [handleDroppedFiles, resolveDropImportOptions],
+    [handleDroppedFiles, handleLibrarySampleDrop, resolveDropImportOptions],
   );
 
   return {

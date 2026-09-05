@@ -17,6 +17,7 @@ import { ChatStore } from "./main/chat-store";
 import { ElevenLabsCredentialStore } from "./main/elevenlabs-credential-store";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { registerIpcHandlers, type MainAppState } from "./main/ipc";
+import { SampleLibraryService } from "./main/sample-library-service";
 import { ProjectService } from "./main/project-service";
 import {
   IPC_CHANNELS,
@@ -348,6 +349,7 @@ app.whenReady().then(async () => {
   loadDevelopmentEnvironment();
   setDevelopmentDockIcon();
   projectService = new ProjectService(app.getPath("userData"));
+  const sampleLibrary = new SampleLibraryService(app.getPath("userData"));
   const credentialStore = new ElevenLabsCredentialStore(
     app.getPath("userData"),
     safeStorage,
@@ -363,6 +365,7 @@ app.whenReady().then(async () => {
     getMainWindow: () => mainWindow,
     appState,
     projectService,
+    sampleLibrary,
     settings: settingsService,
     agentService,
     chatStore,
