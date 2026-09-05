@@ -15,6 +15,11 @@ import {
   DEFAULT_MUSIC_BAR_COUNT,
 } from "@/lib/music/elevenlabs-generation";
 import {
+  invokeMusicGenerate,
+  invokeMusicPlan,
+  isMusicCancelledError,
+} from "@/lib/music/music-ipc";
+import {
   createClipId,
   createEmptyAudioTrack,
   createEmptyMidiTrack,
@@ -75,6 +80,11 @@ type ToolResult = Record<string, unknown>;
 
 const PREVIEW_NOTE =
   "Created a non-destructive preview. The user must click Apply to keep it or Reject to discard it.";
+
+const MUSIC_CANCELLED_RESULT: ToolResult = {
+  status: "cancelled",
+  reason: "Music generation was stopped.",
+};
 
 function resolveBarRange(
   store: ProjectStore,
@@ -346,19 +356,24 @@ async function runGenerateAudio(
   );
   const generationAtStart = deps.getProjectGeneration();
 
-  const imported = await window.composer.music.generate({
-    prompt: enrichedPrompt,
-    musicLengthMs: timing.musicLengthMs,
-    forceInstrumental: !input.vocals,
-    projectGeneration: generationAtStart,
-  });
+  let imported;
+  try {
+    imported = await invokeMusicGenerate({
+      prompt: enrichedPrompt,
+      musicLengthMs: timing.musicLengthMs,
+      forceInstrumental: !input.vocals,
+      projectGeneration: generationAtStart,
+    });
+  } catch (error) {
+    if (isMusicCancelledError(error)) {
+      return MUSIC_CANCELLED_RESULT;
+    }
+    throw error;
+  }
 
   if (deps.getProjectGeneration() !== generationAtStart) {
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
-    return {
-      status: "cancelled",
-      reason: "The project changed while audio was generating.",
-    };
+    return MUSIC_CANCELLED_RESULT;
   }
 
   try {
@@ -422,11 +437,19 @@ async function runDraftCompositionPlan(
     Math.max(3_000, Math.round((beats * 60_000) / project.tempo)),
   );
 
-  const plan = await window.composer.music.plan({
-    prompt: input.prompt,
-    musicLengthMs,
-    projectGeneration: deps.getProjectGeneration(),
-  });
+  let plan;
+  try {
+    plan = await invokeMusicPlan({
+      prompt: input.prompt,
+      musicLengthMs,
+      projectGeneration: deps.getProjectGeneration(),
+    });
+  } catch (error) {
+    if (isMusicCancelledError(error)) {
+      return MUSIC_CANCELLED_RESULT;
+    }
+    throw error;
+  }
 
   return {
     plan,
@@ -458,23 +481,28 @@ async function runGenerateAudioFromPlan(
   const barRange: BarRange = { startBar, endBar: startBar + totalBars };
   const generationAtStart = deps.getProjectGeneration();
 
-  const imported = await window.composer.music.generate({
-    compositionPlan: {
-      chunks: chunks.map((chunk) => ({
-        ...chunk,
-        negativeStyles: chunk.negativeStyles ?? [],
-      })),
-    },
-    forceInstrumental: !input.vocals,
-    projectGeneration: generationAtStart,
-  });
+  let imported;
+  try {
+    imported = await invokeMusicGenerate({
+      compositionPlan: {
+        chunks: chunks.map((chunk) => ({
+          ...chunk,
+          negativeStyles: chunk.negativeStyles ?? [],
+        })),
+      },
+      forceInstrumental: !input.vocals,
+      projectGeneration: generationAtStart,
+    });
+  } catch (error) {
+    if (isMusicCancelledError(error)) {
+      return MUSIC_CANCELLED_RESULT;
+    }
+    throw error;
+  }
 
   if (deps.getProjectGeneration() !== generationAtStart) {
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
-    return {
-      status: "cancelled",
-      reason: "The project changed while audio was generating.",
-    };
+    return MUSIC_CANCELLED_RESULT;
   }
 
   const planSummary = chunks

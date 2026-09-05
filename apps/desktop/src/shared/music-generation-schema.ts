@@ -34,10 +34,15 @@ export const compositionPlanSchema = z
 
 export type CompositionPlan = z.infer<typeof compositionPlanSchema>;
 
+const musicRequestIdSchema = z.string().uuid();
+
+export { musicRequestIdSchema };
+
 export const musicPlanRequestSchema = z.object({
   prompt: z.string().trim().min(1).max(2000),
   musicLengthMs: z.number().int().min(3000).max(600000),
   projectGeneration: z.number().int().min(0),
+  requestId: musicRequestIdSchema,
 });
 
 export type MusicPlanRequest = z.infer<typeof musicPlanRequestSchema>;
@@ -47,12 +52,14 @@ const promptBasedMusicGenerationRequestSchema = z.object({
   musicLengthMs: z.number().int().min(3000).max(30000),
   forceInstrumental: z.boolean().optional(),
   projectGeneration: z.number().int().min(0),
+  requestId: musicRequestIdSchema,
 });
 
 const planBasedMusicGenerationRequestSchema = z.object({
   compositionPlan: compositionPlanSchema,
   forceInstrumental: z.boolean().optional(),
   projectGeneration: z.number().int().min(0),
+  requestId: musicRequestIdSchema,
 });
 
 export const musicGenerationRequestSchema = z.union([
@@ -61,6 +68,14 @@ export const musicGenerationRequestSchema = z.union([
 ]);
 
 export type MusicGenerationRequest = z.infer<typeof musicGenerationRequestSchema>;
+
+export type MusicGenerationRequestInput = MusicGenerationRequest extends infer Request
+  ? Request extends { requestId: string }
+    ? Omit<Request, "requestId">
+    : never
+  : never;
+
+export type MusicPlanRequestInput = Omit<MusicPlanRequest, "requestId">;
 
 export function parseMusicGenerationRequest(body: unknown) {
   return musicGenerationRequestSchema.safeParse(body);

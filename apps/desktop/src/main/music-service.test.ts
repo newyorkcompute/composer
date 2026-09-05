@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
+import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import {
   collectMusicStream,
   draftCompositionPlan,
@@ -8,6 +9,8 @@ import {
   MusicNotConfiguredError,
   normalizeMusicProviderError,
 } from "./music-service";
+
+const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 
 function streamFromChunks(chunks: Uint8Array[]): ReadableStream<Uint8Array> {
   let index = 0;
@@ -62,6 +65,24 @@ describe("collectMusicStream", () => {
       /per-file import limit/i,
     );
   });
+
+  it("throws MusicCancelledError when aborted after stream completion before merge", async () => {
+    const controller = new AbortController();
+    const stream = new ReadableStream<Uint8Array>({
+      start(streamController) {
+        streamController.enqueue(Uint8Array.from([1, 2, 3]));
+        streamController.close();
+      },
+    });
+
+    const promise = collectMusicStream(
+      stream,
+      MAX_IMPORT_FILE_BYTES,
+      controller.signal,
+    );
+    queueMicrotask(() => controller.abort());
+    await expect(promise).rejects.toBeInstanceOf(MusicCancelledError);
+  });
 });
 
 describe("generateMusic", () => {
@@ -76,6 +97,7 @@ describe("generateMusic", () => {
           prompt: "Ambient pads",
           musicLengthMs: 5000,
           projectGeneration: 0,
+        requestId: REQUEST_ID,
         },
         { env: { ELEVENLABS_API_KEY: "   " } },
       ),
@@ -92,6 +114,7 @@ describe("generateMusic", () => {
         prompt: "  Warm lo-fi beat  ",
         musicLengthMs: 10000,
         projectGeneration: 3,
+      requestId: REQUEST_ID,
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
@@ -132,6 +155,7 @@ describe("generateMusic", () => {
         prompt: "Vocal hook",
         musicLengthMs: 5000,
         projectGeneration: 0,
+        requestId: REQUEST_ID,
         forceInstrumental: false,
       },
       {
@@ -164,6 +188,7 @@ describe("generateMusic", () => {
           prompt: "A song like The Beatles",
           musicLengthMs: 8000,
           projectGeneration: 1,
+        requestId: REQUEST_ID,
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
@@ -190,6 +215,7 @@ describe("generateMusic", () => {
           prompt: "Copy a famous funk band",
           musicLengthMs: 8000,
           projectGeneration: 1,
+        requestId: REQUEST_ID,
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
@@ -214,6 +240,7 @@ describe("generateMusic", () => {
           prompt: "Invalid prompt",
           musicLengthMs: 8000,
           projectGeneration: 1,
+        requestId: REQUEST_ID,
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
@@ -235,6 +262,7 @@ describe("generateMusic", () => {
           prompt: "Driving techno",
           musicLengthMs: 8000,
           projectGeneration: 1,
+        requestId: REQUEST_ID,
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
@@ -272,6 +300,7 @@ describe("generateMusic", () => {
           ],
         },
         projectGeneration: 2,
+        requestId: REQUEST_ID,
         forceInstrumental: false,
       },
       {
@@ -307,6 +336,77 @@ describe("generateMusic", () => {
     expect(requestBody).not.toHaveProperty("prompt");
     expect(requestBody).not.toHaveProperty("music_length_ms");
     expect(data).toEqual(Uint8Array.from([4, 5, 6]));
+  });
+
+  it("throws MusicCancelledError when the external signal aborts before fetch resolves", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const fetchMusic = vi.fn();
+
+    await expect(
+      generateMusic(
+        {
+          prompt: "Warm pads",
+          musicLengthMs: 5000,
+          projectGeneration: 0,
+          requestId: REQUEST_ID,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+          signal: controller.signal,
+        },
+      ),
+    ).rejects.toBeInstanceOf(MusicCancelledError);
+    expect(fetchMusic).not.toHaveBeenCalled();
+  });
+
+  it("throws MusicCancelledError when the external signal aborts during body read", async () => {
+    const controller = new AbortController();
+    const fetchMusic = vi.fn().mockResolvedValue(
+      musicResponse([Uint8Array.from([1, 2, 3])]),
+    );
+
+    const promise = generateMusic(
+      {
+        prompt: "Warm pads",
+        musicLengthMs: 5000,
+        projectGeneration: 0,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+        signal: controller.signal,
+      },
+    );
+
+    controller.abort();
+    await expect(promise).rejects.toBeInstanceOf(MusicCancelledError);
+  });
+
+  it("throws MusicCancelledError when aborted after stream completion before returning bytes", async () => {
+    const controller = new AbortController();
+    const fetchMusic = vi.fn().mockResolvedValue(
+      musicResponse([Uint8Array.from([1, 2, 3])]),
+    );
+
+    const promise = generateMusic(
+      {
+        prompt: "Warm pads",
+        musicLengthMs: 5000,
+        projectGeneration: 0,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic,
+        signal: controller.signal,
+      },
+    );
+
+    queueMicrotask(() => controller.abort());
+    await expect(promise).rejects.toBeInstanceOf(MusicCancelledError);
   });
 });
 
@@ -346,6 +446,7 @@ describe("draftCompositionPlan", () => {
         prompt: "Ambient electronic track",
         musicLengthMs: 13000,
         projectGeneration: 0,
+      requestId: REQUEST_ID,
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
@@ -394,6 +495,7 @@ describe("draftCompositionPlan", () => {
           prompt: "Ambient pads",
           musicLengthMs: 5000,
           projectGeneration: 0,
+        requestId: REQUEST_ID,
         },
         { env: { ELEVENLABS_API_KEY: "   " } },
       ),
@@ -414,6 +516,7 @@ describe("draftCompositionPlan", () => {
           prompt: "Ambient pads",
           musicLengthMs: 5000,
           projectGeneration: 0,
+        requestId: REQUEST_ID,
         },
         {
           env: { ELEVENLABS_API_KEY: "test-key" },
@@ -424,6 +527,29 @@ describe("draftCompositionPlan", () => {
       name: "MusicGenerationError",
       message: "ElevenLabs returned an invalid composition plan.",
     });
+  });
+
+  it("throws MusicCancelledError when the external signal aborts before plan fetch resolves", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const fetchMusic = vi.fn();
+
+    await expect(
+      draftCompositionPlan(
+        {
+          prompt: "Ambient pads",
+          musicLengthMs: 5000,
+          projectGeneration: 0,
+          requestId: REQUEST_ID,
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic,
+          signal: controller.signal,
+        },
+      ),
+    ).rejects.toBeInstanceOf(MusicCancelledError);
+    expect(fetchMusic).not.toHaveBeenCalled();
   });
 });
 

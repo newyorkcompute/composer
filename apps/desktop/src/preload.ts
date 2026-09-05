@@ -31,6 +31,8 @@ const api: ComposerDesktopApi = {
     generate: (request) =>
       ipcRenderer.invoke(IPC_CHANNELS.musicGenerate, request),
     plan: (request) => ipcRenderer.invoke(IPC_CHANNELS.musicPlan, request),
+    cancel: (requestId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.musicCancel, requestId),
   },
   settings: {
     getElevenLabs: () =>

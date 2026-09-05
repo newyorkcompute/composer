@@ -17,6 +17,7 @@ import {
   type ChatToolDeps,
 } from "@/lib/agent/chat-tools";
 import { IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
+import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
 import { useProjectStore } from "@/hooks/useProjectStore";
 
 export interface ComposerChatHelpers {
@@ -94,6 +95,10 @@ export function useComposerChat(): ComposerChatHelpers {
   useLayoutEffect(() => {
     addToolResultRef.current = chat.addToolResult;
   }, [chat.addToolResult]);
+
+  useEffect(() => {
+    cancelTrackedMusicRequests();
+  }, [projectGeneration]);
 
   const { sendMessage, stop, clearError, status, messages, error, setMessages } =
     chat;
@@ -175,7 +180,10 @@ export function useComposerChat(): ComposerChatHelpers {
     error,
     isBusy: status === "submitted" || status === "streaming",
     sendChatMessage,
-    stop: () => void stop(),
+    stop: () => {
+      cancelTrackedMusicRequests();
+      stop();
+    },
     clearError,
     applyPreview,
     rejectPreview,
