@@ -53,6 +53,10 @@ import {
 } from "@/lib/music/inpaint-source-stale";
 import { mergeIntoPreview } from "@/lib/project/preview-transaction";
 import {
+  buildAffectedMidiClips,
+  buildFollowUpScope,
+} from "@/lib/project/apply-midi-selection";
+import {
   createEmptyAudioTrack,
   createEmptyMidiTrack,
   createSectionId,
@@ -105,6 +109,9 @@ type ToolResult = Record<string, unknown>;
 
 const PREVIEW_NOTE =
   "Created a non-destructive preview. The user must click Apply to keep it or Reject to discard it.";
+
+const MIDI_GENERATION_PREVIEW_NOTE =
+  "Created a non-destructive preview. Click Apply to keep it, then refine the selected clip in chat (e.g. quieter hats). Reject discards it. affectedClips/followUpScope clipIds are preview-only—do not call editNotes on them until Apply.";
 
 const MUSIC_CANCELLED_RESULT: ToolResult = {
   status: "cancelled",
@@ -207,6 +214,15 @@ function runMidiGenerationTool(
       : {}),
   });
 
+  const currentTake =
+    result.transaction.takes.find((t) => t.id === result.transaction.activeTakeId) ??
+    result.transaction.takes[0];
+  const affectedClips = buildAffectedMidiClips(
+    currentTake.patches,
+    result.resolvedPreview,
+  );
+  const followUpScope = buildFollowUpScope(affectedClips);
+
   const transaction = mergeIntoPreview(store, result.transaction);
   deps.dispatch({ type: "START_PREVIEW", transaction });
 
@@ -217,18 +233,21 @@ function runMidiGenerationTool(
     status: "preview-created",
     tool,
     barRange,
+    affectedClips,
+    followUpScope,
     takes: transaction.takes.map((take) => ({
       name: take.name,
       description: take.description,
     })),
     targetTracks: describePatchTargets(store, activeTake.patches),
-    note: PREVIEW_NOTE,
+    note: MIDI_GENERATION_PREVIEW_NOTE,
   };
 }
 
 function runEditNotesTool(
   input: {
     clipId?: string;
+    trackId?: string;
     barRange?: BarRange;
     noteIds?: string[];
     pitchMin?: number;
@@ -241,6 +260,7 @@ function runEditNotesTool(
   const result = buildEditNotesResult({
     store,
     clipId: input.clipId,
+    trackId: input.trackId,
     barRange: input.barRange,
     noteIds: input.noteIds,
     pitchMin: input.pitchMin,

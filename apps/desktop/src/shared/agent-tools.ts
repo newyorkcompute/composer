@@ -100,13 +100,21 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   editNotes: {
     description:
-      "Edit MIDI notes in a clip (velocity, transpose, quantize, delete, shorten) as a non-destructive preview the user can apply or reject. Defaults to the selected MIDI clip, timeline bar range, and selected notes when present.",
+      "Edit MIDI notes in a clip (velocity, transpose, quantize, delete, shorten) as a non-destructive preview the user can apply or reject. Defaults to the selected MIDI clip, timeline bar range, and selected notes when present. Pass trackId to disambiguate when multiple clips overlap the bar range. When a midiClip context ref or scopeBarRange is attached, treat them as authoritative: pass explicit clipId and barRange to editNotes (they override piano-roll selection). Never edit preview-only clips before Apply.",
     inputSchema: z.object({
       clipId: z
         .string()
         .min(1)
         .optional()
         .describe("MIDI clip id. Defaults to the single selected MIDI clip."),
+      trackId: z
+        .string()
+        .min(1)
+        .max(128)
+        .optional()
+        .describe(
+          "MIDI track id to disambiguate clip resolution. clipId must belong to this track when both are set.",
+        ),
       barRange: optionalBarRange,
       noteIds: z
         .array(z.string().min(1))
@@ -136,7 +144,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateChords: {
     description:
-      "Generate a diatonic chord pad/stab MIDI clip as a non-destructive preview the user can apply or reject.",
+      "Generate a diatonic chord pad/stab MIDI clip as a non-destructive preview the user can apply or reject. Returns affectedClips and followUpScope for the current call only—after Apply, use editNotes on the selected clip without re-briefing.",
     inputSchema: z.object({
       barRange: optionalBarRange,
       trackId: optionalTrackId,
@@ -145,7 +153,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateBass: {
     description:
-      "Generate a root-focused bass groove MIDI clip as a non-destructive preview.",
+      "Generate a root-focused bass groove MIDI clip as a non-destructive preview. Returns affectedClips and followUpScope for the current call only—after Apply, use editNotes on the selected clip without re-briefing.",
     inputSchema: z.object({
       barRange: optionalBarRange,
       trackId: optionalTrackId,
@@ -154,7 +162,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateDrums: {
     description:
-      "Generate a drum pattern MIDI clip (four-on-the-floor or breakbeat) as a non-destructive preview.",
+      "Generate a drum pattern MIDI clip (four-on-the-floor or breakbeat) as a non-destructive preview. Returns affectedClips and followUpScope for the current call only—after Apply, refine with editNotes (e.g. quieter hats) without re-briefing.",
     inputSchema: z.object({
       barRange: optionalBarRange,
       trackId: optionalTrackId,
@@ -164,7 +172,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateMelodyContinuation: {
     description:
-      "Extend or write a lead melody that fits the existing bass/chords in scope, as a non-destructive preview. Provide melodyDirection derived from the user's wording.",
+      "Extend or write a lead melody that fits the existing bass/chords in scope, as a non-destructive preview. Provide melodyDirection derived from the user's wording. Returns affectedClips and followUpScope for the current call only—after Apply, use editNotes without re-briefing.",
     inputSchema: z.object({
       barRange: optionalBarRange,
       trackId: optionalTrackId,
@@ -174,7 +182,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateDropPack: {
     description:
-      "Generate a multi-track drop (drums + bass + chords) with several alternative preview takes the user can switch between.",
+      "Generate a multi-track drop (drums + bass + chords) with several alternative preview takes the user can switch between. Returns affectedClips (up to 3) and followUpScope for the active take only—after Apply, refine individual layers with editNotes.",
     inputSchema: z.object({
       barRange: optionalBarRange,
       seed: seedSchema,

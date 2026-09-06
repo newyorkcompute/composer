@@ -101,6 +101,19 @@ npm run package:mac  # unsigned DMG and ZIP
 
 The Nx app lives in `apps/desktop`. See [`DESKTOP_SMOKE.md`](DESKTOP_SMOKE.md) for the manual parity and packaged-app checklist.
 
+## Generative refinement loop
+
+A tight demo path for the AI-native workflow:
+
+1. Select bars 9–16 on the timeline (startBar 8, endBar 16).
+2. Ask Composer to generate four-on-the-floor drums for that range.
+3. Preview, then click **Apply** — the generated drum clip stays selected with the same bar range.
+4. Say **make the hi-hats quieter** — `editNotes` targets the selected clip without re-explaining context.
+5. Apply again and open the piano roll to inspect hat velocities (kicks unchanged).
+6. Optional follow-up: transpose the bass in the same range with `editNotes`.
+
+Each generate and edit step is a reversible preview cycle (Apply to keep, Reject to discard, Undo to step back).
+
 Creating a DMG needs macOS build tools and Python 3.8+ for the optional `appdmg` dependency. If an older Python appears first on `PATH`:
 
 ```bash

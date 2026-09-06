@@ -16,6 +16,8 @@ import {
   type MidiClip,
   type MidiNote,
 } from "@/lib/project";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
+import { DEMO_AUDIO_TRACK } from "@/lib/project/test-fixtures";
 import { createInitialStore } from "@/lib/project/store";
 
 const drumsClipId = "clip-drums-drop1";
@@ -51,8 +53,15 @@ describe("resolveTargetMidiClip", () => {
     expect(result.trackId).toBe("trk-drums");
   });
 
-  it("errors when no clip is selected and clipId omitted", () => {
-    const store = createInitialStore(DEMO_PROJECT);
+  it("errors when no clip is selected and bar range is missing", () => {
+    const store = createInitialStore({
+      ...DEMO_PROJECT,
+      selection: {
+        ...DEMO_PROJECT.selection,
+        clipIds: [],
+        barRange: null,
+      },
+    });
     const result = resolveTargetMidiClip(store.committed, store);
     expect(result.ok).toBe(false);
     if (result.ok) return;
@@ -65,6 +74,156 @@ describe("resolveTargetMidiClip", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.trackId).toBe("trk-chords");
+  });
+
+  it("rejects clipId on the wrong trackId", () => {
+    const store = createInitialStore(DEMO_PROJECT);
+    const result = resolveTargetMidiClip(
+      store.committed,
+      store,
+      chordsClipId,
+      "trk-drums",
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toMatch(/not on track/);
+  });
+
+  it("resolves a single committed clip overlapping barRange when nothing is selected", () => {
+    const store = createInitialStore({
+      ...DEMO_PROJECT,
+      selection: {
+        ...DEMO_PROJECT.selection,
+        clipIds: [],
+        barRange: { startBar: 8, endBar: 16 },
+      },
+    });
+    const result = resolveTargetMidiClip(
+      store.committed,
+      store,
+      undefined,
+      "trk-drums",
+      { startBar: 8, endBar: 16 },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.clip.id).toBe(drumsClipId);
+  });
+
+  it("returns bounded candidates when multiple clips overlap the bar range", () => {
+    const store = createInitialStore(DEMO_PROJECT);
+    const result = resolveTargetMidiClip(
+      store.committed,
+      store,
+      undefined,
+      undefined,
+      { startBar: 0, endBar: 48 },
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toMatch(/Multiple MIDI clips overlap/);
+    expect(result.error).toMatch(/clipId:/);
+  });
+
+  it("resolves by bar range when many MIDI tracks exist but only one overlaps", () => {
+    const store = createInitialStore({
+      ...DEMO_PROJECT,
+      selection: {
+        ...DEMO_PROJECT.selection,
+        clipIds: [],
+        barRange: { startBar: 20, endBar: 24 },
+      },
+    });
+    const result = resolveTargetMidiClip(store.committed, store);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.clip.id).toBe(drumsClipId);
+  });
+
+  it("fails fast when audio is selected without trackId even if MIDI overlaps bar range", () => {
+    const store = createInitialStore({
+      ...DEMO_PROJECT,
+      tracks: [
+        ...DEMO_PROJECT.tracks,
+        {
+          ...DEMO_AUDIO_TRACK,
+          clips: [
+            {
+              id: "clip-audio-sel",
+              trackId: "trk-vox",
+              name: "Vox",
+              startBeat: 32,
+              durationBeats: 32,
+              assetPath: "assets/vox.wav",
+              locked: false,
+              ...DEFAULT_AUDIO_CLIP_FIELDS,
+            },
+          ],
+        },
+      ],
+      selection: {
+        ...DEMO_PROJECT.selection,
+        clipIds: ["clip-audio-sel"],
+        barRange: { startBar: 8, endBar: 16 },
+      },
+    });
+    const result = resolveTargetMidiClip(store.committed, store);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toMatch(/not a committed MIDI clip/);
+  });
+
+  it("uses bar-range fallback on trackId when audio is selected", () => {
+    const store = createInitialStore({
+      ...DEMO_PROJECT,
+      tracks: [
+        ...DEMO_PROJECT.tracks,
+        {
+          ...DEMO_AUDIO_TRACK,
+          clips: [
+            {
+              id: "clip-audio-sel",
+              trackId: "trk-vox",
+              name: "Vox",
+              startBeat: 32,
+              durationBeats: 32,
+              assetPath: "assets/vox.wav",
+              locked: false,
+              ...DEFAULT_AUDIO_CLIP_FIELDS,
+            },
+          ],
+        },
+      ],
+      selection: {
+        ...DEMO_PROJECT.selection,
+        clipIds: ["clip-audio-sel"],
+        barRange: { startBar: 8, endBar: 16 },
+      },
+    });
+    const result = resolveTargetMidiClip(
+      store.committed,
+      store,
+      undefined,
+      "trk-drums",
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.clip.id).toBe(drumsClipId);
+  });
+
+  it("fails fast for stale selected clip ids without trackId", () => {
+    const store = createInitialStore({
+      ...DEMO_PROJECT,
+      selection: {
+        ...DEMO_PROJECT.selection,
+        clipIds: ["clip-deleted-stale"],
+        barRange: { startBar: 8, endBar: 16 },
+      },
+    });
+    const result = resolveTargetMidiClip(store.committed, store);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toMatch(/not a committed MIDI clip/);
   });
 });
 
