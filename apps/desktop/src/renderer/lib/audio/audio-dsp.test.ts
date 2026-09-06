@@ -125,8 +125,9 @@ describe("audio-dsp key", () => {
   it("detects plausible pitch class from sine tone", async () => {
     const mono = sine(SAMPLE_RATE * 2, 440);
     const result = await runAudioDspAnalysis([mono], SAMPLE_RATE, baseOptions);
+    expect(result.key.kind).toBe("estimated");
     if (result.key.kind === "estimated") {
-      expect(["A", "A#", "G#", "G", "B", "F#", "C", "D"]).toContain(result.key.pitchClass);
+      expect(result.key.pitchClass).toBe("A");
     }
   });
 
@@ -174,5 +175,22 @@ describe("computeChromaVectorAsync", () => {
     const chroma = await computeChromaVectorAsync(mono, SAMPLE_RATE);
     const total = chroma.reduce((sum, value) => sum + value, 0);
     expect(total).toBeGreaterThan(0);
+  });
+
+  it("maps 440 Hz energy to pitch class A (index 9)", async () => {
+    const mono = sine(SAMPLE_RATE * 4, 440);
+    const chroma = await computeChromaVectorAsync(mono, SAMPLE_RATE);
+    let peakIndex = 0;
+    let peakValue = chroma[0] ?? 0;
+    for (let i = 1; i < 12; i += 1) {
+      const value = chroma[i] ?? 0;
+      if (value > peakValue) {
+        peakValue = value;
+        peakIndex = i;
+      }
+    }
+    expect(peakIndex).toBe(9);
+    expect(chroma[9] ?? 0).toBeGreaterThan(chroma[0] ?? 0);
+    expect(chroma[9] ?? 0).toBeGreaterThan(chroma[3] ?? 0);
   });
 });

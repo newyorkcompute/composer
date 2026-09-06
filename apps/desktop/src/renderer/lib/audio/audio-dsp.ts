@@ -365,9 +365,10 @@ export async function computeChromaVectorAsync(
     for (let bin = 1; bin < magnitudes.length; bin += 1) {
       const frequency = (bin * sampleRate) / (2 * magnitudes.length);
       if (frequency < 50 || frequency > 5000) continue;
-      const pitchClass = Math.round(12 * Math.log2(frequency / A4_HZ)) % 12;
-      const normalized = ((pitchClass % 12) + 12) % 12;
-      chroma[normalized] += magnitudes[bin] ?? 0;
+      const semitonesFromA4 = Math.round(12 * Math.log2(frequency / A4_HZ));
+      // Pitch-class index 0 is C; A4 is 9 semitones above C.
+      const pitchClass = ((semitonesFromA4 + 9) % 12 + 12) % 12;
+      chroma[pitchClass] += magnitudes[bin] ?? 0;
     }
   });
 

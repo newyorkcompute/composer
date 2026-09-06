@@ -51,25 +51,18 @@ export class AssetByteCache {
 
   /**
    * Fetch asset bytes once per cache key. Returns a detached copy (copy-on-read).
-   * When `revalidate` is true, bypasses cached bytes and refreshes the entry.
    */
   async fetchBytes(
     namespace: string,
     assetPath: string,
     fetchImpl: typeof fetch = this.fetchImpl,
-    options?: { revalidate?: boolean },
   ): Promise<ArrayBuffer> {
     const normalized = normalizeNamespace(namespace);
     const id = cacheId(normalized, assetPath);
 
-    if (!options?.revalidate) {
-      const cached = this.entries.get(id);
-      if (cached) {
-        return cached.slice(0);
-      }
-    } else {
-      this.revokeBlobUrl(id);
-      this.entries.delete(id);
+    const cached = this.entries.get(id);
+    if (cached) {
+      return cached.slice(0);
     }
 
     let pending = this.inFlight.get(id);

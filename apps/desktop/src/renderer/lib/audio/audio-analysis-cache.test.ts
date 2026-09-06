@@ -9,6 +9,11 @@ import {
 import { MAX_ANALYSIS_DURATION_SECONDS } from "@composer/desktop/shared/audio-analysis-schema";
 import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import { fallbackFingerprint } from "./asset-byte-fingerprint";
+import { AssetByteCache } from "./asset-byte-cache";
+import {
+  bindWaveformAssetByteCache,
+  getSharedByteCache,
+} from "./waveform-byte-cache-bridge";
 
 const SAMPLE_RATE = 48_000;
 
@@ -138,6 +143,7 @@ describe("AudioAnalysisCache", () => {
   });
 
   afterEach(() => {
+    bindWaveformAssetByteCache(null);
     vi.restoreAllMocks();
   });
 
@@ -149,7 +155,7 @@ describe("AudioAnalysisCache", () => {
   };
   const timeline = { tempoBpm: 120, beatsPerBar: 4 };
 
-  it("dedupes concurrent requests with one fetch", async () => {
+  it("dedupes concurrent fingerprint revalidation fetches", async () => {
     cache.request({ assetPath: "assets/a.wav", clip, timeline, namespace: "ns-1" });
     cache.request({ assetPath: "assets/a.wav", clip, timeline, namespace: "ns-1" });
     await new Promise((resolve) => setTimeout(resolve, 30));
@@ -277,6 +283,150 @@ describe("AudioAnalysisCache", () => {
     if (second.state === "ready" && first.state === "ready") {
       expect(second.entry.key.fingerprint).not.toBe(first.entry.key.fingerprint);
     }
+  });
+
+  it("revalidates fingerprints without revoking shared playback blob URLs", async () => {
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", {
+      createObjectURL: vi.fn(() => "blob:playback-a"),
+      revokeObjectURL,
+    });
+
+    const monoA = new Float32Array(SAMPLE_RATE).fill(0.2);
+    const monoB = new Float32Array(SAMPLE_RATE).fill(0.5);
+    const wavA = encodeWavMono(monoA);
+    const wavB = encodeWavMono(monoB);
+    let useB = false;
+    const mutableFetch = vi.fn(async () =>
+      new Response((useB ? wavB : wavA).slice(0), { status: 200 }),
+    ) as typeof fetch;
+
+    const byteCache = new AssetByteCache({ fetchImpl: mutableFetch });
+    bindWaveformAssetByteCache(byteCache);
+
+    const playbackUrl = await byteCache.getBlobUrl("blob-ns", "assets/a.wav");
+    expect(playbackUrl).toBe("blob:playback-a");
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    const analysisCache = new AudioAnalysisCache({
+      fetchImpl: mutableFetch,
+      decodeAudioData: makeDecode(),
+      scheduleIdle: (cb) => cb(),
+    });
+    analysisCache.setNamespace("blob-ns", { clear: true });
+
+    const { requestKey } = analysisCache.request({
+      assetPath: "assets/a.wav",
+      clip,
+      timeline,
+      namespace: "blob-ns",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const first = analysisCache.getStatus(requestKey!);
+    expect(first.state).toBe("ready");
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    useB = true;
+    analysisCache.request({
+      assetPath: "assets/a.wav",
+      clip,
+      timeline,
+      namespace: "blob-ns",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    const second = analysisCache.getStatus(requestKey!);
+    expect(second.state).toBe("ready");
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    if (second.state === "ready" && first.state === "ready") {
+      expect(second.entry.key.fingerprint).not.toBe(first.entry.key.fingerprint);
+    }
+    expect(getSharedByteCache()).toBe(byteCache);
+  });
+
+  it("decodes fresh bytes for a new range when playback cache is stale", async () => {
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", {
+      createObjectURL: vi.fn(() => "blob:playback-stale"),
+      revokeObjectURL,
+    });
+
+    const monoA = new Float32Array(SAMPLE_RATE).fill(0.2);
+    const monoB = new Float32Array(SAMPLE_RATE).fill(0.5);
+    const wavA = encodeWavMono(monoA);
+    const wavB = encodeWavMono(monoB);
+
+    const playbackFetch = vi.fn(async () => new Response(wavA.slice(0), { status: 200 })) as typeof fetch;
+    const analysisFetch = vi.fn(async () => new Response(wavB.slice(0), { status: 200 })) as typeof fetch;
+
+    const byteCache = new AssetByteCache({ fetchImpl: playbackFetch });
+    bindWaveformAssetByteCache(byteCache);
+    await byteCache.getBlobUrl("stale-ns", "assets/a.wav");
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+
+    const decodedSamplePeaks: number[] = [];
+    const trackingDecode = vi.fn(async (arrayBuffer: ArrayBuffer) => {
+      const view = new DataView(arrayBuffer);
+      decodedSamplePeaks.push(view.getInt16(44, true) / 0x7fff);
+      return makeDecode()(arrayBuffer);
+    });
+
+    const analysisCache = new AudioAnalysisCache({
+      fetchImpl: analysisFetch,
+      decodeAudioData: trackingDecode,
+      scheduleIdle: (cb) => cb(),
+    });
+    analysisCache.setNamespace("stale-ns", { clear: true });
+
+    const fullClip = { ...clip, durationBeats: 8 };
+    const partialTimeline = { ...timeline, barRange: { startBar: 0, endBar: 1 } };
+
+    const fullCreated = createAudioAnalysisRequestKey({
+      namespace: "stale-ns",
+      assetPath: "assets/a.wav",
+      clip: fullClip,
+      timeline,
+    });
+    const partialCreated = createAudioAnalysisRequestKey({
+      namespace: "stale-ns",
+      assetPath: "assets/a.wav",
+      clip: fullClip,
+      timeline: partialTimeline,
+    });
+    expect(fullCreated.ok && partialCreated.ok).toBe(true);
+    if (!fullCreated.ok || !partialCreated.ok) return;
+
+    analysisCache.request({
+      assetPath: "assets/a.wav",
+      clip: fullClip,
+      timeline,
+      namespace: "stale-ns",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(analysisCache.getStatus(fullCreated.requestKey).state).toBe("ready");
+    expect(decodedSamplePeaks).toHaveLength(1);
+    expect(decodedSamplePeaks[0]).toBeCloseTo(0.5, 1);
+
+    analysisCache.request({
+      assetPath: "assets/a.wav",
+      clip: fullClip,
+      timeline: partialTimeline,
+      namespace: "stale-ns",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    const partialStatus = analysisCache.getStatus(partialCreated.requestKey);
+    expect(partialStatus.state).toBe("ready");
+    expect(decodedSamplePeaks).toHaveLength(2);
+    expect(decodedSamplePeaks[1]).toBeCloseTo(0.5, 1);
+    expect(decodedSamplePeaks[1]).not.toBeCloseTo(0.2, 1);
+    if (partialStatus.state === "ready") {
+      const fullStatus = analysisCache.getStatus(fullCreated.requestKey);
+      if (fullStatus.state === "ready") {
+        expect(partialStatus.entry.key.fingerprint).toBe(fullStatus.entry.key.fingerprint);
+      }
+    }
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    expect(playbackFetch).toHaveBeenCalledTimes(1);
+    expect(analysisFetch).toHaveBeenCalledTimes(2);
   });
 
   it("uses distinct cache ids for different mapped ranges", () => {

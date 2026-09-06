@@ -4,7 +4,7 @@ import {
   type AudioAnalysisResult,
 } from "@composer/desktop/shared/audio-analysis-schema";
 import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
-import { assetByteCache } from "./asset-byte-cache";
+import { assetUrl } from "./asset-url";
 import { fingerprintAssetBytes } from "./asset-byte-fingerprint";
 import {
   mapAudioAnalysisSourceRange,
@@ -15,7 +15,6 @@ import {
   type MappedAudioSourceRange,
 } from "./audio-analysis-range";
 import { analyzeAudioWithWorker } from "./audio-analysis-worker-client";
-import { getSharedByteCache } from "./waveform-byte-cache-bridge";
 
 /** Exact cache identity for a completed analysis result. */
 export type AudioAnalysisCacheKey = {
@@ -252,6 +251,7 @@ export class AudioAnalysisCache {
   private readonly abortControllers = new Map<string, AbortController>();
   private readonly pendingContextById = new Map<string, PendingContext>();
   private readonly requestKeyByPendingId = new Map<string, AudioAnalysisRequestKey>();
+  private readonly freshFetchInFlight = new Map<string, Promise<ArrayBuffer>>();
 
   constructor(options?: {
     maxEntries?: number;
@@ -273,7 +273,6 @@ export class AudioAnalysisCache {
     const nextNamespace = normalizeNamespace(namespace);
     const shouldClear = options?.clear ?? true;
     this.activeNamespace = nextNamespace;
-    getSharedByteCache()?.setNamespace(nextNamespace, { clear: false });
     if (shouldClear) {
       this.clear();
     }
@@ -481,24 +480,16 @@ export class AudioAnalysisCache {
       signal.aborted;
 
     try {
-      const byteCache = getSharedByteCache() ?? assetByteCache;
-      const arrayBuffer = await byteCache.fetchBytes(
+      const fingerprintKey = `${requestKey.namespace}\0${requestKey.assetPath}`;
+      const previousFingerprint = this.fingerprintByAsset.get(fingerprintKey);
+
+      const freshBytes = await this.fetchFreshAssetBytesForFingerprint(
         requestKey.namespace,
         requestKey.assetPath,
-        this.fetchImpl,
-        { revalidate: true },
       );
       if (isStale()) return;
 
-      if (arrayBuffer.byteLength > MAX_IMPORT_FILE_BYTES) {
-        throw new Error(
-          `Audio file exceeds the ${Math.round(MAX_IMPORT_FILE_BYTES / (1024 * 1024))} MB analysis limit.`,
-        );
-      }
-
-      const fingerprint = await fingerprintAssetBytes(arrayBuffer);
-      const fingerprintKey = `${requestKey.namespace}\0${requestKey.assetPath}`;
-      const previousFingerprint = this.fingerprintByAsset.get(fingerprintKey);
+      const fingerprint = await fingerprintAssetBytes(freshBytes);
       if (previousFingerprint && previousFingerprint !== fingerprint) {
         this.evictEntriesForAsset(requestKey.namespace, requestKey.assetPath);
       }
@@ -534,6 +525,9 @@ export class AudioAnalysisCache {
         this.notify(requestKey);
         return;
       }
+
+      const arrayBuffer = freshBytes;
+      if (isStale()) return;
 
       // Full-file decode via AudioContext is a platform limitation; import-size and
       // analyzed-range caps above bound work done per request.
@@ -620,6 +614,43 @@ export class AudioAnalysisCache {
       this.inFlight.delete(pendingId);
       this.abortControllers.delete(pendingId);
     }
+  }
+
+  /**
+   * Bounded network read for fingerprint revalidation only. Never mutates the shared
+   * playback byte cache or revokes live blob URLs.
+   */
+  private fetchFreshAssetBytesForFingerprint(
+    namespace: string,
+    assetPath: string,
+  ): Promise<ArrayBuffer> {
+    const id = `${normalizeNamespace(namespace)}\0${assetPath}`;
+    let pending = this.freshFetchInFlight.get(id);
+    if (!pending) {
+      pending = this.loadFreshAssetBytes(assetPath).finally(() => {
+        if (this.freshFetchInFlight.get(id) === pending) {
+          this.freshFetchInFlight.delete(id);
+        }
+      });
+      this.freshFetchInFlight.set(id, pending);
+    }
+    return pending;
+  }
+
+  private async loadFreshAssetBytes(assetPath: string): Promise<ArrayBuffer> {
+    const response = await this.fetchImpl(assetUrl(assetPath));
+    if (!response.ok) {
+      throw new Error(`Failed to fetch asset: ${response.status}`);
+    }
+
+    const buffer = await response.arrayBuffer();
+    if (buffer.byteLength > MAX_IMPORT_FILE_BYTES) {
+      throw new Error(
+        `Audio file exceeds the ${Math.round(MAX_IMPORT_FILE_BYTES / (1024 * 1024))} MB analysis limit.`,
+      );
+    }
+
+    return buffer.slice(0);
   }
 
   private evictEntriesForAsset(namespace: string, assetPath: string): void {
