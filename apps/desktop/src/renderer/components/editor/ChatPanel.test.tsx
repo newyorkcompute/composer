@@ -100,6 +100,18 @@ function unsupportedDraftMessage(toolCallId: string): UIMessage {
   } as unknown as UIMessage;
 }
 
+function unsupportedClipPlan() {
+  return compositionPlanSchema.parse({
+    chunks: [
+      {
+        kind: "audioReference",
+        songId: "song-clip",
+        rangeMs: { startMs: 0, endMs: 5000 },
+      },
+    ],
+  });
+}
+
 function renderChatPanel(
   props: Partial<ComponentProps<typeof ChatPanel>> = {},
 ) {
@@ -273,6 +285,78 @@ describe("ChatPanel plan editor lifecycle", () => {
     expect(handled).toHaveBeenCalledOnce();
   });
 
+  it("clears a chat session when an unsupported clip-open request arrives", async () => {
+    const user = userEvent.setup();
+    const handled = vi.fn();
+
+    mockUseComposerChat.mockReturnValue({
+      messages: [validDraftMessage("call-1")],
+      error: undefined,
+      isBusy: false,
+      sendChatMessage: vi.fn(),
+      stop: vi.fn(),
+      clearError: vi.fn(),
+      applyPreview: vi.fn(),
+      rejectPreview: vi.fn(),
+    });
+
+    const { rerender } = renderChatPanel({
+      planOpenRequest: null,
+      onPlanOpenRequestHandled: handled,
+    });
+
+    await user.click(
+      screen.getByRole("button", { name: "Open composition plan" }),
+    );
+
+    expect(screen.getByText("Plan editor mounted")).toBeInTheDocument();
+
+    rerender(
+      <ChatPanel
+        audioTarget={null}
+        onAudioTargetClear={vi.fn()}
+        onAudioInpaintTargetClear={vi.fn()}
+        onAudioReferenceConditioningTargetClear={vi.fn()}
+        onAudioStemSeparationTargetClear={vi.fn()}
+        planOpenRequest={{ clipId: "clip-2", plan: unsupportedClipPlan() }}
+        onPlanOpenRequestHandled={handled}
+      />,
+    );
+
+    expect(screen.queryByText("Plan editor mounted")).not.toBeInTheDocument();
+    expect(screen.getByText(/audio-reference section/i)).toBeInTheDocument();
+    expect(handled).toHaveBeenCalledOnce();
+  });
+
+  it("clears an active clip session when a different unsupported clip-open request arrives", () => {
+    const handled = vi.fn();
+    const firstClipPlan = validPlan();
+
+    const { rerender } = renderChatPanel({
+      planOpenRequest: { clipId: "clip-1", plan: firstClipPlan },
+      onPlanOpenRequestHandled: handled,
+    });
+
+    expect(screen.getByText("Plan editor mounted")).toBeInTheDocument();
+    expect(handled).toHaveBeenCalledOnce();
+
+    rerender(
+      <ChatPanel
+        audioTarget={null}
+        onAudioTargetClear={vi.fn()}
+        onAudioInpaintTargetClear={vi.fn()}
+        onAudioReferenceConditioningTargetClear={vi.fn()}
+        onAudioStemSeparationTargetClear={vi.fn()}
+        planOpenRequest={{ clipId: "clip-2", plan: unsupportedClipPlan() }}
+        onPlanOpenRequestHandled={handled}
+      />,
+    );
+
+    expect(screen.queryByText("Plan editor mounted")).not.toBeInTheDocument();
+    expect(screen.getByText(/audio-reference section/i)).toBeInTheDocument();
+    expect(handled).toHaveBeenCalledTimes(2);
+  });
+
   it("opens a newer valid draft after an unsupported attempt", async () => {
     const user = userEvent.setup();
     mockUseComposerChat.mockReturnValue({
@@ -328,18 +412,9 @@ describe("ChatPanel plan editor lifecycle", () => {
   it("consumes unsupported clip requests immediately and allows dismissal", async () => {
     const user = userEvent.setup();
     const handled = vi.fn();
-    const unsupportedClipPlan = compositionPlanSchema.parse({
-      chunks: [
-        {
-          kind: "audioReference",
-          songId: "song-clip",
-          rangeMs: { startMs: 0, endMs: 5000 },
-        },
-      ],
-    });
 
     renderChatPanel({
-      planOpenRequest: { clipId: "clip-1", plan: unsupportedClipPlan },
+      planOpenRequest: { clipId: "clip-1", plan: unsupportedClipPlan() },
       onPlanOpenRequestHandled: handled,
     });
 

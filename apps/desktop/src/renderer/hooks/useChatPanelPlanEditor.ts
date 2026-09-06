@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+} from "react";
 import type { UIMessage } from "ai";
 
 import {
@@ -9,6 +15,12 @@ import {
   type PlanEditorMountResult,
   type PlanEditorMountSource,
 } from "@/hooks/useCompositionPlanEditorState";
+import {
+  applyPlanMountResultWithPolicy,
+  emptyPlanEditorMountState,
+  type PlanEditorMountIntent,
+  type PlanEditorMountState,
+} from "./plan-editor-mount-policy";
 
 export interface UseChatPanelPlanEditorOptions {
   messages: readonly UIMessage[];
@@ -31,42 +43,40 @@ export interface UseChatPanelPlanEditorResult {
   handleUseLatestChatDraft: () => void;
 }
 
-function applySuccessfulMount(
-  source: PlanEditorMountSource,
-  setMountedPlanSource: (source: PlanEditorMountSource | null) => void,
-  setPlanUnsupportedMessage: (message: string | null) => void,
-): void {
-  setMountedPlanSource(source);
-  setPlanUnsupportedMessage(null);
-}
+type PlanEditorMountAction =
+  | { type: "reset" }
+  | { type: "close" }
+  | { type: "dismiss-unsupported" }
+  | {
+      type: "apply-mount";
+      intent: PlanEditorMountIntent;
+      result: PlanEditorMountResult;
+    };
 
-function applyUnsupportedMount(
-  unsupportedMessage: string,
-  setPlanUnsupportedMessage: (message: string | null) => void,
-): void {
-  setPlanUnsupportedMessage(unsupportedMessage);
-}
-
-function applyPlanMountResult(
-  result: PlanEditorMountResult,
-  setMountedPlanSource: (source: PlanEditorMountSource | null) => void,
-  setPlanUnsupportedMessage: (message: string | null) => void,
-): void {
-  if (result.ok) {
-    applySuccessfulMount(result.source, setMountedPlanSource, setPlanUnsupportedMessage);
-  } else {
-    applyUnsupportedMount(result.unsupportedMessage, setPlanUnsupportedMessage);
+function planEditorMountReducer(
+  state: PlanEditorMountState,
+  action: PlanEditorMountAction,
+): PlanEditorMountState {
+  switch (action.type) {
+    case "reset":
+    case "close":
+      return emptyPlanEditorMountState;
+    case "dismiss-unsupported":
+      return { ...state, planUnsupportedMessage: null };
+    case "apply-mount":
+      return applyPlanMountResultWithPolicy(state, action.intent, action.result);
+    default:
+      return state;
   }
 }
 
 export function useChatPanelPlanEditor(
   options: UseChatPanelPlanEditorOptions,
 ): UseChatPanelPlanEditorResult {
-  const [mountedPlanSource, setMountedPlanSource] =
-    useState<PlanEditorMountSource | null>(null);
-  const [planUnsupportedMessage, setPlanUnsupportedMessage] = useState<
-    string | null
-  >(null);
+  const [mountState, dispatchMount] = useReducer(
+    planEditorMountReducer,
+    emptyPlanEditorMountState,
+  );
   const handledPlanOpenRequestRef = useRef<string | null>(null);
 
   const {
@@ -77,8 +87,7 @@ export function useChatPanelPlanEditor(
   } = useCompositionPlanEditorState({ messages: options.messages });
 
   useLayoutEffect(() => {
-    setMountedPlanSource(null);
-    setPlanUnsupportedMessage(null);
+    dispatchMount({ type: "reset" });
     handledPlanOpenRequestRef.current = null;
   }, [options.persistenceKey]);
 
@@ -93,7 +102,11 @@ export function useChatPanelPlanEditor(
     }
     handledPlanOpenRequestRef.current = requestKey;
     const result = createMountSourceFromClipRequest(options.planOpenRequest);
-    applyPlanMountResult(result, setMountedPlanSource, setPlanUnsupportedMessage);
+    dispatchMount({
+      type: "apply-mount",
+      intent: "open-clip-request",
+      result,
+    });
     options.onPlanOpenRequestHandled?.();
   }, [
     createMountSourceFromClipRequest,
@@ -102,24 +115,31 @@ export function useChatPanelPlanEditor(
   ]);
 
   const handleClosePlanEditor = useCallback(() => {
-    setMountedPlanSource(null);
-    setPlanUnsupportedMessage(null);
+    dispatchMount({ type: "close" });
   }, []);
 
   const handleDismissUnsupportedMessage = useCallback(() => {
-    setPlanUnsupportedMessage(null);
+    dispatchMount({ type: "dismiss-unsupported" });
   }, []);
 
   const handleOpenAvailableChatDraft = useCallback(() => {
     const result = createMountSourceFromLatestDraft();
     if (!result) return;
-    applyPlanMountResult(result, setMountedPlanSource, setPlanUnsupportedMessage);
+    dispatchMount({
+      type: "apply-mount",
+      intent: "open-chat-draft",
+      result,
+    });
   }, [createMountSourceFromLatestDraft]);
 
   const handleUseLatestChatDraft = useCallback(() => {
     const result = createMountSourceFromLatestDraft();
     if (!result) return;
-    applyPlanMountResult(result, setMountedPlanSource, setPlanUnsupportedMessage);
+    dispatchMount({
+      type: "apply-mount",
+      intent: "use-latest-chat-draft",
+      result,
+    });
   }, [createMountSourceFromLatestDraft]);
 
   const latestDraftMount = useMemo(
@@ -128,12 +148,12 @@ export function useChatPanelPlanEditor(
   );
   const canOpenAvailableChatDraft =
     hasUnopenedChatDraft &&
-    mountedPlanSource == null &&
-    (!planUnsupportedMessage || latestDraftMount?.ok === true);
+    mountState.mountedPlanSource == null &&
+    (!mountState.planUnsupportedMessage || latestDraftMount?.ok === true);
 
   return {
-    mountedPlanSource,
-    planUnsupportedMessage,
+    mountedPlanSource: mountState.mountedPlanSource,
+    planUnsupportedMessage: mountState.planUnsupportedMessage,
     hasUnopenedChatDraft,
     canOpenAvailableChatDraft,
     canUseLatestChatDraft,

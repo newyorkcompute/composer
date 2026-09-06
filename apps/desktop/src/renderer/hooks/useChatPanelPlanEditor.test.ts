@@ -60,6 +60,18 @@ function unsupportedDraftMessage(toolCallId: string): UIMessage {
   } as unknown as UIMessage;
 }
 
+function unsupportedClipPlan() {
+  return compositionPlanSchema.parse({
+    chunks: [
+      {
+        kind: "audioReference",
+        songId: "song-clip",
+        rangeMs: { startMs: 0, endMs: 5000 },
+      },
+    ],
+  });
+}
+
 describe("useChatPanelPlanEditor", () => {
   beforeEach(() => {
     resetCompositionPlanEditorIdsForTest();
@@ -93,6 +105,90 @@ describe("useChatPanelPlanEditor", () => {
 
     expect(result.current.mountedPlanSource?.sourceKey).toBe("clip:clip-1");
     expect(result.current.planUnsupportedMessage).toMatch(/audio-reference section/i);
+  });
+
+  it("clears a chat session when an unsupported clip-open request arrives", () => {
+    const handled = vi.fn();
+    const { result, rerender } = renderHook(
+      (props: {
+        messages: UIMessage[];
+        planOpenRequest?: {
+          clipId: string;
+          plan: ReturnType<typeof createGenerationCompositionPlan>;
+        } | null;
+      }) =>
+        useChatPanelPlanEditor({
+          messages: props.messages,
+          persistenceKey: "0:project-1",
+          planOpenRequest: props.planOpenRequest,
+          onPlanOpenRequestHandled: handled,
+        }),
+      {
+        initialProps: {
+          messages: [validDraftMessage("call-1")],
+          planOpenRequest: null as {
+            clipId: string;
+            plan: ReturnType<typeof createGenerationCompositionPlan>;
+          } | null,
+        },
+      },
+    );
+
+    act(() => {
+      result.current.handleOpenAvailableChatDraft();
+    });
+    expect(result.current.mountedPlanSource?.sourceKey).toBe("chat:call-1");
+
+    rerender({
+      messages: [validDraftMessage("call-1")],
+      planOpenRequest: { clipId: "clip-2", plan: unsupportedClipPlan() },
+    });
+
+    expect(result.current.mountedPlanSource).toBeNull();
+    expect(result.current.planUnsupportedMessage).toMatch(/audio-reference section/i);
+    expect(handled).toHaveBeenCalledOnce();
+  });
+
+  it("clears an active clip session when a different unsupported clip-open request arrives", () => {
+    const handled = vi.fn();
+    const firstClipPlan = createGenerationCompositionPlan([
+      {
+        text: "[Clip A]",
+        durationMs: 6000,
+        positiveStyles: ["pop"],
+        negativeStyles: [],
+      },
+    ]);
+    const { result, rerender } = renderHook(
+      (props: {
+        planOpenRequest: {
+          clipId: string;
+          plan: ReturnType<typeof createGenerationCompositionPlan>;
+        } | null;
+      }) =>
+        useChatPanelPlanEditor({
+          messages: [],
+          persistenceKey: "0:project-1",
+          planOpenRequest: props.planOpenRequest,
+          onPlanOpenRequestHandled: handled,
+        }),
+      {
+        initialProps: {
+          planOpenRequest: { clipId: "clip-1", plan: firstClipPlan },
+        },
+      },
+    );
+
+    expect(result.current.mountedPlanSource?.sourceKey).toBe("clip:clip-1");
+    expect(handled).toHaveBeenCalledOnce();
+
+    rerender({
+      planOpenRequest: { clipId: "clip-2", plan: unsupportedClipPlan() },
+    });
+
+    expect(result.current.mountedPlanSource).toBeNull();
+    expect(result.current.planUnsupportedMessage).toMatch(/audio-reference section/i);
+    expect(handled).toHaveBeenCalledTimes(2);
   });
 
   it("restores the open draft action after dismissing an unsupported attempt", () => {
@@ -155,21 +251,12 @@ describe("useChatPanelPlanEditor", () => {
   });
 
   it("consumes unsupported clip requests immediately without mounting", () => {
-    const unsupportedClipPlan = compositionPlanSchema.parse({
-      chunks: [
-        {
-          kind: "audioReference",
-          songId: "song-clip",
-          rangeMs: { startMs: 0, endMs: 5000 },
-        },
-      ],
-    });
     const handled = vi.fn();
     const { result } = renderHook(() =>
       useChatPanelPlanEditor({
         messages: [],
         persistenceKey: "0:project-1",
-        planOpenRequest: { clipId: "clip-1", plan: unsupportedClipPlan },
+        planOpenRequest: { clipId: "clip-1", plan: unsupportedClipPlan() },
         onPlanOpenRequestHandled: handled,
       }),
     );
