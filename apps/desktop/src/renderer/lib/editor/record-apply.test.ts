@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import { DEMO_PROJECT } from "@/lib/project/demo";
+import { DEMO_AUDIO_TRACK } from "@/lib/project/test-fixtures";
+import {
+  audioSampleCountToDurationBeats,
+  buildRecordedAudioApply,
+  buildRecordedMidiApply,
+  resolveRecordingTargetKind,
+} from "./record-apply";
+
+describe("resolveRecordingTargetKind", () => {
+  it("defaults to audio when nothing is selected", () => {
+    expect(resolveRecordingTargetKind(DEMO_PROJECT.tracks, [])).toBe("audio");
+  });
+
+  it("targets the selected MIDI track", () => {
+    const midiTrack = DEMO_PROJECT.tracks.find((track) => track.kind === "midi");
+    expect(
+      resolveRecordingTargetKind(DEMO_PROJECT.tracks, [midiTrack!.id]),
+    ).toBe("midi");
+  });
+});
+
+describe("buildRecordedAudioApply", () => {
+  it("places audio at the given playhead beat", () => {
+    const result = buildRecordedAudioApply({
+      committed: DEMO_PROJECT,
+      imported: {
+        name: "recording.wav",
+        assetPath: "assets/recording.wav",
+        url: "composer-asset://recording",
+      },
+      startBeat: 8,
+      durationBeats: 4,
+      selection: DEMO_PROJECT.selection,
+    });
+
+    expect(result.placement.startBeat).toBe(8);
+    expect(result.patches).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "addAudioClip",
+          clip: expect.objectContaining({ startBeat: 8, durationBeats: 4 }),
+        }),
+      ]),
+    );
+  });
+
+  it("keeps the armed track even if later selection differs", () => {
+    const committed = {
+      ...DEMO_PROJECT,
+      tracks: [...DEMO_PROJECT.tracks, DEMO_AUDIO_TRACK],
+      selection: {
+        ...DEMO_PROJECT.selection,
+        trackIds: [DEMO_PROJECT.tracks[0]!.id],
+      },
+    };
+    const result = buildRecordedAudioApply({
+      committed,
+      imported: {
+        name: "recording.wav",
+        assetPath: "assets/recording.wav",
+        url: "composer-asset://recording",
+      },
+      startBeat: 4,
+      durationBeats: 2,
+      selection: committed.selection,
+      preferTrackId: DEMO_AUDIO_TRACK.id,
+    });
+
+    expect(result.placement.trackId).toBe(DEMO_AUDIO_TRACK.id);
+  });
+});
+
+describe("buildRecordedMidiApply", () => {
+  it("places MIDI at the given playhead beat", () => {
+    const result = buildRecordedMidiApply({
+      committed: DEMO_PROJECT,
+      startBeat: 12,
+      notes: [
+        {
+          id: "note-1",
+          pitch: 60,
+          startBeat: 12,
+          durationBeats: 2,
+          velocity: 100,
+        },
+      ],
+      selection: DEMO_PROJECT.selection,
+    });
+
+    expect(result.placement.startBeat).toBe(12);
+    expect(result.patches).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          type: "addMidiClip",
+          clip: expect.objectContaining({
+            startBeat: 12,
+            notes: [expect.objectContaining({ startBeat: 0, durationBeats: 2 })],
+          }),
+        }),
+      ]),
+    );
+  });
+});
+
+describe("audioSampleCountToDurationBeats", () => {
+  it("converts sample count to beats", () => {
+    expect(audioSampleCountToDurationBeats(44100, 44100, 120)).toBe(2);
+  });
+});

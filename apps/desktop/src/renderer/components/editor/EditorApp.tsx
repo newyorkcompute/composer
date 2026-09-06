@@ -1,11 +1,6 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { TransportBar } from "./TransportBar";
 import { PianoRoll } from "./PianoRoll";
 import { AudioEditor } from "./AudioEditor";
@@ -26,7 +21,13 @@ import {
 } from "@/hooks/useArrangementSession";
 import { useClearTrackSelectionOnOutsideClick } from "@/hooks/useClearTrackSelectionOnOutsideClick";
 import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
+import { useRecording } from "@/hooks/useRecording";
 import { useTrackKeyboardShortcuts } from "@/hooks/useTrackKeyboardShortcuts";
+import { isBounceActive } from "@/lib/audio/bounce-lock";
+import {
+  domElementToSpaceTransportNode,
+  shouldHandleRecordShortcutKey,
+} from "@/lib/editor/space-transport-shortcut";
 import { resolveBottomEditorKind } from "@/lib/editor/bottom-editor-kind";
 import {
   COMPOSER_LAYOUT_BREAKPOINT,
@@ -78,6 +79,7 @@ function EditorAppInner() {
     openAudioStemSeparationTarget,
     clearAudioStemSeparationTarget,
   } = useAudioStemSeparationTarget();
+  const recording = useRecording();
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
   const [planOpenRequest, setPlanOpenRequest] =
     useState<ExternalPlanOpenRequest | null>(null);
@@ -103,6 +105,31 @@ function EditorAppInner() {
   const toggleComposer = useCallback(() => {
     setComposerOpen((open) => !open);
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (isBounceActive()) return;
+      if (
+        !shouldHandleRecordShortcutKey({
+          key: event.key,
+          repeat: event.repeat,
+          target: domElementToSpaceTransportNode(
+            event.target instanceof Element ? event.target : null,
+          ),
+        })
+      ) {
+        return;
+      }
+
+      if (!recording.isRecording && !recording.canRecord) return;
+
+      event.preventDefault();
+      void recording.toggleRecording();
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [recording]);
 
   useEffect(
     () =>
@@ -299,6 +326,7 @@ function EditorAppInner() {
       <TransportBar
         composerOpen={composerOpen}
         onComposerToggle={toggleComposer}
+        recording={recording}
       />
       {preview ? (
         <GlobalPreviewBanner

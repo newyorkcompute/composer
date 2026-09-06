@@ -10,6 +10,7 @@ import {
   type BounceProgress,
 } from "@/lib/audio/bounce-engine";
 import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
+import { isRecordActive } from "@/lib/audio/record-lock";
 import { exportProjectMidi, projectHasExportableMidi } from "@/lib/midi/io";
 import { assertExportStemBatch, assertExportWavSize } from "../../shared/import-limits";
 import { usePlayback } from "./usePlayback";
@@ -98,7 +99,7 @@ export function useProjectExport(): {
   };
 
   const exportWav = async () => {
-    if (isBounceActive() || bounceAbortRef.current) return;
+    if (isBounceActive() || isRecordActive() || bounceAbortRef.current) return;
 
     setExportNotice(null);
     if (isPlaying) stop();
@@ -154,7 +155,7 @@ export function useProjectExport(): {
   };
 
   const exportStems = async () => {
-    if (isBounceActive() || bounceAbortRef.current) return;
+    if (isBounceActive() || isRecordActive() || bounceAbortRef.current) return;
 
     setExportNotice(null);
     if (isPlaying) stop();

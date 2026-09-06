@@ -3,9 +3,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
-  Play,
-  Square,
-  Repeat,
   Undo2,
   Redo2,
   CheckCircle2,
@@ -20,7 +17,8 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
-import { useProjectExport } from "@/hooks/useProjectExport";
+import { useProjectExport, type ExportNotice } from "@/hooks/useProjectExport";
+import { type RecordingNotice } from "@/hooks/useRecording";
 import { useProjectContent, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
 import { transportBeatDigits } from "@/lib/editor/transport-readout";
@@ -30,12 +28,20 @@ import { barsToBeats } from "@/lib/project";
 import {
   TransportBounceProgress,
   TransportEndControls,
+  TransportPlaybackCluster,
   TransportProjectStatus,
 } from "./TransportBarSections";
 
 interface TransportBarProps {
   composerOpen: boolean;
   onComposerToggle: () => void;
+  recording: {
+    isRecording: boolean;
+    toggleRecording: () => Promise<void>;
+    stopRecordingIfActive: () => Promise<boolean>;
+    recordingNotice: RecordingNotice | null;
+    canRecord: boolean;
+  };
 }
 
 function TransportBeatReadout({
@@ -117,10 +123,17 @@ function TransportBeatReadout({
   );
 }
 
-export function TransportBar({ composerOpen, onComposerToggle }: TransportBarProps) {
+export function TransportBar({ composerOpen, onComposerToggle, recording }: TransportBarProps) {
   const { project, dispatch, canUndo, canRedo } = useProjectContent();
   const { isContentDirty, isPreviewActive } = useProjectStoreMeta();
   const { isPlaying, play, stop } = usePlayback();
+  const {
+    isRecording,
+    toggleRecording,
+    stopRecordingIfActive,
+    recordingNotice,
+    canRecord,
+  } = recording;
   const { cycleEnabled, toggleCycle } = useArrangementSession();
   const {
     exportWav,
@@ -160,52 +173,39 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
     dispatch({ type: "SET_MASTER_VOLUME", volume });
   };
 
+  const handleTransportToggle = () => {
+    if (isRecording) {
+      void stopRecordingIfActive();
+      return;
+    }
+    if (isPlaying) {
+      stop();
+      return;
+    }
+    void play();
+  };
+
+  const transportNotice: RecordingNotice | ExportNotice | null =
+    recordingNotice ?? exportNotice;
+
   return (
     <header className="editor-transport" role="toolbar" aria-label="Transport controls">
       <div className="editor-transport-start">
         <div className="editor-transport-brand" aria-label="Composer">
           <ComposerLogo size={18} className="shrink-0" />
         </div>
-        <div className="editor-transport-playback-cluster">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                size="icon-sm"
-                onClick={isPlaying ? stop : play}
-                aria-label={isPlaying ? "Stop" : "Play"}
-                disabled={isBouncing}
-              >
-                {isPlaying ? <Square size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{isPlaying ? "Stop (Space)" : "Play (Space)"}</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                size="icon-sm"
-                variant={cycleEnabled ? "default" : "ghost"}
-                onClick={() =>
-                  toggleCycle({
-                    playheadBeat: playbackEngine.getCurrentBeat(),
-                    beatsPerBar,
-                    projectEndBeat,
-                  })
-                }
-                aria-label={cycleEnabled ? "Disable cycle" : "Enable cycle"}
-                aria-pressed={cycleEnabled}
-                disabled={isBouncing}
-              >
-                <Repeat size={16} />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              {cycleEnabled ? "Disable cycle playback" : "Enable cycle playback"}
-            </TooltipContent>
-          </Tooltip>
-        </div>
+        <TransportPlaybackCluster
+          isRecording={isRecording}
+          canRecord={canRecord}
+          isPlaying={isPlaying}
+          isBouncing={isBouncing}
+          cycleEnabled={cycleEnabled}
+          beatsPerBar={beatsPerBar}
+          projectEndBeat={projectEndBeat}
+          onToggleRecording={() => void toggleRecording()}
+          onTransportToggle={handleTransportToggle}
+          onToggleCycle={toggleCycle}
+        />
         <div className="flex shrink-0 items-center gap-1">
           <Tooltip>
             <TooltipTrigger asChild>
@@ -289,19 +289,19 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
           />
         )}
       </div>
-      {exportNotice
+      {transportNotice
         ? createPortal(
             <div
               className="fixed right-4 bottom-4 z-50 flex max-w-sm items-center gap-2 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md"
-              role={exportNotice.kind === "error" ? "alert" : "status"}
-              aria-live={exportNotice.kind === "error" ? "assertive" : "polite"}
+              role={transportNotice.kind === "error" ? "alert" : "status"}
+              aria-live={transportNotice.kind === "error" ? "assertive" : "polite"}
             >
-              {exportNotice.kind === "success" ? (
+              {transportNotice.kind === "success" ? (
                 <CheckCircle2 size={16} className="shrink-0 text-emerald-500" />
               ) : (
                 <CircleAlert size={16} className="shrink-0 text-destructive" />
               )}
-              <span>{exportNotice.message}</span>
+              <span>{transportNotice.message}</span>
             </div>,
             document.body,
           )

@@ -13,6 +13,7 @@ Run this checklist against both `npm run dev` and the packaged macOS application
 ## Editor parity
 
 - [ ] Playback starts on the first explicit Play action and stops cleanly.
+- [ ] Record creates an audio or MIDI clip at the playhead, undo removes it, and denying microphone permission shows an explicit notice.
 - [ ] Seeking from the ruler updates the transport and resumes safely when appropriate.
 - [ ] Arrangement horizontal zoom and track-height zoom preserve the pointer anchor.
 - [ ] Timeline, clip lanes, and track headers remain scroll-synchronized.
