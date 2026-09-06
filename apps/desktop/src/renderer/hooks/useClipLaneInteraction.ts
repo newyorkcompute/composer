@@ -494,6 +494,7 @@ export function useClipLaneInteraction({
   return {
     project,
     store,
+    dispatch,
     pixelsPerBeat,
     trackRowHeight,
     beatsPerBar,

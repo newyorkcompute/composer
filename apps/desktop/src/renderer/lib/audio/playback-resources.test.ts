@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AudioClip } from "@/lib/project";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
+import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 
 const mockDispose = vi.fn();
 const mockStop = vi.fn();
@@ -177,6 +178,7 @@ describe("activeAudioClipResources", () => {
         pan: 0,
         locked: false,
         inserts: createDefaultTrackInserts(),
+        automation: createDefaultTrackAutomation(),
         clips: [testClip("clip-a", "assets/a.wav"), stretchClip("clip-b")],
       },
     ]);

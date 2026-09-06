@@ -30,6 +30,7 @@ A lot of AI music tools are one-shot generators: you get a clip, and then you're
 | Arrangement | Multitrack timeline for MIDI and imported audio, kept in sync |
 | Piano roll | Note-level editing with preview before apply |
 | Track effects | Per-track EQ, compressor, and reverb inserts with bypass and reset |
+| Track automation | Volume/pan lanes in the clip row: show lane, add at playhead, double-click to add, drag and keyboard nudge, undoable edits |
 | AI / local generate | Drums, bass, chords, and melodies locally; unified Composer chat and the optional OpenAI planner when configured |
 | Projects | Open, save, autosave, and recover portable `.composer-project` folders |
 | Export | MIDI out, WAV bounce, and unsigned macOS `.app` / DMG / ZIP builds |
@@ -43,6 +44,14 @@ A lot of AI music tools are one-shot generators: you get a clip, and then you're
 | `Shift` + wheel | Scroll horizontally |
 | Pinch or `Cmd/Ctrl` + wheel | Zoom time around the pointer |
 | `Option/Alt` + wheel | Resize track or piano-roll rows |
+
+### Track automation
+
+1. Click **A** on a track header and choose **Show Volume** or **Show Pan**.
+2. Use **Add point at playhead** or double-click the lane to author points (values snap to the current grid).
+3. Drag points to edit; arrow keys nudge by snap (Shift ×4); Delete removes selected points.
+4. Static volume/pan sliders remain the baseline before the first automation point. Lane bypass disables playback automation but keeps points editable.
+5. Beat positions stay beat-relative when tempo changes. Each lane is capped at 512 points.
 
 > Screenshots are not in the repo yet. When you have UI captures, put them in [`docs/assets/`](docs/assets/) as `arrangement.png`, `piano-roll.png`, and so on, then link them from this section.
 

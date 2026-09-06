@@ -1,5 +1,6 @@
 import type { Project } from "./types";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 
 /** Realistic EDM demo project: 128 BPM A minor, 48 bars, four sections. */
 const DEMO_TRACKS = [
@@ -153,5 +154,6 @@ export const DEMO_PROJECT: Project = {
   tracks: DEMO_TRACKS.map((track) => ({
     ...track,
     inserts: createDefaultTrackInserts(),
+    automation: createDefaultTrackAutomation(),
   })) as Project["tracks"],
 };

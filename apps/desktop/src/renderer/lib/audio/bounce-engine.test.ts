@@ -12,6 +12,7 @@ import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import { audioLookaheadScheduleEvent } from "./playback-schedule";
 import { timingWithinLiveBounceParity } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
+import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 
 const bounceToneState = vi.hoisted(() => ({
   Offline: vi.fn(),
@@ -56,9 +57,19 @@ vi.mock("tone", () => {
 
   class FakePanner {
     id = toneId("Panner");
-    pan: { value: number };
+    pan: {
+      value: number;
+      cancelScheduledValues: ReturnType<typeof vi.fn>;
+      setValueAtTime: ReturnType<typeof vi.fn>;
+      linearRampToValueAtTime: ReturnType<typeof vi.fn>;
+    };
     constructor(pan = 0) {
-      this.pan = { value: pan };
+      this.pan = {
+        value: pan,
+        cancelScheduledValues: vi.fn(),
+        setValueAtTime: vi.fn(),
+        linearRampToValueAtTime: vi.fn(),
+      };
       bounceToneState.pannerPans.push(pan);
     }
     connect(target: { id?: string }) {
@@ -218,6 +229,7 @@ function shortProject(): Project {
         pan: 0.2,
         locked: false,
         inserts: createDefaultTrackInserts(),
+        automation: createDefaultTrackAutomation(),
         clips: [
           {
             id: "clip-bass",
@@ -248,6 +260,7 @@ function shortProject(): Project {
         pan: -0.4,
         locked: false,
         inserts: createDefaultTrackInserts(),
+        automation: createDefaultTrackAutomation(),
         clips: [
           {
             id: "clip-vox",
@@ -422,6 +435,7 @@ describe("bounceProjectStemsToWav", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          automation: createDefaultTrackAutomation(),
           clips: [],
         },
       ],
@@ -485,6 +499,7 @@ describe("bounceProjectStemsToWav", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          automation: createDefaultTrackAutomation(),
           clips: [],
         },
       ],
@@ -533,6 +548,7 @@ describe("bounceProjectStemsToWav", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          automation: createDefaultTrackAutomation(),
           clips: [
             {
               id: "clip-drums",
@@ -599,6 +615,7 @@ describe("bounceProjectStemsToWav", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          automation: createDefaultTrackAutomation(),
           clips: [
             {
               id: "clip-drums",
@@ -706,6 +723,7 @@ describe("bounceProjectStemsToWav", () => {
               pan: 0,
               locked: false,
               inserts: createDefaultTrackInserts(),
+              automation: createDefaultTrackAutomation(),
               clips: [
                 {
                   id: "clip-drums",

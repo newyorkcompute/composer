@@ -54,8 +54,15 @@ vi.mock("tone", () => {
 
   class MockPanner {
     id = toneId("Panner");
-    pan = { value: 0 };
-    constructor(_pan?: number) {}
+    pan = {
+      value: 0,
+      cancelScheduledValues: vi.fn(),
+      setValueAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
+    };
+    constructor(pan = 0) {
+      this.pan.value = pan;
+    }
     connect(target: { id?: string }) {
       recordConnect(this.id, target);
       return this;
@@ -264,9 +271,19 @@ describe("playbackEngine applyMix", () => {
     connectEdges.length = 0;
     channelInputs.length = 0;
     polySynthConnectTargets.length = 0;
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn(() => 1),
+    );
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
     playbackEngine.loadProject(cloneProject(DEMO_PROJECT));
     beginSession.mockClear();
     pruneToActiveClips.mockClear();
+  });
+
+  afterEach(() => {
+    playbackEngine.stop();
+    vi.unstubAllGlobals();
   });
 
   it("updates volume and pan without starting a resource session", () => {
@@ -279,6 +296,31 @@ describe("playbackEngine applyMix", () => {
 
     expect(beginSession).not.toHaveBeenCalled();
     expect(pruneToActiveClips).not.toHaveBeenCalled();
+    expect(transport.start).not.toHaveBeenCalled();
+  });
+
+  it("reschedules automation without restarting resources while playing", () => {
+    playbackEngine.loadProject(cloneProject(DEMO_PROJECT));
+    transport.start.mockClear();
+    void playbackEngine.play(cloneProject(DEMO_PROJECT), 0);
+    transport.start.mockClear();
+    beginSession.mockClear();
+    pruneToActiveClips.mockClear();
+
+    const next = cloneProject(DEMO_PROJECT);
+    next.tracks[0].automation = [
+      {
+        target: "track.volume",
+        enabled: true,
+        interpolation: "linear",
+        points: [{ id: "ap-1", beat: 2, value: 0.4 }],
+      },
+    ];
+    playbackEngine.applyMix(next);
+
+    expect(beginSession).not.toHaveBeenCalled();
+    expect(pruneToActiveClips).not.toHaveBeenCalled();
+    expect(transport.start).not.toHaveBeenCalled();
   });
 
   it("updates mute and solo without pruning clips", () => {
@@ -337,7 +379,7 @@ describe("playbackEngine insert chain wiring", () => {
     vi.unstubAllGlobals();
   });
 
-  it("routes instruments through the stable channel input and sequential enabled effects", async () => {
+  it("routes instruments through inserts, panner, automation gain, and audibility volume", async () => {
     const project = cloneProject(DEMO_PROJECT);
     project.lengthBars = 1;
     const track = project.tracks.find((candidate) => candidate.id === "trk-chords")!;

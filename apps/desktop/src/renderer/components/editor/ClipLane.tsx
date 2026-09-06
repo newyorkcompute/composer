@@ -24,6 +24,10 @@ import { AudioGenerationDraftRange } from "./AudioGenerationDraftRange";
 import { ClipBlock } from "./ClipBlock";
 import { ClipLaneContextMenu } from "./ClipLaneContextMenu";
 import { ClipLanePlayhead } from "./ClipLanePlayhead";
+import { TrackAutomationLane } from "./automation/TrackAutomationLane";
+import { ClipLaneTrackRow, resolveClipLaneAutomationActive } from "./ClipLaneTrackRow";
+import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
+import { useArrangementSession } from "@/hooks/useArrangementSession";
 
 export function ClipLane({
   commands,
@@ -39,6 +43,8 @@ export function ClipLane({
   onAudioGenerationDraftRangeChange?: (barRange: BarRange) => void;
 }) {
   const clipAreaRef = useRef<HTMLDivElement>(null);
+  const automationUi = useAutomationLaneUi();
+  const { snapMode } = useArrangementSession();
   const setSelectionBarRange = useSetSelectionBarRange();
   const { project: viewportProject } = useProjectContent();
   const { pixelsPerBeat: viewportPixelsPerBeat, trackRowHeight: viewportTrackRowHeight } =
@@ -55,6 +61,7 @@ export function ClipLane({
   const {
     project,
     store,
+    dispatch,
     pixelsPerBeat,
     trackRowHeight,
     beatsPerBar,
@@ -132,19 +139,18 @@ export function ClipLane({
             audioGenerationDraft?.trackId === track.id
               ? audioGenerationDraft.barRange
               : null;
+          const automationActive = resolveClipLaneAutomationActive(automationUi, track.id);
 
           return (
-            <div
+            <ClipLaneTrackRow
               key={track.id}
-              className={`editor-clip-row${isAudible ? "" : " is-inaudible"}`}
-              style={{ height: trackRowHeight }}
-              data-audible={isAudible ? "true" : "false"}
-              onPointerDown={(event) => handleRowPointerDown(event, trackIndex, track.id)}
-              onContextMenu={(event) => openLaneContextMenu(event, trackIndex, track.id)}
-              role="row"
-              tabIndex={0}
-              data-track-id={track.id}
-              data-track-index={trackIndex}
+              trackId={track.id}
+              trackIndex={trackIndex}
+              isAudible={isAudible}
+              trackRowHeight={trackRowHeight}
+              automationActive={automationActive}
+              onRowPointerDown={(event) => handleRowPointerDown(event, trackIndex, track.id)}
+              onRowContextMenu={(event) => openLaneContextMenu(event, trackIndex, track.id)}
             >
               {draftRange && (
                 <AudioGenerationDraftRange
@@ -199,7 +205,20 @@ export function ClipLane({
                   />
                 );
               })}
-            </div>
+              {automationActive && automationUi.visible ? (
+                <TrackAutomationLane
+                  track={track}
+                  target={automationUi.target}
+                  projectEndBeat={projectMaxBeat}
+                  pixelsPerBeat={pixelsPerBeat}
+                  trackRowHeight={trackRowHeight}
+                  snapMode={snapMode}
+                  beatsPerBar={beatsPerBar}
+                  dispatch={dispatch}
+                  selectedPointIds={automationUi.selectedPointIds}
+                />
+              ) : null}
+            </ClipLaneTrackRow>
           );
         })}
       {viewport.bottomSpacerHeight > 0 && (

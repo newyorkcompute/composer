@@ -15,6 +15,7 @@ import {
 } from "./helpers";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "./types";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 
 describe("projectReducer", () => {
   it("loads a project with clean history and no preview", () => {
@@ -440,6 +441,7 @@ describe("projectReducer", () => {
       pan: 0,
       locked: false,
       inserts: createDefaultTrackInserts(),
+      automation: createDefaultTrackAutomation(),
       clips: [],
     };
     state = projectReducer(state, { type: "ADD_MIDI_TRACK", track: midiTrack });
@@ -455,6 +457,7 @@ describe("projectReducer", () => {
       pan: 0,
       locked: false,
       inserts: createDefaultTrackInserts(),
+      automation: createDefaultTrackAutomation(),
       clips: [],
     };
     state = projectReducer(state, { type: "ADD_AUDIO_TRACK", track: audioTrack });
@@ -1012,6 +1015,7 @@ describe("projectReducer", () => {
       pan: 0,
       locked: false,
       inserts: createDefaultTrackInserts(),
+      automation: createDefaultTrackAutomation(),
       clips: [
         {
           id: "clip-audio-replace",
@@ -1364,6 +1368,193 @@ describe("content revision dirty tracking", () => {
     expect(projectPlaybackContentLoadKey(state)).toBe(contentBefore);
     expect(projectPlaybackFingerprint(state)).toBe(fingerprintBefore);
     expect(projectPlaybackMixLoadKey(state)).not.toBe(mixBefore);
+  });
+});
+
+describe("track automation store actions", () => {
+  it("upserts, moves, deletes, toggles, and clears automation with undo/redo", () => {
+    let state = createInitialStore();
+    const revisionBefore = state.contentRevision;
+
+    state = projectReducer(state, {
+      type: "UPSERT_TRACK_AUTOMATION_POINT",
+      trackId: "trk-drums",
+      target: "track.volume",
+      point: { id: "ap-1", beat: 2, value: 0.6 },
+    });
+    expect(state.contentRevision).toBe(revisionBefore + 1);
+    expect(state.committed.tracks[0]?.automation[0]?.points[0]?.value).toBe(0.6);
+
+    state = projectReducer(state, {
+      type: "MOVE_TRACK_AUTOMATION_POINT",
+      trackId: "trk-drums",
+      target: "track.volume",
+      pointId: "ap-1",
+      beat: 8,
+    });
+    expect(state.committed.tracks[0]?.automation[0]?.points[0]?.beat).toBe(8);
+
+    state = projectReducer(state, {
+      type: "SET_TRACK_AUTOMATION_ENABLED",
+      trackId: "trk-drums",
+      target: "track.volume",
+      enabled: false,
+    });
+    expect(state.committed.tracks[0]?.automation[0]?.enabled).toBe(false);
+
+    state = projectReducer(state, {
+      type: "DELETE_TRACK_AUTOMATION_POINTS",
+      trackId: "trk-drums",
+      target: "track.volume",
+      pointIds: ["ap-1"],
+    });
+    expect(state.committed.tracks[0]?.automation).toEqual([]);
+
+    state = projectReducer(state, {
+      type: "UPSERT_TRACK_AUTOMATION_POINT",
+      trackId: "trk-drums",
+      target: "track.pan",
+      point: { id: "ap-2", beat: 1, value: -0.25 },
+    });
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.tracks[0]?.automation).toEqual([]);
+    state = projectReducer(state, { type: "REDO" });
+    expect(state.committed.tracks[0]?.automation[0]?.target).toBe("track.pan");
+
+    state = projectReducer(state, {
+      type: "CLEAR_TRACK_AUTOMATION_LANE",
+      trackId: "trk-drums",
+      target: "track.pan",
+    });
+    expect(state.committed.tracks[0]?.automation).toEqual([]);
+  });
+
+  it("blocks automation edits on missing or locked tracks without history", () => {
+    let state = createInitialStore();
+    const revision = state.contentRevision;
+    state = projectReducer(state, {
+      type: "UPSERT_TRACK_AUTOMATION_POINT",
+      trackId: "missing",
+      target: "track.volume",
+      point: { beat: 1, value: 1 },
+    });
+    expect(state.contentRevision).toBe(revision);
+
+    const lockedTrack = state.committed.tracks[0]!;
+    state = {
+      ...state,
+      committed: {
+        ...state.committed,
+        tracks: state.committed.tracks.map((track) =>
+          track.id === lockedTrack.id ? { ...track, locked: true } : track,
+        ),
+      },
+    };
+    state = projectReducer(state, {
+      type: "UPSERT_TRACK_AUTOMATION_POINT",
+      trackId: lockedTrack.id,
+      target: "track.volume",
+      point: { beat: 1, value: 1 },
+    });
+    expect(state.contentRevision).toBe(revision);
+  });
+
+  it("no-ops identical automation upserts", () => {
+    let state = createInitialStore();
+    state = projectReducer(state, {
+      type: "UPSERT_TRACK_AUTOMATION_POINT",
+      trackId: "trk-drums",
+      target: "track.volume",
+      point: { id: "ap-1", beat: 2, value: 0.6 },
+    });
+    const revision = state.contentRevision;
+    state = projectReducer(state, {
+      type: "UPSERT_TRACK_AUTOMATION_POINT",
+      trackId: "trk-drums",
+      target: "track.volume",
+      point: { id: "ap-1", beat: 2, value: 0.6 },
+    });
+    expect(state.contentRevision).toBe(revision);
+  });
+
+  it("rejects invalid targets and invalid point input without history", () => {
+    let state = createInitialStore();
+    const revision = state.contentRevision;
+
+    state = projectReducer(state, {
+      type: "UPSERT_TRACK_AUTOMATION_POINT",
+      trackId: "trk-drums",
+      target: "track.insert.eq.lowDb" as "track.volume",
+      point: { beat: 1, value: 1 },
+    });
+    expect(state.contentRevision).toBe(revision);
+
+    state = projectReducer(state, {
+      type: "UPSERT_TRACK_AUTOMATION_POINT",
+      trackId: "trk-drums",
+      target: "track.volume",
+      point: { beat: 1, value: Number.NaN },
+    });
+    expect(state.contentRevision).toBe(revision);
+
+    state = projectReducer(state, {
+      type: "MOVE_TRACK_AUTOMATION_POINT",
+      trackId: "trk-drums",
+      target: "track.pan",
+      pointId: "missing",
+      beat: Number.POSITIVE_INFINITY,
+    });
+    expect(state.contentRevision).toBe(revision);
+  });
+
+  it("clamps upsert beats to the current project end", () => {
+    let state = createInitialStore();
+    state = projectReducer(state, {
+      type: "UPSERT_TRACK_AUTOMATION_POINT",
+      trackId: "trk-drums",
+      target: "track.volume",
+      point: { beat: 9999, value: 0.5 },
+    });
+    const endBeat =
+      state.committed.lengthBars * state.committed.timeSignature.beatsPerBar;
+    expect(state.committed.tracks[0]?.automation[0]?.points[0]?.beat).toBe(endBeat);
+  });
+
+  it("batch-moves selected automation points in one history entry", () => {
+    let state = createInitialStore();
+    state = projectReducer(state, {
+      type: "UPSERT_TRACK_AUTOMATION_POINT",
+      trackId: "trk-drums",
+      target: "track.volume",
+      point: { id: "ap-1", beat: 2, value: 0.5 },
+    });
+    state = projectReducer(state, {
+      type: "UPSERT_TRACK_AUTOMATION_POINT",
+      trackId: "trk-drums",
+      target: "track.volume",
+      point: { id: "ap-2", beat: 4, value: 1 },
+    });
+    const revisionBefore = state.contentRevision;
+
+    state = projectReducer(state, {
+      type: "MOVE_TRACK_AUTOMATION_POINTS",
+      trackId: "trk-drums",
+      target: "track.volume",
+      moves: [
+        { pointId: "ap-1", beat: 3, value: 0.5 },
+        { pointId: "ap-2", beat: 5, value: 1 },
+      ],
+    });
+
+    expect(state.contentRevision).toBe(revisionBefore + 1);
+    expect(state.committed.tracks[0]?.automation[0]?.points.map((point) => point.beat)).toEqual([
+      3, 5,
+    ]);
+
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.tracks[0]?.automation[0]?.points.map((point) => point.beat)).toEqual([
+      2, 4,
+    ]);
   });
 });
 

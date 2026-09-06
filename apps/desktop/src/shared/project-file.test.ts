@@ -1,3 +1,4 @@
+import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import type { ElevenLabsAudioGenerationMetadata, Project } from "@/lib/project/types";
@@ -30,6 +31,7 @@ const DEMO_WITH_AUDIO: Project = {
       pan: 0,
       locked: false,
       inserts: createDefaultTrackInserts(),
+      automation: createDefaultTrackAutomation(),
       clips: [
         {
           id: "clip-vox-hook",
@@ -90,6 +92,7 @@ function projectWithMigratedInserts<T extends { tracks: readonly object[] }>(
     tracks: project.tracks.map((track) => ({
       ...track,
       inserts: createDefaultTrackInserts(),
+      automation: createDefaultTrackAutomation(),
     })),
   };
 }
@@ -739,7 +742,7 @@ describe("project file document schema", () => {
     };
 
     const document = createProjectFileDocument(project);
-    expect(document.formatVersion).toBe(10);
+    expect(document.formatVersion).toBe(11);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success).toBe(true);
     if (parsed.success) {
@@ -1247,6 +1250,143 @@ describe("project file document schema", () => {
     ];
 
     for (const document of invalidMetadataDocuments) {
+      expect(safeParseProjectFile(document).success).toBe(false);
+    }
+  });
+
+  it("migrates v10 project documents with empty automation arrays", () => {
+    const v10Project = {
+      ...DEMO_WITH_AUDIO,
+      tracks: DEMO_WITH_AUDIO.tracks.map(({ automation: _automation, ...track }) => track),
+    };
+    const parsed = safeParseProjectFile({
+      formatVersion: 10,
+      project: v10Project,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      for (const track of parsed.data.project.tracks) {
+        expect(track.automation).toEqual([]);
+      }
+    }
+  });
+
+  it("round-trips v11 automation lanes with independent references on save", () => {
+    const project: Project = {
+      ...DEMO_WITH_AUDIO,
+      tracks: DEMO_WITH_AUDIO.tracks.map((track, index) =>
+        index === 0
+          ? {
+              ...track,
+              automation: [
+                {
+                  target: "track.volume",
+                  enabled: true,
+                  interpolation: "linear",
+                  points: [
+                    { id: "ap-1", beat: 0, value: 0.5 },
+                    { id: "ap-2", beat: 4, value: 1.2 },
+                  ],
+                },
+              ],
+            }
+          : track,
+      ),
+    };
+
+    const document = createProjectFileDocument(project);
+    expect(document.formatVersion).toBe(11);
+    const parsed = safeParseProjectFile(document);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+
+    const drums = parsed.data.project.tracks.find((track) => track.id === "trk-drums");
+    expect(drums?.automation[0]?.points).toHaveLength(2);
+    expect(document.project.tracks[0]?.automation).not.toBe(
+      parsed.data.project.tracks[0]?.automation,
+    );
+    expect(document.project.tracks[0]?.automation[0]?.points).not.toBe(
+      parsed.data.project.tracks[0]?.automation[0]?.points,
+    );
+  });
+
+  it("rejects invalid automation documents", () => {
+    const base = createProjectFileDocument(DEMO_WITH_AUDIO).project;
+    const invalidDocuments = [
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: {
+          ...base,
+          tracks: [
+            {
+              ...base.tracks[0],
+              automation: [
+                {
+                  target: "track.volume",
+                  enabled: true,
+                  interpolation: "linear",
+                  points: [],
+                },
+                {
+                  target: "track.volume",
+                  enabled: true,
+                  interpolation: "linear",
+                  points: [],
+                },
+              ],
+            },
+            ...base.tracks.slice(1),
+          ],
+        },
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: {
+          ...base,
+          tracks: [
+            {
+              ...base.tracks[0],
+              automation: [
+                {
+                  target: "track.volume",
+                  enabled: true,
+                  interpolation: "linear",
+                  points: [
+                    { id: "p1", beat: 2, value: 1 },
+                    { id: "p2", beat: 2, value: 0.5 },
+                  ],
+                },
+              ],
+            },
+            ...base.tracks.slice(1),
+          ],
+        },
+      },
+      {
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: {
+          ...base,
+          tracks: [
+            {
+              ...base.tracks[0],
+              automation: [
+                {
+                  target: "track.insert.eq.lowDb",
+                  enabled: true,
+                  interpolation: "linear",
+                  points: [],
+                },
+              ],
+            },
+            ...base.tracks.slice(1),
+          ],
+        },
+      },
+    ];
+
+    for (const document of invalidDocuments) {
       expect(safeParseProjectFile(document).success).toBe(false);
     }
   });

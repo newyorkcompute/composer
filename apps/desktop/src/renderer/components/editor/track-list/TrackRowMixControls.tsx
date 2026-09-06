@@ -16,6 +16,8 @@ import {
   trackVolumeDbToLinear,
 } from "@/lib/audio/track-volume";
 import type { StoreAction, Track } from "@/lib/project";
+import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
+import { getAutomationLane } from "@composer/desktop/shared/track-automation";
 import { cn } from "@/lib/utils";
 import { TrackLevelMeter } from "../TrackLevelMeter";
 
@@ -26,9 +28,23 @@ function stopRowOverlay(event: { stopPropagation: () => void }) {
 type TrackRowMixControlsProps = {
   track: Track;
   dispatch: (action: StoreAction) => void;
+  automationUi: AutomationLaneUiSnapshot;
 };
 
-export function TrackRowMixControls({ track, dispatch }: TrackRowMixControlsProps) {
+function baselineTooltip(
+  track: Track,
+  target: "track.volume" | "track.pan",
+  automationUi: AutomationLaneUiSnapshot,
+): string | undefined {
+  if (automationUi.visible === false || automationUi.trackId !== track.id) return undefined;
+  const lane = getAutomationLane(track.automation, target);
+  if (!lane || lane.points.length === 0) return undefined;
+  return target === "track.volume"
+    ? "Baseline volume before the first automation point"
+    : "Baseline pan before the first automation point";
+}
+
+export function TrackRowMixControls({ track, dispatch, automationUi }: TrackRowMixControlsProps) {
   const [draftVolumeDb, setDraftVolumeDb] = useState(() =>
     linearTrackVolumeToDb(track.volume),
   );
@@ -108,6 +124,7 @@ export function TrackRowMixControls({ track, dispatch }: TrackRowMixControlsProp
           max={1}
           step={0.01}
           value={[draftPan]}
+          title={baselineTooltip(track, "track.pan", automationUi)}
           onValueChange={([pan]) => setDraftPan(pan)}
           onValueCommit={commitPan}
           onPointerDown={beginPanDrag}
@@ -169,7 +186,7 @@ export function TrackRowMixControls({ track, dispatch }: TrackRowMixControlsProp
           </div>
         </TooltipTrigger>
         <TooltipContent side="top" sideOffset={5}>
-          {formatTrackVolumeDb(draftVolumeDb)}
+          {baselineTooltip(track, "track.volume", automationUi) ?? formatTrackVolumeDb(draftVolumeDb)}
         </TooltipContent>
       </Tooltip>
     </div>
