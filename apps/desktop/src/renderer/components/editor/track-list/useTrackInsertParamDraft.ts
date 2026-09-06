@@ -1,32 +1,35 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 /** Local slider draft that commits once on release for undo-friendly insert edits. */
 export function useTrackInsertParamDraft(
   committedValue: number,
   onCommit: (value: number) => void,
 ) {
-  const [draftValue, setDraftValue] = useState(committedValue);
+  const [draftOverride, setDraftOverride] = useState<number | null>(null);
   const isDraggingRef = useRef(false);
 
-  useEffect(() => {
-    if (isDraggingRef.current) return;
-    setDraftValue(committedValue);
-  }, [committedValue]);
+  const activeOverride =
+    draftOverride !== null && draftOverride !== committedValue ? draftOverride : null;
+  const draftValue = activeOverride ?? committedValue;
 
   const beginDrag = () => {
     isDraggingRef.current = true;
-    setDraftValue(committedValue);
+    setDraftOverride(committedValue);
+  };
+
+  const setDraftValue = (value: number) => {
+    setDraftOverride(value);
   };
 
   const cancelDrag = () => {
     isDraggingRef.current = false;
-    setDraftValue(committedValue);
+    setDraftOverride(null);
   };
 
   const commitDrag = ([value]: number[]) => {
     isDraggingRef.current = false;
-    setDraftValue(value);
     onCommit(value);
+    setDraftOverride(null);
   };
 
   const handleBlur = () => {

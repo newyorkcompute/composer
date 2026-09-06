@@ -11,7 +11,7 @@ const transport = vi.hoisted(() => ({
   clear: vi.fn(),
 }));
 
-const { connectEdges, channelInputs, polySynthConnectTargets, membraneConnectTargets, reverbReadyState } = vi.hoisted(() => ({
+const playbackToneState = vi.hoisted(() => ({
   connectEdges: [] as Array<{ from: string; to: string }>,
   channelInputs: [] as string[],
   polySynthConnectTargets: [] as unknown[],
@@ -20,7 +20,11 @@ const { connectEdges, channelInputs, polySynthConnectTargets, membraneConnectTar
     autoResolve: true,
     resolveQueue: [] as Array<(value: void) => void>,
   },
+  eqConstructorReject: false,
 }));
+
+const { connectEdges, channelInputs, polySynthConnectTargets, membraneConnectTargets, reverbReadyState } =
+  playbackToneState;
 
 vi.mock("tone", () => {
   let nodeCounter = 0;
@@ -75,6 +79,7 @@ vi.mock("tone", () => {
     mid = { value: 0 };
     high = { value: 0 };
     constructor(params?: { low?: number; mid?: number; high?: number }) {
+      if (playbackToneState.eqConstructorReject) throw new Error("eq ctor failed");
       super("EQ3");
       this.id = toneId("EQ3");
       this.low.value = params?.low ?? 0;
@@ -192,6 +197,10 @@ vi.mock("tone", () => {
 
 import { cloneProject } from "@/lib/project";
 import { DEMO_PROJECT } from "@/lib/project/demo";
+import {
+  getTrackInsertWarnings,
+  resetTrackInsertWarningStoreForTests,
+} from "./track-insert-warning-store";
 import { PlaybackRequestState } from "./playback-request-state";
 import { PlaybackResourceCache } from "./playback-resources";
 import { meterAnimationRunner, playbackEngine } from "./playback-engine";
@@ -315,6 +324,7 @@ describe("playbackEngine insert chain wiring", () => {
     polySynthConnectTargets.length = 0;
     reverbReadyState.autoResolve = true;
     reverbReadyState.resolveQueue.length = 0;
+    playbackToneState.eqConstructorReject = false;
     vi.stubGlobal(
       "requestAnimationFrame",
       vi.fn(() => 1),
@@ -434,6 +444,70 @@ describe("playbackEngine insert chain wiring", () => {
     next.tracks[0].volume = 0.5;
     playbackEngine.applyMix(next);
     expect(channel?.insertChain.nodes.reverb?.wet.value).toBe(0.45);
+  });
+
+  it("publishes insert warnings independently per track", () => {
+    resetTrackInsertWarningStoreForTests();
+    playbackToneState.eqConstructorReject = true;
+
+    const project = cloneProject(DEMO_PROJECT);
+    for (const track of project.tracks) {
+      track.inserts = {
+        ...track.inserts,
+        eq: { ...track.inserts.eq, bypass: false },
+      };
+    }
+
+    playbackEngine.loadProject(project);
+
+    const warnedTrackIds = project.tracks
+      .map((track) => track.id)
+      .filter((trackId) => getTrackInsertWarnings(trackId).length > 0);
+
+    expect(warnedTrackIds.length).toBeGreaterThanOrEqual(2);
+    playbackToneState.eqConstructorReject = false;
+  });
+
+  it("clears warnings when a track is removed from the project", () => {
+    resetTrackInsertWarningStoreForTests();
+    playbackToneState.eqConstructorReject = true;
+
+    const project = cloneProject(DEMO_PROJECT);
+    project.tracks[0]!.inserts = {
+      ...project.tracks[0]!.inserts,
+      eq: { ...project.tracks[0]!.inserts.eq, bypass: false },
+    };
+    playbackEngine.loadProject(project);
+
+    const removedTrackId = project.tracks[0]!.id;
+    expect(getTrackInsertWarnings(removedTrackId).length).toBeGreaterThan(0);
+
+    const next = cloneProject(project);
+    next.tracks = next.tracks.filter((track) => track.id !== removedTrackId);
+    playbackEngine.loadProject(next);
+
+    expect(getTrackInsertWarnings(removedTrackId)).toHaveLength(0);
+    playbackToneState.eqConstructorReject = false;
+  });
+
+  it("clears all warnings when switching to a different project", () => {
+    resetTrackInsertWarningStoreForTests();
+    playbackToneState.eqConstructorReject = true;
+
+    const project = cloneProject(DEMO_PROJECT);
+    project.tracks[0]!.inserts = {
+      ...project.tracks[0]!.inserts,
+      eq: { ...project.tracks[0]!.inserts.eq, bypass: false },
+    };
+    playbackEngine.loadProject(project);
+    expect(getTrackInsertWarnings(project.tracks[0]!.id).length).toBeGreaterThan(0);
+
+    const otherProject = cloneProject(DEMO_PROJECT);
+    otherProject.id = "proj-other";
+    playbackEngine.loadProject(otherProject);
+
+    expect(getTrackInsertWarnings(project.tracks[0]!.id)).toHaveLength(0);
+    playbackToneState.eqConstructorReject = false;
   });
 });
 

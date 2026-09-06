@@ -53,16 +53,23 @@ describe("useTrackInsertParamDraft", () => {
 
   it("keeps keyboard-committed draft on blur when not dragging", () => {
     const onCommit = vi.fn();
-    const { result } = renderHook(() => useTrackInsertParamDraft(0, onCommit));
+    const { result, rerender } = renderHook(
+      ({ value }) => useTrackInsertParamDraft(value, onCommit),
+      { initialProps: { value: 0 } },
+    );
 
     act(() => {
       result.current.setDraftValue(2);
       result.current.commitDrag([2]);
       result.current.handleBlur();
     });
+    rerender({ value: 2 });
 
     expect(result.current.draftValue).toBe(2);
     expect(onCommit).toHaveBeenCalledWith(2);
+
+    rerender({ value: 0 });
+    expect(result.current.draftValue).toBe(0);
   });
 
   it("reverts draft on blur only while pointer drag is active", () => {
@@ -76,6 +83,21 @@ describe("useTrackInsertParamDraft", () => {
     });
 
     expect(result.current.draftValue).toBe(1);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("reflects external undo and redo immediately when idle", () => {
+    const onCommit = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ value }) => useTrackInsertParamDraft(value, onCommit),
+      { initialProps: { value: 2 } },
+    );
+
+    rerender({ value: 5 });
+    expect(result.current.draftValue).toBe(5);
+
+    rerender({ value: 2 });
+    expect(result.current.draftValue).toBe(2);
     expect(onCommit).not.toHaveBeenCalled();
   });
 });

@@ -105,6 +105,7 @@ function emitInsertWarning(
   chain.warnings.push({ ...warning });
   options.onInsertWarning?.(warning);
 
+  // Deprecated global callback only; per-track handlers always receive onInsertWarning above.
   if (!INSERT_WARNING_CLASSES.has(classKey)) {
     INSERT_WARNING_CLASSES.add(classKey);
     options.onReverbWarning?.(warning.message);

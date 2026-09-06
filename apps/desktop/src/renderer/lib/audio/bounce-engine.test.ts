@@ -1,7 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project";
 import type { Project } from "@/lib/project";
-import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, getStemBounceConcurrency, sanitizeStemFilePart, scheduleAudioEvents } from "./bounce-engine";
+import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, dedupeBounceEffectWarnings, getStemBounceConcurrency, sanitizeStemFilePart, scheduleAudioEvents, summarizeBounceEffectWarnings } from "./bounce-engine";
+import {
+  getTrackInsertWarnings,
+  publishTrackInsertWarning,
+  resetTrackInsertWarningStoreForTests,
+} from "./track-insert-warning-store";
 import { buildBounceSchedule } from "./bounce-schedule";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import { audioLookaheadScheduleEvent } from "./playback-schedule";
@@ -17,6 +22,7 @@ const bounceToneState = vi.hoisted(() => ({
   effectCreations: [] as string[],
   connectEdges: [] as Array<{ from: string; to: string }>,
   reverbGenerateCalls: 0,
+  eqConstructorReject: false,
 }));
 
 const { Offline, pannerPans, volumeDbs, grainStarts, playerStarts, effectCreations, connectEdges } =
@@ -67,6 +73,9 @@ vi.mock("tone", () => {
     mid = { value: 0 };
     high = { value: 0 };
     constructor(params?: { low?: number; mid?: number; high?: number }) {
+      if (bounceToneState.eqConstructorReject) {
+        throw new Error("eq ctor failed");
+      }
       bounceToneState.effectCreations.push("EQ3");
       this.low.value = params?.low ?? 0;
       this.mid.value = params?.mid ?? 0;
@@ -288,6 +297,7 @@ afterEach(() => {
   effectCreations.length = 0;
   connectEdges.length = 0;
   bounceToneState.reverbGenerateCalls = 0;
+  bounceToneState.eqConstructorReject = false;
 });
 
 describe("bounceProjectToWav", () => {
@@ -1056,5 +1066,71 @@ describe("bounce insert chains", () => {
 
     expect(effectCreations.filter((kind) => kind === "Reverb")).toHaveLength(1);
     expect(bounceToneState.reverbGenerateCalls).toBe(0);
+  });
+
+  it("returns local effect warnings without touching the live warning store", async () => {
+    resetTrackInsertWarningStoreForTests();
+    publishTrackInsertWarning({
+      trackId: "trk-live",
+      slot: "eq",
+      message: "Live EQ warning",
+    });
+
+    const buffer = fakeAudioBuffer();
+    Offline.mockImplementation(async (callback) => {
+      await callback({
+        transport: { schedule: () => 1, start: () => undefined },
+      });
+      return { get: () => buffer };
+    });
+
+    bounceToneState.eqConstructorReject = true;
+    const inserts = createDefaultTrackInserts();
+    inserts.eq.bypass = false;
+
+    const project: Project = {
+      ...shortProject(),
+      tracks: [
+        {
+          ...shortProject().tracks[0]!,
+          id: "trk-bounce-a",
+          inserts: { ...inserts },
+        },
+      ],
+    };
+
+    const result = await bounceProjectToWav(project, { loadAudioBuffer: async () => null });
+
+    expect(result.effectWarnings.length).toBeGreaterThan(0);
+    expect(result.effectWarnings[0]?.trackId).toBe("trk-bounce-a");
+    expect(result.effectWarnings[0]?.slot).toBe("eq");
+    expect(getTrackInsertWarnings("trk-live")).toHaveLength(1);
+    expect(getTrackInsertWarnings("trk-bounce-a")).toHaveLength(0);
+  });
+
+  it("summarizes bounce effect warnings for export confirm", () => {
+    const summary = summarizeBounceEffectWarnings(
+      [
+        { trackId: "trk-a", slot: "eq", message: "EQ failed to initialize; slot bypassed." },
+        { trackId: "trk-b", slot: "reverb", message: "Reverb impulse failed to generate; slot bypassed." },
+      ],
+      [
+        { id: "trk-a", name: "Lead" },
+        { id: "trk-b", name: "Drums" },
+      ],
+    );
+
+    expect(summary).toContain("EQ on Lead");
+    expect(summary).toContain("Reverb on Drums");
+    expect(summary).toContain("Save anyway?");
+  });
+
+  it("dedupes stem warnings across the batch", () => {
+    const deduped = dedupeBounceEffectWarnings([
+      { trackId: "trk-a", slot: "eq", message: "EQ failed" },
+      { trackId: "trk-a", slot: "eq", message: "EQ failed" },
+      { trackId: "trk-b", slot: "eq", message: "EQ failed" },
+    ]);
+    expect(deduped).toHaveLength(2);
   });
 });
