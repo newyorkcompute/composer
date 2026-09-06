@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AudioClip } from "@/lib/project";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
+import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 
 const mockDispose = vi.fn();
 const mockStop = vi.fn();
@@ -25,7 +26,10 @@ vi.mock("tone", () => {
     };
     dispose = mockDispose;
     disconnect = mockDisconnect;
-    connect = mockConnect;
+    connect = vi.fn(function connect(this: MockGain, target: unknown) {
+      mockConnect(target);
+      return this;
+    });
   }
 
   class MockPlayer {
@@ -172,6 +176,7 @@ describe("activeAudioClipResources", () => {
         volume: 1,
         pan: 0,
         locked: false,
+        inserts: createDefaultTrackInserts(),
         clips: [testClip("clip-a", "assets/a.wav"), stretchClip("clip-b")],
       },
     ]);

@@ -5,6 +5,8 @@ import {
   BounceCancelledError,
   bounceProjectStemsToWav,
   bounceProjectToWav,
+  summarizeBounceEffectWarnings,
+  dedupeBounceEffectWarnings,
   type BounceProgress,
 } from "@/lib/audio/bounce-engine";
 import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
@@ -122,6 +124,13 @@ export function useProjectExport(): {
         if (!proceed) return;
       }
 
+      if (result.effectWarnings.length > 0) {
+        const proceed = window.confirm(
+          summarizeBounceEffectWarnings(result.effectWarnings, store.committed.tracks),
+        );
+        if (!proceed) return;
+      }
+
       throwIfExportAborted(controller.signal);
       assertExportWavSize(result.wav.byteLength);
 
@@ -178,6 +187,16 @@ export function useProjectExport(): {
         const skipped = missingAssets.length;
         const proceed = window.confirm(
           `${skipped} audio asset${skipped === 1 ? " was" : "s were"} missing and skipped in this bounce. Save the stems anyway?`,
+        );
+        if (!proceed) return;
+      }
+
+      const effectWarnings = dedupeBounceEffectWarnings(
+        stems.flatMap((stem) => stem.effectWarnings),
+      );
+      if (effectWarnings.length > 0) {
+        const proceed = window.confirm(
+          summarizeBounceEffectWarnings(effectWarnings, store.committed.tracks),
         );
         if (!proceed) return;
       }

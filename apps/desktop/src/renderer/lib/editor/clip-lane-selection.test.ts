@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 import type { AudioClip, MidiClip, Selection, Track } from "@/lib/project";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import {
@@ -50,6 +51,7 @@ const tracks: readonly Track[] = [
     solo: false,
     locked: false,
     instrumentId: "piano",
+    inserts: createDefaultTrackInserts(),
     clips: [midiClipA, midiClipB],
   },
   {
@@ -61,6 +63,7 @@ const tracks: readonly Track[] = [
     mute: false,
     solo: false,
     locked: false,
+    inserts: createDefaultTrackInserts(),
     clips: [audioClip],
   },
 ];

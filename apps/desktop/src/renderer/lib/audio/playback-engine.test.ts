@@ -11,8 +11,36 @@ const transport = vi.hoisted(() => ({
   clear: vi.fn(),
 }));
 
+const playbackToneState = vi.hoisted(() => ({
+  connectEdges: [] as Array<{ from: string; to: string }>,
+  channelInputs: [] as string[],
+  polySynthConnectTargets: [] as unknown[],
+  membraneConnectTargets: [] as unknown[],
+  reverbReadyState: {
+    autoResolve: true,
+    resolveQueue: [] as Array<(value: void) => void>,
+  },
+  eqConstructorReject: false,
+}));
+
+const { connectEdges, channelInputs, polySynthConnectTargets, membraneConnectTargets, reverbReadyState } =
+  playbackToneState;
+
 vi.mock("tone", () => {
+  let nodeCounter = 0;
+  function toneId(kind: string): string {
+    return `${kind}-${nodeCounter++}`;
+  }
+
+  function recordConnect(from: string, target: { id?: string } | undefined): typeof target {
+    if (target && typeof target === "object" && "id" in target && target.id) {
+      connectEdges.push({ from, to: target.id });
+    }
+    return target as typeof target;
+  }
+
   class MockVolume {
+    id = toneId("Volume");
     volume = { value: 0 };
     constructor(_db?: number) {}
     connect() {
@@ -25,24 +53,92 @@ vi.mock("tone", () => {
   }
 
   class MockPanner {
+    id = toneId("Panner");
     pan = { value: 0 };
     constructor(_pan?: number) {}
-    connect() {
+    connect(target: { id?: string }) {
+      recordConnect(this.id, target);
       return this;
     }
     dispose() {}
   }
 
+  class MockEffect {
+    id = toneId("Effect");
+    constructor(public kind: string) {}
+    connect(target: { id?: string }) {
+      recordConnect(this.id, target);
+      return this;
+    }
+    disconnect() {}
+    dispose() {}
+  }
+
+  class MockEQ3 extends MockEffect {
+    low = { value: 0 };
+    mid = { value: 0 };
+    high = { value: 0 };
+    constructor(params?: { low?: number; mid?: number; high?: number }) {
+      if (playbackToneState.eqConstructorReject) throw new Error("eq ctor failed");
+      super("EQ3");
+      this.id = toneId("EQ3");
+      this.low.value = params?.low ?? 0;
+      this.mid.value = params?.mid ?? 0;
+      this.high.value = params?.high ?? 0;
+    }
+  }
+
+  class MockCompressor extends MockEffect {
+    threshold = { value: 0 };
+    ratio = { value: 1 };
+    attack = { value: 0.01 };
+    release = { value: 0.2 };
+    knee = { value: 6 };
+    constructor(_params?: Record<string, number>) {
+      super("Compressor");
+      this.id = toneId("Compressor");
+    }
+  }
+
+  class MockReverb extends MockEffect {
+    decay = 1;
+    preDelay = 0;
+    wet = { value: 0 };
+    ready: Promise<void>;
+    generate = vi.fn().mockResolvedValue(undefined);
+    constructor(params?: { decay?: number; preDelay?: number; wet?: number }) {
+      super("Reverb");
+      this.id = toneId("Reverb");
+      this.decay = params?.decay ?? 1;
+      this.preDelay = params?.preDelay ?? 0;
+      this.wet.value = params?.wet ?? 0;
+      this.ready = new Promise<void>((resolve) => {
+        reverbReadyState.resolveQueue.push(resolve);
+        if (reverbReadyState.autoResolve) {
+          queueMicrotask(() => resolve());
+        }
+      });
+    }
+  }
+
   return {
     Volume: MockVolume,
     Panner: MockPanner,
+    EQ3: MockEQ3,
+    Compressor: MockCompressor,
+    Reverb: MockReverb,
     Gain: class MockGain {
+      id = toneId("Gain");
       gain = {
         cancelScheduledValues: vi.fn(),
         setValueAtTime: vi.fn(),
         linearRampToValueAtTime: vi.fn(),
       };
-      connect() {
+      constructor(_value?: number) {
+        channelInputs.push(this.id);
+      }
+      connect(target?: { id?: string }) {
+        recordConnect(this.id, target);
         return this;
       }
       disconnect() {}
@@ -50,7 +146,8 @@ vi.mock("tone", () => {
     },
     PolySynth: class MockPolySynth {
       constructor() {}
-      connect() {
+      connect(target: unknown) {
+        polySynthConnectTargets.push(target);
         return this;
       }
       triggerAttackRelease() {}
@@ -59,7 +156,8 @@ vi.mock("tone", () => {
     },
     MembraneSynth: class MockMembraneSynth {
       constructor() {}
-      connect() {
+      connect(target: unknown) {
+        membraneConnectTargets.push(target);
         return this;
       }
       triggerAttackRelease() {}
@@ -99,6 +197,10 @@ vi.mock("tone", () => {
 
 import { cloneProject } from "@/lib/project";
 import { DEMO_PROJECT } from "@/lib/project/demo";
+import {
+  getTrackInsertWarnings,
+  resetTrackInsertWarningStoreForTests,
+} from "./track-insert-warning-store";
 import { PlaybackRequestState } from "./playback-request-state";
 import { PlaybackResourceCache } from "./playback-resources";
 import { meterAnimationRunner, playbackEngine } from "./playback-engine";
@@ -159,6 +261,9 @@ describe("playbackEngine applyMix", () => {
   beforeEach(() => {
     beginSession = vi.spyOn(PlaybackResourceCache.prototype, "beginSession");
     pruneToActiveClips = vi.spyOn(PlaybackResourceCache.prototype, "pruneToActiveClips");
+    connectEdges.length = 0;
+    channelInputs.length = 0;
+    polySynthConnectTargets.length = 0;
     playbackEngine.loadProject(cloneProject(DEMO_PROJECT));
     beginSession.mockClear();
     pruneToActiveClips.mockClear();
@@ -195,6 +300,214 @@ describe("playbackEngine applyMix", () => {
 
     expect(beginSession).toHaveBeenCalledTimes(1);
     expect(pruneToActiveClips).toHaveBeenCalledTimes(1);
+  });
+
+  it("updates insert params without starting a resource session", () => {
+    const next = cloneProject(DEMO_PROJECT);
+    next.tracks[0].inserts = {
+      ...next.tracks[0].inserts,
+      eq: { ...next.tracks[0].inserts.eq, bypass: false, lowDb: 4 },
+    };
+
+    playbackEngine.applyMix(next);
+
+    expect(beginSession).not.toHaveBeenCalled();
+    expect(pruneToActiveClips).not.toHaveBeenCalled();
+  });
+});
+
+describe("playbackEngine insert chain wiring", () => {
+  beforeEach(() => {
+    playbackEngine.dispose();
+    connectEdges.length = 0;
+    channelInputs.length = 0;
+    polySynthConnectTargets.length = 0;
+    reverbReadyState.autoResolve = true;
+    reverbReadyState.resolveQueue.length = 0;
+    playbackToneState.eqConstructorReject = false;
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn(() => 1),
+    );
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  });
+
+  afterEach(() => {
+    playbackEngine.stop();
+    vi.unstubAllGlobals();
+  });
+
+  it("routes instruments through the stable channel input and sequential enabled effects", async () => {
+    const project = cloneProject(DEMO_PROJECT);
+    project.lengthBars = 1;
+    const track = project.tracks.find((candidate) => candidate.id === "trk-chords")!;
+    track.inserts = {
+      ...track.inserts,
+      eq: { ...track.inserts.eq, bypass: false },
+      compressor: { ...track.inserts.compressor, bypass: false },
+      reverb: { ...track.inserts.reverb, bypass: false, wet: 0.3 },
+    };
+    track.clips = [
+      {
+        id: "clip-chords-test",
+        trackId: track.id,
+        name: "Test",
+        startBeat: 0,
+        durationBeats: 4,
+        locked: false,
+        notes: [{ id: "n-test", pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 }],
+      },
+    ];
+
+    channelInputs.length = 0;
+    connectEdges.length = 0;
+    polySynthConnectTargets.length = 0;
+    playbackEngine.loadProject(project);
+    const trackInputId = channelInputs.find((id) =>
+      connectEdges.some((edge) => edge.from === id && edge.to.startsWith("EQ3-")),
+    );
+    expect(trackInputId).toBeTruthy();
+
+    const outputGain = connectEdges.find((edge) => edge.from.startsWith("Reverb-"))?.to;
+    expect(outputGain).toBeTruthy();
+    expect(connectEdges.some((edge) => edge.from === trackInputId && edge.to === outputGain)).toBe(false);
+    expect(connectEdges.some((edge) => edge.from === trackInputId && edge.to.startsWith("EQ3-"))).toBe(true);
+    expect(connectEdges.some((edge) => edge.from === outputGain && edge.to.startsWith("Panner-"))).toBe(true);
+
+    const next = cloneProject(project);
+    const nextTrack = next.tracks.find((candidate) => candidate.id === "trk-chords")!;
+    nextTrack.inserts = {
+      ...nextTrack.inserts,
+      eq: { ...nextTrack.inserts.eq, lowDb: 3 },
+    };
+    playbackEngine.applyMix(next);
+    expect(
+      channelInputs.some((id) =>
+        id === trackInputId &&
+        connectEdges.some((edge) => edge.from === id && edge.to.startsWith("EQ3-")),
+      ),
+    ).toBe(true);
+  });
+
+  it("keeps output→panner connected after insert topology rebuild", () => {
+    const project = cloneProject(DEMO_PROJECT);
+    const track = project.tracks.find((candidate) => candidate.id === "trk-chords")!;
+    track.inserts = {
+      ...track.inserts,
+      eq: { ...track.inserts.eq, bypass: false },
+    };
+
+    channelInputs.length = 0;
+    connectEdges.length = 0;
+    playbackEngine.loadProject(project);
+    const outputGain = connectEdges.find((edge) => edge.from.startsWith("EQ3-"))?.to;
+    expect(outputGain).toBeTruthy();
+    expect(connectEdges.filter((edge) => edge.from === outputGain && edge.to.startsWith("Panner-"))).toHaveLength(1);
+
+    const next = cloneProject(project);
+    const nextTrack = next.tracks.find((candidate) => candidate.id === "trk-chords")!;
+    nextTrack.inserts = {
+      ...nextTrack.inserts,
+      eq: { ...nextTrack.inserts.eq, bypass: true },
+    };
+    playbackEngine.applyMix(next);
+
+    expect(connectEdges.filter((edge) => edge.from === outputGain && edge.to.startsWith("Panner-"))).toHaveLength(1);
+    const trackInputId = channelInputs.find((id) =>
+      connectEdges.some((edge) => edge.from === id && edge.to === outputGain),
+    );
+    expect(trackInputId).toBeTruthy();
+  });
+
+  it("keeps reverb dry during applyMix until ready resolves without restarting resources", async () => {
+    reverbReadyState.autoResolve = false;
+    const project = cloneProject(DEMO_PROJECT);
+    const track = project.tracks.find((candidate) => candidate.id === "trk-chords")!;
+    track.inserts = {
+      ...track.inserts,
+      reverb: { ...track.inserts.reverb, bypass: false, wet: 0.45 },
+    };
+
+    playbackEngine.loadProject(project);
+
+    const channel = (playbackEngine as unknown as {
+      trackChannels: Map<string, { insertChain: { nodes: { reverb: { wet: { value: number } } | null } } }>;
+    }).trackChannels.get(track.id);
+    expect(channel?.insertChain.nodes.reverb?.wet.value).toBe(0);
+
+    reverbReadyState.resolveQueue.shift()?.();
+    await Promise.resolve();
+
+    expect(channel?.insertChain.nodes.reverb?.wet.value).toBe(0.45);
+
+    const next = cloneProject(project);
+    next.tracks[0].volume = 0.5;
+    playbackEngine.applyMix(next);
+    expect(channel?.insertChain.nodes.reverb?.wet.value).toBe(0.45);
+  });
+
+  it("publishes insert warnings independently per track", () => {
+    resetTrackInsertWarningStoreForTests();
+    playbackToneState.eqConstructorReject = true;
+
+    const project = cloneProject(DEMO_PROJECT);
+    for (const track of project.tracks) {
+      track.inserts = {
+        ...track.inserts,
+        eq: { ...track.inserts.eq, bypass: false },
+      };
+    }
+
+    playbackEngine.loadProject(project);
+
+    const warnedTrackIds = project.tracks
+      .map((track) => track.id)
+      .filter((trackId) => getTrackInsertWarnings(trackId).length > 0);
+
+    expect(warnedTrackIds.length).toBeGreaterThanOrEqual(2);
+    playbackToneState.eqConstructorReject = false;
+  });
+
+  it("clears warnings when a track is removed from the project", () => {
+    resetTrackInsertWarningStoreForTests();
+    playbackToneState.eqConstructorReject = true;
+
+    const project = cloneProject(DEMO_PROJECT);
+    project.tracks[0]!.inserts = {
+      ...project.tracks[0]!.inserts,
+      eq: { ...project.tracks[0]!.inserts.eq, bypass: false },
+    };
+    playbackEngine.loadProject(project);
+
+    const removedTrackId = project.tracks[0]!.id;
+    expect(getTrackInsertWarnings(removedTrackId).length).toBeGreaterThan(0);
+
+    const next = cloneProject(project);
+    next.tracks = next.tracks.filter((track) => track.id !== removedTrackId);
+    playbackEngine.loadProject(next);
+
+    expect(getTrackInsertWarnings(removedTrackId)).toHaveLength(0);
+    playbackToneState.eqConstructorReject = false;
+  });
+
+  it("clears all warnings when switching to a different project", () => {
+    resetTrackInsertWarningStoreForTests();
+    playbackToneState.eqConstructorReject = true;
+
+    const project = cloneProject(DEMO_PROJECT);
+    project.tracks[0]!.inserts = {
+      ...project.tracks[0]!.inserts,
+      eq: { ...project.tracks[0]!.inserts.eq, bypass: false },
+    };
+    playbackEngine.loadProject(project);
+    expect(getTrackInsertWarnings(project.tracks[0]!.id).length).toBeGreaterThan(0);
+
+    const otherProject = cloneProject(DEMO_PROJECT);
+    otherProject.id = "proj-other";
+    playbackEngine.loadProject(otherProject);
+
+    expect(getTrackInsertWarnings(project.tracks[0]!.id)).toHaveLength(0);
+    playbackToneState.eqConstructorReject = false;
   });
 });
 

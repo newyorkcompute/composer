@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 
 import { DEMO_PROJECT, type MidiClip, type MidiTrack, type Project } from "@/lib/project";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
@@ -197,6 +198,7 @@ describe("buildScopedOverview", () => {
         volume: 1,
         pan: 0,
         locked: false,
+        inserts: createDefaultTrackInserts(),
         clips: [
           {
             id: "clip-vox",

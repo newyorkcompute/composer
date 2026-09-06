@@ -8,6 +8,7 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises";
+import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -256,6 +257,7 @@ describe("ProjectService preview manifest IPC", () => {
           volume: 1,
           pan: 0,
           locked: false,
+          inserts: createDefaultTrackInserts(),
           clips: [
             {
               id: "clip-audio",

@@ -19,6 +19,11 @@ import type {
   TrackId,
 } from "./types";
 import { defaultInstrumentIdForTrackName } from "@composer/desktop/shared/instruments";
+import {
+  cloneTrackInserts,
+  createDefaultTrackInserts,
+  trackInsertsPlaybackSignature,
+} from "@composer/desktop/shared/track-inserts";
 
 function getActiveTakeFromStore(state: ProjectStore): PreviewTake | null {
   if (!state.preview) return null;
@@ -236,6 +241,7 @@ export function createEmptyMidiTrack(name: string): MidiTrack {
     volume: 0.85,
     pan: 0,
     locked: false,
+    inserts: createDefaultTrackInserts(),
     clips: [],
   };
 }
@@ -302,7 +308,16 @@ export function createEmptyAudioTrack(name: string): AudioTrack {
     volume: 0.85,
     pan: 0,
     locked: false,
+    inserts: createDefaultTrackInserts(),
     clips: [],
+  };
+}
+
+/** Copy a track for paste/move while giving inserts a fresh nested object graph. */
+export function copyTrackWithFreshInserts<T extends Track>(track: T): T {
+  return {
+    ...track,
+    inserts: cloneTrackInserts(track.inserts),
   };
 }
 
@@ -396,7 +411,14 @@ export function projectPlaybackFingerprint(store: ProjectStore): string {
     id: store.committed.id,
     // Live mix fields are omitted so balancing and M/S changes do not stop playback.
     tracks: store.committed.tracks.map(
-      ({ volume: _volume, pan: _pan, mute: _mute, solo: _solo, ...track }) => track,
+      ({
+        volume: _volume,
+        pan: _pan,
+        mute: _mute,
+        solo: _solo,
+        inserts: _inserts,
+        ...track
+      }) => track,
     ),
     previewTakeId: take?.id ?? null,
     previewPatches: take?.patches ?? null,
@@ -423,7 +445,14 @@ export function projectPlaybackContentLoadKey(store: ProjectStore): string {
     lengthBars: committed.lengthBars,
     timeSignature: committed.timeSignature,
     tracks: committed.tracks.map(
-      ({ volume: _volume, pan: _pan, mute: _mute, solo: _solo, ...track }) => track,
+      ({
+        volume: _volume,
+        pan: _pan,
+        mute: _mute,
+        solo: _solo,
+        inserts: _inserts,
+        ...track
+      }) => track,
     ),
     preview: projectPlaybackPreviewKey(store),
   });
@@ -434,12 +463,13 @@ export function projectPlaybackMixLoadKey(store: ProjectStore): string {
   const { committed } = store;
   return JSON.stringify({
     masterVolume: committed.masterVolume,
-    tracks: committed.tracks.map(({ id, volume, pan, mute, solo }) => ({
+    tracks: committed.tracks.map(({ id, volume, pan, mute, solo, inserts }) => ({
       id,
       volume,
       pan,
       mute,
       solo,
+      inserts: trackInsertsPlaybackSignature(inserts),
     })),
   });
 }

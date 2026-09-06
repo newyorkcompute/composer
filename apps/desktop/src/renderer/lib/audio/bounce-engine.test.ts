@@ -1,24 +1,50 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project";
 import type { Project } from "@/lib/project";
-import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, getStemBounceConcurrency, sanitizeStemFilePart, scheduleAudioEvents } from "./bounce-engine";
+import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, dedupeBounceEffectWarnings, getStemBounceConcurrency, sanitizeStemFilePart, scheduleAudioEvents, summarizeBounceEffectWarnings } from "./bounce-engine";
+import {
+  getTrackInsertWarnings,
+  publishTrackInsertWarning,
+  resetTrackInsertWarningStoreForTests,
+} from "./track-insert-warning-store";
 import { buildBounceSchedule } from "./bounce-schedule";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import { audioLookaheadScheduleEvent } from "./playback-schedule";
 import { timingWithinLiveBounceParity } from "@composer/desktop/shared/audio-clip-playback-timing";
+import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 
-const { Offline, pannerPans, volumeDbs, grainStarts, playerStarts } = vi.hoisted(() => ({
+const bounceToneState = vi.hoisted(() => ({
   Offline: vi.fn(),
   pannerPans: [] as number[],
   volumeDbs: [] as number[],
   grainStarts: [] as Array<{ rate: number; args: unknown[] }>,
   playerStarts: [] as unknown[][],
+  effectCreations: [] as string[],
+  connectEdges: [] as Array<{ from: string; to: string }>,
+  reverbGenerateCalls: 0,
+  eqConstructorReject: false,
 }));
 
+const { Offline, pannerPans, volumeDbs, grainStarts, playerStarts, effectCreations, connectEdges } =
+  bounceToneState;
+
 vi.mock("tone", () => {
+  let nodeCounter = 0;
+  function toneId(kind: string): string {
+    return `${kind}-${nodeCounter++}`;
+  }
+
+  function recordConnect(from: string, target: { id?: string } | undefined): typeof target {
+    if (target && typeof target === "object" && "id" in target && target.id) {
+      bounceToneState.connectEdges.push({ from, to: target.id });
+    }
+    return target as typeof target;
+  }
+
   class FakeVolume {
+    id = toneId("Volume");
     constructor(db?: number) {
-      volumeDbs.push(db ?? 0);
+      bounceToneState.volumeDbs.push(db ?? 0);
     }
     connect() {
       return this;
@@ -29,29 +55,103 @@ vi.mock("tone", () => {
   }
 
   class FakePanner {
+    id = toneId("Panner");
     pan: { value: number };
     constructor(pan = 0) {
       this.pan = { value: pan };
-      pannerPans.push(pan);
+      bounceToneState.pannerPans.push(pan);
     }
-    connect() {
+    connect(target: { id?: string }) {
+      recordConnect(this.id, target);
       return this;
     }
   }
 
+  class FakeEQ3 {
+    id = toneId("EQ3");
+    low = { value: 0 };
+    mid = { value: 0 };
+    high = { value: 0 };
+    constructor(params?: { low?: number; mid?: number; high?: number }) {
+      if (bounceToneState.eqConstructorReject) {
+        throw new Error("eq ctor failed");
+      }
+      bounceToneState.effectCreations.push("EQ3");
+      this.low.value = params?.low ?? 0;
+      this.mid.value = params?.mid ?? 0;
+      this.high.value = params?.high ?? 0;
+    }
+    connect(target: { id?: string }) {
+      recordConnect(this.id, target);
+      return this;
+    }
+    disconnect() {}
+    dispose() {}
+  }
+
+  class FakeCompressor {
+    id = toneId("Compressor");
+    threshold = { value: 0 };
+    ratio = { value: 1 };
+    attack = { value: 0.01 };
+    release = { value: 0.2 };
+    knee = { value: 6 };
+    constructor(_params?: Record<string, number>) {
+      bounceToneState.effectCreations.push("Compressor");
+    }
+    connect(target: { id?: string }) {
+      recordConnect(this.id, target);
+      return this;
+    }
+    disconnect() {}
+    dispose() {}
+  }
+
+  class FakeReverb {
+    id = toneId("Reverb");
+    decay = 1;
+    preDelay = 0;
+    wet = { value: 0 };
+    ready = Promise.resolve();
+    generate = vi.fn(async () => {
+      bounceToneState.reverbGenerateCalls += 1;
+    });
+    constructor(params?: { decay?: number; preDelay?: number; wet?: number }) {
+      bounceToneState.effectCreations.push("Reverb");
+      this.decay = params?.decay ?? 1;
+      this.preDelay = params?.preDelay ?? 0;
+      this.wet.value = params?.wet ?? 0;
+    }
+    connect(target: { id?: string }) {
+      recordConnect(this.id, target);
+      return this;
+    }
+    disconnect() {}
+    dispose() {}
+  }
+
   return {
-    Offline,
+    Offline: bounceToneState.Offline,
     Volume: FakeVolume,
     Panner: FakePanner,
+    EQ3: FakeEQ3,
+    Compressor: FakeCompressor,
+    Reverb: FakeReverb,
     Gain: class FakeGain {
+      id = toneId("Gain");
       gain = {
+        value: 1,
         cancelScheduledValues: vi.fn(),
         setValueAtTime: vi.fn(),
         linearRampToValueAtTime: vi.fn(),
       };
-      connect() {
+      constructor(_value?: number) {}
+      connect(target?: { id?: string }) {
+        recordConnect(this.id, target);
         return this;
       }
+      disconnect() {}
+      dispose() {}
     },
     Player: class FakePlayer {
       playbackRate = 1;
@@ -60,7 +160,7 @@ vi.mock("tone", () => {
         return this;
       }
       start(...args: unknown[]) {
-        playerStarts.push(args);
+        bounceToneState.playerStarts.push(args);
       }
     },
     GrainPlayer: class FakeGrainPlayer {
@@ -70,7 +170,7 @@ vi.mock("tone", () => {
         return this;
       }
       start(...args: unknown[]) {
-        grainStarts.push({ rate: this.playbackRate, args });
+        bounceToneState.grainStarts.push({ rate: this.playbackRate, args });
       }
     },
     PolySynth: class FakePoly {
@@ -117,6 +217,7 @@ function shortProject(): Project {
         volume: 1,
         pan: 0.2,
         locked: false,
+        inserts: createDefaultTrackInserts(),
         clips: [
           {
             id: "clip-bass",
@@ -146,6 +247,7 @@ function shortProject(): Project {
         volume: 0.8,
         pan: -0.4,
         locked: false,
+        inserts: createDefaultTrackInserts(),
         clips: [
           {
             id: "clip-vox",
@@ -192,13 +294,17 @@ afterEach(() => {
   volumeDbs.length = 0;
   grainStarts.length = 0;
   playerStarts.length = 0;
+  effectCreations.length = 0;
+  connectEdges.length = 0;
+  bounceToneState.reverbGenerateCalls = 0;
+  bounceToneState.eqConstructorReject = false;
 });
 
 describe("bounceProjectToWav", () => {
   it("encodes offline render output and reports missing assets", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
-      callback({
+    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void | Promise<void>) => {
+      await callback({
         transport: {
           schedule: () => 1,
           start: () => undefined,
@@ -244,7 +350,7 @@ describe("bounceProjectToWav", () => {
   it("cancels after encoding when abort fires before return", async () => {
     const controller = new AbortController();
     Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
-      callback({
+      await callback({
         transport: {
           schedule: () => 1,
           start: () => undefined,
@@ -291,7 +397,7 @@ describe("bounceProjectStemsToWav", () => {
   it("renders one stem per track with content and skips empty tracks", async () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
-      callback({
+      await callback({
         transport: {
           schedule: () => 1,
           start: () => undefined,
@@ -315,6 +421,7 @@ describe("bounceProjectStemsToWav", () => {
           volume: 1,
           pan: 0,
           locked: false,
+          inserts: createDefaultTrackInserts(),
           clips: [],
         },
       ],
@@ -345,7 +452,7 @@ describe("bounceProjectStemsToWav", () => {
     Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
       renderCount += 1;
       if (renderCount === 2) controller.abort();
-      callback({
+      await callback({
         transport: {
           schedule: () => 1,
           start: () => undefined,
@@ -377,6 +484,7 @@ describe("bounceProjectStemsToWav", () => {
           volume: 1,
           pan: 0,
           locked: false,
+          inserts: createDefaultTrackInserts(),
           clips: [],
         },
       ],
@@ -399,7 +507,7 @@ describe("bounceProjectStemsToWav", () => {
       activeRenders += 1;
       maxActiveRenders = Math.max(maxActiveRenders, activeRenders);
       await new Promise((resolve) => setTimeout(resolve, 10));
-      callback({
+      await callback({
         transport: {
           schedule: () => 1,
           start: () => undefined,
@@ -424,6 +532,7 @@ describe("bounceProjectStemsToWav", () => {
           volume: 1,
           pan: 0,
           locked: false,
+          inserts: createDefaultTrackInserts(),
           clips: [
             {
               id: "clip-drums",
@@ -465,7 +574,7 @@ describe("bounceProjectStemsToWav", () => {
   it("matches sequential stem output when rendered in parallel", async () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
-      callback({
+      await callback({
         transport: {
           schedule: () => 1,
           start: () => undefined,
@@ -489,6 +598,7 @@ describe("bounceProjectStemsToWav", () => {
           volume: 1,
           pan: 0,
           locked: false,
+          inserts: createDefaultTrackInserts(),
           clips: [
             {
               id: "clip-drums",
@@ -536,7 +646,7 @@ describe("bounceProjectStemsToWav", () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
       await new Promise((resolve) => setTimeout(resolve, 5));
-      callback({
+      await callback({
         transport: {
           schedule: () => 1,
           start: () => undefined,
@@ -569,7 +679,7 @@ describe("bounceProjectStemsToWav", () => {
       activeRenders += 1;
       if (activeRenders >= 2) controller.abort();
       await new Promise((resolve) => setTimeout(resolve, 20));
-      callback({
+      await callback({
         transport: {
           schedule: () => 1,
           start: () => undefined,
@@ -595,6 +705,7 @@ describe("bounceProjectStemsToWav", () => {
               volume: 1,
               pan: 0,
               locked: false,
+              inserts: createDefaultTrackInserts(),
               clips: [
                 {
                   id: "clip-drums",
@@ -740,7 +851,7 @@ describe("scheduleAudioEvents stretch integration", () => {
   it("uses the shared stem render path for stretch clips", async () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
-      callback({
+      await callback({
         transport: {
           schedule: () => 1,
           start: () => undefined,
@@ -767,5 +878,259 @@ describe("scheduleAudioEvents stretch integration", () => {
 
     expect(stems).toHaveLength(1);
     expect(Offline).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("bounce insert chains", () => {
+  it("creates no effect nodes for all-bypass migrated projects", async () => {
+    const buffer = fakeAudioBuffer();
+    Offline.mockImplementation(async (callback) => {
+      await callback({
+        transport: { schedule: () => 1, start: () => undefined },
+      });
+      return { get: () => buffer };
+    });
+
+    await bounceProjectToWav(shortProject(), {
+      loadAudioBuffer: async () => null,
+    });
+
+    expect(effectCreations).toEqual([]);
+  });
+
+  it("instantiates enabled insert nodes in EQ→compressor→reverb order for bounce", async () => {
+    const buffer = fakeAudioBuffer();
+    Offline.mockImplementation(async (callback) => {
+      await callback({
+        transport: { schedule: () => 1, start: () => undefined },
+      });
+      return { get: () => buffer };
+    });
+
+    const inserts = createDefaultTrackInserts();
+    inserts.eq.bypass = false;
+    inserts.compressor.bypass = false;
+    inserts.reverb.bypass = false;
+
+    const project: Project = {
+      ...shortProject(),
+      tracks: shortProject().tracks.map((track) => ({
+        ...track,
+        inserts: { ...inserts },
+      })),
+    };
+
+    await bounceProjectToWav(project, {
+      loadAudioBuffer: async () => null,
+    });
+
+    expect(effectCreations).toEqual([
+      "EQ3",
+      "Compressor",
+      "Reverb",
+      "EQ3",
+      "Compressor",
+      "Reverb",
+    ]);
+  });
+
+  it("extends offline render duration for enabled reverb tails", async () => {
+    const buffer = fakeAudioBuffer();
+    let renderDuration = 0;
+    Offline.mockImplementation(async (callback, duration) => {
+      renderDuration = duration as number;
+      await callback({
+        transport: { schedule: () => 1, start: () => undefined },
+      });
+      return { get: () => buffer };
+    });
+
+    const inserts = createDefaultTrackInserts();
+    inserts.reverb.bypass = false;
+    inserts.reverb.wet = 0.4;
+    inserts.reverb.preDelaySeconds = 0.02;
+    inserts.reverb.decaySeconds = 1.5;
+
+    const project: Project = {
+      ...shortProject(),
+      tracks: [
+        {
+          ...shortProject().tracks[0]!,
+          inserts,
+        },
+        shortProject().tracks[1]!,
+      ],
+    };
+
+    const schedule = buildBounceSchedule(project);
+    await bounceProjectToWav(project, { loadAudioBuffer: async () => null });
+
+    expect(schedule.reverbTailSeconds).toBeCloseTo(1.52, 5);
+    expect(renderDuration).toBeCloseTo(schedule.durationSeconds, 5);
+  });
+
+  it("applies stem bounce effects while ignoring mute/solo", async () => {
+    const buffer = fakeAudioBuffer();
+    Offline.mockImplementation(async (callback) => {
+      await callback({
+        transport: { schedule: () => 1, start: () => undefined },
+      });
+      return { get: () => buffer };
+    });
+
+    const inserts = createDefaultTrackInserts();
+    inserts.eq.bypass = false;
+    inserts.eq.lowDb = 6;
+
+    const project: Project = {
+      ...shortProject(),
+      tracks: [
+        {
+          ...shortProject().tracks[0]!,
+          mute: true,
+          inserts,
+        },
+      ],
+    };
+
+    const stems = await bounceProjectStemsToWav(project, {
+      loadAudioBuffer: async () => null,
+    });
+
+    expect(stems).toHaveLength(1);
+    expect(effectCreations).toContain("EQ3");
+  });
+
+  it("wires enabled inserts sequentially without direct input→output bypass", async () => {
+    const buffer = fakeAudioBuffer();
+    Offline.mockImplementation(async (callback) => {
+      await callback({
+        transport: { schedule: () => 1, start: () => undefined },
+      });
+      return { get: () => buffer };
+    });
+
+    const inserts = createDefaultTrackInserts();
+    inserts.eq.bypass = false;
+    inserts.compressor.bypass = false;
+    inserts.reverb.bypass = false;
+
+    const project: Project = {
+      ...shortProject(),
+      tracks: [
+        {
+          ...shortProject().tracks[0]!,
+          inserts,
+        },
+      ],
+    };
+
+    await bounceProjectToWav(project, { loadAudioBuffer: async () => null });
+
+    const inputGain = connectEdges.find((edge) => edge.to.startsWith("EQ3-"))?.from;
+    const outputGain = connectEdges.find((edge) => edge.from.startsWith("Reverb-"))?.to;
+    expect(inputGain).toBeTruthy();
+    expect(outputGain).toBeTruthy();
+    expect(connectEdges.some((edge) => edge.from === inputGain && edge.to === outputGain)).toBe(false);
+    expect(connectEdges.some((edge) => edge.from === inputGain && edge.to.startsWith("EQ3-"))).toBe(true);
+    expect(connectEdges.some((edge) => edge.from.startsWith("EQ3-") && edge.to.startsWith("Compressor-"))).toBe(true);
+    expect(connectEdges.some((edge) => edge.from.startsWith("Compressor-") && edge.to.startsWith("Reverb-"))).toBe(true);
+    expect(connectEdges.some((edge) => edge.from.startsWith("Reverb-") && edge.to === outputGain)).toBe(true);
+    expect(connectEdges.some((edge) => edge.from === outputGain && edge.to.startsWith("Panner-"))).toBe(true);
+  });
+
+  it("awaits initial reverb ready without calling generate during bounce", async () => {
+    const buffer = fakeAudioBuffer();
+    Offline.mockImplementation(async (callback) => {
+      await callback({
+        transport: { schedule: () => 1, start: () => undefined },
+      });
+      return { get: () => buffer };
+    });
+
+    const inserts = createDefaultTrackInserts();
+    inserts.reverb.bypass = false;
+    inserts.reverb.wet = 0.35;
+
+    const project: Project = {
+      ...shortProject(),
+      tracks: [
+        {
+          ...shortProject().tracks[0]!,
+          inserts,
+        },
+      ],
+    };
+
+    await bounceProjectToWav(project, { loadAudioBuffer: async () => null });
+
+    expect(effectCreations.filter((kind) => kind === "Reverb")).toHaveLength(1);
+    expect(bounceToneState.reverbGenerateCalls).toBe(0);
+  });
+
+  it("returns local effect warnings without touching the live warning store", async () => {
+    resetTrackInsertWarningStoreForTests();
+    publishTrackInsertWarning({
+      trackId: "trk-live",
+      slot: "eq",
+      message: "Live EQ warning",
+    });
+
+    const buffer = fakeAudioBuffer();
+    Offline.mockImplementation(async (callback) => {
+      await callback({
+        transport: { schedule: () => 1, start: () => undefined },
+      });
+      return { get: () => buffer };
+    });
+
+    bounceToneState.eqConstructorReject = true;
+    const inserts = createDefaultTrackInserts();
+    inserts.eq.bypass = false;
+
+    const project: Project = {
+      ...shortProject(),
+      tracks: [
+        {
+          ...shortProject().tracks[0]!,
+          id: "trk-bounce-a",
+          inserts: { ...inserts },
+        },
+      ],
+    };
+
+    const result = await bounceProjectToWav(project, { loadAudioBuffer: async () => null });
+
+    expect(result.effectWarnings.length).toBeGreaterThan(0);
+    expect(result.effectWarnings[0]?.trackId).toBe("trk-bounce-a");
+    expect(result.effectWarnings[0]?.slot).toBe("eq");
+    expect(getTrackInsertWarnings("trk-live")).toHaveLength(1);
+    expect(getTrackInsertWarnings("trk-bounce-a")).toHaveLength(0);
+  });
+
+  it("summarizes bounce effect warnings for export confirm", () => {
+    const summary = summarizeBounceEffectWarnings(
+      [
+        { trackId: "trk-a", slot: "eq", message: "EQ failed to initialize; slot bypassed." },
+        { trackId: "trk-b", slot: "reverb", message: "Reverb impulse failed to generate; slot bypassed." },
+      ],
+      [
+        { id: "trk-a", name: "Lead" },
+        { id: "trk-b", name: "Drums" },
+      ],
+    );
+
+    expect(summary).toContain("EQ on Lead");
+    expect(summary).toContain("Reverb on Drums");
+    expect(summary).toContain("Save anyway?");
+  });
+
+  it("dedupes stem warnings across the batch", () => {
+    const deduped = dedupeBounceEffectWarnings([
+      { trackId: "trk-a", slot: "eq", message: "EQ failed" },
+      { trackId: "trk-a", slot: "eq", message: "EQ failed" },
+      { trackId: "trk-b", slot: "eq", message: "EQ failed" },
+    ]);
+    expect(deduped).toHaveLength(2);
   });
 });

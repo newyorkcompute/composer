@@ -7,6 +7,8 @@ import {
   type Track,
 } from "@/lib/project";
 import type { InstrumentId } from "@composer/desktop/shared/instruments";
+import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
+import { cloneTrackInserts } from "@composer/desktop/shared/track-inserts";
 import {
   computeAudioClipPlaybackTiming,
   type AudioClipPlaybackTiming,
@@ -17,6 +19,7 @@ import {
 } from "./clip-envelope";
 import { resolveTrackInstrumentId } from "./instruments";
 import { isTrackAudible } from "./track-audible";
+import { computeMaxReverbTailExtensionSeconds } from "./track-insert-chain";
 
 const HAT_PITCHES = new Set([42, 44, 46]);
 
@@ -58,10 +61,13 @@ export type BounceTrackChannel = {
   trackId: string;
   volume: number;
   pan: number;
+  inserts: TrackInserts;
 };
 
 export type BounceSchedule = {
   durationSeconds: number;
+  /** Seconds rendered after project end for enabled reverb tails. */
+  reverbTailSeconds: number;
   secondsPerBeat: number;
   masterVolume: number;
   channels: readonly BounceTrackChannel[];
@@ -171,7 +177,7 @@ export function buildBounceSchedule(
 ): BounceSchedule {
   const endBeat = barsToBeats(project.lengthBars, project.timeSignature);
   const secondsPerBeat = 60 / project.tempo;
-  const durationSeconds = Math.max(0, endBeat * secondsPerBeat);
+  const projectDurationSeconds = Math.max(0, endBeat * secondsPerBeat);
 
   const channels: BounceTrackChannel[] = [];
   const midiEvents: BounceMidiEvent[] = [];
@@ -186,7 +192,12 @@ export function buildBounceSchedule(
   for (const track of project.tracks) {
     if (includeTrackIdSet && !includeTrackIdSet.has(track.id)) continue;
     if (!ignoreMixAudibility && !isTrackAudible(track, project.tracks)) continue;
-    channels.push({ trackId: track.id, volume: track.volume, pan: track.pan });
+    channels.push({
+      trackId: track.id,
+      volume: track.volume,
+      pan: track.pan,
+      inserts: cloneTrackInserts(track.inserts),
+    });
 
     if (track.kind === "midi") {
       for (const clip of track.clips) {
@@ -203,8 +214,13 @@ export function buildBounceSchedule(
   midiEvents.sort((a, b) => a.startSeconds - b.startSeconds);
   audioEvents.sort((a, b) => a.startSeconds - b.startSeconds);
 
+  const reverbTailSeconds = computeMaxReverbTailExtensionSeconds(
+    channels.map((channel) => channel.inserts),
+  );
+
   return {
-    durationSeconds,
+    durationSeconds: projectDurationSeconds + reverbTailSeconds,
+    reverbTailSeconds,
     secondsPerBeat,
     masterVolume: options.applyMasterVolume === false ? 1 : project.masterVolume,
     channels,

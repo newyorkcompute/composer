@@ -42,6 +42,20 @@ import {
   PlaybackResourceCache,
   type PlaybackAudioSource,
 } from "./playback-resources";
+import {
+  createTrackInsertChain,
+  disposeTrackInsertChain,
+  syncTrackInsertChain,
+  type TrackInsertChain,
+  type TrackInsertChainOptions,
+} from "./track-insert-chain";
+import {
+  clearAllTrackInsertWarnings,
+  clearTrackInsertWarning,
+  clearTrackInsertWarningsForTrack,
+  publishTrackInsertWarning,
+} from "./track-insert-warning-store";
+import { trackInsertsPlaybackSignature } from "@composer/desktop/shared/track-inserts";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import { startPlaybackSource } from "@composer/desktop/shared/audio-clip-playback-timing";
 
@@ -75,8 +89,11 @@ type Listener = (snapshot: PlaybackSnapshot) => void;
 const HAT_PITCHES = new Set([42, 44, 46]);
 
 type PlaybackTrackChannel = {
+  input: Tone.Gain;
+  insertChain: TrackInsertChain;
   panner: Tone.Panner;
   volume: Tone.Volume;
+  insertSignature: string;
 };
 
 function trackAudibilityById(project: Project | null): Map<string, boolean> {
@@ -161,18 +178,54 @@ class PlaybackEngine {
     return this.masterChannel;
   }
 
-  private getChannel(track: Track): PlaybackTrackChannel {
-    if (this.trackChannels.has(track.id)) return this.trackChannels.get(track.id)!;
+  private insertChainOptionsForTrack(trackId: string): TrackInsertChainOptions {
+    return {
+      onInsertWarning: (warning) => {
+        publishTrackInsertWarning({ trackId, ...warning });
+      },
+      onInsertRecovered: (slot) => {
+        clearTrackInsertWarning(trackId, slot);
+      },
+    };
+  }
 
+  private getChannel(track: Track): PlaybackTrackChannel {
+    const existing = this.trackChannels.get(track.id);
+    if (existing) return existing;
+
+    const input = new Tone.Gain(1);
+    const insertChain = createTrackInsertChain(track.inserts, {
+      existingInput: input,
+      ...this.insertChainOptionsForTrack(track.id),
+    });
     const panner = new Tone.Panner(track.pan);
     const volume = new Tone.Volume(Tone.gainToDb(track.volume));
+    insertChain.output.connect(panner);
     panner.connect(volume);
     volume.connect(this.getMasterChannel());
 
-    const channel = { panner, volume };
+    const channel: PlaybackTrackChannel = {
+      input,
+      insertChain,
+      panner,
+      volume,
+      insertSignature: trackInsertsPlaybackSignature(track.inserts),
+    };
     this.trackChannels.set(track.id, channel);
     this.meters.attachToTrackVolume(track.id, volume);
     return channel;
+  }
+
+  private syncChannelInserts(track: Track, channel: PlaybackTrackChannel): void {
+    const nextSignature = trackInsertsPlaybackSignature(track.inserts);
+    if (nextSignature === channel.insertSignature) return;
+
+    channel.insertSignature = nextSignature;
+    void syncTrackInsertChain(
+      channel.insertChain,
+      track.inserts,
+      this.insertChainOptionsForTrack(track.id),
+    );
   }
 
   private disposeTrackSynths(trackId: string): void {
@@ -190,10 +243,17 @@ class PlaybackEngine {
 
   private disposeTrackResources(trackId: string): void {
     this.meters.disposeTrack(trackId);
+    clearTrackInsertWarningsForTrack(trackId);
 
     const channel = this.trackChannels.get(trackId);
-    channel?.panner.dispose();
-    channel?.volume.dispose();
+    if (channel) {
+      disposeTrackInsertChain(channel.insertChain);
+      if (!channel.insertChain.ownsInput) {
+        channel.input.dispose();
+      }
+      channel.panner.dispose();
+      channel.volume.dispose();
+    }
     this.trackChannels.delete(trackId);
 
     this.disposeTrackSynths(trackId);
@@ -220,7 +280,7 @@ class PlaybackEngine {
     return isTrackAudible(track, this.project.tracks);
   }
 
-  private getPolySynth(trackId: string, instrumentId: InstrumentId, channel: Tone.Panner) {
+  private getPolySynth(trackId: string, instrumentId: InstrumentId, destination: Tone.ToneAudioNode) {
     const key = `${trackId}-${instrumentId}`;
     if (this.polySynths.has(key)) return this.polySynths.get(key)!;
 
@@ -228,28 +288,28 @@ class PlaybackEngine {
       voice: Tone.Synth,
       maxPolyphony: POLY_SYNTH_MAX_POLYPHONY,
       options: polySynthOptionsForInstrument(instrumentId) ?? {},
-    }).connect(channel);
+    }).connect(destination);
     this.polySynths.set(key, synth);
     return synth;
   }
 
-  private getDrumSynth(trackId: string, channel: Tone.Panner): Tone.MembraneSynth {
+  private getDrumSynth(trackId: string, destination: Tone.ToneAudioNode): Tone.MembraneSynth {
     if (!this.drumSynths.has(trackId)) {
       const synth = new Tone.MembraneSynth({
         pitchDecay: 0.02,
         octaves: 4,
         envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.1 },
-      }).connect(channel);
+      }).connect(destination);
       this.drumSynths.set(trackId, synth);
     }
     return this.drumSynths.get(trackId)!;
   }
 
-  private getHatSynth(trackId: string, channel: Tone.Panner): Tone.NoiseSynth {
+  private getHatSynth(trackId: string, destination: Tone.ToneAudioNode): Tone.NoiseSynth {
     if (!this.hatSynths.has(trackId)) {
       const synth = new Tone.NoiseSynth({
         envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
-      }).connect(channel);
+      }).connect(destination);
       this.hatSynths.set(trackId, synth);
     }
     return this.hatSynths.get(trackId)!;
@@ -313,6 +373,7 @@ class PlaybackEngine {
       channel.volume.volume.value = audibility.get(track.id)
         ? Tone.gainToDb(track.volume)
         : -Infinity;
+      this.syncChannelInserts(track, channel);
     }
   }
 
@@ -330,8 +391,12 @@ class PlaybackEngine {
   }
 
   loadProject(project: Project): void {
+    const projectChanged = this.project?.id !== project.id;
     const previousAudibility = trackAudibilityById(this.project);
     this.project = project;
+    if (projectChanged) {
+      clearAllTrackInsertWarnings();
+    }
     Tone.getTransport().bpm.value = project.tempo;
     this.endBeat = barsToBeats(project.lengthBars, project.timeSignature);
     const cycleChanged = this.applyNormalizedCycleConfig(this.cycleEnabled, this.cycleRange);
@@ -438,9 +503,9 @@ class PlaybackEngine {
         }
         if (instrument.isDrumKit) {
           if (HAT_PITCHES.has(note.pitch)) {
-            this.getHatSynth(track.id, channel.panner).triggerAttackRelease(duration, t, vel);
+            this.getHatSynth(track.id, channel.input).triggerAttackRelease(duration, t, vel);
           } else {
-            this.getDrumSynth(track.id, channel.panner).triggerAttackRelease(
+            this.getDrumSynth(track.id, channel.input).triggerAttackRelease(
               Tone.Frequency(note.pitch, "midi").toFrequency(),
               duration,
               t,
@@ -448,7 +513,7 @@ class PlaybackEngine {
             );
           }
         } else {
-          const synth = this.getPolySynth(track.id, instrumentId, channel.panner);
+          const synth = this.getPolySynth(track.id, instrumentId, channel.input);
           synth.triggerAttackRelease(
             Tone.Frequency(note.pitch, "midi").toNote(),
             duration,
@@ -495,7 +560,7 @@ class PlaybackEngine {
 
     const clipGain = this.getClipGain(clip.id);
 
-    this.resources.ensureClipWired(clip.id, track.id, channel.panner);
+    this.resources.ensureClipWired(clip.id, track.id, channel.input);
 
     const id = Tone.getTransport().schedule((t) => {
       if (
@@ -884,6 +949,7 @@ class PlaybackEngine {
     this.stop();
     for (const trackId of [...this.trackChannels.keys()]) this.disposeTrackResources(trackId);
     this.resources.disposeAll();
+    clearAllTrackInsertWarnings();
     this.masterChannel?.dispose();
     this.masterChannel = null;
   }

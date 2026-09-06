@@ -21,6 +21,85 @@ import {
   type InstrumentId,
 } from "./instruments";
 import type { Project } from "@/lib/project";
+import {
+  createTrackInsertChain,
+  type TrackInsertChain,
+  type TrackInsertEffectSlot,
+} from "./track-insert-chain";
+
+export type BounceEffectWarning = {
+  trackId: string;
+  slot: TrackInsertEffectSlot;
+  message: string;
+};
+
+function bounceEffectWarningKey(warning: BounceEffectWarning): string {
+  return `${warning.trackId}:${warning.slot}:${warning.message}`;
+}
+
+/** Collect a bounded bounce warning; dedupes by track, slot, and message. */
+export function collectBounceEffectWarning(
+  warnings: BounceEffectWarning[],
+  seen: Set<string>,
+  warning: BounceEffectWarning,
+): void {
+  const key = bounceEffectWarningKey(warning);
+  if (seen.has(key)) return;
+  seen.add(key);
+  warnings.push(warning);
+}
+
+/** Dedupe bounce warnings from one or more renders. */
+export function dedupeBounceEffectWarnings(
+  warnings: readonly BounceEffectWarning[],
+): BounceEffectWarning[] {
+  const seen = new Set<string>();
+  const deduped: BounceEffectWarning[] = [];
+  for (const warning of warnings) {
+    collectBounceEffectWarning(deduped, seen, warning);
+  }
+  return deduped;
+}
+
+const BOUNCE_EFFECT_WARNING_SLOT_LABELS: Record<TrackInsertEffectSlot, string> = {
+  eq: "EQ",
+  compressor: "Compressor",
+  reverb: "Reverb",
+};
+
+/** Safe user-facing summary for export confirm dialogs. */
+export function summarizeBounceEffectWarnings(
+  warnings: readonly BounceEffectWarning[],
+  tracks: readonly { id: string; name: string }[],
+): string {
+  if (warnings.length === 0) return "";
+
+  const trackNames = new Map(tracks.map((track) => [track.id, track.name]));
+  const parts = dedupeBounceEffectWarnings(warnings).map((warning) => {
+    const trackName = trackNames.get(warning.trackId) ?? "Track";
+    const slotLabel = BOUNCE_EFFECT_WARNING_SLOT_LABELS[warning.slot];
+    return `${slotLabel} on ${trackName}`;
+  });
+  const uniqueParts = [...new Set(parts)];
+  const listed = uniqueParts.slice(0, 5).join(", ");
+  const overflow =
+    uniqueParts.length > 5 ? ` and ${uniqueParts.length - 5} more` : "";
+  return `Some insert effects failed during bounce and were bypassed (${listed}${overflow}). Save anyway?`;
+}
+
+function createBounceWarningCollector(): {
+  warnings: BounceEffectWarning[];
+  onInsertWarning: (trackId: string, warning: { slot: TrackInsertEffectSlot; message: string }) => void;
+} {
+  const warnings: BounceEffectWarning[] = [];
+  const seen = new Set<string>();
+  return {
+    warnings,
+    onInsertWarning: (trackId, warning) => {
+      collectBounceEffectWarning(warnings, seen, { trackId, ...warning });
+    },
+  };
+}
 
 export class BounceCancelledError extends Error {
   constructor() {
@@ -58,6 +137,7 @@ export type BounceResult = {
   durationSeconds: number;
   missingAssets: readonly string[];
   sampleRate: number;
+  effectWarnings: readonly BounceEffectWarning[];
 };
 
 export type StemBounceResult = {
@@ -66,6 +146,7 @@ export type StemBounceResult = {
   wav: Uint8Array;
   durationSeconds: number;
   missingAssets: readonly string[];
+  effectWarnings: readonly BounceEffectWarning[];
 };
 
 const INVALID_FILENAME_CHARS = /[\\/:*?"<>|]/g;
@@ -210,14 +291,14 @@ async function loadAssetBuffers(
 
 function scheduleMidiEvents(
   events: readonly BounceMidiEvent[],
-  channels: Map<string, Tone.Panner>,
+  destinations: Map<string, Tone.ToneAudioNode>,
   transport: BounceTransport,
 ): void {
   const polySynths = new Map<string, Tone.PolySynth>();
   const drumSynths = new Map<string, Tone.MembraneSynth>();
   const hatSynths = new Map<string, Tone.NoiseSynth>();
 
-  const getPoly = (trackId: string, instrumentId: InstrumentId, channel: Tone.Panner) => {
+  const getPoly = (trackId: string, instrumentId: InstrumentId, destination: Tone.ToneAudioNode) => {
     const key = `${trackId}-${instrumentId}`;
     let synth = polySynths.get(key);
     if (!synth) {
@@ -225,15 +306,15 @@ function scheduleMidiEvents(
         voice: Tone.Synth,
         maxPolyphony: POLY_SYNTH_MAX_POLYPHONY,
         options: polySynthOptionsForInstrument(instrumentId) ?? {},
-      }).connect(channel);
+      }).connect(destination);
       polySynths.set(key, synth);
     }
     return synth;
   };
 
   for (const event of events) {
-    const channel = channels.get(event.trackId);
-    if (!channel) continue;
+    const destination = destinations.get(event.trackId);
+    if (!destination) continue;
     const instrument = getInstrument(event.instrumentId);
 
     transport.schedule((time) => {
@@ -243,7 +324,7 @@ function scheduleMidiEvents(
           if (!hat) {
             hat = new Tone.NoiseSynth({
               envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
-            }).connect(channel);
+            }).connect(destination);
             hatSynths.set(event.trackId, hat);
           }
           hat.triggerAttackRelease(event.durationSeconds, time, event.velocity);
@@ -254,7 +335,7 @@ function scheduleMidiEvents(
               pitchDecay: 0.02,
               octaves: 4,
               envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.1 },
-            }).connect(channel);
+            }).connect(destination);
             drumSynths.set(event.trackId, drum);
           }
           drum.triggerAttackRelease(
@@ -265,7 +346,7 @@ function scheduleMidiEvents(
           );
         }
       } else {
-        getPoly(event.trackId, event.instrumentId, channel).triggerAttackRelease(
+        getPoly(event.trackId, event.instrumentId, destination).triggerAttackRelease(
           Tone.Frequency(event.pitch, "midi").toNote(),
           event.durationSeconds,
           time,
@@ -278,14 +359,14 @@ function scheduleMidiEvents(
 
 export function scheduleAudioEvents(
   events: readonly BounceAudioEvent[],
-  channels: Map<string, Tone.Panner>,
+  destinations: Map<string, Tone.ToneAudioNode>,
   buffers: Map<string, AudioBuffer>,
   transport: BounceTransport,
 ): void {
   for (const event of events) {
-    const channel = channels.get(event.trackId);
+    const destination = destinations.get(event.trackId);
     const audioBuffer = buffers.get(event.assetPath);
-    if (!channel || !audioBuffer) continue;
+    if (!destination || !audioBuffer) continue;
 
     const source =
       event.playerKind === "grainPlayer"
@@ -298,7 +379,7 @@ export function scheduleAudioEvents(
         : new Tone.Player(audioBuffer);
     const clipGain = new Tone.Gain(1);
     source.connect(clipGain);
-    clipGain.connect(channel);
+    clipGain.connect(destination);
 
     transport.schedule((time) => {
       clipGain.gain.cancelScheduledValues(time);
@@ -317,34 +398,50 @@ async function renderSchedule(
   buffers: Map<string, AudioBuffer>,
   missingAssets: readonly string[],
   options: BounceOptions,
-): Promise<AudioBuffer> {
+): Promise<{ audioBuffer: AudioBuffer; effectWarnings: BounceEffectWarning[] }> {
   const sampleRate = options.sampleRate ?? DEFAULT_SAMPLE_RATE;
   const numberOfChannels = options.numberOfChannels ?? DEFAULT_CHANNELS;
   const durationSeconds = schedule.durationSeconds;
 
   if (durationSeconds <= 0) {
-    return createEmptyOfflineBuffer(0, numberOfChannels, sampleRate);
+    return {
+      audioBuffer: createEmptyOfflineBuffer(0, numberOfChannels, sampleRate),
+      effectWarnings: [],
+    };
   }
 
   throwIfAborted(options.signal);
   report(options.onProgress, "rendering", 0.3, missingAssets);
 
+  const warningCollector = createBounceWarningCollector();
+
   const rendered = await Tone.Offline(
-    ({ transport }) => {
+    async ({ transport }) => {
       const master = new Tone.Volume(Tone.gainToDb(schedule.masterVolume)).toDestination();
-      const channels = new Map<string, Tone.Panner>();
+      const destinations = new Map<string, Tone.ToneAudioNode>();
+      const insertChains: TrackInsertChain[] = [];
+
       for (const channel of schedule.channels) {
+        const insertChain = createTrackInsertChain(channel.inserts, {
+          onInsertWarning: (warning) => {
+            warningCollector.onInsertWarning(channel.trackId, warning);
+          },
+        });
+        insertChains.push(insertChain);
         const panner = new Tone.Panner(channel.pan);
         const volume = new Tone.Volume(Tone.gainToDb(channel.volume));
+        insertChain.output.connect(panner);
         panner.connect(volume);
         volume.connect(master);
-        channels.set(channel.trackId, panner);
+        destinations.set(channel.trackId, insertChain.input);
       }
 
-      scheduleMidiEvents(schedule.midiEvents, channels, transport);
+      await Promise.all(insertChains.map((chain) => chain.ready));
+
+      scheduleMidiEvents(schedule.midiEvents, destinations, transport);
       scheduleAudioEvents(
         schedule.audioEvents.filter((event) => buffers.has(event.assetPath)),
-        channels,
+        destinations,
         buffers,
         transport,
       );
@@ -360,7 +457,7 @@ async function renderSchedule(
   report(options.onProgress, "rendering", 0.9, missingAssets);
 
   const audioBuffer = rendered.get() as AudioBuffer;
-  return audioBuffer;
+  return { audioBuffer, effectWarnings: warningCollector.warnings };
 }
 
 /**
@@ -385,7 +482,12 @@ export async function bounceProjectToWav(
 
   throwIfAborted(options.signal);
 
-  const audioBuffer = await renderSchedule(schedule, buffers, missingAssets, options);
+  const { audioBuffer, effectWarnings } = await renderSchedule(
+    schedule,
+    buffers,
+    missingAssets,
+    options,
+  );
 
   throwIfAborted(options.signal);
   report(options.onProgress, "encoding", 0.95, missingAssets);
@@ -399,6 +501,7 @@ export async function bounceProjectToWav(
     durationSeconds: schedule.durationSeconds,
     missingAssets,
     sampleRate: audioBuffer.sampleRate,
+    effectWarnings,
   };
 }
 
@@ -553,10 +656,15 @@ async function renderStemToWav({
   throwIfAborted(options.signal);
   onStemProgress(track.id, "rendering", 0);
 
-  const audioBuffer = await renderSchedule(schedule, buffers as Map<string, AudioBuffer>, missingAssets, {
-    ...options,
-    onProgress: undefined,
-  });
+  const { audioBuffer, effectWarnings } = await renderSchedule(
+    schedule,
+    buffers as Map<string, AudioBuffer>,
+    missingAssets,
+    {
+      ...options,
+      onProgress: undefined,
+    },
+  );
 
   throwIfAborted(options.signal);
   onStemProgress(track.id, "rendering", 1);
@@ -573,6 +681,7 @@ async function renderStemToWav({
     wav,
     durationSeconds: schedule.durationSeconds,
     missingAssets: stemMissingAssets,
+    effectWarnings,
   };
 }
 

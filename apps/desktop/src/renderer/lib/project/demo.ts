@@ -1,28 +1,8 @@
 import type { Project } from "./types";
+import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 
 /** Realistic EDM demo project: 128 BPM A minor, 48 bars, four sections. */
-export const DEMO_PROJECT: Project = {
-  id: "proj-edm-demo",
-  name: "Neon Pulse",
-  tempo: 128,
-  key: "A",
-  scale: "naturalMinor",
-  timeSignature: { beatsPerBar: 4, beatUnit: 4 },
-  lengthBars: 48,
-  masterVolume: 1,
-  sections: [
-    { id: "sec-intro", name: "Intro", startBar: 0, endBar: 8, color: "#32353d" },
-    { id: "sec-drop1", name: "Drop", startBar: 8, endBar: 24, color: "#0000ff" },
-    { id: "sec-break", name: "Breakdown", startBar: 24, endBar: 32, color: "#3c8aff" },
-    { id: "sec-drop2", name: "Drop 2", startBar: 32, endBar: 48, color: "#fc401f" },
-  ],
-  selection: {
-    trackIds: [],
-    clipIds: [],
-    noteIds: [],
-    barRange: { startBar: 8, endBar: 16 },
-  },
-  tracks: [
+const DEMO_TRACKS = [
     {
       id: "trk-drums",
       name: "Drums",
@@ -147,5 +127,31 @@ export const DEMO_PROJECT: Project = {
       locked: false,
       clips: [],
     },
+];
+
+export const DEMO_PROJECT: Project = {
+  id: "proj-edm-demo",
+  name: "Neon Pulse",
+  tempo: 128,
+  key: "A",
+  scale: "naturalMinor",
+  timeSignature: { beatsPerBar: 4, beatUnit: 4 },
+  lengthBars: 48,
+  masterVolume: 1,
+  sections: [
+    { id: "sec-intro", name: "Intro", startBar: 0, endBar: 8, color: "#32353d" },
+    { id: "sec-drop1", name: "Drop", startBar: 8, endBar: 24, color: "#0000ff" },
+    { id: "sec-break", name: "Breakdown", startBar: 24, endBar: 32, color: "#3c8aff" },
+    { id: "sec-drop2", name: "Drop 2", startBar: 32, endBar: 48, color: "#fc401f" },
   ],
+  selection: {
+    trackIds: [],
+    clipIds: [],
+    noteIds: [],
+    barRange: { startBar: 8, endBar: 16 },
+  },
+  tracks: DEMO_TRACKS.map((track) => ({
+    ...track,
+    inserts: createDefaultTrackInserts(),
+  })) as Project["tracks"],
 };
