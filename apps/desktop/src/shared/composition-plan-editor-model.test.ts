@@ -1,0 +1,270 @@
+import type { UIMessage } from "ai";
+import { describe, expect, it, beforeEach } from "vitest";
+
+import { createGenerationCompositionPlan } from "./music-generation-schema";
+import {
+  collectDraftCompositionPlanSourceKeys,
+  compositionPlanEditorReducer,
+  createEditableChunk,
+  createEditorSession,
+  estimateBarsFromDurationMs,
+  extractLatestDraftCompositionPlan,
+  formatStyleCsv,
+  getUnsupportedPlanMessage,
+  parseDurationSecondsInput,
+  parseStyleCsv,
+  resetCompositionPlanEditorIdsForTest,
+  toCompositionPlan,
+  validateEditorPlan,
+} from "./composition-plan-editor-model";
+
+function assistantToolMessage(input: {
+  id: string;
+  toolCallId: string;
+  toolName: string;
+  state: string;
+  output?: unknown;
+  errorText?: string;
+}): UIMessage {
+  return {
+    id: input.id,
+    role: "assistant",
+    parts: [
+      {
+        type: `tool-${input.toolName}`,
+        toolCallId: input.toolCallId,
+        state: input.state,
+        ...(input.output !== undefined ? { output: input.output } : {}),
+        ...(input.errorText ? { errorText: input.errorText } : {}),
+      },
+    ],
+  } as UIMessage;
+}
+
+describe("composition-plan-editor-model", () => {
+  beforeEach(() => {
+    resetCompositionPlanEditorIdsForTest();
+  });
+
+  it("extracts the latest successful draft plan and ignores errors", () => {
+    const plan = createGenerationCompositionPlan([
+      {
+        text: "[Intro]",
+        durationMs: 5000,
+        positiveStyles: ["ambient"],
+        negativeStyles: [],
+      },
+    ]);
+
+    const messages: UIMessage[] = [
+      assistantToolMessage({
+        id: "m1",
+        toolCallId: "call-1",
+        toolName: "draftCompositionPlan",
+        state: "output-error",
+        errorText: "failed",
+      }),
+      assistantToolMessage({
+        id: "m2",
+        toolCallId: "call-2",
+        toolName: "draftCompositionPlan",
+        state: "output-available",
+        output: { plan },
+      }),
+      assistantToolMessage({
+        id: "m3",
+        toolCallId: "call-3",
+        toolName: "draftCompositionPlan",
+        state: "output-available",
+        output: { status: "music-provider-error", message: "nope" },
+      }),
+    ];
+
+    const latest = extractLatestDraftCompositionPlan(messages);
+    expect(latest).toEqual({
+      sourceKey: "chat:call-2",
+      toolCallId: "call-2",
+      messageId: "m2",
+      plan,
+    });
+  });
+
+  it("reorders chunks immutably and tracks focus ids", () => {
+    const session = createEditorSession({
+      sourceKey: "chat:1",
+      sourceKind: "chat-draft",
+      plan: createGenerationCompositionPlan([
+        {
+          text: "[A]",
+          durationMs: 5000,
+          positiveStyles: ["a"],
+          negativeStyles: [],
+        },
+        {
+          text: "[B]",
+          durationMs: 5000,
+          positiveStyles: ["b"],
+          negativeStyles: [],
+        },
+      ]),
+    });
+    const firstId = session.chunks[0].id;
+
+    const moved = compositionPlanEditorReducer(session, {
+      type: "moveChunkDown",
+      chunkId: firstId,
+    });
+    expect(moved.chunks.map((chunk) => chunk.text)).toEqual(["[B]", "[A]"]);
+    expect(moved.focusChunkId).toBe(firstId);
+    expect(session.chunks.map((chunk) => chunk.text)).toEqual(["[A]", "[B]"]);
+
+    const added = compositionPlanEditorReducer(moved, { type: "addChunk" });
+    expect(added.chunks).toHaveLength(3);
+    expect(added.focusChunkId).toBe(added.chunks[2].id);
+  });
+
+  it("enforces chunk count limits", () => {
+    let session = createEditorSession({
+      sourceKey: "chat:1",
+      sourceKind: "chat-draft",
+      plan: createGenerationCompositionPlan([
+        {
+          text: "[Only]",
+          durationMs: 5000,
+          positiveStyles: ["a"],
+          negativeStyles: [],
+        },
+      ]),
+    });
+    session = compositionPlanEditorReducer(session, {
+      type: "deleteChunk",
+      chunkId: session.chunks[0].id,
+    });
+    expect(session.chunks).toHaveLength(1);
+
+    session = {
+      ...session,
+      chunks: Array.from({ length: 30 }, () => createEditableChunk()),
+    };
+    const blocked = compositionPlanEditorReducer(session, { type: "addChunk" });
+    expect(blocked.chunks).toHaveLength(30);
+  });
+
+  it("validates duration and style boundaries", () => {
+    const chunk = createEditableChunk({
+      text: "x".repeat(2001),
+      durationMs: 2000,
+      positiveStyles: ["y".repeat(201)],
+      negativeStyles: Array.from({ length: 51 }, (_, index) => `s${index}`),
+    });
+    const result = validateEditorPlan([chunk]);
+    expect(result.isValid).toBe(false);
+    expect(result.chunkErrors[0]?.errors.length).toBeGreaterThan(0);
+  });
+
+  it("parses styles and duration helpers", () => {
+    expect(parseStyleCsv(" ambient, driving , ")).toEqual(["ambient", "driving"]);
+    expect(formatStyleCsv(["ambient", "driving"])).toBe("ambient, driving");
+    expect(parseDurationSecondsInput("8.5")).toBe(8500);
+    expect(estimateBarsFromDurationMs(4000, 120, 4)).toBeCloseTo(2, 5);
+  });
+
+  it("serializes editable chunks to a composition plan", () => {
+    const session = createEditorSession({
+      sourceKey: "chat:1",
+      sourceKind: "chat-draft",
+      plan: createGenerationCompositionPlan([
+        {
+          text: "[Verse]",
+          durationMs: 8000,
+          positiveStyles: ["pop"],
+          negativeStyles: ["harsh"],
+          contextAdherence: "high",
+        },
+      ]),
+    });
+    expect(toCompositionPlan(session.chunks)).toEqual(
+      createGenerationCompositionPlan([
+        {
+          text: "[Verse]",
+          durationMs: 8000,
+          positiveStyles: ["pop"],
+          negativeStyles: ["harsh"],
+          contextAdherence: "high",
+        },
+      ]),
+    );
+  });
+
+  it("collects all draft source keys from message history", () => {
+    const plan = createGenerationCompositionPlan([
+      {
+        text: "[Intro]",
+        durationMs: 5000,
+        positiveStyles: ["ambient"],
+        negativeStyles: [],
+      },
+    ]);
+    const messages: UIMessage[] = [
+      {
+        id: "m1",
+        role: "assistant",
+        parts: [
+          {
+            type: "dynamic-tool",
+            toolName: "draftCompositionPlan",
+            toolCallId: "call-dynamic",
+            state: "output-available",
+            input: {},
+            output: { plan },
+          },
+        ],
+      } as unknown as UIMessage,
+    ];
+
+    expect(collectDraftCompositionPlanSourceKeys(messages)).toEqual([
+      "chat:call-dynamic",
+    ]);
+  });
+
+  it("ignores malformed tool output and provider failures", () => {
+    const messages: UIMessage[] = [
+      {
+        id: "m1",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-draftCompositionPlan",
+            toolCallId: "call-bad",
+            state: "output-available",
+            input: {},
+            output: { status: "music-provider-error", message: "nope" },
+          },
+        ],
+      } as unknown as UIMessage,
+    ];
+
+    expect(extractLatestDraftCompositionPlan(messages)).toBeNull();
+  });
+
+  it("maps duration schema errors to durationSeconds", () => {
+    const chunk = createEditableChunk({ durationMs: 2000 });
+    const result = validateEditorPlan([chunk]);
+    expect(
+      result.chunkErrors[0]?.errors.some((error) => error.field === "durationSeconds"),
+    ).toBe(true);
+  });
+
+  it("reports unsupported audio-reference plans", () => {
+    const plan = {
+      chunks: [
+        {
+          kind: "audioReference" as const,
+          songId: "song-1",
+          rangeMs: { startMs: 0, endMs: 5000 },
+        },
+      ],
+    };
+    expect(getUnsupportedPlanMessage(plan)).toMatch(/audio-reference/i);
+  });
+});

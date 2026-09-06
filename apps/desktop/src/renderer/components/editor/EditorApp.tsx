@@ -37,6 +37,8 @@ import {
   createEmptyMidiTrack,
 } from "@/lib/project";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
+import type { ExternalPlanOpenRequest } from "@/hooks/useCompositionPlanEditorState";
+import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import { useAudioInpaintTarget } from "@/hooks/useAudioInpaintTarget";
 import { useAudioReferenceConditioningTarget } from "@/hooks/useAudioReferenceConditioningTarget";
 import { useAudioStemSeparationTarget } from "@/hooks/useAudioStemSeparationTarget";
@@ -73,6 +75,8 @@ function EditorAppInner() {
     clearAudioStemSeparationTarget,
   } = useAudioStemSeparationTarget();
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
+  const [planOpenRequest, setPlanOpenRequest] =
+    useState<ExternalPlanOpenRequest | null>(null);
 
   const openComposer = useCallback(() => {
     setComposerOpen(true);
@@ -242,6 +246,19 @@ function EditorAppInner() {
     [],
   );
 
+  const handleOpenCompositionPlan = useCallback(
+    (clipId: string, plan: CompositionPlan) => {
+      setPlanOpenRequest({ clipId, plan });
+      setRightRailTab("composer");
+      openComposer();
+    },
+    [openComposer],
+  );
+
+  const handlePlanOpenRequestHandled = useCallback(() => {
+    setPlanOpenRequest(null);
+  }, []);
+
   return (
     <div
       ref={shellRef}
@@ -320,6 +337,7 @@ function EditorAppInner() {
               onOpenInpaintSelection={handleOpenInpaintSelection}
               onOpenReferenceConditioning={handleOpenReferenceConditioning}
               onOpenStemSeparation={handleOpenStemSeparation}
+              onOpenCompositionPlan={handleOpenCompositionPlan}
             />
           ) : (
             <PianoRoll
@@ -346,6 +364,8 @@ function EditorAppInner() {
           onAudioInpaintTargetClear={clearAudioInpaintTarget}
           onAudioReferenceConditioningTargetClear={clearAudioReferenceConditioningTarget}
           onAudioStemSeparationTargetClear={clearAudioStemSeparationTarget}
+          planOpenRequest={planOpenRequest}
+          onPlanOpenRequestHandled={handlePlanOpenRequestHandled}
           desktopWidth={composerWidth}
           onDesktopWidthPreview={previewComposerPanelWidth}
           onDesktopWidthChange={setComposerPanelWidth}

@@ -15,6 +15,10 @@ import { Bubble, BubbleContent } from "@/components/ui/bubble";
 import { Marker, MarkerContent, MarkerIcon } from "@/components/ui/marker";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useComposerChat } from "@/hooks/useComposerChat";
+import {
+  useCompositionPlanEditorState,
+  type ExternalPlanOpenRequest,
+} from "@/hooks/useCompositionPlanEditorState";
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
@@ -28,6 +32,7 @@ import { cn } from "@/lib/utils";
 import { ChatContextChips } from "./ChatContextChips";
 import { ChatMessageLog } from "./ChatMessageLog";
 import { ChatPreviewControls } from "./ChatPreviewControls";
+import { CompositionPlanEditor } from "./CompositionPlanEditor";
 import { MusicGenerationProgressMarker } from "./MusicGenerationProgress";
 
 const TOOL_LABELS: Record<string, string> = {
@@ -78,6 +83,8 @@ export interface ChatPanelProps {
   onAudioInpaintTargetClear: () => void;
   onAudioReferenceConditioningTargetClear: () => void;
   onAudioStemSeparationTargetClear: () => void;
+  planOpenRequest?: ExternalPlanOpenRequest | null;
+  onPlanOpenRequestHandled?: () => void;
   desktopWidth?: number;
   onDesktopWidthPreview?: (width: number) => void;
   onDesktopWidthChange?: (width: number) => void;
@@ -231,8 +238,10 @@ export function ChatPanel({
   onAudioInpaintTargetClear,
   onAudioReferenceConditioningTargetClear,
   onAudioStemSeparationTargetClear,
+  planOpenRequest,
+  onPlanOpenRequestHandled,
 }: ChatPanelProps) {
-  const { store, dispatch } = useProjectStore();
+  const { store, dispatch, projectGeneration } = useProjectStore();
   const [prompt, setPrompt] = useState("");
   const audioStemSeparationTargetRef = useRef(audioStemSeparationTarget);
   const audioReferenceConditioningTargetRef = useRef(audioReferenceConditioningTarget);
@@ -296,6 +305,48 @@ export function ChatPanel({
   const showThinking = isBusy && !hasStreamingVisibleText(messages);
 
   const showMusicProgress = messages.some(messageHasActiveMusicTool);
+
+  const persistenceKey = `${projectGeneration}:${store.committed.id}`;
+  const {
+    session: planEditorSession,
+    unsupportedMessage: planUnsupportedMessage,
+    hasUnopenedChatDraft,
+    canUseLatestChatDraft,
+    dispatch: dispatchPlanEditor,
+    openLatestChatDraft,
+    closeSession: closePlanEditorSession,
+    replaceSessionFromPlan,
+  } = useCompositionPlanEditorState({
+    messages,
+    persistenceKey,
+    externalOpenRequest: planOpenRequest ?? null,
+    onExternalOpenHandled: onPlanOpenRequestHandled,
+  });
+
+  const planToolDeps = useMemo(
+    () => ({
+      getStore: () => store,
+      dispatch,
+      getProjectGeneration: () => projectGeneration,
+    }),
+    [dispatch, projectGeneration, store],
+  );
+
+  const handleProviderSuggestionApplied = useCallback(
+    (plan: Parameters<typeof replaceSessionFromPlan>[2]) => {
+      if (!planEditorSession) return;
+      replaceSessionFromPlan(
+        planEditorSession.sourceKey,
+        planEditorSession.sourceKind,
+        plan,
+      );
+    },
+    [planEditorSession, replaceSessionFromPlan],
+  );
+
+  const handleOpenAvailableChatDraft = useCallback(() => {
+    openLatestChatDraft();
+  }, [openLatestChatDraft]);
 
   const handleSend = useCallback(
     (text: string) => {
@@ -403,6 +454,38 @@ export function ChatPanel({
           }
           onApply={applyPreview}
           onReject={rejectPreview}
+        />
+      )}
+
+      {hasUnopenedChatDraft && (
+        <section className="editor-plan-draft-card" aria-label="Available composition plan">
+          <p>A composition plan draft is available from chat.</p>
+          <Button type="button" size="sm" variant="secondary" onClick={handleOpenAvailableChatDraft}>
+            Open composition plan
+          </Button>
+        </section>
+      )}
+
+      {planUnsupportedMessage && !planEditorSession && (
+        <section className="editor-plan-editor" aria-label="Composition plan editor">
+          <p className="editor-plan-unsupported">{planUnsupportedMessage}</p>
+        </section>
+      )}
+
+      {planEditorSession && (
+        <CompositionPlanEditor
+          session={planEditorSession}
+          project={store.committed}
+          projectGeneration={projectGeneration}
+          audioTarget={audioTarget}
+          toolDeps={planToolDeps}
+          dispatch={dispatchPlanEditor}
+          onClose={closePlanEditorSession}
+          canUseLatestChatDraft={canUseLatestChatDraft}
+          onUseLatestChatDraft={openLatestChatDraft}
+          onProviderSuggestionApplied={handleProviderSuggestionApplied}
+          composerBusy={isBusy}
+          previewActive={preview != null}
         />
       )}
 

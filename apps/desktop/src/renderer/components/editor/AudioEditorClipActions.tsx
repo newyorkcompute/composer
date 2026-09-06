@@ -9,60 +9,64 @@ interface AudioEditorClipActionsProps {
   onUseAsReference?: () => void;
   canSeparateStems: boolean;
   onSeparateStems?: () => void;
+  canEditPlan: boolean;
+  onEditPlan?: () => void;
 }
 
-export function AudioEditorClipActions({
-  canRegenerateSelection,
-  onRegenerateSelection,
-  canUseAsReference,
-  onUseAsReference,
-  canSeparateStems,
-  onSeparateStems,
-}: AudioEditorClipActionsProps) {
-  const showActions =
-    (canRegenerateSelection && onRegenerateSelection) ||
-    (canUseAsReference && onUseAsReference) ||
-    (canSeparateStems && onSeparateStems);
+type ClipAction = {
+  enabled: boolean;
+  onClick?: () => void;
+  label: string;
+  ariaLabel: string;
+};
 
-  if (!showActions) {
+export function AudioEditorClipActions(props: AudioEditorClipActionsProps) {
+  const actions: ClipAction[] = [
+    {
+      enabled: props.canRegenerateSelection,
+      onClick: props.onRegenerateSelection,
+      label: "Regenerate selection",
+      ariaLabel: "Regenerate selection in Composer",
+    },
+    {
+      enabled: props.canUseAsReference,
+      onClick: props.onUseAsReference,
+      label: "Use as reference",
+      ariaLabel: "Use as reference in Composer",
+    },
+    {
+      enabled: props.canEditPlan,
+      onClick: props.onEditPlan,
+      label: "Edit plan",
+      ariaLabel: "Edit composition plan in Composer",
+    },
+    {
+      enabled: props.canSeparateStems,
+      onClick: props.onSeparateStems,
+      label: "Separate stems",
+      ariaLabel: "Separate stems in Composer",
+    },
+  ];
+
+  const visibleActions = actions.filter((action) => action.enabled && action.onClick);
+  if (visibleActions.length === 0) {
     return null;
   }
 
   return (
     <div className="editor-audio-editor-actions">
-      {canRegenerateSelection && onRegenerateSelection && (
+      {visibleActions.map((action) => (
         <Button
+          key={action.label}
           type="button"
           variant="secondary"
           size="sm"
-          aria-label="Regenerate selection in Composer"
-          onClick={onRegenerateSelection}
+          aria-label={action.ariaLabel}
+          onClick={action.onClick}
         >
-          Regenerate selection
+          {action.label}
         </Button>
-      )}
-      {canUseAsReference && onUseAsReference && (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          aria-label="Use as reference in Composer"
-          onClick={onUseAsReference}
-        >
-          Use as reference
-        </Button>
-      )}
-      {canSeparateStems && onSeparateStems && (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          aria-label="Separate stems in Composer"
-          onClick={onSeparateStems}
-        >
-          Separate stems
-        </Button>
-      )}
+      ))}
     </div>
   );
 }

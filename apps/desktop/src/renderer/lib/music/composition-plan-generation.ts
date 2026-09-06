@@ -1,0 +1,203 @@
+import {
+  buildPlanSectionPatchesFromStore,
+  chunkSectionName,
+} from "@/lib/agent/plan-section-patches";
+import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import { placeGeneratedAudioPreview } from "@/lib/music/generated-audio-preview";
+import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
+import {
+  preflightCompositionPlanGeneration,
+} from "@/lib/music/composition-plan-preflight";
+import type { BarRange, TrackId } from "@/lib/project";
+import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import type { ImportedAudioFile } from "../../../shared/ipc";
+import {
+  invokeMusicGenerate,
+  isMusicCancelledError,
+  MusicGenerationError,
+} from "@/lib/music/music-ipc";
+import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
+import { clearTrackedMusicProgress } from "@/lib/music/music-ipc";
+
+export interface CompositionPlanGenerationInput {
+  compositionPlan: CompositionPlan;
+  startBar?: number;
+  trackId?: TrackId;
+  syncSections?: boolean;
+  audioTarget?: AudioGenerationTarget | null;
+}
+
+export interface CompositionPlanGenerationSuccess {
+  status: "preview-created";
+  trackName: string;
+  barRange: BarRange;
+  sectionsAdded: string[];
+  sectionsSkipped?: Array<{ name: string; reason: string }>;
+}
+
+export interface CompositionPlanGenerationFailure {
+  status: "music-provider-error";
+  message: string;
+  requestId?: string;
+  compositionPlanSuggestion?: CompositionPlan;
+  compositionPlanSuggestionUnusable?: boolean;
+}
+
+export interface CompositionPlanGenerationCancelled {
+  status: "cancelled";
+  reason: string;
+}
+
+export interface CompositionPlanGenerationPreflightFailure {
+  status: "preflight-failed";
+  reason: string;
+}
+
+export type CompositionPlanGenerationResult =
+  | CompositionPlanGenerationSuccess
+  | CompositionPlanGenerationFailure
+  | CompositionPlanGenerationCancelled
+  | CompositionPlanGenerationPreflightFailure;
+
+function clipNameFromPrompt(prompt: string): string {
+  const normalized = prompt.trim().replace(/\s+/g, " ");
+  if (normalized.length <= 44) return normalized;
+  return `${normalized.slice(0, 43).trimEnd()}…`;
+}
+
+async function cleanupStagedAsset(
+  assetPath: string,
+  projectGeneration: number,
+): Promise<void> {
+  await window.composer.files
+    .deleteStagedAsset(assetPath, { projectGeneration })
+    .catch(() => {
+      // Best-effort cleanup.
+    });
+}
+
+function resolveStartBar(
+  deps: ChatToolDeps,
+  input: CompositionPlanGenerationInput,
+): number {
+  if (input.startBar != null) {
+    return input.startBar;
+  }
+  if (input.audioTarget) {
+    return input.audioTarget.barRange.startBar;
+  }
+  return deps.getStore().committed.selection.barRange?.startBar ?? 0;
+}
+
+function resolveTrackId(
+  deps: ChatToolDeps,
+  input: CompositionPlanGenerationInput,
+): string | undefined {
+  if (input.trackId) {
+    return input.trackId;
+  }
+  return input.audioTarget?.trackId;
+}
+
+export async function generateAudioPreviewFromCompositionPlan(
+  input: CompositionPlanGenerationInput,
+  deps: ChatToolDeps,
+): Promise<CompositionPlanGenerationResult> {
+  const store = deps.getStore();
+  const project = store.committed;
+  const startBar = resolveStartBar(deps, input);
+  const preflight = preflightCompositionPlanGeneration({
+    project,
+    compositionPlan: input.compositionPlan,
+    startBar,
+    trackId: resolveTrackId(deps, input),
+    audioTarget: input.audioTarget,
+  });
+  if (!preflight.ok) {
+    return { status: "preflight-failed", reason: preflight.reason };
+  }
+
+  const { barRange, totalMs, msPerBar, generationChunks } = preflight;
+  const generationAtStart = deps.getProjectGeneration();
+
+  let imported: ImportedAudioFile;
+  try {
+    imported = await invokeMusicGenerate({
+      compositionPlan: input.compositionPlan,
+      projectGeneration: generationAtStart,
+    });
+  } catch (error) {
+    if (isMusicCancelledError(error)) {
+      return {
+        status: "cancelled",
+        reason: "Music generation was stopped.",
+      };
+    }
+    if (error instanceof MusicGenerationError) {
+      return {
+        status: "music-provider-error",
+        message: error.message,
+        requestId: error.requestId,
+        compositionPlanSuggestion: error.compositionPlanSuggestion,
+        compositionPlanSuggestionUnusable: error.compositionPlanSuggestionUnusable,
+      };
+    }
+    throw error;
+  }
+
+  if (deps.getProjectGeneration() !== generationAtStart) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    return {
+      status: "cancelled",
+      reason: "The project changed while generation was in progress.",
+    };
+  }
+
+  const freshStore = deps.getStore();
+  const sectionPlan = buildPlanSectionPatchesFromStore(
+    freshStore,
+    generationChunks.filter((chunk) => chunk.kind === "generation"),
+    startBar,
+    msPerBar,
+    input.syncSections ?? true,
+  );
+
+  const planSummary = generationChunks
+    .filter((chunk) => chunk.kind === "generation")
+    .map((chunk, index) => chunkSectionName(chunk, index))
+    .join(" · ");
+
+  try {
+    const { trackName } = await placeGeneratedAudioPreview(
+      {
+        imported,
+        clipName: clipNameFromPrompt(planSummary || "Composition"),
+        userPrompt: `Composition plan: ${planSummary}`,
+        compositionPlan: input.compositionPlan,
+        musicLengthMs: totalMs,
+        barRange,
+        trackId: resolveTrackId(deps, input),
+        description: "ElevenLabs Music v2 composition",
+        commitOnlyPatches: sectionPlan.patches,
+      },
+      deps,
+    );
+
+    return {
+      status: "preview-created",
+      trackName,
+      barRange,
+      sectionsAdded: sectionPlan.accepted,
+      sectionsSkipped:
+        sectionPlan.skipped.length > 0 ? sectionPlan.skipped : undefined,
+    };
+  } catch (error) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    throw error;
+  }
+}
+
+export function cancelCompositionPlanGeneration(): void {
+  cancelTrackedMusicRequests();
+  clearTrackedMusicProgress();
+}

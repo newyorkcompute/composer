@@ -1698,6 +1698,67 @@ describe("draftCompositionPlan", () => {
     });
     expect(fetchMusic).toHaveBeenCalledOnce();
   });
+
+  it("includes source_composition_plan when revising an existing plan", async () => {
+    const sourcePlan = createGenerationCompositionPlan([
+      {
+        text: "[Intro]",
+        durationMs: 5000,
+        positiveStyles: ["ambient"],
+        negativeStyles: [],
+      },
+    ]);
+    const fetchMusic = vi.fn().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          chunks: [
+            {
+              text: "[Intro] revised",
+              duration_ms: 5000,
+              positive_styles: ["ambient"],
+            },
+          ],
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        },
+      ),
+    );
+
+    await draftCompositionPlan(
+      {
+        prompt: "Make the intro brighter",
+        musicLengthMs: 5000,
+        sourceCompositionPlan: {
+          chunks: sourcePlan.chunks.filter((chunk) => chunk.kind === "generation"),
+        },
+        projectGeneration: 0,
+        requestId: REQUEST_ID,
+      },
+      {
+        env: { ELEVENLABS_API_KEY: "test-key" },
+        fetch: fetchMusic as typeof fetch,
+      },
+    );
+
+    const [, options] = fetchMusic.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(String(options.body))).toEqual({
+      prompt: "Make the intro brighter",
+      music_length_ms: 5000,
+      model_id: "music_v2",
+      source_composition_plan: {
+        chunks: [
+          {
+            text: "[Intro]",
+            duration_ms: 5000,
+            positive_styles: ["ambient"],
+            negative_styles: [],
+          },
+        ],
+      },
+    });
+  });
 });
 
 describe("inpaintMusic", () => {

@@ -193,7 +193,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudioFromPlan: {
     description:
-      "Generate audio from an ElevenLabs composition plan (from draftCompositionPlan, optionally edited) and place it on an audio track as a non-destructive preview. When syncSections is enabled (default), matching timeline sections are added on Apply. Supports up to 10 minutes.",
+      "Generate audio from an ElevenLabs composition plan (from draftCompositionPlan, optionally edited) and place it on an audio track as a non-destructive preview. Vocals vs instrumental is controlled by section text and styles in the plan—not a separate flag. When syncSections is enabled (default), matching timeline sections are added on Apply. Supports up to 10 minutes.",
     inputSchema: z.object({
       compositionPlan: z.object({
         chunks: z
@@ -221,10 +221,6 @@ export const AGENT_TOOL_DEFINITIONS = {
         .optional()
         .describe("Bar to place the audio at. Defaults to the selection start or bar 0."),
       trackId: optionalTrackId,
-      vocals: z
-        .boolean()
-        .optional()
-        .describe("True to allow vocals. Defaults to instrumental."),
       syncSections: z
         .boolean()
         .optional()

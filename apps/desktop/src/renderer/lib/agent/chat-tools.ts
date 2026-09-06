@@ -8,20 +8,12 @@ import { buildMidiExcerpt } from "@/lib/agent/midi-excerpt";
 import { withMelodyDirectionDefaults } from "@/lib/agent/melody-direction";
 import type { MelodyDirectionInput } from "@/lib/agent/schema";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
-import { fitClipWithinProject } from "@/lib/editor/clip-edit";
 import {
   buildElevenLabsMusicPrompt,
   resolveMusicGenerationTimingForRange,
   DEFAULT_MUSIC_BAR_COUNT,
 } from "@/lib/music/elevenlabs-generation";
-import {
-  buildGenerationSuccessMetadata,
-} from "@/lib/music/audio-generation-preview";
-import {
-  assembleClipGenerationMetadata,
-} from "@composer/desktop/shared/music-generation-provenance";
 import type { CompositionPlan } from "../../../shared/music-generation-schema";
-import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
   invokeMusicGenerate,
   invokeMusicGenerateWithReference,
@@ -35,7 +27,6 @@ import { mapInpaintSelectionToSourceRangeMs } from "@composer/desktop/shared/mus
 import { mapReferenceConditioningSelectionToSourceRangeMs } from "@composer/desktop/shared/music-reference-conditioning-range";
 import { buildAudioInpaintPreviewResult } from "@/lib/music/audio-inpaint-preview";
 import { buildAudioReferenceConditioningPreviewResult } from "@/lib/music/audio-reference-conditioning-preview";
-import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import {
   resolveReferenceConditioningBarRange,
   resolveReferenceConditioningClipId,
@@ -44,6 +35,7 @@ import {
   resolveReferenceConditioningOutputDurationMs,
   validateReferenceConditioningOutputBarRange,
 } from "@composer/desktop/shared/music-reference-conditioning-output";
+import { generateAudioPreviewFromCompositionPlan } from "@/lib/music/composition-plan-generation";
 import { buildAudioStemSeparationPreviewResult } from "@/lib/music/audio-stem-separation-preview";
 import {
   computeRequiredStemCoverageBeats,
@@ -55,27 +47,19 @@ import {
   findAudioClipById,
   inpaintSourceSnapshotMatches,
 } from "@/lib/music/inpaint-source-stale";
-import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { mergeIntoPreview } from "@/lib/project/preview-transaction";
 import {
-  buildPlanSectionPatchesFromStore,
-  chunkSectionName,
-} from "@/lib/agent/plan-section-patches";
-import {
-  createClipId,
   createEmptyAudioTrack,
   createEmptyMidiTrack,
   createSectionId,
-  DEFAULT_AUDIO_CLIP_FIELDS,
   NoMidiTrackError,
-  type AudioClip,
   type BarRange,
   type PreviewTake,
   type Project,
   type ProjectPatch,
   type ProjectStore,
-  type StoreAction,
   type TrackId,
+  type AudioClip,
 } from "@/lib/project";
 import {
   buildClipDeletePatches,
@@ -90,6 +74,11 @@ import {
   resolveClipGroupItems,
 } from "@/lib/agent/chat-tools-clip-edit";
 import { buildEditNotesResult } from "@/lib/agent/chat-tools-note-edit";
+import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import {
+  registerPendingPreviewAsset,
+} from "@/lib/music/pending-preview-assets";
+import { placeGeneratedAudioPreview } from "@/lib/music/generated-audio-preview";
 
 export { resolveClipGroupItems } from "@/lib/agent/chat-tools-clip-edit";
 
@@ -99,26 +88,12 @@ export { resolveClipGroupItems } from "@/lib/agent/chat-tools-clip-edit";
  * project store; the JSON result is sent back so the loop can continue.
  */
 
-export interface ChatToolDeps {
-  getStore(): ProjectStore;
-  dispatch(action: StoreAction): void;
-  getProjectGeneration(): number;
-  getAudioStemSeparationTarget?(): AudioStemSeparationTarget | null;
-  getAudioReferenceConditioningTarget?(): AudioReferenceConditioningTarget | null;
-}
-
-/** Staged asset paths belonging to the active (unapplied) audio preview. */
-const pendingPreviewAssets = new Set<string>();
-
-export function takePendingPreviewAssets(): string[] {
-  const assets = [...pendingPreviewAssets];
-  pendingPreviewAssets.clear();
-  return assets;
-}
-
-export function clearPendingPreviewAssets(): void {
-  pendingPreviewAssets.clear();
-}
+export type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+export {
+  clearPendingPreviewAssets,
+  takePendingPreviewAssets,
+  registerPendingPreviewAsset,
+} from "@/lib/music/pending-preview-assets";
 
 type ToolResult = Record<string, unknown>;
 
@@ -294,112 +269,6 @@ function runEditNotesTool(
     targetTracks: describePatchTargets(store, result.patches),
     note: PREVIEW_NOTE,
   };
-}
-
-interface PlaceGeneratedAudioInput {
-  imported: ImportedAudioFile;
-  clipName: string;
-  userPrompt: string;
-  providerPrompt?: string;
-  compositionPlan?: CompositionPlan;
-  musicLengthMs: number;
-  barRange: BarRange;
-  maxDurationBeats?: number;
-  trackId?: string;
-  description: string;
-  commitOnlyPatches?: readonly ProjectPatch[];
-}
-
-/**
- * Places freshly generated audio as a preview clip on an audio track
- * (creating one when needed) and registers the staged asset for cleanup
- * if the user rejects the preview.
- */
-async function placeGeneratedAudioPreview(
-  input: PlaceGeneratedAudioInput,
-  deps: ChatToolDeps,
-): Promise<{ trackName: string; clip: AudioClip }> {
-  const store = deps.getStore();
-  const project = store.committed;
-
-  const durationBeats = await loadAudioDurationBeats(
-    input.imported.url,
-    project.tempo,
-  );
-
-  const requestedTrack = input.trackId
-    ? project.tracks.find(
-        (track) => track.id === input.trackId && track.kind === "audio",
-      )
-    : undefined;
-  const selectedAudioTrack = project.selection.trackIds
-    .map((id) => project.tracks.find((track) => track.id === id))
-    .find((track) => track?.kind === "audio");
-  const targetTrack = requestedTrack ?? selectedAudioTrack;
-
-  const startBeat =
-    input.barRange.startBar * project.timeSignature.beatsPerBar;
-  const fitted = fitClipWithinProject(
-    startBeat,
-    Math.min(durationBeats, input.maxDurationBeats ?? durationBeats),
-    project.lengthBars,
-    project.timeSignature.beatsPerBar,
-  );
-  if (!fitted) {
-    throw new Error("Generated audio does not fit in the project timeline.");
-  }
-
-  const patches: ProjectPatch[] = [];
-  let trackId = targetTrack?.id;
-  let trackName = targetTrack?.name ?? "";
-  if (!trackId) {
-    const track = createEmptyAudioTrack(input.clipName);
-    trackId = track.id;
-    trackName = `${track.name} (new track)`;
-    patches.push({ type: "addAudioTrack", track });
-  }
-
-  const generationMetadata = assembleClipGenerationMetadata({
-    userPrompt: input.userPrompt,
-    barRange: input.barRange,
-    musicLengthMs: input.musicLengthMs,
-    success: buildGenerationSuccessMetadata({
-      imported: input.imported,
-      providerPrompt: input.providerPrompt,
-      compositionPlan: input.compositionPlan,
-    }),
-    providerPrompt: input.providerPrompt,
-    compositionPlan: input.compositionPlan,
-  });
-
-  const clip: AudioClip = {
-    id: createClipId("audio-ai"),
-    trackId,
-    name: input.clipName,
-    startBeat: fitted.startBeat,
-    durationBeats: fitted.durationBeats,
-    assetPath: input.imported.assetPath,
-    locked: false,
-    ...DEFAULT_AUDIO_CLIP_FIELDS,
-    generationMetadata,
-  };
-  patches.push({ type: "addAudioClip", trackId, clip });
-
-  const take: PreviewTake = {
-    id: `take-audio-${clip.id}`,
-    name: clip.name,
-    description: input.description,
-    patches,
-    commitOnlyPatches: input.commitOnlyPatches,
-  };
-  const transaction = mergeIntoPreview(store, {
-    takes: [take],
-    activeTakeId: take.id,
-  });
-  deps.dispatch({ type: "START_PREVIEW", transaction });
-  pendingPreviewAssets.add(input.imported.assetPath);
-
-  return { trackName, clip };
 }
 
 async function cleanupStagedAsset(
@@ -704,7 +573,7 @@ async function runInpaintAudioSelection(
     activeTakeId: take.id,
   });
   deps.dispatch({ type: "START_PREVIEW", transaction });
-  pendingPreviewAssets.add(imported.assetPath);
+  registerPendingPreviewAsset(imported.assetPath);
 
   return {
     status: "preview-created",
@@ -954,7 +823,7 @@ async function runGenerateAudioWithReference(
       activeTakeId: take.id,
     });
     deps.dispatch({ type: "START_PREVIEW", transaction });
-    pendingPreviewAssets.add(imported.assetPath);
+    registerPendingPreviewAsset(imported.assetPath);
 
     return {
       status: "preview-created",
@@ -1099,7 +968,7 @@ async function runSeparateAudioStems(
     });
     deps.dispatch({ type: "START_PREVIEW", transaction });
     for (const assetPath of preview.stagedAssetPaths) {
-      pendingPreviewAssets.add(assetPath);
+      registerPendingPreviewAsset(assetPath);
     }
 
     return {
@@ -1133,13 +1002,10 @@ async function runGenerateAudioFromPlan(
     compositionPlan: { chunks: PlanChunkInput[] };
     startBar?: number;
     trackId?: string;
-    vocals?: boolean;
     syncSections?: boolean;
   },
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
-  const store = deps.getStore();
-  const project = store.committed;
   const chunks = input.compositionPlan.chunks;
   const normalizedPlan: CompositionPlan = {
     chunks: chunks.map((chunk) => ({
@@ -1149,79 +1015,48 @@ async function runGenerateAudioFromPlan(
     })),
   };
   const startBar =
-    input.startBar ?? project.selection.barRange?.startBar ?? 0;
-  const totalMs = chunks.reduce((sum, chunk) => sum + chunk.durationMs, 0);
-  const beatsPerBar = project.timeSignature.beatsPerBar;
-  const msPerBar = (beatsPerBar * 60_000) / project.tempo;
-  const totalBars = Math.max(1, Math.round(totalMs / msPerBar));
-  const barRange: BarRange = { startBar, endBar: startBar + totalBars };
-  const generationAtStart = deps.getProjectGeneration();
+    input.startBar ?? deps.getStore().committed.selection.barRange?.startBar ?? 0;
 
-  let imported;
-  try {
-    imported = await invokeMusicGenerate({
+  const result = await generateAudioPreviewFromCompositionPlan(
+    {
       compositionPlan: normalizedPlan,
-      forceInstrumental: !input.vocals,
-      projectGeneration: generationAtStart,
-    });
-  } catch (error) {
-    if (isMusicCancelledError(error)) {
-      return MUSIC_CANCELLED_RESULT;
-    }
-    if (error instanceof MusicGenerationError) {
-      return musicProviderFailureResult(error);
-    }
-    throw error;
-  }
-
-  if (deps.getProjectGeneration() !== generationAtStart) {
-    await cleanupStagedAsset(imported.assetPath, generationAtStart);
-    return MUSIC_CANCELLED_RESULT;
-  }
-
-  const freshStore = deps.getStore();
-  const sectionPlan = buildPlanSectionPatchesFromStore(
-    freshStore,
-    chunks,
-    startBar,
-    msPerBar,
-    input.syncSections,
+      startBar,
+      trackId: input.trackId,
+      syncSections: input.syncSections,
+    },
+    deps,
   );
 
-  const planSummary = chunks
-    .map((chunk, index) => chunkSectionName(chunk, index))
-    .join(" · ");
-
-  try {
-    const { trackName } = await placeGeneratedAudioPreview(
-      {
-        imported,
-        clipName: clipNameFromPrompt(planSummary || "Composition"),
-        userPrompt: `Composition plan: ${planSummary}`,
-        compositionPlan: normalizedPlan,
-        musicLengthMs: totalMs,
-        barRange,
-        trackId: input.trackId,
-        description: "ElevenLabs Music v2 composition",
-        commitOnlyPatches: sectionPlan.patches,
-      },
-      deps,
-    );
-
-    return {
-      status: "preview-created",
-      tool: "generateAudioFromPlan",
-      seconds: Math.round(totalMs / 1000),
-      barRange,
-      targetTrack: trackName,
-      sectionsAdded: sectionPlan.accepted,
-      sectionsSkipped: sectionPlan.skipped.length > 0 ? sectionPlan.skipped : undefined,
-      note: `${PREVIEW_NOTE} Timeline sections will be added on Apply.`,
-    };
-  } catch (error) {
-    await cleanupStagedAsset(imported.assetPath, generationAtStart);
-    throw error;
+  if (result.status === "preflight-failed") {
+    return { ok: false, error: result.reason };
   }
+  if (result.status === "cancelled") {
+    return {
+      status: "cancelled",
+      reason: result.reason,
+    };
+  }
+  if (result.status === "music-provider-error") {
+    return {
+      status: "music-provider-error",
+      message: result.message,
+      requestId: result.requestId,
+      compositionPlanSuggestion: result.compositionPlanSuggestion,
+      compositionPlanSuggestionUnusable: result.compositionPlanSuggestionUnusable,
+    };
+  }
+
+  const totalMs = chunks.reduce((sum, chunk) => sum + chunk.durationMs, 0);
+  return {
+    status: "preview-created",
+    tool: "generateAudioFromPlan",
+    seconds: Math.round(totalMs / 1000),
+    barRange: result.barRange,
+    targetTrack: result.trackName,
+    sectionsAdded: result.sectionsAdded,
+    sectionsSkipped: result.sectionsSkipped,
+    note: `${PREVIEW_NOTE} Timeline sections will be added on Apply.`,
+  };
 }
 
 function clipNameFromPrompt(prompt: string): string {

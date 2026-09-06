@@ -20,6 +20,8 @@ interface AudioEditorClipContentProps {
   onUseAsReference?: () => void;
   canSeparateStems: boolean;
   onSeparateStems?: () => void;
+  canEditPlan: boolean;
+  onEditPlan?: () => void;
 }
 
 function formatBeats(beats: number): string {
@@ -42,6 +44,8 @@ export function AudioEditorClipContent({
   onUseAsReference,
   canSeparateStems,
   onSeparateStems,
+  canEditPlan,
+  onEditPlan,
 }: AudioEditorClipContentProps) {
   const gain = clip.gain ?? DEFAULT_AUDIO_GAIN;
   const fadeIn = clip.fadeInBeats ?? 0;
@@ -93,6 +97,8 @@ export function AudioEditorClipContent({
           onUseAsReference={onUseAsReference}
           canSeparateStems={canSeparateStems}
           onSeparateStems={onSeparateStems}
+          canEditPlan={canEditPlan}
+          onEditPlan={onEditPlan}
         />
         <AudioEditorClipHints
           canUseAsReference={canUseAsReference}
