@@ -1,6 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
+import type { AgentContextRef } from "../../../shared/agent-chat";
 import { dismissChatContextRef } from "./chat-context-dismiss";
 import { DEMO_PROJECT } from "@/lib/project/demo";
+
+function audioClipRef(
+  clipId: string,
+  trackId: string,
+  name: string,
+): AgentContextRef {
+  return {
+    kind: "audioClip",
+    clipId,
+    trackId,
+    trackName: trackId,
+    name,
+    clipStartBeat: 0,
+    clipEndBeat: 4,
+    scopeStartBeat: 0,
+    scopeEndBeat: 4,
+  };
+}
 
 describe("dismissChatContextRef reference conditioning attachment", () => {
   const referenceTarget = {
@@ -41,12 +60,7 @@ describe("dismissChatContextRef reference conditioning attachment", () => {
     const onAudioReferenceConditioningTargetClear = vi.fn();
 
     dismissChatContextRef({
-      ref: {
-        kind: "audioClip",
-        clipId: "clip-ref",
-        trackId: "trk-ref",
-        name: "Hook",
-      },
+      ref: audioClipRef("clip-ref", "trk-ref", "Hook"),
       project: {
         ...DEMO_PROJECT,
         selection: {

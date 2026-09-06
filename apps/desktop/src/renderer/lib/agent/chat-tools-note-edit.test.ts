@@ -7,8 +7,15 @@ import {
   resolveTargetMidiClip,
 } from "@/lib/agent/chat-tools-note-edit";
 import { executeChatTool } from "@/lib/agent/chat-tools";
+import { buildMidiExcerptResult } from "@/lib/agent/midi-excerpt";
+import { buildScopedOverview } from "@/lib/agent/scoped-overview";
 import { clipBoundsFromClip } from "@/lib/editor/piano-roll-note-edit";
-import { DEMO_PROJECT, type MidiClip, type MidiNote } from "@/lib/project";
+import {
+  DEMO_PROJECT,
+  expandedMidiClipNotesOverlappingRange,
+  type MidiClip,
+  type MidiNote,
+} from "@/lib/project";
 import { createInitialStore } from "@/lib/project/store";
 
 const drumsClipId = "clip-drums-drop1";
@@ -62,10 +69,10 @@ describe("resolveTargetMidiClip", () => {
 });
 
 describe("resolveEditNoteTargets", () => {
-  const notes = drumsClip().notes;
+  const clip = drumsClip();
 
   it("prefers explicit noteIds", () => {
-    const result = resolveEditNoteTargets(notes, {
+    const result = resolveEditNoteTargets(clip, {
       noteIds: ["n-h1", "n-h2"],
       selectionNoteIds: ["n-k1"],
     });
@@ -75,7 +82,7 @@ describe("resolveEditNoteTargets", () => {
   });
 
   it("falls back to selection noteIds", () => {
-    const result = resolveEditNoteTargets(notes, {
+    const result = resolveEditNoteTargets(clip, {
       selectionNoteIds: ["n-k1", "n-missing"],
     });
     expect(result.ok).toBe(true);
@@ -84,7 +91,7 @@ describe("resolveEditNoteTargets", () => {
   });
 
   it("filters by beat range and pitch when no note ids", () => {
-    const result = resolveEditNoteTargets(notes, {
+    const result = resolveEditNoteTargets(clip, {
       explicitBeatRange: { startBeat: 32, endBeat: 34 },
       pitchMin: 42,
       pitchMax: 42,
@@ -95,7 +102,7 @@ describe("resolveEditNoteTargets", () => {
   });
 
   it("uses selectionBeatRange only when not targeting by note id", () => {
-    const withSelectionBar = resolveEditNoteTargets(notes, {
+    const withSelectionBar = resolveEditNoteTargets(clip, {
       selectionBeatRange: { startBeat: 32, endBeat: 34 },
       pitchMin: 42,
       pitchMax: 42,
@@ -104,7 +111,7 @@ describe("resolveEditNoteTargets", () => {
     if (!withSelectionBar.ok) return;
     expect(withSelectionBar.noteIds).toEqual(["n-h1", "n-h2"]);
 
-    const withNoteIds = resolveEditNoteTargets(notes, {
+    const withNoteIds = resolveEditNoteTargets(clip, {
       noteIds: ["n-k1"],
       selectionBeatRange: { startBeat: 100, endBeat: 104 },
     });
@@ -114,7 +121,7 @@ describe("resolveEditNoteTargets", () => {
   });
 
   it("ignores piano-roll selection when tool provides barRange", () => {
-    const result = resolveEditNoteTargets(notes, {
+    const result = resolveEditNoteTargets(clip, {
       selectionNoteIds: ["n-k1"],
       explicitBeatRange: { startBeat: 32, endBeat: 34 },
       pitchMin: 42,
@@ -126,20 +133,146 @@ describe("resolveEditNoteTargets", () => {
   });
 
   it("errors when no targets and no filters", () => {
-    const result = resolveEditNoteTargets(notes, {});
+    const result = resolveEditNoteTargets(clip, {});
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toMatch(/No note targets/);
   });
 
   it("errors when filters match nothing", () => {
-    const result = resolveEditNoteTargets(notes, {
+    const result = resolveEditNoteTargets(clip, {
       pitchMin: 100,
       pitchMax: 101,
     });
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toMatch(/No notes matched/);
+  });
+});
+
+describe("resolveEditNoteTargets on looped clips", () => {
+  const loopClip: MidiClip = {
+    id: "clip-looped-edit",
+    trackId: "trk-drums",
+    name: "Looped",
+    startBeat: 0,
+    durationBeats: 64,
+    loopLengthBeats: 4,
+    locked: false,
+    notes: [{ id: "n-src", pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 }],
+  };
+
+  it("maps bar range over later loop iterations to the persisted source note id", () => {
+    const result = resolveEditNoteTargets(loopClip, {
+      explicitBeatRange: { startBeat: 32, endBeat: 48 },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.noteIds).toEqual(["n-src"]);
+  });
+
+  it("errors instead of falling back to the whole clip when the bar range misses", () => {
+    const result = resolveEditNoteTargets(loopClip, {
+      explicitBeatRange: { startBeat: 100, endBeat: 104 },
+    });
+    expect(result.ok).toBe(false);
+  });
+
+  it("combines loop-mapped bar range with pitch filter on source notes", () => {
+    const clip: MidiClip = {
+      ...loopClip,
+      notes: [
+        { id: "n-src", pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 },
+        { id: "n-other", pitch: 72, startBeat: 1, durationBeats: 1, velocity: 100 },
+      ],
+    };
+    const result = resolveEditNoteTargets(clip, {
+      explicitBeatRange: { startBeat: 32, endBeat: 48 },
+      pitchMin: 72,
+      pitchMax: 72,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.noteIds).toEqual(["n-other"]);
+  });
+});
+
+describe("buildEditNotesResult on looped clips", () => {
+  const loopClip: MidiClip = {
+    id: "clip-looped-edit",
+    trackId: "trk-drums",
+    name: "Looped",
+    startBeat: 0,
+    durationBeats: 64,
+    loopLengthBeats: 4,
+    locked: false,
+    notes: [{ id: "n-src", pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 }],
+  };
+
+  function loopProject(noteIds: string[] = ["n-src"]) {
+    return {
+      ...DEMO_PROJECT,
+      tracks: DEMO_PROJECT.tracks.map((track) =>
+        track.id === "trk-drums" && track.kind === "midi"
+          ? { ...track, clips: [loopClip] }
+          : track,
+      ),
+      selection: {
+        ...DEMO_PROJECT.selection,
+        clipIds: ["clip-looped-edit"],
+        noteIds,
+        barRange: { startBar: 8, endBar: 12 },
+      },
+    };
+  }
+
+  it("edits one source note for a later loop window and updates all playback repeats", async () => {
+    const store = createInitialStore(loopProject());
+    const result = buildEditNotesResult({
+      store,
+      barRange: { startBar: 8, endBar: 12 },
+      ops: [{ type: "setVelocity", velocity: 50 }],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.editedNoteCount).toBe(1);
+    const patch = result.patches[0];
+    if (patch?.type !== "setMidiClipNotes") throw new Error("expected note patch");
+    expect(patch.notes.find((note) => note.id === "n-src")?.velocity).toBe(50);
+
+    const playback = expandedMidiClipNotesOverlappingRange(
+      { ...loopClip, notes: patch.notes },
+      32,
+      48,
+      128,
+    );
+    expect(playback.totalCount).toBeGreaterThan(1);
+    expect(playback.notes.every((note) => note.velocity === 50)).toBe(true);
+  });
+
+  it("aligns stats, excerpt, and editNotes for bars 9–12", async () => {
+    const project = loopProject();
+    const summary = buildScopedOverview(project).clipSummaries.find(
+      (clip) => clip.clipId === "clip-looped-edit",
+    );
+    expect(summary?.midiStats?.noteCountInScope).toBeGreaterThan(1);
+    expect(summary?.midiStats?.selectedNoteCount).toBe(1);
+
+    const excerpt = buildMidiExcerptResult(project, { startBar: 8, endBar: 12 }, {
+      trackId: "trk-drums",
+    });
+    expect(excerpt.tracks[0]?.totalNotesInScope).toBeGreaterThan(1);
+
+    const store = createInitialStore(project);
+    const midiNotes = await executeChatTool(
+      "getMidiNotes",
+      { barRange: { startBar: 8, endBar: 12 }, trackId: "trk-drums" },
+      { getStore: () => store, dispatch: vi.fn(), getProjectGeneration: () => 0 },
+    );
+    expect(
+      (midiNotes as { tracks: Array<{ totalNotesInScope?: number }> }).tracks[0]
+        ?.totalNotesInScope,
+    ).toBeGreaterThan(1);
   });
 });
 

@@ -2,9 +2,7 @@ import type { MidiExcerptNote, MidiTrackExcerpt } from "@composer/desktop/shared
 import { formatMidiExcerptForPrompt } from "@composer/desktop/shared/composer-midi-excerpt-format";
 import {
   barRangeToBeatRange,
-  expandedMidiClipNotes,
-  notesInBeatRange,
-  sortNotes,
+  materializeOverlappingMidiClipsNotes,
   type BarRange,
   type Beat,
   type MidiClip,
@@ -15,8 +13,23 @@ import {
 
 export const MAX_EXCERPT_TRACKS = 16;
 export const MAX_NOTES_PER_TRACK = 128;
+export const CONTEXT_MAX_EXCERPT_TRACKS = 8;
+export const CONTEXT_MAX_NOTES_PER_TRACK = 32;
 
 const ACCOMPANIMENT_NAME_HINTS = ["bass", "chord", "pad", "lead", "melody", "hook", "drum"];
+
+export interface MidiExcerptOptions {
+  maxTracks?: number;
+  maxNotesPerTrack?: number;
+  clipId?: string;
+  trackId?: string;
+}
+
+export interface MidiExcerptBuildResult {
+  tracks: MidiTrackExcerpt[];
+  tracksTruncated: boolean;
+  notesTruncated: boolean;
+}
 
 function isHintTrack(track: MidiTrack): boolean {
   const name = track.name.toLowerCase();
@@ -30,12 +43,6 @@ function toExcerptNote(note: MidiNote): MidiExcerptNote {
     durationBeats: note.durationBeats,
     velocity: note.velocity,
   };
-}
-
-function capNotes(notes: readonly MidiNote[]): MidiExcerptNote[] {
-  return sortNotes(notes)
-    .slice(0, MAX_NOTES_PER_TRACK)
-    .map(toExcerptNote);
 }
 
 function clipOverlapsRange(clip: MidiClip, startBeat: Beat, endBeat: Beat): boolean {
@@ -80,16 +87,17 @@ function trackPriority(
   track: MidiTrack,
   selectedTrackIds: readonly string[],
   hasOverlap: boolean,
-): number {
+  index: number,
+): [number, number, number] {
   const selectedIndex = selectedTrackIds.indexOf(track.id);
-  if (selectedIndex >= 0) return selectedIndex;
+  if (selectedIndex >= 0) return [0, selectedIndex, index];
 
   const name = track.name.toLowerCase();
   for (let i = 0; i < ACCOMPANIMENT_NAME_HINTS.length; i++) {
-    if (name.includes(ACCOMPANIMENT_NAME_HINTS[i])) return 100 + i;
+    if (name.includes(ACCOMPANIMENT_NAME_HINTS[i])) return [1, i, index];
   }
 
-  return hasOverlap ? 200 : 300;
+  return hasOverlap ? [2, 0, index] : [3, 0, index];
 }
 
 function excerptForTrack(
@@ -97,53 +105,85 @@ function excerptForTrack(
   startBeat: Beat,
   endBeat: Beat,
   isSelected: boolean,
-): MidiTrackExcerpt | null {
+  maxNotesPerTrack: number,
+): { excerpt: MidiTrackExcerpt | null; notesTruncated: boolean } {
   const overlappingClips = track.clips.filter((clip) =>
     clipOverlapsRange(clip, startBeat, endBeat),
   );
-  const inRangeNotes = overlappingClips.flatMap((clip) =>
-    notesInBeatRange(expandedMidiClipNotes(clip), startBeat, endBeat),
+  const materialized = materializeOverlappingMidiClipsNotes(
+    overlappingClips,
+    startBeat,
+    endBeat,
+    maxNotesPerTrack,
   );
 
-  if (inRangeNotes.length > 0) {
+  if (materialized.totalCount > 0) {
     return {
-      id: track.id,
-      name: track.name,
-      scope: "inRange",
-      notes: capNotes(inRangeNotes),
+      excerpt: {
+        id: track.id,
+        name: track.name,
+        scope: "inRange",
+        notes: materialized.notes.map(toExcerptNote),
+        notesTruncated: materialized.truncated,
+        totalNotesInScope: materialized.totalCount,
+      },
+      notesTruncated: materialized.truncated,
     };
   }
 
   if (!isSelected && overlappingClips.length === 0 && track.clips.length === 0) {
-    return null;
+    return { excerpt: null, notesTruncated: false };
   }
 
   const nearest = findNearestClip(track.clips, startBeat, endBeat);
   if (nearest && (isSelected || isHintTrack(track))) {
+    const clipEnd = nearest.clip.startBeat + nearest.clip.durationBeats;
+    const referenceMaterialized = materializeOverlappingMidiClipsNotes(
+      [nearest.clip],
+      nearest.clip.startBeat,
+      clipEnd,
+      maxNotesPerTrack,
+    );
     return {
-      id: track.id,
-      name: track.name,
-      scope: nearest.scope,
-      notes: capNotes(expandedMidiClipNotes(nearest.clip)),
+      excerpt: {
+        id: track.id,
+        name: track.name,
+        scope: nearest.scope,
+        notes: referenceMaterialized.notes.map(toExcerptNote),
+        notesTruncated: referenceMaterialized.truncated,
+        totalNotesInScope: referenceMaterialized.totalCount,
+      },
+      notesTruncated: referenceMaterialized.truncated,
     };
   }
 
   if (isSelected) {
     return {
-      id: track.id,
-      name: track.name,
-      scope: "inRange",
-      notes: [],
+      excerpt: {
+        id: track.id,
+        name: track.name,
+        scope: "inRange",
+        notes: [],
+        notesTruncated: false,
+        totalNotesInScope: 0,
+      },
+      notesTruncated: false,
     };
   }
 
-  return null;
+  return { excerpt: null, notesTruncated: false };
 }
 
-export function buildMidiExcerpt(
+export function buildMidiExcerptResult(
   project: Project,
   barRange: BarRange | null,
-): MidiTrackExcerpt[] {
+  options?: MidiExcerptOptions,
+): MidiExcerptBuildResult {
+  const maxTracks = options?.maxTracks ?? MAX_EXCERPT_TRACKS;
+  const maxNotesPerTrack = options?.maxNotesPerTrack ?? MAX_NOTES_PER_TRACK;
+  const filterClipId = options?.clipId;
+  const filterTrackId = options?.trackId;
+
   const range = barRange ?? project.selection.barRange ?? { startBar: 0, endBar: 4 };
   const { startBeat, endBeat } = barRangeToBeatRange(
     range.startBar,
@@ -152,27 +192,71 @@ export function buildMidiExcerpt(
   );
   const selected = new Set(project.selection.trackIds);
 
-  const midiTracks = project.tracks.filter((t): t is MidiTrack => t.kind === "midi");
+  let midiTracks = project.tracks.filter((t): t is MidiTrack => t.kind === "midi");
+  if (filterTrackId) {
+    midiTracks = midiTracks.filter((track) => track.id === filterTrackId);
+  }
+  if (filterClipId) {
+    const filtered: MidiTrack[] = [];
+    for (const track of midiTracks) {
+      const clips = track.clips.filter((clip) => clip.id === filterClipId);
+      if (clips.length > 0) {
+        filtered.push({ ...track, clips });
+      }
+    }
+    midiTracks = filtered;
+  }
+
   const ranked = midiTracks
-    .map((track) => {
+    .map((track, index) => {
       const hasOverlap = track.clips.some((clip) => clipOverlapsRange(clip, startBeat, endBeat));
       return {
         track,
-        priority: trackPriority(track, project.selection.trackIds, hasOverlap),
+        priority: trackPriority(track, project.selection.trackIds, hasOverlap, index),
       };
     })
-    .sort((a, b) => a.priority - b.priority || a.track.name.localeCompare(b.track.name));
+    .sort(
+      (a, b) =>
+        a.priority[0] - b.priority[0] ||
+        a.priority[1] - b.priority[1] ||
+        a.priority[2] - b.priority[2] ||
+        a.track.name.localeCompare(b.track.name),
+    );
 
+  const tracksTruncated = ranked.length > maxTracks;
   const excerpts: MidiTrackExcerpt[] = [];
+  let notesTruncated = false;
+
   for (const { track } of ranked) {
-    if (excerpts.length >= MAX_EXCERPT_TRACKS) break;
-    const excerpt = excerptForTrack(track, startBeat, endBeat, selected.has(track.id));
+    if (excerpts.length >= maxTracks) break;
+    const { excerpt, notesTruncated: trackNotesTruncated } = excerptForTrack(
+      track,
+      startBeat,
+      endBeat,
+      selected.has(track.id),
+      maxNotesPerTrack,
+    );
     if (excerpt) {
       excerpts.push(excerpt);
+      if (trackNotesTruncated) {
+        notesTruncated = true;
+      }
     }
   }
 
-  return excerpts;
+  return {
+    tracks: excerpts,
+    tracksTruncated,
+    notesTruncated,
+  };
+}
+
+export function buildMidiExcerpt(
+  project: Project,
+  barRange: BarRange | null,
+  options?: MidiExcerptOptions,
+): MidiTrackExcerpt[] {
+  return buildMidiExcerptResult(project, barRange, options).tracks;
 }
 
 export { formatMidiExcerptForPrompt };

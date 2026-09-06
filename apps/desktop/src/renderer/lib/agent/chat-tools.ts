@@ -4,7 +4,11 @@ import {
   type EditNotesOp,
 } from "../../../shared/agent-tools";
 import { agentTools, type AgentToolName } from "@/lib/agent/tools";
-import { buildMidiExcerpt } from "@/lib/agent/midi-excerpt";
+import { buildMidiExcerptResult } from "@/lib/agent/midi-excerpt";
+import { buildProjectOverview } from "@/lib/agent/project-overview";
+import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
+import { buildQueryFingerprint } from "@composer/desktop/shared/query-fingerprint";
+import { findMidiClipById, findTrack } from "@/lib/project";
 import { withMelodyDirectionDefaults } from "@/lib/agent/melody-direction";
 import type { MelodyDirectionInput } from "@/lib/agent/schema";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
@@ -1076,39 +1080,81 @@ function clipNameFromPrompt(prompt: string): string {
 
 function projectOverview(deps: ChatToolDeps): ToolResult {
   const project = deps.getStore().committed;
+  return { ...buildProjectOverview(project, deps.getStore().preview !== null) };
+}
+
+function runGetMidiNotes(
+  deps: ChatToolDeps,
+  input: { barRange?: BarRange; clipId?: string; trackId?: string },
+): ToolResult {
+  const store = deps.getStore();
+  const project = store.committed;
+  const barRange = resolveBarRange(store, input);
+  const scopeFingerprint = buildScopeFingerprint({
+    trackIds: project.selection.trackIds,
+    clipIds: project.selection.clipIds,
+    noteIds: project.selection.noteIds,
+    barRange: project.selection.barRange,
+  });
+
+  if (input.trackId) {
+    const track = findTrack(project, input.trackId);
+    if (!track) {
+      return {
+        ok: false,
+        error: `Track not found: ${input.trackId}. Call getProjectOverview for current track ids.`,
+      };
+    }
+    if (track.kind !== "midi") {
+      return {
+        ok: false,
+        error: `Track ${input.trackId} is ${track.kind}, not midi. getMidiNotes only reads MIDI tracks.`,
+      };
+    }
+  }
+
+  if (input.clipId) {
+    const located = findMidiClipById(project, input.clipId);
+    if (!located) {
+      const audioLocated = project.tracks
+        .flatMap((track) => track.clips.map((clip) => ({ track, clip })))
+        .find(({ clip }) => clip.id === input.clipId);
+      if (audioLocated && audioLocated.track.kind === "audio") {
+        return {
+          ok: false,
+          error: `Clip ${input.clipId} is an audio clip. getMidiNotes only reads MIDI clips.`,
+        };
+      }
+      return {
+        ok: false,
+        error: `MIDI clip not found: ${input.clipId}. Call getProjectOverview for current clip ids.`,
+      };
+    }
+    if (input.trackId && located.trackId !== input.trackId) {
+      return {
+        ok: false,
+        error: `Clip ${input.clipId} is on track ${located.trackId}, not ${input.trackId}.`,
+      };
+    }
+  }
+
+  const excerpt = buildMidiExcerptResult(project, barRange, {
+    clipId: input.clipId,
+    trackId: input.trackId,
+  });
+
   return {
-    name: project.name,
-    tempo: project.tempo,
-    key: project.key,
-    scale: project.scale,
-    timeSignature: `${project.timeSignature.beatsPerBar}/${project.timeSignature.beatUnit}`,
-    lengthBars: project.lengthBars,
-    tracks: project.tracks.map((track) => ({
-      id: track.id,
-      name: track.name,
-      kind: track.kind,
-      clipCount: track.clips.length,
-      mute: track.mute,
-      clips: track.clips.map((clip) => ({
-        id: clip.id,
-        name: clip.name,
-        startBeat: clip.startBeat,
-        durationBeats: clip.durationBeats,
-      })),
-    })),
-    sections: project.sections.map((section) => ({
-      id: section.id,
-      name: section.name,
-      startBar: section.startBar,
-      endBar: section.endBar,
-    })),
-    selection: {
-      trackIds: project.selection.trackIds,
-      clipIds: project.selection.clipIds,
-      noteIds: project.selection.noteIds,
-      barRange: project.selection.barRange,
-    },
-    activePreview: deps.getStore().preview !== null,
+    barRange,
+    scopeFingerprint,
+    queryFingerprint: buildQueryFingerprint({
+      barRange,
+      clipId: input.clipId,
+      trackId: input.trackId,
+    }),
+    tracks: excerpt.tracks,
+    truncated: excerpt.notesTruncated || excerpt.tracksTruncated,
+    tracksTruncated: excerpt.tracksTruncated,
+    notesTruncated: excerpt.notesTruncated,
   };
 }
 
@@ -1128,14 +1174,12 @@ export async function executeChatTool(
       case "getProjectOverview":
         return projectOverview(deps);
 
-      case "getMidiNotes": {
-        const store = deps.getStore();
-        const barRange = resolveBarRange(store, input as { barRange?: BarRange });
-        return {
-          barRange,
-          tracks: buildMidiExcerpt(store.committed, barRange),
-        };
-      }
+      case "getMidiNotes":
+        return runGetMidiNotes(deps, input as {
+          barRange?: BarRange;
+          clipId?: string;
+          trackId?: string;
+        });
 
       case "analyzeAudio":
         return await runAnalyzeAudioTool(

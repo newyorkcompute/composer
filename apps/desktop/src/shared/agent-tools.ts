@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { NOTE_NAMES } from "../renderer/lib/project/types";
+import { NOTE_NAMES } from "./music-theory";
 import {
   barRangeSchema,
   melodyDirectionSchema,
@@ -69,8 +69,22 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   getMidiNotes: {
     description:
-      "Read a compact MIDI excerpt (notes per track) for a bar range. Use it to understand existing musical material before generating complementary parts.",
-    inputSchema: z.object({ barRange: optionalBarRange }),
+      "Read a compact MIDI excerpt (notes per track) for a bar range. Use it to understand existing musical material before generating complementary parts. Pass clipId and/or trackId to focus on one MIDI clip. Results include scopeFingerprint (selection staleness—refresh after selection changes) and queryFingerprint (this call's explicit barRange/clipId/trackId filters). truncated is true when notesTruncated or tracksTruncated.",
+    inputSchema: z.object({
+      barRange: optionalBarRange,
+      clipId: z
+        .string()
+        .min(1)
+        .max(128)
+        .optional()
+        .describe("MIDI clip id to read. Must exist and be on a MIDI track."),
+      trackId: z
+        .string()
+        .min(1)
+        .max(128)
+        .optional()
+        .describe("MIDI track id to read. Must exist and be a MIDI track."),
+    }),
   },
   analyzeAudio: {
     description:

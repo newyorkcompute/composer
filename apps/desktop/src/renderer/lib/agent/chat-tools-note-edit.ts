@@ -16,8 +16,8 @@ import {
   barRangeToBeatRange,
   findMidiClipById,
   isPreviewOnlyClip,
-  notesInBeatRange,
   resolveProject,
+  sourceNoteIdsOverlappingRange,
   type BarRange,
   type Beat,
   type ClipId,
@@ -99,16 +99,17 @@ export function resolveTargetMidiClip(
 }
 
 /**
- * Resolve which notes to edit.
+ * Resolve which persisted source notes to edit.
  * Priority:
  * 1. Explicit tool `noteIds`
  * 2. Tool-provided bar/pitch scope (ignores incidental piano-roll selection)
  * 3. Piano-roll `selectionNoteIds`
  * 4. Timeline `selectionBeatRange`
+ * Bar ranges on looped clips map overlapping loop occurrences back to source note IDs.
  * Never silently targets the entire clip without a filter.
  */
 export function resolveEditNoteTargets(
-  notes: readonly MidiNote[],
+  clip: MidiClip,
   filter: {
     noteIds?: readonly string[];
     selectionNoteIds?: readonly string[];
@@ -118,6 +119,7 @@ export function resolveEditNoteTargets(
     pitchMax?: number;
   },
 ): { ok: true; noteIds: NoteId[] } | { ok: false; error: string } {
+  const notes = clip.notes;
   const clipNoteIds = new Set(notes.map((note) => note.id));
   const explicitIds = (filter.noteIds ?? []).filter((id) => id.length > 0);
   const selectionIds = (filter.selectionNoteIds ?? []).filter((id) =>
@@ -154,11 +156,10 @@ export function resolveEditNoteTargets(
     : [...notes];
 
   if (beatRange) {
-    candidates = notesInBeatRange(
-      candidates,
-      beatRange.startBeat,
-      beatRange.endBeat,
+    const overlappingIds = new Set(
+      sourceNoteIdsOverlappingRange(clip, beatRange.startBeat, beatRange.endBeat),
     );
+    candidates = candidates.filter((note) => overlappingIds.has(note.id));
   }
 
   if (hasPitchFilter) {
@@ -293,7 +294,7 @@ export function buildEditNotesResult(input: {
     explicitBarRange != null ||
     input.pitchMin !== undefined ||
     input.pitchMax !== undefined;
-  const targets = resolveEditNoteTargets(clip.notes, {
+  const targets = resolveEditNoteTargets(clip, {
     noteIds: input.noteIds,
     selectionNoteIds: project.selection.noteIds,
     explicitBeatRange: toBeatRange(explicitBarRange, project),

@@ -22,4 +22,5 @@ export {
   type MelodyDirectionInput,
   type MidiExcerptNote,
   type MidiTrackExcerpt,
+  type TrackSummary,
 } from "@composer/desktop/shared/composer-planner-schema";

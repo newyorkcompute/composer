@@ -3,9 +3,17 @@
 import type { InstrumentId } from "@composer/desktop/shared/instruments";
 import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
 import type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
+import {
+  NOTE_NAMES,
+  SCALE_NAMES,
+  type NoteName,
+  type ScaleName,
+} from "@composer/desktop/shared/music-theory";
 
 export type { InstrumentId };
 export type { ElevenLabsAudioGenerationMetadata };
+export { NOTE_NAMES, SCALE_NAMES };
+export type { NoteName, ScaleName };
 
 export type Beat = number;
 export type Bar = number;
@@ -16,37 +24,6 @@ export type ClipId = string;
 export type SectionId = string;
 export type NoteId = string;
 export type TakeId = string;
-
-export const NOTE_NAMES = [
-  "C",
-  "C#",
-  "D",
-  "D#",
-  "E",
-  "F",
-  "F#",
-  "G",
-  "G#",
-  "A",
-  "A#",
-  "B",
-] as const;
-
-export type NoteName = (typeof NOTE_NAMES)[number];
-
-export const SCALE_NAMES = [
-  "major",
-  "naturalMinor",
-  "dorian",
-  "mixolydian",
-  "phrygian",
-  "lydian",
-  "locrian",
-  "harmonicMinor",
-  "melodicMinor",
-] as const;
-
-export type ScaleName = (typeof SCALE_NAMES)[number];
 
 export interface TimeSignature {
   beatsPerBar: number;
