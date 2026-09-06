@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
+import { waveformCache } from "@/lib/audio/waveform-cache";
 import { cn } from "@/lib/utils";
 import { AudioEditorClipContent } from "./AudioEditorClipContent";
 import { AudioEditorHeader } from "./AudioEditorHeader";
@@ -226,6 +227,9 @@ export function AudioEditor({
           <AudioEditorClipContent
             clip={selectedClip}
             tempoBpm={project.tempo}
+            beatsPerBar={project.timeSignature.beatsPerBar}
+            barRange={project.selection.barRange}
+            cacheNamespace={waveformCache.getNamespace()}
             canRegenerateSelection={canRegenerateSelection}
             onRegenerateSelection={handleRegenerateSelection}
             canUseAsReference={canUseAsReference}

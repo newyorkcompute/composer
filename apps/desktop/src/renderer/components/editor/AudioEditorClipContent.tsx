@@ -8,12 +8,16 @@ import type { AudioClip } from "@/lib/project";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 import { AudioProvenanceSection } from "./AudioProvenanceSection";
+import { AudioAnalysisSection } from "./AudioAnalysisSection";
 import { AudioEditorClipActions } from "./AudioEditorClipActions";
 import { AudioEditorClipHints } from "./AudioEditorClipHints";
 
 interface AudioEditorClipContentProps {
   clip: AudioClip;
   tempoBpm: number;
+  beatsPerBar: number;
+  barRange?: { startBar: number; endBar: number } | null;
+  cacheNamespace: string;
   canRegenerateSelection: boolean;
   onRegenerateSelection?: () => void;
   canUseAsReference: boolean;
@@ -38,6 +42,9 @@ function formatGainDb(gain: number): string {
 export function AudioEditorClipContent({
   clip,
   tempoBpm,
+  beatsPerBar,
+  barRange,
+  cacheNamespace,
   canRegenerateSelection,
   onRegenerateSelection,
   canUseAsReference,
@@ -103,6 +110,13 @@ export function AudioEditorClipContent({
         <AudioEditorClipHints
           canUseAsReference={canUseAsReference}
           canSeparateStems={canSeparateStems}
+        />
+        <AudioAnalysisSection
+          clip={clip}
+          tempoBpm={tempoBpm}
+          beatsPerBar={beatsPerBar}
+          barRange={barRange}
+          namespace={cacheNamespace}
         />
         {clip.generationMetadata && (
           <AudioProvenanceSection generationMetadata={clip.generationMetadata} />
