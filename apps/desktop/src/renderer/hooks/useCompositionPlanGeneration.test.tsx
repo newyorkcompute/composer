@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "../../test/setup-react";
+import { useRef } from "react";
 import { act, render, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -14,7 +15,7 @@ import {
 
 const invokeMusicGenerate = vi.fn();
 const invokeMusicPlan = vi.fn();
-const cancelTrackedMusicRequests = vi.fn();
+const cancelMusicRequest = vi.fn();
 
 vi.mock("@/lib/music/music-ipc", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/music/music-ipc")>();
@@ -22,18 +23,9 @@ vi.mock("@/lib/music/music-ipc", async (importOriginal) => {
     ...actual,
     invokeMusicGenerate: (...args: unknown[]) => invokeMusicGenerate(...args),
     invokeMusicPlan: (...args: unknown[]) => invokeMusicPlan(...args),
+    cancelMusicRequest: (...args: unknown[]) => cancelMusicRequest(...args),
     isMusicCancelledError: (error: unknown) =>
       error instanceof Error && error.name === "MusicCancelledError",
-  };
-});
-
-vi.mock("@/lib/music/music-request-tracker", async (importOriginal) => {
-  const actual =
-    await importOriginal<typeof import("@/lib/music/music-request-tracker")>();
-  return {
-    ...actual,
-    cancelTrackedMusicRequests: (...args: unknown[]) =>
-      cancelTrackedMusicRequests(...args),
   };
 });
 
@@ -42,6 +34,7 @@ vi.mock("@/lib/editor/drop-import-audio", () => ({
 }));
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
+const OTHER_REQUEST_ID = "00000000-0000-4000-8000-000000000099";
 
 function validPlan() {
   return createGenerationCompositionPlan([
@@ -114,7 +107,7 @@ describe("useCompositionPlanGeneration", () => {
     installComposerMock();
     invokeMusicGenerate.mockReset();
     invokeMusicPlan.mockReset();
-    cancelTrackedMusicRequests.mockReset();
+    cancelMusicRequest.mockReset();
   });
 
   it("surfaces preflight failures without calling the provider", async () => {
@@ -231,7 +224,7 @@ describe("useCompositionPlanGeneration", () => {
     expect(freshResult.current.reviseFailure).toBeNull();
   });
 
-  it("cancels tracked music when the generation host unmounts", () => {
+  it("does not cancel music when the generation host unmounts while idle", () => {
     const deps = createDeps();
     const identity = sessionIdentity({ sourceKey: "chat:a" });
 
@@ -242,7 +235,113 @@ describe("useCompositionPlanGeneration", () => {
     );
 
     unmount();
-    expect(cancelTrackedMusicRequests).toHaveBeenCalled();
+    expect(cancelMusicRequest).not.toHaveBeenCalled();
+  });
+
+  it("cancels only the active generate request id when stopped", async () => {
+    let capturedRequestId: string | undefined;
+    invokeMusicGenerate.mockImplementation(
+      (_request, options?: { requestId?: string }) =>
+        new Promise(() => {
+          capturedRequestId = options?.requestId;
+        }),
+    );
+
+    const deps = createDeps();
+    const identity = sessionIdentity();
+    const { result } = renderHook(() =>
+      useCompositionPlanGeneration({
+        deps,
+        sessionIdentity: identity,
+      }),
+    );
+
+    act(() => {
+      void result.current.generate(validPlan(), identity);
+    });
+    expect(capturedRequestId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i,
+    );
+
+    act(() => {
+      result.current.cancel();
+    });
+
+    expect(cancelMusicRequest).toHaveBeenCalledOnce();
+    expect(cancelMusicRequest).toHaveBeenCalledWith(capturedRequestId);
+    expect(cancelMusicRequest).not.toHaveBeenCalledWith(OTHER_REQUEST_ID);
+  });
+
+  it("cancels only the active revise request id when stopped", async () => {
+    let capturedRequestId: string | undefined;
+    invokeMusicPlan.mockImplementation(
+      (_request, options?: { requestId?: string }) =>
+        new Promise(() => {
+          capturedRequestId = options?.requestId;
+        }),
+    );
+
+    const deps = createDeps();
+    const identity = sessionIdentity();
+    const { result } = renderHook(() =>
+      useCompositionPlanGeneration({
+        deps,
+        sessionIdentity: identity,
+      }),
+    );
+
+    act(() => {
+      void result.current.revise({
+        prompt: "Make it brighter",
+        plan: validPlan(),
+        context: identity,
+      });
+    });
+
+    act(() => {
+      result.current.cancel();
+    });
+
+    expect(cancelMusicRequest).toHaveBeenCalledOnce();
+    expect(cancelMusicRequest).toHaveBeenCalledWith(capturedRequestId);
+  });
+
+  it("cancels the active operation when the generation host unmounts mid-flight", async () => {
+    let capturedRequestId: string | undefined;
+    invokeMusicGenerate.mockImplementation(
+      (_request, options?: { requestId?: string }) =>
+        new Promise(() => {
+          capturedRequestId = options?.requestId;
+        }),
+    );
+
+    const deps = createDeps();
+    const identity = sessionIdentity({ sourceKey: "chat:a" });
+
+    function StartGenerateOnce() {
+      const started = useRef(false);
+      return (
+        <CompositionPlanGenerationHost sessionIdentity={identity} toolDeps={deps}>
+          {(generation) => {
+            if (!started.current) {
+              started.current = true;
+              void generation.generate(validPlan(), identity);
+            }
+            return null;
+          }}
+        </CompositionPlanGenerationHost>
+      );
+    }
+
+    const { unmount } = render(<StartGenerateOnce />);
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    unmount();
+    expect(cancelMusicRequest).toHaveBeenCalledOnce();
+    expect(cancelMusicRequest).toHaveBeenCalledWith(capturedRequestId);
   });
 
   it("keeps a newer operation busy when an older finally completes after unmount", async () => {

@@ -5,7 +5,6 @@ import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import {
-  cancelCompositionPlanGeneration,
   generateAudioPreviewFromCompositionPlan,
   type CompositionPlanGenerationFailure,
   type CompositionPlanGenerationResult,
@@ -17,6 +16,7 @@ import {
 import type { CompositionPlanEditorSourceKind } from "@composer/desktop/shared/composition-plan-editor-model";
 import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import {
+  cancelMusicRequest,
   invokeMusicPlan,
   isMusicCancelledError,
   MusicGenerationError,
@@ -60,6 +60,7 @@ export interface UseCompositionPlanGenerationResult {
     },
   ) => Promise<CompositionPlan | null>;
   cancel: () => void;
+  cancelActiveOperation: () => void;
   clearProviderFailure: () => void;
   clearReviseFailure: () => void;
   clearBlockedMessage: () => void;
@@ -93,6 +94,7 @@ export function useCompositionPlanGeneration(
   const audioTargetRef = useRef(options.audioTarget);
   const operationTokenRef = useRef(0);
   const inFlightRef = useRef<CompositionPlanOperationKind | null>(null);
+  const activeRequestIdRef = useRef<string | null>(null);
 
   useLayoutEffect(() => {
     sessionIdentityRef.current = options.sessionIdentity;
@@ -119,6 +121,7 @@ export function useCompositionPlanGeneration(
     (
       operationToken: number,
       kind: CompositionPlanOperationKind,
+      requestId: string,
     ): void => {
       if (
         operationToken !== operationTokenRef.current ||
@@ -127,10 +130,23 @@ export function useCompositionPlanGeneration(
         return;
       }
       inFlightRef.current = null;
+      if (activeRequestIdRef.current === requestId) {
+        activeRequestIdRef.current = null;
+      }
       setBusyOperation(null);
     },
     [],
   );
+
+  const cancelActiveOperation = useCallback(() => {
+    if (!inFlightRef.current) {
+      return;
+    }
+    const requestId = activeRequestIdRef.current;
+    if (requestId) {
+      cancelMusicRequest(requestId);
+    }
+  }, []);
 
   const generate = useCallback(
     async (
@@ -154,7 +170,9 @@ export function useCompositionPlanGeneration(
       }
 
       const operationToken = ++operationTokenRef.current;
+      const requestId = crypto.randomUUID();
       inFlightRef.current = "generate";
+      activeRequestIdRef.current = requestId;
       setBusyOperation("generate");
       setProviderFailure(null);
       setBlockedMessage(null);
@@ -166,6 +184,7 @@ export function useCompositionPlanGeneration(
             compositionPlan: plan,
             audioTarget: audioTargetRef.current,
             syncSections: true,
+            requestId,
           },
           depsRef.current,
         );
@@ -187,7 +206,7 @@ export function useCompositionPlanGeneration(
         }
         return result;
       } finally {
-        clearBusyIfCurrent(operationToken, "generate");
+        clearBusyIfCurrent(operationToken, "generate", requestId);
       }
     },
     [clearBusyIfCurrent, isOperationStillCurrent],
@@ -218,7 +237,9 @@ export function useCompositionPlanGeneration(
       }
 
       const operationToken = ++operationTokenRef.current;
+      const requestId = crypto.randomUUID();
       inFlightRef.current = "revise";
+      activeRequestIdRef.current = requestId;
       setBusyOperation("revise");
       setReviseFailure(null);
       setBlockedMessage(null);
@@ -230,14 +251,17 @@ export function useCompositionPlanGeneration(
           (sum, chunk) => sum + chunk.durationMs,
           0,
         );
-        const plan = await invokeMusicPlan({
-          prompt: input.prompt.trim(),
-          musicLengthMs: Math.max(3000, Math.min(600_000, totalMs)),
-          sourceCompositionPlan: {
-            chunks: generationChunks,
+        const plan = await invokeMusicPlan(
+          {
+            prompt: input.prompt.trim(),
+            musicLengthMs: Math.max(3000, Math.min(600_000, totalMs)),
+            sourceCompositionPlan: {
+              chunks: generationChunks,
+            },
+            projectGeneration: input.context.projectGeneration,
           },
-          projectGeneration: input.context.projectGeneration,
-        });
+          { requestId },
+        );
 
         if (!isOperationStillCurrent(operationToken, input.context)) {
           return null;
@@ -263,15 +287,15 @@ export function useCompositionPlanGeneration(
         }
         return null;
       } finally {
-        clearBusyIfCurrent(operationToken, "revise");
+        clearBusyIfCurrent(operationToken, "revise", requestId);
       }
     },
     [clearBusyIfCurrent, isOperationStillCurrent],
   );
 
   const cancel = useCallback(() => {
-    cancelCompositionPlanGeneration();
-  }, []);
+    cancelActiveOperation();
+  }, [cancelActiveOperation]);
 
   return {
     busyOperation,
@@ -282,6 +306,7 @@ export function useCompositionPlanGeneration(
     generate,
     revise,
     cancel,
+    cancelActiveOperation,
     clearProviderFailure: () => setProviderFailure(null),
     clearReviseFailure: () => setReviseFailure(null),
     clearBlockedMessage: () => setBlockedMessage(null),

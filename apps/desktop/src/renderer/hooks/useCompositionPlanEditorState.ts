@@ -7,20 +7,21 @@ import type { CompositionPlan } from "@composer/desktop/shared/music-generation-
 import {
   createEditorSession,
   extractLatestDraftCompositionPlan,
-  getUnsupportedPlanMessage,
+  resolvePlanEditorMount,
   type CompositionPlanEditorSession,
   type CompositionPlanEditorSourceKind,
   type DraftPlanSource,
+  type PlanEditorMountResult,
+  type PlanEditorMountSource,
+} from "@composer/desktop/shared/composition-plan-editor-model";
+
+export type {
+  PlanEditorMountResult,
+  PlanEditorMountSource,
 } from "@composer/desktop/shared/composition-plan-editor-model";
 
 export interface ExternalPlanOpenRequest {
   clipId: string;
-  plan: CompositionPlan;
-}
-
-export interface PlanEditorMountSource {
-  sourceKey: string;
-  sourceKind: CompositionPlanEditorSourceKind;
   plan: CompositionPlan;
 }
 
@@ -34,15 +35,15 @@ export interface UseCompositionPlanEditorStateResult {
   canUseLatestChatDraft: (
     mountedSource: PlanEditorMountSource | null,
   ) => boolean;
-  createMountSourceFromLatestDraft: () => PlanEditorMountSource | null;
+  createMountSourceFromLatestDraft: () => PlanEditorMountResult | null;
   createMountSourceFromClipRequest: (
     request: ExternalPlanOpenRequest,
-  ) => PlanEditorMountSource | null;
+  ) => PlanEditorMountResult;
   createMountSourceFromPlan: (
     sourceKey: string,
     sourceKind: CompositionPlanEditorSourceKind,
     plan: CompositionPlan,
-  ) => PlanEditorMountSource | null;
+  ) => PlanEditorMountResult;
 }
 
 export function useCompositionPlanEditorState(
@@ -58,27 +59,23 @@ export function useCompositionPlanEditorState(
       sourceKey: string,
       sourceKind: CompositionPlanEditorSourceKind,
       plan: CompositionPlan,
-    ): PlanEditorMountSource | null => {
-      const unsupported = getUnsupportedPlanMessage(plan);
-      if (unsupported) {
-        return null;
-      }
-      return { sourceKey, sourceKind, plan };
-    },
+    ): PlanEditorMountResult =>
+      resolvePlanEditorMount(sourceKey, sourceKind, plan),
     [],
   );
 
-  const createMountSourceFromLatestDraft = useCallback((): PlanEditorMountSource | null => {
-    if (!latestChatDraft) return null;
-    return createMountSourceFromPlan(
-      latestChatDraft.sourceKey,
-      "chat-draft",
-      latestChatDraft.plan,
-    );
-  }, [createMountSourceFromPlan, latestChatDraft]);
+  const createMountSourceFromLatestDraft =
+    useCallback((): PlanEditorMountResult | null => {
+      if (!latestChatDraft) return null;
+      return createMountSourceFromPlan(
+        latestChatDraft.sourceKey,
+        "chat-draft",
+        latestChatDraft.plan,
+      );
+    }, [createMountSourceFromPlan, latestChatDraft]);
 
   const createMountSourceFromClipRequest = useCallback(
-    (request: ExternalPlanOpenRequest): PlanEditorMountSource | null =>
+    (request: ExternalPlanOpenRequest): PlanEditorMountResult =>
       createMountSourceFromPlan(
         `clip:${request.clipId}`,
         "clip-plan",

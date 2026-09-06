@@ -16,15 +16,13 @@ import {
   isMusicCancelledError,
   MusicGenerationError,
 } from "@/lib/music/music-ipc";
-import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
-import { clearTrackedMusicProgress } from "@/lib/music/music-ipc";
-
 export interface CompositionPlanGenerationInput {
   compositionPlan: CompositionPlan;
   startBar?: number;
   trackId?: TrackId;
   syncSections?: boolean;
   audioTarget?: AudioGenerationTarget | null;
+  requestId?: string;
 }
 
 export interface CompositionPlanGenerationSuccess {
@@ -122,10 +120,13 @@ export async function generateAudioPreviewFromCompositionPlan(
 
   let imported: ImportedAudioFile;
   try {
-    imported = await invokeMusicGenerate({
-      compositionPlan: input.compositionPlan,
-      projectGeneration: generationAtStart,
-    });
+    imported = await invokeMusicGenerate(
+      {
+        compositionPlan: input.compositionPlan,
+        projectGeneration: generationAtStart,
+      },
+      { requestId: input.requestId },
+    );
   } catch (error) {
     if (isMusicCancelledError(error)) {
       return {
@@ -196,9 +197,4 @@ export async function generateAudioPreviewFromCompositionPlan(
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
     throw error;
   }
-}
-
-export function cancelCompositionPlanGeneration(): void {
-  cancelTrackedMusicRequests();
-  clearTrackedMusicProgress();
 }

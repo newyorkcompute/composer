@@ -527,6 +527,28 @@ export function getUnsupportedPlanMessage(plan: CompositionPlan): string | null 
   } that cannot be edited in the plan editor yet.`;
 }
 
+export interface PlanEditorMountSource {
+  sourceKey: string;
+  sourceKind: CompositionPlanEditorSourceKind;
+  plan: CompositionPlan;
+}
+
+export type PlanEditorMountResult =
+  | { ok: true; source: PlanEditorMountSource }
+  | { ok: false; unsupportedMessage: string };
+
+export function resolvePlanEditorMount(
+  sourceKey: string,
+  sourceKind: CompositionPlanEditorSourceKind,
+  plan: CompositionPlan,
+): PlanEditorMountResult {
+  const unsupportedMessage = getUnsupportedPlanMessage(plan);
+  if (unsupportedMessage) {
+    return { ok: false, unsupportedMessage };
+  }
+  return { ok: true, source: { sourceKey, sourceKind, plan } };
+}
+
 export function exceedsPlacementBars(input: {
   startBar: number;
   estimatedBars: number;

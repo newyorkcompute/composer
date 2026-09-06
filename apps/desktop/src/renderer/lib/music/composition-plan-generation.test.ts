@@ -68,10 +68,13 @@ describe("generateAudioPreviewFromCompositionPlan", () => {
       deps,
     );
 
-    expect(invokeMusicGenerate).toHaveBeenCalledWith({
-      compositionPlan: plan,
-      projectGeneration: 0,
-    });
+    expect(invokeMusicGenerate).toHaveBeenCalledWith(
+      {
+        compositionPlan: plan,
+        projectGeneration: 0,
+      },
+      { requestId: undefined },
+    );
     expect(JSON.stringify(invokeMusicGenerate.mock.calls[0]?.[0])).not.toContain(
       "forceInstrumental",
     );

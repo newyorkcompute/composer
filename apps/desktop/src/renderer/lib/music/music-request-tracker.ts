@@ -1,3 +1,8 @@
+import {
+  clearMusicProgressOwnership,
+  unregisterMusicProgressOwnership,
+} from "./music-progress-store";
+
 const activeMusicRequestIds = new Set<string>();
 
 export function trackMusicRequest(requestId: string): void {
@@ -13,7 +18,14 @@ export function getActiveMusicRequestId(): string | undefined {
   return ids[ids.length - 1];
 }
 
-import { clearMusicProgressOwnership } from "./music-progress-store";
+export function cancelTrackedMusicRequest(requestId: string): void {
+  if (!activeMusicRequestIds.has(requestId)) {
+    return;
+  }
+  activeMusicRequestIds.delete(requestId);
+  unregisterMusicProgressOwnership(requestId);
+  void window.composer.music.cancel(requestId);
+}
 
 export function cancelTrackedMusicRequests(): void {
   const requestIds = [...activeMusicRequestIds];

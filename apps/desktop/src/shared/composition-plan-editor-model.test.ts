@@ -14,6 +14,7 @@ import {
   parseDurationSecondsInput,
   parseStyleCsv,
   resetCompositionPlanEditorIdsForTest,
+  resolvePlanEditorMount,
   toCompositionPlan,
   validateEditorPlan,
   validateStyleCsvDraft,
@@ -323,5 +324,39 @@ describe("composition-plan-editor-model", () => {
       ],
     };
     expect(getUnsupportedPlanMessage(plan)).toMatch(/audio-reference/i);
+  });
+
+  it("resolves mount results for supported and unsupported plans", () => {
+    const supported = createGenerationCompositionPlan([
+      {
+        text: "[Intro]",
+        durationMs: 5000,
+        positiveStyles: ["ambient"],
+        negativeStyles: [],
+      },
+    ]);
+    expect(resolvePlanEditorMount("chat:call-1", "chat-draft", supported)).toEqual({
+      ok: true,
+      source: {
+        sourceKey: "chat:call-1",
+        sourceKind: "chat-draft",
+        plan: supported,
+      },
+    });
+
+    const unsupported = {
+      chunks: [
+        {
+          kind: "audioReference" as const,
+          songId: "song-1",
+          rangeMs: { startMs: 0, endMs: 5000 },
+        },
+      ],
+    };
+    const result = resolvePlanEditorMount("clip:clip-1", "clip-plan", unsupported);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.unsupportedMessage).toBe(getUnsupportedPlanMessage(unsupported));
+    }
   });
 });

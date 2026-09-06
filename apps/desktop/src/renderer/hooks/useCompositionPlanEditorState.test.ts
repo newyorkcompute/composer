@@ -4,7 +4,7 @@ import { renderHook } from "@testing-library/react";
 import type { UIMessage } from "ai";
 import { describe, expect, it, beforeEach } from "vitest";
 
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import { createGenerationCompositionPlan, compositionPlanSchema } from "@composer/desktop/shared/music-generation-schema";
 import { resetCompositionPlanEditorIdsForTest } from "@composer/desktop/shared/composition-plan-editor-model";
 import { useCompositionPlanEditorState } from "./useCompositionPlanEditorState";
 
@@ -44,9 +44,11 @@ describe("useCompositionPlanEditorState", () => {
     );
 
     expect(result.current.hasUnopenedChatDraft).toBe(true);
-    expect(result.current.createMountSourceFromLatestDraft()?.sourceKey).toBe(
-      "chat:call-1",
-    );
+    const mountResult = result.current.createMountSourceFromLatestDraft();
+    expect(mountResult?.ok).toBe(true);
+    if (mountResult?.ok) {
+      expect(mountResult.source.sourceKey).toBe("chat:call-1");
+    }
   });
 
   it("creates mount sources only through explicit actions", () => {
@@ -56,8 +58,11 @@ describe("useCompositionPlanEditorState", () => {
     );
 
     const source = result.current.createMountSourceFromLatestDraft();
-    expect(source?.sourceKind).toBe("chat-draft");
-    expect(source?.sourceKey).toBe("chat:call-1");
+    expect(source?.ok).toBe(true);
+    if (source?.ok) {
+      expect(source.source.sourceKind).toBe("chat-draft");
+      expect(source.source.sourceKey).toBe("chat:call-1");
+    }
   });
 
   it("reports when latest chat draft differs from a clip session", () => {
@@ -82,11 +87,17 @@ describe("useCompositionPlanEditorState", () => {
       "clip-plan",
       clipPlan,
     );
-    expect(result.current.canUseLatestChatDraft(clipSource)).toBe(true);
+    expect(clipSource.ok).toBe(true);
+    if (clipSource.ok) {
+      expect(result.current.canUseLatestChatDraft(clipSource.source)).toBe(true);
+    }
 
     const chatSource = result.current.createMountSourceFromLatestDraft();
-    expect(chatSource?.sourceKey).toBe("chat:call-2");
-    expect(result.current.canUseLatestChatDraft(chatSource)).toBe(false);
+    expect(chatSource?.ok).toBe(true);
+    if (chatSource?.ok) {
+      expect(chatSource.source.sourceKey).toBe("chat:call-2");
+      expect(result.current.canUseLatestChatDraft(chatSource.source)).toBe(false);
+    }
   });
 
   it("creates clip mount sources from external requests", () => {
@@ -107,9 +118,48 @@ describe("useCompositionPlanEditorState", () => {
       plan,
     });
     expect(source).toEqual({
-      sourceKey: "clip:clip-1",
-      sourceKind: "clip-plan",
-      plan,
+      ok: true,
+      source: {
+        sourceKey: "clip:clip-1",
+        sourceKind: "clip-plan",
+        plan,
+      },
     });
+  });
+
+  it("returns unsupported mount results for audio-reference chat drafts", () => {
+    const plan = compositionPlanSchema.parse({
+      chunks: [
+        {
+          kind: "audioReference",
+          songId: "song-1",
+          rangeMs: { startMs: 0, endMs: 5000 },
+        },
+      ],
+    });
+    const messages = [
+      {
+        id: "m1",
+        role: "assistant",
+        parts: [
+          {
+            type: "tool-draftCompositionPlan",
+            toolCallId: "call-1",
+            state: "output-available",
+            input: {},
+            output: { plan },
+          },
+        ],
+      } as unknown as UIMessage,
+    ];
+    const { result } = renderHook(() =>
+      useCompositionPlanEditorState({ messages }),
+    );
+
+    const mountResult = result.current.createMountSourceFromLatestDraft();
+    expect(mountResult?.ok).toBe(false);
+    if (mountResult && !mountResult.ok) {
+      expect(mountResult.unsupportedMessage).toMatch(/audio-reference section/);
+    }
   });
 });
