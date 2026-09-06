@@ -223,12 +223,10 @@ export function buildMidiExcerptResult(
         a.track.name.localeCompare(b.track.name),
     );
 
-  const tracksTruncated = ranked.length > maxTracks;
-  const excerpts: MidiTrackExcerpt[] = [];
+  const eligible: MidiTrackExcerpt[] = [];
   let notesTruncated = false;
 
   for (const { track } of ranked) {
-    if (excerpts.length >= maxTracks) break;
     const { excerpt, notesTruncated: trackNotesTruncated } = excerptForTrack(
       track,
       startBeat,
@@ -237,15 +235,17 @@ export function buildMidiExcerptResult(
       maxNotesPerTrack,
     );
     if (excerpt) {
-      excerpts.push(excerpt);
+      eligible.push(excerpt);
       if (trackNotesTruncated) {
         notesTruncated = true;
       }
     }
   }
 
+  const tracksTruncated = eligible.length > maxTracks;
+
   return {
-    tracks: excerpts,
+    tracks: eligible.slice(0, maxTracks),
     tracksTruncated,
     notesTruncated,
   };

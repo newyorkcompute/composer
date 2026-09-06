@@ -4,7 +4,7 @@ import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import { DEMO_PROJECT, type MidiClip, type MidiTrack, type Project } from "@/lib/project";
 import { buildProjectOverview, OVERVIEW_MAX_TRACKS } from "@/lib/agent/project-overview";
 import { executeChatTool } from "@/lib/agent/chat-tools";
-import { buildMidiExcerptResult, MAX_NOTES_PER_TRACK } from "@/lib/agent/midi-excerpt";
+import { buildMidiExcerptResult, MAX_EXCERPT_TRACKS, MAX_NOTES_PER_TRACK } from "@/lib/agent/midi-excerpt";
 import { createInitialStore } from "@/lib/project/store";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
 import { buildQueryFingerprint } from "@composer/desktop/shared/query-fingerprint";
@@ -238,6 +238,97 @@ describe("buildMidiExcerptResult truncation metadata", () => {
     expect(drums?.notesTruncated).toBe(true);
     expect(drums?.notes.length).toBe(MAX_NOTES_PER_TRACK);
     expect(drums?.totalNotesInScope).toBe(MAX_NOTES_PER_TRACK + 1);
+  });
+
+  it("does not mark tracksTruncated when many ranked tracks are ineligible", () => {
+    const template = DEMO_PROJECT.tracks[0] as MidiTrack;
+    const emptyTracks = Array.from({ length: 200 }, (_, index) => ({
+      ...template,
+      id: `trk-empty-${index}`,
+      name: `Empty ${index}`,
+      clips: [],
+    }));
+    const project: Project = {
+      ...DEMO_PROJECT,
+      tracks: [...DEMO_PROJECT.tracks, ...emptyTracks],
+      selection: {
+        barRange: { startBar: 8, endBar: 16 },
+        trackIds: [],
+        clipIds: [],
+        noteIds: [],
+      },
+    };
+
+    const result = buildMidiExcerptResult(project, { startBar: 8, endBar: 16 });
+    expect(result.tracksTruncated).toBe(false);
+  });
+
+  it("does not mark tracksTruncated at exactly the eligible track cap", () => {
+    const template = DEMO_PROJECT.tracks[0] as MidiTrack;
+    const tracks = Array.from({ length: MAX_EXCERPT_TRACKS }, (_, index) => ({
+      ...template,
+      id: `trk-${index}`,
+      name: `Track ${index}`,
+      clips: [
+        {
+          id: `clip-${index}`,
+          trackId: `trk-${index}`,
+          name: `Clip ${index}`,
+          startBeat: 32,
+          durationBeats: 32,
+          locked: false,
+          notes: [note(`n-${index}`, 32)],
+        },
+      ],
+    }));
+    const project: Project = {
+      ...DEMO_PROJECT,
+      tracks,
+      selection: {
+        barRange: { startBar: 8, endBar: 16 },
+        trackIds: [],
+        clipIds: [],
+        noteIds: [],
+      },
+    };
+
+    const result = buildMidiExcerptResult(project, { startBar: 8, endBar: 16 });
+    expect(result.tracks.length).toBe(MAX_EXCERPT_TRACKS);
+    expect(result.tracksTruncated).toBe(false);
+  });
+
+  it("marks tracksTruncated when one more eligible track exists beyond the cap", () => {
+    const template = DEMO_PROJECT.tracks[0] as MidiTrack;
+    const tracks = Array.from({ length: MAX_EXCERPT_TRACKS + 1 }, (_, index) => ({
+      ...template,
+      id: `trk-${index}`,
+      name: `Track ${index}`,
+      clips: [
+        {
+          id: `clip-${index}`,
+          trackId: `trk-${index}`,
+          name: `Clip ${index}`,
+          startBeat: 32,
+          durationBeats: 32,
+          locked: false,
+          notes: [note(`n-${index}`, 32)],
+        },
+      ],
+    }));
+    const project: Project = {
+      ...DEMO_PROJECT,
+      tracks,
+      selection: {
+        barRange: { startBar: 8, endBar: 16 },
+        trackIds: [],
+        clipIds: [],
+        noteIds: [],
+      },
+    };
+
+    const result = buildMidiExcerptResult(project, { startBar: 8, endBar: 16 });
+    expect(result.tracks.length).toBe(MAX_EXCERPT_TRACKS);
+    expect(result.tracksTruncated).toBe(true);
   });
 });
 

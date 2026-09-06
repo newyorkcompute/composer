@@ -200,6 +200,7 @@ function buildClipSummary(
   located: LocatedClip,
   project: Project,
   scope: EffectiveScope,
+  selectedClipIds: ReadonlySet<string>,
   selectedNoteIds: ReadonlySet<string>,
 ): ScopedClipSummary {
   const { track, clip } = located;
@@ -246,7 +247,7 @@ function buildClipSummary(
     overlapEndBeat,
     overlapBarRange,
     scopeHasOverlap,
-    selected: project.selection.clipIds.includes(clip.id),
+    selected: selectedClipIds.has(clip.id),
     midiStats,
   };
 }
@@ -308,12 +309,13 @@ function buildSectionSummaries(
 export function buildScopedOverview(project: Project): ScopedOverview {
   const scope = resolveEffectiveScope(project);
   const scopeHasOverlap = computeScopeHasOverlap(project, scope);
+  const selectedClipIds = new Set(project.selection.clipIds);
   const selectedNoteIds = new Set(project.selection.noteIds);
 
   const allClips: LocatedClip[] = [];
   for (const track of project.tracks) {
     for (const clip of track.clips) {
-      const isSelected = project.selection.clipIds.includes(clip.id);
+      const isSelected = selectedClipIds.has(clip.id);
       if (scope.beatRange) {
         if (
           !isSelected &&
@@ -341,7 +343,9 @@ export function buildScopedOverview(project: Project): ScopedOverview {
   const clipSummariesTruncated = ranked.length > MAX_CLIP_SUMMARIES;
   const clipSummaries = ranked
     .slice(0, MAX_CLIP_SUMMARIES)
-    .map(({ located }) => buildClipSummary(located, project, scope, selectedNoteIds));
+    .map(({ located }) =>
+      buildClipSummary(located, project, scope, selectedClipIds, selectedNoteIds),
+    );
 
   const { sections, truncated: sectionSummariesTruncated } = buildSectionSummaries(
     project,

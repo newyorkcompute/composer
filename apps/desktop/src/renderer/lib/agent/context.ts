@@ -34,7 +34,7 @@ export function buildCompactProjectContext(project: Project): ComposerProjectCon
     tracks: midiExcerpt,
     tracksTruncated: midiExcerptTracksTruncated,
     notesTruncated: midiExcerptNotesTruncated,
-  } = buildMidiExcerptResult(project, barRange, {
+  } = buildMidiExcerptResult(project, scopedOverview.barRange, {
     maxTracks: CONTEXT_MAX_EXCERPT_TRACKS,
     maxNotesPerTrack: CONTEXT_MAX_NOTES_PER_TRACK,
   });

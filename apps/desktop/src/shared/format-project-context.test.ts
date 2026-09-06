@@ -40,6 +40,29 @@ describe("formatProjectContext", () => {
     expect(formatted).not.toContain("full project (no bar-range or clip selection)");
   });
 
+  it("uses selected clip span for MIDI excerpt when only a clip is selected", () => {
+    const project = {
+      ...DEMO_PROJECT,
+      selection: {
+        ...DEMO_PROJECT.selection,
+        barRange: null,
+        clipIds: ["clip-lead-hook"],
+        trackIds: [],
+        noteIds: [],
+      },
+    };
+    const context = buildCompactProjectContext(project);
+
+    expect(context.scopedOverview.scopeKind).toBe("clipSpan");
+    expect(context.scopedOverview.barRange).toEqual({ startBar: 32, endBar: 36 });
+
+    const lead = context.midiExcerpt.find((track) => track.id === "trk-lead");
+    expect(lead?.scope).toBe("inRange");
+    expect(lead?.notes.some((note) => note.pitch === 69 && note.startBeat >= 128)).toBe(true);
+    expect(lead?.notes.every((note) => note.startBeat >= 128 && note.startBeat < 144)).toBe(true);
+    expect(lead?.notes.some((note) => note.startBeat < 16)).toBe(false);
+  });
+
   it("formats enriched context refs", () => {
     const context = buildCompactProjectContext(DEMO_PROJECT);
     const refs: AgentContextRef[] = [
