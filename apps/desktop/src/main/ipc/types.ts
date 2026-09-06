@@ -3,6 +3,7 @@ import type { BrowserWindow } from "electron";
 import type { AgentService } from "../agent-service";
 import type { ChatStore } from "../chat-store";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
+import type { OpenAiSettingsService } from "../openai-settings-service";
 import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
 import type { MusicFinetuneService } from "../music-finetune-service";
 import type { ProjectService } from "../project-service";
@@ -26,6 +27,7 @@ export interface RegisterIpcHandlersDeps {
   projectService: ProjectService;
   sampleLibrary: SampleLibraryService;
   settings: ElevenLabsSettingsService;
+  openAiSettings: OpenAiSettingsService;
   finetuneService: MusicFinetuneService;
   finetuneSelection: MusicFinetuneSelectionService;
   agentService: AgentService;

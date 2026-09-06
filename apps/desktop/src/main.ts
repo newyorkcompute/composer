@@ -16,6 +16,8 @@ import { AgentService } from "./main/agent-service";
 import { ChatStore } from "./main/chat-store";
 import { ElevenLabsCredentialStore } from "./main/elevenlabs-credential-store";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
+import { OpenAiCredentialStore } from "./main/openai-credential-store";
+import { OpenAiSettingsService } from "./main/openai-settings-service";
 import { MusicFinetuneSelectionService } from "./main/music-finetune-selection-service";
 import { MusicFinetuneSelectionStore } from "./main/music-finetune-selection-store";
 import { MusicFinetuneService } from "./main/music-finetune-service";
@@ -317,6 +319,10 @@ const createWindow = () => {
          typeof window.composer?.settings?.setElevenLabs === "function" &&
          typeof window.composer?.settings?.removeElevenLabs === "function" &&
          typeof window.composer?.settings?.testElevenLabs === "function" &&
+         typeof window.composer?.settings?.getOpenAi === "function" &&
+         typeof window.composer?.settings?.setOpenAi === "function" &&
+         typeof window.composer?.settings?.removeOpenAi === "function" &&
+         typeof window.composer?.settings?.testOpenAi === "function" &&
          !("ipcRenderer" in window.composer)`,
       )
       .then((secureBoundary: unknown) => {
@@ -371,6 +377,11 @@ app.whenReady().then(async () => {
     safeStorage,
   );
   const settingsService = new ElevenLabsSettingsService(credentialStore);
+  const openAiCredentialStore = new OpenAiCredentialStore(
+    app.getPath("userData"),
+    safeStorage,
+  );
+  const openAiSettingsService = new OpenAiSettingsService(openAiCredentialStore);
   const finetuneSelectionStore = new MusicFinetuneSelectionStore(
     app.getPath("userData"),
   );
@@ -379,7 +390,19 @@ app.whenReady().then(async () => {
     finetuneSelectionStore,
     finetuneService,
   );
-  const agentService = new AgentService();
+  const agentService = new AgentService({
+    resolveConfig: async () => {
+      try {
+        return await openAiSettingsService.resolveConfig();
+      } catch {
+        return null;
+      }
+    },
+    getStatus: async () => {
+      const status = await openAiSettingsService.getStatus();
+      return { configured: status.configured };
+    },
+  });
   const chatStore = new ChatStore(() => projectService!.getCurrentProjectDirectory());
   await projectService.initialize();
   protocol.handle("composer-asset", (request) =>
@@ -391,6 +414,7 @@ app.whenReady().then(async () => {
     projectService,
     sampleLibrary,
     settings: settingsService,
+    openAiSettings: openAiSettingsService,
     finetuneService,
     finetuneSelection: finetuneSelectionService,
     agentService,

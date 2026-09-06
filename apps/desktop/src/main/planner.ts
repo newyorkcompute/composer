@@ -1,4 +1,3 @@
-import { createOpenAI } from "@ai-sdk/openai";
 import { generateText, Output } from "ai";
 import { formatMidiExcerptForPrompt } from "@composer/desktop/shared/composer-midi-excerpt-format";
 import {
@@ -7,8 +6,9 @@ import {
   type ComposerPlan,
   type ComposerProjectContext,
 } from "@composer/desktop/shared/composer-planner-schema";
+import type { OpenAiResolvedConfig } from "@composer/desktop/shared/openai-settings";
 
-const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini";
+import { createOpenAiProviderFromConfig } from "./openai-settings-service";
 
 const SYSTEM_PROMPT = `You are Composer, an intent planner for a desktop MIDI DAW assistant.
 
@@ -37,23 +37,6 @@ Always return melodyDirection. For generateMelodyContinuation, return all five f
 - rhythmicFeel: straight | syncopated
 Derive these from the user wording and the MIDI excerpt. Return melodyDirection as null for every other tool.`;
 
-function getOpenAIProvider() {
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
-  if (!apiKey) {
-    return null;
-  }
-
-  const baseURL = process.env.OPENAI_BASE_URL?.trim();
-  return createOpenAI({
-    apiKey,
-    ...(baseURL ? { baseURL } : {}),
-  });
-}
-
-function getModelId(): string {
-  return process.env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL;
-}
-
 function formatContext(context: ComposerProjectContext): string {
   const scope = context.barRange
     ? `bars ${context.barRange.startBar + 1}–${context.barRange.endBar} (0-based start ${context.barRange.startBar})`
@@ -80,26 +63,15 @@ function formatContext(context: ComposerProjectContext): string {
   ].join("\n");
 }
 
-export class PlannerNotConfiguredError extends Error {
-  constructor() {
-    super("OPENAI_API_KEY is not configured");
-    this.name = "PlannerNotConfiguredError";
-  }
-}
-
 export async function planComposerIntent(
   prompt: string,
   context: ComposerProjectContext,
+  config: OpenAiResolvedConfig,
 ): Promise<ComposerPlan> {
-  const provider = getOpenAIProvider();
-  if (!provider) {
-    throw new PlannerNotConfiguredError();
-  }
-
-  const modelId = getModelId();
+  const provider = createOpenAiProviderFromConfig(config);
 
   const { output } = await generateText({
-    model: provider(modelId),
+    model: provider(config.model),
     system: SYSTEM_PROMPT,
     prompt: `User prompt:\n${prompt}\n\nProject context:\n${formatContext(context)}`,
     output: Output.object({

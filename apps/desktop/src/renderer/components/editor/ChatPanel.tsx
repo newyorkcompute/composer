@@ -1,61 +1,27 @@
 "use client";
 
-import type { UIMessage } from "ai";
-import { ArrowUp, Check, Square } from "lucide-react";
-
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 import {
   MessageScroller,
   MessageScrollerProvider,
 } from "@/components/ui/message-scroller";
-import { Message, MessageContent, MessageGroup } from "@/components/ui/message";
-import { Bubble, BubbleContent } from "@/components/ui/bubble";
-import { Marker, MarkerContent, MarkerIcon } from "@/components/ui/marker";
 import { useChatPanelViewModel } from "@/hooks/useChatPanelViewModel";
-import { CompositionPlanEditorSessionHost } from "./CompositionPlanEditorSessionHost";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { cn } from "@/lib/utils";
-import { ChatContextChips } from "./ChatContextChips";
+import { useAgentAvailability } from "@/hooks/useAgentAvailability";
+import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
 import { ChatMessageLog } from "./ChatMessageLog";
 import { ChatPreviewControls } from "./ChatPreviewControls";
 import { MusicGenerationProgressMarker } from "./MusicGenerationProgress";
-
-const TOOL_LABELS: Record<string, string> = {
-  getProjectOverview: "Reading project",
-  getMidiNotes: "Reading MIDI",
-  editNotes: "Editing notes",
-  generateChords: "Generating chords",
-  generateBass: "Generating bass",
-  generateDrums: "Generating drums",
-  generateMelodyContinuation: "Generating melody",
-  generateDropPack: "Generating drop pack",
-  generateAudio: "Composing audio with ElevenLabs",
-  draftCompositionPlan: "Drafting composition plan",
-  generateAudioFromPlan: "Composing full arrangement with ElevenLabs",
-  inpaintAudioSelection: "Regenerating audio selection with ElevenLabs",
-  generateAudioWithReference: "Generating audio with reference conditioning",
-  separateAudioStems: "Separating audio stems with ElevenLabs",
-  createTrack: "Creating track",
-  repeatClips: "Repeating clips",
-  moveClips: "Moving clips",
-  deleteClips: "Deleting clips",
-  renameClip: "Renaming clip",
-  splitClips: "Splitting clips",
-  trimClip: "Trimming clip",
-  moveClipsToTrack: "Moving clips to track",
-  setTrackMute: "Updating track mute",
-  setTrackSolo: "Updating track solo",
-  addSection: "Editing sections",
-  updateSection: "Editing sections",
-  removeSection: "Editing sections",
-  setTempo: "Setting tempo",
-  setKey: "Setting key",
-  setScale: "Setting scale",
-};
+import {
+  AssistantMessageParts,
+  ChatPanelComposerForm,
+  UserMessageBubble,
+} from "./ChatPanelParts";
+import { ChatPanelPlanSections } from "./ChatPanelPlanSections";
 
 export interface ChatPanelProps {
   /** When true, render body only (chrome owned by RightRail). */
@@ -83,110 +49,8 @@ export interface ChatPanelProps {
   onMobileHeightChange?: (height: number) => void;
   mobileHeightBounds?: { min: number; max: number; default: number };
   layoutBreakpoint?: number;
-}
-
-function getToolNameFromPart(part: UIMessage["parts"][number]): string | null {
-  if (part.type === "dynamic-tool") return part.toolName;
-  if (part.type.startsWith("tool-")) return part.type.slice("tool-".length);
-  return null;
-}
-
-function isToolPart(part: UIMessage["parts"][number]): boolean {
-  return part.type === "dynamic-tool" || part.type.startsWith("tool-");
-}
-
-function ToolMarker({
-  part,
-  partKey,
-}: {
-  part: UIMessage["parts"][number];
-  partKey: string;
-}) {
-  const toolName = getToolNameFromPart(part);
-  if (!toolName || !("state" in part)) return null;
-
-  const label = TOOL_LABELS[toolName] ?? toolName;
-  const state = part.state as string;
-  const isInProgress =
-    state === "input-streaming" || state === "input-available";
-  const isDone = state === "output-available";
-  const isError = state === "output-error";
-  const errorText = isError && "errorText" in part ? part.errorText : undefined;
-
-  return (
-    <Marker key={partKey} className="text-xs">
-      {isDone && (
-        <MarkerIcon>
-          <Check className="size-3.5 text-muted-foreground" />
-        </MarkerIcon>
-      )}
-      <MarkerContent
-        className={cn(
-          isInProgress && "shimmer",
-          isError && "text-destructive",
-        )}
-      >
-        {isError && errorText ? `${label}: ${errorText}` : label}
-      </MarkerContent>
-    </Marker>
-  );
-}
-
-function AssistantMessageParts({
-  message,
-}: {
-  message: UIMessage;
-}) {
-  return (
-    <MessageGroup className="gap-1.5">
-      {message.parts.map((part, index) => {
-        const partKey = `${message.id}-${index}`;
-
-        if (part.type === "text") {
-          if (!part.text) return null;
-          return (
-            <p
-              key={partKey}
-              className="text-sm leading-relaxed whitespace-pre-wrap"
-            >
-              {part.text}
-            </p>
-          );
-        }
-
-        if (part.type === "reasoning" || part.type === "step-start") {
-          return null;
-        }
-
-        if (isToolPart(part)) {
-          return <ToolMarker key={partKey} part={part} partKey={partKey} />;
-        }
-
-        return null;
-      })}
-    </MessageGroup>
-  );
-}
-
-function UserMessageBubble({ message }: { message: UIMessage }) {
-  let text = "";
-  for (const part of message.parts) {
-    if (part.type === "text") {
-      text += part.text;
-    }
-  }
-
-  if (!text) return null;
-
-  return (
-    <Message align="end">
-      <MessageContent>
-        <Bubble variant="secondary" align="end">
-          <BubbleContent>{text}</BubbleContent>
-        </Bubble>
-      </MessageContent>
-    </Message>
-  );
+  onOpenSettings?: () => void;
+  agentAvailabilityRefreshToken?: number;
 }
 
 export function ChatPanel({
@@ -201,43 +65,17 @@ export function ChatPanel({
   onAudioStemSeparationTargetClear,
   planOpenRequest,
   onPlanOpenRequestHandled,
+  onOpenSettings,
+  agentAvailabilityRefreshToken = 0,
 }: ChatPanelProps) {
-  const {
-    store,
-    dispatch,
-    projectGeneration,
-    prompt,
-    setPrompt,
-    messages,
-    error,
-    isBusy,
-    controlsDisabled,
-    stop,
-    clearError,
-    applyPreview,
-    rejectPreview,
-    applyError,
-    rejectError,
-    contextRefs,
-    audioTrack,
-    referenceConditioningClip,
-    stemSeparationClip,
-    preview,
-    showThinking,
-    showMusicProgress,
-    persistenceKey,
-    planToolDeps,
-    handleSend,
-    dismissContextRef,
-    mountedPlanSource,
-    planUnsupportedMessage,
-    canUseLatestChatDraft,
-    handleClosePlanEditor,
-    handleDismissUnsupportedMessage,
-    handleOpenAvailableChatDraft,
-    handleUseLatestChatDraft,
-    canOpenAvailableChatDraft,
-  } = useChatPanelViewModel({
+  const { availability, refresh } = useAgentAvailability(
+    agentAvailabilityRefreshToken,
+  );
+  const agentSendBlocked =
+    availability.status === "loading" ||
+    availability.status === "unconfigured" ||
+    availability.status === "error";
+  const viewModel = useChatPanelViewModel({
     audioTarget,
     audioInpaintTarget,
     audioReferenceConditioningTarget,
@@ -250,6 +88,13 @@ export function ChatPanel({
     onPlanOpenRequestHandled,
   });
 
+  const inputDisabled = viewModel.controlsDisabled || agentSendBlocked;
+
+  const guardedHandleSend = (text: string) => {
+    if (agentSendBlocked) return;
+    viewModel.handleSend(text);
+  };
+
   return (
     <div
       className={cn(
@@ -261,16 +106,16 @@ export function ChatPanel({
       <MessageScrollerProvider autoScroll>
         <MessageScroller className="editor-composer-messages">
           <ChatMessageLog
-            messages={messages}
-            isBusy={isBusy}
-            showThinking={showThinking}
-            onSuggestionSelect={handleSend}
+            messages={viewModel.messages}
+            isBusy={viewModel.isBusy}
+            showThinking={viewModel.showThinking}
+            onSuggestionSelect={guardedHandleSend}
             renderUserMessage={(message) => <UserMessageBubble message={message} />}
             renderAssistantMessage={(message) => (
               <AssistantMessageParts message={message} />
             )}
           />
-          {showMusicProgress ? (
+          {viewModel.showMusicProgress ? (
             <div className="px-4 pb-2">
               <MusicGenerationProgressMarker />
             </div>
@@ -278,156 +123,85 @@ export function ChatPanel({
         </MessageScroller>
       </MessageScrollerProvider>
 
-      {error && (
+      {viewModel.error && (
         <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-destructive">
-          <span className="min-w-0 flex-1">{error.message}</span>
+          <span className="min-w-0 flex-1">{viewModel.error.message}</span>
           <Button
             type="button"
             variant="ghost"
             size="xs"
-            onClick={clearError}
+            onClick={viewModel.clearError}
           >
             Dismiss
           </Button>
         </div>
       )}
 
-      {preview && (
+      {viewModel.preview && (
         <ChatPreviewControls
-          preview={preview}
-          isBusy={controlsDisabled}
-          actionError={applyError?.message ?? rejectError?.message ?? null}
-          onSelectTake={(takeId) =>
-            dispatch({ type: "SET_ACTIVE_TAKE", takeId })
+          preview={viewModel.preview}
+          isBusy={viewModel.controlsDisabled}
+          actionError={
+            viewModel.applyError?.message ?? viewModel.rejectError?.message ?? null
           }
-          onApply={applyPreview}
-          onReject={rejectPreview}
+          onSelectTake={(takeId) =>
+            viewModel.dispatch({ type: "SET_ACTIVE_TAKE", takeId })
+          }
+          onApply={viewModel.applyPreview}
+          onReject={viewModel.rejectPreview}
         />
       )}
 
-      {canOpenAvailableChatDraft && (
-        <section className="editor-plan-draft-card" aria-label="Available composition plan">
-          <p>A composition plan draft is available from chat.</p>
-          <Button type="button" size="sm" variant="secondary" onClick={handleOpenAvailableChatDraft}>
-            Open composition plan
-          </Button>
-        </section>
-      )}
+      <ChatPanelPlanSections
+        canOpenAvailableChatDraft={viewModel.canOpenAvailableChatDraft}
+        planUnsupportedMessage={viewModel.planUnsupportedMessage}
+        mountedPlanSource={viewModel.mountedPlanSource}
+        persistenceKey={viewModel.persistenceKey}
+        storeProject={viewModel.store.committed}
+        projectGeneration={viewModel.projectGeneration}
+        audioTarget={audioTarget}
+        planToolDeps={viewModel.planToolDeps}
+        isBusy={viewModel.isBusy}
+        previewActive={viewModel.preview != null}
+        canUseLatestChatDraft={viewModel.canUseLatestChatDraft(
+          viewModel.mountedPlanSource,
+        )}
+        onOpenAvailableChatDraft={viewModel.handleOpenAvailableChatDraft}
+        onDismissUnsupportedMessage={viewModel.handleDismissUnsupportedMessage}
+        onClosePlanEditor={viewModel.handleClosePlanEditor}
+        onUseLatestChatDraft={viewModel.handleUseLatestChatDraft}
+      />
 
-      {planUnsupportedMessage && !mountedPlanSource && (
-        <section
-          className="editor-plan-editor"
-          aria-label="Composition plan unsupported"
-        >
-          <p className="editor-plan-unsupported">{planUnsupportedMessage}</p>
-          <Button
-            type="button"
-            size="sm"
-            variant="secondary"
-            onClick={handleDismissUnsupportedMessage}
-          >
-            Dismiss
-          </Button>
-        </section>
-      )}
+      <AgentAvailabilityBanner
+        availability={availability}
+        refresh={refresh}
+        onOpenSettings={onOpenSettings}
+      />
 
-      {mountedPlanSource && (
-        <>
-          {planUnsupportedMessage && (
-            <section
-              className="editor-plan-unsupported-banner"
-              aria-label="Composition plan unsupported"
-            >
-              <p className="editor-plan-unsupported">{planUnsupportedMessage}</p>
-              <Button
-                type="button"
-                size="sm"
-                variant="secondary"
-                onClick={handleDismissUnsupportedMessage}
-              >
-                Dismiss
-              </Button>
-            </section>
-          )}
-          <CompositionPlanEditorSessionHost
-          key={`${persistenceKey}:${mountedPlanSource.sourceKey}:${mountedPlanSource.sourceKind}`}
-          source={mountedPlanSource}
-          project={store.committed}
-          projectGeneration={projectGeneration}
-          audioTarget={audioTarget}
-          toolDeps={planToolDeps}
-          onClose={handleClosePlanEditor}
-          canUseLatestChatDraft={canUseLatestChatDraft(mountedPlanSource)}
-          onUseLatestChatDraft={handleUseLatestChatDraft}
-          composerBusy={isBusy}
-          previewActive={preview != null}
-        />
-        </>
-      )}
-
-      <form
-        className="editor-composer-form"
-        onSubmit={(e) => {
-          e.preventDefault();
-          handleSend(prompt);
-        }}
-      >
-        <ChatContextChips
-          contextRefs={contextRefs}
-          audioTarget={audioTarget}
-          audioInpaintTarget={audioInpaintTarget}
-          audioReferenceConditioningTarget={audioReferenceConditioningTarget}
-          audioStemSeparationTarget={audioStemSeparationTarget}
-          audioTrack={audioTrack}
-          referenceConditioningClipName={referenceConditioningClip?.name}
-          stemSeparationClipName={stemSeparationClip?.name}
-          onDismissContextRef={dismissContextRef}
-          onAudioTargetClear={onAudioTargetClear}
-          onAudioInpaintTargetClear={onAudioInpaintTargetClear}
-          onAudioReferenceConditioningTargetClear={onAudioReferenceConditioningTargetClear}
-          onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
-        />
-
-        <div className="relative">
-          <Textarea
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Ask Composer anything…"
-            className="min-h-10 max-h-40 resize-none pr-10 text-sm"
-            rows={1}
-            aria-label="Composer prompt"
-            disabled={controlsDisabled}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                handleSend(prompt);
-              }
-            }}
-          />
-          {isBusy ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              className="absolute right-1.5 bottom-1.5"
-              onClick={stop}
-              aria-label="Stop generation"
-            >
-              <Square size={14} />
-            </Button>
-          ) : (
-            <Button
-              type="submit"
-              size="icon-sm"
-              className="absolute right-1.5 bottom-1.5"
-              disabled={!prompt.trim()}
-              aria-label="Send message"
-            >
-              <ArrowUp size={14} />
-            </Button>
-          )}
-        </div>
-      </form>
+      <ChatPanelComposerForm
+        prompt={viewModel.prompt}
+        inputDisabled={inputDisabled}
+        agentSendBlocked={agentSendBlocked}
+        isBusy={viewModel.isBusy}
+        contextRefs={viewModel.contextRefs}
+        audioTarget={audioTarget}
+        audioInpaintTarget={audioInpaintTarget}
+        audioReferenceConditioningTarget={audioReferenceConditioningTarget}
+        audioStemSeparationTarget={audioStemSeparationTarget}
+        audioTrack={viewModel.audioTrack}
+        referenceConditioningClipName={viewModel.referenceConditioningClip?.name}
+        stemSeparationClipName={viewModel.stemSeparationClip?.name}
+        onPromptChange={viewModel.setPrompt}
+        onSend={guardedHandleSend}
+        onStop={viewModel.stop}
+        onDismissContextRef={viewModel.dismissContextRef}
+        onAudioTargetClear={onAudioTargetClear}
+        onAudioInpaintTargetClear={onAudioInpaintTargetClear}
+        onAudioReferenceConditioningTargetClear={
+          onAudioReferenceConditioningTargetClear
+        }
+        onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
+      />
     </div>
   );
 }

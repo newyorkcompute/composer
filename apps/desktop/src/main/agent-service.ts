@@ -1,4 +1,3 @@
-import { createOpenAI } from "@ai-sdk/openai";
 import {
   convertToModelMessages,
   streamText,
@@ -15,8 +14,12 @@ import {
 } from "@composer/desktop/shared/agent-chat";
 import { AGENT_TOOL_DEFINITIONS } from "@composer/desktop/shared/agent-tools";
 import { formatProjectContext } from "@composer/desktop/shared/format-project-context";
+import type { OpenAiResolvedConfig } from "@composer/desktop/shared/openai-settings";
 
-const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini";
+import {
+  createOpenAiProviderFromConfig,
+  redactSensitiveText,
+} from "./openai-settings-service";
 
 const SYSTEM_PROMPT = `You are Composer, an AI copilot inside a desktop music DAW. You help the user write songs by reading the project and calling tools that edit the timeline.
 
@@ -49,15 +52,16 @@ Guidelines:
 - Keep replies short, concrete, and honest about what happened. Refer to bars as the user sees them (bar 1 = startBar 0).
 - You are collaborating on a song over many turns; use the conversation history to stay consistent with the direction of the track.`;
 
-function getOpenAIProvider() {
-  const apiKey = process.env.OPENAI_API_KEY?.trim();
-  if (!apiKey) return null;
-  const baseURL = process.env.OPENAI_BASE_URL?.trim();
-  return createOpenAI({ apiKey, ...(baseURL ? { baseURL } : {}) });
-}
+export type AgentConfigResolver = () => Promise<OpenAiResolvedConfig | null>;
 
-function getModelId(): string {
-  return process.env.OPENAI_MODEL?.trim() || DEFAULT_OPENAI_MODEL;
+export type AgentStatusResolver = () => Promise<{ configured: boolean }>;
+
+export type StreamTextFn = typeof streamText;
+
+export interface AgentServiceDeps {
+  resolveConfig?: AgentConfigResolver;
+  getStatus?: AgentStatusResolver;
+  streamText?: StreamTextFn;
 }
 
 function buildAgentTools(): ToolSet {
@@ -75,7 +79,7 @@ function buildAgentTools(): ToolSet {
 export class AgentNotConfiguredError extends Error {
   constructor() {
     super(
-      "No OpenAI API key is configured. Add OPENAI_API_KEY to your .env to enable the Composer agent.",
+      "No OpenAI API key is configured. Open Settings (Cmd/Ctrl+,) and add an OpenAI API key to use Composer chat.",
     );
     this.name = "AgentNotConfiguredError";
   }
@@ -85,11 +89,41 @@ export interface AgentChunkSender {
   send(envelope: AgentChunkEnvelope): void;
 }
 
+const MAX_SAFE_ERROR_MESSAGE_CHARS = 240;
+
+function toSafeErrorMessage(
+  error: unknown,
+  config: OpenAiResolvedConfig | null,
+): string {
+  const raw =
+    error instanceof Error ? error.message : "Agent request failed.";
+  const redacted = config
+    ? redactSensitiveText(raw, config.apiKey, config.baseURL)
+    : raw.replace(/(authorization|bearer)\s+[a-z0-9._-]+/gi, "[REDACTED]");
+  return redacted.slice(0, MAX_SAFE_ERROR_MESSAGE_CHARS);
+}
+
 export class AgentService {
   private readonly activeRequests = new Map<string, AbortController>();
+  private readonly resolveConfig: AgentConfigResolver;
+  private readonly getStatus: AgentStatusResolver;
+  private readonly runStreamText: StreamTextFn;
 
-  isConfigured(): boolean {
-    return Boolean(process.env.OPENAI_API_KEY?.trim());
+  constructor(deps: AgentServiceDeps = {}) {
+    this.resolveConfig =
+      deps.resolveConfig ??
+      (async () => {
+        throw new AgentNotConfiguredError();
+      });
+    this.getStatus =
+      deps.getStatus ??
+      (async () => ({ configured: false }));
+    this.runStreamText = deps.streamText ?? streamText;
+  }
+
+  async isConfigured(): Promise<boolean> {
+    const status = await this.getStatus();
+    return status.configured;
   }
 
   abort(requestId: string): void {
@@ -102,17 +136,18 @@ export class AgentService {
     request: AgentStreamRequest,
     sender: AgentChunkSender,
   ): Promise<void> {
-    const provider = getOpenAIProvider();
-    if (!provider) {
+    const config = await this.resolveConfig();
+    if (!config) {
       throw new AgentNotConfiguredError();
     }
 
+    const provider = createOpenAiProviderFromConfig(config);
     const controller = new AbortController();
     this.activeRequests.set(request.requestId, controller);
 
     try {
-      const result = streamText({
-        model: provider(getModelId()),
+      const result = this.runStreamText({
+        model: provider(config.model),
         system: `${SYSTEM_PROMPT}\n\n${formatProjectContext(request.context, request.contextRefs)}`,
         messages: await convertToModelMessages(request.messages as UIMessage[], {
           ignoreIncompleteToolCalls: true,
@@ -133,8 +168,7 @@ export class AgentService {
         sender.send({ requestId: request.requestId, type: "done" });
         return;
       }
-      const message =
-        error instanceof Error ? error.message : "Agent request failed.";
+      const message = toSafeErrorMessage(error, config);
       console.error("Composer agent stream failed:", message);
       sender.send({ requestId: request.requestId, type: "error", message });
     } finally {

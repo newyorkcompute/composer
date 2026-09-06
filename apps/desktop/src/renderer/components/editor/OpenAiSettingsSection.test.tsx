@@ -1,0 +1,315 @@
+// @vitest-environment jsdom
+import "../../../test/setup-react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  DEFAULT_OPENAI_BASE_URL,
+  DEFAULT_OPENAI_MODEL,
+} from "../../../shared/openai-settings";
+import type { ComposerDesktopApi } from "../../../shared/ipc";
+import { OpenAiSettingsSection } from "./OpenAiSettingsSection";
+
+function createComposerMock(): ComposerDesktopApi {
+  return {
+    version: "test",
+    agent: {
+      stream: vi.fn(),
+      abort: vi.fn(),
+      status: vi.fn(),
+      onChunk: vi.fn(() => () => undefined),
+    },
+    planner: { plan: vi.fn() },
+    music: {
+      generate: vi.fn(),
+      inpaint: vi.fn(),
+      generateWithReference: vi.fn(),
+      separateStems: vi.fn(),
+      plan: vi.fn(),
+      cancel: vi.fn(),
+      onProgress: vi.fn(() => () => undefined),
+      finetunes: {
+        list: vi.fn(),
+        get: vi.fn(),
+        create: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
+        getSelection: vi.fn(),
+        setSelection: vi.fn(),
+        clearSelection: vi.fn(),
+        cancel: vi.fn(),
+      },
+    },
+    settings: {
+      getOpenAi: vi.fn().mockResolvedValue({
+        configured: false,
+        source: "none",
+        secureStorageAvailable: true,
+        baseURL: DEFAULT_OPENAI_BASE_URL,
+        model: DEFAULT_OPENAI_MODEL,
+        customBaseUrl: false,
+      }),
+      setOpenAi: vi.fn().mockResolvedValue({
+        configured: true,
+        source: "stored",
+        secureStorageAvailable: true,
+        baseURL: DEFAULT_OPENAI_BASE_URL,
+        model: DEFAULT_OPENAI_MODEL,
+        customBaseUrl: false,
+      }),
+      removeOpenAi: vi.fn().mockResolvedValue({
+        configured: false,
+        source: "none",
+        secureStorageAvailable: true,
+        baseURL: DEFAULT_OPENAI_BASE_URL,
+        model: DEFAULT_OPENAI_MODEL,
+        customBaseUrl: false,
+      }),
+      testOpenAi: vi.fn().mockResolvedValue({ ok: true }),
+      getElevenLabs: vi.fn(),
+      setElevenLabs: vi.fn(),
+      removeElevenLabs: vi.fn(),
+      testElevenLabs: vi.fn(),
+    },
+    projects: {
+      open: vi.fn(),
+      save: vi.fn(),
+      saveAs: vi.fn(),
+      startNew: vi.fn(),
+      getGeneration: vi.fn(),
+      autosave: vi.fn(),
+      loadRecovery: vi.fn(),
+      setDirty: vi.fn(),
+      syncPreviewManifest: vi.fn(),
+      clearPreviewManifest: vi.fn(),
+      rejectPreviewManifest: vi.fn(),
+      confirmDiscard: vi.fn(),
+    },
+    files: {
+      importMidi: vi.fn(),
+      importAudio: vi.fn(),
+      importAudioData: vi.fn(),
+      deleteStagedAsset: vi.fn(),
+      exportMidi: vi.fn(),
+      exportWav: vi.fn(),
+      exportWavStems: vi.fn(),
+    },
+    library: {
+      listRoots: vi.fn(),
+      addRoot: vi.fn(),
+      removeRoot: vi.fn(),
+      listEntries: vi.fn(),
+      readFile: vi.fn(),
+      importEntry: vi.fn(),
+    },
+    app: {
+      onMenuCommand: vi.fn(() => () => undefined),
+      setHistoryState: vi.fn(),
+      onProjectOpened: vi.fn(() => () => undefined),
+      onPreviewDiscardedByMain: vi.fn(() => () => undefined),
+      onSaveBeforeClose: vi.fn(() => () => undefined),
+      respondToClose: vi.fn(),
+    },
+    chat: {
+      load: vi.fn(),
+      save: vi.fn(),
+    },
+  };
+}
+
+describe("OpenAiSettingsSection", () => {
+  beforeEach(() => {
+    window.composer = createComposerMock();
+  });
+
+  it("loads status without displaying a stored key", async () => {
+    render(<OpenAiSettingsSection />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Not configured")).toBeInTheDocument();
+    });
+    expect(screen.queryByDisplayValue(/sk-/)).not.toBeInTheDocument();
+  });
+
+  it("does not notify configured change on initial load", async () => {
+    const onConfiguredChange = vi.fn();
+    render(<OpenAiSettingsSection onConfiguredChange={onConfiguredChange} />);
+
+    await screen.findByText("Not configured");
+    expect(onConfiguredChange).not.toHaveBeenCalled();
+    expect(window.composer.settings.getOpenAi).toHaveBeenCalledTimes(1);
+  });
+
+  it("hydrates optional fields from status", async () => {
+    vi.mocked(window.composer.settings.getOpenAi).mockResolvedValue({
+      configured: true,
+      source: "stored",
+      secureStorageAvailable: true,
+      baseURL: "https://proxy.example.com/v1",
+      model: "stored-model",
+      customBaseUrl: true,
+    });
+    render(<OpenAiSettingsSection />);
+
+    await screen.findByText("Saved key");
+    expect(screen.getByLabelText("Base URL (optional)")).toHaveValue(
+      "https://proxy.example.com/v1",
+    );
+    expect(screen.getByLabelText("Model (optional)")).toHaveValue(
+      "stored-model",
+    );
+  });
+
+  it("saves a key and clears the input afterward", async () => {
+    const user = userEvent.setup();
+    render(<OpenAiSettingsSection />);
+    await screen.findByText("Not configured");
+
+    await user.type(screen.getByLabelText("API key"), "sk-test-key");
+    await user.click(screen.getByRole("button", { name: "Save key" }));
+
+    await waitFor(() => {
+      expect(window.composer.settings.setOpenAi).toHaveBeenCalledWith({
+        apiKey: "sk-test-key",
+        baseURL: DEFAULT_OPENAI_BASE_URL,
+        model: DEFAULT_OPENAI_MODEL,
+      });
+    });
+    expect(screen.getByLabelText("API key")).toHaveValue("");
+    expect(screen.queryByDisplayValue("sk-test-key")).not.toBeInTheDocument();
+  });
+
+  it("preserves custom endpoint and model when only the key is entered", async () => {
+    vi.mocked(window.composer.settings.getOpenAi).mockResolvedValue({
+      configured: true,
+      source: "stored",
+      secureStorageAvailable: true,
+      baseURL: "https://proxy.example.com/v1",
+      model: "stored-model",
+      customBaseUrl: true,
+    });
+    const user = userEvent.setup();
+    render(<OpenAiSettingsSection />);
+    await screen.findByText("Saved key");
+
+    await user.clear(screen.getByLabelText("Base URL (optional)"));
+    await user.clear(screen.getByLabelText("Model (optional)"));
+    await user.type(screen.getByLabelText("API key"), "sk-rotated");
+    await user.click(screen.getByRole("button", { name: "Save key" }));
+
+    await waitFor(() => {
+      expect(window.composer.settings.setOpenAi).toHaveBeenCalledWith({
+        apiKey: "sk-rotated",
+      });
+    });
+  });
+
+  it("notifies configured change only after a successful save changes source", async () => {
+    const onConfiguredChange = vi.fn();
+    const user = userEvent.setup();
+    render(<OpenAiSettingsSection onConfiguredChange={onConfiguredChange} />);
+    await screen.findByText("Not configured");
+
+    await user.type(screen.getByLabelText("API key"), "sk-test-key");
+    await user.click(screen.getByRole("button", { name: "Save key" }));
+
+    await waitFor(() => {
+      expect(onConfiguredChange).toHaveBeenCalledWith(true);
+    });
+    expect(onConfiguredChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("hydrates env fallback after remove and shows the remove message", async () => {
+    vi.mocked(window.composer.settings.getOpenAi).mockResolvedValue({
+      configured: true,
+      source: "stored",
+      secureStorageAvailable: true,
+      baseURL: "https://proxy.example.com/v1",
+      model: "stored-model",
+      customBaseUrl: true,
+    });
+    vi.mocked(window.composer.settings.removeOpenAi).mockResolvedValue({
+      configured: true,
+      source: "environment",
+      secureStorageAvailable: true,
+      baseURL: "https://env.example.com/v1",
+      model: "env-model",
+      customBaseUrl: true,
+    });
+    const user = userEvent.setup();
+    render(<OpenAiSettingsSection />);
+    await screen.findByText("Saved key");
+
+    await user.click(screen.getByRole("button", { name: "Remove key" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(
+          "Saved key removed. Composer is using the environment variable.",
+        ),
+      ).toBeInTheDocument();
+    });
+    expect(screen.getByLabelText("Base URL (optional)")).toHaveValue(
+      "https://env.example.com/v1",
+    );
+    expect(screen.getByLabelText("Model (optional)")).toHaveValue("env-model");
+  });
+
+  it("shows secure storage unavailable guidance", async () => {
+    vi.mocked(window.composer.settings.getOpenAi).mockResolvedValue({
+      configured: false,
+      source: "none",
+      secureStorageAvailable: false,
+      baseURL: DEFAULT_OPENAI_BASE_URL,
+      model: DEFAULT_OPENAI_MODEL,
+      customBaseUrl: false,
+    });
+    render(<OpenAiSettingsSection />);
+
+    await screen.findByText(/Secure operating-system storage is unavailable/i);
+    expect(screen.getByRole("button", { name: "Save key" })).toBeDisabled();
+  });
+
+  it("surfaces safe errors from test connection", async () => {
+    vi.mocked(window.composer.settings.getOpenAi).mockResolvedValue({
+      configured: true,
+      source: "stored",
+      secureStorageAvailable: true,
+      baseURL: DEFAULT_OPENAI_BASE_URL,
+      model: DEFAULT_OPENAI_MODEL,
+      customBaseUrl: false,
+    });
+    vi.mocked(window.composer.settings.testOpenAi).mockRejectedValue(
+      new Error("OpenAI rejected the API key."),
+    );
+    const user = userEvent.setup();
+    render(<OpenAiSettingsSection />);
+    await screen.findByText("Saved key");
+
+    await user.click(screen.getByRole("button", { name: "Test connection" }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText("OpenAI rejected the API key."),
+      ).toBeInTheDocument();
+    });
+  });
+
+  it("surfaces save errors in live feedback", async () => {
+    vi.mocked(window.composer.settings.setOpenAi).mockRejectedValue(
+      new Error("Could not save API key."),
+    );
+    const user = userEvent.setup();
+    render(<OpenAiSettingsSection />);
+    await screen.findByText("Not configured");
+
+    await user.type(screen.getByLabelText("API key"), "sk-test-key");
+    await user.click(screen.getByRole("button", { name: "Save key" }));
+
+    await waitFor(() => {
+      expect(screen.getByText("Could not save API key.")).toBeInTheDocument();
+    });
+    expect(screen.getByRole("status")).toHaveAttribute("aria-live", "polite");
+  });
+});

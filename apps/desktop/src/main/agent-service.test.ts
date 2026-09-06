@@ -1,0 +1,151 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import type { AgentStreamRequest } from "@composer/desktop/shared/agent-chat";
+import { buildCompactProjectContext } from "@/lib/agent/context";
+import { DEMO_PROJECT } from "@/lib/project/demo";
+import {
+  AgentNotConfiguredError,
+  AgentService,
+} from "./agent-service";
+
+const baseRequest: AgentStreamRequest = {
+  requestId: "req-1",
+  chatId: "chat-1",
+  messages: [
+    {
+      id: "m1",
+      role: "user",
+      parts: [{ type: "text", text: "hello" }],
+    },
+  ],
+  context: buildCompactProjectContext(DEMO_PROJECT),
+};
+
+describe("AgentService", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("reports configured status from injected resolver", async () => {
+    const service = new AgentService({
+      getStatus: async () => ({ configured: true }),
+    });
+
+    await expect(service.isConfigured()).resolves.toBe(true);
+  });
+
+  it("throws when streaming without configuration", async () => {
+    const service = new AgentService({
+      resolveConfig: async () => null,
+    });
+
+    await expect(
+      service.stream(baseRequest, { send: vi.fn() }),
+    ).rejects.toBeInstanceOf(AgentNotConfiguredError);
+  });
+
+  it("uses resolved config per stream without restart", async () => {
+    let configured = false;
+    const streamText = vi.fn().mockReturnValue({
+      toUIMessageStream: async function* () {
+        yield { type: "text-delta", id: "m2", delta: "hi" };
+      },
+    });
+    const service = new AgentService({
+      resolveConfig: async () =>
+        configured
+          ? {
+              apiKey: "sk-live",
+              baseURL: "https://api.openai.com/v1",
+              model: "gpt-5.4-mini",
+            }
+          : null,
+      getStatus: async () => ({ configured }),
+      streamText,
+    });
+
+    await expect(
+      service.stream(baseRequest, { send: vi.fn() }),
+    ).rejects.toBeInstanceOf(AgentNotConfiguredError);
+
+    configured = true;
+    const send = vi.fn();
+    await service.stream(baseRequest, { send });
+
+    expect(streamText).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: expect.anything(),
+      }),
+    );
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "done", requestId: "req-1" }),
+    );
+  });
+
+  it("redacts API keys from stream errors", async () => {
+    const streamText = vi.fn().mockImplementation(() => {
+      throw new Error("Authorization Bearer sk-super-secret failed");
+    });
+    const send = vi.fn();
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
+    const service = new AgentService({
+      resolveConfig: async () => ({
+        apiKey: "sk-super-secret",
+        baseURL: "https://api.openai.com/v1",
+        model: "gpt-5.4-mini",
+      }),
+      streamText,
+    });
+
+    await service.stream(baseRequest, { send });
+
+    expect(send).toHaveBeenCalledWith({
+      requestId: "req-1",
+      type: "error",
+      message: expect.not.stringContaining("sk-super-secret"),
+    });
+    expect(consoleError).toHaveBeenCalledWith(
+      "Composer agent stream failed:",
+      expect.not.stringContaining("sk-super-secret"),
+    );
+  });
+
+  it("sends done when the stream is aborted mid-turn", async () => {
+    const streamText = vi.fn().mockImplementation(({ abortSignal }) => ({
+      toUIMessageStream: async function* () {
+        yield { type: "text-delta", id: "m2", delta: "hi" };
+        await new Promise<void>((resolve, reject) => {
+          const onAbort = () =>
+            reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+          if (abortSignal.aborted) {
+            onAbort();
+            return;
+          }
+          abortSignal.addEventListener("abort", onAbort, { once: true });
+        });
+      },
+    }));
+    const send = vi.fn();
+    const service = new AgentService({
+      resolveConfig: async () => ({
+        apiKey: "sk-live",
+        baseURL: "https://api.openai.com/v1",
+        model: "gpt-5.4-mini",
+      }),
+      streamText,
+    });
+
+    const streamPromise = service.stream(baseRequest, { send });
+    await vi.waitFor(() => {
+      expect(send).toHaveBeenCalled();
+    });
+    service.abort("req-1");
+    await streamPromise;
+
+    expect(send).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "done", requestId: "req-1" }),
+    );
+  });
+});

@@ -71,6 +71,12 @@ const api: ComposerDesktopApi = {
     },
   },
   settings: {
+    getOpenAi: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGetOpenAi),
+    setOpenAi: (input) =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsSetOpenAi, input),
+    removeOpenAi: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsRemoveOpenAi),
+    testOpenAi: () => ipcRenderer.invoke(IPC_CHANNELS.settingsTestOpenAi),
     getElevenLabs: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsGetElevenLabs),
     setElevenLabs: (apiKey) =>

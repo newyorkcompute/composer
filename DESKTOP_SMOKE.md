@@ -8,6 +8,7 @@ Run this checklist against both `npm run dev` and the packaged macOS application
 - [ ] DevTools reports `window.process` and `window.require` as unavailable.
 - [ ] The renderer can access only the typed `window.composer` preload API.
 - [ ] No OpenAI key or arbitrary filesystem path is visible in renderer source or logs.
+- [ ] Settings exposes OpenAI get/set/remove/test on `window.composer.settings` without returning the API key.
 
 ## Editor parity
 
