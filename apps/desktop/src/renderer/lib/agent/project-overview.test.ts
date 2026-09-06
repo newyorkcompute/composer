@@ -12,6 +12,7 @@ import {
   assertSerializedContextWithinBound,
   MAX_SERIALIZED_PROJECT_CONTEXT_BYTES,
 } from "@composer/desktop/shared/format-project-context";
+import { formatMidiExcerptForPrompt } from "@composer/desktop/shared/composer-midi-excerpt-format";
 import { buildCompactProjectContext } from "@/lib/agent/context";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 
@@ -329,6 +330,165 @@ describe("buildMidiExcerptResult truncation metadata", () => {
     const result = buildMidiExcerptResult(project, { startBar: 8, endBar: 16 });
     expect(result.tracks.length).toBe(MAX_EXCERPT_TRACKS);
     expect(result.tracksTruncated).toBe(true);
+  });
+
+  it("does not mark notesTruncated when only an omitted eligible track exceeds the note cap", () => {
+    const template = DEMO_PROJECT.tracks[0] as MidiTrack;
+    const buildTrack = (id: string, name: string, noteCount: number) => ({
+      ...template,
+      id,
+      name,
+      clips: [
+        {
+          id: `clip-${id}`,
+          trackId: id,
+          name: `Clip ${name}`,
+          startBeat: 32,
+          durationBeats: 32,
+          locked: false,
+          notes: Array.from({ length: noteCount }, (_, index) =>
+            note(`n-${id}-${index}`, 32 + index * 0.01),
+          ),
+        },
+      ],
+    });
+    const project: Project = {
+      ...DEMO_PROJECT,
+      tracks: [
+        buildTrack("trk-0", "Track 0", 1),
+        buildTrack("trk-1", "Track 1", 1),
+        buildTrack("trk-2", "Track 2", MAX_NOTES_PER_TRACK + 1),
+      ],
+      selection: {
+        barRange: { startBar: 8, endBar: 16 },
+        trackIds: [],
+        clipIds: [],
+        noteIds: [],
+      },
+    };
+
+    const result = buildMidiExcerptResult(project, { startBar: 8, endBar: 16 }, {
+      maxTracks: 2,
+    });
+    expect(result.tracks.length).toBe(2);
+    expect(result.tracks.every((track) => !track.notesTruncated)).toBe(true);
+    expect(result.tracksTruncated).toBe(true);
+    expect(result.notesTruncated).toBe(false);
+  });
+
+  it("marks notesTruncated when an included track exceeds the note cap", () => {
+    const template = DEMO_PROJECT.tracks[0] as MidiTrack;
+    const project: Project = {
+      ...DEMO_PROJECT,
+      tracks: [
+        {
+          ...template,
+          id: "trk-overflow",
+          name: "Overflow",
+          clips: [
+            {
+              id: "clip-overflow",
+              trackId: "trk-overflow",
+              name: "Overflow",
+              startBeat: 32,
+              durationBeats: 32,
+              locked: false,
+              notes: Array.from({ length: MAX_NOTES_PER_TRACK + 1 }, (_, index) =>
+                note(`n-${index}`, 32 + index * 0.01),
+              ),
+            },
+          ],
+        },
+      ],
+      selection: {
+        barRange: { startBar: 8, endBar: 16 },
+        trackIds: [],
+        clipIds: [],
+        noteIds: [],
+      },
+    };
+
+    const result = buildMidiExcerptResult(project, { startBar: 8, endBar: 16 });
+    expect(result.tracks).toHaveLength(1);
+    expect(result.tracks[0]?.notesTruncated).toBe(true);
+    expect(result.notesTruncated).toBe(true);
+    expect(result.tracksTruncated).toBe(false);
+  });
+
+  it("emits track-cap and note-cap warnings only when the matching truncation flag is set", () => {
+    const template = DEMO_PROJECT.tracks[0] as MidiTrack;
+    const buildTrack = (id: string, name: string, noteCount: number) => ({
+      ...template,
+      id,
+      name,
+      clips: [
+        {
+          id: `clip-${id}`,
+          trackId: id,
+          name: `Clip ${name}`,
+          startBeat: 32,
+          durationBeats: 32,
+          locked: false,
+          notes: Array.from({ length: noteCount }, (_, index) =>
+            note(`n-${id}-${index}`, 32 + index * 0.01),
+          ),
+        },
+      ],
+    });
+    const omittedNoteTruncationProject: Project = {
+      ...DEMO_PROJECT,
+      tracks: [
+        buildTrack("trk-0", "Track 0", 1),
+        buildTrack("trk-1", "Track 1", 1),
+        buildTrack("trk-2", "Track 2", MAX_NOTES_PER_TRACK + 1),
+      ],
+      selection: {
+        barRange: { startBar: 8, endBar: 16 },
+        trackIds: [],
+        clipIds: [],
+        noteIds: [],
+      },
+    };
+    const omittedNoteTruncation = buildMidiExcerptResult(
+      omittedNoteTruncationProject,
+      { startBar: 8, endBar: 16 },
+      { maxTracks: 2 },
+    );
+    const tracksOnlyPrompt = formatMidiExcerptForPrompt(omittedNoteTruncation.tracks, {
+      tracksTruncated: omittedNoteTruncation.tracksTruncated,
+      notesTruncated: omittedNoteTruncation.notesTruncated,
+    });
+    expect(tracksOnlyPrompt).toContain(
+      "Some MIDI tracks were omitted from the excerpt (track cap).",
+    );
+    expect(tracksOnlyPrompt).not.toContain(
+      "Some notes were omitted from the excerpt (note cap).",
+    );
+
+    const includedNoteTruncationProject: Project = {
+      ...DEMO_PROJECT,
+      tracks: [buildTrack("trk-overflow", "Overflow", MAX_NOTES_PER_TRACK + 1)],
+      selection: {
+        barRange: { startBar: 8, endBar: 16 },
+        trackIds: [],
+        clipIds: [],
+        noteIds: [],
+      },
+    };
+    const includedNoteTruncation = buildMidiExcerptResult(
+      includedNoteTruncationProject,
+      { startBar: 8, endBar: 16 },
+    );
+    const notesOnlyPrompt = formatMidiExcerptForPrompt(includedNoteTruncation.tracks, {
+      tracksTruncated: includedNoteTruncation.tracksTruncated,
+      notesTruncated: includedNoteTruncation.notesTruncated,
+    });
+    expect(notesOnlyPrompt).toContain(
+      "Some notes were omitted from the excerpt (note cap).",
+    );
+    expect(notesOnlyPrompt).not.toContain(
+      "Some MIDI tracks were omitted from the excerpt (track cap).",
+    );
   });
 });
 

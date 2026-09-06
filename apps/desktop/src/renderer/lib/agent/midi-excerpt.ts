@@ -224,10 +224,9 @@ export function buildMidiExcerptResult(
     );
 
   const eligible: MidiTrackExcerpt[] = [];
-  let notesTruncated = false;
 
   for (const { track } of ranked) {
-    const { excerpt, notesTruncated: trackNotesTruncated } = excerptForTrack(
+    const { excerpt } = excerptForTrack(
       track,
       startBeat,
       endBeat,
@@ -236,16 +235,15 @@ export function buildMidiExcerptResult(
     );
     if (excerpt) {
       eligible.push(excerpt);
-      if (trackNotesTruncated) {
-        notesTruncated = true;
-      }
     }
   }
 
+  const tracks = eligible.slice(0, maxTracks);
   const tracksTruncated = eligible.length > maxTracks;
+  const notesTruncated = tracks.some((excerpt) => excerpt.notesTruncated);
 
   return {
-    tracks: eligible.slice(0, maxTracks),
+    tracks,
     tracksTruncated,
     notesTruncated,
   };

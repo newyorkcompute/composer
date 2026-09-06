@@ -4,7 +4,10 @@ import {
   buildAnalyzedCoverage,
   buildResultCacheId,
   createAudioAnalysisRequestKey,
+  requestKeysMatch,
   sanitizeAnalysisErrorMessage,
+  type AudioAnalysisCacheStatus,
+  type AudioAnalysisRequestKey,
 } from "./audio-analysis-cache";
 import { MAX_ANALYSIS_DURATION_SECONDS } from "@composer/desktop/shared/audio-analysis-schema";
 import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
@@ -49,6 +52,56 @@ function encodeWavMono(samples: Float32Array, sampleRate = SAMPLE_RATE): ArrayBu
     offset += 2;
   }
   return buffer;
+}
+
+const TEST_WAIT_TIMEOUT_MS = 5_000;
+
+async function waitForRequestStatus(
+  cache: AudioAnalysisCache,
+  requestKey: AudioAnalysisRequestKey,
+  predicate: (status: AudioAnalysisCacheStatus) => boolean,
+  timeoutMs = TEST_WAIT_TIMEOUT_MS,
+): Promise<AudioAnalysisCacheStatus> {
+  const immediate = cache.getStatus(requestKey);
+  if (predicate(immediate)) return immediate;
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+
+    const finish = (status: AudioAnalysisCacheStatus) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeoutHandle);
+      unsubscribe();
+      resolve(status);
+    };
+
+    const timeoutHandle = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      unsubscribe();
+      reject(new Error("Timed out waiting for audio analysis request status."));
+    }, timeoutMs);
+
+    const unsubscribe = cache.subscribe((eventKey, status) => {
+      if (!requestKeysMatch(eventKey, requestKey)) return;
+      if (!predicate(status)) return;
+      finish(status);
+    });
+
+    const afterSubscribe = cache.getStatus(requestKey);
+    if (predicate(afterSubscribe)) {
+      finish(afterSubscribe);
+    }
+  });
+}
+
+function detachArrayBuffer(arrayBuffer: ArrayBuffer): void {
+  const { port1, port2 } = new MessageChannel();
+  port2.onmessage = () => undefined;
+  port1.postMessage(arrayBuffer, [arrayBuffer]);
+  port1.close();
+  port2.close();
 }
 
 function makeDecode(): (arrayBuffer: ArrayBuffer) => Promise<AudioBuffer> {
@@ -401,8 +454,7 @@ describe("AudioAnalysisCache", () => {
       timeline,
       namespace: "stale-ns",
     });
-    await new Promise((resolve) => setTimeout(resolve, 60));
-    expect(analysisCache.getStatus(fullCreated.requestKey).state).toBe("ready");
+    await waitForRequestStatus(analysisCache, fullCreated.requestKey, (s) => s.state === "ready");
     expect(decodedSamplePeaks).toHaveLength(1);
     expect(decodedSamplePeaks[0]).toBeCloseTo(0.5, 1);
 
@@ -412,7 +464,11 @@ describe("AudioAnalysisCache", () => {
       timeline: partialTimeline,
       namespace: "stale-ns",
     });
-    await new Promise((resolve) => setTimeout(resolve, 60));
+    await waitForRequestStatus(
+      analysisCache,
+      partialCreated.requestKey,
+      (s) => s.state === "ready",
+    );
     const partialStatus = analysisCache.getStatus(partialCreated.requestKey);
     expect(partialStatus.state).toBe("ready");
     expect(decodedSamplePeaks).toHaveLength(2);
@@ -443,9 +499,7 @@ describe("AudioAnalysisCache", () => {
       expect(arrayBuffer.byteLength).toBeGreaterThan(0);
       decodeBuffers.push(arrayBuffer);
       const decoded = await makeDecode()(arrayBuffer);
-      const { port1, port2 } = new MessageChannel();
-      port2.onmessage = () => undefined;
-      port1.postMessage(arrayBuffer, [arrayBuffer]);
+      detachArrayBuffer(arrayBuffer);
       expect(arrayBuffer.byteLength).toBe(0);
       return decoded;
     });
@@ -487,7 +541,17 @@ describe("AudioAnalysisCache", () => {
       namespace: "concurrent",
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    await Promise.all([
+      waitForRequestStatus(concurrentCache, fullCreated.requestKey, (s) => s.state === "ready"),
+      waitForRequestStatus(
+        concurrentCache,
+        partialCreated.requestKey,
+        (s) => s.state === "ready",
+      ),
+    ]);
+    await vi.waitFor(() => {
+      expect(detachingDecode).toHaveBeenCalledTimes(2);
+    });
 
     expect(networkFetchCount).toBe(1);
     expect(detachingDecode).toHaveBeenCalledTimes(2);
@@ -515,9 +579,7 @@ describe("AudioAnalysisCache", () => {
       expect(arrayBuffer.byteLength).toBeGreaterThan(0);
       decodeBuffers.push(arrayBuffer);
       const decoded = await makeDecode()(arrayBuffer);
-      const { port1, port2 } = new MessageChannel();
-      port2.onmessage = () => undefined;
-      port1.postMessage(arrayBuffer, [arrayBuffer]);
+      detachArrayBuffer(arrayBuffer);
       return decoded;
     });
 
@@ -558,10 +620,17 @@ describe("AudioAnalysisCache", () => {
       namespace: "cancel-concurrent",
     });
 
-    await new Promise((resolve) => setTimeout(resolve, 5));
+    await vi.waitFor(() => {
+      expect(networkFetchCount).toBe(1);
+    });
     gatedCache.cancel(partialCreated.requestKey);
     resolveFetch?.(new Response(wav.slice(0), { status: 200 }));
-    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    await waitForRequestStatus(gatedCache, fullCreated.requestKey, (s) => s.state === "ready");
+    await waitForRequestStatus(gatedCache, partialCreated.requestKey, (s) => s.state === "idle");
+    await vi.waitFor(() => {
+      expect(detachingDecode).toHaveBeenCalledTimes(1);
+    });
 
     expect(networkFetchCount).toBe(1);
     expect(detachingDecode).toHaveBeenCalledTimes(1);
@@ -780,7 +849,7 @@ describe("AudioAnalysisCache", () => {
     cache.cancel(partialCreated.requestKey);
     expect(cache.getStatus(partialCreated.requestKey).state).toBe("idle");
 
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await waitForRequestStatus(cache, fullCreated.requestKey, (s) => s.state === "ready");
     expect(cache.getStatus(fullCreated.requestKey).state).toBe("ready");
   });
 
