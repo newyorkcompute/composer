@@ -9,28 +9,13 @@ import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
-import { chatContextRefKey } from "@/lib/agent/chat-context-refs";
+import { chatContextRefKey, formatContextRefLabel } from "@/lib/agent/chat-context-refs";
 import type { Track } from "@/lib/project";
 import { InpaintContextChip } from "./InpaintContextChip";
 import { ReferenceConditioningContextChip } from "./ReferenceConditioningContextChip";
 
 function formatBarRange(startBar: number, endBar: number): string {
   return `Bars ${startBar + 1}–${endBar}`;
-}
-
-function formatContextRefLabel(ref: AgentContextRef): string {
-  switch (ref.kind) {
-    case "barRange":
-      return formatBarRange(ref.startBar, ref.endBar);
-    case "track":
-      return ref.name;
-    case "section":
-      return ref.name;
-    case "audioClip":
-      return `Clip · ${ref.name}`;
-    case "midiClip":
-      return `MIDI · ${ref.name}`;
-  }
 }
 
 function contextChipMediaKind(

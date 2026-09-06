@@ -1,0 +1,282 @@
+import type { BarRange, Project } from "@/lib/project";
+import { buildScopedOverview } from "@/lib/agent/scoped-overview";
+import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
+import {
+  MAX_OVERVIEW_SELECTION_CLIP_IDS,
+  MAX_OVERVIEW_SELECTION_NOTE_IDS,
+  MAX_OVERVIEW_SELECTION_TRACK_IDS,
+} from "@composer/desktop/shared/agent-bounds";
+import {
+  scopedOverviewSchema,
+  type ScopedOverview,
+} from "@composer/desktop/shared/scoped-overview-schema";
+
+export const OVERVIEW_MAX_TRACKS = 64;
+export const OVERVIEW_MAX_CLIPS_PER_TRACK = 16;
+
+export interface OverviewClipSummary {
+  id: string;
+  name: string;
+  startBeat: number;
+  durationBeats: number;
+  selected: boolean;
+}
+
+export interface OverviewTrackSummary {
+  id: string;
+  name: string;
+  kind: "midi" | "audio";
+  mute: boolean;
+  selected: boolean;
+  clipCount: number;
+  clipsTruncated: boolean;
+  clips: OverviewClipSummary[];
+}
+
+export interface ProjectOverviewResult {
+  name: string;
+  tempo: number;
+  key: string;
+  scale: string;
+  timeSignature: string;
+  lengthBars: number;
+  scopeFingerprint: string;
+  scopedOverview: ScopedOverview;
+  tracks: OverviewTrackSummary[];
+  tracksTruncated: boolean;
+  sections: Array<{
+    id: string;
+    name: string;
+    startBar: number;
+    endBar: number;
+  }>;
+  sectionsTruncated: boolean;
+  selection: {
+    trackIds: string[];
+    clipIds: string[];
+    noteIds: string[];
+    barRange: BarRange | null;
+    trackIdsTruncated: boolean;
+    clipIdsTruncated: boolean;
+    noteIdsTruncated: boolean;
+  };
+  activePreview: boolean;
+}
+
+function clipOverlapsBarRange(
+  clipStartBeat: number,
+  clipDurationBeats: number,
+  barRange: BarRange,
+  timeSignature: Project["timeSignature"],
+): boolean {
+  const clipEnd = clipStartBeat + clipDurationBeats;
+  const { startBeat, endBeat } = {
+    startBeat: barRange.startBar * timeSignature.beatsPerBar,
+    endBeat: barRange.endBar * timeSignature.beatsPerBar,
+  };
+  return clipStartBeat < endBeat && clipEnd > startBeat;
+}
+
+function clipPriorityForOverview(
+  clipId: string,
+  trackId: string,
+  clipStartBeat: number,
+  clipDurationBeats: number,
+  project: Project,
+  scopedBarRange: BarRange | null,
+): number {
+  const selectedClipIds = new Set(project.selection.clipIds);
+  const selectedTrackIds = new Set(project.selection.trackIds);
+
+  if (selectedClipIds.has(clipId)) return 0;
+  if (selectedTrackIds.has(trackId)) {
+    if (
+      scopedBarRange &&
+      clipOverlapsBarRange(clipStartBeat, clipDurationBeats, scopedBarRange, project.timeSignature)
+    ) {
+      return 100;
+    }
+    return 150;
+  }
+  if (
+    scopedBarRange &&
+    clipOverlapsBarRange(clipStartBeat, clipDurationBeats, scopedBarRange, project.timeSignature)
+  ) {
+    return 200;
+  }
+  return 300;
+}
+
+function trackPriorityTuple(
+  track: Project["tracks"][number],
+  project: Project,
+  scopedBarRange: BarRange | null,
+  index: number,
+): [number, number, number] {
+  const selectedIndex = project.selection.trackIds.indexOf(track.id);
+  if (selectedIndex >= 0) return [0, selectedIndex, index];
+
+  const selectedClipIds = new Set(project.selection.clipIds);
+  if (track.clips.some((clip) => selectedClipIds.has(clip.id))) {
+    return [1, 0, index];
+  }
+
+  if (
+    scopedBarRange != null &&
+    track.clips.some((clip) =>
+      clipOverlapsBarRange(
+        clip.startBeat,
+        clip.durationBeats,
+        scopedBarRange,
+        project.timeSignature,
+      ),
+    )
+  ) {
+    return [2, 0, index];
+  }
+
+  return [3, 0, index];
+}
+
+function comparePriority(
+  a: [number, number, number],
+  b: [number, number, number],
+): number {
+  return a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+}
+
+function capSelectionIds(ids: readonly string[], max: number): {
+  ids: string[];
+  truncated: boolean;
+} {
+  return {
+    ids: [...ids].slice(0, max),
+    truncated: ids.length > max,
+  };
+}
+
+export function buildProjectOverview(
+  project: Project,
+  activePreview: boolean,
+): ProjectOverviewResult {
+  const scopedOverview = buildScopedOverview(project);
+  const scopeFingerprint = buildScopeFingerprint({
+    trackIds: project.selection.trackIds,
+    clipIds: project.selection.clipIds,
+    noteIds: project.selection.noteIds,
+    barRange: project.selection.barRange,
+  });
+
+  const scopedBarRange = scopedOverview.barRange;
+  const selectedTrackIds = new Set(project.selection.trackIds);
+  const selectedClipIds = new Set(project.selection.clipIds);
+
+  const rankedTracks = project.tracks
+    .map((track, index) => ({
+      track,
+      priority: trackPriorityTuple(track, project, scopedBarRange, index),
+    }))
+    .sort(
+      (a, b) =>
+        comparePriority(a.priority, b.priority) ||
+        a.track.name.localeCompare(b.track.name),
+    );
+
+  const tracksTruncated = rankedTracks.length > OVERVIEW_MAX_TRACKS;
+  const tracks = rankedTracks.slice(0, OVERVIEW_MAX_TRACKS).map(({ track }) => {
+    const rankedClips = track.clips
+      .map((clip) => ({
+        clip,
+        priority: clipPriorityForOverview(
+          clip.id,
+          track.id,
+          clip.startBeat,
+          clip.durationBeats,
+          project,
+          scopedBarRange,
+        ),
+      }))
+      .sort(
+        (a, b) =>
+          a.priority - b.priority ||
+          a.clip.startBeat - b.clip.startBeat ||
+          a.clip.name.localeCompare(b.clip.name),
+      );
+
+    const clipsTruncated = rankedClips.length > OVERVIEW_MAX_CLIPS_PER_TRACK;
+    const clips = rankedClips.slice(0, OVERVIEW_MAX_CLIPS_PER_TRACK).map(({ clip }) => ({
+      id: clip.id,
+      name: clip.name,
+      startBeat: clip.startBeat,
+      durationBeats: clip.durationBeats,
+      selected: selectedClipIds.has(clip.id),
+    }));
+
+    return {
+      id: track.id,
+      name: track.name,
+      kind: track.kind,
+      mute: track.mute,
+      selected: selectedTrackIds.has(track.id),
+      clipCount: track.clips.length,
+      clipsTruncated,
+      clips,
+    };
+  });
+
+  const usingScopedSections = scopedOverview.scopeKind !== "fullProject";
+  const sections = usingScopedSections
+    ? scopedOverview.sectionSummaries.map((section) => ({
+        id: section.sectionId,
+        name: section.name,
+        startBar: section.startBar,
+        endBar: section.endBar,
+      }))
+    : project.sections.slice(0, 16).map((section) => ({
+        id: section.id,
+        name: section.name,
+        startBar: section.startBar,
+        endBar: section.endBar,
+      }));
+  const sectionsTruncated = usingScopedSections
+    ? scopedOverview.sectionSummariesTruncated
+    : project.sections.length > 16;
+
+  const cappedTrackIds = capSelectionIds(
+    project.selection.trackIds,
+    MAX_OVERVIEW_SELECTION_TRACK_IDS,
+  );
+  const cappedClipIds = capSelectionIds(
+    project.selection.clipIds,
+    MAX_OVERVIEW_SELECTION_CLIP_IDS,
+  );
+  const cappedNoteIds = capSelectionIds(
+    project.selection.noteIds,
+    MAX_OVERVIEW_SELECTION_NOTE_IDS,
+  );
+
+  return {
+    name: project.name,
+    tempo: project.tempo,
+    key: project.key,
+    scale: project.scale,
+    timeSignature: `${project.timeSignature.beatsPerBar}/${project.timeSignature.beatUnit}`,
+    lengthBars: project.lengthBars,
+    scopeFingerprint,
+    scopedOverview: scopedOverviewSchema.parse(scopedOverview),
+    tracks,
+    tracksTruncated,
+    sections,
+    sectionsTruncated,
+    selection: {
+      trackIds: cappedTrackIds.ids,
+      clipIds: cappedClipIds.ids,
+      noteIds: cappedNoteIds.ids,
+      barRange: project.selection.barRange,
+      trackIdsTruncated: cappedTrackIds.truncated,
+      clipIdsTruncated: cappedClipIds.truncated,
+      noteIdsTruncated: cappedNoteIds.truncated,
+    },
+    activePreview,
+  };
+}

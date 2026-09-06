@@ -11,11 +11,10 @@ import {
 import {
   AGENT_IPC_CHANNELS,
   type AgentChunkEnvelope,
-  type AgentContextRef,
   type AgentStreamRequest,
 } from "@composer/desktop/shared/agent-chat";
 import { AGENT_TOOL_DEFINITIONS } from "@composer/desktop/shared/agent-tools";
-import type { ComposerProjectContext } from "@composer/desktop/shared/composer-planner-schema";
+import { formatProjectContext } from "@composer/desktop/shared/format-project-context";
 
 const DEFAULT_OPENAI_MODEL = "gpt-5.4-mini";
 
@@ -25,10 +24,16 @@ How the DAW works:
 - The project is a grid of tracks (MIDI or audio) containing clips positioned in bars/beats.
 - Sections (Intro, Verse, Drop, ...) label bar ranges on the timeline.
 - MIDI and audio generation tools create NON-DESTRUCTIVE PREVIEWS. The user must click Apply in the UI to keep them, or Reject to discard. Never claim a preview was permanently added.
-- editNotes also creates a NON-DESTRUCTIVE PREVIEW (velocity, transpose, quantize, delete, shorten). Defaults to the selected MIDI clip, timeline bar range, and selected piano-roll notes when present. Pass noteIds, barRange, and/or pitchMin/pitchMax to scope targets; never edit an entire clip without a filter. Call getProjectOverview / getMidiNotes first when you need ids or existing note material.
+- editNotes also creates a NON-DESTRUCTIVE PREVIEW (velocity, transpose, quantize, delete, shorten). Defaults to the selected MIDI clip, timeline bar range, and selected piano-roll notes when present. Pass noteIds, barRange, and/or pitchMin/pitchMax to scope targets; never edit an entire clip without a filter. When a midiClip context ref or scopeBarRange is attached, treat them as authoritative: pass explicit clipId and barRange to editNotes (they override piano-roll selection). Call getProjectOverview / getMidiNotes first when you need ids or existing note material.
 - analyzeAudio runs bounded local DSP on a selected audio clip/range (no API credits). Call it before audio-aware edits, alignment, or tempo/key claims. Results label measured vs estimated values with confidence; never treat BPM/key/brightness/loudness estimates as ground truth.
 - Section/tempo/key/scale edits apply immediately but are undoable.
 - Clip structural tools (repeatClips, moveClips, deleteClips, renameClip, splitClips, trimClip, moveClipsToTrack) apply immediately and are undoable. For "loop/repeat N times" use repeatClips with count=N (total instances including the original). splitClips uses atBar (0-based, bar 1 = 0) or atBeat; trimClip uses absolute startBar/endBar (end exclusive) or startBeat+durationBeats within the clip span. setTrackMute/setTrackSolo default to the first selected track. Prefer context refs and selection clip ids over guessing.
+
+Scope and multi-turn context:
+- Each turn rebuilds project context with a scopeFingerprint. The per-turn snapshot, scoped overview, and fingerprint supersede historical tool outputs from earlier turns when the user changes selection.
+- Tool results from getProjectOverview / getMidiNotes include scopeFingerprint (selection staleness). getMidiNotes also returns queryFingerprint for the explicit barRange/clipId/trackId args—reuse a cached excerpt only when both fingerprints match the current snapshot and intended query.
+- If scopeFingerprint differs from the current snapshot, prior tool output is stale—call the tools again before surgical edits. queryFingerprint alone does not detect selection changes.
+- After the user changes track/clip/note selection or bar range, refresh with getProjectOverview and/or getMidiNotes; do not assume prior tool output still applies.
 
 Guidelines:
 - Call getProjectOverview first when you need track/section ids or the current state; don't guess ids.
@@ -64,59 +69,6 @@ function buildAgentTools(): ToolSet {
     });
   }
   return tools;
-}
-
-function formatContextRef(ref: AgentContextRef): string {
-  switch (ref.kind) {
-    case "track":
-      return `- Track "${ref.name}" (${ref.trackKind}, id=${ref.trackId})`;
-    case "section":
-      return `- Section "${ref.name}" (bars ${ref.startBar + 1}-${ref.endBar}, id=${ref.sectionId})`;
-    case "barRange":
-      return `- Bar range ${ref.startBar + 1}-${ref.endBar} (startBar=${ref.startBar}, endBar=${ref.endBar})`;
-    case "audioClip":
-      return `- Audio clip "${ref.name}" (id=${ref.clipId}, track=${ref.trackId})${
-        ref.generationPrompt ? ` originally generated from prompt: "${ref.generationPrompt}"` : ""
-      }`;
-    case "midiClip":
-      return `- MIDI clip "${ref.name}" (id=${ref.clipId}, track=${ref.trackId})`;
-  }
-}
-
-function formatProjectContext(
-  context: ComposerProjectContext,
-  contextRefs: AgentContextRef[] | undefined,
-): string {
-  const scope = context.barRange
-    ? `bars ${context.barRange.startBar + 1}-${context.barRange.endBar} (startBar=${context.barRange.startBar}, endBar=${context.barRange.endBar})`
-    : "no bar-range selection (full project)";
-  const selectedTracks =
-    context.selectedTrackIds.length > 0
-      ? context.selectedTrackIds
-          .map((id) => context.tracks.find((t) => t.id === id)?.name ?? id)
-          .join(", ")
-      : "none";
-  const trackLines = context.tracks
-    .map((t) => `- ${t.name} (${t.kind}, ${t.clipCount} clips, id=${t.id})`)
-    .join("\n");
-
-  const lines = [
-    `Current project snapshot (may be stale; use getProjectOverview for authoritative state):`,
-    `Project: ${context.name}`,
-    `Tempo: ${context.tempo} BPM`,
-    `Key/scale: ${context.key} ${context.scale}`,
-    `Selection scope: ${scope}`,
-    `Selected tracks: ${selectedTracks}`,
-    `Tracks:`,
-    trackLines,
-  ];
-
-  if (contextRefs && contextRefs.length > 0) {
-    lines.push("", "The user attached this context to their message:");
-    lines.push(...contextRefs.map(formatContextRef));
-  }
-
-  return lines.join("\n");
 }
 
 export class AgentNotConfiguredError extends Error {
@@ -190,4 +142,4 @@ export class AgentService {
   }
 }
 
-export { AGENT_IPC_CHANNELS };
+export { AGENT_IPC_CHANNELS, formatProjectContext };

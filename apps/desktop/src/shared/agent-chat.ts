@@ -1,6 +1,20 @@
 import type { UIMessage, UIMessageChunk } from "ai";
+import { z } from "zod";
 
-import type { ComposerProjectContext } from "./composer-planner-schema";
+import {
+  barRangeSchema,
+  beatSpanSchema,
+  boundedIdSchema,
+  boundedNameSchema,
+  boundedPromptSchema,
+  boundedSectionNameSchema,
+  clipBeatSpanSchema,
+  MAX_CONTEXT_REFS,
+} from "./agent-bounds";
+import {
+  composerProjectContextSchema,
+  type ComposerProjectContext,
+} from "./composer-planner-schema";
 
 /**
  * Wire protocol for the unified Composer chat agent.
@@ -22,6 +36,111 @@ export const AGENT_IPC_CHANNELS = {
   agentStatus: "agent:status",
 } as const;
 
+const optionalScopeBarRangeSchema = barRangeSchema.optional();
+
+const barRangeRefSchema = z
+  .object({
+    kind: z.literal("barRange"),
+    startBar: z.number().int().min(0),
+    endBar: z.number().int().min(1),
+    startBeat: z.number().finite().min(0).optional(),
+    endBeat: z.number().finite().min(0).optional(),
+    sectionNames: z.array(boundedSectionNameSchema).max(4).optional(),
+  })
+  .strict()
+  .refine((value) => value.endBar > value.startBar, {
+    message: "endBar must exceed startBar",
+  })
+  .refine(
+    (value) =>
+      value.startBeat == null ||
+      value.endBeat == null ||
+      value.endBeat >= value.startBeat,
+    { message: "endBeat must be >= startBeat" },
+  );
+
+const trackRefSchema = z
+  .object({
+    kind: z.literal("track"),
+    trackId: boundedIdSchema,
+    name: boundedNameSchema,
+    trackKind: z.enum(["midi", "audio"]),
+    scopeBarRange: optionalScopeBarRangeSchema,
+  })
+  .strict();
+
+const sectionRefSchema = z
+  .object({
+    kind: z.literal("section"),
+    sectionId: boundedIdSchema,
+    name: boundedSectionNameSchema,
+    startBar: z.number().int().min(0),
+    endBar: z.number().int().min(1),
+  })
+  .strict()
+  .refine((value) => value.endBar > value.startBar, {
+    message: "endBar must exceed startBar",
+  });
+
+const audioClipRefSchema = z
+  .object({
+    kind: z.literal("audioClip"),
+    clipId: boundedIdSchema,
+    trackId: boundedIdSchema,
+    trackName: boundedNameSchema,
+    name: boundedNameSchema,
+    clipStartBeat: z.number().finite().min(0),
+    clipEndBeat: z.number().finite().min(0),
+    scopeStartBeat: z.number().finite().min(0),
+    scopeEndBeat: z.number().finite().min(0),
+    scopeBarRange: optionalScopeBarRangeSchema,
+    scopeHasOverlap: z.boolean().optional(),
+    generationPrompt: boundedPromptSchema.optional(),
+  })
+  .strict()
+  .refine((value) => value.clipEndBeat >= value.clipStartBeat, {
+    message: "clipEndBeat must be >= clipStartBeat",
+  })
+  .refine((value) => value.scopeEndBeat >= value.scopeStartBeat, {
+    message: "scopeEndBeat must be >= scopeStartBeat",
+  });
+
+const midiClipRefSchema = z
+  .object({
+    kind: z.literal("midiClip"),
+    clipId: boundedIdSchema,
+    trackId: boundedIdSchema,
+    trackName: boundedNameSchema,
+    name: boundedNameSchema,
+    clipStartBeat: z.number().finite().min(0),
+    clipEndBeat: z.number().finite().min(0),
+    scopeStartBeat: z.number().finite().min(0),
+    scopeEndBeat: z.number().finite().min(0),
+    scopeBarRange: optionalScopeBarRangeSchema,
+    scopeHasOverlap: z.boolean().optional(),
+    noteCountInScope: z.number().int().min(0).optional(),
+    selectedNoteCount: z.number().int().min(0).optional(),
+  })
+  .strict()
+  .refine((value) => value.clipEndBeat >= value.clipStartBeat, {
+    message: "clipEndBeat must be >= clipStartBeat",
+  })
+  .refine((value) => value.scopeEndBeat >= value.scopeStartBeat, {
+    message: "scopeEndBeat must be >= scopeStartBeat",
+  });
+
+export const agentContextRefSchema = z.discriminatedUnion("kind", [
+  trackRefSchema,
+  sectionRefSchema,
+  barRangeRefSchema,
+  audioClipRefSchema,
+  midiClipRefSchema,
+]);
+
+export type AgentContextRef = z.infer<typeof agentContextRefSchema>;
+
+export const agentContextRefsSchema = z.array(agentContextRefSchema).max(MAX_CONTEXT_REFS);
+
 export interface AgentStreamRequest {
   /** Correlates chunk events with the transport call that started the turn. */
   requestId: string;
@@ -32,20 +151,6 @@ export interface AgentStreamRequest {
   /** Optional user-attached context (tracks, sections, bar ranges, clips). */
   contextRefs?: AgentContextRef[];
 }
-
-export type AgentContextRef =
-  | { kind: "track"; trackId: string; name: string; trackKind: "midi" | "audio" }
-  | { kind: "section"; sectionId: string; name: string; startBar: number; endBar: number }
-  | { kind: "barRange"; startBar: number; endBar: number }
-  | {
-      kind: "audioClip";
-      clipId: string;
-      trackId: string;
-      name: string;
-      /** Prompt used to generate the clip, when it has generation metadata. */
-      generationPrompt?: string;
-    }
-  | { kind: "midiClip"; clipId: string; trackId: string; name: string };
 
 export type AgentChunkEnvelope =
   | { requestId: string; type: "chunk"; chunk: UIMessageChunk }
@@ -58,29 +163,26 @@ export interface AgentStatus {
 
 const MAX_AGENT_MESSAGES = 200;
 
+const agentStreamRequestSchema = z
+  .object({
+    requestId: boundedIdSchema,
+    chatId: boundedIdSchema,
+    messages: z.array(z.unknown()).min(1).max(MAX_AGENT_MESSAGES),
+    context: composerProjectContextSchema,
+    contextRefs: agentContextRefsSchema.optional(),
+  })
+  .strict();
+
 /**
- * Light structural validation for agent stream requests crossing IPC.
+ * Strict validation for agent stream requests crossing IPC.
  * Message parts are validated downstream by `convertToModelMessages`.
  */
 export function parseAgentStreamRequest(input: unknown): AgentStreamRequest {
-  if (typeof input !== "object" || input === null) {
+  const parsed = agentStreamRequestSchema.safeParse(input);
+  if (!parsed.success) {
     throw new Error("Invalid agent request.");
   }
-  const record = input as Record<string, unknown>;
-  if (
-    typeof record.requestId !== "string" ||
-    record.requestId.length === 0 ||
-    record.requestId.length > 128 ||
-    typeof record.chatId !== "string" ||
-    record.chatId.length === 0 ||
-    !Array.isArray(record.messages) ||
-    record.messages.length === 0 ||
-    record.messages.length > MAX_AGENT_MESSAGES ||
-    typeof record.context !== "object" ||
-    record.context === null ||
-    (record.contextRefs !== undefined && !Array.isArray(record.contextRefs))
-  ) {
-    throw new Error("Invalid agent request.");
-  }
-  return input as AgentStreamRequest;
+  return parsed.data as AgentStreamRequest;
 }
+
+export { beatSpanSchema, clipBeatSpanSchema };

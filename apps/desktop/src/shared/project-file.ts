@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { Project } from "@/lib/project/types";
-import { NOTE_NAMES, SCALE_NAMES } from "@/lib/project/types";
+import { NOTE_NAMES, SCALE_NAMES } from "./music-theory";
 import {
   defaultInstrumentIdForTrackName,
   INSTRUMENT_IDS,

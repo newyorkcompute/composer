@@ -1,6 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
+import type { AgentContextRef } from "../../../shared/agent-chat";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { dismissChatContextRef } from "./chat-context-dismiss";
+
+function audioClipRef(
+  clipId: string,
+  trackId: string,
+  name: string,
+): AgentContextRef {
+  return {
+    kind: "audioClip",
+    clipId,
+    trackId,
+    trackName: trackId,
+    name,
+    clipStartBeat: 0,
+    clipEndBeat: 4,
+    scopeStartBeat: 0,
+    scopeEndBeat: 4,
+  };
+}
 
 describe("dismissChatContextRef inpaint attachment", () => {
   const inpaintTarget = {
@@ -46,12 +65,7 @@ describe("dismissChatContextRef inpaint attachment", () => {
     const onAudioInpaintTargetClear = vi.fn();
 
     dismissChatContextRef({
-      ref: {
-        kind: "audioClip",
-        clipId: "clip-ai",
-        trackId: "trk-ai",
-        name: "AI Hook",
-      },
+      ref: audioClipRef("clip-ai", "trk-ai", "AI Hook"),
       project: {
         ...DEMO_PROJECT,
         selection: {
@@ -83,12 +97,7 @@ describe("dismissChatContextRef inpaint attachment", () => {
     const stemTarget = { clipId: "clip-hook", trackId: "trk-hook" };
 
     dismissChatContextRef({
-      ref: {
-        kind: "audioClip",
-        clipId: "clip-hook",
-        trackId: "trk-hook",
-        name: "Hook",
-      },
+      ref: audioClipRef("clip-hook", "trk-hook", "Hook"),
       project: {
         ...DEMO_PROJECT,
         selection: {
