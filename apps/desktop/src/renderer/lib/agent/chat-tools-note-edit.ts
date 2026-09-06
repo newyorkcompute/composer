@@ -110,13 +110,21 @@ export function resolveTargetMidiClip(
   }
 
   const validFromSelection: MidiClipCandidate[] = [];
+  const lockedFromSelection: MidiClipCandidate[] = [];
   let previewOnlySelected = false;
 
   for (const selectedId of project.selection.clipIds) {
     const found = findMidiClipById(project, selectedId);
     if (!found) continue;
     if (trackId && found.trackId !== trackId) continue;
-    if (found.clip.locked) continue;
+    if (found.clip.locked) {
+      lockedFromSelection.push({
+        clipId: found.clip.id,
+        trackId: found.trackId,
+        name: found.clip.name,
+      });
+      continue;
+    }
     if (isPreviewOnlyClip(store, found.trackId, found.clip.id)) {
       previewOnlySelected = true;
       continue;
@@ -145,6 +153,20 @@ export function resolveTargetMidiClip(
       ok: false,
       error:
         "Cannot edit notes on a preview-only clip. Apply or reject the preview first.",
+    };
+  }
+
+  if (lockedFromSelection.length === 1) {
+    return {
+      ok: false,
+      error: `Clip "${lockedFromSelection[0].name}" is locked.`,
+    };
+  }
+
+  if (lockedFromSelection.length > 1) {
+    return {
+      ok: false,
+      error: `Selected MIDI clips are locked. Pass clipId for an unlocked clip: ${formatClipCandidates(lockedFromSelection)}`,
     };
   }
 

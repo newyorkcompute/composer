@@ -43,6 +43,37 @@ function projectWithClipSelected(clipId: string, noteIds: string[] = []) {
   };
 }
 
+function projectWithLockedDrumsAndUnlockedOverlap() {
+  const lockedDrums = {
+    ...drumsClip(),
+    locked: true,
+  };
+  const unlockedOverlap = {
+    id: "clip-drums-alt",
+    trackId: "trk-drums",
+    name: "Alt Drums",
+    startBeat: 32,
+    durationBeats: 64,
+    locked: false,
+    notes: [
+      { id: "n-alt", pitch: 36, startBeat: 32, durationBeats: 0.25, velocity: 100 },
+    ],
+  };
+  return {
+    ...DEMO_PROJECT,
+    tracks: DEMO_PROJECT.tracks.map((track) =>
+      track.id === "trk-drums" && track.kind === "midi"
+        ? { ...track, clips: [lockedDrums, unlockedOverlap] }
+        : track,
+    ),
+    selection: {
+      ...DEMO_PROJECT.selection,
+      clipIds: [drumsClipId],
+      barRange: { startBar: 8, endBar: 16 },
+    },
+  };
+}
+
 describe("resolveTargetMidiClip", () => {
   it("uses the single selected MIDI clip when clipId omitted", () => {
     const store = createInitialStore(projectWithClipSelected(drumsClipId));
@@ -224,6 +255,132 @@ describe("resolveTargetMidiClip", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toMatch(/not a committed MIDI clip/);
+  });
+
+  it("errors when the only selected MIDI clip is locked instead of falling back", () => {
+    const store = createInitialStore(projectWithLockedDrumsAndUnlockedOverlap());
+    const result = resolveTargetMidiClip(store.committed, store);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toMatch(/Drop Drums.*is locked/);
+  });
+
+  it("errors for locked selected clip even when trackId matches", () => {
+    const store = createInitialStore(projectWithLockedDrumsAndUnlockedOverlap());
+    const result = resolveTargetMidiClip(
+      store.committed,
+      store,
+      undefined,
+      "trk-drums",
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toMatch(/Drop Drums.*is locked/);
+  });
+
+  it("allows trackId bar-range fallback when locked selection is on another track", () => {
+    const chordsTrack = DEMO_PROJECT.tracks.find((t) => t.id === "trk-chords");
+    if (chordsTrack?.kind !== "midi") throw new Error("missing chords track");
+    const lockedChords = { ...chordsTrack.clips[0], locked: true };
+    const project = {
+      ...DEMO_PROJECT,
+      tracks: DEMO_PROJECT.tracks.map((track) =>
+        track.id === "trk-chords" && track.kind === "midi"
+          ? { ...track, clips: [lockedChords] }
+          : track,
+      ),
+      selection: {
+        ...DEMO_PROJECT.selection,
+        clipIds: [chordsClipId],
+        barRange: { startBar: 8, endBar: 16 },
+      },
+    };
+    const store = createInitialStore(project);
+    const result = resolveTargetMidiClip(
+      store.committed,
+      store,
+      undefined,
+      "trk-drums",
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.clip.id).toBe(drumsClipId);
+  });
+
+  it("lists bounded locked candidates when multiple locked MIDI clips are selected", () => {
+    const lockedDrums = { ...drumsClip(), locked: true };
+    const lockedChordsTrack = DEMO_PROJECT.tracks.find((t) => t.id === "trk-chords");
+    const lockedChords =
+      lockedChordsTrack?.kind === "midi"
+        ? { ...lockedChordsTrack.clips[0], locked: true }
+        : undefined;
+    if (!lockedChords) throw new Error("missing chords clip");
+    const store = createInitialStore({
+      ...DEMO_PROJECT,
+      tracks: DEMO_PROJECT.tracks.map((track) => {
+        if (track.id === "trk-drums" && track.kind === "midi") {
+          return { ...track, clips: [lockedDrums] };
+        }
+        if (track.id === "trk-chords" && track.kind === "midi") {
+          return { ...track, clips: [lockedChords] };
+        }
+        return track;
+      }),
+      selection: {
+        ...DEMO_PROJECT.selection,
+        clipIds: [drumsClipId, chordsClipId],
+        barRange: { startBar: 8, endBar: 16 },
+      },
+    });
+    const result = resolveTargetMidiClip(store.committed, store);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toMatch(/locked/);
+    expect(result.error).toMatch(/clipId:/);
+    expect(result.error).toMatch(/Drop Drums/);
+    expect(result.error).toMatch(/Pad Stabs/);
+  });
+
+  it("uses the valid selected MIDI clip when another selected clip is locked", () => {
+    const lockedChordsTrack = DEMO_PROJECT.tracks.find((t) => t.id === "trk-chords");
+    const lockedChords =
+      lockedChordsTrack?.kind === "midi"
+        ? { ...lockedChordsTrack.clips[0], locked: true }
+        : undefined;
+    if (!lockedChords) throw new Error("missing chords clip");
+    const store = createInitialStore({
+      ...DEMO_PROJECT,
+      tracks: DEMO_PROJECT.tracks.map((track) =>
+        track.id === "trk-chords" && track.kind === "midi"
+          ? { ...track, clips: [lockedChords] }
+          : track,
+      ),
+      selection: {
+        ...DEMO_PROJECT.selection,
+        clipIds: [drumsClipId, chordsClipId],
+        barRange: { startBar: 8, endBar: 16 },
+      },
+    });
+    const result = resolveTargetMidiClip(store.committed, store);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.clip.id).toBe(drumsClipId);
+  });
+
+  it("returns locked error for explicit clipId", () => {
+    const lockedDrums = { ...drumsClip(), locked: true };
+    const store = createInitialStore({
+      ...DEMO_PROJECT,
+      tracks: DEMO_PROJECT.tracks.map((track) =>
+        track.id === "trk-drums" && track.kind === "midi"
+          ? { ...track, clips: [lockedDrums] }
+          : track,
+      ),
+    });
+    const result = resolveTargetMidiClip(store.committed, store, drumsClipId);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toMatch(/Drop Drums.*is locked/);
   });
 });
 
