@@ -3,7 +3,8 @@ import { ipcMain } from "electron";
 import { projectSchema } from "../../shared/project-file";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { ProjectService } from "../project-service";
-import { parseEditHistoryState } from "./ipc-utils";
+import { parseEditHistoryState, parseConfirmDiscardOptions } from "./ipc-utils";
+import { applyProjectDirtyState } from "./project-dirty-state";
 import type { MainAppState } from "./types";
 import type { TrustedWindow } from "./trusted-window";
 
@@ -19,7 +20,10 @@ export function registerProjectIpcHandlers(
     try {
       const result = await service.open(trustedWindow(event));
       if (result) {
-        appState.projectDirty = false;
+        appState.projectContentDirty = false;
+        appState.previewActive = false;
+        appState.previewActiveSuppressed = false;
+        appState.dirtyProjectGeneration = result.projectGeneration;
         await rebuildApplicationMenu();
       }
       return result;
@@ -35,7 +39,8 @@ export function registerProjectIpcHandlers(
     const project = projectSchema.parse(input);
     const result = await service.save(trustedWindow(event), project);
     if (result) {
-      appState.projectDirty = false;
+      appState.projectContentDirty = false;
+      appState.dirtyProjectGeneration = service.getGeneration().projectGeneration;
       await rebuildApplicationMenu();
     }
     return result;
@@ -44,7 +49,8 @@ export function registerProjectIpcHandlers(
     const project = projectSchema.parse(input);
     const result = await service.saveAs(trustedWindow(event), project);
     if (result) {
-      appState.projectDirty = false;
+      appState.projectContentDirty = false;
+      appState.dirtyProjectGeneration = service.getGeneration().projectGeneration;
       await rebuildApplicationMenu();
     }
     return result;
@@ -52,7 +58,10 @@ export function registerProjectIpcHandlers(
   ipcMain.handle(IPC_CHANNELS.projectStartNew, async (event) => {
     trustedWindow(event);
     const result = await service.startNew();
-    appState.projectDirty = false;
+    appState.projectContentDirty = false;
+    appState.previewActive = false;
+    appState.previewActiveSuppressed = false;
+    appState.dirtyProjectGeneration = result.projectGeneration;
     return result;
   });
   ipcMain.handle(IPC_CHANNELS.projectGetGeneration, (event) => {
@@ -68,9 +77,42 @@ export function registerProjectIpcHandlers(
   });
   ipcMain.handle(IPC_CHANNELS.projectSetDirty, (event, dirty: unknown) => {
     trustedWindow(event);
-    if (typeof dirty !== "boolean") throw new Error("Invalid dirty state.");
-    appState.projectDirty = dirty;
+    applyProjectDirtyState(appState, dirty);
   });
+  ipcMain.handle(
+    IPC_CHANNELS.projectSyncPreviewManifest,
+    async (event, manifest: unknown, syncToken: unknown) => {
+      trustedWindow(event);
+      if (typeof syncToken !== "number" || !Number.isInteger(syncToken)) {
+        throw new Error("Invalid preview manifest sync token.");
+      }
+      await service.syncPreviewManifest(manifest, syncToken);
+    },
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.projectClearPreviewManifest,
+    async (event, syncToken: unknown) => {
+      trustedWindow(event);
+      if (typeof syncToken !== "number" || !Number.isInteger(syncToken)) {
+        throw new Error("Invalid preview manifest sync token.");
+      }
+      await service.clearPreviewManifest(syncToken);
+    },
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.projectRejectPreviewManifest,
+    async (event, projectGeneration: unknown) => {
+      trustedWindow(event);
+      if (
+        typeof projectGeneration !== "number" ||
+        !Number.isInteger(projectGeneration) ||
+        projectGeneration < 1
+      ) {
+        throw new Error("Invalid project generation.");
+      }
+      return service.rejectPreviewManifest(projectGeneration);
+    },
+  );
   ipcMain.handle(IPC_CHANNELS.menuSetHistoryState, (event, input: unknown) => {
     trustedWindow(event);
     const state = parseEditHistoryState(input);
@@ -78,7 +120,11 @@ export function registerProjectIpcHandlers(
     appState.menuCanRedo = state.canRedo;
     syncEditHistoryMenuState();
   });
-  ipcMain.handle(IPC_CHANNELS.projectConfirmDiscard, (event) => {
-    return service.confirmDiscard(trustedWindow(event));
+  ipcMain.handle(IPC_CHANNELS.projectConfirmDiscard, (event, options: unknown) => {
+    const parsed =
+      options === undefined
+        ? undefined
+        : parseConfirmDiscardOptions(options);
+    return service.confirmDiscard(trustedWindow(event), parsed);
   });
 }

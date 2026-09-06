@@ -122,7 +122,7 @@ export async function placeGeneratedAudioPreview(
     activeTakeId: take.id,
   });
   deps.dispatch({ type: "START_PREVIEW", transaction });
-  registerPendingPreviewAsset(input.imported.assetPath);
+  registerPendingPreviewAsset(input.imported.assetPath, deps.getProjectGeneration());
 
   return { trackName, clip };
 }

@@ -14,7 +14,7 @@ export function registerCloseIpcHandlers(
     trustedWindow(event);
     const mainWindow = getMainWindow();
     if (saved === true && mainWindow) {
-      appState.projectDirty = false;
+      appState.projectContentDirty = false;
       appState.forceClose = true;
       mainWindow.close();
     }

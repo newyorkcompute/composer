@@ -5,6 +5,7 @@ import {
   type ComposerDesktopApi,
   type MenuCommand,
   type OpenProjectResult,
+  type PreviewDiscardedByMainEvent,
 } from "./shared/ipc";
 import type { AgentChunkEnvelope } from "./shared/agent-chat";
 import type { MusicProgressEvent } from "./shared/music-progress-schema";
@@ -89,10 +90,23 @@ const api: ComposerDesktopApi = {
     autosave: (project) =>
       ipcRenderer.invoke(IPC_CHANNELS.projectAutosave, project),
     loadRecovery: () => ipcRenderer.invoke(IPC_CHANNELS.projectRecovery),
-    setDirty: (dirty) =>
-      ipcRenderer.invoke(IPC_CHANNELS.projectSetDirty, dirty),
-    confirmDiscard: () =>
-      ipcRenderer.invoke(IPC_CHANNELS.projectConfirmDiscard),
+    setDirty: (state) =>
+      ipcRenderer.invoke(IPC_CHANNELS.projectSetDirty, state),
+    syncPreviewManifest: (manifest, syncToken) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.projectSyncPreviewManifest,
+        manifest,
+        syncToken,
+      ),
+    clearPreviewManifest: (syncToken) =>
+      ipcRenderer.invoke(IPC_CHANNELS.projectClearPreviewManifest, syncToken),
+    rejectPreviewManifest: (projectGeneration) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.projectRejectPreviewManifest,
+        projectGeneration,
+      ),
+    confirmDiscard: (options) =>
+      ipcRenderer.invoke(IPC_CHANNELS.projectConfirmDiscard, options),
   },
   files: {
     importMidi: () => ipcRenderer.invoke(IPC_CHANNELS.importMidi),
@@ -141,6 +155,18 @@ const api: ComposerDesktopApi = {
       ipcRenderer.on(IPC_CHANNELS.projectOpened, wrapped);
       return () =>
         ipcRenderer.removeListener(IPC_CHANNELS.projectOpened, wrapped);
+    },
+    onPreviewDiscardedByMain: (listener) => {
+      const wrapped = (
+        _event: Electron.IpcRendererEvent,
+        payload: PreviewDiscardedByMainEvent,
+      ) => listener(payload);
+      ipcRenderer.on(IPC_CHANNELS.previewDiscardedByMain, wrapped);
+      return () =>
+        ipcRenderer.removeListener(
+          IPC_CHANNELS.previewDiscardedByMain,
+          wrapped,
+        );
     },
     onSaveBeforeClose: (listener) => {
       const wrapped = () => listener();

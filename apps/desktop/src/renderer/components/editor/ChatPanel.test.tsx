@@ -22,6 +22,19 @@ vi.mock("@/hooks/useProjectStore", () => ({
   useProjectStore: (...args: unknown[]) => mockUseProjectStore(...args),
 }));
 
+vi.mock("@/hooks/PreviewActionsProvider", () => ({
+  usePreviewActions: () => ({
+    applyPreview: vi.fn(),
+    rejectPreview: vi.fn(),
+    applyError: null,
+    rejectError: null,
+    clearActionErrors: vi.fn(),
+    isRejecting: false,
+    isComposerBusy: false,
+    controlsDisabled: false,
+  }),
+}));
+
 vi.mock("./CompositionPlanEditorSessionHost", () => ({
   CompositionPlanEditorSessionHost: ({
     onClose,

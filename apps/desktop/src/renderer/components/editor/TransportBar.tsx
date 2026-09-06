@@ -8,23 +8,12 @@ import {
   Repeat,
   Undo2,
   Redo2,
-  Download,
-  ChevronDown,
   CheckCircle2,
   CircleAlert,
-  LoaderCircle,
-  PanelRightClose,
-  PanelRightOpen,
 } from "lucide-react";
 import { ComposerLogo } from "@/components/brand/ComposerLogo";
 import { ProjectSettingsPopover } from "@/components/editor/ProjectSettingsPopover";
 import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Slider } from "@/components/ui/slider";
 import {
   Tooltip,
   TooltipContent,
@@ -32,12 +21,17 @@ import {
 } from "@/components/ui/tooltip";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useProjectExport } from "@/hooks/useProjectExport";
-import { useProjectContent } from "@/hooks/useProjectStore";
+import { useProjectContent, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
 import { transportBeatDigits } from "@/lib/editor/transport-readout";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { compactScaleLabel, scaleLabel } from "@/lib/music/scale-labels";
 import { barsToBeats } from "@/lib/project";
+import {
+  TransportBounceProgress,
+  TransportEndControls,
+  TransportProjectStatus,
+} from "./TransportBarSections";
 
 interface TransportBarProps {
   composerOpen: boolean;
@@ -125,6 +119,7 @@ function TransportBeatReadout({
 
 export function TransportBar({ composerOpen, onComposerToggle }: TransportBarProps) {
   const { project, dispatch, canUndo, canRedo } = useProjectContent();
+  const { isContentDirty, isPreviewActive } = useProjectStoreMeta();
   const { isPlaying, play, stop } = usePlayback();
   const { cycleEnabled, toggleCycle } = useArrangementSession();
   const {
@@ -255,131 +250,44 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
         />
       </div>
 
-      <div className="editor-transport-center">
-        <h1 className="truncate text-sm font-semibold tracking-tight">{project.name}</h1>
-      </div>
+      <TransportProjectStatus
+        projectName={project.name}
+        isPreviewActive={isPreviewActive}
+        isContentDirty={isContentDirty}
+      />
 
       <div className="editor-transport-end">
         {isBouncing ? (
-          <div className="flex min-w-0 items-center gap-2" aria-live="polite">
-            <LoaderCircle size={14} className="shrink-0 animate-spin text-muted-foreground" />
-            <span className="truncate text-xs text-muted-foreground tabular-nums">
-              {bounceProgressText}
-            </span>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="shrink-0"
-              onClick={cancelBounce}
-            >
-              Cancel
-            </Button>
-          </div>
+          <TransportBounceProgress
+            bounceProgressText={bounceProgressText}
+            onCancel={cancelBounce}
+          />
         ) : (
-          <>
-            <div className="editor-master-volume-control min-w-0">
-              <span className="editor-ui-caption shrink-0 uppercase text-muted-foreground">
-                Master
-              </span>
-              <Slider
-                className="editor-master-volume-slider"
-                min={0}
-                max={1}
-                step={0.01}
-                value={[draftMasterVolume]}
-                onValueChange={([volume]) => setDraftMasterVolume(volume)}
-                onValueCommit={commitMasterVolume}
-                onPointerDown={beginMasterDrag}
-                onKeyDown={(event) => {
-                  event.stopPropagation();
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    cancelMasterDrag();
-                  }
-                }}
-                onBlur={cancelMasterDrag}
-                aria-label="Master volume"
-              />
-            </div>
-            <Popover open={exportOpen} onOpenChange={setExportOpen}>
-              <PopoverTrigger asChild>
-                <Button type="button" variant="ghost" size="sm" className="shrink-0">
-                  <Download size={14} />
-                  Export
-                  <ChevronDown size={14} className="opacity-60" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent align="end" className="w-60 p-1">
-                <div className="flex flex-col gap-0.5">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-auto flex-col items-start gap-0.5 py-2"
-                    onClick={() => {
-                      setExportOpen(false);
-                      void exportWav();
-                    }}
-                  >
-                    <span>Song as WAV</span>
-                    <span className="text-xs font-normal text-muted-foreground">
-                      Full audible mix
-                    </span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-auto flex-col items-start gap-0.5 py-2"
-                    disabled={!canExportMidi}
-                    onClick={() => {
-                      setExportOpen(false);
-                      void exportMidi();
-                    }}
-                  >
-                    <span>MIDI tracks</span>
-                    <span className="text-xs font-normal text-muted-foreground">
-                      {canExportMidi ? "All MIDI clips in the song" : "No MIDI notes in this song"}
-                    </span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-auto flex-col items-start gap-0.5 py-2"
-                    onClick={() => {
-                      setExportOpen(false);
-                      void exportStems();
-                    }}
-                  >
-                    <span>Track stems as WAV</span>
-                    <span className="text-xs font-normal text-muted-foreground">
-                      One pre-master file per track
-                    </span>
-                  </Button>
-                </div>
-              </PopoverContent>
-            </Popover>
-          </>
+          <TransportEndControls
+            draftMasterVolume={draftMasterVolume}
+            onDraftMasterVolumeChange={setDraftMasterVolume}
+            onCommitMasterVolume={commitMasterVolume}
+            onBeginMasterDrag={beginMasterDrag}
+            onCancelMasterDrag={cancelMasterDrag}
+            exportOpen={exportOpen}
+            onExportOpenChange={setExportOpen}
+            canExportMidi={canExportMidi}
+            onExportWav={() => {
+              setExportOpen(false);
+              void exportWav();
+            }}
+            onExportMidi={() => {
+              setExportOpen(false);
+              void exportMidi();
+            }}
+            onExportStems={() => {
+              setExportOpen(false);
+              void exportStems();
+            }}
+            composerOpen={composerOpen}
+            onComposerToggle={onComposerToggle}
+          />
         )}
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              className="shrink-0"
-              onClick={onComposerToggle}
-              aria-label={composerOpen ? "Hide Composer" : "Show Composer"}
-              aria-pressed={composerOpen}
-              disabled={isBouncing}
-            >
-              {composerOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>{composerOpen ? "Hide Composer" : "Show Composer"}</TooltipContent>
-        </Tooltip>
       </div>
       {exportNotice
         ? createPortal(

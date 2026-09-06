@@ -9,6 +9,7 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useComposerChat } from "@/hooks/useComposerChat";
+import { usePreviewActions } from "@/hooks/PreviewActionsProvider";
 import { useChatPanelPlanEditor } from "@/hooks/useChatPanelPlanEditor";
 import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";
 import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
@@ -102,14 +103,22 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     sendChatMessage,
     stop,
     clearError,
-    applyPreview,
-    rejectPreview,
   } = useComposerChat({
     getAudioStemSeparationTarget: () =>
       audioStemSeparationTargetRef.current ?? null,
     getAudioReferenceConditioningTarget: () =>
       audioReferenceConditioningTargetRef.current ?? null,
   });
+
+  const {
+    applyPreview,
+    rejectPreview,
+    applyError,
+    rejectError,
+    clearActionErrors,
+    isRejecting,
+    controlsDisabled,
+  } = usePreviewActions();
 
   const contextRefs = useMemo(
     () =>
@@ -161,7 +170,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
   const handleSend = useCallback(
     (text: string) => {
       const trimmed = text.trim();
-      if (!trimmed || isBusy) return;
+      if (!trimmed || controlsDisabled) return;
 
       const refs = buildChatContextRefs(store.committed, {
         audioTarget,
@@ -177,7 +186,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
       audioReferenceConditioningTarget,
       audioStemSeparationTarget,
       audioTarget,
-      isBusy,
+      controlsDisabled,
       sendChatMessage,
       store.committed,
     ],
@@ -226,6 +235,11 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     clearError,
     applyPreview,
     rejectPreview,
+    applyError,
+    rejectError,
+    clearActionErrors,
+    isRejecting,
+    controlsDisabled,
     contextRefs,
     audioTarget,
     audioInpaintTarget,

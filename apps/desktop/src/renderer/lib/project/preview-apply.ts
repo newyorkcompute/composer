@@ -38,14 +38,14 @@ export function canApplyPreview(state: ProjectStore): boolean {
   return canApplyPreviewTake(state.committed, take);
 }
 
-/** Runs preflight, optional side effects, then commits the active preview take. */
+/** Runs preflight, commits the active preview take, then runs post-commit cleanup. */
 export function commitPreviewWhenAllowed(
   state: ProjectStore,
   dispatch: (action: StoreAction) => void,
-  onAllowed: () => void,
+  onCommitted: () => void,
 ): boolean {
   if (!canApplyPreview(state)) return false;
-  onAllowed();
   dispatch({ type: "APPLY_PREVIEW" });
+  onCommitted();
   return true;
 }
