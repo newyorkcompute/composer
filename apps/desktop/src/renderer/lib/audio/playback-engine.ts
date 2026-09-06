@@ -532,6 +532,7 @@ class PlaybackEngine {
   loadProject(project: Project): void {
     const projectChanged = this.project?.id !== project.id;
     const previousAudibility = trackAudibilityById(this.project);
+    const previousTempo = this.project?.tempo;
     this.project = project;
     if (projectChanged) {
       clearAllTrackInsertWarnings();
@@ -566,7 +567,8 @@ class PlaybackEngine {
 
     this.applyMixLevels(project, nextAudibility);
 
-    if ((cycleChanged || audibilityChanged) && this.state === "playing") {
+    const tempoChanged = previousTempo !== undefined && previousTempo !== project.tempo;
+    if ((cycleChanged || audibilityChanged || tempoChanged) && this.state === "playing") {
       void this.rescheduleFromCurrentBeat();
     }
   }

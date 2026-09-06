@@ -344,6 +344,21 @@ describe("playbackEngine applyMix", () => {
     expect(pruneToActiveClips).toHaveBeenCalledTimes(1);
   });
 
+  it("reschedules playback when tempo changes while playing", async () => {
+    await playbackEngine.play(cloneProject(DEMO_PROJECT), 0);
+    transport.schedule.mockClear();
+    transport.start.mockClear();
+
+    const next = cloneProject(DEMO_PROJECT);
+    next.tempo = 140;
+    playbackEngine.loadProject(next);
+
+    expect(transport.bpm.value).toBe(140);
+    await vi.waitFor(() => {
+      expect(transport.schedule).toHaveBeenCalled();
+    });
+  });
+
   it("updates insert params without starting a resource session", () => {
     const next = cloneProject(DEMO_PROJECT);
     next.tracks[0].inserts = {

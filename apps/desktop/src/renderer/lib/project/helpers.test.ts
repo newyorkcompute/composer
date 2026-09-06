@@ -183,6 +183,7 @@ describe("playback load keys", () => {
   it("bumps content load key for tempo changes", () => {
     let store = createInitialStore();
     const before = projectPlaybackContentLoadKey(store);
+    const fingerprintBefore = projectPlaybackFingerprint(store);
 
     store = projectReducer(store, {
       type: "SET_TEMPO",
@@ -190,6 +191,7 @@ describe("playback load keys", () => {
     });
 
     expect(projectPlaybackContentLoadKey(store)).not.toBe(before);
+    expect(projectPlaybackFingerprint(store)).toBe(fingerprintBefore);
   });
 
   it("keeps playback content key stable and bumps mix key for insert edits", () => {
