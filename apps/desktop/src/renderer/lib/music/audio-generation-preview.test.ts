@@ -9,6 +9,7 @@ import {
   buildAudioGenerationResult,
   resolveAudioGenerationBarRange,
 } from "./audio-generation-preview";
+import { beatsToDurationSeconds } from "@composer/desktop/shared/audio-clip-alignment";
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -138,7 +139,7 @@ describe("buildAudioGenerationResult", () => {
     expect(result.clip.generationMetadata?.generationMode).toBe("compositionPlan");
   });
 
-  it("trims provider overrun to the selected bar range", () => {
+  it("keeps natural length for large provider overrun by default", () => {
     const { project, trackId } = projectWithAudioTrack();
     const result = buildAudioGenerationResult({
       project,
@@ -165,8 +166,183 @@ describe("buildAudioGenerationResult", () => {
 
     expect(result.clip).toMatchObject({
       startBeat: 16,
-      durationBeats: 8,
+      durationBeats: 9,
+      alignment: {
+        mode: "keep",
+        driftBeats: 1,
+      },
     });
+  });
+
+  it("trims small provider overrun to the selected bar range", () => {
+    const { project, trackId } = projectWithAudioTrack();
+    const result = buildAudioGenerationResult({
+      project,
+      target: {
+        trackId,
+        barRange: { startBar: 4, endBar: 6 },
+      },
+      imported: {
+        name: "eleven-music.mp3",
+        assetPath: "assets/eleven-music.mp3",
+        url: "composer-asset://project/assets/eleven-music.mp3",
+        generationSuccess: generationSuccess(),
+      },
+      durationBeats: 8.05,
+      prompt: "Short texture",
+      timing: {
+        musicLengthMs: 4_000,
+        requestedLengthMs: 4_000,
+        startBeat: 16,
+        barCount: 2,
+        wasClamped: false,
+      },
+    });
+
+    expect(result.clip).toMatchObject({
+      startBeat: 16,
+      durationBeats: 8,
+      alignment: {
+        mode: "trim",
+      },
+    });
+  });
+
+  it("defaults exact decoded-vs-grid matches to keep even when provider ms differs", () => {
+    const { project, trackId } = projectWithAudioTrack();
+    const result = buildAudioGenerationResult({
+      project,
+      target: {
+        trackId,
+        barRange: { startBar: 0, endBar: 4 },
+      },
+      imported: {
+        name: "eleven-music.mp3",
+        assetPath: "assets/eleven-music.mp3",
+        url: "composer-asset://project/assets/eleven-music.mp3",
+        generationSuccess: generationSuccess(),
+      },
+      durationBeats: 16,
+      prompt: "Warm pad",
+      timing: {
+        musicLengthMs: 30_000,
+        requestedLengthMs: 30_000,
+        startBeat: 0,
+        barCount: 4,
+        wasClamped: true,
+      },
+    });
+
+    expect(result.clip).toMatchObject({
+      durationBeats: 16,
+      alignment: {
+        mode: "keep",
+        driftMs: 0,
+        driftBeats: 0,
+        requestedDurationSeconds: beatsToDurationSeconds(16, 120),
+      },
+    });
+    expect(result.clip.generationMetadata?.musicLengthMs).toBe(30_000);
+  });
+
+  it("uses bar-grid duration for drift when provider ms covers a longer range", () => {
+    const { project, trackId } = projectWithAudioTrack();
+    const result = buildAudioGenerationResult({
+      project,
+      target: {
+        trackId,
+        barRange: { startBar: 0, endBar: 8 },
+      },
+      imported: {
+        name: "eleven-music.mp3",
+        assetPath: "assets/eleven-music.mp3",
+        url: "composer-asset://project/assets/eleven-music.mp3",
+        generationSuccess: generationSuccess(),
+      },
+      durationBeats: 16,
+      prompt: "Warm pad",
+      timing: {
+        musicLengthMs: 30_000,
+        requestedLengthMs: 30_000,
+        startBeat: 0,
+        barCount: 8,
+        wasClamped: true,
+      },
+    });
+
+    expect(result.clip.alignment).toMatchObject({
+      mode: "keep",
+      driftBeats: -16,
+      requestedDurationBeats: 32,
+    });
+  });
+
+  it("auto-selects stretch for large mismatches when beat evidence is high confidence", () => {
+    const { project, trackId } = projectWithAudioTrack();
+    const result = buildAudioGenerationResult({
+      project,
+      target: {
+        trackId,
+        barRange: { startBar: 4, endBar: 6 },
+      },
+      imported: {
+        name: "eleven-music.mp3",
+        assetPath: "assets/eleven-music.mp3",
+        url: "composer-asset://project/assets/eleven-music.mp3",
+        generationSuccess: generationSuccess(),
+      },
+      durationBeats: 9,
+      prompt: "Short texture",
+      timing: {
+        musicLengthMs: 4_000,
+        requestedLengthMs: 4_000,
+        startBeat: 16,
+        barCount: 2,
+        wasClamped: false,
+      },
+      beatDetectionEvidence: {
+        status: "high",
+        confidence: 0.85,
+        estimatedBpm: 120,
+        transientCount: 8,
+        matchesProjectTempo: true,
+        method: "local-transient-bpm",
+      },
+    });
+
+    expect(result.clip.alignment).toMatchObject({
+      mode: "stretch",
+      beatDetectionStatus: "high",
+      beatDetectionEstimatedBpm: 120,
+    });
+  });
+
+  it("stores unavailable beat detection by default on the direct UI path", () => {
+    const { project, trackId } = projectWithAudioTrack();
+    const result = buildAudioGenerationResult({
+      project,
+      target: {
+        trackId,
+        barRange: { startBar: 0, endBar: 4 },
+      },
+      imported: {
+        name: "eleven-music.mp3",
+        assetPath: "assets/eleven-music.mp3",
+        url: "composer-asset://project/assets/eleven-music.mp3",
+        generationSuccess: generationSuccess(),
+      },
+      durationBeats: 16,
+      prompt: "Warm pad",
+      timing: {
+        musicLengthMs: 8_000,
+        requestedLengthMs: 8_000,
+        startBeat: 0,
+        barCount: 4,
+        wasClamped: false,
+      },
+    });
+
+    expect(result.clip.alignment?.beatDetectionStatus).toBe("unavailable");
   });
 
   it("rejects a target that is not an audio track", () => {

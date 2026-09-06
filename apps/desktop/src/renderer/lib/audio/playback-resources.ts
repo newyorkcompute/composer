@@ -1,34 +1,81 @@
 import * as Tone from "tone";
 import type { AudioClip, Track } from "@/lib/project";
+import {
+  resolveAudioClipPlayerKind,
+  STRETCH_GRAIN_DETUNE_CENTS,
+  STRETCH_GRAIN_OVERLAP_SECONDS,
+  STRETCH_GRAIN_SIZE_SECONDS,
+  type AudioPlaybackPlayerKind,
+} from "@composer/desktop/shared/audio-clip-playback-timing";
 import { assetByteCache } from "./asset-byte-cache";
 import { assetUrl } from "./asset-url";
 
-type CachedPlayer = {
-  player: Tone.Player;
+export type PlaybackAudioSource = Tone.Player | Tone.GrainPlayer;
+
+type CachedSource = {
+  source: PlaybackAudioSource;
   assetPath: string;
+  playerKind: AudioPlaybackPlayerKind;
 };
 
 type InFlightLoad = {
-  promise: Promise<Tone.Player | null>;
+  promise: Promise<PlaybackAudioSource | null>;
   sessionGeneration: number;
+  assetPath: string;
+  playerKind: AudioPlaybackPlayerKind;
+  loadToken: number;
 };
 
+type SourceIdentity = {
+  assetPath: string;
+  playerKind: AudioPlaybackPlayerKind;
+};
+
+export interface ActiveAudioClipResource {
+  assetPath: string;
+  playerKind: AudioPlaybackPlayerKind;
+}
+
 /**
- * Manages Tone.Player and per-clip gain nodes with session-scoped invalidation.
+ * Manages Tone.Player / Tone.GrainPlayer and per-clip gain nodes with session-scoped invalidation.
  * Stale in-flight loads cannot repopulate the cache after project/session changes.
  */
 export class PlaybackResourceCache {
   private sessionGeneration = 0;
-  private players = new Map<string, CachedPlayer>();
+  private sources = new Map<string, CachedSource>();
   private clipGains = new Map<string, Tone.Gain>();
-  private loadingPlayers = new Map<string, InFlightLoad>();
-  /** Track id each clip's player→gain→channel graph is wired to, if connected. */
+  private loadingSources = new Map<string, InFlightLoad>();
+  private clipLoadTokens = new Map<string, number>();
+  /** Track id each clip's source→gain→channel graph is wired to, if connected. */
   private wiredClips = new Map<string, string>();
 
   beginSession(): number {
     this.sessionGeneration += 1;
-    this.loadingPlayers.clear();
+    this.loadingSources.clear();
+    this.clipLoadTokens.clear();
     return this.sessionGeneration;
+  }
+
+  private sourceIdentity(clip: AudioClip): SourceIdentity {
+    return {
+      assetPath: clip.assetPath,
+      playerKind: resolveAudioClipPlayerKind(clip.alignment),
+    };
+  }
+
+  private currentLoadToken(clipId: string): number {
+    return this.clipLoadTokens.get(clipId) ?? 0;
+  }
+
+  private bumpLoadToken(clipId: string): number {
+    const next = this.currentLoadToken(clipId) + 1;
+    this.clipLoadTokens.set(clipId, next);
+    return next;
+  }
+
+  private invalidateClipLoad(clipId: string): void {
+    this.bumpLoadToken(clipId);
+    this.loadingSources.delete(clipId);
   }
 
   getSessionGeneration(): number {
@@ -49,7 +96,7 @@ export class PlaybackResourceCache {
   }
 
   /**
-   * Wire player → clip gain → track channel once per clip/track pair.
+   * Wire source → clip gain → track channel once per clip/track pair.
    * Subsequent schedule windows only need gain automation updates.
    */
   ensureClipWired(
@@ -59,7 +106,7 @@ export class PlaybackResourceCache {
   ): void {
     if (this.wiredClips.get(clipId) === trackId) return;
 
-    const cached = this.players.get(clipId);
+    const cached = this.sources.get(clipId);
     if (!cached) return;
 
     const clipGain = this.getClipGain(clipId);
@@ -68,7 +115,7 @@ export class PlaybackResourceCache {
       this.disconnectClipWiring(clipId);
     }
 
-    cached.player.connect(clipGain);
+    cached.source.connect(clipGain);
     clipGain.connect(destination);
     this.wiredClips.set(clipId, trackId);
   }
@@ -80,17 +127,28 @@ export class PlaybackResourceCache {
     }
   }
 
-  getLoadedPlayer(clipId: string): Tone.Player | null {
-    const cached = this.players.get(clipId);
-    return cached?.player.loaded ? cached.player : null;
+  getLoadedSource(clipId: string): PlaybackAudioSource | null {
+    const cached = this.sources.get(clipId);
+    if (!cached?.source.loaded) return null;
+    return cached.source;
   }
 
-  pruneToActiveClips(activeClips: ReadonlyMap<string, string>): void {
-    for (const clipId of [...this.players.keys()]) {
-      const expectedPath = activeClips.get(clipId);
-      const cached = this.players.get(clipId);
-      if (!expectedPath || cached?.assetPath !== expectedPath) {
-        this.disposePlayer(clipId);
+  /** @deprecated Use {@link getLoadedSource}. */
+  getLoadedPlayer(clipId: string): Tone.Player | null {
+    const source = this.getLoadedSource(clipId);
+    return source instanceof Tone.Player ? source : null;
+  }
+
+  pruneToActiveClips(activeClips: ReadonlyMap<string, ActiveAudioClipResource>): void {
+    for (const clipId of [...this.sources.keys()]) {
+      const expected = activeClips.get(clipId);
+      const cached = this.sources.get(clipId);
+      if (
+        !expected ||
+        cached?.assetPath !== expected.assetPath ||
+        cached?.playerKind !== expected.playerKind
+      ) {
+        this.disposeSource(clipId);
       }
     }
 
@@ -102,102 +160,225 @@ export class PlaybackResourceCache {
   }
 
   stopPlayers(): void {
-    for (const { player } of this.players.values()) {
+    for (const { source } of this.sources.values()) {
       try {
-        player.stop();
+        source.stop();
       } catch {
-        // Player may not have started yet.
+        // Source may not have started yet.
       }
     }
     this.disconnectAllClipWiring();
     this.resetClipGains();
   }
 
-  async loadPlayer(
+  async loadSource(
     clip: AudioClip,
     sessionGeneration: number,
-  ): Promise<Tone.Player | null> {
+  ): Promise<PlaybackAudioSource | null> {
     if (!this.isCurrentSession(sessionGeneration)) return null;
 
-    const cached = this.players.get(clip.id);
-    if (cached?.player.loaded && cached.assetPath === clip.assetPath) {
-      return cached.player;
+    const identity = this.sourceIdentity(clip);
+    const cached = this.sources.get(clip.id);
+    if (
+      cached?.source.loaded &&
+      cached.assetPath === identity.assetPath &&
+      cached.playerKind === identity.playerKind
+    ) {
+      return cached.source;
     }
-    if (cached && cached.assetPath !== clip.assetPath) {
-      this.disposePlayer(clip.id);
+    if (
+      cached &&
+      (cached.assetPath !== identity.assetPath || cached.playerKind !== identity.playerKind)
+    ) {
+      this.disposeSource(clip.id);
     }
 
-    const inFlight = this.loadingPlayers.get(clip.id);
+    const inFlight = this.loadingSources.get(clip.id);
     if (inFlight) {
-      const player = await inFlight.promise;
       if (
-        !this.isCurrentSession(sessionGeneration) ||
-        inFlight.sessionGeneration !== this.sessionGeneration
+        inFlight.assetPath !== identity.assetPath ||
+        inFlight.playerKind !== identity.playerKind
       ) {
+        this.invalidateClipLoad(clip.id);
+      } else {
+        const source = await inFlight.promise;
+        if (
+          !this.isCurrentSession(sessionGeneration) ||
+          inFlight.sessionGeneration !== this.sessionGeneration ||
+          inFlight.loadToken !== this.currentLoadToken(clip.id)
+        ) {
+          source?.dispose();
+          return null;
+        }
+        const loaded = this.sources.get(clip.id);
+        if (
+          loaded?.source.loaded &&
+          loaded.assetPath === identity.assetPath &&
+          loaded.playerKind === identity.playerKind
+        ) {
+          return loaded.source;
+        }
         return null;
       }
-      return player;
     }
 
-    const loadPromise = this.createPlayer(clip, sessionGeneration);
-    this.loadingPlayers.set(clip.id, {
+    const loadToken = this.currentLoadToken(clip.id);
+    const loadPromise = this.createSource(clip, identity, sessionGeneration, loadToken);
+    this.loadingSources.set(clip.id, {
       promise: loadPromise,
       sessionGeneration,
+      assetPath: identity.assetPath,
+      playerKind: identity.playerKind,
+      loadToken,
     });
     try {
       return await loadPromise;
     } finally {
-      const current = this.loadingPlayers.get(clip.id);
+      const current = this.loadingSources.get(clip.id);
       if (current?.promise === loadPromise) {
-        this.loadingPlayers.delete(clip.id);
+        this.loadingSources.delete(clip.id);
       }
     }
   }
 
-  private async createPlayer(
+  /** @deprecated Use {@link loadSource}. */
+  async loadPlayer(
     clip: AudioClip,
     sessionGeneration: number,
   ): Promise<Tone.Player | null> {
-    if (!this.isCurrentSession(sessionGeneration)) return null;
+    const source = await this.loadSource(clip, sessionGeneration);
+    return source instanceof Tone.Player ? source : null;
+  }
 
-    const existing = this.players.get(clip.id);
+  private async resolveAssetUrl(assetPath: string): Promise<string> {
+    try {
+      const namespace = assetByteCache.getNamespace();
+      return await assetByteCache.getBlobUrl(namespace, assetPath);
+    } catch {
+      return assetUrl(assetPath);
+    }
+  }
+
+  private async createSource(
+    clip: AudioClip,
+    identity: SourceIdentity,
+    sessionGeneration: number,
+    loadToken: number,
+  ): Promise<PlaybackAudioSource | null> {
+    if (!this.isCurrentSession(sessionGeneration)) return null;
+    if (loadToken !== this.currentLoadToken(clip.id)) return null;
+
+    const existing = this.sources.get(clip.id);
     if (
-      existing?.player.loaded &&
-      existing.assetPath === clip.assetPath
+      existing?.source.loaded &&
+      existing.assetPath === identity.assetPath &&
+      existing.playerKind === identity.playerKind
     ) {
-      return existing.player;
+      return existing.source;
     }
 
     try {
-      const namespace = assetByteCache.getNamespace();
-      let url: string;
-      try {
-        url = await assetByteCache.getBlobUrl(namespace, clip.assetPath);
-      } catch {
-        url = assetUrl(clip.assetPath);
-      }
-      const player = new Tone.Player(url);
-      await player.load(url);
-
-      if (!this.isCurrentSession(sessionGeneration)) {
-        player.dispose();
+      const url = await this.resolveAssetUrl(identity.assetPath);
+      if (
+        !this.isCurrentSession(sessionGeneration) ||
+        loadToken !== this.currentLoadToken(clip.id)
+      ) {
         return null;
       }
 
-      this.players.set(clip.id, { player, assetPath: clip.assetPath });
-      return player;
+      const source =
+        identity.playerKind === "grainPlayer"
+          ? await this.createGrainPlayer(url, sessionGeneration, loadToken, clip.id)
+          : await this.createPlayer(url, sessionGeneration, loadToken, clip.id);
+
+      if (!source) return null;
+      if (
+        !this.isCurrentSession(sessionGeneration) ||
+        loadToken !== this.currentLoadToken(clip.id)
+      ) {
+        source.dispose();
+        return null;
+      }
+
+      this.sources.set(clip.id, {
+        source,
+        assetPath: identity.assetPath,
+        playerKind: identity.playerKind,
+      });
+      return source;
+    } catch {
+      return null;
+    }
+  }
+
+  private async createPlayer(
+    url: string,
+    sessionGeneration: number,
+    loadToken: number,
+    clipId: string,
+  ): Promise<Tone.Player | null> {
+    const player = new Tone.Player();
+    await player.load(url);
+
+    if (
+      !this.isCurrentSession(sessionGeneration) ||
+      loadToken !== this.currentLoadToken(clipId)
+    ) {
+      player.dispose();
+      return null;
+    }
+
+    return player;
+  }
+
+  private async createGrainPlayer(
+    url: string,
+    sessionGeneration: number,
+    loadToken: number,
+    clipId: string,
+  ): Promise<Tone.GrainPlayer | null> {
+    try {
+      const grainPlayer = await new Promise<Tone.GrainPlayer>((resolve, reject) => {
+        const player = new Tone.GrainPlayer({
+          url,
+          grainSize: STRETCH_GRAIN_SIZE_SECONDS,
+          overlap: STRETCH_GRAIN_OVERLAP_SECONDS,
+          detune: STRETCH_GRAIN_DETUNE_CENTS,
+          onload: () => {
+            queueMicrotask(() => resolve(player));
+          },
+          onerror: (error: Error) => {
+            try {
+              player.dispose();
+            } catch {
+              // Player may already be partially torn down.
+            }
+            reject(error);
+          },
+        });
+      });
+
+      if (
+        !this.isCurrentSession(sessionGeneration) ||
+        loadToken !== this.currentLoadToken(clipId)
+      ) {
+        grainPlayer.dispose();
+        return null;
+      }
+
+      return grainPlayer;
     } catch {
       return null;
     }
   }
 
   private disconnectClipWiring(clipId: string): void {
-    const cached = this.players.get(clipId);
+    const cached = this.sources.get(clipId);
     if (cached) {
       try {
-        cached.player.disconnect();
+        cached.source.disconnect();
       } catch {
-        // Player may already be disconnected.
+        // Source may already be disconnected.
       }
     }
 
@@ -219,11 +400,12 @@ export class PlaybackResourceCache {
     }
   }
 
-  private disposePlayer(clipId: string): void {
+  private disposeSource(clipId: string): void {
     this.disconnectClipWiring(clipId);
-    this.players.get(clipId)?.player.dispose();
-    this.players.delete(clipId);
-    this.loadingPlayers.delete(clipId);
+    this.sources.get(clipId)?.source.dispose();
+    this.sources.delete(clipId);
+    this.loadingSources.delete(clipId);
+    this.invalidateClipLoad(clipId);
   }
 
   private disposeClipGain(clipId: string): void {
@@ -233,24 +415,38 @@ export class PlaybackResourceCache {
   }
 
   disposeAll(): void {
-    for (const clipId of [...this.players.keys()]) {
-      this.disposePlayer(clipId);
+    for (const clipId of [...this.sources.keys()]) {
+      this.disposeSource(clipId);
     }
     for (const clipId of [...this.clipGains.keys()]) {
       this.disposeClipGain(clipId);
     }
-    this.loadingPlayers.clear();
+    this.loadingSources.clear();
     this.wiredClips.clear();
   }
 }
 
-export function activeAudioClipPaths(tracks: readonly Track[]): Map<string, string> {
-  const active = new Map<string, string>();
+export function activeAudioClipResources(
+  tracks: readonly Track[],
+): Map<string, ActiveAudioClipResource> {
+  const active = new Map<string, ActiveAudioClipResource>();
   for (const track of tracks) {
     if (track.kind !== "audio") continue;
     for (const clip of track.clips as readonly AudioClip[]) {
-      active.set(clip.id, clip.assetPath);
+      active.set(clip.id, {
+        assetPath: clip.assetPath,
+        playerKind: resolveAudioClipPlayerKind(clip.alignment),
+      });
     }
+  }
+  return active;
+}
+
+/** @deprecated Use {@link activeAudioClipResources}. */
+export function activeAudioClipPaths(tracks: readonly Track[]): Map<string, string> {
+  const active = new Map<string, string>();
+  for (const [clipId, resource] of activeAudioClipResources(tracks)) {
+    active.set(clipId, resource.assetPath);
   }
   return active;
 }

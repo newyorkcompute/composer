@@ -134,6 +134,18 @@ export function computeSilenceRatio(
   return silent / mono.length;
 }
 
+/** Peak/RMS-aware near-silence gate: sparse clicks stay analyzable. */
+export function classifyNearSilence(input: {
+  peakDb: number;
+  rmsDb: number;
+  silenceRatio: number;
+}): boolean {
+  const { peakDb, rmsDb, silenceRatio } = input;
+  if (peakDb <= -80) return true;
+  if (peakDb > -45) return false;
+  return silenceRatio > 0.98 && rmsDb <= -50;
+}
+
 /** Bounded box averaging decimation (anti-aliasing vs nearest-neighbor). */
 export function downsampleMono(
   mono: Float32Array,
@@ -491,18 +503,68 @@ function bpmOctaveDistance(bpm: number, target: number): number {
   return best;
 }
 
-/** Onset-interval histogram with octave normalization preference. */
+function dedupeOnsetFrames(onsets: number[], minGapFrames = 4): number[] {
+  if (onsets.length <= 1) return onsets;
+  const deduped: number[] = [onsets[0]!];
+  for (let i = 1; i < onsets.length; i += 1) {
+    const frame = onsets[i]!;
+    if (frame - deduped[deduped.length - 1]! >= minGapFrames) {
+      deduped.push(frame);
+    }
+  }
+  return deduped;
+}
+
+function medianOf(values: number[]): number {
+  if (values.length === 0) return 0;
+  const sorted = values.toSorted((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  if (sorted.length % 2 === 0) {
+    return (sorted[mid - 1]! + sorted[mid]!) / 2;
+  }
+  return sorted[mid]!;
+}
+
+function smoothHistogramTriangular(histogram: Float32Array): Float32Array {
+  const smoothed = new Float32Array(histogram.length);
+  for (let i = 0; i < histogram.length; i += 1) {
+    const left = i > 0 ? histogram[i - 1]! : 0;
+    const center = histogram[i] ?? 0;
+    const right = i < histogram.length - 1 ? histogram[i + 1]! : 0;
+    smoothed[i] = 0.25 * left + 0.5 * center + 0.25 * right;
+  }
+  return smoothed;
+}
+
+function intervalConsistencyScore(frameLags: number[]): number {
+  if (frameLags.length === 0) return 0;
+  const medianLag = medianOf(frameLags);
+  const deviations = frameLags.map((lag) => Math.abs(lag - medianLag));
+  const mad = medianOf(deviations);
+  const tolerance = Math.max(1, mad * 2.5, medianLag * 0.12);
+  let consistent = 0;
+  for (const lag of frameLags) {
+    if (Math.abs(lag - medianLag) <= tolerance) consistent += 1;
+  }
+  return consistent / frameLags.length;
+}
+
+/** Onset-interval histogram with octave normalization and frame-quantization robustness. */
 export function estimateBpmFromOnsets(
   onsets: number[],
   hopSize: number,
   sampleRate: number,
 ): { bpm: number; confidence: number } | null {
-  if (onsets.length < 4) return null;
+  const dedupedOnsets = dedupeOnsetFrames(onsets);
+  if (dedupedOnsets.length < 4) return null;
 
+  const frameLags: number[] = [];
   const intervals: number[] = [];
-  for (let i = 1; i < onsets.length; i += 1) {
-    const seconds = ((onsets[i]! - onsets[i - 1]!) * hopSize) / sampleRate;
-    if (seconds > 0) intervals.push(seconds);
+  for (let i = 1; i < dedupedOnsets.length; i += 1) {
+    const frameLag = dedupedOnsets[i]! - dedupedOnsets[i - 1]!;
+    if (frameLag <= 0) continue;
+    frameLags.push(frameLag);
+    intervals.push((frameLag * hopSize) / sampleRate);
   }
   if (intervals.length === 0) return null;
 
@@ -523,28 +585,40 @@ export function estimateBpmFromOnsets(
     }
   }
 
-  let bestLag = 0;
-  let bestCount = 0;
-  let secondCount = 0;
-  for (let i = 0; i < histogram.length; i += 1) {
-    const count = histogram[i] ?? 0;
-    if (count > bestCount) {
-      secondCount = bestCount;
-      bestCount = count;
-      bestLag = i + minLag;
-    } else if (count > secondCount) {
-      secondCount = count;
+  const smoothed = smoothHistogramTriangular(histogram);
+  let bestIndex = 0;
+  let bestSmoothed = 0;
+  let secondSmoothed = 0;
+  for (let i = 0; i < smoothed.length; i += 1) {
+    const count = smoothed[i] ?? 0;
+    if (count > bestSmoothed) {
+      secondSmoothed = bestSmoothed;
+      bestSmoothed = count;
+      bestIndex = i;
+    } else if (count > secondSmoothed) {
+      secondSmoothed = count;
     }
   }
 
-  if (bestLag <= 0 || bestCount <= 0) return null;
-  let bpm = (60 * sampleRate) / (bestLag * hopSize);
+  if (bestSmoothed <= 0) return null;
+
+  const histogramLag = bestIndex + minLag;
+  const medianLag = medianOf(frameLags);
+  const consistency = intervalConsistencyScore(frameLags);
+  const estimateLag = consistency >= 0.6 ? medianLag : histogramLag;
+  if (estimateLag <= 0) return null;
+
+  let bpm = (60 * sampleRate) / (estimateLag * hopSize);
   bpm = normalizeBpmToRange(bpm);
   if (bpm < MIN_BPM || bpm > MAX_BPM) return null;
 
-  const margin = (bestCount - secondCount) / bestCount;
-  const confidence = Math.min(0.95, Math.max(0, margin * 0.9));
-  if (confidence <= 0) return null;
+  const histogramMargin =
+    bestSmoothed > 0 ? Math.max(0, (bestSmoothed - secondSmoothed) / bestSmoothed) : 0;
+  const confidence = Math.min(
+    0.95,
+    Math.max(0, histogramMargin * 0.75 + consistency * 0.92),
+  );
+  if (confidence < 0.08) return null;
 
   return { bpm: Math.round(bpm * 10) / 10, confidence };
 }
@@ -631,7 +705,7 @@ export async function runAudioDspAnalysis(
   const peakDb = computePeakDbfs(workingMono);
   const rmsDb = computeRmsDbfs(workingMono);
   const silenceRatio = computeSilenceRatio(workingMono);
-  const isSilent = silenceRatio > 0.98 || peakDb <= -80;
+  const isSilent = classifyNearSilence({ peakDb, rmsDb, silenceRatio });
 
   const energies = await computeFrameEnergiesAsync(workingMono, ANALYSIS_FRAME_SIZE, ANALYSIS_HOP_SIZE, options);
   const onsetFrames = detectOnsetFrames(energies);

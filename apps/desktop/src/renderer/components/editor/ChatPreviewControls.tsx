@@ -30,22 +30,28 @@ export function ChatPreviewControls({
         <span>Preview</span>
         <strong>{activeTake?.name ?? "Take"}</strong>
       </div>
-      <div className="mb-3 flex gap-1">
-        {preview.takes.map((take, index) => (
-          <Button
-            key={take.id}
-            type="button"
-            variant={take.id === preview.activeTakeId ? "default" : "outline"}
-            size="icon-sm"
-            onClick={() => onSelectTake(take.id)}
-            aria-pressed={take.id === preview.activeTakeId}
-            title={take.name}
-            disabled={isBusy}
-          >
-            {String.fromCharCode(65 + index)}
-          </Button>
-        ))}
-      </div>
+      {preview.takes.length > 1 ? (
+        <div
+          className="editor-preview-takes mb-3 flex flex-wrap gap-1"
+          role="group"
+          aria-label="Preview takes"
+        >
+          {preview.takes.map((take) => (
+            <Button
+              key={take.id}
+              type="button"
+              variant={take.id === preview.activeTakeId ? "default" : "outline"}
+              size="sm"
+              onClick={() => onSelectTake(take.id)}
+              aria-pressed={take.id === preview.activeTakeId}
+              aria-label={`Select ${take.name} take`}
+              disabled={isBusy}
+            >
+              {take.name}
+            </Button>
+          ))}
+        </div>
+      ) : null}
       {activeTake?.description && (
         <p className="mb-2 text-xs text-muted-foreground">
           {activeTake.description}

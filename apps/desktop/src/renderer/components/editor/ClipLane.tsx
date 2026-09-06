@@ -169,6 +169,7 @@ export function ClipLane({
                     clipSourceDurationBeats = audioSourceDurationBeats(
                       cacheStatus.entry.durationSeconds,
                       project.tempo,
+                      audioClip.alignment,
                     );
                   }
                 }

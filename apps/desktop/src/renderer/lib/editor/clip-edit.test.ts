@@ -140,6 +140,36 @@ describe("clip-edit", () => {
     expect(movePreviewFingerprint(first)).not.toBe(movePreviewFingerprint(moved));
   });
 
+  it("fingerprints move previews by alignment metadata", () => {
+    const alignment = {
+      requestedDurationSeconds: 8,
+      sourceDurationSeconds: 9,
+      requestedDurationBeats: 16,
+      driftMs: 1000,
+      driftBeats: 1,
+      tempoBpm: 120,
+      mode: "keep" as const,
+      sourceSecondsPerBeat: 9 / 16,
+    };
+    const keep = new Map([
+      ["clip-a", { clip: { startBeat: 8, durationBeats: 4, alignment } }],
+    ]);
+    const stretch = new Map([
+      [
+        "clip-a",
+        {
+          clip: {
+            startBeat: 8,
+            durationBeats: 4,
+            alignment: { ...alignment, mode: "stretch" as const },
+          },
+        },
+      ],
+    ]);
+
+    expect(movePreviewFingerprint(keep)).not.toBe(movePreviewFingerprint(stretch));
+  });
+
   it("moves MIDI clips and shifts source notes by the same delta", () => {
     const moved = moveMidiClip(midiClip, 2.12, 48);
 

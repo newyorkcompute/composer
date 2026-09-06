@@ -8,6 +8,10 @@ import {
 } from "@/lib/project";
 import type { InstrumentId } from "@composer/desktop/shared/instruments";
 import {
+  computeAudioClipPlaybackTiming,
+  type AudioClipPlaybackTiming,
+} from "@composer/desktop/shared/audio-clip-playback-timing";
+import {
   buildClipEnvelopeAutomation,
   type EnvelopeAutomationPoint,
 } from "./clip-envelope";
@@ -35,7 +39,17 @@ export type BounceAudioEvent = {
   trackId: string;
   startSeconds: number;
   sourceOffsetSeconds: number;
+  /** Timeline output duration in seconds. */
   durationSeconds: number;
+  sourceDurationSeconds: number;
+  /** Timeline-requested output before source/rate caps. */
+  requestedOutputDurationSeconds: number;
+  /** Achievable wall-clock output passed to GrainPlayer.start duration. */
+  outputDurationSeconds: number;
+  playerKind: AudioClipPlaybackTiming["playerKind"];
+  playbackRate: number;
+  pitchPreserving: boolean;
+  playbackRateLimited: boolean;
   initialGain: number;
   points: readonly EnvelopeAutomationPoint[];
 };
@@ -108,8 +122,13 @@ function scheduleAudioClip(
   if (playDurationBeats <= 0) return;
 
   const timelineOffsetBeats = playStartBeat - clip.startBeat;
-  const sourceOffsetSeconds =
-    (clip.sourceOffsetBeats + timelineOffsetBeats) * secondsPerBeat;
+  const timing = computeAudioClipPlaybackTiming({
+    sourceOffsetBeats: clip.sourceOffsetBeats,
+    timelineOffsetBeats,
+    playDurationBeats,
+    projectTempoBpm: 60 / secondsPerBeat,
+    alignment: clip.alignment,
+  });
   const envelope = buildClipEnvelopeAutomation(
     clip,
     timelineOffsetBeats,
@@ -122,8 +141,15 @@ function scheduleAudioClip(
     assetPath: clip.assetPath,
     trackId: track.id,
     startSeconds: playStartBeat * secondsPerBeat,
-    sourceOffsetSeconds,
-    durationSeconds: playDurationBeats * secondsPerBeat,
+    sourceOffsetSeconds: timing.sourceOffsetSeconds,
+    durationSeconds: timing.outputDurationSeconds,
+    sourceDurationSeconds: timing.sourceDurationSeconds,
+    requestedOutputDurationSeconds: timing.requestedOutputDurationSeconds,
+    outputDurationSeconds: timing.outputDurationSeconds,
+    playerKind: timing.playerKind,
+    playbackRate: timing.playbackRate,
+    pitchPreserving: timing.pitchPreserving,
+    playbackRateLimited: timing.playbackRateLimited,
     initialGain: envelope.initialGain,
     points: envelope.points,
   });

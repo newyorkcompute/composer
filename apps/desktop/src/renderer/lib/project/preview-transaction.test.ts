@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { mergeIntoPreview } from "./preview-transaction";
+import { mergeIntoPreview, mergePreviewTransaction } from "./preview-transaction";
 import { createInitialStore } from "./store";
 import type { PreviewTransaction } from "./types";
 
@@ -67,6 +67,34 @@ describe("mergeIntoPreview", () => {
     expect(merged.takes[0].commitOnlyPatches?.[1]).toMatchObject({
       section: { name: "Chorus" },
     });
+  });
+
+  it("matches mergeIntoPreview when given the same active take", () => {
+    const activeTake = {
+      id: "take-1",
+      name: "First",
+      patches: [{ type: "addMidiClip" as const, trackId: "trk-drums", clip: midiClip("clip-1") }],
+    };
+    const transaction: PreviewTransaction = {
+      takes: [
+        {
+          id: "take-2",
+          name: "Second",
+          patches: [{ type: "addMidiClip", trackId: "trk-drums", clip: midiClip("clip-2") }],
+        },
+      ],
+      activeTakeId: "take-2",
+    };
+
+    expect(mergePreviewTransaction(activeTake, transaction)).toEqual(
+      mergeIntoPreview(
+        {
+          ...createInitialStore(),
+          preview: { takes: [activeTake], activeTakeId: activeTake.id },
+        },
+        transaction,
+      ),
+    );
   });
 });
 

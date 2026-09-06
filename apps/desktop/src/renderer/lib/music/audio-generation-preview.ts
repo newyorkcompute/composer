@@ -1,5 +1,13 @@
 import { fitClipWithinProject } from "@/lib/editor/clip-edit";
 import {
+  analyzeGridDurationDrift,
+  buildAudioClipAlignment,
+  resolveClipDurationBeatsForMode,
+  resolveDefaultAlignmentMode,
+  UNAVAILABLE_BEAT_DETECTION_EVIDENCE,
+  type BeatDetectionEvidence,
+} from "@composer/desktop/shared/audio-clip-alignment";
+import {
   createClipId,
   DEFAULT_AUDIO_CLIP_FIELDS,
   type AudioClip,
@@ -84,7 +92,8 @@ export function buildGenerationSuccessMetadata(input: {
 }
 
 /**
- * @internal Exported for unit tests of the direct UI generation clip path.
+ * @deprecated Internal test helper for the direct UI generation clip path.
+ * Production UX uses async preview placement with beat detection; do not call from app flows.
  */
 export function buildAudioGenerationResult(input: {
   project: Project;
@@ -96,6 +105,7 @@ export function buildAudioGenerationResult(input: {
   compositionPlan?: CompositionPlan;
   timing: MusicGenerationTiming;
   generatedAt?: string;
+  beatDetectionEvidence?: BeatDetectionEvidence;
 }): AudioGenerationResult {
   const track = input.project.tracks.find(
     (candidate) => candidate.id === input.target.trackId,
@@ -104,12 +114,29 @@ export function buildAudioGenerationResult(input: {
     throw new Error("The target audio track is no longer available.");
   }
 
-  const targetDurationBeats =
+  const requestedDurationBeats =
     (input.target.barRange.endBar - input.target.barRange.startBar) *
     input.project.timeSignature.beatsPerBar;
+  const beatEvidence =
+    input.beatDetectionEvidence ?? UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
+  const analysis = analyzeGridDurationDrift({
+    sourceDurationBeats: input.durationBeats,
+    requestedDurationBeats,
+    tempoBpm: input.project.tempo,
+  });
+  const mode = resolveDefaultAlignmentMode(
+    analysis,
+    input.project.tempo,
+    beatEvidence,
+  );
+  const targetDurationBeats = resolveClipDurationBeatsForMode(
+    mode,
+    input.durationBeats,
+    requestedDurationBeats,
+  );
   const fitted = fitClipWithinProject(
     input.timing.startBeat,
-    Math.min(input.durationBeats, targetDurationBeats),
+    targetDurationBeats,
     input.project.lengthBars,
     input.project.timeSignature.beatsPerBar,
   );
@@ -131,6 +158,13 @@ export function buildAudioGenerationResult(input: {
     providerPrompt: input.providerPrompt,
     compositionPlan: input.compositionPlan,
   });
+  const alignment = buildAudioClipAlignment(
+    mode,
+    analysis,
+    input.project.tempo,
+    fitted.durationBeats < targetDurationBeats,
+    beatEvidence,
+  );
 
   const clip: AudioClip = {
     id: createClipId("audio-ai"),
@@ -142,6 +176,7 @@ export function buildAudioGenerationResult(input: {
     locked: false,
     ...DEFAULT_AUDIO_CLIP_FIELDS,
     generationMetadata,
+    alignment,
   };
   return {
     clip,

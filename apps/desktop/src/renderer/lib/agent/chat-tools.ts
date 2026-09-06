@@ -80,6 +80,7 @@ import {
   registerPendingPreviewAsset,
 } from "@/lib/music/pending-preview-assets";
 import { placeGeneratedAudioPreview } from "@/lib/music/generated-audio-preview";
+import { isGeneratedAudioPreviewStaleError } from "@/lib/music/generated-audio-preview-stale";
 
 export { resolveClipGroupItems } from "@/lib/agent/chat-tools-clip-edit";
 
@@ -332,7 +333,7 @@ async function runGenerateAudio(
     const targetDurationBeats =
       (barRange.endBar - barRange.startBar) *
       project.timeSignature.beatsPerBar;
-    const { trackName } = await placeGeneratedAudioPreview(
+    const preview = await placeGeneratedAudioPreview(
       {
         imported,
         clipName: clipNameFromPrompt(input.prompt),
@@ -352,11 +353,16 @@ async function runGenerateAudio(
       seconds: Math.round(timing.musicLengthMs / 1000),
       wasClampedTo30s: timing.wasClamped,
       barRange,
-      targetTrack: trackName,
+      targetTrack: preview.trackName,
+      alignment: preview.alignment,
+      takes: preview.takes,
       note: PREVIEW_NOTE,
     };
   } catch (error) {
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    if (isGeneratedAudioPreviewStaleError(error)) {
+      return MUSIC_CANCELLED_RESULT;
+    }
     throw error;
   }
 }
@@ -1054,6 +1060,8 @@ async function runGenerateAudioFromPlan(
     seconds: Math.round(totalMs / 1000),
     barRange: result.barRange,
     targetTrack: result.trackName,
+    alignment: result.alignment,
+    takes: result.takes,
     sectionsAdded: result.sectionsAdded,
     sectionsSkipped: result.sectionsSkipped,
     note: `${PREVIEW_NOTE} Timeline sections will be added on Apply.`,

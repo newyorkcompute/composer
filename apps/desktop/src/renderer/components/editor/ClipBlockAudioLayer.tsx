@@ -1,0 +1,137 @@
+"use client";
+
+import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
+import type { AudioClip } from "@/lib/project";
+import {
+  audioFadeInSliderBounds,
+  audioFadeOutSliderBounds,
+  audioTrimEndSliderBounds,
+  audioTrimStartSliderBounds,
+  type AudioClipTrimOptions,
+} from "@/lib/editor/audio-clip-control-keyboard";
+import {
+  audioFadeInHandleLeftPx,
+  audioFadeOutHandleRightPx,
+} from "@/lib/editor/audio-clip-control-layout";
+import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
+import { AudioClipWaveform } from "./AudioClipWaveform";
+
+export type ClipBlockAudioLayerProps = {
+  clipId: string;
+  audioClip: AudioClip;
+  durationBeats: number;
+  clipWidthPx: number;
+  tempoBpm: number;
+  cacheNamespace?: string;
+  showControls: boolean;
+  audioTrimOptions: AudioClipTrimOptions | null;
+  onClipPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
+  onClipKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
+};
+
+export function ClipBlockAudioLayer({
+  clipId,
+  audioClip,
+  durationBeats,
+  clipWidthPx,
+  tempoBpm,
+  cacheNamespace,
+  showControls,
+  audioTrimOptions,
+  onClipPointerDown,
+  onClipKeyDown,
+}: ClipBlockAudioLayerProps) {
+  const fadeInBeats = audioClip.fadeInBeats ?? 0;
+  const fadeOutBeats = audioClip.fadeOutBeats ?? 0;
+  const fadeInLeftPx = audioFadeInHandleLeftPx(fadeInBeats, durationBeats, clipWidthPx);
+  const fadeOutRightPx = audioFadeOutHandleRightPx(fadeOutBeats, durationBeats, clipWidthPx);
+  const trimStartBounds =
+    audioTrimOptions ? audioTrimStartSliderBounds(audioClip, audioTrimOptions) : null;
+  const trimEndBounds =
+    audioTrimOptions ? audioTrimEndSliderBounds(audioClip, audioTrimOptions) : null;
+  const fadeInBounds = audioFadeInSliderBounds(audioClip);
+  const fadeOutBounds = audioFadeOutSliderBounds(audioClip);
+
+  return (
+    <>
+      <AudioClipWaveform
+        clipId={clipId}
+        assetPath={audioClip.assetPath}
+        cacheNamespace={cacheNamespace}
+        sourceOffsetBeats={audioClip.sourceOffsetBeats ?? 0}
+        durationBeats={durationBeats}
+        tempoBpm={tempoBpm}
+        fadeInBeats={audioClip.fadeInBeats}
+        fadeOutBeats={audioClip.fadeOutBeats}
+        alignment={audioClip.alignment}
+        className="editor-clip-waveform"
+      />
+      {showControls && (
+        <>
+          <span
+            role="slider"
+            tabIndex={0}
+            className="editor-clip-trim-handle trim-start"
+            data-clip-action="trim-start"
+            onPointerDown={onClipPointerDown}
+            onKeyDown={onClipKeyDown}
+            aria-label="Trim start"
+            aria-orientation="horizontal"
+            aria-valuemin={trimStartBounds?.min}
+            aria-valuemax={trimStartBounds?.max}
+            aria-valuenow={trimStartBounds?.now}
+            aria-valuetext={`${trimStartBounds?.now.toFixed(2)} beats`}
+          />
+          <span
+            role="slider"
+            tabIndex={0}
+            className="editor-clip-trim-handle trim-end"
+            data-clip-action="trim-end"
+            onPointerDown={onClipPointerDown}
+            onKeyDown={onClipKeyDown}
+            aria-label="Trim end"
+            aria-orientation="horizontal"
+            aria-valuemin={trimEndBounds?.min}
+            aria-valuemax={trimEndBounds?.max}
+            aria-valuenow={trimEndBounds?.now}
+            aria-valuetext={`${trimEndBounds?.now.toFixed(2)} beats`}
+          />
+          <span
+            role="slider"
+            tabIndex={0}
+            className="editor-clip-fade-handle editor-clip-fade-in"
+            style={{
+              left: `calc(${fadeInLeftPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
+            }}
+            data-clip-action="fade-in"
+            onPointerDown={onClipPointerDown}
+            onKeyDown={onClipKeyDown}
+            aria-label="Fade in"
+            aria-orientation="horizontal"
+            aria-valuemin={fadeInBounds.min}
+            aria-valuemax={fadeInBounds.max}
+            aria-valuenow={fadeInBounds.now}
+            aria-valuetext={`${fadeInBounds.now.toFixed(2)} beats`}
+          />
+          <span
+            role="slider"
+            tabIndex={0}
+            className="editor-clip-fade-handle editor-clip-fade-out"
+            style={{
+              right: `calc(${fadeOutRightPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
+            }}
+            data-clip-action="fade-out"
+            onPointerDown={onClipPointerDown}
+            onKeyDown={onClipKeyDown}
+            aria-label="Fade out"
+            aria-orientation="horizontal"
+            aria-valuemin={fadeOutBounds.min}
+            aria-valuemax={fadeOutBounds.max}
+            aria-valuenow={fadeOutBounds.now}
+            aria-valuetext={`${fadeOutBounds.now.toFixed(2)} beats`}
+          />
+        </>
+      )}
+    </>
+  );
+}

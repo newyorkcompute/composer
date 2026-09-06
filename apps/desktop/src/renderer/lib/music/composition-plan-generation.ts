@@ -4,10 +4,12 @@ import {
 } from "@/lib/agent/plan-section-patches";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { placeGeneratedAudioPreview } from "@/lib/music/generated-audio-preview";
+import { isGeneratedAudioPreviewStaleError } from "@/lib/music/generated-audio-preview-stale";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import {
   preflightCompositionPlanGeneration,
 } from "@/lib/music/composition-plan-preflight";
+import type { CompactAlignmentSummary } from "@composer/desktop/shared/audio-clip-alignment";
 import type { BarRange, TrackId } from "@/lib/project";
 import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import type { ImportedAudioFile } from "../../../shared/ipc";
@@ -29,6 +31,8 @@ export interface CompositionPlanGenerationSuccess {
   status: "preview-created";
   trackName: string;
   barRange: BarRange;
+  alignment: CompactAlignmentSummary;
+  takes: ReadonlyArray<{ name: string; description?: string }>;
   sectionsAdded: string[];
   sectionsSkipped?: Array<{ name: string; reason: string }>;
 }
@@ -170,7 +174,7 @@ export async function generateAudioPreviewFromCompositionPlan(
   const planSummary = planSummaryParts.join(" · ");
 
   try {
-    const { trackName } = await placeGeneratedAudioPreview(
+    const preview = await placeGeneratedAudioPreview(
       {
         imported,
         clipName: clipNameFromPrompt(planSummary || "Composition"),
@@ -187,14 +191,22 @@ export async function generateAudioPreviewFromCompositionPlan(
 
     return {
       status: "preview-created",
-      trackName,
+      trackName: preview.trackName,
       barRange,
+      alignment: preview.alignment,
+      takes: preview.takes,
       sectionsAdded: sectionPlan.accepted,
       sectionsSkipped:
         sectionPlan.skipped.length > 0 ? sectionPlan.skipped : undefined,
     };
   } catch (error) {
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    if (isGeneratedAudioPreviewStaleError(error)) {
+      return {
+        status: "cancelled",
+        reason: "The project changed while generation was in progress.",
+      };
+    }
     throw error;
   }
 }

@@ -16,8 +16,10 @@ vi.mock("@/lib/music/music-ipc", () => ({
   MusicGenerationError: class extends Error {},
 }));
 
+const loadAudioDurationBeats = vi.fn();
+
 vi.mock("@/lib/editor/drop-import-audio", () => ({
-  loadAudioDurationBeats: vi.fn().mockResolvedValue(16),
+  loadAudioDurationBeats: (...args: unknown[]) => loadAudioDurationBeats(...args),
 }));
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
@@ -40,6 +42,8 @@ function planInput() {
 describe("generateAudioFromPlan chat tool", () => {
   beforeEach(() => {
     invokeMusicGenerate.mockReset();
+    loadAudioDurationBeats.mockReset();
+    loadAudioDurationBeats.mockResolvedValue(12);
   });
 
   it("submits the exact plan without forceInstrumental", async () => {
@@ -80,6 +84,16 @@ describe("generateAudioFromPlan chat tool", () => {
     expect(request.compositionPlan).toEqual(plan);
     expect(request).not.toHaveProperty("forceInstrumental");
     expect(result.status).toBe("preview-created");
+    expect(result.alignment).toMatchObject({
+      requestedDurationBeats: 12,
+      defaultMode: "keep",
+      autoSelectedStretch: false,
+      beatDetection: {
+        status: "unavailable",
+        method: "local-transient-bpm",
+      },
+    });
+    expect(result.takes).toBeDefined();
   });
 
   it("returns preflight errors without calling the provider", async () => {

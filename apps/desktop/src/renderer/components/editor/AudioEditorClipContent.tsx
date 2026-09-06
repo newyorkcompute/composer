@@ -8,6 +8,7 @@ import type { AudioClip } from "@/lib/project";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 import { AudioProvenanceSection } from "./AudioProvenanceSection";
+import { AudioAlignmentSection } from "./AudioAlignmentSection";
 import { AudioAnalysisSection } from "./AudioAnalysisSection";
 import { AudioEditorClipActions } from "./AudioEditorClipActions";
 import { AudioEditorClipHints } from "./AudioEditorClipHints";
@@ -70,6 +71,7 @@ export function AudioEditorClipContent({
           tempoBpm={tempoBpm}
           fadeInBeats={fadeIn}
           fadeOutBeats={fadeOut}
+          alignment={clip.alignment}
           fit="stretch"
           className="editor-audio-editor-waveform-canvas"
         />
@@ -120,6 +122,9 @@ export function AudioEditorClipContent({
         />
         {clip.generationMetadata && (
           <AudioProvenanceSection generationMetadata={clip.generationMetadata} />
+        )}
+        {clip.alignment && (
+          <AudioAlignmentSection alignment={clip.alignment} tempoBpm={tempoBpm} />
         )}
       </aside>
     </>

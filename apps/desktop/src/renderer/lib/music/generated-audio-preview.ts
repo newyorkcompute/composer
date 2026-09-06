@@ -1,25 +1,43 @@
-import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import { fitClipWithinProject } from "@/lib/editor/clip-edit";
+import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import {
+  analyzeGridDurationDrift,
+  alignmentModeLabel,
+  buildAlignmentTakeDescription,
+  buildAudioClipAlignment,
+  buildCompactAlignmentSummary,
+  listAlignmentModeChoices,
+  resolveClipDurationBeatsForMode,
+  resolveDefaultAlignmentMode,
+  UNAVAILABLE_BEAT_DETECTION_EVIDENCE,
+  type AudioClipAlignmentMode,
+  type BeatDetectionEvidence,
+  type CompactAlignmentSummary,
+} from "@composer/desktop/shared/audio-clip-alignment";
+import {
+  detectGeneratedAudioBeatEvidence,
+  type DetectGeneratedAudioBeatEvidenceInput,
+} from "@/lib/music/generated-audio-beat-detection";
 import {
   createClipId,
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
   type AudioClip,
+  type AudioTrack,
   type BarRange,
   type PreviewTake,
+  type Project,
   type ProjectPatch,
 } from "@/lib/project";
-import { mergeIntoPreview } from "@/lib/project/preview-transaction";
-import {
-  assembleClipGenerationMetadata,
-} from "@composer/desktop/shared/music-generation-provenance";
+import { assembleClipGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import type { ImportedAudioFile } from "../../../shared/ipc";
-import {
-  buildGenerationSuccessMetadata,
-} from "@/lib/music/audio-generation-preview";
+import { buildGenerationSuccessMetadata } from "@/lib/music/audio-generation-preview";
 import { registerPendingPreviewAsset } from "@/lib/music/pending-preview-assets";
+import {
+  assertGeneratedAudioPreviewGenerationFresh,
+} from "@/lib/music/generated-audio-preview-stale";
 
 export interface PlaceGeneratedAudioPreviewInput {
   imported: ImportedAudioFile;
@@ -35,54 +53,206 @@ export interface PlaceGeneratedAudioPreviewInput {
   commitOnlyPatches?: readonly ProjectPatch[];
 }
 
+export interface PlaceGeneratedAudioPreviewResult {
+  trackName: string;
+  clip: AudioClip;
+  alignment: CompactAlignmentSummary;
+  takes: ReadonlyArray<{ name: string; description?: string }>;
+}
+
+function fitAlignedClip(
+  startBeat: number,
+  mode: AudioClipAlignmentMode,
+  sourceDurationBeats: number,
+  requestedDurationBeats: number,
+  lengthBars: number,
+  beatsPerBar: number,
+): { startBeat: number; durationBeats: number; timelineClamped: boolean } | null {
+  const targetDurationBeats = resolveClipDurationBeatsForMode(
+    mode,
+    sourceDurationBeats,
+    requestedDurationBeats,
+  );
+  const fitted = fitClipWithinProject(
+    startBeat,
+    targetDurationBeats,
+    lengthBars,
+    beatsPerBar,
+  );
+  if (!fitted) {
+    return null;
+  }
+  return {
+    ...fitted,
+    timelineClamped: fitted.durationBeats < targetDurationBeats,
+  };
+}
+
+function buildPreviewTakeId(
+  clipId: string,
+  mode: AudioClipAlignmentMode,
+): string {
+  return `take-audio-align-${mode}-${clipId}`;
+}
+
+function sourceDurationSecondsFromBeats(
+  durationBeats: number,
+  tempoBpm: number,
+): number {
+  return (durationBeats * 60) / tempoBpm;
+}
+
+function sourceDurationBeatsFromSeconds(
+  durationSeconds: number,
+  tempoBpm: number,
+): number {
+  return (durationSeconds * tempoBpm) / 60;
+}
+
+function reconcilePlacementBeatEvidence(
+  evidence: BeatDetectionEvidence,
+  detectionTempoBpm: number,
+  currentTempoBpm: number,
+): BeatDetectionEvidence {
+  if (detectionTempoBpm === currentTempoBpm) {
+    return evidence;
+  }
+  return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
+}
+
+interface ResolvedPlacementTarget {
+  newTrack: ReturnType<typeof createEmptyAudioTrack> | null;
+  trackId: string;
+  trackName: string;
+  needsNewTrack: boolean;
+}
+
+function resolvePlacementTarget(
+  project: Project,
+  input: PlaceGeneratedAudioPreviewInput,
+): ResolvedPlacementTarget {
+  const requestedTrack = input.trackId
+    ? project.tracks.find(
+        (track): track is AudioTrack =>
+          track.id === input.trackId && track.kind === "audio",
+      )
+    : undefined;
+  const selectedAudioTrack = project.selection.trackIds
+    .map((id) => project.tracks.find((track) => track.id === id))
+    .find((track): track is AudioTrack => track?.kind === "audio");
+  const targetTrack = requestedTrack ?? selectedAudioTrack;
+  const newTrack = targetTrack ? null : createEmptyAudioTrack(input.clipName);
+  const trackId = targetTrack?.id ?? newTrack!.id;
+  const trackName = targetTrack
+    ? targetTrack.name
+    : `${newTrack!.name} (new track)`;
+
+  return {
+    newTrack,
+    trackId,
+    trackName,
+    needsNewTrack: newTrack != null,
+  };
+}
+
+export interface PlaceGeneratedAudioPreviewDeps extends ChatToolDeps {
+  detectBeatEvidence?: (
+    input: DetectGeneratedAudioBeatEvidenceInput,
+  ) => Promise<BeatDetectionEvidence>;
+}
+
 /**
- * Places freshly generated audio as a preview clip on an audio track
+ * Places freshly generated audio as preview clip(s) on an audio track
  * (creating one when needed) and registers the staged asset for cleanup
  * if the user rejects the preview.
  */
 export async function placeGeneratedAudioPreview(
   input: PlaceGeneratedAudioPreviewInput,
-  deps: ChatToolDeps,
-): Promise<{ trackName: string; clip: AudioClip }> {
-  const store = deps.getStore();
-  const project = store.committed;
+  deps: PlaceGeneratedAudioPreviewDeps,
+): Promise<PlaceGeneratedAudioPreviewResult> {
+  const generationAtStart = deps.getProjectGeneration();
+  const projectAtStart = deps.getStore().committed;
+  const initialTempo = projectAtStart.tempo;
 
-  const durationBeats = await loadAudioDurationBeats(
+  const sourceDurationBeatsAtInitialTempo = await loadAudioDurationBeats(
     input.imported.url,
-    project.tempo,
+    initialTempo,
+  );
+  const sourceDurationSeconds = sourceDurationSecondsFromBeats(
+    sourceDurationBeatsAtInitialTempo,
+    initialTempo,
   );
 
-  const requestedTrack = input.trackId
-    ? project.tracks.find(
-        (track) => track.id === input.trackId && track.kind === "audio",
-      )
-    : undefined;
-  const selectedAudioTrack = project.selection.trackIds
-    .map((id) => project.tracks.find((track) => track.id === id))
-    .find((track) => track?.kind === "audio");
-  const targetTrack = requestedTrack ?? selectedAudioTrack;
+  assertGeneratedAudioPreviewGenerationFresh(
+    generationAtStart,
+    deps.getProjectGeneration,
+  );
 
+  const projectForBeatDetection = deps.getStore().committed;
+  const tempoForBeatDetection = projectForBeatDetection.tempo;
+  const sourceDurationBeatsForDetection = sourceDurationBeatsFromSeconds(
+    sourceDurationSeconds,
+    tempoForBeatDetection,
+  );
+
+  const clipId = createClipId("audio-ai");
+  const detectBeatEvidence = deps.detectBeatEvidence ?? detectGeneratedAudioBeatEvidence;
+  let beatEvidence: BeatDetectionEvidence = UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
+  try {
+    beatEvidence = await detectBeatEvidence({
+      assetPath: input.imported.assetPath,
+      sourceDurationBeats: sourceDurationBeatsForDetection,
+      tempoBpm: tempoForBeatDetection,
+      beatsPerBar: projectForBeatDetection.timeSignature.beatsPerBar,
+      clipId,
+      generationAtStart,
+      getProjectGeneration: deps.getProjectGeneration,
+    });
+  } catch {
+    beatEvidence = UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
+  }
+
+  assertGeneratedAudioPreviewGenerationFresh(
+    generationAtStart,
+    deps.getProjectGeneration,
+  );
+
+  const projectAfterAwait = deps.getStore().committed;
+  const placementBeatEvidence = reconcilePlacementBeatEvidence(
+    beatEvidence,
+    tempoForBeatDetection,
+    projectAfterAwait.tempo,
+  );
+  const sourceDurationBeats = sourceDurationBeatsFromSeconds(
+    sourceDurationSeconds,
+    projectAfterAwait.tempo,
+  );
+  const { trackId, trackName, needsNewTrack, newTrack } = resolvePlacementTarget(
+    projectAfterAwait,
+    input,
+  );
   const startBeat =
-    input.barRange.startBar * project.timeSignature.beatsPerBar;
-  const fitted = fitClipWithinProject(
-    startBeat,
-    Math.min(durationBeats, input.maxDurationBeats ?? durationBeats),
-    project.lengthBars,
-    project.timeSignature.beatsPerBar,
-  );
-  if (!fitted) {
-    throw new Error("Generated audio does not fit in the project timeline.");
-  }
+    input.barRange.startBar * projectAfterAwait.timeSignature.beatsPerBar;
+  const requestedDurationBeats =
+    input.maxDurationBeats ??
+    (input.barRange.endBar - input.barRange.startBar) *
+      projectAfterAwait.timeSignature.beatsPerBar;
+  const analysis = analyzeGridDurationDrift({
+    sourceDurationBeats,
+    requestedDurationBeats,
+    tempoBpm: projectAfterAwait.tempo,
+  });
 
-  const patches: ProjectPatch[] = [];
-  let trackId = targetTrack?.id;
-  let trackName = targetTrack?.name ?? "";
-  if (!trackId) {
-    const track = createEmptyAudioTrack(input.clipName);
-    trackId = track.id;
-    trackName = `${track.name} (new track)`;
-    patches.push({ type: "addAudioTrack", track });
-  }
+  const modeChoices = listAlignmentModeChoices(
+    analysis,
+    projectAfterAwait.tempo,
+    placementBeatEvidence,
+  );
+  const defaultMode = resolveDefaultAlignmentMode(
+    analysis,
+    projectAfterAwait.tempo,
+    placementBeatEvidence,
+  );
 
   const generationMetadata = assembleClipGenerationMetadata({
     userPrompt: input.userPrompt,
@@ -97,32 +267,103 @@ export async function placeGeneratedAudioPreview(
     compositionPlan: input.compositionPlan,
   });
 
-  const clip: AudioClip = {
-    id: createClipId("audio-ai"),
-    trackId,
-    name: input.clipName,
-    startBeat: fitted.startBeat,
-    durationBeats: fitted.durationBeats,
-    assetPath: input.imported.assetPath,
-    locked: false,
-    ...DEFAULT_AUDIO_CLIP_FIELDS,
-    generationMetadata,
-  };
-  patches.push({ type: "addAudioClip", trackId, clip });
+  const takes: PreviewTake[] = [];
+  let activeClip: AudioClip | null = null;
+  let anyTimelineClamped = false;
 
-  const take: PreviewTake = {
-    id: `take-audio-${clip.id}`,
-    name: clip.name,
-    description: input.description,
-    patches,
-    commitOnlyPatches: input.commitOnlyPatches,
-  };
-  const transaction = mergeIntoPreview(store, {
-    takes: [take],
-    activeTakeId: take.id,
+  for (const mode of modeChoices) {
+    const fitted = fitAlignedClip(
+      startBeat,
+      mode,
+      sourceDurationBeats,
+      requestedDurationBeats,
+      projectAfterAwait.lengthBars,
+      projectAfterAwait.timeSignature.beatsPerBar,
+    );
+    if (!fitted) {
+      throw new Error("Generated audio does not fit in the project timeline.");
+    }
+    anyTimelineClamped = anyTimelineClamped || fitted.timelineClamped;
+
+    const alignment = buildAudioClipAlignment(
+      mode,
+      analysis,
+      projectAfterAwait.tempo,
+      fitted.timelineClamped,
+      placementBeatEvidence,
+    );
+    const clip: AudioClip = {
+      id: clipId,
+      trackId,
+      name: input.clipName,
+      startBeat: fitted.startBeat,
+      durationBeats: fitted.durationBeats,
+      assetPath: input.imported.assetPath,
+      locked: false,
+      ...DEFAULT_AUDIO_CLIP_FIELDS,
+      generationMetadata,
+      alignment,
+    };
+
+    const patches: ProjectPatch[] = [];
+    if (needsNewTrack && newTrack) {
+      patches.push({ type: "addAudioTrack", track: newTrack });
+    }
+    patches.push({ type: "addAudioClip", trackId, clip });
+
+    const isDefault = mode === defaultMode;
+    takes.push({
+      id: buildPreviewTakeId(clipId, mode),
+      name: alignmentModeLabel(mode),
+      description: [
+        input.description,
+        buildAlignmentTakeDescription(
+          mode,
+          analysis,
+          fitted.timelineClamped,
+          isDefault,
+          placementBeatEvidence,
+          projectAfterAwait.tempo,
+          alignment.sourceSecondsPerBeat,
+        ),
+      ].join(" · "),
+      patches,
+      commitOnlyPatches: input.commitOnlyPatches,
+    });
+
+    if (isDefault) {
+      activeClip = clip;
+    }
+  }
+
+  if (!activeClip) {
+    throw new Error("Generated audio alignment preview is missing a default take.");
+  }
+
+  const alignment = buildCompactAlignmentSummary(
+    analysis,
+    modeChoices,
+    projectAfterAwait.tempo,
+    anyTimelineClamped,
+    placementBeatEvidence,
+  );
+
+  deps.dispatch({
+    type: "MERGE_PREVIEW",
+    transaction: {
+      takes,
+      activeTakeId: buildPreviewTakeId(clipId, defaultMode),
+    },
   });
-  deps.dispatch({ type: "START_PREVIEW", transaction });
   registerPendingPreviewAsset(input.imported.assetPath, deps.getProjectGeneration());
 
-  return { trackName, clip };
+  return {
+    trackName,
+    clip: activeClip,
+    alignment,
+    takes: takes.map((take) => ({
+      name: take.name,
+      description: take.description,
+    })),
+  };
 }

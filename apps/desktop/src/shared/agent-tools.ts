@@ -168,7 +168,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudio: {
     description:
-      "Generate an audio layer with ElevenLabs Music and place it on an audio track as a non-destructive preview. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. Best for single layers up to 30 seconds. Takes roughly 15-60 seconds.",
+      "Generate an audio layer with ElevenLabs Music and place it on an audio track as a non-destructive preview. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. Best for single layers up to 30 seconds. Takes roughly 15-60 seconds. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default preview take—report autoSelectedStretch accurately and never claim the user chose stretch unless they switched preview takes. Preview takes let them choose trim, pad, stretch, or keep.",
     inputSchema: z.object({
       prompt: z
         .string()
@@ -205,7 +205,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudioFromPlan: {
     description:
-      "Generate audio from an ElevenLabs composition plan (from draftCompositionPlan, optionally edited) and place it on an audio track as a non-destructive preview. Vocals vs instrumental is controlled by section text and styles in the plan—not a separate flag. When syncSections is enabled (default), matching timeline sections are added on Apply. Supports up to 10 minutes.",
+      "Generate audio from an ElevenLabs composition plan (from draftCompositionPlan, optionally edited) and place it on an audio track as a non-destructive preview. Vocals vs instrumental is controlled by section text and styles in the plan—not a separate flag. When syncSections is enabled (default), matching timeline sections are added on Apply. Supports up to 10 minutes. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default preview take—report autoSelectedStretch accurately and never claim the user chose stretch unless they switched preview takes.",
     inputSchema: z.object({
       compositionPlan: z.object({
         chunks: z

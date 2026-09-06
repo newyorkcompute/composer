@@ -6,6 +6,8 @@ import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { createInitialStore } from "@/lib/project/store";
 import { generateAudioPreviewFromCompositionPlan } from "./composition-plan-generation";
+import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE } from "@composer/desktop/shared/audio-clip-alignment";
+import { detectGeneratedAudioBeatEvidence } from "./generated-audio-beat-detection";
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 const invokeMusicGenerate = vi.fn();
@@ -19,6 +21,14 @@ vi.mock("@/lib/music/music-ipc", () => ({
 vi.mock("@/lib/editor/drop-import-audio", () => ({
   loadAudioDurationBeats: vi.fn().mockResolvedValue(16),
 }));
+
+vi.mock("@/lib/music/generated-audio-beat-detection", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./generated-audio-beat-detection")>();
+  return {
+    ...actual,
+    detectGeneratedAudioBeatEvidence: vi.fn(actual.detectGeneratedAudioBeatEvidence),
+  };
+});
 
 function installComposerMock(): void {
   Object.assign(globalThis.window, {
@@ -34,6 +44,9 @@ describe("generateAudioPreviewFromCompositionPlan", () => {
   beforeEach(() => {
     installComposerMock();
     invokeMusicGenerate.mockReset();
+    vi.mocked(detectGeneratedAudioBeatEvidence).mockResolvedValue(
+      UNAVAILABLE_BEAT_DETECTION_EVIDENCE,
+    );
   });
 
   it("generates from the exact plan without forceInstrumental", async () => {
@@ -80,7 +93,7 @@ describe("generateAudioPreviewFromCompositionPlan", () => {
     );
     expect(result.status).toBe("preview-created");
     expect(dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "START_PREVIEW" }),
+      expect.objectContaining({ type: "MERGE_PREVIEW" }),
     );
   });
 
@@ -145,5 +158,55 @@ describe("generateAudioPreviewFromCompositionPlan", () => {
       "assets/generated.mp3",
       { projectGeneration: 0 },
     );
+  });
+
+  it("cleans staged audio and returns cancelled when generation goes stale during beat detection", async () => {
+    const plan = createGenerationCompositionPlan([
+      {
+        text: "[Intro]",
+        durationMs: 5000,
+        positiveStyles: ["ambient"],
+        negativeStyles: [],
+      },
+    ]);
+    invokeMusicGenerate.mockResolvedValue({
+      assetPath: "assets/generated.mp3",
+      url: "composer-asset://generated.mp3",
+      generationSuccess: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "compositionPlan",
+        submittedCompositionPlan: plan,
+        providerRequestId: "req-123",
+      },
+    });
+
+    let projectGeneration = 0;
+    vi.mocked(detectGeneratedAudioBeatEvidence).mockImplementation(async () => {
+      projectGeneration = 1;
+      return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
+    });
+
+    const dispatch = vi.fn();
+    const deps = {
+      getStore: () => createInitialStore(DEMO_PROJECT),
+      dispatch,
+      getProjectGeneration: () => projectGeneration,
+    };
+
+    const result = await generateAudioPreviewFromCompositionPlan(
+      { compositionPlan: plan, startBar: 0 },
+      deps,
+    );
+
+    expect(result).toMatchObject({
+      status: "cancelled",
+      reason: "The project changed while generation was in progress.",
+    });
+    expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledOnce();
+    expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledWith(
+      "assets/generated.mp3",
+      { projectGeneration: 0 },
+    );
+    expect(dispatch).not.toHaveBeenCalled();
   });
 });

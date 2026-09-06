@@ -9,10 +9,7 @@ import { findAudioClipById } from "@/lib/music/inpaint-source-stale";
 import {
   audioAnalysisCache,
   createAudioAnalysisRequestKey,
-  requestKeysMatch,
   type AudioAnalysisCache,
-  type AudioAnalysisCacheStatus,
-  type AudioAnalysisRequestKey,
 } from "@/lib/audio/audio-analysis-cache";
 import type { AudioAnalysisClipContext } from "@/lib/audio/audio-analysis-range";
 import {
@@ -20,13 +17,18 @@ import {
   captureAudioAnalysisSourceSnapshot,
 } from "@/lib/audio/audio-analysis-source-stale";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import {
+  AGENT_ANALYSIS_TIMEOUT_MS,
+  waitForAnalysisWithRequest,
+  type AudioAnalysisWaitCache,
+} from "@/lib/audio/audio-analysis-await";
 
 export type AnalyzeAudioToolInput = {
   clipId?: string;
   barRange?: BarRange;
 };
 
-const AGENT_ANALYSIS_TIMEOUT_MS = 120_000;
+export { AGENT_ANALYSIS_TIMEOUT_MS, waitForAnalysisWithRequest, type AudioAnalysisWaitCache };
 
 function resolveAudioClipId(project: Project, explicitClipId?: string): string | null {
   if (explicitClipId) return explicitClipId;
@@ -119,72 +121,6 @@ export function compactAnalysisForAgent(
     throw new Error("Analysis summary contains forbidden fields.");
   }
   return payload;
-}
-
-export type AudioAnalysisWaitCache = Pick<
-  AudioAnalysisCache,
-  "subscribe" | "getStatus" | "cancel" | "retry" | "request"
->;
-
-/** Waits for cache status for an exact request key; used by agent tool and tests. */
-export async function waitForAnalysisWithRequest(
-  cache: AudioAnalysisWaitCache,
-  requestKey: AudioAnalysisRequestKey,
-  startRequest: () => void,
-  generationAtStart: number,
-  getGeneration: () => number,
-  timeoutMs = AGENT_ANALYSIS_TIMEOUT_MS,
-): Promise<AudioAnalysisCacheStatus> {
-  return new Promise((resolve) => {
-    let settled = false;
-
-    function finish(status: AudioAnalysisCacheStatus) {
-      if (settled) return;
-      settled = true;
-      unsubscribe();
-      clearTimeout(timeoutHandle);
-      clearInterval(pollHandle);
-      resolve(status);
-    }
-
-    const timeoutHandle = setTimeout(() => {
-      cache.cancel(requestKey);
-      finish({ state: "error", error: "Analysis timed out.", canRetry: true });
-    }, timeoutMs);
-
-    const pollHandle = setInterval(() => {
-      if (getGeneration() !== generationAtStart) {
-        cache.cancel(requestKey);
-        finish({ state: "error", error: "Analysis cancelled.", canRetry: true });
-        return;
-      }
-      const polled = cache.getStatus(requestKey);
-      if (polled.state === "ready" || polled.state === "error") {
-        finish(polled);
-      }
-    }, 100);
-
-    const unsubscribe = cache.subscribe((eventKey, status) => {
-      if (!requestKeysMatch(eventKey, requestKey)) return;
-      if (status.state === "ready" || status.state === "error") {
-        finish(status);
-      }
-    });
-
-    const beforeRequest = cache.getStatus(requestKey);
-    if (beforeRequest.state === "ready") {
-      finish(beforeRequest);
-      return;
-    }
-
-    startRequest();
-
-    const afterRequest = cache.getStatus(requestKey);
-    if (afterRequest.state === "ready") {
-      finish(afterRequest);
-      return;
-    }
-  });
 }
 
 export async function runAnalyzeAudioTool(
