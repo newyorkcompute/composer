@@ -1040,6 +1040,13 @@ export async function draftCompositionPlan(
           prompt: parsed.prompt,
           music_length_ms: parsed.musicLengthMs,
           model_id: MUSIC_MODEL_ID,
+          ...(parsed.sourceCompositionPlan
+            ? {
+                source_composition_plan: toElevenLabsCompositionPlan(
+                  parsed.sourceCompositionPlan,
+                ),
+              }
+            : {}),
         }),
       },
       {

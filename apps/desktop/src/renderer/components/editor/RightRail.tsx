@@ -24,6 +24,8 @@ export interface RightRailProps {
   audioInpaintTarget?: AudioInpaintTarget | null;
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
   audioStemSeparationTarget?: AudioStemSeparationTarget | null;
+  planOpenRequest?: import("@/hooks/useCompositionPlanEditorState").ExternalPlanOpenRequest | null;
+  onPlanOpenRequestHandled?: () => void;
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
   onAudioReferenceConditioningTargetClear: () => void;
@@ -48,6 +50,8 @@ export function RightRail({
   audioInpaintTarget,
   audioReferenceConditioningTarget,
   audioStemSeparationTarget,
+  planOpenRequest,
+  onPlanOpenRequestHandled,
   onAudioTargetClear,
   onAudioInpaintTargetClear,
   onAudioReferenceConditioningTargetClear,
@@ -189,6 +193,8 @@ export function RightRail({
           audioInpaintTarget={audioInpaintTarget}
           audioReferenceConditioningTarget={audioReferenceConditioningTarget}
           audioStemSeparationTarget={audioStemSeparationTarget}
+          planOpenRequest={planOpenRequest}
+          onPlanOpenRequestHandled={onPlanOpenRequestHandled}
           onAudioTargetClear={onAudioTargetClear}
           onAudioInpaintTargetClear={onAudioInpaintTargetClear}
           onAudioReferenceConditioningTargetClear={onAudioReferenceConditioningTargetClear}

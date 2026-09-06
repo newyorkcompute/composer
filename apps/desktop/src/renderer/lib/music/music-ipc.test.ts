@@ -65,6 +65,41 @@ describe("music-ipc", () => {
     expect(getTrackedMusicRequestIdsForTest()).toEqual([]);
   });
 
+  it("uses a caller-provided request id when supplied", async () => {
+    const requestId = "00000000-0000-4000-8000-000000000099";
+    vi.mocked(window.composer.music.generate).mockResolvedValue({
+      name: "clip.mp3",
+      assetPath: "assets/clip.mp3",
+      url: "composer-asset://clip.mp3",
+    });
+
+    await invokeMusicGenerate(
+      {
+        prompt: "Warm pads",
+        musicLengthMs: 5000,
+        projectGeneration: 0,
+      },
+      { requestId },
+    );
+
+    expect(window.composer.music.generate).toHaveBeenCalledWith(
+      expect.objectContaining({ requestId }),
+    );
+  });
+
+  it("rejects invalid caller-provided request ids", async () => {
+    await expect(
+      invokeMusicGenerate(
+        {
+          prompt: "Warm pads",
+          musicLengthMs: 5000,
+          projectGeneration: 0,
+        },
+        { requestId: "not-a-uuid" },
+      ),
+    ).rejects.toThrow();
+  });
+
   it("registers progress ownership only for music.generate", async () => {
     vi.mocked(window.composer.music.generate).mockResolvedValue({
       name: "clip.mp3",

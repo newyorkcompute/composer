@@ -3136,6 +3136,122 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   margin-bottom: 0.5rem;
 }
 
+.editor-plan-editor {
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border-subtle);
+  background: color-mix(in srgb, var(--surface-chrome-elevated) 72%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  flex-shrink: 0;
+  max-height: min(48vh, 28rem);
+  overflow: auto;
+}
+
+.editor-plan-editor-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  flex-shrink: 0;
+}
+
+.editor-plan-draft-card {
+  padding: 0.75rem 1rem;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+  flex-shrink: 0;
+}
+
+.editor-plan-editor-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.editor-plan-editor-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.editor-plan-editor-summary,
+.editor-plan-field-hint {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
+
+.editor-plan-warning,
+.editor-plan-unsupported {
+  font-size: 0.75rem;
+  color: var(--warning, #b45309);
+}
+
+.editor-plan-chunks {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.editor-plan-chunk {
+  border: 1px solid var(--border-subtle);
+  border-radius: 0.5rem;
+  padding: 0.625rem;
+  background: var(--surface-chrome);
+}
+
+.editor-plan-chunk-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.editor-plan-chunk-title {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.editor-plan-chunk-actions {
+  display: flex;
+  gap: 0.125rem;
+}
+
+.editor-plan-chunk-fields,
+.editor-plan-revise {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.editor-plan-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+}
+
+.editor-plan-field-error {
+  font-size: 0.75rem;
+  color: var(--destructive);
+}
+
+.editor-plan-provider-failure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+}
+
+.editor-plan-editor-footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .editor-composer-form {
   padding: 0.75rem 1rem;
   border-top: 1px solid var(--border);

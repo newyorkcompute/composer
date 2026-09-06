@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  cancelTrackedMusicRequest,
   cancelTrackedMusicRequests,
   getTrackedMusicRequestIdsForTest,
   trackMusicRequest,
@@ -38,6 +39,22 @@ describe("music-request-tracker", () => {
     ]);
 
     untrackMusicRequest("00000000-0000-4000-8000-000000000001");
+    expect(getTrackedMusicRequestIdsForTest()).toEqual([
+      "00000000-0000-4000-8000-000000000002",
+    ]);
+  });
+
+  it("cancels only one tracked request id and leaves others active", () => {
+    trackMusicRequest("00000000-0000-4000-8000-000000000001");
+    trackMusicRequest("00000000-0000-4000-8000-000000000002");
+    vi.mocked(window.composer.music.cancel).mockClear();
+
+    cancelTrackedMusicRequest("00000000-0000-4000-8000-000000000001");
+
+    expect(window.composer.music.cancel).toHaveBeenCalledOnce();
+    expect(window.composer.music.cancel).toHaveBeenCalledWith(
+      "00000000-0000-4000-8000-000000000001",
+    );
     expect(getTrackedMusicRequestIdsForTest()).toEqual([
       "00000000-0000-4000-8000-000000000002",
     ]);

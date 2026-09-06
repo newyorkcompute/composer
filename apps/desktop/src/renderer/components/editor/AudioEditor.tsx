@@ -10,6 +10,7 @@ import { useAudioEditorSelection } from "./useAudioEditorSelection";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
+import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import {
   isGeneratedInpaintEligibleClip,
   resolveInpaintTargetForClip,
@@ -33,6 +34,7 @@ interface AudioEditorProps {
   onOpenInpaintSelection?: (target: AudioInpaintTarget) => void;
   onOpenReferenceConditioning?: (target: AudioReferenceConditioningTarget) => void;
   onOpenStemSeparation?: (target: AudioStemSeparationTarget) => void;
+  onOpenCompositionPlan?: (clipId: string, plan: CompositionPlan) => void;
 }
 
 export function AudioEditor({
@@ -45,6 +47,7 @@ export function AudioEditor({
   onOpenInpaintSelection,
   onOpenReferenceConditioning,
   onOpenStemSeparation,
+  onOpenCompositionPlan,
 }: AudioEditorProps) {
   const {
     project,
@@ -166,6 +169,18 @@ export function AudioEditor({
     });
   }, [onOpenStemSeparation, selectedClip, selectedClipContext]);
 
+  const submittedPlan =
+    selectedClip?.generationMetadata?.submittedCompositionPlan ?? null;
+  const canEditPlan =
+    submittedPlan != null && onOpenCompositionPlan != null && !isPreviewClip;
+
+  const handleEditPlan = useCallback(() => {
+    if (!selectedClip || !submittedPlan || !onOpenCompositionPlan) {
+      return;
+    }
+    onOpenCompositionPlan(selectedClip.id, submittedPlan);
+  }, [onOpenCompositionPlan, selectedClip, submittedPlan]);
+
   return (
     <div
       className={cn(
@@ -217,6 +232,8 @@ export function AudioEditor({
             onUseAsReference={handleUseAsReference}
             canSeparateStems={canSeparateStems}
             onSeparateStems={handleSeparateStems}
+            canEditPlan={canEditPlan}
+            onEditPlan={handleEditPlan}
           />
         ) : (
           <div className="editor-audio-editor-empty">
