@@ -16,6 +16,7 @@ import {
   barRangeToBeatRange,
   findMidiClipById,
   isPreviewOnlyClip,
+  midiClipOverlapsBarRange,
   resolveProject,
   sourceNoteIdsOverlappingRange,
   type BarRange,
@@ -31,6 +32,190 @@ import {
 } from "@/lib/project";
 
 export type { EditNotesOp };
+
+const MAX_CLIP_CANDIDATES = 3;
+
+type MidiClipCandidate = { clipId: ClipId; trackId: TrackId; name: string };
+
+function formatClipCandidates(candidates: readonly MidiClipCandidate[]): string {
+  const bounded = candidates.slice(0, MAX_CLIP_CANDIDATES);
+  const list = bounded
+    .map(
+      (candidate) =>
+        `{clipId: "${candidate.clipId}", trackId: "${candidate.trackId}", name: "${candidate.name}"}`,
+    )
+    .join(", ");
+  const suffix =
+    candidates.length > MAX_CLIP_CANDIDATES
+      ? ` (+${candidates.length - MAX_CLIP_CANDIDATES} more)`
+      : "";
+  return `${list}${suffix}`;
+}
+
+function validateEditableMidiClip(
+  store: ProjectStore,
+  trackId: TrackId,
+  clip: MidiClip,
+): ResolveTargetMidiClipResult {
+  if (clip.locked) {
+    return { ok: false, error: `Clip "${clip.name}" is locked.` };
+  }
+  if (isPreviewOnlyClip(store, trackId, clip.id)) {
+    return {
+      ok: false,
+      error:
+        "Cannot edit notes on a preview-only clip. Apply or reject the preview first.",
+    };
+  }
+  return { ok: true, trackId, clip };
+}
+
+function listCommittedMidiClips(
+  project: Project,
+  store: ProjectStore,
+  trackId?: string,
+): MidiClipCandidate[] {
+  const candidates: MidiClipCandidate[] = [];
+  for (const track of project.tracks) {
+    if (track.kind !== "midi") continue;
+    if (trackId && track.id !== trackId) continue;
+    for (const clip of track.clips) {
+      if (clip.locked) continue;
+      if (isPreviewOnlyClip(store, track.id, clip.id)) continue;
+      candidates.push({ clipId: clip.id, trackId: track.id, name: clip.name });
+    }
+  }
+  return candidates;
+}
+
+export function resolveTargetMidiClip(
+  project: Project,
+  store: ProjectStore,
+  clipId?: string,
+  trackId?: string,
+  barRange?: BarRange | null,
+): ResolveTargetMidiClipResult {
+  if (clipId) {
+    const found = findMidiClipById(project, clipId as ClipId);
+    if (!found) {
+      return { ok: false, error: `MIDI clip not found: ${clipId}` };
+    }
+    if (trackId && found.trackId !== trackId) {
+      return {
+        ok: false,
+        error: `Clip "${clipId}" is not on track "${trackId}".`,
+      };
+    }
+    return validateEditableMidiClip(store, found.trackId, found.clip);
+  }
+
+  const validFromSelection: MidiClipCandidate[] = [];
+  const lockedFromSelection: MidiClipCandidate[] = [];
+  let previewOnlySelected = false;
+
+  for (const selectedId of project.selection.clipIds) {
+    const found = findMidiClipById(project, selectedId);
+    if (!found) continue;
+    if (trackId && found.trackId !== trackId) continue;
+    const clip = found.clip;
+    if (clip.locked) {
+      lockedFromSelection.push({
+        clipId: clip.id,
+        trackId: found.trackId,
+        name: clip.name,
+      });
+      continue;
+    }
+    if (isPreviewOnlyClip(store, found.trackId, clip.id)) {
+      previewOnlySelected = true;
+      continue;
+    }
+    validFromSelection.push({
+      clipId: clip.id,
+      trackId: found.trackId,
+      name: clip.name,
+    });
+  }
+
+  if (validFromSelection.length === 1) {
+    const found = findMidiClipById(project, validFromSelection[0].clipId)!;
+    return { ok: true, trackId: found.trackId, clip: found.clip };
+  }
+
+  if (validFromSelection.length > 1) {
+    return {
+      ok: false,
+      error: `Multiple MIDI clips selected. Pass clipId (and optional trackId): ${formatClipCandidates(validFromSelection)}`,
+    };
+  }
+
+  if (previewOnlySelected) {
+    return {
+      ok: false,
+      error:
+        "Cannot edit notes on a preview-only clip. Apply or reject the preview first.",
+    };
+  }
+
+  if (lockedFromSelection.length === 1) {
+    return {
+      ok: false,
+      error: `Clip "${lockedFromSelection[0].name}" is locked.`,
+    };
+  }
+
+  if (lockedFromSelection.length > 1) {
+    return {
+      ok: false,
+      error: `Selected MIDI clips are locked. Pass clipId for an unlocked clip: ${formatClipCandidates(lockedFromSelection)}`,
+    };
+  }
+
+  const hasSelectedClipIds = project.selection.clipIds.length > 0;
+  if (hasSelectedClipIds && !trackId) {
+    return {
+      ok: false,
+      error:
+        "Selected clip is not a committed MIDI clip. Pass clipId for a MIDI clip, or trackId with barRange to target by scope.",
+    };
+  }
+
+  const effectiveBarRange = barRange ?? project.selection.barRange;
+  if (!effectiveBarRange) {
+    return {
+      ok: false,
+      error:
+        "No MIDI clip selected. Pass clipId or select a single MIDI clip, or provide barRange.",
+    };
+  }
+
+  const overlapping = listCommittedMidiClips(project, store, trackId).filter(
+    (candidate) => {
+      const found = findMidiClipById(project, candidate.clipId);
+      return (
+        found != null &&
+        midiClipOverlapsBarRange(found.clip, effectiveBarRange, project.timeSignature)
+      );
+    },
+  );
+
+  if (overlapping.length === 1) {
+    const found = findMidiClipById(project, overlapping[0].clipId)!;
+    return { ok: true, trackId: found.trackId, clip: found.clip };
+  }
+
+  if (overlapping.length === 0) {
+    return {
+      ok: false,
+      error: `No committed MIDI clip overlaps bars ${effectiveBarRange.startBar + 1}–${effectiveBarRange.endBar}. Pass clipId or trackId.`,
+    };
+  }
+
+  return {
+    ok: false,
+    error: `Multiple MIDI clips overlap the bar range. Pass clipId (and optional trackId): ${formatClipCandidates(overlapping)}`,
+  };
+}
 
 export type ResolveTargetMidiClipResult =
   | { ok: true; trackId: TrackId; clip: MidiClip }
@@ -49,54 +234,6 @@ export type BuildEditNotesResult =
   | { ok: false; error: string };
 
 type BeatRange = { startBeat: Beat; endBeat: Beat };
-
-export function resolveTargetMidiClip(
-  project: Project,
-  store: ProjectStore,
-  clipId?: string,
-): ResolveTargetMidiClipResult {
-  let resolvedId = clipId;
-  if (!resolvedId) {
-    const selected = project.selection.clipIds;
-    if (selected.length === 0) {
-      return {
-        ok: false,
-        error: "No MIDI clip selected. Pass clipId or select a single MIDI clip.",
-      };
-    }
-    if (selected.length > 1) {
-      return {
-        ok: false,
-        error: "Multiple clips selected. Pass clipId for the MIDI clip to edit.",
-      };
-    }
-    resolvedId = selected[0];
-  }
-
-  const found = findMidiClipById(project, resolvedId as ClipId);
-  if (!found) {
-    return {
-      ok: false,
-      error: clipId
-        ? `MIDI clip not found: ${clipId}`
-        : "Selected clip is not a MIDI clip. Pass a MIDI clipId.",
-    };
-  }
-
-  const { trackId, clip } = found;
-  if (clip.locked) {
-    return { ok: false, error: `Clip "${clip.name}" is locked.` };
-  }
-  if (isPreviewOnlyClip(store, trackId, clip.id)) {
-    return {
-      ok: false,
-      error:
-        "Cannot edit notes on a preview-only clip. Apply or reject the preview first.",
-    };
-  }
-
-  return { ok: true, trackId, clip };
-}
 
 /**
  * Resolve which persisted source notes to edit.
@@ -274,6 +411,7 @@ function toBeatRange(
 export function buildEditNotesResult(input: {
   store: ProjectStore;
   clipId?: string;
+  trackId?: string;
   barRange?: BarRange | null;
   noteIds?: readonly string[];
   pitchMin?: number;
@@ -285,7 +423,13 @@ export function buildEditNotesResult(input: {
   }
 
   const project = resolveProject(input.store);
-  const resolved = resolveTargetMidiClip(project, input.store, input.clipId);
+  const resolved = resolveTargetMidiClip(
+    project,
+    input.store,
+    input.clipId,
+    input.trackId,
+    input.barRange,
+  );
   if (!resolved.ok) return resolved;
 
   const { trackId, clip } = resolved;

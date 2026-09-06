@@ -23,6 +23,7 @@ Run this checklist against both `npm run dev` and the packaged macOS application
 - [ ] Native Edit menu Undo/Redo enablement tracks history availability (and stays available while typing in text fields).
 - [ ] MIDI and audio tracks can be added, renamed, muted, soloed, and removed.
 - [ ] Composer previews can be generated, switched, applied, rejected, and regenerated.
+- [ ] After applying MIDI generation, the generated clip and bar range stay selected for follow-up `editNotes` refinements (e.g. quieter hats).
 
 ## Native files and recovery
 

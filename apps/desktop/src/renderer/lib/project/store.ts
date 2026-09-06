@@ -5,6 +5,7 @@ import {
   normalizeTrackName,
   selectionAfterTrackRemoval,
 } from "./helpers";
+import { derivePostApplyMidiSelection } from "./apply-midi-selection";
 import { preflightCommitOnlySectionPatches } from "./preview-apply";
 import { mergePreviewTransaction } from "./preview-transaction";
 import {
@@ -167,7 +168,14 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       if (!preflightCommitOnlySectionPatches(state.committed, take.commitOnlyPatches)) {
         return state;
       }
-      const next = applyPatches(state.committed, patchesForPreviewApply(take));
+      const appliedPatches = patchesForPreviewApply(take);
+      const nextProject = applyPatches(state.committed, appliedPatches);
+      const selection = derivePostApplyMidiSelection(
+        state.committed.selection,
+        take.patches,
+        nextProject,
+      );
+      const next = { ...nextProject, selection };
       return {
         committed: next,
         contentRevision: state.contentRevision + 1,
