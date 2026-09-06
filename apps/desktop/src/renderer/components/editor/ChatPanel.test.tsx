@@ -25,11 +25,20 @@ vi.mock("@/hooks/useProjectStore", () => ({
 vi.mock("./CompositionPlanEditorSessionHost", () => ({
   CompositionPlanEditorSessionHost: ({
     onClose,
+    onUseLatestChatDraft,
+    canUseLatestChatDraft,
   }: {
     onClose: () => void;
+    onUseLatestChatDraft?: () => void;
+    canUseLatestChatDraft?: boolean;
   }) => (
     <div>
       <div>Plan editor mounted</div>
+      {canUseLatestChatDraft && onUseLatestChatDraft ? (
+        <button type="button" onClick={onUseLatestChatDraft}>
+          Use latest chat draft
+        </button>
+      ) : null}
       <button type="button" onClick={onClose}>
         Close plan editor
       </button>
@@ -48,6 +57,22 @@ function validPlan() {
       negativeStyles: [],
     },
   ]);
+}
+
+function validDraftMessage(toolCallId: string): UIMessage {
+  return {
+    id: "m-valid",
+    role: "assistant",
+    parts: [
+      {
+        type: "tool-draftCompositionPlan",
+        toolCallId,
+        state: "output-available",
+        input: {},
+        output: { plan: validPlan() },
+      },
+    ],
+  } as unknown as UIMessage;
 }
 
 function unsupportedDraftMessage(toolCallId: string): UIMessage {
@@ -185,7 +210,7 @@ describe("ChatPanel plan editor lifecycle", () => {
     expect(handled).toHaveBeenCalledOnce();
   });
 
-  it("surfaces unsupported chat drafts instead of silently no-oping", async () => {
+  it("surfaces unsupported chat drafts with a dismiss action", async () => {
     const user = userEvent.setup();
     mockUseComposerChat.mockReturnValue({
       messages: [unsupportedDraftMessage("call-1")],
@@ -206,5 +231,124 @@ describe("ChatPanel plan editor lifecycle", () => {
 
     expect(screen.queryByText("Plan editor mounted")).not.toBeInTheDocument();
     expect(screen.getByText(/audio-reference section/i)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Dismiss" }),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    expect(screen.queryByText(/audio-reference section/i)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Open composition plan" }),
+    ).toBeInTheDocument();
+  });
+
+  it("preserves a clip session when Use latest hits an unsupported draft", async () => {
+    const user = userEvent.setup();
+    const handled = vi.fn();
+    const clipPlan = validPlan();
+
+    mockUseComposerChat.mockReturnValue({
+      messages: [unsupportedDraftMessage("call-2")],
+      error: undefined,
+      isBusy: false,
+      sendChatMessage: vi.fn(),
+      stop: vi.fn(),
+      clearError: vi.fn(),
+      applyPreview: vi.fn(),
+      rejectPreview: vi.fn(),
+    });
+
+    renderChatPanel({
+      planOpenRequest: { clipId: "clip-1", plan: clipPlan },
+      onPlanOpenRequestHandled: handled,
+    });
+
+    await user.click(
+      screen.getByRole("button", { name: "Use latest chat draft" }),
+    );
+
+    expect(screen.getByText("Plan editor mounted")).toBeInTheDocument();
+    expect(screen.getByText(/audio-reference section/i)).toBeInTheDocument();
+    expect(handled).toHaveBeenCalledOnce();
+  });
+
+  it("opens a newer valid draft after an unsupported attempt", async () => {
+    const user = userEvent.setup();
+    mockUseComposerChat.mockReturnValue({
+      messages: [unsupportedDraftMessage("call-1")],
+      error: undefined,
+      isBusy: false,
+      sendChatMessage: vi.fn(),
+      stop: vi.fn(),
+      clearError: vi.fn(),
+      applyPreview: vi.fn(),
+      rejectPreview: vi.fn(),
+    });
+
+    const { rerender } = renderChatPanel();
+
+    await user.click(
+      screen.getByRole("button", { name: "Open composition plan" }),
+    );
+    expect(screen.getByText(/audio-reference section/i)).toBeInTheDocument();
+
+    mockUseComposerChat.mockReturnValue({
+      messages: [
+        unsupportedDraftMessage("call-1"),
+        validDraftMessage("call-2"),
+      ],
+      error: undefined,
+      isBusy: false,
+      sendChatMessage: vi.fn(),
+      stop: vi.fn(),
+      clearError: vi.fn(),
+      applyPreview: vi.fn(),
+      rejectPreview: vi.fn(),
+    });
+
+    rerender(
+      <ChatPanel
+        audioTarget={null}
+        onAudioTargetClear={vi.fn()}
+        onAudioInpaintTargetClear={vi.fn()}
+        onAudioReferenceConditioningTargetClear={vi.fn()}
+        onAudioStemSeparationTargetClear={vi.fn()}
+      />,
+    );
+
+    await user.click(
+      screen.getByRole("button", { name: "Open composition plan" }),
+    );
+
+    expect(screen.getByText("Plan editor mounted")).toBeInTheDocument();
+    expect(screen.queryByText(/audio-reference section/i)).not.toBeInTheDocument();
+  });
+
+  it("consumes unsupported clip requests immediately and allows dismissal", async () => {
+    const user = userEvent.setup();
+    const handled = vi.fn();
+    const unsupportedClipPlan = compositionPlanSchema.parse({
+      chunks: [
+        {
+          kind: "audioReference",
+          songId: "song-clip",
+          rangeMs: { startMs: 0, endMs: 5000 },
+        },
+      ],
+    });
+
+    renderChatPanel({
+      planOpenRequest: { clipId: "clip-1", plan: unsupportedClipPlan },
+      onPlanOpenRequestHandled: handled,
+    });
+
+    expect(handled).toHaveBeenCalledOnce();
+    expect(screen.queryByText("Plan editor mounted")).not.toBeInTheDocument();
+    expect(screen.getByText(/audio-reference section/i)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+
+    expect(screen.queryByText(/audio-reference section/i)).not.toBeInTheDocument();
   });
 });

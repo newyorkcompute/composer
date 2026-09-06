@@ -228,11 +228,12 @@ export function ChatPanel({
     dismissContextRef,
     mountedPlanSource,
     planUnsupportedMessage,
-    hasUnopenedChatDraft,
     canUseLatestChatDraft,
     handleClosePlanEditor,
+    handleDismissUnsupportedMessage,
     handleOpenAvailableChatDraft,
     handleUseLatestChatDraft,
+    canOpenAvailableChatDraft,
   } = useChatPanelViewModel({
     audioTarget,
     audioInpaintTarget,
@@ -300,7 +301,7 @@ export function ChatPanel({
         />
       )}
 
-      {hasUnopenedChatDraft && !mountedPlanSource && !planUnsupportedMessage && (
+      {canOpenAvailableChatDraft && (
         <section className="editor-plan-draft-card" aria-label="Available composition plan">
           <p>A composition plan draft is available from chat.</p>
           <Button type="button" size="sm" variant="secondary" onClick={handleOpenAvailableChatDraft}>
@@ -310,13 +311,41 @@ export function ChatPanel({
       )}
 
       {planUnsupportedMessage && !mountedPlanSource && (
-        <section className="editor-plan-editor" aria-label="Composition plan editor">
+        <section
+          className="editor-plan-editor"
+          aria-label="Composition plan unsupported"
+        >
           <p className="editor-plan-unsupported">{planUnsupportedMessage}</p>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            onClick={handleDismissUnsupportedMessage}
+          >
+            Dismiss
+          </Button>
         </section>
       )}
 
       {mountedPlanSource && (
-        <CompositionPlanEditorSessionHost
+        <>
+          {planUnsupportedMessage && (
+            <section
+              className="editor-plan-unsupported-banner"
+              aria-label="Composition plan unsupported"
+            >
+              <p className="editor-plan-unsupported">{planUnsupportedMessage}</p>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={handleDismissUnsupportedMessage}
+              >
+                Dismiss
+              </Button>
+            </section>
+          )}
+          <CompositionPlanEditorSessionHost
           key={`${persistenceKey}:${mountedPlanSource.sourceKey}:${mountedPlanSource.sourceKind}`}
           source={mountedPlanSource}
           project={store.committed}
@@ -329,6 +358,7 @@ export function ChatPanel({
           composerBusy={isBusy}
           previewActive={preview != null}
         />
+        </>
       )}
 
       <form
