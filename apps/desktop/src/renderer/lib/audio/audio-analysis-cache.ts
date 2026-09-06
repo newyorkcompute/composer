@@ -634,7 +634,7 @@ export class AudioAnalysisCache {
       });
       this.freshFetchInFlight.set(id, pending);
     }
-    return pending;
+    return pending.then((buffer) => buffer.slice(0));
   }
 
   private async loadFreshAssetBytes(assetPath: string): Promise<ArrayBuffer> {

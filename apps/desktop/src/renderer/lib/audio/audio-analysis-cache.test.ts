@@ -429,6 +429,148 @@ describe("AudioAnalysisCache", () => {
     expect(analysisFetch).toHaveBeenCalledTimes(2);
   });
 
+  it("gives each concurrent range an owned fresh-bytes copy when decode detaches buffers", async () => {
+    const mono = new Float32Array(SAMPLE_RATE).fill(0.5);
+    const wav = encodeWavMono(mono);
+    let networkFetchCount = 0;
+    const countingFetch = vi.fn(async () => {
+      networkFetchCount += 1;
+      return new Response(wav.slice(0), { status: 200 });
+    }) as typeof fetch;
+
+    const decodeBuffers: ArrayBuffer[] = [];
+    const detachingDecode = vi.fn(async (arrayBuffer: ArrayBuffer) => {
+      expect(arrayBuffer.byteLength).toBeGreaterThan(0);
+      decodeBuffers.push(arrayBuffer);
+      const decoded = await makeDecode()(arrayBuffer);
+      const { port1, port2 } = new MessageChannel();
+      port2.onmessage = () => undefined;
+      port1.postMessage(arrayBuffer, [arrayBuffer]);
+      expect(arrayBuffer.byteLength).toBe(0);
+      return decoded;
+    });
+
+    const concurrentCache = new AudioAnalysisCache({
+      fetchImpl: countingFetch,
+      decodeAudioData: detachingDecode,
+      scheduleIdle: (cb) => cb(),
+    });
+    concurrentCache.setNamespace("concurrent", { clear: true });
+
+    const fullClip = { ...clip, durationBeats: 8 };
+    const partialTimeline = { ...timeline, barRange: { startBar: 0, endBar: 1 } };
+    const fullCreated = createAudioAnalysisRequestKey({
+      namespace: "concurrent",
+      assetPath: "assets/a.wav",
+      clip: fullClip,
+      timeline,
+    });
+    const partialCreated = createAudioAnalysisRequestKey({
+      namespace: "concurrent",
+      assetPath: "assets/a.wav",
+      clip: fullClip,
+      timeline: partialTimeline,
+    });
+    expect(fullCreated.ok && partialCreated.ok).toBe(true);
+    if (!fullCreated.ok || !partialCreated.ok) return;
+
+    concurrentCache.request({
+      assetPath: "assets/a.wav",
+      clip: fullClip,
+      timeline,
+      namespace: "concurrent",
+    });
+    concurrentCache.request({
+      assetPath: "assets/a.wav",
+      clip: fullClip,
+      timeline: partialTimeline,
+      namespace: "concurrent",
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    expect(networkFetchCount).toBe(1);
+    expect(detachingDecode).toHaveBeenCalledTimes(2);
+    expect(decodeBuffers).toHaveLength(2);
+    expect(decodeBuffers[0]).not.toBe(decodeBuffers[1]);
+    expect(concurrentCache.getStatus(fullCreated.requestKey).state).toBe("ready");
+    expect(concurrentCache.getStatus(partialCreated.requestKey).state).toBe("ready");
+  });
+
+  it("does not corrupt a concurrent fresh fetch waiter when one range is cancelled", async () => {
+    const mono = new Float32Array(SAMPLE_RATE).fill(0.5);
+    const wav = encodeWavMono(mono);
+    let networkFetchCount = 0;
+    let resolveFetch: ((response: Response) => void) | undefined;
+    const fetchGate = new Promise<Response>((resolve) => {
+      resolveFetch = resolve;
+    });
+    const gatedFetch = vi.fn(async () => {
+      networkFetchCount += 1;
+      return fetchGate;
+    }) as typeof fetch;
+
+    const decodeBuffers: ArrayBuffer[] = [];
+    const detachingDecode = vi.fn(async (arrayBuffer: ArrayBuffer) => {
+      expect(arrayBuffer.byteLength).toBeGreaterThan(0);
+      decodeBuffers.push(arrayBuffer);
+      const decoded = await makeDecode()(arrayBuffer);
+      const { port1, port2 } = new MessageChannel();
+      port2.onmessage = () => undefined;
+      port1.postMessage(arrayBuffer, [arrayBuffer]);
+      return decoded;
+    });
+
+    const gatedCache = new AudioAnalysisCache({
+      fetchImpl: gatedFetch,
+      decodeAudioData: detachingDecode,
+      scheduleIdle: (cb) => cb(),
+    });
+    gatedCache.setNamespace("cancel-concurrent", { clear: true });
+
+    const fullClip = { ...clip, durationBeats: 8 };
+    const partialTimeline = { ...timeline, barRange: { startBar: 0, endBar: 1 } };
+    const fullCreated = createAudioAnalysisRequestKey({
+      namespace: "cancel-concurrent",
+      assetPath: "assets/a.wav",
+      clip: fullClip,
+      timeline,
+    });
+    const partialCreated = createAudioAnalysisRequestKey({
+      namespace: "cancel-concurrent",
+      assetPath: "assets/a.wav",
+      clip: fullClip,
+      timeline: partialTimeline,
+    });
+    expect(fullCreated.ok && partialCreated.ok).toBe(true);
+    if (!fullCreated.ok || !partialCreated.ok) return;
+
+    gatedCache.request({
+      assetPath: "assets/a.wav",
+      clip: fullClip,
+      timeline,
+      namespace: "cancel-concurrent",
+    });
+    gatedCache.request({
+      assetPath: "assets/a.wav",
+      clip: fullClip,
+      timeline: partialTimeline,
+      namespace: "cancel-concurrent",
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    gatedCache.cancel(partialCreated.requestKey);
+    resolveFetch?.(new Response(wav.slice(0), { status: 200 }));
+    await new Promise((resolve) => setTimeout(resolve, 80));
+
+    expect(networkFetchCount).toBe(1);
+    expect(detachingDecode).toHaveBeenCalledTimes(1);
+    expect(decodeBuffers).toHaveLength(1);
+    expect(decodeBuffers[0]!.byteLength).toBe(0);
+    expect(gatedCache.getStatus(fullCreated.requestKey).state).toBe("ready");
+    expect(gatedCache.getStatus(partialCreated.requestKey).state).toBe("idle");
+  });
+
   it("uses distinct cache ids for different mapped ranges", () => {
     const full = createAudioAnalysisRequestKey({
       namespace: "ns-1",
