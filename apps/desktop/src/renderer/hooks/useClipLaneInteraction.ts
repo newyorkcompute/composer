@@ -384,6 +384,7 @@ export function useClipLaneInteraction({
         sourceDurationBeats = audioSourceDurationBeats(
           cacheStatus.entry.durationSeconds,
           currentProject.tempo,
+          clip.alignment,
         );
       }
 

@@ -1,4 +1,10 @@
 import * as Tone from "tone";
+import {
+  STRETCH_GRAIN_DETUNE_CENTS,
+  STRETCH_GRAIN_OVERLAP_SECONDS,
+  STRETCH_GRAIN_SIZE_SECONDS,
+  startPlaybackSource,
+} from "@composer/desktop/shared/audio-clip-playback-timing";
 import { assetByteCache } from "./asset-byte-cache";
 import { encodeAudioBufferToWav } from "./encode-wav";
 import {
@@ -270,7 +276,7 @@ function scheduleMidiEvents(
   }
 }
 
-function scheduleAudioEvents(
+export function scheduleAudioEvents(
   events: readonly BounceAudioEvent[],
   channels: Map<string, Tone.Panner>,
   buffers: Map<string, AudioBuffer>,
@@ -281,9 +287,17 @@ function scheduleAudioEvents(
     const audioBuffer = buffers.get(event.assetPath);
     if (!channel || !audioBuffer) continue;
 
-    const player = new Tone.Player(audioBuffer);
+    const source =
+      event.playerKind === "grainPlayer"
+        ? new Tone.GrainPlayer({
+            url: audioBuffer,
+            grainSize: STRETCH_GRAIN_SIZE_SECONDS,
+            overlap: STRETCH_GRAIN_OVERLAP_SECONDS,
+            detune: STRETCH_GRAIN_DETUNE_CENTS,
+          })
+        : new Tone.Player(audioBuffer);
     const clipGain = new Tone.Gain(1);
-    player.connect(clipGain);
+    source.connect(clipGain);
     clipGain.connect(channel);
 
     transport.schedule((time) => {
@@ -293,7 +307,7 @@ function scheduleAudioEvents(
         if (point.timeSeconds <= 0) continue;
         clipGain.gain.linearRampToValueAtTime(point.gain, time + point.timeSeconds);
       }
-      player.start(time, event.sourceOffsetSeconds, event.durationSeconds);
+      startPlaybackSource(source, event, time);
     }, event.startSeconds);
   }
 }

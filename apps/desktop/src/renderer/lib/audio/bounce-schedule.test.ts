@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project";
 import type { AudioClip, Project } from "@/lib/project";
+import {
+  computeAudioClipPlaybackTiming,
+  timingWithinLiveBounceParity,
+} from "@composer/desktop/shared/audio-clip-playback-timing";
 import { buildBounceSchedule } from "./bounce-schedule";
+import { audioLookaheadScheduleEvent } from "./playback-schedule";
 
 const silentAudioClip = (overrides: Partial<AudioClip> = {}): AudioClip => ({
   id: "clip-audio",
@@ -20,6 +25,47 @@ const silentAudioClip = (overrides: Partial<AudioClip> = {}): AudioClip => ({
   locked: false,
   ...overrides,
 });
+
+const stretchAlignment = {
+  requestedDurationSeconds: 4,
+  sourceDurationSeconds: 4.5,
+  requestedDurationBeats: 8,
+  driftMs: 500,
+  driftBeats: 0.5,
+  tempoBpm: 128,
+  mode: "stretch" as const,
+  sourceSecondsPerBeat: 4.5 / 8,
+};
+
+function stretchAudioClip(overrides: Partial<AudioClip> = {}): AudioClip {
+  return silentAudioClip({
+    durationBeats: 8,
+    sourceOffsetBeats: 2,
+    alignment: stretchAlignment,
+    ...overrides,
+  });
+}
+
+function projectWithStretchAudio(overrides?: Partial<Project>): Project {
+  return projectWithAudio({
+    tempo: 128,
+    lengthBars: 4,
+    tracks: [
+      {
+        id: "trk-audio",
+        name: "Vocals",
+        kind: "audio",
+        mute: false,
+        solo: false,
+        volume: 1,
+        pan: 0,
+        locked: false,
+        clips: [stretchAudioClip({ startBeat: 4, durationBeats: 16 })],
+      },
+    ],
+    ...overrides,
+  });
+}
 
 function projectWithAudio(overrides?: Partial<Project>): Project {
   return {
@@ -313,6 +359,105 @@ describe("buildBounceSchedule", () => {
 
     expect(schedule.masterVolume).toBe(1);
     expect(schedule.channels).toEqual([{ trackId: "trk-midi", volume: 1, pan: 0.25 }]);
+  });
+
+  it("schedules stretch clips with grain player timing and live parity", () => {
+    const project = projectWithStretchAudio();
+    const clip = stretchAudioClip({ startBeat: 4, durationBeats: 16, sourceOffsetBeats: 2 });
+    const schedule = buildBounceSchedule(project);
+    const event = schedule.audioEvents[0]!;
+
+    expect(event.playerKind).toBe("grainPlayer");
+    expect(event.pitchPreserving).toBe(true);
+    expect(event.playbackRate).toBeGreaterThan(1);
+    expect(event.outputDurationSeconds).toBeLessThanOrEqual(event.requestedOutputDurationSeconds);
+
+    const projectEndBeat = project.lengthBars * project.timeSignature.beatsPerBar;
+    const liveEvent = audioLookaheadScheduleEvent(
+      clip.startBeat,
+      clip.durationBeats,
+      0,
+      0,
+      projectEndBeat,
+      projectEndBeat,
+      false,
+      null,
+    );
+    expect(liveEvent).not.toBeNull();
+    const expected = computeAudioClipPlaybackTiming({
+      sourceOffsetBeats: clip.sourceOffsetBeats,
+      timelineOffsetBeats: liveEvent!.timelineOffsetBeats,
+      playDurationBeats: liveEvent!.playDurationBeats,
+      projectTempoBpm: project.tempo,
+      alignment: clip.alignment,
+    });
+
+    expect(event.sourceOffsetSeconds).toBeCloseTo(expected.sourceOffsetSeconds, 6);
+    expect(event.outputDurationSeconds).toBeCloseTo(expected.outputDurationSeconds, 6);
+    expect(event.requestedOutputDurationSeconds).toBeCloseTo(
+      expected.requestedOutputDurationSeconds,
+      6,
+    );
+    expect(event.playbackRate).toBeCloseTo(expected.playbackRate, 8);
+    expect(timingWithinLiveBounceParity(expected, {
+      playerKind: event.playerKind,
+      sourceOffsetSeconds: event.sourceOffsetSeconds,
+      sourceDurationSeconds: event.sourceDurationSeconds,
+      requestedOutputDurationSeconds: event.requestedOutputDurationSeconds,
+      outputDurationSeconds: event.outputDurationSeconds,
+      playbackRate: event.playbackRate,
+      pitchPreserving: event.pitchPreserving,
+      playbackRateLimited: event.playbackRateLimited,
+    })).toBe(true);
+  });
+
+  it("caps bounce stretch output when source tail is shorter than requested timeline", () => {
+    const tailAlignment = {
+      requestedDurationSeconds: 8,
+      sourceDurationSeconds: 9,
+      requestedDurationBeats: 16,
+      driftMs: 1000,
+      driftBeats: 1,
+      tempoBpm: 128,
+      mode: "stretch" as const,
+      sourceSecondsPerBeat: 9 / 16,
+    };
+    const project = projectWithStretchAudio();
+    const clip = stretchAudioClip({
+      startBeat: 0,
+      durationBeats: 4,
+      sourceOffsetBeats: 14,
+      alignment: tailAlignment,
+    });
+    const schedule = buildBounceSchedule({
+      ...project,
+      tempo: 128,
+      tracks: [
+        {
+          id: "trk-audio",
+          name: "Vocals",
+          kind: "audio",
+          mute: false,
+          solo: false,
+          volume: 1,
+          pan: 0,
+          locked: false,
+          clips: [clip],
+        },
+      ],
+    });
+    const event = schedule.audioEvents[0]!;
+    const playbackRate = (9 / 16) / (60 / 128);
+    const remainingSourceSeconds = 9 - 14 * (9 / 16);
+    const requestedOutputSeconds = 4 * (60 / 128);
+
+    expect(event.requestedOutputDurationSeconds).toBeCloseTo(requestedOutputSeconds, 5);
+    expect(event.outputDurationSeconds).toBeCloseTo(
+      remainingSourceSeconds / playbackRate,
+      5,
+    );
+    expect(event.outputDurationSeconds).toBeLessThan(event.requestedOutputDurationSeconds);
+    expect(event.sourceDurationSeconds).toBeCloseTo(remainingSourceSeconds, 5);
   });
 
   it("schedules muted tracks when ignoreMixAudibility is true", () => {

@@ -30,7 +30,6 @@ import {
 import {
   audioClipsForPlaybackSegment,
   audioLookaheadScheduleEvent,
-  audioSourceOffsetBeats,
   midiLookaheadScheduleEvent,
   midiNotesForPlayback,
   midiPlaybackDurationSeconds,
@@ -38,11 +37,13 @@ import {
   resolveActivePlaybackStartBeat,
   SCHEDULE_BOUNDARY_EPSILON,
 } from "./playback-schedule";
-import { buildClipEnvelopeAutomation } from "./clip-envelope";
 import {
-  activeAudioClipPaths,
+  activeAudioClipResources,
   PlaybackResourceCache,
+  type PlaybackAudioSource,
 } from "./playback-resources";
+import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
+import { startPlaybackSource } from "@composer/desktop/shared/audio-clip-playback-timing";
 
 export type { TrackMeterDisplay } from "./meter-levels";
 export { isTrackAudible } from "./track-audible";
@@ -54,7 +55,6 @@ export type {
 export {
   audioClipsForPlaybackSegment,
   audioLookaheadScheduleEvent,
-  audioSourceOffsetBeats,
   midiLookaheadScheduleEvent,
   midiNotesForPlayback,
   midiPlaybackDurationSeconds,
@@ -339,7 +339,7 @@ class PlaybackEngine {
     const audibilityChanged = trackAudibilityChanged(previousAudibility, nextAudibility);
 
     this.resources.beginSession();
-    this.resources.pruneToActiveClips(activeAudioClipPaths(project.tracks));
+    this.resources.pruneToActiveClips(activeAudioClipResources(project.tracks));
 
     const activeTrackIds = new Set(project.tracks.map((track) => track.id));
     for (const trackId of [...this.trackChannels.keys()]) {
@@ -474,8 +474,8 @@ class PlaybackEngine {
   ): void {
     if (!audible || track.kind !== "audio") return;
     const channel = this.getChannel(track);
-    const player = this.resources.getLoadedPlayer(clip.id);
-    if (!player) return;
+    const source = this.resources.getLoadedSource(clip.id);
+    if (!source) return;
 
     const event = audioLookaheadScheduleEvent(
       clip.startBeat,
@@ -490,18 +490,10 @@ class PlaybackEngine {
     if (!event) return;
 
     const time = event.transportDelayBeats * secondsPerBeat;
-    const sourceOffsetSeconds =
-      audioSourceOffsetBeats(clip.sourceOffsetBeats, event.timelineOffsetBeats) *
-      secondsPerBeat;
-    const durationSeconds = event.playDurationBeats * secondsPerBeat;
+    const schedule = buildLiveAudioClipSchedule(clip, event, secondsPerBeat);
+    const { timing, envelope } = schedule;
 
     const clipGain = this.getClipGain(clip.id);
-    const envelope = buildClipEnvelopeAutomation(
-      clip,
-      event.timelineOffsetBeats,
-      event.playDurationBeats,
-      secondsPerBeat,
-    );
 
     this.resources.ensureClipWired(clip.id, track.id, channel.panner);
 
@@ -519,7 +511,11 @@ class PlaybackEngine {
         if (point.timeSeconds <= 0) continue;
         clipGain.gain.linearRampToValueAtTime(point.gain, t + point.timeSeconds);
       }
-      player.start(t, sourceOffsetSeconds, durationSeconds);
+      startPlaybackSource(
+        source,
+        timing,
+        t,
+      );
     }, time);
     this.scheduledIds.push(id);
   }
@@ -717,7 +713,7 @@ class PlaybackEngine {
       this.cycleEnabled,
       this.cycleRange,
     );
-    await Promise.all(clips.map((clip) => this.loadPlayer(clip)));
+    await Promise.all(clips.map((clip) => this.loadSource(clip)));
   }
 
   private async preloadInitialSegmentAudio(
@@ -792,8 +788,8 @@ class PlaybackEngine {
     await this.restartActiveTransportSegment(this.cycleRange.startBeat, playGeneration);
   }
 
-  private async loadPlayer(clip: AudioClip): Promise<Tone.Player | null> {
-    return this.resources.loadPlayer(clip, this.resources.getSessionGeneration());
+  private async loadSource(clip: AudioClip): Promise<PlaybackAudioSource | null> {
+    return this.resources.loadSource(clip, this.resources.getSessionGeneration());
   }
 
   async play(project: Project, fromBeat?: number): Promise<void> {

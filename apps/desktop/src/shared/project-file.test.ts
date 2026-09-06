@@ -625,6 +625,166 @@ describe("project file document schema", () => {
     }
   });
 
+  it("migrates v8 project documents unchanged to v9", () => {
+    const v8Project = demoWithElevenLabsAudioClip();
+    const parsed = safeParseProjectFile({
+      formatVersion: 8,
+      project: v8Project,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      expect(parsed.data.project).toEqual(v8Project);
+      const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
+      expect(audioTrack?.kind).toBe("audio");
+      if (audioTrack?.kind === "audio") {
+        expect(audioTrack.clips[0].alignment).toBeUndefined();
+      }
+    }
+  });
+
+  it("round-trips v9 alignment metadata through save and load", () => {
+    const project = demoWithElevenLabsAudioClip();
+    const audioTrack = project.tracks.find((track) => track.kind === "audio");
+    if (!audioTrack || audioTrack.kind !== "audio") {
+      throw new Error("expected demo audio track");
+    }
+    const [clip] = audioTrack.clips;
+    const alignment = {
+      requestedDurationSeconds: 8,
+      sourceDurationSeconds: 8.5,
+      requestedDurationBeats: 16,
+      driftMs: 500,
+      driftBeats: 1,
+      tempoBpm: 120,
+      mode: "stretch" as const,
+      sourceSecondsPerBeat: 0.53125,
+      timelineClamped: true,
+      beatDetectionStatus: "high" as const,
+      beatDetectionConfidence: 0.85,
+      beatDetectionEstimatedBpm: 120,
+      beatDetectionTransientCount: 8,
+      beatDetectionMatchesProjectTempo: true,
+      beatDetectionMethod: "local-transient-bpm" as const,
+    };
+    const projectWithAlignment: Project = {
+      ...project,
+      tracks: [
+        {
+          ...audioTrack,
+          clips: [
+            {
+              ...clip,
+              alignment,
+            },
+          ],
+        },
+      ],
+    };
+
+    const document = createProjectFileDocument(projectWithAlignment);
+    const parsed = safeParseProjectFile(document);
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      const parsedAudioTrack = parsed.data.project.tracks.find(
+        (track) => track.kind === "audio",
+      );
+      expect(parsedAudioTrack?.kind).toBe("audio");
+      if (parsedAudioTrack?.kind === "audio") {
+        expect(parsedAudioTrack.clips[0].alignment).toEqual(alignment);
+      }
+    }
+  });
+
+  it("rejects malformed v9 alignment metadata at project parse time", () => {
+    const project = demoWithElevenLabsAudioClip();
+    const audioTrack = project.tracks.find((track) => track.kind === "audio");
+    if (!audioTrack || audioTrack.kind !== "audio") {
+      throw new Error("expected demo audio track");
+    }
+    const [clip] = audioTrack.clips;
+    const validAlignment = {
+      requestedDurationSeconds: 8,
+      sourceDurationSeconds: 8.5,
+      requestedDurationBeats: 16,
+      driftMs: 500,
+      driftBeats: 1,
+      tempoBpm: 120,
+      mode: "keep" as const,
+      sourceSecondsPerBeat: 0.53125,
+    };
+    const validDocument = createProjectFileDocument({
+      ...project,
+      tracks: [
+        {
+          ...audioTrack,
+          clips: [{ ...clip, alignment: validAlignment }],
+        },
+      ],
+    });
+
+    function withMutatedAlignment(
+      mutate: (alignment: typeof validAlignment) => Record<string, unknown>,
+    ) {
+      const document = structuredClone(validDocument) as {
+        project: {
+          tracks: Array<{
+            kind: string;
+            clips: Array<Record<string, unknown>>;
+          }>;
+        };
+      };
+      const track = document.project.tracks.find((entry) => entry.kind === "audio");
+      if (!track) {
+        throw new Error("expected audio track");
+      }
+      const [existingClip] = track.clips;
+      if (!existingClip) {
+        throw new Error("expected audio clip");
+      }
+      track.clips[0] = {
+        ...existingClip,
+        alignment: mutate(validAlignment),
+      };
+      return document;
+    }
+
+    expect(
+      safeParseProjectFile(
+        withMutatedAlignment((alignment) => ({
+          ...alignment,
+          sourceSecondsPerBeat: 0.6,
+        })),
+      ).success,
+    ).toBe(false);
+    expect(
+      safeParseProjectFile(
+        withMutatedAlignment((alignment) => ({
+          ...alignment,
+          driftMs: 999,
+        })),
+      ).success,
+    ).toBe(false);
+    expect(
+      safeParseProjectFile(
+        withMutatedAlignment((alignment) => ({
+          ...alignment,
+          beatDetectionConfidence: 0.8,
+        })),
+      ).success,
+    ).toBe(false);
+    expect(
+      safeParseProjectFile(
+        withMutatedAlignment((alignment) => ({
+          ...alignment,
+          requestedDurationSeconds: 700,
+        })),
+      ).success,
+    ).toBe(false);
+  });
+
   it("round-trips v8 prompt and plan provenance through save and load", () => {
     const planMetadata = {
       ...VALID_ELEVENLABS_GENERATION_METADATA,

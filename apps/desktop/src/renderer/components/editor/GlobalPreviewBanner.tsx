@@ -3,7 +3,10 @@
 import { Check, PanelRightOpen, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { summarizePreview } from "@/lib/project/preview-summary";
+import {
+  formatPreviewAlignmentTimingLine,
+  summarizePreview,
+} from "@/lib/project/preview-summary";
 import type { PreviewTransaction, Project } from "@/lib/project";
 import type { PreviewActionError } from "@/lib/preview/preview-actions";
 
@@ -14,6 +17,7 @@ interface GlobalPreviewBannerProps {
   isRejecting: boolean;
   applyError: PreviewActionError | null;
   rejectError: PreviewActionError | null;
+  onSelectTake: (takeId: string) => void;
   onApply: () => void;
   onReject: () => void;
   onRevealComposer: () => void;
@@ -48,6 +52,7 @@ export function GlobalPreviewBanner({
   isRejecting,
   applyError,
   rejectError,
+  onSelectTake,
   onApply,
   onReject,
   onRevealComposer,
@@ -55,6 +60,7 @@ export function GlobalPreviewBanner({
   const summary = summarizePreview(project, preview);
   const actionError = applyError ?? rejectError;
   const controlsDisabled = isBusy || isRejecting;
+  const showTakeSwitcher = preview.takes.length > 1;
 
   return (
     <section
@@ -66,6 +72,14 @@ export function GlobalPreviewBanner({
           <span className="editor-global-preview-banner-label">Unapplied preview</span>
           <strong>{summary.takeName}</strong>
         </p>
+        {summary.alignmentTiming ? (
+          <p
+            className="editor-global-preview-banner-timing"
+            aria-label="Alignment timing"
+          >
+            {formatPreviewAlignmentTimingLine(summary.alignmentTiming)}
+          </p>
+        ) : null}
         {summary.description ? (
           <p className="editor-global-preview-banner-description">
             {summary.description}
@@ -87,6 +101,28 @@ export function GlobalPreviewBanner({
         ) : null}
       </div>
       <div className="editor-global-preview-banner-actions">
+        {showTakeSwitcher ? (
+          <div
+            className="editor-global-preview-banner-takes"
+            role="group"
+            aria-label="Preview takes"
+          >
+            {preview.takes.map((take) => (
+              <Button
+                key={take.id}
+                type="button"
+                variant={take.id === preview.activeTakeId ? "default" : "outline"}
+                size="sm"
+                onClick={() => onSelectTake(take.id)}
+                aria-pressed={take.id === preview.activeTakeId}
+                aria-label={`Select ${take.name} take`}
+                disabled={controlsDisabled}
+              >
+                {take.name}
+              </Button>
+            ))}
+          </div>
+        ) : null}
         <Button
           type="button"
           size="sm"

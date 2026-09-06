@@ -528,10 +528,11 @@ export function useClipDrag({
       if (isAudioEditMode(mode) && track.kind === "audio") {
         const cacheStatus = waveformCache.getStatus((clip as AudioClip).assetPath);
         if (cacheStatus.state === "ready") {
-          sourceDurationBeats = audioSourceDurationBeats(
-            cacheStatus.entry.durationSeconds,
-            currentProject.tempo,
-          );
+        sourceDurationBeats = audioSourceDurationBeats(
+          cacheStatus.entry.durationSeconds,
+          currentProject.tempo,
+          (clip as AudioClip).alignment,
+        );
         }
       }
 

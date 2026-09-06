@@ -12,6 +12,8 @@ import {
   mapVisibleRegionToSource,
 } from "@/lib/audio/waveform-viewport";
 import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
+import { mapClipBeatsToSourceSeconds } from "@composer/desktop/shared/audio-clip-playback-timing";
+import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
 
 const WAVEFORM_CANVAS_LEFT_VAR = "--editor-waveform-canvas-left";
 
@@ -26,6 +28,7 @@ type AudioClipWaveformProps = {
   tempoBpm: number;
   fadeInBeats?: number;
   fadeOutBeats?: number;
+  alignment?: AudioClipAlignment;
   /**
    * `stretch` fills the full width with the audible source window (drawer).
    * `source` maps time proportionally so clip regions past the file stay empty.
@@ -34,9 +37,12 @@ type AudioClipWaveformProps = {
   className?: string;
 };
 
-function beatsToSeconds(beats: number, tempoBpm: number): number {
-  if (tempoBpm <= 0) return 0;
-  return (beats * 60) / tempoBpm;
+function beatsToSeconds(
+  beats: number,
+  tempoBpm: number,
+  alignment?: AudioClipAlignment,
+): number {
+  return mapClipBeatsToSourceSeconds(beats, tempoBpm, alignment);
 }
 
 export const AudioClipWaveform = memo(function AudioClipWaveform({
@@ -48,6 +54,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
   tempoBpm,
   fadeInBeats = 0,
   fadeOutBeats = 0,
+  alignment,
   fit = "source",
   className,
 }: AudioClipWaveformProps) {
@@ -175,8 +182,12 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       return;
     }
 
-    const startSec = beatsToSeconds(drawSourceOffsetBeats, tempoBpm);
-    const endSec = beatsToSeconds(drawSourceOffsetBeats + drawDurationBeats, tempoBpm);
+    const startSec = beatsToSeconds(drawSourceOffsetBeats, tempoBpm, alignment);
+    const endSec = beatsToSeconds(
+      drawSourceOffsetBeats + drawDurationBeats,
+      tempoBpm,
+      alignment,
+    );
     const windowSeconds = Math.max(0, endSec - startSec);
     const sourceEndSec = Math.min(endSec, status.entry.durationSeconds);
     const audibleSeconds = Math.max(0, sourceEndSec - startSec);
@@ -255,6 +266,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     sourceOffsetBeats,
     status,
     tempoBpm,
+    alignment,
   ]);
 
   useEffect(() => {

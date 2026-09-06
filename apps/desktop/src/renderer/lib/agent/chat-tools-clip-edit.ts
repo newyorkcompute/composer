@@ -15,6 +15,7 @@ import {
   trimAudioClipEnd,
   trimAudioClipStart,
 } from "@/lib/editor/audio-clip-edit";
+import { alignmentMaxSourceBeatExtent } from "@composer/desktop/shared/audio-clip-playback-timing";
 import {
   isPreviewOnlyClip,
   type AudioClip,
@@ -289,7 +290,10 @@ export function buildTrimClipPatches(
   const trimOptions = {
     maxBeat,
     snap: null as Beat | null,
-    sourceDurationBeats: null as Beat | null,
+    sourceDurationBeats:
+      clip.alignment?.mode === "stretch"
+        ? alignmentMaxSourceBeatExtent(clip.alignment)
+        : (null as Beat | null),
   };
   let working = clip;
   if (newStartBeat > clip.startBeat + EPSILON) {

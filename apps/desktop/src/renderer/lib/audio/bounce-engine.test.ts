@@ -1,12 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project";
 import type { Project } from "@/lib/project";
-import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, getStemBounceConcurrency, sanitizeStemFilePart } from "./bounce-engine";
+import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, getStemBounceConcurrency, sanitizeStemFilePart, scheduleAudioEvents } from "./bounce-engine";
+import { buildBounceSchedule } from "./bounce-schedule";
+import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
+import { audioLookaheadScheduleEvent } from "./playback-schedule";
+import { timingWithinLiveBounceParity } from "@composer/desktop/shared/audio-clip-playback-timing";
 
-const { Offline, pannerPans, volumeDbs } = vi.hoisted(() => ({
+const { Offline, pannerPans, volumeDbs, grainStarts, playerStarts } = vi.hoisted(() => ({
   Offline: vi.fn(),
   pannerPans: [] as number[],
   volumeDbs: [] as number[],
+  grainStarts: [] as Array<{ rate: number; args: unknown[] }>,
+  playerStarts: [] as unknown[][],
 }));
 
 vi.mock("tone", () => {
@@ -48,11 +54,24 @@ vi.mock("tone", () => {
       }
     },
     Player: class FakePlayer {
+      playbackRate = 1;
       constructor(_buffer?: AudioBuffer) {}
       connect() {
         return this;
       }
-      start() {}
+      start(...args: unknown[]) {
+        playerStarts.push(args);
+      }
+    },
+    GrainPlayer: class FakeGrainPlayer {
+      playbackRate = 1;
+      constructor(_options?: unknown) {}
+      connect() {
+        return this;
+      }
+      start(...args: unknown[]) {
+        grainStarts.push({ rate: this.playbackRate, args });
+      }
     },
     PolySynth: class FakePoly {
       constructor() {}
@@ -171,6 +190,8 @@ afterEach(() => {
   Offline.mockReset();
   pannerPans.length = 0;
   volumeDbs.length = 0;
+  grainStarts.length = 0;
+  playerStarts.length = 0;
 });
 
 describe("bounceProjectToWav", () => {
@@ -612,5 +633,139 @@ describe("getStemBounceConcurrency", () => {
     expect(getStemBounceConcurrency(1)).toBe(1);
     expect(getStemBounceConcurrency()).toBeLessThanOrEqual(4);
     expect(getStemBounceConcurrency()).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("scheduleAudioEvents stretch integration", () => {
+  const stretchClip = {
+    id: "clip-stretch",
+    trackId: "trk-vox",
+    name: "Stretch",
+    startBeat: 2,
+    durationBeats: 8,
+    assetPath: "assets/stretch.wav",
+    sourceOffsetBeats: 1,
+    gain: 1,
+    fadeInBeats: 0,
+    fadeOutBeats: 0,
+    fadeInOffsetBeats: 0,
+    fadeOutOffsetBeats: 0,
+    fadeOutAnchorBeats: 0,
+    locked: false,
+    alignment: {
+      requestedDurationSeconds: 4,
+      sourceDurationSeconds: 4.5,
+      requestedDurationBeats: 8,
+      driftMs: 500,
+      driftBeats: 0.5,
+      tempoBpm: 120,
+      mode: "stretch" as const,
+      sourceSecondsPerBeat: 4.5 / 8,
+    },
+  };
+
+  it("instantiates GrainPlayer and matches live schedule start args", () => {
+    const project = {
+      ...shortProject(),
+      tempo: 120,
+      lengthBars: 4,
+      tracks: [
+        {
+          ...shortProject().tracks[1]!,
+          clips: [stretchClip],
+        },
+      ],
+    } as Project;
+    const schedule = buildBounceSchedule(project, { ignoreMixAudibility: true });
+    const buffer = fakeAudioBuffer();
+    const channels = new Map([
+      [
+        "trk-vox",
+        {
+          connect: vi.fn().mockReturnThis(),
+        },
+      ],
+    ]);
+    const callbacks: Array<(time: number) => void> = [];
+    const transport = {
+      schedule: (callback: (time: number) => void) => {
+        callbacks.push(callback);
+        return callbacks.length;
+      },
+      start: () => undefined,
+    };
+
+    scheduleAudioEvents(
+      schedule.audioEvents,
+      channels as never,
+      new Map([[stretchClip.assetPath, buffer]]),
+      transport,
+    );
+    callbacks[0]?.(0);
+
+    expect(grainStarts).toHaveLength(1);
+    expect(playerStarts).toHaveLength(0);
+
+    const liveEvent = audioLookaheadScheduleEvent(
+      stretchClip.startBeat,
+      stretchClip.durationBeats,
+      0,
+      0,
+      32,
+      32,
+      false,
+      null,
+    );
+    const live = buildLiveAudioClipSchedule(stretchClip, liveEvent!, 0.5);
+    const bounceEvent = schedule.audioEvents[0]!;
+
+    expect(timingWithinLiveBounceParity(live.timing, {
+      playerKind: "grainPlayer",
+      sourceOffsetSeconds: bounceEvent.sourceOffsetSeconds,
+      sourceDurationSeconds: bounceEvent.sourceDurationSeconds,
+      requestedOutputDurationSeconds: bounceEvent.requestedOutputDurationSeconds,
+      outputDurationSeconds: bounceEvent.outputDurationSeconds,
+      playbackRate: bounceEvent.playbackRate,
+      pitchPreserving: bounceEvent.pitchPreserving,
+      playbackRateLimited: bounceEvent.playbackRateLimited,
+    })).toBe(true);
+    expect(grainStarts[0]?.rate).toBeCloseTo(bounceEvent.playbackRate, 8);
+    expect(grainStarts[0]?.args).toEqual([
+      0,
+      bounceEvent.sourceOffsetSeconds,
+      bounceEvent.outputDurationSeconds,
+    ]);
+  });
+
+  it("uses the shared stem render path for stretch clips", async () => {
+    const buffer = fakeAudioBuffer();
+    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+      callback({
+        transport: {
+          schedule: () => 1,
+          start: () => undefined,
+        },
+      });
+      return { get: () => buffer };
+    });
+
+    const project = {
+      ...shortProject(),
+      name: "StretchStem",
+      tempo: 140,
+      tracks: [
+        {
+          ...shortProject().tracks[1]!,
+          clips: [stretchClip],
+        },
+      ],
+    } as Project;
+
+    const stems = await bounceProjectStemsToWav(project, {
+      loadAudioBuffer: async () => buffer,
+    });
+
+    expect(stems).toHaveLength(1);
+    expect(Offline).toHaveBeenCalledTimes(1);
   });
 });

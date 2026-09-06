@@ -1,6 +1,7 @@
 /** Canonical beat-unit project model for EDM songwriting. */
 
 import type { InstrumentId } from "@composer/desktop/shared/instruments";
+import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
 import type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 
 export type { InstrumentId };
@@ -100,6 +101,8 @@ export interface AudioClip {
   locked: boolean;
   /** Provenance for ElevenLabs-generated audio, when present. */
   generationMetadata?: ElevenLabsAudioGenerationMetadata;
+  /** Beat-grid alignment metadata for generated audio, when present. */
+  alignment?: AudioClipAlignment;
 }
 
 /** Defaults for v4 audio clip envelope fields. */

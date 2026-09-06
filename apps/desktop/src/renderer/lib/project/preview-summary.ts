@@ -1,5 +1,18 @@
+import {
+  alignmentModeLabel,
+  formatSignedDriftLabel,
+  type AudioClipAlignmentMode,
+} from "@composer/desktop/shared/audio-clip-alignment";
 import { getActiveTake, patchesForPreviewApply } from "./store";
 import type { PreviewTransaction, Project, ProjectPatch, TrackId } from "./types";
+
+export type PreviewAlignmentTiming = {
+  driftMs: number;
+  driftBeats: number;
+  mode: AudioClipAlignmentMode;
+  modeLabel: string;
+  driftLabel: string;
+};
 
 export type PreviewSummary = {
   takeName: string;
@@ -9,11 +22,33 @@ export type PreviewSummary = {
   clipCount: number;
   barRangeLabel: string | null;
   willCommitSections: boolean;
+  alignmentTiming: PreviewAlignmentTiming | null;
 };
 
 function trackNameForId(project: Project, trackId: TrackId): string | null {
   const track = project.tracks.find((candidate) => candidate.id === trackId);
   return track?.name ?? null;
+}
+
+function summarizeActiveTakeAlignment(
+  patches: readonly ProjectPatch[],
+): PreviewAlignmentTiming | null {
+  for (const patch of patches) {
+    if (
+      (patch.type === "addAudioClip" || patch.type === "replaceAudioClip") &&
+      patch.clip.alignment
+    ) {
+      const alignment = patch.clip.alignment;
+      return {
+        driftMs: alignment.driftMs,
+        driftBeats: alignment.driftBeats,
+        mode: alignment.mode,
+        modeLabel: alignmentModeLabel(alignment.mode),
+        driftLabel: formatSignedDriftLabel(alignment.driftMs, alignment.driftBeats),
+      };
+    }
+  }
+  return null;
 }
 
 function summarizePatches(
@@ -62,6 +97,12 @@ function summarizePatches(
   return { trackNames, clipCount, barRangeLabel };
 }
 
+export function formatPreviewAlignmentTimingLine(
+  timing: PreviewAlignmentTiming,
+): string {
+  return `${timing.modeLabel} · ${timing.driftLabel}`;
+}
+
 export function summarizePreview(
   committed: Project,
   preview: PreviewTransaction,
@@ -75,6 +116,7 @@ export function summarizePreview(
       clipCount: 0,
       barRangeLabel: null,
       willCommitSections: false,
+      alignmentTiming: null,
     };
   }
 
@@ -93,5 +135,6 @@ export function summarizePreview(
     clipCount: combined.clipCount > 0 ? combined.clipCount : visible.clipCount,
     barRangeLabel: combined.barRangeLabel ?? visible.barRangeLabel,
     willCommitSections,
+    alignmentTiming: summarizeActiveTakeAlignment(take.patches),
   };
 }

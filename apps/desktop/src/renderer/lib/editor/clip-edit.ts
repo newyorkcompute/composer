@@ -11,6 +11,7 @@ import {
   type ProjectPatch,
   type TrackId,
 } from "@/lib/project";
+import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
 import { createClipId, createNoteId } from "@/lib/project/helpers";
 import { splitClipEnvelopeAtBeat } from "@/lib/audio/clip-envelope";
 
@@ -84,6 +85,7 @@ export interface ClipClipboardAudioEntry {
   fadeOutOffsetBeats: Beat;
   fadeOutAnchorBeats: Beat;
   locked: boolean;
+  alignment?: AudioClip["alignment"];
 }
 
 export type ClipClipboardEntry = ClipClipboardMidiEntry | ClipClipboardAudioEntry;
@@ -175,12 +177,31 @@ export function snapBeatForwardForMode(
   return snapClipBeatForward(beat, snapBeatsForMode(mode, beatsPerBar));
 }
 
+function previewAlignmentFingerprint(
+  alignment: AudioClipAlignment | undefined,
+): string {
+  if (!alignment) return "";
+  return JSON.stringify(alignment);
+}
+
 export function movePreviewFingerprint(
   previews: ReadonlyMap<
     ClipId,
     {
       clip: Pick<MidiClip | AudioClip, "startBeat" | "durationBeats"> &
-        Partial<Pick<AudioClip, "sourceOffsetBeats" | "gain" | "fadeInBeats" | "fadeOutBeats" | "fadeInOffsetBeats" | "fadeOutOffsetBeats" | "fadeOutAnchorBeats">>;
+        Partial<
+          Pick<
+            AudioClip,
+            | "sourceOffsetBeats"
+            | "gain"
+            | "fadeInBeats"
+            | "fadeOutBeats"
+            | "fadeInOffsetBeats"
+            | "fadeOutOffsetBeats"
+            | "fadeOutAnchorBeats"
+            | "alignment"
+          >
+        >;
     }
   >,
 ): string {
@@ -188,7 +209,7 @@ export function movePreviewFingerprint(
     .sort(([leftId], [rightId]) => leftId.localeCompare(rightId))
     .map(([clipId, entry]) => {
       const clip = entry.clip;
-      return `${clipId}:${clip.startBeat}:${clip.durationBeats}:${clip.sourceOffsetBeats}:${clip.gain}:${clip.fadeInBeats}:${clip.fadeOutBeats}:${clip.fadeInOffsetBeats}:${clip.fadeOutOffsetBeats}:${clip.fadeOutAnchorBeats}`;
+      return `${clipId}:${clip.startBeat}:${clip.durationBeats}:${clip.sourceOffsetBeats}:${clip.gain}:${clip.fadeInBeats}:${clip.fadeOutBeats}:${clip.fadeInOffsetBeats}:${clip.fadeOutOffsetBeats}:${clip.fadeOutAnchorBeats}:${previewAlignmentFingerprint(clip.alignment)}`;
     })
     .join("|");
 }
@@ -416,6 +437,7 @@ export function normalizeClipsForClipboard(
       fadeOutOffsetBeats: clip.fadeOutOffsetBeats,
       fadeOutAnchorBeats: clip.fadeOutAnchorBeats,
       locked: clip.locked,
+      alignment: clip.alignment,
     };
   });
 
@@ -503,6 +525,7 @@ export function buildPasteClipPatches(input: {
       fadeOutOffsetBeats: entry.fadeOutOffsetBeats,
       fadeOutAnchorBeats: entry.fadeOutAnchorBeats,
       locked: entry.locked,
+      alignment: entry.alignment,
     };
     patches.push({ type: "addAudioClip", trackId: destinationTrackId, clip });
   }

@@ -1,4 +1,9 @@
 import type { AudioClip, Beat } from "@/lib/project";
+import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
+import {
+  alignmentMaxSourceBeatExtent,
+  resolveAudioClipSourceDurationBeats,
+} from "@composer/desktop/shared/audio-clip-playback-timing";
 import { snapClipBeat } from "./clip-edit";
 
 export const DEFAULT_AUDIO_GAIN = 1;
@@ -28,7 +33,8 @@ function audioClipUnchanged(clip: AudioClip, next: AudioClip): boolean {
     (next.sourceOffsetBeats ?? 0) === (clip.sourceOffsetBeats ?? 0) &&
     (next.fadeInBeats ?? 0) === (clip.fadeInBeats ?? 0) &&
     (next.fadeOutBeats ?? 0) === (clip.fadeOutBeats ?? 0) &&
-    (next.gain ?? DEFAULT_AUDIO_GAIN) === (clip.gain ?? DEFAULT_AUDIO_GAIN)
+    (next.gain ?? DEFAULT_AUDIO_GAIN) === (clip.gain ?? DEFAULT_AUDIO_GAIN) &&
+    next.alignment === clip.alignment
   );
 }
 
@@ -75,11 +81,28 @@ export function audioClipSourceEndBeats(clip: AudioClip): Beat {
   return sourceOffsetBeats(clip) + clip.durationBeats;
 }
 
-/** Convert source file duration (seconds) to beats at project tempo. */
+function resolvedSourceDurationBeats(
+  sourceDurationBeats: Beat | null | undefined,
+  clip: AudioClip,
+): Beat | null {
+  if (sourceDurationBeats != null) {
+    return sourceDurationBeats;
+  }
+  if (clip.alignment?.mode === "stretch") {
+    return alignmentMaxSourceBeatExtent(clip.alignment);
+  }
+  return null;
+}
+
+/** Convert source file duration (seconds) to beats at project tempo or stretch mapping. */
 export function sourceDurationSecondsToBeats(
   durationSeconds: number,
   tempoBpm: number,
+  alignment?: AudioClipAlignment,
 ): Beat {
+  if (alignment?.mode === "stretch") {
+    return durationSeconds / alignment.sourceSecondsPerBeat;
+  }
   return (durationSeconds * tempoBpm) / 60;
 }
 
@@ -90,11 +113,9 @@ export function sourceDurationSecondsToBeats(
 export function audioSourceDurationBeats(
   durationSeconds: number | null | undefined,
   tempoBpm: number,
+  alignment?: AudioClipAlignment,
 ): Beat | null {
-  if (durationSeconds == null || !Number.isFinite(durationSeconds)) {
-    return null;
-  }
-  return sourceDurationSecondsToBeats(durationSeconds, tempoBpm);
+  return resolveAudioClipSourceDurationBeats(durationSeconds, tempoBpm, alignment);
 }
 
 export function trimAudioClipStart(
@@ -108,17 +129,18 @@ export function trimAudioClipStart(
 ): AudioClip {
   const rightEdge = clip.startBeat + clip.durationBeats;
   const sourceOffset = sourceOffsetBeats(clip);
+  const maxSourceBeats = resolvedSourceDurationBeats(options.sourceDurationBeats, clip);
 
   let newStart = snapIfProvided(rawNewStartBeat, options.snap);
   newStart = clampRange(newStart, 0, rightEdge - MIN_CLIP_DURATION_BEATS);
 
-  if (options.sourceDurationBeats == null) {
+  if (maxSourceBeats == null) {
     newStart = Math.max(newStart, clip.startBeat);
   } else {
     newStart = Math.max(newStart, clip.startBeat - sourceOffset);
     const sourceEnd = sourceOffset + clip.durationBeats;
-    if (sourceEnd > options.sourceDurationBeats + EPSILON) {
-      const maxStart = rightEdge - (sourceEnd - options.sourceDurationBeats);
+    if (sourceEnd > maxSourceBeats + EPSILON) {
+      const maxStart = rightEdge - (sourceEnd - maxSourceBeats);
       newStart = Math.max(newStart, maxStart);
     }
   }
@@ -154,6 +176,7 @@ export function trimAudioClipEnd(
   },
 ): AudioClip {
   const sourceOffset = sourceOffsetBeats(clip);
+  const maxSourceBeats = resolvedSourceDurationBeats(options.sourceDurationBeats, clip);
 
   let newEnd = snapIfProvided(rawNewEndBeat, options.snap);
   newEnd = clampRange(
@@ -163,10 +186,10 @@ export function trimAudioClipEnd(
   );
 
   let newDuration = newEnd - clip.startBeat;
-  if (options.sourceDurationBeats != null) {
+  if (maxSourceBeats != null) {
     newDuration = Math.min(
       newDuration,
-      Math.max(0, options.sourceDurationBeats - sourceOffset),
+      Math.max(0, maxSourceBeats - sourceOffset),
     );
   } else {
     // Without decoded source length, only allow inward trim (shortening).

@@ -302,6 +302,7 @@ function EditorAppInner() {
           isRejecting={isRejecting}
           applyError={applyError}
           rejectError={rejectError}
+          onSelectTake={(takeId) => dispatch({ type: "SET_ACTIVE_TAKE", takeId })}
           onApply={applyPreview}
           onReject={rejectPreview}
           onRevealComposer={openComposer}

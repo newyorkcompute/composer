@@ -1,5 +1,10 @@
 import { MAX_IMPORT_FILE_BYTES } from "./import-limits";
-import { MAX_PROVIDER_ID_LENGTH, MAX_WORD_TIMESTAMP_COUNT } from "./music-generation-provenance";
+
+/** Maximum length of provider-assigned song/request identifiers. */
+export const MAX_PROVIDER_ID_LENGTH = 128;
+
+/** Maximum word-timestamp entries per generation metadata payload. */
+export const MAX_WORD_TIMESTAMP_COUNT = 500;
 
 /** Maximum bytes per SSE/NDJSON line before rejecting the stream. */
 export const MAX_DETAILED_STREAM_LINE_BYTES = 64 * 1024;

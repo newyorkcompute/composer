@@ -1,0 +1,150 @@
+// @vitest-environment jsdom
+import "../../../test/setup-react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE } from "@composer/desktop/shared/audio-clip-alignment";
+import { DEMO_PROJECT } from "@/lib/project/demo";
+import { createInitialStore } from "@/lib/project/store";
+import { executeChatTool } from "./chat-tools";
+import { detectGeneratedAudioBeatEvidence } from "@/lib/music/generated-audio-beat-detection";
+import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
+
+const invokeMusicGenerate = vi.fn();
+
+vi.mock("@/lib/music/music-ipc", () => ({
+  invokeMusicGenerate: (...args: unknown[]) => invokeMusicGenerate(...args),
+  invokeMusicPlan: vi.fn(),
+  invokeMusicInpaint: vi.fn(),
+  invokeMusicGenerateWithReference: vi.fn(),
+  isMusicCancelledError: () => false,
+  MusicGenerationError: class extends Error {},
+}));
+
+vi.mock("@/lib/editor/drop-import-audio", () => ({
+  loadAudioDurationBeats: vi.fn(),
+}));
+
+vi.mock("@/lib/music/generated-audio-beat-detection", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/music/generated-audio-beat-detection")>();
+  return {
+    ...actual,
+    detectGeneratedAudioBeatEvidence: vi.fn(actual.detectGeneratedAudioBeatEvidence),
+  };
+});
+
+const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
+
+function installComposerMock(): void {
+  Object.assign(globalThis.window, {
+    composer: {
+      files: {
+        deleteStagedAsset: vi.fn().mockResolvedValue(undefined),
+      },
+    },
+  });
+}
+
+describe("generateAudio chat tool", () => {
+  beforeEach(() => {
+    installComposerMock();
+    invokeMusicGenerate.mockReset();
+    vi.mocked(loadAudioDurationBeats).mockResolvedValue(16);
+    vi.mocked(detectGeneratedAudioBeatEvidence).mockResolvedValue(
+      UNAVAILABLE_BEAT_DETECTION_EVIDENCE,
+    );
+  });
+
+  it("cleans staged audio and returns cancelled when generation goes stale during beat detection", async () => {
+    invokeMusicGenerate.mockResolvedValue({
+      assetPath: "assets/generated.mp3",
+      url: "composer-asset://generated.mp3",
+      name: "generated.mp3",
+      generationSuccess: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Warm pad",
+        providerRequestId: "req-123",
+      },
+    });
+
+    let projectGeneration = 0;
+    vi.mocked(detectGeneratedAudioBeatEvidence).mockImplementation(async () => {
+      projectGeneration = 1;
+      return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
+    });
+
+    const dispatch = vi.fn();
+    const deps = {
+      getStore: () => createInitialStore(DEMO_PROJECT),
+      dispatch,
+      getProjectGeneration: () => projectGeneration,
+    };
+
+    const result = await executeChatTool(
+      "generateAudio",
+      { prompt: "Warm pad", barRange: { startBar: 0, endBar: 4 } },
+      deps,
+    );
+
+    expect(result).toMatchObject({
+      status: "cancelled",
+      reason: "Music generation was stopped.",
+    });
+    expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledOnce();
+    expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledWith(
+      "assets/generated.mp3",
+      { projectGeneration: 0 },
+    );
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("returns structured beat-detection evidence and autoSelectedStretch in alignment", async () => {
+    invokeMusicGenerate.mockResolvedValue({
+      assetPath: "assets/generated.mp3",
+      url: "composer-asset://generated.mp3",
+      name: "generated.mp3",
+      generationSuccess: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Warm pad",
+        providerRequestId: "req-123",
+      },
+    });
+    vi.mocked(detectGeneratedAudioBeatEvidence).mockResolvedValue({
+      status: "high",
+      confidence: 0.85,
+      estimatedBpm: 120,
+      transientCount: 8,
+      matchesProjectTempo: true,
+      method: "local-transient-bpm",
+    });
+    vi.mocked(loadAudioDurationBeats).mockResolvedValue(20);
+
+    const dispatch = vi.fn();
+    const deps = {
+      getStore: () => createInitialStore(DEMO_PROJECT),
+      dispatch,
+      getProjectGeneration: () => 0,
+    };
+
+    const result = await executeChatTool(
+      "generateAudio",
+      { prompt: "Warm pad", barRange: { startBar: 0, endBar: 4 } },
+      deps,
+    );
+
+    expect(result.status).toBe("preview-created");
+    expect(result.alignment).toMatchObject({
+      defaultMode: "stretch",
+      autoSelectedStretch: true,
+      beatDetection: {
+        status: "high",
+        confidence: 0.85,
+        estimatedBpm: 120,
+        transientCount: 8,
+        matchesProjectTempo: true,
+        method: "local-transient-bpm",
+      },
+    });
+  });
+});

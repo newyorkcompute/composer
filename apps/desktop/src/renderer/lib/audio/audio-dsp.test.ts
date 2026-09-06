@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   bpmMatchesWithinOctave,
+  classifyNearSilence,
   computeChromaVectorAsync,
   computePeakDbfs,
   computeRmsDbfs,
@@ -12,6 +13,7 @@ import {
   computeFrameEnergies,
   runAudioDspAnalysis,
   linearToDbfs,
+  ANALYSIS_HOP_SIZE,
 } from "./audio-dsp";
 
 const SAMPLE_RATE = 48_000;
@@ -33,6 +35,52 @@ function clickTrackBpm(bpm: number, durationSeconds: number): Float32Array {
   const interval = Math.round((60 / bpm) * SAMPLE_RATE);
   for (let i = 0; i < samples.length; i += interval) {
     samples[i] = 1;
+  }
+  return samples;
+}
+
+function sparseBurstClickTrack(
+  bpm: number,
+  durationSeconds: number,
+  sampleRate = SAMPLE_RATE,
+): Float32Array {
+  const samples = new Float32Array(Math.floor(durationSeconds * sampleRate));
+  const samplesPerBeat = (60 / bpm) * sampleRate;
+  const burstLength = 512;
+  for (let beat = 0; beat * samplesPerBeat < samples.length; beat += 1) {
+    const index = Math.floor(beat * samplesPerBeat);
+    if (index >= samples.length) break;
+    for (let offset = 0; offset < burstLength && index + offset < samples.length; offset += 1) {
+      const t = offset / burstLength;
+      samples[index + offset] = Math.sin(t * Math.PI) * (1 - t);
+    }
+  }
+  return samples;
+}
+
+function jitteredClickTrackBpm(
+  bpm: number,
+  durationSeconds: number,
+  jitterSamples: number,
+): Float32Array {
+  const samples = new Float32Array(Math.floor(durationSeconds * SAMPLE_RATE));
+  const baseInterval = (60 / bpm) * SAMPLE_RATE;
+  let position = 0;
+  let beat = 0;
+  while (position < samples.length) {
+    samples[Math.floor(position)] = 1;
+    const jitter = ((beat % 3) - 1) * jitterSamples;
+    position += baseInterval + jitter;
+    beat += 1;
+  }
+  return samples;
+}
+
+function irregularPulseTrack(durationSeconds: number): Float32Array {
+  const samples = new Float32Array(Math.floor(durationSeconds * SAMPLE_RATE));
+  const offsets = [0, 9000, 15000, 31000, 36000, 52000, 70000, 76000, 91000];
+  for (const offset of offsets) {
+    if (offset < samples.length) samples[offset] = 1;
   }
   return samples;
 }
@@ -73,23 +121,92 @@ describe("audio-dsp levels", () => {
   });
 });
 
+describe("classifyNearSilence", () => {
+  it("treats true silence as near-silent", () => {
+    const mono = silence(SAMPLE_RATE);
+    expect(
+      classifyNearSilence({
+        peakDb: computePeakDbfs(mono),
+        rmsDb: computeRmsDbfs(mono),
+        silenceRatio: computeSilenceRatio(mono),
+      }),
+    ).toBe(true);
+  });
+
+  it("treats very low-level noise as near-silent", () => {
+    const mono = new Float32Array(SAMPLE_RATE);
+    for (let i = 0; i < mono.length; i += 17) {
+      mono[i] = 0.0004;
+    }
+    expect(
+      classifyNearSilence({
+        peakDb: computePeakDbfs(mono),
+        rmsDb: computeRmsDbfs(mono),
+        silenceRatio: computeSilenceRatio(mono),
+      }),
+    ).toBe(true);
+  });
+
+  it("keeps sparse burst click tracks analyzable despite high silence ratio", () => {
+    const mono = sparseBurstClickTrack(120, 8);
+    const peakDb = computePeakDbfs(mono);
+    const rmsDb = computeRmsDbfs(mono);
+    const silenceRatio = computeSilenceRatio(mono);
+    expect(silenceRatio).toBeGreaterThan(0.9);
+    expect(peakDb).toBeGreaterThan(-20);
+    expect(classifyNearSilence({ peakDb, rmsDb, silenceRatio })).toBe(false);
+  });
+});
+
 describe("audio-dsp tempo", () => {
-  it("estimates click track BPM within octave equivalence", () => {
-    const mono = clickTrackBpm(120, 4);
+  it.each([90, 120, 140])("estimates %i BPM click track with high confidence", (bpm) => {
+    const mono = clickTrackBpm(bpm, 6);
     const energies = computeFrameEnergies(mono);
     const onsets = detectOnsetFrames(energies);
-    const estimate = estimateBpmFromOnsets(onsets, 512, SAMPLE_RATE);
+    const estimate = estimateBpmFromOnsets(onsets, ANALYSIS_HOP_SIZE, SAMPLE_RATE);
+    expect(estimate).not.toBeNull();
+    expect(bpmMatchesWithinOctave(estimate!.bpm, bpm)).toBe(true);
+    expect(estimate!.confidence).toBeGreaterThanOrEqual(0.75);
+  });
+
+  it("estimates burst click track BPM within octave equivalence", () => {
+    const mono = sparseBurstClickTrack(120, 4);
+    const energies = computeFrameEnergies(mono);
+    const onsets = detectOnsetFrames(energies);
+    const estimate = estimateBpmFromOnsets(onsets, ANALYSIS_HOP_SIZE, SAMPLE_RATE);
     expect(estimate).not.toBeNull();
     expect(bpmMatchesWithinOctave(estimate!.bpm, 120, 4)).toBe(true);
-    expect(estimate!.confidence).toBeLessThanOrEqual(0.95);
-    if (estimate!.bpm !== 120) {
-      expect(bpmMatchesWithinOctave(estimate!.bpm, 120)).toBe(true);
+    expect(estimate!.confidence).toBeGreaterThanOrEqual(0.75);
+  });
+
+  it("keeps high confidence for jittered but regular pulses", () => {
+    const mono = jitteredClickTrackBpm(120, 6, 120);
+    const energies = computeFrameEnergies(mono);
+    const onsets = detectOnsetFrames(energies);
+    const estimate = estimateBpmFromOnsets(onsets, ANALYSIS_HOP_SIZE, SAMPLE_RATE);
+    expect(estimate).not.toBeNull();
+    expect(bpmMatchesWithinOctave(estimate!.bpm, 120)).toBe(true);
+    expect(estimate!.confidence).toBeGreaterThanOrEqual(0.75);
+  });
+
+  it("does not emit high confidence for irregular pulses", () => {
+    const mono = irregularPulseTrack(2);
+    const energies = computeFrameEnergies(mono);
+    const onsets = detectOnsetFrames(energies);
+    const estimate = estimateBpmFromOnsets(onsets, ANALYSIS_HOP_SIZE, SAMPLE_RATE);
+    if (estimate != null) {
+      expect(estimate.confidence).toBeLessThan(0.75);
     }
   });
 
+  it("returns null when there are too few onsets", () => {
+    expect(estimateBpmFromOnsets([0, 10, 20], ANALYSIS_HOP_SIZE, SAMPLE_RATE)).toBeNull();
+  });
+
   it("labels BPM method as onset-interval-histogram", async () => {
-    const mono = clickTrackBpm(120, 2);
+    const mono = clickTrackBpm(120, 4);
     const result = await runAudioDspAnalysis([mono], SAMPLE_RATE, baseOptions);
+    expect(result.bpm.kind).toBe("estimated");
     if (result.bpm.kind === "estimated") {
       expect(result.bpm.method).toBe("onset-interval-histogram");
     }
@@ -99,6 +216,24 @@ describe("audio-dsp tempo", () => {
     const result = await runAudioDspAnalysis([silence(SAMPLE_RATE)], SAMPLE_RATE, baseOptions);
     expect(result.bpm.kind).toBe("unknown");
     expect(result.key.kind).toBe("unknown");
+  });
+
+  it("analyzes sparse burst click tracks end-to-end", async () => {
+    const mono = sparseBurstClickTrack(120, 8, 22_050);
+    const result = await runAudioDspAnalysis([mono], 22_050, {
+      ...baseOptions,
+      sourceRange: { startSeconds: 0, endSeconds: 8, durationSeconds: 8 },
+      analyzedCoverage: {
+        requestedDurationSeconds: 8,
+        analyzedDurationSeconds: 8,
+        method: "full",
+      },
+    });
+    expect(result.bpm.kind).toBe("estimated");
+    if (result.bpm.kind === "estimated") {
+      expect(bpmMatchesWithinOctave(result.bpm.value, 120)).toBe(true);
+      expect(result.bpm.confidence).toBeGreaterThanOrEqual(0.75);
+    }
   });
 });
 
