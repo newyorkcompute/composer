@@ -29,6 +29,7 @@ A lot of AI music tools are one-shot generators: you get a clip, and then you're
 | --- | --- |
 | Arrangement | Multitrack timeline for MIDI and imported audio, kept in sync |
 | Piano roll | Note-level editing with preview before apply |
+| Track effects | Per-track EQ, compressor, and reverb inserts with bypass and reset |
 | AI / local generate | Drums, bass, chords, and melodies locally; unified Composer chat and the optional OpenAI planner when configured |
 | Projects | Open, save, autosave, and recover portable `.composer-project` folders |
 | Export | MIDI out, WAV bounce, and unsigned macOS `.app` / DMG / ZIP builds |

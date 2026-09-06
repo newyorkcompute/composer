@@ -10,6 +10,11 @@ import {
   safeParseProjectFile,
   PROJECT_FILE_FORMAT_VERSION,
 } from "./project-file";
+import {
+  createDefaultTrackInserts,
+  DEFAULT_TRACK_INSERTS,
+  trackInsertsSchema,
+} from "./track-inserts";
 
 const DEMO_WITH_AUDIO: Project = {
   ...DEMO_PROJECT,
@@ -24,6 +29,7 @@ const DEMO_WITH_AUDIO: Project = {
       volume: 0.75,
       pan: 0,
       locked: false,
+      inserts: createDefaultTrackInserts(),
       clips: [
         {
           id: "clip-vox-hook",
@@ -65,6 +71,27 @@ function expectMigratedAudioClipDefaults(
   expect(clip.fadeInOffsetBeats).toBe(0);
   expect(clip.fadeOutOffsetBeats).toBe(0);
   expect(clip.fadeOutAnchorBeats).toBe(0);
+}
+
+function expectMigratedInsertDefaults(
+  inserts: (typeof DEFAULT_TRACK_INSERTS),
+) {
+  expect(inserts).toEqual(DEFAULT_TRACK_INSERTS);
+  expect(inserts.eq.bypass).toBe(true);
+  expect(inserts.compressor.bypass).toBe(true);
+  expect(inserts.reverb.bypass).toBe(true);
+}
+
+function projectWithMigratedInserts<T extends { tracks: readonly object[] }>(
+  project: T,
+): T {
+  return {
+    ...project,
+    tracks: project.tracks.map((track) => ({
+      ...track,
+      inserts: createDefaultTrackInserts(),
+    })),
+  };
 }
 
 const VALID_ELEVENLABS_GENERATION_METADATA: ElevenLabsAudioGenerationMetadata = {
@@ -132,6 +159,9 @@ describe("project file document schema", () => {
       expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
       expect(parsed.data.project.masterVolume).toBe(1);
       expect(parsed.data.project.tracks.every((track) => track.pan === 0)).toBe(true);
+      for (const track of parsed.data.project.tracks) {
+        expectMigratedInsertDefaults(track.inserts);
+      }
       const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
       expect(audioTrack?.kind).toBe("audio");
       if (audioTrack?.kind === "audio") {
@@ -151,6 +181,9 @@ describe("project file document schema", () => {
       expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
       expect(parsed.data.project.masterVolume).toBe(1);
       expect(parsed.data.project.tracks.every((track) => track.pan === 0)).toBe(true);
+      for (const track of parsed.data.project.tracks) {
+        expectMigratedInsertDefaults(track.inserts);
+      }
       const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
       expect(audioTrack?.kind).toBe("audio");
       if (audioTrack?.kind === "audio") {
@@ -192,6 +225,9 @@ describe("project file document schema", () => {
       expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
       expect(parsed.data.project.masterVolume).toBe(1);
       expect(parsed.data.project.tracks.every((track) => track.pan === 0)).toBe(true);
+      for (const track of parsed.data.project.tracks) {
+        expectMigratedInsertDefaults(track.inserts);
+      }
       const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
       expect(audioTrack?.kind).toBe("audio");
       if (audioTrack?.kind === "audio") {
@@ -595,7 +631,7 @@ describe("project file document schema", () => {
     expect(parsed.success).toBe(true);
     if (parsed.success) {
       expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
-      expect(parsed.data.project).toEqual(v6Project);
+      expect(parsed.data.project).toEqual(projectWithMigratedInserts(v6Project));
       const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
       expect(audioTrack?.kind).toBe("audio");
       if (audioTrack?.kind === "audio") {
@@ -614,7 +650,7 @@ describe("project file document schema", () => {
     expect(parsed.success).toBe(true);
     if (parsed.success) {
       expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
-      expect(parsed.data.project).toEqual(v7Project);
+      expect(parsed.data.project).toEqual(projectWithMigratedInserts(v7Project));
       const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
       expect(audioTrack?.kind).toBe("audio");
       if (audioTrack?.kind === "audio") {
@@ -635,13 +671,132 @@ describe("project file document schema", () => {
     expect(parsed.success).toBe(true);
     if (parsed.success) {
       expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
-      expect(parsed.data.project).toEqual(v8Project);
+      expect(parsed.data.project).toEqual(projectWithMigratedInserts(v8Project));
       const audioTrack = parsed.data.project.tracks.find((track) => track.kind === "audio");
       expect(audioTrack?.kind).toBe("audio");
       if (audioTrack?.kind === "audio") {
         expect(audioTrack.clips[0].alignment).toBeUndefined();
       }
     }
+  });
+
+  it("migrates v9 project documents with dry bypassed insert defaults", () => {
+    const v9Project = {
+      ...DEMO_WITH_AUDIO,
+      tracks: DEMO_WITH_AUDIO.tracks.map(({ inserts: _inserts, ...track }) => track),
+    };
+    const parsed = safeParseProjectFile({
+      formatVersion: 9,
+      project: v9Project,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      for (const track of parsed.data.project.tracks) {
+        expectMigratedInsertDefaults(track.inserts);
+      }
+    }
+  });
+
+  it("migrates v9 to v10 with independent insert object references per track and slot", () => {
+    const v9Project = {
+      ...DEMO_WITH_AUDIO,
+      tracks: DEMO_WITH_AUDIO.tracks.map(({ inserts: _inserts, ...track }) => track),
+    };
+    const parsed = safeParseProjectFile({
+      formatVersion: 9,
+      project: v9Project,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+
+    const tracks = parsed.data.project.tracks;
+    expect(tracks.length).toBeGreaterThan(1);
+
+    for (let i = 0; i < tracks.length; i += 1) {
+      for (let j = i + 1; j < tracks.length; j += 1) {
+        expect(tracks[i]!.inserts).not.toBe(tracks[j]!.inserts);
+        expect(tracks[i]!.inserts.eq).not.toBe(tracks[j]!.inserts.eq);
+        expect(tracks[i]!.inserts.compressor).not.toBe(tracks[j]!.inserts.compressor);
+        expect(tracks[i]!.inserts.reverb).not.toBe(tracks[j]!.inserts.reverb);
+      }
+    }
+  });
+
+  it("round-trips v10 insert metadata through save and load", () => {
+    const project: Project = {
+      ...DEMO_WITH_AUDIO,
+      tracks: DEMO_WITH_AUDIO.tracks.map((track) => ({
+        ...track,
+        inserts: {
+          ...track.inserts,
+          eq: { ...track.inserts.eq, bypass: false, lowDb: 3 },
+          reverb: { ...track.inserts.reverb, wet: 0.35 },
+        },
+      })),
+    };
+
+    const document = createProjectFileDocument(project);
+    expect(document.formatVersion).toBe(10);
+    const parsed = safeParseProjectFile(document);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      const drums = parsed.data.project.tracks.find((track) => track.id === "trk-drums");
+      expect(drums?.inserts.eq.bypass).toBe(false);
+      expect(drums?.inserts.eq.lowDb).toBe(3);
+      expect(drums?.inserts.reverb.wet).toBe(0.35);
+    }
+  });
+
+  it("rejects invalid insert parameter values and extra insert keys", () => {
+    const inserts = createDefaultTrackInserts();
+    expect(
+      trackInsertsSchema.safeParse({
+        ...inserts,
+        eq: { ...inserts.eq, lowDb: 99 },
+      }).success,
+    ).toBe(false);
+    expect(
+      trackInsertsSchema.safeParse({
+        ...inserts,
+        extraSlot: { bypass: true },
+      }).success,
+    ).toBe(false);
+
+    const invalidDocument = {
+      formatVersion: PROJECT_FILE_FORMAT_VERSION,
+      project: {
+        ...DEMO_WITH_AUDIO,
+        tracks: [
+          {
+            ...DEMO_WITH_AUDIO.tracks[0],
+            inserts: {
+              ...inserts,
+              compressor: { ...inserts.compressor, ratio: 0 },
+            },
+          },
+          ...DEMO_WITH_AUDIO.tracks.slice(1),
+        ],
+      },
+    };
+    expect(safeParseProjectFile(invalidDocument).success).toBe(false);
+  });
+
+  it("canonicalizes inserts without shared references on save", () => {
+    const sharedInserts = createDefaultTrackInserts();
+    const project: Project = {
+      ...DEMO_WITH_AUDIO,
+      tracks: DEMO_WITH_AUDIO.tracks.map((track) => ({
+        ...track,
+        inserts: sharedInserts,
+      })),
+    };
+    const document = createProjectFileDocument(project);
+    const [first, second] = document.project.tracks;
+    expect(first.inserts).not.toBe(second.inserts);
+    expect(first.inserts).not.toBe(sharedInserts);
   });
 
   it("round-trips v9 alignment metadata through save and load", () => {

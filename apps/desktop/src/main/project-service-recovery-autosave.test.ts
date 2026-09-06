@@ -3,6 +3,7 @@ import {
   readFile,
   rm,
 } from "node:fs/promises";
+import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -77,6 +78,7 @@ function projectWithAudio(assetPath: string): Project {
         volume: 1,
         pan: 0,
         locked: false,
+        inserts: createDefaultTrackInserts(),
         clips: [audioClip(assetPath)],
       },
     ],

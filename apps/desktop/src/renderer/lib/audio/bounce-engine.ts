@@ -21,6 +21,14 @@ import {
   type InstrumentId,
 } from "./instruments";
 import type { Project } from "@/lib/project";
+import {
+  createTrackInsertChain,
+  type TrackInsertChain,
+} from "./track-insert-chain";
+import {
+  clearTrackInsertWarning,
+  publishTrackInsertWarning,
+} from "./track-insert-warning-store";
 
 export class BounceCancelledError extends Error {
   constructor() {
@@ -210,14 +218,14 @@ async function loadAssetBuffers(
 
 function scheduleMidiEvents(
   events: readonly BounceMidiEvent[],
-  channels: Map<string, Tone.Panner>,
+  destinations: Map<string, Tone.ToneAudioNode>,
   transport: BounceTransport,
 ): void {
   const polySynths = new Map<string, Tone.PolySynth>();
   const drumSynths = new Map<string, Tone.MembraneSynth>();
   const hatSynths = new Map<string, Tone.NoiseSynth>();
 
-  const getPoly = (trackId: string, instrumentId: InstrumentId, channel: Tone.Panner) => {
+  const getPoly = (trackId: string, instrumentId: InstrumentId, destination: Tone.ToneAudioNode) => {
     const key = `${trackId}-${instrumentId}`;
     let synth = polySynths.get(key);
     if (!synth) {
@@ -225,15 +233,15 @@ function scheduleMidiEvents(
         voice: Tone.Synth,
         maxPolyphony: POLY_SYNTH_MAX_POLYPHONY,
         options: polySynthOptionsForInstrument(instrumentId) ?? {},
-      }).connect(channel);
+      }).connect(destination);
       polySynths.set(key, synth);
     }
     return synth;
   };
 
   for (const event of events) {
-    const channel = channels.get(event.trackId);
-    if (!channel) continue;
+    const destination = destinations.get(event.trackId);
+    if (!destination) continue;
     const instrument = getInstrument(event.instrumentId);
 
     transport.schedule((time) => {
@@ -243,7 +251,7 @@ function scheduleMidiEvents(
           if (!hat) {
             hat = new Tone.NoiseSynth({
               envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
-            }).connect(channel);
+            }).connect(destination);
             hatSynths.set(event.trackId, hat);
           }
           hat.triggerAttackRelease(event.durationSeconds, time, event.velocity);
@@ -254,7 +262,7 @@ function scheduleMidiEvents(
               pitchDecay: 0.02,
               octaves: 4,
               envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.1 },
-            }).connect(channel);
+            }).connect(destination);
             drumSynths.set(event.trackId, drum);
           }
           drum.triggerAttackRelease(
@@ -265,7 +273,7 @@ function scheduleMidiEvents(
           );
         }
       } else {
-        getPoly(event.trackId, event.instrumentId, channel).triggerAttackRelease(
+        getPoly(event.trackId, event.instrumentId, destination).triggerAttackRelease(
           Tone.Frequency(event.pitch, "midi").toNote(),
           event.durationSeconds,
           time,
@@ -278,14 +286,14 @@ function scheduleMidiEvents(
 
 export function scheduleAudioEvents(
   events: readonly BounceAudioEvent[],
-  channels: Map<string, Tone.Panner>,
+  destinations: Map<string, Tone.ToneAudioNode>,
   buffers: Map<string, AudioBuffer>,
   transport: BounceTransport,
 ): void {
   for (const event of events) {
-    const channel = channels.get(event.trackId);
+    const destination = destinations.get(event.trackId);
     const audioBuffer = buffers.get(event.assetPath);
-    if (!channel || !audioBuffer) continue;
+    if (!destination || !audioBuffer) continue;
 
     const source =
       event.playerKind === "grainPlayer"
@@ -298,7 +306,7 @@ export function scheduleAudioEvents(
         : new Tone.Player(audioBuffer);
     const clipGain = new Tone.Gain(1);
     source.connect(clipGain);
-    clipGain.connect(channel);
+    clipGain.connect(destination);
 
     transport.schedule((time) => {
       clipGain.gain.cancelScheduledValues(time);
@@ -330,21 +338,35 @@ async function renderSchedule(
   report(options.onProgress, "rendering", 0.3, missingAssets);
 
   const rendered = await Tone.Offline(
-    ({ transport }) => {
+    async ({ transport }) => {
       const master = new Tone.Volume(Tone.gainToDb(schedule.masterVolume)).toDestination();
-      const channels = new Map<string, Tone.Panner>();
+      const destinations = new Map<string, Tone.ToneAudioNode>();
+      const insertChains: TrackInsertChain[] = [];
+
       for (const channel of schedule.channels) {
+        const insertChain = createTrackInsertChain(channel.inserts, {
+          onInsertWarning: (warning) => {
+            publishTrackInsertWarning({ trackId: channel.trackId, ...warning });
+          },
+          onInsertRecovered: (slot) => {
+            clearTrackInsertWarning(channel.trackId, slot);
+          },
+        });
+        insertChains.push(insertChain);
         const panner = new Tone.Panner(channel.pan);
         const volume = new Tone.Volume(Tone.gainToDb(channel.volume));
+        insertChain.output.connect(panner);
         panner.connect(volume);
         volume.connect(master);
-        channels.set(channel.trackId, panner);
+        destinations.set(channel.trackId, insertChain.input);
       }
 
-      scheduleMidiEvents(schedule.midiEvents, channels, transport);
+      await Promise.all(insertChains.map((chain) => chain.ready));
+
+      scheduleMidiEvents(schedule.midiEvents, destinations, transport);
       scheduleAudioEvents(
         schedule.audioEvents.filter((event) => buffers.has(event.assetPath)),
-        channels,
+        destinations,
         buffers,
         transport,
       );

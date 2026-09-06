@@ -1143,14 +1143,15 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-track-header {
+  --track-fx-column-width: 1.625rem;
   --track-ms-column-width: 2.375rem;
   --track-mix-column-width: 2.5rem;
 
   position: relative;
   display: grid;
   grid-template-columns:
-    auto minmax(0, 1fr) var(--track-ms-column-width)
-    var(--track-mix-column-width);
+    auto minmax(0, 1fr) var(--track-fx-column-width)
+    var(--track-ms-column-width) var(--track-mix-column-width);
   align-items: center;
   gap: 0.3125rem;
   padding: 0.1875rem 0.3125rem;
@@ -1170,6 +1171,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-track-header.is-inaudible .editor-track-type-tile,
+.editor-track-header.is-inaudible .editor-track-fx,
 .editor-track-header.is-inaudible .editor-track-ms,
 .editor-track-header.is-inaudible .editor-track-mix-controls {
   opacity: 0.46;
@@ -1180,6 +1182,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-track-header.is-row-compact {
+  --track-fx-column-width: 1.5rem;
   --track-ms-column-width: 2.125rem;
   --track-mix-column-width: 2.5rem;
 
@@ -1325,6 +1328,262 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-track-instrument-select:has(select:disabled) {
   cursor: not-allowed;
   opacity: 0.5;
+}
+
+.editor-track-fx {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.editor-track-fx-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.375rem;
+  height: 1.125rem;
+  padding: 0 0.1875rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--foreground) 6%, var(--surface-2));
+  color: var(--text-muted);
+  font-size: 0.5rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  cursor: pointer;
+  transition:
+    transform var(--motion-fast) var(--ease-out),
+    background var(--motion-fast) var(--ease-out),
+    border-color var(--motion-fast) var(--ease-out),
+    color var(--motion-fast) var(--ease-out);
+}
+
+.editor-track-fx-btn:hover {
+  color: var(--foreground);
+}
+
+.editor-track-fx-btn:active {
+  transform: scale(0.96);
+}
+
+.editor-track-fx-btn:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.editor-track-fx-btn.is-active {
+  border-color: color-mix(in srgb, var(--accent-selection) 55%, transparent);
+  background: color-mix(in srgb, var(--accent-selection) 16%, var(--surface-2));
+  color: var(--accent-selection);
+}
+
+.editor-track-fx-count {
+  position: absolute;
+  top: -0.1875rem;
+  right: -0.1875rem;
+  min-width: 0.6875rem;
+  height: 0.6875rem;
+  padding: 0 0.125rem;
+  border-radius: 999px;
+  background: var(--accent-selection);
+  color: var(--base-white);
+  font-size: 0.4375rem;
+  font-weight: 700;
+  line-height: 0.6875rem;
+}
+
+.editor-track-inserts-popover {
+  display: flex;
+  width: min(18rem, calc(100vw - 1rem));
+  max-height: min(24rem, calc(100vh - 4rem));
+  flex-direction: column;
+  gap: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.editor-track-inserts-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.75rem 0.75rem 0.625rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 82%, transparent);
+}
+
+.editor-track-inserts-title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.editor-track-inserts-chain {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  line-height: 1.3;
+}
+
+.editor-track-inserts-locked {
+  margin: 0.25rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  line-height: 1.3;
+}
+
+.editor-track-inserts-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.625rem 0.75rem;
+  overflow-y: auto;
+}
+
+.editor-track-inserts-footnote {
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.625rem;
+  border-top: 1px solid color-mix(in srgb, var(--border-subtle) 82%, transparent);
+  color: var(--text-muted);
+  font-size: 0.625rem;
+  line-height: 1.3;
+}
+
+.editor-track-inserts-alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem 0;
+}
+
+.editor-track-inserts-alert {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.375rem 0.5rem;
+  border: 1px solid color-mix(in srgb, var(--yellow) 45%, transparent);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--yellow) 10%, var(--surface-2));
+  color: var(--foreground);
+  font-size: 0.6875rem;
+  line-height: 1.3;
+}
+
+.editor-track-inserts-alert p {
+  margin: 0;
+}
+
+.editor-track-inserts-alert-dismiss {
+  flex-shrink: 0;
+  padding: 0.125rem 0.375rem;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 90%, transparent);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--foreground) 4%, var(--surface-2));
+  color: var(--text-muted);
+  font-size: 0.625rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.editor-track-insert-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding-bottom: 0.625rem;
+  border-bottom: 1px solid color-mix(in srgb, var(--border-subtle) 70%, transparent);
+}
+
+.editor-track-insert-slot:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.editor-track-insert-slot-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.editor-track-insert-slot-title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.editor-track-insert-slot-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.editor-track-insert-toggle,
+.editor-track-insert-reset {
+  padding: 0.125rem 0.375rem;
+  border: 1px solid color-mix(in srgb, var(--border-subtle) 90%, transparent);
+  border-radius: var(--radius-control);
+  background: color-mix(in srgb, var(--foreground) 4%, var(--surface-2));
+  color: var(--text-muted);
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.editor-track-insert-toggle[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent-selection) 55%, transparent);
+  background: color-mix(in srgb, var(--accent-selection) 14%, var(--surface-2));
+  color: var(--accent-selection);
+}
+
+.editor-track-insert-toggle:disabled,
+.editor-track-insert-reset:disabled,
+.editor-track-insert-param-slider[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.editor-track-insert-slot-status {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 0.625rem;
+  line-height: 1.2;
+}
+
+.editor-track-insert-params {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.editor-track-insert-param-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.25rem;
+}
+
+.editor-track-insert-param-label {
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+}
+
+.editor-track-insert-param-value {
+  color: var(--foreground);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-track-insert-param-slider {
+  width: 100%;
 }
 
 .editor-track-ms {

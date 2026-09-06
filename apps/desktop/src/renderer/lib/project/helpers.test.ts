@@ -190,6 +190,25 @@ describe("playback load keys", () => {
 
     expect(projectPlaybackContentLoadKey(store)).not.toBe(before);
   });
+
+  it("keeps playback content key stable and bumps mix key for insert edits", () => {
+    let store = createInitialStore();
+    const contentBefore = projectPlaybackContentLoadKey(store);
+    const mixBefore = projectPlaybackMixLoadKey(store);
+    const fingerprintBefore = projectPlaybackFingerprint(store);
+
+    store = projectReducer(store, {
+      type: "SET_TRACK_INSERT_PARAM",
+      trackId: "trk-drums",
+      slot: "eq",
+      param: "highDb",
+      value: 4,
+    });
+
+    expect(projectPlaybackContentLoadKey(store)).toBe(contentBefore);
+    expect(projectPlaybackFingerprint(store)).toBe(fingerprintBefore);
+    expect(projectPlaybackMixLoadKey(store)).not.toBe(mixBefore);
+  });
 });
 
 describe("project helpers", () => {

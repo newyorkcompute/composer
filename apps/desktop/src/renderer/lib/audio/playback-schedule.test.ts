@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 import { buildClipEnvelopeAutomation } from "./clip-envelope";
 import type { AudioClip, AudioTrack, Track } from "@/lib/project";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
@@ -300,6 +301,7 @@ describe("audioClipsForPlaybackSegment", () => {
     volume: 1,
     pan: 0,
     locked: false,
+    inserts: createDefaultTrackInserts(),
     clips,
   });
 

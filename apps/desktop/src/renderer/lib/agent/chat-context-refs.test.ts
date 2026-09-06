@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { DEFAULT_AUDIO_CLIP_FIELDS, type Project } from "@/lib/project/types";
@@ -200,6 +201,7 @@ describe("buildChatContextRefs", () => {
           volume: 1,
           pan: 0,
           locked: false,
+          inserts: createDefaultTrackInserts(),
           clips: [
             {
               id: "clip-vox",
@@ -374,6 +376,7 @@ describe("buildChatContextRefs", () => {
           volume: 1,
           pan: 0,
           locked: false,
+          inserts: createDefaultTrackInserts(),
           clips: [
             {
               id: "clip-stem",
@@ -415,6 +418,7 @@ describe("buildChatContextRefs", () => {
           volume: 1,
           pan: 0,
           locked: false,
+          inserts: createDefaultTrackInserts(),
           clips: [
             {
               id: "clip-stem",

@@ -2,6 +2,13 @@
 
 import type { InstrumentId } from "@composer/desktop/shared/instruments";
 import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
+import type {
+  CompressorInsertParamName,
+  EqInsertParamName,
+  ReverbInsertParamName,
+  TrackInsertSlotId,
+  TrackInserts,
+} from "@composer/desktop/shared/track-inserts";
 import type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
   NOTE_NAMES,
@@ -12,6 +19,13 @@ import {
 
 export type { InstrumentId };
 export type { ElevenLabsAudioGenerationMetadata };
+export type {
+  CompressorInsertParamName,
+  EqInsertParamName,
+  ReverbInsertParamName,
+  TrackInsertSlotId,
+  TrackInserts,
+} from "@composer/desktop/shared/track-inserts";
 export { NOTE_NAMES, SCALE_NAMES };
 export type { NoteName, ScaleName };
 
@@ -110,6 +124,7 @@ export interface TrackBase {
   volume: number;
   pan: number;
   locked: boolean;
+  inserts: TrackInserts;
 }
 
 export interface MidiTrack extends TrackBase {
@@ -247,4 +262,37 @@ export type StoreAction =
   | { type: "SET_TEMPO"; tempo: number }
   | { type: "SET_KEY"; key: NoteName }
   | { type: "SET_SCALE"; scale: ScaleName }
-  | { type: "SET_LENGTH_BARS"; lengthBars: Bar };
+  | { type: "SET_LENGTH_BARS"; lengthBars: Bar }
+  | {
+      type: "SET_TRACK_INSERT_BYPASS";
+      trackId: TrackId;
+      slot: TrackInsertSlotId;
+      bypass: boolean;
+    }
+  | {
+      type: "SET_TRACK_INSERT_PARAM";
+      trackId: TrackId;
+      slot: "eq";
+      param: EqInsertParamName;
+      value: number;
+    }
+  | {
+      type: "SET_TRACK_INSERT_PARAM";
+      trackId: TrackId;
+      slot: "compressor";
+      param: CompressorInsertParamName;
+      value: number;
+    }
+  | {
+      type: "SET_TRACK_INSERT_PARAM";
+      trackId: TrackId;
+      slot: "reverb";
+      param: ReverbInsertParamName;
+      value: number;
+    }
+  | {
+      type: "RESET_TRACK_INSERT";
+      trackId: TrackId;
+      slot: TrackInsertSlotId;
+      preserveBypass?: boolean;
+    };

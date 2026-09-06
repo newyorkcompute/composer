@@ -3,6 +3,7 @@ import { DEMO_PROJECT } from "@/lib/project/demo";
 import type { Project } from "@/lib/project";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import { resolveBottomEditorKind } from "./bottom-editor-kind";
+import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 
 const PROJECT_WITH_AUDIO: Project = {
   ...DEMO_PROJECT,
@@ -17,6 +18,7 @@ const PROJECT_WITH_AUDIO: Project = {
       volume: 0.8,
       pan: 0,
       locked: false,
+      inserts: createDefaultTrackInserts(),
       clips: [
         {
           id: "clip-vox",

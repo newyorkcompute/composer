@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 import { DEMO_PROJECT } from "@/lib/project";
 import type { AudioClip, Project } from "@/lib/project";
 import {
@@ -60,6 +61,7 @@ function projectWithStretchAudio(overrides?: Partial<Project>): Project {
         volume: 1,
         pan: 0,
         locked: false,
+        inserts: createDefaultTrackInserts(),
         clips: [stretchAudioClip({ startBeat: 4, durationBeats: 16 })],
       },
     ],
@@ -81,6 +83,7 @@ function projectWithAudio(overrides?: Partial<Project>): Project {
         volume: 0.8,
         pan: -0.25,
         locked: false,
+        inserts: createDefaultTrackInserts(),
         clips: [silentAudioClip()],
       },
       {
@@ -93,6 +96,7 @@ function projectWithAudio(overrides?: Partial<Project>): Project {
         volume: 1,
         pan: 0.25,
         locked: false,
+        inserts: createDefaultTrackInserts(),
         clips: [
           {
             id: "clip-bass",
@@ -137,6 +141,7 @@ describe("buildBounceSchedule instrumentId", () => {
             volume: 0.8,
             pan: -0.25,
             locked: false,
+            inserts: createDefaultTrackInserts(),
             clips: [silentAudioClip()],
           },
           {
@@ -149,6 +154,7 @@ describe("buildBounceSchedule instrumentId", () => {
             volume: 1,
             pan: 0.25,
             locked: false,
+            inserts: createDefaultTrackInserts(),
             clips: [
               {
                 id: "clip-bass",
@@ -182,10 +188,17 @@ describe("buildBounceSchedule", () => {
     expect(schedule.durationSeconds).toBeCloseTo((8 / 128) * 60, 5);
     expect(schedule.masterVolume).toBe(0.6);
     expect(schedule.channels).toHaveLength(2);
-    expect(schedule.channels).toEqual([
+    expect(schedule.channels.map(({ trackId, volume, pan }) => ({ trackId, volume, pan }))).toEqual([
       { trackId: "trk-audio", volume: 0.8, pan: -0.25 },
       { trackId: "trk-midi", volume: 1, pan: 0.25 },
     ]);
+    for (const channel of schedule.channels) {
+      expect(channel.inserts).toEqual(createDefaultTrackInserts());
+      expect(channel.inserts).not.toBe(
+        projectWithAudio({ masterVolume: 0.6 }).tracks.find((track) => track.id === channel.trackId)
+          ?.inserts,
+      );
+    }
     expect(schedule.midiEvents).toHaveLength(1);
     expect(schedule.audioEvents).toHaveLength(1);
     expect(schedule.requiredAssetPaths).toEqual(["assets/take.wav"]);
@@ -205,6 +218,7 @@ describe("buildBounceSchedule", () => {
             volume: 0.8,
             pan: -0.25,
             locked: false,
+            inserts: createDefaultTrackInserts(),
             clips: [silentAudioClip()],
           },
           {
@@ -217,6 +231,7 @@ describe("buildBounceSchedule", () => {
             volume: 1,
             pan: 0.25,
             locked: false,
+            inserts: createDefaultTrackInserts(),
             clips: [
               {
                 id: "clip-bass",
@@ -258,6 +273,7 @@ describe("buildBounceSchedule", () => {
             volume: 0.8,
             pan: -0.25,
             locked: false,
+            inserts: createDefaultTrackInserts(),
             clips: [silentAudioClip()],
           },
           {
@@ -270,6 +286,7 @@ describe("buildBounceSchedule", () => {
             volume: 1,
             pan: 0.25,
             locked: false,
+            inserts: createDefaultTrackInserts(),
             clips: [
               {
                 id: "clip-bass",
@@ -311,6 +328,7 @@ describe("buildBounceSchedule", () => {
             volume: 1,
             pan: -0.25,
             locked: false,
+            inserts: createDefaultTrackInserts(),
             clips: [
               silentAudioClip({
                 gain: 0.5,
@@ -358,7 +376,10 @@ describe("buildBounceSchedule", () => {
     });
 
     expect(schedule.masterVolume).toBe(1);
-    expect(schedule.channels).toEqual([{ trackId: "trk-midi", volume: 1, pan: 0.25 }]);
+    expect(schedule.channels.map(({ trackId, volume, pan }) => ({ trackId, volume, pan }))).toEqual([
+      { trackId: "trk-midi", volume: 1, pan: 0.25 },
+    ]);
+    expect(schedule.channels[0]?.inserts).toEqual(createDefaultTrackInserts());
   });
 
   it("schedules stretch clips with grain player timing and live parity", () => {
@@ -442,6 +463,7 @@ describe("buildBounceSchedule", () => {
           volume: 1,
           pan: 0,
           locked: false,
+          inserts: createDefaultTrackInserts(),
           clips: [clip],
         },
       ],
@@ -473,6 +495,7 @@ describe("buildBounceSchedule", () => {
             volume: 0.8,
             pan: -0.25,
             locked: false,
+            inserts: createDefaultTrackInserts(),
             clips: [silentAudioClip()],
           },
           {
@@ -485,6 +508,7 @@ describe("buildBounceSchedule", () => {
             volume: 1,
             pan: 0.25,
             locked: false,
+            inserts: createDefaultTrackInserts(),
             clips: [
               {
                 id: "clip-bass",
@@ -515,5 +539,32 @@ describe("buildBounceSchedule", () => {
     ]);
     expect(schedule.audioEvents).toHaveLength(1);
     expect(schedule.midiEvents).toHaveLength(1);
+  });
+
+  it("deep-clones channel inserts and extends duration for enabled reverb tails", () => {
+    const inserts = createDefaultTrackInserts();
+    inserts.reverb.bypass = false;
+    inserts.reverb.wet = 0.35;
+    inserts.reverb.preDelaySeconds = 0.02;
+    inserts.reverb.decaySeconds = 1.5;
+
+    const base = projectWithAudio();
+    const project: Project = {
+      ...base,
+      tracks: [
+        {
+          ...(base.tracks[0] as Extract<(typeof base.tracks)[number], { kind: "audio" }>),
+          inserts,
+        },
+        base.tracks[1]!,
+      ],
+    };
+
+    const schedule = buildBounceSchedule(project);
+    const baseDuration = (8 / project.tempo) * 60;
+    expect(schedule.reverbTailSeconds).toBeCloseTo(1.52, 5);
+    expect(schedule.durationSeconds).toBeCloseTo(baseDuration + 1.52, 5);
+    expect(schedule.channels[0]?.inserts).toEqual(inserts);
+    expect(schedule.channels[0]?.inserts).not.toBe(inserts);
   });
 });
