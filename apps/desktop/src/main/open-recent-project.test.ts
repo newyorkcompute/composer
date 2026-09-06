@@ -149,6 +149,71 @@ describe("openRecentProject", () => {
     expect(state.projectContentDirty).toBe(true);
   });
 
+  it("preserves newer content dirty=true updates during deferred open on failure", async () => {
+    const userData = await makeTempDir("composer-open-recent-deferred-dirty-");
+    const service = new ProjectService(userData);
+    await service.initialize();
+    showMessageBox.mockResolvedValue({ response: 1 });
+    const state = appState({ previewActive: true, projectContentDirty: false });
+
+    vi.spyOn(service, "openPath").mockImplementation(async () => {
+      state.projectContentDirty = true;
+      state.dirtySequence = 3;
+      throw new Error("bad project");
+    });
+
+    await openRecentProject({
+      mainWindow: {} as never,
+      projectService: service,
+      appState: state,
+      filePath: path.join(await makeTempDir("missing-"), PROJECT_FILENAME),
+      notifyPreviewDiscarded: vi.fn(),
+      notifyProjectOpened: vi.fn(),
+      dialogError: vi.fn(),
+    });
+
+    expect(state.projectContentDirty).toBe(true);
+    expect(state.previewActive).toBe(false);
+  });
+
+  it("preserves newer content dirty=false updates during deferred open on failure", async () => {
+    const userData = await makeTempDir("composer-open-recent-deferred-clean-");
+    const service = new ProjectService(userData);
+    await service.initialize();
+    showMessageBox.mockResolvedValue({ response: 1 });
+    const state = appState({ previewActive: true, projectContentDirty: true });
+
+    vi.spyOn(service, "openPath").mockImplementation(async () => {
+      state.projectContentDirty = false;
+      state.dirtySequence = 4;
+      throw new Error("bad project");
+    });
+
+    await openRecentProject({
+      mainWindow: {} as never,
+      projectService: service,
+      appState: state,
+      filePath: path.join(await makeTempDir("missing-"), PROJECT_FILENAME),
+      notifyPreviewDiscarded: vi.fn(),
+      notifyProjectOpened: vi.fn(),
+      dialogError: vi.fn(),
+    });
+
+    expect(state.projectContentDirty).toBe(false);
+    expect(state.previewActive).toBe(false);
+  });
+
+  it("does not block close with preview prompt after failed open with discarded preview", () => {
+    const state = appState({
+      previewActive: false,
+      previewActiveSuppressed: true,
+      projectContentDirty: true,
+    });
+
+    expect(state.previewActive).toBe(false);
+    expect(state.projectContentDirty).toBe(true);
+  });
+
   it("marks preview discarded on main immediately after confirm", () => {
     const state = appState({ previewActive: true });
     markPreviewDiscardedOnMain(state);
@@ -177,11 +242,15 @@ describe("openRecentProject", () => {
     const notifyProjectOpened = vi.fn(() => {
       order.push("projectOpened");
     });
+    const state = appState({
+      previewActive: true,
+      projectContentDirty: true,
+    });
 
     const opened = await openRecentProject({
       mainWindow: {} as never,
       projectService: service,
-      appState: appState({ previewActive: true }),
+      appState: state,
       filePath,
       notifyPreviewDiscarded,
       notifyProjectOpened,
@@ -194,6 +263,9 @@ describe("openRecentProject", () => {
       projectGeneration: generation,
     });
     expect(notifyProjectOpened).toHaveBeenCalledOnce();
+    expect(state.projectContentDirty).toBe(false);
+    expect(state.previewActive).toBe(false);
+    expect(state.previewActiveSuppressed).toBe(false);
   });
 
   it("skips previewDiscarded when no preview is active", async () => {

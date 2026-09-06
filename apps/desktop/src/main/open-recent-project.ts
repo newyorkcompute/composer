@@ -37,7 +37,6 @@ export async function openRecentProject(
 
   const hadActivePreview = appState.previewActive;
   const hadUnsavedContent = appState.projectContentDirty;
-  const contentDirtyBeforeOpen = appState.projectContentDirty;
 
   if (hadUnsavedContent || hadActivePreview) {
     const confirmed = await projectService.confirmDiscard(mainWindow, {
@@ -64,7 +63,6 @@ export async function openRecentProject(
     notifyProjectOpened(opened);
     return true;
   } catch (error) {
-    appState.projectContentDirty = contentDirtyBeforeOpen;
     await dialogError(
       "Could not open project",
       error instanceof Error ? error.message : "Unknown error",
