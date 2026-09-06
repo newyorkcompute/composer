@@ -9,7 +9,10 @@ import type { ProjectService } from "../project-service";
 import type { SampleLibraryService } from "../sample-library-service";
 
 export interface MainAppState {
-  projectDirty: boolean;
+  projectContentDirty: boolean;
+  previewActive: boolean;
+  dirtyProjectGeneration: number;
+  dirtySequence: number;
   forceClose: boolean;
   menuCanUndo: boolean;
   menuCanRedo: boolean;

@@ -104,7 +104,7 @@ describe("preview apply preflight", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("runs onAllowed before dispatch when preflight passes", () => {
+  it("runs onCommitted after dispatch when preflight passes", () => {
     let state = createInitialStore({ ...DEMO_PROJECT, sections: [] });
     state = projectReducer(state, {
       type: "START_PREVIEW",
@@ -122,14 +122,14 @@ describe("preview apply preflight", () => {
     });
 
     const order: string[] = [];
-    const onAllowed = vi.fn(() => {
-      order.push("onAllowed");
+    const onCommitted = vi.fn(() => {
+      order.push("onCommitted");
     });
     const dispatch = vi.fn((_action: StoreAction) => {
       order.push("dispatch");
     });
 
-    expect(commitPreviewWhenAllowed(state, dispatch, onAllowed)).toBe(true);
-    expect(order).toEqual(["onAllowed", "dispatch"]);
+    expect(commitPreviewWhenAllowed(state, dispatch, onCommitted)).toBe(true);
+    expect(order).toEqual(["dispatch", "onCommitted"]);
   });
 });

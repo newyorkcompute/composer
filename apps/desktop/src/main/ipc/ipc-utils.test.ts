@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   parseEditHistoryState,
   parseImportContext,
+  parseProjectDirtyState,
+  parseSyncPreviewManifestInput,
   toUint8Array,
 } from "./ipc-utils";
 
@@ -57,5 +59,51 @@ describe("parseEditHistoryState", () => {
     expect(() =>
       parseEditHistoryState({ canUndo: "yes", canRedo: false }),
     ).toThrow(/Invalid edit history state/i);
+  });
+});
+
+describe("parseSyncPreviewManifestInput", () => {
+  it("validates asset count, string length, and relative paths", () => {
+    expect(
+      parseSyncPreviewManifestInput({
+        projectGeneration: 1,
+        assets: ["assets/a.wav"],
+      }),
+    ).toEqual({
+      projectGeneration: 1,
+      assets: ["assets/a.wav"],
+    });
+
+    expect(() =>
+      parseSyncPreviewManifestInput({
+        projectGeneration: 1,
+        assets: ["../escape.wav"],
+      }),
+    ).toThrow(/assets directory/i);
+
+    expect(() =>
+      parseSyncPreviewManifestInput({
+        projectGeneration: 1,
+        assets: ["".padEnd(513, "a")],
+      }),
+    ).toThrow(/Invalid preview manifest/i);
+  });
+});
+
+describe("parseProjectDirtyState", () => {
+  it("accepts generation and monotonic sequence", () => {
+    expect(
+      parseProjectDirtyState({
+        contentDirty: false,
+        previewActive: true,
+        projectGeneration: 4,
+        sequence: 2,
+      }),
+    ).toEqual({
+      contentDirty: false,
+      previewActive: true,
+      projectGeneration: 4,
+      sequence: 2,
+    });
   });
 });

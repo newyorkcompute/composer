@@ -21,6 +21,7 @@ import type {
 import { AGENT_IPC_CHANNELS } from "./agent-chat";
 import type { StoredChat } from "./chat-file";
 import type { Project } from "../renderer/lib/project";
+import type { SyncPreviewManifestInput } from "./preview-manifest";
 import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import type { MusicInpaintConfirmationRequiredEnvelope } from "@composer/desktop/shared/music-inpaint-schema";
 import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
@@ -81,6 +82,9 @@ export const IPC_CHANNELS = {
   projectAutosave: "project:autosave",
   projectRecovery: "project:recovery",
   projectSetDirty: "project:set-dirty",
+  projectSyncPreviewManifest: "project:sync-preview-manifest",
+  projectClearPreviewManifest: "project:clear-preview-manifest",
+  projectRejectPreviewManifest: "project:reject-preview-manifest",
   projectConfirmDiscard: "project:confirm-discard",
   importMidi: "file:import-midi",
   importAudio: "file:import-audio",
@@ -99,6 +103,7 @@ export const IPC_CHANNELS = {
   menuCommand: "menu:command",
   menuSetHistoryState: "menu:set-history-state",
   projectOpened: "menu:project-opened",
+  previewDiscardedByMain: "project:preview-discarded-by-main",
   requestSaveBeforeClose: "app:request-save-before-close",
   closeResponse: "app:close-response",
   chatLoad: "chat:load",
@@ -125,8 +130,17 @@ export interface RecentProject {
   openedAt: string;
 }
 
+export interface ProjectDirtyState {
+  contentDirty: boolean;
+  previewActive: boolean;
+  projectGeneration: number;
+  sequence: number;
+}
+
 export interface ProjectSessionResult {
   projectGeneration: number;
+  discardedStalePreview?: boolean;
+  stalePreviewAssetsRemoved?: number;
 }
 
 export interface OpenProjectResult extends ProjectSessionResult {
@@ -139,6 +153,21 @@ export interface ImportContext {
 
 export interface SaveProjectResult {
   saved: true;
+}
+
+export interface RejectPreviewManifestResult {
+  deleted: string[];
+  failures: string[];
+}
+
+export interface ConfirmDiscardOptions {
+  hasUnsavedContent: boolean;
+  hasActivePreview: boolean;
+  projectGeneration?: number;
+}
+
+export interface PreviewDiscardedByMainEvent {
+  projectGeneration: number;
 }
 
 export interface ImportedMidiFile {
@@ -255,8 +284,16 @@ export interface ComposerDesktopApi {
     getGeneration(): Promise<ProjectSessionResult>;
     autosave(project: Project): Promise<void>;
     loadRecovery(): Promise<OpenProjectResult | null>;
-    setDirty(dirty: boolean): Promise<void>;
-    confirmDiscard(): Promise<boolean>;
+    setDirty(state: ProjectDirtyState): Promise<void>;
+    syncPreviewManifest(
+      manifest: SyncPreviewManifestInput,
+      syncToken: number,
+    ): Promise<void>;
+    clearPreviewManifest(syncToken: number): Promise<void>;
+    rejectPreviewManifest(
+      projectGeneration: number,
+    ): Promise<RejectPreviewManifestResult>;
+    confirmDiscard(options?: ConfirmDiscardOptions): Promise<boolean>;
   };
   files: {
     importMidi(): Promise<ImportedMidiFile | null>;
@@ -289,6 +326,9 @@ export interface ComposerDesktopApi {
     onMenuCommand(listener: (command: MenuCommand) => void): () => void;
     setHistoryState(state: EditHistoryState): Promise<void>;
     onProjectOpened(listener: (result: OpenProjectResult) => void): () => void;
+    onPreviewDiscardedByMain(
+      listener: (event: PreviewDiscardedByMainEvent) => void,
+    ): () => void;
     onSaveBeforeClose(listener: () => void): () => void;
     respondToClose(saved: boolean): Promise<void>;
   };

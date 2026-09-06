@@ -91,7 +91,7 @@ export { resolveClipGroupItems } from "@/lib/agent/chat-tools-clip-edit";
 export type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 export {
   clearPendingPreviewAssets,
-  takePendingPreviewAssets,
+  takePendingPreviewAssetsForGeneration as takePendingPreviewAssets,
   registerPendingPreviewAsset,
 } from "@/lib/music/pending-preview-assets";
 
@@ -573,7 +573,7 @@ async function runInpaintAudioSelection(
     activeTakeId: take.id,
   });
   deps.dispatch({ type: "START_PREVIEW", transaction });
-  registerPendingPreviewAsset(imported.assetPath);
+  registerPendingPreviewAsset(imported.assetPath, deps.getProjectGeneration());
 
   return {
     status: "preview-created",
@@ -823,7 +823,7 @@ async function runGenerateAudioWithReference(
       activeTakeId: take.id,
     });
     deps.dispatch({ type: "START_PREVIEW", transaction });
-    registerPendingPreviewAsset(imported.assetPath);
+    registerPendingPreviewAsset(imported.assetPath, deps.getProjectGeneration());
 
     return {
       status: "preview-created",
@@ -968,7 +968,7 @@ async function runSeparateAudioStems(
     });
     deps.dispatch({ type: "START_PREVIEW", transaction });
     for (const assetPath of preview.stagedAssetPaths) {
-      registerPendingPreviewAsset(assetPath);
+      registerPendingPreviewAsset(assetPath, deps.getProjectGeneration());
     }
 
     return {

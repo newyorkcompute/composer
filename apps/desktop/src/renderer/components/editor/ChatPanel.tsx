@@ -211,10 +211,13 @@ export function ChatPanel({
     messages,
     error,
     isBusy,
+    controlsDisabled,
     stop,
     clearError,
     applyPreview,
     rejectPreview,
+    applyError,
+    rejectError,
     contextRefs,
     audioTrack,
     referenceConditioningClip,
@@ -292,7 +295,8 @@ export function ChatPanel({
       {preview && (
         <ChatPreviewControls
           preview={preview}
-          isBusy={isBusy}
+          isBusy={controlsDisabled}
+          actionError={applyError?.message ?? rejectError?.message ?? null}
           onSelectTake={(takeId) =>
             dispatch({ type: "SET_ACTIVE_TAKE", takeId })
           }
@@ -392,7 +396,7 @@ export function ChatPanel({
             className="min-h-10 max-h-40 resize-none pr-10 text-sm"
             rows={1}
             aria-label="Composer prompt"
-            disabled={isBusy}
+            disabled={controlsDisabled}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();

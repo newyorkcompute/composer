@@ -196,9 +196,9 @@ describe("separateAudioStems chat tool", () => {
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({ type: "START_PREVIEW" }),
     );
-    expect(takePendingPreviewAssets()).toEqual([
-      "assets/vocals.mp3",
-      "assets/drums.mp3",
+    expect(takePendingPreviewAssets(0)).toEqual([
+      { assetPath: "assets/vocals.mp3", projectGeneration: 0 },
+      { assetPath: "assets/drums.mp3", projectGeneration: 0 },
     ]);
   });
 

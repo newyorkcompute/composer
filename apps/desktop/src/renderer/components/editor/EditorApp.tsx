@@ -42,13 +42,15 @@ import type { CompositionPlan } from "@composer/desktop/shared/music-generation-
 import { useAudioInpaintTarget } from "@/hooks/useAudioInpaintTarget";
 import { useAudioReferenceConditioningTarget } from "@/hooks/useAudioReferenceConditioningTarget";
 import { useAudioStemSeparationTarget } from "@/hooks/useAudioStemSeparationTarget";
+import { usePreviewActions, PreviewActionsProvider } from "@/hooks/PreviewActionsProvider";
+import { GlobalPreviewBanner } from "./GlobalPreviewBanner";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { useActiveEditingSurface } from "@/hooks/useActiveEditingSurface";
 import { useEditorFileImport } from "@/hooks/useEditorFileImport";
 import { useEditorShell } from "@/hooks/useEditorShell";
 
 function EditorAppInner() {
-  const { project, dispatch } = useProjectStore();
+  const { project, store, dispatch } = useProjectStore();
   useArrangementSessionProjectSync();
   useClearTrackSelectionOnOutsideClick();
   useSpaceTransportShortcut();
@@ -77,9 +79,19 @@ function EditorAppInner() {
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
   const [planOpenRequest, setPlanOpenRequest] =
     useState<ExternalPlanOpenRequest | null>(null);
+  const {
+    applyPreview,
+    rejectPreview,
+    applyError,
+    rejectError,
+    isRejecting,
+    controlsDisabled,
+  } = usePreviewActions();
+  const preview = store.preview;
 
   const openComposer = useCallback(() => {
     setComposerOpen(true);
+    setRightRailTab("composer");
   }, []);
 
   const closeComposer = useCallback(() => {
@@ -282,6 +294,19 @@ function EditorAppInner() {
         composerOpen={composerOpen}
         onComposerToggle={toggleComposer}
       />
+      {preview ? (
+        <GlobalPreviewBanner
+          project={store.committed}
+          preview={preview}
+          isBusy={controlsDisabled}
+          isRejecting={isRejecting}
+          applyError={applyError}
+          rejectError={rejectError}
+          onApply={applyPreview}
+          onReject={rejectPreview}
+          onRevealComposer={openComposer}
+        />
+      ) : null}
       <div
         className="editor-main"
         data-active-editing-surface={visualActiveEditingSurface}
@@ -389,7 +414,9 @@ export function EditorApp() {
     <ArrangementZoomProvider>
       <ArrangementSessionProvider>
         <ScopeRangeSyncProvider>
-          <EditorAppInner />
+          <PreviewActionsProvider>
+            <EditorAppInner />
+          </PreviewActionsProvider>
         </ScopeRangeSyncProvider>
       </ArrangementSessionProvider>
     </ArrangementZoomProvider>

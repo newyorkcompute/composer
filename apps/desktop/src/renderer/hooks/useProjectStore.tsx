@@ -35,6 +35,10 @@ import {
   type ProjectSelectionSnapshot,
 } from "./project-store-subscription";
 import { useProjectPersistence } from "./useProjectPersistence";
+import {
+  clearPreviewRegistryOnProjectLoad,
+} from "@/lib/preview/preview-actions";
+import { handlePreviewDiscardedByMain } from "@/lib/preview/preview-lifecycle";
 
 interface ProjectStoreContextValue {
   store: ProjectStore;
@@ -44,6 +48,8 @@ interface ProjectStoreContextValue {
   canUndo: boolean;
   canRedo: boolean;
   isDirty: boolean;
+  isContentDirty: boolean;
+  isPreviewActive: boolean;
   newProject: () => Promise<void>;
   openProject: () => Promise<void>;
   saveProject: () => Promise<boolean>;
@@ -61,6 +67,8 @@ interface ProjectStoreRuntimeContextValue {
 interface ProjectStoreMetaContextValue {
   projectGeneration: number;
   isDirty: boolean;
+  isContentDirty: boolean;
+  isPreviewActive: boolean;
   newProject: () => Promise<void>;
   openProject: () => Promise<void>;
   saveProject: () => Promise<boolean>;
@@ -83,6 +91,15 @@ const SERVER_SELECTION_SNAPSHOT: ProjectSelectionSnapshot = {
   selection: DEMO_PROJECT.selection,
 };
 
+function stalePreviewNoticeMessage(removedCount?: number): string {
+  if (removedCount != null && removedCount > 0) {
+    return removedCount === 1
+      ? "Discarded 1 unfinished preview file from the previous session."
+      : `Discarded ${removedCount} unfinished preview files from the previous session.`;
+  }
+  return "Discarded an unfinished preview from the previous session.";
+}
+
 function activateWaveformSession(projectId: string, generation: number): void {
   resetWaveformCacheForSession(`${generation}:${projectId}`);
 }
@@ -93,7 +110,7 @@ function useProjectStoreRuntime(): ProjectStoreRuntimeContextValue {
   return ctx;
 }
 
-function useProjectStoreMeta(): ProjectStoreMetaContextValue {
+export function useProjectStoreMeta(): ProjectStoreMetaContextValue {
   const ctx = useContext(ProjectStoreMetaContext);
   if (!ctx) throw new Error("useProjectStore must be used within ProjectStoreProvider");
   return ctx;
@@ -120,10 +137,14 @@ function useProjectSelectionSnapshot(): ProjectSelectionSnapshot {
 export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   const [store, dispatch] = useReducer(projectReducer, undefined, createInitialStore);
   const [projectGeneration, setProjectGeneration] = useState(1);
+  const projectGenerationRef = useRef(projectGeneration);
   const storeRef = useRef(store);
   useLayoutEffect(() => {
     storeRef.current = store;
   });
+  useLayoutEffect(() => {
+    projectGenerationRef.current = projectGeneration;
+  }, [projectGeneration]);
 
   const canUndo = store.past.length > 0;
   const canRedo = store.future.length > 0;
@@ -139,16 +160,31 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   subscriptionsRef.current.syncFromReact(store, canUndo, canRedo);
 
   const onRecoveryProject = useCallback(
-    (project: ProjectStore["committed"], generation: number) => {
+    (
+      project: ProjectStore["committed"],
+      generation: number,
+      discardedStalePreview?: boolean,
+      stalePreviewAssetsRemoved?: number,
+    ) => {
+      clearPreviewRegistryOnProjectLoad();
       activateWaveformSession(project.id, generation);
       dispatch({ type: "LOAD_PROJECT", project });
       setProjectGeneration(generation);
+      if (discardedStalePreview) {
+        setStalePreviewNotice(stalePreviewNoticeMessage(stalePreviewAssetsRemoved));
+      }
     },
     [],
   );
 
+  const [stalePreviewNotice, setStalePreviewNotice] = useState<string | null>(
+    null,
+  );
+
   const {
     isDirty,
+    isContentDirty,
+    isPreviewActive,
     setSavedRevision,
     saveProject,
     saveProjectAs,
@@ -156,15 +192,26 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   } = useProjectPersistence({
     store,
     storeRef,
+    projectGeneration,
+    dispatch,
     onRecoveryProject,
   });
 
   const openLoadedProject = useCallback(
-    (project: ProjectStore["committed"], generation: number) => {
+    (
+      project: ProjectStore["committed"],
+      generation: number,
+      discardedStalePreview?: boolean,
+      stalePreviewAssetsRemoved?: number,
+    ) => {
+      clearPreviewRegistryOnProjectLoad();
       activateWaveformSession(project.id, generation);
       dispatch({ type: "LOAD_PROJECT", project });
       setSavedRevision(0);
       setProjectGeneration(generation);
+      if (discardedStalePreview) {
+        setStalePreviewNotice(stalePreviewNoticeMessage(stalePreviewAssetsRemoved));
+      }
     },
     [setSavedRevision],
   );
@@ -173,7 +220,14 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     if (!(await confirmReplacement())) return;
     try {
       const result = await window.composer.projects.open();
-      if (result) openLoadedProject(result.project, result.projectGeneration);
+      if (result) {
+        openLoadedProject(
+          result.project,
+          result.projectGeneration,
+          result.discardedStalePreview,
+          result.stalePreviewAssetsRemoved,
+        );
+      }
     } catch (error) {
       console.error("Could not open Composer project:", error);
     }
@@ -187,6 +241,11 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       dispatch({ type: "LOAD_PROJECT", project: DEMO_PROJECT });
       setSavedRevision(0);
       setProjectGeneration(result.projectGeneration);
+      if (result.discardedStalePreview) {
+        setStalePreviewNotice(
+          stalePreviewNoticeMessage(result.stalePreviewAssetsRemoved),
+        );
+      }
     } catch (error) {
       console.error("Could not create Composer project:", error);
     }
@@ -270,9 +329,26 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   useEffect(
     () =>
       window.composer.app.onProjectOpened((result) => {
-        openLoadedProject(result.project, result.projectGeneration);
+        openLoadedProject(
+          result.project,
+          result.projectGeneration,
+          result.discardedStalePreview,
+          result.stalePreviewAssetsRemoved,
+        );
       }),
     [openLoadedProject],
+  );
+
+  useEffect(
+    () =>
+      window.composer.app.onPreviewDiscardedByMain((event) => {
+        handlePreviewDiscardedByMain(
+          event,
+          projectGenerationRef.current,
+          dispatch,
+        );
+      }),
+    [dispatch],
   );
 
   useEffect(() => {
@@ -284,9 +360,20 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
           result.projectGeneration,
         );
         setProjectGeneration(result.projectGeneration);
+        if (result.discardedStalePreview) {
+          setStalePreviewNotice(
+            stalePreviewNoticeMessage(result.stalePreviewAssetsRemoved),
+          );
+        }
       })
       .catch(console.error);
   }, []);
+
+  useEffect(() => {
+    if (!stalePreviewNotice) return;
+    const timeout = window.setTimeout(() => setStalePreviewNotice(null), 8000);
+    return () => window.clearTimeout(timeout);
+  }, [stalePreviewNotice]);
 
   const subscriptions = subscriptionsRef.current;
   const runtimeRef = useRef<ProjectStoreRuntimeContextValue | null>(null);
@@ -307,17 +394,33 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     () => ({
       projectGeneration,
       isDirty,
+      isContentDirty,
+      isPreviewActive,
       newProject,
       openProject,
       saveProject,
       saveProjectAs,
     }),
-    [isDirty, newProject, openProject, projectGeneration, saveProject, saveProjectAs],
+    [
+      isContentDirty,
+      isDirty,
+      isPreviewActive,
+      newProject,
+      openProject,
+      projectGeneration,
+      saveProject,
+      saveProjectAs,
+    ],
   );
 
   return (
     <ProjectStoreRuntimeContext.Provider value={runtimeRef.current}>
       <ProjectStoreMetaContext.Provider value={metaValue}>
+        {stalePreviewNotice ? (
+          <div className="editor-stale-preview-notice" role="status" aria-live="polite">
+            {stalePreviewNotice}
+          </div>
+        ) : null}
         {children}
       </ProjectStoreMetaContext.Provider>
     </ProjectStoreRuntimeContext.Provider>
@@ -391,6 +494,8 @@ export function useProjectStore(): ProjectStoreContextValue {
       canUndo: content.canUndo,
       canRedo: content.canRedo,
       isDirty: meta.isDirty,
+      isContentDirty: meta.isContentDirty,
+      isPreviewActive: meta.isPreviewActive,
       newProject: meta.newProject,
       openProject: meta.openProject,
       saveProject: meta.saveProject,

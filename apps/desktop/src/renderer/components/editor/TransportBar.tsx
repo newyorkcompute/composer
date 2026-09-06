@@ -32,7 +32,7 @@ import {
 } from "@/components/ui/tooltip";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useProjectExport } from "@/hooks/useProjectExport";
-import { useProjectContent } from "@/hooks/useProjectStore";
+import { useProjectContent, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
 import { transportBeatDigits } from "@/lib/editor/transport-readout";
 import { playbackEngine } from "@/lib/audio/playback-engine";
@@ -125,6 +125,7 @@ function TransportBeatReadout({
 
 export function TransportBar({ composerOpen, onComposerToggle }: TransportBarProps) {
   const { project, dispatch, canUndo, canRedo } = useProjectContent();
+  const { isContentDirty, isPreviewActive } = useProjectStoreMeta();
   const { isPlaying, play, stop } = usePlayback();
   const { cycleEnabled, toggleCycle } = useArrangementSession();
   const {
@@ -257,6 +258,15 @@ export function TransportBar({ composerOpen, onComposerToggle }: TransportBarPro
 
       <div className="editor-transport-center">
         <h1 className="truncate text-sm font-semibold tracking-tight">{project.name}</h1>
+        {isPreviewActive ? (
+          <span className="editor-transport-status editor-transport-status-preview">
+            Unapplied preview
+          </span>
+        ) : isContentDirty ? (
+          <span className="editor-transport-status editor-transport-status-dirty">
+            Unsaved changes
+          </span>
+        ) : null}
       </div>
 
       <div className="editor-transport-end">

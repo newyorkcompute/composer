@@ -22,6 +22,7 @@ import { MusicFinetuneService } from "./main/music-finetune-service";
 import { registerIpcHandlers, type MainAppState } from "./main/ipc";
 import { SampleLibraryService } from "./main/sample-library-service";
 import { ProjectService } from "./main/project-service";
+import { openRecentProject } from "./main/open-recent-project";
 import {
   IPC_CHANNELS,
   type MenuCommand,
@@ -48,7 +49,10 @@ let mainWindow: BrowserWindow | null = null;
 let projectService: ProjectService | null = null;
 
 const appState: MainAppState = {
-  projectDirty: false,
+  projectContentDirty: false,
+  previewActive: false,
+  dirtyProjectGeneration: 0,
+  dirtySequence: 0,
   forceClose: false,
   menuCanUndo: false,
   menuCanRedo: false,
@@ -137,25 +141,27 @@ async function rebuildApplicationMenu(): Promise<void> {
                   label: item.name,
                   click: async () => {
                     if (!mainWindow || !projectService) return;
-                    if (
-                      appState.projectDirty &&
-                      !(await projectService.confirmDiscard(mainWindow))
-                    ) {
-                      return;
-                    }
-                    try {
-                      const opened = await projectService.openPath(item.filePath);
-                      appState.projectDirty = false;
-                      mainWindow.webContents.send(
-                        IPC_CHANNELS.projectOpened,
-                        opened,
-                      );
+                    const opened = await openRecentProject({
+                      mainWindow,
+                      projectService,
+                      appState,
+                      filePath: item.filePath,
+                      notifyPreviewDiscarded: (event) => {
+                        mainWindow!.webContents.send(
+                          IPC_CHANNELS.previewDiscardedByMain,
+                          event,
+                        );
+                      },
+                      notifyProjectOpened: (result) => {
+                        mainWindow!.webContents.send(
+                          IPC_CHANNELS.projectOpened,
+                          result,
+                        );
+                      },
+                      dialogError,
+                    });
+                    if (opened) {
                       await rebuildApplicationMenu();
-                    } catch (error) {
-                      await dialogError(
-                        "Could not open project",
-                        error instanceof Error ? error.message : "Unknown error",
-                      );
                     }
                   },
                 }))
@@ -326,7 +332,13 @@ const createWindow = () => {
   });
 
   mainWindow.on("close", (event) => {
-    if (appState.forceClose || !appState.projectDirty || !mainWindow || !projectService) return;
+    if (appState.forceClose || !mainWindow || !projectService) return;
+    if (appState.previewActive) {
+      event.preventDefault();
+      void projectService.promptPreviewClose(mainWindow);
+      return;
+    }
+    if (!appState.projectContentDirty) return;
     event.preventDefault();
     void projectService
       .promptClose(mainWindow)

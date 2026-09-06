@@ -40,12 +40,27 @@ export function createInitialStore(project: Project = DEMO_PROJECT): ProjectStor
   };
 }
 
+/** True when committed content differs from the last saved revision. */
+export function isProjectCommittedContentDirty(
+  store: ProjectStore,
+  savedRevision: number,
+): boolean {
+  return store.contentRevision !== savedRevision;
+}
+
+export function isPreviewActive(store: ProjectStore): boolean {
+  return store.preview !== null;
+}
+
 /** True when committed content differs from last save/load or a preview is active. */
 export function isProjectContentDirty(
   store: ProjectStore,
   savedRevision: number,
 ): boolean {
-  return store.contentRevision !== savedRevision || store.preview !== null;
+  return (
+    isProjectCommittedContentDirty(store, savedRevision) ||
+    isPreviewActive(store)
+  );
 }
 
 export function projectReducer(state: ProjectStore, action: StoreAction): ProjectStore {

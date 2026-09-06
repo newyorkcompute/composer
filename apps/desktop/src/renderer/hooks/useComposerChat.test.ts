@@ -61,6 +61,9 @@ describe("useComposerChat stop", () => {
           load: vi.fn().mockResolvedValue(null),
           save: vi.fn(),
         },
+        projects: {
+          clearPreviewManifest: vi.fn().mockResolvedValue(undefined),
+        },
       },
     });
   });

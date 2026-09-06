@@ -13,15 +13,14 @@ import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separatio
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import { buildCompactProjectContext } from "@/lib/agent/context";
 import {
-  clearPendingPreviewAssets,
   executeChatTool,
-  takePendingPreviewAssets,
   type ChatToolDeps,
 } from "@/lib/agent/chat-tools";
 import { IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
 import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
 import { clearTrackedMusicProgress } from "@/lib/music/music-ipc";
-import { commitPreviewWhenAllowed } from "@/lib/project/preview-apply";
+import { clearPreviewRegistryOnProjectLoad } from "@/lib/preview/preview-actions";
+import { setComposerChatBusy } from "@/lib/preview/composer-chat-activity";
 import { useProjectStore } from "@/hooks/useProjectStore";
 
 export interface ComposerChatHelpers {
@@ -32,8 +31,6 @@ export interface ComposerChatHelpers {
   sendChatMessage(text: string, contextRefs?: AgentContextRef[]): void;
   stop(): void;
   clearError(): void;
-  applyPreview(): void;
-  rejectPreview(): void;
 }
 
 export interface UseComposerChatOptions {
@@ -141,7 +138,7 @@ export function useComposerChat(
   useEffect(() => {
     if (loadedKeyRef.current === persistenceKey) return;
     loadedKeyRef.current = persistenceKey;
-    clearPendingPreviewAssets();
+    clearPreviewRegistryOnProjectLoad();
     let cancelled = false;
     void window.composer.chat
       .load()
@@ -187,27 +184,18 @@ export function useComposerChat(
     [sendMessage],
   );
 
-  const applyPreview = useCallback(() => {
-    commitPreviewWhenAllowed(storeRef.current, dispatch, clearPendingPreviewAssets);
-  }, [dispatch]);
+  const isBusy = status === "submitted" || status === "streaming";
 
-  const rejectPreview = useCallback(() => {
-    dispatch({ type: "REJECT_PREVIEW" });
-    const generation = generationRef.current;
-    for (const assetPath of takePendingPreviewAssets()) {
-      void window.composer.files
-        .deleteStagedAsset(assetPath, { projectGeneration: generation })
-        .catch(() => {
-          // Best-effort cleanup of rejected generated audio.
-        });
-    }
-  }, [dispatch]);
+  useEffect(() => {
+    setComposerChatBusy(isBusy);
+    return () => setComposerChatBusy(false);
+  }, [isBusy]);
 
   return {
     messages,
     status,
     error,
-    isBusy: status === "submitted" || status === "streaming",
+    isBusy,
     sendChatMessage,
     stop: () => {
       cancelTrackedMusicRequests();
@@ -215,7 +203,5 @@ export function useComposerChat(
       stop();
     },
     clearError,
-    applyPreview,
-    rejectPreview,
   };
 }

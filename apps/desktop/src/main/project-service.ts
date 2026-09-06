@@ -33,8 +33,10 @@ import type {
   OpenProjectResult,
   ProjectSessionResult,
   RecentProject,
+  RejectPreviewManifestResult,
   SaveProjectResult,
   StemWavExport,
+  ConfirmDiscardOptions,
 } from "../shared/ipc";
 import {
   assertRelativeAssetPath,
@@ -44,11 +46,22 @@ import {
 } from "./project-asset-write";
 import { runManualSaveWithBackup } from "./project-manual-backup";
 import {
+  collectReferencedAudioAssetPaths,
   ASSETS_DIRECTORY,
   clearRecoveryDirectory,
   PROJECT_FILENAME,
   runRecoveryAutosave,
 } from "./recovery-autosave";
+import {
+  cleanupStalePreviewManifest,
+  migratePreviewManifest,
+  rejectPreviewManifestAssets,
+  removePreviewManifest,
+  scanStaleWorkingProjectManifests,
+  writePreviewManifest,
+} from "./preview-manifest";
+import type { PreviewManifestCleanupResult } from "../shared/preview-manifest";
+import { parseSyncPreviewManifestInput } from "./ipc/ipc-utils";
 
 function safeFilename(filename: string): string {
   const extension = path.extname(filename).toLowerCase();
@@ -107,6 +120,9 @@ export class ProjectService {
   private projectGeneration = 1;
   private operationTail: Promise<void> = Promise.resolve();
   private readonly stagedAssetRoots = new Map<string, string>();
+  private previewManifestSyncToken = 0;
+  private previewClosePromptOpen = false;
+  private pendingBootstrapSession: ProjectSessionResult | null = null;
 
   constructor(private readonly userDataDirectory: string) {
     this.assetRoot = path.join(
@@ -118,14 +134,103 @@ export class ProjectService {
     this.recentFile = path.join(userDataDirectory, "recent-projects.json");
   }
 
-  async initialize(): Promise<void> {
+  async initialize(): Promise<ProjectSessionResult> {
     await mkdir(path.join(this.assetRoot, ASSETS_DIRECTORY), {
       recursive: true,
     });
+    const workingCleanup = await scanStaleWorkingProjectManifests(
+      this.userDataDirectory,
+      this.assetRoot,
+    );
+    const currentCleanup = await cleanupStalePreviewManifest(
+      this.assetRoot,
+      new Set<string>(),
+    );
+    const removedAssetCount =
+      workingCleanup.removedAssetCount + currentCleanup.removedAssetCount;
+    const session: ProjectSessionResult = {
+      projectGeneration: this.projectGeneration,
+      discardedStalePreview: removedAssetCount > 0,
+      stalePreviewAssetsRemoved: removedAssetCount,
+    };
+    this.pendingBootstrapSession = session;
+    return session;
   }
 
   getGeneration(): ProjectSessionResult {
+    if (this.pendingBootstrapSession) {
+      const session = this.pendingBootstrapSession;
+      this.pendingBootstrapSession = null;
+      return session;
+    }
     return { projectGeneration: this.projectGeneration };
+  }
+
+  private sessionCleanupTotals(
+    ...results: Array<{ removedAssetCount: number }>
+  ): Pick<ProjectSessionResult, "discardedStalePreview" | "stalePreviewAssetsRemoved"> {
+    const removedAssetCount = results.reduce(
+      (total, result) => total + result.removedAssetCount,
+      0,
+    );
+    return {
+      discardedStalePreview: removedAssetCount > 0,
+      stalePreviewAssetsRemoved: removedAssetCount,
+    };
+  }
+
+  private async cleanupPreviewManifestForProject(
+    project: Project,
+  ): Promise<PreviewManifestCleanupResult> {
+    return cleanupStalePreviewManifest(
+      this.assetRoot,
+      new Set(collectReferencedAudioAssetPaths(project)),
+    );
+  }
+
+  async syncPreviewManifest(
+    manifestInput: unknown,
+    syncToken: number,
+  ): Promise<void> {
+    if (syncToken <= this.previewManifestSyncToken) return;
+    const manifest = parseSyncPreviewManifestInput(manifestInput);
+    if (manifest.projectGeneration !== this.projectGeneration) return;
+    await this.enqueueOperation(async () => {
+      if (syncToken <= this.previewManifestSyncToken) return;
+      if (manifest.projectGeneration !== this.projectGeneration) return;
+      this.previewManifestSyncToken = syncToken;
+      if (manifest.assets.length === 0) {
+        await removePreviewManifest(this.assetRoot);
+        return;
+      }
+      await writePreviewManifest(this.assetRoot, manifest);
+    });
+  }
+
+  async clearPreviewManifest(syncToken: number): Promise<void> {
+    if (syncToken <= this.previewManifestSyncToken) return;
+    await this.enqueueOperation(async () => {
+      if (syncToken <= this.previewManifestSyncToken) return;
+      this.previewManifestSyncToken = syncToken;
+      await removePreviewManifest(this.assetRoot);
+    });
+  }
+
+  async rejectPreviewManifest(
+    projectGeneration: number,
+  ): Promise<RejectPreviewManifestResult> {
+    return this.enqueueOperation(async () => {
+      const result = await rejectPreviewManifestAssets(
+        this.assetRoot,
+        projectGeneration,
+      );
+      for (const assetPath of result.deleted) {
+        this.stagedAssetRoots.delete(
+          this.stagedAssetKey(projectGeneration, assetPath),
+        );
+      }
+      return result;
+    });
   }
 
   getCurrentProjectDirectory(): string | null {
@@ -211,7 +316,15 @@ export class ProjectService {
       });
       await this.clearRecovery();
       await this.cleanupWorkingRoot(previousAssetRoot);
-      return { projectGeneration: this.bumpProjectGeneration() };
+      const generation = this.bumpProjectGeneration();
+      const cleanup = await cleanupStalePreviewManifest(
+        this.assetRoot,
+        new Set<string>(),
+      );
+      return {
+        projectGeneration: generation,
+        ...this.sessionCleanupTotals(cleanup),
+      };
     });
   }
 
@@ -239,9 +352,14 @@ export class ProjectService {
       await this.addRecent(document.project.name, filePath);
       await this.clearRecovery();
       await this.cleanupWorkingRoot(previousAssetRoot);
+      const generation = this.bumpProjectGeneration();
+      const cleanup = await this.cleanupPreviewManifestForProject(
+        document.project,
+      );
       return {
         project: document.project,
-        projectGeneration: this.bumpProjectGeneration(),
+        projectGeneration: generation,
+        ...this.sessionCleanupTotals(cleanup),
       };
     });
   }
@@ -280,6 +398,7 @@ export class ProjectService {
         oldAssetRoot,
         targetDirectory,
       );
+      await migratePreviewManifest(oldAssetRoot, targetDirectory);
       const saved = await this.writeProject(targetDirectory, project);
       await this.cleanupWorkingRoot(oldAssetRoot);
       return saved;
@@ -319,23 +438,72 @@ export class ProjectService {
     return this.enqueueOperation(async () => {
       this.currentProjectDirectory = null;
       this.assetRoot = this.recoveryDirectory;
+      const generation = this.bumpProjectGeneration();
+      const cleanup = await this.cleanupPreviewManifestForProject(
+        document.project,
+      );
       return {
         project: document.project,
-        projectGeneration: this.bumpProjectGeneration(),
+        projectGeneration: generation,
+        ...this.sessionCleanupTotals(cleanup),
       };
     });
   }
 
-  async confirmDiscard(parent: BrowserWindow): Promise<boolean> {
+  async confirmDiscard(
+    parent: BrowserWindow,
+    options?: ConfirmDiscardOptions,
+  ): Promise<boolean> {
+    const hasUnsavedContent = options?.hasUnsavedContent ?? true;
+    const hasActivePreview = options?.hasActivePreview ?? false;
+    const message =
+      hasUnsavedContent && hasActivePreview
+        ? "Discard the unsaved project changes and reject the active preview?"
+        : hasActivePreview
+          ? "Reject the active preview and discard its staged audio?"
+          : "Discard the unsaved changes to this project?";
+    const detail =
+      hasActivePreview && !hasUnsavedContent
+        ? "This removes staged preview audio that has not been applied to the project."
+        : hasActivePreview
+          ? "Committed edits and staged preview audio will be discarded."
+          : undefined;
     const result = await dialog.showMessageBox(parent, {
       type: "warning",
-      title: "Unsaved changes",
-      message: "Discard the unsaved changes to this project?",
+      title: hasActivePreview ? "Discard preview?" : "Unsaved changes",
+      message,
+      detail,
       buttons: ["Cancel", "Discard"],
       defaultId: 0,
       cancelId: 0,
     });
-    return result.response === 1;
+    if (result.response !== 1) return false;
+    if (hasActivePreview) {
+      await this.rejectPreviewManifest(
+        options?.projectGeneration ?? this.projectGeneration,
+      );
+    }
+    return true;
+  }
+
+  async promptPreviewClose(parent: BrowserWindow): Promise<void> {
+    if (this.previewClosePromptOpen) return;
+    this.previewClosePromptOpen = true;
+    try {
+      await dialog.showMessageBox(parent, {
+        type: "warning",
+        title: "Unapplied preview",
+        message:
+          "Apply or reject the active preview in Composer before closing.",
+        detail:
+          "Closing would discard staged preview audio. Use the preview banner or Composer panel to commit or reject your changes.",
+        buttons: ["OK"],
+        defaultId: 0,
+        cancelId: 0,
+      });
+    } finally {
+      this.previewClosePromptOpen = false;
+    }
   }
 
   async promptClose(

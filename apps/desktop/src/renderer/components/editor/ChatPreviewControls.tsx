@@ -8,14 +8,16 @@ import type { PreviewTransaction } from "@/lib/project";
 interface ChatPreviewControlsProps {
   preview: PreviewTransaction;
   isBusy: boolean;
+  actionError?: string | null;
   onSelectTake: (takeId: string) => void;
   onApply: () => void;
-  onReject: () => void;
+  onReject: () => void | Promise<void>;
 }
 
 export function ChatPreviewControls({
   preview,
   isBusy,
+  actionError,
   onSelectTake,
   onApply,
   onReject,
@@ -49,6 +51,11 @@ export function ChatPreviewControls({
           {activeTake.description}
         </p>
       )}
+      {actionError ? (
+        <p className="mb-2 text-xs text-destructive" role="alert">
+          {actionError}
+        </p>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         <Button type="button" size="sm" onClick={onApply} disabled={isBusy}>
           <Check size={14} />
@@ -58,7 +65,7 @@ export function ChatPreviewControls({
           type="button"
           variant="outline"
           size="sm"
-          onClick={onReject}
+          onClick={() => void onReject()}
           disabled={isBusy}
         >
           <X size={14} />

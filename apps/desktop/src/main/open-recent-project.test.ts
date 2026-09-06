@@ -1,0 +1,193 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const { showMessageBox } = vi.hoisted(() => ({
+  showMessageBox: vi.fn(),
+}));
+
+vi.mock("electron", () => ({
+  BrowserWindow: class BrowserWindow {},
+  dialog: {
+    showOpenDialog: vi.fn(),
+    showSaveDialog: vi.fn(),
+    showMessageBox,
+  },
+  net: { fetch: vi.fn() },
+}));
+
+import { DEMO_PROJECT } from "../renderer/lib/project";
+import { createProjectFile } from "../shared/project-file";
+import { PROJECT_FILENAME } from "./recovery-autosave";
+import { ProjectService } from "./project-service";
+import { openRecentProject } from "./open-recent-project";
+import type { MainAppState } from "./ipc/types";
+
+const tempDirs: string[] = [];
+
+async function makeTempDir(prefix: string): Promise<string> {
+  const directory = await mkdtemp(path.join(os.tmpdir(), prefix));
+  tempDirs.push(directory);
+  return directory;
+}
+
+function appState(overrides: Partial<MainAppState> = {}): MainAppState {
+  return {
+    projectContentDirty: false,
+    previewActive: false,
+    dirtyProjectGeneration: 1,
+    dirtySequence: 0,
+    forceClose: false,
+    menuCanUndo: false,
+    menuCanRedo: false,
+    ...overrides,
+  };
+}
+
+afterEach(async () => {
+  showMessageBox.mockReset();
+  await Promise.all(
+    tempDirs.splice(0).map((directory) =>
+      rm(directory, { recursive: true, force: true }),
+    ),
+  );
+});
+
+describe("openRecentProject", () => {
+  it("does not notify renderer or open when discard is cancelled", async () => {
+    const userData = await makeTempDir("composer-open-recent-cancel-");
+    const service = new ProjectService(userData);
+    await service.initialize();
+    const projectDir = await makeTempDir("composer-open-recent-project-");
+    await writeFile(
+      path.join(projectDir, PROJECT_FILENAME),
+      JSON.stringify(createProjectFile(DEMO_PROJECT)),
+      "utf8",
+    );
+
+    showMessageBox.mockResolvedValue({ response: 0 });
+    const notifyPreviewDiscarded = vi.fn();
+    const notifyProjectOpened = vi.fn();
+    const openPath = vi.spyOn(service, "openPath");
+
+    const opened = await openRecentProject({
+      mainWindow: {} as never,
+      projectService: service,
+      appState: appState({ previewActive: true }),
+      filePath: path.join(projectDir, PROJECT_FILENAME),
+      notifyPreviewDiscarded,
+      notifyProjectOpened,
+      dialogError: vi.fn(),
+    });
+
+    expect(opened).toBe(false);
+    expect(notifyPreviewDiscarded).not.toHaveBeenCalled();
+    expect(notifyProjectOpened).not.toHaveBeenCalled();
+    expect(openPath).not.toHaveBeenCalled();
+  });
+
+  it("notifies renderer before openPath and still clears preview when open fails", async () => {
+    const userData = await makeTempDir("composer-open-recent-fail-");
+    const service = new ProjectService(userData);
+    await service.initialize();
+    const generation = service.getGeneration().projectGeneration;
+
+    showMessageBox.mockResolvedValue({ response: 1 });
+    const order: string[] = [];
+    const notifyPreviewDiscarded = vi.fn(() => {
+      order.push("previewDiscarded");
+    });
+    const notifyProjectOpened = vi.fn();
+    vi.spyOn(service, "openPath").mockRejectedValue(new Error("bad project"));
+    const dialogError = vi.fn();
+
+    const opened = await openRecentProject({
+      mainWindow: {} as never,
+      projectService: service,
+      appState: appState({ previewActive: true }),
+      filePath: path.join(await makeTempDir("missing-"), PROJECT_FILENAME),
+      notifyPreviewDiscarded,
+      notifyProjectOpened,
+      dialogError,
+    });
+
+    expect(opened).toBe(false);
+    expect(order).toEqual(["previewDiscarded"]);
+    expect(notifyPreviewDiscarded).toHaveBeenCalledWith({
+      projectGeneration: generation,
+    });
+    expect(notifyProjectOpened).not.toHaveBeenCalled();
+    expect(dialogError).toHaveBeenCalledOnce();
+  });
+
+  it("emits previewDiscarded before projectOpened on success", async () => {
+    const userData = await makeTempDir("composer-open-recent-success-");
+    const service = new ProjectService(userData);
+    await service.initialize();
+    const generation = service.getGeneration().projectGeneration;
+    const projectDir = await makeTempDir("composer-open-recent-target-");
+    const filePath = path.join(projectDir, PROJECT_FILENAME);
+    await writeFile(
+      filePath,
+      JSON.stringify(createProjectFile(DEMO_PROJECT)),
+      "utf8",
+    );
+
+    showMessageBox.mockResolvedValue({ response: 1 });
+    const order: string[] = [];
+    const notifyPreviewDiscarded = vi.fn(() => {
+      order.push("previewDiscarded");
+    });
+    const notifyProjectOpened = vi.fn(() => {
+      order.push("projectOpened");
+    });
+
+    const opened = await openRecentProject({
+      mainWindow: {} as never,
+      projectService: service,
+      appState: appState({ previewActive: true }),
+      filePath,
+      notifyPreviewDiscarded,
+      notifyProjectOpened,
+      dialogError: vi.fn(),
+    });
+
+    expect(opened).toBe(true);
+    expect(order).toEqual(["previewDiscarded", "projectOpened"]);
+    expect(notifyPreviewDiscarded).toHaveBeenCalledWith({
+      projectGeneration: generation,
+    });
+    expect(notifyProjectOpened).toHaveBeenCalledOnce();
+  });
+
+  it("skips previewDiscarded when no preview is active", async () => {
+    const userData = await makeTempDir("composer-open-recent-clean-");
+    const service = new ProjectService(userData);
+    await service.initialize();
+    const projectDir = await makeTempDir("composer-open-recent-clean-target-");
+    const filePath = path.join(projectDir, PROJECT_FILENAME);
+    await writeFile(
+      filePath,
+      JSON.stringify(createProjectFile(DEMO_PROJECT)),
+      "utf8",
+    );
+
+    showMessageBox.mockResolvedValue({ response: 1 });
+    const notifyPreviewDiscarded = vi.fn();
+    const notifyProjectOpened = vi.fn();
+
+    await openRecentProject({
+      mainWindow: {} as never,
+      projectService: service,
+      appState: appState({ projectContentDirty: true, previewActive: false }),
+      filePath,
+      notifyPreviewDiscarded,
+      notifyProjectOpened,
+      dialogError: vi.fn(),
+    });
+
+    expect(notifyPreviewDiscarded).not.toHaveBeenCalled();
+    expect(notifyProjectOpened).toHaveBeenCalledOnce();
+  });
+});
