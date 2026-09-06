@@ -13,7 +13,7 @@ import type { RegisterIpcHandlersDeps } from "./types";
 export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
   const trustedWindow = createTrustedWindow(deps.getMainWindow);
 
-  registerAgentIpcHandlers(trustedWindow, deps.agentService);
+  registerAgentIpcHandlers(trustedWindow, deps.agentService, deps.openAiSettings);
   registerMusicIpcHandlers(
     trustedWindow,
     deps.projectService,
@@ -25,7 +25,11 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.finetuneService,
     deps.finetuneSelection,
   );
-  registerSettingsIpcHandlers(trustedWindow, deps.settings);
+  registerSettingsIpcHandlers(
+    trustedWindow,
+    deps.settings,
+    deps.openAiSettings,
+  );
   registerProjectIpcHandlers(
     trustedWindow,
     deps.projectService,

@@ -5,26 +5,27 @@ import { DEMO_PROJECT } from "@/lib/project/demo";
 const plannerModuleLoad = vi.fn();
 
 const planComposerIntent = vi.fn();
-const PlannerNotConfiguredError = class PlannerNotConfiguredError extends Error {
-  constructor() {
-    super("OPENAI_API_KEY is not configured");
-    this.name = "PlannerNotConfiguredError";
-  }
-};
 
 vi.mock("./planner", () => {
   plannerModuleLoad();
   return {
-    PlannerNotConfiguredError,
     planComposerIntent,
   };
 });
 
+const RESOLVED_CONFIG = {
+  apiKey: "sk-leak-me-not",
+  baseURL: "https://api.openai.com/v1",
+  model: "gpt-5.4-mini",
+};
+
 describe("handlePlannerPlan", () => {
+  let errorSpy: ReturnType<typeof vi.spyOn>;
+
   beforeEach(() => {
     plannerModuleLoad.mockClear();
     planComposerIntent.mockReset();
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
   });
 
   afterEach(() => {
@@ -36,7 +37,7 @@ describe("handlePlannerPlan", () => {
     expect(plannerModuleLoad).not.toHaveBeenCalled();
   });
 
-  it("loads and calls planner on demand for dev builds", async () => {
+  it("loads and calls planner when credentials resolve", async () => {
     const { handlePlannerPlan } = await import("./planner-handler");
     const context = buildCompactProjectContext(DEMO_PROJECT);
     const plan = {
@@ -48,64 +49,89 @@ describe("handlePlannerPlan", () => {
 
     const result = await handlePlannerPlan(
       { prompt: "Add drums", context },
-      { isPackaged: false },
+      {
+        resolveConfig: async () => RESOLVED_CONFIG,
+      },
     );
 
     expect(plannerModuleLoad).toHaveBeenCalledTimes(1);
-    expect(planComposerIntent).toHaveBeenCalledWith("Add drums", context);
+    expect(planComposerIntent).toHaveBeenCalledWith(
+      "Add drums",
+      context,
+      expect.objectContaining({ apiKey: "sk-leak-me-not" }),
+    );
     expect(result).toEqual(plan);
   });
 
-  it("returns null in packaged builds without loading planner", async () => {
+  it("returns null when credentials are unavailable", async () => {
     const { handlePlannerPlan } = await import("./planner-handler");
     const context = buildCompactProjectContext(DEMO_PROJECT);
 
     const result = await handlePlannerPlan(
       { prompt: "Add drums", context },
-      { isPackaged: true },
+      { resolveConfig: async () => null },
     );
 
     expect(result).toBeNull();
     expect(plannerModuleLoad).not.toHaveBeenCalled();
     expect(planComposerIntent).not.toHaveBeenCalled();
+    expect(errorSpy).not.toHaveBeenCalled();
   });
 
-  it("returns null when planner is not configured", async () => {
+  it("returns null when credential resolution fails without logging secrets", async () => {
     const { handlePlannerPlan } = await import("./planner-handler");
     const context = buildCompactProjectContext(DEMO_PROJECT);
-    planComposerIntent.mockRejectedValue(new PlannerNotConfiguredError());
 
     const result = await handlePlannerPlan(
       { prompt: "Add drums", context },
-      { isPackaged: false },
+      {
+        resolveConfig: async () => {
+          throw new Error("Authorization Bearer sk-leak-me-not failed");
+        },
+      },
     );
 
     expect(result).toBeNull();
-    expect(console.error).not.toHaveBeenCalled();
-  });
-
-  it("returns null and logs unexpected planner failures", async () => {
-    const { handlePlannerPlan } = await import("./planner-handler");
-    const context = buildCompactProjectContext(DEMO_PROJECT);
-    planComposerIntent.mockRejectedValue(new Error("upstream failure"));
-
-    const result = await handlePlannerPlan(
-      { prompt: "Add drums", context },
-      { isPackaged: false },
-    );
-
-    expect(result).toBeNull();
-    expect(console.error).toHaveBeenCalledWith(
+    expect(plannerModuleLoad).not.toHaveBeenCalled();
+    expect(errorSpy).toHaveBeenCalledWith(
       "Composer planner failed:",
-      "upstream failure",
+      "Planner request failed.",
     );
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain("sk-leak-me-not");
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toMatch(/Bearer/i);
+  });
+
+  it("returns null and logs redacted planner failures", async () => {
+    const { handlePlannerPlan } = await import("./planner-handler");
+    const context = buildCompactProjectContext(DEMO_PROJECT);
+    planComposerIntent.mockRejectedValue(
+      new Error("Authorization Bearer sk-leak-me-not rejected"),
+    );
+
+    const result = await handlePlannerPlan(
+      { prompt: "Add drums", context },
+      {
+        resolveConfig: async () => RESOLVED_CONFIG,
+      },
+    );
+
+    expect(result).toBeNull();
+    expect(errorSpy).toHaveBeenCalledWith(
+      "Composer planner failed:",
+      expect.stringContaining("[REDACTED]"),
+    );
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toContain("sk-leak-me-not");
+    expect(JSON.stringify(errorSpy.mock.calls)).not.toMatch(/Bearer/i);
   });
 
   it("rejects invalid planner requests before loading planner", async () => {
     const { handlePlannerPlan } = await import("./planner-handler");
 
     await expect(
-      handlePlannerPlan({ prompt: "  ", context: {} }, { isPackaged: false }),
+      handlePlannerPlan(
+        { prompt: "  ", context: {} },
+        { resolveConfig: async () => null },
+      ),
     ).rejects.toThrow();
     expect(plannerModuleLoad).not.toHaveBeenCalled();
   });

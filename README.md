@@ -21,7 +21,7 @@ A lot of AI music tools are one-shot generators: you get a clip, and then you're
 - Deterministic previews: hear ideas before you commit them
 - Editable MIDI: drums, bass, chords, and melodies come back as notes you can tweak
 - Portable projects: `.composer-project` folders keep the document and assets together
-- Offline-friendly: local intent matching when no API key is set
+- Offline-friendly: local MIDI generators and keyword intent matching when OpenAI is not configured
 
 ## Features
 
@@ -29,7 +29,7 @@ A lot of AI music tools are one-shot generators: you get a clip, and then you're
 | --- | --- |
 | Arrangement | Multitrack timeline for MIDI and imported audio, kept in sync |
 | Piano roll | Note-level editing with preview before apply |
-| AI / local generate | Drums, bass, chords, and melodies, either locally or through the optional OpenAI planner |
+| AI / local generate | Drums, bass, chords, and melodies locally; unified Composer chat and the optional OpenAI planner when configured |
 | Projects | Open, save, autosave, and recover portable `.composer-project` folders |
 | Export | MIDI out, WAV bounce, and unsigned macOS `.app` / DMG / ZIP builds |
 
@@ -56,20 +56,15 @@ npm run dev
 
 `npm run dev` launches the Electron app through Nx and Electron Forge.
 
-### OpenAI planner (optional)
+### OpenAI (Composer chat)
 
-The Composer panel can call an OpenAI intent planner from the Electron main process when `OPENAI_API_KEY` is set:
+Composer chat streams through OpenAI from the Electron main process. Open **Composer → Settings…** (`Cmd/Ctrl+,`) to save an OpenAI API key in encrypted operating-system storage, optionally override the base URL or model, test the connection, or remove the saved key.
 
-```bash
-cp .env.example .env
-```
+In development, `OPENAI_API_KEY` in `.env` (and optional `OPENAI_MODEL` / `OPENAI_BASE_URL`) is loaded into the process environment as a fallback. The renderer never receives the key.
 
-Optional overrides:
+Custom endpoints receive your API key. HTTPS is required for non-loopback hosts, including private corporate or self-hosted proxies. HTTP is allowed only for localhost loopback hosts. Metadata endpoints such as `169.254.169.254` are blocked.
 
-- `OPENAI_MODEL`: defaults to `gpt-5.4-mini`
-- `OPENAI_BASE_URL`: for proxies or compatible providers
-
-The renderer never receives the key. Without one, Composer uses local keyword intent matching, so the app still works offline.
+Without an OpenAI key, Composer chat stays disabled with an inline Settings prompt. Legacy deterministic MIDI generators still run locally, and the optional OpenAI intent planner falls back to local keyword matching when credentials are unavailable.
 
 ### ElevenLabs Music (optional)
 

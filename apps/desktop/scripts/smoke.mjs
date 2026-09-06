@@ -1,3 +1,5 @@
+/* global console, process */
+
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,6 +56,12 @@ const preloadSource = fs.readFileSync(
 );
 if (!preloadSource.includes('exposeInMainWorld("composer"')) {
   failures.push("Preload does not expose the typed Composer API");
+}
+if (!preloadSource.includes("settingsGetOpenAi")) {
+  failures.push("Preload is missing OpenAI settings IPC channels");
+}
+if (!preloadSource.includes("getOpenAi")) {
+  failures.push("Preload does not expose OpenAI settings methods");
 }
 if (preloadSource.includes("ipcRenderer:")) {
   failures.push("Preload exposes raw ipcRenderer access");

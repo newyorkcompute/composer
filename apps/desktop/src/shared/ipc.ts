@@ -14,6 +14,10 @@ import type {
   ElevenLabsSettingsStatus,
 } from "./elevenlabs-settings";
 import type {
+  OpenAiConnectionTestResult,
+  OpenAiSettingsStatus,
+} from "./openai-settings";
+import type {
   AgentChunkEnvelope,
   AgentStatus,
   AgentStreamRequest,
@@ -75,6 +79,10 @@ export const IPC_CHANNELS = {
   settingsSetElevenLabs: "settings:elevenlabs:set",
   settingsRemoveElevenLabs: "settings:elevenlabs:remove",
   settingsTestElevenLabs: "settings:elevenlabs:test",
+  settingsGetOpenAi: "settings:openai:get",
+  settingsSetOpenAi: "settings:openai:set",
+  settingsRemoveOpenAi: "settings:openai:remove",
+  settingsTestOpenAi: "settings:openai:test",
   projectOpen: "project:open",
   projectSave: "project:save",
   projectSaveAs: "project:save-as",
@@ -271,6 +279,14 @@ export interface ComposerDesktopApi {
     };
   };
   settings: {
+    getOpenAi(): Promise<OpenAiSettingsStatus>;
+    setOpenAi(input: {
+      apiKey: string;
+      baseURL?: string;
+      model?: string;
+    }): Promise<OpenAiSettingsStatus>;
+    removeOpenAi(): Promise<OpenAiSettingsStatus>;
+    testOpenAi(): Promise<OpenAiConnectionTestResult>;
     getElevenLabs(): Promise<ElevenLabsSettingsStatus>;
     setElevenLabs(apiKey: string): Promise<ElevenLabsSettingsStatus>;
     removeElevenLabs(): Promise<ElevenLabsSettingsStatus>;

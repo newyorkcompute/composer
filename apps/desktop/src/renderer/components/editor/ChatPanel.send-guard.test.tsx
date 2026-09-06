@@ -9,6 +9,7 @@ import { createInitialStore } from "@/lib/project/store";
 const mockUseComposerChat = vi.fn();
 const mockUseProjectStore = vi.fn();
 const mockUsePreviewActions = vi.fn();
+const mockUseAgentAvailability = vi.fn();
 
 vi.mock("@/hooks/useComposerChat", () => ({
   useComposerChat: (...args: unknown[]) => mockUseComposerChat(...args),
@@ -22,6 +23,10 @@ vi.mock("@/hooks/PreviewActionsProvider", () => ({
   usePreviewActions: (...args: unknown[]) => mockUsePreviewActions(...args),
 }));
 
+vi.mock("@/hooks/useAgentAvailability", () => ({
+  useAgentAvailability: (...args: unknown[]) => mockUseAgentAvailability(...args),
+}));
+
 vi.mock("./CompositionPlanEditorSessionHost", () => ({
   CompositionPlanEditorSessionHost: () => null,
 }));
@@ -30,6 +35,10 @@ import { ChatPanel } from "./ChatPanel";
 
 describe("ChatPanel send guard", () => {
   beforeEach(() => {
+    mockUseAgentAvailability.mockReturnValue({
+      availability: { status: "configured" },
+      refresh: vi.fn(),
+    });
     mockUseComposerChat.mockReturnValue({
       messages: [],
       error: undefined,

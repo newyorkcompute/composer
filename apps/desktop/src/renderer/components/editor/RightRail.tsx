@@ -39,6 +39,8 @@ export interface RightRailProps {
   onMobileHeightChange: (height: number) => void;
   mobileHeightBounds: { min: number; max: number; default: number };
   layoutBreakpoint: number;
+  onOpenSettings?: () => void;
+  agentAvailabilityRefreshToken?: number;
 }
 
 export function RightRail({
@@ -65,6 +67,8 @@ export function RightRail({
   onMobileHeightChange,
   mobileHeightBounds,
   layoutBreakpoint,
+  onOpenSettings,
+  agentAvailabilityRefreshToken,
 }: RightRailProps) {
   const [isNarrowLayout, setIsNarrowLayout] = useState(false);
   const composerTabRef = useRef<HTMLButtonElement>(null);
@@ -199,6 +203,8 @@ export function RightRail({
           onAudioInpaintTargetClear={onAudioInpaintTargetClear}
           onAudioReferenceConditioningTargetClear={onAudioReferenceConditioningTargetClear}
           onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
+          onOpenSettings={onOpenSettings}
+          agentAvailabilityRefreshToken={agentAvailabilityRefreshToken}
         />
       </div>
 

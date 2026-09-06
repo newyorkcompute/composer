@@ -5,21 +5,30 @@ import { Dialog as DialogPrimitive } from "radix-ui";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ElevenLabsSettingsSection } from "./ElevenLabsSettingsSection";
+import { OpenAiSettingsSection } from "./OpenAiSettingsSection";
 import { SoundProfilesSection } from "./SoundProfilesSection";
 
 interface AppSettingsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onOpenAiConfiguredChange?: (configured: boolean) => void;
 }
 
 export function AppSettingsDialog({
   open,
   onOpenChange,
+  onOpenAiConfiguredChange,
 }: AppSettingsDialogProps) {
   const [elevenLabsConfigured, setElevenLabsConfigured] = useState(false);
-  const handleConfiguredChange = useCallback((configured: boolean) => {
+  const handleElevenLabsConfiguredChange = useCallback((configured: boolean) => {
     setElevenLabsConfigured(configured);
   }, []);
+  const handleOpenAiConfiguredChange = useCallback(
+    (configured: boolean) => {
+      onOpenAiConfiguredChange?.(configured);
+    },
+    [onOpenAiConfiguredChange],
+  );
 
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
@@ -38,7 +47,7 @@ export function AppSettingsDialog({
                 id="app-settings-description"
                 className="mt-0.5 text-xs text-muted-foreground"
               >
-                Configure local providers used by Composer.
+                Configure providers used by Composer.
               </DialogPrimitive.Description>
             </div>
             <DialogPrimitive.Close asChild>
@@ -54,11 +63,16 @@ export function AppSettingsDialog({
             </DialogPrimitive.Close>
           </header>
 
-          <div className="p-5">
+          <div className="space-y-4 p-5">
             {open && (
-              <ElevenLabsSettingsSection
-                onConfiguredChange={handleConfiguredChange}
-              />
+              <>
+                <OpenAiSettingsSection
+                  onConfiguredChange={handleOpenAiConfiguredChange}
+                />
+                <ElevenLabsSettingsSection
+                  onConfiguredChange={handleElevenLabsConfiguredChange}
+                />
+              </>
             )}
             <SoundProfilesSection enabled={elevenLabsConfigured} />
           </div>

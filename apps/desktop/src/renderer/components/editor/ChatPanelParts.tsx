@@ -1,0 +1,269 @@
+"use client";
+
+import type { UIMessage } from "ai";
+import { ArrowUp, Check, Square } from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Message, MessageContent, MessageGroup } from "@/components/ui/message";
+import { Bubble, BubbleContent } from "@/components/ui/bubble";
+import { Marker, MarkerContent, MarkerIcon } from "@/components/ui/marker";
+import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
+import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
+import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
+import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
+import type { AgentContextRef } from "../../../shared/agent-chat";
+import type { Track } from "@/lib/project";
+import { cn } from "@/lib/utils";
+import { AGENT_AVAILABILITY_MESSAGE_ID } from "./AgentAvailabilityBanner";
+import { ChatContextChips } from "./ChatContextChips";
+
+const TOOL_LABELS: Record<string, string> = {
+  getProjectOverview: "Reading project",
+  getMidiNotes: "Reading MIDI",
+  editNotes: "Editing notes",
+  generateChords: "Generating chords",
+  generateBass: "Generating bass",
+  generateDrums: "Generating drums",
+  generateMelodyContinuation: "Generating melody",
+  generateDropPack: "Generating drop pack",
+  generateAudio: "Composing audio with ElevenLabs",
+  draftCompositionPlan: "Drafting composition plan",
+  generateAudioFromPlan: "Composing full arrangement with ElevenLabs",
+  inpaintAudioSelection: "Regenerating audio selection with ElevenLabs",
+  generateAudioWithReference: "Generating audio with reference conditioning",
+  separateAudioStems: "Separating audio stems with ElevenLabs",
+  createTrack: "Creating track",
+  repeatClips: "Repeating clips",
+  moveClips: "Moving clips",
+  deleteClips: "Deleting clips",
+  renameClip: "Renaming clip",
+  splitClips: "Splitting clips",
+  trimClip: "Trimming clip",
+  moveClipsToTrack: "Moving clips to track",
+  setTrackMute: "Updating track mute",
+  setTrackSolo: "Updating track solo",
+  addSection: "Editing sections",
+  updateSection: "Editing sections",
+  removeSection: "Editing sections",
+  setTempo: "Setting tempo",
+  setKey: "Setting key",
+  setScale: "Setting scale",
+};
+
+function getToolNameFromPart(part: UIMessage["parts"][number]): string | null {
+  if (part.type === "dynamic-tool") return part.toolName;
+  if (part.type.startsWith("tool-")) return part.type.slice("tool-".length);
+  return null;
+}
+
+function isToolPart(part: UIMessage["parts"][number]): boolean {
+  return part.type === "dynamic-tool" || part.type.startsWith("tool-");
+}
+
+function ToolMarker({
+  part,
+  partKey,
+}: {
+  part: UIMessage["parts"][number];
+  partKey: string;
+}) {
+  const toolName = getToolNameFromPart(part);
+  if (!toolName || !("state" in part)) return null;
+
+  const label = TOOL_LABELS[toolName] ?? toolName;
+  const state = part.state as string;
+  const isInProgress =
+    state === "input-streaming" || state === "input-available";
+  const isDone = state === "output-available";
+  const isError = state === "output-error";
+  const errorText = isError && "errorText" in part ? part.errorText : undefined;
+
+  return (
+    <Marker key={partKey} className="text-xs">
+      {isDone && (
+        <MarkerIcon>
+          <Check className="size-3.5 text-muted-foreground" />
+        </MarkerIcon>
+      )}
+      <MarkerContent
+        className={cn(
+          isInProgress && "shimmer",
+          isError && "text-destructive",
+        )}
+      >
+        {isError && errorText ? `${label}: ${errorText}` : label}
+      </MarkerContent>
+    </Marker>
+  );
+}
+
+export function AssistantMessageParts({ message }: { message: UIMessage }) {
+  return (
+    <MessageGroup className="gap-1.5">
+      {message.parts.map((part, index) => {
+        const partKey = `${message.id}-${index}`;
+
+        if (part.type === "text") {
+          if (!part.text) return null;
+          return (
+            <p
+              key={partKey}
+              className="text-sm leading-relaxed whitespace-pre-wrap"
+            >
+              {part.text}
+            </p>
+          );
+        }
+
+        if (part.type === "reasoning" || part.type === "step-start") {
+          return null;
+        }
+
+        if (isToolPart(part)) {
+          return <ToolMarker key={partKey} part={part} partKey={partKey} />;
+        }
+
+        return null;
+      })}
+    </MessageGroup>
+  );
+}
+
+export function UserMessageBubble({ message }: { message: UIMessage }) {
+  let text = "";
+  for (const part of message.parts) {
+    if (part.type === "text") {
+      text += part.text;
+    }
+  }
+
+  if (!text) return null;
+
+  return (
+    <Message align="end">
+      <MessageContent>
+        <Bubble variant="secondary" align="end">
+          <BubbleContent>{text}</BubbleContent>
+        </Bubble>
+      </MessageContent>
+    </Message>
+  );
+}
+
+interface ChatPanelComposerFormProps {
+  prompt: string;
+  inputDisabled: boolean;
+  agentSendBlocked: boolean;
+  isBusy: boolean;
+  contextRefs: readonly AgentContextRef[];
+  audioTarget: AudioGenerationTarget | null;
+  audioInpaintTarget?: AudioInpaintTarget | null;
+  audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
+  audioStemSeparationTarget?: AudioStemSeparationTarget | null;
+  audioTrack: Track | null | undefined;
+  referenceConditioningClipName?: string;
+  stemSeparationClipName?: string;
+  onPromptChange: (value: string) => void;
+  onSend: (text: string) => void;
+  onStop: () => void;
+  onDismissContextRef: (ref: AgentContextRef) => void;
+  onAudioTargetClear: () => void;
+  onAudioInpaintTargetClear: () => void;
+  onAudioReferenceConditioningTargetClear: () => void;
+  onAudioStemSeparationTargetClear: () => void;
+}
+
+export function ChatPanelComposerForm({
+  prompt,
+  inputDisabled,
+  agentSendBlocked,
+  isBusy,
+  contextRefs,
+  audioTarget,
+  audioInpaintTarget,
+  audioReferenceConditioningTarget,
+  audioStemSeparationTarget,
+  audioTrack,
+  referenceConditioningClipName,
+  stemSeparationClipName,
+  onPromptChange,
+  onSend,
+  onStop,
+  onDismissContextRef,
+  onAudioTargetClear,
+  onAudioInpaintTargetClear,
+  onAudioReferenceConditioningTargetClear,
+  onAudioStemSeparationTargetClear,
+}: ChatPanelComposerFormProps) {
+  return (
+    <form
+      className="editor-composer-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSend(prompt);
+      }}
+    >
+      <ChatContextChips
+        contextRefs={contextRefs}
+        audioTarget={audioTarget}
+        audioInpaintTarget={audioInpaintTarget}
+        audioReferenceConditioningTarget={audioReferenceConditioningTarget}
+        audioStemSeparationTarget={audioStemSeparationTarget}
+        audioTrack={audioTrack}
+        referenceConditioningClipName={referenceConditioningClipName}
+        stemSeparationClipName={stemSeparationClipName}
+        onDismissContextRef={onDismissContextRef}
+        onAudioTargetClear={onAudioTargetClear}
+        onAudioInpaintTargetClear={onAudioInpaintTargetClear}
+        onAudioReferenceConditioningTargetClear={
+          onAudioReferenceConditioningTargetClear
+        }
+        onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
+      />
+
+      <div className="relative">
+        <Textarea
+          value={prompt}
+          onChange={(event) => onPromptChange(event.target.value)}
+          placeholder="Ask Composer anything…"
+          className="min-h-10 max-h-40 resize-none pr-10 text-sm"
+          rows={1}
+          aria-label="Composer prompt"
+          aria-describedby={
+            agentSendBlocked ? AGENT_AVAILABILITY_MESSAGE_ID : undefined
+          }
+          disabled={inputDisabled}
+          onKeyDown={(event) => {
+            if (event.key === "Enter" && !event.shiftKey) {
+              event.preventDefault();
+              onSend(prompt);
+            }
+          }}
+        />
+        {isBusy ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            className="absolute right-1.5 bottom-1.5"
+            onClick={onStop}
+            aria-label="Stop generation"
+          >
+            <Square size={14} />
+          </Button>
+        ) : (
+          <Button
+            type="submit"
+            size="icon-sm"
+            className="absolute right-1.5 bottom-1.5"
+            disabled={!prompt.trim() || inputDisabled}
+            aria-label="Send message"
+          >
+            <ArrowUp size={14} />
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+}

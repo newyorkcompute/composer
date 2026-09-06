@@ -59,6 +59,8 @@ function EditorAppInner() {
   const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
   const [rightRailTab, setRightRailTab] = useState<RightRailTab>("composer");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [agentAvailabilityRefreshToken, setAgentAvailabilityRefreshToken] =
+    useState(0);
   const [audioGenerationTarget, setAudioGenerationTarget] =
     useState<AudioGenerationTarget | null>(null);
   const {
@@ -271,6 +273,10 @@ function EditorAppInner() {
     setPlanOpenRequest(null);
   }, []);
 
+  const handleOpenAiConfiguredChange = useCallback(() => {
+    setAgentAvailabilityRefreshToken((token) => token + 1);
+  }, []);
+
   return (
     <div
       ref={shellRef}
@@ -401,10 +407,13 @@ function EditorAppInner() {
           onMobileHeightChange={setComposerPanelMobileHeight}
           mobileHeightBounds={composerMobileBounds}
           layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
+          onOpenSettings={() => setSettingsOpen(true)}
+          agentAvailabilityRefreshToken={agentAvailabilityRefreshToken}
         />
       <AppSettingsDialog
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
+        onOpenAiConfiguredChange={handleOpenAiConfiguredChange}
       />
     </div>
   );

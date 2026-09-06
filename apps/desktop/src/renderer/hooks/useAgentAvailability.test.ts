@@ -1,0 +1,191 @@
+// @vitest-environment jsdom
+import "../../test/setup-react";
+import { act, renderHook, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { ComposerDesktopApi } from "../../shared/ipc";
+import { useAgentAvailability } from "./useAgentAvailability";
+
+function createComposerMock(): ComposerDesktopApi {
+  return {
+    version: "test",
+    agent: {
+      stream: vi.fn(),
+      abort: vi.fn(),
+      status: vi.fn(),
+      onChunk: vi.fn(() => () => undefined),
+    },
+    planner: { plan: vi.fn() },
+    music: {
+      generate: vi.fn(),
+      inpaint: vi.fn(),
+      generateWithReference: vi.fn(),
+      separateStems: vi.fn(),
+      plan: vi.fn(),
+      cancel: vi.fn(),
+      onProgress: vi.fn(() => () => undefined),
+      finetunes: {
+        list: vi.fn(),
+        get: vi.fn(),
+        create: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
+        getSelection: vi.fn(),
+        setSelection: vi.fn(),
+        clearSelection: vi.fn(),
+        cancel: vi.fn(),
+      },
+    },
+    settings: {
+      getOpenAi: vi.fn(),
+      setOpenAi: vi.fn(),
+      removeOpenAi: vi.fn(),
+      testOpenAi: vi.fn(),
+      getElevenLabs: vi.fn(),
+      setElevenLabs: vi.fn(),
+      removeElevenLabs: vi.fn(),
+      testElevenLabs: vi.fn(),
+    },
+    projects: {
+      open: vi.fn(),
+      save: vi.fn(),
+      saveAs: vi.fn(),
+      startNew: vi.fn(),
+      getGeneration: vi.fn(),
+      autosave: vi.fn(),
+      loadRecovery: vi.fn(),
+      setDirty: vi.fn(),
+      syncPreviewManifest: vi.fn(),
+      clearPreviewManifest: vi.fn(),
+      rejectPreviewManifest: vi.fn(),
+      confirmDiscard: vi.fn(),
+    },
+    files: {
+      importMidi: vi.fn(),
+      importAudio: vi.fn(),
+      importAudioData: vi.fn(),
+      deleteStagedAsset: vi.fn(),
+      exportMidi: vi.fn(),
+      exportWav: vi.fn(),
+      exportWavStems: vi.fn(),
+    },
+    library: {
+      listRoots: vi.fn(),
+      addRoot: vi.fn(),
+      removeRoot: vi.fn(),
+      listEntries: vi.fn(),
+      readFile: vi.fn(),
+      importEntry: vi.fn(),
+    },
+    app: {
+      onMenuCommand: vi.fn(() => () => undefined),
+      setHistoryState: vi.fn(),
+      onProjectOpened: vi.fn(() => () => undefined),
+      onPreviewDiscardedByMain: vi.fn(() => () => undefined),
+      onSaveBeforeClose: vi.fn(() => () => undefined),
+      respondToClose: vi.fn(),
+    },
+    chat: {
+      load: vi.fn(),
+      save: vi.fn(),
+    },
+  };
+}
+
+describe("useAgentAvailability", () => {
+  beforeEach(() => {
+    window.composer = createComposerMock();
+  });
+
+  it("starts in loading and resolves configured status on mount", async () => {
+    vi.mocked(window.composer.agent.status).mockResolvedValue({
+      configured: true,
+    });
+
+    const { result } = renderHook(() => useAgentAvailability());
+
+    expect(result.current.availability).toEqual({ status: "loading" });
+    await waitFor(() => {
+      expect(result.current.availability).toEqual({ status: "configured" });
+    });
+  });
+
+  it("resolves unconfigured status on mount", async () => {
+    vi.mocked(window.composer.agent.status).mockResolvedValue({
+      configured: false,
+    });
+
+    const { result } = renderHook(() => useAgentAvailability());
+
+    await waitFor(() => {
+      expect(result.current.availability).toEqual({ status: "unconfigured" });
+    });
+  });
+
+  it("surfaces safe errors from status checks", async () => {
+    vi.mocked(window.composer.agent.status).mockRejectedValue(
+      new Error("Agent unavailable."),
+    );
+
+    const { result } = renderHook(() => useAgentAvailability());
+
+    await waitFor(() => {
+      expect(result.current.availability).toEqual({
+        status: "error",
+        message: "Agent unavailable.",
+      });
+    });
+  });
+
+  it("refreshes when the refresh token changes", async () => {
+    vi.mocked(window.composer.agent.status).mockResolvedValue({
+      configured: true,
+    });
+
+    const { rerender } = renderHook(
+      ({ refreshToken }) => useAgentAvailability(refreshToken),
+      { initialProps: { refreshToken: 0 } },
+    );
+
+    await waitFor(() => {
+      expect(window.composer.agent.status).toHaveBeenCalledTimes(1);
+    });
+
+    rerender({ refreshToken: 1 });
+
+    await waitFor(() => {
+      expect(window.composer.agent.status).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it("ignores stale status responses when a newer request finishes first", async () => {
+    let resolveFirst: ((value: { configured: boolean }) => void) | undefined;
+    const first = new Promise<{ configured: boolean }>((resolve) => {
+      resolveFirst = resolve;
+    });
+    vi.mocked(window.composer.agent.status)
+      .mockImplementationOnce(() => first)
+      .mockResolvedValueOnce({ configured: true });
+
+    const { result, rerender } = renderHook(
+      ({ refreshToken }) => useAgentAvailability(refreshToken),
+      { initialProps: { refreshToken: 0 } },
+    );
+
+    rerender({ refreshToken: 1 });
+
+    await waitFor(() => {
+      expect(window.composer.agent.status).toHaveBeenCalledTimes(2);
+    });
+    await waitFor(() => {
+      expect(result.current.availability).toEqual({ status: "configured" });
+    });
+
+    await act(async () => {
+      resolveFirst?.({ configured: false });
+      await first;
+    });
+
+    expect(result.current.availability).toEqual({ status: "configured" });
+  });
+});
