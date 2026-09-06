@@ -56,7 +56,14 @@ import {
   publishTrackInsertWarning,
 } from "./track-insert-warning-store";
 import { trackInsertsPlaybackSignature } from "@composer/desktop/shared/track-inserts";
+import { trackAutomationPlaybackSignature } from "@composer/desktop/shared/track-automation";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
+import {
+  applyTrackAutomationSchedule,
+  cancelTrackAutomationSchedule,
+  restoreTrackAutomationStaticBase,
+  type AppliedAutomationEvent,
+} from "./track-automation-audio";
 import { startPlaybackSource } from "@composer/desktop/shared/audio-clip-playback-timing";
 
 export type { TrackMeterDisplay } from "./meter-levels";
@@ -92,6 +99,7 @@ type PlaybackTrackChannel = {
   input: Tone.Gain;
   insertChain: TrackInsertChain;
   panner: Tone.Panner;
+  automationGain: Tone.Gain;
   volume: Tone.Volume;
   insertSignature: string;
 };
@@ -103,6 +111,18 @@ function trackAudibilityById(project: Project | null): Map<string, boolean> {
     audibility.set(track.id, isTrackAudible(track, project.tracks));
   }
   return audibility;
+}
+
+function trackMixAutomationSignature(project: Project | null): string {
+  if (!project) return "";
+  return JSON.stringify(
+    project.tracks.map((track) => ({
+      id: track.id,
+      volume: track.volume,
+      pan: track.pan,
+      automation: trackAutomationPlaybackSignature(track.automation),
+    })),
+  );
 }
 
 function trackAudibilityChanged(
@@ -199,15 +219,18 @@ class PlaybackEngine {
       ...this.insertChainOptionsForTrack(track.id),
     });
     const panner = new Tone.Panner(track.pan);
-    const volume = new Tone.Volume(Tone.gainToDb(track.volume));
+    const automationGain = new Tone.Gain(track.volume);
+    const volume = new Tone.Volume(0);
     insertChain.output.connect(panner);
-    panner.connect(volume);
+    panner.connect(automationGain);
+    automationGain.connect(volume);
     volume.connect(this.getMasterChannel());
 
     const channel: PlaybackTrackChannel = {
       input,
       insertChain,
       panner,
+      automationGain,
       volume,
       insertSignature: trackInsertsPlaybackSignature(track.inserts),
     };
@@ -252,6 +275,7 @@ class PlaybackEngine {
         channel.input.dispose();
       }
       channel.panner.dispose();
+      channel.automationGain.dispose();
       channel.volume.dispose();
     }
     this.trackChannels.delete(trackId);
@@ -369,30 +393,146 @@ class PlaybackEngine {
     this.getMasterChannel().volume.value = Tone.gainToDb(project.masterVolume);
     for (const track of project.tracks) {
       const channel = this.getChannel(track);
-      channel.panner.pan.value = track.pan;
-      channel.volume.volume.value = audibility.get(track.id)
-        ? Tone.gainToDb(track.volume)
-        : -Infinity;
+      channel.volume.volume.value = audibility.get(track.id) ? 0 : -Infinity;
       this.syncChannelInserts(track, channel);
     }
+    if (this.state !== "playing") {
+      const audioTime = Tone.now();
+      for (const track of project.tracks) {
+        const channel = this.trackChannels.get(track.id);
+        if (!channel) continue;
+        restoreTrackAutomationStaticBase({
+          volumeParam: channel.automationGain.gain,
+          panParam: channel.panner.pan,
+          track,
+          audioTime,
+        });
+      }
+    }
+  }
+
+  private scheduleTrackAutomationForWindow(
+    project: Project,
+    windowStartBeat: number,
+    windowEndBeat: number,
+    audioStartTime: number,
+  ): void {
+    const secondsPerBeat = 60 / project.tempo;
+    for (const track of project.tracks) {
+      const channel = this.trackChannels.get(track.id);
+      if (!channel) continue;
+      applyTrackAutomationSchedule({
+        volumeParam: channel.automationGain.gain,
+        panParam: channel.panner.pan,
+        track,
+        windowStartBeat,
+        windowEndBeat,
+        secondsPerBeat,
+        audioStartTime,
+      });
+    }
+  }
+
+  private scheduleTrackAutomationForSegment(
+    project: Project,
+    playGeneration: number,
+    segmentGeneration: number,
+  ): void {
+    const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
+    const id = Tone.getTransport().schedule((time) => {
+      if (
+        !this.playRequests.isCurrent(playGeneration) ||
+        !this.segmentState.isCurrent(segmentGeneration) ||
+        this.state !== "playing"
+      ) {
+        return;
+      }
+      this.scheduleTrackAutomationForWindow(
+        project,
+        this.startBeat,
+        contentHorizonBeat,
+        time,
+      );
+    }, 0);
+    this.scheduledIds.push(id);
+  }
+
+  private rescheduleTrackAutomationFromCurrentBeat(): void {
+    if (!this.project || this.state !== "playing") return;
+    const currentBeat = this.beatFromTransport();
+    const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
+    this.scheduleTrackAutomationForWindow(
+      this.project,
+      currentBeat,
+      contentHorizonBeat,
+      Tone.now(),
+    );
+  }
+
+  private restoreAllTrackAutomationStaticBases(): void {
+    if (!this.project) return;
+    const audioTime = Tone.now();
+    for (const track of this.project.tracks) {
+      const channel = this.trackChannels.get(track.id);
+      if (!channel) continue;
+      cancelTrackAutomationSchedule({
+        volumeParam: channel.automationGain.gain,
+        panParam: channel.panner.pan,
+        track,
+        audioTime,
+      });
+    }
+  }
+
+  /** Test hook: schedule automation on a playback channel without starting transport. */
+  testCaptureTrackAutomationEvents(input: {
+    trackId: string;
+    windowStartBeat: number;
+    windowEndBeat: number;
+    audioStartTime: number;
+  }): AppliedAutomationEvent[] | null {
+    if (!this.project) return null;
+    const track = this.project.tracks.find((candidate) => candidate.id === input.trackId);
+    if (!track) return null;
+    const channel = this.getChannel(track);
+    const events: AppliedAutomationEvent[] = [];
+    applyTrackAutomationSchedule({
+      volumeParam: channel.automationGain.gain,
+      panParam: channel.panner.pan,
+      track,
+      windowStartBeat: input.windowStartBeat,
+      windowEndBeat: input.windowEndBeat,
+      secondsPerBeat: 60 / this.project.tempo,
+      audioStartTime: input.audioStartTime,
+      events,
+    });
+    return events;
   }
 
   applyMix(project: Project): void {
     const previousAudibility = trackAudibilityById(this.project);
+    const previousAutomationSignature = trackMixAutomationSignature(this.project);
     this.project = project;
     const nextAudibility = trackAudibilityById(project);
     const audibilityChanged = trackAudibilityChanged(previousAudibility, nextAudibility);
+    const automationMixChanged =
+      previousAutomationSignature !== trackMixAutomationSignature(project);
 
     this.applyMixLevels(project, nextAudibility);
 
-    if (audibilityChanged && this.state === "playing") {
-      void this.rescheduleFromCurrentBeat();
+    if (this.state === "playing") {
+      if (audibilityChanged) {
+        void this.rescheduleFromCurrentBeat();
+      } else if (automationMixChanged) {
+        this.rescheduleTrackAutomationFromCurrentBeat();
+      }
     }
   }
 
   loadProject(project: Project): void {
     const projectChanged = this.project?.id !== project.id;
     const previousAudibility = trackAudibilityById(this.project);
+    const previousTempo = this.project?.tempo;
     this.project = project;
     if (projectChanged) {
       clearAllTrackInsertWarnings();
@@ -427,7 +567,8 @@ class PlaybackEngine {
 
     this.applyMixLevels(project, nextAudibility);
 
-    if ((cycleChanged || audibilityChanged) && this.state === "playing") {
+    const tempoChanged = previousTempo !== undefined && previousTempo !== project.tempo;
+    if ((cycleChanged || audibilityChanged || tempoChanged) && this.state === "playing") {
       void this.rescheduleFromCurrentBeat();
     }
   }
@@ -742,6 +883,7 @@ class PlaybackEngine {
   private schedulePlaybackSegment(project: Project, playGeneration: number): void {
     const segmentGeneration = this.segmentState.beginSegment();
     this.scheduleSegmentBoundary(project, playGeneration);
+    this.scheduleTrackAutomationForSegment(project, playGeneration, segmentGeneration);
     this.schedulePlaybackWindow(
       project,
       playGeneration,
@@ -756,6 +898,7 @@ class PlaybackEngine {
     transport.stop();
     transport.cancel();
     this.clearSchedule();
+    this.restoreAllTrackAutomationStaticBases();
     this.stopPlayers();
     this.releaseSynthVoices();
     this.scheduledUntilBeat = 0;
@@ -910,6 +1053,7 @@ class PlaybackEngine {
     transport.stop();
     transport.cancel();
     this.clearSchedule();
+    this.restoreAllTrackAutomationStaticBases();
     this.stopPlayers();
     this.releaseSynthVoices();
     this.activePlayGeneration = null;

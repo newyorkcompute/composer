@@ -11,6 +11,8 @@ import {
   createSelectTrackSelection,
 } from "@/lib/editor/track-list";
 import type { TrackId } from "@/lib/project";
+import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
+import { resetAutomationLaneUiForProject } from "@/lib/editor/automation-lane-ui-store";
 import { TrackRow } from "./track-list/TrackRow";
 
 export function TrackList({
@@ -29,6 +31,13 @@ export function TrackList({
   useLayoutEffect(() => {
     tracksRef.current = project.tracks;
   });
+  const automationUi = useAutomationLaneUi();
+  useLayoutEffect(() => {
+    resetAutomationLaneUiForProject(
+      project.id,
+      project.tracks.map((track) => track.id),
+    );
+  }, [project.id, project.tracks]);
   const selectedTrackIdSet = new Set(project.selection.trackIds);
   const tracks = project.tracks;
   const onSelectTrack = useCallback(
@@ -90,6 +99,8 @@ export function TrackList({
               dispatch={dispatch}
               onSelectTrack={onSelectTrack}
               onOpenTrack={handleOpenTrack}
+              automationUi={automationUi}
+              project={project}
             />
           );
         })}

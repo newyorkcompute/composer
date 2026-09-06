@@ -1,11 +1,13 @@
 import type {
   BarRange,
   ClipId,
+  Project,
   Selection,
   StoreAction,
   Track,
   TrackId,
 } from "@/lib/project";
+import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
 
 export type TrackRowDensity = "compact" | "default" | "spacious";
 
@@ -18,6 +20,8 @@ export type TrackRowProps = {
   dispatch: (action: StoreAction) => void;
   onSelectTrack: (trackId: TrackId) => void;
   onOpenTrack: (trackId: TrackId) => void;
+  automationUi: AutomationLaneUiSnapshot;
+  project: Pick<Project, "lengthBars" | "timeSignature">;
 };
 
 export function getTrackRowDensity(height: number): TrackRowDensity {
@@ -72,6 +76,21 @@ export function createOpenTrackSelection(
   };
 }
 
+function automationUiEqual(
+  left: AutomationLaneUiSnapshot,
+  right: AutomationLaneUiSnapshot,
+): boolean {
+  if (left.visible !== right.visible) return false;
+  if (left.visible === false && right.visible === false) return true;
+  if (left.visible === false || right.visible === false) return false;
+  if (left.trackId !== right.trackId || left.target !== right.target) return false;
+  if (left.selectedPointIds.length !== right.selectedPointIds.length) return false;
+  for (let index = 0; index < left.selectedPointIds.length; index += 1) {
+    if (left.selectedPointIds[index] !== right.selectedPointIds[index]) return false;
+  }
+  return true;
+}
+
 /** Compare row props so memoized rows skip unrelated store updates. */
 export function areTrackRowPropsEqual(
   previous: TrackRowProps,
@@ -85,6 +104,8 @@ export function areTrackRowPropsEqual(
     previous.trackRowHeight === next.trackRowHeight &&
     previous.dispatch === next.dispatch &&
     previous.onSelectTrack === next.onSelectTrack &&
-    previous.onOpenTrack === next.onOpenTrack
+    previous.onOpenTrack === next.onOpenTrack &&
+    previous.project === next.project &&
+    automationUiEqual(previous.automationUi, next.automationUi)
   );
 }

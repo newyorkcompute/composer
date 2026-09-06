@@ -7,6 +7,13 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { TrackRow } from "./TrackRow";
 import { createMidiTrackFixture } from "./track-insert-test-fixtures";
 
+vi.mock("@/hooks/useArrangementSession", () => ({
+  useArrangementSession: () => ({ snapMode: "quarter-beat" as const }),
+}));
+
+const automationHidden = { visible: false as const };
+const projectFixture = { lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } };
+
 describe("TrackRow FX interactions", () => {
   it("does not select the row when opening or using the FX popover", async () => {
     const user = userEvent.setup();
@@ -24,6 +31,8 @@ describe("TrackRow FX interactions", () => {
           dispatch={vi.fn()}
           onSelectTrack={onSelectTrack}
           onOpenTrack={onOpenTrack}
+          automationUi={automationHidden}
+          project={projectFixture}
         />
       </TooltipProvider>,
     );

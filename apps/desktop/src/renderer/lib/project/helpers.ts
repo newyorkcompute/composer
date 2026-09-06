@@ -24,6 +24,11 @@ import {
   createDefaultTrackInserts,
   trackInsertsPlaybackSignature,
 } from "@composer/desktop/shared/track-inserts";
+import {
+  cloneTrackAutomation,
+  createDefaultTrackAutomation,
+  trackAutomationPlaybackSignature,
+} from "@composer/desktop/shared/track-automation";
 
 function getActiveTakeFromStore(state: ProjectStore): PreviewTake | null {
   if (!state.preview) return null;
@@ -242,11 +247,10 @@ export function createEmptyMidiTrack(name: string): MidiTrack {
     pan: 0,
     locked: false,
     inserts: createDefaultTrackInserts(),
+    automation: createDefaultTrackAutomation(),
     clips: [],
   };
 }
-
-export const MAX_TRACK_NAME_LENGTH = 80;
 
 /** Trim, reject empty names, and cap length. Returns null when the result would be empty. */
 export function normalizeTrackName(name: string): string | null {
@@ -309,15 +313,23 @@ export function createEmptyAudioTrack(name: string): AudioTrack {
     pan: 0,
     locked: false,
     inserts: createDefaultTrackInserts(),
+    automation: createDefaultTrackAutomation(),
     clips: [],
   };
 }
 
-/** Copy a track for paste/move while giving inserts a fresh nested object graph. */
+export const MAX_TRACK_NAME_LENGTH = 80;
+
+/**
+ * Copy a track for paste/move while giving inserts and automation a fresh nested object graph.
+ *
+ * Clip copy/paste does not include track-level automation; only track clone helpers copy lanes.
+ */
 export function copyTrackWithFreshInserts<T extends Track>(track: T): T {
   return {
     ...track,
     inserts: cloneTrackInserts(track.inserts),
+    automation: cloneTrackAutomation(track.automation),
   };
 }
 
@@ -417,6 +429,7 @@ export function projectPlaybackFingerprint(store: ProjectStore): string {
         mute: _mute,
         solo: _solo,
         inserts: _inserts,
+        automation: _automation,
         ...track
       }) => track,
     ),
@@ -451,6 +464,7 @@ export function projectPlaybackContentLoadKey(store: ProjectStore): string {
         mute: _mute,
         solo: _solo,
         inserts: _inserts,
+        automation: _automation,
         ...track
       }) => track,
     ),
@@ -458,11 +472,23 @@ export function projectPlaybackContentLoadKey(store: ProjectStore): string {
   });
 }
 
-/** Stable key for live mix updates; bumps on master/track volume, pan, mute, and solo. */
+/** Stable key for automation schedule updates; bumps on lane/point edits, not tempo. */
+export function projectPlaybackAutomationLoadKey(store: ProjectStore): string {
+  const { committed } = store;
+  return JSON.stringify({
+    tracks: committed.tracks.map(({ id, automation }) => ({
+      id,
+      automation: trackAutomationPlaybackSignature(automation),
+    })),
+  });
+}
+
+/** Stable key for live mix updates; bumps on master/track volume, pan, mute, solo, inserts, and automation. */
 export function projectPlaybackMixLoadKey(store: ProjectStore): string {
   const { committed } = store;
   return JSON.stringify({
     masterVolume: committed.masterVolume,
+    automation: projectPlaybackAutomationLoadKey(store),
     tracks: committed.tracks.map(({ id, volume, pan, mute, solo, inserts }) => ({
       id,
       volume,

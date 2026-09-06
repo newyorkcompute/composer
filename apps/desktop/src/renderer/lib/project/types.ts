@@ -9,6 +9,10 @@ import type {
   TrackInsertSlotId,
   TrackInserts,
 } from "@composer/desktop/shared/track-inserts";
+import type {
+  TrackAutomation,
+  TrackAutomationTargetV11,
+} from "@composer/desktop/shared/track-automation";
 import type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
   NOTE_NAMES,
@@ -26,6 +30,12 @@ export type {
   TrackInsertSlotId,
   TrackInserts,
 } from "@composer/desktop/shared/track-inserts";
+export type {
+  TrackAutomation,
+  TrackAutomationLane,
+  TrackAutomationPoint,
+  TrackAutomationTargetV11,
+} from "@composer/desktop/shared/track-automation";
 export { NOTE_NAMES, SCALE_NAMES };
 export type { NoteName, ScaleName };
 
@@ -125,6 +135,7 @@ export interface TrackBase {
   pan: number;
   locked: boolean;
   inserts: TrackInserts;
+  automation: TrackAutomation;
 }
 
 export interface MidiTrack extends TrackBase {
@@ -295,4 +306,41 @@ export type StoreAction =
       trackId: TrackId;
       slot: TrackInsertSlotId;
       preserveBypass?: boolean;
+    }
+  | {
+      type: "UPSERT_TRACK_AUTOMATION_POINT";
+      trackId: TrackId;
+      target: TrackAutomationTargetV11;
+      point: { id?: string; beat: Beat; value: number };
+    }
+  | {
+      type: "MOVE_TRACK_AUTOMATION_POINT";
+      trackId: TrackId;
+      target: TrackAutomationTargetV11;
+      pointId: string;
+      beat: Beat;
+      value?: number;
+    }
+  | {
+      type: "MOVE_TRACK_AUTOMATION_POINTS";
+      trackId: TrackId;
+      target: TrackAutomationTargetV11;
+      moves: readonly { pointId: string; beat: Beat; value?: number }[];
+    }
+  | {
+      type: "DELETE_TRACK_AUTOMATION_POINTS";
+      trackId: TrackId;
+      target: TrackAutomationTargetV11;
+      pointIds: string[];
+    }
+  | {
+      type: "SET_TRACK_AUTOMATION_ENABLED";
+      trackId: TrackId;
+      target: TrackAutomationTargetV11;
+      enabled: boolean;
+    }
+  | {
+      type: "CLEAR_TRACK_AUTOMATION_LANE";
+      trackId: TrackId;
+      target: TrackAutomationTargetV11;
     };

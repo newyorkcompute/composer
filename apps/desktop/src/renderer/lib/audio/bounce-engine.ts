@@ -26,6 +26,7 @@ import {
   type TrackInsertChain,
   type TrackInsertEffectSlot,
 } from "./track-insert-chain";
+import { applyTrackAutomationSchedule, captureBounceTrackAutomationEvents, type AppliedAutomationEvent } from "./track-automation-audio";
 
 export type BounceEffectWarning = {
   trackId: string;
@@ -420,6 +421,11 @@ async function renderSchedule(
       const master = new Tone.Volume(Tone.gainToDb(schedule.masterVolume)).toDestination();
       const destinations = new Map<string, Tone.ToneAudioNode>();
       const insertChains: TrackInsertChain[] = [];
+      const channelNodes: Array<{
+        channel: (typeof schedule.channels)[number];
+        panner: Tone.Panner;
+        automationGain: Tone.Gain;
+      }> = [];
 
       for (const channel of schedule.channels) {
         const insertChain = createTrackInsertChain(channel.inserts, {
@@ -429,14 +435,29 @@ async function renderSchedule(
         });
         insertChains.push(insertChain);
         const panner = new Tone.Panner(channel.pan);
-        const volume = new Tone.Volume(Tone.gainToDb(channel.volume));
+        const automationGain = new Tone.Gain(channel.volume);
+        const volume = new Tone.Volume(0);
         insertChain.output.connect(panner);
-        panner.connect(volume);
+        panner.connect(automationGain);
+        automationGain.connect(volume);
         volume.connect(master);
         destinations.set(channel.trackId, insertChain.input);
+        channelNodes.push({ channel, panner, automationGain });
       }
 
       await Promise.all(insertChains.map((chain) => chain.ready));
+
+      for (const { channel, panner, automationGain } of channelNodes) {
+        applyTrackAutomationSchedule({
+          volumeParam: automationGain.gain,
+          panParam: panner.pan,
+          track: channel,
+          windowStartBeat: 0,
+          windowEndBeat: schedule.projectEndBeat,
+          secondsPerBeat: schedule.secondsPerBeat,
+          audioStartTime: 0,
+        });
+      }
 
       scheduleMidiEvents(schedule.midiEvents, destinations, transport);
       scheduleAudioEvents(
@@ -458,6 +479,20 @@ async function renderSchedule(
 
   const audioBuffer = rendered.get() as AudioBuffer;
   return { audioBuffer, effectWarnings: warningCollector.warnings };
+}
+
+/** Test hook: capture bounce automation events from a built schedule without rendering audio. */
+export function testCaptureBounceTrackAutomationEventsFromSchedule(
+  schedule: BounceSchedule,
+  trackId: string,
+): AppliedAutomationEvent[] | null {
+  const channel = schedule.channels.find((candidate) => candidate.trackId === trackId);
+  if (!channel) return null;
+  return captureBounceTrackAutomationEvents({
+    channel,
+    projectEndBeat: schedule.projectEndBeat,
+    secondsPerBeat: schedule.secondsPerBeat,
+  });
 }
 
 /**

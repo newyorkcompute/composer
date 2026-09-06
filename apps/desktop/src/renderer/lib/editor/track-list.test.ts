@@ -6,6 +6,7 @@ import {
   createSelectTrackSelection,
   getTrackRowDensity,
   resolveClipIdForTrackOpen,
+  type TrackRowProps,
 } from "./track-list";
 
 const midiClip = (
@@ -101,7 +102,7 @@ describe("areTrackRowPropsEqual", () => {
   const onOpenTrack = () => {};
   const baseTrack = midiTrack("trk-a");
 
-  const props = {
+  const props: TrackRowProps = {
     track: baseTrack,
     index: 0,
     isSelected: false,
@@ -110,6 +111,8 @@ describe("areTrackRowPropsEqual", () => {
     dispatch,
     onSelectTrack,
     onOpenTrack,
+    automationUi: { visible: false },
+    project: { lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } },
   };
 
   it("skips re-render when row data and callbacks are unchanged", () => {

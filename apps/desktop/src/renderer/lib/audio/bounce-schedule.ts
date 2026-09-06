@@ -10,6 +10,10 @@ import type { InstrumentId } from "@composer/desktop/shared/instruments";
 import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { cloneTrackInserts } from "@composer/desktop/shared/track-inserts";
 import {
+  cloneTrackAutomation,
+  type TrackAutomation,
+} from "@composer/desktop/shared/track-automation";
+import {
   computeAudioClipPlaybackTiming,
   type AudioClipPlaybackTiming,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
@@ -62,10 +66,13 @@ export type BounceTrackChannel = {
   volume: number;
   pan: number;
   inserts: TrackInserts;
+  automation: TrackAutomation;
 };
 
 export type BounceSchedule = {
   durationSeconds: number;
+  /** Beat index of project end used for automation and clip scheduling. */
+  projectEndBeat: number;
   /** Seconds rendered after project end for enabled reverb tails. */
   reverbTailSeconds: number;
   secondsPerBeat: number;
@@ -197,6 +204,7 @@ export function buildBounceSchedule(
       volume: track.volume,
       pan: track.pan,
       inserts: cloneTrackInserts(track.inserts),
+      automation: cloneTrackAutomation(track.automation),
     });
 
     if (track.kind === "midi") {
@@ -220,6 +228,7 @@ export function buildBounceSchedule(
 
   return {
     durationSeconds: projectDurationSeconds + reverbTailSeconds,
+    projectEndBeat: endBeat,
     reverbTailSeconds,
     secondsPerBeat,
     masterVolume: options.applyMasterVolume === false ? 1 : project.masterVolume,

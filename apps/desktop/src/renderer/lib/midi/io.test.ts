@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 import { Midi } from "@tonejs/midi";
 import { DEMO_PROJECT, type MidiTrack, type Project } from "@/lib/project";
 import { createInitialStore, projectReducer, resolveProject } from "@/lib/project/store";
@@ -29,6 +30,7 @@ describe("midi io", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          automation: createDefaultTrackAutomation(),
           clips: [],
         },
       ],
@@ -195,6 +197,7 @@ describe("midi io", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          automation: createDefaultTrackAutomation(),
           clips: [
             {
               id: "clip-drums",
@@ -220,6 +223,7 @@ describe("midi io", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          automation: createDefaultTrackAutomation(),
           clips: [
             {
               id: "clip-bass",

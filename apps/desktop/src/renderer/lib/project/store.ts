@@ -19,6 +19,7 @@ import {
 } from "@/lib/editor/section-edit";
 import { isInstrumentId } from "@/lib/audio/instruments";
 import { TRACK_VOLUME_MAX_LINEAR } from "@/lib/audio/track-volume";
+import { projectEndBeat } from "@/lib/editor/clip-edit";
 import { DEMO_PROJECT } from "./demo";
 import {
   resetTrackInsert,
@@ -26,6 +27,15 @@ import {
   updateTrackInsertBypass,
   updateTrackInsertParam,
 } from "@composer/desktop/shared/track-inserts";
+import {
+  clearAutomationLane,
+  deleteAutomationPoints,
+  moveAutomationPoint,
+  moveAutomationPoints,
+  setAutomationEnabled,
+  upsertAutomationPoint,
+} from "@composer/desktop/shared/track-automation";
+import { isV11AutomationTarget } from "@composer/desktop/shared/automation-targets";
 import type {
   HistoryEntry,
   PreviewTake,
@@ -404,6 +414,130 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         ...project,
         tracks: project.tracks.map((t) =>
           t.id === action.trackId ? { ...t, inserts: nextInserts } : t,
+        ),
+      }));
+    }
+
+    case "UPSERT_TRACK_AUTOMATION_POINT": {
+      if (!isV11AutomationTarget(action.target)) return state;
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      const endBeat = projectEndBeat(
+        state.committed.lengthBars,
+        state.committed.timeSignature.beatsPerBar,
+      );
+      const result = upsertAutomationPoint({
+        automation: track.automation,
+        target: action.target,
+        point: action.point,
+        projectEndBeat: endBeat,
+      });
+      if (!result.changed) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, automation: result.automation } : t,
+        ),
+      }));
+    }
+
+    case "MOVE_TRACK_AUTOMATION_POINT": {
+      if (!isV11AutomationTarget(action.target)) return state;
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      const endBeat = projectEndBeat(
+        state.committed.lengthBars,
+        state.committed.timeSignature.beatsPerBar,
+      );
+      const result = moveAutomationPoint({
+        automation: track.automation,
+        target: action.target,
+        pointId: action.pointId,
+        beat: action.beat,
+        value: action.value,
+        projectEndBeat: endBeat,
+      });
+      if (!result.changed) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, automation: result.automation } : t,
+        ),
+      }));
+    }
+
+    case "MOVE_TRACK_AUTOMATION_POINTS": {
+      if (!isV11AutomationTarget(action.target)) return state;
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      const endBeat = projectEndBeat(
+        state.committed.lengthBars,
+        state.committed.timeSignature.beatsPerBar,
+      );
+      const result = moveAutomationPoints({
+        automation: track.automation,
+        target: action.target,
+        moves: action.moves,
+        projectEndBeat: endBeat,
+      });
+      if (!result.changed) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, automation: result.automation } : t,
+        ),
+      }));
+    }
+
+    case "DELETE_TRACK_AUTOMATION_POINTS": {
+      if (!isV11AutomationTarget(action.target)) return state;
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      const result = deleteAutomationPoints({
+        automation: track.automation,
+        target: action.target,
+        pointIds: action.pointIds,
+      });
+      if (!result.changed) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, automation: result.automation } : t,
+        ),
+      }));
+    }
+
+    case "SET_TRACK_AUTOMATION_ENABLED": {
+      if (!isV11AutomationTarget(action.target)) return state;
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      const result = setAutomationEnabled({
+        automation: track.automation,
+        target: action.target,
+        enabled: action.enabled,
+      });
+      if (!result.changed) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, automation: result.automation } : t,
+        ),
+      }));
+    }
+
+    case "CLEAR_TRACK_AUTOMATION_LANE": {
+      if (!isV11AutomationTarget(action.target)) return state;
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      const result = clearAutomationLane({
+        automation: track.automation,
+        target: action.target,
+      });
+      if (!result.changed) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, automation: result.automation } : t,
         ),
       }));
     }

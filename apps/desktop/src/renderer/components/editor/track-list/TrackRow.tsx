@@ -15,6 +15,7 @@ import {
 } from "@/lib/editor/track-list";
 import { cn } from "@/lib/utils";
 import { TrackInsertsPopover } from "./TrackInsertsPopover";
+import { TrackAutomationPopover } from "./TrackAutomationPopover";
 import { TrackRowContextMenu } from "./TrackRowContextMenu";
 import { TrackRowIdentity } from "./TrackRowIdentity";
 import { TrackRowMixControls } from "./TrackRowMixControls";
@@ -32,6 +33,8 @@ export const TrackRow = memo(function TrackRow({
   dispatch,
   onSelectTrack,
   onOpenTrack,
+  automationUi,
+  project,
 }: TrackRowProps) {
   const rowDensity = getTrackRowDensity(trackRowHeight);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -138,6 +141,13 @@ export const TrackRow = memo(function TrackRow({
       />
 
       <div className="editor-track-fx">
+        <TrackAutomationPopover
+          track={track}
+          project={project}
+          dispatch={dispatch}
+          activeTarget={automationUi.visible ? automationUi.target : null}
+          isLaneVisible={automationUi.visible && automationUi.trackId === track.id}
+        />
         <TrackInsertsPopover track={track} dispatch={dispatch} />
       </div>
 
@@ -182,7 +192,11 @@ export const TrackRow = memo(function TrackRow({
         </Tooltip>
       </div>
 
-      <TrackRowMixControls track={track} dispatch={dispatch} />
+      <TrackRowMixControls
+        track={track}
+        dispatch={dispatch}
+        automationUi={automationUi}
+      />
 
       <button
         type="button"

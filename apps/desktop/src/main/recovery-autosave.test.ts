@@ -8,6 +8,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -76,6 +77,7 @@ function projectWithAudioClips(...clips: AudioClip[]): Project {
         pan: 0,
         locked: false,
         inserts: createDefaultTrackInserts(),
+        automation: createDefaultTrackAutomation(),
         clips,
       },
     ],
