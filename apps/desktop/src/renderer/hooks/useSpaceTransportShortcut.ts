@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { isBounceActive } from "@/lib/audio/bounce-lock";
+import { isRecordActive, requestRecordStop } from "@/lib/audio/record-lock";
 import { resolveTransportPlayStartBeat } from "@/lib/audio/playback-cycle";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import {
@@ -35,6 +36,10 @@ export function useSpaceTransportShortcut(): void {
       }
 
       event.preventDefault();
+      if (isRecordActive()) {
+        requestRecordStop();
+        return;
+      }
       if (playbackEngine.isPlaying()) {
         playbackEngine.stop();
       } else {

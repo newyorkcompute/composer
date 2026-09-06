@@ -63,3 +63,17 @@ export function shouldHandleSpaceTransportKey(input: {
   if (isSpaceTransportBlockedTarget(input.target)) return false;
   return true;
 }
+
+export function shouldHandleRecordShortcutKey(input: {
+  key: string;
+  repeat: boolean;
+  target: SpaceTransportDomNode | null;
+}): boolean {
+  if (input.key !== "r" && input.key !== "R") return false;
+  if (input.repeat) return false;
+  if (input.key.length === 1 && input.key !== input.key.toLowerCase()) {
+    return false;
+  }
+  if (isSpaceTransportBlockedTarget(input.target)) return false;
+  return true;
+}

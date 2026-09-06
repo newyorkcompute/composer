@@ -1,11 +1,15 @@
 "use client";
 
 import {
+  Circle,
   Download,
   ChevronDown,
   LoaderCircle,
   PanelRightClose,
   PanelRightOpen,
+  Play,
+  Repeat,
+  Square,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -20,6 +24,102 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { playbackEngine } from "@/lib/audio/playback-engine";
+
+interface TransportPlaybackClusterProps {
+  isRecording: boolean;
+  canRecord: boolean;
+  isPlaying: boolean;
+  isBouncing: boolean;
+  cycleEnabled: boolean;
+  beatsPerBar: number;
+  projectEndBeat: number;
+  onToggleRecording: () => void;
+  onTransportToggle: () => void;
+  onToggleCycle: (input: {
+    playheadBeat: number;
+    beatsPerBar: number;
+    projectEndBeat: number;
+  }) => void;
+}
+
+export function TransportPlaybackCluster({
+  isRecording,
+  canRecord,
+  isPlaying,
+  isBouncing,
+  cycleEnabled,
+  beatsPerBar,
+  projectEndBeat,
+  onToggleRecording,
+  onTransportToggle,
+  onToggleCycle,
+}: TransportPlaybackClusterProps) {
+  return (
+    <div className="editor-transport-playback-cluster">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            size="icon-sm"
+            className={isRecording ? "editor-transport-record-active" : undefined}
+            onClick={onToggleRecording}
+            aria-label={isRecording ? "Stop recording" : "Record"}
+            aria-pressed={isRecording}
+            disabled={!canRecord && !isRecording}
+          >
+            <Circle size={16} fill={isRecording ? "currentColor" : "none"} />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{isRecording ? "Stop recording (R)" : "Record (R)"}</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            size="icon-sm"
+            onClick={onTransportToggle}
+            aria-label={isPlaying || isRecording ? "Stop" : "Play"}
+            disabled={isBouncing}
+          >
+            {isPlaying || isRecording ? (
+              <Square size={16} fill="currentColor" />
+            ) : (
+              <Play size={16} fill="currentColor" />
+            )}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+          {isPlaying || isRecording ? "Stop (Space)" : "Play (Space)"}
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            size="icon-sm"
+            variant={cycleEnabled ? "default" : "ghost"}
+            onClick={() =>
+              onToggleCycle({
+                playheadBeat: playbackEngine.getCurrentBeat(),
+                beatsPerBar,
+                projectEndBeat,
+              })
+            }
+            aria-label={cycleEnabled ? "Disable cycle" : "Enable cycle"}
+            aria-pressed={cycleEnabled}
+            disabled={isBouncing || isRecording}
+          >
+            <Repeat size={16} />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+          {cycleEnabled ? "Disable cycle playback" : "Enable cycle playback"}
+        </TooltipContent>
+      </Tooltip>
+    </div>
+  );
+}
 
 interface TransportProjectStatusProps {
   projectName: string;

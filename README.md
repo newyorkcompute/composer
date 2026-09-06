@@ -34,12 +34,21 @@ A lot of AI music tools are one-shot generators: you get a clip, and then you're
 | AI / local generate | Drums, bass, chords, and melodies locally; unified Composer chat and the optional OpenAI planner when configured |
 | Projects | Open, save, autosave, and recover portable `.composer-project` folders |
 | Export | MIDI out, WAV bounce, and unsigned macOS `.app` / DMG / ZIP builds |
+| Recording | Record audio or MIDI from the playhead into new clips on the selected track |
+
+### Recording
+
+1. Select an audio track to record audio, or a MIDI track to record MIDI. With no track selected, Composer records audio onto a new track.
+2. Click **Record** in the transport (or press `R`) to start from the current playhead. Transport starts if it is stopped.
+3. Click **Record** or **Stop** again to finish the take. The clip is placed at the playhead start beat and can be undone with one step.
+4. Microphone access is requested only when recording audio. Input monitoring stays off. Denying permission shows an explicit transport notice.
 
 ### Editor shortcuts
 
 | Shortcut | Action |
 | --- | --- |
-| `Space` | Play or stop |
+| `Space` | Play or stop (stops recording if a take is in progress) |
+| `R` | Start or stop recording |
 | Trackpad / wheel | Scroll the arrangement |
 | `Shift` + wheel | Scroll horizontally |
 | Pinch or `Cmd/Ctrl` + wheel | Zoom time around the pointer |

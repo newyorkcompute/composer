@@ -24,6 +24,7 @@ import { MusicFinetuneService } from "./main/music-finetune-service";
 import { registerIpcHandlers, type MainAppState } from "./main/ipc";
 import { SampleLibraryService } from "./main/sample-library-service";
 import { ProjectService } from "./main/project-service";
+import { configureMediaPermissions } from "./main/media-permission";
 import { openRecentProject } from "./main/open-recent-project";
 import {
   IPC_CHANNELS,
@@ -304,6 +305,8 @@ const createWindow = () => {
   if (!app.isPackaged) {
     mainWindow.webContents.openDevTools({ mode: "detach" });
   }
+
+  configureMediaPermissions(mainWindow);
 
   mainWindow.webContents.once("did-finish-load", () => {
     if (process.env.COMPOSER_DESKTOP_SMOKE !== "1" || !mainWindow) return;
