@@ -2,11 +2,10 @@ import { getActiveTake } from "./store";
 import type { PreviewTake, PreviewTransaction, ProjectStore } from "./types";
 
 /** Merges active preview patches onto new takes so layered requests accumulate. */
-export function mergeIntoPreview(
-  store: ProjectStore,
+export function mergePreviewTransaction(
+  activeTake: PreviewTake | null,
   transaction: PreviewTransaction,
 ): PreviewTransaction {
-  const activeTake = getActiveTake(store);
   if (!activeTake) return transaction;
   const takes: PreviewTake[] = transaction.takes.map((take) => ({
     ...take,
@@ -17,4 +16,12 @@ export function mergeIntoPreview(
     ],
   }));
   return { takes, activeTakeId: transaction.activeTakeId };
+}
+
+/** Merges active preview patches onto new takes so layered requests accumulate. */
+export function mergeIntoPreview(
+  store: ProjectStore,
+  transaction: PreviewTransaction,
+): PreviewTransaction {
+  return mergePreviewTransaction(getActiveTake(store), transaction);
 }

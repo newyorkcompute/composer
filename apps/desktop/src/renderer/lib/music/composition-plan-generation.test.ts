@@ -93,7 +93,7 @@ describe("generateAudioPreviewFromCompositionPlan", () => {
     );
     expect(result.status).toBe("preview-created");
     expect(dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "START_PREVIEW" }),
+      expect.objectContaining({ type: "MERGE_PREVIEW" }),
     );
   });
 

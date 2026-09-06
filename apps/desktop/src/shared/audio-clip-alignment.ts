@@ -13,6 +13,12 @@ export const ALIGNMENT_TOLERANCE_BEATS = 0.1;
 export const SUPPORTED_STRETCH_PLAYBACK_RATE_MIN = 1 / 16;
 export const SUPPORTED_STRETCH_PLAYBACK_RATE_MAX = 16;
 
+export const MAX_ALIGNMENT_SOURCE_DURATION_SECONDS = 600;
+export const MIN_ALIGNMENT_REQUESTED_DURATION_BEATS = 0.001;
+/** Upper bound for sourceSecondsPerBeat from max source duration / min requested beats. */
+export const MAX_ALIGNMENT_SOURCE_SECONDS_PER_BEAT =
+  MAX_ALIGNMENT_SOURCE_DURATION_SECONDS / MIN_ALIGNMENT_REQUESTED_DURATION_BEATS;
+
 export const audioClipAlignmentModeSchema = z.enum([
   "keep",
   "trim",
@@ -58,14 +64,18 @@ export const UNAVAILABLE_BEAT_DETECTION_EVIDENCE: BeatDetectionEvidence = {
 
 export const audioClipAlignmentSchema = z
   .object({
-    requestedDurationSeconds: z.number().finite().min(0).max(600),
-    sourceDurationSeconds: z.number().finite().min(0).max(600),
-    requestedDurationBeats: beatSchema.min(0.001),
+    requestedDurationSeconds: z.number().finite().min(0).max(MAX_ALIGNMENT_SOURCE_DURATION_SECONDS),
+    sourceDurationSeconds: z.number().finite().min(0).max(MAX_ALIGNMENT_SOURCE_DURATION_SECONDS),
+    requestedDurationBeats: beatSchema.min(MIN_ALIGNMENT_REQUESTED_DURATION_BEATS),
     driftMs: z.number().finite().min(-600_000).max(600_000),
     driftBeats: z.number().finite().min(-1_000_000).max(1_000_000),
     tempoBpm: z.number().finite().min(20).max(300),
     mode: audioClipAlignmentModeSchema,
-    sourceSecondsPerBeat: z.number().finite().positive().max(60),
+    sourceSecondsPerBeat: z
+      .number()
+      .finite()
+      .positive()
+      .max(MAX_ALIGNMENT_SOURCE_SECONDS_PER_BEAT),
     timelineClamped: z.boolean().optional(),
     beatDetectionStatus: beatDetectionStatusSchema.optional(),
     beatDetectionConfidence: z.number().finite().min(0).max(1).optional(),

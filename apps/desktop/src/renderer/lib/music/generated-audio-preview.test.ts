@@ -4,12 +4,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE, type BeatDetectionEvidence } from "@composer/desktop/shared/audio-clip-alignment";
-import { DEMO_PROJECT, createEmptyAudioTrack } from "@/lib/project";
-import { createInitialStore } from "@/lib/project/store";
+import { DEMO_PROJECT, createEmptyAudioTrack, DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project";
+import { createInitialStore, projectReducer } from "@/lib/project/store";
+import type { StoreAction } from "@/lib/project";
 import { placeGeneratedAudioPreview } from "./generated-audio-preview";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import { detectGeneratedAudioBeatEvidence } from "./generated-audio-beat-detection";
 import { GeneratedAudioPreviewStaleError } from "./generated-audio-preview-stale";
+import {
+  getPendingPreviewAssetsSnapshot,
+  clearPendingPreviewAssets,
+} from "@/lib/music/pending-preview-assets";
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 
@@ -58,9 +63,32 @@ function depsFor(
   };
 }
 
+function depsWithMutableStore(
+  project = DEMO_PROJECT,
+  getProjectGeneration: () => number = () => 0,
+) {
+  let store = createInitialStore(project);
+  const dispatch = vi.fn((action: StoreAction) => {
+    store = projectReducer(store, action);
+  });
+  return {
+    deps: {
+      getStore: () => store,
+      dispatch,
+      getProjectGeneration,
+    },
+    dispatch,
+    getStore: () => store,
+    setStore: (next: ReturnType<typeof createInitialStore>) => {
+      store = next;
+    },
+  };
+}
+
 describe("placeGeneratedAudioPreview", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    clearPendingPreviewAssets();
     vi.mocked(detectGeneratedAudioBeatEvidence).mockResolvedValue(
       UNAVAILABLE_BEAT_DETECTION_EVIDENCE,
     );
@@ -596,7 +624,318 @@ describe("placeGeneratedAudioPreview", () => {
 
     expect(result.clip.assetPath).toBe("assets/generated.mp3");
     expect(dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "START_PREVIEW" }),
+      expect.objectContaining({ type: "MERGE_PREVIEW" }),
     );
   });
+
+  it("merges onto an existing preview after delayed beat analysis", async () => {
+    vi.mocked(loadAudioDurationBeats).mockResolvedValue(20);
+    const track = createEmptyAudioTrack("Pads");
+    const project = {
+      ...DEMO_PROJECT,
+      tracks: [...DEMO_PROJECT.tracks, track],
+    };
+    const { deps, getStore, setStore } = depsWithMutableStore(project);
+    setStore({
+      ...getStore(),
+      preview: {
+        takes: [
+          {
+            id: "take-existing",
+            name: "Existing layer",
+            patches: [
+              {
+                type: "addAudioClip",
+                trackId: track.id,
+                clip: {
+                  id: "clip-existing",
+                  trackId: track.id,
+                  name: "Existing",
+                  startBeat: 0,
+                  durationBeats: 4,
+                  assetPath: "assets/existing.mp3",
+                  locked: false,
+                  ...DEFAULT_AUDIO_CLIP_FIELDS,
+                },
+              },
+            ],
+          },
+        ],
+        activeTakeId: "take-existing",
+      },
+    });
+
+    await placeGeneratedAudioPreview(
+      {
+        imported: generationImported(),
+        clipName: "Warm pad",
+        userPrompt: "Warm pad",
+        musicLengthMs: msForBeats(16),
+        barRange: { startBar: 0, endBar: 4 },
+        trackId: track.id,
+        description: "Prompt layer",
+      },
+      {
+        ...deps,
+        detectBeatEvidence: vi.fn(
+          (): Promise<BeatDetectionEvidence> =>
+            new Promise((resolve) => {
+              setTimeout(() => resolve(UNAVAILABLE_BEAT_DETECTION_EVIDENCE), 20);
+            }),
+        ),
+      },
+    );
+
+    const store = getStore();
+    const activeTake = store.preview?.takes.find(
+      (take) => take.id === store.preview?.activeTakeId,
+    );
+    expect(activeTake?.patches).toHaveLength(2);
+    expect(activeTake?.patches[0]).toMatchObject({
+      clip: { id: "clip-existing" },
+    });
+    expect(
+      activeTake?.patches.some(
+        (patch) => patch.type === "addAudioClip" && patch.clip.assetPath === "assets/generated.mp3",
+      ),
+    ).toBe(true);
+  });
+
+  it("accumulates two concurrent placements that finish together", async () => {
+    vi.mocked(loadAudioDurationBeats).mockResolvedValue(20);
+    const track = createEmptyAudioTrack("Pads");
+    const project = {
+      ...DEMO_PROJECT,
+      tracks: [...DEMO_PROJECT.tracks, track],
+    };
+    const { deps, dispatch, getStore } = depsWithMutableStore(project);
+    let resolveFirst: (() => void) | undefined;
+    let resolveSecond: (() => void) | undefined;
+    const firstGate = new Promise<void>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const secondGate = new Promise<void>((resolve) => {
+      resolveSecond = resolve;
+    });
+
+    const sharedInput = {
+      imported: generationImported(),
+      clipName: "Warm pad",
+      userPrompt: "Warm pad",
+      musicLengthMs: msForBeats(16),
+      barRange: { startBar: 0, endBar: 4 },
+      trackId: track.id,
+      description: "Prompt layer",
+    };
+
+    const first = placeGeneratedAudioPreview(sharedInput, {
+      ...deps,
+      detectBeatEvidence: vi.fn(async () => {
+        await firstGate;
+        return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
+      }),
+    });
+    const second = placeGeneratedAudioPreview(
+      {
+        ...sharedInput,
+        imported: {
+          ...generationImported(),
+          assetPath: "assets/generated-2.mp3",
+          url: "composer-asset://generated-2.mp3",
+        },
+        description: "Second layer",
+      },
+      {
+        ...deps,
+        detectBeatEvidence: vi.fn(async () => {
+          await secondGate;
+          return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
+        }),
+      },
+    );
+
+    resolveFirst?.();
+    resolveSecond?.();
+    await Promise.all([first, second]);
+
+    const store = getStore();
+    expect(store.preview?.takes[0]?.patches).toHaveLength(2);
+    expect(
+      store.preview?.takes[0]?.patches.some(
+        (patch) => patch.type === "addAudioClip" && patch.clip.assetPath === "assets/generated.mp3",
+      ),
+    ).toBe(true);
+    expect(
+      store.preview?.takes[0]?.patches.some(
+        (patch) => patch.type === "addAudioClip" && patch.clip.assetPath === "assets/generated-2.mp3",
+      ),
+    ).toBe(true);
+    expect(dispatch.mock.calls.filter(([action]) => action.type === "MERGE_PREVIEW")).toHaveLength(2);
+  });
+
+  it("layers onto the currently active preview take after a take switch during wait", async () => {
+    vi.mocked(loadAudioDurationBeats).mockResolvedValue(20);
+    const { deps, dispatch, getStore, setStore } = depsWithMutableStore();
+    setStore({
+      ...getStore(),
+      preview: {
+        takes: [
+          {
+            id: "take-a",
+            name: "A",
+            patches: [{ type: "addMidiClip", trackId: "trk-drums", clip: midiPreviewClip("clip-a") }],
+          },
+          {
+            id: "take-b",
+            name: "B",
+            patches: [{ type: "addMidiClip", trackId: "trk-drums", clip: midiPreviewClip("clip-b") }],
+          },
+        ],
+        activeTakeId: "take-b",
+      },
+    });
+
+    await placeGeneratedAudioPreview(
+      {
+        imported: generationImported(),
+        clipName: "Warm pad",
+        userPrompt: "Warm pad",
+        musicLengthMs: msForBeats(16),
+        barRange: { startBar: 0, endBar: 4 },
+        description: "Prompt layer",
+      },
+      {
+        ...deps,
+        detectBeatEvidence: vi.fn(async () => {
+          setStore(
+            projectReducer(getStore(), { type: "SET_ACTIVE_TAKE", takeId: "take-a" }),
+          );
+          return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
+        }),
+      },
+    );
+
+    const store = getStore();
+    const activeTake = store.preview?.takes.find(
+      (take) => take.id === store.preview?.activeTakeId,
+    );
+    expect(activeTake?.patches[0]).toMatchObject({ clip: { id: "clip-a" } });
+    expect(
+      activeTake?.patches.some(
+        (patch) => patch.type === "addAudioClip" && patch.clip.assetPath === "assets/generated.mp3",
+      ),
+    ).toBe(true);
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "MERGE_PREVIEW" }),
+    );
+  });
+
+  it("throws stale error when committed content changes during beat detection", async () => {
+    vi.mocked(loadAudioDurationBeats).mockResolvedValue(20);
+    const { deps, dispatch, getStore, setStore } = depsWithMutableStore();
+
+    await expect(
+      placeGeneratedAudioPreview(
+        {
+          imported: generationImported(),
+          clipName: "Warm pad",
+          userPrompt: "Warm pad",
+          musicLengthMs: msForBeats(16),
+          barRange: { startBar: 0, endBar: 4 },
+          description: "Prompt layer",
+        },
+        {
+          ...deps,
+          detectBeatEvidence: vi.fn(async () => {
+            setStore(projectReducer(getStore(), { type: "SET_TEMPO", tempo: 140 }));
+            return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
+          }),
+        },
+      ),
+    ).rejects.toBeInstanceOf(GeneratedAudioPreviewStaleError);
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(getPendingPreviewAssetsSnapshot()).toHaveLength(0);
+  });
+
+  it("does not duplicate commit-only sections when content changes during beat detection", async () => {
+    vi.mocked(loadAudioDurationBeats).mockResolvedValue(20);
+    const { deps, dispatch, getStore, setStore } = depsWithMutableStore();
+    const commitOnlyPatches = [
+      {
+        type: "addSection" as const,
+        section: {
+          id: "sec-1",
+          name: "Intro",
+          startBar: 0,
+          endBar: 4,
+        },
+      },
+    ];
+
+    await expect(
+      placeGeneratedAudioPreview(
+        {
+          imported: generationImported(),
+          clipName: "Warm pad",
+          userPrompt: "Warm pad",
+          musicLengthMs: msForBeats(16),
+          barRange: { startBar: 0, endBar: 4 },
+          description: "Prompt layer",
+          commitOnlyPatches,
+        },
+        {
+          ...deps,
+          detectBeatEvidence: vi.fn(async () => {
+            setStore(projectReducer(getStore(), { type: "SET_TEMPO", tempo: 140 }));
+            return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
+          }),
+        },
+      ),
+    ).rejects.toBeInstanceOf(GeneratedAudioPreviewStaleError);
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(getStore().preview).toBeNull();
+  });
+
+  it("places extreme-duration keep alignment without stretch and stages the asset", async () => {
+    vi.mocked(loadAudioDurationBeats).mockResolvedValue(240);
+    const project = { ...DEMO_PROJECT, tempo: 120 };
+    const { deps, dispatch } = depsWithMutableStore(project);
+
+    const result = await placeGeneratedAudioPreview(
+      {
+        imported: generationImported(),
+        clipName: "Long one-beat layer",
+        userPrompt: "Long one-beat layer",
+        musicLengthMs: 3000,
+        barRange: { startBar: 0, endBar: 1 },
+        maxDurationBeats: 1,
+        description: "Prompt layer",
+      },
+      deps,
+    );
+
+    expect(result.clip.alignment?.mode).toBe("keep");
+    expect(result.clip.alignment?.sourceSecondsPerBeat).toBeCloseTo(120, 5);
+    expect(result.alignment.choices).not.toContain("stretch");
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({ type: "MERGE_PREVIEW" }),
+    );
+    expect(getPendingPreviewAssetsSnapshot()).toEqual([
+      { assetPath: "assets/generated.mp3", projectGeneration: 0 },
+    ]);
+  });
 });
+
+function midiPreviewClip(id: string) {
+  return {
+    id,
+    trackId: "trk-drums",
+    name: "Clip",
+    startBeat: 0,
+    durationBeats: 4,
+    locked: false,
+    notes: [],
+  };
+}

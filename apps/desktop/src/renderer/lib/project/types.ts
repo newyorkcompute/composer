@@ -236,6 +236,7 @@ export type StoreAction =
   | { type: "SET_MASTER_VOLUME"; volume: number }
   | { type: "SET_TRACK_INSTRUMENT"; trackId: TrackId; instrumentId: InstrumentId }
   | { type: "START_PREVIEW"; transaction: PreviewTransaction }
+  | { type: "MERGE_PREVIEW"; transaction: PreviewTransaction }
   | { type: "SET_ACTIVE_TAKE"; takeId: TakeId }
   | { type: "APPLY_PREVIEW" }
   | { type: "REJECT_PREVIEW" }

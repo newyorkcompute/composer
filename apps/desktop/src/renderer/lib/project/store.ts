@@ -6,6 +6,7 @@ import {
   selectionAfterTrackRemoval,
 } from "./helpers";
 import { preflightCommitOnlySectionPatches } from "./preview-apply";
+import { mergePreviewTransaction } from "./preview-transaction";
 import {
   addSectionToProject,
   barRangesEqual,
@@ -145,6 +146,12 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
           takes: action.transaction.takes,
           activeTakeId: action.transaction.activeTakeId,
         },
+      };
+
+    case "MERGE_PREVIEW":
+      return {
+        ...state,
+        preview: mergePreviewTransaction(getActiveTake(state), action.transaction),
       };
 
     case "SET_ACTIVE_TAKE":

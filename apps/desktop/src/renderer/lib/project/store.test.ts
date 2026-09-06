@@ -366,6 +366,66 @@ describe("projectReducer", () => {
     expect(getActiveTake(state)?.id).toBe("b");
   });
 
+  it("merges preview transactions onto the active take atomically", () => {
+    let state = createInitialStore();
+    state = projectReducer(state, {
+      type: "START_PREVIEW",
+      transaction: {
+        takes: [
+          {
+            id: "take-1",
+            name: "First",
+            patches: [{ type: "addMidiClip", trackId: "trk-drums", clip: previewMidiClip("clip-1") }],
+            commitOnlyPatches: [
+              {
+                type: "addSection",
+                section: { id: "sec-1", name: "Verse", startBar: 0, endBar: 8 },
+              },
+            ],
+          },
+        ],
+        activeTakeId: "take-1",
+      },
+    });
+
+    state = projectReducer(state, {
+      type: "MERGE_PREVIEW",
+      transaction: {
+        takes: [
+          {
+            id: "take-2",
+            name: "Second",
+            patches: [{ type: "addMidiClip", trackId: "trk-drums", clip: previewMidiClip("clip-2") }],
+            commitOnlyPatches: [
+              {
+                type: "addSection",
+                section: { id: "sec-2", name: "Chorus", startBar: 8, endBar: 16 },
+              },
+            ],
+          },
+        ],
+        activeTakeId: "take-2",
+      },
+    });
+
+    const activeTake = getActiveTake(state);
+    expect(activeTake?.patches).toHaveLength(2);
+    expect(activeTake?.commitOnlyPatches).toHaveLength(2);
+    expect(activeTake?.id).toBe("take-2");
+  });
+
+  it("starts preview from MERGE_PREVIEW when no preview is active", () => {
+    let state = createInitialStore();
+    state = projectReducer(state, {
+      type: "MERGE_PREVIEW",
+      transaction: {
+        takes: [{ id: "take-1", name: "Only", patches: [] }],
+        activeTakeId: "take-1",
+      },
+    });
+    expect(state.preview?.activeTakeId).toBe("take-1");
+  });
+
   it("adds midi and audio tracks with clips", () => {
     let state = createInitialStore();
     const midiTrack = {
@@ -1166,6 +1226,18 @@ describe("content revision dirty tracking", () => {
     expect(isProjectContentDirty(state, 0)).toBe(false);
   });
 });
+
+function previewMidiClip(id: string) {
+  return {
+    id,
+    trackId: "trk-drums",
+    name: "Clip",
+    startBeat: 0,
+    durationBeats: 4,
+    locked: false,
+    notes: [],
+  };
+}
 
 describe("DEMO_PROJECT", () => {
   it("starts with five MIDI tracks in canonical order", () => {

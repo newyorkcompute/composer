@@ -394,4 +394,34 @@ describe("audioClipAlignmentSchema relational refinements", () => {
       }),
     ).toThrow(/driftBeats/);
   });
+
+  it("accepts keep alignment for 120s source over 1 requested beat without stretch", () => {
+    const analysis = analyzeDurationDrift({
+      sourceDurationBeats: 240,
+      requestedDurationBeats: 1,
+      requestedDurationSeconds: beatsToDurationSeconds(1, 120),
+      tempoBpm: 120,
+    });
+    const alignment = buildAudioClipAlignment("keep", analysis, 120);
+
+    expect(alignment.sourceSecondsPerBeat).toBeCloseTo(120, 5);
+    expect(audioClipAlignmentSchema.parse(alignment)).toEqual(alignment);
+    expect(listAlignmentModeChoices(analysis, 120)).not.toContain("stretch");
+    expect(resolveDefaultAlignmentMode(analysis, 120)).toBe("keep");
+  });
+
+  it("accepts keep alignment for 600s source over 0.001 requested beats without stretch", () => {
+    const analysis = analyzeDurationDrift({
+      sourceDurationBeats: 1200,
+      requestedDurationBeats: 0.001,
+      requestedDurationSeconds: beatsToDurationSeconds(0.001, 120),
+      tempoBpm: 120,
+    });
+    const alignment = buildAudioClipAlignment("keep", analysis, 120);
+
+    expect(alignment.sourceSecondsPerBeat).toBeCloseTo(600_000, 3);
+    expect(audioClipAlignmentSchema.parse(alignment)).toEqual(alignment);
+    expect(listAlignmentModeChoices(analysis, 120)).not.toContain("stretch");
+    expect(resolveDefaultAlignmentMode(analysis, 120)).toBe("keep");
+  });
 });
