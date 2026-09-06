@@ -1,5 +1,3 @@
-import type { ProjectStore } from "@/lib/project";
-
 export class GeneratedAudioPreviewStaleError extends Error {
   constructor(
     message = "The project changed while placing generated audio preview.",
@@ -21,16 +19,5 @@ export function assertGeneratedAudioPreviewGenerationFresh(
 ): void {
   if (getProjectGeneration() !== generationAtStart) {
     throw new GeneratedAudioPreviewStaleError();
-  }
-}
-
-export function assertGeneratedAudioPreviewContentFresh(
-  contentRevisionAtStart: number,
-  getStore: () => ProjectStore,
-): void {
-  if (getStore().contentRevision !== contentRevisionAtStart) {
-    throw new GeneratedAudioPreviewStaleError(
-      "The project content changed while placing generated audio preview.",
-    );
   }
 }
