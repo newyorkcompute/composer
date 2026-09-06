@@ -56,16 +56,18 @@ export async function rejectPreviewTransaction(
   const deletedFromManifest = new Set(manifestResult.deleted);
   cleanupFailures.push(...manifestResult.failures);
 
-  for (const asset of stagedAssets) {
-    if (deletedFromManifest.has(asset.assetPath)) continue;
-    try {
-      await window.composer.files.deleteStagedAsset(asset.assetPath, {
-        projectGeneration: asset.projectGeneration,
-      });
-    } catch {
-      cleanupFailures.push(asset.assetPath);
-    }
-  }
+  await Promise.allSettled(
+    stagedAssets.map(async (asset) => {
+      if (deletedFromManifest.has(asset.assetPath)) return;
+      try {
+        await window.composer.files.deleteStagedAsset(asset.assetPath, {
+          projectGeneration: asset.projectGeneration,
+        });
+      } catch {
+        cleanupFailures.push(asset.assetPath);
+      }
+    }),
+  );
 
   requestClearPreviewManifest();
 

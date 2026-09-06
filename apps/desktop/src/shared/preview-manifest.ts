@@ -21,3 +21,12 @@ export type PreviewManifestCleanupResult = {
   removedAssetCount: number;
   quarantinedCorruptManifest?: boolean;
 };
+
+export type PreviewManifestMigrationResult =
+  | { status: "migrated" }
+  | { status: "skipped"; reason: "missing" }
+  | {
+      status: "quarantined";
+      reason: "corrupt" | "oversized" | "symlink" | "invalid";
+    }
+  | { status: "failed"; reason: "write" };

@@ -162,4 +162,22 @@ describe("preview actions", () => {
     expect(getPendingPreviewAssetsSnapshot()).toEqual([]);
     expect(window.composer.projects.clearPreviewManifest).toHaveBeenCalledOnce();
   });
+
+  it("cleans staged assets in parallel while preserving per-asset failures", async () => {
+    registerPendingPreviewAsset("assets/a.wav", 2);
+    registerPendingPreviewAsset("assets/b.wav", 2);
+    vi.mocked(window.composer.projects.rejectPreviewManifest).mockResolvedValue({
+      deleted: [],
+      failures: [],
+    });
+    vi.mocked(window.composer.files.deleteStagedAsset)
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("locked"));
+    const dispatch = vi.fn();
+
+    const result = await rejectPreviewTransaction(dispatch, 2);
+
+    expect(result.cleanupFailures).toEqual(["assets/b.wav"]);
+    expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledTimes(2);
+  });
 });

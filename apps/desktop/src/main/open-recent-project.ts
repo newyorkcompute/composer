@@ -17,6 +17,11 @@ export interface OpenRecentProjectDeps {
   dialogError: (title: string, detail: string) => Promise<void>;
 }
 
+export function markPreviewDiscardedOnMain(appState: MainAppState): void {
+  appState.previewActive = false;
+  appState.previewActiveSuppressed = true;
+}
+
 export async function openRecentProject(
   deps: OpenRecentProjectDeps,
 ): Promise<boolean> {
@@ -32,6 +37,7 @@ export async function openRecentProject(
 
   const hadActivePreview = appState.previewActive;
   const hadUnsavedContent = appState.projectContentDirty;
+  const contentDirtyBeforeOpen = appState.projectContentDirty;
 
   if (hadUnsavedContent || hadActivePreview) {
     const confirmed = await projectService.confirmDiscard(mainWindow, {
@@ -45,6 +51,7 @@ export async function openRecentProject(
       notifyPreviewDiscarded({
         projectGeneration: projectService.getGeneration().projectGeneration,
       });
+      markPreviewDiscardedOnMain(appState);
     }
   }
 
@@ -52,10 +59,12 @@ export async function openRecentProject(
     const opened = await projectService.openPath(filePath);
     appState.projectContentDirty = false;
     appState.previewActive = false;
+    appState.previewActiveSuppressed = false;
     appState.dirtyProjectGeneration = opened.projectGeneration;
     notifyProjectOpened(opened);
     return true;
   } catch (error) {
+    appState.projectContentDirty = contentDirtyBeforeOpen;
     await dialogError(
       "Could not open project",
       error instanceof Error ? error.message : "Unknown error",

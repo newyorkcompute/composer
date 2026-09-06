@@ -11,6 +11,8 @@ import type { SampleLibraryService } from "../sample-library-service";
 export interface MainAppState {
   projectContentDirty: boolean;
   previewActive: boolean;
+  /** Ignore renderer previewActive=true until discard sync or project open completes. */
+  previewActiveSuppressed: boolean;
   dirtyProjectGeneration: number;
   dirtySequence: number;
   forceClose: boolean;

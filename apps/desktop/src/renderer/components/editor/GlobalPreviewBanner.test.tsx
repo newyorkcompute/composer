@@ -55,7 +55,7 @@ describe("GlobalPreviewBanner", () => {
       />,
     );
 
-    expect(screen.getByRole("region", { name: "Active AI preview" })).toBeTruthy();
+    expect(screen.getByLabelText("Active AI preview")).toBeTruthy();
     expect(screen.getByText("Generated bass")).toBeTruthy();
     expect(screen.getByText(/discarded on the next launch/i)).toBeTruthy();
 

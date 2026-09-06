@@ -218,6 +218,70 @@ describe("ProjectService preview manifest IPC", () => {
       imported.assetPath,
     ]);
   });
+
+  it("completes Save As when the source preview manifest is corrupt", async () => {
+    const userData = await makeTempDir("composer-preview-saveas-corrupt-");
+    const service = new ProjectService(userData);
+    await service.initialize();
+    const generation = service.getGeneration().projectGeneration;
+    const assetRoot = await currentAssetRoot(userData);
+
+    const imported = await service.importAudioFromBytes(
+      "committed.wav",
+      wavBytes(),
+      generation,
+    );
+    await writeFile(
+      path.join(assetRoot, PREVIEW_MANIFEST_FILENAME),
+      "{ not-json",
+      "utf8",
+    );
+
+    const saveTarget = await makeTempDir("composer-preview-saveas-corrupt-target-");
+    showSaveDialog.mockResolvedValue({
+      canceled: false,
+      filePath: saveTarget,
+    });
+
+    const result = await service.saveAs({} as never, {
+      ...DEMO_PROJECT,
+      tracks: [
+        ...DEMO_PROJECT.tracks,
+        {
+          id: "trk-audio",
+          name: "Audio",
+          kind: "audio",
+          mute: false,
+          solo: false,
+          volume: 1,
+          pan: 0,
+          locked: false,
+          clips: [
+            {
+              id: "clip-audio",
+              trackId: "trk-audio",
+              name: "Take",
+              startBeat: 0,
+              durationBeats: 4,
+              assetPath: imported.assetPath,
+              sourceOffsetBeats: 0,
+              gain: 1,
+              fadeInBeats: 0,
+              fadeOutBeats: 0,
+              fadeInOffsetBeats: 0,
+              fadeOutOffsetBeats: 0,
+              fadeOutAnchorBeats: 0,
+              locked: false,
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(result).toEqual({ saved: true });
+    await expect(readFile(path.join(saveTarget, imported.assetPath))).resolves.toBeDefined();
+    await expect(readFile(path.join(saveTarget, PREVIEW_MANIFEST_FILENAME))).rejects.toThrow();
+  });
 });
 
 describe("ProjectService bootstrap session notice", () => {

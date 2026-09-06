@@ -3,7 +3,8 @@ import { ipcMain } from "electron";
 import { projectSchema } from "../../shared/project-file";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { ProjectService } from "../project-service";
-import { parseEditHistoryState, parseProjectDirtyState, parseConfirmDiscardOptions } from "./ipc-utils";
+import { parseEditHistoryState, parseConfirmDiscardOptions } from "./ipc-utils";
+import { applyProjectDirtyState } from "./project-dirty-state";
 import type { MainAppState } from "./types";
 import type { TrustedWindow } from "./trusted-window";
 
@@ -21,6 +22,7 @@ export function registerProjectIpcHandlers(
       if (result) {
         appState.projectContentDirty = false;
         appState.previewActive = false;
+        appState.previewActiveSuppressed = false;
         appState.dirtyProjectGeneration = result.projectGeneration;
         await rebuildApplicationMenu();
       }
@@ -58,6 +60,7 @@ export function registerProjectIpcHandlers(
     const result = await service.startNew();
     appState.projectContentDirty = false;
     appState.previewActive = false;
+    appState.previewActiveSuppressed = false;
     appState.dirtyProjectGeneration = result.projectGeneration;
     return result;
   });
@@ -74,18 +77,7 @@ export function registerProjectIpcHandlers(
   });
   ipcMain.handle(IPC_CHANNELS.projectSetDirty, (event, dirty: unknown) => {
     trustedWindow(event);
-    const state = parseProjectDirtyState(dirty);
-    if (state.projectGeneration < appState.dirtyProjectGeneration) return;
-    if (
-      state.projectGeneration === appState.dirtyProjectGeneration &&
-      state.sequence <= appState.dirtySequence
-    ) {
-      return;
-    }
-    appState.projectContentDirty = state.contentDirty;
-    appState.previewActive = state.previewActive;
-    appState.dirtyProjectGeneration = state.projectGeneration;
-    appState.dirtySequence = state.sequence;
+    applyProjectDirtyState(appState, dirty);
   });
   ipcMain.handle(
     IPC_CHANNELS.projectSyncPreviewManifest,

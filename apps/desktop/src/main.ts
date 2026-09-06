@@ -51,6 +51,7 @@ let projectService: ProjectService | null = null;
 const appState: MainAppState = {
   projectContentDirty: false,
   previewActive: false,
+  previewActiveSuppressed: false,
   dirtyProjectGeneration: 0,
   dirtySequence: 0,
   forceClose: false,

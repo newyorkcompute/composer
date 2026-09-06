@@ -59,7 +59,6 @@ export function GlobalPreviewBanner({
   return (
     <section
       className="editor-global-preview-banner"
-      role="region"
       aria-label="Active AI preview"
     >
       <div className="editor-global-preview-banner-copy">

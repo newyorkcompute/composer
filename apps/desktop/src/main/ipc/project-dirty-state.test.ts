@@ -1,28 +1,20 @@
 import { describe, expect, it } from "vitest";
 
+import { applyProjectDirtyState } from "./project-dirty-state";
 import type { MainAppState } from "./types";
 import { parseProjectDirtyState } from "./ipc-utils";
 
-function applyProjectDirtyState(
-  appState: MainAppState,
-  dirty: unknown,
-): MainAppState {
-  const state = parseProjectDirtyState(dirty);
-  if (state.projectGeneration < appState.dirtyProjectGeneration) {
-    return appState;
-  }
-  if (
-    state.projectGeneration === appState.dirtyProjectGeneration &&
-    state.sequence <= appState.dirtySequence
-  ) {
-    return appState;
-  }
+function createAppState(overrides: Partial<MainAppState> = {}): MainAppState {
   return {
-    ...appState,
-    projectContentDirty: state.contentDirty,
-    previewActive: state.previewActive,
-    dirtyProjectGeneration: state.projectGeneration,
-    dirtySequence: state.sequence,
+    projectContentDirty: false,
+    previewActive: false,
+    previewActiveSuppressed: false,
+    dirtyProjectGeneration: 3,
+    dirtySequence: 5,
+    forceClose: false,
+    menuCanUndo: false,
+    menuCanRedo: false,
+    ...overrides,
   };
 }
 
@@ -54,17 +46,9 @@ describe("parseProjectDirtyState", () => {
 
 describe("project dirty IPC ordering", () => {
   it("ignores stale generation and out-of-order previewActive updates", () => {
-    let appState: MainAppState = {
-      projectContentDirty: false,
-      previewActive: false,
-      dirtyProjectGeneration: 3,
-      dirtySequence: 5,
-      forceClose: false,
-      menuCanUndo: false,
-      menuCanRedo: false,
-    };
+    const appState = createAppState();
 
-    appState = applyProjectDirtyState(appState, {
+    applyProjectDirtyState(appState, {
       contentDirty: false,
       previewActive: true,
       projectGeneration: 2,
@@ -72,7 +56,7 @@ describe("project dirty IPC ordering", () => {
     });
     expect(appState.previewActive).toBe(false);
 
-    appState = applyProjectDirtyState(appState, {
+    applyProjectDirtyState(appState, {
       contentDirty: true,
       previewActive: true,
       projectGeneration: 3,
@@ -81,7 +65,7 @@ describe("project dirty IPC ordering", () => {
     expect(appState.previewActive).toBe(false);
     expect(appState.projectContentDirty).toBe(false);
 
-    appState = applyProjectDirtyState(appState, {
+    applyProjectDirtyState(appState, {
       contentDirty: true,
       previewActive: true,
       projectGeneration: 3,
@@ -89,5 +73,61 @@ describe("project dirty IPC ordering", () => {
     });
     expect(appState.previewActive).toBe(true);
     expect(appState.projectContentDirty).toBe(true);
+  });
+
+  it("ignores previewActive=true while preview discard suppression is active", () => {
+    const appState = createAppState({
+      previewActive: false,
+      previewActiveSuppressed: true,
+      projectContentDirty: true,
+    });
+
+    applyProjectDirtyState(appState, {
+      contentDirty: true,
+      previewActive: true,
+      projectGeneration: 3,
+      sequence: 6,
+    });
+
+    expect(appState.previewActive).toBe(false);
+    expect(appState.previewActiveSuppressed).toBe(true);
+    expect(appState.projectContentDirty).toBe(true);
+    expect(appState.dirtySequence).toBe(6);
+  });
+
+  it("clears preview suppression when renderer reports preview inactive", () => {
+    const appState = createAppState({
+      previewActiveSuppressed: true,
+    });
+
+    applyProjectDirtyState(appState, {
+      contentDirty: true,
+      previewActive: false,
+      projectGeneration: 3,
+      sequence: 7,
+    });
+
+    expect(appState.previewActive).toBe(false);
+    expect(appState.previewActiveSuppressed).toBe(false);
+  });
+});
+
+describe("close after failed open recent", () => {
+  it("keeps preview inactive while allowing content dirty close prompts", () => {
+    const appState = createAppState({
+      previewActive: false,
+      previewActiveSuppressed: true,
+      projectContentDirty: true,
+    });
+
+    expect(appState.previewActive).toBe(false);
+
+    applyProjectDirtyState(appState, {
+      contentDirty: true,
+      previewActive: true,
+      projectGeneration: 3,
+      sequence: 8,
+    });
+    expect(appState.previewActive).toBe(false);
   });
 });

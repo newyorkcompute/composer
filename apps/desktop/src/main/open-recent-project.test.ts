@@ -21,7 +21,7 @@ import { DEMO_PROJECT } from "../renderer/lib/project";
 import { createProjectFile } from "../shared/project-file";
 import { PROJECT_FILENAME } from "./recovery-autosave";
 import { ProjectService } from "./project-service";
-import { openRecentProject } from "./open-recent-project";
+import { openRecentProject, markPreviewDiscardedOnMain } from "./open-recent-project";
 import type { MainAppState } from "./ipc/types";
 
 const tempDirs: string[] = [];
@@ -36,6 +36,7 @@ function appState(overrides: Partial<MainAppState> = {}): MainAppState {
   return {
     projectContentDirty: false,
     previewActive: false,
+    previewActiveSuppressed: false,
     dirtyProjectGeneration: 1,
     dirtySequence: 0,
     forceClose: false,
@@ -119,6 +120,40 @@ describe("openRecentProject", () => {
     });
     expect(notifyProjectOpened).not.toHaveBeenCalled();
     expect(dialogError).toHaveBeenCalledOnce();
+  });
+
+  it("clears previewActive before openPath and preserves content dirty on failure", async () => {
+    const userData = await makeTempDir("composer-open-recent-dirty-");
+    const service = new ProjectService(userData);
+    await service.initialize();
+    showMessageBox.mockResolvedValue({ response: 1 });
+    const state = appState({
+      previewActive: true,
+      projectContentDirty: true,
+    });
+
+    vi.spyOn(service, "openPath").mockRejectedValue(new Error("bad project"));
+
+    await openRecentProject({
+      mainWindow: {} as never,
+      projectService: service,
+      appState: state,
+      filePath: path.join(await makeTempDir("missing-"), PROJECT_FILENAME),
+      notifyPreviewDiscarded: vi.fn(),
+      notifyProjectOpened: vi.fn(),
+      dialogError: vi.fn(),
+    });
+
+    expect(state.previewActive).toBe(false);
+    expect(state.previewActiveSuppressed).toBe(true);
+    expect(state.projectContentDirty).toBe(true);
+  });
+
+  it("marks preview discarded on main immediately after confirm", () => {
+    const state = appState({ previewActive: true });
+    markPreviewDiscardedOnMain(state);
+    expect(state.previewActive).toBe(false);
+    expect(state.previewActiveSuppressed).toBe(true);
   });
 
   it("emits previewDiscarded before projectOpened on success", async () => {

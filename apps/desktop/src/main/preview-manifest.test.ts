@@ -3,9 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { PREVIEW_MANIFEST_FILENAME } from "../shared/preview-manifest";
+import {
+  MAX_PREVIEW_MANIFEST_BYTES,
+  PREVIEW_MANIFEST_FILENAME,
+} from "../shared/preview-manifest";
 import {
   cleanupStalePreviewManifest,
+  migratePreviewManifest,
   parsePreviewManifest,
   rejectPreviewManifestAssets,
   writePreviewManifest,
@@ -129,5 +133,73 @@ describe("preview manifest cleanup", () => {
     const result = await rejectPreviewManifestAssets(root, 3);
     expect(result.deleted).toEqual(["assets/take.wav"]);
     await expect(readFile(path.join(root, "assets/take.wav"))).rejects.toThrow();
+  });
+});
+
+describe("migratePreviewManifest", () => {
+  it("migrates a valid manifest and removes the source sidecar", async () => {
+    const source = await makeTempDir();
+    const target = await makeTempDir();
+    await writePreviewManifest(source, {
+      projectGeneration: 2,
+      assets: ["assets/take.wav"],
+    });
+
+    const result = await migratePreviewManifest(source, target);
+    expect(result).toEqual({ status: "migrated" });
+    await expect(readFile(path.join(target, PREVIEW_MANIFEST_FILENAME), "utf8")).resolves.toContain(
+      "assets/take.wav",
+    );
+    await expect(readFile(path.join(source, PREVIEW_MANIFEST_FILENAME))).rejects.toThrow();
+  });
+
+  it("quarantines corrupt, oversized, and symlink manifests without copying them", async () => {
+    const target = await makeTempDir();
+
+    const corruptSource = await makeTempDir();
+    await writeProjectAsset(corruptSource, "assets/safe.wav", new Uint8Array([1]));
+    await writeFile(path.join(corruptSource, PREVIEW_MANIFEST_FILENAME), "{ not-json", "utf8");
+    expect(await migratePreviewManifest(corruptSource, target)).toEqual({
+      status: "quarantined",
+      reason: "corrupt",
+    });
+    await expect(readFile(path.join(corruptSource, "assets/safe.wav"))).resolves.toBeDefined();
+    await expect(readFile(path.join(target, PREVIEW_MANIFEST_FILENAME))).rejects.toThrow();
+
+    const oversizedSource = await makeTempDir();
+    await writeFile(
+      path.join(oversizedSource, PREVIEW_MANIFEST_FILENAME),
+      "x".repeat(MAX_PREVIEW_MANIFEST_BYTES + 1),
+      "utf8",
+    );
+    expect(await migratePreviewManifest(oversizedSource, target)).toEqual({
+      status: "quarantined",
+      reason: "oversized",
+    });
+
+    const symlinkSource = await makeTempDir();
+    const outside = await makeTempDir();
+    const linkTarget = path.join(outside, PREVIEW_MANIFEST_FILENAME);
+    await writeFile(linkTarget, "{}", "utf8");
+    await symlink(linkTarget, path.join(symlinkSource, PREVIEW_MANIFEST_FILENAME));
+    expect(await migratePreviewManifest(symlinkSource, target)).toEqual({
+      status: "quarantined",
+      reason: "symlink",
+    });
+  });
+
+  it("leaves the source manifest intact when target write fails", async () => {
+    const source = await makeTempDir();
+    const targetFile = path.join(await makeTempDir(), "not-a-directory");
+    await writePreviewManifest(source, {
+      projectGeneration: 1,
+      assets: ["assets/take.wav"],
+    });
+
+    const result = await migratePreviewManifest(source, targetFile);
+    expect(result).toEqual({ status: "failed", reason: "write" });
+    await expect(readFile(path.join(source, PREVIEW_MANIFEST_FILENAME), "utf8")).resolves.toContain(
+      "assets/take.wav",
+    );
   });
 });

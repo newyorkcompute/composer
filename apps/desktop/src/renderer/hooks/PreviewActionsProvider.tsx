@@ -7,6 +7,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
@@ -158,16 +159,28 @@ export function PreviewActionsProvider({ children }: { children: ReactNode }) {
 
   const controlsDisabled = isComposerBusy || isRejecting;
 
-  const value: PreviewActionsContextValue = {
-    applyPreview,
-    rejectPreview,
-    applyError,
-    rejectError,
-    clearActionErrors,
-    isRejecting,
-    isComposerBusy,
-    controlsDisabled,
-  };
+  const value = useMemo<PreviewActionsContextValue>(
+    () => ({
+      applyPreview,
+      rejectPreview,
+      applyError,
+      rejectError,
+      clearActionErrors,
+      isRejecting,
+      isComposerBusy,
+      controlsDisabled,
+    }),
+    [
+      applyPreview,
+      rejectPreview,
+      applyError,
+      rejectError,
+      clearActionErrors,
+      isRejecting,
+      isComposerBusy,
+      controlsDisabled,
+    ],
+  );
 
   return (
     <PreviewActionsContext.Provider value={value}>

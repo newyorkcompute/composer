@@ -16,6 +16,7 @@ import {
   MAX_PREVIEW_MANIFEST_BYTES,
   MAX_PREVIEW_MANIFEST_ENTRIES,
   type PreviewManifestCleanupResult,
+  type PreviewManifestMigrationResult,
   type PreviewManifestV1,
   type SyncPreviewManifestInput,
 } from "../shared/preview-manifest";
@@ -285,15 +286,42 @@ export async function rejectPreviewManifestAssets(
 export async function migratePreviewManifest(
   sourceRoot: string,
   targetRoot: string,
-): Promise<void> {
-  const manifest = await readManifestFile(sourceRoot);
-  if (!manifest) return;
-  await writePreviewManifest(targetRoot, {
-    projectId: manifest.projectId,
-    projectGeneration: manifest.projectGeneration,
-    assets: manifest.assets,
-  });
-  await removePreviewManifest(sourceRoot);
+): Promise<PreviewManifestMigrationResult> {
+  let manifest: PreviewManifestV1 | null;
+  try {
+    manifest = await readManifestFile(sourceRoot);
+  } catch (error) {
+    await quarantineCorruptManifest(sourceRoot);
+    if (error instanceof PreviewManifestError) {
+      if (error.message.includes("symlink")) {
+        return { status: "quarantined", reason: "symlink" };
+      }
+      if (error.message.includes("size limit")) {
+        return { status: "quarantined", reason: "oversized" };
+      }
+    }
+    return { status: "quarantined", reason: "corrupt" };
+  }
+  if (!manifest) {
+    return { status: "skipped", reason: "missing" };
+  }
+
+  try {
+    await writePreviewManifest(targetRoot, {
+      projectId: manifest.projectId,
+      projectGeneration: manifest.projectGeneration,
+      assets: manifest.assets,
+    });
+  } catch {
+    return { status: "failed", reason: "write" };
+  }
+
+  try {
+    await removePreviewManifest(sourceRoot);
+  } catch {
+    // Target manifest is authoritative; leave source cleanup for later scans.
+  }
+  return { status: "migrated" };
 }
 
 export async function scanStaleWorkingProjectManifests(

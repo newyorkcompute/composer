@@ -1,0 +1,204 @@
+"use client";
+
+import {
+  Download,
+  ChevronDown,
+  LoaderCircle,
+  PanelRightClose,
+  PanelRightOpen,
+} from "lucide-react";
+
+import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Slider } from "@/components/ui/slider";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+
+interface TransportProjectStatusProps {
+  projectName: string;
+  isPreviewActive: boolean;
+  isContentDirty: boolean;
+}
+
+export function TransportProjectStatus({
+  projectName,
+  isPreviewActive,
+  isContentDirty,
+}: TransportProjectStatusProps) {
+  return (
+    <div className="editor-transport-center">
+      <h1 className="truncate text-sm font-semibold tracking-tight">{projectName}</h1>
+      {isPreviewActive ? (
+        <span className="editor-transport-status editor-transport-status-preview">
+          Unapplied preview
+        </span>
+      ) : isContentDirty ? (
+        <span className="editor-transport-status editor-transport-status-dirty">
+          Unsaved changes
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+interface TransportBounceProgressProps {
+  bounceProgressText: string;
+  onCancel: () => void;
+}
+
+export function TransportBounceProgress({
+  bounceProgressText,
+  onCancel,
+}: TransportBounceProgressProps) {
+  return (
+    <div className="flex min-w-0 items-center gap-2" aria-live="polite">
+      <LoaderCircle size={14} className="shrink-0 animate-spin text-muted-foreground" />
+      <span className="truncate text-xs text-muted-foreground tabular-nums">
+        {bounceProgressText}
+      </span>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="shrink-0"
+        onClick={onCancel}
+      >
+        Cancel
+      </Button>
+    </div>
+  );
+}
+
+interface TransportEndControlsProps {
+  draftMasterVolume: number;
+  onDraftMasterVolumeChange: (volume: number) => void;
+  onCommitMasterVolume: (volume: number[]) => void;
+  onBeginMasterDrag: () => void;
+  onCancelMasterDrag: () => void;
+  exportOpen: boolean;
+  onExportOpenChange: (open: boolean) => void;
+  canExportMidi: boolean;
+  onExportWav: () => void;
+  onExportMidi: () => void;
+  onExportStems: () => void;
+  composerOpen: boolean;
+  onComposerToggle: () => void;
+}
+
+export function TransportEndControls({
+  draftMasterVolume,
+  onDraftMasterVolumeChange,
+  onCommitMasterVolume,
+  onBeginMasterDrag,
+  onCancelMasterDrag,
+  exportOpen,
+  onExportOpenChange,
+  canExportMidi,
+  onExportWav,
+  onExportMidi,
+  onExportStems,
+  composerOpen,
+  onComposerToggle,
+}: TransportEndControlsProps) {
+  return (
+    <>
+      <div className="editor-master-volume-control min-w-0">
+        <span className="editor-ui-caption shrink-0 uppercase text-muted-foreground">
+          Master
+        </span>
+        <Slider
+          className="editor-master-volume-slider"
+          min={0}
+          max={1}
+          step={0.01}
+          value={[draftMasterVolume]}
+          onValueChange={([volume]) => onDraftMasterVolumeChange(volume)}
+          onValueCommit={onCommitMasterVolume}
+          onPointerDown={onBeginMasterDrag}
+          onKeyDown={(event) => {
+            event.stopPropagation();
+            if (event.key === "Escape") {
+              event.preventDefault();
+              onCancelMasterDrag();
+            }
+          }}
+          onBlur={onCancelMasterDrag}
+          aria-label="Master volume"
+        />
+      </div>
+      <Popover open={exportOpen} onOpenChange={onExportOpenChange}>
+        <PopoverTrigger asChild>
+          <Button type="button" variant="ghost" size="sm" className="shrink-0">
+            <Download size={14} />
+            Export
+            <ChevronDown size={14} className="opacity-60" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-60 p-1">
+          <div className="flex flex-col gap-0.5">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-auto flex-col items-start gap-0.5 py-2"
+              onClick={onExportWav}
+            >
+              <span>Song as WAV</span>
+              <span className="text-xs font-normal text-muted-foreground">
+                Full audible mix
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-auto flex-col items-start gap-0.5 py-2"
+              disabled={!canExportMidi}
+              onClick={onExportMidi}
+            >
+              <span>MIDI tracks</span>
+              <span className="text-xs font-normal text-muted-foreground">
+                {canExportMidi ? "All MIDI clips in the song" : "No MIDI notes in this song"}
+              </span>
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-auto flex-col items-start gap-0.5 py-2"
+              onClick={onExportStems}
+            >
+              <span>Track stems as WAV</span>
+              <span className="text-xs font-normal text-muted-foreground">
+                One pre-master file per track
+              </span>
+            </Button>
+          </div>
+        </PopoverContent>
+      </Popover>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            size="icon-sm"
+            className="shrink-0"
+            onClick={onComposerToggle}
+            aria-label={composerOpen ? "Hide Composer" : "Show Composer"}
+            aria-pressed={composerOpen}
+          >
+            {composerOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>{composerOpen ? "Hide Composer" : "Show Composer"}</TooltipContent>
+      </Tooltip>
+    </>
+  );
+}
