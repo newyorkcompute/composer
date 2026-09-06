@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../test/setup-react";
-import { renderHook, act } from "@testing-library/react";
+import { renderHook } from "@testing-library/react";
 import type { UIMessage } from "ai";
 import { describe, expect, it, beforeEach } from "vitest";
 
@@ -37,37 +37,30 @@ describe("useCompositionPlanEditorState", () => {
     resetCompositionPlanEditorIdsForTest();
   });
 
-  it("does not auto-open persisted chat drafts on hydration", () => {
+  it("never auto-opens chat drafts", () => {
     const messages = [draftMessage("call-1", "m1")];
     const { result } = renderHook(() =>
-      useCompositionPlanEditorState({
-        messages,
-        persistenceKey: "0:project-a",
-        externalOpenRequest: null,
-      }),
+      useCompositionPlanEditorState({ messages }),
     );
 
-    expect(result.current.session).toBeNull();
     expect(result.current.hasUnopenedChatDraft).toBe(true);
+    expect(result.current.createMountSourceFromLatestDraft()?.sourceKey).toBe(
+      "chat:call-1",
+    );
   });
 
-  it("opens persisted draft only when explicitly requested", () => {
+  it("creates mount sources only through explicit actions", () => {
     const messages = [draftMessage("call-1", "m1")];
     const { result } = renderHook(() =>
-      useCompositionPlanEditorState({
-        messages,
-        persistenceKey: "0:project-a",
-        externalOpenRequest: null,
-      }),
+      useCompositionPlanEditorState({ messages }),
     );
 
-    act(() => {
-      result.current.openLatestChatDraft();
-    });
-    expect(result.current.session?.sourceKey).toBe("chat:call-1");
+    const source = result.current.createMountSourceFromLatestDraft();
+    expect(source?.sourceKind).toBe("chat-draft");
+    expect(source?.sourceKey).toBe("chat:call-1");
   });
 
-  it("keeps clip session when a newer chat draft arrives", () => {
+  it("reports when latest chat draft differs from a clip session", () => {
     const clipPlan = createGenerationCompositionPlan([
       {
         text: "[Chorus]",
@@ -76,69 +69,47 @@ describe("useCompositionPlanEditorState", () => {
         negativeStyles: [],
       },
     ]);
-    const initialMessages = [draftMessage("call-1", "m1")];
-    const { result, rerender } = renderHook(
-      (props: { messages: UIMessage[] }) =>
-        useCompositionPlanEditorState({
-          messages: props.messages,
-          persistenceKey: "0:project-a",
-          externalOpenRequest: null,
-        }),
-      { initialProps: { messages: initialMessages } },
+    const messages = [
+      draftMessage("call-1", "m1"),
+      draftMessage("call-2", "m2"),
+    ];
+    const { result } = renderHook(() =>
+      useCompositionPlanEditorState({ messages }),
     );
 
-    act(() => {
-      result.current.replaceSessionFromPlan("clip:clip-1", "clip-plan", clipPlan);
-    });
-    expect(result.current.session?.sourceKind).toBe("clip-plan");
+    const clipSource = result.current.createMountSourceFromPlan(
+      "clip:clip-1",
+      "clip-plan",
+      clipPlan,
+    );
+    expect(result.current.canUseLatestChatDraft(clipSource)).toBe(true);
 
-    rerender({ messages: [...initialMessages, draftMessage("call-2", "m2")] });
-    expect(result.current.session?.sourceKey).toBe("clip:clip-1");
-    expect(result.current.canUseLatestChatDraft).toBe(true);
+    const chatSource = result.current.createMountSourceFromLatestDraft();
+    expect(chatSource?.sourceKey).toBe("chat:call-2");
+    expect(result.current.canUseLatestChatDraft(chatSource)).toBe(false);
   });
 
-  it("auto-opens a new live chat draft after hydration", () => {
-    const initialMessages = [draftMessage("call-1", "m1")];
-    const { result, rerender } = renderHook(
-      (props: { messages: UIMessage[] }) =>
-        useCompositionPlanEditorState({
-          messages: props.messages,
-          persistenceKey: "0:project-a",
-          externalOpenRequest: null,
-        }),
-      { initialProps: { messages: initialMessages } },
+  it("creates clip mount sources from external requests", () => {
+    const plan = createGenerationCompositionPlan([
+      {
+        text: "[Clip]",
+        durationMs: 6000,
+        positiveStyles: ["pop"],
+        negativeStyles: [],
+      },
+    ]);
+    const { result } = renderHook(() =>
+      useCompositionPlanEditorState({ messages: [] }),
     );
 
-    expect(result.current.session).toBeNull();
-
-    rerender({ messages: [...initialMessages, draftMessage("call-2", "m2")] });
-    expect(result.current.session?.sourceKey).toBe("chat:call-2");
-  });
-
-  it("preserves user edits for the same chat draft source", () => {
-    const messages = [draftMessage("call-1", "m1")];
-    const { result, rerender } = renderHook(
-      (props: { messages: UIMessage[] }) =>
-        useCompositionPlanEditorState({
-          messages: props.messages,
-          persistenceKey: "0:project-a",
-          externalOpenRequest: null,
-        }),
-      { initialProps: { messages } },
-    );
-
-    act(() => {
-      result.current.openLatestChatDraft();
+    const source = result.current.createMountSourceFromClipRequest({
+      clipId: "clip-1",
+      plan,
     });
-    act(() => {
-      result.current.dispatch({
-        type: "updateChunk",
-        chunkId: result.current.session!.chunks[0].id,
-        patch: { text: "[Edited]" },
-      });
+    expect(source).toEqual({
+      sourceKey: "clip:clip-1",
+      sourceKind: "clip-plan",
+      plan,
     });
-
-    rerender({ messages: [...messages] });
-    expect(result.current.session?.chunks[0].text).toBe("[Edited]");
   });
 });

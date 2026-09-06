@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
@@ -10,8 +10,11 @@ import {
   type CompositionPlanGenerationFailure,
   type CompositionPlanGenerationResult,
 } from "@/lib/music/composition-plan-generation";
+import {
+  getGenerationChunksFromPlan,
+  validateGenerationOnlyPlan,
+} from "@composer/desktop/shared/composition-plan-editor-model";
 import type { CompositionPlanEditorSourceKind } from "@composer/desktop/shared/composition-plan-editor-model";
-import { validateGenerationOnlyPlan } from "@composer/desktop/shared/composition-plan-editor-model";
 import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import {
   invokeMusicPlan,
@@ -63,17 +66,6 @@ export interface UseCompositionPlanGenerationResult {
   clearStatusMessage: () => void;
 }
 
-function sessionIdentityMatches(
-  a: CompositionPlanSessionIdentity,
-  b: CompositionPlanSessionIdentity,
-): boolean {
-  return (
-    a.sourceKey === b.sourceKey &&
-    a.sourceKind === b.sourceKind &&
-    a.projectGeneration === b.projectGeneration
-  );
-}
-
 function operationContextMatchesSession(
   context: CompositionPlanOperationContext,
   session: CompositionPlanSessionIdentity,
@@ -97,11 +89,16 @@ export function useCompositionPlanGeneration(
   const [reviseFailure, setReviseFailure] = useState<string | null>(null);
 
   const sessionIdentityRef = useRef(options.sessionIdentity);
-  const prevSessionIdentityRef = useRef(options.sessionIdentity);
+  const depsRef = useRef(options.deps);
+  const audioTargetRef = useRef(options.audioTarget);
   const operationTokenRef = useRef(0);
   const inFlightRef = useRef<CompositionPlanOperationKind | null>(null);
 
-  sessionIdentityRef.current = options.sessionIdentity;
+  useLayoutEffect(() => {
+    sessionIdentityRef.current = options.sessionIdentity;
+    depsRef.current = options.deps;
+    audioTargetRef.current = options.audioTarget;
+  }, [options.audioTarget, options.deps, options.sessionIdentity]);
 
   const isOperationStillCurrent = useCallback(
     (
@@ -112,10 +109,10 @@ export function useCompositionPlanGeneration(
       return (
         operationToken === operationTokenRef.current &&
         operationContextMatchesSession(context, session) &&
-        options.deps.getProjectGeneration() === session.projectGeneration
+        depsRef.current.getProjectGeneration() === session.projectGeneration
       );
     },
-    [options.deps],
+    [],
   );
 
   const clearBusyIfCurrent = useCallback(
@@ -134,31 +131,6 @@ export function useCompositionPlanGeneration(
     },
     [],
   );
-
-  useEffect(() => {
-    const previous = prevSessionIdentityRef.current;
-    const next = options.sessionIdentity;
-    if (sessionIdentityMatches(previous, next)) {
-      return;
-    }
-    prevSessionIdentityRef.current = next;
-    operationTokenRef.current += 1;
-
-    if (inFlightRef.current) {
-      cancelCompositionPlanGeneration();
-      inFlightRef.current = null;
-    }
-
-    setBusyOperation(null);
-    setBlockedMessage(null);
-    setStatusMessage(null);
-    setProviderFailure(null);
-    setReviseFailure(null);
-  }, [
-    options.sessionIdentity.projectGeneration,
-    options.sessionIdentity.sourceKey,
-    options.sessionIdentity.sourceKind,
-  ]);
 
   const generate = useCallback(
     async (
@@ -192,10 +164,10 @@ export function useCompositionPlanGeneration(
         const result = await generateAudioPreviewFromCompositionPlan(
           {
             compositionPlan: plan,
-            audioTarget: options.audioTarget,
+            audioTarget: audioTargetRef.current,
             syncSections: true,
           },
-          options.deps,
+          depsRef.current,
         );
 
         if (!isOperationStillCurrent(operationToken, context)) {
@@ -218,7 +190,7 @@ export function useCompositionPlanGeneration(
         clearBusyIfCurrent(operationToken, "generate");
       }
     },
-    [clearBusyIfCurrent, isOperationStillCurrent, options.audioTarget, options.deps],
+    [clearBusyIfCurrent, isOperationStillCurrent],
   );
 
   const revise = useCallback(
@@ -253,16 +225,16 @@ export function useCompositionPlanGeneration(
       setStatusMessage(null);
 
       try {
-        const totalMs = input.plan.chunks.reduce(
-          (sum, chunk) =>
-            sum + (chunk.kind === "generation" ? chunk.durationMs : 0),
+        const generationChunks = getGenerationChunksFromPlan(input.plan);
+        const totalMs = generationChunks.reduce(
+          (sum, chunk) => sum + chunk.durationMs,
           0,
         );
         const plan = await invokeMusicPlan({
           prompt: input.prompt.trim(),
           musicLengthMs: Math.max(3000, Math.min(600_000, totalMs)),
           sourceCompositionPlan: {
-            chunks: input.plan.chunks.filter((chunk) => chunk.kind === "generation"),
+            chunks: generationChunks,
           },
           projectGeneration: input.context.projectGeneration,
         });
@@ -294,7 +266,7 @@ export function useCompositionPlanGeneration(
         clearBusyIfCurrent(operationToken, "revise");
       }
     },
-    [clearBusyIfCurrent, isOperationStillCurrent, options.deps],
+    [clearBusyIfCurrent, isOperationStillCurrent],
   );
 
   const cancel = useCallback(() => {

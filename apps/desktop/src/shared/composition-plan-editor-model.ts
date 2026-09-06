@@ -64,7 +64,8 @@ export type CompositionPlanEditorAction =
   | { type: "deleteChunk"; chunkId: string }
   | { type: "moveChunkUp"; chunkId: string }
   | { type: "moveChunkDown"; chunkId: string }
-  | { type: "clearFocus" };
+  | { type: "clearFocus" }
+  | { type: "replaceFromPlan"; plan: CompositionPlan };
 
 const generationOnlyCompositionPlanSchema = compositionPlanSchema.superRefine(
   (plan, ctx) => {
@@ -102,29 +103,47 @@ export function createEditableChunk(
     positiveStyles: input.positiveStyles ?? ["ambient"],
     negativeStyles: input.negativeStyles ?? [],
     ...(input.contextAdherence ? { contextAdherence: input.contextAdherence } : {}),
+    ...(input.conditioningRef ? { conditioningRef: input.conditioningRef } : {}),
+    ...(input.conditionStrength ? { conditionStrength: input.conditionStrength } : {}),
   };
 }
 
+export function getGenerationChunksFromPlan(
+  plan: CompositionPlan,
+): CompositionPlanGenerationChunk[] {
+  const generationChunks: CompositionPlanGenerationChunk[] = [];
+  for (const chunk of plan.chunks) {
+    if (chunk.kind === "generation") {
+      generationChunks.push(chunk);
+    }
+  }
+  return generationChunks;
+}
+
 export function editableChunksFromPlan(plan: CompositionPlan): EditablePlanChunk[] {
-  return plan.chunks
-    .filter((chunk): chunk is CompositionPlanGenerationChunk => chunk.kind === "generation")
-    .map((chunk) => ({
-      ...chunk,
-      negativeStyles: chunk.negativeStyles ?? [],
-      id: createChunkId(),
-    }));
+  return getGenerationChunksFromPlan(plan).map((chunk) => ({
+    ...chunk,
+    negativeStyles: chunk.negativeStyles ?? [],
+    id: createChunkId(),
+  }));
+}
+
+function serializeEditableChunk(chunk: EditablePlanChunk): CompositionPlanGenerationChunk {
+  return {
+    kind: "generation",
+    text: chunk.text,
+    durationMs: chunk.durationMs,
+    positiveStyles: chunk.positiveStyles,
+    negativeStyles: chunk.negativeStyles ?? [],
+    ...(chunk.contextAdherence ? { contextAdherence: chunk.contextAdherence } : {}),
+    ...(chunk.conditioningRef ? { conditioningRef: chunk.conditioningRef } : {}),
+    ...(chunk.conditionStrength ? { conditionStrength: chunk.conditionStrength } : {}),
+  };
 }
 
 export function toCompositionPlan(chunks: readonly EditablePlanChunk[]): CompositionPlan {
   return compositionPlanSchema.parse({
-    chunks: chunks.map((chunk) => ({
-      kind: "generation" as const,
-      text: chunk.text,
-      durationMs: chunk.durationMs,
-      positiveStyles: chunk.positiveStyles,
-      negativeStyles: chunk.negativeStyles ?? [],
-      ...(chunk.contextAdherence ? { contextAdherence: chunk.contextAdherence } : {}),
-    })),
+    chunks: chunks.map(serializeEditableChunk),
   });
 }
 
@@ -183,6 +202,25 @@ export function parseStyleCsv(value: string): string[] {
     .filter((style) => style.length > 0);
 }
 
+export function validateStyleCsvDraft(value: string): string | null {
+  if (!value.trim()) {
+    return null;
+  }
+  const styles = parseStyleCsv(value);
+  if (styles.length === 0 && value.includes(",")) {
+    return "Enter at least one style.";
+  }
+  for (const style of styles) {
+    if (style.length > MAX_STYLE_LENGTH) {
+      return `Each style must be at most ${MAX_STYLE_LENGTH} characters.`;
+    }
+  }
+  if (styles.length > MAX_STYLES_PER_LIST) {
+    return `At most ${MAX_STYLES_PER_LIST} styles are allowed.`;
+  }
+  return null;
+}
+
 export function formatStyleCsv(styles: readonly string[]): string {
   return styles.join(", ");
 }
@@ -192,14 +230,7 @@ function validateChunk(
   chunkIndex: number,
 ): PlanChunkValidation {
   const errors: PlanChunkFieldError[] = [];
-  const parsed = compositionPlanGenerationChunkSchema.safeParse({
-    kind: "generation",
-    text: chunk.text,
-    durationMs: chunk.durationMs,
-    positiveStyles: chunk.positiveStyles,
-    negativeStyles: chunk.negativeStyles ?? [],
-    ...(chunk.contextAdherence ? { contextAdherence: chunk.contextAdherence } : {}),
-  });
+  const parsed = compositionPlanGenerationChunkSchema.safeParse(serializeEditableChunk(chunk));
 
   if (!parsed.success) {
     for (const issue of parsed.error.issues) {
@@ -250,16 +281,7 @@ export function validateEditorPlan(
   const parsedPlan =
     chunkErrors.every((entry) => entry.errors.length === 0)
       ? compositionPlanSchema.safeParse({
-          chunks: chunks.map((chunk) => ({
-            kind: "generation",
-            text: chunk.text,
-            durationMs: chunk.durationMs,
-            positiveStyles: chunk.positiveStyles,
-            negativeStyles: chunk.negativeStyles ?? [],
-            ...(chunk.contextAdherence
-              ? { contextAdherence: chunk.contextAdherence }
-              : {}),
-          })),
+          chunks: chunks.map(serializeEditableChunk),
         })
       : null;
   if (parsedPlan && !parsedPlan.success) {
@@ -371,6 +393,12 @@ export function compositionPlanEditorReducer(
     }
     case "clearFocus":
       return { ...state, focusChunkId: null };
+    case "replaceFromPlan":
+      return createEditorSession({
+        sourceKey: state.sourceKey,
+        sourceKind: state.sourceKind,
+        plan: action.plan,
+      });
     default:
       return state;
   }

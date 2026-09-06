@@ -156,16 +156,17 @@ export async function generateAudioPreviewFromCompositionPlan(
   const freshStore = deps.getStore();
   const sectionPlan = buildPlanSectionPatchesFromStore(
     freshStore,
-    generationChunks.filter((chunk) => chunk.kind === "generation"),
+    generationChunks,
     startBar,
     msPerBar,
     input.syncSections ?? true,
   );
 
-  const planSummary = generationChunks
-    .filter((chunk) => chunk.kind === "generation")
-    .map((chunk, index) => chunkSectionName(chunk, index))
-    .join(" · ");
+  const planSummaryParts: string[] = [];
+  for (let index = 0; index < generationChunks.length; index += 1) {
+    planSummaryParts.push(chunkSectionName(generationChunks[index]!, index));
+  }
+  const planSummary = planSummaryParts.join(" · ");
 
   try {
     const { trackName } = await placeGeneratedAudioPreview(

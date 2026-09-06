@@ -18,8 +18,10 @@ import { useComposerChat } from "@/hooks/useComposerChat";
 import {
   useCompositionPlanEditorState,
   type ExternalPlanOpenRequest,
+  type PlanEditorMountSource,
 } from "@/hooks/useCompositionPlanEditorState";
-import type { AgentContextRef } from "../../../shared/agent-chat";
+import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";
+import { CompositionPlanEditorSessionHost } from "./CompositionPlanEditorSessionHost";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
@@ -32,8 +34,8 @@ import { cn } from "@/lib/utils";
 import { ChatContextChips } from "./ChatContextChips";
 import { ChatMessageLog } from "./ChatMessageLog";
 import { ChatPreviewControls } from "./ChatPreviewControls";
-import { CompositionPlanEditor } from "./CompositionPlanEditor";
 import { MusicGenerationProgressMarker } from "./MusicGenerationProgress";
+import type { AgentContextRef } from "../../../shared/agent-chat";
 
 const TOOL_LABELS: Record<string, string> = {
   getProjectOverview: "Reading project",
@@ -307,46 +309,64 @@ export function ChatPanel({
   const showMusicProgress = messages.some(messageHasActiveMusicTool);
 
   const persistenceKey = `${projectGeneration}:${store.committed.id}`;
+  const [mountedPlanSource, setMountedPlanSource] =
+    useState<PlanEditorMountSource | null>(null);
+  const [planUnsupportedMessage, setPlanUnsupportedMessage] = useState<string | null>(
+    null,
+  );
+  const clipPlanRequestRef = useRef(planOpenRequest);
+
   const {
-    session: planEditorSession,
-    unsupportedMessage: planUnsupportedMessage,
     hasUnopenedChatDraft,
     canUseLatestChatDraft,
-    dispatch: dispatchPlanEditor,
-    openLatestChatDraft,
-    closeSession: closePlanEditorSession,
-    replaceSessionFromPlan,
-  } = useCompositionPlanEditorState({
-    messages,
-    persistenceKey,
-    externalOpenRequest: planOpenRequest ?? null,
-    onExternalOpenHandled: onPlanOpenRequestHandled,
-  });
+    createMountSourceFromLatestDraft,
+    createMountSourceFromClipRequest,
+  } = useCompositionPlanEditorState({ messages });
 
-  const planToolDeps = useMemo(
-    () => ({
-      getStore: () => store,
-      dispatch,
-      getProjectGeneration: () => projectGeneration,
-    }),
-    [dispatch, projectGeneration, store],
-  );
+  useLayoutEffect(() => {
+    setMountedPlanSource(null);
+    setPlanUnsupportedMessage(null);
+  }, [persistenceKey]);
 
-  const handleProviderSuggestionApplied = useCallback(
-    (plan: Parameters<typeof replaceSessionFromPlan>[2]) => {
-      if (!planEditorSession) return;
-      replaceSessionFromPlan(
-        planEditorSession.sourceKey,
-        planEditorSession.sourceKind,
-        plan,
+  useLayoutEffect(() => {
+    clipPlanRequestRef.current = planOpenRequest;
+    if (!planOpenRequest) return;
+    const source = createMountSourceFromClipRequest(planOpenRequest);
+    if (source) {
+      setMountedPlanSource(source);
+      setPlanUnsupportedMessage(null);
+    } else {
+      setPlanUnsupportedMessage(
+        "This clip plan includes unsupported sections and cannot be edited yet.",
       );
-    },
-    [planEditorSession, replaceSessionFromPlan],
-  );
+    }
+  }, [createMountSourceFromClipRequest, planOpenRequest]);
+
+  const planToolDeps = useStableChatToolDeps(store, dispatch, projectGeneration);
+
+  const handleClosePlanEditor = useCallback(() => {
+    setMountedPlanSource(null);
+    setPlanUnsupportedMessage(null);
+    if (clipPlanRequestRef.current) {
+      onPlanOpenRequestHandled?.();
+    }
+  }, [onPlanOpenRequestHandled]);
 
   const handleOpenAvailableChatDraft = useCallback(() => {
-    openLatestChatDraft();
-  }, [openLatestChatDraft]);
+    const source = createMountSourceFromLatestDraft();
+    if (source) {
+      setMountedPlanSource(source);
+      setPlanUnsupportedMessage(null);
+    }
+  }, [createMountSourceFromLatestDraft]);
+
+  const handleUseLatestChatDraft = useCallback(() => {
+    const source = createMountSourceFromLatestDraft();
+    if (source) {
+      setMountedPlanSource(source);
+      setPlanUnsupportedMessage(null);
+    }
+  }, [createMountSourceFromLatestDraft]);
 
   const handleSend = useCallback(
     (text: string) => {
@@ -457,7 +477,7 @@ export function ChatPanel({
         />
       )}
 
-      {hasUnopenedChatDraft && (
+      {hasUnopenedChatDraft && !mountedPlanSource && (
         <section className="editor-plan-draft-card" aria-label="Available composition plan">
           <p>A composition plan draft is available from chat.</p>
           <Button type="button" size="sm" variant="secondary" onClick={handleOpenAvailableChatDraft}>
@@ -466,24 +486,23 @@ export function ChatPanel({
         </section>
       )}
 
-      {planUnsupportedMessage && !planEditorSession && (
+      {planUnsupportedMessage && !mountedPlanSource && (
         <section className="editor-plan-editor" aria-label="Composition plan editor">
           <p className="editor-plan-unsupported">{planUnsupportedMessage}</p>
         </section>
       )}
 
-      {planEditorSession && (
-        <CompositionPlanEditor
-          session={planEditorSession}
+      {mountedPlanSource && (
+        <CompositionPlanEditorSessionHost
+          key={`${persistenceKey}:${mountedPlanSource.sourceKey}:${mountedPlanSource.sourceKind}`}
+          source={mountedPlanSource}
           project={store.committed}
           projectGeneration={projectGeneration}
           audioTarget={audioTarget}
           toolDeps={planToolDeps}
-          dispatch={dispatchPlanEditor}
-          onClose={closePlanEditorSession}
-          canUseLatestChatDraft={canUseLatestChatDraft}
-          onUseLatestChatDraft={openLatestChatDraft}
-          onProviderSuggestionApplied={handleProviderSuggestionApplied}
+          onClose={handleClosePlanEditor}
+          canUseLatestChatDraft={canUseLatestChatDraft(mountedPlanSource)}
+          onUseLatestChatDraft={handleUseLatestChatDraft}
           composerBusy={isBusy}
           previewActive={preview != null}
         />

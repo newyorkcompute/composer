@@ -16,6 +16,7 @@ import {
   resetCompositionPlanEditorIdsForTest,
   toCompositionPlan,
   validateEditorPlan,
+  validateStyleCsvDraft,
 } from "./composition-plan-editor-model";
 
 function assistantToolMessage(input: {
@@ -164,9 +165,65 @@ describe("composition-plan-editor-model", () => {
 
   it("parses styles and duration helpers", () => {
     expect(parseStyleCsv(" ambient, driving , ")).toEqual(["ambient", "driving"]);
+    expect(parseStyleCsv("ambient, ")).toEqual(["ambient"]);
     expect(formatStyleCsv(["ambient", "driving"])).toBe("ambient, driving");
     expect(parseDurationSecondsInput("8.5")).toBe(8500);
     expect(estimateBarsFromDurationMs(4000, 120, 4)).toBeCloseTo(2, 5);
+  });
+
+  it("validates partial style csv drafts", () => {
+    expect(validateStyleCsvDraft("ambient, ")).toBeNull();
+    expect(validateStyleCsvDraft("")).toBeNull();
+    expect(validateStyleCsvDraft("x".repeat(201))).toMatch(/characters/i);
+  });
+
+  it("preserves conditioning fields through round-trip serialization", () => {
+    const plan = {
+      chunks: [
+        {
+          kind: "generation" as const,
+          text: "[Layer]",
+          durationMs: 8000,
+          positiveStyles: ["driving"],
+          negativeStyles: [],
+          conditioningRef: {
+            songId: "song-123",
+            rangeMs: { startMs: 1000, endMs: 5000 },
+          },
+          conditionStrength: "high" as const,
+        },
+      ],
+    };
+    const session = createEditorSession({
+      sourceKey: "chat:1",
+      sourceKind: "chat-draft",
+      plan,
+    });
+    expect(toCompositionPlan(session.chunks)).toEqual(plan);
+
+    const duplicated = compositionPlanEditorReducer(session, {
+      type: "duplicateChunk",
+      chunkId: session.chunks[0].id,
+    });
+    const duplicatedPlan = toCompositionPlan(duplicated.chunks);
+    const duplicatedChunk = duplicatedPlan.chunks.find(
+      (chunk) => chunk.kind === "generation" && chunk.conditionStrength === "high",
+    );
+    expect(duplicatedChunk).toMatchObject({
+      conditioningRef: plan.chunks[0].conditioningRef,
+      conditionStrength: "high",
+    });
+
+    const reordered = compositionPlanEditorReducer(duplicated, {
+      type: "moveChunkDown",
+      chunkId: duplicated.chunks[0].id,
+    });
+    const reorderedPlan = toCompositionPlan(reordered.chunks);
+    expect(
+      reorderedPlan.chunks.some(
+        (chunk) => chunk.kind === "generation" && chunk.conditionStrength === "high",
+      ),
+    ).toBe(true);
   });
 
   it("serializes editable chunks to a composition plan", () => {

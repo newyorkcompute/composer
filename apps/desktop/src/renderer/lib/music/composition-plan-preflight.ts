@@ -7,7 +7,7 @@ import {
   getUnsupportedPlanMessage,
   validateGenerationOnlyPlan,
 } from "@composer/desktop/shared/composition-plan-editor-model";
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import type { CompositionPlan, CompositionPlanGenerationChunk } from "@composer/desktop/shared/music-generation-schema";
 
 export interface CompositionPlanPreflightInput {
   project: Project;
@@ -23,7 +23,7 @@ export type CompositionPlanPreflightResult =
       barRange: BarRange;
       totalMs: number;
       msPerBar: number;
-      generationChunks: CompositionPlan["chunks"];
+      generationChunks: CompositionPlanGenerationChunk[];
     }
   | { ok: false; reason: string };
 
@@ -40,7 +40,7 @@ export function preflightCompositionPlanGeneration(
   }
 
   const generationChunks = input.compositionPlan.chunks.filter(
-    (chunk) => chunk.kind === "generation",
+    (chunk): chunk is CompositionPlanGenerationChunk => chunk.kind === "generation",
   );
   if (generationChunks.length === 0) {
     return { ok: false, reason: "The composition plan has no generation sections." };

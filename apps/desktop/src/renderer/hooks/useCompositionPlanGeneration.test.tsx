@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import "../../test/setup-react";
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { createInitialStore } from "@/lib/project/store";
+import { CompositionPlanGenerationHost } from "@/components/editor/CompositionPlanGenerationHost";
 import {
   useCompositionPlanGeneration,
   type CompositionPlanSessionIdentity,
@@ -138,7 +139,7 @@ describe("useCompositionPlanGeneration", () => {
     expect(result.current.busyOperation).toBeNull();
   });
 
-  it("does not apply provider failures after the session switches", async () => {
+  it("does not apply provider failures after unmount", async () => {
     const { MusicGenerationError } = await import(
       "@composer/desktop/shared/music-generation-failure"
     );
@@ -152,41 +153,39 @@ describe("useCompositionPlanGeneration", () => {
     );
 
     const deps = createDeps();
-    const initialIdentity = sessionIdentity({ sourceKey: "chat:a" });
-    const nextIdentity = sessionIdentity({ sourceKey: "chat:b" });
+    const identity = sessionIdentity({ sourceKey: "chat:a" });
     const plan = validPlan();
 
-    const { result, rerender } = renderHook(
-      ({ identity }) =>
-        useCompositionPlanGeneration({
-          deps,
-          sessionIdentity: identity,
-        }),
-      { initialProps: { identity: initialIdentity } },
+    const { result, unmount } = renderHook(() =>
+      useCompositionPlanGeneration({
+        deps,
+        sessionIdentity: identity,
+      }),
     );
 
     let generatePromise: Promise<unknown> = Promise.resolve();
     act(() => {
-      generatePromise = result.current.generate(plan, initialIdentity);
+      generatePromise = result.current.generate(plan, identity);
     });
     expect(result.current.busyOperation).toBe("generate");
 
-    rerender({ identity: nextIdentity });
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(result.current.busyOperation).toBeNull();
-    expect(cancelTrackedMusicRequests).toHaveBeenCalled();
+    unmount();
 
     await act(async () => {
       rejectGenerate(new MusicGenerationError("Provider failed."));
       await generatePromise;
     });
 
-    expect(result.current.providerFailure).toBeNull();
+    const { result: freshResult } = renderHook(() =>
+      useCompositionPlanGeneration({
+        deps,
+        sessionIdentity: sessionIdentity({ sourceKey: "chat:b" }),
+      }),
+    );
+    expect(freshResult.current.providerFailure).toBeNull();
   });
 
-  it("does not apply revise results after the session switches", async () => {
+  it("does not apply revise results after unmount", async () => {
     let resolvePlan: (value: ReturnType<typeof validPlan>) => void = () => {};
     invokeMusicPlan.mockImplementation(
       () =>
@@ -196,17 +195,14 @@ describe("useCompositionPlanGeneration", () => {
     );
 
     const deps = createDeps();
-    const initialIdentity = sessionIdentity({ sourceKey: "chat:a" });
-    const nextIdentity = sessionIdentity({ sourceKey: "chat:b" });
+    const identity = sessionIdentity({ sourceKey: "chat:a" });
     const plan = validPlan();
 
-    const { result, rerender } = renderHook(
-      ({ identity }) =>
-        useCompositionPlanGeneration({
-          deps,
-          sessionIdentity: identity,
-        }),
-      { initialProps: { identity: initialIdentity } },
+    const { result, unmount } = renderHook(() =>
+      useCompositionPlanGeneration({
+        deps,
+        sessionIdentity: identity,
+      }),
     );
 
     let revisePromise: Promise<unknown> = Promise.resolve();
@@ -214,63 +210,42 @@ describe("useCompositionPlanGeneration", () => {
       revisePromise = result.current.revise({
         prompt: "Make it brighter",
         plan,
-        context: initialIdentity,
+        context: identity,
       });
     });
     expect(result.current.busyOperation).toBe("revise");
 
-    rerender({ identity: nextIdentity });
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(result.current.busyOperation).toBeNull();
+    unmount();
 
     await act(async () => {
       resolvePlan(validPlan());
       await revisePromise;
     });
 
-    expect(result.current.reviseFailure).toBeNull();
-  });
-
-  it("cancels in-flight work and unblocks when the session switches while busy", async () => {
-    invokeMusicGenerate.mockImplementation(
-      () => new Promise(() => {
-        // Never resolves during this test.
+    const { result: freshResult } = renderHook(() =>
+      useCompositionPlanGeneration({
+        deps,
+        sessionIdentity: sessionIdentity({ sourceKey: "chat:b" }),
       }),
     );
-
-    const deps = createDeps();
-    const initialIdentity = sessionIdentity({ sourceKey: "chat:a" });
-    const nextIdentity = sessionIdentity({ sourceKey: "chat:b" });
-    const plan = validPlan();
-
-    const { result, rerender } = renderHook(
-      ({ identity }) =>
-        useCompositionPlanGeneration({
-          deps,
-          sessionIdentity: identity,
-        }),
-      { initialProps: { identity: initialIdentity } },
-    );
-
-    act(() => {
-      void result.current.generate(plan, initialIdentity);
-    });
-    expect(result.current.busyOperation).toBe("generate");
-
-    rerender({ identity: nextIdentity });
-
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(result.current.busyOperation).toBeNull();
-    expect(cancelTrackedMusicRequests).toHaveBeenCalled();
-    expect(result.current.blockedMessage).toBeNull();
-    expect(result.current.providerFailure).toBeNull();
+    expect(freshResult.current.reviseFailure).toBeNull();
   });
 
-  it("keeps a newer operation busy when an older finally completes", async () => {
+  it("cancels tracked music when the generation host unmounts", () => {
+    const deps = createDeps();
+    const identity = sessionIdentity({ sourceKey: "chat:a" });
+
+    const { unmount } = render(
+      <CompositionPlanGenerationHost sessionIdentity={identity} toolDeps={deps}>
+        {() => null}
+      </CompositionPlanGenerationHost>,
+    );
+
+    unmount();
+    expect(cancelTrackedMusicRequests).toHaveBeenCalled();
+  });
+
+  it("keeps a newer operation busy when an older finally completes after unmount", async () => {
     let resolveFirst: (value: unknown) => void = () => {};
     invokeMusicGenerate
       .mockImplementationOnce(
@@ -291,30 +266,31 @@ describe("useCompositionPlanGeneration", () => {
     const identityB = sessionIdentity({ sourceKey: "chat:b" });
     const plan = validPlan();
 
-    const { result, rerender } = renderHook(
-      ({ identity }) =>
-        useCompositionPlanGeneration({
-          deps,
-          sessionIdentity: identity,
-        }),
-      { initialProps: { identity: identityA } },
+    const hookA = renderHook(() =>
+      useCompositionPlanGeneration({
+        deps,
+        sessionIdentity: identityA,
+      }),
     );
 
     let firstPromise: Promise<unknown> = Promise.resolve();
     act(() => {
-      firstPromise = result.current.generate(plan, identityA);
+      firstPromise = hookA.result.current.generate(plan, identityA);
     });
 
-    rerender({ identity: identityB });
-    await act(async () => {
-      await Promise.resolve();
-    });
-    expect(result.current.busyOperation).toBeNull();
+    hookA.unmount();
+
+    const hookB = renderHook(() =>
+      useCompositionPlanGeneration({
+        deps,
+        sessionIdentity: identityB,
+      }),
+    );
 
     act(() => {
-      void result.current.generate(plan, identityB);
+      void hookB.result.current.generate(plan, identityB);
     });
-    expect(result.current.busyOperation).toBe("generate");
+    expect(hookB.result.current.busyOperation).toBe("generate");
 
     await act(async () => {
       resolveFirst({
@@ -330,6 +306,7 @@ describe("useCompositionPlanGeneration", () => {
       await firstPromise.catch(() => undefined);
     });
 
-    expect(result.current.busyOperation).toBe("generate");
+    expect(hookB.result.current.busyOperation).toBe("generate");
+    hookB.unmount();
   });
 });

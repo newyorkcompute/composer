@@ -21,13 +21,13 @@ vi.mock("@/lib/editor/drop-import-audio", () => ({
 }));
 
 function installComposerMock(): void {
-  globalThis.window = {
+  Object.assign(globalThis.window, {
     composer: {
       files: {
         deleteStagedAsset: vi.fn().mockResolvedValue(undefined),
       },
     },
-  } as unknown as Window & typeof globalThis;
+  });
 }
 
 describe("generateAudioPreviewFromCompositionPlan", () => {
@@ -78,6 +78,69 @@ describe("generateAudioPreviewFromCompositionPlan", () => {
     expect(result.status).toBe("preview-created");
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({ type: "START_PREVIEW" }),
+    );
+  });
+
+  it("uses the latest store snapshot after deferred provider completion", async () => {
+    const plan = createGenerationCompositionPlan([
+      {
+        text: "[Intro]",
+        durationMs: 5000,
+        positiveStyles: ["ambient"],
+        negativeStyles: [],
+      },
+    ]);
+
+    let resolveGenerate: (value: unknown) => void = () => {};
+    invokeMusicGenerate.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          resolveGenerate = resolve;
+        }),
+    );
+
+    const storeA = createInitialStore(DEMO_PROJECT);
+    const storeB = createInitialStore({
+      ...DEMO_PROJECT,
+      selection: {
+        ...DEMO_PROJECT.selection,
+        barRange: { startBar: 4, endBar: 8 },
+      },
+    });
+    let currentStore = storeA;
+    let projectGeneration = 0;
+
+    const dispatch = vi.fn();
+    const deps = {
+      getStore: () => currentStore,
+      dispatch,
+      getProjectGeneration: () => projectGeneration,
+    };
+
+    const generationPromise = generateAudioPreviewFromCompositionPlan(
+      { compositionPlan: plan, startBar: 0 },
+      deps,
+    );
+
+    currentStore = storeB;
+    projectGeneration = 1;
+
+    resolveGenerate({
+      assetPath: "assets/generated.mp3",
+      url: "composer-asset://generated.mp3",
+      generationSuccess: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "compositionPlan",
+        submittedCompositionPlan: plan,
+        providerRequestId: "req-123",
+      },
+    });
+
+    const result = await generationPromise;
+    expect(result.status).toBe("cancelled");
+    expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledWith(
+      "assets/generated.mp3",
+      { projectGeneration: 0 },
     );
   });
 });
