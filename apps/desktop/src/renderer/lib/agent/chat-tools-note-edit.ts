@@ -117,22 +117,23 @@ export function resolveTargetMidiClip(
     const found = findMidiClipById(project, selectedId);
     if (!found) continue;
     if (trackId && found.trackId !== trackId) continue;
-    if (found.clip.locked) {
+    const clip = found.clip;
+    if (clip.locked) {
       lockedFromSelection.push({
-        clipId: found.clip.id,
+        clipId: clip.id,
         trackId: found.trackId,
-        name: found.clip.name,
+        name: clip.name,
       });
       continue;
     }
-    if (isPreviewOnlyClip(store, found.trackId, found.clip.id)) {
+    if (isPreviewOnlyClip(store, found.trackId, clip.id)) {
       previewOnlySelected = true;
       continue;
     }
     validFromSelection.push({
-      clipId: found.clip.id,
+      clipId: clip.id,
       trackId: found.trackId,
-      name: found.clip.name,
+      name: clip.name,
     });
   }
 
