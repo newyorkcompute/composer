@@ -2598,6 +2598,39 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   word-break: break-word;
 }
 
+.editor-audio-editor-analysis {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.editor-audio-editor-analysis-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.editor-audio-editor-analysis-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.editor-audio-editor-analysis-status,
+.editor-audio-editor-analysis-hint,
+.editor-audio-editor-analysis-error {
+  margin: 0.35rem 0 0;
+  font-size: var(--type-caption-size);
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+.editor-audio-editor-analysis-error {
+  color: var(--destructive);
+}
+
 .editor-audio-editor-empty {
   display: flex;
   flex: 1;

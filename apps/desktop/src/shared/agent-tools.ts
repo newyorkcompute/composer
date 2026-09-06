@@ -72,6 +72,18 @@ export const AGENT_TOOL_DEFINITIONS = {
       "Read a compact MIDI excerpt (notes per track) for a bar range. Use it to understand existing musical material before generating complementary parts.",
     inputSchema: z.object({ barRange: optionalBarRange }),
   },
+  analyzeAudio: {
+    description:
+      "Analyze a selected audio clip or explicit clipId with optional barRange. Returns compact structured DSP summary (levels, silence, tempo/key estimates with confidence, spectral character, landmarks). No provider credits. Call before audio-aware edits or alignment; treat estimates as non-ground-truth.",
+    inputSchema: z.object({
+      clipId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Audio clip id. Defaults to the sole selected audio clip."),
+      barRange: optionalBarRange,
+    }),
+  },
   editNotes: {
     description:
       "Edit MIDI notes in a clip (velocity, transpose, quantize, delete, shorten) as a non-destructive preview the user can apply or reject. Defaults to the selected MIDI clip, timeline bar range, and selected notes when present.",

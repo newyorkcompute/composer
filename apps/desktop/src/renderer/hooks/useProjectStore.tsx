@@ -28,6 +28,7 @@ import {
 } from "@/lib/editor/editor-history-shortcut";
 import "@/lib/audio/asset-byte-cache";
 import { resetWaveformCacheForSession } from "@/lib/audio/waveform-cache";
+import { resetAudioAnalysisCacheForSession } from "@/lib/audio/audio-analysis-cache";
 import {
   overlayStoreSelection,
   ProjectStoreSubscriptions,
@@ -101,7 +102,9 @@ function stalePreviewNoticeMessage(removedCount?: number): string {
 }
 
 function activateWaveformSession(projectId: string, generation: number): void {
-  resetWaveformCacheForSession(`${generation}:${projectId}`);
+  const namespace = `${generation}:${projectId}`;
+  resetWaveformCacheForSession(namespace);
+  resetAudioAnalysisCacheForSession(namespace);
 }
 
 function useProjectStoreRuntime(): ProjectStoreRuntimeContextValue {
@@ -376,19 +379,16 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   }, [stalePreviewNotice]);
 
   const subscriptions = subscriptionsRef.current;
-  const runtimeRef = useRef<ProjectStoreRuntimeContextValue | null>(null);
-  if (runtimeRef.current === null) {
-    runtimeRef.current = {
+  const runtimeValue = useMemo<ProjectStoreRuntimeContextValue>(
+    () => ({
       dispatch,
       subscribeContent: subscriptions.subscribeContent,
       getContentSnapshot: subscriptions.getContentSnapshot,
       subscribeSelection: subscriptions.subscribeSelection,
       getSelectionSnapshot: subscriptions.getSelectionSnapshot,
-    };
-  }
-  useLayoutEffect(() => {
-    runtimeRef.current!.dispatch = dispatch;
-  }, [dispatch]);
+    }),
+    [dispatch, subscriptions],
+  );
 
   const metaValue = useMemo<ProjectStoreMetaContextValue>(
     () => ({
@@ -414,7 +414,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   );
 
   return (
-    <ProjectStoreRuntimeContext.Provider value={runtimeRef.current}>
+    <ProjectStoreRuntimeContext.Provider value={runtimeValue}>
       <ProjectStoreMetaContext.Provider value={metaValue}>
         {stalePreviewNotice ? (
           <div className="editor-stale-preview-notice" role="status" aria-live="polite">

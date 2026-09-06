@@ -74,6 +74,7 @@ import {
   resolveClipGroupItems,
 } from "@/lib/agent/chat-tools-clip-edit";
 import { buildEditNotesResult } from "@/lib/agent/chat-tools-note-edit";
+import { runAnalyzeAudioTool } from "@/lib/agent/chat-tools-analyze-audio";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
   registerPendingPreviewAsset,
@@ -1127,6 +1128,12 @@ export async function executeChatTool(
           tracks: buildMidiExcerpt(store.committed, barRange),
         };
       }
+
+      case "analyzeAudio":
+        return await runAnalyzeAudioTool(
+          input as Parameters<typeof runAnalyzeAudioTool>[0],
+          deps,
+        );
 
       case "editNotes":
         return runEditNotesTool(

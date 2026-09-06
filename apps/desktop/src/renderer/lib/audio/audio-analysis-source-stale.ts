@@ -1,0 +1,54 @@
+import type { BarRange } from "@/lib/project";
+import type { AudioClip, Project } from "@/lib/project";
+
+export interface AudioAnalysisSourceSnapshot {
+  clipId: string;
+  assetPath: string;
+  startBeat: number;
+  durationBeats: number;
+  sourceOffsetBeats: number;
+  tempoBpm: number;
+  beatsPerBar: number;
+  barRange: BarRange | null;
+}
+
+export function captureAudioAnalysisSourceSnapshot(
+  clip: AudioClip,
+  project: Project,
+  barRange: BarRange | null | undefined,
+): AudioAnalysisSourceSnapshot {
+  return {
+    clipId: clip.id,
+    assetPath: clip.assetPath,
+    startBeat: clip.startBeat,
+    durationBeats: clip.durationBeats,
+    sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
+    tempoBpm: project.tempo,
+    beatsPerBar: project.timeSignature.beatsPerBar,
+    barRange: barRange ?? null,
+  };
+}
+
+function barRangesEqual(a: BarRange | null, b: BarRange | null): boolean {
+  if (a === null && b === null) return true;
+  if (a === null || b === null) return false;
+  return a.startBar === b.startBar && a.endBar === b.endBar;
+}
+
+export function audioAnalysisSourceSnapshotMatches(
+  snapshot: AudioAnalysisSourceSnapshot,
+  clip: AudioClip,
+  project: Project,
+  barRange: BarRange | null | undefined,
+): boolean {
+  return (
+    snapshot.clipId === clip.id &&
+    snapshot.assetPath === clip.assetPath &&
+    snapshot.startBeat === clip.startBeat &&
+    snapshot.durationBeats === clip.durationBeats &&
+    snapshot.sourceOffsetBeats === (clip.sourceOffsetBeats ?? 0) &&
+    snapshot.tempoBpm === project.tempo &&
+    snapshot.beatsPerBar === project.timeSignature.beatsPerBar &&
+    barRangesEqual(snapshot.barRange, barRange ?? null)
+  );
+}
