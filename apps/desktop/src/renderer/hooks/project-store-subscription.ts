@@ -73,6 +73,8 @@ export class ProjectStoreSubscriptions {
   private lastStore: ProjectStore;
   private contentSnapshot: ProjectContentSnapshot;
   private selectionSnapshot: ProjectSelectionSnapshot;
+  private pendingContentNotify = false;
+  private pendingSelectionNotify = false;
   private readonly contentListeners = new Set<() => void>();
   private readonly selectionListeners = new Set<() => void>();
 
@@ -84,12 +86,27 @@ export class ProjectStoreSubscriptions {
 
   /**
    * Keep cached useSyncExternalStore snapshots in lockstep with React state.
-   * Call during render (not in an effect) so getSnapshot never lags dispatch.
+   * Call during render so getSnapshot never lags dispatch. Flush listeners
+   * after commit so subscribers are not updated while the provider renders.
    */
   syncFromReact(next: ProjectStore, canUndo: boolean, canRedo: boolean): void {
     if (this.lastStore === next) return;
-    this.update(this.lastStore, next, canUndo, canRedo);
+    this.applySnapshotUpdates(this.lastStore, next, canUndo, canRedo);
     this.lastStore = next;
+  }
+
+  /** Notify subscribers after the provider commit (layout effect). */
+  flushNotifications(): void {
+    const notifyContent = this.pendingContentNotify;
+    const notifySelection = this.pendingSelectionNotify;
+    this.pendingContentNotify = false;
+    this.pendingSelectionNotify = false;
+    if (notifyContent) {
+      for (const listener of this.contentListeners) listener();
+    }
+    if (notifySelection) {
+      for (const listener of this.selectionListeners) listener();
+    }
   }
 
   subscribeContent = (listener: () => void): (() => void) => {
@@ -111,9 +128,16 @@ export class ProjectStoreSubscriptions {
   getSelectionSnapshot = (): ProjectSelectionSnapshot => this.selectionSnapshot;
 
   update(prev: ProjectStore, next: ProjectStore, canUndo: boolean, canRedo: boolean): void {
-    let contentChanged = false;
-    let selectionChanged = false;
+    this.applySnapshotUpdates(prev, next, canUndo, canRedo);
+    this.flushNotifications();
+  }
 
+  private applySnapshotUpdates(
+    prev: ProjectStore,
+    next: ProjectStore,
+    canUndo: boolean,
+    canRedo: boolean,
+  ): void {
     if (contentSnapshotChanged(prev, next)) {
       this.contentVersion += 1;
       this.contentSnapshot = createContentSnapshot(
@@ -122,20 +146,13 @@ export class ProjectStoreSubscriptions {
         canRedo,
         this.contentVersion,
       );
-      contentChanged = true;
+      this.pendingContentNotify = true;
     }
 
     if (selectionSnapshotChanged(prev, next)) {
       this.selectionVersion += 1;
       this.selectionSnapshot = createSelectionSnapshot(next, this.selectionVersion);
-      selectionChanged = true;
-    }
-
-    if (contentChanged) {
-      for (const listener of this.contentListeners) listener();
-    }
-    if (selectionChanged) {
-      for (const listener of this.selectionListeners) listener();
+      this.pendingSelectionNotify = true;
     }
   }
 }
