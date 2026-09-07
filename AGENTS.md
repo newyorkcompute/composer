@@ -30,16 +30,17 @@ Planning, tracking, coordination, architecture decisions, and final synthesis st
 
 # Agent skills
 
-Project skills live in `.agents/skills/<skill-name>/SKILL.md`. Cursor and Codex read that path natively.
+Project skills live in `.agents/skills/<skill-name>/SKILL.md`. Cursor and Codex also read that path natively.
 
-Claude Code reads `.claude/skills/`, which is a symlink to `.agents/skills/`:
+Claude Code reads `.claude/skills/` and Cursor also reads `.cursor/skills/`. Both are symlinks to `.agents/skills/`:
 
 ```bash
-mkdir -p .claude
+mkdir -p .claude .cursor
 ln -sfn ../.agents/skills .claude/skills
+ln -sfn ../.agents/skills .cursor/skills
 ```
 
-When adding a new skill, put it under `.agents/skills/` only. Do not duplicate skill folders under `.claude/`. Keep the `.claude/skills` → `.agents/skills` symlink committed; if it is missing or broken, recreate it with the command above before relying on Claude Code to see the skills.
+When adding a new skill, put it under `.agents/skills/` only. Do not duplicate skill folders under `.claude/` or `.cursor/`. Keep those two symlinks committed; if either is missing or broken, recreate it with the commands above.
 
 
 <!-- nx configuration start-->
