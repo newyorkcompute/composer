@@ -57,7 +57,9 @@ const inputNoProgressCount = parseInt(getArg('--no-progress-count') || '0', 10);
 const prevCipeStatus = getArg('--prev-cipe-status');
 const prevShStatus = getArg('--prev-sh-status');
 const prevVerificationStatus = getArg('--prev-verification-status');
-const prevFailureClassification = getArg('--prev-failure-classification');
+const prevFailureClassification = getArg(
+  '--prev-failure-classification'
+)?.toLowerCase() ?? null;
 
 // --- Parse CI info ---
 
