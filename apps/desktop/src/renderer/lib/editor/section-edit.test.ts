@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import type { Bar, Section } from "@/lib/project/types";
+import { PALETTE } from "@/lib/ui/palette";
 import {
   barFromBeat,
   barFromLaneClientX,
@@ -8,12 +9,26 @@ import {
   moveSectionBounds,
   planSectionInsertion,
   resizeSectionBounds,
+  SECTION_COLOR_SWATCHES,
   sectionAtBar,
   sectionMatchingBarRange,
   splitSectionAtBar,
 } from "./section-edit";
 
 describe("section-edit helpers", () => {
+  it("picks section swatches from the shared palette", () => {
+    expect(SECTION_COLOR_SWATCHES).toEqual([
+      PALETTE.blue500,
+      PALETTE.blue400,
+      PALETTE.green500,
+      PALETTE.yellow500,
+      PALETTE.red500,
+      PALETTE.pink500,
+      PALETTE.tan500,
+      PALETTE.neutral400,
+    ]);
+  });
+
   it("converts beats to clamped whole bars", () => {
     expect(barFromBeat(9.9, 4, 48)).toBe(2);
     expect(barFromBeat(-2, 4, 48)).toBe(0);
@@ -73,7 +88,7 @@ describe("section-edit helpers", () => {
     const next = splitSectionAtBar(DEMO_PROJECT, "sec-drop1", 12, {
       id: "section-new",
       name: "Build",
-      color: "#66c800",
+      color: PALETTE.green500,
     });
 
     expect(next?.sections.map((section) => [section.id, section.startBar, section.endBar]))

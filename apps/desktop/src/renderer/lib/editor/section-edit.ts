@@ -4,6 +4,7 @@ import {
   type SectionBounds,
 } from "@/lib/project/section-mutations";
 import type { Bar, BarRange, Project, Section, SectionId } from "@/lib/project/types";
+import { PALETTE } from "@/lib/ui/palette";
 import { pointerXToContentPx, pxToBeat } from "./zoom";
 
 export type { SectionAddDraft, AddSectionRejectionReason, SectionBounds } from "@/lib/project/section-mutations";
@@ -16,14 +17,14 @@ export {
 } from "@/lib/project/section-mutations";
 
 export const SECTION_COLOR_SWATCHES = [
-  "#0000ff",
-  "#3c8aff",
-  "#66c800",
-  "#ffd12f",
-  "#fc401f",
-  "#fea8cd",
-  "#b8a581",
-  "#717886",
+  PALETTE.blue500,
+  PALETTE.blue400,
+  PALETTE.green500,
+  PALETTE.yellow500,
+  PALETTE.red500,
+  PALETTE.pink500,
+  PALETTE.tan500,
+  PALETTE.neutral400,
 ] as const;
 
 export type SectionResizeEdge = "start" | "end";
