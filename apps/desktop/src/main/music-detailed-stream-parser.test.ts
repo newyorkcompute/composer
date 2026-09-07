@@ -3,6 +3,8 @@ import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import {
+  MAX_DETAILED_STREAM_BASE64_CHUNK_CHARS,
+  MAX_DETAILED_STREAM_JSON_CHARS,
   MAX_DETAILED_STREAM_LINE_BYTES,
   MAX_DETAILED_STREAM_WAVEFORM_SAMPLES,
 } from "@composer/desktop/shared/music-detailed-stream-constants";
@@ -196,21 +198,50 @@ describe("music-detailed-stream-parser", () => {
     }).toThrow(/invalid stream audio/i);
   });
 
-  it("processes many complete lines in one read even when aggregate exceeds line limit", () => {
+  it("processes many complete lines in one read even when aggregate exceeds a 64 KiB line cap", () => {
     const line = ": heartbeat\n";
     const lineBytes = Buffer.byteLength(line, "utf8");
-    const repeatCount = Math.ceil(MAX_DETAILED_STREAM_LINE_BYTES / lineBytes) + 1;
-    expect(lineBytes * repeatCount).toBeGreaterThan(MAX_DETAILED_STREAM_LINE_BYTES);
+    const maxLineBytes = 64 * 1024;
+    const repeatCount = Math.ceil(maxLineBytes / lineBytes) + 1;
+    expect(lineBytes * repeatCount).toBeGreaterThan(maxLineBytes);
 
     const payload =
       line.repeat(repeatCount)
       + audioChunkEvent(Uint8Array.from([1]))
       + completionFrame();
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulatorWithFeed({ maxLineBytes });
     feedString(accumulator, payload, 16_384);
     accumulator.finish();
 
     expect(accumulator.finalize()).toEqual(Uint8Array.from([1]));
+  });
+
+  it("accepts a default-limit audio SSE line larger than the old 64 KiB / 512 KiB caps", () => {
+    const audio = Uint8Array.from({ length: 400 * 1024 }, (_, index) => index % 256);
+    const payload = `${audioChunkEvent(audio)}${completionFrame()}`;
+    const dataLine = payload.split("\n").find((line) => line.startsWith("data:"));
+    expect(dataLine).toBeDefined();
+    const lineBytes = Buffer.byteLength(dataLine ?? "", "utf8");
+    expect(lineBytes).toBeGreaterThan(64 * 1024);
+    expect(lineBytes).toBeGreaterThan(256 * 1024);
+    expect((dataLine ?? "").length).toBeGreaterThan(512 * 1024);
+    expect(lineBytes).toBeLessThanOrEqual(MAX_DETAILED_STREAM_LINE_BYTES);
+    expect((dataLine ?? "").length).toBeLessThanOrEqual(MAX_DETAILED_STREAM_JSON_CHARS);
+
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    feedString(accumulator, payload, 16_384);
+    accumulator.finish();
+
+    expect(accumulator.finalize()).toEqual(audio);
+  });
+
+  it("keeps default line and JSON caps at least as large as a max audio chunk", () => {
+    expect(MAX_DETAILED_STREAM_LINE_BYTES).toBeGreaterThan(
+      MAX_DETAILED_STREAM_BASE64_CHUNK_CHARS,
+    );
+    expect(MAX_DETAILED_STREAM_JSON_CHARS).toBeGreaterThanOrEqual(
+      MAX_DETAILED_STREAM_LINE_BYTES,
+    );
   });
 
   it("completes a line split across chunks before enforcing partial-line bounds", () => {
@@ -228,36 +259,46 @@ describe("music-detailed-stream-parser", () => {
   });
 
   it("rejects oversized complete lines and multibyte lines by UTF-8 byte length", () => {
-    const oversizedCompleteLine = `data: ${"a".repeat(MAX_DETAILED_STREAM_LINE_BYTES)}\n`;
-    const completeLineAccumulator = createDetailedStreamAccumulatorWithFeed();
+    const maxLineBytes = 64 * 1024;
+    const oversizedCompleteLine = `data: ${"a".repeat(maxLineBytes)}\n`;
+    const completeLineAccumulator = createDetailedStreamAccumulatorWithFeed({
+      maxLineBytes,
+    });
     expect(() => {
       completeLineAccumulator.feed(new TextEncoder().encode(oversizedCompleteLine));
     }).toThrow(/oversized stream line/i);
 
     const multibyteChar = "é";
-    const overByteCount = Math.floor(MAX_DETAILED_STREAM_LINE_BYTES / 2) + 1;
+    const overByteCount = Math.floor(maxLineBytes / 2) + 1;
     const multibyteLine = `data: ${multibyteChar.repeat(overByteCount)}\n`;
     expect(Buffer.byteLength(multibyteLine.slice(0, -1), "utf8")).toBeGreaterThan(
-      MAX_DETAILED_STREAM_LINE_BYTES,
+      maxLineBytes,
     );
-    expect(multibyteLine.length - 1).toBeLessThan(MAX_DETAILED_STREAM_LINE_BYTES);
-    const multibyteAccumulator = createDetailedStreamAccumulatorWithFeed();
+    expect(multibyteLine.length - 1).toBeLessThan(maxLineBytes);
+    const multibyteAccumulator = createDetailedStreamAccumulatorWithFeed({
+      maxLineBytes,
+    });
     expect(() => {
       multibyteAccumulator.feed(new TextEncoder().encode(multibyteLine));
     }).toThrow(/oversized stream line/i);
   });
 
   it("rejects unterminated lines as soon as the byte bound is exceeded", () => {
+    const maxLineBytes = 64 * 1024;
     const oversizedChunk = new TextEncoder().encode(
-      "data: " + "a".repeat(MAX_DETAILED_STREAM_LINE_BYTES),
+      "data: " + "a".repeat(maxLineBytes),
     );
-    const singleChunkAccumulator = createDetailedStreamAccumulatorWithFeed();
+    const singleChunkAccumulator = createDetailedStreamAccumulatorWithFeed({
+      maxLineBytes,
+    });
     expect(() => {
       singleChunkAccumulator.feed(oversizedChunk);
     }).toThrow(/oversized stream line/i);
 
-    const dripAccumulator = createDetailedStreamAccumulatorWithFeed();
-    const payload = "data: " + "a".repeat(MAX_DETAILED_STREAM_LINE_BYTES);
+    const dripAccumulator = createDetailedStreamAccumulatorWithFeed({
+      maxLineBytes,
+    });
+    const payload = "data: " + "a".repeat(maxLineBytes);
     expect(() => {
       for (let index = 0; index < payload.length; index += 32) {
         dripAccumulator.feed(
@@ -307,20 +348,25 @@ describe("music-detailed-stream-parser", () => {
   });
 
   it("enforces parser bounds for lines, frames, events, json, and waveform samples", () => {
-    const longLine = `data: ${"a".repeat(MAX_DETAILED_STREAM_LINE_BYTES + 1)}`;
-    const lineAccumulator = createDetailedStreamAccumulatorWithFeed();
+    const maxLineBytes = 64 * 1024;
+    const longLine = `data: ${"a".repeat(maxLineBytes + 1)}`;
+    const lineAccumulator = createDetailedStreamAccumulatorWithFeed({ maxLineBytes });
     expect(() => {
       feedString(lineAccumulator, `${longLine}\n\n`);
       lineAccumulator.finish();
     }).toThrow(/oversized stream line/i);
 
+    const maxFrameBytes = 256 * 1024;
     const bigFrame = [
       "event: audio_chunk",
       ...Array.from({ length: 5 }, () => `data: ${"a".repeat(60_000)}`),
       "",
       "",
     ].join("\n");
-    const frameAccumulator = createDetailedStreamAccumulatorWithFeed();
+    const frameAccumulator = createDetailedStreamAccumulatorWithFeed({
+      maxLineBytes: maxFrameBytes,
+      maxFrameBytes,
+    });
     expect(() => {
       feedString(frameAccumulator, bigFrame);
       frameAccumulator.finish();
