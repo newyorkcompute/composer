@@ -67,7 +67,11 @@ describe("project store subscriptions", () => {
       },
     });
     subscriptions.syncFromReact(next, false, false);
+    expect(selectionNotifications).toBe(0);
+
+    subscriptions.flushNotifications();
     subscriptions.syncFromReact(next, false, false);
+    subscriptions.flushNotifications();
 
     expect(selectionNotifications).toBe(1);
     expect(subscriptions.getSelectionSnapshot().selection.clipIds).toEqual([

@@ -585,6 +585,8 @@ export type DetailedStreamLimits = {
   maxBase64ChunkChars?: number;
   maxDecodedAudioBytes?: number;
   maxJsonChars?: number;
+  maxLineBytes?: number;
+  maxFrameBytes?: number;
 };
 
 export function createDetailedStreamAccumulator(
@@ -605,6 +607,8 @@ export function createDetailedStreamAccumulator(
   const maxDecodedAudioBytes =
     limits.maxDecodedAudioBytes ?? MAX_DETAILED_STREAM_DECODED_AUDIO_BYTES;
   const maxJsonChars = limits.maxJsonChars ?? MAX_DETAILED_STREAM_JSON_CHARS;
+  const maxLineBytes = limits.maxLineBytes ?? MAX_DETAILED_STREAM_LINE_BYTES;
+  const maxFrameBytes = limits.maxFrameBytes ?? MAX_DETAILED_STREAM_FRAME_BYTES;
   const seenEventIds: string[] = [];
 
   const handleRecognizedEvent = (
@@ -745,7 +749,7 @@ export function createDetailedStreamAccumulator(
   };
 
   const assertPartialLineWithinBounds = (): void => {
-    if (Buffer.byteLength(lineBuffer, "utf8") > MAX_DETAILED_STREAM_LINE_BYTES) {
+    if (Buffer.byteLength(lineBuffer, "utf8") > maxLineBytes) {
       throw new MusicDetailedStreamParserError(
         "ElevenLabs returned an oversized stream line.",
       );
@@ -760,7 +764,7 @@ export function createDetailedStreamAccumulator(
       );
     }
     const lineByteLength = Buffer.byteLength(line, "utf8");
-    if (lineByteLength > MAX_DETAILED_STREAM_LINE_BYTES) {
+    if (lineByteLength > maxLineBytes) {
       throw new MusicDetailedStreamParserError(
         "ElevenLabs returned an oversized stream line.",
       );
@@ -811,7 +815,7 @@ export function createDetailedStreamAccumulator(
         : line.slice(colonIndex + 1).replace(/^\s/, "");
 
     currentFrameBytes += lineByteLength;
-    if (currentFrameBytes > MAX_DETAILED_STREAM_FRAME_BYTES) {
+    if (currentFrameBytes > maxFrameBytes) {
       throw new MusicDetailedStreamParserError(
         "ElevenLabs returned an oversized stream frame.",
       );

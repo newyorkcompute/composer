@@ -77,8 +77,9 @@ export function getTrackInsertWarnings(trackId: string): StoredTrackInsertWarnin
   }
 
   const snapshot = [...warnings.values()].filter((warning) => warning.trackId === trackId);
-  snapshotCache.set(trackId, { version: storeVersion, snapshot });
-  return snapshot.length > 0 ? snapshot : EMPTY_WARNINGS;
+  const cachedSnapshot = snapshot.length > 0 ? snapshot : EMPTY_WARNINGS;
+  snapshotCache.set(trackId, { version: storeVersion, snapshot: cachedSnapshot });
+  return cachedSnapshot;
 }
 
 export function subscribeTrackInsertWarnings(listener: () => void): () => void {

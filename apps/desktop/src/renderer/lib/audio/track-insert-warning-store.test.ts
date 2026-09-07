@@ -91,4 +91,16 @@ describe("track-insert-warning-store", () => {
     clearAllTrackInsertWarnings();
     expect(getTrackInsertWarnings("trk-b")).toHaveLength(0);
   });
+
+  it("returns a stable snapshot for useSyncExternalStore", () => {
+    expect(getTrackInsertWarnings("trk-none")).toBe(getTrackInsertWarnings("trk-none"));
+
+    publishTrackInsertWarning({
+      trackId: "trk-a",
+      slot: "eq",
+      message: "EQ failed",
+    });
+    expect(getTrackInsertWarnings("trk-a")).toBe(getTrackInsertWarnings("trk-a"));
+    expect(getTrackInsertWarnings("trk-none")).toBe(getTrackInsertWarnings("trk-none"));
+  });
 });

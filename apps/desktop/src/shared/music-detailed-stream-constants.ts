@@ -6,11 +6,22 @@ export const MAX_PROVIDER_ID_LENGTH = 128;
 /** Maximum word-timestamp entries per generation metadata payload. */
 export const MAX_WORD_TIMESTAMP_COUNT = 500;
 
+/** Maximum base64 characters in a single audio chunk event. */
+export const MAX_DETAILED_STREAM_BASE64_CHUNK_CHARS = 8 * 1024 * 1024;
+
+/**
+ * SSE `data:` prefix plus JSON wrapping around a max-size audio chunk.
+ * Line/frame/JSON bounds must clear this so a single provider audio event
+ * is not rejected before the dedicated base64-chunk limit.
+ */
+const DETAILED_STREAM_AUDIO_ENVELOPE_BYTES = 8 * 1024;
+
 /** Maximum bytes per SSE/NDJSON line before rejecting the stream. */
-export const MAX_DETAILED_STREAM_LINE_BYTES = 64 * 1024;
+export const MAX_DETAILED_STREAM_LINE_BYTES =
+  MAX_DETAILED_STREAM_BASE64_CHUNK_CHARS + DETAILED_STREAM_AUDIO_ENVELOPE_BYTES;
 
 /** Maximum bytes per assembled SSE frame before rejecting the stream. */
-export const MAX_DETAILED_STREAM_FRAME_BYTES = 256 * 1024;
+export const MAX_DETAILED_STREAM_FRAME_BYTES = MAX_DETAILED_STREAM_LINE_BYTES;
 
 /** Maximum line count while parsing one detailed music stream. */
 export const MAX_DETAILED_STREAM_LINES = 100_000;
@@ -22,10 +33,7 @@ export const MAX_DETAILED_STREAM_FRAMES = 10_000;
 export const MAX_DETAILED_STREAM_EVENTS = 10_000;
 
 /** Maximum JSON payload characters per event. */
-export const MAX_DETAILED_STREAM_JSON_CHARS = 512 * 1024;
-
-/** Maximum base64 characters in a single audio chunk event. */
-export const MAX_DETAILED_STREAM_BASE64_CHUNK_CHARS = 8 * 1024 * 1024;
+export const MAX_DETAILED_STREAM_JSON_CHARS = MAX_DETAILED_STREAM_LINE_BYTES;
 
 /** Maximum total base64 characters across all audio chunk events. */
 export const MAX_DETAILED_STREAM_BASE64_TOTAL_CHARS = 72 * 1024 * 1024;

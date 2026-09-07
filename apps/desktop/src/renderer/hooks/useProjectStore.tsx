@@ -158,9 +158,13 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   if (subscriptionsRef.current === null) {
     subscriptionsRef.current = new ProjectStoreSubscriptions(store, canUndo, canRedo);
   }
-  // Sync during render so useSyncExternalStore getSnapshot matches the store
-  // for this commit (layout-effect sync would lag one phase behind dispatch).
+  // Sync snapshots during render so getSnapshot matches this commit.
+  // Notify subscribers after commit; notifying during render updates
+  // descendants while this provider is still rendering.
   subscriptionsRef.current.syncFromReact(store, canUndo, canRedo);
+  useLayoutEffect(() => {
+    subscriptionsRef.current?.flushNotifications();
+  }, [store, canUndo, canRedo]);
 
   const onRecoveryProject = useCallback(
     (

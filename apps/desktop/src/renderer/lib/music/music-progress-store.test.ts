@@ -118,4 +118,15 @@ describe("music-progress-store", () => {
     unsubscribe();
     expect(unsubscribeIpc).toHaveBeenCalledOnce();
   });
+
+  it("returns a stable snapshot while progress is unchanged", () => {
+    registerMusicProgressOwnership(REQUEST_A);
+    subscribeMusicProgressStore(() => {});
+    ipcListener?.(progressEvent(REQUEST_A, "receiving-audio"));
+
+    const first = getMusicProgressStoreSnapshot();
+    const second = getMusicProgressStoreSnapshot();
+    expect(first).not.toBeNull();
+    expect(first).toBe(second);
+  });
 });

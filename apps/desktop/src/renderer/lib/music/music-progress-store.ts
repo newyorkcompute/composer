@@ -18,8 +18,23 @@ const storeState: MusicProgressStoreState = {
 
 const listeners = new Set<StoreListener>();
 let unsubscribeIpc: (() => void) | null = null;
+let cachedSnapshot: MusicProgressEvent | null = null;
+
+function getActiveProgressEvent(): MusicProgressEvent | null {
+  const activeRequestId =
+    storeState.activeRequestId ?? [...storeState.ownedRequestIds].at(-1);
+  if (!activeRequestId) {
+    return null;
+  }
+  return storeState.progressByRequestId.get(activeRequestId) ?? null;
+}
+
+function refreshCachedSnapshot(): void {
+  cachedSnapshot = getActiveProgressEvent();
+}
 
 function emitStoreChange(): void {
+  refreshCachedSnapshot();
   for (const listener of listeners) {
     listener();
   }
@@ -41,12 +56,13 @@ function ensureIpcSubscription(): void {
     if (!storeState.ownedRequestIds.has(event.requestId)) {
       return;
     }
-    storeState.progressByRequestId.set(event.requestId, event);
+    const parsed = parseMusicProgressEvent(event);
+    storeState.progressByRequestId.set(parsed.requestId, parsed);
     emitStoreChange();
-    if (event.phase === "complete") {
-      storeState.progressByRequestId.delete(event.requestId);
-      storeState.ownedRequestIds.delete(event.requestId);
-      if (storeState.activeRequestId === event.requestId) {
+    if (parsed.phase === "complete") {
+      storeState.progressByRequestId.delete(parsed.requestId);
+      storeState.ownedRequestIds.delete(parsed.requestId);
+      if (storeState.activeRequestId === parsed.requestId) {
         storeState.activeRequestId = [...storeState.ownedRequestIds].at(-1);
       }
       emitStoreChange();
@@ -65,13 +81,7 @@ export function subscribeMusicProgressStore(listener: StoreListener): () => void
 }
 
 export function getMusicProgressStoreSnapshot(): MusicProgressEvent | null {
-  const activeRequestId =
-    storeState.activeRequestId ?? [...storeState.ownedRequestIds].at(-1);
-  if (!activeRequestId) {
-    return null;
-  }
-  const event = storeState.progressByRequestId.get(activeRequestId);
-  return event ? parseMusicProgressEvent(event) : null;
+  return cachedSnapshot;
 }
 
 export function registerMusicProgressOwnership(requestId: string): void {
@@ -102,8 +112,7 @@ export function clearMusicProgressOwnership(): void {
 export function getMusicProgressForRequest(
   requestId: string,
 ): MusicProgressEvent | undefined {
-  const event = storeState.progressByRequestId.get(requestId);
-  return event ? parseMusicProgressEvent(event) : undefined;
+  return storeState.progressByRequestId.get(requestId);
 }
 
 /** Test-only snapshot of owned request ids. */
@@ -121,6 +130,7 @@ export function resetMusicProgressStoreForTest(): void {
   storeState.progressByRequestId.clear();
   storeState.ownedRequestIds.clear();
   storeState.activeRequestId = undefined;
+  cachedSnapshot = null;
   listeners.clear();
   unsubscribeIpc?.();
   unsubscribeIpc = null;
