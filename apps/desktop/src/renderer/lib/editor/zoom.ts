@@ -196,19 +196,19 @@ export function barGridBackground(beatsPerBar: number, pixelsPerBeat: number): s
   const beatPeriod = pixelsPerBeat;
   const sixteenthPeriod = pixelsPerBeat / 4;
   const layers = [
-    gridLine(barPeriod, "color-mix(in srgb, var(--gray-400) 48%, transparent)"),
+    gridLine(barPeriod, "color-mix(in oklab, var(--color-grid-line) 48%, transparent)"),
   ];
 
   if (pixelsPerBeat >= 12) {
     layers.push(
-      gridLine(beatPeriod, "color-mix(in srgb, var(--gray-400) 26%, transparent)"),
+      gridLine(beatPeriod, "color-mix(in oklab, var(--color-grid-line) 26%, transparent)"),
     );
   }
   if (pixelsPerBeat >= DEFAULT_PIXELS_PER_BEAT) {
     layers.push(
       gridLine(
         sixteenthPeriod,
-        "color-mix(in srgb, var(--gray-400) 13%, transparent)",
+        "color-mix(in oklab, var(--color-grid-line) 13%, transparent)",
       ),
     );
   }

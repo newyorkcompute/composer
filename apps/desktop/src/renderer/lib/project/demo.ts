@@ -1,6 +1,7 @@
-import type { Project } from "./types";
-import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import { PALETTE } from "@/lib/ui/palette";
+import type { Project } from "./types";
 
 /** Realistic EDM demo project: 128 BPM A minor, 48 bars, four sections. */
 const DEMO_TRACKS = [
@@ -140,10 +141,10 @@ export const DEMO_PROJECT: Project = {
   lengthBars: 48,
   masterVolume: 1,
   sections: [
-    { id: "sec-intro", name: "Intro", startBar: 0, endBar: 8, color: "#32353d" },
-    { id: "sec-drop1", name: "Drop", startBar: 8, endBar: 24, color: "#0000ff" },
-    { id: "sec-break", name: "Breakdown", startBar: 24, endBar: 32, color: "#3c8aff" },
-    { id: "sec-drop2", name: "Drop 2", startBar: 32, endBar: 48, color: "#fc401f" },
+    { id: "sec-intro", name: "Intro", startBar: 0, endBar: 8, color: PALETTE.neutral600 },
+    { id: "sec-drop1", name: "Drop", startBar: 8, endBar: 24, color: PALETTE.blue500 },
+    { id: "sec-break", name: "Breakdown", startBar: 24, endBar: 32, color: PALETTE.blue400 },
+    { id: "sec-drop2", name: "Drop 2", startBar: 32, endBar: 48, color: PALETTE.red500 },
   ],
   selection: {
     trackIds: [],
