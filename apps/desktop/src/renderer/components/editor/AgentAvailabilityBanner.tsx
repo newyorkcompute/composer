@@ -51,7 +51,7 @@ export function AgentAvailabilityBanner({
       <div
         id={AGENT_AVAILABILITY_MESSAGE_ID}
         className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-destructive"
-        role="status"
+        role="alert"
       >
         <span>{availability.message}</span>
         <div className="flex gap-2">

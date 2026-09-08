@@ -45,9 +45,12 @@ export function ChatMessageLog({
         >
           {messages.length === 0 ? (
             <div className="flex min-h-full flex-col items-center justify-center gap-4 py-8 text-center">
-              <p className="text-sm text-muted-foreground">
-                Select bars, tracks, or clips, then describe what you want…
-              </p>
+              <div className="grid max-w-sm gap-1">
+                <p className="text-sm font-medium">Composer</p>
+                <p className="text-sm text-pretty text-muted-foreground">
+                  Select bars, tracks, or clips, then describe what you want.
+                </p>
+              </div>
               <div className="flex max-w-full flex-wrap justify-center gap-2">
                 {SUGGESTIONS.map((suggestion) => (
                   <Button

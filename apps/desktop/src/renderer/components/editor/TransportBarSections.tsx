@@ -134,7 +134,9 @@ export function TransportProjectStatus({
 }: TransportProjectStatusProps) {
   return (
     <div className="editor-transport-center">
-      <h1 className="truncate text-sm font-semibold tracking-tight">{projectName}</h1>
+      <h1 className="truncate text-sm font-semibold tracking-tight" title={projectName}>
+        {projectName}
+      </h1>
       {isPreviewActive ? (
         <span className="editor-transport-status editor-transport-status-preview">
           Unapplied preview
@@ -160,7 +162,7 @@ export function TransportBounceProgress({
   return (
     <div className="flex min-w-0 items-center gap-2" aria-live="polite">
       <LoaderCircle size={14} className="shrink-0 animate-spin text-muted-foreground" />
-      <span className="truncate text-xs text-muted-foreground tabular-nums">
+      <span className="truncate text-xs text-muted-foreground tabular-nums" title={bounceProgressText}>
         {bounceProgressText}
       </span>
       <Button

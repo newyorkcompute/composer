@@ -191,8 +191,8 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
   return (
     <header className="editor-transport" role="toolbar" aria-label="Transport controls">
       <div className="editor-transport-start">
-        <div className="editor-transport-brand" aria-label="Composer">
-          <ComposerLogo size={18} className="shrink-0" />
+        <div className="editor-transport-brand">
+          <ComposerLogo size={18} className="shrink-0" label="Composer" />
         </div>
         <TransportPlaybackCluster
           isRecording={isRecording}

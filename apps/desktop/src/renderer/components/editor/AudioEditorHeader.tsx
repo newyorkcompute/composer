@@ -56,7 +56,7 @@ export function AudioEditorHeader({
           <span>Detail</span>
           <strong>Audio Inspector</strong>
         </span>
-        <span className="truncate text-xs font-medium">
+        <span className="truncate text-xs font-medium" title={selectedClip?.name}>
           {selectedClip ? selectedClip.name : "No audio clip selected"}
         </span>
         {selectedClip && (

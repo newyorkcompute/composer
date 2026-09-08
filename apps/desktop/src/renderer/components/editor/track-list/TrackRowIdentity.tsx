@@ -79,7 +79,7 @@ export function TrackRowIdentity({
             aria-label={`Rename ${track.name}`}
           />
         ) : (
-          <span className="editor-track-name" onDoubleClick={onStartRename}>
+          <span className="editor-track-name" title={track.name} onDoubleClick={onStartRename}>
             {track.name}
           </span>
         )}

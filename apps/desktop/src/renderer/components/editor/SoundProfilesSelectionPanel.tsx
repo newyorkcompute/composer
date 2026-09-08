@@ -73,7 +73,7 @@ export function SoundProfilesSelectionPanel({
         </p>
       )}
       {strengthSaveState === "error" && (
-        <p className="mt-2 text-xs text-(--red)" role="status">
+        <p className="mt-2 text-xs text-(--red)" role="alert">
           Could not save strength. Try again.
         </p>
       )}

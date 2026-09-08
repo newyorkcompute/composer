@@ -109,7 +109,9 @@ export function ClipLane({
       {project.tracks.length === 0 && (
         <div className="editor-arrangement-empty" role="status">
           <strong>Start with a track</strong>
-          <span>Add a MIDI track, import MIDI, or drop an audio file into the arrangement.</span>
+          <span>
+            Add a MIDI track, import MIDI, or drop an audio file into the arrangement.
+          </span>
         </div>
       )}
       {viewport.topSpacerHeight > 0 && (

@@ -85,7 +85,7 @@ export function PianoRollHeader({
           <span>Detail</span>
           <strong>Piano Roll</strong>
         </span>
-        <span className="truncate text-xs font-medium">
+        <span className="truncate text-xs font-medium" title={selectedClip?.name}>
           {selectedClip ? selectedClip.name : "No MIDI clip selected"}
         </span>
         {selectedClip && (

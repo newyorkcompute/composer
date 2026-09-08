@@ -227,7 +227,7 @@ export function ChatPanelComposerForm({
           value={prompt}
           onChange={(event) => onPromptChange(event.target.value)}
           placeholder="Ask Composer anything…"
-          className="min-h-10 max-h-40 resize-none pr-10 text-sm"
+          className="min-h-10 max-h-40 resize-none pe-10 text-sm"
           rows={1}
           aria-label="Composer prompt"
           aria-describedby={
@@ -246,7 +246,7 @@ export function ChatPanelComposerForm({
             type="button"
             variant="outline"
             size="icon-sm"
-            className="absolute right-1.5 bottom-1.5"
+            className="absolute end-1.5 bottom-1.5"
             onClick={onStop}
             aria-label="Stop generation"
           >
@@ -256,7 +256,7 @@ export function ChatPanelComposerForm({
           <Button
             type="submit"
             size="icon-sm"
-            className="absolute right-1.5 bottom-1.5"
+            className="absolute end-1.5 bottom-1.5"
             disabled={!prompt.trim() || inputDisabled}
             aria-label="Send message"
           >

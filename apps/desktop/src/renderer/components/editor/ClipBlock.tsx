@@ -89,6 +89,7 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
       onKeyDown={onClipKeyDown}
       aria-pressed={accessibility.ariaPressed}
       aria-label={accessibility.ariaLabel}
+      title={clip.name}
     >
       {midiClip && (
         <ClipBlockMidiLayer
