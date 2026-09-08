@@ -115,6 +115,35 @@ describe("createCoalescedHorizontalWheelZoom", () => {
     expect(pendingZoomScroll.current?.scrollLeft).toBeDefined();
   });
 
+  it("prevents default even when delta is zero so pinch is not stolen by page zoom", () => {
+    const preventDefault = vi.fn();
+    const setPixelsPerBeat = vi.fn();
+    const coalescer = createCoalescedHorizontalWheelZoom({
+      getPixelsPerBeat: () => 24,
+      setPixelsPerBeat,
+      applyWheelDelta: applyArrangementWheelDelta,
+      pendingZoomScroll: { current: null },
+      requestAnimationFrame: vi.fn(),
+      cancelAnimationFrame: vi.fn(),
+    });
+
+    coalescer.handleWheel(
+      {
+        deltaY: 0,
+        deltaX: 0,
+        clientX: 40,
+        preventDefault,
+      } as unknown as WheelEvent,
+      {
+        scrollLeft: 0,
+        getBoundingClientRect: () => ({ left: 0 }),
+      } as HTMLDivElement,
+    );
+
+    expect(preventDefault).toHaveBeenCalledOnce();
+    expect(setPixelsPerBeat).not.toHaveBeenCalled();
+  });
+
   it("cancels a pending animation frame on dispose", () => {
     const cancelAnimationFrame = vi.fn();
     const coalescer = createCoalescedHorizontalWheelZoom({

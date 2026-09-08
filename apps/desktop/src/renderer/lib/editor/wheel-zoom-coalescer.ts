@@ -130,10 +130,9 @@ export function createCoalescedHorizontalWheelZoom(
   };
 
   const handleWheel = (event: WheelEvent, sourceEl: HTMLDivElement) => {
+    event.preventDefault();
     const delta = event.deltaY || event.deltaX;
     if (delta === 0) return;
-
-    event.preventDefault();
 
     const currentScrollLeft =
       pendingZoomScroll.current?.scrollLeft ?? sourceEl.scrollLeft;

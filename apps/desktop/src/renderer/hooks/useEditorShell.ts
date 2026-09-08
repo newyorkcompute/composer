@@ -33,6 +33,7 @@ import {
   computeVerticalZoomScroll,
   DEFAULT_PIXELS_PER_BEAT,
   HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
+  isTimeZoomWheelEvent,
   wheelZoomFactor,
 } from "@/lib/editor/zoom";
 import { createCoalescedHorizontalWheelZoom } from "@/lib/editor/wheel-zoom-coalescer";
@@ -405,7 +406,8 @@ export function useEditorShell(params: {
     if (!clipEl || !timelineEl) return;
 
     const onClipWheel = (e: WheelEvent) => {
-      if (e.metaKey || e.ctrlKey) {
+      if (isTimeZoomWheelEvent(e)) {
+        e.preventDefault();
         horizontalWheelZoomRef.current?.handleWheel(e, clipEl);
         return;
       }
@@ -437,18 +439,19 @@ export function useEditorShell(params: {
     };
 
     const onTimelineWheel = (e: WheelEvent) => {
-      if (e.metaKey || e.ctrlKey) {
+      if (isTimeZoomWheelEvent(e)) {
+        e.preventDefault();
         horizontalWheelZoomRef.current?.handleWheel(e, timelineEl);
         return;
       }
       applyShiftWheelHorizontalScroll(timelineEl, e);
     };
 
-    clipEl.addEventListener("wheel", onClipWheel, { passive: false });
-    timelineEl.addEventListener("wheel", onTimelineWheel, { passive: false });
+    clipEl.addEventListener("wheel", onClipWheel, { passive: false, capture: true });
+    timelineEl.addEventListener("wheel", onTimelineWheel, { passive: false, capture: true });
     return () => {
-      clipEl.removeEventListener("wheel", onClipWheel);
-      timelineEl.removeEventListener("wheel", onTimelineWheel);
+      clipEl.removeEventListener("wheel", onClipWheel, { capture: true });
+      timelineEl.removeEventListener("wheel", onTimelineWheel, { capture: true });
     };
   }, [trackRowHeight, setTrackRowHeight]);
 

@@ -15,6 +15,7 @@ import {
   DEFAULT_TRACK_ROW_HEIGHT,
   formatSeekAriaValue,
   HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
+  isTimeZoomWheelEvent,
   MAX_PIXELS_PER_BEAT,
   MAX_TRACK_ROW_HEIGHT,
   MIN_PIXELS_PER_BEAT,
@@ -151,6 +152,14 @@ describe("clampScrollOffset", () => {
     expect(clampScrollOffset(150, 200, 100)).toBe(100);
     expect(clampScrollOffset(-10, 200, 100)).toBe(0);
     expect(clampScrollOffset(20, 80, 100)).toBe(0);
+  });
+});
+
+describe("isTimeZoomWheelEvent", () => {
+  it("treats ctrl or meta wheel as time zoom, including trackpad pinch", () => {
+    expect(isTimeZoomWheelEvent({ ctrlKey: true, metaKey: false })).toBe(true);
+    expect(isTimeZoomWheelEvent({ ctrlKey: false, metaKey: true })).toBe(true);
+    expect(isTimeZoomWheelEvent({ ctrlKey: false, metaKey: false })).toBe(false);
   });
 });
 

@@ -16,6 +16,13 @@ export function previewScaledCssPx(basePx: number): string {
   return `calc(${basePx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
 }
 
+/** Cmd/Ctrl+wheel, including macOS trackpad pinch (Chromium reports pinch as ctrl+wheel). */
+export function isTimeZoomWheelEvent(
+  event: Pick<WheelEvent, "ctrlKey" | "metaKey">,
+): boolean {
+  return event.ctrlKey || event.metaKey;
+}
+
 export function clampPixelsPerBeat(value: number): number {
   return Math.min(MAX_PIXELS_PER_BEAT, Math.max(MIN_PIXELS_PER_BEAT, value));
 }

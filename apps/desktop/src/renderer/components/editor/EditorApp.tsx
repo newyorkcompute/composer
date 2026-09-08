@@ -342,8 +342,9 @@ function EditorAppInner() {
           onRevealComposer={openComposer}
         />
       ) : null}
-      <main
+      <div
         className="editor-main"
+        role="main"
         data-active-editing-surface={visualActiveEditingSurface}
       >
         <div
@@ -409,7 +410,7 @@ function EditorAppInner() {
               panelHeightBounds={pianoRollSizeBounds}
             />
           ))}
-      </main>
+      </div>
 
       <RightRail
           open={composerOpen}

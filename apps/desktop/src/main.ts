@@ -281,6 +281,7 @@ const createWindow = () => {
   mainWindow.once("ready-to-show", () => {
     mainWindow?.show();
   });
+  void mainWindow.webContents.setVisualZoomLevelLimits(1, 1);
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.webContents.on("will-navigate", (event, url) => {
     const allowedUrl =
