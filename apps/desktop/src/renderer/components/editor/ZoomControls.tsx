@@ -27,7 +27,7 @@ export function ZoomControls() {
 
   return (
     <>
-      <div className="editor-zoom-capsule" aria-label="Zoom controls">
+      <div className="editor-zoom-capsule" role="group" aria-label="Zoom controls">
         <label
           className="editor-zoom-slider-row"
           title={`Track height zoom · ${GESTURE_HELP} · Double-click to reset`}

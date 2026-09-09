@@ -25,7 +25,7 @@ export function AddTrackMenu({
   const [addTrackMenuOpen, setAddTrackMenuOpen] = useState(false);
 
   return (
-    <div className="editor-toolbar-group editor-toolbar-group-tracks" aria-label="Track creation">
+    <div className="editor-toolbar-group editor-toolbar-group-tracks" role="group" aria-label="Track creation">
       <Popover open={addTrackMenuOpen} onOpenChange={setAddTrackMenuOpen}>
         <PopoverTrigger asChild>
           <Button

@@ -440,7 +440,7 @@ export function SectionLane() {
                 aria-label="Section name"
               />
             ) : (
-              <span className="editor-section-label">{section.name}</span>
+              <span className="editor-section-label" title={section.name}>{section.name}</span>
             )}
             <span
               className="editor-section-resize-handle is-end"

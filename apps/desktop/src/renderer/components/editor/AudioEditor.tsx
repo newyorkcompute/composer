@@ -241,7 +241,8 @@ export function AudioEditor({
           />
         ) : (
           <div className="editor-audio-editor-empty">
-            Select an audio clip to inspect its waveform and envelope.
+            <strong>Audio inspector</strong>
+            <span>Select an audio clip in the arrangement to inspect its waveform and envelope.</span>
           </div>
         )}
       </div>

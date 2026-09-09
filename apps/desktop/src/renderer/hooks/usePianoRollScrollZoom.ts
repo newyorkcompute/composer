@@ -20,6 +20,7 @@ import { centeredPianoScrollTop } from "@/lib/editor/piano-roll";
 import {
   applyShiftWheelHorizontalScroll,
   HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR,
+  isTimeZoomWheelEvent,
 } from "@/lib/editor/zoom";
 import type { MidiClip } from "@/lib/project";
 
@@ -301,7 +302,8 @@ export function usePianoRollScrollZoom({
     if (!gridEl) return;
 
     const onGridWheel = (e: WheelEvent) => {
-      if (e.metaKey || e.ctrlKey) {
+      if (isTimeZoomWheelEvent(e)) {
+        e.preventDefault();
         horizontalWheelZoomRef.current?.handleWheel(e, gridEl);
         return;
       }
@@ -331,9 +333,9 @@ export function usePianoRollScrollZoom({
       applyShiftWheelHorizontalScroll(gridEl, e);
     };
 
-    gridEl.addEventListener("wheel", onGridWheel, { passive: false });
+    gridEl.addEventListener("wheel", onGridWheel, { passive: false, capture: true });
     return () => {
-      gridEl.removeEventListener("wheel", onGridWheel);
+      gridEl.removeEventListener("wheel", onGridWheel, { capture: true });
     };
   }, [gridScrollRef, rowHeight, setRowHeight]);
 

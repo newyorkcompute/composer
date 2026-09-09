@@ -342,7 +342,7 @@ function EditorAppInner() {
           onRevealComposer={openComposer}
         />
       ) : null}
-      <div
+      <main
         className="editor-main"
         data-active-editing-surface={visualActiveEditingSurface}
       >
@@ -358,10 +358,10 @@ function EditorAppInner() {
               onImportMidi={handleMidiImport}
               onImportAudio={handleAudioImport}
             />
-            <div className="editor-toolbar-group editor-toolbar-group-edit" aria-label="Edit controls">
+            <div className="editor-toolbar-group editor-toolbar-group-edit" role="group" aria-label="Edit controls">
               <ArrangementEditControls commands={clipCommands} />
             </div>
-            <div className="editor-toolbar-group editor-toolbar-group-zoom" aria-label="Zoom controls">
+            <div className="editor-toolbar-group editor-toolbar-group-zoom" role="group" aria-label="Zoom controls">
               <ZoomControls />
             </div>
           </div>
@@ -409,7 +409,7 @@ function EditorAppInner() {
               panelHeightBounds={pianoRollSizeBounds}
             />
           ))}
-      </div>
+      </main>
 
       <RightRail
           open={composerOpen}

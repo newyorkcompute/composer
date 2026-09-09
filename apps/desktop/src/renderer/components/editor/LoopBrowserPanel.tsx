@@ -176,10 +176,12 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
   if (!loading && roots.length === 0) {
     return (
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-4 px-4 py-8 text-center">
-        <p className="text-sm text-muted-foreground">
-          Add a folder of your samples to browse, preview, and drag onto the
-          arrangement.
-        </p>
+        <div className="grid max-w-sm gap-1">
+          <p className="text-sm font-medium">Sample library</p>
+          <p className="text-sm text-pretty text-muted-foreground">
+            Add a folder of samples to browse, preview, and drag onto the arrangement.
+          </p>
+        </div>
         <Button
           type="button"
           variant="outline"
@@ -189,7 +191,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
           <FolderPlus size={14} />
           Add Sample Folder
         </Button>
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {error && <p className="text-xs text-destructive" role="alert">{error}</p>}
       </div>
     );
   }
@@ -227,7 +229,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
           <div className="relative min-w-0 flex-1">
             <Search
               size={14}
-              className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-muted-foreground"
+              className="pointer-events-none absolute top-1/2 start-2.5 -translate-y-1/2 text-muted-foreground"
               aria-hidden
             />
             <Input
@@ -235,7 +237,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search samples"
               aria-label="Search samples"
-              className="h-8 pl-8 text-sm"
+              className="h-8 ps-8 text-sm"
             />
           </div>
           <Popover open={foldersOpen} onOpenChange={setFoldersOpen}>
@@ -307,7 +309,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
       </div>
 
       {error && (
-        <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5 text-xs text-destructive">
+        <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5 text-xs text-destructive" role="alert">
           <span className="min-w-0 flex-1">{error}</span>
           <Button
             type="button"
@@ -327,8 +329,12 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
             Indexing samples…
           </div>
         ) : filtered.length === 0 ? (
-          <div className="px-4 py-10 text-center text-sm text-muted-foreground">
-            No samples match these filters.
+          <div className="px-4 py-10 text-center text-sm text-pretty text-muted-foreground">
+            {search.trim()
+              ? `No samples match “${search.trim()}”. Try a different search${instrument === "All" ? "" : " or instrument filter"}.`
+              : instrument === "All"
+                ? "No samples in these folders yet. Add a folder or refresh the library."
+                : `No ${instrument} samples in these folders.`}
           </div>
         ) : (
           <ul className="editor-loop-browser-rows" aria-label="Samples">

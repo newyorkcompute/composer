@@ -33,9 +33,9 @@ export function AppSettingsDialog({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-60 bg-black/65 backdrop-blur-[2px]" />
+        <DialogPrimitive.Overlay className="fixed inset-0 z-60 overscroll-contain bg-black/65 backdrop-blur-[2px]" />
         <DialogPrimitive.Content
-          className="fixed left-1/2 top-1/2 z-60 w-[min(42rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-border bg-(--surface-floating) text-foreground shadow-(--shadow-floating) outline-none"
+          className="fixed left-1/2 top-1/2 z-60 w-[min(42rem,calc(100vw-2rem))] max-h-[calc(100vh-2rem)] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-xl border border-border bg-(--surface-floating) text-foreground shadow-(--shadow-floating) outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           aria-describedby="app-settings-description"
         >
           <header className="flex items-center gap-3 border-b border-border px-5 py-4">
