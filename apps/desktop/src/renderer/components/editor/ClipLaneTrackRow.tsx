@@ -18,6 +18,7 @@ export type ClipLaneTrackRowProps = {
   automationActive: boolean;
   onRowPointerDown?: (event: PointerEvent<HTMLDivElement>) => void;
   onRowContextMenu?: (event: MouseEvent<HTMLDivElement>) => void;
+  onRowContextMenuCapture?: (event: MouseEvent<HTMLDivElement>) => void;
   children: ReactNode;
 };
 
@@ -29,6 +30,7 @@ export function ClipLaneTrackRow({
   automationActive,
   onRowPointerDown,
   onRowContextMenu,
+  onRowContextMenuCapture,
   children,
 }: ClipLaneTrackRowProps) {
   return (
@@ -38,6 +40,7 @@ export function ClipLaneTrackRow({
       data-audible={isAudible ? "true" : "false"}
       data-automation-active={automationActive ? "true" : "false"}
       onPointerDown={automationActive ? undefined : onRowPointerDown}
+      onContextMenuCapture={automationActive ? undefined : onRowContextMenuCapture}
       onContextMenu={automationActive ? undefined : onRowContextMenu}
       role="row"
       tabIndex={automationActive ? -1 : 0}

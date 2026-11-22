@@ -37,6 +37,7 @@ import type {
 import {
   applyClipClickSelection,
   buildClipGroupItems,
+  findClipOverlappingBeat,
   isAudioClipControlKind,
   isClipDragMode,
   resolveClipFromElement,
@@ -111,12 +112,16 @@ export function useClipLaneInteraction({
 
   useEffect(() => {
     if (!clipMenu) return;
-    const close = () => setClipMenu(null);
-    window.addEventListener("pointerdown", close);
-    window.addEventListener("keydown", close);
+    const closeOnPointer = (event: PointerEvent) => {
+      if (event.button === 2) return;
+      setClipMenu(null);
+    };
+    const closeOnKey = () => setClipMenu(null);
+    window.addEventListener("pointerdown", closeOnPointer);
+    window.addEventListener("keydown", closeOnKey);
     return () => {
-      window.removeEventListener("pointerdown", close);
-      window.removeEventListener("keydown", close);
+      window.removeEventListener("pointerdown", closeOnPointer);
+      window.removeEventListener("keydown", closeOnKey);
     };
   }, [clipMenu]);
 
@@ -316,19 +321,75 @@ export function useClipLaneInteraction({
     [beatsPerBar],
   );
 
+  const openClipContextMenu = useCallback(
+    (
+      event: ReactMouseEvent,
+      track: Track,
+      clip: MidiClip | AudioClip,
+    ) => {
+      event.preventDefault();
+      event.stopPropagation();
+      setClipSelectionRef.current(
+        clip.id,
+        track.id,
+        event.shiftKey || event.metaKey || event.ctrlKey,
+      );
+      setClipMenu({
+        trackId: track.id,
+        clipId: clip.id,
+        x: event.clientX,
+        y: event.clientY,
+      });
+      setLaneMenu(null);
+    },
+    [],
+  );
+
+  const resolveClipForContextMenu = useCallback(
+    (
+      event: ReactMouseEvent<HTMLDivElement>,
+      track: Track,
+    ): MidiClip | AudioClip | null => {
+      const clipElement = (event.target as HTMLElement | null)?.closest(
+        "[data-clip-id]",
+      );
+      if (clipElement) {
+        const resolved = resolveClipFromElement(
+          clipElement as HTMLElement,
+          projectRef.current.tracks,
+        );
+        if (resolved?.track.id === track.id) {
+          return resolved.clip;
+        }
+      }
+
+      const maxBeat = projectEndBeat(projectRef.current.lengthBars, beatsPerBar);
+      const beat = Math.min(beatFromContextMenuEvent(event), maxBeat);
+      return findClipOverlappingBeat(track, beat);
+    },
+    [beatFromContextMenuEvent, beatsPerBar],
+  );
+
   const openLaneContextMenu = useCallback(
     (
       event: ReactMouseEvent<HTMLDivElement>,
       trackIndex: number,
       trackId: TrackId,
     ) => {
-      if (event.target !== event.currentTarget) return;
       if (clipDragRef.current || marqueeDragRef.current) return;
 
-      event.preventDefault();
       const track = projectRef.current.tracks[trackIndex];
       if (!track || track.id !== trackId) return;
 
+      const clip = resolveClipForContextMenu(event, track);
+      if (clip) {
+        openClipContextMenu(event, track, clip);
+        return;
+      }
+
+      if (event.target !== event.currentTarget) return;
+
+      event.preventDefault();
       const maxBeat = projectEndBeat(projectRef.current.lengthBars, beatsPerBar);
       const beat = Math.min(beatFromContextMenuEvent(event), maxBeat);
       selectTrackOnly(trackId);
@@ -340,7 +401,15 @@ export function useClipLaneInteraction({
         y: event.clientY,
       });
     },
-    [beatFromContextMenuEvent, beatsPerBar, clipDragRef, marqueeDragRef, selectTrackOnly],
+    [
+      beatFromContextMenuEvent,
+      beatsPerBar,
+      clipDragRef,
+      marqueeDragRef,
+      openClipContextMenu,
+      resolveClipForContextMenu,
+      selectTrackOnly,
+    ],
   );
 
   const handleSpacerContextMenu = useCallback(
@@ -385,26 +454,14 @@ export function useClipLaneInteraction({
     [],
   );
 
-  const handleClipContextMenu = useCallback((event: ReactMouseEvent<HTMLElement>) => {
-    event.preventDefault();
-    event.stopPropagation();
-
-    const resolved = resolveClipFromElement(event.currentTarget, projectRef.current.tracks);
-    if (!resolved) return;
-
-    setClipSelectionRef.current(
-      resolved.clip.id,
-      resolved.track.id,
-      event.shiftKey || event.metaKey || event.ctrlKey,
-    );
-    setClipMenu({
-      trackId: resolved.track.id,
-      clipId: resolved.clip.id,
-      x: event.clientX,
-      y: event.clientY,
-    });
-    setLaneMenu(null);
-  }, []);
+  const handleClipContextMenu = useCallback(
+    (event: ReactMouseEvent<HTMLElement>) => {
+      const resolved = resolveClipFromElement(event.currentTarget, projectRef.current.tracks);
+      if (!resolved) return;
+      openClipContextMenu(event, resolved.track, resolved.clip);
+    },
+    [openClipContextMenu],
+  );
 
   const handleAudioControlKeyDown = useCallback(
     (

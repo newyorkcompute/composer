@@ -157,7 +157,9 @@ export function ClipLane({
               trackRowHeight={trackRowHeight}
               automationActive={automationActive}
               onRowPointerDown={(event) => handleRowPointerDown(event, trackIndex, track.id)}
-              onRowContextMenu={(event) => openLaneContextMenu(event, trackIndex, track.id)}
+              onRowContextMenuCapture={(event) =>
+                openLaneContextMenu(event, trackIndex, track.id)
+              }
             >
               {draftRange && (
                 <AudioGenerationDraftRange

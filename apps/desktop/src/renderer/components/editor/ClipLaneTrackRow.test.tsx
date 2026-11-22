@@ -7,7 +7,7 @@ import { ClipLaneTrackRow } from "./ClipLaneTrackRow";
 describe("ClipLaneTrackRow automation overlay", () => {
   it("blocks row pointer and context handlers while automation is active", () => {
     const onRowPointerDown = vi.fn();
-    const onRowContextMenu = vi.fn();
+    const onRowContextMenuCapture = vi.fn();
 
     const { rerender } = render(
       <ClipLaneTrackRow
@@ -17,7 +17,7 @@ describe("ClipLaneTrackRow automation overlay", () => {
         trackRowHeight={48}
         automationActive
         onRowPointerDown={onRowPointerDown}
-        onRowContextMenu={onRowContextMenu}
+        onRowContextMenuCapture={onRowContextMenuCapture}
       >
         <div data-testid="clip-child">clip</div>
       </ClipLaneTrackRow>,
@@ -29,7 +29,7 @@ describe("ClipLaneTrackRow automation overlay", () => {
     fireEvent.pointerDown(row);
     fireEvent.contextMenu(row);
     expect(onRowPointerDown).not.toHaveBeenCalled();
-    expect(onRowContextMenu).not.toHaveBeenCalled();
+    expect(onRowContextMenuCapture).not.toHaveBeenCalled();
 
     rerender(
       <ClipLaneTrackRow
@@ -39,7 +39,7 @@ describe("ClipLaneTrackRow automation overlay", () => {
         trackRowHeight={48}
         automationActive={false}
         onRowPointerDown={onRowPointerDown}
-        onRowContextMenu={onRowContextMenu}
+        onRowContextMenuCapture={onRowContextMenuCapture}
       >
         <div data-testid="clip-child">clip</div>
       </ClipLaneTrackRow>,
@@ -48,8 +48,30 @@ describe("ClipLaneTrackRow automation overlay", () => {
     fireEvent.pointerDown(row);
     fireEvent.contextMenu(row);
     expect(onRowPointerDown).toHaveBeenCalledTimes(1);
-    expect(onRowContextMenu).toHaveBeenCalledTimes(1);
+    expect(onRowContextMenuCapture).toHaveBeenCalledTimes(1);
     expect(row.className).not.toContain("has-automation-lane");
     expect(row.getAttribute("tabindex")).toBe("0");
+  });
+
+  it("invokes capture context menu when right-clicking a child clip", () => {
+    const onRowContextMenuCapture = vi.fn();
+
+    render(
+      <ClipLaneTrackRow
+        trackId="trk-1"
+        trackIndex={0}
+        isAudible
+        trackRowHeight={48}
+        automationActive={false}
+        onRowContextMenuCapture={onRowContextMenuCapture}
+      >
+        <div data-clip-id="clip-1" data-track-id="trk-1" data-testid="clip-child">
+          clip
+        </div>
+      </ClipLaneTrackRow>,
+    );
+
+    fireEvent.contextMenu(screen.getByTestId("clip-child"));
+    expect(onRowContextMenuCapture).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { createPortal } from "react-dom";
 import { Palette } from "lucide-react";
 
 import { CLIP_COLOR_SWATCHES } from "@/lib/editor/clip-color";
@@ -25,7 +26,7 @@ export function ClipContextMenu({
   onSetColor,
   onResetColor,
 }: ClipContextMenuProps) {
-  return (
+  return createPortal(
     <div
       className="editor-section-menu editor-clip-menu"
       style={{ left: menu.x, top: menu.y }}
@@ -64,6 +65,7 @@ export function ClipContextMenu({
       >
         Reset to default
       </button>
-    </div>
+    </div>,
+    document.body,
   );
 }

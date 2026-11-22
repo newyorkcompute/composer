@@ -136,6 +136,19 @@ export function normalizeMarqueeRect(
   };
 }
 
+export function findClipOverlappingBeat(
+  track: Track,
+  beat: number,
+): MidiClip | AudioClip | null {
+  for (const clip of track.clips) {
+    const endBeat = clip.startBeat + clip.durationBeats;
+    if (beat >= clip.startBeat && beat < endBeat) {
+      return clip;
+    }
+  }
+  return null;
+}
+
 export function resolveClipFromElement(
   element: HTMLElement,
   tracks: readonly Track[],
