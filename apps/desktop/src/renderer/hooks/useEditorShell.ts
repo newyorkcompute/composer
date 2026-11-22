@@ -434,6 +434,7 @@ export function useEditorShell(params: {
         if (delta === 0) return;
 
         e.preventDefault();
+        if (isArrangementPointerDragActive()) return;
         const factor = delta > 0 ? 0.92 : 1.08;
         const newTrackRowHeight = clampTrackRowHeight(trackRowHeight * factor);
         if (newTrackRowHeight === trackRowHeight) return;

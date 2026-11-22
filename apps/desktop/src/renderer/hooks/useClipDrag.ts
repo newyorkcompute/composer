@@ -43,7 +43,6 @@ import {
   buildBaselinePreviewMap,
   clearGeometricClipPreview,
   isGeometricDragMode,
-  paintGeometricClipPreview,
   previewClipIdKey,
   type MovePreviewEntry,
 } from "@/lib/editor/clip-geometric-preview";
@@ -142,24 +141,6 @@ export function useClipDrag({
       const geometricDragMode = isGeometricDragMode(drag.mode) ? drag.mode : null;
       const audioDragMode = isAudioEditMode(drag.mode) ? (drag.mode as AudioClipDragMode) : null;
 
-      const paintGeometricPreviews = (next: Map<ClipId, MovePreviewEntry>) => {
-        if (!geometricDragMode) return;
-        const pixelsPerBeat = pixelsPerBeatRef.current;
-        const baselines = buildBaselinePreviewMap(drag, next.keys());
-        for (const [clipId, entry] of next) {
-          const element = clipElementsByIdRef.current.get(clipId);
-          const baseline = baselines.get(clipId)?.clip;
-          if (!element || !baseline) continue;
-          paintGeometricClipPreview(
-            element,
-            entry.clip,
-            baseline,
-            pixelsPerBeat,
-            geometricDragMode,
-          );
-        }
-      };
-
       const paintAudioPreviews = (next: Map<ClipId, MovePreviewEntry>) => {
         if (!audioDragMode) return;
         const pixelsPerBeat = pixelsPerBeatRef.current;
@@ -186,12 +167,9 @@ export function useClipDrag({
         drag.previewByClipId = next;
 
         if (geometricDragMode) {
-          paintGeometricPreviews(next);
-          const nextIdKey = previewClipIdKey(next);
-          if (nextIdKey !== movePreviewReactIdsRef.current) {
-            movePreviewReactIdsRef.current = nextIdKey;
-            setMovePreviewByClipId(buildBaselinePreviewMap(drag, next.keys()));
-          }
+          // Keep move / loop / content-end geometry in React so commits cannot
+          // wipe imperative transforms or widths during scroll / zoom.
+          setMovePreviewByClipId(next);
           return;
         }
 
