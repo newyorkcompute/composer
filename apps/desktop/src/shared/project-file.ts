@@ -38,6 +38,10 @@ const nameSchema = z.string().trim().min(1).max(200);
 const beatSchema = z.number().finite().min(0).max(1_000_000);
 const barSchema = z.number().int().min(0).max(100_000);
 
+export const persistedHexColorSchema = z
+  .string()
+  .regex(/^#[0-9A-Fa-f]{6}$/);
+
 const URL_SCHEME_PATTERN = /^[a-zA-Z][a-zA-Z0-9+.-]*:/;
 const SAFE_ASSET_PATH_PATTERN = /^assets\/[a-zA-Z0-9][a-zA-Z0-9._/-]*$/;
 
@@ -95,10 +99,7 @@ export const sectionSchema = z
     name: nameSchema,
     startBar: barSchema,
     endBar: barSchema,
-    color: z
-      .string()
-      .regex(/^#[0-9A-Fa-f]{6}$/)
-      .optional(),
+    color: persistedHexColorSchema.optional(),
   })
   .refine((section) => section.endBar > section.startBar, {
     message: "section endBar must be greater than startBar",
@@ -123,6 +124,7 @@ export const midiClipSchema = z
     loopLengthBeats: beatSchema.min(0.001).optional(),
     notes: z.array(midiNoteSchema).max(10_000),
     locked: z.boolean(),
+    color: persistedHexColorSchema.optional(),
   })
   .refine(
     (clip) =>
@@ -183,6 +185,7 @@ const legacyV8AudioClipSchema = v6AudioClipSchema.safeExtend({
 
 export const audioClipSchema = legacyV8AudioClipSchema.safeExtend({
   alignment: audioClipAlignmentSchema.optional(),
+  color: persistedHexColorSchema.optional(),
 });
 
 const legacyTrackBaseSchema = z.object({

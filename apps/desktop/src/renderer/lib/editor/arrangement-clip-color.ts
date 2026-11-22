@@ -1,6 +1,6 @@
 export type ArrangementClipTrackKind = "midi" | "audio";
 
-/** Optional per-clip override; reserved for future user color customization. */
+/** Optional per-clip override stored on the clip model. */
 export type ArrangementClipColorOverride = string | null | undefined;
 
 /**

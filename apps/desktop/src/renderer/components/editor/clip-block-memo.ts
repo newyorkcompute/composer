@@ -33,6 +33,7 @@ function midiClipsAreVisuallyEqual(prev: MidiClip, next: MidiClip): boolean {
     prev.locked === next.locked &&
     (prev.loopOffsetBeats ?? 0) === (next.loopOffsetBeats ?? 0) &&
     (prev.loopLengthBeats ?? 0) === (next.loopLengthBeats ?? 0) &&
+    (prev.color ?? null) === (next.color ?? null) &&
     midiNotesAreEqual(prev.notes, next.notes)
   );
 }
@@ -56,7 +57,8 @@ function audioClipsAreVisuallyEqual(prev: AudioClip, next: AudioClip): boolean {
     prev.fadeInBeats === next.fadeInBeats &&
     prev.fadeOutBeats === next.fadeOutBeats &&
     alignmentFingerprint(prev.alignment) === alignmentFingerprint(next.alignment) &&
-    Boolean(prev.generationMetadata) === Boolean(next.generationMetadata)
+    Boolean(prev.generationMetadata) === Boolean(next.generationMetadata) &&
+    (prev.color ?? null) === (next.color ?? null)
   );
 }
 

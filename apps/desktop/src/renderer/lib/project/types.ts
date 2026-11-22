@@ -72,6 +72,8 @@ export interface MidiClip {
   loopLengthBeats?: Beat;
   notes: readonly MidiNote[];
   locked: boolean;
+  /** Optional arrangement color override (hex). */
+  color?: string;
 }
 
 export interface AudioClip {
@@ -100,6 +102,8 @@ export interface AudioClip {
    */
   fadeOutAnchorBeats: Beat;
   locked: boolean;
+  /** Optional arrangement color override (hex). */
+  color?: string;
   /** Provenance for ElevenLabs-generated audio, when present. */
   generationMetadata?: ElevenLabsAudioGenerationMetadata;
   /** Beat-grid alignment metadata for generated audio, when present. */
@@ -195,6 +199,12 @@ export type ProjectPatch =
   | { type: "removeMidiClip"; trackId: TrackId; clipId: ClipId }
   | { type: "removeAudioClip"; trackId: TrackId; clipId: ClipId }
   | { type: "setMidiClipNotes"; trackId: TrackId; clipId: ClipId; notes: readonly MidiNote[] }
+  | {
+      type: "setClipColor";
+      trackId: TrackId;
+      clipId: ClipId;
+      color: string | null;
+    }
   | {
       type: "addSection";
       section: Pick<Section, "id" | "name" | "startBar" | "endBar" | "color">;

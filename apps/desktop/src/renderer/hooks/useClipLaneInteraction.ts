@@ -43,6 +43,8 @@ import {
   selectionForClipIds,
 } from "@/lib/editor/clip-lane-selection";
 import type { LaneContextMenuState } from "@/components/editor/ClipLaneContextMenu";
+import type { ClipContextMenuState } from "@/components/editor/ClipContextMenu";
+import { buildSetClipColorPatches } from "@/lib/editor/clip-color";
 
 export function useClipLaneInteraction({
   clipAreaRef,
@@ -89,6 +91,7 @@ export function useClipLaneInteraction({
   });
 
   const [laneMenu, setLaneMenu] = useState<LaneContextMenuState | null>(null);
+  const [clipMenu, setClipMenu] = useState<ClipContextMenuState | null>(null);
 
   const clipGroupItems = useMemo(
     () => buildClipGroupItems(project.tracks),
@@ -105,6 +108,17 @@ export function useClipLaneInteraction({
       window.removeEventListener("keydown", close);
     };
   }, [laneMenu]);
+
+  useEffect(() => {
+    if (!clipMenu) return;
+    const close = () => setClipMenu(null);
+    window.addEventListener("pointerdown", close);
+    window.addEventListener("keydown", close);
+    return () => {
+      window.removeEventListener("pointerdown", close);
+      window.removeEventListener("keydown", close);
+    };
+  }, [clipMenu]);
 
   const suppressLaneClickAfterDraftDrag = useCallback(() => {
     suppressLaneClickRef.current = true;
@@ -357,6 +371,41 @@ export function useClipLaneInteraction({
     [onClipOpen, setClipSelection],
   );
 
+  const setClipColor = useCallback(
+    (trackId: TrackId, clipId: ClipId, color: string | null) => {
+      const patches = buildSetClipColorPatches(
+        projectRef.current,
+        trackId,
+        clipId,
+        color,
+      );
+      if (patches.length === 0) return;
+      dispatchRef.current({ type: "COMMIT_PATCHES", patches });
+    },
+    [],
+  );
+
+  const handleClipContextMenu = useCallback((event: ReactMouseEvent<HTMLElement>) => {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const resolved = resolveClipFromElement(event.currentTarget, projectRef.current.tracks);
+    if (!resolved) return;
+
+    setClipSelectionRef.current(
+      resolved.clip.id,
+      resolved.track.id,
+      event.shiftKey || event.metaKey || event.ctrlKey,
+    );
+    setClipMenu({
+      trackId: resolved.track.id,
+      clipId: resolved.clip.id,
+      x: event.clientX,
+      y: event.clientY,
+    });
+    setLaneMenu(null);
+  }, []);
+
   const handleAudioControlKeyDown = useCallback(
     (
       track: Track,
@@ -500,6 +549,9 @@ export function useClipLaneInteraction({
     beatsPerBar,
     laneMenu,
     setLaneMenu,
+    clipMenu,
+    setClipMenu,
+    setClipColor,
     marqueeRect,
     handleRowPointerDown,
     handleSpacerPointerDown,
@@ -513,6 +565,7 @@ export function useClipLaneInteraction({
     resolveDisplayClip,
     handleClipPointerDown,
     handleClipDoubleClickEvent,
+    handleClipContextMenu,
     handleClipKeyDown,
     suppressLaneClickAfterDraftDrag,
     selectAllClipsOnTrack,

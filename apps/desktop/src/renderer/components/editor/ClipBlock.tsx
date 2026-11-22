@@ -36,6 +36,7 @@ export type ClipBlockProps = {
   onClipPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
   onClipDoubleClick: (event: ReactMouseEvent<HTMLElement>) => void;
   onClipKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
+  onClipContextMenu?: (event: ReactMouseEvent<HTMLElement>) => void;
 };
 
 export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
@@ -53,6 +54,7 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
     onClipPointerDown,
     onClipDoubleClick,
     onClipKeyDown,
+    onClipContextMenu,
   } = props;
   const {
     left,
@@ -81,11 +83,12 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
       style={{
         left: `calc(${left}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
         width: `max(calc(${width}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1)), 24px)`,
-        backgroundColor: resolveArrangementClipBackgroundColor(trackKind),
+        backgroundColor: resolveArrangementClipBackgroundColor(trackKind, clip.color),
       }}
       data-clip-action="move"
       onPointerDown={onClipPointerDown}
       onDoubleClick={onClipDoubleClick}
+      onContextMenu={onClipContextMenu}
       onKeyDown={onClipKeyDown}
       aria-pressed={accessibility.ariaPressed}
       aria-label={accessibility.ariaLabel}

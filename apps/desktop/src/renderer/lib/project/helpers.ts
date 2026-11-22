@@ -173,6 +173,26 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
           c.id === patch.clipId ? { ...c, notes: [...patch.notes] } : c,
         ),
       }));
+    case "setClipColor": {
+      const recolor = <T extends MidiClip | AudioClip>(clip: T): T => {
+        if (clip.id !== patch.clipId) return clip;
+        if (patch.color === null) {
+          const { color: _color, ...rest } = clip;
+          return rest as T;
+        }
+        return { ...clip, color: patch.color };
+      };
+      if (findMidiTrack(project, patch.trackId)) {
+        return mapMidiTrack(project, patch.trackId, (track) => ({
+          ...track,
+          clips: track.clips.map(recolor),
+        }));
+      }
+      return mapAudioTrack(project, patch.trackId, (track) => ({
+        ...track,
+        clips: track.clips.map(recolor),
+      }));
+    }
     case "addSection": {
       const next = addSectionToProject(project, patch.section);
       return next ?? project;
