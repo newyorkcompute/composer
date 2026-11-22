@@ -58,6 +58,10 @@ import {
   type ClipDragMode,
 } from "@/lib/editor/clip-lane-selection";
 import { bindWindowPointerListeners } from "@/lib/editor/window-pointer-session";
+import {
+  beginArrangementPointerDrag,
+  endArrangementPointerDrag,
+} from "@/lib/editor/arrangement-pointer-drag-guard";
 
 type ClipDragState = {
   mode: ClipDragMode;
@@ -481,6 +485,7 @@ export function useClipDrag({
       }
 
       movePreviewReactIdsRef.current = null;
+      endArrangementPointerDrag();
       clipDragRefTyped.current = null;
       setMovePreviewByClipId(null);
     },
@@ -523,6 +528,8 @@ export function useClipDrag({
           ? resolveMoveItems(track.id, clip.id, currentProject.selection.clipIds)
           : [];
       if (mode === "move" && canDrag && moveItems.length === 0) return;
+
+      beginArrangementPointerDrag();
 
       let sourceDurationBeats: number | null = null;
       if (isAudioEditMode(mode) && track.kind === "audio") {
@@ -625,6 +632,7 @@ export function useClipDrag({
         }
         drag.unbindWindowListeners?.();
         drag.unbindWindowListeners = null;
+        endArrangementPointerDrag();
         clipDragRefTyped.current = null;
       }
     };

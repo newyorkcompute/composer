@@ -39,6 +39,10 @@ import {
 import { createCoalescedHorizontalWheelZoom } from "@/lib/editor/wheel-zoom-coalescer";
 import { projectEndBeat } from "@/lib/editor/clip-edit";
 import { createArrangementScrollSync } from "@/lib/editor/arrangement-scroll-sync";
+import {
+  isArrangementPointerDragActive,
+  registerArrangementHorizontalZoomSink,
+} from "@/lib/editor/arrangement-pointer-drag-guard";
 
 export function useEditorShell(params: {
   composerOpen: boolean;
@@ -311,6 +315,18 @@ export function useEditorShell(params: {
     });
   }
 
+  const finalizeHorizontalWheelZoom = useCallback(() => {
+    horizontalWheelZoomRef.current?.finalizePreview();
+    clearHorizontalZoomPreview();
+  }, [clearHorizontalZoomPreview]);
+
+  useEffect(() => {
+    registerArrangementHorizontalZoomSink({
+      finalizePreview: finalizeHorizontalWheelZoom,
+    });
+    return () => registerArrangementHorizontalZoomSink(null);
+  }, [finalizeHorizontalWheelZoom]);
+
   useEffect(() => {
     const maxBeat = projectEndBeat(
       project.lengthBars,
@@ -408,6 +424,7 @@ export function useEditorShell(params: {
     const onClipWheel = (e: WheelEvent) => {
       if (isTimeZoomWheelEvent(e)) {
         e.preventDefault();
+        if (isArrangementPointerDragActive()) return;
         horizontalWheelZoomRef.current?.handleWheel(e, clipEl);
         return;
       }
@@ -441,6 +458,7 @@ export function useEditorShell(params: {
     const onTimelineWheel = (e: WheelEvent) => {
       if (isTimeZoomWheelEvent(e)) {
         e.preventDefault();
+        if (isArrangementPointerDragActive()) return;
         horizontalWheelZoomRef.current?.handleWheel(e, timelineEl);
         return;
       }
