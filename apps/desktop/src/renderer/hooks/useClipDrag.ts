@@ -424,21 +424,10 @@ export function useClipDrag({
       }
 
       if (isGeometricDragMode(drag.mode)) {
-        const baselines = buildBaselinePreviewMap(drag, drag.previewByClipId.keys());
-        const pixelsPerBeat = pixelsPerBeatRef.current;
-        const restoreFromPreview = Boolean(drag.didDrag && commit);
         for (const clipId of drag.previewByClipId.keys()) {
           const element = clipElementsByIdRef.current.get(clipId);
           if (!element) continue;
-          const widthSource = restoreFromPreview
-            ? (drag.previewByClipId.get(clipId)?.clip ?? null)
-            : (baselines.get(clipId)?.clip ?? null);
-          clearGeometricClipPreview(
-            element,
-            widthSource,
-            pixelsPerBeat,
-            drag.mode,
-          );
+          clearGeometricClipPreview(element);
         }
       }
 
