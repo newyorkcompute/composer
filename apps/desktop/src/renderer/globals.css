@@ -1294,6 +1294,16 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 /* Arrangement */
+.editor-arrangement-bootstrap {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  color: var(--text-muted);
+  font-size: var(--type-label-size);
+}
+
 .editor-arrangement {
   display: flex;
   flex: 1;

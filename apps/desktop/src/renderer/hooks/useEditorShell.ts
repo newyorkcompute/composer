@@ -43,6 +43,7 @@ import { createArrangementScrollSync } from "@/lib/editor/arrangement-scroll-syn
 export function useEditorShell(params: {
   composerOpen: boolean;
   bottomEditorCollapsed: boolean;
+  arrangementReady: boolean;
 }): {
   shellRef: RefObject<HTMLDivElement | null>;
   pianoRollExpandedHeight: number;
@@ -71,7 +72,7 @@ export function useEditorShell(params: {
   pixelsPerBeat: number;
   trackRowHeight: number;
 } {
-  const { composerOpen, bottomEditorCollapsed } = params;
+  const { composerOpen, bottomEditorCollapsed, arrangementReady } = params;
 
   const shellRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState({ width: 1280, height: 800 });
@@ -312,6 +313,7 @@ export function useEditorShell(params: {
   }
 
   useEffect(() => {
+    if (!arrangementReady) return;
     const maxBeat = projectEndBeat(
       project.lengthBars,
       project.timeSignature.beatsPerBar,
@@ -325,6 +327,7 @@ export function useEditorShell(params: {
       ),
     );
   }, [
+    arrangementReady,
     composerOpen,
     composerWidth,
     project.lengthBars,
@@ -401,6 +404,7 @@ export function useEditorShell(params: {
   }, [pixelsPerBeat, trackRowHeight]);
 
   useEffect(() => {
+    if (!arrangementReady) return;
     const clipEl = clipScrollRef.current;
     const timelineEl = timelineScrollRef.current;
     if (!clipEl || !timelineEl) return;
@@ -453,7 +457,7 @@ export function useEditorShell(params: {
       clipEl.removeEventListener("wheel", onClipWheel, { capture: true });
       timelineEl.removeEventListener("wheel", onTimelineWheel, { capture: true });
     };
-  }, [trackRowHeight, setTrackRowHeight]);
+  }, [arrangementReady, trackRowHeight, setTrackRowHeight]);
 
   const handleClipScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement>) => {
