@@ -280,6 +280,7 @@ export type StoreAction =
       endBar?: Bar;
     }
   | { type: "REMOVE_SECTION"; sectionId: SectionId }
+  | { type: "REORDER_SECTIONS"; sectionId: SectionId; toIndex: number }
   | { type: "SET_TEMPO"; tempo: number }
   | { type: "SET_KEY"; key: NoteName }
   | { type: "SET_SCALE"; scale: ScaleName }
