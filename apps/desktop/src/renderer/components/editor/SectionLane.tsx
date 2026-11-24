@@ -18,6 +18,7 @@ import {
   defaultSectionInsertionColor,
   defaultSectionInsertionName,
   planSectionInsertion,
+  projectWithSectionReorderPreview,
   sectionMatchingBarRange,
   sectionRange,
   SECTION_COLOR_SWATCHES,
@@ -175,13 +176,24 @@ export function SectionLane() {
   const pendingCreationRenameRef = useRef<Selection | null>(null);
   const [menu, setMenu] = useState<SectionMenuState>(null);
 
-  const { dragPreview, beginSectionDrag } = useSectionDrag({
+  const { dragPreview, reorderPreview, beginSectionDrag } = useSectionDrag({
     project,
     dispatch,
     pixelsPerBeat,
     beatsPerBar,
     editingSectionId,
+    laneRef,
   });
+
+  const displayProject = useMemo(
+    () =>
+      projectWithSectionReorderPreview(
+        project,
+        reorderPreview?.sectionId ?? null,
+        reorderPreview?.toIndex ?? null,
+      ),
+    [project, reorderPreview],
+  );
 
   const menuInsertionPlan = useMemo(() => {
     if (!menu) return null;
@@ -336,7 +348,7 @@ export function SectionLane() {
   const beginDrag = (
     event: React.PointerEvent<HTMLElement>,
     section: Section,
-    mode: "move" | SectionResizeEdge,
+    mode: "reorder" | SectionResizeEdge,
   ) => {
     selectSection(section);
     setMenu(null);
@@ -384,7 +396,7 @@ export function SectionLane() {
         openContextMenu(event, null);
       }}
     >
-      {project.sections.map((section) => {
+      {displayProject.sections.map((section) => {
         const preview =
           dragPreview?.sectionId === section.id
             ? dragPreview
@@ -395,8 +407,11 @@ export function SectionLane() {
           project.selection.barRange?.startBar === section.startBar &&
           project.selection.barRange?.endBar === section.endBar;
         const isEditing = editingSectionId === section.id;
+        const isDragging =
+          dragPreview?.sectionId === section.id ||
+          reorderPreview?.sectionId === section.id;
         const chipClassName = `editor-section-chip ${isSelected ? "is-selected" : ""} ${
-          dragPreview?.sectionId === section.id ? "is-dragging" : ""
+          isDragging ? "is-dragging" : ""
         }`;
         const chipStyle = {
           left: previewScaledCssPx(left),
@@ -440,7 +455,12 @@ export function SectionLane() {
                 aria-label="Section name"
               />
             ) : (
-              <span className="editor-section-label" title={section.name}>{section.name}</span>
+              <span
+                className="editor-section-label"
+                title={`${section.name} — drag to reorder`}
+              >
+                {section.name}
+              </span>
             )}
             <span
               className="editor-section-resize-handle is-end"
@@ -465,7 +485,7 @@ export function SectionLane() {
           onKeyDown: (event: React.KeyboardEvent<HTMLElement>) =>
             handleSectionKeyDown(event, section),
           onPointerDown: (event: React.PointerEvent<HTMLElement>) =>
-            beginDrag(event, section, "move"),
+            beginDrag(event, section, "reorder"),
         };
 
         if (isEditing) {

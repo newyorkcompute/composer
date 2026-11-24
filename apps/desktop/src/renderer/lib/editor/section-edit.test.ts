@@ -13,6 +13,7 @@ import {
   sectionAtBar,
   sectionMatchingBarRange,
   reorderProjectSections,
+  resolveSectionReorderTargetIndex,
   splitSectionAtBar,
 } from "./section-edit";
 
@@ -95,6 +96,32 @@ describe("section-edit helpers", () => {
         ["sec-drop2", 32, 48],
       ]);
     expect(next?.selection.barRange).toEqual({ startBar: 0, endBar: 16 });
+  });
+
+  it("resolves reorder drop index from lane pointer position", () => {
+  const laneLeft = 100;
+  const pixelsPerBeat = 24;
+  const beatsPerBar = 4;
+  // Intro (bars 0–8) at bar 2 → index 0
+  expect(
+    resolveSectionReorderTargetIndex(
+      DEMO_PROJECT,
+      laneLeft + 2 * beatsPerBar * pixelsPerBeat,
+      laneLeft,
+      pixelsPerBeat,
+      beatsPerBar,
+    ),
+  ).toBe(0);
+  // Mid drop1 (bars 8–24) ≈ bar 16 → index 1
+  expect(
+    resolveSectionReorderTargetIndex(
+      DEMO_PROJECT,
+      laneLeft + 16 * beatsPerBar * pixelsPerBeat,
+      laneLeft,
+      pixelsPerBeat,
+      beatsPerBar,
+    ),
+  ).toBe(1);
   });
 
   it("ignores invalid section reorder indices", () => {

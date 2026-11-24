@@ -304,6 +304,44 @@ export function reorderProjectSections(
   };
 }
 
+export function resolveSectionReorderTargetIndex(
+  project: Project,
+  clientX: number,
+  laneRectLeft: number,
+  pixelsPerBeat: number,
+  beatsPerBar: number,
+): number {
+  const sorted = sortedProjectSections(project.sections);
+  if (sorted.length === 0) return 0;
+
+  const bar = barFromLaneClientX(
+    clientX,
+    laneRectLeft,
+    beatsPerBar,
+    pixelsPerBeat,
+    project.lengthBars,
+  );
+
+  for (let index = 0; index < sorted.length; index += 1) {
+    const section = sorted[index]!;
+    const midpoint = (section.startBar + section.endBar) / 2;
+    if (bar < midpoint) return index;
+  }
+
+  return sorted.length - 1;
+}
+
+export function projectWithSectionReorderPreview(
+  project: Project,
+  sectionId: SectionId | null,
+  toIndex: number | null,
+): Project {
+  if (!sectionId || toIndex == null) return project;
+  const fromIndex = sectionIndexInTimelineOrder(project.sections, sectionId);
+  if (fromIndex < 0 || fromIndex === toIndex) return project;
+  return reorderProjectSections(project, fromIndex, toIndex) ?? project;
+}
+
 export function syncSelectionAfterSectionReorder(
   project: Project,
   sections: readonly Section[],
