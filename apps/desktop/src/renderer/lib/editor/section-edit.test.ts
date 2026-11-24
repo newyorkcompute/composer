@@ -112,7 +112,17 @@ describe("section-edit helpers", () => {
       beatsPerBar,
     ),
   ).toBe(0);
-  // Mid drop1 (bars 8–24) ≈ bar 16 → index 1
+  // Left half of drop1 (bars 8–24) at bar 12 → index 1 (insert before drop1)
+  expect(
+    resolveSectionReorderTargetIndex(
+      DEMO_PROJECT,
+      laneLeft + 12 * beatsPerBar * pixelsPerBeat,
+      laneLeft,
+      pixelsPerBeat,
+      beatsPerBar,
+    ),
+  ).toBe(1);
+  // At drop1 midpoint (bar 16) the pointer is in the right half → index 2 (insert after drop1)
   expect(
     resolveSectionReorderTargetIndex(
       DEMO_PROJECT,
@@ -121,7 +131,7 @@ describe("section-edit helpers", () => {
       pixelsPerBeat,
       beatsPerBar,
     ),
-  ).toBe(1);
+  ).toBe(2);
   });
 
   it("ignores invalid section reorder indices", () => {
