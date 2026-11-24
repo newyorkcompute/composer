@@ -96,6 +96,13 @@ async function waitForRequestStatus(
   });
 }
 
+/** Resolves on the next turn, after promise continuations the cache already queued. */
+function drainQueuedWork(): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, 0);
+  });
+}
+
 function detachArrayBuffer(arrayBuffer: ArrayBuffer): void {
   const { port1, port2 } = new MessageChannel();
   port2.onmessage = () => undefined;
@@ -209,9 +216,10 @@ describe("AudioAnalysisCache", () => {
   const timeline = { tempoBpm: 120, beatsPerBar: 4 };
 
   it("dedupes concurrent fingerprint revalidation fetches", async () => {
+    const first = cache.request({ assetPath: "assets/a.wav", clip, timeline, namespace: "ns-1" });
     cache.request({ assetPath: "assets/a.wav", clip, timeline, namespace: "ns-1" });
-    cache.request({ assetPath: "assets/a.wav", clip, timeline, namespace: "ns-1" });
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    expect(first.requestKey).not.toBeNull();
+    await waitForRequestStatus(cache, first.requestKey!, (status) => status.state === "ready");
     expect(fetchCount).toBe(1);
   });
 
@@ -230,36 +238,37 @@ describe("AudioAnalysisCache", () => {
     });
     trackingCache.setNamespace("reuse-ns", { clear: true });
 
-    trackingCache.request({
+    const first = trackingCache.request({
       assetPath: "assets/a.wav",
       clip,
       timeline,
       namespace: "reuse-ns",
     });
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(first.requestKey).not.toBeNull();
+    await waitForRequestStatus(
+      trackingCache,
+      first.requestKey!,
+      (status) => status.state === "ready",
+    );
     expect(decodeCount).toBe(1);
     const fetchAfterFirst = fetchCount;
 
-    const created = createAudioAnalysisRequestKey({
-      namespace: "reuse-ns",
-      assetPath: "assets/a.wav",
-      clip,
-      timeline,
-    });
-    expect(created.ok).toBe(true);
-    if (!created.ok) return;
-
-    trackingCache.request({
+    const second = trackingCache.request({
       assetPath: "assets/a.wav",
       clip,
       timeline,
       namespace: "reuse-ns",
     });
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(second.status.state).toBe("decoding");
+    await waitForRequestStatus(
+      trackingCache,
+      first.requestKey!,
+      (status) => status.state === "ready",
+    );
 
     expect(fetchCount).toBe(fetchAfterFirst + 1);
     expect(decodeCount).toBe(1);
-    expect(trackingCache.getStatus(created.requestKey).state).toBe("ready");
+    expect(trackingCache.getStatus(first.requestKey!).state).toBe("ready");
   });
 
   it("retry succeeds after a failing decode then valid asset", async () => {
@@ -287,12 +296,12 @@ describe("AudioAnalysisCache", () => {
       namespace: "retry-ns",
     });
     expect(requestKey).not.toBeNull();
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    await waitForRequestStatus(retryCache, requestKey!, (status) => status.state === "error");
     expect(retryCache.getStatus(requestKey!).state).toBe("error");
 
     const retryStatus = retryCache.retry(requestKey!);
     expect(retryStatus.state === "decoding" || retryStatus.state === "ready").toBe(true);
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await waitForRequestStatus(retryCache, requestKey!, (status) => status.state === "ready");
     expect(retryCache.getStatus(requestKey!).state).toBe("ready");
   });
 
@@ -319,18 +328,20 @@ describe("AudioAnalysisCache", () => {
       timeline,
       namespace: "mut",
     });
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(requestKey).not.toBeNull();
+    await waitForRequestStatus(mutableCache, requestKey!, (status) => status.state === "ready");
     const first = mutableCache.getStatus(requestKey!);
     expect(first.state).toBe("ready");
 
     useB = true;
-    mutableCache.request({
+    const refreshed = mutableCache.request({
       assetPath: "assets/a.wav",
       clip,
       timeline,
       namespace: "mut",
     });
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(refreshed.status.state).toBe("decoding");
+    await waitForRequestStatus(mutableCache, requestKey!, (status) => status.state === "ready");
     const second = mutableCache.getStatus(requestKey!);
     expect(second.state).toBe("ready");
     if (second.state === "ready" && first.state === "ready") {
@@ -374,19 +385,21 @@ describe("AudioAnalysisCache", () => {
       timeline,
       namespace: "blob-ns",
     });
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(requestKey).not.toBeNull();
+    await waitForRequestStatus(analysisCache, requestKey!, (status) => status.state === "ready");
     const first = analysisCache.getStatus(requestKey!);
     expect(first.state).toBe("ready");
     expect(revokeObjectURL).not.toHaveBeenCalled();
 
     useB = true;
-    analysisCache.request({
+    const refreshed = analysisCache.request({
       assetPath: "assets/a.wav",
       clip,
       timeline,
       namespace: "blob-ns",
     });
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(refreshed.status.state).toBe("decoding");
+    await waitForRequestStatus(analysisCache, requestKey!, (status) => status.state === "ready");
     const second = analysisCache.getStatus(requestKey!);
     expect(second.state).toBe("ready");
     expect(revokeObjectURL).not.toHaveBeenCalled();
@@ -753,9 +766,12 @@ describe("AudioAnalysisCache", () => {
       timeline,
       namespace: "oversized",
     });
-    await new Promise((resolve) => setTimeout(resolve, 30));
     expect(requestKey).not.toBeNull();
-    const status = oversizedCache.getStatus(requestKey!);
+    const status = await waitForRequestStatus(
+      oversizedCache,
+      requestKey!,
+      (current) => current.state === "error",
+    );
     expect(status.state).toBe("error");
     if (status.state === "error") {
       expect(status.error).toContain("analysis limit");
@@ -872,7 +888,7 @@ describe("AudioAnalysisCache", () => {
     if (!created.ok) return;
 
     cache.request({ assetPath: "assets/a.wav", clip, timeline, namespace: "ns-1" });
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await waitForRequestStatus(cache, created.requestKey, (status) => status.state === "ready");
 
     expect(goodListener).toHaveBeenCalled();
     expect(cache.getStatus(created.requestKey).state).toBe("ready");
@@ -883,7 +899,22 @@ describe("AudioAnalysisCache", () => {
     const fetchGate = new Promise<Response>((resolve) => {
       resolveFetch = resolve;
     });
-    const gatedFetch = vi.fn(async () => fetchGate) as typeof fetch;
+    let resolveBytesRead: (() => void) | undefined;
+    const bytesRead = new Promise<void>((resolve) => {
+      resolveBytesRead = resolve;
+    });
+    const gatedFetch = vi.fn(async () => {
+      const response = await fetchGate;
+      const readBody = response.arrayBuffer.bind(response);
+      response.arrayBuffer = async () => {
+        try {
+          return await readBody();
+        } finally {
+          resolveBytesRead?.();
+        }
+      };
+      return response;
+    }) as typeof fetch;
     const gatedCache = new AudioAnalysisCache({
       fetchImpl: gatedFetch,
       decodeAudioData: makeDecode(),
@@ -901,7 +932,8 @@ describe("AudioAnalysisCache", () => {
 
     gatedCache.clear();
     resolveFetch?.(new Response(encodeWavMono(new Float32Array(SAMPLE_RATE).fill(0.2)), { status: 200 }));
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await bytesRead;
+    await drainQueuedWork();
 
     expect(gatedCache.getStatus(requestKey!).state).toBe("idle");
     expect(gatedCache.size()).toBe(0);
@@ -932,8 +964,12 @@ describe("AudioAnalysisCache", () => {
       timeline,
       namespace: "decode",
     });
-    await new Promise((resolve) => setTimeout(resolve, 20));
-    const failed = decodeCache.getStatus(requestKey!);
+    expect(requestKey).not.toBeNull();
+    const failed = await waitForRequestStatus(
+      decodeCache,
+      requestKey!,
+      (status) => status.state === "error",
+    );
     expect(failed.state).toBe("error");
     if (failed.state === "error") {
       expect(failed.error).toBe(
@@ -941,8 +977,9 @@ describe("AudioAnalysisCache", () => {
       );
     }
 
-    decodeCache.retry(requestKey!);
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    const retried = decodeCache.retry(requestKey!);
+    expect(retried.state === "decoding" || retried.state === "ready").toBe(true);
+    await waitForRequestStatus(decodeCache, requestKey!, (status) => status.state === "ready");
     expect(decodeCache.getStatus(requestKey!).state).toBe("ready");
   });
 
@@ -977,8 +1014,8 @@ describe("AudioAnalysisCache", () => {
       timeline,
       namespace: "lru",
     });
-    await new Promise((resolve) => setTimeout(resolve, 40));
     expect(first.requestKey).not.toBeNull();
+    await waitForRequestStatus(smallCache, first.requestKey!, (status) => status.state === "ready");
     expect(smallCache.getStatus(first.requestKey!).state).toBe("ready");
     expect(smallCache.size()).toBe(1);
 
@@ -991,21 +1028,30 @@ describe("AudioAnalysisCache", () => {
       timeline,
       namespace: "lru",
     });
-    await new Promise((resolve) => setTimeout(resolve, 40));
     expect(second.requestKey).not.toBeNull();
+    await waitForRequestStatus(
+      smallCache,
+      second.requestKey!,
+      (status) => status.state === "ready",
+    );
     expect(smallCache.getStatus(second.requestKey!).state).toBe("ready");
     expect(smallCache.size()).toBe(1);
     expect(smallCache.getStatus(first.requestKey!).state).toBe("idle");
     expect(listener).toHaveBeenCalledWith(first.requestKey, { state: "idle" });
 
     const fetchesBeforeRetry = localFetchCount;
-    smallCache.request({
+    const reloaded = smallCache.request({
       assetPath: "assets/a.wav",
       clip: clipA,
       timeline,
       namespace: "lru",
     });
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    expect(reloaded.requestKey).not.toBeNull();
+    await waitForRequestStatus(
+      smallCache,
+      reloaded.requestKey!,
+      (status) => status.state === "ready",
+    );
     expect(localFetchCount).toBeGreaterThan(fetchesBeforeRetry);
     expect(smallCache.getStatus(first.requestKey!).state).toBe("ready");
   });
@@ -1045,13 +1091,18 @@ describe("AudioAnalysisCache", () => {
     });
     expect(requestA.requestKey).not.toBeNull();
     expect(requestB.requestKey).not.toBeNull();
+    expect(gates.has("assets/a.wav")).toBe(true);
+    expect(gates.has("assets/b.wav")).toBe(true);
 
-    await new Promise((resolve) => setTimeout(resolve, 5));
     gatedCache.clear("ns-a");
 
     gates.get("assets/a.wav")?.resolve(new Response(wav.slice(0), { status: 200 }));
     gates.get("assets/b.wav")?.resolve(new Response(wav.slice(0), { status: 200 }));
-    await new Promise((resolve) => setTimeout(resolve, 40));
+    await waitForRequestStatus(
+      gatedCache,
+      requestB.requestKey!,
+      (status) => status.state === "ready",
+    );
 
     expect(gatedCache.getStatus(requestA.requestKey!).state).toBe("idle");
     expect(gatedCache.getStatus(requestB.requestKey!).state).toBe("ready");
