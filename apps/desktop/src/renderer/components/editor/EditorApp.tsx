@@ -168,7 +168,11 @@ function EditorAppInner() {
     handleTimelineScroll,
     pixelsPerBeat,
     trackRowHeight,
-  } = useEditorShell({ composerOpen, bottomEditorCollapsed });
+  } = useEditorShell({
+    composerOpen,
+    bottomEditorCollapsed,
+    arrangementReady: projectSessionReady,
+  });
 
   const {
     importError,
