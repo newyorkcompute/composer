@@ -11,7 +11,7 @@ import { ArrangementEditControls } from "./ArrangementEditControls";
 import { ZoomControls } from "./ZoomControls";
 import { ArrangementGrid } from "./ArrangementGrid";
 import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
-import { useProjectStore } from "@/hooks/useProjectStore";
+import { useProjectStore, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { useArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import {
   ArrangementSessionProvider,
@@ -49,9 +49,11 @@ import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { useActiveEditingSurface } from "@/hooks/useActiveEditingSurface";
 import { useEditorFileImport } from "@/hooks/useEditorFileImport";
 import { useEditorShell } from "@/hooks/useEditorShell";
+import { cn } from "@/lib/utils";
 
 function EditorAppInner() {
   const { project, store, dispatch } = useProjectStore();
+  const { projectSessionReady } = useProjectStoreMeta();
   useArrangementSessionProjectSync();
   useClearTrackSelectionOnOutsideClick();
   useSpaceTransportShortcut();
@@ -347,7 +349,11 @@ function EditorAppInner() {
         data-active-editing-surface={visualActiveEditingSurface}
       >
         <div
-          className="editor-arrangement-pane"
+          className={cn(
+            "editor-arrangement-pane",
+            !projectSessionReady && "is-bootstrapping",
+          )}
+          aria-busy={projectSessionReady ? undefined : true}
           onPointerDownCapture={handleArrangementPanePointerDownCapture}
         >
           <div className="editor-toolbar-secondary">
@@ -366,23 +372,29 @@ function EditorAppInner() {
             </div>
           </div>
 
-          <ArrangementGrid
-            timelineScrollRef={timelineScrollRef}
-            clipScrollRef={clipScrollRef}
-            trackScrollRef={trackScrollRef}
-            onTimelineScroll={handleTimelineScroll}
-            onClipScroll={handleClipScroll}
-            clipCommands={clipCommands}
-            audioGenerationDraft={audioGenerationTarget}
-            onAudioGenerationDraftRangeChange={handleAudioGenerationRangeChange}
-            onGenerateAudioHere={handleOpenAudioGeneration}
-            onClipOpen={() => setBottomEditorCollapsed(false)}
-            onOpenTrack={() => setBottomEditorCollapsed(false)}
-            trackHeaderWidth={trackHeaderWidth}
-            trackHeaderSizeBounds={trackHeaderSizeBounds}
-            onTrackHeaderWidthPreview={previewTrackHeaderWidth}
-            onTrackHeaderWidthChange={setTrackHeaderPanelWidth}
-          />
+          {projectSessionReady ? (
+            <ArrangementGrid
+              timelineScrollRef={timelineScrollRef}
+              clipScrollRef={clipScrollRef}
+              trackScrollRef={trackScrollRef}
+              onTimelineScroll={handleTimelineScroll}
+              onClipScroll={handleClipScroll}
+              clipCommands={clipCommands}
+              audioGenerationDraft={audioGenerationTarget}
+              onAudioGenerationDraftRangeChange={handleAudioGenerationRangeChange}
+              onGenerateAudioHere={handleOpenAudioGeneration}
+              onClipOpen={() => setBottomEditorCollapsed(false)}
+              onOpenTrack={() => setBottomEditorCollapsed(false)}
+              trackHeaderWidth={trackHeaderWidth}
+              trackHeaderSizeBounds={trackHeaderSizeBounds}
+              onTrackHeaderWidthPreview={previewTrackHeaderWidth}
+              onTrackHeaderWidthChange={setTrackHeaderPanelWidth}
+            />
+          ) : (
+            <div className="editor-arrangement-bootstrap" role="status">
+              Opening project…
+            </div>
+          )}
         </div>
 
         {!bottomEditorCollapsed &&

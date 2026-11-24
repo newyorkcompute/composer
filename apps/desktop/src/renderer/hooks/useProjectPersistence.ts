@@ -46,12 +46,6 @@ interface UseProjectPersistenceOptions {
   storeRef: RefObject<ProjectStore>;
   projectGeneration: number;
   dispatch: (action: StoreAction) => void;
-  onRecoveryProject: (
-    project: ProjectStore["committed"],
-    projectGeneration: number,
-    discardedStalePreview?: boolean,
-    stalePreviewAssetsRemoved?: number,
-  ) => void;
 }
 
 export interface UseProjectPersistenceResult {
@@ -70,10 +64,8 @@ export function useProjectPersistence({
   storeRef,
   projectGeneration,
   dispatch,
-  onRecoveryProject,
 }: UseProjectPersistenceOptions): UseProjectPersistenceResult {
   const [savedRevision, setSavedRevision] = useState(0);
-  const recoveryChecked = useRef(false);
   const generationRef = useRef(projectGeneration);
   const dirtySequenceRef = useRef(0);
   useLayoutEffect(() => {
@@ -153,24 +145,6 @@ export function useProjectPersistence({
       (project) => window.composer.projects.autosave(project),
     );
   }, [dirtySnapshot.isContentDirty, store.committed]);
-
-  useEffect(() => {
-    if (recoveryChecked.current) return;
-    recoveryChecked.current = true;
-    void window.composer.projects
-      .loadRecovery()
-      .then((result) => {
-        if (!result) return;
-        onRecoveryProject(
-          result.project,
-          result.projectGeneration,
-          result.discardedStalePreview,
-          result.stalePreviewAssetsRemoved,
-        );
-        setSavedRevision(-1);
-      })
-      .catch(console.error);
-  }, [onRecoveryProject]);
 
   useEffect(
     () =>

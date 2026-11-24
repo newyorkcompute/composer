@@ -14,8 +14,9 @@ import {
   type ReactNode,
 } from "react";
 import {
+  bootstrapProjectSession,
   createInitialStore,
-  DEMO_PROJECT,
+  EMPTY_PROJECT,
   projectReducer,
   resolveProject,
   type ProjectStore,
@@ -67,6 +68,7 @@ interface ProjectStoreRuntimeContextValue {
 
 interface ProjectStoreMetaContextValue {
   projectGeneration: number;
+  projectSessionReady: boolean;
   isDirty: boolean;
   isContentDirty: boolean;
   isPreviewActive: boolean;
@@ -81,15 +83,15 @@ const ProjectStoreMetaContext = createContext<ProjectStoreMetaContextValue | nul
 
 const SERVER_CONTENT_SNAPSHOT: ProjectContentSnapshot = {
   version: 0,
-  store: createInitialStore(),
-  project: DEMO_PROJECT,
+  store: createInitialStore(EMPTY_PROJECT),
+  project: EMPTY_PROJECT,
   canUndo: false,
   canRedo: false,
 };
 
 const SERVER_SELECTION_SNAPSHOT: ProjectSelectionSnapshot = {
   version: 0,
-  selection: DEMO_PROJECT.selection,
+  selection: EMPTY_PROJECT.selection,
 };
 
 function stalePreviewNoticeMessage(removedCount?: number): string {
@@ -137,9 +139,14 @@ function useProjectSelectionSnapshot(): ProjectSelectionSnapshot {
   );
 }
 
+function createEmptyProjectStore(): ProjectStore {
+  return createInitialStore(EMPTY_PROJECT);
+}
+
 export function ProjectStoreProvider({ children }: { children: ReactNode }) {
-  const [store, dispatch] = useReducer(projectReducer, undefined, createInitialStore);
+  const [store, dispatch] = useReducer(projectReducer, undefined, createEmptyProjectStore);
   const [projectGeneration, setProjectGeneration] = useState(1);
+  const [projectSessionReady, setProjectSessionReady] = useState(false);
   const projectGenerationRef = useRef(projectGeneration);
   const storeRef = useRef(store);
   useLayoutEffect(() => {
@@ -201,7 +208,6 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     storeRef,
     projectGeneration,
     dispatch,
-    onRecoveryProject,
   });
 
   const openLoadedProject = useCallback(
@@ -244,8 +250,8 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     if (!(await confirmReplacement())) return;
     try {
       const result = await window.composer.projects.startNew();
-      activateWaveformSession(DEMO_PROJECT.id, result.projectGeneration);
-      dispatch({ type: "LOAD_PROJECT", project: DEMO_PROJECT });
+      activateWaveformSession(EMPTY_PROJECT.id, result.projectGeneration);
+      dispatch({ type: "LOAD_PROJECT", project: EMPTY_PROJECT });
       setSavedRevision(0);
       setProjectGeneration(result.projectGeneration);
       if (result.discardedStalePreview) {
@@ -359,22 +365,37 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    void window.composer.projects
-      .getGeneration()
-      .then((result) => {
-        activateWaveformSession(
-          storeRef.current.committed.id,
-          result.projectGeneration,
-        );
-        setProjectGeneration(result.projectGeneration);
-        if (result.discardedStalePreview) {
-          setStalePreviewNotice(
-            stalePreviewNoticeMessage(result.stalePreviewAssetsRemoved),
+    let cancelled = false;
+    void bootstrapProjectSession(window.composer.projects)
+      .then((bootstrap) => {
+        if (cancelled) return;
+        if (bootstrap.kind === "recovered") {
+          onRecoveryProject(
+            bootstrap.opened.project,
+            bootstrap.opened.projectGeneration,
+            bootstrap.opened.discardedStalePreview,
+            bootstrap.opened.stalePreviewAssetsRemoved,
           );
+          setSavedRevision(-1);
+        } else {
+          activateWaveformSession(EMPTY_PROJECT.id, bootstrap.session.projectGeneration);
+          setProjectGeneration(bootstrap.session.projectGeneration);
+          if (bootstrap.session.discardedStalePreview) {
+            setStalePreviewNotice(
+              stalePreviewNoticeMessage(bootstrap.session.stalePreviewAssetsRemoved),
+            );
+          }
         }
+        setProjectSessionReady(true);
       })
-      .catch(console.error);
-  }, []);
+      .catch((error) => {
+        console.error("Could not bootstrap Composer project session:", error);
+        setProjectSessionReady(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [onRecoveryProject, setSavedRevision]);
 
   useEffect(() => {
     if (!stalePreviewNotice) return;
@@ -397,6 +418,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   const metaValue = useMemo<ProjectStoreMetaContextValue>(
     () => ({
       projectGeneration,
+      projectSessionReady,
       isDirty,
       isContentDirty,
       isPreviewActive,
@@ -412,6 +434,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       newProject,
       openProject,
       projectGeneration,
+      projectSessionReady,
       saveProject,
       saveProjectAs,
     ],
