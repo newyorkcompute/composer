@@ -1401,6 +1401,39 @@ describe("project file document schema", () => {
     }
   });
 
+  it("persists optional clip color on arrangement loops", () => {
+    const midiTrack = DEMO_PROJECT.tracks.find((track) => track.kind === "midi");
+    expect(midiTrack?.kind).toBe("midi");
+    if (midiTrack?.kind !== "midi" || midiTrack.clips.length === 0) {
+      throw new Error("expected demo midi clip");
+    }
+
+    const clipId = midiTrack.clips[0].id;
+    const colored: Project = {
+      ...DEMO_PROJECT,
+      tracks: DEMO_PROJECT.tracks.map((track) => {
+        if (track.kind !== "midi") return track;
+        return {
+          ...track,
+          clips: track.clips.map((clip) =>
+            clip.id === clipId ? { ...clip, color: "#fc401f" } : clip,
+          ),
+        };
+      }),
+    };
+
+    const document = createProjectFileDocument(colored);
+    const parsed = safeParseProjectFile(document);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+
+    const savedMidi = parsed.data.project.tracks.find((track) => track.kind === "midi");
+    expect(savedMidi?.kind).toBe("midi");
+    if (savedMidi?.kind === "midi") {
+      expect(savedMidi.clips.find((clip) => clip.id === clipId)?.color).toBe("#fc401f");
+    }
+  });
+
   it("rejects unsupported format versions", () => {
     const parsed = safeParseProjectFile({
       formatVersion: PROJECT_FILE_FORMAT_VERSION + 1,

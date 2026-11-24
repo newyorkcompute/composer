@@ -23,6 +23,7 @@ import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview
 import { AudioGenerationDraftRange } from "./AudioGenerationDraftRange";
 import { ClipBlock } from "./ClipBlock";
 import { ClipLaneContextMenu } from "./ClipLaneContextMenu";
+import { ClipContextMenu } from "./ClipContextMenu";
 import { ClipLanePlayhead } from "./ClipLanePlayhead";
 import { TrackAutomationLane } from "./automation/TrackAutomationLane";
 import { ClipLaneTrackRow, resolveClipLaneAutomationActive } from "./ClipLaneTrackRow";
@@ -67,6 +68,9 @@ export function ClipLane({
     beatsPerBar,
     laneMenu,
     setLaneMenu,
+    clipMenu,
+    setClipMenu,
+    setClipColor,
     marqueeRect,
     handleRowPointerDown,
     handleSpacerPointerDown,
@@ -80,6 +84,7 @@ export function ClipLane({
     resolveDisplayClip,
     handleClipPointerDown,
     handleClipDoubleClickEvent,
+    handleClipContextMenu,
     handleClipKeyDown,
     suppressLaneClickAfterDraftDrag,
     selectAllClipsOnTrack,
@@ -152,7 +157,9 @@ export function ClipLane({
               trackRowHeight={trackRowHeight}
               automationActive={automationActive}
               onRowPointerDown={(event) => handleRowPointerDown(event, trackIndex, track.id)}
-              onRowContextMenu={(event) => openLaneContextMenu(event, trackIndex, track.id)}
+              onRowContextMenuCapture={(event) =>
+                openLaneContextMenu(event, trackIndex, track.id)
+              }
             >
               {draftRange && (
                 <AudioGenerationDraftRange
@@ -203,6 +210,7 @@ export function ClipLane({
                     onClipElement={bindClipElement(clip.id)}
                     onClipPointerDown={handleClipPointerDown}
                     onClipDoubleClick={handleClipDoubleClickEvent}
+                    onClipContextMenu={handleClipContextMenu}
                     onClipKeyDown={handleClipKeyDown}
                   />
                 );
@@ -233,6 +241,14 @@ export function ClipLane({
           aria-hidden
           onPointerDown={handleSpacerPointerDown}
           onContextMenu={handleSpacerContextMenu}
+        />
+      )}
+      {clipMenu && (
+        <ClipContextMenu
+          menu={clipMenu}
+          onClose={() => setClipMenu(null)}
+          onSetColor={(color) => setClipColor(clipMenu.trackId, clipMenu.clipId, color)}
+          onResetColor={() => setClipColor(clipMenu.trackId, clipMenu.clipId, null)}
         />
       )}
       {laneMenu && (() => {

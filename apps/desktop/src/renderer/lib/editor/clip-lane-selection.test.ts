@@ -6,6 +6,7 @@ import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import {
   applyClipClickSelection,
   applyMarqueeClipSelection,
+  findClipOverlappingBeat,
   normalizeMarqueeRect,
   selectionForClipIds,
 } from "./clip-lane-selection";
@@ -168,5 +169,14 @@ describe("normalizeMarqueeRect", () => {
       width: 0,
       height: 0,
     });
+  });
+
+  it("finds audio and midi clips from beat position", () => {
+    const midiTrack = tracks[0];
+    const audioTrack = tracks[1];
+    expect(findClipOverlappingBeat(midiTrack, 1)?.id).toBe("clip-a");
+    expect(findClipOverlappingBeat(midiTrack, 5)?.id).toBe("clip-b");
+    expect(findClipOverlappingBeat(audioTrack, 10)?.id).toBe("clip-c");
+    expect(findClipOverlappingBeat(audioTrack, 0)).toBeNull();
   });
 });
