@@ -17,6 +17,10 @@ import {
 import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWindowPointerSession";
 import type { SnapMode } from "@/lib/editor/clip-edit";
 import { pointerToSeekBeat, pxToBeat } from "@/lib/editor/zoom";
+import {
+  beginArrangementPointerDrag,
+  endArrangementPointerDrag,
+} from "@/lib/editor/arrangement-pointer-drag-guard";
 
 type CycleDragMode = "start" | "end" | "move" | "draw";
 
@@ -170,6 +174,7 @@ export function useTimelineRulerDrag({
     cyclePreviewRef.current = null;
     setCycleDrag(null);
     setCyclePreview(null);
+    endArrangementPointerDrag();
   }, []);
 
   const beginCyclePointerSession = useCallback(
@@ -178,6 +183,7 @@ export function useTimelineRulerDrag({
       dragState: CycleDragState,
       options?: { capturePointer?: boolean },
     ) => {
+      beginArrangementPointerDrag();
       cycleDragRef.current = dragState;
       setCycleDrag(dragState);
 

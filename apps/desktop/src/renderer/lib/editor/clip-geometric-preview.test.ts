@@ -131,12 +131,19 @@ describe("paintGeometricClipPreview", () => {
 });
 
 describe("clearGeometricClipPreview", () => {
-  it("does not throw on a mock element for move and resize modes", () => {
+  it("clears transform and dragging class without touching width", () => {
     const element = createMockElement();
-    const baseline = { durationBeats: 4 };
+    element.style.transform = "translate3d(24px, 0, 0)";
+    element.style.width = "max(calc(96px * var(--editor-horizontal-zoom-preview-scale, 1)), 24px)";
+    element.classList.add("is-dragging");
 
-    expect(() => clearGeometricClipPreview(element, baseline, 24, "move")).not.toThrow();
-    expect(() => clearGeometricClipPreview(element, baseline, 24, "content-end")).not.toThrow();
+    clearGeometricClipPreview(element);
+
+    expect(element.style.transform).toBe("");
+    expect(element.style.width).toBe(
+      "max(calc(96px * var(--editor-horizontal-zoom-preview-scale, 1)), 24px)",
+    );
+    expect(element.classList.contains("is-dragging")).toBe(false);
   });
 });
 

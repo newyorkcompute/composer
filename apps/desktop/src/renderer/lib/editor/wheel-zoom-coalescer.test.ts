@@ -310,6 +310,30 @@ describe("createCoalescedHorizontalWheelZoom", () => {
       );
     });
 
+    it("finalizePreview discards live preview without committing React state", () => {
+      const {
+        coalescer,
+        setPixelsPerBeat,
+        previewZoom,
+        clearZoomPreview,
+        pendingZoomScroll,
+        flushRaf,
+      } = createPreviewCoalescer();
+
+      const sourceEl = makeSourceEl();
+      coalescer.handleWheel(makeWheel(-1), sourceEl);
+      flushRaf();
+      expect(previewZoom).toHaveBeenCalledOnce();
+      expect(setPixelsPerBeat).not.toHaveBeenCalled();
+
+      pendingZoomScroll.current = { scrollLeft: 42 };
+      coalescer.finalizePreview();
+
+      expect(setPixelsPerBeat).not.toHaveBeenCalled();
+      expect(clearZoomPreview).toHaveBeenCalledOnce();
+      expect(pendingZoomScroll.current).toBeNull();
+    });
+
     it("resets the idle timer on each handled wheel event", () => {
       const {
         coalescer,

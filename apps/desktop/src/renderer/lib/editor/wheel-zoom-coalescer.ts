@@ -176,5 +176,18 @@ export function createCoalescedHorizontalWheelZoom(
     }
   };
 
-  return { handleWheel, syncPixelsPerBeat, dispose };
+  const finalizePreview = () => {
+    if (rafId !== null) {
+      cancelRaf(rafId);
+      rafId = null;
+    }
+    cancelIdleTimer();
+    livePixelsPerBeat = committedPixelsPerBeat;
+    pendingZoomScroll.current = null;
+    if (previewMode) {
+      clearZoomPreview!();
+    }
+  };
+
+  return { handleWheel, syncPixelsPerBeat, finalizePreview, dispose };
 }
