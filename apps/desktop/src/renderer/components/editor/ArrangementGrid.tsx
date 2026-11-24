@@ -1,7 +1,8 @@
 "use client";
 
 import type { RefObject } from "react";
-import { SectionAddButton, SectionLane } from "./SectionLane";
+import { SectionLane } from "./SectionLane";
+import { SectionGutterStrip } from "./SectionGutterStrip";
 import { TimelineRuler } from "./TimelineRuler";
 import { TrackList } from "./TrackList";
 import { ClipLane } from "./ClipLane";
@@ -48,7 +49,7 @@ export function ArrangementGrid({
       <div className="editor-timeline-header">
         <div className="editor-timeline-gutter">
           <div className="editor-section-gutter">
-            <SectionAddButton />
+            <SectionGutterStrip />
           </div>
           <div className="editor-ruler-gutter" aria-hidden />
         </div>

@@ -12,6 +12,7 @@ import {
   SECTION_COLOR_SWATCHES,
   sectionAtBar,
   sectionMatchingBarRange,
+  reorderProjectSections,
   splitSectionAtBar,
 } from "./section-edit";
 
@@ -82,6 +83,24 @@ describe("section-edit helpers", () => {
       startBar: 8,
       endBar: 14,
     });
+  });
+
+  it("reorders sections while preserving durations and repacking from bar zero", () => {
+    const next = reorderProjectSections(DEMO_PROJECT, 0, 2);
+    expect(next?.sections.map((section) => [section.id, section.startBar, section.endBar]))
+      .toEqual([
+        ["sec-drop1", 0, 16],
+        ["sec-break", 16, 24],
+        ["sec-intro", 24, 32],
+        ["sec-drop2", 32, 48],
+      ]);
+    expect(next?.selection.barRange).toEqual({ startBar: 0, endBar: 16 });
+  });
+
+  it("ignores invalid section reorder indices", () => {
+    expect(reorderProjectSections(DEMO_PROJECT, 0, 0)).toBeNull();
+    expect(reorderProjectSections(DEMO_PROJECT, -1, 1)).toBeNull();
+    expect(reorderProjectSections(DEMO_PROJECT, 0, 99)).toBeNull();
   });
 
   it("splits a section and selects the new right-hand section", () => {

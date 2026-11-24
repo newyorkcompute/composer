@@ -246,6 +246,92 @@ export function selectionAfterSectionRemoval(
   };
 }
 
+export function sortedProjectSections(sections: readonly Section[]): Section[] {
+  return [...sections].sort(
+    (a, b) => a.startBar - b.startBar || a.id.localeCompare(b.id),
+  );
+}
+
+export function sectionIndexInTimelineOrder(
+  sections: readonly Section[],
+  sectionId: SectionId,
+): number {
+  return sortedProjectSections(sections).findIndex(
+    (section) => section.id === sectionId,
+  );
+}
+
+/** Reorder sections left-to-right, keeping each section's duration and repacking from the first bar. */
+export function reorderProjectSections(
+  project: Project,
+  fromIndex: number,
+  toIndex: number,
+): Project | null {
+  const sorted = sortedProjectSections(project.sections);
+  if (
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= sorted.length ||
+    toIndex >= sorted.length ||
+    fromIndex === toIndex
+  ) {
+    return null;
+  }
+
+  const durations = new Map(
+    sorted.map((section) => [section.id, section.endBar - section.startBar] as const),
+  );
+  const order = [...sorted];
+  const [moved] = order.splice(fromIndex, 1);
+  order.splice(toIndex, 0, moved);
+
+  let cursorBar = sorted[0]?.startBar ?? 0;
+  const sections = order.map((section) => {
+    const duration = durations.get(section.id) ?? 1;
+    const nextSection = {
+      ...section,
+      startBar: cursorBar,
+      endBar: cursorBar + duration,
+    };
+    cursorBar = nextSection.endBar;
+    return nextSection;
+  });
+
+  return {
+    ...project,
+    sections,
+    selection: syncSelectionAfterSectionReorder(project, sections),
+  };
+}
+
+export function syncSelectionAfterSectionReorder(
+  project: Project,
+  sections: readonly Section[],
+): Project["selection"] {
+  const selected = project.selection.barRange;
+  if (!selected) return project.selection;
+
+  const previous =
+    project.sections.find((section) =>
+      barRangesEqual(selected, sectionRange(section)),
+    ) ??
+    project.sections.find(
+      (section) =>
+        selected.startBar >= section.startBar && selected.endBar <= section.endBar,
+    );
+  if (!previous) return project.selection;
+
+  const next = sections.find((section) => section.id === previous.id);
+  if (!next) {
+    return { ...project.selection, barRange: null };
+  }
+
+  return {
+    ...project.selection,
+    barRange: sectionRange(next),
+  };
+}
+
 function clampBar(value: Bar, min: Bar, max: Bar): Bar {
   return Math.min(max, Math.max(min, value));
 }
