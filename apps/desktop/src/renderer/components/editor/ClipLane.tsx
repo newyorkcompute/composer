@@ -1,11 +1,12 @@
 "use client";
 
-import { useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useArrangementScrollViewport } from "@/hooks/useArrangementScrollViewport";
 import { useClipLaneInteraction } from "@/hooks/useClipLaneInteraction";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useSetSelectionBarRange } from "@/hooks/useArrangementSession";
 import { useProjectContent } from "@/hooks/useProjectStore";
+import { useTrackReorderPreview } from "@/hooks/useTrackReorderPreview";
 import { projectEndBeat } from "@/lib/editor/clip-edit";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import { audioSourceDurationBeats } from "@/lib/editor/audio-clip-edit";
@@ -16,6 +17,7 @@ import {
   barGridBackground,
   HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
 } from "@/lib/editor/zoom";
+import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
 import { isPreviewOnlyClip } from "@/lib/project";
 import type { AudioClip, BarRange, MidiClip } from "@/lib/project";
 import { filterClipsInViewport } from "@/lib/editor/viewport-window";
@@ -98,6 +100,20 @@ export function ClipLane({
 
   const totalWidth = barToPx(project.lengthBars, beatsPerBar, pixelsPerBeat);
   const gridBackground = barGridBackground(beatsPerBar, pixelsPerBeat);
+  const reorderPreview = useTrackReorderPreview();
+  const displayTracks = useMemo(
+    () =>
+      projectWithTrackReorderPreview(
+        project,
+        reorderPreview?.trackId ?? null,
+        reorderPreview?.toIndex ?? null,
+      ).tracks,
+    [project, reorderPreview],
+  );
+  const selectedTrackIdSet = useMemo(
+    () => new Set(project.selection.trackIds),
+    [project.selection.trackIds],
+  );
 
   return (
     <div
@@ -109,7 +125,7 @@ export function ClipLane({
       }}
       data-marquee-active={marqueeRect ? "true" : "false"}
     >
-      {project.tracks.length === 0 && (
+      {displayTracks.length === 0 && (
         <div className="editor-arrangement-empty" role="status">
           <strong>Start with a track</strong>
           <span>
@@ -129,11 +145,11 @@ export function ClipLane({
           onContextMenu={handleSpacerContextMenu}
         />
       )}
-      {project.tracks
+      {displayTracks
         .slice(viewport.trackIndexRange.startIndex, viewport.trackIndexRange.endIndex)
         .map((track, sliceIndex) => {
           const trackIndex = viewport.trackIndexRange.startIndex + sliceIndex;
-          const isAudible = isTrackAudible(track, project.tracks);
+          const isAudible = isTrackAudible(track, displayTracks);
           const visibleClips = filterClipsInViewport(
             track.clips as readonly (MidiClip | AudioClip)[],
             viewport.beatRange,
@@ -152,6 +168,8 @@ export function ClipLane({
               trackId={track.id}
               trackIndex={trackIndex}
               isAudible={isAudible}
+              isSelected={selectedTrackIdSet.has(track.id)}
+              isDragging={reorderPreview?.trackId === track.id}
               trackRowHeight={trackRowHeight}
               automationActive={automationActive}
               onRowPointerDown={(event) => handleRowPointerDown(event, trackIndex, track.id)}
@@ -248,7 +266,7 @@ export function ClipLane({
       />
       <ClipLaneContextMenu
         controller={laneMenuController}
-        tracks={project.tracks}
+        tracks={displayTracks}
         beatsPerBar={beatsPerBar}
         projectLengthBars={project.lengthBars}
         selectedBarRange={project.selection.barRange}

@@ -14,6 +14,8 @@ describe("ClipLaneTrackRow automation overlay", () => {
         trackId="trk-1"
         trackIndex={0}
         isAudible
+        isSelected={false}
+        isDragging={false}
         trackRowHeight={48}
         automationActive
         onRowPointerDown={onRowPointerDown}
@@ -36,6 +38,8 @@ describe("ClipLaneTrackRow automation overlay", () => {
         trackId="trk-1"
         trackIndex={0}
         isAudible
+        isSelected
+        isDragging={false}
         trackRowHeight={48}
         automationActive={false}
         onRowPointerDown={onRowPointerDown}
@@ -50,6 +54,7 @@ describe("ClipLaneTrackRow automation overlay", () => {
     expect(onRowPointerDown).toHaveBeenCalledTimes(1);
     expect(onRowContextMenuCapture).toHaveBeenCalledTimes(1);
     expect(row.className).not.toContain("has-automation-lane");
+    expect(row.className).toContain("is-selected");
     expect(row.getAttribute("tabindex")).toBe("0");
   });
 
@@ -61,6 +66,8 @@ describe("ClipLaneTrackRow automation overlay", () => {
         trackId="trk-1"
         trackIndex={0}
         isAudible
+        isSelected={false}
+        isDragging={false}
         trackRowHeight={48}
         automationActive={false}
         onRowContextMenuCapture={onRowContextMenuCapture}

@@ -102,15 +102,18 @@ describe("areTrackRowPropsEqual", () => {
   const onOpenTrack = () => {};
   const baseTrack = midiTrack("trk-a");
 
+  const onBeginTrackDrag = () => {};
   const props: TrackRowProps = {
     track: baseTrack,
     index: 0,
     isSelected: false,
+    isDragging: false,
     isAudible: true,
     trackRowHeight: 56,
     dispatch,
     onSelectTrack,
     onOpenTrack,
+    onBeginTrackDrag,
     automationUi: { visible: false },
     project: { lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } },
   };

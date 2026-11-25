@@ -2,6 +2,7 @@
 
 import type { ReactNode, MouseEvent, PointerEvent } from "react";
 import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
+import { cn } from "@/lib/utils";
 
 export function resolveClipLaneAutomationActive(
   automationUi: AutomationLaneUiSnapshot,
@@ -14,6 +15,8 @@ export type ClipLaneTrackRowProps = {
   trackId: string;
   trackIndex: number;
   isAudible: boolean;
+  isSelected: boolean;
+  isDragging: boolean;
   trackRowHeight: number;
   automationActive: boolean;
   onRowPointerDown?: (event: PointerEvent<HTMLDivElement>) => void;
@@ -26,6 +29,8 @@ export function ClipLaneTrackRow({
   trackId,
   trackIndex,
   isAudible,
+  isSelected,
+  isDragging,
   trackRowHeight,
   automationActive,
   onRowPointerDown,
@@ -35,10 +40,18 @@ export function ClipLaneTrackRow({
 }: ClipLaneTrackRowProps) {
   return (
     <div
-      className={`editor-clip-row${isAudible ? "" : " is-inaudible"}${automationActive ? " has-automation-lane" : ""}`}
+      className={cn(
+        "editor-clip-row",
+        !isAudible && "is-inaudible",
+        automationActive && "has-automation-lane",
+        isSelected && "is-selected",
+        isDragging && "is-dragging",
+      )}
       style={{ height: trackRowHeight }}
       data-audible={isAudible ? "true" : "false"}
       data-automation-active={automationActive ? "true" : "false"}
+      data-selected={isSelected ? "true" : "false"}
+      data-dragging={isDragging ? "true" : "false"}
       onPointerDown={automationActive ? undefined : onRowPointerDown}
       onContextMenuCapture={automationActive ? undefined : onRowContextMenuCapture}
       onContextMenu={automationActive ? undefined : onRowContextMenu}

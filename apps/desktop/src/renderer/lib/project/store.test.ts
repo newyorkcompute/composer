@@ -889,6 +889,29 @@ describe("projectReducer", () => {
     );
   });
 
+  it("reorders tracks with undo support and keeps clips on the moved track", () => {
+    let state = createInitialStore();
+    const pastLen = state.past.length;
+    const drumsClips = state.committed.tracks.find((track) => track.id === "trk-drums")?.clips;
+    state = projectReducer(state, {
+      type: "REORDER_TRACKS",
+      trackId: "trk-drums",
+      toIndex: 2,
+    });
+    expect(state.committed.tracks.map((track) => track.id)).toEqual([
+      DEMO_PROJECT.tracks[1]!.id,
+      DEMO_PROJECT.tracks[2]!.id,
+      "trk-drums",
+      ...DEMO_PROJECT.tracks.slice(3).map((track) => track.id),
+    ]);
+    expect(state.committed.tracks[2]?.clips).toEqual(drumsClips);
+    expect(state.past).toHaveLength(pastLen + 1);
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.tracks.map((track) => track.id)).toEqual(
+      DEMO_PROJECT.tracks.map((track) => track.id),
+    );
+  });
+
   it("renames and recolors sections without affecting ranges", () => {
     let state = createInitialStore();
     state = projectReducer(state, {

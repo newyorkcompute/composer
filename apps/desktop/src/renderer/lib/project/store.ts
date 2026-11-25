@@ -19,6 +19,10 @@ import {
   splitSectionAtBar,
   syncSelectionAfterSectionUpdate,
 } from "@/lib/editor/section-edit";
+import {
+  reorderProjectTracks,
+  trackIndexInOrder,
+} from "@/lib/editor/track-reorder";
 import { isInstrumentId } from "@/lib/audio/instruments";
 import { TRACK_VOLUME_MAX_LINEAR } from "@/lib/audio/track-volume";
 import { projectEndBeat } from "@/lib/editor/clip-edit";
@@ -269,6 +273,14 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         future: [],
         preview: null,
       };
+    }
+
+    case "REORDER_TRACKS": {
+      const fromIndex = trackIndexInOrder(state.committed.tracks, action.trackId);
+      if (fromIndex < 0) return state;
+      const next = reorderProjectTracks(state.committed, fromIndex, action.toIndex);
+      if (!next) return state;
+      return withCommitted(state, () => next);
     }
 
     case "ADD_SECTION": {

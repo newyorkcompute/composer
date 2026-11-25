@@ -1,15 +1,18 @@
 "use client";
 
-import { useCallback, useRef, useLayoutEffect } from "react";
+import { useCallback, useMemo, useRef, useLayoutEffect } from "react";
 import { useArrangementScrollViewport } from "@/hooks/useArrangementScrollViewport";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStoreWithSelection } from "@/hooks/useProjectStore";
+import { useTrackReorder } from "@/hooks/useTrackReorder";
+import { useTrackReorderPreview } from "@/hooks/useTrackReorderPreview";
 import { isTrackAudible } from "@/lib/audio/track-audible";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import {
   createOpenTrackSelection,
   createSelectTrackSelection,
 } from "@/lib/editor/track-list";
+import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
 import type { TrackId } from "@/lib/project";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
 import { resetAutomationLaneUiForProject } from "@/lib/editor/automation-lane-ui-store";
@@ -39,7 +42,23 @@ export function TrackList({
     );
   }, [project.id, project.tracks]);
   const selectedTrackIdSet = new Set(project.selection.trackIds);
-  const tracks = project.tracks;
+  const reorderPreview = useTrackReorderPreview();
+  const displayProject = useMemo(
+    () =>
+      projectWithTrackReorderPreview(
+        project,
+        reorderPreview?.trackId ?? null,
+        reorderPreview?.toIndex ?? null,
+      ),
+    [project, reorderPreview],
+  );
+  const tracks = displayProject.tracks;
+  const { beginTrackDrag } = useTrackReorder({
+    project,
+    dispatch,
+    trackRowHeight,
+    listRef,
+  });
   const onSelectTrack = useCallback(
     (trackId: TrackId) => {
       dispatch({
@@ -88,17 +107,20 @@ export function TrackList({
         .slice(viewport.trackIndexRange.startIndex, viewport.trackIndexRange.endIndex)
         .map((track, sliceIndex) => {
           const index = viewport.trackIndexRange.startIndex + sliceIndex;
+          const isDragging = reorderPreview?.trackId === track.id;
           return (
             <TrackRow
               key={track.id}
               track={track}
               index={index}
               isSelected={selectedTrackIdSet.has(track.id)}
+              isDragging={isDragging}
               isAudible={isTrackAudible(track, tracks)}
               trackRowHeight={trackRowHeight}
               dispatch={dispatch}
               onSelectTrack={onSelectTrack}
               onOpenTrack={handleOpenTrack}
+              onBeginTrackDrag={beginTrackDrag}
               automationUi={automationUi}
               project={project}
             />
