@@ -42,6 +42,10 @@ ln -sfn ../.agents/agents .cursor/agents
 
 When adding a new skill or subagent, put it under `.agents/skills/` or `.agents/agents/` only. Do not duplicate folders under `.cursor/`. Keep those symlinks committed; if either is missing or broken, recreate it with the commands above.
 
+# UI SDK
+
+Before using `ui-sdk`, follow the `ui-sdk` skill if it's installed, and read `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/react/docs/core.md` by heading, and read `rendering.md` next to it.
+
 
 <!-- nx configuration start-->
 <!-- Leave the start & end comments to automatically receive updates. -->
