@@ -123,6 +123,8 @@ export class ProjectService {
   private previewManifestSyncToken = 0;
   private previewClosePromptOpen = false;
   private pendingBootstrapSession: ProjectSessionResult | null = null;
+  /** Coalesces Strict Mode / duplicate IPC so the recovery dialog shows once. */
+  private recoveryOffer: Promise<OpenProjectResult | null> | null = null;
 
   constructor(private readonly userDataDirectory: string) {
     this.assetRoot = path.join(
@@ -412,6 +414,15 @@ export class ProjectService {
   }
 
   async loadRecovery(parent: BrowserWindow): Promise<OpenProjectResult | null> {
+    if (!this.recoveryOffer) {
+      this.recoveryOffer = this.offerRecoveryOnce(parent);
+    }
+    return this.recoveryOffer;
+  }
+
+  private async offerRecoveryOnce(
+    parent: BrowserWindow,
+  ): Promise<OpenProjectResult | null> {
     const recoveryFile = path.join(
       this.recoveryDirectory,
       PROJECT_FILENAME,

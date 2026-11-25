@@ -94,6 +94,9 @@ const SERVER_SELECTION_SNAPSHOT: ProjectSelectionSnapshot = {
   selection: EMPTY_PROJECT.selection,
 };
 
+/** Process-wide: Strict Mode remount must not apply bootstrap twice. */
+let startupBootstrapApplied = false;
+
 function stalePreviewNoticeMessage(removedCount?: number): string {
   if (removedCount != null && removedCount > 0) {
     return removedCount === 1
@@ -366,9 +369,11 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
+    // Shared module promise: Strict Mode remounts must not call recovery twice.
     void bootstrapProjectSession(window.composer.projects)
       .then((bootstrap) => {
-        if (cancelled) return;
+        if (cancelled || startupBootstrapApplied) return;
+        startupBootstrapApplied = true;
         if (bootstrap.kind === "recovered") {
           onRecoveryProject(
             bootstrap.opened.project,
@@ -389,6 +394,8 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
         setProjectSessionReady(true);
       })
       .catch((error) => {
+        if (cancelled || startupBootstrapApplied) return;
+        startupBootstrapApplied = true;
         console.error("Could not bootstrap Composer project session:", error);
         setProjectSessionReady(true);
       });

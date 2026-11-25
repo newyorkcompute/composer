@@ -1,8 +1,15 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OpenProjectResult } from "@composer/desktop/shared/ipc";
 
 import { DEMO_PROJECT } from "./demo";
-import { bootstrapProjectSession } from "./bootstrap-project-session";
+import {
+  bootstrapProjectSession,
+  resetBootstrapProjectSessionForTests,
+} from "./bootstrap-project-session";
+
+afterEach(() => {
+  resetBootstrapProjectSessionForTests();
+});
 
 describe("bootstrapProjectSession", () => {
   it("returns empty when recovery is skipped", async () => {
@@ -44,5 +51,31 @@ describe("bootstrapProjectSession", () => {
     expect(api.getGeneration.mock.invocationCallOrder[0]).toBeLessThan(
       api.loadRecovery.mock.invocationCallOrder[0]!,
     );
+  });
+
+  it("reuses one in-flight bootstrap for the same API (Strict Mode remount)", async () => {
+    let resolveRecovery: (value: OpenProjectResult | null) => void = () => {};
+    const recoveryGate = new Promise<OpenProjectResult | null>((resolve) => {
+      resolveRecovery = resolve;
+    });
+    const session = { projectGeneration: 4 };
+    const api = {
+      getGeneration: vi.fn().mockResolvedValue(session),
+      loadRecovery: vi.fn().mockReturnValue(recoveryGate),
+    };
+
+    const first = bootstrapProjectSession(api);
+    const second = bootstrapProjectSession(api);
+
+    await vi.waitFor(() => {
+      expect(api.loadRecovery).toHaveBeenCalledOnce();
+    });
+    expect(api.getGeneration).toHaveBeenCalledOnce();
+
+    resolveRecovery(null);
+    await expect(first).resolves.toEqual({ kind: "empty", session });
+    await expect(second).resolves.toEqual({ kind: "empty", session });
+    expect(api.getGeneration).toHaveBeenCalledOnce();
+    expect(api.loadRecovery).toHaveBeenCalledOnce();
   });
 });

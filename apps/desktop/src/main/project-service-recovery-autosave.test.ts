@@ -185,4 +185,38 @@ describe("ProjectService recovery autosave integration", () => {
       ),
     ).toEqual(wavBytes(48));
   });
+
+  it("shows the recovery dialog only once when loadRecovery is called concurrently", async () => {
+    const userData = await makeTempDir();
+    const service = new ProjectService(userData);
+    await service.initialize();
+    const imported = await service.importAudioFromBytes(
+      "take.wav",
+      wavBytes(48),
+      1,
+    );
+    const project = projectWithAudio(imported.assetPath);
+    await service.autosave(project);
+
+    let resolveDialog: (value: { response: number }) => void = () => {};
+    const dialogGate = new Promise<{ response: number }>((resolve) => {
+      resolveDialog = resolve;
+    });
+    showMessageBox.mockReturnValue(dialogGate);
+
+    const first = service.loadRecovery({} as never);
+    const second = service.loadRecovery({} as never);
+
+    await vi.waitFor(() => {
+      expect(showMessageBox).toHaveBeenCalledOnce();
+    });
+
+    resolveDialog({ response: 0 });
+    const [restoredFirst, restoredSecond] = await Promise.all([first, second]);
+
+    expect(showMessageBox).toHaveBeenCalledOnce();
+    expect(restoredFirst?.project.name).toBe(project.name);
+    expect(restoredSecond?.project.name).toBe(project.name);
+    expect(restoredSecond).toBe(restoredFirst);
+  });
 });
