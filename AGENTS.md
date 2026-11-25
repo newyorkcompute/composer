@@ -28,19 +28,21 @@ Delegate small, well-scoped implementation tasks to the `composer-2.5` model.
 
 Planning, tracking, coordination, architecture decisions, and final synthesis stay with the parent session's current default frontier model. Do not hardcode a frontier-model slug.
 
-# Agent skills
+# Agent skills and subagents
 
-Project skills live in `.agents/skills/<skill-name>/SKILL.md`. Cursor and Codex also read that path natively.
+Project skills live in `.agents/skills/<skill-name>/SKILL.md` (Cursor and Codex also read that path natively), and project custom subagents live in `.agents/agents/<agent-name>.md`.
 
-Claude Code reads `.claude/skills/` and Cursor also reads `.cursor/skills/`. Both are symlinks to `.agents/skills/`:
+Claude Code reads `.claude/skills/` and `.claude/agents/`, and Cursor reads `.cursor/skills/` and `.cursor/agents/`. Both are symlinks into `.agents/`:
 
 ```bash
 mkdir -p .claude .cursor
 ln -sfn ../.agents/skills .claude/skills
 ln -sfn ../.agents/skills .cursor/skills
+ln -sfn ../.agents/agents .claude/agents
+ln -sfn ../.agents/agents .cursor/agents
 ```
 
-When adding a new skill, put it under `.agents/skills/` only. Do not duplicate skill folders under `.claude/` or `.cursor/`. Keep those two symlinks committed; if either is missing or broken, recreate it with the commands above.
+When adding a new skill or subagent, put it under `.agents/skills/` or `.agents/agents/` only. Do not duplicate folders under `.claude/` or `.cursor/`. Keep those symlinks committed; if any are missing or broken, recreate them with the commands above.
 
 
 <!-- nx configuration start-->
