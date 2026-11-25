@@ -191,7 +191,7 @@
       "source": "elevenlabs/skills",
       "sourceType": "github",
       "skillPath": "music/SKILL.md",
-      "computedHash": ""
+      "computedHash": "c73dea8aebebd6e7765a3fcecc93d380aab18ac94e0777e0cc148856e1173707"
     },
     "no-comments": {
       "source": "cursor/plugins",
