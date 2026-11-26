@@ -55,18 +55,21 @@ function RecordToggleButton({
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          size="icon-sm"
-          className={isRecording ? "editor-transport-record-active" : undefined}
-          onClick={onToggleRecording}
-          aria-label={isRecording ? "Stop recording" : "Record"}
-          aria-pressed={isRecording}
-          disabled={!canRecord && !isRecording}
-        >
-          <Circle size={16} fill={isRecording ? "currentColor" : "none"} />
-        </Button>
+      <TooltipTrigger
+        render={
+          <Button
+            type="button"
+            size="icon-sm"
+            className={isRecording ? "editor-transport-record-active" : undefined}
+            onClick={onToggleRecording}
+            aria-label={isRecording ? "Stop recording" : "Record"}
+            aria-pressed={isRecording}
+            disabled={!canRecord && !isRecording}
+            focusableWhenDisabled
+          />
+        }
+      >
+        <Circle size={16} fill={isRecording ? "currentColor" : "none"} />
       </TooltipTrigger>
       <TooltipContent>{isRecording ? "Stop recording (R)" : "Record (R)"}</TooltipContent>
     </Tooltip>
@@ -84,20 +87,23 @@ function PlayStopButton({
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          size="icon-sm"
-          onClick={onTransportToggle}
-          aria-label={active ? "Stop" : "Play"}
-          disabled={disabled}
-        >
-          {active ? (
-            <Square size={16} fill="currentColor" />
-          ) : (
-            <Play size={16} fill="currentColor" />
-          )}
-        </Button>
+      <TooltipTrigger
+        render={
+          <Button
+            type="button"
+            size="icon-sm"
+            onClick={onTransportToggle}
+            aria-label={active ? "Stop" : "Play"}
+            disabled={disabled}
+            focusableWhenDisabled
+          />
+        }
+      >
+        {active ? (
+          <Square size={16} fill="currentColor" />
+        ) : (
+          <Play size={16} fill="currentColor" />
+        )}
       </TooltipTrigger>
       <TooltipContent>{active ? "Stop (Space)" : "Play (Space)"}</TooltipContent>
     </Tooltip>
@@ -115,18 +121,21 @@ function CycleToggleButton({
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type="button"
-          size="icon-sm"
-          variant={cycleEnabled ? "default" : "ghost"}
-          onClick={onClick}
-          aria-label={cycleEnabled ? "Disable cycle" : "Enable cycle"}
-          aria-pressed={cycleEnabled}
-          disabled={disabled}
-        >
-          <Repeat size={16} />
-        </Button>
+      <TooltipTrigger
+        render={
+          <Button
+            type="button"
+            size="icon-sm"
+            variant={cycleEnabled ? "default" : "ghost"}
+            onClick={onClick}
+            aria-label={cycleEnabled ? "Disable cycle" : "Enable cycle"}
+            aria-pressed={cycleEnabled}
+            disabled={disabled}
+            focusableWhenDisabled
+          />
+        }
+      >
+        <Repeat size={16} />
       </TooltipTrigger>
       <TooltipContent>
         {cycleEnabled ? "Disable cycle playback" : "Enable cycle playback"}
@@ -355,18 +364,20 @@ export function TransportEndControls({
         </MenuContent>
       </Menu>
       <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            className="shrink-0"
-            onClick={onComposerToggle}
-            aria-label={composerOpen ? "Hide Composer" : "Show Composer"}
-            aria-pressed={composerOpen}
-          >
-            {composerOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-          </Button>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              className="shrink-0"
+              onClick={onComposerToggle}
+              aria-label={composerOpen ? "Hide Composer" : "Show Composer"}
+              aria-pressed={composerOpen}
+            />
+          }
+        >
+          {composerOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
         </TooltipTrigger>
         <TooltipContent>{composerOpen ? "Hide Composer" : "Show Composer"}</TooltipContent>
       </Tooltip>

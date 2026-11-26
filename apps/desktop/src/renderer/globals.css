@@ -784,7 +784,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   background: color-mix(in oklab, var(--base-black) 52%, transparent);
 }
 
-.editor-zoom-slider [data-slot="slider-range"] {
+.editor-zoom-slider [data-slot="slider-indicator"] {
   background: color-mix(in oklab, var(--gray-300) 42%, transparent);
 }
 
@@ -2118,7 +2118,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   background: transparent;
 }
 
-.editor-track-volume-slider [data-slot="slider-range"] {
+.editor-track-volume-slider [data-slot="slider-indicator"] {
   background: transparent;
 }
 

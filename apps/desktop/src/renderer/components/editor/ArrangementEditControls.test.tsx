@@ -4,7 +4,6 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { ArrangementSessionProvider } from "@/hooks/useArrangementSession";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import { ArrangementEditControls } from "./ArrangementEditControls";
@@ -35,11 +34,9 @@ function createCommands(
 function renderControls(overrides: Partial<ArrangementClipCommands> = {}) {
   const commands = createCommands(overrides);
   const view = render(
-    <TooltipProvider>
-      <ArrangementSessionProvider>
-        <ArrangementEditControls commands={commands} />
-      </ArrangementSessionProvider>
-    </TooltipProvider>,
+    <ArrangementSessionProvider>
+      <ArrangementEditControls commands={commands} />
+    </ArrangementSessionProvider>,
   );
   return { commands, ...view };
 }
@@ -84,7 +81,10 @@ describe("ArrangementEditControls", () => {
 
     await user.click(screen.getByRole("button", { name: "Copy clips" }));
     expect(commands.copy).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("button", { name: "Paste clips" })).toBeDisabled();
+    const pasteButton = screen.getByRole("button", { name: "Paste clips" });
+    expect(pasteButton).toHaveAttribute("aria-disabled", "true");
+    await user.click(pasteButton);
+    expect(commands.paste).not.toHaveBeenCalled();
   });
 
   it("exposes the Snap grid menu to the UI SDK agent", async () => {

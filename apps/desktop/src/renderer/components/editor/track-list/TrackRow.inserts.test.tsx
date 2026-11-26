@@ -3,7 +3,6 @@ import "../../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { TrackRow } from "./TrackRow";
 import { createMidiTrackFixture } from "./track-insert-test-fixtures";
 
@@ -21,20 +20,18 @@ describe("TrackRow FX interactions", () => {
     const onOpenTrack = vi.fn();
 
     render(
-      <TooltipProvider>
-        <TrackRow
-          track={createMidiTrackFixture()}
-          index={0}
-          isSelected={false}
-          isAudible
-          trackRowHeight={48}
-          dispatch={vi.fn()}
-          onSelectTrack={onSelectTrack}
-          onOpenTrack={onOpenTrack}
-          automationUi={automationHidden}
-          project={projectFixture}
-        />
-      </TooltipProvider>,
+      <TrackRow
+        track={createMidiTrackFixture()}
+        index={0}
+        isSelected={false}
+        isAudible
+        trackRowHeight={48}
+        dispatch={vi.fn()}
+        onSelectTrack={onSelectTrack}
+        onOpenTrack={onOpenTrack}
+        automationUi={automationHidden}
+        project={projectFixture}
+      />,
     );
 
     await user.click(screen.getByRole("button", { name: "Lead effects (0 enabled)" }));
@@ -52,20 +49,18 @@ describe("TrackRow FX interactions", () => {
     const onOpenTrack = vi.fn();
 
     render(
-      <TooltipProvider>
-        <TrackRow
-          track={createMidiTrackFixture()}
-          index={0}
-          isSelected={false}
-          isAudible
-          trackRowHeight={48}
-          dispatch={dispatch}
-          onSelectTrack={onSelectTrack}
-          onOpenTrack={onOpenTrack}
-          automationUi={automationHidden}
-          project={projectFixture}
-        />
-      </TooltipProvider>,
+      <TrackRow
+        track={createMidiTrackFixture()}
+        index={0}
+        isSelected={false}
+        isAudible
+        trackRowHeight={48}
+        dispatch={dispatch}
+        onSelectTrack={onSelectTrack}
+        onOpenTrack={onOpenTrack}
+        automationUi={automationHidden}
+        project={projectFixture}
+      />,
     );
 
     const instrumentTrigger = screen.getByRole("combobox", {

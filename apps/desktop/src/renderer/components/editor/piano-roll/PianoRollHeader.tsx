@@ -94,18 +94,21 @@ function SelectedNoteControls({
         <span className="font-mono tabular-nums">{velocityReadout}</span>
       </label>
       <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-6 px-2 text-[0.6875rem] text-muted-foreground"
-            onClick={onQuantizeSelectedNotes}
-            disabled={!canQuantizeSelectedNotes}
-            aria-label={`Quantize ${noteLabel} to ${snapLabel}`}
-          >
-            Quantize
-          </Button>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-6 px-2 text-[0.6875rem] text-muted-foreground"
+              onClick={onQuantizeSelectedNotes}
+              disabled={!canQuantizeSelectedNotes}
+              focusableWhenDisabled
+              aria-label={`Quantize ${noteLabel} to ${snapLabel}`}
+            />
+          }
+        >
+          Quantize
         </TooltipTrigger>
         <TooltipContent side="bottom">
           {snapBeats === null
@@ -114,17 +117,19 @@ function SelectedNoteControls({
         </TooltipContent>
       </Tooltip>
       <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="h-6 w-6 text-muted-foreground hover:text-destructive"
-            onClick={onDeleteSelectedNotes}
-            aria-label={`Delete ${noteLabel}`}
-          >
-            <Trash2 size={12} />
-          </Button>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="h-6 w-6 text-muted-foreground hover:text-destructive"
+              onClick={onDeleteSelectedNotes}
+              aria-label={`Delete ${noteLabel}`}
+            />
+          }
+        >
+          <Trash2 size={12} />
         </TooltipTrigger>
         <TooltipContent side="bottom">Delete {noteLabel}</TooltipContent>
       </Tooltip>
@@ -162,19 +167,21 @@ export function PianoRollHeader({
     <div className="editor-piano-roll-header">
       <div className="flex min-w-0 items-center gap-2">
         <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="h-6 w-6 shrink-0"
-              onClick={() => onCollapsedChange(!collapsed)}
-              aria-label={collapseLabel}
-              aria-expanded={!collapsed}
-              aria-pressed={!collapsed}
-            >
-              {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            </Button>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="h-6 w-6 shrink-0"
+                onClick={() => onCollapsedChange(!collapsed)}
+                aria-label={collapseLabel}
+                aria-expanded={!collapsed}
+                aria-pressed={!collapsed}
+              />
+            }
+          >
+            {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </TooltipTrigger>
           <TooltipContent side="bottom">{collapseLabel}</TooltipContent>
         </Tooltip>

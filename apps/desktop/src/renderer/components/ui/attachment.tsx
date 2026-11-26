@@ -1,6 +1,6 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
-import { Slot } from "radix-ui"
+import { renderElement, type RenderProp } from "@ui-sdk/react/primitive"
 
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
@@ -160,21 +160,21 @@ function AttachmentAction({
 
 function AttachmentTrigger({
   className,
-  asChild = false,
+  render,
   type,
   ...props
 }: React.ComponentProps<"button"> & {
-  asChild?: boolean
+  render?: RenderProp
 }) {
-  const Comp = asChild ? Slot.Root : "button"
-
-  return (
-    <Comp
-      data-slot="attachment-trigger"
-      type={asChild ? undefined : (type ?? "button")}
-      className={cn("absolute inset-0 z-10 outline-none", className)}
-      {...props}
-    />
+  return renderElement(
+    "button",
+    {
+      "data-slot": "attachment-trigger",
+      type: render ? undefined : (type ?? "button"),
+      className: cn("absolute inset-0 z-10 outline-none", className),
+      ...props,
+    },
+    render,
   )
 }
 
