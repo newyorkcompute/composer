@@ -16,11 +16,27 @@ export type PianoRollKeyboardProps = {
   visiblePitches: readonly number[];
   projectKey: NoteName;
   scale: ScaleName;
+  auditionEnabled?: boolean;
+  pressedPitch?: number | null;
+  onKeyPointerDown?: (pitch: number, event: React.PointerEvent<HTMLDivElement>) => void;
+  onKeyPointerUp?: (pitch: number, event: React.PointerEvent<HTMLDivElement>) => void;
+  onKeyPointerCancel?: (pitch: number) => void;
 };
 
 export const PianoRollKeyboard = forwardRef<HTMLDivElement, PianoRollKeyboardProps>(
   function PianoRollKeyboard(
-    { rollHeight, rowHeight, visiblePitches, projectKey, scale },
+    {
+      rollHeight,
+      rowHeight,
+      visiblePitches,
+      projectKey,
+      scale,
+      auditionEnabled = false,
+      pressedPitch = null,
+      onKeyPointerDown,
+      onKeyPointerUp,
+      onKeyPointerCancel,
+    },
     ref,
   ) {
     return (
@@ -42,11 +58,26 @@ export const PianoRollKeyboard = forwardRef<HTMLDivElement, PianoRollKeyboardPro
                 className={cn(
                   "editor-piano-key",
                   pianoRollRowClassName(pitch, projectKey, scale),
+                  auditionEnabled && "can-audition",
+                  pressedPitch === pitch && "is-pressed",
                 )}
                 style={{
                   "--key-top": `${pitchToY(pitch, rowHeight)}px`,
                   "--key-height": `${rowHeight}px`,
                 }}
+                onPointerDown={
+                  auditionEnabled
+                    ? (event) => onKeyPointerDown?.(pitch, event)
+                    : undefined
+                }
+                onPointerUp={
+                  auditionEnabled
+                    ? (event) => onKeyPointerUp?.(pitch, event)
+                    : undefined
+                }
+                onPointerCancel={
+                  auditionEnabled ? () => onKeyPointerCancel?.(pitch) : undefined
+                }
               >
                 {label && <span className="editor-piano-key-label">{label}</span>}
               </div>

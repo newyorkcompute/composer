@@ -1147,6 +1147,65 @@ class PlaybackEngine {
     if (emit) this.emit();
   }
 
+  async auditionMidiNoteOn(
+    trackId: string,
+    pitch: number,
+    velocity = 100,
+  ): Promise<void> {
+    if (!this.project) return;
+    const track = this.project.tracks.find((candidate) => candidate.id === trackId);
+    if (!track || track.kind !== "midi") return;
+    if (!this.isAudible(track, this.project.tracks)) return;
+
+    await Tone.start();
+
+    const channel = this.getChannel(track);
+    const instrumentId = resolveTrackInstrumentId(track);
+    const instrument = getInstrument(instrumentId);
+    const vel = Math.min(1, Math.max(0, velocity / 127));
+    const time = Tone.now();
+
+    if (instrument.isDrumKit) {
+      if (HAT_PITCHES.has(pitch)) {
+        this.getHatSynth(track.id, channel.input).triggerAttack(time, vel);
+      } else {
+        this.getDrumSynth(track.id, channel.input).triggerAttack(
+          Tone.Frequency(pitch, "midi").toFrequency(),
+          time,
+          vel,
+        );
+      }
+      return;
+    }
+
+    const synth = this.getPolySynth(track.id, instrumentId, channel.input);
+    synth.triggerAttack(Tone.Frequency(pitch, "midi").toNote(), time, vel);
+  }
+
+  auditionMidiNoteOff(trackId: string, pitch: number): void {
+    if (!this.project) return;
+    const track = this.project.tracks.find((candidate) => candidate.id === trackId);
+    if (!track || track.kind !== "midi") return;
+    if (!this.isAudible(track, this.project.tracks)) return;
+
+    const channel = this.getChannel(track);
+    const instrumentId = resolveTrackInstrumentId(track);
+    const instrument = getInstrument(instrumentId);
+    const time = Tone.now();
+
+    if (instrument.isDrumKit) {
+      if (HAT_PITCHES.has(pitch)) {
+        this.getHatSynth(track.id, channel.input).triggerRelease(time);
+      } else {
+        this.getDrumSynth(track.id, channel.input).triggerRelease(time);
+      }
+      return;
+    }
+
+    const synth = this.getPolySynth(track.id, instrumentId, channel.input);
+    synth.triggerRelease(Tone.Frequency(pitch, "midi").toNote(), time);
+  }
+
   seek(beat: number): void {
     const maxBeat = this.endBeat > 0 ? this.endBeat : 0;
     const clampedBeat = clampBeat(beat, maxBeat);

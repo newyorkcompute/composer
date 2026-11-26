@@ -29,7 +29,7 @@ export type PianoRollNoteProps = {
     event: ReactPointerEvent<HTMLButtonElement>,
     noteId: string,
   ) => void;
-  onNoteClick?: () => void;
+  onNoteClick?: (note: MidiNote) => void;
 };
 
 function pianoRollNotePropsAreEqual(
@@ -125,7 +125,7 @@ export const PianoRollNote = memo(function PianoRollNote({
       }
       onClick={(event) => {
         event.stopPropagation();
-        onNoteClick?.();
+        onNoteClick?.(note);
       }}
       aria-pressed={isSelected}
       aria-label={`Note ${noteLabel}, beat ${relBeat.toFixed(2)}, duration ${note.durationBeats} beats`}

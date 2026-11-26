@@ -3268,6 +3268,19 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   border-bottom: 1px solid var(--border-subtle);
 }
 
+.editor-piano-key.can-audition {
+  cursor: pointer;
+  touch-action: none;
+}
+
+.editor-piano-key.is-pressed.is-white {
+  background: var(--gray-300);
+}
+
+.editor-piano-key.is-pressed.is-black {
+  background: var(--gray-500);
+}
+
 .editor-piano-key.is-white {
   background: var(--gray-200);
 }
