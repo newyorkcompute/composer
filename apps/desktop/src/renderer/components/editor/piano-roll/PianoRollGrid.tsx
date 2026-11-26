@@ -1,12 +1,12 @@
 "use client";
 
 import type { RefObject } from "react";
-import { isBlackKey, isCNote, pitchToY } from "@/lib/editor/piano-roll";
-import type { MidiClip, MidiNote } from "@/lib/project";
+import { pitchToY } from "@/lib/editor/piano-roll";
+import type { MidiClip, MidiNote, NoteName, ScaleName } from "@/lib/project";
 import { cn } from "@/lib/utils";
 import { PianoRollNote } from "./PianoRollNote";
 import { PianoRollPlayhead } from "./PianoRollPlayhead";
-import { PIANO_GESTURE_HELP } from "./piano-roll-ui";
+import { PIANO_GESTURE_HELP, pianoRollRowClassName } from "./piano-roll-ui";
 
 export type PianoRollGridProps = {
   gridScrollRef: RefObject<HTMLDivElement | null>;
@@ -20,6 +20,8 @@ export type PianoRollGridProps = {
   noteHeight: number;
   pixelsPerBeat: number;
   visiblePitches: readonly number[];
+  projectKey: NoteName;
+  scale: ScaleName;
   visibleNotes: readonly MidiNote[];
   beatGridStyle: { backgroundImage: string };
   marqueeRect: {
@@ -59,6 +61,8 @@ export function PianoRollGrid({
   noteHeight,
   pixelsPerBeat,
   visiblePitches,
+  projectKey,
+  scale,
   visibleNotes,
   beatGridStyle,
   marqueeRect,
@@ -106,8 +110,7 @@ export function PianoRollGrid({
             key={pitch}
             className={cn(
               "editor-piano-roll-lane",
-              isBlackKey(pitch) ? "is-black" : "is-white",
-              isCNote(pitch) && "is-c-note",
+              pianoRollRowClassName(pitch, projectKey, scale),
             )}
             style={{
               top: pitchToY(pitch, rowHeight),
