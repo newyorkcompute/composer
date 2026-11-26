@@ -22,6 +22,12 @@ When opening or merging a PR:
 - Triage every Bugbot finding before merge: fix valid issues on the branch; for invalid or unclear findings, say so briefly (PR comment or chat) rather than merging past them silently.
 - Do not treat a Bugbot `COMMENTED` / `NEUTRAL` check as approval. “CI green” means verify (and any other required checks) plus Bugbot triage complete—not verify alone.
 
+# Verification
+
+For a change the user can see (UI, playback, or other behavior), run it and attach screenshots or a short video in the PR. Use the `verify-this` and `control-ui` skills.
+
+A lockfile bump, workflow-only change, or other change with no visible behavior can rely on tests and CI.
+
 # Agent delegation
 
 Delegate small, well-scoped implementation tasks to the `composer-2.5` model.
