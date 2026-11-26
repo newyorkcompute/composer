@@ -45,10 +45,17 @@ jobs:
           cache: npm
       - uses: ./.github/actions/cache-electron
       - run: npm ci
-      - run: npx nx run-many -t lint,typecheck,test-coverage -p desktop --parallel=3 --outputStyle=static
+      # Pull requests run the same lint, typecheck, and tests without V8
+      # coverage. Coverage stays on push (main and tags) and workflow_dispatch.
+      - name: Lint, typecheck, and test
+        if: github.event_name == 'pull_request'
+        run: npx nx run-many -t lint,typecheck,test -p desktop --parallel=3 --outputStyle=static
+      - name: Lint, typecheck, and test with coverage
+        if: github.event_name != 'pull_request'
+        run: npx nx run-many -t lint,typecheck,test-coverage -p desktop --parallel=3 --outputStyle=static
       - run: npm run build
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && github.event_name != 'pull_request'
         continue-on-error: true
         with:
           name: desktop-coverage

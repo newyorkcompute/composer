@@ -11,6 +11,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.test.{ts,tsx}"],
+    // Verify runs on 4-vCPU GitHub runners; use every core.
+    maxWorkers: "100%",
     coverage: {
       provider: "v8",
       reportsDirectory: "./coverage",
