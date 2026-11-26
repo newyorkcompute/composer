@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   ChevronDown,
   Copy,
@@ -9,12 +8,14 @@ import {
   Trash2,
   Scissors,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  Menu,
+  MenuContent,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import {
   Tooltip,
   TooltipContent,
@@ -39,7 +40,6 @@ export function ArrangementEditControls({
   commands: ArrangementClipCommands;
 }) {
   const { snapMode, setSnapMode } = useArrangementSession();
-  const [snapMenuOpen, setSnapMenuOpen] = useState(false);
   const {
     copy,
     paste,
@@ -57,45 +57,39 @@ export function ArrangementEditControls({
 
   return (
     <>
-      <Popover open={snapMenuOpen} onOpenChange={setSnapMenuOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label={`Snap grid: ${activeSnap.label}`}
+      <Menu>
+        <MenuTrigger
+          className={buttonVariants({ variant: "ghost", size: "sm" })}
+          aria-label={`Snap grid: ${activeSnap.label}`}
+        >
+          Snap {activeSnap.label}
+          <ChevronDown size={14} className="opacity-60" aria-hidden />
+        </MenuTrigger>
+        <MenuContent align="end" className="w-44" aria-label="Snap grid">
+          <MenuRadioGroup
+            name="snap-grid"
+            value={snapMode}
+            onValueChange={(next) => setSnapMode(next as SnapMode)}
+            className="flex flex-col gap-0.5"
           >
-            Snap {activeSnap.label}
-            <ChevronDown size={14} className="opacity-60" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-44 p-1">
-          <div className="flex flex-col gap-0.5" role="menu" aria-label="Snap grid">
             {SNAP_OPTIONS.map((option) => (
-              <Button
+              <MenuRadioItem
                 key={option.mode}
-                type="button"
-                variant={snapMode === option.mode ? "secondary" : "ghost"}
-                size="sm"
-                className="h-auto justify-start py-2"
-                role="menuitemradio"
-                aria-checked={snapMode === option.mode}
-                onClick={() => {
-                  setSnapMenuOpen(false);
-                  setSnapMode(option.mode);
-                }}
+                value={option.mode}
+                label={option.label}
+                closeOnSelect
               >
                 <span className="flex flex-col items-start gap-0.5">
-                  <span>{option.label}</span>
+                  <span>{option.label}</span>{" "}
                   <span className="text-xs font-normal text-muted-foreground">
                     {option.description}
                   </span>
                 </span>
-              </Button>
+              </MenuRadioItem>
             ))}
-          </div>
-        </PopoverContent>
-      </Popover>
+          </MenuRadioGroup>
+        </MenuContent>
+      </Menu>
       <div className="flex items-center gap-0.5" role="group" aria-label="Clip editing">
         <Tooltip>
           <TooltipTrigger asChild>
