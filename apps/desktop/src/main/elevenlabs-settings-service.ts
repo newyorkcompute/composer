@@ -30,7 +30,7 @@ export class ElevenLabsSettingsService {
         configured: true,
         source: "stored",
         secureStorageAvailable:
-          this.credentialStore.isEncryptionAvailable(),
+          await this.credentialStore.isEncryptionAvailable(),
       };
     }
 
@@ -38,7 +38,8 @@ export class ElevenLabsSettingsService {
     return {
       configured: environmentKey !== null,
       source: environmentKey ? "environment" : "none",
-      secureStorageAvailable: this.credentialStore.isEncryptionAvailable(),
+      secureStorageAvailable:
+        await this.credentialStore.isEncryptionAvailable(),
     };
   }
 

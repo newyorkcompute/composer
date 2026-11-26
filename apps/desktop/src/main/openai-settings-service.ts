@@ -97,7 +97,8 @@ export class OpenAiSettingsService {
   ) {}
 
   async getStatus(): Promise<OpenAiSettingsStatus> {
-    const secureStorageAvailable = this.credentialStore.isEncryptionAvailable();
+    const secureStorageAvailable =
+      await this.credentialStore.isEncryptionAvailable();
     const hasStoredCredentialFile =
       await this.credentialStore.hasStoredCredentialFile();
 

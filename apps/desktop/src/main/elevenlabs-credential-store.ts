@@ -16,9 +16,12 @@ export const ELEVENLABS_CREDENTIALS_FILENAME = "elevenlabs-credentials.json";
 export const ELEVENLABS_CREDENTIALS_VERSION = 1;
 
 export type SafeStorageAdapter = {
-  isEncryptionAvailable(): boolean;
-  encryptString(plainText: string): Buffer;
-  decryptString(encrypted: Buffer): string;
+  isAsyncEncryptionAvailable(): Promise<boolean>;
+  encryptStringAsync(plainText: string): Promise<Buffer>;
+  decryptStringAsync(encrypted: Buffer): Promise<{
+    result: string;
+    shouldReEncrypt?: boolean;
+  }>;
 };
 
 export class ElevenLabsCredentialStoreError extends Error {
@@ -37,10 +40,10 @@ function credentialFilePath(userDataDirectory: string): string {
   return path.join(userDataDirectory, ELEVENLABS_CREDENTIALS_FILENAME);
 }
 
-function assertEncryptionAvailable(
+async function assertEncryptionAvailable(
   safeStorage: SafeStorageAdapter,
-): void {
-  if (!safeStorage.isEncryptionAvailable()) {
+): Promise<void> {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) {
     throw new ElevenLabsCredentialStoreError(
       "Secure encryption is not available.",
     );
@@ -100,8 +103,8 @@ export class ElevenLabsCredentialStore {
     this.credentialPath = credentialFilePath(userDataDirectory);
   }
 
-  isEncryptionAvailable(): boolean {
-    return this.safeStorage.isEncryptionAvailable();
+  isEncryptionAvailable(): Promise<boolean> {
+    return this.safeStorage.isAsyncEncryptionAvailable();
   }
 
   async get(): Promise<string | null> {
@@ -109,7 +112,7 @@ export class ElevenLabsCredentialStore {
       return null;
     }
 
-    assertEncryptionAvailable(this.safeStorage);
+    await assertEncryptionAvailable(this.safeStorage);
 
     const rawContents = await readFile(this.credentialPath, "utf8");
     const document = parseStoredCredentialsDocument(rawContents);
@@ -130,7 +133,9 @@ export class ElevenLabsCredentialStore {
     }
 
     try {
-      return this.safeStorage.decryptString(encryptedBuffer);
+      const { result } =
+        await this.safeStorage.decryptStringAsync(encryptedBuffer);
+      return result;
     } catch {
       throw new ElevenLabsCredentialStoreError(
         "Stored ElevenLabs credentials could not be decrypted.",
@@ -146,11 +151,11 @@ export class ElevenLabsCredentialStore {
       );
     }
 
-    assertEncryptionAvailable(this.safeStorage);
+    await assertEncryptionAvailable(this.safeStorage);
 
-    const encryptedPayload = this.safeStorage
-      .encryptString(trimmedApiKey)
-      .toString("base64");
+    const encryptedPayload = (
+      await this.safeStorage.encryptStringAsync(trimmedApiKey)
+    ).toString("base64");
     const document: StoredCredentialsDocument = {
       version: ELEVENLABS_CREDENTIALS_VERSION,
       encryptedPayload,

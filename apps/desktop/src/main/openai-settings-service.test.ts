@@ -34,9 +34,12 @@ async function createService(options?: {
   );
   tempDirectories.push(directory);
   const safeStorage: SafeStorageAdapter = {
-    isEncryptionAvailable: () => true,
-    encryptString: (value) => Buffer.from(`encrypted:${value}`),
-    decryptString: (value) => value.toString().replace(/^encrypted:/, ""),
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (value) => Buffer.from(`encrypted:${value}`),
+    decryptStringAsync: async (value) => ({
+      result: value.toString().replace(/^encrypted:/, ""),
+      shouldReEncrypt: false,
+    }),
   };
   const credentialStore = new OpenAiCredentialStore(directory, safeStorage);
   return {
@@ -314,9 +317,12 @@ describe("OpenAiSettingsService", () => {
     );
     tempDirectories.push(directory);
     const store = new OpenAiCredentialStore(directory, {
-      isEncryptionAvailable: () => true,
-      encryptString: (value) => Buffer.from(`encrypted:${value}`),
-      decryptString: (value) => value.toString().replace(/^encrypted:/, ""),
+      isAsyncEncryptionAvailable: async () => true,
+      encryptStringAsync: async (value) => Buffer.from(`encrypted:${value}`),
+      decryptStringAsync: async (value) => ({
+        result: value.toString().replace(/^encrypted:/, ""),
+        shouldReEncrypt: false,
+      }),
     });
     await writeFile(
       path.join(directory, "openai-credentials.json"),
@@ -375,9 +381,12 @@ describe("OpenAiSettingsService", () => {
     );
     tempDirectories.push(directory);
     const store = new OpenAiCredentialStore(directory, {
-      isEncryptionAvailable: () => true,
-      encryptString: (value) => Buffer.from(`encrypted:${value}`),
-      decryptString: (value) => value.toString().replace(/^encrypted:/, ""),
+      isAsyncEncryptionAvailable: async () => true,
+      encryptStringAsync: async (value) => Buffer.from(`encrypted:${value}`),
+      decryptStringAsync: async (value) => ({
+        result: value.toString().replace(/^encrypted:/, ""),
+        shouldReEncrypt: false,
+      }),
     });
     await writeFile(
       path.join(directory, "openai-credentials.json"),

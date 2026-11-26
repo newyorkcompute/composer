@@ -23,9 +23,12 @@ export const MAX_OPENAI_CREDENTIALS_DOCUMENT_BYTES = 16_384;
 export const MAX_OPENAI_ENCRYPTED_PAYLOAD_BYTES = 8_192;
 
 export type SafeStorageAdapter = {
-  isEncryptionAvailable(): boolean;
-  encryptString(plainText: string): Buffer;
-  decryptString(encrypted: Buffer): string;
+  isAsyncEncryptionAvailable(): Promise<boolean>;
+  encryptStringAsync(plainText: string): Promise<Buffer>;
+  decryptStringAsync(encrypted: Buffer): Promise<{
+    result: string;
+    shouldReEncrypt?: boolean;
+  }>;
 };
 
 export class OpenAiCredentialStoreError extends Error {
@@ -53,8 +56,10 @@ function isEnoent(error: unknown): boolean {
   );
 }
 
-function assertEncryptionAvailable(safeStorage: SafeStorageAdapter): void {
-  if (!safeStorage.isEncryptionAvailable()) {
+async function assertEncryptionAvailable(
+  safeStorage: SafeStorageAdapter,
+): Promise<void> {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) {
     throw new OpenAiCredentialStoreError(
       "Secure encryption is not available.",
     );
@@ -163,8 +168,8 @@ export class OpenAiCredentialStore {
     this.credentialPath = credentialFilePath(userDataDirectory);
   }
 
-  isEncryptionAvailable(): boolean {
-    return this.safeStorage.isEncryptionAvailable();
+  isEncryptionAvailable(): Promise<boolean> {
+    return this.safeStorage.isAsyncEncryptionAvailable();
   }
 
   async hasStoredCredentialFile(): Promise<boolean> {
@@ -194,7 +199,7 @@ export class OpenAiCredentialStore {
       return null;
     }
 
-    assertEncryptionAvailable(this.safeStorage);
+    await assertEncryptionAvailable(this.safeStorage);
 
     const document = parseStoredCredentialsDocument(rawContents);
 
@@ -218,7 +223,8 @@ export class OpenAiCredentialStore {
 
     let plainText: string;
     try {
-      plainText = this.safeStorage.decryptString(encryptedBuffer);
+      ({ result: plainText } =
+        await this.safeStorage.decryptStringAsync(encryptedBuffer));
     } catch {
       throw new OpenAiCredentialStoreError(
         "Stored OpenAI credentials could not be decrypted.",
@@ -230,11 +236,11 @@ export class OpenAiCredentialStore {
 
   async set(config: OpenAiStoredConfig): Promise<void> {
     const parsed = openAiStoredConfigSchema.parse(config);
-    assertEncryptionAvailable(this.safeStorage);
+    await assertEncryptionAvailable(this.safeStorage);
 
-    const encryptedPayload = this.safeStorage
-      .encryptString(JSON.stringify(parsed))
-      .toString("base64");
+    const encryptedPayload = (
+      await this.safeStorage.encryptStringAsync(JSON.stringify(parsed))
+    ).toString("base64");
     const document: StoredCredentialsDocument = {
       version: OPENAI_CREDENTIALS_VERSION,
       encryptedPayload,

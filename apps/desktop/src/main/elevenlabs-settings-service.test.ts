@@ -20,10 +20,12 @@ async function createService(
   );
   tempDirectories.push(directory);
   const safeStorage: SafeStorageAdapter = {
-    isEncryptionAvailable: () => true,
-    encryptString: (value) => Buffer.from(`encrypted:${value}`),
-    decryptString: (value) =>
-      value.toString().replace(/^encrypted:/, ""),
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (value) => Buffer.from(`encrypted:${value}`),
+    decryptStringAsync: async (value) => ({
+      result: value.toString().replace(/^encrypted:/, ""),
+      shouldReEncrypt: false,
+    }),
   };
   const credentialStore = new ElevenLabsCredentialStore(
     directory,

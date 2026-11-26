@@ -34,15 +34,15 @@ function createFakeSafeStorage(options?: {
 }): SafeStorageAdapter {
   const available = options?.available ?? true;
   return {
-    isEncryptionAvailable: () => available,
-    encryptString: (plainText: string) =>
+    isAsyncEncryptionAvailable: async () => available,
+    encryptStringAsync: async (plainText: string) =>
       Buffer.from(`enc:${plainText}`, "utf8"),
-    decryptString: (encrypted: Buffer) => {
+    decryptStringAsync: async (encrypted: Buffer) => {
       const text = encrypted.toString("utf8");
       if (!text.startsWith("enc:")) {
         throw new Error("invalid encrypted buffer");
       }
-      return text.slice(4);
+      return { result: text.slice(4), shouldReEncrypt: false };
     },
   };
 }
