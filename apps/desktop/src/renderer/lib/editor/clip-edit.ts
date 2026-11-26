@@ -131,6 +131,8 @@ export interface MidiSplitResult {
 export interface AudioSplitResult {
   left: AudioClip;
   right: AudioClip;
+  /** Continuation looped clip emitted when splitting a looped audio clip mid-cycle with further cycles remaining. */
+  trailing?: AudioClip;
 }
 
 const MIN_CLIP_DURATION_BEATS = 0.001;
@@ -791,39 +793,130 @@ export function splitAudioClipAtBeat(
   if (!envelope) return null;
 
   const loopLength =
-    clip.loopLengthBeats != null && clip.loopLengthBeats < clip.durationBeats - EPSILON
+    clip.loopLengthBeats != null &&
+    clip.loopLengthBeats < clip.durationBeats - MIN_CLIP_DURATION_BEATS
       ? clip.loopLengthBeats
       : undefined;
   const leftLoopLength =
     loopLength != null && leftDuration > loopLength + EPSILON ? loopLength : undefined;
-  const rightSourceOffset =
-    loopLength != null
-      ? clip.sourceOffsetBeats + (splitOffset % loopLength)
-      : clip.sourceOffsetBeats + splitOffset;
 
-  return {
-    left: clampAudioClipFades({
-      ...clip,
-      durationBeats: leftDuration,
-      loopLengthBeats: leftLoopLength,
-      fadeInBeats: envelope.left.fadeInBeats ?? 0,
-      fadeOutBeats: envelope.left.fadeOutBeats ?? 0,
-      fadeInOffsetBeats: envelope.left.fadeInOffsetBeats ?? 0,
-      fadeOutOffsetBeats: envelope.left.fadeOutOffsetBeats ?? 0,
-      fadeOutAnchorBeats: envelope.left.fadeOutAnchorBeats ?? 0,
-    }),
-    right: clampAudioClipFades({
-      ...clip,
-      id: createId(),
-      startBeat: splitBeat,
+  const left = clampAudioClipFades({
+    ...clip,
+    durationBeats: leftDuration,
+    loopLengthBeats: leftLoopLength,
+    fadeInBeats: envelope.left.fadeInBeats ?? 0,
+    fadeOutBeats: envelope.left.fadeOutBeats ?? 0,
+    fadeInOffsetBeats: envelope.left.fadeInOffsetBeats ?? 0,
+    fadeOutOffsetBeats: envelope.left.fadeOutOffsetBeats ?? 0,
+    fadeOutAnchorBeats: envelope.left.fadeOutAnchorBeats ?? 0,
+  });
+
+  if (loopLength == null) {
+    return {
+      left,
+      right: clampAudioClipFades({
+        ...clip,
+        id: createId(),
+        startBeat: splitBeat,
+        durationBeats: rightDuration,
+        loopLengthBeats: undefined,
+        sourceOffsetBeats: clip.sourceOffsetBeats + splitOffset,
+        fadeInBeats: envelope.right.fadeInBeats ?? 0,
+        fadeOutBeats: envelope.right.fadeOutBeats ?? 0,
+        fadeInOffsetBeats: envelope.right.fadeInOffsetBeats ?? 0,
+        fadeOutOffsetBeats: envelope.right.fadeOutOffsetBeats ?? 0,
+        fadeOutAnchorBeats: envelope.right.fadeOutAnchorBeats ?? 0,
+      }),
+    };
+  }
+
+  const splitPhase = splitOffset % loopLength;
+  const onLoopBoundary =
+    splitPhase < MIN_CLIP_DURATION_BEATS ||
+    loopLength - splitPhase < MIN_CLIP_DURATION_BEATS;
+
+  if (onLoopBoundary) {
+    return {
+      left,
+      right: clampAudioClipFades({
+        ...clip,
+        id: createId(),
+        startBeat: splitBeat,
+        durationBeats: rightDuration,
+        loopLengthBeats:
+          rightDuration > loopLength + EPSILON ? loopLength : undefined,
+        sourceOffsetBeats: clip.sourceOffsetBeats,
+        fadeInBeats: envelope.right.fadeInBeats ?? 0,
+        fadeOutBeats: envelope.right.fadeOutBeats ?? 0,
+        fadeInOffsetBeats: envelope.right.fadeInOffsetBeats ?? 0,
+        fadeOutOffsetBeats: envelope.right.fadeOutOffsetBeats ?? 0,
+        fadeOutAnchorBeats: envelope.right.fadeOutAnchorBeats ?? 0,
+      }),
+    };
+  }
+
+  const remainingInCycle = loopLength - splitPhase;
+  const trailingDuration = rightDuration - remainingInCycle;
+  if (trailingDuration < MIN_CLIP_DURATION_BEATS) {
+    return {
+      left,
+      right: clampAudioClipFades({
+        ...clip,
+        id: createId(),
+        startBeat: splitBeat,
+        durationBeats: rightDuration,
+        loopLengthBeats: undefined,
+        sourceOffsetBeats: clip.sourceOffsetBeats + splitPhase,
+        fadeInBeats: envelope.right.fadeInBeats ?? 0,
+        fadeOutBeats: envelope.right.fadeOutBeats ?? 0,
+        fadeInOffsetBeats: envelope.right.fadeInOffsetBeats ?? 0,
+        fadeOutOffsetBeats: envelope.right.fadeOutOffsetBeats ?? 0,
+        fadeOutAnchorBeats: envelope.right.fadeOutAnchorBeats ?? 0,
+      }),
+    };
+  }
+
+  const rightEnvelope = splitClipEnvelopeAtBeat(
+    {
       durationBeats: rightDuration,
-      loopLengthBeats: undefined,
-      sourceOffsetBeats: rightSourceOffset,
       fadeInBeats: envelope.right.fadeInBeats ?? 0,
       fadeOutBeats: envelope.right.fadeOutBeats ?? 0,
       fadeInOffsetBeats: envelope.right.fadeInOffsetBeats ?? 0,
       fadeOutOffsetBeats: envelope.right.fadeOutOffsetBeats ?? 0,
       fadeOutAnchorBeats: envelope.right.fadeOutAnchorBeats ?? 0,
+    },
+    remainingInCycle,
+  );
+  if (!rightEnvelope) return null;
+
+  return {
+    left,
+    right: clampAudioClipFades({
+      ...clip,
+      id: createId(),
+      startBeat: splitBeat,
+      durationBeats: remainingInCycle,
+      loopLengthBeats: undefined,
+      sourceOffsetBeats: clip.sourceOffsetBeats + splitPhase,
+      fadeInBeats: rightEnvelope.left.fadeInBeats ?? 0,
+      fadeOutBeats: rightEnvelope.left.fadeOutBeats ?? 0,
+      fadeInOffsetBeats: rightEnvelope.left.fadeInOffsetBeats ?? 0,
+      fadeOutOffsetBeats: rightEnvelope.left.fadeOutOffsetBeats ?? 0,
+      fadeOutAnchorBeats: rightEnvelope.left.fadeOutAnchorBeats ?? 0,
+    }),
+    trailing: clampAudioClipFades({
+      ...clip,
+      id: createId(),
+      startBeat: splitBeat + remainingInCycle,
+      durationBeats: trailingDuration,
+      loopLengthBeats:
+        trailingDuration > loopLength + EPSILON ? loopLength : undefined,
+      sourceOffsetBeats: clip.sourceOffsetBeats,
+      fadeInBeats: rightEnvelope.right.fadeInBeats ?? 0,
+      fadeOutBeats: rightEnvelope.right.fadeOutBeats ?? 0,
+      fadeInOffsetBeats: rightEnvelope.right.fadeInOffsetBeats ?? 0,
+      fadeOutOffsetBeats: rightEnvelope.right.fadeOutOffsetBeats ?? 0,
+      fadeOutAnchorBeats: rightEnvelope.right.fadeOutAnchorBeats ?? 0,
     }),
   };
 }
@@ -837,7 +930,7 @@ export function buildAudioSplitPatches(
   const result = splitAudioClipAtBeat(clip, splitBeat, createId);
   if (!result) return null;
 
-  return [
+  const patches: ProjectPatch[] = [
     {
       type: "replaceAudioClip",
       trackId,
@@ -850,6 +943,14 @@ export function buildAudioSplitPatches(
       clip: result.right,
     },
   ];
+  if (result.trailing) {
+    patches.push({
+      type: "addAudioClip",
+      trackId,
+      clip: result.trailing,
+    });
+  }
+  return patches;
 }
 
 export function resizeMidiClipLoop(

@@ -152,11 +152,10 @@ function buildSplitPatches(
     if (!splitPatches) continue;
 
     patches.push(...splitPatches);
-    const rightPatch = splitPatches[1];
-    if (rightPatch.type === "addMidiClip") {
-      newClipIds.push(rightPatch.clip.id);
-    } else if (rightPatch.type === "addAudioClip") {
-      newClipIds.push(rightPatch.clip.id);
+    for (const patch of splitPatches) {
+      if (patch.type === "addMidiClip" || patch.type === "addAudioClip") {
+        newClipIds.push(patch.clip.id);
+      }
     }
   }
 

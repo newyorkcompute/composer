@@ -750,6 +750,118 @@ describe("clip-edit", () => {
     });
   });
 
+  it("preserves looped audio playback when splitting on a loop boundary", () => {
+    const loopedAudio: AudioClip = {
+      ...audioClip,
+      startBeat: 0,
+      durationBeats: 12,
+      loopLengthBeats: 4,
+      sourceOffsetBeats: 1,
+    };
+
+    const patches = buildAudioSplitPatches("trk-audio", loopedAudio, 4, () => "clip-right");
+    expect(patches).toHaveLength(2);
+    expect(patches?.[0]).toMatchObject({
+      type: "replaceAudioClip",
+      clip: {
+        startBeat: 0,
+        durationBeats: 4,
+        loopLengthBeats: undefined,
+        sourceOffsetBeats: 1,
+      },
+    });
+    expect(patches?.[1]).toMatchObject({
+      type: "addAudioClip",
+      clip: {
+        id: "clip-right",
+        startBeat: 4,
+        durationBeats: 8,
+        loopLengthBeats: 4,
+        sourceOffsetBeats: 1,
+      },
+    });
+  });
+
+  it("emits a partial cycle plus looped trailing clip when splitting a looped audio clip mid-cycle", () => {
+    const loopedAudio: AudioClip = {
+      ...audioClip,
+      startBeat: 0,
+      durationBeats: 12,
+      loopLengthBeats: 4,
+      sourceOffsetBeats: 1,
+    };
+    let nextId = 0;
+    const patches = buildAudioSplitPatches(
+      "trk-audio",
+      loopedAudio,
+      2,
+      () => `clip-split-${++nextId}`,
+    );
+
+    expect(patches).toHaveLength(3);
+    expect(patches?.[0]).toMatchObject({
+      type: "replaceAudioClip",
+      clip: {
+        startBeat: 0,
+        durationBeats: 2,
+        loopLengthBeats: undefined,
+        sourceOffsetBeats: 1,
+      },
+    });
+    expect(patches?.[1]).toMatchObject({
+      type: "addAudioClip",
+      clip: {
+        id: "clip-split-1",
+        startBeat: 2,
+        durationBeats: 2,
+        loopLengthBeats: undefined,
+        sourceOffsetBeats: 3,
+      },
+    });
+    expect(patches?.[2]).toMatchObject({
+      type: "addAudioClip",
+      clip: {
+        id: "clip-split-2",
+        startBeat: 4,
+        durationBeats: 8,
+        loopLengthBeats: 4,
+        sourceOffsetBeats: 1,
+      },
+    });
+  });
+
+  it("splits inside the final cycle of a looped audio clip without adding an extra trailing clip", () => {
+    const loopedAudio: AudioClip = {
+      ...audioClip,
+      startBeat: 0,
+      durationBeats: 12,
+      loopLengthBeats: 4,
+      sourceOffsetBeats: 1,
+    };
+
+    const patches = buildAudioSplitPatches("trk-audio", loopedAudio, 10, () => "clip-right");
+    expect(patches).toHaveLength(2);
+    expect(patches?.[0]).toMatchObject({
+      type: "replaceAudioClip",
+      clip: {
+        startBeat: 0,
+        durationBeats: 10,
+        loopLengthBeats: 4,
+        sourceOffsetBeats: 1,
+      },
+    });
+    expect(patches?.[1]).toMatchObject({
+      type: "addAudioClip",
+      clip: {
+        id: "clip-right",
+        startBeat: 10,
+        durationBeats: 2,
+        loopLengthBeats: undefined,
+        sourceOffsetBeats: 3,
+      },
+    });
+  });
+
   it("builds delete patches and skips locked clips", () => {
     const lockedMidi = { ...midiClip, id: "clip-locked", locked: true };
     const result = buildClipDeletePatches([
