@@ -16,7 +16,7 @@ import { usePianoRollNoteCommands } from "@/hooks/usePianoRollNoteCommands";
 import { usePianoRollNoteDrag } from "@/hooks/usePianoRollNoteDrag";
 import { usePianoRollScrollZoom } from "@/hooks/usePianoRollScrollZoom";
 import { usePianoRollKeyboardAudition } from "@/hooks/usePianoRollKeyboardAudition";
-import { type MidiClip } from "@/lib/project";
+import { type MidiClip, type MidiNote } from "@/lib/project";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { cn } from "@/lib/utils";
 
@@ -162,6 +162,19 @@ export function PianoRoll({
     setVelocityDraft,
   });
 
+  const {
+    auditionEnabled,
+    pressedPitch,
+    handleKeyPointerDown,
+    handleKeyPointerUp,
+    handleKeyPointerCancel,
+    auditionNoteOn,
+    auditionNoteOff,
+  } = usePianoRollKeyboardAudition({
+    project,
+    selectedClipTrackId: trackId,
+  });
+
   const { handleNotePointerDown, bindNoteElement } = usePianoRollNoteDrag({
       noteDragRef,
       suppressGridClickRef,
@@ -178,6 +191,8 @@ export function PianoRoll({
       snapBeats,
       commitClipNotes,
       handleNoteSelection,
+      auditionNoteOn,
+      auditionNoteOff,
     });
 
   const { handleGridScroll, handleResetTimeZoom, handleZoomHorizontal } =
@@ -212,20 +227,9 @@ export function PianoRoll({
     [draggingNoteIds],
   );
   const getIsNoteDragActive = useCallback(() => noteDragRef.current !== null, []);
-  const handleNoteClick = useCallback(() => {
+  const handleNoteClick = useCallback((_note: MidiNote) => {
     suppressGridClickRef.current = false;
   }, []);
-
-  const {
-    auditionEnabled,
-    pressedPitch,
-    handleKeyPointerDown,
-    handleKeyPointerUp,
-    handleKeyPointerCancel,
-  } = usePianoRollKeyboardAudition({
-    project,
-    selectedClipTrackId: trackId,
-  });
 
   return (
     <div

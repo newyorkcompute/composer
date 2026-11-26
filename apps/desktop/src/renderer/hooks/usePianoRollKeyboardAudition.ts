@@ -68,6 +68,22 @@ export function usePianoRollKeyboardAudition({
     [releaseAudition],
   );
 
+  const auditionNoteOn = useCallback(
+    async (pitch: number, velocity = 100) => {
+      if (!auditionTrackId) return;
+      setPressedPitch(pitch);
+      await playbackEngine.auditionMidiNoteOn(auditionTrackId, pitch, velocity);
+    },
+    [auditionTrackId],
+  );
+
+  const auditionNoteOff = useCallback(
+    (pitch: number) => {
+      releaseAudition(pitch);
+    },
+    [releaseAudition],
+  );
+
   return {
     auditionTrackId,
     auditionEnabled: auditionTrackId !== null,
@@ -75,5 +91,7 @@ export function usePianoRollKeyboardAudition({
     handleKeyPointerDown,
     handleKeyPointerUp,
     handleKeyPointerCancel,
+    auditionNoteOn,
+    auditionNoteOff,
   };
 }

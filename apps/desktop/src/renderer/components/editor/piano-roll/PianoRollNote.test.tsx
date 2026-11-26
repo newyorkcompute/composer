@@ -64,6 +64,7 @@ describe("PianoRollNote", () => {
     );
 
     expect(onNoteClick).toHaveBeenCalledTimes(1);
+    expect(onNoteClick).toHaveBeenCalledWith(testNote);
   });
 
   it("calls onNotePointerDown when editable and not preview", () => {

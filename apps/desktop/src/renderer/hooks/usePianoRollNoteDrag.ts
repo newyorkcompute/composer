@@ -52,6 +52,8 @@ export type UsePianoRollNoteDragOptions = {
   snapBeats: number | null;
   commitClipNotes: (notes: readonly MidiNote[]) => void;
   handleNoteSelection: (noteId: string, additive: boolean) => void;
+  auditionNoteOn?: (pitch: number, velocity: number) => void;
+  auditionNoteOff?: (pitch: number) => void;
 };
 
 export function usePianoRollNoteDrag({
@@ -70,6 +72,8 @@ export function usePianoRollNoteDrag({
   snapBeats,
   commitClipNotes,
   handleNoteSelection,
+  auditionNoteOn,
+  auditionNoteOff,
 }: UsePianoRollNoteDragOptions) {
   const noteDragRefTyped = noteDragRef as RefObject<NoteDragState | null>;
   const noteElementsByIdRef = useRef(new Map<string, HTMLElement>());
@@ -108,6 +112,14 @@ export function usePianoRollNoteDrag({
   const setDraggingNoteIdsRef = useRef(setDraggingNoteIds);
   useLayoutEffect(() => {
     setDraggingNoteIdsRef.current = setDraggingNoteIds;
+  });
+  const auditionNoteOnRef = useRef(auditionNoteOn);
+  useLayoutEffect(() => {
+    auditionNoteOnRef.current = auditionNoteOn;
+  });
+  const auditionNoteOffRef = useRef(auditionNoteOff);
+  useLayoutEffect(() => {
+    auditionNoteOffRef.current = auditionNoteOff;
   });
 
   const bindNoteElement = useCallback((noteId: string) => {
@@ -236,6 +248,11 @@ export function usePianoRollNoteDrag({
         handleNoteSelection(drag.noteId, drag.additive);
       }
 
+      const auditioned = drag.startNotes.find((note) => note.id === drag.noteId);
+      if (auditioned) {
+        auditionNoteOffRef.current?.(auditioned.pitch);
+      }
+
       noteDragRefTyped.current = null;
       setDraggingNoteIds(null);
     },
@@ -287,7 +304,28 @@ export function usePianoRollNoteDrag({
 
       if (lockedClip) {
         handleNoteSelectionRef.current(noteId, event.metaKey || event.ctrlKey);
+        const lockedNote = clip.notes.find((note) => note.id === noteId);
+        if (lockedNote && auditionNoteOnRef.current) {
+          void auditionNoteOnRef.current(
+            lockedNote.pitch,
+            lockedNote.velocity,
+          );
+          const pointerId = event.pointerId;
+          const releaseOnPointerEnd = (pointerEvent: PointerEvent) => {
+            if (pointerEvent.pointerId !== pointerId) return;
+            auditionNoteOffRef.current?.(lockedNote.pitch);
+            window.removeEventListener("pointerup", releaseOnPointerEnd);
+            window.removeEventListener("pointercancel", releaseOnPointerEnd);
+          };
+          window.addEventListener("pointerup", releaseOnPointerEnd);
+          window.addEventListener("pointercancel", releaseOnPointerEnd);
+        }
         return;
+      }
+
+      const auditionNote = clip.notes.find((note) => note.id === noteId);
+      if (auditionNote && auditionNoteOnRef.current) {
+        void auditionNoteOnRef.current(auditionNote.pitch, auditionNote.velocity);
       }
 
       const isSelected = noteIds.includes(noteId);

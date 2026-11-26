@@ -46,7 +46,7 @@ export type PianoRollGridProps = {
     event: React.PointerEvent<HTMLButtonElement>,
     noteId: string,
   ) => void;
-  onNoteClick: () => void;
+  onNoteClick: (note: MidiNote) => void;
 };
 
 export function PianoRollGrid({
