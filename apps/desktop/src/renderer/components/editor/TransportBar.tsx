@@ -147,6 +147,9 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
     bounceProgressText,
     exportConfirmController,
   } = useProjectExport();
+  const [metronomeEnabled, setMetronomeEnabled] = useState(() =>
+    playbackEngine.isMetronomeEnabled(),
+  );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [draftMasterVolume, setDraftMasterVolume] = useState(project.masterVolume);
@@ -207,6 +210,11 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
           onToggleRecording={() => void toggleRecording()}
           onTransportToggle={handleTransportToggle}
           onToggleCycle={toggleCycle}
+          metronomeEnabled={metronomeEnabled}
+          onMetronomeEnabledChange={(enabled) => {
+            playbackEngine.setMetronomeEnabled(enabled);
+            setMetronomeEnabled(enabled);
+          }}
         />
         <div className="flex shrink-0 items-center gap-1">
           <Tooltip>

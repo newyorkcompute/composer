@@ -66,6 +66,12 @@ import {
   type AppliedAutomationEvent,
 } from "./track-automation-audio";
 import { startPlaybackSource } from "@composer/desktop/shared/audio-clip-playback-timing";
+import {
+  disposeMetronomeClickBus,
+  prepareMetronomeClickBus,
+  triggerMetronomeClick,
+} from "./metronome-click";
+import { metronomeClicksInWindow } from "./metronome-schedule";
 
 export type { TrackMeterDisplay } from "./meter-levels";
 export { isTrackAudible } from "./track-audible";
@@ -153,6 +159,8 @@ class PlaybackEngine {
   private polySynths = new Map<string, Tone.PolySynth>();
   private resources = new PlaybackResourceCache();
   private scheduledIds: number[] = [];
+  private metronomeClickIds: number[] = [];
+  private metronomeEnabled = false;
   private playRequests = new PlaybackRequestState();
   private segmentState = new SegmentGenerationState();
   private cycleEnabled = false;
@@ -168,6 +176,26 @@ class PlaybackEngine {
 
   isPlaying(): boolean {
     return this.state === "playing";
+  }
+
+  isMetronomeEnabled(): boolean {
+    return this.metronomeEnabled;
+  }
+
+  setMetronomeEnabled(enabled: boolean): void {
+    if (this.metronomeEnabled === enabled) return;
+    this.metronomeEnabled = enabled;
+    if (!enabled) {
+      this.clearMetronomeClicks();
+      return;
+    }
+    if (this.state === "playing" && this.project) {
+      this.scheduleMetronomeWindow(
+        this.project,
+        this.beatFromTransport(),
+        this.scheduledUntilBeat,
+      );
+    }
   }
 
   getCurrentBeat(): number {
@@ -578,6 +606,48 @@ class PlaybackEngine {
     const transport = Tone.getTransport();
     for (const id of this.scheduledIds) transport.clear(id);
     this.scheduledIds = [];
+    this.metronomeClickIds = [];
+  }
+
+  private clearMetronomeClicks(): void {
+    if (this.metronomeClickIds.length === 0) return;
+    const transport = Tone.getTransport();
+    const drop = new Set(this.metronomeClickIds);
+    for (const id of this.metronomeClickIds) transport.clear(id);
+    this.metronomeClickIds = [];
+    this.scheduledIds = this.scheduledIds.filter((id) => !drop.has(id));
+  }
+
+  private scheduleMetronomeWindow(
+    project: Project,
+    fromBeat: number,
+    untilBeat: number,
+  ): void {
+    if (!this.metronomeEnabled) return;
+    const secondsPerBeat = 60 / project.tempo;
+    const transport = Tone.getTransport();
+    const clicks = metronomeClicksInWindow({
+      transportOriginBeat: this.startBeat,
+      fromBeat,
+      untilBeat,
+      beatsPerBar: project.timeSignature.beatsPerBar,
+      secondsPerBeat,
+      minimumTransportTimeSeconds: transport.seconds - 1e-4,
+    });
+    if (clicks.length === 0) return;
+
+    prepareMetronomeClickBus();
+    const playGeneration = this.activePlayGeneration;
+    for (const click of clicks) {
+      const accent = click.accent;
+      const id = transport.schedule((time) => {
+        if (this.state !== "playing" || !this.metronomeEnabled) return;
+        if (this.activePlayGeneration !== playGeneration) return;
+        triggerMetronomeClick(time, accent);
+      }, click.transportTimeSeconds);
+      this.metronomeClickIds.push(id);
+      this.scheduledIds.push(id);
+    }
   }
 
   private isAudible(track: Track, tracks: readonly Track[]): boolean {
@@ -814,6 +884,7 @@ class PlaybackEngine {
     }
 
     this.scheduledUntilBeat = scheduleUntilBeat;
+    this.scheduleMetronomeWindow(project, scheduleFromBeat, scheduleUntilBeat);
 
     if (scheduleUntilBeat < contentHorizonBeat - SCHEDULE_BOUNDARY_EPSILON) {
       const nextFrom = scheduleUntilBeat;
@@ -1099,7 +1170,9 @@ class PlaybackEngine {
   }
 
   dispose(): void {
+    this.metronomeEnabled = false;
     this.stop();
+    disposeMetronomeClickBus();
     for (const trackId of [...this.trackChannels.keys()]) this.disposeTrackResources(trackId);
     this.resources.disposeAll();
     clearAllTrackInsertWarnings();
