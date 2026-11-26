@@ -12,12 +12,13 @@ import {
   Square,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
+} from "@/components/ui/menu";
 import { Slider } from "@/components/ui/slider";
 import {
   Tooltip,
@@ -287,56 +288,72 @@ export function TransportEndControls({
           aria-label="Master volume"
         />
       </div>
-      <Popover open={exportOpen} onOpenChange={onExportOpenChange}>
-        <PopoverTrigger asChild>
-          <Button type="button" variant="ghost" size="sm" className="shrink-0">
-            <Download size={14} />
-            Export
-            <ChevronDown size={14} className="opacity-60" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent align="end" className="w-60 p-1">
+      <Menu
+        open={exportOpen}
+        onOpenChange={onExportOpenChange}
+        onAction={(value) => {
+          switch (value) {
+            case "wav":
+              onExportWav();
+              break;
+            case "midi":
+              onExportMidi();
+              break;
+            case "stems":
+              onExportStems();
+              break;
+          }
+        }}
+      >
+        <MenuTrigger
+          className={buttonVariants({
+            variant: "ghost",
+            size: "sm",
+            className: "shrink-0",
+          })}
+        >
+          <Download size={14} aria-hidden />
+          Export
+          <ChevronDown size={14} className="opacity-60" aria-hidden />
+        </MenuTrigger>
+        <MenuContent align="end" className="w-60">
           <div className="flex flex-col gap-0.5">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-auto flex-col items-start gap-0.5 py-2"
-              onClick={onExportWav}
+            <MenuItem
+              value="wav"
+              label="Song as WAV"
+              className="flex-col items-start gap-0.5"
             >
-              <span>Song as WAV</span>
+              <span>Song as WAV</span>{" "}
               <span className="text-xs font-normal text-muted-foreground">
                 Full audible mix
               </span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-auto flex-col items-start gap-0.5 py-2"
+            </MenuItem>
+            <MenuItem
+              value="midi"
+              label="MIDI tracks"
               disabled={!canExportMidi}
-              onClick={onExportMidi}
+              className="flex-col items-start gap-0.5"
             >
-              <span>MIDI tracks</span>
+              <span>MIDI tracks</span>{" "}
               <span className="text-xs font-normal text-muted-foreground">
-                {canExportMidi ? "All MIDI clips in the song" : "No MIDI notes in this song"}
+                {canExportMidi
+                  ? "All MIDI clips in the song"
+                  : "No MIDI notes in this song"}
               </span>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-auto flex-col items-start gap-0.5 py-2"
-              onClick={onExportStems}
+            </MenuItem>
+            <MenuItem
+              value="stems"
+              label="Track stems as WAV"
+              className="flex-col items-start gap-0.5"
             >
-              <span>Track stems as WAV</span>
+              <span>Track stems as WAV</span>{" "}
               <span className="text-xs font-normal text-muted-foreground">
                 One pre-master file per track
               </span>
-            </Button>
+            </MenuItem>
           </div>
-        </PopoverContent>
-      </Popover>
+        </MenuContent>
+      </Menu>
       <Tooltip>
         <TooltipTrigger asChild>
           <Button

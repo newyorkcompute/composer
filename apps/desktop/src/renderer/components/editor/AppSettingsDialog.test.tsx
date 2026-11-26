@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { createAgent } from "@ui-sdk/react/agent";
+import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -9,6 +12,8 @@ import {
 } from "../../../shared/openai-settings";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
 import { AppSettingsDialog } from "./AppSettingsDialog";
+
+const agent = createAgent();
 
 vi.mock("./ElevenLabsSettingsSection", () => ({
   ElevenLabsSettingsSection: () => null,
@@ -142,5 +147,57 @@ describe("AppSettingsDialog OpenAI stability", () => {
       expect(window.composer.settings.getOpenAi).toHaveBeenCalledTimes(1);
     });
     expect(onOpenAiConfiguredChange).not.toHaveBeenCalled();
+  });
+
+  it("wires dialog title, description, close button, and Escape dismissal", async () => {
+    const user = userEvent.setup();
+    const onOpenChange = vi.fn();
+    render(<AppSettingsDialog open onOpenChange={onOpenChange} />);
+
+    await screen.findByText("Saved key");
+    const dialog = screen.getByRole("dialog", { name: "Settings" });
+    expect(dialog).toHaveAccessibleDescription(
+      "Configure providers used by Composer.",
+    );
+
+    await user.click(screen.getByRole("button", { name: "Close settings" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
+
+    await user.keyboard("{Escape}");
+    expect(onOpenChange).toHaveBeenCalledTimes(2);
+  });
+
+  it("exposes the Settings dialog to the UI SDK agent", async () => {
+    const onOpenChange = vi.fn();
+    function Harness() {
+      const [open, setOpen] = useState(true);
+      return (
+        <AppSettingsDialog
+          open={open}
+          onOpenChange={(next) => {
+            onOpenChange(next);
+            setOpen(next);
+          }}
+        />
+      );
+    }
+
+    render(<Harness />);
+
+    await screen.findByText("Saved key");
+    const components = agent
+      .snapshot()
+      .filter((entry) => !entry.offPage && entry.component !== "more");
+    for (const entry of components) {
+      expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    }
+    expect(components.map((entry) => entry.label)).toContain("Settings");
+
+    const result = await agent.act({
+      steps: [{ ref: "Settings", action: "setOpen", args: [false] }],
+    });
+    expect(result.ok, result.error?.message).toBe(true);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

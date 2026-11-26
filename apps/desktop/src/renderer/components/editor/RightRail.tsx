@@ -1,9 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { AudioLines, Sparkles, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Tabs,
+  TabsList,
+  TabsPanel,
+  TabsTab,
+  TabsTabIcon,
+} from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
@@ -71,8 +78,6 @@ export function RightRail({
   agentAvailabilityRefreshToken,
 }: RightRailProps) {
   const [isNarrowLayout, setIsNarrowLayout] = useState(false);
-  const composerTabRef = useRef<HTMLButtonElement>(null);
-  const loopsTabRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     const mediaQuery = window.matchMedia(`(max-width: ${layoutBreakpoint}px)`);
@@ -81,21 +86,6 @@ export function RightRail({
     mediaQuery.addEventListener("change", updateLayout);
     return () => mediaQuery.removeEventListener("change", updateLayout);
   }, [layoutBreakpoint]);
-
-  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    let nextTab: RightRailTab | null = null;
-    if (event.key === "ArrowLeft" || event.key === "Home") {
-      nextTab = "composer";
-    } else if (event.key === "ArrowRight" || event.key === "End") {
-      nextTab = "loops";
-    }
-    if (!nextTab) return;
-
-    event.preventDefault();
-    onTabChange(nextTab);
-    const nextRef = nextTab === "composer" ? composerTabRef : loopsTabRef;
-    requestAnimationFrame(() => nextRef.current?.focus());
-  };
 
   return (
     <aside
@@ -130,93 +120,77 @@ export function RightRail({
         hidden={!isNarrowLayout}
       />
 
-      <header className="editor-composer-header">
-        <div
-          className="editor-rail-tabs"
-          role="tablist"
-          aria-label="Side panel"
-        >
-          <button
-            ref={composerTabRef}
-            type="button"
-            role="tab"
-            id="right-rail-tab-composer"
-            aria-controls="right-rail-panel-composer"
-            aria-selected={tab === "composer"}
-            tabIndex={tab === "composer" ? 0 : -1}
-            className={cn(
-              "editor-rail-tab",
-              tab === "composer" && "is-selected",
-            )}
-            onClick={() => onTabChange("composer")}
-            onKeyDown={handleTabKeyDown}
-          >
-            <Sparkles size={14} aria-hidden />
-            Composer
-          </button>
-          <button
-            ref={loopsTabRef}
-            type="button"
-            role="tab"
-            id="right-rail-tab-loops"
-            aria-controls="right-rail-panel-loops"
-            aria-selected={tab === "loops"}
-            tabIndex={tab === "loops" ? 0 : -1}
-            className={cn("editor-rail-tab", tab === "loops" && "is-selected")}
-            onClick={() => onTabChange("loops")}
-            onKeyDown={handleTabKeyDown}
-          >
-            <AudioLines size={14} aria-hidden />
-            Loops
-          </button>
-        </div>
-        {onClose && (
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="ml-auto shrink-0"
-            onClick={onClose}
-            aria-label="Hide side panel"
-          >
-            <X size={14} />
-          </Button>
-        )}
-      </header>
-
-      <div
-        id="right-rail-panel-composer"
-        role="tabpanel"
-        aria-labelledby="right-rail-tab-composer"
-        hidden={tab !== "composer"}
-        className="editor-rail-panel"
+      <Tabs
+        value={tab}
+        onValueChange={(next) => {
+          if (next === "composer" || next === "loops") {
+            onTabChange(next);
+          }
+        }}
+        className="flex min-h-0 flex-1 flex-col"
       >
-        <ChatPanel
-          embedded
-          audioTarget={audioTarget}
-          audioInpaintTarget={audioInpaintTarget}
-          audioReferenceConditioningTarget={audioReferenceConditioningTarget}
-          audioStemSeparationTarget={audioStemSeparationTarget}
-          planOpenRequest={planOpenRequest}
-          onPlanOpenRequestHandled={onPlanOpenRequestHandled}
-          onAudioTargetClear={onAudioTargetClear}
-          onAudioInpaintTargetClear={onAudioInpaintTargetClear}
-          onAudioReferenceConditioningTargetClear={onAudioReferenceConditioningTargetClear}
-          onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
-          onOpenSettings={onOpenSettings}
-          agentAvailabilityRefreshToken={agentAvailabilityRefreshToken}
-        />
-      </div>
+        <header className="editor-composer-header">
+          <TabsList className="editor-rail-tabs" aria-label="Side panel">
+            <TabsTab
+              value="composer"
+              className={cn(
+                "editor-rail-tab",
+                tab === "composer" && "is-selected",
+              )}
+            >
+              <TabsTabIcon className="inline-flex shrink-0 items-center">
+                <Sparkles size={14} aria-hidden />
+              </TabsTabIcon>
+              Composer
+            </TabsTab>
+            <TabsTab
+              value="loops"
+              className={cn("editor-rail-tab", tab === "loops" && "is-selected")}
+            >
+              <TabsTabIcon className="inline-flex shrink-0 items-center">
+                <AudioLines size={14} aria-hidden />
+              </TabsTabIcon>
+              Loops
+            </TabsTab>
+          </TabsList>
+          {onClose && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="ml-auto shrink-0"
+              onClick={onClose}
+              aria-label="Hide side panel"
+            >
+              <X size={14} />
+            </Button>
+          )}
+        </header>
 
-      <div
-        id="right-rail-panel-loops"
-        role="tabpanel"
-        aria-labelledby="right-rail-tab-loops"
-        hidden={tab !== "loops"}
-        className="editor-rail-panel"
-      >
-        <LoopBrowserPanel active={open && tab === "loops"} />
-      </div>
+        <TabsPanel value="composer" keepMounted className="editor-rail-panel">
+          <ChatPanel
+            embedded
+            audioTarget={audioTarget}
+            audioInpaintTarget={audioInpaintTarget}
+            audioReferenceConditioningTarget={audioReferenceConditioningTarget}
+            audioStemSeparationTarget={audioStemSeparationTarget}
+            planOpenRequest={planOpenRequest}
+            onPlanOpenRequestHandled={onPlanOpenRequestHandled}
+            onAudioTargetClear={onAudioTargetClear}
+            onAudioInpaintTargetClear={onAudioInpaintTargetClear}
+            onAudioReferenceConditioningTargetClear={
+              onAudioReferenceConditioningTargetClear
+            }
+            onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
+            onOpenSettings={onOpenSettings}
+            agentAvailabilityRefreshToken={agentAvailabilityRefreshToken}
+          />
+        </TabsPanel>
+
+        <TabsPanel value="loops" keepMounted className="editor-rail-panel">
+          <LoopBrowserPanel active={open && tab === "loops"} />
+        </TabsPanel>
+      </Tabs>
     </aside>
   );
 }

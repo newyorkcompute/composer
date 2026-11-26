@@ -2,10 +2,13 @@
 import "../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createAgent } from "@ui-sdk/react/agent";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 
 import { RightRail, type RightRailProps, type RightRailTab } from "./RightRail";
+
+const agent = createAgent();
 
 vi.mock("./ChatPanel", () => ({
   ChatPanel: () => <div>Composer content</div>,
@@ -43,10 +46,6 @@ function Harness() {
 
 describe("RightRail tabs", () => {
   beforeEach(() => {
-    vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
-      callback(0);
-      return 1;
-    });
     vi.stubGlobal("matchMedia", () => ({
       matches: false,
       media: "",
@@ -63,7 +62,7 @@ describe("RightRail tabs", () => {
     vi.unstubAllGlobals();
   });
 
-  it("supports arrow-key navigation with roving tab focus", async () => {
+  it("supports arrow-key navigation with roving tab focus and keeps panels mounted", async () => {
     const user = userEvent.setup();
     render(<Harness />);
 
@@ -71,12 +70,46 @@ describe("RightRail tabs", () => {
     const loops = screen.getByRole("tab", { name: "Loops" });
     expect(composer).toHaveAttribute("tabindex", "0");
     expect(loops).toHaveAttribute("tabindex", "-1");
+    expect(screen.getByText("Composer content")).toBeVisible();
+    expect(screen.getByText("Loops content")).not.toBeVisible();
 
     await user.click(loops);
-    await user.keyboard("{ArrowLeft}");
+    expect(loops).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("Loops content")).toBeVisible();
+    expect(screen.getByText("Composer content")).not.toBeVisible();
 
+    await user.keyboard("{ArrowLeft}");
     expect(composer).toHaveAttribute("aria-selected", "true");
     expect(composer).toHaveFocus();
     expect(loops).toHaveAttribute("tabindex", "-1");
+
+    await user.keyboard("{End}");
+    expect(loops).toHaveAttribute("aria-selected", "true");
+    expect(loops).toHaveFocus();
+
+    await user.keyboard("{Home}");
+    expect(composer).toHaveAttribute("aria-selected", "true");
+    expect(composer).toHaveFocus();
+  });
+
+  it("exposes side panel tabs to the UI SDK agent", async () => {
+    render(<Harness />);
+
+    const components = agent
+      .snapshot()
+      .filter((entry) => !entry.offPage && entry.component !== "more");
+    for (const entry of components) {
+      expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
+    }
+    expect(components.map((entry) => entry.label)).toContain("Side panel");
+
+    const result = await agent.act({
+      steps: [{ ref: "Side panel", action: "setValue", args: ["Loops"] }],
+    });
+    expect(result.ok, result.error?.message).toBe(true);
+    expect(screen.getByRole("tab", { name: "Loops" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 });
