@@ -1,11 +1,11 @@
 import * as React from "react"
 import { cva, type VariantProps } from "class-variance-authority"
-import { Slot } from "radix-ui"
+import { renderElement, type RenderProp } from "@ui-sdk/react/primitive"
 
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap outline-none select-none transition-[transform,background-color,border-color,color,opacity] duration-150 ease-[var(--ease-out)] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 active:not-aria-[haspopup]:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-lg border border-transparent bg-clip-padding text-sm font-medium whitespace-nowrap outline-none select-none transition-[transform,background-color,border-color,color,opacity] duration-150 ease-[var(--ease-out)] focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 active:not-aria-[haspopup]:not-aria-[disabled=true]:scale-[0.96] disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-2 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
@@ -45,22 +45,42 @@ function Button({
   className,
   variant = "default",
   size = "default",
-  asChild = false,
+  disabled,
+  focusableWhenDisabled = false,
+  "aria-disabled": ariaDisabled,
+  onClick,
+  render,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
-    asChild?: boolean
+    focusableWhenDisabled?: boolean
+    render?: RenderProp
   }) {
-  const Comp = asChild ? Slot.Root : "button"
+  const isAriaDisabled = Boolean(disabled && focusableWhenDisabled)
+  const resolvedAriaDisabled = isAriaDisabled ? true : ariaDisabled
+  const isBlocked =
+    isAriaDisabled ||
+    resolvedAriaDisabled === true ||
+    resolvedAriaDisabled === "true"
 
-  return (
-    <Comp
-      data-slot="button"
-      data-variant={variant}
-      data-size={size}
-      className={cn(buttonVariants({ variant, size, className }))}
-      {...props}
-    />
+  return renderElement(
+    "button",
+    {
+      "data-slot": "button",
+      "data-variant": variant,
+      "data-size": size,
+      "data-disabled": disabled || isBlocked ? "" : undefined,
+      disabled: isAriaDisabled ? undefined : disabled,
+      "aria-disabled": resolvedAriaDisabled,
+      onClick: isBlocked
+        ? (event: React.MouseEvent<HTMLButtonElement>) => {
+            event.preventDefault()
+          }
+        : onClick,
+      className: cn(buttonVariants({ variant, size, className })),
+      ...props,
+    },
+    render,
   )
 }
 

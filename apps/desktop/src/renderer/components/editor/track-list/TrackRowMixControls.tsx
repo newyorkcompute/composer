@@ -141,49 +141,51 @@ export function TrackRowMixControls({ track, dispatch, automationUi }: TrackRowM
         />
       </div>
       <Tooltip open={isVolumeTooltipOpen}>
-        <TooltipTrigger asChild>
-          <div
-            className={cn(
-              "editor-track-volume-control",
-              isDraggingVolume && "is-dragging",
-            )}
-            onPointerEnter={() => setIsVolumeHovered(true)}
-            onPointerLeave={() => setIsVolumeHovered(false)}
-            onFocusCapture={() => setIsVolumeFocused(true)}
-            onBlurCapture={(event) => {
-              if (!event.currentTarget.contains(event.relatedTarget)) {
-                setIsVolumeFocused(false);
-              }
-            }}
-            onDoubleClick={stopRowOverlay}
-          >
-            <TrackLevelMeter trackId={track.id} trackName={track.name} />
-            <Slider
-              className="editor-track-volume-slider"
-              min={TRACK_VOLUME_MIN_DB}
-              max={TRACK_VOLUME_MAX_DB}
-              step={TRACK_VOLUME_DB_STEP}
-              value={[draftVolumeDb]}
-              onValueChange={([volumeDb]) => setDraftVolumeDb(volumeDb)}
-              onValueCommit={commitVolume}
-              onPointerDown={beginVolumeDrag}
-              onDoubleClick={stopRowOverlay}
-              onPointerUp={() => {
-                isDraggingVolumeRef.current = false;
-                setIsDraggingVolume(false);
-              }}
-              onKeyDown={(event) => {
-                event.stopPropagation();
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  cancelVolumeDrag();
+        <TooltipTrigger
+          render={
+            <div
+              className={cn(
+                "editor-track-volume-control",
+                isDraggingVolume && "is-dragging",
+              )}
+              onPointerEnter={() => setIsVolumeHovered(true)}
+              onPointerLeave={() => setIsVolumeHovered(false)}
+              onFocusCapture={() => setIsVolumeFocused(true)}
+              onBlurCapture={(event) => {
+                if (!event.currentTarget.contains(event.relatedTarget)) {
+                  setIsVolumeFocused(false);
                 }
               }}
-              onBlur={cancelVolumeDrag}
-              aria-label={`${track.name} volume`}
-              aria-valuetext={formatTrackVolumeDb(draftVolumeDb)}
+              onDoubleClick={stopRowOverlay}
             />
-          </div>
+          }
+        >
+          <TrackLevelMeter trackId={track.id} trackName={track.name} />
+          <Slider
+            className="editor-track-volume-slider"
+            min={TRACK_VOLUME_MIN_DB}
+            max={TRACK_VOLUME_MAX_DB}
+            step={TRACK_VOLUME_DB_STEP}
+            value={[draftVolumeDb]}
+            onValueChange={([volumeDb]) => setDraftVolumeDb(volumeDb)}
+            onValueCommit={commitVolume}
+            onPointerDown={beginVolumeDrag}
+            onDoubleClick={stopRowOverlay}
+            onPointerUp={() => {
+              isDraggingVolumeRef.current = false;
+              setIsDraggingVolume(false);
+            }}
+            onKeyDown={(event) => {
+              event.stopPropagation();
+              if (event.key === "Escape") {
+                event.preventDefault();
+                cancelVolumeDrag();
+              }
+            }}
+            onBlur={cancelVolumeDrag}
+            aria-label={`${track.name} volume`}
+            aria-valuetext={formatTrackVolumeDb(draftVolumeDb)}
+          />
         </TooltipTrigger>
         <TooltipContent side="top" sideOffset={5}>
           {baselineTooltip(track, "track.volume", automationUi) ?? formatTrackVolumeDb(draftVolumeDb)}

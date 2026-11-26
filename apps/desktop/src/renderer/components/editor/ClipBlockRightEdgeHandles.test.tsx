@@ -1,29 +1,15 @@
 // @vitest-environment jsdom
+import "../../../test/setup-react";
 import { render, cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@/components/ui/tooltip";
+import { describe, expect, it, vi } from "vitest";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import type { AudioClip, MidiClip } from "@/lib/project";
 import { ClipBlock } from "./ClipBlock";
 
-beforeAll(() => {
-  if (typeof globalThis.ResizeObserver === "undefined") {
-    globalThis.ResizeObserver = class ResizeObserver {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    };
-  }
-});
-
 vi.mock("./AudioClipWaveform", () => ({
   AudioClipWaveform: () => <div data-testid="mock-waveform" />,
 }));
-
-afterEach(() => {
-  cleanup();
-});
 
 const sampleMidiClip: MidiClip = {
   id: "clip-midi-1",
@@ -53,27 +39,25 @@ function renderClipBlock(
   overrides: { isSelected?: boolean; isLocked?: boolean; isPreview?: boolean } = {},
 ) {
   return render(
-    <TooltipProvider delayDuration={0}>
-      <ClipBlock
-        clip={clip}
-        trackId={clip.trackId}
-        trackKind={trackKind}
-        trackName={trackKind === "midi" ? "Synth" : "Vocals"}
-        isSelected={overrides.isSelected ?? false}
-        isDragging={false}
-        isPreview={overrides.isPreview ?? false}
-        isLocked={overrides.isLocked ?? false}
-        trackRowHeight={72}
-        pixelsPerBeat={24}
-        tempoBpm={120}
-        projectMaxBeat={64}
-        audioSnap={1}
-        audioSourceDurationBeats={16}
-        onClipPointerDown={vi.fn()}
-        onClipDoubleClick={vi.fn()}
-        onClipKeyDown={vi.fn()}
-      />
-    </TooltipProvider>,
+    <ClipBlock
+      clip={clip}
+      trackId={clip.trackId}
+      trackKind={trackKind}
+      trackName={trackKind === "midi" ? "Synth" : "Vocals"}
+      isSelected={overrides.isSelected ?? false}
+      isDragging={false}
+      isPreview={overrides.isPreview ?? false}
+      isLocked={overrides.isLocked ?? false}
+      trackRowHeight={72}
+      pixelsPerBeat={24}
+      tempoBpm={120}
+      projectMaxBeat={64}
+      audioSnap={1}
+      audioSourceDurationBeats={16}
+      onClipPointerDown={vi.fn()}
+      onClipDoubleClick={vi.fn()}
+      onClipKeyDown={vi.fn()}
+    />,
   );
 }
 

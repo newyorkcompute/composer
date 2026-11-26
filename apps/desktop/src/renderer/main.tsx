@@ -2,7 +2,6 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 
 import { EditorApp } from "@/components/editor/EditorApp";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { ProjectStoreProvider } from "@/hooks/useProjectStore";
 import "@fontsource-variable/geist/index.css";
 import "@fontsource-variable/geist-mono/index.css";
@@ -19,10 +18,8 @@ if (!root) {
 
 createRoot(root).render(
   <StrictMode>
-    <TooltipProvider delayDuration={300} skipDelayDuration={0}>
-      <ProjectStoreProvider>
-        <EditorApp />
-      </ProjectStoreProvider>
-    </TooltipProvider>
+    <ProjectStoreProvider>
+      <EditorApp />
+    </ProjectStoreProvider>
   </StrictMode>,
 );

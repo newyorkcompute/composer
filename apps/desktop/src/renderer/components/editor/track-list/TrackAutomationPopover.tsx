@@ -125,25 +125,27 @@ export function TrackAutomationPopover({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Tooltip>
-        <TooltipTrigger asChild>
-          <PopoverTrigger
-            className={cn(
-              "editor-track-automation-btn",
-              (isLaneVisible || activeCount > 0) && "is-active",
-            )}
-            aria-label={label}
-            aria-pressed={isLaneVisible}
-            onClick={stopRowOverlay}
-            onPointerDown={stopRowOverlay}
-            onDoubleClick={stopRowOverlay}
-          >
-            A
-            {activeCount > 0 ? (
-              <span className="editor-track-automation-count" aria-hidden>
-                {activeCount}
-              </span>
-            ) : null}
-          </PopoverTrigger>
+        <TooltipTrigger
+          render={
+            <PopoverTrigger
+              className={cn(
+                "editor-track-automation-btn",
+                (isLaneVisible || activeCount > 0) && "is-active",
+              )}
+              aria-label={label}
+              aria-pressed={isLaneVisible}
+              onClick={stopRowOverlay}
+              onPointerDown={stopRowOverlay}
+              onDoubleClick={stopRowOverlay}
+            />
+          }
+        >
+          A
+          {activeCount > 0 ? (
+            <span className="editor-track-automation-count" aria-hidden>
+              {activeCount}
+            </span>
+          ) : null}
         </TooltipTrigger>
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>

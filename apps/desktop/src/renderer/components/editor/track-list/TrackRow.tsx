@@ -164,40 +164,44 @@ export const TrackRow = memo(function TrackRow({
 
       <div className="editor-track-ms">
         <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              className="editor-track-ms-btn is-mute"
-              onClick={(event) => {
-                stopRowOverlay(event);
-                dispatch({ type: "SET_TRACK_MUTE", trackId: track.id, mute: !track.mute });
-              }}
-              onPointerDown={stopRowOverlay}
-              onDoubleClick={stopRowOverlay}
-              aria-label={track.mute ? "Unmute track" : "Mute track"}
-              aria-pressed={track.mute}
-            >
-              M
-            </button>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                className="editor-track-ms-btn is-mute"
+                onClick={(event) => {
+                  stopRowOverlay(event);
+                  dispatch({ type: "SET_TRACK_MUTE", trackId: track.id, mute: !track.mute });
+                }}
+                onPointerDown={stopRowOverlay}
+                onDoubleClick={stopRowOverlay}
+                aria-label={track.mute ? "Unmute track" : "Mute track"}
+                aria-pressed={track.mute}
+              />
+            }
+          >
+            M
           </TooltipTrigger>
           <TooltipContent>{track.mute ? "Unmute" : "Mute"}</TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger asChild>
-            <button
-              type="button"
-              className="editor-track-ms-btn is-solo"
-              onClick={(event) => {
-                stopRowOverlay(event);
-                dispatch({ type: "SET_TRACK_SOLO", trackId: track.id, solo: !track.solo });
-              }}
-              onPointerDown={stopRowOverlay}
-              onDoubleClick={stopRowOverlay}
-              aria-label={track.solo ? "Unsolo track" : "Solo track"}
-              aria-pressed={track.solo}
-            >
-              S
-            </button>
+          <TooltipTrigger
+            render={
+              <button
+                type="button"
+                className="editor-track-ms-btn is-solo"
+                onClick={(event) => {
+                  stopRowOverlay(event);
+                  dispatch({ type: "SET_TRACK_SOLO", trackId: track.id, solo: !track.solo });
+                }}
+                onPointerDown={stopRowOverlay}
+                onDoubleClick={stopRowOverlay}
+                aria-label={track.solo ? "Unsolo track" : "Solo track"}
+                aria-pressed={track.solo}
+              />
+            }
+          >
+            S
           </TooltipTrigger>
           <TooltipContent>{track.solo ? "Unsolo" : "Solo"}</TooltipContent>
         </Tooltip>

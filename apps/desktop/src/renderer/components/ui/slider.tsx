@@ -1,65 +1,77 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import { Slider as SliderPrimitive } from "radix-ui"
+import * as React from "react";
+import {
+  Slider as UiSlider,
+  SliderControl as UiSliderControl,
+  SliderIndicator as UiSliderIndicator,
+  SliderThumb as UiSliderThumb,
+  SliderTrack as UiSliderTrack,
+} from "@ui-sdk/react/slider";
 
-import { cn } from "@/lib/utils"
+import { mergePartClassName } from "@/components/ui/merge-part-class-name";
 
-function Slider({
+type SliderProps<Value extends number | number[] = number[]> =
+  React.ComponentProps<typeof UiSlider<Value>> & {
+    "aria-valuetext"?: string;
+  };
+
+function Slider<Value extends number | number[] = number[]>({
   className,
   defaultValue,
   value,
   min = 0,
   max = 100,
+  format,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledBy,
+  "aria-describedby": ariaDescribedBy,
   "aria-valuetext": ariaValueText,
   ...props
-}: React.ComponentProps<typeof SliderPrimitive.Root>) {
-  const _values = React.useMemo(
+}: SliderProps<Value>) {
+  const thumbCount = Array.isArray(value)
+    ? value.length
+    : Array.isArray(defaultValue)
+      ? defaultValue.length
+      : 1;
+
+  const resolvedFormat = React.useMemo(
     () =>
-      Array.isArray(value)
-        ? value
-        : Array.isArray(defaultValue)
-          ? defaultValue
-          : [min, max],
-    [value, defaultValue, min, max]
-  )
+      format ??
+      (ariaValueText !== undefined ? () => ariaValueText : undefined),
+    [format, ariaValueText],
+  );
 
   return (
-    <SliderPrimitive.Root
-      data-slot="slider"
+    <UiSlider<Value>
       defaultValue={defaultValue}
       value={value}
       min={min}
       max={max}
-      className={cn(
+      format={resolvedFormat}
+      className={mergePartClassName(
         "relative flex w-full touch-none items-center select-none data-disabled:opacity-50 data-vertical:h-full data-vertical:min-h-40 data-vertical:w-auto data-vertical:flex-col",
-        className
+        className,
       )}
       {...props}
     >
-      <SliderPrimitive.Track
-        data-slot="slider-track"
-        className="relative grow overflow-hidden rounded-full bg-muted data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1"
-      >
-        <SliderPrimitive.Range
-          data-slot="slider-range"
-          className="absolute bg-primary select-none data-horizontal:h-full data-vertical:w-full"
-        />
-      </SliderPrimitive.Track>
-      {Array.from({ length: _values.length }, (_, index) => (
-        <SliderPrimitive.Thumb
-          data-slot="slider-thumb"
-          key={index}
-          aria-label={ariaLabel}
-          aria-labelledby={ariaLabelledBy}
-          aria-valuetext={ariaValueText}
-          className="relative block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 focus-visible:ring-3 focus-visible:outline-hidden active:ring-3 disabled:pointer-events-none disabled:opacity-50"
-        />
-      ))}
-    </SliderPrimitive.Root>
-  )
+      <UiSliderControl className="relative flex w-full touch-none items-center data-horizontal:h-full data-horizontal:min-h-3 data-vertical:h-full data-vertical:w-full data-vertical:min-w-3 data-vertical:justify-center">
+        <UiSliderTrack className="relative grow rounded-full bg-muted data-horizontal:h-1 data-horizontal:w-full data-vertical:h-full data-vertical:w-1">
+          <UiSliderIndicator className="rounded-full bg-primary select-none data-horizontal:h-full data-vertical:w-full" />
+          {Array.from({ length: thumbCount }, (_, index) => (
+            <UiSliderThumb
+              key={index}
+              index={index}
+              aria-label={ariaLabel}
+              aria-labelledby={ariaLabelledBy}
+              aria-describedby={ariaDescribedBy}
+              className="block size-3 shrink-0 rounded-full border border-ring bg-white ring-ring/50 transition-[color,box-shadow] select-none after:absolute after:-inset-2 hover:ring-3 has-[:focus-visible]:ring-3 active:ring-3 data-dragging:ring-3 data-disabled:pointer-events-none data-disabled:opacity-50"
+            />
+          ))}
+        </UiSliderTrack>
+      </UiSliderControl>
+    </UiSlider>
+  );
 }
 
-export { Slider }
+export { Slider };

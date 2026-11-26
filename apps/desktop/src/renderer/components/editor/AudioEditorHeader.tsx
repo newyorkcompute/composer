@@ -34,19 +34,21 @@ export function AudioEditorHeader({
     <div className="editor-piano-roll-header">
       <div className="flex min-w-0 items-center gap-2">
         <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="h-6 w-6 shrink-0"
-              onClick={() => onCollapsedChange(!collapsed)}
-              aria-label={collapsed ? "Expand audio editor" : "Collapse audio editor"}
-              aria-expanded={!collapsed}
-              aria-pressed={!collapsed}
-            >
-              {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-            </Button>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="h-6 w-6 shrink-0"
+                onClick={() => onCollapsedChange(!collapsed)}
+                aria-label={collapsed ? "Expand audio editor" : "Collapse audio editor"}
+                aria-expanded={!collapsed}
+                aria-pressed={!collapsed}
+              />
+            }
+          >
+            {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </TooltipTrigger>
           <TooltipContent side="bottom">
             {collapsed ? "Expand audio editor" : "Collapse audio editor"}

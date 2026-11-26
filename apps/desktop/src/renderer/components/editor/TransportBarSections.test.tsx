@@ -5,7 +5,6 @@ import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { TransportEndControls } from "./TransportBarSections";
 
 const agent = createAgent();
@@ -24,32 +23,30 @@ function Harness({
   const [exportOpen, setExportOpen] = useState(false);
 
   return (
-    <TooltipProvider>
-      <TransportEndControls
-        draftMasterVolume={0.8}
-        onDraftMasterVolumeChange={vi.fn()}
-        onCommitMasterVolume={vi.fn()}
-        onBeginMasterDrag={vi.fn()}
-        onCancelMasterDrag={vi.fn()}
-        exportOpen={exportOpen}
-        onExportOpenChange={setExportOpen}
-        canExportMidi={canExportMidi}
-        onExportWav={() => {
-          setExportOpen(false);
-          onExportWav();
-        }}
-        onExportMidi={() => {
-          setExportOpen(false);
-          onExportMidi();
-        }}
-        onExportStems={() => {
-          setExportOpen(false);
-          onExportStems();
-        }}
-        composerOpen
-        onComposerToggle={vi.fn()}
-      />
-    </TooltipProvider>
+    <TransportEndControls
+      draftMasterVolume={0.8}
+      onDraftMasterVolumeChange={vi.fn()}
+      onCommitMasterVolume={vi.fn()}
+      onBeginMasterDrag={vi.fn()}
+      onCancelMasterDrag={vi.fn()}
+      exportOpen={exportOpen}
+      onExportOpenChange={setExportOpen}
+      canExportMidi={canExportMidi}
+      onExportWav={() => {
+        setExportOpen(false);
+        onExportWav();
+      }}
+      onExportMidi={() => {
+        setExportOpen(false);
+        onExportMidi();
+      }}
+      onExportStems={() => {
+        setExportOpen(false);
+        onExportStems();
+      }}
+      composerOpen
+      onComposerToggle={vi.fn()}
+    />
   );
 }
 

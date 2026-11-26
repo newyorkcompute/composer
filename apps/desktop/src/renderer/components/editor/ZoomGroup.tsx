@@ -36,45 +36,51 @@ export function ZoomGroup({
         {icon}
       </span>
       <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={onZoomOut}
-            aria-label={`Zoom out ${label.toLowerCase()}`}
-          >
-            <Minus size={12} />
-          </Button>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onZoomOut}
+              aria-label={`Zoom out ${label.toLowerCase()}`}
+            />
+          }
+        >
+          <Minus size={12} />
         </TooltipTrigger>
         <TooltipContent>{tooltip}</TooltipContent>
       </Tooltip>
       <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            className="h-7 min-w-10 px-1 font-mono text-[0.6875rem] text-muted-foreground tabular-nums"
-            onClick={onReset}
-            aria-label={`Reset ${label.toLowerCase()} zoom, currently ${percent} percent`}
-          >
-            <span aria-live="polite">{percent}%</span>
-          </Button>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              className="h-7 min-w-10 px-1 font-mono text-[0.6875rem] text-muted-foreground tabular-nums"
+              onClick={onReset}
+              aria-label={`Reset ${label.toLowerCase()} zoom, currently ${percent} percent`}
+            />
+          }
+        >
+          <span aria-live="polite">{percent}%</span>
         </TooltipTrigger>
         <TooltipContent>Reset {label.toLowerCase()} zoom to 100%</TooltipContent>
       </Tooltip>
       <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            onClick={onZoomIn}
-            aria-label={`Zoom in ${label.toLowerCase()}`}
-          >
-            <Plus size={12} />
-          </Button>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onZoomIn}
+              aria-label={`Zoom in ${label.toLowerCase()}`}
+            />
+          }
+        >
+          <Plus size={12} />
         </TooltipTrigger>
         <TooltipContent>{tooltip}</TooltipContent>
       </Tooltip>

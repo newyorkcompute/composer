@@ -3,7 +3,6 @@ import "../../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { TrackAutomationPopover } from "./TrackAutomationPopover";
 import { createMidiTrackFixture } from "./track-insert-test-fixtures";
 import { getAutomationLaneUiSnapshot, resetAutomationLaneUiStoreForTests } from "@/lib/editor/automation-lane-ui-store";
@@ -30,15 +29,13 @@ describe("TrackAutomationPopover", () => {
     const track = createMidiTrackFixture();
 
     render(
-      <TooltipProvider>
-        <TrackAutomationPopover
-          track={track}
-          project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
-          dispatch={dispatch}
-          activeTarget={null}
-          isLaneVisible={false}
-        />
-      </TooltipProvider>,
+      <TrackAutomationPopover
+        track={track}
+        project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
+        dispatch={dispatch}
+        activeTarget={null}
+        isLaneVisible={false}
+      />,
     );
 
     await user.click(screen.getByRole("button", { name: /automation/i }));
@@ -58,15 +55,13 @@ describe("TrackAutomationPopover", () => {
     const track = createMidiTrackFixture();
 
     render(
-      <TooltipProvider>
-        <TrackAutomationPopover
-          track={track}
-          project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
-          dispatch={dispatch}
-          activeTarget={null}
-          isLaneVisible={false}
-        />
-      </TooltipProvider>,
+      <TrackAutomationPopover
+        track={track}
+        project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
+        dispatch={dispatch}
+        activeTarget={null}
+        isLaneVisible={false}
+      />,
     );
 
     await user.click(screen.getByRole("button", { name: /automation/i }));
@@ -98,15 +93,13 @@ describe("TrackAutomationPopover", () => {
     track = { ...track, automation: upserted.automation };
 
     render(
-      <TooltipProvider>
-        <TrackAutomationPopover
-          track={track}
-          project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
-          dispatch={dispatch}
-          activeTarget={null}
-          isLaneVisible={false}
-        />
-      </TooltipProvider>,
+      <TrackAutomationPopover
+        track={track}
+        project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
+        dispatch={dispatch}
+        activeTarget={null}
+        isLaneVisible={false}
+      />,
     );
 
     await user.click(screen.getByRole("button", { name: /automation/i }));
@@ -129,15 +122,13 @@ describe("TrackAutomationPopover", () => {
     const track = createMidiTrackFixture({ locked: true });
 
     render(
-      <TooltipProvider>
-        <TrackAutomationPopover
-          track={track}
-          project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
-          dispatch={dispatch}
-          activeTarget={null}
-          isLaneVisible={false}
-        />
-      </TooltipProvider>,
+      <TrackAutomationPopover
+        track={track}
+        project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
+        dispatch={dispatch}
+        activeTarget={null}
+        isLaneVisible={false}
+      />,
     );
 
     await user.click(screen.getByRole("button", { name: /automation/i }));
@@ -156,15 +147,13 @@ describe("TrackAutomationPopover", () => {
     const track = createMidiTrackFixture({ locked: true });
 
     render(
-      <TooltipProvider>
-        <TrackAutomationPopover
-          track={track}
-          project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
-          dispatch={dispatch}
-          activeTarget={null}
-          isLaneVisible={false}
-        />
-      </TooltipProvider>,
+      <TrackAutomationPopover
+        track={track}
+        project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
+        dispatch={dispatch}
+        activeTarget={null}
+        isLaneVisible={false}
+      />,
     );
 
     await user.click(screen.getByRole("button", { name: /automation/i }));
@@ -178,15 +167,13 @@ describe("TrackAutomationPopover", () => {
     const track = createMidiTrackFixture();
 
     const { rerender } = render(
-      <TooltipProvider>
-        <TrackAutomationPopover
-          track={track}
-          project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
-          dispatch={vi.fn()}
-          activeTarget={null}
-          isLaneVisible={false}
-        />
-      </TooltipProvider>,
+      <TrackAutomationPopover
+        track={track}
+        project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
+        dispatch={vi.fn()}
+        activeTarget={null}
+        isLaneVisible={false}
+      />,
     );
 
     const trigger = screen.getByRole("button", { name: /automation/i });
@@ -199,15 +186,13 @@ describe("TrackAutomationPopover", () => {
     expect(trigger).toHaveFocus();
 
     rerender(
-      <TooltipProvider>
-        <TrackAutomationPopover
-          track={createMidiTrackFixture({ locked: true })}
-          project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
-          dispatch={vi.fn()}
-          activeTarget={null}
-          isLaneVisible={false}
-        />
-      </TooltipProvider>,
+      <TrackAutomationPopover
+        track={createMidiTrackFixture({ locked: true })}
+        project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
+        dispatch={vi.fn()}
+        activeTarget={null}
+        isLaneVisible={false}
+      />,
     );
 
     trigger.focus();

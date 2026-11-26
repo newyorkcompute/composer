@@ -3,7 +3,6 @@ import "../../../../test/setup-react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { publishTrackInsertWarning, resetTrackInsertWarningStoreForTests } from "@/lib/audio/track-insert-warning-store";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 import { TrackInsertsPopover } from "./TrackInsertsPopover";
@@ -12,7 +11,7 @@ import { createMidiTrackFixture } from "./track-insert-test-fixtures";
 function renderPopover(
   ui: React.ReactElement<typeof TrackInsertsPopover>,
 ) {
-  return render(<TooltipProvider>{ui}</TooltipProvider>);
+  return render(ui);
 }
 
 describe("TrackInsertsPopover", () => {

@@ -92,77 +92,92 @@ export function ArrangementEditControls({
       </Menu>
       <div className="flex items-center gap-0.5" role="group" aria-label="Clip editing">
         <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              disabled={!canCopy}
-              aria-label="Copy clips"
-              onClick={copy}
-            >
-              <Copy size={14} />
-            </Button>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={!canCopy}
+                focusableWhenDisabled
+                aria-label="Copy clips"
+                onClick={copy}
+              />
+            }
+          >
+            <Copy size={14} />
           </TooltipTrigger>
           <TooltipContent>Copy (Cmd/Ctrl+C)</TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              disabled={!canPaste}
-              aria-label="Paste clips"
-              onClick={paste}
-            >
-              <ClipboardPaste size={14} />
-            </Button>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={!canPaste}
+                focusableWhenDisabled
+                aria-label="Paste clips"
+                onClick={paste}
+              />
+            }
+          >
+            <ClipboardPaste size={14} />
           </TooltipTrigger>
           <TooltipContent>Paste at playhead (Cmd/Ctrl+V)</TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              disabled={!canDuplicate}
-              aria-label="Duplicate clips"
-              onClick={duplicate}
-            >
-              <CopyPlus size={14} />
-            </Button>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={!canDuplicate}
+                focusableWhenDisabled
+                aria-label="Duplicate clips"
+                onClick={duplicate}
+              />
+            }
+          >
+            <CopyPlus size={14} />
           </TooltipTrigger>
           <TooltipContent>Duplicate (Cmd/Ctrl+D)</TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              disabled={!canDelete}
-              aria-label="Delete clips"
-              onClick={deleteClips}
-            >
-              <Trash2 size={14} />
-            </Button>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={!canDelete}
+                focusableWhenDisabled
+                aria-label="Delete clips"
+                onClick={deleteClips}
+              />
+            }
+          >
+            <Trash2 size={14} />
           </TooltipTrigger>
           <TooltipContent>Delete (Delete/Backspace)</TooltipContent>
         </Tooltip>
         <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              disabled={!canSplit}
-              aria-label="Split clips at playhead"
-              onClick={split}
-            >
-              <Scissors size={14} />
-            </Button>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={!canSplit}
+                focusableWhenDisabled
+                aria-label="Split clips at playhead"
+                onClick={split}
+              />
+            }
+          >
+            <Scissors size={14} />
           </TooltipTrigger>
           <TooltipContent>Split at playhead (Cmd/Ctrl+E)</TooltipContent>
         </Tooltip>

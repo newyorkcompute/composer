@@ -65,24 +65,26 @@ export function TrackInsertsPopover({ track, dispatch }: TrackInsertsPopoverProp
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Tooltip>
-        <TooltipTrigger asChild>
-          <PopoverTrigger
-            className={cn(
-              "editor-track-fx-btn",
-              enabledCount > 0 && "is-active",
-            )}
-            aria-label={fxLabel}
-            onClick={stopRowOverlay}
-            onPointerDown={stopRowOverlay}
-            onDoubleClick={stopRowOverlay}
-          >
-            FX
-            {enabledCount > 0 ? (
-              <span className="editor-track-fx-count" aria-hidden>
-                {enabledCount}
-              </span>
-            ) : null}
-          </PopoverTrigger>
+        <TooltipTrigger
+          render={
+            <PopoverTrigger
+              className={cn(
+                "editor-track-fx-btn",
+                enabledCount > 0 && "is-active",
+              )}
+              aria-label={fxLabel}
+              onClick={stopRowOverlay}
+              onPointerDown={stopRowOverlay}
+              onDoubleClick={stopRowOverlay}
+            />
+          }
+        >
+          FX
+          {enabledCount > 0 ? (
+            <span className="editor-track-fx-count" aria-hidden>
+              {enabledCount}
+            </span>
+          ) : null}
         </TooltipTrigger>
         <TooltipContent>{fxLabel}</TooltipContent>
       </Tooltip>

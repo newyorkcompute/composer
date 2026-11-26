@@ -1,55 +1,56 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import { ScrollArea as ScrollAreaPrimitive } from "radix-ui"
+import * as React from "react";
+import {
+  ScrollArea as UiScrollArea,
+  ScrollAreaContent as UiScrollAreaContent,
+  ScrollAreaCorner as UiScrollAreaCorner,
+  ScrollAreaScrollbar as UiScrollAreaScrollbar,
+  ScrollAreaThumb as UiScrollAreaThumb,
+  ScrollAreaViewport as UiScrollAreaViewport,
+} from "@ui-sdk/react/scroll-area";
 
-import { cn } from "@/lib/utils"
+import { mergePartClassName } from "@/components/ui/merge-part-class-name";
 
-function ScrollArea({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<typeof ScrollAreaPrimitive.Root>) {
+type ScrollAreaProps = Omit<
+  React.ComponentProps<typeof UiScrollArea>,
+  "children"
+> & {
+  children?: React.ReactNode;
+};
+
+function ScrollArea({ className, children, ...props }: ScrollAreaProps) {
   return (
-    <ScrollAreaPrimitive.Root
-      data-slot="scroll-area"
-      className={cn("relative", className)}
+    <UiScrollArea
+      className={mergePartClassName("relative overflow-hidden", className)}
       {...props}
     >
-      <ScrollAreaPrimitive.Viewport
-        data-slot="scroll-area-viewport"
-        className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1"
-      >
-        {children}
-      </ScrollAreaPrimitive.Viewport>
+      <UiScrollAreaViewport className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1">
+        <UiScrollAreaContent>{children}</UiScrollAreaContent>
+      </UiScrollAreaViewport>
       <ScrollBar />
-      <ScrollAreaPrimitive.Corner />
-    </ScrollAreaPrimitive.Root>
-  )
+      <UiScrollAreaCorner />
+    </UiScrollArea>
+  );
 }
 
 function ScrollBar({
   className,
   orientation = "vertical",
   ...props
-}: React.ComponentProps<typeof ScrollAreaPrimitive.ScrollAreaScrollbar>) {
+}: React.ComponentProps<typeof UiScrollAreaScrollbar>) {
   return (
-    <ScrollAreaPrimitive.ScrollAreaScrollbar
-      data-slot="scroll-area-scrollbar"
-      data-orientation={orientation}
+    <UiScrollAreaScrollbar
       orientation={orientation}
-      className={cn(
-        "flex touch-none p-px transition-colors select-none data-horizontal:h-2.5 data-horizontal:flex-col data-horizontal:border-t data-horizontal:border-t-transparent data-vertical:h-full data-vertical:w-2.5 data-vertical:border-l data-vertical:border-l-transparent",
-        className
+      className={mergePartClassName(
+        "flex touch-none p-px opacity-0 transition-[color,background-color,opacity] select-none data-visible:opacity-100 data-horizontal:h-2.5 data-horizontal:flex-row data-horizontal:border-t data-horizontal:border-t-transparent data-vertical:w-2.5 data-vertical:flex-col data-vertical:border-l data-vertical:border-l-transparent",
+        className,
       )}
       {...props}
     >
-      <ScrollAreaPrimitive.ScrollAreaThumb
-        data-slot="scroll-area-thumb"
-        className="relative flex-1 rounded-full bg-border"
-      />
-    </ScrollAreaPrimitive.ScrollAreaScrollbar>
-  )
+      <UiScrollAreaThumb className="relative rounded-full bg-border data-dragging:bg-muted-foreground" />
+    </UiScrollAreaScrollbar>
+  );
 }
 
-export { ScrollArea, ScrollBar }
+export { ScrollArea, ScrollBar };

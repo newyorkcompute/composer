@@ -210,32 +210,38 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
         />
         <div className="flex shrink-0 items-center gap-1">
           <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                onClick={() => dispatch({ type: "UNDO" })}
-                disabled={!canUndo}
-                aria-label="Undo"
-              >
-                <Undo2 size={16} />
-              </Button>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  onClick={() => dispatch({ type: "UNDO" })}
+                  disabled={!canUndo}
+                  focusableWhenDisabled
+                  aria-label="Undo"
+                />
+              }
+            >
+              <Undo2 size={16} />
             </TooltipTrigger>
             <TooltipContent>Undo</TooltipContent>
           </Tooltip>
           <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon-sm"
-                onClick={() => dispatch({ type: "REDO" })}
-                disabled={!canRedo}
-                aria-label="Redo"
-              >
-                <Redo2 size={16} />
-              </Button>
+            <TooltipTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="icon-sm"
+                  onClick={() => dispatch({ type: "REDO" })}
+                  disabled={!canRedo}
+                  focusableWhenDisabled
+                  aria-label="Redo"
+                />
+              }
+            >
+              <Redo2 size={16} />
             </TooltipTrigger>
             <TooltipContent>Redo</TooltipContent>
           </Tooltip>

@@ -4,7 +4,6 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { describe, expect, it, vi } from "vitest";
-import { TooltipProvider } from "@/components/ui/tooltip";
 import { TrackRow } from "./TrackRow";
 import { createMidiTrackFixture } from "./track-insert-test-fixtures";
 
@@ -29,21 +28,19 @@ function renderTrackRow(
   const track = overrides.track ?? createMidiTrackFixture();
 
   const view = render(
-    <TooltipProvider>
-      <TrackRow
-        track={track}
-        index={0}
-        isSelected={false}
-        isAudible
-        trackRowHeight={48}
-        dispatch={dispatch}
-        onSelectTrack={onSelectTrack}
-        onOpenTrack={onOpenTrack}
-        automationUi={automationHidden}
-        project={projectFixture}
-        {...overrides}
-      />
-    </TooltipProvider>,
+    <TrackRow
+      track={track}
+      index={0}
+      isSelected={false}
+      isAudible
+      trackRowHeight={48}
+      dispatch={dispatch}
+      onSelectTrack={onSelectTrack}
+      onOpenTrack={onOpenTrack}
+      automationUi={automationHidden}
+      project={projectFixture}
+      {...overrides}
+    />,
   );
 
   return { dispatch, onSelectTrack, onOpenTrack, track, ...view };
