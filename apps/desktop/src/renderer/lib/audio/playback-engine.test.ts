@@ -166,6 +166,8 @@ vi.mock("tone", () => {
       dispose() {}
     },
     PolySynth: class MockPolySynth {
+      triggerAttack = vi.fn();
+      triggerRelease = vi.fn();
       constructor() {}
       connect(target: unknown) {
         polySynthConnectTargets.push(target);
@@ -176,22 +178,24 @@ vi.mock("tone", () => {
       dispose() {}
     },
     MembraneSynth: class MockMembraneSynth {
+      triggerAttack = vi.fn();
+      triggerRelease = vi.fn();
       constructor() {}
       connect(target: unknown) {
         membraneConnectTargets.push(target);
         return this;
       }
       triggerAttackRelease() {}
-      triggerRelease() {}
       dispose() {}
     },
     NoiseSynth: class MockNoiseSynth {
+      triggerAttack = vi.fn();
+      triggerRelease = vi.fn();
       constructor() {}
       connect() {
         return this;
       }
       triggerAttackRelease() {}
-      triggerRelease() {}
       dispose() {}
     },
     Analyser: class MockAnalyser {
@@ -250,6 +254,56 @@ describe("playbackEngine queries", () => {
     expect(playbackEngine.isTrackAudibleById("missing-track")).toBe(false);
   });
 });
+
+describe("playbackEngine piano-roll audition", () => {
+  beforeEach(() => {
+    playbackEngine.loadProject(cloneProject(DEMO_PROJECT));
+  });
+
+  afterEach(() => {
+    playbackEngine.stop();
+  });
+
+  it("triggers note on and off for an audible MIDI track", async () => {
+    const leadTrack = DEMO_PROJECT.tracks.find((track) => track.id === "trk-lead");
+    expect(leadTrack).toBeDefined();
+
+    await playbackEngine.auditionMidiNoteOn(leadTrack!.id, 60);
+    playbackEngine.auditionMidiNoteOff(leadTrack!.id, 60);
+
+    const synths = (playbackEngine as unknown as { polySynths: Map<string, MockPolySynthLike> })
+      .polySynths;
+    const leadSynth = synths.get("trk-lead-square-lead");
+    expect(leadSynth?.triggerAttack).toHaveBeenCalled();
+    expect(leadSynth?.triggerRelease).toHaveBeenCalled();
+  });
+
+  it("does not audition muted tracks", async () => {
+    const midiTrack = DEMO_PROJECT.tracks.find((track) => track.kind === "midi");
+    expect(midiTrack).toBeDefined();
+    const project = cloneProject(DEMO_PROJECT);
+    const mutedProject: typeof project = {
+      ...project,
+      tracks: project.tracks.map((track) =>
+        track.id === midiTrack!.id ? { ...track, mute: true } : track,
+      ),
+    };
+
+    playbackEngine.loadProject(mutedProject);
+    await playbackEngine.auditionMidiNoteOn(midiTrack!.id, 60);
+
+    const synths = (playbackEngine as unknown as { polySynths: Map<string, MockPolySynthLike> })
+      .polySynths;
+    expect([...synths.values()].every((synth) => synth.triggerAttack.mock.calls.length === 0)).toBe(
+      true,
+    );
+  });
+});
+
+type MockPolySynthLike = {
+  triggerAttack: ReturnType<typeof vi.fn>;
+  triggerRelease: ReturnType<typeof vi.fn>;
+};
 
 describe("PlaybackRequestState cancellation", () => {
   it("invalidates async play continuations after stop", () => {

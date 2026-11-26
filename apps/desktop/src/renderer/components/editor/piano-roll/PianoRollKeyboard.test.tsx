@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import "../../../../test/setup-react";
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { PianoRollKeyboard } from "./PianoRollKeyboard";
 
 describe("PianoRollKeyboard", () => {
@@ -55,6 +55,36 @@ describe("PianoRollKeyboard", () => {
     expect(document.querySelectorAll(".editor-piano-key.is-c-note")).toHaveLength(
       1,
     );
+  });
+
+  it("forwards pointer handlers when audition is enabled", () => {
+    const onKeyPointerDown = vi.fn();
+    const onKeyPointerUp = vi.fn();
+    const onKeyPointerCancel = vi.fn();
+
+    render(
+      <PianoRollKeyboard
+        rollHeight={39}
+        rowHeight={13}
+        visiblePitches={[60]}
+        projectKey="C"
+        scale="major"
+        auditionEnabled
+        onKeyPointerDown={onKeyPointerDown}
+        onKeyPointerUp={onKeyPointerUp}
+        onKeyPointerCancel={onKeyPointerCancel}
+      />,
+    );
+
+    const key = document.querySelector(".editor-piano-key")!;
+
+    fireEvent.pointerDown(key);
+    fireEvent.pointerUp(key);
+    fireEvent.pointerCancel(key);
+
+    expect(onKeyPointerDown).toHaveBeenCalledWith(60, expect.any(Object));
+    expect(onKeyPointerUp).toHaveBeenCalledWith(60, expect.any(Object));
+    expect(onKeyPointerCancel).toHaveBeenCalledWith(60);
   });
 
   it("marks in-scale pitches and leaves chromatic pitches unmarked", () => {

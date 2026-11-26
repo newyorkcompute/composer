@@ -15,6 +15,7 @@ import { usePianoRollMarquee } from "@/hooks/usePianoRollMarquee";
 import { usePianoRollNoteCommands } from "@/hooks/usePianoRollNoteCommands";
 import { usePianoRollNoteDrag } from "@/hooks/usePianoRollNoteDrag";
 import { usePianoRollScrollZoom } from "@/hooks/usePianoRollScrollZoom";
+import { usePianoRollKeyboardAudition } from "@/hooks/usePianoRollKeyboardAudition";
 import { type MidiClip } from "@/lib/project";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { cn } from "@/lib/utils";
@@ -215,6 +216,17 @@ export function PianoRoll({
     suppressGridClickRef.current = false;
   }, []);
 
+  const {
+    auditionEnabled,
+    pressedPitch,
+    handleKeyPointerDown,
+    handleKeyPointerUp,
+    handleKeyPointerCancel,
+  } = usePianoRollKeyboardAudition({
+    project,
+    selectedClipTrackId: trackId,
+  });
+
   return (
     <div
       className={cn(
@@ -299,6 +311,11 @@ export function PianoRoll({
           visiblePitches={visiblePitches}
           projectKey={project.key}
           scale={project.scale}
+          auditionEnabled={auditionEnabled}
+          pressedPitch={pressedPitch}
+          onKeyPointerDown={handleKeyPointerDown}
+          onKeyPointerUp={handleKeyPointerUp}
+          onKeyPointerCancel={handleKeyPointerCancel}
         />
 
         <PianoRollGrid
