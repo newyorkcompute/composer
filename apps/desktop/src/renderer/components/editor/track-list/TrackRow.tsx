@@ -1,7 +1,12 @@
 "use client";
 
-import { memo, useEffect, useRef, useState } from "react";
+import { memo, useRef, useState, type KeyboardEvent } from "react";
 import { AudioWaveform, Music2 } from "lucide-react";
+import {
+  createMenuController,
+  Menu,
+  MenuContextTrigger,
+} from "@/components/ui/menu";
 import {
   Tooltip,
   TooltipContent,
@@ -37,22 +42,13 @@ export const TrackRow = memo(function TrackRow({
   project,
 }: TrackRowProps) {
   const rowDensity = getTrackRowDensity(trackRowHeight);
+  const [menuController] = useState(() => createMenuController());
   const [isRenaming, setIsRenaming] = useState(false);
   const [draftName, setDraftName] = useState(track.name);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
   const skipBlurCommitRef = useRef(false);
+  const skipFinalFocusRef = useRef(false);
   const trackColor = `var(--track-${index % 6})`;
-
-  useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(null);
-    window.addEventListener("pointerdown", close);
-    window.addEventListener("keydown", close);
-    return () => {
-      window.removeEventListener("pointerdown", close);
-      window.removeEventListener("keydown", close);
-    };
-  }, [menu]);
 
   const selectTrack = () => {
     onSelectTrack(track.id);
@@ -65,7 +61,7 @@ export const TrackRow = memo(function TrackRow({
 
   const startRename = (event?: { stopPropagation: () => void }) => {
     event?.stopPropagation();
-    setMenu(null);
+    skipFinalFocusRef.current = true;
     skipBlurCommitRef.current = false;
     setDraftName(track.name);
     setIsRenaming(true);
@@ -88,31 +84,46 @@ export const TrackRow = memo(function TrackRow({
     setIsRenaming(false);
   };
 
+  const handleRowKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (isRenaming) return;
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      event.preventDefault();
+      menuController.open({ anchor: event.currentTarget, focus: "first" });
+    }
+  };
+
   return (
-    <div
-      className={cn(
-        "editor-track-header",
-        isSelected && "is-selected",
-        !isAudible && "is-inaudible",
-        rowDensity === "compact" && "is-row-compact",
-        rowDensity === "spacious" && "is-row-spacious",
-      )}
-      style={{ height: trackRowHeight }}
-      role="row"
-      tabIndex={0}
-      data-track-id={track.id}
-      data-track-kind={track.kind}
-      data-audible={isAudible ? "true" : "false"}
-      onPointerDownCapture={() => setActiveEditingSurface("arrangement")}
-      onDoubleClick={openTrack}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        setActiveEditingSurface("arrangement");
-        selectTrack();
-        setMenu({ x: event.clientX, y: event.clientY });
+    <Menu
+      controller={menuController}
+      onOpenChange={(open) => {
+        if (open) {
+          skipFinalFocusRef.current = false;
+          setActiveEditingSurface("arrangement");
+          selectTrack();
+        }
       }}
     >
+      <MenuContextTrigger
+        ref={rowRef}
+        disabled={isRenaming}
+        className={cn(
+          "editor-track-header",
+          isSelected && "is-selected",
+          !isAudible && "is-inaudible",
+          rowDensity === "compact" && "is-row-compact",
+          rowDensity === "spacious" && "is-row-spacious",
+        )}
+        style={{ height: trackRowHeight }}
+        role="row"
+        tabIndex={0}
+        aria-label={`${track.name} track`}
+        data-track-id={track.id}
+        data-track-kind={track.kind}
+        data-audible={isAudible ? "true" : "false"}
+        onPointerDownCapture={() => setActiveEditingSurface("arrangement")}
+        onDoubleClick={openTrack}
+        onKeyDown={handleRowKeyDown}
+      >
       <div
         className="editor-track-type-tile"
         style={{ backgroundColor: trackColor }}
@@ -204,15 +215,17 @@ export const TrackRow = memo(function TrackRow({
         onClick={selectTrack}
         aria-label={`Select ${track.name}`}
       />
-      {menu ? (
-        <TrackRowContextMenu
-          track={track}
-          menu={menu}
-          dispatch={dispatch}
-          onRename={startRename}
-          onClose={() => setMenu(null)}
-        />
-      ) : null}
-    </div>
+      </MenuContextTrigger>
+      <TrackRowContextMenu
+        track={track}
+        dispatch={dispatch}
+        onRename={() => startRename()}
+        finalFocus={() =>
+          skipFinalFocusRef.current
+            ? rowRef.current?.querySelector<HTMLElement>("input")
+            : rowRef.current
+        }
+      />
+    </Menu>
   );
 }, areTrackRowPropsEqual);

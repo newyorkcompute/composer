@@ -1,79 +1,82 @@
 "use client";
 
-import { createPortal } from "react-dom";
+import type { ComponentProps } from "react";
+import {
+  MenuContent,
+  MenuItem,
+  MenuSeparator,
+  MenuShortcut,
+} from "@/components/ui/menu";
 import type { StoreAction, Track } from "@/lib/project";
 
-type TrackRowContextMenuProps = {
+export type TrackRowContextMenuProps = {
   track: Track;
-  menu: { x: number; y: number };
   dispatch: (action: StoreAction) => void;
   onRename: () => void;
-  onClose: () => void;
+  finalFocus?: ComponentProps<typeof MenuContent>["finalFocus"];
 };
 
 export function TrackRowContextMenu({
   track,
-  menu,
   dispatch,
   onRename,
-  onClose,
+  finalFocus,
 }: TrackRowContextMenuProps) {
-  return createPortal(
-    <div
-      className="editor-section-menu editor-track-menu"
-      style={{ left: menu.x, top: menu.y }}
-      role="menu"
+  return (
+    <MenuContent
+      side="bottom"
+      align="start"
+      sideOffset={2}
+      collisionPadding={8}
+      finalFocus={finalFocus}
+      className="min-w-48"
       aria-label={`${track.name} track actions`}
-      onPointerDown={(event) => event.stopPropagation()}
       onContextMenu={(event) => event.preventDefault()}
     >
-      <button type="button" role="menuitem" onClick={onRename}>
-        <span>Rename Track</span>
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
+      <MenuItem value="rename" className="py-1.5" onSelect={onRename}>
+        Rename Track
+      </MenuItem>
+      <MenuItem
+        value="toggle-mute"
+        shortcut="m"
+        className="py-1.5"
+        onSelect={() =>
           dispatch({
             type: "SET_TRACK_MUTE",
             trackId: track.id,
             mute: !track.mute,
-          });
-          onClose();
-        }}
+          })
+        }
       >
-        <span>{track.mute ? "Unmute" : "Mute"}</span>
-        <span className="editor-menu-shortcut">M</span>
-      </button>
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
+        {track.mute ? "Unmute" : "Mute"}
+      </MenuItem>
+      <MenuItem
+        value="toggle-solo"
+        shortcut="s"
+        className="py-1.5"
+        onSelect={() =>
           dispatch({
             type: "SET_TRACK_SOLO",
             trackId: track.id,
             solo: !track.solo,
-          });
-          onClose();
-        }}
+          })
+        }
       >
-        <span>{track.solo ? "Unsolo" : "Solo"}</span>
-        <span className="editor-menu-shortcut">S</span>
-      </button>
-      <hr className="editor-menu-separator" />
-      <button
-        type="button"
-        role="menuitem"
-        className="is-danger"
-        onClick={() => {
-          dispatch({ type: "REMOVE_TRACKS", trackIds: [track.id] });
-          onClose();
-        }}
+        {track.solo ? "Unsolo" : "Solo"}
+      </MenuItem>
+      <MenuSeparator />
+      <MenuItem
+        value="delete"
+        destructive
+        aria-keyshortcuts="Delete Backspace"
+        className="py-1.5"
+        onSelect={() =>
+          dispatch({ type: "REMOVE_TRACKS", trackIds: [track.id] })
+        }
       >
         <span>Delete Track</span>
-        <span className="editor-menu-shortcut">Delete / ⌫</span>
-      </button>
-    </div>,
-    document.body,
+        <MenuShortcut>Delete / ⌫</MenuShortcut>
+      </MenuItem>
+    </MenuContent>
   );
 }

@@ -66,10 +66,8 @@ export function ClipLane({
     pixelsPerBeat,
     trackRowHeight,
     beatsPerBar,
-    laneMenu,
-    setLaneMenu,
-    clipMenu,
-    setClipMenu,
+    laneMenuController,
+    clipMenuController,
     setClipColor,
     marqueeRect,
     handleRowPointerDown,
@@ -243,34 +241,24 @@ export function ClipLane({
           onContextMenu={handleSpacerContextMenu}
         />
       )}
-      {clipMenu && (
-        <ClipContextMenu
-          menu={clipMenu}
-          onClose={() => setClipMenu(null)}
-          onSetColor={(color) => setClipColor(clipMenu.trackId, clipMenu.clipId, color)}
-          onResetColor={() => setClipColor(clipMenu.trackId, clipMenu.clipId, null)}
-        />
-      )}
-      {laneMenu && (() => {
-        const menuTrack = project.tracks[laneMenu.trackIndex];
-        if (!menuTrack || menuTrack.id !== laneMenu.trackId) return null;
-        return (
-          <ClipLaneContextMenu
-            menu={laneMenu}
-            track={menuTrack}
-            beatsPerBar={beatsPerBar}
-            projectLengthBars={project.lengthBars}
-            selectedBarRange={project.selection.barRange}
-            canPasteHere={commands.canPasteAt(laneMenu.beat, laneMenu.trackIndex)}
-            onClose={() => setLaneMenu(null)}
-            onCreateEmptyMidiRegion={commands.createEmptyMidiRegion}
-            onGenerateAudioHere={onGenerateAudioHere}
-            onPaste={commands.pasteAt}
-            onSelectAll={selectAllClipsOnTrack}
-            onSetSelectionBarRange={setSelectionBarRange}
-          />
-        );
-      })()}
+      <ClipContextMenu
+        controller={clipMenuController}
+        onSetColor={(trackId, clipId, color) => setClipColor(trackId, clipId, color)}
+        onResetColor={(trackId, clipId) => setClipColor(trackId, clipId, null)}
+      />
+      <ClipLaneContextMenu
+        controller={laneMenuController}
+        tracks={project.tracks}
+        beatsPerBar={beatsPerBar}
+        projectLengthBars={project.lengthBars}
+        selectedBarRange={project.selection.barRange}
+        canPasteAt={commands.canPasteAt}
+        onCreateEmptyMidiRegion={commands.createEmptyMidiRegion}
+        onGenerateAudioHere={onGenerateAudioHere}
+        onPaste={commands.pasteAt}
+        onSelectAll={selectAllClipsOnTrack}
+        onSetSelectionBarRange={setSelectionBarRange}
+      />
       {marqueeRect && (
         <div
           className="editor-clip-marquee"

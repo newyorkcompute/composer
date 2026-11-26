@@ -2,6 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
+  createConfirm,
+  type ConfirmAlertDialogPayload,
+} from "@/components/ui/alert-dialog";
+import {
   BounceCancelledError,
   bounceProjectStemsToWav,
   bounceProjectToWav,
@@ -59,11 +63,17 @@ export function useProjectExport(): {
   isBouncing: boolean;
   canExportMidi: boolean;
   bounceProgressText: string;
+  exportConfirmController: ReturnType<
+    typeof createConfirm<ConfirmAlertDialogPayload>
+  >["controller"];
 } {
   const { store } = useProjectContent();
   const { isPlaying, stop } = usePlayback();
   const [bounceProgress, setBounceProgress] = useState<BounceProgress | null>(null);
   const [exportNotice, setExportNotice] = useState<ExportNotice | null>(null);
+  const [confirmExport] = useState(() =>
+    createConfirm<ConfirmAlertDialogPayload>(),
+  );
   const bounceAbortRef = useRef<AbortController | null>(null);
   const isBouncing = bounceProgress !== null;
   const canExportMidi = projectHasExportableMidi(store.committed);
@@ -96,6 +106,7 @@ export function useProjectExport(): {
 
   const cancelBounce = () => {
     bounceAbortRef.current?.abort();
+    confirmExport.controller.close({ reason: "imperative" });
   };
 
   const exportWav = async () => {
@@ -119,16 +130,23 @@ export function useProjectExport(): {
 
       if (result.missingAssets.length > 0) {
         const skipped = result.missingAssets.length;
-        const proceed = window.confirm(
-          `${skipped} audio asset${skipped === 1 ? " was" : "s were"} missing and skipped in this bounce. Save the WAV anyway?`,
-        );
+        const proceed = await confirmExport({
+          title: "Save WAV with missing audio assets?",
+          description: `${skipped} audio asset${skipped === 1 ? " was" : "s were"} missing and skipped in this bounce. Save the WAV anyway?`,
+          confirmLabel: "Save WAV anyway",
+        });
         if (!proceed) return;
       }
 
       if (result.effectWarnings.length > 0) {
-        const proceed = window.confirm(
-          summarizeBounceEffectWarnings(result.effectWarnings, store.committed.tracks),
-        );
+        const proceed = await confirmExport({
+          title: "Save WAV with bypassed effects?",
+          description: summarizeBounceEffectWarnings(
+            result.effectWarnings,
+            store.committed.tracks,
+          ),
+          confirmLabel: "Save WAV anyway",
+        });
         if (!proceed) return;
       }
 
@@ -186,9 +204,11 @@ export function useProjectExport(): {
       ];
       if (missingAssets.length > 0) {
         const skipped = missingAssets.length;
-        const proceed = window.confirm(
-          `${skipped} audio asset${skipped === 1 ? " was" : "s were"} missing and skipped in this bounce. Save the stems anyway?`,
-        );
+        const proceed = await confirmExport({
+          title: "Save stems with missing audio assets?",
+          description: `${skipped} audio asset${skipped === 1 ? " was" : "s were"} missing and skipped in this bounce. Save the stems anyway?`,
+          confirmLabel: "Save stems anyway",
+        });
         if (!proceed) return;
       }
 
@@ -196,9 +216,14 @@ export function useProjectExport(): {
         stems.flatMap((stem) => stem.effectWarnings),
       );
       if (effectWarnings.length > 0) {
-        const proceed = window.confirm(
-          summarizeBounceEffectWarnings(effectWarnings, store.committed.tracks),
-        );
+        const proceed = await confirmExport({
+          title: "Save stems with bypassed effects?",
+          description: summarizeBounceEffectWarnings(
+            effectWarnings,
+            store.committed.tracks,
+          ),
+          confirmLabel: "Save stems anyway",
+        });
         if (!proceed) return;
       }
 
@@ -238,5 +263,6 @@ export function useProjectExport(): {
     isBouncing,
     canExportMidi,
     bounceProgressText,
+    exportConfirmController: confirmExport.controller,
   };
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject, useLayoutEffect } from "react";
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject, useLayoutEffect } from "react";
 import type { BeatRange, IndexRange } from "@/lib/editor/viewport-window";
 import { useClipDrag } from "@/hooks/useClipDrag";
 import { useClipMarqueeSelection } from "@/hooks/useClipMarqueeSelection";
@@ -43,6 +43,7 @@ import {
   resolveClipFromElement,
   selectionForClipIds,
 } from "@/lib/editor/clip-lane-selection";
+import { createMenuController } from "@/components/ui/menu";
 import type { LaneContextMenuState } from "@/components/editor/ClipLaneContextMenu";
 import type { ClipContextMenuState } from "@/components/editor/ClipContextMenu";
 import { buildSetClipColorPatches } from "@/lib/editor/clip-color";
@@ -91,39 +92,17 @@ export function useClipLaneInteraction({
     snapModeRef.current = snapMode;
   });
 
-  const [laneMenu, setLaneMenu] = useState<LaneContextMenuState | null>(null);
-  const [clipMenu, setClipMenu] = useState<ClipContextMenuState | null>(null);
+  const [laneMenuController] = useState(() =>
+    createMenuController<LaneContextMenuState>(),
+  );
+  const [clipMenuController] = useState(() =>
+    createMenuController<ClipContextMenuState>(),
+  );
 
   const clipGroupItems = useMemo(
     () => buildClipGroupItems(project.tracks),
     [project.tracks],
   );
-
-  useEffect(() => {
-    if (!laneMenu) return;
-    const close = () => setLaneMenu(null);
-    window.addEventListener("pointerdown", close);
-    window.addEventListener("keydown", close);
-    return () => {
-      window.removeEventListener("pointerdown", close);
-      window.removeEventListener("keydown", close);
-    };
-  }, [laneMenu]);
-
-  useEffect(() => {
-    if (!clipMenu) return;
-    const closeOnPointer = (event: PointerEvent) => {
-      if (event.button === 2) return;
-      setClipMenu(null);
-    };
-    const closeOnKey = () => setClipMenu(null);
-    window.addEventListener("pointerdown", closeOnPointer);
-    window.addEventListener("keydown", closeOnKey);
-    return () => {
-      window.removeEventListener("pointerdown", closeOnPointer);
-      window.removeEventListener("keydown", closeOnKey);
-    };
-  }, [clipMenu]);
 
   const suppressLaneClickAfterDraftDrag = useCallback(() => {
     suppressLaneClickRef.current = true;
@@ -334,15 +313,23 @@ export function useClipLaneInteraction({
         track.id,
         event.shiftKey || event.metaKey || event.ctrlKey,
       );
-      setClipMenu({
-        trackId: track.id,
-        clipId: clip.id,
-        x: event.clientX,
-        y: event.clientY,
+      const anchor =
+        event.clientX === 0 &&
+        event.clientY === 0 &&
+        event.currentTarget instanceof HTMLElement
+          ? event.currentTarget
+          : { x: event.clientX, y: event.clientY };
+      laneMenuController.close({ reason: "imperative" });
+      void clipMenuController.open({
+        payload: {
+          trackId: track.id,
+          clipId: clip.id,
+        },
+        anchor,
+        focus: "first",
       });
-      setLaneMenu(null);
     },
-    [],
+    [clipMenuController, laneMenuController],
   );
 
   const resolveClipForContextMenu = useCallback(
@@ -393,18 +380,29 @@ export function useClipLaneInteraction({
       const maxBeat = projectEndBeat(projectRef.current.lengthBars, beatsPerBar);
       const beat = Math.min(beatFromContextMenuEvent(event), maxBeat);
       selectTrackOnly(trackId);
-      setLaneMenu({
-        trackId,
-        trackIndex,
-        beat,
-        x: event.clientX,
-        y: event.clientY,
+      const anchor =
+        event.clientX === 0 &&
+        event.clientY === 0 &&
+        event.currentTarget instanceof HTMLElement
+          ? event.currentTarget
+          : { x: event.clientX, y: event.clientY };
+      clipMenuController.close({ reason: "imperative" });
+      void laneMenuController.open({
+        payload: {
+          trackId,
+          trackIndex,
+          beat,
+        },
+        anchor,
+        focus: "first",
       });
     },
     [
       beatFromContextMenuEvent,
       beatsPerBar,
       clipDragRef,
+      clipMenuController,
+      laneMenuController,
       marqueeDragRef,
       openClipContextMenu,
       resolveClipForContextMenu,
@@ -581,6 +579,26 @@ export function useClipLaneInteraction({
     }
 
     if (event.target !== event.currentTarget) return;
+    if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
+      const resolved = resolveClipFromElement(
+        event.currentTarget,
+        projectRef.current.tracks,
+      );
+      if (!resolved) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setClipSelectionRef.current(resolved.clip.id, resolved.track.id, false);
+      laneMenuController.close({ reason: "imperative" });
+      void clipMenuController.open({
+        payload: {
+          trackId: resolved.track.id,
+          clipId: resolved.clip.id,
+        },
+        anchor: event.currentTarget,
+        focus: "first",
+      });
+      return;
+    }
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
 
@@ -591,7 +609,7 @@ export function useClipLaneInteraction({
       resolved.track.id,
       event.shiftKey || event.metaKey || event.ctrlKey,
     );
-  }, []);
+  }, [clipMenuController, laneMenuController]);
 
   const projectMaxBeat = projectEndBeat(project.lengthBars, beatsPerBar);
   const audioSnap = snapBeatsForMode(snapMode, beatsPerBar);
@@ -604,10 +622,8 @@ export function useClipLaneInteraction({
     pixelsPerBeat,
     trackRowHeight,
     beatsPerBar,
-    laneMenu,
-    setLaneMenu,
-    clipMenu,
-    setClipMenu,
+    laneMenuController,
+    clipMenuController,
     setClipColor,
     marqueeRect,
     handleRowPointerDown,
