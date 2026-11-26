@@ -15,9 +15,15 @@ export const ARRANGEMENT_CLIP_BACKGROUND_COLORS = {
 export function resolveArrangementClipBackgroundColor(
   trackKind: ArrangementClipTrackKind,
   colorOverride?: ArrangementClipColorOverride,
+  /** Stable per-track accent so clips keep their color across track reorders. */
+  trackAccent?: string | null,
 ): string {
   if (colorOverride) {
     return colorOverride;
+  }
+
+  if (trackAccent) {
+    return trackAccent;
   }
 
   return ARRANGEMENT_CLIP_BACKGROUND_COLORS[trackKind];

@@ -35,6 +35,7 @@ export const TrackRow = memo(function TrackRow({
   isSelected,
   isDragging,
   isAudible,
+  accentColor,
   trackRowHeight,
   dispatch,
   onSelectTrack,
@@ -50,7 +51,6 @@ export const TrackRow = memo(function TrackRow({
   const rowRef = useRef<HTMLDivElement>(null);
   const skipBlurCommitRef = useRef(false);
   const skipFinalFocusRef = useRef(false);
-  const trackColor = `var(--track-${index % 6})`;
 
   const selectTrack = () => {
     onSelectTrack(track.id);
@@ -131,7 +131,7 @@ export const TrackRow = memo(function TrackRow({
       >
         <div
           className="editor-track-type-tile"
-          style={{ backgroundColor: trackColor }}
+          style={{ backgroundColor: accentColor }}
           aria-hidden
         >
           {track.kind === "audio" ? (

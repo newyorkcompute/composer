@@ -109,6 +109,7 @@ describe("areTrackRowPropsEqual", () => {
     isSelected: false,
     isDragging: false,
     isAudible: true,
+    accentColor: "var(--track-0)",
     trackRowHeight: 56,
     dispatch,
     onSelectTrack,

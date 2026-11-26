@@ -18,6 +18,8 @@ export type TrackRowProps = {
   isSelected: boolean;
   isDragging: boolean;
   isAudible: boolean;
+  /** Stable accent CSS color that follows the track across reorders. */
+  accentColor: string;
   trackRowHeight: number;
   dispatch: (action: StoreAction) => void;
   onSelectTrack: (trackId: TrackId) => void;
@@ -105,6 +107,7 @@ export function areTrackRowPropsEqual(
     previous.isSelected === next.isSelected &&
     previous.isDragging === next.isDragging &&
     previous.isAudible === next.isAudible &&
+    previous.accentColor === next.accentColor &&
     previous.trackRowHeight === next.trackRowHeight &&
     previous.dispatch === next.dispatch &&
     previous.onSelectTrack === next.onSelectTrack &&

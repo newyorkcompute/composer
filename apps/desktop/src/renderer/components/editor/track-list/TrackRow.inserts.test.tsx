@@ -26,6 +26,7 @@ describe("TrackRow FX interactions", () => {
         isSelected={false}
         isDragging={false}
         isAudible
+        accentColor="var(--track-0)"
         trackRowHeight={48}
         dispatch={vi.fn()}
         onSelectTrack={onSelectTrack}
@@ -57,6 +58,7 @@ describe("TrackRow FX interactions", () => {
         isSelected={false}
         isDragging={false}
         isAudible
+        accentColor="var(--track-0)"
         trackRowHeight={48}
         dispatch={dispatch}
         onSelectTrack={onSelectTrack}

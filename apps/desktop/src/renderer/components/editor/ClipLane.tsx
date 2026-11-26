@@ -17,6 +17,7 @@ import {
   barGridBackground,
   HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
 } from "@/lib/editor/zoom";
+import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
 import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
 import { isPreviewOnlyClip } from "@/lib/project";
 import type { AudioClip, BarRange, MidiClip } from "@/lib/project";
@@ -113,6 +114,10 @@ export function ClipLane({
   const selectedTrackIdSet = useMemo(
     () => new Set(project.selection.trackIds),
     [project.selection.trackIds],
+  );
+  const projectTrackIds = useMemo(
+    () => project.tracks.map((track) => track.id),
+    [project.tracks],
   );
 
   return (
@@ -212,6 +217,7 @@ export function ClipLane({
                     trackId={track.id}
                     trackKind={track.kind}
                     trackName={track.name}
+                    trackAccentColor={resolveTrackAccentColor(track.id, projectTrackIds)}
                     isSelected={isSelected}
                     isDragging={movePreviewByClipId?.has(clip.id) ?? false}
                     isPreview={isPreview}

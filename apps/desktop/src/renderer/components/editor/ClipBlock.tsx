@@ -21,6 +21,8 @@ export type ClipBlockProps = {
   trackId: TrackId;
   trackKind: ClipBlockTrackKind;
   trackName: string;
+  /** Stable accent that follows the track across reorders. */
+  trackAccentColor?: string;
   isSelected: boolean;
   isDragging: boolean;
   isPreview: boolean;
@@ -44,6 +46,7 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
     clip,
     trackId,
     trackKind,
+    trackAccentColor,
     isDragging,
     isPreview,
     isLocked,
@@ -82,7 +85,11 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
       style={{
         left: `calc(${left}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
         width: `max(calc(${width}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1)), 24px)`,
-        backgroundColor: resolveArrangementClipBackgroundColor(trackKind, clip.color),
+        backgroundColor: resolveArrangementClipBackgroundColor(
+          trackKind,
+          clip.color,
+          trackAccentColor,
+        ),
       }}
       data-clip-action="move"
       onPointerDown={onClipPointerDown}
