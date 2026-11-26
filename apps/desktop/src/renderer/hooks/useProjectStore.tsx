@@ -275,12 +275,22 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
         ),
       );
 
+    let focusOutTimeoutId: number | null = null;
+    const clearFocusOutTimeout = () => {
+      if (focusOutTimeoutId !== null) {
+        window.clearTimeout(focusOutTimeoutId);
+        focusOutTimeoutId = null;
+      }
+    };
+
     const onFocusIn = (event: FocusEvent) => {
+      clearFocusOutTimeout();
       const newValue = readTextEntryFocus(event.target);
       textEntryFocusedRef.current = newValue;
       setTextEntryFocused(newValue);
     };
     const onFocusOut = (event: FocusEvent) => {
+      clearFocusOutTimeout();
       if (event.relatedTarget) {
         const newValue = readTextEntryFocus(event.relatedTarget);
         textEntryFocusedRef.current = newValue;
@@ -288,7 +298,8 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
         return;
       }
 
-      window.setTimeout(() => {
+      focusOutTimeoutId = window.setTimeout(() => {
+        focusOutTimeoutId = null;
         if (!document.hasFocus()) return;
         const newValue = readTextEntryFocus(document.activeElement);
         textEntryFocusedRef.current = newValue;
@@ -302,6 +313,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     window.addEventListener("focusin", onFocusIn);
     window.addEventListener("focusout", onFocusOut);
     return () => {
+      clearFocusOutTimeout();
       window.removeEventListener("focusin", onFocusIn);
       window.removeEventListener("focusout", onFocusOut);
     };
