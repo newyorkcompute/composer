@@ -45,8 +45,6 @@ jobs:
           cache: npm
       - uses: ./.github/actions/cache-electron
       - run: npm ci
-        env:
-          ELECTRON_SKIP_BINARY_DOWNLOAD: '1'
       - run: npx nx run-many -t lint,typecheck,test-coverage -p desktop --parallel=3 --outputStyle=static
       - run: npm run build
       - uses: actions/upload-artifact@v4
