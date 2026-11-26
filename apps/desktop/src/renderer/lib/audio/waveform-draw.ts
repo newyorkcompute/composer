@@ -131,31 +131,28 @@ function drawFadeOverlays(
   }
 }
 
-export function drawWaveform(
+export interface LoopedWaveformSegment {
+  peaks: Float32Array;
+  waveformLeft: number;
+  waveformWidth: number;
+  isRepeat: boolean;
+}
+
+function drawWaveformPeaksSegment(
   ctx: CanvasRenderingContext2D,
   peaks: Float32Array,
-  width: number,
+  centerY: number,
   height: number,
-  fadeInBeats: number,
-  fadeOutBeats: number,
-  durationBeats: number,
+  amplitudeScale: number,
   waveformLeft: number,
   waveformWidth: number,
-  clipWidth: number,
-  visibleLeft: number,
+  fillStyle: string,
 ): void {
-  const centerY = height / 2;
-  const halfHeight = (height / 2) * PEAK_FILL_RATIO;
   const peakCount = peaks.length / 2;
-
-  ctx.clearRect(0, 0, width, height);
   if (peakCount === 0 || waveformWidth <= 0) return;
 
-  const normalize = computePeakNormalization(peaks);
-  const amplitudeScale = halfHeight * normalize;
   const waveformRight = waveformLeft + waveformWidth;
-
-  ctx.fillStyle = "rgb(255 255 255 / 88%)";
+  ctx.fillStyle = fillStyle;
   ctx.save();
   ctx.beginPath();
   ctx.rect(waveformLeft, 0, waveformWidth, height);
@@ -186,6 +183,95 @@ export function drawWaveform(
   }
 
   ctx.restore();
+}
+
+export function drawWaveform(
+  ctx: CanvasRenderingContext2D,
+  peaks: Float32Array,
+  width: number,
+  height: number,
+  fadeInBeats: number,
+  fadeOutBeats: number,
+  durationBeats: number,
+  waveformLeft: number,
+  waveformWidth: number,
+  clipWidth: number,
+  visibleLeft: number,
+): void {
+  const centerY = height / 2;
+  const halfHeight = (height / 2) * PEAK_FILL_RATIO;
+  const peakCount = peaks.length / 2;
+
+  ctx.clearRect(0, 0, width, height);
+  if (peakCount === 0 || waveformWidth <= 0) return;
+
+  const normalize = computePeakNormalization(peaks);
+  const amplitudeScale = halfHeight * normalize;
+
+  drawWaveformPeaksSegment(
+    ctx,
+    peaks,
+    centerY,
+    height,
+    amplitudeScale,
+    waveformLeft,
+    waveformWidth,
+    "rgb(255 255 255 / 88%)",
+  );
+  drawFadeOverlays(
+    ctx,
+    width,
+    height,
+    fadeInBeats,
+    fadeOutBeats,
+    durationBeats,
+    clipWidth,
+    visibleLeft,
+  );
+}
+
+export function drawLoopedWaveform(
+  ctx: CanvasRenderingContext2D,
+  segments: readonly LoopedWaveformSegment[],
+  width: number,
+  height: number,
+  fadeInBeats: number,
+  fadeOutBeats: number,
+  durationBeats: number,
+  clipWidth: number,
+  visibleLeft: number,
+): void {
+  const centerY = height / 2;
+  const halfHeight = (height / 2) * PEAK_FILL_RATIO;
+
+  ctx.clearRect(0, 0, width, height);
+  if (segments.length === 0) return;
+
+  let peakAbs = 0;
+  for (const segment of segments) {
+    const peakCount = segment.peaks.length / 2;
+    for (let peakIndex = 0; peakIndex < peakCount; peakIndex += 1) {
+      const min = segment.peaks[peakIndex * 2] ?? 0;
+      const max = segment.peaks[peakIndex * 2 + 1] ?? 0;
+      peakAbs = Math.max(peakAbs, Math.abs(min), Math.abs(max));
+    }
+  }
+  const normalize = peakAbs > 1e-6 ? 1 / peakAbs : 1;
+  const amplitudeScale = halfHeight * normalize;
+
+  for (const segment of segments) {
+    drawWaveformPeaksSegment(
+      ctx,
+      segment.peaks,
+      centerY,
+      height,
+      amplitudeScale,
+      segment.waveformLeft,
+      segment.waveformWidth,
+      segment.isRepeat ? "rgb(255 255 255 / 54%)" : "rgb(255 255 255 / 88%)",
+    );
+  }
+
   drawFadeOverlays(
     ctx,
     width,

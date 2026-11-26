@@ -1,4 +1,5 @@
 import {
+  expandedAudioClipIterations,
   expandedMidiClipNotes,
   expandedMidiClipNotesInRange,
   type AudioClip,
@@ -209,17 +210,20 @@ export function audioClipsForPlaybackSegment(
     if (!isTrackAudible(track, tracks) || track.kind !== "audio") continue;
     for (const clip of track.clips) {
       if (clipIds.has(clip.id)) continue;
-      const event = audioLookaheadScheduleEvent(
-        clip.startBeat,
-        clip.durationBeats,
-        transportOriginBeat,
-        scheduleFromBeat,
-        scheduleUntilBeat,
-        contentHorizonBeat,
-        cycleEnabled,
-        cycleRange,
+      const matchesWindow = expandedAudioClipIterations(clip).some(
+        (iteration) =>
+          audioLookaheadScheduleEvent(
+            iteration.startBeat,
+            iteration.durationBeats,
+            transportOriginBeat,
+            scheduleFromBeat,
+            scheduleUntilBeat,
+            contentHorizonBeat,
+            cycleEnabled,
+            cycleRange,
+          ) !== null,
       );
-      if (!event) continue;
+      if (!matchesWindow) continue;
       clipIds.add(clip.id);
       clips.push(clip);
     }

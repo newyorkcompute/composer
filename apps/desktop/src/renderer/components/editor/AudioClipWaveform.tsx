@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { waveformCache, type WaveformCacheStatus } from "@/lib/audio/waveform-cache";
-import { drawWaveform } from "@/lib/audio/waveform-draw";
+import { drawLoopedWaveform, drawWaveform, type LoopedWaveformSegment } from "@/lib/audio/waveform-draw";
 import { getPeaksForDisplay } from "@/lib/audio/waveform-peaks";
 import { subscribeWaveformViewport } from "@/lib/audio/waveform-viewport-scheduler";
 import { readAudioClipPreviewOverrides, subscribeAudioClipPreview } from "@/lib/editor/clip-audio-preview";
@@ -25,6 +25,7 @@ type AudioClipWaveformProps = {
   cacheNamespace?: string;
   sourceOffsetBeats?: number;
   durationBeats: number;
+  loopLengthBeats?: number;
   tempoBpm: number;
   fadeInBeats?: number;
   fadeOutBeats?: number;
@@ -51,6 +52,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
   cacheNamespace,
   sourceOffsetBeats = 0,
   durationBeats,
+  loopLengthBeats,
   tempoBpm,
   fadeInBeats = 0,
   fadeOutBeats = 0,
@@ -147,11 +149,13 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     const previewOverrides = readAudioClipPreviewOverrides(clipElement, {
       sourceOffsetBeats,
       durationBeats,
+      loopLengthBeats,
       fadeInBeats,
       fadeOutBeats,
     });
     const drawSourceOffsetBeats = previewOverrides.sourceOffsetBeats;
     const drawDurationBeats = previewOverrides.durationBeats;
+    const drawLoopLengthBeats = previewOverrides.loopLengthBeats;
     const drawFadeInBeats = previewOverrides.fadeInBeats;
     const drawFadeOutBeats = previewOverrides.fadeOutBeats;
 
@@ -182,31 +186,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       return;
     }
 
-    const startSec = beatsToSeconds(drawSourceOffsetBeats, tempoBpm, alignment);
-    const endSec = beatsToSeconds(
-      drawSourceOffsetBeats + drawDurationBeats,
-      tempoBpm,
-      alignment,
-    );
-    const windowSeconds = Math.max(0, endSec - startSec);
-    const sourceEndSec = Math.min(endSec, status.entry.durationSeconds);
-    const audibleSeconds = Math.max(0, sourceEndSec - startSec);
     const fullCssWidth = cssWidth;
-    const drawWidth =
-      audibleSeconds <= 0
-        ? 0
-        : fit === "stretch" || windowSeconds <= 0
-        ? fullCssWidth
-        : fullCssWidth * Math.min(1, audibleSeconds / windowSeconds);
-
-    const visibleSource = mapVisibleRegionToSource(
-      intersection.visibleLeft,
-      intersection.visibleWidth,
-      drawWidth,
-      startSec,
-      sourceEndSec,
-    );
-
     const layout = computeCanvasLayout(
       intersection.visibleLeft,
       intersection.visibleWidth,
@@ -236,6 +216,102 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     const scaleY = layout.cssHeight > 0 ? layout.canvasHeight / layout.cssHeight : layout.dpr;
     ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
 
+    const isLooping =
+      drawLoopLengthBeats != null &&
+      drawLoopLengthBeats > 0 &&
+      drawLoopLengthBeats < drawDurationBeats - 1e-6;
+
+    if (isLooping && drawDurationBeats > 0 && fullCssWidth > 0) {
+      const cycleCssWidth = fullCssWidth * (drawLoopLengthBeats / drawDurationBeats);
+      const cycleStartSec = beatsToSeconds(drawSourceOffsetBeats, tempoBpm, alignment);
+      const cycleEndSec = beatsToSeconds(
+        drawSourceOffsetBeats + drawLoopLengthBeats,
+        tempoBpm,
+        alignment,
+      );
+      const cycleWindowSec = Math.max(0, cycleEndSec - cycleStartSec);
+      const cycleSourceEndSec = Math.min(cycleEndSec, status.entry.durationSeconds);
+      const cycleAudibleSec = Math.max(0, cycleSourceEndSec - cycleStartSec);
+      const cycleAudibleCssWidth =
+        cycleAudibleSec <= 0
+          ? 0
+          : fit === "stretch" || cycleWindowSec <= 0
+          ? cycleCssWidth
+          : cycleCssWidth * Math.min(1, cycleAudibleSec / cycleWindowSec);
+
+      const segments: LoopedWaveformSegment[] = [];
+      if (cycleCssWidth > 0 && cycleAudibleCssWidth > 0) {
+        const visibleRight = intersection.visibleLeft + intersection.visibleWidth;
+        const maxIteration = Math.ceil(drawDurationBeats / drawLoopLengthBeats) - 1;
+        const startIteration = Math.max(0, Math.floor(intersection.visibleLeft / cycleCssWidth));
+        const endIteration = Math.min(maxIteration, Math.floor(visibleRight / cycleCssWidth));
+
+        for (let iteration = startIteration; iteration <= endIteration; iteration += 1) {
+          const iterStartCss = iteration * cycleCssWidth;
+          const iterEndCss = Math.min(fullCssWidth, (iteration + 1) * cycleCssWidth);
+          const iterAudibleEndCss = Math.min(iterEndCss, iterStartCss + cycleAudibleCssWidth);
+          const visStart = Math.max(iterStartCss, intersection.visibleLeft);
+          const visEnd = Math.min(iterAudibleEndCss, visibleRight);
+          const visWidth = visEnd - visStart;
+          if (visWidth <= 0) continue;
+
+          const startFraction = (visStart - iterStartCss) / cycleAudibleCssWidth;
+          const endFraction = (visEnd - iterStartCss) / cycleAudibleCssWidth;
+          const srcStart = cycleStartSec + cycleAudibleSec * startFraction;
+          const srcEnd = cycleStartSec + cycleAudibleSec * endFraction;
+          const peaks = getPeaksForDisplay(
+            status.entry.peaks,
+            Math.max(1, Math.floor(visWidth)),
+            srcStart,
+            srcEnd,
+          );
+          segments.push({
+            peaks,
+            waveformLeft: visStart - intersection.visibleLeft,
+            waveformWidth: visWidth,
+            isRepeat: iteration > 0,
+          });
+        }
+      }
+
+      drawLoopedWaveform(
+        ctx,
+        segments,
+        layout.cssWidth,
+        cssHeight,
+        drawFadeInBeats,
+        drawFadeOutBeats,
+        drawDurationBeats,
+        fullCssWidth,
+        intersection.visibleLeft,
+      );
+      return;
+    }
+
+    const startSec = beatsToSeconds(drawSourceOffsetBeats, tempoBpm, alignment);
+    const endSec = beatsToSeconds(
+      drawSourceOffsetBeats + drawDurationBeats,
+      tempoBpm,
+      alignment,
+    );
+    const windowSeconds = Math.max(0, endSec - startSec);
+    const sourceEndSec = Math.min(endSec, status.entry.durationSeconds);
+    const audibleSeconds = Math.max(0, sourceEndSec - startSec);
+    const drawWidth =
+      audibleSeconds <= 0
+        ? 0
+        : fit === "stretch" || windowSeconds <= 0
+        ? fullCssWidth
+        : fullCssWidth * Math.min(1, audibleSeconds / windowSeconds);
+
+    const visibleSource = mapVisibleRegionToSource(
+      intersection.visibleLeft,
+      intersection.visibleWidth,
+      drawWidth,
+      startSec,
+      sourceEndSec,
+    );
+
     const peaks = getPeaksForDisplay(
       status.entry.peaks,
       visibleSource.pixelsWide,
@@ -262,6 +338,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     fadeOutBeats,
     fit,
     isVisible,
+    loopLengthBeats,
     size.height,
     sourceOffsetBeats,
     status,

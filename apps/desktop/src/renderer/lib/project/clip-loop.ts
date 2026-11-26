@@ -1,10 +1,24 @@
-import type { Beat, MidiClip, MidiNote } from "./types";
+import type { AudioClip, Beat, MidiClip, MidiNote } from "./types";
 
 export const MIN_LOOP_LENGTH_BEATS = 0.25;
+export const MIN_AUDIO_LOOP_LENGTH_BEATS = 0.001;
 /** Hard cap on overlap materialization; callers must pass an explicit maxNotes ≤ this. */
 export const MAX_OVERLAPPING_NOTE_MATERIALIZATION = 4096;
 
 const EPSILON = 1e-6;
+
+export interface NormalizedAudioClipLoop {
+  loopLengthBeats: Beat;
+  clipEndBeat: Beat;
+  isLooping: boolean;
+}
+
+export interface AudioClipLoopIteration {
+  iteration: number;
+  startBeat: Beat;
+  durationBeats: Beat;
+  clipOffsetBeats: Beat;
+}
 
 export interface NormalizedMidiClipLoop {
   loopOffsetBeats: Beat;
@@ -602,4 +616,83 @@ export function expandedMidiClipNotesInRange(
 
 export function sourceDurationForMidiClip(clip: MidiClip): Beat {
   return normalizeMidiClipLoop(clip).loopLengthBeats;
+}
+
+export function normalizeAudioClipLoop(
+  clip: Pick<AudioClip, "startBeat" | "durationBeats" | "loopLengthBeats">,
+): NormalizedAudioClipLoop {
+  const duration = Math.max(MIN_AUDIO_LOOP_LENGTH_BEATS, clip.durationBeats);
+  const loopLengthBeats = clampBeat(
+    clip.loopLengthBeats ?? duration,
+    MIN_AUDIO_LOOP_LENGTH_BEATS,
+    duration,
+  );
+  return {
+    loopLengthBeats,
+    clipEndBeat: clip.startBeat + duration,
+    isLooping: loopLengthBeats < duration - EPSILON,
+  };
+}
+
+export function isAudioClipLooping(
+  clip: Pick<AudioClip, "startBeat" | "durationBeats" | "loopLengthBeats">,
+): boolean {
+  return normalizeAudioClipLoop(clip).isLooping;
+}
+
+export function sourceDurationForAudioClip(
+  clip: Pick<AudioClip, "startBeat" | "durationBeats" | "loopLengthBeats">,
+): Beat {
+  return normalizeAudioClipLoop(clip).loopLengthBeats;
+}
+
+export function audioClipLoopSeparatorBeats(
+  clip: Pick<AudioClip, "startBeat" | "durationBeats" | "loopLengthBeats">,
+): Beat[] {
+  const loop = normalizeAudioClipLoop(clip);
+  if (!loop.isLooping) return [];
+  const count = Math.floor(clip.durationBeats / loop.loopLengthBeats);
+  const separators: Beat[] = [];
+  for (let index = 1; index <= count; index += 1) {
+    const beat = index * loop.loopLengthBeats;
+    if (beat < clip.durationBeats - EPSILON) {
+      separators.push(beat);
+    }
+  }
+  return separators;
+}
+
+export function expandedAudioClipIterations(
+  clip: Pick<AudioClip, "startBeat" | "durationBeats" | "loopLengthBeats">,
+): AudioClipLoopIteration[] {
+  if (clip.durationBeats <= 0) return [];
+  const loop = normalizeAudioClipLoop(clip);
+  if (!loop.isLooping) {
+    return [
+      {
+        iteration: 0,
+        startBeat: clip.startBeat,
+        durationBeats: clip.durationBeats,
+        clipOffsetBeats: 0,
+      },
+    ];
+  }
+
+  const iterations: AudioClipLoopIteration[] = [];
+  const count = Math.ceil(clip.durationBeats / loop.loopLengthBeats);
+  for (let iteration = 0; iteration < count; iteration += 1) {
+    const clipOffsetBeats = iteration * loop.loopLengthBeats;
+    const durationBeats = Math.min(
+      loop.loopLengthBeats,
+      clip.durationBeats - clipOffsetBeats,
+    );
+    if (durationBeats <= EPSILON) break;
+    iterations.push({
+      iteration,
+      startBeat: clip.startBeat + clipOffsetBeats,
+      durationBeats,
+      clipOffsetBeats,
+    });
+  }
+  return iterations;
 }

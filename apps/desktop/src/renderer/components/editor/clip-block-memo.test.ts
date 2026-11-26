@@ -91,4 +91,11 @@ describe("clipBlockPropsAreEqual", () => {
     const [prev, next] = baseProps(clip, { ...clip });
     expect(clipBlockPropsAreEqual(prev, next)).toBe(true);
   });
+
+  it("treats audio loopLengthBeats changes as visually different", () => {
+    const prevClip = baseAudioClip({ durationBeats: 16 });
+    const nextClip = baseAudioClip({ durationBeats: 16, loopLengthBeats: 8 });
+    const [prev, next] = baseProps(prevClip, nextClip);
+    expect(clipBlockPropsAreEqual(prev, next)).toBe(false);
+  });
 });

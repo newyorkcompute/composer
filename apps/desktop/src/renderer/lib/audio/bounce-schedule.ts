@@ -1,5 +1,6 @@
 import {
   barsToBeats,
+  expandedAudioClipIterations,
   expandedMidiClipNotes,
   type AudioClip,
   type MidiClip,
@@ -129,43 +130,45 @@ function scheduleAudioClip(
   if (track.kind !== "audio") return;
   if (!clipOverlapsProject(clip, endBeat)) return;
 
-  const playStartBeat = Math.max(0, clip.startBeat);
-  const playEndBeat = Math.min(endBeat, clip.startBeat + clip.durationBeats);
-  const playDurationBeats = playEndBeat - playStartBeat;
-  if (playDurationBeats <= 0) return;
+  for (const iteration of expandedAudioClipIterations(clip)) {
+    const playStartBeat = Math.max(0, iteration.startBeat);
+    const playEndBeat = Math.min(endBeat, iteration.startBeat + iteration.durationBeats);
+    const playDurationBeats = playEndBeat - playStartBeat;
+    if (playDurationBeats <= 0) continue;
 
-  const timelineOffsetBeats = playStartBeat - clip.startBeat;
-  const timing = computeAudioClipPlaybackTiming({
-    sourceOffsetBeats: clip.sourceOffsetBeats,
-    timelineOffsetBeats,
-    playDurationBeats,
-    projectTempoBpm: 60 / secondsPerBeat,
-    alignment: clip.alignment,
-  });
-  const envelope = buildClipEnvelopeAutomation(
-    clip,
-    timelineOffsetBeats,
-    playDurationBeats,
-    secondsPerBeat,
-  );
+    const iterationOffsetBeats = playStartBeat - iteration.startBeat;
+    const timing = computeAudioClipPlaybackTiming({
+      sourceOffsetBeats: clip.sourceOffsetBeats,
+      timelineOffsetBeats: iterationOffsetBeats,
+      playDurationBeats,
+      projectTempoBpm: 60 / secondsPerBeat,
+      alignment: clip.alignment,
+    });
+    const envelope = buildClipEnvelopeAutomation(
+      clip,
+      iteration.clipOffsetBeats + iterationOffsetBeats,
+      playDurationBeats,
+      secondsPerBeat,
+    );
 
-  events.push({
-    clipId: clip.id,
-    assetPath: clip.assetPath,
-    trackId: track.id,
-    startSeconds: playStartBeat * secondsPerBeat,
-    sourceOffsetSeconds: timing.sourceOffsetSeconds,
-    durationSeconds: timing.outputDurationSeconds,
-    sourceDurationSeconds: timing.sourceDurationSeconds,
-    requestedOutputDurationSeconds: timing.requestedOutputDurationSeconds,
-    outputDurationSeconds: timing.outputDurationSeconds,
-    playerKind: timing.playerKind,
-    playbackRate: timing.playbackRate,
-    pitchPreserving: timing.pitchPreserving,
-    playbackRateLimited: timing.playbackRateLimited,
-    initialGain: envelope.initialGain,
-    points: envelope.points,
-  });
+    events.push({
+      clipId: clip.id,
+      assetPath: clip.assetPath,
+      trackId: track.id,
+      startSeconds: playStartBeat * secondsPerBeat,
+      sourceOffsetSeconds: timing.sourceOffsetSeconds,
+      durationSeconds: timing.outputDurationSeconds,
+      sourceDurationSeconds: timing.sourceDurationSeconds,
+      requestedOutputDurationSeconds: timing.requestedOutputDurationSeconds,
+      outputDurationSeconds: timing.outputDurationSeconds,
+      playerKind: timing.playerKind,
+      playbackRate: timing.playbackRate,
+      pitchPreserving: timing.pitchPreserving,
+      playbackRateLimited: timing.playbackRateLimited,
+      initialGain: envelope.initialGain,
+      points: envelope.points,
+    });
+  }
 }
 
 export type BounceScheduleOptions = {

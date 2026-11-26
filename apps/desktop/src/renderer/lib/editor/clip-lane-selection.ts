@@ -185,6 +185,7 @@ export function isAudioClipControlKind(value: string): value is AudioClipControl
   return (
     value === "trim-start" ||
     value === "trim-end" ||
+    value === "loop-end" ||
     value === "fade-in" ||
     value === "fade-out"
   );

@@ -82,6 +82,8 @@ export interface AudioClip {
   name: string;
   startBeat: Beat;
   durationBeats: Beat;
+  /** Optional loop cycle length in beats when the clip repeats past one cycle. */
+  loopLengthBeats?: Beat;
   assetPath: string;
   /** Source window offset within the asset, in beats. */
   sourceOffsetBeats: Beat;

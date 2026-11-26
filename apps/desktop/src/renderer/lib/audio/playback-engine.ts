@@ -2,6 +2,7 @@ import * as Tone from "tone";
 import { clampBeat } from "@/lib/editor/zoom";
 import {
   barsToBeats,
+  expandedAudioClipIterations,
   type AudioClip,
   type MidiClip,
   type Project,
@@ -683,47 +684,55 @@ class PlaybackEngine {
     const source = this.resources.getLoadedSource(clip.id);
     if (!source) return;
 
-    const event = audioLookaheadScheduleEvent(
-      clip.startBeat,
-      clip.durationBeats,
-      this.startBeat,
-      scheduleFromBeat,
-      scheduleUntilBeat,
-      contentHorizonBeat,
-      this.cycleEnabled,
-      this.cycleRange,
-    );
-    if (!event) return;
-
-    const time = event.transportDelayBeats * secondsPerBeat;
-    const schedule = buildLiveAudioClipSchedule(clip, event, secondsPerBeat);
-    const { timing, envelope } = schedule;
-
     const clipGain = this.getClipGain(clip.id);
+    const iterations = expandedAudioClipIterations(clip);
 
-    this.resources.ensureClipWired(clip.id, track.id, channel.input);
-
-    const id = Tone.getTransport().schedule((t) => {
-      if (
-        !this.playRequests.isCurrent(playGeneration) ||
-        !this.segmentState.isCurrent(segmentGeneration) ||
-        this.state !== "playing"
-      ) {
-        return;
-      }
-      clipGain.gain.cancelScheduledValues(t);
-      clipGain.gain.setValueAtTime(envelope.initialGain, t);
-      for (const point of envelope.points) {
-        if (point.timeSeconds <= 0) continue;
-        clipGain.gain.linearRampToValueAtTime(point.gain, t + point.timeSeconds);
-      }
-      startPlaybackSource(
-        source,
-        timing,
-        t,
+    for (const iteration of iterations) {
+      const event = audioLookaheadScheduleEvent(
+        iteration.startBeat,
+        iteration.durationBeats,
+        this.startBeat,
+        scheduleFromBeat,
+        scheduleUntilBeat,
+        contentHorizonBeat,
+        this.cycleEnabled,
+        this.cycleRange,
       );
-    }, time);
-    this.scheduledIds.push(id);
+      if (!event) continue;
+
+      const time = event.transportDelayBeats * secondsPerBeat;
+      const schedule = buildLiveAudioClipSchedule(
+        clip,
+        event,
+        secondsPerBeat,
+        iteration.clipOffsetBeats + event.timelineOffsetBeats,
+      );
+      const { timing, envelope } = schedule;
+
+      this.resources.ensureClipWired(clip.id, track.id, channel.input);
+
+      const id = Tone.getTransport().schedule((t) => {
+        if (
+          !this.playRequests.isCurrent(playGeneration) ||
+          !this.segmentState.isCurrent(segmentGeneration) ||
+          this.state !== "playing"
+        ) {
+          return;
+        }
+        clipGain.gain.cancelScheduledValues(t);
+        clipGain.gain.setValueAtTime(envelope.initialGain, t);
+        for (const point of envelope.points) {
+          if (point.timeSeconds <= 0) continue;
+          clipGain.gain.linearRampToValueAtTime(point.gain, t + point.timeSeconds);
+        }
+        startPlaybackSource(
+          source,
+          timing,
+          t,
+        );
+      }, time);
+      this.scheduledIds.push(id);
+    }
   }
 
   /**

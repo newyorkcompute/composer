@@ -1,13 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { MidiClip } from "./types";
+import type { AudioClip, MidiClip } from "./types";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "./types";
 import {
+  audioClipLoopSeparatorBeats,
   computeOverlappingMidiClipStats,
+  expandedAudioClipIterations,
   expandedMidiClipNotes,
   expandedMidiClipNotesInRange,
   expandedMidiClipNotesOverlappingRange,
+  isAudioClipLooping,
   isMidiClipLooping,
   materializeOverlappingMidiClipsNotes,
   MIN_LOOP_LENGTH_BEATS,
+  normalizeAudioClipLoop,
   normalizeMidiClipLoop,
 } from "./clip-loop";
 
@@ -187,5 +192,48 @@ describe("clip-loop", () => {
     expect(merged.totalCount).toBe(2);
     expect(merged.notes.map((note) => note.startBeat)).toEqual([9, 10]);
     expect(merged.notes.map((note) => note.id)).toEqual(["b", "a"]);
+  });
+
+  describe("audio clip loops", () => {
+    const baseAudioClip: AudioClip = {
+      id: "audio-loop",
+      trackId: "trk-audio",
+      name: "Guitar",
+      startBeat: 4,
+      durationBeats: 10,
+      loopLengthBeats: 4,
+      assetPath: "assets/guitar.wav",
+      locked: false,
+      ...DEFAULT_AUDIO_CLIP_FIELDS,
+    };
+
+    it("detects non-looping audio clips and returns single iteration", () => {
+      const unlooped = { ...baseAudioClip, durationBeats: 4, loopLengthBeats: undefined };
+      expect(isAudioClipLooping(unlooped)).toBe(false);
+      expect(normalizeAudioClipLoop(unlooped)).toEqual({
+        loopLengthBeats: 4,
+        clipEndBeat: 8,
+        isLooping: false,
+      });
+      expect(audioClipLoopSeparatorBeats(unlooped)).toEqual([]);
+      expect(expandedAudioClipIterations(unlooped)).toEqual([
+        {
+          iteration: 0,
+          clipOffsetBeats: 0,
+          startBeat: 4,
+          durationBeats: 4,
+        },
+      ]);
+    });
+
+    it("expands looped audio clip iterations and truncates the final partial cycle", () => {
+      expect(isAudioClipLooping(baseAudioClip)).toBe(true);
+      expect(audioClipLoopSeparatorBeats(baseAudioClip)).toEqual([4, 8]);
+      expect(expandedAudioClipIterations(baseAudioClip)).toEqual([
+        { iteration: 0, clipOffsetBeats: 0, startBeat: 4, durationBeats: 4 },
+        { iteration: 1, clipOffsetBeats: 4, startBeat: 8, durationBeats: 4 },
+        { iteration: 2, clipOffsetBeats: 8, startBeat: 12, durationBeats: 2 },
+      ]);
+    });
   });
 });

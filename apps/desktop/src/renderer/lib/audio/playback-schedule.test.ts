@@ -347,6 +347,20 @@ describe("audioClipsForPlaybackSegment", () => {
       audioClipsForPlaybackSegment(tracks, 16, 16, 32, 32, true, cycle),
     ).toEqual([]);
   });
+
+  it("collects looped audio clips whose repeated iterations intersect the window", () => {
+    const loopedClip: AudioClip = {
+      ...audioClip("looped", 0, 24),
+      loopLengthBeats: 4,
+    };
+    const tracks: Track[] = [audioTrack([loopedClip])];
+
+    expect(
+      audioClipsForPlaybackSegment(tracks, 16, 16, 32, 32, true, cycle).map(
+        (clip) => clip.id,
+      ),
+    ).toEqual(["looped"]);
+  });
 });
 
 describe("clip envelope with playbackScheduleEvent", () => {

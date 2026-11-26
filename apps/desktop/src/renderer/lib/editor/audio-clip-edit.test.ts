@@ -8,6 +8,7 @@ import {
   dbToGain,
   gainToDb,
   MIN_CLIP_DURATION_BEATS,
+  resizeAudioClipLoop,
   setAudioClipFadeIn,
   setAudioClipFadeOut,
   setAudioClipGain,
@@ -305,5 +306,64 @@ describe("audio-clip-edit", () => {
 
   it("exports minimum clip duration constant", () => {
     expect(MIN_CLIP_DURATION_BEATS).toBe(0.001);
+  });
+
+  describe("resizeAudioClipLoop", () => {
+    it("repeats the clip when dragged past its current duration", () => {
+      const looped = resizeAudioClipLoop(baseClip, 24, { maxBeat: 48, snap: 1 });
+      expect(looped).toMatchObject({
+        startBeat: 8,
+        durationBeats: 24,
+        loopLengthBeats: 8,
+      });
+    });
+
+    it("clears loopLengthBeats when dragged back to one cycle", () => {
+      const looped = { ...baseClip, durationBeats: 24, loopLengthBeats: 8 };
+      const unlooped = resizeAudioClipLoop(looped, 8, { maxBeat: 48, snap: 1 });
+      expect(unlooped.durationBeats).toBe(8);
+      expect(unlooped.loopLengthBeats).toBeUndefined();
+    });
+
+    it("clamps loop duration to project maxBeat and minimum source cycle", () => {
+      const looped = resizeAudioClipLoop(baseClip, 100, { maxBeat: 32, snap: null });
+      expect(looped.durationBeats).toBe(24);
+      expect(looped.loopLengthBeats).toBe(8);
+
+      const clampedMin = resizeAudioClipLoop(looped, 2, { maxBeat: 32, snap: null });
+      expect(clampedMin.durationBeats).toBe(8);
+      expect(clampedMin.loopLengthBeats).toBeUndefined();
+    });
+
+    it("clears loop mode when bottom-right trimAudioClipEnd edits a looped clip", () => {
+      const looped = { ...baseClip, durationBeats: 24, loopLengthBeats: 8 };
+      const trimmed = trimAudioClipEnd(looped, 14, {
+        maxBeat: 48,
+        sourceDurationBeats: 16,
+      });
+      expect(trimmed.durationBeats).toBe(6);
+      expect(trimmed.loopLengthBeats).toBeUndefined();
+    });
+
+    it("respects source audio bounds when extending a looped clip via trimAudioClipEnd", () => {
+      const looped = { ...baseClip, durationBeats: 24, loopLengthBeats: 8 };
+      const trimmed = trimAudioClipEnd(looped, 40, {
+        maxBeat: 48,
+        sourceDurationBeats: 12,
+      });
+      expect(trimmed.durationBeats).toBe(12);
+      expect(trimmed.loopLengthBeats).toBeUndefined();
+    });
+
+    it("updates loopLengthBeats cleanly when trimming start on a looped audio clip", () => {
+      const looped = { ...baseClip, durationBeats: 24, loopLengthBeats: 8 };
+      const trimmed = trimAudioClipStart(looped, 10, {
+        maxBeat: 48,
+        sourceDurationBeats: 32,
+      });
+      expect(trimmed.startBeat).toBe(10);
+      expect(trimmed.durationBeats).toBe(22);
+      expect(trimmed.loopLengthBeats).toBe(6);
+    });
   });
 });

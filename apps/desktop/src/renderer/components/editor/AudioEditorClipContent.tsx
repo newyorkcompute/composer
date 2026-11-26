@@ -4,7 +4,7 @@ import {
   DEFAULT_AUDIO_GAIN,
   gainToDb,
 } from "@/lib/editor/audio-clip-edit";
-import type { AudioClip } from "@/lib/project";
+import { isAudioClipLooping, type AudioClip } from "@/lib/project";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 import { AudioProvenanceSection } from "./AudioProvenanceSection";
@@ -68,6 +68,7 @@ export function AudioEditorClipContent({
           cacheNamespace={waveformCache.getNamespace()}
           sourceOffsetBeats={sourceOffset}
           durationBeats={clip.durationBeats}
+          loopLengthBeats={clip.loopLengthBeats}
           tempoBpm={tempoBpm}
           fadeInBeats={fadeIn}
           fadeOutBeats={fadeOut}
@@ -98,6 +99,12 @@ export function AudioEditorClipContent({
             <dt>Duration</dt>
             <dd>{formatBeats(clip.durationBeats)} beats</dd>
           </div>
+          {isAudioClipLooping(clip) && clip.loopLengthBeats !== undefined && (
+            <div>
+              <dt>Loop cycle</dt>
+              <dd>{formatBeats(clip.loopLengthBeats)} beats</dd>
+            </div>
+          )}
         </dl>
         <AudioEditorClipActions
           canRegenerateSelection={canRegenerateSelection}
