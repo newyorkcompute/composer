@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { PALETTE } from "@/lib/ui/palette";
 import {
+  deriveTrackHeaderAccentFromClips,
   resolveTrackAccentColor,
+  resolveTrackHeaderAccentColor,
   trackAccentSlot,
   TRACK_ACCENT_SLOT_COUNT,
 } from "./track-accent-color";
@@ -47,5 +50,60 @@ describe("resolveTrackAccentColor", () => {
     const ids = ["trk-chords", "trk-drums"];
     const slot = trackAccentSlot("trk-chords", ids);
     expect(resolveTrackAccentColor("trk-chords", ids)).toBe(`var(--track-${slot})`);
+  });
+});
+
+describe("deriveTrackHeaderAccentFromClips", () => {
+  it("returns null for empty tracks", () => {
+    expect(deriveTrackHeaderAccentFromClips({ clips: [] })).toBeNull();
+  });
+
+  it("uses a lone clip override when present", () => {
+    expect(
+      deriveTrackHeaderAccentFromClips({
+        clips: [{ color: PALETTE.red500 }],
+      }),
+    ).toBe(PALETTE.red500);
+  });
+
+  it("returns null for a lone clip without override", () => {
+    expect(deriveTrackHeaderAccentFromClips({ clips: [{}] })).toBeNull();
+  });
+
+  it("requires every clip to share one color when multiple clips exist", () => {
+    expect(
+      deriveTrackHeaderAccentFromClips({
+        clips: [{ color: PALETTE.red500 }, { color: PALETTE.red500 }],
+      }),
+    ).toBe(PALETTE.red500);
+    expect(
+      deriveTrackHeaderAccentFromClips({
+        clips: [{ color: PALETTE.red500 }, {}],
+      }),
+    ).toBeNull();
+    expect(
+      deriveTrackHeaderAccentFromClips({
+        clips: [{ color: PALETTE.red500 }, { color: PALETTE.blue500 }],
+      }),
+    ).toBeNull();
+  });
+});
+
+describe("resolveTrackHeaderAccentColor", () => {
+  const projectIds = ["trk-a", "trk-b"];
+
+  it("falls back to the stable accent when clips are ambiguous", () => {
+    expect(
+      resolveTrackHeaderAccentColor({ id: "trk-a", clips: [{}] }, projectIds),
+    ).toBe(resolveTrackAccentColor("trk-a", projectIds));
+  });
+
+  it("uses the shared clip swatch for a single colored region", () => {
+    expect(
+      resolveTrackHeaderAccentColor(
+        { id: "trk-a", clips: [{ color: PALETTE.red500 }] },
+        projectIds,
+      ),
+    ).toBe(PALETTE.red500);
   });
 });

@@ -12,7 +12,7 @@ import {
   createOpenTrackSelection,
   createSelectTrackSelection,
 } from "@/lib/editor/track-list";
-import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
+import { resolveTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
 import type { TrackId } from "@/lib/project";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
@@ -121,7 +121,7 @@ export function TrackList({
               isSelected={selectedTrackIdSet.has(track.id)}
               isDragging={isDragging}
               isAudible={isTrackAudible(track, tracks)}
-              accentColor={resolveTrackAccentColor(track.id, projectTrackIds)}
+              accentColor={resolveTrackHeaderAccentColor(track, projectTrackIds)}
               trackRowHeight={trackRowHeight}
               dispatch={dispatch}
               onSelectTrack={onSelectTrack}
