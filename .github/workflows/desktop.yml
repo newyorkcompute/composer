@@ -104,7 +104,7 @@ jobs:
                 LAST_MACOS_AT="${CREATED_AT}"
                 break
               fi
-            done < <(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/desktop.yml/runs?branch=main&event=${EVENT}&status=completed&per_page=5" \
+            done < <(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/desktop.yml/runs?branch=main&event=${EVENT}&status=completed&per_page=30" \
               --jq '.workflow_runs[] | [.id, .head_sha, .created_at] | @tsv' 2>/dev/null || true)
           done
 
@@ -119,11 +119,11 @@ jobs:
           else
             CODE_TS=$(git show -s --format=%ct "${CODE_SHA}")
             NOW_TS=$(date +%s)
-            if (( NOW_TS - CODE_TS <= 90000 )); then
-              echo "No prior nightly/manual macOS run found and ${CODE_SHA} is within 25h; running."
+            if (( NOW_TS - CODE_TS <= 259200 )); then
+              echo "No prior nightly/manual macOS run found in last 30 runs and ${CODE_SHA} is within 72h; running."
               echo "should_run=true" >> "${GITHUB_OUTPUT}"
             else
-              echo "No prior nightly/manual macOS run found and ${CODE_SHA} is older than 25h; skipping."
+              echo "No prior nightly/manual macOS run found in last 30 runs and ${CODE_SHA} is older than 72h; skipping."
               echo "should_run=false" >> "${GITHUB_OUTPUT}"
             fi
           fi
