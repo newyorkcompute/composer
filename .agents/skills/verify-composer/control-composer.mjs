@@ -122,6 +122,12 @@ function pidsForDataDir(userDataDir) {
   return pids;
 }
 
+function recordedPids(state) {
+  if (!state) return [];
+  const electronPids = Array.isArray(state.electronPids) ? state.electronPids : [];
+  return [state.pid, ...electronPids].filter((pid) => Number.isInteger(pid) && pid > 0);
+}
+
 function instanceAlive(state) {
   if (!state) return false;
   if (pidAlive(state.pid)) return true;
@@ -217,15 +223,37 @@ class Cdp {
     this.webSocketUrl = webSocketUrl;
     this.nextId = 0;
     this.pending = new Map();
+    this.closed = false;
+  }
+
+  failPending(error) {
+    if (this.closed) return;
+    this.closed = true;
+    for (const { reject } of this.pending.values()) reject(error);
+    this.pending.clear();
   }
 
   async open() {
     this.ws = new WebSocket(this.webSocketUrl);
     await new Promise((resolve, reject) => {
-      this.ws.addEventListener("open", resolve, { once: true });
+      const timer = setTimeout(() => {
+        reject(new Error("CDP websocket timed out opening"));
+        this.ws.close();
+      }, 5000);
+      this.ws.addEventListener(
+        "open",
+        () => {
+          clearTimeout(timer);
+          resolve();
+        },
+        { once: true },
+      );
       this.ws.addEventListener(
         "error",
-        () => reject(new Error("CDP websocket failed to open")),
+        () => {
+          clearTimeout(timer);
+          reject(new Error("CDP websocket failed to open"));
+        },
         { once: true },
       );
     });
@@ -237,12 +265,35 @@ class Cdp {
       if (message.error) reject(new Error(message.error.message));
       else resolve(message.result);
     });
+    this.ws.addEventListener("close", () => {
+      this.failPending(new Error("CDP websocket closed"));
+    });
+    this.ws.addEventListener("error", () => {
+      this.failPending(new Error("CDP websocket failed"));
+    });
   }
 
-  send(method, params = {}) {
+  send(method, params = {}, timeoutMs = 8000) {
+    if (this.closed || this.ws?.readyState !== WebSocket.OPEN) {
+      return Promise.reject(new Error("CDP websocket is not open"));
+    }
     const id = ++this.nextId;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        if (!this.pending.has(id)) return;
+        this.pending.delete(id);
+        reject(new Error(`CDP ${method} timed out`));
+      }, timeoutMs);
+      this.pending.set(id, {
+        resolve: (value) => {
+          clearTimeout(timer);
+          resolve(value);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
@@ -264,6 +315,7 @@ class Cdp {
   }
 
   close() {
+    this.failPending(new Error("CDP websocket closed"));
     this.ws?.close();
   }
 }
@@ -697,8 +749,8 @@ async function commandDoctor() {
 async function commandCleanup(flags) {
   const state = readState();
   const { statePath, userDataDir } = paths();
-  const appPids = state ? pidsForDataDir(state.userDataDir) : pidsForDataDir(userDataDir);
-  const pids = [...new Set([state?.pid, ...appPids].filter((pid) => pidAlive(pid)))];
+  const scanned = state ? pidsForDataDir(state.userDataDir) : pidsForDataDir(userDataDir);
+  const pids = [...new Set([...recordedPids(state), ...scanned])].filter((pid) => pidAlive(pid));
   const actions = [];
   for (const pid of pids) actions.push(`signal SIGTERM to ${pid}`);
   if (fs.existsSync(userDataDir)) actions.push(`remove ${userDataDir}`);
@@ -722,6 +774,18 @@ async function commandCleanup(flags) {
     for (const pid of pids) {
       if (pidAlive(pid)) signalPid(pid, "SIGKILL");
     }
+  }
+  const stillAlive = pids.filter((pid) => pidAlive(pid));
+  if (stillAlive.length > 0) {
+    const payload = {
+      ok: false,
+      command: "cleanup",
+      error: `Could not stop pid ${stillAlive.join(", ")}.`,
+      next: "Stop those processes, then run cleanup again. run.json was left in place.",
+      stillAlive,
+    };
+    if (flags.quiet) return payload;
+    emit(payload, 1);
   }
   fs.rmSync(userDataDir, { recursive: true, force: true });
   fs.rmSync(statePath, { force: true });
