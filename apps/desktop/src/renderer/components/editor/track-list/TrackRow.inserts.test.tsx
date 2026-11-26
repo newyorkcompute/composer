@@ -44,4 +44,42 @@ describe("TrackRow FX interactions", () => {
     await user.click(screen.getByRole("button", { name: "Enable EQ" }));
     expect(onSelectTrack).not.toHaveBeenCalled();
   });
+
+  it("changes instrument via SelectField without selecting or opening the row", async () => {
+    const user = userEvent.setup();
+    const dispatch = vi.fn();
+    const onSelectTrack = vi.fn();
+    const onOpenTrack = vi.fn();
+
+    render(
+      <TooltipProvider>
+        <TrackRow
+          track={createMidiTrackFixture()}
+          index={0}
+          isSelected={false}
+          isAudible
+          trackRowHeight={48}
+          dispatch={dispatch}
+          onSelectTrack={onSelectTrack}
+          onOpenTrack={onOpenTrack}
+          automationUi={automationHidden}
+          project={projectFixture}
+        />
+      </TooltipProvider>,
+    );
+
+    const instrumentTrigger = screen.getByRole("combobox", {
+      name: "Lead instrument",
+    });
+    await user.click(instrumentTrigger);
+    await user.click(screen.getByRole("option", { name: "Piano" }));
+
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SET_TRACK_INSTRUMENT",
+      trackId: "trk-test",
+      instrumentId: "piano",
+    });
+    expect(onSelectTrack).not.toHaveBeenCalled();
+    expect(onOpenTrack).not.toHaveBeenCalled();
+  });
 });

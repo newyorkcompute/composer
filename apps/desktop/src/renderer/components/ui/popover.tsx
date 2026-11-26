@@ -1,48 +1,75 @@
-"use client"
+"use client";
 
-import * as React from "react"
-import { Popover as PopoverPrimitive } from "radix-ui"
+import * as React from "react";
+import {
+  Popover as UiPopover,
+  PopoverArrow as UiPopoverArrow,
+  PopoverClose as UiPopoverClose,
+  PopoverContent as UiPopoverContent,
+  PopoverDescription as UiPopoverDescription,
+  PopoverTitle as UiPopoverTitle,
+  PopoverTrigger as UiPopoverTrigger,
+} from "@ui-sdk/react/popover";
 
-import { cn } from "@/lib/utils"
+import { mergePartClassName } from "@/components/ui/merge-part-class-name";
 
-function Popover({
-  ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Root>) {
-  return <PopoverPrimitive.Root data-slot="popover" {...props} />
-}
-
-function PopoverTrigger({
-  ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Trigger>) {
-  return <PopoverPrimitive.Trigger data-slot="popover-trigger" {...props} />
-}
+const Popover = UiPopover;
+const PopoverTrigger = UiPopoverTrigger;
+const PopoverClose = UiPopoverClose;
+const PopoverArrow = UiPopoverArrow;
 
 function PopoverContent({
   className,
   align = "center",
   sideOffset = 4,
   ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+}: React.ComponentProps<typeof UiPopoverContent>) {
   return (
-    <PopoverPrimitive.Portal>
-      <PopoverPrimitive.Content
-        data-slot="popover-content"
-        align={align}
-        sideOffset={sideOffset}
-        className={cn(
-          "z-50 w-72 origin-(--radix-popover-content-transform-origin) rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-[var(--shadow-floating)] outline-none transition-[opacity,transform] duration-150 ease-[var(--ease-out)] data-[state=closed]:scale-[0.98] data-[state=closed]:opacity-0",
-          className
-        )}
-        {...props}
-      />
-    </PopoverPrimitive.Portal>
-  )
+    <UiPopoverContent
+      align={align}
+      sideOffset={sideOffset}
+      className={mergePartClassName(
+        "z-50 m-0 w-72 origin-(--transform-origin) rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-(--shadow-floating) outline-none transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
+        className,
+      )}
+      {...props}
+    />
+  );
 }
 
-function PopoverAnchor({
+function PopoverTitle({
+  className,
   ...props
-}: React.ComponentProps<typeof PopoverPrimitive.Anchor>) {
-  return <PopoverPrimitive.Anchor data-slot="popover-anchor" {...props} />
+}: React.ComponentProps<typeof UiPopoverTitle>) {
+  return (
+    <UiPopoverTitle
+      className={mergePartClassName("text-sm font-medium", className)}
+      {...props}
+    />
+  );
 }
 
-export { Popover, PopoverTrigger, PopoverContent, PopoverAnchor }
+function PopoverDescription({
+  className,
+  ...props
+}: React.ComponentProps<typeof UiPopoverDescription>) {
+  return (
+    <UiPopoverDescription
+      className={mergePartClassName(
+        "mt-0.5 text-xs text-muted-foreground",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export {
+  Popover,
+  PopoverArrow,
+  PopoverClose,
+  PopoverContent,
+  PopoverDescription,
+  PopoverTitle,
+  PopoverTrigger,
+};

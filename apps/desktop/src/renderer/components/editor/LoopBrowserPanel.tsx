@@ -13,11 +13,12 @@ import {
   X,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
   PopoverContent,
+  PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -67,21 +68,17 @@ function SampleFoldersPopover({
 }) {
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon-sm"
-          aria-label="Manage sample folders"
-        >
-          <MoreHorizontal size={14} />
-        </Button>
+      <PopoverTrigger
+        className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+        aria-label="Manage sample folders"
+      >
+        <MoreHorizontal size={14} aria-hidden />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 p-2">
         <div className="mb-2 flex items-center justify-between gap-2 px-1">
-          <span className="text-xs font-medium text-muted-foreground">
+          <PopoverTitle className="text-xs font-medium text-muted-foreground">
             Folders
-          </span>
+          </PopoverTitle>
           <div className="flex gap-1">
             <Button
               type="button"

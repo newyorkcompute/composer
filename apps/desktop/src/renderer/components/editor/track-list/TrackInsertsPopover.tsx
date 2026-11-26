@@ -4,6 +4,7 @@ import { useCallback, useRef, useState, useSyncExternalStore } from "react";
 import {
   Popover,
   PopoverContent,
+  PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
@@ -56,40 +57,31 @@ export function TrackInsertsPopover({ track, dispatch }: TrackInsertsPopoverProp
   const fxLabel = `${track.name} effects (${enabledCount} enabled)`;
   const warnings = useTrackWarnings(track.id);
 
-  const handleOpenAutoFocus = (event: Event) => {
-    event.preventDefault();
-    if (track.locked) {
-      headerRef.current?.focus();
-      return;
-    }
-    firstToggleRef.current?.focus();
-  };
+  const getInitialFocus = useCallback(
+    () => (track.locked ? headerRef.current : firstToggleRef.current),
+    [track.locked],
+  );
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className={cn(
-                "editor-track-fx-btn",
-                enabledCount > 0 && "is-active",
-              )}
-              aria-label={fxLabel}
-              aria-expanded={open}
-              aria-haspopup="dialog"
-              onClick={stopRowOverlay}
-              onPointerDown={stopRowOverlay}
-              onDoubleClick={stopRowOverlay}
-            >
-              FX
-              {enabledCount > 0 ? (
-                <span className="editor-track-fx-count" aria-hidden>
-                  {enabledCount}
-                </span>
-              ) : null}
-            </button>
+          <PopoverTrigger
+            className={cn(
+              "editor-track-fx-btn",
+              enabledCount > 0 && "is-active",
+            )}
+            aria-label={fxLabel}
+            onClick={stopRowOverlay}
+            onPointerDown={stopRowOverlay}
+            onDoubleClick={stopRowOverlay}
+          >
+            FX
+            {enabledCount > 0 ? (
+              <span className="editor-track-fx-count" aria-hidden>
+                {enabledCount}
+              </span>
+            ) : null}
           </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent>{fxLabel}</TooltipContent>
@@ -99,19 +91,19 @@ export function TrackInsertsPopover({ track, dispatch }: TrackInsertsPopoverProp
         side="bottom"
         sideOffset={6}
         className="editor-track-inserts-popover"
-        onOpenAutoFocus={handleOpenAutoFocus}
+        initialFocus={getInitialFocus}
         onClick={stopRowOverlay}
         onPointerDown={stopRowOverlay}
         onDoubleClick={stopRowOverlay}
       >
         <header className="editor-track-inserts-header">
-          <h2
+          <PopoverTitle
             ref={headerRef}
             tabIndex={track.locked ? -1 : undefined}
             className="editor-track-inserts-title"
           >
             {track.name}
-          </h2>
+          </PopoverTitle>
           <p className="editor-track-inserts-chain">{trackInsertChainHeading()}</p>
           {track.locked ? (
             <p className="editor-track-inserts-locked" role="note">
