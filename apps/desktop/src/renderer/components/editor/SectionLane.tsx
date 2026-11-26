@@ -1,8 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Palette, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import { createMenuController } from "@/components/ui/menu";
+import {
+  SectionContextMenu,
+  type SectionContextMenuPayload,
+} from "./SectionContextMenu";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useSetSelectionBarRange } from "@/hooks/useArrangementSession";
@@ -21,7 +26,6 @@ import {
   projectWithSectionReorderPreview,
   sectionMatchingBarRange,
   sectionRange,
-  SECTION_COLOR_SWATCHES,
   type SectionInsertionPlan,
   type SectionResizeEdge,
 } from "@/lib/editor/section-edit";
@@ -38,13 +42,6 @@ import {
   type SectionId,
   type Selection,
 } from "@/lib/project";
-
-type SectionMenuState = {
-  sectionId: SectionId | null;
-  clickedBar: Bar;
-  x: number;
-  y: number;
-} | null;
 
 type RenameSectionEventDetail = {
   sectionId: SectionId;
@@ -174,7 +171,11 @@ export function SectionLane() {
   const [editingSectionId, setEditingSectionId] = useState<SectionId | null>(null);
   const [editingName, setEditingName] = useState("");
   const pendingCreationRenameRef = useRef<Selection | null>(null);
-  const [menu, setMenu] = useState<SectionMenuState>(null);
+  const [sectionMenuController] = useState(() =>
+    createMenuController<SectionContextMenuPayload>(),
+  );
+  const skipMenuFinalFocusRef = useRef(false);
+  const lastMenuTriggerRef = useRef<HTMLElement | null>(null);
 
   const { dragPreview, reorderPreview, beginSectionDrag } = useSectionDrag({
     project,
@@ -195,15 +196,6 @@ export function SectionLane() {
     [project, reorderPreview],
   );
 
-  const menuInsertionPlan = useMemo(() => {
-    if (!menu) return null;
-    return planSectionInsertion(
-      project.sections,
-      project.lengthBars,
-      menu.clickedBar,
-    );
-  }, [menu, project.lengthBars, project.sections]);
-
   useEffect(() => {
     const handleRenameRequest = (event: Event) => {
       const detail = (event as CustomEvent<RenameSectionEventDetail>).detail;
@@ -219,17 +211,6 @@ export function SectionLane() {
     window.addEventListener(RENAME_SECTION_EVENT, handleRenameRequest);
     return () => window.removeEventListener(RENAME_SECTION_EVENT, handleRenameRequest);
   }, []);
-
-  useEffect(() => {
-    if (!menu) return;
-    const close = () => setMenu(null);
-    window.addEventListener("pointerdown", close);
-    window.addEventListener("keydown", close);
-    return () => {
-      window.removeEventListener("pointerdown", close);
-      window.removeEventListener("keydown", close);
-    };
-  }, [menu]);
 
   const barFromContextEvent = useCallback(
     (clientX: number): Bar => {
@@ -303,7 +284,7 @@ export function SectionLane() {
   }, [editingSectionId, project]);
 
   const startRename = (section: Section) => {
-    setMenu(null);
+    skipMenuFinalFocusRef.current = true;
     skipBlurCommitRef.current = false;
     pendingCreationRenameRef.current = null;
     setEditingSectionId(section.id);
@@ -338,10 +319,8 @@ export function SectionLane() {
     setEditingName("");
   };
 
-  const handleAddSectionHere = () => {
-    if (!menu) return;
-    const clickedBar = menu.clickedBar;
-    setMenu(null);
+  const handleAddSectionHere = (clickedBar: Bar) => {
+    skipMenuFinalFocusRef.current = true;
     insertSectionAtBar(clickedBar);
   };
 
@@ -351,7 +330,7 @@ export function SectionLane() {
     mode: "reorder" | SectionResizeEdge,
   ) => {
     selectSection(section);
-    setMenu(null);
+    sectionMenuController.close({ reason: "imperative" });
     beginSectionDrag(event, section, mode);
   };
 
@@ -359,6 +338,21 @@ export function SectionLane() {
     event: React.KeyboardEvent<HTMLElement>,
     section: Section,
   ) => {
+    if (
+      !editingSectionId &&
+      (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10"))
+    ) {
+      event.preventDefault();
+      selectSection(section);
+      skipMenuFinalFocusRef.current = false;
+      lastMenuTriggerRef.current = event.currentTarget;
+      void sectionMenuController.open({
+        payload: { sectionId: section.id, clickedBar: section.startBar },
+        anchor: event.currentTarget,
+        focus: "first",
+      });
+      return;
+    }
     if (event.key === "Enter") {
       event.preventDefault();
       startRename(section);
@@ -377,11 +371,25 @@ export function SectionLane() {
   ) => {
     event.preventDefault();
     event.stopPropagation();
-    setMenu({
-      sectionId,
-      clickedBar: barFromContextEvent(event.clientX),
-      x: event.clientX,
-      y: event.clientY,
+    const isKeyboardOrigin = event.clientX === 0 && event.clientY === 0;
+    const anchor =
+      isKeyboardOrigin && event.currentTarget instanceof HTMLElement
+        ? event.currentTarget
+        : { x: event.clientX, y: event.clientY };
+    const clickedBar =
+      isKeyboardOrigin && sectionId
+        ? (project.sections.find((candidate) => candidate.id === sectionId)?.startBar ??
+          1)
+        : barFromContextEvent(event.clientX);
+    skipMenuFinalFocusRef.current = false;
+    lastMenuTriggerRef.current =
+      sectionId && event.currentTarget instanceof HTMLElement
+        ? event.currentTarget
+        : null;
+    void sectionMenuController.open({
+      payload: { sectionId, clickedBar },
+      anchor,
+      focus: "first",
     });
   };
 
@@ -518,74 +526,28 @@ export function SectionLane() {
           </button>
         );
       })}
-      {menu && (
-        <div
-          className="editor-section-menu"
-          style={{ left: menu.x, top: menu.y }}
-          role="menu"
-          aria-label="Section actions"
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          {menu.sectionId && (() => {
-            const section = project.sections.find(
-              (candidate) => candidate.id === menu.sectionId,
-            );
-            if (!section) return null;
-            return (
-              <>
-                <button type="button" role="menuitem" onClick={() => startRename(section)}>
-                  Rename
-                </button>
-                <div className="editor-section-menu-label">
-                  <Palette size={12} />
-                  Color
-                </div>
-                <div className="editor-section-color-grid">
-                  {SECTION_COLOR_SWATCHES.map((color) => (
-                    <button
-                      key={color}
-                      type="button"
-                      className="editor-section-color"
-                      role="menuitem"
-                      style={{ backgroundColor: color }}
-                      onClick={() => {
-                        dispatch({
-                          type: "UPDATE_SECTION",
-                          sectionId: section.id,
-                          color,
-                        });
-                        setMenu(null);
-                      }}
-                      aria-label={`Set section color ${color}`}
-                    />
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="is-danger"
-                  onClick={() => {
-                    removeSection(section.id);
-                    setMenu(null);
-                  }}
-                >
-                  <Trash2 size={12} />
-                  Delete
-                </button>
-              </>
-            );
-          })()}
-          <button
-            type="button"
-            role="menuitem"
-            disabled={!menuInsertionPlan}
-            onClick={handleAddSectionHere}
-          >
-            <Plus size={12} />
-            Add Section Here
-          </button>
-        </div>
-      )}
+      <SectionContextMenu
+        controller={sectionMenuController}
+        sections={project.sections}
+        projectLengthBars={project.lengthBars}
+        finalFocus={() =>
+          skipMenuFinalFocusRef.current
+            ? laneRef.current?.querySelector<HTMLElement>(
+                ".editor-section-rename-input",
+              )
+            : lastMenuTriggerRef.current
+        }
+        onRename={startRename}
+        onSetColor={(sectionId, color) =>
+          dispatch({
+            type: "UPDATE_SECTION",
+            sectionId,
+            color,
+          })
+        }
+        onDelete={removeSection}
+        onAddSectionHere={handleAddSectionHere}
+      />
     </div>
   );
 }

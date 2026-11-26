@@ -2,8 +2,10 @@
 
 import * as React from "react";
 import {
+  createMenuController,
   Menu as UiMenu,
   MenuContent as UiMenuContent,
+  MenuContextTrigger as UiMenuContextTrigger,
   MenuGroup as UiMenuGroup,
   MenuGroupLabel as UiMenuGroupLabel,
   MenuItem as UiMenuItem,
@@ -12,25 +14,28 @@ import {
   MenuRadioGroup as UiMenuRadioGroup,
   MenuRadioItem as UiMenuRadioItem,
   MenuSeparator as UiMenuSeparator,
+  MenuShortcut as UiMenuShortcut,
   MenuTrigger as UiMenuTrigger,
+  type MenuController,
 } from "@ui-sdk/react/menu";
 
 import { mergePartClassName } from "@/components/ui/merge-part-class-name";
 
 const Menu = UiMenu;
 const MenuTrigger = UiMenuTrigger;
+const MenuContextTrigger = UiMenuContextTrigger;
 const MenuGroup = UiMenuGroup;
 const MenuGroupLabel = UiMenuGroupLabel;
 const MenuRadioGroup = UiMenuRadioGroup;
 const MenuItemIndicator = UiMenuItemIndicator;
 
-function MenuContent({
+function MenuContent<Payload = unknown>({
   className,
   sideOffset = 4,
   ...props
-}: React.ComponentProps<typeof UiMenuContent>) {
+}: React.ComponentProps<typeof UiMenuContent<Payload>>) {
   return (
-    <UiMenuContent
+    <UiMenuContent<Payload>
       sideOffset={sideOffset}
       className={mergePartClassName(
         "z-50 m-0 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
@@ -48,7 +53,7 @@ function MenuItem({
   return (
     <UiMenuItem
       className={mergePartClassName(
-        "flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-2 text-left text-[0.8rem] font-medium outline-none select-none transition-colors data-highlighted:bg-muted data-highlighted:text-foreground data-disabled:opacity-50",
+        "flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-2 text-left text-[0.8rem] font-medium outline-none select-none transition-colors data-highlighted:bg-muted data-highlighted:text-foreground data-destructive:text-destructive data-destructive:data-highlighted:text-destructive data-disabled:opacity-50 [&_[data-slot=menu-shortcut]]:ml-auto [&_[data-slot=menu-shortcut]]:pl-6 [&_[data-slot=menu-shortcut]]:font-mono [&_[data-slot=menu-shortcut]]:text-[0.6875rem] [&_[data-slot=menu-shortcut]]:font-normal [&_[data-slot=menu-shortcut]]:text-muted-foreground",
         className,
       )}
       {...props}
@@ -98,9 +103,26 @@ function MenuSeparator({
   );
 }
 
+function MenuShortcut({
+  className,
+  ...props
+}: React.ComponentProps<typeof UiMenuShortcut>) {
+  return (
+    <UiMenuShortcut
+      className={mergePartClassName(
+        "ml-auto pl-6 font-mono text-[0.6875rem] font-normal text-muted-foreground",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 export {
+  createMenuController,
   Menu,
   MenuContent,
+  MenuContextTrigger,
   MenuGroup,
   MenuGroupLabel,
   MenuItem,
@@ -109,5 +131,7 @@ export {
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
+  MenuShortcut,
   MenuTrigger,
+  type MenuController,
 };

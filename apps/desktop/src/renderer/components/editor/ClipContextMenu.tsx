@@ -1,71 +1,89 @@
 "use client";
 
-import { createPortal } from "react-dom";
 import { Palette } from "lucide-react";
 
+import {
+  Menu,
+  MenuContent,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+  type MenuController,
+} from "@/components/ui/menu";
 import { CLIP_COLOR_SWATCHES } from "@/lib/editor/clip-color";
 import type { ClipId, TrackId } from "@/lib/project";
 
 export type ClipContextMenuState = {
   trackId: TrackId;
   clipId: ClipId;
-  x: number;
-  y: number;
 };
 
 export type ClipContextMenuProps = {
-  menu: ClipContextMenuState;
-  onClose: () => void;
-  onSetColor: (color: string) => void;
-  onResetColor: () => void;
+  controller: MenuController<ClipContextMenuState>;
+  onSetColor: (trackId: TrackId, clipId: ClipId, color: string) => void;
+  onResetColor: (trackId: TrackId, clipId: ClipId) => void;
 };
 
 export function ClipContextMenu({
-  menu,
-  onClose,
+  controller,
   onSetColor,
   onResetColor,
 }: ClipContextMenuProps) {
-  return createPortal(
-    <div
-      className="editor-section-menu editor-clip-menu"
-      style={{ left: menu.x, top: menu.y }}
-      role="menu"
-      aria-label="Clip actions"
-      onPointerDown={(event) => event.stopPropagation()}
-      onContextMenu={(event) => event.preventDefault()}
-    >
-      <div className="editor-section-menu-label">
-        <Palette size={12} />
-        Color
-      </div>
-      <div className="editor-section-color-grid">
-        {CLIP_COLOR_SWATCHES.map((color) => (
-          <button
-            key={color}
-            type="button"
-            className="editor-section-color"
-            role="menuitem"
-            style={{ backgroundColor: color }}
-            onClick={() => {
-              onSetColor(color);
-              onClose();
-            }}
-            aria-label={`Set clip color ${color}`}
-          />
-        ))}
-      </div>
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          onResetColor();
-          onClose();
-        }}
+  const handleAction = (value: string) => {
+    const payload = controller.getPayload();
+    if (!payload) return;
+    if (value === "reset-color") {
+      onResetColor(payload.trackId, payload.clipId);
+      return;
+    }
+    if (value.startsWith("color:")) {
+      onSetColor(payload.trackId, payload.clipId, value.slice("color:".length));
+    }
+  };
+
+  return (
+    <Menu controller={controller} onAction={handleAction}>
+      <MenuContent<ClipContextMenuState>
+        side="bottom"
+        align="start"
+        sideOffset={2}
+        collisionPadding={8}
+        className="min-w-40"
+        aria-label="Clip actions"
+        onContextMenu={(event) => event.preventDefault()}
       >
-        Reset to default
-      </button>
-    </div>,
-    document.body,
+        {(state) =>
+          state.payload ? (
+            <>
+              <MenuGroup>
+                <MenuGroupLabel className="flex items-center gap-1.5 px-2 py-1 text-[0.6875rem] font-medium text-muted-foreground">
+                  <Palette size={12} aria-hidden />
+                  Color
+                </MenuGroupLabel>
+                <div className="grid grid-cols-4 gap-1 px-1.5 pb-1.5">
+                  {CLIP_COLOR_SWATCHES.map((color) => (
+                    <MenuItem
+                      key={color}
+                      value={`color:${color}`}
+                      label={`Set clip color ${color}`}
+                      aria-label={`Set clip color ${color}`}
+                      className="h-5 min-h-0 justify-center rounded-[3px] border border-white/20 p-0 data-highlighted:ring-2 data-highlighted:ring-ring data-highlighted:ring-offset-1 data-highlighted:ring-offset-popover"
+                      style={{ backgroundColor: color }}
+                    >
+                      <span className="sr-only">Set clip color {color}</span>
+                    </MenuItem>
+                  ))}
+                </div>
+              </MenuGroup>
+              <MenuSeparator />
+              <MenuItem value="reset-color" className="py-1.5">
+                Reset to default
+              </MenuItem>
+            </>
+          ) : null
+        }
+      </MenuContent>
+    </Menu>
   );
 }

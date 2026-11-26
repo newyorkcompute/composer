@@ -1,8 +1,13 @@
 "use client";
 
-import { useMemo, useReducer } from "react";
+import { useMemo, useReducer, useState } from "react";
 import { Loader2 } from "lucide-react";
 
+import {
+  ConfirmAlertDialog,
+  createConfirm,
+  type ConfirmAlertDialogPayload,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   isMusicFinetuneCreateCancelledEnvelope,
@@ -53,6 +58,9 @@ export function SoundProfilesSection({ enabled }: SoundProfilesSectionProps) {
   } = useMusicFinetuneProfiles(enabled);
 
   const [ui, dispatch] = useReducer(uiReducer, initialUiState);
+  const [confirmDelete] = useState(() =>
+    createConfirm<ConfirmAlertDialogPayload>(),
+  );
 
   const selectedProfile = useMemo(
     () => profiles.find((profile) => profile.id === selection?.finetuneId),
@@ -135,9 +143,12 @@ export function SoundProfilesSection({ enabled }: SoundProfilesSectionProps) {
   };
 
   const deleteProfile = async (profile: MusicFinetune) => {
-    const confirmed = window.confirm(
-      `Delete "${profile.name}"? This cannot be undone.`,
-    );
+    const confirmed = await confirmDelete({
+      title: `Delete "${profile.name}"?`,
+      description: "This cannot be undone.",
+      confirmLabel: "Delete profile",
+      destructive: true,
+    });
     if (!confirmed) return;
     dispatch({ type: "set-busy-profile", profileId: profile.id });
     setError(null);
@@ -266,6 +277,10 @@ export function SoundProfilesSection({ enabled }: SoundProfilesSectionProps) {
           {error ?? ui.feedback}
         </p>
       )}
+      <ConfirmAlertDialog
+        controller={confirmDelete.controller}
+        agentConfirm="Permanently deletes this sound profile"
+      />
     </section>
   );
 }

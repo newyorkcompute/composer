@@ -1033,105 +1033,6 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 24%, transparent);
 }
 
-.editor-section-menu {
-  position: fixed;
-  z-index: 40;
-  display: grid;
-  gap: 0.25rem;
-  min-width: 9rem;
-  border: 1px solid color-mix(in oklab, var(--border-strong) 58%, transparent);
-  border-radius: var(--radius-floating);
-  background: var(--material-floating);
-  box-shadow: var(--shadow-floating);
-  padding: 0.35rem;
-  backdrop-filter: blur(18px) saturate(135%);
-}
-
-.editor-lane-menu {
-  min-width: 13rem;
-}
-
-.editor-track-menu {
-  min-width: 12rem;
-}
-
-.editor-section-menu button,
-.editor-section-menu-label {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 1.5rem;
-  border: none;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--foreground);
-  font-size: var(--type-label-size);
-  text-align: left;
-  padding: 0 0.45rem;
-}
-
-.editor-section-menu button {
-  justify-content: space-between;
-}
-
-.editor-section-menu button:hover,
-.editor-section-menu button:focus-visible {
-  background: var(--surface-2);
-  outline: none;
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ring) 22%, transparent);
-}
-
-.editor-section-menu button:active {
-  transform: scale(0.985);
-}
-
-.editor-section-menu button:disabled {
-  color: var(--text-muted);
-  cursor: default;
-  opacity: 0.55;
-}
-
-.editor-section-menu button:disabled:hover {
-  background: transparent;
-}
-
-.editor-section-menu button.is-danger {
-  color: var(--danger);
-}
-
-.editor-menu-shortcut {
-  margin-left: 1.5rem;
-  color: var(--text-muted);
-  font-family: var(--font-family-mono);
-  font-size: 0.6875rem;
-}
-
-.editor-menu-separator {
-  height: 1px;
-  margin: 0.25rem 0.2rem;
-  border: none;
-  background: var(--border-subtle);
-}
-
-.editor-section-menu-label {
-  color: var(--muted-foreground);
-  pointer-events: none;
-}
-
-.editor-section-color-grid {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.25rem;
-  padding: 0 0.25rem 0.25rem;
-}
-
-.editor-section-color-grid .editor-section-color {
-  min-height: 1.25rem;
-  border: 1px solid rgb(255 255 255 / 20%);
-  border-radius: 2px;
-  padding: 0;
-}
-
 .editor-ruler {
   position: relative;
   height: calc(var(--editor-cycle-lane-height) + 28px);
@@ -4063,7 +3964,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 @media (forced-colors: active) {
   .ui-select-field:focus-within,
   .editor-section-add:focus-visible,
-  .editor-section-menu button:focus-visible,
+  [data-slot="menu-item"][data-highlighted],
   .editor-ruler-interactive:focus-visible,
   .editor-resize-handle:focus-visible,
   .editor-cycle-body:focus-visible {

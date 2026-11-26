@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { ComposerLogo } from "@/components/brand/ComposerLogo";
 import { ProjectSettingsPopover } from "@/components/editor/ProjectSettingsPopover";
+import { ConfirmAlertDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -144,6 +145,7 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
     isBouncing,
     canExportMidi,
     bounceProgressText,
+    exportConfirmController,
   } = useProjectExport();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -306,6 +308,7 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
             document.body,
           )
         : null}
+      <ConfirmAlertDialog controller={exportConfirmController} />
     </header>
   );
 }
