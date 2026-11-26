@@ -28,6 +28,8 @@ For a change the user can see (UI, playback, or other behavior), run it and atta
 
 A lockfile bump, workflow-only change, or other change with no visible behavior can rely on tests and CI.
 
+Before opening a PR, run the `thermo-nuclear-code-quality-review` skill on the branch's changes.
+
 # Agent delegation
 
 Delegate small, well-scoped implementation tasks to the `composer-2.5` model.
