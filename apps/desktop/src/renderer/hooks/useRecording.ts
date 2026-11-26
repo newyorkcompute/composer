@@ -72,15 +72,25 @@ export function useRecording(): {
     null,
   );
 
-  const importGuardRef = useRef(createImportGuard());
+  const importGuardRef = useRef<ReturnType<typeof createImportGuard> | null>(null);
+  const getImportGuard = useCallback(() => {
+    if (importGuardRef.current === null) {
+      importGuardRef.current = createImportGuard();
+    }
+    return importGuardRef.current;
+  }, []);
   const startBeatRef = useRef(0);
   const recordingKindRef = useRef<"audio" | "midi">("audio");
   const targetTrackIdRef = useRef<string | undefined>(undefined);
   const targetSelectionRef = useRef(store.committed.selection);
-  const audioRecorderRef = useRef(new AudioRecorder());
-  const midiRecorderRef = useRef(
-    new MidiInputRecorder(() => playbackEngine.getCurrentBeat()),
-  );
+  const audioRecorderRef = useRef<AudioRecorder | null>(null);
+  const getAudioRecorder = useCallback(() => {
+    if (audioRecorderRef.current === null) {
+      audioRecorderRef.current = new AudioRecorder();
+    }
+    return audioRecorderRef.current;
+  }, []);
+  const midiRecorderRef = useRef<MidiInputRecorder | null>(null);
   const stagedAssetPathRef = useRef<string | null>(null);
   const importTokenRef = useRef<ReturnType<typeof beginImportBatch>["token"] | null>(
     null,
@@ -90,13 +100,11 @@ export function useRecording(): {
   const startInFlightRef = useRef(false);
 
   useLayoutEffect(() => {
-    if (importGuardRef.current.projectGeneration !== projectGeneration) {
-      importGuardRef.current = bumpProjectGeneration(
-        importGuardRef.current,
-        projectGeneration,
-      );
+    const guard = getImportGuard();
+    if (guard.projectGeneration !== projectGeneration) {
+      importGuardRef.current = bumpProjectGeneration(guard, projectGeneration);
     }
-  }, [projectGeneration]);
+  }, [getImportGuard, projectGeneration]);
 
   useEffect(() => {
     if (!recordingNotice) return;
@@ -117,7 +125,7 @@ export function useRecording(): {
 
     try {
       if (kind === "audio") {
-        const wav = audioRecorderRef.current.stop();
+        const wav = getAudioRecorder().stop();
         if (typeof window.composer.files.importAudioData !== "function") {
           throw new Error(
             "Recording needs an app restart (preload out of date). Quit and relaunch Composer.",
@@ -135,7 +143,7 @@ export function useRecording(): {
         stagedAssetPath = imported.assetPath;
         stagedAssetPathRef.current = imported.assetPath;
 
-        if (isImportStale(importGuardRef.current, token)) {
+        if (isImportStale(getImportGuard(), token)) {
           await cleanupStagedAsset(imported.assetPath, token);
           return;
         }
@@ -153,7 +161,7 @@ export function useRecording(): {
           preferTrackId,
         });
 
-        if (isImportStale(importGuardRef.current, token)) {
+        if (isImportStale(getImportGuard(), token)) {
           await cleanupStagedAsset(imported.assetPath, token);
           return;
         }
@@ -162,7 +170,7 @@ export function useRecording(): {
         dispatch({ type: "SET_SELECTION", selection: result.selection });
         stagedAssetPathRef.current = null;
       } else {
-        const notes = midiRecorderRef.current.finish();
+        const notes = midiRecorderRef.current?.finish() ?? [];
         const result = buildRecordedMidiApply({
           committed: store.committed,
           notes,
@@ -171,7 +179,7 @@ export function useRecording(): {
           preferTrackId,
         });
 
-        if (token && isImportStale(importGuardRef.current, token)) {
+        if (token && isImportStale(getImportGuard(), token)) {
           return;
         }
 
@@ -197,7 +205,7 @@ export function useRecording(): {
         stopPlayback();
       }
     }
-  }, [dispatch, stopPlayback, store.committed]);
+  }, [dispatch, getAudioRecorder, getImportGuard, stopPlayback, store.committed]);
 
   const startRecording = useCallback(async () => {
     if (
@@ -227,7 +235,7 @@ export function useRecording(): {
     };
     startBeatRef.current = playbackEngine.getCurrentBeat();
 
-    const batch = beginImportBatch(importGuardRef.current);
+    const batch = beginImportBatch(getImportGuard());
     importGuardRef.current = batch.guard;
     importTokenRef.current = batch.token;
 
@@ -239,7 +247,7 @@ export function useRecording(): {
       if (kind === "midi") {
         await midiRecorderRef.current.start();
       } else {
-        await audioRecorderRef.current.start();
+        await getAudioRecorder().start();
       }
     } catch (error) {
       importTokenRef.current = null;
@@ -258,7 +266,15 @@ export function useRecording(): {
     if (!isPlaying) {
       await play();
     }
-  }, [isPlaying, isPreviewActive, play, project.selection, project.tracks]);
+  }, [
+    getAudioRecorder,
+    getImportGuard,
+    isPlaying,
+    isPreviewActive,
+    play,
+    project.selection,
+    project.tracks,
+  ]);
 
   const toggleRecording = useCallback(async () => {
     if (isRecording) {

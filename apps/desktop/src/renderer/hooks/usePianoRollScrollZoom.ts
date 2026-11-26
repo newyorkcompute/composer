@@ -128,17 +128,6 @@ export function usePianoRollScrollZoom({
     }
   }, [gridContentRef, gridScrollRef]);
 
-  if (horizontalWheelZoomRef.current === null) {
-    horizontalWheelZoomRef.current = createCoalescedHorizontalWheelZoom({
-      getPixelsPerBeat: () => pixelsPerBeatRef.current,
-      setPixelsPerBeat: (value) => setPixelsPerBeatRef.current(value),
-      applyWheelDelta: pianoWheelZoomPixelsPerBeat,
-      pendingZoomScroll,
-      previewZoom: previewHorizontalZoom,
-      clearZoomPreview: clearHorizontalZoomPreview,
-    });
-  }
-
   const syncKeyboardScroll = useCallback(
     (scrollTop: number) => {
       if (keyboardScrollRef.current) {
@@ -289,13 +278,24 @@ export function usePianoRollScrollZoom({
   );
 
   useLayoutEffect(() => {
+    const zoom = createCoalescedHorizontalWheelZoom({
+      getPixelsPerBeat: () => pixelsPerBeatRef.current,
+      setPixelsPerBeat: (value) => setPixelsPerBeatRef.current(value),
+      applyWheelDelta: pianoWheelZoomPixelsPerBeat,
+      pendingZoomScroll,
+      previewZoom: previewHorizontalZoom,
+      clearZoomPreview: clearHorizontalZoomPreview,
+    });
+    horizontalWheelZoomRef.current = zoom;
+    return () => {
+      zoom.dispose();
+      horizontalWheelZoomRef.current = null;
+    };
+  }, [clearHorizontalZoomPreview, previewHorizontalZoom]);
+
+  useLayoutEffect(() => {
     horizontalWheelZoomRef.current?.syncPixelsPerBeat(pixelsPerBeat);
   }, [pixelsPerBeat]);
-
-  useEffect(
-    () => () => horizontalWheelZoomRef.current?.dispose(),
-    [],
-  );
 
   useEffect(() => {
     const gridEl = gridScrollRef.current;

@@ -301,21 +301,6 @@ export function useEditorShell(params: {
     }
   }, []);
 
-  if (horizontalWheelZoomRef.current === null) {
-    horizontalWheelZoomRef.current = createCoalescedHorizontalWheelZoom({
-      getPixelsPerBeat: () => pixelsPerBeatRef.current,
-      setPixelsPerBeat: (value) => setPixelsPerBeatRef.current(value),
-      applyWheelDelta: (current, delta) =>
-        Math.max(
-          minPixelsPerBeatRef.current,
-          clampPixelsPerBeat(current * wheelZoomFactor(delta)),
-        ),
-      pendingZoomScroll,
-      previewZoom: previewHorizontalZoom,
-      clearZoomPreview: clearHorizontalZoomPreview,
-    });
-  }
-
   const finalizeHorizontalWheelZoom = useCallback(() => {
     horizontalWheelZoomRef.current?.finalizePreview();
     clearHorizontalZoomPreview();
@@ -356,13 +341,28 @@ export function useEditorShell(params: {
   useEffect(() => () => scrollSyncRef.current!.cancel(), []);
 
   useLayoutEffect(() => {
+    const zoom = createCoalescedHorizontalWheelZoom({
+      getPixelsPerBeat: () => pixelsPerBeatRef.current,
+      setPixelsPerBeat: (value) => setPixelsPerBeatRef.current(value),
+      applyWheelDelta: (current, delta) =>
+        Math.max(
+          minPixelsPerBeatRef.current,
+          clampPixelsPerBeat(current * wheelZoomFactor(delta)),
+        ),
+      pendingZoomScroll,
+      previewZoom: previewHorizontalZoom,
+      clearZoomPreview: clearHorizontalZoomPreview,
+    });
+    horizontalWheelZoomRef.current = zoom;
+    return () => {
+      zoom.dispose();
+      horizontalWheelZoomRef.current = null;
+    };
+  }, [clearHorizontalZoomPreview, previewHorizontalZoom]);
+
+  useLayoutEffect(() => {
     horizontalWheelZoomRef.current?.syncPixelsPerBeat(pixelsPerBeat);
   }, [pixelsPerBeat]);
-
-  useEffect(
-    () => () => horizontalWheelZoomRef.current?.dispose(),
-    [],
-  );
 
   useEffect(() => {
     if (didSetInitialScroll.current) return;

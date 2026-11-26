@@ -52,22 +52,23 @@ export function useEditorFileImport(params: {
   const [importError, setImportError] = useState<string | null>(null);
   const [isFileDragOver, setIsFileDragOver] = useState(false);
   const importGuardRef = useRef<ReturnType<typeof createImportGuard> | null>(null);
-  if (importGuardRef.current === null) {
-    importGuardRef.current = createImportGuard();
-  }
+  const getImportGuard = useCallback(() => {
+    if (importGuardRef.current === null) {
+      importGuardRef.current = createImportGuard();
+    }
+    return importGuardRef.current;
+  }, []);
   const projectGenerationRef = useRef(projectGeneration);
   useLayoutEffect(() => {
     projectGenerationRef.current = projectGeneration;
   });
 
   useLayoutEffect(() => {
-    if (importGuardRef.current!.projectGeneration !== projectGeneration) {
-      importGuardRef.current = bumpProjectGeneration(
-        importGuardRef.current!,
-        projectGeneration,
-      );
+    const guard = getImportGuard();
+    if (guard.projectGeneration !== projectGeneration) {
+      importGuardRef.current = bumpProjectGeneration(guard, projectGeneration);
     }
-  }, [projectGeneration]);
+  }, [getImportGuard, projectGeneration]);
 
   const importContext = useCallback(
     (): ImportContext => ({ projectGeneration: projectGenerationRef.current }),
@@ -77,7 +78,7 @@ export function useEditorFileImport(params: {
   const getImportDeps = useCallback(
     (): EditorFileImportDeps => ({
       guard: {
-        get: () => importGuardRef.current!,
+        get: getImportGuard,
         set: (guard) => {
           importGuardRef.current = guard;
         },
@@ -90,7 +91,7 @@ export function useEditorFileImport(params: {
           : undefined,
       importContext,
     }),
-    [dispatch, importContext],
+    [dispatch, getImportGuard, importContext],
   );
 
   // Hybrid is intentional — do not "fix" to all-project or all-committed:
@@ -123,7 +124,7 @@ export function useEditorFileImport(params: {
 
   const handleMidiImport = useCallback(async () => {
     setImportError(null);
-    const batch = beginImportBatch(importGuardRef.current!);
+    const batch = beginImportBatch(getImportGuard());
     importGuardRef.current = batch.guard;
     const imported = await window.composer.files.importMidi();
     if (!imported) return;
@@ -140,15 +141,15 @@ export function useEditorFileImport(params: {
         error instanceof Error ? error.message : "MIDI import failed.",
       );
     }
-  }, [getImportDeps, store.committed]);
+  }, [getImportDeps, getImportGuard, store.committed]);
 
   const handleAudioImport = useCallback(async () => {
     setImportError(null);
-    const batch = beginImportBatch(importGuardRef.current!);
+    const batch = beginImportBatch(getImportGuard());
     importGuardRef.current = batch.guard;
     const imported = await window.composer.files.importAudio();
     if (!imported) return;
-    if (isImportStale(importGuardRef.current!, batch.token)) {
+    if (isImportStale(getImportGuard(), batch.token)) {
       await cleanupStagedAsset(imported.assetPath, batch.token);
       return;
     }
@@ -165,7 +166,7 @@ export function useEditorFileImport(params: {
         error instanceof Error ? error.message : "Audio import failed.",
       );
     }
-  }, [getImportDeps, store.committed]);
+  }, [getImportDeps, getImportGuard, store.committed]);
 
   const handleDroppedFiles = useCallback(
     async (fileList: FileList | File[], dropOptions: DropImportOptions = {}) => {
@@ -190,14 +191,14 @@ export function useEditorFileImport(params: {
         setImportError("Sample library import is unavailable. Restart Composer.");
         return;
       }
-      const batch = beginImportBatch(importGuardRef.current!);
+      const batch = beginImportBatch(getImportGuard());
       importGuardRef.current = batch.guard;
       try {
         const imported = await window.composer.library.importEntry(
           entryId,
           importContext(),
         );
-        if (isImportStale(importGuardRef.current!, batch.token)) {
+        if (isImportStale(getImportGuard(), batch.token)) {
           await cleanupStagedAsset(imported.assetPath, batch.token);
           return;
         }
@@ -214,7 +215,7 @@ export function useEditorFileImport(params: {
         );
       }
     },
-    [getImportDeps, importContext, store.committed],
+    [getImportDeps, getImportGuard, importContext, store.committed],
   );
 
   const handleFileDragEnter = useCallback((event: React.DragEvent<HTMLDivElement>) => {
