@@ -24,11 +24,14 @@ describe("TrackRow FX interactions", () => {
         track={createMidiTrackFixture()}
         index={0}
         isSelected={false}
+        isDragging={false}
         isAudible
+        accentColor="var(--track-0)"
         trackRowHeight={48}
         dispatch={vi.fn()}
         onSelectTrack={onSelectTrack}
         onOpenTrack={onOpenTrack}
+        onBeginTrackDrag={vi.fn()}
         automationUi={automationHidden}
         project={projectFixture}
       />,
@@ -53,11 +56,14 @@ describe("TrackRow FX interactions", () => {
         track={createMidiTrackFixture()}
         index={0}
         isSelected={false}
+        isDragging={false}
         isAudible
+        accentColor="var(--track-0)"
         trackRowHeight={48}
         dispatch={dispatch}
         onSelectTrack={onSelectTrack}
         onOpenTrack={onOpenTrack}
+        onBeginTrackDrag={vi.fn()}
         automationUi={automationHidden}
         project={projectFixture}
       />,

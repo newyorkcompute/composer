@@ -90,7 +90,8 @@ export function clipBlockPropsAreEqual(
     prev.cacheNamespace !== next.cacheNamespace ||
     prev.trackId !== next.trackId ||
     prev.trackKind !== next.trackKind ||
-    prev.trackName !== next.trackName
+    prev.trackName !== next.trackName ||
+    prev.trackAccentColor !== next.trackAccentColor
   ) {
     return false;
   }

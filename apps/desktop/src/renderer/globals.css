@@ -1249,10 +1249,21 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-track-header.is-selected {
-  background: var(--surface-2);
+  background: color-mix(in oklab, var(--accent-selection) 34%, var(--surface-2));
   box-shadow:
-    inset 3px 0 0 var(--accent-selection),
-    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 18%, transparent);
+    inset 5px 0 0 var(--accent-selection),
+    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 58%, transparent);
+}
+
+.editor-track-header.is-dragging {
+  cursor: grabbing;
+  opacity: 0.94;
+  z-index: 2;
+  background: color-mix(in oklab, var(--accent-selection) 40%, var(--surface-2));
+  box-shadow:
+    inset 5px 0 0 var(--accent-selection),
+    0 6px 18px rgb(0 0 0 / 38%),
+    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 65%, transparent);
 }
 
 .editor-track-header.is-inaudible .editor-track-type-tile,
@@ -1301,7 +1312,12 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   z-index: 0;
   border: 0;
   background: transparent;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+}
+
+.editor-track-select-overlay:active {
+  cursor: grabbing;
 }
 
 .editor-track-type-tile {
@@ -1317,6 +1333,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   box-shadow:
     inset 0 1px rgb(255 255 255 / 18%),
     inset 0 -1px rgb(0 0 0 / 18%);
+  pointer-events: none;
 }
 
 .editor-track-type-icon {
@@ -1332,6 +1349,12 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   flex-direction: column;
   justify-content: center;
   gap: 0.0625rem;
+  pointer-events: none;
+}
+
+.editor-track-identity input,
+.editor-track-identity .editor-track-instrument-select {
+  pointer-events: auto;
 }
 
 .editor-track-name-row {
@@ -2204,6 +2227,29 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   position: relative;
   border-bottom: 1px solid var(--border-subtle);
   contain: layout style paint;
+  transition:
+    background-color var(--motion-ui) var(--ease-out),
+    box-shadow var(--motion-ui) var(--ease-out);
+}
+
+.editor-clip-row.is-selected {
+  background: color-mix(in oklab, var(--accent-selection) 22%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 48%, transparent);
+}
+
+.editor-clip-row.is-selected .editor-clip:not(.is-selected) {
+  outline: 1px solid color-mix(in oklab, var(--accent-selection) 70%, transparent);
+  outline-offset: -1px;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 35%, transparent),
+    0 0 0 1px color-mix(in oklab, var(--accent-selection) 22%, transparent);
+}
+
+.editor-clip-row.is-dragging {
+  background: color-mix(in oklab, var(--accent-selection) 26%, transparent);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 55%, transparent);
 }
 
 .editor-audio-generation-draft {

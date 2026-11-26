@@ -1,3 +1,4 @@
+import type { PointerEvent as ReactPointerEvent } from "react";
 import type {
   BarRange,
   ClipId,
@@ -15,11 +16,15 @@ export type TrackRowProps = {
   track: Track;
   index: number;
   isSelected: boolean;
+  isDragging: boolean;
   isAudible: boolean;
+  /** Stable accent CSS color that follows the track across reorders. */
+  accentColor: string;
   trackRowHeight: number;
   dispatch: (action: StoreAction) => void;
   onSelectTrack: (trackId: TrackId) => void;
   onOpenTrack: (trackId: TrackId) => void;
+  onBeginTrackDrag: (event: ReactPointerEvent<HTMLElement>, track: Track) => void;
   automationUi: AutomationLaneUiSnapshot;
   project: Pick<Project, "lengthBars" | "timeSignature">;
 };
@@ -100,11 +105,14 @@ export function areTrackRowPropsEqual(
     previous.track === next.track &&
     previous.index === next.index &&
     previous.isSelected === next.isSelected &&
+    previous.isDragging === next.isDragging &&
     previous.isAudible === next.isAudible &&
+    previous.accentColor === next.accentColor &&
     previous.trackRowHeight === next.trackRowHeight &&
     previous.dispatch === next.dispatch &&
     previous.onSelectTrack === next.onSelectTrack &&
     previous.onOpenTrack === next.onOpenTrack &&
+    previous.onBeginTrackDrag === next.onBeginTrackDrag &&
     previous.project === next.project &&
     automationUiEqual(previous.automationUi, next.automationUi)
   );

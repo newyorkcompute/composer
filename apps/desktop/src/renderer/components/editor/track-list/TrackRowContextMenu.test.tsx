@@ -32,11 +32,14 @@ function renderTrackRow(
       track={track}
       index={0}
       isSelected={false}
+      isDragging={false}
       isAudible
+      accentColor="var(--track-0)"
       trackRowHeight={48}
       dispatch={dispatch}
       onSelectTrack={onSelectTrack}
       onOpenTrack={onOpenTrack}
+      onBeginTrackDrag={vi.fn()}
       automationUi={automationHidden}
       project={projectFixture}
       {...overrides}
