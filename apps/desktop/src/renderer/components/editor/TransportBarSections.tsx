@@ -43,6 +43,97 @@ interface TransportPlaybackClusterProps {
   }) => void;
 }
 
+function RecordToggleButton({
+  isRecording,
+  canRecord,
+  onToggleRecording,
+}: {
+  isRecording: boolean;
+  canRecord: boolean;
+  onToggleRecording: () => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          size="icon-sm"
+          className={isRecording ? "editor-transport-record-active" : undefined}
+          onClick={onToggleRecording}
+          aria-label={isRecording ? "Stop recording" : "Record"}
+          aria-pressed={isRecording}
+          disabled={!canRecord && !isRecording}
+        >
+          <Circle size={16} fill={isRecording ? "currentColor" : "none"} />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{isRecording ? "Stop recording (R)" : "Record (R)"}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function PlayStopButton({
+  active,
+  disabled,
+  onTransportToggle,
+}: {
+  active: boolean;
+  disabled: boolean;
+  onTransportToggle: () => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          size="icon-sm"
+          onClick={onTransportToggle}
+          aria-label={active ? "Stop" : "Play"}
+          disabled={disabled}
+        >
+          {active ? (
+            <Square size={16} fill="currentColor" />
+          ) : (
+            <Play size={16} fill="currentColor" />
+          )}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{active ? "Stop (Space)" : "Play (Space)"}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+function CycleToggleButton({
+  cycleEnabled,
+  disabled,
+  onClick,
+}: {
+  cycleEnabled: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          size="icon-sm"
+          variant={cycleEnabled ? "default" : "ghost"}
+          onClick={onClick}
+          aria-label={cycleEnabled ? "Disable cycle" : "Enable cycle"}
+          aria-pressed={cycleEnabled}
+          disabled={disabled}
+        >
+          <Repeat size={16} />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        {cycleEnabled ? "Disable cycle playback" : "Enable cycle playback"}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function TransportPlaybackCluster({
   isRecording,
   canRecord,
@@ -57,66 +148,27 @@ export function TransportPlaybackCluster({
 }: TransportPlaybackClusterProps) {
   return (
     <div className="editor-transport-playback-cluster">
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            size="icon-sm"
-            className={isRecording ? "editor-transport-record-active" : undefined}
-            onClick={onToggleRecording}
-            aria-label={isRecording ? "Stop recording" : "Record"}
-            aria-pressed={isRecording}
-            disabled={!canRecord && !isRecording}
-          >
-            <Circle size={16} fill={isRecording ? "currentColor" : "none"} />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>{isRecording ? "Stop recording (R)" : "Record (R)"}</TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            size="icon-sm"
-            onClick={onTransportToggle}
-            aria-label={isPlaying || isRecording ? "Stop" : "Play"}
-            disabled={isBouncing}
-          >
-            {isPlaying || isRecording ? (
-              <Square size={16} fill="currentColor" />
-            ) : (
-              <Play size={16} fill="currentColor" />
-            )}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          {isPlaying || isRecording ? "Stop (Space)" : "Play (Space)"}
-        </TooltipContent>
-      </Tooltip>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            type="button"
-            size="icon-sm"
-            variant={cycleEnabled ? "default" : "ghost"}
-            onClick={() =>
-              onToggleCycle({
-                playheadBeat: playbackEngine.getCurrentBeat(),
-                beatsPerBar,
-                projectEndBeat,
-              })
-            }
-            aria-label={cycleEnabled ? "Disable cycle" : "Enable cycle"}
-            aria-pressed={cycleEnabled}
-            disabled={isBouncing || isRecording}
-          >
-            <Repeat size={16} />
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          {cycleEnabled ? "Disable cycle playback" : "Enable cycle playback"}
-        </TooltipContent>
-      </Tooltip>
+      <RecordToggleButton
+        isRecording={isRecording}
+        canRecord={canRecord}
+        onToggleRecording={onToggleRecording}
+      />
+      <PlayStopButton
+        active={isPlaying || isRecording}
+        disabled={isBouncing}
+        onTransportToggle={onTransportToggle}
+      />
+      <CycleToggleButton
+        cycleEnabled={cycleEnabled}
+        disabled={isBouncing || isRecording}
+        onClick={() =>
+          onToggleCycle({
+            playheadBeat: playbackEngine.getCurrentBeat(),
+            beatsPerBar,
+            projectEndBeat,
+          })
+        }
+      />
     </div>
   );
 }
