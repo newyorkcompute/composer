@@ -93,6 +93,29 @@ function pidAlive(pid) {
   }
 }
 
+function processStat(pid) {
+  try {
+    return execFileSync("ps", ["-o", "stat=", "-p", String(pid)], {
+      encoding: "utf8",
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
+/** A pid that still owns the debug port. Zombies pass kill(pid, 0) until reaped. */
+function pidBlocking(pid) {
+  if (!pidAlive(pid)) return false;
+  return !processStat(pid).startsWith("Z");
+}
+
+async function waitUntilUnblocked(pids, timeoutMs) {
+  const deadline = Date.now() + timeoutMs;
+  while (pids.some((pid) => pidBlocking(pid)) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+}
+
 function dataDirNeedles(userDataDir) {
   const needles = new Set([userDataDir]);
   try {
@@ -686,8 +709,12 @@ async function commandLaunch(flags) {
     }
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  await commandCleanup({ dryRun: false, quiet: true });
-  fail(lastError, `Launch was cleaned up. Read ${logPath}, then launch again.`);
+  const cleaned = await commandCleanup({ dryRun: false, quiet: true });
+  const next =
+    cleaned?.ok === false
+      ? `${cleaned.error} ${cleaned.next}`
+      : `Launch was cleaned up. Read ${logPath}, then launch again.`;
+  fail(lastError, next);
 }
 
 async function commandDoctor() {
@@ -767,15 +794,13 @@ async function commandCleanup(flags) {
   }
   if (pids.length > 0) {
     for (const pid of pids) signalPid(pid, "SIGTERM");
-    const deadline = Date.now() + 5000;
-    while (pids.some((pid) => pidAlive(pid)) && Date.now() < deadline) {
-      await new Promise((resolve) => setTimeout(resolve, 200));
-    }
+    await waitUntilUnblocked(pids, 5000);
     for (const pid of pids) {
-      if (pidAlive(pid)) signalPid(pid, "SIGKILL");
+      if (pidBlocking(pid)) signalPid(pid, "SIGKILL");
     }
+    await waitUntilUnblocked(pids, 1000);
   }
-  const stillAlive = pids.filter((pid) => pidAlive(pid));
+  const stillAlive = pids.filter((pid) => pidBlocking(pid));
   if (stillAlive.length > 0) {
     const payload = {
       ok: false,
