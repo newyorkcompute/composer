@@ -19,6 +19,13 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
+        suggestion:
+          "border-border bg-background text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50",
+        quiet:
+          "text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
+        "danger-quiet": "text-muted-foreground hover:text-destructive",
+        readout:
+          "h-auto max-w-full truncate bg-transparent px-1.5 py-0.5 font-mono text-xs font-normal text-muted-foreground hover:bg-muted hover:text-foreground",
       },
       size: {
         default:
@@ -32,6 +39,11 @@ const buttonVariants = cva(
         "icon-sm":
           "size-7 rounded-[min(var(--radius-md),12px)] in-data-[slot=button-group]:rounded-lg",
         "icon-lg": "size-9",
+        chip: "h-auto gap-1 rounded-md px-2 py-1 text-xs font-normal",
+        caption:
+          "h-6 gap-1 rounded-md px-2 text-[0.6875rem] font-normal",
+        zoom: "h-7 min-w-10 gap-1 px-1 font-mono text-[0.6875rem] font-normal tabular-nums",
+        "icon-quiet": "size-6",
       },
     },
     defaultVariants: {

@@ -71,7 +71,8 @@ export function OpenAiApiKeyField({
         autoComplete="off"
         spellCheck={false}
         disabled={busy || status?.secureStorageAvailable === false}
-        className="mt-2 font-mono"
+        mono
+        className="mt-2"
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.preventDefault();
@@ -119,7 +120,9 @@ export function OpenAiOptionalFields({
           autoComplete="off"
           spellCheck={false}
           disabled={busy}
-          className="mt-2 font-mono text-xs"
+          mono
+          textSize="sm"
+          className="mt-2"
         />
       </div>
       <div>
@@ -134,7 +137,9 @@ export function OpenAiOptionalFields({
           autoComplete="off"
           spellCheck={false}
           disabled={busy}
-          className="mt-2 font-mono text-xs"
+          mono
+          textSize="sm"
+          className="mt-2"
         />
       </div>
     </div>
@@ -228,7 +233,7 @@ export function OpenAiSettingsActions({
           </Button>
         )}
       </div>
-      <p className="mt-3 text-[0.6875rem] text-muted-foreground">
+      <p className="mt-3 text-caption text-muted-foreground">
         Custom endpoints receive your API key. HTTP is allowed only for
         localhost loopback hosts; all other endpoints must use HTTPS.
       </p>

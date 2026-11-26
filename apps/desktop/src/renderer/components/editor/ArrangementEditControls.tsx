@@ -8,7 +8,7 @@ import {
   Trash2,
   Scissors,
 } from "lucide-react";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Menu,
   MenuContent,
@@ -59,7 +59,8 @@ export function ArrangementEditControls({
     <>
       <Menu>
         <MenuTrigger
-          className={buttonVariants({ variant: "ghost", size: "sm" })}
+          variant="ghost"
+          size="sm"
           aria-label={`Snap grid: ${activeSnap.label}`}
         >
           Snap {activeSnap.label}
@@ -70,7 +71,7 @@ export function ArrangementEditControls({
             name="snap-grid"
             value={snapMode}
             onValueChange={(next) => setSnapMode(next as SnapMode)}
-            className="flex flex-col gap-0.5"
+            tight
           >
             {SNAP_OPTIONS.map((option) => (
               <MenuRadioItem

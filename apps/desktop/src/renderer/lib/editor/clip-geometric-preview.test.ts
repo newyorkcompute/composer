@@ -51,6 +51,9 @@ function createMockElement(): HTMLElement {
       set width(value: string) {
         style.set("width", value);
       },
+      setProperty(prop: string, value: string) {
+        style.set(prop, value);
+      },
       removeProperty(prop: string) {
         style.delete(prop);
       },

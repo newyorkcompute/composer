@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { TrackVolumeControl } from "@/components/ui/editor-chrome";
 import { Slider } from "@/components/ui/slider";
 import {
   Tooltip,
@@ -18,7 +19,6 @@ import {
 import type { StoreAction, Track } from "@/lib/project";
 import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
 import { getAutomationLane } from "@composer/desktop/shared/track-automation";
-import { cn } from "@/lib/utils";
 import { TrackLevelMeter } from "../TrackLevelMeter";
 
 function stopRowOverlay(event: { stopPropagation: () => void }) {
@@ -119,7 +119,7 @@ export function TrackRowMixControls({ track, dispatch, automationUi }: TrackRowM
           Pan
         </span>
         <Slider
-          className="editor-track-pan-slider"
+          editor="pan"
           min={-1}
           max={1}
           step={0.01}
@@ -143,11 +143,8 @@ export function TrackRowMixControls({ track, dispatch, automationUi }: TrackRowM
       <Tooltip open={isVolumeTooltipOpen}>
         <TooltipTrigger
           render={
-            <div
-              className={cn(
-                "editor-track-volume-control",
-                isDraggingVolume && "is-dragging",
-              )}
+            <TrackVolumeControl
+              dragging={isDraggingVolume}
               onPointerEnter={() => setIsVolumeHovered(true)}
               onPointerLeave={() => setIsVolumeHovered(false)}
               onFocusCapture={() => setIsVolumeFocused(true)}
@@ -162,7 +159,7 @@ export function TrackRowMixControls({ track, dispatch, automationUi }: TrackRowM
         >
           <TrackLevelMeter trackId={track.id} trackName={track.name} />
           <Slider
-            className="editor-track-volume-slider"
+            editor="volume"
             min={TRACK_VOLUME_MIN_DB}
             max={TRACK_VOLUME_MAX_DB}
             step={TRACK_VOLUME_DB_STEP}

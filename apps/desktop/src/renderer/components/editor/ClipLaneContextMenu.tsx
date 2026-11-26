@@ -77,7 +77,7 @@ export function ClipLaneContextMenu({
                 <>
                   <MenuItem
                     value="create-midi"
-                    className="py-1.5"
+                    compact
                     onSelect={() =>
                       onCreateEmptyMidiRegion(menu.trackId, menu.beat)
                     }
@@ -91,7 +91,7 @@ export function ClipLaneContextMenu({
                 <>
                   <MenuItem
                     value="generate-audio"
-                    className="py-1.5"
+                    compact
                     onSelect={() => {
                       const barRange = resolveAudioGenerationBarRange({
                         clickedBeat: menu.beat,
@@ -119,7 +119,7 @@ export function ClipLaneContextMenu({
                 value="paste"
                 disabled={!canPasteHere}
                 shortcut="mod+v"
-                className="py-1.5"
+                compact
                 onSelect={(event) => {
                   if (!onPaste(menu.beat, menu.trackIndex)) {
                     event.preventDefault();
@@ -132,7 +132,7 @@ export function ClipLaneContextMenu({
               <MenuItem
                 value="select-all"
                 shortcut="mod+a"
-                className="py-1.5"
+                compact
                 onSelect={() => onSelectAll(menu.trackId)}
               >
                 Select All

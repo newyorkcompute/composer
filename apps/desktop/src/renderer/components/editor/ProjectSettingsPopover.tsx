@@ -9,7 +9,6 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -116,15 +115,7 @@ export function ProjectSettingsPopover({
         ) : trigger !== undefined ? (
           <PopoverTrigger>{trigger}</PopoverTrigger>
         ) : (
-          <PopoverTrigger
-            className={buttonVariants({
-              variant: "ghost",
-              size: "sm",
-              className:
-                "h-auto max-w-full truncate px-1.5 py-0.5 font-mono text-xs text-muted-foreground",
-            })}
-            aria-label="Project settings"
-          >
+          <PopoverTrigger variant="readout" aria-label="Project settings">
             <span className="truncate">
               {project.key} {scaleLabel(project.scale)}
             </span>
@@ -134,10 +125,10 @@ export function ProjectSettingsPopover({
         align="center"
         side="bottom"
         sideOffset={8}
-        className="editor-project-settings-popover"
+        editor="project"
       >
         <div className="space-y-3">
-          <PopoverTitle className="text-sm font-medium">
+          <PopoverTitle>
             Project settings
           </PopoverTitle>
           <div className="grid gap-3">
@@ -153,7 +144,8 @@ export function ProjectSettingsPopover({
                   min={20}
                   max={300}
                   step={1}
-                  className="font-mono tabular-nums"
+                  mono
+                  numeric
                   value={tempoDraft}
                   onChange={(event) => setTempoDraft(event.target.value)}
                   onBlur={handleTempoBlur}
@@ -170,7 +162,8 @@ export function ProjectSettingsPopover({
               </label>
               <SelectField
                 id={keyId}
-                className="h-8 w-full text-sm"
+                size="sm"
+                className="h-8 w-full"
                 value={project.key}
                 onChange={(event) =>
                   dispatch({ type: "SET_KEY", key: event.target.value as NoteName })
@@ -190,7 +183,8 @@ export function ProjectSettingsPopover({
               </label>
               <SelectField
                 id={scaleId}
-                className="h-8 w-full text-sm"
+                size="sm"
+                className="h-8 w-full"
                 value={project.scale}
                 onChange={(event) =>
                   dispatch({ type: "SET_SCALE", scale: event.target.value as ScaleName })
@@ -216,7 +210,8 @@ export function ProjectSettingsPopover({
                   min={1}
                   max={10000}
                   step={1}
-                  className="font-mono tabular-nums"
+                  mono
+                  numeric
                   value={lengthDraft}
                   onChange={(event) => setLengthDraft(event.target.value)}
                   onBlur={handleLengthBlur}

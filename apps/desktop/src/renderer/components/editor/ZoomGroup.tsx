@@ -56,9 +56,8 @@ export function ZoomGroup({
           render={
             <Button
               type="button"
-              variant="ghost"
-              size="xs"
-              className="h-7 min-w-10 px-1 font-mono text-[0.6875rem] text-muted-foreground tabular-nums"
+              variant="quiet"
+              size="zoom"
               onClick={onReset}
               aria-label={`Reset ${label.toLowerCase()} zoom, currently ${percent} percent`}
             />

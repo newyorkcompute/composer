@@ -198,7 +198,12 @@ function SelectField({
   onPointerDown,
   onDoubleClick,
   children,
-}: SelectFieldProps) {
+  size,
+  editor,
+}: SelectFieldProps & {
+  size?: "sm";
+  editor?: "instrument";
+}) {
   const entries = React.useMemo(
     () => parseSelectChildren(children),
     [children],
@@ -231,7 +236,12 @@ function SelectField({
     >
       <UiSelectTrigger
         id={id}
-        className={cn("ui-select-field", className)}
+        className={cn(
+          "ui-select-field",
+          size === "sm" && "text-sm",
+          editor === "instrument" && "editor-track-instrument-select",
+          className,
+        )}
         aria-label={ariaLabel}
         aria-labelledby={ariaLabelledBy}
         aria-describedby={ariaDescribedBy}

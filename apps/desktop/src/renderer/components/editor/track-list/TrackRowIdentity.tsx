@@ -90,7 +90,7 @@ export function TrackRowIdentity({
             <span className="editor-track-kind-label">Audio</span>
           ) : (
             <SelectField
-              className="editor-track-instrument-select"
+              editor="instrument"
               value={track.instrumentId}
               onChange={(event) => {
                 dispatch({

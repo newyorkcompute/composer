@@ -89,10 +89,10 @@ export const PianoRollNote = memo(function PianoRollNote({
         isDragging && "is-dragging",
       )}
       style={{
-        left: beatToPx(relBeat, pixelsPerBeat),
-        width: noteWidth,
-        top: pitchToY(note.pitch, rowHeight) + 1,
-        height: noteHeight,
+        "--note-left": `${beatToPx(relBeat, pixelsPerBeat)}px`,
+        "--note-width": `${noteWidth}px`,
+        "--note-top": `${pitchToY(note.pitch, rowHeight) + 1}px`,
+        "--note-height": `${noteHeight}px`,
         "--note-velocity-mix": `${Math.max(
           35,
           Math.round((note.velocity / 127) * 100),

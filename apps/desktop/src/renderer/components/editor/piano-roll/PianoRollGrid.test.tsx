@@ -24,7 +24,7 @@ function renderGrid(projectKey: NoteName, scale: ScaleName) {
       projectKey={projectKey}
       scale={scale}
       visibleNotes={[]}
-      beatGridStyle={{ backgroundImage: "none" }}
+      beatGridImage="none"
       marqueeRect={null}
       isDisabled
       isPreviewClip={false}
@@ -73,7 +73,7 @@ describe("PianoRollGrid scale highlighting", () => {
         projectKey="C"
         scale="harmonicMinor"
         visibleNotes={[]}
-        beatGridStyle={{ backgroundImage: "none" }}
+        beatGridImage="none"
         marqueeRect={null}
         isDisabled
         isPreviewClip={false}

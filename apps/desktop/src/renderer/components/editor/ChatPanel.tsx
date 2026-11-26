@@ -104,7 +104,7 @@ export function ChatPanel({
       aria-label="Composer assistant"
     >
       <MessageScrollerProvider autoScroll>
-        <MessageScroller className="editor-composer-messages">
+        <MessageScroller composer>
           <ChatMessageLog
             messages={viewModel.messages}
             isBusy={viewModel.isBusy}

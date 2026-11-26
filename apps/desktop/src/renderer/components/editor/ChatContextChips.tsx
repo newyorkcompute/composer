@@ -65,7 +65,7 @@ export function ChatContextChips({
         !audioInpaintTarget &&
         !audioReferenceConditioningTarget &&
         !audioStemSeparationTarget && (
-        <Badge variant="secondary" className="editor-composer-chip">
+        <Badge variant="secondary" composer>
           Full project
         </Badge>
       )}
@@ -76,7 +76,8 @@ export function ChatContextChips({
           <Badge
             key={chatContextRefKey(ref)}
             variant="outline"
-            className="editor-composer-chip gap-1 pr-1"
+            composer
+            removable
             data-context-kind={mediaKind ?? undefined}
           >
             <span>{label}</span>
@@ -109,7 +110,8 @@ export function ChatContextChips({
       {audioStemSeparationTarget && (
         <Badge
           variant="outline"
-          className="editor-composer-chip gap-1 pr-1"
+          composer
+          removable
           data-context-kind="audio"
         >
           <span>
@@ -130,7 +132,8 @@ export function ChatContextChips({
       {audioTarget && audioTrack && (
         <Badge
           variant="outline"
-          className="editor-composer-chip gap-1 pr-1"
+          composer
+          removable
           data-context-kind="audio"
         >
           <span>

@@ -313,7 +313,7 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
               aria-live={transportNotice.kind === "error" ? "assertive" : "polite"}
             >
               {transportNotice.kind === "success" ? (
-                <CheckCircle2 size={16} className="shrink-0 text-emerald-500" />
+                <CheckCircle2 size={16} className="shrink-0 text-success" />
               ) : (
                 <CircleAlert size={16} className="shrink-0 text-destructive" />
               )}

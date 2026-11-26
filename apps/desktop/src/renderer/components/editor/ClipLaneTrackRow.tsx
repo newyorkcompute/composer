@@ -47,7 +47,7 @@ export function ClipLaneTrackRow({
         isSelected && "is-selected",
         isDragging && "is-dragging",
       )}
-      style={{ height: trackRowHeight }}
+      style={{ "--clip-row-height": `${trackRowHeight}px` }}
       data-audible={isAudible ? "true" : "false"}
       data-automation-active={automationActive ? "true" : "false"}
       data-selected={isSelected ? "true" : "false"}

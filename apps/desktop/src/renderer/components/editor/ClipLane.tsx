@@ -125,8 +125,8 @@ export function ClipLane({
       ref={clipAreaRef}
       className="editor-clip-area"
       style={{
-        width: `calc(${totalWidth}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
-        background: gridBackground,
+        "--clip-area-width": `calc(${totalWidth}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
+        "--clip-area-background": gridBackground,
       }}
       data-marquee-active={marqueeRect ? "true" : "false"}
     >
@@ -141,8 +141,8 @@ export function ClipLane({
       {viewport.topSpacerHeight > 0 && (
         <div
           key="track-spacer-top"
-          className="editor-clip-row-spacer"
-          style={{ height: viewport.topSpacerHeight }}
+          className="editor-virtual-spacer"
+          style={{ "--spacer-height": `${viewport.topSpacerHeight}px` }}
           data-track-spacer="top"
           data-track-index={Math.max(0, viewport.trackIndexRange.startIndex - 1)}
           aria-hidden
@@ -256,8 +256,8 @@ export function ClipLane({
       {viewport.bottomSpacerHeight > 0 && (
         <div
           key="track-spacer-bottom"
-          className="editor-clip-row-spacer"
-          style={{ height: viewport.bottomSpacerHeight }}
+          className="editor-virtual-spacer"
+          style={{ "--spacer-height": `${viewport.bottomSpacerHeight}px` }}
           data-track-spacer="bottom"
           data-track-index={viewport.trackIndexRange.endIndex}
           aria-hidden
@@ -287,10 +287,10 @@ export function ClipLane({
         <div
           className="editor-clip-marquee"
           style={{
-            left: marqueeRect.left,
-            top: marqueeRect.top,
-            width: marqueeRect.width,
-            height: marqueeRect.height,
+            "--marquee-left": `${marqueeRect.left}px`,
+            "--marquee-top": `${marqueeRect.top}px`,
+            "--marquee-width": `${marqueeRect.width}px`,
+            "--marquee-height": `${marqueeRect.height}px`,
           }}
           aria-hidden
           data-testid="clip-marquee"

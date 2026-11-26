@@ -397,7 +397,7 @@ export function SectionLane() {
     <div
       ref={laneRef}
       className="editor-section-lane"
-      style={{ width: previewScaledCssPx(totalWidth) }}
+      style={{ "--section-lane-width": previewScaledCssPx(totalWidth) }}
       aria-label="Song sections"
       onContextMenu={(event) => {
         if ((event.target as HTMLElement).closest(".editor-section-chip")) return;
@@ -422,9 +422,9 @@ export function SectionLane() {
           isDragging ? "is-dragging" : ""
         }`;
         const chipStyle = {
-          left: previewScaledCssPx(left),
-          width: previewScaledCssPx(width),
-          backgroundColor: section.color ?? "var(--gray-500)",
+          "--section-left": previewScaledCssPx(left),
+          "--section-width": previewScaledCssPx(width),
+          "--section-color": section.color ?? "var(--gray-500)",
         };
         const chipChildren = (
           <>
@@ -438,7 +438,7 @@ export function SectionLane() {
             />
             {isEditing ? (
               <Input
-                className="editor-section-rename-input"
+                editor="section-rename"
                 value={editingName}
                 autoFocus
                 onChange={(event) => setEditingName(event.target.value)}

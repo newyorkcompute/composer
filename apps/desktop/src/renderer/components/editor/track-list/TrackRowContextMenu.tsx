@@ -33,13 +33,13 @@ export function TrackRowContextMenu({
       aria-label={`${track.name} track actions`}
       onContextMenu={(event) => event.preventDefault()}
     >
-      <MenuItem value="rename" className="py-1.5" onSelect={onRename}>
+      <MenuItem value="rename" compact onSelect={onRename}>
         Rename Track
       </MenuItem>
       <MenuItem
         value="toggle-mute"
         shortcut="m"
-        className="py-1.5"
+        compact
         onSelect={() =>
           dispatch({
             type: "SET_TRACK_MUTE",
@@ -53,7 +53,7 @@ export function TrackRowContextMenu({
       <MenuItem
         value="toggle-solo"
         shortcut="s"
-        className="py-1.5"
+        compact
         onSelect={() =>
           dispatch({
             type: "SET_TRACK_SOLO",
@@ -69,7 +69,7 @@ export function TrackRowContextMenu({
         value="delete"
         destructive
         aria-keyshortcuts="Delete Backspace"
-        className="py-1.5"
+        compact
         onSelect={() =>
           dispatch({ type: "REMOVE_TRACKS", trackIds: [track.id] })
         }

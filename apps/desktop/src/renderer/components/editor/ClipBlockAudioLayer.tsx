@@ -82,7 +82,7 @@ export function ClipBlockAudioLayer({
         <span
           key={beat}
           className="editor-clip-loop-separator"
-          style={{ left: `${(beat / durationBeats) * 100}%` }}
+          style={{ "--loop-separator-left": `${(beat / durationBeats) * 100}%` }}
           aria-hidden="true"
         />
       ))}
@@ -122,9 +122,9 @@ export function ClipBlockAudioLayer({
           <span
             role="slider"
             tabIndex={0}
-            className="editor-clip-fade-handle editor-clip-fade-in"
+            className="editor-clip-fade-handle"
             style={{
-              left: `calc(${fadeInLeftPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
+              "--fade-in-left": `calc(${fadeInLeftPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
             }}
             data-clip-action="fade-in"
             onPointerDown={onClipPointerDown}
@@ -141,7 +141,7 @@ export function ClipBlockAudioLayer({
             tabIndex={0}
             className="editor-clip-fade-handle editor-clip-fade-out"
             style={{
-              right: `calc(${fadeOutRightPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
+              "--fade-out-right": `calc(${fadeOutRightPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
             }}
             data-clip-action="fade-out"
             onPointerDown={onClipPointerDown}

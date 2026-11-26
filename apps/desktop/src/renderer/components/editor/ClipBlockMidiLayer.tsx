@@ -45,12 +45,10 @@ export function ClipBlockMidiLayer({
               key={rect.id}
               className={`editor-clip-note${rect.isRepeat ? " is-repeat" : ""}`}
               style={{
-                left: `${rect.leftPercent}%`,
-                width: `${rect.widthPercent}%`,
-                top: `${rect.topPercent}%`,
-                height: `${rect.heightPercent}%`,
-                minWidth: 3,
-                minHeight: 2,
+                "--clip-note-left": `${rect.leftPercent}%`,
+                "--clip-note-width": `${rect.widthPercent}%`,
+                "--clip-note-top": `${rect.topPercent}%`,
+                "--clip-note-height": `${rect.heightPercent}%`,
               }}
             />
           ))}
@@ -60,7 +58,7 @@ export function ClipBlockMidiLayer({
         <span
           key={beat}
           className="editor-clip-loop-separator"
-          style={{ left: `${(beat / durationBeats) * 100}%` }}
+          style={{ "--loop-separator-left": `${(beat / durationBeats) * 100}%` }}
           aria-hidden
         />
       ))}

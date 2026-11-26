@@ -62,9 +62,13 @@ describe("PianoRollRuler", () => {
       ".editor-piano-roll-ruler-gutter",
     ) as HTMLElement;
 
-    expect(gutter.style.width).toBe(`${PIANO_KEYBOARD_WIDTH}px`);
-    expect(ruler.style.width).toBe("960px");
-    expect(ruler.style.transform).toBe("translateX(-120px)");
-    expect(ruler.style.backgroundImage).toContain("grid.png");
+    expect(gutter.style.getPropertyValue("--keyboard-width")).toBe(
+      `${PIANO_KEYBOARD_WIDTH}px`,
+    );
+    expect(ruler.style.getPropertyValue("--ruler-width")).toBe("960px");
+    expect(ruler.style.getPropertyValue("--ruler-shift")).toBe(
+      "translateX(-120px)",
+    );
+    expect(ruler.style.getPropertyValue("--ruler-grid")).toContain("grid.png");
   });
 });

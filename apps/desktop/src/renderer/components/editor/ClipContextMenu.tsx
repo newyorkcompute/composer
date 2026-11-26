@@ -57,7 +57,7 @@ export function ClipContextMenu({
           state.payload ? (
             <>
               <MenuGroup>
-                <MenuGroupLabel className="flex items-center gap-1.5 px-2 py-1 text-[0.6875rem] font-medium text-muted-foreground">
+                <MenuGroupLabel variant="caption">
                   <Palette size={12} aria-hidden />
                   Color
                 </MenuGroupLabel>
@@ -68,8 +68,7 @@ export function ClipContextMenu({
                       value={`color:${color}`}
                       label={`Set clip color ${color}`}
                       aria-label={`Set clip color ${color}`}
-                      className="h-5 min-h-0 justify-center rounded-[3px] border border-white/20 p-0 data-highlighted:ring-2 data-highlighted:ring-ring data-highlighted:ring-offset-1 data-highlighted:ring-offset-popover"
-                      style={{ backgroundColor: color }}
+                      swatch={color}
                     >
                       <span className="sr-only">Set clip color {color}</span>
                     </MenuItem>
@@ -77,7 +76,7 @@ export function ClipContextMenu({
                 </div>
               </MenuGroup>
               <MenuSeparator />
-              <MenuItem value="reset-color" className="py-1.5">
+              <MenuItem value="reset-color" compact>
                 Reset to default
               </MenuItem>
             </>

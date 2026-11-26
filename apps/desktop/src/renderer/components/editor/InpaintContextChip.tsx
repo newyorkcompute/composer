@@ -22,7 +22,8 @@ export function InpaintContextChip({
   return (
     <Badge
       variant="outline"
-      className="editor-composer-chip gap-1 pr-1"
+      composer
+      removable
       data-context-kind="audio"
     >
       <span>

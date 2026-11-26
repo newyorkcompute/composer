@@ -18,13 +18,17 @@ function MessageScrollerProvider(
 
 function MessageScroller({
   className,
+  composer = false,
   ...props
-}: React.ComponentProps<typeof MessageScrollerPrimitive.Root>) {
+}: React.ComponentProps<typeof MessageScrollerPrimitive.Root> & {
+  composer?: boolean
+}) {
   return (
     <MessageScrollerPrimitive.Root
       data-slot="message-scroller"
       className={cn(
         "group/message-scroller relative flex size-full min-h-0 flex-col overflow-hidden",
+        composer && "editor-composer-messages",
         className
       )}
       {...props}
@@ -50,12 +54,19 @@ function MessageScrollerViewport({
 
 function MessageScrollerContent({
   className,
+  inset = false,
   ...props
-}: React.ComponentProps<typeof MessageScrollerPrimitive.Content>) {
+}: React.ComponentProps<typeof MessageScrollerPrimitive.Content> & {
+  inset?: boolean
+}) {
   return (
     <MessageScrollerPrimitive.Content
       data-slot="message-scroller-content"
-      className={cn("flex h-max min-h-full flex-col gap-6", className)}
+      className={cn(
+        "flex h-max min-h-full flex-col",
+        inset ? "gap-4 px-4 py-3" : "gap-6",
+        className
+      )}
       {...props}
     />
   )

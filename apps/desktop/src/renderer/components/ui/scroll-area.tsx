@@ -17,12 +17,18 @@ type ScrollAreaProps = Omit<
   "children"
 > & {
   children?: React.ReactNode;
+  editor?: "loops";
 };
 
-function ScrollArea({ className, children, ...props }: ScrollAreaProps) {
+function ScrollArea({ className, children, editor, ...props }: ScrollAreaProps) {
   return (
     <UiScrollArea
-      className={mergePartClassName("relative overflow-hidden", className)}
+      className={mergePartClassName(
+        editor === "loops"
+          ? "editor-loop-browser-list relative overflow-hidden"
+          : "relative overflow-hidden",
+        className,
+      )}
       {...props}
     >
       <UiScrollAreaViewport className="size-full rounded-[inherit] transition-[color,box-shadow] outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-1">

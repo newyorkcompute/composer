@@ -32,9 +32,12 @@ export function paintGeometricClipPreview(
     } else {
       element.style.transform = `translate3d(${previewScaledCssPx(deltaStartPx)}, 0, 0)`;
     }
-    element.style.removeProperty("width");
+    element.style.removeProperty("--clip-width");
   } else {
-    element.style.width = clipPreviewWidthStyle(previewClip.durationBeats, pixelsPerBeat);
+    element.style.setProperty(
+      "--clip-width",
+      clipPreviewWidthStyle(previewClip.durationBeats, pixelsPerBeat),
+    );
     element.style.removeProperty("transform");
   }
   element.classList.add("is-dragging");

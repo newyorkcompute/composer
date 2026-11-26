@@ -128,10 +128,8 @@ export function TrackAutomationPopover({
         <TooltipTrigger
           render={
             <PopoverTrigger
-              className={cn(
-                "editor-track-automation-btn",
-                (isLaneVisible || activeCount > 0) && "is-active",
-              )}
+              editor="automation"
+              active={isLaneVisible || activeCount > 0}
               aria-label={label}
               aria-pressed={isLaneVisible}
               onClick={stopRowOverlay}
@@ -153,20 +151,19 @@ export function TrackAutomationPopover({
         align="start"
         side="bottom"
         sideOffset={6}
-        className="editor-track-automation-popover"
+        editor="automation"
         initialFocus={getInitialFocus}
         onClick={stopRowOverlay}
         onPointerDown={stopRowOverlay}
         onDoubleClick={stopRowOverlay}
       >
-        <header className="editor-track-automation-header">
-          <PopoverTitle className="editor-track-automation-title">
+        <header>
+          <PopoverTitle>
             {track.name}
           </PopoverTitle>
           {readOnly ? (
             <p
               ref={lockedNoteRef}
-              className="editor-track-automation-locked"
               role="note"
               tabIndex={-1}
             >
@@ -174,7 +171,7 @@ export function TrackAutomationPopover({
             </p>
           ) : null}
         </header>
-        <div className="editor-track-automation-targets">
+        <div>
           {targets.map((spec, index) => {
             const target = spec.target as TrackAutomationTargetV11;
             const lane = getAutomationLane(track.automation, target);
@@ -184,7 +181,7 @@ export function TrackAutomationPopover({
             const enabled = lane?.enabled ?? true;
             return (
               <section key={target} className="editor-track-automation-target-section">
-                <div className="editor-track-automation-target-row">
+                <div>
                   <button
                     ref={index === 0 ? firstTargetRef : undefined}
                     type="button"
@@ -196,11 +193,11 @@ export function TrackAutomationPopover({
                   >
                     Show {spec.label}
                   </button>
-                  <span className="editor-track-automation-point-count">
+                  <span>
                     {pointCount}/{MAX_AUTOMATION_POINTS_PER_LANE}
                   </span>
                 </div>
-                <label className="editor-track-automation-enabled">
+                <label>
                   <input
                     type="checkbox"
                     checked={enabled}
@@ -217,7 +214,7 @@ export function TrackAutomationPopover({
                   Lane enabled
                 </label>
                 {!enabled ? (
-                  <p className="editor-track-automation-bypass-note" role="note">
+                  <p role="note">
                     Playback uses static {spec.label.toLowerCase()} while bypassed. Points remain editable.
                   </p>
                 ) : null}
@@ -249,7 +246,7 @@ export function TrackAutomationPopover({
             );
           })}
         </div>
-        <footer className="editor-track-automation-footer">
+        <footer>
           <button
             type="button"
             className="editor-track-automation-action-btn"

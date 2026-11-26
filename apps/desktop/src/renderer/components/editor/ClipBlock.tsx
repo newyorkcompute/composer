@@ -74,7 +74,7 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
       ref={onClipElement}
       role={accessibility.role}
       tabIndex={accessibility.tabIndex}
-      className={`editor-clip ${props.isSelected ? "is-selected" : ""} ${isDragging ? "is-dragging" : ""} ${isPreview ? "is-preview" : ""} ${isLocked ? "is-locked" : ""}`}
+      className={`editor-clip ${props.isSelected ? "is-selected" : ""} ${isDragging ? "is-dragging" : ""} ${isPreview ? "is-preview" : ""}`}
       data-clip-id={clip.id}
       data-track-id={trackId}
       data-clip-kind={trackKind}
@@ -83,9 +83,9 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
       data-locked={isLocked ? "true" : "false"}
       data-ai-generated={audioClip?.generationMetadata ? "true" : "false"}
       style={{
-        left: `calc(${left}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
-        width: `max(calc(${width}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1)), 24px)`,
-        backgroundColor: resolveArrangementClipBackgroundColor(
+        "--clip-left": `calc(${left}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
+        "--clip-width": `max(calc(${width}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1)), 24px)`,
+        "--clip-color": resolveArrangementClipBackgroundColor(
           trackKind,
           clip.color,
           trackAccentColor,

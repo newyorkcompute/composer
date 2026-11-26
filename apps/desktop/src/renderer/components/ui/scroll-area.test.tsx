@@ -7,7 +7,7 @@ import { ScrollArea, ScrollBar } from "./scroll-area";
 describe("ScrollArea", () => {
   it("renders UI SDK scroll-area structure with children and default vertical scrollbar", () => {
     const { container } = render(
-      <ScrollArea className="custom-scroll-area">
+      <ScrollArea className="w-full">
         <ul>
           <li>Loop A</li>
           <li>Loop B</li>
@@ -19,7 +19,7 @@ describe("ScrollArea", () => {
     expect(screen.getByText("Loop B")).toBeInTheDocument();
 
     const root = container.querySelector('[data-slot="scroll-area"]');
-    expect(root).toHaveClass("custom-scroll-area");
+    expect(root).toHaveClass("w-full");
     expect(
       container.querySelector('[data-slot="scroll-area-viewport"]'),
     ).toBeInTheDocument();
