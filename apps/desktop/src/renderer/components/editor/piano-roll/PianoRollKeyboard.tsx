@@ -4,20 +4,25 @@ import { forwardRef } from "react";
 import {
   PIANO_KEYBOARD_WIDTH,
   cNoteLabel,
-  isBlackKey,
-  isCNote,
   pitchToY,
 } from "@/lib/editor/piano-roll";
+import type { NoteName, ScaleName } from "@/lib/project";
 import { cn } from "@/lib/utils";
+import { pianoRollRowClassName } from "./piano-roll-ui";
 
 export type PianoRollKeyboardProps = {
   rollHeight: number;
   rowHeight: number;
   visiblePitches: readonly number[];
+  projectKey: NoteName;
+  scale: ScaleName;
 };
 
 export const PianoRollKeyboard = forwardRef<HTMLDivElement, PianoRollKeyboardProps>(
-  function PianoRollKeyboard({ rollHeight, rowHeight, visiblePitches }, ref) {
+  function PianoRollKeyboard(
+    { rollHeight, rowHeight, visiblePitches, projectKey, scale },
+    ref,
+  ) {
     return (
       <div
         ref={ref}
@@ -27,15 +32,13 @@ export const PianoRollKeyboard = forwardRef<HTMLDivElement, PianoRollKeyboardPro
       >
         <div className="editor-piano-keyboard" style={{ height: rollHeight }}>
           {visiblePitches.map((pitch) => {
-            const black = isBlackKey(pitch);
             const label = cNoteLabel(pitch);
             return (
               <div
                 key={pitch}
                 className={cn(
                   "editor-piano-key",
-                  black ? "is-black" : "is-white",
-                  isCNote(pitch) && "is-c-note",
+                  pianoRollRowClassName(pitch, projectKey, scale),
                 )}
                 style={{
                   top: pitchToY(pitch, rowHeight),

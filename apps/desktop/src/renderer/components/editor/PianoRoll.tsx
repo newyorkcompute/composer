@@ -297,6 +297,8 @@ export function PianoRoll({
           rollHeight={rollHeight}
           rowHeight={rowHeight}
           visiblePitches={visiblePitches}
+          projectKey={project.key}
+          scale={project.scale}
         />
 
         <PianoRollGrid
@@ -311,6 +313,8 @@ export function PianoRoll({
           noteHeight={noteHeight}
           pixelsPerBeat={pixelsPerBeat}
           visiblePitches={visiblePitches}
+          projectKey={project.key}
+          scale={project.scale}
           visibleNotes={visibleNotes}
           beatGridStyle={beatGridStyle}
           marqueeRect={marqueeRect}

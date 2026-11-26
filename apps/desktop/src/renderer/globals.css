@@ -3239,6 +3239,24 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   border-bottom-color: var(--gray-400);
 }
 
+.editor-piano-key.is-in-scale.is-white {
+  background: color-mix(in oklab, var(--gray-200) 58%, var(--success) 42%);
+}
+
+.editor-piano-key.is-in-scale.is-black {
+  background: color-mix(in oklab, var(--gray-600) 62%, var(--success) 38%);
+}
+
+.editor-piano-key.is-in-scale {
+  box-shadow: inset 3px 0 0 var(--success);
+}
+
+.editor-piano-key.is-black.is-in-scale {
+  box-shadow:
+    inset 3px 0 0 var(--success),
+    -2px 1px 2px rgba(0, 0, 0, 0.3);
+}
+
 .editor-piano-key-label {
   position: absolute;
   right: 4px;
@@ -3295,6 +3313,18 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-piano-roll-lane.is-c-note {
   border-bottom: 1px solid var(--gray-500);
+}
+
+.editor-piano-roll-lane.is-in-scale.is-white {
+  background: color-mix(in oklab, var(--surface-2) 38%, var(--success) 62%);
+}
+
+.editor-piano-roll-lane.is-in-scale.is-black {
+  background: color-mix(in oklab, var(--surface-2) 48%, var(--success) 52%);
+}
+
+.editor-piano-roll-lane.is-in-scale {
+  box-shadow: inset 3px 0 0 var(--success);
 }
 
 .editor-piano-roll-beat-grid {

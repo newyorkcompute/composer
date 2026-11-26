@@ -11,6 +11,8 @@ describe("PianoRollKeyboard", () => {
         rollHeight={65}
         rowHeight={13}
         visiblePitches={[60, 61, 62, 63, 64]}
+        projectKey="C"
+        scale="major"
       />,
     );
 
@@ -23,6 +25,8 @@ describe("PianoRollKeyboard", () => {
         rollHeight={65}
         rowHeight={13}
         visiblePitches={[60, 61, 62, 63, 64]}
+        projectKey="C"
+        scale="major"
       />,
     );
 
@@ -40,6 +44,8 @@ describe("PianoRollKeyboard", () => {
         rollHeight={65}
         rowHeight={13}
         visiblePitches={[59, 60, 61]}
+        projectKey="C"
+        scale="major"
       />,
     );
 
@@ -49,5 +55,51 @@ describe("PianoRollKeyboard", () => {
     expect(document.querySelectorAll(".editor-piano-key.is-c-note")).toHaveLength(
       1,
     );
+  });
+
+  it("marks in-scale pitches and leaves chromatic pitches unmarked", () => {
+    const { rerender } = render(
+      <PianoRollKeyboard
+        rollHeight={91}
+        rowHeight={13}
+        visiblePitches={[60, 61, 62, 63, 64, 65, 66]}
+        projectKey="C"
+        scale="major"
+      />,
+    );
+
+    const classNames = () =>
+      [...document.querySelectorAll(".editor-piano-key")].map((key) =>
+        key.className,
+      );
+
+    expect(classNames().filter((name) => name.includes("is-in-scale"))).toHaveLength(
+      4,
+    );
+    expect(document.querySelectorAll(".editor-piano-key")[0]).toHaveClass(
+      "is-white",
+      "is-c-note",
+      "is-in-scale",
+    );
+    expect(document.querySelectorAll(".editor-piano-key")[1]).toHaveClass("is-black");
+    expect(document.querySelectorAll(".editor-piano-key")[1]).not.toHaveClass(
+      "is-in-scale",
+    );
+
+    rerender(
+      <PianoRollKeyboard
+        rollHeight={91}
+        rowHeight={13}
+        visiblePitches={[60, 61, 62, 63, 64, 65, 66]}
+        projectKey="F#"
+        scale="major"
+      />,
+    );
+
+    const keys = document.querySelectorAll(".editor-piano-key");
+    expect(keys[0]).toHaveClass("is-c-note");
+    expect(keys[0]).not.toHaveClass("is-in-scale");
+    expect(keys[1]).toHaveClass("is-black", "is-in-scale");
+    expect(keys[6]).toHaveClass("is-black", "is-in-scale");
   });
 });
