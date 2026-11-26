@@ -18,12 +18,12 @@ const tempDirectories: string[] = [];
 
 function createSafeStorage(): SafeStorageAdapter {
   return {
-    isEncryptionAvailable: () => true,
-    encryptString: (plainText: string) =>
+    isAsyncEncryptionAvailable: async () => true,
+    encryptStringAsync: async (plainText: string) =>
       Buffer.from(`enc:${plainText}`, "utf8"),
-    decryptString: (encrypted: Buffer) => {
+    decryptStringAsync: async (encrypted: Buffer) => {
       const text = encrypted.toString("utf8");
-      return text.slice(4);
+      return { result: text.slice(4), shouldReEncrypt: false };
     },
   };
 }

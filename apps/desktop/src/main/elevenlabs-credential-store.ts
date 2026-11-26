@@ -16,9 +16,12 @@ export const ELEVENLABS_CREDENTIALS_FILENAME = "elevenlabs-credentials.json";
 export const ELEVENLABS_CREDENTIALS_VERSION = 1;
 
 export type SafeStorageAdapter = {
-  isEncryptionAvailable(): boolean;
-  encryptString(plainText: string): Buffer;
-  decryptString(encrypted: Buffer): string;
+  isAsyncEncryptionAvailable(): Promise<boolean>;
+  encryptStringAsync(plainText: string): Promise<Buffer>;
+  decryptStringAsync(encrypted: Buffer): Promise<{
+    result: string;
+    shouldReEncrypt?: boolean;
+  }>;
 };
 
 export class ElevenLabsCredentialStoreError extends Error {
@@ -37,10 +40,10 @@ function credentialFilePath(userDataDirectory: string): string {
   return path.join(userDataDirectory, ELEVENLABS_CREDENTIALS_FILENAME);
 }
 
-function assertEncryptionAvailable(
+async function assertEncryptionAvailable(
   safeStorage: SafeStorageAdapter,
-): void {
-  if (!safeStorage.isEncryptionAvailable()) {
+): Promise<void> {
+  if (!(await safeStorage.isAsyncEncryptionAvailable())) {
     throw new ElevenLabsCredentialStoreError(
       "Secure encryption is not available.",
     );
@@ -92,6 +95,7 @@ async function fileExists(filePath: string): Promise<boolean> {
 
 export class ElevenLabsCredentialStore {
   private readonly credentialPath: string;
+  private writeChain: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly userDataDirectory: string,
@@ -100,8 +104,8 @@ export class ElevenLabsCredentialStore {
     this.credentialPath = credentialFilePath(userDataDirectory);
   }
 
-  isEncryptionAvailable(): boolean {
-    return this.safeStorage.isEncryptionAvailable();
+  isEncryptionAvailable(): Promise<boolean> {
+    return this.safeStorage.isAsyncEncryptionAvailable();
   }
 
   async get(): Promise<string | null> {
@@ -109,7 +113,7 @@ export class ElevenLabsCredentialStore {
       return null;
     }
 
-    assertEncryptionAvailable(this.safeStorage);
+    await assertEncryptionAvailable(this.safeStorage);
 
     const rawContents = await readFile(this.credentialPath, "utf8");
     const document = parseStoredCredentialsDocument(rawContents);
@@ -129,13 +133,22 @@ export class ElevenLabsCredentialStore {
       );
     }
 
+    let decrypted: { result: string; shouldReEncrypt?: boolean };
     try {
-      return this.safeStorage.decryptString(encryptedBuffer);
+      decrypted = await this.safeStorage.decryptStringAsync(encryptedBuffer);
     } catch {
       throw new ElevenLabsCredentialStoreError(
         "Stored ElevenLabs credentials could not be decrypted.",
       );
     }
+
+    if (decrypted.shouldReEncrypt) {
+      await this.reEncryptIfUnchanged(rawContents, decrypted.result).catch(
+        () => undefined,
+      );
+    }
+
+    return decrypted.result;
   }
 
   async set(apiKey: string): Promise<void> {
@@ -146,27 +159,64 @@ export class ElevenLabsCredentialStore {
       );
     }
 
-    assertEncryptionAvailable(this.safeStorage);
+    await assertEncryptionAvailable(this.safeStorage);
 
-    const encryptedPayload = this.safeStorage
-      .encryptString(trimmedApiKey)
-      .toString("base64");
+    const encryptedPayload = (
+      await this.safeStorage.encryptStringAsync(trimmedApiKey)
+    ).toString("base64");
     const document: StoredCredentialsDocument = {
       version: ELEVENLABS_CREDENTIALS_VERSION,
       encryptedPayload,
     };
     const contents = JSON.stringify(document);
 
-    await mkdir(this.userDataDirectory, { recursive: true });
-    await this.atomicWrite(contents);
+    await this.runExclusiveWrite(async () => {
+      await mkdir(this.userDataDirectory, { recursive: true });
+      await this.atomicWrite(contents);
+    });
   }
 
   async remove(): Promise<void> {
-    if (!(await fileExists(this.credentialPath))) {
-      return;
-    }
+    await this.runExclusiveWrite(async () => {
+      if (!(await fileExists(this.credentialPath))) {
+        return;
+      }
 
-    await unlink(this.credentialPath);
+      await unlink(this.credentialPath);
+    });
+  }
+
+  private async reEncryptIfUnchanged(
+    expectedRawContents: string,
+    plainText: string,
+  ): Promise<void> {
+    await this.runExclusiveWrite(async () => {
+      if (!(await fileExists(this.credentialPath))) {
+        return;
+      }
+      const currentContents = await readFile(this.credentialPath, "utf8");
+      if (currentContents !== expectedRawContents) {
+        return;
+      }
+      if (!(await this.safeStorage.isAsyncEncryptionAvailable())) {
+        return;
+      }
+      const encryptedPayload = (
+        await this.safeStorage.encryptStringAsync(plainText)
+      ).toString("base64");
+      const document: StoredCredentialsDocument = {
+        version: ELEVENLABS_CREDENTIALS_VERSION,
+        encryptedPayload,
+      };
+      await mkdir(this.userDataDirectory, { recursive: true });
+      await this.atomicWrite(JSON.stringify(document));
+    });
+  }
+
+  private runExclusiveWrite(operation: () => Promise<void>): Promise<void> {
+    const next = this.writeChain.then(operation, operation);
+    this.writeChain = next.catch(() => undefined);
+    return next;
   }
 
   private async atomicWrite(contents: string): Promise<void> {

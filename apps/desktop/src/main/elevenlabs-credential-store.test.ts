@@ -33,15 +33,15 @@ function createFakeSafeStorage(options?: {
 }): SafeStorageAdapter {
   const available = options?.available ?? true;
   return {
-    isEncryptionAvailable: () => available,
-    encryptString: (plainText: string) =>
+    isAsyncEncryptionAvailable: async () => available,
+    encryptStringAsync: async (plainText: string) =>
       Buffer.from(`enc:${plainText}`, "utf8"),
-    decryptString: (encrypted: Buffer) => {
+    decryptStringAsync: async (encrypted: Buffer) => {
       const text = encrypted.toString("utf8");
       if (!text.startsWith("enc:")) {
         throw new Error("invalid encrypted buffer");
       }
-      return text.slice(4);
+      return { result: text.slice(4), shouldReEncrypt: false };
     },
   };
 }
@@ -243,5 +243,77 @@ describe("ElevenLabsCredentialStore", () => {
     expect(
       entries.filter((entry) => entry.includes(".tmp-")),
     ).toEqual([]);
+  });
+
+  it("re-encrypts stored credentials on disk when shouldReEncrypt is true", async () => {
+    const userDataDirectory = await makeTempDir();
+    let keyVersion = 1;
+    const safeStorage: SafeStorageAdapter = {
+      isAsyncEncryptionAvailable: async () => true,
+      encryptStringAsync: async (plainText: string) =>
+        Buffer.from(`v${keyVersion}:${plainText}`, "utf8"),
+      decryptStringAsync: async (encrypted: Buffer) => {
+        const text = encrypted.toString("utf8");
+        if (text.startsWith("v1:")) {
+          return { result: text.slice(3), shouldReEncrypt: keyVersion > 1 };
+        }
+        if (text.startsWith("v2:")) {
+          return { result: text.slice(3), shouldReEncrypt: false };
+        }
+        throw new Error("invalid encrypted buffer");
+      },
+    };
+    const store = new ElevenLabsCredentialStore(userDataDirectory, safeStorage);
+
+    await store.set("sk-rotate-me");
+    keyVersion = 2;
+
+    await expect(store.get()).resolves.toBe("sk-rotate-me");
+
+    const rewritten = JSON.parse(
+      await readFile(credentialPath(userDataDirectory), "utf8"),
+    ) as { version: number; encryptedPayload: string };
+    expect(
+      Buffer.from(rewritten.encryptedPayload, "base64").toString("utf8"),
+    ).toBe("v2:sk-rotate-me");
+  });
+
+  it("does not clobber a concurrent update during shouldReEncrypt rewrite", async () => {
+    const userDataDirectory = await makeTempDir();
+    let releaseDecrypt!: () => void;
+    const decryptStarted = new Promise<void>((resolve) => {
+      releaseDecrypt = resolve;
+    });
+    let allowDecryptFinish!: () => void;
+    const decryptGate = new Promise<void>((resolve) => {
+      allowDecryptFinish = resolve;
+    });
+
+    let firstDecrypt = true;
+    const safeStorage: SafeStorageAdapter = {
+      isAsyncEncryptionAvailable: async () => true,
+      encryptStringAsync: async (plainText: string) =>
+        Buffer.from(`enc:${plainText}`, "utf8"),
+      decryptStringAsync: async (encrypted: Buffer) => {
+        const text = encrypted.toString("utf8");
+        if (firstDecrypt) {
+          firstDecrypt = false;
+          releaseDecrypt();
+          await decryptGate;
+          return { result: text.slice(4), shouldReEncrypt: true };
+        }
+        return { result: text.slice(4), shouldReEncrypt: false };
+      },
+    };
+    const store = new ElevenLabsCredentialStore(userDataDirectory, safeStorage);
+
+    await store.set("sk-old");
+    const readPromise = store.get();
+    await decryptStarted;
+    await store.set("sk-new");
+    allowDecryptFinish();
+
+    await expect(readPromise).resolves.toBe("sk-old");
+    await expect(store.get()).resolves.toBe("sk-new");
   });
 });
