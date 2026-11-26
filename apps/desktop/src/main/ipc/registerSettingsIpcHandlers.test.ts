@@ -18,6 +18,16 @@ const getStatus = vi.fn();
 const setConfig = vi.fn();
 const removeConfig = vi.fn();
 const testConnection = vi.fn();
+const getElevenLabsStatus = vi.fn();
+const setElevenLabsApiKey = vi.fn();
+const removeElevenLabsApiKey = vi.fn();
+const testElevenLabsConnection = vi.fn();
+
+const ELEVENLABS_STATUS = {
+  configured: true,
+  source: "stored" as const,
+  secureStorageAvailable: true,
+};
 
 describe("registerSettingsIpcHandlers OpenAI boundary", () => {
   beforeEach(async () => {
@@ -53,15 +63,27 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
       customBaseUrl: false,
     });
     testConnection.mockResolvedValue({ ok: true });
+    getElevenLabsStatus.mockReset();
+    setElevenLabsApiKey.mockReset();
+    removeElevenLabsApiKey.mockReset();
+    testElevenLabsConnection.mockReset();
+    getElevenLabsStatus.mockResolvedValue(ELEVENLABS_STATUS);
+    setElevenLabsApiKey.mockResolvedValue(ELEVENLABS_STATUS);
+    removeElevenLabsApiKey.mockResolvedValue({
+      configured: false,
+      source: "none",
+      secureStorageAvailable: true,
+    });
+    testElevenLabsConnection.mockResolvedValue({ ok: true });
 
     const { registerSettingsIpcHandlers } = await import("./registerSettingsIpcHandlers");
     registerSettingsIpcHandlers(
       trustedWindow,
       {
-        getStatus: vi.fn(),
-        setApiKey: vi.fn(),
-        removeApiKey: vi.fn(),
-        testConnection: vi.fn(),
+        getStatus: getElevenLabsStatus,
+        setApiKey: setElevenLabsApiKey,
+        removeApiKey: removeElevenLabsApiKey,
+        testConnection: testElevenLabsConnection,
       } as never,
       {
         getStatus,
@@ -109,5 +131,49 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
       handler?.({}, { apiKey: "sk-test", extra: "nope" }),
     ).rejects.toThrow(/invalid input/i);
     expect(setConfig).toHaveBeenCalledWith({ apiKey: "sk-test", extra: "nope" });
+  });
+
+  it("rejects untrusted ElevenLabs status reads", async () => {
+    trustedWindow.mockImplementation(() => {
+      throw new Error("Rejected IPC from an untrusted renderer.");
+    });
+    const handler = handlers.get(IPC_CHANNELS.settingsGetElevenLabs);
+
+    await expect(async () => handler?.({}, {})).rejects.toThrow(
+      /untrusted renderer/i,
+    );
+    expect(getElevenLabsStatus).not.toHaveBeenCalled();
+  });
+
+  it("returns ElevenLabs status without an API key", async () => {
+    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    const handler = handlers.get(IPC_CHANNELS.settingsGetElevenLabs);
+
+    await expect(handler?.({}, {})).resolves.toEqual(ELEVENLABS_STATUS);
+    expect(JSON.stringify(await getElevenLabsStatus.mock.results[0]?.value)).not.toMatch(
+      /sk-|xi-/,
+    );
+  });
+
+  it("forwards ElevenLabs key changes and connection tests", async () => {
+    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+
+    await expect(
+      handlers.get(IPC_CHANNELS.settingsSetElevenLabs)?.({}, "xi-test"),
+    ).resolves.toEqual(ELEVENLABS_STATUS);
+    await expect(
+      handlers.get(IPC_CHANNELS.settingsRemoveElevenLabs)?.({}, {}),
+    ).resolves.toEqual({
+      configured: false,
+      source: "none",
+      secureStorageAvailable: true,
+    });
+    await expect(
+      handlers.get(IPC_CHANNELS.settingsTestElevenLabs)?.({}, {}),
+    ).resolves.toEqual({ ok: true });
+
+    expect(setElevenLabsApiKey).toHaveBeenCalledWith("xi-test");
+    expect(removeElevenLabsApiKey).toHaveBeenCalledOnce();
+    expect(testElevenLabsConnection).toHaveBeenCalledOnce();
   });
 });
