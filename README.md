@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="#quick-start"><img src="https://img.shields.io/badge/quick_start-npm_run_dev-0a0b0d?style=flat-square" alt="Quick start" /></a>
-  <a href="#quick-start"><img src="https://img.shields.io/badge/node-%3E%3D20.19-0a0b0d?style=flat-square" alt="Node.js 20.19+" /></a>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/node-%3E%3D22.13-0a0b0d?style=flat-square" alt="Node.js 22.13+" /></a>
 </p>
 
 ---
@@ -73,7 +73,7 @@ Open **FX** on a track header to enable, bypass, or reset EQ, compressor, and re
 
 ## Quick start
 
-Prerequisites: Node.js 20.19+ and npm.
+Prerequisites: Node.js 22.13+ and npm.
 
 ```bash
 npm install
