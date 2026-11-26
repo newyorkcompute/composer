@@ -73,7 +73,7 @@ Open **FX** on a track header to enable, bypass, or reset EQ, compressor, and re
 
 ## Quick start
 
-Prerequisites: Node.js 22.13+ and npm.
+Prerequisites: Node.js 22.13+ and npm. `.nvmrc` pins Node 22; `nvm use` selects it.
 
 ```bash
 npm install
