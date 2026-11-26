@@ -1,13 +1,21 @@
 name: Cache Electron downloads
-description: Restore and save Electron / electron-builder download caches under the workspace
+description: Restore and save the @electron/get download cache on Linux and macOS
 runs:
   using: composite
   steps:
+    - id: cache-dir
+      shell: bash
+      run: |
+        if [[ "${RUNNER_OS}" == "macOS" ]]; then
+          CACHE_DIR="${HOME}/Library/Caches/electron"
+        else
+          CACHE_DIR="${XDG_CACHE_HOME:-${HOME}/.cache}/electron"
+        fi
+        echo "path=${CACHE_DIR}" >> "${GITHUB_OUTPUT}"
+        echo "electron_config_cache=${CACHE_DIR}" >> "${GITHUB_ENV}"
     - uses: actions/cache@v4
       with:
-        path: |
-          .cache/electron
-          .cache/electron-builder
-        key: electron-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+        path: ${{ steps.cache-dir.outputs.path }}
+        key: electron-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
         restore-keys: |
-          electron-${{ runner.os }}-
+          electron-${{ runner.os }}-${{ runner.arch }}-

@@ -3,8 +3,10 @@ name: React Doctor
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  push:
-    branches: [main]
+    paths:
+      - 'apps/desktop/src/renderer/**'
+      - 'apps/desktop/package.json'
+      - 'doctor.config.json'
 
 permissions:
   contents: read
@@ -19,6 +21,7 @@ concurrency:
 jobs:
   react-doctor:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v5
         with:
