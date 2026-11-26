@@ -1,0 +1,459 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ZodError } from "zod";
+
+import { IPC_CHANNELS } from "../../shared/ipc";
+import type { MainAppState } from "./types";
+
+const handlers = new Map<string, (...args: unknown[]) => unknown>();
+
+vi.mock("electron", () => ({
+  ipcMain: {
+    handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
+      handlers.set(channel, handler);
+    },
+  },
+}));
+
+const PROJECT = {
+  id: "project-1",
+  name: "Sketch",
+  tempo: 120,
+  key: "C",
+  scale: "major",
+  timeSignature: { beatsPerBar: 4, beatUnit: 4 },
+  lengthBars: 8,
+  masterVolume: 0.8,
+  tracks: [],
+  sections: [],
+  selection: {
+    trackIds: [],
+    clipIds: [],
+    noteIds: [],
+    barRange: null,
+  },
+};
+
+const DIRTY = {
+  contentDirty: true,
+  previewActive: false,
+  projectGeneration: 2,
+  sequence: 1,
+};
+
+const mainWindow = { id: "main" };
+const trustedWindow = vi.fn();
+const open = vi.fn();
+const save = vi.fn();
+const saveAs = vi.fn();
+const startNew = vi.fn();
+const getGeneration = vi.fn();
+const autosave = vi.fn();
+const loadRecovery = vi.fn();
+const syncPreviewManifest = vi.fn();
+const clearPreviewManifest = vi.fn();
+const rejectPreviewManifest = vi.fn();
+const confirmDiscard = vi.fn();
+const rebuildApplicationMenu = vi.fn();
+const dialogError = vi.fn();
+const syncEditHistoryMenuState = vi.fn();
+
+function createAppState(): MainAppState {
+  return {
+    projectContentDirty: false,
+    previewActive: false,
+    previewActiveSuppressed: false,
+    dirtyProjectGeneration: 0,
+    dirtySequence: 0,
+    forceClose: false,
+    menuCanUndo: false,
+    menuCanRedo: false,
+  };
+}
+
+let appState: MainAppState;
+
+async function invoke(channel: string, ...args: unknown[]): Promise<unknown> {
+  const handler = handlers.get(channel);
+  expect(handler, channel).toBeTypeOf("function");
+  return handler?.({}, ...args);
+}
+
+function rejectUntrusted(): void {
+  trustedWindow.mockImplementation(() => {
+    throw new Error("Rejected IPC from an untrusted renderer.");
+  });
+}
+
+describe("registerProjectIpcHandlers", () => {
+  beforeEach(async () => {
+    handlers.clear();
+    vi.clearAllMocks();
+    trustedWindow.mockReturnValue(mainWindow);
+    appState = createAppState();
+    getGeneration.mockReturnValue({ projectGeneration: 6 });
+    dialogError.mockResolvedValue(undefined);
+    rebuildApplicationMenu.mockResolvedValue(undefined);
+
+    const { registerProjectIpcHandlers } = await import(
+      "./registerProjectIpcHandlers"
+    );
+    registerProjectIpcHandlers(
+      trustedWindow,
+      {
+        open,
+        save,
+        saveAs,
+        startNew,
+        getGeneration,
+        autosave,
+        loadRecovery,
+        syncPreviewManifest,
+        clearPreviewManifest,
+        rejectPreviewManifest,
+        confirmDiscard,
+      } as never,
+      appState,
+      rebuildApplicationMenu,
+      dialogError,
+      syncEditHistoryMenuState,
+    );
+  });
+
+  it("reports an untrusted project open as a dialog error", async () => {
+    appState.projectContentDirty = true;
+    rejectUntrusted();
+
+    await expect(invoke(IPC_CHANNELS.projectOpen)).resolves.toBeNull();
+
+    expect(open).not.toHaveBeenCalled();
+    expect(dialogError).toHaveBeenCalledWith(
+      "Could not open project",
+      "Rejected IPC from an untrusted renderer.",
+    );
+    expect(appState.projectContentDirty).toBe(true);
+    expect(rebuildApplicationMenu).not.toHaveBeenCalled();
+  });
+
+  it("clears session flags after a project opens", async () => {
+    appState.projectContentDirty = true;
+    appState.previewActive = true;
+    appState.previewActiveSuppressed = true;
+    const opened = { project: PROJECT, projectGeneration: 8 };
+    open.mockResolvedValue(opened);
+
+    await expect(invoke(IPC_CHANNELS.projectOpen)).resolves.toEqual(opened);
+
+    expect(open).toHaveBeenCalledWith(mainWindow);
+    expect(appState).toMatchObject({
+      projectContentDirty: false,
+      previewActive: false,
+      previewActiveSuppressed: false,
+      dirtyProjectGeneration: 8,
+    });
+    expect(rebuildApplicationMenu).toHaveBeenCalledOnce();
+  });
+
+  it("leaves session flags alone when open is cancelled", async () => {
+    appState.projectContentDirty = true;
+    open.mockResolvedValue(null);
+
+    await expect(invoke(IPC_CHANNELS.projectOpen)).resolves.toBeNull();
+
+    expect(appState.projectContentDirty).toBe(true);
+    expect(rebuildApplicationMenu).not.toHaveBeenCalled();
+    expect(dialogError).not.toHaveBeenCalled();
+  });
+
+  it("shows the open error and returns null", async () => {
+    open.mockRejectedValue(new Error("bad file"));
+
+    await expect(invoke(IPC_CHANNELS.projectOpen)).resolves.toBeNull();
+
+    expect(dialogError).toHaveBeenCalledWith(
+      "Could not open project",
+      "bad file",
+    );
+    expect(rebuildApplicationMenu).not.toHaveBeenCalled();
+  });
+
+  it("uses a generic message when open fails with a non-Error", async () => {
+    open.mockRejectedValue("nope");
+
+    await expect(invoke(IPC_CHANNELS.projectOpen)).resolves.toBeNull();
+
+    expect(dialogError).toHaveBeenCalledWith(
+      "Could not open project",
+      "The project is invalid.",
+    );
+  });
+
+  it("saves a parsed project and clears the dirty flag", async () => {
+    appState.projectContentDirty = true;
+    save.mockResolvedValue({ saved: true });
+
+    await expect(invoke(IPC_CHANNELS.projectSave, PROJECT)).resolves.toEqual({
+      saved: true,
+    });
+
+    expect(save).toHaveBeenCalledWith(mainWindow, PROJECT);
+    expect(appState.projectContentDirty).toBe(false);
+    expect(appState.dirtyProjectGeneration).toBe(6);
+    expect(rebuildApplicationMenu).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the dirty flag when save is cancelled", async () => {
+    appState.projectContentDirty = true;
+    save.mockResolvedValue(null);
+
+    await expect(invoke(IPC_CHANNELS.projectSave, PROJECT)).resolves.toBeNull();
+
+    expect(appState.projectContentDirty).toBe(true);
+    expect(rebuildApplicationMenu).not.toHaveBeenCalled();
+  });
+
+  it("rejects an invalid project before save", async () => {
+    await expect(
+      invoke(IPC_CHANNELS.projectSave, { name: "missing fields" }),
+    ).rejects.toBeInstanceOf(ZodError);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("save-as updates the same session flags as save", async () => {
+    appState.projectContentDirty = true;
+    saveAs.mockResolvedValue({ saved: true });
+
+    await expect(invoke(IPC_CHANNELS.projectSaveAs, PROJECT)).resolves.toEqual({
+      saved: true,
+    });
+
+    expect(saveAs).toHaveBeenCalledWith(mainWindow, PROJECT);
+    expect(appState.projectContentDirty).toBe(false);
+    expect(appState.dirtyProjectGeneration).toBe(6);
+    expect(rebuildApplicationMenu).toHaveBeenCalledOnce();
+  });
+
+  it("resets preview session state when starting a new project", async () => {
+    appState.projectContentDirty = true;
+    appState.previewActive = true;
+    appState.previewActiveSuppressed = true;
+    startNew.mockResolvedValue({ projectGeneration: 9 });
+
+    await expect(invoke(IPC_CHANNELS.projectStartNew)).resolves.toEqual({
+      projectGeneration: 9,
+    });
+
+    expect(startNew).toHaveBeenCalledOnce();
+    expect(appState).toMatchObject({
+      projectContentDirty: false,
+      previewActive: false,
+      previewActiveSuppressed: false,
+      dirtyProjectGeneration: 9,
+    });
+  });
+
+  it("returns the current project generation", async () => {
+    await expect(invoke(IPC_CHANNELS.projectGetGeneration)).resolves.toEqual({
+      projectGeneration: 6,
+    });
+  });
+
+  it("autosaves a parsed project", async () => {
+    autosave.mockResolvedValue(undefined);
+
+    await expect(
+      invoke(IPC_CHANNELS.projectAutosave, { ...PROJECT, extra: "drop me" }),
+    ).resolves.toBeUndefined();
+
+    expect(autosave).toHaveBeenCalledWith(PROJECT);
+  });
+
+  it("rejects an invalid autosave payload", async () => {
+    await expect(invoke(IPC_CHANNELS.projectAutosave, null)).rejects.toBeInstanceOf(
+      ZodError,
+    );
+    expect(autosave).not.toHaveBeenCalled();
+  });
+
+  it("loads recovery for the trusted window", async () => {
+    const recovered = { project: PROJECT, projectGeneration: 2 };
+    loadRecovery.mockResolvedValue(recovered);
+
+    await expect(invoke(IPC_CHANNELS.projectRecovery)).resolves.toEqual(
+      recovered,
+    );
+    expect(loadRecovery).toHaveBeenCalledWith(mainWindow);
+  });
+
+  it("applies a newer dirty-state update and ignores a stale one", async () => {
+    await invoke(IPC_CHANNELS.projectSetDirty, DIRTY);
+
+    expect(appState).toMatchObject({
+      projectContentDirty: true,
+      previewActive: false,
+      dirtyProjectGeneration: 2,
+      dirtySequence: 1,
+    });
+
+    await invoke(IPC_CHANNELS.projectSetDirty, {
+      ...DIRTY,
+      contentDirty: false,
+      sequence: 1,
+    });
+
+    expect(appState.projectContentDirty).toBe(true);
+    expect(appState.dirtySequence).toBe(1);
+  });
+
+  it("rejects an invalid dirty-state payload", async () => {
+    expect(() =>
+      handlers.get(IPC_CHANNELS.projectSetDirty)?.({}, { contentDirty: true }),
+    ).toThrow(/invalid dirty state/i);
+  });
+
+  it("syncs a preview manifest only with an integer token", async () => {
+    const manifest = { projectGeneration: 2, assets: ["assets/a.wav"] };
+    syncPreviewManifest.mockResolvedValue(undefined);
+
+    await expect(
+      invoke(IPC_CHANNELS.projectSyncPreviewManifest, manifest, 4),
+    ).resolves.toBeUndefined();
+    expect(syncPreviewManifest).toHaveBeenCalledWith(manifest, 4);
+
+    syncPreviewManifest.mockClear();
+    await expect(
+      invoke(IPC_CHANNELS.projectSyncPreviewManifest, manifest, 1.5),
+    ).rejects.toThrow(/invalid preview manifest sync token/i);
+    await expect(
+      invoke(IPC_CHANNELS.projectSyncPreviewManifest, manifest, "4"),
+    ).rejects.toThrow(/invalid preview manifest sync token/i);
+    expect(syncPreviewManifest).not.toHaveBeenCalled();
+  });
+
+  it("clears a preview manifest only with an integer token", async () => {
+    clearPreviewManifest.mockResolvedValue(undefined);
+
+    await invoke(IPC_CHANNELS.projectClearPreviewManifest, 3);
+    expect(clearPreviewManifest).toHaveBeenCalledWith(3);
+
+    clearPreviewManifest.mockClear();
+    await expect(
+      invoke(IPC_CHANNELS.projectClearPreviewManifest, Number.NaN),
+    ).rejects.toThrow(/invalid preview manifest sync token/i);
+    expect(clearPreviewManifest).not.toHaveBeenCalled();
+  });
+
+  it("rejects a preview manifest only for a positive integer generation", async () => {
+    const removed = { deleted: ["assets/a.wav"], failures: [] };
+    rejectPreviewManifest.mockResolvedValue(removed);
+
+    await expect(
+      invoke(IPC_CHANNELS.projectRejectPreviewManifest, 3),
+    ).resolves.toEqual(removed);
+    expect(rejectPreviewManifest).toHaveBeenCalledWith(3);
+
+    rejectPreviewManifest.mockClear();
+    await expect(
+      invoke(IPC_CHANNELS.projectRejectPreviewManifest, 0),
+    ).rejects.toThrow(/invalid project generation/i);
+    await expect(
+      invoke(IPC_CHANNELS.projectRejectPreviewManifest, 1.2),
+    ).rejects.toThrow(/invalid project generation/i);
+    expect(rejectPreviewManifest).not.toHaveBeenCalled();
+  });
+
+  it("stores edit-history menu flags from a valid payload", async () => {
+    await invoke(IPC_CHANNELS.menuSetHistoryState, {
+      canUndo: true,
+      canRedo: false,
+    });
+
+    expect(appState.menuCanUndo).toBe(true);
+    expect(appState.menuCanRedo).toBe(false);
+    expect(syncEditHistoryMenuState).toHaveBeenCalledOnce();
+  });
+
+  it("rejects an invalid edit-history payload before touching the menu", async () => {
+    expect(() =>
+      handlers.get(IPC_CHANNELS.menuSetHistoryState)?.({}, { canUndo: true }),
+    ).toThrow(/invalid edit history state/i);
+    expect(syncEditHistoryMenuState).not.toHaveBeenCalled();
+    expect(appState.menuCanUndo).toBe(false);
+  });
+
+  it("confirms discard with parsed options", async () => {
+    confirmDiscard.mockResolvedValue(true);
+
+    await expect(
+      invoke(IPC_CHANNELS.projectConfirmDiscard, {
+        hasUnsavedContent: true,
+        hasActivePreview: false,
+        projectGeneration: 3,
+        extra: true,
+      }),
+    ).resolves.toBe(true);
+
+    expect(confirmDiscard).toHaveBeenCalledWith(mainWindow, {
+      hasUnsavedContent: true,
+      hasActivePreview: false,
+      projectGeneration: 3,
+    });
+  });
+
+  it("confirms discard when the renderer omits options", async () => {
+    confirmDiscard.mockResolvedValue(false);
+
+    await expect(invoke(IPC_CHANNELS.projectConfirmDiscard)).resolves.toBe(
+      false,
+    );
+    expect(confirmDiscard).toHaveBeenCalledWith(mainWindow, undefined);
+  });
+
+  it("rejects invalid discard options", async () => {
+    expect(() =>
+      handlers.get(IPC_CHANNELS.projectConfirmDiscard)?.({}, {
+        hasUnsavedContent: "yes",
+      }),
+    ).toThrow(/invalid discard confirmation options/i);
+    expect(confirmDiscard).not.toHaveBeenCalled();
+  });
+
+  it("rejects untrusted project invocations before calling services", async () => {
+    rejectUntrusted();
+    const cases: Array<[string, unknown[]]> = [
+      [IPC_CHANNELS.projectSave, [PROJECT]],
+      [IPC_CHANNELS.projectSaveAs, [PROJECT]],
+      [IPC_CHANNELS.projectStartNew, []],
+      [IPC_CHANNELS.projectGetGeneration, []],
+      [IPC_CHANNELS.projectAutosave, [PROJECT]],
+      [IPC_CHANNELS.projectRecovery, []],
+      [IPC_CHANNELS.projectSetDirty, [DIRTY]],
+      [IPC_CHANNELS.projectSyncPreviewManifest, [{}, 1]],
+      [IPC_CHANNELS.projectClearPreviewManifest, [1]],
+      [IPC_CHANNELS.projectRejectPreviewManifest, [1]],
+      [
+        IPC_CHANNELS.menuSetHistoryState,
+        [{ canUndo: true, canRedo: true }],
+      ],
+      [IPC_CHANNELS.projectConfirmDiscard, []],
+    ];
+
+    for (const [channel, args] of cases) {
+      await expect(invoke(channel, ...args), channel).rejects.toThrow(
+        /untrusted renderer/i,
+      );
+    }
+
+    expect(save).not.toHaveBeenCalled();
+    expect(saveAs).not.toHaveBeenCalled();
+    expect(startNew).not.toHaveBeenCalled();
+    expect(getGeneration).not.toHaveBeenCalled();
+    expect(autosave).not.toHaveBeenCalled();
+    expect(loadRecovery).not.toHaveBeenCalled();
+    expect(syncPreviewManifest).not.toHaveBeenCalled();
+    expect(clearPreviewManifest).not.toHaveBeenCalled();
+    expect(rejectPreviewManifest).not.toHaveBeenCalled();
+    expect(confirmDiscard).not.toHaveBeenCalled();
+    expect(syncEditHistoryMenuState).not.toHaveBeenCalled();
+    expect(rebuildApplicationMenu).not.toHaveBeenCalled();
+  });
+});
