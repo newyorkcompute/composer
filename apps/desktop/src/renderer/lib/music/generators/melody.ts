@@ -394,7 +394,7 @@ export function generateMelodyContinuationClip(ctx: MelodyGeneratorContext): Mid
     notes = [...preserved];
     let cursor = anchor.startBeat + anchor.durationBeats;
     let degree = 4;
-    let pitch = anchor.pitch;
+    let pitch: number;
     const usedStarts = new Set(notes.map((n) => n.startBeat));
 
     while (cursor < endBeat - 0.25) {

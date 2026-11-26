@@ -130,7 +130,7 @@ export function TimelineRuler() {
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLDivElement>) => {
-      let nextBeat: number | null = null;
+      let nextBeat: number;
 
       switch (e.key) {
         case "Home":
