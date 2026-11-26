@@ -13,8 +13,9 @@ export function resolvePianoRollAuditionTrackId(
 ): string | null {
   if (selectedClipTrackId) return selectedClipTrackId;
 
+  const trackById = new Map(project.tracks.map((track) => [track.id, track]));
   for (const trackId of project.selection.trackIds) {
-    const track = project.tracks.find((candidate) => candidate.id === trackId);
+    const track = trackById.get(trackId);
     if (track?.kind === "midi") return trackId;
   }
 
