@@ -222,7 +222,7 @@ export class OpenAiCredentialStore {
     }
 
     let plainText: string;
-    let shouldReEncrypt = false;
+    let shouldReEncrypt: boolean;
     try {
       const decrypted =
         await this.safeStorage.decryptStringAsync(encryptedBuffer);

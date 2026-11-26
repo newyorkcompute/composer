@@ -331,7 +331,7 @@ export async function scanStaleWorkingProjectManifests(
   const workingRoot = path.join(userDataDirectory, "working-projects");
   let removedAssetCount = 0;
   let quarantinedCorruptManifest = false;
-  let entries: string[] = [];
+  let entries: string[];
   try {
     entries = await readdir(workingRoot);
   } catch {

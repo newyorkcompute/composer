@@ -151,7 +151,7 @@ export class OpenAiSettingsService {
 
   async setConfig(input: unknown): Promise<OpenAiSettingsStatus> {
     const parsed = openAiSetInputSchema.parse(input);
-    let existing: OpenAiStoredConfig | null = null;
+    let existing: OpenAiStoredConfig | null;
     try {
       existing = await this.credentialStore.get();
     } catch {

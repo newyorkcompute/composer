@@ -197,7 +197,7 @@ export async function placeGeneratedAudioPreview(
 
   const clipId = createClipId("audio-ai");
   const detectBeatEvidence = deps.detectBeatEvidence ?? detectGeneratedAudioBeatEvidence;
-  let beatEvidence: BeatDetectionEvidence = UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
+  let beatEvidence: BeatDetectionEvidence;
   try {
     beatEvidence = await detectBeatEvidence({
       assetPath: input.imported.assetPath,
