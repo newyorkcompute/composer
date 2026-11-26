@@ -81,6 +81,188 @@ export type PianoRollClipContext = {
   snapBeats: number | null;
 };
 
+function findSelectedMidiClip(
+  project: Project,
+): { clip: MidiClip; trackId: TrackId } | null {
+  if (project.selection.clipIds.length !== 1) return null;
+  const clipId = project.selection.clipIds[0];
+  for (const track of project.tracks) {
+    if (track.kind !== "midi") continue;
+    const clip = track.clips.find((candidate) => candidate.id === clipId);
+    if (clip) {
+      return { clip, trackId: track.id };
+    }
+  }
+  return null;
+}
+
+function pitchesForRowRange(startIndex: number, endIndex: number): number[] {
+  const pitches: number[] = [];
+  for (let row = startIndex; row < endIndex; row += 1) {
+    pitches.push(rowIndexToPitch(row));
+  }
+  return pitches;
+}
+
+function summarizeNoteVelocity(notes: readonly MidiNote[]): {
+  value: number | null;
+  sliderValue: number;
+} {
+  if (notes.length === 0) {
+    return { value: null, sliderValue: 90 };
+  }
+  const first = notes[0]?.velocity ?? 90;
+  const isMixed = notes.some((note) => note.velocity !== first);
+  if (!isMixed) return { value: first, sliderValue: first };
+  const average = notes.reduce((sum, note) => sum + note.velocity, 0) / notes.length;
+  return { value: null, sliderValue: Math.round(average) };
+}
+
+function filterVisibleClipNotes(params: {
+  selectedClip: MidiClip | null;
+  displayNotes: readonly MidiNote[];
+  displaySelectedNoteIdSet: ReadonlySet<string>;
+  draggingNoteIds: readonly string[] | null;
+  beatsPerBar: number;
+  scrollLeft: number;
+  viewportWidth: number;
+  pixelsPerBeat: number;
+  selectedSourceDuration: number;
+  startPitchRow: number;
+  endPitchRow: number;
+}): readonly MidiNote[] {
+  const {
+    selectedClip,
+    displayNotes,
+    displaySelectedNoteIdSet,
+    draggingNoteIds,
+    beatsPerBar,
+    scrollLeft,
+    viewportWidth,
+    pixelsPerBeat,
+    selectedSourceDuration,
+    startPitchRow,
+    endPitchRow,
+  } = params;
+  if (!selectedClip) return displayNotes;
+
+  const overscanBeats = DEFAULT_OVERSCAN_BARS * beatsPerBar;
+  const { startBeat, endBeat } = visibleBeatRange(
+    scrollLeft,
+    viewportWidth,
+    pixelsPerBeat,
+    overscanBeats,
+    selectedSourceDuration,
+  );
+  const alwaysVisibleNoteIds = new Set(displaySelectedNoteIdSet);
+  if (draggingNoteIds) {
+    for (const noteId of draggingNoteIds) {
+      alwaysVisibleNoteIds.add(noteId);
+    }
+  }
+  const beatFiltered = filterNotesInVisibleBeatRange(
+    displayNotes,
+    selectedClip.startBeat,
+    startBeat,
+    endBeat,
+    alwaysVisibleNoteIds,
+  );
+  const pitchBand = visiblePitchBandFromRowRange(
+    startPitchRow,
+    endPitchRow,
+    rowIndexToPitch,
+  );
+  if (!pitchBand) return beatFiltered;
+  return filterNotesInVisiblePitchRange(
+    beatFiltered,
+    pitchBand.minPitch,
+    pitchBand.maxPitch,
+    alwaysVisibleNoteIds,
+  );
+}
+
+function deriveSelectedClipMetrics(
+  selectedClip: MidiClip | null,
+  trackId: TrackId | null,
+  store: ProjectStore,
+  pixelsPerBeat: number,
+) {
+  if (!selectedClip) {
+    return {
+      isPreviewClip: false,
+      isLockedClip: false,
+      isNotesEditable: false,
+      selectedSourceDuration: 0,
+      selectedSourceBounds: null,
+      clipPixelWidth: 0,
+    };
+  }
+  const isPreviewClip = trackId
+    ? isPreviewOnlyClip(store, trackId, selectedClip.id)
+    : false;
+  const isLockedClip = selectedClip.locked ?? false;
+  const selectedSourceDuration = sourceDurationForMidiClip(selectedClip);
+  return {
+    isPreviewClip,
+    isLockedClip,
+    isNotesEditable: !isPreviewClip && !isLockedClip,
+    selectedSourceDuration,
+    selectedSourceBounds: {
+      startBeat: selectedClip.startBeat,
+      durationBeats: selectedSourceDuration,
+    },
+    clipPixelWidth: beatToPx(selectedSourceDuration, pixelsPerBeat),
+  };
+}
+
+function selectClipNoteIds(
+  selectedClip: MidiClip | null,
+  selectedNoteIds: readonly string[],
+): string[] {
+  if (!selectedClip) return [];
+  const clipNoteIds = new Set(selectedClip.notes.map((note) => note.id));
+  return selectedNoteIds.filter((noteId) => clipNoteIds.has(noteId));
+}
+
+function selectClipNotes(
+  selectedClip: MidiClip | null,
+  selectedClipNoteIds: readonly string[],
+): MidiNote[] {
+  if (!selectedClip || selectedClipNoteIds.length === 0) return [];
+  const selected = new Set(selectedClipNoteIds);
+  return selectedClip.notes.filter((note) => selected.has(note.id));
+}
+
+function formatVelocityReadout(
+  velocityDraft: number | null,
+  selectedVelocityValue: number | null,
+  selectedCount: number,
+): number | string {
+  if (velocityDraft !== null) return velocityDraft;
+  if (selectedVelocityValue !== null) return selectedVelocityValue;
+  return selectedCount > 0 ? "Mixed" : "--";
+}
+
+function computeRulerTicks(
+  selectedClip: MidiClip | null,
+  beatsPerBar: number,
+  selectedSourceDuration: number,
+  scrollLeft: number,
+  viewportWidth: number,
+  pixelsPerBeat: number,
+) {
+  if (!selectedClip) return [];
+  return visiblePianoRollRulerTicks({
+    clipStartBeat: selectedClip.startBeat,
+    clipDurationBeats: selectedSourceDuration,
+    scrollLeft,
+    viewportWidth,
+    pixelsPerBeat,
+    beatsPerBar,
+    overscanBeats: DEFAULT_OVERSCAN_BARS * beatsPerBar,
+  });
+}
+
 export function usePianoRollClipContext(
   options: UsePianoRollClipContextOptions,
 ): PianoRollClipContext {
@@ -102,39 +284,21 @@ export function usePianoRollClipContext(
     [project.timeSignature.beatsPerBar, snapMode],
   );
 
-  const selectedClipContext = useMemo(() => {
-    if (project.selection.clipIds.length !== 1) return null;
-    const clipId = project.selection.clipIds[0];
-    for (const track of project.tracks) {
-      if (track.kind !== "midi") continue;
-      const clip = track.clips.find((candidate) => candidate.id === clipId);
-      if (clip) {
-        return { clip, trackId: track.id };
-      }
-    }
-    return null;
-  }, [project]);
-
+  const selectedClipContext = useMemo(() => findSelectedMidiClip(project), [project]);
   const selectedClip = selectedClipContext?.clip ?? null;
   const trackId = selectedClipContext?.trackId ?? null;
 
-  const isPreviewClip = useMemo(() => {
-    if (!selectedClip || !trackId) return false;
-    return isPreviewOnlyClip(store, trackId, selectedClip.id);
-  }, [selectedClip, trackId, store]);
-
-  const isLockedClip = selectedClip?.locked ?? false;
-  const isNotesEditable = Boolean(selectedClip && !isPreviewClip && !isLockedClip);
-
-  const selectedSourceDuration = selectedClip
-    ? sourceDurationForMidiClip(selectedClip)
-    : 0;
-  const selectedSourceBounds = selectedClip
-    ? { startBeat: selectedClip.startBeat, durationBeats: selectedSourceDuration }
-    : null;
-  const clipPixelWidth = selectedClip
-    ? beatToPx(selectedSourceDuration, pixelsPerBeat)
-    : 0;
+  const {
+    isPreviewClip,
+    isLockedClip,
+    isNotesEditable,
+    selectedSourceDuration,
+    selectedSourceBounds,
+    clipPixelWidth,
+  } = useMemo(
+    () => deriveSelectedClipMetrics(selectedClip, trackId, store, pixelsPerBeat),
+    [pixelsPerBeat, selectedClip, store, trackId],
+  );
 
   const { scrollLeft, viewportWidth } = useHorizontalScrollViewport({
     scrollRef: gridScrollRef,
@@ -161,17 +325,10 @@ export function usePianoRollClipContext(
     [gridScrollTop, gridViewportHeight, rowHeight],
   );
 
-  const visiblePitches = useMemo(() => {
-    const pitches: number[] = [];
-    for (
-      let row = visiblePitchRange.startIndex;
-      row < visiblePitchRange.endIndex;
-      row += 1
-    ) {
-      pitches.push(rowIndexToPitch(row));
-    }
-    return pitches;
-  }, [visiblePitchRange.endIndex, visiblePitchRange.startIndex]);
+  const visiblePitches = useMemo(
+    () => pitchesForRowRange(visiblePitchRange.startIndex, visiblePitchRange.endIndex),
+    [visiblePitchRange.endIndex, visiblePitchRange.startIndex],
+  );
 
   const isDisabled = !selectedClip;
   const selectedNoteIds = project.selection.noteIds;
@@ -181,121 +338,87 @@ export function usePianoRollClipContext(
     [displaySelectedNoteIds],
   );
 
-  const selectedClipNoteIds = useMemo(() => {
-    if (!selectedClip) return [];
-    const clipNoteIds = new Set(selectedClip.notes.map((note) => note.id));
-    return selectedNoteIds.filter((noteId) => clipNoteIds.has(noteId));
-  }, [selectedClip, selectedNoteIds]);
+  const selectedClipNoteIds = useMemo(
+    () => selectClipNoteIds(selectedClip, selectedNoteIds),
+    [selectedClip, selectedNoteIds],
+  );
 
   const editableSelectedCount = isNotesEditable ? selectedClipNoteIds.length : 0;
 
-  const selectedClipNotes = useMemo(() => {
-    if (!selectedClip || selectedClipNoteIds.length === 0) return [];
-    const selected = new Set(selectedClipNoteIds);
-    return selectedClip.notes.filter((note) => selected.has(note.id));
-  }, [selectedClip, selectedClipNoteIds]);
+  const selectedClipNotes = useMemo(
+    () => selectClipNotes(selectedClip, selectedClipNoteIds),
+    [selectedClip, selectedClipNoteIds],
+  );
 
-  const selectedVelocity = useMemo(() => {
-    if (selectedClipNotes.length === 0) {
-      return { value: null, sliderValue: 90 };
-    }
-    const first = selectedClipNotes[0]?.velocity ?? 90;
-    const isMixed = selectedClipNotes.some((note) => note.velocity !== first);
-    if (!isMixed) return { value: first, sliderValue: first };
-    const average =
-      selectedClipNotes.reduce((sum, note) => sum + note.velocity, 0) /
-      selectedClipNotes.length;
-    return { value: null, sliderValue: Math.round(average) };
-  }, [selectedClipNotes]);
+  const selectedVelocity = useMemo(
+    () => summarizeNoteVelocity(selectedClipNotes),
+    [selectedClipNotes],
+  );
 
   const velocityControlValue = velocityDraft ?? selectedVelocity.sliderValue;
-  const velocityReadout =
-    velocityDraft ??
-    selectedVelocity.value ??
-    (selectedClipNotes.length > 0 ? "Mixed" : "--");
+  const velocityReadout = formatVelocityReadout(
+    velocityDraft,
+    selectedVelocity.value,
+    selectedClipNotes.length,
+  );
 
   const canQuantizeSelectedNotes = editableSelectedCount > 0 && snapBeats !== null;
-  const displayNotes = useMemo(
-    () => selectedClip?.notes ?? [],
-    [selectedClip],
-  );
+  const displayNotes = useMemo(() => selectedClip?.notes ?? [], [selectedClip]);
 
   const beatGridStyle = useMemo(
     () => ({ backgroundImage: beatGridBackground(pixelsPerBeat) }),
     [pixelsPerBeat],
   );
 
-  const rulerTicks = useMemo(() => {
-    if (!selectedClip) return [];
-    const overscanBeats =
-      DEFAULT_OVERSCAN_BARS * project.timeSignature.beatsPerBar;
-    return visiblePianoRollRulerTicks({
-      clipStartBeat: selectedClip.startBeat,
-      clipDurationBeats: selectedSourceDuration,
-      scrollLeft,
-      viewportWidth,
+  const rulerTicks = useMemo(
+    () =>
+      computeRulerTicks(
+        selectedClip,
+        project.timeSignature.beatsPerBar,
+        selectedSourceDuration,
+        scrollLeft,
+        viewportWidth,
+        pixelsPerBeat,
+      ),
+    [
       pixelsPerBeat,
-      beatsPerBar: project.timeSignature.beatsPerBar,
-      overscanBeats,
-    });
-  }, [
-    pixelsPerBeat,
-    project.timeSignature.beatsPerBar,
-    scrollLeft,
-    selectedClip,
-    selectedSourceDuration,
-    viewportWidth,
-  ]);
-
-  const visibleNotes = useMemo(() => {
-    if (!selectedClip) return displayNotes;
-    const overscanBeats =
-      DEFAULT_OVERSCAN_BARS * project.timeSignature.beatsPerBar;
-    const { startBeat, endBeat } = visibleBeatRange(
+      project.timeSignature.beatsPerBar,
       scrollLeft,
-      viewportWidth,
-      pixelsPerBeat,
-      overscanBeats,
+      selectedClip,
       selectedSourceDuration,
-    );
-    const alwaysVisibleNoteIds = new Set(displaySelectedNoteIdSet);
-    if (draggingNoteIds) {
-      for (const noteId of draggingNoteIds) {
-        alwaysVisibleNoteIds.add(noteId);
-      }
-    }
-    const beatFiltered = filterNotesInVisibleBeatRange(
+      viewportWidth,
+    ],
+  );
+
+  const visibleNotes = useMemo(
+    () =>
+      filterVisibleClipNotes({
+        selectedClip,
+        displayNotes,
+        displaySelectedNoteIdSet,
+        draggingNoteIds,
+        beatsPerBar: project.timeSignature.beatsPerBar,
+        scrollLeft,
+        viewportWidth,
+        pixelsPerBeat,
+        selectedSourceDuration,
+        startPitchRow: visiblePitchRange.startIndex,
+        endPitchRow: visiblePitchRange.endIndex,
+      }),
+    [
       displayNotes,
-      selectedClip.startBeat,
-      startBeat,
-      endBeat,
-      alwaysVisibleNoteIds,
-    );
-    const pitchBand = visiblePitchBandFromRowRange(
-      visiblePitchRange.startIndex,
+      displaySelectedNoteIdSet,
+      draggingNoteIds,
+      pixelsPerBeat,
+      project.timeSignature.beatsPerBar,
+      scrollLeft,
+      selectedClip,
+      selectedSourceDuration,
+      viewportWidth,
       visiblePitchRange.endIndex,
-      rowIndexToPitch,
-    );
-    if (!pitchBand) return beatFiltered;
-    return filterNotesInVisiblePitchRange(
-      beatFiltered,
-      pitchBand.minPitch,
-      pitchBand.maxPitch,
-      alwaysVisibleNoteIds,
-    );
-  }, [
-    displayNotes,
-    displaySelectedNoteIdSet,
-    draggingNoteIds,
-    pixelsPerBeat,
-    project.timeSignature.beatsPerBar,
-    scrollLeft,
-    selectedClip,
-    selectedSourceDuration,
-    viewportWidth,
-    visiblePitchRange.endIndex,
-    visiblePitchRange.startIndex,
-  ]);
+      visiblePitchRange.startIndex,
+    ],
+  );
 
   return {
     selectedClip,

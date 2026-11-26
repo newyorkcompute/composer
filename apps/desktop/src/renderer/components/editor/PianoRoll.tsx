@@ -2,12 +2,11 @@
 
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
+import { PianoRollGrid } from "./piano-roll/PianoRollGrid";
 import { PianoRollHeader } from "./piano-roll/PianoRollHeader";
 import { PianoRollKeyboard } from "./piano-roll/PianoRollKeyboard";
-import { PianoRollNote } from "./piano-roll/PianoRollNote";
-import { PianoRollPlayhead } from "./piano-roll/PianoRollPlayhead";
 import { PianoRollRuler } from "./piano-roll/PianoRollRuler";
-import { PIANO_GESTURE_HELP, snapModeLabel } from "./piano-roll/piano-roll-ui";
+import { snapModeLabel } from "./piano-roll/piano-roll-ui";
 import { useProjectStoreWithSelection } from "@/hooks/useProjectStore";
 import { usePianoRollZoom } from "@/hooks/usePianoRollZoom";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
@@ -17,7 +16,6 @@ import { usePianoRollNoteCommands } from "@/hooks/usePianoRollNoteCommands";
 import { usePianoRollNoteDrag } from "@/hooks/usePianoRollNoteDrag";
 import { usePianoRollScrollZoom } from "@/hooks/usePianoRollScrollZoom";
 import { type MidiClip } from "@/lib/project";
-import { isBlackKey, isCNote, pitchToY } from "@/lib/editor/piano-roll";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { cn } from "@/lib/utils";
 
@@ -301,102 +299,36 @@ export function PianoRoll({
           visiblePitches={visiblePitches}
         />
 
-        <div
-          ref={gridScrollRef}
-          className={cn(
-            "editor-piano-roll-grid-scroll editor-scrollbar",
-            !isNotesEditable && "is-read-only",
-          )}
-          onScroll={handleGridScroll}
-          title={`Scroll: trackpad or wheel · ${PIANO_GESTURE_HELP}`}
-        >
-          {/* react-doctor-disable-next-line react-doctor/click-events-have-key-events, react-doctor/no-static-element-interactions -- canvas-like MIDI note grid uses pointer events for editing */}
-          <div
-            ref={gridContentRef}
-            className="editor-piano-roll-grid"
-            style={{
-              width: contentWidth,
-              height: rollHeight,
-            }}
-            onPointerDown={
-              isDisabled || isPreviewClip ? undefined : handleGridPointerDown
-            }
-            onPointerMove={
-              isDisabled || isPreviewClip ? undefined : handleGridPointerMove
-            }
-            onClick={isDisabled || !isNotesEditable ? undefined : handleGridClick}
-          >
-            {visiblePitches.map((pitch) => (
-              <div
-                key={pitch}
-                className={cn(
-                  "editor-piano-roll-lane",
-                  isBlackKey(pitch) ? "is-black" : "is-white",
-                  isCNote(pitch) && "is-c-note",
-                )}
-                style={{
-                  top: pitchToY(pitch, rowHeight),
-                  height: rowHeight,
-                }}
-              />
-            ))}
-            <div
-              className="editor-piano-roll-beat-grid"
-              style={beatGridStyle}
-              aria-hidden
-            />
-            {selectedClip && clipPixelWidth < contentWidth && (
-              <div
-                className="editor-piano-roll-post-roll"
-                style={{
-                  left: clipPixelWidth,
-                  width: contentWidth - clipPixelWidth,
-                }}
-                aria-hidden
-              />
-            )}
-            {selectedClip && (
-              <PianoRollPlayhead
-                clipStartBeat={selectedClip.startBeat}
-                clipDurationBeats={selectedSourceDuration}
-                pixelsPerBeat={pixelsPerBeat}
-              />
-            )}
-            {marqueeRect && (
-              <div
-                className="editor-piano-roll-marquee"
-                style={{
-                  left: marqueeRect.left,
-                  top: marqueeRect.top,
-                  width: marqueeRect.right - marqueeRect.left,
-                  height: marqueeRect.bottom - marqueeRect.top,
-                }}
-                aria-hidden
-              />
-            )}
-            {selectedClip &&
-              visibleNotes.map((note) => (
-                <PianoRollNote
-                  key={note.id}
-                  note={note}
-                  clipStartBeat={selectedClip.startBeat}
-                  pixelsPerBeat={pixelsPerBeat}
-                  rowHeight={rowHeight}
-                  noteHeight={noteHeight}
-                  isSelected={displaySelectedNoteIdSet.has(note.id)}
-                  isDragging={draggingNoteIdSet?.has(note.id) ?? false}
-                  isNotesEditable={isNotesEditable}
-                  isPreviewClip={isPreviewClip}
-                  isLockedClip={isLockedClip}
-                  isDisabled={isDisabled}
-                  getIsNoteDragActive={getIsNoteDragActive}
-                  onNoteElement={bindNoteElement(note.id)}
-                  onNotePointerDown={handleNotePointerDown}
-                  onNoteClick={handleNoteClick}
-                />
-              ))}
-          </div>
-        </div>
+        <PianoRollGrid
+          gridScrollRef={gridScrollRef}
+          gridContentRef={gridContentRef}
+          selectedClip={selectedClip}
+          selectedSourceDuration={selectedSourceDuration}
+          clipPixelWidth={clipPixelWidth}
+          contentWidth={contentWidth}
+          rollHeight={rollHeight}
+          rowHeight={rowHeight}
+          noteHeight={noteHeight}
+          pixelsPerBeat={pixelsPerBeat}
+          visiblePitches={visiblePitches}
+          visibleNotes={visibleNotes}
+          beatGridStyle={beatGridStyle}
+          marqueeRect={marqueeRect}
+          isDisabled={isDisabled}
+          isPreviewClip={isPreviewClip}
+          isLockedClip={isLockedClip}
+          isNotesEditable={isNotesEditable}
+          displaySelectedNoteIdSet={displaySelectedNoteIdSet}
+          draggingNoteIdSet={draggingNoteIdSet}
+          getIsNoteDragActive={getIsNoteDragActive}
+          bindNoteElement={bindNoteElement}
+          onGridScroll={handleGridScroll}
+          onGridPointerDown={handleGridPointerDown}
+          onGridPointerMove={handleGridPointerMove}
+          onGridClick={handleGridClick}
+          onNotePointerDown={handleNotePointerDown}
+          onNoteClick={handleNoteClick}
+        />
 
         {isDisabled && (
           <div className="editor-piano-roll-overlay" aria-hidden>

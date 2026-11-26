@@ -38,6 +38,180 @@ import {
 
 type InstrumentFilter = SampleLibraryInstrumentTag | "All";
 
+function emptySamplesMessage(search: string, instrument: InstrumentFilter): string {
+  const trimmed = search.trim();
+  if (trimmed) {
+    const filterHint = instrument === "All" ? "" : " or instrument filter";
+    return `No samples match “${trimmed}”. Try a different search${filterHint}.`;
+  }
+  if (instrument === "All") {
+    return "No samples in these folders yet. Add a folder or refresh the library.";
+  }
+  return `No ${instrument} samples in these folders.`;
+}
+
+function SampleFoldersPopover({
+  open,
+  onOpenChange,
+  roots,
+  onRefresh,
+  onAddFolder,
+  onRemoveRoot,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  roots: readonly SampleLibraryRoot[];
+  onRefresh: () => void;
+  onAddFolder: () => void;
+  onRemoveRoot: (rootPath: string) => void;
+}) {
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Manage sample folders"
+        >
+          <MoreHorizontal size={14} />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="w-64 p-2">
+        <div className="mb-2 flex items-center justify-between gap-2 px-1">
+          <span className="text-xs font-medium text-muted-foreground">
+            Folders
+          </span>
+          <div className="flex gap-1">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Refresh library"
+              onClick={onRefresh}
+            >
+              <RefreshCw size={12} />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-xs"
+              aria-label="Add sample folder"
+              onClick={onAddFolder}
+            >
+              <FolderPlus size={12} />
+            </Button>
+          </div>
+        </div>
+        <ul className="grid gap-1">
+          {roots.map((root) => (
+            <li
+              key={root.path}
+              className="flex items-center gap-1 rounded-md p-1 text-xs"
+            >
+              <FolderOpen
+                size={12}
+                className="shrink-0 text-muted-foreground"
+                aria-hidden
+              />
+              <span className="min-w-0 flex-1 truncate" title={root.path}>
+                {root.name}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                aria-label={`Remove ${root.name}`}
+                onClick={() => onRemoveRoot(root.path)}
+              >
+                <X size={10} />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function LoopBrowserList({
+  loading,
+  filtered,
+  search,
+  instrument,
+  selectedId,
+  onDragStart,
+  onPreview,
+}: {
+  loading: boolean;
+  filtered: readonly SampleLibraryEntry[];
+  search: string;
+  instrument: InstrumentFilter;
+  selectedId: string | null;
+  onDragStart: (
+    event: React.DragEvent<HTMLButtonElement>,
+    entry: SampleLibraryEntry,
+  ) => void;
+  onPreview: (entry: SampleLibraryEntry) => void;
+}) {
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
+        <LoaderCircle size={14} className="animate-spin" aria-hidden />
+        Indexing samples…
+      </div>
+    );
+  }
+  if (filtered.length === 0) {
+    return (
+      <div className="px-4 py-10 text-center text-sm text-pretty text-muted-foreground">
+        {emptySamplesMessage(search, instrument)}
+      </div>
+    );
+  }
+  return (
+    <ul className="editor-loop-browser-rows" aria-label="Samples">
+      {filtered.map((entry) => {
+        const selected = entry.id === selectedId;
+        return (
+          <li key={entry.id}>
+            <button
+              type="button"
+              className={cn(
+                "editor-loop-browser-row",
+                selected && "is-selected",
+              )}
+              draggable
+              onDragStart={(event) => onDragStart(event, entry)}
+              onClick={() => onPreview(entry)}
+              aria-pressed={selected}
+              title={`${entry.name}\n${entry.relativePath}`}
+            >
+              <AudioWaveform
+                size={14}
+                className="shrink-0 text-(--clip-audio)"
+                aria-hidden
+              />
+              <span className="editor-loop-browser-row-text">
+                <span className="editor-loop-browser-row-name">
+                  {entry.name}
+                </span>
+                <span className="editor-loop-browser-row-path">
+                  {entry.relativePath}
+                </span>
+              </span>
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function errorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error ? err.message : fallback;
+}
+
 export function LoopBrowserPanel({ active }: { active: boolean }) {
   const [roots, setRoots] = useState<SampleLibraryRoot[]>([]);
   const [entries, setEntries] = useState<SampleLibraryEntry[]>([]);
@@ -70,7 +244,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
       setTruncated(scan.truncated);
     } catch (err) {
       if (refreshRequestRef.current !== requestId) return;
-      setError(err instanceof Error ? err.message : "Failed to load library.");
+      setError(errorMessage(err, "Failed to load library."));
     } finally {
       if (refreshRequestRef.current === requestId) {
         setLoadingRequest(null);
@@ -125,7 +299,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
       await refresh(true);
       setFoldersOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not add folder.");
+      setError(errorMessage(err, "Could not add folder."));
     }
   }, [refresh]);
 
@@ -136,9 +310,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
         await window.composer.library.removeRoot(rootPath);
         await refresh(true);
       } catch (err) {
-        setError(
-          err instanceof Error ? err.message : "Could not remove folder.",
-        );
+        setError(errorMessage(err, "Could not remove folder."));
       }
     },
     [refresh],
@@ -159,7 +331,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
       );
     } catch (err) {
       if (previewRequestRef.current !== requestId) return;
-      setError(err instanceof Error ? err.message : "Preview failed.");
+      setError(errorMessage(err, "Preview failed."));
       samplePreviewPlayer.stop();
     }
   }, []);
@@ -200,17 +372,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
     <div className="editor-loop-browser">
       <div className="editor-loop-browser-filters">
         <div className="editor-loop-browser-chips" role="toolbar" aria-label="Instrument filters">
-          <Button
-            type="button"
-            variant={instrument === "All" ? "default" : "outline"}
-            size="xs"
-            className="h-auto rounded-md px-2 py-1 text-xs font-normal"
-            aria-pressed={instrument === "All"}
-            onClick={() => setInstrument("All")}
-          >
-            All
-          </Button>
-          {SAMPLE_LIBRARY_INSTRUMENT_TAGS.map((tag) => (
+          {(["All", ...SAMPLE_LIBRARY_INSTRUMENT_TAGS] as const).map((tag) => (
             <Button
               key={tag}
               type="button"
@@ -240,71 +402,14 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
               className="h-8 ps-8 text-sm"
             />
           </div>
-          <Popover open={foldersOpen} onOpenChange={setFoldersOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Manage sample folders"
-              >
-                <MoreHorizontal size={14} />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-64 p-2">
-              <div className="mb-2 flex items-center justify-between gap-2 px-1">
-                <span className="text-xs font-medium text-muted-foreground">
-                  Folders
-                </span>
-                <div className="flex gap-1">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label="Refresh library"
-                    onClick={() => void refresh(true)}
-                  >
-                    <RefreshCw size={12} />
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-xs"
-                    aria-label="Add sample folder"
-                    onClick={() => void handleAddFolder()}
-                  >
-                    <FolderPlus size={12} />
-                  </Button>
-                </div>
-              </div>
-              <ul className="grid gap-1">
-                {roots.map((root) => (
-                  <li
-                    key={root.path}
-                    className="flex items-center gap-1 rounded-md px-1 py-1 text-xs"
-                  >
-                    <FolderOpen
-                      size={12}
-                      className="shrink-0 text-muted-foreground"
-                      aria-hidden
-                    />
-                    <span className="min-w-0 flex-1 truncate" title={root.path}>
-                      {root.name}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-xs"
-                      aria-label={`Remove ${root.name}`}
-                      onClick={() => void handleRemoveRoot(root.path)}
-                    >
-                      <X size={10} />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            </PopoverContent>
-          </Popover>
+          <SampleFoldersPopover
+            open={foldersOpen}
+            onOpenChange={setFoldersOpen}
+            roots={roots}
+            onRefresh={() => void refresh(true)}
+            onAddFolder={() => void handleAddFolder()}
+            onRemoveRoot={(rootPath) => void handleRemoveRoot(rootPath)}
+          />
         </div>
       </div>
 
@@ -323,56 +428,15 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
       )}
 
       <ScrollArea className="editor-loop-browser-list">
-        {loading ? (
-          <div className="flex items-center justify-center gap-2 py-10 text-xs text-muted-foreground">
-            <LoaderCircle size={14} className="animate-spin" aria-hidden />
-            Indexing samples…
-          </div>
-        ) : filtered.length === 0 ? (
-          <div className="px-4 py-10 text-center text-sm text-pretty text-muted-foreground">
-            {search.trim()
-              ? `No samples match “${search.trim()}”. Try a different search${instrument === "All" ? "" : " or instrument filter"}.`
-              : instrument === "All"
-                ? "No samples in these folders yet. Add a folder or refresh the library."
-                : `No ${instrument} samples in these folders.`}
-          </div>
-        ) : (
-          <ul className="editor-loop-browser-rows" aria-label="Samples">
-            {filtered.map((entry) => {
-              const selected = entry.id === selectedId;
-              return (
-                <li key={entry.id}>
-                  <button
-                    type="button"
-                    className={cn(
-                      "editor-loop-browser-row",
-                      selected && "is-selected",
-                    )}
-                    draggable
-                    onDragStart={(event) => handleDragStart(event, entry)}
-                    onClick={() => void handlePreview(entry)}
-                    aria-pressed={selected}
-                    title={`${entry.name}\n${entry.relativePath}`}
-                  >
-                    <AudioWaveform
-                      size={14}
-                      className="shrink-0 text-(--clip-audio)"
-                      aria-hidden
-                    />
-                    <span className="editor-loop-browser-row-text">
-                      <span className="editor-loop-browser-row-name">
-                        {entry.name}
-                      </span>
-                      <span className="editor-loop-browser-row-path">
-                        {entry.relativePath}
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
+        <LoopBrowserList
+          loading={loading}
+          filtered={filtered}
+          search={search}
+          instrument={instrument}
+          selectedId={selectedId}
+          onDragStart={handleDragStart}
+          onPreview={(entry) => void handlePreview(entry)}
+        />
       </ScrollArea>
 
       <footer className="editor-loop-browser-footer">

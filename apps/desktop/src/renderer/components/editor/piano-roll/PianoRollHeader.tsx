@@ -36,6 +36,102 @@ export type PianoRollHeaderProps = {
   onResetVerticalZoom: () => void;
 };
 
+function clipReadOnlyStatus(
+  collapsed: boolean,
+  isPreviewClip: boolean,
+  isLockedClip: boolean,
+): string {
+  if (collapsed) return "";
+  if (isPreviewClip) return " · preview (read-only)";
+  if (isLockedClip) return " · locked (read-only)";
+  return "";
+}
+
+function SelectedNoteControls({
+  editableSelectedCount,
+  velocityControlValue,
+  velocityReadout,
+  onVelocityChange,
+  onVelocityCommit,
+  canQuantizeSelectedNotes,
+  snapLabel,
+  snapBeats,
+  onQuantizeSelectedNotes,
+  onDeleteSelectedNotes,
+}: Pick<
+  PianoRollHeaderProps,
+  | "editableSelectedCount"
+  | "velocityControlValue"
+  | "velocityReadout"
+  | "onVelocityChange"
+  | "onVelocityCommit"
+  | "canQuantizeSelectedNotes"
+  | "snapLabel"
+  | "snapBeats"
+  | "onQuantizeSelectedNotes"
+  | "onDeleteSelectedNotes"
+>) {
+  const noteLabel = `${editableSelectedCount} selected note${editableSelectedCount === 1 ? "" : "s"}`;
+
+  return (
+    <>
+      <label className="editor-piano-roll-velocity">
+        <span>Vel</span>
+        <input
+          type="range"
+          min={1}
+          max={127}
+          step={1}
+          value={velocityControlValue}
+          onChange={(event) => onVelocityChange(Number(event.currentTarget.value))}
+          onPointerUp={onVelocityCommit}
+          onKeyUp={(event) => {
+            if (event.key === "Enter") onVelocityCommit();
+          }}
+          onBlur={onVelocityCommit}
+          aria-label={`Velocity for ${noteLabel}`}
+        />
+        <span className="font-mono tabular-nums">{velocityReadout}</span>
+      </label>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-6 px-2 text-[0.6875rem] text-muted-foreground"
+            onClick={onQuantizeSelectedNotes}
+            disabled={!canQuantizeSelectedNotes}
+            aria-label={`Quantize ${noteLabel} to ${snapLabel}`}
+          >
+            Quantize
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">
+          {snapBeats === null
+            ? "Enable snap to quantize selected notes"
+            : `Quantize selected notes to ${snapLabel}`}
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            className="h-6 w-6 text-muted-foreground hover:text-destructive"
+            onClick={onDeleteSelectedNotes}
+            aria-label={`Delete ${noteLabel}`}
+          >
+            <Trash2 size={12} />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">Delete {noteLabel}</TooltipContent>
+      </Tooltip>
+    </>
+  );
+}
+
 export function PianoRollHeader({
   collapsed,
   onCollapsedChange,
@@ -59,6 +155,9 @@ export function PianoRollHeader({
   onZoomVertical,
   onResetVerticalZoom,
 }: PianoRollHeaderProps) {
+  const collapseLabel = collapsed ? "Expand piano roll" : "Collapse piano roll";
+  const statusSuffix = clipReadOnlyStatus(collapsed, isPreviewClip, isLockedClip);
+
   return (
     <div className="editor-piano-roll-header">
       <div className="flex min-w-0 items-center gap-2">
@@ -70,16 +169,14 @@ export function PianoRollHeader({
               size="icon-sm"
               className="h-6 w-6 shrink-0"
               onClick={() => onCollapsedChange(!collapsed)}
-              aria-label={collapsed ? "Expand piano roll" : "Collapse piano roll"}
+              aria-label={collapseLabel}
               aria-expanded={!collapsed}
               aria-pressed={!collapsed}
             >
               {collapsed ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
             </Button>
           </TooltipTrigger>
-          <TooltipContent side="bottom">
-            {collapsed ? "Expand piano roll" : "Collapse piano roll"}
-          </TooltipContent>
+          <TooltipContent side="bottom">{collapseLabel}</TooltipContent>
         </Tooltip>
         <span className="editor-detail-mode">
           <span>Detail</span>
@@ -90,75 +187,25 @@ export function PianoRollHeader({
         </span>
         {selectedClip && (
           <span className="editor-detail-meta">
-            {selectedClip.notes.length} notes
-            {!collapsed && isPreviewClip ? " · preview (read-only)" : ""}
-            {!collapsed && !isPreviewClip && isLockedClip ? " · locked (read-only)" : ""}
+            {selectedClip.notes.length} notes{statusSuffix}
           </span>
         )}
       </div>
       {!collapsed && (
         <div className="flex shrink-0 items-center gap-2">
           {editableSelectedCount > 0 && (
-            <>
-              <label className="editor-piano-roll-velocity">
-                <span>Vel</span>
-                <input
-                  type="range"
-                  min={1}
-                  max={127}
-                  step={1}
-                  value={velocityControlValue}
-                  onChange={(event) =>
-                    onVelocityChange(Number(event.currentTarget.value))
-                  }
-                  onPointerUp={onVelocityCommit}
-                  onKeyUp={(event) => {
-                    if (event.key === "Enter") onVelocityCommit();
-                  }}
-                  onBlur={onVelocityCommit}
-                  aria-label={`Velocity for ${editableSelectedCount} selected note${editableSelectedCount === 1 ? "" : "s"}`}
-                />
-                <span className="font-mono tabular-nums">{velocityReadout}</span>
-              </label>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="h-6 px-2 text-[0.6875rem] text-muted-foreground"
-                    onClick={onQuantizeSelectedNotes}
-                    disabled={!canQuantizeSelectedNotes}
-                    aria-label={`Quantize ${editableSelectedCount} selected note${editableSelectedCount === 1 ? "" : "s"} to ${snapLabel}`}
-                  >
-                    Quantize
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  {snapBeats === null
-                    ? "Enable snap to quantize selected notes"
-                    : `Quantize selected notes to ${snapLabel}`}
-                </TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                    onClick={onDeleteSelectedNotes}
-                    aria-label={`Delete ${editableSelectedCount} selected note${editableSelectedCount === 1 ? "" : "s"}`}
-                  >
-                    <Trash2 size={12} />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">
-                  Delete {editableSelectedCount} selected note
-                  {editableSelectedCount === 1 ? "" : "s"}
-                </TooltipContent>
-              </Tooltip>
-            </>
+            <SelectedNoteControls
+              editableSelectedCount={editableSelectedCount}
+              velocityControlValue={velocityControlValue}
+              velocityReadout={velocityReadout}
+              onVelocityChange={onVelocityChange}
+              onVelocityCommit={onVelocityCommit}
+              canQuantizeSelectedNotes={canQuantizeSelectedNotes}
+              snapLabel={snapLabel}
+              snapBeats={snapBeats}
+              onQuantizeSelectedNotes={onQuantizeSelectedNotes}
+              onDeleteSelectedNotes={onDeleteSelectedNotes}
+            />
           )}
           <ZoomGroup
             label="Time"
