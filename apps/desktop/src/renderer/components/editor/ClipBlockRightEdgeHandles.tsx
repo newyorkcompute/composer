@@ -5,6 +5,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
+import { ClipEdgeHandle } from "@/components/ui/editor-chrome";
 import {
   Tooltip,
   TooltipContent,
@@ -45,8 +46,8 @@ export function ClipBlockRightEdgeHandles({
       >
         <TooltipTrigger
           render={
-            <span
-              className="editor-clip-edge-handle editor-clip-edge-handle--loop"
+            <ClipEdgeHandle
+              zone="loop"
               data-clip-action="loop-end"
               data-edge-zone="top-right"
               onPointerDown={onClipPointerDown}
@@ -95,8 +96,8 @@ export function ClipBlockRightEdgeHandles({
       >
         <TooltipTrigger
           render={
-            <span
-              className="editor-clip-edge-handle editor-clip-edge-handle--trim"
+            <ClipEdgeHandle
+              zone="trim"
               data-clip-action={trimAction}
               data-edge-zone="bottom-right"
               onPointerDown={onClipPointerDown}

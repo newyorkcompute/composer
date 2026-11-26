@@ -30,11 +30,17 @@ export function paintNoteDragPreviewStyles({
     const el = noteElementsById.get(note.id);
     if (!el) continue;
     const relBeat = note.startBeat - clipStartBeat;
-    el.style.left = `${beatToPx(relBeat, pixelsPerBeat)}px`;
-    el.style.width = `${Math.max(
-      beatToPx(note.durationBeats, pixelsPerBeat),
-      6,
-    )}px`;
-    el.style.top = `${pitchToY(note.pitch, rowHeight) + 1}px`;
+    el.style.setProperty(
+      "--note-left",
+      `${beatToPx(relBeat, pixelsPerBeat)}px`,
+    );
+    el.style.setProperty(
+      "--note-width",
+      `${Math.max(beatToPx(note.durationBeats, pixelsPerBeat), 6)}px`,
+    );
+    el.style.setProperty(
+      "--note-top",
+      `${pitchToY(note.pitch, rowHeight) + 1}px`,
+    );
   }
 }

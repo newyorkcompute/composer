@@ -73,7 +73,8 @@ export function ElevenLabsApiKeyField({
         autoComplete="off"
         spellCheck={false}
         disabled={busy || status?.secureStorageAvailable === false}
-        className="mt-2 font-mono"
+        mono
+        className="mt-2"
         onKeyDown={(event) => {
           if (event.key === "Enter") {
             event.preventDefault();
@@ -174,7 +175,7 @@ export function ElevenLabsSettingsActions({
           </Button>
         )}
       </div>
-      <p className="mt-3 text-[0.6875rem] text-muted-foreground">
+      <p className="mt-3 text-caption text-muted-foreground">
         The connection test generates and discards three seconds of music, which
         uses a small amount of ElevenLabs quota.
       </p>

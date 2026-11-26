@@ -283,6 +283,7 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-success: var(--color-success-solid);
+  --text-caption: var(--type-caption-size);
   --color-warning: var(--color-warning-solid);
   --color-danger: var(--color-danger-solid);
   --color-accent-solid: var(--color-accent-solid);
@@ -601,14 +602,6 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%);
 }
 
-.editor-transport-record-active {
-  color: var(--destructive);
-}
-
-.editor-transport-record-active:hover {
-  color: var(--destructive);
-}
-
 .editor-transport-center {
   display: flex;
   align-items: center;
@@ -914,6 +907,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-section-lane {
   position: relative;
+  width: var(--section-lane-width);
   height: 32px;
   background: var(--surface-2);
   border-bottom: 1px solid color-mix(in oklab, var(--border-subtle) 74%, transparent);
@@ -923,6 +917,9 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   position: absolute;
   top: 4px;
   bottom: 4px;
+  left: var(--section-left);
+  width: var(--section-width);
+  background-color: var(--section-color);
   border: none;
   border-radius: var(--radius-control);
   opacity: 0.85;
@@ -1036,6 +1033,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-ruler {
   position: relative;
+  width: var(--ruler-width);
   height: calc(var(--editor-cycle-lane-height) + 28px);
   background: var(--surface-1);
 }
@@ -1057,6 +1055,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-ruler-interactive {
+  position: absolute;
+  inset: 0;
   cursor: pointer;
   touch-action: none;
   outline: none;
@@ -1079,6 +1079,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-ruler-tick {
   position: absolute;
+  left: var(--ruler-tick-left);
   top: var(--editor-cycle-lane-height);
   bottom: 0;
   z-index: 5;
@@ -1109,6 +1110,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-cycle-band {
   position: absolute;
+  left: var(--cycle-left);
+  width: var(--cycle-width);
   top: 0;
   height: var(--editor-cycle-lane-height);
   z-index: 4;
@@ -1233,6 +1236,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   --track-mix-column-width: 2.5rem;
 
   position: relative;
+  height: var(--track-row-height);
   display: grid;
   grid-template-columns:
     auto minmax(0, 1fr) var(--track-fx-column-width)
@@ -1329,6 +1333,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   width: 1.25rem;
   height: 1.25rem;
   border-radius: var(--radius-control);
+  background-color: var(--track-accent);
   color: color-mix(in oklab, var(--color-text-inverse) 62%, transparent);
   box-shadow:
     inset 0 1px rgb(255 255 255 / 18%),
@@ -1516,6 +1521,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-automation-lane {
   position: absolute;
   inset: 0;
+  height: var(--lane-height);
   z-index: 4;
   overflow: hidden;
   border: 1px solid color-mix(in oklab, var(--accent-selection) 35%, transparent);
@@ -1568,6 +1574,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   position: absolute;
   top: 0;
   left: 0;
+  transform: translate(var(--point-x), var(--point-y));
   width: 0.625rem;
   height: 0.625rem;
   margin: -0.3125rem 0 0 -0.3125rem;
@@ -2194,6 +2201,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-clip-area {
   position: relative;
+  width: var(--clip-area-width);
+  background: var(--clip-area-background);
   min-height: 100%;
 }
 
@@ -2225,6 +2234,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-clip-row {
   position: relative;
+  height: var(--clip-row-height);
   border-bottom: 1px solid var(--border-subtle);
   contain: layout style paint;
   transition:
@@ -2254,6 +2264,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-audio-generation-draft {
   position: absolute;
+  left: var(--draft-left);
+  width: var(--draft-width);
   top: 4px;
   bottom: 4px;
   z-index: 7;
@@ -2348,6 +2360,9 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   position: absolute;
   top: 6px;
   bottom: 6px;
+  left: var(--clip-left);
+  width: var(--clip-width);
+  background-color: var(--clip-color);
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
@@ -2432,6 +2447,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-clip-marquee {
   position: absolute;
+  left: var(--marquee-left);
+  top: var(--marquee-top);
+  width: var(--marquee-width);
+  height: var(--marquee-height);
   border: 1px solid var(--primary);
   background: color-mix(in oklab, var(--primary) 14%, transparent);
   pointer-events: none;
@@ -2519,8 +2538,13 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-clip-note {
   position: absolute;
+  left: var(--clip-note-left);
+  width: var(--clip-note-width);
+  top: var(--clip-note-top);
+  height: var(--clip-note-height);
   border-radius: 1px;
   background: rgb(255 255 255 / 92%);
+  min-width: 3px;
   min-height: 2px;
   box-shadow: none;
 }
@@ -2602,8 +2626,17 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   touch-action: none;
 }
 
+.editor-clip-fade-handle[data-clip-action="fade-in"] {
+  left: var(--fade-in-left);
+}
+
 .editor-clip-fade-out {
   margin-right: 6px;
+  right: var(--fade-out-right);
+}
+
+.editor-virtual-spacer {
+  height: var(--spacer-height);
 }
 
 .editor-clip-fade-handle:hover {
@@ -2667,6 +2700,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   z-index: 1;
   top: 4px;
   bottom: 4px;
+  left: var(--loop-separator-left);
   width: 1px;
   background: rgb(255 255 255 / 28%);
   pointer-events: none;
@@ -3008,6 +3042,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-piano-roll-ruler-gutter {
+  width: var(--keyboard-width);
   grid-column: 1;
   grid-row: 1;
   flex-shrink: 0;
@@ -3027,6 +3062,9 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-piano-roll-ruler {
   position: relative;
+  width: var(--ruler-width);
+  transform: var(--ruler-shift);
+  background-image: var(--ruler-grid);
   height: 24px;
   background-color: color-mix(in oklab, var(--surface-2) 88%, black 12%);
   background-repeat: repeat;
@@ -3041,6 +3079,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-piano-roll-ruler-tick {
   position: absolute;
+  left: var(--ruler-tick-left);
   top: 0;
   bottom: 0;
   z-index: 1;
@@ -3210,12 +3249,19 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   text-wrap: pretty;
 }
 
+.editor-piano-keyboard-scroll {
+  width: var(--keyboard-width);
+}
+
 .editor-piano-keyboard {
   position: relative;
+  height: var(--keyboard-height);
 }
 
 .editor-piano-key {
   position: absolute;
+  top: var(--key-top);
+  height: var(--key-height);
   left: 0;
   right: 0;
   box-sizing: border-box;
@@ -3287,6 +3333,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-piano-roll-grid {
   position: relative;
+  width: var(--grid-width);
+  height: var(--grid-height);
   cursor: crosshair;
   contain: layout paint;
 }
@@ -3297,6 +3345,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-piano-roll-lane {
   position: absolute;
+  top: var(--lane-top);
+  height: var(--lane-height);
   left: 0;
   right: 0;
   pointer-events: none;
@@ -3330,12 +3380,15 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-piano-roll-beat-grid {
   position: absolute;
   inset: 0;
+  background-image: var(--beat-grid-image);
   pointer-events: none;
   z-index: 0;
 }
 
 .editor-piano-roll-post-roll {
   position: absolute;
+  left: var(--post-roll-left);
+  width: var(--post-roll-width);
   top: 0;
   bottom: 0;
   pointer-events: none;
@@ -3368,6 +3421,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-note {
   position: absolute;
+  left: var(--note-left);
+  width: var(--note-width);
+  top: var(--note-top);
+  height: var(--note-height);
   display: flex;
   align-items: center;
   background: color-mix(
@@ -3465,6 +3522,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-piano-roll-marquee {
   position: absolute;
+  left: var(--marquee-left);
+  top: var(--marquee-top);
+  width: var(--marquee-width);
+  height: var(--marquee-height);
   border: 1px solid var(--primary);
   background: color-mix(in oklab, var(--primary) 18%, transparent);
   pointer-events: none;

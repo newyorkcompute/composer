@@ -195,7 +195,7 @@ export function TrackAutomationLane({
         !enabled && "is-bypassed",
         isEditingSurface && "is-editing-surface",
       )}
-      style={{ height: trackRowHeight }}
+      style={{ "--lane-height": `${trackRowHeight}px` }}
       role="group"
       aria-label={ariaLabel}
       aria-disabled={readOnly ? true : undefined}
@@ -240,7 +240,8 @@ export function TrackAutomationLane({
             type="button"
             className={cn("editor-automation-point", selected && "is-selected")}
             style={{
-              transform: `translate(${left}px, ${top}px)`,
+              "--point-x": `${left}px`,
+              "--point-y": `${top}px`,
             }}
             aria-label={`${targetLabel} ${formatted} at beat ${point.beat.toFixed(2)}`}
             aria-pressed={selected}

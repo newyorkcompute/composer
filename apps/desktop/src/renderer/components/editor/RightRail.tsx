@@ -11,7 +11,6 @@ import {
   TabsTab,
   TabsTabIcon,
 } from "@/components/ui/tabs";
-import { cn } from "@/lib/utils";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
@@ -130,13 +129,11 @@ export function RightRail({
         className="flex min-h-0 flex-1 flex-col"
       >
         <header className="editor-composer-header">
-          <TabsList className="editor-rail-tabs" aria-label="Side panel">
+          <TabsList rail aria-label="Side panel">
             <TabsTab
               value="composer"
-              className={cn(
-                "editor-rail-tab",
-                tab === "composer" && "is-selected",
-              )}
+              rail
+              selected={tab === "composer"}
             >
               <TabsTabIcon className="inline-flex shrink-0 items-center">
                 <Sparkles size={14} aria-hidden />
@@ -145,7 +142,8 @@ export function RightRail({
             </TabsTab>
             <TabsTab
               value="loops"
-              className={cn("editor-rail-tab", tab === "loops" && "is-selected")}
+              rail
+              selected={tab === "loops"}
             >
               <TabsTabIcon className="inline-flex shrink-0 items-center">
                 <AudioLines size={14} aria-hidden />
@@ -167,7 +165,7 @@ export function RightRail({
           )}
         </header>
 
-        <TabsPanel value="composer" keepMounted className="editor-rail-panel">
+        <TabsPanel value="composer" keepMounted rail>
           <ChatPanel
             embedded
             audioTarget={audioTarget}
@@ -187,7 +185,7 @@ export function RightRail({
           />
         </TabsPanel>
 
-        <TabsPanel value="loops" keepMounted className="editor-rail-panel">
+        <TabsPanel value="loops" keepMounted rail>
           <LoopBrowserPanel active={open && tab === "loops"} />
         </TabsPanel>
       </Tabs>

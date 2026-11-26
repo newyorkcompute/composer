@@ -34,11 +34,11 @@ function createMockElement(): HTMLElement {
 
   const fadeInHandle = {
     style: {
-      get left() {
-        return style.get("fade-in-left") ?? "";
+      setProperty(prop: string, value: string) {
+        style.set(prop, value);
       },
-      set left(value: string) {
-        style.set("fade-in-left", value);
+      getPropertyValue(prop: string) {
+        return style.get(prop) ?? "";
       },
       removeProperty() {},
     },
@@ -46,11 +46,11 @@ function createMockElement(): HTMLElement {
 
   const fadeOutHandle = {
     style: {
-      get right() {
-        return style.get("fade-out-right") ?? "";
+      setProperty(prop: string, value: string) {
+        style.set(prop, value);
       },
-      set right(value: string) {
-        style.set("fade-out-right", value);
+      getPropertyValue(prop: string) {
+        return style.get(prop) ?? "";
       },
       removeProperty() {},
     },
@@ -107,8 +107,8 @@ function createMockElement(): HTMLElement {
       return attributes.get(name) ?? null;
     },
     querySelector(selector: string) {
-      if (selector === ".editor-clip-fade-in") return fadeInHandle;
-      if (selector === ".editor-clip-fade-out") return fadeOutHandle;
+      if (selector === '[data-clip-action="fade-in"]') return fadeInHandle;
+      if (selector === '[data-clip-action="fade-out"]') return fadeOutHandle;
       return null;
     },
     children,
@@ -132,14 +132,18 @@ describe("paintAudioClipPreview", () => {
 
     paintAudioClipPreview(element, preview, baseline, 24, "trim-start");
 
-    expect(element.style.left).toContain("144px");
-    expect(element.style.width).toContain("144px");
+    expect(element.style.getPropertyValue("--clip-left")).toContain("144px");
+    expect(element.style.getPropertyValue("--clip-width")).toContain("144px");
     expect(element.hasAttribute(AUDIO_CLIP_PREVIEW_ACTIVE_ATTR)).toBe(true);
     expect(element.style.getPropertyValue(AUDIO_CLIP_PREVIEW_SOURCE_OFFSET_VAR)).toBe("2.5");
     expect(element.style.getPropertyValue(AUDIO_CLIP_PREVIEW_DURATION_VAR)).toBe("6");
     expect(element.style.getPropertyValue(AUDIO_CLIP_PREVIEW_FADE_IN_VAR)).toBe("0.5");
     expect(element.classList.contains("is-dragging")).toBe(true);
-    expect((element.querySelector(".editor-clip-fade-in") as HTMLElement).style.left).toContain("px");
+    expect(
+      (element.querySelector('[data-clip-action="fade-in"]') as HTMLElement).style.getPropertyValue(
+        "--fade-in-left",
+      ),
+    ).toContain("px");
   });
 
   it("keeps clip geometry for trim-end", () => {
@@ -151,8 +155,8 @@ describe("paintAudioClipPreview", () => {
 
     paintAudioClipPreview(element, preview, audioClip, 24, "trim-end");
 
-    expect(element.style.left).toContain("96px");
-    expect(element.style.width).toContain("120px");
+    expect(element.style.getPropertyValue("--clip-left")).toContain("96px");
+    expect(element.style.getPropertyValue("--clip-width")).toContain("120px");
   });
 
   it("keeps clip geometry for fade-only drags", () => {
@@ -165,8 +169,8 @@ describe("paintAudioClipPreview", () => {
 
     paintAudioClipPreview(element, preview, audioClip, 24, "fade-in");
 
-    expect(element.style.left).toContain("96px");
-    expect(element.style.width).toContain("192px");
+    expect(element.style.getPropertyValue("--clip-left")).toContain("96px");
+    expect(element.style.getPropertyValue("--clip-width")).toContain("192px");
   });
 });
 
@@ -182,8 +186,8 @@ describe("clearAudioClipPreview", () => {
     paintAudioClipPreview(element, preview, audioClip, 24, "fade-out");
     clearAudioClipPreview(element, audioClip, 24, "fade-out");
 
-    expect(element.style.left).toContain("96px");
-    expect(element.style.width).toContain("192px");
+    expect(element.style.getPropertyValue("--clip-left")).toContain("96px");
+    expect(element.style.getPropertyValue("--clip-width")).toContain("192px");
     expect(element.hasAttribute(AUDIO_CLIP_PREVIEW_ACTIVE_ATTR)).toBe(false);
   });
 
@@ -202,8 +206,8 @@ describe("clearAudioClipPreview", () => {
 
     expect(element.hasAttribute(AUDIO_CLIP_PREVIEW_ACTIVE_ATTR)).toBe(false);
     expect(element.style.getPropertyValue(AUDIO_CLIP_PREVIEW_DURATION_VAR)).toBe("");
-    expect(element.style.left).toContain("96px");
-    expect(element.style.width).toContain("192px");
+    expect(element.style.getPropertyValue("--clip-left")).toContain("96px");
+    expect(element.style.getPropertyValue("--clip-width")).toContain("192px");
     expect(element.classList.contains("is-dragging")).toBe(false);
   });
 });

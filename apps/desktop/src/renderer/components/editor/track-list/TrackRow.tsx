@@ -18,7 +18,7 @@ import {
   getTrackRowDensity,
   type TrackRowProps,
 } from "@/lib/editor/track-list";
-import { cn } from "@/lib/utils";
+import { TrackMixButton } from "@/components/ui/editor-chrome";
 import { TrackInsertsPopover } from "./TrackInsertsPopover";
 import { TrackAutomationPopover } from "./TrackAutomationPopover";
 import { TrackRowContextMenu } from "./TrackRowContextMenu";
@@ -108,15 +108,11 @@ export const TrackRow = memo(function TrackRow({
       <MenuContextTrigger
         ref={rowRef}
         disabled={isRenaming}
-        className={cn(
-          "editor-track-header",
-          isSelected && "is-selected",
-          isDragging && "is-dragging",
-          !isAudible && "is-inaudible",
-          rowDensity === "compact" && "is-row-compact",
-          rowDensity === "spacious" && "is-row-spacious",
-        )}
-        style={{ height: trackRowHeight }}
+        selected={isSelected}
+        dragging={isDragging}
+        inaudible={!isAudible}
+        density={rowDensity}
+        style={{ "--track-row-height": `${trackRowHeight}px` }}
         role="row"
         tabIndex={0}
         aria-label={`${track.name} track`}
@@ -131,7 +127,7 @@ export const TrackRow = memo(function TrackRow({
       >
         <div
           className="editor-track-type-tile"
-          style={{ backgroundColor: accentColor }}
+          style={{ "--track-accent": accentColor }}
           aria-hidden
         >
           {track.kind === "audio" ? (
@@ -171,9 +167,8 @@ export const TrackRow = memo(function TrackRow({
           <Tooltip>
             <TooltipTrigger
               render={
-                <button
-                  type="button"
-                  className="editor-track-ms-btn is-mute"
+                <TrackMixButton
+                  kind="mute"
                   onClick={(event) => {
                     stopRowOverlay(event);
                     dispatch({ type: "SET_TRACK_MUTE", trackId: track.id, mute: !track.mute });
@@ -192,9 +187,8 @@ export const TrackRow = memo(function TrackRow({
           <Tooltip>
             <TooltipTrigger
               render={
-                <button
-                  type="button"
-                  className="editor-track-ms-btn is-solo"
+                <TrackMixButton
+                  kind="solo"
                   onClick={(event) => {
                     stopRowOverlay(event);
                     dispatch({ type: "SET_TRACK_SOLO", trackId: track.id, solo: !track.solo });

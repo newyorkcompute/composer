@@ -21,7 +21,6 @@ import {
   countEnabledTrackInserts,
   trackInsertChainHeading,
 } from "@/lib/editor/track-insert-ui";
-import { cn } from "@/lib/utils";
 import type { StoreAction, Track } from "@/lib/project";
 import {
   TRACK_INSERT_SLOT_ORDER,
@@ -68,10 +67,8 @@ export function TrackInsertsPopover({ track, dispatch }: TrackInsertsPopoverProp
         <TooltipTrigger
           render={
             <PopoverTrigger
-              className={cn(
-                "editor-track-fx-btn",
-                enabledCount > 0 && "is-active",
-              )}
+              editor="inserts"
+              active={enabledCount > 0}
               aria-label={fxLabel}
               onClick={stopRowOverlay}
               onPointerDown={stopRowOverlay}
@@ -92,7 +89,7 @@ export function TrackInsertsPopover({ track, dispatch }: TrackInsertsPopoverProp
         align="start"
         side="bottom"
         sideOffset={6}
-        className="editor-track-inserts-popover"
+        editor="inserts"
         initialFocus={getInitialFocus}
         onClick={stopRowOverlay}
         onPointerDown={stopRowOverlay}
@@ -102,7 +99,7 @@ export function TrackInsertsPopover({ track, dispatch }: TrackInsertsPopoverProp
           <PopoverTitle
             ref={headerRef}
             tabIndex={track.locked ? -1 : undefined}
-            className="editor-track-inserts-title"
+            editor="inserts"
           >
             {track.name}
           </PopoverTitle>

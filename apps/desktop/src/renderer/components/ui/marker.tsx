@@ -21,10 +21,12 @@ const markerVariants = cva(
 function Marker({
   className,
   variant = "default",
+  caption = false,
   render,
   ...props
 }: React.ComponentProps<"div"> &
   VariantProps<typeof markerVariants> & {
+    caption?: boolean
     render?: RenderProp
   }) {
   return renderElement(
@@ -32,7 +34,7 @@ function Marker({
     {
       "data-slot": "marker",
       "data-variant": variant,
-      className: cn(markerVariants({ variant, className })),
+      className: cn(markerVariants({ variant }), caption && "text-xs", className),
       ...props,
     },
     render,
@@ -53,12 +55,22 @@ function MarkerIcon({ className, ...props }: React.ComponentProps<"span">) {
   )
 }
 
-function MarkerContent({ className, ...props }: React.ComponentProps<"span">) {
+function MarkerContent({
+  className,
+  shimmer = false,
+  tone,
+  ...props
+}: React.ComponentProps<"span"> & {
+  shimmer?: boolean
+  tone?: "destructive"
+}) {
   return (
     <span
       data-slot="marker-content"
       className={cn(
         "min-w-0 wrap-break-word group-data-[variant=separator]/marker:flex-none group-data-[variant=separator]/marker:text-center *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground",
+        shimmer && "shimmer",
+        tone === "destructive" && "text-destructive",
         className
       )}
       {...props}

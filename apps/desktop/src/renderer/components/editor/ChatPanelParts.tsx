@@ -14,7 +14,6 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import type { Track } from "@/lib/project";
-import { cn } from "@/lib/utils";
 import { AGENT_AVAILABILITY_MESSAGE_ID } from "./AgentAvailabilityBanner";
 import { ChatContextChips } from "./ChatContextChips";
 
@@ -80,18 +79,13 @@ function ToolMarker({
   const errorText = isError && "errorText" in part ? part.errorText : undefined;
 
   return (
-    <Marker key={partKey} className="text-xs">
+    <Marker key={partKey} caption>
       {isDone && (
         <MarkerIcon>
           <Check className="size-3.5 text-muted-foreground" />
         </MarkerIcon>
       )}
-      <MarkerContent
-        className={cn(
-          isInProgress && "shimmer",
-          isError && "text-destructive",
-        )}
-      >
+      <MarkerContent shimmer={isInProgress} tone={isError ? "destructive" : undefined}>
         {isError && errorText ? `${label}: ${errorText}` : label}
       </MarkerContent>
     </Marker>
@@ -100,7 +94,7 @@ function ToolMarker({
 
 export function AssistantMessageParts({ message }: { message: UIMessage }) {
   return (
-    <MessageGroup className="gap-1.5">
+    <MessageGroup spacing="tight">
       {message.parts.map((part, index) => {
         const partKey = `${message.id}-${index}`;
 
@@ -227,7 +221,8 @@ export function ChatPanelComposerForm({
           value={prompt}
           onChange={(event) => onPromptChange(event.target.value)}
           placeholder="Ask Composer anything…"
-          className="min-h-10 max-h-40 resize-none pe-10 text-sm"
+          composer
+          className="min-h-10 max-h-40 resize-none"
           rows={1}
           aria-label="Composer prompt"
           aria-describedby={

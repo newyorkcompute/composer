@@ -2,8 +2,17 @@ import { describe, expect, it } from "vitest";
 import { paintNoteDragPreviewStyles } from "./piano-roll-drag-preview";
 
 function createMockNoteElement() {
-  const style = { left: "", width: "", top: "" };
-  return { style } as unknown as HTMLElement;
+  const style = new Map<string, string>();
+  return {
+    style: {
+      setProperty(prop: string, value: string) {
+        style.set(prop, value);
+      },
+      getPropertyValue(prop: string) {
+        return style.get(prop) ?? "";
+      },
+    },
+  } as unknown as HTMLElement;
 }
 
 describe("paintNoteDragPreviewStyles", () => {
@@ -33,9 +42,9 @@ describe("paintNoteDragPreviewStyles", () => {
       noteElementsById,
     });
 
-    expect(el.style.left).toBe("96px");
-    expect(el.style.width).toBe("48px");
-    expect(el.style.top).toBe("1341px");
+    expect(el.style.getPropertyValue("--note-left")).toBe("96px");
+    expect(el.style.getPropertyValue("--note-width")).toBe("48px");
+    expect(el.style.getPropertyValue("--note-top")).toBe("1341px");
   });
 
   it("enforces a minimum note width of 6px", () => {
@@ -58,6 +67,6 @@ describe("paintNoteDragPreviewStyles", () => {
       noteElementsById,
     });
 
-    expect(el.style.width).toBe("6px");
+    expect(el.style.getPropertyValue("--note-width")).toBe("6px");
   });
 });

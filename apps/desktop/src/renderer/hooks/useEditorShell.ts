@@ -58,7 +58,7 @@ export function useEditorShell(params: {
   composerMobileBounds: ReturnType<typeof composerPanelMobileBounds>;
   trackHeaderWidth: number;
   trackHeaderSizeBounds: ReturnType<typeof trackHeaderBounds>;
-  shellStyle: React.CSSProperties;
+  pianoRollHeight: number;
   setPianoRollPanelHeight: React.Dispatch<React.SetStateAction<number>>;
   setComposerPanelWidth: React.Dispatch<React.SetStateAction<number>>;
   setComposerPanelMobileHeight: React.Dispatch<React.SetStateAction<number>>;
@@ -130,13 +130,6 @@ export function useEditorShell(params: {
     trackHeaderPanelWidth,
     trackHeaderSizeBounds,
   );
-
-  const shellStyle = {
-    [EDITOR_SHELL_CSS_VARS.composerPanelWidth]: `${composerWidth}px`,
-    [EDITOR_SHELL_CSS_VARS.composerPanelMobileHeight]: `${composerMobileHeight}px`,
-    [EDITOR_SHELL_CSS_VARS.pianoRollHeight]: `${pianoRollHeight}px`,
-    [EDITOR_SHELL_CSS_VARS.trackHeaderWidth]: `${trackHeaderWidth}px`,
-  } as React.CSSProperties;
 
   const previewShellPanelSize = useCallback(
     (varName: string, valuePx: number) => {
@@ -503,7 +496,7 @@ export function useEditorShell(params: {
     composerMobileBounds,
     trackHeaderWidth,
     trackHeaderSizeBounds,
-    shellStyle,
+    pianoRollHeight,
     setPianoRollPanelHeight,
     setComposerPanelWidth,
     setComposerPanelMobileHeight,

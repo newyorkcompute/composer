@@ -26,7 +26,7 @@ export function PianoRollRuler({
     <>
       <div
         className="editor-piano-roll-ruler-gutter"
-        style={{ width: PIANO_KEYBOARD_WIDTH }}
+        style={{ "--keyboard-width": `${PIANO_KEYBOARD_WIDTH}px` }}
         aria-hidden
       />
 
@@ -37,9 +37,9 @@ export function PianoRollRuler({
             !hasSelectedClip && "is-empty",
           )}
           style={{
-            width: contentWidth,
-            transform: `translateX(${-scrollLeft}px)`,
-            backgroundImage: beatGridBackgroundImage,
+            "--ruler-width": `${contentWidth}px`,
+            "--ruler-shift": `translateX(${-scrollLeft}px)`,
+            "--ruler-grid": beatGridBackgroundImage,
           }}
         >
           {hasSelectedClip &&
@@ -47,7 +47,9 @@ export function PianoRollRuler({
               <div
                 key={tick.barNumber}
                 className="editor-piano-roll-ruler-tick"
-                style={{ left: beatToPx(tick.localBeat, pixelsPerBeat) }}
+                style={{
+                  "--ruler-tick-left": `${beatToPx(tick.localBeat, pixelsPerBeat)}px`,
+                }}
               >
                 <span>{tick.barNumber}</span>
               </div>

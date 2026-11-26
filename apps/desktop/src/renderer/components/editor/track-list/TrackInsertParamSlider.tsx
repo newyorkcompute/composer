@@ -30,7 +30,7 @@ export function TrackInsertParamSlider({
   const controlId = `${trackId}-${slot}-${spec.name}`;
 
   return (
-    <div className="editor-track-insert-param">
+    <div>
       <div className="editor-track-insert-param-header">
         <label className="editor-track-insert-param-label" htmlFor={controlId}>
           {spec.label}
@@ -41,7 +41,7 @@ export function TrackInsertParamSlider({
       </div>
       <Slider
         id={controlId}
-        className="editor-track-insert-param-slider"
+        editor="insert"
         min={spec.min}
         max={spec.max}
         step={spec.step}

@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -69,14 +69,15 @@ function SampleFoldersPopover({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
-        className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+        variant="ghost"
+        size="icon-sm"
         aria-label="Manage sample folders"
       >
         <MoreHorizontal size={14} aria-hidden />
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-2">
+      <PopoverContent align="end" padding="sm" className="w-64">
         <div className="mb-2 flex items-center justify-between gap-2 px-1">
-          <PopoverTitle className="text-xs font-medium text-muted-foreground">
+          <PopoverTitle tone="muted">
             Folders
           </PopoverTitle>
           <div className="flex gap-1">
@@ -374,8 +375,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
               key={tag}
               type="button"
               variant={instrument === tag ? "default" : "outline"}
-              size="xs"
-              className="h-auto rounded-md px-2 py-1 text-xs font-normal"
+              size="chip"
               aria-pressed={instrument === tag}
               onClick={() => setInstrument(tag)}
             >
@@ -396,7 +396,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
               onChange={(event) => setSearch(event.target.value)}
               placeholder="Search samples"
               aria-label="Search samples"
-              className="h-8 ps-8 text-sm"
+              inset="start"
             />
           </div>
           <SampleFoldersPopover
@@ -424,7 +424,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
         </div>
       )}
 
-      <ScrollArea className="editor-loop-browser-list">
+      <ScrollArea editor="loops">
         <LoopBrowserList
           loading={loading}
           filtered={filtered}
@@ -447,7 +447,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
           className="min-w-0 flex-1"
           onValueChange={([volume]) => setPreviewVolume(volume)}
         />
-        <span className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+        <span className="shrink-0 text-caption text-muted-foreground tabular-nums">
           {filtered.length}
           {truncated ? "+" : ""} items
         </span>

@@ -2,11 +2,19 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-function MessageGroup({ className, ...props }: React.ComponentProps<"div">) {
+function MessageGroup({
+  className,
+  spacing = "default",
+  ...props
+}: React.ComponentProps<"div"> & { spacing?: "default" | "tight" }) {
   return (
     <div
       data-slot="message-group"
-      className={cn("flex min-w-0 flex-col gap-2", className)}
+      className={cn(
+        "flex min-w-0 flex-col",
+        spacing === "tight" ? "gap-1.5" : "gap-2",
+        className,
+      )}
       {...props}
     />
   )

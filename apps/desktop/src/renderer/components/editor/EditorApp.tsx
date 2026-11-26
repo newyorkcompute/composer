@@ -151,7 +151,7 @@ function EditorAppInner() {
     composerMobileBounds,
     trackHeaderWidth,
     trackHeaderSizeBounds,
-    shellStyle,
+    pianoRollHeight,
     setPianoRollPanelHeight,
     setComposerPanelWidth,
     setComposerPanelMobileHeight,
@@ -318,7 +318,12 @@ function EditorAppInner() {
           ? "editor-shell"
           : "editor-shell editor-shell-composer-collapsed"
       }
-      style={shellStyle}
+      style={{
+        "--composer-panel-width": `${composerWidth}px`,
+        "--composer-panel-mobile-height": `${composerMobileHeight}px`,
+        "--piano-roll-height": `${pianoRollHeight}px`,
+        "--track-header-width": `${trackHeaderWidth}px`,
+      }}
       onDragEnter={handleFileDragEnter}
       onDragOver={handleFileDragOver}
       onDragLeave={handleFileDragLeave}
@@ -355,7 +360,6 @@ function EditorAppInner() {
         <div
           className={cn(
             "editor-arrangement-pane",
-            !projectSessionReady && "is-bootstrapping",
           )}
           aria-busy={projectSessionReady ? undefined : true}
           onPointerDownCapture={handleArrangementPanePointerDownCapture}

@@ -13,7 +13,7 @@ import {
   Square,
 } from "lucide-react";
 
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Menu,
   MenuContent,
@@ -63,7 +63,6 @@ function RecordToggleButton({
           <Button
             type="button"
             size="icon-sm"
-            className={isRecording ? "editor-transport-record-active" : undefined}
             onClick={onToggleRecording}
             aria-label={isRecording ? "Stop recording" : "Record"}
             aria-pressed={isRecording}
@@ -72,7 +71,11 @@ function RecordToggleButton({
           />
         }
       >
-        <Circle size={16} fill={isRecording ? "currentColor" : "none"} />
+        <Circle
+          size={16}
+          className={isRecording ? "text-destructive" : undefined}
+          fill={isRecording ? "currentColor" : "none"}
+        />
       </TooltipTrigger>
       <TooltipContent>{isRecording ? "Stop recording (R)" : "Record (R)"}</TooltipContent>
     </Tooltip>
@@ -322,7 +325,7 @@ export function TransportEndControls({
           Master
         </span>
         <Slider
-          className="editor-master-volume-slider"
+          editor="master"
           min={0}
           max={1}
           step={0.01}
@@ -358,13 +361,7 @@ export function TransportEndControls({
           }
         }}
       >
-        <MenuTrigger
-          className={buttonVariants({
-            variant: "ghost",
-            size: "sm",
-            className: "shrink-0",
-          })}
-        >
+        <MenuTrigger variant="ghost" size="sm" className="shrink-0">
           <Download size={14} aria-hidden />
           Export
           <ChevronDown size={14} className="opacity-60" aria-hidden />
@@ -374,7 +371,7 @@ export function TransportEndControls({
             <MenuItem
               value="wav"
               label="Song as WAV"
-              className="flex-col items-start gap-0.5"
+              stack
             >
               <span>Song as WAV</span>{" "}
               <span className="text-xs font-normal text-muted-foreground">
@@ -385,7 +382,7 @@ export function TransportEndControls({
               value="midi"
               label="MIDI tracks"
               disabled={!canExportMidi}
-              className="flex-col items-start gap-0.5"
+              stack
             >
               <span>MIDI tracks</span>{" "}
               <span className="text-xs font-normal text-muted-foreground">
@@ -397,7 +394,7 @@ export function TransportEndControls({
             <MenuItem
               value="stems"
               label="Track stems as WAV"
-              className="flex-col items-start gap-0.5"
+              stack
             >
               <span>Track stems as WAV</span>{" "}
               <span className="text-xs font-normal text-muted-foreground">

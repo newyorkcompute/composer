@@ -56,8 +56,12 @@ function paintFadeHandles(
   pixelsPerBeat: number,
 ): void {
   const clipWidthPx = clipVisualWidthPx(clip.durationBeats, pixelsPerBeat);
-  const fadeInHandle = element.querySelector<HTMLElement>(".editor-clip-fade-in");
-  const fadeOutHandle = element.querySelector<HTMLElement>(".editor-clip-fade-out");
+  const fadeInHandle = element.querySelector<HTMLElement>(
+    '[data-clip-action="fade-in"]',
+  );
+  const fadeOutHandle = element.querySelector<HTMLElement>(
+    '[data-clip-action="fade-out"]',
+  );
 
   if (fadeInHandle) {
     const fadeInLeftPx = audioFadeInHandleLeftPx(
@@ -65,7 +69,10 @@ function paintFadeHandles(
       clip.durationBeats,
       clipWidthPx,
     );
-    fadeInHandle.style.left = previewScaledFadeHandleOffsetStyle(fadeInLeftPx);
+    fadeInHandle.style.setProperty(
+      "--fade-in-left",
+      previewScaledFadeHandleOffsetStyle(fadeInLeftPx),
+    );
   }
 
   if (fadeOutHandle) {
@@ -74,7 +81,10 @@ function paintFadeHandles(
       clip.durationBeats,
       clipWidthPx,
     );
-    fadeOutHandle.style.right = previewScaledFadeHandleOffsetStyle(fadeOutRightPx);
+    fadeOutHandle.style.setProperty(
+      "--fade-out-right",
+      previewScaledFadeHandleOffsetStyle(fadeOutRightPx),
+    );
   }
 }
 
@@ -200,8 +210,14 @@ function restoreClipGeometry(
   clip: AudioClip,
   pixelsPerBeat: number,
 ): void {
-  element.style.left = previewScaledLeftStyle(clip.startBeat, pixelsPerBeat);
-  element.style.width = clipPreviewWidthStyle(clip.durationBeats, pixelsPerBeat);
+  element.style.setProperty(
+    "--clip-left",
+    previewScaledLeftStyle(clip.startBeat, pixelsPerBeat),
+  );
+  element.style.setProperty(
+    "--clip-width",
+    clipPreviewWidthStyle(clip.durationBeats, pixelsPerBeat),
+  );
 }
 
 function finishAudioClipPreviewClear(
@@ -254,8 +270,8 @@ export function clearAudioClipPreview(
   element.classList.remove("is-dragging");
 
   if (!baseline) {
-    element.style.removeProperty("left");
-    element.style.removeProperty("width");
+    element.style.removeProperty("--clip-left");
+    element.style.removeProperty("--clip-width");
   } else {
     restoreClipGeometry(element, baseline, pixelsPerBeat);
   }

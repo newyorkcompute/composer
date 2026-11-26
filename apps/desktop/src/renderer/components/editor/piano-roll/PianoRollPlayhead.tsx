@@ -26,7 +26,7 @@ export function PianoRollPlayhead({
   return (
     <div
       ref={playheadRef}
-      className="editor-playhead editor-playhead-piano"
+      className="editor-playhead"
       aria-hidden
     />
   );

@@ -170,12 +170,11 @@ export function TimelineRuler() {
   return (
     <div
       className="editor-ruler"
-      style={{ width: previewScaledCssPx(totalWidth) }}
+      style={{ "--ruler-width": previewScaledCssPx(totalWidth) }}
     >
       <div
         ref={rulerRef}
         className={`editor-ruler-interactive${isScrubbing ? " is-scrubbing" : ""}`}
-        style={{ position: "absolute", inset: 0 }}
         role="slider"
         tabIndex={0}
         aria-label="Timeline playhead position"
@@ -197,7 +196,9 @@ export function TimelineRuler() {
               key={bar}
               className="editor-ruler-tick"
               style={{
-                left: previewScaledCssPx(barToPx(bar, beatsPerBar, pixelsPerBeat)),
+                "--ruler-tick-left": previewScaledCssPx(
+                  barToPx(bar, beatsPerBar, pixelsPerBeat),
+                ),
               }}
               aria-hidden
             >
@@ -219,10 +220,10 @@ export function TimelineRuler() {
             cycleDrag ? " is-dragging" : ""
           }`}
           style={{
-            left: previewScaledCssPx(
+            "--cycle-left": previewScaledCssPx(
               beatToPx(displayRange.startBeat, pixelsPerBeat),
             ),
-            width: previewScaledCssPx(
+            "--cycle-width": previewScaledCssPx(
               Math.max(
                 beatToPx(
                   displayRange.endBeat - displayRange.startBeat,

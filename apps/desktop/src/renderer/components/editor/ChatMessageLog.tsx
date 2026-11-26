@@ -39,7 +39,7 @@ export function ChatMessageLog({
     <>
       <MessageScrollerViewport>
         <MessageScrollerContent
-          className="gap-4 px-4 py-3"
+          inset
           role="log"
           aria-live="polite"
         >
@@ -56,9 +56,8 @@ export function ChatMessageLog({
                   <Button
                     key={suggestion}
                     type="button"
-                    variant="outline"
-                    size="xs"
-                    className="h-auto rounded-md px-2 py-1 text-xs font-normal text-muted-foreground"
+                    variant="suggestion"
+                    size="chip"
                     disabled={isBusy}
                     onClick={() => onSuggestionSelect(suggestion)}
                   >

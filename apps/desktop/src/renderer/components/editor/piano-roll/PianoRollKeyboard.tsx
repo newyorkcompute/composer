@@ -27,10 +27,13 @@ export const PianoRollKeyboard = forwardRef<HTMLDivElement, PianoRollKeyboardPro
       <div
         ref={ref}
         className="editor-piano-keyboard-scroll"
-        style={{ width: PIANO_KEYBOARD_WIDTH }}
+        style={{ "--keyboard-width": `${PIANO_KEYBOARD_WIDTH}px` }}
         aria-hidden
       >
-        <div className="editor-piano-keyboard" style={{ height: rollHeight }}>
+        <div
+          className="editor-piano-keyboard"
+          style={{ "--keyboard-height": `${rollHeight}px` }}
+        >
           {visiblePitches.map((pitch) => {
             const label = cNoteLabel(pitch);
             return (
@@ -41,8 +44,8 @@ export const PianoRollKeyboard = forwardRef<HTMLDivElement, PianoRollKeyboardPro
                   pianoRollRowClassName(pitch, projectKey, scale),
                 )}
                 style={{
-                  top: pitchToY(pitch, rowHeight),
-                  height: rowHeight,
+                  "--key-top": `${pitchToY(pitch, rowHeight)}px`,
+                  "--key-height": `${rowHeight}px`,
                 }}
               >
                 {label && <span className="editor-piano-key-label">{label}</span>}

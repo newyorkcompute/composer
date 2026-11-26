@@ -23,7 +23,7 @@ export type PianoRollGridProps = {
   projectKey: NoteName;
   scale: ScaleName;
   visibleNotes: readonly MidiNote[];
-  beatGridStyle: { backgroundImage: string };
+  beatGridImage: string;
   marqueeRect: {
     left: number;
     top: number;
@@ -64,7 +64,7 @@ export function PianoRollGrid({
   projectKey,
   scale,
   visibleNotes,
-  beatGridStyle,
+  beatGridImage,
   marqueeRect,
   isDisabled,
   isPreviewClip,
@@ -98,8 +98,8 @@ export function PianoRollGrid({
         ref={gridContentRef}
         className="editor-piano-roll-grid"
         style={{
-          width: contentWidth,
-          height: rollHeight,
+          "--grid-width": `${contentWidth}px`,
+          "--grid-height": `${rollHeight}px`,
         }}
         onPointerDown={pointerInteractive ? onGridPointerDown : undefined}
         onPointerMove={pointerInteractive ? onGridPointerMove : undefined}
@@ -113,22 +113,22 @@ export function PianoRollGrid({
               pianoRollRowClassName(pitch, projectKey, scale),
             )}
             style={{
-              top: pitchToY(pitch, rowHeight),
-              height: rowHeight,
+              "--lane-top": `${pitchToY(pitch, rowHeight)}px`,
+              "--lane-height": `${rowHeight}px`,
             }}
           />
         ))}
         <div
           className="editor-piano-roll-beat-grid"
-          style={beatGridStyle}
+          style={{ "--beat-grid-image": beatGridImage }}
           aria-hidden
         />
         {selectedClip && clipPixelWidth < contentWidth && (
           <div
             className="editor-piano-roll-post-roll"
             style={{
-              left: clipPixelWidth,
-              width: contentWidth - clipPixelWidth,
+              "--post-roll-left": `${clipPixelWidth}px`,
+              "--post-roll-width": `${contentWidth - clipPixelWidth}px`,
             }}
             aria-hidden
           />
@@ -144,10 +144,10 @@ export function PianoRollGrid({
           <div
             className="editor-piano-roll-marquee"
             style={{
-              left: marqueeRect.left,
-              top: marqueeRect.top,
-              width: marqueeRect.right - marqueeRect.left,
-              height: marqueeRect.bottom - marqueeRect.top,
+              "--marquee-left": `${marqueeRect.left}px`,
+              "--marquee-top": `${marqueeRect.top}px`,
+              "--marquee-width": `${marqueeRect.right - marqueeRect.left}px`,
+              "--marquee-height": `${marqueeRect.bottom - marqueeRect.top}px`,
             }}
             aria-hidden
           />

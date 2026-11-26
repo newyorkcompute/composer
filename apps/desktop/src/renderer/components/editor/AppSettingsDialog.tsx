@@ -2,7 +2,6 @@
 
 import { useCallback, useState } from "react";
 import { X } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
 import {
   Dialog,
   DialogBackdrop,
@@ -49,11 +48,9 @@ export function AppSettingsDialog({
             </DialogDescription>
           </div>
           <DialogClose
-            className={buttonVariants({
-              variant: "ghost",
-              size: "icon-sm",
-              className: "ml-auto",
-            })}
+            variant="ghost"
+            size="icon-sm"
+            className="ml-auto"
             aria-label="Close settings"
           >
             <X size={14} aria-hidden />

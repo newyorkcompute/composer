@@ -5,8 +5,6 @@ import {
   formatMusicProgressLabel,
   useMusicGenerationProgress,
 } from "@/hooks/useMusicGenerationProgress";
-import { cn } from "@/lib/utils";
-
 export function MusicGenerationProgressMarker() {
   const progress = useMusicGenerationProgress();
   const label = formatMusicProgressLabel(progress);
@@ -16,8 +14,8 @@ export function MusicGenerationProgressMarker() {
   }
 
   return (
-    <Marker className="text-xs">
-      <MarkerContent className={cn(progress?.phase !== "complete" && "shimmer")}>
+    <Marker caption>
+      <MarkerContent shimmer={progress?.phase !== "complete"}>
         {label}
       </MarkerContent>
     </Marker>

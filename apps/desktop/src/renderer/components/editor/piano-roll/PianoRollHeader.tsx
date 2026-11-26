@@ -98,9 +98,8 @@ function SelectedNoteControls({
           render={
             <Button
               type="button"
-              variant="ghost"
-              size="sm"
-              className="h-6 px-2 text-[0.6875rem] text-muted-foreground"
+              variant="quiet"
+              size="caption"
               onClick={onQuantizeSelectedNotes}
               disabled={!canQuantizeSelectedNotes}
               focusableWhenDisabled
@@ -121,9 +120,8 @@ function SelectedNoteControls({
           render={
             <Button
               type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="h-6 w-6 text-muted-foreground hover:text-destructive"
+              variant="danger-quiet"
+              size="icon-quiet"
               onClick={onDeleteSelectedNotes}
               aria-label={`Delete ${noteLabel}`}
             />

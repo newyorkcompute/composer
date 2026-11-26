@@ -73,13 +73,13 @@ export function SectionContextMenu({
                 <>
                   <MenuItem
                     value="rename"
-                    className="py-1.5"
+                    compact
                     onSelect={() => onRename(section)}
                   >
                     Rename
                   </MenuItem>
                   <MenuGroup>
-                    <MenuGroupLabel className="flex items-center gap-1.5 px-2 py-1 text-[0.6875rem] font-medium text-muted-foreground">
+                    <MenuGroupLabel variant="caption">
                       <Palette size={12} aria-hidden />
                       Color
                     </MenuGroupLabel>
@@ -90,8 +90,7 @@ export function SectionContextMenu({
                           value={`color:${color}`}
                           label={`Set section color ${color}`}
                           aria-label={`Set section color ${color}`}
-                          className="h-5 min-h-0 justify-center rounded-[3px] border border-white/20 p-0 data-highlighted:ring-2 data-highlighted:ring-ring data-highlighted:ring-offset-1 data-highlighted:ring-offset-popover"
-                          style={{ backgroundColor: color }}
+                          swatch={color}
                           onSelect={() => onSetColor(section.id, color)}
                         >
                           <span className="sr-only">
@@ -104,7 +103,7 @@ export function SectionContextMenu({
                   <MenuItem
                     value="delete"
                     destructive
-                    className="py-1.5"
+                    compact
                     onSelect={() => onDelete(section.id)}
                   >
                     <MenuItemIcon>
@@ -118,7 +117,7 @@ export function SectionContextMenu({
               <MenuItem
                 value="add-section"
                 disabled={!canInsertHere}
-                className="py-1.5"
+                compact
                 onSelect={() => onAddSectionHere(payload.clickedBar)}
               >
                 <MenuItemIcon>

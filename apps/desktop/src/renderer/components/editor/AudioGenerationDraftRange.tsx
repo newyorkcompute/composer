@@ -154,8 +154,8 @@ export function AudioGenerationDraftRange({
     <div
       className="editor-audio-generation-draft"
       style={{
-        left: beatToPx(draftRange.startBar * beatsPerBar, pixelsPerBeat),
-        width: beatToPx((draftRange.endBar - draftRange.startBar) * beatsPerBar, pixelsPerBeat),
+        "--draft-left": `${beatToPx(draftRange.startBar * beatsPerBar, pixelsPerBeat)}px`,
+        "--draft-width": `${beatToPx((draftRange.endBar - draftRange.startBar) * beatsPerBar, pixelsPerBeat)}px`,
       }}
       aria-label={`AI audio generation range, bars ${draftRange.startBar + 1} through ${draftRange.endBar}`}
     >

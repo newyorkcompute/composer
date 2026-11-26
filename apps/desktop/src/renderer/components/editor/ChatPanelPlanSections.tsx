@@ -74,10 +74,7 @@ export function ChatPanelPlanSections({
       {mountedPlanSource && (
         <>
           {planUnsupportedMessage && (
-            <section
-              className="editor-plan-unsupported-banner"
-              aria-label="Composition plan unsupported"
-            >
+            <section aria-label="Composition plan unsupported">
               <p className="editor-plan-unsupported">{planUnsupportedMessage}</p>
               <Button
                 type="button"

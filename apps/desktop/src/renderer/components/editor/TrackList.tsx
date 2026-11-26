@@ -101,8 +101,8 @@ export function TrackList({
     <div ref={listRef} className="editor-track-list" role="table" aria-label="Tracks">
       {viewport.topSpacerHeight > 0 && (
         <div
-          className="editor-track-spacer"
-          style={{ height: viewport.topSpacerHeight }}
+          className="editor-virtual-spacer"
+          style={{ "--spacer-height": `${viewport.topSpacerHeight}px` }}
           data-track-spacer="top"
           data-track-index={Math.max(0, viewport.trackIndexRange.startIndex - 1)}
           aria-hidden
@@ -134,8 +134,8 @@ export function TrackList({
         })}
       {viewport.bottomSpacerHeight > 0 && (
         <div
-          className="editor-track-spacer"
-          style={{ height: viewport.bottomSpacerHeight }}
+          className="editor-virtual-spacer"
+          style={{ "--spacer-height": `${viewport.bottomSpacerHeight}px` }}
           data-track-spacer="bottom"
           data-track-index={viewport.trackIndexRange.endIndex}
           aria-hidden

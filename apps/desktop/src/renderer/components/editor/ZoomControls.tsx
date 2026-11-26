@@ -35,7 +35,7 @@ export function ZoomControls() {
         >
           <ArrowDownUp size={14} aria-hidden />
           <Slider
-            className="editor-zoom-slider"
+            editor="zoom"
             min={MIN_TRACK_ROW_HEIGHT}
             max={MAX_TRACK_ROW_HEIGHT}
             step={1}
@@ -53,7 +53,7 @@ export function ZoomControls() {
         >
           <ArrowLeftRight size={14} aria-hidden />
           <Slider
-            className="editor-zoom-slider"
+            editor="zoom"
             min={minPixelsPerBeat}
             max={MAX_PIXELS_PER_BEAT}
             step={1}

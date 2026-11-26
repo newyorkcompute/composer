@@ -30,16 +30,27 @@ const badgeVariants = cva(
 function Badge({
   className,
   variant = "default",
+  removable = false,
+  composer = false,
   render,
   ...props
 }: React.ComponentProps<"span"> &
-  VariantProps<typeof badgeVariants> & { render?: RenderProp }) {
+  VariantProps<typeof badgeVariants> & {
+    removable?: boolean
+    composer?: boolean
+    render?: RenderProp
+  }) {
   return renderElement(
     "span",
     {
       "data-slot": "badge",
       "data-variant": variant,
-      className: cn(badgeVariants({ variant }), className),
+      className: cn(
+        badgeVariants({ variant }),
+        composer && "editor-composer-chip",
+        removable && "gap-1 pr-1",
+        className,
+      ),
       ...props,
     },
     render,

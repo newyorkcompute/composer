@@ -1,7 +1,6 @@
 "use client";
 
 import { Plus, Upload, FileAudio, ChevronDown } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
 import {
   Menu,
   MenuContent,
@@ -44,25 +43,19 @@ export function AddTrackMenu({
 
   return (
     <div
-      className="editor-toolbar-group editor-toolbar-group-tracks"
+      className="editor-toolbar-group"
       role="group"
       aria-label="Track creation"
     >
       <Menu onAction={handleAction}>
-        <MenuTrigger
-          className={buttonVariants({ variant: "ghost", size: "sm" })}
-          aria-label="Add track or import"
-        >
+        <MenuTrigger variant="ghost" size="sm" aria-label="Add track or import">
           <Plus size={14} aria-hidden />
           Add
           <ChevronDown size={14} className="opacity-60" aria-hidden />
         </MenuTrigger>
         <MenuContent align="start" className="w-56">
-          <MenuGroup className="flex flex-col gap-0.5">
-            <MenuGroupLabel
-              className="editor-track-menu-heading"
-              data-track-kind="midi"
-            >
+          <MenuGroup tight>
+            <MenuGroupLabel variant="track" data-track-kind="midi">
               MIDI
             </MenuGroupLabel>
             <MenuItem value="add-midi">
@@ -78,11 +71,8 @@ export function AddTrackMenu({
               <span>Import MIDI…</span>
             </MenuItem>
           </MenuGroup>
-          <MenuGroup className="flex flex-col gap-0.5">
-            <MenuGroupLabel
-              className="editor-track-menu-heading"
-              data-track-kind="audio"
-            >
+          <MenuGroup tight>
+            <MenuGroupLabel variant="track" data-track-kind="audio">
               Audio
             </MenuGroupLabel>
             <MenuItem value="add-audio">

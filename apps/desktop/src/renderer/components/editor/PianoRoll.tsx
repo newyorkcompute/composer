@@ -316,7 +316,7 @@ export function PianoRoll({
           projectKey={project.key}
           scale={project.scale}
           visibleNotes={visibleNotes}
-          beatGridStyle={beatGridStyle}
+          beatGridImage={beatGridStyle.backgroundImage}
           marqueeRect={marqueeRect}
           isDisabled={isDisabled}
           isPreviewClip={isPreviewClip}
