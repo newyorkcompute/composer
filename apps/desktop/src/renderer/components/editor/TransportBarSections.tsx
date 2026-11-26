@@ -5,6 +5,7 @@ import {
   Download,
   ChevronDown,
   LoaderCircle,
+  Metronome,
   PanelRightClose,
   PanelRightOpen,
   Play,
@@ -42,6 +43,8 @@ interface TransportPlaybackClusterProps {
     beatsPerBar: number;
     projectEndBeat: number;
   }) => void;
+  metronomeEnabled: boolean;
+  onMetronomeEnabledChange: (enabled: boolean) => void;
 }
 
 function RecordToggleButton({
@@ -144,6 +147,40 @@ function CycleToggleButton({
   );
 }
 
+function MetronomeToggleButton({
+  metronomeEnabled,
+  disabled,
+  onMetronomeEnabledChange,
+}: {
+  metronomeEnabled: boolean;
+  disabled: boolean;
+  onMetronomeEnabledChange: (enabled: boolean) => void;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            type="button"
+            size="icon-sm"
+            variant={metronomeEnabled ? "default" : "ghost"}
+            onClick={() => onMetronomeEnabledChange(!metronomeEnabled)}
+            aria-label="Metronome"
+            aria-pressed={metronomeEnabled}
+            disabled={disabled}
+            focusableWhenDisabled
+          />
+        }
+      >
+        <Metronome size={16} />
+      </TooltipTrigger>
+      <TooltipContent>
+        {metronomeEnabled ? "Disable metronome" : "Enable metronome"}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function TransportPlaybackCluster({
   isRecording,
   canRecord,
@@ -155,6 +192,8 @@ export function TransportPlaybackCluster({
   onToggleRecording,
   onTransportToggle,
   onToggleCycle,
+  metronomeEnabled,
+  onMetronomeEnabledChange,
 }: TransportPlaybackClusterProps) {
   return (
     <div className="editor-transport-playback-cluster">
@@ -178,6 +217,11 @@ export function TransportPlaybackCluster({
             projectEndBeat,
           })
         }
+      />
+      <MetronomeToggleButton
+        metronomeEnabled={metronomeEnabled}
+        disabled={isBouncing}
+        onMetronomeEnabledChange={onMetronomeEnabledChange}
       />
     </div>
   );

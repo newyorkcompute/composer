@@ -7,7 +7,7 @@ const transport = vi.hoisted(() => ({
   stop: vi.fn(),
   cancel: vi.fn(),
   start: vi.fn(),
-  schedule: vi.fn(() => 1),
+  schedule: vi.fn((_callback: (time: number) => void, _time?: number) => 1),
   clear: vi.fn(),
 }));
 
@@ -21,10 +21,24 @@ const playbackToneState = vi.hoisted(() => ({
     resolveQueue: [] as Array<(value: void) => void>,
   },
   eqConstructorReject: false,
+  scheduledEvents: [] as Array<{
+    id: number;
+    time: number;
+    callback: (time: number) => void;
+  }>,
+  nextScheduleId: 1,
 }));
 
 const { connectEdges, channelInputs, polySynthConnectTargets, membraneConnectTargets, reverbReadyState } =
   playbackToneState;
+
+const metronomeClick = vi.hoisted(() => ({
+  prepareMetronomeClickBus: vi.fn(),
+  triggerMetronomeClick: vi.fn(),
+  disposeMetronomeClickBus: vi.fn(),
+}));
+
+vi.mock("./metronome-click", () => metronomeClick);
 
 vi.mock("tone", () => {
   let nodeCounter = 0;
@@ -211,6 +225,16 @@ import {
 import { PlaybackRequestState } from "./playback-request-state";
 import { PlaybackResourceCache } from "./playback-resources";
 import { meterAnimationRunner, playbackEngine } from "./playback-engine";
+
+transport.schedule.mockImplementation((callback: (time: number) => void, time?: number) => {
+  const id = playbackToneState.nextScheduleId++;
+  playbackToneState.scheduledEvents.push({
+    id,
+    time: typeof time === "number" ? time : 0,
+    callback,
+  });
+  return id;
+});
 
 describe("playbackEngine queries", () => {
   it("exposes playing state and current beat without subscribing", () => {
@@ -625,5 +649,111 @@ describe("playbackEngine unified RAF", () => {
 
     expect(meterAnimationRunner.isDelegated()).toBe(false);
     tickFrame.mockRestore();
+  });
+});
+
+describe("playbackEngine metronome", () => {
+  beforeEach(() => {
+    playbackEngine.dispose();
+    playbackEngine.setMetronomeEnabled(false);
+    transport.seconds = 0;
+    transport.clear.mockClear();
+    metronomeClick.prepareMetronomeClickBus.mockClear();
+    metronomeClick.triggerMetronomeClick.mockClear();
+    metronomeClick.disposeMetronomeClickBus.mockClear();
+    playbackToneState.scheduledEvents.length = 0;
+    vi.stubGlobal(
+      "requestAnimationFrame",
+      vi.fn(() => 1),
+    );
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  });
+
+  afterEach(() => {
+    playbackEngine.setMetronomeEnabled(false);
+    playbackEngine.stop();
+    transport.seconds = 0;
+    vi.unstubAllGlobals();
+  });
+
+  function clickCallsFrom(startIndex: number): Array<{ time: number; accent: boolean }> {
+    const calls: Array<{ time: number; accent: boolean }> = [];
+    metronomeClick.triggerMetronomeClick.mockImplementation((time: number, accent: boolean) => {
+      calls.push({ time, accent });
+    });
+    for (const event of playbackToneState.scheduledEvents.slice(startIndex)) {
+      if (!event.callback.toString().includes("triggerMetronomeClick")) continue;
+      event.callback(10 + event.time);
+    }
+    return calls;
+  }
+
+  it("stays off until enabled and then clicks every beat with an accent on beat 1", async () => {
+    const project = cloneProject(DEMO_PROJECT);
+    project.tempo = 120;
+    project.lengthBars = 2;
+
+    await playbackEngine.play(project, 0);
+    expect(clickCallsFrom(0)).toEqual([]);
+    playbackEngine.stop();
+
+    playbackToneState.scheduledEvents.length = 0;
+    metronomeClick.triggerMetronomeClick.mockClear();
+    playbackEngine.setMetronomeEnabled(true);
+    const scheduledBeforePlay = playbackToneState.scheduledEvents.length;
+    await playbackEngine.play(project, 0);
+
+    expect(metronomeClick.prepareMetronomeClickBus).toHaveBeenCalled();
+    expect(clickCallsFrom(scheduledBeforePlay)).toEqual([
+      { time: 10, accent: true },
+      { time: 10.5, accent: false },
+      { time: 10.5 + 0.5, accent: false },
+      { time: 11.5, accent: false },
+      { time: 12, accent: true },
+      { time: 12.5, accent: false },
+      { time: 13, accent: false },
+      { time: 13.5, accent: false },
+    ]);
+  });
+
+  it("schedules only the beats still ahead when enabled during playback", async () => {
+    const project = cloneProject(DEMO_PROJECT);
+    project.tempo = 120;
+    project.lengthBars = 2;
+    await playbackEngine.play(project, 0);
+    playbackToneState.scheduledEvents.length = 0;
+    transport.seconds = 1;
+
+    playbackEngine.setMetronomeEnabled(true);
+
+    expect(clickCallsFrom(0).map((click) => [click.time - 10, click.accent])).toEqual([
+      [1, false],
+      [1.5, false],
+      [2, true],
+      [2.5, false],
+      [3, false],
+      [3.5, false],
+    ]);
+  });
+
+  it("clears scheduled clicks when the metronome is turned off", async () => {
+    const project = cloneProject(DEMO_PROJECT);
+    project.tempo = 120;
+    project.lengthBars = 2;
+    playbackEngine.setMetronomeEnabled(true);
+    await playbackEngine.play(project, 0);
+    const clickIds = playbackToneState.scheduledEvents
+      .filter((event) => event.callback.toString().includes("triggerMetronomeClick"))
+      .map((event) => event.id);
+    expect(clickIds.length).toBeGreaterThan(0);
+    transport.clear.mockClear();
+
+    playbackEngine.setMetronomeEnabled(false);
+
+    for (const id of clickIds) {
+      expect(transport.clear).toHaveBeenCalledWith(id);
+    }
+    playbackToneState.scheduledEvents.length = 0;
+    expect(clickCallsFrom(0)).toEqual([]);
   });
 });
