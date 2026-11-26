@@ -298,4 +298,77 @@ describe("OpenAiCredentialStore", () => {
 
     await expect(store.get()).resolves.toEqual({ apiKey: "sk-final" });
   });
+
+  it("re-encrypts stored config on disk when shouldReEncrypt is true", async () => {
+    const userDataDirectory = await makeTempDir();
+    let keyVersion = 1;
+    const safeStorage: SafeStorageAdapter = {
+      isAsyncEncryptionAvailable: async () => true,
+      encryptStringAsync: async (plainText: string) =>
+        Buffer.from(`v${keyVersion}:${plainText}`, "utf8"),
+      decryptStringAsync: async (encrypted: Buffer) => {
+        const text = encrypted.toString("utf8");
+        if (text.startsWith("v1:")) {
+          return { result: text.slice(3), shouldReEncrypt: keyVersion > 1 };
+        }
+        if (text.startsWith("v2:")) {
+          return { result: text.slice(3), shouldReEncrypt: false };
+        }
+        throw new Error("invalid encrypted buffer");
+      },
+    };
+    const store = new OpenAiCredentialStore(userDataDirectory, safeStorage);
+    const config = { apiKey: "sk-rotate-me", model: "gpt-5.4-mini" };
+
+    await store.set(config);
+    keyVersion = 2;
+
+    await expect(store.get()).resolves.toEqual(config);
+
+    const rewritten = JSON.parse(
+      await readFile(credentialPath(userDataDirectory), "utf8"),
+    ) as { version: number; encryptedPayload: string };
+    expect(
+      Buffer.from(rewritten.encryptedPayload, "base64").toString("utf8"),
+    ).toBe(`v2:${JSON.stringify(config)}`);
+  });
+
+  it("does not clobber a concurrent update during shouldReEncrypt rewrite", async () => {
+    const userDataDirectory = await makeTempDir();
+    let releaseDecrypt!: () => void;
+    const decryptStarted = new Promise<void>((resolve) => {
+      releaseDecrypt = resolve;
+    });
+    let allowDecryptFinish!: () => void;
+    const decryptGate = new Promise<void>((resolve) => {
+      allowDecryptFinish = resolve;
+    });
+
+    let firstDecrypt = true;
+    const safeStorage: SafeStorageAdapter = {
+      isAsyncEncryptionAvailable: async () => true,
+      encryptStringAsync: async (plainText: string) =>
+        Buffer.from(`enc:${plainText}`, "utf8"),
+      decryptStringAsync: async (encrypted: Buffer) => {
+        const text = encrypted.toString("utf8");
+        if (firstDecrypt) {
+          firstDecrypt = false;
+          releaseDecrypt();
+          await decryptGate;
+          return { result: text.slice(4), shouldReEncrypt: true };
+        }
+        return { result: text.slice(4), shouldReEncrypt: false };
+      },
+    };
+    const store = new OpenAiCredentialStore(userDataDirectory, safeStorage);
+
+    await store.set({ apiKey: "sk-old" });
+    const readPromise = store.get();
+    await decryptStarted;
+    await store.set({ apiKey: "sk-new" });
+    allowDecryptFinish();
+
+    await expect(readPromise).resolves.toEqual({ apiKey: "sk-old" });
+    await expect(store.get()).resolves.toEqual({ apiKey: "sk-new" });
+  });
 });

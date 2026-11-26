@@ -222,16 +222,27 @@ export class OpenAiCredentialStore {
     }
 
     let plainText: string;
+    let shouldReEncrypt = false;
     try {
-      ({ result: plainText } =
-        await this.safeStorage.decryptStringAsync(encryptedBuffer));
+      const decrypted =
+        await this.safeStorage.decryptStringAsync(encryptedBuffer);
+      plainText = decrypted.result;
+      shouldReEncrypt = decrypted.shouldReEncrypt === true;
     } catch {
       throw new OpenAiCredentialStoreError(
         "Stored OpenAI credentials could not be decrypted.",
       );
     }
 
-    return parseDecryptedConfig(plainText);
+    const config = parseDecryptedConfig(plainText);
+
+    if (shouldReEncrypt) {
+      await this.reEncryptIfUnchanged(rawContents, config).catch(
+        () => undefined,
+      );
+    }
+
+    return config;
   }
 
   async set(config: OpenAiStoredConfig): Promise<void> {
@@ -301,6 +312,30 @@ export class OpenAiCredentialStore {
     } finally {
       await handle?.close().catch(() => undefined);
     }
+  }
+
+  private async reEncryptIfUnchanged(
+    expectedRawContents: string,
+    config: OpenAiStoredConfig,
+  ): Promise<void> {
+    await this.runExclusiveWrite(async () => {
+      const currentRawContents = await this.readCredentialDocument();
+      if (currentRawContents !== expectedRawContents) {
+        return;
+      }
+      if (!(await this.safeStorage.isAsyncEncryptionAvailable())) {
+        return;
+      }
+      const encryptedPayload = (
+        await this.safeStorage.encryptStringAsync(JSON.stringify(config))
+      ).toString("base64");
+      const document: StoredCredentialsDocument = {
+        version: OPENAI_CREDENTIALS_VERSION,
+        encryptedPayload,
+      };
+      await mkdir(this.userDataDirectory, { recursive: true });
+      await this.atomicWrite(JSON.stringify(document));
+    });
   }
 
   private runExclusiveWrite(operation: () => Promise<void>): Promise<void> {

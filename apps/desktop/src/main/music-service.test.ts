@@ -26,6 +26,8 @@ import { AssetPathError } from "./project-asset-write";
 import { StaleImportError } from "./project-service";
 import { STALE_PROJECT_GENERATION_MESSAGE } from "./music-local-errors";
 
+vi.mock("electron", () => ({}));
+
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 const DETAILED_STREAM_URL =
   "https://api.elevenlabs.io/v1/music/detailed/stream?output_format=mp3_48000_192";

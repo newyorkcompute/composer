@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import { AssetPathError } from "./project-asset-write";
 import { StaleImportError } from "./project-service";
+
+vi.mock("electron", () => ({}));
 import {
   GENERIC_MUSIC_FAILURE_MESSAGE,
   normalizeMusicLocalError,
