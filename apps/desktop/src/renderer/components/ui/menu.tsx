@@ -180,9 +180,12 @@ function MenuItem({
     <UiMenuItem
       className={mergePartClassName(
         cn(
-          "flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-2 text-left text-[0.8rem] font-medium outline-none select-none transition-colors data-highlighted:bg-muted data-highlighted:text-foreground data-destructive:text-destructive data-destructive:data-highlighted:text-destructive data-disabled:opacity-50 [&_[data-slot=menu-shortcut]]:ml-auto [&_[data-slot=menu-shortcut]]:pl-6 [&_[data-slot=menu-shortcut]]:font-mono [&_[data-slot=menu-shortcut]]:text-[0.6875rem] [&_[data-slot=menu-shortcut]]:font-normal [&_[data-slot=menu-shortcut]]:text-muted-foreground",
+          "flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-2 text-left text-[0.8rem] font-medium outline-none select-none transition-colors data-highlighted:text-foreground data-destructive:text-destructive data-destructive:data-highlighted:text-destructive data-disabled:opacity-50 [&_[data-slot=menu-shortcut]]:ml-auto [&_[data-slot=menu-shortcut]]:pl-6 [&_[data-slot=menu-shortcut]]:font-mono [&_[data-slot=menu-shortcut]]:text-[0.6875rem] [&_[data-slot=menu-shortcut]]:font-normal [&_[data-slot=menu-shortcut]]:text-muted-foreground",
           compact && "py-1.5",
           stack && "flex-col items-start gap-0.5",
+          // Swatches keep their hue while highlighted. The shared muted
+          // background is more specific than the swatch fill and would cover it.
+          !swatch && "data-highlighted:bg-muted",
           swatch &&
             cn(
               "h-5 min-h-0 justify-center rounded-[3px] border border-(--base-white)/20 p-0 data-highlighted:ring-2 data-highlighted:ring-ring data-highlighted:ring-offset-1 data-highlighted:ring-offset-popover",

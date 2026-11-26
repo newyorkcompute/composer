@@ -25,7 +25,7 @@ const buttonVariants = cva(
           "text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:hover:bg-muted/50",
         "danger-quiet": "text-muted-foreground hover:text-destructive",
         readout:
-          "h-auto max-w-full truncate bg-transparent px-1.5 py-0.5 font-mono text-xs font-normal text-muted-foreground hover:bg-muted hover:text-foreground",
+          "max-w-full truncate bg-transparent font-mono text-xs font-normal text-muted-foreground hover:bg-muted hover:text-foreground",
       },
       size: {
         default:
@@ -44,6 +44,7 @@ const buttonVariants = cva(
           "h-6 gap-1 rounded-md px-2 text-[0.6875rem] font-normal",
         zoom: "h-7 min-w-10 gap-1 px-1 font-mono text-[0.6875rem] font-normal tabular-nums",
         "icon-quiet": "size-6",
+        readout: "h-auto gap-1 px-1.5 py-0.5",
       },
     },
     defaultVariants: {

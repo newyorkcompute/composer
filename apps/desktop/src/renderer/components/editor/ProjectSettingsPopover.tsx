@@ -115,7 +115,11 @@ export function ProjectSettingsPopover({
         ) : trigger !== undefined ? (
           <PopoverTrigger>{trigger}</PopoverTrigger>
         ) : (
-          <PopoverTrigger variant="readout" aria-label="Project settings">
+          <PopoverTrigger
+            variant="readout"
+            size="readout"
+            aria-label="Project settings"
+          >
             <span className="truncate">
               {project.key} {scaleLabel(project.scale)}
             </span>

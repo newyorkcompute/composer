@@ -41,7 +41,11 @@ function PopoverTrigger({
     <UiPopoverTrigger
       className={mergePartClassName(
         cn(
-          variant && buttonVariants({ variant, size }),
+          variant &&
+            buttonVariants({
+              variant,
+              size: size ?? (variant === "readout" ? "readout" : undefined),
+            }),
           editor === "automation" && "editor-track-automation-btn",
           editor === "inserts" && "editor-track-fx-btn",
           active && "is-active",
