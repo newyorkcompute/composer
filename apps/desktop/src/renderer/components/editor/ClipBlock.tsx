@@ -47,7 +47,6 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
     isDragging,
     isPreview,
     isLocked,
-    trackRowHeight,
     tempoBpm,
     cacheNamespace,
     onClipElement,
@@ -98,7 +97,7 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
         <ClipBlockMidiLayer
           midiClip={midiClip}
           durationBeats={clip.durationBeats}
-          trackRowHeight={trackRowHeight}
+          isDragging={isDragging}
           isPreview={isPreview}
           isLocked={isLocked}
           onClipPointerDown={onClipPointerDown}
@@ -112,6 +111,9 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
           clipWidthPx={clipWidthPx}
           tempoBpm={tempoBpm}
           cacheNamespace={cacheNamespace}
+          isDragging={isDragging}
+          isPreview={isPreview}
+          isLocked={isLocked}
           showControls={showAudioControls}
           audioTrimOptions={audioTrimOptions}
           onClipPointerDown={onClipPointerDown}

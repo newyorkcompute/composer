@@ -3,11 +3,12 @@
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { getMidiClipMiniNoteRects } from "@/lib/editor/clip-edit";
 import { isMidiClipLooping, normalizeMidiClipLoop, type MidiClip } from "@/lib/project";
+import { ClipBlockRightEdgeHandles } from "./ClipBlockRightEdgeHandles";
 
 export type ClipBlockMidiLayerProps = {
   midiClip: MidiClip;
   durationBeats: number;
-  trackRowHeight: number;
+  isDragging: boolean;
   isPreview: boolean;
   isLocked: boolean;
   onClipPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -16,7 +17,7 @@ export type ClipBlockMidiLayerProps = {
 export function ClipBlockMidiLayer({
   midiClip,
   durationBeats,
-  trackRowHeight,
+  isDragging,
   isPreview,
   isLocked,
   onClipPointerDown,
@@ -64,24 +65,11 @@ export function ClipBlockMidiLayer({
         />
       ))}
       {!isPreview && !isLocked && (
-        <>
-          <span
-            className="editor-clip-edge-handle editor-clip-edge-handle--content"
-            style={{ minHeight: Math.max(10, (trackRowHeight - 12) / 2) }}
-            data-clip-action="content-end"
-            onPointerDown={onClipPointerDown}
-            title="Cut / expand"
-            aria-label="Cut or expand clip"
-          />
-          <span
-            className="editor-clip-edge-handle editor-clip-edge-handle--loop"
-            style={{ minHeight: Math.max(10, (trackRowHeight - 12) / 2) }}
-            data-clip-action="loop-end"
-            onPointerDown={onClipPointerDown}
-            title="Repeat / loop"
-            aria-label="Repeat or loop clip"
-          />
-        </>
+        <ClipBlockRightEdgeHandles
+          trimAction="content-end"
+          isDragging={isDragging}
+          onClipPointerDown={onClipPointerDown}
+        />
       )}
     </>
   );

@@ -25,7 +25,7 @@ export function AudioEditorClipHints({
         </p>
       )}
       <p className="editor-audio-editor-hint">
-        Trim and fades can be edited on the clip in the arrangement.
+        Loop, trim, and fades can be edited on the clip in the arrangement.
       </p>
     </>
   );

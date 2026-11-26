@@ -183,10 +183,20 @@ const legacyV8AudioClipSchema = v6AudioClipSchema.safeExtend({
     credentialSafeElevenLabsAudioGenerationMetadataSchema.optional(),
 });
 
-export const audioClipSchema = legacyV8AudioClipSchema.safeExtend({
-  alignment: audioClipAlignmentSchema.optional(),
-  color: persistedHexColorSchema.optional(),
-});
+export const audioClipSchema = legacyV8AudioClipSchema
+  .safeExtend({
+    alignment: audioClipAlignmentSchema.optional(),
+    color: persistedHexColorSchema.optional(),
+    loopLengthBeats: beatSchema.min(0.001).optional(),
+  })
+  .refine(
+    (clip) =>
+      clip.loopLengthBeats === undefined ||
+      clip.loopLengthBeats <= clip.durationBeats + 1e-6,
+    {
+      message: "loop length must fit within clip duration",
+    },
+  );
 
 const legacyTrackBaseSchema = z.object({
   id: idSchema,

@@ -20,11 +20,16 @@ import {
 } from "@/lib/editor/clip-edit";
 import {
   audioSourceDurationBeats,
+  resizeAudioClipLoop,
   setAudioClipFadeIn,
   setAudioClipFadeOut,
   trimAudioClipEnd,
   trimAudioClipStart,
 } from "@/lib/editor/audio-clip-edit";
+import {
+  applyActiveClipDragCursor,
+  clearActiveClipDragCursor,
+} from "@/lib/editor/clip-cursors";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import { resolveClipDragFlushClient } from "@/lib/editor/clip-drag-flush";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
@@ -273,6 +278,20 @@ export function useClipDrag({
         return;
       }
 
+      if (drag.mode === "loop-end" && drag.audioSourceClip) {
+        const previewClip = resizeAudioClipLoop(
+          drag.audioSourceClip,
+          drag.startDurationBeats + rawDeltaBeats,
+          { maxBeat, snap },
+        );
+        commitPreview(
+          new Map<ClipId, MovePreviewEntry>([
+            [drag.clipId, { kind: "audio", clip: previewClip }],
+          ]),
+        );
+        return;
+      }
+
       const patches = buildClipGroupMovePatches(
         drag.moveItems,
         rawDeltaBeats,
@@ -389,7 +408,10 @@ export function useClipDrag({
                 ],
               });
             }
-          } else if (isAudioEditMode(drag.mode) && drag.audioSourceClip) {
+          } else if (
+            (isAudioEditMode(drag.mode) || drag.mode === "loop-end") &&
+            drag.audioSourceClip
+          ) {
             const preview = drag.previewByClipId.get(drag.clipId)?.clip as AudioClip | undefined;
             if (preview && JSON.stringify(preview) !== JSON.stringify(drag.audioSourceClip)) {
               dispatchRef.current({
@@ -452,6 +474,7 @@ export function useClipDrag({
       }
 
       movePreviewReactIdsRef.current = null;
+      clearActiveClipDragCursor();
       endArrangementPointerDrag();
       clipDragRefTyped.current = null;
       setMovePreviewByClipId(null);
@@ -478,7 +501,7 @@ export function useClipDrag({
       isPreview: boolean,
     ) => {
       if (event.button !== 0) return;
-      if (isMidiEdgeEditMode(mode) && track.kind !== "midi") return;
+      if (mode === "content-end" && track.kind !== "midi") return;
       if (isAudioEditMode(mode) && track.kind !== "audio") return;
       if (clipDragRefTyped.current || marqueeDragRef.current) return;
 
@@ -497,18 +520,26 @@ export function useClipDrag({
       if (mode === "move" && canDrag && moveItems.length === 0) return;
 
       beginArrangementPointerDrag();
+      if (canDrag && mode !== "move") {
+        applyActiveClipDragCursor(mode);
+      }
 
       let sourceDurationBeats: number | null = null;
       if (isAudioEditMode(mode) && track.kind === "audio") {
         const cacheStatus = waveformCache.getStatus((clip as AudioClip).assetPath);
         if (cacheStatus.state === "ready") {
-        sourceDurationBeats = audioSourceDurationBeats(
-          cacheStatus.entry.durationSeconds,
-          currentProject.tempo,
-          (clip as AudioClip).alignment,
-        );
+          sourceDurationBeats = audioSourceDurationBeats(
+            cacheStatus.entry.durationSeconds,
+            currentProject.tempo,
+            (clip as AudioClip).alignment,
+          );
         }
       }
+
+      const isMidiEdgeDrag =
+        track.kind === "midi" && isMidiEdgeEditMode(mode);
+      const isAudioEdgeOrLoopDrag =
+        track.kind === "audio" && (isAudioEditMode(mode) || mode === "loop-end");
 
       const dragState: ClipDragState = {
         mode,
@@ -523,8 +554,8 @@ export function useClipDrag({
         clipId: clip.id,
         startDurationBeats: clip.durationBeats,
         moveItems,
-        midiSourceClip: isMidiEdgeEditMode(mode) ? (clip as MidiClip) : null,
-        audioSourceClip: isAudioEditMode(mode) ? (clip as AudioClip) : null,
+        midiSourceClip: isMidiEdgeDrag ? (clip as MidiClip) : null,
+        audioSourceClip: isAudioEdgeOrLoopDrag ? (clip as AudioClip) : null,
         sourceDurationBeats,
         startFadeInBeats: (clip as AudioClip).fadeInBeats ?? 0,
         startFadeOutBeats: (clip as AudioClip).fadeOutBeats ?? 0,
@@ -549,9 +580,12 @@ export function useClipDrag({
           const deltaYPx = pointerEvent.clientY - active.startClientY;
           if (!active.didDrag && hasExceededDragThreshold(deltaXPx, deltaYPx)) {
             active.didDrag = true;
-            if (active.mode === "move" && !currentProject.selection.clipIds.includes(active.clipId)) {
-              setClipIdsSelection([active.clipId]);
-              active.moveItems = resolveMoveItems(active.trackId, active.clipId, [active.clipId]);
+            if (active.mode === "move") {
+              applyActiveClipDragCursor("move");
+              if (!currentProject.selection.clipIds.includes(active.clipId)) {
+                setClipIdsSelection([active.clipId]);
+                active.moveItems = resolveMoveItems(active.trackId, active.clipId, [active.clipId]);
+              }
             }
           }
           if (!active.didDrag) return;
@@ -599,6 +633,7 @@ export function useClipDrag({
         }
         drag.unbindWindowListeners?.();
         drag.unbindWindowListeners = null;
+        clearActiveClipDragCursor();
         endArrangementPointerDrag();
         clipDragRefTyped.current = null;
       }

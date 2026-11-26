@@ -10,10 +10,13 @@ import { beatToPx, HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "./zoom";
 export type AudioClipDragMode = "trim-start" | "trim-end" | "fade-in" | "fade-out";
 
 export const AUDIO_CLIP_PREVIEW_ACTIVE_ATTR = "data-audio-clip-preview-active";
+export const AUDIO_CLIP_PREVIEW_LOOPING_ATTR = "data-audio-clip-preview-looping";
 export const AUDIO_CLIP_PREVIEW_SOURCE_OFFSET_VAR =
   "--editor-audio-clip-preview-source-offset-beats";
 export const AUDIO_CLIP_PREVIEW_DURATION_VAR =
   "--editor-audio-clip-preview-duration-beats";
+export const AUDIO_CLIP_PREVIEW_LOOP_LENGTH_VAR =
+  "--editor-audio-clip-preview-loop-length-beats";
 export const AUDIO_CLIP_PREVIEW_FADE_IN_VAR =
   "--editor-audio-clip-preview-fade-in-beats";
 export const AUDIO_CLIP_PREVIEW_FADE_OUT_VAR =
@@ -84,6 +87,14 @@ function setPreviewWaveformVars(element: HTMLElement, clip: AudioClip): void {
     AUDIO_CLIP_PREVIEW_DURATION_VAR,
     String(clip.durationBeats),
   );
+  if (clip.loopLengthBeats != null) {
+    element.style.setProperty(
+      AUDIO_CLIP_PREVIEW_LOOP_LENGTH_VAR,
+      String(clip.loopLengthBeats),
+    );
+  } else {
+    element.style.removeProperty(AUDIO_CLIP_PREVIEW_LOOP_LENGTH_VAR);
+  }
   element.style.setProperty(
     AUDIO_CLIP_PREVIEW_FADE_IN_VAR,
     String(clip.fadeInBeats ?? 0),
@@ -92,14 +103,19 @@ function setPreviewWaveformVars(element: HTMLElement, clip: AudioClip): void {
     AUDIO_CLIP_PREVIEW_FADE_OUT_VAR,
     String(clip.fadeOutBeats ?? 0),
   );
+  const isLooping =
+    clip.loopLengthBeats != null && clip.loopLengthBeats < clip.durationBeats - 1e-6;
+  element.setAttribute(AUDIO_CLIP_PREVIEW_LOOPING_ATTR, isLooping ? "true" : "false");
   element.setAttribute(AUDIO_CLIP_PREVIEW_ACTIVE_ATTR, "true");
 }
 
 function clearPreviewWaveformVars(element: HTMLElement): void {
   element.style.removeProperty(AUDIO_CLIP_PREVIEW_SOURCE_OFFSET_VAR);
   element.style.removeProperty(AUDIO_CLIP_PREVIEW_DURATION_VAR);
+  element.style.removeProperty(AUDIO_CLIP_PREVIEW_LOOP_LENGTH_VAR);
   element.style.removeProperty(AUDIO_CLIP_PREVIEW_FADE_IN_VAR);
   element.style.removeProperty(AUDIO_CLIP_PREVIEW_FADE_OUT_VAR);
+  element.removeAttribute(AUDIO_CLIP_PREVIEW_LOOPING_ATTR);
   element.removeAttribute(AUDIO_CLIP_PREVIEW_ACTIVE_ATTR);
 }
 
@@ -136,12 +152,14 @@ export function readAudioClipPreviewOverrides(
   fallback: {
     sourceOffsetBeats: number;
     durationBeats: number;
+    loopLengthBeats?: number;
     fadeInBeats: number;
     fadeOutBeats: number;
   },
 ): {
   sourceOffsetBeats: number;
   durationBeats: number;
+  loopLengthBeats?: number;
   fadeInBeats: number;
   fadeOutBeats: number;
 } {
@@ -156,12 +174,22 @@ export function readAudioClipPreviewOverrides(
     return Number.isFinite(parsed) ? parsed : defaultValue;
   };
 
+  const readOptional = (varName: string): number | undefined => {
+    const raw = clipElement.style.getPropertyValue(varName).trim();
+    if (!raw) return undefined;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  };
+
+  const loopLengthBeats = readOptional(AUDIO_CLIP_PREVIEW_LOOP_LENGTH_VAR);
+
   return {
     sourceOffsetBeats: read(
       AUDIO_CLIP_PREVIEW_SOURCE_OFFSET_VAR,
       fallback.sourceOffsetBeats,
     ),
     durationBeats: read(AUDIO_CLIP_PREVIEW_DURATION_VAR, fallback.durationBeats),
+    ...(loopLengthBeats !== undefined ? { loopLengthBeats } : {}),
     fadeInBeats: read(AUDIO_CLIP_PREVIEW_FADE_IN_VAR, fallback.fadeInBeats),
     fadeOutBeats: read(AUDIO_CLIP_PREVIEW_FADE_OUT_VAR, fallback.fadeOutBeats),
   };

@@ -1,6 +1,7 @@
-import type { AudioClip, Beat } from "@/lib/project";
+import { sourceDurationForAudioClip, type AudioClip, type Beat } from "@/lib/project";
 import {
   MIN_CLIP_DURATION_BEATS,
+  resizeAudioClipLoop,
   setAudioClipFadeIn,
   setAudioClipFadeOut,
   trimAudioClipEnd,
@@ -10,6 +11,7 @@ import {
 export type AudioClipControlKind =
   | "trim-start"
   | "trim-end"
+  | "loop-end"
   | "fade-in"
   | "fade-out";
 
@@ -86,6 +88,20 @@ export function audioTrimEndSliderBounds(
   return { min, max, now };
 }
 
+export function audioLoopEndSliderBounds(
+  clip: AudioClip,
+  options: Pick<AudioClipTrimOptions, "maxBeat">,
+): { min: Beat; max: Beat; now: Beat } {
+  const sourceCycle = Math.max(
+    MIN_CLIP_DURATION_BEATS,
+    sourceDurationForAudioClip(clip),
+  );
+  const now = clip.startBeat + clip.durationBeats;
+  const min = clip.startBeat + sourceCycle;
+  const max = Math.max(min, options.maxBeat);
+  return { min, max, now };
+}
+
 export function audioFadeInSliderBounds(clip: AudioClip): {
   min: Beat;
   max: Beat;
@@ -136,6 +152,11 @@ export function applyAudioClipControlKeyboard(
           options,
         );
       }
+      case "loop-end": {
+        const { min, max } = audioLoopEndSliderBounds(clip, options);
+        const targetEnd = input.extremum === "min" ? min : max;
+        return resizeAudioClipLoop(clip, targetEnd - clip.startBeat, options);
+      }
       case "fade-in": {
         const { min, max } = audioFadeInSliderBounds(clip);
         return setAudioClipFadeIn(
@@ -163,6 +184,12 @@ export function applyAudioClipControlKeyboard(
       return trimAudioClipEnd(
         clip,
         clip.startBeat + clip.durationBeats + deltaBeats,
+        options,
+      );
+    case "loop-end":
+      return resizeAudioClipLoop(
+        clip,
+        clip.durationBeats + deltaBeats,
         options,
       );
     case "fade-in":

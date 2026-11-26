@@ -54,6 +54,7 @@ function audioClipsAreVisuallyEqual(prev: AudioClip, next: AudioClip): boolean {
     prev.locked === next.locked &&
     prev.assetPath === next.assetPath &&
     (prev.sourceOffsetBeats ?? 0) === (next.sourceOffsetBeats ?? 0) &&
+    (prev.loopLengthBeats ?? 0) === (next.loopLengthBeats ?? 0) &&
     prev.fadeInBeats === next.fadeInBeats &&
     prev.fadeOutBeats === next.fadeOutBeats &&
     alignmentFingerprint(prev.alignment) === alignmentFingerprint(next.alignment) &&

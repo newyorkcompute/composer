@@ -581,4 +581,42 @@ describe("buildBounceSchedule", () => {
     expect(schedule.channels[0]?.inserts).toEqual(inserts);
     expect(schedule.channels[0]?.inserts).not.toBe(inserts);
   });
+
+  it("expands looped audio clips into repeated bounce events", () => {
+    const base = projectWithAudio();
+    const audioTrack = base.tracks[0] as Extract<(typeof base.tracks)[number], { kind: "audio" }>;
+    const clip = audioTrack.clips[0]!;
+    const loopedProject: Project = {
+      ...base,
+      lengthBars: 4,
+      tracks: [
+        {
+          ...audioTrack,
+          clips: [
+            {
+              ...clip,
+              startBeat: 0,
+              durationBeats: 10,
+              loopLengthBeats: 4,
+            },
+          ],
+        },
+        base.tracks[1]!,
+      ],
+    };
+
+    const schedule = buildBounceSchedule(loopedProject);
+    const secondsPerBeat = 60 / loopedProject.tempo;
+    expect(schedule.audioEvents).toHaveLength(3);
+    expect(schedule.audioEvents.map((event) => event.startSeconds)).toEqual([
+      0,
+      4 * secondsPerBeat,
+      8 * secondsPerBeat,
+    ]);
+    expect(schedule.audioEvents.map((event) => event.outputDurationSeconds)).toEqual([
+      4 * secondsPerBeat,
+      4 * secondsPerBeat,
+      2 * secondsPerBeat,
+    ]);
+  });
 });

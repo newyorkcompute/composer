@@ -1,10 +1,11 @@
 "use client";
 
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
-import type { AudioClip } from "@/lib/project";
+import { audioClipLoopSeparatorBeats, type AudioClip } from "@/lib/project";
 import {
   audioFadeInSliderBounds,
   audioFadeOutSliderBounds,
+  audioLoopEndSliderBounds,
   audioTrimEndSliderBounds,
   audioTrimStartSliderBounds,
   type AudioClipTrimOptions,
@@ -15,6 +16,7 @@ import {
 } from "@/lib/editor/audio-clip-control-layout";
 import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
 import { AudioClipWaveform } from "./AudioClipWaveform";
+import { ClipBlockRightEdgeHandles } from "./ClipBlockRightEdgeHandles";
 
 export type ClipBlockAudioLayerProps = {
   clipId: string;
@@ -23,6 +25,9 @@ export type ClipBlockAudioLayerProps = {
   clipWidthPx: number;
   tempoBpm: number;
   cacheNamespace?: string;
+  isDragging: boolean;
+  isPreview: boolean;
+  isLocked: boolean;
   showControls: boolean;
   audioTrimOptions: AudioClipTrimOptions | null;
   onClipPointerDown: (event: ReactPointerEvent<HTMLElement>) => void;
@@ -36,6 +41,9 @@ export function ClipBlockAudioLayer({
   clipWidthPx,
   tempoBpm,
   cacheNamespace,
+  isDragging,
+  isPreview,
+  isLocked,
   showControls,
   audioTrimOptions,
   onClipPointerDown,
@@ -45,10 +53,13 @@ export function ClipBlockAudioLayer({
   const fadeOutBeats = audioClip.fadeOutBeats ?? 0;
   const fadeInLeftPx = audioFadeInHandleLeftPx(fadeInBeats, durationBeats, clipWidthPx);
   const fadeOutRightPx = audioFadeOutHandleRightPx(fadeOutBeats, durationBeats, clipWidthPx);
+  const loopSeparators = audioClipLoopSeparatorBeats(audioClip);
   const trimStartBounds =
     audioTrimOptions ? audioTrimStartSliderBounds(audioClip, audioTrimOptions) : null;
   const trimEndBounds =
     audioTrimOptions ? audioTrimEndSliderBounds(audioClip, audioTrimOptions) : null;
+  const loopEndBounds =
+    audioTrimOptions ? audioLoopEndSliderBounds(audioClip, audioTrimOptions) : null;
   const fadeInBounds = audioFadeInSliderBounds(audioClip);
   const fadeOutBounds = audioFadeOutSliderBounds(audioClip);
 
@@ -60,12 +71,38 @@ export function ClipBlockAudioLayer({
         cacheNamespace={cacheNamespace}
         sourceOffsetBeats={audioClip.sourceOffsetBeats ?? 0}
         durationBeats={durationBeats}
+        loopLengthBeats={audioClip.loopLengthBeats}
         tempoBpm={tempoBpm}
         fadeInBeats={audioClip.fadeInBeats}
         fadeOutBeats={audioClip.fadeOutBeats}
         alignment={audioClip.alignment}
         className="editor-clip-waveform"
       />
+      {loopSeparators.map((beat) => (
+        <span
+          key={beat}
+          className="editor-clip-loop-separator"
+          style={{ left: `${(beat / durationBeats) * 100}%` }}
+          aria-hidden="true"
+        />
+      ))}
+      {!isPreview && !isLocked && (
+        <ClipBlockRightEdgeHandles
+          trimAction="trim-end"
+          isDragging={isDragging}
+          onClipPointerDown={onClipPointerDown}
+          loopSlider={
+            showControls && loopEndBounds
+              ? { bounds: loopEndBounds, onKeyDown: onClipKeyDown }
+              : null
+          }
+          trimSlider={
+            showControls && trimEndBounds
+              ? { bounds: trimEndBounds, onKeyDown: onClipKeyDown }
+              : null
+          }
+        />
+      )}
       {showControls && (
         <>
           <span
@@ -81,20 +118,6 @@ export function ClipBlockAudioLayer({
             aria-valuemax={trimStartBounds?.max}
             aria-valuenow={trimStartBounds?.now}
             aria-valuetext={`${trimStartBounds?.now.toFixed(2)} beats`}
-          />
-          <span
-            role="slider"
-            tabIndex={0}
-            className="editor-clip-trim-handle trim-end"
-            data-clip-action="trim-end"
-            onPointerDown={onClipPointerDown}
-            onKeyDown={onClipKeyDown}
-            aria-label="Trim end"
-            aria-orientation="horizontal"
-            aria-valuemin={trimEndBounds?.min}
-            aria-valuemax={trimEndBounds?.max}
-            aria-valuenow={trimEndBounds?.now}
-            aria-valuetext={`${trimEndBounds?.now.toFixed(2)} beats`}
           />
           <span
             role="slider"

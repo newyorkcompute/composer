@@ -1442,4 +1442,58 @@ describe("project file document schema", () => {
 
     expect(parsed.success).toBe(false);
   });
+
+  it("validates audio clip loopLengthBeats against durationBeats", () => {
+    const audioTrack = {
+      id: "trk-audio-loop",
+      name: "Audio Loop",
+      kind: "audio" as const,
+      mute: false,
+      solo: false,
+      volume: 1,
+      pan: 0,
+      locked: false,
+      inserts: createDefaultTrackInserts(),
+      automation: createDefaultTrackAutomation(),
+      clips: [
+        {
+          id: "clip-audio-loop",
+          trackId: "trk-audio-loop",
+          name: "Loop",
+          startBeat: 0,
+          durationBeats: 16,
+          loopLengthBeats: 4,
+          assetPath: "assets/loop.wav",
+          locked: false,
+          ...DEFAULT_AUDIO_CLIP_FIELDS,
+        },
+      ],
+    };
+
+    const validDoc = createProjectFileDocument({
+      ...DEMO_PROJECT,
+      tracks: [...DEMO_PROJECT.tracks, audioTrack],
+    });
+    const parsedValid = safeParseProjectFile(validDoc);
+    expect(parsedValid.success).toBe(true);
+    if (parsedValid.success) {
+      const saved = parsedValid.data.project.tracks.find((t) => t.id === "trk-audio-loop");
+      expect(saved?.kind === "audio" ? saved.clips[0]?.loopLengthBeats : undefined).toBe(4);
+    }
+
+    const invalidDoc = {
+      formatVersion: PROJECT_FILE_FORMAT_VERSION,
+      project: {
+        ...DEMO_PROJECT,
+        tracks: [
+          ...DEMO_PROJECT.tracks,
+          {
+            ...audioTrack,
+            clips: [{ ...audioTrack.clips[0]!, durationBeats: 4, loopLengthBeats: 8 }],
+          },
+        ],
+      },
+    };
+    expect(safeParseProjectFile(invalidDoc).success).toBe(false);
+  });
 });

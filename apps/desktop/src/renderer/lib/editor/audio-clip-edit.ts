@@ -1,4 +1,4 @@
-import type { AudioClip, Beat } from "@/lib/project";
+import { sourceDurationForAudioClip, type AudioClip, type Beat } from "@/lib/project";
 import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
 import {
   alignmentMaxSourceBeatExtent,
@@ -30,6 +30,7 @@ function audioClipUnchanged(clip: AudioClip, next: AudioClip): boolean {
   return (
     next.startBeat === clip.startBeat &&
     next.durationBeats === clip.durationBeats &&
+    (next.loopLengthBeats ?? null) === (clip.loopLengthBeats ?? null) &&
     (next.sourceOffsetBeats ?? 0) === (clip.sourceOffsetBeats ?? 0) &&
     (next.fadeInBeats ?? 0) === (clip.fadeInBeats ?? 0) &&
     (next.fadeOutBeats ?? 0) === (clip.fadeOutBeats ?? 0) &&
@@ -138,9 +139,10 @@ export function trimAudioClipStart(
     newStart = Math.max(newStart, clip.startBeat);
   } else {
     newStart = Math.max(newStart, clip.startBeat - sourceOffset);
-    const sourceEnd = sourceOffset + clip.durationBeats;
+    const activeCycleDuration = clip.loopLengthBeats ?? clip.durationBeats;
+    const sourceEnd = sourceOffset + activeCycleDuration;
     if (sourceEnd > maxSourceBeats + EPSILON) {
-      const maxStart = rightEdge - (sourceEnd - maxSourceBeats);
+      const maxStart = clip.startBeat + activeCycleDuration - (sourceEnd - maxSourceBeats);
       newStart = Math.max(newStart, maxStart);
     }
   }
@@ -153,12 +155,21 @@ export function trimAudioClipStart(
 
   const newSourceOffset = sourceOffset + deltaStart;
   const newDuration = rightEdge - newStart;
+  let nextLoopLength = clip.loopLengthBeats;
+  if (nextLoopLength != null) {
+    const adjusted = nextLoopLength - deltaStart;
+    nextLoopLength =
+      adjusted >= MIN_CLIP_DURATION_BEATS && adjusted < newDuration - EPSILON
+        ? adjusted
+        : undefined;
+  }
 
   let next = withSourceOffset(
     {
       ...clip,
       startBeat: newStart,
       durationBeats: newDuration,
+      loopLengthBeats: nextLoopLength,
     },
     newSourceOffset,
   );
@@ -192,8 +203,8 @@ export function trimAudioClipEnd(
       Math.max(0, maxSourceBeats - sourceOffset),
     );
   } else {
-    // Without decoded source length, only allow inward trim (shortening).
-    newDuration = Math.min(newDuration, clip.durationBeats);
+    // Without decoded source length, only allow inward trim relative to the known cycle.
+    newDuration = Math.min(newDuration, clip.loopLengthBeats ?? clip.durationBeats);
   }
   newDuration = clampRange(
     newDuration,
@@ -201,7 +212,10 @@ export function trimAudioClipEnd(
     options.maxBeat - clip.startBeat,
   );
 
-  if (Math.abs(newDuration - clip.durationBeats) < EPSILON) {
+  if (
+    Math.abs(newDuration - clip.durationBeats) < EPSILON &&
+    clip.loopLengthBeats == null
+  ) {
     const clamped = clampClipFades(clip);
     return audioClipUnchanged(clip, clamped) ? clip : clamped;
   }
@@ -209,6 +223,30 @@ export function trimAudioClipEnd(
   const next = clampClipFades({
     ...clip,
     durationBeats: newDuration,
+    loopLengthBeats: undefined,
+  });
+  return audioClipUnchanged(clip, next) ? clip : next;
+}
+
+export function resizeAudioClipLoop(
+  clip: AudioClip,
+  rawDurationBeats: Beat,
+  options: {
+    maxBeat: Beat;
+    snap?: Beat | null;
+  },
+): AudioClip {
+  const sourceCycle = Math.max(MIN_CLIP_DURATION_BEATS, sourceDurationForAudioClip(clip));
+  const maxDuration = Math.max(sourceCycle, options.maxBeat - clip.startBeat);
+  const snappedDuration = snapIfProvided(rawDurationBeats, options.snap);
+  const durationBeats = clampRange(snappedDuration, sourceCycle, maxDuration);
+  const nextLoopLength =
+    durationBeats > sourceCycle + EPSILON ? sourceCycle : undefined;
+
+  const next = clampClipFades({
+    ...clip,
+    durationBeats,
+    loopLengthBeats: nextLoopLength,
   });
   return audioClipUnchanged(clip, next) ? clip : next;
 }

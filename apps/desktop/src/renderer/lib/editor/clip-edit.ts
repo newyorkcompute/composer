@@ -76,6 +76,7 @@ export interface ClipClipboardAudioEntry {
   beatOffset: Beat;
   name: string;
   durationBeats: Beat;
+  loopLengthBeats?: Beat;
   assetPath: string;
   sourceOffsetBeats: Beat;
   gain: number;
@@ -191,6 +192,12 @@ export function movePreviewFingerprint(
       clip: Pick<MidiClip | AudioClip, "startBeat" | "durationBeats"> &
         Partial<
           Pick<
+            MidiClip,
+            "loopOffsetBeats" | "loopLengthBeats"
+          >
+        > &
+        Partial<
+          Pick<
             AudioClip,
             | "sourceOffsetBeats"
             | "gain"
@@ -209,7 +216,7 @@ export function movePreviewFingerprint(
     .sort(([leftId], [rightId]) => leftId.localeCompare(rightId))
     .map(([clipId, entry]) => {
       const clip = entry.clip;
-      return `${clipId}:${clip.startBeat}:${clip.durationBeats}:${clip.sourceOffsetBeats}:${clip.gain}:${clip.fadeInBeats}:${clip.fadeOutBeats}:${clip.fadeInOffsetBeats}:${clip.fadeOutOffsetBeats}:${clip.fadeOutAnchorBeats}:${previewAlignmentFingerprint(clip.alignment)}`;
+      return `${clipId}:${clip.startBeat}:${clip.durationBeats}:${clip.loopOffsetBeats}:${clip.loopLengthBeats}:${clip.sourceOffsetBeats}:${clip.gain}:${clip.fadeInBeats}:${clip.fadeOutBeats}:${clip.fadeInOffsetBeats}:${clip.fadeOutOffsetBeats}:${clip.fadeOutAnchorBeats}:${previewAlignmentFingerprint(clip.alignment)}`;
     })
     .join("|");
 }
@@ -428,6 +435,7 @@ export function normalizeClipsForClipboard(
       beatOffset,
       name: clip.name,
       durationBeats: clip.durationBeats,
+      loopLengthBeats: clip.loopLengthBeats,
       assetPath: clip.assetPath,
       sourceOffsetBeats: clip.sourceOffsetBeats,
       gain: clip.gain,
@@ -516,6 +524,7 @@ export function buildPasteClipPatches(input: {
       name: entry.name,
       startBeat,
       durationBeats: entry.durationBeats,
+      loopLengthBeats: entry.loopLengthBeats,
       assetPath: entry.assetPath,
       sourceOffsetBeats: entry.sourceOffsetBeats,
       gain: entry.gain,
@@ -781,10 +790,22 @@ export function splitAudioClipAtBeat(
   const envelope = splitClipEnvelopeAtBeat(clip, splitOffset);
   if (!envelope) return null;
 
+  const loopLength =
+    clip.loopLengthBeats != null && clip.loopLengthBeats < clip.durationBeats - EPSILON
+      ? clip.loopLengthBeats
+      : undefined;
+  const leftLoopLength =
+    loopLength != null && leftDuration > loopLength + EPSILON ? loopLength : undefined;
+  const rightSourceOffset =
+    loopLength != null
+      ? clip.sourceOffsetBeats + (splitOffset % loopLength)
+      : clip.sourceOffsetBeats + splitOffset;
+
   return {
     left: clampAudioClipFades({
       ...clip,
       durationBeats: leftDuration,
+      loopLengthBeats: leftLoopLength,
       fadeInBeats: envelope.left.fadeInBeats ?? 0,
       fadeOutBeats: envelope.left.fadeOutBeats ?? 0,
       fadeInOffsetBeats: envelope.left.fadeInOffsetBeats ?? 0,
@@ -796,7 +817,8 @@ export function splitAudioClipAtBeat(
       id: createId(),
       startBeat: splitBeat,
       durationBeats: rightDuration,
-      sourceOffsetBeats: clip.sourceOffsetBeats + splitOffset,
+      loopLengthBeats: undefined,
+      sourceOffsetBeats: rightSourceOffset,
       fadeInBeats: envelope.right.fadeInBeats ?? 0,
       fadeOutBeats: envelope.right.fadeOutBeats ?? 0,
       fadeInOffsetBeats: envelope.right.fadeInOffsetBeats ?? 0,
@@ -856,7 +878,7 @@ export function resizeMidiClipLoop(
 }
 
 /**
- * Logic-style top-right resize: change content length (cut/expand), exiting loop mode.
+ * Logic-style bottom-right trim/extend: change content length (crop/extend), exiting loop mode.
  * Shortening crops notes at the new end; expanding leaves empty space after the notes.
  */
 export function resizeMidiClipContent(

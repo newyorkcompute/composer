@@ -5,6 +5,7 @@ import {
   applyAudioClipControlKeyboard,
   audioFadeInSliderBounds,
   audioFadeOutSliderBounds,
+  audioLoopEndSliderBounds,
   audioTrimEndSliderBounds,
   audioTrimStartSliderBounds,
   parseAudioClipControlKeyboard,
@@ -66,6 +67,11 @@ describe("audio-clip-control-keyboard", () => {
         max: 40,
         now: 16,
       });
+      expect(audioLoopEndSliderBounds(baseClip, trimOptions)).toEqual({
+        min: 16,
+        max: 48,
+        now: 16,
+      });
       expect(audioFadeInSliderBounds(baseClip)).toEqual({
         min: 0,
         max: 7,
@@ -116,6 +122,24 @@ describe("audio-clip-control-keyboard", () => {
         trimOptions,
       );
       expect(trimmedEnd?.durationBeats).toBe(7);
+
+      const loopedEnd = applyAudioClipControlKeyboard(
+        "loop-end",
+        baseClip,
+        { kind: "delta-beats", deltaBeats: 8 },
+        trimOptions,
+      );
+      expect(loopedEnd?.durationBeats).toBe(16);
+      expect(loopedEnd?.loopLengthBeats).toBe(8);
+
+      const resetLoop = applyAudioClipControlKeyboard(
+        "loop-end",
+        loopedEnd!,
+        { kind: "extremum", extremum: "min" },
+        trimOptions,
+      );
+      expect(resetLoop?.durationBeats).toBe(8);
+      expect(resetLoop?.loopLengthBeats).toBeUndefined();
     });
   });
 });

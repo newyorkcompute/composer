@@ -19,6 +19,7 @@ export function buildLiveAudioClipSchedule(
     "timelineOffsetBeats" | "playDurationBeats" | "transportDelayBeats"
   >,
   secondsPerBeat: number,
+  envelopeOffsetBeats = event.timelineOffsetBeats,
 ): LiveAudioClipSchedule {
   const timing = computeAudioClipPlaybackTiming({
     sourceOffsetBeats: clip.sourceOffsetBeats,
@@ -29,7 +30,7 @@ export function buildLiveAudioClipSchedule(
   });
   const envelope = buildClipEnvelopeAutomation(
     clip,
-    event.timelineOffsetBeats,
+    envelopeOffsetBeats,
     event.playDurationBeats,
     secondsPerBeat,
   );
