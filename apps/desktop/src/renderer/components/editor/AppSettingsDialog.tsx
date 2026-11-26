@@ -61,16 +61,12 @@ export function AppSettingsDialog({
         </header>
 
         <div className="space-y-4 p-5">
-          {open && (
-            <>
-              <OpenAiSettingsSection
-                onConfiguredChange={handleOpenAiConfiguredChange}
-              />
-              <ElevenLabsSettingsSection
-                onConfiguredChange={handleElevenLabsConfiguredChange}
-              />
-            </>
-          )}
+          <OpenAiSettingsSection
+            onConfiguredChange={handleOpenAiConfiguredChange}
+          />
+          <ElevenLabsSettingsSection
+            onConfiguredChange={handleElevenLabsConfiguredChange}
+          />
           <SoundProfilesSection enabled={elevenLabsConfigured} />
         </div>
       </DialogContent>

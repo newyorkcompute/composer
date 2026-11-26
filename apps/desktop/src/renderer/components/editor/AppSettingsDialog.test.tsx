@@ -167,6 +167,40 @@ describe("AppSettingsDialog OpenAI stability", () => {
     expect(onOpenChange).toHaveBeenCalledTimes(2);
   });
 
+  it("does not load settings while closed and keeps sections mounted during exit transition", async () => {
+    let finishExit: (() => void) | undefined;
+    const finished = new Promise<void>((resolve) => {
+      finishExit = resolve;
+    });
+
+    const { rerender } = render(
+      <AppSettingsDialog open={false} onOpenChange={vi.fn()} />,
+    );
+
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(window.composer.settings.getOpenAi).not.toHaveBeenCalled();
+
+    rerender(<AppSettingsDialog open onOpenChange={vi.fn()} />);
+    await screen.findByText("Saved key");
+    expect(window.composer.settings.getOpenAi).toHaveBeenCalledTimes(1);
+
+    const dialog = screen.getByRole("dialog", { name: "Settings" });
+    const getAnimationsSpy = vi
+      .spyOn(dialog, "getAnimations")
+      .mockReturnValue([{ finished } as unknown as Animation]);
+
+    rerender(<AppSettingsDialog open={false} onOpenChange={vi.fn()} />);
+
+    expect(screen.getByText("Saved key")).toBeInTheDocument();
+
+    getAnimationsSpy.mockReturnValue([]);
+    finishExit?.();
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    });
+    getAnimationsSpy.mockRestore();
+  });
+
   it("exposes the Settings dialog to the UI SDK agent", async () => {
     const onOpenChange = vi.fn();
     function Harness() {
