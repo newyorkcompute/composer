@@ -4,6 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import {
   Popover,
   PopoverContent,
+  PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
 import {
@@ -69,14 +70,10 @@ export function TrackAutomationPopover({
   const endBeat = projectEndBeat(project.lengthBars, project.timeSignature.beatsPerBar);
   const readOnly = track.locked;
 
-  const handleOpenAutoFocus = (event: Event) => {
-    event.preventDefault();
-    if (readOnly) {
-      lockedNoteRef.current?.focus();
-      return;
-    }
-    firstTargetRef.current?.focus();
-  };
+  const getInitialFocus = useCallback(
+    () => (readOnly ? lockedNoteRef.current : firstTargetRef.current),
+    [readOnly],
+  );
 
   const showTarget = useCallback(
     (target: TrackAutomationTargetV11) => {
@@ -129,28 +126,23 @@ export function TrackAutomationPopover({
     <Popover open={open} onOpenChange={setOpen}>
       <Tooltip>
         <TooltipTrigger asChild>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className={cn(
-                "editor-track-automation-btn",
-                (isLaneVisible || activeCount > 0) && "is-active",
-              )}
-              aria-label={label}
-              aria-expanded={open}
-              aria-haspopup="dialog"
-              aria-pressed={isLaneVisible}
-              onClick={stopRowOverlay}
-              onPointerDown={stopRowOverlay}
-              onDoubleClick={stopRowOverlay}
-            >
-              A
-              {activeCount > 0 ? (
-                <span className="editor-track-automation-count" aria-hidden>
-                  {activeCount}
-                </span>
-              ) : null}
-            </button>
+          <PopoverTrigger
+            className={cn(
+              "editor-track-automation-btn",
+              (isLaneVisible || activeCount > 0) && "is-active",
+            )}
+            aria-label={label}
+            aria-pressed={isLaneVisible}
+            onClick={stopRowOverlay}
+            onPointerDown={stopRowOverlay}
+            onDoubleClick={stopRowOverlay}
+          >
+            A
+            {activeCount > 0 ? (
+              <span className="editor-track-automation-count" aria-hidden>
+                {activeCount}
+              </span>
+            ) : null}
           </PopoverTrigger>
         </TooltipTrigger>
         <TooltipContent>{label}</TooltipContent>
@@ -160,13 +152,15 @@ export function TrackAutomationPopover({
         side="bottom"
         sideOffset={6}
         className="editor-track-automation-popover"
-        onOpenAutoFocus={handleOpenAutoFocus}
+        initialFocus={getInitialFocus}
         onClick={stopRowOverlay}
         onPointerDown={stopRowOverlay}
         onDoubleClick={stopRowOverlay}
       >
         <header className="editor-track-automation-header">
-          <h2 className="editor-track-automation-title">{track.name}</h2>
+          <PopoverTitle className="editor-track-automation-title">
+            {track.name}
+          </PopoverTitle>
           {readOnly ? (
             <p
               ref={lockedNoteRef}

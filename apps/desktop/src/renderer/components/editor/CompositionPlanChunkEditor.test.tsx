@@ -194,4 +194,63 @@ describe("CompositionPlanChunkEditor duration input", () => {
     expect(input).toHaveValue("ambient");
     expect(onUpdate).not.toHaveBeenCalled();
   });
+
+  it("updates context adherence via SelectField including resetting to Default", async () => {
+    const user = userEvent.setup();
+    const onUpdate = vi.fn();
+    const session = createEditorSession({
+      sourceKey: "chat:1",
+      sourceKind: "chat-draft",
+      plan: createGenerationCompositionPlan([
+        {
+          text: "[Intro]",
+          durationMs: 5000,
+          positiveStyles: ["ambient"],
+          negativeStyles: [],
+        },
+      ]),
+    });
+
+    const { rerender } = render(
+      <CompositionPlanChunkEditor
+        chunk={session.chunks[0]}
+        index={0}
+        totalChunks={1}
+        onUpdate={onUpdate}
+        onMoveUp={vi.fn()}
+        onMoveDown={vi.fn()}
+        onDuplicate={vi.fn()}
+        onDelete={vi.fn()}
+        onFocused={vi.fn()}
+      />,
+    );
+
+    const adherence = screen.getByRole("combobox", {
+      name: "Context adherence for section 1",
+    });
+    expect(adherence).toHaveTextContent("Default");
+
+    await user.click(adherence);
+    await user.click(screen.getByRole("option", { name: "High" }));
+    expect(onUpdate).toHaveBeenLastCalledWith({ contextAdherence: "high" });
+
+    rerender(
+      <CompositionPlanChunkEditor
+        chunk={{ ...session.chunks[0], contextAdherence: "high" }}
+        index={0}
+        totalChunks={1}
+        onUpdate={onUpdate}
+        onMoveUp={vi.fn()}
+        onMoveDown={vi.fn()}
+        onDuplicate={vi.fn()}
+        onDelete={vi.fn()}
+        onFocused={vi.fn()}
+      />,
+    );
+    expect(adherence).toHaveTextContent("High");
+
+    await user.click(adherence);
+    await user.click(screen.getByRole("option", { name: "Default" }));
+    expect(onUpdate).toHaveBeenLastCalledWith({ contextAdherence: undefined });
+  });
 });

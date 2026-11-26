@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  isValidElement,
   useEffect,
   useId,
   useRef,
@@ -8,11 +9,12 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
-import { Button } from "@/components/ui/button";
+import { buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
   PopoverContent,
+  PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { SelectField } from "@/components/ui/select-field";
@@ -108,23 +110,26 @@ export function ProjectSettingsPopover({
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      {trigger !== null && (
-        <PopoverTrigger asChild>
-          {trigger ?? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-auto max-w-full truncate px-1.5 py-0.5 font-mono text-xs text-muted-foreground"
-              aria-label="Project settings"
-            >
-              <span className="truncate">
-                {project.key} {scaleLabel(project.scale)}
-              </span>
-            </Button>
-          )}
-        </PopoverTrigger>
-      )}
+      {trigger !== null &&
+        (isValidElement(trigger) ? (
+          <PopoverTrigger render={trigger} />
+        ) : trigger !== undefined ? (
+          <PopoverTrigger>{trigger}</PopoverTrigger>
+        ) : (
+          <PopoverTrigger
+            className={buttonVariants({
+              variant: "ghost",
+              size: "sm",
+              className:
+                "h-auto max-w-full truncate px-1.5 py-0.5 font-mono text-xs text-muted-foreground",
+            })}
+            aria-label="Project settings"
+          >
+            <span className="truncate">
+              {project.key} {scaleLabel(project.scale)}
+            </span>
+          </PopoverTrigger>
+        ))}
       <PopoverContent
         align="center"
         side="bottom"
@@ -132,7 +137,9 @@ export function ProjectSettingsPopover({
         className="editor-project-settings-popover"
       >
         <div className="space-y-3">
-          <h2 className="text-sm font-medium">Project settings</h2>
+          <PopoverTitle className="text-sm font-medium">
+            Project settings
+          </PopoverTitle>
           <div className="grid gap-3">
             <div className="grid gap-1">
               <label htmlFor={tempoId} className="text-xs text-muted-foreground">

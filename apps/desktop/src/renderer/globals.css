@@ -337,44 +337,42 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   display: inline-flex;
   min-width: 0;
   align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem;
+  padding-block: 0.25rem;
+  padding-inline: 0.5rem 0.45rem;
   border: 1px solid var(--input);
   border-radius: var(--radius-floating);
   background: color-mix(in oklab, var(--surface-control) 84%, transparent);
   color: var(--foreground);
+  font: inherit;
+  outline: none;
+  cursor: default;
   transition:
     border-color var(--motion-ui) var(--ease-out),
     background-color var(--motion-ui) var(--ease-out),
     box-shadow var(--motion-ui) var(--ease-out);
 }
 
-.ui-select-field select {
-  width: 100%;
-  min-width: 0;
-  height: 100%;
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  outline: none;
-  padding-block: 0.25rem;
-  padding-inline: 0.5rem 1.5rem;
-}
-
 .ui-select-field svg {
-  position: absolute;
-  inset-inline-end: 0.45rem;
+  flex-shrink: 0;
   color: var(--text-muted);
   pointer-events: none;
 }
 
-.ui-select-field:focus-within {
+.ui-select-field:focus-visible,
+.ui-select-field[data-open] {
   border-color: var(--ring);
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 36%, transparent);
 }
 
-.ui-select-field:hover {
+.ui-select-field:hover:not([data-disabled]) {
   background: var(--surface-control-hover);
+}
+
+.ui-select-field[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .editor-ui-caption {
@@ -1470,11 +1468,13 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-track-instrument-select {
-  display: block;
+  display: inline-flex;
   width: 100%;
   max-width: 100%;
   min-width: 0;
   height: 1.15rem;
+  padding-block: 0;
+  padding-inline: 0.25rem;
   border: 0;
   border-radius: var(--radius-control);
   background: transparent;
@@ -1485,13 +1485,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   letter-spacing: 0.012em;
 }
 
-.editor-track-instrument-select select {
-  padding-block: 0;
-  padding-left: 0.25rem;
-}
-
 .editor-track-instrument-select svg {
-  right: 0.25rem;
   width: 10px;
   height: 10px;
   opacity: 0;
@@ -1499,16 +1493,18 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-track-instrument-select:hover,
-.editor-track-instrument-select:focus-within {
+.editor-track-instrument-select:focus-visible,
+.editor-track-instrument-select[data-open] {
   color: var(--foreground);
 }
 
 .editor-track-instrument-select:hover svg,
-.editor-track-instrument-select:focus-within svg {
+.editor-track-instrument-select:focus-visible svg,
+.editor-track-instrument-select[data-open] svg {
   opacity: 1;
 }
 
-.editor-track-instrument-select:has(select:disabled) {
+.editor-track-instrument-select[data-disabled] {
   cursor: not-allowed;
   opacity: 0.5;
 }
@@ -4061,7 +4057,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 @media (forced-colors: active) {
-  .ui-select-field:focus-within,
+  .ui-select-field:focus-visible,
   .editor-section-add:focus-visible,
   .editor-section-menu button:focus-visible,
   .editor-ruler-interactive:focus-visible,

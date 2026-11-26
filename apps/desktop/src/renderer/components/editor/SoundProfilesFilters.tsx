@@ -1,5 +1,6 @@
 "use client";
 
+import { useId } from "react";
 import { SelectField } from "@/components/ui/select-field";
 import type { MusicFinetuneListFilter } from "../../../shared/music-finetune-schema";
 
@@ -12,11 +13,19 @@ export function SoundProfilesFilters({
   filter: MusicFinetuneListFilter;
   onFilterChange: (next: MusicFinetuneListFilter) => void;
 }) {
+  const fieldId = useId();
+  const creatorId = `${fieldId}-creator`;
+  const visibilityId = `${fieldId}-visibility`;
+  const sortId = `${fieldId}-sort`;
+
   return (
     <div className="mt-4 grid gap-3 sm:grid-cols-3">
-      <label className="text-xs">
-        <span className="font-medium">Creator</span>
+      <div className="text-xs">
+        <label htmlFor={creatorId} className="block font-medium">
+          Creator
+        </label>
         <SelectField
+          id={creatorId}
           className="mt-1 w-full"
           value={filter.createdBy ?? ""}
           onChange={(event) =>
@@ -36,10 +45,13 @@ export function SoundProfilesFilters({
           <option value="workspace">Workspace</option>
           <option value="elevenlabs">ElevenLabs</option>
         </SelectField>
-      </label>
-      <label className="text-xs">
-        <span className="font-medium">Visibility</span>
+      </div>
+      <div className="text-xs">
+        <label htmlFor={visibilityId} className="block font-medium">
+          Visibility
+        </label>
         <SelectField
+          id={visibilityId}
           className="mt-1 w-full"
           value={filter.visibility ?? ""}
           onChange={(event) =>
@@ -59,10 +71,13 @@ export function SoundProfilesFilters({
           <option value="workspace">Workspace</option>
           <option value="public">Public</option>
         </SelectField>
-      </label>
-      <label className="text-xs">
-        <span className="font-medium">Sort</span>
+      </div>
+      <div className="text-xs">
+        <label htmlFor={sortId} className="block font-medium">
+          Sort
+        </label>
         <SelectField
+          id={sortId}
           className="mt-1 w-full"
           value={`${filter.sort}:${filter.sortDirection}`}
           onChange={(event) => {
@@ -81,7 +96,7 @@ export function SoundProfilesFilters({
           <option value="name:asc">Name A–Z</option>
           <option value="name:desc">Name Z–A</option>
         </SelectField>
-      </label>
+      </div>
     </div>
   );
 }

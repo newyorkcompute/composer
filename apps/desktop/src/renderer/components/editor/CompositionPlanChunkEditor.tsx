@@ -271,9 +271,12 @@ export function CompositionPlanChunkEditor({
           }
         />
 
-        <label className="editor-plan-field">
-          <span>Context adherence</span>
+        <div className="editor-plan-field">
+          <label htmlFor={`${headingId}-context-adherence`}>
+            Context adherence
+          </label>
           <SelectField
+            id={`${headingId}-context-adherence`}
             value={chunk.contextAdherence ?? ""}
             aria-label={`Context adherence for section ${index + 1}`}
             onChange={(event) => {
@@ -291,7 +294,7 @@ export function CompositionPlanChunkEditor({
             <option value="medium">Medium</option>
             <option value="high">High</option>
           </SelectField>
-        </label>
+        </div>
       </div>
     </section>
   );

@@ -172,4 +172,46 @@ describe("TrackAutomationPopover", () => {
     expect(screen.getAllByRole("button", { name: /Add point at playhead/i })[0]).toBeDisabled();
     expect(dispatch).not.toHaveBeenCalled();
   });
+
+  it("focuses first target when unlocked, focuses read-only note when locked, and returns focus on Escape", async () => {
+    const user = userEvent.setup();
+    const track = createMidiTrackFixture();
+
+    const { rerender } = render(
+      <TooltipProvider>
+        <TrackAutomationPopover
+          track={track}
+          project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
+          dispatch={vi.fn()}
+          activeTarget={null}
+          isLaneVisible={false}
+        />
+      </TooltipProvider>,
+    );
+
+    const trigger = screen.getByRole("button", { name: /automation/i });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("button", { name: /Show Volume/i })).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+
+    rerender(
+      <TooltipProvider>
+        <TrackAutomationPopover
+          track={createMidiTrackFixture({ locked: true })}
+          project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
+          dispatch={vi.fn()}
+          activeTarget={null}
+          isLaneVisible={false}
+        />
+      </TooltipProvider>,
+    );
+
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("note")).toHaveFocus();
+  });
 });
