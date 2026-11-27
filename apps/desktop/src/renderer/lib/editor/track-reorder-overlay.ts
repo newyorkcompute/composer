@@ -27,6 +27,7 @@ export function showTrackReorderOverlay(options: {
   overlayEl.style.width = `${options.width}px`;
   overlayEl.style.height = `${options.height}px`;
   overlayEl.style.left = `${options.left}px`;
+  overlayEl.style.top = "0px";
   if (labelEl) labelEl.textContent = options.label;
   if (accentEl) accentEl.style.setProperty("--track-accent", options.accentColor);
   paintTrackReorderOverlay(options.clientY, options.grabOffsetY);
@@ -38,12 +39,16 @@ export function paintTrackReorderOverlay(
 ): void {
   if (!overlayEl || overlayEl.hidden) return;
   const top = clientY - grabOffsetY;
-  overlayEl.style.transform = `translate3d(0, ${top}px, 0)`;
+  overlayEl.style.transform = `translate3d(0, ${top}px, 0) scale(1.02)`;
 }
 
 export function hideTrackReorderOverlay(): void {
   if (!overlayEl) return;
   overlayEl.hidden = true;
   overlayEl.style.removeProperty("transform");
+  overlayEl.style.removeProperty("top");
+  overlayEl.style.removeProperty("left");
+  overlayEl.style.removeProperty("width");
+  overlayEl.style.removeProperty("height");
   if (labelEl) labelEl.textContent = "";
 }

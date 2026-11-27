@@ -35,12 +35,12 @@ describe("section-reorder-overlay", () => {
     expect(overlay.style.width).toBe("120px");
     expect(overlay.style.height).toBe("24px");
     expect(overlay.style.top).toBe("40px");
-    expect(overlay.style.transform).toBe("translate3d(170px, 0, 0)");
+    expect(overlay.style.transform).toBe("translate3d(170px, 0, 0) scale(1.03)");
     expect(overlay.style.getPropertyValue("--section-color")).toBe("#336699");
     expect(label.textContent).toBe("Intro");
 
     paintSectionReorderOverlay(260, 30);
-    expect(overlay.style.transform).toBe("translate3d(230px, 0, 0)");
+    expect(overlay.style.transform).toBe("translate3d(230px, 0, 0) scale(1.03)");
 
     hideSectionReorderOverlay();
     expect(overlay.hidden).toBe(true);

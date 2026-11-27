@@ -14,10 +14,7 @@ import {
   createSelectTrackSelection,
 } from "@/lib/editor/track-list";
 import { resolveTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
-import {
-  trackReorderDropIndicatorTopPx,
-  trackReorderShiftPx,
-} from "@/lib/editor/track-reorder";
+import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
 import { bindTrackReorderOverlay } from "@/lib/editor/track-reorder-overlay";
 import type { TrackId } from "@/lib/project";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
@@ -50,7 +47,16 @@ export function TrackList({
   }, [project.id, project.tracks]);
   const selectedTrackIdSet = new Set(project.selection.trackIds);
   const reorderPreview = useTrackReorderPreview();
-  const tracks = project.tracks;
+  const displayProject = useMemo(
+    () =>
+      projectWithTrackReorderPreview(
+        project,
+        reorderPreview?.trackId ?? null,
+        reorderPreview?.toIndex ?? null,
+      ),
+    [project, reorderPreview],
+  );
+  const tracks = displayProject.tracks;
   const projectTrackIds = useMemo(
     () => project.tracks.map((track) => track.id),
     [project.tracks],
@@ -105,10 +111,6 @@ export function TrackList({
     trackCount: tracks.length,
     includeHorizontal: false,
   });
-  const dropIndicatorTop =
-    reorderPreview == null
-      ? null
-      : trackReorderDropIndicatorTopPx(reorderPreview.toIndex, trackRowHeight);
 
   return (
     // react-doctor-disable-next-line react-doctor/prefer-tag-over-role -- CSS grid track list cannot use table layout
@@ -127,15 +129,6 @@ export function TrackList({
         .map((track, sliceIndex) => {
           const index = viewport.trackIndexRange.startIndex + sliceIndex;
           const isDragging = reorderPreview?.trackId === track.id;
-          const shiftPx =
-            reorderPreview == null
-              ? 0
-              : trackReorderShiftPx(
-                  index,
-                  reorderPreview.fromIndex,
-                  reorderPreview.toIndex,
-                  trackRowHeight,
-                );
           return (
             <TrackRow
               key={track.id}
@@ -143,7 +136,7 @@ export function TrackList({
               index={index}
               isSelected={selectedTrackIdSet.has(track.id)}
               isDragging={isDragging}
-              reorderShiftPx={shiftPx}
+              reorderShiftPx={0}
               isAudible={isTrackAudible(track, tracks)}
               accentColor={resolveTrackHeaderAccentColor(track, projectTrackIds)}
               trackRowHeight={trackRowHeight}
@@ -162,13 +155,6 @@ export function TrackList({
           style={{ "--spacer-height": `${viewport.bottomSpacerHeight}px` }}
           data-track-spacer="bottom"
           data-track-index={viewport.trackIndexRange.endIndex}
-          aria-hidden
-        />
-      )}
-      {dropIndicatorTop != null && (
-        <div
-          className="editor-track-reorder-indicator"
-          style={{ "--reorder-indicator-top": `${dropIndicatorTop}px` }}
           aria-hidden
         />
       )}

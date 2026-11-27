@@ -969,32 +969,36 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-section-chip.is-drag-source {
   cursor: grabbing;
-  opacity: 0.28;
+  opacity: 0.2;
+  color: transparent;
   box-shadow: none;
-  outline: 1px dashed color-mix(in oklab, var(--base-white) 42%, transparent);
+  outline: 1px dashed color-mix(in oklab, var(--base-white) 48%, transparent);
   outline-offset: -1px;
+  background-color: color-mix(in oklab, var(--section-color) 22%, transparent);
 }
 
 .editor-section-reorder-indicator {
   position: absolute;
-  top: 2px;
-  bottom: 2px;
+  top: 1px;
+  bottom: 1px;
   left: var(--section-reorder-indicator-left);
-  width: 2px;
-  border-radius: 1px;
-  background: color-mix(in oklab, var(--accent-selection) 88%, var(--base-white));
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--accent-selection) 92%, var(--base-white));
   box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--accent-selection) 45%, transparent),
-    0 0 10px color-mix(in oklab, var(--accent-selection) 35%, transparent);
+    0 0 0 1px color-mix(in oklab, var(--accent-selection) 55%, transparent),
+    0 0 14px color-mix(in oklab, var(--accent-selection) 45%, transparent);
   pointer-events: none;
-  z-index: 6;
+  z-index: 12;
 }
 
 .editor-section-reorder-overlay {
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 80;
+  z-index: 1000;
+  transform-origin: left center;
   display: flex;
   align-items: center;
   padding: 0 0.75rem;
@@ -1317,60 +1321,43 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-track-header.is-dragging {
   cursor: grabbing;
-  opacity: 0.32;
   z-index: 1;
-  background: color-mix(in oklab, var(--surface-2) 70%, transparent);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in oklab, var(--accent-selection) 10%, transparent) 0 6px,
+      transparent 6px 12px
+    ),
+    color-mix(in oklab, var(--surface-2) 55%, transparent);
   box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 40%, transparent);
+    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 55%, transparent);
 }
 
-.editor-track-header[data-reorder-shift="true"] {
-  z-index: 1;
-  transform: translate3d(0, var(--reorder-shift-y, 0px), 0);
-  will-change: transform;
-}
-
-.editor-track-reorder-indicator {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: var(--reorder-indicator-top);
-  height: 2px;
-  border-radius: 1px;
-  background: color-mix(in oklab, var(--accent-selection) 90%, var(--base-white));
-  box-shadow:
-    0 0 0 1px color-mix(in oklab, var(--accent-selection) 40%, transparent),
-    0 0 12px color-mix(in oklab, var(--accent-selection) 30%, transparent);
-  pointer-events: none;
-  z-index: 5;
-}
-
-.editor-track-reorder-indicator.is-clip-lane {
-  left: 0;
-  right: 0;
-  z-index: 8;
+.editor-track-header.is-dragging * {
+  visibility: hidden !important;
 }
 
 .editor-track-reorder-overlay {
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 80;
+  z-index: 1000;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0.3125rem;
   padding: 0.1875rem 0.3125rem;
   border-radius: var(--radius-control);
-  background: color-mix(in oklab, var(--accent-selection) 38%, var(--surface-2));
+  background: color-mix(in oklab, var(--accent-selection) 42%, var(--surface-2));
   box-shadow:
     inset 5px 0 0 var(--accent-selection),
-    0 12px 28px rgb(0 0 0 / 45%),
-    0 2px 6px rgb(0 0 0 / 28%),
-    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 55%, transparent);
+    0 14px 32px rgb(0 0 0 / 52%),
+    0 2px 8px rgb(0 0 0 / 32%),
+    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 65%, transparent);
   pointer-events: none;
-  opacity: 0.97;
+  opacity: 0.98;
   will-change: transform;
+  transform-origin: left center;
 }
 
 .editor-track-reorder-overlay[hidden] {
@@ -2379,15 +2366,19 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-clip-row.is-dragging {
-  opacity: 0.34;
-  background: color-mix(in oklab, var(--surface-2) 55%, transparent);
+  background:
+    repeating-linear-gradient(
+      -45deg,
+      color-mix(in oklab, var(--accent-selection) 8%, transparent) 0 6px,
+      transparent 6px 12px
+    ),
+    color-mix(in oklab, var(--surface-2) 50%, transparent);
   box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 40%, transparent);
+    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 50%, transparent);
 }
 
-.editor-clip-row[data-reorder-shift="true"] {
-  transform: translate3d(0, var(--reorder-shift-y, 0px), 0);
-  will-change: transform;
+.editor-clip-row.is-dragging * {
+  visibility: hidden !important;
 }
 
 .editor-audio-generation-draft {

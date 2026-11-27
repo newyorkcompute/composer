@@ -27,6 +27,7 @@ export function showSectionReorderOverlay(options: {
   overlayEl.style.width = `${options.width}px`;
   overlayEl.style.height = `${options.height}px`;
   overlayEl.style.top = `${options.top}px`;
+  overlayEl.style.left = "0px";
   overlayEl.style.setProperty("--section-color", options.color);
   if (labelEl) labelEl.textContent = options.label;
   paintSectionReorderOverlay(options.clientX, options.grabOffsetX);
@@ -38,7 +39,7 @@ export function paintSectionReorderOverlay(
 ): void {
   if (!overlayEl || overlayEl.hidden) return;
   const left = clientX - grabOffsetX;
-  overlayEl.style.transform = `translate3d(${left}px, 0, 0)`;
+  overlayEl.style.transform = `translate3d(${left}px, 0, 0) scale(1.03)`;
 }
 
 export function hideSectionReorderOverlay(): void {
