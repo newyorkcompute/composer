@@ -13,6 +13,11 @@ import {
   trackIndexInOrder,
 } from "@/lib/editor/track-reorder";
 import {
+  hideTrackReorderOverlay,
+  paintTrackReorderOverlay,
+  showTrackReorderOverlay,
+} from "@/lib/editor/track-reorder-overlay";
+import {
   clearTrackReorderPreview,
   setTrackReorderPreview,
 } from "@/lib/editor/track-reorder-ui-store";
@@ -25,7 +30,10 @@ type TrackDragState = {
   fromIndex: number;
   startClientX: number;
   startClientY: number;
+  grabOffsetY: number;
   active: boolean;
+  label: string;
+  accentColor: string;
 };
 
 export type UseTrackReorderOptions = {
@@ -33,6 +41,7 @@ export type UseTrackReorderOptions = {
   dispatch: (action: StoreAction) => void;
   trackRowHeight: number;
   listRef: RefObject<HTMLElement | null>;
+  resolveAccentColor: (trackId: TrackId) => string;
   scrollSelector?: string;
   disabled?: boolean;
 };
@@ -42,6 +51,7 @@ export function useTrackReorder({
   dispatch,
   trackRowHeight,
   listRef,
+  resolveAccentColor,
   scrollSelector = ".editor-track-scroll",
   disabled = false,
 }: UseTrackReorderOptions) {
@@ -71,6 +81,10 @@ export function useTrackReorder({
   useLayoutEffect(() => {
     disabledRef.current = disabled;
   });
+  const resolveAccentColorRef = useRef(resolveAccentColor);
+  useLayoutEffect(() => {
+    resolveAccentColorRef.current = resolveAccentColor;
+  });
 
   const resolveScrollMetrics = useCallback(() => {
     const list = listRefStable.current.current;
@@ -78,16 +92,20 @@ export function useTrackReorder({
       list?.closest(scrollSelectorRef.current) ??
       (list?.parentElement as HTMLElement | null);
     if (!scrollEl) {
-      return { top: 0, scrollTop: 0 };
+      return { top: 0, scrollTop: 0, left: 0, width: 0 };
     }
+    const rect = scrollEl.getBoundingClientRect();
     return {
-      top: scrollEl.getBoundingClientRect().top,
+      top: rect.top,
+      left: rect.left,
+      width: rect.width,
       scrollTop: scrollEl.scrollTop,
     };
   }, []);
 
   const clearDrag = useCallback(() => {
     dragRef.current = null;
+    hideTrackReorderOverlay();
     clearTrackReorderPreview();
   }, []);
 
@@ -98,13 +116,23 @@ export function useTrackReorder({
       const fromIndex = trackIndexInOrder(projectRef.current.tracks, track.id);
       if (fromIndex < 0) return;
 
+      const rowRect = event.currentTarget
+        .closest<HTMLElement>("[data-track-id]")
+        ?.getBoundingClientRect();
+      const grabOffsetY = rowRect
+        ? event.clientY - rowRect.top
+        : trackRowHeightRef.current / 2;
+
       event.preventDefault();
       dragRef.current = {
         trackId: track.id,
         fromIndex,
         startClientX: event.clientX,
         startClientY: event.clientY,
+        grabOffsetY,
         active: false,
+        label: track.name,
+        accentColor: resolveAccentColorRef.current(track.id),
       };
 
       beginWindowPointerSession({
@@ -122,7 +150,6 @@ export function useTrackReorder({
             client.clientY - drag.startClientY,
           );
           if (!drag.active && distance < REORDER_DRAG_THRESHOLD_PX) return;
-          drag.active = true;
 
           const metrics = resolveScrollMetrics();
           const toIndex = resolveTrackReorderTargetIndex(
@@ -132,6 +159,22 @@ export function useTrackReorder({
             trackRowHeightRef.current,
             projectRef.current.tracks.length,
           );
+
+          if (!drag.active) {
+            drag.active = true;
+            showTrackReorderOverlay({
+              label: drag.label,
+              accentColor: drag.accentColor,
+              left: metrics.left,
+              width: metrics.width,
+              height: trackRowHeightRef.current,
+              clientY: client.clientY,
+              grabOffsetY: drag.grabOffsetY,
+            });
+          } else {
+            paintTrackReorderOverlay(client.clientY, drag.grabOffsetY);
+          }
+
           setTrackReorderPreview({
             trackId: drag.trackId,
             fromIndex: drag.fromIndex,

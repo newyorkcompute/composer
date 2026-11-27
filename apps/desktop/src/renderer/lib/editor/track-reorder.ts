@@ -68,3 +68,32 @@ export function projectWithTrackReorderPreview(
   if (fromIndex < 0 || fromIndex === toIndex) return project;
   return reorderProjectTracks(project, fromIndex, toIndex) ?? project;
 }
+
+/**
+ * Vertical shift for a row while a track reorder drag is active.
+ * Source stays put (floating overlay follows the pointer); neighbors
+ * slide to open a drop gap at `toIndex`.
+ */
+export function trackReorderShiftPx(
+  index: number,
+  fromIndex: number,
+  toIndex: number,
+  rowHeight: number,
+): number {
+  if (rowHeight <= 0 || fromIndex === toIndex || index === fromIndex) return 0;
+  if (fromIndex < toIndex) {
+    if (index > fromIndex && index <= toIndex) return -rowHeight;
+    return 0;
+  }
+  if (index >= toIndex && index < fromIndex) return rowHeight;
+  return 0;
+}
+
+/** Content-Y of the drop gap line while reordering tracks. */
+export function trackReorderDropIndicatorTopPx(
+  toIndex: number,
+  rowHeight: number,
+): number {
+  if (rowHeight <= 0 || toIndex < 0) return 0;
+  return toIndex * rowHeight;
+}

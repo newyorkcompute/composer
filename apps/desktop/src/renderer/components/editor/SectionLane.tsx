@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { createMenuController } from "@/components/ui/menu";
@@ -23,12 +24,13 @@ import {
   defaultSectionInsertionColor,
   defaultSectionInsertionName,
   planSectionInsertion,
-  projectWithSectionReorderPreview,
   sectionMatchingBarRange,
   sectionRange,
+  sectionReorderDropIndicatorBar,
   type SectionInsertionPlan,
   type SectionResizeEdge,
 } from "@/lib/editor/section-edit";
+import { bindSectionReorderOverlay } from "@/lib/editor/section-reorder-overlay";
 import { shouldHandleSectionDeleteKey } from "@/lib/editor/section-keyboard-shortcut";
 import {
   barToPx as barToPxZoom,
@@ -177,6 +179,7 @@ export function SectionLane() {
   const skipMenuFinalFocusRef = useRef(false);
   const lastMenuTriggerRef = useRef<HTMLElement | null>(null);
 
+  const overlayRef = useRef<HTMLDivElement>(null);
   const { dragPreview, reorderPreview, beginSectionDrag } = useSectionDrag({
     project,
     dispatch,
@@ -186,15 +189,23 @@ export function SectionLane() {
     laneRef,
   });
 
-  const displayProject = useMemo(
-    () =>
-      projectWithSectionReorderPreview(
-        project,
-        reorderPreview?.sectionId ?? null,
-        reorderPreview?.toIndex ?? null,
-      ),
-    [project, reorderPreview],
-  );
+  useLayoutEffect(() => {
+    bindSectionReorderOverlay(overlayRef.current);
+    return () => bindSectionReorderOverlay(null);
+  }, []);
+
+  const dropIndicatorBar =
+    reorderPreview == null
+      ? null
+      : sectionReorderDropIndicatorBar(
+          project.sections,
+          reorderPreview.fromIndex,
+          reorderPreview.toIndex,
+        );
+  const dropIndicatorLeft =
+    dropIndicatorBar == null
+      ? null
+      : barToPxZoom(dropIndicatorBar, beatsPerBar, pixelsPerBeat);
 
   useEffect(() => {
     const handleRenameRequest = (event: Event) => {
@@ -404,7 +415,7 @@ export function SectionLane() {
         openContextMenu(event, null);
       }}
     >
-      {displayProject.sections.map((section) => {
+      {project.sections.map((section) => {
         const preview =
           dragPreview?.sectionId === section.id
             ? dragPreview
@@ -415,12 +426,11 @@ export function SectionLane() {
           project.selection.barRange?.startBar === section.startBar &&
           project.selection.barRange?.endBar === section.endBar;
         const isEditing = editingSectionId === section.id;
-        const isDragging =
-          dragPreview?.sectionId === section.id ||
-          reorderPreview?.sectionId === section.id;
+        const isResizeDragging = dragPreview?.sectionId === section.id;
+        const isReorderDragging = reorderPreview?.sectionId === section.id;
         const chipClassName = `editor-section-chip ${isSelected ? "is-selected" : ""} ${
-          isDragging ? "is-dragging" : ""
-        }`;
+          isResizeDragging ? "is-dragging" : ""
+        } ${isReorderDragging ? "is-drag-source" : ""}`;
         const chipStyle = {
           "--section-left": previewScaledCssPx(left),
           "--section-width": previewScaledCssPx(width),
@@ -526,6 +536,13 @@ export function SectionLane() {
           </button>
         );
       })}
+      {dropIndicatorLeft != null && (
+        <div
+          className="editor-section-reorder-indicator"
+          style={{ "--section-reorder-indicator-left": previewScaledCssPx(dropIndicatorLeft) }}
+          aria-hidden
+        />
+      )}
       <SectionContextMenu
         controller={sectionMenuController}
         sections={project.sections}
@@ -548,6 +565,18 @@ export function SectionLane() {
         onDelete={removeSection}
         onAddSectionHere={handleAddSectionHere}
       />
+      {typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={overlayRef}
+            className="editor-section-reorder-overlay"
+            hidden
+            aria-hidden
+          >
+            <span data-reorder-overlay-label />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

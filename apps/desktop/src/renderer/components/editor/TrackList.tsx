@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useLayoutEffect } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import { createPortal } from "react-dom";
 import { useArrangementScrollViewport } from "@/hooks/useArrangementScrollViewport";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStoreWithSelection } from "@/hooks/useProjectStore";
@@ -13,7 +14,11 @@ import {
   createSelectTrackSelection,
 } from "@/lib/editor/track-list";
 import { resolveTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
-import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
+import {
+  trackReorderDropIndicatorTopPx,
+  trackReorderShiftPx,
+} from "@/lib/editor/track-reorder";
+import { bindTrackReorderOverlay } from "@/lib/editor/track-reorder-overlay";
 import type { TrackId } from "@/lib/project";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
 import { resetAutomationLaneUiForProject } from "@/lib/editor/automation-lane-ui-store";
@@ -27,6 +32,7 @@ export function TrackList({
   const { project, dispatch } = useProjectStoreWithSelection();
   const { trackRowHeight } = useArrangementZoom();
   const listRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
   const selectionBarRangeRef = useRef(project.selection.barRange);
   useLayoutEffect(() => {
     selectionBarRangeRef.current = project.selection.barRange;
@@ -44,26 +50,30 @@ export function TrackList({
   }, [project.id, project.tracks]);
   const selectedTrackIdSet = new Set(project.selection.trackIds);
   const reorderPreview = useTrackReorderPreview();
-  const displayProject = useMemo(
-    () =>
-      projectWithTrackReorderPreview(
-        project,
-        reorderPreview?.trackId ?? null,
-        reorderPreview?.toIndex ?? null,
-      ),
-    [project, reorderPreview],
-  );
-  const tracks = displayProject.tracks;
+  const tracks = project.tracks;
   const projectTrackIds = useMemo(
     () => project.tracks.map((track) => track.id),
     [project.tracks],
+  );
+  const resolveAccentColor = useCallback(
+    (trackId: TrackId) => {
+      const track = tracksRef.current.find((candidate) => candidate.id === trackId);
+      if (!track) return "var(--gray-500)";
+      return resolveTrackHeaderAccentColor(track, projectTrackIds);
+    },
+    [projectTrackIds],
   );
   const { beginTrackDrag } = useTrackReorder({
     project,
     dispatch,
     trackRowHeight,
     listRef,
+    resolveAccentColor,
   });
+  useLayoutEffect(() => {
+    bindTrackReorderOverlay(overlayRef.current);
+    return () => bindTrackReorderOverlay(null);
+  }, []);
   const onSelectTrack = useCallback(
     (trackId: TrackId) => {
       dispatch({
@@ -95,6 +105,10 @@ export function TrackList({
     trackCount: tracks.length,
     includeHorizontal: false,
   });
+  const dropIndicatorTop =
+    reorderPreview == null
+      ? null
+      : trackReorderDropIndicatorTopPx(reorderPreview.toIndex, trackRowHeight);
 
   return (
     // react-doctor-disable-next-line react-doctor/prefer-tag-over-role -- CSS grid track list cannot use table layout
@@ -113,6 +127,15 @@ export function TrackList({
         .map((track, sliceIndex) => {
           const index = viewport.trackIndexRange.startIndex + sliceIndex;
           const isDragging = reorderPreview?.trackId === track.id;
+          const shiftPx =
+            reorderPreview == null
+              ? 0
+              : trackReorderShiftPx(
+                  index,
+                  reorderPreview.fromIndex,
+                  reorderPreview.toIndex,
+                  trackRowHeight,
+                );
           return (
             <TrackRow
               key={track.id}
@@ -120,6 +143,7 @@ export function TrackList({
               index={index}
               isSelected={selectedTrackIdSet.has(track.id)}
               isDragging={isDragging}
+              reorderShiftPx={shiftPx}
               isAudible={isTrackAudible(track, tracks)}
               accentColor={resolveTrackHeaderAccentColor(track, projectTrackIds)}
               trackRowHeight={trackRowHeight}
@@ -141,6 +165,33 @@ export function TrackList({
           aria-hidden
         />
       )}
+      {dropIndicatorTop != null && (
+        <div
+          className="editor-track-reorder-indicator"
+          style={{ "--reorder-indicator-top": `${dropIndicatorTop}px` }}
+          aria-hidden
+        />
+      )}
+      {typeof document !== "undefined" &&
+        createPortal(
+          <div
+            ref={overlayRef}
+            className="editor-track-reorder-overlay"
+            hidden
+            aria-hidden
+          >
+            <div
+              className="editor-track-type-tile"
+              data-reorder-overlay-accent
+              aria-hidden
+            />
+            <span
+              className="editor-track-reorder-overlay-label"
+              data-reorder-overlay-label
+            />
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }

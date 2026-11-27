@@ -18,7 +18,10 @@ import {
   HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
 } from "@/lib/editor/zoom";
 import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
-import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
+import {
+  trackReorderDropIndicatorTopPx,
+  trackReorderShiftPx,
+} from "@/lib/editor/track-reorder";
 import { isPreviewOnlyClip } from "@/lib/project";
 import type { AudioClip, BarRange, MidiClip } from "@/lib/project";
 import { filterClipsInViewport } from "@/lib/editor/viewport-window";
@@ -102,15 +105,11 @@ export function ClipLane({
   const totalWidth = barToPx(project.lengthBars, beatsPerBar, pixelsPerBeat);
   const gridBackground = barGridBackground(beatsPerBar, pixelsPerBeat);
   const reorderPreview = useTrackReorderPreview();
-  const displayTracks = useMemo(
-    () =>
-      projectWithTrackReorderPreview(
-        project,
-        reorderPreview?.trackId ?? null,
-        reorderPreview?.toIndex ?? null,
-      ).tracks,
-    [project, reorderPreview],
-  );
+  const displayTracks = project.tracks;
+  const dropIndicatorTop =
+    reorderPreview == null
+      ? null
+      : trackReorderDropIndicatorTopPx(reorderPreview.toIndex, trackRowHeight);
   const selectedTrackIdSet = useMemo(
     () => new Set(project.selection.trackIds),
     [project.selection.trackIds],
@@ -167,6 +166,15 @@ export function ClipLane({
               : null;
           const automationActive = resolveClipLaneAutomationActive(automationUi, track.id);
 
+          const reorderShift =
+            reorderPreview == null
+              ? 0
+              : trackReorderShiftPx(
+                  trackIndex,
+                  reorderPreview.fromIndex,
+                  reorderPreview.toIndex,
+                  trackRowHeight,
+                );
           return (
             <ClipLaneTrackRow
               key={track.id}
@@ -175,6 +183,7 @@ export function ClipLane({
               isAudible={isAudible}
               isSelected={selectedTrackIdSet.has(track.id)}
               isDragging={reorderPreview?.trackId === track.id}
+              reorderShiftPx={reorderShift}
               trackRowHeight={trackRowHeight}
               automationActive={automationActive}
               onRowPointerDown={(event) => handleRowPointerDown(event, trackIndex, track.id)}
@@ -294,6 +303,13 @@ export function ClipLane({
           }}
           aria-hidden
           data-testid="clip-marquee"
+        />
+      )}
+      {dropIndicatorTop != null && (
+        <div
+          className="editor-track-reorder-indicator is-clip-lane"
+          style={{ "--reorder-indicator-top": `${dropIndicatorTop}px` }}
+          aria-hidden
         />
       )}
       <ClipLanePlayhead pixelsPerBeat={pixelsPerBeat} />

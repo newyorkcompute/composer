@@ -342,6 +342,32 @@ export function projectWithSectionReorderPreview(
   return reorderProjectSections(project, fromIndex, toIndex) ?? project;
 }
 
+/**
+ * Bar position of the drop indicator while reordering sections in the
+ * original (unrepacked) layout. Returns null when the drag is a no-op.
+ */
+export function sectionReorderDropIndicatorBar(
+  sections: readonly Section[],
+  fromIndex: number,
+  toIndex: number,
+): Bar | null {
+  if (fromIndex === toIndex) return null;
+  const sorted = sortedProjectSections(sections);
+  if (
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= sorted.length ||
+    toIndex >= sorted.length
+  ) {
+    return null;
+  }
+
+  if (toIndex < fromIndex) {
+    return sorted[toIndex]!.startBar;
+  }
+  return sorted[toIndex]!.endBar;
+}
+
 export function syncSelectionAfterSectionReorder(
   project: Project,
   sections: readonly Section[],

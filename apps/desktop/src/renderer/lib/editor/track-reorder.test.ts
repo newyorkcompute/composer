@@ -5,6 +5,8 @@ import {
   reorderProjectTracks,
   resolveTrackReorderTargetIndex,
   trackIndexInOrder,
+  trackReorderDropIndicatorTopPx,
+  trackReorderShiftPx,
 } from "./track-reorder";
 
 describe("reorderProjectTracks", () => {
@@ -62,5 +64,39 @@ describe("trackIndexInOrder", () => {
   it("finds the track index", () => {
     expect(trackIndexInOrder(DEMO_PROJECT.tracks, "trk-chords")).toBe(1);
     expect(trackIndexInOrder(DEMO_PROJECT.tracks, "missing")).toBe(-1);
+  });
+});
+
+describe("trackReorderShiftPx", () => {
+  const height = 48;
+
+  it("keeps the source row unshifted", () => {
+    expect(trackReorderShiftPx(1, 1, 3, height)).toBe(0);
+    expect(trackReorderShiftPx(3, 3, 1, height)).toBe(0);
+  });
+
+  it("opens a gap when dragging downward", () => {
+    expect(trackReorderShiftPx(0, 1, 3, height)).toBe(0);
+    expect(trackReorderShiftPx(2, 1, 3, height)).toBe(-height);
+    expect(trackReorderShiftPx(3, 1, 3, height)).toBe(-height);
+    expect(trackReorderShiftPx(4, 1, 3, height)).toBe(0);
+  });
+
+  it("opens a gap when dragging upward", () => {
+    expect(trackReorderShiftPx(0, 3, 1, height)).toBe(0);
+    expect(trackReorderShiftPx(1, 3, 1, height)).toBe(height);
+    expect(trackReorderShiftPx(2, 3, 1, height)).toBe(height);
+    expect(trackReorderShiftPx(4, 3, 1, height)).toBe(0);
+  });
+
+  it("is a no-op when indices match", () => {
+    expect(trackReorderShiftPx(2, 2, 2, height)).toBe(0);
+  });
+});
+
+describe("trackReorderDropIndicatorTopPx", () => {
+  it("places the indicator at the target row slot", () => {
+    expect(trackReorderDropIndicatorTopPx(0, 48)).toBe(0);
+    expect(trackReorderDropIndicatorTopPx(3, 48)).toBe(144);
   });
 });

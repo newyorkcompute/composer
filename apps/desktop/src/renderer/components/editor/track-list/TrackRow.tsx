@@ -34,6 +34,7 @@ export const TrackRow = memo(function TrackRow({
   index,
   isSelected,
   isDragging,
+  reorderShiftPx,
   isAudible,
   accentColor,
   trackRowHeight,
@@ -112,7 +113,10 @@ export const TrackRow = memo(function TrackRow({
         dragging={isDragging}
         inaudible={!isAudible}
         density={rowDensity}
-        style={{ "--track-row-height": `${trackRowHeight}px` }}
+        style={{
+          "--track-row-height": `${trackRowHeight}px`,
+          "--reorder-shift-y": `${reorderShiftPx}px`,
+        }}
         role="row"
         tabIndex={0}
         aria-label={`${track.name} track`}
@@ -121,6 +125,7 @@ export const TrackRow = memo(function TrackRow({
         data-track-kind={track.kind}
         data-audible={isAudible ? "true" : "false"}
         data-dragging={isDragging ? "true" : "false"}
+        data-reorder-shift={reorderShiftPx !== 0 ? "true" : "false"}
         onPointerDownCapture={() => setActiveEditingSurface("arrangement")}
         onDoubleClick={openTrack}
         onKeyDown={handleRowKeyDown}

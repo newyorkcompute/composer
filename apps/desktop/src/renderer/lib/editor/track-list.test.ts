@@ -108,6 +108,7 @@ describe("areTrackRowPropsEqual", () => {
     index: 0,
     isSelected: false,
     isDragging: false,
+    reorderShiftPx: 0,
     isAudible: true,
     accentColor: "var(--track-0)",
     trackRowHeight: 56,
@@ -132,9 +133,11 @@ describe("areTrackRowPropsEqual", () => {
     ).toBe(false);
   });
 
-  it("re-renders when selection or audibility changes", () => {
+  it("re-renders when selection, audibility, or reorder shift changes", () => {
     expect(areTrackRowPropsEqual(props, { ...props, isSelected: true })).toBe(false);
     expect(areTrackRowPropsEqual(props, { ...props, isAudible: false })).toBe(false);
+    expect(areTrackRowPropsEqual(props, { ...props, reorderShiftPx: 48 })).toBe(false);
+    expect(areTrackRowPropsEqual(props, { ...props, isDragging: true })).toBe(false);
   });
 
   it("re-renders when row height changes", () => {

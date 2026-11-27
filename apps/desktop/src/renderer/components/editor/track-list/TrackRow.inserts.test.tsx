@@ -25,6 +25,7 @@ describe("TrackRow FX interactions", () => {
         index={0}
         isSelected={false}
         isDragging={false}
+        reorderShiftPx={0}
         isAudible
         accentColor="var(--track-0)"
         trackRowHeight={48}
@@ -57,6 +58,7 @@ describe("TrackRow FX interactions", () => {
         index={0}
         isSelected={false}
         isDragging={false}
+        reorderShiftPx={0}
         isAudible
         accentColor="var(--track-0)"
         trackRowHeight={48}

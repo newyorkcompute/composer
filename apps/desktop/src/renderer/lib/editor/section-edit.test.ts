@@ -14,6 +14,7 @@ import {
   sectionMatchingBarRange,
   reorderProjectSections,
   resolveSectionReorderTargetIndex,
+  sectionReorderDropIndicatorBar,
   splitSectionAtBar,
 } from "./section-edit";
 
@@ -138,6 +139,18 @@ describe("section-edit helpers", () => {
     expect(reorderProjectSections(DEMO_PROJECT, 0, 0)).toBeNull();
     expect(reorderProjectSections(DEMO_PROJECT, -1, 1)).toBeNull();
     expect(reorderProjectSections(DEMO_PROJECT, 0, 99)).toBeNull();
+  });
+
+  it("places the section drop indicator in original layout geometry", () => {
+    // Move first section right → indicator at end of target slot section
+    expect(sectionReorderDropIndicatorBar(DEMO_PROJECT.sections, 0, 2)).toBe(
+      DEMO_PROJECT.sections.find((section) => section.id === "sec-break")!.endBar,
+    );
+    // Move last-ish section left → indicator at start of target slot section
+    expect(sectionReorderDropIndicatorBar(DEMO_PROJECT.sections, 2, 0)).toBe(
+      DEMO_PROJECT.sections.find((section) => section.id === "sec-intro")!.startBar,
+    );
+    expect(sectionReorderDropIndicatorBar(DEMO_PROJECT.sections, 1, 1)).toBeNull();
   });
 
   it("splits a section and selects the new right-hand section", () => {
