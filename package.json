@@ -6,6 +6,19 @@
   "engines": {
     "node": ">=22.13.0"
   },
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": ">=22.13.0",
+      "onFail": "error"
+    },
+    "packageManager": {
+      "name": "npm",
+      "version": ">=10.9.4 <11",
+      "onFail": "error"
+    }
+  },
+  "packageManager": "npm@10.9.4",
   "workspaces": [
     "apps/*"
   ],
