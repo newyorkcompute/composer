@@ -1,4 +1,5 @@
-import type { Project } from "@/lib/project";
+import type { MidiNote, Project } from "@/lib/project";
+import type { NoteDragMode } from "./piano-roll-note-edit";
 
 /**
  * Track whose instrument plays when auditioning pitches from the piano-roll keyboard.
@@ -20,4 +21,34 @@ export function resolvePianoRollAuditionTrackId(
   }
 
   return project.tracks.find((track) => track.kind === "midi")?.id ?? null;
+}
+
+/**
+ * Logic Pro–style pitch preview during note move-drags: on each discrete MIDI
+ * pitch change, release the previous audition and play the new pitch. No-ops
+ * for resize modes, missing notes, or unchanged pitch (e.g. horizontal drag).
+ */
+export function syncNoteDragPitchAudition(input: {
+  mode: NoteDragMode;
+  grabbedNoteId: string;
+  previewNotes: readonly MidiNote[];
+  auditionedPitch: number | null;
+  auditionNoteOn?: (pitch: number, velocity: number) => void;
+  auditionNoteOff?: (pitch: number) => void;
+}): number | null {
+  if (input.mode !== "move") return input.auditionedPitch;
+
+  const previewNote = input.previewNotes.find(
+    (note) => note.id === input.grabbedNoteId,
+  );
+  if (!previewNote) return input.auditionedPitch;
+
+  const nextPitch = previewNote.pitch;
+  if (nextPitch === input.auditionedPitch) return input.auditionedPitch;
+
+  if (input.auditionedPitch !== null) {
+    input.auditionNoteOff?.(input.auditionedPitch);
+  }
+  input.auditionNoteOn?.(nextPitch, previewNote.velocity);
+  return nextPitch;
 }

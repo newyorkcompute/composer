@@ -12,6 +12,7 @@ import {
 import { resolveClipDragFlushClient } from "@/lib/editor/clip-drag-flush";
 import { bindWindowPointerListeners } from "@/lib/editor/window-pointer-session";
 import { paintNoteDragPreviewStyles } from "@/lib/editor/piano-roll-drag-preview";
+import { syncNoteDragPitchAudition } from "@/lib/editor/piano-roll-audition";
 import type { MidiClip, MidiNote, Project, StoreAction } from "@/lib/project";
 
 type NoteDragState = {
@@ -28,6 +29,8 @@ type NoteDragState = {
   pendingMoveClient: { clientX: number; clientY: number } | null;
   movePreviewRafId: number | null;
   lastClientX: number;
+  /** Pitch currently sounding from drag audition; released on finish. */
+  auditionedPitch: number | null;
   windowHandlers: {
     move: (event: PointerEvent) => void;
     up: (event: PointerEvent) => void;
@@ -172,6 +175,14 @@ export function usePianoRollNoteDrag({
       });
       drag.previewNotes = nextNotes;
       paintImperativeNoteDragPreview(nextNotes, drag.selectedIds);
+      drag.auditionedPitch = syncNoteDragPitchAudition({
+        mode: drag.mode,
+        grabbedNoteId: drag.noteId,
+        previewNotes: nextNotes,
+        auditionedPitch: drag.auditionedPitch,
+        auditionNoteOn: auditionNoteOnRef.current,
+        auditionNoteOff: auditionNoteOffRef.current,
+      });
     },
     [
       paintImperativeNoteDragPreview,
@@ -248,9 +259,9 @@ export function usePianoRollNoteDrag({
         handleNoteSelection(drag.noteId, drag.additive);
       }
 
-      const auditioned = drag.startNotes.find((note) => note.id === drag.noteId);
-      if (auditioned) {
-        auditionNoteOffRef.current?.(auditioned.pitch);
+      if (drag.auditionedPitch !== null) {
+        auditionNoteOffRef.current?.(drag.auditionedPitch);
+        drag.auditionedPitch = null;
       }
 
       noteDragRefTyped.current = null;
@@ -357,6 +368,7 @@ export function usePianoRollNoteDrag({
         pendingMoveClient: null,
         movePreviewRafId: null,
         lastClientX: event.clientX,
+        auditionedPitch: auditionNote?.pitch ?? null,
         windowHandlers: {
           move: () => {},
           up: () => {},
