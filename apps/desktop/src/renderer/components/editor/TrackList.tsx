@@ -136,7 +136,6 @@ export function TrackList({
               index={index}
               isSelected={selectedTrackIdSet.has(track.id)}
               isDragging={isDragging}
-              reorderShiftPx={0}
               isAudible={isTrackAudible(track, tracks)}
               accentColor={resolveTrackHeaderAccentColor(track, projectTrackIds)}
               trackRowHeight={trackRowHeight}

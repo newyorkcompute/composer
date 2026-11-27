@@ -17,7 +17,6 @@ export type ClipLaneTrackRowProps = {
   isAudible: boolean;
   isSelected: boolean;
   isDragging: boolean;
-  reorderShiftPx?: number;
   trackRowHeight: number;
   automationActive: boolean;
   onRowPointerDown?: (event: PointerEvent<HTMLDivElement>) => void;
@@ -32,7 +31,6 @@ export function ClipLaneTrackRow({
   isAudible,
   isSelected,
   isDragging,
-  reorderShiftPx = 0,
   trackRowHeight,
   automationActive,
   onRowPointerDown,
@@ -49,15 +47,11 @@ export function ClipLaneTrackRow({
         isSelected && "is-selected",
         isDragging && "is-dragging",
       )}
-      style={{
-        "--clip-row-height": `${trackRowHeight}px`,
-        "--reorder-shift-y": `${reorderShiftPx}px`,
-      }}
+      style={{ "--clip-row-height": `${trackRowHeight}px` }}
       data-audible={isAudible ? "true" : "false"}
       data-automation-active={automationActive ? "true" : "false"}
       data-selected={isSelected ? "true" : "false"}
       data-dragging={isDragging ? "true" : "false"}
-      data-reorder-shift={reorderShiftPx !== 0 ? "true" : "false"}
       onPointerDown={automationActive ? undefined : onRowPointerDown}
       onContextMenuCapture={automationActive ? undefined : onRowContextMenuCapture}
       onContextMenu={automationActive ? undefined : onRowContextMenu}

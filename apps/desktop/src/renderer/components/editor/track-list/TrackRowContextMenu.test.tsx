@@ -33,7 +33,6 @@ function renderTrackRow(
       index={0}
       isSelected={false}
       isDragging={false}
-      reorderShiftPx={0}
       isAudible
       accentColor="var(--track-0)"
       trackRowHeight={48}

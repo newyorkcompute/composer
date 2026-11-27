@@ -1307,9 +1307,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   contain: layout style paint;
   transition:
     background-color var(--motion-ui) var(--ease-out),
-    box-shadow var(--motion-ui) var(--ease-out),
-    transform var(--motion-fast) var(--ease-out),
-    opacity var(--motion-fast) var(--ease-out);
+    box-shadow var(--motion-ui) var(--ease-out);
 }
 
 .editor-track-header.is-selected {
@@ -2346,9 +2344,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   contain: layout style paint;
   transition:
     background-color var(--motion-ui) var(--ease-out),
-    box-shadow var(--motion-ui) var(--ease-out),
-    transform var(--motion-fast) var(--ease-out),
-    opacity var(--motion-fast) var(--ease-out);
+    box-shadow var(--motion-ui) var(--ease-out);
 }
 
 .editor-clip-row.is-selected {

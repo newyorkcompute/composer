@@ -18,8 +18,6 @@ export type TrackRowProps = {
   isSelected: boolean;
   /** True while this track is the active reorder drag source. */
   isDragging: boolean;
-  /** Pixel offset applied to open a drop gap during reorder. */
-  reorderShiftPx: number;
   isAudible: boolean;
   /** Stable accent CSS color that follows the track across reorders. */
   accentColor: string;
@@ -109,7 +107,6 @@ export function areTrackRowPropsEqual(
     previous.index === next.index &&
     previous.isSelected === next.isSelected &&
     previous.isDragging === next.isDragging &&
-    previous.reorderShiftPx === next.reorderShiftPx &&
     previous.isAudible === next.isAudible &&
     previous.accentColor === next.accentColor &&
     previous.trackRowHeight === next.trackRowHeight &&
