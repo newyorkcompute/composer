@@ -16,33 +16,34 @@
    * Color system — two tiers.
    * Primitives name a hue + step and are never used in components.
    * Semantics name a role and are the only tier rules should reference.
-   * Ramps are OKLCH-generated hex, hue held constant, chroma peaked at 500.
-   * 500s are pinned to the existing product colors.
+   * Ramps are OKLCH hex with hue held constant and chroma peaked at 500.
+   * Neutrals, blue, and yellow are pinned to a Logic-style arrangement:
+   * charcoal chrome, near-black canvas, steel-blue regions, gold playhead.
    */
 
-  --blue-50: #edf6ff;
-  --blue-100: #d9e9ff;
-  --blue-200: #b7d2ff;
-  --blue-300: #8cb4fc;
-  --blue-400: #6096f6;
-  --blue-500: #4f8dff;
-  --blue-600: #3369ce;
-  --blue-700: #214994;
-  --blue-800: #142c5a;
-  --blue-900: #0b1830;
-  --blue-950: #040a16;
+  --blue-50: #f1f6fb;
+  --blue-100: #e3ecf7;
+  --blue-200: #c6daf0;
+  --blue-300: #a0c1e5;
+  --blue-400: #73a3d5;
+  --blue-500: #3971aa;
+  --blue-600: #2b5b8b;
+  --blue-700: #1f3f60;
+  --blue-800: #122539;
+  --blue-900: #07101a;
+  --blue-950: #020508;
 
-  --neutral-50: #f1f3f7;
-  --neutral-100: #e5e8ed;
-  --neutral-200: #d1d4da;
-  --neutral-300: #a7abb1;
-  --neutral-400: #767a82;
-  --neutral-500: #545860;
-  --neutral-600: #2f333a;
-  --neutral-700: #1c1f25;
-  --neutral-800: #121417;
-  --neutral-900: #0b0c0e;
-  --neutral-950: #060608;
+  --neutral-50: #f2f2f2;
+  --neutral-100: #e4e4e4;
+  --neutral-200: #d1d1d1;
+  --neutral-300: #c4c4c4;
+  --neutral-400: #ababab;
+  --neutral-500: #5d5d5d;
+  --neutral-600: #404040;
+  --neutral-700: #323232;
+  --neutral-800: #262626;
+  --neutral-900: #141414;
+  --neutral-950: #101010;
 
   --green-50: #eefae8;
   --green-100: #daf0d0;
@@ -56,17 +57,17 @@
   --green-900: #112504;
   --green-950: #071103;
 
-  --yellow-50: #faf5e6;
-  --yellow-100: #f1e8cd;
-  --yellow-200: #e1d09f;
-  --yellow-300: #cdb262;
-  --yellow-400: #dcb638;
-  --yellow-500: #ffd12f;
-  --yellow-600: #c89f00;
-  --yellow-700: #8f7100;
-  --yellow-800: #594603;
-  --yellow-900: #31280a;
-  --yellow-950: #191406;
+  --yellow-50: #f7f5ee;
+  --yellow-100: #f3f1e2;
+  --yellow-200: #f1ebc9;
+  --yellow-300: #efe3a5;
+  --yellow-400: #eeda74;
+  --yellow-500: #e9ce39;
+  --yellow-600: #bba52b;
+  --yellow-700: #7f7230;
+  --yellow-800: #4f4827;
+  --yellow-900: #272416;
+  --yellow-950: #0f0d07;
 
   --red-50: #ffefea;
   --red-100: #ffdcd3;
@@ -118,9 +119,10 @@
 
   --color-bg-page: var(--neutral-900);
   --color-bg-surface: var(--neutral-800);
-  --color-bg-raised: var(--neutral-800);
+  --color-bg-raised: var(--neutral-700);
   --color-bg-sunken: var(--neutral-950);
-  --color-bg-hover: var(--neutral-700);
+  --color-bg-hover: var(--neutral-600);
+  --color-bg-selected: var(--neutral-600);
   --color-bg-overlay: color-mix(in oklab, var(--neutral-950) 72%, transparent);
 
   --color-text-primary: var(--neutral-50);
@@ -129,11 +131,11 @@
   --color-text-inverse: var(--neutral-900);
   --color-text-on-accent: var(--neutral-50);
 
-  --color-border-subtle: var(--neutral-800);
+  --color-border-subtle: color-mix(in oklab, var(--neutral-800) 42%, var(--neutral-900));
   --color-border: var(--neutral-700);
   --color-border-strong: var(--neutral-600);
   --color-border-focus: var(--blue-400);
-  --color-separator: var(--neutral-800);
+  --color-separator: color-mix(in oklab, var(--neutral-800) 42%, var(--neutral-900));
 
   --color-accent-subtle: color-mix(in oklab, var(--blue-500) 14%, transparent);
   --color-accent-border: var(--blue-400);
@@ -157,7 +159,8 @@
   --color-danger-text: var(--red-400);
 
   --color-selection: var(--blue-400);
-  --color-grid-line: var(--neutral-400);
+  --color-grid-line: var(--neutral-600);
+  --color-ruler-mark: var(--yellow-500);
   --color-lane-volume: var(--blue-500);
   --color-lane-pan: var(--purple-500);
   --color-category-midi: var(--blue-500);
@@ -206,7 +209,7 @@
 
   /* Editor chrome — third-tier aliases of the semantic roles. */
   --surface-canvas: var(--color-bg-page);
-  --surface-chrome: var(--neutral-900);
+  --surface-chrome: var(--neutral-800);
   --surface-chrome-elevated: var(--color-bg-raised);
   --surface-control: var(--color-bg-sunken);
   --surface-control-hover: var(--color-bg-hover);
@@ -234,7 +237,7 @@
   --track-3: var(--pink-500);
   --track-4: var(--neutral-400);
   --track-5: var(--color-warning-solid);
-  --playhead: var(--color-warning-solid);
+  --playhead: var(--color-ruler-mark);
   --clip-preview: color-mix(in oklab, var(--color-accent-solid) 20%, transparent);
   --material-chrome: color-mix(in oklab, var(--surface-chrome) 88%, transparent);
   --material-floating: color-mix(in oklab, var(--surface-floating) 92%, transparent);
@@ -1197,10 +1200,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   top: var(--editor-cycle-lane-height);
   bottom: 0;
   z-index: 5;
-  border-left: 1px solid var(--border-subtle);
+  border-left: 1px solid color-mix(in oklab, var(--color-ruler-mark) 28%, transparent);
   padding-left: 0.25rem;
   font-size: 0.625rem;
-  color: var(--text-muted);
+  color: var(--color-ruler-mark);
   font-family: var(--font-family-mono);
   pointer-events: none;
 }
@@ -1368,10 +1371,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-track-header.is-selected {
-  background: color-mix(in oklab, var(--accent-selection) 34%, var(--surface-2));
-  box-shadow:
-    inset 5px 0 0 var(--accent-selection),
-    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 58%, transparent);
+  background: var(--color-bg-selected);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 6%);
 }
 
 .editor-track-header.is-dragging {
@@ -1380,12 +1381,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   background:
     repeating-linear-gradient(
       -45deg,
-      color-mix(in oklab, var(--accent-selection) 10%, transparent) 0 6px,
+      color-mix(in oklab, var(--color-bg-selected) 55%, transparent) 0 6px,
       transparent 6px 12px
     ),
-    color-mix(in oklab, var(--surface-2) 55%, transparent);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 55%, transparent);
+    var(--color-bg-selected);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, white 12%, transparent);
 }
 
 .editor-track-header.is-dragging * {
@@ -1403,12 +1403,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   gap: 0.3125rem;
   padding: 0.1875rem 0.3125rem;
   border-radius: var(--radius-control);
-  background: color-mix(in oklab, var(--accent-selection) 42%, var(--surface-2));
+  background: var(--color-bg-selected);
   box-shadow:
-    inset 5px 0 0 var(--accent-selection),
     0 14px 32px rgb(0 0 0 / 52%),
     0 2px 8px rgb(0 0 0 / 32%),
-    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 65%, transparent);
+    inset 0 1px 0 rgb(255 255 255 / 8%);
   pointer-events: none;
   opacity: 0.98;
   will-change: transform;
@@ -2405,29 +2404,18 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-clip-row.is-selected {
-  background: color-mix(in oklab, var(--accent-selection) 22%, transparent);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 48%, transparent);
-}
-
-.editor-clip-row.is-selected .editor-clip:not(.is-selected) {
-  outline: 1px solid color-mix(in oklab, var(--accent-selection) 70%, transparent);
-  outline-offset: -1px;
-  box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 35%, transparent),
-    0 0 0 1px color-mix(in oklab, var(--accent-selection) 22%, transparent);
+  background: color-mix(in oklab, var(--color-bg-selected) 22%, var(--color-bg-page));
 }
 
 .editor-clip-row.is-dragging {
   background:
     repeating-linear-gradient(
       -45deg,
-      color-mix(in oklab, var(--accent-selection) 8%, transparent) 0 6px,
+      color-mix(in oklab, var(--color-bg-selected) 35%, transparent) 0 6px,
       transparent 6px 12px
     ),
-    color-mix(in oklab, var(--surface-2) 50%, transparent);
-  box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 50%, transparent);
+    color-mix(in oklab, var(--color-bg-selected) 22%, var(--color-bg-page));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, white 10%, transparent);
 }
 
 .editor-clip-row.is-dragging * {
@@ -2538,10 +2526,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   border-radius: var(--radius);
   padding: 0.25rem 0.5rem;
-  opacity: 0.9;
+  opacity: 1;
   transition:
     opacity var(--motion-fast) var(--ease-out),
     box-shadow var(--motion-fast) var(--ease-out);
@@ -2572,14 +2560,13 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-clip.is-selected {
-  outline: 1px solid var(--accent-selection);
+  outline: 1px solid color-mix(in oklab, white 62%, var(--clip-color));
   outline-offset: 0;
   opacity: 1;
   z-index: 2;
   box-shadow:
-    inset 0 1px rgb(255 255 255 / 22%),
-    inset 0 0 0 1px color-mix(in oklab, var(--accent-selection) 24%, transparent),
-    0 0 0 1px color-mix(in oklab, var(--accent-selection) 24%, transparent);
+    inset 0 1px rgb(255 255 255 / 28%),
+    inset 0 0 0 1px rgb(255 255 255 / 16%);
 }
 
 .editor-clip.is-group-selected {
@@ -3261,10 +3248,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   top: 0;
   bottom: 0;
   z-index: 1;
-  border-left: 1px solid color-mix(in oklab, var(--gray-400) 48%, transparent);
+  border-left: 1px solid color-mix(in oklab, var(--color-ruler-mark) 28%, transparent);
   padding-left: 0.25rem;
   font-size: 0.5625rem;
-  color: var(--text-muted);
+  color: var(--color-ruler-mark);
   font-family: var(--font-family-mono);
   pointer-events: none;
 }
