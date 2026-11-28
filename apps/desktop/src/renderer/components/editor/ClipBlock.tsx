@@ -93,12 +93,8 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
           clip.color,
           trackAccentColor,
         ),
-        ...(takeLaneLayout
-          ? {
-              "--clip-lane-top": `${takeLaneLayout.topPx}px`,
-              "--clip-lane-height": `${takeLaneLayout.heightPx}px`,
-            }
-          : {}),
+        "--clip-lane-top": `${takeLaneLayout?.topPx ?? 0}px`,
+        "--clip-lane-height": `${takeLaneLayout?.heightPx ?? 0}px`,
       }}
       data-clip-action="move"
       onPointerDown={onClipPointerDown}

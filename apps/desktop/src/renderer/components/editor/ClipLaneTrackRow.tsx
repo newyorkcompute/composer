@@ -1,6 +1,6 @@
 "use client";
 
-import type { CSSProperties, ReactNode, MouseEvent, PointerEvent } from "react";
+import type { ReactNode, MouseEvent, PointerEvent } from "react";
 import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
 import { cn } from "@/lib/utils";
 
@@ -44,15 +44,6 @@ function clipLaneTrackRowClassName(input: {
   );
 }
 
-function clipLaneTrackRowStyle(
-  trackRowHeight: number,
-  effectiveRowHeight: number | undefined,
-): CSSProperties {
-  return {
-    "--clip-row-height": `${effectiveRowHeight ?? trackRowHeight}px`,
-  } as CSSProperties;
-}
-
 export function ClipLaneTrackRow({
   trackId,
   trackIndex,
@@ -79,7 +70,9 @@ export function ClipLaneTrackRow({
         automationActive,
         hasExpandedTakeFolder,
       })}
-      style={clipLaneTrackRowStyle(trackRowHeight, effectiveRowHeight)}
+      style={{
+        "--clip-row-height": `${effectiveRowHeight ?? trackRowHeight}px`,
+      }}
       data-audible={isAudible ? "true" : "false"}
       data-automation-active={automationActive ? "true" : "false"}
       data-selected={isSelected ? "true" : "false"}

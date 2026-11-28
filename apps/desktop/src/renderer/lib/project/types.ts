@@ -13,7 +13,7 @@ import type {
   TrackAutomation,
   TrackAutomationTargetV11,
 } from "@composer/desktop/shared/track-automation";
-import type { CompRegion, TakeFolder } from "@composer/desktop/shared/take-folders";
+import type { TakeFolder } from "@composer/desktop/shared/take-folders";
 import type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
   NOTE_NAMES,
