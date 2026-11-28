@@ -13,6 +13,7 @@ import type {
   TrackAutomation,
   TrackAutomationTargetV11,
 } from "@composer/desktop/shared/track-automation";
+import type { TrackSend } from "@composer/desktop/shared/track-sends";
 import type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
   NOTE_NAMES,
@@ -36,6 +37,7 @@ export type {
   TrackAutomationPoint,
   TrackAutomationTargetV11,
 } from "@composer/desktop/shared/track-automation";
+export type { TrackSend } from "@composer/desktop/shared/track-sends";
 export { NOTE_NAMES, SCALE_NAMES };
 export type { NoteName, ScaleName };
 
@@ -148,14 +150,37 @@ export interface MidiTrack extends TrackBase {
   kind: "midi";
   instrumentId: InstrumentId;
   clips: readonly MidiClip[];
+  /** Sends to aux return tracks (shared FX buses). */
+  sends: readonly TrackSend[];
 }
 
 export interface AudioTrack extends TrackBase {
   kind: "audio";
   clips: readonly AudioClip[];
+  /** Sends to aux return tracks (shared FX buses). */
+  sends: readonly TrackSend[];
 }
 
-export type Track = MidiTrack | AudioTrack;
+/**
+ * Aux / return track: receives sends, has inserts (e.g. shared reverb), no clips.
+ * `clips` is always empty so arrangement helpers that read `track.clips` stay safe.
+ */
+export interface AuxTrack extends TrackBase {
+  kind: "aux";
+  clips: readonly [];
+}
+
+export type Track = MidiTrack | AudioTrack | AuxTrack;
+
+export type SourceTrack = MidiTrack | AudioTrack;
+
+export function trackHasSends(track: Track): track is SourceTrack {
+  return track.kind === "midi" || track.kind === "audio";
+}
+
+export function isAuxTrack(track: Track): track is AuxTrack {
+  return track.kind === "aux";
+}
 
 export interface Section {
   id: SectionId;
@@ -194,6 +219,7 @@ export interface Project {
 export type ProjectPatch =
   | { type: "addMidiTrack"; track: MidiTrack }
   | { type: "addAudioTrack"; track: AudioTrack }
+  | { type: "addAuxTrack"; track: AuxTrack }
   | { type: "addMidiClip"; trackId: TrackId; clip: MidiClip }
   | { type: "addAudioClip"; trackId: TrackId; clip: AudioClip }
   | { type: "replaceMidiClip"; trackId: TrackId; clipId: ClipId; clip: MidiClip }
@@ -260,10 +286,48 @@ export type StoreAction =
   | { type: "COMMIT_PATCHES"; patches: readonly ProjectPatch[] }
   | { type: "ADD_MIDI_TRACK"; track: MidiTrack }
   | { type: "ADD_AUDIO_TRACK"; track: AudioTrack }
+  | { type: "ADD_AUX_TRACK"; track: AuxTrack }
   | { type: "ADD_AUDIO_CLIP"; trackId: TrackId; clip: AudioClip }
   | { type: "RENAME_TRACK"; trackId: TrackId; name: string }
   | { type: "REMOVE_TRACKS"; trackIds: TrackId[] }
   | { type: "REORDER_TRACKS"; trackId: TrackId; toIndex: number }
+  | {
+      type: "ADD_TRACK_SEND";
+      trackId: TrackId;
+      destTrackId: TrackId;
+      gain?: number;
+      preFader?: boolean;
+    }
+  | {
+      type: "SET_TRACK_SEND_GAIN";
+      trackId: TrackId;
+      sendId: string;
+      gain: number;
+    }
+  | {
+      type: "SET_TRACK_SEND_PRE_FADER";
+      trackId: TrackId;
+      sendId: string;
+      preFader: boolean;
+    }
+  | {
+      type: "SET_TRACK_SEND_MUTE";
+      trackId: TrackId;
+      sendId: string;
+      muted: boolean;
+    }
+  | {
+      type: "SET_TRACK_SEND_DEST";
+      trackId: TrackId;
+      sendId: string;
+      destTrackId: TrackId;
+    }
+  | { type: "REMOVE_TRACK_SEND"; trackId: TrackId; sendId: string }
+  | {
+      type: "SET_TRACK_COMPRESSOR_SIDECHAIN";
+      trackId: TrackId;
+      sidechainSourceTrackId: TrackId | null;
+    }
   | {
       type: "ADD_SECTION";
       section: Pick<Section, "id" | "name" | "startBar" | "endBar" | "color">;

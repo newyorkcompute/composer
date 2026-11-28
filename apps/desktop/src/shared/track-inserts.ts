@@ -166,6 +166,11 @@ export interface CompressorInsert {
   attackSeconds: number;
   releaseSeconds: number;
   kneeDb: number;
+  /**
+   * External key input for sidechain ducking. When set, the compressor slot
+   * ducks from this track's post-fader tap instead of self-keying via Tone.Compressor.
+   */
+  sidechainSourceTrackId: string | null;
 }
 
 export interface ReverbInsert {
@@ -192,6 +197,14 @@ export const eqInsertSchema = z
   })
   .strict();
 
+const sidechainSourceTrackIdSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(128)
+  .nullable()
+  .default(null);
+
 export const compressorInsertSchema = z
   .object({
     bypass: z.boolean(),
@@ -200,6 +213,7 @@ export const compressorInsertSchema = z
     attackSeconds: finiteNumber.min(0.001).max(0.1),
     releaseSeconds: finiteNumber.min(0.01).max(1),
     kneeDb: finiteNumber.min(0).max(40),
+    sidechainSourceTrackId: sidechainSourceTrackIdSchema,
   })
   .strict();
 
@@ -245,6 +259,7 @@ export const DEFAULT_TRACK_INSERTS: TrackInserts = deepFreeze({
     attackSeconds: 0.01,
     releaseSeconds: 0.2,
     kneeDb: 6,
+    sidechainSourceTrackId: null,
   },
   reverb: {
     bypass: true,
@@ -274,6 +289,7 @@ export function createDefaultTrackInserts(): TrackInserts {
       attackSeconds: 0.01,
       releaseSeconds: 0.2,
       kneeDb: 6,
+      sidechainSourceTrackId: null,
     },
     reverb: {
       bypass: true,
@@ -287,7 +303,10 @@ export function createDefaultTrackInserts(): TrackInserts {
 export function cloneTrackInserts(inserts: TrackInserts): TrackInserts {
   return {
     eq: { ...inserts.eq },
-    compressor: { ...inserts.compressor },
+    compressor: {
+      ...inserts.compressor,
+      sidechainSourceTrackId: inserts.compressor.sidechainSourceTrackId,
+    },
     reverb: { ...inserts.reverb },
   };
 }
@@ -368,6 +387,17 @@ export function resetTrackInsert(
   const preserveBypass = options?.preserveBypass ?? true;
   const bypass = preserveBypass ? inserts[slot].bypass : DEFAULT_TRACK_INSERTS[slot].bypass;
   const defaults = DEFAULT_TRACK_INSERTS[slot];
+  if (slot === "compressor") {
+    return {
+      ...inserts,
+      compressor: {
+        ...defaults,
+        bypass,
+        // Routing cable: keep sidechain assignment across param reset.
+        sidechainSourceTrackId: inserts.compressor.sidechainSourceTrackId,
+      },
+    };
+  }
   return {
     ...inserts,
     [slot]: {
@@ -377,15 +407,36 @@ export function resetTrackInsert(
   };
 }
 
+export function updateCompressorSidechainSource(
+  inserts: TrackInserts,
+  sidechainSourceTrackId: string | null,
+): TrackInserts {
+  if (inserts.compressor.sidechainSourceTrackId === sidechainSourceTrackId) {
+    return inserts;
+  }
+  return {
+    ...inserts,
+    compressor: {
+      ...inserts.compressor,
+      sidechainSourceTrackId,
+    },
+  };
+}
+
 function formatSignatureNumber(value: number): string {
   if (Number.isInteger(value)) return String(value);
   return value.toFixed(6).replace(/\.?0+$/, "");
 }
 
-/** Bypass/active topology only: `eq:b|compressor:b|reverb:a`. */
+/** Bypass/active topology only, plus compressor sidechain key id when active. */
 export function trackInsertsGraphSignature(inserts: TrackInserts): string {
   return TRACK_INSERT_SLOT_ORDER
-    .map((slot) => `${slot}:${inserts[slot].bypass ? "b" : "a"}`)
+    .map((slot) => {
+      const active = inserts[slot].bypass ? "b" : "a";
+      if (slot !== "compressor") return `${slot}:${active}`;
+      const sidechain = inserts.compressor.sidechainSourceTrackId ?? "-";
+      return `${slot}:${active}:sc=${sidechain}`;
+    })
     .join("|");
 }
 
@@ -400,6 +451,22 @@ export function trackInsertsParameterSignature(inserts: TrackInserts): string {
     }
   }
   return parts.join("|");
+}
+
+/** Clear sidechain refs that point at deleted tracks. */
+export function scrubInsertsSidechainForRemovedTracks(
+  inserts: TrackInserts,
+  removedTrackIds: ReadonlySet<string>,
+): TrackInserts {
+  const sourceId = inserts.compressor.sidechainSourceTrackId;
+  if (!sourceId || !removedTrackIds.has(sourceId)) return inserts;
+  return {
+    ...inserts,
+    compressor: {
+      ...inserts.compressor,
+      sidechainSourceTrackId: null,
+    },
+  };
 }
 
 export function trackInsertsEqual(a: TrackInserts, b: TrackInserts): boolean {
