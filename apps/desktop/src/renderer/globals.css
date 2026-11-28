@@ -670,11 +670,13 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-transport-end {
   display: flex;
-  flex: 0 0 auto;
+  flex: 1 1 auto;
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
+  min-width: 0;
   margin-inline-start: auto;
+  overflow: hidden;
 }
 
 .editor-transport-readout {
