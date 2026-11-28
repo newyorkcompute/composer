@@ -89,6 +89,12 @@ function createComposerMock(): ComposerDesktopApi {
       load: vi.fn(),
       save: vi.fn(),
     },
+    mcp: {
+      status: vi.fn(),
+      setReady: vi.fn(),
+      onToolCall: vi.fn(() => () => undefined),
+      complete: vi.fn(),
+    },
   };
 }
 

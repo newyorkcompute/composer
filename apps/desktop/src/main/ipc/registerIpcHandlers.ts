@@ -4,6 +4,7 @@ import { registerChatIpcHandlers } from "./registerChatIpcHandlers";
 import { registerCloseIpcHandlers } from "./registerCloseIpcHandlers";
 import { registerImportExportIpcHandlers } from "./registerImportExportIpcHandlers";
 import { registerMusicFinetuneIpcHandlers } from "./registerMusicFinetuneIpcHandlers";
+import { registerMcpIpcHandlers } from "./registerMcpIpcHandlers";
 import { registerMusicIpcHandlers } from "./registerMusicIpcHandlers";
 import { registerProjectIpcHandlers } from "./registerProjectIpcHandlers";
 import { registerSampleLibraryIpcHandlers } from "./registerSampleLibraryIpcHandlers";
@@ -50,4 +51,5 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.appState,
   );
   registerChatIpcHandlers(trustedWindow, deps.chatStore);
+  registerMcpIpcHandlers(trustedWindow, deps.mcpServer, deps.toolBridge);
 }

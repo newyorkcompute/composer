@@ -2,6 +2,8 @@ import type { BrowserWindow } from "electron";
 
 import type { AgentService } from "../agent-service";
 import type { ChatStore } from "../chat-store";
+import type { EditorMcpServer } from "../mcp/editor-mcp-server";
+import type { RendererEditorToolBridge } from "../mcp/renderer-tool-bridge";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { OpenAiSettingsService } from "../openai-settings-service";
 import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
@@ -32,6 +34,8 @@ export interface RegisterIpcHandlersDeps {
   finetuneSelection: MusicFinetuneSelectionService;
   agentService: AgentService;
   chatStore: ChatStore;
+  mcpServer: EditorMcpServer;
+  toolBridge: RendererEditorToolBridge;
   rebuildApplicationMenu: () => Promise<void>;
   dialogError: (title: string, detail: string) => Promise<void>;
   syncEditHistoryMenuState: () => void;

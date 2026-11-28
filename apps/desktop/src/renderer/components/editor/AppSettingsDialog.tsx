@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ElevenLabsSettingsSection } from "./ElevenLabsSettingsSection";
+import { McpSettingsSection } from "./McpSettingsSection";
 import { OpenAiSettingsSection } from "./OpenAiSettingsSection";
 import { SoundProfilesSection } from "./SoundProfilesSection";
 
@@ -44,7 +45,7 @@ export function AppSettingsDialog({
           <div>
             <DialogTitle>Settings</DialogTitle>
             <DialogDescription>
-              Configure providers used by Composer.
+              Configure providers and local editor control.
             </DialogDescription>
           </div>
           <DialogClose
@@ -65,6 +66,7 @@ export function AppSettingsDialog({
             onConfiguredChange={handleElevenLabsConfiguredChange}
           />
           <SoundProfilesSection enabled={elevenLabsConfigured} />
+          <McpSettingsSection />
         </div>
       </DialogContent>
     </Dialog>

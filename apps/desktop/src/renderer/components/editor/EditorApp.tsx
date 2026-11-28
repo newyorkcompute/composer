@@ -44,6 +44,7 @@ import { useAudioInpaintTarget } from "@/hooks/useAudioInpaintTarget";
 import { useAudioReferenceConditioningTarget } from "@/hooks/useAudioReferenceConditioningTarget";
 import { useAudioStemSeparationTarget } from "@/hooks/useAudioStemSeparationTarget";
 import { usePreviewActions, PreviewActionsProvider } from "@/hooks/PreviewActionsProvider";
+import { useEditorMcpBridge } from "@/hooks/useEditorMcpBridge";
 import { GlobalPreviewBanner } from "./GlobalPreviewBanner";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { projectWindowTitle } from "@/lib/editor/project-window-title";
@@ -90,6 +91,10 @@ function EditorAppInner() {
     openAudioStemSeparationTarget,
     clearAudioStemSeparationTarget,
   } = useAudioStemSeparationTarget();
+  useEditorMcpBridge({
+    audioStemSeparationTarget,
+    audioReferenceConditioningTarget,
+  });
   const recording = useRecording();
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
   const [planOpenRequest, setPlanOpenRequest] =

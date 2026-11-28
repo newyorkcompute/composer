@@ -22,6 +22,9 @@ import { MusicFinetuneSelectionService } from "./main/music-finetune-selection-s
 import { MusicFinetuneSelectionStore } from "./main/music-finetune-selection-store";
 import { MusicFinetuneService } from "./main/music-finetune-service";
 import { registerIpcHandlers, type MainAppState } from "./main/ipc";
+import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
+import { loadOrCreateMcpToken } from "./main/mcp/mcp-token";
+import { RendererEditorToolBridge } from "./main/mcp/renderer-tool-bridge";
 import { SampleLibraryService } from "./main/sample-library-service";
 import { ProjectService } from "./main/project-service";
 import { configureMediaPermissions } from "./main/media-permission";
@@ -417,6 +420,8 @@ const createWindow = () => {
          typeof window.composer?.settings?.setOpenAi === "function" &&
          typeof window.composer?.settings?.removeOpenAi === "function" &&
          typeof window.composer?.settings?.testOpenAi === "function" &&
+         typeof window.composer?.mcp?.status === "function" &&
+         typeof window.composer?.mcp?.complete === "function" &&
          !("ipcRenderer" in window.composer)`,
       )
       .then((secureBoundary: unknown) => {
@@ -498,6 +503,17 @@ app.whenReady().then(async () => {
     },
   });
   const chatStore = new ChatStore(() => projectService!.getCurrentProjectDirectory());
+  const toolBridge = new RendererEditorToolBridge({
+    getTarget: () => {
+      if (!mainWindow || mainWindow.isDestroyed()) return null;
+      return mainWindow.webContents;
+    },
+  });
+  const mcpServer = new EditorMcpServer({
+    token: loadOrCreateMcpToken(app.getPath("userData")),
+    callTool: (name, input) => toolBridge.call(name, input),
+  });
+  await mcpServer.start();
   await projectService.initialize();
   protocol.handle("composer-asset", (request) =>
     projectService!.getAssetResponse(request.url),
@@ -513,12 +529,20 @@ app.whenReady().then(async () => {
     finetuneSelection: finetuneSelectionService,
     agentService,
     chatStore,
+    mcpServer,
+    toolBridge,
     rebuildApplicationMenu,
     dialogError,
     syncEditHistoryMenuState,
   });
   createWindow();
   await rebuildApplicationMenu();
+  app.on("before-quit", () => {
+    void mcpServer.stop().catch((error: unknown) => {
+      const message = error instanceof Error ? error.message : "unknown error";
+      console.error(`Composer MCP server failed to stop: ${message}`);
+    });
+  });
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) {
