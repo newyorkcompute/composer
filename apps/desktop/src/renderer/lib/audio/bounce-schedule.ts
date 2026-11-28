@@ -15,6 +15,11 @@ import {
   type TrackAutomation,
 } from "@composer/desktop/shared/track-automation";
 import {
+  cloneTrackSends,
+  type TrackSend,
+} from "@composer/desktop/shared/track-sends";
+import { trackHasSends } from "@/lib/project";
+import {
   computeAudioClipPlaybackTiming,
   type AudioClipPlaybackTiming,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
@@ -64,10 +69,12 @@ export type BounceAudioEvent = {
 
 export type BounceTrackChannel = {
   trackId: string;
+  kind: Track["kind"];
   volume: number;
   pan: number;
   inserts: TrackInserts;
   automation: TrackAutomation;
+  sends: readonly TrackSend[];
 };
 
 export type BounceSchedule = {
@@ -201,20 +208,28 @@ export function buildBounceSchedule(
 
   for (const track of project.tracks) {
     if (includeTrackIdSet && !includeTrackIdSet.has(track.id)) continue;
-    if (!ignoreMixAudibility && !isTrackAudible(track, project.tracks)) continue;
+    const audible =
+      ignoreMixAudibility || isTrackAudible(track, project.tracks);
+    // Aux returns stay in the graph so sends have a destination; muted aux uses volume 0.
+    if (!audible && track.kind !== "aux") continue;
+
     channels.push({
       trackId: track.id,
-      volume: track.volume,
+      kind: track.kind,
+      volume: audible ? track.volume : 0,
       pan: track.pan,
       inserts: cloneTrackInserts(track.inserts),
       automation: cloneTrackAutomation(track.automation),
+      sends: trackHasSends(track) ? cloneTrackSends(track.sends) : [],
     });
+
+    if (!audible) continue;
 
     if (track.kind === "midi") {
       for (const clip of track.clips) {
         scheduleMidiClip(track, clip, secondsPerBeat, endBeat, midiEvents);
       }
-    } else {
+    } else if (track.kind === "audio") {
       for (const clip of track.clips) {
         scheduleAudioClip(track, clip, secondsPerBeat, endBeat, audioEvents);
         if (clip.assetPath.trim().length > 0) assetPaths.add(clip.assetPath);

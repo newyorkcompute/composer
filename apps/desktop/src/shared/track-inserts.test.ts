@@ -81,7 +81,7 @@ describe("track inserts", () => {
   it("compares graph and parameter signatures without JSON equality", () => {
     const a = createDefaultTrackInserts();
     const b = createDefaultTrackInserts();
-    expect(trackInsertsGraphSignature(a)).toBe("eq:b|compressor:b|reverb:b");
+    expect(trackInsertsGraphSignature(a)).toBe("eq:b|compressor:b:sc=-|reverb:b");
     expect(trackInsertsParameterSignature(a)).toBe(trackInsertsParameterSignature(b));
     expect(trackInsertsEqual(a, b)).toBe(true);
 

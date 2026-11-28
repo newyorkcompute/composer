@@ -46,6 +46,7 @@ import {
 import {
   createTrackInsertChain,
   disposeTrackInsertChain,
+  getTrackInsertSidechainInput,
   syncTrackInsertChain,
   type TrackInsertChain,
   type TrackInsertChainOptions,
@@ -58,6 +59,13 @@ import {
 } from "./track-insert-warning-store";
 import { trackInsertsPlaybackSignature } from "@composer/desktop/shared/track-inserts";
 import { trackAutomationPlaybackSignature } from "@composer/desktop/shared/track-automation";
+import {
+  disposeAllSendNodes,
+  sendsSignatureForTrack,
+  syncTrackSendNodes,
+  type PlaybackSendNode,
+} from "./track-send-routing";
+import { trackHasSends } from "@/lib/project";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import {
   applyTrackAutomationSchedule,
@@ -108,7 +116,13 @@ type PlaybackTrackChannel = {
   panner: Tone.Panner;
   automationGain: Tone.Gain;
   volume: Tone.Volume;
+  /** Post-fader unity tap for sends and sidechain keys. */
+  postFaderTap: Tone.Gain;
   insertSignature: string;
+  sendsSignature: string;
+  sendNodes: Map<string, PlaybackSendNode>;
+  /** Currently wired sidechain key track id, if any. */
+  sidechainSourceTrackId: string | null;
 };
 
 function trackAudibilityById(project: Project | null): Map<string, boolean> {
@@ -250,10 +264,12 @@ class PlaybackEngine {
     const panner = new Tone.Panner(track.pan);
     const automationGain = new Tone.Gain(track.volume);
     const volume = new Tone.Volume(0);
+    const postFaderTap = new Tone.Gain(1);
     insertChain.output.connect(panner);
     panner.connect(automationGain);
     automationGain.connect(volume);
-    volume.connect(this.getMasterChannel());
+    volume.connect(postFaderTap);
+    postFaderTap.connect(this.getMasterChannel());
 
     const channel: PlaybackTrackChannel = {
       input,
@@ -261,7 +277,11 @@ class PlaybackEngine {
       panner,
       automationGain,
       volume,
+      postFaderTap,
       insertSignature: trackInsertsPlaybackSignature(track.inserts),
+      sendsSignature: "",
+      sendNodes: new Map(),
+      sidechainSourceTrackId: null,
     };
     this.trackChannels.set(track.id, channel);
     this.meters.attachToTrackVolume(track.id, volume);
@@ -273,11 +293,66 @@ class PlaybackEngine {
     if (nextSignature === channel.insertSignature) return;
 
     channel.insertSignature = nextSignature;
+    // Topology rebuild replaces the ducker; force sidechain rewire afterward.
+    channel.sidechainSourceTrackId = null;
     void syncTrackInsertChain(
       channel.insertChain,
       track.inserts,
       this.insertChainOptionsForTrack(track.id),
     );
+  }
+
+  private syncChannelSends(track: Track, channel: PlaybackTrackChannel): void {
+    const nextSignature = sendsSignatureForTrack(track);
+    if (nextSignature === channel.sendsSignature) return;
+
+    channel.sendsSignature = nextSignature;
+    const sends = trackHasSends(track) ? track.sends : [];
+    channel.sendNodes = syncTrackSendNodes({
+      sends,
+      existing: channel.sendNodes,
+      taps: {
+        preFader: channel.insertChain.output,
+        postFader: channel.postFaderTap,
+      },
+      resolveAuxInput: (destTrackId) => {
+        const dest = this.project?.tracks.find((candidate) => candidate.id === destTrackId);
+        if (!dest || dest.kind !== "aux") return null;
+        return this.getChannel(dest).input;
+      },
+    });
+  }
+
+  private syncChannelSidechain(track: Track, channel: PlaybackTrackChannel): void {
+    const desiredSourceId = track.inserts.compressor.bypass
+      ? null
+      : track.inserts.compressor.sidechainSourceTrackId;
+    const sidechainInput = getTrackInsertSidechainInput(channel.insertChain);
+
+    if (!sidechainInput || !desiredSourceId) {
+      if (channel.sidechainSourceTrackId !== null) {
+        channel.sidechainSourceTrackId = null;
+      }
+      return;
+    }
+
+    if (channel.sidechainSourceTrackId === desiredSourceId) return;
+
+    const sourceTrack = this.project?.tracks.find((candidate) => candidate.id === desiredSourceId);
+    if (!sourceTrack || sourceTrack.id === track.id) {
+      channel.sidechainSourceTrackId = null;
+      return;
+    }
+
+    try {
+      sidechainInput.disconnect();
+    } catch {
+      // Fresh node or already disconnected.
+    }
+
+    const sourceChannel = this.getChannel(sourceTrack);
+    sourceChannel.postFaderTap.connect(sidechainInput);
+    channel.sidechainSourceTrackId = desiredSourceId;
   }
 
   private disposeTrackSynths(trackId: string): void {
@@ -299,6 +374,7 @@ class PlaybackEngine {
 
     const channel = this.trackChannels.get(trackId);
     if (channel) {
+      disposeAllSendNodes(channel.sendNodes);
       disposeTrackInsertChain(channel.insertChain);
       if (!channel.insertChain.ownsInput) {
         channel.input.dispose();
@@ -306,6 +382,7 @@ class PlaybackEngine {
       channel.panner.dispose();
       channel.automationGain.dispose();
       channel.volume.dispose();
+      channel.postFaderTap.dispose();
     }
     this.trackChannels.delete(trackId);
 
@@ -420,10 +497,20 @@ class PlaybackEngine {
     audibility: Map<string, boolean>,
   ): void {
     this.getMasterChannel().volume.value = Tone.gainToDb(project.masterVolume);
+    // Ensure aux channels exist before wiring sends into them.
+    for (const track of project.tracks) {
+      if (track.kind === "aux") this.getChannel(track);
+    }
     for (const track of project.tracks) {
       const channel = this.getChannel(track);
       channel.volume.volume.value = audibility.get(track.id) ? 0 : -Infinity;
       this.syncChannelInserts(track, channel);
+      this.syncChannelSends(track, channel);
+    }
+    for (const track of project.tracks) {
+      const channel = this.trackChannels.get(track.id);
+      if (!channel) continue;
+      this.syncChannelSidechain(track, channel);
     }
     if (this.state !== "playing") {
       const audioTime = Tone.now();

@@ -23,10 +23,12 @@ import {
 import type { Project } from "@/lib/project";
 import {
   createTrackInsertChain,
+  getTrackInsertSidechainInput,
   type TrackInsertChain,
   type TrackInsertEffectSlot,
 } from "./track-insert-chain";
 import { applyTrackAutomationSchedule, captureBounceTrackAutomationEvents, type AppliedAutomationEvent } from "./track-automation-audio";
+import { syncTrackSendNodes, type PlaybackSendNode } from "./track-send-routing";
 
 export type BounceEffectWarning = {
   trackId: string;
@@ -423,8 +425,11 @@ async function renderSchedule(
       const insertChains: TrackInsertChain[] = [];
       const channelNodes: Array<{
         channel: (typeof schedule.channels)[number];
+        insertChain: TrackInsertChain;
         panner: Tone.Panner;
         automationGain: Tone.Gain;
+        postFaderTap: Tone.Gain;
+        sendNodes: Map<string, PlaybackSendNode>;
       }> = [];
 
       for (const channel of schedule.channels) {
@@ -437,15 +442,53 @@ async function renderSchedule(
         const panner = new Tone.Panner(channel.pan);
         const automationGain = new Tone.Gain(channel.volume);
         const volume = new Tone.Volume(0);
+        const postFaderTap = new Tone.Gain(1);
         insertChain.output.connect(panner);
         panner.connect(automationGain);
         automationGain.connect(volume);
-        volume.connect(master);
+        volume.connect(postFaderTap);
+        postFaderTap.connect(master);
         destinations.set(channel.trackId, insertChain.input);
-        channelNodes.push({ channel, panner, automationGain });
+        channelNodes.push({
+          channel,
+          insertChain,
+          panner,
+          automationGain,
+          postFaderTap,
+          sendNodes: new Map(),
+        });
       }
 
       await Promise.all(insertChains.map((chain) => chain.ready));
+
+      const nodesByTrackId = new Map(
+        channelNodes.map((entry) => [entry.channel.trackId, entry]),
+      );
+
+      for (const entry of channelNodes) {
+        entry.sendNodes = syncTrackSendNodes({
+          sends: entry.channel.sends,
+          existing: entry.sendNodes,
+          taps: {
+            preFader: entry.insertChain.output,
+            postFader: entry.postFaderTap,
+          },
+          resolveAuxInput: (destTrackId) =>
+            nodesByTrackId.get(destTrackId)?.insertChain.input ?? null,
+        });
+      }
+
+      for (const entry of channelNodes) {
+        const sidechainSourceId = entry.channel.inserts.compressor.bypass
+          ? null
+          : entry.channel.inserts.compressor.sidechainSourceTrackId;
+        const sidechainInput = getTrackInsertSidechainInput(entry.insertChain);
+        if (!sidechainInput || !sidechainSourceId) continue;
+        if (sidechainSourceId === entry.channel.trackId) continue;
+        const source = nodesByTrackId.get(sidechainSourceId);
+        if (!source) continue;
+        source.postFaderTap.connect(sidechainInput);
+      }
 
       for (const { channel, panner, automationGain } of channelNodes) {
         applyTrackAutomationSchedule({

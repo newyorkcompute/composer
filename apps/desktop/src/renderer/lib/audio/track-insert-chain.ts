@@ -5,6 +5,10 @@ import {
   trackInsertsParameterSignature,
   type TrackInserts,
 } from "@composer/desktop/shared/track-inserts";
+import {
+  createSidechainDucker,
+  type SidechainDucker,
+} from "./sidechain-ducker";
 
 export type TrackInsertEffectSlot = "eq" | "compressor" | "reverb";
 
@@ -16,6 +20,8 @@ export type TrackInsertChainWarning = {
 export type TrackInsertEffectNodes = {
   eq: Tone.EQ3 | null;
   compressor: Tone.Compressor | null;
+  /** Present when compressor is active with an external sidechain key. */
+  sidechainDucker: SidechainDucker | null;
   reverb: Tone.Reverb | null;
 };
 
@@ -47,6 +53,13 @@ export type TrackInsertChain = {
   ready: Promise<void>;
   warnings: TrackInsertChainWarning[];
 };
+
+/** Key-input gain for an active sidechain ducker, if any. */
+export function getTrackInsertSidechainInput(
+  chain: TrackInsertChain,
+): Tone.Gain | null {
+  return chain.nodes.sidechainDucker?.sidechainInput ?? null;
+}
 
 export type TrackInsertChainOptions = {
   /** Reuse an existing input node when rebuilding topology. */
@@ -155,6 +168,7 @@ function createEffectNodes(
   const nodes: TrackInsertEffectNodes = {
     eq: null,
     compressor: null,
+    sidechainDucker: null,
     reverb: null,
   };
 
@@ -179,13 +193,17 @@ function createEffectNodes(
 
   if (isSlotActive(inserts, "compressor") && !shouldSkipDegradedSlot(chain, inserts, "compressor")) {
     try {
-      nodes.compressor = new Tone.Compressor({
-        threshold: inserts.compressor.thresholdDb,
-        ratio: inserts.compressor.ratio,
-        attack: inserts.compressor.attackSeconds,
-        release: inserts.compressor.releaseSeconds,
-        knee: inserts.compressor.kneeDb,
-      });
+      if (inserts.compressor.sidechainSourceTrackId) {
+        nodes.sidechainDucker = createSidechainDucker(inserts.compressor);
+      } else {
+        nodes.compressor = new Tone.Compressor({
+          threshold: inserts.compressor.thresholdDb,
+          ratio: inserts.compressor.ratio,
+          attack: inserts.compressor.attackSeconds,
+          release: inserts.compressor.releaseSeconds,
+          knee: inserts.compressor.kneeDb,
+        });
+      }
       clearSlotDegraded(chain, "compressor", options);
     } catch {
       markSlotDegraded(
@@ -232,7 +250,10 @@ export function wireChain(
     current.connect(nodes.eq);
     current = nodes.eq;
   }
-  if (nodes.compressor) {
+  if (nodes.sidechainDucker) {
+    current.connect(nodes.sidechainDucker.input);
+    current = nodes.sidechainDucker.output;
+  } else if (nodes.compressor) {
     current.connect(nodes.compressor);
     current = nodes.compressor;
   }
@@ -251,15 +272,23 @@ function disconnectInternalWiring(input: Tone.Gain, nodes: TrackInsertEffectNode
   }
   nodes.eq?.disconnect();
   nodes.compressor?.disconnect();
+  try {
+    nodes.sidechainDucker?.input.disconnect();
+    nodes.sidechainDucker?.output.disconnect();
+  } catch {
+    // Already disconnected.
+  }
   nodes.reverb?.disconnect();
 }
 
 function disposeEffectNodes(nodes: TrackInsertEffectNodes): void {
   nodes.eq?.dispose();
   nodes.compressor?.dispose();
+  nodes.sidechainDucker?.dispose();
   nodes.reverb?.dispose();
   nodes.eq = null;
   nodes.compressor = null;
+  nodes.sidechainDucker = null;
   nodes.reverb = null;
 }
 
@@ -441,7 +470,7 @@ function createEmptyChain(
   return {
     input,
     output,
-    nodes: { eq: null, compressor: null, reverb: null },
+    nodes: { eq: null, compressor: null, sidechainDucker: null, reverb: null },
     graphSignature: trackInsertsGraphSignature(inserts),
     paramsSignature: trackInsertsParameterSignature(inserts),
     generation: 1,
@@ -507,6 +536,9 @@ function updateParamsInPlace(
 ): Promise<void> {
   if (chain.nodes.eq) applyEqParams(chain.nodes.eq, inserts);
   if (chain.nodes.compressor) applyCompressorParams(chain.nodes.compressor, inserts);
+  if (chain.nodes.sidechainDucker) {
+    chain.nodes.sidechainDucker.syncParams(inserts.compressor);
+  }
 
   chain.paramsSignature = trackInsertsParameterSignature(inserts);
 
