@@ -38,7 +38,6 @@ import {
   audioLookaheadScheduleEvent,
   midiLookaheadScheduleEvent,
   midiNotesForPlayback,
-  midiPlaybackDurationSeconds,
   normalizeActiveCycleRange,
   resolveActivePlaybackStartBeat,
   SCHEDULE_BOUNDARY_EPSILON,

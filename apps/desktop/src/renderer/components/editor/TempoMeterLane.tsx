@@ -232,37 +232,38 @@ export function TempoMeterLane() {
             onPointerDown={(event) => event.stopPropagation()}
           >
             {isEditing ? (
-              <Input
-                className="editor-tempo-meter-inline-input"
-                type="number"
-                inputMode="decimal"
-                min={20}
-                max={300}
-                value={editingTempo.bpm}
-                autoFocus
-                onChange={(event) =>
-                  setEditingTempo({ pointId: point.id, bpm: event.target.value })
-                }
-                onClick={(event) => event.stopPropagation()}
-                onPointerDown={(event) => event.stopPropagation()}
-                onBlur={() => {
-                  if (skipBlurCommitRef.current) {
-                    skipBlurCommitRef.current = false;
-                    return;
+              <span className="editor-tempo-meter-inline-wrap">
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={20}
+                  max={300}
+                  value={editingTempo.bpm}
+                  autoFocus
+                  onChange={(event) =>
+                    setEditingTempo({ pointId: point.id, bpm: event.target.value })
                   }
-                  commitTempoEdit();
-                }}
-                onKeyDown={(event) => {
-                  event.stopPropagation();
-                  if (event.key === "Enter") commitTempoEdit();
-                  if (event.key === "Escape") {
-                    event.preventDefault();
-                    skipBlurCommitRef.current = true;
-                    setEditingTempo(null);
-                  }
-                }}
-                aria-label="Tempo in BPM"
-              />
+                  onClick={(event) => event.stopPropagation()}
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onBlur={() => {
+                    if (skipBlurCommitRef.current) {
+                      skipBlurCommitRef.current = false;
+                      return;
+                    }
+                    commitTempoEdit();
+                  }}
+                  onKeyDown={(event) => {
+                    event.stopPropagation();
+                    if (event.key === "Enter") commitTempoEdit();
+                    if (event.key === "Escape") {
+                      event.preventDefault();
+                      skipBlurCommitRef.current = true;
+                      setEditingTempo(null);
+                    }
+                  }}
+                  aria-label="Tempo in BPM"
+                />
+              </span>
             ) : (
               <span className="editor-tempo-meter-marker-label">{point.bpm}</span>
             )}
@@ -297,46 +298,47 @@ export function TempoMeterLane() {
           >
             {isEditing ? (
               <span className="editor-tempo-meter-meter-edit">
-                <Input
-                  className="editor-tempo-meter-inline-input is-narrow"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={32}
-                  value={editingMeter.beatsPerBar}
-                  autoFocus
-                  onChange={(event) =>
-                    setEditingMeter({
-                      ...editingMeter,
-                      beatsPerBar: event.target.value,
-                    })
-                  }
-                  onClick={(event) => event.stopPropagation()}
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onKeyDown={(event) => event.stopPropagation()}
-                  aria-label="Beats per bar"
-                />
-                <span className="text-muted-foreground">/</span>
-                <Input
-                  className="editor-tempo-meter-inline-input is-narrow"
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={32}
-                  value={editingMeter.beatUnit}
-                  onChange={(event) =>
-                    setEditingMeter({
-                      ...editingMeter,
-                      beatUnit: event.target.value,
-                    })
-                  }
-                  onClick={(event) => event.stopPropagation()}
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onBlur={() => {
-                    if (skipBlurCommitRef.current) {
-                      skipBlurCommitRef.current = false;
-                      return;
+                <span className="editor-tempo-meter-inline-wrap is-narrow">
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={32}
+                    value={editingMeter.beatsPerBar}
+                    autoFocus
+                    onChange={(event) =>
+                      setEditingMeter({
+                        ...editingMeter,
+                        beatsPerBar: event.target.value,
+                      })
                     }
+                    onClick={(event) => event.stopPropagation()}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                    aria-label="Beats per bar"
+                  />
+                </span>
+                <span className="text-muted-foreground">/</span>
+                <span className="editor-tempo-meter-inline-wrap is-narrow">
+                  <Input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={32}
+                    value={editingMeter.beatUnit}
+                    onChange={(event) =>
+                      setEditingMeter({
+                        ...editingMeter,
+                        beatUnit: event.target.value,
+                      })
+                    }
+                    onClick={(event) => event.stopPropagation()}
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onBlur={() => {
+                      if (skipBlurCommitRef.current) {
+                        skipBlurCommitRef.current = false;
+                        return;
+                      }
                     commitMeterEdit();
                   }}
                   onKeyDown={(event) => {
@@ -350,6 +352,7 @@ export function TempoMeterLane() {
                   }}
                   aria-label="Beat unit"
                 />
+                </span>
               </span>
             ) : (
               <span className="editor-tempo-meter-marker-label">

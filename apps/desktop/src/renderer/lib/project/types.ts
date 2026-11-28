@@ -13,12 +13,7 @@ import type {
   TrackAutomation,
   TrackAutomationTargetV11,
 } from "@composer/desktop/shared/track-automation";
-import type {
-  MeterMap,
-  MeterMapPoint,
-  TempoMap,
-  TempoMapPoint,
-} from "@composer/desktop/shared/tempo-meter-map";
+import type { MeterMap, TempoMap } from "@composer/desktop/shared/tempo-meter-map";
 import type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
   NOTE_NAMES,

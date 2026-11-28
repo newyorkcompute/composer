@@ -30,8 +30,6 @@ import {
   trackAutomationPlaybackSignature,
 } from "@composer/desktop/shared/track-automation";
 import {
-  cloneMeterMap,
-  cloneTempoMap,
   createDefaultMeterMap,
   createDefaultTempoMap,
   projectLengthBeats,

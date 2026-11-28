@@ -1036,14 +1036,26 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   pointer-events: none;
 }
 
-.editor-tempo-meter-inline-input {
+.editor-tempo-meter-inline-wrap {
+  display: inline-flex;
+  min-width: 2.5rem;
+  height: 18px;
+  font-size: 10px;
+}
+
+.editor-tempo-meter-inline-wrap :is(input) {
   height: 18px;
   min-width: 2.5rem;
   padding: 0 0.25rem;
   font-size: 10px;
 }
 
-.editor-tempo-meter-inline-input.is-narrow {
+.editor-tempo-meter-inline-wrap.is-narrow {
+  min-width: 1.75rem;
+  width: 1.75rem;
+}
+
+.editor-tempo-meter-inline-wrap.is-narrow :is(input) {
   min-width: 1.75rem;
   width: 1.75rem;
 }
