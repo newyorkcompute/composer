@@ -2404,8 +2404,13 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
     box-shadow var(--motion-ui) var(--ease-out);
 }
 
-.editor-clip-row.is-selected {
-  background: color-mix(in oklab, var(--color-bg-selected) 22%, var(--color-bg-page));
+.editor-clip-row.is-selected::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: color-mix(in oklab, var(--color-bg-selected) 22%, transparent);
 }
 
 .editor-clip-row.is-dragging {
