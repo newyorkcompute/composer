@@ -58,7 +58,7 @@ function TrackSendRow({
 
   return (
     <section
-      className="editor-track-insert-slot editor-track-send-row"
+      className="editor-track-insert-slot"
       aria-label={`Send to ${auxTracks.find((aux) => aux.id === send.destTrackId)?.name ?? "aux"}`}
     >
       <div className="editor-track-insert-slot-header">

@@ -11,7 +11,6 @@ import {
   type MidiClip,
   type Project,
   type SourceTrack,
-  type Track,
   trackHasSends,
 } from "@/lib/project";
 import { buildScopedOverview, resolveEffectiveScope } from "@/lib/agent/scoped-overview";

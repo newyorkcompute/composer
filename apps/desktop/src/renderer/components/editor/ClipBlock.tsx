@@ -7,7 +7,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
-import type { AudioClip, MidiClip, Track, TrackId } from "@/lib/project";
+import type { AudioClip, MidiClip, TrackId } from "@/lib/project";
 import { resolveArrangementClipBackgroundColor } from "@/lib/editor/arrangement-clip-color";
 import { ClipBlockAudioLayer } from "./ClipBlockAudioLayer";
 import { ClipBlockMidiLayer } from "./ClipBlockMidiLayer";
