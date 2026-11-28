@@ -113,6 +113,15 @@ function createComposerMock(): ComposerDesktopApi {
       load: vi.fn(),
       save: vi.fn(),
     },
+    mcp: {
+      status: vi.fn().mockResolvedValue({
+        running: true,
+        url: "http://127.0.0.1:47321/mcp",
+      }),
+      setReady: vi.fn(),
+      onToolCall: vi.fn(() => () => undefined),
+      complete: vi.fn(),
+    },
   };
 }
 
@@ -157,7 +166,7 @@ describe("AppSettingsDialog OpenAI stability", () => {
     await screen.findByText("Saved key");
     const dialog = screen.getByRole("dialog", { name: "Settings" });
     expect(dialog).toHaveAccessibleDescription(
-      "Configure providers used by Composer.",
+      "Configure providers and local editor control.",
     );
 
     await user.click(screen.getByRole("button", { name: "Close settings" }));

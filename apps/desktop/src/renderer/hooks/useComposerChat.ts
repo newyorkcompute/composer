@@ -16,6 +16,7 @@ import {
   executeChatTool,
   type ChatToolDeps,
 } from "@/lib/agent/chat-tools";
+import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
 import { IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
 import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
 import { clearTrackedMusicProgress } from "@/lib/music/music-ipc";
@@ -85,37 +86,39 @@ export function useComposerChat(
     transport,
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithToolCalls,
     onToolCall: async ({ toolCall }) => {
-      const deps: ChatToolDeps = {
-        getStore: () => storeRef.current,
-        dispatch,
-        getProjectGeneration: () => generationRef.current,
-        getAudioStemSeparationTarget: () =>
-          getAudioStemSeparationTargetRef.current?.() ?? null,
-        getAudioReferenceConditioningTarget: () =>
-          getAudioReferenceConditioningTargetRef.current?.() ?? null,
-      };
-      const addToolResult = addToolResultRef.current;
-      if (!addToolResult) return;
-      try {
-        const output = await executeChatTool(
-          toolCall.toolName,
-          toolCall.input,
-          deps,
-        );
-        void addToolResult({
-          tool: toolCall.toolName,
-          toolCallId: toolCall.toolCallId,
-          output,
-        });
-      } catch (error) {
-        void addToolResult({
-          state: "output-error",
-          tool: toolCall.toolName,
-          toolCallId: toolCall.toolCallId,
-          errorText:
-            error instanceof Error ? error.message : "Tool execution failed.",
-        });
-      }
+      await withEditorToolLock(async () => {
+        const deps: ChatToolDeps = {
+          getStore: () => storeRef.current,
+          dispatch,
+          getProjectGeneration: () => generationRef.current,
+          getAudioStemSeparationTarget: () =>
+            getAudioStemSeparationTargetRef.current?.() ?? null,
+          getAudioReferenceConditioningTarget: () =>
+            getAudioReferenceConditioningTargetRef.current?.() ?? null,
+        };
+        const addToolResult = addToolResultRef.current;
+        if (!addToolResult) return;
+        try {
+          const output = await executeChatTool(
+            toolCall.toolName,
+            toolCall.input,
+            deps,
+          );
+          void addToolResult({
+            tool: toolCall.toolName,
+            toolCallId: toolCall.toolCallId,
+            output,
+          });
+        } catch (error) {
+          void addToolResult({
+            state: "output-error",
+            tool: toolCall.toolName,
+            toolCallId: toolCall.toolCallId,
+            errorText:
+              error instanceof Error ? error.message : "Tool execution failed.",
+          });
+        }
+      });
     },
   });
   useLayoutEffect(() => {

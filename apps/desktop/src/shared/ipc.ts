@@ -24,6 +24,11 @@ import type {
 } from "./agent-chat";
 import { AGENT_IPC_CHANNELS } from "./agent-chat";
 import type { StoredChat } from "./chat-file";
+import type {
+  McpServerStatus,
+  McpToolCallRequest,
+  McpToolCallResponse,
+} from "./mcp";
 import type { Project } from "../renderer/lib/project";
 import type { SyncPreviewManifestInput } from "./preview-manifest";
 import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
@@ -116,6 +121,10 @@ export const IPC_CHANNELS = {
   closeResponse: "app:close-response",
   chatLoad: "chat:load",
   chatSave: "chat:save",
+  mcpGetStatus: "mcp:get-status",
+  mcpSetReady: "mcp:set-ready",
+  mcpToolCall: "mcp:tool-call",
+  mcpToolResult: "mcp:tool-result",
 } as const;
 
 export type MenuCommand =
@@ -351,6 +360,12 @@ export interface ComposerDesktopApi {
   chat: {
     load(): Promise<StoredChat | null>;
     save(chat: StoredChat): Promise<boolean>;
+  };
+  mcp: {
+    status(): Promise<McpServerStatus>;
+    setReady(ready: boolean): Promise<void>;
+    onToolCall(listener: (request: McpToolCallRequest) => void): () => void;
+    complete(response: McpToolCallResponse): Promise<void>;
   };
 }
 

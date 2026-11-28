@@ -10,6 +10,7 @@ import {
 import type { AgentChunkEnvelope } from "./shared/agent-chat";
 import type { MusicProgressEvent } from "./shared/music-progress-schema";
 import type { MusicFinetuneClearSelectionRequest } from "./shared/music-finetune-schema";
+import type { McpToolCallRequest, McpToolCallResponse } from "./shared/mcp";
 
 const api: ComposerDesktopApi = {
   version: "0.1.0",
@@ -143,6 +144,21 @@ const api: ComposerDesktopApi = {
   chat: {
     load: () => ipcRenderer.invoke(IPC_CHANNELS.chatLoad),
     save: (chat) => ipcRenderer.invoke(IPC_CHANNELS.chatSave, chat),
+  },
+  mcp: {
+    status: () => ipcRenderer.invoke(IPC_CHANNELS.mcpGetStatus),
+    setReady: (ready) => ipcRenderer.invoke(IPC_CHANNELS.mcpSetReady, ready),
+    onToolCall: (listener) => {
+      const wrapped = (
+        _event: Electron.IpcRendererEvent,
+        request: McpToolCallRequest,
+      ) => listener(request);
+      ipcRenderer.on(IPC_CHANNELS.mcpToolCall, wrapped);
+      return () =>
+        ipcRenderer.removeListener(IPC_CHANNELS.mcpToolCall, wrapped);
+    },
+    complete: (response: McpToolCallResponse) =>
+      ipcRenderer.invoke(IPC_CHANNELS.mcpToolResult, response),
   },
   app: {
     onMenuCommand: (listener) => {

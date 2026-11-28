@@ -40,6 +40,8 @@ describe("preload IPC bridge", () => {
     expect(api.files.importAudioData).toBeTypeOf("function");
     expect(api.library.importEntry).toBeTypeOf("function");
     expect(api.chat.save).toBeTypeOf("function");
+    expect(api.mcp.status).toBeTypeOf("function");
+    expect(api.mcp.complete).toBeTypeOf("function");
     expect(api.app.respondToClose).toBeTypeOf("function");
   });
 
@@ -183,6 +185,37 @@ describe("preload IPC bridge", () => {
     expect(removeListener).toHaveBeenCalledWith(
       IPC_CHANNELS.requestSaveBeforeClose,
       saveListener,
+    );
+  });
+
+  it("forwards MCP status, readiness, and tool results", async () => {
+    const onToolCall = vi.fn();
+    const response = {
+      id: "11111111-1111-4111-8111-111111111111",
+      ok: true as const,
+      output: { ok: true },
+    };
+
+    await api.mcp.status();
+    await api.mcp.setReady(true);
+    await api.mcp.complete(response);
+    const unsubscribe = api.mcp.onToolCall(onToolCall);
+    const toolListener = listenerFor(IPC_CHANNELS.mcpToolCall);
+    const request = {
+      id: response.id,
+      name: "getProjectOverview",
+      arguments: {},
+    };
+    toolListener({}, request);
+    unsubscribe();
+
+    expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.mcpGetStatus);
+    expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.mcpSetReady, true);
+    expect(invoke).toHaveBeenCalledWith(IPC_CHANNELS.mcpToolResult, response);
+    expect(onToolCall).toHaveBeenCalledWith(request);
+    expect(removeListener).toHaveBeenCalledWith(
+      IPC_CHANNELS.mcpToolCall,
+      toolListener,
     );
   });
 });
