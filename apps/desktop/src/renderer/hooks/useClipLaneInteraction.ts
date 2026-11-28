@@ -354,7 +354,7 @@ export function useClipLaneInteraction({
       const beat = Math.min(beatFromContextMenuEvent(event), maxBeat);
       return findClipOverlappingBeat(track, beat);
     },
-    [beatFromContextMenuEvent, beatsPerBar],
+    [beatFromContextMenuEvent],
   );
 
   const openLaneContextMenu = useCallback(
@@ -399,7 +399,6 @@ export function useClipLaneInteraction({
     },
     [
       beatFromContextMenuEvent,
-      beatsPerBar,
       clipDragRef,
       clipMenuController,
       laneMenuController,
