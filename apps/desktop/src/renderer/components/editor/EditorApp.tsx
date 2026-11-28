@@ -35,6 +35,7 @@ import {
 } from "@/lib/editor/panel-resize";
 import {
   createEmptyAudioTrack,
+  createEmptyAuxTrack,
   createEmptyMidiTrack,
 } from "@/lib/project";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
@@ -244,6 +245,22 @@ function EditorAppInner() {
     });
   };
 
+  const handleAddAuxTrack = () => {
+    const track = createEmptyAuxTrack(
+      `Aux ${project.tracks.filter((candidate) => candidate.kind === "aux").length + 1}`,
+    );
+    dispatch({ type: "ADD_AUX_TRACK", track });
+    dispatch({
+      type: "SET_SELECTION",
+      selection: {
+        ...project.selection,
+        trackIds: [track.id],
+        clipIds: [],
+        noteIds: [],
+      },
+    });
+  };
+
   /** "Generate audio here" now routes into the unified chat as attached context. */
   const handleOpenAudioGeneration = useCallback(
     (target: AudioGenerationTarget) => {
@@ -384,6 +401,7 @@ function EditorAppInner() {
               importError={importError}
               onAddMidiTrack={handleAddMidiTrack}
               onAddAudioTrack={handleAddAudioTrack}
+              onAddAuxTrack={handleAddAuxTrack}
               onImportMidi={handleMidiImport}
               onImportAudio={handleAudioImport}
             />

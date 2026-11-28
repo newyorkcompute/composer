@@ -5,6 +5,7 @@ import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import { resolveBottomEditorKind } from "./bottom-editor-kind";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createEmptyAuxTrack } from "@/lib/project";
 
 const PROJECT_WITH_AUDIO: Project = {
   ...DEMO_PROJECT,
@@ -76,6 +77,21 @@ describe("resolveBottomEditorKind", () => {
         },
       }),
     ).toBe("audio");
+  });
+
+  it("defaults to midi when an aux track is selected", () => {
+    const aux = createEmptyAuxTrack("Aux 1");
+    expect(
+      resolveBottomEditorKind({
+        ...DEMO_PROJECT,
+        tracks: [...DEMO_PROJECT.tracks, aux],
+        selection: {
+          ...DEMO_PROJECT.selection,
+          clipIds: [],
+          trackIds: [aux.id],
+        },
+      }),
+    ).toBe("midi");
   });
 
   it("defaults to midi with an empty selection", () => {

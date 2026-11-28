@@ -15,6 +15,7 @@ function renderMenu(
     importError: null,
     onAddMidiTrack: vi.fn(),
     onAddAudioTrack: vi.fn(),
+    onAddAuxTrack: vi.fn(),
     onImportMidi: vi.fn(),
     onImportAudio: vi.fn(),
     ...overrides,
@@ -32,6 +33,7 @@ describe("AddTrackMenu", () => {
     const {
       onAddMidiTrack,
       onAddAudioTrack,
+      onAddAuxTrack,
       onImportMidi,
       onImportAudio,
     } = renderMenu();
@@ -60,6 +62,12 @@ describe("AddTrackMenu", () => {
     );
     await user.click(screen.getByRole("menuitem", { name: "Import audio…" }));
     expect(onImportAudio).toHaveBeenCalledTimes(1);
+
+    await user.click(
+      screen.getByRole("button", { name: "Add track or import" }),
+    );
+    await user.click(screen.getByRole("menuitem", { name: "New aux track" }));
+    expect(onAddAuxTrack).toHaveBeenCalledTimes(1);
   });
 
   it("supports keyboard navigation and returns focus to trigger on Escape", async () => {

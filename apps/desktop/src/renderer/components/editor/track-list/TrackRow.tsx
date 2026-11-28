@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useRef, useState, type KeyboardEvent } from "react";
-import { AudioWaveform, Music2 } from "lucide-react";
+import { AudioWaveform, Cable, Music2 } from "lucide-react";
 import {
   createMenuController,
   Menu,
@@ -19,7 +19,9 @@ import {
   type TrackRowProps,
 } from "@/lib/editor/track-list";
 import { TrackMixButton } from "@/components/ui/editor-chrome";
+import { trackHasSends } from "@/lib/project";
 import { TrackInsertsPopover } from "./TrackInsertsPopover";
+import { TrackSendsPopover } from "./TrackSendsPopover";
 import { TrackAutomationPopover } from "./TrackAutomationPopover";
 import { TrackRowContextMenu } from "./TrackRowContextMenu";
 import { TrackRowIdentity } from "./TrackRowIdentity";
@@ -58,6 +60,7 @@ export const TrackRow = memo(function TrackRow({
 
   const openTrack = (event: { stopPropagation: () => void }) => {
     event.stopPropagation();
+    if (track.kind === "aux") return;
     onOpenTrack(track.id);
   };
 
@@ -132,6 +135,8 @@ export const TrackRow = memo(function TrackRow({
         >
           {track.kind === "audio" ? (
             <AudioWaveform className="editor-track-type-icon" strokeWidth={2.25} />
+          ) : track.kind === "aux" ? (
+            <Cable className="editor-track-type-icon" strokeWidth={2.25} />
           ) : (
             <Music2 className="editor-track-type-icon" strokeWidth={2.25} />
           )}
@@ -160,7 +165,10 @@ export const TrackRow = memo(function TrackRow({
             activeTarget={automationUi.visible ? automationUi.target : null}
             isLaneVisible={automationUi.visible && automationUi.trackId === track.id}
           />
-          <TrackInsertsPopover track={track} dispatch={dispatch} />
+          {trackHasSends(track) ? (
+            <TrackSendsPopover track={track} tracks={project.tracks} dispatch={dispatch} />
+          ) : null}
+          <TrackInsertsPopover track={track} tracks={project.tracks} dispatch={dispatch} />
         </div>
 
         <div className="editor-track-ms">

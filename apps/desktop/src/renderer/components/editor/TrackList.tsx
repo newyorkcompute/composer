@@ -16,7 +16,7 @@ import {
 import { resolveTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
 import { bindTrackReorderOverlay } from "@/lib/editor/track-reorder-overlay";
-import type { TrackId } from "@/lib/project";
+import { isAuxTrack, type TrackId } from "@/lib/project";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
 import { resetAutomationLaneUiForProject } from "@/lib/editor/automation-lane-ui-store";
 import { TrackRow } from "./track-list/TrackRow";
@@ -92,7 +92,7 @@ export function TrackList({
   const handleOpenTrack = useCallback(
     (trackId: TrackId) => {
       const track = tracksRef.current.find((candidate) => candidate.id === trackId);
-      if (!track) return;
+      if (!track || isAuxTrack(track)) return;
       dispatch({
         type: "SET_SELECTION",
         selection: createOpenTrackSelection(

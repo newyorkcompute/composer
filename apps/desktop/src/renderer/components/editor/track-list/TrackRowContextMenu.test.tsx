@@ -17,6 +17,7 @@ const automationHidden = { visible: false as const };
 const projectFixture = {
   lengthBars: 4,
   timeSignature: { beatsPerBar: 4, beatUnit: 4 },
+  tracks: [] as const,
 };
 
 function renderTrackRow(

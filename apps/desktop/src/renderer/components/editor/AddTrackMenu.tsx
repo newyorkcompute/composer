@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Upload, FileAudio, ChevronDown } from "lucide-react";
+import { Plus, Upload, FileAudio, ChevronDown, Cable } from "lucide-react";
 import {
   Menu,
   MenuContent,
@@ -15,12 +15,14 @@ export function AddTrackMenu({
   importError,
   onAddMidiTrack,
   onAddAudioTrack,
+  onAddAuxTrack,
   onImportMidi,
   onImportAudio,
 }: {
   importError: string | null;
   onAddMidiTrack: () => void;
   onAddAudioTrack: () => void;
+  onAddAuxTrack: () => void;
   onImportMidi: () => void;
   onImportAudio: () => void;
 }) {
@@ -37,6 +39,9 @@ export function AddTrackMenu({
         break;
       case "import-audio":
         void onImportAudio();
+        break;
+      case "add-aux":
+        onAddAuxTrack();
         break;
     }
   };
@@ -86,6 +91,17 @@ export function AddTrackMenu({
                 <FileAudio size={14} aria-hidden />
               </MenuItemIcon>
               <span>Import audio…</span>
+            </MenuItem>
+          </MenuGroup>
+          <MenuGroup tight>
+            <MenuGroupLabel variant="track" data-track-kind="aux">
+              Bus
+            </MenuGroupLabel>
+            <MenuItem value="add-aux">
+              <MenuItemIcon>
+                <Cable size={14} aria-hidden />
+              </MenuItemIcon>
+              <span>New aux track</span>
             </MenuItem>
           </MenuGroup>
         </MenuContent>

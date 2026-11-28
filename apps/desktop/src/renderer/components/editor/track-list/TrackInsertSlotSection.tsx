@@ -7,7 +7,8 @@ import {
   type TrackInsertSlotId,
   type TrackInserts,
 } from "@composer/desktop/shared/track-inserts";
-import type { StoreAction } from "@/lib/project";
+import { SelectField } from "@/components/ui/select-field";
+import type { StoreAction, Track, TrackId } from "@/lib/project";
 import { TrackInsertParamSlider } from "./TrackInsertParamSlider";
 
 type TrackInsertSlotSectionProps = {
@@ -16,9 +17,14 @@ type TrackInsertSlotSectionProps = {
   slot: TrackInsertSlotId;
   slotState: TrackInserts[TrackInsertSlotId];
   locked: boolean;
+  tracks: readonly Track[];
   dispatch: (action: StoreAction) => void;
   toggleRef?: RefObject<HTMLButtonElement | null>;
 };
+
+function stopRowOverlay(event: { stopPropagation: () => void }) {
+  event.stopPropagation();
+}
 
 export function TrackInsertSlotSection({
   trackId,
@@ -26,6 +32,7 @@ export function TrackInsertSlotSection({
   slot,
   slotState,
   locked,
+  tracks,
   dispatch,
   toggleRef,
 }: TrackInsertSlotSectionProps) {
@@ -141,6 +148,45 @@ export function TrackInsertSlotSection({
             />
           );
         })}
+        {slot === "compressor" ? (
+          <div className="editor-track-insert-sidechain">
+            <label
+              className="editor-track-insert-param-label"
+              htmlFor={`${trackId}-compressor-sidechain`}
+            >
+              Sidechain source
+            </label>
+            <SelectField
+              id={`${trackId}-compressor-sidechain`}
+              editor="instrument"
+              disabled={disabled}
+              value={
+                (slotState as TrackInserts["compressor"]).sidechainSourceTrackId ?? ""
+              }
+              onChange={(event) => {
+                const value = event.target.value;
+                dispatch({
+                  type: "SET_TRACK_COMPRESSOR_SIDECHAIN",
+                  trackId,
+                  sidechainSourceTrackId: value ? (value as TrackId) : null,
+                });
+              }}
+              onClick={stopRowOverlay}
+              onPointerDown={stopRowOverlay}
+              onDoubleClick={stopRowOverlay}
+              aria-label={`${trackName} compressor sidechain source`}
+            >
+              <option value="">None</option>
+              {tracks
+                .filter((candidate) => candidate.id !== trackId)
+                .map((candidate) => (
+                  <option key={candidate.id} value={candidate.id}>
+                    {candidate.name}
+                  </option>
+                ))}
+            </SelectField>
+          </div>
+        ) : null}
       </div>
     </section>
   );

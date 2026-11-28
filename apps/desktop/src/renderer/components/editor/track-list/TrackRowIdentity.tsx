@@ -88,6 +88,8 @@ export function TrackRowIdentity({
         <div className="editor-track-detail">
           {track.kind === "audio" ? (
             <span className="editor-track-kind-label">Audio</span>
+          ) : track.kind === "aux" ? (
+            <span className="editor-track-kind-label">Aux</span>
           ) : (
             <SelectField
               editor="instrument"

@@ -34,7 +34,7 @@ function PopoverTrigger({
 }: React.ComponentProps<typeof UiPopoverTrigger> & {
   variant?: ButtonVariant;
   size?: ButtonSize;
-  editor?: "automation" | "inserts";
+  editor?: "automation" | "inserts" | "sends";
   active?: boolean;
 }) {
   return (
@@ -47,7 +47,7 @@ function PopoverTrigger({
               size: size ?? (variant === "readout" ? "readout" : undefined),
             }),
           editor === "automation" && "editor-track-automation-btn",
-          editor === "inserts" && "editor-track-fx-btn",
+          (editor === "inserts" || editor === "sends") && "editor-track-fx-btn",
           active && "is-active",
         ),
         className,
@@ -66,7 +66,7 @@ function PopoverContent({
   ...props
 }: React.ComponentProps<typeof UiPopoverContent> & {
   padding?: "sm" | "md";
-  editor?: "automation" | "inserts" | "project";
+  editor?: "automation" | "inserts" | "sends" | "project";
 }) {
   return (
     <UiPopoverContent
@@ -77,7 +77,7 @@ function PopoverContent({
           "z-50 m-0 w-72 origin-(--transform-origin) rounded-lg border border-border bg-popover text-popover-foreground shadow-(--shadow-floating) outline-none transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
           padding === "sm" ? "p-2" : "p-3",
           editor === "automation" && "editor-track-automation-popover",
-          editor === "inserts" && "editor-track-inserts-popover",
+          (editor === "inserts" || editor === "sends") && "editor-track-inserts-popover",
           editor === "project" && "editor-project-settings-popover",
         ),
         className,

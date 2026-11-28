@@ -11,7 +11,11 @@ vi.mock("@/hooks/useArrangementSession", () => ({
 }));
 
 const automationHidden = { visible: false as const };
-const projectFixture = { lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } };
+const projectFixture = {
+  lengthBars: 4,
+  timeSignature: { beatsPerBar: 4, beatUnit: 4 },
+  tracks: [] as const,
+};
 
 describe("TrackRow FX interactions", () => {
   it("does not select the row when opening or using the FX popover", async () => {

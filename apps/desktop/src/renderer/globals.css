@@ -782,6 +782,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   color: color-mix(in oklab, var(--clip-audio) 82%, var(--color-text-primary));
 }
 
+.editor-track-menu-heading[data-track-kind="aux"] {
+  margin-top: 0.5rem;
+  color: color-mix(in oklab, var(--accent-selection) 72%, var(--color-text-primary));
+}
+
 .editor-toolbar-group-edit {
   margin-left: auto;
 }
@@ -1974,6 +1979,36 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   color: var(--text-muted);
   font-size: 0.625rem;
   line-height: 1.2;
+}
+
+.editor-track-sends-empty {
+  margin: 0;
+  padding: 0.75rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1.35;
+  text-align: center;
+}
+
+.editor-track-sends-footer {
+  display: flex;
+  justify-content: flex-start;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border-top: 1px solid color-mix(in oklab, var(--border-subtle) 82%, transparent);
+}
+
+.editor-track-send-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.5rem;
+}
+
+.editor-track-insert-sidechain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
 }
 
 .editor-track-insert-params {

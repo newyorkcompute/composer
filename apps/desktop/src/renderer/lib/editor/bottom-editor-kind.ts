@@ -12,6 +12,7 @@ export function resolveBottomEditorKind(project: Project): BottomEditorKind {
     const clipId = project.selection.clipIds[project.selection.clipIds.length - 1] as ClipId;
     for (const track of project.tracks) {
       if (track.clips.some((clip) => clip.id === clipId)) {
+        if (track.kind === "aux") return "midi";
         return track.kind;
       }
     }
@@ -22,7 +23,10 @@ export function resolveBottomEditorKind(project: Project): BottomEditorKind {
       project.selection.trackIds.length - 1
     ] as TrackId;
     const track = project.tracks.find((candidate) => candidate.id === trackId);
-    if (track) return track.kind;
+    if (track) {
+      if (track.kind === "aux") return "midi";
+      return track.kind;
+    }
   }
 
   return "midi";

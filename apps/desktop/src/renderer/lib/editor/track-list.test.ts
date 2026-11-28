@@ -116,7 +116,7 @@ describe("areTrackRowPropsEqual", () => {
     onOpenTrack,
     onBeginTrackDrag,
     automationUi: { visible: false },
-    project: { lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } },
+    project: { lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 }, tracks: [] },
   };
 
   it("skips re-render when row data and callbacks are unchanged", () => {

@@ -33,6 +33,7 @@ function stopRowOverlay(event: { stopPropagation: () => void }) {
 
 type TrackInsertsPopoverProps = {
   track: Track;
+  tracks: readonly Track[];
   dispatch: (action: StoreAction) => void;
 };
 
@@ -48,7 +49,7 @@ function useTrackWarnings(trackId: string) {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
-export function TrackInsertsPopover({ track, dispatch }: TrackInsertsPopoverProps) {
+export function TrackInsertsPopover({ track, tracks, dispatch }: TrackInsertsPopoverProps) {
   const [open, setOpen] = useState(false);
   const headerRef = useRef<HTMLHeadingElement>(null);
   const firstToggleRef = useRef<HTMLButtonElement>(null);
@@ -140,6 +141,7 @@ export function TrackInsertsPopover({ track, dispatch }: TrackInsertsPopoverProp
               slot={slot}
               slotState={track.inserts[slot]}
               locked={track.locked}
+              tracks={tracks}
               dispatch={dispatch}
               toggleRef={index === 0 ? firstToggleRef : undefined}
             />

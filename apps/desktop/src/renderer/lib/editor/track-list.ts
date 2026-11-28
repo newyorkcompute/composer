@@ -27,7 +27,7 @@ export type TrackRowProps = {
   onOpenTrack: (trackId: TrackId) => void;
   onBeginTrackDrag: (event: ReactPointerEvent<HTMLElement>, track: Track) => void;
   automationUi: AutomationLaneUiSnapshot;
-  project: Pick<Project, "lengthBars" | "timeSignature">;
+  project: Pick<Project, "lengthBars" | "timeSignature" | "tracks">;
 };
 
 export function getTrackRowDensity(height: number): TrackRowDensity {

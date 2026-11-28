@@ -17,7 +17,7 @@ function renderPopover(
 describe("TrackInsertsPopover", () => {
   it("opens via mouse and keyboard with chain order labels", async () => {
     const user = userEvent.setup();
-    renderPopover(<TrackInsertsPopover track={createMidiTrackFixture()} dispatch={vi.fn()} />);
+    renderPopover(<TrackInsertsPopover track={createMidiTrackFixture()} tracks={[]} dispatch={vi.fn()} />);
 
     const trigger = screen.getByRole("button", { name: "Lead effects (0 enabled)" });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -36,7 +36,7 @@ describe("TrackInsertsPopover", () => {
 
   it("focuses first enable toggle when opened via keyboard", async () => {
     const user = userEvent.setup();
-    renderPopover(<TrackInsertsPopover track={createMidiTrackFixture()} dispatch={vi.fn()} />);
+    renderPopover(<TrackInsertsPopover track={createMidiTrackFixture()} tracks={[]} dispatch={vi.fn()} />);
 
     const trigger = screen.getByRole("button", { name: "Lead effects (0 enabled)" });
     trigger.focus();
@@ -48,7 +48,7 @@ describe("TrackInsertsPopover", () => {
   it("focuses track heading when locked track opens via keyboard", async () => {
     const user = userEvent.setup();
     renderPopover(
-      <TrackInsertsPopover track={createMidiTrackFixture({ locked: true })} dispatch={vi.fn()} />,
+      <TrackInsertsPopover track={createMidiTrackFixture({ locked: true })} tracks={[]} dispatch={vi.fn()} />,
     );
 
     const trigger = screen.getByRole("button", { name: "Lead effects (0 enabled)" });
@@ -66,6 +66,7 @@ describe("TrackInsertsPopover", () => {
     renderPopover(
       <TrackInsertsPopover
         track={createMidiTrackFixture({ inserts })}
+        tracks={[]}
         dispatch={vi.fn()}
       />,
     );
@@ -78,7 +79,7 @@ describe("TrackInsertsPopover", () => {
   it("dispatches bypass and reset actions once", async () => {
     const user = userEvent.setup();
     const dispatch = vi.fn();
-    renderPopover(<TrackInsertsPopover track={createMidiTrackFixture()} dispatch={dispatch} />);
+    renderPopover(<TrackInsertsPopover track={createMidiTrackFixture()} tracks={[]} dispatch={dispatch} />);
 
     await user.click(screen.getByRole("button", { name: "Lead effects (0 enabled)" }));
 
@@ -104,7 +105,7 @@ describe("TrackInsertsPopover", () => {
   it("allows adjusting params while slot is bypassed", async () => {
     const user = userEvent.setup({ pointerEventsCheck: 0 });
     const dispatch = vi.fn();
-    renderPopover(<TrackInsertsPopover track={createMidiTrackFixture()} dispatch={dispatch} />);
+    renderPopover(<TrackInsertsPopover track={createMidiTrackFixture()} tracks={[]} dispatch={dispatch} />);
 
     await user.click(screen.getByRole("button", { name: "Lead effects (0 enabled)" }));
 
@@ -126,7 +127,7 @@ describe("TrackInsertsPopover", () => {
   it("disables controls and shows locked note for locked tracks", async () => {
     const user = userEvent.setup();
     renderPopover(
-      <TrackInsertsPopover track={createMidiTrackFixture({ locked: true })} dispatch={vi.fn()} />,
+      <TrackInsertsPopover track={createMidiTrackFixture({ locked: true })} tracks={[]} dispatch={vi.fn()} />,
     );
 
     await user.click(screen.getByRole("button", { name: "Lead effects (0 enabled)" }));
@@ -142,6 +143,7 @@ describe("TrackInsertsPopover", () => {
     renderPopover(
       <TrackInsertsPopover
         track={createMidiTrackFixture({ id: "trk-dup-a", name: "Drums & FX" })}
+        tracks={[]}
         dispatch={vi.fn()}
       />,
     );
@@ -160,7 +162,7 @@ describe("TrackInsertsPopover", () => {
       message: "Reverb impulse failed to generate; slot bypassed.",
     });
 
-    renderPopover(<TrackInsertsPopover track={createMidiTrackFixture()} dispatch={vi.fn()} />);
+    renderPopover(<TrackInsertsPopover track={createMidiTrackFixture()} tracks={[]} dispatch={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Lead effects (0 enabled)" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent("Reverb impulse failed");
@@ -175,7 +177,7 @@ describe("TrackInsertsPopover", () => {
     inserts.eq.bypass = false;
 
     renderPopover(
-      <TrackInsertsPopover track={createMidiTrackFixture({ inserts })} dispatch={dispatch} />,
+      <TrackInsertsPopover track={createMidiTrackFixture({ inserts })} tracks={[]} dispatch={dispatch} />,
     );
 
     await user.click(screen.getByRole("button", { name: "Lead effects (1 enabled)" }));
