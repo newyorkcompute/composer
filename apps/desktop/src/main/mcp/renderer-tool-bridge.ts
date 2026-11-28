@@ -22,7 +22,8 @@ interface PendingToolCall {
 /**
  * Forwards one MCP tool call into the renderer that owns the open project.
  * The renderer must mark itself ready after subscribing, so a call that
- * arrives before the editor is mounted fails immediately.
+ * arrives before the editor is mounted fails immediately. Dropping ready,
+ * or finding the window gone, rejects calls still waiting on the renderer.
  */
 export class RendererEditorToolBridge {
   private ready = false;
@@ -40,15 +41,17 @@ export class RendererEditorToolBridge {
 
   setReady(ready: boolean): void {
     this.ready = ready;
+    if (!ready) this.failPending("Composer editor is not open.");
   }
 
   call(name: string, input: unknown): Promise<unknown> {
-    if (!this.ready) {
-      return Promise.reject(new Error("Composer editor is not ready."));
-    }
     const target = this.options.getTarget();
     if (!target || target.isDestroyed()) {
+      this.setReady(false);
       return Promise.reject(new Error("Composer editor is not open."));
+    }
+    if (!this.ready) {
+      return Promise.reject(new Error("Composer editor is not ready."));
     }
 
     const request = mcpToolCallRequestSchema.parse({
@@ -93,5 +96,14 @@ export class RendererEditorToolBridge {
       return;
     }
     pending.resolve(parsed.data.output);
+  }
+
+  private failPending(message: string): void {
+    const pending = [...this.pending.values()];
+    this.pending.clear();
+    for (const call of pending) {
+      clearTimeout(call.timer);
+      call.reject(new Error(message));
+    }
   }
 }

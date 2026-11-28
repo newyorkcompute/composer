@@ -6,7 +6,11 @@ import type { McpToolCallRequest } from "../../shared/mcp";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
 import { executeEditorControl } from "@/lib/agent/execute-editor-control";
-import { useProjectStore } from "@/hooks/useProjectStore";
+import { useProjectStore, useProjectStoreMeta } from "@/hooks/useProjectStore";
+import {
+  beginEditorControlBusy,
+  endEditorControlBusy,
+} from "@/lib/preview/composer-chat-activity";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 
@@ -21,6 +25,7 @@ export interface EditorMcpBridgeOptions {
  */
 export function useEditorMcpBridge(options: EditorMcpBridgeOptions): void {
   const { store, dispatch, projectGeneration } = useProjectStore();
+  const { projectSessionReady } = useProjectStoreMeta();
   const storeRef = useRef(store);
   const dispatchRef = useRef(dispatch);
   const generationRef = useRef(projectGeneration);
@@ -36,21 +41,33 @@ export function useEditorMcpBridge(options: EditorMcpBridgeOptions): void {
   });
 
   useEffect(() => {
+    // Recovery replaces the empty startup project. Accepting calls before
+    // that would report success against state that is about to be discarded.
+    if (!projectSessionReady) return;
+
     const unsubscribe = window.composer.mcp.onToolCall((request) => {
-      void withEditorToolLock(() => runEditorMcpCall(request, {
-        getStore: () => storeRef.current,
-        dispatch: (action) => dispatchRef.current(action),
-        getProjectGeneration: () => generationRef.current,
-        getAudioStemSeparationTarget: () => stemTargetRef.current,
-        getAudioReferenceConditioningTarget: () => referenceTargetRef.current,
-      }));
+      beginEditorControlBusy();
+      void withEditorToolLock(() =>
+        runEditorMcpCall(request, {
+          getStore: () => storeRef.current,
+          dispatch: (action) => dispatchRef.current(action),
+          getProjectGeneration: () => generationRef.current,
+          getAudioStemSeparationTarget: () => stemTargetRef.current,
+          getAudioReferenceConditioningTarget: () =>
+            referenceTargetRef.current,
+        }),
+      )
+        .finally(() => {
+          endEditorControlBusy();
+        })
+        .catch(() => undefined);
     });
     void window.composer.mcp.setReady(true);
     return () => {
       void window.composer.mcp.setReady(false);
       unsubscribe();
     };
-  }, []);
+  }, [projectSessionReady]);
 }
 
 async function runEditorMcpCall(

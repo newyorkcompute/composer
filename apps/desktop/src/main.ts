@@ -52,6 +52,7 @@ if (started) {
 
 let mainWindow: BrowserWindow | null = null;
 let projectService: ProjectService | null = null;
+let editorToolBridge: RendererEditorToolBridge | null = null;
 
 const appState: MainAppState = {
   projectContentDirty: false,
@@ -458,6 +459,7 @@ const createWindow = () => {
   });
 
   mainWindow.on("closed", () => {
+    editorToolBridge?.setReady(false);
     mainWindow = null;
     appState.forceClose = false;
   });
@@ -508,6 +510,7 @@ app.whenReady().then(async () => {
       return mainWindow.webContents;
     },
   });
+  editorToolBridge = toolBridge;
   const mcpServer = new EditorMcpServer({
     callTool: (name, input) => toolBridge.call(name, input),
   });

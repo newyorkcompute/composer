@@ -63,4 +63,33 @@ describe("RendererEditorToolBridge", () => {
     const bridge = new RendererEditorToolBridge({ getTarget: target });
     expect(() => bridge.settle({ id: "nope" })).toThrow(/invalid mcp tool result/i);
   });
+
+  it("rejects in-flight calls when the editor closes", async () => {
+    const editor = target();
+    const bridge = new RendererEditorToolBridge({ getTarget: () => editor });
+    bridge.setReady(true);
+    const pending = bridge.call("setTempo", { tempo: 90 });
+    const closed = expect(pending).rejects.toThrow("Composer editor is not open.");
+    bridge.setReady(false);
+    await closed;
+    await expect(bridge.call("getProjectOverview", {})).rejects.toThrow(
+      /not ready/,
+    );
+  });
+
+  it("rejects in-flight calls when the window is already gone", async () => {
+    let open = true;
+    const editor = target();
+    const bridge = new RendererEditorToolBridge({
+      getTarget: () => (open ? editor : null),
+    });
+    bridge.setReady(true);
+    const pending = bridge.call("setTempo", { tempo: 90 });
+    const closed = expect(pending).rejects.toThrow("Composer editor is not open.");
+    open = false;
+    await expect(bridge.call("getProjectOverview", {})).rejects.toThrow(
+      "Composer editor is not open.",
+    );
+    await closed;
+  });
 });
