@@ -57,10 +57,7 @@ import {
   clearTrackInsertWarningsForTrack,
   publishTrackInsertWarning,
 } from "./track-insert-warning-store";
-import {
-  activeCompressorSidechainSourceId,
-  trackInsertsPlaybackSignature,
-} from "@composer/desktop/shared/track-inserts";
+import { trackInsertsPlaybackSignature } from "@composer/desktop/shared/track-inserts";
 import { trackAutomationPlaybackSignature } from "@composer/desktop/shared/track-automation";
 import {
   disposeAllSendNodes,
@@ -68,6 +65,10 @@ import {
   syncTrackSendNodes,
   type PlaybackSendNode,
 } from "./track-send-routing";
+import {
+  desiredSidechainSourceId,
+  wireSidechainKeyTap,
+} from "./sidechain-routing";
 import { trackHasSends } from "@/lib/project";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import {
@@ -327,33 +328,22 @@ class PlaybackEngine {
   }
 
   private syncChannelSidechain(track: Track, channel: PlaybackTrackChannel): void {
-    const desiredSourceId = activeCompressorSidechainSourceId(track.inserts);
-    const sidechainInput = getTrackInsertSidechainInput(channel.insertChain);
-
-    if (!sidechainInput || !desiredSourceId) {
-      if (channel.sidechainSourceTrackId !== null) {
-        channel.sidechainSourceTrackId = null;
-      }
+    const desiredSourceId = desiredSidechainSourceId(track.inserts);
+    if (channel.sidechainSourceTrackId === desiredSourceId && desiredSourceId) {
       return;
     }
-
-    if (channel.sidechainSourceTrackId === desiredSourceId) return;
-
-    const sourceTrack = this.project?.tracks.find((candidate) => candidate.id === desiredSourceId);
-    if (!sourceTrack || sourceTrack.id === track.id) {
-      channel.sidechainSourceTrackId = null;
-      return;
+    // Ensure source channel exists before resolving its post-fader tap.
+    if (desiredSourceId) {
+      const sourceTrack = this.project?.tracks.find((candidate) => candidate.id === desiredSourceId);
+      if (sourceTrack) this.getChannel(sourceTrack);
     }
-
-    try {
-      sidechainInput.disconnect();
-    } catch {
-      // Fresh node or already disconnected.
-    }
-
-    const sourceChannel = this.getChannel(sourceTrack);
-    sourceChannel.postFaderTap.connect(sidechainInput);
-    channel.sidechainSourceTrackId = desiredSourceId;
+    channel.sidechainSourceTrackId = wireSidechainKeyTap({
+      sidechainInput: getTrackInsertSidechainInput(channel.insertChain),
+      desiredSourceId,
+      previousSourceId: channel.sidechainSourceTrackId,
+      selfTrackId: track.id,
+      resolvePostFaderTap: (trackId) => this.trackChannels.get(trackId)?.postFaderTap ?? null,
+    });
   }
 
   private disposeTrackSynths(trackId: string): void {

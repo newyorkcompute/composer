@@ -21,7 +21,6 @@ import {
   type InstrumentId,
 } from "./instruments";
 import type { Project } from "@/lib/project";
-import { activeCompressorSidechainSourceId } from "@composer/desktop/shared/track-inserts";
 import {
   createTrackInsertChain,
   getTrackInsertSidechainInput,
@@ -30,6 +29,10 @@ import {
 } from "./track-insert-chain";
 import { applyTrackAutomationSchedule, captureBounceTrackAutomationEvents, type AppliedAutomationEvent } from "./track-automation-audio";
 import { syncTrackSendNodes, type PlaybackSendNode } from "./track-send-routing";
+import {
+  desiredSidechainSourceId,
+  wireSidechainKeyTap,
+} from "./sidechain-routing";
 
 export type BounceEffectWarning = {
   trackId: string;
@@ -480,15 +483,14 @@ async function renderSchedule(
       }
 
       for (const entry of channelNodes) {
-        const sidechainSourceId = activeCompressorSidechainSourceId(
-          entry.channel.inserts,
-        );
-        const sidechainInput = getTrackInsertSidechainInput(entry.insertChain);
-        if (!sidechainInput || !sidechainSourceId) continue;
-        if (sidechainSourceId === entry.channel.trackId) continue;
-        const source = nodesByTrackId.get(sidechainSourceId);
-        if (!source) continue;
-        source.postFaderTap.connect(sidechainInput);
+        wireSidechainKeyTap({
+          sidechainInput: getTrackInsertSidechainInput(entry.insertChain),
+          desiredSourceId: desiredSidechainSourceId(entry.channel.inserts),
+          previousSourceId: null,
+          selfTrackId: entry.channel.trackId,
+          resolvePostFaderTap: (trackId) =>
+            nodesByTrackId.get(trackId)?.postFaderTap ?? null,
+        });
       }
 
       for (const { channel, panner, automationGain } of channelNodes) {

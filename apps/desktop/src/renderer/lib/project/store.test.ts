@@ -1634,3 +1634,83 @@ describe("DEMO_PROJECT", () => {
     expect(DEMO_PROJECT.tracks.find((t) => t.id === "trk-arp")?.clips).toEqual([]);
   });
 });
+
+describe("mixer sends, aux, and sidechain", () => {
+  it("adds aux tracks and routes sends from midi/audio sources", () => {
+    let state = createInitialStore({
+      ...DEMO_PROJECT,
+      tracks: [],
+    });
+    const midi = {
+      id: "trk-src",
+      name: "Source",
+      kind: "midi" as const,
+      instrumentId: "basic-synth" as const,
+      mute: false,
+      solo: false,
+      volume: 0.8,
+      pan: 0,
+      locked: false,
+      inserts: createDefaultTrackInserts(),
+      automation: createDefaultTrackAutomation(),
+      sends: createDefaultTrackSends(),
+      clips: [],
+    };
+    const aux = {
+      id: "trk-aux",
+      name: "Aux 1",
+      kind: "aux" as const,
+      mute: false,
+      solo: false,
+      volume: 0.8,
+      pan: 0,
+      locked: false,
+      inserts: createDefaultTrackInserts(),
+      automation: createDefaultTrackAutomation(),
+      clips: [] as const,
+    };
+    state = projectReducer(state, { type: "ADD_MIDI_TRACK", track: midi });
+    state = projectReducer(state, { type: "ADD_AUX_TRACK", track: aux });
+    state = projectReducer(state, {
+      type: "ADD_TRACK_SEND",
+      trackId: "trk-src",
+      destTrackId: "trk-aux",
+      gain: 0.4,
+    });
+
+    const source = state.committed.tracks.find((t) => t.id === "trk-src");
+    expect(source?.kind).toBe("midi");
+    if (source?.kind !== "midi") throw new Error("expected midi");
+    expect(source.sends).toHaveLength(1);
+    expect(source.sends[0]?.destTrackId).toBe("trk-aux");
+    expect(source.sends[0]?.gain).toBe(0.4);
+
+    const sendId = source.sends[0]!.id;
+    state = projectReducer(state, {
+      type: "SET_TRACK_SEND_GAIN",
+      trackId: "trk-src",
+      sendId,
+      gain: 0.75,
+    });
+    state = projectReducer(state, {
+      type: "SET_TRACK_COMPRESSOR_SIDECHAIN",
+      trackId: "trk-aux",
+      sidechainSourceTrackId: "trk-src",
+    });
+    expect(
+      state.committed.tracks.find((t) => t.id === "trk-src") &&
+        (state.committed.tracks.find((t) => t.id === "trk-src") as typeof source).sends[0]
+          ?.gain,
+    ).toBe(0.75);
+    expect(
+      state.committed.tracks.find((t) => t.id === "trk-aux")?.inserts.compressor
+        .sidechainSourceTrackId,
+    ).toBe("trk-src");
+
+    state = projectReducer(state, { type: "REMOVE_TRACKS", trackIds: ["trk-aux"] });
+    const after = state.committed.tracks.find((t) => t.id === "trk-src");
+    expect(after?.kind).toBe("midi");
+    if (after?.kind !== "midi") throw new Error("expected midi");
+    expect(after.sends).toEqual([]);
+  });
+});
