@@ -19,6 +19,7 @@ import { usePianoRollKeyboardAudition } from "@/hooks/usePianoRollKeyboardAuditi
 import { type MidiClip, type MidiNote } from "@/lib/project";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { cn } from "@/lib/utils";
+import type { MidiDetailView } from "./midi-detail-view";
 
 interface PianoRollProps {
   collapsed: boolean;
@@ -31,6 +32,8 @@ interface PianoRollProps {
     max: number;
     default: number;
   };
+  detailView?: MidiDetailView;
+  onDetailViewChange?: (view: MidiDetailView) => void;
 }
 
 export function PianoRoll({
@@ -40,6 +43,8 @@ export function PianoRoll({
   onPanelHeightPreview,
   onPanelHeightChange,
   panelHeightBounds,
+  detailView,
+  onDetailViewChange,
 }: PianoRollProps) {
   const { project, store, dispatch } = useProjectStoreWithSelection();
   const {
@@ -261,6 +266,8 @@ export function PianoRoll({
       <PianoRollHeader
         collapsed={collapsed}
         onCollapsedChange={onCollapsedChange}
+        detailView={detailView}
+        onDetailViewChange={onDetailViewChange}
         selectedClip={selectedClip}
         isPreviewClip={isPreviewClip}
         isLockedClip={isLockedClip}

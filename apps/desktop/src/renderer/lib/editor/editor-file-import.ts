@@ -17,6 +17,10 @@ import {
 } from "@/lib/editor/import-guard";
 import { importMidiToClip, MidiImportError } from "@/lib/midi/io";
 import {
+  importMusicXmlToClip,
+  MusicXmlImportError,
+} from "@/lib/score/musicxml";
+import {
   barsToBeats,
   type Beat,
   type Project,
@@ -37,6 +41,7 @@ import {
 import type {
   ImportedAudioFile,
   ImportedMidiFile,
+  ImportedMusicXmlFile,
   ImportContext,
 } from "../../../shared/ipc";
 
@@ -140,6 +145,78 @@ export async function applyImportedMidi(
   return result.placement;
 }
 
+export async function applyImportedMusicXml(
+  committed: Project,
+  imported: ImportedMusicXmlFile,
+  options: DropImportOptions,
+  token: ImportGuardSnapshot,
+  deps: EditorFileImportDeps,
+): Promise<{ trackId: TrackId; startBeat: Beat; durationBeats: Beat }> {
+  if (isImportStale(deps.guard.get(), token)) {
+    throw new Error("Import was cancelled because the project changed.");
+  }
+
+  const xmlText = new TextDecoder().decode(imported.data);
+
+  const resolvedStartBeat =
+    options.startBeat ??
+    barsToBeats(
+      committed.selection.barRange?.startBar ?? 0,
+      committed.timeSignature,
+    );
+
+  let parsedClip: ReturnType<typeof importMusicXmlToClip>;
+  try {
+    parsedClip = importMusicXmlToClip(
+      xmlText,
+      "pending-import-track",
+      committed,
+      resolvedStartBeat,
+    );
+  } catch (error) {
+    if (error instanceof MusicXmlImportError) {
+      throw error;
+    }
+    throw new MusicXmlImportError(
+      error instanceof Error ? error.message : "MusicXML import failed.",
+    );
+  }
+
+  const fitted = fitClipWithinProject(
+    parsedClip.startBeat,
+    parsedClip.durationBeats,
+    committed.lengthBars,
+    committed.timeSignature.beatsPerBar,
+  );
+  if (!fitted) {
+    throw new MusicXmlImportError(
+      "Imported MusicXML does not fit in the project timeline.",
+    );
+  }
+
+  if (isImportStale(deps.guard.get(), token)) {
+    throw new Error("Import was cancelled because the project changed.");
+  }
+
+  const result = buildImportedMidiApply({
+    parsedClip,
+    fitted,
+    options,
+    tracks: committed.tracks,
+    selectedTrackIds: committed.selection.trackIds,
+    selection: committed.selection,
+    fileName: imported.name,
+  });
+
+  deps.dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
+  deps.dispatch({
+    type: "SET_SELECTION",
+    selection: result.selection,
+  });
+
+  return result.placement;
+}
+
 export async function applyImportedAudio(
   committed: Project,
   imported: ImportedAudioFile,
@@ -210,7 +287,7 @@ export async function importDroppedFiles(
   const files = Array.from(fileList);
   const supported = files.filter((file) => classifyImportFileName(file.name));
   if (supported.length === 0) {
-    return "Drop a MIDI (.mid/.midi) or audio file to import.";
+    return "Drop a MIDI (.mid/.midi), MusicXML (.musicxml), or audio file to import.";
   }
 
   try {
@@ -231,11 +308,12 @@ export async function importDroppedFiles(
 
     const kind = classifyImportFileName(file.name);
     if (!kind) continue;
+    const batchKind = kind === "musicxml" ? "midi" : kind;
     const fileOptions = resolveBatchFileOptions(
       batchState,
       dropOptions,
       index,
-      kind,
+      batchKind,
     );
 
     try {
@@ -256,6 +334,18 @@ export async function importDroppedFiles(
         batchState = recordBatchClipPlacement(batchState, {
           ...placement,
           kind,
+        });
+      } else if (kind === "musicxml") {
+        const placement = await applyImportedMusicXml(
+          committed,
+          { name: file.name, data: bytes },
+          fileOptions,
+          token,
+          deps,
+        );
+        batchState = recordBatchClipPlacement(batchState, {
+          ...placement,
+          kind: "midi",
         });
       } else if (kind === "audio") {
         assertSupportedAudioBytes(bytes, file.name);

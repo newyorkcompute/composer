@@ -16,6 +16,7 @@ import { BrowserWindow, dialog, net } from "electron";
 import {
   isAudioFileName,
   isMidiFileName,
+  isMusicXmlFileName,
 } from "../shared/import-file-types";
 import { assertImportFileSize, MAX_IMPORT_FILE_BYTES } from "../shared/import-limits";
 import {
@@ -30,6 +31,7 @@ import type { Project } from "../renderer/lib/project";
 import type {
   ImportedAudioFile,
   ImportedMidiFile,
+  ImportedMusicXmlFile,
   OpenProjectResult,
   ProjectSessionResult,
   RecentProject,
@@ -555,6 +557,27 @@ export class ProjectService {
     };
   }
 
+  async importMusicXmlFromPath(
+    filePath: string,
+  ): Promise<ImportedMusicXmlFile> {
+    if (!isMusicXmlFileName(filePath)) {
+      throw new Error(
+        "Unsupported file type. Expected a MusicXML file (.musicxml).",
+      );
+    }
+    const fileStat = await stat(filePath);
+    if (!fileStat.isFile()) {
+      throw new Error("MusicXML import path is not a regular file.");
+    }
+    assertImportFileSize(fileStat.size, path.basename(filePath));
+    const data = new Uint8Array(await readFile(filePath));
+    assertImportFileSize(data.byteLength, path.basename(filePath));
+    return {
+      name: path.basename(filePath),
+      data,
+    };
+  }
+
   async importAudioFromPath(filePath: string): Promise<ImportedAudioFile> {
     if (!isAudioFileName(filePath)) {
       throw new Error(
@@ -647,6 +670,20 @@ export class ProjectService {
     return this.importMidiFromPath(result.filePaths[0]);
   }
 
+  async importMusicXml(
+    parent: BrowserWindow,
+  ): Promise<ImportedMusicXmlFile | null> {
+    const result = await dialog.showOpenDialog(parent, {
+      title: "Import MusicXML",
+      properties: ["openFile"],
+      filters: [
+        { name: "MusicXML files", extensions: ["musicxml"] },
+      ],
+    });
+    if (result.canceled || !result.filePaths[0]) return null;
+    return this.importMusicXmlFromPath(result.filePaths[0]);
+  }
+
   async importAudio(parent: BrowserWindow): Promise<ImportedAudioFile | null> {
     const result = await dialog.showOpenDialog(parent, {
       title: "Import audio",
@@ -671,6 +708,21 @@ export class ProjectService {
       title: "Export MIDI",
       defaultPath: suggestedName,
       filters: [{ name: "MIDI file", extensions: ["mid"] }],
+    });
+    if (result.canceled || !result.filePath) return false;
+    await writeFile(result.filePath, data);
+    return true;
+  }
+
+  async exportMusicXml(
+    parent: BrowserWindow,
+    suggestedName: string,
+    data: Uint8Array,
+  ): Promise<boolean> {
+    const result = await dialog.showSaveDialog(parent, {
+      title: "Export MusicXML",
+      defaultPath: suggestedName,
+      filters: [{ name: "MusicXML file", extensions: ["musicxml"] }],
     });
     if (result.canceled || !result.filePath) return false;
     await writeFile(result.filePath, data);

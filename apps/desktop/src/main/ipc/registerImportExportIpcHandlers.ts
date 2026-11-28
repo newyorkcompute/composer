@@ -17,6 +17,9 @@ export function registerImportExportIpcHandlers(
   ipcMain.handle(IPC_CHANNELS.importMidi, (event) => {
     return service.importMidi(trustedWindow(event));
   });
+  ipcMain.handle(IPC_CHANNELS.importMusicXml, (event) => {
+    return service.importMusicXml(trustedWindow(event));
+  });
   ipcMain.handle(IPC_CHANNELS.importAudio, (event) => {
     return service.importAudio(trustedWindow(event));
   });
@@ -60,6 +63,21 @@ export function registerImportExportIpcHandlers(
         throw new Error("Invalid MIDI export request.");
       }
       return service.exportMidi(window, suggestedName, data);
+    },
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.exportMusicXml,
+    (event, suggestedName: unknown, data: unknown) => {
+      const window = trustedWindow(event);
+      if (
+        typeof suggestedName !== "string" ||
+        suggestedName.length < 1 ||
+        suggestedName.length > 240 ||
+        !(data instanceof Uint8Array)
+      ) {
+        throw new Error("Invalid MusicXML export request.");
+      }
+      return service.exportMusicXml(window, suggestedName, data);
     },
   );
   ipcMain.handle(

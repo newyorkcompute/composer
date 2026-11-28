@@ -73,10 +73,12 @@ describe("preload IPC bridge", () => {
       hasActivePreview: false,
     });
     await api.files.importMidi();
+    await api.files.importMusicXml();
     await api.files.importAudio();
     await api.files.importAudioData("take.wav", bytes, context);
     await api.files.deleteStagedAsset("assets/take.wav", context);
     await api.files.exportMidi("part.mid", bytes);
+    await api.files.exportMusicXml("part.musicxml", bytes);
     await api.files.exportWav("mix.wav", bytes);
     await api.files.exportWavStems([{ fileName: "drums.wav", data: bytes }]);
     await api.library.listRoots();
@@ -119,10 +121,12 @@ describe("preload IPC bridge", () => {
         { hasUnsavedContent: true, hasActivePreview: false },
       ],
       [IPC_CHANNELS.importMidi],
+      [IPC_CHANNELS.importMusicXml],
       [IPC_CHANNELS.importAudio],
       [IPC_CHANNELS.importAudioData, "take.wav", bytes, context],
       [IPC_CHANNELS.deleteStagedAsset, "assets/take.wav", context],
       [IPC_CHANNELS.exportMidi, "part.mid", bytes],
+      [IPC_CHANNELS.exportMusicXml, "part.musicxml", bytes],
       [IPC_CHANNELS.exportWav, "mix.wav", bytes],
       [IPC_CHANNELS.exportWavStems, [{ fileName: "drums.wav", data: bytes }]],
       [IPC_CHANNELS.libraryListRoots],

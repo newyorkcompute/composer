@@ -2,6 +2,7 @@
 
 import { useMemo, type RefObject } from "react";
 import {
+  findSelectedMidiClip,
   isPreviewOnlyClip,
   sourceDurationForMidiClip,
   type MidiClip,
@@ -80,21 +81,6 @@ export type PianoRollClipContext = {
   visibleNotes: readonly MidiNote[];
   snapBeats: number | null;
 };
-
-function findSelectedMidiClip(
-  project: Project,
-): { clip: MidiClip; trackId: TrackId } | null {
-  if (project.selection.clipIds.length !== 1) return null;
-  const clipId = project.selection.clipIds[0];
-  for (const track of project.tracks) {
-    if (track.kind !== "midi") continue;
-    const clip = track.clips.find((candidate) => candidate.id === clipId);
-    if (clip) {
-      return { clip, trackId: track.id };
-    }
-  }
-  return null;
-}
 
 function pitchesForRowRange(startIndex: number, endIndex: number): number[] {
   const pitches: number[] = [];

@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   AUDIO_EXTENSIONS,
   MIDI_EXTENSIONS,
+  MUSICXML_EXTENSIONS,
   classifyImportFileName,
   extensionOf,
   isAudioFileName,
   isMidiFileName,
+  isMusicXmlFileName,
 } from "./import-file-types";
 
 describe("extensionOf", () => {
@@ -28,6 +30,12 @@ describe("classifyImportFileName", () => {
     );
   });
 
+  it("classifies .musicxml as musicxml but not bare .xml", () => {
+    expect(classifyImportFileName("score.musicxml")).toBe("musicxml");
+    expect(classifyImportFileName("SCORE.MUSICXML")).toBe("musicxml");
+    expect(classifyImportFileName("config.xml")).toBeNull();
+  });
+
   it.each(AUDIO_EXTENSIONS)("classifies .%s as audio", (extension) => {
     expect(classifyImportFileName(`vocal.${extension}`)).toBe("audio");
     expect(classifyImportFileName(`VOCAL.${extension.toUpperCase()}`)).toBe(
@@ -46,6 +54,17 @@ describe("isMidiFileName", () => {
   it("matches midi extensions only", () => {
     expect(isMidiFileName("beat.mid")).toBe(true);
     expect(isMidiFileName("beat.wav")).toBe(false);
+  });
+});
+
+describe("isMusicXmlFileName", () => {
+  it.each(MUSICXML_EXTENSIONS)("matches .%s for dialogs", (extension) => {
+    expect(isMusicXmlFileName(`part.${extension}`)).toBe(true);
+    expect(isMusicXmlFileName(`part.${extension.toUpperCase()}`)).toBe(true);
+  });
+
+  it("does not match unrelated extensions", () => {
+    expect(isMusicXmlFileName("notes.mid")).toBe(false);
   });
 });
 

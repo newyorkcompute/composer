@@ -16,6 +16,7 @@ function renderMenu(
     onAddMidiTrack: vi.fn(),
     onAddAudioTrack: vi.fn(),
     onImportMidi: vi.fn(),
+    onImportMusicXml: vi.fn(),
     onImportAudio: vi.fn(),
     ...overrides,
   };
@@ -33,6 +34,7 @@ describe("AddTrackMenu", () => {
       onAddMidiTrack,
       onAddAudioTrack,
       onImportMidi,
+      onImportMusicXml,
       onImportAudio,
     } = renderMenu();
 
@@ -48,6 +50,14 @@ describe("AddTrackMenu", () => {
     );
     await user.click(screen.getByRole("menuitem", { name: "Import MIDI…" }));
     expect(onImportMidi).toHaveBeenCalledTimes(1);
+
+    await user.click(
+      screen.getByRole("button", { name: "Add track or import" }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "Import MusicXML…" }),
+    );
+    expect(onImportMusicXml).toHaveBeenCalledTimes(1);
 
     await user.click(
       screen.getByRole("button", { name: "Add track or import" }),

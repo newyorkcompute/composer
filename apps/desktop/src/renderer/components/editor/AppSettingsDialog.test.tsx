@@ -86,10 +86,12 @@ function createComposerMock(): ComposerDesktopApi {
     },
     files: {
       importMidi: vi.fn(),
+      importMusicXml: vi.fn(),
       importAudio: vi.fn(),
       importAudioData: vi.fn(),
       deleteStagedAsset: vi.fn(),
       exportMidi: vi.fn(),
+      exportMusicXml: vi.fn(),
       exportWav: vi.fn(),
       exportWavStems: vi.fn(),
     },

@@ -143,10 +143,12 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
     exportWav,
     exportStems,
     exportMidi,
+    exportMusicXml,
     cancelBounce,
     exportNotice,
     isBouncing,
     canExportMidi,
+    canExportMusicXml,
     bounceProgressText,
     exportConfirmController,
   } = useProjectExport();
@@ -294,6 +296,7 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
             exportOpen={exportOpen}
             onExportOpenChange={setExportOpen}
             canExportMidi={canExportMidi}
+            canExportMusicXml={canExportMusicXml}
             onExportWav={() => {
               setExportOpen(false);
               void exportWav();
@@ -301,6 +304,10 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
             onExportMidi={() => {
               setExportOpen(false);
               void exportMidi();
+            }}
+            onExportMusicXml={() => {
+              setExportOpen(false);
+              void exportMusicXml();
             }}
             onExportStems={() => {
               setExportOpen(false);

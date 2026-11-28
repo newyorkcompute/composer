@@ -16,12 +16,14 @@ export function AddTrackMenu({
   onAddMidiTrack,
   onAddAudioTrack,
   onImportMidi,
+  onImportMusicXml,
   onImportAudio,
 }: {
   importError: string | null;
   onAddMidiTrack: () => void;
   onAddAudioTrack: () => void;
   onImportMidi: () => void;
+  onImportMusicXml: () => void;
   onImportAudio: () => void;
 }) {
   const handleAction = (value: string) => {
@@ -31,6 +33,9 @@ export function AddTrackMenu({
         break;
       case "import-midi":
         void onImportMidi();
+        break;
+      case "import-musicxml":
+        void onImportMusicXml();
         break;
       case "add-audio":
         onAddAudioTrack();
@@ -69,6 +74,12 @@ export function AddTrackMenu({
                 <Upload size={14} aria-hidden />
               </MenuItemIcon>
               <span>Import MIDI…</span>
+            </MenuItem>
+            <MenuItem value="import-musicxml">
+              <MenuItemIcon>
+                <Upload size={14} aria-hidden />
+              </MenuItemIcon>
+              <span>Import MusicXML…</span>
             </MenuItem>
           </MenuGroup>
           <MenuGroup tight>

@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { TransportBar } from "./TransportBar";
-import { PianoRoll } from "./PianoRoll";
+import { MidiEditor } from "./MidiEditor";
 import { AudioEditor } from "./AudioEditor";
+import { useProjectExport } from "@/hooks/useProjectExport";
 import { RightRail, type RightRailTab } from "./RightRail";
 import { AppSettingsDialog } from "./AppSettingsDialog";
 import { AddTrackMenu } from "./AddTrackMenu";
@@ -96,6 +97,7 @@ function EditorAppInner() {
     audioReferenceConditioningTarget,
   });
   const recording = useRecording();
+  const { exportMusicXml } = useProjectExport();
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
   const [planOpenRequest, setPlanOpenRequest] =
     useState<ExternalPlanOpenRequest | null>(null);
@@ -192,6 +194,7 @@ function EditorAppInner() {
     importError,
     isFileDragOver,
     handleMidiImport,
+    handleMusicXmlImport,
     handleAudioImport,
     handleFileDragEnter,
     handleFileDragOver,
@@ -385,6 +388,7 @@ function EditorAppInner() {
               onAddMidiTrack={handleAddMidiTrack}
               onAddAudioTrack={handleAddAudioTrack}
               onImportMidi={handleMidiImport}
+              onImportMusicXml={handleMusicXmlImport}
               onImportAudio={handleAudioImport}
             />
             <div className="editor-toolbar-group editor-toolbar-group-edit" role="group" aria-label="Edit controls">
@@ -435,13 +439,19 @@ function EditorAppInner() {
               onOpenCompositionPlan={handleOpenCompositionPlan}
             />
           ) : (
-            <PianoRoll
+            <MidiEditor
               collapsed={false}
               onCollapsedChange={setBottomEditorCollapsed}
               panelHeight={pianoRollExpandedHeight}
               onPanelHeightPreview={previewPianoRollHeight}
               onPanelHeightChange={setPianoRollPanelHeight}
               panelHeightBounds={pianoRollSizeBounds}
+              onExportMusicXml={() => {
+                void exportMusicXml();
+              }}
+              onImportMusicXml={() => {
+                void handleMusicXmlImport();
+              }}
             />
           ))}
       </main>

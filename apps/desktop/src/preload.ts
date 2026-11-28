@@ -117,6 +117,7 @@ const api: ComposerDesktopApi = {
   },
   files: {
     importMidi: () => ipcRenderer.invoke(IPC_CHANNELS.importMidi),
+    importMusicXml: () => ipcRenderer.invoke(IPC_CHANNELS.importMusicXml),
     importAudio: () => ipcRenderer.invoke(IPC_CHANNELS.importAudio),
     importAudioData: (name, data, context) =>
       ipcRenderer.invoke(IPC_CHANNELS.importAudioData, name, data, context),
@@ -124,6 +125,8 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.deleteStagedAsset, assetPath, context),
     exportMidi: (suggestedName, data) =>
       ipcRenderer.invoke(IPC_CHANNELS.exportMidi, suggestedName, data),
+    exportMusicXml: (suggestedName, data) =>
+      ipcRenderer.invoke(IPC_CHANNELS.exportMusicXml, suggestedName, data),
     exportWav: (suggestedName, data) =>
       ipcRenderer.invoke(IPC_CHANNELS.exportWav, suggestedName, data),
     exportWavStems: (stems) =>

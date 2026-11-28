@@ -78,7 +78,9 @@ export function buildImportedMidiApply(args: {
   const patches: ProjectPatch[] = [];
 
   if (!trackId) {
-    const track = createEmptyMidiTrack(fileName.replace(/\.(mid|midi)$/i, ""));
+    const track = createEmptyMidiTrack(
+      fileName.replace(/\.(mid|midi|musicxml)$/i, ""),
+    );
     trackId = track.id;
     clip.trackId = trackId;
     patches.push({ type: "addMidiTrack", track });

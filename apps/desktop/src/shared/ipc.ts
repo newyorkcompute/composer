@@ -100,10 +100,12 @@ export const IPC_CHANNELS = {
   projectRejectPreviewManifest: "project:reject-preview-manifest",
   projectConfirmDiscard: "project:confirm-discard",
   importMidi: "file:import-midi",
+  importMusicXml: "file:import-musicxml",
   importAudio: "file:import-audio",
   importAudioData: "file:import-audio-data",
   deleteStagedAsset: "file:delete-staged-asset",
   exportMidi: "file:export-midi",
+  exportMusicXml: "file:export-musicxml",
   exportWav: "file:export-wav",
   exportWavStems: "file:export-wav-stems",
   libraryListRoots: "library:list-roots",
@@ -188,6 +190,11 @@ export interface PreviewDiscardedByMainEvent {
 }
 
 export interface ImportedMidiFile {
+  name: string;
+  data: Uint8Array;
+}
+
+export interface ImportedMusicXmlFile {
   name: string;
   data: Uint8Array;
 }
@@ -322,6 +329,7 @@ export interface ComposerDesktopApi {
   };
   files: {
     importMidi(): Promise<ImportedMidiFile | null>;
+    importMusicXml(): Promise<ImportedMusicXmlFile | null>;
     importAudio(): Promise<ImportedAudioFile | null>;
     /** Import a dropped audio file by writing its bytes into project assets. */
     importAudioData(
@@ -332,6 +340,7 @@ export interface ComposerDesktopApi {
     /** Remove a staged asset when renderer-side import validation fails. */
     deleteStagedAsset(assetPath: string, context: ImportContext): Promise<void>;
     exportMidi(suggestedName: string, data: Uint8Array): Promise<boolean>;
+    exportMusicXml(suggestedName: string, data: Uint8Array): Promise<boolean>;
     exportWav(suggestedName: string, data: Uint8Array): Promise<boolean>;
     exportWavStems(stems: StemWavExport[]): Promise<boolean>;
   };

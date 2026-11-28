@@ -15,10 +15,12 @@ vi.mock("electron", () => ({
 const mainWindow = { id: "main" };
 const trustedWindow = vi.fn();
 const importMidi = vi.fn();
+const importMusicXml = vi.fn();
 const importAudio = vi.fn();
 const importAudioFromBytes = vi.fn();
 const deleteStagedAsset = vi.fn();
 const exportMidi = vi.fn();
+const exportMusicXml = vi.fn();
 const exportWav = vi.fn();
 const exportWavStems = vi.fn();
 
@@ -42,10 +44,12 @@ describe("registerImportExportIpcHandlers", () => {
     );
     registerImportExportIpcHandlers(trustedWindow, {
       importMidi,
+      importMusicXml,
       importAudio,
       importAudioFromBytes,
       deleteStagedAsset,
       exportMidi,
+      exportMusicXml,
       exportWav,
       exportWavStems,
     } as never);
@@ -64,7 +68,16 @@ describe("registerImportExportIpcHandlers", () => {
     await expect(invoke(IPC_CHANNELS.importMidi)).resolves.toEqual(midi);
     await expect(invoke(IPC_CHANNELS.importAudio)).resolves.toEqual(audio);
 
+    const musicxml = {
+      name: "part.musicxml",
+      data: new Uint8Array([0x3c, 0x3f]),
+    };
+    importMusicXml.mockResolvedValue(musicxml);
+
+    await expect(invoke(IPC_CHANNELS.importMusicXml)).resolves.toEqual(musicxml);
+
     expect(importMidi).toHaveBeenCalledWith(mainWindow);
+    expect(importMusicXml).toHaveBeenCalledWith(mainWindow);
     expect(importAudio).toHaveBeenCalledWith(mainWindow);
   });
 
@@ -153,6 +166,28 @@ describe("registerImportExportIpcHandlers", () => {
     expect(exportMidi).not.toHaveBeenCalled();
   });
 
+  it("exports MusicXML only for a bounded name and real bytes", async () => {
+    exportMusicXml.mockResolvedValue(true);
+    const name = "a".repeat(240);
+
+    await expect(
+      invoke(IPC_CHANNELS.exportMusicXml, name, AUDIO),
+    ).resolves.toBe(true);
+    expect(exportMusicXml).toHaveBeenCalledWith(mainWindow, name, AUDIO);
+
+    exportMusicXml.mockClear();
+    await expect(
+      invoke(IPC_CHANNELS.exportMusicXml, "part.musicxml", AUDIO.buffer),
+    ).rejects.toThrow(/invalid musicxml export request/i);
+    await expect(
+      invoke(IPC_CHANNELS.exportMusicXml, "", AUDIO),
+    ).rejects.toThrow(/invalid musicxml export request/i);
+    await expect(
+      invoke(IPC_CHANNELS.exportMusicXml, "a".repeat(241), AUDIO),
+    ).rejects.toThrow(/invalid musicxml export request/i);
+    expect(exportMusicXml).not.toHaveBeenCalled();
+  });
+
   it("exports a WAV and rejects an empty buffer", async () => {
     exportWav.mockResolvedValue("/tmp/mix.wav");
 
@@ -208,10 +243,12 @@ describe("registerImportExportIpcHandlers", () => {
     });
     const cases: Array<[string, unknown[]]> = [
       [IPC_CHANNELS.importMidi, []],
+      [IPC_CHANNELS.importMusicXml, []],
       [IPC_CHANNELS.importAudio, []],
       [IPC_CHANNELS.importAudioData, ["take.wav", AUDIO, CONTEXT]],
       [IPC_CHANNELS.deleteStagedAsset, ["assets/take.wav", CONTEXT]],
       [IPC_CHANNELS.exportMidi, ["part.mid", AUDIO]],
+      [IPC_CHANNELS.exportMusicXml, ["part.musicxml", AUDIO]],
       [IPC_CHANNELS.exportWav, ["mix.wav", AUDIO]],
       [IPC_CHANNELS.exportWavStems, [[{ fileName: "drums.wav", data: AUDIO }]]],
     ];
@@ -223,10 +260,12 @@ describe("registerImportExportIpcHandlers", () => {
     }
 
     expect(importMidi).not.toHaveBeenCalled();
+    expect(importMusicXml).not.toHaveBeenCalled();
     expect(importAudio).not.toHaveBeenCalled();
     expect(importAudioFromBytes).not.toHaveBeenCalled();
     expect(deleteStagedAsset).not.toHaveBeenCalled();
     expect(exportMidi).not.toHaveBeenCalled();
+    expect(exportMusicXml).not.toHaveBeenCalled();
     expect(exportWav).not.toHaveBeenCalled();
     expect(exportWavStems).not.toHaveBeenCalled();
   });

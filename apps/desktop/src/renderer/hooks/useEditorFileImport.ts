@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "
 import {
   applyImportedAudio,
   applyImportedMidi,
+  applyImportedMusicXml,
   cleanupStagedAsset,
   importDroppedFiles,
   type EditorFileImportDeps,
@@ -39,6 +40,7 @@ export function useEditorFileImport(params: {
   importError: string | null;
   isFileDragOver: boolean;
   handleMidiImport: () => void | Promise<void>;
+  handleMusicXmlImport: () => void | Promise<void>;
   handleAudioImport: () => void | Promise<void>;
   handleFileDragEnter: (event: React.DragEvent<HTMLDivElement>) => void;
   handleFileDragOver: (event: React.DragEvent<HTMLDivElement>) => void;
@@ -139,6 +141,27 @@ export function useEditorFileImport(params: {
     } catch (error) {
       setImportError(
         error instanceof Error ? error.message : "MIDI import failed.",
+      );
+    }
+  }, [getImportDeps, getImportGuard, store.committed]);
+
+  const handleMusicXmlImport = useCallback(async () => {
+    setImportError(null);
+    const batch = beginImportBatch(getImportGuard());
+    importGuardRef.current = batch.guard;
+    const imported = await window.composer.files.importMusicXml();
+    if (!imported) return;
+    try {
+      await applyImportedMusicXml(
+        store.committed,
+        imported,
+        {},
+        batch.token,
+        getImportDeps(),
+      );
+    } catch (error) {
+      setImportError(
+        error instanceof Error ? error.message : "MusicXML import failed.",
       );
     }
   }, [getImportDeps, getImportGuard, store.committed]);
@@ -259,6 +282,7 @@ export function useEditorFileImport(params: {
     importError,
     isFileDragOver,
     handleMidiImport,
+    handleMusicXmlImport,
     handleAudioImport,
     handleFileDragEnter,
     handleFileDragOver,

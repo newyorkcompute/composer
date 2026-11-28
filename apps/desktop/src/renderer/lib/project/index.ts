@@ -9,3 +9,4 @@ export * from "./preview-transaction";
 export * from "./preview-apply";
 export * from "./apply-midi-selection";
 export * from "./section-mutations";
+export * from "./selected-midi-clip";

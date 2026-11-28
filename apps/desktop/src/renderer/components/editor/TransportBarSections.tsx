@@ -302,8 +302,10 @@ interface TransportEndControlsProps {
   exportOpen: boolean;
   onExportOpenChange: (open: boolean) => void;
   canExportMidi: boolean;
+  canExportMusicXml: boolean;
   onExportWav: () => void;
   onExportMidi: () => void;
+  onExportMusicXml: () => void;
   onExportStems: () => void;
   composerOpen: boolean;
   onComposerToggle: () => void;
@@ -318,8 +320,10 @@ export function TransportEndControls({
   exportOpen,
   onExportOpenChange,
   canExportMidi,
+  canExportMusicXml,
   onExportWav,
   onExportMidi,
+  onExportMusicXml,
   onExportStems,
   composerOpen,
   onComposerToggle,
@@ -361,6 +365,9 @@ export function TransportEndControls({
             case "midi":
               onExportMidi();
               break;
+            case "musicxml":
+              onExportMusicXml();
+              break;
             case "stems":
               onExportStems();
               break;
@@ -394,6 +401,19 @@ export function TransportEndControls({
               <span className="text-xs font-normal text-muted-foreground">
                 {canExportMidi
                   ? "All MIDI clips in the song"
+                  : "No MIDI notes in this song"}
+              </span>
+            </MenuItem>
+            <MenuItem
+              value="musicxml"
+              label="MusicXML"
+              disabled={!canExportMusicXml}
+              stack
+            >
+              <span>MusicXML</span>{" "}
+              <span className="text-xs font-normal text-muted-foreground">
+                {canExportMusicXml
+                  ? "MIDI tracks as notation"
                   : "No MIDI notes in this song"}
               </span>
             </MenuItem>

@@ -15,13 +15,17 @@ const agent = createAgent();
 
 function Harness({
   canExportMidi = true,
+  canExportMusicXml = true,
   onExportWav = vi.fn(),
   onExportMidi = vi.fn(),
+  onExportMusicXml = vi.fn(),
   onExportStems = vi.fn(),
 }: {
   canExportMidi?: boolean;
+  canExportMusicXml?: boolean;
   onExportWav?: () => void;
   onExportMidi?: () => void;
+  onExportMusicXml?: () => void;
   onExportStems?: () => void;
 }) {
   const [exportOpen, setExportOpen] = useState(false);
@@ -36,6 +40,7 @@ function Harness({
       exportOpen={exportOpen}
       onExportOpenChange={setExportOpen}
       canExportMidi={canExportMidi}
+      canExportMusicXml={canExportMusicXml}
       onExportWav={() => {
         setExportOpen(false);
         onExportWav();
@@ -43,6 +48,10 @@ function Harness({
       onExportMidi={() => {
         setExportOpen(false);
         onExportMidi();
+      }}
+      onExportMusicXml={() => {
+        setExportOpen(false);
+        onExportMusicXml();
       }}
       onExportStems={() => {
         setExportOpen(false);
@@ -167,11 +176,13 @@ describe("TransportEndControls export menu", () => {
     const user = userEvent.setup();
     const onExportWav = vi.fn();
     const onExportMidi = vi.fn();
+    const onExportMusicXml = vi.fn();
     const onExportStems = vi.fn();
     render(
       <Harness
         onExportWav={onExportWav}
         onExportMidi={onExportMidi}
+        onExportMusicXml={onExportMusicXml}
         onExportStems={onExportStems}
       />,
     );
@@ -184,6 +195,10 @@ describe("TransportEndControls export menu", () => {
     await user.click(trigger);
     await user.click(screen.getByRole("menuitem", { name: /^MIDI tracks/ }));
     expect(onExportMidi).toHaveBeenCalledTimes(1);
+
+    await user.click(trigger);
+    await user.click(screen.getByRole("menuitem", { name: /^MusicXML/ }));
+    expect(onExportMusicXml).toHaveBeenCalledTimes(1);
 
     await user.click(trigger);
     await user.click(

@@ -10,11 +10,16 @@ import {
 import { pitchRangeLabel } from "@/lib/editor/piano-roll";
 import type { MidiClip } from "@/lib/project";
 import { ZoomGroup } from "../ZoomGroup";
+import { MidiDetailViewTabs } from "../MidiDetailViewTabs";
+import type { MidiDetailView } from "../midi-detail-view";
+import { clipReadOnlyStatusSuffix } from "../midi-detail-clip-status";
 import { PIANO_GESTURE_HELP } from "./piano-roll-ui";
 
 export type PianoRollHeaderProps = {
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
+  detailView?: MidiDetailView;
+  onDetailViewChange?: (view: MidiDetailView) => void;
   selectedClip: MidiClip | null;
   isPreviewClip: boolean;
   isLockedClip: boolean;
@@ -35,17 +40,6 @@ export type PianoRollHeaderProps = {
   onZoomVertical: (direction: "in" | "out") => void;
   onResetVerticalZoom: () => void;
 };
-
-function clipReadOnlyStatus(
-  collapsed: boolean,
-  isPreviewClip: boolean,
-  isLockedClip: boolean,
-): string {
-  if (collapsed) return "";
-  if (isPreviewClip) return " · preview (read-only)";
-  if (isLockedClip) return " · locked (read-only)";
-  return "";
-}
 
 function SelectedNoteControls({
   editableSelectedCount,
@@ -138,6 +132,8 @@ function SelectedNoteControls({
 export function PianoRollHeader({
   collapsed,
   onCollapsedChange,
+  detailView,
+  onDetailViewChange,
   selectedClip,
   isPreviewClip,
   isLockedClip,
@@ -159,7 +155,11 @@ export function PianoRollHeader({
   onResetVerticalZoom,
 }: PianoRollHeaderProps) {
   const collapseLabel = collapsed ? "Expand piano roll" : "Collapse piano roll";
-  const statusSuffix = clipReadOnlyStatus(collapsed, isPreviewClip, isLockedClip);
+  const statusSuffix = clipReadOnlyStatusSuffix(
+    collapsed,
+    isPreviewClip,
+    isLockedClip,
+  );
 
   return (
     <div className="editor-piano-roll-header">
@@ -187,6 +187,12 @@ export function PianoRollHeader({
           <span>Detail</span>
           <strong>Piano Roll</strong>
         </span>
+        {detailView && onDetailViewChange ? (
+          <MidiDetailViewTabs
+            value={detailView}
+            onValueChange={onDetailViewChange}
+          />
+        ) : null}
         <span className="truncate text-xs font-medium" title={selectedClip?.name}>
           {selectedClip ? selectedClip.name : "No MIDI clip selected"}
         </span>

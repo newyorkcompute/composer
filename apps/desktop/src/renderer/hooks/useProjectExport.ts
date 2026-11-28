@@ -16,6 +16,10 @@ import {
 import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
 import { isRecordActive } from "@/lib/audio/record-lock";
 import { exportProjectMidi, projectHasExportableMidi } from "@/lib/midi/io";
+import {
+  exportProjectMusicXml,
+  projectHasExportableMusicXml,
+} from "@/lib/score/musicxml";
 import { assertExportStemBatch, assertExportWavSize } from "../../shared/import-limits";
 import { usePlayback } from "./usePlayback";
 import { useProjectContent } from "./useProjectStore";
@@ -57,11 +61,13 @@ export function useProjectExport(): {
   exportWav: () => Promise<void>;
   exportStems: () => Promise<void>;
   exportMidi: () => Promise<void>;
+  exportMusicXml: () => Promise<void>;
   bounceProgress: BounceProgress | null;
   cancelBounce: () => void;
   exportNotice: ExportNotice | null;
   isBouncing: boolean;
   canExportMidi: boolean;
+  canExportMusicXml: boolean;
   bounceProgressText: string;
   exportConfirmController: ReturnType<
     typeof createConfirm<ConfirmAlertDialogPayload>
@@ -77,6 +83,7 @@ export function useProjectExport(): {
   const bounceAbortRef = useRef<AbortController | null>(null);
   const isBouncing = bounceProgress !== null;
   const canExportMidi = projectHasExportableMidi(store.committed);
+  const canExportMusicXml = projectHasExportableMusicXml(store.committed);
   const bounceProgressText = bounceProgress ? bounceProgressLabel(bounceProgress) : "";
 
   useEffect(() => {
@@ -101,6 +108,25 @@ export function useProjectExport(): {
     } catch (error) {
       console.error("MIDI export failed", error);
       setExportNotice({ kind: "error", message: "Couldn’t export MIDI." });
+    }
+  };
+
+  const exportMusicXml = async () => {
+    if (!canExportMusicXml) return;
+    setExportNotice(null);
+
+    try {
+      const xml = exportProjectMusicXml(store.committed);
+      const saved = await window.composer.files.exportMusicXml(
+        `${suggestedExportStem(store.committed.name)}.musicxml`,
+        new TextEncoder().encode(xml),
+      );
+      if (saved) {
+        setExportNotice({ kind: "success", message: "MusicXML exported." });
+      }
+    } catch (error) {
+      console.error("MusicXML export failed", error);
+      setExportNotice({ kind: "error", message: "Couldn’t export MusicXML." });
     }
   };
 
@@ -257,11 +283,13 @@ export function useProjectExport(): {
     exportWav,
     exportStems,
     exportMidi,
+    exportMusicXml,
     bounceProgress,
     cancelBounce,
     exportNotice,
     isBouncing,
     canExportMidi,
+    canExportMusicXml,
     bounceProgressText,
     exportConfirmController: confirmExport.controller,
   };
