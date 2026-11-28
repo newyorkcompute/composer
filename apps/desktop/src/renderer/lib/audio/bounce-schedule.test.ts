@@ -632,4 +632,34 @@ describe("buildBounceSchedule", () => {
       2 * secondsPerBeat,
     ]);
   });
+
+  it("schedules only the active take when take folders have no comp regions", () => {
+    const base = projectWithAudio();
+    const audioTrack = base.tracks[0] as Extract<(typeof base.tracks)[number], { kind: "audio" }>;
+    const inactive = silentAudioClip({ id: "clip-inactive", startBeat: 0, durationBeats: 4 });
+    const project: Project = {
+      ...base,
+      tracks: [
+        {
+          ...audioTrack,
+          clips: [silentAudioClip(), inactive],
+          takeFolders: [
+            {
+              id: "tf-1",
+              startBeat: 0,
+              durationBeats: 4,
+              takeClipIds: ["clip-audio", "clip-inactive"],
+              activeTakeClipId: "clip-audio",
+              expanded: false,
+              compRegions: [],
+            },
+          ],
+        },
+        base.tracks[1]!,
+      ],
+    };
+
+    const schedule = buildBounceSchedule(project);
+    expect(schedule.audioEvents.map((event) => event.clipId)).toEqual(["clip-audio"]);
+  });
 });

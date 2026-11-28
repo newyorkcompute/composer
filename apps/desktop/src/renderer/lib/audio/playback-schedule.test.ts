@@ -349,6 +349,68 @@ describe("audioClipsForPlaybackSegment", () => {
     ).toEqual([]);
   });
 
+  it("omits inactive take-folder takes from the preload set", () => {
+    const folder = {
+      id: "tf-1",
+      startBeat: 0,
+      durationBeats: 16,
+      takeClipIds: ["clip-a", "clip-b"],
+      activeTakeClipId: "clip-a",
+      expanded: false,
+      compRegions: [],
+    };
+    const tracks: Track[] = [
+      {
+        ...audioTrack([
+          audioClip("clip-a", 16, 8),
+          audioClip("clip-b", 16, 8),
+        ]),
+        takeFolders: [folder],
+      },
+    ];
+
+    expect(
+      audioClipsForPlaybackSegment(tracks, 16, 16, 32, 32, true, cycle).map(
+        (clip) => clip.id,
+      ),
+    ).toEqual(["clip-a"]);
+  });
+
+  it("includes comp-selected inactive takes for their audible window", () => {
+    const tracks: Track[] = [
+      {
+        ...audioTrack([
+          audioClip("clip-a", 16, 8),
+          audioClip("clip-b", 16, 8),
+        ]),
+        takeFolders: [
+          {
+            id: "tf-comp",
+            startBeat: 16,
+            durationBeats: 8,
+            takeClipIds: ["clip-a", "clip-b"],
+            activeTakeClipId: "clip-a",
+            expanded: false,
+            compRegions: [
+              {
+                id: "cr-1",
+                startBeat: 18,
+                durationBeats: 2,
+                takeClipId: "clip-b",
+              },
+            ],
+          },
+        ],
+      },
+    ];
+
+    expect(
+      audioClipsForPlaybackSegment(tracks, 16, 17, 24, 32, true, cycle).map(
+        (clip) => clip.id,
+      ),
+    ).toEqual(expect.arrayContaining(["clip-a", "clip-b"]));
+  });
+
   it("collects looped audio clips whose repeated iterations intersect the window", () => {
     const loopedClip: AudioClip = {
       ...audioClip("looped", 0, 24),

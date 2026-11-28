@@ -25,6 +25,11 @@ import {
 import { resolveTrackInstrumentId } from "./instruments";
 import { isTrackAudible } from "./track-audible";
 import { computeMaxReverbTailExtensionSeconds } from "./track-insert-chain";
+import {
+  audiblePlaybackWindowsForSpan,
+  filterClipsForTakeFolders,
+} from "./take-folder-playback";
+import { isClipAudibleInTakeFolders } from "@composer/desktop/shared/take-folders";
 
 const HAT_PITCHES = new Set([42, 44, 46]);
 
@@ -97,10 +102,25 @@ function scheduleMidiClip(
 ): void {
   if (track.kind !== "midi") return;
   if (!clipOverlapsProject(clip, endBeat)) return;
+  if (!isClipAudibleInTakeFolders(clip.id, track.takeFolders)) return;
 
   const instrumentId = resolveTrackInstrumentId(track);
+  const audibleWindows = audiblePlaybackWindowsForSpan(
+    clip.id,
+    clip.startBeat,
+    clip.durationBeats,
+    track.takeFolders,
+  );
+
   for (const note of expandedMidiClipNotes(clip)) {
-    if (note.startBeat >= endBeat || note.startBeat + note.durationBeats <= 0) continue;
+    const noteEnd = note.startBeat + note.durationBeats;
+    const inAudibleWindow = audibleWindows.some((window) => {
+      const windowEnd = window.startBeat + window.durationBeats;
+      return note.startBeat < windowEnd && noteEnd > window.startBeat;
+    });
+    if (!inAudibleWindow) continue;
+
+    if (note.startBeat >= endBeat || noteEnd <= 0) continue;
     const startSeconds = Math.max(0, note.startBeat) * secondsPerBeat;
     const rawDuration = note.durationBeats * secondsPerBeat;
     const clippedDuration =
@@ -129,45 +149,58 @@ function scheduleAudioClip(
 ): void {
   if (track.kind !== "audio") return;
   if (!clipOverlapsProject(clip, endBeat)) return;
+  if (!isClipAudibleInTakeFolders(clip.id, track.takeFolders)) return;
 
   for (const iteration of expandedAudioClipIterations(clip)) {
-    const playStartBeat = Math.max(0, iteration.startBeat);
-    const playEndBeat = Math.min(endBeat, iteration.startBeat + iteration.durationBeats);
-    const playDurationBeats = playEndBeat - playStartBeat;
-    if (playDurationBeats <= 0) continue;
-
-    const iterationOffsetBeats = playStartBeat - iteration.startBeat;
-    const timing = computeAudioClipPlaybackTiming({
-      sourceOffsetBeats: clip.sourceOffsetBeats,
-      timelineOffsetBeats: iterationOffsetBeats,
-      playDurationBeats,
-      projectTempoBpm: 60 / secondsPerBeat,
-      alignment: clip.alignment,
-    });
-    const envelope = buildClipEnvelopeAutomation(
-      clip,
-      iteration.clipOffsetBeats + iterationOffsetBeats,
-      playDurationBeats,
-      secondsPerBeat,
+    const audibleWindows = audiblePlaybackWindowsForSpan(
+      clip.id,
+      iteration.startBeat,
+      iteration.durationBeats,
+      track.takeFolders,
     );
 
-    events.push({
-      clipId: clip.id,
-      assetPath: clip.assetPath,
-      trackId: track.id,
-      startSeconds: playStartBeat * secondsPerBeat,
-      sourceOffsetSeconds: timing.sourceOffsetSeconds,
-      durationSeconds: timing.outputDurationSeconds,
-      sourceDurationSeconds: timing.sourceDurationSeconds,
-      requestedOutputDurationSeconds: timing.requestedOutputDurationSeconds,
-      outputDurationSeconds: timing.outputDurationSeconds,
-      playerKind: timing.playerKind,
-      playbackRate: timing.playbackRate,
-      pitchPreserving: timing.pitchPreserving,
-      playbackRateLimited: timing.playbackRateLimited,
-      initialGain: envelope.initialGain,
-      points: envelope.points,
-    });
+    for (const audibleWindow of audibleWindows) {
+      const playStartBeat = Math.max(0, audibleWindow.startBeat);
+      const playEndBeat = Math.min(
+        endBeat,
+        audibleWindow.startBeat + audibleWindow.durationBeats,
+      );
+      const playDurationBeats = playEndBeat - playStartBeat;
+      if (playDurationBeats <= 0) continue;
+
+      const sliceOffsetBeats = playStartBeat - iteration.startBeat;
+      const timing = computeAudioClipPlaybackTiming({
+        sourceOffsetBeats: clip.sourceOffsetBeats,
+        timelineOffsetBeats: sliceOffsetBeats,
+        playDurationBeats,
+        projectTempoBpm: 60 / secondsPerBeat,
+        alignment: clip.alignment,
+      });
+      const envelope = buildClipEnvelopeAutomation(
+        clip,
+        iteration.clipOffsetBeats + sliceOffsetBeats,
+        playDurationBeats,
+        secondsPerBeat,
+      );
+
+      events.push({
+        clipId: clip.id,
+        assetPath: clip.assetPath,
+        trackId: track.id,
+        startSeconds: playStartBeat * secondsPerBeat,
+        sourceOffsetSeconds: timing.sourceOffsetSeconds,
+        durationSeconds: timing.outputDurationSeconds,
+        sourceDurationSeconds: timing.sourceDurationSeconds,
+        requestedOutputDurationSeconds: timing.requestedOutputDurationSeconds,
+        outputDurationSeconds: timing.outputDurationSeconds,
+        playerKind: timing.playerKind,
+        playbackRate: timing.playbackRate,
+        pitchPreserving: timing.pitchPreserving,
+        playbackRateLimited: timing.playbackRateLimited,
+        initialGain: envelope.initialGain,
+        points: envelope.points,
+      });
+    }
   }
 }
 
@@ -211,11 +244,11 @@ export function buildBounceSchedule(
     });
 
     if (track.kind === "midi") {
-      for (const clip of track.clips) {
+      for (const clip of filterClipsForTakeFolders(track, track.clips)) {
         scheduleMidiClip(track, clip, secondsPerBeat, endBeat, midiEvents);
       }
     } else {
-      for (const clip of track.clips) {
+      for (const clip of filterClipsForTakeFolders(track, track.clips)) {
         scheduleAudioClip(track, clip, secondsPerBeat, endBeat, audioEvents);
         if (clip.assetPath.trim().length > 0) assetPaths.add(clip.assetPath);
       }

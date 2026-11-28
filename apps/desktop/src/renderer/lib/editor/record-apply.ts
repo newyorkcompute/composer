@@ -13,8 +13,37 @@ import {
   type TrackId,
 } from "@/lib/project";
 import type { ImportedAudioFile } from "../../../shared/ipc";
+import { planRecordingTakeFolder } from "@composer/desktop/shared/take-folders";
 
 export type RecordingKind = "audio" | "midi";
+
+function appendRecordingTakeFolderPatches(
+  committed: Project,
+  trackId: TrackId,
+  clip: { id: string; startBeat: Beat; durationBeats: Beat },
+  patches: ProjectPatch[],
+): void {
+  const track = committed.tracks.find((entry) => entry.id === trackId);
+  if (!track) {
+    return;
+  }
+
+  const folder = planRecordingTakeFolder({
+    folders: track.takeFolders,
+    clips: track.clips.map((entry) => ({
+      id: entry.id,
+      startBeat: entry.startBeat,
+      durationBeats: entry.durationBeats,
+    })),
+    newClipId: clip.id,
+    startBeat: clip.startBeat,
+    durationBeats: clip.durationBeats,
+  });
+
+  if (folder) {
+    patches.push({ type: "upsertTakeFolder", trackId, folder });
+  }
+}
 
 export function resolveRecordingTargetKind(
   tracks: ReadonlyArray<{ id: string; kind: string }>,
@@ -67,7 +96,7 @@ export function buildRecordedAudioApply(args: {
     throw new Error("Recorded audio does not fit in the project timeline.");
   }
 
-  return buildImportedAudioApply({
+  const result = buildImportedAudioApply({
     importedName: imported.name,
     assetPath: imported.assetPath,
     fitted,
@@ -76,6 +105,10 @@ export function buildRecordedAudioApply(args: {
     selectedTrackIds: args.preferTrackId ? [args.preferTrackId] : [],
     selection,
   });
+
+  appendRecordingTakeFolderPatches(committed, result.trackId, result.clip, result.patches);
+
+  return result;
 }
 
 export function buildRecordedMidiApply(args: {
@@ -127,7 +160,7 @@ export function buildRecordedMidiApply(args: {
     throw new Error("Recorded MIDI does not fit in the project timeline.");
   }
 
-  return buildImportedMidiApply({
+  const result = buildImportedMidiApply({
     parsedClip,
     fitted,
     options: { startBeat, preferTrackId: args.preferTrackId },
@@ -136,4 +169,8 @@ export function buildRecordedMidiApply(args: {
     selection,
     fileName: `${clipName}.mid`,
   });
+
+  appendRecordingTakeFolderPatches(committed, result.trackId, result.clip, result.patches);
+
+  return result;
 }

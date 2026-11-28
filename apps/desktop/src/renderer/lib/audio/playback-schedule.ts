@@ -12,6 +12,11 @@ import {
   type CycleBeatRange,
 } from "./playback-cycle";
 import { isTrackAudible } from "./track-audible";
+import {
+  audiblePlaybackWindowsForSpan,
+  intersectBeatWindows,
+} from "./take-folder-playback";
+import { isClipAudibleInTakeFolders } from "@composer/desktop/shared/take-folders";
 
 export interface NormalizedCycleConfig {
   cycleEnabled: boolean;
@@ -210,19 +215,41 @@ export function audioClipsForPlaybackSegment(
     if (!isTrackAudible(track, tracks) || track.kind !== "audio") continue;
     for (const clip of track.clips) {
       if (clipIds.has(clip.id)) continue;
-      const matchesWindow = expandedAudioClipIterations(clip).some(
-        (iteration) =>
-          audioLookaheadScheduleEvent(
-            iteration.startBeat,
-            iteration.durationBeats,
-            transportOriginBeat,
-            scheduleFromBeat,
-            scheduleUntilBeat,
-            contentHorizonBeat,
-            cycleEnabled,
-            cycleRange,
-          ) !== null,
-      );
+      if (!isClipAudibleInTakeFolders(clip.id, track.takeFolders)) {
+        continue;
+      }
+      const matchesWindow = expandedAudioClipIterations(clip).some((iteration) => {
+        const audibleWindows = audiblePlaybackWindowsForSpan(
+          clip.id,
+          iteration.startBeat,
+          iteration.durationBeats,
+          track.takeFolders,
+        );
+        if (audibleWindows.length === 0) {
+          return false;
+        }
+        return audibleWindows.some((window) => {
+          const scheduleSlice = intersectBeatWindows(window, {
+            startBeat: scheduleFromBeat,
+            durationBeats: scheduleUntilBeat - scheduleFromBeat,
+          });
+          if (!scheduleSlice) {
+            return false;
+          }
+          return (
+            audioLookaheadScheduleEvent(
+              scheduleSlice.startBeat,
+              scheduleSlice.durationBeats,
+              transportOriginBeat,
+              scheduleFromBeat,
+              scheduleUntilBeat,
+              contentHorizonBeat,
+              cycleEnabled,
+              cycleRange,
+            ) !== null
+          );
+        });
+      });
       if (!matchesWindow) continue;
       clipIds.add(clip.id);
       clips.push(clip);

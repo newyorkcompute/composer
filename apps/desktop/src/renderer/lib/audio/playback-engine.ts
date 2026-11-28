@@ -72,6 +72,11 @@ import {
   triggerMetronomeClick,
 } from "./metronome-click";
 import { metronomeClicksInWindow } from "./metronome-schedule";
+import {
+  audiblePlaybackWindowsForSpan,
+  filterClipsForTakeFolders,
+  intersectBeatWindows,
+} from "./take-folder-playback";
 
 export type { TrackMeterDisplay } from "./meter-levels";
 export { isTrackAudible } from "./track-audible";
@@ -688,53 +693,74 @@ class PlaybackEngine {
     const instrumentId = resolveTrackInstrumentId(track);
     const instrument = getInstrument(instrumentId);
 
-    for (const note of midiNotesForPlayback(clip, scheduleFromBeat, scheduleUntilBeat)) {
-      const event = midiLookaheadScheduleEvent(
-        note.startBeat,
-        note.durationBeats,
-        this.startBeat,
-        scheduleFromBeat,
-        scheduleUntilBeat,
-        contentHorizonBeat,
-        this.cycleEnabled,
-        this.cycleRange,
-      );
-      if (!event) continue;
+    const scheduleRange = {
+      startBeat: scheduleFromBeat,
+      durationBeats: scheduleUntilBeat - scheduleFromBeat,
+    };
+    const audibleWindows = audiblePlaybackWindowsForSpan(
+      clip.id,
+      clip.startBeat,
+      clip.durationBeats,
+      track.takeFolders,
+    );
+    if (audibleWindows.length === 0) {
+      return;
+    }
 
-      const time = event.transportDelayBeats * secondsPerBeat;
-      const duration = midiPlaybackDurationSeconds(event.playDurationBeats, secondsPerBeat);
-      const vel = note.velocity / 127;
+    const noteWindows = audibleWindows
+      .map((window) => intersectBeatWindows(window, scheduleRange))
+      .filter((window): window is NonNullable<typeof window> => window !== null);
 
-      const id = Tone.getTransport().schedule((t) => {
-        if (
-          !this.playRequests.isCurrent(playGeneration) ||
-          !this.segmentState.isCurrent(segmentGeneration) ||
-          this.state !== "playing"
-        ) {
-          return;
-        }
-        if (instrument.isDrumKit) {
-          if (HAT_PITCHES.has(note.pitch)) {
-            this.getHatSynth(track.id, channel.input).triggerAttackRelease(duration, t, vel);
+    for (const window of noteWindows) {
+      const windowUntil = window.startBeat + window.durationBeats;
+      for (const note of midiNotesForPlayback(clip, window.startBeat, windowUntil)) {
+        const event = midiLookaheadScheduleEvent(
+          note.startBeat,
+          note.durationBeats,
+          this.startBeat,
+          scheduleFromBeat,
+          scheduleUntilBeat,
+          contentHorizonBeat,
+          this.cycleEnabled,
+          this.cycleRange,
+        );
+        if (!event) continue;
+
+        const time = event.transportDelayBeats * secondsPerBeat;
+        const duration = midiPlaybackDurationSeconds(event.playDurationBeats, secondsPerBeat);
+        const vel = note.velocity / 127;
+
+        const id = Tone.getTransport().schedule((t) => {
+          if (
+            !this.playRequests.isCurrent(playGeneration) ||
+            !this.segmentState.isCurrent(segmentGeneration) ||
+            this.state !== "playing"
+          ) {
+            return;
+          }
+          if (instrument.isDrumKit) {
+            if (HAT_PITCHES.has(note.pitch)) {
+              this.getHatSynth(track.id, channel.input).triggerAttackRelease(duration, t, vel);
+            } else {
+              this.getDrumSynth(track.id, channel.input).triggerAttackRelease(
+                Tone.Frequency(note.pitch, "midi").toFrequency(),
+                duration,
+                t,
+                vel,
+              );
+            }
           } else {
-            this.getDrumSynth(track.id, channel.input).triggerAttackRelease(
-              Tone.Frequency(note.pitch, "midi").toFrequency(),
+            const synth = this.getPolySynth(track.id, instrumentId, channel.input);
+            synth.triggerAttackRelease(
+              Tone.Frequency(note.pitch, "midi").toNote(),
               duration,
               t,
               vel,
             );
           }
-        } else {
-          const synth = this.getPolySynth(track.id, instrumentId, channel.input);
-          synth.triggerAttackRelease(
-            Tone.Frequency(note.pitch, "midi").toNote(),
-            duration,
-            t,
-            vel,
-          );
-        }
-      }, time);
-      this.scheduledIds.push(id);
+        }, time);
+        this.scheduledIds.push(id);
+      }
     }
   }
 
@@ -757,51 +783,73 @@ class PlaybackEngine {
     const clipGain = this.getClipGain(clip.id);
     const iterations = expandedAudioClipIterations(clip);
 
+    const scheduleRange = {
+      startBeat: scheduleFromBeat,
+      durationBeats: scheduleUntilBeat - scheduleFromBeat,
+    };
+
     for (const iteration of iterations) {
-      const event = audioLookaheadScheduleEvent(
+      const audibleWindows = audiblePlaybackWindowsForSpan(
+        clip.id,
         iteration.startBeat,
         iteration.durationBeats,
-        this.startBeat,
-        scheduleFromBeat,
-        scheduleUntilBeat,
-        contentHorizonBeat,
-        this.cycleEnabled,
-        this.cycleRange,
+        track.takeFolders,
       );
-      if (!event) continue;
+      if (audibleWindows.length === 0) {
+        continue;
+      }
 
-      const time = event.transportDelayBeats * secondsPerBeat;
-      const schedule = buildLiveAudioClipSchedule(
-        clip,
-        event,
-        secondsPerBeat,
-        iteration.clipOffsetBeats + event.timelineOffsetBeats,
-      );
-      const { timing, envelope } = schedule;
-
-      this.resources.ensureClipWired(clip.id, track.id, channel.input);
-
-      const id = Tone.getTransport().schedule((t) => {
-        if (
-          !this.playRequests.isCurrent(playGeneration) ||
-          !this.segmentState.isCurrent(segmentGeneration) ||
-          this.state !== "playing"
-        ) {
-          return;
+      for (const audibleWindow of audibleWindows) {
+        const window = intersectBeatWindows(audibleWindow, scheduleRange);
+        if (!window) {
+          continue;
         }
-        clipGain.gain.cancelScheduledValues(t);
-        clipGain.gain.setValueAtTime(envelope.initialGain, t);
-        for (const point of envelope.points) {
-          if (point.timeSeconds <= 0) continue;
-          clipGain.gain.linearRampToValueAtTime(point.gain, t + point.timeSeconds);
-        }
-        startPlaybackSource(
-          source,
-          timing,
-          t,
+        const event = audioLookaheadScheduleEvent(
+          window.startBeat,
+          window.durationBeats,
+          this.startBeat,
+          scheduleFromBeat,
+          scheduleUntilBeat,
+          contentHorizonBeat,
+          this.cycleEnabled,
+          this.cycleRange,
         );
-      }, time);
-      this.scheduledIds.push(id);
+        if (!event) continue;
+
+        const sliceOffsetBeats = window.startBeat - iteration.startBeat;
+        const time = event.transportDelayBeats * secondsPerBeat;
+        const schedule = buildLiveAudioClipSchedule(
+          clip,
+          event,
+          secondsPerBeat,
+          iteration.clipOffsetBeats + sliceOffsetBeats + event.timelineOffsetBeats,
+        );
+        const { timing, envelope } = schedule;
+
+        this.resources.ensureClipWired(clip.id, track.id, channel.input);
+
+        const id = Tone.getTransport().schedule((t) => {
+          if (
+            !this.playRequests.isCurrent(playGeneration) ||
+            !this.segmentState.isCurrent(segmentGeneration) ||
+            this.state !== "playing"
+          ) {
+            return;
+          }
+          clipGain.gain.cancelScheduledValues(t);
+          clipGain.gain.setValueAtTime(envelope.initialGain, t);
+          for (const point of envelope.points) {
+            if (point.timeSeconds <= 0) continue;
+            clipGain.gain.linearRampToValueAtTime(point.gain, t + point.timeSeconds);
+          }
+          startPlaybackSource(
+            source,
+            timing,
+            t,
+          );
+        }, time);
+        this.scheduledIds.push(id);
+      }
     }
   }
 
@@ -853,7 +901,7 @@ class PlaybackEngine {
     for (const track of project.tracks) {
       const audible = this.isAudible(track, project.tracks);
       if (track.kind === "midi") {
-        for (const clip of track.clips) {
+        for (const clip of filterClipsForTakeFolders(track, track.clips)) {
           this.scheduleMidiClip(
             track,
             clip,
@@ -867,7 +915,7 @@ class PlaybackEngine {
           );
         }
       } else {
-        for (const clip of track.clips) {
+        for (const clip of filterClipsForTakeFolders(track, track.clips)) {
           this.scheduleAudioClip(
             track,
             clip,
