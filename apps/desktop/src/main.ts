@@ -261,6 +261,78 @@ async function dialogError(title: string, detail: string): Promise<void> {
   });
 }
 
+function isDisposedFrameError(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    error.message.includes("Render frame was disposed")
+  );
+}
+
+async function lockVisualZoom(window: BrowserWindow | null): Promise<void> {
+  if (!window || window.isDestroyed()) return;
+  try {
+    await window.webContents.setVisualZoomLevelLimits(1, 1);
+  } catch (error) {
+    if (window.isDestroyed() || isDisposedFrameError(error)) return;
+    console.error(error);
+  }
+}
+
+function sameDocumentUrl(left: string, right: string): boolean {
+  try {
+    const a = new URL(left);
+    const b = new URL(right);
+    const pathA = a.pathname.replace(/\/$/, "") || "/";
+    const pathB = b.pathname.replace(/\/$/, "") || "/";
+    return a.origin === b.origin && pathA === pathB && a.search === b.search;
+  } catch {
+    return left === right;
+  }
+}
+
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function rendererChildCount(window: BrowserWindow): Promise<number> {
+  try {
+    const count = await window.webContents.executeJavaScript(
+      `document.getElementById("root")?.childElementCount ?? 0`,
+    );
+    return typeof count === "number" ? count : 0;
+  } catch (error) {
+    if (!isDisposedFrameError(error)) console.error(error);
+    return 0;
+  }
+}
+
+// Vite can finish the HTML load before the renderer module runs, which leaves
+// a white window. Reload a couple of times in dev, then show whatever landed.
+async function revealDevRenderer(window: BrowserWindow): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (window.isDestroyed()) return;
+    await wait(400);
+    if (window.isDestroyed()) return;
+    if ((await rendererChildCount(window)) > 0) {
+      window.show();
+      return;
+    }
+    if (attempt === 2) {
+      window.show();
+      return;
+    }
+    const loaded = new Promise<void>((resolve) => {
+      const timer = setTimeout(resolve, 5000);
+      window.webContents.once("did-finish-load", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
+    window.webContents.reload();
+    await loaded;
+  }
+}
+
 const createWindow = () => {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -279,9 +351,27 @@ const createWindow = () => {
   });
 
   mainWindow.once("ready-to-show", () => {
-    mainWindow?.show();
+    if (!MAIN_WINDOW_VITE_DEV_SERVER_URL) mainWindow?.show();
   });
-  void mainWindow.webContents.setVisualZoomLevelLimits(1, 1);
+  mainWindow.webContents.on("did-finish-load", () => {
+    void lockVisualZoom(mainWindow);
+  });
+  mainWindow.webContents.once("did-finish-load", () => {
+    if (MAIN_WINDOW_VITE_DEV_SERVER_URL && mainWindow) {
+      void revealDevRenderer(mainWindow);
+    }
+  });
+  mainWindow.webContents.on(
+    "did-fail-load",
+    (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
+      // -3 is ERR_ABORTED, which fires when will-navigate cancels a load.
+      if (!isMainFrame || errorCode === -3) return;
+      console.error(
+        `Composer window failed to load (${errorCode}): ${errorDescription}`,
+      );
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+    },
+  );
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.webContents.on("will-navigate", (event, url) => {
     const allowedUrl =
@@ -292,7 +382,7 @@ const createWindow = () => {
           `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`,
         ),
       ).toString();
-    if (url !== allowedUrl) event.preventDefault();
+    if (!sameDocumentUrl(url, allowedUrl)) event.preventDefault();
   });
 
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
