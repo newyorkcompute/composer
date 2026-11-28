@@ -133,6 +133,29 @@ describe("tempo/meter mutations", () => {
     expect(tempoAtBeat(replaced.tempoMap, 16)).toBe(95);
   });
 
+  it("keeps the moved point when relocating onto another tempo beat", () => {
+    let map = createDefaultTempoMap(120);
+    map = upsertTempoMapPoint(map, { id: "tmp-a", beat: 4, bpm: 100 }).tempoMap;
+    map = upsertTempoMapPoint(map, { id: "tmp-b", beat: 8, bpm: 90 }).tempoMap;
+
+    const moved = upsertTempoMapPoint(map, { id: "tmp-a", beat: 8, bpm: 150 });
+    expect(moved.changed).toBe(true);
+    expect(moved.tempoMap.map((point) => point.id)).toEqual([
+      map[0]!.id,
+      "tmp-a",
+    ]);
+    expect(tempoAtBeat(moved.tempoMap, 8)).toBe(150);
+  });
+
+  it("updates origin and removes the source when a point moves to beat 0", () => {
+    let map = createDefaultTempoMap(120);
+    map = upsertTempoMapPoint(map, { id: "tmp-a", beat: 4, bpm: 100 }).tempoMap;
+
+    const moved = upsertTempoMapPoint(map, { id: "tmp-a", beat: 0, bpm: 150 });
+    expect(moved.tempoMap).toHaveLength(1);
+    expect(moved.tempoMap[0]?.bpm).toBe(150);
+  });
+
   it("upserts and deletes meter points", () => {
     let map = createDefaultMeterMap({ beatsPerBar: 4, beatUnit: 4 });
     const inserted = upsertMeterMapPoint(map, {

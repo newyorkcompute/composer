@@ -33,10 +33,11 @@ import {
 import { bindSectionReorderOverlay } from "@/lib/editor/section-reorder-overlay";
 import { shouldHandleSectionDeleteKey } from "@/lib/editor/section-keyboard-shortcut";
 import {
-  barToPx as barToPxZoom,
+  beatToPx,
   previewScaledCssPx,
 } from "@/lib/editor/zoom";
 import {
+  barsToBeats,
   createSectionId,
   type Bar,
   type Project,
@@ -167,7 +168,10 @@ export function SectionLane() {
   const setSelectionBarRange = useSetSelectionBarRange();
   const { pixelsPerBeat } = useArrangementZoom();
   const { beatsPerBar } = project.timeSignature;
-  const totalWidth = barToPxZoom(project.lengthBars, beatsPerBar, pixelsPerBeat);
+  const totalWidth = beatToPx(
+    barsToBeats(project.lengthBars, project.meterMap),
+    pixelsPerBeat,
+  );
   const laneRef = useRef<HTMLDivElement>(null);
   const skipBlurCommitRef = useRef(false);
   const [editingSectionId, setEditingSectionId] = useState<SectionId | null>(null);
@@ -205,7 +209,7 @@ export function SectionLane() {
   const dropIndicatorLeft =
     dropIndicatorBar == null
       ? null
-      : barToPxZoom(dropIndicatorBar, beatsPerBar, pixelsPerBeat);
+      : beatToPx(barsToBeats(dropIndicatorBar, project.meterMap), pixelsPerBeat);
 
   useEffect(() => {
     const handleRenameRequest = (event: Event) => {
@@ -420,8 +424,10 @@ export function SectionLane() {
           dragPreview?.sectionId === section.id
             ? dragPreview
             : { startBar: section.startBar, endBar: section.endBar };
-        const left = barToPxZoom(preview.startBar, beatsPerBar, pixelsPerBeat);
-        const width = barToPxZoom(preview.endBar - preview.startBar, beatsPerBar, pixelsPerBeat);
+        const startBeat = barsToBeats(preview.startBar, project.meterMap);
+        const endBeat = barsToBeats(preview.endBar, project.meterMap);
+        const left = beatToPx(startBeat, pixelsPerBeat);
+        const width = beatToPx(endBeat - startBeat, pixelsPerBeat);
         const isSelected =
           project.selection.barRange?.startBar === section.startBar &&
           project.selection.barRange?.endBar === section.endBar;

@@ -2,7 +2,6 @@
 
 import { useCallback, useMemo, useRef } from "react";
 import {
-  barToPx,
   beatToPx,
   formatSeekAriaValue,
   previewScaledCssPx,
@@ -64,8 +63,8 @@ export function TimelineRuler() {
     toggleCycle,
   } = useArrangementSession();
   const { beatsPerBar } = project.timeSignature;
-  const maxBeat = barsToBeats(project.lengthBars, project.timeSignature);
-  const totalWidth = barToPx(project.lengthBars, beatsPerBar, pixelsPerBeat);
+  const maxBeat = barsToBeats(project.lengthBars, project.meterMap);
+  const totalWidth = beatToPx(maxBeat, pixelsPerBeat);
 
   const rulerRef = useRef<HTMLDivElement>(null);
   const { scrollLeft, viewportWidth } = useHorizontalScrollViewport({
@@ -197,7 +196,7 @@ export function TimelineRuler() {
               className="editor-ruler-tick"
               style={{
                 "--ruler-tick-left": previewScaledCssPx(
-                  barToPx(bar, beatsPerBar, pixelsPerBeat),
+                  beatToPx(barsToBeats(bar, project.meterMap), pixelsPerBeat),
                 ),
               }}
               aria-hidden

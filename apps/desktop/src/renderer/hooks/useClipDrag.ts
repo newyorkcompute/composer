@@ -140,7 +140,7 @@ export function useClipDrag({
     (drag: ClipDragState, clientX: number, _clientY: number) => {
       drag.lastClientX = clientX;
       const currentProject = projectRef.current;
-      const maxBeat = projectEndBeat(currentProject.lengthBars, beatsPerBar);
+      const maxBeat = projectEndBeat(currentProject.lengthBars, currentProject.meterMap);
       const snap = snapBeatsForMode(snapModeRef.current, beatsPerBar);
       const rawDeltaBeats = pxToBeat(clientX - drag.startClientX, pixelsPerBeatRef.current);
       const geometricDragMode = isGeometricDragMode(drag.mode) ? drag.mode : null;
@@ -388,7 +388,7 @@ export function useClipDrag({
 
         if (commit) {
           const currentProject = projectRef.current;
-          const maxBeat = projectEndBeat(currentProject.lengthBars, beatsPerBar);
+          const maxBeat = projectEndBeat(currentProject.lengthBars, currentProject.meterMap);
           const snap = snapBeatsForMode(snapModeRef.current, beatsPerBar);
           const deltaXPx = commitClientX - drag.startClientX;
           const rawDelta = pxToBeat(deltaXPx, pixelsPerBeatRef.current);

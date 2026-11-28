@@ -350,7 +350,7 @@ export function useClipLaneInteraction({
         }
       }
 
-      const maxBeat = projectEndBeat(projectRef.current.lengthBars, beatsPerBar);
+      const maxBeat = projectEndBeat(projectRef.current.lengthBars, projectRef.current.meterMap);
       const beat = Math.min(beatFromContextMenuEvent(event), maxBeat);
       return findClipOverlappingBeat(track, beat);
     },
@@ -377,7 +377,7 @@ export function useClipLaneInteraction({
       if (event.target !== event.currentTarget) return;
 
       event.preventDefault();
-      const maxBeat = projectEndBeat(projectRef.current.lengthBars, beatsPerBar);
+      const maxBeat = projectEndBeat(projectRef.current.lengthBars, projectRef.current.meterMap);
       const beat = Math.min(beatFromContextMenuEvent(event), maxBeat);
       selectTrackOnly(trackId);
       const anchor =
@@ -480,7 +480,7 @@ export function useClipLaneInteraction({
       if (!input) return;
 
       const currentProject = projectRef.current;
-      const maxBeat = projectEndBeat(currentProject.lengthBars, beatsPerBar);
+      const maxBeat = projectEndBeat(currentProject.lengthBars, currentProject.meterMap);
       const snap = snapBeatsForMode(snapModeRef.current, beatsPerBar);
       let sourceDurationBeats: number | null = null;
       const cacheStatus = waveformCache.getStatus(clip.assetPath);
@@ -611,7 +611,7 @@ export function useClipLaneInteraction({
     );
   }, [clipMenuController, laneMenuController]);
 
-  const projectMaxBeat = projectEndBeat(project.lengthBars, beatsPerBar);
+  const projectMaxBeat = projectEndBeat(project.lengthBars, project.meterMap);
   const audioSnap = snapBeatsForMode(snapMode, beatsPerBar);
   const waveformCacheNamespace = waveformCache.getNamespace();
 

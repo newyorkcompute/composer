@@ -200,7 +200,7 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
   const [draftMasterVolume, setDraftMasterVolume] = useState(project.masterVolume);
   const isDraggingMasterRef = useRef(false);
   const { beatsPerBar } = project.timeSignature;
-  const projectEndBeat = barsToBeats(project.lengthBars, project.timeSignature);
+  const projectEndBeat = barsToBeats(project.lengthBars, project.meterMap);
 
   useEffect(() => {
     if (isDraggingMasterRef.current) return;

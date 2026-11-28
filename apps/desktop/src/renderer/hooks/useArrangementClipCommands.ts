@@ -195,7 +195,7 @@ export function useArrangementClipCommands() {
   const [hasClipboard, setHasClipboard] = useState(false);
 
   const { beatsPerBar } = project.timeSignature;
-  const maxBeat = projectEndBeat(project.lengthBars, beatsPerBar);
+  const maxBeat = projectEndBeat(project.lengthBars, project.meterMap);
   const tracks = useMemo(() => destinationTracks(project), [project]);
 
   const selectedItems = useMemo(

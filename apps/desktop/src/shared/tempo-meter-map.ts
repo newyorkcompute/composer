@@ -527,25 +527,43 @@ export function upsertTempoMapPoint(
   }
   const beat = clampTempoBeat(input.beat, projectEndBeat);
   const bpm = clampTempoBpm(input.bpm);
-  const points = [...normalizeTempoMap(map, bpm)];
-
-  if (beatsEqual(beat, 0)) {
-    return setOriginTempo(points, bpm);
-  }
+  let points = [...normalizeTempoMap(map, bpm)];
 
   const existingById = input.id
     ? points.findIndex((point) => point.id === input.id)
     : -1;
-  const existingByBeat = points.findIndex((point) => beatsEqual(point.beat, beat));
+
+  if (existingById === 0 && !beatsEqual(beat, 0)) {
+    return { tempoMap: map, changed: false, reason: "origin_locked" };
+  }
+
+  // Destination beat 0 always updates the origin; a move onto 0 removes the
+  // non-origin source point so the edit is not duplicated.
+  if (beatsEqual(beat, 0)) {
+    if (existingById > 0) {
+      points = points.filter((_, index) => index !== existingById);
+    }
+    return setOriginTempo(points, bpm);
+  }
+
+  const occupantIndex = points.findIndex(
+    (point, index) => index !== existingById && beatsEqual(point.beat, beat),
+  );
 
   if (existingById >= 0) {
     const current = points[existingById]!;
-    if (current.beat === 0 && !beatsEqual(beat, 0)) {
-      return { tempoMap: map, changed: false, reason: "origin_locked" };
+    if (occupantIndex >= 0) {
+      points.splice(occupantIndex, 1);
+      const refreshedIdIndex = points.findIndex((point) => point.id === current.id);
+      if (refreshedIdIndex < 0) {
+        return { tempoMap: map, changed: false, reason: "missing_point" };
+      }
+      points[refreshedIdIndex] = { ...current, beat, bpm };
+    } else {
+      points[existingById] = { ...current, beat, bpm };
     }
-    points[existingById] = { ...current, beat, bpm };
-  } else if (existingByBeat >= 0) {
-    points[existingByBeat] = { ...points[existingByBeat]!, bpm };
+  } else if (occupantIndex >= 0) {
+    points[occupantIndex] = { ...points[occupantIndex]!, bpm };
   } else {
     if (points.length >= MAX_TEMPO_MAP_POINTS) {
       return { tempoMap: map, changed: false, reason: "point_cap" };
@@ -604,30 +622,50 @@ export function upsertMeterMapPoint(
     return { meterMap: map, changed: false, reason: "invalid_input" };
   }
   const bar = clampMeterBar(input.bar, lengthBars);
-  const points = [...normalizeMeterMap(map, parsed.data)];
-
-  if (bar === 0) {
-    return setOriginTimeSignature(points, parsed.data);
-  }
+  let points = [...normalizeMeterMap(map, parsed.data)];
 
   const existingById = input.id
     ? points.findIndex((point) => point.id === input.id)
     : -1;
-  const existingByBar = points.findIndex((point) => point.bar === bar);
+
+  if (existingById === 0 && bar !== 0) {
+    return { meterMap: map, changed: false, reason: "origin_locked" };
+  }
+
+  if (bar === 0) {
+    if (existingById > 0) {
+      points = points.filter((_, index) => index !== existingById);
+    }
+    return setOriginTimeSignature(points, parsed.data);
+  }
+
+  const occupantIndex = points.findIndex(
+    (point, index) => index !== existingById && point.bar === bar,
+  );
 
   if (existingById >= 0) {
     const current = points[existingById]!;
-    if (current.bar === 0 && bar !== 0) {
-      return { meterMap: map, changed: false, reason: "origin_locked" };
+    if (occupantIndex >= 0) {
+      points.splice(occupantIndex, 1);
+      const refreshedIdIndex = points.findIndex((point) => point.id === current.id);
+      if (refreshedIdIndex < 0) {
+        return { meterMap: map, changed: false, reason: "missing_point" };
+      }
+      points[refreshedIdIndex] = {
+        ...current,
+        bar,
+        timeSignature: { ...parsed.data },
+      };
+    } else {
+      points[existingById] = {
+        ...current,
+        bar,
+        timeSignature: { ...parsed.data },
+      };
     }
-    points[existingById] = {
-      ...current,
-      bar,
-      timeSignature: { ...parsed.data },
-    };
-  } else if (existingByBar >= 0) {
-    points[existingByBar] = {
-      ...points[existingByBar]!,
+  } else if (occupantIndex >= 0) {
+    points[occupantIndex] = {
+      ...points[occupantIndex]!,
       timeSignature: { ...parsed.data },
     };
   } else {

@@ -12,6 +12,10 @@ import {
   type TrackId,
 } from "@/lib/project";
 import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
+import {
+  projectLengthBeats,
+  type MeterMap,
+} from "@composer/desktop/shared/tempo-meter-map";
 import { createClipId, createNoteId } from "@/lib/project/helpers";
 import { splitClipEnvelopeAtBeat } from "@/lib/audio/clip-envelope";
 
@@ -223,8 +227,14 @@ export function movePreviewFingerprint(
     .join("|");
 }
 
-export function projectEndBeat(lengthBars: number, beatsPerBar: number): Beat {
-  return lengthBars * beatsPerBar;
+export function projectEndBeat(
+  lengthBars: number,
+  beatsPerBarOrMeter: number | MeterMap,
+): Beat {
+  if (typeof beatsPerBarOrMeter === "number") {
+    return lengthBars * beatsPerBarOrMeter;
+  }
+  return projectLengthBeats(lengthBars, beatsPerBarOrMeter);
 }
 
 /**

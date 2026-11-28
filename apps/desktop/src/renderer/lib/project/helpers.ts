@@ -30,6 +30,8 @@ import {
   trackAutomationPlaybackSignature,
 } from "@composer/desktop/shared/track-automation";
 import {
+  barPositionAtBeat,
+  beatsAtBar,
   createDefaultMeterMap,
   createDefaultTempoMap,
   projectLengthBeats,
@@ -44,22 +46,30 @@ function getActiveTakeFromStore(state: ProjectStore): PreviewTake | null {
   );
 }
 
-export function barsToBeats(bar: Bar, timeSignature: TimeSignature): Beat {
-  return bar * timeSignature.beatsPerBar;
+function isMeterMap(meter: TimeSignature | MeterMap): meter is MeterMap {
+  return Array.isArray(meter);
 }
 
-export function beatsToBars(beat: Beat, timeSignature: TimeSignature): Bar {
-  return beat / timeSignature.beatsPerBar;
+/** Bar→beat using a constant meter or the project meter map. */
+export function barsToBeats(bar: Bar, meter: TimeSignature | MeterMap): Beat {
+  if (isMeterMap(meter)) return beatsAtBar(meter, bar);
+  return bar * meter.beatsPerBar;
+}
+
+/** Beat→bar (fractional) using a constant meter or the project meter map. */
+export function beatsToBars(beat: Beat, meter: TimeSignature | MeterMap): Bar {
+  if (isMeterMap(meter)) return barPositionAtBeat(meter, beat);
+  return beat / meter.beatsPerBar;
 }
 
 export function barRangeToBeatRange(
   startBar: Bar,
   endBar: Bar,
-  timeSignature: TimeSignature,
+  meter: TimeSignature | MeterMap,
 ): { startBeat: Beat; endBeat: Beat } {
   return {
-    startBeat: barsToBeats(startBar, timeSignature),
-    endBeat: barsToBeats(endBar, timeSignature),
+    startBeat: barsToBeats(startBar, meter),
+    endBeat: barsToBeats(endBar, meter),
   };
 }
 
