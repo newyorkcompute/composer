@@ -21,6 +21,7 @@ import {
   type InstrumentId,
 } from "./instruments";
 import type { Project } from "@/lib/project";
+import { activeCompressorSidechainSourceId } from "@composer/desktop/shared/track-inserts";
 import {
   createTrackInsertChain,
   getTrackInsertSidechainInput,
@@ -479,9 +480,9 @@ async function renderSchedule(
       }
 
       for (const entry of channelNodes) {
-        const sidechainSourceId = entry.channel.inserts.compressor.bypass
-          ? null
-          : entry.channel.inserts.compressor.sidechainSourceTrackId;
+        const sidechainSourceId = activeCompressorSidechainSourceId(
+          entry.channel.inserts,
+        );
         const sidechainInput = getTrackInsertSidechainInput(entry.insertChain);
         if (!sidechainInput || !sidechainSourceId) continue;
         if (sidechainSourceId === entry.channel.trackId) continue;

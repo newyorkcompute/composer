@@ -540,21 +540,17 @@ export function projectPlaybackMixLoadKey(store: ProjectStore): string {
   return JSON.stringify({
     masterVolume: committed.masterVolume,
     automation: projectPlaybackAutomationLoadKey(store),
-    tracks: committed.tracks.map((track) => {
-      const { id, volume, pan, mute, solo, inserts } = track;
-      const entry: Record<string, unknown> = {
-        id,
-        volume,
-        pan,
-        mute,
-        solo,
-        inserts: trackInsertsPlaybackSignature(inserts),
-      };
-      if (trackHasSends(track)) {
-        entry.sends = trackSendsPlaybackSignature(track.sends);
-      }
-      return entry;
-    }),
+    tracks: committed.tracks.map((track) => ({
+      id: track.id,
+      volume: track.volume,
+      pan: track.pan,
+      mute: track.mute,
+      solo: track.solo,
+      inserts: trackInsertsPlaybackSignature(track.inserts),
+      ...(trackHasSends(track)
+        ? { sends: trackSendsPlaybackSignature(track.sends) }
+        : {}),
+    })),
   });
 }
 

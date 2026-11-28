@@ -8,7 +8,7 @@ import {
   type TrackInserts,
 } from "@composer/desktop/shared/track-inserts";
 import { SelectField } from "@/components/ui/select-field";
-import type { StoreAction, Track, TrackId } from "@/lib/project";
+import type { StoreAction, Track } from "@/lib/project";
 import { TrackInsertParamSlider } from "./TrackInsertParamSlider";
 
 type TrackInsertSlotSectionProps = {
@@ -161,14 +161,16 @@ export function TrackInsertSlotSection({
               editor="instrument"
               disabled={disabled}
               value={
-                (slotState as TrackInserts["compressor"]).sidechainSourceTrackId ?? ""
+                "sidechainSourceTrackId" in slotState
+                  ? (slotState.sidechainSourceTrackId ?? "")
+                  : ""
               }
               onChange={(event) => {
                 const value = event.target.value;
                 dispatch({
                   type: "SET_TRACK_COMPRESSOR_SIDECHAIN",
                   trackId,
-                  sidechainSourceTrackId: value ? (value as TrackId) : null,
+                  sidechainSourceTrackId: value.length > 0 ? value : null,
                 });
               }}
               onClick={stopRowOverlay}

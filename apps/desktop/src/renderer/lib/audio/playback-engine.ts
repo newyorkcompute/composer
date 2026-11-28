@@ -57,7 +57,10 @@ import {
   clearTrackInsertWarningsForTrack,
   publishTrackInsertWarning,
 } from "./track-insert-warning-store";
-import { trackInsertsPlaybackSignature } from "@composer/desktop/shared/track-inserts";
+import {
+  activeCompressorSidechainSourceId,
+  trackInsertsPlaybackSignature,
+} from "@composer/desktop/shared/track-inserts";
 import { trackAutomationPlaybackSignature } from "@composer/desktop/shared/track-automation";
 import {
   disposeAllSendNodes,
@@ -324,9 +327,7 @@ class PlaybackEngine {
   }
 
   private syncChannelSidechain(track: Track, channel: PlaybackTrackChannel): void {
-    const desiredSourceId = track.inserts.compressor.bypass
-      ? null
-      : track.inserts.compressor.sidechainSourceTrackId;
+    const desiredSourceId = activeCompressorSidechainSourceId(track.inserts);
     const sidechainInput = getTrackInsertSidechainInput(channel.insertChain);
 
     if (!sidechainInput || !desiredSourceId) {

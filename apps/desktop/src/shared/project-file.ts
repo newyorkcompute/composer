@@ -727,19 +727,16 @@ function migrateProjectToV12(project: LegacyV11Project): z.infer<typeof projectS
     ...project,
     tracks: project.tracks.map((track) => {
       const inserts = normalizeTrackInserts(track.inserts);
-      if (track.kind === "midi") {
+      const sends = createDefaultTrackSends();
+      if (track.kind === "audio") {
         return {
           ...track,
           inserts,
-          sends: createDefaultTrackSends(),
+          sends,
+          clips: track.clips.map((clip) => canonicalizeAudioClipForV4(clip)),
         };
       }
-      return {
-        ...track,
-        inserts,
-        sends: createDefaultTrackSends(),
-        clips: track.clips.map((clip) => canonicalizeAudioClipForV4(clip)),
-      };
+      return { ...track, inserts, sends };
     }),
   };
 }

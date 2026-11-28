@@ -59,10 +59,12 @@ import type {
   ProjectStore,
   SourceTrack,
   StoreAction,
+  Track,
   TrackId,
 } from "./types";
 import { isAuxTrack, trackHasSends } from "./types";
 import { NOTE_NAMES, SCALE_NAMES } from "./types";
+import type { TrackSend } from "@composer/desktop/shared/track-sends";
 
 const MAX_HISTORY = 50;
 
@@ -279,28 +281,11 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
           resolvedRemoved,
         );
       }
-      const scrubbedTracks = state.committed.tracks
-        .filter((t) => !ids.has(t.id))
-        .map((track) => {
-          const nextInserts = scrubInsertsSidechainForRemovedTracks(track.inserts, ids);
-          if (trackHasSends(track)) {
-            const nextSends = scrubTrackSendsForRemovedTracks(track.sends, ids);
-            if (
-              !trackSendsEqual(nextSends, track.sends) ||
-              nextInserts !== track.inserts
-            ) {
-              return { ...track, sends: nextSends, inserts: nextInserts };
-            }
-            return track;
-          }
-          if (nextInserts !== track.inserts) {
-            return { ...track, inserts: nextInserts };
-          }
-          return track;
-        });
       const next = {
         ...state.committed,
-        tracks: scrubbedTracks,
+        tracks: state.committed.tracks
+          .filter((t) => !ids.has(t.id))
+          .map((track) => scrubTrackRoutingRefs(track, ids)),
         selection,
       };
       return {
@@ -313,12 +298,11 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     }
 
     case "ADD_TRACK_SEND": {
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || !trackHasSends(track) || track.locked) return state;
+      const track = findEditableSourceTrack(state, action.trackId);
+      if (!track) return state;
       if (action.destTrackId === action.trackId) return state;
       if (track.sends.length >= MAX_TRACK_SENDS) return state;
-      const dest = state.committed.tracks.find((t) => t.id === action.destTrackId);
-      if (!dest || !isAuxTrack(dest)) return state;
+      if (!findAuxTrack(state, action.destTrackId)) return state;
       const gain = action.gain !== undefined ? clampSendGain(action.gain) : null;
       if (action.gain !== undefined && gain === null) return state;
       const send = createTrackSend(action.destTrackId, {
@@ -336,72 +320,30 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     case "SET_TRACK_SEND_GAIN": {
       const gain = clampSendGain(action.gain);
       if (gain === null) return state;
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || !trackHasSends(track) || track.locked) return state;
-      const existing = track.sends.find((s) => s.id === action.sendId);
-      if (!existing || existing.gain === gain) return state;
-      return withCommitted(state, (project) =>
-        mapSourceTrack(project, action.trackId, (source) => ({
-          ...source,
-          sends: source.sends.map((s) =>
-            s.id === action.sendId ? { ...s, gain } : s,
-          ),
-        })),
-      );
+      return patchSourceTrackSend(state, action.trackId, action.sendId, { gain });
     }
 
-    case "SET_TRACK_SEND_PRE_FADER": {
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || !trackHasSends(track) || track.locked) return state;
-      const existing = track.sends.find((s) => s.id === action.sendId);
-      if (!existing || existing.preFader === action.preFader) return state;
-      return withCommitted(state, (project) =>
-        mapSourceTrack(project, action.trackId, (source) => ({
-          ...source,
-          sends: source.sends.map((s) =>
-            s.id === action.sendId ? { ...s, preFader: action.preFader } : s,
-          ),
-        })),
-      );
-    }
+    case "SET_TRACK_SEND_PRE_FADER":
+      return patchSourceTrackSend(state, action.trackId, action.sendId, {
+        preFader: action.preFader,
+      });
 
-    case "SET_TRACK_SEND_MUTE": {
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || !trackHasSends(track) || track.locked) return state;
-      const existing = track.sends.find((s) => s.id === action.sendId);
-      if (!existing || existing.muted === action.muted) return state;
-      return withCommitted(state, (project) =>
-        mapSourceTrack(project, action.trackId, (source) => ({
-          ...source,
-          sends: source.sends.map((s) =>
-            s.id === action.sendId ? { ...s, muted: action.muted } : s,
-          ),
-        })),
-      );
-    }
+    case "SET_TRACK_SEND_MUTE":
+      return patchSourceTrackSend(state, action.trackId, action.sendId, {
+        muted: action.muted,
+      });
 
     case "SET_TRACK_SEND_DEST": {
       if (action.destTrackId === action.trackId) return state;
-      const dest = state.committed.tracks.find((t) => t.id === action.destTrackId);
-      if (!dest || !isAuxTrack(dest)) return state;
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || !trackHasSends(track) || track.locked) return state;
-      const existing = track.sends.find((s) => s.id === action.sendId);
-      if (!existing || existing.destTrackId === action.destTrackId) return state;
-      return withCommitted(state, (project) =>
-        mapSourceTrack(project, action.trackId, (source) => ({
-          ...source,
-          sends: source.sends.map((s) =>
-            s.id === action.sendId ? { ...s, destTrackId: action.destTrackId } : s,
-          ),
-        })),
-      );
+      if (!findAuxTrack(state, action.destTrackId)) return state;
+      return patchSourceTrackSend(state, action.trackId, action.sendId, {
+        destTrackId: action.destTrackId,
+      });
     }
 
     case "REMOVE_TRACK_SEND": {
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || !trackHasSends(track) || track.locked) return state;
-      if (!track.sends.some((s) => s.id === action.sendId)) return state;
+      const track = findEditableSourceTrack(state, action.trackId);
+      if (!track || !track.sends.some((s) => s.id === action.sendId)) return state;
       return withCommitted(state, (project) =>
         mapSourceTrack(project, action.trackId, (source) => ({
           ...source,
@@ -820,5 +762,65 @@ function mapSourceTrack(
       return fn(track);
     }),
   };
+}
+
+function findEditableSourceTrack(
+  state: ProjectStore,
+  trackId: TrackId,
+): SourceTrack | null {
+  const track = state.committed.tracks.find((t) => t.id === trackId);
+  if (!track || !trackHasSends(track) || track.locked) return null;
+  return track;
+}
+
+function findAuxTrack(state: ProjectStore, trackId: TrackId) {
+  const track = state.committed.tracks.find((t) => t.id === trackId);
+  return track && isAuxTrack(track) ? track : null;
+}
+
+function scrubTrackRoutingRefs(
+  track: Track,
+  removedTrackIds: ReadonlySet<string>,
+): Track {
+  const nextInserts = scrubInsertsSidechainForRemovedTracks(
+    track.inserts,
+    removedTrackIds,
+  );
+  if (trackHasSends(track)) {
+    const nextSends = scrubTrackSendsForRemovedTracks(track.sends, removedTrackIds);
+    if (trackSendsEqual(nextSends, track.sends) && nextInserts === track.inserts) {
+      return track;
+    }
+    return { ...track, sends: nextSends, inserts: nextInserts };
+  }
+  if (nextInserts === track.inserts) return track;
+  return { ...track, inserts: nextInserts };
+}
+
+function patchSourceTrackSend(
+  state: ProjectStore,
+  trackId: TrackId,
+  sendId: string,
+  patch: Partial<Pick<TrackSend, "gain" | "preFader" | "muted" | "destTrackId">>,
+): ProjectStore {
+  const track = findEditableSourceTrack(state, trackId);
+  if (!track) return state;
+  const existing = track.sends.find((s) => s.id === sendId);
+  if (!existing) return state;
+  const next: TrackSend = { ...existing, ...patch };
+  if (
+    next.gain === existing.gain &&
+    next.preFader === existing.preFader &&
+    next.muted === existing.muted &&
+    next.destTrackId === existing.destTrackId
+  ) {
+    return state;
+  }
+  return withCommitted(state, (project) =>
+    mapSourceTrack(project, trackId, (source) => ({
+      ...source,
+      sends: source.sends.map((s) => (s.id === sendId ? next : s)),
+    })),
+  );
 }
 

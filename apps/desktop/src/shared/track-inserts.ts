@@ -303,12 +303,17 @@ export function createDefaultTrackInserts(): TrackInserts {
 export function cloneTrackInserts(inserts: TrackInserts): TrackInserts {
   return {
     eq: { ...inserts.eq },
-    compressor: {
-      ...inserts.compressor,
-      sidechainSourceTrackId: inserts.compressor.sidechainSourceTrackId,
-    },
+    compressor: { ...inserts.compressor },
     reverb: { ...inserts.reverb },
   };
+}
+
+/** External key id when compressor is active; otherwise null (self-key / bypassed). */
+export function activeCompressorSidechainSourceId(
+  inserts: TrackInserts,
+): string | null {
+  if (inserts.compressor.bypass) return null;
+  return inserts.compressor.sidechainSourceTrackId;
 }
 
 function clamp(value: number, min: number, max: number): number {
