@@ -1,11 +1,13 @@
 import path from "node:path";
 import { defineConfig } from "vite";
 
+const desktopRoot = import.meta.dirname;
+
 export default defineConfig({
   resolve: {
     alias: {
-      "@composer/desktop": path.join(__dirname, "src"),
-      "@": path.join(__dirname, "src/renderer"),
+      "@composer/desktop": path.join(desktopRoot, "src"),
+      "@": path.join(desktopRoot, "src/renderer"),
     },
   },
 });
