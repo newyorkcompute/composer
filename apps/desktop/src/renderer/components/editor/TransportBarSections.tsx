@@ -57,28 +57,31 @@ function RecordToggleButton({
   onToggleRecording: () => void;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            size="icon-sm"
-            onClick={onToggleRecording}
-            aria-label={isRecording ? "Stop recording" : "Record"}
-            aria-pressed={isRecording}
-            disabled={!canRecord && !isRecording}
-            focusableWhenDisabled
+    <span className="editor-transport-disc editor-transport-disc-record">
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onToggleRecording}
+              aria-label={isRecording ? "Stop recording" : "Record"}
+              aria-pressed={isRecording}
+              disabled={!canRecord && !isRecording}
+              focusableWhenDisabled
+            />
+          }
+        >
+          <Circle
+            size={16}
+            className="text-destructive"
+            fill={isRecording ? "currentColor" : "none"}
           />
-        }
-      >
-        <Circle
-          size={16}
-          className={isRecording ? "text-destructive" : undefined}
-          fill={isRecording ? "currentColor" : "none"}
-        />
-      </TooltipTrigger>
-      <TooltipContent>{isRecording ? "Stop recording (R)" : "Record (R)"}</TooltipContent>
-    </Tooltip>
+        </TooltipTrigger>
+        <TooltipContent>{isRecording ? "Stop recording (R)" : "Record (R)"}</TooltipContent>
+      </Tooltip>
+    </span>
   );
 }
 
@@ -92,27 +95,29 @@ function PlayStopButton({
   onTransportToggle: () => void;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            size="icon-sm"
-            onClick={onTransportToggle}
-            aria-label={active ? "Stop" : "Play"}
-            disabled={disabled}
-            focusableWhenDisabled
-          />
-        }
-      >
-        {active ? (
-          <Square size={16} fill="currentColor" />
-        ) : (
-          <Play size={16} fill="currentColor" />
-        )}
-      </TooltipTrigger>
-      <TooltipContent>{active ? "Stop (Space)" : "Play (Space)"}</TooltipContent>
-    </Tooltip>
+    <span className="editor-transport-disc-play">
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              size="icon-sm"
+              onClick={onTransportToggle}
+              aria-label={active ? "Stop" : "Play"}
+              disabled={disabled}
+              focusableWhenDisabled
+            />
+          }
+        >
+          {active ? (
+            <Square size={16} fill="currentColor" />
+          ) : (
+            <Play size={16} fill="currentColor" />
+          )}
+        </TooltipTrigger>
+        <TooltipContent>{active ? "Stop (Space)" : "Play (Space)"}</TooltipContent>
+      </Tooltip>
+    </span>
   );
 }
 
@@ -126,27 +131,29 @@ function CycleToggleButton({
   onClick: () => void;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            size="icon-sm"
-            variant={cycleEnabled ? "default" : "ghost"}
-            onClick={onClick}
-            aria-label={cycleEnabled ? "Disable cycle" : "Enable cycle"}
-            aria-pressed={cycleEnabled}
-            disabled={disabled}
-            focusableWhenDisabled
-          />
-        }
-      >
-        <Repeat size={16} />
-      </TooltipTrigger>
-      <TooltipContent>
-        {cycleEnabled ? "Disable cycle playback" : "Enable cycle playback"}
-      </TooltipContent>
-    </Tooltip>
+    <span className="editor-transport-disc editor-transport-disc-toggle">
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              onClick={onClick}
+              aria-label={cycleEnabled ? "Disable cycle" : "Enable cycle"}
+              aria-pressed={cycleEnabled}
+              disabled={disabled}
+              focusableWhenDisabled
+            />
+          }
+        >
+          <Repeat size={16} />
+        </TooltipTrigger>
+        <TooltipContent>
+          {cycleEnabled ? "Disable cycle playback" : "Enable cycle playback"}
+        </TooltipContent>
+      </Tooltip>
+    </span>
   );
 }
 
@@ -160,27 +167,29 @@ function MetronomeToggleButton({
   onMetronomeEnabledChange: (enabled: boolean) => void;
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            type="button"
-            size="icon-sm"
-            variant={metronomeEnabled ? "default" : "ghost"}
-            onClick={() => onMetronomeEnabledChange(!metronomeEnabled)}
-            aria-label="Metronome"
-            aria-pressed={metronomeEnabled}
-            disabled={disabled}
-            focusableWhenDisabled
-          />
-        }
-      >
-        <Metronome size={16} />
-      </TooltipTrigger>
-      <TooltipContent>
-        {metronomeEnabled ? "Disable metronome" : "Enable metronome"}
-      </TooltipContent>
-    </Tooltip>
+    <span className="editor-transport-disc editor-transport-disc-toggle">
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              onClick={() => onMetronomeEnabledChange(!metronomeEnabled)}
+              aria-label="Metronome"
+              aria-pressed={metronomeEnabled}
+              disabled={disabled}
+              focusableWhenDisabled
+            />
+          }
+        >
+          <Metronome size={16} />
+        </TooltipTrigger>
+        <TooltipContent>
+          {metronomeEnabled ? "Disable metronome" : "Enable metronome"}
+        </TooltipContent>
+      </Tooltip>
+    </span>
   );
 }
 
@@ -231,30 +240,27 @@ export function TransportPlaybackCluster({
 }
 
 interface TransportProjectStatusProps {
-  projectName: string;
   isPreviewActive: boolean;
   isContentDirty: boolean;
 }
 
 export function TransportProjectStatus({
-  projectName,
   isPreviewActive,
   isContentDirty,
 }: TransportProjectStatusProps) {
+  if (!isPreviewActive && !isContentDirty) return null;
+
   return (
     <div className="editor-transport-center">
-      <h1 className="truncate text-sm font-semibold tracking-tight" title={projectName}>
-        {projectName}
-      </h1>
       {isPreviewActive ? (
         <span className="editor-transport-status editor-transport-status-preview">
           Unapplied preview
         </span>
-      ) : isContentDirty ? (
+      ) : (
         <span className="editor-transport-status editor-transport-status-dirty">
           Unsaved changes
         </span>
-      ) : null}
+      )}
     </div>
   );
 }
@@ -269,9 +275,9 @@ export function TransportBounceProgress({
   onCancel,
 }: TransportBounceProgressProps) {
   return (
-    <div className="flex min-w-0 items-center gap-2" aria-live="polite">
+    <div className="flex min-w-0 max-w-full items-center gap-2" aria-live="polite">
       <LoaderCircle size={14} className="shrink-0 animate-spin text-muted-foreground" />
-      <span className="truncate text-xs text-muted-foreground tabular-nums" title={bounceProgressText}>
+      <span className="min-w-0 truncate text-xs text-muted-foreground tabular-nums" title={bounceProgressText}>
         {bounceProgressText}
       </span>
       <Button
@@ -404,24 +410,26 @@ export function TransportEndControls({
           </div>
         </MenuContent>
       </Menu>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              className="shrink-0"
-              onClick={onComposerToggle}
-              aria-label={composerOpen ? "Hide Composer" : "Show Composer"}
-              aria-pressed={composerOpen}
-            />
-          }
-        >
-          {composerOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-        </TooltipTrigger>
-        <TooltipContent>{composerOpen ? "Hide Composer" : "Show Composer"}</TooltipContent>
-      </Tooltip>
+      <span className="editor-transport-disc">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="shrink-0"
+                onClick={onComposerToggle}
+                aria-label={composerOpen ? "Hide Composer" : "Show Composer"}
+                aria-pressed={composerOpen}
+              />
+            }
+          >
+            {composerOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
+          </TooltipTrigger>
+          <TooltipContent>{composerOpen ? "Hide Composer" : "Show Composer"}</TooltipContent>
+        </Tooltip>
+      </span>
     </>
   );
 }

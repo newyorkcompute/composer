@@ -87,7 +87,7 @@ function TransportBeatReadout({
 
   return (
     <div className="editor-transport-readout" aria-live="polite">
-      <span className="font-mono text-sm tabular-nums whitespace-nowrap">
+      <span className="editor-transport-readout-fixed font-mono text-sm tabular-nums">
         <span ref={barRef}>{initialDigits.bar}</span>
         <span className="text-muted-foreground">
           :<span ref={beatRef}>{initialDigits.beat}</span>
@@ -103,6 +103,8 @@ function TransportBeatReadout({
         >
           {tempo} BPM
         </button>
+      </span>
+      <span className="editor-transport-readout-key">
         <span className="editor-transport-readout-sep" aria-hidden>
           ·
         </span>
@@ -112,7 +114,8 @@ function TransportBeatReadout({
           trigger={
             <button
               type="button"
-              className="text-muted-foreground hover:text-foreground transition-colors"
+              className="editor-transport-readout-key-label text-muted-foreground hover:text-foreground transition-colors"
+              title={compactScaleLabelText}
               aria-label={`Key ${projectKey} ${scaleLabelText}. Open project settings`}
             >
               {compactScaleLabelText}
@@ -217,42 +220,46 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
           }}
         />
         <div className="flex shrink-0 items-center gap-1">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  onClick={() => dispatch({ type: "UNDO" })}
-                  disabled={!canUndo}
-                  focusableWhenDisabled
-                  aria-label="Undo"
-                />
-              }
-            >
-              <Undo2 size={16} />
-            </TooltipTrigger>
-            <TooltipContent>Undo</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon-sm"
-                  onClick={() => dispatch({ type: "REDO" })}
-                  disabled={!canRedo}
-                  focusableWhenDisabled
-                  aria-label="Redo"
-                />
-              }
-            >
-              <Redo2 size={16} />
-            </TooltipTrigger>
-            <TooltipContent>Redo</TooltipContent>
-          </Tooltip>
+          <span className="editor-transport-disc">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => dispatch({ type: "UNDO" })}
+                    disabled={!canUndo}
+                    focusableWhenDisabled
+                    aria-label="Undo"
+                  />
+                }
+              >
+                <Undo2 size={16} />
+              </TooltipTrigger>
+              <TooltipContent>Undo</TooltipContent>
+            </Tooltip>
+          </span>
+          <span className="editor-transport-disc">
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={() => dispatch({ type: "REDO" })}
+                    disabled={!canRedo}
+                    focusableWhenDisabled
+                    aria-label="Redo"
+                  />
+                }
+              >
+                <Redo2 size={16} />
+              </TooltipTrigger>
+              <TooltipContent>Redo</TooltipContent>
+            </Tooltip>
+          </span>
         </div>
         <TransportBeatReadout
           tempo={project.tempo}
@@ -267,7 +274,6 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
       </div>
 
       <TransportProjectStatus
-        projectName={project.name}
         isPreviewActive={isPreviewActive}
         isContentDirty={isContentDirty}
       />

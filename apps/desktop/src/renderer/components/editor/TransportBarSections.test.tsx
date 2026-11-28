@@ -5,7 +5,11 @@ import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { TransportEndControls, TransportPlaybackCluster } from "./TransportBarSections";
+import {
+  TransportEndControls,
+  TransportPlaybackCluster,
+  TransportProjectStatus,
+} from "./TransportBarSections";
 
 const agent = createAgent();
 
@@ -136,6 +140,25 @@ describe("TransportPlaybackCluster metronome", () => {
       "aria-pressed",
       "true",
     );
+  });
+});
+
+describe("TransportProjectStatus", () => {
+  it("shows save state without the song name", () => {
+    const { rerender } = render(
+      <TransportProjectStatus isPreviewActive={false} isContentDirty />,
+    );
+
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    expect(screen.queryByRole("heading")).not.toBeInTheDocument();
+
+    rerender(<TransportProjectStatus isPreviewActive isContentDirty={false} />);
+    expect(screen.getByText("Unapplied preview")).toBeInTheDocument();
+    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+
+    rerender(<TransportProjectStatus isPreviewActive={false} isContentDirty={false} />);
+    expect(screen.queryByText("Unsaved changes")).not.toBeInTheDocument();
+    expect(screen.queryByText("Unapplied preview")).not.toBeInTheDocument();
   });
 });
 
