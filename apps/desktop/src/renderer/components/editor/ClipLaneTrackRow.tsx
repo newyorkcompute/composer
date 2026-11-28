@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode, MouseEvent, PointerEvent } from "react";
+import type { CSSProperties, ReactNode, MouseEvent, PointerEvent } from "react";
 import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +27,32 @@ export type ClipLaneTrackRowProps = {
   children: ReactNode;
 };
 
+function clipLaneTrackRowClassName(input: {
+  isAudible: boolean;
+  isSelected: boolean;
+  isDragging: boolean;
+  automationActive: boolean;
+  hasExpandedTakeFolder: boolean;
+}): string {
+  return cn(
+    "editor-clip-row",
+    !input.isAudible && "is-inaudible",
+    input.automationActive && "has-automation-lane",
+    input.hasExpandedTakeFolder && "has-expanded-take-folder",
+    input.isSelected && "is-selected",
+    input.isDragging && "is-dragging",
+  );
+}
+
+function clipLaneTrackRowStyle(
+  trackRowHeight: number,
+  effectiveRowHeight: number | undefined,
+): CSSProperties {
+  return {
+    "--clip-row-height": `${effectiveRowHeight ?? trackRowHeight}px`,
+  } as CSSProperties;
+}
+
 export function ClipLaneTrackRow({
   trackId,
   trackIndex,
@@ -42,31 +68,27 @@ export function ClipLaneTrackRow({
   onRowContextMenuCapture,
   children,
 }: ClipLaneTrackRowProps) {
+  const rowInteractive = !automationActive;
+
   return (
     <div
-      className={cn(
-        "editor-clip-row",
-        !isAudible && "is-inaudible",
-        automationActive && "has-automation-lane",
-        hasExpandedTakeFolder && "has-expanded-take-folder",
-        isSelected && "is-selected",
-        isDragging && "is-dragging",
-      )}
-      style={{
-        "--clip-row-height": `${effectiveRowHeight ?? trackRowHeight}px`,
-        ...(hasExpandedTakeFolder
-          ? { "--take-lane-height": `${trackRowHeight}px` }
-          : {}),
-      }}
+      className={clipLaneTrackRowClassName({
+        isAudible,
+        isSelected,
+        isDragging,
+        automationActive,
+        hasExpandedTakeFolder,
+      })}
+      style={clipLaneTrackRowStyle(trackRowHeight, effectiveRowHeight)}
       data-audible={isAudible ? "true" : "false"}
       data-automation-active={automationActive ? "true" : "false"}
       data-selected={isSelected ? "true" : "false"}
       data-dragging={isDragging ? "true" : "false"}
-      onPointerDown={automationActive ? undefined : onRowPointerDown}
-      onContextMenuCapture={automationActive ? undefined : onRowContextMenuCapture}
-      onContextMenu={automationActive ? undefined : onRowContextMenu}
+      onPointerDown={rowInteractive ? onRowPointerDown : undefined}
+      onContextMenuCapture={rowInteractive ? onRowContextMenuCapture : undefined}
+      onContextMenu={rowInteractive ? onRowContextMenu : undefined}
       role="row"
-      tabIndex={automationActive ? -1 : 0}
+      tabIndex={rowInteractive ? 0 : -1}
       data-track-id={trackId}
       data-track-index={trackIndex}
       data-testid="clip-lane-track-row"
