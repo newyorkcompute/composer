@@ -457,7 +457,7 @@ describe("track insert chain", () => {
       knee: 6,
     });
 
-    wireChain(input, output, { eq, compressor, reverb: null });
+    wireChain(input, output, { eq, compressor, sidechainDucker: null, reverb: null });
 
     expect(hasEdge(input, eq)).toBe(true);
     expect(hasEdge(eq, compressor)).toBe(true);

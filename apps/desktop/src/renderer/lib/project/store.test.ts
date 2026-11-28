@@ -16,6 +16,8 @@ import {
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "./types";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createDefaultTrackSends } from "@composer/desktop/shared/track-sends";
+
 
 describe("projectReducer", () => {
   it("loads a project with clean history and no preview", () => {
@@ -442,6 +444,7 @@ describe("projectReducer", () => {
       locked: false,
       inserts: createDefaultTrackInserts(),
       automation: createDefaultTrackAutomation(),
+      sends: createDefaultTrackSends(),
       clips: [],
     };
     state = projectReducer(state, { type: "ADD_MIDI_TRACK", track: midiTrack });
@@ -458,6 +461,7 @@ describe("projectReducer", () => {
       locked: false,
       inserts: createDefaultTrackInserts(),
       automation: createDefaultTrackAutomation(),
+      sends: createDefaultTrackSends(),
       clips: [],
     };
     state = projectReducer(state, { type: "ADD_AUDIO_TRACK", track: audioTrack });
@@ -1061,6 +1065,7 @@ describe("projectReducer", () => {
       locked: false,
       inserts: createDefaultTrackInserts(),
       automation: createDefaultTrackAutomation(),
+      sends: createDefaultTrackSends(),
       clips: [
         {
           id: "clip-audio-replace",

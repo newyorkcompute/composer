@@ -13,6 +13,8 @@ import { audioLookaheadScheduleEvent } from "./playback-schedule";
 import { timingWithinLiveBounceParity } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createDefaultTrackSends } from "@composer/desktop/shared/track-sends";
+
 
 const bounceToneState = vi.hoisted(() => ({
   Offline: vi.fn(),
@@ -230,6 +232,7 @@ function shortProject(): Project {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        sends: createDefaultTrackSends(),
         clips: [
           {
             id: "clip-bass",
@@ -261,6 +264,7 @@ function shortProject(): Project {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        sends: createDefaultTrackSends(),
         clips: [
           {
             id: "clip-vox",
@@ -436,6 +440,7 @@ describe("bounceProjectStemsToWav", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          sends: createDefaultTrackSends(),
           clips: [],
         },
       ],
@@ -500,6 +505,7 @@ describe("bounceProjectStemsToWav", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          sends: createDefaultTrackSends(),
           clips: [],
         },
       ],
@@ -549,6 +555,7 @@ describe("bounceProjectStemsToWav", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          sends: createDefaultTrackSends(),
           clips: [
             {
               id: "clip-drums",
@@ -616,6 +623,7 @@ describe("bounceProjectStemsToWav", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          sends: createDefaultTrackSends(),
           clips: [
             {
               id: "clip-drums",
@@ -724,6 +732,7 @@ describe("bounceProjectStemsToWav", () => {
               locked: false,
               inserts: createDefaultTrackInserts(),
               automation: createDefaultTrackAutomation(),
+              sends: createDefaultTrackSends(),
               clips: [
                 {
                   id: "clip-drums",

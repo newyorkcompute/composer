@@ -391,7 +391,7 @@ export function resetTrackInsert(
     return {
       ...inserts,
       compressor: {
-        ...defaults,
+        ...DEFAULT_TRACK_INSERTS.compressor,
         bypass,
         // Routing cable: keep sidechain assignment across param reset.
         sidechainSourceTrackId: inserts.compressor.sidechainSourceTrackId,

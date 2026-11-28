@@ -34,10 +34,12 @@ export type { ClipGroupItem };
 export function destinationTracksFromProject(
   project: Project,
 ): DestinationTrackRef[] {
-  return project.tracks.map((track) => ({
-    id: track.id,
-    kind: track.kind,
-  }));
+  return project.tracks
+    .filter((track) => track.kind === "midi" || track.kind === "audio")
+    .map((track) => ({
+      id: track.id,
+      kind: track.kind,
+    }));
 }
 
 export function resolveClipGroupItems(

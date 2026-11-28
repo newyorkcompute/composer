@@ -1,35 +1,24 @@
-import type { AudioTrack, Track } from "./types";
+import type { AudioTrack, MidiTrack } from "./types";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 import { createDefaultTrackSends } from "@composer/desktop/shared/track-sends";
 
-/** Attach fresh default inserts and automation to a partial track fixture for tests. */
-export function withDefaultTrackInserts<T extends Omit<Track, "inserts" | "automation" | "sends">>(
+type SourceTrackFixture = Omit<MidiTrack | AudioTrack, "inserts" | "automation" | "sends">;
+
+/** Attach fresh default inserts, automation, and empty sends to a midi/audio fixture. */
+export function withDefaultTrackInserts<T extends SourceTrackFixture>(
   track: T,
 ): T & {
   inserts: ReturnType<typeof createDefaultTrackInserts>;
   automation: ReturnType<typeof createDefaultTrackAutomation>;
-} & (T extends { kind: "midi" | "audio" } ? { sends: ReturnType<typeof createDefaultTrackSends> } : object) {
-  const base = {
+  sends: ReturnType<typeof createDefaultTrackSends>;
+} {
+  return {
     ...track,
     inserts: createDefaultTrackInserts(),
     automation: createDefaultTrackAutomation(),
+    sends: createDefaultTrackSends(),
   };
-  if (track.kind === "midi" || track.kind === "audio") {
-    return {
-      ...base,
-      sends: createDefaultTrackSends(),
-    } as T & {
-      inserts: ReturnType<typeof createDefaultTrackInserts>;
-      automation: ReturnType<typeof createDefaultTrackAutomation>;
-    } & (T extends { kind: "midi" | "audio" }
-      ? { sends: ReturnType<typeof createDefaultTrackSends> }
-      : object);
-  }
-  return base as T & {
-    inserts: ReturnType<typeof createDefaultTrackInserts>;
-    automation: ReturnType<typeof createDefaultTrackAutomation>;
-  } & (T extends { kind: "midi" | "audio" } ? { sends: ReturnType<typeof createDefaultTrackSends> } : object);
 }
 
 /** Local audio track fixture for tests that need audio selection without DEMO_PROJECT vocals. */

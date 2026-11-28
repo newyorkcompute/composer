@@ -10,15 +10,18 @@ import {
   type Beat,
   type MidiClip,
   type Project,
+  type SourceTrack,
   type Track,
+  trackHasSends,
 } from "@/lib/project";
 import { buildScopedOverview, resolveEffectiveScope } from "@/lib/agent/scoped-overview";
 
 function findClipOnProject(
   project: Project,
   clipId: string,
-): { track: Track; clip: AudioClip | MidiClip } | null {
+): { track: SourceTrack; clip: AudioClip | MidiClip } | null {
   for (const track of project.tracks) {
+    if (!trackHasSends(track)) continue;
     const clip = track.clips.find((c) => c.id === clipId);
     if (clip) {
       return { track, clip };
@@ -275,7 +278,7 @@ export function buildChatContextRefs(
   const tracksById = new Map(project.tracks.map((track) => [track.id, track]));
   for (const trackId of project.selection.trackIds) {
     const track = tracksById.get(trackId);
-    if (!track) continue;
+    if (!track || !trackHasSends(track)) continue;
     addScoredRef(scored, seen, suppressedKeys, {
       kind: "track",
       trackId: track.id,
@@ -405,7 +408,7 @@ export function buildChatContextRefs(
   const audioTarget = options?.audioTarget;
   if (audioTarget) {
     const track = project.tracks.find((t) => t.id === audioTarget.trackId);
-    if (track) {
+    if (track && trackHasSends(track)) {
       const { startBeat, endBeat } = barRangeToBeatRange(
         audioTarget.barRange.startBar,
         audioTarget.barRange.endBar,

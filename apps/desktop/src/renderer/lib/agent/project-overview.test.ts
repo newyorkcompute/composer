@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createDefaultTrackSends } from "@composer/desktop/shared/track-sends";
+
 
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import { DEMO_PROJECT, type MidiClip, type MidiTrack, type Project } from "@/lib/project";
@@ -599,6 +601,7 @@ describe("getMidiNotes tool", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          sends: createDefaultTrackSends(),
           clips: [
             {
               id: "clip-vox",

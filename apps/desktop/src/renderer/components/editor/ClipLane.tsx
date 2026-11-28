@@ -24,7 +24,7 @@ import type { AudioClip, BarRange, MidiClip } from "@/lib/project";
 import { filterClipsInViewport } from "@/lib/editor/viewport-window";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import { AudioGenerationDraftRange } from "./AudioGenerationDraftRange";
-import { ClipBlock } from "./ClipBlock";
+import { ClipBlock, type ClipBlockTrackKind } from "./ClipBlock";
 import { ClipLaneContextMenu } from "./ClipLaneContextMenu";
 import { ClipContextMenu } from "./ClipContextMenu";
 import { ClipLanePlayhead } from "./ClipLanePlayhead";
@@ -215,7 +215,7 @@ export function ClipLane({
                     key={clip.id}
                     clip={displayClip}
                     trackId={track.id}
-                    trackKind={track.kind}
+                    trackKind={track.kind as ClipBlockTrackKind}
                     trackName={track.name}
                     trackAccentColor={resolveTrackAccentColor(track.id, projectTrackIds)}
                     isSelected={isSelected}

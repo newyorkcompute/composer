@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 import { createMenuController } from "@/components/ui/menu";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import type { Track, TrackId } from "@/lib/project";
+import { createDefaultTrackSends } from "@composer/desktop/shared/track-sends";
 import {
   ClipLaneContextMenu,
   type LaneContextMenuState,
@@ -24,6 +25,7 @@ const audioTrack: Track = {
   locked: false,
   inserts: midiTrack.inserts,
   automation: [],
+  sends: createDefaultTrackSends(),
   clips: [],
 };
 

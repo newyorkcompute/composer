@@ -51,18 +51,21 @@ export function syncTrackSendNodes(input: {
 
     if (needsRebuild) {
       if (node) disposeSendNode(node);
-      node = {
+      const created: PlaybackSendNode = {
         sendId: send.id,
         destTrackId: send.destTrackId,
         preFader: send.preFader,
         gain: new Tone.Gain(0),
       };
       const tap = send.preFader ? input.taps.preFader : input.taps.postFader;
-      tap.connect(node.gain);
+      tap.connect(created.gain);
       if (auxInput) {
-        node.gain.connect(auxInput);
+        created.gain.connect(auxInput);
       }
+      node = created;
     }
+
+    if (!node) continue;
 
     const linear = send.muted ? 0 : send.gain;
     node.gain.gain.value = linear;

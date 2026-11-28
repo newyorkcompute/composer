@@ -25,7 +25,7 @@ export interface OverviewClipSummary {
 export interface OverviewTrackSummary {
   id: string;
   name: string;
-  kind: "midi" | "audio";
+  kind: "midi" | "audio" | "aux";
   mute: boolean;
   selected: boolean;
   clipCount: number;

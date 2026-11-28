@@ -99,7 +99,7 @@ export function computeMaxReverbTailExtensionSeconds(
   return max;
 }
 
-function isSlotActive(inserts: TrackInserts, slot: keyof TrackInsertEffectNodes): boolean {
+function isSlotActive(inserts: TrackInserts, slot: TrackInsertEffectSlot): boolean {
   return !inserts[slot].bypass;
 }
 

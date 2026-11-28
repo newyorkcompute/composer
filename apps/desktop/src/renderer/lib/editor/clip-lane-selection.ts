@@ -45,6 +45,7 @@ export type MarqueeRect = {
 export function buildClipGroupItems(tracks: readonly Track[]): ClipGroupItem[] {
   const items: ClipGroupItem[] = [];
   tracks.forEach((track, trackIndex) => {
+    if (track.kind === "aux") return;
     for (const clip of track.clips) {
       items.push({
         kind: track.kind,

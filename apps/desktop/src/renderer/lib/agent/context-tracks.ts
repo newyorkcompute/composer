@@ -1,4 +1,5 @@
 import type { BarRange, Project, Track } from "@/lib/project";
+import { trackHasSends } from "@/lib/project";
 import type { TrackSummary } from "@composer/desktop/shared/composer-planner-schema";
 import {
   MAX_CONTEXT_TRACKS,
@@ -80,12 +81,19 @@ export function buildContextTrackSummaries(
   const included = ranked.slice(0, MAX_CONTEXT_TRACKS);
   const includedIds = new Set(included.map(({ track }) => track.id));
 
-  const tracks = included.map(({ track }) => ({
-    id: track.id,
-    name: track.name,
-    kind: track.kind,
-    clipCount: track.clips.length,
-  }));
+  const tracks: TrackSummary[] = included
+    .filter(({ track }) => trackHasSends(track))
+    .map(({ track }) => {
+      if (!trackHasSends(track)) {
+        throw new Error("Expected source track");
+      }
+      return {
+        id: track.id,
+        name: track.name,
+        kind: track.kind,
+        clipCount: track.clips.length,
+      };
+    });
 
   const prioritizedSelected = project.selection.trackIds.filter((id) => includedIds.has(id));
   const selectedTracksTruncated = project.selection.trackIds.length > MAX_SELECTED_TRACK_IDS;

@@ -59,6 +59,7 @@ function buildSelectedClipGroupItems(
     for (const clip of clips) {
       if (!selectedIds.has(clip.id)) continue;
       if (isPreviewOnlyClip(store, track.id, clip.id)) continue;
+      if (track.kind !== "midi" && track.kind !== "audio") continue;
       items.push({
         kind: track.kind,
         trackId: track.id,
@@ -75,10 +76,12 @@ function editableSelectedItems(items: readonly ClipGroupItem[]): ClipGroupItem[]
 }
 
 function destinationTracks(project: Project): DestinationTrackRef[] {
-  return project.tracks.map((track) => ({
-    id: track.id,
-    kind: track.kind,
-  }));
+  return project.tracks
+    .filter((track) => track.kind === "midi" || track.kind === "audio")
+    .map((track) => ({
+      id: track.id,
+      kind: track.kind,
+    }));
 }
 
 function duplicateAnchor(

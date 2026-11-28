@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createDefaultTrackSends } from "@composer/desktop/shared/track-sends";
+
 import { DEMO_PROJECT } from "@/lib/project";
 import type { AudioClip, Project } from "@/lib/project";
 import {
@@ -64,6 +66,7 @@ function projectWithStretchAudio(overrides?: Partial<Project>): Project {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        sends: createDefaultTrackSends(),
         clips: [stretchAudioClip({ startBeat: 4, durationBeats: 16 })],
       },
     ],
@@ -87,6 +90,7 @@ function projectWithAudio(overrides?: Partial<Project>): Project {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        sends: createDefaultTrackSends(),
         clips: [silentAudioClip()],
       },
       {
@@ -101,6 +105,7 @@ function projectWithAudio(overrides?: Partial<Project>): Project {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        sends: createDefaultTrackSends(),
         clips: [
           {
             id: "clip-bass",
@@ -147,6 +152,7 @@ describe("buildBounceSchedule instrumentId", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            sends: createDefaultTrackSends(),
             clips: [silentAudioClip()],
           },
           {
@@ -161,6 +167,7 @@ describe("buildBounceSchedule instrumentId", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            sends: createDefaultTrackSends(),
             clips: [
               {
                 id: "clip-bass",
@@ -226,6 +233,7 @@ describe("buildBounceSchedule", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            sends: createDefaultTrackSends(),
             clips: [silentAudioClip()],
           },
           {
@@ -240,6 +248,7 @@ describe("buildBounceSchedule", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            sends: createDefaultTrackSends(),
             clips: [
               {
                 id: "clip-bass",
@@ -283,6 +292,7 @@ describe("buildBounceSchedule", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            sends: createDefaultTrackSends(),
             clips: [silentAudioClip()],
           },
           {
@@ -297,6 +307,7 @@ describe("buildBounceSchedule", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            sends: createDefaultTrackSends(),
             clips: [
               {
                 id: "clip-bass",
@@ -340,6 +351,7 @@ describe("buildBounceSchedule", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            sends: createDefaultTrackSends(),
             clips: [
               silentAudioClip({
                 gain: 0.5,
@@ -476,6 +488,7 @@ describe("buildBounceSchedule", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          sends: createDefaultTrackSends(),
           clips: [clip],
         },
       ],
@@ -509,6 +522,7 @@ describe("buildBounceSchedule", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            sends: createDefaultTrackSends(),
             clips: [silentAudioClip()],
           },
           {
@@ -523,6 +537,7 @@ describe("buildBounceSchedule", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            sends: createDefaultTrackSends(),
             clips: [
               {
                 id: "clip-bass",

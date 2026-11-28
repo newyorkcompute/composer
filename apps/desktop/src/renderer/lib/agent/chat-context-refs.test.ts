@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createDefaultTrackSends } from "@composer/desktop/shared/track-sends";
+
 
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { DEFAULT_AUDIO_CLIP_FIELDS, type Project } from "@/lib/project/types";
@@ -204,6 +206,7 @@ describe("buildChatContextRefs", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          sends: createDefaultTrackSends(),
           clips: [
             {
               id: "clip-vox",
@@ -380,6 +383,7 @@ describe("buildChatContextRefs", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          sends: createDefaultTrackSends(),
           clips: [
             {
               id: "clip-stem",
@@ -423,6 +427,7 @@ describe("buildChatContextRefs", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          sends: createDefaultTrackSends(),
           clips: [
             {
               id: "clip-stem",

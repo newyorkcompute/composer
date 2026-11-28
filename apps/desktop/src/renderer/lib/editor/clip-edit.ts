@@ -95,9 +95,11 @@ export interface ClipClipboard {
   entries: readonly ClipClipboardEntry[];
 }
 
+export type ClipDestinationTrackKind = "midi" | "audio";
+
 export interface DestinationTrackRef {
   id: TrackId;
-  kind: "midi" | "audio";
+  kind: ClipDestinationTrackKind;
 }
 
 export interface ClipPatchBatch {

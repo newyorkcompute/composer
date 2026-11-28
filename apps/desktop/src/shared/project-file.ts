@@ -296,7 +296,11 @@ export const audioTrackSchema = v11TrackBaseSchema.extend({
 
 export const auxTrackSchema = v11TrackBaseSchema.extend({
   kind: z.literal("aux"),
-  clips: z.array(audioClipSchema).max(0),
+  clips: z
+    .array(audioClipSchema)
+    .max(0)
+    .default([])
+    .transform((): readonly [] => []),
 });
 
 export const trackSchema = z.discriminatedUnion("kind", [
@@ -714,7 +718,7 @@ function migrateProjectToV11(project: LegacyV10Project): LegacyV11Project {
     tracks: project.tracks.map((track) => ({
       ...track,
       automation: createDefaultTrackAutomation(),
-    })),
+    })) as LegacyV11Project["tracks"],
   };
 }
 

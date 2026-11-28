@@ -3,6 +3,8 @@ import type { AudioClip } from "@/lib/project";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createDefaultTrackSends } from "@composer/desktop/shared/track-sends";
+
 
 const mockDispose = vi.fn();
 const mockStop = vi.fn();
@@ -179,6 +181,7 @@ describe("activeAudioClipResources", () => {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        sends: createDefaultTrackSends(),
         clips: [testClip("clip-a", "assets/a.wav"), stretchClip("clip-b")],
       },
     ]);

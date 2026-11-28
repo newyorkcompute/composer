@@ -14,7 +14,8 @@ import {
   type Beat,
   type MidiClip,
   type Project,
-  type Track,
+  type SourceTrack,
+  trackHasSends,
 } from "@/lib/project";
 
 export const MAX_CLIP_SUMMARIES = 8;
@@ -28,12 +29,13 @@ interface EffectiveScope {
 }
 
 interface LocatedClip {
-  track: Track;
+  track: SourceTrack;
   clip: AudioClip | MidiClip;
 }
 
 function findClipOnProject(project: Project, clipId: string): LocatedClip | null {
   for (const track of project.tracks) {
+    if (!trackHasSends(track)) continue;
     const clip = track.clips.find((candidate) => candidate.id === clipId);
     if (clip) {
       return { track, clip };
@@ -314,6 +316,7 @@ export function buildScopedOverview(project: Project): ScopedOverview {
 
   const allClips: LocatedClip[] = [];
   for (const track of project.tracks) {
+    if (!trackHasSends(track)) continue;
     for (const clip of track.clips) {
       const isSelected = selectedClipIds.has(clip.id);
       if (scope.beatRange) {

@@ -1279,7 +1279,11 @@ describe("project file document schema", () => {
   it("migrates v11 project documents with empty sends on midi and audio tracks", () => {
     const v11Project = {
       ...DEMO_WITH_AUDIO,
-      tracks: DEMO_WITH_AUDIO.tracks.map(({ sends: _sends, ...track }) => track),
+      tracks: DEMO_WITH_AUDIO.tracks.map((track) => {
+        if (track.kind === "aux") return track;
+        const { sends: _sends, ...rest } = track;
+        return rest;
+      }),
     };
     const parsed = safeParseProjectFile({
       formatVersion: 11,

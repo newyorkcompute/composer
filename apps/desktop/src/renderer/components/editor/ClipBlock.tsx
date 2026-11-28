@@ -14,7 +14,7 @@ import { ClipBlockMidiLayer } from "./ClipBlockMidiLayer";
 import { clipBlockPropsAreEqual } from "./clip-block-memo";
 import { useClipBlockViewModel } from "./useClipBlockViewModel";
 
-export type ClipBlockTrackKind = Track["kind"];
+export type ClipBlockTrackKind = "midi" | "audio";
 
 export type ClipBlockProps = {
   clip: MidiClip | AudioClip;
