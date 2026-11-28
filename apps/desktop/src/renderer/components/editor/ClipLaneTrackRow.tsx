@@ -18,6 +18,8 @@ export type ClipLaneTrackRowProps = {
   isSelected: boolean;
   isDragging: boolean;
   trackRowHeight: number;
+  effectiveRowHeight?: number;
+  hasExpandedTakeFolder?: boolean;
   automationActive: boolean;
   onRowPointerDown?: (event: PointerEvent<HTMLDivElement>) => void;
   onRowContextMenu?: (event: MouseEvent<HTMLDivElement>) => void;
@@ -32,6 +34,8 @@ export function ClipLaneTrackRow({
   isSelected,
   isDragging,
   trackRowHeight,
+  effectiveRowHeight,
+  hasExpandedTakeFolder = false,
   automationActive,
   onRowPointerDown,
   onRowContextMenu,
@@ -44,10 +48,16 @@ export function ClipLaneTrackRow({
         "editor-clip-row",
         !isAudible && "is-inaudible",
         automationActive && "has-automation-lane",
+        hasExpandedTakeFolder && "has-expanded-take-folder",
         isSelected && "is-selected",
         isDragging && "is-dragging",
       )}
-      style={{ "--clip-row-height": `${trackRowHeight}px` }}
+      style={{
+        "--clip-row-height": `${effectiveRowHeight ?? trackRowHeight}px`,
+        ...(hasExpandedTakeFolder
+          ? { "--take-lane-height": `${trackRowHeight}px` }
+          : {}),
+      }}
       data-audible={isAudible ? "true" : "false"}
       data-automation-active={automationActive ? "true" : "false"}
       data-selected={isSelected ? "true" : "false"}

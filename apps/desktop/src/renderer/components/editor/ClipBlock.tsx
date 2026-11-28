@@ -39,6 +39,8 @@ export type ClipBlockProps = {
   onClipDoubleClick: (event: ReactMouseEvent<HTMLElement>) => void;
   onClipKeyDown: (event: ReactKeyboardEvent<HTMLElement>) => void;
   onClipContextMenu?: (event: ReactMouseEvent<HTMLElement>) => void;
+  /** When set, clip is positioned in a stacked take folder lane. */
+  takeLaneLayout?: { topPx: number; heightPx: number };
 };
 
 export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
@@ -57,6 +59,7 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
     onClipDoubleClick,
     onClipKeyDown,
     onClipContextMenu,
+    takeLaneLayout,
   } = props;
   const {
     left,
@@ -74,7 +77,7 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
       ref={onClipElement}
       role={accessibility.role}
       tabIndex={accessibility.tabIndex}
-      className={`editor-clip ${props.isSelected ? "is-selected" : ""} ${isDragging ? "is-dragging" : ""} ${isPreview ? "is-preview" : ""}`}
+      className={`editor-clip ${takeLaneLayout ? "is-take-lane-clip" : ""} ${props.isSelected ? "is-selected" : ""} ${isDragging ? "is-dragging" : ""} ${isPreview ? "is-preview" : ""}`}
       data-clip-id={clip.id}
       data-track-id={trackId}
       data-clip-kind={trackKind}
@@ -90,6 +93,12 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
           clip.color,
           trackAccentColor,
         ),
+        ...(takeLaneLayout
+          ? {
+              "--clip-lane-top": `${takeLaneLayout.topPx}px`,
+              "--clip-lane-height": `${takeLaneLayout.heightPx}px`,
+            }
+          : {}),
       }}
       data-clip-action="move"
       onPointerDown={onClipPointerDown}

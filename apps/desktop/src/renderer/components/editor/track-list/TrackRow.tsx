@@ -37,6 +37,8 @@ export const TrackRow = memo(function TrackRow({
   isAudible,
   accentColor,
   trackRowHeight,
+  effectiveRowHeight,
+  hasExpandedTakeFolder = false,
   dispatch,
   onSelectTrack,
   onOpenTrack,
@@ -112,7 +114,10 @@ export const TrackRow = memo(function TrackRow({
         dragging={isDragging}
         inaudible={!isAudible}
         density={rowDensity}
-        style={{ "--track-row-height": `${trackRowHeight}px` }}
+        style={{
+          "--track-row-height": `${effectiveRowHeight ?? trackRowHeight}px`,
+        }}
+        data-take-folder-expanded={hasExpandedTakeFolder ? "true" : "false"}
         role="row"
         tabIndex={0}
         aria-label={`${track.name} track`}

@@ -47,6 +47,8 @@ import { createMenuController } from "@/components/ui/menu";
 import type { LaneContextMenuState } from "@/components/editor/ClipLaneContextMenu";
 import type { ClipContextMenuState } from "@/components/editor/ClipContextMenu";
 import { buildSetClipColorPatches } from "@/lib/editor/clip-color";
+import { findTakeFolderForClip } from "@composer/desktop/shared/take-folders";
+import { useTakeFolderCompSwipe } from "@/hooks/useTakeFolderCompSwipe";
 
 export function useClipLaneInteraction({
   clipAreaRef,
@@ -289,6 +291,27 @@ export function useClipLaneInteraction({
     });
   }, []);
 
+  const buildTakeFolderContextFields = useCallback(
+    (track: Track, clipId: ClipId) => {
+      const folder = findTakeFolderForClip(track.takeFolders, clipId);
+      if (!folder) return {};
+      return {
+        folderId: folder.id,
+        folderExpanded: folder.expanded,
+        isActiveTake: folder.activeTakeClipId === clipId,
+      };
+    },
+    [],
+  );
+
+  const { tryBeginCompSwipe } = useTakeFolderCompSwipe({
+    clipAreaRef,
+    dispatch,
+    pixelsPerBeat,
+    snapMode,
+    beatsPerBar,
+  });
+
   const beatFromContextMenuEvent = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>): number => {
       const rawBeat = pxToBeat(
@@ -324,12 +347,13 @@ export function useClipLaneInteraction({
         payload: {
           trackId: track.id,
           clipId: clip.id,
+          ...buildTakeFolderContextFields(track, clip.id),
         },
         anchor,
         focus: "first",
       });
     },
-    [clipMenuController, laneMenuController],
+    [buildTakeFolderContextFields, clipMenuController, laneMenuController],
   );
 
   const resolveClipForContextMenu = useCallback(
@@ -438,6 +462,30 @@ export function useClipLaneInteraction({
     [onClipOpen, setClipSelection],
   );
 
+  const setTakeFolderExpanded = useCallback(
+    (trackId: TrackId, folderId: string, expanded: boolean) => {
+      dispatchRef.current({
+        type: "SET_TAKE_FOLDER_EXPANDED",
+        trackId,
+        folderId,
+        expanded,
+      });
+    },
+    [],
+  );
+
+  const setTakeFolderActiveTake = useCallback(
+    (trackId: TrackId, folderId: string, clipId: ClipId) => {
+      dispatchRef.current({
+        type: "SET_TAKE_FOLDER_ACTIVE_TAKE",
+        trackId,
+        folderId,
+        clipId,
+      });
+    },
+    [],
+  );
+
   const setClipColor = useCallback(
     (trackId: TrackId, clipId: ClipId, color: string | null) => {
       const patches = buildSetClipColorPatches(
@@ -533,14 +581,34 @@ export function useClipLaneInteraction({
   });
 
   const handleClipPointerDown = useCallback((event: ReactPointerEvent<HTMLElement>) => {
+    const resolved = resolveClipFromElement(event.currentTarget, projectRef.current.tracks);
+    if (!resolved) return;
+
+    if (tryBeginCompSwipe(event, resolved.track, resolved.clip)) return;
+
+    const folder = findTakeFolderForClip(
+      resolved.track.takeFolders,
+      resolved.clip.id,
+    );
+    if (
+      folder?.expanded &&
+      folder.activeTakeClipId !== resolved.clip.id &&
+      event.button === 0 &&
+      !event.shiftKey
+    ) {
+      dispatchRef.current({
+        type: "SET_TAKE_FOLDER_ACTIVE_TAKE",
+        trackId: resolved.track.id,
+        folderId: folder.id,
+        clipId: resolved.clip.id,
+      });
+    }
+
     const action = event.currentTarget.dataset.clipAction;
     if (!action || !isClipDragMode(action)) return;
     if (action !== "move") {
       event.stopPropagation();
     }
-
-    const resolved = resolveClipFromElement(event.currentTarget, projectRef.current.tracks);
-    if (!resolved) return;
 
     const isPreview = isPreviewOnlyClip(
       storeRef.current,
@@ -548,7 +616,7 @@ export function useClipLaneInteraction({
       resolved.clip.id,
     );
     beginClipDragRef.current(event, resolved.track, resolved.clip, action, isPreview);
-  }, []);
+  }, [tryBeginCompSwipe]);
 
   const handleClipDoubleClickEvent = useCallback((event: ReactMouseEvent<HTMLElement>) => {
     event.stopPropagation();
@@ -593,6 +661,7 @@ export function useClipLaneInteraction({
         payload: {
           trackId: resolved.track.id,
           clipId: resolved.clip.id,
+          ...buildTakeFolderContextFields(resolved.track, resolved.clip.id),
         },
         anchor: event.currentTarget,
         focus: "first",
@@ -609,7 +678,7 @@ export function useClipLaneInteraction({
       resolved.track.id,
       event.shiftKey || event.metaKey || event.ctrlKey,
     );
-  }, [clipMenuController, laneMenuController]);
+  }, [buildTakeFolderContextFields, clipMenuController, laneMenuController]);
 
   const projectMaxBeat = projectEndBeat(project.lengthBars, beatsPerBar);
   const audioSnap = snapBeatsForMode(snapMode, beatsPerBar);
@@ -625,6 +694,8 @@ export function useClipLaneInteraction({
     laneMenuController,
     clipMenuController,
     setClipColor,
+    setTakeFolderExpanded,
+    setTakeFolderActiveTake,
     marqueeRect,
     handleRowPointerDown,
     handleSpacerPointerDown,

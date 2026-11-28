@@ -20,11 +20,16 @@ import {
 import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
 import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
 import { isPreviewOnlyClip } from "@/lib/project";
-import type { AudioClip, BarRange, MidiClip } from "@/lib/project";
+import type { AudioClip, BarRange, MidiClip, Track } from "@/lib/project";
 import { filterClipsInViewport } from "@/lib/editor/viewport-window";
+import {
+  projectHasExpandedTakeFolder,
+  resolveTrackArrangementRowHeight,
+  trackHasExpandedTakeFolder,
+} from "@/lib/editor/take-folder-arrangement";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import { AudioGenerationDraftRange } from "./AudioGenerationDraftRange";
-import { ClipBlock } from "./ClipBlock";
+import { ClipLaneTrackClipBlocks } from "./take-folders/ClipLaneTrackClipBlocks";
 import { ClipLaneContextMenu } from "./ClipLaneContextMenu";
 import { ClipContextMenu } from "./ClipContextMenu";
 import { ClipLanePlayhead } from "./ClipLanePlayhead";
@@ -54,12 +59,17 @@ export function ClipLane({
   const { pixelsPerBeat: viewportPixelsPerBeat, trackRowHeight: viewportTrackRowHeight } =
     useArrangementZoom();
   const viewportBeatsPerBar = viewportProject.timeSignature.beatsPerBar;
+  const anyTakeFolderExpanded = useMemo(
+    () => projectHasExpandedTakeFolder(viewportProject.tracks),
+    [viewportProject.tracks],
+  );
 
   const viewport = useArrangementScrollViewport(clipAreaRef, ".editor-clip-scroll-wrap", {
     trackRowHeight: viewportTrackRowHeight,
     pixelsPerBeat: viewportPixelsPerBeat,
     trackCount: viewportProject.tracks.length,
     maxBeat: projectEndBeat(viewportProject.lengthBars, viewportBeatsPerBar),
+    trackOverscan: anyTakeFolderExpanded ? viewportProject.tracks.length : undefined,
   });
 
   const {
@@ -72,6 +82,8 @@ export function ClipLane({
     laneMenuController,
     clipMenuController,
     setClipColor,
+    setTakeFolderExpanded,
+    setTakeFolderActiveTake,
     marqueeRect,
     handleRowPointerDown,
     handleSpacerPointerDown,
@@ -120,6 +132,25 @@ export function ClipLane({
     [project.tracks],
   );
 
+  const resolveClipSourceDurationBeats = (
+    track: Track,
+    clip: MidiClip | AudioClip,
+    isSelected: boolean,
+    isPreview: boolean,
+  ): number | null => {
+    if (track.kind !== "audio" || !isSelected || isPreview || clip.locked) {
+      return null;
+    }
+    const audioClip = clip as AudioClip;
+    const cacheStatus = waveformCache.getStatus(audioClip.assetPath);
+    if (cacheStatus.state !== "ready") return null;
+    return audioSourceDurationBeats(
+      cacheStatus.entry.durationSeconds,
+      project.tempo,
+      audioClip.alignment,
+    );
+  };
+
   return (
     <div
       ref={clipAreaRef}
@@ -166,6 +197,11 @@ export function ClipLane({
               ? audioGenerationDraft.barRange
               : null;
           const automationActive = resolveClipLaneAutomationActive(automationUi, track.id);
+          const effectiveRowHeight = resolveTrackArrangementRowHeight(
+            track,
+            trackRowHeight,
+          );
+          const hasExpandedTakeFolder = trackHasExpandedTakeFolder(track.takeFolders);
 
           return (
             <ClipLaneTrackRow
@@ -176,6 +212,8 @@ export function ClipLane({
               isSelected={selectedTrackIdSet.has(track.id)}
               isDragging={reorderPreview?.trackId === track.id}
               trackRowHeight={trackRowHeight}
+              effectiveRowHeight={effectiveRowHeight}
+              hasExpandedTakeFolder={hasExpandedTakeFolder}
               automationActive={automationActive}
               onRowPointerDown={(event) => handleRowPointerDown(event, trackIndex, track.id)}
               onRowContextMenuCapture={(event) =>
@@ -193,50 +231,30 @@ export function ClipLane({
                   onDragComplete={suppressLaneClickAfterDraftDrag}
                 />
               )}
-              {visibleClips.map((clip) => {
-                const isPreview = isPreviewOnlyClip(store, track.id, clip.id);
-                const displayClip = resolveDisplayClip(clip);
-                const isSelected = selectedClipIdSet.has(clip.id);
-                let clipSourceDurationBeats: number | null = null;
-                if (track.kind === "audio" && isSelected && !isPreview && !clip.locked) {
-                  const audioClip = clip as AudioClip;
-                  const cacheStatus = waveformCache.getStatus(audioClip.assetPath);
-                  if (cacheStatus.state === "ready") {
-                    clipSourceDurationBeats = audioSourceDurationBeats(
-                      cacheStatus.entry.durationSeconds,
-                      project.tempo,
-                      audioClip.alignment,
-                    );
-                  }
+              <ClipLaneTrackClipBlocks
+                track={track}
+                project={project}
+                trackRowHeight={trackRowHeight}
+                pixelsPerBeat={pixelsPerBeat}
+                visibleClips={visibleClips}
+                selectedClipIdSet={selectedClipIdSet}
+                movePreviewByClipId={movePreviewByClipId}
+                bindClipElement={bindClipElement}
+                resolveDisplayClip={resolveDisplayClip}
+                resolveClipSourceDurationBeats={resolveClipSourceDurationBeats}
+                isPreviewClip={(trackId, clipId) =>
+                  isPreviewOnlyClip(store, trackId, clipId)
                 }
-
-                return (
-                  <ClipBlock
-                    key={clip.id}
-                    clip={displayClip}
-                    trackId={track.id}
-                    trackKind={track.kind}
-                    trackName={track.name}
-                    trackAccentColor={resolveTrackAccentColor(track.id, projectTrackIds)}
-                    isSelected={isSelected}
-                    isDragging={movePreviewByClipId?.has(clip.id) ?? false}
-                    isPreview={isPreview}
-                    isLocked={clip.locked}
-                    trackRowHeight={trackRowHeight}
-                    pixelsPerBeat={pixelsPerBeat}
-                    tempoBpm={project.tempo}
-                    cacheNamespace={waveformCacheNamespace}
-                    projectMaxBeat={projectMaxBeat}
-                    audioSnap={audioSnap}
-                    audioSourceDurationBeats={clipSourceDurationBeats}
-                    onClipElement={bindClipElement(clip.id)}
-                    onClipPointerDown={handleClipPointerDown}
-                    onClipDoubleClick={handleClipDoubleClickEvent}
-                    onClipContextMenu={handleClipContextMenu}
-                    onClipKeyDown={handleClipKeyDown}
-                  />
-                );
-              })}
+                onClipPointerDown={handleClipPointerDown}
+                onClipDoubleClick={handleClipDoubleClickEvent}
+                onClipContextMenu={handleClipContextMenu}
+                onClipKeyDown={handleClipKeyDown}
+                trackAccentColor={resolveTrackAccentColor(track.id, projectTrackIds)}
+                cacheNamespace={waveformCacheNamespace}
+                projectMaxBeat={projectMaxBeat}
+                audioSnap={audioSnap}
+                dispatch={dispatch}
+              />
               {automationActive && automationUi.visible ? (
                 <TrackAutomationLane
                   track={track}
@@ -269,6 +287,8 @@ export function ClipLane({
         controller={clipMenuController}
         onSetColor={(trackId, clipId, color) => setClipColor(trackId, clipId, color)}
         onResetColor={(trackId, clipId) => setClipColor(trackId, clipId, null)}
+        onSetTakeFolderExpanded={setTakeFolderExpanded}
+        onSetTakeFolderActiveTake={setTakeFolderActiveTake}
       />
       <ClipLaneContextMenu
         controller={laneMenuController}

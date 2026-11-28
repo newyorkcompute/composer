@@ -22,6 +22,8 @@ export type TrackRowProps = {
   /** Stable accent CSS color that follows the track across reorders. */
   accentColor: string;
   trackRowHeight: number;
+  effectiveRowHeight?: number;
+  hasExpandedTakeFolder?: boolean;
   dispatch: (action: StoreAction) => void;
   onSelectTrack: (trackId: TrackId) => void;
   onOpenTrack: (trackId: TrackId) => void;
@@ -110,6 +112,9 @@ export function areTrackRowPropsEqual(
     previous.isAudible === next.isAudible &&
     previous.accentColor === next.accentColor &&
     previous.trackRowHeight === next.trackRowHeight &&
+    (previous.effectiveRowHeight ?? previous.trackRowHeight) ===
+      (next.effectiveRowHeight ?? next.trackRowHeight) &&
+    previous.hasExpandedTakeFolder === next.hasExpandedTakeFolder &&
     previous.dispatch === next.dispatch &&
     previous.onSelectTrack === next.onSelectTrack &&
     previous.onOpenTrack === next.onOpenTrack &&

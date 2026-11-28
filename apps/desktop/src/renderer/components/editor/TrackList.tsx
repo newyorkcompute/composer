@@ -1,6 +1,11 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
+import {
+  projectHasExpandedTakeFolder,
+  resolveTrackArrangementRowHeight,
+  trackHasExpandedTakeFolder,
+} from "@/lib/editor/take-folder-arrangement";
 import { createPortal } from "react-dom";
 import { useArrangementScrollViewport } from "@/hooks/useArrangementScrollViewport";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
@@ -105,11 +110,17 @@ export function TrackList({
     },
     [dispatch, onOpenTrack],
   );
+  const anyTakeFolderExpanded = useMemo(
+    () => projectHasExpandedTakeFolder(tracks),
+    [tracks],
+  );
+
   const viewport = useArrangementScrollViewport(listRef, ".editor-track-scroll", {
     trackRowHeight,
     pixelsPerBeat: 1,
     trackCount: tracks.length,
     includeHorizontal: false,
+    trackOverscan: anyTakeFolderExpanded ? tracks.length : undefined,
   });
 
   return (
@@ -139,6 +150,8 @@ export function TrackList({
               isAudible={isTrackAudible(track, tracks)}
               accentColor={resolveTrackHeaderAccentColor(track, projectTrackIds)}
               trackRowHeight={trackRowHeight}
+              effectiveRowHeight={resolveTrackArrangementRowHeight(track, trackRowHeight)}
+              hasExpandedTakeFolder={trackHasExpandedTakeFolder(track.takeFolders)}
               dispatch={dispatch}
               onSelectTrack={onSelectTrack}
               onOpenTrack={handleOpenTrack}

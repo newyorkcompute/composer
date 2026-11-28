@@ -18,9 +18,23 @@ const CLIP_ID = "clip-1" as ClipId;
 function Harness({
   onSetColor = vi.fn(),
   onResetColor = vi.fn(),
+  onSetTakeFolderExpanded = vi.fn(),
+  onSetTakeFolderActiveTake = vi.fn(),
+  payloadExtra = {},
 }: {
   onSetColor?: (trackId: TrackId, clipId: ClipId, color: string) => void;
   onResetColor?: (trackId: TrackId, clipId: ClipId) => void;
+  onSetTakeFolderExpanded?: (
+    trackId: TrackId,
+    folderId: string,
+    expanded: boolean,
+  ) => void;
+  onSetTakeFolderActiveTake?: (
+    trackId: TrackId,
+    folderId: string,
+    clipId: ClipId,
+  ) => void;
+  payloadExtra?: Partial<ClipContextMenuState>;
 }) {
   const [controller] = useState(() =>
     createMenuController<ClipContextMenuState>(),
@@ -36,6 +50,7 @@ function Harness({
             payload: {
               trackId: TRACK_ID,
               clipId: CLIP_ID,
+              ...payloadExtra,
             },
             anchor: { x: event.clientX, y: event.clientY },
             focus: "first",
@@ -48,6 +63,8 @@ function Harness({
         controller={controller}
         onSetColor={onSetColor}
         onResetColor={onResetColor}
+        onSetTakeFolderExpanded={onSetTakeFolderExpanded}
+        onSetTakeFolderActiveTake={onSetTakeFolderActiveTake}
       />
     </div>
   );
@@ -120,5 +137,38 @@ describe("ClipContextMenu", () => {
     await user.keyboard("{End}{Enter}");
     expect(onResetColor).toHaveBeenCalledTimes(1);
     expect(target).toHaveFocus();
+  });
+
+  it("shows take-folder actions for folder members", async () => {
+    const user = userEvent.setup();
+    const onSetTakeFolderExpanded = vi.fn();
+    const onSetTakeFolderActiveTake = vi.fn();
+    render(
+      <Harness
+        onSetTakeFolderExpanded={onSetTakeFolderExpanded}
+        onSetTakeFolderActiveTake={onSetTakeFolderActiveTake}
+        payloadExtra={{
+          folderId: "tf-1",
+          folderExpanded: false,
+          isActiveTake: false,
+        }}
+      />,
+    );
+
+    const target = screen.getByRole("button", { name: "Clip target" });
+    await user.pointer({ target, keys: "[MouseRight]" });
+    await screen.findByRole("menu", { name: "Clip actions" });
+
+    await user.click(screen.getByRole("menuitem", { name: "Expand takes" }));
+    expect(onSetTakeFolderExpanded).toHaveBeenCalledWith(TRACK_ID, "tf-1", true);
+
+    await user.pointer({ target, keys: "[MouseRight]" });
+    await screen.findByRole("menu", { name: "Clip actions" });
+    await user.click(screen.getByRole("menuitem", { name: "Set as active take" }));
+    expect(onSetTakeFolderActiveTake).toHaveBeenCalledWith(
+      TRACK_ID,
+      "tf-1",
+      CLIP_ID,
+    );
   });
 });

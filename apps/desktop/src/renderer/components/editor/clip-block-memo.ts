@@ -91,7 +91,9 @@ export function clipBlockPropsAreEqual(
     prev.trackId !== next.trackId ||
     prev.trackKind !== next.trackKind ||
     prev.trackName !== next.trackName ||
-    prev.trackAccentColor !== next.trackAccentColor
+    prev.trackAccentColor !== next.trackAccentColor ||
+    prev.takeLaneLayout?.topPx !== next.takeLaneLayout?.topPx ||
+    prev.takeLaneLayout?.heightPx !== next.takeLaneLayout?.heightPx
   ) {
     return false;
   }

@@ -2404,6 +2404,59 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
     box-shadow var(--motion-ui) var(--ease-out);
 }
 
+.editor-clip-row.has-expanded-take-folder {
+  contain: layout style;
+}
+
+.editor-take-folder-clip-stack {
+  position: absolute;
+  top: var(--take-stack-top);
+  left: calc(var(--take-stack-left) * var(--editor-horizontal-zoom-preview-scale, 1));
+  width: max(calc(var(--take-stack-width) * var(--editor-horizontal-zoom-preview-scale, 1)), 24px);
+  height: var(--take-stack-height);
+  pointer-events: none;
+}
+
+.editor-take-folder-clip-stack .editor-clip {
+  pointer-events: auto;
+  left: 0;
+  width: 100%;
+  --clip-left: 0;
+  --clip-width: 100%;
+}
+
+.editor-clip.is-take-lane-clip {
+  top: var(--clip-lane-top);
+  bottom: auto;
+  height: var(--clip-lane-height);
+}
+
+.editor-clip-take-badge {
+  position: absolute;
+  top: 8px;
+  left: var(--clip-badge-left);
+  z-index: 5;
+  border: 1px solid color-mix(in oklab, var(--foreground) 28%, transparent);
+  border-radius: 3px;
+  padding: 2px 5px;
+  color: var(--foreground);
+  font-size: 0.5625rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  line-height: 1;
+  background: color-mix(in oklab, var(--surface-2) 88%, transparent);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.editor-clip-take-badge:hover {
+  background: color-mix(in oklab, var(--surface-3) 92%, transparent);
+}
+
+.editor-take-folder-clip-anchor {
+  display: contents;
+}
+
 .editor-clip-row.is-selected {
   background: color-mix(in oklab, var(--accent-selection) 22%, transparent);
   box-shadow:
