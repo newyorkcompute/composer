@@ -16,6 +16,7 @@ import {
   DEFAULT_TRACK_INSERTS,
   trackInsertsSchema,
 } from "./track-inserts";
+import { createDefaultTrackSends } from "./track-sends";
 
 const DEMO_WITH_AUDIO: Project = {
   ...DEMO_PROJECT,
@@ -32,6 +33,7 @@ const DEMO_WITH_AUDIO: Project = {
       locked: false,
       inserts: createDefaultTrackInserts(),
       automation: createDefaultTrackAutomation(),
+      sends: createDefaultTrackSends(),
       clips: [
         {
           id: "clip-vox-hook",
@@ -93,6 +95,7 @@ function projectWithMigratedInserts<T extends { tracks: readonly object[] }>(
       ...track,
       inserts: createDefaultTrackInserts(),
       automation: createDefaultTrackAutomation(),
+      sends: createDefaultTrackSends(),
     })),
   };
 }
@@ -742,7 +745,7 @@ describe("project file document schema", () => {
     };
 
     const document = createProjectFileDocument(project);
-    expect(document.formatVersion).toBe(11);
+    expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success).toBe(true);
     if (parsed.success) {
@@ -1273,6 +1276,27 @@ describe("project file document schema", () => {
     }
   });
 
+  it("migrates v11 project documents with empty sends on midi and audio tracks", () => {
+    const v11Project = {
+      ...DEMO_WITH_AUDIO,
+      tracks: DEMO_WITH_AUDIO.tracks.map(({ sends: _sends, ...track }) => track),
+    };
+    const parsed = safeParseProjectFile({
+      formatVersion: 11,
+      project: v11Project,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      for (const track of parsed.data.project.tracks) {
+        if (track.kind === "midi" || track.kind === "audio") {
+          expect(track.sends).toEqual([]);
+        }
+      }
+    }
+  });
+
   it("round-trips v11 automation lanes with independent references on save", () => {
     const project: Project = {
       ...DEMO_WITH_AUDIO,
@@ -1297,7 +1321,7 @@ describe("project file document schema", () => {
     };
 
     const document = createProjectFileDocument(project);
-    expect(document.formatVersion).toBe(11);
+    expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
@@ -1455,6 +1479,7 @@ describe("project file document schema", () => {
       locked: false,
       inserts: createDefaultTrackInserts(),
       automation: createDefaultTrackAutomation(),
+      sends: createDefaultTrackSends(),
       clips: [
         {
           id: "clip-audio-loop",
