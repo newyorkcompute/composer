@@ -2519,8 +2519,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-clip {
   position: absolute;
-  top: 6px;
-  bottom: 6px;
+  top: 0;
+  bottom: 0;
   left: var(--clip-left);
   width: var(--clip-width);
   background-color: var(--clip-color);
