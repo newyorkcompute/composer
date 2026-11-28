@@ -599,6 +599,7 @@ describe("getMidiNotes tool", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          takeFolders: [],
           clips: [
             {
               id: "clip-vox",

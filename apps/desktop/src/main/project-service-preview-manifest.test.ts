@@ -260,6 +260,7 @@ describe("ProjectService preview manifest IPC", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          takeFolders: [],
           clips: [
             {
               id: "clip-audio",

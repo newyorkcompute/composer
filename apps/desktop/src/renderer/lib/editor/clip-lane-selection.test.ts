@@ -55,6 +55,7 @@ const tracks: readonly Track[] = [
     instrumentId: "piano",
     inserts: createDefaultTrackInserts(),
     automation: createDefaultTrackAutomation(),
+    takeFolders: [],
     clips: [midiClipA, midiClipB],
   },
   {
@@ -68,6 +69,7 @@ const tracks: readonly Track[] = [
     locked: false,
     inserts: createDefaultTrackInserts(),
     automation: createDefaultTrackAutomation(),
+    takeFolders: [],
     clips: [audioClip],
   },
 ];

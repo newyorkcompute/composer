@@ -204,6 +204,7 @@ describe("buildChatContextRefs", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          takeFolders: [],
           clips: [
             {
               id: "clip-vox",
@@ -380,6 +381,7 @@ describe("buildChatContextRefs", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          takeFolders: [],
           clips: [
             {
               id: "clip-stem",
@@ -423,6 +425,7 @@ describe("buildChatContextRefs", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          takeFolders: [],
           clips: [
             {
               id: "clip-stem",

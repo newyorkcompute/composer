@@ -304,6 +304,7 @@ describe("audioClipsForPlaybackSegment", () => {
     locked: false,
     inserts: createDefaultTrackInserts(),
     automation: createDefaultTrackAutomation(),
+    takeFolders: [],
     clips,
   });
 

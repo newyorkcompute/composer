@@ -442,6 +442,7 @@ describe("projectReducer", () => {
       locked: false,
       inserts: createDefaultTrackInserts(),
       automation: createDefaultTrackAutomation(),
+      takeFolders: [],
       clips: [],
     };
     state = projectReducer(state, { type: "ADD_MIDI_TRACK", track: midiTrack });
@@ -458,6 +459,7 @@ describe("projectReducer", () => {
       locked: false,
       inserts: createDefaultTrackInserts(),
       automation: createDefaultTrackAutomation(),
+      takeFolders: [],
       clips: [],
     };
     state = projectReducer(state, { type: "ADD_AUDIO_TRACK", track: audioTrack });
@@ -1061,6 +1063,7 @@ describe("projectReducer", () => {
       locked: false,
       inserts: createDefaultTrackInserts(),
       automation: createDefaultTrackAutomation(),
+      takeFolders: [],
       clips: [
         {
           id: "clip-audio-replace",

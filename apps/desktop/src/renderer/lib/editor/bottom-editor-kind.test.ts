@@ -21,6 +21,7 @@ const PROJECT_WITH_AUDIO: Project = {
       locked: false,
       inserts: createDefaultTrackInserts(),
       automation: createDefaultTrackAutomation(),
+      takeFolders: [],
       clips: [
         {
           id: "clip-vox",

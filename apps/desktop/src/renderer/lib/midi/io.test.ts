@@ -31,6 +31,7 @@ describe("midi io", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          takeFolders: [],
           clips: [],
         },
       ],
@@ -198,6 +199,7 @@ describe("midi io", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          takeFolders: [],
           clips: [
             {
               id: "clip-drums",
@@ -224,6 +226,7 @@ describe("midi io", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          takeFolders: [],
           clips: [
             {
               id: "clip-bass",

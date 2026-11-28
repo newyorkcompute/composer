@@ -29,6 +29,12 @@ import {
   createDefaultTrackAutomation,
   trackAutomationPlaybackSignature,
 } from "@composer/desktop/shared/track-automation";
+import {
+  cloneTrackTakeFolders,
+  createDefaultTrackTakeFolders,
+  removeClipFromTakeFolders,
+  upsertTakeFolder,
+} from "@composer/desktop/shared/take-folders";
 
 function getActiveTakeFromStore(state: ProjectStore): PreviewTake | null {
   if (!state.preview) return null;
@@ -147,6 +153,7 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
       const next = mapMidiTrack(project, patch.trackId, (track) => ({
         ...track,
         clips: track.clips.filter((c) => c.id !== patch.clipId),
+        takeFolders: removeClipFromTakeFolders(track.takeFolders, patch.clipId),
       }));
       if (!clip) return next;
       return {
@@ -159,6 +166,7 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
       const next = mapAudioTrack(project, patch.trackId, (track) => ({
         ...track,
         clips: track.clips.filter((c) => c.id !== patch.clipId),
+        takeFolders: removeClipFromTakeFolders(track.takeFolders, patch.clipId),
       }));
       if (!clip) return next;
       return {
@@ -204,6 +212,16 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
           track.id === patch.trackId ? { ...track, mute: patch.mute } : track,
         ),
       };
+    case "upsertTakeFolder":
+      return mapTrack(project, patch.trackId, (track) => ({
+        ...track,
+        takeFolders: upsertTakeFolder(track.takeFolders, patch.folder),
+      }));
+    case "removeTakeFolder":
+      return mapTrack(project, patch.trackId, (track) => ({
+        ...track,
+        takeFolders: track.takeFolders.filter((folder) => folder.id !== patch.folderId),
+      }));
     default: {
       const _exhaustive: never = patch;
       return _exhaustive;
@@ -239,6 +257,20 @@ function mapAudioTrack(
   };
 }
 
+function mapTrack(
+  project: Project,
+  trackId: TrackId,
+  fn: (track: Track) => Track,
+): Project {
+  return {
+    ...project,
+    tracks: project.tracks.map((track) => {
+      if (track.id !== trackId) return track;
+      return fn(track);
+    }),
+  };
+}
+
 export function createNoteId(prefix = "note"): NoteId {
   return `${prefix}-${crypto.randomUUID()}`;
 }
@@ -268,6 +300,7 @@ export function createEmptyMidiTrack(name: string): MidiTrack {
     locked: false,
     inserts: createDefaultTrackInserts(),
     automation: createDefaultTrackAutomation(),
+    takeFolders: createDefaultTrackTakeFolders(),
     clips: [],
   };
 }
@@ -334,11 +367,14 @@ export function createEmptyAudioTrack(name: string): AudioTrack {
     locked: false,
     inserts: createDefaultTrackInserts(),
     automation: createDefaultTrackAutomation(),
+    takeFolders: createDefaultTrackTakeFolders(),
     clips: [],
   };
 }
 
 export const MAX_TRACK_NAME_LENGTH = 80;
+
+export { createTakeFolderId } from "@composer/desktop/shared/take-folders";
 
 /**
  * Copy a track for paste/move while giving inserts and automation a fresh nested object graph.
@@ -350,6 +386,7 @@ export function copyTrackWithFreshInserts<T extends Track>(track: T): T {
     ...track,
     inserts: cloneTrackInserts(track.inserts),
     automation: cloneTrackAutomation(track.automation),
+    takeFolders: cloneTrackTakeFolders(track.takeFolders),
   };
 }
 

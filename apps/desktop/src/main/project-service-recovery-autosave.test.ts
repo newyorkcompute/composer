@@ -81,6 +81,7 @@ function projectWithAudio(assetPath: string): Project {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        takeFolders: [],
         clips: [audioClip(assetPath)],
       },
     ],

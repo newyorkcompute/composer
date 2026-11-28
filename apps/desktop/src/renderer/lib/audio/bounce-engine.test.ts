@@ -230,6 +230,7 @@ function shortProject(): Project {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        takeFolders: [],
         clips: [
           {
             id: "clip-bass",
@@ -261,6 +262,7 @@ function shortProject(): Project {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        takeFolders: [],
         clips: [
           {
             id: "clip-vox",
@@ -436,6 +438,7 @@ describe("bounceProjectStemsToWav", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          takeFolders: [],
           clips: [],
         },
       ],
@@ -500,6 +503,7 @@ describe("bounceProjectStemsToWav", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          takeFolders: [],
           clips: [],
         },
       ],
@@ -549,6 +553,7 @@ describe("bounceProjectStemsToWav", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          takeFolders: [],
           clips: [
             {
               id: "clip-drums",
@@ -616,6 +621,7 @@ describe("bounceProjectStemsToWav", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          takeFolders: [],
           clips: [
             {
               id: "clip-drums",
@@ -724,6 +730,7 @@ describe("bounceProjectStemsToWav", () => {
               locked: false,
               inserts: createDefaultTrackInserts(),
               automation: createDefaultTrackAutomation(),
+              takeFolders: [],
               clips: [
                 {
                   id: "clip-drums",

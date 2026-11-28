@@ -13,6 +13,7 @@ import type {
   TrackAutomation,
   TrackAutomationTargetV11,
 } from "@composer/desktop/shared/track-automation";
+import type { CompRegion, TakeFolder } from "@composer/desktop/shared/take-folders";
 import type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
   NOTE_NAMES,
@@ -36,6 +37,7 @@ export type {
   TrackAutomationPoint,
   TrackAutomationTargetV11,
 } from "@composer/desktop/shared/track-automation";
+export type { CompRegion, TakeFolder, TakeFolderId } from "@composer/desktop/shared/take-folders";
 export { NOTE_NAMES, SCALE_NAMES };
 export type { NoteName, ScaleName };
 
@@ -142,6 +144,7 @@ export interface TrackBase {
   locked: boolean;
   inserts: TrackInserts;
   automation: TrackAutomation;
+  takeFolders: readonly TakeFolder[];
 }
 
 export interface MidiTrack extends TrackBase {
@@ -211,7 +214,9 @@ export type ProjectPatch =
       type: "addSection";
       section: Pick<Section, "id" | "name" | "startBar" | "endBar" | "color">;
     }
-  | { type: "setTrackMute"; trackId: TrackId; mute: boolean };
+  | { type: "setTrackMute"; trackId: TrackId; mute: boolean }
+  | { type: "upsertTakeFolder"; trackId: TrackId; folder: TakeFolder }
+  | { type: "removeTakeFolder"; trackId: TrackId; folderId: string };
 
 export interface PreviewTake {
   id: TakeId;
@@ -357,4 +362,24 @@ export type StoreAction =
       type: "CLEAR_TRACK_AUTOMATION_LANE";
       trackId: TrackId;
       target: TrackAutomationTargetV11;
+    }
+  | {
+      type: "SET_TAKE_FOLDER_EXPANDED";
+      trackId: TrackId;
+      folderId: string;
+      expanded: boolean;
+    }
+  | {
+      type: "SET_TAKE_FOLDER_ACTIVE_TAKE";
+      trackId: TrackId;
+      folderId: string;
+      clipId: ClipId;
+    }
+  | {
+      type: "APPLY_TAKE_FOLDER_COMP_SWIPE";
+      trackId: TrackId;
+      folderId: string;
+      startBeat: Beat;
+      durationBeats: Beat;
+      takeClipId: ClipId;
     };

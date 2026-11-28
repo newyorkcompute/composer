@@ -1,18 +1,21 @@
 import type { AudioTrack, Track } from "./types";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createDefaultTrackTakeFolders } from "@composer/desktop/shared/take-folders";
 
-/** Attach fresh default inserts and automation to a partial track fixture for tests. */
-export function withDefaultTrackInserts<T extends Omit<Track, "inserts" | "automation">>(
+/** Attach fresh default inserts, automation, and take folders to a partial track fixture for tests. */
+export function withDefaultTrackInserts<T extends Omit<Track, "inserts" | "automation" | "takeFolders">>(
   track: T,
 ): T & {
   inserts: ReturnType<typeof createDefaultTrackInserts>;
   automation: ReturnType<typeof createDefaultTrackAutomation>;
+  takeFolders: ReturnType<typeof createDefaultTrackTakeFolders>;
 } {
   return {
     ...track,
     inserts: createDefaultTrackInserts(),
     automation: createDefaultTrackAutomation(),
+    takeFolders: createDefaultTrackTakeFolders(),
   };
 }
 

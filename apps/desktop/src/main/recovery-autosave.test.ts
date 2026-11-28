@@ -78,6 +78,7 @@ function projectWithAudioClips(...clips: AudioClip[]): Project {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        takeFolders: [],
         clips,
       },
     ],

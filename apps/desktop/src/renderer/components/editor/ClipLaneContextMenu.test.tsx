@@ -24,6 +24,7 @@ const audioTrack: Track = {
   locked: false,
   inserts: midiTrack.inserts,
   automation: [],
+  takeFolders: [],
   clips: [],
 };
 

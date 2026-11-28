@@ -179,6 +179,7 @@ describe("activeAudioClipResources", () => {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        takeFolders: [],
         clips: [testClip("clip-a", "assets/a.wav"), stretchClip("clip-b")],
       },
     ]);

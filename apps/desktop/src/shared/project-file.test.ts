@@ -1,4 +1,8 @@
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import {
+  createDefaultTrackTakeFolders,
+  createTakeFolderId,
+} from "@composer/desktop/shared/take-folders";
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import type { ElevenLabsAudioGenerationMetadata, Project } from "@/lib/project/types";
@@ -32,6 +36,7 @@ const DEMO_WITH_AUDIO: Project = {
       locked: false,
       inserts: createDefaultTrackInserts(),
       automation: createDefaultTrackAutomation(),
+      takeFolders: createDefaultTrackTakeFolders(),
       clips: [
         {
           id: "clip-vox-hook",
@@ -93,6 +98,7 @@ function projectWithMigratedInserts<T extends { tracks: readonly object[] }>(
       ...track,
       inserts: createDefaultTrackInserts(),
       automation: createDefaultTrackAutomation(),
+      takeFolders: createDefaultTrackTakeFolders(),
     })),
   };
 }
@@ -742,7 +748,7 @@ describe("project file document schema", () => {
     };
 
     const document = createProjectFileDocument(project);
-    expect(document.formatVersion).toBe(11);
+    expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success).toBe(true);
     if (parsed.success) {
@@ -1269,8 +1275,59 @@ describe("project file document schema", () => {
       expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
       for (const track of parsed.data.project.tracks) {
         expect(track.automation).toEqual([]);
+        expect(track.takeFolders).toEqual([]);
       }
     }
+  });
+
+  it("migrates v11 project documents with empty takeFolders arrays", () => {
+    const v11Project = {
+      ...DEMO_WITH_AUDIO,
+      tracks: DEMO_WITH_AUDIO.tracks.map(({ takeFolders: _takeFolders, ...track }) => track),
+    };
+    const parsed = safeParseProjectFile({
+      formatVersion: 11,
+      project: v11Project,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+      for (const track of parsed.data.project.tracks) {
+        expect(track.takeFolders).toEqual([]);
+      }
+    }
+  });
+
+  it("round-trips take folders with independent references on save", () => {
+    const folder = {
+      id: createTakeFolderId(),
+      startBeat: 0,
+      durationBeats: 16,
+      takeClipIds: ["clip-drums-drop1", "clip-extra"],
+      activeTakeClipId: "clip-drums-drop1",
+      expanded: true,
+      compRegions: [],
+    };
+    const project: Project = {
+      ...DEMO_WITH_AUDIO,
+      tracks: DEMO_WITH_AUDIO.tracks.map((track, index) =>
+        index === 0 ? { ...track, takeFolders: [folder] } : track,
+      ),
+    };
+
+    const document = createProjectFileDocument(project);
+    expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+    const parsed = safeParseProjectFile(document);
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+
+    const drums = parsed.data.project.tracks.find((track) => track.id === "trk-drums");
+    expect(drums?.takeFolders).toHaveLength(1);
+    expect(drums?.takeFolders[0]?.id).toBe(folder.id);
+    expect(document.project.tracks[0]?.takeFolders).not.toBe(
+      parsed.data.project.tracks[0]?.takeFolders,
+    );
   });
 
   it("round-trips v11 automation lanes with independent references on save", () => {
@@ -1297,7 +1354,7 @@ describe("project file document schema", () => {
     };
 
     const document = createProjectFileDocument(project);
-    expect(document.formatVersion).toBe(11);
+    expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
@@ -1455,6 +1512,7 @@ describe("project file document schema", () => {
       locked: false,
       inserts: createDefaultTrackInserts(),
       automation: createDefaultTrackAutomation(),
+      takeFolders: [],
       clips: [
         {
           id: "clip-audio-loop",

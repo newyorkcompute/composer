@@ -1,4 +1,5 @@
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createDefaultTrackTakeFolders } from "@composer/desktop/shared/take-folders";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 import { PALETTE } from "@/lib/ui/palette";
 import type { Project } from "./types";
@@ -156,5 +157,6 @@ export const DEMO_PROJECT: Project = {
     ...track,
     inserts: createDefaultTrackInserts(),
     automation: createDefaultTrackAutomation(),
+    takeFolders: createDefaultTrackTakeFolders(),
   })) as Project["tracks"],
 };

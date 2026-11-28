@@ -201,6 +201,7 @@ describe("buildScopedOverview", () => {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        takeFolders: [],
         clips: [
           {
             id: "clip-vox",

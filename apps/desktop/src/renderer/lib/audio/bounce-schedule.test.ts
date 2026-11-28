@@ -64,6 +64,7 @@ function projectWithStretchAudio(overrides?: Partial<Project>): Project {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        takeFolders: [],
         clips: [stretchAudioClip({ startBeat: 4, durationBeats: 16 })],
       },
     ],
@@ -87,6 +88,7 @@ function projectWithAudio(overrides?: Partial<Project>): Project {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        takeFolders: [],
         clips: [silentAudioClip()],
       },
       {
@@ -101,6 +103,7 @@ function projectWithAudio(overrides?: Partial<Project>): Project {
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        takeFolders: [],
         clips: [
           {
             id: "clip-bass",
@@ -147,6 +150,7 @@ describe("buildBounceSchedule instrumentId", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            takeFolders: [],
             clips: [silentAudioClip()],
           },
           {
@@ -161,6 +165,7 @@ describe("buildBounceSchedule instrumentId", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            takeFolders: [],
             clips: [
               {
                 id: "clip-bass",
@@ -226,6 +231,7 @@ describe("buildBounceSchedule", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            takeFolders: [],
             clips: [silentAudioClip()],
           },
           {
@@ -240,6 +246,7 @@ describe("buildBounceSchedule", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            takeFolders: [],
             clips: [
               {
                 id: "clip-bass",
@@ -283,6 +290,7 @@ describe("buildBounceSchedule", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            takeFolders: [],
             clips: [silentAudioClip()],
           },
           {
@@ -297,6 +305,7 @@ describe("buildBounceSchedule", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            takeFolders: [],
             clips: [
               {
                 id: "clip-bass",
@@ -340,6 +349,7 @@ describe("buildBounceSchedule", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            takeFolders: [],
             clips: [
               silentAudioClip({
                 gain: 0.5,
@@ -476,6 +486,7 @@ describe("buildBounceSchedule", () => {
           locked: false,
           inserts: createDefaultTrackInserts(),
           automation: createDefaultTrackAutomation(),
+          takeFolders: [],
           clips: [clip],
         },
       ],
@@ -509,6 +520,7 @@ describe("buildBounceSchedule", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            takeFolders: [],
             clips: [silentAudioClip()],
           },
           {
@@ -523,6 +535,7 @@ describe("buildBounceSchedule", () => {
             locked: false,
             inserts: createDefaultTrackInserts(),
             automation: createDefaultTrackAutomation(),
+            takeFolders: [],
             clips: [
               {
                 id: "clip-bass",

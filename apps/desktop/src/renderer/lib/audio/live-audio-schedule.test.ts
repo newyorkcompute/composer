@@ -63,6 +63,7 @@ function stretchProject(
         locked: false,
         inserts: createDefaultTrackInserts(),
         automation: createDefaultTrackAutomation(),
+        takeFolders: [],
         clips: [clip],
       },
     ],

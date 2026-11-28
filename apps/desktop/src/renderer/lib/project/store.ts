@@ -42,6 +42,10 @@ import {
   upsertAutomationPoint,
 } from "@composer/desktop/shared/track-automation";
 import { isV11AutomationTarget } from "@composer/desktop/shared/automation-targets";
+import {
+  applyCompSwipe,
+  upsertTakeFolder,
+} from "@composer/desktop/shared/take-folders";
 import type {
   HistoryEntry,
   PreviewTake,
@@ -567,6 +571,61 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         ...project,
         tracks: project.tracks.map((t) =>
           t.id === action.trackId ? { ...t, automation: result.automation } : t,
+        ),
+      }));
+    }
+
+    case "SET_TAKE_FOLDER_EXPANDED": {
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      const folder = track.takeFolders.find((entry) => entry.id === action.folderId);
+      if (!folder || folder.expanded === action.expanded) return state;
+      const takeFolders = upsertTakeFolder(track.takeFolders, {
+        ...folder,
+        expanded: action.expanded,
+      });
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, takeFolders } : t,
+        ),
+      }));
+    }
+
+    case "SET_TAKE_FOLDER_ACTIVE_TAKE": {
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      const folder = track.takeFolders.find((entry) => entry.id === action.folderId);
+      if (!folder || !folder.takeClipIds.includes(action.clipId)) return state;
+      if (folder.activeTakeClipId === action.clipId) return state;
+      const takeFolders = upsertTakeFolder(track.takeFolders, {
+        ...folder,
+        activeTakeClipId: action.clipId,
+      });
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, takeFolders } : t,
+        ),
+      }));
+    }
+
+    case "APPLY_TAKE_FOLDER_COMP_SWIPE": {
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      const folder = track.takeFolders.find((entry) => entry.id === action.folderId);
+      if (!folder) return state;
+      const nextFolder = applyCompSwipe(folder, {
+        startBeat: action.startBeat,
+        durationBeats: action.durationBeats,
+        takeClipId: action.takeClipId,
+      });
+      if (nextFolder === folder) return state;
+      const takeFolders = upsertTakeFolder(track.takeFolders, nextFolder);
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, takeFolders } : t,
         ),
       }));
     }
