@@ -101,6 +101,90 @@ export function visibleIndexRange(
   };
 }
 
+/** prefix[i] is the y-offset of item i; prefix[0] === 0. */
+export function buildHeightPrefixSums(heights: readonly number[]): number[] {
+  const prefix = [0];
+  for (let index = 0; index < heights.length; index += 1) {
+    prefix.push(prefix[index]! + heights[index]!);
+  }
+  return prefix;
+}
+
+function firstVisibleIndex(prefixSums: readonly number[], scrollTop: number, itemCount: number): number {
+  let lo = 0;
+  let hi = itemCount;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (prefixSums[mid + 1]! <= scrollTop) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function lowerBoundOffset(prefixSums: readonly number[], offset: number): number {
+  let lo = 0;
+  let hi = prefixSums.length - 1;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (prefixSums[mid]! < offset) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+/** Visible index span for vertically virtualized lists with per-item heights. */
+export function visibleIndexRangeVariable(
+  scrollTop: number,
+  viewportHeight: number,
+  prefixSums: readonly number[],
+  overscanItems: number,
+): IndexRange {
+  const itemCount = prefixSums.length - 1;
+  if (itemCount <= 0) {
+    return { startIndex: 0, endIndex: 0 };
+  }
+
+  if (viewportHeight <= 0) {
+    return { startIndex: 0, endIndex: itemCount };
+  }
+
+  const totalHeight = prefixSums[itemCount]!;
+  if (totalHeight <= 0) {
+    return { startIndex: 0, endIndex: itemCount };
+  }
+
+  const overscan = Math.max(0, overscanItems);
+  const scrollStart = Math.max(0, scrollTop);
+  const scrollEnd = scrollTop + viewportHeight;
+
+  const startIndex = Math.max(0, firstVisibleIndex(prefixSums, scrollStart, itemCount) - overscan);
+  const endIndex = Math.min(
+    itemCount,
+    lowerBoundOffset(prefixSums, scrollEnd) + overscan,
+  );
+
+  return {
+    startIndex: Math.min(startIndex, endIndex),
+    endIndex,
+  };
+}
+
+export function indexRangeSpacerHeightsVariable(
+  range: IndexRange,
+  prefixSums: readonly number[],
+): { topHeight: number; bottomHeight: number } {
+  const itemCount = prefixSums.length - 1;
+  if (itemCount <= 0) {
+    return { topHeight: 0, bottomHeight: 0 };
+  }
+
+  const totalHeight = prefixSums[itemCount]!;
+  const topHeight = prefixSums[range.startIndex] ?? 0;
+  const visibleBottom = prefixSums[range.endIndex] ?? totalHeight;
+  const bottomHeight = Math.max(0, totalHeight - visibleBottom);
+  return { topHeight, bottomHeight };
+}
+
 export function indexRangeSpacerHeights(
   range: IndexRange,
   itemHeight: number,

@@ -23,7 +23,6 @@ import { isPreviewOnlyClip } from "@/lib/project";
 import type { AudioClip, BarRange, MidiClip, Track } from "@/lib/project";
 import { filterClipsInViewport } from "@/lib/editor/viewport-window";
 import {
-  projectHasExpandedTakeFolder,
   resolveTrackArrangementRowHeight,
   trackHasExpandedTakeFolder,
 } from "@/lib/editor/take-folder-arrangement";
@@ -59,9 +58,12 @@ export function ClipLane({
   const { pixelsPerBeat: viewportPixelsPerBeat, trackRowHeight: viewportTrackRowHeight } =
     useArrangementZoom();
   const viewportBeatsPerBar = viewportProject.timeSignature.beatsPerBar;
-  const anyTakeFolderExpanded = useMemo(
-    () => projectHasExpandedTakeFolder(viewportProject.tracks),
-    [viewportProject.tracks],
+  const viewportTrackHeights = useMemo(
+    () =>
+      viewportProject.tracks.map((track) =>
+        resolveTrackArrangementRowHeight(track, viewportTrackRowHeight),
+      ),
+    [viewportProject.tracks, viewportTrackRowHeight],
   );
 
   const viewport = useArrangementScrollViewport(clipAreaRef, ".editor-clip-scroll-wrap", {
@@ -69,7 +71,7 @@ export function ClipLane({
     pixelsPerBeat: viewportPixelsPerBeat,
     trackCount: viewportProject.tracks.length,
     maxBeat: projectEndBeat(viewportProject.lengthBars, viewportBeatsPerBar),
-    trackOverscan: anyTakeFolderExpanded ? viewportProject.tracks.length : undefined,
+    trackHeights: viewportTrackHeights,
   });
 
   const {

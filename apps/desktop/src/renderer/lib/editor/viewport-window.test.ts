@@ -1,16 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
   barRangeLength,
+  buildHeightPrefixSums,
   clipIntersectsBeatRange,
   DEFAULT_OVERSCAN_BARS,
   filterClipsInViewport,
   filterNotesInVisibleBeatRange,
   filterNotesInVisiblePitchRange,
   indexRangeSpacerHeights,
+  indexRangeSpacerHeightsVariable,
   noteIntersectsBeatRange,
   visibleBarRange,
   visibleBeatRange,
   visibleIndexRange,
+  visibleIndexRangeVariable,
   visiblePitchBandFromRowRange,
 } from "./viewport-window";
 
@@ -91,6 +94,30 @@ describe("visibleIndexRange", () => {
       startIndex: 8,
       endIndex: 8,
     });
+  });
+});
+
+describe("variable-height viewport", () => {
+  const heights = [56, 120, 56] as const;
+  const prefix = buildHeightPrefixSums(heights);
+
+  it("builds height prefix sums", () => {
+    expect(prefix).toEqual([0, 56, 176, 232]);
+  });
+
+  it("maps scroll position to visible indices", () => {
+    expect(
+      visibleIndexRangeVariable(60, 100, prefix, 0),
+    ).toEqual({ startIndex: 1, endIndex: 2 });
+    expect(
+      visibleIndexRangeVariable(0, 56, prefix, 0),
+    ).toEqual({ startIndex: 0, endIndex: 1 });
+  });
+
+  it("computes spacers for variable ranges", () => {
+    expect(
+      indexRangeSpacerHeightsVariable({ startIndex: 1, endIndex: 2 }, prefix),
+    ).toEqual({ topHeight: 56, bottomHeight: 56 });
   });
 });
 

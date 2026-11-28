@@ -1,30 +1,19 @@
 import { z } from "zod";
 import type { Project } from "@/lib/project/types";
 import { NOTE_NAMES, SCALE_NAMES } from "./music-theory";
-import {
-  defaultInstrumentIdForTrackName,
-  INSTRUMENT_IDS,
-} from "./instruments";
+import { INSTRUMENT_IDS } from "./instruments";
 import {
   credentialSafeElevenLabsAudioGenerationMetadataSchema,
   credentialSafeElevenLabsAudioGenerationMetadataV7Schema,
 } from "./music-generation-provenance";
 import { audioClipAlignmentSchema } from "./audio-clip-alignment";
-import {
-  cloneTrackInserts,
-  createDefaultTrackInserts,
-  trackInsertsSchema,
-} from "./track-inserts";
-import {
-  cloneTrackAutomation,
-  createDefaultTrackAutomation,
-  trackAutomationSchema,
-} from "./track-automation";
+import { cloneTrackInserts, trackInsertsSchema } from "./track-inserts";
+import { cloneTrackAutomation, trackAutomationSchema } from "./track-automation";
 import {
   cloneTrackTakeFolders,
-  createDefaultTrackTakeFolders,
   trackTakeFoldersSchema,
 } from "./take-folders";
+import { canonicalizeAudioClipForV4, migrateProjectFromVersion } from "./project-file-migrations";
 
 export const PROJECT_FILE_FORMAT_VERSION = 12 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V11 = 11 as const;
@@ -582,147 +571,6 @@ const legacyV8ProjectFileDocumentSchema = z.object({
   project: legacyV8ProjectSchema,
 });
 
-type LegacyProject = z.infer<typeof legacyProjectSchema>;
-type V3Project = z.infer<typeof v3ProjectSchema>;
-type LegacyV4Project = z.infer<typeof legacyV4ProjectSchema>;
-type LegacyV5Project = z.infer<typeof legacyV5ProjectSchema>;
-type LegacyV6Project = z.infer<typeof legacyV6ProjectSchema>;
-type LegacyV7Project = z.infer<typeof legacyV7ProjectSchema>;
-type LegacyV8Project = z.infer<typeof legacyV8ProjectSchema>;
-type LegacyV9Project = z.infer<typeof legacyV9ProjectSchema>;
-type LegacyV10Project = z.infer<typeof legacyV10ProjectSchema>;
-type LegacyV11Project = z.infer<typeof legacyV11ProjectSchema>;
-
-function canonicalizeAudioClipForV4<
-  T extends {
-    sourceOffsetBeats?: number;
-    gain?: number;
-    fadeInBeats?: number;
-    fadeOutBeats?: number;
-    fadeInOffsetBeats?: number;
-    fadeOutOffsetBeats?: number;
-    fadeOutAnchorBeats?: number;
-  },
->(clip: T): T & {
-  sourceOffsetBeats: number;
-  gain: number;
-  fadeInBeats: number;
-  fadeOutBeats: number;
-  fadeInOffsetBeats: number;
-  fadeOutOffsetBeats: number;
-  fadeOutAnchorBeats: number;
-} {
-  return {
-    ...clip,
-    sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
-    gain: clip.gain ?? 1,
-    fadeInBeats: clip.fadeInBeats ?? 0,
-    fadeOutBeats: clip.fadeOutBeats ?? 0,
-    fadeInOffsetBeats: clip.fadeInOffsetBeats ?? 0,
-    fadeOutOffsetBeats: clip.fadeOutOffsetBeats ?? 0,
-    fadeOutAnchorBeats: clip.fadeOutAnchorBeats ?? 0,
-  };
-}
-
-function migrateLegacyProjectToV3(project: LegacyProject): V3Project {
-  return {
-    ...project,
-    tracks: project.tracks.map((track) => {
-      if (track.kind !== "audio") return track;
-      return {
-        ...track,
-        clips: track.clips.map((clip) => ({
-          ...clip,
-          sourceOffsetBeats: 0,
-        })),
-      };
-    }),
-  };
-}
-
-type PreV5Project = Omit<LegacyV5Project, "tracks"> & {
-  tracks: Array<z.infer<typeof legacyMidiTrackSchema> | z.infer<typeof v5AudioTrackSchema>>;
-};
-
-function migrateProjectToV4(project: V3Project | LegacyV4Project): PreV5Project {
-  return {
-    ...project,
-    tracks: project.tracks.map((track) => {
-      if (track.kind !== "audio") return track;
-      return {
-        ...track,
-        clips: track.clips.map((clip) => canonicalizeAudioClipForV4(clip)),
-      };
-    }),
-  };
-}
-
-function migrateProjectToV5(project: PreV5Project): LegacyV5Project {
-  return {
-    ...project,
-    tracks: project.tracks.map((track) => {
-      if (track.kind !== "midi") return track;
-      return {
-        ...track,
-        instrumentId: defaultInstrumentIdForTrackName(track.name),
-      };
-    }),
-  };
-}
-
-function migrateProjectToV6(project: LegacyV5Project): LegacyV6Project {
-  return {
-    ...project,
-    masterVolume: 1,
-    tracks: project.tracks.map((track) => ({
-      ...track,
-      pan: 0,
-    })),
-  };
-}
-
-function migrateProjectToV7(project: LegacyV6Project): LegacyV7Project {
-  return project;
-}
-
-function migrateProjectToV8(project: LegacyV7Project): LegacyV8Project {
-  return project;
-}
-
-function migrateProjectToV9(project: LegacyV8Project): LegacyV9Project {
-  return project;
-}
-
-function migrateProjectToV10(project: LegacyV9Project): LegacyV10Project {
-  return {
-    ...project,
-    tracks: project.tracks.map((track) => ({
-      ...track,
-      inserts: createDefaultTrackInserts(),
-    })),
-  };
-}
-
-function migrateProjectToV11(project: LegacyV10Project): LegacyV11Project {
-  return {
-    ...project,
-    tracks: project.tracks.map((track) => ({
-      ...track,
-      automation: createDefaultTrackAutomation(),
-    })) as LegacyV11Project["tracks"],
-  };
-}
-
-function migrateProjectToV12(project: LegacyV11Project): z.infer<typeof projectSchema> {
-  return {
-    ...project,
-    tracks: project.tracks.map((track) => ({
-      ...track,
-      takeFolders: createDefaultTrackTakeFolders(),
-    })) as z.infer<typeof projectSchema>["tracks"],
-  };
-}
-
 function canonicalizeProjectForSave(project: Project): Project {
   return {
     ...project,
@@ -752,186 +600,32 @@ function canonicalizeProjectForSave(project: Project): Project {
 
 export type ProjectFileDocument = z.infer<typeof projectFileDocumentSchema>;
 
+const LEGACY_PROJECT_FILE_DOCUMENT_SCHEMAS = [
+  { version: LEGACY_PROJECT_FILE_FORMAT_VERSION_V11, schema: legacyV11ProjectFileDocumentSchema },
+  { version: LEGACY_PROJECT_FILE_FORMAT_VERSION_V10, schema: legacyV10ProjectFileDocumentSchema },
+  { version: LEGACY_PROJECT_FILE_FORMAT_VERSION_V9, schema: legacyV9ProjectFileDocumentSchema },
+  { version: LEGACY_PROJECT_FILE_FORMAT_VERSION_V8, schema: legacyV8ProjectFileDocumentSchema },
+  { version: LEGACY_PROJECT_FILE_FORMAT_VERSION_V7, schema: legacyV7ProjectFileDocumentSchema },
+  { version: LEGACY_PROJECT_FILE_FORMAT_VERSION_V6, schema: legacyV6ProjectFileDocumentSchema },
+  { version: LEGACY_PROJECT_FILE_FORMAT_VERSION_V5, schema: legacyV5ProjectFileDocumentSchema },
+  { version: LEGACY_PROJECT_FILE_FORMAT_VERSION_V4, schema: legacyV4ProjectFileDocumentSchema },
+  { version: LEGACY_PROJECT_FILE_FORMAT_VERSION_V3, schema: legacyV3ProjectFileDocumentSchema },
+  { version: LEGACY_PROJECT_FILE_FORMAT_VERSION_V2, schema: legacyV2ProjectFileDocumentSchema },
+  { version: LEGACY_PROJECT_FILE_FORMAT_VERSION_V1, schema: legacyV1ProjectFileDocumentSchema },
+] as const;
+
 export function safeParseProjectFile(body: unknown) {
   const current = projectFileDocumentSchema.safeParse(body);
   if (current.success) return current;
 
-  const legacyV11 = legacyV11ProjectFileDocumentSchema.safeParse(body);
-  if (legacyV11.success) {
-    return projectFileDocumentSchema.safeParse({
-      formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV12(legacyV11.data.project),
-    });
-  }
-
-  const legacyV10 = legacyV10ProjectFileDocumentSchema.safeParse(body);
-  if (legacyV10.success) {
-    return projectFileDocumentSchema.safeParse({
-      formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV12(migrateProjectToV11(legacyV10.data.project)),
-    });
-  }
-
-  const legacyV9 = legacyV9ProjectFileDocumentSchema.safeParse(body);
-  if (legacyV9.success) {
-    return projectFileDocumentSchema.safeParse({
-      formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV12(
-        migrateProjectToV11(migrateProjectToV10(legacyV9.data.project)),
-      ),
-    });
-  }
-
-  const legacyV8 = legacyV8ProjectFileDocumentSchema.safeParse(body);
-  if (legacyV8.success) {
-    return projectFileDocumentSchema.safeParse({
-      formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV12(
-        migrateProjectToV11(
-          migrateProjectToV10(
-            migrateProjectToV9(legacyV8.data.project),
-          ),
-        ),
-      ),
-    });
-  }
-
-  const legacyV7 = legacyV7ProjectFileDocumentSchema.safeParse(body);
-  if (legacyV7.success) {
-    return projectFileDocumentSchema.safeParse({
-      formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV12(
-        migrateProjectToV11(
-          migrateProjectToV10(
-            migrateProjectToV9(
-              migrateProjectToV8(legacyV7.data.project),
-            ),
-          ),
-        ),
-      ),
-    });
-  }
-
-  const legacyV6 = legacyV6ProjectFileDocumentSchema.safeParse(body);
-  if (legacyV6.success) {
-    return projectFileDocumentSchema.safeParse({
-      formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV12(
-        migrateProjectToV11(
-          migrateProjectToV10(
-            migrateProjectToV9(
-              migrateProjectToV8(migrateProjectToV7(legacyV6.data.project)),
-            ),
-          ),
-        ),
-      ),
-    });
-  }
-
-  const legacyV5 = legacyV5ProjectFileDocumentSchema.safeParse(body);
-  if (legacyV5.success) {
-    return projectFileDocumentSchema.safeParse({
-      formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV12(
-        migrateProjectToV11(
-          migrateProjectToV10(
-            migrateProjectToV9(
-              migrateProjectToV8(
-                migrateProjectToV7(migrateProjectToV6(legacyV5.data.project)),
-              ),
-            ),
-          ),
-        ),
-      ),
-    });
-  }
-
-  const legacyV4 = legacyV4ProjectFileDocumentSchema.safeParse(body);
-  if (legacyV4.success) {
-    return projectFileDocumentSchema.safeParse({
-      formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV12(
-        migrateProjectToV11(
-          migrateProjectToV10(
-            migrateProjectToV9(
-              migrateProjectToV8(
-                migrateProjectToV7(
-                  migrateProjectToV6(migrateProjectToV5(migrateProjectToV4(legacyV4.data.project))),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    });
-  }
-
-  const legacyV3 = legacyV3ProjectFileDocumentSchema.safeParse(body);
-  if (legacyV3.success) {
-    return projectFileDocumentSchema.safeParse({
-      formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV12(
-        migrateProjectToV11(
-          migrateProjectToV10(
-            migrateProjectToV9(
-              migrateProjectToV8(
-                migrateProjectToV7(
-                  migrateProjectToV6(migrateProjectToV5(migrateProjectToV4(legacyV3.data.project))),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    });
-  }
-
-  const legacyV2 = legacyV2ProjectFileDocumentSchema.safeParse(body);
-  if (legacyV2.success) {
-    return projectFileDocumentSchema.safeParse({
-      formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV12(
-        migrateProjectToV11(
-          migrateProjectToV10(
-            migrateProjectToV9(
-              migrateProjectToV8(
-                migrateProjectToV7(
-                  migrateProjectToV6(
-                    migrateProjectToV5(
-                      migrateProjectToV4(migrateLegacyProjectToV3(legacyV2.data.project)),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    });
-  }
-
-  const legacyV1 = legacyV1ProjectFileDocumentSchema.safeParse(body);
-  if (legacyV1.success) {
-    return projectFileDocumentSchema.safeParse({
-      formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV12(
-        migrateProjectToV11(
-          migrateProjectToV10(
-            migrateProjectToV9(
-              migrateProjectToV8(
-                migrateProjectToV7(
-                  migrateProjectToV6(
-                    migrateProjectToV5(
-                      migrateProjectToV4(migrateLegacyProjectToV3(legacyV1.data.project)),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    });
+  for (const legacy of LEGACY_PROJECT_FILE_DOCUMENT_SCHEMAS) {
+    const parsed = legacy.schema.safeParse(body);
+    if (parsed.success) {
+      return projectFileDocumentSchema.safeParse({
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: migrateProjectFromVersion(parsed.data.project, legacy.version),
+      });
+    }
   }
 
   return current;

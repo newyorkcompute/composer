@@ -29,7 +29,6 @@ import {
   audiblePlaybackWindowsForSpan,
   filterClipsForTakeFolders,
 } from "./take-folder-playback";
-import { isClipAudibleInTakeFolders } from "@composer/desktop/shared/take-folders";
 
 const HAT_PITCHES = new Set([42, 44, 46]);
 
@@ -102,7 +101,6 @@ function scheduleMidiClip(
 ): void {
   if (track.kind !== "midi") return;
   if (!clipOverlapsProject(clip, endBeat)) return;
-  if (!isClipAudibleInTakeFolders(clip.id, track.takeFolders)) return;
 
   const instrumentId = resolveTrackInstrumentId(track);
   const audibleWindows = audiblePlaybackWindowsForSpan(
@@ -111,6 +109,7 @@ function scheduleMidiClip(
     clip.durationBeats,
     track.takeFolders,
   );
+  if (audibleWindows.length === 0) return;
 
   for (const note of expandedMidiClipNotes(clip)) {
     const noteEnd = note.startBeat + note.durationBeats;
@@ -149,7 +148,6 @@ function scheduleAudioClip(
 ): void {
   if (track.kind !== "audio") return;
   if (!clipOverlapsProject(clip, endBeat)) return;
-  if (!isClipAudibleInTakeFolders(clip.id, track.takeFolders)) return;
 
   for (const iteration of expandedAudioClipIterations(clip)) {
     const audibleWindows = audiblePlaybackWindowsForSpan(

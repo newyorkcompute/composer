@@ -1,8 +1,11 @@
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
+  buildHeightPrefixSums,
   indexRangeSpacerHeights,
+  indexRangeSpacerHeightsVariable,
   visibleBeatRange,
   visibleIndexRange,
+  visibleIndexRangeVariable,
   type BeatRange,
   type IndexRange,
 } from "@/lib/editor/viewport-window";
@@ -30,26 +33,51 @@ function beatOverscanForViewport(viewportWidth: number, pixelsPerBeat: number): 
   return Math.max(4, visibleBeats * 0.25);
 }
 
+type HeightLayout =
+  | { mode: "uniform"; itemHeight: number; itemCount: number }
+  | { mode: "variable"; prefixSums: number[] };
+
+function visibleTrackRange(
+  metrics: ArrangementScrollMetrics,
+  layout: HeightLayout,
+  trackOverscan: number,
+): IndexRange {
+  if (layout.mode === "variable") {
+    return visibleIndexRangeVariable(
+      metrics.scrollTop,
+      metrics.clientHeight,
+      layout.prefixSums,
+      trackOverscan,
+    );
+  }
+  return visibleIndexRange(
+    metrics.scrollTop,
+    metrics.clientHeight,
+    layout.itemHeight,
+    layout.itemCount,
+    trackOverscan,
+  );
+}
+
+function trackRangeSpacers(range: IndexRange, layout: HeightLayout): {
+  topHeight: number;
+  bottomHeight: number;
+} {
+  if (layout.mode === "variable") {
+    return indexRangeSpacerHeightsVariable(range, layout.prefixSums);
+  }
+  return indexRangeSpacerHeights(range, layout.itemHeight, layout.itemCount);
+}
+
 function computeViewportWindow(
   metrics: ArrangementScrollMetrics,
-  trackRowHeight: number,
+  layout: HeightLayout,
   pixelsPerBeat: number,
-  trackCount: number,
   trackOverscan: number,
   maxBeat: number,
 ): ArrangementScrollViewport {
-  const trackIndexRange = visibleIndexRange(
-    metrics.scrollTop,
-    metrics.clientHeight,
-    trackRowHeight,
-    trackCount,
-    trackOverscan,
-  );
-  const { topHeight, bottomHeight } = indexRangeSpacerHeights(
-    trackIndexRange,
-    trackRowHeight,
-    trackCount,
-  );
+  const trackIndexRange = visibleTrackRange(metrics, layout, trackOverscan);
+  const { topHeight, bottomHeight } = trackRangeSpacers(trackIndexRange, layout);
   const beatRange = visibleBeatRange(
     metrics.scrollLeft,
     metrics.clientWidth,
@@ -84,6 +112,13 @@ function readScrollMetrics(element: HTMLElement): ArrangementScrollMetrics {
   };
 }
 
+function heightLayoutKey(layout: HeightLayout): string {
+  if (layout.mode === "uniform") {
+    return `u:${layout.itemHeight}:${layout.itemCount}`;
+  }
+  return `v:${layout.prefixSums.join(",")}`;
+}
+
 /**
  * RAF-coalesced scroll observer for arrangement viewport culling.
  * Re-renders only when the visible track index range or beat range changes.
@@ -98,6 +133,7 @@ export function useArrangementScrollViewport(
     maxBeat?: number;
     trackOverscan?: number;
     includeHorizontal?: boolean;
+    trackHeights?: readonly number[];
   },
 ): ArrangementScrollViewport {
   const {
@@ -107,14 +143,27 @@ export function useArrangementScrollViewport(
     maxBeat = Number.POSITIVE_INFINITY,
     trackOverscan = DEFAULT_TRACK_OVERSCAN,
     includeHorizontal = true,
+    trackHeights,
   } = options;
+
+  const layout = useMemo((): HeightLayout => {
+    if (
+      trackHeights &&
+      trackHeights.length === trackCount &&
+      trackHeights.length > 0
+    ) {
+      return { mode: "variable", prefixSums: buildHeightPrefixSums(trackHeights) };
+    }
+    return { mode: "uniform", itemHeight: trackRowHeight, itemCount: trackCount };
+  }, [trackCount, trackHeights, trackRowHeight]);
+
+  const layoutKey = heightLayoutKey(layout);
 
   const [viewport, setViewport] = useState<ArrangementScrollViewport>(() =>
     computeViewportWindow(
       { scrollLeft: 0, scrollTop: 0, clientWidth: 0, clientHeight: 0 },
-      trackRowHeight,
+      layout,
       pixelsPerBeat,
-      trackCount,
       trackOverscan,
       maxBeat,
     ),
@@ -143,13 +192,7 @@ export function useArrangementScrollViewport(
       if (!element) return;
 
       const metrics = readScrollMetrics(element);
-      const nextTrackRange = visibleIndexRange(
-        metrics.scrollTop,
-        metrics.clientHeight,
-        trackRowHeight,
-        trackCount,
-        trackOverscan,
-      );
+      const nextTrackRange = visibleTrackRange(metrics, layout, trackOverscan);
       const nextBeatRange = includeHorizontal
         ? visibleBeatRange(
             metrics.scrollLeft,
@@ -159,11 +202,7 @@ export function useArrangementScrollViewport(
             maxBeat,
           )
         : lastBeatRangeRef.current;
-      const nextSpacers = indexRangeSpacerHeights(
-        nextTrackRange,
-        trackRowHeight,
-        trackCount,
-      );
+      const nextSpacers = trackRangeSpacers(nextTrackRange, layout);
 
       const trackChanged = !rangesEqual(nextTrackRange, lastTrackRangeRef.current);
       const beatChanged =
@@ -201,9 +240,8 @@ export function useArrangementScrollViewport(
     const initialMetrics = readScrollMetrics(scrollElement);
     const initial = computeViewportWindow(
       initialMetrics,
-      trackRowHeight,
+      layout,
       pixelsPerBeat,
-      trackCount,
       trackOverscan,
       maxBeat,
     );
@@ -230,7 +268,8 @@ export function useArrangementScrollViewport(
   }, [
     contentRef,
     scrollParentSelector,
-    trackRowHeight,
+    layout,
+    layoutKey,
     pixelsPerBeat,
     trackCount,
     maxBeat,

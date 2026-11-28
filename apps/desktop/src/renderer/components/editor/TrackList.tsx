@@ -2,7 +2,6 @@
 
 import { useCallback, useLayoutEffect, useMemo, useRef } from "react";
 import {
-  projectHasExpandedTakeFolder,
   resolveTrackArrangementRowHeight,
   trackHasExpandedTakeFolder,
 } from "@/lib/editor/take-folder-arrangement";
@@ -110,9 +109,9 @@ export function TrackList({
     },
     [dispatch, onOpenTrack],
   );
-  const anyTakeFolderExpanded = useMemo(
-    () => projectHasExpandedTakeFolder(tracks),
-    [tracks],
+  const trackHeights = useMemo(
+    () => tracks.map((track) => resolveTrackArrangementRowHeight(track, trackRowHeight)),
+    [tracks, trackRowHeight],
   );
 
   const viewport = useArrangementScrollViewport(listRef, ".editor-track-scroll", {
@@ -120,7 +119,7 @@ export function TrackList({
     pixelsPerBeat: 1,
     trackCount: tracks.length,
     includeHorizontal: false,
-    trackOverscan: anyTakeFolderExpanded ? tracks.length : undefined,
+    trackHeights,
   });
 
   return (

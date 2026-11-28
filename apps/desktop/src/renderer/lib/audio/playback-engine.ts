@@ -73,9 +73,8 @@ import {
 } from "./metronome-click";
 import { metronomeClicksInWindow } from "./metronome-schedule";
 import {
-  audiblePlaybackWindowsForSpan,
+  audibleScheduleSlices,
   filterClipsForTakeFolders,
-  intersectBeatWindows,
 } from "./take-folder-playback";
 
 export type { TrackMeterDisplay } from "./meter-levels";
@@ -693,23 +692,17 @@ class PlaybackEngine {
     const instrumentId = resolveTrackInstrumentId(track);
     const instrument = getInstrument(instrumentId);
 
-    const scheduleRange = {
-      startBeat: scheduleFromBeat,
-      durationBeats: scheduleUntilBeat - scheduleFromBeat,
-    };
-    const audibleWindows = audiblePlaybackWindowsForSpan(
+    const noteWindows = audibleScheduleSlices(
       clip.id,
       clip.startBeat,
       clip.durationBeats,
       track.takeFolders,
+      scheduleFromBeat,
+      scheduleUntilBeat,
     );
-    if (audibleWindows.length === 0) {
+    if (noteWindows.length === 0) {
       return;
     }
-
-    const noteWindows = audibleWindows
-      .map((window) => intersectBeatWindows(window, scheduleRange))
-      .filter((window): window is NonNullable<typeof window> => window !== null);
 
     for (const window of noteWindows) {
       const windowUntil = window.startBeat + window.durationBeats;
@@ -783,27 +776,20 @@ class PlaybackEngine {
     const clipGain = this.getClipGain(clip.id);
     const iterations = expandedAudioClipIterations(clip);
 
-    const scheduleRange = {
-      startBeat: scheduleFromBeat,
-      durationBeats: scheduleUntilBeat - scheduleFromBeat,
-    };
-
     for (const iteration of iterations) {
-      const audibleWindows = audiblePlaybackWindowsForSpan(
+      const slices = audibleScheduleSlices(
         clip.id,
         iteration.startBeat,
         iteration.durationBeats,
         track.takeFolders,
+        scheduleFromBeat,
+        scheduleUntilBeat,
       );
-      if (audibleWindows.length === 0) {
+      if (slices.length === 0) {
         continue;
       }
 
-      for (const audibleWindow of audibleWindows) {
-        const window = intersectBeatWindows(audibleWindow, scheduleRange);
-        if (!window) {
-          continue;
-        }
+      for (const window of slices) {
         const event = audioLookaheadScheduleEvent(
           window.startBeat,
           window.durationBeats,

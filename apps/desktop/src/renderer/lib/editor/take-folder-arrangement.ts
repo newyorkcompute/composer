@@ -1,10 +1,10 @@
 import {
   findTakeFolderForClip,
-  TAKE_LANE_HEIGHT_RATIO,
-  trackRowHeightWithTakeFolders,
   type TakeFolder,
   type TrackTakeFolders,
 } from "@composer/desktop/shared/take-folders";
+
+export const TAKE_LANE_HEIGHT_RATIO = 0.72;
 
 export type TrackArrangementHeightInput = {
   takeFolders: TrackTakeFolders;
@@ -15,15 +15,25 @@ export type TrackClipsArrangementInput<TClip extends { id: string }> = {
   takeFolders: TrackTakeFolders;
 };
 
+export function takeLaneHeight(baseHeight: number): number {
+  return Math.max(28, Math.round(baseHeight * TAKE_LANE_HEIGHT_RATIO));
+}
+
+/** Expanded rows replace the base height with stacked take lanes (Logic-style). */
+export function trackRowHeightWithTakeFolders(
+  baseHeight: number,
+  folders: TrackTakeFolders,
+): number {
+  const expanded = folders.find((folder) => folder.expanded);
+  if (!expanded) return baseHeight;
+  return expanded.takeClipIds.length * takeLaneHeight(baseHeight);
+}
+
 export function resolveTrackArrangementRowHeight(
   track: TrackArrangementHeightInput,
   baseHeight: number,
 ): number {
   return trackRowHeightWithTakeFolders(baseHeight, track.takeFolders);
-}
-
-export function takeLaneHeight(baseHeight: number): number {
-  return Math.max(28, Math.round(baseHeight * TAKE_LANE_HEIGHT_RATIO));
 }
 
 /** Collapsed folders show only the active take; expanded folders show every take lane. */

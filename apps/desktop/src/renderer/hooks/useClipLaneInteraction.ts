@@ -49,6 +49,7 @@ import type { ClipContextMenuState } from "@/components/editor/ClipContextMenu";
 import { buildSetClipColorPatches } from "@/lib/editor/clip-color";
 import { findTakeFolderForClip } from "@composer/desktop/shared/take-folders";
 import { useTakeFolderCompSwipe } from "@/hooks/useTakeFolderCompSwipe";
+import { useTakeFolderPointerPolicy } from "@/hooks/useTakeFolderPointerPolicy";
 
 export function useClipLaneInteraction({
   clipAreaRef,
@@ -311,6 +312,7 @@ export function useClipLaneInteraction({
     snapMode,
     beatsPerBar,
   });
+  const { applyActiveTakeOnPointerDown } = useTakeFolderPointerPolicy({ dispatch });
 
   const beatFromContextMenuEvent = useCallback(
     (event: ReactMouseEvent<HTMLDivElement>): number => {
@@ -586,23 +588,7 @@ export function useClipLaneInteraction({
 
     if (tryBeginCompSwipe(event, resolved.track, resolved.clip)) return;
 
-    const folder = findTakeFolderForClip(
-      resolved.track.takeFolders,
-      resolved.clip.id,
-    );
-    if (
-      folder?.expanded &&
-      folder.activeTakeClipId !== resolved.clip.id &&
-      event.button === 0 &&
-      !event.shiftKey
-    ) {
-      dispatchRef.current({
-        type: "SET_TAKE_FOLDER_ACTIVE_TAKE",
-        trackId: resolved.track.id,
-        folderId: folder.id,
-        clipId: resolved.clip.id,
-      });
-    }
+    applyActiveTakeOnPointerDown(event, resolved.track, resolved.clip);
 
     const action = event.currentTarget.dataset.clipAction;
     if (!action || !isClipDragMode(action)) return;
@@ -616,7 +602,7 @@ export function useClipLaneInteraction({
       resolved.clip.id,
     );
     beginClipDragRef.current(event, resolved.track, resolved.clip, action, isPreview);
-  }, [tryBeginCompSwipe]);
+  }, [applyActiveTakeOnPointerDown, tryBeginCompSwipe]);
 
   const handleClipDoubleClickEvent = useCallback((event: ReactMouseEvent<HTMLElement>) => {
     event.stopPropagation();

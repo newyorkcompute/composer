@@ -45,6 +45,7 @@ import { isV11AutomationTarget } from "@composer/desktop/shared/automation-targe
 import {
   applyCompSwipe,
   upsertTakeFolder,
+  type TakeFolder,
 } from "@composer/desktop/shared/take-folders";
 import type {
   HistoryEntry,
@@ -89,6 +90,27 @@ export function isProjectContentDirty(
     isProjectCommittedContentDirty(store, savedRevision) ||
     isPreviewActive(store)
   );
+}
+
+function mapTakeFolderOnTrack(
+  state: ProjectStore,
+  trackId: string,
+  folderId: string,
+  mapFolder: (folder: TakeFolder) => TakeFolder | null,
+): ProjectStore {
+  const track = state.committed.tracks.find((t) => t.id === trackId);
+  if (!track || track.locked) return state;
+  const folder = track.takeFolders.find((entry) => entry.id === folderId);
+  if (!folder) return state;
+  const nextFolder = mapFolder(folder);
+  if (!nextFolder || nextFolder === folder) return state;
+  const takeFolders = upsertTakeFolder(track.takeFolders, nextFolder);
+  return withCommitted(state, (project) => ({
+    ...project,
+    tracks: project.tracks.map((t) =>
+      t.id === trackId ? { ...t, takeFolders } : t,
+    ),
+  }));
 }
 
 export function projectReducer(state: ProjectStore, action: StoreAction): ProjectStore {
@@ -580,7 +602,15 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       if (!track || track.locked) return state;
       const folder = track.takeFolders.find((entry) => entry.id === action.folderId);
       if (!folder || folder.expanded === action.expanded) return state;
-      const takeFolders = upsertTakeFolder(track.takeFolders, {
+      let baseFolders = track.takeFolders;
+      if (action.expanded) {
+        baseFolders = baseFolders.map((entry) =>
+          entry.id !== action.folderId && entry.expanded
+            ? { ...entry, expanded: false }
+            : entry,
+        );
+      }
+      const takeFolders = upsertTakeFolder(baseFolders, {
         ...folder,
         expanded: action.expanded,
       });
@@ -593,41 +623,22 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     }
 
     case "SET_TAKE_FOLDER_ACTIVE_TAKE": {
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || track.locked) return state;
-      const folder = track.takeFolders.find((entry) => entry.id === action.folderId);
-      if (!folder || !folder.takeClipIds.includes(action.clipId)) return state;
-      if (folder.activeTakeClipId === action.clipId) return state;
-      const takeFolders = upsertTakeFolder(track.takeFolders, {
-        ...folder,
-        activeTakeClipId: action.clipId,
+      return mapTakeFolderOnTrack(state, action.trackId, action.folderId, (folder) => {
+        if (!folder.takeClipIds.includes(action.clipId)) return null;
+        if (folder.activeTakeClipId === action.clipId) return null;
+        return { ...folder, activeTakeClipId: action.clipId };
       });
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((t) =>
-          t.id === action.trackId ? { ...t, takeFolders } : t,
-        ),
-      }));
     }
 
     case "APPLY_TAKE_FOLDER_COMP_SWIPE": {
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || track.locked) return state;
-      const folder = track.takeFolders.find((entry) => entry.id === action.folderId);
-      if (!folder) return state;
-      const nextFolder = applyCompSwipe(folder, {
-        startBeat: action.startBeat,
-        durationBeats: action.durationBeats,
-        takeClipId: action.takeClipId,
+      return mapTakeFolderOnTrack(state, action.trackId, action.folderId, (folder) => {
+        const nextFolder = applyCompSwipe(folder, {
+          startBeat: action.startBeat,
+          durationBeats: action.durationBeats,
+          takeClipId: action.takeClipId,
+        });
+        return nextFolder === folder ? null : nextFolder;
       });
-      if (nextFolder === folder) return state;
-      const takeFolders = upsertTakeFolder(track.takeFolders, nextFolder);
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((t) =>
-          t.id === action.trackId ? { ...t, takeFolders } : t,
-        ),
-      }));
     }
 
     case "UNDO": {

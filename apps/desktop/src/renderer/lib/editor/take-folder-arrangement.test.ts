@@ -35,7 +35,7 @@ describe("take-folder-arrangement", () => {
         { takeFolders: [makeFolder({ expanded: true })] },
         baseHeight,
       ),
-    ).toBe(baseHeight + 3 * takeLaneHeight(baseHeight));
+    ).toBe(3 * takeLaneHeight(baseHeight));
   });
 
   it("computes lane metrics", () => {

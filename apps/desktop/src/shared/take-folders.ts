@@ -482,14 +482,3 @@ export function applyCompSwipe(
   };
 }
 
-export const TAKE_LANE_HEIGHT_RATIO = 0.72;
-
-export function trackRowHeightWithTakeFolders(
-  baseHeight: number,
-  folders: TrackTakeFolders,
-): number {
-  const expanded = folders.find((folder) => folder.expanded);
-  if (!expanded) return baseHeight;
-  const laneHeight = Math.max(28, Math.round(baseHeight * TAKE_LANE_HEIGHT_RATIO));
-  return baseHeight + expanded.takeClipIds.length * laneHeight;
-}

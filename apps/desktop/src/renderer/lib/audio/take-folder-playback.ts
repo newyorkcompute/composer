@@ -67,14 +67,14 @@ export function audiblePlaybackWindowsForSpan(
   return windows;
 }
 
-export function clipAudibleInScheduleRange(
+export function audibleScheduleSlices(
   clipId: string,
   spanStartBeat: number,
   spanDurationBeats: number,
   folders: TrackTakeFolders,
   scheduleFromBeat: number,
   scheduleUntilBeat: number,
-): boolean {
+): BeatWindow[] {
   const schedule: BeatWindow = {
     startBeat: scheduleFromBeat,
     durationBeats: Math.max(0, scheduleUntilBeat - scheduleFromBeat),
@@ -85,5 +85,30 @@ export function clipAudibleInScheduleRange(
     spanDurationBeats,
     folders,
   );
-  return windows.some((window) => intersectBeatWindows(window, schedule) !== null);
+  const slices: BeatWindow[] = [];
+  for (const window of windows) {
+    const hit = intersectBeatWindows(window, schedule);
+    if (hit) slices.push(hit);
+  }
+  return slices;
+}
+
+export function clipAudibleInScheduleRange(
+  clipId: string,
+  spanStartBeat: number,
+  spanDurationBeats: number,
+  folders: TrackTakeFolders,
+  scheduleFromBeat: number,
+  scheduleUntilBeat: number,
+): boolean {
+  return (
+    audibleScheduleSlices(
+      clipId,
+      spanStartBeat,
+      spanDurationBeats,
+      folders,
+      scheduleFromBeat,
+      scheduleUntilBeat,
+    ).length > 0
+  );
 }
