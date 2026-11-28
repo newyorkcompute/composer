@@ -159,8 +159,13 @@ export function renderScoreModelToSvg(
   const renderer = new Renderer(container, Renderer.Backends.SVG);
   renderer.resize(width, height);
   const context = renderer.getContext();
-  context.setFillStyle("currentColor");
-  context.setStrokeStyle("currentColor");
+  // Resolve CSS color once — SVG canvas context does not honor `currentColor`.
+  const ink =
+    typeof window !== "undefined"
+      ? getComputedStyle(container).color || "#e8e8ea"
+      : "#e8e8ea";
+  context.setFillStyle(ink);
+  context.setStrokeStyle(ink);
 
   const hits: ScoreRenderHit[] = [];
   const selected = options.selectedNoteIds;
@@ -207,9 +212,15 @@ export function renderScoreModelToSvg(
         selected &&
         event.noteIds.some((id) => selected.has(id))
       ) {
+        const accent =
+          typeof window !== "undefined"
+            ? getComputedStyle(document.documentElement)
+                .getPropertyValue("--primary")
+                .trim() || "#6ea8fe"
+            : "#6ea8fe";
         note.setStyle({
-          fillStyle: "var(--primary)",
-          strokeStyle: "var(--primary)",
+          fillStyle: accent,
+          strokeStyle: accent,
         });
       }
       return note;
