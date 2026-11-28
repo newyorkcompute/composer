@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { SelectField } from "@/components/ui/select-field";
 import {
   INSTRUMENT_CATEGORIES,
@@ -8,10 +8,20 @@ import {
   INSTRUMENTS,
   type InstrumentId,
 } from "@/lib/audio/instruments";
+import { listPluginCatalog } from "@/lib/audio/plugin-host/plugin-registry";
 import type { StoreAction, Track } from "@/lib/project";
+
+const PLUGIN_VALUE_PREFIX = "plugin:";
 
 function stopRowOverlay(event: { stopPropagation: () => void }) {
   event.stopPropagation();
+}
+
+function instrumentSelectValue(track: Extract<Track, { kind: "midi" }>): string {
+  if (track.instrumentPluginId) {
+    return `${PLUGIN_VALUE_PREFIX}${track.instrumentPluginId}`;
+  }
+  return track.instrumentId;
 }
 
 type TrackRowIdentityProps = {
@@ -40,6 +50,10 @@ export function TrackRowIdentity({
   onStartRename,
 }: TrackRowIdentityProps) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const instrumentPlugins = useMemo(
+    () => listPluginCatalog("instrument").filter((plugin) => plugin.loadable),
+    [],
+  );
 
   useEffect(() => {
     if (!isRenaming) return;
@@ -91,12 +105,21 @@ export function TrackRowIdentity({
           ) : (
             <SelectField
               editor="instrument"
-              value={track.instrumentId}
+              value={instrumentSelectValue(track)}
               onChange={(event) => {
+                const value = event.target.value;
+                if (value.startsWith(PLUGIN_VALUE_PREFIX)) {
+                  dispatch({
+                    type: "SET_TRACK_INSTRUMENT_PLUGIN",
+                    trackId: track.id,
+                    instrumentPluginId: value.slice(PLUGIN_VALUE_PREFIX.length),
+                  });
+                  return;
+                }
                 dispatch({
                   type: "SET_TRACK_INSTRUMENT",
                   trackId: track.id,
-                  instrumentId: event.target.value as InstrumentId,
+                  instrumentId: value as InstrumentId,
                 });
               }}
               onClick={stopRowOverlay}
@@ -120,6 +143,18 @@ export function TrackRowIdentity({
                   </optgroup>
                 );
               })}
+              {instrumentPlugins.length > 0 ? (
+                <optgroup label="Plugins">
+                  {instrumentPlugins.map((plugin) => (
+                    <option
+                      key={plugin.id}
+                      value={`${PLUGIN_VALUE_PREFIX}${plugin.id}`}
+                    >
+                      {plugin.name} ({plugin.vendor})
+                    </option>
+                  ))}
+                </optgroup>
+              ) : null}
             </SelectField>
           )}
         </div>

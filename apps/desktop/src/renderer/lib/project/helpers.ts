@@ -29,6 +29,11 @@ import {
   createDefaultTrackAutomation,
   trackAutomationPlaybackSignature,
 } from "@composer/desktop/shared/track-automation";
+import {
+  cloneFxRack,
+  createDefaultFxRack,
+  fxRackPlaybackSignature,
+} from "@composer/desktop/shared/plugins";
 
 function getActiveTakeFromStore(state: ProjectStore): PreviewTake | null {
   if (!state.preview) return null;
@@ -268,6 +273,8 @@ export function createEmptyMidiTrack(name: string): MidiTrack {
     locked: false,
     inserts: createDefaultTrackInserts(),
     automation: createDefaultTrackAutomation(),
+    fxRack: createDefaultFxRack(),
+    instrumentPluginId: null,
     clips: [],
   };
 }
@@ -334,6 +341,7 @@ export function createEmptyAudioTrack(name: string): AudioTrack {
     locked: false,
     inserts: createDefaultTrackInserts(),
     automation: createDefaultTrackAutomation(),
+    fxRack: createDefaultFxRack(),
     clips: [],
   };
 }
@@ -350,6 +358,7 @@ export function copyTrackWithFreshInserts<T extends Track>(track: T): T {
     ...track,
     inserts: cloneTrackInserts(track.inserts),
     automation: cloneTrackAutomation(track.automation),
+    fxRack: cloneFxRack(track.fxRack),
   };
 }
 
@@ -509,13 +518,17 @@ export function projectPlaybackMixLoadKey(store: ProjectStore): string {
   return JSON.stringify({
     masterVolume: committed.masterVolume,
     automation: projectPlaybackAutomationLoadKey(store),
-    tracks: committed.tracks.map(({ id, volume, pan, mute, solo, inserts }) => ({
-      id,
-      volume,
-      pan,
-      mute,
-      solo,
-      inserts: trackInsertsPlaybackSignature(inserts),
+    tracks: committed.tracks.map((track) => ({
+      id: track.id,
+      volume: track.volume,
+      pan: track.pan,
+      mute: track.mute,
+      solo: track.solo,
+      inserts: trackInsertsPlaybackSignature(track.inserts),
+      fxRack: fxRackPlaybackSignature(track.fxRack),
+      ...(track.kind === "midi"
+        ? { instrumentPluginId: track.instrumentPluginId ?? null }
+        : {}),
     })),
   });
 }

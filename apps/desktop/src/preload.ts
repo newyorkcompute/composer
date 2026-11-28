@@ -141,6 +141,12 @@ const api: ComposerDesktopApi = {
     importEntry: (entryId, context) =>
       ipcRenderer.invoke(IPC_CHANNELS.libraryImportEntry, entryId, context),
   },
+  plugins: {
+    list: () => ipcRenderer.invoke(IPC_CHANNELS.pluginsList),
+    listUser: () => ipcRenderer.invoke(IPC_CHANNELS.pluginsListUser),
+    getRoot: () => ipcRenderer.invoke(IPC_CHANNELS.pluginsGetRoot),
+    revealFolder: () => ipcRenderer.invoke(IPC_CHANNELS.pluginsRevealFolder),
+  },
   chat: {
     load: () => ipcRenderer.invoke(IPC_CHANNELS.chatLoad),
     save: (chat) => ipcRenderer.invoke(IPC_CHANNELS.chatSave, chat),

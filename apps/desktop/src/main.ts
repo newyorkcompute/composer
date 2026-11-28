@@ -25,6 +25,7 @@ import { registerIpcHandlers, type MainAppState } from "./main/ipc";
 import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
 import { RendererEditorToolBridge } from "./main/mcp/renderer-tool-bridge";
 import { SampleLibraryService } from "./main/sample-library-service";
+import { PluginHostService } from "./main/plugin-host-service";
 import { ProjectService } from "./main/project-service";
 import { configureMediaPermissions } from "./main/media-permission";
 import { openRecentProject } from "./main/open-recent-project";
@@ -472,6 +473,7 @@ app.whenReady().then(async () => {
   setDevelopmentDockIcon();
   projectService = new ProjectService(app.getPath("userData"));
   const sampleLibrary = new SampleLibraryService(app.getPath("userData"));
+  const pluginHost = new PluginHostService(app.getPath("userData"));
   const credentialStore = new ElevenLabsCredentialStore(
     app.getPath("userData"),
     safeStorage,
@@ -524,6 +526,7 @@ app.whenReady().then(async () => {
     appState,
     projectService,
     sampleLibrary,
+    pluginHost,
     settings: settingsService,
     openAiSettings: openAiSettingsService,
     finetuneService,

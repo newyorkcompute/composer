@@ -60,6 +60,7 @@ import type {
   SampleLibraryRoot,
   SampleLibraryScanResult,
 } from "./sample-library";
+import type { PluginDescriptor } from "./plugins";
 
 export const IPC_CHANNELS = {
   ...AGENT_IPC_CHANNELS,
@@ -112,6 +113,10 @@ export const IPC_CHANNELS = {
   libraryListEntries: "library:list-entries",
   libraryReadFile: "library:read-file",
   libraryImportEntry: "library:import-entry",
+  pluginsList: "plugins:list",
+  pluginsListUser: "plugins:list-user",
+  pluginsGetRoot: "plugins:get-root",
+  pluginsRevealFolder: "plugins:reveal-folder",
   projectGetGeneration: "project:get-generation",
   menuCommand: "menu:command",
   menuSetHistoryState: "menu:set-history-state",
@@ -346,6 +351,12 @@ export interface ComposerDesktopApi {
       entryId: string,
       context: ImportContext,
     ): Promise<ImportedAudioFile>;
+  };
+  plugins: {
+    list(): Promise<PluginDescriptor[]>;
+    listUser(): Promise<PluginDescriptor[]>;
+    getRoot(): Promise<string>;
+    revealFolder(): Promise<void>;
   };
   app: {
     onMenuCommand(listener: (command: MenuCommand) => void): () => void;

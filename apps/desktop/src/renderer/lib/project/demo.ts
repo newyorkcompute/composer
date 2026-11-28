@@ -1,5 +1,6 @@
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createDefaultFxRack } from "@composer/desktop/shared/plugins";
 import { PALETTE } from "@/lib/ui/palette";
 import type { Project } from "./types";
 
@@ -156,5 +157,7 @@ export const DEMO_PROJECT: Project = {
     ...track,
     inserts: createDefaultTrackInserts(),
     automation: createDefaultTrackAutomation(),
+    fxRack: createDefaultFxRack(),
+    ...(track.kind === "midi" ? { instrumentPluginId: null } : {}),
   })) as Project["tracks"],
 };

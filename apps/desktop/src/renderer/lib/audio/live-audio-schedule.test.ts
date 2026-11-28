@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createDefaultFxRack } from "@composer/desktop/shared/plugins";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 import type { AudioClip, Project } from "@/lib/project";
 import { DEMO_PROJECT } from "@/lib/project/demo";
@@ -62,6 +63,7 @@ function stretchProject(
         pan: 0,
         locked: false,
         inserts: createDefaultTrackInserts(),
+        fxRack: createDefaultFxRack(),
         automation: createDefaultTrackAutomation(),
         clips: [clip],
       },

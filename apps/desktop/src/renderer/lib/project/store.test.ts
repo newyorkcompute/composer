@@ -15,6 +15,7 @@ import {
 } from "./helpers";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "./types";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createDefaultFxRack } from "@composer/desktop/shared/plugins";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 
 describe("projectReducer", () => {
@@ -441,6 +442,7 @@ describe("projectReducer", () => {
       pan: 0,
       locked: false,
       inserts: createDefaultTrackInserts(),
+      fxRack: createDefaultFxRack(),
       automation: createDefaultTrackAutomation(),
       clips: [],
     };
@@ -457,6 +459,7 @@ describe("projectReducer", () => {
       pan: 0,
       locked: false,
       inserts: createDefaultTrackInserts(),
+      fxRack: createDefaultFxRack(),
       automation: createDefaultTrackAutomation(),
       clips: [],
     };
@@ -1060,6 +1063,7 @@ describe("projectReducer", () => {
       pan: 0,
       locked: false,
       inserts: createDefaultTrackInserts(),
+      fxRack: createDefaultFxRack(),
       automation: createDefaultTrackAutomation(),
       clips: [
         {
@@ -1413,6 +1417,87 @@ describe("content revision dirty tracking", () => {
     expect(projectPlaybackContentLoadKey(state)).toBe(contentBefore);
     expect(projectPlaybackFingerprint(state)).toBe(fingerprintBefore);
     expect(projectPlaybackMixLoadKey(state)).not.toBe(mixBefore);
+  });
+
+  it("manages track FX rack and instrument plugins", () => {
+    let state = createInitialStore();
+    const mixBefore = projectPlaybackMixLoadKey(state);
+
+    state = projectReducer(state, {
+      type: "ADD_TRACK_FX_PLUGIN",
+      trackId: "trk-drums",
+      pluginId: "composer.builtin.delay",
+    });
+    const drums = state.committed.tracks.find((t) => t.id === "trk-drums");
+    expect(drums?.fxRack).toHaveLength(1);
+    const instanceId = drums?.fxRack[0]?.instanceId;
+    expect(instanceId).toBeDefined();
+    expect(projectPlaybackMixLoadKey(state)).not.toBe(mixBefore);
+
+    state = projectReducer(state, {
+      type: "SET_TRACK_FX_PLUGIN_BYPASS",
+      trackId: "trk-drums",
+      instanceId: instanceId!,
+      bypass: true,
+    });
+    expect(
+      state.committed.tracks.find((t) => t.id === "trk-drums")?.fxRack[0]?.bypass,
+    ).toBe(true);
+
+    state = projectReducer(state, {
+      type: "SET_TRACK_FX_PLUGIN_PARAM",
+      trackId: "trk-drums",
+      instanceId: instanceId!,
+      param: "wet",
+      value: 0.8,
+    });
+    expect(
+      state.committed.tracks.find((t) => t.id === "trk-drums")?.fxRack[0]?.params.wet,
+    ).toBe(0.8);
+
+    state = projectReducer(state, {
+      type: "MOVE_TRACK_FX_PLUGIN",
+      trackId: "trk-drums",
+      instanceId: instanceId!,
+      toIndex: 0,
+    });
+
+    state = projectReducer(state, {
+      type: "SET_TRACK_INSTRUMENT_PLUGIN",
+      trackId: "trk-bass",
+      instrumentPluginId: "composer.builtin.fmBell",
+    });
+    const bass = state.committed.tracks.find((t) => t.id === "trk-bass");
+    expect(bass?.kind).toBe("midi");
+    if (bass?.kind === "midi") {
+      expect(bass.instrumentPluginId).toBe("composer.builtin.fmBell");
+      expect(bass.instrumentId).toBe("sub-bass");
+    }
+
+    state = projectReducer(state, {
+      type: "SET_TRACK_INSTRUMENT",
+      trackId: "trk-bass",
+      instrumentId: "piano",
+    });
+    const bassAfterBuiltin = state.committed.tracks.find((t) => t.id === "trk-bass");
+    if (bassAfterBuiltin?.kind === "midi") {
+      expect(bassAfterBuiltin.instrumentId).toBe("piano");
+      expect(bassAfterBuiltin.instrumentPluginId).toBeNull();
+    }
+
+    state = projectReducer(state, {
+      type: "ADD_TRACK_FX_PLUGIN",
+      trackId: "trk-drums",
+      pluginId: "composer.builtin.fmBell",
+    });
+    expect(state.committed.tracks.find((t) => t.id === "trk-drums")?.fxRack).toHaveLength(1);
+
+    state = projectReducer(state, {
+      type: "REMOVE_TRACK_FX_PLUGIN",
+      trackId: "trk-drums",
+      instanceId: instanceId!,
+    });
+    expect(state.committed.tracks.find((t) => t.id === "trk-drums")?.fxRack).toEqual([]);
   });
 });
 

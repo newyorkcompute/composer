@@ -507,7 +507,17 @@ describe("playbackEngine insert chain wiring", () => {
     expect(outputGain).toBeTruthy();
     expect(connectEdges.some((edge) => edge.from === trackInputId && edge.to === outputGain)).toBe(false);
     expect(connectEdges.some((edge) => edge.from === trackInputId && edge.to.startsWith("EQ3-"))).toBe(true);
-    expect(connectEdges.some((edge) => edge.from === outputGain && edge.to.startsWith("Panner-"))).toBe(true);
+    const fxPluginInput = connectEdges.find((edge) => edge.from === outputGain)?.to;
+    expect(fxPluginInput).toBeTruthy();
+    expect(
+      connectEdges.some((edge) => {
+        if (!edge.to.startsWith("Panner-")) return false;
+        if (edge.from === fxPluginInput) return true;
+        return connectEdges.some(
+          (hop) => hop.from === fxPluginInput && hop.to === edge.from,
+        );
+      }),
+    ).toBe(true);
 
     const next = cloneProject(project);
     const nextTrack = next.tracks.find((candidate) => candidate.id === "trk-chords")!;
@@ -537,7 +547,17 @@ describe("playbackEngine insert chain wiring", () => {
     playbackEngine.loadProject(project);
     const outputGain = connectEdges.find((edge) => edge.from.startsWith("EQ3-"))?.to;
     expect(outputGain).toBeTruthy();
-    expect(connectEdges.filter((edge) => edge.from === outputGain && edge.to.startsWith("Panner-"))).toHaveLength(1);
+    const fxPluginInput = connectEdges.find((edge) => edge.from === outputGain)?.to;
+    expect(fxPluginInput).toBeTruthy();
+    expect(
+      connectEdges.some((edge) => {
+        if (!edge.to.startsWith("Panner-")) return false;
+        if (edge.from === fxPluginInput) return true;
+        return connectEdges.some(
+          (hop) => hop.from === fxPluginInput && hop.to === edge.from,
+        );
+      }),
+    ).toBe(true);
 
     const next = cloneProject(project);
     const nextTrack = next.tracks.find((candidate) => candidate.id === "trk-chords")!;
@@ -547,7 +567,15 @@ describe("playbackEngine insert chain wiring", () => {
     };
     playbackEngine.applyMix(next);
 
-    expect(connectEdges.filter((edge) => edge.from === outputGain && edge.to.startsWith("Panner-"))).toHaveLength(1);
+    expect(
+      connectEdges.some((edge) => {
+        if (!edge.to.startsWith("Panner-")) return false;
+        if (edge.from === fxPluginInput) return true;
+        return connectEdges.some(
+          (hop) => hop.from === fxPluginInput && hop.to === edge.from,
+        );
+      }),
+    ).toBe(true);
     const trackInputId = channelInputs.find((id) =>
       connectEdges.some((edge) => edge.from === id && edge.to === outputGain),
     );

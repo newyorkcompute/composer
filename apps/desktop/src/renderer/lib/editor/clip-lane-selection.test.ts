@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createDefaultFxRack } from "@composer/desktop/shared/plugins";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 import type { AudioClip, MidiClip, Selection, Track } from "@/lib/project";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
@@ -54,6 +55,7 @@ const tracks: readonly Track[] = [
     locked: false,
     instrumentId: "piano",
     inserts: createDefaultTrackInserts(),
+    fxRack: createDefaultFxRack(),
     automation: createDefaultTrackAutomation(),
     clips: [midiClipA, midiClipB],
   },
@@ -67,6 +69,7 @@ const tracks: readonly Track[] = [
     solo: false,
     locked: false,
     inserts: createDefaultTrackInserts(),
+    fxRack: createDefaultFxRack(),
     automation: createDefaultTrackAutomation(),
     clips: [audioClip],
   },

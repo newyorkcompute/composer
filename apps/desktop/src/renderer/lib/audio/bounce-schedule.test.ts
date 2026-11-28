@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createDefaultFxRack } from "@composer/desktop/shared/plugins";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 import { DEMO_PROJECT } from "@/lib/project";
 import type { AudioClip, Project } from "@/lib/project";
@@ -63,6 +64,7 @@ function projectWithStretchAudio(overrides?: Partial<Project>): Project {
         pan: 0,
         locked: false,
         inserts: createDefaultTrackInserts(),
+        fxRack: createDefaultFxRack(),
         automation: createDefaultTrackAutomation(),
         clips: [stretchAudioClip({ startBeat: 4, durationBeats: 16 })],
       },
@@ -86,6 +88,7 @@ function projectWithAudio(overrides?: Partial<Project>): Project {
         pan: -0.25,
         locked: false,
         inserts: createDefaultTrackInserts(),
+        fxRack: createDefaultFxRack(),
         automation: createDefaultTrackAutomation(),
         clips: [silentAudioClip()],
       },
@@ -100,6 +103,7 @@ function projectWithAudio(overrides?: Partial<Project>): Project {
         pan: 0.25,
         locked: false,
         inserts: createDefaultTrackInserts(),
+        fxRack: createDefaultFxRack(),
         automation: createDefaultTrackAutomation(),
         clips: [
           {
@@ -146,6 +150,7 @@ describe("buildBounceSchedule instrumentId", () => {
             pan: -0.25,
             locked: false,
             inserts: createDefaultTrackInserts(),
+            fxRack: createDefaultFxRack(),
             automation: createDefaultTrackAutomation(),
             clips: [silentAudioClip()],
           },
@@ -160,6 +165,7 @@ describe("buildBounceSchedule instrumentId", () => {
             pan: 0.25,
             locked: false,
             inserts: createDefaultTrackInserts(),
+            fxRack: createDefaultFxRack(),
             automation: createDefaultTrackAutomation(),
             clips: [
               {
@@ -225,6 +231,7 @@ describe("buildBounceSchedule", () => {
             pan: -0.25,
             locked: false,
             inserts: createDefaultTrackInserts(),
+            fxRack: createDefaultFxRack(),
             automation: createDefaultTrackAutomation(),
             clips: [silentAudioClip()],
           },
@@ -239,6 +246,7 @@ describe("buildBounceSchedule", () => {
             pan: 0.25,
             locked: false,
             inserts: createDefaultTrackInserts(),
+            fxRack: createDefaultFxRack(),
             automation: createDefaultTrackAutomation(),
             clips: [
               {
@@ -282,6 +290,7 @@ describe("buildBounceSchedule", () => {
             pan: -0.25,
             locked: false,
             inserts: createDefaultTrackInserts(),
+            fxRack: createDefaultFxRack(),
             automation: createDefaultTrackAutomation(),
             clips: [silentAudioClip()],
           },
@@ -296,6 +305,7 @@ describe("buildBounceSchedule", () => {
             pan: 0.25,
             locked: false,
             inserts: createDefaultTrackInserts(),
+            fxRack: createDefaultFxRack(),
             automation: createDefaultTrackAutomation(),
             clips: [
               {
@@ -339,6 +349,7 @@ describe("buildBounceSchedule", () => {
             pan: -0.25,
             locked: false,
             inserts: createDefaultTrackInserts(),
+            fxRack: createDefaultFxRack(),
             automation: createDefaultTrackAutomation(),
             clips: [
               silentAudioClip({
@@ -475,6 +486,7 @@ describe("buildBounceSchedule", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          fxRack: createDefaultFxRack(),
           automation: createDefaultTrackAutomation(),
           clips: [clip],
         },
@@ -508,6 +520,7 @@ describe("buildBounceSchedule", () => {
             pan: -0.25,
             locked: false,
             inserts: createDefaultTrackInserts(),
+            fxRack: createDefaultFxRack(),
             automation: createDefaultTrackAutomation(),
             clips: [silentAudioClip()],
           },
@@ -522,6 +535,7 @@ describe("buildBounceSchedule", () => {
             pan: 0.25,
             locked: false,
             inserts: createDefaultTrackInserts(),
+            fxRack: createDefaultFxRack(),
             automation: createDefaultTrackAutomation(),
             clips: [
               {

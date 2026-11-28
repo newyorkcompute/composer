@@ -103,6 +103,12 @@ function createComposerMock(): ComposerDesktopApi {
       readFile: vi.fn(),
       importEntry: vi.fn(),
     },
+    plugins: {
+      list: vi.fn().mockResolvedValue([]),
+      listUser: vi.fn().mockResolvedValue([]),
+      getRoot: vi.fn().mockResolvedValue("/tmp/composer-plugins"),
+      revealFolder: vi.fn().mockResolvedValue(undefined),
+    },
     app: {
       onMenuCommand: vi.fn(() => () => undefined),
       setHistoryState: vi.fn(),

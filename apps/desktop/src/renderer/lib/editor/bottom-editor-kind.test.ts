@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createDefaultFxRack } from "@composer/desktop/shared/plugins";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import type { Project } from "@/lib/project";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
@@ -20,6 +21,7 @@ const PROJECT_WITH_AUDIO: Project = {
       pan: 0,
       locked: false,
       inserts: createDefaultTrackInserts(),
+      fxRack: createDefaultFxRack(),
       automation: createDefaultTrackAutomation(),
       clips: [
         {

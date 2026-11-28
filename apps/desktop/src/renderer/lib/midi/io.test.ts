@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createDefaultFxRack } from "@composer/desktop/shared/plugins";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 import { Midi } from "@tonejs/midi";
 import { DEMO_PROJECT, type MidiTrack, type Project } from "@/lib/project";
@@ -30,6 +31,7 @@ describe("midi io", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          fxRack: createDefaultFxRack(),
           automation: createDefaultTrackAutomation(),
           clips: [],
         },
@@ -197,6 +199,7 @@ describe("midi io", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          fxRack: createDefaultFxRack(),
           automation: createDefaultTrackAutomation(),
           clips: [
             {
@@ -223,6 +226,7 @@ describe("midi io", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          fxRack: createDefaultFxRack(),
           automation: createDefaultTrackAutomation(),
           clips: [
             {

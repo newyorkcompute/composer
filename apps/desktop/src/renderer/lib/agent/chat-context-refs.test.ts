@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { createDefaultFxRack } from "@composer/desktop/shared/plugins";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 
@@ -203,6 +204,7 @@ describe("buildChatContextRefs", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          fxRack: createDefaultFxRack(),
           automation: createDefaultTrackAutomation(),
           clips: [
             {
@@ -379,6 +381,7 @@ describe("buildChatContextRefs", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          fxRack: createDefaultFxRack(),
           automation: createDefaultTrackAutomation(),
           clips: [
             {
@@ -422,6 +425,7 @@ describe("buildChatContextRefs", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          fxRack: createDefaultFxRack(),
           automation: createDefaultTrackAutomation(),
           clips: [
             {

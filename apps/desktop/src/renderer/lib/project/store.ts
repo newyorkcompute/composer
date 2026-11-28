@@ -23,6 +23,7 @@ import {
   reorderProjectTracks,
   trackIndexInOrder,
 } from "@/lib/editor/track-reorder";
+import { resolvePluginDescriptor } from "@/lib/audio/plugin-host/plugin-registry";
 import { isInstrumentId } from "@/lib/audio/instruments";
 import { TRACK_VOLUME_MAX_LINEAR } from "@/lib/audio/track-volume";
 import { projectEndBeat } from "@/lib/editor/clip-edit";
@@ -42,6 +43,15 @@ import {
   upsertAutomationPoint,
 } from "@composer/desktop/shared/track-automation";
 import { isV11AutomationTarget } from "@composer/desktop/shared/automation-targets";
+import {
+  cloneFxRack,
+  createPluginRackInstance,
+  MAX_FX_RACK_PLUGINS,
+  movePluginRackInstance,
+  removePluginRackInstance,
+  updatePluginRackBypass,
+  updatePluginRackParam,
+} from "@composer/desktop/shared/plugins";
 import type {
   HistoryEntry,
   PreviewTake,
@@ -149,15 +159,140 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     case "SET_TRACK_INSTRUMENT": {
       if (!isInstrumentId(action.instrumentId)) return state;
       const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || track.kind !== "midi" || track.instrumentId === action.instrumentId) {
+      if (!track || track.kind !== "midi") return state;
+      if (
+        track.instrumentId === action.instrumentId &&
+        track.instrumentPluginId == null
+      ) {
         return state;
       }
       return withCommitted(state, (project) => ({
         ...project,
         tracks: project.tracks.map((t) =>
           t.id === action.trackId && t.kind === "midi"
-            ? { ...t, instrumentId: action.instrumentId }
+            ? {
+                ...t,
+                instrumentId: action.instrumentId,
+                instrumentPluginId: null,
+              }
             : t,
+        ),
+      }));
+    }
+
+    case "SET_TRACK_INSTRUMENT_PLUGIN": {
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.kind !== "midi" || track.locked) return state;
+      if (action.instrumentPluginId === null) {
+        if (track.instrumentPluginId == null) return state;
+        return withCommitted(state, (project) => ({
+          ...project,
+          tracks: project.tracks.map((t) =>
+            t.id === action.trackId && t.kind === "midi"
+              ? { ...t, instrumentPluginId: null }
+              : t,
+          ),
+        }));
+      }
+      const descriptor = resolvePluginDescriptor(action.instrumentPluginId);
+      if (!descriptor || descriptor.kind !== "instrument" || !descriptor.loadable) {
+        return state;
+      }
+      if (track.instrumentPluginId === action.instrumentPluginId) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId && t.kind === "midi"
+            ? { ...t, instrumentPluginId: action.instrumentPluginId }
+            : t,
+        ),
+      }));
+    }
+
+    case "ADD_TRACK_FX_PLUGIN": {
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      if (track.fxRack.length >= MAX_FX_RACK_PLUGINS) return state;
+      const descriptor = resolvePluginDescriptor(action.pluginId);
+      if (!descriptor || descriptor.kind !== "effect" || !descriptor.loadable) {
+        return state;
+      }
+      const instance = createPluginRackInstance(descriptor);
+      const nextRack = [...cloneFxRack(track.fxRack), instance];
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, fxRack: nextRack } : t,
+        ),
+      }));
+    }
+
+    case "REMOVE_TRACK_FX_PLUGIN": {
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      const nextRack = removePluginRackInstance(track.fxRack, action.instanceId);
+      if (!nextRack) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, fxRack: nextRack } : t,
+        ),
+      }));
+    }
+
+    case "SET_TRACK_FX_PLUGIN_BYPASS": {
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      const nextRack = updatePluginRackBypass(
+        track.fxRack,
+        action.instanceId,
+        action.bypass,
+      );
+      if (!nextRack) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, fxRack: nextRack } : t,
+        ),
+      }));
+    }
+
+    case "SET_TRACK_FX_PLUGIN_PARAM": {
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      const instance = track.fxRack.find((entry) => entry.instanceId === action.instanceId);
+      if (!instance) return state;
+      const descriptor = resolvePluginDescriptor(instance.pluginId);
+      if (!descriptor) return state;
+      const nextRack = updatePluginRackParam(
+        track.fxRack,
+        action.instanceId,
+        action.param,
+        action.value,
+        descriptor,
+      );
+      if (!nextRack) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, fxRack: nextRack } : t,
+        ),
+      }));
+    }
+
+    case "MOVE_TRACK_FX_PLUGIN": {
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      const nextRack = movePluginRackInstance(
+        track.fxRack,
+        action.instanceId,
+        action.toIndex,
+      );
+      if (!nextRack) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, fxRack: nextRack } : t,
         ),
       }));
     }

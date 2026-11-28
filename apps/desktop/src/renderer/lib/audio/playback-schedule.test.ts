@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createDefaultFxRack } from "@composer/desktop/shared/plugins";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 import { buildClipEnvelopeAutomation } from "./clip-envelope";
 import type { AudioClip, AudioTrack, Track } from "@/lib/project";
@@ -303,6 +304,7 @@ describe("audioClipsForPlaybackSegment", () => {
     pan: 0,
     locked: false,
     inserts: createDefaultTrackInserts(),
+    fxRack: createDefaultFxRack(),
     automation: createDefaultTrackAutomation(),
     clips,
   });

@@ -18,13 +18,15 @@ import {
   subscribeTrackInsertWarnings,
 } from "@/lib/audio/track-insert-warning-store";
 import {
-  countEnabledTrackInserts,
+  countEnabledTrackEffects,
   trackInsertChainHeading,
 } from "@/lib/editor/track-insert-ui";
 import type { StoreAction, Track } from "@/lib/project";
 import {
   TRACK_INSERT_SLOT_ORDER,
 } from "@composer/desktop/shared/track-inserts";
+import { TrackFxPluginBrowser } from "./TrackFxPluginBrowser";
+import { TrackFxPluginSection } from "./TrackFxPluginSection";
 import { TrackInsertSlotSection } from "./TrackInsertSlotSection";
 
 function stopRowOverlay(event: { stopPropagation: () => void }) {
@@ -52,7 +54,7 @@ export function TrackInsertsPopover({ track, dispatch }: TrackInsertsPopoverProp
   const [open, setOpen] = useState(false);
   const headerRef = useRef<HTMLHeadingElement>(null);
   const firstToggleRef = useRef<HTMLButtonElement>(null);
-  const enabledCount = countEnabledTrackInserts(track.inserts);
+  const enabledCount = countEnabledTrackEffects(track.inserts, track.fxRack);
   const fxLabel = `${track.name} effects (${enabledCount} enabled)`;
   const warnings = useTrackWarnings(track.id);
 
@@ -144,6 +146,25 @@ export function TrackInsertsPopover({ track, dispatch }: TrackInsertsPopoverProp
               toggleRef={index === 0 ? firstToggleRef : undefined}
             />
           ))}
+          {track.fxRack.map((instance, index) => (
+            <TrackFxPluginSection
+              key={instance.instanceId}
+              trackId={track.id}
+              trackName={track.name}
+              instance={instance}
+              locked={track.locked}
+              index={index}
+              canMoveUp={index > 0}
+              canMoveDown={index < track.fxRack.length - 1}
+              dispatch={dispatch}
+            />
+          ))}
+          <TrackFxPluginBrowser
+            trackId={track.id}
+            locked={track.locked}
+            rackLength={track.fxRack.length}
+            dispatch={dispatch}
+          />
         </div>
         {!track.locked ? (
           <p className="editor-track-inserts-footnote">

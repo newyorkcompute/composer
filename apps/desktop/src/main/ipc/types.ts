@@ -10,6 +10,7 @@ import type { MusicFinetuneSelectionService } from "../music-finetune-selection-
 import type { MusicFinetuneService } from "../music-finetune-service";
 import type { ProjectService } from "../project-service";
 import type { SampleLibraryService } from "../sample-library-service";
+import type { PluginHostService } from "../plugin-host-service";
 
 export interface MainAppState {
   projectContentDirty: boolean;
@@ -28,6 +29,7 @@ export interface RegisterIpcHandlersDeps {
   appState: MainAppState;
   projectService: ProjectService;
   sampleLibrary: SampleLibraryService;
+  pluginHost: PluginHostService;
   settings: ElevenLabsSettingsService;
   openAiSettings: OpenAiSettingsService;
   finetuneService: MusicFinetuneService;

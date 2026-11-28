@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createDefaultFxRack } from "@composer/desktop/shared/plugins";
 import type { AudioClip } from "@/lib/project";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
@@ -178,6 +179,7 @@ describe("activeAudioClipResources", () => {
         pan: 0,
         locked: false,
         inserts: createDefaultTrackInserts(),
+        fxRack: createDefaultFxRack(),
         automation: createDefaultTrackAutomation(),
         clips: [testClip("clip-a", "assets/a.wav"), stretchClip("clip-b")],
       },

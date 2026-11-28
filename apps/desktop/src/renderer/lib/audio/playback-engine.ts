@@ -58,6 +58,22 @@ import {
 } from "./track-insert-warning-store";
 import { trackInsertsPlaybackSignature } from "@composer/desktop/shared/track-inserts";
 import { trackAutomationPlaybackSignature } from "@composer/desktop/shared/track-automation";
+import {
+  createDefaultFxRack,
+  defaultParamsForDescriptor,
+  fxRackPlaybackSignature,
+} from "@composer/desktop/shared/plugins";
+import {
+  createFxPluginChain,
+  disposeFxPluginChain,
+  syncFxPluginChain,
+  type FxPluginChain,
+} from "./plugin-host/fx-plugin-chain";
+import {
+  createInstrumentEngine,
+  type InstrumentEngineHandle,
+} from "./plugin-host/instrument-engines";
+import { resolvePluginDescriptor } from "./plugin-host/plugin-registry";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import {
   applyTrackAutomationSchedule,
@@ -105,10 +121,12 @@ const HAT_PITCHES = new Set([42, 44, 46]);
 type PlaybackTrackChannel = {
   input: Tone.Gain;
   insertChain: TrackInsertChain;
+  fxPluginChain: FxPluginChain;
   panner: Tone.Panner;
   automationGain: Tone.Gain;
   volume: Tone.Volume;
   insertSignature: string;
+  fxRackSignature: string;
 };
 
 function trackAudibilityById(project: Project | null): Map<string, boolean> {
@@ -154,6 +172,8 @@ class PlaybackEngine {
   private trackChannels = new Map<string, PlaybackTrackChannel>();
   private meters = new PlaybackMeters();
   private trackInstrumentIds = new Map<string, InstrumentId>();
+  private trackInstrumentPluginIds = new Map<string, string | null>();
+  private pluginInstruments = new Map<string, InstrumentEngineHandle>();
   private drumSynths = new Map<string, Tone.MembraneSynth>();
   private hatSynths = new Map<string, Tone.NoiseSynth>();
   private polySynths = new Map<string, Tone.PolySynth>();
@@ -238,6 +258,51 @@ class PlaybackEngine {
     };
   }
 
+  private pluginInstrumentKey(trackId: string, pluginId: string): string {
+    return `${trackId}-${pluginId}`;
+  }
+
+  private disposePluginInstrumentsForTrack(trackId: string): void {
+    for (const key of [...this.pluginInstruments.keys()]) {
+      if (!key.startsWith(`${trackId}-`)) continue;
+      this.pluginInstruments.get(key)?.dispose();
+      this.pluginInstruments.delete(key);
+    }
+  }
+
+  private getPluginInstrument(
+    track: Track,
+    channel: PlaybackTrackChannel,
+  ): InstrumentEngineHandle | null {
+    if (track.kind !== "midi") return null;
+    const pluginId = track.instrumentPluginId;
+    if (!pluginId) return null;
+
+    const key = this.pluginInstrumentKey(track.id, pluginId);
+    const existing = this.pluginInstruments.get(key);
+    if (existing) return existing;
+
+    const descriptor = resolvePluginDescriptor(pluginId);
+    if (!descriptor || descriptor.kind !== "instrument" || !descriptor.loadable) {
+      return null;
+    }
+    const handle = createInstrumentEngine(descriptor.engine);
+    if (!handle) return null;
+    handle.applyParams(defaultParamsForDescriptor(descriptor));
+    handle.output.connect(channel.input);
+    this.pluginInstruments.set(key, handle);
+    return handle;
+  }
+
+  private usesPluginInstrument(track: Track): boolean {
+    return (
+      track.kind === "midi" &&
+      typeof track.instrumentPluginId === "string" &&
+      track.instrumentPluginId.length > 0 &&
+      this.getPluginInstrument(track, this.getChannel(track)) !== null
+    );
+  }
+
   private getChannel(track: Track): PlaybackTrackChannel {
     const existing = this.trackChannels.get(track.id);
     if (existing) return existing;
@@ -247,10 +312,13 @@ class PlaybackEngine {
       existingInput: input,
       ...this.insertChainOptionsForTrack(track.id),
     });
+    const fxRack = track.fxRack ?? createDefaultFxRack();
+    const fxPluginChain = createFxPluginChain(fxRack);
     const panner = new Tone.Panner(track.pan);
     const automationGain = new Tone.Gain(track.volume);
     const volume = new Tone.Volume(0);
-    insertChain.output.connect(panner);
+    insertChain.output.connect(fxPluginChain.input);
+    fxPluginChain.output.connect(panner);
     panner.connect(automationGain);
     automationGain.connect(volume);
     volume.connect(this.getMasterChannel());
@@ -258,10 +326,12 @@ class PlaybackEngine {
     const channel: PlaybackTrackChannel = {
       input,
       insertChain,
+      fxPluginChain,
       panner,
       automationGain,
       volume,
       insertSignature: trackInsertsPlaybackSignature(track.inserts),
+      fxRackSignature: fxRackPlaybackSignature(fxRack),
     };
     this.trackChannels.set(track.id, channel);
     this.meters.attachToTrackVolume(track.id, volume);
@@ -269,15 +339,21 @@ class PlaybackEngine {
   }
 
   private syncChannelInserts(track: Track, channel: PlaybackTrackChannel): void {
-    const nextSignature = trackInsertsPlaybackSignature(track.inserts);
-    if (nextSignature === channel.insertSignature) return;
+    const nextInsertSignature = trackInsertsPlaybackSignature(track.inserts);
+    if (nextInsertSignature !== channel.insertSignature) {
+      channel.insertSignature = nextInsertSignature;
+      void syncTrackInsertChain(
+        channel.insertChain,
+        track.inserts,
+        this.insertChainOptionsForTrack(track.id),
+      );
+    }
 
-    channel.insertSignature = nextSignature;
-    void syncTrackInsertChain(
-      channel.insertChain,
-      track.inserts,
-      this.insertChainOptionsForTrack(track.id),
-    );
+    const fxRack = track.fxRack ?? createDefaultFxRack();
+    const nextFxSignature = fxRackPlaybackSignature(fxRack);
+    if (nextFxSignature === channel.fxRackSignature) return;
+    channel.fxRackSignature = nextFxSignature;
+    syncFxPluginChain(channel.fxPluginChain, fxRack);
   }
 
   private disposeTrackSynths(trackId: string): void {
@@ -300,6 +376,7 @@ class PlaybackEngine {
     const channel = this.trackChannels.get(trackId);
     if (channel) {
       disposeTrackInsertChain(channel.insertChain);
+      disposeFxPluginChain(channel.fxPluginChain);
       if (!channel.insertChain.ownsInput) {
         channel.input.dispose();
       }
@@ -310,7 +387,9 @@ class PlaybackEngine {
     this.trackChannels.delete(trackId);
 
     this.disposeTrackSynths(trackId);
+    this.disposePluginInstrumentsForTrack(trackId);
     this.trackInstrumentIds.delete(trackId);
+    this.trackInstrumentPluginIds.delete(trackId);
   }
 
   readTrackWaveform(trackId: string): MeterWaveformValue {
@@ -389,6 +468,9 @@ class PlaybackEngine {
     }
     for (const synth of this.hatSynths.values()) {
       synth.triggerRelease();
+    }
+    for (const handle of this.pluginInstruments.values()) {
+      handle.synth.releaseAll();
     }
   }
 
@@ -591,6 +673,19 @@ class PlaybackEngine {
           this.disposeTrackSynths(track.id);
         }
         this.trackInstrumentIds.set(track.id, instrumentId);
+
+        const instrumentPluginId = track.instrumentPluginId ?? null;
+        const previousInstrumentPluginId = this.trackInstrumentPluginIds.get(track.id);
+        if (
+          previousInstrumentPluginId !== undefined &&
+          previousInstrumentPluginId !== instrumentPluginId
+        ) {
+          this.disposePluginInstrumentsForTrack(track.id);
+        }
+        this.trackInstrumentPluginIds.set(track.id, instrumentPluginId);
+        if (instrumentPluginId) {
+          this.getPluginInstrument(track, this.getChannel(track));
+        }
       }
     }
 
@@ -685,6 +780,9 @@ class PlaybackEngine {
   ): void {
     if (!audible || track.kind !== "midi") return;
     const channel = this.getChannel(track);
+    const pluginInstrument = this.usesPluginInstrument(track)
+      ? this.getPluginInstrument(track, channel)
+      : null;
     const instrumentId = resolveTrackInstrumentId(track);
     const instrument = getInstrument(instrumentId);
 
@@ -713,7 +811,14 @@ class PlaybackEngine {
         ) {
           return;
         }
-        if (instrument.isDrumKit) {
+        if (pluginInstrument) {
+          pluginInstrument.synth.triggerAttackRelease(
+            Tone.Frequency(note.pitch, "midi").toNote(),
+            duration,
+            t,
+            vel,
+          );
+        } else if (instrument.isDrumKit) {
           if (HAT_PITCHES.has(note.pitch)) {
             this.getHatSynth(track.id, channel.input).triggerAttackRelease(duration, t, vel);
           } else {
@@ -1160,10 +1265,18 @@ class PlaybackEngine {
     await Tone.start();
 
     const channel = this.getChannel(track);
+    const pluginInstrument = this.usesPluginInstrument(track)
+      ? this.getPluginInstrument(track, channel)
+      : null;
     const instrumentId = resolveTrackInstrumentId(track);
     const instrument = getInstrument(instrumentId);
     const vel = Math.min(1, Math.max(0, velocity / 127));
     const time = Tone.now();
+
+    if (pluginInstrument) {
+      pluginInstrument.synth.triggerAttack(Tone.Frequency(pitch, "midi").toNote(), time, vel);
+      return;
+    }
 
     if (instrument.isDrumKit) {
       if (HAT_PITCHES.has(pitch)) {
@@ -1189,9 +1302,17 @@ class PlaybackEngine {
     if (!this.isAudible(track, this.project.tracks)) return;
 
     const channel = this.getChannel(track);
+    const pluginInstrument = this.usesPluginInstrument(track)
+      ? this.getPluginInstrument(track, channel)
+      : null;
     const instrumentId = resolveTrackInstrumentId(track);
     const instrument = getInstrument(instrumentId);
     const time = Tone.now();
+
+    if (pluginInstrument) {
+      pluginInstrument.synth.triggerRelease(Tone.Frequency(pitch, "midi").toNote(), time);
+      return;
+    }
 
     if (instrument.isDrumKit) {
       if (HAT_PITCHES.has(pitch)) {

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { createDefaultFxRack } from "@composer/desktop/shared/plugins";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 
@@ -598,6 +599,7 @@ describe("getMidiNotes tool", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          fxRack: createDefaultFxRack(),
           automation: createDefaultTrackAutomation(),
           clips: [
             {

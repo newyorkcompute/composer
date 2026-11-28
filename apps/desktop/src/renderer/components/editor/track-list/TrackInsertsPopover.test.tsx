@@ -25,7 +25,9 @@ describe("TrackInsertsPopover", () => {
     await user.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByRole("heading", { name: "Lead" })).toBeInTheDocument();
-    expect(screen.getByText("EQ → Compressor → Reverb")).toBeInTheDocument();
+    expect(screen.getByText("EQ → Compressor → Reverb → Plugins")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Plugin rack" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add plugin" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "EQ" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Compressor" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Reverb" })).toBeInTheDocument();

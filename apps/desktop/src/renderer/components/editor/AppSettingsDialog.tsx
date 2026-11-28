@@ -13,6 +13,7 @@ import {
 import { ElevenLabsSettingsSection } from "./ElevenLabsSettingsSection";
 import { McpSettingsSection } from "./McpSettingsSection";
 import { OpenAiSettingsSection } from "./OpenAiSettingsSection";
+import { PluginHostSettingsSection } from "./PluginHostSettingsSection";
 import { SoundProfilesSection } from "./SoundProfilesSection";
 
 interface AppSettingsDialogProps {
@@ -66,6 +67,7 @@ export function AppSettingsDialog({
             onConfiguredChange={handleElevenLabsConfiguredChange}
           />
           <SoundProfilesSection enabled={elevenLabsConfigured} />
+          <PluginHostSettingsSection />
           <McpSettingsSection />
         </div>
       </DialogContent>

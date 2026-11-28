@@ -16,6 +16,7 @@ import {
   DEFAULT_TRACK_INSERTS,
   trackInsertsSchema,
 } from "./track-inserts";
+import { createDefaultFxRack } from "./plugins";
 
 const DEMO_WITH_AUDIO: Project = {
   ...DEMO_PROJECT,
@@ -31,6 +32,7 @@ const DEMO_WITH_AUDIO: Project = {
       pan: 0,
       locked: false,
       inserts: createDefaultTrackInserts(),
+      fxRack: createDefaultFxRack(),
       automation: createDefaultTrackAutomation(),
       clips: [
         {
@@ -92,7 +94,11 @@ function projectWithMigratedInserts<T extends { tracks: readonly object[] }>(
     tracks: project.tracks.map((track) => ({
       ...track,
       inserts: createDefaultTrackInserts(),
+      fxRack: createDefaultFxRack(),
       automation: createDefaultTrackAutomation(),
+      ...(("kind" in track && track.kind === "midi")
+        ? { instrumentPluginId: null }
+        : {}),
     })),
   };
 }
@@ -742,7 +748,7 @@ describe("project file document schema", () => {
     };
 
     const document = createProjectFileDocument(project);
-    expect(document.formatVersion).toBe(11);
+    expect(document.formatVersion).toBe(12);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success).toBe(true);
     if (parsed.success) {
@@ -1273,6 +1279,31 @@ describe("project file document schema", () => {
     }
   });
 
+  it("migrates v11 project documents with empty fx racks and null instrument plugins", () => {
+    const v11Project = {
+      ...DEMO_WITH_AUDIO,
+      tracks: DEMO_WITH_AUDIO.tracks.map((track) => {
+        const { fxRack: _fxRack, ...withoutRack } = track;
+        if (withoutRack.kind !== "midi") return withoutRack;
+        const { instrumentPluginId: _instrumentPluginId, ...legacyMidi } = withoutRack;
+        return legacyMidi;
+      }),
+    };
+    const parsed = safeParseProjectFile({
+      formatVersion: 11,
+      project: v11Project,
+    });
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+    for (const track of parsed.data.project.tracks) {
+      expect(track.fxRack).toEqual([]);
+      if (track.kind === "midi") {
+        expect(track.instrumentPluginId).toBeNull();
+      }
+    }
+  });
+
   it("round-trips v11 automation lanes with independent references on save", () => {
     const project: Project = {
       ...DEMO_WITH_AUDIO,
@@ -1297,7 +1328,7 @@ describe("project file document schema", () => {
     };
 
     const document = createProjectFileDocument(project);
-    expect(document.formatVersion).toBe(11);
+    expect(document.formatVersion).toBe(12);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
@@ -1454,6 +1485,7 @@ describe("project file document schema", () => {
       pan: 0,
       locked: false,
       inserts: createDefaultTrackInserts(),
+      fxRack: createDefaultFxRack(),
       automation: createDefaultTrackAutomation(),
       clips: [
         {

@@ -1,0 +1,1 @@
+Copy any example plugin folder here into Composer’s user plugins directory (Settings or **Reveal plugins folder** in the app).

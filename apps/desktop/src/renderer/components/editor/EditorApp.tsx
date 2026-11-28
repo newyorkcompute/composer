@@ -24,6 +24,7 @@ import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
 import { useRecording } from "@/hooks/useRecording";
 import { useTrackKeyboardShortcuts } from "@/hooks/useTrackKeyboardShortcuts";
 import { isBounceActive } from "@/lib/audio/bounce-lock";
+import { loadUserPluginsIntoRegistry } from "@/lib/audio/plugin-host/load-user-plugins";
 import {
   domElementToSpaceTransportNode,
   shouldHandleRecordShortcutKey,
@@ -63,6 +64,11 @@ function EditorAppInner() {
       document.title = "Composer";
     };
   }, [windowTitle]);
+
+  useEffect(() => {
+    void loadUserPluginsIntoRegistry();
+  }, []);
+
   const { projectSessionReady } = useProjectStoreMeta();
   useArrangementSessionProjectSync();
   useClearTrackSelectionOnOutsideClick();

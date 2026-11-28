@@ -50,6 +50,7 @@ describe("registerIpcHandlers", () => {
       appState,
       projectService: {} as never,
       sampleLibrary: {} as never,
+      pluginHost: {} as never,
       settings: {} as never,
       openAiSettings: {} as never,
       finetuneService: {} as never,

@@ -8,6 +8,8 @@ import {
   type Track,
 } from "@/lib/project";
 import type { InstrumentId } from "@composer/desktop/shared/instruments";
+import type { PluginRackInstance } from "@composer/desktop/shared/plugins";
+import { cloneFxRack, createDefaultFxRack } from "@composer/desktop/shared/plugins";
 import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { cloneTrackInserts } from "@composer/desktop/shared/track-inserts";
 import {
@@ -35,6 +37,7 @@ export function isHatPitch(pitch: number): boolean {
 export type BounceMidiEvent = {
   trackId: string;
   instrumentId: InstrumentId;
+  instrumentPluginId: string | null;
   pitch: number;
   velocity: number;
   startSeconds: number;
@@ -67,6 +70,7 @@ export type BounceTrackChannel = {
   volume: number;
   pan: number;
   inserts: TrackInserts;
+  fxRack: readonly PluginRackInstance[];
   automation: TrackAutomation;
 };
 
@@ -112,6 +116,7 @@ function scheduleMidiClip(
     events.push({
       trackId: track.id,
       instrumentId,
+      instrumentPluginId: track.instrumentPluginId ?? null,
       pitch: note.pitch,
       velocity: note.velocity / 127,
       startSeconds,
@@ -207,6 +212,7 @@ export function buildBounceSchedule(
       volume: track.volume,
       pan: track.pan,
       inserts: cloneTrackInserts(track.inserts),
+      fxRack: cloneFxRack(track.fxRack ?? createDefaultFxRack()),
       automation: cloneTrackAutomation(track.automation),
     });
 

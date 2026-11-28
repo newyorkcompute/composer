@@ -13,6 +13,7 @@ import type {
   TrackAutomation,
   TrackAutomationTargetV11,
 } from "@composer/desktop/shared/track-automation";
+import type { PluginRackInstance } from "@composer/desktop/shared/plugins";
 import type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
   NOTE_NAMES,
@@ -142,11 +143,14 @@ export interface TrackBase {
   locked: boolean;
   inserts: TrackInserts;
   automation: TrackAutomation;
+  fxRack: PluginRackInstance[];
 }
 
 export interface MidiTrack extends TrackBase {
   kind: "midi";
   instrumentId: InstrumentId;
+  /** When set, the plugin host instrument is used; otherwise {@link instrumentId}. */
+  instrumentPluginId?: string | null;
   clips: readonly MidiClip[];
 }
 
@@ -357,4 +361,30 @@ export type StoreAction =
       type: "CLEAR_TRACK_AUTOMATION_LANE";
       trackId: TrackId;
       target: TrackAutomationTargetV11;
+    }
+  | { type: "ADD_TRACK_FX_PLUGIN"; trackId: TrackId; pluginId: string }
+  | { type: "REMOVE_TRACK_FX_PLUGIN"; trackId: TrackId; instanceId: string }
+  | {
+      type: "SET_TRACK_FX_PLUGIN_BYPASS";
+      trackId: TrackId;
+      instanceId: string;
+      bypass: boolean;
+    }
+  | {
+      type: "SET_TRACK_FX_PLUGIN_PARAM";
+      trackId: TrackId;
+      instanceId: string;
+      param: string;
+      value: number;
+    }
+  | {
+      type: "MOVE_TRACK_FX_PLUGIN";
+      trackId: TrackId;
+      instanceId: string;
+      toIndex: number;
+    }
+  | {
+      type: "SET_TRACK_INSTRUMENT_PLUGIN";
+      trackId: TrackId;
+      instrumentPluginId: string | null;
     };

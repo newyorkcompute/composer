@@ -11,7 +11,8 @@ import { buildBounceSchedule } from "./bounce-schedule";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import { audioLookaheadScheduleEvent } from "./playback-schedule";
 import { timingWithinLiveBounceParity } from "@composer/desktop/shared/audio-clip-playback-timing";
-import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
+import { createDefaultFxRack } from "@composer/desktop/shared/plugins";
+import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 
 const bounceToneState = vi.hoisted(() => ({
@@ -229,6 +230,7 @@ function shortProject(): Project {
         pan: 0.2,
         locked: false,
         inserts: createDefaultTrackInserts(),
+        fxRack: createDefaultFxRack(),
         automation: createDefaultTrackAutomation(),
         clips: [
           {
@@ -260,6 +262,7 @@ function shortProject(): Project {
         pan: -0.4,
         locked: false,
         inserts: createDefaultTrackInserts(),
+        fxRack: createDefaultFxRack(),
         automation: createDefaultTrackAutomation(),
         clips: [
           {
@@ -435,6 +438,7 @@ describe("bounceProjectStemsToWav", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          fxRack: createDefaultFxRack(),
           automation: createDefaultTrackAutomation(),
           clips: [],
         },
@@ -499,6 +503,7 @@ describe("bounceProjectStemsToWav", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          fxRack: createDefaultFxRack(),
           automation: createDefaultTrackAutomation(),
           clips: [],
         },
@@ -548,6 +553,7 @@ describe("bounceProjectStemsToWav", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          fxRack: createDefaultFxRack(),
           automation: createDefaultTrackAutomation(),
           clips: [
             {
@@ -615,6 +621,7 @@ describe("bounceProjectStemsToWav", () => {
           pan: 0,
           locked: false,
           inserts: createDefaultTrackInserts(),
+          fxRack: createDefaultFxRack(),
           automation: createDefaultTrackAutomation(),
           clips: [
             {
@@ -723,6 +730,7 @@ describe("bounceProjectStemsToWav", () => {
               pan: 0,
               locked: false,
               inserts: createDefaultTrackInserts(),
+              fxRack: createDefaultFxRack(),
               automation: createDefaultTrackAutomation(),
               clips: [
                 {
@@ -935,6 +943,7 @@ describe("bounce insert chains", () => {
       tracks: shortProject().tracks.map((track) => ({
         ...track,
         inserts: { ...inserts },
+        fxRack: createDefaultFxRack(),
       })),
     };
 
@@ -1054,7 +1063,9 @@ describe("bounce insert chains", () => {
     expect(connectEdges.some((edge) => edge.from.startsWith("EQ3-") && edge.to.startsWith("Compressor-"))).toBe(true);
     expect(connectEdges.some((edge) => edge.from.startsWith("Compressor-") && edge.to.startsWith("Reverb-"))).toBe(true);
     expect(connectEdges.some((edge) => edge.from.startsWith("Reverb-") && edge.to === outputGain)).toBe(true);
-    expect(connectEdges.some((edge) => edge.from === outputGain && edge.to.startsWith("Panner-"))).toBe(true);
+    // Classic inserts feed the hosted plugin rack (Gain), which then reaches the panner.
+    expect(connectEdges.some((edge) => edge.from === outputGain && edge.to.startsWith("Gain-"))).toBe(true);
+    expect(connectEdges.some((edge) => edge.to.startsWith("Panner-"))).toBe(true);
   });
 
   it("awaits initial reverb ready without calling generate during bounce", async () => {
@@ -1113,6 +1124,7 @@ describe("bounce insert chains", () => {
           ...shortProject().tracks[0]!,
           id: "trk-bounce-a",
           inserts: { ...inserts },
+          fxRack: createDefaultFxRack(),
         },
       ],
     };

@@ -8,6 +8,7 @@ import { registerMcpIpcHandlers } from "./registerMcpIpcHandlers";
 import { registerMusicIpcHandlers } from "./registerMusicIpcHandlers";
 import { registerProjectIpcHandlers } from "./registerProjectIpcHandlers";
 import { registerSampleLibraryIpcHandlers } from "./registerSampleLibraryIpcHandlers";
+import { registerPluginHostIpcHandlers } from "./registerPluginHostIpcHandlers";
 import { registerSettingsIpcHandlers } from "./registerSettingsIpcHandlers";
 import type { RegisterIpcHandlersDeps } from "./types";
 
@@ -45,6 +46,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.sampleLibrary,
     deps.projectService,
   );
+  registerPluginHostIpcHandlers(trustedWindow, deps.pluginHost);
   registerCloseIpcHandlers(
     trustedWindow,
     deps.getMainWindow,

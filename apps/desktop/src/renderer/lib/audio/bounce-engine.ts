@@ -26,6 +26,13 @@ import {
   type TrackInsertChain,
   type TrackInsertEffectSlot,
 } from "./track-insert-chain";
+import { defaultParamsForDescriptor } from "@composer/desktop/shared/plugins";
+import {
+  createFxPluginChain,
+  type FxPluginChain,
+} from "./plugin-host/fx-plugin-chain";
+import { createInstrumentEngine, type InstrumentEngineHandle } from "./plugin-host/instrument-engines";
+import { resolvePluginDescriptor } from "./plugin-host/plugin-registry";
 import { applyTrackAutomationSchedule, captureBounceTrackAutomationEvents, type AppliedAutomationEvent } from "./track-automation-audio";
 
 export type BounceEffectWarning = {
@@ -290,6 +297,32 @@ async function loadAssetBuffers(
   return { buffers, missingAssets };
 }
 
+function pluginInstrumentKey(trackId: string, pluginId: string): string {
+  return `${trackId}-${pluginId}`;
+}
+
+function getBouncePluginInstrument(
+  trackId: string,
+  pluginId: string,
+  destination: Tone.ToneAudioNode,
+  cache: Map<string, InstrumentEngineHandle>,
+): InstrumentEngineHandle | null {
+  const key = pluginInstrumentKey(trackId, pluginId);
+  const existing = cache.get(key);
+  if (existing) return existing;
+
+  const descriptor = resolvePluginDescriptor(pluginId);
+  if (!descriptor || descriptor.kind !== "instrument" || !descriptor.loadable) {
+    return null;
+  }
+  const handle = createInstrumentEngine(descriptor.engine);
+  if (!handle) return null;
+  handle.applyParams(defaultParamsForDescriptor(descriptor));
+  handle.output.connect(destination);
+  cache.set(key, handle);
+  return handle;
+}
+
 function scheduleMidiEvents(
   events: readonly BounceMidiEvent[],
   destinations: Map<string, Tone.ToneAudioNode>,
@@ -298,6 +331,7 @@ function scheduleMidiEvents(
   const polySynths = new Map<string, Tone.PolySynth>();
   const drumSynths = new Map<string, Tone.MembraneSynth>();
   const hatSynths = new Map<string, Tone.NoiseSynth>();
+  const pluginInstruments = new Map<string, InstrumentEngineHandle>();
 
   const getPoly = (trackId: string, instrumentId: InstrumentId, destination: Tone.ToneAudioNode) => {
     const key = `${trackId}-${instrumentId}`;
@@ -319,6 +353,26 @@ function scheduleMidiEvents(
     const instrument = getInstrument(event.instrumentId);
 
     transport.schedule((time) => {
+      const pluginInstrument =
+        event.instrumentPluginId != null
+          ? getBouncePluginInstrument(
+              event.trackId,
+              event.instrumentPluginId,
+              destination,
+              pluginInstruments,
+            )
+          : null;
+
+      if (pluginInstrument) {
+        pluginInstrument.synth.triggerAttackRelease(
+          Tone.Frequency(event.pitch, "midi").toNote(),
+          event.durationSeconds,
+          time,
+          event.velocity,
+        );
+        return;
+      }
+
       if (instrument.isDrumKit) {
         if (isHatPitch(event.pitch)) {
           let hat = hatSynths.get(event.trackId);
@@ -421,6 +475,7 @@ async function renderSchedule(
       const master = new Tone.Volume(Tone.gainToDb(schedule.masterVolume)).toDestination();
       const destinations = new Map<string, Tone.ToneAudioNode>();
       const insertChains: TrackInsertChain[] = [];
+      const fxPluginChains: FxPluginChain[] = [];
       const channelNodes: Array<{
         channel: (typeof schedule.channels)[number];
         panner: Tone.Panner;
@@ -433,11 +488,14 @@ async function renderSchedule(
             warningCollector.onInsertWarning(channel.trackId, warning);
           },
         });
+        const fxPluginChain = createFxPluginChain(channel.fxRack);
         insertChains.push(insertChain);
+        fxPluginChains.push(fxPluginChain);
         const panner = new Tone.Panner(channel.pan);
         const automationGain = new Tone.Gain(channel.volume);
         const volume = new Tone.Volume(0);
-        insertChain.output.connect(panner);
+        insertChain.output.connect(fxPluginChain.input);
+        fxPluginChain.output.connect(panner);
         panner.connect(automationGain);
         automationGain.connect(volume);
         volume.connect(master);
