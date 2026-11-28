@@ -132,9 +132,10 @@ describe("areTrackRowPropsEqual", () => {
     ).toBe(false);
   });
 
-  it("re-renders when selection or audibility changes", () => {
+  it("re-renders when selection, audibility, or dragging changes", () => {
     expect(areTrackRowPropsEqual(props, { ...props, isSelected: true })).toBe(false);
     expect(areTrackRowPropsEqual(props, { ...props, isAudible: false })).toBe(false);
+    expect(areTrackRowPropsEqual(props, { ...props, isDragging: true })).toBe(false);
   });
 
   it("re-renders when row height changes", () => {

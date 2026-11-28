@@ -16,6 +16,7 @@ export type TrackRowProps = {
   track: Track;
   index: number;
   isSelected: boolean;
+  /** True while this track is the active reorder drag source. */
   isDragging: boolean;
   isAudible: boolean;
   /** Stable accent CSS color that follows the track across reorders. */

@@ -18,6 +18,11 @@ import {
   sortedProjectSections,
   type SectionResizeEdge,
 } from "@/lib/editor/section-edit";
+import {
+  hideSectionReorderOverlay,
+  paintSectionReorderOverlay,
+  showSectionReorderOverlay,
+} from "@/lib/editor/section-reorder-overlay";
 import { pxToBeat } from "@/lib/editor/zoom";
 import type { Bar, Project, Section, SectionId, StoreAction } from "@/lib/project";
 
@@ -33,6 +38,13 @@ type SectionDragState = {
   startBar: Bar;
   startBounds: { startBar: Bar; endBar: Bar };
   fromIndex: number;
+  grabOffsetX: number;
+  label: string;
+  color: string;
+  chipWidth: number;
+  chipHeight: number;
+  chipTop: number;
+  active: boolean;
 };
 
 export type UseSectionDragOptions = {
@@ -87,6 +99,7 @@ export function useSectionDrag({
   } | null>(null);
   const [reorderPreview, setReorderPreview] = useState<{
     sectionId: SectionId;
+    fromIndex: number;
     toIndex: number;
   } | null>(null);
 
@@ -125,6 +138,7 @@ export function useSectionDrag({
     dragPreviewRef.current = null;
     setDragPreview(null);
     setReorderPreview(null);
+    hideSectionReorderOverlay();
   }, []);
 
   const beginSectionDrag = useCallback(
@@ -141,6 +155,10 @@ export function useSectionDrag({
       );
       if (fromIndex < 0) return;
 
+      const chipRect = event.currentTarget.getBoundingClientRect();
+      const grabOffsetX =
+        mode === "reorder" ? event.clientX - chipRect.left : chipRect.width / 2;
+
       event.preventDefault();
       const dragState: SectionDragState = {
         sectionId: section.id,
@@ -155,6 +173,13 @@ export function useSectionDrag({
               : section.endBar,
         startBounds: sectionRange(section),
         fromIndex,
+        grabOffsetX,
+        label: section.name,
+        color: section.color ?? "var(--gray-500)",
+        chipWidth: chipRect.width,
+        chipHeight: chipRect.height,
+        chipTop: chipRect.top,
+        active: false,
       };
       dragRef.current = dragState;
 
@@ -190,7 +215,27 @@ export function useSectionDrag({
               pixelsPerBeatRef.current,
               beatsPerBarRef.current,
             );
-            setReorderPreview({ sectionId: drag.sectionId, toIndex });
+
+            if (!drag.active) {
+              drag.active = true;
+              showSectionReorderOverlay({
+                label: drag.label,
+                color: drag.color,
+                width: drag.chipWidth,
+                height: drag.chipHeight,
+                top: drag.chipTop,
+                clientX: client.clientX,
+                grabOffsetX: drag.grabOffsetX,
+              });
+            } else {
+              paintSectionReorderOverlay(client.clientX, drag.grabOffsetX);
+            }
+
+            setReorderPreview({
+              sectionId: drag.sectionId,
+              fromIndex: drag.fromIndex,
+              toIndex,
+            });
             return;
           }
 
