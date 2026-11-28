@@ -13,7 +13,7 @@ import { audioSourceDurationBeats } from "@/lib/editor/audio-clip-edit";
 import { isTrackAudible } from "@/lib/audio/track-audible";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import {
-  barToPx,
+  beatToPx,
   barGridBackground,
   HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
 } from "@/lib/editor/zoom";
@@ -53,13 +53,11 @@ export function ClipLane({
   const { project: viewportProject } = useProjectContent();
   const { pixelsPerBeat: viewportPixelsPerBeat, trackRowHeight: viewportTrackRowHeight } =
     useArrangementZoom();
-  const viewportBeatsPerBar = viewportProject.timeSignature.beatsPerBar;
-
   const viewport = useArrangementScrollViewport(clipAreaRef, ".editor-clip-scroll-wrap", {
     trackRowHeight: viewportTrackRowHeight,
     pixelsPerBeat: viewportPixelsPerBeat,
     trackCount: viewportProject.tracks.length,
-    maxBeat: projectEndBeat(viewportProject.lengthBars, viewportBeatsPerBar),
+    maxBeat: projectEndBeat(viewportProject.lengthBars, viewportProject.meterMap),
   });
 
   const {
@@ -99,7 +97,10 @@ export function ClipLane({
     viewportTrackIndexRange: viewport.trackIndexRange,
   });
 
-  const totalWidth = barToPx(project.lengthBars, beatsPerBar, pixelsPerBeat);
+  const totalWidth = beatToPx(
+    projectEndBeat(project.lengthBars, project.meterMap),
+    pixelsPerBeat,
+  );
   const gridBackground = barGridBackground(beatsPerBar, pixelsPerBeat);
   const reorderPreview = useTrackReorderPreview();
   const displayTracks = useMemo(

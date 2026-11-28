@@ -52,6 +52,8 @@ import {
   setOriginTimeSignature,
   upsertMeterMapPoint,
   upsertTempoMapPoint,
+  type MeterMap,
+  type TempoMap,
 } from "@composer/desktop/shared/tempo-meter-map";
 import type {
   HistoryEntry,
@@ -64,6 +66,22 @@ import type {
 import { NOTE_NAMES, SCALE_NAMES } from "./types";
 
 const MAX_HISTORY = 50;
+
+function withTempoMap(project: Project, tempoMap: TempoMap): Project {
+  return {
+    ...project,
+    tempo: originTempoFromMap(tempoMap, project.tempo),
+    tempoMap,
+  };
+}
+
+function withMeterMap(project: Project, meterMap: MeterMap): Project {
+  return {
+    ...project,
+    timeSignature: originTimeSignatureFromMap(meterMap, project.timeSignature),
+    meterMap,
+  };
+}
 
 export function createInitialStore(project: Project = DEMO_PROJECT): ProjectStore {
   return {
@@ -391,11 +409,9 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       const result = setOriginTempo(state.committed.tempoMap, action.tempo);
       const tempo = originTempoFromMap(result.tempoMap, state.committed.tempo);
       if (!result.changed && state.committed.tempo === tempo) return state;
-      return withCommitted(state, (project) => ({
-        ...project,
-        tempo,
-        tempoMap: result.tempoMap,
-      }));
+      return withCommitted(state, (project) =>
+        withTempoMap(project, result.tempoMap),
+      );
     }
 
     case "SET_TIME_SIGNATURE": {
@@ -404,15 +420,9 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         action.timeSignature,
       );
       if (!result.changed) return state;
-      const timeSignature = originTimeSignatureFromMap(
-        result.meterMap,
-        state.committed.timeSignature,
+      return withCommitted(state, (project) =>
+        withMeterMap(project, result.meterMap),
       );
-      return withCommitted(state, (project) => ({
-        ...project,
-        timeSignature,
-        meterMap: result.meterMap,
-      }));
     }
 
     case "UPSERT_TEMPO_MAP_POINT": {
@@ -426,12 +436,9 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         endBeat,
       );
       if (!result.changed) return state;
-      const tempo = originTempoFromMap(result.tempoMap, state.committed.tempo);
-      return withCommitted(state, (project) => ({
-        ...project,
-        tempo,
-        tempoMap: result.tempoMap,
-      }));
+      return withCommitted(state, (project) =>
+        withTempoMap(project, result.tempoMap),
+      );
     }
 
     case "DELETE_TEMPO_MAP_POINT": {
@@ -440,12 +447,9 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         action.pointId,
       );
       if (!result.changed) return state;
-      const tempo = originTempoFromMap(result.tempoMap, state.committed.tempo);
-      return withCommitted(state, (project) => ({
-        ...project,
-        tempo,
-        tempoMap: result.tempoMap,
-      }));
+      return withCommitted(state, (project) =>
+        withTempoMap(project, result.tempoMap),
+      );
     }
 
     case "UPSERT_METER_MAP_POINT": {
@@ -455,15 +459,9 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         state.committed.lengthBars,
       );
       if (!result.changed) return state;
-      const timeSignature = originTimeSignatureFromMap(
-        result.meterMap,
-        state.committed.timeSignature,
+      return withCommitted(state, (project) =>
+        withMeterMap(project, result.meterMap),
       );
-      return withCommitted(state, (project) => ({
-        ...project,
-        timeSignature,
-        meterMap: result.meterMap,
-      }));
     }
 
     case "DELETE_METER_MAP_POINT": {
@@ -472,15 +470,9 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         action.pointId,
       );
       if (!result.changed) return state;
-      const timeSignature = originTimeSignatureFromMap(
-        result.meterMap,
-        state.committed.timeSignature,
+      return withCommitted(state, (project) =>
+        withMeterMap(project, result.meterMap),
       );
-      return withCommitted(state, (project) => ({
-        ...project,
-        timeSignature,
-        meterMap: result.meterMap,
-      }));
     }
 
     case "SET_KEY": {
@@ -554,7 +546,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       if (!track || track.locked) return state;
       const endBeat = projectEndBeat(
         state.committed.lengthBars,
-        state.committed.timeSignature.beatsPerBar,
+        state.committed.meterMap,
       );
       const result = upsertAutomationPoint({
         automation: track.automation,
@@ -577,7 +569,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       if (!track || track.locked) return state;
       const endBeat = projectEndBeat(
         state.committed.lengthBars,
-        state.committed.timeSignature.beatsPerBar,
+        state.committed.meterMap,
       );
       const result = moveAutomationPoint({
         automation: track.automation,
@@ -602,7 +594,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       if (!track || track.locked) return state;
       const endBeat = projectEndBeat(
         state.committed.lengthBars,
-        state.committed.timeSignature.beatsPerBar,
+        state.committed.meterMap,
       );
       const result = moveAutomationPoints({
         automation: track.automation,

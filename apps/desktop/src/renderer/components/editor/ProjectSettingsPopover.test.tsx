@@ -5,24 +5,36 @@ import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import type { NoteName, ScaleName, StoreAction } from "@/lib/project";
+import type { Project, StoreAction } from "@/lib/project";
+import { DEMO_PROJECT } from "@/lib/project/demo";
 import { ProjectSettingsPopover } from "./ProjectSettingsPopover";
 
 const dispatchMock = vi.fn<(action: StoreAction) => void>();
 
+type PopoverProject = Pick<
+  Project,
+  | "tempo"
+  | "key"
+  | "scale"
+  | "lengthBars"
+  | "timeSignature"
+  | "tempoMap"
+  | "meterMap"
+>;
+
+const initialPopoverProject: PopoverProject = {
+  tempo: 120,
+  key: "C",
+  scale: "naturalMinor",
+  lengthBars: 8,
+  timeSignature: DEMO_PROJECT.timeSignature,
+  tempoMap: DEMO_PROJECT.tempoMap,
+  meterMap: DEMO_PROJECT.meterMap,
+};
+
 vi.mock("@/hooks/useProjectStore", () => ({
   useProjectStore: () => {
-    const [project, setProject] = useState<{
-      tempo: number;
-      key: NoteName;
-      scale: ScaleName;
-      lengthBars: number;
-    }>({
-      tempo: 120,
-      key: "C",
-      scale: "naturalMinor",
-      lengthBars: 8,
-    });
+    const [project, setProject] = useState<PopoverProject>(initialPopoverProject);
     const dispatch = (action: StoreAction) => {
       dispatchMock(action);
       if (action.type === "SET_KEY") {
@@ -33,6 +45,8 @@ vi.mock("@/hooks/useProjectStore", () => ({
         setProject((prev) => ({ ...prev, tempo: action.tempo }));
       } else if (action.type === "SET_LENGTH_BARS") {
         setProject((prev) => ({ ...prev, lengthBars: action.lengthBars }));
+      } else if (action.type === "SET_TIME_SIGNATURE") {
+        setProject((prev) => ({ ...prev, timeSignature: action.timeSignature }));
       }
     };
     return { project, dispatch };

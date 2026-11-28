@@ -89,6 +89,7 @@ import {
 } from "@/lib/music/pending-preview-assets";
 import { placeGeneratedAudioPreview } from "@/lib/music/generated-audio-preview";
 import { isGeneratedAudioPreviewStaleError } from "@/lib/music/generated-audio-preview-stale";
+import type { MeterMap, TempoMap } from "@composer/desktop/shared/tempo-meter-map";
 
 export { resolveClipGroupItems } from "@/lib/agent/chat-tools-clip-edit";
 
@@ -106,6 +107,49 @@ export {
 } from "@/lib/music/pending-preview-assets";
 
 type ToolResult = Record<string, unknown>;
+
+function tempoMapsEqual(left: TempoMap, right: TempoMap): boolean {
+  if (left.length !== right.length) return false;
+  return left.every((point, index) => {
+    const other = right[index]!;
+    return (
+      point.id === other.id &&
+      point.beat === other.beat &&
+      point.bpm === other.bpm
+    );
+  });
+}
+
+function meterMapsEqual(left: MeterMap, right: MeterMap): boolean {
+  if (left.length !== right.length) return false;
+  return left.every((point, index) => {
+    const other = right[index]!;
+    return (
+      point.id === other.id &&
+      point.bar === other.bar &&
+      point.timeSignature.beatsPerBar === other.timeSignature.beatsPerBar &&
+      point.timeSignature.beatUnit === other.timeSignature.beatUnit
+    );
+  });
+}
+
+function tempoMapDeleteNoOpReason(map: TempoMap, pointId: string): string {
+  const point = map.find((entry) => entry.id === pointId);
+  if (!point) return "Tempo map point not found.";
+  if (point.beat === 0) {
+    return "The origin tempo point is locked and cannot be deleted.";
+  }
+  return "Tempo map is unchanged.";
+}
+
+function meterMapDeleteNoOpReason(map: MeterMap, pointId: string): string {
+  const point = map.find((entry) => entry.id === pointId);
+  if (!point) return "Meter map point not found.";
+  if (point.bar === 0) {
+    return "The origin meter point is locked and cannot be deleted.";
+  }
+  return "Meter map is unchanged.";
+}
 
 const PREVIEW_NOTE =
   "Created a non-destructive preview. The user must click Apply to keep it or Reject to discard it.";
@@ -1340,18 +1384,35 @@ export async function executeChatTool(
           bpm: number;
           pointId?: string;
         };
+        const before = deps.getStore().committed;
         deps.dispatch({
           type: "UPSERT_TEMPO_MAP_POINT",
           point: { id: pointId, beat, bpm },
         });
         const project = deps.getStore().committed;
+        if (
+          tempoMapsEqual(before.tempoMap, project.tempoMap) &&
+          before.tempo === project.tempo
+        ) {
+          return { ok: false, reason: "Tempo map is unchanged." };
+        }
         return { ok: true, tempoMap: project.tempoMap, tempo: project.tempo };
       }
 
       case "deleteTempoMapPoint": {
         const { pointId } = input as { pointId: string };
+        const before = deps.getStore().committed;
         deps.dispatch({ type: "DELETE_TEMPO_MAP_POINT", pointId });
         const project = deps.getStore().committed;
+        if (
+          tempoMapsEqual(before.tempoMap, project.tempoMap) &&
+          before.tempo === project.tempo
+        ) {
+          return {
+            ok: false,
+            reason: tempoMapDeleteNoOpReason(before.tempoMap, pointId),
+          };
+        }
         return { ok: true, tempoMap: project.tempoMap, tempo: project.tempo };
       }
 
@@ -1361,11 +1422,19 @@ export async function executeChatTool(
           timeSignature: { beatsPerBar: number; beatUnit: number };
           pointId?: string;
         };
+        const before = deps.getStore().committed;
         deps.dispatch({
           type: "UPSERT_METER_MAP_POINT",
           point: { id: pointId, bar, timeSignature },
         });
         const project = deps.getStore().committed;
+        if (
+          meterMapsEqual(before.meterMap, project.meterMap) &&
+          before.timeSignature.beatsPerBar === project.timeSignature.beatsPerBar &&
+          before.timeSignature.beatUnit === project.timeSignature.beatUnit
+        ) {
+          return { ok: false, reason: "Meter map is unchanged." };
+        }
         return {
           ok: true,
           meterMap: project.meterMap,
@@ -1375,8 +1444,19 @@ export async function executeChatTool(
 
       case "deleteMeterMapPoint": {
         const { pointId } = input as { pointId: string };
+        const before = deps.getStore().committed;
         deps.dispatch({ type: "DELETE_METER_MAP_POINT", pointId });
         const project = deps.getStore().committed;
+        if (
+          meterMapsEqual(before.meterMap, project.meterMap) &&
+          before.timeSignature.beatsPerBar === project.timeSignature.beatsPerBar &&
+          before.timeSignature.beatUnit === project.timeSignature.beatUnit
+        ) {
+          return {
+            ok: false,
+            reason: meterMapDeleteNoOpReason(before.meterMap, pointId),
+          };
+        }
         return {
           ok: true,
           meterMap: project.meterMap,

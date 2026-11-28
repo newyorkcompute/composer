@@ -83,6 +83,7 @@ export type BounceSchedule = {
   /** Seconds rendered after project end for enabled reverb tails. */
   reverbTailSeconds: number;
   secondsPerBeat: number;
+  tempoMap: TempoMap;
   masterVolume: number;
   channels: readonly BounceTrackChannel[];
   midiEvents: readonly BounceMidiEvent[];
@@ -241,6 +242,7 @@ export function buildBounceSchedule(
     projectEndBeat: endBeat,
     reverbTailSeconds,
     secondsPerBeat,
+    tempoMap: project.tempoMap,
     masterVolume: options.applyMasterVolume === false ? 1 : project.masterVolume,
     channels,
     midiEvents,

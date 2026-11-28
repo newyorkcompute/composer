@@ -20,6 +20,7 @@ import {
   polySynthOptionsForInstrument,
   type InstrumentId,
 } from "./instruments";
+import { secondsBetweenBeats } from "@composer/desktop/shared/tempo-meter-map";
 import type { Project } from "@/lib/project";
 import {
   createTrackInsertChain,
@@ -447,6 +448,9 @@ async function renderSchedule(
 
       await Promise.all(insertChains.map((chain) => chain.ready));
 
+      const beatToSeconds = (fromBeat: number, toBeat: number) =>
+        secondsBetweenBeats(schedule.tempoMap, fromBeat, toBeat);
+
       for (const { channel, panner, automationGain } of channelNodes) {
         applyTrackAutomationSchedule({
           volumeParam: automationGain.gain,
@@ -455,6 +459,7 @@ async function renderSchedule(
           windowStartBeat: 0,
           windowEndBeat: schedule.projectEndBeat,
           secondsPerBeat: schedule.secondsPerBeat,
+          secondsBetweenBeats: beatToSeconds,
           audioStartTime: 0,
         });
       }
@@ -492,6 +497,7 @@ export function testCaptureBounceTrackAutomationEventsFromSchedule(
     channel,
     projectEndBeat: schedule.projectEndBeat,
     secondsPerBeat: schedule.secondsPerBeat,
+    tempoMap: schedule.tempoMap,
   });
 }
 

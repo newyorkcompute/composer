@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
+import {
+  createDefaultMeterMap,
+  createDefaultTempoMap,
+} from "../../shared/tempo-meter-map";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { MainAppState } from "./types";
 
@@ -14,13 +18,17 @@ vi.mock("electron", () => ({
   },
 }));
 
+const PROJECT_TIME_SIGNATURE = { beatsPerBar: 4, beatUnit: 4 } as const;
+
 const PROJECT = {
   id: "project-1",
   name: "Sketch",
   tempo: 120,
   key: "C",
   scale: "major",
-  timeSignature: { beatsPerBar: 4, beatUnit: 4 },
+  timeSignature: PROJECT_TIME_SIGNATURE,
+  tempoMap: createDefaultTempoMap(120, () => "test-tempo-origin"),
+  meterMap: createDefaultMeterMap(PROJECT_TIME_SIGNATURE, () => "test-meter-origin"),
   lengthBars: 8,
   masterVolume: 0.8,
   tracks: [],

@@ -146,6 +146,7 @@ import {
 import { cloneProject, barsToBeats } from "@/lib/project";
 import {
   createDefaultTempoMap,
+  normalizeTempoMap,
   projectLengthBeats,
   secondsFromOriginToBeat,
 } from "@composer/desktop/shared/tempo-meter-map";
@@ -375,6 +376,34 @@ describe("track automation integration", () => {
       0.35,
       6,
     );
+  });
+
+  it("places bounce automation on the tempo map timeline", () => {
+    const tempoMap = normalizeTempoMap(
+      [
+        { id: "a", beat: 0, bpm: 120 },
+        { id: "b", beat: 4, bpm: 60 },
+      ],
+      120,
+    );
+    const project = cloneProject(DEMO_PROJECT);
+    project.tempoMap = tempoMap;
+    project.tracks[0].automation = [
+      volumeLane([{ id: "p1", beat: 8, value: 0.5 }]),
+    ];
+    const schedule = buildBounceSchedule(project);
+    const events = testCaptureBounceTrackAutomationEventsFromSchedule(
+      schedule,
+      project.tracks[0].id,
+    )!;
+    const step = events.find(
+      (event) =>
+        event.kind === "volume" &&
+        event.method === "setValueAtTime" &&
+        event.value === 0.5,
+    );
+    expect(step?.time).toBeCloseTo(6, 5);
+    expect(step?.time).not.toBeCloseTo(4, 2);
   });
 
   it("bounds AudioParam calls for max lane points", () => {

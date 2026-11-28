@@ -1,3 +1,7 @@
+import {
+  secondsBetweenBeats,
+  type TempoMap,
+} from "@composer/desktop/shared/tempo-meter-map";
 import type { Track } from "@/lib/project/types";
 import type { BounceTrackChannel } from "./bounce-schedule";
 import {
@@ -215,6 +219,7 @@ export function captureLiveTrackAutomationEvents(input: {
   windowStartBeat: number;
   windowEndBeat: number;
   secondsPerBeat: number;
+  secondsBetweenBeats?: (fromBeat: number, toBeat: number) => number;
   audioStartTime: number;
 }): AppliedAutomationEvent[] {
   const capture = createTrackAutomationCaptureParams();
@@ -225,6 +230,7 @@ export function captureLiveTrackAutomationEvents(input: {
     windowStartBeat: input.windowStartBeat,
     windowEndBeat: input.windowEndBeat,
     secondsPerBeat: input.secondsPerBeat,
+    secondsBetweenBeats: input.secondsBetweenBeats,
     audioStartTime: input.audioStartTime,
     events: capture.events,
   });
@@ -235,12 +241,18 @@ export function captureBounceTrackAutomationEvents(input: {
   channel: Pick<BounceTrackChannel, "volume" | "pan" | "automation">;
   projectEndBeat: number;
   secondsPerBeat: number;
+  tempoMap?: TempoMap;
 }): AppliedAutomationEvent[] {
+  const secondsBetweenBeatsFn = input.tempoMap
+    ? (fromBeat: number, toBeat: number) =>
+        secondsBetweenBeats(input.tempoMap!, fromBeat, toBeat)
+    : undefined;
   return captureLiveTrackAutomationEvents({
     track: input.channel,
     windowStartBeat: 0,
     windowEndBeat: input.projectEndBeat,
     secondsPerBeat: input.secondsPerBeat,
+    secondsBetweenBeats: secondsBetweenBeatsFn,
     audioStartTime: 0,
   });
 }
