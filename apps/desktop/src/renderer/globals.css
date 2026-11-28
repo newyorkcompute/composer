@@ -1257,7 +1257,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   border: 1px solid color-mix(in oklab, var(--gray-400) 46%, transparent);
   border-radius: 2px;
   background: color-mix(in oklab, var(--gray-500) 62%, var(--surface-1));
-  cursor: pointer;
+  cursor: grab;
   touch-action: none;
   transition:
     background-color 90ms ease-out,
