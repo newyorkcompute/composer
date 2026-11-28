@@ -13,6 +13,7 @@ import { audioLookaheadScheduleEvent } from "./playback-schedule";
 import { timingWithinLiveBounceParity } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createDefaultTempoMap } from "@composer/desktop/shared/tempo-meter-map";
 
 const bounceToneState = vi.hoisted(() => ({
   Offline: vi.fn(),
@@ -797,6 +798,7 @@ describe("scheduleAudioEvents stretch integration", () => {
     const project = {
       ...shortProject(),
       tempo: 120,
+      tempoMap: createDefaultTempoMap(120),
       lengthBars: 4,
       tracks: [
         {

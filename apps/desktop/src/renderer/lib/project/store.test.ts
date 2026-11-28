@@ -1104,6 +1104,7 @@ describe("project settings", () => {
 
     state = projectReducer(state, { type: "SET_TEMPO", tempo: 140 });
     expect(state.committed.tempo).toBe(140);
+    expect(state.committed.tempoMap[0]?.bpm).toBe(140);
     expect(state.past).toHaveLength(1);
 
     state = projectReducer(state, { type: "SET_TEMPO", tempo: 140 });
@@ -1135,6 +1136,43 @@ describe("project settings", () => {
     state = projectReducer(state, { type: "SET_TEMPO", tempo: Number.POSITIVE_INFINITY });
     expect(state.committed.tempo).toBe(originalTempo);
     expect(state.past).toHaveLength(pastLen);
+  });
+
+  it("upserts and deletes mid-song tempo and meter map points", () => {
+    let state = createInitialStore();
+
+    state = projectReducer(state, {
+      type: "UPSERT_TEMPO_MAP_POINT",
+      point: { beat: 32, bpm: 100 },
+    });
+    expect(state.committed.tempoMap).toHaveLength(2);
+    expect(state.committed.tempoMap[1]).toMatchObject({ beat: 32, bpm: 100 });
+    expect(state.committed.tempo).toBe(128);
+
+    state = projectReducer(state, {
+      type: "UPSERT_METER_MAP_POINT",
+      point: { bar: 8, timeSignature: { beatsPerBar: 3, beatUnit: 4 } },
+    });
+    expect(state.committed.meterMap).toHaveLength(2);
+    expect(state.committed.meterMap[1]?.timeSignature.beatsPerBar).toBe(3);
+    expect(state.committed.timeSignature.beatsPerBar).toBe(4);
+
+    const tempoPointId = state.committed.tempoMap[1]!.id;
+    const meterPointId = state.committed.meterMap[1]!.id;
+    state = projectReducer(state, { type: "DELETE_TEMPO_MAP_POINT", pointId: tempoPointId });
+    state = projectReducer(state, { type: "DELETE_METER_MAP_POINT", pointId: meterPointId });
+    expect(state.committed.tempoMap).toHaveLength(1);
+    expect(state.committed.meterMap).toHaveLength(1);
+
+    state = projectReducer(state, {
+      type: "SET_TIME_SIGNATURE",
+      timeSignature: { beatsPerBar: 6, beatUnit: 8 },
+    });
+    expect(state.committed.timeSignature).toEqual({ beatsPerBar: 6, beatUnit: 8 });
+    expect(state.committed.meterMap[0]?.timeSignature).toEqual({
+      beatsPerBar: 6,
+      beatUnit: 8,
+    });
   });
 
   it("updates key with undo support", () => {

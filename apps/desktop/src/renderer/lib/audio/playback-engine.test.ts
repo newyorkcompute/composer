@@ -222,6 +222,7 @@ vi.mock("tone", () => {
 
 import { cloneProject } from "@/lib/project";
 import { DEMO_PROJECT } from "@/lib/project/demo";
+import { createDefaultTempoMap } from "@composer/desktop/shared/tempo-meter-map";
 import {
   getTrackInsertWarnings,
   resetTrackInsertWarningStoreForTests,
@@ -745,6 +746,7 @@ describe("playbackEngine metronome", () => {
   it("stays off until enabled and then clicks every beat with an accent on beat 1", async () => {
     const project = cloneProject(DEMO_PROJECT);
     project.tempo = 120;
+    project.tempoMap = createDefaultTempoMap(120);
     project.lengthBars = 2;
 
     await playbackEngine.play(project, 0);
@@ -773,6 +775,7 @@ describe("playbackEngine metronome", () => {
   it("schedules only the beats still ahead when enabled during playback", async () => {
     const project = cloneProject(DEMO_PROJECT);
     project.tempo = 120;
+    project.tempoMap = createDefaultTempoMap(120);
     project.lengthBars = 2;
     await playbackEngine.play(project, 0);
     playbackToneState.scheduledEvents.length = 0;
@@ -793,6 +796,7 @@ describe("playbackEngine metronome", () => {
   it("clears scheduled clicks when the metronome is turned off", async () => {
     const project = cloneProject(DEMO_PROJECT);
     project.tempo = 120;
+    project.tempoMap = createDefaultTempoMap(120);
     project.lengthBars = 2;
     playbackEngine.setMetronomeEnabled(true);
     await playbackEngine.play(project, 0);

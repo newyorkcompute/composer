@@ -11,6 +11,10 @@ import {
   timingParityDeltaMs,
   timingWithinLiveBounceParity,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
+import {
+  createDefaultMeterMap,
+  createDefaultTempoMap,
+} from "@composer/desktop/shared/tempo-meter-map";
 import { buildBounceSchedule } from "./bounce-schedule";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import { audioLookaheadScheduleEvent } from "./playback-schedule";
@@ -51,6 +55,8 @@ function stretchProject(
     ...DEMO_PROJECT,
     lengthBars,
     tempo,
+    tempoMap: createDefaultTempoMap(tempo),
+    meterMap: createDefaultMeterMap(DEMO_PROJECT.timeSignature),
     tracks: [
       {
         id: "trk-a",

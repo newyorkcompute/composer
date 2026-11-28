@@ -42,6 +42,17 @@ import {
   upsertAutomationPoint,
 } from "@composer/desktop/shared/track-automation";
 import { isV11AutomationTarget } from "@composer/desktop/shared/automation-targets";
+import {
+  deleteMeterMapPoint,
+  deleteTempoMapPoint,
+  originTempoFromMap,
+  originTimeSignatureFromMap,
+  projectLengthBeats,
+  setOriginTempo,
+  setOriginTimeSignature,
+  upsertMeterMapPoint,
+  upsertTempoMapPoint,
+} from "@composer/desktop/shared/tempo-meter-map";
 import type {
   HistoryEntry,
   PreviewTake,
@@ -377,9 +388,99 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
 
     case "SET_TEMPO": {
       if (!Number.isFinite(action.tempo)) return state;
-      const tempo = clamp(action.tempo, 20, 300);
-      if (state.committed.tempo === tempo) return state;
-      return withCommitted(state, (project) => ({ ...project, tempo }));
+      const result = setOriginTempo(state.committed.tempoMap, action.tempo);
+      const tempo = originTempoFromMap(result.tempoMap, state.committed.tempo);
+      if (!result.changed && state.committed.tempo === tempo) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tempo,
+        tempoMap: result.tempoMap,
+      }));
+    }
+
+    case "SET_TIME_SIGNATURE": {
+      const result = setOriginTimeSignature(
+        state.committed.meterMap,
+        action.timeSignature,
+      );
+      if (!result.changed) return state;
+      const timeSignature = originTimeSignatureFromMap(
+        result.meterMap,
+        state.committed.timeSignature,
+      );
+      return withCommitted(state, (project) => ({
+        ...project,
+        timeSignature,
+        meterMap: result.meterMap,
+      }));
+    }
+
+    case "UPSERT_TEMPO_MAP_POINT": {
+      const endBeat = projectLengthBeats(
+        state.committed.lengthBars,
+        state.committed.meterMap,
+      );
+      const result = upsertTempoMapPoint(
+        state.committed.tempoMap,
+        action.point,
+        endBeat,
+      );
+      if (!result.changed) return state;
+      const tempo = originTempoFromMap(result.tempoMap, state.committed.tempo);
+      return withCommitted(state, (project) => ({
+        ...project,
+        tempo,
+        tempoMap: result.tempoMap,
+      }));
+    }
+
+    case "DELETE_TEMPO_MAP_POINT": {
+      const result = deleteTempoMapPoint(
+        state.committed.tempoMap,
+        action.pointId,
+      );
+      if (!result.changed) return state;
+      const tempo = originTempoFromMap(result.tempoMap, state.committed.tempo);
+      return withCommitted(state, (project) => ({
+        ...project,
+        tempo,
+        tempoMap: result.tempoMap,
+      }));
+    }
+
+    case "UPSERT_METER_MAP_POINT": {
+      const result = upsertMeterMapPoint(
+        state.committed.meterMap,
+        action.point,
+        state.committed.lengthBars,
+      );
+      if (!result.changed) return state;
+      const timeSignature = originTimeSignatureFromMap(
+        result.meterMap,
+        state.committed.timeSignature,
+      );
+      return withCommitted(state, (project) => ({
+        ...project,
+        timeSignature,
+        meterMap: result.meterMap,
+      }));
+    }
+
+    case "DELETE_METER_MAP_POINT": {
+      const result = deleteMeterMapPoint(
+        state.committed.meterMap,
+        action.pointId,
+      );
+      if (!result.changed) return state;
+      const timeSignature = originTimeSignatureFromMap(
+        result.meterMap,
+        state.committed.timeSignature,
+      );
+      return withCommitted(state, (project) => ({
+        ...project,
+        timeSignature,
+        meterMap: result.meterMap,
+      }));
     }
 
     case "SET_KEY": {

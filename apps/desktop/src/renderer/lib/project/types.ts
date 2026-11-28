@@ -13,6 +13,12 @@ import type {
   TrackAutomation,
   TrackAutomationTargetV11,
 } from "@composer/desktop/shared/track-automation";
+import type {
+  MeterMap,
+  MeterMapPoint,
+  TempoMap,
+  TempoMapPoint,
+} from "@composer/desktop/shared/tempo-meter-map";
 import type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
   NOTE_NAMES,
@@ -36,6 +42,12 @@ export type {
   TrackAutomationPoint,
   TrackAutomationTargetV11,
 } from "@composer/desktop/shared/track-automation";
+export type {
+  MeterMap,
+  MeterMapPoint,
+  TempoMap,
+  TempoMapPoint,
+} from "@composer/desktop/shared/tempo-meter-map";
 export { NOTE_NAMES, SCALE_NAMES };
 export type { NoteName, ScaleName };
 
@@ -180,10 +192,21 @@ export interface Selection {
 export interface Project {
   id: ProjectId;
   name: string;
+  /**
+   * Origin tempo (BPM at beat 0). Always mirrors `tempoMap[0].bpm`.
+   * Prefer reading/writing the map for mid-song changes; SET_TEMPO updates both.
+   */
   tempo: number;
   key: NoteName;
   scale: ScaleName;
+  /**
+   * Origin time signature (at bar 0). Always mirrors `meterMap[0].timeSignature`.
+   */
   timeSignature: TimeSignature;
+  /** Step tempo changes across the arrangement (required origin at beat 0). */
+  tempoMap: TempoMap;
+  /** Meter changes at bar boundaries (required origin at bar 0). */
+  meterMap: MeterMap;
   lengthBars: Bar;
   masterVolume: number;
   tracks: readonly Track[];
@@ -285,6 +308,17 @@ export type StoreAction =
   | { type: "REMOVE_SECTION"; sectionId: SectionId }
   | { type: "REORDER_SECTIONS"; sectionId: SectionId; toIndex: number }
   | { type: "SET_TEMPO"; tempo: number }
+  | { type: "SET_TIME_SIGNATURE"; timeSignature: TimeSignature }
+  | {
+      type: "UPSERT_TEMPO_MAP_POINT";
+      point: { id?: string; beat: Beat; bpm: number };
+    }
+  | { type: "DELETE_TEMPO_MAP_POINT"; pointId: string }
+  | {
+      type: "UPSERT_METER_MAP_POINT";
+      point: { id?: string; bar: Bar; timeSignature: TimeSignature };
+    }
+  | { type: "DELETE_METER_MAP_POINT"; pointId: string }
   | { type: "SET_KEY"; key: NoteName }
   | { type: "SET_SCALE"; scale: ScaleName }
   | { type: "SET_LENGTH_BARS"; lengthBars: Bar }

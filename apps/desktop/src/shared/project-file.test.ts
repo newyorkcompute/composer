@@ -84,11 +84,25 @@ function expectMigratedInsertDefaults(
   expect(inserts.reverb.bypass).toBe(true);
 }
 
-function projectWithMigratedInserts<T extends { tracks: readonly object[] }>(
-  project: T,
-): T {
+function projectWithMigratedInserts<
+  T extends {
+    tempo: number;
+    timeSignature: Project["timeSignature"];
+    tracks: readonly object[];
+  },
+>(project: T) {
   return {
     ...project,
+    tempoMap: [
+      { id: "tmp-legacy-tempo-origin", beat: 0, bpm: project.tempo },
+    ],
+    meterMap: [
+      {
+        id: "mmp-legacy-meter-origin",
+        bar: 0,
+        timeSignature: project.timeSignature,
+      },
+    ],
     tracks: project.tracks.map((track) => ({
       ...track,
       inserts: createDefaultTrackInserts(),
@@ -742,7 +756,7 @@ describe("project file document schema", () => {
     };
 
     const document = createProjectFileDocument(project);
-    expect(document.formatVersion).toBe(11);
+    expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success).toBe(true);
     if (parsed.success) {
@@ -1273,7 +1287,7 @@ describe("project file document schema", () => {
     }
   });
 
-  it("round-trips v11 automation lanes with independent references on save", () => {
+  it("round-trips automation lanes with independent references on save", () => {
     const project: Project = {
       ...DEMO_WITH_AUDIO,
       tracks: DEMO_WITH_AUDIO.tracks.map((track, index) =>
@@ -1297,7 +1311,7 @@ describe("project file document schema", () => {
     };
 
     const document = createProjectFileDocument(project);
-    expect(document.formatVersion).toBe(11);
+    expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;
@@ -1310,6 +1324,30 @@ describe("project file document schema", () => {
     expect(document.project.tracks[0]?.automation[0]?.points).not.toBe(
       parsed.data.project.tracks[0]?.automation[0]?.points,
     );
+  });
+
+  it("migrates v11 project documents with default tempo and meter maps", () => {
+    const { tempoMap: _tempoMap, meterMap: _meterMap, ...v11Project } = DEMO_WITH_AUDIO;
+    const parsed = safeParseProjectFile({
+      formatVersion: 11,
+      project: v11Project,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    expect(parsed.data.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
+    expect(parsed.data.project.tempoMap).toEqual([
+      { id: "tmp-legacy-tempo-origin", beat: 0, bpm: DEMO_WITH_AUDIO.tempo },
+    ]);
+    expect(parsed.data.project.meterMap).toEqual([
+      {
+        id: "mmp-legacy-meter-origin",
+        bar: 0,
+        timeSignature: DEMO_WITH_AUDIO.timeSignature,
+      },
+    ]);
+    expect(parsed.data.project.tempo).toBe(DEMO_WITH_AUDIO.tempo);
+    expect(parsed.data.project.timeSignature).toEqual(DEMO_WITH_AUDIO.timeSignature);
   });
 
   it("rejects invalid automation documents", () => {

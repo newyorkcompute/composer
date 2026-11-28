@@ -1,4 +1,8 @@
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import {
+  createDefaultMeterMap,
+  createDefaultTempoMap,
+} from "@composer/desktop/shared/tempo-meter-map";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
 import { PALETTE } from "@/lib/ui/palette";
 import type { Project } from "./types";
@@ -131,13 +135,18 @@ const DEMO_TRACKS = [
     },
 ];
 
+const DEMO_TEMPO = 128;
+const DEMO_TIME_SIGNATURE = { beatsPerBar: 4, beatUnit: 4 } as const;
+
 export const DEMO_PROJECT: Project = {
   id: "proj-edm-demo",
   name: "Neon Pulse",
-  tempo: 128,
+  tempo: DEMO_TEMPO,
   key: "A",
   scale: "naturalMinor",
-  timeSignature: { beatsPerBar: 4, beatUnit: 4 },
+  timeSignature: DEMO_TIME_SIGNATURE,
+  tempoMap: createDefaultTempoMap(DEMO_TEMPO, () => "demo-tempo-origin"),
+  meterMap: createDefaultMeterMap(DEMO_TIME_SIGNATURE, () => "demo-meter-origin"),
   lengthBars: 48,
   masterVolume: 1,
   sections: [

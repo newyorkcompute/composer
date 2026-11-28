@@ -1,13 +1,18 @@
 import * as Tone from "tone";
 import { clampBeat } from "@/lib/editor/zoom";
 import {
-  barsToBeats,
   expandedAudioClipIterations,
   type AudioClip,
   type MidiClip,
   type Project,
   type Track,
 } from "@/lib/project";
+import {
+  beatAfterSeconds,
+  projectLengthBeats,
+  secondsBetweenBeats,
+  tempoAtBeat,
+} from "@composer/desktop/shared/tempo-meter-map";
 import { type MeterWaveformValue, type TrackMeterDisplay } from "./meter-levels";
 import { PlaybackMeters } from "./playback-meters";
 import { meterAnimationRunner } from "./meter-animation-runner";
@@ -71,7 +76,7 @@ import {
   prepareMetronomeClickBus,
   triggerMetronomeClick,
 } from "./metronome-click";
-import { metronomeClicksInWindow } from "./metronome-schedule";
+import { metronomeClicksInWindowWithMaps } from "./metronome-schedule";
 
 export type { TrackMeterDisplay } from "./meter-levels";
 export { isTrackAudible } from "./track-audible";
@@ -216,8 +221,16 @@ class PlaybackEngine {
 
   private beatFromTransport(): number {
     if (!this.project) return 0;
-    const secondsPerBeat = 60 / this.project.tempo;
-    return this.startBeat + Tone.getTransport().seconds / secondsPerBeat;
+    return beatAfterSeconds(
+      this.project.tempoMap,
+      this.startBeat,
+      Tone.getTransport().seconds,
+    );
+  }
+
+  private secondsBetweenProjectBeats(fromBeat: number, toBeat: number): number {
+    if (!this.project) return 0;
+    return secondsBetweenBeats(this.project.tempoMap, fromBeat, toBeat);
   }
 
   private getMasterChannel(): Tone.Volume {
@@ -447,6 +460,8 @@ class PlaybackEngine {
     audioStartTime: number,
   ): void {
     const secondsPerBeat = 60 / project.tempo;
+    const beatToSeconds = (fromBeat: number, toBeat: number) =>
+      secondsBetweenBeats(project.tempoMap, fromBeat, toBeat);
     for (const track of project.tracks) {
       const channel = this.trackChannels.get(track.id);
       if (!channel) continue;
@@ -457,6 +472,7 @@ class PlaybackEngine {
         windowStartBeat,
         windowEndBeat,
         secondsPerBeat,
+        secondsBetweenBeats: beatToSeconds,
         audioStartTime,
       });
     }
@@ -532,6 +548,8 @@ class PlaybackEngine {
       windowStartBeat: input.windowStartBeat,
       windowEndBeat: input.windowEndBeat,
       secondsPerBeat: 60 / this.project.tempo,
+      secondsBetweenBeats: (fromBeat, toBeat) =>
+        secondsBetweenBeats(this.project!.tempoMap, fromBeat, toBeat),
       audioStartTime: input.audioStartTime,
       events,
     });
@@ -562,12 +580,14 @@ class PlaybackEngine {
     const projectChanged = this.project?.id !== project.id;
     const previousAudibility = trackAudibilityById(this.project);
     const previousTempo = this.project?.tempo;
+    const previousTempoMapSignature = JSON.stringify(this.project?.tempoMap);
+    const previousMeterMapSignature = JSON.stringify(this.project?.meterMap);
     this.project = project;
     if (projectChanged) {
       clearAllTrackInsertWarnings();
     }
     Tone.getTransport().bpm.value = project.tempo;
-    this.endBeat = barsToBeats(project.lengthBars, project.timeSignature);
+    this.endBeat = projectLengthBeats(project.lengthBars, project.meterMap);
     const cycleChanged = this.applyNormalizedCycleConfig(this.cycleEnabled, this.cycleRange);
     const nextAudibility = trackAudibilityById(project);
     const audibilityChanged = trackAudibilityChanged(previousAudibility, nextAudibility);
@@ -597,7 +617,18 @@ class PlaybackEngine {
     this.applyMixLevels(project, nextAudibility);
 
     const tempoChanged = previousTempo !== undefined && previousTempo !== project.tempo;
-    if ((cycleChanged || audibilityChanged || tempoChanged) && this.state === "playing") {
+    const tempoMapChanged =
+      previousTempoMapSignature !== JSON.stringify(project.tempoMap);
+    const meterMapChanged =
+      previousMeterMapSignature !== JSON.stringify(project.meterMap);
+    if (
+      (cycleChanged ||
+        audibilityChanged ||
+        tempoChanged ||
+        tempoMapChanged ||
+        meterMapChanged) &&
+      this.state === "playing"
+    ) {
       void this.rescheduleFromCurrentBeat();
     }
   }
@@ -624,14 +655,13 @@ class PlaybackEngine {
     untilBeat: number,
   ): void {
     if (!this.metronomeEnabled) return;
-    const secondsPerBeat = 60 / project.tempo;
     const transport = Tone.getTransport();
-    const clicks = metronomeClicksInWindow({
+    const clicks = metronomeClicksInWindowWithMaps({
       transportOriginBeat: this.startBeat,
       fromBeat,
       untilBeat,
-      beatsPerBar: project.timeSignature.beatsPerBar,
-      secondsPerBeat,
+      tempoMap: project.tempoMap,
+      meterMap: project.meterMap,
       minimumTransportTimeSeconds: transport.seconds - 1e-4,
     });
     if (clicks.length === 0) return;
@@ -675,7 +705,7 @@ class PlaybackEngine {
   private scheduleMidiClip(
     track: Track,
     clip: MidiClip,
-    secondsPerBeat: number,
+    project: Project,
     audible: boolean,
     scheduleFromBeat: number,
     scheduleUntilBeat: number,
@@ -701,8 +731,12 @@ class PlaybackEngine {
       );
       if (!event) continue;
 
-      const time = event.transportDelayBeats * secondsPerBeat;
-      const duration = midiPlaybackDurationSeconds(event.playDurationBeats, secondsPerBeat);
+      const eventStartBeat = this.startBeat + event.transportDelayBeats;
+      const time = this.secondsBetweenProjectBeats(this.startBeat, eventStartBeat);
+      const duration = this.secondsBetweenProjectBeats(
+        eventStartBeat,
+        eventStartBeat + event.playDurationBeats,
+      );
       const vel = note.velocity / 127;
 
       const id = Tone.getTransport().schedule((t) => {
@@ -741,7 +775,7 @@ class PlaybackEngine {
   private scheduleAudioClip(
     track: Track,
     clip: AudioClip,
-    secondsPerBeat: number,
+    project: Project,
     audible: boolean,
     scheduleFromBeat: number,
     scheduleUntilBeat: number,
@@ -770,11 +804,13 @@ class PlaybackEngine {
       );
       if (!event) continue;
 
-      const time = event.transportDelayBeats * secondsPerBeat;
+      const eventStartBeat = this.startBeat + event.transportDelayBeats;
+      const time = this.secondsBetweenProjectBeats(this.startBeat, eventStartBeat);
+      const secondsPerBeatAtStart = 60 / tempoAtBeat(project.tempoMap, eventStartBeat);
       const schedule = buildLiveAudioClipSchedule(
         clip,
         event,
-        secondsPerBeat,
+        secondsPerBeatAtStart,
         iteration.clipOffsetBeats + event.timelineOffsetBeats,
       );
       const { timing, envelope } = schedule;
@@ -811,12 +847,14 @@ class PlaybackEngine {
    * miss the absolute transport time if wrap is deferred to the horizon window.
    */
   private scheduleSegmentBoundary(project: Project, playGeneration: number): void {
-    const secondsPerBeat = 60 / project.tempo;
     const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
     const segmentDurationBeats = contentHorizonBeat - this.startBeat;
     if (segmentDurationBeats <= 0) return;
 
-    const duration = segmentDurationBeats * secondsPerBeat;
+    const duration = this.secondsBetweenProjectBeats(
+      this.startBeat,
+      contentHorizonBeat,
+    );
     const transport = Tone.getTransport();
 
     if (this.cycleEnabled && this.cycleRange) {
@@ -842,7 +880,6 @@ class PlaybackEngine {
     segmentGeneration: number,
     scheduleFromBeat: number,
   ): void {
-    const secondsPerBeat = 60 / project.tempo;
     const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
     const scheduleUntilBeat = playbackLookaheadWindowEnd(
       scheduleFromBeat,
@@ -857,7 +894,7 @@ class PlaybackEngine {
           this.scheduleMidiClip(
             track,
             clip,
-            secondsPerBeat,
+            project,
             audible,
             scheduleFromBeat,
             scheduleUntilBeat,
@@ -871,7 +908,7 @@ class PlaybackEngine {
           this.scheduleAudioClip(
             track,
             clip,
-            secondsPerBeat,
+            project,
             audible,
             scheduleFromBeat,
             scheduleUntilBeat,
@@ -900,7 +937,10 @@ class PlaybackEngine {
       scheduleFromBeat,
       scheduleUntilBeat - PLAYBACK_REFILL_LEAD_BEATS,
     );
-    const refillTransportTime = (refillAtBeat - this.startBeat) * secondsPerBeat;
+    const refillTransportTime = this.secondsBetweenProjectBeats(
+      this.startBeat,
+      refillAtBeat,
+    );
     const refillId = transport.schedule(() => {
       if (
         !this.playRequests.isCurrent(playGeneration) ||
@@ -1082,7 +1122,7 @@ class PlaybackEngine {
 
   async play(project: Project, fromBeat?: number): Promise<void> {
     const playGeneration = this.playRequests.requestPlay();
-    const maxBeat = barsToBeats(project.lengthBars, project.timeSignature);
+    const maxBeat = projectLengthBeats(project.lengthBars, project.meterMap);
     const requestedBeat = clampBeat(fromBeat ?? 0, maxBeat);
 
     try {

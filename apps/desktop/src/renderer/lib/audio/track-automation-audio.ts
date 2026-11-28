@@ -103,6 +103,7 @@ export function applyTrackAutomationSchedule(input: {
   windowStartBeat: number;
   windowEndBeat: number;
   secondsPerBeat: number;
+  secondsBetweenBeats?: (fromBeat: number, toBeat: number) => number;
   audioStartTime: number;
   events?: AppliedAutomationEvent[];
 }): AppliedAutomationEvent[] {
@@ -112,6 +113,7 @@ export function applyTrackAutomationSchedule(input: {
     windowStartBeat: input.windowStartBeat,
     windowEndBeat: input.windowEndBeat,
     secondsPerBeat: input.secondsPerBeat,
+    secondsBetweenBeats: input.secondsBetweenBeats,
     audioStartTime: input.audioStartTime,
     events: captured,
   };

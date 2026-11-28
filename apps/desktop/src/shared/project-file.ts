@@ -20,8 +20,17 @@ import {
   createDefaultTrackAutomation,
   trackAutomationSchema,
 } from "./track-automation";
+import {
+  cloneMeterMap,
+  cloneTempoMap,
+  createDefaultMeterMap,
+  createDefaultTempoMap,
+  meterMapSchema,
+  tempoMapSchema,
+} from "./tempo-meter-map";
 
-export const PROJECT_FILE_FORMAT_VERSION = 11 as const;
+export const PROJECT_FILE_FORMAT_VERSION = 12 as const;
+const LEGACY_PROJECT_FILE_FORMAT_VERSION_V11 = 11 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V10 = 10 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V9 = 9 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V8 = 8 as const;
@@ -352,7 +361,7 @@ const legacyV10ProjectSchema = z.object({
   selection: selectionSchema,
 });
 
-export const projectSchema = z.object({
+const legacyV11ProjectSchema = z.object({
   id: idSchema,
   name: nameSchema,
   tempo: z.number().finite().min(20).max(300),
@@ -365,6 +374,45 @@ export const projectSchema = z.object({
   sections: z.array(sectionSchema).max(256),
   selection: selectionSchema,
 });
+
+export const projectSchema = z
+  .object({
+    id: idSchema,
+    name: nameSchema,
+    tempo: z.number().finite().min(20).max(300),
+    key: z.enum(NOTE_NAMES),
+    scale: z.enum(SCALE_NAMES),
+    timeSignature: timeSignatureSchema,
+    tempoMap: tempoMapSchema,
+    meterMap: meterMapSchema,
+    lengthBars: z.number().int().min(1).max(10_000),
+    masterVolume: z.number().finite().min(0).max(1),
+    tracks: z.array(trackSchema).max(256),
+    sections: z.array(sectionSchema).max(256),
+    selection: selectionSchema,
+  })
+  .superRefine((project, ctx) => {
+    const originTempo = project.tempoMap[0]?.bpm;
+    if (originTempo !== undefined && originTempo !== project.tempo) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "project.tempo must match tempoMap origin bpm",
+        path: ["tempo"],
+      });
+    }
+    const originMeter = project.meterMap[0]?.timeSignature;
+    if (
+      originMeter &&
+      (originMeter.beatsPerBar !== project.timeSignature.beatsPerBar ||
+        originMeter.beatUnit !== project.timeSignature.beatUnit)
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "project.timeSignature must match meterMap origin",
+        path: ["timeSignature"],
+      });
+    }
+  });
 
 const legacyV9ProjectSchema = z.object({
   id: idSchema,
@@ -490,6 +538,11 @@ const legacyV9ProjectFileDocumentSchema = z.object({
 const legacyV10ProjectFileDocumentSchema = z.object({
   formatVersion: z.literal(LEGACY_PROJECT_FILE_FORMAT_VERSION_V10),
   project: legacyV10ProjectSchema,
+});
+
+const legacyV11ProjectFileDocumentSchema = z.object({
+  formatVersion: z.literal(LEGACY_PROJECT_FILE_FORMAT_VERSION_V11),
+  project: legacyV11ProjectSchema,
 });
 
 export const projectFileDocumentSchema = z.object({
@@ -657,19 +710,31 @@ function migrateProjectToV10(project: LegacyV9Project): LegacyV10Project {
   };
 }
 
-function migrateProjectToV11(project: LegacyV10Project): z.infer<typeof projectSchema> {
+type LegacyV11Project = z.infer<typeof legacyV11ProjectSchema>;
+
+function migrateProjectToV11(project: LegacyV10Project): LegacyV11Project {
   return {
     ...project,
     tracks: project.tracks.map((track) => ({
       ...track,
       automation: createDefaultTrackAutomation(),
-    })) as z.infer<typeof projectSchema>["tracks"],
+    })) as LegacyV11Project["tracks"],
+  };
+}
+
+function migrateProjectToV12(project: LegacyV11Project): z.infer<typeof projectSchema> {
+  return {
+    ...project,
+    tempoMap: createDefaultTempoMap(project.tempo, () => "legacy-tempo-origin"),
+    meterMap: createDefaultMeterMap(project.timeSignature, () => "legacy-meter-origin"),
   };
 }
 
 function canonicalizeProjectForSave(project: Project): Project {
   return {
     ...project,
+    tempoMap: cloneTempoMap(project.tempoMap),
+    meterMap: cloneMeterMap(project.meterMap),
     tracks: project.tracks.map((track) => {
       const inserts = cloneTrackInserts(track.inserts);
       const automation = cloneTrackAutomation(track.automation);
@@ -697,11 +762,19 @@ export function safeParseProjectFile(body: unknown) {
   const current = projectFileDocumentSchema.safeParse(body);
   if (current.success) return current;
 
+  const legacyV11 = legacyV11ProjectFileDocumentSchema.safeParse(body);
+  if (legacyV11.success) {
+    return projectFileDocumentSchema.safeParse({
+      formatVersion: PROJECT_FILE_FORMAT_VERSION,
+      project: migrateProjectToV12(legacyV11.data.project),
+    });
+  }
+
   const legacyV10 = legacyV10ProjectFileDocumentSchema.safeParse(body);
   if (legacyV10.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV11(legacyV10.data.project),
+      project: migrateProjectToV12(migrateProjectToV11(legacyV10.data.project)),
     });
   }
 
@@ -709,7 +782,9 @@ export function safeParseProjectFile(body: unknown) {
   if (legacyV9.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV11(migrateProjectToV10(legacyV9.data.project)),
+      project: migrateProjectToV12(
+        migrateProjectToV11(migrateProjectToV10(legacyV9.data.project)),
+      ),
     });
   }
 
@@ -717,9 +792,11 @@ export function safeParseProjectFile(body: unknown) {
   if (legacyV8.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV11(
-        migrateProjectToV10(
-          migrateProjectToV9(legacyV8.data.project),
+      project: migrateProjectToV12(
+        migrateProjectToV11(
+          migrateProjectToV10(
+            migrateProjectToV9(legacyV8.data.project),
+          ),
         ),
       ),
     });
@@ -729,12 +806,14 @@ export function safeParseProjectFile(body: unknown) {
   if (legacyV7.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV11(
+      project: migrateProjectToV12(
+        migrateProjectToV11(
         migrateProjectToV10(
           migrateProjectToV9(
             migrateProjectToV8(legacyV7.data.project),
           ),
         ),
+      ),
       ),
     });
   }
@@ -743,12 +822,14 @@ export function safeParseProjectFile(body: unknown) {
   if (legacyV6.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV11(
+      project: migrateProjectToV12(
+        migrateProjectToV11(
         migrateProjectToV10(
           migrateProjectToV9(
             migrateProjectToV8(migrateProjectToV7(legacyV6.data.project)),
           ),
         ),
+      ),
       ),
     });
   }
@@ -757,7 +838,8 @@ export function safeParseProjectFile(body: unknown) {
   if (legacyV5.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV11(
+      project: migrateProjectToV12(
+        migrateProjectToV11(
         migrateProjectToV10(
           migrateProjectToV9(
             migrateProjectToV8(
@@ -766,6 +848,7 @@ export function safeParseProjectFile(body: unknown) {
           ),
         ),
       ),
+      ),
     });
   }
 
@@ -773,7 +856,8 @@ export function safeParseProjectFile(body: unknown) {
   if (legacyV4.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV11(
+      project: migrateProjectToV12(
+        migrateProjectToV11(
         migrateProjectToV10(
           migrateProjectToV9(
             migrateProjectToV8(
@@ -784,6 +868,7 @@ export function safeParseProjectFile(body: unknown) {
           ),
         ),
       ),
+      ),
     });
   }
 
@@ -791,7 +876,8 @@ export function safeParseProjectFile(body: unknown) {
   if (legacyV3.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV11(
+      project: migrateProjectToV12(
+        migrateProjectToV11(
         migrateProjectToV10(
           migrateProjectToV9(
             migrateProjectToV8(
@@ -802,6 +888,7 @@ export function safeParseProjectFile(body: unknown) {
           ),
         ),
       ),
+      ),
     });
   }
 
@@ -809,7 +896,8 @@ export function safeParseProjectFile(body: unknown) {
   if (legacyV2.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV11(
+      project: migrateProjectToV12(
+        migrateProjectToV11(
         migrateProjectToV10(
           migrateProjectToV9(
             migrateProjectToV8(
@@ -824,6 +912,7 @@ export function safeParseProjectFile(body: unknown) {
           ),
         ),
       ),
+      ),
     });
   }
 
@@ -831,7 +920,8 @@ export function safeParseProjectFile(body: unknown) {
   if (legacyV1.success) {
     return projectFileDocumentSchema.safeParse({
       formatVersion: PROJECT_FILE_FORMAT_VERSION,
-      project: migrateProjectToV11(
+      project: migrateProjectToV12(
+        migrateProjectToV11(
         migrateProjectToV10(
           migrateProjectToV9(
             migrateProjectToV8(
@@ -845,6 +935,7 @@ export function safeParseProjectFile(body: unknown) {
             ),
           ),
         ),
+      ),
       ),
     });
   }

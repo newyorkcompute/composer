@@ -1,5 +1,4 @@
 import {
-  barsToBeats,
   expandedAudioClipIterations,
   expandedMidiClipNotes,
   type AudioClip,
@@ -7,6 +6,13 @@ import {
   type Project,
   type Track,
 } from "@/lib/project";
+import {
+  projectLengthBeats,
+  secondsBetweenBeats,
+  secondsFromOriginToBeat,
+  tempoAtBeat,
+  type TempoMap,
+} from "@composer/desktop/shared/tempo-meter-map";
 import type { InstrumentId } from "@composer/desktop/shared/instruments";
 import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { cloneTrackInserts } from "@composer/desktop/shared/track-inserts";
@@ -91,7 +97,7 @@ function clipOverlapsProject(clip: { startBeat: number; durationBeats: number },
 function scheduleMidiClip(
   track: Track,
   clip: MidiClip,
-  secondsPerBeat: number,
+  tempoMap: TempoMap,
   endBeat: number,
   events: BounceMidiEvent[],
 ): void {
@@ -101,12 +107,12 @@ function scheduleMidiClip(
   const instrumentId = resolveTrackInstrumentId(track);
   for (const note of expandedMidiClipNotes(clip)) {
     if (note.startBeat >= endBeat || note.startBeat + note.durationBeats <= 0) continue;
-    const startSeconds = Math.max(0, note.startBeat) * secondsPerBeat;
-    const rawDuration = note.durationBeats * secondsPerBeat;
-    const clippedDuration =
-      note.startBeat < 0
-        ? Math.max(0, (note.startBeat + note.durationBeats) * secondsPerBeat)
-        : Math.min(rawDuration, (endBeat - note.startBeat) * secondsPerBeat);
+    const playStartBeat = Math.max(0, note.startBeat);
+    const playEndBeat = Math.min(endBeat, note.startBeat + note.durationBeats);
+    if (playEndBeat <= playStartBeat) continue;
+
+    const startSeconds = secondsFromOriginToBeat(tempoMap, playStartBeat);
+    const clippedDuration = secondsBetweenBeats(tempoMap, playStartBeat, playEndBeat);
     if (clippedDuration <= 0) continue;
 
     events.push({
@@ -123,7 +129,7 @@ function scheduleMidiClip(
 function scheduleAudioClip(
   track: Track,
   clip: AudioClip,
-  secondsPerBeat: number,
+  tempoMap: TempoMap,
   endBeat: number,
   events: BounceAudioEvent[],
 ): void {
@@ -137,25 +143,26 @@ function scheduleAudioClip(
     if (playDurationBeats <= 0) continue;
 
     const iterationOffsetBeats = playStartBeat - iteration.startBeat;
+    const secondsPerBeatAtStart = 60 / tempoAtBeat(tempoMap, playStartBeat);
     const timing = computeAudioClipPlaybackTiming({
       sourceOffsetBeats: clip.sourceOffsetBeats,
       timelineOffsetBeats: iterationOffsetBeats,
       playDurationBeats,
-      projectTempoBpm: 60 / secondsPerBeat,
+      projectTempoBpm: tempoAtBeat(tempoMap, playStartBeat),
       alignment: clip.alignment,
     });
     const envelope = buildClipEnvelopeAutomation(
       clip,
       iteration.clipOffsetBeats + iterationOffsetBeats,
       playDurationBeats,
-      secondsPerBeat,
+      secondsPerBeatAtStart,
     );
 
     events.push({
       clipId: clip.id,
       assetPath: clip.assetPath,
       trackId: track.id,
-      startSeconds: playStartBeat * secondsPerBeat,
+      startSeconds: secondsFromOriginToBeat(tempoMap, playStartBeat),
       sourceOffsetSeconds: timing.sourceOffsetSeconds,
       durationSeconds: timing.outputDurationSeconds,
       sourceDurationSeconds: timing.sourceDurationSeconds,
@@ -185,9 +192,9 @@ export function buildBounceSchedule(
   project: Project,
   options: BounceScheduleOptions = {},
 ): BounceSchedule {
-  const endBeat = barsToBeats(project.lengthBars, project.timeSignature);
+  const endBeat = projectLengthBeats(project.lengthBars, project.meterMap);
   const secondsPerBeat = 60 / project.tempo;
-  const projectDurationSeconds = Math.max(0, endBeat * secondsPerBeat);
+  const projectDurationSeconds = secondsFromOriginToBeat(project.tempoMap, endBeat);
 
   const channels: BounceTrackChannel[] = [];
   const midiEvents: BounceMidiEvent[] = [];
@@ -212,11 +219,11 @@ export function buildBounceSchedule(
 
     if (track.kind === "midi") {
       for (const clip of track.clips) {
-        scheduleMidiClip(track, clip, secondsPerBeat, endBeat, midiEvents);
+        scheduleMidiClip(track, clip, project.tempoMap, endBeat, midiEvents);
       }
     } else {
       for (const clip of track.clips) {
-        scheduleAudioClip(track, clip, secondsPerBeat, endBeat, audioEvents);
+        scheduleAudioClip(track, clip, project.tempoMap, endBeat, audioEvents);
         if (clip.assetPath.trim().length > 0) assetPaths.add(clip.assetPath);
       }
     }

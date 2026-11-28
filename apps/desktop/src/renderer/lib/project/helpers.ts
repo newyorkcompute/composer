@@ -29,6 +29,15 @@ import {
   createDefaultTrackAutomation,
   trackAutomationPlaybackSignature,
 } from "@composer/desktop/shared/track-automation";
+import {
+  cloneMeterMap,
+  cloneTempoMap,
+  createDefaultMeterMap,
+  createDefaultTempoMap,
+  projectLengthBeats,
+  type MeterMap,
+  type TempoMap,
+} from "@composer/desktop/shared/tempo-meter-map";
 
 function getActiveTakeFromStore(state: ProjectStore): PreviewTake | null {
   if (!state.preview) return null;
@@ -53,6 +62,30 @@ export function barRangeToBeatRange(
   return {
     startBeat: barsToBeats(startBar, timeSignature),
     endBeat: barsToBeats(endBar, timeSignature),
+  };
+}
+
+/** Project end beat using the meter map (falls back to constant origin meter). */
+export function projectEndBeatFromMaps(project: {
+  lengthBars: Bar;
+  timeSignature: TimeSignature;
+  meterMap?: MeterMap;
+}): Beat {
+  const meterMap =
+    project.meterMap ?? createDefaultMeterMap(project.timeSignature);
+  return projectLengthBeats(project.lengthBars, meterMap);
+}
+
+export function ensureProjectTempoMeterMaps<T extends {
+  tempo: number;
+  timeSignature: TimeSignature;
+  tempoMap?: TempoMap;
+  meterMap?: MeterMap;
+}>(project: T): T & { tempoMap: TempoMap; meterMap: MeterMap } {
+  return {
+    ...project,
+    tempoMap: project.tempoMap ?? createDefaultTempoMap(project.tempo),
+    meterMap: project.meterMap ?? createDefaultMeterMap(project.timeSignature),
   };
 }
 
@@ -475,8 +508,10 @@ export function projectPlaybackContentLoadKey(store: ProjectStore): string {
   return JSON.stringify({
     id: committed.id,
     tempo: committed.tempo,
+    tempoMap: committed.tempoMap,
     lengthBars: committed.lengthBars,
     timeSignature: committed.timeSignature,
+    meterMap: committed.meterMap,
     tracks: committed.tracks.map(
       ({
         volume: _volume,

@@ -144,6 +144,11 @@ import {
   MAX_AUTOMATION_SCHEDULE_POINTS,
 } from "@composer/desktop/shared/track-automation";
 import { cloneProject, barsToBeats } from "@/lib/project";
+import {
+  createDefaultTempoMap,
+  projectLengthBeats,
+  secondsFromOriginToBeat,
+} from "@composer/desktop/shared/tempo-meter-map";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { buildBounceSchedule } from "./bounce-schedule";
 import { testCaptureBounceTrackAutomationEventsFromSchedule } from "./bounce-engine";
@@ -429,13 +434,17 @@ describe("bounce schedule projectEndBeat", () => {
   it("uses explicit projectEndBeat for floating tempos", () => {
     const project = cloneProject(DEMO_PROJECT);
     project.tempo = 128.5;
+    project.tempoMap = createDefaultTempoMap(128.5);
     project.lengthBars = 3;
     const schedule = buildBounceSchedule(project);
-    const expectedEndBeat = barsToBeats(project.lengthBars, project.timeSignature);
+    const expectedEndBeat = projectLengthBeats(project.lengthBars, project.meterMap);
     expect(schedule.projectEndBeat).toBe(expectedEndBeat);
+    expect(schedule.projectEndBeat).toBe(
+      barsToBeats(project.lengthBars, project.timeSignature),
+    );
     expect(schedule.secondsPerBeat).toBeCloseTo(60 / 128.5, 8);
     expect(schedule.durationSeconds - schedule.reverbTailSeconds).toBeCloseTo(
-      schedule.projectEndBeat * schedule.secondsPerBeat,
+      secondsFromOriginToBeat(project.tempoMap, schedule.projectEndBeat),
       8,
     );
   });

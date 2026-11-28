@@ -398,6 +398,8 @@ export function buildTrackAutomationSchedule(input: {
   windowStartBeat: number;
   windowEndBeat: number;
   secondsPerBeat: number;
+  /** When set, converts project beats to schedule seconds instead of a constant secondsPerBeat. */
+  secondsBetweenBeats?: (fromBeat: number, toBeat: number) => number;
 }): TrackAutomationSchedule {
   const windowStartBeat = clampAutomationBeat(input.windowStartBeat);
   const windowEndBeat = clampAutomationBeat(input.windowEndBeat);
@@ -422,7 +424,9 @@ export function buildTrackAutomationSchedule(input: {
     return { initial, points: [] };
   }
 
-  const beatToTime = (beat: number) => (beat - windowStartBeat) * secondsPerBeat;
+  const beatToTime = input.secondsBetweenBeats
+    ? (beat: number) => input.secondsBetweenBeats!(windowStartBeat, beat)
+    : (beat: number) => (beat - windowStartBeat) * secondsPerBeat;
   const points: TrackAutomationSchedulePoint[] = [];
   let anchorBeat = windowStartBeat;
 
