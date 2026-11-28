@@ -2,6 +2,7 @@ import { addSectionToProject } from "./section-mutations";
 import type {
   AudioClip,
   AudioTrack,
+  AuxTrack,
   Bar,
   Beat,
   ClipId,
@@ -18,6 +19,7 @@ import type {
   Track,
   TrackId,
 } from "./types";
+import { trackHasSends } from "./types";
 import { defaultInstrumentIdForTrackName } from "@composer/desktop/shared/instruments";
 import {
   cloneTrackInserts,
@@ -29,6 +31,11 @@ import {
   createDefaultTrackAutomation,
   trackAutomationPlaybackSignature,
 } from "@composer/desktop/shared/track-automation";
+import {
+  cloneTrackSends,
+  createDefaultTrackSends,
+  trackSendsPlaybackSignature,
+} from "@composer/desktop/shared/track-sends";
 
 function getActiveTakeFromStore(state: ProjectStore): PreviewTake | null {
   if (!state.preview) return null;
@@ -121,6 +128,8 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
     case "addMidiTrack":
       return { ...project, tracks: [...project.tracks, patch.track] };
     case "addAudioTrack":
+      return { ...project, tracks: [...project.tracks, patch.track] };
+    case "addAuxTrack":
       return { ...project, tracks: [...project.tracks, patch.track] };
     case "addAudioClip":
       return mapAudioTrack(project, patch.trackId, (track) => ({
@@ -268,6 +277,7 @@ export function createEmptyMidiTrack(name: string): MidiTrack {
     locked: false,
     inserts: createDefaultTrackInserts(),
     automation: createDefaultTrackAutomation(),
+    sends: createDefaultTrackSends(),
     clips: [],
   };
 }
@@ -334,6 +344,23 @@ export function createEmptyAudioTrack(name: string): AudioTrack {
     locked: false,
     inserts: createDefaultTrackInserts(),
     automation: createDefaultTrackAutomation(),
+    sends: createDefaultTrackSends(),
+    clips: [],
+  };
+}
+
+export function createEmptyAuxTrack(name: string): AuxTrack {
+  return {
+    id: createTrackId(),
+    name,
+    kind: "aux",
+    mute: false,
+    solo: false,
+    volume: 0.85,
+    pan: 0,
+    locked: false,
+    inserts: createDefaultTrackInserts(),
+    automation: createDefaultTrackAutomation(),
     clips: [],
   };
 }
@@ -346,11 +373,15 @@ export const MAX_TRACK_NAME_LENGTH = 80;
  * Clip copy/paste does not include track-level automation; only track clone helpers copy lanes.
  */
 export function copyTrackWithFreshInserts<T extends Track>(track: T): T {
-  return {
+  const next = {
     ...track,
     inserts: cloneTrackInserts(track.inserts),
     automation: cloneTrackAutomation(track.automation),
   };
+  if (trackHasSends(track)) {
+    return { ...next, sends: cloneTrackSends(track.sends) } as T;
+  }
+  return next as T;
 }
 
 export function sortNotes(notes: readonly MidiNote[]): MidiNote[] {
@@ -509,14 +540,21 @@ export function projectPlaybackMixLoadKey(store: ProjectStore): string {
   return JSON.stringify({
     masterVolume: committed.masterVolume,
     automation: projectPlaybackAutomationLoadKey(store),
-    tracks: committed.tracks.map(({ id, volume, pan, mute, solo, inserts }) => ({
-      id,
-      volume,
-      pan,
-      mute,
-      solo,
-      inserts: trackInsertsPlaybackSignature(inserts),
-    })),
+    tracks: committed.tracks.map((track) => {
+      const { id, volume, pan, mute, solo, inserts } = track;
+      const entry: Record<string, unknown> = {
+        id,
+        volume,
+        pan,
+        mute,
+        solo,
+        inserts: trackInsertsPlaybackSignature(inserts),
+      };
+      if (trackHasSends(track)) {
+        entry.sends = trackSendsPlaybackSignature(track.sends);
+      }
+      return entry;
+    }),
   });
 }
 

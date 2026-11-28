@@ -1,5 +1,6 @@
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createDefaultTrackSends } from "@composer/desktop/shared/track-sends";
 import { PALETTE } from "@/lib/ui/palette";
 import type { Project } from "./types";
 
@@ -156,5 +157,6 @@ export const DEMO_PROJECT: Project = {
     ...track,
     inserts: createDefaultTrackInserts(),
     automation: createDefaultTrackAutomation(),
+    sends: createDefaultTrackSends(),
   })) as Project["tracks"],
 };

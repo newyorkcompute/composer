@@ -29,10 +29,19 @@ import { projectEndBeat } from "@/lib/editor/clip-edit";
 import { DEMO_PROJECT } from "./demo";
 import {
   resetTrackInsert,
+  scrubInsertsSidechainForRemovedTracks,
   trackInsertsEqual,
+  updateCompressorSidechainSource,
   updateTrackInsertBypass,
   updateTrackInsertParam,
 } from "@composer/desktop/shared/track-inserts";
+import {
+  clampSendGain,
+  createTrackSend,
+  MAX_TRACK_SENDS,
+  scrubTrackSendsForRemovedTracks,
+  trackSendsEqual,
+} from "@composer/desktop/shared/track-sends";
 import {
   clearAutomationLane,
   deleteAutomationPoints,
@@ -48,8 +57,11 @@ import type {
   Project,
   ProjectPatch,
   ProjectStore,
+  SourceTrack,
   StoreAction,
+  TrackId,
 } from "./types";
+import { isAuxTrack, trackHasSends } from "./types";
 import { NOTE_NAMES, SCALE_NAMES } from "./types";
 
 const MAX_HISTORY = 50;
@@ -225,6 +237,12 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         tracks: [...project.tracks, action.track],
       }));
 
+    case "ADD_AUX_TRACK":
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: [...project.tracks, action.track],
+      }));
+
     case "ADD_AUDIO_CLIP":
       return withCommitted(state, (project) =>
         applyPatches(project, [
@@ -261,9 +279,28 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
           resolvedRemoved,
         );
       }
+      const scrubbedTracks = state.committed.tracks
+        .filter((t) => !ids.has(t.id))
+        .map((track) => {
+          const nextInserts = scrubInsertsSidechainForRemovedTracks(track.inserts, ids);
+          if (trackHasSends(track)) {
+            const nextSends = scrubTrackSendsForRemovedTracks(track.sends, ids);
+            if (
+              !trackSendsEqual(nextSends, track.sends) ||
+              nextInserts !== track.inserts
+            ) {
+              return { ...track, sends: nextSends, inserts: nextInserts };
+            }
+            return track;
+          }
+          if (nextInserts !== track.inserts) {
+            return { ...track, inserts: nextInserts };
+          }
+          return track;
+        });
       const next = {
         ...state.committed,
-        tracks: state.committed.tracks.filter((t) => !ids.has(t.id)),
+        tracks: scrubbedTracks,
         selection,
       };
       return {
@@ -273,6 +310,126 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         future: [],
         preview: null,
       };
+    }
+
+    case "ADD_TRACK_SEND": {
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || !trackHasSends(track) || track.locked) return state;
+      if (action.destTrackId === action.trackId) return state;
+      if (track.sends.length >= MAX_TRACK_SENDS) return state;
+      const dest = state.committed.tracks.find((t) => t.id === action.destTrackId);
+      if (!dest || !isAuxTrack(dest)) return state;
+      const gain = action.gain !== undefined ? clampSendGain(action.gain) : null;
+      if (action.gain !== undefined && gain === null) return state;
+      const send = createTrackSend(action.destTrackId, {
+        gain: gain ?? undefined,
+        preFader: action.preFader,
+      });
+      return withCommitted(state, (project) =>
+        mapSourceTrack(project, action.trackId, (source) => ({
+          ...source,
+          sends: [...source.sends, send],
+        })),
+      );
+    }
+
+    case "SET_TRACK_SEND_GAIN": {
+      const gain = clampSendGain(action.gain);
+      if (gain === null) return state;
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || !trackHasSends(track) || track.locked) return state;
+      const existing = track.sends.find((s) => s.id === action.sendId);
+      if (!existing || existing.gain === gain) return state;
+      return withCommitted(state, (project) =>
+        mapSourceTrack(project, action.trackId, (source) => ({
+          ...source,
+          sends: source.sends.map((s) =>
+            s.id === action.sendId ? { ...s, gain } : s,
+          ),
+        })),
+      );
+    }
+
+    case "SET_TRACK_SEND_PRE_FADER": {
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || !trackHasSends(track) || track.locked) return state;
+      const existing = track.sends.find((s) => s.id === action.sendId);
+      if (!existing || existing.preFader === action.preFader) return state;
+      return withCommitted(state, (project) =>
+        mapSourceTrack(project, action.trackId, (source) => ({
+          ...source,
+          sends: source.sends.map((s) =>
+            s.id === action.sendId ? { ...s, preFader: action.preFader } : s,
+          ),
+        })),
+      );
+    }
+
+    case "SET_TRACK_SEND_MUTE": {
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || !trackHasSends(track) || track.locked) return state;
+      const existing = track.sends.find((s) => s.id === action.sendId);
+      if (!existing || existing.muted === action.muted) return state;
+      return withCommitted(state, (project) =>
+        mapSourceTrack(project, action.trackId, (source) => ({
+          ...source,
+          sends: source.sends.map((s) =>
+            s.id === action.sendId ? { ...s, muted: action.muted } : s,
+          ),
+        })),
+      );
+    }
+
+    case "SET_TRACK_SEND_DEST": {
+      if (action.destTrackId === action.trackId) return state;
+      const dest = state.committed.tracks.find((t) => t.id === action.destTrackId);
+      if (!dest || !isAuxTrack(dest)) return state;
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || !trackHasSends(track) || track.locked) return state;
+      const existing = track.sends.find((s) => s.id === action.sendId);
+      if (!existing || existing.destTrackId === action.destTrackId) return state;
+      return withCommitted(state, (project) =>
+        mapSourceTrack(project, action.trackId, (source) => ({
+          ...source,
+          sends: source.sends.map((s) =>
+            s.id === action.sendId ? { ...s, destTrackId: action.destTrackId } : s,
+          ),
+        })),
+      );
+    }
+
+    case "REMOVE_TRACK_SEND": {
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || !trackHasSends(track) || track.locked) return state;
+      if (!track.sends.some((s) => s.id === action.sendId)) return state;
+      return withCommitted(state, (project) =>
+        mapSourceTrack(project, action.trackId, (source) => ({
+          ...source,
+          sends: source.sends.filter((s) => s.id !== action.sendId),
+        })),
+      );
+    }
+
+    case "SET_TRACK_COMPRESSOR_SIDECHAIN": {
+      const track = state.committed.tracks.find((t) => t.id === action.trackId);
+      if (!track || track.locked) return state;
+      const sourceId = action.sidechainSourceTrackId;
+      if (sourceId !== null) {
+        if (sourceId === action.trackId) return state;
+        const source = state.committed.tracks.find((t) => t.id === sourceId);
+        if (!source) return state;
+      }
+      const nextInserts = updateCompressorSidechainSource(
+        track.inserts,
+        action.sidechainSourceTrackId,
+      );
+      if (nextInserts === track.inserts) return state;
+      return withCommitted(state, (project) => ({
+        ...project,
+        tracks: project.tracks.map((t) =>
+          t.id === action.trackId ? { ...t, inserts: nextInserts } : t,
+        ),
+      }));
     }
 
     case "REORDER_TRACKS": {
@@ -649,5 +806,19 @@ function pushHistory(
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
+}
+
+function mapSourceTrack(
+  project: Project,
+  trackId: TrackId,
+  fn: (track: SourceTrack) => SourceTrack,
+): Project {
+  return {
+    ...project,
+    tracks: project.tracks.map((track) => {
+      if (track.id !== trackId || !trackHasSends(track)) return track;
+      return fn(track);
+    }),
+  };
 }
 
