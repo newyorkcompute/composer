@@ -458,6 +458,7 @@ export function projectPlaybackFingerprint(store: ProjectStore): string {
         mute: _mute,
         solo: _solo,
         inserts: _inserts,
+        fxRack: _fxRack,
         automation: _automation,
         ...track
       }) => track,
@@ -493,6 +494,7 @@ export function projectPlaybackContentLoadKey(store: ProjectStore): string {
         mute: _mute,
         solo: _solo,
         inserts: _inserts,
+        fxRack: _fxRack,
         automation: _automation,
         ...track
       }) => track,

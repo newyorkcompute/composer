@@ -213,6 +213,39 @@ describe("playback load keys", () => {
     expect(projectPlaybackMixLoadKey(store)).not.toBe(mixBefore);
   });
 
+  it("keeps content and fingerprint stable while bumping mix key for fx rack edits", () => {
+    let store = createInitialStore();
+    const contentBefore = projectPlaybackContentLoadKey(store);
+    const mixBefore = projectPlaybackMixLoadKey(store);
+    const fingerprintBefore = projectPlaybackFingerprint(store);
+
+    store = projectReducer(store, {
+      type: "ADD_TRACK_FX_PLUGIN",
+      trackId: "trk-drums",
+      pluginId: "composer.builtin.delay",
+    });
+
+    expect(projectPlaybackContentLoadKey(store)).toBe(contentBefore);
+    expect(projectPlaybackFingerprint(store)).toBe(fingerprintBefore);
+    expect(projectPlaybackMixLoadKey(store)).not.toBe(mixBefore);
+
+    const instanceId = store.committed.tracks.find((t) => t.id === "trk-drums")
+      ?.fxRack[0]?.instanceId;
+    expect(instanceId).toBeTruthy();
+
+    store = projectReducer(store, {
+      type: "SET_TRACK_FX_PLUGIN_PARAM",
+      trackId: "trk-drums",
+      instanceId: instanceId!,
+      param: "wet",
+      value: 0.4,
+    });
+
+    expect(projectPlaybackContentLoadKey(store)).toBe(contentBefore);
+    expect(projectPlaybackFingerprint(store)).toBe(fingerprintBefore);
+    expect(projectPlaybackMixLoadKey(store)).not.toBe(mixBefore);
+  });
+
   it("keeps content and fingerprint stable while bumping automation and mix keys", () => {
     let store = createInitialStore();
     const contentBefore = projectPlaybackContentLoadKey(store);

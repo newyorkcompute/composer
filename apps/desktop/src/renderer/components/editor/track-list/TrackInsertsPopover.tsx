@@ -18,7 +18,7 @@ import {
   subscribeTrackInsertWarnings,
 } from "@/lib/audio/track-insert-warning-store";
 import {
-  countEnabledTrackEffects,
+  countEnabledTrackInserts,
   trackInsertChainHeading,
 } from "@/lib/editor/track-insert-ui";
 import type { StoreAction, Track } from "@/lib/project";
@@ -54,7 +54,8 @@ export function TrackInsertsPopover({ track, dispatch }: TrackInsertsPopoverProp
   const [open, setOpen] = useState(false);
   const headerRef = useRef<HTMLHeadingElement>(null);
   const firstToggleRef = useRef<HTMLButtonElement>(null);
-  const enabledCount = countEnabledTrackEffects(track.inserts, track.fxRack);
+  // Classic insert slots only — hosted plugins must not light the FX chrome.
+  const enabledCount = countEnabledTrackInserts(track.inserts);
   const fxLabel = `${track.name} effects (${enabledCount} enabled)`;
   const warnings = useTrackWarnings(track.id);
 

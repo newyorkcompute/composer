@@ -1,6 +1,7 @@
 import type { Track } from "@/lib/project";
 import { withDefaultTrackInserts } from "@/lib/project/test-fixtures";
 import type { InstrumentId } from "@/lib/audio/instruments";
+import type { PluginRackInstance } from "@composer/desktop/shared/plugins";
 import {
   createDefaultTrackInserts,
   type TrackInserts,
@@ -11,6 +12,7 @@ export function createMidiTrackFixture(
   overrides: {
     id?: string;
     inserts?: TrackInserts;
+    fxRack?: PluginRackInstance[];
     locked?: boolean;
     name?: string;
   } = {},
@@ -29,5 +31,6 @@ export function createMidiTrackFixture(
       clips: [],
     }),
     inserts: overrides.inserts ?? createDefaultTrackInserts(),
+    fxRack: overrides.fxRack ?? [],
   };
 }

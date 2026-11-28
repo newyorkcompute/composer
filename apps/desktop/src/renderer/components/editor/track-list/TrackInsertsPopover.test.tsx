@@ -77,6 +77,28 @@ describe("TrackInsertsPopover", () => {
     expect(within(trigger).getByText("2")).toBeInTheDocument();
   });
 
+  it("does not mark FX active for hosted plugins alone", () => {
+    renderPopover(
+      <TrackInsertsPopover
+        track={createMidiTrackFixture({
+          fxRack: [
+            {
+              instanceId: "fx-1",
+              pluginId: "composer.builtin.delay",
+              bypass: false,
+              params: { delayTime: 0.25, feedback: 0.3, wet: 0.5 },
+            },
+          ],
+        })}
+        dispatch={vi.fn()}
+      />,
+    );
+
+    const trigger = screen.getByRole("button", { name: "Lead effects (0 enabled)" });
+    expect(trigger).not.toHaveClass("is-active");
+    expect(within(trigger).queryByText("1")).not.toBeInTheDocument();
+  });
+
   it("dispatches bypass and reset actions once", async () => {
     const user = userEvent.setup();
     const dispatch = vi.fn();
