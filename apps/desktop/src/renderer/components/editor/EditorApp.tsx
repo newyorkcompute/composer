@@ -46,6 +46,7 @@ import { useAudioStemSeparationTarget } from "@/hooks/useAudioStemSeparationTarg
 import { usePreviewActions, PreviewActionsProvider } from "@/hooks/PreviewActionsProvider";
 import { GlobalPreviewBanner } from "./GlobalPreviewBanner";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
+import { projectWindowTitle } from "@/lib/editor/project-window-title";
 import { useActiveEditingSurface } from "@/hooks/useActiveEditingSurface";
 import { useEditorFileImport } from "@/hooks/useEditorFileImport";
 import { useEditorShell } from "@/hooks/useEditorShell";
@@ -53,6 +54,14 @@ import { cn } from "@/lib/utils";
 
 function EditorAppInner() {
   const { project, store, dispatch } = useProjectStore();
+  const windowTitle = projectWindowTitle(project.name);
+
+  useEffect(() => {
+    document.title = windowTitle;
+    return () => {
+      document.title = "Composer";
+    };
+  }, [windowTitle]);
   const { projectSessionReady } = useProjectStoreMeta();
   useArrangementSessionProjectSync();
   useClearTrackSelectionOnOutsideClick();
@@ -329,6 +338,7 @@ function EditorAppInner() {
       onDragLeave={handleFileDragLeave}
       onDrop={handleFileDrop}
     >
+      <h1 className="sr-only">{windowTitle}</h1>
       {isFileDragOver && (
         <div className="editor-file-drop-overlay" aria-hidden>
           <div className="editor-file-drop-message">Drop MIDI, audio, or a library sample to import</div>
