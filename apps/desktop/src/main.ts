@@ -361,6 +361,17 @@ const createWindow = () => {
       void revealDevRenderer(mainWindow);
     }
   });
+  mainWindow.webContents.on(
+    "did-fail-load",
+    (_event, errorCode, errorDescription, _validatedURL, isMainFrame) => {
+      // -3 is ERR_ABORTED, which fires when will-navigate cancels a load.
+      if (!isMainFrame || errorCode === -3) return;
+      console.error(
+        `Composer window failed to load (${errorCode}): ${errorDescription}`,
+      );
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.show();
+    },
+  );
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   mainWindow.webContents.on("will-navigate", (event, url) => {
     const allowedUrl =
