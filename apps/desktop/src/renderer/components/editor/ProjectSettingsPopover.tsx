@@ -40,16 +40,29 @@ export function ProjectSettingsPopover({
   const { project, dispatch } = useProjectStore();
   const fieldId = useId();
   const tempoId = `${fieldId}-tempo`;
+  const meterBeatsId = `${fieldId}-meter-beats`;
+  const meterUnitId = `${fieldId}-meter-unit`;
   const keyId = `${fieldId}-key`;
   const scaleId = `${fieldId}-scale`;
   const lengthId = `${fieldId}-length`;
   const [tempoDraft, setTempoDraft] = useState(String(project.tempo));
+  const [meterBeatsDraft, setMeterBeatsDraft] = useState(
+    String(project.timeSignature.beatsPerBar),
+  );
+  const [meterUnitDraft, setMeterUnitDraft] = useState(
+    String(project.timeSignature.beatUnit),
+  );
   const [lengthDraft, setLengthDraft] = useState(String(project.lengthBars));
   const skipBlurCommitRef = useRef(false);
 
   useEffect(() => {
     setTempoDraft(String(project.tempo));
   }, [project.tempo]);
+
+  useEffect(() => {
+    setMeterBeatsDraft(String(project.timeSignature.beatsPerBar));
+    setMeterUnitDraft(String(project.timeSignature.beatUnit));
+  }, [project.timeSignature.beatUnit, project.timeSignature.beatsPerBar]);
 
   useEffect(() => {
     setLengthDraft(String(project.lengthBars));
@@ -73,6 +86,27 @@ export function ProjectSettingsPopover({
     dispatch({ type: "SET_LENGTH_BARS", lengthBars: parsed });
   };
 
+  const commitTimeSignature = () => {
+    const beatsPerBar = Number.parseInt(meterBeatsDraft, 10);
+    const beatUnit = Number.parseInt(meterUnitDraft, 10);
+    if (
+      !Number.isFinite(beatsPerBar) ||
+      !Number.isFinite(beatUnit) ||
+      beatsPerBar < 1 ||
+      beatsPerBar > 32 ||
+      beatUnit < 1 ||
+      beatUnit > 32
+    ) {
+      setMeterBeatsDraft(String(project.timeSignature.beatsPerBar));
+      setMeterUnitDraft(String(project.timeSignature.beatUnit));
+      return;
+    }
+    dispatch({
+      type: "SET_TIME_SIGNATURE",
+      timeSignature: { beatsPerBar, beatUnit },
+    });
+  };
+
   const handleTempoBlur = () => {
     if (skipBlurCommitRef.current) {
       skipBlurCommitRef.current = false;
@@ -92,6 +126,8 @@ export function ProjectSettingsPopover({
   const discardNumberDrafts = () => {
     skipBlurCommitRef.current = true;
     setTempoDraft(String(project.tempo));
+    setMeterBeatsDraft(String(project.timeSignature.beatsPerBar));
+    setMeterUnitDraft(String(project.timeSignature.beatUnit));
     setLengthDraft(String(project.lengthBars));
   };
 
@@ -157,6 +193,55 @@ export function ProjectSettingsPopover({
                   aria-label="Tempo in BPM"
                 />
                 <span className="shrink-0 text-xs text-muted-foreground">BPM</span>
+              </div>
+            </div>
+
+            <div className="grid gap-1">
+              <span className="text-xs text-muted-foreground">Time signature</span>
+              <div className="flex items-center gap-1.5">
+                <Input
+                  id={meterBeatsId}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={32}
+                  step={1}
+                  mono
+                  numeric
+                  value={meterBeatsDraft}
+                  onChange={(event) => setMeterBeatsDraft(event.target.value)}
+                  onBlur={() => {
+                    if (skipBlurCommitRef.current) {
+                      skipBlurCommitRef.current = false;
+                      return;
+                    }
+                    commitTimeSignature();
+                  }}
+                  onKeyDown={handleNumberKeyDown}
+                  aria-label="Beats per bar"
+                />
+                <span className="shrink-0 text-xs text-muted-foreground">/</span>
+                <Input
+                  id={meterUnitId}
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={32}
+                  step={1}
+                  mono
+                  numeric
+                  value={meterUnitDraft}
+                  onChange={(event) => setMeterUnitDraft(event.target.value)}
+                  onBlur={() => {
+                    if (skipBlurCommitRef.current) {
+                      skipBlurCommitRef.current = false;
+                      return;
+                    }
+                    commitTimeSignature();
+                  }}
+                  onKeyDown={handleNumberKeyDown}
+                  aria-label="Beat unit"
+                />
               </div>
             </div>
 

@@ -39,6 +39,8 @@ export interface ProjectOverviewResult {
   key: string;
   scale: string;
   timeSignature: string;
+  tempoMapPointCount: number;
+  meterMapPointCount: number;
   lengthBars: number;
   scopeFingerprint: string;
   scopedOverview: ScopedOverview;
@@ -261,6 +263,8 @@ export function buildProjectOverview(
     key: project.key,
     scale: project.scale,
     timeSignature: `${project.timeSignature.beatsPerBar}/${project.timeSignature.beatUnit}`,
+    tempoMapPointCount: project.tempoMap.length,
+    meterMapPointCount: project.meterMap.length,
     lengthBars: project.lengthBars,
     scopeFingerprint,
     scopedOverview: scopedOverviewSchema.parse(scopedOverview),

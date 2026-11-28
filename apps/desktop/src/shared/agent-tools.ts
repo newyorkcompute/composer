@@ -2,6 +2,11 @@ import { z } from "zod";
 
 import { NOTE_NAMES } from "./music-theory";
 import {
+  TEMPO_BPM_MAX,
+  TEMPO_BPM_MIN,
+  timeSignatureSchema,
+} from "./tempo-meter-map";
+import {
   barRangeSchema,
   melodyDirectionSchema,
 } from "./composer-planner-schema";
@@ -502,8 +507,42 @@ export const AGENT_TOOL_DEFINITIONS = {
     inputSchema: z.object({ sectionId: z.string().min(1) }),
   },
   setTempo: {
-    description: "Set the project tempo in BPM (20-300). Applied immediately (undoable).",
-    inputSchema: z.object({ tempo: z.number().min(20).max(300) }),
+    description:
+      "Set the origin tempo in BPM (beat 0). Applied immediately (undoable).",
+    inputSchema: z.object({ tempo: z.number().min(TEMPO_BPM_MIN).max(TEMPO_BPM_MAX) }),
+  },
+  setTimeSignature: {
+    description:
+      "Set the origin time signature (bar 0). Applied immediately (undoable).",
+    inputSchema: z.object({ timeSignature: timeSignatureSchema }),
+  },
+  upsertTempoMapPoint: {
+    description:
+      "Add or update a tempo change at a project beat (step BPM). Beat 0 updates origin tempo. Applied immediately (undoable).",
+    inputSchema: z.object({
+      beat: z.number().finite().min(0),
+      bpm: z.number().min(TEMPO_BPM_MIN).max(TEMPO_BPM_MAX),
+      pointId: z.string().min(1).optional(),
+    }),
+  },
+  deleteTempoMapPoint: {
+    description:
+      "Remove a tempo map point by id. Cannot delete the origin at beat 0. Applied immediately (undoable).",
+    inputSchema: z.object({ pointId: z.string().min(1) }),
+  },
+  upsertMeterMapPoint: {
+    description:
+      "Add or update a meter change at an integer bar boundary. Bar 0 updates origin time signature. Applied immediately (undoable).",
+    inputSchema: z.object({
+      bar: z.number().int().min(0),
+      timeSignature: timeSignatureSchema,
+      pointId: z.string().min(1).optional(),
+    }),
+  },
+  deleteMeterMapPoint: {
+    description:
+      "Remove a meter map point by id. Cannot delete the origin at bar 0. Applied immediately (undoable).",
+    inputSchema: z.object({ pointId: z.string().min(1) }),
   },
   setKey: {
     description: "Set the project key. Applied immediately (undoable).",

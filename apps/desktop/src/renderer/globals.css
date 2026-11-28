@@ -912,6 +912,12 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   background: var(--surface-2);
 }
 
+.editor-tempo-meter-gutter {
+  height: 22px;
+  border-bottom: 1px solid color-mix(in oklab, var(--border-subtle) 74%, transparent);
+  background: var(--surface-2);
+}
+
 .editor-ruler-gutter {
   position: relative;
   height: calc(var(--editor-cycle-lane-height) + 28px);
@@ -968,6 +974,84 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   height: 32px;
   background: var(--surface-2);
   border-bottom: 1px solid color-mix(in oklab, var(--border-subtle) 74%, transparent);
+}
+
+.editor-tempo-meter-lane {
+  position: relative;
+  width: var(--tempo-meter-lane-width);
+  height: 22px;
+  background: var(--surface-2);
+  border-bottom: 1px solid color-mix(in oklab, var(--border-subtle) 74%, transparent);
+  cursor: crosshair;
+}
+
+.editor-tempo-meter-marker {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  left: var(--tempo-meter-marker-left);
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 96px;
+  padding: 0 0.35rem;
+  border: none;
+  border-radius: var(--radius-control);
+  font-size: 10px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    outline-color var(--motion-fast) var(--ease-out),
+    background-color var(--motion-fast) var(--ease-out);
+}
+
+.editor-tempo-meter-marker.is-tempo {
+  background: color-mix(in oklab, var(--blue-500) 26%, var(--surface-1));
+  color: var(--blue-200);
+  outline: 1px solid color-mix(in oklab, var(--blue-400) 40%, transparent);
+}
+
+.editor-tempo-meter-marker.is-meter {
+  background: color-mix(in oklab, var(--tan-500) 24%, var(--surface-1));
+  color: var(--tan-100);
+  outline: 1px solid color-mix(in oklab, var(--tan-400) 38%, transparent);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .editor-tempo-meter-marker:hover {
+    outline-color: color-mix(in oklab, var(--base-white) 48%, transparent);
+  }
+}
+
+.editor-tempo-meter-marker:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+.editor-tempo-meter-marker-label {
+  pointer-events: none;
+}
+
+.editor-tempo-meter-inline-input {
+  height: 18px;
+  min-width: 2.5rem;
+  padding: 0 0.25rem;
+  font-size: 10px;
+}
+
+.editor-tempo-meter-inline-input.is-narrow {
+  min-width: 1.75rem;
+  width: 1.75rem;
+}
+
+.editor-tempo-meter-meter-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.125rem;
 }
 
 .editor-section-chip {

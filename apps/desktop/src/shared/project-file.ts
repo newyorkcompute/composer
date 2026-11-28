@@ -725,8 +725,15 @@ function migrateProjectToV11(project: LegacyV10Project): LegacyV11Project {
 function migrateProjectToV12(project: LegacyV11Project): z.infer<typeof projectSchema> {
   return {
     ...project,
-    tempoMap: createDefaultTempoMap(project.tempo, () => "legacy-tempo-origin"),
-    meterMap: createDefaultMeterMap(project.timeSignature, () => "legacy-meter-origin"),
+    tempoMap: [...cloneTempoMap(
+      createDefaultTempoMap(project.tempo, () => "legacy-tempo-origin"),
+    )],
+    meterMap: [...cloneMeterMap(
+      createDefaultMeterMap(project.timeSignature, () => "legacy-meter-origin"),
+    ).map((point) => ({
+      ...point,
+      timeSignature: { ...point.timeSignature },
+    }))],
   };
 }
 

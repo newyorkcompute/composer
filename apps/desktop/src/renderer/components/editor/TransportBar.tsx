@@ -22,7 +22,13 @@ import { useProjectExport, type ExportNotice } from "@/hooks/useProjectExport";
 import { type RecordingNotice } from "@/hooks/useRecording";
 import { useProjectContent, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
-import { transportBeatDigits } from "@/lib/editor/transport-readout";
+import { formatTimeSignatureLabel } from "@/lib/editor/tempo-meter-lane-edit";
+import {
+  transportBeatDigitsFromMeterMap,
+  transportTimeSignatureAtBeat,
+} from "@/lib/editor/transport-readout";
+import type { MeterMap, TempoMap } from "@composer/desktop/shared/tempo-meter-map";
+import { tempoAtBeat } from "@composer/desktop/shared/tempo-meter-map";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { compactScaleLabel, scaleLabel } from "@/lib/music/scale-labels";
 import { barsToBeats } from "@/lib/project";
@@ -46,44 +52,69 @@ interface TransportBarProps {
 }
 
 function TransportBeatReadout({
-  tempo,
+  tempoMap,
+  meterMap,
   projectKey,
   scaleLabelText,
   compactScaleLabelText,
-  timeSignature,
   settingsOpen,
   onTempoClick,
   onSettingsOpenChange,
 }: {
-  tempo: number;
+  tempoMap: TempoMap;
+  meterMap: MeterMap;
   projectKey: string;
   scaleLabelText: string;
   compactScaleLabelText: string;
-  timeSignature: { beatsPerBar: number; beatUnit: number };
   settingsOpen: boolean;
   onTempoClick: () => void;
   onSettingsOpenChange: (open: boolean) => void;
 }) {
   const barRef = useRef<HTMLSpanElement>(null);
   const beatRef = useRef<HTMLSpanElement>(null);
-  const lastDigitsRef = useRef<{ bar: string; beat: string } | null>(null);
-  const initialDigits = transportBeatDigits(playbackEngine.getCurrentBeat(), timeSignature);
+  const tempoRef = useRef<HTMLSpanElement>(null);
+  const meterRef = useRef<HTMLSpanElement>(null);
+  const lastPaintRef = useRef<{
+    bar: string;
+    beat: string;
+    tempo: number;
+    meter: string;
+  } | null>(null);
+  const initialBeat = playbackEngine.getCurrentBeat();
+  const initialDigits = transportBeatDigitsFromMeterMap(initialBeat, meterMap);
+  const initialTempo = tempoAtBeat(tempoMap, initialBeat);
+  const initialMeter = formatTimeSignatureLabel(
+    transportTimeSignatureAtBeat(initialBeat, meterMap),
+  );
 
   useLayoutEffect(() => {
     const paintBeat = (projectBeat: number) => {
-      const digits = transportBeatDigits(projectBeat, timeSignature);
-      const last = lastDigitsRef.current;
-      if (last?.bar === digits.bar && last?.beat === digits.beat) return;
-      lastDigitsRef.current = digits;
+      const digits = transportBeatDigitsFromMeterMap(projectBeat, meterMap);
+      const bpm = tempoAtBeat(tempoMap, projectBeat);
+      const meter = formatTimeSignatureLabel(
+        transportTimeSignatureAtBeat(projectBeat, meterMap),
+      );
+      const last = lastPaintRef.current;
+      if (
+        last?.bar === digits.bar &&
+        last?.beat === digits.beat &&
+        last?.tempo === bpm &&
+        last?.meter === meter
+      ) {
+        return;
+      }
+      lastPaintRef.current = { ...digits, tempo: bpm, meter };
       if (barRef.current) barRef.current.textContent = digits.bar;
       if (beatRef.current) beatRef.current.textContent = digits.beat;
+      if (tempoRef.current) tempoRef.current.textContent = `${bpm} BPM`;
+      if (meterRef.current) meterRef.current.textContent = meter;
     };
 
     paintBeat(playbackEngine.getCurrentBeat());
     return playbackEngine.subscribe((snapshot) => {
       paintBeat(snapshot.currentBeat);
     });
-  }, [timeSignature]);
+  }, [meterMap, tempoMap]);
 
   return (
     <div className="editor-transport-readout" aria-live="polite">
@@ -99,9 +130,20 @@ function TransportBeatReadout({
           type="button"
           className="text-muted-foreground hover:text-foreground transition-colors"
           onClick={onTempoClick}
-          aria-label={`Tempo ${tempo} BPM. Open project settings`}
+          aria-label={`Tempo ${initialTempo} BPM. Open project settings`}
         >
-          {tempo} BPM
+          <span ref={tempoRef}>{initialTempo} BPM</span>
+        </button>
+        <span className="editor-transport-readout-sep" aria-hidden>
+          ·
+        </span>
+        <button
+          type="button"
+          className="text-muted-foreground hover:text-foreground transition-colors"
+          onClick={onTempoClick}
+          aria-label={`Time signature ${initialMeter}. Open project settings`}
+        >
+          <span ref={meterRef}>{initialMeter}</span>
         </button>
       </span>
       <span className="editor-transport-readout-key">
@@ -262,11 +304,11 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
           </span>
         </div>
         <TransportBeatReadout
-          tempo={project.tempo}
+          tempoMap={project.tempoMap}
+          meterMap={project.meterMap}
           projectKey={project.key}
           scaleLabelText={scaleLabel(project.scale)}
           compactScaleLabelText={compactScaleLabel(project.key, project.scale)}
-          timeSignature={project.timeSignature}
           settingsOpen={settingsOpen}
           onTempoClick={() => setSettingsOpen(true)}
           onSettingsOpenChange={setSettingsOpen}

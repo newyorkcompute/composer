@@ -2,6 +2,7 @@
 
 import type { RefObject } from "react";
 import { SectionAddButton, SectionLane } from "./SectionLane";
+import { TempoMeterLane } from "./TempoMeterLane";
 import { TimelineRuler } from "./TimelineRuler";
 import { TrackList } from "./TrackList";
 import { ClipLane } from "./ClipLane";
@@ -50,6 +51,7 @@ export function ArrangementGrid({
           <div className="editor-section-gutter">
             <SectionAddButton />
           </div>
+          <div className="editor-tempo-meter-gutter" aria-hidden />
           <div className="editor-ruler-gutter" aria-hidden />
         </div>
         <div
@@ -59,6 +61,7 @@ export function ArrangementGrid({
           title="Scroll horizontally · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom"
         >
           <SectionLane />
+          <TempoMeterLane />
           <TimelineRuler />
         </div>
       </div>

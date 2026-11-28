@@ -1323,6 +1323,67 @@ export async function executeChatTool(
         return { ok: true, tempo: deps.getStore().committed.tempo };
       }
 
+      case "setTimeSignature": {
+        const { timeSignature } = input as {
+          timeSignature: { beatsPerBar: number; beatUnit: number };
+        };
+        deps.dispatch({ type: "SET_TIME_SIGNATURE", timeSignature });
+        return {
+          ok: true,
+          timeSignature: deps.getStore().committed.timeSignature,
+        };
+      }
+
+      case "upsertTempoMapPoint": {
+        const { beat, bpm, pointId } = input as {
+          beat: number;
+          bpm: number;
+          pointId?: string;
+        };
+        deps.dispatch({
+          type: "UPSERT_TEMPO_MAP_POINT",
+          point: { id: pointId, beat, bpm },
+        });
+        const project = deps.getStore().committed;
+        return { ok: true, tempoMap: project.tempoMap, tempo: project.tempo };
+      }
+
+      case "deleteTempoMapPoint": {
+        const { pointId } = input as { pointId: string };
+        deps.dispatch({ type: "DELETE_TEMPO_MAP_POINT", pointId });
+        const project = deps.getStore().committed;
+        return { ok: true, tempoMap: project.tempoMap, tempo: project.tempo };
+      }
+
+      case "upsertMeterMapPoint": {
+        const { bar, timeSignature, pointId } = input as {
+          bar: number;
+          timeSignature: { beatsPerBar: number; beatUnit: number };
+          pointId?: string;
+        };
+        deps.dispatch({
+          type: "UPSERT_METER_MAP_POINT",
+          point: { id: pointId, bar, timeSignature },
+        });
+        const project = deps.getStore().committed;
+        return {
+          ok: true,
+          meterMap: project.meterMap,
+          timeSignature: project.timeSignature,
+        };
+      }
+
+      case "deleteMeterMapPoint": {
+        const { pointId } = input as { pointId: string };
+        deps.dispatch({ type: "DELETE_METER_MAP_POINT", pointId });
+        const project = deps.getStore().committed;
+        return {
+          ok: true,
+          meterMap: project.meterMap,
+          timeSignature: project.timeSignature,
+        };
+      }
+
       case "setKey": {
         const { key } = input as { key: never };
         deps.dispatch({ type: "SET_KEY", key });
