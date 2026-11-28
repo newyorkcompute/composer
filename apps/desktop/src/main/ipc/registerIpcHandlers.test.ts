@@ -56,7 +56,7 @@ describe("registerIpcHandlers", () => {
       finetuneSelection: {} as never,
       agentService: {} as never,
       chatStore: {} as never,
-      mcpServer: { getStatus: () => ({ running: false, url: null, token: "token" }) } as never,
+      mcpServer: { getStatus: () => ({ running: false, url: null }) } as never,
       toolBridge: { setReady: () => undefined, settle: () => undefined } as never,
       rebuildApplicationMenu: async () => {},
       dialogError: async () => {},

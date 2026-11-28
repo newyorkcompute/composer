@@ -40,7 +40,7 @@ export function McpSettingsSection() {
     };
   }, []);
 
-  const config = status ? cursorMcpClientConfig(status) : "";
+  const config = status ? cursorMcpClientConfig(status.url) : "";
 
   const copyConfig = useCallback(async () => {
     if (!status?.running || !config) return;
@@ -72,7 +72,7 @@ export function McpSettingsSection() {
           </div>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             External clients can control the open project with the same editor
-            tools as Composer chat. The server listens on localhost only and
+            tools as Composer chat. Connect to the localhost URL. The server
             does not expose model API keys.
           </p>
         </div>
@@ -101,7 +101,7 @@ export function McpSettingsSection() {
           <textarea
             id="mcp-client-config"
             readOnly
-            rows={8}
+            rows={6}
             spellCheck={false}
             value={config}
             className="mt-2 w-full resize-none rounded-md border border-border bg-black/20 p-3 font-mono text-xs leading-relaxed text-foreground"

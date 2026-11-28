@@ -37,21 +37,13 @@ describe("editor MCP tool catalog", () => {
 });
 
 describe("cursor MCP client config", () => {
-  it("points at the loopback endpoint and bearer token", () => {
-    const config = JSON.parse(
-      cursorMcpClientConfig({
-        url: mcpEndpoint(47321),
-        token: "local-token",
-      }),
-    ) as {
-      mcpServers: {
-        composer: { url: string; headers: { Authorization: string } };
-      };
+  it("points at the loopback endpoint", () => {
+    const config = JSON.parse(cursorMcpClientConfig(mcpEndpoint(47321))) as {
+      mcpServers: { composer: { url: string } };
     };
-    expect(config.mcpServers.composer.url).toBe("http://127.0.0.1:47321/mcp");
-    expect(config.mcpServers.composer.headers.Authorization).toBe(
-      "Bearer local-token",
-    );
+    expect(config.mcpServers.composer).toEqual({
+      url: "http://127.0.0.1:47321/mcp",
+    });
   });
 });
 

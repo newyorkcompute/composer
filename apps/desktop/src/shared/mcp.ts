@@ -55,7 +55,6 @@ export interface McpServerStatus {
   running: boolean;
   /** Loopback endpoint, including /mcp. Null when the server is not listening. */
   url: string | null;
-  token: string;
 }
 
 export const mcpToolCallRequestSchema = z.object({
@@ -79,17 +78,12 @@ export function mcpEndpoint(port: number): string {
   return `http://${COMPOSER_MCP_HOST}:${port}${COMPOSER_MCP_PATH}`;
 }
 
-export function cursorMcpClientConfig(
-  status: Pick<McpServerStatus, "url" | "token">,
-): string {
+export function cursorMcpClientConfig(url: string | null): string {
   return JSON.stringify(
     {
       mcpServers: {
         composer: {
-          url: status.url,
-          headers: {
-            Authorization: `Bearer ${status.token}`,
-          },
+          url,
         },
       },
     },

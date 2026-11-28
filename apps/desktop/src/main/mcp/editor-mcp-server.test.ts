@@ -3,8 +3,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { EditorMcpServer } from "./editor-mcp-server";
 
-const TOKEN = "test-token-value";
-
 describe("EditorMcpServer", () => {
   const servers: EditorMcpServer[] = [];
 
@@ -12,7 +10,7 @@ describe("EditorMcpServer", () => {
     await Promise.all(servers.splice(0).map((server) => server.stop()));
   });
 
-  it("binds loopback, requires the bearer token, and forwards tool calls", async () => {
+  it("binds loopback and forwards tool calls without a token", async () => {
     const calls: Array<{ name: string; input: unknown }> = [];
     const server = await startServer(async (name, input) => {
       calls.push({ name, input });
@@ -21,30 +19,20 @@ describe("EditorMcpServer", () => {
     const status = server.getStatus();
     expect(status.running).toBe(true);
     expect(status.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
-    expect(status.token).toBe(TOKEN);
-
-    const unauthorized = await post(status.url!, {
-      token: "nope",
-      body: initializeBody(),
-    });
-    expect(unauthorized.status).toBe(401);
 
     const forbidden = await post(status.url!, {
-      token: TOKEN,
       origin: "https://evil.example",
       body: initializeBody(),
     });
     expect(forbidden.status).toBe(403);
 
     const wrongHost = await post(status.url!, {
-      token: TOKEN,
       host: "evil.example",
       body: initializeBody(),
     });
     expect(wrongHost.status).toBe(403);
 
     const initialized = await post(status.url!, {
-      token: TOKEN,
       body: initializeBody(),
     });
     expect(initialized.status).toBe(200);
@@ -53,13 +41,11 @@ describe("EditorMcpServer", () => {
     });
 
     const notification = await post(status.url!, {
-      token: TOKEN,
       body: { jsonrpc: "2.0", method: "notifications/initialized" },
     });
     expect(notification.status).toBe(202);
 
     const called = await post(status.url!, {
-      token: TOKEN,
       body: {
         jsonrpc: "2.0",
         id: 2,
@@ -76,7 +62,6 @@ describe("EditorMcpServer", () => {
   it("rejects an oversized body before running a tool", async () => {
     const callTool = vi.fn(async () => ({ ok: true }));
     const server = new EditorMcpServer({
-      token: TOKEN,
       port: 0,
       maxBodyBytes: 32,
       callTool,
@@ -85,7 +70,6 @@ describe("EditorMcpServer", () => {
     await server.start();
 
     const response = await post(server.getStatus().url!, {
-      token: TOKEN,
       body: { padding: "x".repeat(64) },
     });
 
@@ -103,7 +87,7 @@ describe("EditorMcpServer", () => {
           port: url.port,
           path: url.pathname,
           method: "GET",
-          headers: { authorization: `Bearer ${TOKEN}` },
+          headers: {},
         },
         (incoming) => {
           incoming.resume();
@@ -119,7 +103,7 @@ describe("EditorMcpServer", () => {
   async function startServer(
     callTool: (name: string, input: unknown) => Promise<unknown>,
   ): Promise<EditorMcpServer> {
-    const server = new EditorMcpServer({ token: TOKEN, port: 0, callTool });
+    const server = new EditorMcpServer({ port: 0, callTool });
     servers.push(server);
     await server.start();
     return server;
@@ -141,7 +125,7 @@ function initializeBody(): unknown {
 
 function post(
   url: string,
-  options: { token: string; body: unknown; origin?: string; host?: string },
+  options: { body: unknown; origin?: string; host?: string },
 ): Promise<{ status: number; json: unknown }> {
   const target = new URL(url);
   const payload = JSON.stringify(options.body);
@@ -154,7 +138,6 @@ function post(
         method: "POST",
         headers: {
           host: options.host ?? `${target.hostname}:${target.port}`,
-          authorization: `Bearer ${options.token}`,
           "content-type": "application/json",
           accept: "application/json, text/event-stream",
           "content-length": Buffer.byteLength(payload),

@@ -15,7 +15,6 @@ describe("McpSettingsSection", () => {
     status.mockResolvedValue({
       running: true,
       url: "http://127.0.0.1:47321/mcp",
-      token: "local-token",
     });
     window.composer = {
       mcp: {
@@ -37,7 +36,7 @@ describe("McpSettingsSection", () => {
     expect(await screen.findByText("http://127.0.0.1:47321/mcp")).toBeInTheDocument();
     expect(
       (screen.getByLabelText("Client configuration") as HTMLTextAreaElement).value,
-    ).toContain("Bearer local-token");
+    ).toContain("http://127.0.0.1:47321/mcp");
 
     await user.click(screen.getByRole("button", { name: "Copy configuration" }));
     expect(writeText).toHaveBeenCalledWith(

@@ -23,7 +23,6 @@ import { MusicFinetuneSelectionStore } from "./main/music-finetune-selection-sto
 import { MusicFinetuneService } from "./main/music-finetune-service";
 import { registerIpcHandlers, type MainAppState } from "./main/ipc";
 import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
-import { loadOrCreateMcpToken } from "./main/mcp/mcp-token";
 import { RendererEditorToolBridge } from "./main/mcp/renderer-tool-bridge";
 import { SampleLibraryService } from "./main/sample-library-service";
 import { ProjectService } from "./main/project-service";
@@ -510,7 +509,6 @@ app.whenReady().then(async () => {
     },
   });
   const mcpServer = new EditorMcpServer({
-    token: loadOrCreateMcpToken(app.getPath("userData")),
     callTool: (name, input) => toolBridge.call(name, input),
   });
   await mcpServer.start();

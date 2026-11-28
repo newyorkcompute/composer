@@ -11,10 +11,8 @@ import {
   mcpEndpoint,
   type McpServerStatus,
 } from "../../shared/mcp";
-import { mcpTokensMatch } from "./mcp-token";
 
 export interface EditorMcpServerOptions extends McpToolCaller {
-  token: string;
   /** Preferred port. Port 0 asks the OS for an ephemeral port. */
   port?: number;
   portAttempts?: number;
@@ -22,20 +20,17 @@ export interface EditorMcpServerOptions extends McpToolCaller {
 }
 
 /**
- * Loopback MCP server. Clients authenticate with the bearer token from
- * Settings. Host and Origin checks reject DNS-rebinding pages that point at
- * this port.
+ * Loopback MCP server. Any client that can reach 127.0.0.1 can call it.
+ * Host and Origin checks reject DNS-rebinding pages that point at this port.
  */
 export class EditorMcpServer {
   private httpServer: http.Server | null = null;
-  private readonly token: string;
   private readonly preferredPort: number;
   private readonly portAttempts: number;
   private readonly maxBodyBytes: number;
   private readonly callTool: McpToolCaller["callTool"];
 
   constructor(options: EditorMcpServerOptions) {
-    this.token = options.token;
     this.preferredPort = options.port ?? COMPOSER_MCP_PORT;
     this.portAttempts =
       options.port === 0 ? 1 : (options.portAttempts ?? COMPOSER_MCP_PORT_ATTEMPTS);
@@ -48,7 +43,6 @@ export class EditorMcpServer {
     return {
       running: port !== null,
       url: port === null ? null : mcpEndpoint(port),
-      token: this.token,
     };
   }
 
@@ -178,12 +172,6 @@ export class EditorMcpServer {
       writeJson(response, 403, { error: "Forbidden" });
       return;
     }
-    const provided = bearerToken(headerValue(request.headers.authorization));
-    if (!provided || !mcpTokensMatch(provided, this.token)) {
-      discardBody(request);
-      writeJson(response, 401, { error: "Unauthorized" });
-      return;
-    }
     if (!acceptsJson(headerValue(request.headers.accept))) {
       discardBody(request);
       writeJson(response, 406, { error: "Not acceptable" });
@@ -257,12 +245,6 @@ function isLoopbackAddress(address: string | undefined): boolean {
     address === "::1" ||
     address === "::ffff:127.0.0.1"
   );
-}
-
-function bearerToken(header: string | undefined): string | null {
-  if (!header) return null;
-  const match = /^Bearer\s+(\S+)$/i.exec(header.trim());
-  return match?.[1] ?? null;
 }
 
 function acceptsJson(accept: string | undefined): boolean {

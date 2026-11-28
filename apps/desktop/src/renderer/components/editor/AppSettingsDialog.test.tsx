@@ -117,7 +117,6 @@ function createComposerMock(): ComposerDesktopApi {
       status: vi.fn().mockResolvedValue({
         running: true,
         url: "http://127.0.0.1:47321/mcp",
-        token: "local-token",
       }),
       setReady: vi.fn(),
       onToolCall: vi.fn(() => () => undefined),
