@@ -20,12 +20,19 @@ export function isPointerInsideComposerPanel(target: EventTarget | null): boolea
   return isPointerInsideSelector(target, ".editor-composer");
 }
 
+/** Whether a pointer target lies inside the docked Ableton-style device rack. */
+export function isPointerInsideDeviceRack(target: EventTarget | null): boolean {
+  return isPointerInsideSelector(target, ".editor-device-rack");
+}
+
 /** Whether a pointer target lies inside UI that should not clear track selection. */
 export function isPointerInsideSelectionSafeChrome(
   target: EventTarget | null,
 ): boolean {
   return (
-    isPointerInsideBottomEditor(target) || isPointerInsideComposerPanel(target)
+    isPointerInsideBottomEditor(target) ||
+    isPointerInsideComposerPanel(target) ||
+    isPointerInsideDeviceRack(target)
   );
 }
 

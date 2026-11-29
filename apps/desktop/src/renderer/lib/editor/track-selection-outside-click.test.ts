@@ -3,6 +3,7 @@ import { DEMO_PROJECT } from "@/lib/project";
 import {
   isPointerInsideBottomEditor,
   isPointerInsideComposerPanel,
+  isPointerInsideDeviceRack,
   isPointerInsideSelectedTracks,
   isPointerInsideSelectionSafeChrome,
   selectionAfterClearingTrackSelection,
@@ -35,6 +36,12 @@ function mockElement(
           return node;
         }
         if (selector === ".editor-composer" && node.dataset.editorComposer === "true") {
+          return node;
+        }
+        if (
+          selector === ".editor-device-rack" &&
+          node.dataset.editorDeviceRack === "true"
+        ) {
           return node;
         }
         node = node.parent;
@@ -89,9 +96,10 @@ describe("track-selection-outside-click", () => {
     expect(isPointerInsideComposerPanel({} as EventTarget)).toBe(false);
   });
 
-  it("treats bottom editor and Composer panel as selection-safe chrome", () => {
+  it("treats bottom editor, Composer panel, and device rack as selection-safe chrome", () => {
     const composer = mockElement({ editorComposer: "true" });
     const pianoRoll = mockElement({ editorPianoRoll: "true" });
+    const deviceRack = mockElement({ editorDeviceRack: "true" });
     const outside = mockElement({});
 
     expect(
@@ -100,6 +108,12 @@ describe("track-selection-outside-click", () => {
     expect(
       isPointerInsideSelectionSafeChrome(pianoRoll as unknown as EventTarget),
     ).toBe(true);
+    expect(
+      isPointerInsideSelectionSafeChrome(deviceRack as unknown as EventTarget),
+    ).toBe(true);
+    expect(isPointerInsideDeviceRack(deviceRack as unknown as EventTarget)).toBe(
+      true,
+    );
     expect(
       isPointerInsideSelectionSafeChrome(outside as unknown as EventTarget),
     ).toBe(false);
