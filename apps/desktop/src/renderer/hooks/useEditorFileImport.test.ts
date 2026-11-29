@@ -1,0 +1,193 @@
+// @vitest-environment jsdom
+import "../../test/setup-react";
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createInitialStore } from "@/lib/project";
+import { LIBRARY_SAMPLE_MIME } from "../../shared/sample-library";
+import { useEditorFileImport } from "./useEditorFileImport";
+
+const dispatch = vi.fn();
+const importDroppedFiles = vi.fn();
+const applyImportedMidi = vi.fn();
+const applyImportedAudio = vi.fn();
+const resolveArrangementDrop = vi.fn();
+
+vi.mock("./useProjectStore", () => ({
+  useProjectStore: () => ({
+    project: createInitialStore().committed,
+    store: createInitialStore(),
+    dispatch,
+    projectGeneration: 1,
+  }),
+}));
+
+vi.mock("@/lib/editor/editor-file-import", () => ({
+  importDroppedFiles: (...args: unknown[]) => importDroppedFiles(...args),
+  applyImportedMidi: (...args: unknown[]) => applyImportedMidi(...args),
+  applyImportedAudio: (...args: unknown[]) => applyImportedAudio(...args),
+  cleanupStagedAsset: vi.fn(),
+}));
+
+vi.mock("@/lib/editor/drop-import-options", () => ({
+  resolveArrangementDrop: (...args: unknown[]) => resolveArrangementDrop(...args),
+}));
+
+const hookParams = {
+  clipScrollRef: { current: null },
+  trackScrollRef: { current: null },
+  pixelsPerBeat: 24,
+  trackRowHeight: 56,
+  snapMode: "bar" as const,
+};
+
+function createDragEvent(
+  target: HTMLDivElement,
+  types: string[],
+  overrides: Partial<{
+    files: File[];
+    libraryEntryId: string;
+    clientX: number;
+    clientY: number;
+    relatedTarget: Node | null;
+  }> = {},
+): React.DragEvent<HTMLDivElement> {
+  const dataTransfer = {
+    types,
+    dropEffect: "",
+    files: overrides.files ?? [],
+    getData: (mime: string) =>
+      mime === LIBRARY_SAMPLE_MIME ? (overrides.libraryEntryId ?? "") : "",
+  };
+
+  return {
+    currentTarget: target,
+    relatedTarget: overrides.relatedTarget ?? null,
+    clientX: overrides.clientX ?? 100,
+    clientY: overrides.clientY ?? 100,
+    dataTransfer,
+    preventDefault: vi.fn(),
+  } as unknown as React.DragEvent<HTMLDivElement>;
+}
+
+describe("useEditorFileImport", () => {
+  beforeEach(() => {
+    dispatch.mockReset();
+    importDroppedFiles.mockReset();
+    applyImportedMidi.mockReset();
+    applyImportedAudio.mockReset();
+    resolveArrangementDrop.mockReset();
+    importDroppedFiles.mockResolvedValue(undefined);
+    applyImportedMidi.mockResolvedValue(undefined);
+    applyImportedAudio.mockResolvedValue(undefined);
+    resolveArrangementDrop.mockReturnValue({
+      guide: { startBeat: 0, trackIndex: 0 },
+      options: { preferTrackId: "trk-1" },
+    });
+    Object.assign(window, {
+      composer: {
+        files: {
+          importMidi: vi.fn(),
+          importAudio: vi.fn(),
+        },
+        library: {
+          importEntry: vi.fn(),
+        },
+      },
+    });
+  });
+
+  it("imports dropped files with resolved drop options", async () => {
+    const { result } = renderHook(() => useEditorFileImport(hookParams));
+    const target = document.createElement("div");
+    const file = new File(["audio"], "take.wav", { type: "audio/wav" });
+
+    await act(async () => {
+      await result.current.handleFileDrop(
+        createDragEvent(target, ["Files"], { files: [file] }),
+      );
+    });
+
+    expect(importDroppedFiles).toHaveBeenCalledWith(
+      createInitialStore().committed,
+      [file],
+      { preferTrackId: "trk-1" },
+      expect.any(Object),
+    );
+  });
+
+  it("does not import when the drop carries no files or library entry", async () => {
+    const { result } = renderHook(() => useEditorFileImport(hookParams));
+    const target = document.createElement("div");
+
+    await act(async () => {
+      await result.current.handleFileDrop(createDragEvent(target, ["Files"], { files: [] }));
+    });
+
+    expect(importDroppedFiles).not.toHaveBeenCalled();
+    expect(applyImportedAudio).not.toHaveBeenCalled();
+  });
+
+  it("shows the external overlay for file drags outside the arrangement grid", () => {
+    resolveArrangementDrop.mockReturnValue({ guide: null, options: {} });
+    const { result } = renderHook(() => useEditorFileImport(hookParams));
+    const target = document.createElement("div");
+
+    act(() => {
+      result.current.handleFileDragEnter(createDragEvent(target, ["Files"]));
+    });
+
+    expect(result.current.showExternalDropOverlay).toBe(true);
+    expect(result.current.dropGuide).toBeNull();
+  });
+
+  it("applies MIDI from the file picker when importMidi returns data", async () => {
+    const imported = { bytes: new Uint8Array([1, 2, 3]), name: "lead.mid" };
+    window.composer.files.importMidi = vi.fn().mockResolvedValue(imported);
+    const { result } = renderHook(() => useEditorFileImport(hookParams));
+
+    await act(async () => {
+      await result.current.handleMidiImport();
+    });
+
+    expect(applyImportedMidi).toHaveBeenCalledWith(
+      createInitialStore().committed,
+      imported,
+      {},
+      expect.any(Object),
+      expect.any(Object),
+    );
+  });
+
+  it("skips MIDI apply when the user cancels the file picker", async () => {
+    window.composer.files.importMidi = vi.fn().mockResolvedValue(null);
+    const { result } = renderHook(() => useEditorFileImport(hookParams));
+
+    await act(async () => {
+      await result.current.handleMidiImport();
+    });
+
+    expect(applyImportedMidi).not.toHaveBeenCalled();
+  });
+
+  it("clears drag state when the pointer leaves the drop target", () => {
+    resolveArrangementDrop.mockReturnValue({
+      guide: { startBeat: 4, trackIndex: 1 },
+      options: {},
+    });
+    const { result } = renderHook(() => useEditorFileImport(hookParams));
+    const target = document.createElement("div");
+
+    act(() => {
+      result.current.handleFileDragEnter(createDragEvent(target, ["Files"]));
+    });
+
+    act(() => {
+      result.current.handleFileDragLeave(
+        createDragEvent(target, ["Files"], { relatedTarget: document.body }),
+      );
+    });
+
+    expect(result.current.showExternalDropOverlay).toBe(false);
+    expect(result.current.dropGuide).toBeNull();
+  });
+});

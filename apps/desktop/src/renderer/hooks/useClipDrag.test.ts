@@ -1,0 +1,347 @@
+// @vitest-environment jsdom
+import "../../test/setup-react";
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { buildClipGroupItems } from "@/lib/editor/clip-lane-selection";
+import { NOTE_DRAG_THRESHOLD_PX } from "@/lib/editor/piano-roll-note-edit";
+import type { SnapMode } from "@/lib/editor/clip-edit";
+import type { MidiClip, Project, StoreAction, Track } from "@/lib/project";
+import { DEMO_PROJECT } from "@/lib/project";
+import { useClipDrag, type UseClipDragOptions } from "./useClipDrag";
+
+const MOVE_CLIP: MidiClip = {
+  id: "clip-move-test",
+  trackId: "trk-drums",
+  name: "Move",
+  startBeat: 16,
+  durationBeats: 8,
+  locked: false,
+  notes: [],
+};
+
+function arrangementProject(
+  clip: MidiClip,
+  selectionClipIds: readonly string[] = [clip.id],
+): Project {
+  const tracks = DEMO_PROJECT.tracks.map((track) =>
+    track.id === "trk-drums" && track.kind === "midi"
+      ? { ...track, clips: [clip] }
+      : track,
+  ) as Project["tracks"];
+  return {
+    ...DEMO_PROJECT,
+    tracks,
+    selection: {
+      ...DEMO_PROJECT.selection,
+      clipIds: [...selectionClipIds],
+      trackIds: ["trk-drums"],
+    },
+  };
+}
+
+function drumsTrack(project: Project): Track {
+  const track = project.tracks.find((candidate) => candidate.id === "trk-drums");
+  if (!track) throw new Error("missing drums track");
+  return track;
+}
+
+function createBeginEvent(
+  target: HTMLElement,
+  overrides: Partial<{ clientX: number; clientY: number; pointerId: number }> = {},
+): React.PointerEvent<HTMLElement> {
+  return {
+    button: 0,
+    pointerId: overrides.pointerId ?? 1,
+    clientX: overrides.clientX ?? 100,
+    clientY: overrides.clientY ?? 40,
+    metaKey: false,
+    ctrlKey: false,
+    shiftKey: false,
+    currentTarget: target,
+    preventDefault: vi.fn(),
+    stopPropagation: vi.fn(),
+  } as unknown as React.PointerEvent<HTMLElement>;
+}
+
+function flushRaf(): Promise<void> {
+  return act(async () => {
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve());
+    });
+  });
+}
+
+function createHookOptions(
+  project: Project,
+  dispatch: (action: StoreAction) => void,
+  resolveMoveItems?: UseClipDragOptions["resolveMoveItems"],
+) {
+  const clipGroupItems = buildClipGroupItems(project.tracks);
+  const clipDragRef = { current: null as unknown };
+  const marqueeDragRef = { current: null };
+  const suppressLaneClickRef = { current: false };
+  const projectRef = { current: project };
+  const dispatchRef = { current: dispatch };
+  const pixelsPerBeatRef = { current: 20 };
+  const snapModeRef = { current: "off" as SnapMode };
+  const setClipSelection = vi.fn();
+  const setClipIdsSelection = vi.fn();
+
+  const defaultResolve = (
+    trackId: string,
+    clipId: string,
+    selectedIds: readonly string[],
+  ) => {
+    const selected = new Set(selectedIds);
+    return clipGroupItems.filter(
+      (item) =>
+        selected.has(item.clip.id) &&
+        item.trackId === trackId &&
+        !item.clip.locked,
+    );
+  };
+
+  return {
+    refs: { clipDragRef, marqueeDragRef },
+    hookProps: {
+      clipDragRef,
+      marqueeDragRef,
+      suppressLaneClickRef,
+      projectRef,
+      dispatchRef,
+      pixelsPerBeatRef,
+      snapModeRef,
+      beatsPerBar: 4,
+      resolveMoveItems: resolveMoveItems ?? defaultResolve,
+      setClipSelection,
+      setClipIdsSelection,
+    },
+    setClipSelection,
+    dispatch,
+    pixelsPerBeat: 20,
+  };
+}
+
+describe("useClipDrag", () => {
+  beforeEach(() => {
+    vi.stubGlobal(
+      "setTimeout",
+      (handler: TimerHandler) => {
+        if (typeof handler === "function") {
+          handler();
+        }
+        return 0;
+      },
+    );
+  });
+
+  it("commits move patches after pointer up once the drag threshold is exceeded", async () => {
+    const dispatch = vi.fn<(action: StoreAction) => void>();
+    const project = arrangementProject(MOVE_CLIP);
+    const options = createHookOptions(project, dispatch);
+
+    const { result } = renderHook(() => useClipDrag(options.hookProps));
+
+    const target = document.createElement("div");
+    target.setPointerCapture = vi.fn();
+    document.body.appendChild(target);
+
+    const startX = 200;
+    const track = drumsTrack(project);
+
+    act(() => {
+      result.current.beginClipDrag(
+        createBeginEvent(target, { clientX: startX, clientY: 50 }),
+        track,
+        MOVE_CLIP,
+        "move",
+        false,
+      );
+    });
+
+    expect(options.refs.clipDragRef.current).not.toBeNull();
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerId: 1,
+          clientX: startX + NOTE_DRAG_THRESHOLD_PX + 40,
+          clientY: 50,
+          bubbles: true,
+        }),
+      );
+    });
+    await flushRaf();
+
+    expect(result.current.movePreviewByClipId).not.toBeNull();
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointerup", {
+          pointerId: 1,
+          clientX: startX + NOTE_DRAG_THRESHOLD_PX + 40,
+          clientY: 50,
+          bubbles: true,
+        }),
+      );
+    });
+
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "COMMIT_PATCHES",
+        patches: expect.arrayContaining([
+          expect.objectContaining({
+            type: "replaceMidiClip",
+            clipId: MOVE_CLIP.id,
+            clip: expect.objectContaining({
+              startBeat: expect.closeTo(18, 0),
+            }),
+          }),
+        ]),
+      }),
+    );
+    expect(options.refs.clipDragRef.current).toBeNull();
+    expect(result.current.movePreviewByClipId).toBeNull();
+    target.remove();
+  });
+
+  it("does not begin move when resolveMoveItems is empty for an unlocked clip", () => {
+    const dispatch = vi.fn<(action: StoreAction) => void>();
+    const project = arrangementProject(MOVE_CLIP);
+    const resolveMoveItems = vi.fn<UseClipDragOptions["resolveMoveItems"]>(() => []);
+    const options = createHookOptions(project, dispatch, resolveMoveItems);
+
+    const { result } = renderHook(() => useClipDrag(options.hookProps));
+
+    const target = document.createElement("div");
+    target.setPointerCapture = vi.fn();
+
+    act(() => {
+      result.current.beginClipDrag(
+        createBeginEvent(target),
+        drumsTrack(project),
+        MOVE_CLIP,
+        "move",
+        false,
+      );
+    });
+
+    expect(options.refs.clipDragRef.current).toBeNull();
+    expect(resolveMoveItems).toHaveBeenCalled();
+    expect(result.current.movePreviewByClipId).toBeNull();
+  });
+
+  it("returns without starting a loop-end drag on a locked clip", () => {
+    const dispatch = vi.fn<(action: StoreAction) => void>();
+    const lockedClip = { ...MOVE_CLIP, locked: true };
+    const project = arrangementProject(lockedClip);
+    const options = createHookOptions(project, dispatch);
+
+    const { result } = renderHook(() => useClipDrag(options.hookProps));
+
+    const target = document.createElement("div");
+    target.setPointerCapture = vi.fn();
+
+    act(() => {
+      result.current.beginClipDrag(
+        createBeginEvent(target),
+        drumsTrack(project),
+        lockedClip,
+        "loop-end",
+        false,
+      );
+    });
+
+    expect(options.refs.clipDragRef.current).toBeNull();
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(options.setClipSelection).not.toHaveBeenCalled();
+  });
+
+  it("selects the clip on pointer up when the drag threshold is never exceeded", () => {
+    const dispatch = vi.fn<(action: StoreAction) => void>();
+    const project = arrangementProject(MOVE_CLIP);
+    const options = createHookOptions(project, dispatch);
+
+    const { result } = renderHook(() => useClipDrag(options.hookProps));
+
+    const target = document.createElement("div");
+    target.setPointerCapture = vi.fn();
+    const startX = 80;
+
+    act(() => {
+      result.current.beginClipDrag(
+        createBeginEvent(target, { clientX: startX }),
+        drumsTrack(project),
+        MOVE_CLIP,
+        "move",
+        false,
+      );
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointerup", {
+          pointerId: 1,
+          clientX: startX + 1,
+          clientY: 40,
+          bubbles: true,
+        }),
+      );
+    });
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(options.setClipSelection).toHaveBeenCalledWith(
+      MOVE_CLIP.id,
+      "trk-drums",
+      false,
+    );
+    expect(options.refs.clipDragRef.current).toBeNull();
+  });
+
+  it("clears an in-progress drag without committing on pointercancel", async () => {
+    const dispatch = vi.fn<(action: StoreAction) => void>();
+    const project = arrangementProject(MOVE_CLIP);
+    const options = createHookOptions(project, dispatch);
+
+    const { result } = renderHook(() => useClipDrag(options.hookProps));
+
+    const target = document.createElement("div");
+    target.setPointerCapture = vi.fn();
+    const startX = 120;
+
+    act(() => {
+      result.current.beginClipDrag(
+        createBeginEvent(target, { clientX: startX }),
+        drumsTrack(project),
+        MOVE_CLIP,
+        "move",
+        false,
+      );
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerId: 1,
+          clientX: startX + NOTE_DRAG_THRESHOLD_PX + 20,
+          clientY: 40,
+          bubbles: true,
+        }),
+      );
+    });
+    await flushRaf();
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointercancel", {
+          pointerId: 1,
+          bubbles: true,
+        }),
+      );
+    });
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(options.refs.clipDragRef.current).toBeNull();
+    expect(result.current.movePreviewByClipId).toBeNull();
+  });
+});

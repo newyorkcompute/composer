@@ -718,4 +718,65 @@ describe("music-detailed-stream-parser", () => {
       providerSongIdConflict: false,
     });
   });
+
+  it("rejects completion when decoded audio bytes are zero", () => {
+    const payload = completionFrame();
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    feedString(accumulator, payload);
+    expect(() => accumulator.finish()).toThrow(/empty or invalid/i);
+  });
+
+  it("rejects doubly-encoded JSON string metadata", () => {
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    expect(() => {
+      feedString(
+        accumulator,
+        encodeSseFrame({
+          event: "song_metadata",
+          data: JSON.stringify(JSON.stringify("{not-json")),
+        }),
+      );
+    }).toThrow(/invalid song metadata/i);
+  });
+
+  it("rejects non-object song_metadata payloads", () => {
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    expect(() => {
+      feedString(
+        accumulator,
+        encodeSseFrame({
+          event: "song_metadata",
+          data: JSON.stringify("metadata-only-string"),
+        }),
+      );
+    }).toThrow(/invalid song metadata/i);
+  });
+
+  it("ignores feed chunks after cancel", () => {
+    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    feedString(accumulator, audioChunkEvent(Uint8Array.from([1])));
+    accumulator.cancel();
+    expect(() => accumulator.feed(new Uint8Array([9, 9]))).not.toThrow();
+  });
+
+  it("maps parse-timeout abort to a generation timeout", async () => {
+    const external = new AbortController();
+    const timeout = new AbortController();
+    const stream = new ReadableStream<Uint8Array>({
+      pull() {
+        return new Promise(() => {});
+      },
+    });
+
+    const promise = consumeDetailedMusicStream(stream, {
+      signal: timeout.signal,
+      externalSignal: external.signal,
+    });
+    timeout.abort();
+
+    await expect(promise).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: "ElevenLabs music generation timed out.",
+    });
+  });
 });

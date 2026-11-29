@@ -1332,6 +1332,61 @@ describe("composeMusicWithDetailedStream", () => {
     });
   });
 
+  it("rejects non-200 detailed stream responses without opening the body", async () => {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      musicErrorResponse(401, { detail: "Invalid API key" }),
+    );
+
+    await expect(
+      composeMusicWithDetailedStream(
+        {
+          prompt: "Warm lo-fi beat",
+          music_length_ms: 10000,
+          force_instrumental: true,
+        },
+        {
+          clientRequestId: REQUEST_ID,
+          generationMode: "prompt",
+          providerPrompt: "Warm lo-fi beat",
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic as typeof fetch,
+        },
+        Date.now() + 60_000,
+      ),
+    ).rejects.toBeInstanceOf(MusicGenerationError);
+    expect(fetchMusic).toHaveBeenCalledOnce();
+  });
+
+  it("throws MusicCancelledError when detailed stream fetch is aborted via deps signal", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const fetchMusic = vi.fn();
+
+    await expect(
+      composeMusicWithDetailedStream(
+        {
+          prompt: "Warm lo-fi beat",
+          music_length_ms: 10000,
+          force_instrumental: true,
+        },
+        {
+          clientRequestId: REQUEST_ID,
+          generationMode: "prompt",
+          providerPrompt: "Warm lo-fi beat",
+        },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic as typeof fetch,
+          signal: controller.signal,
+        },
+        Date.now() + 60_000,
+      ),
+    ).rejects.toBeInstanceOf(MusicCancelledError);
+    expect(fetchMusic).not.toHaveBeenCalled();
+  });
+
   it("continues generation when progress callbacks throw", async () => {
     const onProgress = vi
       .fn()

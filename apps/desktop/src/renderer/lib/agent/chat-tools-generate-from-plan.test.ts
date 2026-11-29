@@ -3,18 +3,22 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { createInitialStore } from "@/lib/project/store";
+import { MusicGenerationError } from "@/lib/music/music-ipc";
 import { executeChatTool } from "./chat-tools";
 
 const invokeMusicGenerate = vi.fn();
+const invokeMusicPlan = vi.fn();
 
-vi.mock("@/lib/music/music-ipc", () => ({
-  invokeMusicGenerate: (...args: unknown[]) => invokeMusicGenerate(...args),
-  invokeMusicPlan: vi.fn(),
-  invokeMusicInpaint: vi.fn(),
-  invokeMusicGenerateWithReference: vi.fn(),
-  isMusicCancelledError: () => false,
-  MusicGenerationError: class extends Error {},
-}));
+vi.mock("@/lib/music/music-ipc", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/music/music-ipc")>();
+  return {
+    ...actual,
+    invokeMusicGenerate: (...args: unknown[]) => invokeMusicGenerate(...args),
+    invokeMusicPlan: (...args: unknown[]) => invokeMusicPlan(...args),
+    invokeMusicInpaint: vi.fn(),
+    invokeMusicGenerateWithReference: vi.fn(),
+  };
+});
 
 const loadAudioDurationBeats = vi.fn();
 
@@ -119,5 +123,63 @@ describe("generateAudioFromPlan chat tool", () => {
 
     expect(invokeMusicGenerate).not.toHaveBeenCalled();
     expect(result.ok).toBe(false);
+  });
+});
+
+describe("draftCompositionPlan chat tool", () => {
+  beforeEach(() => {
+    invokeMusicPlan.mockReset();
+  });
+
+  it("returns a draft plan without creating a preview", async () => {
+    const plan = createGenerationCompositionPlan([
+      {
+        text: "[Verse]",
+        durationMs: 8000,
+        positiveStyles: ["indie"],
+        negativeStyles: [],
+      },
+    ]);
+    invokeMusicPlan.mockResolvedValue(plan);
+
+    const deps = {
+      getStore: () => createInitialStore(DEMO_PROJECT),
+      dispatch: vi.fn(),
+      getProjectGeneration: () => 0,
+    };
+
+    const result = await executeChatTool(
+      "draftCompositionPlan",
+      { prompt: "Indie verse", lengthBars: 8 },
+      deps,
+    );
+
+    expect(invokeMusicPlan).toHaveBeenCalledOnce();
+    expect(result).toMatchObject({
+      plan,
+      requestedLengthBars: 8,
+    });
+    expect(deps.dispatch).not.toHaveBeenCalled();
+  });
+
+  it("returns music-provider-error when plan drafting fails", async () => {
+    invokeMusicPlan.mockRejectedValue(
+      new MusicGenerationError("ElevenLabs plan request failed."),
+    );
+
+    const result = await executeChatTool(
+      "draftCompositionPlan",
+      { prompt: "Indie verse" },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch: vi.fn(),
+        getProjectGeneration: () => 0,
+      },
+    );
+
+    expect(result).toMatchObject({
+      status: "music-provider-error",
+      message: "ElevenLabs plan request failed.",
+    });
   });
 });

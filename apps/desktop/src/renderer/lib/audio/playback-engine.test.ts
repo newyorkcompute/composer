@@ -220,7 +220,8 @@ vi.mock("tone", () => {
   };
 });
 
-import { cloneProject } from "@/lib/project";
+import * as Tone from "tone";
+import { cloneProject, createEmptyAudioTrack, DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import {
   getTrackInsertWarnings,
@@ -809,5 +810,111 @@ describe("playbackEngine metronome", () => {
     }
     playbackToneState.scheduledEvents.length = 0;
     expect(clickCallsFrom(0)).toEqual([]);
+  });
+});
+
+describe("playbackEngine play control", () => {
+  beforeEach(() => {
+    playbackEngine.dispose();
+    transport.start.mockClear();
+    transport.stop.mockClear();
+    playbackToneState.scheduledEvents.length = 0;
+    vi.mocked(Tone.start).mockResolvedValue(undefined);
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+  });
+
+  afterEach(() => {
+    playbackEngine.stop();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  it("stays stopped when Tone.start is rejected", async () => {
+    vi.mocked(Tone.start).mockRejectedValueOnce(new Error("audio context blocked"));
+
+    await playbackEngine.play(cloneProject(DEMO_PROJECT));
+
+    expect(playbackEngine.isPlaying()).toBe(false);
+    expect(transport.start).not.toHaveBeenCalled();
+  });
+
+  it("does not enter playing state when stopped during initial preload", async () => {
+    let releaseLoad: (() => void) | undefined;
+    const blockedLoad = new Promise<null>((resolve) => {
+      releaseLoad = () => resolve(null);
+    });
+    vi.spyOn(PlaybackResourceCache.prototype, "loadSource").mockReturnValue(blockedLoad);
+
+    const audioTrack = createEmptyAudioTrack("Preload Lane");
+    const project = cloneProject(DEMO_PROJECT);
+    project.tracks = [
+      ...project.tracks,
+      {
+        ...audioTrack,
+        clips: [
+          {
+            id: "clip-preload",
+            trackId: audioTrack.id,
+            name: "Stem",
+            startBeat: 0,
+            durationBeats: 4,
+            assetPath: "assets/preload.mp3",
+            locked: false,
+            ...DEFAULT_AUDIO_CLIP_FIELDS,
+          },
+        ],
+      },
+    ];
+
+    void playbackEngine.play(project, 0);
+    await Promise.resolve();
+    playbackEngine.stop();
+    releaseLoad?.();
+
+    expect(playbackEngine.isPlaying()).toBe(false);
+  });
+
+  it("updates the playhead without restarting transport when stopped", () => {
+    const project = cloneProject(DEMO_PROJECT);
+    playbackEngine.loadProject(project);
+    const startCallsBeforeSeek = transport.start.mock.calls.length;
+
+    playbackEngine.seek(8);
+
+    expect(playbackEngine.isPlaying()).toBe(false);
+    expect(playbackEngine.getCurrentBeat()).toBe(8);
+    expect(transport.start.mock.calls.length).toBe(startCallsBeforeSeek);
+  });
+
+  it("restarts transport at the cycle start when the wrap callback runs", async () => {
+    const project = cloneProject(DEMO_PROJECT);
+    project.lengthBars = 2;
+    project.tracks = project.tracks.map((track) =>
+      track.kind === "audio"
+        ? { ...track, clips: track.clips.filter((clip) => clip.startBeat < 4) }
+        : { ...track, clips: track.clips.filter((clip) => clip.startBeat < 4) },
+    );
+    playbackEngine.setCycleConfig(true, { startBeat: 0, endBeat: 4 });
+
+    await playbackEngine.play(project, 0);
+    transport.start.mockClear();
+
+    const segmentBoundary = playbackToneState.scheduledEvents
+      .filter(
+        (event) =>
+          event.time > 0 &&
+          !event.callback.toString().includes("triggerMetronomeClick") &&
+          !event.callback.toString().includes("extendPlayback") &&
+          !event.callback.toString().includes("applyTrackAutomation"),
+      )
+      .at(-1);
+    expect(segmentBoundary).toBeDefined();
+
+    void segmentBoundary!.callback(0);
+    await vi.waitFor(() => {
+      expect(transport.start).toHaveBeenCalled();
+    });
+    expect(playbackEngine.getCurrentBeat()).toBe(0);
   });
 });
