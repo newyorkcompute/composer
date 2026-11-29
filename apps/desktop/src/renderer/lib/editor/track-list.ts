@@ -25,6 +25,8 @@ export type TrackRowProps = {
   dispatch: (action: StoreAction) => void;
   onSelectTrack: (trackId: TrackId) => void;
   onOpenTrack: (trackId: TrackId) => void;
+  /** Expand the docked Ableton-style device rack (e.g. when FX opens). */
+  onRevealDeviceRack?: () => void;
   onBeginTrackDrag: (event: ReactPointerEvent<HTMLElement>, track: Track) => void;
   automationUi: AutomationLaneUiSnapshot;
   project: Pick<Project, "lengthBars" | "timeSignature">;
@@ -113,6 +115,7 @@ export function areTrackRowPropsEqual(
     previous.dispatch === next.dispatch &&
     previous.onSelectTrack === next.onSelectTrack &&
     previous.onOpenTrack === next.onOpenTrack &&
+    previous.onRevealDeviceRack === next.onRevealDeviceRack &&
     previous.onBeginTrackDrag === next.onBeginTrackDrag &&
     previous.project === next.project &&
     automationUiEqual(previous.automationUi, next.automationUi)

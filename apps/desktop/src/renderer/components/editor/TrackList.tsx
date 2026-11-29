@@ -23,8 +23,10 @@ import { TrackRow } from "./track-list/TrackRow";
 
 export function TrackList({
   onOpenTrack,
+  onRevealDeviceRack,
 }: {
   onOpenTrack?: () => void;
+  onRevealDeviceRack?: () => void;
 } = {}) {
   const { project, dispatch } = useProjectStoreWithSelection();
   const { trackRowHeight } = useArrangementZoom();
@@ -142,6 +144,7 @@ export function TrackList({
               dispatch={dispatch}
               onSelectTrack={onSelectTrack}
               onOpenTrack={handleOpenTrack}
+              onRevealDeviceRack={onRevealDeviceRack}
               onBeginTrackDrag={beginTrackDrag}
               automationUi={automationUi}
               project={project}

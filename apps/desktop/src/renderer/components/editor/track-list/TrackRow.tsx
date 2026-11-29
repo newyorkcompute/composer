@@ -40,6 +40,7 @@ export const TrackRow = memo(function TrackRow({
   dispatch,
   onSelectTrack,
   onOpenTrack,
+  onRevealDeviceRack,
   onBeginTrackDrag,
   automationUi,
   project,
@@ -160,7 +161,11 @@ export const TrackRow = memo(function TrackRow({
             activeTarget={automationUi.visible ? automationUi.target : null}
             isLaneVisible={automationUi.visible && automationUi.trackId === track.id}
           />
-          <TrackInsertsPopover track={track} dispatch={dispatch} />
+          <TrackInsertsPopover
+            track={track}
+            dispatch={dispatch}
+            onRevealDeviceRack={onRevealDeviceRack}
+          />
         </div>
 
         <div className="editor-track-ms">

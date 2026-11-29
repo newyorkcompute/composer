@@ -22,6 +22,7 @@ export function ArrangementGrid({
   onGenerateAudioHere,
   onClipOpen,
   onOpenTrack,
+  onRevealDeviceRack,
   trackHeaderWidth,
   trackHeaderSizeBounds,
   onTrackHeaderWidthPreview,
@@ -38,6 +39,7 @@ export function ArrangementGrid({
   onGenerateAudioHere: (target: AudioGenerationTarget) => void;
   onClipOpen: () => void;
   onOpenTrack: () => void;
+  onRevealDeviceRack?: () => void;
   trackHeaderWidth: number;
   trackHeaderSizeBounds: { min: number; max: number; default: number };
   onTrackHeaderWidthPreview: (width: number) => void;
@@ -66,7 +68,10 @@ export function ArrangementGrid({
       <div className="editor-arrangement">
         <div className="editor-track-gutter">
           <div ref={trackScrollRef} className="editor-track-scroll">
-            <TrackList onOpenTrack={onOpenTrack} />
+            <TrackList
+              onOpenTrack={onOpenTrack}
+              onRevealDeviceRack={onRevealDeviceRack}
+            />
           </div>
         </div>
         <div

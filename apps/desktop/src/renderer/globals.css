@@ -1820,8 +1820,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-track-inserts-popover {
   display: flex;
-  width: min(18rem, calc(100vw - 1rem));
-  max-height: min(24rem, calc(100vh - 4rem));
+  width: min(44rem, calc(100vw - 1rem));
+  max-height: min(18rem, calc(100vh - 4rem));
   flex-direction: column;
   gap: 0;
   padding: 0;
@@ -1832,7 +1832,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   display: flex;
   flex-direction: column;
   gap: 0.125rem;
-  padding: 0.75rem 0.75rem 0.625rem;
+  padding: 0.5rem 0.625rem 0.5rem;
   border-bottom: 1px solid color-mix(in oklab, var(--border-subtle) 82%, transparent);
 }
 
@@ -1859,15 +1859,16 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-track-inserts-scroll {
   display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  padding: 0.625rem 0.75rem;
-  overflow-y: auto;
+  flex-direction: row;
+  gap: 0;
+  padding: 0.5rem;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .editor-track-inserts-footnote {
   margin: 0;
-  padding: 0.5rem 0.75rem 0.625rem;
+  padding: 0.375rem 0.625rem 0.5rem;
   border-top: 1px solid color-mix(in oklab, var(--border-subtle) 82%, transparent);
   color: var(--text-muted);
   font-size: 0.625rem;
@@ -1911,41 +1912,209 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   cursor: pointer;
 }
 
+.editor-track-insert-chain {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0.375rem;
+  min-width: min-content;
+}
+
+.editor-track-insert-chain-item {
+  display: flex;
+  flex: 0 0 auto;
+}
+
 .editor-track-insert-slot {
+  --device-accent: var(--blue-400);
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
-  padding-bottom: 0.625rem;
-  border-bottom: 1px solid color-mix(in oklab, var(--border-subtle) 70%, transparent);
+  min-width: 11.5rem;
+  padding: 0.375rem 0.5rem 0.5rem;
+  border: 1px solid color-mix(in oklab, var(--border-subtle) 88%, transparent);
+  border-radius: 3px;
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in oklab, var(--device-accent) 8%, var(--surface-2)) 0,
+      var(--surface-2) 1.75rem
+    );
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--foreground) 4%, transparent);
 }
 
-.editor-track-insert-slot:last-child {
-  padding-bottom: 0;
-  border-bottom: none;
+.editor-track-insert-slot-eq {
+  --device-accent: var(--blue-400);
+}
+
+.editor-track-insert-slot-compressor {
+  --device-accent: var(--yellow-500);
+}
+
+.editor-track-insert-slot-reverb {
+  --device-accent: var(--green-400);
+}
+
+.editor-track-insert-slot.is-bypassed {
+  opacity: 0.72;
 }
 
 .editor-track-insert-slot-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.375rem;
+  min-height: 1.25rem;
 }
 
 .editor-track-insert-slot-title {
+  flex: 1;
   margin: 0;
-  font-size: 0.75rem;
-  font-weight: 600;
+  color: var(--foreground);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  text-transform: uppercase;
 }
 
 .editor-track-insert-slot-actions {
   display: flex;
   align-items: center;
   gap: 0.25rem;
+  margin-left: auto;
 }
 
-.editor-track-insert-toggle,
+.editor-track-insert-power {
+  flex-shrink: 0;
+  width: 0.625rem;
+  height: 0.625rem;
+  padding: 0;
+  border: 1px solid color-mix(in oklab, var(--foreground) 22%, transparent);
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--foreground) 12%, var(--surface-2));
+  cursor: pointer;
+  box-shadow: none;
+}
+
+.editor-track-insert-power[aria-pressed="true"] {
+  border-color: color-mix(in oklab, var(--yellow-500) 70%, transparent);
+  background: var(--yellow-500);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--yellow-500) 35%, transparent);
+}
+
 .editor-track-insert-reset {
-  padding: 0.125rem 0.375rem;
+  padding: 0.0625rem 0.3125rem;
+  border: 1px solid color-mix(in oklab, var(--border-subtle) 90%, transparent);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklab, var(--foreground) 4%, var(--surface-2));
+  color: var(--text-muted);
+  font-size: 0.5625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.editor-track-insert-power:disabled,
+.editor-track-insert-reset:disabled,
+.editor-rotary-knob[data-disabled] {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.editor-track-insert-params {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 0.375rem 0.5rem;
+}
+
+.editor-track-insert-param-knob {
+  display: flex;
+  width: 2.75rem;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1875rem;
+}
+
+.editor-track-insert-param-label {
+  color: var(--text-muted);
+  font-size: 0.5625rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  line-height: 1.1;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.editor-track-insert-param-value {
+  color: var(--foreground);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 0.5625rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.editor-rotary-knob {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  outline: none;
+  touch-action: none;
+  cursor: ns-resize;
+  user-select: none;
+}
+
+.editor-rotary-knob:focus-visible {
+  box-shadow: 0 0 0 2px color-mix(in oklab, var(--accent-selection) 55%, transparent);
+}
+
+.editor-rotary-knob-svg {
+  display: block;
+  overflow: visible;
+}
+
+.editor-rotary-knob-track {
+  stroke: color-mix(in oklab, var(--foreground) 16%, transparent);
+}
+
+.editor-rotary-knob-value {
+  stroke: var(--device-accent, var(--yellow-500));
+}
+
+.editor-rotary-knob-face {
+  fill: color-mix(in oklab, var(--foreground) 8%, var(--surface-1));
+  stroke: color-mix(in oklab, var(--foreground) 18%, transparent);
+  stroke-width: 1;
+}
+
+.editor-rotary-knob-indicator {
+  fill: var(--foreground);
+}
+
+.editor-device-rack {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 0;
+  min-height: 0;
+  border-top: 1px solid color-mix(in oklab, var(--border-subtle) 88%, transparent);
+  background: color-mix(in oklab, var(--surface-1) 92%, black);
+}
+
+.editor-device-rack.is-collapsed {
+  padding: 0.25rem 0.5rem;
+}
+
+.editor-device-rack-reveal,
+.editor-device-rack-collapse {
+  padding: 0.1875rem 0.5rem;
   border: 1px solid color-mix(in oklab, var(--border-subtle) 90%, transparent);
   border-radius: var(--radius-control);
   background: color-mix(in oklab, var(--foreground) 4%, var(--surface-2));
@@ -1956,56 +2125,57 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   cursor: pointer;
 }
 
-.editor-track-insert-toggle[aria-pressed="true"] {
-  border-color: color-mix(in oklab, var(--accent-selection) 55%, transparent);
-  background: color-mix(in oklab, var(--accent-selection) 14%, var(--surface-2));
-  color: var(--accent-selection);
+.editor-device-rack-reveal {
+  width: 100%;
+  text-align: left;
 }
 
-.editor-track-insert-toggle:disabled,
-.editor-track-insert-reset:disabled,
-.editor-track-insert-param-slider[data-disabled] {
-  cursor: not-allowed;
-  opacity: 0.5;
+.editor-device-rack-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.375rem 0.625rem 0.25rem;
 }
 
-.editor-track-insert-slot-status {
+.editor-device-rack-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 0.0625rem;
+  min-width: 0;
+}
+
+.editor-device-rack-title {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.editor-device-rack-chain,
+.editor-device-rack-locked,
+.editor-device-rack-footnote {
   margin: 0;
   color: var(--text-muted);
   font-size: 0.625rem;
-  line-height: 1.2;
+  line-height: 1.3;
 }
 
-.editor-track-insert-params {
+.editor-device-rack-alerts {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: 0.375rem;
+  padding: 0 0.625rem 0.25rem;
 }
 
-.editor-track-insert-param-header {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 0.5rem;
-  margin-bottom: 0.25rem;
+.editor-device-rack-body {
+  padding: 0.25rem 0.5rem 0.5rem;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
-.editor-track-insert-param-label {
-  color: var(--text-muted);
-  font-size: 0.6875rem;
-  line-height: 1.2;
-}
-
-.editor-track-insert-param-value {
-  color: var(--foreground);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: 0.6875rem;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-
-.editor-track-insert-param-slider {
-  width: 100%;
+.editor-device-rack-footnote {
+  padding: 0 0.625rem 0.375rem;
 }
 
 .editor-track-ms {

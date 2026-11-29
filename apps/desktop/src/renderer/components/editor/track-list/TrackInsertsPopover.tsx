@@ -22,10 +22,7 @@ import {
   trackInsertChainHeading,
 } from "@/lib/editor/track-insert-ui";
 import type { StoreAction, Track } from "@/lib/project";
-import {
-  TRACK_INSERT_SLOT_ORDER,
-} from "@composer/desktop/shared/track-inserts";
-import { TrackInsertSlotSection } from "./TrackInsertSlotSection";
+import { TrackInsertChain } from "./TrackInsertChain";
 
 function stopRowOverlay(event: { stopPropagation: () => void }) {
   event.stopPropagation();
@@ -34,6 +31,8 @@ function stopRowOverlay(event: { stopPropagation: () => void }) {
 type TrackInsertsPopoverProps = {
   track: Track;
   dispatch: (action: StoreAction) => void;
+  /** Called when the FX popover opens so the docked device rack can expand. */
+  onRevealDeviceRack?: () => void;
 };
 
 function useTrackWarnings(trackId: string) {
@@ -48,7 +47,11 @@ function useTrackWarnings(trackId: string) {
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }
 
-export function TrackInsertsPopover({ track, dispatch }: TrackInsertsPopoverProps) {
+export function TrackInsertsPopover({
+  track,
+  dispatch,
+  onRevealDeviceRack,
+}: TrackInsertsPopoverProps) {
   const [open, setOpen] = useState(false);
   const headerRef = useRef<HTMLHeadingElement>(null);
   const firstToggleRef = useRef<HTMLButtonElement>(null);
@@ -61,8 +64,16 @@ export function TrackInsertsPopover({ track, dispatch }: TrackInsertsPopoverProp
     [track.locked],
   );
 
+  const handleOpenChange = useCallback(
+    (nextOpen: boolean) => {
+      setOpen(nextOpen);
+      if (nextOpen) onRevealDeviceRack?.();
+    },
+    [onRevealDeviceRack],
+  );
+
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       <Tooltip>
         <TooltipTrigger
           render={
@@ -132,22 +143,15 @@ export function TrackInsertsPopover({ track, dispatch }: TrackInsertsPopoverProp
           </div>
         ) : null}
         <div className="editor-track-inserts-scroll">
-          {TRACK_INSERT_SLOT_ORDER.map((slot, index) => (
-            <TrackInsertSlotSection
-              key={slot}
-              trackId={track.id}
-              trackName={track.name}
-              slot={slot}
-              slotState={track.inserts[slot]}
-              locked={track.locked}
-              dispatch={dispatch}
-              toggleRef={index === 0 ? firstToggleRef : undefined}
-            />
-          ))}
+          <TrackInsertChain
+            track={track}
+            dispatch={dispatch}
+            firstToggleRef={firstToggleRef}
+          />
         </div>
         {!track.locked ? (
           <p className="editor-track-inserts-footnote">
-            Changes apply on release
+            Drag knobs vertically · changes apply on release
           </p>
         ) : null}
       </PopoverContent>

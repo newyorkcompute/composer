@@ -8,7 +8,8 @@ import {
   type TrackInserts,
 } from "@composer/desktop/shared/track-inserts";
 import type { StoreAction } from "@/lib/project";
-import { TrackInsertParamSlider } from "./TrackInsertParamSlider";
+import { createSetTrackInsertParamAction } from "./dispatch-track-insert-param";
+import { TrackInsertParamKnob } from "./TrackInsertParamKnob";
 
 type TrackInsertSlotSectionProps = {
   trackId: string;
@@ -54,10 +55,24 @@ export function TrackInsertSlotSection({
 
   return (
     <section
-      className="editor-track-insert-slot"
+      className={`editor-track-insert-slot editor-track-insert-slot-${slot}${
+        enabled ? " is-enabled" : " is-bypassed"
+      }`}
+      data-slot={slot}
+      data-enabled={enabled ? "true" : "false"}
       aria-labelledby={`${trackId}-${slot}-heading`}
     >
       <div className="editor-track-insert-slot-header">
+        <button
+          ref={toggleRef}
+          type="button"
+          className="editor-track-insert-power"
+          onClick={toggleEnabled}
+          disabled={disabled}
+          aria-pressed={enabled}
+          aria-label={`${enabled ? "Disable" : "Enable"} ${TRACK_INSERT_SLOT_LABELS[slot]}`}
+          title={enabled ? "Enabled" : "Bypassed"}
+        />
         <h3
           id={`${trackId}-${slot}-heading`}
           className="editor-track-insert-slot-title"
@@ -65,17 +80,6 @@ export function TrackInsertSlotSection({
           {TRACK_INSERT_SLOT_LABELS[slot]}
         </h3>
         <div className="editor-track-insert-slot-actions">
-          <button
-            ref={toggleRef}
-            type="button"
-            className="editor-track-insert-toggle"
-            onClick={toggleEnabled}
-            disabled={disabled}
-            aria-pressed={enabled}
-            aria-label={`${enabled ? "Disable" : "Enable"} ${TRACK_INSERT_SLOT_LABELS[slot]}`}
-          >
-            {enabled ? "Enabled" : "Bypassed"}
-          </button>
           <button
             type="button"
             className="editor-track-insert-reset"
@@ -87,7 +91,7 @@ export function TrackInsertSlotSection({
           </button>
         </div>
       </div>
-      <p className="editor-track-insert-slot-status" aria-live="polite">
+      <p className="sr-only" aria-live="polite">
         {enabled ? "Active in chain" : "Bypassed (dry)"}
       </p>
       <div className="editor-track-insert-params">
@@ -96,7 +100,7 @@ export function TrackInsertSlotSection({
           if (typeof paramValue !== "number") return null;
 
           return (
-            <TrackInsertParamSlider
+            <TrackInsertParamKnob
               key={spec.name}
               trackId={trackId}
               trackName={trackName}
@@ -105,38 +109,14 @@ export function TrackInsertSlotSection({
               value={paramValue}
               disabled={disabled}
               onCommit={(nextValue) => {
-                if (slot === "eq") {
-                  dispatch({
-                    type: "SET_TRACK_INSERT_PARAM",
+                dispatch(
+                  createSetTrackInsertParamAction(
                     trackId,
-                    slot: "eq",
-                    param: spec.name as "lowDb" | "midDb" | "highDb",
-                    value: nextValue,
-                  });
-                  return;
-                }
-                if (slot === "compressor") {
-                  dispatch({
-                    type: "SET_TRACK_INSERT_PARAM",
-                    trackId,
-                    slot: "compressor",
-                    param: spec.name as
-                      | "thresholdDb"
-                      | "ratio"
-                      | "attackSeconds"
-                      | "releaseSeconds"
-                      | "kneeDb",
-                    value: nextValue,
-                  });
-                  return;
-                }
-                dispatch({
-                  type: "SET_TRACK_INSERT_PARAM",
-                  trackId,
-                  slot: "reverb",
-                  param: spec.name as "decaySeconds" | "preDelaySeconds" | "wet",
-                  value: nextValue,
-                });
+                    slot,
+                    spec.name,
+                    nextValue,
+                  ),
+                );
               }}
             />
           );

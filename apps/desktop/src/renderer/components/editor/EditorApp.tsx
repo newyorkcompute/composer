@@ -10,6 +10,7 @@ import { AddTrackMenu } from "./AddTrackMenu";
 import { ArrangementEditControls } from "./ArrangementEditControls";
 import { ZoomControls } from "./ZoomControls";
 import { ArrangementGrid } from "./ArrangementGrid";
+import { TrackDeviceRack } from "./TrackDeviceRack";
 import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
 import { useProjectStore, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { useArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
@@ -29,6 +30,7 @@ import {
   shouldHandleRecordShortcutKey,
 } from "@/lib/editor/space-transport-shortcut";
 import { resolveBottomEditorKind } from "@/lib/editor/bottom-editor-kind";
+import { resolveDeviceRackTrack } from "@/lib/editor/resolve-device-rack-track";
 import {
   COMPOSER_LAYOUT_BREAKPOINT,
   COMPOSER_PANEL_DEFAULT_OPEN,
@@ -97,6 +99,7 @@ function EditorAppInner() {
   });
   const recording = useRecording();
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
+  const [deviceRackCollapsed, setDeviceRackCollapsed] = useState(false);
   const [planOpenRequest, setPlanOpenRequest] =
     useState<ExternalPlanOpenRequest | null>(null);
   const {
@@ -211,6 +214,17 @@ function EditorAppInner() {
     () => resolveBottomEditorKind(project),
     [project],
   );
+  const deviceRackTrack = useMemo(
+    () => resolveDeviceRackTrack(project),
+    [project],
+  );
+  const revealDeviceRack = useCallback(() => {
+    setDeviceRackCollapsed(false);
+  }, []);
+  const openTrackEditors = useCallback(() => {
+    setBottomEditorCollapsed(false);
+    setDeviceRackCollapsed(false);
+  }, []);
   const activeEditingSurface = useActiveEditingSurface();
   const visualActiveEditingSurface =
     bottomEditorKind === "audio" ? "arrangement" : activeEditingSurface;
@@ -407,7 +421,8 @@ function EditorAppInner() {
               onAudioGenerationDraftRangeChange={handleAudioGenerationRangeChange}
               onGenerateAudioHere={handleOpenAudioGeneration}
               onClipOpen={() => setBottomEditorCollapsed(false)}
-              onOpenTrack={() => setBottomEditorCollapsed(false)}
+              onOpenTrack={openTrackEditors}
+              onRevealDeviceRack={revealDeviceRack}
               trackHeaderWidth={trackHeaderWidth}
               trackHeaderSizeBounds={trackHeaderSizeBounds}
               onTrackHeaderWidthPreview={previewTrackHeaderWidth}
@@ -419,6 +434,15 @@ function EditorAppInner() {
             </div>
           )}
         </div>
+
+        {deviceRackTrack ? (
+          <TrackDeviceRack
+            track={deviceRackTrack}
+            dispatch={dispatch}
+            collapsed={deviceRackCollapsed}
+            onCollapsedChange={setDeviceRackCollapsed}
+          />
+        ) : null}
 
         {!bottomEditorCollapsed &&
           (bottomEditorKind === "audio" ? (

@@ -108,10 +108,10 @@ describe("TrackInsertsPopover", () => {
 
     await user.click(screen.getByRole("button", { name: "Lead effects (0 enabled)" }));
 
-    const slider = screen.getByRole("slider", { name: "Lead Low" });
-    expect(slider.closest('[data-slot="slider"]')).not.toHaveAttribute("data-disabled");
+    const knob = screen.getByRole("slider", { name: "Lead Low" });
+    expect(knob).not.toHaveAttribute("data-disabled");
 
-    slider.focus();
+    knob.focus();
     await user.keyboard("{ArrowRight}");
 
     expect(dispatch).toHaveBeenCalledWith({
@@ -132,12 +132,12 @@ describe("TrackInsertsPopover", () => {
     await user.click(screen.getByRole("button", { name: "Lead effects (0 enabled)" }));
     expect(screen.getByRole("note")).toHaveTextContent("Track is locked");
     expect(screen.getByRole("button", { name: "Enable EQ" })).toBeDisabled();
-    const slider = screen.getByRole("slider", { name: "Lead Low" });
-    expect(slider.closest('[data-slot="slider"]')).toHaveAttribute("data-disabled");
-    expect(screen.queryByText("Changes apply on release")).not.toBeInTheDocument();
+    const knob = screen.getByRole("slider", { name: "Lead Low" });
+    expect(knob).toHaveAttribute("data-disabled");
+    expect(screen.queryByText(/changes apply on release/i)).not.toBeInTheDocument();
   });
 
-  it("uses track id for slider control ids with duplicate track names", async () => {
+  it("uses track id for knob control ids with duplicate track names", async () => {
     const user = userEvent.setup();
     renderPopover(
       <TrackInsertsPopover
@@ -147,8 +147,8 @@ describe("TrackInsertsPopover", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Drums & FX effects (0 enabled)" }));
-    const slider = screen.getByRole("slider", { name: "Drums & FX Low" });
-    expect(slider.closest('[data-slot="slider"]')).toHaveAttribute("id", "trk-dup-a-eq-lowDb");
+    const knob = screen.getByRole("slider", { name: "Drums & FX Low" });
+    expect(knob).toHaveAttribute("id", "trk-dup-a-eq-lowDb");
   });
 
   it("shows dismissible insert warnings for the track", async () => {
@@ -180,8 +180,8 @@ describe("TrackInsertsPopover", () => {
 
     await user.click(screen.getByRole("button", { name: "Lead effects (1 enabled)" }));
 
-    const slider = screen.getByRole("slider", { name: "Lead Low" });
-    slider.focus();
+    const knob = screen.getByRole("slider", { name: "Lead Low" });
+    knob.focus();
     await user.keyboard("{ArrowRight}");
 
     expect(dispatch).toHaveBeenCalledWith({
@@ -191,5 +191,20 @@ describe("TrackInsertsPopover", () => {
       param: "lowDb",
       value: 0.5,
     });
+  });
+
+  it("renders rotary knobs for EQ Low Mid High", async () => {
+    const user = userEvent.setup();
+    renderPopover(<TrackInsertsPopover track={createMidiTrackFixture()} dispatch={vi.fn()} />);
+
+    await user.click(screen.getByRole("button", { name: "Lead effects (0 enabled)" }));
+
+    expect(screen.getByRole("slider", { name: "Lead Low" })).toHaveAttribute(
+      "data-slot",
+      "rotary-knob",
+    );
+    expect(screen.getByRole("slider", { name: "Lead Mid" })).toBeInTheDocument();
+    expect(screen.getByRole("slider", { name: "Lead High" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Device chain" })).toBeInTheDocument();
   });
 });
