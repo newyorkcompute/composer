@@ -74,7 +74,7 @@ node .agents/skills/verify-composer/control-composer.mjs fill --role spinbutton 
 node .agents/skills/verify-composer/control-composer.mjs wait-settle
 ```
 
-`click` scrolls the matching control into view, focuses it, and calls its DOM click. Icon buttons sit under tooltips, so a coordinate hit often lands on the tooltip instead of the control. The result includes that same control after the click. `Play` becomes `Stop`. `fill` focuses the field, replaces its text, and presses Enter, which is how tempo commits. `press` accepts `Space`, `Enter`, `Escape`, `Tab`, `F10`, `ArrowRight`, a single letter, or one modifier plus a key (`Meta+Comma`, `Shift+F10`). Several chords run in order: `press Shift+F10 ArrowRight`. `--path` on `click` or `press` saves a screenshot in that same session, before the debug connection closes.
+`click` scrolls the matching control into view and calls its DOM click. Icon buttons sit under tooltips, so a coordinate hit often lands on the tooltip instead of the control. The result includes that same control after the click. `Play` becomes `Stop`. `fill` focuses the field, replaces its text, and presses Enter, which is how tempo commits. `press` accepts `Space`, `Enter`, `Escape`, `Tab`, a single letter, or one modifier plus a key (`Meta+Comma`).
 
 `snapshot` lists role, accessible name, `aria-pressed`, and disabled. A name matches the `aria-label` when one is set, otherwise the visible text or its first line. If more than one control matches, click does nothing and lists the matches.
 

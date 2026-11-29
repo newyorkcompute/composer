@@ -44,4 +44,3 @@ Each feature file starts with an H1 title and one paragraph describing the user-
 - [Project settings](./project-settings.md) covers tempo, key, scale, and length from the transport readout.
 - [Snap grid](./snap-grid.md) covers the arrangement snap menu.
 - [Track mix](./track-mix.md) covers mute and solo on a track header, including undo.
-- [Track header menu](./track-header-menu.md) covers the track-header context menu and the automation panel.
