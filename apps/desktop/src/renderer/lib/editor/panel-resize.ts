@@ -4,6 +4,13 @@ export const PIANO_ROLL_ABSOLUTE_MAX_HEIGHT = 520;
 export const PIANO_ROLL_COLLAPSED_HEIGHT = 40;
 
 export const COMPOSER_PANEL_DEFAULT_OPEN = false;
+
+export const BROWSER_PANEL_DEFAULT_OPEN = true;
+export const BROWSER_PANEL_DEFAULT_WIDTH = 420;
+export const BROWSER_PANEL_MIN_WIDTH = 320;
+export const BROWSER_PANEL_MAX_WIDTH_CAP = 640;
+/** Room left for track headers plus a usable clip lane. */
+export const BROWSER_PANEL_ARRANGEMENT_MIN_WIDTH = 520;
 export const COMPOSER_PANEL_DEFAULT_WIDTH = 360;
 export const COMPOSER_PANEL_MIN_WIDTH = 320;
 export const COMPOSER_PANEL_MAX_WIDTH_CAP = 640;
@@ -15,6 +22,8 @@ export const COMPOSER_PANEL_MOBILE_MAX_VH_RATIO = 0.65;
 export const COMPOSER_PANEL_MOBILE_DEFAULT_VH_RATIO = 0.4;
 
 export const COMPOSER_LAYOUT_BREAKPOINT = 680;
+/** Viewport width where the browser stacks above the arrangement. Matches the 900px media query. */
+export const BROWSER_LAYOUT_BREAKPOINT = 900;
 
 export const TRACK_HEADER_DEFAULT_WIDTH = 200;
 export const TRACK_HEADER_MIN_WIDTH = 160;
@@ -24,6 +33,7 @@ export const TRACK_HEADER_MAX_WIDTH_CAP = 480;
 export const EDITOR_SHELL_CSS_VARS = {
   composerPanelWidth: "--composer-panel-width",
   composerPanelMobileHeight: "--composer-panel-mobile-height",
+  browserPanelWidth: "--browser-panel-width",
   pianoRollHeight: "--piano-roll-height",
   trackHeaderWidth: "--track-header-width",
 } as const;
@@ -120,6 +130,22 @@ export function composerPanelDesktopBounds(viewportWidth: number) {
     min,
     max,
     default: clampDimension(COMPOSER_PANEL_DEFAULT_WIDTH, min, max),
+  };
+}
+
+export function browserPanelBounds(editorMainWidth: number) {
+  const min = BROWSER_PANEL_MIN_WIDTH;
+  const max = Math.max(
+    min,
+    Math.min(
+      BROWSER_PANEL_MAX_WIDTH_CAP,
+      editorMainWidth - BROWSER_PANEL_ARRANGEMENT_MIN_WIDTH,
+    ),
+  );
+  return {
+    min,
+    max,
+    default: clampDimension(BROWSER_PANEL_DEFAULT_WIDTH, min, max),
   };
 }
 

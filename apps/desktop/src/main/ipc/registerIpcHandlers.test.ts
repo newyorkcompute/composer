@@ -20,6 +20,7 @@ vi.mock("electron", () => ({
  */
 const RENDERER_PUSH_CHANNELS = new Set<string>([
   IPC_CHANNELS.agentChunk,
+  IPC_CHANNELS.libraryScanProgress,
   IPC_CHANNELS.musicProgress,
   IPC_CHANNELS.menuCommand,
   IPC_CHANNELS.projectOpened,

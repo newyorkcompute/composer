@@ -23,6 +23,7 @@ import { isPreviewOnlyClip } from "@/lib/project";
 import type { AudioClip, BarRange, MidiClip } from "@/lib/project";
 import { filterClipsInViewport } from "@/lib/editor/viewport-window";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
+import type { ArrangementDropGuide } from "@/lib/editor/drop-import-options";
 import { AudioGenerationDraftRange } from "./AudioGenerationDraftRange";
 import { ClipBlock } from "./ClipBlock";
 import { ClipLaneContextMenu } from "./ClipLaneContextMenu";
@@ -39,12 +40,14 @@ export function ClipLane({
   onGenerateAudioHere,
   audioGenerationDraft,
   onAudioGenerationDraftRangeChange,
+  dropGuide = null,
 }: {
   commands: ArrangementClipCommands;
   onClipOpen?: () => void;
   onGenerateAudioHere?: (target: AudioGenerationTarget) => void;
   audioGenerationDraft?: AudioGenerationTarget | null;
   onAudioGenerationDraftRangeChange?: (barRange: BarRange) => void;
+  dropGuide?: ArrangementDropGuide | null;
 }) {
   const clipAreaRef = useRef<HTMLDivElement>(null);
   const automationUi = useAutomationLaneUi();
@@ -134,7 +137,7 @@ export function ClipLane({
         <div className="editor-arrangement-empty" role="status">
           <strong>Start with a track</strong>
           <span>
-            Add a MIDI track, import MIDI, or drop an audio file into the arrangement.
+            Add a MIDI track, import audio, or drag a sample from the browser onto the grid.
           </span>
         </div>
       )}
@@ -297,6 +300,18 @@ export function ClipLane({
         />
       )}
       <ClipLanePlayhead pixelsPerBeat={pixelsPerBeat} />
+      {dropGuide && (
+        <div
+          className="editor-clip-drop-guide"
+          style={{
+            "--drop-left": `${dropGuide.startBeat * pixelsPerBeat}px`,
+            "--drop-top": `${(dropGuide.trackIndex ?? displayTracks.length) * trackRowHeight}px`,
+            "--drop-height": `${trackRowHeight}px`,
+          }}
+          data-testid="sample-drop-guide"
+          aria-hidden
+        />
+      )}
       <span className="sr-only" aria-live="polite">
         {displaySelectedClipIds.length} clip
         {displaySelectedClipIds.length === 1 ? "" : "s"} selected

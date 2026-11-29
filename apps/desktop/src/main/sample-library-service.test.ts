@@ -13,6 +13,7 @@ import path from "node:path";
 import { dialog, type BrowserWindow } from "electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { SampleLibraryScanProgress } from "../shared/sample-library";
 import {
   isPathInsideRoot,
   SampleLibraryService,
@@ -331,6 +332,159 @@ describe("SampleLibraryService roots", () => {
       ]);
 
       expect(maxActiveScans).toBe(1);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("SampleLibraryService scan progress", () => {
+  async function writeLibrary(
+    directory: string,
+    roots: Array<{ path: string; name: string }>,
+  ): Promise<void> {
+    await writeFile(
+      path.join(directory, "sample-library.json"),
+      JSON.stringify({
+        roots: roots.map((root) => ({
+          ...root,
+          addedAt: new Date(0).toISOString(),
+        })),
+      }),
+    );
+  }
+
+  function expectMonotonic(progress: SampleLibraryScanProgress[]): void {
+    let indexed = 0;
+    let found = 0;
+    for (const update of progress) {
+      expect(update.indexed).toBeGreaterThanOrEqual(indexed);
+      expect(update.found).toBeGreaterThanOrEqual(found);
+      indexed = update.indexed;
+      found = update.found;
+      if (update.total !== null) {
+        expect(update.indexed).toBeLessThanOrEqual(update.total);
+        expect(update.found).toBeLessThanOrEqual(update.total);
+      }
+    }
+  }
+
+  it("reports a count before the total, then finishes at the file count", async () => {
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), "composer-sample-progress-"),
+    );
+    const root = path.join(directory, "Samples");
+
+    try {
+      await mkdir(root);
+      for (const name of ["a.wav", "b.wav", "c.wav"]) {
+        await writeFile(
+          path.join(root, name),
+          new Uint8Array([0x52, 0x49, 0x46, 0x46]),
+        );
+      }
+      await writeLibrary(directory, [{ path: root, name: "Samples" }]);
+
+      const service = new SampleLibraryService(directory);
+      const progress: SampleLibraryScanProgress[] = [];
+      const scan = await service.listEntries(false, (update) => {
+        progress.push(update);
+      });
+
+      expect(scan.entries).toHaveLength(3);
+      expect(progress.some((update) => update.total === null && update.found > 0)).toBe(
+        true,
+      );
+      const firstKnownTotal = progress.find((update) => update.total !== null);
+      expect(firstKnownTotal?.indexed).toBeLessThan(firstKnownTotal?.total ?? 0);
+      expect(progress.at(-1)).toEqual({ indexed: 3, found: 3, total: 3 });
+      expectMonotonic(progress);
+
+      progress.length = 0;
+      await service.listEntries(false, (update) => {
+        progress.push(update);
+      });
+      expect(progress).toEqual([]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps the total unknown until every folder has been listed", async () => {
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), "composer-sample-progress-"),
+    );
+    const drums = path.join(directory, "Drums");
+    const bass = path.join(directory, "Bass");
+
+    try {
+      await mkdir(drums);
+      await mkdir(bass);
+      await writeFile(
+        path.join(drums, "kick.wav"),
+        new Uint8Array([0x52, 0x49, 0x46, 0x46]),
+      );
+      await writeFile(
+        path.join(bass, "sub.wav"),
+        new Uint8Array([0x52, 0x49, 0x46, 0x46]),
+      );
+      await writeLibrary(directory, [
+        { path: drums, name: "Drums" },
+        { path: bass, name: "Bass" },
+      ]);
+
+      const service = new SampleLibraryService(directory);
+      const progress: SampleLibraryScanProgress[] = [];
+      const scan = await service.listEntries(true, (update) => {
+        progress.push(update);
+      });
+
+      expect(scan.entries).toHaveLength(2);
+      const firstKnownTotal = progress.find((update) => update.total !== null);
+      expect(firstKnownTotal?.total).toBe(2);
+      expect(firstKnownTotal?.indexed).toBeLessThan(2);
+      expect(progress.at(-1)).toEqual({ indexed: 2, found: 2, total: 2 });
+      expectMonotonic(progress);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  it("stops reporting progress after the library changes mid-scan", async () => {
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), "composer-sample-progress-"),
+    );
+    const root = path.join(directory, "Samples");
+
+    try {
+      await mkdir(root);
+      await writeLibrary(directory, [{ path: root, name: "Samples" }]);
+
+      const service = new SampleLibraryService(directory);
+      const mutableService = service as unknown as {
+        scanRoot(
+          rootPath: string,
+          maxEntries: number,
+          onProgress?: (progress: {
+            found: number;
+            built: number;
+            listed: boolean;
+          }) => void,
+        ): Promise<{ entries: []; truncated: boolean }>;
+      };
+      mutableService.scanRoot = async (_rootPath, _maxEntries, onProgress) => {
+        onProgress?.({ found: 4, built: 0, listed: false });
+        await service.removeRoot(root);
+        onProgress?.({ found: 4, built: 4, listed: true });
+        return { entries: [], truncated: false };
+      };
+
+      const progress: SampleLibraryScanProgress[] = [];
+      await service.listEntries(true, (update) => {
+        progress.push(update);
+      });
+
+      expect(progress).toEqual([{ indexed: 0, found: 4, total: null }]);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

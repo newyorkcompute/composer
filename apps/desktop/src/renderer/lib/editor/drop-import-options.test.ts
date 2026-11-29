@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveDropImportOptions } from "./drop-import-options";
+import { resolveArrangementDrop, resolveDropImportOptions } from "./drop-import-options";
 
 function fakeScroll(opts: {
   left: number;
@@ -77,5 +77,15 @@ describe("resolveDropImportOptions", () => {
     });
     // raw beat ≈ 9.375 → nearest quarter beat = 9.5
     expect(quarterSnapped.startBeat).toBe(9.5);
+  });
+
+  it("returns a grid guide for the track and beat under the pointer", () => {
+    const { guide } = resolveArrangementDrop(400, 130, baseParams);
+    expect(guide).toEqual({ startBeat: 8, trackIndex: 0 });
+  });
+
+  it("omits the guide when the pointer is outside the arrangement", () => {
+    const { guide } = resolveArrangementDrop(50, 200, baseParams);
+    expect(guide).toBeNull();
   });
 });

@@ -100,6 +100,7 @@ function createComposerMock(): ComposerDesktopApi {
       addRoot: vi.fn(),
       removeRoot: vi.fn(),
       listEntries: vi.fn(),
+      onScanProgress: vi.fn(() => () => undefined),
       readFile: vi.fn(),
       importEntry: vi.fn(),
     },

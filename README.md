@@ -33,7 +33,7 @@ A lot of AI music tools are one-shot generators: you get a clip, and then you're
 | Recording | Audio or MIDI from the playhead into a new clip on the selected track |
 | Track effects | Per-track EQ, compressor, and reverb inserts with bypass and reset |
 | Track automation | Volume/pan lanes in the clip row: show lane, add at playhead, double-click to add, drag and keyboard nudge, undoable edits |
-| Loops | Add local folders in the Loops panel and drop samples onto the timeline |
+| Loops | Browse local sample folders in the left Browser and drag them onto the arrangement |
 | AI / local MIDI | Drums, bass, chords, and melodies locally; unified Composer chat and the optional OpenAI planner when configured |
 | AI audio | Optional ElevenLabs Music: prompt or composition-plan generation, inpainting, stems, audio references, and sound profiles |
 | Projects | Open, save, autosave, and recover portable `.composer-project` folders |

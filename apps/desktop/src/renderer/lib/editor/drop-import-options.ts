@@ -2,6 +2,12 @@ import { projectEndBeat, snapBeatForMode, type SnapMode } from "@/lib/editor/cli
 import { resolveDropImportPlacement } from "@/lib/editor/drop-import-position";
 import type { Beat, ElevenLabsAudioGenerationMetadata, TrackId } from "@/lib/project";
 
+export type ArrangementDropGuide = {
+  startBeat: Beat;
+  /** Null when the pointer is below existing rows and the drop creates a track. */
+  trackIndex: number | null;
+};
+
 export type DropImportOptions = {
   startBeat?: Beat;
   /** Prefer this track when it matches the import kind; otherwise create a new track. */
@@ -14,7 +20,7 @@ export type DropImportOptions = {
   generationMetadata?: ElevenLabsAudioGenerationMetadata;
 };
 
-export function resolveDropImportOptions(
+export function resolveArrangementDrop(
   clientX: number,
   clientY: number,
   params: {
@@ -30,7 +36,7 @@ export function resolveDropImportOptions(
     tracks: ReadonlyArray<{ id: TrackId }>;
     snapMode: SnapMode;
   },
-): DropImportOptions {
+): { options: DropImportOptions; guide: ArrangementDropGuide | null } {
   const placement = resolveDropImportPlacement(clientX, clientY, {
     clipScroll: params.clipScroll,
     trackScroll: params.trackScroll,
@@ -49,19 +55,35 @@ export function resolveDropImportOptions(
           params.beatsPerBar,
         );
 
+  const guide: ArrangementDropGuide | null =
+    placement.overArrangement && startBeat !== undefined
+      ? { startBeat, trackIndex: placement.trackIndex }
+      : null;
+
   if (!placement.overArrangement) {
-    return { startBeat };
+    return { options: { startBeat }, guide };
   }
 
   if (placement.trackIndex === null) {
-    return { startBeat, forceNewTrack: true };
+    return { options: { startBeat, forceNewTrack: true }, guide };
   }
 
   const track = params.tracks[placement.trackIndex];
   return {
-    startBeat,
-    preferTrackId: track?.id,
-    // Wrong kind under the pointer → create a matching new track.
-    forceNewTrack: track === undefined,
+    options: {
+      startBeat,
+      preferTrackId: track?.id,
+      // Wrong kind under the pointer → create a matching new track.
+      forceNewTrack: track === undefined,
+    },
+    guide,
   };
+}
+
+export function resolveDropImportOptions(
+  clientX: number,
+  clientY: number,
+  params: Parameters<typeof resolveArrangementDrop>[2],
+): DropImportOptions {
+  return resolveArrangementDrop(clientX, clientY, params).options;
 }

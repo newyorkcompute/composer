@@ -22,10 +22,25 @@ import {
   SAMPLE_LIBRARY_MAX_ENTRIES,
   type SampleLibraryEntry,
   type SampleLibraryRoot,
+  type SampleLibraryScanProgress,
   type SampleLibraryScanResult,
 } from "../shared/sample-library";
 
 const LIBRARY_FILENAME = "sample-library.json";
+const SCAN_COUNT_BATCH = 25;
+const SCAN_BUILD_BATCH = 50;
+
+function yieldToEventLoop(): Promise<void> {
+  return new Promise((resolve) => {
+    setImmediate(resolve);
+  });
+}
+
+interface RootScanProgress {
+  found: number;
+  built: number;
+  listed: boolean;
+}
 
 interface PersistedLibrary {
   roots: SampleLibraryRoot[];
@@ -142,7 +157,10 @@ export class SampleLibraryService {
     });
   }
 
-  async listEntries(forceRefresh = false): Promise<SampleLibraryScanResult> {
+  async listEntries(
+    forceRefresh = false,
+    onProgress?: (progress: SampleLibraryScanProgress) => void,
+  ): Promise<SampleLibraryScanResult> {
     if (!forceRefresh) {
       const data = await this.readStore();
       const key = data.roots.map((root) => root.path).join("\0");
@@ -157,13 +175,14 @@ export class SampleLibraryService {
       if (!forceRefresh && this.cache && this.cacheKey === key) {
         return this.cache;
       }
-      return this.scanEntries(data, key);
+      return this.scanEntries(data, key, onProgress);
     });
   }
 
   private async scanEntries(
     data: PersistedLibrary,
     key: string,
+    onProgress?: (progress: SampleLibraryScanProgress) => void,
   ): Promise<SampleLibraryScanResult> {
     const scanRequest = this.latestScanRequest + 1;
     this.latestScanRequest = scanRequest;
@@ -171,21 +190,61 @@ export class SampleLibraryService {
     const entries: SampleLibraryEntry[] = [];
     const seenEntryIds = new Set<string>();
     let truncated = false;
+    let indexed = 0;
+    let reportedIndexed = 0;
+    let reportedFound = 0;
+    const emit = (progress: SampleLibraryScanProgress) => {
+      if (!onProgress || scanRequest !== this.latestScanRequest) return;
+      const nextIndexed = Math.max(reportedIndexed, progress.indexed);
+      const nextFound = Math.max(reportedFound, progress.found, nextIndexed);
+      reportedIndexed = nextIndexed;
+      reportedFound = nextFound;
+      onProgress({
+        indexed: nextIndexed,
+        found: nextFound,
+        total:
+          progress.total === null
+            ? null
+            : Math.max(progress.total, nextIndexed, nextFound),
+      });
+    };
 
-    for (const root of data.roots) {
+    for (let rootIndex = 0; rootIndex < data.roots.length; rootIndex += 1) {
+      const root = data.roots[rootIndex];
+      if (!root) continue;
       const remaining = SAMPLE_LIBRARY_MAX_ENTRIES - entries.length;
       if (remaining <= 0) {
         truncated = true;
         break;
       }
-      const scanned = await this.scanRoot(root.path, remaining);
+      const isLast = rootIndex === data.roots.length - 1;
+      const scanned = await this.scanRoot(
+        root.path,
+        remaining,
+        (local) => {
+          const total =
+            isLast && local.listed ? indexed + local.found : null;
+          emit({
+            indexed: indexed + local.built,
+            found: indexed + local.found,
+            total,
+          });
+        },
+      );
       for (const entry of scanned.entries) {
         if (seenEntryIds.has(entry.id)) continue;
         seenEntryIds.add(entry.id);
         entries.push(entry);
       }
+      indexed = entries.length;
       if (scanned.truncated) truncated = true;
     }
+
+    emit({
+      indexed: entries.length,
+      found: entries.length,
+      total: entries.length,
+    });
 
     entries.sort((a, b) =>
       a.name.localeCompare(b.name, undefined, { sensitivity: "base" }),
@@ -275,6 +334,7 @@ export class SampleLibraryService {
   private async scanRoot(
     rootPath: string,
     maxEntries: number,
+    onProgress?: (progress: RootScanProgress) => void,
   ): Promise<{ entries: SampleLibraryEntry[]; truncated: boolean }> {
     let resolvedRoot: string;
     try {
@@ -282,11 +342,16 @@ export class SampleLibraryService {
     } catch {
       return { entries: [], truncated: false };
     }
-    const entries: SampleLibraryEntry[] = [];
+
+    const collected: Array<{
+      absolutePath: string;
+      relativePath: string;
+      fileName: string;
+    }> = [];
     let truncated = false;
 
     const visit = async (dir: string, depth: number): Promise<void> => {
-      if (entries.length >= maxEntries) {
+      if (collected.length >= maxEntries) {
         truncated = true;
         return;
       }
@@ -300,7 +365,7 @@ export class SampleLibraryService {
       }
 
       for (const dirent of dirents) {
-        if (entries.length >= maxEntries) {
+        if (collected.length >= maxEntries) {
           truncated = true;
           return;
         }
@@ -315,19 +380,45 @@ export class SampleLibraryService {
         if (!isPathInsideRoot(resolvedRoot, absolutePath)) continue;
 
         const relativePath = path.relative(resolvedRoot, absolutePath);
-        entries.push({
-          id: sampleLibraryEntryId(absolutePath),
-          name: path.basename(dirent.name, path.extname(dirent.name)),
+        collected.push({
           absolutePath,
           relativePath: relativePath.split(path.sep).join("/"),
-          rootPath: resolvedRoot,
-          tags: inferSampleTags(relativePath),
-          extension: extensionOf(dirent.name),
+          fileName: dirent.name,
         });
+        if (
+          onProgress &&
+          (collected.length === 1 || collected.length % SCAN_COUNT_BATCH === 0)
+        ) {
+          onProgress({ found: collected.length, built: 0, listed: false });
+          await yieldToEventLoop();
+        }
       }
     };
 
     await visit(resolvedRoot, 0);
+    onProgress?.({ found: collected.length, built: 0, listed: true });
+
+    const entries: SampleLibraryEntry[] = [];
+    for (let index = 0; index < collected.length; index += 1) {
+      const item = collected[index];
+      if (!item) continue;
+      entries.push({
+        id: sampleLibraryEntryId(item.absolutePath),
+        name: path.basename(item.fileName, path.extname(item.fileName)),
+        absolutePath: item.absolutePath,
+        relativePath: item.relativePath,
+        rootPath: resolvedRoot,
+        tags: inferSampleTags(item.relativePath),
+        extension: extensionOf(item.fileName),
+      });
+      const built = index + 1;
+      const done = built === collected.length;
+      if (onProgress && (done || built % SCAN_BUILD_BATCH === 0)) {
+        onProgress({ found: collected.length, built, listed: true });
+        if (!done) await yieldToEventLoop();
+      }
+    }
+
     return { entries, truncated };
   }
 

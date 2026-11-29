@@ -8,6 +8,7 @@ import { ClipLane } from "./ClipLane";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
+import type { ArrangementDropGuide } from "@/lib/editor/drop-import-options";
 import type { BarRange } from "@/lib/project";
 
 export function ArrangementGrid({
@@ -26,6 +27,7 @@ export function ArrangementGrid({
   trackHeaderSizeBounds,
   onTrackHeaderWidthPreview,
   onTrackHeaderWidthChange,
+  dropGuide,
 }: {
   timelineScrollRef: RefObject<HTMLDivElement | null>;
   clipScrollRef: RefObject<HTMLDivElement | null>;
@@ -42,6 +44,7 @@ export function ArrangementGrid({
   trackHeaderSizeBounds: { min: number; max: number; default: number };
   onTrackHeaderWidthPreview: (width: number) => void;
   onTrackHeaderWidthChange: (width: number) => void;
+  dropGuide: ArrangementDropGuide | null;
 }) {
   return (
     <div className="editor-arrangement-content">
@@ -81,6 +84,7 @@ export function ArrangementGrid({
             onAudioGenerationDraftRangeChange={onAudioGenerationDraftRangeChange}
             onGenerateAudioHere={onGenerateAudioHere}
             onClipOpen={onClipOpen}
+            dropGuide={dropGuide}
           />
         </div>
       </div>

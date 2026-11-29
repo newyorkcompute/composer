@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import {
   applyImportedAudio,
   applyImportedMidi,
@@ -9,7 +9,8 @@ import {
   type EditorFileImportDeps,
 } from "@/lib/editor/editor-file-import";
 import {
-  resolveDropImportOptions as resolveDropImportOptionsFromLib,
+  resolveArrangementDrop,
+  type ArrangementDropGuide,
   type DropImportOptions,
 } from "@/lib/editor/drop-import-options";
 import type { SnapMode } from "@/lib/editor/clip-edit";
@@ -29,6 +30,18 @@ function isImportDrag(types: readonly string[]): boolean {
   );
 }
 
+function sameDropGuide(
+  current: ArrangementDropGuide | null,
+  next: ArrangementDropGuide | null,
+): boolean {
+  if (current === next) return true;
+  if (!current || !next) return false;
+  return (
+    current.startBeat === next.startBeat &&
+    current.trackIndex === next.trackIndex
+  );
+}
+
 export function useEditorFileImport(params: {
   clipScrollRef: RefObject<HTMLDivElement | null>;
   trackScrollRef: RefObject<HTMLDivElement | null>;
@@ -37,7 +50,10 @@ export function useEditorFileImport(params: {
   snapMode: SnapMode;
 }): {
   importError: string | null;
-  isFileDragOver: boolean;
+  /** OS file drag that is not currently aimed at the arrangement grid. */
+  showExternalDropOverlay: boolean;
+  /** Beat and track under the pointer while dragging audio onto the grid. */
+  dropGuide: ArrangementDropGuide | null;
   handleMidiImport: () => void | Promise<void>;
   handleAudioImport: () => void | Promise<void>;
   handleFileDragEnter: (event: React.DragEvent<HTMLDivElement>) => void;
@@ -50,7 +66,8 @@ export function useEditorFileImport(params: {
   const { project, store, dispatch, projectGeneration } = useProjectStore();
 
   const [importError, setImportError] = useState<string | null>(null);
-  const [isFileDragOver, setIsFileDragOver] = useState(false);
+  const [dragKind, setDragKind] = useState<null | "files" | "library">(null);
+  const [dropGuide, setDropGuide] = useState<ArrangementDropGuide | null>(null);
   const importGuardRef = useRef<ReturnType<typeof createImportGuard> | null>(null);
   const getImportGuard = useCallback(() => {
     if (importGuardRef.current === null) {
@@ -98,9 +115,9 @@ export function useEditorFileImport(params: {
   // - tracks: resolved project (matches TrackList/ClipLane under preview)
   // - length/timeSig: committed (apply/fit write committed; preview-only
   //   preferTrackId → resolveImportTrackId misses → new track, which is correct)
-  const resolveDropImportOptions = useCallback(
-    (clientX: number, clientY: number): DropImportOptions =>
-      resolveDropImportOptionsFromLib(clientX, clientY, {
+  const resolveDrop = useCallback(
+    (clientX: number, clientY: number) =>
+      resolveArrangementDrop(clientX, clientY, {
         clipScroll: clipScrollRef.current,
         trackScroll: trackScrollRef.current,
         pixelsPerBeat,
@@ -121,6 +138,16 @@ export function useEditorFileImport(params: {
       trackScrollRef,
     ],
   );
+
+  const clearDrag = useCallback(() => {
+    setDragKind(null);
+    setDropGuide(null);
+  }, []);
+
+  useEffect(() => {
+    window.addEventListener("dragend", clearDrag);
+    return () => window.removeEventListener("dragend", clearDrag);
+  }, [clearDrag]);
 
   const handleMidiImport = useCallback(async () => {
     setImportError(null);
@@ -218,31 +245,39 @@ export function useEditorFileImport(params: {
     [getImportDeps, getImportGuard, importContext, store.committed],
   );
 
-  const handleFileDragEnter = useCallback((event: React.DragEvent<HTMLDivElement>) => {
-    if (!isImportDrag(event.dataTransfer.types)) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
-    setIsFileDragOver(true);
-  }, []);
+  const noteImportDrag = useCallback(
+    (event: React.DragEvent<HTMLDivElement>) => {
+      const types = event.dataTransfer.types;
+      if (!isImportDrag(types)) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = "copy";
+      const nextKind = types.includes(LIBRARY_SAMPLE_MIME) ? "library" : "files";
+      setDragKind((current) => (current === nextKind ? current : nextKind));
+      const nextGuide = resolveDrop(event.clientX, event.clientY).guide;
+      setDropGuide((current) => (sameDropGuide(current, nextGuide) ? current : nextGuide));
+    },
+    [resolveDrop],
+  );
 
-  const handleFileDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
-    if (!isImportDrag(event.dataTransfer.types)) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
-    setIsFileDragOver(true);
-  }, []);
+  const handleFileDragEnter = noteImportDrag;
+  const handleFileDragOver = noteImportDrag;
 
   const handleFileDragLeave = useCallback((event: React.DragEvent<HTMLDivElement>) => {
     const related = event.relatedTarget as Node | null;
     if (related && event.currentTarget.contains(related)) return;
-    setIsFileDragOver(false);
+    setDragKind(null);
+    setDropGuide(null);
   }, []);
 
   const handleFileDrop = useCallback(
     (event: React.DragEvent<HTMLDivElement>) => {
       event.preventDefault();
-      setIsFileDragOver(false);
-      const dropOptions = resolveDropImportOptions(event.clientX, event.clientY);
+      setDragKind(null);
+      setDropGuide(null);
+      const dropOptions: DropImportOptions = resolveDrop(
+        event.clientX,
+        event.clientY,
+      ).options;
       const libraryEntryId = event.dataTransfer.getData(LIBRARY_SAMPLE_MIME);
       if (libraryEntryId) {
         void handleLibrarySampleDrop(libraryEntryId, dropOptions);
@@ -252,12 +287,13 @@ export function useEditorFileImport(params: {
         void handleDroppedFiles(event.dataTransfer.files, dropOptions);
       }
     },
-    [handleDroppedFiles, handleLibrarySampleDrop, resolveDropImportOptions],
+    [handleDroppedFiles, handleLibrarySampleDrop, resolveDrop],
   );
 
   return {
     importError,
-    isFileDragOver,
+    showExternalDropOverlay: dragKind === "files" && dropGuide === null,
+    dropGuide,
     handleMidiImport,
     handleAudioImport,
     handleFileDragEnter,

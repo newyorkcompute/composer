@@ -170,6 +170,18 @@ describe("preload IPC bridge", () => {
     unsubscribeDiscarded();
     unsubscribeSave();
 
+    const onScan = vi.fn();
+    const unsubscribeScan = api.library.onScanProgress(onScan);
+    const scanListener = listenerFor(IPC_CHANNELS.libraryScanProgress);
+    const scanProgress = { indexed: 2, found: 4, total: 8 };
+    scanListener({}, scanProgress);
+    expect(onScan).toHaveBeenCalledWith(scanProgress);
+    unsubscribeScan();
+    expect(removeListener).toHaveBeenCalledWith(
+      IPC_CHANNELS.libraryScanProgress,
+      scanListener,
+    );
+
     expect(removeListener).toHaveBeenCalledWith(
       IPC_CHANNELS.menuCommand,
       menuListener,

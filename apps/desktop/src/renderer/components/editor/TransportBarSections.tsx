@@ -6,6 +6,8 @@ import {
   ChevronDown,
   LoaderCircle,
   Metronome,
+  PanelLeft,
+  PanelLeftClose,
   PanelRightClose,
   PanelRightOpen,
   Play,
@@ -27,6 +29,37 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { playbackEngine } from "@/lib/audio/playback-engine";
+
+export function TransportBrowserToggle({
+  browserOpen,
+  onBrowserToggle,
+}: {
+  browserOpen: boolean;
+  onBrowserToggle: () => void;
+}) {
+  return (
+    <span className="editor-transport-disc">
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="shrink-0"
+              onClick={onBrowserToggle}
+              aria-label={browserOpen ? "Hide Browser" : "Show Browser"}
+              aria-pressed={browserOpen}
+            />
+          }
+        >
+          {browserOpen ? <PanelLeftClose size={16} /> : <PanelLeft size={16} />}
+        </TooltipTrigger>
+        <TooltipContent>{browserOpen ? "Hide Browser" : "Show Browser"}</TooltipContent>
+      </Tooltip>
+    </span>
+  );
+}
 
 interface TransportPlaybackClusterProps {
   isRecording: boolean;
