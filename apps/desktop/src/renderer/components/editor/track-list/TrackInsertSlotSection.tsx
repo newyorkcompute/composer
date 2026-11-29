@@ -19,6 +19,7 @@ type TrackInsertSlotSectionProps = {
   locked: boolean;
   dispatch: (action: StoreAction) => void;
   toggleRef?: RefObject<HTMLButtonElement | null>;
+  surface?: "rack" | "popover";
 };
 
 export function TrackInsertSlotSection({
@@ -29,6 +30,7 @@ export function TrackInsertSlotSection({
   locked,
   dispatch,
   toggleRef,
+  surface = "rack",
 }: TrackInsertSlotSectionProps) {
   const enabled = !slotState.bypass;
   const disabled = locked;
@@ -60,7 +62,7 @@ export function TrackInsertSlotSection({
       }`}
       data-slot={slot}
       data-enabled={enabled ? "true" : "false"}
-      aria-labelledby={`${trackId}-${slot}-heading`}
+      aria-labelledby={`${surface}-${trackId}-${slot}-heading`}
     >
       <div className="editor-track-insert-slot-header">
         <button
@@ -74,7 +76,7 @@ export function TrackInsertSlotSection({
           title={enabled ? "Enabled" : "Bypassed"}
         />
         <h3
-          id={`${trackId}-${slot}-heading`}
+          id={`${surface}-${trackId}-${slot}-heading`}
           className="editor-track-insert-slot-title"
         >
           {TRACK_INSERT_SLOT_LABELS[slot]}
@@ -108,6 +110,7 @@ export function TrackInsertSlotSection({
               spec={spec}
               value={paramValue}
               disabled={disabled}
+              surface={surface}
               onCommit={(nextValue) => {
                 dispatch(
                   createSetTrackInsertParamAction(

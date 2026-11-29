@@ -148,7 +148,7 @@ describe("TrackInsertsPopover", () => {
 
     await user.click(screen.getByRole("button", { name: "Drums & FX effects (0 enabled)" }));
     const knob = screen.getByRole("slider", { name: "Drums & FX Low" });
-    expect(knob).toHaveAttribute("id", "trk-dup-a-eq-lowDb");
+    expect(knob).toHaveAttribute("id", "popover-trk-dup-a-eq-lowDb");
   });
 
   it("shows dismissible insert warnings for the track", async () => {

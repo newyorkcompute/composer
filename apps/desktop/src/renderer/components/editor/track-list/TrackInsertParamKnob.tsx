@@ -15,6 +15,8 @@ type TrackInsertParamKnobProps = {
   spec: TrackInsertParamSpec;
   value: number;
   disabled?: boolean;
+  /** Distinguishes docked rack vs FX popover so control ids stay unique. */
+  surface?: "rack" | "popover";
   onCommit: (value: number) => void;
 };
 
@@ -25,12 +27,13 @@ export function TrackInsertParamKnob({
   spec,
   value,
   disabled = false,
+  surface = "rack",
   onCommit,
 }: TrackInsertParamKnobProps) {
   const { draftValue, setDraftValue, beginDrag, cancelDrag, commitDrag, handleBlur } =
     useTrackInsertParamDraft(value, onCommit);
   const formattedValue = formatTrackInsertParamValue(spec, draftValue);
-  const controlId = `${trackId}-${slot}-${spec.name}`;
+  const controlId = `${surface}-${trackId}-${slot}-${spec.name}`;
   const bipolar = spec.min < 0 && spec.max > 0;
 
   return (

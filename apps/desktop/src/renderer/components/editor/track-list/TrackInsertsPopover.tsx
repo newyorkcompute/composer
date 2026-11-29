@@ -147,6 +147,7 @@ export function TrackInsertsPopover({
             track={track}
             dispatch={dispatch}
             firstToggleRef={firstToggleRef}
+            surface="popover"
           />
         </div>
         {!track.locked ? (
