@@ -45,17 +45,14 @@ jobs:
           cache: npm
       - uses: ./.github/actions/cache-electron
       - run: npm ci
-      # Pull requests run the same lint, typecheck, and tests without V8
-      # coverage. Coverage stays on push (main and tags) and workflow_dispatch.
-      - name: Lint, typecheck, and test
-        if: github.event_name == 'pull_request'
-        run: npx nx run-many -t lint,typecheck,test -p desktop --parallel=3 --outputStyle=static
+      # Coverage is part of verify on every event. The suite is about 25s,
+      # and vitest thresholds in apps/desktop/vitest.config.ts fail the job
+      # if line, statement, function, or branch coverage drops.
       - name: Lint, typecheck, and test with coverage
-        if: github.event_name != 'pull_request'
         run: npx nx run-many -t lint,typecheck,test-coverage -p desktop --parallel=3 --outputStyle=static
       - run: npm run build
       - uses: actions/upload-artifact@v4
-        if: always() && github.event_name != 'pull_request'
+        if: always()
         continue-on-error: true
         with:
           name: desktop-coverage

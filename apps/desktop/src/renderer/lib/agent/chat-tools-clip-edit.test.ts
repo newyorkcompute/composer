@@ -273,4 +273,67 @@ describe("executeChatTool clip edits", () => {
       mute: true,
     });
   });
+
+  it("createTrack adds an audio track immediately", async () => {
+    const dispatch = vi.fn();
+    const result = await executeChatTool(
+      "createTrack",
+      { kind: "audio", name: "FX" },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch,
+        getProjectGeneration: () => 0,
+      },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(result).toMatchObject({ track: { kind: "audio", name: "FX" } });
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "ADD_AUDIO_TRACK",
+      track: expect.objectContaining({ name: "FX" }),
+    });
+  });
+
+  it("moveClips returns an error when nothing is selected", async () => {
+    const result = await executeChatTool(
+      "moveClips",
+      { deltaBars: 1 },
+      {
+        getStore: () =>
+          createInitialStore({
+            ...DEMO_PROJECT,
+            selection: { ...DEMO_PROJECT.selection, clipIds: [] },
+          }),
+        dispatch: vi.fn(),
+        getProjectGeneration: () => 0,
+      },
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: "No clips to move (check clipIds or selection).",
+    });
+  });
+
+  it("generateChords returns a guided error when no MIDI track exists", async () => {
+    const audioOnly = createInitialStore({
+      ...DEMO_PROJECT,
+      tracks: DEMO_PROJECT.tracks.filter((track) => track.kind === "audio"),
+    });
+
+    const result = await executeChatTool(
+      "generateChords",
+      { barRange: { startBar: 0, endBar: 4 } },
+      {
+        getStore: () => audioOnly,
+        dispatch: vi.fn(),
+        getProjectGeneration: () => 0,
+      },
+    );
+
+    expect(result).toMatchObject({
+      status: "error",
+      hint: expect.stringMatching(/createTrack/i),
+    });
+  });
 });

@@ -5,20 +5,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE } from "@composer/desktop/shared/audio-clip-alignment";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { createInitialStore } from "@/lib/project/store";
+import { MusicGenerationError } from "@/lib/music/music-ipc";
 import { executeChatTool } from "./chat-tools";
 import { detectGeneratedAudioBeatEvidence } from "@/lib/music/generated-audio-beat-detection";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 
 const invokeMusicGenerate = vi.fn();
 
-vi.mock("@/lib/music/music-ipc", () => ({
-  invokeMusicGenerate: (...args: unknown[]) => invokeMusicGenerate(...args),
-  invokeMusicPlan: vi.fn(),
-  invokeMusicInpaint: vi.fn(),
-  invokeMusicGenerateWithReference: vi.fn(),
-  isMusicCancelledError: () => false,
-  MusicGenerationError: class extends Error {},
-}));
+vi.mock("@/lib/music/music-ipc", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/music/music-ipc")>();
+  return {
+    ...actual,
+    invokeMusicGenerate: (...args: unknown[]) => invokeMusicGenerate(...args),
+    invokeMusicPlan: vi.fn(),
+    invokeMusicInpaint: vi.fn(),
+    invokeMusicGenerateWithReference: vi.fn(),
+  };
+});
 
 vi.mock("@/lib/editor/drop-import-audio", () => ({
   loadAudioDurationBeats: vi.fn(),
@@ -145,6 +148,47 @@ describe("generateAudio chat tool", () => {
         matchesProjectTempo: true,
         method: "local-transient-bpm",
       },
+    });
+  });
+
+  it("returns music-provider-error when generation fails before preview", async () => {
+    invokeMusicGenerate.mockRejectedValue(
+      new MusicGenerationError("ElevenLabs quota exceeded."),
+    );
+
+    const result = await executeChatTool(
+      "generateAudio",
+      { prompt: "Warm pad", barRange: { startBar: 0, endBar: 4 } },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch: vi.fn(),
+        getProjectGeneration: () => 0,
+      },
+    );
+
+    expect(result).toMatchObject({
+      status: "music-provider-error",
+      message: "ElevenLabs quota exceeded.",
+    });
+  });
+
+  it("returns cancelled when IPC reports cancellation before preview", async () => {
+    const { MusicCancelledError } = await import("@composer/desktop/shared/music-errors");
+    invokeMusicGenerate.mockRejectedValue(new MusicCancelledError());
+
+    const result = await executeChatTool(
+      "generateAudio",
+      { prompt: "Warm pad", barRange: { startBar: 0, endBar: 4 } },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch: vi.fn(),
+        getProjectGeneration: () => 0,
+      },
+    );
+
+    expect(result).toMatchObject({
+      status: "cancelled",
+      reason: "Music generation was stopped.",
     });
   });
 });

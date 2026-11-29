@@ -284,6 +284,50 @@ describe("MusicFinetuneService", () => {
     });
   });
 
+  it("returns an invalid profile failure when the provider body cannot be mapped", async () => {
+    const fetchMock = vi.fn(async () =>
+      new Response(JSON.stringify({ unexpected: true }), { status: 200 }),
+    );
+    const settings = {
+      resolveApiKey: vi.fn(async () => "test-key"),
+    };
+    const service = new MusicFinetuneService(settings as never, {
+      fetch: fetchMock as typeof fetch,
+    });
+
+    const outcome = await service.getFinetune("ft_bad");
+    expect(outcome).toMatchObject({
+      kind: "music-finetune-provider-failure",
+      message: "ElevenLabs returned an invalid sound profile.",
+    });
+  });
+
+  it("returns validation failures without uploading training files", async () => {
+    const fetchMock = vi.fn();
+    const settings = {
+      resolveApiKey: vi.fn(async () => "test-key"),
+    };
+    const service = new MusicFinetuneService(settings as never, {
+      fetch: fetchMock as typeof fetch,
+    });
+
+    const outcome = await service.createFinetune(
+      {
+        requestId: REQUEST_ID,
+        name: "Valid Name",
+        primaryGenre: "ambient",
+        confirmOwnership: true,
+        confirmTrainingCost: true,
+      },
+      [],
+    );
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(outcome).toMatchObject({
+      kind: "music-finetune-provider-failure",
+    });
+  });
+
   it("returns forbidden failures from delete without treating them as success", async () => {
     const fetchMock = vi.fn(async () =>
       new Response(JSON.stringify({ detail: "Forbidden" }), {
