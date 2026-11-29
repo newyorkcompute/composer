@@ -1,31 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { AudioLines, Sparkles, X } from "lucide-react";
+import { X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import {
-  Tabs,
-  TabsList,
-  TabsPanel,
-  TabsTab,
-  TabsTabIcon,
-} from "@/components/ui/tabs";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { ChatPanel } from "./ChatPanel";
-import { LoopBrowserPanel } from "./LoopBrowserPanel";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
-
-export type RightRailTab = "composer" | "loops";
 
 export interface RightRailProps {
   open: boolean;
   onClose?: () => void;
-  tab: RightRailTab;
-  onTabChange: (tab: RightRailTab) => void;
   audioTarget: AudioGenerationTarget | null;
   audioInpaintTarget?: AudioInpaintTarget | null;
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
@@ -52,8 +40,6 @@ export interface RightRailProps {
 export function RightRail({
   open,
   onClose,
-  tab,
-  onTabChange,
   audioTarget,
   audioInpaintTarget,
   audioReferenceConditioningTarget,
@@ -119,38 +105,9 @@ export function RightRail({
         hidden={!isNarrowLayout}
       />
 
-      <Tabs
-        value={tab}
-        onValueChange={(next) => {
-          if (next === "composer" || next === "loops") {
-            onTabChange(next);
-          }
-        }}
-        className="flex min-h-0 flex-1 flex-col"
-      >
+      <div className="flex min-h-0 flex-1 flex-col">
         <header className="editor-composer-header">
-          <TabsList rail aria-label="Side panel">
-            <TabsTab
-              value="composer"
-              rail
-              selected={tab === "composer"}
-            >
-              <TabsTabIcon className="inline-flex shrink-0 items-center">
-                <Sparkles size={14} aria-hidden />
-              </TabsTabIcon>
-              Composer
-            </TabsTab>
-            <TabsTab
-              value="loops"
-              rail
-              selected={tab === "loops"}
-            >
-              <TabsTabIcon className="inline-flex shrink-0 items-center">
-                <AudioLines size={14} aria-hidden />
-              </TabsTabIcon>
-              Loops
-            </TabsTab>
-          </TabsList>
+          <h2 className="truncate text-sm font-medium">Composer</h2>
           {onClose && (
             <Button
               type="button"
@@ -158,37 +115,30 @@ export function RightRail({
               size="icon-sm"
               className="ml-auto shrink-0"
               onClick={onClose}
-              aria-label="Hide side panel"
+              aria-label="Hide Composer"
             >
               <X size={14} />
             </Button>
           )}
         </header>
-
-        <TabsPanel value="composer" keepMounted rail>
-          <ChatPanel
-            embedded
-            audioTarget={audioTarget}
-            audioInpaintTarget={audioInpaintTarget}
-            audioReferenceConditioningTarget={audioReferenceConditioningTarget}
-            audioStemSeparationTarget={audioStemSeparationTarget}
-            planOpenRequest={planOpenRequest}
-            onPlanOpenRequestHandled={onPlanOpenRequestHandled}
-            onAudioTargetClear={onAudioTargetClear}
-            onAudioInpaintTargetClear={onAudioInpaintTargetClear}
-            onAudioReferenceConditioningTargetClear={
-              onAudioReferenceConditioningTargetClear
-            }
-            onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
-            onOpenSettings={onOpenSettings}
-            agentAvailabilityRefreshToken={agentAvailabilityRefreshToken}
-          />
-        </TabsPanel>
-
-        <TabsPanel value="loops" keepMounted rail>
-          <LoopBrowserPanel active={open && tab === "loops"} />
-        </TabsPanel>
-      </Tabs>
+        <ChatPanel
+          embedded
+          audioTarget={audioTarget}
+          audioInpaintTarget={audioInpaintTarget}
+          audioReferenceConditioningTarget={audioReferenceConditioningTarget}
+          audioStemSeparationTarget={audioStemSeparationTarget}
+          planOpenRequest={planOpenRequest}
+          onPlanOpenRequestHandled={onPlanOpenRequestHandled}
+          onAudioTargetClear={onAudioTargetClear}
+          onAudioInpaintTargetClear={onAudioInpaintTargetClear}
+          onAudioReferenceConditioningTargetClear={
+            onAudioReferenceConditioningTargetClear
+          }
+          onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
+          onOpenSettings={onOpenSettings}
+          agentAvailabilityRefreshToken={agentAvailabilityRefreshToken}
+        />
+      </div>
     </aside>
   );
 }

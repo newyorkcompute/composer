@@ -28,6 +28,7 @@ import { compactScaleLabel, scaleLabel } from "@/lib/music/scale-labels";
 import { barsToBeats } from "@/lib/project";
 import {
   TransportBounceProgress,
+  TransportBrowserToggle,
   TransportEndControls,
   TransportPlaybackCluster,
   TransportProjectStatus,
@@ -36,6 +37,8 @@ import {
 interface TransportBarProps {
   composerOpen: boolean;
   onComposerToggle: () => void;
+  browserOpen: boolean;
+  onBrowserToggle: () => void;
   recording: {
     isRecording: boolean;
     toggleRecording: () => Promise<void>;
@@ -127,7 +130,7 @@ function TransportBeatReadout({
   );
 }
 
-export function TransportBar({ composerOpen, onComposerToggle, recording }: TransportBarProps) {
+export function TransportBar({ composerOpen, onComposerToggle, browserOpen, onBrowserToggle, recording }: TransportBarProps) {
   const { project, dispatch, canUndo, canRedo } = useProjectContent();
   const { isContentDirty, isPreviewActive } = useProjectStoreMeta();
   const { isPlaying, play, stop } = usePlayback();
@@ -199,6 +202,10 @@ export function TransportBar({ composerOpen, onComposerToggle, recording }: Tran
   return (
     <header className="editor-transport" role="toolbar" aria-label="Transport controls">
       <div className="editor-transport-start">
+        <TransportBrowserToggle
+          browserOpen={browserOpen}
+          onBrowserToggle={onBrowserToggle}
+        />
         <div className="editor-transport-brand">
           <ComposerLogo size={18} className="shrink-0" label="Composer" />
         </div>

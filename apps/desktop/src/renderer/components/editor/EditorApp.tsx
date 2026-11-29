@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { TransportBar } from "./TransportBar";
 import { PianoRoll } from "./PianoRoll";
 import { AudioEditor } from "./AudioEditor";
-import { RightRail, type RightRailTab } from "./RightRail";
+import { RightRail } from "./RightRail";
+import { LoopBrowserPanel } from "./LoopBrowserPanel";
+import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { AppSettingsDialog } from "./AppSettingsDialog";
 import { AddTrackMenu } from "./AddTrackMenu";
 import { ArrangementEditControls } from "./ArrangementEditControls";
@@ -30,6 +32,7 @@ import {
 } from "@/lib/editor/space-transport-shortcut";
 import { resolveBottomEditorKind } from "@/lib/editor/bottom-editor-kind";
 import {
+  BROWSER_PANEL_DEFAULT_OPEN,
   COMPOSER_LAYOUT_BREAKPOINT,
   COMPOSER_PANEL_DEFAULT_OPEN,
 } from "@/lib/editor/panel-resize";
@@ -70,7 +73,7 @@ function EditorAppInner() {
   const { snapMode } = useArrangementSession();
   const clipCommands = useArrangementClipCommands();
   const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
-  const [rightRailTab, setRightRailTab] = useState<RightRailTab>("composer");
+  const [browserOpen, setBrowserOpen] = useState(BROWSER_PANEL_DEFAULT_OPEN);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [agentAvailabilityRefreshToken, setAgentAvailabilityRefreshToken] =
     useState(0);
@@ -111,7 +114,6 @@ function EditorAppInner() {
 
   const openComposer = useCallback(() => {
     setComposerOpen(true);
-    setRightRailTab("composer");
   }, []);
 
   const closeComposer = useCallback(() => {
@@ -120,6 +122,10 @@ function EditorAppInner() {
 
   const toggleComposer = useCallback(() => {
     setComposerOpen((open) => !open);
+  }, []);
+
+  const toggleBrowser = useCallback(() => {
+    setBrowserOpen((open) => !open);
   }, []);
 
   useEffect(() => {
@@ -163,16 +169,20 @@ function EditorAppInner() {
     composerDesktopBounds,
     composerMobileHeight,
     composerMobileBounds,
+    browserWidth,
+    browserDesktopBounds,
     trackHeaderWidth,
     trackHeaderSizeBounds,
     pianoRollHeight,
     setPianoRollPanelHeight,
     setComposerPanelWidth,
     setComposerPanelMobileHeight,
+    setBrowserPanelWidth,
     setTrackHeaderPanelWidth,
     previewPianoRollHeight,
     previewComposerPanelWidth,
     previewComposerPanelMobileHeight,
+    previewBrowserPanelWidth,
     previewTrackHeaderWidth,
     timelineScrollRef,
     clipScrollRef,
@@ -184,13 +194,15 @@ function EditorAppInner() {
     trackRowHeight,
   } = useEditorShell({
     composerOpen,
+    browserOpen,
     bottomEditorCollapsed,
     arrangementReady: projectSessionReady,
   });
 
   const {
     importError,
-    isFileDragOver,
+    showExternalDropOverlay,
+    dropGuide,
     handleMidiImport,
     handleAudioImport,
     handleFileDragEnter,
@@ -251,7 +263,6 @@ function EditorAppInner() {
       clearAudioInpaintTarget();
       clearAudioReferenceConditioningTarget();
       clearAudioStemSeparationTarget();
-      setRightRailTab("composer");
       openComposer();
     },
     [clearAudioInpaintTarget, clearAudioReferenceConditioningTarget, clearAudioStemSeparationTarget, openComposer],
@@ -263,7 +274,6 @@ function EditorAppInner() {
       setAudioGenerationTarget(null);
       clearAudioReferenceConditioningTarget();
       clearAudioStemSeparationTarget();
-      setRightRailTab("composer");
       openComposer();
     },
     [openAudioInpaintTarget, clearAudioReferenceConditioningTarget, clearAudioStemSeparationTarget, openComposer],
@@ -275,7 +285,6 @@ function EditorAppInner() {
       setAudioGenerationTarget(null);
       clearAudioInpaintTarget();
       clearAudioStemSeparationTarget();
-      setRightRailTab("composer");
       openComposer();
     },
     [
@@ -292,7 +301,6 @@ function EditorAppInner() {
       setAudioGenerationTarget(null);
       clearAudioInpaintTarget();
       clearAudioReferenceConditioningTarget();
-      setRightRailTab("composer");
       openComposer();
     },
     [clearAudioInpaintTarget, clearAudioReferenceConditioningTarget, openAudioStemSeparationTarget, openComposer],
@@ -310,7 +318,6 @@ function EditorAppInner() {
   const handleOpenCompositionPlan = useCallback(
     (clipId: string, plan: CompositionPlan) => {
       setPlanOpenRequest({ clipId, plan });
-      setRightRailTab("composer");
       openComposer();
     },
     [openComposer],
@@ -335,6 +342,7 @@ function EditorAppInner() {
       style={{
         "--composer-panel-width": `${composerWidth}px`,
         "--composer-panel-mobile-height": `${composerMobileHeight}px`,
+        "--browser-panel-width": `${browserWidth}px`,
         "--piano-roll-height": `${pianoRollHeight}px`,
         "--track-header-width": `${trackHeaderWidth}px`,
       }}
@@ -344,7 +352,7 @@ function EditorAppInner() {
       onDrop={handleFileDrop}
     >
       <h1 className="sr-only">{windowTitle}</h1>
-      {isFileDragOver && (
+      {showExternalDropOverlay && (
         <div className="editor-file-drop-overlay" aria-hidden>
           <div className="editor-file-drop-message">Drop MIDI, audio, or a library sample to import</div>
         </div>
@@ -352,6 +360,8 @@ function EditorAppInner() {
       <TransportBar
         composerOpen={composerOpen}
         onComposerToggle={toggleComposer}
+        browserOpen={browserOpen}
+        onBrowserToggle={toggleBrowser}
         recording={recording}
       />
       {preview ? (
@@ -395,29 +405,54 @@ function EditorAppInner() {
             </div>
           </div>
 
-          {projectSessionReady ? (
-            <ArrangementGrid
-              timelineScrollRef={timelineScrollRef}
-              clipScrollRef={clipScrollRef}
-              trackScrollRef={trackScrollRef}
-              onTimelineScroll={handleTimelineScroll}
-              onClipScroll={handleClipScroll}
-              clipCommands={clipCommands}
-              audioGenerationDraft={audioGenerationTarget}
-              onAudioGenerationDraftRangeChange={handleAudioGenerationRangeChange}
-              onGenerateAudioHere={handleOpenAudioGeneration}
-              onClipOpen={() => setBottomEditorCollapsed(false)}
-              onOpenTrack={() => setBottomEditorCollapsed(false)}
-              trackHeaderWidth={trackHeaderWidth}
-              trackHeaderSizeBounds={trackHeaderSizeBounds}
-              onTrackHeaderWidthPreview={previewTrackHeaderWidth}
-              onTrackHeaderWidthChange={setTrackHeaderPanelWidth}
+          <div className="editor-arrangement-workspace">
+            <aside
+              className="editor-browser"
+              data-state={browserOpen ? "open" : "closed"}
+              aria-label="Browser"
+              aria-hidden={!browserOpen}
+              inert={!browserOpen ? true : undefined}
+            >
+              <LoopBrowserPanel active={browserOpen} />
+            </aside>
+            <PanelResizeSeparator
+              orientation="vertical"
+              edge="end"
+              value={browserWidth}
+              min={browserDesktopBounds.min}
+              max={browserDesktopBounds.max}
+              defaultValue={browserDesktopBounds.default}
+              onChange={previewBrowserPanelWidth}
+              onCommit={setBrowserPanelWidth}
+              className="editor-resize-handle-browser"
+              label="Resize browser. Drag right to widen, left to narrow. Double-click to reset."
+              hidden={!browserOpen}
             />
-          ) : (
-            <div className="editor-arrangement-bootstrap" role="status">
-              Opening project…
-            </div>
-          )}
+            {projectSessionReady ? (
+              <ArrangementGrid
+                timelineScrollRef={timelineScrollRef}
+                clipScrollRef={clipScrollRef}
+                trackScrollRef={trackScrollRef}
+                onTimelineScroll={handleTimelineScroll}
+                onClipScroll={handleClipScroll}
+                clipCommands={clipCommands}
+                audioGenerationDraft={audioGenerationTarget}
+                onAudioGenerationDraftRangeChange={handleAudioGenerationRangeChange}
+                onGenerateAudioHere={handleOpenAudioGeneration}
+                onClipOpen={() => setBottomEditorCollapsed(false)}
+                onOpenTrack={() => setBottomEditorCollapsed(false)}
+                trackHeaderWidth={trackHeaderWidth}
+                trackHeaderSizeBounds={trackHeaderSizeBounds}
+                onTrackHeaderWidthPreview={previewTrackHeaderWidth}
+                onTrackHeaderWidthChange={setTrackHeaderPanelWidth}
+                dropGuide={dropGuide}
+              />
+            ) : (
+              <div className="editor-arrangement-bootstrap" role="status">
+                Opening project…
+              </div>
+            )}
+          </div>
         </div>
 
         {!bottomEditorCollapsed &&
@@ -449,8 +484,6 @@ function EditorAppInner() {
       <RightRail
           open={composerOpen}
           onClose={closeComposer}
-          tab={rightRailTab}
-          onTabChange={setRightRailTab}
           audioTarget={audioGenerationTarget}
           audioInpaintTarget={audioInpaintTarget}
           audioReferenceConditioningTarget={audioReferenceConditioningTarget}

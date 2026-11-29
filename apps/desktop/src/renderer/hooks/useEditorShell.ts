@@ -13,9 +13,11 @@ import { useProjectStore } from "@/hooks/useProjectStore";
 import {
   COMPOSER_LAYOUT_BREAKPOINT,
   COMPOSER_PANEL_DEFAULT_WIDTH,
+  BROWSER_PANEL_DEFAULT_WIDTH,
   EDITOR_SHELL_CSS_VARS,
   PIANO_ROLL_DEFAULT_HEIGHT,
   TRACK_HEADER_DEFAULT_WIDTH,
+  browserPanelBounds,
   clampToBounds,
   composerPanelDesktopBounds,
   composerPanelMobileBounds,
@@ -46,6 +48,7 @@ import {
 
 export function useEditorShell(params: {
   composerOpen: boolean;
+  browserOpen: boolean;
   bottomEditorCollapsed: boolean;
   arrangementReady: boolean;
 }): {
@@ -56,16 +59,20 @@ export function useEditorShell(params: {
   composerDesktopBounds: ReturnType<typeof composerPanelDesktopBounds>;
   composerMobileHeight: number;
   composerMobileBounds: ReturnType<typeof composerPanelMobileBounds>;
+  browserWidth: number;
+  browserDesktopBounds: ReturnType<typeof browserPanelBounds>;
   trackHeaderWidth: number;
   trackHeaderSizeBounds: ReturnType<typeof trackHeaderBounds>;
   pianoRollHeight: number;
   setPianoRollPanelHeight: React.Dispatch<React.SetStateAction<number>>;
   setComposerPanelWidth: React.Dispatch<React.SetStateAction<number>>;
   setComposerPanelMobileHeight: React.Dispatch<React.SetStateAction<number>>;
+  setBrowserPanelWidth: React.Dispatch<React.SetStateAction<number>>;
   setTrackHeaderPanelWidth: React.Dispatch<React.SetStateAction<number>>;
   previewPianoRollHeight: (height: number) => void;
   previewComposerPanelWidth: (width: number) => void;
   previewComposerPanelMobileHeight: (height: number) => void;
+  previewBrowserPanelWidth: (width: number) => void;
   previewTrackHeaderWidth: (width: number) => void;
   timelineScrollRef: RefObject<HTMLDivElement | null>;
   clipScrollRef: RefObject<HTMLDivElement | null>;
@@ -76,7 +83,7 @@ export function useEditorShell(params: {
   pixelsPerBeat: number;
   trackRowHeight: number;
 } {
-  const { composerOpen, bottomEditorCollapsed, arrangementReady } = params;
+  const { composerOpen, browserOpen, bottomEditorCollapsed, arrangementReady } = params;
 
   const shellRef = useRef<HTMLDivElement>(null);
   const [viewport, setViewport] = useState({ width: 1280, height: 800 });
@@ -85,6 +92,9 @@ export function useEditorShell(params: {
   );
   const [composerPanelWidth, setComposerPanelWidth] = useState(
     COMPOSER_PANEL_DEFAULT_WIDTH,
+  );
+  const [browserPanelWidth, setBrowserPanelWidth] = useState(
+    BROWSER_PANEL_DEFAULT_WIDTH,
   );
   const [composerPanelMobileHeight, setComposerPanelMobileHeight] = useState(280);
   const [trackHeaderPanelWidth, setTrackHeaderPanelWidth] = useState(
@@ -121,7 +131,12 @@ export function useEditorShell(params: {
   const editorMainWidth = composerOpen && viewport.width > COMPOSER_LAYOUT_BREAKPOINT
     ? viewport.width - composerWidth
     : viewport.width;
-  const trackHeaderSizeBounds = trackHeaderBounds(editorMainWidth);
+  const browserDesktopBounds = browserPanelBounds(editorMainWidth);
+  const browserWidth = clampToBounds(browserPanelWidth, browserDesktopBounds);
+  const browserOccupiedWidth = browserOpen ? browserWidth : 0;
+  const trackHeaderSizeBounds = trackHeaderBounds(
+    Math.max(0, editorMainWidth - browserOccupiedWidth),
+  );
   const composerMobileHeight = clampToBounds(
     composerPanelMobileHeight,
     composerMobileBounds,
@@ -158,6 +173,13 @@ export function useEditorShell(params: {
         EDITOR_SHELL_CSS_VARS.composerPanelMobileHeight,
         height,
       );
+    },
+    [previewShellPanelSize],
+  );
+
+  const previewBrowserPanelWidth = useCallback(
+    (width: number) => {
+      previewShellPanelSize(EDITOR_SHELL_CSS_VARS.browserPanelWidth, width);
     },
     [previewShellPanelSize],
   );
@@ -322,6 +344,8 @@ export function useEditorShell(params: {
     );
   }, [
     arrangementReady,
+    browserOccupiedWidth,
+    browserOpen,
     composerOpen,
     composerWidth,
     project.lengthBars,
@@ -494,16 +518,20 @@ export function useEditorShell(params: {
     composerDesktopBounds,
     composerMobileHeight,
     composerMobileBounds,
+    browserWidth,
+    browserDesktopBounds,
     trackHeaderWidth,
     trackHeaderSizeBounds,
     pianoRollHeight,
     setPianoRollPanelHeight,
     setComposerPanelWidth,
     setComposerPanelMobileHeight,
+    setBrowserPanelWidth,
     setTrackHeaderPanelWidth,
     previewPianoRollHeight,
     previewComposerPanelWidth,
     previewComposerPanelMobileHeight,
+    previewBrowserPanelWidth,
     previewTrackHeaderWidth,
     timelineScrollRef,
     clipScrollRef,

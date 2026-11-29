@@ -8,6 +8,7 @@ import {
   type PreviewDiscardedByMainEvent,
 } from "./shared/ipc";
 import type { AgentChunkEnvelope } from "./shared/agent-chat";
+import type { SampleLibraryScanProgress } from "./shared/sample-library";
 import type { MusicProgressEvent } from "./shared/music-progress-schema";
 import type { MusicFinetuneClearSelectionRequest } from "./shared/music-finetune-schema";
 import type { McpToolCallRequest, McpToolCallResponse } from "./shared/mcp";
@@ -136,6 +137,15 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.libraryRemoveRoot, rootPath),
     listEntries: (forceRefresh) =>
       ipcRenderer.invoke(IPC_CHANNELS.libraryListEntries, forceRefresh),
+    onScanProgress: (listener) => {
+      const wrapped = (
+        _event: Electron.IpcRendererEvent,
+        progress: SampleLibraryScanProgress,
+      ) => listener(progress);
+      ipcRenderer.on(IPC_CHANNELS.libraryScanProgress, wrapped);
+      return () =>
+        ipcRenderer.removeListener(IPC_CHANNELS.libraryScanProgress, wrapped);
+    },
     readFile: (entryId) =>
       ipcRenderer.invoke(IPC_CHANNELS.libraryReadFile, entryId),
     importEntry: (entryId, context) =>

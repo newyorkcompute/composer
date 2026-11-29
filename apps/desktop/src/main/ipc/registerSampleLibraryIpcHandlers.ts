@@ -1,6 +1,7 @@
 import { ipcMain } from "electron";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
+import { parseSampleLibraryScanProgress } from "../../shared/sample-library";
 import type { ProjectService } from "../project-service";
 import type { SampleLibraryService } from "../sample-library-service";
 import { parseImportContext } from "./ipc-utils";
@@ -34,8 +35,13 @@ export function registerSampleLibraryIpcHandlers(
   ipcMain.handle(
     IPC_CHANNELS.libraryListEntries,
     (event, forceRefresh: unknown) => {
-      trustedWindow(event);
-      return library.listEntries(forceRefresh === true);
+      const window = trustedWindow(event);
+      return library.listEntries(forceRefresh === true, (progress) => {
+        if (window.isDestroyed()) return;
+        const parsed = parseSampleLibraryScanProgress(progress);
+        if (!parsed) return;
+        window.webContents.send(IPC_CHANNELS.libraryScanProgress, parsed);
+      });
     },
   );
 

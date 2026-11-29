@@ -14,6 +14,19 @@ export const SAMPLE_LIBRARY_INSTRUMENT_TAGS = [
 export type SampleLibraryInstrumentTag =
   (typeof SAMPLE_LIBRARY_INSTRUMENT_TAGS)[number];
 
+export type SampleLibraryKind = "loop" | "one-shot";
+
+const LOOP_KEYWORDS = ["loop", "loops", "groove", "beat"] as const;
+const ONE_SHOT_KEYWORDS = [
+  "one shot",
+  "oneshot",
+  "hit",
+  "hits",
+  "shot",
+  "stab",
+  "impact",
+] as const;
+
 export interface SampleLibraryRoot {
   path: string;
   name: string;
@@ -35,6 +48,35 @@ export interface SampleLibraryScanResult {
   entries: SampleLibraryEntry[];
   truncated: boolean;
   rootCount: number;
+}
+
+/**
+ * Live indexing update.
+ * `found` climbs while folders are listed. `total` stays null until every
+ * folder has been listed, then `indexed` climbs to `total`.
+ */
+export interface SampleLibraryScanProgress {
+  indexed: number;
+  found: number;
+  total: number | null;
+}
+
+function isWholeNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0;
+}
+
+export function parseSampleLibraryScanProgress(
+  value: unknown,
+): SampleLibraryScanProgress | null {
+  if (typeof value !== "object" || value === null) return null;
+  const record = value as { indexed?: unknown; found?: unknown; total?: unknown };
+  if (!isWholeNumber(record.indexed) || !isWholeNumber(record.found)) return null;
+  if (record.total !== null && !isWholeNumber(record.total)) return null;
+  return {
+    indexed: record.indexed,
+    found: record.found,
+    total: record.total,
+  };
 }
 
 export const SAMPLE_LIBRARY_MAX_DEPTH = 6;
@@ -143,6 +185,92 @@ export function inferSampleTags(
   return matched.length > 0 ? matched : ["Other"];
 }
 
+function matchesSampleKeyword(
+  haystack: string,
+  keywords: readonly string[],
+): boolean {
+  return keywords.some((keyword) => keywordMatchesHaystack(haystack, keyword));
+}
+
+function looksLikeLoop(haystack: string): boolean {
+  return matchesSampleKeyword(haystack, LOOP_KEYWORDS) || haystack.includes("bpm");
+}
+
+function looksLikeOneShot(haystack: string): boolean {
+  return matchesSampleKeyword(haystack, ONE_SHOT_KEYWORDS);
+}
+
+const SAMPLE_KEY_PATTERN =
+  /(?:^|[_\-\s./])([A-G](?:#|b)?)(m|min|minor)?(?=[_\-\s./]|$)/i;
+
+/** BPM written into a sample name, such as `Beat_128bpm`. */
+export function inferSampleBpm(relativePath: string): number | null {
+  const match = relativePath.match(/(\d{2,3})\s*bpm/i);
+  if (!match?.[1]) return null;
+  const bpm = Number(match[1]);
+  if (bpm < 40 || bpm > 300) return null;
+  return bpm;
+}
+
+/** Musical key when the filename has one as its own token, such as `F#` or `Am`. */
+export function inferSampleKey(relativePath: string): string | null {
+  const fileName = relativePath.split(/[\\/]/).pop() ?? relativePath;
+  const match = fileName.match(SAMPLE_KEY_PATTERN);
+  const raw = match?.[1];
+  if (!raw) return null;
+  const letter = raw[0]?.toUpperCase() ?? "";
+  const accidental = raw[1]?.toLowerCase() === "b" ? "b" : raw[1] === "#" ? "#" : "";
+  const minor = Boolean(match?.[2]);
+  return `${letter}${accidental}${minor ? "m" : ""}`;
+}
+
+export function formatPreviewClock(seconds: number): string {
+  const total = Math.max(0, Math.round(seconds));
+  const minutes = Math.floor(total / 60);
+  const remain = total % 60;
+  return `${minutes}:${remain.toString().padStart(2, "0")}`;
+}
+
+/**
+ * Preview caption in Logic's order: tempo, bar length, key.
+ * Bar length assumes 4/4 and only appears for loops whose name includes a BPM.
+ */
+export function describeSamplePreview(
+  relativePath: string,
+  durationSeconds: number | null,
+): string {
+  const bpm = inferSampleBpm(relativePath);
+  const key = inferSampleKey(relativePath);
+  const duration =
+    durationSeconds !== null && durationSeconds > 0 ? durationSeconds : null;
+  const parts: string[] = [];
+  if (bpm) parts.push(`${bpm} bpm`);
+  if (bpm && duration && inferSampleKind(relativePath) === "loop") {
+    const bars = Math.max(1, Math.round(duration / ((60 / bpm) * 4)));
+    parts.push(`${bars} ${bars === 1 ? "Bar" : "Bars"}`);
+  } else if (duration && !bpm) {
+    parts.push(formatPreviewClock(duration));
+  }
+  if (key) parts.push(key);
+  return parts.join(" · ");
+}
+
+/**
+ * Loops are named like loops (or carry a BPM). Everything else is a one-shot,
+ * including unlabeled hits.
+ */
+export function inferSampleKind(relativePath: string): SampleLibraryKind {
+  const fileName = relativePath.split(/[\\/]/).pop() ?? relativePath;
+  const fileHaystack = haystackFromRelativePath(fileName);
+  const pathHaystack = haystackFromRelativePath(relativePath);
+
+  if (looksLikeLoop(fileHaystack)) return "loop";
+  if (looksLikeOneShot(fileHaystack)) return "one-shot";
+  if (looksLikeLoop(pathHaystack)) return "loop";
+  if (looksLikeOneShot(pathHaystack)) return "one-shot";
+  return "one-shot";
+}
+
 export function entryMatchesInstrumentFilter(
   entry: Pick<SampleLibraryEntry, "tags">,
   filter: SampleLibraryInstrumentTag | "All",
@@ -163,16 +291,72 @@ export function entryMatchesSearch(
   );
 }
 
+export interface SampleLibraryFolder {
+  name: string;
+  /** Path of this folder relative to its library root, using `/`. */
+  path: string;
+}
+
+export interface SampleFolderListing<T extends SampleLibraryEntry> {
+  folders: SampleLibraryFolder[];
+  files: T[];
+}
+
+/**
+ * One level of a library root. `directory` is a `/`-separated path with no
+ * leading or trailing slash; `""` is the root itself.
+ */
+export function listSampleFolder<T extends SampleLibraryEntry>(
+  entries: readonly T[],
+  directory: string,
+): SampleFolderListing<T> {
+  const prefix = directory === "" ? "" : `${directory}/`;
+  const folders = new Map<string, SampleLibraryFolder>();
+  const files: T[] = [];
+
+  for (const entry of entries) {
+    const relative = entry.relativePath.replace(/\\/g, "/");
+    if (prefix && !relative.startsWith(prefix)) continue;
+    const rest = prefix ? relative.slice(prefix.length) : relative;
+    if (!rest || rest === ".") continue;
+    const slash = rest.indexOf("/");
+    if (slash === -1) {
+      files.push(entry);
+      continue;
+    }
+    const name = rest.slice(0, slash);
+    if (!name || folders.has(name)) continue;
+    folders.set(name, {
+      name,
+      path: prefix ? `${directory}/${name}` : name,
+    });
+  }
+
+  const byName = (a: { name: string }, b: { name: string }) =>
+    a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
+
+  return {
+    folders: [...folders.values()].sort(byName),
+    files: files.sort(byName),
+  };
+}
+
 export function filterSampleLibraryEntries<T extends SampleLibraryEntry>(
   entries: T[],
   options: {
     instrument: SampleLibraryInstrumentTag | "All";
     search: string;
+    rootPath?: string;
+    kind?: SampleLibraryKind;
   },
 ): T[] {
-  return entries.filter(
-    (entry) =>
-      entryMatchesInstrumentFilter(entry, options.instrument) &&
-      entryMatchesSearch(entry, options.search),
-  );
+  return entries.filter((entry) => {
+    if (!entryMatchesInstrumentFilter(entry, options.instrument)) return false;
+    if (!entryMatchesSearch(entry, options.search)) return false;
+    if (options.rootPath && entry.rootPath !== options.rootPath) return false;
+    if (options.kind && inferSampleKind(entry.relativePath) !== options.kind) {
+      return false;
+    }
+    return true;
+  });
 }

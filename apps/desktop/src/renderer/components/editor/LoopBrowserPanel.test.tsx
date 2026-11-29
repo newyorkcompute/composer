@@ -1,27 +1,90 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LIBRARY_SAMPLE_MIME } from "../../../shared/sample-library";
 import { LoopBrowserPanel } from "./LoopBrowserPanel";
 
-const previewMock = vi.hoisted(() => ({
-  setVolume: vi.fn(),
-  stop: vi.fn(),
-  play: vi.fn(),
-}));
+const previewMock = vi.hoisted(() => {
+  const mock = {
+    setVolume: vi.fn(),
+    stop: vi.fn(),
+    play: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
+    seek: vi.fn(),
+    snapshot: {
+      entryId: null as string | null,
+      playing: false,
+      currentTime: 0,
+      duration: 0,
+    },
+    listener: null as
+      | ((snapshot: {
+          entryId: string | null;
+          playing: boolean;
+          currentTime: number;
+          duration: number;
+        }) => void)
+      | null,
+    subscribe: vi.fn(
+      (listener: (snapshot: typeof mock.snapshot) => void) => {
+        mock.listener = listener;
+        listener(mock.snapshot);
+        return () => {};
+      },
+    ),
+  };
+  return mock;
+});
 
 vi.mock("@/lib/audio/sample-preview", () => ({
   mimeTypeForAudioExtension: () => "audio/wav",
   samplePreviewPlayer: previewMock,
 }));
 
+const waveformMock = vi.hoisted(() => ({
+  loadPreviewPeaks: vi.fn(async () => new Float32Array([-0.2, 0.5, -0.8, 0.1])),
+}));
+
+vi.mock("@/lib/audio/sample-preview-waveform", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/audio/sample-preview-waveform")>(
+    "@/lib/audio/sample-preview-waveform",
+  );
+  return { ...actual, loadPreviewPeaks: waveformMock.loadPreviewPeaks };
+});
+
+const kick = {
+  id: "kick",
+  name: "Kick 01",
+  absolutePath: "/samples/kits/Drums/Kick_01.wav",
+  relativePath: "Drums/Kick_01.wav",
+  rootPath: "/samples/kits",
+  tags: ["Drums"] as const,
+  extension: "wav",
+};
+
+const subLoop = {
+  id: "sub",
+  name: "Sub Loop",
+  absolutePath: "/samples/bass/Bass/sub_loop.wav",
+  relativePath: "Bass/sub_loop.wav",
+  rootPath: "/samples/bass",
+  tags: ["Bass"] as const,
+  extension: "wav",
+};
+
 describe("LoopBrowserPanel", () => {
   const listRoots = vi.fn();
   const listEntries = vi.fn();
   const addRoot = vi.fn();
   const removeRoot = vi.fn();
+  const readFile = vi.fn();
+  const onScanProgress = vi.fn(
+    (_listener: (progress: unknown) => void) => () => {},
+  );
 
   beforeEach(() => {
     listRoots.mockResolvedValue([]);
@@ -32,6 +95,21 @@ describe("LoopBrowserPanel", () => {
     });
     addRoot.mockResolvedValue(null);
     removeRoot.mockResolvedValue(undefined);
+    readFile.mockResolvedValue({ name: "Kick 01.wav", data: new Uint8Array([1]) });
+    onScanProgress.mockReset();
+    onScanProgress.mockImplementation(() => () => {});
+    previewMock.snapshot = {
+      entryId: null,
+      playing: false,
+      currentTime: 0,
+      duration: 0,
+    };
+    previewMock.listener = null;
+    previewMock.subscribe.mockImplementation((listener) => {
+      previewMock.listener = listener;
+      listener(previewMock.snapshot);
+      return () => {};
+    });
     Object.defineProperty(window, "composer", {
       configurable: true,
       value: {
@@ -40,6 +118,8 @@ describe("LoopBrowserPanel", () => {
           listEntries,
           addRoot,
           removeRoot,
+          readFile,
+          onScanProgress,
         },
       },
     });
@@ -49,7 +129,7 @@ describe("LoopBrowserPanel", () => {
     vi.clearAllMocks();
   });
 
-  it("waits to scan until the Loops tab is active", async () => {
+  it("waits to scan until the browser is open", async () => {
     const { rerender } = render(<LoopBrowserPanel active={false} />);
 
     await Promise.resolve();
@@ -64,33 +144,172 @@ describe("LoopBrowserPanel", () => {
     });
   });
 
-  it("opens the sample folders popover, runs folder actions, and restores focus on Escape", async () => {
+  it("filters by category and location, and removes a folder", async () => {
     const user = userEvent.setup();
-    listRoots.mockResolvedValue([{ name: "Drums", path: "/samples/drums" }]);
+    listRoots.mockResolvedValue([
+      { name: "Kit Folder", path: "/samples/kits", addedAt: "2026-01-01" },
+      { name: "Bass Folder", path: "/samples/bass", addedAt: "2026-01-01" },
+    ]);
+    listEntries.mockResolvedValue({
+      entries: [kick, subLoop],
+      truncated: false,
+      rootCount: 2,
+    });
 
     render(<LoopBrowserPanel active />);
 
-    await waitFor(() => {
-      expect(listRoots).toHaveBeenCalledTimes(1);
-    });
+    expect(await screen.findByRole("button", { name: "Kick 01" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sub Loop" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Drums folder" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Bass folder" })).toBeInTheDocument();
 
-    const trigger = screen.getByRole("button", { name: "Manage sample folders" });
-    await user.click(trigger);
+    await user.click(screen.getByRole("button", { name: "Drums" }));
+    expect(screen.getByRole("button", { name: "Kick 01" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sub Loop" })).not.toBeInTheDocument();
 
-    const dialog = screen.getByRole("dialog", { name: "Folders" });
-    expect(dialog).toBeInTheDocument();
-    expect(within(dialog).getByText("Drums")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Loops" }));
+    expect(screen.getByRole("button", { name: "Sub Loop" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Kick 01" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Kit Folder" }));
+    expect(screen.getByRole("button", { name: "Kick 01" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sub Loop" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Drums folder" }));
+    expect(screen.getByRole("button", { name: "Kick 01" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Sub Loop" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Refresh library" }));
     await waitFor(() => {
       expect(listEntries).toHaveBeenCalledWith(true);
     });
 
-    await user.click(screen.getByRole("button", { name: "Remove Drums" }));
-    expect(removeRoot).toHaveBeenCalledWith("/samples/drums");
+    await user.click(screen.getByRole("button", { name: "Remove Kit Folder" }));
+    expect(removeRoot).toHaveBeenCalledWith("/samples/kits");
+  });
 
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    expect(trigger).toHaveFocus();
+  it("previews a sample and drags its library id", async () => {
+    const user = userEvent.setup();
+    listRoots.mockResolvedValue([
+      { name: "Kit Folder", path: "/samples/kits", addedAt: "2026-01-01" },
+    ]);
+    listEntries.mockResolvedValue({
+      entries: [kick],
+      truncated: false,
+      rootCount: 1,
+    });
+
+    render(<LoopBrowserPanel active />);
+    const row = await screen.findByRole("button", { name: "Kick 01" });
+    expect(screen.queryByTestId("sample-preview-waveform")).not.toBeInTheDocument();
+
+    await user.click(row);
+    expect(await screen.findByTestId("sample-preview-waveform")).toBeInTheDocument();
+    await waitFor(() => {
+      expect(waveformMock.loadPreviewPeaks).toHaveBeenCalledWith(
+        "kick",
+        expect.any(Uint8Array),
+      );
+    });
+    await waitFor(() => {
+      expect(readFile).toHaveBeenCalledWith("kick");
+      expect(previewMock.play).toHaveBeenCalled();
+    });
+
+    const dataTransfer = {
+      setData: vi.fn(),
+      effectAllowed: "none",
+    };
+    fireEvent.dragStart(row, { dataTransfer });
+    expect(dataTransfer.setData).toHaveBeenCalledWith(LIBRARY_SAMPLE_MIME, "kick");
+    expect(dataTransfer.effectAllowed).toBe("copy");
+  });
+
+  it("pauses, resumes, and seeks the preview from the player", async () => {
+    const user = userEvent.setup();
+    listRoots.mockResolvedValue([
+      { name: "Kit Folder", path: "/samples/kits", addedAt: "2026-01-01" },
+    ]);
+    listEntries.mockResolvedValue({
+      entries: [kick],
+      truncated: false,
+      rootCount: 1,
+    });
+    previewMock.snapshot = {
+      entryId: "kick",
+      playing: true,
+      currentTime: 0.5,
+      duration: 2,
+    };
+
+    render(<LoopBrowserPanel active />);
+    expect(screen.getByText("Select a sample to preview")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Play preview" })).toBeDisabled();
+
+    await user.click(await screen.findByRole("button", { name: "Kick 01" }));
+
+    expect(screen.getByText("0:02")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Pause preview" }));
+    expect(previewMock.pause).toHaveBeenCalledOnce();
+
+    previewMock.snapshot = {
+      entryId: "kick",
+      playing: false,
+      currentTime: 0.5,
+      duration: 2,
+    };
+    act(() => {
+      previewMock.listener?.(previewMock.snapshot);
+    });
+    await user.click(screen.getByRole("button", { name: "Play preview" }));
+    expect(previewMock.resume).toHaveBeenCalledOnce();
+
+    fireEvent.change(screen.getByRole("slider", { name: "Preview position" }), {
+      target: { value: "1.25" },
+    });
+    expect(previewMock.seek).toHaveBeenCalledWith(1.25);
+  });
+
+  it("shows indexing progress while a scan is running", async () => {
+    let emit: (progress: unknown) => void = () => {};
+    let resolveEntries: (value: unknown) => void = () => {};
+    listRoots.mockResolvedValue([
+      { name: "Kit Folder", path: "/samples/kits", addedAt: "2026-01-01" },
+    ]);
+    listEntries.mockReturnValue(
+      new Promise((resolve) => {
+        resolveEntries = resolve;
+      }),
+    );
+    onScanProgress.mockImplementation((listener: (progress: unknown) => void) => {
+      emit = listener;
+      return () => {};
+    });
+
+    render(<LoopBrowserPanel active />);
+
+    const bar = await screen.findByRole("progressbar", {
+      name: "Sample indexing progress",
+    });
+    expect(bar).not.toHaveAttribute("value");
+    expect(screen.getByText("Starting…")).toBeInTheDocument();
+
+    emit({ indexed: 2, found: 4, total: 8 });
+    await waitFor(() => {
+      expect(bar).toHaveAttribute("value", "2");
+      expect(bar).toHaveAttribute("max", "8");
+    });
+    expect(bar).toHaveAttribute("aria-valuetext", "2 of 8");
+    expect(screen.getByText("2 of 8")).toBeInTheDocument();
+
+    emit({ indexed: -1, found: 1, total: 8 });
+    expect(bar).toHaveAttribute("value", "2");
+
+    resolveEntries({ entries: [kick], truncated: false, rootCount: 1 });
+    expect(await screen.findByRole("button", { name: "Kick 01" })).toBeInTheDocument();
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
+
+    emit({ indexed: 1, found: 1, total: 1 });
+    expect(screen.queryByRole("progressbar")).not.toBeInTheDocument();
   });
 });

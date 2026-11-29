@@ -58,6 +58,7 @@ import type {
 } from "./music-finetune-schema";
 import type {
   SampleLibraryRoot,
+  SampleLibraryScanProgress,
   SampleLibraryScanResult,
 } from "./sample-library";
 
@@ -110,6 +111,7 @@ export const IPC_CHANNELS = {
   libraryAddRoot: "library:add-root",
   libraryRemoveRoot: "library:remove-root",
   libraryListEntries: "library:list-entries",
+  libraryScanProgress: "library:scan-progress",
   libraryReadFile: "library:read-file",
   libraryImportEntry: "library:import-entry",
   projectGetGeneration: "project:get-generation",
@@ -340,6 +342,9 @@ export interface ComposerDesktopApi {
     addRoot(): Promise<SampleLibraryRoot | null>;
     removeRoot(rootPath: string): Promise<SampleLibraryRoot[]>;
     listEntries(forceRefresh?: boolean): Promise<SampleLibraryScanResult>;
+    onScanProgress(
+      listener: (progress: SampleLibraryScanProgress) => void,
+    ): () => void;
     readFile(entryId: string): Promise<{ name: string; data: Uint8Array }>;
     /** Stage a library sample into the current project (path-gated). */
     importEntry(

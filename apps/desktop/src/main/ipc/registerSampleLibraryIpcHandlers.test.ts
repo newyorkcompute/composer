@@ -12,7 +12,13 @@ vi.mock("electron", () => ({
   },
 }));
 
-const mainWindow = { id: "main" };
+const send = vi.fn();
+const isDestroyed = vi.fn(() => false);
+const mainWindow = {
+  id: "main",
+  isDestroyed,
+  webContents: { send },
+};
 const trustedWindow = vi.fn();
 const listRoots = vi.fn();
 const addRoot = vi.fn();
@@ -34,6 +40,7 @@ describe("registerSampleLibraryIpcHandlers", () => {
   beforeEach(async () => {
     handlers.clear();
     vi.clearAllMocks();
+    isDestroyed.mockReturnValue(false);
     trustedWindow.mockReturnValue(mainWindow);
 
     const { registerSampleLibraryIpcHandlers } = await import(
@@ -89,9 +96,48 @@ describe("registerSampleLibraryIpcHandlers", () => {
     await invoke(IPC_CHANNELS.libraryListEntries, "true");
     await invoke(IPC_CHANNELS.libraryListEntries, undefined);
 
-    expect(listEntries).toHaveBeenNthCalledWith(1, true);
-    expect(listEntries).toHaveBeenNthCalledWith(2, false);
-    expect(listEntries).toHaveBeenNthCalledWith(3, false);
+    expect(listEntries).toHaveBeenNthCalledWith(1, true, expect.any(Function));
+    expect(listEntries).toHaveBeenNthCalledWith(2, false, expect.any(Function));
+    expect(listEntries).toHaveBeenNthCalledWith(3, false, expect.any(Function));
+  });
+
+  it("sends parsed scan progress to the trusted window", async () => {
+    listEntries.mockImplementation(
+      async (_force: boolean, onProgress: (progress: unknown) => void) => {
+        onProgress({ indexed: 1, found: 2, total: null });
+        onProgress({ indexed: 2, found: 2, total: 2 });
+        onProgress({ indexed: -1, found: 2, total: 2 });
+        return { entries: [], truncated: false, rootCount: 1 };
+      },
+    );
+
+    await invoke(IPC_CHANNELS.libraryListEntries, true);
+
+    expect(send).toHaveBeenNthCalledWith(1, IPC_CHANNELS.libraryScanProgress, {
+      indexed: 1,
+      found: 2,
+      total: null,
+    });
+    expect(send).toHaveBeenNthCalledWith(2, IPC_CHANNELS.libraryScanProgress, {
+      indexed: 2,
+      found: 2,
+      total: 2,
+    });
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not send scan progress after the window is destroyed", async () => {
+    isDestroyed.mockReturnValue(true);
+    listEntries.mockImplementation(
+      async (_force: boolean, onProgress: (progress: unknown) => void) => {
+        onProgress({ indexed: 1, found: 1, total: 1 });
+        return { entries: [], truncated: false, rootCount: 0 };
+      },
+    );
+
+    await invoke(IPC_CHANNELS.libraryListEntries, false);
+
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("reads a file only for an entry id of at least 8 characters", async () => {
