@@ -444,7 +444,7 @@ function BrowserPreview({
   const duration = active ? preview.duration : 0;
   const currentTime = active ? Math.min(preview.currentTime, duration || preview.currentTime) : 0;
   const playing = active && preview.playing;
-  const progress = duration > 0 ? Math.min(100, (currentTime / duration) * 100) : 0;
+  const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
   const caption = !entry
     ? "Select a sample to preview"
     : describeSamplePreview(entry.relativePath, duration > 0 ? duration : null) ||
@@ -780,7 +780,7 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
             onClick={() => setSelection({ type: "kind", kind: "one-shot" })}
           />
 
-          <div className="editor-browser-nav-divider" role="separator" />
+          <hr className="editor-browser-nav-divider" />
 
           {SAMPLE_LIBRARY_INSTRUMENT_TAGS.map((tag) => (
             <BrowserNavButton

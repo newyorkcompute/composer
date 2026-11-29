@@ -11,6 +11,7 @@ import {
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import {
+  BROWSER_LAYOUT_BREAKPOINT,
   COMPOSER_LAYOUT_BREAKPOINT,
   COMPOSER_PANEL_DEFAULT_WIDTH,
   BROWSER_PANEL_DEFAULT_WIDTH,
@@ -133,7 +134,8 @@ export function useEditorShell(params: {
     : viewport.width;
   const browserDesktopBounds = browserPanelBounds(editorMainWidth);
   const browserWidth = clampToBounds(browserPanelWidth, browserDesktopBounds);
-  const browserOccupiedWidth = browserOpen ? browserWidth : 0;
+  const browserOccupiedWidth =
+    browserOpen && viewport.width > BROWSER_LAYOUT_BREAKPOINT ? browserWidth : 0;
   const trackHeaderSizeBounds = trackHeaderBounds(
     Math.max(0, editorMainWidth - browserOccupiedWidth),
   );

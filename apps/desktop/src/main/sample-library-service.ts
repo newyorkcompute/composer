@@ -194,7 +194,7 @@ export class SampleLibraryService {
     let reportedIndexed = 0;
     let reportedFound = 0;
     const emit = (progress: SampleLibraryScanProgress) => {
-      if (!onProgress) return;
+      if (!onProgress || scanRequest !== this.latestScanRequest) return;
       const nextIndexed = Math.max(reportedIndexed, progress.indexed);
       const nextFound = Math.max(reportedFound, progress.found, nextIndexed);
       reportedIndexed = nextIndexed;

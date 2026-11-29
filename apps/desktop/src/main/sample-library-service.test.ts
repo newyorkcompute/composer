@@ -449,4 +449,44 @@ describe("SampleLibraryService scan progress", () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+
+  it("stops reporting progress after the library changes mid-scan", async () => {
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), "composer-sample-progress-"),
+    );
+    const root = path.join(directory, "Samples");
+
+    try {
+      await mkdir(root);
+      await writeLibrary(directory, [{ path: root, name: "Samples" }]);
+
+      const service = new SampleLibraryService(directory);
+      const mutableService = service as unknown as {
+        scanRoot(
+          rootPath: string,
+          maxEntries: number,
+          onProgress?: (progress: {
+            found: number;
+            built: number;
+            listed: boolean;
+          }) => void,
+        ): Promise<{ entries: []; truncated: boolean }>;
+      };
+      mutableService.scanRoot = async (_rootPath, _maxEntries, onProgress) => {
+        onProgress?.({ found: 4, built: 0, listed: false });
+        await service.removeRoot(root);
+        onProgress?.({ found: 4, built: 4, listed: true });
+        return { entries: [], truncated: false };
+      };
+
+      const progress: SampleLibraryScanProgress[] = [];
+      await service.listEntries(true, (update) => {
+        progress.push(update);
+      });
+
+      expect(progress).toEqual([{ indexed: 0, found: 4, total: null }]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });
