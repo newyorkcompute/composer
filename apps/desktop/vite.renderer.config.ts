@@ -13,6 +13,11 @@ export default defineConfig((env) => {
       : "main_window";
 
   return {
+    // Electron opens localhost as 127.0.0.1. Vite's default listen is ::1
+    // only, which leaves the window blank with ERR_CONNECTION_REFUSED.
+    server: {
+      host: "127.0.0.1",
+    },
     root: path.join(desktopRoot, "src/renderer"),
     build: {
       outDir: path.join(desktopRoot, ".vite/renderer", name),
