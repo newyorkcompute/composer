@@ -1,14 +1,10 @@
 "use client";
 
-import { useCallback, useRef, useSyncExternalStore } from "react";
-import {
-  dismissTrackInsertWarning,
-  getTrackInsertWarnings,
-  subscribeTrackInsertWarnings,
-} from "@/lib/audio/track-insert-warning-store";
+import { useRef } from "react";
 import { trackInsertChainHeading } from "@/lib/editor/track-insert-ui";
 import type { StoreAction, Track } from "@/lib/project";
 import { TrackInsertChain } from "./track-list/TrackInsertChain";
+import { TrackInsertWarningAlerts } from "./track-list/TrackInsertWarningAlerts";
 
 type TrackDeviceRackProps = {
   track: Track;
@@ -16,18 +12,6 @@ type TrackDeviceRackProps = {
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
 };
-
-function useTrackWarnings(trackId: string) {
-  const subscribe = useCallback(
-    (listener: () => void) => subscribeTrackInsertWarnings(listener),
-    [],
-  );
-  const getSnapshot = useCallback(
-    () => getTrackInsertWarnings(trackId),
-    [trackId],
-  );
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
 
 /** Bottom Ableton-style horizontal device / plugin rack for the focused track. */
 export function TrackDeviceRack({
@@ -37,7 +21,6 @@ export function TrackDeviceRack({
   onCollapsedChange,
 }: TrackDeviceRackProps) {
   const firstToggleRef = useRef<HTMLButtonElement>(null);
-  const warnings = useTrackWarnings(track.id);
 
   if (collapsed) {
     return (
@@ -82,32 +65,16 @@ export function TrackDeviceRack({
           Collapse
         </button>
       </header>
-      {warnings.length > 0 ? (
-        <div className="editor-device-rack-alerts" role="presentation">
-          {warnings.map((warning) => (
-            <div
-              key={`${warning.slot}:${warning.message}`}
-              className="editor-track-inserts-alert"
-              role="alert"
-            >
-              <p>{warning.message}</p>
-              <button
-                type="button"
-                className="editor-track-inserts-alert-dismiss"
-                onClick={() => dismissTrackInsertWarning(track.id, warning.slot)}
-                aria-label={`Dismiss ${warning.slot} warning`}
-              >
-                Dismiss
-              </button>
-            </div>
-          ))}
-        </div>
-      ) : null}
+      <TrackInsertWarningAlerts
+        trackId={track.id}
+        className="editor-device-rack-alerts"
+      />
       <div className="editor-device-rack-body">
         <TrackInsertChain
           track={track}
           dispatch={dispatch}
           firstToggleRef={firstToggleRef}
+          surface="rack"
         />
       </div>
       {!track.locked ? (

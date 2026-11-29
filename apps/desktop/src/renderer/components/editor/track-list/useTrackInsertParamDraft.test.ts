@@ -31,7 +31,7 @@ describe("useTrackInsertParamDraft", () => {
     expect(result.current.draftValue).toBe(4);
 
     act(() => {
-      result.current.commitDrag([4]);
+      result.current.commitDrag(4);
     });
     expect(onCommit).toHaveBeenCalledTimes(1);
     expect(onCommit).toHaveBeenCalledWith(4);
@@ -60,7 +60,7 @@ describe("useTrackInsertParamDraft", () => {
 
     act(() => {
       result.current.setDraftValue(2);
-      result.current.commitDrag([2]);
+      result.current.commitDrag(2);
       result.current.handleBlur();
     });
     rerender({ value: 2 });

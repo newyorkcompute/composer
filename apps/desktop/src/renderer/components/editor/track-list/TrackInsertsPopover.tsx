@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   Popover,
   PopoverContent,
@@ -13,16 +13,12 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  dismissTrackInsertWarning,
-  getTrackInsertWarnings,
-  subscribeTrackInsertWarnings,
-} from "@/lib/audio/track-insert-warning-store";
-import {
   countEnabledTrackInserts,
   trackInsertChainHeading,
 } from "@/lib/editor/track-insert-ui";
 import type { StoreAction, Track } from "@/lib/project";
 import { TrackInsertChain } from "./TrackInsertChain";
+import { TrackInsertWarningAlerts } from "./TrackInsertWarningAlerts";
 
 function stopRowOverlay(event: { stopPropagation: () => void }) {
   event.stopPropagation();
@@ -31,21 +27,9 @@ function stopRowOverlay(event: { stopPropagation: () => void }) {
 type TrackInsertsPopoverProps = {
   track: Track;
   dispatch: (action: StoreAction) => void;
-  /** Called when the FX popover opens so the docked device rack can expand. */
-  onRevealDeviceRack?: () => void;
+  /** Called when the FX popover opens so the docked device rack can expand for this track. */
+  onRevealDeviceRack?: (trackId: string) => void;
 };
-
-function useTrackWarnings(trackId: string) {
-  const subscribe = useCallback(
-    (listener: () => void) => subscribeTrackInsertWarnings(listener),
-    [],
-  );
-  const getSnapshot = useCallback(
-    () => getTrackInsertWarnings(trackId),
-    [trackId],
-  );
-  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-}
 
 export function TrackInsertsPopover({
   track,
@@ -57,7 +41,6 @@ export function TrackInsertsPopover({
   const firstToggleRef = useRef<HTMLButtonElement>(null);
   const enabledCount = countEnabledTrackInserts(track.inserts);
   const fxLabel = `${track.name} effects (${enabledCount} enabled)`;
-  const warnings = useTrackWarnings(track.id);
 
   const getInitialFocus = useCallback(
     () => (track.locked ? headerRef.current : firstToggleRef.current),
@@ -67,9 +50,9 @@ export function TrackInsertsPopover({
   const handleOpenChange = useCallback(
     (nextOpen: boolean) => {
       setOpen(nextOpen);
-      if (nextOpen) onRevealDeviceRack?.();
+      if (nextOpen) onRevealDeviceRack?.(track.id);
     },
-    [onRevealDeviceRack],
+    [onRevealDeviceRack, track.id],
   );
 
   return (
@@ -121,27 +104,7 @@ export function TrackInsertsPopover({
             </p>
           ) : null}
         </header>
-        {warnings.length > 0 ? (
-          <div className="editor-track-inserts-alerts" role="presentation">
-            {warnings.map((warning) => (
-              <div
-                key={`${warning.slot}:${warning.message}`}
-                className="editor-track-inserts-alert"
-                role="alert"
-              >
-                <p>{warning.message}</p>
-                <button
-                  type="button"
-                  className="editor-track-inserts-alert-dismiss"
-                  onClick={() => dismissTrackInsertWarning(track.id, warning.slot)}
-                  aria-label={`Dismiss ${warning.slot} warning`}
-                >
-                  Dismiss
-                </button>
-              </div>
-            ))}
-          </div>
-        ) : null}
+        <TrackInsertWarningAlerts trackId={track.id} />
         <div className="editor-track-inserts-scroll">
           <TrackInsertChain
             track={track}

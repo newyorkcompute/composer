@@ -52,7 +52,7 @@ export function TrackInsertParamKnob({
         aria-label={`${trackName} ${spec.label}`}
         aria-valuetext={formattedValue}
         onValueChange={setDraftValue}
-        onValueCommit={(next) => commitDrag([next])}
+        onValueCommit={commitDrag}
         onPointerDragStart={beginDrag}
         onPointerDragCancel={cancelDrag}
         onBlur={handleBlur}

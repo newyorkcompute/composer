@@ -8,7 +8,7 @@ import { ClipLane } from "./ClipLane";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
-import type { BarRange } from "@/lib/project";
+import type { BarRange, TrackId } from "@/lib/project";
 
 export function ArrangementGrid({
   timelineScrollRef,
@@ -39,7 +39,7 @@ export function ArrangementGrid({
   onGenerateAudioHere: (target: AudioGenerationTarget) => void;
   onClipOpen: () => void;
   onOpenTrack: () => void;
-  onRevealDeviceRack?: () => void;
+  onRevealDeviceRack?: (trackId: TrackId) => void;
   trackHeaderWidth: number;
   trackHeaderSizeBounds: { min: number; max: number; default: number };
   onTrackHeaderWidthPreview: (width: number) => void;

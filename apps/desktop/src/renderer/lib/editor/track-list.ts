@@ -25,8 +25,8 @@ export type TrackRowProps = {
   dispatch: (action: StoreAction) => void;
   onSelectTrack: (trackId: TrackId) => void;
   onOpenTrack: (trackId: TrackId) => void;
-  /** Expand the docked Ableton-style device rack (e.g. when FX opens). */
-  onRevealDeviceRack?: () => void;
+  /** Expand the docked Ableton-style device rack for a track (e.g. when FX opens). */
+  onRevealDeviceRack?: (trackId: TrackId) => void;
   onBeginTrackDrag: (event: ReactPointerEvent<HTMLElement>, track: Track) => void;
   automationUi: AutomationLaneUiSnapshot;
   project: Pick<Project, "lengthBars" | "timeSignature">;

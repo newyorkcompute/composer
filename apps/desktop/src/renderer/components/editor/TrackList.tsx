@@ -26,7 +26,7 @@ export function TrackList({
   onRevealDeviceRack,
 }: {
   onOpenTrack?: () => void;
-  onRevealDeviceRack?: () => void;
+  onRevealDeviceRack?: (trackId: TrackId) => void;
 } = {}) {
   const { project, dispatch } = useProjectStoreWithSelection();
   const { trackRowHeight } = useArrangementZoom();

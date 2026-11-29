@@ -35,9 +35,11 @@ import {
   COMPOSER_LAYOUT_BREAKPOINT,
   COMPOSER_PANEL_DEFAULT_OPEN,
 } from "@/lib/editor/panel-resize";
+import { createSelectTrackSelection } from "@/lib/editor/track-list";
 import {
   createEmptyAudioTrack,
   createEmptyMidiTrack,
+  type TrackId,
 } from "@/lib/project";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ExternalPlanOpenRequest } from "@/hooks/useCompositionPlanEditorState";
@@ -218,9 +220,16 @@ function EditorAppInner() {
     () => resolveDeviceRackTrack(project),
     [project],
   );
-  const revealDeviceRack = useCallback(() => {
-    setDeviceRackCollapsed(false);
-  }, []);
+  const revealDeviceRack = useCallback(
+    (trackId: TrackId) => {
+      dispatch({
+        type: "SET_SELECTION",
+        selection: createSelectTrackSelection(trackId, project.selection.barRange),
+      });
+      setDeviceRackCollapsed(false);
+    },
+    [dispatch, project.selection.barRange],
+  );
   const openTrackEditors = useCallback(() => {
     setBottomEditorCollapsed(false);
     setDeviceRackCollapsed(false);

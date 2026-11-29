@@ -26,7 +26,7 @@ export function useTrackInsertParamDraft(
     setDraftOverride(null);
   };
 
-  const commitDrag = ([value]: number[]) => {
+  const commitDrag = (value: number) => {
     isDraggingRef.current = false;
     onCommit(value);
     setDraftOverride(null);
