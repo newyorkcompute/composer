@@ -4,8 +4,12 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NOTE_DRAG_THRESHOLD_PX } from "@/lib/editor/piano-roll-note-edit";
 import type { BeatRange, IndexRange } from "@/lib/editor/viewport-window";
-import type { MidiClip, Project } from "@/lib/project";
+import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
+import { AUDIO_CLIP_KEYBOARD_STEP_BEATS } from "@/lib/editor/audio-clip-control-keyboard";
+import type { AudioClip, MidiClip, Project } from "@/lib/project";
 import { DEMO_PROJECT, createInitialStore } from "@/lib/project";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
+import { DEMO_AUDIO_TRACK } from "@/lib/project/test-fixtures";
 import { useClipLaneInteraction } from "./useClipLaneInteraction";
 
 const LANE_CLIP: MidiClip = {
@@ -26,6 +30,17 @@ const MARQUEE_CLIP: MidiClip = {
   durationBeats: 8,
   locked: false,
   notes: [],
+};
+
+const AUDIO_LANE_CLIP: AudioClip = {
+  id: "clip-lane-audio",
+  trackId: DEMO_AUDIO_TRACK.id,
+  name: "Vocal",
+  startBeat: 8,
+  durationBeats: 8,
+  assetPath: "assets/vocals/hook.wav",
+  locked: false,
+  ...DEFAULT_AUDIO_CLIP_FIELDS,
 };
 
 let dispatch = vi.fn();
@@ -51,6 +66,24 @@ vi.mock("@/hooks/useArrangementZoom", () => ({
     trackRowHeight: 48,
   }),
 }));
+
+function audioLaneProject(clip: AudioClip = AUDIO_LANE_CLIP): Project {
+  const audioTrackWithClip = { ...DEMO_AUDIO_TRACK, clips: [clip] };
+
+  return {
+    ...DEMO_PROJECT,
+    tracks: DEMO_PROJECT.tracks.map((track) =>
+      track.id === "trk-drums" && track.kind === "midi"
+        ? { ...track, clips: [] }
+        : track,
+    ).concat(audioTrackWithClip),
+    selection: {
+      ...DEMO_PROJECT.selection,
+      clipIds: [clip.id],
+      trackIds: [clip.trackId],
+    },
+  };
+}
 
 function laneProject(): Project {
   const tracks = DEMO_PROJECT.tracks.map((track) =>
@@ -104,6 +137,25 @@ function clipPointerEvent(
   } as unknown as React.PointerEvent<HTMLElement>;
 }
 
+function clipKeyboardEvent(
+  element: HTMLElement,
+  key: string,
+  clipAction: string,
+  shiftKey = false,
+): React.KeyboardEvent<HTMLElement> {
+  return {
+    key,
+    shiftKey,
+    metaKey: false,
+    ctrlKey: false,
+    altKey: false,
+    currentTarget: element,
+    target: element,
+    preventDefault: vi.fn(),
+    stopPropagation: vi.fn(),
+  } as unknown as React.KeyboardEvent<HTMLElement>;
+}
+
 function flushRaf(): Promise<void> {
   return act(async () => {
     await new Promise<void>((resolve) => {
@@ -120,6 +172,7 @@ describe("useClipLaneInteraction", () => {
     dispatch = vi.fn();
     setSelectionBarRange = vi.fn();
     project = laneProject();
+    setActiveEditingSurface("arrangement");
     vi.stubGlobal(
       "setTimeout",
       (handler: TimerHandler) => {
@@ -387,5 +440,73 @@ describe("useClipLaneInteraction", () => {
     );
     row.remove();
     clipAreaRef.current.remove();
+  });
+
+  it("dispatches replaceAudioClip when a trim-start keyboard shortcut is pressed", () => {
+    project = audioLaneProject();
+    const clipAreaRef = { current: document.createElement("div") };
+    mockClipArea(clipAreaRef.current);
+
+    const { result } = renderHook(() =>
+      useClipLaneInteraction({
+        clipAreaRef,
+        viewportBeatRange,
+        viewportTrackIndexRange,
+      }),
+    );
+
+    const clipElement = document.createElement("div");
+    clipElement.dataset.clipId = AUDIO_LANE_CLIP.id;
+    clipElement.dataset.trackId = AUDIO_LANE_CLIP.trackId;
+    clipElement.dataset.clipAction = "trim-start";
+
+    act(() => {
+      result.current.handleClipKeyDown(
+        clipKeyboardEvent(clipElement, "ArrowRight", "trim-start"),
+      );
+    });
+
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "COMMIT_PATCHES",
+        patches: [
+          expect.objectContaining({
+            type: "replaceAudioClip",
+            trackId: AUDIO_LANE_CLIP.trackId,
+            clipId: AUDIO_LANE_CLIP.id,
+            clip: expect.objectContaining({
+              startBeat: AUDIO_LANE_CLIP.startBeat + AUDIO_CLIP_KEYBOARD_STEP_BEATS,
+            }),
+          }),
+        ],
+      }),
+    );
+  });
+
+  it("ignores audio trim keyboard shortcuts on a locked clip", () => {
+    project = audioLaneProject({ ...AUDIO_LANE_CLIP, locked: true });
+    const clipAreaRef = { current: document.createElement("div") };
+    mockClipArea(clipAreaRef.current);
+
+    const { result } = renderHook(() =>
+      useClipLaneInteraction({
+        clipAreaRef,
+        viewportBeatRange,
+        viewportTrackIndexRange,
+      }),
+    );
+
+    const clipElement = document.createElement("div");
+    clipElement.dataset.clipId = AUDIO_LANE_CLIP.id;
+    clipElement.dataset.trackId = AUDIO_LANE_CLIP.trackId;
+    clipElement.dataset.clipAction = "trim-start";
+
+    act(() => {
+      result.current.handleClipKeyDown(
+        clipKeyboardEvent(clipElement, "ArrowRight", "trim-start"),
+      );
+    });
+
+    expect(dispatch).not.toHaveBeenCalled();
   });
 });
