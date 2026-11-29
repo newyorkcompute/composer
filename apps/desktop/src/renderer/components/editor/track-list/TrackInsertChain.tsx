@@ -20,9 +20,9 @@ export function TrackInsertChain({
   surface = "rack",
 }: TrackInsertChainProps) {
   return (
-    <div className="editor-track-insert-chain" role="list" aria-label="Device chain">
+    <ul className="editor-track-insert-chain" aria-label="Device chain">
       {TRACK_INSERT_SLOT_ORDER.map((slot, index) => (
-        <div key={slot} className="editor-track-insert-chain-item" role="listitem">
+        <li key={slot} className="editor-track-insert-chain-item">
           <TrackInsertSlotSection
             trackId={track.id}
             trackName={track.name}
@@ -33,8 +33,8 @@ export function TrackInsertChain({
             toggleRef={index === 0 ? firstToggleRef : undefined}
             surface={surface}
           />
-        </div>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
