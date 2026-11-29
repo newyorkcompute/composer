@@ -39,7 +39,11 @@ describe("TrackAutomationPopover", () => {
     );
 
     await user.click(screen.getByRole("button", { name: /automation/i }));
-    await user.click(screen.getByRole("button", { name: /Show Volume/i }));
+    const showVolume = screen.getByRole("button", { name: /Show Volume/i });
+    expect(showVolume.querySelector(".editor-track-automation-meta")).toHaveTextContent(
+      "0/512",
+    );
+    await user.click(showVolume);
     expect(getAutomationLaneUiSnapshot()).toMatchObject({
       visible: true,
       trackId: track.id,

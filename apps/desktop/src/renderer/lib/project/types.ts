@@ -258,8 +258,8 @@ export type StoreAction =
   | { type: "UNDO" }
   | { type: "REDO" }
   | { type: "COMMIT_PATCHES"; patches: readonly ProjectPatch[] }
-  | { type: "ADD_MIDI_TRACK"; track: MidiTrack }
-  | { type: "ADD_AUDIO_TRACK"; track: AudioTrack }
+  | { type: "ADD_MIDI_TRACK"; track: MidiTrack; afterTrackId?: TrackId }
+  | { type: "ADD_AUDIO_TRACK"; track: AudioTrack; afterTrackId?: TrackId }
   | { type: "ADD_AUDIO_CLIP"; trackId: TrackId; clip: AudioClip }
   | { type: "RENAME_TRACK"; trackId: TrackId; name: string }
   | { type: "REMOVE_TRACKS"; trackIds: TrackId[] }

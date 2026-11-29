@@ -26,8 +26,10 @@ import {
 } from "@composer/desktop/shared/track-inserts";
 import {
   cloneTrackAutomation,
+  createAutomationPointId,
   createDefaultTrackAutomation,
   trackAutomationPlaybackSignature,
+  type TrackAutomation,
 } from "@composer/desktop/shared/track-automation";
 
 function getActiveTakeFromStore(state: ProjectStore): PreviewTake | null {
@@ -350,6 +352,88 @@ export function copyTrackWithFreshInserts<T extends Track>(track: T): T {
     ...track,
     inserts: cloneTrackInserts(track.inserts),
     automation: cloneTrackAutomation(track.automation),
+  };
+}
+
+export function nextNumberedTrackName(
+  tracks: readonly Pick<Track, "kind">[],
+  kind: Track["kind"],
+): string {
+  const count = tracks.filter((track) => track.kind === kind).length + 1;
+  return kind === "midi" ? `MIDI ${count}` : `Audio ${count}`;
+}
+
+export function insertTrackAfter<T extends Track>(
+  tracks: readonly T[],
+  track: T,
+  afterTrackId?: TrackId,
+): T[] {
+  if (!afterTrackId) return [...tracks, track];
+  const index = tracks.findIndex((candidate) => candidate.id === afterTrackId);
+  if (index < 0) return [...tracks, track];
+  return [...tracks.slice(0, index + 1), track, ...tracks.slice(index + 1)];
+}
+
+export function unusedTrackIds(tracks: readonly Track[]): TrackId[] {
+  return tracks.filter((track) => track.clips.length === 0).map((track) => track.id);
+}
+
+function cloneAutomationWithFreshPointIds(automation: TrackAutomation): TrackAutomation {
+  return cloneTrackAutomation(automation).map((lane) => ({
+    ...lane,
+    points: lane.points.map((point) => ({
+      ...point,
+      id: createAutomationPointId() ?? point.id,
+    })),
+  }));
+}
+
+function cloneMidiClipsForTrack(clips: readonly MidiClip[], trackId: TrackId): MidiClip[] {
+  return clips.map((clip) => ({
+    ...clip,
+    id: createClipId(),
+    trackId,
+    notes: clip.notes.map((note) => ({ ...note, id: createNoteId() })),
+  }));
+}
+
+function cloneAudioClipsForTrack(clips: readonly AudioClip[], trackId: TrackId): AudioClip[] {
+  return clips.map((clip) => ({
+    ...clip,
+    id: createClipId(),
+    trackId,
+  }));
+}
+
+// Settings copy stays unlocked, with new point, clip, and note ids.
+export function duplicateTrack(
+  track: Track,
+  options: { includeContent: boolean },
+): Track {
+  const id = createTrackId();
+  const shared = {
+    id,
+    name: track.name,
+    mute: track.mute,
+    solo: track.solo,
+    volume: track.volume,
+    pan: track.pan,
+    locked: false,
+    inserts: cloneTrackInserts(track.inserts),
+    automation: cloneAutomationWithFreshPointIds(track.automation),
+  };
+  if (track.kind === "midi") {
+    return {
+      ...shared,
+      kind: "midi",
+      instrumentId: track.instrumentId,
+      clips: options.includeContent ? cloneMidiClipsForTrack(track.clips, id) : [],
+    };
+  }
+  return {
+    ...shared,
+    kind: "audio",
+    clips: options.includeContent ? cloneAudioClipsForTrack(track.clips, id) : [],
   };
 }
 

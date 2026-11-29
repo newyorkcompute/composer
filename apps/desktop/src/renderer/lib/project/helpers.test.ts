@@ -7,9 +7,13 @@ import {
   barRangeToBeatRange,
   barsToBeats,
   beatsToBars,
+  createEmptyMidiTrack,
+  duplicateTrack,
+  insertTrackAfter,
   isPreviewOnlyClip,
   MAX_SECTION_NAME_LENGTH,
   MAX_TRACK_NAME_LENGTH,
+  nextNumberedTrackName,
   NoMidiTrackError,
   normalizeSectionName,
   normalizeTrackName,
@@ -20,6 +24,7 @@ import {
   projectPlaybackLoadKey,
   projectPlaybackMixLoadKey,
   resolveMidiTrackForTool,
+  unusedTrackIds,
 } from "./helpers";
 import { createInitialStore, projectReducer } from "./store";
 import { DEFAULT_AUDIO_CLIP_FIELDS, type MidiNote } from "./types";
@@ -408,5 +413,88 @@ describe("project helpers", () => {
     }
     expect(next.selection.clipIds).toEqual([]);
     expect(next.selection.trackIds).toEqual([audioTrack.id]);
+  });
+});
+
+describe("track header menu helpers", () => {
+  it("numbers the next empty track from existing tracks of that kind", () => {
+    expect(nextNumberedTrackName([], "midi")).toBe("MIDI 1");
+    expect(nextNumberedTrackName([{ kind: "midi" }, { kind: "audio" }], "audio")).toBe("Audio 2");
+  });
+
+  it("inserts under the source track and appends when the id is missing", () => {
+    const tracks = [createEmptyMidiTrack("A"), createEmptyMidiTrack("B")];
+    const created = createEmptyMidiTrack("C");
+    expect(insertTrackAfter(tracks, created, tracks[0]?.id).map((track) => track.name)).toEqual([
+      "A",
+      "C",
+      "B",
+    ]);
+    expect(insertTrackAfter(tracks, created, "missing").at(-1)?.id).toBe(created.id);
+  });
+
+  it("treats tracks with no clips as unused", () => {
+    const empty = createEmptyMidiTrack("Empty");
+    const used = {
+      ...createEmptyMidiTrack("Used"),
+      clips: [
+        {
+          id: "clip-1",
+          trackId: "trk-used",
+          name: "Loop",
+          startBeat: 0,
+          durationBeats: 4,
+          notes: [],
+          locked: false,
+        },
+      ],
+    };
+    expect(unusedTrackIds([empty, used])).toEqual([empty.id]);
+  });
+
+  it("duplicates settings without clips and gives content new ids", () => {
+    const source = {
+      ...createEmptyMidiTrack("Chords"),
+      locked: true,
+      volume: 0.4,
+      automation: [
+        {
+          target: "track.volume" as const,
+          enabled: true,
+          interpolation: "linear" as const,
+          points: [{ id: "ap-source", beat: 1, value: 0.2 }],
+        },
+      ],
+      clips: [
+        {
+          id: "clip-source",
+          trackId: "trk-source",
+          name: "Stab",
+          startBeat: 0,
+          durationBeats: 4,
+          notes: [
+            { id: "note-source", pitch: 60, startBeat: 0, durationBeats: 1, velocity: 100 },
+          ],
+          locked: false,
+        },
+      ],
+    };
+
+    const settings = duplicateTrack(source, { includeContent: false });
+    expect(settings.id).not.toBe(source.id);
+    expect(settings.locked).toBe(false);
+    expect(settings.volume).toBe(0.4);
+    expect(settings.clips).toEqual([]);
+    expect(settings.automation[0]?.points[0]?.id).not.toBe("ap-source");
+    expect(settings.automation[0]?.points[0]?.value).toBe(0.2);
+
+    const content = duplicateTrack(source, { includeContent: true });
+    expect(content.kind).toBe("midi");
+    if (content.kind !== "midi" || source.kind !== "midi") return;
+    expect(content.clips[0]?.id).not.toBe(source.clips[0]?.id);
+    expect(content.clips[0]?.trackId).toBe(content.id);
+    expect(content.clips[0]?.notes[0]?.id).not.toBe(source.clips[0]?.notes[0]?.id);
+    expect(content.clips[0]?.notes[0]?.pitch).toBe(60);
+    expect(content.inserts).not.toBe(source.inserts);
   });
 });

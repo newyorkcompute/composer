@@ -485,6 +485,32 @@ describe("projectReducer", () => {
     expect(state.past.length).toBeGreaterThan(0);
   });
 
+  it("inserts a track directly under afterTrackId", () => {
+    let state = createInitialStore();
+    const afterId = state.committed.tracks[0]?.id;
+    expect(afterId).toBeTruthy();
+    state = projectReducer(state, {
+      type: "ADD_MIDI_TRACK",
+      afterTrackId: afterId,
+      track: {
+        id: "trk-inserted",
+        name: "Inserted",
+        kind: "midi",
+        instrumentId: "basic-synth",
+        mute: false,
+        solo: false,
+        volume: 0.8,
+        pan: 0,
+        locked: false,
+        inserts: createDefaultTrackInserts(),
+        automation: createDefaultTrackAutomation(),
+        clips: [],
+      },
+    });
+    const ids = state.committed.tracks.map((track) => track.id);
+    expect(ids[ids.indexOf(afterId!) + 1]).toBe("trk-inserted");
+  });
+
   it("commits note edits via patches", () => {
     let state = createInitialStore();
     const trackId = "trk-drums";

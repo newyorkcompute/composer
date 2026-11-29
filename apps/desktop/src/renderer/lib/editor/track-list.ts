@@ -26,6 +26,10 @@ export type TrackRowProps = {
   onSelectTrack: (trackId: TrackId) => void;
   onOpenTrack: (trackId: TrackId) => void;
   onBeginTrackDrag: (event: ReactPointerEvent<HTMLElement>, track: Track) => void;
+  onCreateTrack?: (trackId: TrackId, kind: "midi" | "audio") => void;
+  onDuplicateTrack?: (trackId: TrackId, includeContent: boolean) => void;
+  onDeleteUnusedTracks?: () => void;
+  unusedTrackCount?: number;
   automationUi: AutomationLaneUiSnapshot;
   project: Pick<Project, "lengthBars" | "timeSignature">;
 };
@@ -114,6 +118,10 @@ export function areTrackRowPropsEqual(
     previous.onSelectTrack === next.onSelectTrack &&
     previous.onOpenTrack === next.onOpenTrack &&
     previous.onBeginTrackDrag === next.onBeginTrackDrag &&
+    previous.onCreateTrack === next.onCreateTrack &&
+    previous.onDuplicateTrack === next.onDuplicateTrack &&
+    previous.onDeleteUnusedTracks === next.onDeleteUnusedTracks &&
+    previous.unusedTrackCount === next.unusedTrackCount &&
     previous.project === next.project &&
     automationUiEqual(previous.automationUi, next.automationUi)
   );
