@@ -94,7 +94,7 @@ function PopoverTitle({
   ...props
 }: React.ComponentProps<typeof UiPopoverTitle> & {
   tone?: "muted";
-  editor?: "inserts";
+  editor?: "inserts" | "automation";
 }) {
   return (
     <UiPopoverTitle
@@ -103,6 +103,7 @@ function PopoverTitle({
           "text-sm font-medium",
           tone === "muted" && "text-xs text-muted-foreground",
           editor === "inserts" && "editor-track-inserts-title",
+          editor === "automation" && "editor-track-automation-title",
         ),
         className,
       )}

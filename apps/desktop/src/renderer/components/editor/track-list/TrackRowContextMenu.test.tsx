@@ -96,15 +96,15 @@ describe("TrackRowContextMenu", () => {
     expect(row).toHaveFocus();
     fireEvent.keyDown(row, { key: "ContextMenu", code: "ContextMenu" });
 
-    const renameItem = await screen.findByRole("menuitem", {
-      name: "Rename Track",
+    const reassignItem = await screen.findByRole("menuitem", {
+      name: "Reassign Track",
     });
     await waitFor(() => {
-      expect(renameItem).toHaveFocus();
+      expect(reassignItem).toHaveFocus();
     });
 
     await user.keyboard("{ArrowDown}");
-    expect(screen.getByRole("menuitem", { name: /^Mute/ })).toHaveFocus();
+    expect(screen.getByRole("menuitem", { name: "New Audio Track" })).toHaveFocus();
 
     await user.keyboard("{Escape}");
     await waitFor(() => {
@@ -114,16 +114,85 @@ describe("TrackRowContextMenu", () => {
 
     fireEvent.keyDown(row, { key: "F10", code: "F10", shiftKey: true });
     await waitFor(() => {
-      expect(
-        screen.getByRole("menuitem", { name: "Rename Track" }),
-      ).toHaveFocus();
+      expect(screen.getByRole("menuitem", { name: "Reassign Track" })).toHaveFocus();
     });
+    await user.keyboard(
+      "{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}{ArrowDown}",
+    );
+    expect(screen.getByRole("menuitem", { name: "Rename Track" })).toHaveFocus();
     await user.keyboard("{Enter}");
 
     const renameInput = await screen.findByRole("textbox", {
       name: `Rename ${track.name}`,
     });
     expect(renameInput).toHaveFocus();
+  });
+
+  it("creates, duplicates, and deletes unused tracks from the header menu", async () => {
+    const user = userEvent.setup();
+    const onCreateTrack = vi.fn();
+    const onDuplicateTrack = vi.fn();
+    const onDeleteUnusedTracks = vi.fn();
+    const { track } = renderTrackRow({
+      onCreateTrack,
+      onDuplicateTrack,
+      onDeleteUnusedTracks,
+      unusedTrackCount: 2,
+    });
+
+    const row = screen.getByRole("row", { name: `${track.name} track` });
+    await user.pointer({ target: row, keys: "[MouseRight]" });
+    await user.click(screen.getByRole("menuitem", { name: "New Audio Track" }));
+    expect(onCreateTrack).toHaveBeenCalledWith(track.id, "audio");
+
+    await user.pointer({ target: row, keys: "[MouseRight]" });
+    await user.click(screen.getByRole("menuitem", { name: "New MIDI Track" }));
+    expect(onCreateTrack).toHaveBeenCalledWith(track.id, "midi");
+
+    await user.pointer({ target: row, keys: "[MouseRight]" });
+    await user.click(
+      screen.getByRole("menuitem", { name: /^New Track with Duplicate Settings$/ }),
+    );
+    expect(onDuplicateTrack).toHaveBeenCalledWith(track.id, false);
+
+    await user.pointer({ target: row, keys: "[MouseRight]" });
+    await user.click(
+      screen.getByRole("menuitem", {
+        name: "New Track with Duplicate Settings and Content",
+      }),
+    );
+    expect(onDuplicateTrack).toHaveBeenCalledWith(track.id, true);
+
+    await user.pointer({ target: row, keys: "[MouseRight]" });
+    await user.click(screen.getByRole("menuitem", { name: "Delete unused Tracks" }));
+    expect(onDeleteUnusedTracks).toHaveBeenCalledOnce();
+  });
+
+  it("disables unused-track deletion when every track has clips", async () => {
+    const user = userEvent.setup();
+    const { track } = renderTrackRow({ unusedTrackCount: 0 });
+    const row = screen.getByRole("row", { name: `${track.name} track` });
+    await user.pointer({ target: row, keys: "[MouseRight]" });
+    expect(screen.getByRole("menuitem", { name: "Delete unused Tracks" })).toHaveAttribute(
+      "aria-disabled",
+      "true",
+    );
+  });
+
+  it("reassigns a MIDI instrument from the submenu", async () => {
+    const user = userEvent.setup();
+    const { dispatch, track } = renderTrackRow();
+    const row = screen.getByRole("row", { name: `${track.name} track` });
+    await user.pointer({ target: row, keys: "[MouseRight]" });
+    const reassign = await screen.findByRole("menuitem", { name: "Reassign Track" });
+    reassign.focus();
+    await user.keyboard("{ArrowRight}");
+    await user.click(await screen.findByRole("menuitem", { name: "Drum Kit" }));
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SET_TRACK_INSTRUMENT",
+      trackId: track.id,
+      instrumentId: "drum-kit",
+    });
   });
 
   it("exposes the track context menu to the UI SDK agent", async () => {

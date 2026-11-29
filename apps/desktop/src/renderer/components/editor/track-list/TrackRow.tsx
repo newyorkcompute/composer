@@ -41,6 +41,10 @@ export const TrackRow = memo(function TrackRow({
   onSelectTrack,
   onOpenTrack,
   onBeginTrackDrag,
+  onCreateTrack,
+  onDuplicateTrack,
+  onDeleteUnusedTracks,
+  unusedTrackCount = 0,
   automationUi,
   project,
 }: TrackRowProps) {
@@ -229,6 +233,10 @@ export const TrackRow = memo(function TrackRow({
         track={track}
         dispatch={dispatch}
         onRename={() => startRename()}
+        onCreateTrack={(kind) => onCreateTrack?.(track.id, kind)}
+        onDuplicateTrack={(includeContent) => onDuplicateTrack?.(track.id, includeContent)}
+        onDeleteUnusedTracks={onDeleteUnusedTracks}
+        unusedTrackCount={unusedTrackCount}
         finalFocus={() =>
           skipFinalFocusRef.current
             ? rowRef.current?.querySelector<HTMLElement>("input")

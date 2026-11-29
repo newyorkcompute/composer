@@ -33,6 +33,7 @@ A lot of AI music tools are one-shot generators: you get a clip, and then you're
 | Recording | Audio or MIDI from the playhead into a new clip on the selected track |
 | Track effects | Per-track EQ, compressor, and reverb inserts with bypass and reset |
 | Track automation | Volume/pan lanes in the clip row: show lane, add at playhead, double-click to add, drag and keyboard nudge, undoable edits |
+| Track header menu | Right-click a header to reassign the instrument, add or duplicate a track, rename, or delete |
 | Loops | Browse local sample folders in the left Browser and drag them onto the arrangement |
 | AI / local MIDI | Drums, bass, chords, and melodies locally; unified Composer chat and the optional OpenAI planner when configured |
 | AI audio | Optional ElevenLabs Music: prompt or composition-plan generation, inpainting, stems, audio references, and sound profiles |
@@ -57,6 +58,10 @@ Open **FX** on a track header to enable, bypass, or reset EQ, compressor, and re
 3. Drag points to edit; arrow keys nudge by snap (Shift ×4); Delete removes selected points.
 4. Static volume/pan sliders remain the baseline before the first automation point. Lane bypass disables playback automation but keeps points editable.
 5. Beat positions stay beat-relative when tempo changes. Each lane is capped at 512 points.
+
+### Track header menu
+
+Right-click a track header (or focus it and press Shift+F10) for track actions. New tracks are inserted under the one you clicked. Duplicate settings copies mix, inserts, and automation without clips. Duplicate settings and content also copies clips. Delete unused Tracks removes every track that has no clips. Mute and solo stay on the header buttons as well.
 
 ### Editor shortcuts
 

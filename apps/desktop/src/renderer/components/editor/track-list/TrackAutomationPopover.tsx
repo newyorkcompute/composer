@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { Check } from "lucide-react";
 import {
   Popover,
   PopoverContent,
@@ -157,13 +158,14 @@ export function TrackAutomationPopover({
         onPointerDown={stopRowOverlay}
         onDoubleClick={stopRowOverlay}
       >
-        <header>
-          <PopoverTitle>
+        <header className="editor-track-automation-heading">
+          <PopoverTitle editor="automation">
             {track.name}
           </PopoverTitle>
           {readOnly ? (
             <p
               ref={lockedNoteRef}
+              className="editor-track-automation-locked"
               role="note"
               tabIndex={-1}
             >
@@ -171,7 +173,7 @@ export function TrackAutomationPopover({
             </p>
           ) : null}
         </header>
-        <div>
+        <div className="editor-track-automation-body">
           {targets.map((spec, index) => {
             const target = spec.target as TrackAutomationTargetV11;
             const lane = getAutomationLane(track.automation, target);
@@ -180,25 +182,35 @@ export function TrackAutomationPopover({
             const isActive = isLaneVisible && activeTarget === target;
             const enabled = lane?.enabled ?? true;
             return (
-              <section key={target} className="editor-track-automation-target-section">
-                <div>
-                  <button
-                    ref={index === 0 ? firstTargetRef : undefined}
-                    type="button"
-                    className={cn(
-                      "editor-track-automation-show-btn",
-                      isActive && "is-active",
-                    )}
-                    onClick={() => showTarget(target)}
-                  >
-                    Show {spec.label}
-                  </button>
-                  <span>
+              <section key={target} className="editor-track-automation-group">
+                {index > 0 ? (
+                  <div className="editor-track-automation-separator" aria-hidden />
+                ) : null}
+                <button
+                  ref={index === 0 ? firstTargetRef : undefined}
+                  type="button"
+                  className={cn(
+                    "editor-track-automation-row",
+                    isActive && "is-active",
+                  )}
+                  aria-pressed={isActive}
+                  onClick={() => showTarget(target)}
+                >
+                  <span>Show {spec.label}</span>
+                  <span className="editor-track-automation-meta">
                     {pointCount}/{MAX_AUTOMATION_POINTS_PER_LANE}
                   </span>
-                </div>
-                <label>
+                </button>
+                <label
+                  className="editor-track-automation-row"
+                  title={
+                    enabled
+                      ? undefined
+                      : `Playback uses static ${spec.label.toLowerCase()} while bypassed. Points stay editable.`
+                  }
+                >
                   <input
+                    className="editor-track-automation-checkbox"
                     type="checkbox"
                     checked={enabled}
                     disabled={readOnly}
@@ -211,16 +223,14 @@ export function TrackAutomationPopover({
                       });
                     }}
                   />
+                  <span className="editor-track-automation-check" aria-hidden>
+                    {enabled ? <Check size={12} strokeWidth={2.5} /> : null}
+                  </span>
                   Lane enabled
                 </label>
-                {!enabled ? (
-                  <p role="note">
-                    Playback uses static {spec.label.toLowerCase()} while bypassed. Points remain editable.
-                  </p>
-                ) : null}
                 <button
                   type="button"
-                  className="editor-track-automation-action-btn"
+                  className="editor-track-automation-row"
                   disabled={readOnly || atCap}
                   title={atCap ? "Point cap reached (512)" : undefined}
                   onClick={() => addAtPlayhead(target)}
@@ -229,7 +239,7 @@ export function TrackAutomationPopover({
                 </button>
                 <button
                   type="button"
-                  className="editor-track-automation-action-btn"
+                  className="editor-track-automation-row"
                   disabled={readOnly || pointCount === 0}
                   onClick={() => {
                     dispatch({
@@ -245,16 +255,15 @@ export function TrackAutomationPopover({
               </section>
             );
           })}
-        </div>
-        <footer>
+          <div className="editor-track-automation-separator" aria-hidden />
           <button
             type="button"
-            className="editor-track-automation-action-btn"
+            className="editor-track-automation-row"
             onClick={() => hideAutomationLane()}
           >
             Hide lane
           </button>
-        </footer>
+        </div>
       </PopoverContent>
     </Popover>
   );

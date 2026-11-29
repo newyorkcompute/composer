@@ -16,7 +16,14 @@ import {
 import { resolveTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
 import { bindTrackReorderOverlay } from "@/lib/editor/track-reorder-overlay";
-import type { TrackId } from "@/lib/project";
+import {
+  createEmptyAudioTrack,
+  createEmptyMidiTrack,
+  duplicateTrack,
+  nextNumberedTrackName,
+  unusedTrackIds,
+  type TrackId,
+} from "@/lib/project";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
 import { resetAutomationLaneUiForProject } from "@/lib/editor/automation-lane-ui-store";
 import { TrackRow } from "./track-list/TrackRow";
@@ -105,6 +112,51 @@ export function TrackList({
     },
     [dispatch, onOpenTrack],
   );
+  const selectCreatedTrack = useCallback(
+    (trackId: TrackId) => {
+      dispatch({
+        type: "SET_SELECTION",
+        selection: createSelectTrackSelection(trackId, selectionBarRangeRef.current),
+      });
+    },
+    [dispatch],
+  );
+  const handleCreateTrack = useCallback(
+    (afterTrackId: TrackId, kind: "midi" | "audio") => {
+      const tracks = tracksRef.current;
+      const name = nextNumberedTrackName(tracks, kind);
+      if (kind === "midi") {
+        const track = createEmptyMidiTrack(name);
+        dispatch({ type: "ADD_MIDI_TRACK", track, afterTrackId });
+        selectCreatedTrack(track.id);
+        return;
+      }
+      const track = createEmptyAudioTrack(name);
+      dispatch({ type: "ADD_AUDIO_TRACK", track, afterTrackId });
+      selectCreatedTrack(track.id);
+    },
+    [dispatch, selectCreatedTrack],
+  );
+  const handleDuplicateTrack = useCallback(
+    (trackId: TrackId, includeContent: boolean) => {
+      const source = tracksRef.current.find((candidate) => candidate.id === trackId);
+      if (!source) return;
+      const track = duplicateTrack(source, { includeContent });
+      if (track.kind === "midi") {
+        dispatch({ type: "ADD_MIDI_TRACK", track, afterTrackId: source.id });
+      } else {
+        dispatch({ type: "ADD_AUDIO_TRACK", track, afterTrackId: source.id });
+      }
+      selectCreatedTrack(track.id);
+    },
+    [dispatch, selectCreatedTrack],
+  );
+  const handleDeleteUnusedTracks = useCallback(() => {
+    const trackIds = unusedTrackIds(tracksRef.current);
+    if (trackIds.length === 0) return;
+    dispatch({ type: "REMOVE_TRACKS", trackIds });
+  }, [dispatch]);
+  const unusedTrackCount = project.tracks.filter((track) => track.clips.length === 0).length;
   const viewport = useArrangementScrollViewport(listRef, ".editor-track-scroll", {
     trackRowHeight,
     pixelsPerBeat: 1,
@@ -143,6 +195,10 @@ export function TrackList({
               onSelectTrack={onSelectTrack}
               onOpenTrack={handleOpenTrack}
               onBeginTrackDrag={beginTrackDrag}
+              onCreateTrack={handleCreateTrack}
+              onDuplicateTrack={handleDuplicateTrack}
+              onDeleteUnusedTracks={handleDeleteUnusedTracks}
+              unusedTrackCount={unusedTrackCount}
               automationUi={automationUi}
               project={project}
             />

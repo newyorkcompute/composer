@@ -1,6 +1,7 @@
 import {
   applyPatches,
   cloneProject,
+  insertTrackAfter,
   normalizeSectionName,
   normalizeTrackName,
   selectionAfterTrackRemoval,
@@ -216,13 +217,13 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     case "ADD_MIDI_TRACK":
       return withCommitted(state, (project) => ({
         ...project,
-        tracks: [...project.tracks, action.track],
+        tracks: insertTrackAfter(project.tracks, action.track, action.afterTrackId),
       }));
 
     case "ADD_AUDIO_TRACK":
       return withCommitted(state, (project) => ({
         ...project,
-        tracks: [...project.tracks, action.track],
+        tracks: insertTrackAfter(project.tracks, action.track, action.afterTrackId),
       }));
 
     case "ADD_AUDIO_CLIP":

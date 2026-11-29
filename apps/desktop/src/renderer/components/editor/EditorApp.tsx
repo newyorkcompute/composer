@@ -39,6 +39,7 @@ import {
 import {
   createEmptyAudioTrack,
   createEmptyMidiTrack,
+  nextNumberedTrackName,
 } from "@/lib/project";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ExternalPlanOpenRequest } from "@/hooks/useCompositionPlanEditorState";
@@ -232,7 +233,7 @@ function EditorAppInner() {
   }, []);
 
   const handleAddMidiTrack = () => {
-    const track = createEmptyMidiTrack(`MIDI ${project.tracks.filter((t) => t.kind === "midi").length + 1}`);
+    const track = createEmptyMidiTrack(nextNumberedTrackName(project.tracks, "midi"));
     dispatch({ type: "ADD_MIDI_TRACK", track });
     dispatch({
       type: "SET_SELECTION",
@@ -241,9 +242,7 @@ function EditorAppInner() {
   };
 
   const handleAddAudioTrack = () => {
-    const track = createEmptyAudioTrack(
-      `Audio ${project.tracks.filter((candidate) => candidate.kind === "audio").length + 1}`,
-    );
+    const track = createEmptyAudioTrack(nextNumberedTrackName(project.tracks, "audio"));
     dispatch({ type: "ADD_AUDIO_TRACK", track });
     dispatch({
       type: "SET_SELECTION",

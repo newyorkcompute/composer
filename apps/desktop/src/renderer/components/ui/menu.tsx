@@ -15,6 +15,9 @@ import {
   MenuRadioItem as UiMenuRadioItem,
   MenuSeparator as UiMenuSeparator,
   MenuShortcut as UiMenuShortcut,
+  MenuSub as UiMenuSub,
+  MenuSubContent as UiMenuSubContent,
+  MenuSubTrigger as UiMenuSubTrigger,
   MenuTrigger as UiMenuTrigger,
   type MenuController,
 } from "@ui-sdk/react/menu";
@@ -151,13 +154,19 @@ function MenuRadioGroup({
 function MenuContent<Payload = unknown>({
   className,
   sideOffset = 4,
+  editor,
   ...props
-}: React.ComponentProps<typeof UiMenuContent<Payload>>) {
+}: React.ComponentProps<typeof UiMenuContent<Payload>> & {
+  editor?: "track";
+}) {
   return (
     <UiMenuContent<Payload>
       sideOffset={sideOffset}
       className={mergePartClassName(
-        "z-50 m-0 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
+        cn(
+          "z-50 m-0 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
+          editor === "track" && "editor-track-context-menu",
+        ),
         className,
       )}
       {...props}
@@ -256,6 +265,46 @@ function MenuShortcut({
   );
 }
 
+const MenuSub = UiMenuSub;
+
+function MenuSubTrigger({
+  className,
+  ...props
+}: React.ComponentProps<typeof UiMenuSubTrigger>) {
+  return (
+    <UiMenuSubTrigger
+      className={mergePartClassName(
+        "flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[0.8125rem] font-normal outline-none select-none data-highlighted:bg-muted data-highlighted:text-foreground data-disabled:opacity-45",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function MenuSubContent({
+  className,
+  sideOffset = 4,
+  editor,
+  ...props
+}: React.ComponentProps<typeof UiMenuSubContent> & {
+  editor?: "track";
+}) {
+  return (
+    <UiMenuSubContent
+      sideOffset={sideOffset}
+      className={mergePartClassName(
+        cn(
+          "z-50 m-0 min-w-44 rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none",
+          editor === "track" && "editor-track-context-menu",
+        ),
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 export {
   createMenuController,
   Menu,
@@ -270,6 +319,9 @@ export {
   MenuRadioItem,
   MenuSeparator,
   MenuShortcut,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
   MenuTrigger,
   type MenuController,
 };

@@ -538,6 +538,9 @@ const KEYS = {
   Enter: { key: "Enter", code: "Enter", windowsVirtualKeyCode: 13 },
   Escape: { key: "Escape", code: "Escape", windowsVirtualKeyCode: 27 },
   Tab: { key: "Tab", code: "Tab", windowsVirtualKeyCode: 9 },
+  F10: { key: "F10", code: "F10", windowsVirtualKeyCode: 121 },
+  ArrowRight: { key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 },
+  ArrowRight: { key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 },
   Comma: { key: ",", code: "Comma", windowsVirtualKeyCode: 188 },
   ",": { key: ",", code: "Comma", windowsVirtualKeyCode: 188 },
 };
@@ -554,7 +557,7 @@ function keySpec(token) {
   }
   fail(
     `Unsupported key ${JSON.stringify(token)}.`,
-    "Use Space, Enter, Escape, Tab, a single letter, or a modifier plus one of those (Meta+Comma).",
+    "Use Space, Enter, Escape, Tab, F10, ArrowRight, a single letter, or a modifier plus one of those (Meta+Comma, Shift+F10).",
   );
 }
 
@@ -845,17 +848,23 @@ async function commandSnapshot(flags) {
   });
 }
 
+async function writeScreenshot(cdp, filePath) {
+  const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
+  const bytes = Buffer.from(shot.data, "base64");
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, bytes);
+  return bytes.length;
+}
+
 async function commandScreenshot(flags) {
   const filePath = path.resolve(requireFlag(flags, "path"));
   await withApp(async (cdp, state) => {
-    const shot = await cdp.send("Page.captureScreenshot", { format: "png" });
-    fs.mkdirSync(path.dirname(filePath), { recursive: true });
-    fs.writeFileSync(filePath, Buffer.from(shot.data, "base64"));
+    const bytes = await writeScreenshot(cdp, filePath);
     emit({
       ok: true,
       command: "screenshot",
       path: filePath,
-      bytes: Buffer.from(shot.data, "base64").length,
+      bytes,
       evidenceDir: state.evidenceDir,
     });
   });
@@ -869,10 +878,14 @@ async function commandClick(flags) {
     await cdp.evaluate(`(() => {
       const el = document.querySelector('[data-composer-verify-target="1"]');
       if (!el) return false;
+      el.focus();
       el.click();
       return true;
     })()`);
     await new Promise((resolve) => setTimeout(resolve, 300));
+    if (flags.path) {
+      await writeScreenshot(cdp, path.resolve(flags.path));
+    }
     const after = await cdp.evaluate(`(() => {
       ${INSPECT_HELPERS}
       const el = document.querySelector('[data-composer-verify-target="1"]');
@@ -911,12 +924,16 @@ async function commandFill(flags) {
   });
 }
 
-async function commandPress(rest) {
-  const chord = rest[0];
-  if (!chord) fail("press needs a key.", "Example: press Space");
+async function commandPress(rest, flags) {
+  if (rest.length === 0) fail("press needs a key.", "Example: press Space");
   await withApp(async (cdp) => {
-    await dispatchKey(cdp, chord);
-    emit({ ok: true, command: "press", key: chord });
+    for (const chord of rest) {
+      await dispatchKey(cdp, chord);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+    const shotPath = flags.path ? path.resolve(flags.path) : null;
+    const bytes = shotPath ? await writeScreenshot(cdp, shotPath) : null;
+    emit({ ok: true, command: "press", key: rest.join(" "), path: shotPath, bytes });
   });
 }
 
@@ -947,7 +964,7 @@ async function main() {
   else if (command === "screenshot") await commandScreenshot(flags);
   else if (command === "click") await commandClick(flags);
   else if (command === "fill") await commandFill(flags);
-  else if (command === "press") await commandPress(rest);
+  else if (command === "press") await commandPress(rest, flags);
   else if (command === "wait-settle") await commandWait();
   else if (command === "cleanup") await commandCleanup(flags);
   else fail(`Unknown command ${command}.`, "See --help.");
