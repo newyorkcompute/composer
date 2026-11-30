@@ -5,8 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildClipGroupItems } from "@/lib/editor/clip-lane-selection";
 import { NOTE_DRAG_THRESHOLD_PX } from "@/lib/editor/piano-roll-note-edit";
 import type { SnapMode } from "@/lib/editor/clip-edit";
-import type { MidiClip, Project, StoreAction, Track } from "@/lib/project";
+import type { AudioClip, MidiClip, Project, StoreAction, Track } from "@/lib/project";
 import { DEMO_PROJECT } from "@/lib/project";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
+import { DEMO_AUDIO_TRACK } from "@/lib/project/test-fixtures";
 import { useClipDrag, type UseClipDragOptions } from "./useClipDrag";
 
 const MOVE_CLIP: MidiClip = {
@@ -17,6 +19,20 @@ const MOVE_CLIP: MidiClip = {
   durationBeats: 8,
   locked: false,
   notes: [],
+};
+
+const AUDIO_CLIP: AudioClip = {
+  id: "clip-audio-drag",
+  trackId: DEMO_AUDIO_TRACK.id,
+  name: "Vocal",
+  startBeat: 16,
+  durationBeats: 8,
+  loopLengthBeats: 4,
+  assetPath: "assets/vocals/hook.wav",
+  locked: false,
+  ...DEFAULT_AUDIO_CLIP_FIELDS,
+  fadeInBeats: 0.5,
+  fadeOutBeats: 0.5,
 };
 
 function arrangementProject(
@@ -42,6 +58,28 @@ function arrangementProject(
 function drumsTrack(project: Project): Track {
   const track = project.tracks.find((candidate) => candidate.id === "trk-drums");
   if (!track) throw new Error("missing drums track");
+  return track;
+}
+
+function arrangementAudioProject(
+  clip: AudioClip,
+  selectionClipIds: readonly string[] = [clip.id],
+): Project {
+  const audioTrackWithClip = { ...DEMO_AUDIO_TRACK, clips: [clip] };
+  return {
+    ...DEMO_PROJECT,
+    tracks: [...DEMO_PROJECT.tracks, audioTrackWithClip],
+    selection: {
+      ...DEMO_PROJECT.selection,
+      clipIds: [...selectionClipIds],
+      trackIds: [clip.trackId],
+    },
+  };
+}
+
+function audioTrack(project: Project): Track {
+  const track = project.tracks.find((candidate) => candidate.id === AUDIO_CLIP.trackId);
+  if (!track || track.kind !== "audio") throw new Error("missing audio track");
   return track;
 }
 
@@ -342,6 +380,258 @@ describe("useClipDrag", () => {
 
     expect(dispatch).not.toHaveBeenCalled();
     expect(options.refs.clipDragRef.current).toBeNull();
+    expect(result.current.movePreviewByClipId).toBeNull();
+  });
+
+  it("commits audio trim-start after pointer up once the drag threshold is exceeded", async () => {
+    const dispatch = vi.fn<(action: StoreAction) => void>();
+    const project = arrangementAudioProject(AUDIO_CLIP);
+    const options = createHookOptions(project, dispatch);
+
+    const { result } = renderHook(() => useClipDrag(options.hookProps));
+
+    const target = document.createElement("div");
+    target.setPointerCapture = vi.fn();
+    document.body.appendChild(target);
+
+    const startX = 160;
+    const dragDeltaPx = NOTE_DRAG_THRESHOLD_PX + 40;
+
+    act(() => {
+      result.current.beginClipDrag(
+        createBeginEvent(target, { clientX: startX, clientY: 30 }),
+        audioTrack(project),
+        AUDIO_CLIP,
+        "trim-start",
+        false,
+      );
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerId: 1,
+          clientX: startX + dragDeltaPx,
+          clientY: 30,
+          bubbles: true,
+        }),
+      );
+    });
+    await flushRaf();
+
+    expect(result.current.movePreviewByClipId).not.toBeNull();
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointerup", {
+          pointerId: 1,
+          clientX: startX + dragDeltaPx,
+          clientY: 30,
+          bubbles: true,
+        }),
+      );
+    });
+
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "COMMIT_PATCHES",
+        patches: [
+          expect.objectContaining({
+            type: "replaceAudioClip",
+            clipId: AUDIO_CLIP.id,
+            clip: expect.objectContaining({
+              startBeat: expect.closeTo(
+                AUDIO_CLIP.startBeat + dragDeltaPx / options.pixelsPerBeat,
+                2,
+              ),
+            }),
+          }),
+        ],
+      }),
+    );
+    expect(result.current.movePreviewByClipId).toBeNull();
+    target.remove();
+  });
+
+  it("commits audio fade-in after pointer up once the drag threshold is exceeded", async () => {
+    const dispatch = vi.fn<(action: StoreAction) => void>();
+    const project = arrangementAudioProject(AUDIO_CLIP);
+    const options = createHookOptions(project, dispatch);
+
+    const { result } = renderHook(() => useClipDrag(options.hookProps));
+
+    const target = document.createElement("div");
+    target.setPointerCapture = vi.fn();
+    document.body.appendChild(target);
+
+    const startX = 140;
+    const dragDeltaPx = NOTE_DRAG_THRESHOLD_PX + 20;
+
+    act(() => {
+      result.current.beginClipDrag(
+        createBeginEvent(target, { clientX: startX, clientY: 30 }),
+        audioTrack(project),
+        AUDIO_CLIP,
+        "fade-in",
+        false,
+      );
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerId: 1,
+          clientX: startX + dragDeltaPx,
+          clientY: 30,
+          bubbles: true,
+        }),
+      );
+    });
+    await flushRaf();
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointerup", {
+          pointerId: 1,
+          clientX: startX + dragDeltaPx,
+          clientY: 30,
+          bubbles: true,
+        }),
+      );
+    });
+
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "COMMIT_PATCHES",
+        patches: [
+          expect.objectContaining({
+            type: "replaceAudioClip",
+            clip: expect.objectContaining({
+              fadeInBeats: expect.closeTo(
+                AUDIO_CLIP.fadeInBeats + dragDeltaPx / options.pixelsPerBeat,
+                2,
+              ),
+            }),
+          }),
+        ],
+      }),
+    );
+    target.remove();
+  });
+
+  it("commits a longer audio loop-end after pointer up once the drag threshold is exceeded", async () => {
+    const dispatch = vi.fn<(action: StoreAction) => void>();
+    const project = arrangementAudioProject(AUDIO_CLIP);
+    const options = createHookOptions(project, dispatch);
+
+    const { result } = renderHook(() => useClipDrag(options.hookProps));
+
+    const target = document.createElement("div");
+    target.setPointerCapture = vi.fn();
+    document.body.appendChild(target);
+
+    const startX = 180;
+    const dragDeltaPx = NOTE_DRAG_THRESHOLD_PX + 40;
+
+    act(() => {
+      result.current.beginClipDrag(
+        createBeginEvent(target, { clientX: startX, clientY: 30 }),
+        audioTrack(project),
+        AUDIO_CLIP,
+        "loop-end",
+        false,
+      );
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerId: 1,
+          clientX: startX + dragDeltaPx,
+          clientY: 30,
+          bubbles: true,
+        }),
+      );
+    });
+    await flushRaf();
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointerup", {
+          pointerId: 1,
+          clientX: startX + dragDeltaPx,
+          clientY: 30,
+          bubbles: true,
+        }),
+      );
+    });
+
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "COMMIT_PATCHES",
+        patches: [
+          expect.objectContaining({
+            type: "replaceAudioClip",
+            clip: expect.objectContaining({
+              durationBeats: expect.closeTo(
+                AUDIO_CLIP.durationBeats + dragDeltaPx / options.pixelsPerBeat,
+                2,
+              ),
+            }),
+          }),
+        ],
+      }),
+    );
+    target.remove();
+  });
+
+  it("returns without starting a loop-end drag on a locked audio clip", () => {
+    const dispatch = vi.fn<(action: StoreAction) => void>();
+    const lockedClip = { ...AUDIO_CLIP, locked: true };
+    const project = arrangementAudioProject(lockedClip);
+    const options = createHookOptions(project, dispatch);
+
+    const { result } = renderHook(() => useClipDrag(options.hookProps));
+
+    const target = document.createElement("div");
+    target.setPointerCapture = vi.fn();
+
+    act(() => {
+      result.current.beginClipDrag(
+        createBeginEvent(target),
+        audioTrack(project),
+        lockedClip,
+        "loop-end",
+        false,
+      );
+    });
+
+    expect(options.refs.clipDragRef.current).toBeNull();
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("does not begin trim-start on a midi track", () => {
+    const dispatch = vi.fn<(action: StoreAction) => void>();
+    const project = arrangementProject(MOVE_CLIP);
+    const options = createHookOptions(project, dispatch);
+
+    const { result } = renderHook(() => useClipDrag(options.hookProps));
+
+    const target = document.createElement("div");
+    target.setPointerCapture = vi.fn();
+
+    act(() => {
+      result.current.beginClipDrag(
+        createBeginEvent(target),
+        drumsTrack(project),
+        MOVE_CLIP,
+        "trim-start",
+        false,
+      );
+    });
+
+    expect(options.refs.clipDragRef.current).toBeNull();
+    expect(dispatch).not.toHaveBeenCalled();
     expect(result.current.movePreviewByClipId).toBeNull();
   });
 });

@@ -141,4 +141,113 @@ describe("useEditorShell", () => {
 
     expect(clipScroll.scrollTop).toBe(trackTop);
   });
+
+  it("recomputes viewport-dependent bounds when the window resizes", () => {
+    const { result } = renderHook(() => useEditorShell(defaultParams));
+    const nextWidth = 640;
+    const nextHeight = 480;
+
+    act(() => {
+      Object.defineProperty(window, "innerWidth", {
+        configurable: true,
+        value: nextWidth,
+      });
+      Object.defineProperty(window, "innerHeight", {
+        configurable: true,
+        value: nextHeight,
+      });
+      window.dispatchEvent(new Event("resize"));
+    });
+
+    expect(result.current.pianoRollSizeBounds).toEqual(pianoRollBounds(nextHeight));
+    expect(result.current.composerDesktopBounds).toEqual(
+      composerPanelDesktopBounds(nextWidth),
+    );
+    expect(result.current.composerMobileBounds).toEqual(
+      composerPanelMobileBounds(nextHeight),
+    );
+  });
+
+  it("zooms horizontally on ctrl-wheel over the clip scroll and ignores plain wheel", async () => {
+    vi.useFakeTimers();
+    const clipScroll = document.createElement("div");
+    const timelineScroll = document.createElement("div");
+    Object.defineProperty(clipScroll, "clientWidth", {
+      configurable: true,
+      value: 800,
+    });
+    Object.defineProperty(clipScroll, "clientHeight", {
+      configurable: true,
+      value: 400,
+    });
+    clipScroll.scrollLeft = 0;
+    clipScroll.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 800, height: 400 }) as DOMRect;
+    timelineScroll.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 800, height: 40 }) as DOMRect;
+
+    const { result, rerender } = renderHook(
+      ({ arrangementReady }: { arrangementReady: boolean }) =>
+        useEditorShell({ ...defaultParams, arrangementReady }),
+      { initialProps: { arrangementReady: false } },
+    );
+
+    act(() => {
+      result.current.clipScrollRef.current = clipScroll;
+      result.current.timelineScrollRef.current = timelineScroll;
+      rerender({ arrangementReady: true });
+    });
+
+    const zoomWheel = new WheelEvent("wheel", {
+      bubbles: true,
+      cancelable: true,
+      ctrlKey: true,
+      deltaY: -120,
+      clientX: 200,
+    });
+
+    act(() => {
+      clipScroll.dispatchEvent(zoomWheel);
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+      vi.advanceTimersByTime(80);
+    });
+
+    expect(setPixelsPerBeat).toHaveBeenCalled();
+    expect(setPixelsPerBeat.mock.calls.at(-1)?.[0]).not.toBe(DEFAULT_PIXELS_PER_BEAT);
+
+    setPixelsPerBeat.mockClear();
+    const plainWheel = new WheelEvent("wheel", {
+      bubbles: true,
+      cancelable: true,
+      deltaY: 120,
+    });
+
+    act(() => {
+      clipScroll.dispatchEvent(plainWheel);
+    });
+
+    expect(setPixelsPerBeat).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("writes composer and track header preview CSS variables", () => {
+    const { result } = renderHook(() => useEditorShell(defaultParams));
+    const shell = document.createElement("div");
+
+    act(() => {
+      result.current.shellRef.current = shell;
+      result.current.previewComposerPanelWidth(312);
+      result.current.previewTrackHeaderWidth(144);
+    });
+
+    expect(shell.style.getPropertyValue(EDITOR_SHELL_CSS_VARS.composerPanelWidth)).toBe(
+      "312px",
+    );
+    expect(shell.style.getPropertyValue(EDITOR_SHELL_CSS_VARS.trackHeaderWidth)).toBe(
+      "144px",
+    );
+  });
 });
