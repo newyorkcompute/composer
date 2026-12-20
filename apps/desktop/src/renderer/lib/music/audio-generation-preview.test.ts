@@ -74,7 +74,7 @@ describe("buildAudioGenerationResult", () => {
       assetPath: "assets/eleven-music.mp3",
       generationMetadata: {
         provider: "elevenlabs",
-        modelId: "music_v2",
+        modelId: "music_v2_5",
         prompt: "Dark atmospheric pad",
         providerPrompt: "Dark atmospheric pad. Create an instrumental audio layer...",
         generationMode: "prompt",

@@ -4,8 +4,9 @@ Authoritative source: [ElevenLabs Music API docs](https://elevenlabs.io/docs/api
 
 ## Defaults and response shapes
 
-- **REST defaults:** `model_id` defaults to `music_v1` on compose, plan, detailed, stream, and video-to-music. Always pass `music_v2` unless you explicitly need the legacy model.
-- **`output_format=auto`:** selects `mp3_44100_128` for `music_v1` and `mp3_48000_192` for `music_v2`. Higher-bitrate MP3 options for v2 include `mp3_48000_240` and `mp3_48000_320`. See each endpoint for the full allowed format list.
+- **REST defaults:** `model_id` defaults to `music_v1` on compose, plan, detailed, stream, and video-to-music. Always pass `music_v2_5` (Composer’s current generation model) unless you explicitly need a legacy model.
+- **Composer storage:** New generations persist `model_id` `music_v2_5`. Stored project clips may still carry historical `music_v2` metadata.
+- **`output_format=auto`:** selects `mp3_44100_128` for `music_v1` and `mp3_48000_192` for `music_v2` and `music_v2_5`. Higher-bitrate MP3 options for v2-family models include `mp3_48000_240` and `mp3_48000_320`. See each endpoint for the full allowed format list.
 - **Audio-only compose/stream (`POST /v1/music`, `/stream`):** return a single audio file download (raw bytes).
 - **`compose_detailed` (`POST /v1/music/detailed`):** REST returns `multipart/mixed` with JSON metadata plus binary audio. Python/TypeScript SDKs wrap this as an object with `json` (Python) or parsed metadata (TypeScript), `audio`, `filename`, and optional `song_id` / `songId`.
 - **`compose_detailed_stream`:** REST streams `text/event-stream` (SSE) events. SDKs expose an async iterator of parsed events.
@@ -28,7 +29,7 @@ Authoritative source: [ElevenLabs Music API docs](https://elevenlabs.io/docs/api
 
 ## compose
 
-`POST /v1/music` — generate music from a text prompt or `music_v2` composition plan. Returns an audio stream.
+`POST /v1/music` — generate music from a text prompt or a `music_v2` / `music_v2_5` composition plan. Returns an audio stream.
 
 ### Parameters
 
@@ -42,12 +43,12 @@ Authoritative source: [ElevenLabs Music API docs](https://elevenlabs.io/docs/api
 | `force_instrumental` | boolean | No | Guarantee instrumental output. **Prompt mode only.** REST default `false`. |
 | `use_phonetic_names` | boolean | No | Phonetically spell proper names in generated lyrics; original names preserved in word timestamps when returned |
 | `finetune_id` | string | No | ID of a completed music finetune to use |
-| `finetune_strength` | number | No | Finetune influence strength when `finetune_id` is set. Defaults to `1.0`; lower values leave more room for prompt steering. |
+| `finetune_strength` | number | No | Finetune influence strength when `finetune_id` is set. Greater than 0 up to 1 (inclusive); defaults to `1`. Lower values leave more room for prompt steering. |
 | `generation_mode` | string | No | Optional prompt-mode generation hint. **Prompt mode only.** |
 | `lyrics_text` | string | No | Lyrics text for the generation |
 | `store_for_inpainting` | boolean | No | Store the generated song under a `song_id` for later inpainting workflows |
 | `sign_with_c2pa` | boolean | No | Sign generated MP3 output with C2PA metadata. MP3 only. REST default `false`. |
-| `respect_sections_durations` | boolean | No | Enforce exact `duration_ms` per plan chunk. Ignored for `music_v2`. |
+| `respect_sections_durations` | boolean | No | Enforce exact `duration_ms` per plan chunk. Ignored for `music_v2` and `music_v2_5`. |
 | `output_format` | string | No | Query parameter for output codec/sample-rate/bitrate |
 
 *Provide either `prompt` or `composition_plan`, not both.
@@ -58,7 +59,7 @@ Authoritative source: [ElevenLabs Music API docs](https://elevenlabs.io/docs/api
 audio = client.music.compose(
     prompt="An upbeat electronic track with synth leads",
     music_length_ms=30000,
-    model_id="music_v2",
+    model_id="music_v2_5",
 )
 
 with open("output.mp3", "wb") as f:
@@ -72,7 +73,7 @@ with open("output.mp3", "wb") as f:
 const audio = await client.music.compose({
   prompt: "An upbeat electronic track with synth leads",
   musicLengthMs: 30000,
-  modelId: "music_v2",
+  modelId: "music_v2_5",
 });
 
 const writeStream = createWriteStream("output.mp3");
@@ -85,10 +86,10 @@ audio.pipe(writeStream);
 plan = client.music.composition_plan.create(
     prompt="A jazz ballad with piano and saxophone",
     music_length_ms=60000,
-    model_id="music_v2",
+    model_id="music_v2_5",
 )
 
-audio = client.music.compose(composition_plan=plan, model_id="music_v2")
+audio = client.music.compose(composition_plan=plan, model_id="music_v2_5")
 ```
 
 ## stream
@@ -108,16 +109,16 @@ Compared to [`compose`](#compose), the [stream endpoint](https://elevenlabs.io/d
 | `prompt` | string | Yes | Music description |
 | `music_length_ms` | integer | No | Total duration in milliseconds (3,000–600,000). If omitted, the model chooses based on the prompt. |
 | `source_composition_plan` | object | No | Existing plan to use as a starting point for the new plan |
-| `model_id` | string | No | REST defaults to `music_v1`. SDK docs often show `music_v2`; pass it explicitly for current plans. |
+| `model_id` | string | No | REST defaults to `music_v1`. Pass `music_v2_5` explicitly for current Composer generations. |
 
-### Plan Structure (`music_v2`)
+### Plan Structure (`music_v2` / `music_v2_5`)
 
 A plan is an ordered list of `chunks`. Each chunk is either a **generation chunk** or an **audio reference chunk** (see [Inpainting and audio references](#inpainting-and-audio-references)).
 
 | Field | Type | Description |
 |-------|------|-------------|
 | `chunks` | array | Up to 30 chunks; 3 s to 10 min total |
-| `chunks[].text` | string | Section labels (`[Verse 1]`), lyrics, inline cues like `{guitar solo}` |
+| `chunks[].text` | string | Section labels (`[Verse 1]`), lyrics, inline cues like `{guitar solo}`. Up to 6,132 characters per chunk on `music_v2` and `music_v2_5` plans. |
 | `chunks[].duration_ms` | integer | 3,000–120,000 ms |
 | `chunks[].positive_styles` | array&lt;string&gt; | Up to 50 desired qualities (genre, instrumentation, vocal style). English recommended. |
 | `chunks[].negative_styles` | array&lt;string&gt; | Up to 50 qualities to avoid |
@@ -129,11 +130,11 @@ A plan is an ordered list of `chunks`. Each chunk is either a **generation chunk
 plan = client.music.composition_plan.create(
     prompt="A peaceful ambient track with nature sounds",
     music_length_ms=60000,
-    model_id="music_v2",
+    model_id="music_v2_5",
 )
 
 plan["chunks"][0]["text"] = "[Intro]\nSoft pad with rain"
-audio = client.music.compose(composition_plan=plan, model_id="music_v2")
+audio = client.music.compose(composition_plan=plan, model_id="music_v2_5")
 ```
 
 ## compose_detailed
@@ -168,7 +169,7 @@ JSON part fields include `composition_plan`, `song_metadata`, optional `words_ti
 result = client.music.compose_detailed(
     prompt="A pop song about summer adventures",
     music_length_ms=120000,
-    model_id="music_v2",
+    model_id="music_v2_5",
     store_for_inpainting=True,
     with_waveform_visual=True,
 )
@@ -211,7 +212,7 @@ Mostly the same generation body as [`compose_detailed`](#compose_detailed), but 
 elevenlabs music compose_detailed_stream \
   --prompt "A bright indie pop hook with warm guitars" \
   --music-length-ms 30000 \
-  --model-id music_v2 \
+  --model-id music_v2_5 \
   --with-timestamps true \
   --output-format auto
 ```
@@ -227,7 +228,7 @@ Upload pricing matches song generation. Uploaded audio is inspected for copyrigh
 | Parameter | Type | Required | Description |
 |-----------|------|----------|-------------|
 | `file` | file | Yes | Audio file to upload |
-| `extract_composition_plan` | boolean \| string | No | If `true` or a model id (`music_v1`, `music_v2`), return an extracted plan. `true` is deprecated and defaults to `music_v1` format. Increases latency. |
+| `extract_composition_plan` | boolean \| string | No | If `true` or a model id (`music_v1`, `music_v2`, `music_v2_5`), return an extracted plan. `true` is deprecated and defaults to `music_v1` format. Increases latency. |
 | `with_timestamps` | boolean | No | Transcribe and return `words_timestamps`. Increases latency. |
 | `with_waveform_visual` | boolean | No | Return `waveform_visual` preview array |
 
@@ -245,7 +246,7 @@ Upload pricing matches song generation. Uploaded audio is inspected for copyrigh
 ```python
 response = client.music.upload(
     file=open("my-song.mp3", "rb"),
-    extract_composition_plan="music_v2",
+    extract_composition_plan="music_v2_5",
     with_waveform_visual=True,
 )
 ```
@@ -255,7 +256,7 @@ response = client.music.upload(
 ```bash
 elevenlabs music upload \
   --file my-song.mp3 \
-  --extract-composition-plan music_v2
+  --extract-composition-plan music_v2_5
 ```
 
 ## separate_stems
@@ -312,7 +313,7 @@ elevenlabs music video_to_music \
   --videos scene-1.mp4 \
   --description "Cinematic ambient score with a gentle build" \
   --tags cinematic \
-  --model-id music_v2 \
+  --model-id music_v2_5 \
   --output video-score.mp3
 ```
 
@@ -360,7 +361,7 @@ finetune = client.music.finetunes.create(
     name="Indie Guitar Bed",
     primary_genre="indie rock",
     files=[open("reference-1.mp3", "rb"), open("reference-2.mp3", "rb")],
-    model_id="music_v2",
+    model_id="music_v2_5",
 )
 
 while True:
@@ -372,7 +373,7 @@ while True:
 audio = client.music.compose(
     prompt="Warm indie bed with jangly guitars",
     music_length_ms=30000,
-    model_id="music_v2",
+    model_id="music_v2_5",
     finetune_id=status.id,
 )
 ```
@@ -383,7 +384,7 @@ Three related but distinct concepts:
 
 | Concept | What it does | How |
 |---------|--------------|-----|
-| **Inpainting** | Edit or extend a stored song by replaying unchanged slices and regenerating others | Mix **audio reference chunks** (`song_id` + `range`) with **generation chunks** in one `music_v2` plan |
+| **Inpainting** | Edit or extend a stored song by replaying unchanged slices and regenerating others | Mix **audio reference chunks** (`song_id` + `range`) with **generation chunks** in one `music_v2` / `music_v2_5` plan |
 | **Audio reference / conditioning** | Influence style without copying audio verbatim | Optional `conditioning_ref` + `condition_strength` on a generation chunk (up to 30,000 ms); first-chunk conditioning affects later chunks |
 | **Music finetunes** | Bias generation toward a trained style | Pass `finetune_id` on compose/detailed/stream; unrelated to `song_id` slices |
 
@@ -436,7 +437,7 @@ plan = {
     ]
 }
 
-audio = client.music.compose(composition_plan=plan, model_id="music_v2")
+audio = client.music.compose(composition_plan=plan, model_id="music_v2_5")
 ```
 
 ## Error Handling

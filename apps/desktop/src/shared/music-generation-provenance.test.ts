@@ -5,6 +5,8 @@ import {
   buildAudioProvenanceDisplay,
   buildElevenLabsGenerationMetadata,
   containsCredentialLikeKey,
+  ELEVENLABS_MUSIC_LEGACY_MODEL_ID,
+  ELEVENLABS_MUSIC_MODEL_ID,
   credentialSafeElevenLabsAudioGenerationMetadataSchema,
   credentialSafeElevenLabsAudioGenerationMetadataV7Schema,
   extractMusicGenerationResponseMetadata,
@@ -144,6 +146,41 @@ describe("music-generation-provenance", () => {
         VALID_V7_METADATA,
       ).success,
     ).toBe(true);
+  });
+
+  it("accepts stored music_v2 and music_v2_5 model ids", () => {
+    expect(
+      safeParseElevenLabsAudioGenerationMetadata({
+        ...VALID_V7_METADATA,
+        modelId: ELEVENLABS_MUSIC_LEGACY_MODEL_ID,
+      }).success,
+    ).toBe(true);
+    expect(
+      safeParseElevenLabsAudioGenerationMetadata({
+        ...VALID_V7_METADATA,
+        modelId: ELEVENLABS_MUSIC_MODEL_ID,
+      }).success,
+    ).toBe(true);
+    expect(
+      safeParseElevenLabsAudioGenerationMetadata({
+        ...VALID_V7_METADATA,
+        modelId: "music_v1",
+      }).success,
+    ).toBe(false);
+  });
+
+  it("persists the current model id on new generation metadata", () => {
+    const metadata = buildElevenLabsGenerationMetadata({
+      userPrompt: "Warm pad",
+      barRange: { startBar: 0, endBar: 4 },
+      musicLengthMs: 8000,
+      success: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Warm pad",
+      },
+    });
+    expect(metadata.modelId).toBe(ELEVENLABS_MUSIC_MODEL_ID);
   });
 
   it("enforces generationMode invariants only when mode is present", () => {

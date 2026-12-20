@@ -30,6 +30,7 @@ import {
   FINETUNE_CREATE_TIMEOUT_MS,
   FINETUNE_REQUEST_TIMEOUT_MS,
 } from "@composer/desktop/shared/music-finetune-constants";
+import { ELEVENLABS_MUSIC_MODEL_ID } from "@composer/desktop/shared/music-generation-provenance";
 import {
   FinetuneTrainingValidationError,
   validateFinetuneTrainingFiles,
@@ -517,7 +518,7 @@ export class MusicFinetuneService {
     formData.append("name", request.name);
     formData.append("primary_genre", request.primaryGenre);
     formData.append("visibility", request.visibility);
-    formData.append("model_id", request.modelId ?? "music_v2");
+    formData.append("model_id", request.modelId ?? ELEVENLABS_MUSIC_MODEL_ID);
     if (request.tags) {
       for (const tag of request.tags) {
         formData.append("tags", tag);

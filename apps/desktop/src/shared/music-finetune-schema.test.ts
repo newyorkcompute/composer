@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { MIN_FINETUNE_STRENGTH } from "./music-finetune-constants";
 import {
   buildFinetuneListQuery,
   mapProviderFinetune,
@@ -7,7 +8,10 @@ import {
   musicFinetuneCreateRequestSchema,
   musicFinetuneListFilterSchema,
   musicFinetuneSelectionSchema,
+  musicFinetuneSetSelectionRequestSchema,
   musicFinetuneUpdateRequestSchema,
+  normalizeFinetuneStrength,
+  storedMusicFinetuneSelectionSchema,
 } from "./music-finetune-schema";
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
@@ -146,6 +150,40 @@ describe("music-finetune-schema", () => {
     ).toEqual({
       finetuneId: "ft_123",
       strength: 0.75,
+    });
+
+    expect(() =>
+      musicFinetuneSelectionSchema.parse({
+        finetuneId: "ft_123",
+        strength: 0,
+      }),
+    ).toThrow();
+
+    expect(() =>
+      musicFinetuneSetSelectionRequestSchema.parse({
+        finetuneId: "ft_123",
+        strength: 0.04,
+      }),
+    ).toThrow();
+
+    expect(
+      musicFinetuneSelectionSchema.parse({
+        finetuneId: "ft_123",
+        strength: MIN_FINETUNE_STRENGTH,
+      }).strength,
+    ).toBe(MIN_FINETUNE_STRENGTH);
+  });
+
+  it("normalizes legacy stored strengths below the provider minimum", () => {
+    expect(normalizeFinetuneStrength(0)).toBe(MIN_FINETUNE_STRENGTH);
+    expect(
+      storedMusicFinetuneSelectionSchema.parse({
+        finetuneId: "ft_123",
+        strength: 0,
+      }),
+    ).toEqual({
+      finetuneId: "ft_123",
+      strength: MIN_FINETUNE_STRENGTH,
     });
   });
 });

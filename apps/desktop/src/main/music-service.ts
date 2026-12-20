@@ -75,6 +75,8 @@ import {
 } from "./music-upload-cache";
 import { normalizeMusicLocalError } from "./music-local-errors";
 import {
+  ELEVENLABS_MUSIC_MODEL_ID,
+  ELEVENLABS_MUSIC_OUTPUT_FORMAT,
   extractMusicGenerationResponseMetadata,
   type MusicGenerationSuccessMetadata,
 } from "@composer/desktop/shared/music-generation-provenance";
@@ -116,8 +118,6 @@ export interface MusicGenerationResult {
   };
 }
 
-const MUSIC_MODEL_ID = "music_v2" as const;
-const MUSIC_OUTPUT_FORMAT = "mp3_48000_192" as const;
 const ELEVENLABS_MUSIC_URL = "https://api.elevenlabs.io/v1/music";
 const ELEVENLABS_MUSIC_DETAILED_STREAM_URL =
   "https://api.elevenlabs.io/v1/music/detailed/stream";
@@ -931,7 +931,7 @@ async function composeMusicFromPlan(
   const requestBody = applySelectedFinetuneToBody(
     {
       composition_plan: toElevenLabsCompositionPlan(compositionPlan),
-      model_id: MUSIC_MODEL_ID,
+      model_id: ELEVENLABS_MUSIC_MODEL_ID,
       ...(options.storeForInpainting ? { store_for_inpainting: true } : {}),
     },
     deps,
@@ -941,7 +941,7 @@ async function composeMusicFromPlan(
 
   try {
     const { response, abort } = await fetchMusicWithRetries(
-      `${ELEVENLABS_MUSIC_URL}?output_format=${MUSIC_OUTPUT_FORMAT}`,
+      `${ELEVENLABS_MUSIC_URL}?output_format=${ELEVENLABS_MUSIC_OUTPUT_FORMAT}`,
       {
         method: "POST",
         headers: {
@@ -1039,7 +1039,7 @@ export async function draftCompositionPlan(
         body: JSON.stringify({
           prompt: parsed.prompt,
           music_length_ms: parsed.musicLengthMs,
-          model_id: MUSIC_MODEL_ID,
+          model_id: ELEVENLABS_MUSIC_MODEL_ID,
           ...(parsed.sourceCompositionPlan
             ? {
                 source_composition_plan: toElevenLabsCompositionPlan(
@@ -1209,7 +1209,7 @@ async function composeMusicFromPrompt(
     {
       prompt: parsed.prompt,
       music_length_ms: parsed.musicLengthMs,
-      model_id: MUSIC_MODEL_ID,
+      model_id: ELEVENLABS_MUSIC_MODEL_ID,
       force_instrumental: parsed.forceInstrumental ?? true,
     },
     deps,
@@ -1219,7 +1219,7 @@ async function composeMusicFromPrompt(
 
   try {
     const { response, abort } = await fetchMusicWithRetries(
-      `${ELEVENLABS_MUSIC_URL}?output_format=${MUSIC_OUTPUT_FORMAT}`,
+      `${ELEVENLABS_MUSIC_URL}?output_format=${ELEVENLABS_MUSIC_OUTPUT_FORMAT}`,
       {
         method: "POST",
         headers: {
@@ -1310,7 +1310,7 @@ export async function composeMusicWithDetailedStream(
 
   try {
     const { response, abort } = await fetchMusicWithRetries(
-      `${ELEVENLABS_MUSIC_DETAILED_STREAM_URL}?output_format=${MUSIC_OUTPUT_FORMAT}`,
+      `${ELEVENLABS_MUSIC_DETAILED_STREAM_URL}?output_format=${ELEVENLABS_MUSIC_OUTPUT_FORMAT}`,
       {
         method: "POST",
         headers: {
@@ -1322,7 +1322,7 @@ export async function composeMusicWithDetailedStream(
           applySelectedFinetuneToBody(
             {
               ...requestBody,
-              model_id: MUSIC_MODEL_ID,
+              model_id: ELEVENLABS_MUSIC_MODEL_ID,
               with_timestamps: true,
               with_waveform_visual: true,
             },

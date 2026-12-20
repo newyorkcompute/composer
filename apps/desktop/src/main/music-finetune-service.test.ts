@@ -126,6 +126,8 @@ describe("MusicFinetuneService", () => {
     ];
     expect(init?.method).toBe("POST");
     expect(init?.body).toBeInstanceOf(FormData);
+    const formData = init?.body as FormData;
+    expect(formData.get("model_id")).toBe("music_v2_5");
     expect(outcome).toMatchObject({ id: "ft_123", status: "pending" });
   });
 

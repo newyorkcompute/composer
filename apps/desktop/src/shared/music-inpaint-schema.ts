@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { audioAssetPathSchema } from "./project-file";
-import { musicRequestIdSchema } from "./music-generation-schema";
+import {
+  MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH,
+  musicRequestIdSchema,
+} from "./music-generation-schema";
 import { MAX_PROVIDER_ID_LENGTH } from "./music-generation-provenance";
 
 const millisecondRangeSchema = z
@@ -17,7 +20,7 @@ const providerSongIdSchema = z.string().trim().min(1).max(MAX_PROVIDER_ID_LENGTH
 
 export const musicInpaintReplacementSchema = z
   .object({
-    text: z.string().max(2000),
+    text: z.string().max(MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH),
     positiveStyles: z.array(z.string().max(200)).max(50),
     negativeStyles: z.array(z.string().max(200)).max(50).default([]),
     contextAdherence: z.enum(["low", "medium", "high"]).optional(),

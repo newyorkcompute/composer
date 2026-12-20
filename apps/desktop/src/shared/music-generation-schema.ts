@@ -1,5 +1,8 @@
 import { z } from "zod";
 
+/** ElevenLabs music_v2_5 limit for composition-plan generation-chunk `text`. */
+export const MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH = 6_132;
+
 const MAX_CONDITIONING_REFERENCE_ID_LENGTH = 128;
 
 const conditioningReferenceStrengthSchema = z.enum([
@@ -22,7 +25,7 @@ const millisecondRangeSchema = z
 export const compositionPlanGenerationChunkSchema = z
   .object({
     kind: z.literal("generation"),
-    text: z.string().max(2000),
+    text: z.string().max(MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH),
     durationMs: z.number().int().min(3000).max(120000),
     positiveStyles: z.array(z.string().max(200)).max(50),
     negativeStyles: z.array(z.string().max(200)).max(50).default([]),

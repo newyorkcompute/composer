@@ -16,6 +16,7 @@ import {
 } from "@composer/desktop/shared/music-finetune-constants";
 import {
   musicFinetuneSelectionSchema,
+  storedMusicFinetuneSelectionSchema,
   type MusicFinetuneSelection,
 } from "@composer/desktop/shared/music-finetune-schema";
 
@@ -72,7 +73,7 @@ function parseStoredSelectionDocument(
     };
   }
 
-  const selectionResult = musicFinetuneSelectionSchema.safeParse(
+  const selectionResult = storedMusicFinetuneSelectionSchema.safeParse(
     document.selection,
   );
   return {

@@ -3,7 +3,10 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { MUSIC_FINETUNE_SELECTION_FILENAME } from "@composer/desktop/shared/music-finetune-constants";
+import {
+  MIN_FINETUNE_STRENGTH,
+  MUSIC_FINETUNE_SELECTION_FILENAME,
+} from "@composer/desktop/shared/music-finetune-constants";
 import { MusicFinetuneSelectionStore } from "./music-finetune-selection-store";
 
 describe("MusicFinetuneSelectionStore", () => {
@@ -18,6 +21,31 @@ describe("MusicFinetuneSelectionStore", () => {
     tempDirs.push(dir);
     return new MusicFinetuneSelectionStore(dir);
   }
+
+  it("clamps legacy stored strength 0 on read", async () => {
+    const store = await createStore();
+    const filePath = path.join(tempDirs.at(-1)!, MUSIC_FINETUNE_SELECTION_FILENAME);
+    await writeFile(
+      filePath,
+      JSON.stringify({
+        version: 1,
+        selection: { finetuneId: "ft_legacy", strength: 0 },
+      }),
+      "utf8",
+    );
+
+    expect(await store.get()).toEqual({
+      finetuneId: "ft_legacy",
+      strength: MIN_FINETUNE_STRENGTH,
+    });
+  });
+
+  it("rejects new writes below the provider minimum", async () => {
+    const store = await createStore();
+    await expect(
+      store.set({ finetuneId: "ft_123", strength: 0 }),
+    ).rejects.toThrow();
+  });
 
   it("persists selection atomically", async () => {
     const store = await createStore();

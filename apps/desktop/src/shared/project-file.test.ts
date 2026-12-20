@@ -1108,6 +1108,28 @@ describe("project file document schema", () => {
     }
   });
 
+  it("opens current project files with legacy music_v2 generation metadata", () => {
+    const legacyClipProject = demoWithElevenLabsAudioClip({
+      ...VALID_ELEVENLABS_GENERATION_METADATA,
+      modelId: "music_v2",
+    });
+    const parsed = safeParseProjectFile({
+      formatVersion: PROJECT_FILE_FORMAT_VERSION,
+      project: legacyClipProject,
+    });
+
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      const audioTrack = parsed.data.project.tracks.find(
+        (track) => track.kind === "audio",
+      );
+      expect(audioTrack?.kind).toBe("audio");
+      if (audioTrack?.kind === "audio") {
+        expect(audioTrack.clips[0].generationMetadata?.modelId).toBe("music_v2");
+      }
+    }
+  });
+
   it("rejects malformed ElevenLabs generation metadata", () => {
     const invalidMetadataDocuments = [
       {
@@ -1121,7 +1143,7 @@ describe("project file document schema", () => {
         formatVersion: PROJECT_FILE_FORMAT_VERSION,
         project: demoWithElevenLabsAudioClip({
           ...VALID_ELEVENLABS_GENERATION_METADATA,
-          modelId: "music_v1" as "music_v2",
+          modelId: "music_v1" as "music_v2_5",
         }),
       },
       {

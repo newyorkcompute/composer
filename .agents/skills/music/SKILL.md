@@ -12,11 +12,11 @@ Generate music from text prompts — instrumental tracks, songs with lyrics, fin
 
 > **Setup:** See [Installation Guide](references/installation.md). For JavaScript, use `@elevenlabs/*` packages only.
 
-REST endpoints default to `music_v1`. All examples below pass `music_v2`, the current generation model, unless noted otherwise.
+REST endpoints default to `music_v1`. All examples below pass `music_v2_5`, the current Composer generation model, unless noted otherwise.
 
 ## Composer support matrix (current implementation)
 
-As of 2026-09-05, verified against `apps/desktop/src/main/music-service.ts`, `apps/desktop/src/main/music-finetune-service.ts`, `apps/desktop/src/main/ipc/registerMusicFinetuneIpcHandlers.ts`, and `apps/desktop/src/main/music-finetune-selection-service.ts`:
+As of 2026-12-19, verified against `apps/desktop/src/main/music-service.ts`, `apps/desktop/src/main/music-finetune-service.ts`, `apps/desktop/src/main/ipc/registerMusicFinetuneIpcHandlers.ts`, and `apps/desktop/src/main/music-finetune-selection-service.ts`:
 
 | Area | Status |
 |------|--------|
@@ -24,7 +24,7 @@ As of 2026-09-05, verified against `apps/desktop/src/main/music-service.ts`, `ap
 | Credentials via `ElevenLabsSettingsService` (secure store + env fallback) | **Implemented** — never expose keys in renderer/tests |
 | Prompt compose | **Implemented** |
 | Composition-plan draft + compose | **Implemented** |
-| `music_v2` + `mp3_48000_192` output | **Implemented** |
+| `music_v2_5` + `mp3_48000_192` output | **Implemented** — new generations use `music_v2_5`; stored project clips may still show historical `modelId` `music_v2` |
 | Prompt UI path duration cap | **30 seconds** (`MAX_MUSIC_LENGTH_MS`) |
 | Composition-plan path duration cap | **10 minutes** (3 s–600 s total across chunks) |
 | User prompt length (UI) | **1,600 characters** before DAW-context wrapping |
@@ -38,7 +38,7 @@ As of 2026-09-05, verified against `apps/desktop/src/main/music-service.ts`, `ap
 | Provider stem separation (`/v1/music/stem-separation`) | **Implemented** — paid confirmation, main-process ZIP hardening, preview with source mute on Apply |
 | Detailed SSE progress + stream metadata (composition plan, song metadata, word timestamps, waveform visual) | **Implemented** — ordinary prompt/plan generation |
 | Raw `music.stream`, multipart `compose_detailed` | **Not implemented** |
-| Music finetunes / Sound Profiles (`finetune_id`, `finetune_strength`) | **Implemented** — Settings list/create/get/update/delete, main-process training file picker, status polling, completed-only selection + strength, injected into prompt/plan/inpaint/reference generation. Tier, copyright, and training limits are provider-enforced. |
+| Music finetunes / Sound Profiles (`finetune_id`, `finetune_strength`) | **Implemented** — Settings list/create/get/update/delete, main-process training file picker, status polling, completed-only selection + strength (`finetune_strength` greater than 0 up to 1, default 1), injected into prompt/plan/inpaint/reference generation. Tier, copyright, and training limits are provider-enforced. |
 | Video-to-music | **Not implemented** |
 | Local WAV stem bounce (export) | **Implemented** — separate from provider stem separation |
 | `sign_with_c2pa`, `use_phonetic_names`, `seed` | **Not implemented** |
@@ -57,7 +57,7 @@ client = ElevenLabs()
 audio = client.music.compose(
     prompt="A chill lo-fi hip hop beat with jazzy piano chords",
     music_length_ms=30000,
-    model_id="music_v2",
+    model_id="music_v2_5",
 )
 
 with open("output.mp3", "wb") as f:
@@ -75,7 +75,7 @@ const client = new ElevenLabsClient();
 const audio = await client.music.compose({
   prompt: "A chill lo-fi hip hop beat with jazzy piano chords",
   musicLengthMs: 30000,
-  modelId: "music_v2",
+  modelId: "music_v2_5",
 });
 audio.pipe(createWriteStream("output.mp3"));
 ```
@@ -86,7 +86,7 @@ audio.pipe(createWriteStream("output.mp3"));
 elevenlabs music compose \
   --prompt "A chill lo-fi beat" \
   --music-length-ms 30000 \
-  --model-id music_v2 \
+  --model-id music_v2_5 \
   --output output.mp3
 ```
 
@@ -120,7 +120,7 @@ Inpainting, audio-reference conditioning, and finetunes are distinct — see [AP
 
 ## Composition Plans
 
-`music_v2` plans are ordered `chunks` with `text`, `duration_ms`, `positive_styles`, `negative_styles`, and `context_adherence` (`low` / `medium` / `high`, default `high`). Up to 30 chunks, each 3–120 s, total 3 s–10 min.
+`music_v2` and `music_v2_5` plans are ordered `chunks` with `text` (up to 6,132 characters per chunk), `duration_ms`, `positive_styles`, `negative_styles`, and `context_adherence` (`low` / `medium` / `high`, default `high`). Up to 30 chunks, each 3–120 s, total 3 s–10 min.
 
 Draft a plan (optionally omit `music_length_ms` and let the model choose length), edit chunks, then compose:
 
@@ -128,21 +128,21 @@ Draft a plan (optionally omit `music_length_ms` and let the model choose length)
 plan = client.music.composition_plan.create(
     prompt="An epic orchestral piece building to a climax",
     music_length_ms=60000,
-    model_id="music_v2",
+    model_id="music_v2_5",
 )
 plan["chunks"][0]["text"] = "[Intro]\nQuiet strings rising"
-audio = client.music.compose(composition_plan=plan, model_id="music_v2")
+audio = client.music.compose(composition_plan=plan, model_id="music_v2_5")
 ```
 
 Put genre, instrumentation, and vocal style in `positive_styles`, not in `text`. The first chunk's styles set the overall tone — include 6–7 styles there.
 
 ## Video to Music
 
-[`POST /v1/music/video-to-music`](https://elevenlabs.io/docs/api-reference/music/video-to-music) generates score from 1–10 videos (≤200 MB, ≤600 s combined). Optional `description` (up to 1,000 characters) and up to 10 `tags`. Defaults to `music_v1`; pass `model_id="music_v2"`. See [API Reference](references/api_reference.md#video_to_music).
+[`POST /v1/music/video-to-music`](https://elevenlabs.io/docs/api-reference/music/video-to-music) generates score from 1–10 videos (≤200 MB, ≤600 s combined). Optional `description` (up to 1,000 characters) and up to 10 `tags`. Defaults to `music_v1`; pass `model_id="music_v2_5"` when calling the API. **Not implemented in Composer.** See [API Reference](references/api_reference.md#video_to_music).
 
 ## Output Formats
 
-Set `output_format` as a query parameter. With `auto`, `music_v1` selects `mp3_44100_128` and `music_v2` selects `mp3_48000_192`. Higher-bitrate MP3 options for v2 include `mp3_48000_240` and `mp3_48000_320`.
+Set `output_format` as a query parameter. With `auto`, `music_v1` selects `mp3_44100_128` and `music_v2` / `music_v2_5` select `mp3_48000_192`. Higher-bitrate MP3 options for v2-family models include `mp3_48000_240` and `mp3_48000_320`.
 
 ## Streaming
 
@@ -166,7 +166,7 @@ try:
     audio = client.music.compose(
         prompt="...",
         music_length_ms=30000,
-        model_id="music_v2",
+        model_id="music_v2_5",
     )
 except Exception as e:
     print(f"API error: {e}")

@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 import { musicRequestIdSchema } from "./music-generation-schema";
-import { MAX_FINETUNE_ID_LENGTH } from "./music-generation-provenance";
+import {
+  ELEVENLABS_MUSIC_MODEL_ID,
+  MAX_FINETUNE_ID_LENGTH,
+} from "./music-generation-provenance";
 import {
   DEFAULT_FINETUNE_PAGE_SIZE,
   DEFAULT_FINETUNE_STRENGTH,
@@ -104,6 +107,29 @@ export const finetuneStrengthSchema = z
   .min(MIN_FINETUNE_STRENGTH)
   .max(MAX_FINETUNE_STRENGTH);
 
+/** Clamps strength into the provider-allowed range (used when reading legacy persisted values). */
+export function normalizeFinetuneStrength(strength: number): number {
+  if (!Number.isFinite(strength)) {
+    return DEFAULT_FINETUNE_STRENGTH;
+  }
+  return Math.min(
+    MAX_FINETUNE_STRENGTH,
+    Math.max(MIN_FINETUNE_STRENGTH, strength),
+  );
+}
+
+/** Accepts legacy strengths below {@link MIN_FINETUNE_STRENGTH} on disk read and normalizes them. */
+export const storedMusicFinetuneSelectionSchema = z
+  .object({
+    finetuneId: finetuneIdSchema,
+    strength: z.number().finite().min(0).max(MAX_FINETUNE_STRENGTH),
+  })
+  .strict()
+  .transform(({ finetuneId, strength }) => ({
+    finetuneId,
+    strength: normalizeFinetuneStrength(strength),
+  }));
+
 export const musicFinetuneSchema = z
   .object({
     id: finetuneIdSchema,
@@ -159,7 +185,7 @@ export const musicFinetuneCreateRequestSchema = z
     primaryGenre: finetuneGenreSchema,
     tags: finetuneTagsSchema.optional(),
     visibility: musicFinetuneCreateVisibilitySchema.default("private"),
-    modelId: z.literal("music_v2").optional(),
+    modelId: z.literal(ELEVENLABS_MUSIC_MODEL_ID).optional(),
     confirmOwnership: z.boolean(),
     confirmTrainingCost: z.boolean(),
   })
