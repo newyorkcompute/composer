@@ -127,8 +127,8 @@ const ELEVENLABS_MUSIC_UPLOAD_URL = "https://api.elevenlabs.io/v1/music/upload";
 export { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 
 export class MusicNotConfiguredError extends Error {
-  constructor() {
-    super("ELEVENLABS_API_KEY is not configured");
+  constructor(message = "ELEVENLABS_API_KEY is not configured") {
+    super(message);
     this.name = "MusicNotConfiguredError";
   }
 }

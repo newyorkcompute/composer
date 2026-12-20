@@ -379,7 +379,12 @@ describe("placeGeneratedAudioPreview", () => {
       deps,
     );
 
-    expect(result.clip.generationMetadata?.submittedCompositionPlan).toEqual(plan);
+    expect(
+      result.clip.generationMetadata &&
+        "submittedCompositionPlan" in result.clip.generationMetadata
+        ? result.clip.generationMetadata.submittedCompositionPlan
+        : undefined,
+    ).toEqual(plan);
     expect(result.clip.alignment).toBeDefined();
     expect(result.clip.alignment?.beatDetectionStatus).toBe("unavailable");
   });

@@ -1060,7 +1060,11 @@ describe("project file document schema", () => {
       if (audioTrack?.kind === "audio") {
         expect(audioTrack.clips[0].generationMetadata).toEqual(inpaintMetadata);
         expect(
-          audioTrack.clips[0].generationMetadata?.submittedCompositionPlan?.chunks,
+          audioTrack.clips[0].generationMetadata &&
+            "submittedCompositionPlan" in audioTrack.clips[0].generationMetadata
+            ? audioTrack.clips[0].generationMetadata.submittedCompositionPlan
+                ?.chunks
+            : undefined,
         ).toHaveLength(3);
       }
     }

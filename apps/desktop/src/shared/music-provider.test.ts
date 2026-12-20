@@ -49,6 +49,6 @@ describe("music-provider capabilities", () => {
     expect(
       musicProviderSupports(LYRIA_MUSIC_PROVIDER_CAPABILITIES, "finetunes"),
     ).toBe(false);
-    expect(LYRIA_MUSIC_PROVIDER_CAPABILITIES.duration.minMs).toBe(45_000);
+    expect(LYRIA_MUSIC_PROVIDER_CAPABILITIES.duration.minMs).toBe(30_000);
   });
 });

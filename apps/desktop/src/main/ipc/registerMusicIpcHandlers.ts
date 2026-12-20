@@ -33,6 +33,7 @@ import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
 import {
   createMusicProviderRegistry,
+  MusicCapabilityUnsupportedError,
   type MusicProviderRegistry,
 } from "../music-providers";
 import { createMusicProgressEmitter } from "../music-progress-emitter";
@@ -139,6 +140,9 @@ function toMusicIpcResult<T>(
 ): T | MusicProviderFailureEnvelope {
   if (isMusicGenerationError(error)) {
     return toMusicProviderFailureEnvelope(error);
+  }
+  if (error instanceof MusicCapabilityUnsupportedError) {
+    return toMusicProviderFailureEnvelope(new MusicGenerationError(error.message));
   }
   throw error;
 }

@@ -4844,6 +4844,52 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   flex-shrink: 0;
 }
 
+.editor-composer-music-provider {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.editor-composer-music-provider-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+}
+
+.editor-composer-music-provider-label {
+  font-size: var(--type-caption-size);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: var(--type-caption-tracking);
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.editor-composer-music-provider-row .ui-select-field {
+  min-width: 7.5rem;
+  max-width: 10rem;
+  flex: 0 1 auto;
+}
+
+.editor-composer-music-provider-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.375rem 0.5rem;
+  font-size: var(--type-caption-size);
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.editor-composer-music-provider-error {
+  margin: 0;
+  font-size: var(--type-caption-size);
+  line-height: 1.35;
+  color: var(--destructive);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -17,6 +17,20 @@ describe("MusicProviderRegistry", () => {
     expect(registry.list()).toHaveLength(1);
   });
 
+  it("registers Lyria when Gemini settings are provided", () => {
+    const registry = createMusicProviderRegistry({
+      elevenLabsSettings: settings,
+      finetuneSelection,
+      geminiSettings: { resolveApiKey: vi.fn() } as never,
+    });
+    expect(registry.list().map((provider) => provider.id)).toEqual([
+      "elevenlabs",
+      "lyria",
+    ]);
+    registry.setActiveProviderId("lyria");
+    expect(registry.getActive().id).toBe("lyria");
+  });
+
   it("rejects activating an unregistered provider", () => {
     const registry = createMusicProviderRegistry({
       elevenLabsSettings: settings,

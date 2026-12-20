@@ -508,6 +508,7 @@ async function runInpaintAudioSelection(
     imported = await invokeMusicInpaint({
       assetPath: sourceClip.assetPath,
       providerSongId: sourceClip.generationMetadata?.providerSongId,
+      sourceModelId: sourceClip.generationMetadata?.modelId,
       sourceWindowMs: mapped.range.sourceWindowMs,
       replaceRangeMs: mapped.range.replaceRangeMs,
       replacement: {
@@ -558,7 +559,8 @@ async function runInpaintAudioSelection(
   }
 
   const submittedPlan = imported.generationSuccess?.submittedCompositionPlan;
-  if (!submittedPlan) {
+  const isLyria = imported.generationSuccess?.provider === "lyria";
+  if (!isLyria && !submittedPlan) {
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
     return {
       ok: false,
@@ -568,8 +570,9 @@ async function runInpaintAudioSelection(
 
   const sourceProviderSongId =
     imported.generationSuccess?.sourceProviderSongId ??
-    freshClip.generationMetadata?.providerSongId;
-  if (!sourceProviderSongId) {
+    freshClip.generationMetadata?.providerSongId ??
+    imported.generationSuccess?.providerSongId;
+  if (!isLyria && !sourceProviderSongId) {
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
     return {
       ok: false,
@@ -809,7 +812,8 @@ async function runGenerateAudioWithReference(
   }
 
   const submittedPlan = imported.generationSuccess?.submittedCompositionPlan;
-  if (!submittedPlan) {
+  const isLyria = imported.generationSuccess?.provider === "lyria";
+  if (!isLyria && !submittedPlan) {
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
     return {
       ok: false,
@@ -819,8 +823,9 @@ async function runGenerateAudioWithReference(
 
   const sourceProviderSongId =
     imported.generationSuccess?.sourceProviderSongId ??
-    freshClip.generationMetadata?.providerSongId;
-  if (!sourceProviderSongId) {
+    freshClip.generationMetadata?.providerSongId ??
+    imported.generationSuccess?.providerSongId;
+  if (!isLyria && !sourceProviderSongId) {
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
     return {
       ok: false,

@@ -38,9 +38,9 @@ export function buildAudioReferenceConditioningPreviewResult(input: {
   imported: ImportedAudioFile;
   userPrompt: string;
   outputDurationMs: number;
-  compositionPlan: CompositionPlan;
+  compositionPlan?: CompositionPlan;
   sourceClip: AudioClip;
-  sourceProviderSongId: string;
+  sourceProviderSongId?: string;
   referenceRangeMs: { startMs: number; endMs: number };
   conditionStrength: ConditioningReferenceStrength;
   generatedAt?: string;
@@ -74,22 +74,26 @@ export function buildAudioReferenceConditioningPreviewResult(input: {
     sourceProviderSongId: input.sourceProviderSongId,
   });
 
-  const generationMetadata = parseElevenLabsAudioGenerationMetadata({
-    ...assembleClipGenerationMetadata({
-      userPrompt: input.userPrompt,
-      barRange: input.outputBarRange,
-      musicLengthMs: input.outputDurationMs,
-      generatedAt: input.generatedAt,
-      success,
-      compositionPlan: input.compositionPlan,
-      sourceClipId: input.sourceClip.id,
-    }),
-    conditioningReference: {
-      identity: input.sourceProviderSongId,
-      rangeMs: input.referenceRangeMs,
-      strength: input.conditionStrength,
-    },
+  const assembled = assembleClipGenerationMetadata({
+    userPrompt: input.userPrompt,
+    barRange: input.outputBarRange,
+    musicLengthMs: input.outputDurationMs,
+    generatedAt: input.generatedAt,
+    success,
+    compositionPlan: input.compositionPlan,
+    sourceClipId: input.sourceClip.id,
   });
+  const generationMetadata =
+    assembled.provider === "elevenlabs" && input.sourceProviderSongId
+      ? parseElevenLabsAudioGenerationMetadata({
+          ...assembled,
+          conditioningReference: {
+            identity: input.sourceProviderSongId,
+            rangeMs: input.referenceRangeMs,
+            strength: input.conditionStrength,
+          },
+        })
+      : assembled;
 
   const clip: AudioClip = {
     id: createClipId("audio-ref"),
@@ -110,21 +114,25 @@ export function buildAudioReferenceConditioningPreviewResult(input: {
 
 function buildReferenceConditioningGenerationSuccessMetadata(input: {
   imported: ImportedAudioFile;
-  compositionPlan: CompositionPlan;
-  sourceProviderSongId: string;
+  compositionPlan?: CompositionPlan;
+  sourceProviderSongId?: string;
 }): MusicGenerationSuccessMetadata {
   const success = input.imported.generationSuccess;
   if (!success) {
     throw new Error("Conditioned audio is missing provenance metadata.");
   }
-  if (!success.submittedCompositionPlan) {
+  if (success.provider !== "lyria" && !success.submittedCompositionPlan) {
     throw new Error("Conditioned audio is missing the submitted composition plan.");
   }
 
   return parseMusicGenerationSuccessMetadata({
     ...success,
     generationMode: "referenceConditioning",
-    submittedCompositionPlan: input.compositionPlan,
-    sourceProviderSongId: input.sourceProviderSongId,
+    ...(input.compositionPlan
+      ? { submittedCompositionPlan: input.compositionPlan }
+      : {}),
+    ...(input.sourceProviderSongId
+      ? { sourceProviderSongId: input.sourceProviderSongId }
+      : {}),
   });
 }

@@ -14,6 +14,12 @@ import type {
   ElevenLabsSettingsStatus,
 } from "./elevenlabs-settings";
 import type {
+  GeminiConnectionTestResult,
+  GeminiSettingsStatus,
+} from "./gemini-settings";
+import type { MusicProviderId } from "./music-provider";
+import type { MusicProviderSettingsStatus } from "./music-provider-settings";
+import type {
   OpenAiConnectionTestResult,
   OpenAiSettingsStatus,
 } from "./openai-settings";
@@ -85,6 +91,12 @@ export const IPC_CHANNELS = {
   settingsSetElevenLabs: "settings:elevenlabs:set",
   settingsRemoveElevenLabs: "settings:elevenlabs:remove",
   settingsTestElevenLabs: "settings:elevenlabs:test",
+  settingsGetGemini: "settings:gemini:get",
+  settingsSetGemini: "settings:gemini:set",
+  settingsRemoveGemini: "settings:gemini:remove",
+  settingsTestGemini: "settings:gemini:test",
+  settingsGetMusicProvider: "settings:music-provider:get",
+  settingsSetMusicProvider: "settings:music-provider:set",
   settingsGetOpenAi: "settings:openai:get",
   settingsSetOpenAi: "settings:openai:set",
   settingsRemoveOpenAi: "settings:openai:remove",
@@ -244,7 +256,7 @@ export interface ComposerDesktopApi {
       | MusicProviderFailureEnvelope
       | MusicStemSeparationConfirmationRequiredEnvelope
     >;
-    /** Drafts a composition plan via the active music provider (ElevenLabs today). */
+    /** Drafts a composition plan via the active music provider. */
     plan(
       request: MusicPlanRequest,
     ): Promise<CompositionPlan | MusicProviderFailureEnvelope>;
@@ -302,6 +314,14 @@ export interface ComposerDesktopApi {
     setElevenLabs(apiKey: string): Promise<ElevenLabsSettingsStatus>;
     removeElevenLabs(): Promise<ElevenLabsSettingsStatus>;
     testElevenLabs(): Promise<ElevenLabsConnectionTestResult>;
+    getGemini(): Promise<GeminiSettingsStatus>;
+    setGemini(apiKey: string): Promise<GeminiSettingsStatus>;
+    removeGemini(): Promise<GeminiSettingsStatus>;
+    testGemini(): Promise<GeminiConnectionTestResult>;
+    getMusicProvider(): Promise<MusicProviderSettingsStatus>;
+    setMusicProvider(
+      providerId: MusicProviderId,
+    ): Promise<MusicProviderSettingsStatus>;
   };
   projects: {
     open(): Promise<OpenProjectResult | null>;

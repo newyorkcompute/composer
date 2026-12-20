@@ -3,7 +3,11 @@ import {
   type AudioAnalysisResult,
   type WordTimestampSummary,
 } from "@composer/desktop/shared/audio-analysis-schema";
-import type { SongMetadata, WordTimestamp } from "@composer/desktop/shared/music-generation-provenance";
+import {
+  isElevenLabsAudioGenerationMetadata,
+  type SongMetadata,
+  type WordTimestamp,
+} from "@composer/desktop/shared/music-generation-provenance";
 import type { BarRange, Project } from "@/lib/project";
 import { findAudioClipById } from "@/lib/music/inpaint-source-stale";
 import {
@@ -243,8 +247,13 @@ export async function runAnalyzeAudioTool(
 
   const rangeStartMs = Math.round(requestKey.mappedRange.startSeconds * 1000);
   const rangeEndMs = Math.round(requestKey.mappedRange.endSeconds * 1000);
+  const elevenLabsMetadata = isElevenLabsAudioGenerationMetadata(
+    freshClip.generationMetadata,
+  )
+    ? freshClip.generationMetadata
+    : undefined;
   const wordSummary = buildWordTimestampSummary(
-    freshClip.generationMetadata?.wordTimestamps,
+    elevenLabsMetadata?.wordTimestamps,
     rangeStartMs,
     rangeEndMs,
   );
@@ -254,7 +263,7 @@ export async function runAnalyzeAudioTool(
   try {
     const compact = compactAnalysisForAgent(result, {
       clipName: freshClip.name,
-      songMetadata: freshClip.generationMetadata?.songMetadata,
+      songMetadata: elevenLabsMetadata?.songMetadata,
       wordTimestampSummary: wordSummary,
     });
     return {

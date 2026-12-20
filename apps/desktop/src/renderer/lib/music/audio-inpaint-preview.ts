@@ -32,8 +32,8 @@ export function buildAudioInpaintPreviewResult(input: {
   userPrompt: string;
   barRange: BarRange;
   sourceWindowMs: { startMs: number; endMs: number };
-  compositionPlan: CompositionPlan;
-  sourceProviderSongId: string;
+  compositionPlan?: CompositionPlan;
+  sourceProviderSongId?: string;
   generatedAt?: string;
 }): AudioInpaintPreviewResult {
   const track = input.project.tracks.find(
@@ -86,21 +86,25 @@ export function buildAudioInpaintPreviewResult(input: {
 
 function buildInpaintGenerationSuccessMetadata(input: {
   imported: ImportedAudioFile;
-  compositionPlan: CompositionPlan;
-  sourceProviderSongId: string;
+  compositionPlan?: CompositionPlan;
+  sourceProviderSongId?: string;
 }): MusicGenerationSuccessMetadata {
   const success = input.imported.generationSuccess;
   if (!success) {
     throw new Error("Inpainted audio is missing provenance metadata.");
   }
-  if (!success.submittedCompositionPlan) {
+  if (success.provider !== "lyria" && !success.submittedCompositionPlan) {
     throw new Error("Inpainted audio is missing the submitted composition plan.");
   }
 
   return parseMusicGenerationSuccessMetadata({
     ...success,
     generationMode: "inpaint",
-    submittedCompositionPlan: input.compositionPlan,
-    sourceProviderSongId: input.sourceProviderSongId,
+    ...(input.compositionPlan
+      ? { submittedCompositionPlan: input.compositionPlan }
+      : {}),
+    ...(input.sourceProviderSongId
+      ? { sourceProviderSongId: input.sourceProviderSongId }
+      : {}),
   });
 }

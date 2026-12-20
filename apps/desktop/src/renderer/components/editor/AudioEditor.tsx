@@ -171,7 +171,10 @@ export function AudioEditor({
   }, [onOpenStemSeparation, selectedClip, selectedClipContext]);
 
   const submittedPlan =
-    selectedClip?.generationMetadata?.submittedCompositionPlan ?? null;
+    selectedClip?.generationMetadata &&
+    "submittedCompositionPlan" in selectedClip.generationMetadata
+      ? (selectedClip.generationMetadata.submittedCompositionPlan ?? null)
+      : null;
   const canEditPlan =
     submittedPlan != null && onOpenCompositionPlan != null && !isPreviewClip;
 

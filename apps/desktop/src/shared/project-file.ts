@@ -6,6 +6,7 @@ import {
   INSTRUMENT_IDS,
 } from "./instruments";
 import {
+  credentialSafeAudioGenerationMetadataSchema,
   credentialSafeElevenLabsAudioGenerationMetadataSchema,
   credentialSafeElevenLabsAudioGenerationMetadataV7Schema,
 } from "./music-generation-provenance";
@@ -169,6 +170,7 @@ const v6AudioClipSchema = legacyV4AudioClipSchema.safeExtend({
 });
 
 export {
+  credentialSafeAudioGenerationMetadataSchema,
   credentialSafeElevenLabsAudioGenerationMetadataSchema,
   elevenLabsAudioGenerationMetadataSchema,
 } from "./music-generation-provenance";
@@ -184,10 +186,12 @@ const legacyV8AudioClipSchema = v6AudioClipSchema.safeExtend({
 });
 
 export const audioClipSchema = legacyV8AudioClipSchema
+  .omit({ generationMetadata: true })
   .safeExtend({
     alignment: audioClipAlignmentSchema.optional(),
     color: persistedHexColorSchema.optional(),
     loopLengthBeats: beatSchema.min(0.001).optional(),
+    generationMetadata: credentialSafeAudioGenerationMetadataSchema.optional(),
   })
   .refine(
     (clip) =>

@@ -45,6 +45,12 @@ function createComposerMock(): ComposerDesktopApi {
       setElevenLabs: vi.fn(),
       removeElevenLabs: vi.fn(),
       testElevenLabs: vi.fn(),
+      getGemini: vi.fn(),
+      setGemini: vi.fn(),
+      removeGemini: vi.fn(),
+      testGemini: vi.fn(),
+      getMusicProvider: vi.fn(),
+      setMusicProvider: vi.fn(),
     },
     projects: {
       open: vi.fn(),

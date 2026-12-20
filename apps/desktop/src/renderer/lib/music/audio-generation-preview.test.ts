@@ -135,7 +135,12 @@ describe("buildAudioGenerationResult", () => {
       },
     });
 
-    expect(result.clip.generationMetadata?.submittedCompositionPlan).toEqual(plan);
+    expect(
+      result.clip.generationMetadata &&
+        "submittedCompositionPlan" in result.clip.generationMetadata
+        ? result.clip.generationMetadata.submittedCompositionPlan
+        : undefined,
+    ).toEqual(plan);
     expect(result.clip.generationMetadata?.generationMode).toBe("compositionPlan");
   });
 

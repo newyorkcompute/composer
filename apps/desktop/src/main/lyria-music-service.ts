@@ -1,0 +1,286 @@
+import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
+import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
+import {
+  LYRIA_CLIP_MAX_MS,
+  LYRIA_CLIP_MODEL_ID,
+  LYRIA_SONG_MODEL_ID,
+} from "@composer/desktop/shared/music-provider";
+
+import { MusicNotConfiguredError, type MusicGenerationResult } from "./music-service";
+
+export const LYRIA_INTERACTIONS_URL =
+  "https://generativelanguage.googleapis.com/v1beta/interactions";
+export const LYRIA_API_REVISION = "2026-05-20";
+export const LYRIA_REQUEST_TIMEOUT_MS = 300_000;
+
+export type LyriaModelId = typeof LYRIA_CLIP_MODEL_ID | typeof LYRIA_SONG_MODEL_ID;
+
+export type LyriaMusicServiceDeps = {
+  apiKey?: string;
+  fetch?: typeof fetch;
+  signal?: AbortSignal;
+};
+
+export type LyriaGenerateInput = {
+  requestId: string;
+  prompt: string;
+  musicLengthMs: number;
+  forceInstrumental?: boolean;
+  previousInteractionId?: string;
+  audioReference?: {
+    bytes: Uint8Array;
+    mimeType: "audio/mpeg" | "audio/wav";
+  };
+  generationMode: MusicGenerationSuccessMetadata["generationMode"];
+  model?: LyriaModelId;
+};
+
+type LyriaContentBlock = {
+  type?: string;
+  data?: string;
+  text?: string;
+  mime_type?: string;
+  mimeType?: string;
+};
+
+type LyriaStep = {
+  type?: string;
+  content?: LyriaContentBlock[];
+};
+
+type LyriaInteractionResponse = {
+  id?: string;
+  output_audio?: { data?: string; mime_type?: string; mimeType?: string };
+  outputAudio?: { data?: string; mime_type?: string; mimeType?: string };
+  output_text?: string;
+  outputText?: string;
+  steps?: LyriaStep[];
+  error?: { code?: string; message?: string };
+  errors?: Array<{ code?: string; message?: string }>;
+};
+
+export function selectLyriaModel(musicLengthMs: number): LyriaModelId {
+  return musicLengthMs <= LYRIA_CLIP_MAX_MS
+    ? LYRIA_CLIP_MODEL_ID
+    : LYRIA_SONG_MODEL_ID;
+}
+
+export function buildLyriaPrompt(input: {
+  prompt: string;
+  musicLengthMs: number;
+  forceInstrumental?: boolean;
+  includeDurationHint?: boolean;
+}): string {
+  const seconds = Math.max(1, Math.round(input.musicLengthMs / 1000));
+  const lines = [input.prompt.trim()];
+  if (input.includeDurationHint !== false) {
+    lines.push(`Create a ${seconds}-second track.`);
+  }
+  if (input.forceInstrumental !== false) {
+    lines.push("Instrumental only, no vocals.");
+  }
+  return lines.join("\n");
+}
+
+function createTimeoutSignal(
+  externalSignal: AbortSignal | undefined,
+  timeoutMs: number,
+): { signal: AbortSignal; dispose: () => void } {
+  const timeoutController = new AbortController();
+  const timeout = setTimeout(() => timeoutController.abort(), timeoutMs);
+  const signals = externalSignal
+    ? [timeoutController.signal, externalSignal]
+    : [timeoutController.signal];
+  return {
+    signal: AbortSignal.any(signals),
+    dispose: () => clearTimeout(timeout),
+  };
+}
+
+function decodeAudio(data: string): Uint8Array {
+  return Uint8Array.from(Buffer.from(data, "base64"));
+}
+
+function readAudioBlock(
+  block: LyriaContentBlock | undefined,
+): { data: string; mimeType: string } | null {
+  if (!block?.data) return null;
+  return {
+    data: block.data,
+    mimeType: block.mime_type ?? block.mimeType ?? "audio/mpeg",
+  };
+}
+
+export function parseLyriaInteraction(payload: unknown): {
+  interactionId?: string;
+  audio: Uint8Array;
+  mimeType: string;
+  lyrics?: string;
+} {
+  if (!payload || typeof payload !== "object") {
+    throw new MusicGenerationError("Lyria returned an empty response.");
+  }
+  const response = payload as LyriaInteractionResponse;
+  const blockError = response.error ?? response.errors?.[0];
+  if (blockError?.code || blockError?.message) {
+    throw new MusicGenerationError(
+      blockError.message ?? `Lyria blocked the request (${blockError.code}).`,
+    );
+  }
+
+  const convenience = readAudioBlock(
+    response.output_audio ?? response.outputAudio,
+  );
+  let audio = convenience;
+  const lyricsParts: string[] = [];
+  const convenienceText = response.output_text ?? response.outputText;
+  if (convenienceText?.trim()) {
+    lyricsParts.push(convenienceText.trim());
+  }
+
+  for (const step of response.steps ?? []) {
+    if (step.type !== "model_output") continue;
+    for (const block of step.content ?? []) {
+      if (block.type === "audio") {
+        audio = readAudioBlock(block) ?? audio;
+      } else if (block.type === "text" && block.text?.trim()) {
+        lyricsParts.push(block.text.trim());
+      }
+    }
+  }
+
+  if (!audio) {
+    throw new MusicGenerationError("Lyria returned no audio.");
+  }
+
+  return {
+    interactionId: response.id?.trim() || undefined,
+    audio: decodeAudio(audio.data),
+    mimeType: audio.mimeType,
+    lyrics: lyricsParts.length > 0 ? lyricsParts.join("\n") : undefined,
+  };
+}
+
+function toLyriaInput(input: LyriaGenerateInput): unknown {
+  const text = buildLyriaPrompt({
+    prompt: input.prompt,
+    musicLengthMs: input.musicLengthMs,
+    forceInstrumental: input.forceInstrumental,
+    includeDurationHint: input.generationMode !== "inpaint",
+  });
+  if (!input.audioReference) {
+    return text;
+  }
+  return [
+    { type: "text", text },
+    {
+      type: "audio",
+      mime_type: input.audioReference.mimeType,
+      data: Buffer.from(input.audioReference.bytes).toString("base64"),
+    },
+  ];
+}
+
+async function readErrorMessage(response: Response): Promise<string> {
+  try {
+    const payload = (await response.json()) as {
+      error?: { message?: string; code?: string };
+    };
+    if (payload.error?.message) {
+      return payload.error.message;
+    }
+    if (payload.error?.code) {
+      return `Lyria returned ${payload.error.code}.`;
+    }
+  } catch {
+    // Fall through to HTTP status.
+  }
+  return `Lyria returned HTTP ${response.status}.`;
+}
+
+export async function generateLyriaMusic(
+  input: LyriaGenerateInput,
+  deps: LyriaMusicServiceDeps = {},
+): Promise<MusicGenerationResult> {
+  const apiKey = deps.apiKey?.trim();
+  if (!apiKey) {
+    throw new MusicNotConfiguredError("GEMINI_API_KEY is not configured");
+  }
+  if (deps.signal?.aborted) {
+    throw new MusicCancelledError();
+  }
+
+  const model = input.model ?? selectLyriaModel(input.musicLengthMs);
+  const timeout = createTimeoutSignal(deps.signal, LYRIA_REQUEST_TIMEOUT_MS);
+  const fetchImpl = deps.fetch ?? fetch;
+
+  try {
+    const response = await fetchImpl(LYRIA_INTERACTIONS_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Api-Revision": LYRIA_API_REVISION,
+        "x-goog-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        model,
+        input: toLyriaInput(input),
+        ...(input.previousInteractionId
+          ? { previous_interaction_id: input.previousInteractionId }
+          : {}),
+      }),
+      signal: timeout.signal,
+    });
+
+    if (deps.signal?.aborted) {
+      throw new MusicCancelledError();
+    }
+    if (!response.ok) {
+      throw new MusicGenerationError(await readErrorMessage(response));
+    }
+
+    const parsed = parseLyriaInteraction(await response.json());
+    const providerPrompt = buildLyriaPrompt({
+      prompt: input.prompt,
+      musicLengthMs: input.musicLengthMs,
+      forceInstrumental: input.forceInstrumental,
+      includeDurationHint: input.generationMode !== "inpaint",
+    });
+    return {
+      audio: parsed.audio,
+      metadata: {
+        clientRequestId: input.requestId,
+        generationMode: input.generationMode,
+        provider: "lyria",
+        modelId: model,
+        providerPrompt,
+        ...(parsed.interactionId
+          ? {
+              providerSongId: parsed.interactionId,
+              providerRequestId: parsed.interactionId,
+            }
+          : {}),
+        ...(input.previousInteractionId
+          ? { sourceProviderSongId: input.previousInteractionId }
+          : {}),
+      },
+    };
+  } catch (error) {
+    if (deps.signal?.aborted) {
+      throw new MusicCancelledError();
+    }
+    if (timeout.signal.aborted) {
+      throw new MusicGenerationError("Lyria request timed out.");
+    }
+    throw error;
+  } finally {
+    timeout.dispose();
+  }
+}
+
+export function mimeTypeFromAssetPath(
+  assetPath: string,
+): "audio/mpeg" | "audio/wav" {
+  return assetPath.toLowerCase().endsWith(".wav") ? "audio/wav" : "audio/mpeg";
+}

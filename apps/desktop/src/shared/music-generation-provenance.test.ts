@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { buildInpaintCompositionPlan } from "./music-inpaint-plan";
 import { createGenerationCompositionPlan } from "./music-generation-schema";
+import { buildAudioProvenanceDisplay } from "./audio-provenance-display";
 import {
-  buildAudioProvenanceDisplay,
   buildElevenLabsGenerationMetadata,
   containsCredentialLikeKey,
   ELEVENLABS_MUSIC_LEGACY_MODEL_ID,
@@ -14,6 +14,7 @@ import {
   MAX_PROVIDER_PROMPT_LENGTH,
   MAX_WORD_TIMESTAMP_COUNT,
   musicGenerationSuccessMetadataSchema,
+  parseAudioGenerationMetadata,
   parseElevenLabsAudioGenerationMetadata,
   redactDisallowedProviderHeaders,
   safeParseElevenLabsAudioGenerationMetadata,
@@ -343,7 +344,11 @@ describe("music-generation-provenance", () => {
     expect(display.rows.some((row) => row.label === "Plan sections")).toBe(true);
     expect(display.rows.some((row) => row.value.includes("chunks"))).toBe(false);
     expect(display.rightsText).toMatch(/ElevenLabs plan and terms/i);
-    expect(display.exportData.submittedCompositionPlan).toEqual(VALID_PLAN);
+    expect(
+      "submittedCompositionPlan" in display.exportData
+        ? display.exportData.submittedCompositionPlan
+        : undefined,
+    ).toEqual(VALID_PLAN);
   });
 
   it("shows compact song metadata and timestamp counts in the inspector", () => {
@@ -514,5 +519,28 @@ describe("music-generation-provenance", () => {
     expect(
       credentialSafeElevenLabsAudioGenerationMetadataSchema.safeParse(metadata).success,
     ).toBe(true);
+  });
+
+  it("accepts Lyria clip metadata without a composition plan", () => {
+    const metadata = parseAudioGenerationMetadata({
+      provider: "lyria",
+      modelId: "lyria-3-clip-preview",
+      prompt: "Warm analog pads",
+      generatedAt: "2026-12-19T22:00:00.000Z",
+      barRange: { startBar: 0, endBar: 4 },
+      musicLengthMs: 30_000,
+      outputFormat: "audio/mpeg",
+      generationMode: "prompt",
+      providerPrompt: "Warm analog pads\nCreate a 30-second track.",
+      providerSongId: "interaction-1",
+      clientRequestId: REQUEST_ID,
+    });
+
+    expect(metadata.provider).toBe("lyria");
+    const display = buildAudioProvenanceDisplay(metadata);
+    expect(display.rightsText).toMatch(/SynthID/i);
+    expect(display.rows.some((row) => row.label === "Plan sections")).toBe(
+      false,
+    );
   });
 });

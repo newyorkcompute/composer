@@ -1,13 +1,11 @@
 "use client";
 
 import { useMemo } from "react";
-import {
-  buildAudioProvenanceDisplay,
-  type ElevenLabsAudioGenerationMetadata,
-} from "@composer/desktop/shared/music-generation-provenance";
+import { buildAudioProvenanceDisplay } from "@composer/desktop/shared/audio-provenance-display";
+import type { AudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 
 interface AudioProvenanceSectionProps {
-  generationMetadata: ElevenLabsAudioGenerationMetadata;
+  generationMetadata: AudioGenerationMetadata;
 }
 
 export function AudioProvenanceSection({

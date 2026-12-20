@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import type { ElevenLabsSettingsStatus } from "../../../shared/elevenlabs-settings";
 import type { ElevenLabsSettingsFeedback } from "./elevenlabs-settings-ui";
+import { refreshMusicProviderSelection } from "@/hooks/music-provider-selection";
 import {
   ElevenLabsApiKeyField,
   ElevenLabsSettingsActions,
@@ -33,6 +34,7 @@ export function ElevenLabsSettingsSection({
       .then((nextStatus) => {
         setStatus(nextStatus);
         onConfiguredChange?.(nextStatus.configured);
+        void refreshMusicProviderSelection();
       })
       .catch((error: unknown) => {
         setFeedback({
@@ -58,6 +60,7 @@ export function ElevenLabsSettingsSection({
       setStatus(nextStatus);
       onConfiguredChange?.(nextStatus.configured);
       setApiKey("");
+      void refreshMusicProviderSelection();
       setFeedback({
         tone: "success",
         message: "API key saved in encrypted local storage.",
@@ -106,6 +109,7 @@ export function ElevenLabsSettingsSection({
       setStatus(nextStatus);
       onConfiguredChange?.(nextStatus.configured);
       setApiKey("");
+      void refreshMusicProviderSelection();
       setFeedback({
         tone: "success",
         message:

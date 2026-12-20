@@ -16,7 +16,7 @@ REST endpoints default to `music_v1`. All examples below pass `music_v2_5`, the 
 
 ## Provider boundary
 
-Composer routes music IPC through `MusicProviderRegistry` → `MusicAudioProvider` (`apps/desktop/src/main/music-providers/`). ElevenLabs is the only registered adapter today (`ElevenLabsMusicProvider` wraps `music-service.ts`). Capability flags and Lyria 4 shape notes live in `apps/desktop/src/shared/music-provider.ts`. Do not call ElevenLabs URLs from the renderer; keep adding backends as new `MusicAudioProvider` implementations.
+Composer routes music IPC through `MusicProviderRegistry` → `MusicAudioProvider` (`apps/desktop/src/main/music-providers/`). ElevenLabs (`ElevenLabsMusicProvider` wraps `music-service.ts`) is the default. Lyria (`LyriaMusicProvider` + `lyria-music-service.ts`) uses the Gemini Interactions API at `v1beta` with `GEMINI_API_KEY` / Settings. Prompt-path Lyria generations use `lyria-3-clip-preview`; longer Lyria songs use `lyria-4`. Capability flags live in `apps/desktop/src/shared/music-provider.ts`. Do not call provider URLs from the renderer; keep adding backends as new `MusicAudioProvider` implementations.
 
 ## Composer support matrix (current implementation)
 
@@ -26,8 +26,10 @@ As of 2026-12-19, verified against `apps/desktop/src/main/music-service.ts`, `ap
 |------|--------|
 | Direct main-process REST (`POST /v1/music/detailed/stream` compose, `POST /v1/music/plan` draft) | **Implemented** — no ElevenLabs JS SDK in Electron main process |
 | Credentials via `ElevenLabsSettingsService` (secure store + env fallback) | **Implemented** — never expose keys in renderer/tests |
+| Gemini / Lyria credentials via `GeminiSettingsService` (`GEMINI_API_KEY` or `GOOGLE_API_KEY`) | **Implemented** — Settings stores the key; Lyria uses Interactions API `v1beta` |
+| Active music provider selection (`elevenlabs` \| `lyria`) | **Implemented** — Settings and the chat Music picker; ElevenLabs remains the default |
 | Prompt compose | **Implemented** |
-| Composition-plan draft + compose | **Implemented** |
+| Composition-plan draft + compose | **Implemented** — ElevenLabs only; Lyria returns unsupported |
 | `music_v2_5` + `mp3_48000_192` output | **Implemented** — new generations use `music_v2_5`; stored project clips may still show historical `modelId` `music_v2` |
 | Prompt UI path duration cap | **30 seconds** (`MAX_MUSIC_LENGTH_MS`) |
 | Composition-plan path duration cap | **10 minutes** (3 s–600 s total across chunks) |
@@ -39,7 +41,7 @@ As of 2026-12-19, verified against `apps/desktop/src/main/music-service.ts`, `ap
 | Upload for inpainting (main-process only; no general upload UI) | **Implemented** — paid upload happens only inside inpaint when no stored provider song ID |
 | Selected-clip inpainting (`music:inpaint`) | **Implemented** — requires upload-cost confirmation when needed |
 | Selected-clip reference conditioning (`music:generate-with-reference`) | **Implemented** — upload confirmation when needed; separate generation billing |
-| Provider stem separation (`/v1/music/stem-separation`) | **Implemented** — paid confirmation, main-process ZIP hardening, preview with source mute on Apply |
+| Provider stem separation (`/v1/music/stem-separation`) | **Implemented** — ElevenLabs only; Lyria stem edits are prompt turns, not ZIP separation |
 | Detailed SSE progress + stream metadata (composition plan, song metadata, word timestamps, waveform visual) | **Implemented** — ordinary prompt/plan generation |
 | Raw `music.stream`, multipart `compose_detailed` | **Not implemented** |
 | Music finetunes / Sound Profiles (`finetune_id`, `finetune_strength`) | **Implemented** — Settings list/create/get/update/delete, main-process training file picker, status polling, completed-only selection + strength (`finetune_strength` greater than 0 up to 1, default 1), injected into prompt/plan/inpaint/reference generation. Tier, copyright, and training limits are provider-enforced. |

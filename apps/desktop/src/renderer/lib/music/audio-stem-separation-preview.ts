@@ -149,10 +149,13 @@ export function buildAudioStemSeparationPreviewResult(input: {
         DEFAULT_AUDIO_CLIP_FIELDS.fadeOutAnchorBeats,
       locked: false,
       assetPath: stem.assetPath,
-      generationMetadata: {
-        ...generationMetadata,
-        outputFormat: ELEVENLABS_STEM_SEPARATION_OUTPUT_FORMAT,
-      },
+      generationMetadata:
+        generationMetadata.provider === "elevenlabs"
+          ? {
+              ...generationMetadata,
+              outputFormat: ELEVENLABS_STEM_SEPARATION_OUTPUT_FORMAT,
+            }
+          : generationMetadata,
     };
 
     patches.push({

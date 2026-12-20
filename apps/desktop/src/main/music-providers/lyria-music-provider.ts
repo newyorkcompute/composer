@@ -1,0 +1,192 @@
+import {
+  LYRIA_MUSIC_PROVIDER_CAPABILITIES,
+  LYRIA_SONG_MODEL_ID,
+} from "@composer/desktop/shared/music-provider";
+import type {
+  MusicGenerationRequest,
+  MusicPlanRequest,
+} from "@composer/desktop/shared/music-generation-schema";
+import {
+  MUSIC_INPAINT_CONFIRMATION_REQUIRED_KIND,
+  type MusicInpaintRequest,
+} from "@composer/desktop/shared/music-inpaint-schema";
+import {
+  MUSIC_REFERENCE_CONDITIONING_CONFIRMATION_REQUIRED_KIND,
+  type MusicReferenceConditioningRequest,
+} from "@composer/desktop/shared/music-reference-conditioning-schema";
+import type { MusicStemSeparationRequest } from "@composer/desktop/shared/music-stem-separation-schema";
+import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+
+import type { GeminiSettingsService } from "../gemini-settings-service";
+import {
+  generateLyriaMusic,
+  mimeTypeFromAssetPath,
+} from "../lyria-music-service";
+import type {
+  MusicGenerationResult,
+  MusicInpaintOutcome,
+  MusicReferenceConditioningOutcome,
+  MusicStemSeparationOutcome,
+} from "../music-service";
+import {
+  MusicCapabilityUnsupportedError,
+  type MusicAudioProvider,
+  type MusicProviderSession,
+} from "./music-audio-provider";
+
+export type LyriaMusicProviderDeps = {
+  settings: GeminiSettingsService;
+};
+
+function formatMs(ms: number): string {
+  const totalSeconds = Math.max(0, Math.round(ms / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
+}
+
+function isPromptGenerationRequest(
+  request: MusicGenerationRequest,
+): request is Extract<MusicGenerationRequest, { prompt: string }> {
+  return "prompt" in request;
+}
+
+export class LyriaMusicProvider implements MusicAudioProvider {
+  readonly id = "lyria" as const;
+  readonly capabilities = LYRIA_MUSIC_PROVIDER_CAPABILITIES;
+
+  constructor(private readonly deps: LyriaMusicProviderDeps) {}
+
+  async generate(
+    request: MusicGenerationRequest,
+    session: MusicProviderSession,
+  ): Promise<MusicGenerationResult> {
+    if (!isPromptGenerationRequest(request)) {
+      throw new MusicCapabilityUnsupportedError(this.id, "compositionPlan");
+    }
+    const apiKey = await this.deps.settings.resolveApiKey();
+    return generateLyriaMusic(
+      {
+        requestId: request.requestId,
+        prompt: request.prompt,
+        musicLengthMs: request.musicLengthMs,
+        forceInstrumental: request.forceInstrumental,
+        generationMode: "prompt",
+      },
+      { apiKey, signal: session.signal },
+    );
+  }
+
+  async inpaint(
+    request: MusicInpaintRequest,
+    session: MusicProviderSession,
+  ): Promise<MusicInpaintOutcome> {
+    const canChainTurn =
+      Boolean(request.providerSongId) && request.sourceModelId === "lyria-4";
+    if (!canChainTurn && !request.confirmUploadCost) {
+      return {
+        kind: MUSIC_INPAINT_CONFIRMATION_REQUIRED_KIND,
+        message:
+          "Lyria needs the source clip audio to edit this region. Continue to upload it for this paid request?",
+        requiresUpload: true,
+      };
+    }
+    const readAsset = session.readAsset;
+    if (!canChainTurn && !readAsset) {
+      throw new MusicCapabilityUnsupportedError(this.id, "inpaint");
+    }
+
+    const apiKey = await this.deps.settings.resolveApiKey();
+    const prompt = [
+      request.replacement.text.trim(),
+      `Between ${formatMs(request.replaceRangeMs.startMs)} and ${formatMs(request.replaceRangeMs.endMs)}, replace this section while keeping the rest of the song identical.`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    const audioReference =
+      canChainTurn || !readAsset
+        ? undefined
+        : {
+            bytes: await readAsset(request.assetPath, session.signal),
+            mimeType: mimeTypeFromAssetPath(request.assetPath),
+          };
+
+    return generateLyriaMusic(
+      {
+        requestId: request.requestId,
+        prompt,
+        musicLengthMs:
+          request.sourceWindowMs.endMs - request.sourceWindowMs.startMs,
+        forceInstrumental: false,
+        previousInteractionId: canChainTurn
+          ? request.providerSongId
+          : undefined,
+        audioReference,
+        generationMode: "inpaint",
+        model: LYRIA_SONG_MODEL_ID,
+      },
+      { apiKey, signal: session.signal },
+    );
+  }
+
+  async generateWithReference(
+    request: MusicReferenceConditioningRequest,
+    session: MusicProviderSession,
+  ): Promise<MusicReferenceConditioningOutcome> {
+    if (!request.confirmUploadCost) {
+      return {
+        kind: MUSIC_REFERENCE_CONDITIONING_CONFIRMATION_REQUIRED_KIND,
+        message:
+          "Lyria conditions on the selected clip audio. Continue to upload it for this paid request?",
+        requiresUpload: true,
+      };
+    }
+    if (!session.readAsset) {
+      throw new MusicCapabilityUnsupportedError(
+        this.id,
+        "referenceConditioning",
+      );
+    }
+
+    const apiKey = await this.deps.settings.resolveApiKey();
+    const bytes = await session.readAsset(request.assetPath, session.signal);
+    const prompt = [
+      request.generation.text.trim(),
+      "Using the tempo, groove, and palette of this instrumental reference, compose a new track.",
+      `Create a ${Math.round(request.outputDurationMs / 1000)}-second track.`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+
+    return generateLyriaMusic(
+      {
+        requestId: request.requestId,
+        prompt,
+        musicLengthMs: request.outputDurationMs,
+        forceInstrumental: false,
+        audioReference: {
+          bytes,
+          mimeType: mimeTypeFromAssetPath(request.assetPath),
+        },
+        generationMode: "referenceConditioning",
+        model: LYRIA_SONG_MODEL_ID,
+      },
+      { apiKey, signal: session.signal },
+    );
+  }
+
+  async separateStems(
+    _request: MusicStemSeparationRequest,
+    _session: MusicProviderSession,
+  ): Promise<MusicStemSeparationOutcome> {
+    throw new MusicCapabilityUnsupportedError(this.id, "stemSeparation");
+  }
+
+  async draftPlan(
+    _request: MusicPlanRequest,
+    _session: MusicProviderSession,
+  ): Promise<CompositionPlan> {
+    throw new MusicCapabilityUnsupportedError(this.id, "compositionPlan");
+  }
+}
