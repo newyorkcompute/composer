@@ -148,6 +148,9 @@ export async function selectMusicProvider(
     return;
   }
 
+  const shouldReloadFlags = !snapshot.hasLoaded;
+  loadGeneration += 1;
+  inflightLoad = null;
   patch({ isSelecting: true, error: null });
   try {
     const status =
@@ -155,11 +158,18 @@ export async function selectMusicProvider(
     patch({
       activeProviderId: status.activeProviderId,
       isSelecting: false,
+      isLoading: false,
+      hasLoaded: true,
+      settingsAvailable: true,
       error: null,
     });
+    if (shouldReloadFlags) {
+      await refreshMusicProviderSelection();
+    }
   } catch (error) {
     patch({
       isSelecting: false,
+      isLoading: false,
       error:
         error instanceof Error
           ? error.message

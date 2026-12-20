@@ -526,6 +526,7 @@ app.whenReady().then(async () => {
       const status = await openAiSettingsService.getStatus();
       return { configured: status.configured };
     },
+    getActiveMusicProviderId: () => musicProviders.getActiveProviderId(),
   });
   const chatStore = new ChatStore(() => projectService!.getCurrentProjectDirectory());
   const toolBridge = new RendererEditorToolBridge({

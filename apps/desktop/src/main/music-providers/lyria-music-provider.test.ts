@@ -125,4 +125,95 @@ describe("LyriaMusicProvider", () => {
       expect.objectContaining({ apiKey: "gem-test" }),
     );
   });
+
+  it("edits a 30s clip with lyria-4 because clip models cannot take audio", async () => {
+    generate.mockResolvedValue({
+      audio: new Uint8Array([1, 2, 3]),
+      metadata: {
+        clientRequestId: "00000000-0000-4000-8000-000000000006",
+        generationMode: "inpaint",
+        provider: "lyria",
+        modelId: "lyria-4",
+      },
+    });
+    const provider = new LyriaMusicProvider({
+      settings: { resolveApiKey: vi.fn().mockResolvedValue("gem-test") } as never,
+    });
+
+    await provider.inpaint(
+      {
+        requestId: "00000000-0000-4000-8000-000000000006",
+        projectGeneration: 1,
+        assetPath: "assets/clip.mp3",
+        providerSongId: "clip-interaction",
+        sourceModelId: "lyria-3-clip-preview",
+        sourceWindowMs: { startMs: 0, endMs: 30_000 },
+        replaceRangeMs: { startMs: 5_000, endMs: 10_000 },
+        replacement: {
+          text: "Warmer tone",
+          positiveStyles: [],
+          negativeStyles: [],
+        },
+        confirmUploadCost: true,
+      },
+      {
+        signal,
+        readAsset: vi.fn().mockResolvedValue(new Uint8Array([9, 9])),
+      },
+    );
+
+    expect(generate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: "lyria-4",
+        generationMode: "inpaint",
+        musicLengthMs: 30_000,
+      }),
+      expect.objectContaining({ apiKey: "gem-test" }),
+    );
+  });
+
+  it("floors short reference outputs to the lyria-4 duration minimum", async () => {
+    generate.mockResolvedValue({
+      audio: new Uint8Array([1, 2, 3]),
+      metadata: {
+        clientRequestId: "00000000-0000-4000-8000-000000000007",
+        generationMode: "referenceConditioning",
+        provider: "lyria",
+        modelId: "lyria-4",
+      },
+    });
+    const provider = new LyriaMusicProvider({
+      settings: { resolveApiKey: vi.fn().mockResolvedValue("gem-test") } as never,
+    });
+
+    await provider.generateWithReference(
+      {
+        requestId: "00000000-0000-4000-8000-000000000007",
+        projectGeneration: 1,
+        assetPath: "assets/clip.mp3",
+        referenceRangeMs: { startMs: 0, endMs: 8_000 },
+        outputDurationMs: 8_000,
+        generation: {
+          text: "Match this groove",
+          positiveStyles: [],
+          negativeStyles: [],
+        },
+        conditionStrength: "medium",
+        confirmUploadCost: true,
+      },
+      {
+        signal,
+        readAsset: vi.fn().mockResolvedValue(new Uint8Array([9, 9])),
+      },
+    );
+
+    expect(generate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: "lyria-4",
+        generationMode: "referenceConditioning",
+        musicLengthMs: 45_000,
+      }),
+      expect.objectContaining({ apiKey: "gem-test" }),
+    );
+  });
 });

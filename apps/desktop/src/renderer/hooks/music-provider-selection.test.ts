@@ -212,6 +212,36 @@ describe("music-provider-selection", () => {
     });
   });
 
+  it("does not let an in-flight load overwrite a newer selection", async () => {
+    let resolveProvider:
+      | ((value: { activeProviderId: "elevenlabs" | "lyria" }) => void)
+      | undefined;
+    let providerReads = 0;
+    vi.mocked(window.composer.settings.getMusicProvider).mockImplementation(
+      () => {
+        providerReads += 1;
+        if (providerReads === 1) {
+          return new Promise((resolve) => {
+            resolveProvider = resolve;
+          });
+        }
+        return Promise.resolve({ activeProviderId: "lyria" });
+      },
+    );
+
+    const load = loadMusicProviderSelection();
+    await selectMusicProvider("lyria");
+    resolveProvider?.({ activeProviderId: "elevenlabs" });
+    await load;
+
+    expect(getMusicProviderSelectionSnapshot()).toMatchObject({
+      activeProviderId: "lyria",
+      isLoading: false,
+      isSelecting: false,
+      hasLoaded: true,
+    });
+  });
+
   it("surfaces select errors", async () => {
     await loadMusicProviderSelection();
     vi.mocked(window.composer.settings.setMusicProvider).mockRejectedValueOnce(

@@ -1,5 +1,6 @@
 import {
   LYRIA_MUSIC_PROVIDER_CAPABILITIES,
+  LYRIA_SONG_MIN_MS,
   LYRIA_SONG_MODEL_ID,
 } from "@composer/desktop/shared/music-provider";
 import type {
@@ -151,10 +152,14 @@ export class LyriaMusicProvider implements MusicAudioProvider {
 
     const apiKey = await this.deps.settings.resolveApiKey();
     const bytes = await session.readAsset(request.assetPath, session.signal);
+    const musicLengthMs = Math.max(
+      request.outputDurationMs,
+      LYRIA_SONG_MIN_MS,
+    );
     const prompt = [
       request.generation.text.trim(),
       "Using the tempo, groove, and palette of this instrumental reference, compose a new track.",
-      `Create a ${Math.round(request.outputDurationMs / 1000)}-second track.`,
+      `Create a ${Math.round(musicLengthMs / 1000)}-second track.`,
     ]
       .filter(Boolean)
       .join("\n");
@@ -163,7 +168,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
       {
         requestId: request.requestId,
         prompt,
-        musicLengthMs: request.outputDurationMs,
+        musicLengthMs,
         forceInstrumental: false,
         audioReference: {
           bytes,
