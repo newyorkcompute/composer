@@ -201,6 +201,7 @@ export function ChatPanel({
           onAudioReferenceConditioningTargetClear
         }
         onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
+        onOpenSettings={onOpenSettings}
       />
     </div>
   );

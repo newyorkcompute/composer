@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { resetMusicProviderSelectionForTest } from "@/hooks/music-provider-selection";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { createInitialStore } from "@/lib/project/store";
 
@@ -36,6 +37,7 @@ import { ChatPanel } from "./ChatPanel";
 
 describe("ChatPanel agent availability", () => {
   beforeEach(() => {
+    resetMusicProviderSelectionForTest();
     mockUseComposerChat.mockReturnValue({
       messages: [],
       error: undefined,
@@ -121,7 +123,13 @@ describe("ChatPanel agent availability", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Open Settings" }));
+    const banner = screen
+      .getByText(/Add an OpenAI API key in Settings/i)
+      .closest('[role="status"]');
+    expect(banner).not.toBeNull();
+    await user.click(
+      within(banner as HTMLElement).getByRole("button", { name: "Open Settings" }),
+    );
     expect(onOpenSettings).toHaveBeenCalled();
   });
 

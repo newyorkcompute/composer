@@ -1,0 +1,151 @@
+// @vitest-environment jsdom
+import "../../../test/setup-react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ComposerDesktopApi } from "../../../shared/ipc";
+import { resetMusicProviderSelectionForTest } from "@/hooks/music-provider-selection";
+import { renderHook } from "@testing-library/react";
+import { useMusicProviderSelection } from "@/hooks/useMusicProviderSelection";
+import { MusicProviderSettingsSection } from "./MusicProviderSettingsSection";
+
+function createComposerMock(): ComposerDesktopApi {
+  return {
+    version: "test",
+    agent: {
+      stream: vi.fn(),
+      abort: vi.fn(),
+      status: vi.fn(),
+      onChunk: vi.fn(() => () => undefined),
+    },
+    planner: { plan: vi.fn() },
+    music: {
+      generate: vi.fn(),
+      inpaint: vi.fn(),
+      generateWithReference: vi.fn(),
+      separateStems: vi.fn(),
+      plan: vi.fn(),
+      cancel: vi.fn(),
+      onProgress: vi.fn(() => () => undefined),
+      finetunes: {
+        list: vi.fn(),
+        get: vi.fn(),
+        create: vi.fn(),
+        update: vi.fn(),
+        delete: vi.fn(),
+        getSelection: vi.fn(),
+        setSelection: vi.fn(),
+        clearSelection: vi.fn(),
+        cancel: vi.fn(),
+      },
+    },
+    settings: {
+      getOpenAi: vi.fn(),
+      setOpenAi: vi.fn(),
+      removeOpenAi: vi.fn(),
+      testOpenAi: vi.fn(),
+      getElevenLabs: vi.fn().mockResolvedValue({
+        configured: true,
+        source: "stored",
+        secureStorageAvailable: true,
+      }),
+      setElevenLabs: vi.fn(),
+      removeElevenLabs: vi.fn(),
+      testElevenLabs: vi.fn(),
+      getGemini: vi.fn().mockResolvedValue({
+        configured: false,
+        source: "none",
+        secureStorageAvailable: true,
+      }),
+      setGemini: vi.fn(),
+      removeGemini: vi.fn(),
+      testGemini: vi.fn(),
+      getMusicProvider: vi.fn().mockResolvedValue({
+        activeProviderId: "elevenlabs",
+      }),
+      setMusicProvider: vi.fn().mockImplementation(async (providerId) => ({
+        activeProviderId: providerId,
+      })),
+    },
+    projects: {
+      open: vi.fn(),
+      save: vi.fn(),
+      saveAs: vi.fn(),
+      startNew: vi.fn(),
+      getGeneration: vi.fn(),
+      autosave: vi.fn(),
+      loadRecovery: vi.fn(),
+      setDirty: vi.fn(),
+      syncPreviewManifest: vi.fn(),
+      clearPreviewManifest: vi.fn(),
+      rejectPreviewManifest: vi.fn(),
+      confirmDiscard: vi.fn(),
+    },
+    files: {
+      importMidi: vi.fn(),
+      importAudio: vi.fn(),
+      importAudioData: vi.fn(),
+      deleteStagedAsset: vi.fn(),
+      exportMidi: vi.fn(),
+      exportWav: vi.fn(),
+      exportWavStems: vi.fn(),
+    },
+    library: {
+      listRoots: vi.fn(),
+      addRoot: vi.fn(),
+      removeRoot: vi.fn(),
+      listEntries: vi.fn(),
+      onScanProgress: vi.fn(() => () => undefined),
+      readFile: vi.fn(),
+      importEntry: vi.fn(),
+    },
+    app: {
+      onMenuCommand: vi.fn(() => () => undefined),
+      setHistoryState: vi.fn(),
+      onProjectOpened: vi.fn(() => () => undefined),
+      onPreviewDiscardedByMain: vi.fn(() => () => undefined),
+      onSaveBeforeClose: vi.fn(() => () => undefined),
+      respondToClose: vi.fn(),
+    },
+    chat: {
+      load: vi.fn(),
+      save: vi.fn(),
+    },
+    mcp: {
+      status: vi.fn(),
+      setReady: vi.fn(),
+      onToolCall: vi.fn(() => () => undefined),
+      complete: vi.fn(),
+    },
+  };
+}
+
+describe("MusicProviderSettingsSection", () => {
+  beforeEach(() => {
+    resetMusicProviderSelectionForTest();
+    window.composer = createComposerMock();
+  });
+
+  afterEach(() => {
+    resetMusicProviderSelectionForTest();
+  });
+
+  it("selects Lyria via IPC and updates the shared store", async () => {
+    const user = userEvent.setup();
+    const shared = renderHook(() => useMusicProviderSelection());
+    render(<MusicProviderSettingsSection />);
+
+    await waitFor(() => {
+      expect(shared.result.current.hasLoaded).toBe(true);
+    });
+
+    await user.click(screen.getByRole("button", { name: "Lyria" }));
+
+    await waitFor(() => {
+      expect(shared.result.current.activeProviderId).toBe("lyria");
+    });
+    expect(window.composer.settings.setMusicProvider).toHaveBeenCalledWith(
+      "lyria",
+    );
+  });
+});

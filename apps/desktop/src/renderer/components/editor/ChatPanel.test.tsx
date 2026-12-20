@@ -8,6 +8,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import { compositionPlanSchema } from "@composer/desktop/shared/music-generation-schema";
+import { resetMusicProviderSelectionForTest } from "@/hooks/music-provider-selection";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { createInitialStore } from "@/lib/project/store";
 
@@ -147,6 +148,7 @@ function renderChatPanel(
 
 describe("ChatPanel plan editor lifecycle", () => {
   beforeEach(() => {
+    resetMusicProviderSelectionForTest();
     mockUseAgentAvailability.mockReturnValue({
       availability: { status: "configured" },
       refresh: vi.fn(),

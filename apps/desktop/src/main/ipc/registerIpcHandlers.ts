@@ -20,6 +20,8 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.projectService,
     deps.settings,
     deps.finetuneSelection,
+    undefined,
+    deps.musicProviders,
   );
   registerMusicFinetuneIpcHandlers(
     trustedWindow,
@@ -30,6 +32,9 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     trustedWindow,
     deps.settings,
     deps.openAiSettings,
+    deps.geminiSettings,
+    deps.musicProviders,
+    deps.musicProviderSelection,
   );
   registerProjectIpcHandlers(
     trustedWindow,

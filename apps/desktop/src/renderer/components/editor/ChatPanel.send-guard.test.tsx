@@ -3,6 +3,7 @@ import "../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { resetMusicProviderSelectionForTest } from "@/hooks/music-provider-selection";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { createInitialStore } from "@/lib/project/store";
 
@@ -35,6 +36,7 @@ import { ChatPanel } from "./ChatPanel";
 
 describe("ChatPanel send guard", () => {
   beforeEach(() => {
+    resetMusicProviderSelectionForTest();
     mockUseAgentAvailability.mockReturnValue({
       availability: { status: "configured" },
       refresh: vi.fn(),

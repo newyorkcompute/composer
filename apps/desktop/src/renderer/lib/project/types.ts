@@ -13,7 +13,7 @@ import type {
   TrackAutomation,
   TrackAutomationTargetV11,
 } from "@composer/desktop/shared/track-automation";
-import type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
+import type { AudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
   NOTE_NAMES,
   SCALE_NAMES,
@@ -22,7 +22,8 @@ import {
 } from "@composer/desktop/shared/music-theory";
 
 export type { InstrumentId };
-export type { ElevenLabsAudioGenerationMetadata };
+export type { AudioGenerationMetadata };
+export type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 export type {
   CompressorInsertParamName,
   EqInsertParamName,
@@ -107,7 +108,7 @@ export interface AudioClip {
   /** Optional arrangement color override (hex). */
   color?: string;
   /** Provenance for ElevenLabs-generated audio, when present. */
-  generationMetadata?: ElevenLabsAudioGenerationMetadata;
+  generationMetadata?: AudioGenerationMetadata;
   /** Beat-grid alignment metadata for generated audio, when present. */
   alignment?: AudioClipAlignment;
 }

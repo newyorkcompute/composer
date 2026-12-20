@@ -80,6 +80,15 @@ export function buildGenerationSuccessMetadata(input: {
     throw new Error("Generated audio is missing provenance metadata.");
   }
 
+  if (success.provider === "lyria") {
+    return parseMusicGenerationSuccessMetadata({
+      ...success,
+      ...(input.providerPrompt || success.providerPrompt
+        ? { providerPrompt: input.providerPrompt ?? success.providerPrompt }
+        : {}),
+    });
+  }
+
   return parseMusicGenerationSuccessMetadata({
     ...success,
     ...(success.generationMode === "prompt"

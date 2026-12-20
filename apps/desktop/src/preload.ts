@@ -87,6 +87,15 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.settingsRemoveElevenLabs),
     testElevenLabs: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsTestElevenLabs),
+    getGemini: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGetGemini),
+    setGemini: (apiKey) =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsSetGemini, apiKey),
+    removeGemini: () => ipcRenderer.invoke(IPC_CHANNELS.settingsRemoveGemini),
+    testGemini: () => ipcRenderer.invoke(IPC_CHANNELS.settingsTestGemini),
+    getMusicProvider: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsGetMusicProvider),
+    setMusicProvider: (providerId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsSetMusicProvider, providerId),
   },
   projects: {
     open: () => ipcRenderer.invoke(IPC_CHANNELS.projectOpen),

@@ -11,7 +11,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ElevenLabsSettingsSection } from "./ElevenLabsSettingsSection";
+import { GeminiSettingsSection } from "./GeminiSettingsSection";
 import { McpSettingsSection } from "./McpSettingsSection";
+import { MusicProviderSettingsSection } from "./MusicProviderSettingsSection";
 import { OpenAiSettingsSection } from "./OpenAiSettingsSection";
 import { SoundProfilesSection } from "./SoundProfilesSection";
 
@@ -62,9 +64,11 @@ export function AppSettingsDialog({
           <OpenAiSettingsSection
             onConfiguredChange={handleOpenAiConfiguredChange}
           />
+          <MusicProviderSettingsSection />
           <ElevenLabsSettingsSection
             onConfiguredChange={handleElevenLabsConfiguredChange}
           />
+          <GeminiSettingsSection />
           <SoundProfilesSection enabled={elevenLabsConfigured} />
           <McpSettingsSection />
         </div>

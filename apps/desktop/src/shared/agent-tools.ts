@@ -191,7 +191,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudio: {
     description:
-      "Generate an audio layer with ElevenLabs Music and place it on an audio track as a non-destructive preview. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. Best for single layers up to 30 seconds. Takes roughly 15-60 seconds. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default preview take—report autoSelectedStretch accurately and never claim the user chose stretch unless they switched preview takes. Preview takes let them choose trim, pad, stretch, or keep.",
+      "Generate an audio layer with the active music provider and place it on an audio track as a non-destructive preview. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. Best for single layers up to 30 seconds. Takes roughly 15-60 seconds. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default preview take—report autoSelectedStretch accurately and never claim the user chose stretch unless they switched preview takes. Preview takes let them choose trim, pad, stretch, or keep.",
     inputSchema: z.object({
       prompt: z
         .string()
@@ -208,7 +208,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   draftCompositionPlan: {
     description:
-      "Draft an ElevenLabs composition plan (ordered song sections with styles, lyrics, and durations) from a prompt. Free to call. Use for multi-section songs; review/edit the returned chunks, discuss with the user, then generate with generateAudioFromPlan.",
+      "Draft an ElevenLabs composition plan (ordered song sections with styles, lyrics, and durations) from a prompt. ElevenLabs only. Free to call. Use for multi-section songs; review/edit the returned chunks, discuss with the user, then generate with generateAudioFromPlan.",
     inputSchema: z.object({
       prompt: z
         .string()
@@ -228,7 +228,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudioFromPlan: {
     description:
-      "Generate audio from an ElevenLabs composition plan (from draftCompositionPlan, optionally edited) and place it on an audio track as a non-destructive preview. Vocals vs instrumental is controlled by section text and styles in the plan—not a separate flag. When syncSections is enabled (default), matching timeline sections are added on Apply. Supports up to 10 minutes. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default preview take—report autoSelectedStretch accurately and never claim the user chose stretch unless they switched preview takes.",
+      "Generate audio from an ElevenLabs composition plan (from draftCompositionPlan, optionally edited) and place it on an audio track as a non-destructive preview. ElevenLabs only. Vocals vs instrumental is controlled by section text and styles in the plan—not a separate flag. When syncSections is enabled (default), matching timeline sections are added on Apply. Supports up to 10 minutes. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default preview take—report autoSelectedStretch accurately and never claim the user chose stretch unless they switched preview takes.",
     inputSchema: z.object({
       compositionPlan: z.object({
         chunks: z
@@ -266,7 +266,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   inpaintAudioSelection: {
     description:
-      "Regenerate the selected bar range inside one audio clip using ElevenLabs inpainting while preserving surrounding audio. Operates on the selected audio clip and timeline bar range. Requires confirmUploadCost:true before uploading clips that lack a stored provider song ID (including imported or recorded audio). Never silently falls back to text-only generation.",
+      "Regenerate the selected bar range inside one audio clip using the active music provider while preserving surrounding audio. Operates on the selected audio clip and timeline bar range. Requires confirmUploadCost:true before uploading clips that lack a stored provider song ID (including imported or recorded audio). Never silently falls back to text-only generation.",
     inputSchema: z.object({
       clipId: optionalTrackId.describe(
         "Audio clip to inpaint. Defaults to the sole selected audio clip.",
@@ -290,7 +290,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudioWithReference: {
     description:
-      "Generate a new audio layer conditioned on a selected owned clip or short range using ElevenLabs Music v2 reference conditioning. The source clip stays unchanged; output is a separate non-destructive preview. Requires confirmUploadCost:true before uploading clips without a stored provider song ID. Never silently falls back to text-only generation.",
+      "Generate a new audio layer conditioned on a selected owned clip or short range using the active music provider. The source clip stays unchanged; output is a separate non-destructive preview. Requires confirmUploadCost:true before uploading clips without a stored provider song ID. Never silently falls back to text-only generation.",
     inputSchema: z.object({
       clipId: optionalTrackId.describe(
         "Source audio clip for conditioning. Defaults to the attached reference target, then the sole selected audio clip.",
@@ -328,7 +328,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   separateAudioStems: {
     description:
-      "Separate one selected audio clip into provider-returned stems on new tracks using ElevenLabs stem separation. Requires confirmCost:true before any upload or paid API call. Never silently falls back.",
+      "Separate one selected audio clip into provider-returned stems on new tracks using ElevenLabs stem separation. ElevenLabs only. Requires confirmCost:true before any upload or paid API call. Never silently falls back.",
     inputSchema: z.object({
       clipId: optionalTrackId.describe(
         "Audio clip to separate. Defaults to the sole selected audio clip.",

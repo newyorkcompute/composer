@@ -16,6 +16,10 @@ import { AgentService } from "./main/agent-service";
 import { ChatStore } from "./main/chat-store";
 import { ElevenLabsCredentialStore } from "./main/elevenlabs-credential-store";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
+import { GeminiCredentialStore } from "./main/gemini-credential-store";
+import { GeminiSettingsService } from "./main/gemini-settings-service";
+import { createMusicProviderRegistry } from "./main/music-providers";
+import { MusicProviderSelectionStore } from "./main/music-provider-selection-store";
 import { OpenAiCredentialStore } from "./main/openai-credential-store";
 import { OpenAiSettingsService } from "./main/openai-settings-service";
 import { MusicFinetuneSelectionService } from "./main/music-finetune-selection-service";
@@ -416,6 +420,12 @@ const createWindow = () => {
          typeof window.composer?.settings?.setElevenLabs === "function" &&
          typeof window.composer?.settings?.removeElevenLabs === "function" &&
          typeof window.composer?.settings?.testElevenLabs === "function" &&
+         typeof window.composer?.settings?.getGemini === "function" &&
+         typeof window.composer?.settings?.setGemini === "function" &&
+         typeof window.composer?.settings?.removeGemini === "function" &&
+         typeof window.composer?.settings?.testGemini === "function" &&
+         typeof window.composer?.settings?.getMusicProvider === "function" &&
+         typeof window.composer?.settings?.setMusicProvider === "function" &&
          typeof window.composer?.settings?.getOpenAi === "function" &&
          typeof window.composer?.settings?.setOpenAi === "function" &&
          typeof window.composer?.settings?.removeOpenAi === "function" &&
@@ -477,6 +487,14 @@ app.whenReady().then(async () => {
     safeStorage,
   );
   const settingsService = new ElevenLabsSettingsService(credentialStore);
+  const geminiCredentialStore = new GeminiCredentialStore(
+    app.getPath("userData"),
+    safeStorage,
+  );
+  const geminiSettingsService = new GeminiSettingsService(geminiCredentialStore);
+  const musicProviderSelection = new MusicProviderSelectionStore(
+    app.getPath("userData"),
+  );
   const openAiCredentialStore = new OpenAiCredentialStore(
     app.getPath("userData"),
     safeStorage,
@@ -490,6 +508,12 @@ app.whenReady().then(async () => {
     finetuneSelectionStore,
     finetuneService,
   );
+  const musicProviders = createMusicProviderRegistry({
+    elevenLabsSettings: settingsService,
+    finetuneSelection: finetuneSelectionService,
+    geminiSettings: geminiSettingsService,
+    activeProviderId: await musicProviderSelection.get(),
+  });
   const agentService = new AgentService({
     resolveConfig: async () => {
       try {
@@ -502,6 +526,7 @@ app.whenReady().then(async () => {
       const status = await openAiSettingsService.getStatus();
       return { configured: status.configured };
     },
+    getActiveMusicProviderId: () => musicProviders.getActiveProviderId(),
   });
   const chatStore = new ChatStore(() => projectService!.getCurrentProjectDirectory());
   const toolBridge = new RendererEditorToolBridge({
@@ -525,6 +550,9 @@ app.whenReady().then(async () => {
     projectService,
     sampleLibrary,
     settings: settingsService,
+    geminiSettings: geminiSettingsService,
+    musicProviders,
+    musicProviderSelection,
     openAiSettings: openAiSettingsService,
     finetuneService,
     finetuneSelection: finetuneSelectionService,

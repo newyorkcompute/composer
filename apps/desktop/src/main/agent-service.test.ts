@@ -6,6 +6,7 @@ import { DEMO_PROJECT } from "@/lib/project/demo";
 import {
   AgentNotConfiguredError,
   AgentService,
+  buildAgentSystemPrompt,
 } from "./agent-service";
 
 const baseRequest: AgentStreamRequest = {
@@ -24,6 +25,44 @@ const baseRequest: AgentStreamRequest = {
 describe("AgentService", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it("describes ElevenLabs plan and stem tools by default", () => {
+    expect(buildAgentSystemPrompt()).toContain("ElevenLabs");
+    expect(buildAgentSystemPrompt()).toContain("draftCompositionPlan");
+    expect(buildAgentSystemPrompt()).not.toContain("Google Lyria");
+  });
+
+  it("tells the agent to avoid ElevenLabs-only tools when Lyria is active", () => {
+    const prompt = buildAgentSystemPrompt("lyria");
+    expect(prompt).toContain("Google Lyria");
+    expect(prompt).toContain("Do not call draftCompositionPlan");
+    expect(prompt).not.toContain("MUSIC_PROVIDER_GUIDANCE");
+  });
+
+  it("sends the active music provider guidance on stream", async () => {
+    const streamText = vi.fn().mockReturnValue({
+      toUIMessageStream: async function* () {
+        yield { type: "text-delta", id: "m2", delta: "hi" };
+      },
+    });
+    const service = new AgentService({
+      resolveConfig: async () => ({
+        apiKey: "sk-live",
+        baseURL: "https://api.openai.com/v1",
+        model: "gpt-5.4-mini",
+      }),
+      getActiveMusicProviderId: () => "lyria",
+      streamText,
+    });
+
+    await service.stream(baseRequest, { send: vi.fn() });
+
+    expect(streamText).toHaveBeenCalledWith(
+      expect.objectContaining({
+        system: expect.stringContaining("Google Lyria"),
+      }),
+    );
   });
 
   it("reports configured status from injected resolver", async () => {

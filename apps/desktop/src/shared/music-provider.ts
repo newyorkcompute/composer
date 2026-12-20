@@ -6,8 +6,8 @@
  * Google Lyria 4 uses Interactions API turns (`previous_interaction_id`) and
  * has different duration floors (~45s for lyria-4) and no finetunes.
  *
- * First PR: ElevenLabs only. Lyria plugs in as a second MusicAudioProvider
- * with its own credentials and unsupported capabilities throwing
+ * ElevenLabs is the default adapter. Lyria is a second MusicAudioProvider
+ * with Gemini credentials; unsupported capabilities throw
  * MusicCapabilityUnsupportedError.
  */
 
@@ -75,7 +75,7 @@ export const ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities =
   };
 
 /**
- * Documented Lyria 4 shape for the next adapter (not wired yet).
+ * Lyria Interactions API (`lyria-4` / `lyria-3-clip-preview`).
  * @see https://aistudio.google.com/docs/music-generation
  */
 export const LYRIA_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
@@ -88,11 +88,17 @@ export const LYRIA_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
   progressStreaming: false,
   multiTurnEdit: true,
   duration: {
-    // lyria-4 full songs are roughly 45s–5min; short clips use lyria-3-clip-preview.
-    minMs: 45_000,
+    // Prompt-path clips use lyria-3-clip-preview (30s). lyria-4 songs are ~45s–5min.
+    minMs: 30_000,
     maxMs: 300_000,
+    promptPathMaxMs: 30_000,
   },
 };
+
+export const LYRIA_CLIP_MODEL_ID = "lyria-3-clip-preview" as const;
+export const LYRIA_SONG_MODEL_ID = "lyria-4" as const;
+export const LYRIA_CLIP_MAX_MS = 30_000;
+export const LYRIA_SONG_MIN_MS = 45_000;
 
 export function musicProviderSupports(
   capabilities: MusicProviderCapabilities,

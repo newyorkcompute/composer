@@ -22,6 +22,13 @@ const getElevenLabsStatus = vi.fn();
 const setElevenLabsApiKey = vi.fn();
 const removeElevenLabsApiKey = vi.fn();
 const testElevenLabsConnection = vi.fn();
+const getGeminiStatus = vi.fn();
+const setGeminiApiKey = vi.fn();
+const removeGeminiApiKey = vi.fn();
+const testGeminiConnection = vi.fn();
+const getActiveProviderId = vi.fn();
+const setActiveProviderId = vi.fn();
+const setStoredProviderId = vi.fn();
 
 const ELEVENLABS_STATUS = {
   configured: true,
@@ -75,6 +82,31 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
       secureStorageAvailable: true,
     });
     testElevenLabsConnection.mockResolvedValue({ ok: true });
+    getGeminiStatus.mockReset();
+    setGeminiApiKey.mockReset();
+    removeGeminiApiKey.mockReset();
+    testGeminiConnection.mockReset();
+    getActiveProviderId.mockReset();
+    setActiveProviderId.mockReset();
+    setStoredProviderId.mockReset();
+    getGeminiStatus.mockResolvedValue({
+      configured: true,
+      source: "stored",
+      secureStorageAvailable: true,
+    });
+    setGeminiApiKey.mockResolvedValue({
+      configured: true,
+      source: "stored",
+      secureStorageAvailable: true,
+    });
+    removeGeminiApiKey.mockResolvedValue({
+      configured: false,
+      source: "none",
+      secureStorageAvailable: true,
+    });
+    testGeminiConnection.mockResolvedValue({ ok: true });
+    getActiveProviderId.mockReturnValue("elevenlabs");
+    setStoredProviderId.mockImplementation(async (providerId: string) => providerId);
 
     const { registerSettingsIpcHandlers } = await import("./registerSettingsIpcHandlers");
     registerSettingsIpcHandlers(
@@ -90,6 +122,20 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
         setConfig,
         removeConfig,
         testConnection,
+      } as never,
+      {
+        getStatus: getGeminiStatus,
+        setApiKey: setGeminiApiKey,
+        removeApiKey: removeGeminiApiKey,
+        testConnection: testGeminiConnection,
+      } as never,
+      {
+        getActiveProviderId,
+        setActiveProviderId,
+      } as never,
+      {
+        get: vi.fn(),
+        set: setStoredProviderId,
       } as never,
     );
   });
@@ -175,5 +221,38 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
     expect(setElevenLabsApiKey).toHaveBeenCalledWith("xi-test");
     expect(removeElevenLabsApiKey).toHaveBeenCalledOnce();
     expect(testElevenLabsConnection).toHaveBeenCalledOnce();
+  });
+
+  it("returns Gemini status without an API key", async () => {
+    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    const handler = handlers.get(IPC_CHANNELS.settingsGetGemini);
+
+    await expect(handler?.({}, {})).resolves.toEqual({
+      configured: true,
+      source: "stored",
+      secureStorageAvailable: true,
+    });
+    expect(JSON.stringify(await getGeminiStatus.mock.results[0]?.value)).not.toMatch(
+      /AIza|gem-/,
+    );
+  });
+
+  it("forwards Gemini key changes and persists the music provider", async () => {
+    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+
+    await expect(
+      handlers.get(IPC_CHANNELS.settingsSetGemini)?.({}, "gem-test"),
+    ).resolves.toMatchObject({ configured: true, source: "stored" });
+    await expect(
+      handlers.get(IPC_CHANNELS.settingsTestGemini)?.({}, {}),
+    ).resolves.toEqual({ ok: true });
+    await expect(
+      handlers.get(IPC_CHANNELS.settingsSetMusicProvider)?.({}, "lyria"),
+    ).resolves.toEqual({ activeProviderId: "lyria" });
+
+    expect(setGeminiApiKey).toHaveBeenCalledWith("gem-test");
+    expect(testGeminiConnection).toHaveBeenCalledOnce();
+    expect(setActiveProviderId).toHaveBeenCalledWith("lyria");
+    expect(setStoredProviderId).toHaveBeenCalledWith("lyria");
   });
 });

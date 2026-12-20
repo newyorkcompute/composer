@@ -16,6 +16,7 @@ import type { AgentContextRef } from "../../../shared/agent-chat";
 import type { Track } from "@/lib/project";
 import { AGENT_AVAILABILITY_MESSAGE_ID } from "./AgentAvailabilityBanner";
 import { ChatContextChips } from "./ChatContextChips";
+import { ChatMusicProviderPicker } from "./ChatMusicProviderPicker";
 
 const TOOL_LABELS: Record<string, string> = {
   getProjectOverview: "Reading project",
@@ -26,12 +27,12 @@ const TOOL_LABELS: Record<string, string> = {
   generateDrums: "Generating drums",
   generateMelodyContinuation: "Generating melody",
   generateDropPack: "Generating drop pack",
-  generateAudio: "Composing audio with ElevenLabs",
+  generateAudio: "Composing audio",
   draftCompositionPlan: "Drafting composition plan",
-  generateAudioFromPlan: "Composing full arrangement with ElevenLabs",
-  inpaintAudioSelection: "Regenerating audio selection with ElevenLabs",
+  generateAudioFromPlan: "Composing full arrangement",
+  inpaintAudioSelection: "Regenerating audio selection",
   generateAudioWithReference: "Generating audio with reference conditioning",
-  separateAudioStems: "Separating audio stems with ElevenLabs",
+  separateAudioStems: "Separating audio stems",
   createTrack: "Creating track",
   repeatClips: "Repeating clips",
   moveClips: "Moving clips",
@@ -166,6 +167,7 @@ interface ChatPanelComposerFormProps {
   onAudioInpaintTargetClear: () => void;
   onAudioReferenceConditioningTargetClear: () => void;
   onAudioStemSeparationTargetClear: () => void;
+  onOpenSettings?: () => void;
 }
 
 export function ChatPanelComposerForm({
@@ -189,6 +191,7 @@ export function ChatPanelComposerForm({
   onAudioInpaintTargetClear,
   onAudioReferenceConditioningTargetClear,
   onAudioStemSeparationTargetClear,
+  onOpenSettings,
 }: ChatPanelComposerFormProps) {
   return (
     <form
@@ -259,6 +262,7 @@ export function ChatPanelComposerForm({
           </Button>
         )}
       </div>
+      <ChatMusicProviderPicker onOpenSettings={onOpenSettings} />
     </form>
   );
 }

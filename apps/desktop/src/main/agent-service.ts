@@ -14,6 +14,7 @@ import {
 } from "@composer/desktop/shared/agent-chat";
 import { AGENT_TOOL_DEFINITIONS } from "@composer/desktop/shared/agent-tools";
 import { formatProjectContext } from "@composer/desktop/shared/format-project-context";
+import type { MusicProviderId } from "@composer/desktop/shared/music-provider";
 import type { OpenAiResolvedConfig } from "@composer/desktop/shared/openai-settings";
 
 import {
@@ -44,11 +45,10 @@ Guidelines:
 - Operate within the user's bar-range selection and selected tracks when they exist.
 - When context refs are attached to a turn, treat them as the authoritative focus for that message (tracks, bars, sections, clips).
 - Prefer one generation preview per user request. If the user asks for several layers at once (e.g. "drums and bass"), you may call multiple generation tools in one turn; their patches accumulate into a single preview.
-- generateAudio renders real audio via ElevenLabs Music. Write rich prompts: genre, instrumentation, mood, energy, dynamics. Do not mention artist or band names. Tool results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default preview take—report autoSelectedStretch accurately, distinguish that default from an explicit user take switch, and never claim the user chose stretch unless they switched preview takes.
-- For full songs or multi-section pieces, use draftCompositionPlan first (free), present the section structure to the user for feedback, then generateAudioFromPlan. Put genre/instrumentation/vocal style in positive_styles (6-7 styles on the first chunk set the overall tone); use negative_styles liberally; section labels go in [brackets] inside text.
+- generateAudio renders real audio with the active music provider. Write rich prompts: genre, instrumentation, mood, energy, dynamics. Do not mention artist or band names. Tool results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default preview take—report autoSelectedStretch accurately, distinguish that default from an explicit user take switch, and never claim the user chose stretch unless they switched preview takes.
+- MUSIC_PROVIDER_GUIDANCE
 - To regenerate part of an existing audio clip, use inpaintAudioSelection on the selected clip and bar range. Ask for upload-cost confirmation before calling it when the clip has no stored provider song ID.
 - To generate a new layer influenced by an existing clip's groove or palette without changing the source, use generateAudioWithReference. This is conditioning, not inpainting: the source stays intact and a separate preview is created. Ask for confirmUploadCost:true before uploading when no provider song ID is stored.
-- To split one audio clip into provider stems on separate tracks, use separateAudioStems on the selected clip. Ask for confirmCost:true before any paid upload.
 - Keep replies short, concrete, and honest about what happened. Refer to bars as the user sees them (bar 1 = startBar 0).
 - You are collaborating on a song over many turns; use the conversation history to stay consistent with the direction of the track.`;
 
@@ -61,7 +61,24 @@ export type StreamTextFn = typeof streamText;
 export interface AgentServiceDeps {
   resolveConfig?: AgentConfigResolver;
   getStatus?: AgentStatusResolver;
+  getActiveMusicProviderId?: () => MusicProviderId;
   streamText?: StreamTextFn;
+}
+
+const ELEVENLABS_MUSIC_GUIDANCE = `- The active music provider is ElevenLabs. generateAudio is best for single layers up to 30 seconds.
+- For full songs or multi-section pieces, use draftCompositionPlan first (free), present the section structure to the user for feedback, then generateAudioFromPlan. Put genre/instrumentation/vocal style in positive_styles (6-7 styles on the first chunk set the overall tone); use negative_styles liberally; section labels go in [brackets] inside text.
+- To split one audio clip into provider stems on separate tracks, use separateAudioStems on the selected clip. Ask for confirmCost:true before any paid upload.`;
+
+const LYRIA_MUSIC_GUIDANCE = `- The active music provider is Google Lyria. Use generateAudio for layers up to 30 seconds. Do not call draftCompositionPlan, generateAudioFromPlan, or separateAudioStems; those tools are ElevenLabs-only. If the user asks for a multi-section song, stems, or sound profiles, say Lyria cannot do that and offer prompt generation or switching the Music provider to ElevenLabs.`;
+
+export function buildAgentSystemPrompt(
+  musicProviderId: MusicProviderId = "elevenlabs",
+): string {
+  const guidance =
+    musicProviderId === "lyria"
+      ? LYRIA_MUSIC_GUIDANCE
+      : ELEVENLABS_MUSIC_GUIDANCE;
+  return SYSTEM_PROMPT.replace("MUSIC_PROVIDER_GUIDANCE", guidance);
 }
 
 function buildAgentTools(): ToolSet {
@@ -107,6 +124,7 @@ export class AgentService {
   private readonly activeRequests = new Map<string, AbortController>();
   private readonly resolveConfig: AgentConfigResolver;
   private readonly getStatus: AgentStatusResolver;
+  private readonly getActiveMusicProviderId: () => MusicProviderId;
   private readonly runStreamText: StreamTextFn;
 
   constructor(deps: AgentServiceDeps = {}) {
@@ -118,6 +136,8 @@ export class AgentService {
     this.getStatus =
       deps.getStatus ??
       (async () => ({ configured: false }));
+    this.getActiveMusicProviderId =
+      deps.getActiveMusicProviderId ?? (() => "elevenlabs");
     this.runStreamText = deps.streamText ?? streamText;
   }
 
@@ -148,7 +168,7 @@ export class AgentService {
     try {
       const result = this.runStreamText({
         model: provider(config.model),
-        system: `${SYSTEM_PROMPT}\n\n${formatProjectContext(request.context, request.contextRefs)}`,
+        system: `${buildAgentSystemPrompt(this.getActiveMusicProviderId())}\n\n${formatProjectContext(request.context, request.contextRefs)}`,
         messages: await convertToModelMessages(request.messages as UIMessage[], {
           ignoreIncompleteToolCalls: true,
         }),

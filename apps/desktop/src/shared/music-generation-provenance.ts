@@ -369,12 +369,62 @@ export type ElevenLabsAudioGenerationMetadata = z.infer<
   typeof elevenLabsAudioGenerationMetadataSchema
 >;
 
+export const lyriaMusicModelIdSchema = z.union([
+  z.literal("lyria-4"),
+  z.literal("lyria-3-clip-preview"),
+]);
+
+export type LyriaMusicModelId = z.infer<typeof lyriaMusicModelIdSchema>;
+
+export const LYRIA_MUSIC_OUTPUT_FORMATS = ["audio/mpeg", "audio/wav"] as const;
+
+export const lyriaAudioGenerationMetadataSchema = z
+  .object({
+    provider: z.literal("lyria"),
+    modelId: lyriaMusicModelIdSchema,
+    prompt: z.string().trim().min(1).max(MAX_GENERATION_PROMPT_LENGTH),
+    generatedAt: z.string().datetime(),
+    barRange: barRangeSchema,
+    musicLengthMs: z.number().int().min(1).max(MUSIC_LENGTH_MS_MAX),
+    outputFormat: z.enum(LYRIA_MUSIC_OUTPUT_FORMATS),
+    generationMode: generationModeSchema.optional(),
+    providerPrompt: z
+      .string()
+      .trim()
+      .min(1)
+      .max(MAX_PROVIDER_PROMPT_LENGTH)
+      .optional(),
+    providerSongId: providerIdSchema.optional(),
+    sourceProviderSongId: providerIdSchema.optional(),
+    providerRequestId: providerIdSchema.optional(),
+    clientRequestId: clientRequestIdSchema.optional(),
+    sourceClipId: providerIdSchema.optional(),
+  })
+  .strict();
+
+export type LyriaAudioGenerationMetadata = z.infer<
+  typeof lyriaAudioGenerationMetadataSchema
+>;
+
+export const audioGenerationMetadataSchema = z.discriminatedUnion("provider", [
+  elevenLabsAudioGenerationMetadataSchema,
+  lyriaAudioGenerationMetadataSchema,
+]);
+
+export type AudioGenerationMetadata = z.infer<
+  typeof audioGenerationMetadataSchema
+>;
+
 export type MusicGenerationMode = z.infer<typeof generationModeSchema>;
 
 export const musicGenerationSuccessMetadataSchema = z
   .object({
     clientRequestId: clientRequestIdSchema,
     generationMode: generationModeSchema,
+    provider: z.enum(["elevenlabs", "lyria"]).optional(),
+    modelId: z
+      .union([elevenLabsMusicModelIdSchema, lyriaMusicModelIdSchema])
+      .optional(),
     providerPrompt: z
       .string()
       .trim()
@@ -427,6 +477,7 @@ export const musicGenerationSuccessMetadataSchema = z
     }
     if (
       metadata.generationMode === "inpaint" &&
+      metadata.provider !== "lyria" &&
       !metadata.submittedCompositionPlan
     ) {
       ctx.addIssue({
@@ -438,6 +489,7 @@ export const musicGenerationSuccessMetadataSchema = z
     }
     if (
       metadata.generationMode === "referenceConditioning" &&
+      metadata.provider !== "lyria" &&
       !metadata.submittedCompositionPlan
     ) {
       ctx.addIssue({
@@ -479,6 +531,13 @@ export const credentialSafeElevenLabsAudioGenerationMetadataV7Schema =
 
 export const credentialSafeElevenLabsAudioGenerationMetadataSchema =
   credentialSafePipe(elevenLabsAudioGenerationMetadataSchema);
+
+export const credentialSafeLyriaAudioGenerationMetadataSchema =
+  credentialSafePipe(lyriaAudioGenerationMetadataSchema);
+
+export const credentialSafeAudioGenerationMetadataSchema = credentialSafePipe(
+  audioGenerationMetadataSchema,
+);
 
 export const credentialSafeMusicGenerationSuccessMetadataSchema =
   credentialSafePipe(musicGenerationSuccessMetadataSchema);
@@ -562,6 +621,18 @@ export function parseElevenLabsAudioGenerationMetadata(
   value: unknown,
 ): ElevenLabsAudioGenerationMetadata {
   return credentialSafeElevenLabsAudioGenerationMetadataSchema.parse(value);
+}
+
+export function parseAudioGenerationMetadata(
+  value: unknown,
+): AudioGenerationMetadata {
+  return credentialSafeAudioGenerationMetadataSchema.parse(value);
+}
+
+export function isElevenLabsAudioGenerationMetadata(
+  metadata: AudioGenerationMetadata | undefined,
+): metadata is ElevenLabsAudioGenerationMetadata {
+  return metadata?.provider === "elevenlabs";
 }
 
 export function safeParseElevenLabsAudioGenerationMetadata(value: unknown) {
@@ -672,6 +743,45 @@ export function mergeGenerationSuccessMetadata(
   return parseMusicGenerationSuccessMetadata(success);
 }
 
+export function buildLyriaGenerationMetadata(input: {
+  userPrompt: string;
+  barRange: z.infer<typeof barRangeSchema>;
+  musicLengthMs: number;
+  generatedAt?: string;
+  success: MusicGenerationSuccessMetadata;
+}): LyriaAudioGenerationMetadata {
+  const modelId =
+    input.success.modelId === "lyria-4" ||
+    input.success.modelId === "lyria-3-clip-preview"
+      ? input.success.modelId
+      : input.musicLengthMs <= 30_000
+        ? "lyria-3-clip-preview"
+        : "lyria-4";
+  return parseAudioGenerationMetadata({
+    provider: "lyria",
+    modelId,
+    prompt: input.userPrompt.trim(),
+    generatedAt: input.generatedAt ?? new Date().toISOString(),
+    musicLengthMs: input.musicLengthMs,
+    barRange: input.barRange,
+    outputFormat: "audio/mpeg",
+    generationMode: input.success.generationMode,
+    clientRequestId: input.success.clientRequestId,
+    ...(input.success.providerPrompt
+      ? { providerPrompt: input.success.providerPrompt }
+      : {}),
+    ...(input.success.providerSongId
+      ? { providerSongId: input.success.providerSongId }
+      : {}),
+    ...(input.success.sourceProviderSongId
+      ? { sourceProviderSongId: input.success.sourceProviderSongId }
+      : {}),
+    ...(input.success.providerRequestId
+      ? { providerRequestId: input.success.providerRequestId }
+      : {}),
+  }) as LyriaAudioGenerationMetadata;
+}
+
 export function assembleClipGenerationMetadata(input: {
   userPrompt: string;
   barRange: z.infer<typeof barRangeSchema>;
@@ -681,7 +791,26 @@ export function assembleClipGenerationMetadata(input: {
   providerPrompt?: string;
   compositionPlan?: CompositionPlan;
   sourceClipId?: string;
-}): ElevenLabsAudioGenerationMetadata {
+}): AudioGenerationMetadata {
+  if (input.success.provider === "lyria") {
+    const metadata = buildLyriaGenerationMetadata({
+      userPrompt: input.userPrompt,
+      barRange: input.barRange,
+      musicLengthMs: input.musicLengthMs,
+      generatedAt: input.generatedAt,
+      success: mergeGenerationSuccessMetadata(input.success, {
+        providerPrompt: input.providerPrompt,
+      }),
+    });
+    if (!input.sourceClipId) {
+      return metadata;
+    }
+    return parseAudioGenerationMetadata({
+      ...metadata,
+      sourceClipId: input.sourceClipId,
+    });
+  }
+
   const metadata = buildElevenLabsGenerationMetadata({
     userPrompt: input.userPrompt,
     barRange: input.barRange,
@@ -702,176 +831,3 @@ export function assembleClipGenerationMetadata(input: {
 }
 
 export const ELEVENLABS_RIGHTS_NOTICE_VERSION = "elevenlabs-terms-v1";
-
-export const ELEVENLABS_RIGHTS_NOTICE_TEXT =
-  "Usage rights depend on your ElevenLabs plan and terms; Composer does not grant additional rights.";
-
-export interface AudioProvenanceDisplayRow {
-  label: string;
-  value: string;
-}
-
-export interface AudioProvenanceDisplay {
-  rows: AudioProvenanceDisplayRow[];
-  rightsText: string;
-  exportData: ElevenLabsAudioGenerationMetadata;
-}
-
-function formatGeneratedTimestamp(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) {
-    return iso;
-  }
-  return date.toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
-
-function formatBarRangeLabel(barRange: z.infer<typeof barRangeSchema>): string {
-  return `Bars ${barRange.startBar + 1}–${barRange.endBar}`;
-}
-
-export function buildAudioProvenanceDisplay(
-  metadata: ElevenLabsAudioGenerationMetadata,
-): AudioProvenanceDisplay {
-  const rows: AudioProvenanceDisplayRow[] = [
-    { label: "User prompt", value: metadata.prompt },
-  ];
-
-  if (
-    metadata.providerPrompt &&
-    metadata.providerPrompt.trim() !== metadata.prompt.trim()
-  ) {
-    rows.push({
-      label: "Provider prompt",
-      value: metadata.providerPrompt,
-    });
-  }
-
-  rows.push(
-    {
-      label: "Model / output",
-      value: `${metadata.modelId} · ${metadata.outputFormat}`,
-    },
-    {
-      label: "Generated",
-      value: formatGeneratedTimestamp(metadata.generatedAt),
-    },
-    {
-      label: "Requested duration",
-      value: `${Math.round(metadata.musicLengthMs / 1000)}s · ${formatBarRangeLabel(metadata.barRange)}`,
-    },
-  );
-
-  if (metadata.submittedCompositionPlan) {
-    rows.push({
-      label: "Plan sections",
-      value: String(metadata.submittedCompositionPlan.chunks.length),
-    });
-  }
-
-  if (metadata.providerCompositionPlan) {
-    rows.push({
-      label: "Provider plan sections",
-      value: String(metadata.providerCompositionPlan.chunks.length),
-    });
-  }
-
-  if (metadata.songMetadata?.title) {
-    rows.push({
-      label: "Song title",
-      value: metadata.songMetadata.title,
-    });
-  }
-
-  if (metadata.songMetadata?.genres && metadata.songMetadata.genres.length > 0) {
-    rows.push({
-      label: "Genres",
-      value: metadata.songMetadata.genres.join(", "),
-    });
-  }
-
-  if (
-    metadata.songMetadata?.languages &&
-    metadata.songMetadata.languages.length > 0
-  ) {
-    rows.push({
-      label: "Languages",
-      value: metadata.songMetadata.languages.join(", "),
-    });
-  }
-
-  if (metadata.songMetadata?.explicit !== undefined) {
-    rows.push({
-      label: "Explicit",
-      value: metadata.songMetadata.explicit ? "Yes" : "No",
-    });
-  }
-
-  if (metadata.wordTimestamps && metadata.wordTimestamps.length > 0) {
-    rows.push({
-      label: "Word timestamps",
-      value: String(metadata.wordTimestamps.length),
-    });
-  }
-
-  if (metadata.waveformVisual && metadata.waveformVisual.length > 0) {
-    rows.push({
-      label: "Waveform samples",
-      value: String(metadata.waveformVisual.length),
-    });
-  }
-
-  if (metadata.providerRequestId) {
-    rows.push({
-      label: "Provider request ID",
-      value: metadata.providerRequestId,
-    });
-  }
-
-  if (metadata.providerTraceId) {
-    rows.push({
-      label: "Provider trace ID",
-      value: metadata.providerTraceId,
-    });
-  }
-
-  if (metadata.providerSongId) {
-    rows.push({
-      label: "Provider song ID",
-      value: metadata.providerSongId,
-    });
-  }
-
-  if (metadata.providerSongIdConflict) {
-    rows.push({
-      label: "Song ID note",
-      value: metadata.streamProviderSongId
-        ? `Header song ID differs from stream ID (${metadata.streamProviderSongId})`
-        : "Header song ID differs from stream ID",
-    });
-  }
-
-  if (metadata.clientRequestId) {
-    rows.push({
-      label: "Client request ID",
-      value: metadata.clientRequestId,
-    });
-  }
-
-  if (metadata.finetuneId) {
-    rows.push({
-      label: "Sound profile",
-      value: metadata.finetuneStrength !== undefined
-        ? `${metadata.finetuneId} · strength ${metadata.finetuneStrength.toFixed(2)}`
-        : metadata.finetuneId,
-    });
-  }
-
-  return {
-    rows,
-    rightsText: ELEVENLABS_RIGHTS_NOTICE_TEXT,
-    exportData: metadata,
-  };
-}

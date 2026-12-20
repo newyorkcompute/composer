@@ -1,7 +1,11 @@
 import { ipcMain } from "electron";
 
+import { musicProviderIdSchema } from "../../shared/music-provider-settings";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
+import type { GeminiSettingsService } from "../gemini-settings-service";
+import type { MusicProviderRegistry } from "../music-providers";
+import type { MusicProviderSelectionStore } from "../music-provider-selection-store";
 import type { OpenAiSettingsService } from "../openai-settings-service";
 import type { TrustedWindow } from "./trusted-window";
 
@@ -9,6 +13,9 @@ export function registerSettingsIpcHandlers(
   trustedWindow: TrustedWindow,
   elevenLabsSettings: ElevenLabsSettingsService,
   openAiSettings: OpenAiSettingsService,
+  geminiSettings: GeminiSettingsService,
+  musicProviders: MusicProviderRegistry,
+  musicProviderSelection: MusicProviderSelectionStore,
 ): void {
   ipcMain.handle(IPC_CHANNELS.settingsGetElevenLabs, (event) => {
     trustedWindow(event);
@@ -46,4 +53,36 @@ export function registerSettingsIpcHandlers(
     trustedWindow(event);
     return openAiSettings.testConnection();
   });
+
+  ipcMain.handle(IPC_CHANNELS.settingsGetGemini, (event) => {
+    trustedWindow(event);
+    return geminiSettings.getStatus();
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsSetGemini, (event, apiKey: unknown) => {
+    trustedWindow(event);
+    return geminiSettings.setApiKey(apiKey);
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsRemoveGemini, (event) => {
+    trustedWindow(event);
+    return geminiSettings.removeApiKey();
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsTestGemini, (event) => {
+    trustedWindow(event);
+    return geminiSettings.testConnection();
+  });
+
+  ipcMain.handle(IPC_CHANNELS.settingsGetMusicProvider, (event) => {
+    trustedWindow(event);
+    return { activeProviderId: musicProviders.getActiveProviderId() };
+  });
+  ipcMain.handle(
+    IPC_CHANNELS.settingsSetMusicProvider,
+    async (event, providerId: unknown) => {
+      trustedWindow(event);
+      const activeProviderId = musicProviderIdSchema.parse(providerId);
+      musicProviders.setActiveProviderId(activeProviderId);
+      await musicProviderSelection.set(activeProviderId);
+      return { activeProviderId };
+    },
+  );
 }

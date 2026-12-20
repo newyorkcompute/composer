@@ -19,6 +19,14 @@ vi.mock("./ElevenLabsSettingsSection", () => ({
   ElevenLabsSettingsSection: () => null,
 }));
 
+vi.mock("./GeminiSettingsSection", () => ({
+  GeminiSettingsSection: () => null,
+}));
+
+vi.mock("./MusicProviderSettingsSection", () => ({
+  MusicProviderSettingsSection: () => null,
+}));
+
 vi.mock("./SoundProfilesSection", () => ({
   SoundProfilesSection: () => null,
 }));
@@ -69,6 +77,12 @@ function createComposerMock(): ComposerDesktopApi {
       setElevenLabs: vi.fn(),
       removeElevenLabs: vi.fn(),
       testElevenLabs: vi.fn(),
+      getGemini: vi.fn(),
+      setGemini: vi.fn(),
+      removeGemini: vi.fn(),
+      testGemini: vi.fn(),
+      getMusicProvider: vi.fn(),
+      setMusicProvider: vi.fn(),
     },
     projects: {
       open: vi.fn(),

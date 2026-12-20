@@ -4,16 +4,18 @@ import {
 } from "@composer/desktop/shared/music-provider";
 
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
+import type { GeminiSettingsService } from "../gemini-settings-service";
 import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
 import { ElevenLabsMusicProvider } from "./elevenlabs-music-provider";
+import { LyriaMusicProvider } from "./lyria-music-provider";
 import type { MusicAudioProvider } from "./music-audio-provider";
 
 export type MusicProviderRegistryDeps = {
   elevenLabsSettings: ElevenLabsSettingsService;
   finetuneSelection: MusicFinetuneSelectionService;
+  geminiSettings?: GeminiSettingsService;
   /**
-   * Active provider id. Only `elevenlabs` is implemented; other ids throw until
-   * a Lyria adapter is registered.
+   * Active provider id. Defaults to ElevenLabs.
    */
   activeProviderId?: MusicProviderId;
 };
@@ -27,8 +29,19 @@ export class MusicProviderRegistry {
       settings: deps.elevenLabsSettings,
       finetuneSelection: deps.finetuneSelection,
     });
-    this.providers = new Map([["elevenlabs", elevenlabs]]);
+    this.providers = new Map<MusicProviderId, MusicAudioProvider>([
+      ["elevenlabs", elevenlabs],
+    ]);
+    if (deps.geminiSettings) {
+      this.providers.set(
+        "lyria",
+        new LyriaMusicProvider({ settings: deps.geminiSettings }),
+      );
+    }
     this.activeProviderId = deps.activeProviderId ?? DEFAULT_MUSIC_PROVIDER_ID;
+    if (!this.providers.has(this.activeProviderId)) {
+      this.activeProviderId = DEFAULT_MUSIC_PROVIDER_ID;
+    }
   }
 
   getActive(): MusicAudioProvider {
@@ -41,11 +54,14 @@ export class MusicProviderRegistry {
     return provider;
   }
 
+  getActiveProviderId(): MusicProviderId {
+    return this.activeProviderId;
+  }
+
   list(): readonly MusicAudioProvider[] {
     return [...this.providers.values()];
   }
 
-  /** Test / future Settings hook. */
   setActiveProviderId(providerId: MusicProviderId): void {
     if (!this.providers.has(providerId)) {
       throw new Error(`Music provider "${providerId}" is not registered.`);
