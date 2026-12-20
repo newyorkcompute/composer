@@ -244,7 +244,7 @@ export interface ComposerDesktopApi {
       | MusicProviderFailureEnvelope
       | MusicStemSeparationConfirmationRequiredEnvelope
     >;
-    /** Drafts an ElevenLabs composition plan (free; no credits). */
+    /** Drafts a composition plan via the active music provider (ElevenLabs today). */
     plan(
       request: MusicPlanRequest,
     ): Promise<CompositionPlan | MusicProviderFailureEnvelope>;
