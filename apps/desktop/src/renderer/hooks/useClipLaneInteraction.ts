@@ -226,6 +226,7 @@ export function useClipLaneInteraction({
     snapModeRef,
     beatsPerBar,
     resolveMoveItems,
+    resolveTrackIndexFromClientY,
     setClipSelection,
     setClipIdsSelection,
   });

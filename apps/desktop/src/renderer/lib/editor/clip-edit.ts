@@ -192,6 +192,7 @@ export function movePreviewFingerprint(
     ClipId,
     {
       clip: Pick<MidiClip | AudioClip, "startBeat" | "durationBeats"> &
+        Partial<Pick<MidiClip | AudioClip, "trackId">> &
         Partial<
           Pick<
             MidiClip,
@@ -218,7 +219,7 @@ export function movePreviewFingerprint(
     .sort(([leftId], [rightId]) => leftId.localeCompare(rightId))
     .map(([clipId, entry]) => {
       const clip = entry.clip;
-      return `${clipId}:${clip.startBeat}:${clip.durationBeats}:${clip.loopOffsetBeats}:${clip.loopLengthBeats}:${clip.sourceOffsetBeats}:${clip.gain}:${clip.fadeInBeats}:${clip.fadeOutBeats}:${clip.fadeInOffsetBeats}:${clip.fadeOutOffsetBeats}:${clip.fadeOutAnchorBeats}:${previewAlignmentFingerprint(clip.alignment)}`;
+      return `${clipId}:${clip.trackId}:${clip.startBeat}:${clip.durationBeats}:${clip.loopOffsetBeats}:${clip.loopLengthBeats}:${clip.sourceOffsetBeats}:${clip.gain}:${clip.fadeInBeats}:${clip.fadeOutBeats}:${clip.fadeInOffsetBeats}:${clip.fadeOutOffsetBeats}:${clip.fadeOutAnchorBeats}:${previewAlignmentFingerprint(clip.alignment)}`;
     })
     .join("|");
 }
@@ -1122,7 +1123,7 @@ function clampedGroupMoveDelta(
   return nextStart - bounds.minStartBeat;
 }
 
-function resolveDestinationTrack(
+export function resolveDestinationTrack(
   destinationTracks: readonly DestinationTrackRef[],
   anchorTrackIndex: number,
   trackOffset: number,
