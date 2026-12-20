@@ -168,6 +168,9 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
         selection: selectionAfterClipRemoval(project, clip),
       };
     }
+    case "relocateMidiClip":
+    case "relocateAudioClip":
+      return relocateClipBetweenTracks(project, patch);
     case "setMidiClipNotes":
       return mapMidiTrack(project, patch.trackId, (track) => ({
         ...track,
@@ -211,6 +214,41 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
       return _exhaustive;
     }
   }
+}
+
+function relocateClipBetweenTracks(
+  project: Project,
+  patch: Extract<ProjectPatch, { type: "relocateMidiClip" | "relocateAudioClip" }>,
+): Project {
+  if (patch.fromTrackId === patch.toTrackId) return project;
+
+  if (patch.type === "relocateMidiClip") {
+    const clip = findMidiClip(project, patch.fromTrackId, patch.clip.id);
+    const destination = findMidiTrack(project, patch.toTrackId);
+    if (!clip || !destination) return project;
+    const withoutSource = mapMidiTrack(project, patch.fromTrackId, (track) => ({
+      ...track,
+      clips: track.clips.filter((candidate) => candidate.id !== patch.clip.id),
+    }));
+    const next = mapMidiTrack(withoutSource, patch.toTrackId, (track) => ({
+      ...track,
+      clips: [...track.clips, { ...patch.clip, trackId: patch.toTrackId }],
+    }));
+    return { ...next, selection: selectionAfterClipRelocate(next) };
+  }
+
+  const clip = findAudioClip(project, patch.fromTrackId, patch.clip.id);
+  const destination = findAudioTrack(project, patch.toTrackId);
+  if (!clip || !destination) return project;
+  const withoutSource = mapAudioTrack(project, patch.fromTrackId, (track) => ({
+    ...track,
+    clips: track.clips.filter((candidate) => candidate.id !== patch.clip.id),
+  }));
+  const next = mapAudioTrack(withoutSource, patch.toTrackId, (track) => ({
+    ...track,
+    clips: [...track.clips, { ...patch.clip, trackId: patch.toTrackId }],
+  }));
+  return { ...next, selection: selectionAfterClipRelocate(next) };
 }
 
 function mapMidiTrack(
@@ -282,6 +320,26 @@ export function normalizeTrackName(name: string): string | null {
 }
 
 export { MAX_SECTION_NAME_LENGTH, normalizeSectionName } from "./section-mutations";
+
+export function selectionAfterClipRelocate(
+  project: Project,
+): Project["selection"] {
+  const selectedClipIds = new Set(project.selection.clipIds);
+  const trackIds: TrackId[] = [];
+  const seenTrackIds = new Set<TrackId>();
+  for (const track of project.tracks) {
+    for (const clip of track.clips) {
+      if (!selectedClipIds.has(clip.id) || seenTrackIds.has(track.id)) continue;
+      seenTrackIds.add(track.id);
+      trackIds.push(track.id);
+    }
+  }
+
+  return {
+    ...project.selection,
+    trackIds: trackIds.length > 0 ? trackIds : project.selection.trackIds,
+  };
+}
 
 export function selectionAfterClipRemoval(
   project: Project,

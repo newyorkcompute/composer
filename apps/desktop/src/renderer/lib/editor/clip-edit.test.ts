@@ -140,6 +140,19 @@ describe("clip-edit", () => {
     expect(movePreviewFingerprint(first)).not.toBe(movePreviewFingerprint(moved));
   });
 
+  it("fingerprints move previews by destination track", () => {
+    const source = new Map([
+      ["clip-a", { clip: { trackId: "trk-a", startBeat: 8, durationBeats: 4 } }],
+    ]);
+    const relocated = new Map([
+      ["clip-a", { clip: { trackId: "trk-b", startBeat: 8, durationBeats: 4 } }],
+    ]);
+
+    expect(movePreviewFingerprint(source)).not.toBe(
+      movePreviewFingerprint(relocated),
+    );
+  });
+
   it("fingerprints move previews by alignment metadata", () => {
     const alignment = {
       requestedDurationSeconds: 8,

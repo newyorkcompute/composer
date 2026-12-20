@@ -9,7 +9,6 @@ import {
   type RefObject,
 } from "react";
 import {
-  buildClipGroupMovePatches,
   movePreviewFingerprint,
   projectEndBeat,
   resizeMidiClipContent,
@@ -18,6 +17,12 @@ import {
   type ClipGroupItem,
   type SnapMode,
 } from "@/lib/editor/clip-edit";
+import {
+  buildClipGroupArrangementMove,
+  destinationTracksFromProject,
+  previewMapFromClipGroupItems,
+  resolveClipGroupTrackOffset,
+} from "@/lib/editor/clip-track-move";
 import {
   audioSourceDurationBeats,
   resizeAudioClipLoop,
@@ -73,6 +78,7 @@ type ClipDragState = {
   startClientX: number;
   startClientY: number;
   lastClientX: number;
+  lastClientY: number;
   didDrag: boolean;
   canDrag: boolean;
   additive: boolean;
@@ -111,6 +117,7 @@ export type UseClipDragOptions = {
     clipId: ClipId,
     selectedIds: readonly ClipId[],
   ) => ClipGroupItem[];
+  resolveTrackIndexFromClientY: (clientY: number) => number | null;
   setClipSelection: (clipId: ClipId, trackId: TrackId, additive: boolean) => void;
   setClipIdsSelection: (clipIds: readonly ClipId[]) => void;
 };
@@ -125,6 +132,7 @@ export function useClipDrag({
   snapModeRef,
   beatsPerBar,
   resolveMoveItems,
+  resolveTrackIndexFromClientY,
   setClipSelection,
   setClipIdsSelection,
 }: UseClipDragOptions) {
@@ -137,8 +145,9 @@ export function useClipDrag({
   > | null>(null);
 
   const applyMovePreview = useCallback(
-    (drag: ClipDragState, clientX: number, _clientY: number) => {
+    (drag: ClipDragState, clientX: number, clientY: number) => {
       drag.lastClientX = clientX;
+      drag.lastClientY = clientY;
       const currentProject = projectRef.current;
       const maxBeat = projectEndBeat(currentProject.lengthBars, beatsPerBar);
       const snap = snapBeatsForMode(snapModeRef.current, beatsPerBar);
@@ -292,35 +301,36 @@ export function useClipDrag({
         return;
       }
 
-      const patches = buildClipGroupMovePatches(
+      const destinationTracks = destinationTracksFromProject(currentProject.tracks);
+      const trackOffset = resolveClipGroupTrackOffset(
         drag.moveItems,
+        drag.clipId,
+        resolveTrackIndexFromClientY(clientY),
+        destinationTracks,
+      );
+      const moved = buildClipGroupArrangementMove({
+        items: drag.moveItems,
         rawDeltaBeats,
         maxBeat,
         snap,
-      );
-      if (!patches) {
-        const baseline = new Map<ClipId, MovePreviewEntry>();
-        for (const item of drag.moveItems) {
-          baseline.set(item.clip.id, {
-            kind: item.kind,
-            clip: item.clip,
-          });
-        }
-        commitPreview(baseline);
+        trackOffset,
+        destinationTracks,
+      });
+      if (!moved) {
+        commitPreview(previewMapFromClipGroupItems(drag.moveItems));
         return;
       }
 
-      const next = new Map<ClipId, MovePreviewEntry>();
-      for (const patch of patches) {
-        if (patch.type === "replaceMidiClip") {
-          next.set(patch.clipId, { kind: "midi", clip: patch.clip });
-        } else if (patch.type === "replaceAudioClip") {
-          next.set(patch.clipId, { kind: "audio", clip: patch.clip });
-        }
-      }
-      commitPreview(next);
+      commitPreview(previewMapFromClipGroupItems(moved.items));
     },
-    [beatsPerBar, clipDragRef, pixelsPerBeatRef, projectRef, snapModeRef],
+    [
+      beatsPerBar,
+      clipDragRef,
+      pixelsPerBeatRef,
+      projectRef,
+      resolveTrackIndexFromClientY,
+      snapModeRef,
+    ],
   );
 
   const queueMovePreview = useCallback(
@@ -364,6 +374,7 @@ export function useClipDrag({
       }
 
       let commitClientX = drag.lastClientX;
+      let commitClientY = drag.lastClientY;
 
       if (drag.didDrag && drag.canDrag && commit) {
         const flushed = resolveClipDragFlushClient(
@@ -371,11 +382,12 @@ export function useClipDrag({
           finalClientY,
           drag.pendingMoveClient,
           drag.lastClientX,
-          drag.startClientY,
+          drag.lastClientY,
         );
         drag.pendingMoveClient = null;
         applyMovePreview(drag, flushed.clientX, flushed.clientY);
         commitClientX = flushed.clientX;
+        commitClientY = flushed.clientY;
       } else {
         drag.pendingMoveClient = null;
       }
@@ -427,16 +439,27 @@ export function useClipDrag({
               });
             }
           } else if (drag.mode === "move" && drag.moveItems.length > 0) {
-            const patches = buildClipGroupMovePatches(
+            const destinationTracks = destinationTracksFromProject(
+              currentProject.tracks,
+            );
+            const trackOffset = resolveClipGroupTrackOffset(
               drag.moveItems,
-              rawDelta,
+              drag.clipId,
+              resolveTrackIndexFromClientY(commitClientY),
+              destinationTracks,
+            );
+            const moved = buildClipGroupArrangementMove({
+              items: drag.moveItems,
+              rawDeltaBeats: rawDelta,
               maxBeat,
               snap,
-            );
-            if (patches && patches.length > 0) {
+              trackOffset,
+              destinationTracks,
+            });
+            if (moved && moved.patches.length > 0) {
               dispatchRef.current({
                 type: "COMMIT_PATCHES",
-                patches,
+                patches: moved.patches,
               });
             }
           }
@@ -486,6 +509,7 @@ export function useClipDrag({
       dispatchRef,
       pixelsPerBeatRef,
       projectRef,
+      resolveTrackIndexFromClientY,
       setClipSelection,
       snapModeRef,
       suppressLaneClickRef,
@@ -547,6 +571,7 @@ export function useClipDrag({
         startClientX: event.clientX,
         startClientY: event.clientY,
         lastClientX: event.clientX,
+        lastClientY: event.clientY,
         didDrag: false,
         canDrag,
         additive: event.shiftKey || event.metaKey || event.ctrlKey,

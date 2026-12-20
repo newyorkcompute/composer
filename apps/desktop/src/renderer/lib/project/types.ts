@@ -201,6 +201,18 @@ export type ProjectPatch =
   | { type: "replaceAudioClip"; trackId: TrackId; clipId: ClipId; clip: AudioClip }
   | { type: "removeMidiClip"; trackId: TrackId; clipId: ClipId }
   | { type: "removeAudioClip"; trackId: TrackId; clipId: ClipId }
+  | {
+      type: "relocateMidiClip";
+      fromTrackId: TrackId;
+      toTrackId: TrackId;
+      clip: MidiClip;
+    }
+  | {
+      type: "relocateAudioClip";
+      fromTrackId: TrackId;
+      toTrackId: TrackId;
+      clip: AudioClip;
+    }
   | { type: "setMidiClipNotes"; trackId: TrackId; clipId: ClipId; notes: readonly MidiNote[] }
   | {
       type: "setClipColor";

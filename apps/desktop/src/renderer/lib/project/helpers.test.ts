@@ -78,6 +78,46 @@ describe("applyPatches", () => {
     }
   });
 
+  it("relocates a MIDI clip to another track and keeps it selected", () => {
+    const drums = DEMO_PROJECT.tracks.find((track) => track.id === "trk-drums");
+    const chords = DEMO_PROJECT.tracks.find((track) => track.id === "trk-chords");
+    if (!drums || drums.kind !== "midi" || !chords || chords.kind !== "midi") {
+      throw new Error("Demo project must contain drums and chords MIDI tracks.");
+    }
+    const clip = drums.clips[0];
+    const project = {
+      ...DEMO_PROJECT,
+      selection: {
+        ...DEMO_PROJECT.selection,
+        clipIds: [clip.id],
+        trackIds: [drums.id],
+      },
+    };
+
+    const next = applyPatches(project, [
+      {
+        type: "relocateMidiClip",
+        fromTrackId: drums.id,
+        toTrackId: chords.id,
+        clip: { ...clip, trackId: chords.id },
+      },
+    ]);
+
+    const source = next.tracks.find((track) => track.id === drums.id);
+    const destination = next.tracks.find((track) => track.id === chords.id);
+    expect(source?.kind === "midi" && source.clips.some((candidate) => candidate.id === clip.id)).toBe(
+      false,
+    );
+    expect(
+      destination?.kind === "midi" &&
+        destination.clips.some(
+          (candidate) => candidate.id === clip.id && candidate.trackId === chords.id,
+        ),
+    ).toBe(true);
+    expect(next.selection.clipIds).toEqual([clip.id]);
+    expect(next.selection.trackIds).toEqual([chords.id]);
+  });
+
   it("addSection patch matches ADD_SECTION validation", () => {
     const emptySectionsProject = {
       ...DEMO_PROJECT,

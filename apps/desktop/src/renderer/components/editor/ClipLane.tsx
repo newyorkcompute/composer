@@ -8,6 +8,7 @@ import { useSetSelectionBarRange } from "@/hooks/useArrangementSession";
 import { useProjectContent } from "@/hooks/useProjectStore";
 import { useTrackReorderPreview } from "@/hooks/useTrackReorderPreview";
 import { projectEndBeat } from "@/lib/editor/clip-edit";
+import { clipsForTrackWithMovePreview } from "@/lib/editor/clip-track-move";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import { audioSourceDurationBeats } from "@/lib/editor/audio-clip-edit";
 import { isTrackAudible } from "@/lib/audio/track-audible";
@@ -20,7 +21,7 @@ import {
 import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
 import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
 import { isPreviewOnlyClip } from "@/lib/project";
-import type { AudioClip, BarRange, MidiClip } from "@/lib/project";
+import type { AudioClip, BarRange } from "@/lib/project";
 import { filterClipsInViewport } from "@/lib/editor/viewport-window";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ArrangementDropGuide } from "@/lib/editor/drop-import-options";
@@ -159,7 +160,11 @@ export function ClipLane({
           const trackIndex = viewport.trackIndexRange.startIndex + sliceIndex;
           const isAudible = isTrackAudible(track, displayTracks);
           const visibleClips = filterClipsInViewport(
-            track.clips as readonly (MidiClip | AudioClip)[],
+            clipsForTrackWithMovePreview(
+              track,
+              displayTracks,
+              movePreviewByClipId,
+            ),
             viewport.beatRange,
             alwaysKeepClipIds,
           );

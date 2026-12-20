@@ -113,6 +113,8 @@ function createHookOptions(
   project: Project,
   dispatch: (action: StoreAction) => void,
   resolveMoveItems?: UseClipDragOptions["resolveMoveItems"],
+  resolveTrackIndexFromClientY: UseClipDragOptions["resolveTrackIndexFromClientY"] = () =>
+    null,
 ) {
   const clipGroupItems = buildClipGroupItems(project.tracks);
   const clipDragRef = { current: null as unknown };
@@ -151,6 +153,7 @@ function createHookOptions(
       snapModeRef,
       beatsPerBar: 4,
       resolveMoveItems: resolveMoveItems ?? defaultResolve,
+      resolveTrackIndexFromClientY,
       setClipSelection,
       setClipIdsSelection,
     },
@@ -633,5 +636,239 @@ describe("useClipDrag", () => {
     expect(options.refs.clipDragRef.current).toBeNull();
     expect(dispatch).not.toHaveBeenCalled();
     expect(result.current.movePreviewByClipId).toBeNull();
+  });
+
+  it("relocates a MIDI clip onto another MIDI track", async () => {
+    const dispatch = vi.fn<(action: StoreAction) => void>();
+    const project = arrangementProject(MOVE_CLIP);
+    const options = createHookOptions(
+      project,
+      dispatch,
+      undefined,
+      (clientY) => (clientY >= 80 ? 1 : 0),
+    );
+
+    const { result } = renderHook(() => useClipDrag(options.hookProps));
+    const target = document.createElement("div");
+    target.setPointerCapture = vi.fn();
+    document.body.appendChild(target);
+
+    act(() => {
+      result.current.beginClipDrag(
+        createBeginEvent(target, { clientX: 200, clientY: 40 }),
+        drumsTrack(project),
+        MOVE_CLIP,
+        "move",
+        false,
+      );
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerId: 1,
+          clientX: 200,
+          clientY: 96,
+          bubbles: true,
+        }),
+      );
+    });
+    await flushRaf();
+
+    expect(result.current.movePreviewByClipId?.get(MOVE_CLIP.id)?.clip.trackId).toBe(
+      "trk-chords",
+    );
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointerup", {
+          pointerId: 1,
+          clientX: 200,
+          clientY: 96,
+          bubbles: true,
+        }),
+      );
+    });
+
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "COMMIT_PATCHES",
+        patches: [
+          expect.objectContaining({
+            type: "relocateMidiClip",
+            fromTrackId: "trk-drums",
+            toTrackId: "trk-chords",
+            clip: expect.objectContaining({
+              id: MOVE_CLIP.id,
+              trackId: "trk-chords",
+              startBeat: MOVE_CLIP.startBeat,
+            }),
+          }),
+        ],
+      }),
+    );
+    target.remove();
+  });
+
+  it("relocates an audio clip onto another audio track", async () => {
+    const dispatch = vi.fn<(action: StoreAction) => void>();
+    const secondAudioTrack = {
+      ...DEMO_AUDIO_TRACK,
+      id: "trk-vox-2",
+      name: "Vocals 2",
+      clips: [],
+    };
+    const project = {
+      ...arrangementAudioProject(AUDIO_CLIP),
+      tracks: [
+        ...arrangementAudioProject(AUDIO_CLIP).tracks,
+        secondAudioTrack,
+      ],
+    };
+    const sourceIndex = project.tracks.findIndex(
+      (track) => track.id === AUDIO_CLIP.trackId,
+    );
+    const destIndex = project.tracks.findIndex((track) => track.id === "trk-vox-2");
+    const options = createHookOptions(
+      project,
+      dispatch,
+      undefined,
+      (clientY) => (clientY >= 80 ? destIndex : sourceIndex),
+    );
+
+    const { result } = renderHook(() => useClipDrag(options.hookProps));
+    const target = document.createElement("div");
+    target.setPointerCapture = vi.fn();
+    document.body.appendChild(target);
+
+    act(() => {
+      result.current.beginClipDrag(
+        createBeginEvent(target, { clientX: 200, clientY: 40 }),
+        audioTrack(project),
+        AUDIO_CLIP,
+        "move",
+        false,
+      );
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerId: 1,
+          clientX: 200,
+          clientY: 96,
+          bubbles: true,
+        }),
+      );
+    });
+    await flushRaf();
+
+    expect(result.current.movePreviewByClipId?.get(AUDIO_CLIP.id)?.clip.trackId).toBe(
+      "trk-vox-2",
+    );
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointerup", {
+          pointerId: 1,
+          clientX: 200,
+          clientY: 96,
+          bubbles: true,
+        }),
+      );
+    });
+
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "COMMIT_PATCHES",
+        patches: [
+          expect.objectContaining({
+            type: "relocateAudioClip",
+            fromTrackId: AUDIO_CLIP.trackId,
+            toTrackId: "trk-vox-2",
+            clip: expect.objectContaining({
+              id: AUDIO_CLIP.id,
+              trackId: "trk-vox-2",
+              startBeat: AUDIO_CLIP.startBeat,
+            }),
+          }),
+        ],
+      }),
+    );
+    target.remove();
+  });
+
+  it("keeps a MIDI clip on its track when the pointer is over an audio track", async () => {
+    const dispatch = vi.fn<(action: StoreAction) => void>();
+    const project = arrangementAudioProject(AUDIO_CLIP);
+    const midiProject = {
+      ...arrangementProject(MOVE_CLIP),
+      tracks: [...arrangementProject(MOVE_CLIP).tracks, audioTrack(project)],
+    };
+    const audioIndex = midiProject.tracks.findIndex(
+      (track) => track.id === AUDIO_CLIP.trackId,
+    );
+    const options = createHookOptions(
+      midiProject,
+      dispatch,
+      undefined,
+      () => audioIndex,
+    );
+
+    const { result } = renderHook(() => useClipDrag(options.hookProps));
+    const target = document.createElement("div");
+    target.setPointerCapture = vi.fn();
+    document.body.appendChild(target);
+
+    act(() => {
+      result.current.beginClipDrag(
+        createBeginEvent(target, { clientX: 200, clientY: 40 }),
+        drumsTrack(midiProject),
+        MOVE_CLIP,
+        "move",
+        false,
+      );
+    });
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointermove", {
+          pointerId: 1,
+          clientX: 200 + NOTE_DRAG_THRESHOLD_PX + 40,
+          clientY: 200,
+          bubbles: true,
+        }),
+      );
+    });
+    await flushRaf();
+
+    expect(result.current.movePreviewByClipId?.get(MOVE_CLIP.id)?.clip.trackId).toBe(
+      "trk-drums",
+    );
+
+    act(() => {
+      window.dispatchEvent(
+        new PointerEvent("pointerup", {
+          pointerId: 1,
+          clientX: 200 + NOTE_DRAG_THRESHOLD_PX + 40,
+          clientY: 200,
+          bubbles: true,
+        }),
+      );
+    });
+
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "COMMIT_PATCHES",
+        patches: [
+          expect.objectContaining({
+            type: "replaceMidiClip",
+            trackId: "trk-drums",
+            clipId: MOVE_CLIP.id,
+          }),
+        ],
+      }),
+    );
+    target.remove();
   });
 });
