@@ -14,13 +14,9 @@ Generate music from text prompts — instrumental tracks, songs with lyrics, fin
 
 REST endpoints default to `music_v1`. All examples below pass `music_v2_5`, the current Composer generation model, unless noted otherwise.
 
-## Provider boundary
-
-Composer routes music IPC through `MusicProviderRegistry` → `MusicAudioProvider` (`apps/desktop/src/main/music-providers/`). ElevenLabs is the only registered adapter today (`ElevenLabsMusicProvider` wraps `music-service.ts`). Capability flags and Lyria 4 shape notes live in `apps/desktop/src/shared/music-provider.ts`. Do not call ElevenLabs URLs from the renderer; keep adding backends as new `MusicAudioProvider` implementations.
-
 ## Composer support matrix (current implementation)
 
-As of 2026-12-19, verified against `apps/desktop/src/main/music-service.ts`, `apps/desktop/src/main/music-providers/`, `apps/desktop/src/main/music-finetune-service.ts`, `apps/desktop/src/main/ipc/registerMusicFinetuneIpcHandlers.ts`, and `apps/desktop/src/main/music-finetune-selection-service.ts`:
+As of 2026-12-19, verified against `apps/desktop/src/main/music-service.ts`, `apps/desktop/src/main/music-finetune-service.ts`, `apps/desktop/src/main/ipc/registerMusicFinetuneIpcHandlers.ts`, and `apps/desktop/src/main/music-finetune-selection-service.ts`:
 
 | Area | Status |
 |------|--------|
