@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "./music-generation-schema";
 import { NOTE_NAMES } from "./music-theory";
 import {
   barRangeSchema,
@@ -235,7 +236,7 @@ export const AGENT_TOOL_DEFINITIONS = {
             z.object({
               text: z
                 .string()
-                .max(2000)
+                .max(MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH)
                 .describe(
                   "Section label in [brackets], optional lyric lines, and short inline cues in {braces}.",
                 ),

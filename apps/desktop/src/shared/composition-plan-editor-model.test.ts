@@ -1,7 +1,10 @@
 import type { UIMessage } from "ai";
 import { describe, expect, it, beforeEach } from "vitest";
 
-import { createGenerationCompositionPlan } from "./music-generation-schema";
+import {
+  createGenerationCompositionPlan,
+  MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH,
+} from "./music-generation-schema";
 import {
   collectDraftCompositionPlanSourceKeys,
   compositionPlanEditorReducer,
@@ -11,6 +14,7 @@ import {
   extractLatestDraftCompositionPlan,
   formatStyleCsv,
   getUnsupportedPlanMessage,
+  MAX_CHUNK_TEXT_LENGTH,
   parseDurationSecondsInput,
   parseStyleCsv,
   resetCompositionPlanEditorIdsForTest,
@@ -303,6 +307,32 @@ describe("composition-plan-editor-model", () => {
     ];
 
     expect(extractLatestDraftCompositionPlan(messages)).toBeNull();
+  });
+
+  it("shares the generation-chunk text cap with the composition plan schema", () => {
+    expect(MAX_CHUNK_TEXT_LENGTH).toBe(MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH);
+  });
+
+  it("accepts editor chunks with text up to the ElevenLabs limit", () => {
+    const text = "x".repeat(MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH);
+    const chunk = createEditableChunk({ text });
+    expect(validateEditorPlan([chunk]).isValid).toBe(true);
+    expect(toCompositionPlan([chunk]).chunks[0]).toMatchObject({
+      kind: "generation",
+      text,
+    });
+  });
+
+  it("rejects editor chunks with text above the ElevenLabs limit", () => {
+    const text = "x".repeat(MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH + 1);
+    const chunk = createEditableChunk({ text });
+    const result = validateEditorPlan([chunk]);
+    expect(result.isValid).toBe(false);
+    expect(
+      result.chunkErrors[0]?.errors.some(
+        (error) => error.field === "text" && error.message.includes("6132"),
+      ),
+    ).toBe(true);
   });
 
   it("maps duration schema errors to durationSeconds", () => {

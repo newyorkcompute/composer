@@ -28,7 +28,18 @@ export const barRangeSchema = z
     message: "endBar must be greater than startBar",
   });
 
-export const ELEVENLABS_MUSIC_MODEL_ID = "music_v2" as const;
+/** Stored on clips generated before the music_v2_5 rollout. */
+export const ELEVENLABS_MUSIC_LEGACY_MODEL_ID = "music_v2" as const;
+/** Current ElevenLabs music model for new generation and finetune training. */
+export const ELEVENLABS_MUSIC_MODEL_ID = "music_v2_5" as const;
+
+export const elevenLabsMusicModelIdSchema = z.union([
+  z.literal(ELEVENLABS_MUSIC_LEGACY_MODEL_ID),
+  z.literal(ELEVENLABS_MUSIC_MODEL_ID),
+]);
+
+export type ElevenLabsMusicModelId = z.infer<typeof elevenLabsMusicModelIdSchema>;
+
 export const ELEVENLABS_MUSIC_OUTPUT_FORMAT = "mp3_48000_192" as const;
 export const ELEVENLABS_STEM_SEPARATION_OUTPUT_FORMAT =
   "mp3_44100_128" as const;
@@ -139,7 +150,7 @@ export const MUSIC_LENGTH_MS_STEM_SEPARATION_MIN = 1;
 const elevenLabsAudioGenerationMetadataCoreSchema = z
   .object({
     provider: z.literal("elevenlabs"),
-    modelId: z.literal(ELEVENLABS_MUSIC_MODEL_ID),
+    modelId: elevenLabsMusicModelIdSchema,
     prompt: z.string().trim().min(1).max(MAX_GENERATION_PROMPT_LENGTH),
     generatedAt: z.string().datetime(),
     barRange: barRangeSchema,

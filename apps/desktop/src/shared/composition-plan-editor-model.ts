@@ -5,9 +5,12 @@ import {
   compositionPlanGenerationChunkSchema,
   compositionPlanSchema,
   getCompositionPlanChunkDurationMs,
+  MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH,
   type CompositionPlan,
   type CompositionPlanGenerationChunk,
 } from "./music-generation-schema";
+
+export const MAX_CHUNK_TEXT_LENGTH = MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH;
 
 export const MIN_PLAN_CHUNK_DURATION_MS = 3_000;
 export const MAX_PLAN_CHUNK_DURATION_MS = 120_000;
@@ -16,7 +19,6 @@ export const MAX_PLAN_TOTAL_DURATION_MS = 600_000;
 export const MIN_PLAN_CHUNKS = 1;
 export const MAX_PLAN_CHUNKS = 30;
 export const DEFAULT_NEW_CHUNK_DURATION_MS = 8_000;
-export const MAX_CHUNK_TEXT_LENGTH = 2_000;
 export const MAX_STYLE_LENGTH = 200;
 export const MAX_STYLES_PER_LIST = 50;
 

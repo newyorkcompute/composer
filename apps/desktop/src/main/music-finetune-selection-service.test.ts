@@ -4,8 +4,14 @@ import {
   createMusicFinetuneProviderFailureEnvelope,
   isFinetuneProfileNotFoundFailure,
 } from "@composer/desktop/shared/music-finetune-schema";
-import { FINETUNE_PROFILE_VERIFICATION_TTL_MS } from "@composer/desktop/shared/music-finetune-constants";
-import { MusicFinetuneSelectionService } from "./music-finetune-selection-service";
+import {
+  FINETUNE_PROFILE_VERIFICATION_TTL_MS,
+  MIN_FINETUNE_STRENGTH,
+} from "@composer/desktop/shared/music-finetune-constants";
+import {
+  finetuneSelectionToProviderFields,
+  MusicFinetuneSelectionService,
+} from "./music-finetune-selection-service";
 
 const completedProfile = {
   id: "ft_123",
@@ -288,5 +294,30 @@ describe("MusicFinetuneSelectionService", () => {
 
     await service.clearSelection();
     expect(store.clear).toHaveBeenCalledOnce();
+  });
+
+  it("rejects setSelection when strength is below the provider minimum", async () => {
+    const service = new MusicFinetuneSelectionService(
+      store as never,
+      finetuneService as never,
+    );
+
+    await expect(
+      service.setSelection({ finetuneId: "ft_123", strength: 0 }),
+    ).rejects.toThrow();
+  });
+});
+
+describe("finetuneSelectionToProviderFields", () => {
+  it("never emits finetune_strength below the provider minimum", () => {
+    expect(
+      finetuneSelectionToProviderFields({
+        finetuneId: "ft_123",
+        strength: 0,
+      }),
+    ).toEqual({
+      finetune_id: "ft_123",
+      finetune_strength: MIN_FINETUNE_STRENGTH,
+    });
   });
 });

@@ -228,7 +228,7 @@ describe("generateMusic", () => {
     ).rejects.toBeInstanceOf(MusicNotConfiguredError);
   });
 
-  it("calls ElevenLabs with music_v2 options on the raw compose path", async () => {
+  it("calls ElevenLabs with music_v2_5 options on the raw compose path", async () => {
     const fetchMusic = vi.fn().mockResolvedValue(
       musicResponse([Uint8Array.from([9, 8, 7])]),
     );
@@ -262,7 +262,7 @@ describe("generateMusic", () => {
     expect(requestBody).toEqual({
       prompt: "Warm lo-fi beat",
       music_length_ms: 10000,
-      model_id: "music_v2",
+      model_id: "music_v2_5",
       force_instrumental: true,
     });
     expect(requestBody).not.toHaveProperty("composition_plan");
@@ -981,7 +981,7 @@ describe("generateMusic", () => {
           },
         ],
       },
-      model_id: "music_v2",
+      model_id: "music_v2_5",
     });
     expect(requestBody).not.toHaveProperty("store_for_inpainting");
     expect(requestBody).not.toHaveProperty("force_instrumental");
@@ -1100,7 +1100,7 @@ describe("composeMusicWithDetailedStream", () => {
     expect(requestBody).toMatchObject({
       prompt: "Warm lo-fi beat",
       music_length_ms: 10000,
-      model_id: "music_v2",
+      model_id: "music_v2_5",
       force_instrumental: true,
       with_timestamps: true,
       with_waveform_visual: true,
@@ -1484,7 +1484,7 @@ describe("draftCompositionPlan", () => {
     expect(JSON.parse(String(options.body))).toEqual({
       prompt: "Ambient electronic track",
       music_length_ms: 13000,
-      model_id: "music_v2",
+      model_id: "music_v2_5",
     });
     expect(plan).toEqual({
       chunks: [
@@ -1803,7 +1803,7 @@ describe("draftCompositionPlan", () => {
     expect(JSON.parse(String(options.body))).toEqual({
       prompt: "Make the intro brighter",
       music_length_ms: 5000,
-      model_id: "music_v2",
+      model_id: "music_v2_5",
       source_composition_plan: {
         chunks: [
           {

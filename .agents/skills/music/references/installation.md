@@ -75,13 +75,13 @@ client = ElevenLabs(api_key="your-api-key")
 
 ## CLI Usage
 
-Once the CLI is installed and authenticated, generate music directly from the terminal. REST endpoints default to `music_v1`; pass `music_v2` explicitly:
+Once the CLI is installed and authenticated, generate music directly from the terminal. REST endpoints default to `music_v1`; pass `music_v2_5` explicitly (Composer’s current generation model):
 
 ```bash
 elevenlabs music compose \
   --prompt "A chill lo-fi beat" \
   --music-length-ms 30000 \
-  --model-id music_v2 \
+  --model-id music_v2_5 \
   --output output.mp3
 ```
 
@@ -99,7 +99,7 @@ Include in requests via the `xi-api-key` header:
 curl -X POST "https://api.elevenlabs.io/v1/music" \
   -H "xi-api-key: $ELEVENLABS_API_KEY" \
   -H "Content-Type: application/json" \
-  -d '{"prompt": "A chill lo-fi beat", "music_length_ms": 30000, "model_id": "music_v2"}' \
+  -d '{"prompt": "A chill lo-fi beat", "music_length_ms": 30000, "model_id": "music_v2_5"}' \
   --output output.mp3
 ```
 

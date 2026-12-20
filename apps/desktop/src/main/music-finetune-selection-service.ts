@@ -7,6 +7,7 @@ import {
   isMusicFinetuneProviderFailureEnvelope,
   isMusicFinetuneSelectable,
   musicFinetuneSetSelectionRequestSchema,
+  normalizeFinetuneStrength,
   type MusicFinetune,
   type MusicFinetuneProviderFailureEnvelope,
   type MusicFinetuneSelection,
@@ -257,7 +258,7 @@ export function finetuneSelectionToProviderFields(
   }
   return {
     finetune_id: selection.finetuneId,
-    finetune_strength: selection.strength,
+    finetune_strength: normalizeFinetuneStrength(selection.strength),
   };
 }
 
@@ -269,7 +270,7 @@ export function finetuneSelectionToSuccessMetadata(
   }
   return {
     finetuneId: selection.finetuneId,
-    strength: selection.strength,
+    strength: normalizeFinetuneStrength(selection.strength),
   };
 }
 

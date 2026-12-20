@@ -20,7 +20,8 @@ export const MAX_FINETUNE_TOTAL_TRAINING_MINUTES = 250;
 export const MIN_FINETUNE_PAGE_SIZE = 1;
 export const MAX_FINETUNE_PAGE_SIZE = 150;
 export const DEFAULT_FINETUNE_PAGE_SIZE = 50;
-export const MIN_FINETUNE_STRENGTH = 0;
+/** ElevenLabs `finetune_strength` must be greater than 0 and at most 1. */
+export const MIN_FINETUNE_STRENGTH = 0.05;
 export const MAX_FINETUNE_STRENGTH = 1;
 export const DEFAULT_FINETUNE_STRENGTH = 1;
 export const FINETUNE_LIST_POLL_INTERVAL_MS = 10_000;
