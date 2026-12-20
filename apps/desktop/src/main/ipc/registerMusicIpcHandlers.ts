@@ -7,6 +7,7 @@ import {
   type MusicProviderFailureEnvelope,
 } from "@composer/desktop/shared/music-generation-failure";
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
+import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import {
   isMusicInpaintConfirmationRequiredEnvelope,
   musicInpaintRequestSchema,
@@ -30,15 +31,15 @@ import {
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
+import {
+  createMusicProviderRegistry,
+  type MusicProviderRegistry,
+} from "../music-providers";
 import { createMusicProgressEmitter } from "../music-progress-emitter";
 import { MusicRequestRegistry } from "../music-request-registry";
 import {
-  draftCompositionPlan,
-  generateMusicWithDetailedStream,
-  generateMusicWithReference,
-  inpaintMusic,
-  separateMusicStems,
   MusicNotConfiguredError,
+  type MusicStemSeparationResult,
 } from "../music-service";
 import type { ProjectService } from "../project-service";
 import type { TrustedWindow } from "./trusted-window";
@@ -72,10 +73,7 @@ async function importStemSeparationStems(
     projectGeneration: number;
     requestId: string;
   },
-  outcome: Extract<
-    Awaited<ReturnType<typeof separateMusicStems>>,
-    { stems: unknown }
-  >,
+  outcome: MusicStemSeparationResult,
   signal: AbortSignal,
 ): Promise<MusicStemSeparationSuccess> {
   const importedStems: ImportedAudioFile[] = [];
@@ -145,23 +143,8 @@ function toMusicIpcResult<T>(
   throw error;
 }
 
-async function buildMusicServiceDeps(
-  settings: ElevenLabsSettingsService,
-  finetuneSelection: MusicFinetuneSelectionService,
-  signal: AbortSignal,
-  onProgress?: (phase: import("@composer/desktop/shared/music-progress-schema").MusicProgressPhase, metrics?: {
-    audioChunkCount?: number;
-    decodedAudioBytes?: number;
-  }) => void,
-) {
-  const apiKey = await settings.resolveApiKey();
-  const selectedFinetune = await finetuneSelection.resolveForGeneration();
-  return {
-    env: { ELEVENLABS_API_KEY: apiKey },
-    signal,
-    selectedFinetune,
-    ...(onProgress ? { onProgress } : {}),
-  };
+function assetBasename(providerId: string, kind: string): string {
+  return `${providerId}-${kind}-${Date.now()}.mp3`;
 }
 
 export function registerMusicIpcHandlers(
@@ -170,6 +153,10 @@ export function registerMusicIpcHandlers(
   settings: ElevenLabsSettingsService,
   finetuneSelection: MusicFinetuneSelectionService,
   registry: MusicRequestRegistry = defaultMusicRequestRegistry,
+  musicProviders: MusicProviderRegistry = createMusicProviderRegistry({
+    elevenLabsSettings: settings,
+    finetuneSelection,
+  }),
 ): void {
   ipcMain.handle(IPC_CHANNELS.musicGenerate, async (event, input: unknown) => {
     trustedWindow(event);
@@ -180,14 +167,12 @@ export function registerMusicIpcHandlers(
       requestId: request.requestId,
       channel: IPC_CHANNELS.musicProgress,
     });
+    const provider = musicProviders.getActive();
     try {
-      const musicDeps = await buildMusicServiceDeps(
-        settings,
-        finetuneSelection,
+      const generation = await provider.generate(request, {
         signal,
-        (phase, metrics) => progress.emit(phase, metrics),
-      );
-      const generation = await generateMusicWithDetailedStream(request, musicDeps);
+        onProgress: (phase, metrics) => progress.emit(phase, metrics),
+      });
       if (signal.aborted) {
         throw new MusicCancelledError();
       }
@@ -199,12 +184,12 @@ export function registerMusicIpcHandlers(
       } catch {
         return toMusicIpcResult<ImportedAudioFile>(
           new MusicGenerationError(
-            "ElevenLabs returned invalid generation metadata.",
+            "Music provider returned invalid generation metadata.",
           ),
         );
       }
       const imported = await service.importAudioFromBytes(
-        `eleven-music-${Date.now()}.mp3`,
+        assetBasename(provider.id, "music"),
         generation.audio,
         request.projectGeneration,
       );
@@ -237,14 +222,10 @@ export function registerMusicIpcHandlers(
     trustedWindow(event);
     const request = musicInpaintRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
+    const provider = musicProviders.getActive();
     try {
-      const musicDeps = await buildMusicServiceDeps(
-        settings,
-        finetuneSelection,
+      const outcome = await provider.inpaint(request, {
         signal,
-      );
-      const outcome = await inpaintMusic(request, {
-        ...musicDeps,
         readAsset: (assetPath, readSignal) =>
           service.readProjectAssetBytes(
             assetPath,
@@ -259,7 +240,7 @@ export function registerMusicIpcHandlers(
         throw new MusicCancelledError();
       }
       const imported = await service.importAudioFromBytes(
-        `eleven-inpaint-${Date.now()}.mp3`,
+        assetBasename(provider.id, "inpaint"),
         outcome.audio,
         request.projectGeneration,
       );
@@ -293,14 +274,10 @@ export function registerMusicIpcHandlers(
       trustedWindow(event);
       const request = musicReferenceConditioningRequestSchema.parse(input);
       const signal = registry.register(request.requestId);
+      const provider = musicProviders.getActive();
       try {
-        const musicDeps = await buildMusicServiceDeps(
-          settings,
-          finetuneSelection,
+        const outcome = await provider.generateWithReference(request, {
           signal,
-        );
-        const outcome = await generateMusicWithReference(request, {
-          ...musicDeps,
           readAsset: (assetPath, readSignal) =>
             service.readProjectAssetBytes(
               assetPath,
@@ -315,7 +292,7 @@ export function registerMusicIpcHandlers(
           throw new MusicCancelledError();
         }
         const imported = await service.importAudioFromBytes(
-          `eleven-reference-${Date.now()}.mp3`,
+          assetBasename(provider.id, "reference"),
           outcome.audio,
           request.projectGeneration,
         );
@@ -348,10 +325,9 @@ export function registerMusicIpcHandlers(
     trustedWindow(event);
     const request = musicStemSeparationRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
+    const provider = musicProviders.getActive();
     try {
-      const apiKey = await settings.resolveApiKey();
-      const outcome = await separateMusicStems(request, {
-        env: { ELEVENLABS_API_KEY: apiKey },
+      const outcome = await provider.separateStems(request, {
         signal,
         readAsset: (assetPath, readSignal) =>
           service.readProjectAssetBytes(
@@ -392,12 +368,9 @@ export function registerMusicIpcHandlers(
     trustedWindow(event);
     const request = musicPlanRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
+    const provider = musicProviders.getActive();
     try {
-      const apiKey = await settings.resolveApiKey();
-      const plan = await draftCompositionPlan(request, {
-        env: { ELEVENLABS_API_KEY: apiKey },
-        signal,
-      });
+      const plan = await provider.draftPlan(request, { signal });
       if (signal.aborted) {
         throw new MusicCancelledError();
       }
@@ -409,9 +382,7 @@ export function registerMusicIpcHandlers(
       if (error instanceof MusicNotConfiguredError) {
         throw error;
       }
-      return toMusicIpcResult<Awaited<ReturnType<typeof draftCompositionPlan>>>(
-        error,
-      );
+      return toMusicIpcResult<CompositionPlan>(error);
     } finally {
       registry.release(request.requestId);
     }

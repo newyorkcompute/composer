@@ -1,0 +1,110 @@
+import { ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
+import type {
+  MusicGenerationRequest,
+  MusicPlanRequest,
+} from "@composer/desktop/shared/music-generation-schema";
+import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
+import type { MusicReferenceConditioningRequest } from "@composer/desktop/shared/music-reference-conditioning-schema";
+import type { MusicStemSeparationRequest } from "@composer/desktop/shared/music-stem-separation-schema";
+
+import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
+import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
+import {
+  draftCompositionPlan,
+  generateMusicWithDetailedStream,
+  generateMusicWithReference,
+  inpaintMusic,
+  separateMusicStems,
+  type MusicGenerationResult,
+  type MusicInpaintOutcome,
+  type MusicReferenceConditioningOutcome,
+  type MusicServiceDeps,
+  type MusicStemSeparationOutcome,
+} from "../music-service";
+import type {
+  MusicAudioProvider,
+  MusicProviderSession,
+} from "./music-audio-provider";
+
+export type ElevenLabsMusicProviderDeps = {
+  settings: ElevenLabsSettingsService;
+  finetuneSelection: MusicFinetuneSelectionService;
+};
+
+export class ElevenLabsMusicProvider implements MusicAudioProvider {
+  readonly id = "elevenlabs" as const;
+  readonly capabilities = ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES;
+
+  constructor(private readonly deps: ElevenLabsMusicProviderDeps) {}
+
+  private async buildServiceDeps(
+    session: MusicProviderSession,
+    options: { includeFinetune?: boolean; includeProgress?: boolean } = {},
+  ): Promise<MusicServiceDeps> {
+    const apiKey = await this.deps.settings.resolveApiKey();
+    const includeFinetune = options.includeFinetune ?? true;
+    const selectedFinetune = includeFinetune
+      ? await this.deps.finetuneSelection.resolveForGeneration()
+      : null;
+    return {
+      env: { ELEVENLABS_API_KEY: apiKey },
+      signal: session.signal,
+      selectedFinetune,
+      ...(options.includeProgress && session.onProgress
+        ? { onProgress: session.onProgress }
+        : {}),
+    };
+  }
+
+  async generate(
+    request: MusicGenerationRequest,
+    session: MusicProviderSession,
+  ): Promise<MusicGenerationResult> {
+    const musicDeps = await this.buildServiceDeps(session, {
+      includeProgress: true,
+    });
+    return generateMusicWithDetailedStream(request, musicDeps);
+  }
+
+  async inpaint(
+    request: MusicInpaintRequest,
+    session: MusicProviderSession,
+  ): Promise<MusicInpaintOutcome> {
+    const musicDeps = await this.buildServiceDeps(session);
+    return inpaintMusic(request, {
+      ...musicDeps,
+      ...(session.readAsset ? { readAsset: session.readAsset } : {}),
+    });
+  }
+
+  async generateWithReference(
+    request: MusicReferenceConditioningRequest,
+    session: MusicProviderSession,
+  ): Promise<MusicReferenceConditioningOutcome> {
+    const musicDeps = await this.buildServiceDeps(session);
+    return generateMusicWithReference(request, {
+      ...musicDeps,
+      ...(session.readAsset ? { readAsset: session.readAsset } : {}),
+    });
+  }
+
+  async separateStems(
+    request: MusicStemSeparationRequest,
+    session: MusicProviderSession,
+  ): Promise<MusicStemSeparationOutcome> {
+    const musicDeps = await this.buildServiceDeps(session, {
+      includeFinetune: false,
+    });
+    return separateMusicStems(request, {
+      ...musicDeps,
+      ...(session.readAsset ? { readAsset: session.readAsset } : {}),
+    });
+  }
+
+  async draftPlan(request: MusicPlanRequest, session: MusicProviderSession) {
+    const musicDeps = await this.buildServiceDeps(session, {
+      includeFinetune: false,
+    });
+    return draftCompositionPlan(request, musicDeps);
+  }
+}

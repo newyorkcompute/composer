@@ -404,7 +404,7 @@ describe("registerMusicIpcHandlers", () => {
 
     expect(result).toEqual({
       kind: "music-provider-failure",
-      message: "ElevenLabs returned invalid generation metadata.",
+      message: "Music provider returned invalid generation metadata.",
     });
     expect(importAudioFromBytes).not.toHaveBeenCalled();
     expect(progressEmit).not.toHaveBeenCalledWith(
