@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useChat } from "@ai-sdk/react";
 import {
   lastAssistantMessageIsCompleteWithToolCalls,
@@ -179,15 +179,18 @@ export function useComposerChat(
     return () => window.clearTimeout(timeout);
   }, [messages, persistenceKey, projectId, status]);
 
+  // The SDK can briefly report ready between automatic tool continuations.
+  const [turnPending, setTurnPending] = useState(false);
   const sendChatMessage = useCallback(
     (text: string, contextRefs?: AgentContextRef[]) => {
       const body: AgentSendBody = contextRefs?.length ? { contextRefs } : {};
-      void sendMessage({ text }, { body });
+      setTurnPending(true);
+      void sendMessage({ text }, { body }).finally(() => setTurnPending(false));
     },
     [sendMessage],
   );
 
-  const isBusy = status === "submitted" || status === "streaming";
+  const isBusy = turnPending || status === "submitted" || status === "streaming";
 
   useEffect(() => {
     setComposerChatBusy(isBusy);

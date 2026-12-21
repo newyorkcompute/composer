@@ -117,7 +117,7 @@ describe("CompositionPlanEditor", () => {
 
     expect(screen.getByRole("region", { name: "Composition plan editor" })).toBeInTheDocument();
     expect(screen.getByLabelText(/Section label, lyrics, and cues/i)).toHaveValue("[Intro]");
-    expect(screen.getByRole("button", { name: "Generate preview" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Generate audio" })).toBeEnabled();
 
     await user.click(screen.getByRole("button", { name: "Add section" }));
     expect(dispatch).toHaveBeenCalledWith({ type: "addChunk" });
@@ -162,13 +162,13 @@ describe("CompositionPlanEditor", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Generate preview" }));
+    await user.click(screen.getByRole("button", { name: "Generate audio" }));
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent(/timeline/i);
     });
     expect(invokeMusicGenerate).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Generate preview" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Generate audio" })).toBeEnabled();
   });
 
   it("keeps text focus while typing continuously without remounting the chunk editor", async () => {

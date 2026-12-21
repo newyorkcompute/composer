@@ -352,6 +352,7 @@ export async function placeGeneratedAudioPreview(
     type: "MERGE_PREVIEW",
     transaction: {
       takes,
+      autoApply: true,
       activeTakeId: buildPreviewTakeId(clipId, defaultMode),
     },
   });

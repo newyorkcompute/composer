@@ -16,7 +16,7 @@
 
 ## Why Composer
 
-A lot of AI music tools are one-shot generators: you get a clip, and then you're stuck. Composer is a desktop DAW you can stay inside. It has a timeline, piano roll, mixing, recording, local playback, and project files. MIDI generation comes back as notes. Audio generation comes back as clips you can inpaint, split into stems, or use as a reference — always as a preview you can apply or reject.
+A lot of AI music tools are one-shot generators: you get a clip, and then you're stuck. Composer is a desktop DAW you can stay inside. It has a timeline, piano roll, mixing, recording, local playback, and project files. MIDI generation comes back as notes. Audio generation comes back as clips you can inpaint, split into stems, or use as a reference.
 
 - Deterministic previews: hear ideas before you commit them
 - Editable MIDI: drums, bass, chords, and melodies come back as notes you can tweak
@@ -154,7 +154,7 @@ A tight demo path for the AI-native MIDI workflow:
 5. Apply again and open the piano roll to inspect hat velocities (kicks unchanged).
 6. Optional follow-up: transpose the bass in the same range with `editNotes`.
 
-Each generate and edit step is a reversible preview cycle (Apply to keep, Reject to discard, Undo to step back). The same preview/commit model is used for ElevenLabs audio generation, inpainting, stems, and reference-conditioned takes.
+MIDI edits, stem separation, and combined generations stay in preview until you choose Apply or Reject. A single generated audio clip lands directly on the timeline with the default alignment. Delete the clip or use Undo to reverse the whole generation, including any new track and plan sections. Undo also restores the original clip after inpainting.
 
 ## License
 

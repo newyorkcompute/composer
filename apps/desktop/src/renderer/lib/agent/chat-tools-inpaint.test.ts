@@ -279,7 +279,7 @@ describe("inpaintAudioSelection chat tool", () => {
     );
 
     expect(result).toMatchObject({
-      status: "preview-created",
+      status: "audio-generated",
       tool: "inpaintAudioSelection",
     });
     expect(result.sourceWindowMs).toMatchObject({
@@ -442,7 +442,7 @@ describe("inpaintAudioSelection chat tool", () => {
       },
     );
 
-    expect(result).toMatchObject({ status: "preview-created" });
+    expect(result).toMatchObject({ status: "audio-generated" });
     expect(replaceAudioClipFromDispatch(dispatch)).toMatchObject({
       gain: 1.5,
       fadeInBeats: 2,

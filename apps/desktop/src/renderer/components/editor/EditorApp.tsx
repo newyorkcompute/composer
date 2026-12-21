@@ -47,6 +47,7 @@ import type { CompositionPlan } from "@composer/desktop/shared/music-generation-
 import { useAudioInpaintTarget } from "@/hooks/useAudioInpaintTarget";
 import { useAudioReferenceConditioningTarget } from "@/hooks/useAudioReferenceConditioningTarget";
 import { useAudioStemSeparationTarget } from "@/hooks/useAudioStemSeparationTarget";
+import { shouldAutoApplyAudio } from "@/lib/project/preview-apply";
 import { usePreviewActions, PreviewActionsProvider } from "@/hooks/PreviewActionsProvider";
 import { useEditorMcpBridge } from "@/hooks/useEditorMcpBridge";
 import { GlobalPreviewBanner } from "./GlobalPreviewBanner";
@@ -111,7 +112,7 @@ function EditorAppInner() {
     isRejecting,
     controlsDisabled,
   } = usePreviewActions();
-  const preview = store.preview;
+  const preview = shouldAutoApplyAudio(store) ? null : store.preview;
 
   const openComposer = useCallback(() => {
     setComposerOpen(true);

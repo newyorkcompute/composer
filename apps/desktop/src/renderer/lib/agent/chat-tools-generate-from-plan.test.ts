@@ -87,7 +87,7 @@ describe("generateAudioFromPlan chat tool", () => {
     const request = invokeMusicGenerate.mock.calls[0]?.[0] as Record<string, unknown>;
     expect(request.compositionPlan).toEqual(plan);
     expect(request).not.toHaveProperty("forceInstrumental");
-    expect(result.status).toBe("preview-created");
+    expect(result.status).toBe("audio-generated");
     expect(result.alignment).toMatchObject({
       requestedDurationBeats: 12,
       defaultMode: "keep",

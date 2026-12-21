@@ -38,6 +38,11 @@ export function canApplyPreview(state: ProjectStore): boolean {
   return canApplyPreviewTake(state.committed, take);
 }
 
+/** Keep conflicting sections available for manual review. */
+export function shouldAutoApplyAudio(state: ProjectStore): boolean {
+  return state.preview?.autoApply === true && canApplyPreview(state);
+}
+
 /** Runs preflight, commits the active preview take, then runs post-commit cleanup. */
 export function commitPreviewWhenAllowed(
   state: ProjectStore,

@@ -9,6 +9,7 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useComposerChat } from "@/hooks/useComposerChat";
+import { shouldAutoApplyAudio } from "@/lib/project/preview-apply";
 import { usePreviewActions } from "@/hooks/PreviewActionsProvider";
 import { useChatPanelPlanEditor } from "@/hooks/useChatPanelPlanEditor";
 import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";
@@ -153,7 +154,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
         .find((clip) => clip.id === audioStemSeparationTarget.clipId)
     : undefined;
 
-  const preview = store.preview;
+  const preview = shouldAutoApplyAudio(store) ? null : store.preview;
   const showThinking = isBusy && !hasStreamingVisibleText(messages);
   const showMusicProgress = messages.some(messageHasActiveMusicTool);
   const persistenceKey = `${projectGeneration}:${store.committed.id}`;

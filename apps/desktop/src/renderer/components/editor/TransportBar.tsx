@@ -34,6 +34,8 @@ import {
   TransportProjectStatus,
 } from "./TransportBarSections";
 
+import { shouldAutoApplyAudio } from "@/lib/project/preview-apply";
+
 interface TransportBarProps {
   composerOpen: boolean;
   onComposerToggle: () => void;
@@ -131,7 +133,7 @@ function TransportBeatReadout({
 }
 
 export function TransportBar({ composerOpen, onComposerToggle, browserOpen, onBrowserToggle, recording }: TransportBarProps) {
-  const { project, dispatch, canUndo, canRedo } = useProjectContent();
+  const { store, project, dispatch, canUndo, canRedo } = useProjectContent();
   const { isContentDirty, isPreviewActive } = useProjectStoreMeta();
   const { isPlaying, play, stop } = usePlayback();
   const {
@@ -281,7 +283,7 @@ export function TransportBar({ composerOpen, onComposerToggle, browserOpen, onBr
       </div>
 
       <TransportProjectStatus
-        isPreviewActive={isPreviewActive}
+        isPreviewActive={isPreviewActive && !shouldAutoApplyAudio(store)}
         isContentDirty={isContentDirty}
       />
 

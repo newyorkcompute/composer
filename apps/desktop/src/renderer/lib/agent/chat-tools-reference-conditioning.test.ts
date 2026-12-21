@@ -253,7 +253,7 @@ describe("generateAudioWithReference chat tool", () => {
     );
 
     expect(result).toMatchObject({
-      status: "preview-created",
+      status: "audio-generated",
       tool: "generateAudioWithReference",
     });
     expect(invokeMusicGenerateWithReference).toHaveBeenCalledOnce();
@@ -372,7 +372,7 @@ describe("generateAudioWithReference chat tool", () => {
     );
 
     expect(result).toMatchObject({
-      status: "preview-created",
+      status: "audio-generated",
       tool: "generateAudioWithReference",
     });
     const startPreview = dispatch.mock.calls.find(

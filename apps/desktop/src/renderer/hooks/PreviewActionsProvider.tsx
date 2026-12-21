@@ -25,6 +25,7 @@ import {
   type PreviewActionError,
 } from "@/lib/preview/preview-actions";
 import { nextPreviewManifestSyncToken } from "@/lib/preview/preview-manifest-sync-token";
+import { shouldAutoApplyAudio } from "@/lib/project/preview-apply";
 import { useProjectStore } from "@/hooks/useProjectStore";
 
 const MANIFEST_SYNC_DEBOUNCE_MS = 300;
@@ -140,6 +141,12 @@ export function PreviewActionsProvider({ children }: { children: ReactNode }) {
       setApplyError(buildApplyPreflightError());
     }
   }, [dispatch]);
+
+  // A chat turn can append more tracks. Only commit once its final scope is known.
+  const autoApply = shouldAutoApplyAudio(store);
+  useLayoutEffect(() => {
+    if (autoApply && !isComposerBusy && !isRejecting) applyPreview();
+  }, [autoApply, isComposerBusy, isRejecting, applyPreview]);
 
   const rejectPreview = useCallback(async () => {
     setRejectError(null);
