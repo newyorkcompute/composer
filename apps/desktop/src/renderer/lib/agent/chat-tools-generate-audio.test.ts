@@ -136,7 +136,7 @@ describe("generateAudio chat tool", () => {
       deps,
     );
 
-    expect(result.status).toBe("preview-created");
+    expect(result.status).toBe("audio-generated");
     expect(result.alignment).toMatchObject({
       defaultMode: "stretch",
       autoSelectedStretch: true,

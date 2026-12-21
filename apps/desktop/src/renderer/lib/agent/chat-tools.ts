@@ -110,6 +110,9 @@ type ToolResult = Record<string, unknown>;
 const PREVIEW_NOTE =
   "Created a non-destructive preview. The user must click Apply to keep it or Reject to discard it.";
 
+const AUDIO_NOTE =
+  "Standalone audio goes straight onto the timeline with Undo. If combined with other preview edits, review and apply or reject them together.";
+
 const MIDI_GENERATION_PREVIEW_NOTE =
   "Created a non-destructive preview. Click Apply to keep it, then refine the selected clip in chat (e.g. quieter hats). Reject discards it. affectedClips/followUpScope clipIds are preview-only—do not call editNotes on them until Apply.";
 
@@ -372,7 +375,7 @@ async function runGenerateAudio(
       deps,
     );
     return {
-      status: "preview-created",
+      status: "audio-generated",
       tool: "generateAudio",
       seconds: Math.round(timing.musicLengthMs / 1000),
       wasClampedTo30s: timing.wasClamped,
@@ -380,7 +383,7 @@ async function runGenerateAudio(
       targetTrack: preview.trackName,
       alignment: preview.alignment,
       takes: preview.takes,
-      note: PREVIEW_NOTE,
+      note: AUDIO_NOTE,
     };
   } catch (error) {
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
@@ -603,6 +606,7 @@ async function runInpaintAudioSelection(
     patches: preview.patches,
   };
   const transaction = mergeIntoPreview(freshStore, {
+    autoApply: true,
     takes: [take],
     activeTakeId: take.id,
   });
@@ -610,7 +614,7 @@ async function runInpaintAudioSelection(
   registerPendingPreviewAsset(imported.assetPath, deps.getProjectGeneration());
 
   return {
-    status: "preview-created",
+    status: "audio-generated",
     tool: "inpaintAudioSelection",
     clipId: freshClip.id,
     barRange,
@@ -621,7 +625,7 @@ async function runInpaintAudioSelection(
       description: previewTake.description,
     })),
     targetTracks: describePatchTargets(freshStore, preview.patches),
-    note: PREVIEW_NOTE,
+    note: AUDIO_NOTE,
   };
 }
 
@@ -855,6 +859,7 @@ async function runGenerateAudioWithReference(
       patches: preview.patches,
     };
     const transaction = mergeIntoPreview(freshStore, {
+      autoApply: true,
       takes: [take],
       activeTakeId: take.id,
     });
@@ -862,7 +867,7 @@ async function runGenerateAudioWithReference(
     registerPendingPreviewAsset(imported.assetPath, deps.getProjectGeneration());
 
     return {
-      status: "preview-created",
+      status: "audio-generated",
       tool: "generateAudioWithReference",
       sourceClipId: freshClip.id,
       referenceBarRange,
@@ -874,7 +879,7 @@ async function runGenerateAudioWithReference(
         description: previewTake.description,
       })),
       targetTracks: describePatchTargets(freshStore, preview.patches),
-      note: PREVIEW_NOTE,
+      note: AUDIO_NOTE,
     };
   } catch (error) {
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
@@ -1084,7 +1089,7 @@ async function runGenerateAudioFromPlan(
 
   const totalMs = chunks.reduce((sum, chunk) => sum + chunk.durationMs, 0);
   return {
-    status: "preview-created",
+    status: "audio-generated",
     tool: "generateAudioFromPlan",
     seconds: Math.round(totalMs / 1000),
     barRange: result.barRange,
@@ -1093,7 +1098,7 @@ async function runGenerateAudioFromPlan(
     takes: result.takes,
     sectionsAdded: result.sectionsAdded,
     sectionsSkipped: result.sectionsSkipped,
-    note: `${PREVIEW_NOTE} Timeline sections will be added on Apply.`,
+    note: AUDIO_NOTE,
   };
 }
 

@@ -142,7 +142,7 @@ export function CompositionPlanEditor({
         const generationBlockedReason = composerBusy
           ? "Wait for the Composer assistant to finish before generating from this plan."
           : previewActive
-            ? "Apply or reject the current preview before generating a new plan preview."
+            ? "Apply or reject the current preview before generating audio from this plan."
             : null;
 
         const handleGenerate = async () => {

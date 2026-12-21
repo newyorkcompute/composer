@@ -22,7 +22,7 @@ export const EDITOR_MCP_INSTRUCTIONS = [
   "These tools control the open Composer project.",
   "They do not use or reveal model API keys.",
   "Structural edits apply immediately and are undoable.",
-  "Generation and editNotes create a non-destructive preview. Call applyPreview to keep it or rejectPreview to discard it.",
+  "Standalone audio generation and inpainting are undoable. MIDI generation, editNotes, stems and combined edits create a preview. Call applyPreview to keep it or rejectPreview to discard it.",
   "Many tools default to the on-screen selection. Pass explicit ids from getProjectOverview when you need a specific target.",
   "Paid audio tools still require confirmCost or confirmUploadCost.",
 ].join(" ");

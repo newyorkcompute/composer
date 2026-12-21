@@ -236,6 +236,8 @@ export interface PreviewTake {
 }
 
 export interface PreviewTransaction {
+  /** Only standalone audio qualifies. Merging another edit drops this flag. */
+  autoApply?: boolean;
   takes: readonly PreviewTake[];
   activeTakeId: TakeId;
 }

@@ -191,7 +191,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudio: {
     description:
-      "Generate an audio layer with the active music provider and place it on an audio track as a non-destructive preview. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. Best for single layers up to 30 seconds. Takes roughly 15-60 seconds. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default preview take—report autoSelectedStretch accurately and never claim the user chose stretch unless they switched preview takes. Preview takes let them choose trim, pad, stretch, or keep.",
+      "Generate an audio layer with the active music provider and place it on the timeline with Undo for standalone generation. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. Best for single layers up to 30 seconds. Takes roughly 15-60 seconds. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default alignment. Report autoSelectedStretch accurately.",
     inputSchema: z.object({
       prompt: z
         .string()
@@ -228,7 +228,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudioFromPlan: {
     description:
-      "Generate audio from an ElevenLabs composition plan (from draftCompositionPlan, optionally edited) and place it on an audio track as a non-destructive preview. ElevenLabs only. Vocals vs instrumental is controlled by section text and styles in the plan—not a separate flag. When syncSections is enabled (default), matching timeline sections are added on Apply. Supports up to 10 minutes. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default preview take—report autoSelectedStretch accurately and never claim the user chose stretch unless they switched preview takes.",
+      "Generate audio from an ElevenLabs composition plan (from draftCompositionPlan, optionally edited) and place it on the timeline with Undo for standalone generation. ElevenLabs only. Vocals vs instrumental is controlled by section text and styles in the plan—not a separate flag. When syncSections is enabled (default), matching timeline sections are added with the clip. Supports up to 10 minutes. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default alignment. Report autoSelectedStretch accurately.",
     inputSchema: z.object({
       compositionPlan: z.object({
         chunks: z
@@ -260,7 +260,7 @@ export const AGENT_TOOL_DEFINITIONS = {
         .boolean()
         .optional()
         .describe(
-          "When true (default), add timeline sections matching the plan chunks on Apply.",
+          "When true (default), add timeline sections matching the plan chunks with the clip.",
         ),
     }),
   },
@@ -290,7 +290,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudioWithReference: {
     description:
-      "Generate a new audio layer conditioned on a selected owned clip or short range using the active music provider. The source clip stays unchanged; output is a separate non-destructive preview. Requires confirmUploadCost:true before uploading clips without a stored provider song ID. Never silently falls back to text-only generation.",
+      "Generate a new audio layer conditioned on a selected owned clip or short range using the active music provider. The source clip stays unchanged; output is a separate undoable audio clip. Requires confirmUploadCost:true before uploading clips without a stored provider song ID. Never silently falls back to text-only generation.",
     inputSchema: z.object({
       clipId: optionalTrackId.describe(
         "Source audio clip for conditioning. Defaults to the attached reference target, then the sole selected audio clip.",
@@ -299,10 +299,10 @@ export const AGENT_TOOL_DEFINITIONS = {
         "Timeline bar range mapped to the source reference. Defaults to the attached reference target or selection.",
       ),
       outputBarRange: optionalBarRange.describe(
-        "Where to place the generated preview. Defaults to the reference bar range.",
+        "Where to place the generated clip. Defaults to the reference bar range.",
       ),
       trackId: optionalTrackId.describe(
-        "Audio track for the generated preview. Defaults to a selected audio track or creates one.",
+        "Audio track for the generated clip. Defaults to a selected audio track or creates one.",
       ),
       prompt: z
         .string()

@@ -166,10 +166,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     case "START_PREVIEW":
       return {
         ...state,
-        preview: {
-          takes: action.transaction.takes,
-          activeTakeId: action.transaction.activeTakeId,
-        },
+        preview: action.transaction,
       };
 
     case "MERGE_PREVIEW":

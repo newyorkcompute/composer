@@ -44,7 +44,7 @@ export function CompositionPlanEditorFooter({
           disabled={!validationValid || generationBlocked}
           onClick={onGenerate}
         >
-          Generate preview
+          Generate audio
         </Button>
       )}
     </footer>
