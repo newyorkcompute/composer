@@ -8,7 +8,10 @@ import { MusicGenerationError } from "@composer/desktop/shared/music-generation-
 import { MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import { placeTake } from "@/lib/agent/chat-tools-takes";
 import { fitClipWithinProject } from "@/lib/editor/clip-edit";
+import { barRangesEqual } from "@/lib/editor/section-edit";
+import { resolveTakeClip, takeBarRange } from "@/lib/music/add-generated-take";
 import type { CutLayer, CutLayerInput } from "@/lib/music/cut-layer";
 import {
   decodeChannels,
@@ -44,6 +47,7 @@ type AddLayerInput = {
   part: string;
   otherParts: string;
   barRange?: BarRange;
+  newTakeOfClipId?: string;
   confirmUploadCost?: boolean;
 };
 
@@ -65,8 +69,18 @@ export async function runAddLayer(
 
   const projectGeneration = deps.getProjectGeneration();
   // Includes a part added earlier in the same turn, which is still a preview.
-  const project = resolveProject(deps.getStore());
-  const selected = input.barRange ?? project.selection.barRange;
+  const current = resolveProject(deps.getStore());
+  let takeSource: AudioClip | undefined;
+  if (input.newTakeOfClipId) {
+    const takeClip = resolveTakeClip(current, input.newTakeOfClipId);
+    if ("error" in takeClip) return { ok: false, error: takeClip.error };
+    takeSource = takeClip.clip;
+  }
+  // Lyria must not hear the take it is replacing, or it would play along with it.
+  const project = takeSource ? withoutClip(current, takeSource.id) : current;
+  const selected = takeSource
+    ? takeBarRange(takeSource, project)
+    : (input.barRange ?? project.selection.barRange);
   if (!selected) {
     return { ok: false, error: "Select the bars the new layer should fit." };
   }
@@ -79,11 +93,15 @@ export async function runAddLayer(
 
   const tracks = layerTracks(project, barRange);
   const leftOutOfUpload = tracks.vocals.map(({ name }) => name);
-  if (input.confirmUploadCost && !input.barRange) {
+  if (
+    input.confirmUploadCost &&
+    (!input.barRange || (takeSource && !barRangesEqual(input.barRange, barRange)))
+  ) {
     return {
       ok: false,
-      error:
-        "Pass the barRange the user agreed to. The selection may have changed since.",
+      error: takeSource
+        ? `The clip now covers bars ${barRange.startBar + 1}–${barRange.endBar}. Pass the barRange the user agreed to, or ask again if the clip has moved.`
+        : "Pass the barRange the user agreed to. The selection may have changed since.",
     };
   }
   if (!input.confirmUploadCost) {
@@ -115,6 +133,7 @@ export async function runAddLayer(
             deps,
             projectGeneration,
             project,
+            takeSource,
             barRange,
             mix,
             result,
@@ -143,6 +162,7 @@ async function placeLayer({
   deps,
   projectGeneration,
   project,
+  takeSource,
   barRange,
   mix,
   result,
@@ -153,6 +173,8 @@ async function placeLayer({
   /** From before the request, to notice a project switch while it ran. */
   projectGeneration: number;
   project: Project;
+  /** The clip this layer is a new take of, if any. */
+  takeSource?: AudioClip;
   barRange: BarRange;
   mix: LayerMix;
   result: MusicLayerResult;
@@ -180,6 +202,33 @@ async function placeLayer({
   try {
     assertCanPlace();
     const { clip, track } = buildLayer(input, project, barRange, imported, result);
+    const notes = layerNotes(timingConfirmed, missingSeconds);
+    if (takeSource) {
+      const placed = await placeTake(
+        {
+          tool: "addLayer",
+          source: takeSource,
+          take: {
+            assetPath: clip.assetPath,
+            // The layer starts on a bar line. The clip may have been trimmed since.
+            sourceOffsetBeats: takeSource.startBeat - clip.startBeat,
+            alignment: clip.alignment,
+            generationMetadata: clip.generationMetadata!,
+          },
+          matchLoudness: true,
+          projectGeneration,
+          assertActive: assertCanPlace,
+        },
+        deps,
+      );
+      return {
+        ...placed,
+        barRange,
+        timingConfirmed,
+        note: [placed.note, ...notes].join(" "),
+      };
+    }
+
     const store = deps.getStore();
     const current = resolveProject(store);
     const fitted = fitClipWithinProject(
@@ -222,17 +271,7 @@ async function placeLayer({
           ? "The layer is on its own new track, with Undo."
           : "The layer is previewed on its own new track, together with other edits. The user must click Apply to keep it.",
         "The user's own audio was not changed.",
-        "Other parts can occasionally leak into a layer. Suggest listening to it on its own.",
-        ...(timingConfirmed
-          ? []
-          : [
-              "Composer could not check this layer's timing. Tell the user it may be slightly early or late and need nudging.",
-            ]),
-        ...(missingSeconds > MAX_UNREPORTED_GAP_SECONDS
-          ? [
-              `Lyria stopped early, so the last ${missingSeconds.toFixed(1)} seconds of the layer are silent. Tell the user.`,
-            ]
-          : []),
+        ...notes,
       ].join(" "),
     };
   } catch (error) {
@@ -241,6 +280,33 @@ async function placeLayer({
       .catch(() => undefined);
     throw error;
   }
+}
+
+function layerNotes(timingConfirmed: boolean, missingSeconds: number): string[] {
+  return [
+    "Other parts can occasionally leak into a layer. Suggest listening to it on its own.",
+    ...(timingConfirmed
+      ? []
+      : [
+          "Composer could not check this layer's timing. Tell the user it may be slightly early or late and need nudging.",
+        ]),
+    ...(missingSeconds > MAX_UNREPORTED_GAP_SECONDS
+      ? [
+          `Lyria stopped early, so the last ${missingSeconds.toFixed(1)} seconds of the layer are silent. Tell the user.`,
+        ]
+      : []),
+  ];
+}
+
+function withoutClip(project: Project, clipId: string): Project {
+  return {
+    ...project,
+    tracks: project.tracks.map((track) =>
+      track.kind === "audio"
+        ? { ...track, clips: track.clips.filter(({ id }) => id !== clipId) }
+        : track,
+    ),
+  };
 }
 
 async function cutLayerInWorker(

@@ -6,7 +6,8 @@ import { buildClipGroupItems } from "@/lib/editor/clip-lane-selection";
 import { NOTE_DRAG_THRESHOLD_PX } from "@/lib/editor/piano-roll-note-edit";
 import type { SnapMode } from "@/lib/editor/clip-edit";
 import type { AudioClip, MidiClip, Project, StoreAction, Track } from "@/lib/project";
-import { DEMO_PROJECT } from "@/lib/project";
+import { addClipTake, DEMO_PROJECT } from "@/lib/project";
+import { createInitialStore, projectReducer } from "@/lib/project/store";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import { DEMO_AUDIO_TRACK } from "@/lib/project/test-fixtures";
 import { useClipDrag, type UseClipDragOptions } from "./useClipDrag";
@@ -455,6 +456,51 @@ describe("useClipDrag", () => {
     expect(result.current.movePreviewByClipId).toBeNull();
     target.remove();
   });
+
+  it.each(["trim-start", "move"] as const)(
+    "does not lose an AI take that arrives during a %s drag",
+    async (mode) => {
+      const dispatch = vi.fn<(action: StoreAction) => void>();
+      const project = arrangementAudioProject(AUDIO_CLIP);
+      const options = createHookOptions(project, dispatch);
+      const { result } = renderHook(() => useClipDrag(options.hookProps));
+      const target = document.createElement("div");
+      target.setPointerCapture = vi.fn();
+      const point = { pointerId: 1, clientX: 220, clientY: 30, bubbles: true };
+
+      act(() => {
+        result.current.beginClipDrag(
+          createBeginEvent(target, { clientX: 160, clientY: 30 }),
+          audioTrack(project),
+          AUDIO_CLIP,
+          mode,
+          false,
+        );
+      });
+      act(() => {
+        window.dispatchEvent(new PointerEvent("pointermove", point));
+      });
+      await flushRaf();
+      const withTake = addClipTake(AUDIO_CLIP, {
+        assetPath: "assets/new-take.wav",
+        gain: 1,
+        shiftBeats: 0,
+      });
+      options.hookProps.projectRef.current = arrangementAudioProject(withTake);
+      act(() => {
+        window.dispatchEvent(new PointerEvent("pointerup", point));
+      });
+
+      const store = dispatch.mock.calls.reduce(
+        (state, [action]) => projectReducer(state, action),
+        createInitialStore(arrangementAudioProject(withTake)),
+      );
+      const clip = audioTrack(store.committed).clips[0] as AudioClip;
+      expect(clip.assetPath).toBe("assets/new-take.wav");
+      expect(clip.otherTakes).toHaveLength(1);
+      expect(clip.startBeat > AUDIO_CLIP.startBeat).toBe(mode === "move");
+    },
+  );
 
   it("commits audio fade-in after pointer up once the drag threshold is exceeded", async () => {
     const dispatch = vi.fn<(action: StoreAction) => void>();

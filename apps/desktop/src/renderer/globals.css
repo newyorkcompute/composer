@@ -3554,6 +3554,29 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   word-break: break-word;
 }
 
+.editor-audio-editor-takes {
+  margin-bottom: 0.75rem;
+}
+
+.editor-audio-editor-takes > h3 {
+  margin: 0 0 0.35rem;
+  font-size: var(--type-caption-size);
+  font-weight: inherit;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-foreground);
+}
+
+.editor-audio-editor-takes > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.editor-audio-editor-takes > div + div {
+  margin-top: 0.35rem;
+}
+
 .editor-audio-editor-actions {
   display: flex;
   flex-wrap: wrap;

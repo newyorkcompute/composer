@@ -4,6 +4,7 @@ import {
   barsToBeats,
   expandedAudioClipIterations,
   type AudioClip,
+  type ClipTake,
   type MidiNote,
   type Project,
   type Track,
@@ -189,6 +190,7 @@ class PlaybackEngine {
   private trackInstrumentIds = new Map<string, InstrumentId>();
   private synths = new TrackSynths();
   private resources = new PlaybackResourceCache();
+  private takesToPreload: readonly ClipTake[] = [];
   /** Transport events that belong to no clip, with the time each one fires. */
   private scheduledEvents = new Map<number, number>();
   private metronomeClickIds = new Set<number>();
@@ -529,6 +531,15 @@ class PlaybackEngine {
     if (audibilityChanged) void this.syncArrangement();
   }
 
+  /** Get takes ready to be switched to while the song plays. */
+  preloadTakes(takes: readonly ClipTake[]): void {
+    this.takesToPreload = takes;
+    if (!this.project) return;
+    const { tracks, tempo } = this.project;
+    this.resources.preload(takes, tempo);
+    this.resources.pruneToActiveClips(activeAudioClipResources(tracks, tempo));
+  }
+
   /**
    * Take a new version of the project. Edits to the project being played are swapped in
    * under the running transport; opening a different project stops playback.
@@ -553,6 +564,7 @@ class PlaybackEngine {
     } else {
       this.resources.beginSession();
     }
+    this.resources.preload(this.takesToPreload, project.tempo);
     this.resources.pruneToActiveClips(activeAudioClipResources(project.tracks, project.tempo));
 
     const activeTrackIds = new Set(project.tracks.map((track) => track.id));

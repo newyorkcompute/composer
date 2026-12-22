@@ -406,4 +406,41 @@ describe("PlaybackResourceCache", () => {
     );
     expect(mockDisconnect).toHaveBeenCalled();
   });
+
+  it("plays a preloaded take without loading it again", async () => {
+    vi.mocked(assetByteCache.fetchBytes).mockClear();
+    const cache = new PlaybackResourceCache();
+    const session = cache.beginSession();
+    const [first, second] = [
+      testClip("clip-a", "assets/one.wav"),
+      testClip("clip-a", "assets/two.wav"),
+    ];
+    await loadSourceAndWait(cache, first, session);
+    playerLoadCalls = 0;
+    cache.preload([second], 120);
+    cache.pruneToActiveClips(
+      new Map([["clip-a", { assetPath: first.assetPath, stretchRate: 1 }]]),
+    );
+
+    const source = await loadSourceAndWait(cache, second, session);
+
+    expect(source).not.toBeNull();
+    expect(playerLoadCalls).toBe(0);
+    expect(assetByteCache.fetchBytes).toHaveBeenCalledOnce();
+    expect(stretch).not.toHaveBeenCalled();
+  });
+
+  it("stops preloading at the memory limit", async () => {
+    // Each take decodes to 160 MB, so the second one passes the limit.
+    const big = { length: 20_000_000, numberOfChannels: 2 };
+    stretch.mockResolvedValue(big);
+    vi.mocked(assetByteCache.fetchBytes).mockClear();
+    const cache = new PlaybackResourceCache();
+    cache.preload(["a", "b", "c"].map(stretchClip), 120);
+
+    await vi.waitFor(() => expect(stretch).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    expect(assetByteCache.fetchBytes).toHaveBeenCalledTimes(2);
+  });
 });

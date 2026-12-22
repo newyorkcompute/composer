@@ -10,6 +10,7 @@ import {
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
+  type AudioClip,
   type Project,
 } from "@/lib/project";
 import {
@@ -351,6 +352,63 @@ describe("addLayer chat tool", () => {
     expect(await editor.run()).toMatchObject({ status: "cancelled" });
     expect(deleteStagedAsset).toHaveBeenCalledTimes(1);
     expect(editor.current().tracks).toHaveLength(2);
+  });
+
+  describe("as a new take", () => {
+    const bass = {
+      ...project.tracks[0]!.clips[0]!,
+      id: "clip-bass",
+      name: "Bass",
+      assetPath: "assets/bass.wav",
+      // Trimmed to start a beat after the bar line.
+      startBeat: 9,
+      durationBeats: 7,
+    } as AudioClip;
+    const withBass: Project = {
+      ...project,
+      tracks: [
+        ...project.tracks,
+        { ...audioTrack("Bass"), id: "bass", clips: [{ ...bass, trackId: "bass" }] },
+      ],
+    };
+
+    it("goes into the clip, in time, without Lyria hearing the old take", async () => {
+      const editor = setup(withBass);
+      const asked = await editor.run({
+        newTakeOfClipId: "clip-bass",
+        barRange: undefined,
+        confirmUploadCost: undefined,
+      });
+      expect(asked).toMatchObject({
+        barRange: { startBar: 2, endBar: 4 },
+        uploads: ["Loop"],
+      });
+
+      const result = await editor.run({ newTakeOfClipId: "clip-bass" });
+
+      expect(result).toMatchObject({ takeNumber: 2, takeCount: 2 });
+      const tracks = editor.current().tracks;
+      expect(tracks).toHaveLength(3);
+      expect(tracks[2]!.clips).toMatchObject([
+        {
+          id: "clip-bass",
+          startBeat: 9,
+          durationBeats: 7,
+          sourceOffsetBeats: 1,
+          otherTakes: [{ assetPath: "assets/bass.wav" }],
+        },
+      ]);
+      expect(bounceProjectToWav.mock.calls[0]![0].tracks).toHaveLength(1);
+    });
+
+    it("asks again if the clip moved after the user agreed", async () => {
+      const result = await setup(withBass).run({
+        newTakeOfClipId: "clip-bass",
+        barRange: { startBar: 4, endBar: 6 },
+      });
+      expect(result).toMatchObject({ ok: false });
+      expect(addLayer).not.toHaveBeenCalled();
+    });
   });
 
   it("needs Lyria", async () => {

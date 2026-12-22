@@ -12,6 +12,7 @@ import {
   resolveDefaultAlignmentMode,
   UNAVAILABLE_BEAT_DETECTION_EVIDENCE,
   type AlignmentAnalysis,
+  type AudioClipAlignment,
   type AudioClipAlignmentMode,
   type BeatDetectionEvidence,
   type CompactAlignmentSummary,
@@ -123,7 +124,9 @@ function reconcilePlacementBeatEvidence(
   return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
 }
 
-function isLyriaTake(input: PlaceGeneratedAudioPreviewInput): boolean {
+function isLyriaTake(
+  input: Pick<PlaceGeneratedAudioPreviewInput, "imported">,
+): boolean {
   return input.imported.generationSuccess?.provider === "lyria";
 }
 
@@ -150,7 +153,7 @@ function resolvePlacementLengthBars(
  * a bar range is cut to that range. The rest stays in the clip's source.
  */
 function resolvePlacementMode(
-  input: PlaceGeneratedAudioPreviewInput,
+  input: AlignmentInput,
   analysis: AlignmentAnalysis,
   tempoBpm: number,
   evidence: BeatDetectionEvidence,
@@ -201,15 +204,17 @@ export interface PlaceGeneratedAudioPreviewDeps extends ChatToolDeps {
   ) => Promise<BeatDetectionEvidence>;
 }
 
-/**
- * Places freshly generated audio as preview clip(s) on an audio track
- * (creating one when needed) and registers the staged asset for cleanup
- * if the user rejects the preview.
- */
-export async function placeGeneratedAudioPreview(
-  input: PlaceGeneratedAudioPreviewInput,
+type AlignmentInput = Pick<
+  PlaceGeneratedAudioPreviewInput,
+  "imported" | "barRange" | "maxDurationBeats" | "fullSong"
+>;
+
+/** Measures generated audio and picks how it should line up with the project. */
+async function resolveGeneratedAlignment(
+  input: AlignmentInput,
+  clipId: string,
   deps: PlaceGeneratedAudioPreviewDeps,
-): Promise<PlaceGeneratedAudioPreviewResult> {
+) {
   const generationAtStart = deps.getProjectGeneration();
   const projectAtStart = deps.getStore().committed;
   const initialTempo = projectAtStart.tempo;
@@ -235,7 +240,6 @@ export async function placeGeneratedAudioPreview(
     tempoForBeatDetection,
   );
 
-  const clipId = createClipId("audio-ai");
   const detectBeatEvidence = deps.detectBeatEvidence ?? detectGeneratedAudioBeatEvidence;
   let beatEvidence: BeatDetectionEvidence;
   try {
@@ -267,12 +271,6 @@ export async function placeGeneratedAudioPreview(
     sourceDurationSeconds,
     projectAfterAwait.tempo,
   );
-  const { trackId, trackName, needsNewTrack, newTrack } = resolvePlacementTarget(
-    projectAfterAwait,
-    input,
-  );
-  const startBeat =
-    input.barRange.startBar * projectAfterAwait.timeSignature.beatsPerBar;
   const requestedDurationBeats =
     input.maxDurationBeats ??
     (input.barRange.endBar - input.barRange.startBar) *
@@ -289,6 +287,57 @@ export async function placeGeneratedAudioPreview(
     projectAfterAwait.tempo,
     placementBeatEvidence,
   );
+  return {
+    projectAfterAwait,
+    placementBeatEvidence,
+    sourceDurationBeats,
+    requestedDurationBeats,
+    analysis,
+    defaultMode,
+  };
+}
+
+/** Alignment for audio that goes into an existing clip instead of a new one. */
+export async function alignGeneratedTake(
+  input: AlignmentInput,
+  clipId: string,
+  deps: PlaceGeneratedAudioPreviewDeps,
+): Promise<AudioClipAlignment> {
+  const { projectAfterAwait, placementBeatEvidence, analysis, defaultMode } =
+    await resolveGeneratedAlignment(input, clipId, deps);
+  return buildAudioClipAlignment(
+    defaultMode,
+    analysis,
+    projectAfterAwait.tempo,
+    false,
+    placementBeatEvidence,
+  );
+}
+
+/**
+ * Places freshly generated audio as preview clip(s) on an audio track
+ * (creating one when needed) and registers the staged asset for cleanup
+ * if the user rejects the preview.
+ */
+export async function placeGeneratedAudioPreview(
+  input: PlaceGeneratedAudioPreviewInput,
+  deps: PlaceGeneratedAudioPreviewDeps,
+): Promise<PlaceGeneratedAudioPreviewResult> {
+  const clipId = createClipId("audio-ai");
+  const {
+    projectAfterAwait,
+    placementBeatEvidence,
+    sourceDurationBeats,
+    requestedDurationBeats,
+    analysis,
+    defaultMode,
+  } = await resolveGeneratedAlignment(input, clipId, deps);
+  const { trackId, trackName, needsNewTrack, newTrack } = resolvePlacementTarget(
+    projectAfterAwait,
+    input,
+  );
+  const startBeat =
+    input.barRange.startBar * projectAfterAwait.timeSignature.beatsPerBar;
   const modeChoices = listAlignmentModeChoices(
     analysis,
     projectAfterAwait.tempo,

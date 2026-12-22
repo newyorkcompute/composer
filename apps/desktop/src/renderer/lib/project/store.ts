@@ -6,6 +6,11 @@ import {
   normalizeTrackName,
   selectionAfterTrackRemoval,
 } from "./helpers";
+import {
+  removeTakesFromProject,
+  selectClipTake,
+  updateAudioClip,
+} from "./clip-takes";
 import { derivePostApplyMidiSelection } from "./apply-midi-selection";
 import { preflightCommitOnlySectionPatches } from "./preview-apply";
 import { mergePreviewTransaction } from "./preview-transaction";
@@ -198,7 +203,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       const next = { ...nextProject, selection };
       return {
         committed: next,
-        contentRevision: state.contentRevision + 1,
+        contentRevision: nextRevision(state),
         past: pushHistory(state.past, state.committed, state.contentRevision),
         future: [],
         preview: null,
@@ -210,6 +215,36 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
 
     case "COMMIT_PATCHES":
       return withCommitted(state, (project) => applyPatches(project, action.patches));
+
+    case "SELECT_CLIP_TAKE": {
+      const next = updateAudioClip(state.committed, action.clipId, (clip) =>
+        selectClipTake(clip, action.takeNumber),
+      );
+      if (next === state.committed) return state;
+      // Comparing takes is listening, not editing, so it does not fill up undo.
+      // It holds for the whole history, or undoing an edit would switch back.
+      let revision = nextRevision(state);
+      const switched = (entry: HistoryEntry): HistoryEntry => {
+        const project = updateAudioClip(entry.project, action.clipId, (clip) =>
+          selectClipTake(clip, action.takeNumber),
+        );
+        return project === entry.project
+          ? entry
+          : { project, contentRevision: revision++ };
+      };
+      return {
+        ...state,
+        committed: next,
+        past: state.past.map(switched),
+        future: state.future.map(switched),
+        contentRevision: revision,
+      };
+    }
+
+    case "REMOVE_CLIP_TAKES":
+      return withCommitted(state, (project) =>
+        removeTakesFromProject(project, action.clipId, action.takeNumbers),
+      );
 
     case "ADD_MIDI_TRACK":
       return withCommitted(state, (project) => ({
@@ -266,7 +301,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       };
       return {
         committed: next,
-        contentRevision: state.contentRevision + 1,
+        contentRevision: nextRevision(state),
         past: pushHistory(state.past, state.committed, state.contentRevision),
         future: [],
         preview: null,
@@ -629,11 +664,21 @@ function withCommitted(
   if (next === state.committed) return state;
   return {
     committed: next,
-    contentRevision: state.contentRevision + 1,
+    contentRevision: nextRevision(state),
     past: pushHistory(state.past, state.committed, state.contentRevision),
     future: [],
     preview: state.preview,
   };
+}
+
+/** Unused so far, also by undone edits, so a saved revision never means two things. */
+function nextRevision({ contentRevision, past, future }: ProjectStore): number {
+  return (
+    Math.max(
+      contentRevision,
+      ...[...past, ...future].map((entry) => entry.contentRevision),
+    ) + 1
+  );
 }
 
 function pushHistory(

@@ -5,6 +5,8 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import {
   barRangeToBeatRange,
   beatsToBars,
+  activeTakeFit,
+  clipTakes,
   type AudioClip,
   type BarRange,
   type Beat,
@@ -25,6 +27,27 @@ function findClipOnProject(
     }
   }
   return null;
+}
+
+/** What a clip was generated from, and its takes when there is a choice. */
+function describeClipTakes(clip: AudioClip) {
+  const takes = clipTakes(clip);
+  const playingTake = activeTakeFit(clip).number;
+  // The prompt of an edit, like "less busy", does not describe the music.
+  const described = takes.findLast(
+    ({ number, generationMetadata }) =>
+      number <= playingTake &&
+      generationMetadata?.prompt &&
+      generationMetadata.generationMode !== "inpaint",
+  );
+  const generationPrompt =
+    described?.generationMetadata?.prompt ?? clip.generationMetadata?.prompt;
+  return {
+    ...(generationPrompt ? { generationPrompt } : {}),
+    ...(takes.length > 1
+      ? { playingTake, takeNumbers: takes.map(({ number }) => number) }
+      : {}),
+  };
 }
 
 function beatRangeToBarRange(
@@ -220,9 +243,7 @@ export function buildChatContextRefs(
         ...(selectionBarRange && !clipScope.scopeHasOverlap
           ? { scopeBarRange: selectionBarRange }
           : {}),
-        ...(audioClip.generationMetadata?.prompt
-          ? { generationPrompt: audioClip.generationMetadata.prompt }
-          : {}),
+        ...describeClipTakes(audioClip),
       }, 20);
     } else {
       const midiClip = clip as MidiClip;
@@ -308,9 +329,7 @@ export function buildChatContextRefs(
         scopeEndBeat: endBeat,
         scopeBarRange: audioInpaintTarget.barRange,
         scopeHasOverlap: true,
-        ...(audioClip.generationMetadata?.prompt
-          ? { generationPrompt: audioClip.generationMetadata.prompt }
-          : {}),
+        ...describeClipTakes(audioClip),
       }, 0, true);
       addScoredRef(scored, seen, suppressedKeys, {
         kind: "barRange",
@@ -349,9 +368,7 @@ export function buildChatContextRefs(
         scopeEndBeat: endBeat,
         scopeBarRange: audioReferenceConditioningTarget.barRange,
         scopeHasOverlap: true,
-        ...(audioClip.generationMetadata?.prompt
-          ? { generationPrompt: audioClip.generationMetadata.prompt }
-          : {}),
+        ...describeClipTakes(audioClip),
       }, 0, true);
       addScoredRef(scored, seen, suppressedKeys, {
         kind: "barRange",
@@ -389,9 +406,7 @@ export function buildChatContextRefs(
         scopeEndBeat: clipScope.scopeEndBeat,
         scopeHasOverlap: clipScope.scopeHasOverlap,
         ...(clipScope.scopeBarRange ? { scopeBarRange: clipScope.scopeBarRange } : {}),
-        ...(audioClip.generationMetadata?.prompt
-          ? { generationPrompt: audioClip.generationMetadata.prompt }
-          : {}),
+        ...describeClipTakes(audioClip),
       }, 0, true);
       addScoredRef(scored, seen, suppressedKeys, {
         kind: "track",

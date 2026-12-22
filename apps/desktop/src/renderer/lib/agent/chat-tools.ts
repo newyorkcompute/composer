@@ -30,10 +30,20 @@ import {
   isMusicCancelledError,
   MusicGenerationError,
 } from "@/lib/music/music-ipc";
+import {
+  resolveTakeClip,
+  takeBarRange,
+  TakeClipChangedError,
+} from "@/lib/music/add-generated-take";
+import {
+  placeGeneratedAudioTake,
+  placeTake,
+  runSwitchTake,
+} from "@/lib/agent/chat-tools-takes";
 import { invokeMusicSeparateStems } from "@/lib/music/stem-separation-ipc";
 import { mapInpaintSelectionToSourceRangeMs } from "@composer/desktop/shared/music-inpaint-range";
 import { mapReferenceConditioningSelectionToSourceRangeMs } from "@composer/desktop/shared/music-reference-conditioning-range";
-import { buildAudioInpaintPreviewResult } from "@/lib/music/audio-inpaint-preview";
+import { buildInpaintTake } from "@/lib/music/audio-inpaint-preview";
 import { buildAudioReferenceConditioningPreviewResult } from "@/lib/music/audio-reference-conditioning-preview";
 import {
   resolveReferenceConditioningBarRange,
@@ -75,6 +85,8 @@ import {
   type ProjectStore,
   type TrackId,
   type AudioClip,
+  resolveProject,
+  sourceDurationForAudioClip,
 } from "@/lib/project";
 import {
   buildClipDeletePatches,
@@ -130,11 +142,6 @@ const MIDI_GENERATION_PREVIEW_NOTE =
 const MUSIC_CANCELLED_RESULT: ToolResult = {
   status: "cancelled",
   reason: "Music generation was stopped.",
-};
-
-const INPAINT_SOURCE_STALE_RESULT: ToolResult = {
-  status: "cancelled",
-  reason: "The project changed while inpainting was in progress.",
 };
 
 const REFERENCE_CONDITIONING_SOURCE_STALE_RESULT: ToolResult = {
@@ -331,6 +338,7 @@ async function runGenerateAudio(
     trackId?: string;
     vocals?: boolean;
     songLengthSeconds?: number;
+    newTakeOfClipId?: string;
   },
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
@@ -352,13 +360,36 @@ async function runGenerateAudio(
 
   const store = deps.getStore();
   const project = store.committed;
-  let barRange = songLengthSeconds
-    ? resolveSongBarRange(
-        project,
-        (input.barRange ?? project.selection.barRange)?.startBar ?? 0,
-        songLengthSeconds,
-      )
-    : resolveBarRange(store, input);
+  let takeSource: AudioClip | undefined;
+  if (input.newTakeOfClipId) {
+    // Includes a clip made earlier in the same turn, which is still a preview.
+    const takeClip = resolveTakeClip(resolveProject(store), input.newTakeOfClipId);
+    if ("error" in takeClip) return { ok: false, error: takeClip.error };
+    takeSource = takeClip.clip;
+  }
+  const takeRange = takeSource && takeBarRange(takeSource, project);
+  if (takeSource && takeRange) {
+    const { beatsPerBar } = project.timeSignature;
+    const neededBeats =
+      takeSource.startBeat -
+      takeRange.startBar * beatsPerBar +
+      sourceDurationForAudioClip(takeSource);
+    if (Math.floor((neededBeats * 60_000) / project.tempo) > promptPathMaxMs) {
+      return {
+        ok: false,
+        error: `That clip is longer than the ${promptPathMaxMs / 1000} seconds the active music provider can generate, so a new take would end in silence. Nothing was generated. Offer to change some of its bars with inpaintAudioSelection instead.`,
+      };
+    }
+  }
+  let barRange =
+    takeRange ??
+    (songLengthSeconds
+      ? resolveSongBarRange(
+          project,
+          (input.barRange ?? project.selection.barRange)?.startBar ?? 0,
+          songLengthSeconds,
+        )
+      : resolveBarRange(store, input));
   let timing = resolveMusicGenerationTimingForRange(
     project,
     barRange,
@@ -366,7 +397,7 @@ async function runGenerateAudio(
   );
   const wasShortenedToProviderLimit =
     timing.requestedLengthMs > promptPathMaxMs;
-  if (isLyria && wasShortenedToProviderLimit) {
+  if (isLyria && !takeSource && wasShortenedToProviderLimit) {
     barRange = resolveSongBarRange(
       project,
       barRange.startBar,
@@ -411,6 +442,21 @@ async function runGenerateAudio(
   }
 
   try {
+    if (takeSource) {
+      return await placeGeneratedAudioTake(
+        {
+          source: takeSource,
+          imported,
+          prompt: input.prompt,
+          providerPrompt: enrichedPrompt,
+          musicLengthMs: timing.musicLengthMs,
+          barRange,
+          fullSong: songLengthSeconds != null,
+          projectGeneration: generationAtStart,
+        },
+        deps,
+      );
+    }
     const targetDurationBeats =
       (barRange.endBar - barRange.startBar) *
       project.timeSignature.beatsPerBar;
@@ -462,6 +508,9 @@ async function runGenerateAudio(
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
     if (isGeneratedAudioPreviewStaleError(error)) {
       return MUSIC_CANCELLED_RESULT;
+    }
+    if (error instanceof TakeClipChangedError) {
+      return { ok: false, error: error.message };
     }
     throw error;
   }
@@ -545,20 +594,9 @@ async function runInpaintAudioSelection(
     };
   }
 
-  let sourceClip: AudioClip | undefined;
-  for (const track of project.tracks) {
-    if (track.kind !== "audio") continue;
-    const clip = track.clips.find((candidate) => candidate.id === clipId);
-    if (clip) {
-      sourceClip = clip;
-      break;
-    }
-  }
-  if (!sourceClip) {
-    return { ok: false, error: "The selected audio clip is no longer available." };
-  }
-
-  const sourceSnapshot = captureInpaintSourceSnapshot(sourceClip, project);
+  const takeClip = resolveTakeClip(project, clipId);
+  if ("error" in takeClip) return { ok: false, error: takeClip.error };
+  const sourceClip = takeClip.clip;
 
   const mapped = mapInpaintSelectionToSourceRangeMs(
     toInpaintClipContext(sourceClip),
@@ -635,17 +673,6 @@ async function runInpaintAudioSelection(
     return MUSIC_CANCELLED_RESULT;
   }
 
-  const freshStore = deps.getStore();
-  const freshProject = freshStore.committed;
-  const freshClip = findAudioClipById(freshProject, clipId);
-  if (
-    !freshClip ||
-    !inpaintSourceSnapshotMatches(sourceSnapshot, freshClip, freshProject)
-  ) {
-    await cleanupStagedAsset(imported.assetPath, generationAtStart);
-    return INPAINT_SOURCE_STALE_RESULT;
-  }
-
   const submittedPlan = imported.generationSuccess?.submittedCompositionPlan;
   const isLyria = imported.generationSuccess?.provider === "lyria";
   if (!isLyria && !submittedPlan) {
@@ -658,7 +685,7 @@ async function runInpaintAudioSelection(
 
   const sourceProviderSongId =
     imported.generationSuccess?.sourceProviderSongId ??
-    freshClip.generationMetadata?.providerSongId ??
+    sourceClip.generationMetadata?.providerSongId ??
     // Only ElevenLabs reports the uploaded source under the result's own ID.
     (isLyria ? undefined : imported.generationSuccess?.providerSongId);
   if (!isLyria && !sourceProviderSongId) {
@@ -669,50 +696,41 @@ async function runInpaintAudioSelection(
     };
   }
 
-  const preview = buildAudioInpaintPreviewResult({
-    project: freshProject,
-    target: {
-      clipId: freshClip.id,
-      trackId: freshClip.trackId,
+  const { replaceRangeMs, sourceWindowMs } = mapped.range;
+  try {
+    return {
+      ...(await placeTake(
+        {
+          tool: "inpaintAudioSelection",
+          source: sourceClip,
+          take: buildInpaintTake({
+            sourceClip,
+            imported,
+            userPrompt: input.prompt,
+            barRange,
+            sourceWindowMs,
+            compositionPlan: submittedPlan,
+            sourceProviderSongId,
+          }),
+          matchLoudness:
+            replaceRangeMs.startMs <= sourceWindowMs.startMs &&
+            replaceRangeMs.endMs >= sourceWindowMs.endMs,
+          projectGeneration: generationAtStart,
+        },
+        deps,
+      )),
       barRange,
-    },
-    sourceClip: freshClip,
-    imported,
-    userPrompt: input.prompt,
-    barRange,
-    sourceWindowMs: mapped.range.sourceWindowMs,
-    compositionPlan: submittedPlan,
-    sourceProviderSongId,
-  });
-
-  const take: PreviewTake = {
-    id: `take-inpaint-${freshClip.id}`,
-    name: freshClip.name,
-    description: `Inpaint preview for bars ${barRange.startBar + 1}–${barRange.endBar}`,
-    patches: preview.patches,
-  };
-  const transaction = mergeIntoPreview(freshStore, {
-    autoApply: true,
-    takes: [take],
-    activeTakeId: take.id,
-  });
-  deps.dispatch({ type: "START_PREVIEW", transaction });
-  registerPendingPreviewAsset(imported.assetPath, deps.getProjectGeneration());
-
-  return {
-    status: "audio-generated",
-    tool: "inpaintAudioSelection",
-    clipId: freshClip.id,
-    barRange,
-    replaceRangeMs: mapped.range.replaceRangeMs,
-    sourceWindowMs: mapped.range.sourceWindowMs,
-    takes: transaction.takes.map((previewTake) => ({
-      name: previewTake.name,
-      description: previewTake.description,
-    })),
-    targetTracks: describePatchTargets(freshStore, preview.patches),
-    note: AUDIO_NOTE,
-  };
+      replaceRangeMs,
+      sourceWindowMs,
+    };
+  } catch (error) {
+    await cleanupStagedAsset(imported.assetPath, generationAtStart);
+    if (isGeneratedAudioPreviewStaleError(error)) return MUSIC_CANCELLED_RESULT;
+    if (error instanceof TakeClipChangedError) {
+      return { ok: false, error: error.message };
+    }
+    throw error;
+  }
 }
 
 function validateExplicitReferenceConditioningTargetTrack(
@@ -1365,6 +1383,11 @@ export async function executeChatTool(
           deps,
         );
 
+      case "switchTake":
+        return runSwitchTake(
+          input as Parameters<typeof runSwitchTake>[0],
+          deps,
+        );
       case "addLayer":
         try {
           return await runAddLayer(

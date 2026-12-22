@@ -58,6 +58,10 @@ describe("AgentService", () => {
 
     await service.stream(baseRequest, { send: vi.fn() });
 
+    const { tools } = streamText.mock.calls[0]![0];
+    // Strict tools would make the model fill in every optional input.
+    expect(tools.generateAudio.strict).toBe(false);
+
     expect(streamText).toHaveBeenCalledWith(
       expect.objectContaining({
         system: expect.stringContaining("Google Lyria"),

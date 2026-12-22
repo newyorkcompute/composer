@@ -10,6 +10,7 @@ import { AudioClipWaveform } from "./AudioClipWaveform";
 import { AudioProvenanceSection } from "./AudioProvenanceSection";
 import { AudioAlignmentSection } from "./AudioAlignmentSection";
 import { AudioAnalysisSection } from "./AudioAnalysisSection";
+import { AudioEditorTakes } from "./AudioEditorTakes";
 import { AudioEditorClipActions } from "./AudioEditorClipActions";
 import { AudioEditorClipHints } from "./AudioEditorClipHints";
 
@@ -21,6 +22,8 @@ interface AudioEditorClipContentProps {
   cacheNamespace: string;
   tempoToggle: "original" | "match" | null;
   onToggleTempoMatch: () => void;
+  canEditTakes: boolean;
+  onTryAgain?: () => void;
   canRegenerateSelection: boolean;
   onRegenerateSelection?: () => void;
   canUseAsReference: boolean;
@@ -50,6 +53,8 @@ export function AudioEditorClipContent({
   cacheNamespace,
   tempoToggle,
   onToggleTempoMatch,
+  canEditTakes,
+  onTryAgain,
   canRegenerateSelection,
   onRegenerateSelection,
   canUseAsReference,
@@ -82,6 +87,11 @@ export function AudioEditorClipContent({
         />
       </div>
       <aside className="editor-audio-editor-meta" aria-label="Clip properties">
+        <AudioEditorTakes
+          clip={clip}
+          canEdit={canEditTakes}
+          onTryAgain={onTryAgain}
+        />
         <AudioEditorClipActions
           tempoToggle={tempoToggle}
           onToggleTempoMatch={onToggleTempoMatch}

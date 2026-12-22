@@ -34,6 +34,14 @@ const optionalBarRange = barRangeSchema
     "Bar range to operate on (0-based startBar, exclusive endBar). Defaults to the user's timeline selection.",
   );
 
+const newTakeOfClipId = z
+  .string()
+  .min(1)
+  .optional()
+  .describe(
+    "Only for another version of an audio clip that is already in the project. The result becomes that clip's next take, in the same place. Leave it out for anything new, also when the user turned down a MIDI preview.",
+  );
+
 const optionalTrackId = z
   .string()
   .optional()
@@ -214,6 +222,7 @@ export const AGENT_TOOL_DEFINITIONS = {
           "Google Lyria only. Set this when the user asks for a full song rather than a layer for a bar range. The song starts at barRange.startBar or the selection, keeps its whole length, and the project grows to fit it.",
         ),
       trackId: optionalTrackId,
+      newTakeOfClipId,
       vocals: z
         .boolean()
         .optional()
@@ -280,7 +289,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   inpaintAudioSelection: {
     description:
-      "Regenerate the selected bar range inside one audio clip using the active music provider while preserving surrounding audio. Operates on the selected audio clip and timeline bar range. Requires confirmUploadCost:true before uploading clips that lack a stored provider song ID (including imported or recorded audio). Never silently falls back to text-only generation.",
+      "Regenerate the selected bar range inside one audio clip using the active music provider while preserving surrounding audio. The result is a new take of that clip, and every earlier take is kept. Operates on the selected audio clip and timeline bar range. Requires confirmUploadCost:true before uploading clips that lack a stored provider song ID (including imported or recorded audio). Never silently falls back to text-only generation.",
     inputSchema: z.object({
       clipId: optionalTrackId.describe(
         "Audio clip to inpaint. Defaults to the sole selected audio clip.",
@@ -360,10 +369,23 @@ export const AGENT_TOOL_DEFINITIONS = {
         "What is already playing in those bars and must be left out of the new track, for example: the drums and the plucked synth. Take it from the project's tracks.",
       ),
       barRange: optionalBarRange,
+      newTakeOfClipId,
       confirmUploadCost: z
         .boolean()
         .optional()
         .describe("True only after the user agreed to the upload and cost."),
+    }),
+  },
+  switchTake: {
+    description:
+      "Play another take of an audio clip, in the same place. Free. Use it to go back to an earlier version, also before changing that version with inpaintAudioSelection.",
+    inputSchema: z.object({
+      clipId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe("Defaults to the sole selected audio clip."),
+      takeNumber: z.number().int().min(1).describe("The first take is 1."),
     }),
   },
   separateAudioStems: {

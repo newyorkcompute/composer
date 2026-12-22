@@ -53,6 +53,7 @@ function clipSignature(clip: MidiClip | AudioClip, endBeat: number, instrumentId
   delete sound.color;
   delete sound.locked;
   delete sound.generationMetadata;
+  delete sound.otherTakes;
   return JSON.stringify({
     sound,
     instrumentId,

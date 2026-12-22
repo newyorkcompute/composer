@@ -1,0 +1,160 @@
+import { clipAssetPaths } from "@composer/desktop/shared/clip-take-assets";
+import type { AudioClip, ClipTake, ClipTakeFit, Project } from "./types";
+
+const MIN_BEATS = 0.001;
+const FIRST_TAKE: ClipTakeFit = { number: 1, gain: 1, shiftBeats: 0 };
+
+/** How the take a clip is playing lines up with its other takes. */
+export function activeTakeFit(clip: AudioClip): ClipTakeFit {
+  return clip.take ?? FIRST_TAKE;
+}
+
+function activeTake(clip: AudioClip): ClipTake {
+  return {
+    ...activeTakeFit(clip),
+    assetPath: clip.assetPath,
+    alignment: clip.alignment,
+    generationMetadata: clip.generationMetadata,
+  };
+}
+
+/** Every take of a clip, including the one it is playing, oldest first. */
+export function clipTakes(clip: AudioClip): ClipTake[] {
+  return [activeTake(clip), ...(clip.otherTakes ?? [])].sort(
+    (left, right) => left.number - right.number,
+  );
+}
+
+/** The clip's bounds before the take it plays hid the start of it. */
+function boundsWithHiddenStart(clip: AudioClip) {
+  const { startBeat, durationBeats, loopLengthBeats, sourceOffsetBeats } = clip;
+  const { hiddenStart } = activeTakeFit(clip);
+  // Once the user trims the start further, their trim wins.
+  if (!hiddenStart || sourceOffsetBeats !== 0) {
+    return { startBeat, durationBeats, loopLengthBeats, sourceOffsetBeats };
+  }
+  const beats = Math.min(hiddenStart.beats, startBeat);
+  const loop = loopLengthBeats ?? hiddenStart.loopLengthBeats;
+  return {
+    startBeat: startBeat - beats,
+    durationBeats: durationBeats + beats,
+    loopLengthBeats:
+      loop !== undefined && loop <= durationBeats + beats ? loop : undefined,
+    sourceOffsetBeats: -beats,
+  };
+}
+
+function playTake(
+  clip: AudioClip,
+  take: ClipTake,
+  otherTakes: readonly ClipTake[],
+): AudioClip {
+  const { assetPath, alignment, generationMetadata } = take;
+  const { number, gain, shiftBeats } = take;
+  const full = boundsWithHiddenStart(clip);
+  const offset =
+    full.sourceOffsetBeats - activeTakeFit(clip).shiftBeats + shiftBeats;
+  // The clip may reach further left than this take does. Start later, in time.
+  const missing = Math.min(Math.max(0, -offset), full.durationBeats - MIN_BEATS);
+  const durationBeats = full.durationBeats - missing;
+  const { loopLengthBeats } = full;
+  const repeats = loopLengthBeats !== undefined && loopLengthBeats <= durationBeats;
+  return {
+    ...clip,
+    assetPath,
+    alignment,
+    generationMetadata,
+    startBeat: full.startBeat + missing,
+    durationBeats,
+    loopLengthBeats: repeats ? loopLengthBeats : undefined,
+    sourceOffsetBeats: Math.max(0, offset),
+    take: {
+      number,
+      gain,
+      shiftBeats,
+      ...(missing > 0 ? { hiddenStart: { beats: missing, loopLengthBeats } } : {}),
+    },
+    otherTakes: otherTakes.length > 0 ? otherTakes : undefined,
+  };
+}
+
+/** Play another take in the same place. Trims, fades and volume stay as they are. */
+export function selectClipTake(clip: AudioClip, takeNumber: number): AudioClip {
+  const next = clip.otherTakes?.find(({ number }) => number === takeNumber);
+  if (!next) return clip;
+  return playTake(
+    clip,
+    next,
+    clipTakes(clip).filter((take) => take.number !== takeNumber),
+  );
+}
+
+/** Add a take and play it. The clip keeps every earlier one. */
+export function addClipTake(
+  clip: AudioClip,
+  take: Omit<ClipTake, "number">,
+): AudioClip {
+  const takes = clipTakes(clip);
+  return playTake(clip, { ...take, number: takes.at(-1)!.number + 1 }, takes);
+}
+
+/** Drop takes, moving to the newest one left if the playing one goes. */
+export function removeClipTakes(
+  clip: AudioClip,
+  takeNumbers: readonly number[],
+): AudioClip {
+  const removed = new Set(takeNumbers);
+  const kept = clipTakes(clip).filter(({ number }) => !removed.has(number));
+  const newest = kept.at(-1);
+  if (!newest) return clip;
+  const playing = removed.has(activeTakeFit(clip).number)
+    ? selectClipTake(clip, newest.number)
+    : clip;
+  const { number: playingNumber } = activeTakeFit(playing);
+  const otherTakes = kept.filter(({ number }) => number !== playingNumber);
+  return {
+    ...playing,
+    otherTakes: otherTakes.length > 0 ? otherTakes : undefined,
+  };
+}
+
+export function updateAudioClip(
+  project: Project,
+  clipId: string,
+  update: (clip: AudioClip) => AudioClip,
+): Project {
+  let changed = false;
+  const tracks = project.tracks.map((track) => {
+    if (track.kind !== "audio") return track;
+    const clips = track.clips.map((clip) => {
+      if (clip.id !== clipId) return clip;
+      const next = update(clip);
+      changed ||= next !== clip;
+      return next;
+    });
+    return { ...track, clips };
+  });
+  return changed ? { ...project, tracks } : project;
+}
+
+/** Remove takes from a clip and note their files, which are deleted later. */
+export function removeTakesFromProject(
+  project: Project,
+  clipId: string,
+  takeNumbers: readonly number[],
+): Project {
+  let removedPaths: string[] = [];
+  const next = updateAudioClip(project, clipId, (clip) => {
+    const updated = removeClipTakes(clip, takeNumbers);
+    const kept = new Set(clipAssetPaths(updated));
+    removedPaths = clipAssetPaths(clip).filter((path) => !kept.has(path));
+    return updated;
+  });
+  if (removedPaths.length === 0) return next;
+  return {
+    ...next,
+    removedTakeAssets: [
+      ...new Set([...(project.removedTakeAssets ?? []), ...removedPaths]),
+    ],
+  };
+}

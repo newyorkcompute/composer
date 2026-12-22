@@ -71,6 +71,9 @@ const ELEVENLABS_MUSIC_GUIDANCE = `- The active music provider is ElevenLabs. ge
 
 const LYRIA_MUSIC_GUIDANCE = `- The active music provider is Google Lyria. When something is already playing in the selected bars and the user wants a new part to go with it, use addLayer: Lyria hears those bars and the part lands on its own track. It writes one instrumental part per call. Use generateAudio for full songs up to 5 minutes, for vocals, and when there is nothing to fit. For a full song, set songLengthSeconds (about 180 unless the user gives a length) and describe the sections in the prompt. Otherwise, use the bar range. Do not call draftCompositionPlan, generateAudioFromPlan, or separateAudioStems; those tools are ElevenLabs-only. Lyria can isolate, remove, add, or swap one instrument per request: use inpaintAudioSelection on the bars to change, which replaces the clip's audio there. Tell the user isolation is hit or miss and other parts may bleed through. For stems on separate tracks or sound profiles, offer switching the Music provider to ElevenLabs. generateAudioWithReference always uploads the selected audio, so always ask first. Lyria rejects uploaded audio that contains vocals or speech. If Google blocks a request, tell the user the reason from the message and suggest a reworded prompt or another clip instead of retrying the same request.`;
 
+const TAKES_GUIDANCE = `
+- An audio clip keeps every version of itself as takes. When the user wants another go at a clip ("try again", "give me another one"), call the tool that made it again with newTakeOfClipId: addLayer if other parts play in those bars and Lyria is active, otherwise generateAudio. Reuse the prompt the clip was originally generated from, and set songLengthSeconds again for a full song. When the user wants the same thing changed ("less busy", "darker"), use inpaintAudioSelection over the whole clip, or only the bars they mean. Use switchTake to go back to an earlier take. Never add a second clip for a new version unless the user asks for one.`;
+
 export function buildAgentSystemPrompt(
   musicProviderId: MusicProviderId = "elevenlabs",
 ): string {
@@ -78,7 +81,10 @@ export function buildAgentSystemPrompt(
     musicProviderId === "lyria"
       ? LYRIA_MUSIC_GUIDANCE
       : ELEVENLABS_MUSIC_GUIDANCE;
-  return SYSTEM_PROMPT.replace("MUSIC_PROVIDER_GUIDANCE", guidance);
+  return SYSTEM_PROMPT.replace(
+    "MUSIC_PROVIDER_GUIDANCE",
+    guidance + TAKES_GUIDANCE,
+  );
 }
 
 function buildAgentTools(): ToolSet {
@@ -88,6 +94,9 @@ function buildAgentTools(): ToolSet {
     tools[name] = tool({
       description: definition.description,
       inputSchema: definition.inputSchema as FlexibleSchema<unknown>,
+      // OpenAI otherwise makes every optional input required, and the model fills
+      // the ones it does not need with junk such as ".".
+      strict: false,
     });
   }
   return tools;

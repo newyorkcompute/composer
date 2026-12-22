@@ -246,6 +246,19 @@ describe("splitClipEnvelopeAtBeat", () => {
     expectSplitPreservesEnvelope(clip, 4);
   });
 
+  it("counts a take's loudness match once, before and after a split", () => {
+    const clip = {
+      durationBeats: 8,
+      gain: 0.8,
+      take: { gain: 0.5 },
+      fadeInBeats: 0,
+      fadeOutBeats: 0,
+    };
+    expect(clipEnvelopeGainAtBeat(clip, 4)).toBeCloseTo(0.4);
+    const { left } = splitClipEnvelopeAtBeat(clip, 4)!;
+    expect(clipEnvelopeGainAtBeat({ ...clip, ...left }, 1)).toBeCloseTo(0.4);
+  });
+
   it("returns null for invalid split offsets", () => {
     const clip = { durationBeats: 8, gain: 1, fadeInBeats: 2, fadeOutBeats: 2 };
     expect(splitClipEnvelopeAtBeat(clip, 0)).toBeNull();

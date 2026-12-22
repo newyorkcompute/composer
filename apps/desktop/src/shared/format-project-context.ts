@@ -48,6 +48,8 @@ export function formatContextRef(ref: AgentContextRef): string {
     case "audioClip": {
       const range = formatBeatScope(ref.scopeStartBeat, ref.scopeEndBeat, ref.scopeBarRange, ref.scopeHasOverlap);
       return `- Audio clip "${ref.name}" on track "${ref.trackName}" (id=${ref.clipId}, track=${ref.trackId}, clip beats ${ref.clipStartBeat}–${ref.clipEndBeat}${range})${
+        ref.takeNumbers ? `, playing take ${ref.playingTake} of takes ${ref.takeNumbers.join(", ")}` : ""
+      }${
         ref.generationPrompt ? ` originally generated from prompt: "${ref.generationPrompt}"` : ""
       }`;
     }

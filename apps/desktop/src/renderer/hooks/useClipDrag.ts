@@ -1,5 +1,6 @@
 "use client";
 
+import { findAudioClipById } from "@/lib/music/inpaint-source-stale";
 import {
   useCallback,
   useEffect,
@@ -425,7 +426,13 @@ export function useClipDrag({
             drag.audioSourceClip
           ) {
             const preview = drag.previewByClipId.get(drag.clipId)?.clip as AudioClip | undefined;
-            if (preview && JSON.stringify(preview) !== JSON.stringify(drag.audioSourceClip)) {
+            const current = findAudioClipById(currentProject, drag.clipId);
+            if (
+              preview &&
+              // A new take may start playing mid-drag. This edit was not made for it.
+              current?.assetPath === drag.audioSourceClip.assetPath &&
+              JSON.stringify(preview) !== JSON.stringify(drag.audioSourceClip)
+            ) {
               dispatchRef.current({
                 type: "COMMIT_PATCHES",
                 patches: [
@@ -433,23 +440,28 @@ export function useClipDrag({
                     type: "replaceAudioClip",
                     trackId: drag.trackId,
                     clipId: drag.clipId,
-                    clip: preview,
+                    clip: { ...preview, otherTakes: current.otherTakes },
                   },
                 ],
               });
             }
           } else if (drag.mode === "move" && drag.moveItems.length > 0) {
+            // As they are now: an AI take may have arrived during the drag.
+            const moveItems = drag.moveItems.map((item) => ({
+              ...item,
+              clip: findAudioClipById(currentProject, item.clip.id) ?? item.clip,
+            }));
             const destinationTracks = destinationTracksFromProject(
               currentProject.tracks,
             );
             const trackOffset = resolveClipGroupTrackOffset(
-              drag.moveItems,
+              moveItems,
               drag.clipId,
               resolveTrackIndexFromClientY(commitClientY),
               destinationTracks,
             );
             const moved = buildClipGroupArrangementMove({
-              items: drag.moveItems,
+              items: moveItems,
               rawDeltaBeats: rawDelta,
               maxBeat,
               snap,

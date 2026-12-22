@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 
+import { createEmptyAudioTrack } from "@/lib/project";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { DEFAULT_AUDIO_CLIP_FIELDS, type Project } from "@/lib/project/types";
 import {
@@ -240,6 +241,54 @@ describe("buildChatContextRefs", () => {
     });
     expect(clipRef).toHaveProperty("clipStartBeat");
     expect(clipRef).toHaveProperty("scopeStartBeat");
+  });
+
+  it("describes an edited take by what the music was made from", () => {
+    const metadata = {
+      provider: "lyria" as const,
+      modelId: "lyria-4" as const,
+      generatedAt: "2026-01-01T00:00:00.000Z",
+      musicLengthMs: 30000,
+      barRange: { startBar: 0, endBar: 4 },
+      outputFormat: "audio/wav" as const,
+    };
+    const edited = {
+      id: "clip-pad",
+      trackId: "trk-pad",
+      name: "Pad",
+      startBeat: 0,
+      durationBeats: 16,
+      assetPath: "assets/edit.wav",
+      locked: false,
+      ...DEFAULT_AUDIO_CLIP_FIELDS,
+      generationMetadata: {
+        ...metadata,
+        prompt: "less busy",
+        generationMode: "inpaint" as const,
+      },
+      take: { number: 2, gain: 1, shiftBeats: 0 },
+      otherTakes: [
+        {
+          number: 1,
+          gain: 1,
+          shiftBeats: 0,
+          assetPath: "assets/pad.wav",
+          generationMetadata: { ...metadata, prompt: "a warm pad" },
+        },
+      ],
+    };
+    const project = {
+      ...DEMO_PROJECT,
+      selection: { ...DEMO_PROJECT.selection, clipIds: ["clip-pad"] },
+      tracks: [{ ...createEmptyAudioTrack("Pad"), id: "trk-pad", clips: [edited] }],
+    };
+    expect(
+      buildChatContextRefs(project).find((ref) => ref.kind === "audioClip"),
+    ).toMatchObject({
+      generationPrompt: "a warm pad",
+      playingTake: 2,
+      takeNumbers: [1, 2],
+    });
   });
 
   it("includes midi clip refs with note stats for selected clips", () => {

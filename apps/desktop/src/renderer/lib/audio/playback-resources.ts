@@ -24,6 +24,9 @@ const CLIP_FADE_OUT_SECONDS = 0.01;
 /** Covers Tone's scheduling lookahead plus the fade, after which a cut clip is silent. */
 const CLIP_RELEASE_MS = 250;
 
+/** About eleven minutes of stereo audio at 48 kHz. */
+const MAX_PRELOADED_BYTES = 256 * 1024 * 1024;
+
 export interface ActiveAudioClipResource {
   assetPath: string;
   stretchRate: number;
@@ -36,12 +39,15 @@ function sameResource(
   return a?.assetPath === b?.assetPath && a?.stretchRate === b?.stretchRate;
 }
 
-function stretchKey({ assetPath, stretchRate }: ActiveAudioClipResource): string {
+function bufferKey({ assetPath, stretchRate }: ActiveAudioClipResource): string {
   // Another project can use the same asset path for different audio.
   return `${assetByteCache.getNamespace()}:${stretchRate}:${assetPath}`;
 }
 
-function clipResource(clip: AudioClip, tempoBpm: number): ActiveAudioClipResource {
+function clipResource(
+  clip: Pick<AudioClip, "assetPath" | "alignment">,
+  tempoBpm: number,
+): ActiveAudioClipResource {
   return {
     assetPath: clip.assetPath,
     stretchRate: resolveAudioClipStretchRate(clip.alignment, tempoBpm),
@@ -58,8 +64,10 @@ export class PlaybackResourceCache {
   private clipGains = new Map<string, Tone.Gain>();
   private loadingSources = new Map<string, InFlightLoad>();
   private clipLoadTokens = new Map<string, number>();
-  /** Stretched audio, shared by every clip cut from the same loop. */
-  private stretchedBuffers = new Map<string, Promise<AudioBuffer>>();
+  /** Stretched audio, shared by every clip cut from the same loop, and preloaded takes. */
+  private buffers = new Map<string, Promise<AudioBuffer>>();
+  private preloaded: readonly ActiveAudioClipResource[] = [];
+  private preloadKeys = "";
   /** Track id each clip's source→gain→channel graph is wired to, if connected. */
   private wiredClips = new Map<string, string>();
 
@@ -152,9 +160,11 @@ export class PlaybackResourceCache {
       }
     }
 
-    const activeStretches = new Set([...activeClips.values()].map(stretchKey));
-    for (const key of this.stretchedBuffers.keys()) {
-      if (!activeStretches.has(key)) this.stretchedBuffers.delete(key);
+    const activeBuffers = new Set(
+      [...activeClips.values(), ...this.preloaded].map(bufferKey),
+    );
+    for (const key of this.buffers.keys()) {
+      if (!activeBuffers.has(key)) this.buffers.delete(key);
     }
 
     for (const clipId of [...this.clipGains.keys()]) {
@@ -270,9 +280,9 @@ export class PlaybackResourceCache {
 
     try {
       const source =
-        identity.stretchRate === 1
+        identity.stretchRate === 1 && !this.buffers.has(bufferKey(identity))
           ? await this.createPlayer(identity.assetPath, isCurrentLoad)
-          : new Tone.Player(await this.loadStretchedBuffer(identity));
+          : new Tone.Player(await this.loadBuffer(identity));
 
       if (!source) return null;
       if (!isCurrentLoad()) {
@@ -302,9 +312,45 @@ export class PlaybackResourceCache {
     return player;
   }
 
-  private loadStretchedBuffer(resource: ActiveAudioClipResource): Promise<AudioBuffer> {
-    const key = stretchKey(resource);
-    const existing = this.stretchedBuffers.get(key);
+  /**
+   * Decode audio before a clip needs it, so it can be swapped in without a gap.
+   * Replaces what was preloaded before. Loads in order until the memory limit, and
+   * leaves the rest to load when played.
+   */
+  preload(
+    takes: readonly Pick<AudioClip, "assetPath" | "alignment">[],
+    tempoBpm: number,
+  ): void {
+    const wanted = takes.map((take) => clipResource(take, tempoBpm));
+    if (wanted.map(bufferKey).join() === this.preloadKeys) return;
+    this.preloadKeys = wanted.map(bufferKey).join();
+    this.preloaded = wanted;
+    void this.loadWithinLimit(wanted);
+  }
+
+  /** Loads one take at a time, because the size is only known once it is decoded. */
+  private async loadWithinLimit(
+    wanted: readonly ActiveAudioClipResource[],
+    index = 0,
+    loadedBytes = 0,
+  ): Promise<void> {
+    if (index === wanted.length || this.preloaded !== wanted) return;
+    // A take that cannot be loaded is reported when it is played.
+    const buffer = await this.loadBuffer(wanted[index]!).catch(() => null);
+    const bytes =
+      loadedBytes +
+      (buffer
+        ? buffer.length * buffer.numberOfChannels * Float32Array.BYTES_PER_ELEMENT
+        : 0);
+    if (bytes < MAX_PRELOADED_BYTES) {
+      return this.loadWithinLimit(wanted, index + 1, bytes);
+    }
+    if (this.preloaded === wanted) this.preloaded = wanted.slice(0, index + 1);
+  }
+
+  private loadBuffer(resource: ActiveAudioClipResource): Promise<AudioBuffer> {
+    const key = bufferKey(resource);
+    const existing = this.buffers.get(key);
     if (existing) return existing;
 
     const loading = (async () => {
@@ -313,13 +359,15 @@ export class PlaybackResourceCache {
         resource.assetPath,
       );
       const decoded = await Tone.getContext().decodeAudioData(bytes);
-      return stretchAudioBuffer(decoded, resource.stretchRate);
+      return resource.stretchRate === 1
+        ? decoded
+        : stretchAudioBuffer(decoded, resource.stretchRate);
     })();
-    this.stretchedBuffers.set(key, loading);
+    this.buffers.set(key, loading);
     loading.catch(() => {
       // Let the next load retry.
-      if (this.stretchedBuffers.get(key) === loading) {
-        this.stretchedBuffers.delete(key);
+      if (this.buffers.get(key) === loading) {
+        this.buffers.delete(key);
       }
     });
     return loading;

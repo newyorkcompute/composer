@@ -9,6 +9,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 
+import { clipAssetPaths } from "../shared/clip-take-assets";
 import { createProjectFile } from "../shared/project-file";
 import type { Project } from "../renderer/lib/project";
 import {
@@ -62,9 +63,11 @@ export function collectReferencedAudioAssetPaths(project: Project): string[] {
   for (const track of project.tracks) {
     if (track.kind !== "audio") continue;
     for (const clip of track.clips) {
-      const normalized = clip.assetPath.trim();
-      if (normalized.length === 0) continue;
-      paths.add(assertRelativeAssetPath(normalized));
+      for (const assetPath of clipAssetPaths(clip)) {
+        const normalized = assetPath.trim();
+        if (normalized.length === 0) continue;
+        paths.add(assertRelativeAssetPath(normalized));
+      }
     }
   }
   return [...paths].sort();
@@ -158,7 +161,8 @@ export function planRecoveryAssetSync(options: {
     nextAssets[assetPath] = sourceFingerprint;
   }
 
-  const prunePaths = [
+  // In place these are the project's own files, which undo can still bring back.
+  const prunePaths = inPlace ? [] : [
     ...new Set([
       ...[...recoveryFingerprints.keys()].filter(
         (assetPath) => !referencedSet.has(assetPath),
