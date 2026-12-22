@@ -11,25 +11,25 @@ import { type MeterWaveformValue, type TrackMeterDisplay } from "./meter-levels"
 import { PlaybackMeters } from "./playback-meters";
 import { meterAnimationRunner } from "./meter-animation-runner";
 import {
-  getInstrument,
-  POLY_SYNTH_MAX_POLYPHONY,
-  polySynthOptionsForInstrument,
   resolveTrackInstrumentId,
   type InstrumentId,
 } from "./instruments";
 import {
-  changedClips,
+  changedClipKeys,
   playbackArrangement,
   sharesPlaybackSource,
-  UNSCHEDULED_SIGNATURE,
+  unchangedNotes,
   type PlaybackArrangement,
+  type ScheduledAudioClip,
   type ScheduledClip,
+  type ScheduledMidiClip,
   type ScheduleWindow,
 } from "./playback-arrangement";
 import { PlaybackRequestState } from "./playback-request-state";
 import { SegmentGenerationState } from "./playback-segment-state";
 import { resolveStopBeat } from "./playback-stop-beat";
 import { isTrackAudible } from "./track-audible";
+import { TrackSynths, type TrackVoice } from "./track-synths";
 import {
   PLAYBACK_REFILL_LEAD_BEATS,
   playbackLookaheadWindowEnd,
@@ -108,8 +108,6 @@ export interface PlaybackSnapshot {
 
 type Listener = (snapshot: PlaybackSnapshot) => void;
 
-const HAT_PITCHES = new Set([42, 44, 46]);
-
 /**
  * How far past the transport's lookahead a live edit takes effect. Long enough for the
  * old audio to fade out first, short enough not to be heard as a gap.
@@ -170,9 +168,7 @@ class PlaybackEngine {
   private trackChannels = new Map<string, PlaybackTrackChannel>();
   private meters = new PlaybackMeters();
   private trackInstrumentIds = new Map<string, InstrumentId>();
-  private drumSynths = new Map<string, Tone.MembraneSynth>();
-  private hatSynths = new Map<string, Tone.NoiseSynth>();
-  private polySynths = new Map<string, Tone.PolySynth>();
+  private synths = new TrackSynths();
   private resources = new PlaybackResourceCache();
   private scheduledIds: number[] = [];
   private metronomeClickIds: number[] = [];
@@ -301,19 +297,6 @@ class PlaybackEngine {
     );
   }
 
-  private disposeTrackSynths(trackId: string): void {
-    for (const key of [...this.polySynths.keys()]) {
-      if (!key.startsWith(`${trackId}-`)) continue;
-      this.polySynths.get(key)?.dispose();
-      this.polySynths.delete(key);
-    }
-
-    this.drumSynths.get(trackId)?.dispose();
-    this.drumSynths.delete(trackId);
-    this.hatSynths.get(trackId)?.dispose();
-    this.hatSynths.delete(trackId);
-  }
-
   private disposeTrackResources(trackId: string): void {
     this.meters.disposeTrack(trackId);
     clearTrackInsertWarningsForTrack(trackId);
@@ -330,7 +313,7 @@ class PlaybackEngine {
     }
     this.trackChannels.delete(trackId);
 
-    this.disposeTrackSynths(trackId);
+    this.synths.disposeTrack(trackId);
     this.trackInstrumentIds.delete(trackId);
   }
 
@@ -354,39 +337,12 @@ class PlaybackEngine {
     return isTrackAudible(track, this.project.tracks);
   }
 
-  private getPolySynth(trackId: string, instrumentId: InstrumentId, destination: Tone.ToneAudioNode) {
-    const key = `${trackId}-${instrumentId}`;
-    if (this.polySynths.has(key)) return this.polySynths.get(key)!;
-
-    const synth = new Tone.PolySynth({
-      voice: Tone.Synth,
-      maxPolyphony: POLY_SYNTH_MAX_POLYPHONY,
-      options: polySynthOptionsForInstrument(instrumentId) ?? {},
-    }).connect(destination);
-    this.polySynths.set(key, synth);
-    return synth;
-  }
-
-  private getDrumSynth(trackId: string, destination: Tone.ToneAudioNode): Tone.MembraneSynth {
-    if (!this.drumSynths.has(trackId)) {
-      const synth = new Tone.MembraneSynth({
-        pitchDecay: 0.02,
-        octaves: 4,
-        envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.1 },
-      }).connect(destination);
-      this.drumSynths.set(trackId, synth);
-    }
-    return this.drumSynths.get(trackId)!;
-  }
-
-  private getHatSynth(trackId: string, destination: Tone.ToneAudioNode): Tone.NoiseSynth {
-    if (!this.hatSynths.has(trackId)) {
-      const synth = new Tone.NoiseSynth({
-        envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
-      }).connect(destination);
-      this.hatSynths.set(trackId, synth);
-    }
-    return this.hatSynths.get(trackId)!;
+  private trackVoice(track: Track): TrackVoice {
+    return {
+      trackId: track.id,
+      instrumentId: resolveTrackInstrumentId(track),
+      destination: this.getChannel(track).input,
+    };
   }
 
   private getClipGain(clipId: string): Tone.Gain {
@@ -399,24 +355,6 @@ class PlaybackEngine {
 
   private stopPlayers(): void {
     this.resources.stopPlayers();
-  }
-
-  private releaseSynthVoices(): void {
-    for (const synth of this.polySynths.values()) {
-      synth.releaseAll();
-    }
-    for (const synth of this.drumSynths.values()) {
-      synth.triggerRelease();
-    }
-    for (const synth of this.hatSynths.values()) {
-      synth.triggerRelease();
-    }
-  }
-
-  private releaseTrackVoices(trackId: string): void {
-    for (const [key, synth] of this.polySynths) {
-      if (key.startsWith(`${trackId}-`)) synth.releaseAll();
-    }
   }
 
   private applyNormalizedCycleConfig(
@@ -613,7 +551,7 @@ class PlaybackEngine {
           previousInstrumentId !== undefined &&
           previousInstrumentId !== instrumentId
         ) {
-          this.disposeTrackSynths(track.id);
+          this.synths.disposeTrack(track.id);
         }
         this.trackInstrumentIds.set(track.id, instrumentId);
       }
@@ -624,12 +562,12 @@ class PlaybackEngine {
     if (!isLiveEdit) return;
     if (cycleChanged || previousTempo !== project.tempo) {
       void this.rescheduleFromCurrentBeat();
-      return;
+    } else {
+      if (previousAutomationSignature !== trackMixAutomationSignature(project)) {
+        this.rescheduleTrackAutomationFromCurrentBeat();
+      }
+      if (previousEndBeat !== this.endBeat) this.rescheduleHorizon();
     }
-    if (previousAutomationSignature !== trackMixAutomationSignature(project)) {
-      this.rescheduleTrackAutomationFromCurrentBeat();
-    }
-    if (previousEndBeat !== this.endBeat) this.rescheduleHorizon();
     void this.syncArrangement();
   }
 
@@ -640,7 +578,6 @@ class PlaybackEngine {
     for (const [key, entry] of this.arrangement) {
       if (sharesPlaybackSource(entry, next.get(key))) continue;
       this.unscheduleClip(entry);
-      if (entry.kind === "midi") this.releaseTrackVoices(entry.trackId);
       this.arrangement.delete(key);
     }
   }
@@ -657,9 +594,10 @@ class PlaybackEngine {
 
     const next = playbackArrangement(project, this.endBeat);
     await Promise.all(
-      changedClips(next, this.arrangement ?? new Map()).map(([, entry]) =>
-        entry.kind === "audio" ? this.loadSource(entry.clip) : null,
-      ),
+      changedClipKeys(this.arrangement ?? new Map(), next).map((key) => {
+        const entry = next.get(key);
+        return entry?.kind === "audio" ? this.loadSource(entry.clip) : null;
+      }),
     );
     if (
       sync !== this.arrangementSync ||
@@ -669,30 +607,55 @@ class PlaybackEngine {
       return;
     }
 
-    const removed = changedClips(this.arrangement, next);
-    const added = changedClips(next, this.arrangement);
-    for (const [key, entry] of removed) {
-      this.unscheduleClip(entry);
-      this.arrangement.delete(key);
-    }
     const joinBeat =
       this.beatFromTransport() + (LIVE_EDIT_LEAD_SECONDS * project.tempo) / 60;
-    for (const [key, entry] of added) {
+    const window = {
+      originBeat: joinBeat,
+      fromBeat: joinBeat,
+      untilBeat: this.scheduledUntilBeat,
+    };
+    // Every old clip goes before any new one starts: a clip moved to another track
+    // keeps its id, and with it the source and gain it plays through.
+    const changedKeys = changedClipKeys(this.arrangement, next);
+    for (const key of changedKeys) {
+      const entry = this.arrangement.get(key);
+      if (entry) this.unscheduleClip(entry, next.get(key), joinBeat);
+      this.arrangement.delete(key);
+    }
+    for (const key of changedKeys) {
+      const entry = next.get(key);
+      if (!entry) continue;
       this.arrangement.set(key, entry);
-      this.scheduleClip(
-        entry,
-        { originBeat: joinBeat, fromBeat: joinBeat, untilBeat: this.scheduledUntilBeat },
-        playGeneration,
-        this.segmentState.current(),
-      );
+      this.scheduleClip(entry, window, playGeneration, this.segmentState.current());
     }
   }
 
-  private unscheduleClip(entry: ScheduledClip): void {
+  /**
+   * Take a clip off the transport. Notes that `next` still plays, and that start too soon
+   * to be rescheduled from `joinBeat`, are handed over to it instead of being cut.
+   */
+  private unscheduleClip(entry: ScheduledClip, next?: ScheduledClip, joinBeat = 0): void {
     const transport = Tone.getTransport();
-    for (const id of entry.eventIds) transport.clear(id);
-    entry.eventIds = [];
-    if (entry.kind === "audio") this.resources.fadeOutClip(entry.clip.id);
+    if (entry.kind === "audio") {
+      for (const id of entry.eventIds) transport.clear(id);
+      this.resources.fadeOutClip(entry.clip.id);
+      return;
+    }
+
+    const currentBeat = this.beatFromTransport();
+    const isUnchanged = unchangedNotes(next);
+    for (const scheduled of entry.notes) {
+      const { eventId, note } = scheduled;
+      if (note.startBeat + note.durationBeats <= currentBeat) continue;
+      if (next?.kind === "midi" && note.startBeat < joinBeat && isUnchanged(note)) {
+        next.notes.push(scheduled);
+        continue;
+      }
+      transport.clear(eventId);
+      if (note.startBeat <= currentBeat) {
+        this.synths.releaseNote(entry.track.id, note.pitch, Tone.now());
+      }
+    }
   }
 
   /** Move the project-end stop, and keep scheduling if the project got longer. */
@@ -806,7 +769,7 @@ class PlaybackEngine {
   }
 
   private scheduleMidiClip(
-    entry: Extract<ScheduledClip, { kind: "midi" }>,
+    entry: ScheduledMidiClip,
     window: ScheduleWindow,
     playGeneration: number,
     segmentGeneration: number,
@@ -815,9 +778,7 @@ class PlaybackEngine {
     const { track, clip } = entry;
     const secondsPerBeat = 60 / this.project.tempo;
     const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
-    const channel = this.getChannel(track);
-    const instrumentId = resolveTrackInstrumentId(track);
-    const instrument = getInstrument(instrumentId);
+    const voice = this.trackVoice(track);
 
     for (const note of midiNotesForPlayback(clip, window.fromBeat, window.untilBeat)) {
       const event = midiLookaheadScheduleEvent(
@@ -836,35 +797,16 @@ class PlaybackEngine {
       const duration = midiPlaybackDurationSeconds(event.playDurationBeats, secondsPerBeat);
       const vel = note.velocity / 127;
 
-      const id = Tone.getTransport().schedule((t) => {
+      const eventId = Tone.getTransport().schedule((t) => {
         if (!this.isCurrentSegment(playGeneration, segmentGeneration)) return;
-        if (instrument.isDrumKit) {
-          if (HAT_PITCHES.has(note.pitch)) {
-            this.getHatSynth(track.id, channel.input).triggerAttackRelease(duration, t, vel);
-          } else {
-            this.getDrumSynth(track.id, channel.input).triggerAttackRelease(
-              Tone.Frequency(note.pitch, "midi").toFrequency(),
-              duration,
-              t,
-              vel,
-            );
-          }
-        } else {
-          const synth = this.getPolySynth(track.id, instrumentId, channel.input);
-          synth.triggerAttackRelease(
-            Tone.Frequency(note.pitch, "midi").toNote(),
-            duration,
-            t,
-            vel,
-          );
-        }
+        this.synths.play(voice, note.pitch, duration, t, vel);
       }, time);
-      entry.eventIds.push(id);
+      entry.notes.push({ eventId, note });
     }
   }
 
   private scheduleAudioClip(
-    entry: Extract<ScheduledClip, { kind: "audio" }>,
+    entry: ScheduledAudioClip,
     window: ScheduleWindow,
     playGeneration: number,
     segmentGeneration: number,
@@ -875,10 +817,6 @@ class PlaybackEngine {
     const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
     const channel = this.getChannel(track);
     const source = this.resources.getLoadedSource(clip.id);
-    if (!source) {
-      entry.signature = UNSCHEDULED_SIGNATURE;
-      return;
-    }
 
     const clipGain = this.getClipGain(clip.id);
     const iterations = expandedAudioClipIterations(clip);
@@ -895,6 +833,10 @@ class PlaybackEngine {
         this.cycleRange,
       );
       if (!event) continue;
+      if (!source) {
+        entry.missedSource = true;
+        return;
+      }
 
       const originDelayBeats = window.originBeat - this.startBeat;
       const time = (originDelayBeats + event.transportDelayBeats) * secondsPerBeat;
@@ -1074,7 +1016,7 @@ class PlaybackEngine {
     this.clearSchedule();
     this.restoreAllTrackAutomationStaticBases();
     this.stopPlayers();
-    this.releaseSynthVoices();
+    this.synths.releaseAll();
     this.scheduledUntilBeat = 0;
     transport.position = 0;
     return invalidatedSegmentGeneration;
@@ -1179,28 +1121,34 @@ class PlaybackEngine {
     const maxBeat = barsToBeats(project.lengthBars, project.timeSignature);
     const requestedBeat = clampBeat(fromBeat ?? 0, maxBeat);
 
+    // Load before the first await, so edits made while audio starts up are live edits.
+    this.stopActivePlayback(false);
+    this.loadProject(project);
+    this.startBeat = this.resolvePlaybackStart(requestedBeat);
+    this.activePlayGeneration = playGeneration;
+
     try {
       await Tone.start();
     } catch {
       if (this.playRequests.isCurrent(playGeneration)) this.stop();
       return;
     }
-
     if (!this.playRequests.isCurrent(playGeneration)) return;
 
-    this.stopActivePlayback(false);
-    this.loadProject(project);
-
-    this.startBeat = this.resolvePlaybackStart(requestedBeat);
-    this.activePlayGeneration = playGeneration;
     const transport = Tone.getTransport();
     transport.position = 0;
 
-    const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
-    await this.preloadInitialSegmentAudio(project, contentHorizonBeat);
+    await this.preloadInitialSegmentAudio(
+      this.project ?? project,
+      this.scheduleHorizon(this.startBeat),
+    );
     if (!this.playRequests.isCurrent(playGeneration)) return;
+    if (this.startBeat > this.endBeat) {
+      // The project was shortened past the playhead while loading.
+      this.stop();
+      return;
+    }
 
-    // Edits made while loading are already in this.project.
     this.schedulePlaybackSegment(this.project ?? project, playGeneration);
 
     this.state = "playing";
@@ -1230,7 +1178,7 @@ class PlaybackEngine {
     this.clearSchedule();
     this.restoreAllTrackAutomationStaticBases();
     this.stopPlayers();
-    this.releaseSynthVoices();
+    this.synths.releaseAll();
     this.activePlayGeneration = null;
     this.scheduledUntilBeat = 0;
     this.state = "stopped";
@@ -1254,27 +1202,8 @@ class PlaybackEngine {
 
     await Tone.start();
 
-    const channel = this.getChannel(track);
-    const instrumentId = resolveTrackInstrumentId(track);
-    const instrument = getInstrument(instrumentId);
-    const vel = Math.min(1, Math.max(0, velocity / 127));
-    const time = Tone.now();
-
-    if (instrument.isDrumKit) {
-      if (HAT_PITCHES.has(pitch)) {
-        this.getHatSynth(track.id, channel.input).triggerAttack(time, vel);
-      } else {
-        this.getDrumSynth(track.id, channel.input).triggerAttack(
-          Tone.Frequency(pitch, "midi").toFrequency(),
-          time,
-          vel,
-        );
-      }
-      return;
-    }
-
-    const synth = this.getPolySynth(track.id, instrumentId, channel.input);
-    synth.triggerAttack(Tone.Frequency(pitch, "midi").toNote(), time, vel);
+    const level = Math.min(1, Math.max(0, velocity / 127));
+    this.synths.noteOn(this.trackVoice(track), pitch, Tone.now(), level);
   }
 
   auditionMidiNoteOff(trackId: string, pitch: number): void {
@@ -1283,22 +1212,7 @@ class PlaybackEngine {
     if (!track || track.kind !== "midi") return;
     if (!this.isAudible(track, this.project.tracks)) return;
 
-    const channel = this.getChannel(track);
-    const instrumentId = resolveTrackInstrumentId(track);
-    const instrument = getInstrument(instrumentId);
-    const time = Tone.now();
-
-    if (instrument.isDrumKit) {
-      if (HAT_PITCHES.has(pitch)) {
-        this.getHatSynth(track.id, channel.input).triggerRelease(time);
-      } else {
-        this.getDrumSynth(track.id, channel.input).triggerRelease(time);
-      }
-      return;
-    }
-
-    const synth = this.getPolySynth(track.id, instrumentId, channel.input);
-    synth.triggerRelease(Tone.Frequency(pitch, "midi").toNote(), time);
+    this.synths.noteOff(this.trackVoice(track), pitch, Tone.now());
   }
 
   seek(beat: number): void {
