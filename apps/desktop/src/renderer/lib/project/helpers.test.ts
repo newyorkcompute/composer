@@ -518,3 +518,14 @@ describe("track header menu helpers", () => {
     expect(content.inserts).not.toBe(source.inserts);
   });
 });
+
+describe("extendProject", () => {
+  it("lengthens the project but never shortens it", () => {
+    const { lengthBars } = DEMO_PROJECT;
+    const extendTo = (bars: number) =>
+      applyPatches(DEMO_PROJECT, [{ type: "extendProject", lengthBars: bars }])
+        .lengthBars;
+    expect(extendTo(lengthBars + 8)).toBe(lengthBars + 8);
+    expect(extendTo(1)).toBe(lengthBars);
+  });
+});

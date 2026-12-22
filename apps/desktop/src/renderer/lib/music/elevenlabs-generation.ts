@@ -31,6 +31,7 @@ export function resolveMusicGenerationTiming(
 export function resolveMusicGenerationTimingForRange(
   project: Project,
   range: BarRange,
+  maxLengthMs = MAX_MUSIC_LENGTH_MS,
 ): MusicGenerationTiming {
   const barCount = Math.max(1, range.endBar - range.startBar);
   const beatCount = barCount * project.timeSignature.beatsPerBar;
@@ -38,7 +39,7 @@ export function resolveMusicGenerationTimingForRange(
     (beatCount * 60_000) / project.tempo,
   );
   const musicLengthMs = Math.min(
-    MAX_MUSIC_LENGTH_MS,
+    maxLengthMs,
     Math.max(MIN_MUSIC_LENGTH_MS, requestedLengthMs),
   );
 
@@ -51,16 +52,24 @@ export function resolveMusicGenerationTimingForRange(
   };
 }
 
+/** Whole bars from startBar that fit in a song of the given length. */
+export function resolveSongBarRange(
+  project: Project,
+  startBar: number,
+  songLengthSeconds: number,
+): BarRange {
+  const secondsPerBar =
+    (project.timeSignature.beatsPerBar * 60) / project.tempo;
+  const barCount = Math.max(1, Math.floor(songLengthSeconds / secondsPerBar));
+  return { startBar, endBar: startBar + barCount };
+}
+
 export function shouldForceInstrumental(userPrompt: string): boolean {
   if (NO_VOCALS_PROMPT_PATTERN.test(userPrompt)) return true;
   return !VOCAL_PROMPT_PATTERN.test(userPrompt);
 }
 
-export function buildElevenLabsMusicPrompt(
-  userPrompt: string,
-  project: Project,
-  barCount: number,
-): string {
+function prepareUserPrompt(userPrompt: string): string {
   const trimmed = userPrompt.trim();
   if (!trimmed) {
     throw new Error("Describe the audio layer you want to generate.");
@@ -70,18 +79,41 @@ export function buildElevenLabsMusicPrompt(
       `Music prompts must be ${MAX_USER_MUSIC_PROMPT_LENGTH} characters or fewer.`,
     );
   }
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
 
-  const scale = project.scale.replace(
-    /([a-z])([A-Z])/g,
-    "$1 $2",
-  ).toLowerCase();
-  const punctuatedPrompt = /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
-  const forceInstrumental = shouldForceInstrumental(trimmed);
-  const layerDirection = forceInstrumental
-    ? `Create an instrumental audio layer for a DAW project at ${project.tempo} BPM in ${project.key} ${scale}.`
-    : `Create a vocal-forward audio layer for a DAW project at ${project.tempo} BPM in ${project.key} ${scale}. Include clearly audible vocals rather than an instrumental-only result, with minimal accompaniment so it layers cleanly.`;
+function describeTempoAndKey(project: Project): string {
+  const scale = project.scale
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .toLowerCase();
+  return `${project.tempo} BPM in ${project.key} ${scale}`;
+}
+
+export function buildSongPrompt(
+  userPrompt: string,
+  project: Project,
+  barCount: number,
+  forceInstrumental: boolean,
+): string {
   return [
-    punctuatedPrompt,
+    prepareUserPrompt(userPrompt),
+    `Create a complete ${forceInstrumental ? "instrumental song" : "song with vocals"} at ${describeTempoAndKey(project)}.`,
+    `Structure it over approximately ${barCount} bars with a clear beginning, development, and ending.`,
+  ].join(" ");
+}
+
+export function buildElevenLabsMusicPrompt(
+  userPrompt: string,
+  project: Project,
+  barCount: number,
+  forceInstrumental = shouldForceInstrumental(userPrompt),
+): string {
+  const tempoAndKey = describeTempoAndKey(project);
+  const layerDirection = forceInstrumental
+    ? `Create an instrumental audio layer for a DAW project at ${tempoAndKey}.`
+    : `Create a vocal-forward audio layer for a DAW project at ${tempoAndKey}. Include clearly audible vocals rather than an instrumental-only result, with minimal accompaniment so it layers cleanly.`;
+  return [
+    prepareUserPrompt(userPrompt),
     layerDirection,
     `Structure it to fit approximately ${barCount} bars and end cleanly for arrangement.`,
   ].join(" ");

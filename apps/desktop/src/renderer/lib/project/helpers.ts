@@ -209,6 +209,11 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
           track.id === patch.trackId ? { ...track, mute: patch.mute } : track,
         ),
       };
+    case "extendProject":
+      return {
+        ...project,
+        lengthBars: Math.max(project.lengthBars, patch.lengthBars),
+      };
     default: {
       const _exhaustive: never = patch;
       return _exhaustive;

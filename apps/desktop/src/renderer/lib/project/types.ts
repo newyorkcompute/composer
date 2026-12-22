@@ -224,7 +224,9 @@ export type ProjectPatch =
       type: "addSection";
       section: Pick<Section, "id" | "name" | "startBar" | "endBar" | "color">;
     }
-  | { type: "setTrackMute"; trackId: TrackId; mute: boolean };
+  | { type: "setTrackMute"; trackId: TrackId; mute: boolean }
+  /** Never shortens the project. */
+  | { type: "extendProject"; lengthBars: Bar };
 
 export interface PreviewTake {
   id: TakeId;

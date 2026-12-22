@@ -69,7 +69,7 @@ const ELEVENLABS_MUSIC_GUIDANCE = `- The active music provider is ElevenLabs. ge
 - For full songs or multi-section pieces, use draftCompositionPlan first (free), present the section structure to the user for feedback, then generateAudioFromPlan. Put genre/instrumentation/vocal style in positive_styles (6-7 styles on the first chunk set the overall tone); use negative_styles liberally; section labels go in [brackets] inside text.
 - To split one audio clip into provider stems on separate tracks, use separateAudioStems on the selected clip. Ask for confirmCost:true before any paid upload.`;
 
-const LYRIA_MUSIC_GUIDANCE = `- The active music provider is Google Lyria. Use generateAudio for layers up to 30 seconds. Do not call draftCompositionPlan, generateAudioFromPlan, or separateAudioStems; those tools are ElevenLabs-only. If the user asks for a multi-section song, stems, or sound profiles, say Lyria cannot do that and offer prompt generation or switching the Music provider to ElevenLabs.`;
+const LYRIA_MUSIC_GUIDANCE = `- The active music provider is Google Lyria. Use generateAudio for layers and for full songs up to 5 minutes. For a full song, set songLengthSeconds (about 180 unless the user gives a length) and describe the sections in the prompt. For a layer, use the bar range. Do not call draftCompositionPlan, generateAudioFromPlan, or separateAudioStems; those tools are ElevenLabs-only. If the user asks for stems or sound profiles, say Composer cannot do that with Lyria and offer switching the Music provider to ElevenLabs.`;
 
 export function buildAgentSystemPrompt(
   musicProviderId: MusicProviderId = "elevenlabs",

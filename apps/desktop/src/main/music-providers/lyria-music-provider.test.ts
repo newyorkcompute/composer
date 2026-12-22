@@ -216,5 +216,8 @@ describe("LyriaMusicProvider", () => {
       }),
       expect.objectContaining({ apiKey: "gem-test" }),
     );
+    const input = generate.mock.calls[0]![0];
+    expect(input.forceInstrumental).not.toBe(false);
+    expect(input.prompt).toContain("between 0:00 and 0:08");
   });
 });

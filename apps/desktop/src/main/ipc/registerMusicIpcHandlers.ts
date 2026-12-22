@@ -1,3 +1,4 @@
+import { detectAudioSignature } from "@composer/desktop/shared/import-file-signatures";
 import { ipcMain } from "electron";
 
 import {
@@ -147,8 +148,13 @@ function toMusicIpcResult<T>(
   throw error;
 }
 
-function assetBasename(providerId: string, kind: string): string {
-  return `${providerId}-${kind}-${Date.now()}.mp3`;
+function assetBasename(
+  providerId: string,
+  kind: string,
+  audio: Uint8Array,
+): string {
+  const extension = detectAudioSignature(audio) ?? "mp3";
+  return `${providerId}-${kind}-${Date.now()}.${extension}`;
 }
 
 export function registerMusicIpcHandlers(
@@ -173,6 +179,12 @@ export function registerMusicIpcHandlers(
     });
     const provider = musicProviders.getActive();
     try {
+      const { promptPathMaxMs } = provider.capabilities.duration;
+      if ("prompt" in request && request.musicLengthMs > promptPathMaxMs) {
+        throw new MusicGenerationError(
+          `This music provider can generate up to ${promptPathMaxMs / 1000} seconds from a prompt.`,
+        );
+      }
       const generation = await provider.generate(request, {
         signal,
         onProgress: (phase, metrics) => progress.emit(phase, metrics),
@@ -193,7 +205,7 @@ export function registerMusicIpcHandlers(
         );
       }
       const imported = await service.importAudioFromBytes(
-        assetBasename(provider.id, "music"),
+        assetBasename(provider.id, "music", generation.audio),
         generation.audio,
         request.projectGeneration,
       );
@@ -244,7 +256,7 @@ export function registerMusicIpcHandlers(
         throw new MusicCancelledError();
       }
       const imported = await service.importAudioFromBytes(
-        assetBasename(provider.id, "inpaint"),
+        assetBasename(provider.id, "inpaint", outcome.audio),
         outcome.audio,
         request.projectGeneration,
       );
@@ -296,7 +308,7 @@ export function registerMusicIpcHandlers(
           throw new MusicCancelledError();
         }
         const imported = await service.importAudioFromBytes(
-          assetBasename(provider.id, "reference"),
+          assetBasename(provider.id, "reference", outcome.audio),
           outcome.audio,
           request.projectGeneration,
         );

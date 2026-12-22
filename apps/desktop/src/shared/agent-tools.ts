@@ -1,3 +1,7 @@
+import {
+  LYRIA_MUSIC_PROVIDER_CAPABILITIES,
+  LYRIA_SONG_MIN_MS,
+} from "./music-provider";
 import { z } from "zod";
 
 import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "./music-generation-schema";
@@ -191,14 +195,23 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudio: {
     description:
-      "Generate an audio layer with the active music provider and place it on the timeline with Undo for standalone generation. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. Best for single layers up to 30 seconds. Takes roughly 15-60 seconds. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default alignment. Report autoSelectedStretch accurately.",
+      "Generate an audio layer with the active music provider and place it on the timeline with Undo for standalone generation. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. A bar range can be up to 30 seconds with ElevenLabs or 5 minutes with Google Lyria. Takes roughly 15-60 seconds, or longer for a full song. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default alignment. Report autoSelectedStretch accurately.",
     inputSchema: z.object({
       prompt: z
         .string()
         .min(1)
         .max(1600)
-        .describe("Musical description of the layer to generate."),
+        .describe("Musical description of the layer or song to generate."),
       barRange: optionalBarRange,
+      songLengthSeconds: z
+        .number()
+        .int()
+        .min(LYRIA_SONG_MIN_MS / 1000)
+        .max(LYRIA_MUSIC_PROVIDER_CAPABILITIES.duration.maxMs / 1000)
+        .optional()
+        .describe(
+          "Google Lyria only. Set this when the user asks for a full song rather than a layer for a bar range. The song starts at barRange.startBar or the selection, keeps its whole length, and the project grows to fit it.",
+        ),
       trackId: optionalTrackId,
       vocals: z
         .boolean()
@@ -317,6 +330,12 @@ export const AGENT_TOOL_DEFINITIONS = {
         .optional()
         .describe(
           "How closely the output follows the reference groove and palette. Defaults to medium.",
+        ),
+      vocals: z
+        .boolean()
+        .optional()
+        .describe(
+          "Google Lyria only. True to allow vocals. Defaults to instrumental.",
         ),
       confirmUploadCost: z
         .boolean()

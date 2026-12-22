@@ -33,10 +33,10 @@ export interface MusicProviderDurationLimits {
   /** Inclusive maximum generation length in milliseconds. */
   maxMs: number;
   /**
-   * Soft UI/prompt-path cap used by Composer for short layers.
+   * Longest audio Composer requests from a prompt alone.
    * Providers may allow longer on plan or multi-turn paths.
    */
-  promptPathMaxMs?: number;
+  promptPathMaxMs: number;
 }
 
 export interface MusicProviderCapabilities {
@@ -88,11 +88,19 @@ export const LYRIA_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
   progressStreaming: false,
   multiTurnEdit: true,
   duration: {
-    // Prompt-path clips use lyria-3-clip-preview (30s). lyria-4 songs are ~45s–5min.
+    // Up to 30s uses lyria-3-clip-preview. Longer uses lyria-4 (~45s–5min).
     minMs: 30_000,
     maxMs: 300_000,
-    promptPathMaxMs: 30_000,
+    promptPathMaxMs: 300_000,
   },
+};
+
+export const MUSIC_PROVIDER_CAPABILITIES: Record<
+  MusicProviderId,
+  MusicProviderCapabilities
+> = {
+  elevenlabs: ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES,
+  lyria: LYRIA_MUSIC_PROVIDER_CAPABILITIES,
 };
 
 export const LYRIA_CLIP_MODEL_ID = "lyria-3-clip-preview" as const;

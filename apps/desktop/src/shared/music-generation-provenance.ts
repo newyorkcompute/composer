@@ -431,6 +431,7 @@ export const musicGenerationSuccessMetadataSchema = z
       .min(1)
       .max(MAX_PROVIDER_PROMPT_LENGTH)
       .optional(),
+    lyriaOutputFormat: z.enum(LYRIA_MUSIC_OUTPUT_FORMATS).optional(),
     submittedCompositionPlan: compositionPlanSchema.optional(),
     providerCompositionPlan: compositionPlanSchema.optional(),
     songMetadata: songMetadataSchema.optional(),
@@ -764,7 +765,7 @@ export function buildLyriaGenerationMetadata(input: {
     generatedAt: input.generatedAt ?? new Date().toISOString(),
     musicLengthMs: input.musicLengthMs,
     barRange: input.barRange,
-    outputFormat: "audio/mpeg",
+    outputFormat: input.success.lyriaOutputFormat ?? "audio/mpeg",
     generationMode: input.success.generationMode,
     clientRequestId: input.success.clientRequestId,
     ...(input.success.providerPrompt

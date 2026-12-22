@@ -1127,4 +1127,38 @@ describe("registerMusicIpcHandlers generate with reference", () => {
       generationSuccess: { providerSongId: "new-song" },
     });
   });
+
+  it("names the saved file after the audio it contains", async () => {
+    generateMusicWithDetailedStream.mockResolvedValue({
+      audio: new Uint8Array(Buffer.from("RIFF0000WAVEfmt ")),
+      metadata: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Warm pads",
+      },
+    });
+    await handlers.get(IPC_CHANNELS.musicGenerate)!(
+      { sender: {} },
+      {
+        prompt: "Warm pads",
+        musicLengthMs: 8_000,
+        projectGeneration: 0,
+        requestId: REQUEST_ID,
+      },
+    );
+    expect(importAudioFromBytes.mock.calls[0]![0]).toMatch(/\.wav$/);
+  });
+
+  it("rejects a prompt request longer than the provider allows", async () => {
+    await handlers.get(IPC_CHANNELS.musicGenerate)!(
+      { sender: {} },
+      {
+        prompt: "Warm pads",
+        musicLengthMs: 180_000,
+        projectGeneration: 0,
+        requestId: REQUEST_ID,
+      },
+    );
+    expect(generateMusicWithDetailedStream).not.toHaveBeenCalled();
+  });
 });

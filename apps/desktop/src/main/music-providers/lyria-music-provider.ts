@@ -171,8 +171,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
     );
     const prompt = [
       request.generation.text.trim(),
-      "Using the tempo, groove, and palette of this instrumental reference, compose a new track.",
-      `Create a ${Math.round(musicLengthMs / 1000)}-second track.`,
+      `Using the tempo, groove, and palette of this instrumental reference between ${formatMs(request.referenceRangeMs.startMs)} and ${formatMs(request.referenceRangeMs.endMs)}, compose a new track.`,
     ]
       .filter(Boolean)
       .join("\n");
@@ -182,7 +181,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
         requestId: request.requestId,
         prompt,
         musicLengthMs,
-        forceInstrumental: false,
+        forceInstrumental: request.forceInstrumental,
         audioReference: {
           bytes,
           mimeType: mimeTypeFromAssetPath(request.assetPath),

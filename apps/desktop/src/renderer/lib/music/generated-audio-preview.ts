@@ -11,6 +11,7 @@ import {
   resolveClipDurationBeatsForMode,
   resolveDefaultAlignmentMode,
   UNAVAILABLE_BEAT_DETECTION_EVIDENCE,
+  type AlignmentAnalysis,
   type AudioClipAlignmentMode,
   type BeatDetectionEvidence,
   type CompactAlignmentSummary,
@@ -48,6 +49,8 @@ export interface PlaceGeneratedAudioPreviewInput {
   musicLengthMs: number;
   barRange: BarRange;
   maxDurationBeats?: number;
+  /** Keep the whole take and lengthen the project to hold it. */
+  fullSong?: boolean;
   trackId?: string;
   description: string;
   commitOnlyPatches?: readonly ProjectPatch[];
@@ -118,6 +121,43 @@ function reconcilePlacementBeatEvidence(
     return evidence;
   }
   return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
+}
+
+function isLyriaTake(input: PlaceGeneratedAudioPreviewInput): boolean {
+  return input.imported.generationSuccess?.provider === "lyria";
+}
+
+/** Project length needed to hold the take. Only Lyria takes lengthen it. */
+function resolvePlacementLengthBars(
+  input: PlaceGeneratedAudioPreviewInput,
+  project: Project,
+  sourceEndBeat: number,
+): number {
+  if (!isLyriaTake(input)) return project.lengthBars;
+  const sourceEndBar = Math.ceil(
+    sourceEndBeat / project.timeSignature.beatsPerBar,
+  );
+  return Math.max(
+    project.lengthBars,
+    input.fullSong
+      ? sourceEndBar
+      : Math.min(sourceEndBar, input.barRange.endBar),
+  );
+}
+
+/**
+ * Lyria picks its own length (a clip is always 30 seconds), so a take made for
+ * a bar range is cut to that range. The rest stays in the clip's source.
+ */
+function resolvePlacementMode(
+  input: PlaceGeneratedAudioPreviewInput,
+  analysis: AlignmentAnalysis,
+  tempoBpm: number,
+  evidence: BeatDetectionEvidence,
+): AudioClipAlignmentMode {
+  if (input.fullSong) return "keep";
+  if (analysis.isOverrun && isLyriaTake(input)) return "trim";
+  return resolveDefaultAlignmentMode(analysis, tempoBpm, evidence);
 }
 
 interface ResolvedPlacementTarget {
@@ -243,15 +283,23 @@ export async function placeGeneratedAudioPreview(
     tempoBpm: projectAfterAwait.tempo,
   });
 
-  const modeChoices = listAlignmentModeChoices(
+  const defaultMode = resolvePlacementMode(
+    input,
     analysis,
     projectAfterAwait.tempo,
     placementBeatEvidence,
   );
-  const defaultMode = resolveDefaultAlignmentMode(
+  const modeChoices = listAlignmentModeChoices(
     analysis,
     projectAfterAwait.tempo,
     placementBeatEvidence,
+    defaultMode,
+  );
+  const { beatsPerBar } = projectAfterAwait.timeSignature;
+  const lengthBars = resolvePlacementLengthBars(
+    input,
+    projectAfterAwait,
+    startBeat + sourceDurationBeats,
   );
 
   const generationMetadata = assembleClipGenerationMetadata({
@@ -277,8 +325,8 @@ export async function placeGeneratedAudioPreview(
       mode,
       sourceDurationBeats,
       requestedDurationBeats,
-      projectAfterAwait.lengthBars,
-      projectAfterAwait.timeSignature.beatsPerBar,
+      lengthBars,
+      beatsPerBar,
     );
     if (!fitted) {
       throw new Error("Generated audio does not fit in the project timeline.");
@@ -306,6 +354,9 @@ export async function placeGeneratedAudioPreview(
     };
 
     const patches: ProjectPatch[] = [];
+    if (lengthBars > projectAfterAwait.lengthBars) {
+      patches.push({ type: "extendProject", lengthBars });
+    }
     if (needsNewTrack && newTrack) {
       patches.push({ type: "addAudioTrack", track: newTrack });
     }
@@ -346,6 +397,7 @@ export async function placeGeneratedAudioPreview(
     projectAfterAwait.tempo,
     anyTimelineClamped,
     placementBeatEvidence,
+    defaultMode,
   );
 
   deps.dispatch({

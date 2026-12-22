@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { MUSIC_PROVIDER_CAPABILITIES } from "./music-provider";
+
 /** ElevenLabs music_v2_5 limit for composition-plan generation-chunk `text`. */
 export const MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH = 6_132;
 
@@ -140,9 +142,16 @@ export const musicPlanRequestSchema = z.object({
 
 export type MusicPlanRequest = z.infer<typeof musicPlanRequestSchema>;
 
+/** Longest prompt request of any provider; each provider has its own cap. */
+const MAX_PROMPT_MUSIC_LENGTH_MS = Math.max(
+  ...Object.values(MUSIC_PROVIDER_CAPABILITIES).map(
+    (capabilities) => capabilities.duration.promptPathMaxMs,
+  ),
+);
+
 const promptBasedMusicGenerationRequestSchema = z.object({
   prompt: z.string().trim().min(1).max(2000),
-  musicLengthMs: z.number().int().min(3000).max(30000),
+  musicLengthMs: z.number().int().min(3000).max(MAX_PROMPT_MUSIC_LENGTH_MS),
   forceInstrumental: z.boolean().optional(),
   projectGeneration: z.number().int().min(0),
   requestId: musicRequestIdSchema,

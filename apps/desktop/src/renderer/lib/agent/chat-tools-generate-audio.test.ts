@@ -11,6 +11,7 @@ import { detectGeneratedAudioBeatEvidence } from "@/lib/music/generated-audio-be
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 
 const invokeMusicGenerate = vi.fn();
+const getMusicProvider = vi.fn();
 
 vi.mock("@/lib/music/music-ipc", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/music/music-ipc")>();
@@ -40,6 +41,7 @@ const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 function installComposerMock(): void {
   Object.assign(globalThis.window, {
     composer: {
+      settings: { getMusicProvider },
       files: {
         deleteStagedAsset: vi.fn().mockResolvedValue(undefined),
       },
@@ -51,6 +53,7 @@ describe("generateAudio chat tool", () => {
   beforeEach(() => {
     installComposerMock();
     invokeMusicGenerate.mockReset();
+    getMusicProvider.mockResolvedValue({ activeProviderId: "elevenlabs" });
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(16);
     vi.mocked(detectGeneratedAudioBeatEvidence).mockResolvedValue(
       UNAVAILABLE_BEAT_DETECTION_EVIDENCE,
@@ -190,5 +193,187 @@ describe("generateAudio chat tool", () => {
       status: "cancelled",
       reason: "Music generation was stopped.",
     });
+  });
+
+  describe("with Google Lyria", () => {
+    function lyriaDeps() {
+      const dispatch = vi.fn();
+      return {
+        dispatch,
+        deps: {
+          getStore: () => createInitialStore(DEMO_PROJECT),
+          dispatch,
+          getProjectGeneration: () => 0,
+        },
+      };
+    }
+
+    beforeEach(() => {
+      getMusicProvider.mockResolvedValue({ activeProviderId: "lyria" });
+      invokeMusicGenerate.mockResolvedValue({
+        assetPath: "assets/generated.wav",
+        url: "composer-asset://generated.wav",
+        name: "generated.wav",
+        generationSuccess: {
+          clientRequestId: REQUEST_ID,
+          generationMode: "prompt",
+          provider: "lyria",
+          modelId: "lyria-4",
+          lyriaOutputFormat: "audio/wav",
+        },
+      });
+    });
+
+    it("requests a whole instrumental song and grows the project to hold it", async () => {
+      const songBeats = DEMO_PROJECT.lengthBars * 4 + 401;
+      vi.mocked(loadAudioDurationBeats).mockResolvedValue(songBeats);
+      const { deps, dispatch } = lyriaDeps();
+
+      const result = await executeChatTool(
+        "generateAudio",
+        {
+          prompt: "Melodic house",
+          songLengthSeconds: 180,
+          barRange: { startBar: 0, endBar: 4 },
+        },
+        deps,
+      );
+
+      expect(result.status).toBe("audio-generated");
+      const request = invokeMusicGenerate.mock.calls[0]![0];
+      expect(request.musicLengthMs).toBeGreaterThan(175_000);
+      expect(request.musicLengthMs).toBeLessThanOrEqual(180_000);
+      expect(request.forceInstrumental).toBe(true);
+      expect(request.prompt).toContain("complete instrumental song");
+      const patches = dispatch.mock.calls[0]![0].transaction.takes[0].patches;
+      expect(patches[0]).toEqual({
+        type: "extendProject",
+        lengthBars: Math.ceil(songBeats / 4),
+      });
+      const clip = patches.at(-1).clip;
+      expect(clip.durationBeats).toBe(songBeats);
+      expect(clip.generationMetadata.outputFormat).toBe("audio/wav");
+      expect(result.barRange).toEqual({
+        startBar: 0,
+        endBar: Math.ceil(songBeats / 4),
+      });
+    });
+
+    it("reports the song length at the tempo it was placed at", async () => {
+      vi.mocked(loadAudioDurationBeats).mockImplementation(
+        async (_url, tempo) => (180 * tempo) / 60,
+      );
+      let project = { ...DEMO_PROJECT, tempo: 120 };
+      const generated = await invokeMusicGenerate();
+      invokeMusicGenerate.mockImplementation(async () => {
+        project = { ...project, tempo: 90 };
+        return generated;
+      });
+      const result = await executeChatTool(
+        "generateAudio",
+        {
+          prompt: "Melodic house",
+          songLengthSeconds: 180,
+          barRange: { startBar: 0, endBar: 4 },
+        },
+        {
+          getStore: () => createInitialStore(project),
+          dispatch: vi.fn(),
+          getProjectGeneration: () => 0,
+        },
+      );
+      expect(result.seconds).toBe(180);
+    });
+
+    it("cuts a longer take to the selected bars", async () => {
+      vi.mocked(loadAudioDurationBeats).mockResolvedValue(60);
+      const { deps, dispatch } = lyriaDeps();
+
+      const result = await executeChatTool(
+        "generateAudio",
+        { prompt: "Warm pad", barRange: { startBar: 0, endBar: 4 } },
+        deps,
+      );
+
+      expect(result.alignment).toMatchObject({ defaultMode: "trim" });
+      const patches = dispatch.mock.calls[0]![0].transaction.takes[0].patches;
+      expect(patches.at(-1).clip.durationBeats).toBe(16);
+    });
+  });
+
+  it("caps a Lyria range at five minutes before generating", async () => {
+    getMusicProvider.mockResolvedValue({ activeProviderId: "lyria" });
+    invokeMusicGenerate.mockRejectedValue(new MusicGenerationError("stop"));
+    await executeChatTool(
+      "generateAudio",
+      { prompt: "Pad", barRange: { startBar: 0, endBar: 900 } },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch: vi.fn(),
+        getProjectGeneration: () => 0,
+      },
+    );
+    const request = invokeMusicGenerate.mock.calls[0]![0];
+    expect(request.musicLengthMs).toBeLessThanOrEqual(300_000);
+    expect(request.prompt).not.toContain("900 bars");
+  });
+
+  it("does not lengthen the project for an ElevenLabs range", async () => {
+    invokeMusicGenerate.mockResolvedValue({
+      assetPath: "assets/generated.mp3",
+      url: "composer-asset://generated.mp3",
+      name: "generated.mp3",
+      generationSuccess: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Warm pad",
+      },
+    });
+    const dispatch = vi.fn();
+    await executeChatTool(
+      "generateAudio",
+      { prompt: "Pad", barRange: { startBar: 0, endBar: 200 } },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch,
+        getProjectGeneration: () => 0,
+      },
+    );
+    const { takes } = dispatch.mock.calls[0]![0].transaction;
+    expect(JSON.stringify(takes)).not.toContain("extendProject");
+  });
+
+  it("does not generate when the project changes during the provider lookup", async () => {
+    let projectGeneration = 0;
+    getMusicProvider.mockImplementation(async () => {
+      projectGeneration = 1;
+      return { activeProviderId: "lyria" };
+    });
+    const result = await executeChatTool(
+      "generateAudio",
+      { prompt: "Pad" },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch: vi.fn(),
+        getProjectGeneration: () => projectGeneration,
+      },
+    );
+    expect(result).toMatchObject({ status: "cancelled" });
+    expect(invokeMusicGenerate).not.toHaveBeenCalled();
+  });
+
+  it("does not send a full song request to ElevenLabs", async () => {
+    const result = await executeChatTool(
+      "generateAudio",
+      { prompt: "Melodic house", songLengthSeconds: 180 },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch: vi.fn(),
+        getProjectGeneration: () => 0,
+      },
+    );
+
+    expect(result).toMatchObject({ ok: false });
+    expect(invokeMusicGenerate).not.toHaveBeenCalled();
   });
 });
