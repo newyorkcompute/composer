@@ -108,10 +108,13 @@ export function ChatPanel({
     if (inputDisabled || draft) viewModel.setPrompt(draft || text);
     onChatRequestHandled?.();
   });
-  const isAgentLoading = availability.status === "loading";
+  const waitForSend =
+    availability.status === "loading" ||
+    viewModel.controlsDisabled ||
+    viewModel.isBusy;
   useEffect(() => {
-    if (chatRequest && !isAgentLoading) sendChatRequest(chatRequest);
-  }, [chatRequest, isAgentLoading]);
+    if (chatRequest && !waitForSend) sendChatRequest(chatRequest);
+  }, [chatRequest, waitForSend]);
 
   return (
     <div

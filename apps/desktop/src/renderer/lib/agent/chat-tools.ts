@@ -366,16 +366,15 @@ async function runGenerateAudio(
     if ("error" in takeClip) return { ok: false, error: takeClip.error };
     takeSource = takeClip.clip;
   }
-  const requestedRange = takeSource
+  let barRange = takeSource
     ? takeBarRange(takeSource, project)
-    : input.barRange;
-  let barRange = songLengthSeconds
-    ? resolveSongBarRange(
-        project,
-        (requestedRange ?? project.selection.barRange)?.startBar ?? 0,
-        songLengthSeconds,
-      )
-    : (requestedRange ?? resolveBarRange(store, input));
+    : songLengthSeconds
+      ? resolveSongBarRange(
+          project,
+          (input.barRange ?? project.selection.barRange)?.startBar ?? 0,
+          songLengthSeconds,
+        )
+      : resolveBarRange(store, input);
   let timing = resolveMusicGenerationTimingForRange(
     project,
     barRange,
@@ -383,6 +382,15 @@ async function runGenerateAudio(
   );
   const wasShortenedToProviderLimit =
     timing.requestedLengthMs > promptPathMaxMs;
+  if (takeSource && wasShortenedToProviderLimit) {
+    const limitSeconds = promptPathMaxMs / 1000;
+    return {
+      ok: false,
+      error: isLyria
+        ? `That clip is longer than the ${limitSeconds}-second limit for generateAudio, so a new take would be cut short.`
+        : `That clip is longer than the ${limitSeconds}-second limit for generateAudio with the active music provider, so a new take would be cut short. Use inpaintAudioSelection to rework it, or ask the user to switch to Google Lyria.`,
+    };
+  }
   if (isLyria && wasShortenedToProviderLimit) {
     barRange = resolveSongBarRange(
       project,

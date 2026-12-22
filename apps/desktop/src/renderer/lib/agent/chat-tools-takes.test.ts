@@ -226,6 +226,42 @@ describe("generateAudio with newTakeOfClipId", () => {
     expect(result).toMatchObject({ ok: false });
     expect(invokeMusicGenerate).not.toHaveBeenCalled();
   });
+
+  it("refuses a take that exceeds the active provider's prompt length limit", async () => {
+    vi.stubGlobal("window", {
+      composer: {
+        settings: { getMusicProvider: async () => ({ activeProviderId: "elevenlabs" }) },
+        files: { deleteStagedAsset },
+      },
+    });
+    const longClip: AudioClip = { ...clip, startBeat: 0, durationBeats: 64 };
+    const result = await setup({
+      ...project,
+      lengthBars: 32,
+      tracks: [{ ...track, clips: [longClip] }],
+    }).run("generateAudio", tryAgain);
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("30-second"),
+    });
+    expect(invokeMusicGenerate).not.toHaveBeenCalled();
+  });
+
+  it("refuses a Lyria take that exceeds the five-minute limit", async () => {
+    const longClip: AudioClip = { ...clip, startBeat: 0, durationBeats: 640 };
+    const result = await setup({
+      ...project,
+      lengthBars: 200,
+      tracks: [{ ...track, clips: [longClip] }],
+    }).run("generateAudio", tryAgain);
+
+    expect(result).toMatchObject({
+      ok: false,
+      error: expect.stringContaining("300-second"),
+    });
+    expect(invokeMusicGenerate).not.toHaveBeenCalled();
+  });
 });
 
 describe("switchTake", () => {
