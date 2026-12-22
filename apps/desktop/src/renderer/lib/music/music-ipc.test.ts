@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import {
   invokeMusicGenerate,
+  invokeMusicGenerateWithReference,
   invokeMusicInpaint,
   invokeMusicPlan,
   MusicCancelledError,
@@ -20,6 +21,7 @@ function installComposerMock(): void {
     composer: {
       music: {
         generate: vi.fn(),
+        generateWithReference: vi.fn(),
         inpaint: vi.fn(),
         plan: vi.fn(),
         cancel: vi.fn().mockResolvedValue(undefined),
@@ -340,5 +342,40 @@ describe("music-ipc", () => {
         projectGeneration: 0,
       }),
     ).rejects.toBeInstanceOf(MusicCancelledError);
+  });
+
+  describe("preparing a reference upload", () => {
+    const request = {
+      assetPath: "assets/clip.mp3",
+      referenceRangeMs: { startMs: 0, endMs: 4000 },
+      outputDurationMs: 4000,
+      generation: { text: "Pad", positiveStyles: [], negativeStyles: [] },
+      conditionStrength: "medium" as const,
+      confirmUploadCost: true,
+      projectGeneration: 0,
+    };
+    const upload = {
+      wav: new Uint8Array([1]),
+      referenceRangeMs: { startMs: 0, endMs: 4000 },
+    };
+
+    it("sends the prepared audio with the request", async () => {
+      await invokeMusicGenerateWithReference(request, async () => upload);
+      expect(
+        window.composer.music.generateWithReference,
+      ).toHaveBeenCalledWith(expect.objectContaining({ upload }));
+    });
+
+    it("sends nothing when the user presses Stop while it is prepared", async () => {
+      await expect(
+        invokeMusicGenerateWithReference(request, async () => {
+          cancelTrackedMusicRequests();
+          return upload;
+        }),
+      ).rejects.toBeInstanceOf(MusicCancelledError);
+      expect(
+        window.composer.music.generateWithReference,
+      ).not.toHaveBeenCalled();
+    });
   });
 });

@@ -19,6 +19,7 @@ import {
   buildSongPrompt,
   DEFAULT_MUSIC_BAR_COUNT,
 } from "@/lib/music/elevenlabs-generation";
+import { cutReferenceUpload } from "@/lib/music/cut-reference-upload";
 import { MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
 import type { CompositionPlan } from "../../../shared/music-generation-schema";
 import {
@@ -836,27 +837,41 @@ async function runGenerateAudioWithReference(
   const conditionStrength = input.conditionStrength ?? "medium";
   const generationAtStart = deps.getProjectGeneration();
   let imported;
+  const { referenceRangeMs } = mapped.range;
+  const prepareUpload = async () => {
+    const { activeProviderId } =
+      await window.composer.settings.getMusicProvider();
+    return activeProviderId === "lyria"
+      ? cutReferenceUpload(sourceClip.assetPath, referenceRangeMs)
+      : undefined;
+  };
   try {
-    imported = await invokeMusicGenerateWithReference({
-      assetPath: sourceClip.assetPath,
-      providerSongId: sourceClip.generationMetadata?.providerSongId,
-      referenceRangeMs: mapped.range.referenceRangeMs,
-      outputDurationMs,
-      generation: {
-        text: input.prompt,
-        positiveStyles: input.positiveStyles ?? [],
-        negativeStyles: input.negativeStyles ?? [],
-        ...(input.contextAdherence
-          ? { contextAdherence: input.contextAdherence }
-          : {}),
+    imported = await invokeMusicGenerateWithReference(
+      {
+        assetPath: sourceClip.assetPath,
+        providerSongId: sourceClip.generationMetadata?.providerSongId,
+        referenceRangeMs,
+        outputDurationMs,
+        generation: {
+          text: input.prompt,
+          positiveStyles: input.positiveStyles ?? [],
+          negativeStyles: input.negativeStyles ?? [],
+          ...(input.contextAdherence
+            ? { contextAdherence: input.contextAdherence }
+            : {}),
+        },
+        conditionStrength,
+        forceInstrumental: !input.vocals,
+        confirmUploadCost: input.confirmUploadCost ?? false,
+        projectGeneration: generationAtStart,
       },
-      conditionStrength,
-      forceInstrumental: !input.vocals,
-      confirmUploadCost: input.confirmUploadCost ?? false,
-      projectGeneration: generationAtStart,
-    });
+      input.confirmUploadCost ? prepareUpload : undefined,
+    );
   } catch (error) {
-    if (isMusicCancelledError(error)) {
+    if (
+      isMusicCancelledError(error) ||
+      deps.getProjectGeneration() !== generationAtStart
+    ) {
       return MUSIC_CANCELLED_RESULT;
     }
     if (error instanceof MusicGenerationError) {

@@ -138,4 +138,89 @@ describe("lyria-music-service", () => {
       buildLyriaPrompt({ prompt: "Pads", musicLengthMs: 36_000 }),
     ).toContain("Create a 45-second track.");
   });
+
+  describe("failed requests", () => {
+    const fail = (
+      status: number,
+      error: unknown,
+      input: Partial<Parameters<typeof generateLyriaMusic>[0]> = {},
+    ) =>
+      generateLyriaMusic(
+        {
+          requestId: "00000000-0000-4000-8000-000000000004",
+          prompt: "Night drive",
+          musicLengthMs: 60_000,
+          generationMode: "prompt",
+          ...input,
+        },
+        {
+          apiKey: "gem-test",
+          fetch: vi.fn(async () =>
+            Response.json(
+              Array.isArray(error) ? { errors: error } : { error },
+              { status },
+            ),
+          ) as unknown as typeof fetch,
+        },
+      ).catch((error: unknown) => error);
+
+    const audioReference = {
+      bytes: new Uint8Array([1]),
+      mimeType: "audio/wav" as const,
+    };
+
+    it("explains vocals in an upload, the copyright filter and safety blocks", async () => {
+      const prohibited = { code: "prohibited_content", message: "Blocked." };
+      expect(await fail(400, prohibited, { audioReference })).toMatchObject({
+        message: expect.stringContaining("vocals or speech"),
+      });
+      expect(await fail(400, prohibited)).toMatchObject({
+        message: expect.not.stringContaining("uploaded audio"),
+      });
+      expect(await fail(400, { code: "recitation" })).toMatchObject({
+        message: expect.stringContaining("copyright filter"),
+      });
+      expect(await fail(400, { code: "blocklist" })).toMatchObject({
+        message: expect.stringContaining("safety filter"),
+      });
+    });
+
+    it("keeps Google's own message for anything else", async () => {
+      expect(
+        await fail(429, { code: 429, message: "Quota exceeded." }),
+      ).toMatchObject({ message: "Quota exceeded.", mayBeExpiredSession: false });
+    });
+
+    it("only suspects an expired session on an unexplained chained failure", async () => {
+      const chained = { previousInteractionId: "old-song" };
+      const invalid = { code: 400, message: "Invalid argument." };
+      expect(await fail(404, { code: 404 }, chained)).toMatchObject({
+        mayBeExpiredSession: true,
+      });
+      expect(await fail(400, invalid, chained)).toMatchObject({
+        mayBeExpiredSession: true,
+      });
+      expect(await fail(400, invalid)).toMatchObject({
+        mayBeExpiredSession: false,
+      });
+      expect(
+        await fail(400, { code: "recitation" }, chained),
+      ).toMatchObject({ mayBeExpiredSession: false });
+      expect(
+        await fail(404, { code: "not_found" }, chained),
+      ).toMatchObject({ mayBeExpiredSession: true });
+      expect(
+        await fail(400, { code: "jailbreak", message: "Blocked." }, chained),
+      ).toMatchObject({ message: "Blocked.", mayBeExpiredSession: false });
+      expect(
+        await fail(400, [{ code: "recitation" }], chained),
+      ).toMatchObject({
+        message: expect.stringContaining("copyright filter"),
+        mayBeExpiredSession: false,
+      });
+      expect(
+        await fail(400, { message: "API key not valid." }, chained),
+      ).toMatchObject({ mayBeExpiredSession: false });
+    });
+  });
 });

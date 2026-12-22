@@ -29,6 +29,12 @@ vi.mock("@/lib/music/music-ipc", async (importOriginal) => {
   };
 });
 
+const { cutReferenceUpload } = vi.hoisted(() => ({
+  cutReferenceUpload: vi.fn(),
+}));
+
+vi.mock("@/lib/music/cut-reference-upload", () => ({ cutReferenceUpload }));
+
 function projectWithAudioClip(overrides?: {
   selectionBarRange?: { startBar: number; endBar: number };
   selectionClipIds?: string[];
@@ -92,6 +98,9 @@ describe("generateAudioWithReference chat tool", () => {
     clearPendingPreviewAssets();
     globalThis.window = {
       composer: {
+        settings: {
+          getMusicProvider: async () => ({ activeProviderId: "elevenlabs" }),
+        },
         files: {
           deleteStagedAsset: vi.fn().mockResolvedValue(undefined),
         },
@@ -321,6 +330,7 @@ describe("generateAudioWithReference chat tool", () => {
           endMs: expect.any(Number),
         }),
       }),
+      undefined,
     );
   });
 
@@ -353,6 +363,7 @@ describe("generateAudioWithReference chat tool", () => {
       expect.objectContaining({
         outputDurationMs: 4000,
       }),
+      undefined,
     );
   });
 
@@ -501,6 +512,52 @@ describe("generateAudioWithReference chat tool", () => {
       expect.objectContaining({
         outputDurationMs: MAX_REFERENCE_CONDITIONING_OUTPUT_MS,
       }),
+      undefined,
     );
+  });
+
+  describe("with Google Lyria", () => {
+    const upload = {
+      wav: new Uint8Array([1]),
+      referenceRangeMs: { startMs: 0, endMs: 4000 },
+    };
+    const run = (confirmUploadCost: boolean) => {
+      window.composer.settings = {
+        getMusicProvider: async () => ({ activeProviderId: "lyria" }),
+      } as never;
+      const store = projectWithAudioClip();
+      return executeChatTool(
+        "generateAudioWithReference",
+        { prompt: "Driving drums", confirmUploadCost },
+        {
+          getStore: () => store,
+          dispatch: vi.fn(),
+          getProjectGeneration: () => 0,
+        },
+      );
+    };
+
+    beforeEach(() => {
+      cutReferenceUpload.mockReset().mockResolvedValue(upload);
+      invokeMusicGenerateWithReference.mockImplementation(
+        async (_request, prepareUpload) => {
+          await prepareUpload?.();
+          throw new MusicGenerationError("Blocked.");
+        },
+      );
+    });
+
+    it("prepares only the selected part of the clip", async () => {
+      expect(await run(true)).toMatchObject({ message: "Blocked." });
+      expect(cutReferenceUpload).toHaveBeenCalledWith("assets/original.mp3", {
+        startMs: 0,
+        endMs: 4000,
+      });
+    });
+
+    it("prepares nothing before the user agrees", async () => {
+      await run(false);
+      expect(cutReferenceUpload).not.toHaveBeenCalled();
+    });
   });
 });

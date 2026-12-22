@@ -9,6 +9,7 @@ import {
   LYRIA_SONG_MODEL_ID,
 } from "@composer/desktop/shared/music-provider";
 
+import { LyriaRequestError } from "./lyria-request-error";
 import { MusicNotConfiguredError, type MusicGenerationResult } from "./music-service";
 
 export const LYRIA_INTERACTIONS_URL =
@@ -58,7 +59,7 @@ type LyriaInteractionResponse = {
   output_text?: string;
   outputText?: string;
   steps?: LyriaStep[];
-  error?: { code?: string; message?: string };
+  error?: { code?: string | number; message?: string };
   errors?: Array<{ code?: string; message?: string }>;
 };
 
@@ -119,7 +120,14 @@ function readAudioBlock(
   };
 }
 
-export function parseLyriaInteraction(payload: unknown): {
+function firstError(response: LyriaInteractionResponse) {
+  return response.error ?? response.errors?.[0];
+}
+
+export function parseLyriaInteraction(
+  payload: unknown,
+  request = { uploadedAudio: false, chained: false },
+): {
   interactionId?: string;
   audio: Uint8Array;
   mimeType: string;
@@ -129,11 +137,9 @@ export function parseLyriaInteraction(payload: unknown): {
     throw new MusicGenerationError("Lyria returned an empty response.");
   }
   const response = payload as LyriaInteractionResponse;
-  const blockError = response.error ?? response.errors?.[0];
+  const blockError = firstError(response);
   if (blockError?.code || blockError?.message) {
-    throw new MusicGenerationError(
-      blockError.message ?? `Lyria blocked the request (${blockError.code}).`,
-    );
+    throw new LyriaRequestError({ ...blockError, ...request });
   }
 
   const convenience = readAudioBlock(
@@ -189,21 +195,15 @@ function toLyriaInput(input: LyriaGenerateInput): unknown {
   ];
 }
 
-async function readErrorMessage(response: Response): Promise<string> {
+async function readError(
+  response: Response,
+): Promise<{ code?: string | number; message?: string }> {
   try {
-    const payload = (await response.json()) as {
-      error?: { message?: string; code?: string };
-    };
-    if (payload.error?.message) {
-      return payload.error.message;
-    }
-    if (payload.error?.code) {
-      return `Lyria returned ${payload.error.code}.`;
-    }
+    const payload = (await response.json()) as LyriaInteractionResponse;
+    return firstError(payload) ?? {};
   } catch {
-    // Fall through to HTTP status.
+    return {};
   }
-  return `Lyria returned HTTP ${response.status}.`;
 }
 
 export async function generateLyriaMusic(
@@ -221,6 +221,10 @@ export async function generateLyriaMusic(
   const model = input.model ?? selectLyriaModel(input.musicLengthMs);
   const timeout = createTimeoutSignal(deps.signal, LYRIA_REQUEST_TIMEOUT_MS);
   const fetchImpl = deps.fetch ?? fetch;
+  const request = {
+    uploadedAudio: input.audioReference !== undefined,
+    chained: input.previousInteractionId !== undefined,
+  };
 
   try {
     const response = await fetchImpl(LYRIA_INTERACTIONS_URL, {
@@ -248,10 +252,14 @@ export async function generateLyriaMusic(
       throw new MusicCancelledError();
     }
     if (!response.ok) {
-      throw new MusicGenerationError(await readErrorMessage(response));
+      throw new LyriaRequestError({
+        ...(await readError(response)),
+        ...request,
+        httpStatus: response.status,
+      });
     }
 
-    const parsed = parseLyriaInteraction(await response.json());
+    const parsed = parseLyriaInteraction(await response.json(), request);
     const providerPrompt = buildLyriaPrompt({
       prompt: input.prompt,
       musicLengthMs: input.musicLengthMs,

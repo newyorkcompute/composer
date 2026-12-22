@@ -107,6 +107,8 @@ export const LYRIA_CLIP_MODEL_ID = "lyria-3-clip-preview" as const;
 export const LYRIA_SONG_MODEL_ID = "lyria-4" as const;
 export const LYRIA_CLIP_MAX_MS = 30_000;
 export const LYRIA_SONG_MIN_MS = 45_000;
+/** Shortest audio Lyria accepts as an upload. */
+export const LYRIA_MIN_UPLOAD_MS = 3_000;
 
 export function musicProviderSupports(
   capabilities: MusicProviderCapabilities,

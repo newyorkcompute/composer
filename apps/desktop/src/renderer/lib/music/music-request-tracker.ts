@@ -13,6 +13,11 @@ export function untrackMusicRequest(requestId: string): void {
   activeMusicRequestIds.delete(requestId);
 }
 
+/** False once the request finished or the user pressed Stop. */
+export function isMusicRequestTracked(requestId: string): boolean {
+  return activeMusicRequestIds.has(requestId);
+}
+
 export function getActiveMusicRequestId(): string | undefined {
   const ids = [...activeMusicRequestIds];
   return ids[ids.length - 1];

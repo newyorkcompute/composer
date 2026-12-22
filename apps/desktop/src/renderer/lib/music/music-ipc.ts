@@ -20,9 +20,11 @@ import {
 import {
   isMusicReferenceConditioningConfirmationRequiredEnvelope,
   type MusicReferenceConditioningRequestInput,
+  type MusicReferenceUpload,
 } from "../../../shared/music-reference-conditioning-schema";
 import {
   cancelTrackedMusicRequest,
+  isMusicRequestTracked,
   trackMusicRequest,
   untrackMusicRequest,
 } from "./music-request-tracker";
@@ -144,13 +146,18 @@ export async function invokeMusicInpaint(
 
 export async function invokeMusicGenerateWithReference(
   request: MusicReferenceConditioningRequestInput,
+  prepareUpload?: () => Promise<MusicReferenceUpload | undefined>,
 ): Promise<
   ImportedAudioFile | { requiresUploadConfirmation: true; message: string }
 > {
   const requestId = createMusicRequestId();
   return invokeTrackedMusicRequest(requestId, async () => {
+    const upload = await prepareUpload?.();
+    // Stop can land while the upload is being prepared, before main knows it.
+    if (!isMusicRequestTracked(requestId)) throw new MusicCancelledError();
     const result = await window.composer.music.generateWithReference({
       ...request,
+      ...(upload ? { upload } : {}),
       requestId,
     });
     if (isMusicReferenceConditioningConfirmationRequiredEnvelope(result)) {

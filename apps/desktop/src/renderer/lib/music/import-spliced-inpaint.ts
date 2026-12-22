@@ -2,18 +2,12 @@ import type { ImportedAudioFile } from "../../../shared/ipc";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import type { InpaintMillisecondRange } from "@composer/desktop/shared/music-inpaint-range";
 import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
-import { assetByteCache } from "@/lib/audio/asset-byte-cache";
+import {
+  decodeAssetChannels,
+  decodeChannels,
+  LYRIA_SAMPLE_RATE,
+} from "./decode-asset-channels";
 import { spliceEditedRangeToWavInWorker } from "./splice-edited-range-to-wav";
-
-const SPLICE_SAMPLE_RATE = 48_000;
-
-async function decodeChannels(bytes: ArrayBuffer): Promise<Float32Array[]> {
-  const context = new OfflineAudioContext(1, 1, SPLICE_SAMPLE_RATE);
-  const buffer = await context.decodeAudioData(bytes);
-  return Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
-    buffer.getChannelData(channel),
-  );
-}
 
 /**
  * Stages a copy of the source asset in which only `replaceRangeMs` is edited,
@@ -29,9 +23,7 @@ export async function importSplicedInpaint(input: {
 }): Promise<ImportedAudioFile> {
   try {
     const [original, edited] = await Promise.all([
-      assetByteCache
-        .fetchBytes(assetByteCache.getNamespace(), input.sourceAssetPath)
-        .then(decodeChannels),
+      decodeAssetChannels(input.sourceAssetPath),
       // Used once and then deleted, so it stays out of the session cache.
       fetch(input.edited.url)
         .then((response) => {
@@ -43,7 +35,7 @@ export async function importSplicedInpaint(input: {
     const wav = await spliceEditedRangeToWavInWorker({
       original,
       edited,
-      sampleRate: SPLICE_SAMPLE_RATE,
+      sampleRate: LYRIA_SAMPLE_RATE,
       ...input.replaceRangeMs,
     });
     const spliced = await window.composer.files.importAudioData(
