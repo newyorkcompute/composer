@@ -393,14 +393,12 @@ describe("buildBounceSchedule", () => {
     expect(schedule.channels[0]?.inserts).toEqual(createDefaultTrackInserts());
   });
 
-  it("schedules stretch clips with grain player timing and live parity", () => {
+  it("schedules stretch clips with stretch timing and live parity", () => {
     const project = projectWithStretchAudio();
     const clip = stretchAudioClip({ startBeat: 4, durationBeats: 16, sourceOffsetBeats: 2 });
     const schedule = buildBounceSchedule(project);
     const event = schedule.audioEvents[0]!;
 
-    expect(event.playerKind).toBe("grainPlayer");
-    expect(event.pitchPreserving).toBe(true);
     expect(event.playbackRate).toBeGreaterThan(1);
     expect(event.outputDurationSeconds).toBeLessThanOrEqual(event.requestedOutputDurationSeconds);
 
@@ -432,13 +430,11 @@ describe("buildBounceSchedule", () => {
     );
     expect(event.playbackRate).toBeCloseTo(expected.playbackRate, 8);
     expect(timingWithinLiveBounceParity(expected, {
-      playerKind: event.playerKind,
       sourceOffsetSeconds: event.sourceOffsetSeconds,
       sourceDurationSeconds: event.sourceDurationSeconds,
       requestedOutputDurationSeconds: event.requestedOutputDurationSeconds,
       outputDurationSeconds: event.outputDurationSeconds,
       playbackRate: event.playbackRate,
-      pitchPreserving: event.pitchPreserving,
       playbackRateLimited: event.playbackRateLimited,
     })).toBe(true);
   });

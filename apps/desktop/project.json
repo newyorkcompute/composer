@@ -44,6 +44,12 @@
         "command": "react-doctor --project apps/desktop"
       }
     },
+    "doctor-changed": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "react-doctor --project apps/desktop --scope changed --base origin/main --blocking warning --no-telemetry --no-supply-chain --yes"
+      }
+    },
     "test": {
       "executor": "nx:run-commands",
       "options": {

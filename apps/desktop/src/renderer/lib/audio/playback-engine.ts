@@ -58,7 +58,6 @@ import {
 import {
   activeAudioClipResources,
   PlaybackResourceCache,
-  type PlaybackAudioSource,
 } from "./playback-resources";
 import {
   createTrackInsertChain,
@@ -173,6 +172,9 @@ function hasMissedSource(arrangement: PlaybackArrangement | null): boolean {
     (entry) => entry.kind === "audio" && entry.missedSource,
   );
 }
+
+/** How long a restart may stay silent while audio loads. */
+const RESTART_LOAD_WAIT_MS = 150;
 
 class PlaybackEngine {
   private listeners = new Set<Listener>();
@@ -551,7 +553,7 @@ class PlaybackEngine {
     } else {
       this.resources.beginSession();
     }
-    this.resources.pruneToActiveClips(activeAudioClipResources(project.tracks));
+    this.resources.pruneToActiveClips(activeAudioClipResources(project.tracks, project.tempo));
 
     const activeTrackIds = new Set(project.tracks.map((track) => track.id));
     for (const trackId of [...this.trackChannels.keys()]) {
@@ -599,7 +601,7 @@ class PlaybackEngine {
     if (!this.arrangement) return;
     const next = playbackArrangement(project, this.endBeat);
     for (const [key, entry] of this.arrangement) {
-      if (sharesPlaybackSource(entry, next.get(key))) continue;
+      if (sharesPlaybackSource(entry, next.get(key), project.tempo)) continue;
       this.unscheduleClip(entry);
       this.arrangement.delete(key);
     }
@@ -1134,6 +1136,17 @@ class PlaybackEngine {
     this.timeline = this.createTimeline(project, 0);
     this.scheduleEnd();
     this.schedulePlaybackWindow(0);
+    this.prepareStretchedClips(project);
+  }
+
+  /** Stretching a long clip can outlast the lookahead, so start on all of them now. */
+  private prepareStretchedClips(project: Project): void {
+    for (const track of project.tracks) {
+      if (track.kind !== "audio") continue;
+      for (const clip of track.clips) {
+        if (clip.alignment?.mode === "stretch") void this.loadSource(clip);
+      }
+    }
   }
 
   private stopTransportSegment(): number {
@@ -1186,11 +1199,11 @@ class PlaybackEngine {
     const restartGeneration = this.stopTransportSegment();
 
     this.startBeat = this.resolvePlaybackStart(desiredProjectBeat);
-    await this.preloadWindowAudio(
-      this.project,
-      this.createTimeline(this.project, 0),
-      0,
-    );
+    // A new tempo restretches clips. Slow ones join late instead of holding up the rest.
+    await Promise.race([
+      this.preloadWindowAudio(this.project, this.createTimeline(this.project, 0), 0),
+      new Promise((resolve) => setTimeout(resolve, RESTART_LOAD_WAIT_MS)),
+    ]);
     if (
       playGeneration !== this.activePlayGeneration ||
       !this.playRequests.isCurrent(playGeneration) ||
@@ -1215,8 +1228,13 @@ class PlaybackEngine {
     this.restartActiveTransportSegment(currentBeat, playGeneration);
   }
 
-  private async loadSource(clip: AudioClip): Promise<PlaybackAudioSource | null> {
-    return this.resources.loadSource(clip, this.resources.getSessionGeneration());
+  private async loadSource(clip: AudioClip): Promise<Tone.Player | null> {
+    if (!this.project) return null;
+    return this.resources.loadSource(
+      clip,
+      this.project.tempo,
+      this.resources.getSessionGeneration(),
+    );
   }
 
   async play(project: Project, fromBeat?: number): Promise<void> {

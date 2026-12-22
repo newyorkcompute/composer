@@ -6,7 +6,7 @@ import {
   LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS,
   mapClipBeatsToSourceSeconds,
   projectSecondsPerBeat,
-  resolveAudioClipPlayerKind,
+  resolveAudioClipStretchRate,
   startPlaybackSource,
   timingParityDeltaMs,
   timingWithinLiveBounceParity,
@@ -51,13 +51,11 @@ describe("computeAudioClipPlaybackTiming", () => {
     });
 
     expect(timing).toEqual({
-      playerKind: "player",
       sourceOffsetSeconds: 3,
       sourceDurationSeconds: 4,
       requestedOutputDurationSeconds: 4,
       outputDurationSeconds: 4,
       playbackRate: 1,
-      pitchPreserving: false,
       playbackRateLimited: false,
     });
   });
@@ -65,8 +63,6 @@ describe("computeAudioClipPlaybackTiming", () => {
   it("computes stretch mapping with playbackRate > 1 when source is longer per beat", () => {
     const timing = stretchTimingAtTempo(120);
 
-    expect(timing.playerKind).toBe("grainPlayer");
-    expect(timing.pitchPreserving).toBe(true);
     expect(timing.sourceOffsetSeconds).toBe(0);
     expect(timing.sourceDurationSeconds).toBeCloseTo(9, 5);
     expect(timing.requestedOutputDurationSeconds).toBe(8);
@@ -173,11 +169,17 @@ describe("computeAudioClipPlaybackTiming", () => {
   });
 });
 
-describe("resolveAudioClipPlayerKind", () => {
-  it("returns grainPlayer for stretch alignment and player otherwise", () => {
-    expect(resolveAudioClipPlayerKind(stretchAlignment)).toBe("grainPlayer");
-    expect(resolveAudioClipPlayerKind(undefined)).toBe("player");
-    expect(resolveAudioClipPlayerKind({ ...stretchAlignment, mode: "keep" })).toBe("player");
+describe("resolveAudioClipStretchRate", () => {
+  it("follows the tempo for stretched clips and leaves others alone", () => {
+    expect(resolveAudioClipStretchRate(stretchAlignment, 120)).toBeCloseTo(1.125, 8);
+    expect(resolveAudioClipStretchRate(stretchAlignment, 60)).toBeCloseTo(0.5625, 8);
+    expect(resolveAudioClipStretchRate(undefined, 120)).toBe(1);
+    expect(resolveAudioClipStretchRate({ ...stretchAlignment, mode: "keep" }, 120)).toBe(1);
+  });
+
+  it("is exactly 1 when the audio is already at the project tempo", () => {
+    const alignment = { ...stretchAlignment, sourceSecondsPerBeat: 60 / 123 + 1e-10 };
+    expect(resolveAudioClipStretchRate(alignment, 123)).toBe(1);
   });
 });
 
@@ -195,11 +197,8 @@ describe("mapClipBeatsToSourceSeconds", () => {
 });
 
 describe("startPlaybackSource", () => {
-  it("sets playbackRate before GrainPlayer start with capped output duration", () => {
-    const source = {
-      playbackRate: 1,
-      start: vi.fn(),
-    };
+  it("starts at the offset's place in the stretched audio, with capped duration", () => {
+    const source = { start: vi.fn() };
     const timing = stretchTimingAtTempo(120, {
       sourceOffsetBeats: 14,
       playDurationBeats: 4,
@@ -207,10 +206,10 @@ describe("startPlaybackSource", () => {
 
     startPlaybackSource(source, timing, 1.5);
 
-    expect(source.playbackRate).toBeCloseTo(timing.playbackRate, 5);
+    // Beat 14 of audio matched to 120 BPM is 7 seconds in.
     expect(source.start).toHaveBeenCalledWith(
       1.5,
-      timing.sourceOffsetSeconds,
+      expect.closeTo(7, 8),
       timing.outputDurationSeconds,
     );
     expect(timing.outputDurationSeconds).toBeLessThan(timing.requestedOutputDurationSeconds);
@@ -239,7 +238,6 @@ describe("timingWithinLiveBounceParity", () => {
       projectTempoBpm: 128,
     });
 
-    expect(timing.playerKind).toBe("player");
     expect(timingWithinLiveBounceParity(timing, timing)).toBe(true);
     expect(timingParityDeltaMs(timing, timing)).toBe(0);
   });

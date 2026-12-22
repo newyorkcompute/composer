@@ -46,7 +46,7 @@ function withSourceOffset(clip: AudioClip, offset: Beat): AudioClip {
   return { ...clip, sourceOffsetBeats: offset };
 }
 
-function clampClipFades(clip: AudioClip): AudioClip {
+export function clampAudioClipFades(clip: AudioClip): AudioClip {
   const fadeIn = Math.max(0, Math.min(clip.fadeInBeats ?? 0, clip.durationBeats));
   const fadeInOffset = Math.max(0, Math.min(clip.fadeInOffsetBeats ?? 0, fadeIn));
   const fadeOut = Math.max(
@@ -149,7 +149,7 @@ export function trimAudioClipStart(
 
   const deltaStart = newStart - clip.startBeat;
   if (Math.abs(deltaStart) < EPSILON) {
-    const clamped = clampClipFades(clip);
+    const clamped = clampAudioClipFades(clip);
     return audioClipUnchanged(clip, clamped) ? clip : clamped;
   }
 
@@ -173,7 +173,7 @@ export function trimAudioClipStart(
     },
     newSourceOffset,
   );
-  next = clampClipFades(next);
+  next = clampAudioClipFades(next);
   return audioClipUnchanged(clip, next) ? clip : next;
 }
 
@@ -216,11 +216,11 @@ export function trimAudioClipEnd(
     Math.abs(newDuration - clip.durationBeats) < EPSILON &&
     clip.loopLengthBeats == null
   ) {
-    const clamped = clampClipFades(clip);
+    const clamped = clampAudioClipFades(clip);
     return audioClipUnchanged(clip, clamped) ? clip : clamped;
   }
 
-  const next = clampClipFades({
+  const next = clampAudioClipFades({
     ...clip,
     durationBeats: newDuration,
     loopLengthBeats: undefined,
@@ -243,7 +243,7 @@ export function resizeAudioClipLoop(
   const nextLoopLength =
     durationBeats > sourceCycle + EPSILON ? sourceCycle : undefined;
 
-  const next = clampClipFades({
+  const next = clampAudioClipFades({
     ...clip,
     durationBeats,
     loopLengthBeats: nextLoopLength,

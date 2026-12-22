@@ -1,12 +1,8 @@
 import * as Tone from "tone";
-import {
-  STRETCH_GRAIN_DETUNE_CENTS,
-  STRETCH_GRAIN_OVERLAP_SECONDS,
-  STRETCH_GRAIN_SIZE_SECONDS,
-  startPlaybackSource,
-} from "@composer/desktop/shared/audio-clip-playback-timing";
+import { startPlaybackSource } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { assetByteCache } from "./asset-byte-cache";
 import { encodeAudioBufferToWav } from "./encode-wav";
+import { stretchAudioBuffer } from "./stretch-audio-buffer";
 import {
   buildBounceSchedule,
   isHatPitch,
@@ -129,6 +125,8 @@ export type BounceOptions = {
   numberOfChannels?: number;
   /** Override asset decode for tests. */
   loadAudioBuffer?: (assetPath: string) => Promise<AudioBuffer | null>;
+  /** Override time-stretching for tests. */
+  stretchBuffer?: typeof stretchAudioBuffer;
   /** Override stem bounce concurrency for tests. */
   stemConcurrency?: number;
 };
@@ -358,6 +356,72 @@ function scheduleMidiEvents(
   }
 }
 
+function eventSourceKey(event: BounceAudioEvent): string {
+  return `${event.playbackRate}:${event.assetPath}`;
+}
+
+/** Renders run on their own threads; the limit keeps memory in check. */
+const STRETCH_CONCURRENCY = 4;
+
+/** Lets stems share one render per asset/rate while staying within {@link STRETCH_CONCURRENCY}. */
+function shareStretches(
+  stretch: typeof stretchAudioBuffer,
+  signal?: AbortSignal,
+): typeof stretchAudioBuffer {
+  const renders = new Map<AudioBuffer, Map<number, Promise<AudioBuffer>>>();
+  let active = 0;
+  const queue: Array<() => void> = [];
+
+  const runLimited = async (buffer: AudioBuffer, rate: number): Promise<AudioBuffer> => {
+    throwIfAborted(signal);
+    if (active >= STRETCH_CONCURRENCY) {
+      await new Promise<void>((resolve) => {
+        queue.push(resolve);
+      });
+    } else {
+      active += 1;
+    }
+    try {
+      throwIfAborted(signal);
+      return await stretch(buffer, rate);
+    } finally {
+      const next = queue.shift();
+      if (next) {
+        next();
+      } else {
+        active -= 1;
+      }
+    }
+  };
+
+  return (buffer, rate) => {
+    const byRate = renders.get(buffer) ?? new Map<number, Promise<AudioBuffer>>();
+    renders.set(buffer, byRate);
+    const render = byRate.get(rate) ?? runLimited(buffer, rate);
+    byRate.set(rate, render);
+    return render;
+  };
+}
+
+/** Stretch each asset once per rate, keyed for {@link scheduleAudioEvents}. */
+export async function prepareEventSources(
+  events: readonly BounceAudioEvent[],
+  assets: ReadonlyMap<string, AudioBuffer>,
+  stretch = stretchAudioBuffer,
+): Promise<Map<string, AudioBuffer>> {
+  const uniqueEvents = new Map(events.map((event) => [eventSourceKey(event), event]));
+  const sources = new Map<string, AudioBuffer>();
+  await mapWithBoundedConcurrency([...uniqueEvents], STRETCH_CONCURRENCY, async ([key, event]) => {
+    const asset = assets.get(event.assetPath);
+    if (!asset) return;
+    sources.set(
+      key,
+      event.playbackRate === 1 ? asset : await stretch(asset, event.playbackRate),
+    );
+  });
+  return sources;
+}
+
 export function scheduleAudioEvents(
   events: readonly BounceAudioEvent[],
   destinations: Map<string, Tone.ToneAudioNode>,
@@ -366,18 +430,10 @@ export function scheduleAudioEvents(
 ): void {
   for (const event of events) {
     const destination = destinations.get(event.trackId);
-    const audioBuffer = buffers.get(event.assetPath);
+    const audioBuffer = buffers.get(eventSourceKey(event));
     if (!destination || !audioBuffer) continue;
 
-    const source =
-      event.playerKind === "grainPlayer"
-        ? new Tone.GrainPlayer({
-            url: audioBuffer,
-            grainSize: STRETCH_GRAIN_SIZE_SECONDS,
-            overlap: STRETCH_GRAIN_OVERLAP_SECONDS,
-            detune: STRETCH_GRAIN_DETUNE_CENTS,
-          })
-        : new Tone.Player(audioBuffer);
+    const source = new Tone.Player(audioBuffer);
     const clipGain = new Tone.Gain(1);
     source.connect(clipGain);
     clipGain.connect(destination);
@@ -415,6 +471,15 @@ async function renderSchedule(
   report(options.onProgress, "rendering", 0.3, missingAssets);
 
   const warningCollector = createBounceWarningCollector();
+  const sources = await prepareEventSources(
+    schedule.audioEvents,
+    buffers,
+    (buffer, rate) => {
+      throwIfAborted(options.signal);
+      return (options.stretchBuffer ?? stretchAudioBuffer)(buffer, rate);
+    },
+  );
+  throwIfAborted(options.signal);
 
   const rendered = await Tone.Offline(
     async ({ transport }) => {
@@ -461,9 +526,9 @@ async function renderSchedule(
 
       scheduleMidiEvents(schedule.midiEvents, destinations, transport);
       scheduleAudioEvents(
-        schedule.audioEvents.filter((event) => buffers.has(event.assetPath)),
+        schedule.audioEvents,
         destinations,
-        buffers,
+        sources,
         transport,
       );
 
@@ -781,6 +846,10 @@ export async function bounceProjectStemsToWav(
     missingAssets,
   );
   const concurrency = getStemBounceConcurrency(options.stemConcurrency);
+  const stemOptions = {
+    ...options,
+    stretchBuffer: shareStretches(options.stretchBuffer ?? stretchAudioBuffer, options.signal),
+  };
 
   return mapWithBoundedConcurrency(
     tracksWithContent,
@@ -793,7 +862,7 @@ export async function bounceProjectStemsToWav(
         fileName: fileNames.get(track.id)!,
         buffers,
         missingAssets,
-        options,
+        options: stemOptions,
         onStemProgress: reportStemProgress,
       });
     },

@@ -49,6 +49,7 @@ import {
   computeRequiredStemCoverageBeats,
   validateStemSeparationDurations,
 } from "@/lib/music/stem-separation-duration";
+import { sourceDurationSecondsToBeats } from "@/lib/editor/audio-clip-edit";
 import { resolveStemSeparationClipId } from "@/lib/music/audio-stem-separation-target";
 import {
   captureInpaintSourceSnapshot,
@@ -1065,9 +1066,14 @@ async function runSeparateAudioStems(
     let stemDurationBeats: number[];
     try {
       stemDurationBeats = await Promise.all(
-        separation.stems.map((stem) =>
-          loadAudioDurationBeats(stem.url, freshProject.tempo),
-        ),
+        separation.stems.map(async (stem) => {
+          const beats = await loadAudioDurationBeats(stem.url, freshProject.tempo);
+          return sourceDurationSecondsToBeats(
+            (beats * 60) / freshProject.tempo,
+            freshProject.tempo,
+            freshClip.alignment,
+          );
+        }),
       );
     } catch {
       throw new Error("Returned stems could not be decoded for duration validation.");

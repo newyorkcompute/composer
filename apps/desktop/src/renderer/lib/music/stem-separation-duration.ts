@@ -4,10 +4,13 @@ import type { AudioClip } from "@/lib/project";
 export const STEM_SEPARATION_DURATION_TOLERANCE_BEATS = 0.75;
 
 export function computeRequiredStemCoverageBeats(
-  sourceClip: Pick<AudioClip, "sourceOffsetBeats" | "durationBeats">,
+  sourceClip: Pick<
+    AudioClip,
+    "sourceOffsetBeats" | "durationBeats" | "loopLengthBeats"
+  >,
 ): number {
   const sourceOffsetBeats = sourceClip.sourceOffsetBeats ?? 0;
-  return sourceOffsetBeats + sourceClip.durationBeats;
+  return sourceOffsetBeats + (sourceClip.loopLengthBeats ?? sourceClip.durationBeats);
 }
 
 export type StemDurationValidationResult =

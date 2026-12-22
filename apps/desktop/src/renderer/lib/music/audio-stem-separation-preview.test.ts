@@ -4,6 +4,7 @@ import {
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
 } from "@/lib/project";
+import { alignLoop } from "@/lib/editor/match-loop-tempo";
 import { buildAudioStemSeparationPreviewResult } from "./audio-stem-separation-preview";
 
 describe("buildAudioStemSeparationPreviewResult", () => {
@@ -37,6 +38,30 @@ describe("buildAudioStemSeparationPreviewResult", () => {
     ...DEMO_PROJECT,
     tracks: [...DEMO_PROJECT.tracks, { ...track, clips: [clip] }],
   };
+
+  it("plays stems of a tempo-matched loop at the loop's tempo", () => {
+    const { alignment } = alignLoop({ bpm: 90, beats: 16 }, (16 * 60) / 90, 120);
+    const preview = buildAudioStemSeparationPreviewResult({
+      project,
+      sourceClip: { ...clip, alignment, loopLengthBeats: 8 },
+      clientRequestId: "00000000-0000-4000-8000-000000000001",
+      separation: {
+        clientRequestId: "00000000-0000-4000-8000-000000000001",
+        stems: [
+          {
+            name: "drums.mp3",
+            assetPath: "assets/drums.mp3",
+            url: "composer-asset://drums.mp3",
+            stemLabel: "drums",
+          },
+        ],
+      },
+    });
+    expect(preview.patches.at(-1)).toMatchObject({
+      type: "addAudioClip",
+      clip: { alignment, loopLengthBeats: 8 },
+    });
+  });
 
   it("aligns trimmed stems, mutes the source track, and preserves provenance", () => {
     const preview = buildAudioStemSeparationPreviewResult({

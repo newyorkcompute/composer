@@ -1,4 +1,4 @@
-import type { BarRange } from "@/lib/project";
+import type { AudioClip, BarRange } from "@/lib/project";
 
 export const MIN_ANALYSIS_DURATION_SECONDS = 0.05;
 
@@ -7,6 +7,8 @@ export interface AudioAnalysisClipContext {
   startBeat: number;
   durationBeats: number;
   sourceOffsetBeats: number;
+  /** Set for tempo-matched clips, whose beats do not follow the project tempo. */
+  sourceSecondsPerBeat?: number;
 }
 
 export interface AudioAnalysisTimelineContext {
@@ -46,11 +48,33 @@ function clampMs(value: number): number {
   return Math.max(0, value);
 }
 
+function sourceMsPerBeat(
+  clip: Pick<AudioAnalysisClipContext, "sourceSecondsPerBeat">,
+  tempoBpm: number,
+): number {
+  return clip.sourceSecondsPerBeat !== undefined
+    ? clip.sourceSecondsPerBeat * 1000
+    : 60_000 / tempoBpm;
+}
+
+/** The parts of a clip that decide which stretch of its file gets analyzed. */
+export function audioAnalysisClipContext(clip: AudioClip): AudioAnalysisClipContext {
+  return {
+    clipId: clip.id,
+    startBeat: clip.startBeat,
+    durationBeats: clip.durationBeats,
+    sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
+    ...(clip.alignment?.mode === "stretch"
+      ? { sourceSecondsPerBeat: clip.alignment.sourceSecondsPerBeat }
+      : {}),
+  };
+}
+
 export function computeClipSourceWindowSeconds(
-  clip: Pick<AudioAnalysisClipContext, "sourceOffsetBeats" | "durationBeats">,
+  clip: Pick<AudioAnalysisClipContext, "sourceOffsetBeats" | "durationBeats" | "sourceSecondsPerBeat">,
   tempoBpm: number,
 ): MappedAudioSourceRange {
-  const msPerBeat = 60_000 / tempoBpm;
+  const msPerBeat = sourceMsPerBeat(clip, tempoBpm);
   const startSeconds = clampMs(clip.sourceOffsetBeats * msPerBeat) / 1000;
   const endSeconds =
     clampMs((clip.sourceOffsetBeats + clip.durationBeats) * msPerBeat) / 1000;
@@ -115,7 +139,7 @@ export function mapAudioAnalysisSourceRange(
     };
   }
 
-  const msPerBeat = 60_000 / timeline.tempoBpm;
+  const msPerBeat = sourceMsPerBeat(clip, timeline.tempoBpm);
   const clipLocalStartBeat = selectionStartBeat - clipStartBeat;
   const clipLocalEndBeat = selectionEndBeat - clipStartBeat;
   const startSeconds =

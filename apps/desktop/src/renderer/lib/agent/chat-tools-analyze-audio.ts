@@ -15,7 +15,7 @@ import {
   createAudioAnalysisRequestKey,
   type AudioAnalysisCache,
 } from "@/lib/audio/audio-analysis-cache";
-import type { AudioAnalysisClipContext } from "@/lib/audio/audio-analysis-range";
+import { audioAnalysisClipContext } from "@/lib/audio/audio-analysis-range";
 import {
   audioAnalysisSourceSnapshotMatches,
   captureAudioAnalysisSourceSnapshot,
@@ -153,12 +153,7 @@ export async function runAnalyzeAudioTool(
     return { ok: false, error: "The selected audio clip is no longer available." };
   }
 
-  const clipContext: AudioAnalysisClipContext = {
-    clipId: clip.id,
-    startBeat: clip.startBeat,
-    durationBeats: clip.durationBeats,
-    sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
-  };
+  const clipContext = audioAnalysisClipContext(clip);
 
   const explicitBarRange = input.barRange;
   const barRange = explicitBarRange ?? project.selection.barRange ?? undefined;
