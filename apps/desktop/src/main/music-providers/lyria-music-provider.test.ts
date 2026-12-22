@@ -11,6 +11,7 @@ vi.mock("../lyria-music-service", async () => {
 });
 
 import { generateLyriaMusic } from "../lyria-music-service";
+import { LyriaRequestError } from "../lyria-request-error";
 import { MusicCapabilityUnsupportedError } from "./music-audio-provider";
 import { LyriaMusicProvider } from "./lyria-music-provider";
 
@@ -219,5 +220,62 @@ describe("LyriaMusicProvider", () => {
     const input = generate.mock.calls[0]![0];
     expect(input.forceInstrumental).not.toBe(false);
     expect(input.prompt).toContain("between 0:00 and 0:08");
+  });
+
+  describe("editing a song whose session expired", () => {
+    const readAsset = vi.fn();
+    const edit = (confirmUploadCost: boolean) =>
+      new LyriaMusicProvider({
+        settings: { resolveApiKey: vi.fn().mockResolvedValue("gem-test") } as never,
+      }).inpaint(
+        {
+          requestId: "00000000-0000-4000-8000-000000000008",
+          projectGeneration: 1,
+          assetPath: "assets/song.wav",
+          providerSongId: "old-song",
+          sourceModelId: "lyria-4",
+          sourceWindowMs: { startMs: 0, endMs: 90_000 },
+          replaceRangeMs: { startMs: 40_000, endMs: 55_000 },
+          replacement: { text: "Solo", positiveStyles: [], negativeStyles: [] },
+          confirmUploadCost,
+        },
+        { signal, readAsset },
+      );
+    const failure = (code?: string) =>
+      new LyriaRequestError({
+        code,
+        httpStatus: 400,
+        uploadedAudio: false,
+        chained: true,
+      });
+
+    beforeEach(() => {
+      readAsset.mockReset().mockResolvedValue(new Uint8Array([9]));
+    });
+
+    it("asks before uploading the clip", async () => {
+      generate.mockRejectedValueOnce(failure());
+      expect(await edit(false)).toMatchObject({
+        requiresUpload: true,
+        message: expect.stringContaining("editing session"),
+      });
+      expect(readAsset).not.toHaveBeenCalled();
+      expect(generate).toHaveBeenCalledOnce();
+    });
+
+    it("uploads the clip once the user agrees", async () => {
+      const result = { audio: new Uint8Array([1]), metadata: {} } as never;
+      generate.mockRejectedValueOnce(failure()).mockResolvedValueOnce(result);
+      expect(await edit(true)).toBe(result);
+      const upload = generate.mock.calls[1]![0];
+      expect(upload.previousInteractionId).toBeUndefined();
+      expect(upload.audioReference?.mimeType).toBe("audio/wav");
+    });
+
+    it("does not upload after a blocked request", async () => {
+      generate.mockRejectedValueOnce(failure("recitation"));
+      await expect(edit(true)).rejects.toThrow("copyright filter");
+      expect(generate).toHaveBeenCalledOnce();
+    });
   });
 });

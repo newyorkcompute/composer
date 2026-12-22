@@ -29,6 +29,12 @@ vi.mock("@/lib/music/music-ipc", async (importOriginal) => {
   };
 });
 
+const { stageReferenceUpload } = vi.hoisted(() => ({
+  stageReferenceUpload: vi.fn(),
+}));
+
+vi.mock("@/lib/music/stage-reference-upload", () => ({ stageReferenceUpload }));
+
 function projectWithAudioClip(overrides?: {
   selectionBarRange?: { startBar: number; endBar: number };
   selectionClipIds?: string[];
@@ -92,6 +98,9 @@ describe("generateAudioWithReference chat tool", () => {
     clearPendingPreviewAssets();
     globalThis.window = {
       composer: {
+        settings: {
+          getMusicProvider: async () => ({ activeProviderId: "elevenlabs" }),
+        },
         files: {
           deleteStagedAsset: vi.fn().mockResolvedValue(undefined),
         },
@@ -502,5 +511,52 @@ describe("generateAudioWithReference chat tool", () => {
         outputDurationMs: MAX_REFERENCE_CONDITIONING_OUTPUT_MS,
       }),
     );
+  });
+
+  describe("with Google Lyria", () => {
+    const run = (confirmUploadCost: boolean) => {
+      window.composer.settings = {
+        getMusicProvider: async () => ({ activeProviderId: "lyria" }),
+      } as never;
+      const store = projectWithAudioClip();
+      return executeChatTool(
+        "generateAudioWithReference",
+        { prompt: "Driving drums", confirmUploadCost },
+        {
+          getStore: () => store,
+          dispatch: vi.fn(),
+          getProjectGeneration: () => 0,
+        },
+      );
+    };
+
+    beforeEach(() => {
+      stageReferenceUpload.mockReset().mockResolvedValue({
+        assetPath: "assets/upload.wav",
+        referenceRangeMs: { startMs: 0, endMs: 4000 },
+      });
+      invokeMusicGenerateWithReference.mockRejectedValue(
+        new MusicGenerationError("Blocked."),
+      );
+    });
+
+    it("uploads only the selected part and removes it afterwards", async () => {
+      expect(await run(true)).toMatchObject({ message: "Blocked." });
+      expect(invokeMusicGenerateWithReference).toHaveBeenCalledWith(
+        expect.objectContaining({
+          assetPath: "assets/upload.wav",
+          referenceRangeMs: { startMs: 0, endMs: 4000 },
+        }),
+      );
+      expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledWith(
+        "assets/upload.wav",
+        { projectGeneration: 0 },
+      );
+    });
+
+    it("prepares nothing before the user agrees", async () => {
+      await run(false);
+      expect(stageReferenceUpload).not.toHaveBeenCalled();
+    });
   });
 });

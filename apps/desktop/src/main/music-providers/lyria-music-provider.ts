@@ -22,7 +22,9 @@ import type { GeminiSettingsService } from "../gemini-settings-service";
 import {
   generateLyriaMusic,
   mimeTypeFromAssetPath,
+  type LyriaGenerateInput,
 } from "../lyria-music-service";
+import { LyriaRequestError } from "../lyria-request-error";
 import type {
   MusicGenerationResult,
   MusicInpaintOutcome,
@@ -95,21 +97,50 @@ export class LyriaMusicProvider implements MusicAudioProvider {
     request: MusicInpaintRequest,
     session: MusicProviderSession,
   ): Promise<MusicInpaintOutcome> {
-    const canChainTurn =
-      Boolean(request.providerSongId) && request.sourceModelId === "lyria-4";
-    if (!canChainTurn && !request.confirmUploadCost) {
+    const songId =
+      request.sourceModelId === LYRIA_SONG_MODEL_ID
+        ? request.providerSongId
+        : undefined;
+    if (songId) {
+      try {
+        return await this.requestEdit(request, session, {
+          previousInteractionId: songId,
+        });
+      } catch (error) {
+        const expired =
+          error instanceof LyriaRequestError && error.mayBeExpiredSession;
+        if (!expired) throw error;
+      }
+    }
+
+    if (!request.confirmUploadCost) {
       return {
         kind: MUSIC_INPAINT_CONFIRMATION_REQUIRED_KIND,
-        message:
-          "Lyria needs the source clip audio to edit this region. Continue to upload it for this paid request?",
+        message: songId
+          ? "Google could not continue this song's editing session, which it only keeps for a limited time. Upload the clip audio to make this edit as a new paid request?"
+          : "Lyria needs the source clip audio to edit this region. Continue to upload it for this paid request?",
         requiresUpload: true,
       };
     }
-    const readAsset = session.readAsset;
-    if (!canChainTurn && !readAsset) {
+    if (!session.readAsset) {
       throw new MusicCapabilityUnsupportedError(this.id, "inpaint");
     }
+    return this.requestEdit(request, session, {
+      audioReference: {
+        bytes: await session.readAsset(request.assetPath, session.signal),
+        mimeType: mimeTypeFromAssetPath(request.assetPath),
+      },
+    });
+  }
 
+  private async requestEdit(
+    request: MusicInpaintRequest,
+    session: MusicProviderSession,
+    source: Pick<
+      LyriaGenerateInput,
+      "previousInteractionId" | "audioReference"
+    >,
+  ): Promise<MusicGenerationResult> {
     const apiKey = await this.deps.settings.resolveApiKey();
     const prompt = [
       request.replacement.text.trim(),
@@ -118,14 +149,6 @@ export class LyriaMusicProvider implements MusicAudioProvider {
       .filter(Boolean)
       .join("\n");
 
-    const audioReference =
-      canChainTurn || !readAsset
-        ? undefined
-        : {
-            bytes: await readAsset(request.assetPath, session.signal),
-            mimeType: mimeTypeFromAssetPath(request.assetPath),
-          };
-
     return generateLyriaMusic(
       {
         requestId: request.requestId,
@@ -133,10 +156,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
         musicLengthMs:
           request.sourceWindowMs.endMs - request.sourceWindowMs.startMs,
         forceInstrumental: false,
-        previousInteractionId: canChainTurn
-          ? request.providerSongId
-          : undefined,
-        audioReference,
+        ...source,
         generationMode: "inpaint",
         model: LYRIA_SONG_MODEL_ID,
       },

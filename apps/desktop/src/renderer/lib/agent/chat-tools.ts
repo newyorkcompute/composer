@@ -19,6 +19,10 @@ import {
   buildSongPrompt,
   DEFAULT_MUSIC_BAR_COUNT,
 } from "@/lib/music/elevenlabs-generation";
+import {
+  stageReferenceUpload,
+  type StagedReferenceUpload,
+} from "@/lib/music/stage-reference-upload";
 import { MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
 import type { CompositionPlan } from "../../../shared/music-generation-schema";
 import {
@@ -836,11 +840,25 @@ async function runGenerateAudioWithReference(
   const conditionStrength = input.conditionStrength ?? "medium";
   const generationAtStart = deps.getProjectGeneration();
   let imported;
+  let stagedUpload: StagedReferenceUpload | undefined;
   try {
-    imported = await invokeMusicGenerateWithReference({
+    const reference = {
       assetPath: sourceClip.assetPath,
-      providerSongId: sourceClip.generationMetadata?.providerSongId,
       referenceRangeMs: mapped.range.referenceRangeMs,
+    };
+    if (input.confirmUploadCost) {
+      const { activeProviderId } =
+        await window.composer.settings.getMusicProvider();
+      if (activeProviderId === "lyria") {
+        stagedUpload = await stageReferenceUpload({
+          ...reference,
+          projectGeneration: generationAtStart,
+        });
+      }
+    }
+    imported = await invokeMusicGenerateWithReference({
+      ...(stagedUpload ?? reference),
+      providerSongId: sourceClip.generationMetadata?.providerSongId,
       outputDurationMs,
       generation: {
         text: input.prompt,
@@ -863,6 +881,10 @@ async function runGenerateAudioWithReference(
       return musicProviderFailureResult(error);
     }
     throw error;
+  } finally {
+    if (stagedUpload) {
+      await cleanupStagedAsset(stagedUpload.assetPath, generationAtStart);
+    }
   }
 
   if ("requiresUploadConfirmation" in imported) {
