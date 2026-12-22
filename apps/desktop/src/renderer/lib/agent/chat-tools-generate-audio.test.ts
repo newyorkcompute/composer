@@ -253,6 +253,10 @@ describe("generateAudio chat tool", () => {
       const clip = patches.at(-1).clip;
       expect(clip.durationBeats).toBe(songBeats);
       expect(clip.generationMetadata.outputFormat).toBe("audio/wav");
+      expect(result.barRange).toEqual({
+        startBar: 0,
+        endBar: Math.ceil(songBeats / 4),
+      });
     });
 
     it("cuts a longer take to the selected bars", async () => {
@@ -269,6 +273,67 @@ describe("generateAudio chat tool", () => {
       const patches = dispatch.mock.calls[0]![0].transaction.takes[0].patches;
       expect(patches.at(-1).clip.durationBeats).toBe(16);
     });
+  });
+
+  it("caps a Lyria range at five minutes before generating", async () => {
+    getMusicProvider.mockResolvedValue({ activeProviderId: "lyria" });
+    invokeMusicGenerate.mockRejectedValue(new MusicGenerationError("stop"));
+    await executeChatTool(
+      "generateAudio",
+      { prompt: "Pad", barRange: { startBar: 0, endBar: 900 } },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch: vi.fn(),
+        getProjectGeneration: () => 0,
+      },
+    );
+    const request = invokeMusicGenerate.mock.calls[0]![0];
+    expect(request.musicLengthMs).toBeLessThanOrEqual(300_000);
+    expect(request.prompt).not.toContain("900 bars");
+  });
+
+  it("does not lengthen the project for an ElevenLabs range", async () => {
+    invokeMusicGenerate.mockResolvedValue({
+      assetPath: "assets/generated.mp3",
+      url: "composer-asset://generated.mp3",
+      name: "generated.mp3",
+      generationSuccess: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Warm pad",
+      },
+    });
+    const dispatch = vi.fn();
+    await executeChatTool(
+      "generateAudio",
+      { prompt: "Pad", barRange: { startBar: 0, endBar: 200 } },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch,
+        getProjectGeneration: () => 0,
+      },
+    );
+    const { takes } = dispatch.mock.calls[0]![0].transaction;
+    expect(JSON.stringify(takes)).not.toContain("extendProject");
+  });
+
+  it("does not generate when the project changes during the provider lookup", async () => {
+    let projectGeneration = 0;
+    getMusicProvider.mockImplementation(async () => {
+      projectGeneration = 1;
+      return { activeProviderId: "lyria" };
+    });
+    const result = await executeChatTool(
+      "generateAudio",
+      { prompt: "Pad" },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch: vi.fn(),
+        getProjectGeneration: () => projectGeneration,
+      },
+    );
+    expect(result).toMatchObject({ status: "cancelled" });
+    expect(invokeMusicGenerate).not.toHaveBeenCalled();
   });
 
   it("does not send a full song request to ElevenLabs", async () => {

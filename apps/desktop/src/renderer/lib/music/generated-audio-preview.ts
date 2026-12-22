@@ -123,6 +123,28 @@ function reconcilePlacementBeatEvidence(
   return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
 }
 
+function isLyriaTake(input: PlaceGeneratedAudioPreviewInput): boolean {
+  return input.imported.generationSuccess?.provider === "lyria";
+}
+
+/** Project length needed to hold the take. Only Lyria takes lengthen it. */
+function resolvePlacementLengthBars(
+  input: PlaceGeneratedAudioPreviewInput,
+  project: Project,
+  sourceEndBeat: number,
+): number {
+  if (!isLyriaTake(input)) return project.lengthBars;
+  const sourceEndBar = Math.ceil(
+    sourceEndBeat / project.timeSignature.beatsPerBar,
+  );
+  return Math.max(
+    project.lengthBars,
+    input.fullSong
+      ? sourceEndBar
+      : Math.min(sourceEndBar, input.barRange.endBar),
+  );
+}
+
 /**
  * Lyria picks its own length (a clip is always 30 seconds), so a take made for
  * a bar range is cut to that range. The rest stays in the clip's source.
@@ -134,12 +156,7 @@ function resolvePlacementMode(
   evidence: BeatDetectionEvidence,
 ): AudioClipAlignmentMode {
   if (input.fullSong) return "keep";
-  if (
-    analysis.isOverrun &&
-    input.imported.generationSuccess?.provider === "lyria"
-  ) {
-    return "trim";
-  }
+  if (analysis.isOverrun && isLyriaTake(input)) return "trim";
   return resolveDefaultAlignmentMode(analysis, tempoBpm, evidence);
 }
 
@@ -279,11 +296,10 @@ export async function placeGeneratedAudioPreview(
     defaultMode,
   );
   const { beatsPerBar } = projectAfterAwait.timeSignature;
-  const lengthBars = Math.max(
-    projectAfterAwait.lengthBars,
-    input.fullSong
-      ? Math.ceil((startBeat + sourceDurationBeats) / beatsPerBar)
-      : input.barRange.endBar,
+  const lengthBars = resolvePlacementLengthBars(
+    input,
+    projectAfterAwait,
+    startBeat + sourceDurationBeats,
   );
 
   const generationMetadata = assembleClipGenerationMetadata({

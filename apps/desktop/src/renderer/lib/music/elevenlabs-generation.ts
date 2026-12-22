@@ -69,12 +69,7 @@ export function shouldForceInstrumental(userPrompt: string): boolean {
   return !VOCAL_PROMPT_PATTERN.test(userPrompt);
 }
 
-export function buildElevenLabsMusicPrompt(
-  userPrompt: string,
-  project: Project,
-  barCount: number,
-  options: { forceInstrumental?: boolean; fullSong?: boolean } = {},
-): string {
+function prepareUserPrompt(userPrompt: string): string {
   const trimmed = userPrompt.trim();
   if (!trimmed) {
     throw new Error("Describe the audio layer you want to generate.");
@@ -84,26 +79,41 @@ export function buildElevenLabsMusicPrompt(
       `Music prompts must be ${MAX_USER_MUSIC_PROMPT_LENGTH} characters or fewer.`,
     );
   }
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
 
-  const scale = project.scale.replace(
-    /([a-z])([A-Z])/g,
-    "$1 $2",
-  ).toLowerCase();
-  const punctuatedPrompt = /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
-  const forceInstrumental =
-    options.forceInstrumental ?? shouldForceInstrumental(trimmed);
-  if (options.fullSong) {
-    return [
-      punctuatedPrompt,
-      `Create a complete ${forceInstrumental ? "instrumental song" : "song with vocals"} at ${project.tempo} BPM in ${project.key} ${scale}.`,
-      `Structure it over approximately ${barCount} bars with a clear beginning, development, and ending.`,
-    ].join(" ");
-  }
-  const layerDirection = forceInstrumental
-    ? `Create an instrumental audio layer for a DAW project at ${project.tempo} BPM in ${project.key} ${scale}.`
-    : `Create a vocal-forward audio layer for a DAW project at ${project.tempo} BPM in ${project.key} ${scale}. Include clearly audible vocals rather than an instrumental-only result, with minimal accompaniment so it layers cleanly.`;
+function describeTempoAndKey(project: Project): string {
+  const scale = project.scale
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .toLowerCase();
+  return `${project.tempo} BPM in ${project.key} ${scale}`;
+}
+
+export function buildSongPrompt(
+  userPrompt: string,
+  project: Project,
+  barCount: number,
+  forceInstrumental: boolean,
+): string {
   return [
-    punctuatedPrompt,
+    prepareUserPrompt(userPrompt),
+    `Create a complete ${forceInstrumental ? "instrumental song" : "song with vocals"} at ${describeTempoAndKey(project)}.`,
+    `Structure it over approximately ${barCount} bars with a clear beginning, development, and ending.`,
+  ].join(" ");
+}
+
+export function buildElevenLabsMusicPrompt(
+  userPrompt: string,
+  project: Project,
+  barCount: number,
+  forceInstrumental = shouldForceInstrumental(userPrompt),
+): string {
+  const tempoAndKey = describeTempoAndKey(project);
+  const layerDirection = forceInstrumental
+    ? `Create an instrumental audio layer for a DAW project at ${tempoAndKey}.`
+    : `Create a vocal-forward audio layer for a DAW project at ${tempoAndKey}. Include clearly audible vocals rather than an instrumental-only result, with minimal accompaniment so it layers cleanly.`;
+  return [
+    prepareUserPrompt(userPrompt),
     layerDirection,
     `Structure it to fit approximately ${barCount} bars and end cleanly for arrangement.`,
   ].join(" ");

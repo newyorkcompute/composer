@@ -16,6 +16,7 @@ import {
   buildElevenLabsMusicPrompt,
   resolveMusicGenerationTimingForRange,
   resolveSongBarRange,
+  buildSongPrompt,
   DEFAULT_MUSIC_BAR_COUNT,
 } from "@/lib/music/elevenlabs-generation";
 import { MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
@@ -329,6 +330,10 @@ async function runGenerateAudio(
 ): Promise<ToolResult> {
   const generationAtStart = deps.getProjectGeneration();
   const { activeProviderId } = await window.composer.settings.getMusicProvider();
+  if (deps.getProjectGeneration() !== generationAtStart) {
+    return MUSIC_CANCELLED_RESULT;
+  }
+  const isLyria = activeProviderId === "lyria";
   const { promptPathMaxMs } =
     MUSIC_PROVIDER_CAPABILITIES[activeProviderId].duration;
   const { songLengthSeconds } = input;
@@ -341,27 +346,40 @@ async function runGenerateAudio(
 
   const store = deps.getStore();
   const project = store.committed;
-  const barRange = songLengthSeconds
+  let barRange = songLengthSeconds
     ? resolveSongBarRange(
         project,
         (input.barRange ?? project.selection.barRange)?.startBar ?? 0,
         songLengthSeconds,
       )
     : resolveBarRange(store, input);
-  const timing = resolveMusicGenerationTimingForRange(
+  let timing = resolveMusicGenerationTimingForRange(
     project,
     barRange,
     promptPathMaxMs,
   );
-  const enrichedPrompt = buildElevenLabsMusicPrompt(
-    input.prompt,
-    project,
-    timing.barCount,
-    {
-      forceInstrumental: !input.vocals,
-      fullSong: songLengthSeconds != null,
-    },
-  );
+  const wasShortenedToProviderLimit =
+    timing.requestedLengthMs > promptPathMaxMs;
+  if (isLyria && wasShortenedToProviderLimit) {
+    barRange = resolveSongBarRange(
+      project,
+      barRange.startBar,
+      promptPathMaxMs / 1000,
+    );
+    timing = resolveMusicGenerationTimingForRange(
+      project,
+      barRange,
+      promptPathMaxMs,
+    );
+  }
+  const enrichedPrompt = songLengthSeconds
+    ? buildSongPrompt(input.prompt, project, timing.barCount, !input.vocals)
+    : buildElevenLabsMusicPrompt(
+        input.prompt,
+        project,
+        timing.barCount,
+        isLyria ? !input.vocals : undefined,
+      );
 
   let imported;
   try {
@@ -405,12 +423,26 @@ async function runGenerateAudio(
       },
       deps,
     );
+    // A full song keeps the length Lyria chose, so report what was placed.
+    const songBeats = songLengthSeconds ? preview.clip.durationBeats : null;
     return {
       status: "audio-generated",
       tool: "generateAudio",
-      seconds: Math.round(timing.musicLengthMs / 1000),
-      wasShortenedToProviderLimit: timing.requestedLengthMs > promptPathMaxMs,
-      barRange,
+      seconds: Math.round(
+        songBeats === null
+          ? timing.musicLengthMs / 1000
+          : (songBeats * 60) / project.tempo,
+      ),
+      wasShortenedToProviderLimit,
+      barRange:
+        songBeats === null
+          ? barRange
+          : {
+              startBar: barRange.startBar,
+              endBar:
+                barRange.startBar +
+                Math.ceil(songBeats / project.timeSignature.beatsPerBar),
+            },
       targetTrack: preview.trackName,
       alignment: preview.alignment,
       takes: preview.takes,
