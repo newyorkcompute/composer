@@ -424,14 +424,16 @@ async function runGenerateAudio(
       deps,
     );
     // A full song keeps the length Lyria chose, so report what was placed.
+    // The tempo may have changed while Lyria was working.
     const songBeats = songLengthSeconds ? preview.clip.durationBeats : null;
+    const placedProject = deps.getStore().committed;
     return {
       status: "audio-generated",
       tool: "generateAudio",
       seconds: Math.round(
         songBeats === null
           ? timing.musicLengthMs / 1000
-          : (songBeats * 60) / project.tempo,
+          : (songBeats * 60) / placedProject.tempo,
       ),
       wasShortenedToProviderLimit,
       barRange:
@@ -441,7 +443,9 @@ async function runGenerateAudio(
               startBar: barRange.startBar,
               endBar:
                 barRange.startBar +
-                Math.ceil(songBeats / project.timeSignature.beatsPerBar),
+                Math.ceil(
+                  songBeats / placedProject.timeSignature.beatsPerBar,
+                ),
             },
       targetTrack: preview.trackName,
       alignment: preview.alignment,

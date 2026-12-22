@@ -259,6 +259,32 @@ describe("generateAudio chat tool", () => {
       });
     });
 
+    it("reports the song length at the tempo it was placed at", async () => {
+      vi.mocked(loadAudioDurationBeats).mockImplementation(
+        async (_url, tempo) => (180 * tempo) / 60,
+      );
+      let project = { ...DEMO_PROJECT, tempo: 120 };
+      const generated = await invokeMusicGenerate();
+      invokeMusicGenerate.mockImplementation(async () => {
+        project = { ...project, tempo: 90 };
+        return generated;
+      });
+      const result = await executeChatTool(
+        "generateAudio",
+        {
+          prompt: "Melodic house",
+          songLengthSeconds: 180,
+          barRange: { startBar: 0, endBar: 4 },
+        },
+        {
+          getStore: () => createInitialStore(project),
+          dispatch: vi.fn(),
+          getProjectGeneration: () => 0,
+        },
+      );
+      expect(result.seconds).toBe(180);
+    });
+
     it("cuts a longer take to the selected bars", async () => {
       vi.mocked(loadAudioDurationBeats).mockResolvedValue(60);
       const { deps, dispatch } = lyriaDeps();
