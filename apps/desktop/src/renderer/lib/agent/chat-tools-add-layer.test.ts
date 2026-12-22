@@ -108,7 +108,8 @@ describe("addLayer chat tool", () => {
       missingAssets: [],
     });
     addLayer.mockImplementation(async (request: { requestId: string }) => ({
-      arrangement: encoded(song.slice(4 * RATE)),
+      // One second is enough to match, and keeps the test fast on CI.
+      arrangement: encoded(song.slice(4 * RATE, 5 * RATE)),
       layer: encoded(song),
       generationSuccess: {
         clientRequestId: request.requestId,

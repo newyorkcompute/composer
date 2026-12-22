@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { cutLayer } from "./cut-layer";
 
-const SAMPLE_RATE = 48_000;
-const LENGTH = 4 * SAMPLE_RATE;
+// Small on purpose: matching is slow under coverage on CI.
+const SAMPLE_RATE = 24_000;
+const LENGTH = 2 * SAMPLE_RATE;
 
 function noise(length: number, seed: number): Float32Array {
   let state = seed;
@@ -52,7 +53,7 @@ describe("cutLayer", () => {
       length: LENGTH,
     });
 
-  it.each([0, 1_440, -960, 7_531])(
+  it.each([0, 720, -480, 3_765])(
     "moves a layer that runs %i samples late back onto the beat",
     (late) => {
       const result = cut(delay(mix, late), clickAt(SAMPLE_RATE + late));
@@ -70,13 +71,13 @@ describe("cutLayer", () => {
   });
 
   it("does not trust a match when two offsets fit equally well", () => {
-    const late = delay(mix, 4_800);
+    const late = delay(mix, 2_400);
     const twice = mix.map((sample, index) => sample + late[index]!);
     expect(cut(twice, clickAt(SAMPLE_RATE)).timingConfirmed).toBe(false);
   });
 
   it("fades in from the first copied sample when the layer starts early", () => {
-    const late = -960;
+    const late = -480;
     const constant = new Float32Array(LENGTH + SAMPLE_RATE).fill(0.5);
     const result = cut(delay(mix, late), constant);
     const samples = decode(result.wav);
@@ -84,8 +85,8 @@ describe("cutLayer", () => {
     expect(result.timingConfirmed).toBe(true);
     expect(samples[start - 1]).toBe(0);
     expect(samples[start]).toBe(0);
-    expect(samples[start + 120]!).toBeCloseTo(0.25, 2);
-    expect(samples[start + 240]!).toBeCloseTo(0.5, 2);
+    expect(samples[start + 60]!).toBeCloseTo(0.25, 2);
+    expect(samples[start + 120]!).toBeCloseTo(0.5, 2);
   });
 
   it("rejects a silent layer", () => {
