@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { spliceEditedRangeToWav } from "./splice-edited-range-to-wav";
 import { importSplicedInpaint } from "./import-spliced-inpaint";
 
 const { fetchBytes } = vi.hoisted(() => ({ fetchBytes: vi.fn() }));
@@ -14,6 +15,7 @@ const generationSuccess = {
   generationMode: "inpaint" as const,
   provider: "lyria" as const,
   modelId: "lyria-4" as const,
+  providerRequestId: "lyria-interaction",
 };
 const input = {
   sourceAssetPath: "assets/source.mp3",
@@ -21,7 +23,10 @@ const input = {
     name: "lyria-inpaint-1.mp3",
     assetPath: "assets/lyria-inpaint-1.mp3",
     url: "composer-asset://lyria-inpaint-1.mp3",
-    generationSuccess,
+    generationSuccess: {
+      ...generationSuccess,
+      providerSongId: "lyria-interaction",
+    },
   },
   replaceRangeMs: { startMs: 1_000, endMs: 4_000 },
   projectGeneration: 3,
@@ -31,12 +36,20 @@ const deleteStagedAsset = vi.fn();
 
 describe("importSplicedInpaint", () => {
   beforeEach(() => {
-    const levels: Record<string, number> = {
-      "assets/source.mp3": 0.25,
-      "assets/lyria-inpaint-1.mp3": 0.5,
-    };
-    fetchBytes.mockImplementation(async (_namespace, assetPath: string) =>
-      Float32Array.of(levels[assetPath]!).buffer,
+    fetchBytes.mockResolvedValue(Float32Array.of(0.25).buffer);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(Float32Array.of(0.5).buffer)),
+    );
+    vi.stubGlobal(
+      "Worker",
+      class {
+        onmessage?: (event: { data: Uint8Array }) => void;
+        postMessage(request: Parameters<typeof spliceEditedRangeToWav>[0]) {
+          this.onmessage?.({ data: spliceEditedRangeToWav(request) });
+        }
+        terminate() {}
+      },
     );
     vi.stubGlobal(
       "OfflineAudioContext",

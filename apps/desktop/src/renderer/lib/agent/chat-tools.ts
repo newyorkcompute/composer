@@ -528,13 +528,19 @@ async function runInpaintAudioSelection(
     ) {
       imported = await importSplicedInpaint({
         sourceAssetPath: sourceClip.assetPath,
-        edited: imported,
+        edited: {
+          ...imported,
+          generationSuccess: imported.generationSuccess,
+        },
         replaceRangeMs: mapped.range.replaceRangeMs,
         projectGeneration: generationAtStart,
       });
     }
   } catch (error) {
-    if (isMusicCancelledError(error)) {
+    if (
+      isMusicCancelledError(error) ||
+      deps.getProjectGeneration() !== generationAtStart
+    ) {
       return MUSIC_CANCELLED_RESULT;
     }
     if (error instanceof MusicGenerationError) {
@@ -582,7 +588,8 @@ async function runInpaintAudioSelection(
   const sourceProviderSongId =
     imported.generationSuccess?.sourceProviderSongId ??
     freshClip.generationMetadata?.providerSongId ??
-    imported.generationSuccess?.providerSongId;
+    // Only ElevenLabs reports the uploaded source under the result's own ID.
+    (isLyria ? undefined : imported.generationSuccess?.providerSongId);
   if (!isLyria && !sourceProviderSongId) {
     await cleanupStagedAsset(imported.assetPath, generationAtStart);
     return {
@@ -749,13 +756,7 @@ async function runGenerateAudioWithReference(
 
   const sourceSnapshot = captureInpaintSourceSnapshot(sourceClip, project);
   const mapped = mapReferenceConditioningSelectionToSourceRangeMs(
-    {
-      clipId: sourceClip.id,
-      trackId: sourceClip.trackId,
-      startBeat: sourceClip.startBeat,
-      durationBeats: sourceClip.durationBeats,
-      sourceOffsetBeats: sourceClip.sourceOffsetBeats ?? 0,
-    },
+    toInpaintClipContext(sourceClip),
     {
       tempoBpm: project.tempo,
       beatsPerBar: project.timeSignature.beatsPerBar,

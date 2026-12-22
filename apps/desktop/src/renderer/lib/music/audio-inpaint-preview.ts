@@ -2,7 +2,6 @@ import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
   assembleClipGenerationMetadata,
   parseMusicGenerationSuccessMetadata,
-  type LyriaAudioGenerationMetadata,
   type MusicGenerationSuccessMetadata,
 } from "@composer/desktop/shared/music-generation-provenance";
 import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
@@ -73,7 +72,7 @@ export function buildAudioInpaintPreviewResult(input: {
     assetPath: input.imported.assetPath,
     sourceOffsetBeats: isSplicedSource ? input.sourceClip.sourceOffsetBeats : 0,
     generationMetadata: isSplicedSource
-      ? describeSplicedAudio(generationMetadata)
+      ? { ...generationMetadata, outputFormat: "audio/wav" }
       : generationMetadata,
     name: input.sourceClip.name,
   };
@@ -89,17 +88,6 @@ export function buildAudioInpaintPreviewResult(input: {
       },
     ],
   };
-}
-
-/**
- * The stored song ID names Lyria's own full re-creation, not the spliced audio.
- * Dropping it makes the next edit start from what the user actually hears.
- */
-function describeSplicedAudio(
-  metadata: LyriaAudioGenerationMetadata,
-): LyriaAudioGenerationMetadata {
-  const { providerSongId: _unsplicedSongId, ...rest } = metadata;
-  return { ...rest, outputFormat: "audio/wav" };
 }
 
 function buildInpaintGenerationSuccessMetadata(input: {

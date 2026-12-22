@@ -44,11 +44,13 @@ const UNMATCHED: EditMatch = { lag: 0, gain: 1 };
 
 function mixToMono(channels: readonly Float32Array[]): Float32Array {
   if (channels.length === 1) return channels[0]!;
-  return channels[0]!.map(
-    (_, index) =>
-      channels.reduce((sum, channel) => sum + channel[index]!, 0) /
-      channels.length,
-  );
+  const mono = new Float32Array(channels[0]!.length);
+  for (const channel of channels) {
+    for (let index = 0; index < mono.length; index += 1) {
+      mono[index]! += channel[index]! / channels.length;
+    }
+  }
+  return mono;
 }
 
 function decimate(samples: Float32Array, step: number): Float32Array {
@@ -63,7 +65,10 @@ function decimate(samples: Float32Array, step: number): Float32Array {
   return result;
 }
 
-/** Prefers audio Lyria was told to leave alone; falls back to the range itself. */
+/**
+ * Audio Lyria was told to leave alone. Empty when there is too little of it: the
+ * edited range is different music, so matching against that would shift it.
+ */
 function matchWindows(
   length: number,
   start: number,
@@ -82,7 +87,7 @@ function matchWindows(
   );
   return contextLength >= MIN_CONTEXT_SECONDS * sampleRate
     ? context
-    : [{ start, end: Math.min(end, start + span) }];
+    : [];
 }
 
 function findBestLag(
@@ -177,12 +182,14 @@ export function spliceEditedRange(
   }
 
   const { lag, gain } = matchEditToOriginal(input);
+  const fade = Math.round(CROSSFADE_SECONDS * sampleRate);
   const requestedStart = Math.round((input.startMs / 1000) * sampleRate);
   const requestedEnd = Math.min(
     originalLength,
     Math.round((input.endMs / 1000) * sampleRate),
   );
-  const start = Math.max(requestedStart, -lag);
+  // An early edit has no audio for the very start: fade in once it does.
+  const start = lag < 0 ? Math.max(requestedStart, fade - lag) : requestedStart;
   const end = Math.min(requestedEnd, editedLength - lag);
   const missing = requestedEnd - requestedStart - (end - start);
   if (end <= start || missing > MAX_MISSING_SECONDS * sampleRate) {
@@ -190,8 +197,7 @@ export function spliceEditedRange(
   }
 
   // Both fades finish on the bar line, so each downbeat comes from one source.
-  const fade = Math.round(CROSSFADE_SECONDS * sampleRate);
-  const fadeInStart = Math.max(0, start - fade, -lag);
+  const fadeInStart = Math.max(0, start - fade);
   const fadeOutStart = end < originalLength ? end - fade : end;
   const editedMono =
     input.original.length === 1 ? mixToMono(input.edited) : null;

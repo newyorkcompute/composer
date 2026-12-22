@@ -1,7 +1,10 @@
 /** Conservative import size limits enforced in renderer and main process. */
 
-/** Maximum bytes for a single dropped or imported file. */
-export const MAX_IMPORT_FILE_BYTES = 50 * 1024 * 1024;
+/**
+ * Maximum bytes for a single dropped or imported file. Fits 48 kHz stereo WAV of
+ * the longest song Lyria accepts (about 5 minutes), which its edits are saved as.
+ */
+export const MAX_IMPORT_FILE_BYTES = 64 * 1024 * 1024;
 
 /** Maximum total bytes across a multi-file drop/import batch. */
 export const MAX_IMPORT_BATCH_BYTES = 100 * 1024 * 1024;

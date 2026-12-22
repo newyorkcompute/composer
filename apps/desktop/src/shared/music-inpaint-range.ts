@@ -56,7 +56,7 @@ function clampMs(value: number): number {
   return Math.max(0, Math.floor(value));
 }
 
-function sourceMsPerBeat(
+export function sourceMsPerBeat(
   clip: Pick<InpaintClipContext, "sourceSecondsPerBeat">,
   tempoBpm: number,
 ): number {

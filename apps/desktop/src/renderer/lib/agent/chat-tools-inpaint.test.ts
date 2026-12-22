@@ -469,8 +469,11 @@ describe("inpaintAudioSelection chat tool", () => {
         providerSongId: "lyria-interaction",
       },
     };
+    const { providerSongId: _unspliced, ...splicedSuccess } =
+      lyriaEdit.generationSuccess;
     const spliced = {
       ...lyriaEdit,
+      generationSuccess: splicedSuccess,
       name: "lyria-inpaint-1.wav",
       assetPath: "assets/lyria-inpaint-1.wav",
     };
@@ -514,7 +517,6 @@ describe("inpaintAudioSelection chat tool", () => {
         sourceOffsetBeats: 4,
         generationMetadata: { provider: "lyria", outputFormat: "audio/wav" },
       });
-      // The next edit must start from the spliced audio, not Lyria's version.
       expect(clip.generationMetadata).not.toHaveProperty("providerSongId");
     });
 
@@ -531,6 +533,22 @@ describe("inpaintAudioSelection chat tool", () => {
         message: "The clip is unchanged.",
       });
       expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it("reports a cancellation when the project is replaced mid-splice", async () => {
+      let generation = 0;
+      importSplicedInpaint.mockImplementation(async () => {
+        generation = 1;
+        throw new MusicGenerationError("The clip is unchanged.");
+      });
+
+      const result = await runEdit(
+        projectWithGeneratedAudioClip(),
+        vi.fn(),
+        () => generation,
+      );
+
+      expect(result).toMatchObject({ status: "cancelled" });
     });
 
     it("discards the splice when the project is replaced meanwhile", async () => {

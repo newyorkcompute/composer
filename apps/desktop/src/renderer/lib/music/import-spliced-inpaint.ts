@@ -1,17 +1,13 @@
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import type { InpaintMillisecondRange } from "@composer/desktop/shared/music-inpaint-range";
+import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import { assetByteCache } from "@/lib/audio/asset-byte-cache";
-import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
-import { spliceEditedRange } from "./splice-edited-range";
+import { spliceEditedRangeToWavInWorker } from "./splice-edited-range-to-wav";
 
 const SPLICE_SAMPLE_RATE = 48_000;
 
-async function decodeAssetChannels(assetPath: string): Promise<Float32Array[]> {
-  const bytes = await assetByteCache.fetchBytes(
-    assetByteCache.getNamespace(),
-    assetPath,
-  );
+async function decodeChannels(bytes: ArrayBuffer): Promise<Float32Array[]> {
   const context = new OfflineAudioContext(1, 1, SPLICE_SAMPLE_RATE);
   const buffer = await context.decodeAudioData(bytes);
   return Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
@@ -25,16 +21,23 @@ async function decodeAssetChannels(assetPath: string): Promise<Float32Array[]> {
  */
 export async function importSplicedInpaint(input: {
   sourceAssetPath: string;
-  edited: ImportedAudioFile;
+  edited: ImportedAudioFile & {
+    generationSuccess: MusicGenerationSuccessMetadata;
+  };
   replaceRangeMs: InpaintMillisecondRange;
   projectGeneration: number;
 }): Promise<ImportedAudioFile> {
   try {
     const [original, edited] = await Promise.all([
-      decodeAssetChannels(input.sourceAssetPath),
-      decodeAssetChannels(input.edited.assetPath),
+      assetByteCache
+        .fetchBytes(assetByteCache.getNamespace(), input.sourceAssetPath)
+        .then(decodeChannels),
+      // Used once and then deleted, so it stays out of the session cache.
+      fetch(input.edited.url)
+        .then((response) => response.arrayBuffer())
+        .then(decodeChannels),
     ]);
-    const channelData = spliceEditedRange({
+    const wav = await spliceEditedRangeToWavInWorker({
       original,
       edited,
       sampleRate: SPLICE_SAMPLE_RATE,
@@ -42,14 +45,14 @@ export async function importSplicedInpaint(input: {
     });
     const spliced = await window.composer.files.importAudioData(
       input.edited.name.replace(/\.[^.]+$/, "") + ".wav",
-      encodeWavFromChannels({
-        sampleRate: SPLICE_SAMPLE_RATE,
-        numberOfChannels: channelData.length,
-        channelData,
-      }),
+      wav,
       { projectGeneration: input.projectGeneration },
     );
-    return { ...spliced, generationSuccess: input.edited.generationSuccess };
+    // The song ID names Lyria's own full re-creation. Dropping it makes the next
+    // edit start from what the user actually hears.
+    const { providerSongId: _unsplicedSongId, ...generationSuccess } =
+      input.edited.generationSuccess;
+    return { ...spliced, generationSuccess };
   } catch (error) {
     const reason = error instanceof Error ? ` ${error.message}` : "";
     throw new MusicGenerationError(

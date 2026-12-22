@@ -129,4 +129,26 @@ describe("buildReferenceConditioningCompositionPlan", () => {
     });
     expect(JSON.stringify(wire)).not.toMatch(/force_instrumental|store_for_inpainting|"prompt"/);
   });
+
+  it("maps time-stretched clips at the source's own tempo", () => {
+    expect(
+      mapReferenceConditioningSelectionToSourceRangeMs(
+        {
+          clipId: "clip-stretched",
+          trackId: "track-1",
+          startBeat: 0,
+          durationBeats: 32,
+          sourceOffsetBeats: 0,
+          sourceSecondsPerBeat: 0.4,
+        },
+        { tempoBpm: 120, beatsPerBar: 4, barRange: { startBar: 0, endBar: 8 } },
+      ),
+    ).toEqual({
+      ok: true,
+      range: {
+        sourceWindowMs: { startMs: 0, endMs: 12_800 },
+        referenceRangeMs: { startMs: 0, endMs: 12_800 },
+      },
+    });
+  });
 });

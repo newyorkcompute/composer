@@ -132,6 +132,34 @@ describe("spliceEditedRange", () => {
     expect(firstDifference(output!, replacement)).toBe(-1);
   });
 
+  it("does not shift a new part when almost nothing else is left to match", () => {
+    const syncopated = withRange(original, shifted(original, 1_000), 0, 23 * SAMPLE_RATE);
+    expect(
+      matchEditToOriginal({
+        original: [original],
+        edited: [syncopated],
+        sampleRate: SAMPLE_RATE,
+        startMs: 0,
+        endMs: 21_000,
+      }),
+    ).toEqual({ lag: 0, gain: 1 });
+  });
+
+  it("fades into an early edit at the start of the source", () => {
+    const loud = original.map(() => 0.5);
+    const early = withRange(original, loud, 0, 5 * SAMPLE_RATE);
+    const [output] = spliceEditedRange({
+      original: [original],
+      edited: [shifted(early, -800)],
+      sampleRate: SAMPLE_RATE,
+      startMs: 0,
+      endMs: 4_000,
+    });
+    expect(output![800]).toBeCloseTo(original[800]!, 5);
+    expect(output![800 + FADE / 2]).toBeLessThan(0.4);
+    expect(output![800 + FADE]).toBeCloseTo(0.5, 2);
+  });
+
   it("rejects an edit that ends before the selected range does", () => {
     expect(() =>
       spliceEditedRange({

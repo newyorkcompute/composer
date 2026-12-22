@@ -5,6 +5,7 @@ import {
 import {
   computeInpaintSourceWindowMs,
   resolveInpaintBarRangeForClip,
+  sourceMsPerBeat,
   type InpaintClipContext,
   type InpaintMillisecondRange,
   type InpaintTimelineContext,
@@ -79,7 +80,7 @@ export function mapReferenceConditioningSelectionToSourceRangeMs(
     };
   }
 
-  const msPerBeat = 60_000 / timeline.tempoBpm;
+  const msPerBeat = sourceMsPerBeat(clip, timeline.tempoBpm);
   const sourceWindowMs = computeInpaintSourceWindowMs(clip, timeline.tempoBpm);
   const clipLocalStartBeat = selectionStartBeat - clipStartBeat;
   const clipLocalEndBeat = selectionEndBeat - clipStartBeat;
