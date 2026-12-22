@@ -8,7 +8,6 @@ import {
 } from "@/lib/audio/playback-engine";
 import {
   projectPlaybackContentLoadKey,
-  projectPlaybackFingerprint,
   projectPlaybackMixLoadKey,
   type ProjectStore,
 } from "@/lib/project";
@@ -20,10 +19,6 @@ export function usePlayback() {
   const { cycleEnabled, cycleRange } = useArrangementSession();
   const [state, setState] = useState<PlaybackState>("stopped");
 
-  const contentFingerprint = useMemo(
-    () => projectPlaybackFingerprint(store),
-    [store],
-  );
   const { committed, preview } = store;
   const contentLoadKey = useMemo(
     () =>
@@ -37,7 +32,6 @@ export function usePlayback() {
     () => projectPlaybackMixLoadKey({ committed } as ProjectStore),
     [committed],
   );
-  const prevFingerprintRef = useRef(contentFingerprint);
   const projectRef = useRef(project);
   useLayoutEffect(() => {
     projectRef.current = project;
@@ -60,14 +54,6 @@ export function usePlayback() {
   useEffect(() => {
     playbackEngine.setCycleConfig(cycleEnabled, cycleRange);
   }, [cycleEnabled, cycleRange]);
-
-  useEffect(() => {
-    if (prevFingerprintRef.current === contentFingerprint) return;
-    prevFingerprintRef.current = contentFingerprint;
-    if (state === "playing") {
-      playbackEngine.stop();
-    }
-  }, [contentFingerprint, state]);
 
   const play = useCallback(() => {
     const fromBeat = resolveTransportPlayStartBeat(

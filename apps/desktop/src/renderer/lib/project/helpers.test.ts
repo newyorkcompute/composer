@@ -20,7 +20,6 @@ import {
   notesInBeatRange,
   projectPlaybackAutomationLoadKey,
   projectPlaybackContentLoadKey,
-  projectPlaybackFingerprint,
   projectPlaybackLoadKey,
   projectPlaybackMixLoadKey,
   resolveMidiTrackForTool,
@@ -196,19 +195,6 @@ describe("name normalization", () => {
 });
 
 describe("playback load keys", () => {
-  it("keeps fingerprint stable for mix-only changes", () => {
-    let store = createInitialStore();
-    const before = projectPlaybackFingerprint(store);
-
-    store = projectReducer(store, {
-      type: "SET_TRACK_VOLUME",
-      trackId: "trk-drums",
-      volume: 0.2,
-    });
-
-    expect(projectPlaybackFingerprint(store)).toBe(before);
-  });
-
   it("splits content and mix load keys", () => {
     let store = createInitialStore();
     const contentBefore = projectPlaybackContentLoadKey(store);
@@ -228,7 +214,6 @@ describe("playback load keys", () => {
   it("bumps content load key for tempo changes", () => {
     let store = createInitialStore();
     const before = projectPlaybackContentLoadKey(store);
-    const fingerprintBefore = projectPlaybackFingerprint(store);
 
     store = projectReducer(store, {
       type: "SET_TEMPO",
@@ -236,14 +221,12 @@ describe("playback load keys", () => {
     });
 
     expect(projectPlaybackContentLoadKey(store)).not.toBe(before);
-    expect(projectPlaybackFingerprint(store)).toBe(fingerprintBefore);
   });
 
   it("keeps playback content key stable and bumps mix key for insert edits", () => {
     let store = createInitialStore();
     const contentBefore = projectPlaybackContentLoadKey(store);
     const mixBefore = projectPlaybackMixLoadKey(store);
-    const fingerprintBefore = projectPlaybackFingerprint(store);
 
     store = projectReducer(store, {
       type: "SET_TRACK_INSERT_PARAM",
@@ -254,16 +237,14 @@ describe("playback load keys", () => {
     });
 
     expect(projectPlaybackContentLoadKey(store)).toBe(contentBefore);
-    expect(projectPlaybackFingerprint(store)).toBe(fingerprintBefore);
     expect(projectPlaybackMixLoadKey(store)).not.toBe(mixBefore);
   });
 
-  it("keeps content and fingerprint stable while bumping automation and mix keys", () => {
+  it("keeps content stable while bumping automation and mix keys", () => {
     let store = createInitialStore();
     const contentBefore = projectPlaybackContentLoadKey(store);
     const automationBefore = projectPlaybackAutomationLoadKey(store);
     const mixBefore = projectPlaybackMixLoadKey(store);
-    const fingerprintBefore = projectPlaybackFingerprint(store);
 
     store = projectReducer(store, {
       type: "UPSERT_TRACK_AUTOMATION_POINT",
@@ -273,7 +254,6 @@ describe("playback load keys", () => {
     });
 
     expect(projectPlaybackContentLoadKey(store)).toBe(contentBefore);
-    expect(projectPlaybackFingerprint(store)).toBe(fingerprintBefore);
     expect(projectPlaybackAutomationLoadKey(store)).not.toBe(automationBefore);
     expect(projectPlaybackMixLoadKey(store)).not.toBe(mixBefore);
   });

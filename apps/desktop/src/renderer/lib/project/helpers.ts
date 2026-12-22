@@ -579,27 +579,6 @@ export function isPreviewOnlyClip(
   });
 }
 
-export function projectPlaybackFingerprint(store: ProjectStore): string {
-  const take = getActiveTakeFromStore(store);
-  return JSON.stringify({
-    id: store.committed.id,
-    // Live mix fields are omitted so balancing and M/S changes do not stop playback.
-    tracks: store.committed.tracks.map(
-      ({
-        volume: _volume,
-        pan: _pan,
-        mute: _mute,
-        solo: _solo,
-        inserts: _inserts,
-        automation: _automation,
-        ...track
-      }) => track,
-    ),
-    previewTakeId: take?.id ?? null,
-    previewPatches: take?.patches ?? null,
-  });
-}
-
 function projectPlaybackPreviewKey(store: ProjectStore): string {
   if (!store.preview) return "";
   return JSON.stringify({

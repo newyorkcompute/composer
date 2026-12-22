@@ -10,7 +10,6 @@ import {
 } from "./store";
 import {
   projectPlaybackContentLoadKey,
-  projectPlaybackFingerprint,
   projectPlaybackMixLoadKey,
 } from "./helpers";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "./types";
@@ -260,9 +259,9 @@ describe("projectReducer", () => {
     expect(state.committed.tracks[0].volume).toBe(0.25);
   });
 
-  it("keeps playback fingerprint stable for live mix and audibility changes", () => {
+  it("keeps playback content load key stable for live mix and audibility changes", () => {
     let state = createInitialStore();
-    const before = projectPlaybackFingerprint(state);
+    const before = projectPlaybackContentLoadKey(state);
 
     state = projectReducer(state, {
       type: "SET_TRACK_VOLUME",
@@ -279,7 +278,7 @@ describe("projectReducer", () => {
       volume: 0.5,
     });
 
-    expect(projectPlaybackFingerprint(state)).toBe(before);
+    expect(projectPlaybackContentLoadKey(state)).toBe(before);
 
     state = projectReducer(state, {
       type: "SET_TRACK_MUTE",
@@ -291,7 +290,7 @@ describe("projectReducer", () => {
       trackId: "trk-bass",
       solo: true,
     });
-    expect(projectPlaybackFingerprint(state)).toBe(before);
+    expect(projectPlaybackContentLoadKey(state)).toBe(before);
   });
 
   it("keeps playback content load key stable for selection-only changes", () => {
@@ -325,9 +324,6 @@ describe("projectReducer", () => {
     });
     expect(projectPlaybackMixLoadKey(state)).not.toBe(initialMixKey);
     expect(projectPlaybackContentLoadKey(state)).toBe(initialContentKey);
-    expect(projectPlaybackFingerprint(state)).toBe(
-      projectPlaybackFingerprint(createInitialStore()),
-    );
 
     state = projectReducer(state, {
       type: "SET_TEMPO",
@@ -1426,7 +1422,6 @@ describe("content revision dirty tracking", () => {
     let state = createInitialStore();
     const contentBefore = projectPlaybackContentLoadKey(state);
     const mixBefore = projectPlaybackMixLoadKey(state);
-    const fingerprintBefore = projectPlaybackFingerprint(state);
 
     state = projectReducer(state, {
       type: "SET_TRACK_INSERT_PARAM",
@@ -1437,7 +1432,6 @@ describe("content revision dirty tracking", () => {
     });
 
     expect(projectPlaybackContentLoadKey(state)).toBe(contentBefore);
-    expect(projectPlaybackFingerprint(state)).toBe(fingerprintBefore);
     expect(projectPlaybackMixLoadKey(state)).not.toBe(mixBefore);
   });
 });

@@ -24,6 +24,8 @@ vi.mock("tone", () => {
     gain = {
       cancelScheduledValues: vi.fn(),
       setValueAtTime: vi.fn(),
+      cancelAndHoldAtTime: vi.fn(),
+      linearRampToValueAtTime: vi.fn(),
     };
     dispose = mockDispose;
     disconnect = mockDisconnect;
@@ -35,6 +37,7 @@ vi.mock("tone", () => {
 
   class MockPlayer {
     loaded = false;
+    state = "stopped";
     playbackRate = 1;
     dispose = mockDispose;
     stop = mockStop;
@@ -241,6 +244,30 @@ describe("PlaybackResourceCache", () => {
 
     cache.pruneToActiveClips(new Map());
     expect(mockDispose.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it("fades a sounding clip out before disposing its source", async () => {
+    vi.useFakeTimers();
+    try {
+      const cache = new PlaybackResourceCache();
+      const clip = testClip("clip-a", "assets/old.wav");
+      const source = await cache.loadSource(clip, cache.beginSession());
+      const fadingGain = cache.getClipGain("clip-a");
+      Object.assign(source!, { state: "started" });
+      mockDispose.mockClear();
+
+      cache.pruneToActiveClips(new Map());
+
+      expect(fadingGain.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, expect.any(Number));
+      expect(mockDispose).not.toHaveBeenCalled();
+      expect(cache.getLoadedSource("clip-a")).toBeNull();
+      expect(cache.getClipGain("clip-a")).not.toBe(fadingGain);
+
+      vi.runAllTimers();
+      expect(mockDispose).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("recreates GrainPlayer when the same clip switches from keep to stretch", async () => {

@@ -4,7 +4,6 @@ import {
   barsToBeats,
   expandedAudioClipIterations,
   type AudioClip,
-  type MidiClip,
   type Project,
   type Track,
 } from "@/lib/project";
@@ -18,6 +17,15 @@ import {
   resolveTrackInstrumentId,
   type InstrumentId,
 } from "./instruments";
+import {
+  changedClips,
+  playbackArrangement,
+  sharesPlaybackSource,
+  UNSCHEDULED_SIGNATURE,
+  type PlaybackArrangement,
+  type ScheduledClip,
+  type ScheduleWindow,
+} from "./playback-arrangement";
 import { PlaybackRequestState } from "./playback-request-state";
 import { SegmentGenerationState } from "./playback-segment-state";
 import { resolveStopBeat } from "./playback-stop-beat";
@@ -102,6 +110,14 @@ type Listener = (snapshot: PlaybackSnapshot) => void;
 
 const HAT_PITCHES = new Set([42, 44, 46]);
 
+/**
+ * How far past the transport's lookahead a live edit takes effect. Long enough for the
+ * old audio to fade out first, short enough not to be heard as a gap.
+ */
+const LIVE_EDIT_LEAD_SECONDS = 0.02;
+/** Ramp for a clip joined partway through, so it does not click. */
+const LIVE_EDIT_FADE_IN_SECONDS = 0.005;
+
 type PlaybackTrackChannel = {
   input: Tone.Gain;
   insertChain: TrackInsertChain;
@@ -167,6 +183,11 @@ class PlaybackEngine {
   private cycleRange: CycleBeatRange | null = null;
   private activePlayGeneration: number | null = null;
   private scheduledUntilBeat = 0;
+  private boundaryEventId: number | null = null;
+  private refillEventId: number | null = null;
+  /** What the transport is playing; null whenever no segment is scheduled. */
+  private arrangement: PlaybackArrangement | null = null;
+  private arrangementSync = 0;
 
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
@@ -392,6 +413,12 @@ class PlaybackEngine {
     }
   }
 
+  private releaseTrackVoices(trackId: string): void {
+    for (const [key, synth] of this.polySynths) {
+      if (key.startsWith(`${trackId}-`)) synth.releaseAll();
+    }
+  }
+
   private applyNormalizedCycleConfig(
     cycleEnabled: boolean,
     cycleRange: CycleBeatRange | null,
@@ -469,13 +496,7 @@ class PlaybackEngine {
   ): void {
     const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
     const id = Tone.getTransport().schedule((time) => {
-      if (
-        !this.playRequests.isCurrent(playGeneration) ||
-        !this.segmentState.isCurrent(segmentGeneration) ||
-        this.state !== "playing"
-      ) {
-        return;
-      }
+      if (!this.isCurrentSegment(playGeneration, segmentGeneration)) return;
       this.scheduleTrackAutomationForWindow(
         project,
         this.startBeat,
@@ -549,19 +570,21 @@ class PlaybackEngine {
 
     this.applyMixLevels(project, nextAudibility);
 
-    if (this.state === "playing") {
-      if (audibilityChanged) {
-        void this.rescheduleFromCurrentBeat();
-      } else if (automationMixChanged) {
-        this.rescheduleTrackAutomationFromCurrentBeat();
-      }
-    }
+    if (automationMixChanged) this.rescheduleTrackAutomationFromCurrentBeat();
+    if (audibilityChanged) void this.syncArrangement();
   }
 
+  /**
+   * Take a new version of the project. Edits to the project being played are swapped in
+   * under the running transport; opening a different project stops playback.
+   */
   loadProject(project: Project): void {
     const projectChanged = this.project?.id !== project.id;
-    const previousAudibility = trackAudibilityById(this.project);
+    if (projectChanged && this.activePlayGeneration !== null) this.stop();
+    const isLiveEdit = this.activePlayGeneration !== null;
     const previousTempo = this.project?.tempo;
+    const previousEndBeat = this.endBeat;
+    const previousAutomationSignature = trackMixAutomationSignature(this.project);
     this.project = project;
     if (projectChanged) {
       clearAllTrackInsertWarnings();
@@ -569,10 +592,12 @@ class PlaybackEngine {
     Tone.getTransport().bpm.value = project.tempo;
     this.endBeat = barsToBeats(project.lengthBars, project.timeSignature);
     const cycleChanged = this.applyNormalizedCycleConfig(this.cycleEnabled, this.cycleRange);
-    const nextAudibility = trackAudibilityById(project);
-    const audibilityChanged = trackAudibilityChanged(previousAudibility, nextAudibility);
 
-    this.resources.beginSession();
+    if (isLiveEdit) {
+      this.releaseReplacedSources(project);
+    } else {
+      this.resources.beginSession();
+    }
     this.resources.pruneToActiveClips(activeAudioClipResources(project.tracks));
 
     const activeTrackIds = new Set(project.tracks.map((track) => track.id));
@@ -594,12 +619,103 @@ class PlaybackEngine {
       }
     }
 
-    this.applyMixLevels(project, nextAudibility);
+    this.applyMixLevels(project, trackAudibilityById(project));
 
-    const tempoChanged = previousTempo !== undefined && previousTempo !== project.tempo;
-    if ((cycleChanged || audibilityChanged || tempoChanged) && this.state === "playing") {
+    if (!isLiveEdit) return;
+    if (cycleChanged || previousTempo !== project.tempo) {
       void this.rescheduleFromCurrentBeat();
+      return;
     }
+    if (previousAutomationSignature !== trackMixAutomationSignature(project)) {
+      this.rescheduleTrackAutomationFromCurrentBeat();
+    }
+    if (previousEndBeat !== this.endBeat) this.rescheduleHorizon();
+    void this.syncArrangement();
+  }
+
+  /** Silence clips whose source or track is about to be disposed. */
+  private releaseReplacedSources(project: Project): void {
+    if (!this.arrangement) return;
+    const next = playbackArrangement(project, this.endBeat);
+    for (const [key, entry] of this.arrangement) {
+      if (sharesPlaybackSource(entry, next.get(key))) continue;
+      this.unscheduleClip(entry);
+      if (entry.kind === "midi") this.releaseTrackVoices(entry.trackId);
+      this.arrangement.delete(key);
+    }
+  }
+
+  /**
+   * Bring the running transport in line with the project, touching only clips that
+   * changed. The old audio keeps playing until its replacement has loaded.
+   */
+  private async syncArrangement(): Promise<void> {
+    const project = this.project;
+    const playGeneration = this.activePlayGeneration;
+    if (!project || playGeneration === null) return;
+    const sync = ++this.arrangementSync;
+
+    const next = playbackArrangement(project, this.endBeat);
+    await Promise.all(
+      changedClips(next, this.arrangement ?? new Map()).map(([, entry]) =>
+        entry.kind === "audio" ? this.loadSource(entry.clip) : null,
+      ),
+    );
+    if (
+      sync !== this.arrangementSync ||
+      !this.arrangement ||
+      !this.isCurrentSegment(playGeneration, this.segmentState.current())
+    ) {
+      return;
+    }
+
+    const removed = changedClips(this.arrangement, next);
+    const added = changedClips(next, this.arrangement);
+    for (const [key, entry] of removed) {
+      this.unscheduleClip(entry);
+      this.arrangement.delete(key);
+    }
+    const joinBeat =
+      this.beatFromTransport() + (LIVE_EDIT_LEAD_SECONDS * project.tempo) / 60;
+    for (const [key, entry] of added) {
+      this.arrangement.set(key, entry);
+      this.scheduleClip(
+        entry,
+        { originBeat: joinBeat, fromBeat: joinBeat, untilBeat: this.scheduledUntilBeat },
+        playGeneration,
+        this.segmentState.current(),
+      );
+    }
+  }
+
+  private unscheduleClip(entry: ScheduledClip): void {
+    const transport = Tone.getTransport();
+    for (const id of entry.eventIds) transport.clear(id);
+    entry.eventIds = [];
+    if (entry.kind === "audio") this.resources.fadeOutClip(entry.clip.id);
+  }
+
+  /** Move the project-end stop, and keep scheduling if the project got longer. */
+  private rescheduleHorizon(): void {
+    const playGeneration = this.activePlayGeneration;
+    if (!this.project || !this.arrangement || playGeneration === null) return;
+    if (this.beatFromTransport() >= this.endBeat) {
+      this.stop();
+      return;
+    }
+    const transport = Tone.getTransport();
+    if (this.boundaryEventId !== null) transport.clear(this.boundaryEventId);
+    if (this.refillEventId !== null) transport.clear(this.refillEventId);
+    this.scheduleSegmentBoundary(this.project, playGeneration);
+    this.scheduleRefill(this.project, playGeneration, this.segmentState.current());
+  }
+
+  private isCurrentSegment(playGeneration: number, segmentGeneration: number): boolean {
+    return (
+      this.playRequests.isCurrent(playGeneration) &&
+      this.segmentState.isCurrent(segmentGeneration) &&
+      this.state === "playing"
+    );
   }
 
   private clearSchedule(): void {
@@ -607,6 +723,10 @@ class PlaybackEngine {
     for (const id of this.scheduledIds) transport.clear(id);
     this.scheduledIds = [];
     this.metronomeClickIds = [];
+    this.boundaryEventId = null;
+    this.refillEventId = null;
+    // Callers cancel the transport, which drops every clip event.
+    this.arrangement = null;
   }
 
   private clearMetronomeClicks(): void {
@@ -672,29 +792,40 @@ class PlaybackEngine {
     );
   }
 
-  private scheduleMidiClip(
-    track: Track,
-    clip: MidiClip,
-    secondsPerBeat: number,
-    audible: boolean,
-    scheduleFromBeat: number,
-    scheduleUntilBeat: number,
-    contentHorizonBeat: number,
+  private scheduleClip(
+    entry: ScheduledClip,
+    window: ScheduleWindow,
     playGeneration: number,
     segmentGeneration: number,
   ): void {
-    if (!audible || track.kind !== "midi") return;
+    if (entry.kind === "midi") {
+      this.scheduleMidiClip(entry, window, playGeneration, segmentGeneration);
+    } else {
+      this.scheduleAudioClip(entry, window, playGeneration, segmentGeneration);
+    }
+  }
+
+  private scheduleMidiClip(
+    entry: Extract<ScheduledClip, { kind: "midi" }>,
+    window: ScheduleWindow,
+    playGeneration: number,
+    segmentGeneration: number,
+  ): void {
+    if (!this.project) return;
+    const { track, clip } = entry;
+    const secondsPerBeat = 60 / this.project.tempo;
+    const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
     const channel = this.getChannel(track);
     const instrumentId = resolveTrackInstrumentId(track);
     const instrument = getInstrument(instrumentId);
 
-    for (const note of midiNotesForPlayback(clip, scheduleFromBeat, scheduleUntilBeat)) {
+    for (const note of midiNotesForPlayback(clip, window.fromBeat, window.untilBeat)) {
       const event = midiLookaheadScheduleEvent(
         note.startBeat,
         note.durationBeats,
         this.startBeat,
-        scheduleFromBeat,
-        scheduleUntilBeat,
+        window.fromBeat,
+        window.untilBeat,
         contentHorizonBeat,
         this.cycleEnabled,
         this.cycleRange,
@@ -706,13 +837,7 @@ class PlaybackEngine {
       const vel = note.velocity / 127;
 
       const id = Tone.getTransport().schedule((t) => {
-        if (
-          !this.playRequests.isCurrent(playGeneration) ||
-          !this.segmentState.isCurrent(segmentGeneration) ||
-          this.state !== "playing"
-        ) {
-          return;
-        }
+        if (!this.isCurrentSegment(playGeneration, segmentGeneration)) return;
         if (instrument.isDrumKit) {
           if (HAT_PITCHES.has(note.pitch)) {
             this.getHatSynth(track.id, channel.input).triggerAttackRelease(duration, t, vel);
@@ -734,25 +859,26 @@ class PlaybackEngine {
           );
         }
       }, time);
-      this.scheduledIds.push(id);
+      entry.eventIds.push(id);
     }
   }
 
   private scheduleAudioClip(
-    track: Track,
-    clip: AudioClip,
-    secondsPerBeat: number,
-    audible: boolean,
-    scheduleFromBeat: number,
-    scheduleUntilBeat: number,
-    contentHorizonBeat: number,
+    entry: Extract<ScheduledClip, { kind: "audio" }>,
+    window: ScheduleWindow,
     playGeneration: number,
     segmentGeneration: number,
   ): void {
-    if (!audible || track.kind !== "audio") return;
+    if (!this.project) return;
+    const { track, clip } = entry;
+    const secondsPerBeat = 60 / this.project.tempo;
+    const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
     const channel = this.getChannel(track);
     const source = this.resources.getLoadedSource(clip.id);
-    if (!source) return;
+    if (!source) {
+      entry.signature = UNSCHEDULED_SIGNATURE;
+      return;
+    }
 
     const clipGain = this.getClipGain(clip.id);
     const iterations = expandedAudioClipIterations(clip);
@@ -761,16 +887,17 @@ class PlaybackEngine {
       const event = audioLookaheadScheduleEvent(
         iteration.startBeat,
         iteration.durationBeats,
-        this.startBeat,
-        scheduleFromBeat,
-        scheduleUntilBeat,
+        window.originBeat,
+        window.fromBeat,
+        window.untilBeat,
         contentHorizonBeat,
         this.cycleEnabled,
         this.cycleRange,
       );
       if (!event) continue;
 
-      const time = event.transportDelayBeats * secondsPerBeat;
+      const originDelayBeats = window.originBeat - this.startBeat;
+      const time = (originDelayBeats + event.transportDelayBeats) * secondsPerBeat;
       const schedule = buildLiveAudioClipSchedule(
         clip,
         event,
@@ -778,21 +905,20 @@ class PlaybackEngine {
         iteration.clipOffsetBeats + event.timelineOffsetBeats,
       );
       const { timing, envelope } = schedule;
+      const joinsMidClip = originDelayBeats > 0 && event.timelineOffsetBeats > 0;
+      const fadeInSeconds = joinsMidClip ? LIVE_EDIT_FADE_IN_SECONDS : 0;
 
       this.resources.ensureClipWired(clip.id, track.id, channel.input);
 
       const id = Tone.getTransport().schedule((t) => {
-        if (
-          !this.playRequests.isCurrent(playGeneration) ||
-          !this.segmentState.isCurrent(segmentGeneration) ||
-          this.state !== "playing"
-        ) {
-          return;
-        }
+        if (!this.isCurrentSegment(playGeneration, segmentGeneration)) return;
         clipGain.gain.cancelScheduledValues(t);
-        clipGain.gain.setValueAtTime(envelope.initialGain, t);
+        clipGain.gain.setValueAtTime(fadeInSeconds > 0 ? 0 : envelope.initialGain, t);
+        if (fadeInSeconds > 0) {
+          clipGain.gain.linearRampToValueAtTime(envelope.initialGain, t + fadeInSeconds);
+        }
         for (const point of envelope.points) {
-          if (point.timeSeconds <= 0) continue;
+          if (point.timeSeconds <= fadeInSeconds) continue;
           clipGain.gain.linearRampToValueAtTime(point.gain, t + point.timeSeconds);
         }
         startPlaybackSource(
@@ -801,7 +927,7 @@ class PlaybackEngine {
           t,
         );
       }, time);
-      this.scheduledIds.push(id);
+      entry.eventIds.push(id);
     }
   }
 
@@ -830,9 +956,11 @@ class PlaybackEngine {
         void this.wrapCycle(playGeneration);
       }, duration);
       this.scheduledIds.push(wrapId);
+      this.boundaryEventId = wrapId;
     } else {
       const stopId = transport.schedule(() => this.stop(), duration);
       this.scheduledIds.push(stopId);
+      this.boundaryEventId = stopId;
     }
   }
 
@@ -842,45 +970,23 @@ class PlaybackEngine {
     segmentGeneration: number,
     scheduleFromBeat: number,
   ): void {
-    const secondsPerBeat = 60 / project.tempo;
     const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
     const scheduleUntilBeat = playbackLookaheadWindowEnd(
       scheduleFromBeat,
       contentHorizonBeat,
     );
-    const transport = Tone.getTransport();
 
-    for (const track of project.tracks) {
-      const audible = this.isAudible(track, project.tracks);
-      if (track.kind === "midi") {
-        for (const clip of track.clips) {
-          this.scheduleMidiClip(
-            track,
-            clip,
-            secondsPerBeat,
-            audible,
-            scheduleFromBeat,
-            scheduleUntilBeat,
-            contentHorizonBeat,
-            playGeneration,
-            segmentGeneration,
-          );
-        }
-      } else {
-        for (const clip of track.clips) {
-          this.scheduleAudioClip(
-            track,
-            clip,
-            secondsPerBeat,
-            audible,
-            scheduleFromBeat,
-            scheduleUntilBeat,
-            contentHorizonBeat,
-            playGeneration,
-            segmentGeneration,
-          );
-        }
-      }
+    for (const entry of this.arrangement?.values() ?? []) {
+      this.scheduleClip(
+        entry,
+        {
+          originBeat: this.startBeat,
+          fromBeat: scheduleFromBeat,
+          untilBeat: scheduleUntilBeat,
+        },
+        playGeneration,
+        segmentGeneration,
+      );
     }
 
     this.scheduledUntilBeat = scheduleUntilBeat;
@@ -892,46 +998,37 @@ class PlaybackEngine {
       void this.preloadSegmentAudio(project, nextFrom, nextUntil, contentHorizonBeat);
     }
 
-    if (scheduleUntilBeat >= contentHorizonBeat - SCHEDULE_BOUNDARY_EPSILON) {
-      return;
-    }
+    this.scheduleRefill(project, playGeneration, segmentGeneration);
+  }
 
-    const refillAtBeat = Math.max(
-      scheduleFromBeat,
-      scheduleUntilBeat - PLAYBACK_REFILL_LEAD_BEATS,
+  /** Schedule the next lookahead window, unless this one already reaches the horizon. */
+  private scheduleRefill(
+    project: Project,
+    playGeneration: number,
+    segmentGeneration: number,
+  ): void {
+    const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
+    const refillFromBeat = this.scheduledUntilBeat;
+    if (refillFromBeat >= contentHorizonBeat - SCHEDULE_BOUNDARY_EPSILON) return;
+
+    const transport = Tone.getTransport();
+    const leadBeats = refillFromBeat - PLAYBACK_REFILL_LEAD_BEATS - this.startBeat;
+    const refillTransportTime = Math.max(
+      (leadBeats * 60) / project.tempo,
+      transport.seconds + LIVE_EDIT_LEAD_SECONDS,
     );
-    const refillTransportTime = (refillAtBeat - this.startBeat) * secondsPerBeat;
-    const refillId = transport.schedule(() => {
-      if (
-        !this.playRequests.isCurrent(playGeneration) ||
-        !this.segmentState.isCurrent(segmentGeneration) ||
-        this.state !== "playing"
-      ) {
-        return;
-      }
-      void this.extendPlaybackWindow(
-        project,
-        playGeneration,
-        segmentGeneration,
-        this.scheduledUntilBeat,
-      );
+    this.refillEventId = transport.schedule(() => {
+      void this.extendPlaybackWindow(playGeneration, segmentGeneration, refillFromBeat);
     }, refillTransportTime);
-    this.scheduledIds.push(refillId);
+    this.scheduledIds.push(this.refillEventId);
   }
 
   private async extendPlaybackWindow(
-    project: Project,
     playGeneration: number,
     segmentGeneration: number,
     scheduleFromBeat: number,
   ): Promise<void> {
-    if (
-      !this.playRequests.isCurrent(playGeneration) ||
-      !this.segmentState.isCurrent(segmentGeneration) ||
-      this.state !== "playing"
-    ) {
-      return;
-    }
+    if (!this.project || !this.isCurrentSegment(playGeneration, segmentGeneration)) return;
 
     const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
     const scheduleUntilBeat = playbackLookaheadWindowEnd(
@@ -939,21 +1036,17 @@ class PlaybackEngine {
       contentHorizonBeat,
     );
     await this.preloadSegmentAudio(
-      project,
+      this.project,
       scheduleFromBeat,
       scheduleUntilBeat,
       contentHorizonBeat,
     );
-    if (
-      !this.playRequests.isCurrent(playGeneration) ||
-      !this.segmentState.isCurrent(segmentGeneration) ||
-      this.state !== "playing"
-    ) {
-      return;
-    }
+    if (!this.isCurrentSegment(playGeneration, segmentGeneration)) return;
+    // A live edit may have changed the project, or refilled this window, while loading.
+    if (scheduleFromBeat !== this.scheduledUntilBeat) return;
 
     this.schedulePlaybackWindow(
-      project,
+      this.project,
       playGeneration,
       segmentGeneration,
       scheduleFromBeat,
@@ -962,6 +1055,7 @@ class PlaybackEngine {
 
   private schedulePlaybackSegment(project: Project, playGeneration: number): void {
     const segmentGeneration = this.segmentState.beginSegment();
+    this.arrangement = playbackArrangement(project, this.endBeat);
     this.scheduleSegmentBoundary(project, playGeneration);
     this.scheduleTrackAutomationForSegment(project, playGeneration, segmentGeneration);
     this.schedulePlaybackWindow(
@@ -1106,7 +1200,8 @@ class PlaybackEngine {
     await this.preloadInitialSegmentAudio(project, contentHorizonBeat);
     if (!this.playRequests.isCurrent(playGeneration)) return;
 
-    this.schedulePlaybackSegment(project, playGeneration);
+    // Edits made while loading are already in this.project.
+    this.schedulePlaybackSegment(this.project ?? project, playGeneration);
 
     this.state = "playing";
     this.emit();

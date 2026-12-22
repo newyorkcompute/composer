@@ -26,6 +26,11 @@ type InFlightLoad = {
   loadToken: number;
 };
 
+/** Fade applied when a sounding clip is cut by a live edit. */
+const CLIP_FADE_OUT_SECONDS = 0.01;
+/** Covers Tone's scheduling lookahead plus the fade, after which a cut clip is silent. */
+const CLIP_RELEASE_MS = 250;
+
 type SourceIdentity = {
   assetPath: string;
   playerKind: AudioPlaybackPlayerKind;
@@ -157,6 +162,16 @@ export class PlaybackResourceCache {
         this.disposeClipGain(clipId);
       }
     }
+  }
+
+  /** Fade a sounding clip to silence, leaving its source loaded for reuse. */
+  fadeOutClip(clipId: string, now = Tone.now()): void {
+    const source = this.sources.get(clipId)?.source;
+    if (source?.state !== "started") return;
+    const { gain } = this.getClipGain(clipId);
+    gain.cancelAndHoldAtTime(now);
+    gain.linearRampToValueAtTime(0, now + CLIP_FADE_OUT_SECONDS);
+    source.stop(now + CLIP_FADE_OUT_SECONDS);
   }
 
   stopPlayers(): void {
@@ -401,11 +416,28 @@ export class PlaybackResourceCache {
   }
 
   private disposeSource(clipId: string): void {
-    this.disconnectClipWiring(clipId);
-    this.sources.get(clipId)?.source.dispose();
+    const source = this.sources.get(clipId)?.source;
+    if (source?.state === "started") {
+      this.disposeAfterRelease(clipId, source);
+    } else {
+      this.disconnectClipWiring(clipId);
+      source?.dispose();
+    }
     this.sources.delete(clipId);
     this.loadingSources.delete(clipId);
     this.invalidateClipLoad(clipId);
+  }
+
+  /** Detach a sounding source and its gain so they can fade out while a new one loads. */
+  private disposeAfterRelease(clipId: string, source: PlaybackAudioSource): void {
+    this.fadeOutClip(clipId);
+    const gain = this.clipGains.get(clipId);
+    this.clipGains.delete(clipId);
+    this.wiredClips.delete(clipId);
+    setTimeout(() => {
+      source.dispose();
+      gain?.dispose();
+    }, CLIP_RELEASE_MS);
   }
 
   private disposeClipGain(clipId: string): void {
