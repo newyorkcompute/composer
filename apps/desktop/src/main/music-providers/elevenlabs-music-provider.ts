@@ -21,8 +21,9 @@ import {
   type MusicServiceDeps,
   type MusicStemSeparationOutcome,
 } from "../music-service";
-import type {
-  MusicAudioProvider,
+import {
+  MusicCapabilityUnsupportedError,
+  type MusicAudioProvider,
   MusicProviderSession,
 } from "./music-audio-provider";
 
@@ -86,6 +87,10 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
       ...musicDeps,
       ...(session.readAsset ? { readAsset: session.readAsset } : {}),
     });
+  }
+
+  async addLayer(): Promise<never> {
+    throw new MusicCapabilityUnsupportedError(this.id, "addLayer");
   }
 
   async separateStems(

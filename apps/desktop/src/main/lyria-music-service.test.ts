@@ -86,6 +86,7 @@ describe("lyria-music-service", () => {
       {
         requestId: "00000000-0000-4000-8000-000000000002",
         prompt: "Replace the chorus",
+        includeDurationHint: false,
         musicLengthMs: 12_000,
         forceInstrumental: false,
         previousInteractionId: "interaction-2",

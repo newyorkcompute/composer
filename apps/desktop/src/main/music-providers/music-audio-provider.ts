@@ -4,6 +4,10 @@ import type {
   MusicPlanRequest,
 } from "@composer/desktop/shared/music-generation-schema";
 import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
+import type {
+  MusicLayerRequest,
+  MusicLayerResult,
+} from "@composer/desktop/shared/music-layer-schema";
 import type { MusicProgressPhase } from "@composer/desktop/shared/music-progress-schema";
 import type {
   MusicProviderCapabilities,
@@ -70,6 +74,12 @@ export interface MusicAudioProvider {
     request: MusicReferenceConditioningRequest,
     session: MusicProviderSession,
   ): Promise<MusicReferenceConditioningOutcome>;
+
+  /** Writes one new part that fits a mix, and returns it on its own. */
+  addLayer(
+    request: MusicLayerRequest,
+    session: MusicProviderSession,
+  ): Promise<MusicLayerResult>;
 
   separateStems(
     request: MusicStemSeparationRequest,

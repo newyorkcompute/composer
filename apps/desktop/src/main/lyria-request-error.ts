@@ -41,6 +41,8 @@ export class LyriaRequestError extends MusicGenerationError {
    * 400 or 404 on a chained request that names no other cause counts as one.
    */
   readonly mayBeExpiredSession: boolean;
+  /** Google's copyright filter matched. Other wording often gets through. */
+  readonly isCopyrightBlock: boolean;
 
   constructor(input: {
     code?: string | number;
@@ -58,6 +60,7 @@ export class LyriaRequestError extends MusicGenerationError {
           ? `Lyria returned ${code}.`
           : `Lyria returned error ${input.code ?? input.httpStatus ?? "without details"}.`),
     );
+    this.isCopyrightBlock = code === "recitation";
     this.mayBeExpiredSession =
       input.chained &&
       (code === undefined || UNEXPLAINED_CODES.has(code.toLowerCase())) &&

@@ -17,6 +17,10 @@ import {
   isMusicInpaintConfirmationRequiredEnvelope,
   type MusicInpaintRequestInput,
 } from "../../../shared/music-inpaint-schema";
+import type {
+  MusicLayerRequest,
+  MusicLayerResult,
+} from "../../../shared/music-layer-schema";
 import {
   isMusicReferenceConditioningConfirmationRequiredEnvelope,
   type MusicReferenceConditioningRequestInput,
@@ -167,5 +171,19 @@ export async function invokeMusicGenerateWithReference(
       };
     }
     return unwrapMusicIpcResult(result);
+  });
+}
+
+export async function invokeMusicAddLayer(
+  prepareRequest: () => Promise<Omit<MusicLayerRequest, "requestId">>,
+): Promise<MusicLayerResult> {
+  const requestId = createMusicRequestId();
+  return invokeTrackedMusicRequest(requestId, async () => {
+    const request = await prepareRequest();
+    // Stop can land while the mix is being made, before main knows the request.
+    if (!isMusicRequestTracked(requestId)) throw new MusicCancelledError();
+    return unwrapMusicIpcResult<MusicLayerResult>(
+      await window.composer.music.addLayer({ ...request, requestId }),
+    );
   });
 }

@@ -1,0 +1,255 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import {
+  clearPendingPreviewAssets,
+  executeChatTool,
+} from "@/lib/agent/chat-tools";
+import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
+import { cutLayer, type CutLayerInput } from "@/lib/music/cut-layer";
+import {
+  createEmptyAudioTrack,
+  DEFAULT_AUDIO_CLIP_FIELDS,
+  DEMO_PROJECT,
+  type Project,
+} from "@/lib/project";
+import {
+  createInitialStore,
+  projectReducer,
+  resolveProject,
+} from "@/lib/project/store";
+
+const { bounceProjectToWav } = vi.hoisted(() => ({
+  bounceProjectToWav: vi.fn(),
+}));
+vi.mock("@/lib/audio/bounce-engine", () => ({ bounceProjectToWav }));
+
+const RATE = 48_000;
+/** Two seconds per bar. */
+const TEMPO = 120;
+
+function audioTrack(name: string) {
+  const track = createEmptyAudioTrack(name);
+  return {
+    ...track,
+    clips: [
+      {
+        id: `clip-${name}`,
+        trackId: track.id,
+        name,
+        startBeat: 0,
+        durationBeats: 64,
+        assetPath: `assets/${name}.wav`,
+        locked: false,
+        ...DEFAULT_AUDIO_CLIP_FIELDS,
+      },
+    ],
+  };
+}
+
+const project: Project = {
+  ...DEMO_PROJECT,
+  tempo: TEMPO,
+  lengthBars: 16,
+  selection: { ...DEMO_PROJECT.selection, barRange: { startBar: 2, endBar: 4 } },
+  tracks: [audioTrack("Loop"), audioTrack("Lead Vocal")],
+};
+
+const input = {
+  prompt: "a warm analog bassline",
+  part: "synth bass",
+  otherParts: "the loop",
+  confirmUploadCost: true,
+};
+
+/** Samples stand in for encoded audio, so the decoder just reads them back. */
+const encoded = (samples: Float32Array) =>
+  new Uint8Array(samples.slice().buffer as ArrayBuffer);
+const song = Float32Array.from(
+  { length: 8 * RATE },
+  (_, index) => Math.sin(index * 0.05 + (index / 9_000) ** 2) * 0.5,
+);
+
+function setup(start = project) {
+  let store = createInitialStore(start);
+  let generation = 5;
+  const deps = {
+    getStore: () => store,
+    dispatch: vi.fn((action: Parameters<typeof projectReducer>[1]) => {
+      store = projectReducer(store, action);
+    }),
+    getProjectGeneration: () => generation,
+  };
+  return {
+    run: (overrides = {}) =>
+      executeChatTool("addLayer", { ...input, ...overrides }, deps as never),
+    current: () => resolveProject(store),
+    edit: (change: Partial<Project>) => {
+      store = { ...store, committed: { ...store.committed, ...change } };
+    },
+    switchProject: () => {
+      generation += 1;
+    },
+  };
+}
+
+describe("addLayer chat tool", () => {
+  const addLayer = vi.fn();
+  const importAudioData = vi.fn();
+  const deleteStagedAsset = vi.fn(async () => undefined);
+  const getMusicProvider = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    clearPendingPreviewAssets();
+    getMusicProvider.mockResolvedValue({ activeProviderId: "lyria" });
+    bounceProjectToWav.mockResolvedValue({
+      wav: encoded(song),
+      missingAssets: [],
+    });
+    addLayer.mockImplementation(async (request: { requestId: string }) => ({
+      arrangement: encoded(song.slice(4 * RATE)),
+      layer: encoded(song),
+      generationSuccess: {
+        clientRequestId: request.requestId,
+        generationMode: "referenceConditioning",
+        provider: "lyria",
+        modelId: "lyria-4",
+        providerSongId: "untrimmed-solo",
+      },
+    }));
+    importAudioData.mockImplementation(async (name: string) => ({
+      name,
+      assetPath: `assets/${name}`,
+      url: `composer-asset://${name}`,
+    }));
+    vi.stubGlobal("window", {
+      composer: {
+        settings: { getMusicProvider },
+        music: { addLayer, cancel: vi.fn() },
+        files: { importAudioData, deleteStagedAsset },
+      },
+    });
+    vi.stubGlobal(
+      "Worker",
+      class {
+        onmessage?: (event: { data: unknown }) => void;
+        postMessage(request: CutLayerInput) {
+          this.onmessage?.({ data: cutLayer(request) });
+        }
+        terminate() {}
+      },
+    );
+    vi.stubGlobal(
+      "OfflineAudioContext",
+      class {
+        async decodeAudioData(bytes: ArrayBuffer) {
+          const samples = new Float32Array(bytes);
+          return { numberOfChannels: 1, getChannelData: () => samples };
+        }
+      },
+    );
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows the cost and what is left out before sending anything", async () => {
+    const result = await setup().run({ confirmUploadCost: undefined });
+    expect(result).toMatchObject({
+      status: "confirmation-required",
+      message: expect.stringMatching(/bars 3–4 .*\$0\.20/),
+      leftOutOfUpload: ["Lead Vocal"],
+    });
+    expect(bounceProjectToWav).not.toHaveBeenCalled();
+    expect(addLayer).not.toHaveBeenCalled();
+  });
+
+  it("puts the layer on its own track, over the selected bars", async () => {
+    const editor = setup();
+    const result = await editor.run();
+
+    expect(result).toMatchObject({
+      status: "audio-generated",
+      targetTrack: "Synth bass",
+    });
+    const tracks = editor.current().tracks;
+    expect(tracks.slice(0, 2)).toEqual(project.tracks);
+    expect(tracks[2]).toMatchObject({
+      name: "Synth bass",
+      clips: [
+        {
+          startBeat: 8,
+          durationBeats: 8,
+          alignment: { mode: "stretch", sourceSecondsPerBeat: 0.5 },
+        },
+      ],
+    });
+    const clip = tracks[2]!.clips[0]! as { generationMetadata?: object };
+    expect(clip.generationMetadata).not.toHaveProperty("providerSongId");
+  });
+
+  it("uploads the selected bars without vocals, repeated to 15 seconds", async () => {
+    await setup().run();
+    const bounced = bounceProjectToWav.mock.calls[0]![0] as Project;
+    expect(bounced.lengthBars).toBe(4);
+    expect(bounced.tracks.map((track) => track.mute)).toEqual([false, true]);
+    // Four seconds, four times.
+    expect(addLayer.mock.calls[0]![0]).toMatchObject({ durationMs: 16_000 });
+  });
+
+  it("keeps the layer in time when the tempo changes while it is made", async () => {
+    const editor = setup();
+    const respond = addLayer.getMockImplementation()!;
+    addLayer.mockImplementation(async (request) => {
+      editor.edit({ tempo: 100 });
+      return respond(request);
+    });
+    await editor.run();
+    expect(editor.current().tracks[2]!.clips[0]).toMatchObject({
+      durationBeats: 8,
+      alignment: { mode: "stretch", sourceSecondsPerBeat: 0.5 },
+    });
+  });
+
+  it.each([
+    ["an empty section", { wav: encoded(new Float32Array(song.length)), missingAssets: [] }],
+    ["missing audio", { wav: encoded(song), missingAssets: ["assets/Loop.wav"] }],
+  ])("sends nothing for %s", async (_, bounce) => {
+    bounceProjectToWav.mockResolvedValue(bounce);
+    const result = await setup().run();
+    expect(result).toMatchObject({ status: "music-provider-error" });
+    expect(addLayer).not.toHaveBeenCalled();
+  });
+
+  it("sends nothing when stopped while the mix is being made", async () => {
+    bounceProjectToWav.mockImplementation(async () => {
+      cancelTrackedMusicRequests();
+      return { wav: encoded(song), missingAssets: [] };
+    });
+    expect(await setup().run()).toMatchObject({ status: "cancelled" });
+    expect(addLayer).not.toHaveBeenCalled();
+  });
+
+  it("adds nothing when Lyria refuses", async () => {
+    addLayer.mockRejectedValue(new MusicGenerationError("Blocked."));
+    const editor = setup();
+    expect(await editor.run()).toMatchObject({ message: "Blocked." });
+    expect(editor.current().tracks).toHaveLength(2);
+  });
+
+  it("cleans up when the project is switched", async () => {
+    const editor = setup();
+    const save = importAudioData.getMockImplementation()!;
+    importAudioData.mockImplementation(async (name: string) => {
+      editor.switchProject();
+      return save(name);
+    });
+    expect(await editor.run()).toMatchObject({ status: "cancelled" });
+    expect(deleteStagedAsset).toHaveBeenCalledTimes(1);
+    expect(editor.current().tracks).toHaveLength(2);
+  });
+
+  it("needs Lyria", async () => {
+    getMusicProvider.mockResolvedValue({ activeProviderId: "elevenlabs" });
+    expect(await setup().run()).toMatchObject({ ok: false });
+    expect(addLayer).not.toHaveBeenCalled();
+  });
+});

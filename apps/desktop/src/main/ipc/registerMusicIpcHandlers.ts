@@ -14,6 +14,10 @@ import {
   musicInpaintRequestSchema,
 } from "@composer/desktop/shared/music-inpaint-schema";
 import {
+  musicLayerRequestSchema,
+  type MusicLayerResult,
+} from "@composer/desktop/shared/music-layer-schema";
+import {
   isMusicReferenceConditioningConfirmationRequiredEnvelope,
   musicReferenceConditioningRequestSchema,
 } from "@composer/desktop/shared/music-reference-conditioning-schema";
@@ -336,6 +340,25 @@ export function registerMusicIpcHandlers(
       }
     },
   );
+
+  ipcMain.handle(IPC_CHANNELS.musicAddLayer, async (event, input: unknown) => {
+    trustedWindow(event);
+    const request = musicLayerRequestSchema.parse(input);
+    const signal = registry.register(request.requestId);
+    try {
+      return await musicProviders.getActive().addLayer(request, { signal });
+    } catch (error) {
+      if (
+        error instanceof MusicCancelledError ||
+        error instanceof MusicNotConfiguredError
+      ) {
+        throw error;
+      }
+      return toMusicIpcResult<MusicLayerResult>(error);
+    } finally {
+      registry.release(request.requestId);
+    }
+  });
 
   ipcMain.handle(IPC_CHANNELS.musicSeparateStems, async (event, input: unknown) => {
     trustedWindow(event);

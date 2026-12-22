@@ -15,6 +15,10 @@ import {
   MUSIC_REFERENCE_CONDITIONING_CONFIRMATION_REQUIRED_KIND,
   type MusicReferenceConditioningRequest,
 } from "@composer/desktop/shared/music-reference-conditioning-schema";
+import type {
+  MusicLayerRequest,
+  MusicLayerResult,
+} from "@composer/desktop/shared/music-layer-schema";
 import type { MusicStemSeparationRequest } from "@composer/desktop/shared/music-stem-separation-schema";
 import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 
@@ -160,6 +164,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
         forceInstrumental: false,
         ...source,
         generationMode: "inpaint",
+        includeDurationHint: false,
         model: LYRIA_SONG_MODEL_ID,
       },
       { apiKey, signal: session.signal },
@@ -209,6 +214,72 @@ export class LyriaMusicProvider implements MusicAudioProvider {
       },
       { apiKey, signal: session.signal },
     );
+  }
+
+  /**
+   * Lyria only leaves the other instruments out reliably in a second step, so
+   * this adds the part to the mix first and then asks for it on its own.
+   */
+  async addLayer(
+    request: MusicLayerRequest,
+    session: MusicProviderSession,
+  ): Promise<MusicLayerResult> {
+    const deps = {
+      apiKey: await this.deps.settings.resolveApiKey(),
+      signal: session.signal,
+    };
+    const shared = {
+      requestId: request.requestId,
+      musicLengthMs: request.durationMs,
+      generationMode: "referenceConditioning",
+      includeDurationHint: false,
+      model: LYRIA_SONG_MODEL_ID,
+    } as const;
+
+    const arrangement = await generateLyriaMusic(
+      {
+        ...shared,
+        prompt: `Keep this instrumental recording intact on its exact timeline, unchanged, and add one new part: ${request.description}. ${request.tempoBpm} BPM, in the key of the recording. Start on the first beat and keep the same length and tempo. Add nothing else.`,
+        forceInstrumental: true,
+        audioReference: { bytes: request.wav, mimeType: "audio/wav" },
+      },
+      deps,
+    );
+    const previousInteractionId = arrangement.metadata.providerSongId;
+    if (!previousInteractionId) {
+      throw new MusicGenerationError(
+        "Lyria added the part but did not return a session to separate it from. Try again.",
+      );
+    }
+
+    const solo = (prompt: string) =>
+      generateLyriaMusic(
+        { ...shared, prompt, forceInstrumental: false, previousInteractionId },
+        deps,
+      );
+    const { part, otherParts } = request;
+    try {
+      const layer = await solo(
+        `Output a solo stem of only the ${part} that was added in the previous version, exactly as it was played, same notes and timing. Mute everything else completely: ${otherParts}. Do not add, change or recompose anything.`,
+      ).catch((error: unknown) => {
+        if (!(error instanceof LyriaRequestError && error.isCopyrightBlock)) {
+          throw error;
+        }
+        return solo(
+          `Remove ${otherParts} across the entire song, leaving only the ${part} unchanged. Those parts should be completely silent from start to finish. Do not add anything.`,
+        );
+      });
+      return {
+        arrangement: arrangement.audio,
+        layer: layer.audio,
+        generationSuccess: layer.metadata,
+      };
+    } catch (error) {
+      if (!(error instanceof MusicGenerationError)) throw error;
+      throw new MusicGenerationError(
+        `Lyria wrote the ${part} but could not return it on its own, so nothing was added. The first request may still be billed. ${error.message}`,
+      );
+    }
   }
 
   async separateStems(

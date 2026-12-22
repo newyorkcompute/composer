@@ -1,4 +1,5 @@
 import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
+import { runWorker } from "./run-worker";
 import {
   spliceEditedRange,
   type SpliceEditedRangeInput,
@@ -22,19 +23,13 @@ export function spliceEditedRangeToWav(
 export function spliceEditedRangeToWavInWorker(
   input: SpliceEditedRangeInput,
 ): Promise<Uint8Array> {
-  const worker = new Worker(
-    new URL("./splice-inpaint.worker.ts", import.meta.url),
-    { type: "module" },
+  return runWorker(
+    new Worker(new URL("./splice-inpaint.worker.ts", import.meta.url), {
+      type: "module",
+    }),
+    input,
+    [...input.original, ...input.edited].map(
+      (channel) => channel.buffer as ArrayBuffer,
+    ),
   );
-  return new Promise<Uint8Array>((resolve, reject) => {
-    worker.onmessage = (event: MessageEvent<Uint8Array>) => resolve(event.data);
-    worker.onerror = (event) =>
-      reject(new Error(event.message.replace(/^Uncaught \w*Error: /, "")));
-    worker.postMessage(
-      input,
-      [...input.original, ...input.edited].map(
-        (channel) => channel.buffer as ArrayBuffer,
-      ),
-    );
-  }).finally(() => worker.terminate());
 }
