@@ -272,9 +272,10 @@ describe("playbackEngine piano-roll audition", () => {
     await playbackEngine.auditionMidiNoteOn(leadTrack!.id, 60);
     playbackEngine.auditionMidiNoteOff(leadTrack!.id, 60);
 
-    const synths = (playbackEngine as unknown as { polySynths: Map<string, MockPolySynthLike> })
-      .polySynths;
-    const leadSynth = synths.get("trk-lead-square-lead");
+    const { poly: synths } = (
+      playbackEngine as unknown as { synths: { poly: Map<string, MockPolySynthLike> } }
+    ).synths;
+    const leadSynth = synths.get("trk-lead");
     expect(leadSynth?.triggerAttack).toHaveBeenCalled();
     expect(leadSynth?.triggerRelease).toHaveBeenCalled();
   });
@@ -293,8 +294,9 @@ describe("playbackEngine piano-roll audition", () => {
     playbackEngine.loadProject(mutedProject);
     await playbackEngine.auditionMidiNoteOn(midiTrack!.id, 60);
 
-    const synths = (playbackEngine as unknown as { polySynths: Map<string, MockPolySynthLike> })
-      .polySynths;
+    const { poly: synths } = (
+      playbackEngine as unknown as { synths: { poly: Map<string, MockPolySynthLike> } }
+    ).synths;
     expect([...synths.values()].every((synth) => synth.triggerAttack.mock.calls.length === 0)).toBe(
       true,
     );

@@ -134,23 +134,25 @@ describe("usePlayback", () => {
     expect(seek).toHaveBeenCalledWith(16);
   });
 
-  it("stops playback when the content fingerprint changes while playing", () => {
+  it("hands content edits to the engine without stopping playback", () => {
     const { result, rerender } = renderHook(() => usePlayback());
 
     act(() => {
       engineMocks.subscribeCb?.({ state: "playing" });
     });
     expect(result.current.isPlaying).toBe(true);
-    stop.mockClear();
+    loadProject.mockClear();
 
     mockStore = createInitialStore({
       ...DEMO_PROJECT,
       tracks: DEMO_PROJECT.tracks.map((track, index) =>
-        index === 0 ? { ...track, name: "Fingerprint changed" } : track,
+        index === 0 ? { ...track, name: "Renamed while playing" } : track,
       ),
     });
     rerender();
 
-    expect(stop).toHaveBeenCalledTimes(1);
+    expect(loadProject).toHaveBeenCalledTimes(1);
+    expect(stop).not.toHaveBeenCalled();
+    expect(result.current.isPlaying).toBe(true);
   });
 });

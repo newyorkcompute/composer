@@ -1,0 +1,129 @@
+import {
+  expandedMidiClipNotes,
+  type AudioClip,
+  type MidiClip,
+  type MidiNote,
+  type Project,
+  type Track,
+} from "@/lib/project";
+import { resolveAudioClipPlayerKind } from "@composer/desktop/shared/audio-clip-playback-timing";
+import { resolveTrackInstrumentId, type InstrumentId } from "./instruments";
+import { isTrackAudible } from "./track-audible";
+
+/** Beats to schedule, and the beat playback joins the timeline from. */
+export interface ScheduleWindow {
+  originBeat: number;
+  fromBeat: number;
+  untilBeat: number;
+}
+
+interface ScheduledClipBase {
+  track: Track;
+  signature: string;
+}
+
+export interface ScheduledMidiClip extends ScheduledClipBase {
+  kind: "midi";
+  clip: MidiClip;
+  instrumentId: InstrumentId;
+  /** Transport events for notes that have not finished, including ones now sounding. */
+  notes: Array<{ eventId: number; note: MidiNote }>;
+}
+
+export interface ScheduledAudioClip extends ScheduledClipBase {
+  kind: "audio";
+  clip: AudioClip;
+  eventIds: number[];
+  /** Part of the clip was due before its audio had loaded, so the next sync retries it. */
+  missedSource: boolean;
+}
+
+/** A clip the transport is playing, with the transport events that play it. */
+export type ScheduledClip = ScheduledMidiClip | ScheduledAudioClip;
+
+export type PlaybackArrangement = Map<string, ScheduledClip>;
+
+/** Everything that changes how a clip sounds. Names, colors and locks are left out. */
+function clipSignature(clip: MidiClip | AudioClip, endBeat: number, instrumentId?: InstrumentId): string {
+  const sound: Partial<MidiClip & AudioClip> = { ...clip };
+  delete sound.name;
+  delete sound.color;
+  delete sound.locked;
+  delete sound.generationMetadata;
+  return JSON.stringify({
+    sound,
+    instrumentId,
+    // A clip hanging over the project end is cut there, so moving the end changes it.
+    playedUntilBeat: Math.min(clip.startBeat + clip.durationBeats, endBeat),
+  });
+}
+
+/** Every clip that should be heard, keyed by track and clip. */
+export function playbackArrangement(project: Project, endBeat: number): PlaybackArrangement {
+  const arrangement: PlaybackArrangement = new Map();
+  for (const track of project.tracks) {
+    if (!isTrackAudible(track, project.tracks)) continue;
+    if (track.kind === "midi") {
+      const instrumentId = resolveTrackInstrumentId(track);
+      for (const clip of track.clips) {
+        const signature = clipSignature(clip, endBeat, instrumentId);
+        arrangement.set(`${track.id}:${clip.id}`, {
+          kind: "midi",
+          track,
+          clip,
+          signature,
+          instrumentId,
+          notes: [],
+        });
+      }
+    } else {
+      for (const clip of track.clips) {
+        const signature = clipSignature(clip, endBeat);
+        arrangement.set(`${track.id}:${clip.id}`, {
+          kind: "audio",
+          track,
+          clip,
+          signature,
+          eventIds: [],
+          missedSource: false,
+        });
+      }
+    }
+  }
+  return arrangement;
+}
+
+/** Keys of clips that differ between what is playing and what should be. */
+export function changedClipKeys(
+  current: PlaybackArrangement,
+  next: PlaybackArrangement,
+): string[] {
+  return [...new Set([...current.keys(), ...next.keys()])].filter((key) => {
+    const entry = current.get(key);
+    if (entry?.kind === "audio" && entry.missedSource) return true;
+    return entry?.signature !== next.get(key)?.signature;
+  });
+}
+
+/** Whether `next` can keep using the audio source or synth that `current` plays through. */
+export function sharesPlaybackSource(
+  current: ScheduledClip,
+  next: ScheduledClip | undefined,
+): boolean {
+  if (current.kind === "midi") {
+    return next?.kind === "midi" && next.instrumentId === current.instrumentId;
+  }
+  return (
+    next?.kind === "audio" &&
+    current.clip.assetPath === next.clip.assetPath &&
+    resolveAudioClipPlayerKind(current.clip.alignment) ===
+      resolveAudioClipPlayerKind(next.clip.alignment)
+  );
+}
+
+/** Test for notes an edited clip still plays at the same pitch, onset and length. */
+export function unchangedNotes(next: ScheduledClip | undefined): (note: MidiNote) => boolean {
+  const key = (note: MidiNote) => `${note.pitch}:${note.startBeat}:${note.durationBeats}`;
+  const kept = new Set(next?.kind === "midi" ? expandedMidiClipNotes(next.clip).map(key) : []);
+  return (note) => kept.has(key(note));
+}
