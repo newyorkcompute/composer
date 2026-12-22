@@ -534,7 +534,10 @@ class PlaybackEngine {
   /** Get takes ready to be switched to while the song plays. */
   preloadTakes(takes: readonly ClipTake[]): void {
     this.takesToPreload = takes;
-    if (this.project) this.resources.preload(takes, this.project.tempo);
+    if (!this.project) return;
+    const { tracks, tempo } = this.project;
+    this.resources.preload(takes, tempo);
+    this.resources.pruneToActiveClips(activeAudioClipResources(tracks, tempo));
   }
 
   /**

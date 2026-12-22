@@ -222,6 +222,21 @@ describe("planRecoveryAssetSync", () => {
     expect(plan.nextManifest.assets["assets/a.wav"]).toEqual(fingerprint(10, 2));
   });
 
+  it("never deletes in place, since undo can bring audio back", () => {
+    const plan = planRecoveryAssetSync({
+      referencedPaths: ["assets/a.wav"],
+      sourceFingerprints: new Map([["assets/a.wav", fingerprint(10, 1)]]),
+      recoveryFingerprints: new Map([
+        ["assets/a.wav", fingerprint(10, 1)],
+        ["assets/removed-take.wav", fingerprint(10, 1)],
+      ]),
+      manifest: null,
+      inPlace: true,
+    });
+
+    expect(plan.prunePaths).toEqual([]);
+  });
+
   it("plans pruning for unreferenced recovery and manifest assets", () => {
     const plan = planRecoveryAssetSync({
       referencedPaths: ["assets/keep.wav"],

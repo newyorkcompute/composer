@@ -190,6 +190,9 @@ const clipTakeFitSchema = z.object({
   number: z.number().int().min(1).max(100_000),
   gain: z.number().finite().min(0).max(16),
   shiftBeats: z.number().finite().min(-1_000_000).max(1_000_000),
+  hiddenStart: z
+    .object({ beats: beatSchema, loopLengthBeats: beatSchema.min(0.001).optional() })
+    .optional(),
 });
 
 const clipTakeSchema = clipTakeFitSchema.extend({

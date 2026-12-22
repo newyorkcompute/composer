@@ -20,11 +20,11 @@ import type { MatchTakeGainInput } from "./match-take-gain";
 import { registerPendingPreviewAsset } from "./pending-preview-assets";
 import { runWorker } from "./run-worker";
 
-/** The clip a new take was made for is gone, or now plays different audio. */
+/** The clip a new take was made for is gone. */
 export class TakeClipChangedError extends Error {
   constructor() {
     super(
-      "The clip was removed or replaced while the new take was being made, so the take was not added. The request may still be billed.",
+      "The clip was removed while the new take was being made, so the take was not added. The request may still be billed.",
     );
   }
 }
@@ -123,12 +123,10 @@ export function commitGeneratedTake(
     isCommitted ? store.committed : resolveProject(store),
     source.id,
   );
-  // The user may have switched takes, moved or trimmed the clip in the meantime.
-  const stillHasSource =
-    current &&
-    clipTakes(current).some(({ assetPath }) => assetPath === source.assetPath);
-  if (!stillHasSource) throw new TakeClipChangedError();
+  if (!current) throw new TakeClipChangedError();
 
+  // Lined up with `source` as it was sent. By now the user may have moved or trimmed
+  // the clip, switched takes, or even removed that one.
   const { sourceOffsetBeats, ...audio } = take;
   const clip = addClipTake(current, {
     ...audio,

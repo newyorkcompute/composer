@@ -217,11 +217,9 @@ async function placeLayer({
           },
           matchLoudness: true,
           projectGeneration,
+          assertActive: assertCanPlace,
         },
-        { ...deps, dispatch: (action) => {
-          assertCanPlace();
-          deps.dispatch(action);
-        } },
+        deps,
       );
       return {
         ...placed,

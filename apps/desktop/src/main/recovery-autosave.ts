@@ -161,7 +161,8 @@ export function planRecoveryAssetSync(options: {
     nextAssets[assetPath] = sourceFingerprint;
   }
 
-  const prunePaths = [
+  // In place these are the project's own files, which undo can still bring back.
+  const prunePaths = inPlace ? [] : [
     ...new Set([
       ...[...recoveryFingerprints.keys()].filter(
         (assetPath) => !referencedSet.has(assetPath),

@@ -41,7 +41,11 @@ describe("AudioEditorTakes", () => {
       "aria-pressed",
       "true",
     );
-    expect(preloadTakes).toHaveBeenLastCalledWith(takes.otherTakes);
+    // Nearest first, in case they do not all fit in memory.
+    expect(preloadTakes).toHaveBeenLastCalledWith([
+      expect.objectContaining({ number: 2 }),
+      expect.objectContaining({ number: 1 }),
+    ]);
 
     fireEvent.click(screen.getByRole("button", { name: "Take 1" }));
     expect(dispatch).toHaveBeenCalledWith({

@@ -298,7 +298,7 @@ describe("inpaintAudioSelection chat tool", () => {
     });
   });
 
-  it("cleans up and returns stale when the source clip is deleted during inpaint", async () => {
+  it("cleans up and says so when the clip is deleted during inpaint", async () => {
     const store = projectWithGeneratedAudioClip();
     const dispatch = vi.fn();
     invokeMusicInpaint.mockImplementation(async () => {
@@ -328,8 +328,8 @@ describe("inpaintAudioSelection chat tool", () => {
     );
 
     expect(result).toMatchObject({
-      status: "cancelled",
-      reason: "The project changed while inpainting was in progress.",
+      ok: false,
+      error: expect.stringContaining("The clip was removed"),
     });
     expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledWith(
       "assets/inpaint.mp3",
@@ -338,7 +338,7 @@ describe("inpaintAudioSelection chat tool", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("cleans up when source placement changes during inpaint", async () => {
+  it("adds the paid take when the clip is moved meanwhile", async () => {
     const store = projectWithGeneratedAudioClip();
     const dispatch = vi.fn();
     invokeMusicInpaint.mockImplementation(async () => {
@@ -374,11 +374,15 @@ describe("inpaintAudioSelection chat tool", () => {
       },
     );
 
-    expect(result).toMatchObject({ status: "cancelled" });
-    expect(dispatch).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ status: "audio-generated" });
+    expect(replaceAudioClipFromDispatch(dispatch)).toMatchObject({
+      startBeat: 12,
+      assetPath: "assets/inpaint.mp3",
+      otherTakes: [{ assetPath: "assets/original.mp3" }],
+    });
   });
 
-  it("cleans up when tempo changes during inpaint", async () => {
+  it("adds the paid take when the tempo changes meanwhile", async () => {
     const store = projectWithGeneratedAudioClip();
     const dispatch = vi.fn();
     invokeMusicInpaint.mockImplementation(async () => {
@@ -403,8 +407,12 @@ describe("inpaintAudioSelection chat tool", () => {
       },
     );
 
-    expect(result).toMatchObject({ status: "cancelled" });
-    expect(dispatch).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ status: "audio-generated" });
+    expect(replaceAudioClipFromDispatch(dispatch)).toMatchObject({
+      startBeat: 8,
+      assetPath: "assets/inpaint.mp3",
+      otherTakes: [{ assetPath: "assets/original.mp3" }],
+    });
   });
 
   it("preserves non-source control edits when adding the take", async () => {

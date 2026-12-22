@@ -429,4 +429,18 @@ describe("PlaybackResourceCache", () => {
     expect(assetByteCache.fetchBytes).toHaveBeenCalledOnce();
     expect(stretch).not.toHaveBeenCalled();
   });
+
+  it("stops preloading at the memory limit", async () => {
+    // Each take decodes to 160 MB, so the second one passes the limit.
+    const big = { length: 20_000_000, numberOfChannels: 2 };
+    stretch.mockResolvedValue(big);
+    vi.mocked(assetByteCache.fetchBytes).mockClear();
+    const cache = new PlaybackResourceCache();
+    cache.preload(["a", "b", "c"].map(stretchClip), 120);
+
+    await vi.waitFor(() => expect(stretch).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 5));
+
+    expect(assetByteCache.fetchBytes).toHaveBeenCalledTimes(2);
+  });
 });

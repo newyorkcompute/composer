@@ -85,6 +85,11 @@ export interface ClipTakeFit {
   gain: number;
   /** Added to the first take's source offset to reach the same point in this take. */
   shiftBeats: Beat;
+  /**
+   * Start of the clip that is hidden while this take plays, because its file has
+   * nothing that early. It comes back with a take that does.
+   */
+  hiddenStart?: { beats: Beat; loopLengthBeats?: Beat };
 }
 
 /** A version of a clip's audio that is kept but not playing. */

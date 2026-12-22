@@ -188,11 +188,20 @@ export function splitEligibleItems(
   });
 }
 
+interface CopiedClips {
+  clipboard: ClipClipboard;
+  projectGeneration: number;
+}
+
 export function useArrangementClipCommands() {
-  const { project, store, dispatch } = useProjectStore();
+  const { project, store, dispatch, projectGeneration } = useProjectStore();
   const { snapMode } = useArrangementSession();
-  const clipboardRef = useRef<ClipClipboard | null>(null);
-  const [hasClipboard, setHasClipboard] = useState(false);
+  // Copied clips point at audio files of the project they came from.
+  const [copied, setCopied] = useState<CopiedClips | null>(null);
+  const clipboard =
+    copied && copied.projectGeneration === projectGeneration
+      ? copied.clipboard
+      : null;
 
   const { beatsPerBar } = project.timeSignature;
   const maxBeat = projectEndBeat(project.lengthBars, beatsPerBar);
@@ -210,20 +219,17 @@ export function useArrangementClipCommands() {
   // Split eligibility is checked at action time via playbackEngine.getCurrentBeat()
   // so this hook does not subscribe to the 60fps playhead (which would re-render EditorApp).
   const canCopy = selectedItems.length > 0;
-  const canPaste = hasClipboard;
+  const canPaste = clipboard !== null;
   const canDuplicate = selectedItems.length > 0;
   const canDelete = editableItems.length > 0;
   const canSplit = editableItems.length > 0;
 
   const copy = useCallback(() => {
-    const clipboard = normalizeClipsForClipboard(selectedItems);
-    if (!clipboard) return;
-    clipboardRef.current = clipboard;
-    setHasClipboard(true);
-  }, [selectedItems]);
+    const next = normalizeClipsForClipboard(selectedItems);
+    if (next) setCopied({ clipboard: next, projectGeneration });
+  }, [projectGeneration, selectedItems]);
 
   const pasteAt = useCallback((anchorBeat: number, anchorTrackIndex: number) => {
-    const clipboard = clipboardRef.current;
     if (!clipboard) return false;
 
     const snappedAnchorBeat = snapBeatForMode(anchorBeat, snapMode, beatsPerBar);
@@ -250,6 +256,7 @@ export function useArrangementClipCommands() {
     return true;
   }, [
     beatsPerBar,
+    clipboard,
     dispatch,
     maxBeat,
     project.selection,
@@ -258,7 +265,6 @@ export function useArrangementClipCommands() {
   ]);
 
   const canPasteAt = useCallback((anchorBeat: number, anchorTrackIndex: number) => {
-    const clipboard = clipboardRef.current;
     if (!clipboard) return false;
 
     return canPasteClipClipboardAt({
@@ -268,7 +274,7 @@ export function useArrangementClipCommands() {
       destinationTracks: tracks,
       maxBeat,
     });
-  }, [beatsPerBar, maxBeat, snapMode, tracks]);
+  }, [beatsPerBar, clipboard, maxBeat, snapMode, tracks]);
 
   const paste = useCallback(() => {
     const anchorBeat = playbackEngine.getCurrentBeat();
@@ -423,7 +429,7 @@ export function useArrangementClipCommands() {
         ),
         activeEditingSurface: getActiveEditingSurface(),
         hasCopySelection: commandStateRef.current.canCopy,
-        hasClipboard: hasClipboard,
+        hasClipboard: canPaste,
         canDuplicate: commandStateRef.current.canDuplicate,
         canDelete: commandStateRef.current.canDelete,
         canSplit: commandStateRef.current.canSplit,
@@ -453,7 +459,7 @@ export function useArrangementClipCommands() {
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [hasClipboard]);
+  }, [canPaste]);
 
   return {
     copy,

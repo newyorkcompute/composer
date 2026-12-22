@@ -28,6 +28,8 @@ export async function placeTake(
     /** Off for an edit of a few bars, which must leave the other bars as they were. */
     matchLoudness: boolean;
     projectGeneration: number;
+    /** Throws if the request was stopped meanwhile. */
+    assertActive?: () => void;
   },
   deps: ChatToolDeps,
 ): Promise<Record<string, unknown>> {
@@ -39,6 +41,7 @@ export async function placeTake(
     input.projectGeneration,
     deps.getProjectGeneration,
   );
+  input.assertActive?.();
   const added = commitGeneratedTake(deps, source, take, gain);
   return {
     status: "audio-generated",
@@ -65,8 +68,17 @@ export async function placeGeneratedAudioTake(
   deps: ChatToolDeps,
 ): Promise<Record<string, unknown>> {
   const { source, imported, providerPrompt } = input;
+  // The new audio starts on a bar line. The clip may start later in that bar.
+  const { beatsPerBar } = deps.getStore().committed.timeSignature;
+  const sourceOffsetBeats = Math.max(
+    0,
+    source.startBeat - input.barRange.startBar * beatsPerBar,
+  );
   const alignment = await alignGeneratedTake(
-    { ...input, maxDurationBeats: sourceDurationForAudioClip(source) },
+    {
+      ...input,
+      maxDurationBeats: sourceOffsetBeats + sourceDurationForAudioClip(source),
+    },
     source.id,
     deps,
   );
@@ -76,7 +88,7 @@ export async function placeGeneratedAudioTake(
       source,
       take: {
         assetPath: imported.assetPath,
-        sourceOffsetBeats: 0,
+        sourceOffsetBeats,
         alignment,
         generationMetadata: assembleClipGenerationMetadata({
           userPrompt: input.prompt.trim(),

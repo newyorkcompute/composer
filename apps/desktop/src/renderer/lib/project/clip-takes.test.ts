@@ -96,6 +96,59 @@ describe("clip takes", () => {
     });
   });
 
+  describe("when a take has nothing for the start of the clip", () => {
+    const extended = {
+      ...selectClipTake(second, 1),
+      startBeat: 6,
+      durationBeats: 18,
+      sourceOffsetBeats: 2,
+    };
+    const bounds = (clip: AudioClip) => ({
+      startBeat: clip.startBeat,
+      durationBeats: clip.durationBeats,
+      loopLengthBeats: clip.loopLengthBeats,
+      sourceOffsetBeats: clip.sourceOffsetBeats,
+    });
+
+    it.each([
+      ["plain", undefined],
+      ["looped", 8],
+      ["looped once", 17],
+    ])("brings the start of a %s clip back", (_case, loopLengthBeats) => {
+      const clip = { ...extended, loopLengthBeats };
+      const away = selectClipTake(clip, 2);
+      expect(away).toMatchObject({
+        startBeat: 8,
+        durationBeats: 16,
+        sourceOffsetBeats: 0,
+      });
+      expect(away.loopLengthBeats ?? 0).toBeLessThanOrEqual(16);
+      expect(bounds(selectClipTake(away, 1))).toEqual(bounds(clip));
+    });
+
+    it("follows a move, and respects a trim, made in between", () => {
+      const away = selectClipTake(extended, 2);
+      expect(selectClipTake({ ...away, startBeat: 20 }, 1)).toMatchObject({
+        startBeat: 18,
+        sourceOffsetBeats: 2,
+      });
+      expect(selectClipTake({ ...away, startBeat: 1 }, 1)).toMatchObject({
+        startBeat: 0,
+        sourceOffsetBeats: 3,
+      });
+      const trimmed = {
+        ...away,
+        startBeat: 9,
+        durationBeats: 15,
+        sourceOffsetBeats: 1,
+      };
+      expect(selectClipTake(trimmed, 1)).toMatchObject({
+        startBeat: 9,
+        sourceOffsetBeats: 5,
+      });
+    });
+  });
+
   it("ignores a take that does not exist", () => {
     expect(selectClipTake(third, 9)).toBe(third);
   });
@@ -151,6 +204,46 @@ describe("takes in a project", () => {
         takeNumber: 1,
       }),
     ).toBe(switched);
+  });
+
+  it("keeps the chosen take when another edit is undone and redone", () => {
+    let state = projectReducer(createInitialStore(project), {
+      type: "SET_TEMPO",
+      tempo: 90,
+    });
+    state = projectReducer(state, {
+      type: "SELECT_CLIP_TAKE",
+      clipId: "clip",
+      takeNumber: 1,
+    });
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.tempo).toBe(project.tempo);
+    expect(playing(state).assetPath).toBe("assets/one.wav");
+    state = projectReducer(state, { type: "REDO" });
+    expect(state.committed.tempo).toBe(90);
+    expect(playing(state).assetPath).toBe("assets/one.wav");
+  });
+
+  it("never gives two different versions the same revision", () => {
+    const seen = new Map<number, string>();
+    let state = createInitialStore(project);
+    const run = (action: Parameters<typeof projectReducer>[1]) => {
+      state = projectReducer(state, action);
+      const content = JSON.stringify(state.committed);
+      expect(seen.get(state.contentRevision) ?? content).toBe(content);
+      seen.set(state.contentRevision, content);
+    };
+    const take = (takeNumber: number) =>
+      ({ type: "SELECT_CLIP_TAKE", clipId: "clip", takeNumber }) as const;
+    run({ type: "SET_TEMPO", tempo: 90 });
+    run({ type: "UNDO" });
+    run(take(1));
+    run({ type: "REDO" });
+    run({ type: "UNDO" });
+    run({ type: "SET_TEMPO", tempo: 100 });
+    run(take(2));
+    run({ type: "UNDO" });
+    run({ type: "SET_TEMPO", tempo: 110 });
   });
 
   it("notes removed files, and forgets them again on undo", () => {

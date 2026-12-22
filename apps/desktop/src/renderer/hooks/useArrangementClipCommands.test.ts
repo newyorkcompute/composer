@@ -19,11 +19,14 @@ vi.mock("@/lib/audio/playback-engine", () => ({
   },
 }));
 
+let projectGeneration = 1;
+
 vi.mock("@/hooks/useProjectStore", () => ({
   useProjectStore: () => ({
     project,
     store: createInitialStore(project),
     dispatch,
+    projectGeneration,
   }),
 }));
 
@@ -221,6 +224,19 @@ describe("useArrangementClipCommands", () => {
         type: "SET_SELECTION",
       }),
     );
+  });
+
+  it("forgets copied clips when a project opens, since their audio may be gone", () => {
+    const { result, rerender } = renderHook(() => useArrangementClipCommands());
+    act(() => result.current.copy());
+    projectGeneration += 1;
+    rerender();
+
+    expect(result.current.canPaste).toBe(false);
+    act(() => {
+      result.current.paste();
+    });
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("runs delete from the arrangement keyboard shortcut", () => {

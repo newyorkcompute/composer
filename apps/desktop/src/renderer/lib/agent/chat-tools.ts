@@ -85,9 +85,7 @@ import {
   type ProjectStore,
   type TrackId,
   type AudioClip,
-  clipTakes,
   resolveProject,
-  selectClipTake,
 } from "@/lib/project";
 import {
   buildClipDeletePatches,
@@ -143,11 +141,6 @@ const MIDI_GENERATION_PREVIEW_NOTE =
 const MUSIC_CANCELLED_RESULT: ToolResult = {
   status: "cancelled",
   reason: "Music generation was stopped.",
-};
-
-const INPAINT_SOURCE_STALE_RESULT: ToolResult = {
-  status: "cancelled",
-  reason: "The project changed while inpainting was in progress.",
 };
 
 const REFERENCE_CONDITIONING_SOURCE_STALE_RESULT: ToolResult = {
@@ -587,22 +580,9 @@ async function runInpaintAudioSelection(
     };
   }
 
-  let sourceClip: AudioClip | undefined;
-  for (const track of project.tracks) {
-    if (track.kind !== "audio") continue;
-    const clip = track.clips.find((candidate) => candidate.id === clipId);
-    if (clip) {
-      sourceClip = clip;
-      break;
-    }
-  }
-  if (!sourceClip) {
-    return { ok: false, error: "The selected audio clip is no longer available." };
-  }
   const takeClip = resolveTakeClip(project, clipId);
   if ("error" in takeClip) return { ok: false, error: takeClip.error };
-
-  const sourceSnapshot = captureInpaintSourceSnapshot(sourceClip, project);
+  const sourceClip = takeClip.clip;
 
   const mapped = mapInpaintSelectionToSourceRangeMs(
     toInpaintClipContext(sourceClip),
@@ -679,26 +659,6 @@ async function runInpaintAudioSelection(
     return MUSIC_CANCELLED_RESULT;
   }
 
-  const freshProject = deps.getStore().committed;
-  const currentClip = findAudioClipById(freshProject, clipId);
-  // The user may be comparing takes while waiting. The edit is of the one they sent.
-  const sourceTake =
-    currentClip &&
-    clipTakes(currentClip).find(
-      ({ assetPath }) => assetPath === sourceSnapshot.assetPath,
-    );
-  const freshClip =
-    currentClip && sourceTake
-      ? selectClipTake(currentClip, sourceTake.number)
-      : undefined;
-  if (
-    !freshClip ||
-    !inpaintSourceSnapshotMatches(sourceSnapshot, freshClip, freshProject)
-  ) {
-    await cleanupStagedAsset(imported.assetPath, generationAtStart);
-    return INPAINT_SOURCE_STALE_RESULT;
-  }
-
   const submittedPlan = imported.generationSuccess?.submittedCompositionPlan;
   const isLyria = imported.generationSuccess?.provider === "lyria";
   if (!isLyria && !submittedPlan) {
@@ -711,7 +671,7 @@ async function runInpaintAudioSelection(
 
   const sourceProviderSongId =
     imported.generationSuccess?.sourceProviderSongId ??
-    freshClip.generationMetadata?.providerSongId ??
+    sourceClip.generationMetadata?.providerSongId ??
     // Only ElevenLabs reports the uploaded source under the result's own ID.
     (isLyria ? undefined : imported.generationSuccess?.providerSongId);
   if (!isLyria && !sourceProviderSongId) {
@@ -728,9 +688,9 @@ async function runInpaintAudioSelection(
       ...(await placeTake(
         {
           tool: "inpaintAudioSelection",
-          source: freshClip,
+          source: sourceClip,
           take: buildInpaintTake({
-            sourceClip: freshClip,
+            sourceClip,
             imported,
             userPrompt: input.prompt,
             barRange,

@@ -1,6 +1,7 @@
 import { clipAssetPaths } from "@composer/desktop/shared/clip-take-assets";
 import type { AudioClip, ClipTake, ClipTakeFit, Project } from "./types";
 
+const MIN_BEATS = 0.001;
 const FIRST_TAKE: ClipTakeFit = { number: 1, gain: 1, shiftBeats: 0 };
 
 /** How the take a clip is playing lines up with its other takes. */
@@ -24,25 +25,55 @@ export function clipTakes(clip: AudioClip): ClipTake[] {
   );
 }
 
+/** The clip's bounds before the take it plays hid the start of it. */
+function boundsWithHiddenStart(clip: AudioClip) {
+  const { startBeat, durationBeats, loopLengthBeats, sourceOffsetBeats } = clip;
+  const { hiddenStart } = activeTakeFit(clip);
+  // Once the user trims the start further, their trim wins.
+  if (!hiddenStart || sourceOffsetBeats !== 0) {
+    return { startBeat, durationBeats, loopLengthBeats, sourceOffsetBeats };
+  }
+  const beats = Math.min(hiddenStart.beats, startBeat);
+  const loop = loopLengthBeats ?? hiddenStart.loopLengthBeats;
+  return {
+    startBeat: startBeat - beats,
+    durationBeats: durationBeats + beats,
+    loopLengthBeats:
+      loop !== undefined && loop <= durationBeats + beats ? loop : undefined,
+    sourceOffsetBeats: -beats,
+  };
+}
+
 function playTake(
   clip: AudioClip,
   take: ClipTake,
   otherTakes: readonly ClipTake[],
 ): AudioClip {
-  const { assetPath, alignment, generationMetadata, ...fit } = take;
+  const { assetPath, alignment, generationMetadata } = take;
+  const { number, gain, shiftBeats } = take;
+  const full = boundsWithHiddenStart(clip);
   const offset =
-    clip.sourceOffsetBeats - activeTakeFit(clip).shiftBeats + fit.shiftBeats;
+    full.sourceOffsetBeats - activeTakeFit(clip).shiftBeats + shiftBeats;
   // The clip may reach further left than this take does. Start later, in time.
-  const missing = clip.loopLengthBeats === undefined ? Math.max(0, -offset) : 0;
+  const missing = Math.min(Math.max(0, -offset), full.durationBeats - MIN_BEATS);
+  const durationBeats = full.durationBeats - missing;
+  const { loopLengthBeats } = full;
+  const repeats = loopLengthBeats !== undefined && loopLengthBeats <= durationBeats;
   return {
     ...clip,
     assetPath,
     alignment,
     generationMetadata,
-    startBeat: clip.startBeat + missing,
-    durationBeats: Math.max(0.001, clip.durationBeats - missing),
+    startBeat: full.startBeat + missing,
+    durationBeats,
+    loopLengthBeats: repeats ? loopLengthBeats : undefined,
     sourceOffsetBeats: Math.max(0, offset),
-    take: fit,
+    take: {
+      number,
+      gain,
+      shiftBeats,
+      ...(missing > 0 ? { hiddenStart: { beats: missing, loopLengthBeats } } : {}),
+    },
     otherTakes: otherTakes.length > 0 ? otherTakes : undefined,
   };
 }
@@ -72,12 +103,11 @@ export function removeClipTakes(
   clip: AudioClip,
   takeNumbers: readonly number[],
 ): AudioClip {
-  const kept = clipTakes(clip).filter(
-    ({ number }) => !takeNumbers.includes(number),
-  );
+  const removed = new Set(takeNumbers);
+  const kept = clipTakes(clip).filter(({ number }) => !removed.has(number));
   const newest = kept.at(-1);
   if (!newest) return clip;
-  const playing = takeNumbers.includes(activeTakeFit(clip).number)
+  const playing = removed.has(activeTakeFit(clip).number)
     ? selectClipTake(clip, newest.number)
     : clip;
   const { number: playingNumber } = activeTakeFit(playing);

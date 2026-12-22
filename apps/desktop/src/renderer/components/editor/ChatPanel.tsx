@@ -102,8 +102,10 @@ export function ChatPanel({
   };
 
   const sendChatRequest = useEffectEvent((text: string) => {
-    if (inputDisabled) viewModel.setPrompt(text);
-    else viewModel.handleSend(text);
+    const draft = viewModel.prompt;
+    if (!inputDisabled) viewModel.handleSend(text);
+    // Never lose what the user was typing.
+    if (inputDisabled || draft) viewModel.setPrompt(draft || text);
     onChatRequestHandled?.();
   });
   const isAgentLoading = availability.status === "loading";

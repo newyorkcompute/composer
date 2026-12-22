@@ -141,6 +141,36 @@ describe("generateAudio with newTakeOfClipId", () => {
     expect(editor.clips()).toEqual([clip]);
   });
 
+  it("lines up a clip that starts in the middle of a bar", async () => {
+    const editor = setup({
+      ...project,
+      tracks: [{ ...track, clips: [{ ...clip, startBeat: 10 }] }],
+    });
+    await editor.run("generateAudio", tryAgain);
+    // Bars 3–5 were made, and the clip starts two beats into them.
+    expect(invokeMusicGenerate.mock.calls[0]![0].musicLengthMs).toBe(6_000);
+    expect(editor.clips()[0]).toMatchObject({ startBeat: 10, sourceOffsetBeats: 2 });
+  });
+
+  it("keeps a paid take when the one it came from is removed meanwhile", async () => {
+    const editor = setup();
+    await editor.run("generateAudio", tryAgain);
+    runWorker.mockImplementation(async () => {
+      editor.dispatch({
+        type: "REMOVE_CLIP_TAKES",
+        clipId: clip.id,
+        takeNumbers: [2],
+      });
+      return 1;
+    });
+    await editor.run("generateAudio", tryAgain);
+    expect(clipTakes(editor.clips()[0]!).map(({ assetPath }) => assetPath)).toEqual([
+      "assets/pad.mp3",
+      "assets/lyria-2.mp3",
+    ]);
+    expect(deleteStagedAsset).not.toHaveBeenCalled();
+  });
+
   it("stacks several takes asked for in one message", async () => {
     const editor = setup();
     await editor.run("generateAudio", tryAgain);

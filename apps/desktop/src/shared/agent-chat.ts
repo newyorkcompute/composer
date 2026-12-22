@@ -15,6 +15,7 @@ import {
   composerProjectContextSchema,
   type ComposerProjectContext,
 } from "./composer-planner-schema";
+import { MAX_CLIP_TAKES } from "./clip-take-assets";
 
 /**
  * Wire protocol for the unified Composer chat agent.
@@ -96,6 +97,8 @@ const audioClipRefSchema = z
     scopeBarRange: optionalScopeBarRangeSchema,
     scopeHasOverlap: z.boolean().optional(),
     generationPrompt: boundedPromptSchema.optional(),
+    playingTake: z.number().int().positive().optional(),
+    takeNumbers: z.array(z.number().int().positive()).max(MAX_CLIP_TAKES).optional(),
   })
   .strict()
   .refine((value) => value.clipEndBeat >= value.clipStartBeat, {

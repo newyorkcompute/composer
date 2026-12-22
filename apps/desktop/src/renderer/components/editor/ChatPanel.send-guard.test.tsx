@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { resetMusicProviderSelectionForTest } from "@/hooks/music-provider-selection";
@@ -78,5 +78,40 @@ describe("ChatPanel send guard", () => {
     );
 
     expect(screen.getByRole("textbox", { name: "Composer prompt" })).toBeDisabled();
+  });
+
+  it("keeps a half-typed message when Try again is clicked", async () => {
+    const sendChatMessage = vi.fn();
+    mockUseComposerChat.mockReturnValue({
+      messages: [],
+      error: undefined,
+      isBusy: false,
+      sendChatMessage,
+      stop: vi.fn(),
+      clearError: vi.fn(),
+    });
+    mockUsePreviewActions.mockReturnValue({
+      ...mockUsePreviewActions(),
+      isRejecting: false,
+      controlsDisabled: false,
+    });
+    const panel = (chatRequest: string | null) => (
+      <ChatPanel
+        audioTarget={null}
+        chatRequest={chatRequest}
+        onAudioTargetClear={vi.fn()}
+        onAudioInpaintTargetClear={vi.fn()}
+        onAudioReferenceConditioningTargetClear={vi.fn()}
+        onAudioStemSeparationTargetClear={vi.fn()}
+      />
+    );
+    const { rerender } = render(panel(null));
+    const input = screen.getByRole("textbox", { name: "Composer prompt" });
+    fireEvent.change(input, { target: { value: "and then a" } });
+
+    rerender(panel("Try again"));
+
+    expect(sendChatMessage.mock.calls[0]).toContain("Try again");
+    expect(input).toHaveValue("and then a");
   });
 });
