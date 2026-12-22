@@ -109,7 +109,7 @@ With a key configured you can:
 4. Manage **Sound Profiles** (Music Finetunes) in Settings and apply a completed profile to later generations.
 5. Inspect local audio analysis on a clip, and optionally align generated audio to the beat grid.
 
-Prompt generation is capped at 30 seconds. Composition plans can run up to 10 minutes across chunks. Paid operations (upload, inpaint, stems, references, finetune training) ask for confirmation first. Video-to-music is not implemented.
+Prompt generation is capped at 30 seconds with ElevenLabs and 5 minutes with Google Lyria. Composition plans can run up to 10 minutes across chunks. Paid operations (upload, inpaint, stems, references, finetune training) ask for confirmation first. Video-to-music is not implemented.
 
 ## Projects
 

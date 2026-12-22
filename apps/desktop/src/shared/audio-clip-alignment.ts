@@ -544,8 +544,12 @@ export function buildCompactAlignmentSummary(
   tempoBpm: number,
   timelineClamped = false,
   evidence: BeatDetectionEvidence = UNAVAILABLE_BEAT_DETECTION_EVIDENCE,
+  defaultMode: AudioClipAlignmentMode = resolveDefaultAlignmentMode(
+    analysis,
+    tempoBpm,
+    evidence,
+  ),
 ): CompactAlignmentSummary {
-  const defaultMode = resolveDefaultAlignmentMode(analysis, tempoBpm, evidence);
   return {
     driftMs: analysis.driftMs,
     driftBeats: analysis.driftBeats,

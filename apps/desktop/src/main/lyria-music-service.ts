@@ -1,9 +1,11 @@
+import { detectAudioSignature } from "@composer/desktop/shared/import-file-signatures";
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
   LYRIA_CLIP_MAX_MS,
   LYRIA_CLIP_MODEL_ID,
+  LYRIA_SONG_MIN_MS,
   LYRIA_SONG_MODEL_ID,
 } from "@composer/desktop/shared/music-provider";
 
@@ -72,7 +74,12 @@ export function buildLyriaPrompt(input: {
   forceInstrumental?: boolean;
   includeDurationHint?: boolean;
 }): string {
-  const seconds = Math.max(1, Math.round(input.musicLengthMs / 1000));
+  // lyria-4 songs start at about 45 seconds; Composer trims to the range.
+  const lengthMs =
+    selectLyriaModel(input.musicLengthMs) === LYRIA_SONG_MODEL_ID
+      ? Math.max(input.musicLengthMs, LYRIA_SONG_MIN_MS)
+      : input.musicLengthMs;
+  const seconds = Math.max(1, Math.round(lengthMs / 1000));
   const lines = [input.prompt.trim()];
   if (input.includeDurationHint !== false) {
     lines.push(`Create a ${seconds}-second track.`);
@@ -229,6 +236,10 @@ export async function generateLyriaMusic(
         ...(input.previousInteractionId
           ? { previous_interaction_id: input.previousInteractionId }
           : {}),
+        // The clip model only returns MP3.
+        ...(model === LYRIA_SONG_MODEL_ID
+          ? { response_format: { type: "audio", mime_type: "audio/wav" } }
+          : {}),
       }),
       signal: timeout.signal,
     });
@@ -254,6 +265,10 @@ export async function generateLyriaMusic(
         generationMode: input.generationMode,
         provider: "lyria",
         modelId: model,
+        lyriaOutputFormat:
+          detectAudioSignature(parsed.audio) === "wav"
+            ? "audio/wav"
+            : "audio/mpeg",
         providerPrompt,
         ...(parsed.interactionId
           ? {

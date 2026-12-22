@@ -49,6 +49,7 @@ export const musicReferenceConditioningRequestSchema = z
       .max(MAX_REFERENCE_CONDITIONING_OUTPUT_MS),
     generation: musicReferenceConditioningGenerationSchema,
     conditionStrength: conditioningStrengthSchema,
+    forceInstrumental: z.boolean().optional(),
     confirmUploadCost: z.boolean(),
   })
   .strict()

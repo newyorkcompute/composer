@@ -15,8 +15,10 @@ import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import {
   buildElevenLabsMusicPrompt,
   resolveMusicGenerationTimingForRange,
+  resolveSongBarRange,
   DEFAULT_MUSIC_BAR_COUNT,
 } from "@/lib/music/elevenlabs-generation";
+import { MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
 import type { CompositionPlan } from "../../../shared/music-generation-schema";
 import {
   invokeMusicGenerate,
@@ -321,19 +323,45 @@ async function runGenerateAudio(
     barRange?: BarRange;
     trackId?: string;
     vocals?: boolean;
+    songLengthSeconds?: number;
   },
   deps: ChatToolDeps,
 ): Promise<ToolResult> {
+  const generationAtStart = deps.getProjectGeneration();
+  const { activeProviderId } = await window.composer.settings.getMusicProvider();
+  const { promptPathMaxMs } =
+    MUSIC_PROVIDER_CAPABILITIES[activeProviderId].duration;
+  const { songLengthSeconds } = input;
+  if (songLengthSeconds && songLengthSeconds * 1000 > promptPathMaxMs) {
+    return {
+      ok: false,
+      error: `The active music provider can generate up to ${promptPathMaxMs / 1000} seconds from a prompt. Use draftCompositionPlan for a full song.`,
+    };
+  }
+
   const store = deps.getStore();
   const project = store.committed;
-  const barRange = resolveBarRange(store, input);
-  const timing = resolveMusicGenerationTimingForRange(project, barRange);
+  const barRange = songLengthSeconds
+    ? resolveSongBarRange(
+        project,
+        (input.barRange ?? project.selection.barRange)?.startBar ?? 0,
+        songLengthSeconds,
+      )
+    : resolveBarRange(store, input);
+  const timing = resolveMusicGenerationTimingForRange(
+    project,
+    barRange,
+    promptPathMaxMs,
+  );
   const enrichedPrompt = buildElevenLabsMusicPrompt(
     input.prompt,
     project,
     timing.barCount,
+    {
+      forceInstrumental: !input.vocals,
+      fullSong: songLengthSeconds != null,
+    },
   );
-  const generationAtStart = deps.getProjectGeneration();
 
   let imported;
   try {
@@ -372,7 +400,8 @@ async function runGenerateAudio(
         barRange,
         maxDurationBeats: targetDurationBeats,
         trackId: input.trackId,
-        description: "ElevenLabs Music v2 audio layer",
+        fullSong: songLengthSeconds != null,
+        description: songLengthSeconds ? "Generated song" : "Generated audio",
       },
       deps,
     );
@@ -380,7 +409,7 @@ async function runGenerateAudio(
       status: "audio-generated",
       tool: "generateAudio",
       seconds: Math.round(timing.musicLengthMs / 1000),
-      wasClampedTo30s: timing.wasClamped,
+      wasShortenedToProviderLimit: timing.requestedLengthMs > promptPathMaxMs,
       barRange,
       targetTrack: preview.trackName,
       alignment: preview.alignment,
@@ -685,6 +714,7 @@ async function runGenerateAudioWithReference(
     negativeStyles?: string[];
     contextAdherence?: "low" | "medium" | "high";
     conditionStrength?: "low" | "medium" | "high" | "xhigh";
+    vocals?: boolean;
     confirmUploadCost?: boolean;
   },
   deps: ChatToolDeps,
@@ -785,6 +815,7 @@ async function runGenerateAudioWithReference(
           : {}),
       },
       conditionStrength,
+      forceInstrumental: !input.vocals,
       confirmUploadCost: input.confirmUploadCost ?? false,
       projectGeneration: generationAtStart,
     });

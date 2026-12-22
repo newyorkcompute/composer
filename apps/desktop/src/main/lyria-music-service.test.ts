@@ -101,4 +101,41 @@ describe("lyria-music-service", () => {
     expect(body.input).not.toContain("Create a 12-second track.");
     expect(result.metadata.sourceProviderSongId).toBe("interaction-2");
   });
+
+  it("requests WAV from lyria-4 and MP3 from the clip model", async () => {
+    const wav = Buffer.from("RIFF0000WAVEfmt ").toString("base64");
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ output_audio: { data: wav } }),
+    });
+    const generate = (musicLengthMs: number) =>
+      generateLyriaMusic(
+        {
+          requestId: "00000000-0000-4000-8000-000000000003",
+          prompt: "Night drive",
+          musicLengthMs,
+          generationMode: "prompt",
+        },
+        { apiKey: "gem-test", fetch: fetchImpl as unknown as typeof fetch },
+      );
+
+    const song = await generate(180_000);
+    await generate(20_000);
+
+    const bodies = fetchImpl.mock.calls.map(([, init]) =>
+      JSON.parse(String(init.body)),
+    );
+    expect(bodies[0]).toMatchObject({
+      model: "lyria-4",
+      response_format: { type: "audio", mime_type: "audio/wav" },
+    });
+    expect(bodies[1].response_format).toBeUndefined();
+    expect(song.metadata.lyriaOutputFormat).toBe("audio/wav");
+  });
+
+  it("asks lyria-4 for at least its shortest song", () => {
+    expect(
+      buildLyriaPrompt({ prompt: "Pads", musicLengthMs: 36_000 }),
+    ).toContain("Create a 45-second track.");
+  });
 });
