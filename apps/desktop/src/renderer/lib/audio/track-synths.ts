@@ -21,11 +21,18 @@ export class TrackSynths {
   private hats = new Map<string, Tone.NoiseSynth>();
   private poly = new Map<string, Tone.PolySynth>();
 
-  play(voice: TrackVoice, pitch: number, duration: number, time: number, velocity: number): void {
-    if (!getInstrument(voice.instrumentId).isDrumKit) {
-      const note = Tone.Frequency(pitch, "midi").toNote();
-      this.polySynth(voice).triggerAttackRelease(note, duration, time, velocity);
-    } else if (HAT_PITCHES.has(pitch)) {
+  /**
+   * Play a drum hit. Other instruments use `noteOn` and `releaseNote`, because a release
+   * that PolySynth queues itself cannot be taken back when the note is edited.
+   */
+  playHit(
+    voice: TrackVoice,
+    pitch: number,
+    duration: number,
+    time: number,
+    velocity: number,
+  ): void {
+    if (HAT_PITCHES.has(pitch)) {
       this.hatSynth(voice).triggerAttackRelease(duration, time, velocity);
     } else {
       const frequency = Tone.Frequency(pitch, "midi").toFrequency();

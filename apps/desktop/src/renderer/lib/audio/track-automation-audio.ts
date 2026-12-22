@@ -11,7 +11,7 @@ export type AutomationParamKind = "volume" | "pan";
 
 export type AppliedAutomationEvent = {
   kind: AutomationParamKind;
-  method: "cancelScheduledValues" | "setValueAtTime" | "linearRampToValueAtTime";
+  method: "cancelAndHoldAtTime" | "setValueAtTime" | "linearRampToValueAtTime";
   time: number;
   value: number;
 };
@@ -26,6 +26,7 @@ export type NormalizedAutomationEvent = {
 /** Minimal AudioParam surface used by Tone nodes. */
 export type ToneLikeParam = {
   cancelScheduledValues(time: number): void;
+  cancelAndHoldAtTime(time: number): void;
   setValueAtTime(value: number, time: number): void;
   linearRampToValueAtTime(value: number, time: number): void;
   value: number;
@@ -56,10 +57,12 @@ export function applyAutomationScheduleToParam(input: {
   const captured = input.events ?? [];
   const { param, schedule, audioStartTime, kind } = input;
 
-  param.cancelScheduledValues(audioStartTime);
+  // Hold, not just cancel: a ramp still running into this time, such as the end of the
+  // previous cycle pass, would otherwise snap back to the value it started from.
+  param.cancelAndHoldAtTime(audioStartTime);
   pushEvent(captured, {
     kind,
-    method: "cancelScheduledValues",
+    method: "cancelAndHoldAtTime",
     time: audioStartTime,
     value: schedule.initial.value,
   });
@@ -172,7 +175,7 @@ export function normalizeAutomationEvents(
     .filter(
       (event): event is AppliedAutomationEvent & {
         method: "setValueAtTime" | "linearRampToValueAtTime";
-      } => event.method !== "cancelScheduledValues",
+      } => event.method !== "cancelAndHoldAtTime",
     )
     .map((event) => ({
       kind: event.kind,
@@ -196,6 +199,7 @@ export function createTrackAutomationCaptureParams(): {
   const createParam = (initial: number): ToneLikeParam => ({
     value: initial,
     cancelScheduledValues(_time: number) {},
+    cancelAndHoldAtTime(_time: number) {},
     setValueAtTime(value: number, _time: number) {
       this.value = value;
     },
@@ -251,7 +255,7 @@ export function evaluateCapturedAutomationAtTime(
   fallback: number,
 ): number {
   const kindEvents = events
-    .filter((event) => event.kind === kind && event.method !== "cancelScheduledValues")
+    .filter((event) => event.kind === kind && event.method !== "cancelAndHoldAtTime")
     .sort((left, right) => left.time - right.time);
 
   if (kindEvents.length === 0) return fallback;

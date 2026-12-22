@@ -71,6 +71,7 @@ vi.mock("tone", () => {
     pan = {
       value: 0,
       cancelScheduledValues: vi.fn(),
+      cancelAndHoldAtTime: vi.fn(),
       setValueAtTime: vi.fn(),
       linearRampToValueAtTime: vi.fn(),
     };
@@ -152,6 +153,7 @@ vi.mock("tone", () => {
       id = toneId("Gain");
       gain = {
         cancelScheduledValues: vi.fn(),
+        cancelAndHoldAtTime: vi.fn(),
         setValueAtTime: vi.fn(),
         linearRampToValueAtTime: vi.fn(),
       };
@@ -887,36 +889,5 @@ describe("playbackEngine play control", () => {
     expect(playbackEngine.isPlaying()).toBe(false);
     expect(playbackEngine.getCurrentBeat()).toBe(8);
     expect(transport.start.mock.calls.length).toBe(startCallsBeforeSeek);
-  });
-
-  it("restarts transport at the cycle start when the wrap callback runs", async () => {
-    const project = cloneProject(DEMO_PROJECT);
-    project.lengthBars = 2;
-    project.tracks = project.tracks.map((track) =>
-      track.kind === "audio"
-        ? { ...track, clips: track.clips.filter((clip) => clip.startBeat < 4) }
-        : { ...track, clips: track.clips.filter((clip) => clip.startBeat < 4) },
-    );
-    playbackEngine.setCycleConfig(true, { startBeat: 0, endBeat: 4 });
-
-    await playbackEngine.play(project, 0);
-    transport.start.mockClear();
-
-    const segmentBoundary = playbackToneState.scheduledEvents
-      .filter(
-        (event) =>
-          event.time > 0 &&
-          !event.callback.toString().includes("triggerMetronomeClick") &&
-          !event.callback.toString().includes("extendPlayback") &&
-          !event.callback.toString().includes("applyTrackAutomation"),
-      )
-      .at(-1);
-    expect(segmentBoundary).toBeDefined();
-
-    void segmentBoundary!.callback(0);
-    await vi.waitFor(() => {
-      expect(transport.start).toHaveBeenCalled();
-    });
-    expect(playbackEngine.getCurrentBeat()).toBe(0);
   });
 });

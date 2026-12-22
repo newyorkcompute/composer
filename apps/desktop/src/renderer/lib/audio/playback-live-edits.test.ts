@@ -7,7 +7,7 @@ const tone = vi.hoisted(() => {
   return {
     scheduledEvents,
     triggerRelease: vi.fn(),
-    triggerAttackRelease: vi.fn(),
+    triggerAttack: vi.fn(),
     transport: {
       bpm: { value: 120 },
       seconds: 0,
@@ -46,7 +46,8 @@ vi.mock("tone", () => {
     dispose() {}
     releaseAll() {}
     triggerRelease = tone.triggerRelease;
-    triggerAttackRelease = tone.triggerAttackRelease;
+    triggerAttack = tone.triggerAttack;
+    triggerAttackRelease() {}
   }
   return {
     Volume: MockNode,
@@ -229,9 +230,10 @@ describe("playbackEngine live edits", () => {
     await settle();
 
     expectTransportUntouched();
-    expect(tone.transport.clear).toHaveBeenCalledTimes(1);
+    // The note's start and its release.
+    expect(tone.transport.clear).toHaveBeenCalledTimes(2);
     expect(fadeOutClip).not.toHaveBeenCalled();
-    expect(pendingTimes()).toEqual([5 * SECONDS_PER_BEAT]);
+    expect(pendingTimes()).toEqual([5 * SECONDS_PER_BEAT, 6 * SECONDS_PER_BEAT]);
   });
 
   it("releases only the held note that was deleted", async () => {
@@ -275,19 +277,19 @@ describe("playbackEngine live edits", () => {
     tone.transport.seconds = 2 * SECONDS_PER_BEAT;
     tone.scheduledEvents.length = 0;
     tone.triggerRelease.mockClear();
-    tone.triggerAttackRelease.mockClear();
+    tone.triggerAttack.mockClear();
 
     playbackEngine.loadProject(midiProject([[{ pitch: 48, startBeat: 1, durationBeats: 8 }]]));
     await settle();
 
     expect(tone.triggerRelease.mock.calls.map(([pitch]) => pitch)).toEqual([48]);
-    expect(pendingTimes()).toHaveLength(1);
-    const [event] = tone.scheduledEvents;
-    expect(event!.time).toBeCloseTo(2 * SECONDS_PER_BEAT + JOIN_LEAD_SECONDS, 6);
-    event!.callback(10);
-    const [pitch, duration] = tone.triggerAttackRelease.mock.calls[0]!;
-    expect(pitch).toBe(48);
-    expect(duration).toBeCloseTo(7 * SECONDS_PER_BEAT - JOIN_LEAD_SECONDS, 6);
+    const [start, end] = tone.scheduledEvents;
+    expect(start!.time).toBeCloseTo(2 * SECONDS_PER_BEAT + JOIN_LEAD_SECONDS, 6);
+    start!.callback(10);
+    expect(tone.triggerAttack.mock.calls.map(([pitch]) => pitch)).toEqual([48]);
+    // The note's first release is withdrawn, so it cannot cut the resumed note short.
+    expect(pendingTimes()).toHaveLength(2);
+    expect(end!.time).toBeCloseTo(9 * SECONDS_PER_BEAT, 6);
   });
 
   it("does not re-hit a drum note that started before the playhead", async () => {
@@ -325,7 +327,7 @@ describe("playbackEngine live edits", () => {
 
     playbackEngine.loadProject(midiProject(notes, "sub-bass"));
 
-    expect(tone.transport.clear).toHaveBeenCalledTimes(1);
+    expect(tone.transport.clear).toHaveBeenCalledTimes(2);
   });
 
   it("leaves a later clip alone when it loaded after playback began", async () => {
@@ -463,5 +465,182 @@ describe("playbackEngine live edits", () => {
     playbackEngine.loadProject({ ...audioProject([[]]), id: "another-project" });
 
     expect(playbackEngine.isPlaying()).toBe(false);
+  });
+
+  describe("in a cycle", () => {
+    const CYCLE = { startBeat: 0, endBeat: 4 };
+
+    /** Run scheduled events in order, moving the transport with them. */
+    async function advanceTo(beat: number): Promise<void> {
+      const fired = new Set<number>();
+      for (;;) {
+        const cleared = new Set(tone.transport.clear.mock.calls.map(([id]) => id));
+        const [event] = tone.scheduledEvents
+          .filter(
+            ({ id, time }) =>
+              !fired.has(id) && !cleared.has(id) && time >= tone.transport.seconds,
+          )
+          .sort((a, b) => a.time - b.time);
+        if (!event || event.time > beat * SECONDS_PER_BEAT) break;
+        fired.add(event.id);
+        tone.transport.seconds = event.time;
+        event.callback(event.time);
+        await settle();
+      }
+      tone.transport.seconds = beat * SECONDS_PER_BEAT;
+    }
+
+    async function playFromStart(project: ReturnType<typeof audioProject>) {
+      tone.scheduledEvents.length = 0;
+      tone.transport.clear.mockClear();
+      await playbackEngine.play(project, 0);
+      tone.transport.stop.mockClear();
+      tone.transport.start.mockClear();
+    }
+
+    const startBeats = (clipId: string) =>
+      sources.get(clipId)!.start.mock.calls.map(([time]) => time / SECONDS_PER_BEAT);
+
+    it("repeats on exact multiples of the cycle without touching the transport", async () => {
+      playbackEngine.setCycleConfig(true, CYCLE);
+      await playFromStart(audioProject([[{ id: "a", startBeat: 0, durationBeats: 8 }]]));
+
+      await advanceTo(199);
+
+      expectTransportUntouched();
+      const starts = sources.get("a")!.start.mock.calls;
+      expect(starts).toHaveLength(50);
+      starts.forEach(([time, offset, duration], pass) => {
+        expect(time).toBeCloseTo(pass * 4 * SECONDS_PER_BEAT, 9);
+        expect(offset).toBe(0);
+        expect(duration).toBeCloseTo(4 * SECONDS_PER_BEAT, 9);
+      });
+      expect(playbackEngine.getCurrentBeat()).toBeCloseTo(3, 9);
+      // Events that have played are dropped rather than piling up.
+      expect(pendingTimes().length).toBeLessThan(12);
+    });
+
+    it("applies an edit to passes that were already scheduled", async () => {
+      playbackEngine.setCycleConfig(true, CYCLE);
+      await playFromStart(audioProject([[{ id: "a", startBeat: 3, durationBeats: 1 }]]));
+      await advanceTo(2);
+
+      playbackEngine.loadProject(
+        audioProject([[{ id: "a", startBeat: 1, durationBeats: 1 }]]),
+      );
+      await settle();
+      await advanceTo(10);
+
+      expect(startBeats("a")).toEqual([5, 9]);
+    });
+
+    it("keeps a clip sounding when the new cycle does not cut it", async () => {
+      await playFromStart(
+        audioProject([
+          [{ id: "short", startBeat: 0, durationBeats: 3 }],
+          [{ id: "long", startBeat: 0, durationBeats: 16 }],
+        ]),
+      );
+      await advanceTo(2);
+
+      playbackEngine.setCycleConfig(true, CYCLE);
+      await settle();
+
+      expectTransportUntouched();
+      expect(fadeOutClip.mock.calls.map(([clipId]) => clipId)).toEqual(["long"]);
+      expect(playbackEngine.getCurrentBeat()).toBeCloseTo(2, 9);
+      await advanceTo(5);
+      expect(playbackEngine.getCurrentBeat()).toBeCloseTo(1, 9);
+      expect(startBeats("short")).toEqual([0, 4]);
+    });
+
+    it("jumps to the cycle start when the playhead is outside a new cycle", async () => {
+      await playFromStart(audioProject([[{ id: "a", startBeat: 0, durationBeats: 32 }]]));
+      await advanceTo(2);
+
+      playbackEngine.setCycleConfig(true, { startBeat: 8, endBeat: 12 });
+      await settle();
+
+      expectTransportUntouched();
+      expect(playbackEngine.getCurrentBeat()).toBeCloseTo(8, 9);
+    });
+
+    it("plays the downbeat in full after jumping into a new cycle", async () => {
+      await playFromStart(audioProject([[{ id: "a", startBeat: 8, durationBeats: 4 }]]));
+      await advanceTo(2);
+
+      playbackEngine.setCycleConfig(true, { startBeat: 8, endBeat: 12 });
+      await settle();
+      await advanceTo(3);
+
+      const [time, offset, duration] = sources.get("a")!.start.mock.calls[0]!;
+      expect(time).toBeCloseTo(2 * SECONDS_PER_BEAT + JOIN_LEAD_SECONDS, 9);
+      expect(offset).toBe(0);
+      expect(duration).toBeCloseTo(4 * SECONDS_PER_BEAT, 9);
+    });
+
+    it("keeps everything else playing while a slow file loads, then joins it", async () => {
+      playbackEngine.setCycleConfig(true, CYCLE);
+      const loop = { id: "loop", startBeat: 0, durationBeats: 4 };
+      await playFromStart(audioProject([[loop]]));
+      await advanceTo(1);
+
+      const loadNow = loadSource.getMockImplementation()!;
+      let finishLoad: () => void = () => {};
+      const loaded = new Promise<void>((resolve) => {
+        finishLoad = resolve;
+      });
+      loadSource.mockImplementation(async (clip, session) => {
+        if (clip.id === "slow") await loaded;
+        return loadNow(clip, session);
+      });
+      playbackEngine.loadProject(
+        audioProject([[loop], [{ id: "slow", startBeat: 0, durationBeats: 4 }]]),
+      );
+      await advanceTo(21);
+      expect(startBeats("loop")).toEqual([0, 4, 8, 12, 16, 20]);
+      expect(sources.has("slow")).toBe(false);
+
+      finishLoad();
+      await settle();
+      await advanceTo(25);
+      expect(startBeats("slow")[0]).toBeCloseTo(21 + JOIN_LEAD_SECONDS / SECONDS_PER_BEAT, 6);
+      expect(startBeats("slow").at(-1)).toBeCloseTo(24, 9);
+    });
+
+    it("starts in step with a cycle that was set while playback was loading", async () => {
+      const { start } = await import("tone");
+      let resumeAudio: () => void = () => {};
+      vi.mocked(start).mockReturnValueOnce(
+        new Promise<void>((resolve) => {
+          resumeAudio = resolve;
+        }),
+      );
+      const playing = playbackEngine.play(
+        audioProject([[{ id: "a", startBeat: 0, durationBeats: 32 }]]),
+        20,
+      );
+      playbackEngine.setCycleConfig(true, { startBeat: 0, endBeat: 8 });
+      resumeAudio();
+      await playing;
+
+      expect(playbackEngine.getCurrentBeat()).toBe(0);
+    });
+
+    it("plays on to the project end when the cycle is switched off", async () => {
+      playbackEngine.setCycleConfig(true, CYCLE);
+      await playFromStart(
+        audioProject([[{ id: "a", startBeat: 0, durationBeats: 32 }]], 2),
+      );
+      await advanceTo(6);
+
+      playbackEngine.setCycleConfig(false, null);
+      await settle();
+      await advanceTo(11.9);
+      expect(playbackEngine.isPlaying()).toBe(true);
+      expect(playbackEngine.getCurrentBeat()).toBeCloseTo(7.9, 6);
+      await advanceTo(12.1);
+      expect(playbackEngine.isPlaying()).toBe(false);
+    });
   });
 });

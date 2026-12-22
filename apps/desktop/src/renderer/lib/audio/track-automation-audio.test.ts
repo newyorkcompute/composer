@@ -19,10 +19,11 @@ function createMockParam(initial = 1): ToneLikeParam & {
   const calls: AppliedAutomationEvent[] = [];
   return {
     value: initial,
-    cancelScheduledValues(time: number) {
+    cancelScheduledValues() {},
+    cancelAndHoldAtTime(time: number) {
       calls.push({
         kind: "volume",
-        method: "cancelScheduledValues",
+        method: "cancelAndHoldAtTime",
         time,
         value: this.value,
       });

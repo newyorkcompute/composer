@@ -18,17 +18,6 @@ export const PLAYBACK_LOOKAHEAD_BEATS = 8;
 /** Refill this many beats before the scheduled window ends. */
 export const PLAYBACK_REFILL_LEAD_BEATS = 2;
 
-export function playbackLookaheadWindowEnd(
-  scheduleFromBeat: Beat,
-  contentHorizonBeat: Beat,
-  lookaheadBeats = PLAYBACK_LOOKAHEAD_BEATS,
-): Beat {
-  if (lookaheadBeats <= 0 || contentHorizonBeat <= scheduleFromBeat) {
-    return scheduleFromBeat;
-  }
-  return Math.min(contentHorizonBeat, scheduleFromBeat + lookaheadBeats);
-}
-
 export function isBeatInsideCycle(beat: Beat, cycleRange: CycleBeatRange): boolean {
   return beat >= cycleRange.startBeat && beat < cycleRange.endBeat - BOUNDARY_EPSILON;
 }

@@ -60,6 +60,7 @@ vi.mock("tone", () => {
     pan: {
       value: number;
       cancelScheduledValues: ReturnType<typeof vi.fn>;
+      cancelAndHoldAtTime: ReturnType<typeof vi.fn>;
       setValueAtTime: ReturnType<typeof vi.fn>;
       linearRampToValueAtTime: ReturnType<typeof vi.fn>;
     };
@@ -67,6 +68,7 @@ vi.mock("tone", () => {
       this.pan = {
         value: pan,
         cancelScheduledValues: vi.fn(),
+        cancelAndHoldAtTime: vi.fn(),
         setValueAtTime: vi.fn(),
         linearRampToValueAtTime: vi.fn(),
       };
@@ -153,6 +155,7 @@ vi.mock("tone", () => {
       gain = {
         value: 1,
         cancelScheduledValues: vi.fn(),
+        cancelAndHoldAtTime: vi.fn(),
         setValueAtTime: vi.fn(),
         linearRampToValueAtTime: vi.fn(),
       };

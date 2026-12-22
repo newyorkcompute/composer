@@ -7,7 +7,6 @@ import {
   normalizeBeatToCycle,
   PLAYBACK_LOOKAHEAD_BEATS,
   PLAYBACK_REFILL_LEAD_BEATS,
-  playbackLookaheadWindowEnd,
   playbackScheduleHorizonBeat,
   remainingDurationBeforeCycleEnd,
   resolvePlaybackStartBeat,
@@ -98,18 +97,6 @@ describe("playback-cycle", () => {
     it("exports lookahead constants", () => {
       expect(PLAYBACK_LOOKAHEAD_BEATS).toBe(8);
       expect(PLAYBACK_REFILL_LEAD_BEATS).toBe(2);
-    });
-
-    it("caps the window at content horizon", () => {
-      expect(playbackLookaheadWindowEnd(0, 64)).toBe(8);
-      expect(playbackLookaheadWindowEnd(20, 32)).toBe(28);
-      expect(playbackLookaheadWindowEnd(28, 32)).toBe(32);
-    });
-
-    it("handles inverted or zero-length ranges safely", () => {
-      expect(playbackLookaheadWindowEnd(32, 32)).toBe(32);
-      expect(playbackLookaheadWindowEnd(40, 32)).toBe(40);
-      expect(playbackLookaheadWindowEnd(0, 64, 0)).toBe(0);
     });
   });
 
