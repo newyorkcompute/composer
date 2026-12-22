@@ -18,6 +18,8 @@ import {
 import type { MusicStemSeparationRequest } from "@composer/desktop/shared/music-stem-separation-schema";
 import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 
+import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+
 import type { GeminiSettingsService } from "../gemini-settings-service";
 import {
   generateLyriaMusic,
@@ -117,7 +119,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
       return {
         kind: MUSIC_INPAINT_CONFIRMATION_REQUIRED_KIND,
         message: songId
-          ? "Google could not continue this song's editing session, which it only keeps for a limited time. Upload the clip audio to make this edit as a new paid request?"
+          ? "Google could not continue this song's editing session, which it only keeps for a limited time. Upload the clip audio to make this edit as a new paid request? Lyria rejects uploads that contain vocals."
           : "Lyria needs the source clip audio to edit this region. Continue to upload it for this paid request?",
         requiresUpload: true,
       };
@@ -176,22 +178,21 @@ export class LyriaMusicProvider implements MusicAudioProvider {
         requiresUpload: true,
       };
     }
-    if (!session.readAsset) {
-      throw new MusicCapabilityUnsupportedError(
-        this.id,
-        "referenceConditioning",
+    if (!request.upload) {
+      throw new MusicGenerationError(
+        "The reference audio was not prepared for Lyria. Try again.",
       );
     }
 
+    const { wav, referenceRangeMs } = request.upload;
     const apiKey = await this.deps.settings.resolveApiKey();
-    const bytes = await session.readAsset(request.assetPath, session.signal);
     const musicLengthMs = Math.max(
       request.outputDurationMs,
       LYRIA_SONG_MIN_MS,
     );
     const prompt = [
       request.generation.text.trim(),
-      `Using the tempo, groove, and palette of this instrumental reference between ${formatMs(request.referenceRangeMs.startMs)} and ${formatMs(request.referenceRangeMs.endMs)}, compose a new track.`,
+      `Using the tempo, groove, and palette of this instrumental reference between ${formatMs(referenceRangeMs.startMs)} and ${formatMs(referenceRangeMs.endMs)}, compose a new track.`,
     ]
       .filter(Boolean)
       .join("\n");
@@ -202,10 +203,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
         prompt,
         musicLengthMs,
         forceInstrumental: request.forceInstrumental,
-        audioReference: {
-          bytes,
-          mimeType: mimeTypeFromAssetPath(request.assetPath),
-        },
+        audioReference: { bytes: wav, mimeType: "audio/wav" },
         generationMode: "referenceConditioning",
         model: LYRIA_SONG_MODEL_ID,
       },

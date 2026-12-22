@@ -13,7 +13,7 @@ function describeBlock(
   switch (code) {
     case "prohibited_content":
       return uploadedAudio
-        ? "Google rejected the uploaded audio, most likely because it heard vocals or speech. Lyria only accepts instrumental audio. Choose an instrumental part and try again."
+        ? "Google rejected the uploaded audio, most likely because it heard vocals or speech. Lyria only accepts instrumental audio. Use a clip without vocals."
         : "Google blocked this request. This can happen when a prompt imitates a real artist or voice, or uses existing lyrics. Describe the sound instead.";
     case "recitation":
       return `Google's copyright filter blocked this request because the result was too close to existing music. ${REWORD_ADVICE}`;
@@ -47,7 +47,7 @@ export class LyriaRequestError extends MusicGenerationError {
         input.message ??
         (code
           ? `Lyria returned ${code}.`
-          : `Lyria returned HTTP ${input.httpStatus}.`),
+          : `Lyria returned error ${input.code ?? input.httpStatus ?? "without details"}.`),
     );
     this.mayBeExpiredSession =
       input.chained &&

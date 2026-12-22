@@ -193,7 +193,11 @@ describe("LyriaMusicProvider", () => {
         requestId: "00000000-0000-4000-8000-000000000007",
         projectGeneration: 1,
         assetPath: "assets/clip.mp3",
-        referenceRangeMs: { startMs: 0, endMs: 8_000 },
+        referenceRangeMs: { startMs: 60_000, endMs: 68_000 },
+        upload: {
+          wav: new Uint8Array([7]),
+          referenceRangeMs: { startMs: 0, endMs: 8_000 },
+        },
         outputDurationMs: 8_000,
         generation: {
           text: "Match this groove",
@@ -220,6 +224,7 @@ describe("LyriaMusicProvider", () => {
     const input = generate.mock.calls[0]![0];
     expect(input.forceInstrumental).not.toBe(false);
     expect(input.prompt).toContain("between 0:00 and 0:08");
+    expect(input.audioReference?.bytes).toEqual(new Uint8Array([7]));
   });
 
   describe("editing a song whose session expired", () => {

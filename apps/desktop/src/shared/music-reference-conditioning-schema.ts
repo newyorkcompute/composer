@@ -35,6 +35,24 @@ export const musicReferenceConditioningGenerationSchema = z
   })
   .strict();
 
+/** 30 seconds of 48 kHz 16-bit stereo, with room for the header. */
+const MAX_REFERENCE_UPLOAD_BYTES =
+  (MAX_CONDITIONING_REFERENCE_RANGE_MS / 1000) * 48_000 * 4 + 1024;
+
+const musicReferenceUploadSchema = z
+  .object({
+    wav: z
+      .custom<Uint8Array>((value) => value instanceof Uint8Array)
+      .refine((wav) => wav.byteLength <= MAX_REFERENCE_UPLOAD_BYTES, {
+        message: "Reference audio is too long.",
+      }),
+    /** The selected audio, relative to the WAV. */
+    referenceRangeMs: millisecondRangeSchema,
+  })
+  .strict();
+
+export type MusicReferenceUpload = z.infer<typeof musicReferenceUploadSchema>;
+
 export const musicReferenceConditioningRequestSchema = z
   .object({
     requestId: musicRequestIdSchema,
@@ -51,6 +69,8 @@ export const musicReferenceConditioningRequestSchema = z
     conditionStrength: conditioningStrengthSchema,
     forceInstrumental: z.boolean().optional(),
     confirmUploadCost: z.boolean(),
+    /** Only the selected audio. Lyria needs it; ElevenLabs reads the asset. */
+    upload: musicReferenceUploadSchema.optional(),
   })
   .strict()
   .superRefine((request, ctx) => {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { resolveUploadRangeMs, stageReferenceUpload } from "./stage-reference-upload";
+import { cutReferenceUpload, resolveUploadRangeMs } from "./cut-reference-upload";
 
 vi.mock("@/lib/audio/asset-byte-cache", () => ({
   assetByteCache: {
@@ -8,9 +8,7 @@ vi.mock("@/lib/audio/asset-byte-cache", () => ({
   },
 }));
 
-const importAudioData = vi.fn();
-
-describe("stageReferenceUpload", () => {
+describe("cutReferenceUpload", () => {
   beforeEach(() => {
     vi.stubGlobal(
       "OfflineAudioContext",
@@ -22,30 +20,25 @@ describe("stageReferenceUpload", () => {
         }
       },
     );
-    importAudioData
-      .mockReset()
-      .mockResolvedValue({ assetPath: "assets/upload.wav" });
-    vi.stubGlobal("window", { composer: { files: { importAudioData } } });
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("stages only the selected audio", async () => {
-    const staged = await stageReferenceUpload({
-      assetPath: "assets/song.mp3",
-      referenceRangeMs: { startMs: 10_000, endMs: 14_000 },
-      projectGeneration: 2,
-    });
+  it("cuts out only the selected audio", async () => {
+    const { wav, referenceRangeMs } = await cutReferenceUpload(
+      "assets/song.mp3",
+      { startMs: 10_000, endMs: 14_000 },
+    );
 
-    expect(staged).toEqual({
-      assetPath: "assets/upload.wav",
-      referenceRangeMs: { startMs: 0, endMs: 4_000 },
-    });
-    const [name, wav, context] = importAudioData.mock.calls[0]!;
-    expect(name).toMatch(/\.wav$/);
-    expect(context).toEqual({ projectGeneration: 2 });
+    expect(referenceRangeMs).toEqual({ startMs: 0, endMs: 4_000 });
     expect(wav.byteLength).toBe(44 + 4 * 48_000 * 2 * 2);
     const view = new DataView(wav.buffer, wav.byteOffset);
     expect(view.getInt16(44, true)).toBeGreaterThan(16_000);
+  });
+
+  it("refuses bars past the end of the audio", async () => {
+    await expect(
+      cutReferenceUpload("assets/song.mp3", { startMs: 24_000, endMs: 28_000 }),
+    ).rejects.toThrow("past the end");
   });
 });
 
