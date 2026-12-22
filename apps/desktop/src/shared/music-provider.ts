@@ -23,6 +23,7 @@ export type MusicProviderCapability =
   | "inpaint"
   | "referenceConditioning"
   | "stemSeparation"
+  | "addLayer"
   | "finetunes"
   | "progressStreaming"
   | "multiTurnEdit";
@@ -45,6 +46,8 @@ export interface MusicProviderCapabilities {
   inpaint: boolean;
   referenceConditioning: boolean;
   stemSeparation: boolean;
+  /** Writes one new part that fits a mix, returned on its own. */
+  addLayer: boolean;
   finetunes: boolean;
   /** Detailed SSE / incremental progress while audio arrives. */
   progressStreaming: boolean;
@@ -64,6 +67,7 @@ export const ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities =
     inpaint: true,
     referenceConditioning: true,
     stemSeparation: true,
+    addLayer: false,
     finetunes: true,
     progressStreaming: true,
     multiTurnEdit: false,
@@ -84,6 +88,7 @@ export const LYRIA_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
   inpaint: true,
   referenceConditioning: true,
   stemSeparation: false,
+  addLayer: true,
   finetunes: false,
   progressStreaming: false,
   multiTurnEdit: true,
@@ -107,6 +112,8 @@ export const LYRIA_CLIP_MODEL_ID = "lyria-3-clip-preview" as const;
 export const LYRIA_SONG_MODEL_ID = "lyria-4" as const;
 export const LYRIA_CLIP_MAX_MS = 30_000;
 export const LYRIA_SONG_MIN_MS = 45_000;
+/** Longest audio Lyria accepts as an upload or returns. */
+export const LYRIA_MAX_UPLOAD_MS = 300_000;
 /** Shortest audio Lyria accepts as an upload. */
 export const LYRIA_MIN_UPLOAD_MS = 3_000;
 

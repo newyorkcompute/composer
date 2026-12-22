@@ -1,3 +1,4 @@
+import type { MusicLayerRequest, MusicLayerResult } from "./music-layer-schema";
 import type {
   ComposerPlan,
   ComposerRequest,
@@ -74,6 +75,7 @@ export const IPC_CHANNELS = {
   musicGenerate: "music:generate",
   musicInpaint: "music:inpaint",
   musicGenerateWithReference: "music:generate-with-reference",
+  musicAddLayer: "music:add-layer",
   musicSeparateStems: "music:separate-stems",
   musicPlan: "music:plan",
   musicCancel: "music:cancel",
@@ -249,6 +251,9 @@ export interface ComposerDesktopApi {
       | MusicProviderFailureEnvelope
       | MusicReferenceConditioningConfirmationRequiredEnvelope
     >;
+    addLayer(
+      request: MusicLayerRequest,
+    ): Promise<MusicLayerResult | MusicProviderFailureEnvelope>;
     separateStems(
       request: MusicStemSeparationRequest,
     ): Promise<

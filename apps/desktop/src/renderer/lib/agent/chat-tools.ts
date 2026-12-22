@@ -89,6 +89,10 @@ import {
   resolveClipGroupItems,
 } from "@/lib/agent/chat-tools-clip-edit";
 import { buildEditNotesResult } from "@/lib/agent/chat-tools-note-edit";
+import {
+  LayerProjectChangedError,
+  runAddLayer,
+} from "@/lib/agent/chat-tools-add-layer";
 import { runAnalyzeAudioTool } from "@/lib/agent/chat-tools-analyze-audio";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
@@ -1360,6 +1364,25 @@ export async function executeChatTool(
           input as Parameters<typeof runGenerateAudioWithReference>[0],
           deps,
         );
+
+      case "addLayer":
+        try {
+          return await runAddLayer(
+            input as Parameters<typeof runAddLayer>[0],
+            deps,
+          );
+        } catch (error) {
+          if (
+            isMusicCancelledError(error) ||
+            error instanceof LayerProjectChangedError
+          ) {
+            return MUSIC_CANCELLED_RESULT;
+          }
+          if (error instanceof MusicGenerationError) {
+            return musicProviderFailureResult(error);
+          }
+          throw error;
+        }
 
       case "separateAudioStems":
         return await runSeparateAudioStems(

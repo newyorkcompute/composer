@@ -1,3 +1,4 @@
+import { musicLayerPromptSchema } from "./music-layer-schema";
 import {
   LYRIA_MUSIC_PROVIDER_CAPABILITIES,
   LYRIA_SONG_MIN_MS,
@@ -343,6 +344,26 @@ export const AGENT_TOOL_DEFINITIONS = {
         .describe(
           "Must be true before uploading source audio when no provider song ID is stored.",
         ),
+    }),
+  },
+  addLayer: {
+    description:
+      "Google Lyria only. Write one new instrumental part that fits what is already playing in the selected bars, such as a bassline, pad or drums, and put it on its own new track. Lyria hears a mix of those bars. The user's audio is never changed. Makes two paid requests, so call it without confirmUploadCost first to get the message to show the user.",
+    inputSchema: z.object({
+      prompt: musicLayerPromptSchema.shape.description.describe(
+        "The new part, starting with an article: its instrument, character and rhythm. For example: a warm, round, syncopated analog bassline.",
+      ),
+      part: musicLayerPromptSchema.shape.part.describe(
+        "The short name of the new part, for example: synth bass.",
+      ),
+      otherParts: musicLayerPromptSchema.shape.otherParts.describe(
+        "What is already playing in those bars and must be left out of the new track, for example: the drums and the plucked synth. Take it from the project's tracks.",
+      ),
+      barRange: optionalBarRange,
+      confirmUploadCost: z
+        .boolean()
+        .optional()
+        .describe("True only after the user agreed to the upload and cost."),
     }),
   },
   separateAudioStems: {

@@ -37,6 +37,8 @@ export type LyriaGenerateInput = {
   };
   generationMode: MusicGenerationSuccessMetadata["generationMode"];
   model?: LyriaModelId;
+  /** Names the length in the prompt. Off when Lyria should follow its input. */
+  includeDurationHint?: boolean;
 };
 
 type LyriaContentBlock = {
@@ -180,7 +182,7 @@ function toLyriaInput(input: LyriaGenerateInput): unknown {
     prompt: input.prompt,
     musicLengthMs: input.musicLengthMs,
     forceInstrumental: input.forceInstrumental,
-    includeDurationHint: input.generationMode !== "inpaint",
+    includeDurationHint: input.includeDurationHint,
   });
   if (!input.audioReference) {
     return text;
@@ -264,7 +266,7 @@ export async function generateLyriaMusic(
       prompt: input.prompt,
       musicLengthMs: input.musicLengthMs,
       forceInstrumental: input.forceInstrumental,
-      includeDurationHint: input.generationMode !== "inpaint",
+      includeDurationHint: input.includeDurationHint,
     });
     return {
       audio: parsed.audio,
