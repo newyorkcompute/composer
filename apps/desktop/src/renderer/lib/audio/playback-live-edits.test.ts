@@ -269,6 +269,54 @@ describe("playbackEngine live edits", () => {
     expect(tone.transport.clear).not.toHaveBeenCalledWith(imminentEvent!.id);
   });
 
+  it("picks a held note back up when its clip moves under the playhead", async () => {
+    await playbackEngine.play(midiProject([[{ pitch: 48, startBeat: 0, durationBeats: 8 }]]), 0);
+    fireUntil(2);
+    tone.transport.seconds = 2 * SECONDS_PER_BEAT;
+    tone.scheduledEvents.length = 0;
+    tone.triggerRelease.mockClear();
+    tone.triggerAttackRelease.mockClear();
+
+    playbackEngine.loadProject(midiProject([[{ pitch: 48, startBeat: 1, durationBeats: 8 }]]));
+    await settle();
+
+    expect(tone.triggerRelease.mock.calls.map(([pitch]) => pitch)).toEqual([48]);
+    expect(pendingTimes()).toHaveLength(1);
+    const [event] = tone.scheduledEvents;
+    expect(event!.time).toBeCloseTo(2 * SECONDS_PER_BEAT + JOIN_LEAD_SECONDS, 6);
+    event!.callback(10);
+    const [pitch, duration] = tone.triggerAttackRelease.mock.calls[0]!;
+    expect(pitch).toBe(48);
+    expect(duration).toBeCloseTo(7 * SECONDS_PER_BEAT - JOIN_LEAD_SECONDS, 6);
+  });
+
+  it("does not re-hit a drum note that started before the playhead", async () => {
+    const drums = (startBeat: number) =>
+      midiProject([[{ pitch: 36, startBeat, durationBeats: 4 }]], "drum-kit");
+    await playThenReachBeat(drums(0), 2);
+
+    playbackEngine.loadProject(drums(1));
+    await settle();
+
+    expect(pendingTimes()).toEqual([]);
+  });
+
+  it("schedules automation up to the new end when the project gets longer", async () => {
+    const clips = [[{ id: "a", startBeat: 0, durationBeats: 8 }]];
+    await playThenReachBeat(audioProject(clips, 8), 2);
+    const schedule = vi.spyOn(
+      playbackEngine as unknown as {
+        scheduleTrackAutomationForWindow: (project: unknown, from: number, until: number) => void;
+      },
+      "scheduleTrackAutomationForWindow",
+    );
+
+    playbackEngine.loadProject(audioProject(clips, 16));
+
+    expect(schedule).toHaveBeenCalledTimes(1);
+    expect(schedule.mock.calls[0]!.slice(1, 3)).toEqual([2, 64]);
+  });
+
   it("drops the old instrument's notes at once when the instrument changes", async () => {
     const notes = [[{ pitch: 60, startBeat: 4, durationBeats: 1 }]];
     await playThenReachBeat(midiProject(notes), 2);

@@ -4,6 +4,7 @@ import {
   barsToBeats,
   expandedAudioClipIterations,
   type AudioClip,
+  type MidiNote,
   type Project,
   type Track,
 } from "@/lib/project";
@@ -11,6 +12,7 @@ import { type MeterWaveformValue, type TrackMeterDisplay } from "./meter-levels"
 import { PlaybackMeters } from "./playback-meters";
 import { meterAnimationRunner } from "./meter-animation-runner";
 import {
+  getInstrument,
   resolveTrackInstrumentId,
   type InstrumentId,
 } from "./instruments";
@@ -563,10 +565,15 @@ class PlaybackEngine {
     if (cycleChanged || previousTempo !== project.tempo) {
       void this.rescheduleFromCurrentBeat();
     } else {
-      if (previousAutomationSignature !== trackMixAutomationSignature(project)) {
+      const endChanged = previousEndBeat !== this.endBeat;
+      // Automation is scheduled up to the project end, so moving the end changes it too.
+      if (
+        endChanged ||
+        previousAutomationSignature !== trackMixAutomationSignature(project)
+      ) {
         this.rescheduleTrackAutomationFromCurrentBeat();
       }
-      if (previousEndBeat !== this.endBeat) this.rescheduleHorizon();
+      if (endChanged) this.rescheduleHorizon();
     }
     void this.syncArrangement();
   }
@@ -627,6 +634,35 @@ class PlaybackEngine {
       if (!entry) continue;
       this.arrangement.set(key, entry);
       this.scheduleClip(entry, window, playGeneration, this.segmentState.current());
+      if (entry.kind === "midi") {
+        this.resumeHeldNotes(entry, window, playGeneration, this.segmentState.current());
+      }
+    }
+  }
+
+  /** Pick up notes an edit left under the playhead, as audio clips rejoin part-way. */
+  private resumeHeldNotes(
+    entry: ScheduledMidiClip,
+    window: ScheduleWindow,
+    playGeneration: number,
+    segmentGeneration: number,
+  ): void {
+    // A drum hit is all attack, so resuming one would sound like an extra hit.
+    if (getInstrument(entry.instrumentId).isDrumKit) return;
+    const handedOver = entry.notes.map(({ note }) => `${note.pitch}:${note.startBeat}`);
+    for (const note of midiNotesForPlayback(entry.clip)) {
+      const isHeld =
+        note.startBeat < window.fromBeat - SCHEDULE_BOUNDARY_EPSILON &&
+        note.startBeat + note.durationBeats > window.fromBeat;
+      if (!isHeld || handedOver.includes(`${note.pitch}:${note.startBeat}`)) continue;
+      this.scheduleNote(
+        entry,
+        note,
+        window.fromBeat,
+        window,
+        playGeneration,
+        segmentGeneration,
+      );
     }
   }
 
@@ -774,35 +810,52 @@ class PlaybackEngine {
     playGeneration: number,
     segmentGeneration: number,
   ): void {
-    if (!this.project) return;
-    const { track, clip } = entry;
-    const secondsPerBeat = 60 / this.project.tempo;
-    const contentHorizonBeat = this.scheduleHorizon(this.startBeat);
-    const voice = this.trackVoice(track);
-
-    for (const note of midiNotesForPlayback(clip, window.fromBeat, window.untilBeat)) {
-      const event = midiLookaheadScheduleEvent(
+    for (const note of midiNotesForPlayback(
+      entry.clip,
+      window.fromBeat,
+      window.untilBeat,
+    )) {
+      this.scheduleNote(
+        entry,
+        note,
         note.startBeat,
-        note.durationBeats,
-        this.startBeat,
-        window.fromBeat,
-        window.untilBeat,
-        contentHorizonBeat,
-        this.cycleEnabled,
-        this.cycleRange,
+        window,
+        playGeneration,
+        segmentGeneration,
       );
-      if (!event) continue;
-
-      const time = event.transportDelayBeats * secondsPerBeat;
-      const duration = midiPlaybackDurationSeconds(event.playDurationBeats, secondsPerBeat);
-      const vel = note.velocity / 127;
-
-      const eventId = Tone.getTransport().schedule((t) => {
-        if (!this.isCurrentSegment(playGeneration, segmentGeneration)) return;
-        this.synths.play(voice, note.pitch, duration, t, vel);
-      }, time);
-      entry.notes.push({ eventId, note });
     }
+  }
+
+  /** Schedule a note to sound from `onsetBeat` until its own end. */
+  private scheduleNote(
+    entry: ScheduledMidiClip,
+    note: MidiNote,
+    onsetBeat: number,
+    window: ScheduleWindow,
+    playGeneration: number,
+    segmentGeneration: number,
+  ): void {
+    if (!this.project) return;
+    const secondsPerBeat = 60 / this.project.tempo;
+    const event = midiLookaheadScheduleEvent(
+      onsetBeat,
+      note.startBeat + note.durationBeats - onsetBeat,
+      this.startBeat,
+      window.fromBeat,
+      window.untilBeat,
+      this.scheduleHorizon(this.startBeat),
+      this.cycleEnabled,
+      this.cycleRange,
+    );
+    if (!event) return;
+
+    const voice = this.trackVoice(entry.track);
+    const duration = midiPlaybackDurationSeconds(event.playDurationBeats, secondsPerBeat);
+    const eventId = Tone.getTransport().schedule((time) => {
+      if (!this.isCurrentSegment(playGeneration, segmentGeneration)) return;
+      this.synths.play(voice, note.pitch, duration, time, note.velocity / 127);
+    }, event.transportDelayBeats * secondsPerBeat);
+    entry.notes.push({ eventId, note });
   }
 
   private scheduleAudioClip(
