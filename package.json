@@ -31,6 +31,7 @@
     "test": "nx run desktop:test",
     "test:coverage": "nx run desktop:test-coverage",
     "typecheck": "nx run desktop:typecheck",
+    "doctor:changed": "nx run desktop:doctor-changed",
     "smoke": "nx run desktop:smoke",
     "smoke:packaged": "nx run desktop:smoke-packaged",
     "package:mac": "nx run desktop:make",
