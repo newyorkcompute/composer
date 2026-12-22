@@ -19,6 +19,7 @@
 Most AI music tools are one-shot generators: you get a clip, and then you're stuck. Composer is a desktop DAW you can stay inside. Bring your own audio, ask for a part that fits it, change a few bars, and keep going.
 
 - **Layers that fit:** select some bars, ask for "a warm bassline", and get it on its own track, in time (with Google Lyria)
+- **Takes:** say "try again" or "less busy" and the clip keeps every version. Switch between them while the song plays, at matched loudness
 - **Edits that stay put:** regenerate only the bars you select and keep the rest of the clip
 - **Loops that lock:** drop in a loop and it matches the project tempo
 - **Playback that keeps going:** move, trim, and loop while the music plays

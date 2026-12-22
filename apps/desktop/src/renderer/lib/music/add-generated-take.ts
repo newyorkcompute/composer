@@ -169,4 +169,4 @@ export function commitGeneratedTake(
 }
 
 export const TAKE_NOTE =
-  "The new version is now playing as another take of the same clip. Earlier takes are kept. The user can switch between them, or remove them, under Takes in the clip panel, also while the song plays. Takes are matched in loudness.";
+  "The new version is now playing as another take of the same clip. Earlier takes are kept. The user can switch between them, or remove them, under Takes after double-clicking the clip, also while the song plays. Takes are matched in loudness.";

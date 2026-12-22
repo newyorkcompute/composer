@@ -20,12 +20,19 @@ export function isPointerInsideComposerPanel(target: EventTarget | null): boolea
   return isPointerInsideSelector(target, ".editor-composer");
 }
 
+/** Whether a pointer target lies inside the transport bar, such as on Play. */
+export function isPointerInsideTransport(target: EventTarget | null): boolean {
+  return isPointerInsideSelector(target, ".editor-transport");
+}
+
 /** Whether a pointer target lies inside UI that should not clear track selection. */
 export function isPointerInsideSelectionSafeChrome(
   target: EventTarget | null,
 ): boolean {
   return (
-    isPointerInsideBottomEditor(target) || isPointerInsideComposerPanel(target)
+    isPointerInsideBottomEditor(target) ||
+    isPointerInsideComposerPanel(target) ||
+    isPointerInsideTransport(target)
   );
 }
 

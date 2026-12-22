@@ -37,6 +37,9 @@ function mockElement(
         if (selector === ".editor-composer" && node.dataset.editorComposer === "true") {
           return node;
         }
+        if (selector === ".editor-transport" && node.dataset.editorTransport === "true") {
+          return node;
+        }
         node = node.parent;
       }
       return null;
@@ -87,6 +90,13 @@ describe("track-selection-outside-click", () => {
     expect(isPointerInsideComposerPanel(child as unknown as EventTarget)).toBe(true);
     expect(isPointerInsideComposerPanel(null)).toBe(false);
     expect(isPointerInsideComposerPanel({} as EventTarget)).toBe(false);
+  });
+
+  it("keeps the selection when Play is pressed", () => {
+    const play = mockElement({}, mockElement({ editorTransport: "true" }));
+    expect(isPointerInsideSelectionSafeChrome(play as unknown as EventTarget)).toBe(
+      true,
+    );
   });
 
   it("treats bottom editor and Composer panel as selection-safe chrome", () => {
