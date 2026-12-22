@@ -381,16 +381,15 @@ async function runGenerateAudio(
       };
     }
   }
-  let barRange = songLengthSeconds
-    ? resolveSongBarRange(
-        project,
-        (takeRange ?? input.barRange ?? project.selection.barRange)?.startBar ??
-          0,
-        songLengthSeconds,
-      )
-    : (takeRange ?? resolveBarRange(store, input));
-  // A new take always covers the whole clip.
-  if (takeRange && takeRange.endBar > barRange.endBar) barRange = takeRange;
+  let barRange =
+    takeRange ??
+    (songLengthSeconds
+      ? resolveSongBarRange(
+          project,
+          (input.barRange ?? project.selection.barRange)?.startBar ?? 0,
+          songLengthSeconds,
+        )
+      : resolveBarRange(store, input));
   let timing = resolveMusicGenerationTimingForRange(
     project,
     barRange,

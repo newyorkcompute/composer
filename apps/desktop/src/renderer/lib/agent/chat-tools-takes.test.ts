@@ -277,6 +277,18 @@ describe("generateAudio with newTakeOfClipId", () => {
     });
   });
 
+  it("keeps a take matched to the clip length even when songLengthSeconds is longer", async () => {
+    const editor = setup();
+    await editor.run("generateAudio", {
+      ...tryAgain,
+      songLengthSeconds: 180,
+    });
+
+    expect(invokeMusicGenerate.mock.calls[0]![0]).toMatchObject({
+      musicLengthMs: 4_000,
+    });
+  });
+
   it("refuses a Lyria take that exceeds the five-minute limit", async () => {
     const longClip: AudioClip = { ...clip, startBeat: 0, durationBeats: 640 };
     const result = await setup({
