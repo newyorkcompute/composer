@@ -37,6 +37,19 @@ describe("mapAudioAnalysisSourceRange", () => {
     expect(result.usedBarRange).toEqual({ startBar: 1, endBar: 2 });
   });
 
+  it("follows the file's own tempo for a tempo-matched clip", () => {
+    // 16 beats recorded at 90 BPM last 10.67 seconds, whatever the project tempo.
+    const matched = { ...clip, sourceSecondsPerBeat: 60 / 90 };
+    const timeline = { tempoBpm: 120, beatsPerBar: 4 };
+    const whole = mapAudioAnalysisSourceRange(matched, timeline);
+    const secondBar = mapAudioAnalysisSourceRange(matched, {
+      ...timeline,
+      barRange: { startBar: 1, endBar: 2 },
+    });
+    expect(whole.ok && whole.range.durationSeconds).toBeCloseTo(10.667, 3);
+    expect(secondBar.ok && secondBar.range.startSeconds).toBeCloseTo(2.667, 3);
+  });
+
   it("rejects partial overlap", () => {
     const result = mapAudioAnalysisSourceRange(clip, {
       tempoBpm: 120,

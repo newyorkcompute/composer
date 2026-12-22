@@ -11,7 +11,7 @@ import {
   type AudioAnalysisCacheStatus,
   type AudioAnalysisRequestKey,
 } from "@/lib/audio/audio-analysis-cache";
-import type { AudioAnalysisClipContext } from "@/lib/audio/audio-analysis-range";
+import { audioAnalysisClipContext } from "@/lib/audio/audio-analysis-range";
 import type { BarRange } from "@/lib/project";
 import type { ScalarAnalysisField } from "@composer/desktop/shared/audio-analysis-schema";
 
@@ -61,12 +61,7 @@ export function useAudioAnalysis({
     }
     const created = createAudioAnalysisRequestKey({
       assetPath: clip.assetPath,
-      clip: {
-        clipId: clip.id,
-        startBeat: clip.startBeat,
-        durationBeats: clip.durationBeats,
-        sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
-      },
+      clip: audioAnalysisClipContext(clip),
       timeline: { tempoBpm, beatsPerBar, barRange },
       namespace,
     });
@@ -95,15 +90,9 @@ export function useAudioAnalysis({
 
   const analyze = useCallback(() => {
     if (!clip || validationError) return;
-    const clipContext: AudioAnalysisClipContext = {
-      clipId: clip.id,
-      startBeat: clip.startBeat,
-      durationBeats: clip.durationBeats,
-      sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
-    };
     audioAnalysisCache.request({
       assetPath: clip.assetPath,
-      clip: clipContext,
+      clip: audioAnalysisClipContext(clip),
       timeline: { tempoBpm, beatsPerBar, barRange },
       namespace,
     });

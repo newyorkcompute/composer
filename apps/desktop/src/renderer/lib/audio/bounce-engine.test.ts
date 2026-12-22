@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEMO_PROJECT } from "@/lib/project";
+import { createEmptyAudioTrack, DEMO_PROJECT } from "@/lib/project";
 import type { Project } from "@/lib/project";
 import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, dedupeBounceEffectWarnings, getStemBounceConcurrency, prepareEventSources, sanitizeStemFilePart, scheduleAudioEvents, summarizeBounceEffectWarnings } from "./bounce-engine";
 import {
@@ -893,6 +893,28 @@ describe("scheduleAudioEvents stretch integration", () => {
 
     expect(stems).toHaveLength(1);
     expect(Offline).toHaveBeenCalledTimes(1);
+  });
+
+  it("stretches a loop once when several stems use it", async () => {
+    const buffer = fakeAudioBuffer();
+    Offline.mockImplementation(async (callback) => {
+      await callback({ transport: { schedule: () => 1, start: () => undefined } });
+      return { get: () => buffer };
+    });
+    const track = (id: string) => ({
+      ...createEmptyAudioTrack(id),
+      id,
+      clips: [{ ...stretchClip, id: `clip-${id}`, trackId: id }],
+    });
+    const stretchBuffer = vi.fn(async (audio: AudioBuffer) => audio);
+
+    const stems = await bounceProjectStemsToWav(
+      { ...shortProject(), tracks: [track("one"), track("two")] } as Project,
+      { loadAudioBuffer: async () => buffer, stretchBuffer },
+    );
+
+    expect(stems).toHaveLength(2);
+    expect(stretchBuffer).toHaveBeenCalledTimes(1);
   });
 });
 

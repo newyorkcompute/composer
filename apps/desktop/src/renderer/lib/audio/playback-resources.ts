@@ -1,8 +1,6 @@
 import * as Tone from "tone";
 import type { AudioClip, Track } from "@/lib/project";
-import {
-  resolveAudioClipStretchRate,
-} from "@composer/desktop/shared/audio-clip-playback-timing";
+import { resolveAudioClipStretchRate } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { assetByteCache } from "./asset-byte-cache";
 import { assetUrl } from "./asset-url";
 import { stretchAudioBuffer } from "./stretch-audio-buffer";
@@ -29,6 +27,13 @@ const CLIP_RELEASE_MS = 250;
 export interface ActiveAudioClipResource {
   assetPath: string;
   stretchRate: number;
+}
+
+function sameResource(
+  a: ActiveAudioClipResource | undefined,
+  b: ActiveAudioClipResource | undefined,
+): boolean {
+  return a?.assetPath === b?.assetPath && a?.stretchRate === b?.stretchRate;
 }
 
 function stretchKey({ assetPath, stretchRate }: ActiveAudioClipResource): string {
@@ -140,8 +145,7 @@ export class PlaybackResourceCache {
       const cached = this.sources.get(clipId);
       if (
         !expected ||
-        cached?.assetPath !== expected.assetPath ||
-        cached?.stretchRate !== expected.stretchRate
+        !sameResource(cached, expected)
       ) {
         this.disposeSource(clipId);
       }
@@ -190,26 +194,16 @@ export class PlaybackResourceCache {
 
     const identity = clipResource(clip, tempoBpm);
     const cached = this.sources.get(clip.id);
-    if (
-      cached?.source.loaded &&
-      cached.assetPath === identity.assetPath &&
-      cached.stretchRate === identity.stretchRate
-    ) {
+    if (cached?.source.loaded && sameResource(cached, identity)) {
       return cached.source;
     }
-    if (
-      cached &&
-      (cached.assetPath !== identity.assetPath || cached.stretchRate !== identity.stretchRate)
-    ) {
+    if (cached && !sameResource(cached, identity)) {
       this.disposeSource(clip.id);
     }
 
     const inFlight = this.loadingSources.get(clip.id);
     if (inFlight) {
-      if (
-        inFlight.assetPath !== identity.assetPath ||
-        inFlight.stretchRate !== identity.stretchRate
-      ) {
+      if (!sameResource(inFlight, identity)) {
         this.invalidateClipLoad(clip.id);
       } else {
         const source = await inFlight.promise;
@@ -222,11 +216,7 @@ export class PlaybackResourceCache {
           return null;
         }
         const loaded = this.sources.get(clip.id);
-        if (
-          loaded?.source.loaded &&
-          loaded.assetPath === identity.assetPath &&
-          loaded.stretchRate === identity.stretchRate
-        ) {
+        if (loaded?.source.loaded && sameResource(loaded, identity)) {
           return loaded.source;
         }
         return null;
@@ -273,11 +263,7 @@ export class PlaybackResourceCache {
     if (!isCurrentLoad()) return null;
 
     const existing = this.sources.get(clip.id);
-    if (
-      existing?.source.loaded &&
-      existing.assetPath === identity.assetPath &&
-      existing.stretchRate === identity.stretchRate
-    ) {
+    if (existing?.source.loaded && sameResource(existing, identity)) {
       return existing.source;
     }
 

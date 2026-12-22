@@ -31,9 +31,10 @@ describe("detectLoopTempo", () => {
   it("leaves one-shots, round lengths and ragged recordings alone", () => {
     expect(detectLoopTempo(audio(0))).toBeNull();
     expect(detectLoopTempo(audio(0.6, [0]))).toBeNull();
-    // One bar at 123 BPM and 10 seconds both match a whole BPM by chance.
+    // One bar at 123 BPM, 10 and 7.5 seconds all match a whole BPM by chance.
     expect(detectLoopTempo(audio((4 * 60) / 123, [0]))).toBeNull();
     expect(detectLoopTempo(audio(10))).toBeNull();
+    expect(detectLoopTempo(audio(7.5))).toBeNull();
     expect(detectLoopTempo(audio(5.3, beatTimes(123, 10)))).toBeNull();
   });
 

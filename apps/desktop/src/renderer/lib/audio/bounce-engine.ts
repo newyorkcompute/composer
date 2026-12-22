@@ -360,6 +360,18 @@ function eventSourceKey(event: BounceAudioEvent): string {
   return `${event.playbackRate}:${event.assetPath}`;
 }
 
+/** Lets stems that use the same loop at the same rate share one render. */
+function shareStretches(stretch: typeof stretchAudioBuffer): typeof stretchAudioBuffer {
+  const renders = new Map<AudioBuffer, Map<number, Promise<AudioBuffer>>>();
+  return (buffer, rate) => {
+    const byRate = renders.get(buffer) ?? new Map<number, Promise<AudioBuffer>>();
+    renders.set(buffer, byRate);
+    const render = byRate.get(rate) ?? stretch(buffer, rate);
+    byRate.set(rate, render);
+    return render;
+  };
+}
+
 /** Stretch each asset once per rate, keyed for {@link scheduleAudioEvents}. */
 export async function prepareEventSources(
   events: readonly BounceAudioEvent[],
@@ -431,7 +443,10 @@ async function renderSchedule(
   const sources = await prepareEventSources(
     schedule.audioEvents,
     buffers,
-    options.stretchBuffer,
+    (buffer, rate) => {
+      throwIfAborted(options.signal);
+      return (options.stretchBuffer ?? stretchAudioBuffer)(buffer, rate);
+    },
   );
   throwIfAborted(options.signal);
 
@@ -800,6 +815,10 @@ export async function bounceProjectStemsToWav(
     missingAssets,
   );
   const concurrency = getStemBounceConcurrency(options.stemConcurrency);
+  const stemOptions = {
+    ...options,
+    stretchBuffer: shareStretches(options.stretchBuffer ?? stretchAudioBuffer),
+  };
 
   return mapWithBoundedConcurrency(
     tracksWithContent,
@@ -812,7 +831,7 @@ export async function bounceProjectStemsToWav(
         fileName: fileNames.get(track.id)!,
         buffers,
         missingAssets,
-        options,
+        options: stemOptions,
         onStemProgress: reportStemProgress,
       });
     },

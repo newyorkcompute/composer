@@ -173,6 +173,9 @@ function hasMissedSource(arrangement: PlaybackArrangement | null): boolean {
   );
 }
 
+/** How long a restart may stay silent while audio loads. */
+const RESTART_LOAD_WAIT_MS = 150;
+
 class PlaybackEngine {
   private listeners = new Set<Listener>();
   private state: PlaybackState = "stopped";
@@ -1196,11 +1199,11 @@ class PlaybackEngine {
     const restartGeneration = this.stopTransportSegment();
 
     this.startBeat = this.resolvePlaybackStart(desiredProjectBeat);
-    await this.preloadWindowAudio(
-      this.project,
-      this.createTimeline(this.project, 0),
-      0,
-    );
+    // A new tempo restretches clips. Slow ones join late instead of holding up the rest.
+    await Promise.race([
+      this.preloadWindowAudio(this.project, this.createTimeline(this.project, 0), 0),
+      new Promise((resolve) => setTimeout(resolve, RESTART_LOAD_WAIT_MS)),
+    ]);
     if (
       playGeneration !== this.activePlayGeneration ||
       !this.playRequests.isCurrent(playGeneration) ||

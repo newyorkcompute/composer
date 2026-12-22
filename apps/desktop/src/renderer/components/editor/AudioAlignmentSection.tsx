@@ -9,14 +9,19 @@ import {
 
 interface AudioAlignmentSectionProps {
   alignment: AudioClipAlignment;
+  isImportedLoop: boolean;
   tempoBpm: number;
 }
 
 export function AudioAlignmentSection({
   alignment,
+  isImportedLoop,
   tempoBpm,
 }: AudioAlignmentSectionProps) {
-  const rows = useMemo(() => buildAlignmentDisplayRows(alignment), [alignment]);
+  const rows = useMemo(
+    () => buildAlignmentDisplayRows(alignment, { isImportedLoop }),
+    [alignment, isImportedLoop],
+  );
   const stretchRateLimited = useMemo(
     () => isStretchRateLimitedAtTempo(alignment, tempoBpm),
     [alignment, tempoBpm],

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { audioClipSchema } from "@composer/desktop/shared/project-file";
 import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@/lib/project";
 import { alignLoop, tempoMatchToggle, toggleTempoMatch } from "./match-loop-tempo";
 
@@ -60,6 +61,30 @@ describe("toggleTempoMatch", () => {
     expect(again.sourceOffsetBeats).toBeCloseTo(4, 8);
     expect(again.fadeInBeats).toBeCloseTo(1, 8);
     expect(again.loopLengthBeats).toBeCloseTo(4, 8);
+  });
+
+  it("still saves when a repeating loop no longer fits before the project end", () => {
+    const original = toggleTempoMatch(
+      matchedClip({
+        ...alignLoop({ bpm: 90, beats: 16 }, (16 * 60) / 90, 120),
+        startBeat: 44,
+        durationBeats: 20,
+        loopLengthBeats: 16,
+        fadeOutBeats: 18,
+      }),
+      120,
+      64,
+    );
+    expect(original).toMatchObject({ durationBeats: 20, fadeOutBeats: 20 });
+    expect(original.loopLengthBeats).toBeUndefined();
+    expect(audioClipSchema.safeParse(original).success).toBe(true);
+  });
+
+  it("does not offer a tempo for generated clips", () => {
+    const generated = matchedClip({
+      generationMetadata: {} as AudioClip["generationMetadata"],
+    });
+    expect(tempoMatchToggle(generated, 100)).toBeNull();
   });
 
   it("stays inside the project and ignores clips with nothing to match", () => {

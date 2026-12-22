@@ -194,6 +194,41 @@ describe("playbackEngine live edits", () => {
     expect(offset).toBeCloseTo(joinSeconds, 6);
   });
 
+  it("restarts at a new tempo without waiting for a slow clip, then joins it", async () => {
+    const project = audioProject([
+      [{ id: "ready", startBeat: 0, durationBeats: 32 }],
+      [{ id: "slow", startBeat: 0, durationBeats: 32 }],
+    ]);
+    await playThenReachBeat(project, 2);
+
+    const loadNow = loadSource.getMockImplementation()!;
+    let finishLoad: () => void = () => {};
+    const loaded = new Promise<void>((resolve) => {
+      finishLoad = resolve;
+    });
+    sources.delete("slow");
+    loadSource.mockImplementation(async (clip, tempoBpm, session) => {
+      if (clip.id === "slow") await loaded;
+      return loadNow(clip, tempoBpm, session);
+    });
+
+    playbackEngine.loadProject({ ...project, tempo: 100 });
+    tone.transport.seconds = 0;
+    await vi.waitFor(() => expect(tone.transport.start).toHaveBeenCalled());
+    for (const event of tone.scheduledEvents.filter(({ time }) => time === 0)) {
+      event.callback(0);
+    }
+    expect(sources.get("ready")!.start).toHaveBeenCalledTimes(1);
+    expect(sources.has("slow")).toBe(false);
+
+    tone.scheduledEvents.length = 0;
+    finishLoad();
+    await settle();
+    tone.scheduledEvents[0]!.callback(JOIN_LEAD_SECONDS);
+    expect(sources.get("slow")!.start).toHaveBeenCalledTimes(1);
+    expect(sources.get("ready")!.start).toHaveBeenCalledTimes(1);
+  });
+
   type NoteSpec = { pitch: number; startBeat: number; durationBeats: number; velocity?: number };
 
   /** One audio clip, plus a lead track holding one MIDI clip per list of notes. */

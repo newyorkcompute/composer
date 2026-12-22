@@ -65,10 +65,11 @@ export function detectLoopTempo(audio: LoopAudio): LoopTempo | null {
       Math.abs((beats * 60) / bpm - durationSeconds) <=
       EXACT_LENGTH_TOLERANCE_SECONDS,
   );
-  const isWholeSeconds =
-    Math.abs(durationSeconds - Math.round(durationSeconds)) <=
+  // Files trimmed to a round length often match a whole BPM by coincidence.
+  const isRoundLength =
+    Math.abs(durationSeconds - Math.round(durationSeconds * 10) / 10) <=
     EXACT_LENGTH_TOLERANCE_SECONDS;
-  if (exact && exact.beats >= MIN_BEATS_TO_TRUST_LENGTH && !isWholeSeconds) {
+  if (exact && exact.beats >= MIN_BEATS_TO_TRUST_LENGTH && !isRoundLength) {
     return { bpm: exact.bpm, beats: exact.beats };
   }
 

@@ -11,6 +11,7 @@ import {
   type LoopTempo,
 } from "@/lib/audio/loop-tempo";
 import { mergeChannelsToMono } from "@/lib/audio/waveform-peaks";
+import { clampAudioClipFades } from "@/lib/editor/audio-clip-edit";
 import type { AudioClip, Beat } from "@/lib/project";
 
 /** Longer files are songs, not loops, and would hold up the import. */
@@ -83,12 +84,16 @@ function originalBeatsPerMatchedBeat(
   return (alignment.sourceSecondsPerBeat * projectBpm) / 60;
 }
 
-/** What the tempo toggle would do to a clip, or null when it would change nothing. */
+/**
+ * What the tempo toggle would do to a clip, or null when it does not apply. A
+ * generated clip's alignment records how far its length drifted, not its tempo.
+ */
 export function tempoMatchToggle(
   clip: AudioClip,
   projectBpm: number,
 ): "original" | "match" | null {
-  const { alignment } = clip;
+  const { alignment, generationMetadata } = clip;
+  if (generationMetadata) return null;
   if (alignment?.mode === "stretch") return "original";
   if (alignment?.mode !== "keep") return null;
   const ratio = originalBeatsPerMatchedBeat(alignment, projectBpm);
@@ -108,22 +113,28 @@ export function toggleTempoMatch(
   const scaled = <T extends number | undefined>(beats: T): T =>
     (beats === undefined ? beats : beats * scale) as T;
 
-  return {
+  const durationBeats = Math.min(
+    scaled(clip.durationBeats),
+    projectEndBeat - clip.startBeat,
+  );
+  const loopLengthBeats = scaled(clip.loopLengthBeats);
+
+  return clampAudioClipFades({
     ...clip,
     alignment: {
       ...clip.alignment,
       mode: toggle === "original" ? "keep" : "stretch",
     },
-    durationBeats: Math.min(
-      scaled(clip.durationBeats),
-      projectEndBeat - clip.startBeat,
-    ),
+    durationBeats,
     sourceOffsetBeats: scaled(clip.sourceOffsetBeats),
-    loopLengthBeats: scaled(clip.loopLengthBeats),
+    loopLengthBeats:
+      loopLengthBeats !== undefined && loopLengthBeats < durationBeats
+        ? loopLengthBeats
+        : undefined,
     fadeInBeats: scaled(clip.fadeInBeats),
     fadeOutBeats: scaled(clip.fadeOutBeats),
     fadeInOffsetBeats: scaled(clip.fadeInOffsetBeats),
     fadeOutOffsetBeats: scaled(clip.fadeOutOffsetBeats),
     fadeOutAnchorBeats: scaled(clip.fadeOutAnchorBeats),
-  };
+  });
 }

@@ -82,6 +82,18 @@ export function AudioEditorClipContent({
         />
       </div>
       <aside className="editor-audio-editor-meta" aria-label="Clip properties">
+        <AudioEditorClipActions
+          tempoToggle={tempoToggle}
+          onToggleTempoMatch={onToggleTempoMatch}
+          canRegenerateSelection={canRegenerateSelection}
+          onRegenerateSelection={onRegenerateSelection}
+          canUseAsReference={canUseAsReference}
+          onUseAsReference={onUseAsReference}
+          canSeparateStems={canSeparateStems}
+          onSeparateStems={onSeparateStems}
+          canEditPlan={canEditPlan}
+          onEditPlan={onEditPlan}
+        />
         <dl className="editor-audio-editor-meta-list">
           <div>
             <dt>Gain</dt>
@@ -110,18 +122,6 @@ export function AudioEditorClipContent({
             </div>
           )}
         </dl>
-        <AudioEditorClipActions
-          tempoToggle={tempoToggle}
-          onToggleTempoMatch={onToggleTempoMatch}
-          canRegenerateSelection={canRegenerateSelection}
-          onRegenerateSelection={onRegenerateSelection}
-          canUseAsReference={canUseAsReference}
-          onUseAsReference={onUseAsReference}
-          canSeparateStems={canSeparateStems}
-          onSeparateStems={onSeparateStems}
-          canEditPlan={canEditPlan}
-          onEditPlan={onEditPlan}
-        />
         <AudioEditorClipHints
           canUseAsReference={canUseAsReference}
           canSeparateStems={canSeparateStems}
@@ -137,7 +137,11 @@ export function AudioEditorClipContent({
           <AudioProvenanceSection generationMetadata={clip.generationMetadata} />
         )}
         {clip.alignment && (
-          <AudioAlignmentSection alignment={clip.alignment} tempoBpm={tempoBpm} />
+          <AudioAlignmentSection
+            alignment={clip.alignment}
+            isImportedLoop={!clip.generationMetadata}
+            tempoBpm={tempoBpm}
+          />
         )}
       </aside>
     </>
