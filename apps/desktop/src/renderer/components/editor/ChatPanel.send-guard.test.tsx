@@ -114,49 +114,4 @@ describe("ChatPanel send guard", () => {
     expect(sendChatMessage.mock.calls[0]).toContain("Try again");
     expect(input).toHaveValue("and then a");
   });
-
-  it("waits to send Try again until an in-flight turn finishes", () => {
-    const sendChatMessage = vi.fn();
-    const onChatRequestHandled = vi.fn();
-    let busy = true;
-    mockUseComposerChat.mockImplementation(() => ({
-      messages: [],
-      error: undefined,
-      isBusy: busy,
-      sendChatMessage,
-      stop: vi.fn(),
-      clearError: vi.fn(),
-    }));
-    mockUsePreviewActions.mockImplementation(() => ({
-      applyPreview: vi.fn(),
-      rejectPreview: vi.fn(),
-      applyError: null,
-      rejectError: null,
-      clearActionErrors: vi.fn(),
-      isRejecting: false,
-      isComposerBusy: busy,
-      controlsDisabled: busy,
-    }));
-    const panel = (chatRequest: string | null) => (
-      <ChatPanel
-        audioTarget={null}
-        chatRequest={chatRequest}
-        onChatRequestHandled={onChatRequestHandled}
-        onAudioTargetClear={vi.fn()}
-        onAudioInpaintTargetClear={vi.fn()}
-        onAudioReferenceConditioningTargetClear={vi.fn()}
-        onAudioStemSeparationTargetClear={vi.fn()}
-      />
-    );
-    const { rerender } = render(panel("Try again"));
-
-    expect(sendChatMessage).not.toHaveBeenCalled();
-    expect(onChatRequestHandled).not.toHaveBeenCalled();
-
-    busy = false;
-    rerender(panel("Try again"));
-
-    expect(sendChatMessage.mock.calls[0]).toContain("Try again");
-    expect(onChatRequestHandled).toHaveBeenCalledOnce();
-  });
 });

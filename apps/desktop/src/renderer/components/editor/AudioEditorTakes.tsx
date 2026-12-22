@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
+import { usePreviewActions } from "@/hooks/PreviewActionsProvider";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { activeTakeFit, clipTakes, type AudioClip, type ClipTake } from "@/lib/project";
@@ -18,6 +19,7 @@ export function AudioEditorTakes({
   onTryAgain,
 }: AudioEditorTakesProps) {
   const { dispatch } = useProjectStore();
+  const { controlsDisabled } = usePreviewActions();
   const takes = clipTakes(clip);
   const playing = activeTakeFit(clip).number;
   const hasChoice = takes.length > 1;
@@ -69,7 +71,14 @@ export function AudioEditorTakes({
       )}
       <div>
         {clip.generationMetadata && onTryAgain && (
-          <Button type="button" variant="secondary" size="sm" onClick={onTryAgain}>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            // One request at a time. A queued one could land on another clip.
+            disabled={controlsDisabled}
+            onClick={onTryAgain}
+          >
             Try again
           </Button>
         )}

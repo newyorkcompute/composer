@@ -39,7 +39,7 @@ const newTakeOfClipId = z
   .min(1)
   .optional()
   .describe(
-    "Set this to try again on an existing audio clip. The result becomes that clip's next take, in the same place, instead of a new clip.",
+    "Only for another version of an audio clip that is already in the project. The result becomes that clip's next take, in the same place. Leave it out for anything new, also when the user turned down a MIDI preview.",
   );
 
 const optionalTrackId = z

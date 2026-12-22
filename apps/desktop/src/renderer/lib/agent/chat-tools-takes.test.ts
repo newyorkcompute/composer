@@ -218,6 +218,14 @@ describe("generateAudio with newTakeOfClipId", () => {
     expect(deleteStagedAsset).toHaveBeenCalled();
   });
 
+  it("tells the assistant how to make a new clip instead", async () => {
+    const result = await setup().run("generateAudio", {
+      ...tryAgain,
+      newTakeOfClipId: "rejected-midi-clip",
+    });
+    expect(result.error).toContain("without newTakeOfClipId");
+  });
+
   it.each([
     ["missing", { newTakeOfClipId: "nope" }, project],
     ["locked", {}, { ...project, tracks: [{ ...track, clips: [{ ...clip, locked: true }] }] }],
@@ -243,9 +251,30 @@ describe("generateAudio with newTakeOfClipId", () => {
 
     expect(result).toMatchObject({
       ok: false,
-      error: expect.stringContaining("30-second"),
+      error: expect.stringContaining("30 seconds"),
     });
     expect(invokeMusicGenerate).not.toHaveBeenCalled();
+  });
+
+  it("still redoes a clip that fills the provider's limit but ends mid-bar", async () => {
+    vi.stubGlobal("window", {
+      composer: {
+        settings: { getMusicProvider: async () => ({ activeProviderId: "elevenlabs" }) },
+        files: { deleteStagedAsset },
+      },
+    });
+    // 30 seconds is 12.5 bars at 100 BPM.
+    const fullClip: AudioClip = { ...clip, startBeat: 0, durationBeats: 50 };
+    await setup({
+      ...project,
+      tempo: 100,
+      lengthBars: 32,
+      tracks: [{ ...track, clips: [fullClip] }],
+    }).run("generateAudio", tryAgain);
+
+    expect(invokeMusicGenerate.mock.calls[0]![0]).toMatchObject({
+      musicLengthMs: 30_000,
+    });
   });
 
   it("refuses a Lyria take that exceeds the five-minute limit", async () => {
@@ -258,7 +287,7 @@ describe("generateAudio with newTakeOfClipId", () => {
 
     expect(result).toMatchObject({
       ok: false,
-      error: expect.stringContaining("300-second"),
+      error: expect.stringContaining("300 seconds"),
     });
     expect(invokeMusicGenerate).not.toHaveBeenCalled();
   });

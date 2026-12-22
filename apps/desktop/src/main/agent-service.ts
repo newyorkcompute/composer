@@ -94,6 +94,9 @@ function buildAgentTools(): ToolSet {
     tools[name] = tool({
       description: definition.description,
       inputSchema: definition.inputSchema as FlexibleSchema<unknown>,
+      // OpenAI otherwise makes every optional input required, and the model fills
+      // the ones it does not need with junk such as ".".
+      strict: false,
     });
   }
   return tools;

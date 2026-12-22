@@ -5,11 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addClipTake, DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@/lib/project";
 import { AudioEditorTakes } from "./AudioEditorTakes";
 
-const { dispatch, preloadTakes } = vi.hoisted(() => ({
+const { chat, dispatch, preloadTakes } = vi.hoisted(() => ({
+  chat: { controlsDisabled: false },
   dispatch: vi.fn(),
   preloadTakes: vi.fn(),
 }));
 vi.mock("@/hooks/useProjectStore", () => ({ useProjectStore: () => ({ dispatch }) }));
+vi.mock("@/hooks/PreviewActionsProvider", () => ({ usePreviewActions: () => chat }));
 vi.mock("@/lib/audio/playback-engine", () => ({ playbackEngine: { preloadTakes } }));
 
 const single: AudioClip = {
@@ -28,7 +30,23 @@ const takes = addClipTake(
 );
 
 describe("AudioEditorTakes", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    chat.controlsDisabled = false;
+  });
+
+  it("cannot ask for another take while the chat is busy", () => {
+    chat.controlsDisabled = true;
+    render(
+      <AudioEditorTakes
+        clip={{ ...takes, generationMetadata: { prompt: "pad" } } as AudioClip}
+        canEdit
+        onTryAgain={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Try again" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Take 1" })).toBeEnabled();
+  });
 
   it("stays out of the way of an imported clip with one take", () => {
     const { container } = render(<AudioEditorTakes clip={single} canEdit onTryAgain={vi.fn()} />);

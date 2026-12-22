@@ -86,6 +86,7 @@ import {
   type TrackId,
   type AudioClip,
   resolveProject,
+  sourceDurationForAudioClip,
 } from "@/lib/project";
 import {
   buildClipDeletePatches,
@@ -366,15 +367,30 @@ async function runGenerateAudio(
     if ("error" in takeClip) return { ok: false, error: takeClip.error };
     takeSource = takeClip.clip;
   }
-  let barRange = takeSource
-    ? takeBarRange(takeSource, project)
-    : songLengthSeconds
-      ? resolveSongBarRange(
-          project,
-          (input.barRange ?? project.selection.barRange)?.startBar ?? 0,
-          songLengthSeconds,
-        )
-      : resolveBarRange(store, input);
+  const takeRange = takeSource && takeBarRange(takeSource, project);
+  if (takeSource && takeRange) {
+    const { beatsPerBar } = project.timeSignature;
+    const neededBeats =
+      takeSource.startBeat -
+      takeRange.startBar * beatsPerBar +
+      sourceDurationForAudioClip(takeSource);
+    if (Math.floor((neededBeats * 60_000) / project.tempo) > promptPathMaxMs) {
+      return {
+        ok: false,
+        error: `That clip is longer than the ${promptPathMaxMs / 1000} seconds the active music provider can generate, so a new take would end in silence. Nothing was generated. Offer to change some of its bars with inpaintAudioSelection instead.`,
+      };
+    }
+  }
+  let barRange = songLengthSeconds
+    ? resolveSongBarRange(
+        project,
+        (takeRange ?? input.barRange ?? project.selection.barRange)?.startBar ??
+          0,
+        songLengthSeconds,
+      )
+    : (takeRange ?? resolveBarRange(store, input));
+  // A new take always covers the whole clip.
+  if (takeRange && takeRange.endBar > barRange.endBar) barRange = takeRange;
   let timing = resolveMusicGenerationTimingForRange(
     project,
     barRange,
@@ -382,16 +398,7 @@ async function runGenerateAudio(
   );
   const wasShortenedToProviderLimit =
     timing.requestedLengthMs > promptPathMaxMs;
-  if (takeSource && wasShortenedToProviderLimit) {
-    const limitSeconds = promptPathMaxMs / 1000;
-    return {
-      ok: false,
-      error: isLyria
-        ? `That clip is longer than the ${limitSeconds}-second limit for generateAudio, so a new take would be cut short.`
-        : `That clip is longer than the ${limitSeconds}-second limit for generateAudio with the active music provider, so a new take would be cut short. Use inpaintAudioSelection to rework it, or ask the user to switch to Google Lyria.`,
-    };
-  }
-  if (isLyria && wasShortenedToProviderLimit) {
+  if (isLyria && !takeSource && wasShortenedToProviderLimit) {
     barRange = resolveSongBarRange(
       project,
       barRange.startBar,

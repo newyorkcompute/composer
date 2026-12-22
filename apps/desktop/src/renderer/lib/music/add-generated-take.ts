@@ -35,7 +35,7 @@ export function resolveTakeClip(
   clipId: string,
 ): { clip: AudioClip } | { error: string } {
   const clip = findAudioClipById(project, clipId);
-  if (!clip) return { error: `Audio clip not found: ${clipId}.` };
+  if (!clip) return { error: `There is no audio clip with id ${clipId}, so it cannot get a new take. To make a new clip, call the tool without newTakeOfClipId.` };
   if (clip.locked) return { error: "That clip is locked. Unlock it first." };
   if (clipTakes(clip).length >= MAX_CLIP_TAKES) {
     return {
