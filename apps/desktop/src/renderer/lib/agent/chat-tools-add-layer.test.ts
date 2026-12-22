@@ -58,6 +58,7 @@ const input = {
   prompt: "a warm analog bassline",
   part: "synth bass",
   otherParts: "the loop",
+  barRange: { startBar: 2, endBar: 4 },
   confirmUploadCost: true,
 };
 
@@ -152,10 +153,15 @@ describe("addLayer chat tool", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it("shows the cost and what is left out before sending anything", async () => {
-    const result = await setup().run({ confirmUploadCost: undefined });
+    const result = await setup().run({
+      confirmUploadCost: undefined,
+      barRange: undefined,
+    });
     expect(result).toMatchObject({
       status: "confirmation-required",
       message: expect.stringMatching(/bars 3–4 .*\$0\.20/),
+      barRange: { startBar: 2, endBar: 4 },
+      uploads: ["Loop"],
       leftOutOfUpload: ["Lead Vocal"],
     });
     expect(bounceProjectToWav).not.toHaveBeenCalled();
@@ -190,9 +196,78 @@ describe("addLayer chat tool", () => {
     await setup().run();
     const bounced = bounceProjectToWav.mock.calls[0]![0] as Project;
     expect(bounced.lengthBars).toBe(4);
-    expect(bounced.tracks.map((track) => track.mute)).toEqual([false, true]);
+    expect(bounced.tracks.map(({ name }) => name)).toEqual(["Loop"]);
     // Four seconds, four times.
     expect(addLayer.mock.calls[0]![0]).toMatchObject({ durationMs: 16_000 });
+  });
+
+  it.each([
+    "lead_vocal-01",
+    "LeadVocals",
+    "Vox2",
+    "A cappella",
+  ])("never uploads a soloed track called %s", async (name) => {
+    const tracks = [audioTrack("Loop"), audioTrack(name), audioTrack("Bass")];
+    const soloed = tracks.map((track, index) => ({ ...track, solo: index < 2 }));
+    await setup({ ...project, tracks: soloed }).run();
+    const bounced = bounceProjectToWav.mock.calls[0]![0] as Project;
+    expect(bounced.tracks.map((track) => track.name)).toEqual(["Loop"]);
+  });
+
+  it("asks again for the bars instead of using a changed selection", async () => {
+    expect(await setup().run({ barRange: undefined })).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/barRange the user agreed to/),
+    });
+    expect(addLayer).not.toHaveBeenCalled();
+  });
+
+  it("says when Lyria stopped early", async () => {
+    const respond = addLayer.getMockImplementation()!;
+    addLayer.mockImplementation(async (request) => ({
+      ...(await respond(request)),
+      layer: encoded(song.slice(0, 3 * RATE)),
+    }));
+    expect((await setup().run()).note).toMatch(/last 1\.0 seconds .* silent/);
+  });
+
+  it("warns about billing when a paid layer cannot be saved", async () => {
+    importAudioData.mockRejectedValue(new Error("Disk full."));
+    expect(await setup().run()).toMatchObject({
+      message: expect.stringMatching(/may still be billed.*Disk full\./),
+    });
+  });
+
+  it("ignores missing audio outside the selected bars", async () => {
+    const loop = audioTrack("Loop");
+    const later = { ...loop.clips[0]!, id: "later", startBeat: 32, durationBeats: 4, assetPath: "assets/later.wav" };
+    bounceProjectToWav.mockResolvedValue({
+      wav: encoded(song),
+      missingAssets: [later.assetPath],
+    });
+    const tracks = [{ ...loop, clips: [{ ...loop.clips[0]!, durationBeats: 16 }, later] }];
+    expect(await setup({ ...project, tracks }).run()).toMatchObject({
+      status: "audio-generated",
+    });
+  });
+
+  it("adds nothing when the project is switched during the request", async () => {
+    const editor = setup();
+    const respond = addLayer.getMockImplementation()!;
+    addLayer.mockImplementation(async (request) => {
+      editor.switchProject();
+      return respond(request);
+    });
+    expect(await editor.run()).toMatchObject({ status: "cancelled" });
+    expect(importAudioData).not.toHaveBeenCalled();
+  });
+
+  it("lets a second layer in the same turn hear the first", async () => {
+    const editor = setup();
+    await editor.run();
+    await editor.run({ part: "pad" });
+    const bounced = bounceProjectToWav.mock.calls[1]![0] as Project;
+    expect(bounced.tracks.map(({ name }) => name)).toEqual(["Loop", "Synth bass"]);
   });
 
   it("keeps the layer in time when the tempo changes while it is made", async () => {

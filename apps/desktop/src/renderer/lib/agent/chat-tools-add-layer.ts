@@ -4,6 +4,7 @@ import {
   buildAudioClipAlignment,
 } from "@composer/desktop/shared/audio-clip-alignment";
 import { assembleClipGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
+import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import { MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
@@ -14,8 +15,8 @@ import {
   LYRIA_SAMPLE_RATE,
 } from "@/lib/music/decode-asset-channels";
 import {
-  isVocalTrack,
   layerSectionProblem,
+  layerTracks,
   mixLayerSection,
   type LayerMix,
 } from "@/lib/music/layer-mix";
@@ -30,7 +31,10 @@ import {
   type BarRange,
   type Project,
 } from "@/lib/project";
+import { resolveProject } from "@/lib/project/store";
 import { mergeIntoPreview } from "@/lib/project/preview-transaction";
+
+const MAX_UNREPORTED_GAP_SECONDS = 0.25;
 
 type AddLayerInput = {
   prompt: string;
@@ -57,7 +61,8 @@ export async function runAddLayer(
   }
 
   const projectGeneration = deps.getProjectGeneration();
-  const project = deps.getStore().committed;
+  // Includes a part added earlier in the same turn, which is still a preview.
+  const project = resolveProject(deps.getStore());
   const selected = input.barRange ?? project.selection.barRange;
   if (!selected) {
     return { ok: false, error: "Select the bars the new layer should fit." };
@@ -69,40 +74,88 @@ export async function runAddLayer(
   const problem = layerSectionProblem(project, barRange);
   if (problem) return { ok: false, error: problem };
 
-  const vocalTracks = project.tracks
-    .filter((track) => !track.mute && isVocalTrack(track))
-    .map(({ name }) => name);
+  const tracks = layerTracks(project, barRange);
+  const leftOutOfUpload = tracks.vocals.map(({ name }) => name);
+  if (input.confirmUploadCost && !input.barRange) {
+    return {
+      ok: false,
+      error:
+        "Pass the barRange the user agreed to. The selection may have changed since.",
+    };
+  }
   if (!input.confirmUploadCost) {
     return {
       status: "confirmation-required",
       requiresUpload: true,
       message: `Composer will upload a mix of bars ${barRange.startBar + 1}–${barRange.endBar} to Google and make two paid Lyria requests, about $0.20 in total. It takes about a minute.`,
-      leftOutOfUpload: vocalTracks,
-      note: "Tell the user this, including any tracks left out. If they agree, call addLayer again with confirmUploadCost:true.",
+      barRange,
+      uploads: tracks.mixed.map(({ name }) => name),
+      leftOutOfUpload,
+      note: "Tell the user this, including which tracks are uploaded and left out. If any uploaded track has vocals, ask the user to mute it. If they agree, call addLayer again with confirmUploadCost:true and this barRange.",
     };
   }
 
-  let mix!: LayerMix;
-  const result = await invokeMusicAddLayer(async () => {
-    mix = await mixLayerSection(project, barRange);
-    return {
+  const { mix, result } = await invokeMusicAddLayer(
+    {
       description: input.prompt,
       part: input.part,
       otherParts: input.otherParts,
-      wav: mix.wav,
-      durationMs: mix.durationMs,
       tempoBpm: project.tempo,
       confirmUploadCost: true,
+    },
+    () => mixLayerSection(project, barRange),
+  );
+  try {
+    return {
+      ...(await placeLayer({
+        input,
+        deps,
+        projectGeneration,
+        project,
+        barRange,
+        mix,
+        result,
+      })),
+      leftOutOfUpload,
     };
-  });
+  } catch (error) {
+    if (error instanceof LayerProjectChangedError) throw error;
+    const reason = error instanceof Error ? ` ${error.message}` : "";
+    throw new MusicGenerationError(
+      `Lyria made the layer, but Composer could not add it. The requests may still be billed, so ask the user before trying again.${reason}`,
+    );
+  }
+}
+
+async function placeLayer({
+  input,
+  deps,
+  projectGeneration,
+  project,
+  barRange,
+  mix,
+  result,
+}: {
+  input: AddLayerInput;
+  deps: ChatToolDeps;
+  /** From before the request, to notice a project switch while it ran. */
+  projectGeneration: number;
+  project: Project;
+  barRange: BarRange;
+  mix: LayerMix;
+  result: MusicLayerResult;
+}): Promise<Record<string, unknown>> {
   const assertSameProject = () => {
     if (deps.getProjectGeneration() !== projectGeneration) {
       throw new LayerProjectChangedError();
     }
   };
-  assertSameProject();
 
-  const { wav, timingConfirmed } = await cutLayerInWorker(mix, result);
+  assertSameProject();
+  const { wav, timingConfirmed, missingSeconds } = await cutLayerInWorker(
+    mix,
+    result,
+  );
   assertSameProject();
   const imported = await window.composer.files.importAudioData(
     `lyria-layer-${Date.now()}.wav`,
@@ -114,11 +167,12 @@ export async function runAddLayer(
     assertSameProject();
     const { clip, track } = buildLayer(input, project, barRange, imported, result);
     const store = deps.getStore();
+    const current = resolveProject(store);
     const fitted = fitClipWithinProject(
       clip.startBeat,
       clip.durationBeats,
-      store.committed.lengthBars,
-      store.committed.timeSignature.beatsPerBar,
+      current.lengthBars,
+      current.timeSignature.beatsPerBar,
     );
     if (!fitted) {
       throw new Error("The bars this layer was made for are no longer in the project.");
@@ -136,30 +190,35 @@ export async function runAddLayer(
         },
       ],
     };
-    deps.dispatch({
-      type: "START_PREVIEW",
-      transaction: mergeIntoPreview(store, {
-        autoApply: true,
-        takes: [take],
-        activeTakeId: take.id,
-      }),
+    const transaction = mergeIntoPreview(store, {
+      autoApply: true,
+      takes: [take],
+      activeTakeId: take.id,
     });
+    deps.dispatch({ type: "START_PREVIEW", transaction });
     registerPendingPreviewAsset(imported.assetPath, projectGeneration);
     return {
       status: "audio-generated",
       tool: "addLayer",
       barRange,
       targetTrack: track.name,
-      leftOutOfUpload: vocalTracks,
       timingConfirmed,
       note: [
-        "The layer is on its own new track, with Undo. The user's own audio was not changed.",
+        transaction.autoApply
+          ? "The layer is on its own new track, with Undo."
+          : "The layer is previewed on its own new track, together with other edits. The user must click Apply to keep it.",
+        "The user's own audio was not changed.",
         "Other parts can occasionally leak into a layer. Suggest listening to it on its own.",
         ...(timingConfirmed
           ? []
           : [
               "Composer could not check this layer's timing. Tell the user it may be slightly early or late and need nudging.",
             ]),
+        ...(missingSeconds > MAX_UNREPORTED_GAP_SECONDS
+          ? [
+              `Lyria stopped early, so the last ${missingSeconds.toFixed(1)} seconds of the layer are silent. Tell the user.`,
+            ]
+          : []),
       ].join(" "),
     };
   } catch (error) {

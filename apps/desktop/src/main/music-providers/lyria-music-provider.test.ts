@@ -355,6 +355,13 @@ describe("LyriaMusicProvider", () => {
       expect(generate).toHaveBeenCalledTimes(2);
     });
 
+    it("mentions billing when the connection drops on the second request", async () => {
+      generate
+        .mockResolvedValueOnce(reply(1, "arrangement"))
+        .mockRejectedValueOnce(new TypeError("fetch failed"));
+      await expect(addLayer()).rejects.toThrow(/may still be billed/);
+    });
+
     it("stops without a second paid request when cancelled", async () => {
       generate.mockRejectedValueOnce(new MusicCancelledError());
       await expect(addLayer()).rejects.toBeInstanceOf(MusicCancelledError);

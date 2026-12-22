@@ -20,6 +20,8 @@ export interface CutLayer {
   wav: Uint8Array;
   /** False when Composer could not tell how late Lyria's version runs. */
   timingConfirmed: boolean;
+  /** Silence at the end, where Lyria's version was too short. */
+  missingSeconds: number;
 }
 
 /** Compares the start, middle and end of the mix, to keep long sections fast. */
@@ -70,5 +72,7 @@ export function cutLayer(input: CutLayerInput): CutLayer {
       channelData,
     }),
     timingConfirmed,
+    missingSeconds:
+      Math.max(0, length - ((input.layer[0]?.length ?? 0) - lag)) / sampleRate,
   };
 }

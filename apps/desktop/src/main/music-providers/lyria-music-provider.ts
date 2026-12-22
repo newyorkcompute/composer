@@ -22,6 +22,7 @@ import type {
 import type { MusicStemSeparationRequest } from "@composer/desktop/shared/music-stem-separation-schema";
 import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 
+import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 
 import type { GeminiSettingsService } from "../gemini-settings-service";
@@ -275,9 +276,10 @@ export class LyriaMusicProvider implements MusicAudioProvider {
         generationSuccess: layer.metadata,
       };
     } catch (error) {
-      if (!(error instanceof MusicGenerationError)) throw error;
+      if (error instanceof MusicCancelledError) throw error;
+      const reason = error instanceof Error ? ` ${error.message}` : "";
       throw new MusicGenerationError(
-        `Lyria wrote the ${part} but could not return it on its own, so nothing was added. The first request may still be billed. ${error.message}`,
+        `Lyria wrote the ${part} but could not return it on its own, so nothing was added. The first request may still be billed.${reason}`,
       );
     }
   }
