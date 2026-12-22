@@ -54,9 +54,14 @@ export function cutLayer(input: CutLayerInput): CutLayer {
   let peak = 0;
   const channelData = input.layer.map((channel) => {
     const output = new Float32Array(length);
+    const start = Math.max(0, -lag);
     const end = Math.min(length, channel.length - lag);
-    for (let index = Math.max(0, -lag); index < end; index += 1) {
-      const edge = Math.min(1, index / fade, (end - 1 - index) / fade);
+    for (let index = start; index < end; index += 1) {
+      const edge = Math.min(
+        1,
+        (index - start) / fade,
+        (end - 1 - index) / fade,
+      );
       output[index] = channel[index + lag]! * edge;
       peak = Math.max(peak, Math.abs(output[index]!));
     }

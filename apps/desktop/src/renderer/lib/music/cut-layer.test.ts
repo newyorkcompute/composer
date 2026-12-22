@@ -75,6 +75,19 @@ describe("cutLayer", () => {
     expect(cut(twice, clickAt(SAMPLE_RATE)).timingConfirmed).toBe(false);
   });
 
+  it("fades in from the first copied sample when the layer starts early", () => {
+    const late = -960;
+    const constant = new Float32Array(LENGTH + SAMPLE_RATE).fill(0.5);
+    const result = cut(delay(mix, late), constant);
+    const samples = decode(result.wav);
+    const start = -late;
+    expect(result.timingConfirmed).toBe(true);
+    expect(samples[start - 1]).toBe(0);
+    expect(samples[start]).toBe(0);
+    expect(samples[start + 120]!).toBeCloseTo(0.25, 2);
+    expect(samples[start + 240]!).toBeCloseTo(0.5, 2);
+  });
+
   it("rejects a silent layer", () => {
     expect(() => cut(mix, new Float32Array(LENGTH))).toThrow(/silent/);
   });

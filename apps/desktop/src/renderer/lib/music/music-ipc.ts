@@ -176,15 +176,23 @@ export async function invokeMusicGenerateWithReference(
 
 export async function invokeMusicAddLayer<
   Mix extends Pick<MusicLayerRequest, "wav" | "durationMs">,
+  Output,
 >(
   request: Omit<MusicLayerRequest, "requestId" | "wav" | "durationMs">,
   prepareMix: () => Promise<Mix>,
-): Promise<{ mix: Mix; result: MusicLayerResult }> {
+  place: (
+    generated: { mix: Mix; result: MusicLayerResult },
+    assertActive: () => void,
+  ) => Promise<Output>,
+): Promise<Output> {
   const requestId = createMusicRequestId();
+  const assertActive = () => {
+    if (!isMusicRequestTracked(requestId)) throw new MusicCancelledError();
+  };
   return invokeTrackedMusicRequest(requestId, async () => {
     const mix = await prepareMix();
     // Stop can land while the mix is being made, before main knows the request.
-    if (!isMusicRequestTracked(requestId)) throw new MusicCancelledError();
+    assertActive();
     const result = unwrapMusicIpcResult<MusicLayerResult>(
       await window.composer.music.addLayer({
         ...request,
@@ -193,6 +201,7 @@ export async function invokeMusicAddLayer<
         requestId,
       }),
     );
-    return { mix, result };
+    assertActive();
+    return await place({ mix, result }, assertActive);
   });
 }

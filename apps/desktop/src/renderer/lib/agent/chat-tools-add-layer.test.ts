@@ -303,6 +303,36 @@ describe("addLayer chat tool", () => {
     expect(addLayer).not.toHaveBeenCalled();
   });
 
+  it("drops the layer when stopped while saving it", async () => {
+    const editor = setup();
+    const save = importAudioData.getMockImplementation()!;
+    importAudioData.mockImplementation(async (name: string) => {
+      cancelTrackedMusicRequests();
+      return save(name);
+    });
+    expect(await editor.run()).toMatchObject({ status: "cancelled" });
+    expect(deleteStagedAsset).toHaveBeenCalledTimes(1);
+    expect(editor.current().tracks).toHaveLength(2);
+  });
+
+  it("does not import when stopped while cutting the layer", async () => {
+    const editor = setup();
+    vi.stubGlobal(
+      "Worker",
+      class {
+        onmessage?: (event: { data: unknown }) => void;
+        postMessage(request: CutLayerInput) {
+          cancelTrackedMusicRequests();
+          this.onmessage?.({ data: cutLayer(request) });
+        }
+        terminate() {}
+      },
+    );
+    expect(await editor.run()).toMatchObject({ status: "cancelled" });
+    expect(importAudioData).not.toHaveBeenCalled();
+    expect(editor.current().tracks).toHaveLength(2);
+  });
+
   it("adds nothing when Lyria refuses", async () => {
     addLayer.mockRejectedValue(new MusicGenerationError("Blocked."));
     const editor = setup();

@@ -20,7 +20,10 @@ import {
   mixLayerSection,
   type LayerMix,
 } from "@/lib/music/layer-mix";
-import { invokeMusicAddLayer } from "@/lib/music/music-ipc";
+import {
+  invokeMusicAddLayer,
+  isMusicCancelledError,
+} from "@/lib/music/music-ipc";
 import { registerPendingPreviewAsset } from "@/lib/music/pending-preview-assets";
 import { runWorker } from "@/lib/music/run-worker";
 import {
@@ -95,7 +98,7 @@ export async function runAddLayer(
     };
   }
 
-  const { mix, result } = await invokeMusicAddLayer(
+  return await invokeMusicAddLayer(
     {
       description: input.prompt,
       part: input.part,
@@ -104,27 +107,35 @@ export async function runAddLayer(
       confirmUploadCost: true,
     },
     () => mixLayerSection(project, barRange),
+    async ({ mix, result }, assertActive) => {
+      try {
+        return {
+          ...(await placeLayer({
+            input,
+            deps,
+            projectGeneration,
+            project,
+            barRange,
+            mix,
+            result,
+            assertActive,
+          })),
+          leftOutOfUpload,
+        };
+      } catch (error) {
+        if (
+          error instanceof LayerProjectChangedError ||
+          isMusicCancelledError(error)
+        ) {
+          throw error;
+        }
+        const reason = error instanceof Error ? ` ${error.message}` : "";
+        throw new MusicGenerationError(
+          `Lyria made the layer, but Composer could not add it. The requests may still be billed, so ask the user before trying again.${reason}`,
+        );
+      }
+    },
   );
-  try {
-    return {
-      ...(await placeLayer({
-        input,
-        deps,
-        projectGeneration,
-        project,
-        barRange,
-        mix,
-        result,
-      })),
-      leftOutOfUpload,
-    };
-  } catch (error) {
-    if (error instanceof LayerProjectChangedError) throw error;
-    const reason = error instanceof Error ? ` ${error.message}` : "";
-    throw new MusicGenerationError(
-      `Lyria made the layer, but Composer could not add it. The requests may still be billed, so ask the user before trying again.${reason}`,
-    );
-  }
 }
 
 async function placeLayer({
@@ -135,6 +146,7 @@ async function placeLayer({
   barRange,
   mix,
   result,
+  assertActive,
 }: {
   input: AddLayerInput;
   deps: ChatToolDeps;
@@ -144,19 +156,21 @@ async function placeLayer({
   barRange: BarRange;
   mix: LayerMix;
   result: MusicLayerResult;
+  assertActive: () => void;
 }): Promise<Record<string, unknown>> {
-  const assertSameProject = () => {
+  const assertCanPlace = () => {
+    assertActive();
     if (deps.getProjectGeneration() !== projectGeneration) {
       throw new LayerProjectChangedError();
     }
   };
 
-  assertSameProject();
+  assertCanPlace();
   const { wav, timingConfirmed, missingSeconds } = await cutLayerInWorker(
     mix,
     result,
   );
-  assertSameProject();
+  assertCanPlace();
   const imported = await window.composer.files.importAudioData(
     `lyria-layer-${Date.now()}.wav`,
     wav,
@@ -164,7 +178,7 @@ async function placeLayer({
   );
 
   try {
-    assertSameProject();
+    assertCanPlace();
     const { clip, track } = buildLayer(input, project, barRange, imported, result);
     const store = deps.getStore();
     const current = resolveProject(store);
