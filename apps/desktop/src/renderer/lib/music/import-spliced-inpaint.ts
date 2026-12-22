@@ -34,7 +34,10 @@ export async function importSplicedInpaint(input: {
         .then(decodeChannels),
       // Used once and then deleted, so it stays out of the session cache.
       fetch(input.edited.url)
-        .then((response) => response.arrayBuffer())
+        .then((response) => {
+          if (!response.ok) throw new Error("Could not read the edited audio.");
+          return response.arrayBuffer();
+        })
         .then(decodeChannels),
     ]);
     const wav = await spliceEditedRangeToWavInWorker({

@@ -101,4 +101,12 @@ describe("importSplicedInpaint", () => {
     );
     expect(deleteStagedAsset).toHaveBeenCalledOnce();
   });
+
+  it("does not decode an error page as audio", async () => {
+    vi.mocked(fetch).mockResolvedValue(new Response("Gone", { status: 404 }));
+    await expect(importSplicedInpaint(input)).rejects.toThrow(
+      "Could not read the edited audio.",
+    );
+    expect(importAudioData).not.toHaveBeenCalled();
+  });
 });
