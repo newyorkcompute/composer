@@ -100,12 +100,13 @@ export async function mixLayerSection(
     { sampleRate: LYRIA_SAMPLE_RATE },
   );
   const playsInSection = sectionFilter(project, barRange);
+  const missingAssets = new Set(bounce.missingAssets);
   const isMissing = mixed.some(
     (track) =>
       track.kind === "audio" &&
       track.clips.some(
         (clip) =>
-          playsInSection(clip) && bounce.missingAssets.includes(clip.assetPath),
+          playsInSection(clip) && missingAssets.has(clip.assetPath),
       ),
   );
   if (isMissing) {
