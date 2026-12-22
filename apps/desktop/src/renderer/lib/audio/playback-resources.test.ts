@@ -12,6 +12,7 @@ const mockStart = vi.fn();
 
 let pendingLoads: Array<() => void> = [];
 const stretch = vi.hoisted(() => vi.fn());
+const project = vi.hoisted(() => ({ namespace: "default" }));
 
 let delayPlayerLoad = false;
 
@@ -80,7 +81,7 @@ vi.mock("./stretch-audio-buffer", () => ({ stretchAudioBuffer: stretch }));
 
 vi.mock("./asset-byte-cache", () => ({
   assetByteCache: {
-    getNamespace: () => "default",
+    getNamespace: () => project.namespace,
     fetchBytes: vi.fn(async () => new ArrayBuffer(4)),
     getBlobUrl: vi.fn(async (_namespace: string, path: string) => `blob:mock://${path}`),
   },
@@ -284,6 +285,17 @@ describe("PlaybackResourceCache", () => {
     await cache.loadSource(slices[0]!, 90, session);
     expect(stretch).toHaveBeenCalledTimes(2);
     expect(stretch).toHaveBeenLastCalledWith("decoded", expect.closeTo(0.84375, 8));
+  });
+
+  it("does not reuse stretched audio from another project with the same file name", async () => {
+    const cache = new PlaybackResourceCache();
+    await cache.loadSource(stretchClip("clip-a"), 120, cache.beginSession());
+
+    project.namespace = "other";
+    await cache.loadSource(stretchClip("clip-b"), 120, cache.beginSession());
+    project.namespace = "default";
+
+    expect(stretch).toHaveBeenCalledTimes(2);
   });
 
   it("reuses a loaded player when clip id, asset path, and kind match", async () => {

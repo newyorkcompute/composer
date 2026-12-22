@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { audioClipSchema } from "@composer/desktop/shared/project-file";
 import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@/lib/project";
-import { alignLoop, tempoMatchToggle, toggleTempoMatch } from "./match-loop-tempo";
+import { alignLoop, matchLoopTempo, tempoMatchToggle, toggleTempoMatch } from "./match-loop-tempo";
 
 const LOOP_SECONDS = (16 * 60) / 123;
 
@@ -35,6 +35,13 @@ describe("alignLoop", () => {
     );
     expect(durationBeats).toBe(16);
     expect(alignment.sourceSecondsPerBeat).toBeCloseTo(60 / 123, 10);
+  });
+});
+
+describe("matchLoopTempo", () => {
+  it("leaves a full song alone, even with a BPM in its name", async () => {
+    const song = { name: "Track_128bpm", assetPath: "assets/a.wav", durationSeconds: 180 };
+    expect(await matchLoopTempo(song, 120)).toBeNull();
   });
 });
 

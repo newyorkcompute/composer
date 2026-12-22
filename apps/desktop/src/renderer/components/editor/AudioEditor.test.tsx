@@ -2,6 +2,7 @@
 import "../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { DEMO_PROJECT } from "@/lib/project";
 import { AudioEditor } from "./AudioEditor";
 
 vi.mock("./useAudioEditorSelection", () => ({
@@ -20,7 +21,7 @@ vi.mock("./useAudioEditorSelection", () => ({
 }));
 
 vi.mock("@/hooks/useProjectStore", () => ({
-  useProjectStore: () => ({ dispatch: vi.fn() }),
+  useProjectStore: () => ({ project: DEMO_PROJECT, dispatch: vi.fn() }),
 }));
 
 const panelBounds = { min: 120, max: 480, default: 240 };

@@ -2,15 +2,14 @@
 
 import { useCallback, useMemo } from "react";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
-import { projectEndBeat } from "@/lib/editor/clip-edit";
-import { tempoMatchToggle, toggleTempoMatch } from "@/lib/editor/match-loop-tempo";
 import { waveformCache } from "@/lib/audio/waveform-cache";
+import type { AudioClip } from "@/lib/project";
 import { cn } from "@/lib/utils";
 import { AudioEditorClipContent } from "./AudioEditorClipContent";
 import { AudioEditorHeader } from "./AudioEditorHeader";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
-import { useProjectStore } from "@/hooks/useProjectStore";
 import { useAudioEditorSelection } from "./useAudioEditorSelection";
+import { useTempoMatchToggle } from "./useTempoMatchToggle";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
@@ -41,6 +40,13 @@ interface AudioEditorProps {
   onOpenCompositionPlan?: (clipId: string, plan: CompositionPlan) => void;
 }
 
+function submittedCompositionPlan(clip: AudioClip | null): CompositionPlan | null {
+  const metadata = clip?.generationMetadata;
+  return metadata && "submittedCompositionPlan" in metadata
+    ? (metadata.submittedCompositionPlan ?? null)
+    : null;
+}
+
 export function AudioEditor({
   collapsed,
   onCollapsedChange,
@@ -61,7 +67,6 @@ export function AudioEditor({
     isLocked,
     isDisabled,
   } = useAudioEditorSelection();
-  const { dispatch } = useProjectStore();
 
   const inpaintTarget = useMemo(() => {
     if (
@@ -174,11 +179,7 @@ export function AudioEditor({
     });
   }, [onOpenStemSeparation, selectedClip, selectedClipContext]);
 
-  const submittedPlan =
-    selectedClip?.generationMetadata &&
-    "submittedCompositionPlan" in selectedClip.generationMetadata
-      ? (selectedClip.generationMetadata.submittedCompositionPlan ?? null)
-      : null;
+  const submittedPlan = submittedCompositionPlan(selectedClip);
   const canEditPlan =
     submittedPlan != null && onOpenCompositionPlan != null && !isPreviewClip;
 
@@ -189,36 +190,10 @@ export function AudioEditor({
     onOpenCompositionPlan(selectedClip.id, submittedPlan);
   }, [onOpenCompositionPlan, selectedClip, submittedPlan]);
 
-  const tempoToggle =
-    selectedClip && !isPreviewClip && !isLocked
-      ? tempoMatchToggle(selectedClip, project.tempo)
-      : null;
-
-  const handleToggleTempoMatch = useCallback(() => {
-    if (!selectedClip || !selectedClipContext) return;
-    dispatch({
-      type: "COMMIT_PATCHES",
-      patches: [
-        {
-          type: "replaceAudioClip",
-          trackId: selectedClipContext.trackId,
-          clipId: selectedClip.id,
-          clip: toggleTempoMatch(
-            selectedClip,
-            project.tempo,
-            projectEndBeat(project.lengthBars, project.timeSignature.beatsPerBar),
-          ),
-        },
-      ],
-    });
-  }, [
-    dispatch,
-    project.lengthBars,
-    project.tempo,
-    project.timeSignature.beatsPerBar,
-    selectedClip,
+  const { tempoToggle, onToggleTempoMatch } = useTempoMatchToggle(
     selectedClipContext,
-  ]);
+    !isPreviewClip && !isLocked,
+  );
 
   return (
     <div
@@ -269,7 +244,7 @@ export function AudioEditor({
             barRange={project.selection.barRange}
             cacheNamespace={waveformCache.getNamespace()}
             tempoToggle={tempoToggle}
-            onToggleTempoMatch={handleToggleTempoMatch}
+            onToggleTempoMatch={onToggleTempoMatch}
             canRegenerateSelection={canRegenerateSelection}
             onRegenerateSelection={handleRegenerateSelection}
             canUseAsReference={canUseAsReference}

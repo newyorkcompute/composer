@@ -372,22 +372,25 @@ function shareStretches(stretch: typeof stretchAudioBuffer): typeof stretchAudio
   };
 }
 
+/** Renders run on their own threads; the limit keeps memory in check. */
+const STRETCH_CONCURRENCY = 4;
+
 /** Stretch each asset once per rate, keyed for {@link scheduleAudioEvents}. */
 export async function prepareEventSources(
   events: readonly BounceAudioEvent[],
   assets: ReadonlyMap<string, AudioBuffer>,
   stretch = stretchAudioBuffer,
 ): Promise<Map<string, AudioBuffer>> {
+  const uniqueEvents = new Map(events.map((event) => [eventSourceKey(event), event]));
   const sources = new Map<string, AudioBuffer>();
-  for (const event of events) {
-    const key = eventSourceKey(event);
+  await mapWithBoundedConcurrency([...uniqueEvents], STRETCH_CONCURRENCY, async ([key, event]) => {
     const asset = assets.get(event.assetPath);
-    if (!asset || sources.has(key)) continue;
+    if (!asset) return;
     sources.set(
       key,
       event.playbackRate === 1 ? asset : await stretch(asset, event.playbackRate),
     );
-  }
+  });
   return sources;
 }
 

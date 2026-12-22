@@ -37,7 +37,8 @@ function sameResource(
 }
 
 function stretchKey({ assetPath, stretchRate }: ActiveAudioClipResource): string {
-  return `${stretchRate}:${assetPath}`;
+  // Another project can use the same asset path for different audio.
+  return `${assetByteCache.getNamespace()}:${stretchRate}:${assetPath}`;
 }
 
 function clipResource(clip: AudioClip, tempoBpm: number): ActiveAudioClipResource {

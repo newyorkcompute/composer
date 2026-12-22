@@ -1,7 +1,6 @@
 import {
   analyzeGridDurationDrift,
   buildAudioClipAlignment,
-  MAX_ALIGNMENT_SOURCE_DURATION_SECONDS,
   type AudioClipAlignment,
 } from "@composer/desktop/shared/audio-clip-alignment";
 import { assetByteCache } from "@/lib/audio/asset-byte-cache";
@@ -14,8 +13,8 @@ import { mergeChannelsToMono } from "@/lib/audio/waveform-peaks";
 import { clampAudioClipFades } from "@/lib/editor/audio-clip-edit";
 import type { AudioClip, Beat } from "@/lib/project";
 
-/** Longer files are songs, not loops, and would hold up the import. */
-const MAX_DECODED_SECONDS = 90;
+/** Longer files are songs, not loops, even with a BPM in the name. */
+const MAX_LOOP_SECONDS = 90;
 const DECODE_SAMPLE_RATE = 44_100;
 
 export interface MatchedLoop {
@@ -28,15 +27,8 @@ export async function matchLoopTempo(
   file: { name: string; assetPath: string; durationSeconds: number },
   projectBpm: number,
 ): Promise<MatchedLoop | null> {
-  if (file.durationSeconds > MAX_ALIGNMENT_SOURCE_DURATION_SECONDS) return null;
-  const audio =
-    file.durationSeconds <= MAX_DECODED_SECONDS
-      ? await decodeMono(file.assetPath)
-      : {
-          mono: new Float32Array(),
-          sampleRate: DECODE_SAMPLE_RATE,
-          durationSeconds: file.durationSeconds,
-        };
+  if (file.durationSeconds > MAX_LOOP_SECONDS) return null;
+  const audio = await decodeMono(file.assetPath);
   const loop = detectLoopTempo({ name: file.name, ...audio });
   return loop && alignLoop(loop, audio.durationSeconds, projectBpm);
 }
