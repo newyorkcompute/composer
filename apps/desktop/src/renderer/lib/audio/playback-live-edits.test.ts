@@ -590,9 +590,9 @@ describe("playbackEngine live edits", () => {
       const loaded = new Promise<void>((resolve) => {
         finishLoad = resolve;
       });
-      loadSource.mockImplementation(async (clip, session) => {
+      loadSource.mockImplementation(async (clip, tempoBpm, session) => {
         if (clip.id === "slow") await loaded;
-        return loadNow(clip, session);
+        return loadNow(clip, tempoBpm, session);
       });
       playbackEngine.loadProject(
         audioProject([[loop], [{ id: "slow", startBeat: 0, durationBeats: 4 }]]),

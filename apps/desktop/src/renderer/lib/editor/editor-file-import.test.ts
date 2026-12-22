@@ -12,6 +12,9 @@ vi.mock("./drop-import-audio", () => ({
   loadAudioDurationBeats: vi.fn(async () => 8),
 }));
 
+const matchLoopTempo = vi.hoisted(() => vi.fn());
+vi.mock("./match-loop-tempo", () => ({ matchLoopTempo }));
+
 function createValidMidiBytes(): Uint8Array {
   const midi = new Midi();
   midi.header.setTempo(DEMO_PROJECT.tempo);
@@ -100,6 +103,7 @@ describe("applyImportedMidi", () => {
 
 describe("applyImportedAudio", () => {
   beforeEach(() => {
+    matchLoopTempo.mockReset().mockResolvedValue(null);
     vi.stubGlobal("crypto", {
       randomUUID: () => "test-uuid",
     });
@@ -133,6 +137,39 @@ describe("applyImportedAudio", () => {
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({ type: "SET_SELECTION" }),
     );
+  });
+
+  it("places a matched loop in one commit, and still imports audio it cannot read", async () => {
+    const importStem = async () => {
+      const { deps, dispatch } = createDeps();
+      const batch = beginImportBatch(deps.guard.get());
+      deps.guard.set(batch.guard);
+      const placement = await applyImportedAudio(
+        DEMO_PROJECT,
+        {
+          name: "stem.wav",
+          assetPath: "assets/stem.wav",
+          url: "composer-asset://assets/stem.wav",
+        },
+        { startBeat: 0, forceNewTrack: true },
+        batch.token,
+        deps,
+      );
+      const commits = dispatch.mock.calls
+        .map(([action]) => action)
+        .filter((action) => action.type === "COMMIT_PATCHES");
+      return { placement, commits };
+    };
+
+    const alignment = { mode: "stretch" };
+    matchLoopTempo.mockResolvedValueOnce({ durationBeats: 16, alignment });
+    const matched = await importStem();
+    expect(matched.placement.durationBeats).toBe(16);
+    expect(matched.commits).toHaveLength(1);
+    expect(matched.commits[0].patches.at(-1).clip).toMatchObject({ alignment });
+
+    matchLoopTempo.mockRejectedValueOnce(new Error("Cannot decode"));
+    expect((await importStem()).placement.durationBeats).toBe(8);
   });
 
   it("cleans up staged assets and throws when the import guard is stale", async () => {

@@ -1,0 +1,63 @@
+import { describe, expect, it } from "vitest";
+import { detectLoopTempo, foldTempoToward } from "./loop-tempo";
+
+const SAMPLE_RATE = 22_050;
+
+function audio(durationSeconds: number, hitTimes: readonly number[] = []) {
+  const mono = new Float32Array(Math.round(durationSeconds * SAMPLE_RATE));
+  for (const time of hitTimes) {
+    const start = Math.round(time * SAMPLE_RATE);
+    for (let i = 0; i < SAMPLE_RATE * 0.05 && start + i < mono.length; i += 1) {
+      mono[start + i] = Math.sin(i * 0.5) * Math.exp(-i / 200);
+    }
+  }
+  return { name: "Loop", durationSeconds, mono, sampleRate: SAMPLE_RATE };
+}
+
+const beatTimes = (bpm: number, beats: number, offset = 0) =>
+  Array.from({ length: beats }, (_, beat) => offset + (beat * 60) / bpm);
+
+describe("detectLoopTempo", () => {
+  it("reads the tempo of a loop cut to whole bars from its length, even a pad", () => {
+    expect(detectLoopTempo(audio((16 * 60) / 123))).toEqual({ bpm: 123, beats: 16 });
+    expect(detectLoopTempo(audio((32 * 60) / 126))).toEqual({ bpm: 126, beats: 32 });
+  });
+
+  it("allows for MP3 padding when the hits agree with the length", () => {
+    const loop = audio((16 * 60) / 123 + 0.05, beatTimes(123, 16, 0.025));
+    expect(detectLoopTempo(loop)).toEqual({ bpm: 123, beats: 16 });
+  });
+
+  it("leaves one-shots, round lengths and ragged recordings alone", () => {
+    expect(detectLoopTempo(audio(0))).toBeNull();
+    expect(detectLoopTempo(audio(0.6, [0]))).toBeNull();
+    // One bar at 123 BPM and 10 seconds both match a whole BPM by chance.
+    expect(detectLoopTempo(audio((4 * 60) / 123, [0]))).toBeNull();
+    expect(detectLoopTempo(audio(10))).toBeNull();
+    expect(detectLoopTempo(audio(5.3, beatTimes(123, 10)))).toBeNull();
+  });
+
+  it("accepts a one-bar or round-length loop when its hits keep time", () => {
+    expect(detectLoopTempo(audio((4 * 60) / 123, beatTimes(246, 8)))).toEqual({
+      bpm: 123,
+      beats: 4,
+    });
+    expect(detectLoopTempo(audio(8, beatTimes(120, 16)))).toEqual({ bpm: 120, beats: 16 });
+  });
+
+  it("trusts a tempo in the name", () => {
+    expect(detectLoopTempo({ ...audio(7), name: "Drums_120bpm" })).toEqual({
+      bpm: 120,
+      beats: 14,
+    });
+    expect(detectLoopTempo({ ...audio(0.4), name: "Kick 120 BPM" })).toBeNull();
+  });
+});
+
+describe("foldTempoToward", () => {
+  it("uses half or double time when that is closer to the project", () => {
+    expect(foldTempoToward({ bpm: 174, beats: 32 }, 90)).toEqual({ bpm: 87, beats: 16 });
+    expect(foldTempoToward({ bpm: 80, beats: 8 }, 150)).toEqual({ bpm: 160, beats: 16 });
+    expect(foldTempoToward({ bpm: 123, beats: 16 }, 120)).toEqual({ bpm: 123, beats: 16 });
+  });
+});

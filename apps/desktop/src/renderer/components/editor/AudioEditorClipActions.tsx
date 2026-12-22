@@ -3,6 +3,8 @@
 import { Button } from "@/components/ui/button";
 
 interface AudioEditorClipActionsProps {
+  tempoToggle: "original" | "match" | null;
+  onToggleTempoMatch: () => void;
   canRegenerateSelection: boolean;
   onRegenerateSelection?: () => void;
   canUseAsReference: boolean;
@@ -21,7 +23,15 @@ type ClipAction = {
 };
 
 export function AudioEditorClipActions(props: AudioEditorClipActionsProps) {
+  const tempoLabel =
+    props.tempoToggle === "match" ? "Match project tempo" : "Original speed";
   const actions: ClipAction[] = [
+    {
+      enabled: props.tempoToggle !== null,
+      onClick: props.onToggleTempoMatch,
+      label: tempoLabel,
+      ariaLabel: tempoLabel,
+    },
     {
       enabled: props.canRegenerateSelection,
       onClick: props.onRegenerateSelection,

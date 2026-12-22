@@ -593,6 +593,10 @@ export function buildAlignmentDisplayRows(
 
   if (alignment.mode === "stretch") {
     rows.push({
+      label: "Original tempo",
+      value: `${Number((60 / alignment.sourceSecondsPerBeat).toFixed(1))} BPM`,
+    });
+    rows.push({
       label: "Stretch playback",
       value: "Pitch-preserving time-stretch (active)",
     });

@@ -19,6 +19,10 @@ vi.mock("./useAudioEditorSelection", () => ({
   }),
 }));
 
+vi.mock("@/hooks/useProjectStore", () => ({
+  useProjectStore: () => ({ dispatch: vi.fn() }),
+}));
+
 const panelBounds = { min: 120, max: 480, default: 240 };
 
 describe("AudioEditor", () => {

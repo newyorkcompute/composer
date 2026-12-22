@@ -6,7 +6,7 @@ import {
   type Project,
   type Track,
 } from "@/lib/project";
-import { resolveAudioClipPlayerKind } from "@composer/desktop/shared/audio-clip-playback-timing";
+import { resolveAudioClipStretchRate } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { resolveTrackInstrumentId, type InstrumentId } from "./instruments";
 import { isTrackAudible } from "./track-audible";
 
@@ -112,6 +112,7 @@ export function changedClipKeys(
 export function sharesPlaybackSource(
   current: ScheduledClip,
   next: ScheduledClip | undefined,
+  tempoBpm: number,
 ): boolean {
   if (current.kind === "midi") {
     return next?.kind === "midi" && next.instrumentId === current.instrumentId;
@@ -119,8 +120,8 @@ export function sharesPlaybackSource(
   return (
     next?.kind === "audio" &&
     current.clip.assetPath === next.clip.assetPath &&
-    resolveAudioClipPlayerKind(current.clip.alignment) ===
-      resolveAudioClipPlayerKind(next.clip.alignment)
+    resolveAudioClipStretchRate(current.clip.alignment, tempoBpm) ===
+      resolveAudioClipStretchRate(next.clip.alignment, tempoBpm)
   );
 }
 

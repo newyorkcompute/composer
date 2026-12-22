@@ -1,28 +1,23 @@
 import * as Tone from "tone";
 import type { AudioClip, Track } from "@/lib/project";
 import {
-  resolveAudioClipPlayerKind,
-  STRETCH_GRAIN_DETUNE_CENTS,
-  STRETCH_GRAIN_OVERLAP_SECONDS,
-  STRETCH_GRAIN_SIZE_SECONDS,
-  type AudioPlaybackPlayerKind,
+  resolveAudioClipStretchRate,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { assetByteCache } from "./asset-byte-cache";
 import { assetUrl } from "./asset-url";
-
-export type PlaybackAudioSource = Tone.Player | Tone.GrainPlayer;
+import { stretchAudioBuffer } from "./stretch-audio-buffer";
 
 type CachedSource = {
-  source: PlaybackAudioSource;
+  source: Tone.Player;
   assetPath: string;
-  playerKind: AudioPlaybackPlayerKind;
+  stretchRate: number;
 };
 
 type InFlightLoad = {
-  promise: Promise<PlaybackAudioSource | null>;
+  promise: Promise<Tone.Player | null>;
   sessionGeneration: number;
   assetPath: string;
-  playerKind: AudioPlaybackPlayerKind;
+  stretchRate: number;
   loadToken: number;
 };
 
@@ -31,18 +26,24 @@ const CLIP_FADE_OUT_SECONDS = 0.01;
 /** Covers Tone's scheduling lookahead plus the fade, after which a cut clip is silent. */
 const CLIP_RELEASE_MS = 250;
 
-type SourceIdentity = {
-  assetPath: string;
-  playerKind: AudioPlaybackPlayerKind;
-};
-
 export interface ActiveAudioClipResource {
   assetPath: string;
-  playerKind: AudioPlaybackPlayerKind;
+  stretchRate: number;
+}
+
+function stretchKey({ assetPath, stretchRate }: ActiveAudioClipResource): string {
+  return `${stretchRate}:${assetPath}`;
+}
+
+function clipResource(clip: AudioClip, tempoBpm: number): ActiveAudioClipResource {
+  return {
+    assetPath: clip.assetPath,
+    stretchRate: resolveAudioClipStretchRate(clip.alignment, tempoBpm),
+  };
 }
 
 /**
- * Manages Tone.Player / Tone.GrainPlayer and per-clip gain nodes with session-scoped invalidation.
+ * Manages Tone.Player and per-clip gain nodes with session-scoped invalidation.
  * Stale in-flight loads cannot repopulate the cache after project/session changes.
  */
 export class PlaybackResourceCache {
@@ -51,6 +52,8 @@ export class PlaybackResourceCache {
   private clipGains = new Map<string, Tone.Gain>();
   private loadingSources = new Map<string, InFlightLoad>();
   private clipLoadTokens = new Map<string, number>();
+  /** Stretched audio, shared by every clip cut from the same loop. */
+  private stretchedBuffers = new Map<string, Promise<AudioBuffer>>();
   /** Track id each clip's source→gain→channel graph is wired to, if connected. */
   private wiredClips = new Map<string, string>();
 
@@ -59,13 +62,6 @@ export class PlaybackResourceCache {
     this.loadingSources.clear();
     this.clipLoadTokens.clear();
     return this.sessionGeneration;
-  }
-
-  private sourceIdentity(clip: AudioClip): SourceIdentity {
-    return {
-      assetPath: clip.assetPath,
-      playerKind: resolveAudioClipPlayerKind(clip.alignment),
-    };
   }
 
   private currentLoadToken(clipId: string): number {
@@ -132,16 +128,10 @@ export class PlaybackResourceCache {
     }
   }
 
-  getLoadedSource(clipId: string): PlaybackAudioSource | null {
+  getLoadedSource(clipId: string): Tone.Player | null {
     const cached = this.sources.get(clipId);
     if (!cached?.source.loaded) return null;
     return cached.source;
-  }
-
-  /** @deprecated Use {@link getLoadedSource}. */
-  getLoadedPlayer(clipId: string): Tone.Player | null {
-    const source = this.getLoadedSource(clipId);
-    return source instanceof Tone.Player ? source : null;
   }
 
   pruneToActiveClips(activeClips: ReadonlyMap<string, ActiveAudioClipResource>): void {
@@ -151,10 +141,15 @@ export class PlaybackResourceCache {
       if (
         !expected ||
         cached?.assetPath !== expected.assetPath ||
-        cached?.playerKind !== expected.playerKind
+        cached?.stretchRate !== expected.stretchRate
       ) {
         this.disposeSource(clipId);
       }
+    }
+
+    const activeStretches = new Set([...activeClips.values()].map(stretchKey));
+    for (const key of this.stretchedBuffers.keys()) {
+      if (!activeStretches.has(key)) this.stretchedBuffers.delete(key);
     }
 
     for (const clipId of [...this.clipGains.keys()]) {
@@ -188,22 +183,23 @@ export class PlaybackResourceCache {
 
   async loadSource(
     clip: AudioClip,
+    tempoBpm: number,
     sessionGeneration: number,
-  ): Promise<PlaybackAudioSource | null> {
+  ): Promise<Tone.Player | null> {
     if (!this.isCurrentSession(sessionGeneration)) return null;
 
-    const identity = this.sourceIdentity(clip);
+    const identity = clipResource(clip, tempoBpm);
     const cached = this.sources.get(clip.id);
     if (
       cached?.source.loaded &&
       cached.assetPath === identity.assetPath &&
-      cached.playerKind === identity.playerKind
+      cached.stretchRate === identity.stretchRate
     ) {
       return cached.source;
     }
     if (
       cached &&
-      (cached.assetPath !== identity.assetPath || cached.playerKind !== identity.playerKind)
+      (cached.assetPath !== identity.assetPath || cached.stretchRate !== identity.stretchRate)
     ) {
       this.disposeSource(clip.id);
     }
@@ -212,7 +208,7 @@ export class PlaybackResourceCache {
     if (inFlight) {
       if (
         inFlight.assetPath !== identity.assetPath ||
-        inFlight.playerKind !== identity.playerKind
+        inFlight.stretchRate !== identity.stretchRate
       ) {
         this.invalidateClipLoad(clip.id);
       } else {
@@ -229,7 +225,7 @@ export class PlaybackResourceCache {
         if (
           loaded?.source.loaded &&
           loaded.assetPath === identity.assetPath &&
-          loaded.playerKind === identity.playerKind
+          loaded.stretchRate === identity.stretchRate
         ) {
           return loaded.source;
         }
@@ -243,7 +239,7 @@ export class PlaybackResourceCache {
       promise: loadPromise,
       sessionGeneration,
       assetPath: identity.assetPath,
-      playerKind: identity.playerKind,
+      stretchRate: identity.stretchRate,
       loadToken,
     });
     try {
@@ -254,15 +250,6 @@ export class PlaybackResourceCache {
         this.loadingSources.delete(clip.id);
       }
     }
-  }
-
-  /** @deprecated Use {@link loadSource}. */
-  async loadPlayer(
-    clip: AudioClip,
-    sessionGeneration: number,
-  ): Promise<Tone.Player | null> {
-    const source = await this.loadSource(clip, sessionGeneration);
-    return source instanceof Tone.Player ? source : null;
   }
 
   private async resolveAssetUrl(assetPath: string): Promise<string> {
@@ -276,41 +263,32 @@ export class PlaybackResourceCache {
 
   private async createSource(
     clip: AudioClip,
-    identity: SourceIdentity,
+    identity: ActiveAudioClipResource,
     sessionGeneration: number,
     loadToken: number,
-  ): Promise<PlaybackAudioSource | null> {
-    if (!this.isCurrentSession(sessionGeneration)) return null;
-    if (loadToken !== this.currentLoadToken(clip.id)) return null;
+  ): Promise<Tone.Player | null> {
+    const isCurrentLoad = () =>
+      this.isCurrentSession(sessionGeneration) &&
+      loadToken === this.currentLoadToken(clip.id);
+    if (!isCurrentLoad()) return null;
 
     const existing = this.sources.get(clip.id);
     if (
       existing?.source.loaded &&
       existing.assetPath === identity.assetPath &&
-      existing.playerKind === identity.playerKind
+      existing.stretchRate === identity.stretchRate
     ) {
       return existing.source;
     }
 
     try {
-      const url = await this.resolveAssetUrl(identity.assetPath);
-      if (
-        !this.isCurrentSession(sessionGeneration) ||
-        loadToken !== this.currentLoadToken(clip.id)
-      ) {
-        return null;
-      }
-
       const source =
-        identity.playerKind === "grainPlayer"
-          ? await this.createGrainPlayer(url, sessionGeneration, loadToken, clip.id)
-          : await this.createPlayer(url, sessionGeneration, loadToken, clip.id);
+        identity.stretchRate === 1
+          ? await this.createPlayer(identity.assetPath, isCurrentLoad)
+          : new Tone.Player(await this.loadStretchedBuffer(identity));
 
       if (!source) return null;
-      if (
-        !this.isCurrentSession(sessionGeneration) ||
-        loadToken !== this.currentLoadToken(clip.id)
-      ) {
+      if (!isCurrentLoad()) {
         source.dispose();
         return null;
       }
@@ -318,7 +296,7 @@ export class PlaybackResourceCache {
       this.sources.set(clip.id, {
         source,
         assetPath: identity.assetPath,
-        playerKind: identity.playerKind,
+        stretchRate: identity.stretchRate,
       });
       return source;
     } catch {
@@ -327,64 +305,37 @@ export class PlaybackResourceCache {
   }
 
   private async createPlayer(
-    url: string,
-    sessionGeneration: number,
-    loadToken: number,
-    clipId: string,
+    assetPath: string,
+    isCurrentLoad: () => boolean,
   ): Promise<Tone.Player | null> {
+    const url = await this.resolveAssetUrl(assetPath);
+    if (!isCurrentLoad()) return null;
     const player = new Tone.Player();
     await player.load(url);
-
-    if (
-      !this.isCurrentSession(sessionGeneration) ||
-      loadToken !== this.currentLoadToken(clipId)
-    ) {
-      player.dispose();
-      return null;
-    }
-
     return player;
   }
 
-  private async createGrainPlayer(
-    url: string,
-    sessionGeneration: number,
-    loadToken: number,
-    clipId: string,
-  ): Promise<Tone.GrainPlayer | null> {
-    try {
-      const grainPlayer = await new Promise<Tone.GrainPlayer>((resolve, reject) => {
-        const player = new Tone.GrainPlayer({
-          url,
-          grainSize: STRETCH_GRAIN_SIZE_SECONDS,
-          overlap: STRETCH_GRAIN_OVERLAP_SECONDS,
-          detune: STRETCH_GRAIN_DETUNE_CENTS,
-          onload: () => {
-            queueMicrotask(() => resolve(player));
-          },
-          onerror: (error: Error) => {
-            try {
-              player.dispose();
-            } catch {
-              // Player may already be partially torn down.
-            }
-            reject(error);
-          },
-        });
-      });
+  private loadStretchedBuffer(resource: ActiveAudioClipResource): Promise<AudioBuffer> {
+    const key = stretchKey(resource);
+    const existing = this.stretchedBuffers.get(key);
+    if (existing) return existing;
 
-      if (
-        !this.isCurrentSession(sessionGeneration) ||
-        loadToken !== this.currentLoadToken(clipId)
-      ) {
-        grainPlayer.dispose();
-        return null;
+    const loading = (async () => {
+      const bytes = await assetByteCache.fetchBytes(
+        assetByteCache.getNamespace(),
+        resource.assetPath,
+      );
+      const decoded = await Tone.getContext().decodeAudioData(bytes);
+      return stretchAudioBuffer(decoded, resource.stretchRate);
+    })();
+    this.stretchedBuffers.set(key, loading);
+    loading.catch(() => {
+      // Let the next load retry.
+      if (this.stretchedBuffers.get(key) === loading) {
+        this.stretchedBuffers.delete(key);
       }
-
-      return grainPlayer;
-    } catch {
-      return null;
-    }
+    });
+    return loading;
   }
 
   private disconnectClipWiring(clipId: string): void {
@@ -429,7 +380,7 @@ export class PlaybackResourceCache {
   }
 
   /** Detach a sounding source and its gain so they can fade out while a new one loads. */
-  private disposeAfterRelease(clipId: string, source: PlaybackAudioSource): void {
+  private disposeAfterRelease(clipId: string, source: Tone.Player): void {
     this.fadeOutClip(clipId);
     const gain = this.clipGains.get(clipId);
     this.clipGains.delete(clipId);
@@ -460,25 +411,14 @@ export class PlaybackResourceCache {
 
 export function activeAudioClipResources(
   tracks: readonly Track[],
+  tempoBpm: number,
 ): Map<string, ActiveAudioClipResource> {
   const active = new Map<string, ActiveAudioClipResource>();
   for (const track of tracks) {
     if (track.kind !== "audio") continue;
     for (const clip of track.clips as readonly AudioClip[]) {
-      active.set(clip.id, {
-        assetPath: clip.assetPath,
-        playerKind: resolveAudioClipPlayerKind(clip.alignment),
-      });
+      active.set(clip.id, clipResource(clip, tempoBpm));
     }
-  }
-  return active;
-}
-
-/** @deprecated Use {@link activeAudioClipResources}. */
-export function activeAudioClipPaths(tracks: readonly Track[]): Map<string, string> {
-  const active = new Map<string, string>();
-  for (const [clipId, resource] of activeAudioClipResources(tracks)) {
-    active.set(clipId, resource.assetPath);
   }
   return active;
 }

@@ -84,7 +84,7 @@ function expectedStretchTiming(
 }
 
 describe("buildLiveAudioClipSchedule", () => {
-  it("schedules GrainPlayer stretch with rate, offset, and capped output duration", () => {
+  it("schedules a stretched clip with rate, offset, and capped output duration", () => {
     const clip = stretchClip({ fadeInBeats: 1, fadeOutBeats: 2 });
     const event = audioLookaheadScheduleEvent(
       clip.startBeat,
@@ -100,16 +100,14 @@ describe("buildLiveAudioClipSchedule", () => {
 
     const live = buildLiveAudioClipSchedule(clip, event!, 0.5);
     const expected = expectedStretchTiming(clip, event!, 120);
-    const source = { playbackRate: 1, start: vi.fn() };
+    const source = { start: vi.fn() };
 
     startPlaybackSource(source, live.timing, 1.25);
 
     expect(live.timing).toEqual(expected);
-    expect(live.timing.playerKind).toBe("grainPlayer");
-    expect(source.playbackRate).toBeCloseTo(expected.playbackRate, 8);
     expect(source.start).toHaveBeenCalledWith(
       1.25,
-      expected.sourceOffsetSeconds,
+      expected.sourceOffsetSeconds / expected.playbackRate,
       expected.outputDurationSeconds,
     );
   });
@@ -128,13 +126,11 @@ describe("buildLiveAudioClipSchedule", () => {
     );
     const live = buildLiveAudioClipSchedule(clip, event!, 0.5);
     const expected = expectedStretchTiming(clip, event!, 120);
-    const source = { playbackRate: 1, start: vi.fn() };
+    const source = { start: vi.fn() };
 
     startPlaybackSource(source, live.timing, 0);
 
     expect(live.timing).toEqual(expected);
-    expect(live.timing.playerKind).toBe("player");
-    expect(source.playbackRate).toBe(1);
     expect(source.start).toHaveBeenCalledWith(
       0,
       expected.sourceOffsetSeconds,
@@ -148,14 +144,14 @@ describe("buildLiveAudioClipSchedule", () => {
     expect(event).not.toBeNull();
 
     const live = buildLiveAudioClipSchedule(clip, event!, 0.5);
-    const source = { playbackRate: 1, start: vi.fn() };
+    const source = { start: vi.fn() };
     startPlaybackSource(source, live.timing, 0);
 
     expect(live.timing.requestedOutputDurationSeconds).toBe(2);
     expect(live.timing.outputDurationSeconds).toBeLessThan(2);
     expect(source.start).toHaveBeenCalledWith(
       0,
-      live.timing.sourceOffsetSeconds,
+      live.timing.sourceOffsetSeconds / live.timing.playbackRate,
       live.timing.outputDurationSeconds,
     );
   });
@@ -228,23 +224,19 @@ describe("live vs bounce scheduling parity", () => {
       );
       expect(bounce.playbackRate).toBeCloseTo(expected.playbackRate, 8);
       expect(timingWithinLiveBounceParity(live.timing, {
-        playerKind: bounce.playerKind,
         sourceOffsetSeconds: bounce.sourceOffsetSeconds,
         sourceDurationSeconds: bounce.sourceDurationSeconds,
         requestedOutputDurationSeconds: bounce.requestedOutputDurationSeconds,
         outputDurationSeconds: bounce.outputDurationSeconds,
         playbackRate: bounce.playbackRate,
-        pitchPreserving: bounce.pitchPreserving,
         playbackRateLimited: bounce.playbackRateLimited,
       })).toBe(true);
       expect(timingParityDeltaMs(live.timing, {
-        playerKind: bounce.playerKind,
         sourceOffsetSeconds: bounce.sourceOffsetSeconds,
         sourceDurationSeconds: bounce.sourceDurationSeconds,
         requestedOutputDurationSeconds: bounce.requestedOutputDurationSeconds,
         outputDurationSeconds: bounce.outputDurationSeconds,
         playbackRate: bounce.playbackRate,
-        pitchPreserving: bounce.pitchPreserving,
         playbackRateLimited: bounce.playbackRateLimited,
       })).toBeLessThanOrEqual(LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS);
     });

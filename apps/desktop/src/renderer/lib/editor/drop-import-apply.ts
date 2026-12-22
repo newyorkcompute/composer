@@ -1,3 +1,4 @@
+import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
 import {
   createClipId,
   createEmptyAudioTrack,
@@ -110,6 +111,8 @@ export function buildImportedAudioApply(args: {
   importedName: string;
   assetPath: string;
   fitted: { startBeat: Beat; durationBeats: Beat };
+  /** Set when the audio is a loop matched to the project tempo. */
+  alignment?: AudioClipAlignment;
   options: DropImportOptions;
   tracks: ReadonlyArray<{ id: string; kind: string }>;
   selectedTrackIds: ReadonlyArray<string>;
@@ -125,6 +128,7 @@ export function buildImportedAudioApply(args: {
     importedName,
     assetPath,
     fitted,
+    alignment,
     options,
     tracks,
     selectedTrackIds,
@@ -142,6 +146,7 @@ export function buildImportedAudioApply(args: {
     assetPath,
     locked: false,
     ...DEFAULT_AUDIO_CLIP_FIELDS,
+    ...(alignment ? { alignment } : {}),
     ...(options.generationMetadata
       ? { generationMetadata: options.generationMetadata }
       : {}),

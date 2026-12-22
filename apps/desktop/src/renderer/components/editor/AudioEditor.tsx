@@ -2,11 +2,14 @@
 
 import { useCallback, useMemo } from "react";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
+import { projectEndBeat } from "@/lib/editor/clip-edit";
+import { tempoMatchToggle, toggleTempoMatch } from "@/lib/editor/match-loop-tempo";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import { cn } from "@/lib/utils";
 import { AudioEditorClipContent } from "./AudioEditorClipContent";
 import { AudioEditorHeader } from "./AudioEditorHeader";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
+import { useProjectStore } from "@/hooks/useProjectStore";
 import { useAudioEditorSelection } from "./useAudioEditorSelection";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
@@ -58,6 +61,7 @@ export function AudioEditor({
     isLocked,
     isDisabled,
   } = useAudioEditorSelection();
+  const { dispatch } = useProjectStore();
 
   const inpaintTarget = useMemo(() => {
     if (
@@ -185,6 +189,37 @@ export function AudioEditor({
     onOpenCompositionPlan(selectedClip.id, submittedPlan);
   }, [onOpenCompositionPlan, selectedClip, submittedPlan]);
 
+  const tempoToggle =
+    selectedClip && !isPreviewClip && !isLocked
+      ? tempoMatchToggle(selectedClip, project.tempo)
+      : null;
+
+  const handleToggleTempoMatch = useCallback(() => {
+    if (!selectedClip || !selectedClipContext) return;
+    dispatch({
+      type: "COMMIT_PATCHES",
+      patches: [
+        {
+          type: "replaceAudioClip",
+          trackId: selectedClipContext.trackId,
+          clipId: selectedClip.id,
+          clip: toggleTempoMatch(
+            selectedClip,
+            project.tempo,
+            projectEndBeat(project.lengthBars, project.timeSignature.beatsPerBar),
+          ),
+        },
+      ],
+    });
+  }, [
+    dispatch,
+    project.lengthBars,
+    project.tempo,
+    project.timeSignature.beatsPerBar,
+    selectedClip,
+    selectedClipContext,
+  ]);
+
   return (
     <div
       className={cn(
@@ -233,6 +268,8 @@ export function AudioEditor({
             beatsPerBar={project.timeSignature.beatsPerBar}
             barRange={project.selection.barRange}
             cacheNamespace={waveformCache.getNamespace()}
+            tempoToggle={tempoToggle}
+            onToggleTempoMatch={handleToggleTempoMatch}
             canRegenerateSelection={canRegenerateSelection}
             onRegenerateSelection={handleRegenerateSelection}
             canUseAsReference={canUseAsReference}

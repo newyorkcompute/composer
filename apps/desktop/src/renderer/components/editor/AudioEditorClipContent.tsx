@@ -19,6 +19,8 @@ interface AudioEditorClipContentProps {
   beatsPerBar: number;
   barRange?: { startBar: number; endBar: number } | null;
   cacheNamespace: string;
+  tempoToggle: "original" | "match" | null;
+  onToggleTempoMatch: () => void;
   canRegenerateSelection: boolean;
   onRegenerateSelection?: () => void;
   canUseAsReference: boolean;
@@ -46,6 +48,8 @@ export function AudioEditorClipContent({
   beatsPerBar,
   barRange,
   cacheNamespace,
+  tempoToggle,
+  onToggleTempoMatch,
   canRegenerateSelection,
   onRegenerateSelection,
   canUseAsReference,
@@ -107,6 +111,8 @@ export function AudioEditorClipContent({
           )}
         </dl>
         <AudioEditorClipActions
+          tempoToggle={tempoToggle}
+          onToggleTempoMatch={onToggleTempoMatch}
           canRegenerateSelection={canRegenerateSelection}
           onRegenerateSelection={onRegenerateSelection}
           canUseAsReference={canUseAsReference}

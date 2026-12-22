@@ -10,6 +10,7 @@ import {
 } from "@/lib/editor/drop-import-batch";
 import type { DropImportOptions } from "@/lib/editor/drop-import-options";
 import { fitClipWithinProject } from "@/lib/editor/clip-edit";
+import { matchLoopTempo } from "@/lib/editor/match-loop-tempo";
 import {
   beginImportBatch,
   isImportStale,
@@ -159,6 +160,16 @@ export async function applyImportedAudio(
     throw error;
   }
 
+  // Matching is a convenience, so audio it cannot read still imports as recorded.
+  const loop = await matchLoopTempo(
+    {
+      name: imported.name,
+      assetPath: imported.assetPath,
+      durationSeconds: (durationBeats * 60) / committed.tempo,
+    },
+    committed.tempo,
+  ).catch(() => null);
+
   if (isImportStale(deps.guard.get(), token)) {
     await deps.cleanupStagedAsset(imported.assetPath, token);
     throw new Error("Import was cancelled because the project changed.");
@@ -173,7 +184,7 @@ export async function applyImportedAudio(
 
   const fitted = fitClipWithinProject(
     resolvedStartBeat,
-    durationBeats,
+    loop?.durationBeats ?? durationBeats,
     committed.lengthBars,
     committed.timeSignature.beatsPerBar,
   );
@@ -186,6 +197,7 @@ export async function applyImportedAudio(
     importedName: imported.name,
     assetPath: imported.assetPath,
     fitted,
+    alignment: loop?.alignment,
     options,
     tracks: committed.tracks,
     selectedTrackIds: committed.selection.trackIds,

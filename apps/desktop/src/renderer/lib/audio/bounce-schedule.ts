@@ -16,7 +16,6 @@ import {
 } from "@composer/desktop/shared/track-automation";
 import {
   computeAudioClipPlaybackTiming,
-  type AudioClipPlaybackTiming,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
 import {
   buildClipEnvelopeAutomation,
@@ -52,11 +51,9 @@ export type BounceAudioEvent = {
   sourceDurationSeconds: number;
   /** Timeline-requested output before source/rate caps. */
   requestedOutputDurationSeconds: number;
-  /** Achievable wall-clock output passed to GrainPlayer.start duration. */
+  /** Achievable wall-clock output passed to Player.start. */
   outputDurationSeconds: number;
-  playerKind: AudioClipPlaybackTiming["playerKind"];
   playbackRate: number;
-  pitchPreserving: boolean;
   playbackRateLimited: boolean;
   initialGain: number;
   points: readonly EnvelopeAutomationPoint[];
@@ -161,9 +158,7 @@ function scheduleAudioClip(
       sourceDurationSeconds: timing.sourceDurationSeconds,
       requestedOutputDurationSeconds: timing.requestedOutputDurationSeconds,
       outputDurationSeconds: timing.outputDurationSeconds,
-      playerKind: timing.playerKind,
       playbackRate: timing.playbackRate,
-      pitchPreserving: timing.pitchPreserving,
       playbackRateLimited: timing.playbackRateLimited,
       initialGain: envelope.initialGain,
       points: envelope.points,

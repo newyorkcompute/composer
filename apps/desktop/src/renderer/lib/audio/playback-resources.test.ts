@@ -11,11 +11,9 @@ const mockConnect = vi.fn();
 const mockStart = vi.fn();
 
 let pendingLoads: Array<() => void> = [];
-let pendingGrainLoads: Array<() => void> = [];
-let grainLoadShouldFail = false;
+const stretch = vi.hoisted(() => vi.fn());
 
 let delayPlayerLoad = false;
-let delayGrainLoad = false;
 
 let playerLoadCalls = 0;
 
@@ -36,7 +34,7 @@ vi.mock("tone", () => {
   }
 
   class MockPlayer {
-    loaded = false;
+    loaded: boolean;
     state = "stopped";
     playbackRate = 1;
     dispose = mockDispose;
@@ -44,6 +42,10 @@ vi.mock("tone", () => {
     disconnect = mockDisconnect;
     connect = mockConnect;
     start = mockStart;
+
+    constructor(readonly buffer?: unknown) {
+      this.loaded = buffer !== undefined;
+    }
 
     async load(_url?: string) {
       playerLoadCalls += 1;
@@ -60,44 +62,12 @@ vi.mock("tone", () => {
     }
   }
 
-  class MockGrainPlayer {
-    loaded = false;
-    playbackRate = 1;
-    dispose = mockDispose;
-    stop = mockStop;
-    disconnect = mockDisconnect;
-    connect = mockConnect;
-    start = mockStart;
-
-    constructor(options?: { onload?: () => void; onerror?: (error: Error) => void }) {
-      if (!delayGrainLoad) {
-        queueMicrotask(() => {
-          if (grainLoadShouldFail) {
-            options?.onerror?.(new Error("GrainPlayer load failed"));
-            return;
-          }
-          this.loaded = true;
-          options?.onload?.();
-        });
-        return;
-      }
-      pendingGrainLoads.push(() => {
-        if (grainLoadShouldFail) {
-          options?.onerror?.(new Error("GrainPlayer load failed"));
-          return;
-        }
-        this.loaded = true;
-        options?.onload?.();
-      });
-    }
-  }
-
   return {
     Gain: MockGain,
     Player: MockPlayer,
-    GrainPlayer: MockGrainPlayer,
     now: vi.fn(() => 0),
     getTransport: vi.fn(),
+    getContext: () => ({ decodeAudioData: async () => "decoded" }),
     gainToDb: vi.fn((gain: number) => gain),
   };
 });
@@ -106,9 +76,12 @@ vi.mock("./asset-url", () => ({
   assetUrl: (path: string) => `mock://${path}`,
 }));
 
+vi.mock("./stretch-audio-buffer", () => ({ stretchAudioBuffer: stretch }));
+
 vi.mock("./asset-byte-cache", () => ({
   assetByteCache: {
     getNamespace: () => "default",
+    fetchBytes: vi.fn(async () => new ArrayBuffer(4)),
     getBlobUrl: vi.fn(async (_namespace: string, path: string) => `blob:mock://${path}`),
   },
 }));
@@ -152,9 +125,6 @@ function flushPendingLoads(): void {
   const resolves = [...pendingLoads];
   pendingLoads = [];
   for (const resolve of resolves) resolve();
-  const grainResolves = [...pendingGrainLoads];
-  pendingGrainLoads = [];
-  for (const resolve of grainResolves) resolve();
 }
 
 async function loadSourceAndWait(
@@ -162,14 +132,14 @@ async function loadSourceAndWait(
   clip: AudioClip,
   session: number,
 ): Promise<ReturnType<PlaybackResourceCache["loadSource"]>> {
-  const promise = cache.loadSource(clip, session);
+  const promise = cache.loadSource(clip, 120, session);
   await Promise.resolve();
   flushPendingLoads();
   return promise;
 }
 
 describe("activeAudioClipResources", () => {
-  it("maps clip ids to asset paths and player kinds", () => {
+  it("maps clip ids to asset paths and stretch rates", () => {
     const active = activeAudioClipResources([
       {
         id: "trk-audio",
@@ -184,12 +154,12 @@ describe("activeAudioClipResources", () => {
         automation: createDefaultTrackAutomation(),
         clips: [testClip("clip-a", "assets/a.wav"), stretchClip("clip-b")],
       },
-    ]);
+    ], 120);
 
     expect(active).toEqual(
       new Map([
-        ["clip-a", { assetPath: "assets/a.wav", playerKind: "player" }],
-        ["clip-b", { assetPath: "assets/clip-b.wav", playerKind: "grainPlayer" }],
+        ["clip-a", { assetPath: "assets/a.wav", stretchRate: 1 }],
+        ["clip-b", { assetPath: "assets/clip-b.wav", stretchRate: 1.125 }],
       ]),
     );
   });
@@ -198,10 +168,8 @@ describe("activeAudioClipResources", () => {
 describe("PlaybackResourceCache", () => {
   beforeEach(() => {
     pendingLoads = [];
-    pendingGrainLoads = [];
-    grainLoadShouldFail = false;
     delayPlayerLoad = false;
-    delayGrainLoad = false;
+    stretch.mockReset().mockResolvedValue("stretched");
     playerLoadCalls = 0;
     mockDispose.mockClear();
     mockStop.mockClear();
@@ -217,7 +185,7 @@ describe("PlaybackResourceCache", () => {
     const session = cache.beginSession();
     const clip = testClip("clip-a");
 
-    const loadPromise = cache.loadSource(clip, session);
+    const loadPromise = cache.loadSource(clip, 120, session);
     cache.beginSession();
     await Promise.resolve();
     flushPendingLoads();
@@ -227,7 +195,7 @@ describe("PlaybackResourceCache", () => {
     expect(cache.getLoadedSource("clip-a")).toBeNull();
   });
 
-  it("prunes players when asset path or player kind changes", async () => {
+  it("prunes players when asset path or stretch rate changes", async () => {
     const cache = new PlaybackResourceCache();
     const session = cache.beginSession();
     const clip = testClip("clip-a", "assets/old.wav");
@@ -236,7 +204,7 @@ describe("PlaybackResourceCache", () => {
     cache.getClipGain("clip-a");
 
     cache.pruneToActiveClips(
-      new Map([["clip-a", { assetPath: "assets/new.wav", playerKind: "player" }]]),
+      new Map([["clip-a", { assetPath: "assets/new.wav", stretchRate: 1 }]]),
     );
 
     expect(cache.getLoadedSource("clip-a")).toBeNull();
@@ -251,7 +219,7 @@ describe("PlaybackResourceCache", () => {
     try {
       const cache = new PlaybackResourceCache();
       const clip = testClip("clip-a", "assets/old.wav");
-      const source = await cache.loadSource(clip, cache.beginSession());
+      const source = await cache.loadSource(clip, 120, cache.beginSession());
       const fadingGain = cache.getClipGain("clip-a");
       Object.assign(source!, { state: "started" });
       mockDispose.mockClear();
@@ -270,34 +238,52 @@ describe("PlaybackResourceCache", () => {
     }
   });
 
-  it("recreates GrainPlayer when the same clip switches from keep to stretch", async () => {
+  it("replaces the source when the same clip switches from keep to stretch", async () => {
     const cache = new PlaybackResourceCache();
     const session = cache.beginSession();
     const clip = testClip("clip-a");
 
     const player = await loadSourceAndWait(cache, clip, session);
-    expect(player?.constructor.name).toBe("MockPlayer");
+    expect(player).toHaveProperty("buffer", undefined);
 
     cache.pruneToActiveClips(
-      new Map([["clip-a", { assetPath: clip.assetPath, playerKind: "grainPlayer" }]]),
+      new Map([["clip-a", { assetPath: clip.assetPath, stretchRate: 1.125 }]]),
     );
 
-    const grain = await loadSourceAndWait(cache, stretchClip("clip-a"), session);
+    const stretched = await loadSourceAndWait(cache, stretchClip("clip-a"), session);
 
-    expect(grain?.constructor.name).toBe("MockGrainPlayer");
-    expect(cache.getLoadedSource("clip-a")).toBe(grain);
+    expect(stretched).toHaveProperty("buffer", "stretched");
+    expect(cache.getLoadedSource("clip-a")).toBe(stretched);
   });
 
-  it("returns null when GrainPlayer load fails", async () => {
-    grainLoadShouldFail = true;
+  it("returns null when stretching fails, and retries next time", async () => {
+    stretch.mockRejectedValueOnce(new Error("No worklet"));
     const cache = new PlaybackResourceCache();
     const session = cache.beginSession();
 
-    const source = await cache.loadSource(stretchClip("clip-a"), session);
+    const source = await cache.loadSource(stretchClip("clip-a"), 120, session);
     await Promise.resolve();
 
     expect(source).toBeNull();
     expect(cache.getLoadedSource("clip-a")).toBeNull();
+    expect(await cache.loadSource(stretchClip("clip-a"), 120, session)).not.toBeNull();
+  });
+
+  it("stretches a loop once for all its slices, and again when the tempo changes", async () => {
+    const cache = new PlaybackResourceCache();
+    const session = cache.beginSession();
+    const slices = ["a", "b", "c"].map((id) => ({
+      ...stretchClip(id),
+      assetPath: "assets/loop.wav",
+    }));
+
+    await Promise.all(slices.map((clip) => cache.loadSource(clip, 120, session)));
+    expect(stretch).toHaveBeenCalledTimes(1);
+    expect(stretch).toHaveBeenLastCalledWith("decoded", expect.closeTo(1.125, 8));
+
+    await cache.loadSource(slices[0]!, 90, session);
+    expect(stretch).toHaveBeenCalledTimes(2);
+    expect(stretch).toHaveBeenLastCalledWith("decoded", expect.closeTo(0.84375, 8));
   });
 
   it("reuses a loaded player when clip id, asset path, and kind match", async () => {
@@ -307,7 +293,7 @@ describe("PlaybackResourceCache", () => {
 
     const first = await loadSourceAndWait(cache, clip, session);
 
-    const second = await cache.loadSource(clip, session);
+    const second = await cache.loadSource(clip, 120, session);
 
     expect(first).toBe(second);
     expect(pendingLoads).toHaveLength(0);
@@ -357,34 +343,36 @@ describe("PlaybackResourceCache", () => {
     const session = cache.beginSession();
     const clip = testClip("clip-a");
 
-    const playerLoad = cache.loadSource(clip, session);
+    const playerLoad = cache.loadSource(clip, 120, session);
     await Promise.resolve();
     cache.pruneToActiveClips(
-      new Map([["clip-a", { assetPath: clip.assetPath, playerKind: "grainPlayer" }]]),
+      new Map([["clip-a", { assetPath: clip.assetPath, stretchRate: 1.125 }]]),
     );
-    const grain = await loadSourceAndWait(cache, stretchClip("clip-a"), session);
+    const stretched = await loadSourceAndWait(cache, stretchClip("clip-a"), session);
     flushPendingLoads();
     const stalePlayer = await playerLoad;
 
     expect(stalePlayer).toBeNull();
-    expect(grain?.constructor.name).toBe("MockGrainPlayer");
-    expect(cache.getLoadedSource("clip-a")).toBe(grain);
+    expect(stretched).toHaveProperty("buffer", "stretched");
+    expect(cache.getLoadedSource("clip-a")).toBe(stretched);
   });
 
-  it("invalidates stale in-flight GrainPlayer when preview switches to keep first", async () => {
-    delayGrainLoad = true;
+  it("invalidates a stale in-flight stretch when preview switches to keep first", async () => {
+    let finishStretch: (buffer: string) => void = () => {};
+    stretch.mockReturnValue(new Promise((resolve) => { finishStretch = resolve; }));
     const cache = new PlaybackResourceCache();
     const session = cache.beginSession();
 
-    void cache.loadSource(stretchClip("clip-a"), session);
+    void cache.loadSource(stretchClip("clip-a"), 120, session);
     await Promise.resolve();
     cache.pruneToActiveClips(
-      new Map([["clip-a", { assetPath: "assets/clip-a.wav", playerKind: "player" }]]),
+      new Map([["clip-a", { assetPath: "assets/clip-a.wav", stretchRate: 1 }]]),
     );
     const player = await loadSourceAndWait(cache, testClip("clip-a"), session);
-    flushPendingLoads();
+    finishStretch("stretched");
+    await Promise.resolve();
 
-    expect(player?.constructor.name).toBe("MockPlayer");
+    expect(player).toHaveProperty("buffer", undefined);
     expect(cache.getLoadedSource("clip-a")).toBe(player);
   });
 
@@ -402,7 +390,7 @@ describe("PlaybackResourceCache", () => {
     expect(mockDisconnect).toHaveBeenCalledTimes(2);
 
     cache.pruneToActiveClips(
-      new Map([["clip-a", { assetPath: "assets/new.wav", playerKind: "player" }]]),
+      new Map([["clip-a", { assetPath: "assets/new.wav", stretchRate: 1 }]]),
     );
     expect(mockDisconnect).toHaveBeenCalled();
   });

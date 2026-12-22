@@ -8,11 +8,6 @@ import {
 /** Live schedule and offline bounce must agree within this window. */
 export const LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS = 0.5;
 
-/** Documented GrainPlayer constants shared by live playback and bounce. */
-export const STRETCH_GRAIN_SIZE_SECONDS = 0.1;
-export const STRETCH_GRAIN_OVERLAP_SECONDS = 0.05;
-export const STRETCH_GRAIN_DETUNE_CENTS = 0;
-
 export {
   SUPPORTED_STRETCH_PLAYBACK_RATE_MAX,
   SUPPORTED_STRETCH_PLAYBACK_RATE_MIN,
@@ -21,19 +16,19 @@ export {
   stretchPlaybackRateAtTempo,
 } from "./audio-clip-alignment";
 
+/** Below about 1 ms of drift in 10 minutes, so not worth stretching. */
+const NATURAL_RATE_TOLERANCE = 1e-6;
 const MIN_PLAYBACK_RATE = SUPPORTED_STRETCH_PLAYBACK_RATE_MIN;
 const MAX_PLAYBACK_RATE = SUPPORTED_STRETCH_PLAYBACK_RATE_MAX;
 
 export interface AudioClipPlaybackTiming {
-  playerKind: AudioPlaybackPlayerKind;
   sourceOffsetSeconds: number;
   sourceDurationSeconds: number;
   /** Timeline-requested wall-clock output before source/rate caps. */
   requestedOutputDurationSeconds: number;
-  /** Achievable wall-clock output passed to GrainPlayer.start duration. */
+  /** Achievable wall-clock output passed to Player.start. */
   outputDurationSeconds: number;
   playbackRate: number;
-  pitchPreserving: boolean;
   /** True when tempo forced the stretch rate outside supported bounds. */
   playbackRateLimited: boolean;
 }
@@ -46,12 +41,16 @@ export interface AudioClipPlaybackTimingInput {
   alignment?: AudioClipAlignment;
 }
 
-export type AudioPlaybackPlayerKind = "player" | "grainPlayer";
-
-export function resolveAudioClipPlayerKind(
-  alignment?: AudioClipAlignment,
-): AudioPlaybackPlayerKind {
-  return alignment?.mode === "stretch" ? "grainPlayer" : "player";
+/** How much faster than recorded a clip plays at this tempo; 1 needs no stretching. */
+export function resolveAudioClipStretchRate(
+  alignment: AudioClipAlignment | undefined,
+  tempoBpm: number,
+): number {
+  if (alignment?.mode !== "stretch") return 1;
+  const { rate } = clampPlaybackRate(
+    alignment.sourceSecondsPerBeat / projectSecondsPerBeat(tempoBpm),
+  );
+  return Math.abs(rate - 1) < NATURAL_RATE_TOLERANCE ? 1 : rate;
 }
 
 export function projectSecondsPerBeat(tempoBpm: number): number {
@@ -128,9 +127,11 @@ export function computeAudioClipPlaybackTiming(
       rawDurationSeconds,
       input.alignment.sourceDurationSeconds,
     );
-    const { rate: playbackRate, limited: playbackRateLimited } = clampPlaybackRate(
-      sourceSpb / projectSpb,
+    const playbackRate = resolveAudioClipStretchRate(
+      input.alignment,
+      input.projectTempoBpm,
     );
+    const playbackRateLimited = clampPlaybackRate(sourceSpb / projectSpb).limited;
     const maxAchievableOutputSeconds =
       playbackRate > 0 ? sourceDurationSeconds / playbackRate : 0;
     const outputDurationSeconds = Math.min(
@@ -139,13 +140,11 @@ export function computeAudioClipPlaybackTiming(
     );
 
     return {
-      playerKind: "grainPlayer",
       sourceOffsetSeconds,
       sourceDurationSeconds,
       requestedOutputDurationSeconds,
       outputDurationSeconds,
       playbackRate,
-      pitchPreserving: true,
       playbackRateLimited,
     };
   }
@@ -157,13 +156,11 @@ export function computeAudioClipPlaybackTiming(
   const sourceDurationSeconds = requestedOutputDurationSeconds;
 
   return {
-    playerKind: "player",
     sourceOffsetSeconds,
     sourceDurationSeconds,
     requestedOutputDurationSeconds,
     outputDurationSeconds: requestedOutputDurationSeconds,
     playbackRate: 1,
-    pitchPreserving: false,
     playbackRateLimited: false,
   };
 }
@@ -198,25 +195,24 @@ export function timingWithinLiveBounceParity(
   live: AudioClipPlaybackTiming,
   bounce: AudioClipPlaybackTiming,
 ): boolean {
-  if (live.playerKind !== bounce.playerKind) return false;
-  if (live.pitchPreserving !== bounce.pitchPreserving) return false;
   if (Math.abs(live.playbackRate - bounce.playbackRate) > 1e-9) return false;
   return timingParityDeltaMs(live, bounce) <= LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS;
 }
 
+/** Start a source whose audio was already stretched to `timing.playbackRate`. */
 export function startPlaybackSource(
   source: {
     start: (time?: number, offset?: number, duration?: number) => unknown;
-    playbackRate?: number;
   },
   timing: Pick<
     AudioClipPlaybackTiming,
-    "playerKind" | "playbackRate" | "sourceOffsetSeconds" | "outputDurationSeconds"
+    "playbackRate" | "sourceOffsetSeconds" | "outputDurationSeconds"
   >,
   time: number,
 ): void {
-  if (timing.playerKind === "grainPlayer") {
-    source.playbackRate = timing.playbackRate;
-  }
-  source.start(time, timing.sourceOffsetSeconds, timing.outputDurationSeconds);
+  source.start(
+    time,
+    timing.sourceOffsetSeconds / timing.playbackRate,
+    timing.outputDurationSeconds,
+  );
 }
