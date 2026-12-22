@@ -10,30 +10,33 @@ import { resolveAudioClipPlayerKind } from "@composer/desktop/shared/audio-clip-
 import { resolveTrackInstrumentId, type InstrumentId } from "./instruments";
 import { isTrackAudible } from "./track-audible";
 
-/** Beats to schedule, and the beat playback joins the timeline from. */
-export interface ScheduleWindow {
-  originBeat: number;
-  fromBeat: number;
-  untilBeat: number;
+/** One thing a clip plays, in transport time. A cycle schedules it again for each pass. */
+export interface ScheduledEvent {
+  eventId: number;
+  startSeconds: number;
+  endSeconds: number;
+  /** The note played, for MIDI clips. */
+  note?: MidiNote;
+  /** Ends the note, for instruments that sustain. */
+  releaseEventId?: number;
 }
 
 interface ScheduledClipBase {
   track: Track;
   signature: string;
+  /** Events that have not finished, including ones now sounding. */
+  events: ScheduledEvent[];
 }
 
 export interface ScheduledMidiClip extends ScheduledClipBase {
   kind: "midi";
   clip: MidiClip;
   instrumentId: InstrumentId;
-  /** Transport events for notes that have not finished, including ones now sounding. */
-  notes: Array<{ eventId: number; note: MidiNote }>;
 }
 
 export interface ScheduledAudioClip extends ScheduledClipBase {
   kind: "audio";
   clip: AudioClip;
-  eventIds: number[];
   /** Part of the clip was due before its audio had loaded, so the next sync retries it. */
   missedSource: boolean;
 }
@@ -73,7 +76,7 @@ export function playbackArrangement(project: Project, endBeat: number): Playback
           clip,
           signature,
           instrumentId,
-          notes: [],
+          events: [],
         });
       }
     } else {
@@ -84,7 +87,7 @@ export function playbackArrangement(project: Project, endBeat: number): Playback
           track,
           clip,
           signature,
-          eventIds: [],
+          events: [],
           missedSource: false,
         });
       }

@@ -35,6 +35,7 @@ vi.mock("tone", () => {
     pan = {
       value: 0,
       cancelScheduledValues: vi.fn(),
+      cancelAndHoldAtTime: vi.fn(),
       setValueAtTime: vi.fn(),
       linearRampToValueAtTime: vi.fn(),
     };
@@ -82,6 +83,7 @@ vi.mock("tone", () => {
       id = toneId("Gain");
       gain = {
         cancelScheduledValues: vi.fn(),
+        cancelAndHoldAtTime: vi.fn(),
         setValueAtTime: vi.fn(),
         linearRampToValueAtTime: vi.fn(),
       };
@@ -392,7 +394,7 @@ describe("track automation integration", () => {
       project.tracks[0].id,
     )!;
     const volumeEvents = events.filter(
-      (event) => event.kind === "volume" && event.method !== "cancelScheduledValues",
+      (event) => event.kind === "volume" && event.method !== "cancelAndHoldAtTime",
     );
     expect(volumeEvents.length).toBeLessThanOrEqual(MAX_AUTOMATION_SCHEDULE_POINTS + 1);
   });
@@ -420,7 +422,7 @@ describe("track automation integration", () => {
       windowEndBeat: 4,
       audioStartTime: 0,
     });
-    expect(events?.[0]?.method).toBe("cancelScheduledValues");
+    expect(events?.[0]?.method).toBe("cancelAndHoldAtTime");
     expect(events?.find((event) => event.method === "setValueAtTime")?.value).toBe(0.2);
   });
 });
