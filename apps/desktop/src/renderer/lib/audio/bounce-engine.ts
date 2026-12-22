@@ -360,20 +360,48 @@ function eventSourceKey(event: BounceAudioEvent): string {
   return `${event.playbackRate}:${event.assetPath}`;
 }
 
-/** Lets stems that use the same loop at the same rate share one render. */
-function shareStretches(stretch: typeof stretchAudioBuffer): typeof stretchAudioBuffer {
+/** Renders run on their own threads; the limit keeps memory in check. */
+const STRETCH_CONCURRENCY = 4;
+
+/** Lets stems share one render per asset/rate while staying within {@link STRETCH_CONCURRENCY}. */
+function shareStretches(
+  stretch: typeof stretchAudioBuffer,
+  signal?: AbortSignal,
+): typeof stretchAudioBuffer {
   const renders = new Map<AudioBuffer, Map<number, Promise<AudioBuffer>>>();
+  let active = 0;
+  const queue: Array<() => void> = [];
+
+  const runLimited = async (buffer: AudioBuffer, rate: number): Promise<AudioBuffer> => {
+    throwIfAborted(signal);
+    if (active >= STRETCH_CONCURRENCY) {
+      await new Promise<void>((resolve) => {
+        queue.push(resolve);
+      });
+    } else {
+      active += 1;
+    }
+    try {
+      throwIfAborted(signal);
+      return await stretch(buffer, rate);
+    } finally {
+      const next = queue.shift();
+      if (next) {
+        next();
+      } else {
+        active -= 1;
+      }
+    }
+  };
+
   return (buffer, rate) => {
     const byRate = renders.get(buffer) ?? new Map<number, Promise<AudioBuffer>>();
     renders.set(buffer, byRate);
-    const render = byRate.get(rate) ?? stretch(buffer, rate);
+    const render = byRate.get(rate) ?? runLimited(buffer, rate);
     byRate.set(rate, render);
     return render;
   };
 }
-
-/** Renders run on their own threads; the limit keeps memory in check. */
-const STRETCH_CONCURRENCY = 4;
 
 /** Stretch each asset once per rate, keyed for {@link scheduleAudioEvents}. */
 export async function prepareEventSources(
@@ -820,7 +848,7 @@ export async function bounceProjectStemsToWav(
   const concurrency = getStemBounceConcurrency(options.stemConcurrency);
   const stemOptions = {
     ...options,
-    stretchBuffer: shareStretches(options.stretchBuffer ?? stretchAudioBuffer),
+    stretchBuffer: shareStretches(options.stretchBuffer ?? stretchAudioBuffer, options.signal),
   };
 
   return mapWithBoundedConcurrency(

@@ -916,6 +916,48 @@ describe("scheduleAudioEvents stretch integration", () => {
     expect(stems).toHaveLength(2);
     expect(stretchBuffer).toHaveBeenCalledTimes(1);
   });
+
+  it("caps concurrent stretches across parallel stems", async () => {
+    const buffer = fakeAudioBuffer();
+    Offline.mockImplementation(async (callback) => {
+      await callback({ transport: { schedule: () => 1, start: () => undefined } });
+      return { get: () => buffer };
+    });
+
+    const tracks = Array.from({ length: 4 }, (_, trackIndex) => ({
+      ...createEmptyAudioTrack(`trk-${trackIndex}`),
+      id: `trk-${trackIndex}`,
+      clips: Array.from({ length: 3 }, (_, clipIndex) => ({
+        ...stretchClip,
+        id: `clip-${trackIndex}-${clipIndex}`,
+        trackId: `trk-${trackIndex}`,
+        assetPath: `assets/loop-${trackIndex}-${clipIndex}.wav`,
+      })),
+    }));
+
+    let activeStretches = 0;
+    let maxActiveStretches = 0;
+    const stretchBuffer = vi.fn(async (audio: AudioBuffer) => {
+      activeStretches += 1;
+      maxActiveStretches = Math.max(maxActiveStretches, activeStretches);
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      activeStretches -= 1;
+      return audio;
+    });
+
+    const stems = await bounceProjectStemsToWav(
+      { ...shortProject(), tracks } as Project,
+      {
+        stemConcurrency: 4,
+        loadAudioBuffer: async () => fakeAudioBuffer(),
+        stretchBuffer,
+      },
+    );
+
+    expect(stems).toHaveLength(4);
+    expect(stretchBuffer).toHaveBeenCalledTimes(12);
+    expect(maxActiveStretches).toBe(4);
+  });
 });
 
 describe("bounce insert chains", () => {
