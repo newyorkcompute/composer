@@ -1,4 +1,5 @@
 import type { AudioClip, BarRange } from "@/lib/project";
+import { sourceDurationForAudioClip } from "@/lib/project/clip-loop";
 import {
   mapInpaintSelectionToSourceRangeMs,
   resolveInpaintBarRangeForClip,
@@ -10,8 +11,11 @@ export function toInpaintClipContext(clip: AudioClip): InpaintClipContext {
     clipId: clip.id,
     trackId: clip.trackId,
     startBeat: clip.startBeat,
-    durationBeats: clip.durationBeats,
+    durationBeats: sourceDurationForAudioClip(clip),
     sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
+    ...(clip.alignment?.mode === "stretch"
+      ? { sourceSecondsPerBeat: clip.alignment.sourceSecondsPerBeat }
+      : {}),
   };
 }
 

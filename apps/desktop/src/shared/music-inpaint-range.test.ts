@@ -113,4 +113,25 @@ describe("resolveInpaintBarRangeForClip", () => {
       endBar: 5,
     });
   });
+
+  it("maps time-stretched clips at the source's own tempo", () => {
+    const outcome = mapInpaintSelectionToSourceRangeMs(
+      {
+        clipId: "clip-stretched",
+        trackId: "track-1",
+        startBeat: 0,
+        durationBeats: 32,
+        sourceOffsetBeats: 4,
+        sourceSecondsPerBeat: 0.6,
+      },
+      { tempoBpm: 120, beatsPerBar: 4, barRange: { startBar: 1, endBar: 3 } },
+    );
+    expect(outcome).toEqual({
+      ok: true,
+      range: {
+        sourceWindowMs: { startMs: 2_400, endMs: 21_600 },
+        replaceRangeMs: { startMs: 4_800, endMs: 9_600 },
+      },
+    });
+  });
 });

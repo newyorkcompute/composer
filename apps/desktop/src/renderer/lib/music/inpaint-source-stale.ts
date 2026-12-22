@@ -1,12 +1,9 @@
+import type { InpaintClipContext } from "@composer/desktop/shared/music-inpaint-range";
 import type { AudioClip, Project } from "@/lib/project";
+import { toInpaintClipContext } from "./inpaint-selection";
 
-export interface InpaintSourceSnapshot {
-  clipId: string;
-  trackId: string;
+export interface InpaintSourceSnapshot extends InpaintClipContext {
   assetPath: string;
-  startBeat: number;
-  durationBeats: number;
-  sourceOffsetBeats: number;
   tempoBpm: number;
   beatsPerBar: number;
 }
@@ -16,12 +13,8 @@ export function captureInpaintSourceSnapshot(
   project: Project,
 ): InpaintSourceSnapshot {
   return {
-    clipId: clip.id,
-    trackId: clip.trackId,
+    ...toInpaintClipContext(clip),
     assetPath: clip.assetPath,
-    startBeat: clip.startBeat,
-    durationBeats: clip.durationBeats,
-    sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
     tempoBpm: project.tempo,
     beatsPerBar: project.timeSignature.beatsPerBar,
   };
@@ -32,13 +25,15 @@ export function inpaintSourceSnapshotMatches(
   clip: AudioClip,
   project: Project,
 ): boolean {
+  const current = toInpaintClipContext(clip);
   return (
-    snapshot.clipId === clip.id &&
-    snapshot.trackId === clip.trackId &&
+    snapshot.clipId === current.clipId &&
+    snapshot.trackId === current.trackId &&
     snapshot.assetPath === clip.assetPath &&
-    snapshot.startBeat === clip.startBeat &&
-    snapshot.durationBeats === clip.durationBeats &&
-    snapshot.sourceOffsetBeats === (clip.sourceOffsetBeats ?? 0) &&
+    snapshot.startBeat === current.startBeat &&
+    snapshot.durationBeats === current.durationBeats &&
+    snapshot.sourceOffsetBeats === current.sourceOffsetBeats &&
+    snapshot.sourceSecondsPerBeat === current.sourceSecondsPerBeat &&
     snapshot.tempoBpm === project.tempo &&
     snapshot.beatsPerBar === project.timeSignature.beatsPerBar
   );

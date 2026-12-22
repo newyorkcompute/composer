@@ -61,13 +61,19 @@ export function buildAudioInpaintPreviewResult(input: {
     compositionPlan: input.compositionPlan,
   });
 
+  // Lyria edits are spliced into a copy of the source file, so the clip keeps its
+  // place in it. ElevenLabs returns only the clip's window.
+  const isSplicedSource = generationMetadata.provider === "lyria";
+
   const clip: AudioClip = {
     ...input.sourceClip,
     id: input.sourceClip.id,
     trackId: input.sourceClip.trackId,
     assetPath: input.imported.assetPath,
-    sourceOffsetBeats: 0,
-    generationMetadata,
+    sourceOffsetBeats: isSplicedSource ? input.sourceClip.sourceOffsetBeats : 0,
+    generationMetadata: isSplicedSource
+      ? { ...generationMetadata, outputFormat: "audio/wav" }
+      : generationMetadata,
     name: input.sourceClip.name,
   };
 

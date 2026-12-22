@@ -9,12 +9,16 @@ import { createInitialStore } from "@/lib/project/store";
 import {
   clearPendingPreviewAssets,
   executeChatTool,
+  type ChatToolDeps,
 } from "@/lib/agent/chat-tools";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 
-const { invokeMusicInpaint } = vi.hoisted(() => ({
+const { importSplicedInpaint, invokeMusicInpaint } = vi.hoisted(() => ({
+  importSplicedInpaint: vi.fn(),
   invokeMusicInpaint: vi.fn(),
 }));
+
+vi.mock("@/lib/music/import-spliced-inpaint", () => ({ importSplicedInpaint }));
 
 vi.mock("@/lib/music/music-ipc", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/music/music-ipc")>();
@@ -449,6 +453,124 @@ describe("inpaintAudioSelection chat tool", () => {
       fadeOutBeats: 3,
       locked: true,
       sourceOffsetBeats: 0,
+    });
+  });
+
+  describe("Lyria edits", () => {
+    const lyriaEdit = {
+      name: "lyria-inpaint-1.mp3",
+      assetPath: "assets/lyria-inpaint-1.mp3",
+      url: "composer-asset://lyria-inpaint-1.mp3",
+      generationSuccess: {
+        clientRequestId: "00000000-0000-4000-8000-000000000001",
+        generationMode: "inpaint" as const,
+        provider: "lyria" as const,
+        modelId: "lyria-4" as const,
+        providerSongId: "lyria-interaction",
+      },
+    };
+    const { providerSongId: _unspliced, ...splicedSuccess } =
+      lyriaEdit.generationSuccess;
+    const spliced = {
+      ...lyriaEdit,
+      generationSuccess: splicedSuccess,
+      name: "lyria-inpaint-1.wav",
+      assetPath: "assets/lyria-inpaint-1.wav",
+    };
+
+    function runEdit(
+      store: ReturnType<typeof projectWithGeneratedAudioClip>,
+      dispatch: ChatToolDeps["dispatch"],
+      getProjectGeneration = () => 0,
+    ) {
+      return executeChatTool(
+        "inpaintAudioSelection",
+        {
+          prompt: "Warmer tone",
+          barRange: { startBar: 2, endBar: 4 },
+          confirmUploadCost: true,
+        },
+        { getStore: () => store, dispatch, getProjectGeneration },
+      );
+    }
+
+    beforeEach(() => {
+      importSplicedInpaint.mockReset();
+      invokeMusicInpaint.mockResolvedValue(lyriaEdit);
+    });
+
+    it("keeps a trimmed clip at its place in the spliced source", async () => {
+      importSplicedInpaint.mockResolvedValue(spliced);
+      const dispatch = vi.fn();
+
+      const result = await runEdit(projectWithGeneratedAudioClip(), dispatch);
+
+      expect(importSplicedInpaint).toHaveBeenCalledWith({
+        sourceAssetPath: "assets/original.mp3",
+        edited: lyriaEdit,
+        replaceRangeMs: result.replaceRangeMs,
+        projectGeneration: 0,
+      });
+      const clip = replaceAudioClipFromDispatch(dispatch);
+      expect(clip).toMatchObject({
+        assetPath: "assets/lyria-inpaint-1.wav",
+        sourceOffsetBeats: 4,
+        generationMetadata: { provider: "lyria", outputFormat: "audio/wav" },
+      });
+      expect(clip.generationMetadata).not.toHaveProperty("providerSongId");
+    });
+
+    it("leaves the clip alone when the edit cannot be spliced", async () => {
+      importSplicedInpaint.mockRejectedValue(
+        new MusicGenerationError("The clip is unchanged."),
+      );
+      const dispatch = vi.fn();
+
+      const result = await runEdit(projectWithGeneratedAudioClip(), dispatch);
+
+      expect(result).toMatchObject({
+        status: "music-provider-error",
+        message: "The clip is unchanged.",
+      });
+      expect(dispatch).not.toHaveBeenCalled();
+    });
+
+    it("reports a cancellation when the project is replaced mid-splice", async () => {
+      let generation = 0;
+      importSplicedInpaint.mockImplementation(async () => {
+        generation = 1;
+        throw new MusicGenerationError("The clip is unchanged.");
+      });
+
+      const result = await runEdit(
+        projectWithGeneratedAudioClip(),
+        vi.fn(),
+        () => generation,
+      );
+
+      expect(result).toMatchObject({ status: "cancelled" });
+    });
+
+    it("discards the splice when the project is replaced meanwhile", async () => {
+      let generation = 0;
+      importSplicedInpaint.mockImplementation(async () => {
+        generation = 1;
+        return spliced;
+      });
+      const dispatch = vi.fn();
+
+      const result = await runEdit(
+        projectWithGeneratedAudioClip(),
+        dispatch,
+        () => generation,
+      );
+
+      expect(result).toMatchObject({ status: "cancelled" });
+      expect(dispatch).not.toHaveBeenCalled();
+      expect(window.composer.files.deleteStagedAsset).toHaveBeenCalledWith(
+        "assets/lyria-inpaint-1.wav",
+        { projectGeneration: 0 },
+      );
     });
   });
 });

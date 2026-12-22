@@ -119,6 +119,7 @@ describe("LyriaMusicProvider", () => {
     expect(generate).toHaveBeenCalledWith(
       expect.objectContaining({
         previousInteractionId: "song-interaction",
+        prompt: expect.stringContaining("Between 0:39 and 0:56, replace"),
         model: "lyria-4",
         generationMode: "inpaint",
       }),
