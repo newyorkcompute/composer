@@ -4,7 +4,7 @@
 
 <p align="center">
   <strong>AI-native desktop music workstation</strong><br />
-  Arrange MIDI and audio on a timeline, generate and edit with AI, mix, record, and save work in portable project folders.
+  Drag in loops, generate parts that fit, edit any section with AI, and mix it all on one timeline.
 </p>
 
 <p align="center">
@@ -16,104 +16,87 @@
 
 ## Why Composer
 
-A lot of AI music tools are one-shot generators: you get a clip, and then you're stuck. Composer is a desktop DAW you can stay inside. It has a timeline, piano roll, mixing, recording, local playback, and project files. MIDI generation comes back as notes. Audio generation comes back as clips you can inpaint, split into stems, or use as a reference.
+Most AI music tools are one-shot generators: you get a clip, and then you're stuck. Composer is a desktop DAW you can stay inside. Bring your own audio, ask for a part that fits it, change a few bars, and keep going.
 
-- Deterministic previews: hear ideas before you commit them
-- Editable MIDI: drums, bass, chords, and melodies come back as notes you can tweak
-- Editable AI audio: inpaint a range, separate stems, or condition the next take on a selected clip
-- Portable projects: `.composer-project` folders keep the document and assets together
-- Offline-friendly: local MIDI generators and keyword intent matching when OpenAI is not configured
+- **Layers that fit:** select some bars, ask for "a warm bassline", and get it on its own track, in time (with Google Lyria)
+- **Edits that stay put:** regenerate only the bars you select and keep the rest of the clip
+- **Loops that lock:** drop in a loop and it matches the project tempo
+- **Playback that keeps going:** move, trim, and loop while the music plays
+- **Your files:** projects are plain folders you can move and back up
 
 ## Features
 
 | Area | What you get |
 | --- | --- |
-| Arrangement | Multitrack timeline for MIDI and imported audio, kept in sync |
-| Piano roll | Note-level editing with preview before apply |
-| Recording | Audio or MIDI from the playhead into a new clip on the selected track |
-| Track effects | Per-track EQ, compressor, and reverb inserts with bypass and reset |
-| Track automation | Volume/pan lanes in the clip row: show lane, add at playhead, double-click to add, drag and keyboard nudge, undoable edits |
-| Track header menu | Right-click a header to reassign the instrument, add or duplicate a track, rename, or delete |
-| Loops | Browse local sample folders in the left Browser and drag them onto the arrangement |
-| AI / local MIDI | Drums, bass, chords, and melodies locally; unified Composer chat and the optional OpenAI planner when configured |
-| AI audio | Optional ElevenLabs Music: prompt or composition-plan generation, inpainting, stems, audio references, and sound profiles |
-| Projects | Open, save, autosave, and recover portable `.composer-project` folders |
-| Export | MIDI out, WAV bounce, stem bounce, and unsigned macOS `.app` / DMG / ZIP builds |
+| Arrangement | Multitrack timeline for audio and MIDI, with cycle playback and undo |
+| Loops | Browse local sample folders and drag them in. Loops up to 90 seconds with a clear tempo match the project BPM; switch a matched loop back with **Original speed** |
+| AI audio | Generate songs and parts, add layers, edit selected bars, use a clip as a reference, and split stems. A single generated clip lands right on the timeline, with undo. Stems and combined results wait for **Apply** or **Reject** |
+| AI MIDI | Ask chat for drums, bass, chords, and melodies as editable notes, previewed before you apply them |
+| Recording | Record from the playhead (`R`) onto the selected audio or MIDI track. With no track selected, audio goes to a new track |
+| Mixing | Volume and pan automation, plus EQ, compressor, and reverb on each track |
+| Piano roll | Note, velocity, and quantize editing |
+| Export | WAV mix, stems, and MIDI |
+| MCP server | Control the open project from other AI apps |
 
-### Recording
-
-1. Select an audio track to record audio, or a MIDI track to record MIDI. With no track selected, Composer records audio onto a new track.
-2. Click **Record** in the transport (or press `R`) to start from the current playhead. Transport starts if it is stopped.
-3. Click **Record** or **Stop** again to finish the take. The clip is placed at the playhead start beat and can be undone with one step.
-4. Microphone access is requested only when recording audio. Input monitoring stays off. Denying permission shows an explicit transport notice.
-
-### Track effects
-
-Open **FX** on a track header to enable, bypass, or reset EQ, compressor, and reverb. Changes apply to live playback on slider release and are included in WAV bounce and stem export. Insert order is EQ → compressor → reverb.
-
-### Track automation
-
-1. Click **A** on a track header and choose **Show Volume** or **Show Pan**.
-2. Use **Add point at playhead** or double-click the lane to author points (values snap to the current grid).
-3. Drag points to edit; arrow keys nudge by snap (Shift ×4); Delete removes selected points.
-4. Static volume/pan sliders remain the baseline before the first automation point. Lane bypass disables playback automation but keeps points editable.
-5. Beat positions stay beat-relative when tempo changes. Each lane is capped at 512 points.
-
-### Track header menu
-
-Right-click a track header (or focus it and press Shift+F10) for track actions. New tracks are inserted under the one you clicked. Duplicate settings copies mix, inserts, and automation without clips. Duplicate settings and content also copies clips. Delete unused Tracks removes every track that has no clips. Mute and solo stay on the header buttons as well.
-
-### Editor shortcuts
+### Shortcuts
 
 | Shortcut | Action |
 | --- | --- |
-| `Space` | Play or stop (stops recording if a take is in progress) |
+| `Space` | Play or stop |
 | `R` | Start or stop recording |
-| Trackpad / wheel | Scroll the arrangement |
+| `Cmd/Ctrl` + `E` | Split the selected clip at the playhead |
+| `Cmd/Ctrl` + `D` | Duplicate the selected clip |
+| `M` / `S` | Mute or solo the selected track |
 | `Shift` + wheel | Scroll horizontally |
 | Pinch or `Cmd/Ctrl` + wheel | Zoom time around the pointer |
-| `Option/Alt` + wheel | Resize track or piano-roll rows |
-
-> Screenshots are not in the repo yet. When you have UI captures, put them in [`docs/assets/`](docs/assets/) as `arrangement.png`, `piano-roll.png`, and so on, then link them from this section.
+| `Option/Alt` + wheel | Resize rows |
 
 ## Quick start
 
-Prerequisites: Node.js 22.13+ and npm 10. `.nvmrc` pins Node 22; `nvm use` selects it. npm refuses other Node versions and npm 11 or newer.
+You need Node.js 22.13+ and npm 10.9.4 or a later 10.x. npm refuses to install with other versions. `nvm use` picks the right Node version.
 
 ```bash
 npm install
 npm run dev
 ```
 
-`npm run dev` launches the Electron app through Nx and Electron Forge.
+## AI setup
 
-### OpenAI (Composer chat)
+Open **Composer → Settings…** (`Cmd/Ctrl+,`) to add keys. They are encrypted with your operating system's storage, and saved keys are never sent back to the editor window. In development, you can copy `.env.example` to `.env` instead.
 
-Composer chat streams through OpenAI from the Electron main process. Open **Composer → Settings…** (`Cmd/Ctrl+,`) to save an OpenAI API key in encrypted operating-system storage, optionally override the base URL or model, test the connection, or remove the saved key. Packaged builds use the same Settings flow.
+| Service | Used for | `.env` key |
+| --- | --- | --- |
+| OpenAI | Composer chat. Not needed for MCP clients or the composition plan editor | `OPENAI_API_KEY` |
+| Google Lyria | Music generation. Needs a paid Gemini key | `GEMINI_API_KEY` |
+| ElevenLabs | Music generation. Needs a paid account | `ELEVENLABS_API_KEY` |
 
-In development, `OPENAI_API_KEY` in `.env` (and optional `OPENAI_MODEL` / `OPENAI_BASE_URL`) is loaded into the process environment as a fallback. The renderer never receives the key.
+Pick Lyria or ElevenLabs in Settings or in the chat panel. ElevenLabs is the default.
 
-Custom endpoints receive your API key. HTTPS is required for non-loopback hosts, including private corporate or self-hosted proxies. HTTP is allowed only for localhost loopback hosts. Metadata endpoints such as `169.254.169.254` are blocked.
+| | Google Lyria | ElevenLabs |
+| --- | --- | --- |
+| Longest generation from a prompt | 5 minutes | 30 seconds |
+| Add a layer that fits | Yes | No |
+| Edit selected bars | Yes | Yes |
+| Use a clip as a reference | Yes | Yes |
+| Split into stems | No | Yes |
+| Composition plans, up to 10 minutes | No | Yes |
+| Sound Profiles | No | Yes |
 
-Without an OpenAI key, Composer chat stays disabled with an inline Settings prompt. Legacy deterministic MIDI generators still run locally, and the optional OpenAI intent planner falls back to local keyword matching when credentials are unavailable.
+Chat asks before it uploads your audio. Generating from a prompt also costs money, but starts without asking. Tracks named as vocals are left out of layer uploads, because Lyria rejects vocals.
 
-### ElevenLabs Music (optional)
+### Custom OpenAI endpoints
 
-Open **Composer → Settings…** (`Cmd/Ctrl+,`) to save an ElevenLabs API key in encrypted operating-system storage, test Music API access, or remove the saved key. In development, `ELEVENLABS_API_KEY` in `.env` remains available as a fallback. The renderer never receives the key.
+You can set a different base URL and model in Settings. The endpoint receives your API key, so it must use HTTPS unless it runs on localhost.
 
-With a key configured you can:
+### MCP server
 
-1. Ask Composer chat to generate music from a prompt, or draft a composition plan and edit chunks in the visual plan editor before generating.
-2. Stop in-flight generation from chat; Composer cancels the paid Music request, not only the chat turn.
-3. Select a range on an audio clip and inpaint it, split a clip into provider stems, or condition a new generation on a selected clip as an audio reference.
-4. Manage **Sound Profiles** (Music Finetunes) in Settings and apply a completed profile to later generations.
-5. Inspect local audio analysis on a clip, and optionally align generated audio to the beat grid.
+While Composer is open, other AI apps on your computer can control the project with the same tools as chat. Copy the client configuration from **Settings → Local MCP**, and copy it again if the port changes.
 
-Prompt generation is capped at 30 seconds with ElevenLabs and 5 minutes with Google Lyria. Composition plans can run up to 10 minutes across chunks. Paid operations (upload, inpaint, stems, references, finetune training) ask for confirmation first. Video-to-music is not implemented.
+There is no password, so any program on your computer can connect, including to the paid tools.
 
 ## Projects
 
-A Composer project is a portable folder:
+A project is a folder:
 
 ```text
 My Song.composer-project/
@@ -121,40 +104,26 @@ My Song.composer-project/
 └── assets/
 ```
 
-Imported and recorded audio is copied into `assets/`. The project document stores only validated relative paths.
+Imported, recorded, and generated audio is copied into `assets/`, so you can move the folder anywhere. Composer autosaves as you work and offers to recover the last session after a crash.
 
-## Commands
+## Development
+
+The app lives in `apps/desktop`.
 
 ```bash
 npm test
-npm run test:coverage
+npm run test:coverage   # what CI runs; fails if coverage drops
 npm run typecheck
 npm run lint
+npm run doctor:changed  # React Doctor, new issues only
 npm run smoke
-npm run build        # unsigned local .app
-npm run package:mac  # unsigned DMG and ZIP
+npm run build           # unsigned local .app
+npm run package:mac     # unsigned DMG and ZIP
 ```
 
-The Nx app lives in `apps/desktop`. See [`DESKTOP_SMOKE.md`](DESKTOP_SMOKE.md) for the manual parity and packaged-app checklist.
+[`DESKTOP_SMOKE.md`](DESKTOP_SMOKE.md) is the manual checklist for a release. [`AGENTS.md`](AGENTS.md) has the rules for AI coding agents.
 
-Creating a DMG needs macOS build tools and Python 3.8+ for the optional `appdmg` dependency. If an older Python appears first on `PATH`:
-
-```bash
-PYTHON=/usr/bin/python3 npm install
-```
-
-## Generative refinement loop
-
-A tight demo path for the AI-native MIDI workflow:
-
-1. Select bars 9–16 on the timeline (startBar 8, endBar 16).
-2. Ask Composer to generate four-on-the-floor drums for that range.
-3. Preview, then click **Apply** — the generated drum clip stays selected with the same bar range. Apply/Reject also appear in the global preview banner.
-4. Say **make the hi-hats quieter** — `editNotes` targets the selected clip without re-explaining context.
-5. Apply again and open the piano roll to inspect hat velocities (kicks unchanged).
-6. Optional follow-up: transpose the bass in the same range with `editNotes`.
-
-MIDI edits, stem separation, and combined generations stay in preview until you choose Apply or Reject. A single generated audio clip lands directly on the timeline with the default alignment. Delete the clip or use Undo to reverse the whole generation, including any new track and plan sections. Undo also restores the original clip after inpainting.
+Building a DMG needs macOS build tools and Python 3.8+. If an older Python comes first on `PATH`, run `PYTHON=/usr/bin/python3 npm install`.
 
 ## License
 

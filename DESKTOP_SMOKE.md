@@ -7,8 +7,8 @@ Run this checklist against both `npm run dev` and the packaged macOS application
 - [ ] The application opens a single Composer window without a terminal or browser server.
 - [ ] DevTools reports `window.process` and `window.require` as unavailable.
 - [ ] The renderer can access only the typed `window.composer` preload API.
-- [ ] No OpenAI key or arbitrary filesystem path is visible in renderer source or logs.
-- [ ] Settings exposes OpenAI get/set/remove/test on `window.composer.settings` without returning the API key.
+- [ ] No API key or arbitrary filesystem path is visible in renderer source or logs.
+- [ ] Settings can save, test, and remove OpenAI, Gemini, and ElevenLabs keys, and never shows a saved key.
 
 ## Editor parity
 
@@ -29,6 +29,24 @@ Run this checklist against both `npm run dev` and the packaged macOS application
 - [ ] Enabled insert settings affect live playback on slider release and are included in WAV bounce and stem export.
 - [ ] Composer previews can be generated, switched, applied, rejected, and regenerated.
 - [ ] After applying MIDI generation, the generated clip and bar range stay selected for follow-up `editNotes` refinements (e.g. quieter hats).
+
+## Loops and playback
+
+- [ ] A loop dragged in from the Browser matches the project tempo, and **Original speed** switches it back.
+- [ ] A matched loop follows a project tempo change.
+- [ ] A cycled loop repeats without a gap or drift.
+- [ ] Moving, trimming, and splitting clips during playback does not stop the music.
+
+## AI audio
+
+These use paid requests. Run them with your own keys.
+
+- [ ] Google Lyria generates a song, and it lands on the timeline at the project tempo.
+- [ ] A Lyria layer shows its cost and the tracks it uploads first, then lands on its own track in time.
+- [ ] Editing selected bars leaves the rest of the clip unchanged.
+- [ ] Stop cancels a request, and nothing is added.
+- [ ] Undo removes each generated clip and any track it added.
+- [ ] ElevenLabs generates a clip and splits it into stems.
 
 ## Native files and recovery
 

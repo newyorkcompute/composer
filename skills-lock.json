@@ -424,13 +424,6 @@
       "skillPath": "pstack/skills/show-me-your-work/SKILL.md",
       "computedHash": "b3b8fc893360ad9551cc87636eeb41777a591a4860af256eae37481517c46c5b"
     },
-    "statechart": {
-      "source": "cursor/plugins",
-      "ref": "main",
-      "sourceType": "github",
-      "skillPath": "pstack/skills/statechart/SKILL.md",
-      "computedHash": "d690e6c30285a4ac01e3660c7b3d973593ab82ccbfd04b8307ffec66d9b600af"
-    },
     "swarm": {
       "source": "cursor/plugins",
       "ref": "main",

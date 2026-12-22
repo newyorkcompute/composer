@@ -7,6 +7,7 @@ on:
       - 'docs/**'
       - '.agents/**'
       - '.cursor/**'
+      - '.claude/**'
       - 'skills-lock.json'
   push:
     branches: [main]
@@ -16,6 +17,7 @@ on:
       - 'docs/**'
       - '.agents/**'
       - '.cursor/**'
+      - '.claude/**'
       - 'skills-lock.json'
   schedule:
     # Nightly macOS packaging smoke check (07:00 UTC = 02:00 EST / 03:00 EDT);
@@ -85,6 +87,7 @@ jobs:
             ':(exclude)docs' \
             ':(exclude).agents' \
             ':(exclude).cursor' \
+            ':(exclude).claude' \
             ':(exclude)skills-lock.json')
 
           if [[ -z "${CODE_SHA}" ]]; then
