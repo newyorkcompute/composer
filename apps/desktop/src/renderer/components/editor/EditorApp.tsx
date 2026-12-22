@@ -268,6 +268,19 @@ function EditorAppInner() {
     [clearAudioInpaintTarget, clearAudioReferenceConditioningTarget, clearAudioStemSeparationTarget, openComposer],
   );
 
+  const [chatRequest, setChatRequest] = useState<string | null>(null);
+  const handleChatRequestHandled = useCallback(() => setChatRequest(null), []);
+
+  /** The selected clip goes with the message, so the chat knows what to redo. */
+  const handleTryAgain = useCallback(() => {
+    setAudioGenerationTarget(null);
+    clearAudioInpaintTarget();
+    clearAudioReferenceConditioningTarget();
+    clearAudioStemSeparationTarget();
+    setChatRequest("Try again");
+    openComposer();
+  }, [clearAudioInpaintTarget, clearAudioReferenceConditioningTarget, clearAudioStemSeparationTarget, openComposer]);
+
   const handleOpenInpaintSelection = useCallback(
     (target: Parameters<typeof openAudioInpaintTarget>[0]) => {
       openAudioInpaintTarget(target);
@@ -464,6 +477,7 @@ function EditorAppInner() {
               onPanelHeightPreview={previewPianoRollHeight}
               onPanelHeightChange={setPianoRollPanelHeight}
               panelHeightBounds={pianoRollSizeBounds}
+              onTryAgain={handleTryAgain}
               onOpenInpaintSelection={handleOpenInpaintSelection}
               onOpenReferenceConditioning={handleOpenReferenceConditioning}
               onOpenStemSeparation={handleOpenStemSeparation}
@@ -492,6 +506,8 @@ function EditorAppInner() {
           onAudioInpaintTargetClear={clearAudioInpaintTarget}
           onAudioReferenceConditioningTargetClear={clearAudioReferenceConditioningTarget}
           onAudioStemSeparationTargetClear={clearAudioStemSeparationTarget}
+          chatRequest={chatRequest}
+          onChatRequestHandled={handleChatRequestHandled}
           planOpenRequest={planOpenRequest}
           onPlanOpenRequestHandled={handlePlanOpenRequestHandled}
           desktopWidth={composerWidth}

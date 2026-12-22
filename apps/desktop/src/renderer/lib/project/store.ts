@@ -6,6 +6,11 @@ import {
   normalizeTrackName,
   selectionAfterTrackRemoval,
 } from "./helpers";
+import {
+  removeTakesFromProject,
+  selectClipTake,
+  updateAudioClip,
+} from "./clip-takes";
 import { derivePostApplyMidiSelection } from "./apply-midi-selection";
 import { preflightCommitOnlySectionPatches } from "./preview-apply";
 import { mergePreviewTransaction } from "./preview-transaction";
@@ -210,6 +215,24 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
 
     case "COMMIT_PATCHES":
       return withCommitted(state, (project) => applyPatches(project, action.patches));
+
+    case "SELECT_CLIP_TAKE": {
+      const next = updateAudioClip(state.committed, action.clipId, (clip) =>
+        selectClipTake(clip, action.takeNumber),
+      );
+      if (next === state.committed) return state;
+      // Comparing takes is listening, not editing, so it does not fill up undo.
+      return {
+        ...state,
+        committed: next,
+        contentRevision: state.contentRevision + 1,
+      };
+    }
+
+    case "REMOVE_CLIP_TAKES":
+      return withCommitted(state, (project) =>
+        removeTakesFromProject(project, action.clipId, action.takeNumbers),
+      );
 
     case "ADD_MIDI_TRACK":
       return withCommitted(state, (project) => ({

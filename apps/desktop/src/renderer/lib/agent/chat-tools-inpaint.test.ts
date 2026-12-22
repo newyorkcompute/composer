@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import {
+  addClipTake,
+  type AudioClip,
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
@@ -87,13 +89,10 @@ function inpaintSuccessPayload(
 }
 
 function replaceAudioClipFromDispatch(dispatch: ReturnType<typeof vi.fn>) {
-  const startPreview = dispatch.mock.calls.find(
-    ([action]) => action.type === "START_PREVIEW",
+  const commit = dispatch.mock.calls.find(
+    ([action]) => action.type === "COMMIT_PATCHES",
   )?.[0];
-  const patch = startPreview?.transaction.takes[0]?.patches.find(
-    (candidate: { type: string }) => candidate.type === "replaceAudioClip",
-  );
-  return patch?.clip;
+  return commit?.patches[0]?.clip;
 }
 
 describe("inpaintAudioSelection chat tool", () => {
@@ -244,7 +243,7 @@ describe("inpaintAudioSelection chat tool", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("creates a preview for generated clips with real source song ancestry", async () => {
+  it("adds a take to generated clips with real source song ancestry", async () => {
     const plan = createGenerationCompositionPlan([
       {
         text: "[Edit] Warmer tone",
@@ -290,9 +289,13 @@ describe("inpaintAudioSelection chat tool", () => {
       startMs: expect.any(Number),
       endMs: expect.any(Number),
     });
-    expect(dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "START_PREVIEW" }),
-    );
+    expect(replaceAudioClipFromDispatch(dispatch)).toMatchObject({
+      assetPath: "assets/inpaint.mp3",
+      sourceOffsetBeats: 0,
+      take: { number: 2 },
+      otherTakes: [{ number: 1, assetPath: "assets/original.mp3" }],
+      generationMetadata: { sourceProviderSongId: "stored-song" },
+    });
   });
 
   it("cleans up and returns stale when the source clip is deleted during inpaint", async () => {
@@ -404,7 +407,7 @@ describe("inpaintAudioSelection chat tool", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("preserves non-source control edits when creating the preview", async () => {
+  it("preserves non-source control edits when adding the take", async () => {
     const store = projectWithGeneratedAudioClip();
     const dispatch = vi.fn();
     invokeMusicInpaint.mockImplementation(async () => {
@@ -518,6 +521,35 @@ describe("inpaintAudioSelection chat tool", () => {
         generationMetadata: { provider: "lyria", outputFormat: "audio/wav" },
       });
       expect(clip.generationMetadata).not.toHaveProperty("providerSongId");
+    });
+
+    it("edits the take that was sent, even if another is playing by then", async () => {
+      const store = projectWithGeneratedAudioClip();
+      importSplicedInpaint.mockImplementation(async () => {
+        const committed = structuredClone(store.committed);
+        const clips = committed.tracks.at(-1)!.clips as AudioClip[];
+        clips[0] = addClipTake(clips[0]!, {
+          assetPath: "assets/other-take.wav",
+          gain: 0.5,
+          shiftBeats: 3,
+        });
+        store.committed = committed;
+        return spliced;
+      });
+      const dispatch = vi.fn();
+
+      await runEdit(store, dispatch);
+
+      expect(replaceAudioClipFromDispatch(dispatch)).toMatchObject({
+        assetPath: "assets/lyria-inpaint-1.wav",
+        sourceOffsetBeats: 4,
+        // Bars outside the edit sound exactly as they did, so no loudness match.
+        take: { number: 3, gain: 1, shiftBeats: 0 },
+        otherTakes: [
+          { assetPath: "assets/original.mp3" },
+          { assetPath: "assets/other-take.wav" },
+        ],
+      });
     });
 
     it("leaves the clip alone when the edit cannot be spliced", async () => {

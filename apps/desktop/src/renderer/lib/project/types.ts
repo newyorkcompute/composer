@@ -77,6 +77,23 @@ export interface MidiClip {
   color?: string;
 }
 
+/** How one take of a clip lines up with the others. */
+export interface ClipTakeFit {
+  /** Shown to the user. The first take is 1. */
+  number: number;
+  /** Gain that makes this take as loud as the first. Applied on top of the clip's own. */
+  gain: number;
+  /** Added to the first take's source offset to reach the same point in this take. */
+  shiftBeats: Beat;
+}
+
+/** A version of a clip's audio that is kept but not playing. */
+export interface ClipTake extends ClipTakeFit {
+  assetPath: string;
+  generationMetadata?: AudioGenerationMetadata;
+  alignment?: AudioClipAlignment;
+}
+
 export interface AudioClip {
   id: ClipId;
   trackId: TrackId;
@@ -111,6 +128,9 @@ export interface AudioClip {
   generationMetadata?: AudioGenerationMetadata;
   /** Beat-grid alignment metadata for generated audio, when present. */
   alignment?: AudioClipAlignment;
+  /** The take now playing, when the clip has or had more than one. */
+  take?: ClipTakeFit;
+  otherTakes?: readonly ClipTake[];
 }
 
 /** Defaults for v4 audio clip envelope fields. */
@@ -190,6 +210,8 @@ export interface Project {
   tracks: readonly Track[];
   sections: readonly Section[];
   selection: Selection;
+  /** Files of takes the user removed, deleted once nothing can bring them back. */
+  removedTakeAssets?: readonly string[];
 }
 
 export type ProjectPatch =
@@ -274,6 +296,8 @@ export type StoreAction =
   | { type: "REJECT_PREVIEW" }
   | { type: "UNDO" }
   | { type: "REDO" }
+  | { type: "SELECT_CLIP_TAKE"; clipId: ClipId; takeNumber: number }
+  | { type: "REMOVE_CLIP_TAKES"; clipId: ClipId; takeNumbers: readonly number[] }
   | { type: "COMMIT_PATCHES"; patches: readonly ProjectPatch[] }
   | { type: "ADD_MIDI_TRACK"; track: MidiTrack; afterTrackId?: TrackId }
   | { type: "ADD_AUDIO_TRACK"; track: AudioTrack; afterTrackId?: TrackId }

@@ -18,6 +18,9 @@ export interface RightRailProps {
   audioInpaintTarget?: AudioInpaintTarget | null;
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
   audioStemSeparationTarget?: AudioStemSeparationTarget | null;
+  /** A message another panel wants sent. */
+  chatRequest?: string | null;
+  onChatRequestHandled?: () => void;
   planOpenRequest?: import("@/hooks/useCompositionPlanEditorState").ExternalPlanOpenRequest | null;
   onPlanOpenRequestHandled?: () => void;
   onAudioTargetClear: () => void;
@@ -44,6 +47,8 @@ export function RightRail({
   audioInpaintTarget,
   audioReferenceConditioningTarget,
   audioStemSeparationTarget,
+  chatRequest,
+  onChatRequestHandled,
   planOpenRequest,
   onPlanOpenRequestHandled,
   onAudioTargetClear,
@@ -127,6 +132,8 @@ export function RightRail({
           audioInpaintTarget={audioInpaintTarget}
           audioReferenceConditioningTarget={audioReferenceConditioningTarget}
           audioStemSeparationTarget={audioStemSeparationTarget}
+          chatRequest={chatRequest}
+          onChatRequestHandled={onChatRequestHandled}
           planOpenRequest={planOpenRequest}
           onPlanOpenRequestHandled={onPlanOpenRequestHandled}
           onAudioTargetClear={onAudioTargetClear}

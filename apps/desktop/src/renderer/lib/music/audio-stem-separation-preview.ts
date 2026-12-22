@@ -138,6 +138,12 @@ export function buildAudioStemSeparationPreviewResult(input: {
       alignment: input.sourceClip.alignment,
       loopLengthBeats: input.sourceClip.loopLengthBeats,
       gain: input.sourceClip.gain ?? DEFAULT_AUDIO_CLIP_FIELDS.gain,
+      // As loud as the take they were split from.
+      take: input.sourceClip.take && {
+        number: 1,
+        gain: input.sourceClip.take.gain,
+        shiftBeats: 0,
+      },
       fadeInBeats: input.sourceClip.fadeInBeats ?? DEFAULT_AUDIO_CLIP_FIELDS.fadeInBeats,
       fadeOutBeats:
         input.sourceClip.fadeOutBeats ?? DEFAULT_AUDIO_CLIP_FIELDS.fadeOutBeats,

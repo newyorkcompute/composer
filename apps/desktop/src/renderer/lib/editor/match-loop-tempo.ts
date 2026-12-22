@@ -84,8 +84,9 @@ export function tempoMatchToggle(
   clip: AudioClip,
   projectBpm: number,
 ): "original" | "match" | null {
-  const { alignment, generationMetadata } = clip;
-  if (generationMetadata) return null;
+  const { alignment, generationMetadata, otherTakes } = clip;
+  // Changing the speed of one take would move it out of line with the others.
+  if (generationMetadata || otherTakes) return null;
   if (alignment?.mode === "stretch") return "original";
   if (alignment?.mode !== "keep") return null;
   const ratio = originalBeatsPerMatchedBeat(alignment, projectBpm);

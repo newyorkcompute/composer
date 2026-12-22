@@ -45,6 +45,7 @@ import {
   writeProjectAsset,
 } from "./project-asset-write";
 import { runManualSaveWithBackup } from "./project-manual-backup";
+import { deleteRemovedTakes } from "./removed-take-cleanup";
 import {
   collectReferencedAudioAssetPaths,
   ASSETS_DIRECTORY,
@@ -359,7 +360,7 @@ export class ProjectService {
         document.project,
       );
       return {
-        project: document.project,
+        project: await deleteRemovedTakes(this.assetRoot, document.project),
         projectGeneration: generation,
         ...this.sessionCleanupTotals(cleanup),
       };

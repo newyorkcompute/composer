@@ -1,6 +1,7 @@
 export * from "./types";
 export * from "./helpers";
 export * from "./clip-loop";
+export * from "./clip-takes";
 export * from "./bootstrap-project-session";
 export * from "./demo";
 export * from "./empty";

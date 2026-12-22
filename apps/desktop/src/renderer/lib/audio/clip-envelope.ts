@@ -1,6 +1,8 @@
 export type ClipEnvelopeParams = {
   durationBeats: number;
   gain?: number;
+  /** Matches the loudness of a clip's takes. */
+  take?: { gain: number };
   fadeInBeats?: number;
   fadeOutBeats?: number;
   fadeInOffsetBeats?: number;
@@ -36,7 +38,7 @@ function resolveFadeOutAnchor(
 }
 
 function normalizeClipEnvelope(clip: ClipEnvelopeParams): NormalizedClipEnvelope {
-  const gain = clip.gain ?? 1;
+  const gain = (clip.gain ?? 1) * (clip.take?.gain ?? 1);
   const durationBeats = clip.durationBeats;
   // Fade durations are the remaining ramp length from this clip's start. They
   // may exceed the visible child duration after a split.
@@ -176,8 +178,10 @@ export function splitClipEnvelopeAtBeat(
   splitOffsetBeats: number,
 ): SplitClipEnvelopeResult | null {
   const normalized = normalizeClipEnvelope(clip);
-  const { durationBeats, gain, fadeIn, fadeOut, fadeInOffset, fadeOutOffset } =
+  const { durationBeats, fadeIn, fadeOut, fadeInOffset, fadeOutOffset } =
     normalized;
+  // Both children keep the take, so its gain must not be counted twice.
+  const gain = clip.gain ?? 1;
   const fadeOutAnchor = resolveFadeOutAnchor(
     durationBeats,
     fadeOut,

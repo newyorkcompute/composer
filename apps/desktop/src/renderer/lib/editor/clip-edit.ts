@@ -87,6 +87,9 @@ export interface ClipClipboardAudioEntry {
   fadeOutAnchorBeats: Beat;
   locked: boolean;
   alignment?: AudioClip["alignment"];
+  generationMetadata?: AudioClip["generationMetadata"];
+  take?: AudioClip["take"];
+  otherTakes?: AudioClip["otherTakes"];
 }
 
 export type ClipClipboardEntry = ClipClipboardMidiEntry | ClipClipboardAudioEntry;
@@ -449,6 +452,9 @@ export function normalizeClipsForClipboard(
       fadeOutAnchorBeats: clip.fadeOutAnchorBeats,
       locked: clip.locked,
       alignment: clip.alignment,
+      generationMetadata: clip.generationMetadata,
+      take: clip.take,
+      otherTakes: clip.otherTakes,
     };
   });
 
@@ -538,6 +544,9 @@ export function buildPasteClipPatches(input: {
       fadeOutAnchorBeats: entry.fadeOutAnchorBeats,
       locked: entry.locked,
       alignment: entry.alignment,
+      generationMetadata: entry.generationMetadata,
+      take: entry.take,
+      otherTakes: entry.otherTakes,
     };
     patches.push({ type: "addAudioClip", trackId: destinationTrackId, clip });
   }

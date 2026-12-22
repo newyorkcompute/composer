@@ -5,13 +5,8 @@ import {
   type MusicGenerationSuccessMetadata,
 } from "@composer/desktop/shared/music-generation-provenance";
 import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
-import type {
-  AudioClip,
-  BarRange,
-  Project,
-  ProjectPatch,
-  TrackId,
-} from "@/lib/project";
+import type { AudioClip, BarRange, TrackId } from "@/lib/project";
+import type { GeneratedTake } from "./add-generated-take";
 
 export interface AudioInpaintTarget {
   clipId: string;
@@ -19,14 +14,8 @@ export interface AudioInpaintTarget {
   barRange: BarRange;
 }
 
-export interface AudioInpaintPreviewResult {
-  clip: AudioClip;
-  patches: readonly ProjectPatch[];
-}
-
-export function buildAudioInpaintPreviewResult(input: {
-  project: Project;
-  target: AudioInpaintTarget;
+/** The edited audio as a take of the clip it was made from. */
+export function buildInpaintTake(input: {
   sourceClip: AudioClip;
   imported: ImportedAudioFile;
   userPrompt: string;
@@ -35,58 +24,30 @@ export function buildAudioInpaintPreviewResult(input: {
   compositionPlan?: CompositionPlan;
   sourceProviderSongId?: string;
   generatedAt?: string;
-}): AudioInpaintPreviewResult {
-  const track = input.project.tracks.find(
-    (candidate) => candidate.id === input.target.trackId,
-  );
-  if (!track || track.kind !== "audio") {
-    throw new Error("The target audio track is no longer available.");
-  }
-
-  const musicLengthMs =
-    input.sourceWindowMs.endMs - input.sourceWindowMs.startMs;
-
-  const success = buildInpaintGenerationSuccessMetadata({
-    imported: input.imported,
-    compositionPlan: input.compositionPlan,
-    sourceProviderSongId: input.sourceProviderSongId,
-  });
-
+}): GeneratedTake {
   const generationMetadata = assembleClipGenerationMetadata({
     userPrompt: input.userPrompt,
     barRange: input.barRange,
-    musicLengthMs,
+    musicLengthMs: input.sourceWindowMs.endMs - input.sourceWindowMs.startMs,
     generatedAt: input.generatedAt,
-    success,
+    success: buildInpaintGenerationSuccessMetadata({
+      imported: input.imported,
+      compositionPlan: input.compositionPlan,
+      sourceProviderSongId: input.sourceProviderSongId,
+    }),
     compositionPlan: input.compositionPlan,
   });
 
   // Lyria edits are spliced into a copy of the source file, so the clip keeps its
   // place in it. ElevenLabs returns only the clip's window.
   const isSplicedSource = generationMetadata.provider === "lyria";
-
-  const clip: AudioClip = {
-    ...input.sourceClip,
-    id: input.sourceClip.id,
-    trackId: input.sourceClip.trackId,
+  return {
     assetPath: input.imported.assetPath,
     sourceOffsetBeats: isSplicedSource ? input.sourceClip.sourceOffsetBeats : 0,
+    alignment: input.sourceClip.alignment,
     generationMetadata: isSplicedSource
       ? { ...generationMetadata, outputFormat: "audio/wav" }
       : generationMetadata,
-    name: input.sourceClip.name,
-  };
-
-  return {
-    clip,
-    patches: [
-      {
-        type: "replaceAudioClip",
-        trackId: input.sourceClip.trackId,
-        clipId: input.sourceClip.id,
-        clip,
-      },
-    ],
   };
 }
 

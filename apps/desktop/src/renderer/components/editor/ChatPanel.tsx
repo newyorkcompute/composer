@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useEffectEvent } from "react";
 import { Button } from "@/components/ui/button";
 import {
   MessageScroller,
@@ -38,6 +39,9 @@ export interface ChatPanelProps {
   onAudioInpaintTargetClear: () => void;
   onAudioReferenceConditioningTargetClear: () => void;
   onAudioStemSeparationTargetClear: () => void;
+  /** A message another panel wants sent. */
+  chatRequest?: string | null;
+  onChatRequestHandled?: () => void;
   planOpenRequest?: import("@/hooks/useCompositionPlanEditorState").ExternalPlanOpenRequest | null;
   onPlanOpenRequestHandled?: () => void;
   desktopWidth?: number;
@@ -63,6 +67,8 @@ export function ChatPanel({
   onAudioInpaintTargetClear,
   onAudioReferenceConditioningTargetClear,
   onAudioStemSeparationTargetClear,
+  chatRequest,
+  onChatRequestHandled,
   planOpenRequest,
   onPlanOpenRequestHandled,
   onOpenSettings,
@@ -94,6 +100,16 @@ export function ChatPanel({
     if (agentSendBlocked) return;
     viewModel.handleSend(text);
   };
+
+  const sendChatRequest = useEffectEvent((text: string) => {
+    if (inputDisabled) viewModel.setPrompt(text);
+    else viewModel.handleSend(text);
+    onChatRequestHandled?.();
+  });
+  const isAgentLoading = availability.status === "loading";
+  useEffect(() => {
+    if (chatRequest && !isAgentLoading) sendChatRequest(chatRequest);
+  }, [chatRequest, isAgentLoading]);
 
   return (
     <div

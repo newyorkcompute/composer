@@ -36,12 +36,15 @@ function sameResource(
   return a?.assetPath === b?.assetPath && a?.stretchRate === b?.stretchRate;
 }
 
-function stretchKey({ assetPath, stretchRate }: ActiveAudioClipResource): string {
+function bufferKey({ assetPath, stretchRate }: ActiveAudioClipResource): string {
   // Another project can use the same asset path for different audio.
   return `${assetByteCache.getNamespace()}:${stretchRate}:${assetPath}`;
 }
 
-function clipResource(clip: AudioClip, tempoBpm: number): ActiveAudioClipResource {
+function clipResource(
+  clip: Pick<AudioClip, "assetPath" | "alignment">,
+  tempoBpm: number,
+): ActiveAudioClipResource {
   return {
     assetPath: clip.assetPath,
     stretchRate: resolveAudioClipStretchRate(clip.alignment, tempoBpm),
@@ -58,8 +61,9 @@ export class PlaybackResourceCache {
   private clipGains = new Map<string, Tone.Gain>();
   private loadingSources = new Map<string, InFlightLoad>();
   private clipLoadTokens = new Map<string, number>();
-  /** Stretched audio, shared by every clip cut from the same loop. */
-  private stretchedBuffers = new Map<string, Promise<AudioBuffer>>();
+  /** Stretched audio, shared by every clip cut from the same loop, and preloaded takes. */
+  private buffers = new Map<string, Promise<AudioBuffer>>();
+  private preloaded: readonly ActiveAudioClipResource[] = [];
   /** Track id each clip's source→gain→channel graph is wired to, if connected. */
   private wiredClips = new Map<string, string>();
 
@@ -152,9 +156,11 @@ export class PlaybackResourceCache {
       }
     }
 
-    const activeStretches = new Set([...activeClips.values()].map(stretchKey));
-    for (const key of this.stretchedBuffers.keys()) {
-      if (!activeStretches.has(key)) this.stretchedBuffers.delete(key);
+    const activeBuffers = new Set(
+      [...activeClips.values(), ...this.preloaded].map(bufferKey),
+    );
+    for (const key of this.buffers.keys()) {
+      if (!activeBuffers.has(key)) this.buffers.delete(key);
     }
 
     for (const clipId of [...this.clipGains.keys()]) {
@@ -270,9 +276,9 @@ export class PlaybackResourceCache {
 
     try {
       const source =
-        identity.stretchRate === 1
+        identity.stretchRate === 1 && !this.buffers.has(bufferKey(identity))
           ? await this.createPlayer(identity.assetPath, isCurrentLoad)
-          : new Tone.Player(await this.loadStretchedBuffer(identity));
+          : new Tone.Player(await this.loadBuffer(identity));
 
       if (!source) return null;
       if (!isCurrentLoad()) {
@@ -302,9 +308,24 @@ export class PlaybackResourceCache {
     return player;
   }
 
-  private loadStretchedBuffer(resource: ActiveAudioClipResource): Promise<AudioBuffer> {
-    const key = stretchKey(resource);
-    const existing = this.stretchedBuffers.get(key);
+  /**
+   * Decode audio before a clip needs it, so it can be swapped in without a gap.
+   * Replaces what was preloaded before.
+   */
+  preload(
+    takes: readonly Pick<AudioClip, "assetPath" | "alignment">[],
+    tempoBpm: number,
+  ): void {
+    this.preloaded = takes.map((take) => clipResource(take, tempoBpm));
+    for (const resource of this.preloaded) {
+      // A take that cannot be loaded is reported when it is played.
+      this.loadBuffer(resource).catch(() => undefined);
+    }
+  }
+
+  private loadBuffer(resource: ActiveAudioClipResource): Promise<AudioBuffer> {
+    const key = bufferKey(resource);
+    const existing = this.buffers.get(key);
     if (existing) return existing;
 
     const loading = (async () => {
@@ -313,13 +334,15 @@ export class PlaybackResourceCache {
         resource.assetPath,
       );
       const decoded = await Tone.getContext().decodeAudioData(bytes);
-      return stretchAudioBuffer(decoded, resource.stretchRate);
+      return resource.stretchRate === 1
+        ? decoded
+        : stretchAudioBuffer(decoded, resource.stretchRate);
     })();
-    this.stretchedBuffers.set(key, loading);
+    this.buffers.set(key, loading);
     loading.catch(() => {
       // Let the next load retry.
-      if (this.stretchedBuffers.get(key) === loading) {
-        this.stretchedBuffers.delete(key);
+      if (this.buffers.get(key) === loading) {
+        this.buffers.delete(key);
       }
     });
     return loading;

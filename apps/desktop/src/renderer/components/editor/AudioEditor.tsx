@@ -34,6 +34,7 @@ interface AudioEditorProps {
     max: number;
     default: number;
   };
+  onTryAgain?: () => void;
   onOpenInpaintSelection?: (target: AudioInpaintTarget) => void;
   onOpenReferenceConditioning?: (target: AudioReferenceConditioningTarget) => void;
   onOpenStemSeparation?: (target: AudioStemSeparationTarget) => void;
@@ -54,6 +55,7 @@ export function AudioEditor({
   onPanelHeightPreview,
   onPanelHeightChange,
   panelHeightBounds,
+  onTryAgain,
   onOpenInpaintSelection,
   onOpenReferenceConditioning,
   onOpenStemSeparation,
@@ -245,6 +247,8 @@ export function AudioEditor({
             cacheNamespace={waveformCache.getNamespace()}
             tempoToggle={tempoToggle}
             onToggleTempoMatch={onToggleTempoMatch}
+            canEditTakes={!isPreviewClip && !isLocked}
+            onTryAgain={onTryAgain}
             canRegenerateSelection={canRegenerateSelection}
             onRegenerateSelection={handleRegenerateSelection}
             canUseAsReference={canUseAsReference}
