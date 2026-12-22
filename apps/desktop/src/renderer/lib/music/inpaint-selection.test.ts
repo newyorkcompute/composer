@@ -67,4 +67,28 @@ describe("inpaint-selection", () => {
 
     expect(resolved).toEqual({ barRange: { startBar: 3, endBar: 5 } });
   });
+
+  it("limits looped clips to the bars in their first pass", () => {
+    const track = createEmptyAudioTrack("AI");
+    const clip = {
+      id: "clip-ai",
+      trackId: track.id,
+      name: "AI",
+      startBeat: 0,
+      durationBeats: 32,
+      loopLengthBeats: 16,
+      assetPath: "assets/ai.mp3",
+      locked: false,
+      ...DEFAULT_AUDIO_CLIP_FIELDS,
+    };
+
+    expect(
+      resolveInpaintTargetForClip({
+        clip,
+        tempoBpm: 120,
+        beatsPerBar: 4,
+        selectionBarRange: null,
+      }),
+    ).toEqual({ barRange: { startBar: 0, endBar: 4 } });
+  });
 });

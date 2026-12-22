@@ -7,8 +7,11 @@ export interface InpaintClipContext {
   clipId: string;
   trackId: string;
   startBeat: number;
+  /** One loop pass when the clip repeats. */
   durationBeats: number;
   sourceOffsetBeats: number;
+  /** Set for time-stretched clips, whose source runs at its own tempo. */
+  sourceSecondsPerBeat?: number;
 }
 
 export interface InpaintTimelineContext {
@@ -53,11 +56,23 @@ function clampMs(value: number): number {
   return Math.max(0, Math.floor(value));
 }
 
+function sourceMsPerBeat(
+  clip: Pick<InpaintClipContext, "sourceSecondsPerBeat">,
+  tempoBpm: number,
+): number {
+  return clip.sourceSecondsPerBeat === undefined
+    ? 60_000 / tempoBpm
+    : clip.sourceSecondsPerBeat * 1000;
+}
+
 export function computeInpaintSourceWindowMs(
-  clip: Pick<InpaintClipContext, "sourceOffsetBeats" | "durationBeats">,
+  clip: Pick<
+    InpaintClipContext,
+    "sourceOffsetBeats" | "durationBeats" | "sourceSecondsPerBeat"
+  >,
   tempoBpm: number,
 ): InpaintMillisecondRange {
-  const msPerBeat = 60_000 / tempoBpm;
+  const msPerBeat = sourceMsPerBeat(clip, tempoBpm);
   const windowStartMs = clampMs(clip.sourceOffsetBeats * msPerBeat);
   const windowEndMs = clampMs(
     (clip.sourceOffsetBeats + clip.durationBeats) * msPerBeat,
@@ -143,7 +158,7 @@ export function mapInpaintSelectionToSourceRangeMs(
     return {
       ok: false,
       code: "no-overlap",
-      message: "The selected bar range does not overlap the audio clip.",
+      message: "The selected bar range does not overlap the audio clip. If the clip loops, select bars in its first pass.",
     };
   }
 
@@ -155,11 +170,11 @@ export function mapInpaintSelectionToSourceRangeMs(
       ok: false,
       code: "partial-overlap",
       message:
-        "The selected bar range must lie fully inside one audio clip for inpainting.",
+        "The selected bar range must lie fully inside one audio clip for inpainting. If the clip loops, select bars in its first pass.",
     };
   }
 
-  const msPerBeat = 60_000 / timeline.tempoBpm;
+  const msPerBeat = sourceMsPerBeat(clip, timeline.tempoBpm);
   const sourceWindowMs = computeInpaintSourceWindowMs(clip, timeline.tempoBpm);
   const clipLocalStartBeat = selectionStartBeat - clipStartBeat;
   const clipLocalEndBeat = selectionEndBeat - clipStartBeat;

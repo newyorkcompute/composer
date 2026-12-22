@@ -2,6 +2,7 @@ import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
   assembleClipGenerationMetadata,
   parseMusicGenerationSuccessMetadata,
+  type LyriaAudioGenerationMetadata,
   type MusicGenerationSuccessMetadata,
 } from "@composer/desktop/shared/music-generation-provenance";
 import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
@@ -61,13 +62,19 @@ export function buildAudioInpaintPreviewResult(input: {
     compositionPlan: input.compositionPlan,
   });
 
+  // Lyria edits are spliced into a copy of the source file, so the clip keeps its
+  // place in it. ElevenLabs returns only the clip's window.
+  const isSplicedSource = generationMetadata.provider === "lyria";
+
   const clip: AudioClip = {
     ...input.sourceClip,
     id: input.sourceClip.id,
     trackId: input.sourceClip.trackId,
     assetPath: input.imported.assetPath,
-    sourceOffsetBeats: 0,
-    generationMetadata,
+    sourceOffsetBeats: isSplicedSource ? input.sourceClip.sourceOffsetBeats : 0,
+    generationMetadata: isSplicedSource
+      ? describeSplicedAudio(generationMetadata)
+      : generationMetadata,
     name: input.sourceClip.name,
   };
 
@@ -82,6 +89,17 @@ export function buildAudioInpaintPreviewResult(input: {
       },
     ],
   };
+}
+
+/**
+ * The stored song ID names Lyria's own full re-creation, not the spliced audio.
+ * Dropping it makes the next edit start from what the user actually hears.
+ */
+function describeSplicedAudio(
+  metadata: LyriaAudioGenerationMetadata,
+): LyriaAudioGenerationMetadata {
+  const { providerSongId: _unsplicedSongId, ...rest } = metadata;
+  return { ...rest, outputFormat: "audio/wav" };
 }
 
 function buildInpaintGenerationSuccessMetadata(input: {

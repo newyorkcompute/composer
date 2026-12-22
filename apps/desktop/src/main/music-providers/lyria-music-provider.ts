@@ -46,6 +46,19 @@ function formatMs(ms: number): string {
   return `${minutes}:${seconds.toString().padStart(2, "0")}`;
 }
 
+/**
+ * Lyria takes whole-second ranges and can run slightly early or late. Composer
+ * cuts the exact bars out of the result, so ask for a little more on each side.
+ */
+const EDIT_RANGE_PADDING_MS = 250;
+
+function formatPaddedEditRange(range: { startMs: number; endMs: number }): string {
+  const startMs =
+    Math.floor((range.startMs - EDIT_RANGE_PADDING_MS) / 1000) * 1000;
+  const endMs = Math.ceil((range.endMs + EDIT_RANGE_PADDING_MS) / 1000) * 1000;
+  return `${formatMs(startMs)} and ${formatMs(endMs)}`;
+}
+
 function isPromptGenerationRequest(
   request: MusicGenerationRequest,
 ): request is Extract<MusicGenerationRequest, { prompt: string }> {
@@ -100,7 +113,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
     const apiKey = await this.deps.settings.resolveApiKey();
     const prompt = [
       request.replacement.text.trim(),
-      `Between ${formatMs(request.replaceRangeMs.startMs)} and ${formatMs(request.replaceRangeMs.endMs)}, replace this section while keeping the rest of the song identical.`,
+      `Between ${formatPaddedEditRange(request.replaceRangeMs)}, replace this section while keeping the rest of the song identical.`,
     ]
       .filter(Boolean)
       .join("\n");

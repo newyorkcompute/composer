@@ -51,6 +51,8 @@ import {
   findAudioClipById,
   inpaintSourceSnapshotMatches,
 } from "@/lib/music/inpaint-source-stale";
+import { importSplicedInpaint } from "@/lib/music/import-spliced-inpaint";
+import { toInpaintClipContext } from "@/lib/music/inpaint-selection";
 import { mergeIntoPreview } from "@/lib/project/preview-transaction";
 import {
   buildAffectedMidiClips,
@@ -488,13 +490,7 @@ async function runInpaintAudioSelection(
   const sourceSnapshot = captureInpaintSourceSnapshot(sourceClip, project);
 
   const mapped = mapInpaintSelectionToSourceRangeMs(
-    {
-      clipId: sourceClip.id,
-      trackId: sourceClip.trackId,
-      startBeat: sourceClip.startBeat,
-      durationBeats: sourceClip.durationBeats,
-      sourceOffsetBeats: sourceClip.sourceOffsetBeats ?? 0,
-    },
+    toInpaintClipContext(sourceClip),
     {
       tempoBpm: project.tempo,
       beatsPerBar: project.timeSignature.beatsPerBar,
@@ -525,6 +521,18 @@ async function runInpaintAudioSelection(
       confirmUploadCost: input.confirmUploadCost ?? false,
       projectGeneration: generationAtStart,
     });
+    if (
+      !("requiresUploadConfirmation" in imported) &&
+      imported.generationSuccess?.provider === "lyria" &&
+      deps.getProjectGeneration() === generationAtStart
+    ) {
+      imported = await importSplicedInpaint({
+        sourceAssetPath: sourceClip.assetPath,
+        edited: imported,
+        replaceRangeMs: mapped.range.replaceRangeMs,
+        projectGeneration: generationAtStart,
+      });
+    }
   } catch (error) {
     if (isMusicCancelledError(error)) {
       return MUSIC_CANCELLED_RESULT;
