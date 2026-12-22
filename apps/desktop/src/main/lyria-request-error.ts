@@ -19,6 +19,7 @@ function describeBlock(
       return `Google's copyright filter blocked this request because the result was too close to existing music. ${REWORD_ADVICE}`;
     case "safety":
     case "blocklist":
+    case "spii":
     case "content_blocked":
       return FILTER_MESSAGE;
     default:
@@ -26,10 +27,18 @@ function describeBlock(
   }
 }
 
+/** Codes that say a request failed without naming a cause. */
+const UNEXPLAINED_CODES = new Set([
+  "invalid_request",
+  "invalid_argument",
+  "failed_precondition",
+  "not_found",
+]);
+
 export class LyriaRequestError extends MusicGenerationError {
   /**
    * Google does not document what it returns for an expired interaction, so any
-   * unexplained 400 or 404 on a chained request counts as one.
+   * 400 or 404 on a chained request that names no other cause counts as one.
    */
   readonly mayBeExpiredSession: boolean;
 
@@ -51,7 +60,7 @@ export class LyriaRequestError extends MusicGenerationError {
     );
     this.mayBeExpiredSession =
       input.chained &&
-      !block &&
+      (code === undefined || UNEXPLAINED_CODES.has(code.toLowerCase())) &&
       (input.httpStatus === 400 || input.httpStatus === 404) &&
       !/api key/i.test(input.message ?? "");
   }

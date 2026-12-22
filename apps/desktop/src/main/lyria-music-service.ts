@@ -120,6 +120,10 @@ function readAudioBlock(
   };
 }
 
+function firstError(response: LyriaInteractionResponse) {
+  return response.error ?? response.errors?.[0];
+}
+
 export function parseLyriaInteraction(
   payload: unknown,
   request = { uploadedAudio: false, chained: false },
@@ -133,7 +137,7 @@ export function parseLyriaInteraction(
     throw new MusicGenerationError("Lyria returned an empty response.");
   }
   const response = payload as LyriaInteractionResponse;
-  const blockError = response.error ?? response.errors?.[0];
+  const blockError = firstError(response);
   if (blockError?.code || blockError?.message) {
     throw new LyriaRequestError({ ...blockError, ...request });
   }
@@ -196,7 +200,7 @@ async function readError(
 ): Promise<{ code?: string | number; message?: string }> {
   try {
     const payload = (await response.json()) as LyriaInteractionResponse;
-    return payload.error ?? {};
+    return firstError(payload) ?? {};
   } catch {
     return {};
   }

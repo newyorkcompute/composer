@@ -156,7 +156,10 @@ describe("lyria-music-service", () => {
         {
           apiKey: "gem-test",
           fetch: vi.fn(async () =>
-            Response.json({ error }, { status }),
+            Response.json(
+              Array.isArray(error) ? { errors: error } : { error },
+              { status },
+            ),
           ) as unknown as typeof fetch,
         },
       ).catch((error: unknown) => error);
@@ -203,6 +206,18 @@ describe("lyria-music-service", () => {
       expect(
         await fail(400, { code: "recitation" }, chained),
       ).toMatchObject({ mayBeExpiredSession: false });
+      expect(
+        await fail(404, { code: "not_found" }, chained),
+      ).toMatchObject({ mayBeExpiredSession: true });
+      expect(
+        await fail(400, { code: "jailbreak", message: "Blocked." }, chained),
+      ).toMatchObject({ message: "Blocked.", mayBeExpiredSession: false });
+      expect(
+        await fail(400, [{ code: "recitation" }], chained),
+      ).toMatchObject({
+        message: expect.stringContaining("copyright filter"),
+        mayBeExpiredSession: false,
+      });
       expect(
         await fail(400, { message: "API key not valid." }, chained),
       ).toMatchObject({ mayBeExpiredSession: false });
