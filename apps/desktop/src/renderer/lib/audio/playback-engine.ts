@@ -70,6 +70,7 @@ import {
   clearTrackInsertWarningsForTrack,
   publishTrackInsertWarning,
 } from "./track-insert-warning-store";
+import { TrackPanner } from "./track-panner";
 import { trackInsertsSignature, type TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { trackAutomationPlaybackSignature } from "@composer/desktop/shared/track-automation";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
@@ -132,7 +133,7 @@ const LIVE_EDIT_FADE_IN_SECONDS = 0.005;
 
 type PlaybackTrackChannel = {
   insertChain: TrackInsertChain;
-  panner: Tone.Panner;
+  panner: TrackPanner;
   automationGain: Tone.Gain;
   volume: Tone.Volume;
   insertSignature: string;
@@ -317,11 +318,11 @@ class PlaybackEngine {
       this.secondsPerBeat,
       this.insertChainOptionsForTrack(track.id),
     );
-    const panner = new Tone.Panner(track.pan);
+    const panner = new TrackPanner(track.pan);
     const automationGain = new Tone.Gain(track.volume);
     const volume = new Tone.Volume(0);
-    insertChain.output.connect(panner);
-    panner.connect(automationGain);
+    insertChain.output.connect(panner.input);
+    panner.output.connect(automationGain);
     automationGain.connect(volume);
     volume.connect(this.getMaster().mix);
 

@@ -212,6 +212,11 @@ function createDelay(insert: TrackInsertOf<"delay">, secondsPerBeat: number): In
   const echoes = new Tone.Gain(1);
   const feedback = new Tone.Gain(insert.feedback);
   const loopDelay = new Tone.Delay(loop, MAX_DELAY_SECONDS);
+  // Otherwise the echoes still ringing fold to mono when the stereo clip that made them ends.
+  for (const delay of [firstEcho, loopDelay]) {
+    delay.channelCount = 2;
+    delay.channelCountMode = "explicit";
+  }
   const mix = new Tone.CrossFade(insert.wet);
   input.connect(mix.a);
   input.connect(firstEcho);

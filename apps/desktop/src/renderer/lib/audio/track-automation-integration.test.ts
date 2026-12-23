@@ -33,16 +33,26 @@ vi.mock("tone", () => {
 
   class MockPanner {
     id = toneId("Panner");
-    pan = {
-      value: 0,
-      cancelScheduledValues: vi.fn(),
-      cancelAndHoldAtTime: vi.fn(),
-      setValueAtTime: vi.fn(),
-      linearRampToValueAtTime: vi.fn(),
-    };
-    constructor(pan = 0) {
-      this.pan.value = pan;
+    pan = {};
+    connect() {
+      return this;
     }
+    dispose() {}
+  }
+
+  class MockSignal {
+    cancelScheduledValues = vi.fn();
+    cancelAndHoldAtTime = vi.fn();
+    setValueAtTime = vi.fn();
+    linearRampToValueAtTime = vi.fn();
+    constructor(public value = 0) {}
+    connect() {
+      return this;
+    }
+    dispose() {}
+  }
+
+  class MockWaveShaper {
     connect() {
       return this;
     }
@@ -61,6 +71,8 @@ vi.mock("tone", () => {
   return {
     Volume: MockVolume,
     Panner: MockPanner,
+    Signal: MockSignal,
+    WaveShaper: MockWaveShaper,
     Compressor: class extends MockEffect {
       threshold = { value: 0 };
       ratio = { value: 1 };
