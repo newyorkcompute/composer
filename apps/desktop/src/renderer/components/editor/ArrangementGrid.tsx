@@ -12,6 +12,7 @@ import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ArrangementDropGuide } from "@/lib/editor/drop-import-options";
 import type { BarRange } from "@/lib/project";
+import type { ChatRequest } from "@/lib/agent/chat-request";
 
 export function ArrangementGrid({
   timelineScrollRef,
@@ -25,6 +26,7 @@ export function ArrangementGrid({
   onAudioGenerationDraftRangeChange,
   onGenerateAudioHere,
   onClipOpen,
+  onChatRequest,
   onOpenTrack,
   trackHeaderWidth,
   trackHeaderSizeBounds,
@@ -44,6 +46,7 @@ export function ArrangementGrid({
   onAudioGenerationDraftRangeChange: (barRange: BarRange) => void;
   onGenerateAudioHere: (target: AudioGenerationTarget) => void;
   onClipOpen: () => void;
+  onChatRequest: (request: ChatRequest) => void;
   onOpenTrack: () => void;
   trackHeaderWidth: number;
   trackHeaderSizeBounds: { min: number; max: number; default: number };
@@ -91,6 +94,7 @@ export function ArrangementGrid({
             onAudioGenerationDraftRangeChange={onAudioGenerationDraftRangeChange}
             onGenerateAudioHere={onGenerateAudioHere}
             onClipOpen={onClipOpen}
+            onChatRequest={onChatRequest}
             dropGuide={dropGuide}
           />
         </div>

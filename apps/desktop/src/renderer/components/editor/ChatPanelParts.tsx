@@ -1,5 +1,6 @@
 "use client";
 
+import type { Ref } from "react";
 import type { UIMessage } from "ai";
 import { ArrowUp, Check, Square } from "lucide-react";
 
@@ -157,6 +158,7 @@ export function UserMessageBubble({ message }: { message: UIMessage }) {
 }
 
 interface ChatPanelComposerFormProps {
+  promptRef?: Ref<HTMLTextAreaElement>;
   prompt: string;
   inputDisabled: boolean;
   agentSendBlocked: boolean;
@@ -181,6 +183,7 @@ interface ChatPanelComposerFormProps {
 }
 
 export function ChatPanelComposerForm({
+  promptRef,
   prompt,
   inputDisabled,
   agentSendBlocked,
@@ -231,6 +234,7 @@ export function ChatPanelComposerForm({
 
       <div className="relative">
         <Textarea
+          ref={promptRef}
           value={prompt}
           onChange={(event) => onPromptChange(event.target.value)}
           placeholder="Ask Composer anything…"

@@ -27,6 +27,7 @@ import { filterClipsInViewport } from "@/lib/editor/viewport-window";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ArrangementDropGuide } from "@/lib/editor/drop-import-options";
 import { AudioGenerationDraftRange } from "./AudioGenerationDraftRange";
+import { ClipActionBar } from "./ClipActionBar";
 import { ClipBlock } from "./ClipBlock";
 import { ClipLaneContextMenu } from "./ClipLaneContextMenu";
 import { ClipContextMenu } from "./ClipContextMenu";
@@ -35,11 +36,13 @@ import { TrackAutomationLane } from "./automation/TrackAutomationLane";
 import { ClipLaneTrackRow, resolveClipLaneAutomationActive } from "./ClipLaneTrackRow";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
+import type { ChatRequest } from "@/lib/agent/chat-request";
 
 export function ClipLane({
   commands,
   audioClipEdits,
   onClipOpen,
+  onChatRequest,
   onGenerateAudioHere,
   audioGenerationDraft,
   onAudioGenerationDraftRangeChange,
@@ -48,6 +51,7 @@ export function ClipLane({
   commands: ArrangementClipCommands;
   audioClipEdits: AudioClipEdits;
   onClipOpen?: () => void;
+  onChatRequest: (request: ChatRequest) => void;
   onGenerateAudioHere?: (target: AudioGenerationTarget) => void;
   audioGenerationDraft?: AudioGenerationTarget | null;
   onAudioGenerationDraftRangeChange?: (barRange: BarRange) => void;
@@ -268,6 +272,16 @@ export function ClipLane({
           onContextMenu={handleSpacerContextMenu}
         />
       )}
+      <ClipActionBar
+        audioClipEdits={audioClipEdits}
+        pixelsPerBeat={pixelsPerBeat}
+        trackRowHeight={trackRowHeight}
+        hidden={
+          movePreviewByClipId !== null || marqueeRect !== null || reorderPreview !== null
+        }
+        onChatRequest={onChatRequest}
+        onOpenDetails={onClipOpen}
+      />
       <ClipContextMenu
         controller={clipMenuController}
         tracks={displayTracks}

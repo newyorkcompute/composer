@@ -6,6 +6,7 @@ const SELECTION_SAFE_CHROME = [
   ".editor-composer",
   ".editor-transport",
   ".editor-toolbar-secondary",
+  ".editor-clip-action-bar",
 ].join(", ");
 
 /** Whether a pointer target lies inside UI that should not clear track selection. */

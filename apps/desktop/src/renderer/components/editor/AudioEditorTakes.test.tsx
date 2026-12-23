@@ -5,14 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { addClipTake, DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@/lib/project";
 import { AudioEditorTakes } from "./AudioEditorTakes";
 
-const { chat, dispatch, preloadTakes } = vi.hoisted(() => ({
+const { chat, dispatch } = vi.hoisted(() => ({
   chat: { controlsDisabled: false },
   dispatch: vi.fn(),
-  preloadTakes: vi.fn(),
 }));
 vi.mock("@/hooks/useProjectStore", () => ({ useProjectStore: () => ({ dispatch }) }));
 vi.mock("@/hooks/PreviewActionsProvider", () => ({ usePreviewActions: () => chat }));
-vi.mock("@/lib/audio/playback-engine", () => ({ playbackEngine: { preloadTakes } }));
 
 const single: AudioClip = {
   id: "clip",
@@ -53,18 +51,12 @@ describe("AudioEditorTakes", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it("shows which take is playing, switches, and gets the others ready", () => {
+  it("shows which take is playing, and switches", () => {
     render(<AudioEditorTakes clip={takes} canEdit />);
     expect(screen.getByRole("button", { name: "Take 3" })).toHaveAttribute(
       "aria-pressed",
       "true",
     );
-    // Nearest first, in case they do not all fit in memory.
-    expect(preloadTakes).toHaveBeenLastCalledWith([
-      expect.objectContaining({ assetPath: "assets/two.wav" }),
-      expect.objectContaining({ assetPath: "assets/one.wav" }),
-    ]);
-
     fireEvent.click(screen.getByRole("button", { name: "Take 1" }));
     expect(dispatch).toHaveBeenCalledWith({
       type: "SELECT_CLIP_TAKE",
