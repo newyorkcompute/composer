@@ -40,6 +40,7 @@ export function useDeviceReorder(inserts: TrackInserts, onMove: (next: TrackInse
         if (isPast(cards[index + 1], 1)) toIndex = index + 1;
         else if (isPast(cards[index - 1], -1)) toIndex = index - 1;
         else return;
+        // react-doctor-disable-next-line react-doctor/rerender-transitions-scroll -- only runs when the device passes a neighbour
         setDrag({ insertId, toIndex });
       },
       { signal },
