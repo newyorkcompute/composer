@@ -17,6 +17,7 @@ import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
 import { isRecordActive } from "@/lib/audio/record-lock";
 import { ipcErrorMessage } from "@/lib/ipc-error-message";
 import { exportProjectMidi, projectHasExportableMidi } from "@/lib/midi/io";
+import { endAtLastClip } from "@/lib/project/song-end";
 import { assertExportStemBatch, assertExportWavSize } from "../../shared/import-limits";
 import { usePlayback } from "./usePlayback";
 import { useProjectContent } from "./useProjectStore";
@@ -129,7 +130,7 @@ export function useProjectExport(): {
     setBounceProgress({ phase: "loading", progress: 0, missingAssets: [] });
 
     try {
-      const result = await bounceProjectToWav(store.committed, {
+      const result = await bounceProjectToWav(endAtLastClip(store.committed), {
         signal: controller.signal,
         onProgress: setBounceProgress,
       });
@@ -192,7 +193,7 @@ export function useProjectExport(): {
     setBounceProgress({ phase: "loading", progress: 0, missingAssets: [] });
 
     try {
-      const stems = await bounceProjectStemsToWav(store.committed, {
+      const stems = await bounceProjectStemsToWav(endAtLastClip(store.committed), {
         signal: controller.signal,
         onProgress: setBounceProgress,
       });
