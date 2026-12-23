@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
+import { useReducer } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { MidiClip, Project } from "@/lib/project";
-import { DEMO_PROJECT } from "@/lib/project";
+import { createInitialStore, DEMO_PROJECT, projectReducer } from "@/lib/project";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { usePianoRollNoteCommands } from "./usePianoRollNoteCommands";
 
@@ -35,7 +36,6 @@ function baseOptions(overrides: Partial<Parameters<typeof usePianoRollNoteComman
     trackId: "trk-lead",
     isNotesEditable: true,
     isPreviewClip: false,
-    isLockedClip: false,
     selectedNoteIds: ["note-a"],
     selectedClipNoteIds: ["note-a"],
     selectedSourceDuration: 4,
@@ -45,6 +45,7 @@ function baseOptions(overrides: Partial<Parameters<typeof usePianoRollNoteComman
     quantizeFeel: { strength: 1, swing: 0 },
     pixelsPerBeat: 24,
     rowHeight: 13,
+    gridScrollRef: { current: null },
     gridContentRef: { current: null },
     suppressGridClickRef: { current: false },
     setVelocityDelta: vi.fn(),
@@ -110,7 +111,6 @@ describe("usePianoRollNoteCommands", () => {
       usePianoRollNoteCommands(
         baseOptions({
           dispatch,
-          isLockedClip: true,
           isNotesEditable: false,
         }),
       ),
@@ -400,5 +400,132 @@ describe("usePianoRollNoteCommands", () => {
     expect(
       dispatch.mock.calls.some(([action]) => action.type === "COMMIT_PATCHES"),
     ).toBe(false);
+  });
+
+  describe("in a project", () => {
+    /** Keeps edits in a real store, so undo can be checked. */
+    function renderInProject(selectedNoteIds: readonly string[], clip: MidiClip = testClip) {
+      const project: Project = {
+        ...DEMO_PROJECT,
+        tracks: DEMO_PROJECT.tracks.map((track) =>
+          track.kind === "midi" && track.id === "trk-lead" ? { ...track, clips: [clip] } : track,
+        ),
+        selection: { ...DEMO_PROJECT.selection, clipIds: [clip.id], noteIds: selectedNoteIds },
+      };
+      const rendered = renderHook(() => {
+        const [store, dispatch] = useReducer(projectReducer, {
+          ...createInitialStore(),
+          committed: project,
+        });
+        const { committed } = store;
+        const track = committed.tracks.find(({ id }) => id === "trk-lead");
+        const selectedClip = track?.kind === "midi" ? track.clips[0]! : null;
+        const { noteIds } = committed.selection;
+        usePianoRollNoteCommands(
+          baseOptions({
+            project: committed,
+            dispatch,
+            selectedClip,
+            selectedNoteIds: noteIds,
+            selectedClipNoteIds: [...noteIds],
+          }),
+        );
+        return { store, dispatch, notes: selectedClip?.notes ?? [], noteIds };
+      });
+      const press = (key: string, init: KeyboardEventInit = {}) => {
+        const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
+        act(() => void window.dispatchEvent(event));
+        return event;
+      };
+      return { ...rendered, press };
+    }
+
+    it("selects every note without adding an undo step", () => {
+      const { result, press } = renderInProject([]);
+      const event = press("a", { metaKey: true });
+      expect(event.defaultPrevented).toBe(true);
+      expect(result.current.noteIds).toEqual(["note-a", "note-b"]);
+      expect(result.current.store.past).toHaveLength(0);
+    });
+
+    it("moves notes with the arrow keys, one undo step per press", () => {
+      const { result, press } = renderInProject(["note-a"]);
+      press("ArrowRight");
+      press("ArrowUp", { shiftKey: true });
+      expect(result.current.notes[0]).toMatchObject({ startBeat: 0.25, pitch: 72 });
+      expect(result.current.notes[1]).toEqual(testClip.notes[1]);
+      act(() => result.current.dispatch({ type: "UNDO" }));
+      expect(result.current.notes[0]).toMatchObject({ startBeat: 0.25, pitch: 60 });
+    });
+
+    it("undoes everything a held key did at once", () => {
+      const { result, press } = renderInProject(["note-a"]);
+      press("ArrowUp");
+      press("ArrowRight");
+      press("ArrowRight", { repeat: true });
+      press("ArrowRight", { repeat: true });
+      expect(result.current.notes[0]).toMatchObject({ startBeat: 0.75, pitch: 61 });
+      act(() => result.current.dispatch({ type: "UNDO" }));
+      expect(result.current.notes[0]).toMatchObject({ startBeat: 0, pitch: 61 });
+    });
+
+    it("keeps another edit apart from a key held since before it", () => {
+      const { result, press } = renderInProject(["note-a"]);
+      press("ArrowRight");
+      act(() =>
+        result.current.dispatch({
+          type: "COMMIT_PATCHES",
+          patches: [
+            {
+              type: "setMidiClipNotes",
+              trackId: "trk-lead",
+              clipId: "clip-1",
+              notes: [result.current.notes[0]!],
+            },
+          ],
+        }),
+      );
+      press("ArrowRight", { repeat: true });
+      expect(result.current.store.past).toHaveLength(3);
+    });
+
+    it("adds no undo step for a move that has no room", () => {
+      const { result, press } = renderInProject(["note-a"]);
+      press("ArrowLeft");
+      expect(result.current.store.past).toHaveLength(0);
+    });
+
+    it("duplicates and selects the copies in one undo step", () => {
+      const { result, press } = renderInProject(["note-a", "note-b"]);
+      press("d", { ctrlKey: true });
+      expect(result.current.notes.slice(2)).toMatchObject([
+        { pitch: 60, startBeat: 2, durationBeats: 1, velocity: 90 },
+        { pitch: 62, startBeat: 3, durationBeats: 1, velocity: 90 },
+      ]);
+      expect(result.current.noteIds).toEqual(result.current.notes.slice(2).map(({ id }) => id));
+      act(() => result.current.dispatch({ type: "UNDO" }));
+      expect(result.current.notes).toEqual(testClip.notes);
+      expect(result.current.noteIds).toEqual(["note-a", "note-b"]);
+    });
+  });
+
+  it("scrolls to notes that move out of view", () => {
+    const scroller = document.createElement("div");
+    Object.defineProperties(scroller, {
+      clientWidth: { value: 200 },
+      clientHeight: { value: 100 },
+    });
+    // Row 67 holds pitch 60 and is at the top of the view.
+    scroller.scrollTop = 67 * 13;
+    scroller.scrollTo = vi.fn();
+    renderHook(() =>
+      usePianoRollNoteCommands(baseOptions({ gridScrollRef: { current: scroller } })),
+    );
+
+    act(() => {
+      window.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowUp", shiftKey: true }));
+    });
+
+    expect(scroller.scrollTo).toHaveBeenCalledWith(0, 55 * 13 + 1);
   });
 });

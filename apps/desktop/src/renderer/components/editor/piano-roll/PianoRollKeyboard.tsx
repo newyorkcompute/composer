@@ -1,6 +1,7 @@
 "use client";
 
 import { forwardRef } from "react";
+import { drumName } from "@/lib/audio/drum-sounds";
 import {
   PIANO_KEYBOARD_WIDTH,
   cNoteLabel,
@@ -16,6 +17,8 @@ export type PianoRollKeyboardProps = {
   visiblePitches: readonly number[];
   projectKey: NoteName;
   scale: ScaleName;
+  /** Rows are drums, so they are named and look alike instead of like piano keys. */
+  isDrumKit?: boolean;
   auditionEnabled?: boolean;
   pressedPitch?: number | null;
   onKeyPointerDown?: (pitch: number, event: React.PointerEvent<HTMLDivElement>) => void;
@@ -31,6 +34,7 @@ export const PianoRollKeyboard = forwardRef<HTMLDivElement, PianoRollKeyboardPro
       visiblePitches,
       projectKey,
       scale,
+      isDrumKit = false,
       auditionEnabled = false,
       pressedPitch = null,
       onKeyPointerDown,
@@ -51,13 +55,13 @@ export const PianoRollKeyboard = forwardRef<HTMLDivElement, PianoRollKeyboardPro
           style={{ "--keyboard-height": `${rollHeight}px` }}
         >
           {visiblePitches.map((pitch) => {
-            const label = cNoteLabel(pitch);
+            const label = (isDrumKit ? drumName(pitch) : null) ?? cNoteLabel(pitch);
             return (
               <div
                 key={pitch}
                 className={cn(
                   "editor-piano-key",
-                  pianoRollRowClassName(pitch, projectKey, scale),
+                  isDrumKit ? "is-white" : pianoRollRowClassName(pitch, projectKey, scale),
                   auditionEnabled && "can-audition",
                   pressedPitch === pitch && "is-pressed",
                 )}

@@ -13,22 +13,25 @@ import { pointToPitch } from "@/lib/editor/piano-roll";
 import {
   getActiveEditingSurface,
 } from "@/lib/editor/active-editing-surface";
-import {
-  domElementToEditorKeyboardNode,
-  shouldHandlePianoRollClipboardKey,
-  shouldHandlePianoRollNoteDeleteKey,
-} from "@/lib/editor/editor-history-shortcut";
+import { domElementToEditorKeyboardNode } from "@/lib/editor/editor-history-shortcut";
+import { resolvePianoRollNoteShortcut } from "@/lib/editor/piano-roll-note-shortcut";
+import { buildDuplicatedNotes, nudgeSelectedNotes } from "@/lib/editor/piano-roll-note-steps";
+import { scrollOffsetToReveal } from "@/lib/editor/viewport-window";
 import {
   buildPastedNotes,
   clientPointToGridContent,
   clipBoundsFromClip,
   deleteSelectedNotes,
+  getNoteAggregateBounds,
+  getSelectedNotes,
   gridContentPointToSnappedBeatPitch,
   isNoOpNoteEdit,
   newNoteDurationBeats,
   normalizeNotesForClipboard,
+  noteToVisualRect,
   quantizeSelectedNotes,
   shiftSelectedNotesVelocity,
+  type NotePosition,
   type PianoRollNoteClipboard,
   type QuantizeFeel,
 } from "@/lib/editor/piano-roll-note-edit";
@@ -41,7 +44,6 @@ type UsePianoRollNoteCommandsOptions = {
   trackId: TrackId | null;
   isNotesEditable: boolean;
   isPreviewClip: boolean;
-  isLockedClip: boolean;
   selectedNoteIds: readonly string[];
   selectedClipNoteIds: string[];
   selectedSourceDuration: number;
@@ -50,6 +52,7 @@ type UsePianoRollNoteCommandsOptions = {
   snapBeats: number | null;
   pixelsPerBeat: number;
   rowHeight: number;
+  gridScrollRef: RefObject<HTMLDivElement | null>;
   gridContentRef: RefObject<HTMLDivElement | null>;
   suppressGridClickRef: RefObject<boolean>;
   quantizeFeel: QuantizeFeel;
@@ -64,7 +67,6 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
     trackId,
     isNotesEditable,
     isPreviewClip,
-    isLockedClip,
     selectedNoteIds,
     selectedClipNoteIds,
     selectedSourceDuration,
@@ -73,6 +75,7 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
     snapBeats,
     pixelsPerBeat,
     rowHeight,
+    gridScrollRef,
     gridContentRef,
     suppressGridClickRef,
     quantizeFeel,
@@ -82,11 +85,15 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
   const gridPointerRef = useRef<{ x: number; y: number } | null>(null);
   const noteClipboardRef = useRef<PianoRollNoteClipboard | null>(null);
 
+  /** Notes as the last nudge left them, to tell whether a held key is still moving them. */
+  const nudgedNotesRef = useRef<readonly MidiNote[] | null>(null);
+
   const commitClipNotes = useCallback(
-    (notes: readonly MidiNote[]) => {
+    (notes: readonly MidiNote[], { joinsLastEdit }: { joinsLastEdit?: boolean } = {}) => {
       if (!selectedClip || !trackId || !isNotesEditable) return;
       dispatch({
         type: "COMMIT_PATCHES",
+        joinsLastEdit,
         patches: [
           {
             type: "setMidiClipNotes",
@@ -98,6 +105,47 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
       });
     },
     [dispatch, isNotesEditable, selectedClip, trackId],
+  );
+
+  const selectNotes = useCallback(
+    (noteIds: readonly string[]) => {
+      dispatch({ type: "SET_SELECTION", selection: { ...project.selection, noteIds } });
+    },
+    [dispatch, project.selection],
+  );
+
+  const addNotes = useCallback(
+    (added: readonly Omit<MidiNote, "id">[]) => {
+      if (!selectedClip || added.length === 0) return;
+      const notes = added.map((note) => ({ ...note, id: createNoteId() }));
+      commitClipNotes([...selectedClip.notes, ...notes]);
+      selectNotes(notes.map((note) => note.id));
+    },
+    [commitClipNotes, selectNotes, selectedClip],
+  );
+
+  const revealNotes = useCallback(
+    (notes: readonly NotePosition[]) => {
+      const scroller = gridScrollRef.current;
+      const group = getNoteAggregateBounds(notes);
+      if (!scroller || !group || !selectedClip) return;
+      const grid = { clipStartBeat: selectedClip.startBeat, pixelsPerBeat, rowHeight };
+      const durationBeats = group.maxEndBeat - group.minStartBeat;
+      const startBeat = group.minStartBeat;
+      const { left, right, top } = noteToVisualRect({
+        note: { startBeat, durationBeats, pitch: group.maxPitch },
+        ...grid,
+      });
+      const { bottom } = noteToVisualRect({
+        note: { startBeat, durationBeats, pitch: group.minPitch },
+        ...grid,
+      });
+      scroller.scrollTo(
+        scrollOffsetToReveal(scroller.scrollLeft, scroller.clientWidth, left, right),
+        scrollOffsetToReveal(scroller.scrollTop, scroller.clientHeight, top, bottom),
+      );
+    },
+    [gridScrollRef, pixelsPerBeat, rowHeight, selectedClip],
   );
 
   useEffect(() => {
@@ -158,12 +206,9 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
           ? selectedNoteIds.filter((id) => id !== noteId)
           : [...selectedNoteIds, noteId]
         : [noteId];
-      dispatch({
-        type: "SET_SELECTION",
-        selection: { ...project.selection, noteIds },
-      });
+      selectNotes(noteIds);
     },
-    [dispatch, project.selection, selectedClip, isPreviewClip, selectedNoteIds],
+    [selectNotes, selectedClip, isPreviewClip, selectedNoteIds],
   );
 
   const updateGridPointer = useCallback((clientX: number, clientY: number) => {
@@ -209,27 +254,12 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
       anchorBeat: beat,
       anchorPitch: pitch,
       bounds: clipBoundsFromClip(selectedSourceBounds ?? selectedClip),
-    }).map((note) => ({
-      ...note,
-      id: createNoteId(),
-    }));
-
-    if (pasted.length === 0) return;
-
-    commitClipNotes([...selectedClip.notes, ...pasted]);
-    dispatch({
-      type: "SET_SELECTION",
-      selection: {
-        ...project.selection,
-        noteIds: pasted.map((note) => note.id),
-      },
     });
+    addNotes(pasted);
   }, [
-    commitClipNotes,
-    dispatch,
+    addNotes,
     isNotesEditable,
     pixelsPerBeat,
-    project.selection,
     rowHeight,
     selectedClip,
     selectedSourceBounds,
@@ -250,72 +280,104 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
     const notes = deleteSelectedNotes(selectedClip.notes, selectedClipNoteIds);
     if (isNoOpNoteEdit(selectedClip.notes, notes)) return;
     commitClipNotes(notes);
-    dispatch({
-      type: "SET_SELECTION",
-      selection: { ...project.selection, noteIds: [] },
-    });
+    selectNotes([]);
   }, [
     commitClipNotes,
-    dispatch,
     isNotesEditable,
-    project.selection,
+    selectNotes,
     selectedClip,
     selectedClipNoteIds,
     trackId,
   ]);
 
+  const handleSelectAllNotes = useCallback(() => {
+    if (selectedClip) selectNotes(selectedClip.notes.map((note) => note.id));
+  }, [selectNotes, selectedClip]);
+
+  const handleDuplicateSelectedNotes = useCallback(() => {
+    if (!selectedClip) return;
+    const copies = buildDuplicatedNotes(
+      selectedClip.notes,
+      selectedClipNoteIds,
+      snapBeats,
+      clipBoundsFromClip(selectedSourceBounds ?? selectedClip),
+    );
+    addNotes(copies);
+    revealNotes(copies);
+  }, [addNotes, revealNotes, selectedClip, selectedClipNoteIds, selectedSourceBounds, snapBeats]);
+
+  const handleNudgeSelectedNotes = useCallback(
+    (steps: { gridSteps: number; semitones: number }, isKeyHeld: boolean) => {
+      if (!selectedClip) return;
+      const notes = nudgeSelectedNotes(
+        selectedClip.notes,
+        selectedClipNoteIds,
+        steps,
+        snapBeats,
+        clipBoundsFromClip(selectedSourceBounds ?? selectedClip),
+      );
+      if (isNoOpNoteEdit(selectedClip.notes, notes)) return;
+      const nudgedNotes = nudgedNotesRef.current;
+      commitClipNotes(notes, {
+        joinsLastEdit:
+          isKeyHeld && nudgedNotes !== null && isNoOpNoteEdit(nudgedNotes, selectedClip.notes),
+      });
+      nudgedNotesRef.current = notes;
+      revealNotes(getSelectedNotes(notes, selectedClipNoteIds));
+    },
+    [
+      commitClipNotes,
+      revealNotes,
+      selectedClip,
+      selectedClipNoteIds,
+      selectedSourceBounds,
+      snapBeats,
+    ],
+  );
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
 
-      const target = domElementToEditorKeyboardNode(
-        event.target instanceof Element ? event.target : null,
-      );
-
-      const clipboardAction = shouldHandlePianoRollClipboardKey({
+      const shortcut = resolvePianoRollNoteShortcut({
         key: event.key,
         metaKey: event.metaKey,
         ctrlKey: event.ctrlKey,
         shiftKey: event.shiftKey,
         altKey: event.altKey,
         repeat: event.repeat,
-        target,
+        target: domElementToEditorKeyboardNode(
+          event.target instanceof Element ? event.target : null,
+        ),
         activeEditingSurface: getActiveEditingSurface(),
-        hasEditableClip: Boolean(selectedClip && trackId),
-        isPreviewClip,
-        isLockedClip,
+        canSelectNotes: selectedClip !== null && !isPreviewClip,
+        canEditNotes: isNotesEditable,
         hasNoteSelection: selectedClipNoteIds.length > 0,
-        hasClipboard: noteClipboardRef.current !== null,
-        hasGridPointer: gridPointerRef.current !== null,
+        canPaste: noteClipboardRef.current !== null && gridPointerRef.current !== null,
       });
-      if (clipboardAction) {
-        event.preventDefault();
-        if (clipboardAction === "copy") {
-          handleCopySelectedNotes();
-        } else {
-          handlePasteNotes();
-        }
-        return;
-      }
+      if (!shortcut) return;
 
-      if (
-        !shouldHandlePianoRollNoteDeleteKey({
-          key: event.key,
-          metaKey: event.metaKey,
-          ctrlKey: event.ctrlKey,
-          altKey: event.altKey,
-          repeat: event.repeat,
-          target,
-          activeEditingSurface: getActiveEditingSurface(),
-          isPreviewClip,
-          isLockedClip,
-          hasNoteSelection: selectedClipNoteIds.length > 0,
-        })
-      ) {
-        return;
-      }
       event.preventDefault();
-      handleDeleteSelectedNotes();
+      switch (shortcut.type) {
+        case "select-all":
+          handleSelectAllNotes();
+          break;
+        case "copy":
+          handleCopySelectedNotes();
+          break;
+        case "paste":
+          handlePasteNotes();
+          break;
+        case "duplicate":
+          handleDuplicateSelectedNotes();
+          break;
+        case "delete":
+          handleDeleteSelectedNotes();
+          break;
+        case "nudge":
+          handleNudgeSelectedNotes(shortcut, event.repeat);
+          break;
+      }
     };
 
     window.addEventListener("keydown", onKeyDown);
@@ -323,12 +385,14 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
   }, [
     handleCopySelectedNotes,
     handleDeleteSelectedNotes,
+    handleDuplicateSelectedNotes,
+    handleNudgeSelectedNotes,
     handlePasteNotes,
-    isLockedClip,
+    handleSelectAllNotes,
+    isNotesEditable,
     isPreviewClip,
     selectedClip,
     selectedClipNoteIds.length,
-    trackId,
   ]);
 
   const handleGridPointerMove = useCallback(
@@ -365,28 +429,11 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
         Math.max(selectedClip.startBeat, snappedRawBeat),
       );
 
-      const newNote: MidiNote = {
-        id: createNoteId(),
-        pitch,
-        startBeat: snappedBeat,
-        durationBeats,
-        velocity: 90,
-      };
-
-      commitClipNotes([...selectedClip.notes, newNote]);
-      dispatch({
-        type: "SET_SELECTION",
-        selection: {
-          ...project.selection,
-          noteIds: [newNote.id],
-        },
-      });
+      addNotes([{ pitch, startBeat: snappedBeat, durationBeats, velocity: 90 }]);
     },
     [
-      commitClipNotes,
-      dispatch,
+      addNotes,
       isNotesEditable,
-      project.selection,
       selectedClip,
       selectedSourceDuration,
       pixelsPerBeat,

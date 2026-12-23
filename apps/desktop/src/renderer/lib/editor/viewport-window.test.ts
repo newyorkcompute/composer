@@ -12,6 +12,7 @@ import {
   visibleBeatRange,
   visibleIndexRange,
   visiblePitchBandFromRowRange,
+  scrollOffsetToReveal,
 } from "./viewport-window";
 
 describe("visibleBeatRange", () => {
@@ -204,5 +205,19 @@ describe("filterClipsInViewport", () => {
         new Set(["b"]),
       ),
     ).toEqual([clips[0], clips[1]]);
+  });
+});
+
+describe("scrollOffsetToReveal", () => {
+  it("scrolls only as far as needed", () => {
+    expect(scrollOffsetToReveal(100, 50, 110, 140)).toBe(100);
+    expect(scrollOffsetToReveal(100, 50, 80, 90)).toBe(80);
+    expect(scrollOffsetToReveal(100, 50, 160, 170)).toBe(120);
+  });
+
+  it("fills the view with a span that can't fit", () => {
+    expect(scrollOffsetToReveal(100, 50, 90, 200)).toBe(100);
+    expect(scrollOffsetToReveal(100, 50, 0, 60)).toBe(10);
+    expect(scrollOffsetToReveal(100, 50, 130, 200)).toBe(130);
   });
 });

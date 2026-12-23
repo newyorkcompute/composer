@@ -317,7 +317,12 @@ export type StoreAction =
   | { type: "REDO" }
   | { type: "SELECT_CLIP_TAKE"; clipId: ClipId; takeNumber: number }
   | { type: "REMOVE_CLIP_TAKES"; clipId: ClipId; takeNumbers: readonly number[] }
-  | { type: "COMMIT_PATCHES"; patches: readonly ProjectPatch[] }
+  | {
+      type: "COMMIT_PATCHES";
+      patches: readonly ProjectPatch[];
+      /** Undo this together with the edit before it, as while a key is held down. */
+      joinsLastEdit?: boolean;
+    }
   | { type: "ADD_MIDI_TRACK"; track: MidiTrack; afterTrackId?: TrackId }
   | { type: "ADD_AUDIO_TRACK"; track: AudioTrack; afterTrackId?: TrackId }
   | { type: "ADD_AUDIO_CLIP"; trackId: TrackId; clip: AudioClip }

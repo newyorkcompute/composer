@@ -224,8 +224,10 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     case "REJECT_PREVIEW":
       return { ...state, preview: null };
 
-    case "COMMIT_PATCHES":
-      return withCommitted(state, (project) => applyPatches(project, action.patches));
+    case "COMMIT_PATCHES": {
+      const next = withCommitted(state, (project) => applyPatches(project, action.patches));
+      return action.joinsLastEdit ? { ...next, past: state.past } : next;
+    }
 
     case "SELECT_CLIP_TAKE": {
       const next = updateAudioClip(state.committed, action.clipId, (clip) =>

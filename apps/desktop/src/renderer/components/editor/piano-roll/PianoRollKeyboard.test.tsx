@@ -132,4 +132,21 @@ describe("PianoRollKeyboard", () => {
     expect(keys[1]).toHaveClass("is-black", "is-in-scale");
     expect(keys[6]).toHaveClass("is-black", "is-in-scale");
   });
+
+  it("names the drums on a drum kit and drops the piano look", () => {
+    render(
+      <PianoRollKeyboard
+        rollHeight={13 * 13}
+        rowHeight={13}
+        visiblePitches={[36, 37, 38, 39, 42, 46, 48]}
+        projectKey="C"
+        scale="major"
+        isDrumKit
+      />,
+    );
+
+    const labels = [...document.querySelectorAll(".editor-piano-key")].map((key) => key.textContent);
+    expect(labels).toEqual(["Kick", "", "Snare", "Clap", "Hat", "Open hat", "C3"]);
+    expect(document.querySelector(".is-black, .is-in-scale")).toBeNull();
+  });
 });

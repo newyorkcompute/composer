@@ -110,23 +110,32 @@ function tom(pitch: number): Float32Array<ArrayBuffer> {
   return render(0.45, 0.85, (t) => body(t) * decay(t, 0.11));
 }
 
-/** Samples for one hit. Pitches follow General MIDI, and any other pitch is a tom tuned to it. */
+type Drum = { name: string; render: () => Float32Array<ArrayBuffer> };
+
+const KICK: Drum = { name: "Kick", render: kick };
+const SNARE: Drum = { name: "Snare", render: snare };
+const CLAP: Drum = { name: "Clap", render: clap };
+const CLOSED_HAT: Drum = { name: "Hat", render: () => hat(0.12, 0.025) };
+const OPEN_HAT: Drum = { name: "Open hat", render: () => hat(0.6, 0.16) };
+
+/** Pitches follow General MIDI. */
+const DRUMS: ReadonlyMap<number, Drum> = new Map([
+  [35, KICK],
+  [36, KICK],
+  [38, SNARE],
+  [39, CLAP],
+  [40, SNARE],
+  [42, CLOSED_HAT],
+  [44, CLOSED_HAT],
+  [46, OPEN_HAT],
+]);
+
+/** Samples for one hit. A pitch without a drum of its own is a tom tuned to it. */
 export function renderDrum(pitch: number): Float32Array<ArrayBuffer> {
-  switch (pitch) {
-    case 35:
-    case 36:
-      return kick();
-    case 38:
-    case 40:
-      return snare();
-    case 39:
-      return clap();
-    case 42:
-    case 44:
-      return hat(0.12, 0.025);
-    case 46:
-      return hat(0.6, 0.16);
-    default:
-      return tom(pitch);
-  }
+  return DRUMS.get(pitch)?.render() ?? tom(pitch);
+}
+
+/** Null for the toms, which differ only in pitch. */
+export function drumName(pitch: number): string | null {
+  return DRUMS.get(pitch)?.name ?? null;
 }
