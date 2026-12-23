@@ -9,7 +9,7 @@
 
 <p align="center">
   <a href="#quick-start"><img src="https://img.shields.io/badge/quick_start-npm_run_dev-0a0b0d?style=flat-square" alt="Quick start" /></a>
-  <a href="#quick-start"><img src="https://img.shields.io/badge/node-%3E%3D22.13-0a0b0d?style=flat-square" alt="Node.js 22.13+" /></a>
+  <a href="#quick-start"><img src="https://img.shields.io/badge/node-%3E%3D22.22.1-0a0b0d?style=flat-square" alt="Node.js 22.22.1+" /></a>
 </p>
 
 ---
@@ -55,7 +55,7 @@ Most AI music tools are one-shot generators: you get a clip, and then you're stu
 
 ## Quick start
 
-You need Node.js 22.13+ and npm 10.9.4 or a later 10.x. npm refuses to install with other versions. `nvm use` picks the right Node version.
+You need Node.js 22.22.1+ and npm 10.9.4 or a later 10.x. npm refuses to install with other versions. `nvm use` picks the right Node version.
 
 ```bash
 npm install
