@@ -7,7 +7,7 @@ export class MidiAccessUnavailableError extends Error {
 
 export class MidiKeyboardMissingError extends Error {
   constructor() {
-    super("No MIDI keyboard found. Connect one and try again.");
+    super("No MIDI keyboard found. Connect one, or open the on-screen keyboard.");
     this.name = "MidiKeyboardMissingError";
   }
 }
@@ -35,10 +35,10 @@ function parseKeyEvent(data: Uint8Array, atMs: number): MidiKeyEvent | null {
   return { type, pitch, velocity, atMs };
 }
 
-/** Every key press on every connected MIDI keyboard, including ones plugged in later. */
+/** Every key press on every keyboard: MIDI ones, including any plugged in later, and on-screen. */
 export class MidiKeyboards {
   private readonly listeners = new Set<KeyListener>();
-  /** Pitches held on each input, so unplugging it lets them go. */
+  /** Pitches held on each connected keyboard, so disconnecting it lets them go. */
   private readonly held = new Map<string, Set<number>>();
   private access: Promise<MIDIAccess> | null = null;
 
@@ -47,15 +47,38 @@ export class MidiKeyboards {
     return () => this.listeners.delete(listener);
   }
 
-  /** Start listening. Resolves to whether a keyboard is connected right now. */
+  /** Listen for MIDI keyboards. Resolves to whether any keyboard is connected right now. */
   async connect(): Promise<boolean> {
     this.access ??= this.openAccess();
     try {
-      return (await this.access).inputs.size > 0;
+      await this.access;
     } catch {
       this.access = null;
-      throw new MidiAccessUnavailableError();
+      if (this.held.size === 0) throw new MidiAccessUnavailableError();
     }
+    return this.held.size > 0;
+  }
+
+  attach(keyboardId: string): void {
+    if (!this.held.has(keyboardId)) this.held.set(keyboardId, new Set());
+  }
+
+  /** Disconnect a keyboard, letting go of the keys held on it. */
+  detach(keyboardId: string): void {
+    const held = this.held.get(keyboardId) ?? [];
+    this.held.delete(keyboardId);
+    for (const pitch of held) {
+      this.emit({ type: "up", pitch, velocity: 0, atMs: performance.now() });
+    }
+  }
+
+  /** Report a key on an attached keyboard. */
+  handleKey(keyboardId: string, event: MidiKeyEvent): void {
+    const held = this.held.get(keyboardId);
+    if (!held) return;
+    if (event.type === "down") held.add(event.pitch);
+    else held.delete(event.pitch);
+    this.emit(event);
   }
 
   private async openAccess(): Promise<MIDIAccess> {
@@ -63,34 +86,18 @@ export class MidiKeyboards {
     access.onstatechange = ({ port }) => {
       if (port?.type !== "input") return;
       if (port.state === "connected") this.listen(port as MIDIInput);
-      else this.releaseHeld(port.id);
+      else this.detach(port.id);
     };
     for (const input of access.inputs.values()) this.listen(input);
     return access;
   }
 
   private listen(input: MIDIInput): void {
+    this.attach(input.id);
     input.onmidimessage = ({ data, timeStamp }) => {
       const event = data && parseKeyEvent(data, timeStamp);
-      if (!event) return;
-      this.trackHeld(input.id, event);
-      this.emit(event);
+      if (event) this.handleKey(input.id, event);
     };
-  }
-
-  private trackHeld(inputId: string, { type, pitch }: MidiKeyEvent): void {
-    const held = this.held.get(inputId) ?? new Set();
-    this.held.set(inputId, held);
-    if (type === "down") held.add(pitch);
-    else held.delete(pitch);
-  }
-
-  private releaseHeld(inputId: string): void {
-    const held = this.held.get(inputId) ?? [];
-    this.held.delete(inputId);
-    for (const pitch of held) {
-      this.emit({ type: "up", pitch, velocity: 0, atMs: performance.now() });
-    }
   }
 
   private emit(event: MidiKeyEvent): void {

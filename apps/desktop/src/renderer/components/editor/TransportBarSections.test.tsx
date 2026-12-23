@@ -75,6 +75,8 @@ function MetronomeClusterHarness({
       onToggleRecording={vi.fn()}
       onTransportToggle={vi.fn()}
       onToggleCycle={vi.fn()}
+      keyboardOpen={false}
+      onKeyboardToggle={vi.fn()}
     />
   );
 }
