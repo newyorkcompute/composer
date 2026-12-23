@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AudioLines,
   AudioWaveform,
@@ -503,7 +503,8 @@ function BrowserPreview({
   );
 }
 
-export function LoopBrowserPanel({ active }: { active: boolean }) {
+/** Memoized so that zooming the arrangement does not redraw it. */
+export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { active: boolean }) {
   const [roots, setRoots] = useState<SampleLibraryRoot[]>([]);
   const [entries, setEntries] = useState<SampleLibraryEntry[]>([]);
   const [truncated, setTruncated] = useState(false);
@@ -868,4 +869,4 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
       </footer>
     </div>
   );
-}
+});

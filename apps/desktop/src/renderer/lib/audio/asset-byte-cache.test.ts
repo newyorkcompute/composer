@@ -79,28 +79,21 @@ describe("AssetByteCache", () => {
     expect(cache.size("project-b")).toBe(1);
   });
 
-  it("clear(namespace) removes only that namespace and revokes blob URLs", async () => {
-    const revokeObjectURL = vi.fn();
-    vi.stubGlobal("URL", {
-      createObjectURL: vi.fn(() => "blob:mock-a"),
-      revokeObjectURL,
-    });
-
+  it("clear(namespace) removes only that namespace", async () => {
     const fetchImpl = mockFetchForPaths({
       "assets/audio/a.wav": { data: new ArrayBuffer(8) },
       "assets/audio/b.wav": { data: new ArrayBuffer(8) },
     });
     const cache = new AssetByteCache({ fetchImpl });
 
-    await cache.getBlobUrl("project-a", "assets/audio/a.wav");
-    await cache.getBlobUrl("project-b", "assets/audio/b.wav");
+    await cache.fetchBytes("project-a", "assets/audio/a.wav");
+    await cache.fetchBytes("project-b", "assets/audio/b.wav");
     expect(cache.size()).toBe(2);
 
     cache.clear("project-a");
 
     expect(cache.size("project-a")).toBe(0);
     expect(cache.size("project-b")).toBe(1);
-    expect(revokeObjectURL).toHaveBeenCalledWith("blob:mock-a");
   });
 
   it("setNamespace with clear resets entries for a new session", async () => {

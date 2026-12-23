@@ -118,6 +118,18 @@ function EditorAppInner() {
   } = usePreviewActions();
   const preview = shouldAutoApplyAudio(store) ? null : store.preview;
 
+  const openBottomEditor = useCallback(() => {
+    setBottomEditorCollapsed(false);
+  }, []);
+
+  const openSettings = useCallback(() => {
+    setSettingsOpen(true);
+  }, []);
+
+  const clearAudioGenerationTarget = useCallback(() => {
+    setAudioGenerationTarget(null);
+  }, []);
+
   const openComposer = useCallback(() => {
     setComposerOpen(true);
   }, []);
@@ -456,8 +468,8 @@ function EditorAppInner() {
                 audioGenerationDraft={audioGenerationTarget}
                 onAudioGenerationDraftRangeChange={handleAudioGenerationRangeChange}
                 onGenerateAudioHere={handleOpenAudioGeneration}
-                onClipOpen={() => setBottomEditorCollapsed(false)}
-                onOpenTrack={() => setBottomEditorCollapsed(false)}
+                onClipOpen={openBottomEditor}
+                onOpenTrack={openBottomEditor}
                 trackHeaderWidth={trackHeaderWidth}
                 trackHeaderSizeBounds={trackHeaderSizeBounds}
                 onTrackHeaderWidthPreview={previewTrackHeaderWidth}
@@ -506,7 +518,7 @@ function EditorAppInner() {
           audioInpaintTarget={audioInpaintTarget}
           audioReferenceConditioningTarget={audioReferenceConditioningTarget}
           audioStemSeparationTarget={audioStemSeparationTarget}
-          onAudioTargetClear={() => setAudioGenerationTarget(null)}
+          onAudioTargetClear={clearAudioGenerationTarget}
           onAudioInpaintTargetClear={clearAudioInpaintTarget}
           onAudioReferenceConditioningTargetClear={clearAudioReferenceConditioningTarget}
           onAudioStemSeparationTargetClear={clearAudioStemSeparationTarget}
@@ -523,7 +535,7 @@ function EditorAppInner() {
           onMobileHeightChange={setComposerPanelMobileHeight}
           mobileHeightBounds={composerMobileBounds}
           layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={openSettings}
           agentAvailabilityRefreshToken={agentAvailabilityRefreshToken}
         />
       <AppSettingsDialog
