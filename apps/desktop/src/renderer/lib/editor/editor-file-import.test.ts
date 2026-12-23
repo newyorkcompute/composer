@@ -1,7 +1,9 @@
 import { Midi } from "@tonejs/midi";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
-import type { StoreAction } from "@/lib/project";
+import { EMPTY_PROJECT } from "@/lib/project/empty";
+import { createProjectFile } from "@composer/desktop/shared/project-file";
+import { applyPatches, createEmptyMidiTrack, type Project, type StoreAction } from "@/lib/project";
 import { bumpProjectGeneration, createImportGuard } from "./import-guard";
 import {
   applyImportedAudio,
@@ -22,6 +24,22 @@ function createValidMidiBytes(): Uint8Array {
   midi.header.setTempo(DEMO_PROJECT.tempo);
   const track = midi.addTrack();
   track.addNote({ midi: 60, time: 0, duration: 0.5 });
+  return new Uint8Array(midi.toArray());
+}
+
+/** A bass track and a two-bar drum track, at a tempo the project does not have. */
+function createSongBytes({ drumsOnly = false } = {}): Uint8Array {
+  const midi = new Midi();
+  midi.header.setTempo(90);
+  if (!drumsOnly) {
+    const bass = midi.addTrack();
+    bass.name = "Bass line";
+    bass.addNote({ midi: 40, ticks: 0, durationTicks: 480 });
+  }
+  const drums = midi.addTrack();
+  drums.name = "Beat";
+  drums.channel = 9;
+  drums.addNote({ midi: 36, ticks: 7 * 480, durationTicks: 480 });
   return new Uint8Array(midi.toArray());
 }
 
@@ -70,7 +88,7 @@ describe("applyImportedMidi", () => {
   it("adds the clip and selects it", () => {
     const { deps, dispatch } = createDeps();
 
-    const placement = applyImportedMidi(
+    const { placement, caveat } = applyImportedMidi(
       { name: "lead.mid", data: createValidMidiBytes() },
       { preferTrackId: "trk-drums" },
       deps.getGuard(),
@@ -79,10 +97,75 @@ describe("applyImportedMidi", () => {
 
     expect(placement.durationBeats).toBeGreaterThan(0);
     expect(placement.trackId).toBe("trk-drums");
+    expect(caveat).toBeNull();
     expect(dispatch.mock.calls.map(([action]) => action.type)).toEqual([
       "COMMIT_PATCHES",
       "SET_SELECTION",
     ]);
+  });
+
+  it("puts every track on its own new track, in one undo step", () => {
+    const { deps, dispatch, committedPatches } = createDeps({ ...DEMO_PROJECT, lengthBars: 1 });
+
+    const { placement } = applyImportedMidi(
+      { name: "song.mid", data: createSongBytes() },
+      { startBeat: 8, preferTrackId: "trk-chords" },
+      deps.getGuard(),
+      deps,
+    );
+
+    expect(placement).toEqual({ trackId: undefined, startBeat: 8, durationBeats: 8 });
+    const [patches] = committedPatches();
+    expect(committedPatches()).toHaveLength(1);
+    expect(patches).toEqual([
+      { type: "extendProject", lengthBars: 4 },
+      {
+        type: "addMidiTrack",
+        track: expect.objectContaining({ name: "Bass line", instrumentId: "sub-bass" }),
+      },
+      {
+        type: "addMidiTrack",
+        track: expect.objectContaining({ name: "Beat", instrumentId: "drum-kit" }),
+      },
+    ]);
+    const project = applyPatches(DEMO_PROJECT, patches ?? []);
+    expect(() => createProjectFile(project)).not.toThrow();
+    expect(dispatch.mock.lastCall?.[0]).toMatchObject({
+      type: "SET_SELECTION",
+      selection: { trackIds: project.tracks.slice(-2).map((track) => track.id) },
+    });
+  });
+
+  it("gives an empty project the file's tempo, in the same undo step", () => {
+    const importSong = (project: Project) => {
+      const { deps, committedPatches } = createDeps(project);
+      const data = createSongBytes();
+      const { caveat } = applyImportedMidi({ name: "song.mid", data }, {}, deps.getGuard(), deps);
+      expect(committedPatches()).toHaveLength(1);
+      return { caveat, tempo: applyPatches(project, committedPatches()[0] ?? []).tempo };
+    };
+    expect(importSong(EMPTY_PROJECT)).toEqual({ tempo: 90, caveat: null });
+    expect(importSong(DEMO_PROJECT).tempo).toBe(DEMO_PROJECT.tempo);
+  });
+
+  it("adds a drum file to a drum track, and never to another instrument", () => {
+    const importDrums = (preferTrackId: string) => {
+      const { deps } = createDeps();
+      const data = createSongBytes({ drumsOnly: true });
+      return applyImportedMidi({ name: "beat.mid", data }, { preferTrackId }, deps.getGuard(), deps)
+        .placement.trackId;
+    };
+    expect(importDrums("trk-drums")).toBe("trk-drums");
+    expect(DEMO_PROJECT.tracks.map((track) => track.id)).not.toContain(importDrums("trk-chords"));
+  });
+
+  it("refuses a file with more tracks than a project can hold", () => {
+    const tracks = Array.from({ length: 255 }, (_, index) => createEmptyMidiTrack(`T${index}`));
+    const { deps, dispatch } = createDeps({ ...DEMO_PROJECT, tracks });
+    expect(() =>
+      applyImportedMidi({ name: "song.mid", data: createSongBytes() }, {}, deps.getGuard(), deps),
+    ).toThrow('"song.mid" has 2 tracks, and a project can hold 256 in total.');
+    expect(dispatch).not.toHaveBeenCalled();
   });
 
   it("adds nothing once another project is open", () => {
@@ -178,14 +261,16 @@ describe("importDroppedFiles", () => {
     );
 
     expect(committedPatches()).toHaveLength(2);
-    expect(message).toMatch(/^2 of 4 files imported\. "fake\.wav" is not.* 1 more could not/);
+    expect(message?.kind).toBe("error");
+    expect(message?.message).toMatch(/^2 of 4 files imported\. "fake\.wav" is not.* 1 more could not/);
   });
 
   it("names the formats it can open when nothing fits", async () => {
     const { deps } = createDeps();
-    expect(await drop([new File(["x"], "notes.txt")], deps)).toMatch(
-      /^Composer can't open "notes\.txt"\. Use WAV/,
-    );
+    expect(await drop([new File(["x"], "notes.txt")], deps)).toEqual({
+      kind: "error",
+      message: expect.stringMatching(/^Composer can't open "notes\.txt"\. Use WAV/),
+    });
   });
 
   it("reports progress for each file and returns nothing when all import", async () => {
@@ -197,6 +282,18 @@ describe("importDroppedFiles", () => {
       "Importing 1 of 2: a.wav…",
       "Importing 2 of 2: b.wav…",
     ]);
+  });
+
+  it("keeps the good files' caveats next to what failed", async () => {
+    const { deps } = createDeps();
+    const song = new File([createSongBytes() as Uint8Array<ArrayBuffer>], "song.mid");
+    const caveat = `"song.mid" was written at 90 BPM and plays at your project's 128 BPM.`;
+
+    expect(await drop([song], deps)).toEqual({ kind: "info", message: caveat });
+    expect(await drop([song, new File(["x"], "notes.txt")], deps)).toEqual({
+      kind: "error",
+      message: expect.stringMatching(/^1 of 2 files imported\. .* "song\.mid" was written at 90/),
+    });
   });
 
   it("stops quietly when another project is opened", async () => {

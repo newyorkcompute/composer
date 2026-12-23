@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   defaultInstrumentIdForTrackName,
   getInstrument,
+  instrumentIdForMidiFileTrack,
   INSTRUMENT_IDS,
   INSTRUMENTS,
   INSTRUMENTS_BY_ID,
@@ -50,5 +51,22 @@ describe("defaultInstrumentIdForTrackName", () => {
     expect(defaultInstrumentIdForTrackName("Grand Piano")).toBe("piano");
     expect(defaultInstrumentIdForTrackName("Keys")).toBe("piano");
     expect(defaultInstrumentIdForTrackName("FX")).toBe("basic-synth");
+  });
+});
+
+describe("instrumentIdForMidiFileTrack", () => {
+  const pick = (name: string, program = 0, isDrums = false) =>
+    instrumentIdForMidiFileTrack({ name, program, isDrums });
+
+  it("uses the drum kit for drums, whatever they are called", () => {
+    expect(pick("Lead", 25, true)).toBe("drum-kit");
+  });
+
+  it("follows the file's sound, then the name, then falls back to piano", () => {
+    expect(pick("Drums", 39)).toBe("reese-bass");
+    expect(pick("Track 1", 25)).toBe("pluck");
+    expect(pick("Track 1", 127)).toBe("basic-synth");
+    expect(pick("Drums")).toBe("drum-kit");
+    expect(pick("Track 1")).toBe("piano");
   });
 });

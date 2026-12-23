@@ -57,7 +57,8 @@ export function resolveBatchFileOptions(
 export function recordBatchClipPlacement(
   state: DropImportBatchState,
   placement: {
-    trackId: string;
+    /** Left out when the file is spread over several tracks. */
+    trackId?: string;
     kind: DropImportKind;
     startBeat: Beat;
     durationBeats: Beat;

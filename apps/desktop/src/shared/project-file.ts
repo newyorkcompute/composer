@@ -41,6 +41,8 @@ const LEGACY_PROJECT_FILE_FORMAT_VERSION_V1 = 1 as const;
 
 export const MAX_PITCH_SEMITONES = 24;
 export const MAX_CLIPS_PER_TRACK = 1024;
+export const MAX_NOTES_PER_CLIP = 10_000;
+export const MAX_PROJECT_TRACKS = 256;
 
 const idSchema = z.string().trim().min(1).max(128);
 const nameSchema = z.string().trim().min(1).max(200);
@@ -131,7 +133,7 @@ export const midiClipSchema = z
     durationBeats: beatSchema.min(0.001),
     loopOffsetBeats: beatSchema.optional(),
     loopLengthBeats: beatSchema.min(0.001).optional(),
-    notes: z.array(midiNoteSchema).max(10_000),
+    notes: z.array(midiNoteSchema).max(MAX_NOTES_PER_CLIP),
     locked: z.boolean(),
     color: persistedHexColorSchema.optional(),
   })
@@ -404,7 +406,7 @@ export const projectSchema = z.object({
   timeSignature: timeSignatureSchema,
   lengthBars: z.number().int().min(1).max(10_000),
   masterVolume: z.number().finite().min(0).max(1),
-  tracks: z.array(trackSchema).max(256),
+  tracks: z.array(trackSchema).max(MAX_PROJECT_TRACKS),
   sections: z.array(sectionSchema).max(256),
   selection: selectionSchema,
   removedTakeAssets: z.array(audioAssetPathSchema).max(10_000).optional(),

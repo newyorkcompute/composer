@@ -254,8 +254,12 @@ export type ProjectPatch =
     }
   | { type: "setTrackMute"; trackId: TrackId; mute: boolean }
   | { type: "setTrackMix"; trackId: TrackId; mix: TrackMix }
+  | { type: "setTempo"; tempo: number }
   /** Never shortens the project. */
   | { type: "extendProject"; lengthBars: Bar };
+
+export const MIN_TEMPO = 20;
+export const MAX_TEMPO = 300;
 
 /** The longest project a project file can hold. */
 export const MAX_PROJECT_BARS = 10_000;

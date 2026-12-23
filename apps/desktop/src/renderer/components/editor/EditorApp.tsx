@@ -232,7 +232,7 @@ function EditorAppInner() {
 
   const {
     importNotice,
-    dismissImportError,
+    dismissImportReport,
     showExternalDropOverlay,
     dropGuide,
     handleMidiImport,
@@ -458,7 +458,7 @@ function EditorAppInner() {
           </div>
 
           <div className="editor-arrangement-workspace">
-            <ImportNotice notice={importNotice} onDismiss={dismissImportError} />
+            <ImportNotice notice={importNotice} onDismiss={dismissImportReport} />
             <aside
               className="editor-browser"
               data-state={browserOpen ? "open" : "closed"}

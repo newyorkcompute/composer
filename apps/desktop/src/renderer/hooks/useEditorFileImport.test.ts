@@ -26,6 +26,8 @@ vi.mock("@/lib/editor/editor-file-import", () => ({
   applyImportedMidi: (...args: unknown[]) => applyImportedMidi(...args),
   applyImportedAudio: (...args: unknown[]) => applyImportedAudio(...args),
   cleanupStagedAsset: vi.fn(),
+  importReport: (_failure: null, [caveat]: [string | null]) =>
+    caveat ? { kind: "info", message: caveat } : null,
 }));
 
 vi.mock("@/lib/editor/drop-import-options", () => ({
@@ -77,7 +79,7 @@ describe("useEditorFileImport", () => {
     applyImportedAudio.mockReset();
     resolveArrangementDrop.mockReset();
     importDroppedFiles.mockResolvedValue(undefined);
-    applyImportedMidi.mockResolvedValue(undefined);
+    applyImportedMidi.mockReturnValue({ caveat: null });
     applyImportedAudio.mockResolvedValue(undefined);
     resolveArrangementDrop.mockReturnValue({
       guide: { startBeat: 0, trackIndex: 0 },
@@ -157,6 +159,20 @@ describe("useEditorFileImport", () => {
     );
   });
 
+  it("says what a chosen MIDI file lost, until dismissed", async () => {
+    window.composer.files.importMidi = vi.fn().mockResolvedValue({ name: "song.mid" });
+    applyImportedMidi.mockReturnValue({ caveat: "No tempo changes." });
+    const { result } = renderHook(() => useEditorFileImport(hookParams));
+
+    await act(async () => {
+      await result.current.handleMidiImport();
+    });
+    expect(result.current.importNotice).toEqual({ kind: "info", message: "No tempo changes." });
+
+    act(() => result.current.dismissImportReport());
+    expect(result.current.importNotice).toBeNull();
+  });
+
   it("shows why a chosen file was refused, until dismissed", async () => {
     window.composer.files.importAudio = vi
       .fn()
@@ -168,7 +184,7 @@ describe("useEditorFileImport", () => {
     await act(() => result.current.handleAudioImport());
     expect(result.current.importNotice).toEqual({ kind: "error", message: "Too big." });
 
-    act(() => result.current.dismissImportError());
+    act(() => result.current.dismissImportReport());
     expect(result.current.importNotice).toBeNull();
   });
 

@@ -203,6 +203,42 @@ export function resolveTrackInstrumentId(track: {
   return defaultInstrumentIdForTrackName(track.name);
 }
 
+/** The closest sound for each General MIDI family of eight programs. */
+const INSTRUMENT_BY_GM_FAMILY: readonly InstrumentId[] = [
+  "piano",
+  "pluck", // Chromatic percussion
+  "electric-piano", // Organ
+  "pluck", // Guitar
+  "sub-bass",
+  "warm-pad", // Strings
+  "warm-pad", // Ensemble
+  "saw-lead", // Brass
+  "square-lead", // Reed
+  "square-lead", // Pipe
+  "square-lead", // Synth lead
+  "warm-pad", // Synth pad
+  "warm-pad", // Synth effects
+  "pluck", // World
+  "pluck", // Percussive
+  "basic-synth", // Sound effects
+];
+
+/** The instrument that best plays a track of a MIDI file. */
+export function instrumentIdForMidiFileTrack(track: {
+  name: string;
+  isDrums: boolean;
+  program: number;
+}): InstrumentId {
+  if (track.isDrums) return "drum-kit";
+  // Program 0 is piano, but also what a file has when it never chose a sound.
+  if (track.program === 0) {
+    const named = defaultInstrumentIdForTrackName(track.name);
+    return named === "basic-synth" ? "piano" : named;
+  }
+  const exact = INSTRUMENTS.find((instrument) => instrument.gmProgram === track.program);
+  return exact?.id ?? INSTRUMENT_BY_GM_FAMILY[Math.floor(track.program / 8)];
+}
+
 /** Tighter than Tone's default 32 to limit CPU and voice stealing on dense MIDI. */
 export const POLY_SYNTH_MAX_POLYPHONY = 24;
 
