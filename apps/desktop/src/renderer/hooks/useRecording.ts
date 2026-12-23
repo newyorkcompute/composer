@@ -176,6 +176,7 @@ export function useRecording({ prefersMidi = false } = {}): {
         const heardBeat =
           playbackEngine.getHeardPosition()?.beat ?? playbackEngine.getCurrentBeat();
         const notes = midiRecorderRef.current?.finish(heardBeat) ?? [];
+        if (notes.length === 0) return;
         const result = buildRecordedMidiApply({
           committed: store.committed,
           notes,
