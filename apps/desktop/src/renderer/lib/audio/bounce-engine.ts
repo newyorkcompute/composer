@@ -3,6 +3,7 @@ import { startPlaybackSource } from "@composer/desktop/shared/audio-clip-playbac
 import { assetByteCache } from "./asset-byte-cache";
 import { encodeAudioBufferToWav } from "./encode-wav";
 import { limitChannels } from "./lookahead-limiter";
+import { renderOffline } from "./render-offline";
 import { stretchAudioBuffer } from "./stretch-audio-buffer";
 import {
   buildBounceSchedule,
@@ -289,8 +290,9 @@ async function loadAssetBuffers(
 }
 
 /**
- * Synths are made here, not in the transport callbacks: Tone restores the live
- * audio context before rendering, so a synth made mid-render can't connect.
+ * Synths are made here, not in the transport callbacks: {@link renderOffline}
+ * restores the live audio context before rendering, so a synth made mid-render
+ * can't connect.
  */
 export function scheduleMidiEvents(
   events: readonly BounceMidiEvent[],
@@ -476,16 +478,11 @@ async function renderSchedule(
   );
   throwIfAborted(options.signal);
 
-  const rendered = await Tone.Offline(
-    async ({ transport }) => {
+  const rendered = await renderOffline(
+    ({ transport }) => {
       const master = new Tone.Volume(Tone.gainToDb(schedule.masterVolume)).toDestination();
       const destinations = new Map<string, Tone.ToneAudioNode>();
       const insertChains: TrackInsertChain[] = [];
-      const channelNodes: Array<{
-        channel: (typeof schedule.channels)[number];
-        panner: Tone.Panner;
-        automationGain: Tone.Gain;
-      }> = [];
 
       for (const channel of schedule.channels) {
         const insertChain = createTrackInsertChain(channel.inserts, {
@@ -502,12 +499,6 @@ async function renderSchedule(
         automationGain.connect(volume);
         volume.connect(master);
         destinations.set(channel.trackId, insertChain.input);
-        channelNodes.push({ channel, panner, automationGain });
-      }
-
-      await Promise.all(insertChains.map((chain) => chain.ready));
-
-      for (const { channel, panner, automationGain } of channelNodes) {
         applyTrackAutomationSchedule({
           volumeParam: automationGain.gain,
           panParam: panner.pan,
@@ -528,6 +519,7 @@ async function renderSchedule(
       );
 
       transport.start(0);
+      return Promise.all(insertChains.map((chain) => chain.ready));
     },
     durationSeconds,
     numberOfChannels,
