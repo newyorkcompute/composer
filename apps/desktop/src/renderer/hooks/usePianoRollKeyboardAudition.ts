@@ -32,13 +32,13 @@ export function usePianoRollKeyboardAudition({
   );
 
   const handleKeyPointerDown = useCallback(
-    async (pitch: number, event: React.PointerEvent<HTMLDivElement>) => {
+    (pitch: number, event: React.PointerEvent<HTMLDivElement>) => {
       if (!auditionTrackId || event.button !== 0) return;
       event.preventDefault();
       event.currentTarget.setPointerCapture(event.pointerId);
       activePointerIdRef.current = event.pointerId;
       setPressedPitch(pitch);
-      await playbackEngine.auditionMidiNoteOn(auditionTrackId, pitch);
+      playbackEngine.auditionMidiNoteOn(auditionTrackId, pitch);
     },
     [auditionTrackId],
   );
@@ -69,10 +69,10 @@ export function usePianoRollKeyboardAudition({
   );
 
   const auditionNoteOn = useCallback(
-    async (pitch: number, velocity = 100) => {
+    (pitch: number, velocity = 100) => {
       if (!auditionTrackId) return;
       setPressedPitch(pitch);
-      await playbackEngine.auditionMidiNoteOn(auditionTrackId, pitch, velocity);
+      playbackEngine.auditionMidiNoteOn(auditionTrackId, pitch, velocity);
     },
     [auditionTrackId],
   );

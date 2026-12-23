@@ -49,7 +49,19 @@ describe("configureMediaPermissions", () => {
     expect(otherPermissionCallback).toHaveBeenCalledWith(false);
 
     expect(handlers.check?.({ id: 42 }, "media")).toBe(true);
+    expect(handlers.check?.(null, "media")).toBe(false);
     expect(handlers.check?.({ id: 99 }, "media")).toBe(false);
     expect(handlers.check?.({ id: 42 }, "notifications")).toBe(false);
+  });
+
+  it.each(["midi", "midiSysex"])("grants %s only to the trusted window", (permission) => {
+    configureMediaPermissions({ webContents: { id: 42 } } as never);
+
+    for (const [id, allowed] of [[42, true], [99, false]] as const) {
+      const callback = vi.fn();
+      handlers.request?.({ id }, permission, callback);
+      expect(callback).toHaveBeenCalledWith(allowed);
+      expect(handlers.check?.({ id }, permission)).toBe(allowed);
+    }
   });
 });

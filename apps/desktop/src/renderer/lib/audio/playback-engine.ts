@@ -193,6 +193,8 @@ class PlaybackEngine {
   private meters = new PlaybackMeters();
   private trackInstrumentIds = new Map<string, InstrumentId>();
   private synths = new TrackSynths();
+  /** Keys held by hand. Kept apart so the song never lets go of them, or they of its notes. */
+  private auditionSynths = new TrackSynths();
   private resources = new PlaybackResourceCache();
   private takesToPreload: readonly ClipAudioFields[] = [];
   /** Transport events that belong to no clip, with the time each one fires. */
@@ -251,10 +253,11 @@ class PlaybackEngine {
   }
 
   /**
-   * What is being heard now, or the start of playback until that is heard. The
-   * transport's own beat runs ahead of the speakers. Null when nothing is playing.
+   * What is being heard at `atMs`, on the `performance.now()` clock, or the start of
+   * playback until that is heard. The transport's own beat runs ahead of the speakers.
+   * Null when nothing is playing.
    */
-  getHeardPosition(): SongPosition | null {
+  getHeardPosition(atMs = performance.now()): SongPosition | null {
     if (this.state !== "playing" || !this.timeline) return null;
     const now = Tone.now();
     const elapsedSeconds =
@@ -264,7 +267,7 @@ class PlaybackEngine {
     const { contextTime = 0, performanceTime = 0 } =
       liveAudioContext().getOutputTimestamp();
     const startHeardAtMs = performanceTime + (startTime - contextTime) * 1000;
-    const heardAtMs = Math.max(startHeardAtMs, performance.now());
+    const heardAtMs = Math.max(startHeardAtMs, atMs);
     const secondsHeard = (heardAtMs - startHeardAtMs) / 1000;
     return {
       beat: timelineBeatAt(this.timeline, this.timeline.startSeconds + secondsHeard),
@@ -367,6 +370,7 @@ class PlaybackEngine {
     this.trackChannels.delete(trackId);
 
     this.synths.disposeTrack(trackId);
+    this.auditionSynths.disposeTrack(trackId);
     this.trackInstrumentIds.delete(trackId);
   }
 
@@ -616,6 +620,7 @@ class PlaybackEngine {
           previousInstrumentId !== instrumentId
         ) {
           this.synths.disposeTrack(track.id);
+          this.auditionSynths.disposeTrack(track.id);
         }
         this.trackInstrumentIds.set(track.id, instrumentId);
       }
@@ -1351,6 +1356,7 @@ class PlaybackEngine {
 
   stop(): void {
     this.playRequests.cancel();
+    this.auditionSynths.releaseAll();
     this.startBeat = clampBeat(
       resolveStopBeat(
         this.state,
@@ -1381,29 +1387,22 @@ class PlaybackEngine {
     if (emit) this.emit();
   }
 
-  async auditionMidiNoteOn(
-    trackId: string,
-    pitch: number,
-    velocity = 100,
-  ): Promise<void> {
+  /** Play a note by hand, as soon as possible. It lasts until `auditionMidiNoteOff`. */
+  auditionMidiNoteOn(trackId: string, pitch: number, velocity = 100): void {
     if (!this.project) return;
     const track = this.project.tracks.find((candidate) => candidate.id === trackId);
     if (!track || track.kind !== "midi") return;
     if (!this.isAudible(track, this.project.tracks)) return;
 
-    await Tone.start();
-
+    // Not awaited: a note released before audio starts would otherwise never end.
+    void Tone.start();
     const level = Math.min(1, Math.max(0, velocity / 127));
-    this.synths.noteOn(this.trackVoice(track), pitch, Tone.now(), level);
+    // Tone.now() is 100 ms ahead, to give the song time to schedule.
+    this.auditionSynths.noteOn(this.trackVoice(track), pitch, Tone.immediate(), level);
   }
 
   auditionMidiNoteOff(trackId: string, pitch: number): void {
-    if (!this.project) return;
-    const track = this.project.tracks.find((candidate) => candidate.id === trackId);
-    if (!track || track.kind !== "midi") return;
-    if (!this.isAudible(track, this.project.tracks)) return;
-
-    this.synths.releaseNote(trackId, pitch, Tone.now());
+    this.auditionSynths.releaseNote(trackId, pitch, Tone.immediate());
   }
 
   seek(beat: number): void {
