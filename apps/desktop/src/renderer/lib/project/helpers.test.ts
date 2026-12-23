@@ -1,3 +1,4 @@
+import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "./demo";
 import { DEMO_AUDIO_TRACK } from "./test-fixtures";
@@ -227,11 +228,9 @@ describe("playback load keys", () => {
     const mixBefore = projectPlaybackMixLoadKey(store);
 
     store = projectReducer(store, {
-      type: "SET_TRACK_INSERT_PARAM",
+      type: "SET_TRACK_INSERTS",
       trackId: "trk-drums",
-      slot: "eq",
-      param: "highDb",
-      value: 4,
+      inserts: [createTrackInsert("eq")],
     });
 
     expect(projectPlaybackContentLoadKey(store)).toBe(contentBefore);

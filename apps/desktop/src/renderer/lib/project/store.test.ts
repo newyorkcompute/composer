@@ -1,3 +1,4 @@
+import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
 import { describe, expect, it } from "vitest";
 import { TRACK_VOLUME_MAX_LINEAR } from "@/lib/audio/track-volume";
 import { DEMO_PROJECT } from "./demo";
@@ -1301,138 +1302,35 @@ describe("content revision dirty tracking", () => {
     expect(isProjectContentDirty(state, 0)).toBe(false);
   });
 
-  it("updates insert bypass and params per slot with undo/redo", () => {
-    let state = createInitialStore();
-    const trackId = "trk-drums";
-    const originalBypass = state.committed.tracks.find((t) => t.id === trackId)!.inserts.eq
-      .bypass;
-
-    state = projectReducer(state, {
-      type: "SET_TRACK_INSERT_BYPASS",
-      trackId,
-      slot: "eq",
-      bypass: false,
+  it("sets a track's devices with undo and redo", () => {
+    const inserts = [createTrackInsert("eq")];
+    const current = () => state.committed.tracks.find((t) => t.id === "trk-drums")!.inserts;
+    let state = projectReducer(createInitialStore(), {
+      type: "SET_TRACK_INSERTS",
+      trackId: "trk-drums",
+      inserts,
     });
-    expect(
-      state.committed.tracks.find((t) => t.id === trackId)!.inserts.eq.bypass,
-    ).toBe(false);
-
-    state = projectReducer(state, {
-      type: "SET_TRACK_INSERT_PARAM",
-      trackId,
-      slot: "eq",
-      param: "lowDb",
-      value: 6,
-    });
-    expect(
-      state.committed.tracks.find((t) => t.id === trackId)!.inserts.eq.lowDb,
-    ).toBe(6);
-
+    expect(current()).toEqual(inserts);
     state = projectReducer(state, { type: "UNDO" });
-    expect(
-      state.committed.tracks.find((t) => t.id === trackId)!.inserts.eq.lowDb,
-    ).toBe(0);
+    expect(current()).toEqual([]);
     state = projectReducer(state, { type: "REDO" });
-    expect(
-      state.committed.tracks.find((t) => t.id === trackId)!.inserts.eq.lowDb,
-    ).toBe(6);
-
-    state = projectReducer(state, {
-      type: "SET_TRACK_INSERT_BYPASS",
-      trackId,
-      slot: "eq",
-      bypass: originalBypass,
-    });
-    expect(state.past.length).toBeGreaterThan(0);
+    expect(current()).toEqual(inserts);
   });
 
-  it("rejects insert edits for missing or locked tracks and no-ops unchanged values", () => {
-    let state = createInitialStore({
+  it("ignores device edits that change nothing, or are on a missing or locked track", () => {
+    const inserts = [createTrackInsert("compressor")];
+    const state = createInitialStore({
       ...DEMO_PROJECT,
       tracks: DEMO_PROJECT.tracks.map((track) =>
-        track.id === "trk-drums" ? { ...track, locked: true } : track,
+        track.id === "trk-drums" ? { ...track, locked: true } : { ...track, inserts },
       ),
     });
-    const revisionBefore = state.contentRevision;
-
-    const locked = projectReducer(state, {
-      type: "SET_TRACK_INSERT_PARAM",
-      trackId: "trk-drums",
-      slot: "compressor",
-      param: "ratio",
-      value: 8,
-    });
-    expect(locked).toBe(state);
-    expect(locked.contentRevision).toBe(revisionBefore);
-
-    const missing = projectReducer(state, {
-      type: "SET_TRACK_INSERT_BYPASS",
-      trackId: "missing-track",
-      slot: "reverb",
-      bypass: false,
-    });
-    expect(missing).toBe(state);
-
-    state = createInitialStore();
-    state = projectReducer(state, {
-      type: "SET_TRACK_INSERT_PARAM",
-      trackId: "trk-drums",
-      slot: "compressor",
-      param: "ratio",
-      value: 4,
-    });
-    const revisionAfterEdit = state.contentRevision;
-    const unchanged = projectReducer(state, {
-      type: "SET_TRACK_INSERT_PARAM",
-      trackId: "trk-drums",
-      slot: "compressor",
-      param: "ratio",
-      value: 4,
-    });
-    expect(unchanged).toBe(state);
-    expect(unchanged.contentRevision).toBe(revisionAfterEdit);
-  });
-
-  it("resets insert slot params while preserving bypass", () => {
-    let state = createInitialStore();
-    state = projectReducer(state, {
-      type: "SET_TRACK_INSERT_BYPASS",
-      trackId: "trk-bass",
-      slot: "reverb",
-      bypass: false,
-    });
-    state = projectReducer(state, {
-      type: "SET_TRACK_INSERT_PARAM",
-      trackId: "trk-bass",
-      slot: "reverb",
-      param: "wet",
-      value: 0.75,
-    });
-    state = projectReducer(state, {
-      type: "RESET_TRACK_INSERT",
-      trackId: "trk-bass",
-      slot: "reverb",
-    });
-    const inserts = state.committed.tracks.find((t) => t.id === "trk-bass")!.inserts;
-    expect(inserts.reverb.bypass).toBe(false);
-    expect(inserts.reverb.wet).toBe(0.2);
-  });
-
-  it("keeps playback content key stable and bumps mix key for insert edits", () => {
-    let state = createInitialStore();
-    const contentBefore = projectPlaybackContentLoadKey(state);
-    const mixBefore = projectPlaybackMixLoadKey(state);
-
-    state = projectReducer(state, {
-      type: "SET_TRACK_INSERT_PARAM",
-      trackId: "trk-drums",
-      slot: "eq",
-      param: "highDb",
-      value: 4,
-    });
-
-    expect(projectPlaybackContentLoadKey(state)).toBe(contentBefore);
-    expect(projectPlaybackMixLoadKey(state)).not.toBe(mixBefore);
+    const set = (trackId: string, next: typeof inserts) =>
+      projectReducer(state, { type: "SET_TRACK_INSERTS", trackId, inserts: next });
+    expect(set("trk-drums", inserts)).toBe(state);
+    expect(set("missing-track", [])).toBe(state);
+    expect(set("trk-bass", [{ ...inserts[0]! }])).toBe(state);
+    expect(set("trk-bass", [])).not.toBe(state);
   });
 });
 

@@ -1,0 +1,197 @@
+// @vitest-environment jsdom
+import "../../../../test/setup-react";
+import { useState } from "react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  publishTrackInsertWarning,
+  resetTrackInsertWarningStoreForTests,
+} from "@/lib/audio/track-insert-warning-store";
+import type { StoreAction, Track } from "@/lib/project";
+import { createTrackInsert, type TrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createMidiTrackFixture } from "../track-list/track-insert-test-fixtures";
+import { DevicesPanel } from "./DevicesPanel";
+
+const engine = vi.hoisted(() => ({ previewTrackInserts: vi.fn() }));
+vi.mock("@/lib/audio/playback-engine", () => ({ playbackEngine: engine }));
+
+const eq = createTrackInsert("eq", "eq");
+const compressor = createTrackInsert("compressor", "compressor");
+const reverb = createTrackInsert("reverb", "reverb");
+
+function show(inserts: TrackInserts, overrides: { locked?: boolean } = {}) {
+  const commits: TrackInserts[] = [];
+  function Harness() {
+    const [track, setTrack] = useState<Track>(createMidiTrackFixture({ inserts, ...overrides }));
+    const dispatch = (action: StoreAction) => {
+      if (action.type !== "SET_TRACK_INSERTS") return;
+      commits.push(action.inserts);
+      setTrack((current) => ({ ...current, inserts: action.inserts }));
+    };
+    return (
+      <DevicesPanel
+        track={track}
+        dispatch={dispatch}
+        viewTabs={null}
+        onCollapsedChange={vi.fn()}
+        panelHeight={200}
+        onPanelHeightPreview={vi.fn()}
+        onPanelHeightChange={vi.fn()}
+        panelHeightBounds={{ min: 140, max: 400, default: 200 }}
+      />
+    );
+  }
+  return { commits, ...render(<Harness />) };
+}
+
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const order = () =>
+  [...document.querySelectorAll<HTMLElement>("[data-device-id]")].map(
+    ({ dataset }) => dataset.deviceId,
+  );
+
+beforeEach(() => {
+  engine.previewTrackInserts.mockClear();
+  resetTrackInsertWarningStoreForTests();
+  Element.prototype.setPointerCapture = vi.fn();
+  // Each card is 100 wide in its place on the row. The EQ plot is 100 by 100.
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+    const index = this.matches("[data-device-id]") ? [...this.parentElement!.children].indexOf(this) : 0;
+    return new DOMRect(index * 100, 0, 100, 100);
+  });
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("DevicesPanel", () => {
+  it("adds, turns off, resets and removes devices", async () => {
+    const user = userEvent.setup();
+    const { commits } = show([{ ...compressor, ratio: 8 }]);
+
+    await user.click(button("Add device"));
+    await user.click(screen.getByRole("menuitem", { name: "Reverb" }));
+    expect(commits.at(-1)).toMatchObject([{ id: "compressor" }, { type: "reverb", bypass: false }]);
+
+    await user.click(button("Compressor on"));
+    expect(commits.at(-1)![0]).toMatchObject({ bypass: true, ratio: 8 });
+    await user.click(button("Reset Compressor"));
+    expect(commits.at(-1)![0]).toEqual({ ...compressor, bypass: true });
+
+    await user.click(button("Remove Compressor"));
+    expect(commits.at(-1)).toMatchObject([{ type: "reverb" }]);
+    expect(commits).toHaveLength(4);
+  });
+
+  it("moves a device when it is dragged past its neighbours, and commits once", () => {
+    const { commits } = show([eq, compressor, reverb]);
+    fireEvent.pointerDown(button("Move EQ"), { button: 0, pointerId: 1, clientX: 5 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 140 });
+    expect(order()).toEqual(["eq", "compressor", "reverb"]);
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 160 });
+    expect(order()).toEqual(["compressor", "eq", "reverb"]);
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 260 });
+    expect(commits).toEqual([]);
+    fireEvent.pointerUp(window, { pointerId: 1 });
+    expect(commits.map((inserts) => inserts.map(({ id }) => id))).toEqual([
+      ["compressor", "reverb", "eq"],
+    ]);
+  });
+
+  it("puts a dragged device back on Escape", () => {
+    const { commits } = show([eq, compressor]);
+    fireEvent.pointerDown(button("Move EQ"), { button: 0, pointerId: 1, clientX: 5 });
+    fireEvent.pointerMove(window, { pointerId: 1, clientX: 160 });
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.pointerUp(window, { pointerId: 1 });
+    expect(order()).toEqual(["eq", "compressor"]);
+    expect(commits).toEqual([]);
+  });
+
+  it("moves a device with the arrow keys", async () => {
+    const user = userEvent.setup();
+    show([eq, compressor]);
+    act(() => button("Move EQ").focus());
+    await user.keyboard("{ArrowRight}");
+    expect(order()).toEqual(["compressor", "eq"]);
+    await user.keyboard("{ArrowRight}");
+    expect(order()).toEqual(["compressor", "eq"]);
+  });
+
+  it("does not let Delete reach the shortcuts that delete a track", () => {
+    show([eq]);
+    const onKeyDown = vi.fn();
+    window.addEventListener("keydown", onKeyDown);
+    fireEvent.keyDown(button("Move EQ"), { key: "Backspace" });
+    window.removeEventListener("keydown", onKeyDown);
+    expect(onKeyDown).not.toHaveBeenCalled();
+  });
+
+  it("shows a warning on the device it is about", () => {
+    show([eq, reverb]);
+    act(() =>
+      publishTrackInsertWarning({ trackId: "trk-test", insertId: "reverb", message: "No reverb" }),
+    );
+    expect(within(screen.getByRole("region", { name: "Reverb" })).getByRole("alert")).toHaveTextContent(
+      "No reverb",
+    );
+  });
+
+  it("is read-only on a locked track", () => {
+    show([eq, compressor], { locked: true });
+    for (const name of ["Move EQ", "EQ on", "Reset EQ", "Remove EQ", /^Low shelf/, "Add device"]) {
+      expect(button(name)).toBeDisabled();
+    }
+  });
+});
+
+describe("EQ points", () => {
+  const point = () => button(/^Low mid,/);
+
+  it("are heard while dragged, and commit once on release", () => {
+    const { commits } = show([eq]);
+    fireEvent.pointerDown(point(), { button: 0, pointerId: 1, clientX: 40, clientY: 50 });
+    fireEvent.pointerMove(point(), { pointerId: 1, clientX: 40, clientY: 40 });
+    fireEvent.pointerMove(point(), { pointerId: 1, clientX: 50, clientY: 30 });
+    expect(engine.previewTrackInserts).toHaveBeenLastCalledWith("trk-test", [
+      expect.objectContaining({ lowMidDb: 6, lowMidHz: expect.closeTo(698, 0) }),
+    ]);
+    expect(commits).toEqual([]);
+
+    fireEvent.pointerUp(point(), { pointerId: 1 });
+    expect(commits).toHaveLength(1);
+    expect(point()).toHaveAccessibleName("Low mid, 698 Hz, +6 dB");
+  });
+
+  it("go back on Escape, and stay there for the rest of the drag", () => {
+    const { commits } = show([eq]);
+    fireEvent.pointerDown(point(), { button: 0, pointerId: 1, clientX: 40, clientY: 50 });
+    fireEvent.pointerMove(point(), { pointerId: 1, clientX: 40, clientY: 30 });
+    fireEvent.keyDown(point(), { key: "Escape" });
+    expect(engine.previewTrackInserts).toHaveBeenLastCalledWith("trk-test", [eq]);
+    fireEvent.pointerMove(point(), { pointerId: 1, clientX: 40, clientY: 20 });
+    fireEvent.pointerUp(point(), { pointerId: 1 });
+    expect(point()).toHaveAccessibleName("Low mid, 350 Hz, 0 dB");
+    expect(commits).toEqual([]);
+  });
+
+  it("move with the arrow keys, and return to 0 dB on a double-click", async () => {
+    const user = userEvent.setup();
+    show([eq]);
+    act(() => point().focus());
+    await user.keyboard("{ArrowUp}{ArrowUp}{ArrowRight}");
+    expect(point()).toHaveAccessibleName("Low mid, 371 Hz, +1 dB");
+    fireEvent.doubleClick(point());
+    expect(point()).toHaveAccessibleName("Low mid, 371 Hz, 0 dB");
+  });
+
+  it("keep a change when the panel closes mid-drag", () => {
+    const { commits, unmount } = show([eq]);
+    fireEvent.pointerDown(point(), { button: 0, pointerId: 1, clientX: 40, clientY: 50 });
+    fireEvent.pointerMove(point(), { pointerId: 1, clientX: 40, clientY: 30 });
+    unmount();
+    expect(commits).toHaveLength(1);
+  });
+});

@@ -37,6 +37,7 @@ function renderHeader(
   const props = {
     collapsed: false,
     onCollapsedChange: vi.fn(),
+    viewTabs: null,
     selectedClip: null,
     isPreviewClip: false,
     isLockedClip: false,

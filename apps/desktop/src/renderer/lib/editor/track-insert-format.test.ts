@@ -15,9 +15,17 @@ describe("formatTrackInsertParamValue", () => {
   });
 
   it("formats dB with signed values", () => {
-    const spec = TRACK_INSERT_PARAM_SPECS.eq[0]!;
-    expect(formatTrackInsertParamValue(spec, 6)).toBe("+6 dB");
-    expect(formatTrackInsertParamValue(spec, -3.5)).toBe("-3.5 dB");
+    const gain = TRACK_INSERT_PARAM_SPECS.eq.find((entry) => entry.name === "lowDb")!;
+    expect(formatTrackInsertParamValue(gain, 6)).toBe("+6 dB");
+    expect(formatTrackInsertParamValue(gain, -3.5)).toBe("-3.5 dB");
+    const knee = TRACK_INSERT_PARAM_SPECS.compressor.find((entry) => entry.name === "kneeDb")!;
+    expect(formatTrackInsertParamValue(knee, 6)).toBe("6 dB");
+  });
+
+  it("formats frequencies in Hz and kHz", () => {
+    const hz = TRACK_INSERT_PARAM_SPECS.eq.find((entry) => entry.name === "lowHz")!;
+    expect(formatTrackInsertParamValue(hz, 350.4)).toBe("350 Hz");
+    expect(formatTrackInsertParamValue(hz, 2500)).toBe("2.5 kHz");
   });
 
   it("formats sub-0.1 second timings as milliseconds", () => {

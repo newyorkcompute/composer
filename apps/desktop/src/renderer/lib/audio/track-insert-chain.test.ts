@@ -1,492 +1,289 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import {
+  createTrackInsert,
+  type TrackInsertOf,
+  type TrackInserts,
+} from "@composer/desktop/shared/track-inserts";
 
-type ConnectEdge = { from: string; to: string };
-
-const toneState = vi.hoisted(() => ({
-  edges: [] as ConnectEdge[],
-  instances: [] as Array<{ kind: string; id: string; params: Record<string, unknown> }>,
-  nextId: 0,
-  reverbReadyReject: false,
-  reverbConstructorReject: false,
-  eqConstructorReject: false,
-  compressorConstructorReject: false,
-  autoResolveReady: true,
-  readyResolvers: [] as Array<(value: void) => void>,
-  readyRejectors: [] as Array<(reason?: unknown) => void>,
+const tone = vi.hoisted(() => ({
+  /** Kinds whose constructor throws. */
+  broken: new Set<string>(),
+  reverbReady: [] as { resolve: () => void; reject: (reason: Error) => void }[],
+  created: [] as { kind: string; disposed: boolean }[],
 }));
 
 vi.mock("tone", () => {
-  class Connectable {
-    id: string;
-    disposed = false;
-    downstreamIds: string[] = [];
-    constructor(public kind: string, public params: Record<string, unknown> = {}) {
-      this.id = `${kind}-${toneState.nextId++}`;
-      toneState.instances.push({ kind, id: this.id, params });
+  class Param {
+    constructor(public value: number) {}
+    linearRampTo(value: number) {
+      this.value = value;
     }
-    connect(target: Connectable) {
-      toneState.edges.push({ from: this.id, to: target.id });
-      this.downstreamIds.push(target.id);
+  }
+  class Node {
+    disposed = false;
+    targets = new Set<Node>();
+    constructor(public kind: string) {
+      if (tone.broken.has(kind)) throw new Error(`no ${kind}`);
+      tone.created.push(this);
+    }
+    connect(target: Node) {
+      this.targets.add(target);
       return this;
     }
     disconnect() {
-      toneState.edges = toneState.edges.filter(
-        (edge) => edge.from !== this.id && edge.to !== this.id,
-      );
-      this.downstreamIds.length = 0;
+      this.targets.clear();
     }
     dispose() {
       this.disposed = true;
+      this.targets.clear();
     }
   }
-
-  class MockGain extends Connectable {
-    gain = { value: 1 };
-    constructor(value?: number) {
-      super("Gain", { value });
-    }
-  }
-
-  class MockEQ3 extends Connectable {
-    low = { value: 0 };
-    mid = { value: 0 };
-    high = { value: 0 };
-    constructor(params: { low?: number; mid?: number; high?: number }) {
-      if (toneState.eqConstructorReject) throw new Error("eq ctor failed");
-      super("EQ3", params);
-      this.low.value = params.low ?? 0;
-      this.mid.value = params.mid ?? 0;
-      this.high.value = params.high ?? 0;
-    }
-  }
-
-  class MockCompressor extends Connectable {
-    threshold = { value: 0 };
-    ratio = { value: 1 };
-    attack = { value: 0.01 };
-    release = { value: 0.2 };
-    knee = { value: 6 };
-    constructor(params: Record<string, number>) {
-      if (toneState.compressorConstructorReject) throw new Error("compressor ctor failed");
-      super("Compressor", params);
-    }
-  }
-
-  class MockReverb extends Connectable {
-    private _decay = 1;
-    private _preDelay = 0;
-    wet = { value: 0 };
-    ready: Promise<void>;
-    generate = vi.fn(async () => undefined);
-
-    constructor(params: { decay?: number; preDelay?: number; wet?: number }) {
-      if (toneState.reverbConstructorReject) throw new Error("reverb ctor failed");
-      super("Reverb", params);
-      this._decay = params.decay ?? 1;
-      this._preDelay = params.preDelay ?? 0;
-      this.wet.value = params.wet ?? 0;
-      this.ready = this.createReadyPromise();
-    }
-
-    get decay() {
-      return this._decay;
-    }
-    set decay(value: number) {
-      this._decay = value;
-      this.ready = this.createReadyPromise();
-    }
-
-    get preDelay() {
-      return this._preDelay;
-    }
-    set preDelay(value: number) {
-      this._preDelay = value;
-      this.ready = this.createReadyPromise();
-    }
-
-    private createReadyPromise(): Promise<void> {
-      return new Promise<void>((resolve, reject) => {
-        toneState.readyResolvers.push(resolve);
-        toneState.readyRejectors.push(reject);
-        if (toneState.autoResolveReady) {
-          queueMicrotask(() => {
-            if (toneState.reverbReadyReject) {
-              reject(new Error("ready failed"));
-            } else {
-              resolve();
-            }
-          });
-        }
-      });
-    }
-  }
-
   return {
-    Gain: MockGain,
-    EQ3: MockEQ3,
-    Compressor: MockCompressor,
-    Reverb: MockReverb,
+    immediate: () => 0,
+    Gain: class extends Node {
+      gain: Param;
+      constructor(value = 1) {
+        super("Gain");
+        this.gain = new Param(value);
+      }
+    },
+    BiquadFilter: class extends Node {
+      frequency: Param;
+      gain: Param;
+      Q: Param;
+      constructor(options: { type: string; frequency: number; gain: number; Q?: number }) {
+        super(options.type);
+        this.frequency = new Param(options.frequency);
+        this.gain = new Param(options.gain);
+        this.Q = new Param(options.Q ?? 1);
+      }
+    },
+    Compressor: class extends Node {
+      threshold = new Param(0);
+      ratio = new Param(0);
+      attack = new Param(0);
+      release = new Param(0);
+      knee = new Param(0);
+      constructor() {
+        super("Compressor");
+      }
+    },
+    Reverb: class extends Node {
+      wet: Param;
+      decay: number;
+      ready = new Promise<void>((resolve, reject) => tone.reverbReady.push({ resolve, reject }));
+      constructor(options: { decay: number; wet: number }) {
+        super("Reverb");
+        this.wet = new Param(options.wet);
+        this.decay = options.decay;
+      }
+    },
   };
 });
 
-import * as Tone from "tone";
-import {
-  computeMaxReverbTailExtensionSeconds,
-  computeReverbTailExtensionSeconds,
-  createTrackInsertChain,
-  disposeTrackInsertChain,
-  resetTrackInsertChainWarningsForTests,
-  syncTrackInsertChain,
-  wireChain,
-} from "./track-insert-chain";
+import { insertTailSeconds, TrackInsertChain } from "./track-insert-chain";
 
-function nodeId(node: unknown): string {
-  return (node as { id: string }).id;
+type FakeNode = {
+  kind: string;
+  disposed: boolean;
+  targets: Set<FakeNode>;
+  gain: { value: number };
+  frequency: { value: number };
+  wet: { value: number };
+  decay: number;
+};
+
+/** Every path the sound can take from the chain's input to its output, without plain gains. */
+function paths(chain: TrackInsertChain): string[] {
+  const walk = (node: FakeNode, trail: string[]): string[] => {
+    if (node === (chain.output as unknown)) return [trail.join(" > ")];
+    return [...node.targets].flatMap((next) =>
+      walk(next, next.kind === "Gain" ? trail : [...trail, next.kind]),
+    );
+  };
+  return walk(chain.input as unknown as FakeNode, []);
 }
 
-function hasEdge(from: unknown, to: unknown): boolean {
-  return toneState.edges.some(
-    (edge) => edge.from === nodeId(from) && edge.to === nodeId(to),
-  );
-}
+const created = (kind: string) =>
+  (tone.created as FakeNode[]).filter((node) => node.kind === kind);
 
-function sequentialPathFromInput(chain: ReturnType<typeof createTrackInsertChain>): string[] {
-  const byId = new Map(toneState.instances.map((instance) => [instance.id, instance.kind]));
-  const path: string[] = [byId.get(nodeId(chain.input))!];
-  let currentId = nodeId(chain.input);
-  const visited = new Set<string>();
-  while (true) {
-    const outgoing = toneState.edges.filter((edge) => edge.from === currentId);
-    if (outgoing.length !== 1) break;
-    const nextId = outgoing[0]!.to;
-    if (visited.has(nextId)) break;
-    visited.add(nextId);
-    const kind = byId.get(nextId);
-    if (!kind) break;
-    path.push(kind);
-    currentId = nextId;
-    if (kind === "Gain" && nextId === nodeId(chain.output)) break;
-  }
-  return path;
-}
-
-function resolveReady(index: number): void {
-  toneState.readyResolvers[index]?.();
-}
-
-function rejectReady(index: number, reason: Error): void {
-  toneState.readyRejectors[index]?.(reason);
-}
+const EQ_PATH = "lowshelf > peaking > peaking > highshelf";
+const eq = createTrackInsert("eq", "eq");
+const compressor = createTrackInsert("compressor", "compressor");
+const reverb = createTrackInsert("reverb", "reverb");
 
 beforeEach(() => {
-  toneState.edges.length = 0;
-  toneState.instances.length = 0;
-  toneState.nextId = 0;
-  toneState.reverbReadyReject = false;
-  toneState.reverbConstructorReject = false;
-  toneState.eqConstructorReject = false;
-  toneState.compressorConstructorReject = false;
-  toneState.autoResolveReady = true;
-  toneState.readyResolvers.length = 0;
-  toneState.readyRejectors.length = 0;
-  resetTrackInsertChainWarningsForTests();
+  vi.useFakeTimers();
+  tone.broken.clear();
+  tone.reverbReady.length = 0;
+  tone.created.length = 0;
 });
 
 afterEach(() => {
-  vi.clearAllMocks();
+  vi.useRealTimers();
 });
 
-describe("track insert chain", () => {
-  it("wires sequentially with Tone connect return semantics (no parallel dry path)", async () => {
-    const inserts = createDefaultTrackInserts();
-    inserts.eq.bypass = false;
-    inserts.compressor.bypass = false;
-    inserts.reverb.bypass = false;
-
-    const chain = createTrackInsertChain(inserts);
-    await chain.ready;
-
-    expect(sequentialPathFromInput(chain)).toEqual([
-      "Gain",
-      "EQ3",
-      "Compressor",
-      "Reverb",
-      "Gain",
-    ]);
-    expect(hasEdge(chain.input, chain.output)).toBe(false);
-    disposeTrackInsertChain(chain);
+describe("TrackInsertChain", () => {
+  it("passes the sound straight through without devices", () => {
+    expect(paths(new TrackInsertChain([]))).toEqual([""]);
   });
 
-  it("preserves downstream output connections across topology rebuild", async () => {
-    const inserts = createDefaultTrackInserts();
-    inserts.eq.bypass = false;
-
-    const chain = createTrackInsertChain(inserts);
-    const sentinel = new Tone.Gain(1);
-    chain.output.connect(sentinel);
-    await chain.ready;
-    expect(hasEdge(chain.output, sentinel)).toBe(true);
-
-    inserts.eq.bypass = true;
-    await syncTrackInsertChain(chain, inserts);
-
-    expect(hasEdge(chain.output, sentinel)).toBe(true);
-    expect(chain.nodes.eq).toBeNull();
-    expect(hasEdge(chain.input, chain.output)).toBe(true);
-    disposeTrackInsertChain(chain);
+  it("runs the sound through the devices that are on, in order", () => {
+    const chain = new TrackInsertChain([compressor, { ...reverb, bypass: true }, eq]);
+    expect(paths(chain)).toEqual([`Compressor > ${EQ_PATH}`]);
   });
 
-  it("starts enabled reverb dry and applies committed wet after ready", async () => {
-    toneState.autoResolveReady = false;
-    const inserts = createDefaultTrackInserts();
-    inserts.reverb.bypass = false;
-    inserts.reverb.wet = 0.4;
-
-    const chain = createTrackInsertChain(inserts);
-    expect(chain.nodes.reverb?.wet.value).toBe(0);
-
-    resolveReady(0);
-    await chain.ready;
-
-    expect(chain.nodes.reverb?.wet.value).toBe(0.4);
-    disposeTrackInsertChain(chain);
+  it("changes settings in place, without a dip in the sound", () => {
+    const chain = new TrackInsertChain([eq]);
+    chain.sync([{ ...eq, lowDb: 6, lowHz: 200 }]);
+    expect(created("lowshelf")).toHaveLength(1);
+    expect(created("lowshelf")[0]!.gain.value).toBe(6);
+    expect(created("lowshelf")[0]!.frequency.value).toBe(200);
+    expect(chain.output.gain.value).toBe(1);
   });
 
-  it("increments reverbGeneration on timing and wet-only writes", async () => {
-    toneState.autoResolveReady = false;
-    const inserts = createDefaultTrackInserts();
-    inserts.reverb.bypass = false;
-    inserts.reverb.wet = 0.4;
+  it("fades out before it rewires, and keeps the nodes of devices that stay", () => {
+    const chain = new TrackInsertChain([eq, compressor]);
+    chain.sync([compressor, eq]);
+    expect(paths(chain)).toEqual([`${EQ_PATH} > Compressor`]);
+    expect(chain.output.gain.value).toBe(0);
 
-    const chain = createTrackInsertChain(inserts);
-    resolveReady(0);
-    await chain.ready;
-    const afterInitial = chain.reverbGeneration;
+    vi.runAllTimers();
+    expect(paths(chain)).toEqual([`Compressor > ${EQ_PATH}`]);
+    expect(chain.output.gain.value).toBe(1);
+    expect(created("Compressor")).toHaveLength(1);
 
-    inserts.reverb.decaySeconds = 2;
-    const timingPending = syncTrackInsertChain(chain, inserts);
-    expect(chain.reverbGeneration).toBe(afterInitial + 1);
-    expect(chain.nodes.reverb?.wet.value).toBe(0);
-    resolveReady(1);
-    await timingPending;
-
-    inserts.reverb.wet = 0.55;
-    await syncTrackInsertChain(chain, inserts);
-    expect(chain.reverbGeneration).toBe(afterInitial + 2);
-    expect(chain.nodes.reverb?.wet.value).toBe(0.55);
-    disposeTrackInsertChain(chain);
+    chain.sync([eq]);
+    vi.runAllTimers();
+    expect(paths(chain)).toEqual([EQ_PATH]);
+    expect(created("Compressor")[0]!.disposed).toBe(true);
   });
 
-  it("applies latest wet after timing pending then wet-only during same ready", async () => {
-    toneState.autoResolveReady = false;
-    const inserts = createDefaultTrackInserts();
-    inserts.reverb.bypass = false;
-    inserts.reverb.wet = 0.4;
-
-    const chain = createTrackInsertChain(inserts);
-    resolveReady(0);
-    await chain.ready;
-
-    inserts.reverb.decaySeconds = 1.8;
-    const timingPending = syncTrackInsertChain(chain, inserts);
-    inserts.reverb.wet = 0.65;
-    const wetPending = syncTrackInsertChain(chain, inserts);
-
-    resolveReady(1);
-    await timingPending;
-    await wetPending;
-
-    expect(chain.nodes.reverb?.wet.value).toBe(0.65);
-    expect(chain.warnings).toHaveLength(0);
-    disposeTrackInsertChain(chain);
+  it("wires the newest order when it changes again during the fade", () => {
+    const chain = new TrackInsertChain([]);
+    chain.sync([eq]);
+    chain.sync([eq, compressor]);
+    vi.runAllTimers();
+    expect(paths(chain)).toEqual([`${EQ_PATH} > Compressor`]);
   });
 
-  it("ignores stale reverb failure after a newer successful regeneration", async () => {
-    toneState.autoResolveReady = false;
-    const inserts = createDefaultTrackInserts();
-    inserts.reverb.bypass = false;
-    inserts.reverb.wet = 0.5;
-
-    const chain = createTrackInsertChain(inserts);
-    const firstPending = chain.ready;
-
-    inserts.reverb.decaySeconds = 1.8;
-    const secondPending = syncTrackInsertChain(chain, inserts);
-
-    rejectReady(0, new Error("stale A"));
-    await firstPending.catch(() => undefined);
-
-    resolveReady(1);
-    await secondPending;
-
-    expect(chain.nodes.reverb?.wet.value).toBe(0.5);
-    expect(chain.nodes.reverb).not.toBeNull();
-    expect(chain.warnings).toHaveLength(0);
-    disposeTrackInsertChain(chain);
-  });
-
-  it("removes failed reverb node and rewires without it", async () => {
-    toneState.autoResolveReady = false;
-    const inserts = createDefaultTrackInserts();
-    inserts.eq.bypass = false;
-    inserts.reverb.bypass = false;
-    inserts.reverb.wet = 0.5;
-
-    const chain = createTrackInsertChain(inserts);
-    const sentinel = new Tone.Gain(1);
-    chain.output.connect(sentinel);
-
-    rejectReady(0, new Error("latest failed"));
-    await chain.ready;
-
-    expect(chain.nodes.reverb).toBeNull();
-    expect(sequentialPathFromInput(chain)).toEqual(["Gain", "EQ3", "Gain"]);
-    expect(hasEdge(chain.input, chain.output)).toBe(false);
-    expect(hasEdge(chain.output, sentinel)).toBe(true);
-    expect(chain.degradedSlots.has("reverb")).toBe(true);
-    disposeTrackInsertChain(chain);
-  });
-
-  it("does not recreate degraded reverb until params change", async () => {
-    toneState.autoResolveReady = false;
-    const inserts = createDefaultTrackInserts();
-    inserts.reverb.bypass = false;
-
-    const chain = createTrackInsertChain(inserts);
-    await Promise.resolve();
-    rejectReady(0, new Error("failed"));
-    await chain.ready;
-
-    await syncTrackInsertChain(chain, inserts);
-    expect(chain.nodes.reverb).toBeNull();
-
-    inserts.reverb.decaySeconds = 2.2;
-    const retryPending = syncTrackInsertChain(chain, inserts);
-    resolveReady(1);
-    await retryPending;
-    expect(chain.nodes.reverb).not.toBeNull();
-    disposeTrackInsertChain(chain);
-  });
-
-  it("retries degraded reverb after bypass off→on", async () => {
-    toneState.autoResolveReady = false;
-    const inserts = createDefaultTrackInserts();
-    inserts.reverb.bypass = false;
-
-    const chain = createTrackInsertChain(inserts);
-    await Promise.resolve();
-    rejectReady(0, new Error("failed"));
-    await chain.ready;
-
-    inserts.reverb.bypass = true;
-    await syncTrackInsertChain(chain, inserts);
-    inserts.reverb.bypass = false;
-    const retryPending = syncTrackInsertChain(chain, inserts);
-    resolveReady(1);
-    await retryPending;
-
-    expect(chain.nodes.reverb).not.toBeNull();
-    disposeTrackInsertChain(chain);
-  });
-
-  it("invokes the callback once per warning class within a chain", async () => {
-    toneState.autoResolveReady = false;
-    const callbackMessages: string[] = [];
-    const inserts = createDefaultTrackInserts();
-    inserts.reverb.bypass = false;
-    const options = {
-      onInsertWarning: (warning: { message: string }) => callbackMessages.push(warning.message),
-    };
-
-    const chain = createTrackInsertChain(inserts, options);
-
-    rejectReady(0, new Error("reverb failed"));
-    await chain.ready;
-
-    toneState.eqConstructorReject = true;
-    inserts.reverb.bypass = true;
-    inserts.eq.bypass = false;
-    await syncTrackInsertChain(chain, inserts, options);
-
-    expect(chain.warnings.length).toBeGreaterThanOrEqual(2);
-    expect(callbackMessages.length).toBe(2);
-    disposeTrackInsertChain(chain);
-  });
-
-  it("reports the same failure class for each affected track chain", () => {
-    toneState.eqConstructorReject = true;
-    const inserts = createDefaultTrackInserts();
-    inserts.eq.bypass = false;
-    const warnings: string[] = [];
-
-    const first = createTrackInsertChain(inserts, {
-      onInsertWarning: (warning) => warnings.push(`first:${warning.slot}`),
-    });
-    const second = createTrackInsertChain(inserts, {
-      onInsertWarning: (warning) => warnings.push(`second:${warning.slot}`),
-    });
-
-    expect(warnings).toEqual(["first:eq", "second:eq"]);
-    disposeTrackInsertChain(first);
-    disposeTrackInsertChain(second);
-  });
-
-  it("degrades constructor failures per slot without breaking chain", () => {
-    toneState.reverbConstructorReject = true;
-    const inserts = createDefaultTrackInserts();
-    inserts.reverb.bypass = false;
-    inserts.eq.bypass = false;
-
-    const chain = createTrackInsertChain(inserts);
-    expect(chain.nodes.reverb).toBeNull();
-    expect(sequentialPathFromInput(chain)).toEqual(["Gain", "EQ3", "Gain"]);
-    expect(chain.degradedSlots.has("reverb")).toBe(true);
-    disposeTrackInsertChain(chain);
-  });
-
-  it("wireChain helper connects in strict order", () => {
-    const input = new Tone.Gain(1);
-    const output = new Tone.Gain(1);
-    const eq = new Tone.EQ3({ low: 0, mid: 0, high: 0 });
-    const compressor = new Tone.Compressor({
-      threshold: 0,
-      ratio: 1,
-      attack: 0.01,
-      release: 0.2,
-      knee: 6,
-    });
-
-    wireChain(input, output, { eq, compressor, reverb: null });
-
-    expect(hasEdge(input, eq)).toBe(true);
-    expect(hasEdge(eq, compressor)).toBe(true);
-    expect(hasEdge(compressor, output)).toBe(true);
-    expect(hasEdge(input, output)).toBe(false);
+  it("does nothing after it is disposed", () => {
+    const chain = new TrackInsertChain([eq]);
+    chain.sync([]);
+    chain.dispose();
+    vi.runAllTimers();
+    chain.sync([compressor]);
+    vi.runAllTimers();
+    expect(created("Compressor")).toHaveLength(0);
+    expect(tone.created.filter(({ disposed }) => !disposed)).toEqual([]);
   });
 });
 
-describe("reverb tail extension", () => {
-  it("returns zero for bypassed or dry reverbs", () => {
-    const inserts = createDefaultTrackInserts();
-    expect(computeReverbTailExtensionSeconds(inserts)).toBe(0);
+describe("a device that can't start", () => {
+  const setup = (inserts: TrackInserts) => {
+    const onInsertWarning = vi.fn();
+    const onInsertRecovered = vi.fn();
+    const chain = new TrackInsertChain(inserts, { onInsertWarning, onInsertRecovered });
+    return { chain, onInsertWarning, onInsertRecovered };
+  };
 
-    inserts.reverb.bypass = false;
-    inserts.reverb.wet = 0;
-    expect(computeReverbTailExtensionSeconds(inserts)).toBe(0);
+  it("is skipped with a warning, and tried again once its settings change", async () => {
+    tone.broken.add("Compressor");
+    const { chain, onInsertWarning, onInsertRecovered } = setup([eq, compressor]);
+    expect(paths(chain)).toEqual([EQ_PATH]);
+    expect(onInsertWarning).toHaveBeenCalledExactlyOnceWith({
+      insertId: "compressor",
+      type: "compressor",
+      message: "Compressor could not start, so the sound skips it.",
+    });
+
+    tone.broken.clear();
+    chain.sync([eq, compressor]);
+    vi.runAllTimers();
+    expect(paths(chain)).toEqual([EQ_PATH]);
+
+    chain.sync([eq, { ...compressor, ratio: 4 }]);
+    await vi.runAllTimersAsync();
+    expect(paths(chain)).toEqual([`${EQ_PATH} > Compressor`]);
+    expect(onInsertRecovered).toHaveBeenCalledWith("compressor");
   });
 
-  it("extends exactly by preDelay plus decay (Tone IR length bound)", () => {
-    const inserts = createDefaultTrackInserts();
-    inserts.reverb.bypass = false;
-    inserts.reverb.wet = 0.3;
-    inserts.reverb.preDelaySeconds = 0.02;
-    inserts.reverb.decaySeconds = 1.5;
-    const extension = computeReverbTailExtensionSeconds(inserts);
-    expect(extension).toBeCloseTo(1.52, 5);
-    expect(extension).toBe(inserts.reverb.preDelaySeconds + inserts.reverb.decaySeconds);
-    expect(
-      computeMaxReverbTailExtensionSeconds([createDefaultTrackInserts(), inserts]),
-    ).toBeCloseTo(1.52, 5);
+  it("is tried again after it is turned off and on", () => {
+    tone.broken.add("Compressor");
+    const { chain } = setup([compressor]);
+    tone.broken.clear();
+    chain.sync([{ ...compressor, bypass: true }]);
+    chain.sync([compressor]);
+    vi.runAllTimers();
+    expect(paths(chain)).toEqual(["Compressor"]);
+  });
+
+  it("is taken out when its reverb tail can't be made", async () => {
+    const { chain, onInsertWarning } = setup([eq, reverb]);
+    tone.reverbReady[0]!.reject(new Error("no memory"));
+    await chain.ready;
+    expect(paths(chain)).toEqual([EQ_PATH]);
+    expect(onInsertWarning).toHaveBeenCalledOnce();
+  });
+});
+
+describe("reverb", () => {
+  const start = async (insert: TrackInsertOf<"reverb"> = reverb) => {
+    const chain = new TrackInsertChain([insert]);
+    tone.reverbReady[0]!.resolve();
+    await chain.ready;
+    return chain;
+  };
+
+  it("is ready once its tail is made", async () => {
+    const chain = new TrackInsertChain([reverb]);
+    const onReady = vi.fn();
+    void chain.ready.then(onReady);
+    await vi.runAllTimersAsync();
+    expect(onReady).not.toHaveBeenCalled();
+    tone.reverbReady[0]!.resolve();
+    await vi.runAllTimersAsync();
+    expect(onReady).toHaveBeenCalled();
+  });
+
+  it("changes its amount in place", async () => {
+    const chain = await start();
+    chain.sync([{ ...reverb, wet: 0.7 }]);
+    await vi.runAllTimersAsync();
+    expect(created("Reverb").map(({ wet }) => wet.value)).toEqual([0.7]);
+  });
+
+  it("keeps the old tail until a dragged decay rests and the new one is made", async () => {
+    const chain = await start();
+    chain.sync([{ ...reverb, decaySeconds: 2 }]);
+    chain.sync([{ ...reverb, decaySeconds: 3 }]);
+    await vi.runAllTimersAsync();
+    expect(created("Reverb").map(({ decay }) => decay)).toEqual([1.2, 3]);
+    expect(paths(chain)).toEqual(["Reverb"]);
+    expect(created("Reverb")[0]!.disposed).toBe(false);
+
+    tone.reverbReady[1]!.resolve();
+    await vi.runAllTimersAsync();
+    expect(paths(chain)).toEqual(["Reverb"]);
+    expect(created("Reverb").map(({ disposed }) => disposed)).toEqual([true, false]);
+  });
+
+  it("drops a tail that is no longer wanted when it arrives", async () => {
+    const chain = await start();
+    chain.sync([{ ...reverb, decaySeconds: 3 }]);
+    await vi.runAllTimersAsync();
+    chain.sync([reverb]);
+    tone.reverbReady[1]!.resolve();
+    await vi.runAllTimersAsync();
+    expect(created("Reverb").map(({ disposed }) => disposed)).toEqual([false, true]);
+  });
+});
+
+describe("insertTailSeconds", () => {
+  it("adds up the reverbs that are heard", () => {
+    const long = { ...reverb, preDelaySeconds: 0.02, decaySeconds: 1.5 };
+    expect(insertTailSeconds([eq, long])).toBeCloseTo(1.52);
+    expect(insertTailSeconds([long, { ...long, id: "b" }])).toBeCloseTo(3.04);
+    expect(insertTailSeconds([{ ...long, wet: 0 }, { ...long, id: "b", bypass: true }])).toBe(0);
   });
 });

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { PianoRollGrid } from "./piano-roll/PianoRollGrid";
 import { PianoRollHeader } from "./piano-roll/PianoRollHeader";
@@ -21,6 +21,8 @@ import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { cn } from "@/lib/utils";
 
 interface PianoRollProps {
+  /** Switches the bottom panel to the track's devices and back. */
+  viewTabs: ReactNode;
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   panelHeight: number;
@@ -34,6 +36,7 @@ interface PianoRollProps {
 }
 
 export function PianoRoll({
+  viewTabs,
   collapsed,
   onCollapsedChange,
   panelHeight,
@@ -259,6 +262,7 @@ export function PianoRoll({
       )}
 
       <PianoRollHeader
+        viewTabs={viewTabs}
         collapsed={collapsed}
         onCollapsedChange={onCollapsedChange}
         selectedClip={selectedClip}

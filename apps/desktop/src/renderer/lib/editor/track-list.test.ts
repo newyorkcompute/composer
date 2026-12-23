@@ -114,6 +114,7 @@ describe("areTrackRowPropsEqual", () => {
     dispatch,
     onSelectTrack,
     onOpenTrack,
+    onOpenDevices: () => {},
     onBeginTrackDrag,
     automationUi: { visible: false },
     project: { lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } },

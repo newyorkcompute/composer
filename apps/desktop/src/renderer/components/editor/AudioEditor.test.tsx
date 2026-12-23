@@ -31,6 +31,7 @@ describe("AudioEditor", () => {
   it("shows the empty inspector message when no audio clip is selected", () => {
     render(
       <AudioEditor
+      viewTabs={null}
         clipEdits={mockAudioClipEdits()}
         collapsed={false}
         onCollapsedChange={vi.fn()}

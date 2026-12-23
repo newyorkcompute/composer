@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { TransportBar } from "./TransportBar";
-import { PianoRoll } from "./PianoRoll";
-import { AudioEditor } from "./AudioEditor";
+import { DetailPanel } from "./DetailPanel";
 import { RightRail } from "./RightRail";
 import { LoopBrowserPanel } from "./LoopBrowserPanel";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
@@ -32,7 +31,7 @@ import {
   domElementToSpaceTransportNode,
   shouldHandleRecordShortcutKey,
 } from "@/lib/editor/space-transport-shortcut";
-import { resolveBottomEditorKind } from "@/lib/editor/bottom-editor-kind";
+import { resolveDetailTrack, type DetailView } from "@/lib/editor/detail-track";
 import {
   COMPOSER_LAYOUT_BREAKPOINT,
   COMPOSER_PANEL_DEFAULT_OPEN,
@@ -110,6 +109,7 @@ function EditorAppInner() {
   });
   const recording = useRecording();
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
+  const [detailView, setDetailView] = useState<DetailView>("clip");
   const [planOpenRequest, setPlanOpenRequest] =
     useState<ExternalPlanOpenRequest | null>(null);
   const {
@@ -122,7 +122,13 @@ function EditorAppInner() {
   } = usePreviewActions();
   const preview = shouldAutoApplyAudio(store) ? null : store.preview;
 
-  const openBottomEditor = useCallback(() => {
+  const openClipEditor = useCallback(() => {
+    setDetailView("clip");
+    setBottomEditorCollapsed(false);
+  }, []);
+
+  const openDevices = useCallback(() => {
+    setDetailView("devices");
     setBottomEditorCollapsed(false);
   }, []);
 
@@ -242,13 +248,12 @@ function EditorAppInner() {
 
   useTrackKeyboardShortcuts({ onTrackSelected: revealSelectedTrack });
 
-  const bottomEditorKind = useMemo(
-    () => resolveBottomEditorKind(project),
-    [project],
-  );
+  const detailTrack = useMemo(() => resolveDetailTrack(project), [project]);
   const activeEditingSurface = useActiveEditingSurface();
   const visualActiveEditingSurface =
-    bottomEditorKind === "audio" ? "arrangement" : activeEditingSurface;
+    detailView === "devices" || detailTrack?.kind === "audio"
+      ? "arrangement"
+      : activeEditingSurface;
 
   const handleArrangementPanePointerDownCapture = useCallback(() => {
     setActiveEditingSurface("arrangement");
@@ -484,9 +489,10 @@ function EditorAppInner() {
                 audioGenerationDraft={audioGenerationTarget}
                 onAudioGenerationDraftRangeChange={handleAudioGenerationRangeChange}
                 onGenerateAudioHere={handleOpenAudioGeneration}
-                onClipOpen={openBottomEditor}
+                onClipOpen={openClipEditor}
                 onChatRequest={handleChatRequest}
-                onOpenTrack={openBottomEditor}
+                onOpenTrack={openClipEditor}
+                onOpenDevices={openDevices}
                 trackHeaderWidth={trackHeaderWidth}
                 trackHeaderSizeBounds={trackHeaderSizeBounds}
                 onTrackHeaderWidthPreview={previewTrackHeaderWidth}
@@ -502,32 +508,25 @@ function EditorAppInner() {
           </div>
         </div>
 
-        {!bottomEditorCollapsed &&
-          (bottomEditorKind === "audio" ? (
-            <AudioEditor
-              clipEdits={audioClipEdits}
-              collapsed={false}
-              onCollapsedChange={setBottomEditorCollapsed}
-              panelHeight={pianoRollExpandedHeight}
-              onPanelHeightPreview={previewPianoRollHeight}
-              onPanelHeightChange={setPianoRollPanelHeight}
-              panelHeightBounds={pianoRollSizeBounds}
-              onTryAgain={handleTryAgain}
-              onOpenInpaintSelection={handleOpenInpaintSelection}
-              onOpenReferenceConditioning={handleOpenReferenceConditioning}
-              onOpenStemSeparation={handleOpenStemSeparation}
-              onOpenCompositionPlan={handleOpenCompositionPlan}
-            />
-          ) : (
-            <PianoRoll
-              collapsed={false}
-              onCollapsedChange={setBottomEditorCollapsed}
-              panelHeight={pianoRollExpandedHeight}
-              onPanelHeightPreview={previewPianoRollHeight}
-              onPanelHeightChange={setPianoRollPanelHeight}
-              panelHeightBounds={pianoRollSizeBounds}
-            />
-          ))}
+        {!bottomEditorCollapsed && (
+          <DetailPanel
+            track={detailTrack}
+            view={detailView}
+            onViewChange={setDetailView}
+            dispatch={dispatch}
+            onCollapsedChange={setBottomEditorCollapsed}
+            panelHeight={pianoRollExpandedHeight}
+            onPanelHeightPreview={previewPianoRollHeight}
+            onPanelHeightChange={setPianoRollPanelHeight}
+            panelHeightBounds={pianoRollSizeBounds}
+            clipEdits={audioClipEdits}
+            onTryAgain={handleTryAgain}
+            onOpenInpaintSelection={handleOpenInpaintSelection}
+            onOpenReferenceConditioning={handleOpenReferenceConditioning}
+            onOpenStemSeparation={handleOpenStemSeparation}
+            onOpenCompositionPlan={handleOpenCompositionPlan}
+          />
+        )}
       </main>
 
       <RightRail

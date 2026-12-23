@@ -18,8 +18,8 @@ import {
   getTrackRowDensity,
   type TrackRowProps,
 } from "@/lib/editor/track-list";
-import { TrackMixButton } from "@/components/ui/editor-chrome";
-import { TrackInsertsPopover } from "./TrackInsertsPopover";
+import { TrackDevicesButton, TrackMixButton } from "@/components/ui/editor-chrome";
+import { activeInserts } from "@composer/desktop/shared/track-inserts";
 import { TrackAutomationPopover } from "./TrackAutomationPopover";
 import { TrackRowContextMenu } from "./TrackRowContextMenu";
 import { TrackRowIdentity } from "./TrackRowIdentity";
@@ -40,6 +40,7 @@ export const TrackRow = memo(function TrackRow({
   dispatch,
   onSelectTrack,
   onOpenTrack,
+  onOpenDevices,
   onBeginTrackDrag,
   onCreateTrack,
   onDuplicateTrack,
@@ -49,6 +50,7 @@ export const TrackRow = memo(function TrackRow({
   project,
 }: TrackRowProps) {
   const rowDensity = getTrackRowDensity(trackRowHeight);
+  const activeInsertCount = activeInserts(track.inserts).length;
   const [menuController] = useState(() => createMenuController());
   const [isRenaming, setIsRenaming] = useState(false);
   const [draftName, setDraftName] = useState(track.name);
@@ -164,7 +166,30 @@ export const TrackRow = memo(function TrackRow({
             activeTarget={automationUi.visible ? automationUi.target : null}
             isLaneVisible={automationUi.visible && automationUi.trackId === track.id}
           />
-          <TrackInsertsPopover track={track} dispatch={dispatch} />
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <TrackDevicesButton
+                  active={activeInsertCount > 0}
+                  onClick={(event) => {
+                    stopRowOverlay(event);
+                    onOpenDevices(track.id);
+                  }}
+                  onPointerDown={stopRowOverlay}
+                  onDoubleClick={stopRowOverlay}
+                  aria-label={`${track.name} devices (${activeInsertCount} on)`}
+                />
+              }
+            >
+              FX
+              {activeInsertCount > 0 ? (
+                <span className="editor-track-fx-count" aria-hidden>
+                  {activeInsertCount}
+                </span>
+              ) : null}
+            </TooltipTrigger>
+            <TooltipContent>Devices</TooltipContent>
+          </Tooltip>
         </div>
 
         <div className="editor-track-ms">

@@ -24,7 +24,7 @@ import {
 import { resolveClipAudioRender, type ClipAudioRender } from "./clip-audio-render";
 import { resolveTrackInstrumentId } from "./instruments";
 import { isTrackAudible } from "./track-audible";
-import { computeMaxReverbTailExtensionSeconds } from "./track-insert-chain";
+import { insertTailSeconds } from "./track-insert-chain";
 
 export type BounceMidiEvent = {
   trackId: string;
@@ -221,8 +221,9 @@ export function buildBounceSchedule(
   midiEvents.sort((a, b) => a.startSeconds - b.startSeconds);
   audioEvents.sort((a, b) => a.startSeconds - b.startSeconds);
 
-  const reverbTailSeconds = computeMaxReverbTailExtensionSeconds(
-    channels.map((channel) => channel.inserts),
+  const reverbTailSeconds = Math.max(
+    0,
+    ...channels.map((channel) => insertTailSeconds(channel.inserts)),
   );
 
   return {

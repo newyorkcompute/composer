@@ -1,35 +1,25 @@
 import type { TrackInsertParamSpec } from "@composer/desktop/shared/track-inserts";
 
-/** Format a persisted insert parameter for display in the FX popover. */
+/** Write a device setting the way people read it, with its unit. */
 export function formatTrackInsertParamValue(
-  spec: Pick<TrackInsertParamSpec, "name" | "unit">,
+  { unit, min }: Pick<TrackInsertParamSpec, "unit" | "min">,
   value: number,
 ): string {
-  if (spec.name === "wet") {
-    return `${Math.round(value * 100)}%`;
-  }
-
-  if (spec.name === "ratio") {
-    const formatted = Number.isInteger(value)
-      ? String(value)
-      : value.toFixed(1).replace(/\.0$/, "");
-    return `${formatted}:1`;
-  }
-
-  if (spec.unit === "dB") {
-    const rounded = Math.round(value * 10) / 10;
-    const sign = rounded > 0 ? "+" : "";
-    const text = Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
-    return `${sign}${text} dB`;
-  }
-
-  if (spec.unit === "s") {
-    if (value < 0.1) {
-      return `${Math.round(value * 1000)} ms`;
+  switch (unit) {
+    case "%":
+      return `${Math.round(value * 100)}%`;
+    case ":1":
+      return `${Number(value.toFixed(1))}:1`;
+    case "dB": {
+      const rounded = Math.round(value * 10) / 10;
+      // A plus sign tells a boost from a cut. A setting that only goes up needs none.
+      return `${rounded > 0 && min < 0 ? "+" : ""}${rounded || 0} dB`;
     }
-    const text = value.toFixed(value >= 1 ? 2 : 3).replace(/\.?0+$/, "");
-    return `${text} s`;
+    case "Hz":
+      return value < 1000 ? `${Math.round(value)} Hz` : `${(value / 1000).toFixed(1)} kHz`;
+    case "s":
+      return value < 0.1 ? `${Math.round(value * 1000)} ms` : `${Number(value.toFixed(2))} s`;
+    case "":
+      return String(Number(value.toFixed(1)));
   }
-
-  return String(value);
 }

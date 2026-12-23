@@ -13,7 +13,7 @@ import { buildBounceSchedule } from "./bounce-schedule";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import { audioLookaheadScheduleEvent } from "./playback-schedule";
 import { timingWithinLiveBounceParity } from "@composer/desktop/shared/audio-clip-playback-timing";
-import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
+import { createDefaultTrackInserts, createTrackInsert } from "@composer/desktop/shared/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 
 const bounceToneState = vi.hoisted(() => ({
@@ -83,60 +83,16 @@ vi.mock("tone", () => {
     }
   }
 
-  class FakeEQ3 {
-    id = toneId("EQ3");
-    low = { value: 0 };
-    mid = { value: 0 };
-    high = { value: 0 };
-    constructor(params?: { low?: number; mid?: number; high?: number }) {
-      if (bounceToneState.eqConstructorReject) {
-        throw new Error("eq ctor failed");
-      }
-      bounceToneState.effectCreations.push("EQ3");
-      this.low.value = params?.low ?? 0;
-      this.mid.value = params?.mid ?? 0;
-      this.high.value = params?.high ?? 0;
-    }
-    connect(target: { id?: string }) {
-      recordConnect(this.id, target);
-      return this;
-    }
-    disconnect() {}
-    dispose() {}
-  }
-
-  class FakeCompressor {
-    id = toneId("Compressor");
-    threshold = { value: 0 };
-    ratio = { value: 1 };
-    attack = { value: 0.01 };
-    release = { value: 0.2 };
-    knee = { value: 6 };
-    constructor(_params?: Record<string, number>) {
-      bounceToneState.effectCreations.push("Compressor");
-    }
-    connect(target: { id?: string }) {
-      recordConnect(this.id, target);
-      return this;
-    }
-    disconnect() {}
-    dispose() {}
-  }
-
-  class FakeReverb {
-    id = toneId("Reverb");
-    decay = 1;
-    preDelay = 0;
+  class FakeEffect {
+    id: string;
     wet = { value: 0 };
     ready = Promise.resolve();
-    generate = vi.fn(async () => {
-      bounceToneState.reverbGenerateCalls += 1;
-    });
-    constructor(params?: { decay?: number; preDelay?: number; wet?: number }) {
-      bounceToneState.effectCreations.push("Reverb");
-      this.decay = params?.decay ?? 1;
-      this.preDelay = params?.preDelay ?? 0;
-      this.wet.value = params?.wet ?? 0;
+    constructor(kind: string) {
+      if (kind === "BiquadFilter" && bounceToneState.eqConstructorReject) {
+        throw new Error("eq ctor failed");
+      }
+      this.id = toneId(kind);
+      bounceToneState.effectCreations.push(kind);
     }
     connect(target: { id?: string }) {
       recordConnect(this.id, target);
@@ -145,13 +101,19 @@ vi.mock("tone", () => {
     disconnect() {}
     dispose() {}
   }
+  const fakeEffect = (kind: string) =>
+    class extends FakeEffect {
+      constructor() {
+        super(kind);
+      }
+    };
 
   return {
     Volume: FakeVolume,
     Panner: FakePanner,
-    EQ3: FakeEQ3,
-    Compressor: FakeCompressor,
-    Reverb: FakeReverb,
+    BiquadFilter: fakeEffect("BiquadFilter"),
+    Compressor: fakeEffect("Compressor"),
+    Reverb: fakeEffect("Reverb"),
     Gain: class FakeGain {
       id = toneId("Gain");
       gain = {
@@ -1040,7 +1002,7 @@ describe("bounce insert chains", () => {
     expect(effectCreations).toEqual([]);
   });
 
-  it("instantiates enabled insert nodes in EQ→compressor→reverb order for bounce", async () => {
+  it("creates the devices of every track, in order", async () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback) => {
       await callback({
@@ -1049,16 +1011,17 @@ describe("bounce insert chains", () => {
       return { get: () => buffer };
     });
 
-    const inserts = createDefaultTrackInserts();
-    inserts.eq.bypass = false;
-    inserts.compressor.bypass = false;
-    inserts.reverb.bypass = false;
+    const inserts = [
+      createTrackInsert("eq"),
+      createTrackInsert("compressor"),
+      createTrackInsert("reverb"),
+    ];
 
     const project: Project = {
       ...shortProject(),
       tracks: shortProject().tracks.map((track) => ({
         ...track,
-        inserts: { ...inserts },
+        inserts,
       })),
     };
 
@@ -1067,10 +1030,10 @@ describe("bounce insert chains", () => {
     });
 
     expect(effectCreations).toEqual([
-      "EQ3",
+      ...Array(4).fill("BiquadFilter"),
       "Compressor",
       "Reverb",
-      "EQ3",
+      ...Array(4).fill("BiquadFilter"),
       "Compressor",
       "Reverb",
     ]);
@@ -1087,11 +1050,9 @@ describe("bounce insert chains", () => {
       return { get: () => buffer };
     });
 
-    const inserts = createDefaultTrackInserts();
-    inserts.reverb.bypass = false;
-    inserts.reverb.wet = 0.4;
-    inserts.reverb.preDelaySeconds = 0.02;
-    inserts.reverb.decaySeconds = 1.5;
+    const inserts = [
+      { ...createTrackInsert("reverb"), preDelaySeconds: 0.02, decaySeconds: 1.5 },
+    ];
 
     const project: Project = {
       ...shortProject(),
@@ -1120,9 +1081,7 @@ describe("bounce insert chains", () => {
       return { get: () => buffer };
     });
 
-    const inserts = createDefaultTrackInserts();
-    inserts.eq.bypass = false;
-    inserts.eq.lowDb = 6;
+    const inserts = [createTrackInsert("eq")];
 
     const project: Project = {
       ...shortProject(),
@@ -1140,81 +1099,14 @@ describe("bounce insert chains", () => {
     });
 
     expect(stems).toHaveLength(1);
-    expect(effectCreations).toContain("EQ3");
-  });
-
-  it("wires enabled inserts sequentially without direct input→output bypass", async () => {
-    const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback) => {
-      await callback({
-        transport: { scheduleOnce: () => 1, start: () => undefined },
-      });
-      return { get: () => buffer };
-    });
-
-    const inserts = createDefaultTrackInserts();
-    inserts.eq.bypass = false;
-    inserts.compressor.bypass = false;
-    inserts.reverb.bypass = false;
-
-    const project: Project = {
-      ...shortProject(),
-      tracks: [
-        {
-          ...shortProject().tracks[0]!,
-          inserts,
-        },
-      ],
-    };
-
-    await bounceProjectToWav(project, { loadAudioBuffer: async () => null });
-
-    const inputGain = connectEdges.find((edge) => edge.to.startsWith("EQ3-"))?.from;
-    const outputGain = connectEdges.find((edge) => edge.from.startsWith("Reverb-"))?.to;
-    expect(inputGain).toBeTruthy();
-    expect(outputGain).toBeTruthy();
-    expect(connectEdges.some((edge) => edge.from === inputGain && edge.to === outputGain)).toBe(false);
-    expect(connectEdges.some((edge) => edge.from === inputGain && edge.to.startsWith("EQ3-"))).toBe(true);
-    expect(connectEdges.some((edge) => edge.from.startsWith("EQ3-") && edge.to.startsWith("Compressor-"))).toBe(true);
-    expect(connectEdges.some((edge) => edge.from.startsWith("Compressor-") && edge.to.startsWith("Reverb-"))).toBe(true);
-    expect(connectEdges.some((edge) => edge.from.startsWith("Reverb-") && edge.to === outputGain)).toBe(true);
-    expect(connectEdges.some((edge) => edge.from === outputGain && edge.to.startsWith("Panner-"))).toBe(true);
-  });
-
-  it("awaits initial reverb ready without calling generate during bounce", async () => {
-    const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback) => {
-      await callback({
-        transport: { scheduleOnce: () => 1, start: () => undefined },
-      });
-      return { get: () => buffer };
-    });
-
-    const inserts = createDefaultTrackInserts();
-    inserts.reverb.bypass = false;
-    inserts.reverb.wet = 0.35;
-
-    const project: Project = {
-      ...shortProject(),
-      tracks: [
-        {
-          ...shortProject().tracks[0]!,
-          inserts,
-        },
-      ],
-    };
-
-    await bounceProjectToWav(project, { loadAudioBuffer: async () => null });
-
-    expect(effectCreations.filter((kind) => kind === "Reverb")).toHaveLength(1);
-    expect(bounceToneState.reverbGenerateCalls).toBe(0);
+    expect(effectCreations).toContain("BiquadFilter");
   });
 
   it("returns local effect warnings without touching the live warning store", async () => {
     resetTrackInsertWarningStoreForTests();
     publishTrackInsertWarning({
       trackId: "trk-live",
-      slot: "eq",
+      insertId: "eq",
       message: "Live EQ warning",
     });
 
@@ -1227,8 +1119,7 @@ describe("bounce insert chains", () => {
     });
 
     bounceToneState.eqConstructorReject = true;
-    const inserts = createDefaultTrackInserts();
-    inserts.eq.bypass = false;
+    const inserts = [createTrackInsert("eq")];
 
     const project: Project = {
       ...shortProject(),
@@ -1236,7 +1127,7 @@ describe("bounce insert chains", () => {
         {
           ...shortProject().tracks[0]!,
           id: "trk-bounce-a",
-          inserts: { ...inserts },
+          inserts,
         },
       ],
     };
@@ -1245,7 +1136,7 @@ describe("bounce insert chains", () => {
 
     expect(result.effectWarnings.length).toBeGreaterThan(0);
     expect(result.effectWarnings[0]?.trackId).toBe("trk-bounce-a");
-    expect(result.effectWarnings[0]?.slot).toBe("eq");
+    expect(result.effectWarnings[0]?.type).toBe("eq");
     expect(getTrackInsertWarnings("trk-live")).toHaveLength(1);
     expect(getTrackInsertWarnings("trk-bounce-a")).toHaveLength(0);
   });
@@ -1253,8 +1144,8 @@ describe("bounce insert chains", () => {
   it("summarizes bounce effect warnings for export confirm", () => {
     const summary = summarizeBounceEffectWarnings(
       [
-        { trackId: "trk-a", slot: "eq", message: "EQ failed to initialize; slot bypassed." },
-        { trackId: "trk-b", slot: "reverb", message: "Reverb impulse failed to generate; slot bypassed." },
+        { trackId: "trk-a", type: "eq", message: "EQ failed to initialize; slot bypassed." },
+        { trackId: "trk-b", type: "reverb", message: "Reverb impulse failed to generate; slot bypassed." },
       ],
       [
         { id: "trk-a", name: "Lead" },
@@ -1269,9 +1160,9 @@ describe("bounce insert chains", () => {
 
   it("dedupes stem warnings across the batch", () => {
     const deduped = dedupeBounceEffectWarnings([
-      { trackId: "trk-a", slot: "eq", message: "EQ failed" },
-      { trackId: "trk-a", slot: "eq", message: "EQ failed" },
-      { trackId: "trk-b", slot: "eq", message: "EQ failed" },
+      { trackId: "trk-a", type: "eq", message: "EQ failed" },
+      { trackId: "trk-a", type: "eq", message: "EQ failed" },
+      { trackId: "trk-b", type: "eq", message: "EQ failed" },
     ]);
     expect(deduped).toHaveLength(2);
   });

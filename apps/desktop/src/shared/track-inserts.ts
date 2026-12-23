@@ -1,16 +1,11 @@
 import { z } from "zod";
 
-/**
- * Per-track insert chain: exactly three fixed slots (EQ → compressor → reverb).
- * There is no arbitrary plugin list; automation and future UI (#92) refer to the
- * stable {@link TRACK_INSERT_PARAM_SPECS} `automationTarget` ids
- * (e.g. `track.insert.eq.lowDb`).
- */
-export const TRACK_INSERT_SLOT_ORDER = ["eq", "compressor", "reverb"] as const;
+/** The stock devices, in the order the "Add device" menu lists them. */
+export const TRACK_INSERT_TYPES = ["eq", "compressor", "reverb"] as const;
 
-export type TrackInsertSlotId = (typeof TRACK_INSERT_SLOT_ORDER)[number];
+export type TrackInsertType = (typeof TRACK_INSERT_TYPES)[number];
 
-export const TRACK_INSERT_SLOT_LABELS: Record<TrackInsertSlotId, string> = {
+export const TRACK_INSERT_LABELS: Record<TrackInsertType, string> = {
   eq: "EQ",
   compressor: "Compressor",
   reverb: "Reverb",
@@ -23,393 +18,155 @@ export interface TrackInsertParamSpec {
   max: number;
   step: number;
   default: number;
-  unit: string;
-  /** Stable automation target suffix, e.g. `track.insert.eq.lowDb`. */
-  automationTarget: string;
+  unit: "" | "dB" | "Hz" | "s" | ":1" | "%";
 }
+
+const bandHz = (label: string, defaultHz: number) =>
+  ({ label, min: 20, max: 20_000, step: 1, default: defaultHz, unit: "Hz" }) as const;
+const bandDb = (label: string) =>
+  ({ label, min: -12, max: 12, step: 0.5, default: 0, unit: "dB" }) as const;
+const bandQ = (label: string) =>
+  ({ label, min: 0.3, max: 8, step: 0.1, default: 1, unit: "" }) as const;
 
 export const TRACK_INSERT_PARAM_SPECS = {
   eq: [
-    {
-      name: "lowDb",
-      label: "Low",
-      min: -12,
-      max: 12,
-      step: 0.5,
-      default: 0,
-      unit: "dB",
-      automationTarget: "track.insert.eq.lowDb",
-    },
-    {
-      name: "midDb",
-      label: "Mid",
-      min: -12,
-      max: 12,
-      step: 0.5,
-      default: 0,
-      unit: "dB",
-      automationTarget: "track.insert.eq.midDb",
-    },
-    {
-      name: "highDb",
-      label: "High",
-      min: -12,
-      max: 12,
-      step: 0.5,
-      default: 0,
-      unit: "dB",
-      automationTarget: "track.insert.eq.highDb",
-    },
+    { name: "lowHz", ...bandHz("Low frequency", 100) },
+    { name: "lowDb", ...bandDb("Low gain") },
+    { name: "lowMidHz", ...bandHz("Low mid frequency", 350) },
+    { name: "lowMidDb", ...bandDb("Low mid gain") },
+    { name: "lowMidQ", ...bandQ("Low mid Q") },
+    { name: "highMidHz", ...bandHz("High mid frequency", 2000) },
+    { name: "highMidDb", ...bandDb("High mid gain") },
+    { name: "highMidQ", ...bandQ("High mid Q") },
+    { name: "highHz", ...bandHz("High frequency", 8000) },
+    { name: "highDb", ...bandDb("High gain") },
   ],
   compressor: [
-    {
-      name: "thresholdDb",
-      label: "Threshold",
-      min: -60,
-      max: 0,
-      step: 0.5,
-      default: -18,
-      unit: "dB",
-      automationTarget: "track.insert.compressor.thresholdDb",
-    },
-    {
-      name: "ratio",
-      label: "Ratio",
-      min: 1,
-      max: 20,
-      step: 0.1,
-      default: 3,
-      unit: ":1",
-      automationTarget: "track.insert.compressor.ratio",
-    },
-    {
-      name: "attackSeconds",
-      label: "Attack",
-      min: 0.001,
-      max: 0.1,
-      step: 0.001,
-      default: 0.01,
-      unit: "s",
-      automationTarget: "track.insert.compressor.attackSeconds",
-    },
-    {
-      name: "releaseSeconds",
-      label: "Release",
-      min: 0.01,
-      max: 1,
-      step: 0.01,
-      default: 0.2,
-      unit: "s",
-      automationTarget: "track.insert.compressor.releaseSeconds",
-    },
-    {
-      name: "kneeDb",
-      label: "Knee",
-      min: 0,
-      max: 40,
-      step: 0.5,
-      default: 6,
-      unit: "dB",
-      automationTarget: "track.insert.compressor.kneeDb",
-    },
+    { name: "thresholdDb", label: "Threshold", min: -60, max: 0, step: 0.5, default: -18, unit: "dB" },
+    { name: "ratio", label: "Ratio", min: 1, max: 20, step: 0.1, default: 3, unit: ":1" },
+    { name: "attackSeconds", label: "Attack", min: 0.001, max: 0.1, step: 0.001, default: 0.01, unit: "s" },
+    { name: "releaseSeconds", label: "Release", min: 0.01, max: 1, step: 0.01, default: 0.2, unit: "s" },
+    { name: "kneeDb", label: "Knee", min: 0, max: 40, step: 0.5, default: 6, unit: "dB" },
   ],
   reverb: [
-    {
-      name: "decaySeconds",
-      label: "Decay",
-      min: 0.1,
-      max: 4,
-      step: 0.05,
-      default: 1.2,
-      unit: "s",
-      automationTarget: "track.insert.reverb.decaySeconds",
-    },
-    {
-      name: "preDelaySeconds",
-      label: "Pre-delay",
-      min: 0,
-      max: 0.1,
-      step: 0.001,
-      default: 0.01,
-      unit: "s",
-      automationTarget: "track.insert.reverb.preDelaySeconds",
-    },
-    {
-      name: "wet",
-      label: "Wet",
-      min: 0,
-      max: 1,
-      step: 0.01,
-      default: 0.2,
-      unit: "",
-      automationTarget: "track.insert.reverb.wet",
-    },
+    { name: "decaySeconds", label: "Decay", min: 0.1, max: 4, step: 0.05, default: 1.2, unit: "s" },
+    { name: "preDelaySeconds", label: "Pre-delay", min: 0, max: 0.1, step: 0.001, default: 0.01, unit: "s" },
+    { name: "wet", label: "Amount", min: 0, max: 1, step: 0.01, default: 0.2, unit: "%" },
   ],
-} as const satisfies Record<TrackInsertSlotId, readonly TrackInsertParamSpec[]>;
+} as const satisfies Record<TrackInsertType, readonly TrackInsertParamSpec[]>;
 
-export type EqInsertParamName = (typeof TRACK_INSERT_PARAM_SPECS.eq)[number]["name"];
-export type CompressorInsertParamName =
-  (typeof TRACK_INSERT_PARAM_SPECS.compressor)[number]["name"];
-export type ReverbInsertParamName = (typeof TRACK_INSERT_PARAM_SPECS.reverb)[number]["name"];
+type ParamName<T extends TrackInsertType> = (typeof TRACK_INSERT_PARAM_SPECS)[T][number]["name"];
 
-export interface EqInsert {
-  bypass: boolean;
-  lowDb: number;
-  midDb: number;
-  highDb: number;
+export type TrackInsertParams<T extends TrackInsertType> = Record<ParamName<T>, number>;
+
+type InsertByType = {
+  [T in TrackInsertType]: {
+    /** Unique on its track. */
+    id: string;
+    type: T;
+    bypass: boolean;
+  } & TrackInsertParams<T>;
+};
+
+export type TrackInsertOf<T extends TrackInsertType> = InsertByType[T];
+
+export type TrackInsert = TrackInsertOf<TrackInsertType>;
+
+/** A track's devices, in the order the sound runs through them. */
+export type TrackInserts = readonly TrackInsert[];
+
+export const MAX_TRACK_INSERTS = 16;
+
+/** The settings of one device type, each within its range. */
+export function insertParamsSchema<T extends TrackInsertType>(type: T) {
+  const shape = Object.fromEntries(
+    TRACK_INSERT_PARAM_SPECS[type].map(({ name, min, max }) => [
+      name,
+      z.number().finite().min(min).max(max),
+    ]),
+  ) as Record<ParamName<T>, z.ZodNumber>;
+  return z.object(shape).strict();
 }
 
-export interface CompressorInsert {
-  bypass: boolean;
-  thresholdDb: number;
-  ratio: number;
-  attackSeconds: number;
-  releaseSeconds: number;
-  kneeDb: number;
-}
-
-export interface ReverbInsert {
-  bypass: boolean;
-  decaySeconds: number;
-  preDelaySeconds: number;
-  wet: number;
-}
-
-export interface TrackInserts {
-  eq: EqInsert;
-  compressor: CompressorInsert;
-  reverb: ReverbInsert;
-}
-
-const finiteNumber = z.number().finite();
-
-export const eqInsertSchema = z
-  .object({
+function insertSchema<T extends TrackInsertType>(type: T) {
+  return insertParamsSchema(type).extend({
+    id: z.string().trim().min(1).max(128),
+    type: z.literal(type),
     bypass: z.boolean(),
-    lowDb: finiteNumber.min(-12).max(12),
-    midDb: finiteNumber.min(-12).max(12),
-    highDb: finiteNumber.min(-12).max(12),
-  })
-  .strict();
-
-export const compressorInsertSchema = z
-  .object({
-    bypass: z.boolean(),
-    thresholdDb: finiteNumber.min(-60).max(0),
-    ratio: finiteNumber.min(1).max(20),
-    attackSeconds: finiteNumber.min(0.001).max(0.1),
-    releaseSeconds: finiteNumber.min(0.01).max(1),
-    kneeDb: finiteNumber.min(0).max(40),
-  })
-  .strict();
-
-export const reverbInsertSchema = z
-  .object({
-    bypass: z.boolean(),
-    decaySeconds: finiteNumber.min(0.1).max(4),
-    preDelaySeconds: finiteNumber.min(0).max(0.1),
-    wet: finiteNumber.min(0).max(1),
-  })
-  .strict();
+  });
+}
 
 export const trackInsertsSchema = z
-  .object({
-    eq: eqInsertSchema,
-    compressor: compressorInsertSchema,
-    reverb: reverbInsertSchema,
-  })
-  .strict();
+  .array(
+    z.discriminatedUnion("type", [
+      insertSchema("eq"),
+      insertSchema("compressor"),
+      insertSchema("reverb"),
+    ]),
+  )
+  .max(MAX_TRACK_INSERTS)
+  .refine((inserts) => new Set(inserts.map(({ id }) => id)).size === inserts.length, {
+    message: "device ids must be unique on a track",
+  });
 
-function deepFreeze<T extends object>(value: T): T {
-  Object.freeze(value);
-  for (const key of Object.keys(value) as (keyof T)[]) {
-    const child = value[key];
-    if (child && typeof child === "object" && !Object.isFrozen(child)) {
-      deepFreeze(child);
-    }
-  }
-  return value;
+export function defaultInsertParams<T extends TrackInsertType>(type: T): TrackInsertParams<T> {
+  return Object.fromEntries(
+    TRACK_INSERT_PARAM_SPECS[type].map((spec) => [spec.name, spec.default]),
+  ) as TrackInsertParams<T>;
 }
 
-export const DEFAULT_TRACK_INSERTS: TrackInserts = deepFreeze({
-  eq: {
-    bypass: true,
-    lowDb: 0,
-    midDb: 0,
-    highDb: 0,
-  },
-  compressor: {
-    bypass: true,
-    thresholdDb: -18,
-    ratio: 3,
-    attackSeconds: 0.01,
-    releaseSeconds: 0.2,
-    kneeDb: 6,
-  },
-  reverb: {
-    bypass: true,
-    decaySeconds: 1.2,
-    preDelaySeconds: 0.01,
-    wet: 0.2,
-  },
-});
-
-function isTrackInsertSlotId(slot: string): slot is TrackInsertSlotId {
-  return (TRACK_INSERT_SLOT_ORDER as readonly string[]).includes(slot);
+/** A new device, on and at its default settings. */
+export function createTrackInsert<T extends TrackInsertType>(
+  type: T,
+  id: string = `insert-${crypto.randomUUID()}`,
+): TrackInsertOf<T> {
+  const insert = { id, type, bypass: false, ...defaultInsertParams(type) };
+  return insert as TrackInsertOf<T>;
 }
 
-/** Deep-fresh factory; never shares nested object references with {@link DEFAULT_TRACK_INSERTS}. */
+/** A new track has no devices. */
 export function createDefaultTrackInserts(): TrackInserts {
-  return {
-    eq: {
-      bypass: true,
-      lowDb: 0,
-      midDb: 0,
-      highDb: 0,
-    },
-    compressor: {
-      bypass: true,
-      thresholdDb: -18,
-      ratio: 3,
-      attackSeconds: 0.01,
-      releaseSeconds: 0.2,
-      kneeDb: 6,
-    },
-    reverb: {
-      bypass: true,
-      decaySeconds: 1.2,
-      preDelaySeconds: 0.01,
-      wet: 0.2,
-    },
-  };
+  return [];
 }
 
 export function cloneTrackInserts(inserts: TrackInserts): TrackInserts {
-  return {
-    eq: { ...inserts.eq },
-    compressor: { ...inserts.compressor },
-    reverb: { ...inserts.reverb },
-  };
+  return inserts.map((insert) => ({ ...insert }));
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
+export function activeInserts(inserts: TrackInserts): TrackInserts {
+  return inserts.filter(({ bypass }) => !bypass);
 }
 
-function findParamSpec(
-  slot: TrackInsertSlotId,
-  param: string,
-): TrackInsertParamSpec | undefined {
-  return TRACK_INSERT_PARAM_SPECS[slot].find((spec) => spec.name === param);
-}
-
-export function clampTrackInsertParam(
-  slot: TrackInsertSlotId,
-  param: string,
-  value: number,
-): number | null {
-  if (!Number.isFinite(value)) return null;
-  const spec = findParamSpec(slot, param);
-  if (!spec) return null;
-  return clamp(value, spec.min, spec.max);
-}
-
-export function normalizeTrackInserts(value: unknown): TrackInserts {
-  const parsed = trackInsertsSchema.safeParse(value);
-  if (parsed.success) return cloneTrackInserts(parsed.data);
-  return createDefaultTrackInserts();
-}
-
-export function updateTrackInsertBypass(
+/** Change one device's settings, keeping each within its range. */
+export function updateTrackInsert<T extends TrackInsertType>(
   inserts: TrackInserts,
-  slot: TrackInsertSlotId,
-  bypass: boolean,
+  insert: TrackInsertOf<T>,
+  change: Partial<TrackInsertParams<T>> & { bypass?: boolean },
 ): TrackInserts {
-  if (!isTrackInsertSlotId(slot)) return inserts;
-  if (inserts[slot].bypass === bypass) return inserts;
-  return {
-    ...inserts,
-    [slot]: {
-      ...inserts[slot],
-      bypass,
-    },
-  };
-}
-
-export function updateTrackInsertParam(
-  inserts: TrackInserts,
-  slot: TrackInsertSlotId,
-  param: string,
-  value: number,
-): TrackInserts | null {
-  if (!isTrackInsertSlotId(slot)) return null;
-  const clamped = clampTrackInsertParam(slot, param, value);
-  if (clamped === null) return null;
-  const current = inserts[slot];
-  if (!(param in current)) return null;
-  const typedParam = param as keyof typeof current;
-  if (typedParam === "bypass") return null;
-  if (current[typedParam] === clamped) return inserts;
-  return {
-    ...inserts,
-    [slot]: {
-      ...current,
-      [typedParam]: clamped,
-    },
-  };
-}
-
-export function resetTrackInsert(
-  inserts: TrackInserts,
-  slot: TrackInsertSlotId,
-  options?: { preserveBypass?: boolean },
-): TrackInserts {
-  if (!isTrackInsertSlotId(slot)) return inserts;
-  const preserveBypass = options?.preserveBypass ?? true;
-  const bypass = preserveBypass ? inserts[slot].bypass : DEFAULT_TRACK_INSERTS[slot].bypass;
-  const defaults = DEFAULT_TRACK_INSERTS[slot];
-  return {
-    ...inserts,
-    [slot]: {
-      ...defaults,
-      bypass,
-    },
-  };
-}
-
-function formatSignatureNumber(value: number): string {
-  if (Number.isInteger(value)) return String(value);
-  return value.toFixed(6).replace(/\.?0+$/, "");
-}
-
-/** Bypass/active topology only: `eq:b|compressor:b|reverb:a`. */
-export function trackInsertsGraphSignature(inserts: TrackInserts): string {
-  return TRACK_INSERT_SLOT_ORDER
-    .map((slot) => `${slot}:${inserts[slot].bypass ? "b" : "a"}`)
-    .join("|");
-}
-
-/** All numeric parameter values in stable slot/param order. */
-export function trackInsertsParameterSignature(inserts: TrackInserts): string {
-  const parts: string[] = [];
-  for (const slot of TRACK_INSERT_SLOT_ORDER) {
-    for (const spec of TRACK_INSERT_PARAM_SPECS[slot]) {
-      const value = inserts[slot][spec.name as keyof TrackInserts[typeof slot]];
-      if (typeof value !== "number") continue;
-      parts.push(`${slot}.${spec.name}=${formatSignatureNumber(value)}`);
-    }
+  const next: Record<string, unknown> = { ...insert, bypass: change.bypass ?? insert.bypass };
+  for (const { name, min, max } of TRACK_INSERT_PARAM_SPECS[insert.type]) {
+    const value = (change as Partial<Record<string, number>>)[name];
+    if (value === undefined || !Number.isFinite(value)) continue;
+    next[name] = Math.min(max, Math.max(min, value));
   }
-  return parts.join("|");
-}
-
-export function trackInsertsEqual(a: TrackInserts, b: TrackInserts): boolean {
-  return (
-    trackInsertsGraphSignature(a) === trackInsertsGraphSignature(b) &&
-    trackInsertsParameterSignature(a) === trackInsertsParameterSignature(b)
+  return inserts.map((candidate) =>
+    candidate.id === insert.id ? (next as TrackInsert) : candidate,
   );
 }
 
-/** Stable playback/mix fingerprint for committed insert state. */
-export function trackInsertsPlaybackSignature(inserts: TrackInserts): string {
-  return `${trackInsertsGraphSignature(inserts)};${trackInsertsParameterSignature(inserts)}`;
+export function moveTrackInsert(
+  inserts: TrackInserts,
+  insertId: string,
+  toIndex: number,
+): TrackInserts {
+  const moved = inserts.find(({ id }) => id === insertId);
+  if (!moved) return inserts;
+  const next = inserts.filter((insert) => insert !== moved);
+  next.splice(Math.min(next.length, Math.max(0, toIndex)), 0, moved);
+  return next;
+}
+
+/** Changes whenever the devices, their order or their settings do. */
+export function trackInsertsSignature(inserts: TrackInserts): string {
+  return JSON.stringify(inserts);
 }
