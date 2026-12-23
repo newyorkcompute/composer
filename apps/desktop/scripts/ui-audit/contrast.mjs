@@ -43,7 +43,9 @@ function collectTexts(acceptedElements) {
       visible.right = Math.min(visible.right, clip.right);
       visible.bottom = Math.min(visible.bottom, clip.bottom);
     }
-    if (visible.right - visible.left < 3 || visible.bottom - visible.top < 3) continue;
+    // A row cut off by a scroll edge says little about its color.
+    if (visible.right - visible.left < 3) continue;
+    if (visible.bottom - visible.top < box.height / 2) continue;
     const { color, fontSize, fontWeight } = getComputedStyle(element);
     const size = Number.parseFloat(fontSize);
     element.dataset.contrastText = "";

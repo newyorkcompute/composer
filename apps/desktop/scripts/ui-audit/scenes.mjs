@@ -129,7 +129,12 @@ export const SCENES = [
   },
   {
     id: "piano-roll",
-    open: (page) => pointAt(page, KEYS_CLIP, { count: 2 }),
+    open: async (page) => {
+      await pointAt(page, KEYS_CLIP, { count: 2 });
+      // Brings a C into view, the only white key with its name on it.
+      const grid = await page.waitForSelector(".editor-piano-roll-grid-scroll");
+      await grid.evaluate((element) => element.scrollBy(0, 40));
+    },
     shows: '[aria-label^="Note "]',
   },
   {
