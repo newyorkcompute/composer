@@ -1,0 +1,25 @@
+/**
+ * Findings we accept, each with its reason. Anything else fails the audit, and so
+ * does an entry that no longer matches, so this list only holds live cases.
+ * Accepting a finding does not raise the Lighthouse score, which stays the real one.
+ */
+
+/** Matched by axe rule and element. */
+export const ACCEPTED_ELEMENTS = [
+  {
+    rule: "target-size",
+    within: ".editor-clip-edge-handle, .editor-clip-trim-handle, .editor-clip-fade-handle",
+    reason:
+      "Clip handles sit on the exact beat they edit. WCAG 2.5.8 allows a smaller target when the size is essential. At 24px they would cover each other and the part of a short clip you grab to move it. Each one also takes arrow keys.",
+  },
+];
+
+/** Matched by Lighthouse audit, when every item it lists contains the text. */
+export const ACCEPTED_AUDITS = [
+  {
+    audit: "deprecations",
+    everyItemMentions: "Web MIDI",
+    reason:
+      "Chromium shows this notice to every page that uses MIDI keyboards without system messages. Composer already asks for the permission it announces.",
+  },
+];

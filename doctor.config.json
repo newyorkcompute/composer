@@ -10,6 +10,7 @@
       "src/main/**",
       "src/shared/**",
       "src/preload.ts",
+      "scripts/**",
       "src/renderer/.vite/**",
       "**/*.test.ts",
       "**/*.test.tsx",
