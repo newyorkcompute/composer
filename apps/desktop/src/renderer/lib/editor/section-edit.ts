@@ -17,14 +17,14 @@ export {
 } from "@/lib/project/section-mutations";
 
 export const SECTION_COLOR_SWATCHES = [
-  PALETTE.blue500,
-  PALETTE.blue400,
-  PALETTE.green500,
-  PALETTE.yellow500,
-  PALETTE.red500,
-  PALETTE.pink500,
-  PALETTE.tan500,
-  PALETTE.neutral400,
+  PALETTE.amber,
+  PALETTE.coral,
+  PALETTE.teal,
+  PALETTE.violet,
+  PALETTE.sky,
+  PALETTE.pink,
+  PALETTE.lime,
+  PALETTE.gray,
 ] as const;
 
 export type SectionResizeEdge = "start" | "end";

@@ -68,6 +68,11 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
     showAudioControls,
     accessibility,
   } = useClipBlockViewModel(props);
+  const clipColor = resolveArrangementClipBackgroundColor(
+    trackKind,
+    clip.color,
+    trackAccentColor,
+  );
 
   return (
     <div
@@ -85,11 +90,7 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
       style={{
         "--clip-left": `calc(${left}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
         "--clip-width": `max(calc(${width}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1)), 24px)`,
-        "--clip-color": resolveArrangementClipBackgroundColor(
-          trackKind,
-          clip.color,
-          trackAccentColor,
-        ),
+        "--clip-color": clipColor,
       }}
       data-clip-action="move"
       onPointerDown={onClipPointerDown}
@@ -113,6 +114,7 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
       {audioClip && (
         <ClipBlockAudioLayer
           clipId={clip.id}
+          clipColor={clipColor}
           audioClip={audioClip}
           durationBeats={clip.durationBeats}
           clipWidthPx={clipWidthPx}

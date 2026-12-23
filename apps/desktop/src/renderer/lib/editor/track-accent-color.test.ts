@@ -61,9 +61,9 @@ describe("deriveTrackHeaderAccentFromClips", () => {
   it("uses a lone clip override when present", () => {
     expect(
       deriveTrackHeaderAccentFromClips({
-        clips: [{ color: PALETTE.red500 }],
+        clips: [{ color: PALETTE.coral }],
       }),
-    ).toBe(PALETTE.red500);
+    ).toBe(PALETTE.coral);
   });
 
   it("returns null for a lone clip without override", () => {
@@ -73,17 +73,17 @@ describe("deriveTrackHeaderAccentFromClips", () => {
   it("requires every clip to share one color when multiple clips exist", () => {
     expect(
       deriveTrackHeaderAccentFromClips({
-        clips: [{ color: PALETTE.red500 }, { color: PALETTE.red500 }],
+        clips: [{ color: PALETTE.coral }, { color: PALETTE.coral }],
       }),
-    ).toBe(PALETTE.red500);
+    ).toBe(PALETTE.coral);
     expect(
       deriveTrackHeaderAccentFromClips({
-        clips: [{ color: PALETTE.red500 }, {}],
+        clips: [{ color: PALETTE.coral }, {}],
       }),
     ).toBeNull();
     expect(
       deriveTrackHeaderAccentFromClips({
-        clips: [{ color: PALETTE.red500 }, { color: PALETTE.blue500 }],
+        clips: [{ color: PALETTE.coral }, { color: PALETTE.sky }],
       }),
     ).toBeNull();
   });
@@ -101,9 +101,9 @@ describe("resolveTrackHeaderAccentColor", () => {
   it("uses the shared clip swatch for a single colored region", () => {
     expect(
       resolveTrackHeaderAccentColor(
-        { id: "trk-a", clips: [{ color: PALETTE.red500 }] },
+        { id: "trk-a", clips: [{ color: PALETTE.coral }] },
         projectIds,
       ),
-    ).toBe(PALETTE.red500);
+    ).toBe(PALETTE.coral);
   });
 });

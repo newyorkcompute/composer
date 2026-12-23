@@ -32,6 +32,7 @@ import {
   shouldHandleRecordShortcutKey,
 } from "@/lib/editor/space-transport-shortcut";
 import { resolveDetailTrack, type DetailView } from "@/lib/editor/detail-track";
+import { findTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import {
   COMPOSER_LAYOUT_BREAKPOINT,
   COMPOSER_PANEL_DEFAULT_OPEN,
@@ -425,6 +426,7 @@ function EditorAppInner() {
       <main
         className="editor-main"
         data-active-editing-surface={visualActiveEditingSurface}
+        style={{ "--track-accent": findTrackHeaderAccentColor(detailTrack?.id, project.tracks) }}
       >
         <div
           className={cn(

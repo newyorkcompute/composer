@@ -4,7 +4,7 @@ export type ArrangementClipTrackKind = "midi" | "audio";
 export type ArrangementClipColorOverride = string | null | undefined;
 
 /**
- * Logic-style arrangement defaults: MIDI regions green, audio regions blue.
+ * Defaults for a clip without its own color or a track color: MIDI teal, audio sky.
  * Values mirror `--color-clip-midi` / `--color-clip-audio` in globals.css.
  */
 export const ARRANGEMENT_CLIP_BACKGROUND_COLORS = {

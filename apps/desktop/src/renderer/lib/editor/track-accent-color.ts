@@ -1,5 +1,5 @@
 /** Number of CSS `--track-N` accent slots defined in globals.css. */
-export const TRACK_ACCENT_SLOT_COUNT = 6;
+export const TRACK_ACCENT_SLOT_COUNT = 7;
 
 /**
  * Stable accent slot for a track identity within a project.
@@ -81,4 +81,13 @@ export function resolveTrackHeaderAccentColor(
     deriveTrackHeaderAccentFromClips(track) ??
     resolveTrackAccentColor(track.id, projectTrackIds)
   );
+}
+
+/** The header color of the track with this id, or undefined when it is gone. */
+export function findTrackHeaderAccentColor(
+  trackId: string | undefined,
+  tracks: ReadonlyArray<TrackClipsForHeaderAccent & { id: string }>,
+): string | undefined {
+  const track = tracks.find((candidate) => candidate.id === trackId);
+  return track && resolveTrackHeaderAccentColor(track, tracks.map((candidate) => candidate.id));
 }

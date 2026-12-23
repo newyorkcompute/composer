@@ -156,6 +156,7 @@ interface ChatPanelComposerFormProps {
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
   audioStemSeparationTarget?: AudioStemSeparationTarget | null;
   audioTrack: Track | null | undefined;
+  tracks: readonly Track[];
   referenceConditioningClipName?: string;
   stemSeparationClipName?: string;
   onPromptChange: (value: string) => void;
@@ -181,6 +182,7 @@ export function ChatPanelComposerForm({
   audioReferenceConditioningTarget,
   audioStemSeparationTarget,
   audioTrack,
+  tracks,
   referenceConditioningClipName,
   stemSeparationClipName,
   onPromptChange,
@@ -208,6 +210,7 @@ export function ChatPanelComposerForm({
         audioReferenceConditioningTarget={audioReferenceConditioningTarget}
         audioStemSeparationTarget={audioStemSeparationTarget}
         audioTrack={audioTrack}
+        tracks={tracks}
         referenceConditioningClipName={referenceConditioningClipName}
         stemSeparationClipName={stemSeparationClipName}
         onDismissContextRef={onDismissContextRef}

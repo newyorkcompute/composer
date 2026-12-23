@@ -21,14 +21,14 @@ import {
 describe("section-edit helpers", () => {
   it("picks section swatches from the shared palette", () => {
     expect(SECTION_COLOR_SWATCHES).toEqual([
-      PALETTE.blue500,
-      PALETTE.blue400,
-      PALETTE.green500,
-      PALETTE.yellow500,
-      PALETTE.red500,
-      PALETTE.pink500,
-      PALETTE.tan500,
-      PALETTE.neutral400,
+      PALETTE.amber,
+      PALETTE.coral,
+      PALETTE.teal,
+      PALETTE.violet,
+      PALETTE.sky,
+      PALETTE.pink,
+      PALETTE.lime,
+      PALETTE.gray,
     ]);
   });
 
@@ -157,7 +157,7 @@ describe("section-edit helpers", () => {
     const next = splitSectionAtBar(DEMO_PROJECT, "sec-drop1", 12, {
       id: "section-new",
       name: "Build",
-      color: PALETTE.green500,
+      color: PALETTE.teal,
     });
 
     expect(next?.sections.map((section) => [section.id, section.startBar, section.endBar]))

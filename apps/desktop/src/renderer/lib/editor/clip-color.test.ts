@@ -15,13 +15,13 @@ describe("buildSetClipColorPatches", () => {
       throw new Error("expected demo midi clip");
     }
 
-    const patches = buildSetClipColorPatches(DEMO_PROJECT, track.id, clip.id, PALETTE.red500);
+    const patches = buildSetClipColorPatches(DEMO_PROJECT, track.id, clip.id, PALETTE.coral);
     expect(patches).toEqual([
       {
         type: "setClipColor",
         trackId: track.id,
         clipId: clip.id,
-        color: PALETTE.red500,
+        color: PALETTE.coral,
       },
     ]);
   });
@@ -59,13 +59,13 @@ describe("buildSetClipColorPatches", () => {
       withSelection,
       track.id,
       clip.id,
-      PALETTE.yellow500,
+      PALETTE.amber,
     );
     expect(patches).toHaveLength(2);
     expect(patches).toEqual(
       expect.arrayContaining([
-        expect.objectContaining({ clipId: clip.id, color: PALETTE.yellow500 }),
-        expect.objectContaining({ clipId: secondClipId, color: PALETTE.yellow500 }),
+        expect.objectContaining({ clipId: clip.id, color: PALETTE.amber }),
+        expect.objectContaining({ clipId: secondClipId, color: PALETTE.amber }),
       ]),
     );
   });
@@ -80,13 +80,13 @@ describe("buildSetClipColorPatches", () => {
         type: "setClipColor",
         trackId: track.id,
         clipId: clip.id,
-        color: PALETTE.green500,
+        color: PALETTE.teal,
       },
     ]);
     const nextClip = colored.tracks
       .find((candidate) => candidate.id === track.id)
       ?.clips.find((candidate) => candidate.id === clip.id);
-    expect(nextClip?.color).toBe(PALETTE.green500);
+    expect(nextClip?.color).toBe(PALETTE.teal);
 
     const reset = applyPatches(colored, [
       {

@@ -13,7 +13,10 @@ import {
   createOpenTrackSelection,
   createSelectTrackSelection,
 } from "@/lib/editor/track-list";
-import { resolveTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
+import {
+  findTrackHeaderAccentColor,
+  resolveTrackHeaderAccentColor,
+} from "@/lib/editor/track-accent-color";
 import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
 import { bindTrackReorderOverlay } from "@/lib/editor/track-reorder-overlay";
 import {
@@ -71,12 +74,9 @@ export function TrackList({
     [project.tracks],
   );
   const resolveAccentColor = useCallback(
-    (trackId: TrackId) => {
-      const track = tracksRef.current.find((candidate) => candidate.id === trackId);
-      if (!track) return "var(--gray-500)";
-      return resolveTrackHeaderAccentColor(track, projectTrackIds);
-    },
-    [projectTrackIds],
+    (trackId: TrackId) =>
+      findTrackHeaderAccentColor(trackId, tracksRef.current) ?? "var(--gray-500)",
+    [],
   );
   const { beginTrackDrag } = useTrackReorder({
     project,

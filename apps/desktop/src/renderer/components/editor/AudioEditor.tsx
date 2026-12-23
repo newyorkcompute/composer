@@ -14,6 +14,7 @@ import { useTempoMatchToggle } from "./useTempoMatchToggle";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
+import { findTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import {
   isGeneratedInpaintEligibleClip,
@@ -251,6 +252,10 @@ export function AudioEditor({
             tempoBpm={project.tempo}
             beatsPerBar={project.timeSignature.beatsPerBar}
             barRange={project.selection.barRange}
+            accentColor={findTrackHeaderAccentColor(
+              selectedClipContext?.trackId,
+              project.tracks,
+            )}
             cacheNamespace={waveformCache.getNamespace()}
             tempoToggle={tempoToggle}
             onToggleTempoMatch={onToggleTempoMatch}

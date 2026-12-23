@@ -25,6 +25,8 @@ interface AudioEditorClipContentProps {
   tempoBpm: number;
   beatsPerBar: number;
   barRange?: { startBar: number; endBar: number } | null;
+  /** The track's color. */
+  accentColor?: string;
   cacheNamespace: string;
   tempoToggle: "original" | "match" | null;
   onToggleTempoMatch: () => void;
@@ -57,6 +59,7 @@ export function AudioEditorClipContent({
   tempoBpm,
   beatsPerBar,
   barRange,
+  accentColor,
   cacheNamespace,
   tempoToggle,
   onToggleTempoMatch,
@@ -91,6 +94,7 @@ export function AudioEditorClipContent({
           fadeOutBeats={fadeOut}
           alignment={clip.alignment}
           fit="stretch"
+          accentColor={accentColor}
           className="editor-audio-editor-waveform-canvas"
         />
       </div>

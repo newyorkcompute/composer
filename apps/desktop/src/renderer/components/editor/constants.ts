@@ -28,9 +28,3 @@ export function pxToBeat(px: number): number {
 export function barToPx(bar: number, beatsPerBar: number): number {
   return beatToPx(bar * beatsPerBar);
 }
-
-export const TRACK_COLORS: Record<string, string> = {
-  midi: "var(--track-midi)",
-  audio: "var(--track-audio)",
-};
-

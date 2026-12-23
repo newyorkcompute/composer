@@ -141,10 +141,10 @@ export const DEMO_PROJECT: Project = {
   lengthBars: 48,
   masterVolume: 1,
   sections: [
-    { id: "sec-intro", name: "Intro", startBar: 0, endBar: 8, color: PALETTE.neutral600 },
-    { id: "sec-drop1", name: "Drop", startBar: 8, endBar: 24, color: PALETTE.blue500 },
-    { id: "sec-break", name: "Breakdown", startBar: 24, endBar: 32, color: PALETTE.blue400 },
-    { id: "sec-drop2", name: "Drop 2", startBar: 32, endBar: 48, color: PALETTE.red500 },
+    { id: "sec-intro", name: "Intro", startBar: 0, endBar: 8, color: PALETTE.gray },
+    { id: "sec-drop1", name: "Drop", startBar: 8, endBar: 24, color: PALETTE.sky },
+    { id: "sec-break", name: "Breakdown", startBar: 24, endBar: 32, color: PALETTE.violet },
+    { id: "sec-drop2", name: "Drop 2", startBar: 32, endBar: 48, color: PALETTE.coral },
   ],
   selection: {
     trackIds: [],
