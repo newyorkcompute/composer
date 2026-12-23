@@ -6,7 +6,7 @@ import { PianoRollGrid } from "./piano-roll/PianoRollGrid";
 import { PianoRollHeader } from "./piano-roll/PianoRollHeader";
 import { PianoRollKeyboard } from "./piano-roll/PianoRollKeyboard";
 import { PianoRollRuler } from "./piano-roll/PianoRollRuler";
-import { snapModeLabel } from "./piano-roll/piano-roll-ui";
+import { PianoRollVelocityLane } from "./piano-roll/PianoRollVelocityLane";
 import { useProjectStoreWithSelection } from "@/hooks/useProjectStore";
 import { usePianoRollZoom } from "@/hooks/usePianoRollZoom";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
@@ -14,6 +14,7 @@ import { usePianoRollClipContext } from "@/hooks/usePianoRollClipContext";
 import { usePianoRollMarquee } from "@/hooks/usePianoRollMarquee";
 import { usePianoRollNoteCommands } from "@/hooks/usePianoRollNoteCommands";
 import { usePianoRollNoteDrag } from "@/hooks/usePianoRollNoteDrag";
+import { usePianoRollVelocityDrag } from "@/hooks/usePianoRollVelocityDrag";
 import { usePianoRollScrollZoom } from "@/hooks/usePianoRollScrollZoom";
 import { usePianoRollKeyboardAudition } from "@/hooks/usePianoRollKeyboardAudition";
 import { type MidiClip, type MidiNote } from "@/lib/project";
@@ -57,7 +58,7 @@ export function PianoRoll({
     resetHorizontalZoom,
     resetVerticalZoom,
   } = usePianoRollZoom();
-  const { snapMode } = useArrangementSession();
+  const { snapMode, quantizeFeel, setQuantizeFeel } = useArrangementSession();
   const gridScrollRef = useRef<HTMLDivElement>(null);
   const gridContentRef = useRef<HTMLDivElement>(null);
   const keyboardScrollRef = useRef<HTMLDivElement>(null);
@@ -71,9 +72,7 @@ export function PianoRoll({
   const [draggingNoteIds, setDraggingNoteIds] = useState<readonly string[] | null>(
     null,
   );
-  const [velocityDraft, setVelocityDraft] = useState<number | null>(null);
-
-  const snapLabel = snapModeLabel(snapMode);
+  const [velocityDelta, setVelocityDelta] = useState<number | null>(null);
 
   const {
     marqueeRect,
@@ -115,11 +114,13 @@ export function PianoRoll({
     displaySelectedNoteIdSet,
     selectedClipNoteIds,
     editableSelectedCount,
+    selectedVelocity,
     velocityControlValue,
     velocityReadout,
-    canQuantizeSelectedNotes,
-    beatGridStyle,
+    rulerGridImage,
+    noteGridImage,
     rulerTicks,
+    velocityLaneNotes,
     visibleNotes,
     snapBeats,
   } = usePianoRollClipContext({
@@ -129,7 +130,7 @@ export function PianoRoll({
     rowHeight,
     collapsed,
     gridScrollRef,
-    velocityDraft,
+    velocityDelta,
     marqueePreviewNoteIds,
     draggingNoteIds,
     snapMode,
@@ -137,7 +138,7 @@ export function PianoRoll({
 
   const {
     commitClipNotes,
-    commitVelocityDraft,
+    commitVelocityDelta,
     handleQuantizeSelectedNotes,
     handleNoteSelection,
     handleDeleteSelectedNotes,
@@ -156,13 +157,14 @@ export function PianoRoll({
     selectedClipNoteIds,
     selectedSourceDuration,
     selectedSourceBounds,
+    snapMode,
     snapBeats,
     pixelsPerBeat,
     rowHeight,
     gridContentRef,
     suppressGridClickRef,
-    velocityDraft,
-    setVelocityDraft,
+    quantizeFeel,
+    setVelocityDelta,
   });
 
   const {
@@ -197,6 +199,17 @@ export function PianoRoll({
       auditionNoteOn,
       auditionNoteOff,
     });
+
+  const handleVelocityLanePointerDown = usePianoRollVelocityDrag({
+    selectedClip,
+    isNotesEditable,
+    notes: velocityLaneNotes,
+    selectedNoteIdSet: displaySelectedNoteIdSet,
+    pixelsPerBeat,
+    setVelocityDelta,
+    commitVelocityDelta,
+    handleNoteSelection,
+  });
 
   const { handleGridScroll, handleResetTimeZoom, handleZoomHorizontal } =
     usePianoRollScrollZoom({
@@ -271,11 +284,13 @@ export function PianoRoll({
         editableSelectedCount={editableSelectedCount}
         velocityControlValue={velocityControlValue}
         velocityReadout={velocityReadout}
-        onVelocityChange={setVelocityDraft}
-        onVelocityCommit={commitVelocityDraft}
-        canQuantizeSelectedNotes={canQuantizeSelectedNotes}
-        snapLabel={snapLabel}
-        snapBeats={snapBeats}
+        onVelocityChange={(value) => setVelocityDelta(value - selectedVelocity.sliderValue)}
+        onVelocityCommit={() => {
+          if (velocityDelta !== null) commitVelocityDelta(velocityDelta);
+        }}
+        snapMode={snapMode}
+        quantizeFeel={quantizeFeel}
+        onQuantizeFeelChange={setQuantizeFeel}
         onQuantizeSelectedNotes={handleQuantizeSelectedNotes}
         onDeleteSelectedNotes={handleDeleteSelectedNotes}
         horizontalZoomPercent={horizontalZoomPercent}
@@ -306,7 +321,7 @@ export function PianoRoll({
         <PianoRollRuler
           contentWidth={contentWidth}
           scrollLeft={scrollLeft}
-          beatGridBackgroundImage={beatGridStyle.backgroundImage}
+          beatGridBackgroundImage={rulerGridImage}
           hasSelectedClip={Boolean(selectedClip)}
           rulerTicks={rulerTicks}
           pixelsPerBeat={pixelsPerBeat}
@@ -341,7 +356,7 @@ export function PianoRoll({
           projectKey={project.key}
           scale={project.scale}
           visibleNotes={visibleNotes}
-          beatGridImage={beatGridStyle.backgroundImage}
+          beatGridImage={noteGridImage}
           marqueeRect={marqueeRect}
           isDisabled={isDisabled}
           isPreviewClip={isPreviewClip}
@@ -358,6 +373,20 @@ export function PianoRoll({
           onNotePointerDown={handleNotePointerDown}
           onNoteClick={handleNoteClick}
         />
+
+        {selectedClip && (
+          <PianoRollVelocityLane
+            notes={velocityLaneNotes}
+            selectedNoteIdSet={displaySelectedNoteIdSet}
+            clipStartBeat={selectedClip.startBeat}
+            pixelsPerBeat={pixelsPerBeat}
+            contentWidth={contentWidth}
+            scrollLeft={scrollLeft}
+            beatGridImage={noteGridImage}
+            isNotesEditable={isNotesEditable}
+            onPointerDown={isPreviewClip ? undefined : handleVelocityLanePointerDown}
+          />
+        )}
 
         {isDisabled && (
           <div className="editor-piano-roll-overlay" aria-hidden>

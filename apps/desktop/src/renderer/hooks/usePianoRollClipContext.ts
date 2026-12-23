@@ -16,6 +16,10 @@ import {
   rowIndexToPitch,
   visiblePianoRollRulerTicks,
 } from "@/lib/editor/piano-roll";
+import {
+  clampVelocityDelta,
+  shiftSelectedNotesVelocity,
+} from "@/lib/editor/piano-roll-note-edit";
 import { pianoRollContentWidth } from "@/lib/editor/piano-roll-zoom";
 import { beatGridBackground, beatToPx } from "@/lib/editor/zoom";
 import { snapBeatsForMode, type SnapMode } from "@/lib/editor/clip-edit";
@@ -39,7 +43,8 @@ type UsePianoRollClipContextOptions = {
   rowHeight: number;
   collapsed: boolean;
   gridScrollRef: RefObject<HTMLDivElement | null>;
-  velocityDraft: number | null;
+  /** How far a velocity edit in progress has moved the selected notes. */
+  velocityDelta: number | null;
   marqueePreviewNoteIds: readonly string[] | null;
   draggingNoteIds: readonly string[] | null;
   snapMode: SnapMode;
@@ -73,10 +78,12 @@ export type PianoRollClipContext = {
   selectedVelocity: { value: number | null; sliderValue: number };
   velocityControlValue: number;
   velocityReadout: number | string;
-  canQuantizeSelectedNotes: boolean;
   displayNotes: readonly MidiNote[];
-  beatGridStyle: { backgroundImage: string };
+  rulerGridImage: string;
+  noteGridImage: string;
   rulerTicks: ReturnType<typeof visiblePianoRollRulerTicks>;
+  /** Notes in view by time, whatever their pitch. */
+  velocityLaneNotes: readonly MidiNote[];
   visibleNotes: readonly MidiNote[];
   snapBeats: number | null;
 };
@@ -118,31 +125,25 @@ function summarizeNoteVelocity(notes: readonly MidiNote[]): {
   return { value: null, sliderValue: Math.round(average) };
 }
 
-function filterVisibleClipNotes(params: {
+function filterNotesInVisibleBeats(params: {
   selectedClip: MidiClip | null;
   displayNotes: readonly MidiNote[];
-  displaySelectedNoteIdSet: ReadonlySet<string>;
-  draggingNoteIds: readonly string[] | null;
+  alwaysVisibleNoteIds: ReadonlySet<string>;
   beatsPerBar: number;
   scrollLeft: number;
   viewportWidth: number;
   pixelsPerBeat: number;
   selectedSourceDuration: number;
-  startPitchRow: number;
-  endPitchRow: number;
 }): readonly MidiNote[] {
   const {
     selectedClip,
     displayNotes,
-    displaySelectedNoteIdSet,
-    draggingNoteIds,
+    alwaysVisibleNoteIds,
     beatsPerBar,
     scrollLeft,
     viewportWidth,
     pixelsPerBeat,
     selectedSourceDuration,
-    startPitchRow,
-    endPitchRow,
   } = params;
   if (!selectedClip) return displayNotes;
 
@@ -154,29 +155,11 @@ function filterVisibleClipNotes(params: {
     overscanBeats,
     selectedSourceDuration,
   );
-  const alwaysVisibleNoteIds = new Set(displaySelectedNoteIdSet);
-  if (draggingNoteIds) {
-    for (const noteId of draggingNoteIds) {
-      alwaysVisibleNoteIds.add(noteId);
-    }
-  }
-  const beatFiltered = filterNotesInVisibleBeatRange(
+  return filterNotesInVisibleBeatRange(
     displayNotes,
     selectedClip.startBeat,
     startBeat,
     endBeat,
-    alwaysVisibleNoteIds,
-  );
-  const pitchBand = visiblePitchBandFromRowRange(
-    startPitchRow,
-    endPitchRow,
-    rowIndexToPitch,
-  );
-  if (!pitchBand) return beatFiltered;
-  return filterNotesInVisiblePitchRange(
-    beatFiltered,
-    pitchBand.minPitch,
-    pitchBand.maxPitch,
     alwaysVisibleNoteIds,
   );
 }
@@ -234,12 +217,12 @@ function selectClipNotes(
 }
 
 function formatVelocityReadout(
-  velocityDraft: number | null,
+  velocityDelta: number,
   selectedVelocityValue: number | null,
   selectedCount: number,
 ): number | string {
-  if (velocityDraft !== null) return velocityDraft;
-  if (selectedVelocityValue !== null) return selectedVelocityValue;
+  if (selectedVelocityValue !== null) return selectedVelocityValue + velocityDelta;
+  if (velocityDelta !== 0) return `${velocityDelta > 0 ? "+" : ""}${velocityDelta}`;
   return selectedCount > 0 ? "Mixed" : "--";
 }
 
@@ -273,7 +256,7 @@ export function usePianoRollClipContext(
     rowHeight,
     collapsed,
     gridScrollRef,
-    velocityDraft,
+    velocityDelta,
     marqueePreviewNoteIds,
     draggingNoteIds,
     snapMode,
@@ -355,20 +338,23 @@ export function usePianoRollClipContext(
     [selectedClipNotes],
   );
 
-  const velocityControlValue = velocityDraft ?? selectedVelocity.sliderValue;
+  const clampedVelocityDelta = clampVelocityDelta(selectedClipNotes, velocityDelta ?? 0);
+  const velocityControlValue = selectedVelocity.sliderValue + clampedVelocityDelta;
   const velocityReadout = formatVelocityReadout(
-    velocityDraft,
+    clampedVelocityDelta,
     selectedVelocity.value,
     selectedClipNotes.length,
   );
 
-  const canQuantizeSelectedNotes = editableSelectedCount > 0 && snapBeats !== null;
-  const displayNotes = useMemo(() => selectedClip?.notes ?? [], [selectedClip]);
+  const displayNotes = useMemo(() => {
+    const notes = selectedClip?.notes ?? [];
+    return clampedVelocityDelta === 0
+      ? notes
+      : shiftSelectedNotesVelocity(notes, selectedClipNoteIds, clampedVelocityDelta);
+  }, [clampedVelocityDelta, selectedClip, selectedClipNoteIds]);
 
-  const beatGridStyle = useMemo(
-    () => ({ backgroundImage: beatGridBackground(pixelsPerBeat) }),
-    [pixelsPerBeat],
-  );
+  const rulerGridImage = beatGridBackground(pixelsPerBeat);
+  const noteGridImage = beatGridBackground(pixelsPerBeat, snapBeats);
 
   const rulerTicks = useMemo(
     () =>
@@ -390,35 +376,54 @@ export function usePianoRollClipContext(
     ],
   );
 
-  const visibleNotes = useMemo(
+  const alwaysVisibleNoteIds = useMemo(
+    () => new Set([...displaySelectedNoteIds, ...(draggingNoteIds ?? [])]),
+    [displaySelectedNoteIds, draggingNoteIds],
+  );
+
+  const velocityLaneNotes = useMemo(
     () =>
-      filterVisibleClipNotes({
+      filterNotesInVisibleBeats({
         selectedClip,
         displayNotes,
-        displaySelectedNoteIdSet,
-        draggingNoteIds,
+        alwaysVisibleNoteIds,
         beatsPerBar: project.timeSignature.beatsPerBar,
         scrollLeft,
         viewportWidth,
         pixelsPerBeat,
         selectedSourceDuration,
-        startPitchRow: visiblePitchRange.startIndex,
-        endPitchRow: visiblePitchRange.endIndex,
       }),
     [
+      alwaysVisibleNoteIds,
       displayNotes,
-      displaySelectedNoteIdSet,
-      draggingNoteIds,
       pixelsPerBeat,
       project.timeSignature.beatsPerBar,
       scrollLeft,
       selectedClip,
       selectedSourceDuration,
       viewportWidth,
-      visiblePitchRange.endIndex,
-      visiblePitchRange.startIndex,
     ],
   );
+
+  const visibleNotes = useMemo(() => {
+    const pitchBand = visiblePitchBandFromRowRange(
+      visiblePitchRange.startIndex,
+      visiblePitchRange.endIndex,
+      rowIndexToPitch,
+    );
+    if (!pitchBand) return velocityLaneNotes;
+    return filterNotesInVisiblePitchRange(
+      velocityLaneNotes,
+      pitchBand.minPitch,
+      pitchBand.maxPitch,
+      alwaysVisibleNoteIds,
+    );
+  }, [
+    alwaysVisibleNoteIds,
+    velocityLaneNotes,
+    visiblePitchRange.endIndex,
+    visiblePitchRange.startIndex,
+  ]);
 
   return {
     selectedClip,
@@ -448,10 +453,11 @@ export function usePianoRollClipContext(
     selectedVelocity,
     velocityControlValue,
     velocityReadout,
-    canQuantizeSelectedNotes,
     displayNotes,
-    beatGridStyle,
+    rulerGridImage,
+    noteGridImage,
     rulerTicks,
+    velocityLaneNotes,
     visibleNotes,
     snapBeats,
   };

@@ -39,7 +39,7 @@ describe("useAutomationLaneKeyboard", () => {
         track,
         target: "track.volume",
         dispatch,
-        snapMode: "quarter-beat",
+        snapMode: "1/16",
         beatsPerBar: 4,
         maxBeat: 16,
         selectedPointIds: ["p1", "p2"],

@@ -78,6 +78,17 @@ describe("beatGridBackground", () => {
   });
 });
 
+describe("beatGridBackground with a snap grid", () => {
+  it("adds lines for steps finer than a beat when they have room", () => {
+    const lineCount = (snap: number, pixelsPerBeat = 48) =>
+      beatGridBackground(pixelsPerBeat, snap).match(/repeating-linear-gradient/g)?.length;
+    expect(lineCount(1 / 3)).toBe(2);
+    expect(beatGridBackground(48, 1 / 3)).toContain("16px");
+    expect(lineCount(1)).toBe(1);
+    expect(lineCount(1 / 8, 24)).toBe(1);
+  });
+});
+
 describe("barGridBackground", () => {
   it("draws bar, beat, and sixteenth-note layers at normal zoom", () => {
     const background = barGridBackground(4, 24);

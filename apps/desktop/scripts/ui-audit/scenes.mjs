@@ -89,7 +89,7 @@ export const SCENES = [
   },
   {
     id: "snap-menu",
-    open: (page) => press(page, "button", "Snap 1/4"),
+    open: (page) => press(page, "button", "Snap 1/16"),
     shows: "::-p-text(Snap to bar lines)",
     close: escape,
   },
@@ -136,6 +136,15 @@ export const SCENES = [
       await grid.evaluate((element) => element.scrollBy(0, 40));
     },
     shows: '[aria-label^="Note "]',
+  },
+  {
+    id: "quantize-feel",
+    open: async (page) => {
+      await pointAt(page, '[aria-label^="Note "]');
+      await press(page, "button", "Quantize strength and swing");
+    },
+    shows: "::-p-text(Quantize feel)",
+    close: escape,
   },
   {
     id: "add-device-menu",

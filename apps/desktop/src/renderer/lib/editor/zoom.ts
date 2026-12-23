@@ -185,11 +185,27 @@ export function computeVerticalZoomScroll(
   return Math.max(0, rowAtCursor * newRowHeight - cursorYInViewport);
 }
 
-/** Repeating beat grid for piano roll (one vertical line per beat). */
-export function beatGridBackground(pixelsPerBeat: number): string {
-  const lineStart = Math.max(0, pixelsPerBeat - 1);
-  const color = "var(--border-subtle)";
-  return `repeating-linear-gradient(90deg, transparent 0, transparent ${lineStart}px, ${color} ${lineStart}px, ${color} ${pixelsPerBeat}px)`;
+const MIN_GRID_STEP_PX = 6;
+
+/** Piano roll grid: a line per beat, and fainter lines for finer snap steps with room to show. */
+export function beatGridBackground(
+  pixelsPerBeat: number,
+  snapBeats: number | null = null,
+): string {
+  const gridLine = (period: number, color: string) => {
+    const lineStart = Math.max(0, period - 1);
+    return `repeating-linear-gradient(90deg, transparent 0, transparent ${lineStart}px, ${color} ${lineStart}px, ${color} ${period}px)`;
+  };
+  const beatLines = gridLine(pixelsPerBeat, "var(--border-subtle)");
+  if (snapBeats === null || snapBeats >= 1) return beatLines;
+
+  const stepPx = snapBeats * pixelsPerBeat;
+  if (stepPx < MIN_GRID_STEP_PX) return beatLines;
+  const stepLines = gridLine(
+    stepPx,
+    "color-mix(in oklab, var(--border-subtle) 50%, transparent)",
+  );
+  return `${beatLines}, ${stepLines}`;
 }
 
 export function barGridBackground(beatsPerBar: number, pixelsPerBeat: number): string {

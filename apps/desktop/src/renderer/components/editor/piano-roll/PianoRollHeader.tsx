@@ -10,9 +10,12 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { pitchRangeLabel } from "@/lib/editor/piano-roll";
+import type { QuantizeFeel } from "@/lib/editor/piano-roll-note-edit";
+import { SNAP_GRIDS, type SnapMode } from "@/lib/editor/snap-grid";
 import type { MidiClip } from "@/lib/project";
 import { ZoomGroup } from "../ZoomGroup";
 import { PIANO_GESTURE_HELP } from "./piano-roll-ui";
+import { QuantizeControls } from "./QuantizeControls";
 
 export type PianoRollHeaderProps = {
   viewTabs: ReactNode;
@@ -26,9 +29,9 @@ export type PianoRollHeaderProps = {
   velocityReadout: number | string;
   onVelocityChange: (value: number) => void;
   onVelocityCommit: () => void;
-  canQuantizeSelectedNotes: boolean;
-  snapLabel: string;
-  snapBeats: number | null;
+  snapMode: SnapMode;
+  quantizeFeel: QuantizeFeel;
+  onQuantizeFeelChange: (feel: QuantizeFeel) => void;
   onQuantizeSelectedNotes: () => void;
   onDeleteSelectedNotes: () => void;
   horizontalZoomPercent: number;
@@ -56,9 +59,9 @@ function SelectedNoteControls({
   velocityReadout,
   onVelocityChange,
   onVelocityCommit,
-  canQuantizeSelectedNotes,
-  snapLabel,
-  snapBeats,
+  snapMode,
+  quantizeFeel,
+  onQuantizeFeelChange,
   onQuantizeSelectedNotes,
   onDeleteSelectedNotes,
 }: Pick<
@@ -68,9 +71,9 @@ function SelectedNoteControls({
   | "velocityReadout"
   | "onVelocityChange"
   | "onVelocityCommit"
-  | "canQuantizeSelectedNotes"
-  | "snapLabel"
-  | "snapBeats"
+  | "snapMode"
+  | "quantizeFeel"
+  | "onQuantizeFeelChange"
   | "onQuantizeSelectedNotes"
   | "onDeleteSelectedNotes"
 >) {
@@ -93,28 +96,13 @@ function SelectedNoteControls({
         />
         <span className="font-mono tabular-nums">{velocityReadout}</span>
       </div>
-      <Tooltip>
-        <TooltipTrigger
-          render={
-            <Button
-              type="button"
-              variant="quiet"
-              size="caption"
-              onClick={onQuantizeSelectedNotes}
-              disabled={!canQuantizeSelectedNotes}
-              focusableWhenDisabled
-              aria-label={`Quantize ${noteLabel} to ${snapLabel}`}
-            />
-          }
-        >
-          Quantize
-        </TooltipTrigger>
-        <TooltipContent side="bottom">
-          {snapBeats === null
-            ? "Enable snap to quantize selected notes"
-            : `Quantize selected notes to ${snapLabel}`}
-        </TooltipContent>
-      </Tooltip>
+      <QuantizeControls
+        noteLabel={noteLabel}
+        snapMode={snapMode}
+        feel={quantizeFeel}
+        onFeelChange={onQuantizeFeelChange}
+        onQuantize={onQuantizeSelectedNotes}
+      />
       <Tooltip>
         <TooltipTrigger
           render={
@@ -147,9 +135,9 @@ export function PianoRollHeader({
   velocityReadout,
   onVelocityChange,
   onVelocityCommit,
-  canQuantizeSelectedNotes,
-  snapLabel,
-  snapBeats,
+  snapMode,
+  quantizeFeel,
+  onQuantizeFeelChange,
   onQuantizeSelectedNotes,
   onDeleteSelectedNotes,
   horizontalZoomPercent,
@@ -203,9 +191,9 @@ export function PianoRollHeader({
               velocityReadout={velocityReadout}
               onVelocityChange={onVelocityChange}
               onVelocityCommit={onVelocityCommit}
-              canQuantizeSelectedNotes={canQuantizeSelectedNotes}
-              snapLabel={snapLabel}
-              snapBeats={snapBeats}
+              snapMode={snapMode}
+              quantizeFeel={quantizeFeel}
+              onQuantizeFeelChange={onQuantizeFeelChange}
               onQuantizeSelectedNotes={onQuantizeSelectedNotes}
               onDeleteSelectedNotes={onDeleteSelectedNotes}
             />
@@ -229,7 +217,7 @@ export function PianoRollHeader({
             tooltip={`Pitch height zoom · ${PIANO_GESTURE_HELP}`}
           />
           <span className="editor-detail-meta font-mono tabular-nums">
-            {pitchRangeLabel()} · Snap {snapLabel}
+            {pitchRangeLabel()} · Snap {SNAP_GRIDS[snapMode].label}
           </span>
         </div>
       )}

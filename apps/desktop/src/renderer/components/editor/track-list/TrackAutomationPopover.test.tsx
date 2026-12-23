@@ -15,7 +15,7 @@ vi.mock("@/lib/audio/playback-engine", () => ({
 }));
 
 vi.mock("@/hooks/useArrangementSession", () => ({
-  useArrangementSession: () => ({ snapMode: "quarter-beat" as const }),
+  useArrangementSession: () => ({ snapMode: "1/16" as const }),
 }));
 
 describe("TrackAutomationPopover", () => {

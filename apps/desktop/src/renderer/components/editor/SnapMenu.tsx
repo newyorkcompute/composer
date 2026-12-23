@@ -8,27 +8,16 @@ import {
   MenuRadioItem,
   MenuTrigger,
 } from "@/components/ui/menu";
-import {
-  useArrangementSession,
-  type SnapMode,
-} from "@/hooks/useArrangementSession";
-
-const SNAP_OPTIONS: { mode: SnapMode; label: string; description: string }[] = [
-  { mode: "bar", label: "Bar", description: "Snap to bar lines" },
-  { mode: "beat", label: "Beat", description: "Snap to beats" },
-  { mode: "quarter-beat", label: "1/4", description: "Snap to 1/4 beat" },
-  { mode: "off", label: "Off", description: "No snap" },
-];
+import { useArrangementSession } from "@/hooks/useArrangementSession";
+import { SNAP_GRIDS, SNAP_MODES, type SnapMode } from "@/lib/editor/snap-grid";
 
 export function SnapMenu() {
   const { snapMode, setSnapMode } = useArrangementSession();
-  const activeSnap =
-    SNAP_OPTIONS.find((option) => option.mode === snapMode) ?? SNAP_OPTIONS[1]!;
 
   return (
     <Menu>
       <MenuTrigger variant="ghost" size="sm">
-        Snap {activeSnap.label}
+        Snap {SNAP_GRIDS[snapMode].label}
         <ChevronDown size={14} className="opacity-60" aria-hidden />
       </MenuTrigger>
       <MenuContent align="start" className="w-44" aria-label="Snap grid">
@@ -38,17 +27,17 @@ export function SnapMenu() {
           onValueChange={(next) => setSnapMode(next as SnapMode)}
           tight
         >
-          {SNAP_OPTIONS.map((option) => (
+          {SNAP_MODES.map((mode) => (
             <MenuRadioItem
-              key={option.mode}
-              value={option.mode}
-              label={option.label}
+              key={mode}
+              value={mode}
+              label={SNAP_GRIDS[mode].label}
               closeOnSelect
             >
               <span className="flex flex-col items-start gap-0.5">
-                <span>{option.label}</span>{" "}
+                <span>{SNAP_GRIDS[mode].label}</span>{" "}
                 <span className="text-xs font-normal text-muted-foreground">
-                  {option.description}
+                  {SNAP_GRIDS[mode].description}
                 </span>
               </span>
             </MenuRadioItem>
