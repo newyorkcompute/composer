@@ -1,3 +1,4 @@
+import { simulateReadableStream, type TextStreamPart, type ToolSet } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AgentStreamRequest } from "@composer/desktop/shared/agent-chat";
@@ -21,6 +22,12 @@ const baseRequest: AgentStreamRequest = {
   ],
   context: buildCompactProjectContext(DEMO_PROJECT),
 };
+
+const textDelta = { type: "text-delta", id: "m2", text: "hi" } as const;
+
+function streamResult(parts: TextStreamPart<ToolSet>[]) {
+  return { stream: simulateReadableStream({ chunks: parts }) };
+}
 
 const chatModel = {
   model: "test-model",
@@ -54,11 +61,7 @@ describe("AgentService", () => {
   });
 
   it("sends the active music provider guidance on stream", async () => {
-    const streamText = vi.fn().mockReturnValue({
-      toUIMessageStream: async function* () {
-        yield { type: "text-delta", id: "m2", delta: "hi" };
-      },
-    });
+    const streamText = vi.fn().mockReturnValue(streamResult([textDelta]));
     const service = new AgentService({
       chatProvider,
       getActiveMusicProviderId: async () => "lyria",
@@ -73,7 +76,7 @@ describe("AgentService", () => {
 
     expect(streamText).toHaveBeenCalledWith(
       expect.objectContaining({
-        system: expect.stringContaining("Google Lyria"),
+        instructions: expect.stringContaining("Google Lyria"),
       }),
     );
   });
@@ -86,9 +89,7 @@ describe("AgentService", () => {
       turns: Array<{ role: "user" | "assistant"; text: string }>,
       selectedTrackIds: string[] = [],
     ) {
-      const streamText = vi.fn().mockReturnValue({
-        toUIMessageStream: async function* () {},
-      });
+      const streamText = vi.fn().mockReturnValue(streamResult([]));
       const service = new AgentService({
         chatProvider,
         streamText,
@@ -169,11 +170,7 @@ describe("AgentService", () => {
 
   it("uses resolved config per stream without restart", async () => {
     let configured = false;
-    const streamText = vi.fn().mockReturnValue({
-      toUIMessageStream: async function* () {
-        yield { type: "text-delta", id: "m2", delta: "hi" };
-      },
-    });
+    const streamText = vi.fn().mockReturnValue(streamResult([textDelta]));
     const service = new AgentService({
       chatProvider: {
         ...chatProvider,
@@ -228,18 +225,16 @@ describe("AgentService", () => {
 
   it("sends done when the stream is aborted mid-turn", async () => {
     const streamText = vi.fn().mockImplementation(({ abortSignal }) => ({
-      toUIMessageStream: async function* () {
-        yield { type: "text-delta", id: "m2", delta: "hi" };
-        await new Promise<void>((resolve, reject) => {
-          const onAbort = () =>
-            reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
-          if (abortSignal.aborted) {
-            onAbort();
-            return;
-          }
-          abortSignal.addEventListener("abort", onAbort, { once: true });
-        });
-      },
+      stream: new ReadableStream({
+        start(controller) {
+          controller.enqueue(textDelta);
+          abortSignal.addEventListener(
+            "abort",
+            () => controller.error(new DOMException("aborted", "AbortError")),
+            { once: true },
+          );
+        },
+      }),
     }));
     const send = vi.fn();
     const service = new AgentService({

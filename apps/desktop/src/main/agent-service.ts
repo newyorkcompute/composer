@@ -2,6 +2,7 @@ import {
   convertToModelMessages,
   streamText,
   tool,
+  toUIMessageStream,
   type FlexibleSchema,
   type ToolSet,
   type UIMessage,
@@ -194,7 +195,7 @@ export class AgentService {
       const result = this.runStreamText({
         model: chatModel.model,
         providerOptions: chatModel.providerOptions,
-        system: `${buildAgentSystemPrompt(await this.getActiveMusicProviderId())}\n\n${formatProjectContext(request.context, request.contextRefs)}`,
+        instructions: `${buildAgentSystemPrompt(await this.getActiveMusicProviderId())}\n\n${formatProjectContext(request.context, request.contextRefs)}`,
         messages: await convertToModelMessages(request.messages as UIMessage[], {
           ignoreIncompleteToolCalls: true,
         }),
@@ -204,7 +205,8 @@ export class AgentService {
         onError: () => undefined,
       });
 
-      for await (const chunk of result.toUIMessageStream({
+      for await (const chunk of toUIMessageStream({
+        stream: result.stream,
         sendReasoning: true,
         onError: (error) => toSafeErrorMessage(error, chatModel),
       })) {

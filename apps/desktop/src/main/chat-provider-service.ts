@@ -1,4 +1,4 @@
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createGoogle } from "@ai-sdk/google";
 import type { LanguageModel, streamText } from "ai";
 
 import type { AgentStatus } from "@composer/desktop/shared/agent-chat";
@@ -69,7 +69,7 @@ export class ChatProviderService {
   private async geminiModel(): Promise<ChatModel> {
     const apiKey = await this.deps.gemini.resolveApiKey();
     return {
-      model: createGoogleGenerativeAI({ apiKey })(GEMINI_CHAT_MODEL),
+      model: createGoogle({ apiKey })(GEMINI_CHAT_MODEL),
       // The model thinks hard by default, which makes simple requests slow.
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
       redact: (text) => redactSensitiveText(text, apiKey),
