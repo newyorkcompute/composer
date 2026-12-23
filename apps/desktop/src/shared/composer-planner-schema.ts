@@ -73,7 +73,7 @@ export const composerProjectContextSchema = z
     scale: z.string().min(1).max(64),
     barRange: barRangeSchema.nullable(),
     selectedTrackIds: z.array(boundedIdSchema).max(32),
-    tracks: z.array(trackSummarySchema).min(1).max(64),
+    tracks: z.array(trackSummarySchema).max(64),
     tracksTruncated: z.boolean(),
     selectedTracksTruncated: z.boolean(),
     scopeFingerprint: z.string().min(1).max(512),

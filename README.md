@@ -32,7 +32,7 @@ Most AI music tools are one-shot generators: you get a clip, and then you're stu
 | Arrangement | Multitrack timeline for audio and MIDI, with cycle playback and undo |
 | Loops | Browse local sample folders and drag them in. Loops up to 90 seconds with a clear tempo match the project BPM; switch a matched loop back with **Original speed** |
 | AI audio | Generate songs and parts, add layers, edit selected bars, use a clip as a reference, and split stems. A single generated clip lands right on the timeline, with undo. Stems and combined results wait for **Apply** or **Reject** |
-| AI MIDI | Ask chat for drums, bass, chords, and melodies as editable notes, previewed before you apply them |
+| AI MIDI | Ask chat for MIDI drums, bass, chords, or melodies to get editable notes, previewed before you apply them |
 | Recording | Record from the playhead (`R`) onto the selected audio or MIDI track. With no track selected, audio goes to a new track |
 | Mixing | Volume and pan automation, plus EQ, compressor, and reverb on each track |
 | Piano roll | Note, velocity, and quantize editing |

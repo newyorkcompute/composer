@@ -110,8 +110,9 @@ export function formatProjectContext(
     `Key/scale: ${context.key} ${context.scale}`,
     `Selection scope: ${scope}`,
     `Selected tracks: ${selectedTracks}${context.selectedTracksTruncated ? " (truncated)" : ""}`,
-    `Tracks${context.tracksTruncated ? " (truncated)" : ""}:`,
-    trackLines,
+    ...(context.tracks.length > 0
+      ? [`Tracks${context.tracksTruncated ? " (truncated)" : ""}:`, trackLines]
+      : ["Tracks: none yet. Tools that add audio create their own track."]),
     "",
     formatScopedOverviewForPrompt(context.scopedOverview),
     "",

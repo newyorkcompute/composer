@@ -33,6 +33,10 @@ describe("AgentService", () => {
     expect(buildAgentSystemPrompt()).not.toContain("Google Lyria");
   });
 
+  it.each(["elevenlabs", "lyria"] as const)("prefers audio over MIDI with %s", (id) => {
+    expect(buildAgentSystemPrompt(id)).toContain("Audio comes first.");
+  });
+
   it("tells the agent to avoid ElevenLabs-only tools when Lyria is active", () => {
     const prompt = buildAgentSystemPrompt("lyria");
     expect(prompt).toContain("Google Lyria");

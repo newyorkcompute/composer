@@ -34,6 +34,9 @@ const optionalBarRange = barRangeSchema
     "Bar range to operate on (0-based startBar, exclusive endBar). Defaults to the user's timeline selection.",
   );
 
+const MIDI_ONLY =
+  "Only for when the user wants MIDI. For a sound or a part in general, make audio.";
+
 const newTakeOfClipId = z
   .string()
   .min(1)
@@ -158,7 +161,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateChords: {
     description:
-      "Generate a diatonic chord pad/stab MIDI clip as a non-destructive preview the user can apply or reject. Returns affectedClips and followUpScope for the current call only—after Apply, use editNotes on the selected clip without re-briefing.",
+      `${MIDI_ONLY} Generate a diatonic chord MIDI clip as a non-destructive preview the user can apply or reject. Returns affectedClips and followUpScope for the current call only—after Apply, use editNotes on the selected clip without re-briefing.`,
     inputSchema: z.object({
       barRange: optionalBarRange,
       trackId: optionalTrackId,
@@ -167,7 +170,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateBass: {
     description:
-      "Generate a root-focused bass groove MIDI clip as a non-destructive preview. Returns affectedClips and followUpScope for the current call only—after Apply, use editNotes on the selected clip without re-briefing.",
+      `${MIDI_ONLY} Generate a root-focused bass groove MIDI clip as a non-destructive preview. Returns affectedClips and followUpScope for the current call only—after Apply, use editNotes on the selected clip without re-briefing.`,
     inputSchema: z.object({
       barRange: optionalBarRange,
       trackId: optionalTrackId,
@@ -176,7 +179,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateDrums: {
     description:
-      "Generate a drum pattern MIDI clip (four-on-the-floor or breakbeat) as a non-destructive preview. Returns affectedClips and followUpScope for the current call only—after Apply, refine with editNotes (e.g. quieter hats) without re-briefing.",
+      `${MIDI_ONLY} Generate a drum pattern MIDI clip (four-on-the-floor or breakbeat) as a non-destructive preview. Returns affectedClips and followUpScope for the current call only—after Apply, refine with editNotes (e.g. quieter hats) without re-briefing.`,
     inputSchema: z.object({
       barRange: optionalBarRange,
       trackId: optionalTrackId,
@@ -186,7 +189,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateMelodyContinuation: {
     description:
-      "Extend or write a lead melody that fits the existing bass/chords in scope, as a non-destructive preview. Provide melodyDirection derived from the user's wording. Returns affectedClips and followUpScope for the current call only—after Apply, use editNotes without re-briefing.",
+      `${MIDI_ONLY} Extend or write a MIDI lead melody that fits the existing bass/chords in scope, as a non-destructive preview. Provide melodyDirection derived from the user's wording. Returns affectedClips and followUpScope for the current call only—after Apply, use editNotes without re-briefing.`,
     inputSchema: z.object({
       barRange: optionalBarRange,
       trackId: optionalTrackId,

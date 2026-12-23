@@ -85,6 +85,8 @@ import {
   type ProjectStore,
   type TrackId,
   type AudioClip,
+  type StoreAction,
+  projectReducer,
   resolveProject,
   sourceDurationForAudioClip,
 } from "@/lib/project";
@@ -1449,8 +1451,11 @@ export async function executeChatTool(
           endBar,
           ...(color ? { color } : {}),
         };
-        deps.dispatch({ type: "ADD_SECTION", section });
-        return sectionsResult(deps, `Added section "${sectionName}".`);
+        return changeSections(
+          deps,
+          { type: "ADD_SECTION", section },
+          `Added section "${sectionName}".`,
+        );
       }
 
       case "updateSection": {
@@ -1460,32 +1465,38 @@ export async function executeChatTool(
           startBar?: number;
           endBar?: number;
         };
-        deps.dispatch({ type: "UPDATE_SECTION", sectionId, ...rest });
-        return sectionsResult(deps, "Updated section.");
+        return changeSections(
+          deps,
+          { type: "UPDATE_SECTION", sectionId, ...rest },
+          "Updated section.",
+        );
       }
 
       case "removeSection": {
         const { sectionId } = input as { sectionId: string };
-        deps.dispatch({ type: "REMOVE_SECTION", sectionId });
-        return sectionsResult(deps, "Removed section.");
+        return changeSections(
+          deps,
+          { type: "REMOVE_SECTION", sectionId },
+          "Removed section.",
+        );
       }
 
       case "setTempo": {
         const { tempo } = input as { tempo: number };
-        deps.dispatch({ type: "SET_TEMPO", tempo });
-        return { ok: true, tempo: deps.getStore().committed.tempo };
+        const project = dispatchAndRead(deps, { type: "SET_TEMPO", tempo });
+        return { ok: true, tempo: project.tempo };
       }
 
       case "setKey": {
         const { key } = input as { key: never };
-        deps.dispatch({ type: "SET_KEY", key });
-        return { ok: true, key: deps.getStore().committed.key };
+        const project = dispatchAndRead(deps, { type: "SET_KEY", key });
+        return { ok: true, key: project.key };
       }
 
       case "setScale": {
         const { scale } = input as { scale: never };
-        deps.dispatch({ type: "SET_SCALE", scale });
-        return { ok: true, scale: deps.getStore().committed.scale };
+        const project = dispatchAndRead(deps, { type: "SET_SCALE", scale });
+        return { ok: true, scale: project.scale };
       }
 
       case "repeatClips": {
@@ -1739,15 +1750,32 @@ export async function executeChatTool(
   }
 }
 
-function sectionsResult(deps: ChatToolDeps, summary: string): ToolResult {
-  return {
-    ok: true,
-    summary,
-    sections: deps.getStore().committed.sections.map((section) => ({
-      id: section.id,
-      name: section.name,
-      startBar: section.startBar,
-      endBar: section.endBar,
-    })),
-  };
+/** `getStore` only shows a change after React renders, so work out the result here. */
+function dispatchAndRead(deps: ChatToolDeps, action: StoreAction): Project {
+  const { committed } = projectReducer(deps.getStore(), action);
+  deps.dispatch(action);
+  return committed;
+}
+
+function changeSections(
+  deps: ChatToolDeps,
+  action: StoreAction,
+  summary: string,
+): ToolResult {
+  const before = deps.getStore().committed;
+  const project = dispatchAndRead(deps, action);
+  const sections = project.sections.map(({ id, name, startBar, endBar }) => ({
+    id,
+    name,
+    startBar,
+    endBar,
+  }));
+  if (project === before) {
+    return {
+      ok: false,
+      error: "Nothing changed. Check the section id, and that the bars are free.",
+      sections,
+    };
+  }
+  return { ok: true, summary, sections };
 }
