@@ -11,6 +11,7 @@ import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { chatContextRefKey, formatContextRefLabel } from "@/lib/agent/chat-context-refs";
+import { findTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import type { Track } from "@/lib/project";
 import { InpaintContextChip } from "./InpaintContextChip";
 import { ReferenceConditioningContextChip } from "./ReferenceConditioningContextChip";
@@ -31,6 +32,8 @@ interface ChatContextChipsProps {
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
   audioStemSeparationTarget: AudioStemSeparationTarget | null | undefined;
   audioTrack: Track | null | undefined;
+  /** The project's tracks, for coloring each chip like its track. */
+  tracks: readonly Track[];
   referenceConditioningClipName?: string | null;
   stemSeparationClipName?: string | null;
   onDismissContextRef: (ref: AgentContextRef) => void;
@@ -47,6 +50,7 @@ export function ChatContextChips({
   audioReferenceConditioningTarget,
   audioStemSeparationTarget,
   audioTrack,
+  tracks,
   referenceConditioningClipName,
   stemSeparationClipName,
   onDismissContextRef,
@@ -76,6 +80,12 @@ export function ChatContextChips({
             composer
             removable
             data-context-kind={mediaKind ?? undefined}
+            style={{
+              "--track-accent": findTrackHeaderAccentColor(
+                "trackId" in ref ? ref.trackId : undefined,
+                tracks,
+              ),
+            }}
           >
             <span>{label}</span>
             <Button
@@ -132,6 +142,7 @@ export function ChatContextChips({
           composer
           removable
           data-context-kind="audio"
+          style={{ "--track-accent": findTrackHeaderAccentColor(audioTrack.id, tracks) }}
         >
           <span>
             Audio → {audioTrack.name} ·{" "}

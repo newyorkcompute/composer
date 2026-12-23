@@ -213,6 +213,7 @@ export const ChatPanel = memo(function ChatPanel({
         audioReferenceConditioningTarget={audioReferenceConditioningTarget}
         audioStemSeparationTarget={audioStemSeparationTarget}
         audioTrack={viewModel.audioTrack}
+        tracks={viewModel.store.committed.tracks}
         referenceConditioningClipName={viewModel.referenceConditioningClip?.name}
         stemSeparationClipName={viewModel.stemSeparationClip?.name}
         onPromptChange={viewModel.setPrompt}

@@ -16,7 +16,7 @@ const payload: ClipContextMenuPayload = {
 
 describe("clip context menu actions", () => {
   it("parses color action values", () => {
-    expect(parseClipContextMenuColor(`color:${PALETTE.red500}`)).toBe(PALETTE.red500);
+    expect(parseClipContextMenuColor(`color:${PALETTE.coral}`)).toBe(PALETTE.coral);
   });
 
   it("dispatches reset and color handlers", () => {
@@ -25,14 +25,14 @@ describe("clip context menu actions", () => {
     const handlers = { onSetColor, onResetColor };
 
     runClipContextMenuAction(
-      `color:${PALETTE.yellow500}`,
+      `color:${PALETTE.amber}`,
       payload,
       handlers,
     );
     expect(onSetColor).toHaveBeenCalledWith(
       payload.trackId,
       payload.clipId,
-      PALETTE.yellow500,
+      PALETTE.amber,
     );
 
     runClipContextMenuAction(CLIP_CONTEXT_MENU_RESET_COLOR, payload, handlers);

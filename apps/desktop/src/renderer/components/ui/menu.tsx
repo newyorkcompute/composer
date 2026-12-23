@@ -25,18 +25,6 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { mergePartClassName } from "@/components/ui/merge-part-class-name";
 import { cn } from "@/lib/utils";
-import { PALETTE } from "@/lib/ui/palette";
-
-const SWATCH_CLASS: Record<string, string> = {
-  [PALETTE.blue400]: "bg-(--blue-400)",
-  [PALETTE.blue500]: "bg-(--blue-500)",
-  [PALETTE.green500]: "bg-(--green-500)",
-  [PALETTE.yellow500]: "bg-(--yellow-500)",
-  [PALETTE.red500]: "bg-(--red-500)",
-  [PALETTE.pink500]: "bg-(--pink-500)",
-  [PALETTE.tan500]: "bg-(--tan-500)",
-  [PALETTE.neutral400]: "bg-(--neutral-400)",
-};
 
 const Menu = UiMenu;
 const MenuItemIndicator = UiMenuItemIndicator;
@@ -179,6 +167,7 @@ function MenuItem({
   compact = false,
   stack = false,
   swatch,
+  style,
   ...props
 }: React.ComponentProps<typeof UiMenuItem> & {
   compact?: boolean;
@@ -196,13 +185,11 @@ function MenuItem({
           // background is more specific than the swatch fill and would cover it.
           !swatch && "data-highlighted:bg-muted",
           swatch &&
-            cn(
-              "h-5 min-h-0 justify-center rounded-[3px] border border-(--base-white)/20 p-0 data-highlighted:ring-2 data-highlighted:ring-ring data-highlighted:ring-offset-1 data-highlighted:ring-offset-popover",
-              SWATCH_CLASS[swatch],
-            ),
+            "h-5 min-h-0 justify-center rounded-[3px] border border-(--base-white)/20 bg-(--menu-swatch) p-0 data-highlighted:ring-2 data-highlighted:ring-ring data-highlighted:ring-offset-1 data-highlighted:ring-offset-popover",
         ),
         className,
       )}
+      style={swatch ? { ...style, "--menu-swatch": swatch } : style}
       {...props}
     />
   );

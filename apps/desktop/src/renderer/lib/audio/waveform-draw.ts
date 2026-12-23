@@ -146,14 +146,14 @@ function drawWaveformPeaksSegment(
   amplitudeScale: number,
   waveformLeft: number,
   waveformWidth: number,
-  fillStyle: string,
+  opacity: number,
 ): void {
   const peakCount = peaks.length / 2;
   if (peakCount === 0 || waveformWidth <= 0) return;
 
   const waveformRight = waveformLeft + waveformWidth;
-  ctx.fillStyle = fillStyle;
   ctx.save();
+  ctx.globalAlpha = opacity;
   ctx.beginPath();
   ctx.rect(waveformLeft, 0, waveformWidth, height);
   ctx.clip();
@@ -185,6 +185,7 @@ function drawWaveformPeaksSegment(
   ctx.restore();
 }
 
+/** Draws the peaks in the context's current fill color. */
 export function drawWaveform(
   ctx: CanvasRenderingContext2D,
   peaks: Float32Array,
@@ -216,7 +217,7 @@ export function drawWaveform(
     amplitudeScale,
     waveformLeft,
     waveformWidth,
-    "rgb(255 255 255 / 88%)",
+    0.88,
   );
   drawFadeOverlays(
     ctx,
@@ -230,6 +231,7 @@ export function drawWaveform(
   );
 }
 
+/** Draws the peaks in the context's current fill color, with repeats fainter. */
 export function drawLoopedWaveform(
   ctx: CanvasRenderingContext2D,
   segments: readonly LoopedWaveformSegment[],
@@ -268,7 +270,7 @@ export function drawLoopedWaveform(
       amplitudeScale,
       segment.waveformLeft,
       segment.waveformWidth,
-      segment.isRepeat ? "rgb(255 255 255 / 54%)" : "rgb(255 255 255 / 88%)",
+      segment.isRepeat ? 0.54 : 0.88,
     );
   }
 

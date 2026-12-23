@@ -40,6 +40,8 @@ type AudioClipWaveformProps = {
    * `source` maps time proportionally so clip regions past the file stay empty.
    */
   fit?: "stretch" | "source";
+  /** The track or clip color. The CSS ink follows it, so a change repaints the peaks. */
+  accentColor?: string;
   className?: string;
 };
 
@@ -64,6 +66,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
   fadeOutBeats = 0,
   alignment,
   fit = "source",
+  accentColor,
   className,
 }: AudioClipWaveformProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -231,6 +234,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     const scaleX = layout.cssWidth > 0 ? layout.canvasWidth / layout.cssWidth : layout.dpr;
     const scaleY = layout.cssHeight > 0 ? layout.canvasHeight / layout.cssHeight : layout.dpr;
     ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+    ctx.fillStyle = getComputedStyle(canvas).color;
 
     const isLooping =
       drawLoopLengthBeats != null &&
@@ -364,7 +368,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
 
   useEffect(() => {
     redraw();
-  }, [redraw]);
+  }, [accentColor, redraw]);
 
   useEffect(() => subscribeWaveformViewport(redraw), [redraw]);
 

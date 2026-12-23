@@ -20,6 +20,7 @@ import { ClipBlockRightEdgeHandles } from "./ClipBlockRightEdgeHandles";
 
 export type ClipBlockAudioLayerProps = {
   clipId: string;
+  clipColor: string;
   audioClip: AudioClip;
   durationBeats: number;
   clipWidthPx: number;
@@ -36,6 +37,7 @@ export type ClipBlockAudioLayerProps = {
 
 export function ClipBlockAudioLayer({
   clipId,
+  clipColor,
   audioClip,
   durationBeats,
   clipWidthPx,
@@ -67,6 +69,7 @@ export function ClipBlockAudioLayer({
     <>
       <AudioClipWaveform
         clipId={clipId}
+        accentColor={clipColor}
         assetPath={audioClip.assetPath}
         cacheNamespace={cacheNamespace}
         sourceOffsetBeats={audioClip.sourceOffsetBeats ?? 0}
