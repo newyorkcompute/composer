@@ -1,14 +1,5 @@
-import SignalsmithStretch from "signalsmith-stretch";
-import stretchWorkletUrl from "signalsmith-stretch?url";
-
-// The library defaults to a blob: worklet, which the app's CSP blocks.
-SignalsmithStretch.moduleUrl = stretchWorkletUrl;
-
-/** Silence around the audio; without it the stretcher swallows a hit on the first beat. */
-const PADDING_SECONDS = 0.25;
-
-/** With the library's own settings, bass notes land up to half a semitone off. */
-const REPITCH_BLOCKS = { blockMs: 160, intervalMs: 32 };
+import { runWorker } from "@/lib/music/run-worker";
+import type { StretchInput } from "./stretch-samples";
 
 /**
  * Render `buffer` at `rate` (2 is twice as fast), moving its pitch only by `semitones`.
@@ -21,37 +12,26 @@ export async function stretchAudioBuffer(
   semitones: number,
 ): Promise<AudioBuffer> {
   const { numberOfChannels, sampleRate } = buffer;
-  const length = Math.max(1, Math.round(buffer.length / rate));
-  const paddingLength = Math.round(PADDING_SECONDS * sampleRate);
-  const sourcePaddingLength = Math.round(paddingLength * rate);
-  const context = new OfflineAudioContext(
-    numberOfChannels,
-    length + 2 * paddingLength,
+  const input: StretchInput = {
+    channels: Array.from({ length: numberOfChannels }, (_, channel) =>
+      buffer.getChannelData(channel).slice(),
+    ),
     sampleRate,
-  );
-  const node = await SignalsmithStretch(context, {
-    numberOfInputs: 0,
-    numberOfOutputs: 1,
-    outputChannelCount: [numberOfChannels],
-  });
-  if (semitones !== 0) await node.configure(REPITCH_BLOCKS);
-  await node.addBuffers(
-    Array.from({ length: numberOfChannels }, (_, channel) => {
-      const padded = new Float32Array(buffer.length + 2 * sourcePaddingLength);
-      padded.set(buffer.getChannelData(channel), sourcePaddingLength);
-      return padded;
+    rate,
+    semitones,
+  };
+  const channels = await runWorker<StretchInput, Float32Array<ArrayBuffer>[]>(
+    new Worker(new URL("./stretch-samples.worker.ts", import.meta.url), {
+      type: "module",
     }),
+    input,
+    input.channels.map((samples) => samples.buffer as ArrayBuffer),
   );
-  await node.schedule({ output: 0, active: true, input: 0, rate, semitones });
-  node.connect(context.destination);
-  const rendered = await context.startRendering();
-
-  const stretched = context.createBuffer(numberOfChannels, length, sampleRate);
-  for (let channel = 0; channel < numberOfChannels; channel += 1) {
-    stretched.copyToChannel(
-      rendered.getChannelData(channel).subarray(paddingLength),
-      channel,
-    );
-  }
+  const stretched = new AudioBuffer({
+    numberOfChannels,
+    length: channels[0]!.length,
+    sampleRate,
+  });
+  channels.forEach((samples, channel) => stretched.copyToChannel(samples, channel));
   return stretched;
 }
