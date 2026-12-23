@@ -104,7 +104,7 @@ describe("zoomPercent", () => {
   it("returns percentage relative to baseline", () => {
     expect(zoomPercent(24, DEFAULT_PIXELS_PER_BEAT)).toBe(100);
     expect(zoomPercent(48, DEFAULT_PIXELS_PER_BEAT)).toBe(200);
-    expect(zoomPercent(56, DEFAULT_TRACK_ROW_HEIGHT)).toBe(100);
+    expect(zoomPercent(60, DEFAULT_TRACK_ROW_HEIGHT)).toBe(100);
   });
 });
 

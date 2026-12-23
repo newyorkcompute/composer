@@ -21,9 +21,14 @@ export function linearTrackVolumeToDb(linearGain: number): number {
   return clampTrackVolumeDb(20 * Math.log10(linearGain));
 }
 
-export function formatTrackVolumeDb(decibels: number): string {
+/** The level without its unit, for narrow readouts. */
+export function formatTrackVolumeValue(decibels: number): string {
   const clamped = clampTrackVolumeDb(decibels);
   const rounded = Math.abs(clamped) < 0.05 ? 0 : clamped;
   const sign = rounded > 0 ? "+" : rounded < 0 ? "−" : "";
-  return `${sign}${Math.abs(rounded).toFixed(1)} dB`;
+  return `${sign}${Math.abs(rounded).toFixed(1)}`;
+}
+
+export function formatTrackVolumeDb(decibels: number): string {
+  return `${formatTrackVolumeValue(decibels)} dB`;
 }

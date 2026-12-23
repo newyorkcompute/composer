@@ -231,16 +231,16 @@ describe("composerPanelMobileBounds", () => {
 });
 
 describe("trackHeaderBounds", () => {
-  it("keeps the default width at 200px on wide editor areas", () => {
+  it("uses the default width on wide editor areas", () => {
     const bounds = trackHeaderBounds(1200);
     expect(bounds.default).toBe(TRACK_HEADER_DEFAULT_WIDTH);
     expect(bounds.min).toBe(TRACK_HEADER_MIN_WIDTH);
   });
 
   it("caps width to leave room for the clip timeline", () => {
-    const bounds = trackHeaderBounds(500);
+    const bounds = trackHeaderBounds(540);
     expect(bounds.max).toBeLessThanOrEqual(TRACK_HEADER_MAX_WIDTH_CAP);
-    expect(bounds.max).toBeLessThanOrEqual(500 - TRACK_HEADER_CLIP_MIN_WIDTH);
+    expect(bounds.max).toBeLessThanOrEqual(540 - TRACK_HEADER_CLIP_MIN_WIDTH);
   });
 
   it("uses the minimum width when the editor area is very narrow", () => {

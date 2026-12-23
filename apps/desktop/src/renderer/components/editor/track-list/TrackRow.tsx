@@ -1,7 +1,6 @@
 "use client";
 
 import { memo, useRef, useState, type KeyboardEvent } from "react";
-import { AudioWaveform, Music2 } from "lucide-react";
 import {
   createMenuController,
   Menu,
@@ -118,7 +117,7 @@ export const TrackRow = memo(function TrackRow({
         dragging={isDragging}
         inaudible={!isAudible}
         density={rowDensity}
-        style={{ "--track-row-height": `${trackRowHeight}px` }}
+        style={{ "--track-row-height": `${trackRowHeight}px`, "--track-accent": accentColor }}
         role="row"
         tabIndex={0}
         aria-label={`${track.name} track`}
@@ -131,17 +130,7 @@ export const TrackRow = memo(function TrackRow({
         onDoubleClick={openTrack}
         onKeyDown={handleRowKeyDown}
       >
-        <div
-          className="editor-track-type-tile"
-          style={{ "--track-accent": accentColor }}
-          aria-hidden
-        >
-          {track.kind === "audio" ? (
-            <AudioWaveform className="editor-track-type-icon" strokeWidth={2.25} />
-          ) : (
-            <Music2 className="editor-track-type-icon" strokeWidth={2.25} />
-          )}
-        </div>
+        <div className="editor-track-color-bar" aria-hidden />
 
         <TrackRowIdentity
           track={track}
@@ -157,40 +146,6 @@ export const TrackRow = memo(function TrackRow({
           }}
           onStartRename={startRename}
         />
-
-        <div className="editor-track-fx">
-          <TrackAutomationPopover
-            track={track}
-            project={project}
-            dispatch={dispatch}
-            activeTarget={automationUi.visible ? automationUi.target : null}
-            isLaneVisible={automationUi.visible && automationUi.trackId === track.id}
-          />
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <TrackDevicesButton
-                  active={activeInsertCount > 0}
-                  onClick={(event) => {
-                    stopRowOverlay(event);
-                    onOpenDevices(track.id);
-                  }}
-                  onPointerDown={stopRowOverlay}
-                  onDoubleClick={stopRowOverlay}
-                  aria-label={`${track.name} devices (${activeInsertCount} on)`}
-                />
-              }
-            >
-              FX
-              {activeInsertCount > 0 ? (
-                <span className="editor-track-fx-count" aria-hidden>
-                  {activeInsertCount}
-                </span>
-              ) : null}
-            </TooltipTrigger>
-            <TooltipContent>Devices</TooltipContent>
-          </Tooltip>
-        </div>
 
         <div className="editor-track-ms">
           <Tooltip>
@@ -232,6 +187,35 @@ export const TrackRow = memo(function TrackRow({
               S
             </TooltipTrigger>
             <TooltipContent>{track.solo ? "Unsolo" : "Solo"}</TooltipContent>
+          </Tooltip>
+        </div>
+
+        <div className="editor-track-fx">
+          <TrackAutomationPopover
+            track={track}
+            project={project}
+            dispatch={dispatch}
+            activeTarget={automationUi.visible ? automationUi.target : null}
+            isLaneVisible={automationUi.visible && automationUi.trackId === track.id}
+          />
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <TrackDevicesButton
+                  active={activeInsertCount > 0}
+                  onClick={(event) => {
+                    stopRowOverlay(event);
+                    onOpenDevices(track.id);
+                  }}
+                  onPointerDown={stopRowOverlay}
+                  onDoubleClick={stopRowOverlay}
+                  aria-label={`${track.name} devices (${activeInsertCount} on)`}
+                />
+              }
+            >
+              FX{activeInsertCount > 0 ? ` ${activeInsertCount}` : null}
+            </TooltipTrigger>
+            <TooltipContent>Devices</TooltipContent>
           </Tooltip>
         </div>
 

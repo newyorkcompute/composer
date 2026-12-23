@@ -232,7 +232,7 @@ export function TrackList({
             aria-hidden
           >
             <div
-              className="editor-track-type-tile"
+              className="editor-track-color-bar"
               data-reorder-overlay-accent
               aria-hidden
             />

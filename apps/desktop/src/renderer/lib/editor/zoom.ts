@@ -1,5 +1,5 @@
 export const DEFAULT_PIXELS_PER_BEAT = 24;
-export const DEFAULT_TRACK_ROW_HEIGHT = 56;
+export const DEFAULT_TRACK_ROW_HEIGHT = 60;
 
 export const MIN_PIXELS_PER_BEAT = 1;
 export const MAX_PIXELS_PER_BEAT = 64;

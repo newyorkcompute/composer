@@ -14,7 +14,6 @@ import { mergePartClassName } from "@/components/ui/merge-part-class-name";
 const SLIDER_EDITOR_CLASS = {
   master: "editor-master-volume-slider",
   zoom: "editor-zoom-slider",
-  pan: "editor-track-pan-slider",
   volume: "editor-track-volume-slider",
 } as const;
 
