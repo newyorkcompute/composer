@@ -9,23 +9,28 @@ import {
   type TrackMix,
 } from "@/lib/project";
 import type { TrackMixChange } from "@composer/desktop/shared/agent-tools";
-import { clampAutomationTargetValue } from "@composer/desktop/shared/automation-targets";
+import { getAutomationLane } from "@composer/desktop/shared/track-automation";
 
 type MixResult = { ok: true; mix: TrackMix } | { ok: false; error: string };
 
-/** The fader and its automation curve move together, or the curve would undo the change. */
+/**
+ * An active automation curve moves with the fader, or it would undo the change.
+ * A boost stops when the loudest point reaches the top, so the curve keeps its shape.
+ */
 function scaleVolume(track: Track, changeDb: number): Pick<TrackMix, "volume" | "automation"> {
-  const factor = 10 ** (changeDb / 20);
+  const curve = isAutomated(track, "track.volume")
+    ? getAutomationLane(track.automation, "track.volume")
+    : undefined;
+  const loudest = Math.max(track.volume, ...(curve?.points ?? []).map(({ value }) => value));
+  const headroom = Math.max(1, TRACK_VOLUME_MAX_LINEAR / loudest);
+  const factor = Math.min(headroom, 10 ** (changeDb / 20));
   return {
-    volume: Math.min(TRACK_VOLUME_MAX_LINEAR, track.volume * factor),
+    volume: track.volume * factor,
     automation: track.automation.map((lane) =>
-      lane.target === "track.volume"
+      lane === curve
         ? {
             ...lane,
-            points: lane.points.map((point) => ({
-              ...point,
-              value: clampAutomationTargetValue(lane.target, point.value * factor),
-            })),
+            points: lane.points.map((point) => ({ ...point, value: point.value * factor })),
           }
         : lane,
     ),
@@ -45,6 +50,12 @@ function changeMix(track: Track, change: TrackMixChange): MixResult {
   const { volumeDb, changeVolumeDb, pan, eq, compressor, reverb } = change;
   if (track.locked && (eq || compressor || reverb)) {
     return { ok: false, error: `"${track.name}" is locked, so its effects can't change.` };
+  }
+  if (track.locked && changeVolumeDb !== undefined && isAutomated(track, "track.volume")) {
+    return {
+      ok: false,
+      error: `"${track.name}" is locked, so its volume automation can't change.`,
+    };
   }
   if (volumeDb !== undefined && isAutomated(track, "track.volume")) {
     return {

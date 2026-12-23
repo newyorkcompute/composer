@@ -84,6 +84,23 @@ describe("mixTracks", () => {
     ]);
   });
 
+  it("keeps the shape of a curve that has little room to get louder", async () => {
+    const { mix, track } = setup({ automation: [curve("track.volume", 1.6, 0.4)] });
+    await mix({ trackId: DRUMS, changeVolumeDb: 20 });
+    const [loud, quiet] = track().automation[0]!.points.map(({ value }) => value);
+    expect(loud).toBeCloseTo(trackVolumeDbToLinear(6));
+    expect(loud! / quiet!).toBeCloseTo(4);
+    expect(track().volume / loud!).toBeCloseTo(1 / 1.6);
+  });
+
+  it("ignores a curve that is turned off", async () => {
+    const off = { ...curve("track.volume", 2), enabled: false };
+    const { mix, track } = setup({ locked: true, automation: [off] });
+    await mix({ trackId: DRUMS, changeVolumeDb: 3 });
+    expect(track().volume).toBeCloseTo(trackVolumeDbToLinear(3));
+    expect(track().automation).toEqual([off]);
+  });
+
   it("stops at the loudest fader level and reports it", async () => {
     const { mix } = setup();
     expect(await mix({ trackId: DRUMS, changeVolumeDb: 20 })).toMatchObject({
@@ -94,6 +111,12 @@ describe("mixTracks", () => {
   it.each([
     ["an unknown track", {}, { trackId: "missing", pan: 0 }, /not found/],
     ["effects on a locked track", { locked: true }, { trackId: DRUMS, eq: { lowDb: 1 } }, /locked/],
+    [
+      "a volume curve on a locked track",
+      { locked: true, automation: [curve("track.volume", 1)] },
+      { trackId: DRUMS, changeVolumeDb: -3 },
+      /locked/,
+    ],
     [
       "a level that a curve would override",
       { automation: [curve("track.volume", 1)] },
