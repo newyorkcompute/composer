@@ -84,6 +84,15 @@ describe("resolveDropImportOptions", () => {
     expect(guide).toEqual({ startBeat: 8, trackIndex: 0 });
   });
 
+  it("starts the song with the first sound, wherever it is dropped", () => {
+    const { guide, options } = resolveArrangementDrop(400, 130, {
+      ...baseParams,
+      tracks: [],
+    });
+    expect(guide).toEqual({ startBeat: 0, trackIndex: null });
+    expect(options.startBeat).toBe(0);
+  });
+
   it("omits the guide when the pointer is outside the arrangement", () => {
     const { guide } = resolveArrangementDrop(50, 200, baseParams);
     expect(guide).toBeNull();

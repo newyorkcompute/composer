@@ -15,6 +15,7 @@ import {
 } from "@/lib/audio/bounce-engine";
 import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
 import { isRecordActive } from "@/lib/audio/record-lock";
+import { ipcErrorMessage } from "@/lib/ipc-error-message";
 import { exportProjectMidi, projectHasExportableMidi } from "@/lib/midi/io";
 import { assertExportStemBatch, assertExportWavSize } from "../../shared/import-limits";
 import { usePlayback } from "./usePlayback";
@@ -49,6 +50,12 @@ function suggestedExportStem(name: string): string {
   return name.replace(/\s+/g, "-").toLowerCase();
 }
 
+/** Saving fails with advice from the main process. A failed render has none to give. */
+function exportFailedNotice(what: string, error: unknown): ExportNotice {
+  const advice = ipcErrorMessage(error) ?? "Try again. If it keeps failing, restart Composer.";
+  return { kind: "error", message: `${what} ${advice}` };
+}
+
 function throwIfExportAborted(signal: AbortSignal): void {
   if (signal.aborted) throw new BounceCancelledError();
 }
@@ -81,7 +88,8 @@ export function useProjectExport(): {
 
   useEffect(() => {
     if (!exportNotice) return;
-    const timeout = window.setTimeout(() => setExportNotice(null), 5000);
+    const visibleMs = exportNotice.kind === "error" ? 12_000 : 5000;
+    const timeout = window.setTimeout(() => setExportNotice(null), visibleMs);
     return () => window.clearTimeout(timeout);
   }, [exportNotice]);
 
@@ -100,7 +108,7 @@ export function useProjectExport(): {
       }
     } catch (error) {
       console.error("MIDI export failed", error);
-      setExportNotice({ kind: "error", message: "Couldn’t export MIDI." });
+      setExportNotice(exportFailedNotice("Couldn’t export MIDI.", error));
     }
   };
 
@@ -163,7 +171,7 @@ export function useProjectExport(): {
     } catch (error) {
       if (!(error instanceof BounceCancelledError)) {
         console.error("WAV bounce failed", error);
-        setExportNotice({ kind: "error", message: "Couldn’t export the song as WAV." });
+        setExportNotice(exportFailedNotice("Couldn’t export the song as WAV.", error));
       }
     } finally {
       bounceAbortRef.current = null;
@@ -194,7 +202,7 @@ export function useProjectExport(): {
       if (stems.length === 0) {
         setExportNotice({
           kind: "error",
-          message: "No tracks contain content to export as stems.",
+          message: "There is nothing to export yet. Add a clip to a track first.",
         });
         return;
       }
@@ -244,7 +252,7 @@ export function useProjectExport(): {
     } catch (error) {
       if (!(error instanceof BounceCancelledError)) {
         console.error("Stem bounce failed", error);
-        setExportNotice({ kind: "error", message: "Couldn’t export track stems." });
+        setExportNotice(exportFailedNotice("Couldn’t export track stems.", error));
       }
     } finally {
       bounceAbortRef.current = null;

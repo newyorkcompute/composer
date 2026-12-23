@@ -2,7 +2,8 @@ import { ipcMain } from "electron";
 
 import { projectSchema } from "../../shared/project-file";
 import { projectViewStateSchema } from "../../shared/project-view-state";
-import { IPC_CHANNELS } from "../../shared/ipc";
+import { IPC_CHANNELS, type SaveProjectResult } from "../../shared/ipc";
+import { fileErrorMessage, projectOpenErrorMessage } from "../file-error-message";
 import type { ProjectService } from "../project-service";
 import { parseEditHistoryState, parseConfirmDiscardOptions } from "./ipc-utils";
 import { applyProjectDirtyState } from "./project-dirty-state";
@@ -38,31 +39,36 @@ export function registerProjectIpcHandlers(
     } catch (error) {
       await dialogError(
         "Could not open project",
-        error instanceof Error ? error.message : "The project is invalid.",
+        projectOpenErrorMessage(error),
       );
       return null;
     }
   });
-  ipcMain.handle(IPC_CHANNELS.projectSave, async (event, input: unknown) => {
-    const project = projectSchema.parse(input);
-    const result = await service.save(trustedWindow(event), project);
-    if (result) {
-      appState.projectContentDirty = false;
-      appState.dirtyProjectGeneration = service.getGeneration().projectGeneration;
-      await rebuildApplicationMenu();
-    }
-    return result;
-  });
-  ipcMain.handle(IPC_CHANNELS.projectSaveAs, async (event, input: unknown) => {
-    const project = projectSchema.parse(input);
-    const result = await service.saveAs(trustedWindow(event), project);
-    if (result) {
-      appState.projectContentDirty = false;
-      appState.dirtyProjectGeneration = service.getGeneration().projectGeneration;
-      await rebuildApplicationMenu();
-    }
-    return result;
-  });
+  const handleSave = (channel: string, save: ProjectService["save"]) => {
+    ipcMain.handle(channel, async (event, input: unknown) => {
+      const window = trustedWindow(event);
+      let result: SaveProjectResult | null;
+      try {
+        result = await save(window, projectSchema.parse(input));
+      } catch (error) {
+        console.error("Could not save Composer project:", error);
+        await dialogError(
+          "Could not save project",
+          fileErrorMessage(error, "save") ??
+            "Your changes are still open. Choose File > Save As… and pick another folder.",
+        );
+        return null;
+      }
+      if (result) {
+        appState.projectContentDirty = false;
+        appState.dirtyProjectGeneration = service.getGeneration().projectGeneration;
+        await rebuildApplicationMenu();
+      }
+      return result;
+    });
+  };
+  handleSave(IPC_CHANNELS.projectSave, (window, project) => service.save(window, project));
+  handleSave(IPC_CHANNELS.projectSaveAs, (window, project) => service.saveAs(window, project));
   ipcMain.handle(IPC_CHANNELS.projectStartNew, async (event) => {
     trustedWindow(event);
     const result = await service.startNew();

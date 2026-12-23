@@ -4,6 +4,7 @@ import type {
   OpenProjectResult,
   PreviewDiscardedByMainEvent,
 } from "../shared/ipc";
+import { projectOpenErrorMessage } from "./file-error-message";
 import type { ProjectService } from "./project-service";
 import type { MainAppState } from "./ipc/types";
 
@@ -65,7 +66,7 @@ export async function openRecentProject(
   } catch (error) {
     await dialogError(
       "Could not open project",
-      error instanceof Error ? error.message : "Unknown error",
+      projectOpenErrorMessage(error),
     );
     return false;
   }

@@ -255,6 +255,9 @@ export type ProjectPatch =
   /** Never shortens the project. */
   | { type: "extendProject"; lengthBars: Bar };
 
+/** The longest project a project file can hold. */
+export const MAX_PROJECT_BARS = 10_000;
+
 export interface PreviewTake {
   id: TakeId;
   name: string;

@@ -12,13 +12,11 @@ import {
 } from "@/components/ui/menu";
 
 export function AddTrackMenu({
-  importError,
   onAddMidiTrack,
   onAddAudioTrack,
   onImportMidi,
   onImportAudio,
 }: {
-  importError: string | null;
   onAddMidiTrack: () => void;
   onAddAudioTrack: () => void;
   onImportMidi: () => void;
@@ -90,11 +88,6 @@ export function AddTrackMenu({
           </MenuGroup>
         </MenuContent>
       </Menu>
-      {importError && (
-        <span className="editor-toolbar-status is-error" role="alert">
-          {importError}
-        </span>
-      )}
     </div>
   );
 }

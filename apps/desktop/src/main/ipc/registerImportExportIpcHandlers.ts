@@ -6,6 +6,7 @@ import {
   assertImportFileSize,
 } from "../../shared/import-limits";
 import { IPC_CHANNELS } from "../../shared/ipc";
+import { withReadableFileErrors } from "../file-error-message";
 import type { ProjectService } from "../project-service";
 import { parseImportContext, toUint8Array } from "./ipc-utils";
 import type { TrustedWindow } from "./trusted-window";
@@ -15,10 +16,12 @@ export function registerImportExportIpcHandlers(
   service: ProjectService,
 ): void {
   ipcMain.handle(IPC_CHANNELS.importMidi, (event) => {
-    return service.importMidi(trustedWindow(event));
+    const window = trustedWindow(event);
+    return withReadableFileErrors("import", () => service.importMidi(window));
   });
   ipcMain.handle(IPC_CHANNELS.importAudio, (event) => {
-    return service.importAudio(trustedWindow(event));
+    const window = trustedWindow(event);
+    return withReadableFileErrors("import", () => service.importAudio(window));
   });
   ipcMain.handle(
     IPC_CHANNELS.importAudioData,
@@ -59,7 +62,9 @@ export function registerImportExportIpcHandlers(
       ) {
         throw new Error("Invalid MIDI export request.");
       }
-      return service.exportMidi(window, suggestedName, data);
+      return withReadableFileErrors("export", () =>
+        service.exportMidi(window, suggestedName, data),
+      );
     },
   );
   ipcMain.handle(
@@ -75,7 +80,9 @@ export function registerImportExportIpcHandlers(
         throw new Error("Invalid WAV export request.");
       }
       assertExportWavSize(data.byteLength);
-      return service.exportWav(window, suggestedName, data);
+      return withReadableFileErrors("export", () =>
+        service.exportWav(window, suggestedName, data),
+      );
     },
   );
   ipcMain.handle(IPC_CHANNELS.exportWavStems, (event, stems: unknown) => {
@@ -98,9 +105,11 @@ export function registerImportExportIpcHandlers(
     assertExportStemBatch(
       stems as { fileName: string; data: Uint8Array }[],
     );
-    return service.exportWavStems(
-      window,
-      stems as { fileName: string; data: Uint8Array }[],
+    return withReadableFileErrors("export", () =>
+      service.exportWavStems(
+        window,
+        stems as { fileName: string; data: Uint8Array }[],
+      ),
     );
   });
 }

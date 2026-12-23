@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { errorMessage } from "@/lib/ipc-error-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -108,10 +109,6 @@ function emptySamplesMessage(search: string, selection: BrowserSelection): strin
     return "No samples in these folders yet. Add a folder or refresh the library.";
   }
   return "No samples in this category.";
-}
-
-function errorMessage(err: unknown, fallback: string): string {
-  return err instanceof Error ? err.message : fallback;
 }
 
 function BrowserNavButton({

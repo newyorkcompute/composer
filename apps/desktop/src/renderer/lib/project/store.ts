@@ -56,7 +56,7 @@ import type {
   ProjectStore,
   StoreAction,
 } from "./types";
-import { NOTE_NAMES, SCALE_NAMES } from "./types";
+import { MAX_PROJECT_BARS, NOTE_NAMES, SCALE_NAMES } from "./types";
 
 const MAX_HISTORY = 50;
 
@@ -429,7 +429,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
 
     case "SET_LENGTH_BARS": {
       if (!Number.isFinite(action.lengthBars)) return state;
-      const lengthBars = clamp(Math.round(action.lengthBars), 1, 10_000);
+      const lengthBars = clamp(Math.round(action.lengthBars), 1, MAX_PROJECT_BARS);
       if (state.committed.lengthBars === lengthBars) return state;
       return withCommitted(state, (project) => ({ ...project, lengthBars }));
     }

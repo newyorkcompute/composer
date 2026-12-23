@@ -4,6 +4,7 @@ import type { RefObject } from "react";
 import { SectionAddButton, SectionLane } from "./SectionLane";
 import { TimelineRuler } from "./TimelineRuler";
 import { TrackList } from "./TrackList";
+import { ArrangementEmptyState } from "./ArrangementEmptyState";
 import { ClipLane } from "./ClipLane";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
@@ -28,6 +29,7 @@ export function ArrangementGrid({
   onTrackHeaderWidthPreview,
   onTrackHeaderWidthChange,
   dropGuide,
+  onImportAudio,
 }: {
   timelineScrollRef: RefObject<HTMLDivElement | null>;
   clipScrollRef: RefObject<HTMLDivElement | null>;
@@ -45,6 +47,7 @@ export function ArrangementGrid({
   onTrackHeaderWidthPreview: (width: number) => void;
   onTrackHeaderWidthChange: (width: number) => void;
   dropGuide: ArrangementDropGuide | null;
+  onImportAudio: () => void;
 }) {
   return (
     <div className="editor-arrangement-content">
@@ -87,6 +90,7 @@ export function ArrangementGrid({
             dropGuide={dropGuide}
           />
         </div>
+        <ArrangementEmptyState onImportAudio={onImportAudio} />
       </div>
 
       <PanelResizeSeparator
