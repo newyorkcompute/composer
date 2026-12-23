@@ -3,7 +3,7 @@ import {
   LISTEN_MAX_SECONDS,
   LISTEN_SAMPLE_RATE,
 } from "@composer/desktop/shared/music-listen-schema";
-import { formatBars } from "@/lib/agent/chat-request";
+import { formatBars } from "@composer/desktop/shared/format-bars";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
 import { isTrackAudible } from "@/lib/audio/track-audible";
