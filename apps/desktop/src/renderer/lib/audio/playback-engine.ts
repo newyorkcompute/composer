@@ -485,7 +485,7 @@ class PlaybackEngine {
     const segmentGeneration = this.segmentState.current();
     for (const { originBeat, originSeconds, fromBeat, endBeat } of windows) {
       if (fromBeat > originBeat + SCHEDULE_BOUNDARY_EPSILON) continue;
-      const id = Tone.getTransport().schedule((time) => {
+      const id = Tone.getTransport().scheduleOnce((time) => {
         if (!this.project || playGeneration === null) return;
         if (!this.isCurrentSegment(playGeneration, segmentGeneration)) return;
         this.scheduleTrackAutomationForWindow(this.project, originBeat, endBeat, time);
@@ -954,7 +954,7 @@ class PlaybackEngine {
     prepareMetronomeClickBus(this.getMaster().limiterInput);
     const playGeneration = this.activePlayGeneration;
     return clicks.map(({ accent, transportTimeSeconds }) => {
-      const id = Tone.getTransport().schedule((time) => {
+      const id = Tone.getTransport().scheduleOnce((time) => {
         if (this.state !== "playing") return;
         if (this.activePlayGeneration !== playGeneration) return;
         triggerMetronomeClick(time, accent);
@@ -1115,11 +1115,14 @@ class PlaybackEngine {
     }
   }
 
-  /** Schedule a callback that is ignored once playback stops or restarts. */
+  /**
+   * Schedule a callback that is ignored once playback stops or restarts. Not with
+   * `schedule`: Tone can fire that twice when an event falls right between two audio blocks.
+   */
   private scheduleSegmentEvent(callback: (time: number) => void, seconds: number): number {
     const playGeneration = this.activePlayGeneration;
     const segmentGeneration = this.segmentState.current();
-    return Tone.getTransport().schedule((time) => {
+    return Tone.getTransport().scheduleOnce((time) => {
       if (playGeneration === null) return;
       if (this.isCurrentSegment(playGeneration, segmentGeneration)) callback(time);
     }, seconds);
@@ -1136,7 +1139,7 @@ class PlaybackEngine {
     }
     const endSeconds = timelineEndSeconds(this.timeline);
     if (endSeconds === Infinity || endSeconds <= this.timeline.startSeconds) return;
-    this.boundaryEventId = transport.schedule(() => this.stop(), endSeconds);
+    this.boundaryEventId = transport.scheduleOnce(() => this.stop(), endSeconds);
     this.scheduledEvents.set(this.boundaryEventId, endSeconds);
   }
 
