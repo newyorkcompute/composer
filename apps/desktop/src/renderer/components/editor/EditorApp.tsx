@@ -482,9 +482,9 @@ function EditorAppInner() {
                 footer={
                   <>
                     <MasterVolume />
-                    {audioClipEdits.problem && (
+                    {audioClipEdits.status && (
                       <span className="editor-arrangement-problem" role="status">
-                        {audioClipEdits.problem}
+                        {audioClipEdits.status}
                       </span>
                     )}
                     <ZoomControls />

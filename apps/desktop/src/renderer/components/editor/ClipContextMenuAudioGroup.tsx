@@ -41,6 +41,14 @@ export function ClipContextMenuAudioGroup({
         <MenuItem value="reverse" compact onSelect={() => edits.toggleReverse(clip.id)}>
           {clip.reversedFromBeats === undefined ? "Reverse" : "Play forwards"}
         </MenuItem>
+        <MenuItem
+          value="turn-into-notes"
+          compact
+          disabled={edits.isFindingNotes}
+          onSelect={() => void edits.turnIntoNotes(clip.trackId, clip.id)}
+        >
+          Turn into notes
+        </MenuItem>
       </MenuGroup>
       <MenuSeparator />
       <MenuGroup>

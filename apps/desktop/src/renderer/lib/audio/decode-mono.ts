@@ -1,15 +1,18 @@
 import { assetByteCache } from "./asset-byte-cache";
 import { mergeChannelsToMono } from "./waveform-peaks";
 
-const DECODE_SAMPLE_RATE = 44_100;
+const DEFAULT_SAMPLE_RATE = 44_100;
 
-/** Decode a project file for analysis. */
-export async function decodeMono(assetPath: string) {
+/** Decode a project file for analysis, at `sampleRate`. */
+export async function decodeMono(
+  assetPath: string,
+  sampleRate = DEFAULT_SAMPLE_RATE,
+) {
   const bytes = await assetByteCache.fetchBytes(
     assetByteCache.getNamespace(),
     assetPath,
   );
-  const context = new OfflineAudioContext(1, 1, DECODE_SAMPLE_RATE);
+  const context = new OfflineAudioContext(1, 1, sampleRate);
   const buffer = await context.decodeAudioData(bytes);
   return {
     mono: mergeChannelsToMono(
