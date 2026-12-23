@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
+import { mockArrangementClipCommands } from "../../../test/arrangement-clip-commands";
 import { mockAudioClipEdits } from "../../../test/audio-clip-edits";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -7,6 +8,7 @@ import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { createMenuController } from "@/components/ui/menu";
 import { CLIP_COLOR_SWATCHES } from "@/lib/editor/clip-color";
+import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import {
   createEmptyAudioTrack,
@@ -28,11 +30,13 @@ function Harness({
   onSetColor = vi.fn(),
   onResetColor = vi.fn(),
   tracks = [],
+  commands = mockArrangementClipCommands(),
   audioClipEdits = mockAudioClipEdits(),
 }: {
   onSetColor?: (trackId: TrackId, clipId: ClipId, color: string) => void;
   onResetColor?: (trackId: TrackId, clipId: ClipId) => void;
   tracks?: readonly Track[];
+  commands?: ArrangementClipCommands;
   audioClipEdits?: AudioClipEdits;
 }) {
   const [controller] = useState(() =>
@@ -60,6 +64,7 @@ function Harness({
       <ClipContextMenu
         controller={controller}
         tracks={tracks}
+        commands={commands}
         audioClipEdits={audioClipEdits}
         onSetColor={onSetColor}
         onResetColor={onResetColor}
@@ -106,11 +111,9 @@ describe("ClipContextMenu", () => {
     target.focus();
     await user.pointer({ target, keys: "[MouseRight]" });
 
-    const firstSwatch = screen.getByRole("menuitem", {
-      name: `Set clip color ${CLIP_COLOR_SWATCHES[0]!}`,
-    });
+    const copy = screen.getByRole("menuitem", { name: /^Copy/ });
     await waitFor(() => {
-      expect(firstSwatch).toHaveFocus();
+      expect(copy).toHaveFocus();
     });
 
     await user.keyboard("{End}");
@@ -127,14 +130,27 @@ describe("ClipContextMenu", () => {
     await user.pointer({ target, keys: "[MouseRight]" });
     await waitFor(() => {
       expect(
-        screen.getByRole("menuitem", {
-          name: `Set clip color ${CLIP_COLOR_SWATCHES[0]!}`,
-        }),
+        screen.getByRole("menuitem", { name: /^Copy/ }),
       ).toHaveFocus();
     });
     await user.keyboard("{End}{Enter}");
     expect(onResetColor).toHaveBeenCalledTimes(1);
     expect(target).toHaveFocus();
+  });
+
+  it("runs the clip commands and disables the ones that cannot run", async () => {
+    const user = userEvent.setup();
+    const commands = mockArrangementClipCommands({ canPaste: false });
+    render(<Harness commands={commands} />);
+
+    const target = screen.getByRole("button", { name: "Clip target" });
+    await user.pointer({ target, keys: "[MouseRight]" });
+    const paste = await screen.findByRole("menuitem", { name: /^Paste at playhead/ });
+    expect(paste).toHaveAttribute("aria-disabled", "true");
+    await user.click(screen.getByRole("menuitem", { name: /^Split at playhead/ }));
+
+    expect(commands.split).toHaveBeenCalledTimes(1);
+    expect(commands.paste).not.toHaveBeenCalled();
   });
 
   describe("on an audio clip", () => {

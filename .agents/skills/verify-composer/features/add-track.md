@@ -9,7 +9,7 @@ Add track creates an empty MIDI or audio track and selects it. The new track sho
 
 ## How to get to it (user POV)
 
-- Click Add in the track-creation group, then New MIDI track.
+- Click Add track above the track headers, then New MIDI track.
 - Click Add, then New audio track.
 - Import MIDI… and Import audio… are in the same menu and open a native file dialog.
 

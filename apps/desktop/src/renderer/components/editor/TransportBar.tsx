@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
   Undo2,
@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   CircleAlert,
 } from "lucide-react";
-import { ComposerLogo } from "@/components/brand/ComposerLogo";
 import { ProjectSettingsPopover } from "@/components/editor/ProjectSettingsPopover";
 import { ConfirmAlertDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -160,31 +159,8 @@ export function TransportBar({ composerOpen, onComposerToggle, browserOpen, onBr
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const [draftMasterVolume, setDraftMasterVolume] = useState(project.masterVolume);
-  const isDraggingMasterRef = useRef(false);
   const { beatsPerBar } = project.timeSignature;
   const projectEndBeat = barsToBeats(project.lengthBars, project.timeSignature);
-
-  useEffect(() => {
-    if (isDraggingMasterRef.current) return;
-    setDraftMasterVolume(project.masterVolume);
-  }, [project.masterVolume]);
-
-  const beginMasterDrag = () => {
-    isDraggingMasterRef.current = true;
-    setDraftMasterVolume(project.masterVolume);
-  };
-
-  const cancelMasterDrag = () => {
-    isDraggingMasterRef.current = false;
-    setDraftMasterVolume(project.masterVolume);
-  };
-
-  const commitMasterVolume = ([volume]: number[]) => {
-    isDraggingMasterRef.current = false;
-    setDraftMasterVolume(volume);
-    dispatch({ type: "SET_MASTER_VOLUME", volume });
-  };
 
   const handleTransportToggle = () => {
     if (isRecording) {
@@ -208,26 +184,9 @@ export function TransportBar({ composerOpen, onComposerToggle, browserOpen, onBr
           browserOpen={browserOpen}
           onBrowserToggle={onBrowserToggle}
         />
-        <div className="editor-transport-brand">
-          <ComposerLogo size={18} className="shrink-0" label="Composer" />
-        </div>
-        <TransportPlaybackCluster
-          isRecording={isRecording}
-          canRecord={canRecord}
-          isPlaying={isPlaying}
-          isBouncing={isBouncing}
-          cycleEnabled={cycleEnabled}
-          beatsPerBar={beatsPerBar}
-          projectEndBeat={projectEndBeat}
-          onToggleRecording={() => void toggleRecording()}
-          onTransportToggle={handleTransportToggle}
-          onToggleCycle={toggleCycle}
-          metronomeEnabled={metronomeEnabled}
-          onMetronomeEnabledChange={(enabled) => {
-            playbackEngine.setMetronomeEnabled(enabled);
-            setMetronomeEnabled(enabled);
-          }}
-        />
+        <span className="editor-transport-project" title={project.name}>
+          {project.name}
+        </span>
         <div className="flex shrink-0 items-center gap-1">
           <span className="editor-transport-disc">
             <Tooltip>
@@ -270,6 +229,30 @@ export function TransportBar({ composerOpen, onComposerToggle, browserOpen, onBr
             </Tooltip>
           </span>
         </div>
+        <TransportProjectStatus
+          isPreviewActive={isPreviewActive && !shouldAutoApplyAudio(store)}
+          isContentDirty={isContentDirty}
+        />
+      </div>
+
+      <div className="editor-transport-center">
+        <TransportPlaybackCluster
+          isRecording={isRecording}
+          canRecord={canRecord}
+          isPlaying={isPlaying}
+          isBouncing={isBouncing}
+          cycleEnabled={cycleEnabled}
+          beatsPerBar={beatsPerBar}
+          projectEndBeat={projectEndBeat}
+          onToggleRecording={() => void toggleRecording()}
+          onTransportToggle={handleTransportToggle}
+          onToggleCycle={toggleCycle}
+          metronomeEnabled={metronomeEnabled}
+          onMetronomeEnabledChange={(enabled) => {
+            playbackEngine.setMetronomeEnabled(enabled);
+            setMetronomeEnabled(enabled);
+          }}
+        />
         <TransportBeatReadout
           tempo={project.tempo}
           projectKey={project.key}
@@ -282,11 +265,6 @@ export function TransportBar({ composerOpen, onComposerToggle, browserOpen, onBr
         />
       </div>
 
-      <TransportProjectStatus
-        isPreviewActive={isPreviewActive && !shouldAutoApplyAudio(store)}
-        isContentDirty={isContentDirty}
-      />
-
       <div className="editor-transport-end">
         {isBouncing ? (
           <TransportBounceProgress
@@ -295,11 +273,6 @@ export function TransportBar({ composerOpen, onComposerToggle, browserOpen, onBr
           />
         ) : (
           <TransportEndControls
-            draftMasterVolume={draftMasterVolume}
-            onDraftMasterVolumeChange={setDraftMasterVolume}
-            onCommitMasterVolume={commitMasterVolume}
-            onBeginMasterDrag={beginMasterDrag}
-            onCancelMasterDrag={cancelMasterDrag}
             exportOpen={exportOpen}
             onExportOpenChange={setExportOpen}
             canExportMidi={canExportMidi}

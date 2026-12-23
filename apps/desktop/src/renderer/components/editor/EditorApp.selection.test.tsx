@@ -8,7 +8,7 @@ import { playbackEngine } from "@/lib/audio/playback-engine";
 import { createEmptyMidiTrack, type AudioClip, type MidiClip } from "@/lib/project";
 import { EditorApp } from "./EditorApp";
 
-// The toolbar, its commands and the outside-click hook are real here, so a
+// The clip commands and the outside-click hook are real here, so a
 // mouse press goes through the same listeners as in the app.
 vi.mock("./TransportBar", () => ({ TransportBar: () => null }));
 vi.mock("./RightRail", () => ({ RightRail: () => null }));
@@ -107,36 +107,30 @@ describe("EditorApp clip selection", () => {
     } as unknown as typeof window.composer;
   });
 
-  it("splits the selected clip from the toolbar", async () => {
+  it("splits the selected clip at the playhead", async () => {
     const user = await renderWithSelectedClip();
-    await user.click(screen.getByRole("button", { name: "Split clips at playhead" }));
+    await user.keyboard("{Meta>}e{/Meta}");
     expect(clips()).toEqual(["0-8", "8-16"]);
   });
 
-  it("copies the selected clip from the toolbar", async () => {
+  it("copies the selected clip and pastes it at the playhead", async () => {
     const user = await renderWithSelectedClip();
-    await user.click(screen.getByRole("button", { name: "Copy clips" }));
+    await user.keyboard("{Meta>}c{/Meta}");
     expect(selectedClips()).toEqual(["0-16"]);
-    expect(screen.getByRole("button", { name: "Paste clips" })).toBeEnabled();
+    await user.keyboard("{Meta>}v{/Meta}");
+    expect(clips()).toEqual(["0-16", "8-24"]);
   });
 
-  it("duplicates the selected clip from the toolbar", async () => {
+  it("duplicates the selected clip", async () => {
     const user = await renderWithSelectedClip();
-    await user.click(screen.getByRole("button", { name: "Duplicate clips" }));
+    await user.keyboard("{Meta>}d{/Meta}");
     expect(clips()).toEqual(["0-16", "16-32"]);
   });
 
-  it("deletes the selected clip from the toolbar", async () => {
+  it("deletes the selected clip", async () => {
     const user = await renderWithSelectedClip();
-    await user.click(screen.getByRole("button", { name: "Delete clips" }));
+    await user.keyboard("{Backspace}");
     expect(clips()).toEqual([]);
-  });
-
-  it("keeps the clip selected while changing the snap grid", async () => {
-    const user = await renderWithSelectedClip();
-    await user.click(screen.getByRole("button", { name: /^Snap grid/ }));
-    await user.click(screen.getByRole("menuitemradio", { name: /^Bar/ }));
-    expect(selectedClips()).toEqual(["0-16"]);
   });
 
   it("deselects when empty timeline space is pressed", async () => {

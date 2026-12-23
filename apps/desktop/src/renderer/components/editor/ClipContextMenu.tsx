@@ -13,16 +13,19 @@ import {
   type ClipContextMenuHandlers,
   type ClipContextMenuPayload,
 } from "@/lib/editor/clip-context-menu-actions";
+import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import type { AudioClip, Track } from "@/lib/project";
 import { ClipContextMenuAudioGroup } from "./ClipContextMenuAudioGroup";
 import { ClipContextMenuColorGroup } from "./ClipContextMenuColorGroup";
+import { ClipContextMenuEditGroup } from "./ClipContextMenuEditGroup";
 
 export type ClipContextMenuState = ClipContextMenuPayload;
 
 export type ClipContextMenuProps = ClipContextMenuHandlers & {
   controller: MenuController<ClipContextMenuState>;
   tracks: readonly Track[];
+  commands: ArrangementClipCommands;
   audioClipEdits: AudioClipEdits;
 };
 
@@ -38,6 +41,7 @@ function editableAudioClip(
 export function ClipContextMenu({
   controller,
   tracks,
+  commands,
   audioClipEdits,
   onSetColor,
   onResetColor,
@@ -57,7 +61,7 @@ export function ClipContextMenu({
         align="start"
         sideOffset={2}
         collisionPadding={8}
-        className="min-w-40"
+        className="min-w-52"
         aria-label="Clip actions"
         onContextMenu={(event) => event.preventDefault()}
       >
@@ -66,6 +70,7 @@ export function ClipContextMenu({
           const audioClip = editableAudioClip(tracks, state.payload);
           return (
             <>
+              <ClipContextMenuEditGroup commands={commands} />
               {audioClip && (
                 <ClipContextMenuAudioGroup clip={audioClip} edits={audioClipEdits} />
               )}

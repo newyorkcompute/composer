@@ -45,9 +45,17 @@ describe("track-selection-outside-click", () => {
     ["the bottom editor", "editor-piano-roll"],
     ["the Composer chat panel", "editor-composer"],
     ["the transport bar", "editor-transport"],
-    ["the arrangement toolbar", "editor-toolbar-secondary"],
+    ["the arrangement toolbar", "editor-ruler-gutter"],
+    ["the arrangement footer", "editor-arrangement-footer"],
   ])("keeps the selection for presses inside %s", (_label, className) => {
     expect(isPointerInsideSelectionSafeChrome(elementInside({ className }))).toBe(true);
+  });
+
+  it("keeps the selection for presses inside a menu, whose items act on it", () => {
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    const item = menu.appendChild(document.createElement("div"));
+    expect(isPointerInsideSelectionSafeChrome(item)).toBe(true);
   });
 
   it("does not treat other targets as selection-safe chrome", () => {

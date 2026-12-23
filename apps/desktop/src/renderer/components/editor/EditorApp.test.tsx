@@ -43,8 +43,8 @@ vi.mock("./AppSettingsDialog", () => ({
 vi.mock("./AddTrackMenu", () => ({
   AddTrackMenu: () => null,
 }));
-vi.mock("./ArrangementEditControls", () => ({
-  ArrangementEditControls: () => null,
+vi.mock("./SnapMenu", () => ({
+  SnapMenu: () => null,
 }));
 vi.mock("./ZoomControls", () => ({
   ZoomControls: () => null,
@@ -277,11 +277,11 @@ describe("EditorApp", () => {
     const user = userEvent.setup();
     renderEditorApp();
 
-    const showComposer = await screen.findByRole("button", { name: "Show Composer" });
+    const askComposer = await screen.findByRole("button", { name: "Ask Composer" });
     expect(screen.getByLabelText("Composer panel")).toHaveAttribute("data-state", "closed");
 
-    await user.click(showComposer);
-    expect(screen.getByRole("button", { name: "Hide Composer" })).toBeInTheDocument();
+    await user.click(askComposer);
+    expect(askComposer).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText("Composer panel")).toHaveAttribute("data-state", "open");
   });
 });

@@ -285,6 +285,7 @@ export function ClipLane({
       <ClipContextMenu
         controller={clipMenuController}
         tracks={displayTracks}
+        commands={commands}
         audioClipEdits={audioClipEdits}
         onSetColor={(trackId, clipId, color) => setClipColor(trackId, clipId, color)}
         onResetColor={(trackId, clipId) => setClipColor(trackId, clipId, null)}

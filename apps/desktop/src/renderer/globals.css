@@ -500,86 +500,34 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 16%, transparent);
 }
 
-@media (max-width: 680px) {
-  .editor-shell {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr auto;
-  }
-
-  .editor-shell-composer-collapsed {
-    grid-template-rows: auto 1fr;
-  }
-
-  .editor-shell-composer-collapsed .editor-composer {
-    left: 0;
-    right: 0;
-    top: auto;
-    bottom: 0;
-    width: 100%;
-    height: var(--composer-panel-mobile-height);
-  }
-
-  .editor-transport {
-    grid-column: 1;
-  }
-
-  .editor-composer {
-    grid-row: 3;
-    grid-column: 1;
-    height: var(--composer-panel-mobile-height);
-  }
-
-  .editor-composer[data-state="closed"] {
-    transform: translateY(100%);
-  }
-
-  .editor-composer[data-state="open"] {
-    transform: translateY(0);
-  }
-
-  @starting-style {
-    .editor-composer[data-state="open"] {
-      transform: translateY(100%);
-      opacity: 0;
-    }
-  }
-}
-
 /* Transport */
 .editor-transport {
   position: relative;
   z-index: 30;
-  display: flex;
+  display: grid;
   grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 0.75rem;
   min-width: 0;
-  padding: 0.5rem 0.25rem 0;
-  flex-shrink: 0;
+  padding: 0.375rem 0 var(--panel-gap);
 }
 
 .editor-transport-start {
   display: flex;
-  flex: 0 1 auto;
   align-items: center;
   gap: 0.5rem;
   min-width: 0;
 }
 
-.editor-transport-brand {
-  display: inline-flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2rem;
-  padding-right: 0.375rem;
-  color: var(--text-muted);
-}
-
-.editor-transport-brand span {
+.editor-transport-project {
+  min-width: 0;
+  overflow: hidden;
+  padding-inline: 0.25rem;
   font-size: var(--type-title-size);
-  font-weight: 650;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .editor-transport-playback-cluster {
@@ -622,41 +570,34 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-transport-center {
   display: flex;
-  flex: 0 0 auto;
   align-items: center;
   gap: 0.5rem;
+  min-width: 0;
 }
 
 .editor-transport-status {
   flex-shrink: 0;
-  border-radius: 999px;
-  padding: 0.125rem 0.5rem;
-  font-size: 0.625rem;
-  font-weight: 650;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: var(--type-caption-size);
+  white-space: nowrap;
 }
 
 .editor-transport-status-dirty {
-  color: var(--foreground);
-  background: color-mix(in oklab, var(--surface-control) 88%, transparent);
-  border: 1px solid color-mix(in oklab, var(--border-strong) 50%, transparent);
+  color: var(--text-muted);
 }
 
 .editor-transport-status-preview {
-  color: var(--accent-foreground, var(--foreground));
-  background: color-mix(in oklab, var(--accent) 18%, transparent);
-  border: 1px solid color-mix(in oklab, var(--accent) 42%, transparent);
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: var(--surface-control);
+  color: var(--foreground);
 }
 
 .editor-transport-end {
   display: flex;
-  flex: 1 1 auto;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: 0.375rem;
   min-width: 0;
-  margin-inline-start: auto;
   overflow: hidden;
 }
 
@@ -705,38 +646,9 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   padding: 1rem;
 }
 
-.editor-master-volume-control {
-  display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  min-width: 0;
-  max-width: 7rem;
-  padding-inline: 0.25rem;
-}
-
 .editor-master-volume-slider {
-  width: 4rem;
+  flex: 1;
   min-width: 2.5rem;
-}
-
-.editor-toolbar-secondary {
-  display: flex;
-  gap: 0.375rem;
-  padding: 0 0.25rem var(--panel-gap);
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.editor-toolbar-group {
-  display: flex;
-  min-width: 0;
-  min-height: 2.125rem;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.125rem;
-  border-radius: var(--radius-floating);
-  background: var(--surface-chrome);
 }
 
 .editor-track-menu-heading {
@@ -757,44 +669,54 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   color: color-mix(in oklab, var(--clip-audio) 82%, var(--color-text-primary));
 }
 
-.editor-toolbar-group-edit {
-  margin-left: auto;
-}
-
-.editor-toolbar-group-zoom {
-  margin-left: 0.125rem;
-  padding: 0;
-  background: transparent;
-}
-
-.editor-zoom-capsule {
-  display: inline-flex;
-  min-height: 2.125rem;
-  align-items: center;
-  gap: 0;
-  padding: 0.25rem 0.5rem;
-  border-radius: var(--radius-floating);
-  background: var(--surface-chrome);
-}
-
-.editor-zoom-slider-row {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.45rem;
-  min-width: 7.25rem;
-  color: var(--text-muted);
-  cursor: default;
-}
-
-.editor-zoom-slider-row svg {
+.editor-arrangement-footer {
+  display: flex;
   flex-shrink: 0;
+  align-items: center;
+  gap: 0.75rem;
+  height: 2.5rem;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-1);
 }
 
-.editor-zoom-divider {
-  width: 1px;
-  align-self: stretch;
-  margin: 0 0.6rem;
-  background: color-mix(in oklab, var(--border-subtle) 82%, transparent);
+.editor-master-volume {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  width: var(--track-header-width);
+  padding-inline: 0.75rem;
+}
+
+.editor-master-volume-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.editor-arrangement-problem {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-zoom-controls {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.125rem;
+  margin-left: auto;
+  padding-right: 0.375rem;
+}
+
+.editor-zoom-row-height {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-right: 0.5rem;
+  color: var(--text-muted);
 }
 
 .editor-zoom-slider {
@@ -819,14 +741,6 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   box-shadow:
     0 1px 2px rgb(0 0 0 / 55%),
     inset 0 1px rgb(255 255 255 / 18%);
-}
-
-.editor-snap-select {
-  min-width: 6.5rem;
-}
-
-.editor-arrangement-action {
-  flex-shrink: 0;
 }
 
 /* Timeline */
@@ -870,18 +784,12 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-ruler-gutter {
-  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   height: calc(var(--editor-cycle-lane-height) + 28px);
+  padding: 0 0.5rem;
   background: var(--surface-1);
-}
-
-.editor-ruler-gutter::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto;
-  height: var(--editor-cycle-lane-height);
-  border-bottom: 1px solid var(--border-subtle);
-  background: var(--surface-lane);
 }
 
 /* Compact dark scrollbars for the arrangement viewport */
@@ -2013,6 +1921,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   background: transparent;
 }
 
+.editor-master-volume-slider [data-slot="slider-thumb"],
 .editor-track-volume-slider [data-slot="slider-thumb"] {
   width: 4px;
   height: 14px;
@@ -3862,6 +3771,55 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   }
 }
 
+@media (max-width: 680px) {
+  .editor-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+  }
+
+  .editor-shell-composer-collapsed {
+    grid-template-rows: auto 1fr;
+  }
+
+  .editor-shell-composer-collapsed .editor-composer {
+    left: 0;
+    right: 0;
+    top: auto;
+    bottom: 0;
+    width: 100%;
+    height: var(--composer-panel-mobile-height);
+  }
+
+  .editor-transport {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .editor-transport-center {
+    overflow: hidden;
+  }
+
+  .editor-composer {
+    grid-row: 3;
+    grid-column: 1;
+    height: var(--composer-panel-mobile-height);
+  }
+
+  .editor-composer[data-state="closed"] {
+    transform: translateY(100%);
+  }
+
+  .editor-composer[data-state="open"] {
+    transform: translateY(0);
+  }
+
+  @starting-style {
+    .editor-composer[data-state="open"] {
+      transform: translateY(100%);
+      opacity: 0;
+    }
+  }
+}
+
 .editor-composer-header {
   display: flex;
   align-items: center;
@@ -3944,41 +3902,22 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-browser-header {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  min-height: 2.25rem;
-  padding: 0 0.25rem 0 0.75rem;
-  border-bottom: 1px solid color-mix(in oklab, var(--border-subtle) 78%, transparent);
-  flex-shrink: 0;
-}
-
-.editor-browser-title {
-  grid-column: 2;
-  margin: 0;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  line-height: 1;
-  text-align: center;
-}
-
-.editor-browser-header-actions {
-  grid-column: 3;
-  justify-self: end;
   display: flex;
   align-items: center;
+  flex-shrink: 0;
+  padding: 0.5rem 0.25rem 0.5rem 0.5rem;
 }
 
 .editor-browser-search {
   position: relative;
-  padding: 0.5rem 0.625rem;
-  flex-shrink: 0;
+  flex: 1;
+  min-width: 0;
 }
 
 .editor-browser-search > svg {
   position: absolute;
   top: 50%;
-  left: 1.15rem;
+  left: 0.5rem;
   z-index: 1;
   transform: translateY(-50%);
   color: var(--muted-foreground);
@@ -4006,19 +3945,43 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-browser-body {
   display: flex;
   flex: 1;
+  flex-direction: column;
   min-height: 0;
 }
 
 .editor-browser-nav {
-  width: 10.5rem;
+  display: flex;
+  flex-direction: column;
   flex-shrink: 0;
-  min-height: 0;
-  overflow: auto;
-  padding: 0.375rem 0.375rem 0.75rem;
-  border-right: 1px solid color-mix(in oklab, var(--border-subtle) 78%, transparent);
+  gap: 0.5rem;
+  max-height: 50%;
+  padding: 0 0.5rem 0.5rem;
 }
 
-.editor-browser-nav-item,
+.editor-browser-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+.editor-browser-chip {
+  padding: 0.25rem 0.5rem;
+  border-radius: 0.4375rem;
+  background: var(--surface-chrome-elevated);
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1.125rem;
+}
+
+.editor-browser-chip:hover {
+  color: var(--foreground);
+}
+
+.editor-browser-chip.is-selected {
+  background: var(--foreground);
+  color: var(--color-text-inverse);
+}
+
 .editor-browser-location-select {
   display: flex;
   align-items: center;
@@ -4036,13 +3999,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   cursor: pointer;
 }
 
-.editor-browser-nav-item svg,
 .editor-browser-location-select svg {
   flex-shrink: 0;
   color: var(--muted-foreground);
 }
 
-.editor-browser-nav-item span,
 .editor-browser-location-select span {
   min-width: 0;
   overflow: hidden;
@@ -4050,46 +4011,23 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   white-space: nowrap;
 }
 
-.editor-browser-nav-item:hover,
 .editor-browser-location:hover {
   background: color-mix(in oklab, var(--foreground) 6%, transparent);
 }
 
-.editor-browser-nav-item:focus-visible,
+.editor-browser-chip:focus-visible,
 .editor-browser-location-select:focus-visible,
 .editor-browser-row:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: -2px;
 }
 
-.editor-browser-nav-item.is-selected,
 .editor-browser-location.is-selected {
   background: color-mix(in oklab, var(--foreground) 12%, transparent);
 }
 
-.editor-browser-nav-item.is-selected svg,
 .editor-browser-location.is-selected svg {
   color: var(--foreground);
-}
-
-.editor-browser-nav-divider {
-  height: 1px;
-  margin: 0.375rem 0.375rem;
-  border: 0;
-  background: color-mix(in oklab, var(--border-subtle) 80%, transparent);
-}
-
-.editor-browser-nav-label {
-  padding: 0.5rem 0.5rem 0.25rem;
-  color: var(--muted-foreground);
-  font-size: 0.6875rem;
-}
-
-.editor-browser-nav-empty {
-  margin: 0;
-  padding: 0.25rem 0.5rem 0.5rem;
-  color: var(--muted-foreground);
-  font-size: 0.6875rem;
 }
 
 .editor-browser-locations,
@@ -4101,6 +4039,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-browser-folder-tree {
   padding-left: 0.75rem;
+}
+
+.editor-browser-locations {
+  min-height: 0;
+  overflow: auto;
 }
 
 .editor-browser-location-disclose {
@@ -4385,7 +4328,9 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
     height: min(40vh, 280px);
   }
 
-  .editor-resize-handle-browser {
+  .editor-resize-handle-browser,
+  .editor-transport-project,
+  .editor-transport-status-dirty {
     display: none;
   }
 }

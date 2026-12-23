@@ -5,8 +5,10 @@ const SELECTION_SAFE_CHROME = [
   ".editor-piano-roll",
   ".editor-composer",
   ".editor-transport",
-  ".editor-toolbar-secondary",
+  ".editor-ruler-gutter",
+  ".editor-arrangement-footer",
   ".editor-clip-action-bar",
+  "[role=menu]",
 ].join(", ");
 
 /** Whether a pointer target lies inside UI that should not clear track selection. */

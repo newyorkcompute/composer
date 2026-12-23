@@ -3,48 +3,24 @@ import "../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { ArrangementSessionProvider } from "@/hooks/useArrangementSession";
-import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
-import { ArrangementEditControls } from "./ArrangementEditControls";
+import { SnapMenu } from "./SnapMenu";
 
 const agent = createAgent();
 
-function createCommands(
-  overrides: Partial<ArrangementClipCommands> = {},
-): ArrangementClipCommands {
-  return {
-    copy: vi.fn(),
-    paste: vi.fn(() => true),
-    pasteAt: vi.fn(() => true),
-    canPasteAt: vi.fn(() => true),
-    createEmptyMidiRegion: vi.fn(() => true),
-    duplicate: vi.fn(),
-    deleteClips: vi.fn(),
-    split: vi.fn(),
-    canCopy: true,
-    canPaste: true,
-    canDuplicate: true,
-    canDelete: true,
-    canSplit: true,
-    ...overrides,
-  };
-}
-
-function renderControls(overrides: Partial<ArrangementClipCommands> = {}) {
-  const commands = createCommands(overrides);
-  const view = render(
+function renderMenu() {
+  return render(
     <ArrangementSessionProvider>
-      <ArrangementEditControls commands={commands} />
+      <SnapMenu />
     </ArrangementSessionProvider>,
   );
-  return { commands, ...view };
 }
 
-describe("ArrangementEditControls", () => {
+describe("SnapMenu", () => {
   it("selects snap modes through the radio menu and closes on select", async () => {
     const user = userEvent.setup();
-    renderControls();
+    renderMenu();
 
     const trigger = screen.getByRole("button", { name: "Snap grid: 1/4" });
     await user.click(trigger);
@@ -62,7 +38,7 @@ describe("ArrangementEditControls", () => {
 
   it("supports keyboard navigation across snap options", async () => {
     const user = userEvent.setup();
-    renderControls();
+    renderMenu();
 
     const trigger = screen.getByRole("button", { name: "Snap grid: 1/4" });
     trigger.focus();
@@ -75,20 +51,8 @@ describe("ArrangementEditControls", () => {
     ).toHaveFocus();
   });
 
-  it("wires clip edit action buttons and disabled states", async () => {
-    const user = userEvent.setup();
-    const { commands } = renderControls({ canPaste: false });
-
-    await user.click(screen.getByRole("button", { name: "Copy clips" }));
-    expect(commands.copy).toHaveBeenCalledTimes(1);
-    const pasteButton = screen.getByRole("button", { name: "Paste clips" });
-    expect(pasteButton).toHaveAttribute("aria-disabled", "true");
-    await user.click(pasteButton);
-    expect(commands.paste).not.toHaveBeenCalled();
-  });
-
   it("exposes the Snap grid menu to the UI SDK agent", async () => {
-    renderControls();
+    renderMenu();
 
     const components = agent
       .snapshot()

@@ -28,11 +28,6 @@ function Harness({
 
   return (
     <TransportEndControls
-      draftMasterVolume={0.8}
-      onDraftMasterVolumeChange={vi.fn()}
-      onCommitMasterVolume={vi.fn()}
-      onBeginMasterDrag={vi.fn()}
-      onCancelMasterDrag={vi.fn()}
       exportOpen={exportOpen}
       onExportOpenChange={setExportOpen}
       canExportMidi={canExportMidi}

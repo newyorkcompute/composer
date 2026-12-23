@@ -1,6 +1,6 @@
 "use client";
 
-import type { RefObject } from "react";
+import type { ReactNode, RefObject } from "react";
 import { SectionAddButton, SectionLane } from "./SectionLane";
 import { TimelineRuler } from "./TimelineRuler";
 import { TrackList } from "./TrackList";
@@ -15,6 +15,8 @@ import type { BarRange } from "@/lib/project";
 import type { ChatRequest } from "@/lib/agent/chat-request";
 
 export function ArrangementGrid({
+  toolbar,
+  footer,
   timelineScrollRef,
   clipScrollRef,
   trackScrollRef,
@@ -36,6 +38,10 @@ export function ArrangementGrid({
   dropGuide,
   onImportAudio,
 }: {
+  /** Sits over the track headers, beside the ruler. */
+  toolbar: ReactNode;
+  /** Sits under the tracks. */
+  footer: ReactNode;
   timelineScrollRef: RefObject<HTMLDivElement | null>;
   clipScrollRef: RefObject<HTMLDivElement | null>;
   trackScrollRef: RefObject<HTMLDivElement | null>;
@@ -64,7 +70,7 @@ export function ArrangementGrid({
           <div className="editor-section-gutter">
             <SectionAddButton />
           </div>
-          <div className="editor-ruler-gutter" aria-hidden />
+          <div className="editor-ruler-gutter">{toolbar}</div>
         </div>
         <div
           className="editor-timeline-scroll"
@@ -102,6 +108,8 @@ export function ArrangementGrid({
         </div>
         <ArrangementEmptyState onImportAudio={onImportAudio} />
       </div>
+
+      <div className="editor-arrangement-footer">{footer}</div>
 
       <PanelResizeSeparator
         orientation="vertical"
