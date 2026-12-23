@@ -6,8 +6,8 @@ import {
   analyzeGridDurationDrift,
   resolveDefaultAlignmentMode,
 } from "@composer/desktop/shared/audio-clip-alignment";
-import { bpmMatchesWithinOctave, runAudioDspAnalysis } from "@/lib/audio/audio-dsp";
-import { deriveBeatDetectionEvidence } from "./generated-audio-beat-detection";
+import { runAudioDspAnalysis } from "@/lib/audio/audio-dsp";
+import { bpmMatchesWithinOctave, deriveBeatDetectionEvidence } from "./generated-audio-beat-detection";
 
 const SAMPLE_RATE = 22_050;
 const PROJECT_TEMPO = 120;

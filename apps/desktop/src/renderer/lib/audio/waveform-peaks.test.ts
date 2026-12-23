@@ -12,6 +12,7 @@ import {
   mergeChannelsToMono,
   selectPeakLevel,
   slicePeaksForWindow,
+  downsampleMono,
 } from "./waveform-peaks";
 
 const SAMPLE_RATE = 48_000;
@@ -296,5 +297,15 @@ describe("getPeaksForDisplay", () => {
   it("handles empty waveform data without throwing", () => {
     const peaks = generateWaveformPeaks([], SAMPLE_RATE);
     expect(getPeaksForDisplay(peaks, 100, 0, 1).length).toBe(0);
+  });
+});
+
+describe("downsampleMono", () => {
+  it("uses box averaging instead of nearest-neighbor pick", () => {
+    const mono = new Float32Array([1, 0, 1, 0, 1, 0, 1, 0]);
+    const down = downsampleMono(mono, 8, 2);
+    expect(down.length).toBe(2);
+    expect(down[0]).toBeCloseTo(0.5, 5);
+    expect(down[1]).toBeCloseTo(0.5, 5);
   });
 });

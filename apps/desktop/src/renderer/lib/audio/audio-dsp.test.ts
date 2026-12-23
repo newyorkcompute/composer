@@ -1,17 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { bpmMatchesWithinOctave } from "@/lib/music/generated-audio-beat-detection";
 import {
-  bpmMatchesWithinOctave,
   classifyNearSilence,
   computePeakDbfs,
   computeRmsDbfs,
   computeSilenceRatio,
-  detectOnsetFrames,
-  downsampleMono,
-  estimateBpmFromOnsets,
-  computeFrameEnergies,
   runAudioDspAnalysis,
   linearToDbfs,
-  ANALYSIS_HOP_SIZE,
 } from "./audio-dsp";
 
 const SAMPLE_RATE = 48_000;
@@ -74,15 +69,6 @@ function jitteredClickTrackBpm(
   return samples;
 }
 
-function irregularPulseTrack(durationSeconds: number): Float32Array {
-  const samples = new Float32Array(Math.floor(durationSeconds * SAMPLE_RATE));
-  const offsets = [0, 9000, 15000, 31000, 36000, 52000, 70000, 76000, 91000];
-  for (const offset of offsets) {
-    if (offset < samples.length) samples[offset] = 1;
-  }
-  return samples;
-}
-
 const baseOptions = {
   sourceRange: { startSeconds: 0, endSeconds: 1, durationSeconds: 1 },
   analyzedCoverage: {
@@ -93,16 +79,6 @@ const baseOptions = {
   channelCount: 1,
   sourceSampleRate: SAMPLE_RATE,
 };
-
-describe("downsampleMono", () => {
-  it("uses box averaging instead of nearest-neighbor pick", () => {
-    const mono = new Float32Array([1, 0, 1, 0, 1, 0, 1, 0]);
-    const down = downsampleMono(mono, 8, 2);
-    expect(down.length).toBe(2);
-    expect(down[0]).toBeCloseTo(0.5, 5);
-    expect(down[1]).toBeCloseTo(0.5, 5);
-  });
-});
 
 describe("audio-dsp levels", () => {
   it("reports very low peak for silence", () => {
@@ -156,58 +132,51 @@ describe("classifyNearSilence", () => {
   });
 });
 
+/** A decaying burst of noise at each time, like a drum hit. */
+function hitsAt(times: number[], durationSeconds: number): Float32Array {
+  const samples = new Float32Array(Math.floor(durationSeconds * SAMPLE_RATE));
+  let state = 1;
+  for (const time of times) {
+    const start = Math.floor(time * SAMPLE_RATE);
+    for (let i = 0; i < 4000 && start + i < samples.length; i += 1) {
+      state = (state * 16_807) % 2_147_483_647;
+      samples[start + i]! += (state / 2_147_483_647 - 0.5) * Math.exp(-i / 600);
+    }
+  }
+  return samples;
+}
+
+async function analyzeBpm(mono: Float32Array) {
+  return (await runAudioDspAnalysis([mono], SAMPLE_RATE, baseOptions)).bpm;
+}
+
 describe("audio-dsp tempo", () => {
-  it.each([90, 120, 140])("estimates %i BPM click track with high confidence", (bpm) => {
-    const mono = clickTrackBpm(bpm, 6);
-    const energies = computeFrameEnergies(mono);
-    const onsets = detectOnsetFrames(energies);
-    const estimate = estimateBpmFromOnsets(onsets, ANALYSIS_HOP_SIZE, SAMPLE_RATE);
-    expect(estimate).not.toBeNull();
-    expect(bpmMatchesWithinOctave(estimate!.bpm, bpm)).toBe(true);
-    expect(estimate!.confidence).toBeGreaterThanOrEqual(0.75);
+  it.each([
+    ["clicks", 90, clickTrackBpm(90, 6)],
+    ["clicks", 120, clickTrackBpm(120, 6)],
+    ["clicks", 140, clickTrackBpm(140, 6)],
+    ["bursts", 120, sparseBurstClickTrack(120, 4)],
+    ["slightly uneven clicks", 120, jitteredClickTrackBpm(120, 6, 120)],
+  ])("is sure of the tempo of %s at %i BPM", async (_, bpm, mono) => {
+    const estimate = await analyzeBpm(mono);
+    if (estimate.kind !== "estimated") throw new Error("Expected a tempo");
+    expect(bpmMatchesWithinOctave(estimate.value, bpm)).toBe(true);
+    expect(estimate.confidence).toBeGreaterThanOrEqual(0.75);
   });
 
-  it("estimates burst click track BPM within octave equivalence", () => {
-    const mono = sparseBurstClickTrack(120, 4);
-    const energies = computeFrameEnergies(mono);
-    const onsets = detectOnsetFrames(energies);
-    const estimate = estimateBpmFromOnsets(onsets, ANALYSIS_HOP_SIZE, SAMPLE_RATE);
-    expect(estimate).not.toBeNull();
-    expect(bpmMatchesWithinOctave(estimate!.bpm, 120, 4)).toBe(true);
-    expect(estimate!.confidence).toBeGreaterThanOrEqual(0.75);
+  it("finds the beat under a dotted rhythm", async () => {
+    // Hits on 1, the "and" of 2, and 4, the way many kicks and basslines go.
+    const beats = [0, 1.5, 3, 4, 5.5, 7, 8, 9.5, 11, 12, 13.5, 15];
+    expect(await analyzeBpm(hitsAt(beats.map((beat) => beat / 2), 8))).toMatchObject({
+      kind: "estimated",
+      value: 120,
+    });
   });
 
-  it("keeps high confidence for jittered but regular pulses", () => {
-    const mono = jitteredClickTrackBpm(120, 6, 120);
-    const energies = computeFrameEnergies(mono);
-    const onsets = detectOnsetFrames(energies);
-    const estimate = estimateBpmFromOnsets(onsets, ANALYSIS_HOP_SIZE, SAMPLE_RATE);
-    expect(estimate).not.toBeNull();
-    expect(bpmMatchesWithinOctave(estimate!.bpm, 120)).toBe(true);
-    expect(estimate!.confidence).toBeGreaterThanOrEqual(0.75);
-  });
-
-  it("does not emit high confidence for irregular pulses", () => {
-    const mono = irregularPulseTrack(2);
-    const energies = computeFrameEnergies(mono);
-    const onsets = detectOnsetFrames(energies);
-    const estimate = estimateBpmFromOnsets(onsets, ANALYSIS_HOP_SIZE, SAMPLE_RATE);
-    if (estimate != null) {
-      expect(estimate.confidence).toBeLessThan(0.75);
-    }
-  });
-
-  it("returns null when there are too few onsets", () => {
-    expect(estimateBpmFromOnsets([0, 10, 20], ANALYSIS_HOP_SIZE, SAMPLE_RATE)).toBeNull();
-  });
-
-  it("labels BPM method as onset-interval-histogram", async () => {
-    const mono = clickTrackBpm(120, 4);
-    const result = await runAudioDspAnalysis([mono], SAMPLE_RATE, baseOptions);
-    expect(result.bpm.kind).toBe("estimated");
-    if (result.bpm.kind === "estimated") {
-      expect(result.bpm.method).toBe("onset-interval-histogram");
-    }
+  it("is never sure of a tempo in hits at random times", async () => {
+    const times = [0.1, 0.52, 1.31, 1.45, 2.27, 2.9, 3.04, 3.77, 4.61, 4.83, 5.72, 6.15, 7.08];
+    const estimate = await analyzeBpm(hitsAt(times, 8));
+    expect(estimate.kind === "estimated" ? estimate.confidence : 0).toBeLessThan(0.75);
   });
 
   it("returns unknown BPM for silence", async () => {
