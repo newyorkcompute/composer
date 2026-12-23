@@ -85,6 +85,7 @@ import {
   type ProjectStore,
   type TrackId,
   type AudioClip,
+  type StoreAction,
   resolveProject,
   sourceDurationForAudioClip,
 } from "@/lib/project";
@@ -1342,11 +1343,11 @@ export async function executeChatTool(
           deps,
         );
 
-      case "generateChords":
-      case "generateBass":
-      case "generateDrums":
-      case "generateMelodyContinuation":
-      case "generateDropPack":
+      case "generateMidiChords":
+      case "generateMidiBass":
+      case "generateMidiDrums":
+      case "generateMidiMelody":
+      case "generateMidiDropPack":
         return runMidiGenerationTool(
           name,
           input as Parameters<typeof runMidiGenerationTool>[1],
@@ -1449,8 +1450,11 @@ export async function executeChatTool(
           endBar,
           ...(color ? { color } : {}),
         };
-        deps.dispatch({ type: "ADD_SECTION", section });
-        return sectionsResult(deps, `Added section "${sectionName}".`);
+        return changeSections(
+          deps,
+          { type: "ADD_SECTION", section },
+          `Added section "${sectionName}".`,
+        );
       }
 
       case "updateSection": {
@@ -1460,14 +1464,20 @@ export async function executeChatTool(
           startBar?: number;
           endBar?: number;
         };
-        deps.dispatch({ type: "UPDATE_SECTION", sectionId, ...rest });
-        return sectionsResult(deps, "Updated section.");
+        return changeSections(
+          deps,
+          { type: "UPDATE_SECTION", sectionId, ...rest },
+          "Updated section.",
+        );
       }
 
       case "removeSection": {
         const { sectionId } = input as { sectionId: string };
-        deps.dispatch({ type: "REMOVE_SECTION", sectionId });
-        return sectionsResult(deps, "Removed section.");
+        return changeSections(
+          deps,
+          { type: "REMOVE_SECTION", sectionId },
+          "Removed section.",
+        );
       }
 
       case "setTempo": {
@@ -1739,15 +1749,26 @@ export async function executeChatTool(
   }
 }
 
-function sectionsResult(deps: ChatToolDeps, summary: string): ToolResult {
-  return {
-    ok: true,
-    summary,
-    sections: deps.getStore().committed.sections.map((section) => ({
-      id: section.id,
-      name: section.name,
-      startBar: section.startBar,
-      endBar: section.endBar,
-    })),
-  };
+function changeSections(
+  deps: ChatToolDeps,
+  action: StoreAction,
+  summary: string,
+): ToolResult {
+  const before = deps.getStore().committed;
+  deps.dispatch(action);
+  const project = deps.getStore().committed;
+  const sections = project.sections.map(({ id, name, startBar, endBar }) => ({
+    id,
+    name,
+    startBar,
+    endBar,
+  }));
+  if (project === before) {
+    return {
+      ok: false,
+      error: "Nothing changed. Check the section id, and that the bars are free.",
+      sections,
+    };
+  }
+  return { ok: true, summary, sections };
 }

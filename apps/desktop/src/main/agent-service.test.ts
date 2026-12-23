@@ -33,6 +33,10 @@ describe("AgentService", () => {
     expect(buildAgentSystemPrompt()).not.toContain("Google Lyria");
   });
 
+  it.each(["elevenlabs", "lyria"] as const)("prefers audio over MIDI with %s", (id) => {
+    expect(buildAgentSystemPrompt(id)).toContain("Audio comes first.");
+  });
+
   it("tells the agent to avoid ElevenLabs-only tools when Lyria is active", () => {
     const prompt = buildAgentSystemPrompt("lyria");
     expect(prompt).toContain("Google Lyria");
@@ -67,6 +71,89 @@ describe("AgentService", () => {
         system: expect.stringContaining("Google Lyria"),
       }),
     );
+  });
+
+  describe("MIDI tools", () => {
+    const user = (text: string) => ({ role: "user", text }) as const;
+    const assistant = (text: string) => ({ role: "assistant", text }) as const;
+
+    async function offersMidi(
+      turns: Array<{ role: "user" | "assistant"; text: string }>,
+      selectedTrackIds: string[] = [],
+    ) {
+      const streamText = vi.fn().mockReturnValue({
+        toUIMessageStream: async function* () {},
+      });
+      const service = new AgentService({
+        resolveConfig: async () => ({
+          apiKey: "sk-live",
+          baseURL: "https://api.openai.com/v1",
+          model: "gpt-5.4-mini",
+        }),
+        streamText,
+      });
+      await service.stream(
+        {
+          ...baseRequest,
+          context: { ...baseRequest.context, selectedTrackIds },
+          messages: turns.map(({ role, text }, index) => ({
+            id: `m${index}`,
+            role,
+            parts: [{ type: "text" as const, text }],
+          })),
+        },
+        { send: vi.fn() },
+      );
+      const { tools } = streamText.mock.calls[0]![0];
+      expect(tools.generateAudio).toBeDefined();
+      return tools.generateMidiDrums !== undefined;
+    }
+
+    it("are held back for a plain request, so it becomes audio", async () => {
+      expect(await offersMidi([user("Add four-on-the-floor drums")])).toBe(false);
+      expect(
+        await offersMidi([
+          user("Add drums"),
+          assistant("There is no MIDI track, so I made audio."),
+          user("Edit bars 5 to 8 to be louder"),
+          assistant("Done."),
+          user("Make a catchy lead melody"),
+        ]),
+      ).toBe(false);
+    });
+
+    it.each(["Give me MIDI chords", "Write a drum pattern I can edit", "Show me the notes"])(
+      "are offered for: %s",
+      async (text) => {
+        expect(await offersMidi([user(text)])).toBe(true);
+      },
+    );
+
+    const offer = assistant("No music key is set. Want MIDI instead?");
+
+    it("are offered once the user accepts an offer of MIDI", async () => {
+      const accepted = [user("Add drums"), offer, user("Yes please")];
+      expect(await offersMidi(accepted)).toBe(true);
+      expect(
+        await offersMidi([...accepted, assistant("Done."), user("Now a bassline")]),
+      ).toBe(true);
+    });
+
+    it.each([
+      ["the user declines", [user("Add drums"), offer, user("No, make a pad")]],
+      [
+        "the assistant only mentions MIDI",
+        [user("Add drums"), assistant("I made audio, not MIDI."), user("OK, add a pad")],
+      ],
+      ["the user rules MIDI out", [user("Add drums, not MIDI")]],
+    ])("are held back when %s", async (_when, turns) => {
+      expect(await offersMidi(turns)).toBe(false);
+    });
+
+    it("are offered when a MIDI track is selected", async () => {
+      const { id } = baseRequest.context.tracks.find(({ kind }) => kind === "midi")!;
+      expect(await offersMidi([user("Continue this")], [id])).toBe(true);
+    });
   });
 
   it("reports configured status from injected resolver", async () => {

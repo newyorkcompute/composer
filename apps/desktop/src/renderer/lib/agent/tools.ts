@@ -23,11 +23,11 @@ import {
 } from "@/lib/music";
 
 export type AgentToolName =
-  | "generateChords"
-  | "generateBass"
-  | "generateDrums"
-  | "generateMelodyContinuation"
-  | "generateDropPack";
+  | "generateMidiChords"
+  | "generateMidiBass"
+  | "generateMidiDrums"
+  | "generateMidiMelody"
+  | "generateMidiDropPack";
 
 export interface AgentToolInput {
   store: ProjectStore;
@@ -75,7 +75,7 @@ export function runGenerateChords(input: AgentToolInput): AgentToolResult {
   const { store, barRange, seed } = input;
   const trackId = resolveMidiTrackForTool(
     store.committed,
-    "generateChords",
+    "generateMidiChords",
     store.committed.selection.trackIds,
   ).id;
   const range = barRange ?? store.committed.selection.barRange ?? { startBar: 8, endBar: 16 };
@@ -87,14 +87,14 @@ export function runGenerateChords(input: AgentToolInput): AgentToolResult {
   });
   const patch = replaceOrAddClipPatch(store.committed, trackId, clip);
   const take = buildTake("take-chords", "Chord Pad", [patch], "Diatonic chord stabs");
-  return buildResult("generateChords", store, [take], take.id);
+  return buildResult("generateMidiChords", store, [take], take.id);
 }
 
 export function runGenerateBass(input: AgentToolInput): AgentToolResult {
   const { store, barRange, seed } = input;
   const trackId = resolveMidiTrackForTool(
     store.committed,
-    "generateBass",
+    "generateMidiBass",
     store.committed.selection.trackIds,
   ).id;
   const range = barRange ?? store.committed.selection.barRange ?? { startBar: 8, endBar: 16 };
@@ -106,14 +106,14 @@ export function runGenerateBass(input: AgentToolInput): AgentToolResult {
   });
   const patch = replaceOrAddClipPatch(store.committed, trackId, clip);
   const take = buildTake("take-bass", "Bass Groove", [patch], "Root-focused EDM bass");
-  return buildResult("generateBass", store, [take], take.id);
+  return buildResult("generateMidiBass", store, [take], take.id);
 }
 
 export function runGenerateDrums(input: AgentToolInput): AgentToolResult {
   const { store, barRange, seed } = input;
   const trackId = resolveMidiTrackForTool(
     store.committed,
-    "generateDrums",
+    "generateMidiDrums",
     store.committed.selection.trackIds,
   ).id;
   const range = barRange ?? store.committed.selection.barRange ?? { startBar: 8, endBar: 16 };
@@ -126,14 +126,14 @@ export function runGenerateDrums(input: AgentToolInput): AgentToolResult {
   });
   const patch = replaceOrAddClipPatch(store.committed, trackId, clip);
   const take = buildTake("take-drums", "Four on Floor", [patch], "EDM kick/snare/hats");
-  return buildResult("generateDrums", store, [take], take.id);
+  return buildResult("generateMidiDrums", store, [take], take.id);
 }
 
 export function runGenerateMelodyContinuation(input: AgentToolInput): AgentToolResult {
   const { store, barRange, seed, sourceTrackId, melodyDirection } = input;
   const trackId = resolveMidiTrackForTool(
     store.committed,
-    "generateMelodyContinuation",
+    "generateMidiMelody",
     store.committed.selection.trackIds,
   ).id;
   const range = barRange ?? store.committed.selection.barRange ?? { startBar: 8, endBar: 16 };
@@ -163,7 +163,7 @@ export function runGenerateMelodyContinuation(input: AgentToolInput): AgentToolR
     [patch],
     "Contextual lead for selected bars (fits bass/chords when present)",
   );
-  return buildResult("generateMelodyContinuation", store, [take], take.id);
+  return buildResult("generateMidiMelody", store, [take], take.id);
 }
 
 /** Returns 1–3 named preview takes for a drop section. */
@@ -174,7 +174,7 @@ export function runGenerateDropPack(input: AgentToolInput): AgentToolResult {
 
   const fallbackTrack = resolveMidiTrackForTool(
     project,
-    "generateDropPack",
+    "generateMidiDropPack",
     store.committed.selection.trackIds,
   ).id;
   const drumsTrack = findMidiTrackByName(project, "Drums")?.id ?? fallbackTrack;
@@ -239,7 +239,7 @@ export function runGenerateDropPack(input: AgentToolInput): AgentToolResult {
     "Breakbeat with pads",
   );
 
-  return buildResult("generateDropPack", store, [takeA, takeB, takeC], takeA.id);
+  return buildResult("generateMidiDropPack", store, [takeA, takeB, takeC], takeA.id);
 }
 
 function buildResult(
@@ -258,9 +258,9 @@ function buildResult(
 }
 
 export const agentTools = {
-  generateChords: runGenerateChords,
-  generateBass: runGenerateBass,
-  generateDrums: runGenerateDrums,
-  generateMelodyContinuation: runGenerateMelodyContinuation,
-  generateDropPack: runGenerateDropPack,
+  generateMidiChords: runGenerateChords,
+  generateMidiBass: runGenerateBass,
+  generateMidiDrums: runGenerateDrums,
+  generateMidiMelody: runGenerateMelodyContinuation,
+  generateMidiDropPack: runGenerateDropPack,
 } as const;

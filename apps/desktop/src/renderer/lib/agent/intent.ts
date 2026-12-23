@@ -34,11 +34,11 @@ export interface IntentResult {
 }
 
 const INTENT_PATTERNS: { pattern: RegExp; tool: AgentToolName; reply: string }[] = [
-  { pattern: /\b(drop|pack|full)\b/i, tool: "generateDropPack", reply: "Generated three drop variations (A/B/C)." },
-  { pattern: /\b(chord|pad|stab)\b/i, tool: "generateChords", reply: "Generated chord pad preview." },
-  { pattern: /\b(melody|lead|hook|continue)\b/i, tool: "generateMelodyContinuation", reply: "Generated contextual lead preview for the selected bars." },
-  { pattern: /\b(bass|sub|groove)\b/i, tool: "generateBass", reply: "Generated bass groove preview." },
-  { pattern: /\b(drum|kick|snare|hat)\b/i, tool: "generateDrums", reply: "Generated drum pattern preview." },
+  { pattern: /\b(drop|pack|full)\b/i, tool: "generateMidiDropPack", reply: "Generated three drop variations (A/B/C)." },
+  { pattern: /\b(chord|pad|stab)\b/i, tool: "generateMidiChords", reply: "Generated chord pad preview." },
+  { pattern: /\b(melody|lead|hook|continue)\b/i, tool: "generateMidiMelody", reply: "Generated contextual lead preview for the selected bars." },
+  { pattern: /\b(bass|sub|groove)\b/i, tool: "generateMidiBass", reply: "Generated bass groove preview." },
+  { pattern: /\b(drum|kick|snare|hat)\b/i, tool: "generateMidiDrums", reply: "Generated drum pattern preview." },
 ];
 
 export const DEFAULT_SUGGESTIONS = [
@@ -75,7 +75,7 @@ export function intentFromPlan(plan: ComposerPlan, store: ProjectStore): IntentR
     barRange,
     seed: plan.seed,
     reply: plan.reply,
-    ...(plan.tool === "generateMelodyContinuation" && plan.melodyDirection
+    ...(plan.tool === "generateMidiMelody" && plan.melodyDirection
       ? { melodyDirection: withMelodyDirectionDefaults(plan.melodyDirection) }
       : {}),
   };
@@ -91,16 +91,16 @@ export function resolveIntent(prompt: string, store: ProjectStore): IntentResult
         barRange,
         seed: Date.now() % 10000,
         reply,
-        ...(tool === "generateMelodyContinuation"
+        ...(tool === "generateMidiMelody"
           ? { melodyDirection: inferMelodyDirectionFromPrompt(prompt) }
           : {}),
       };
     }
   }
 
-  const { trackId, barRange } = resolveLocalTargets(store, "generateDropPack");
+  const { trackId, barRange } = resolveLocalTargets(store, "generateMidiDropPack");
   return {
-    tool: "generateDropPack",
+    tool: "generateMidiDropPack",
     trackId,
     barRange,
     seed: Date.now() % 10000,

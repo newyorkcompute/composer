@@ -6,6 +6,7 @@ import type { McpToolCallRequest } from "../../shared/mcp";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
 import { executeEditorControl } from "@/lib/agent/execute-editor-control";
+import { dispatchAndRender } from "@/hooks/dispatch-and-render";
 import { useProjectStore, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import {
   beginEditorControlBusy,
@@ -50,7 +51,7 @@ export function useEditorMcpBridge(options: EditorMcpBridgeOptions): void {
       void withEditorToolLock(() =>
         runEditorMcpCall(request, {
           getStore: () => storeRef.current,
-          dispatch: (action) => dispatchRef.current(action),
+          dispatch: (action) => dispatchAndRender(dispatchRef.current, action),
           getProjectGeneration: () => generationRef.current,
           getAudioStemSeparationTarget: () => stemTargetRef.current,
           getAudioReferenceConditioningTarget: () =>

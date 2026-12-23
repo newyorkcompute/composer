@@ -11,6 +11,7 @@ import type { AgentContextRef } from "../../shared/agent-chat";
 import type { StoredChat } from "../../shared/chat-file";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
+import { dispatchAndRender } from "@/hooks/dispatch-and-render";
 import { buildCompactProjectContext } from "@/lib/agent/context";
 import {
   executeChatTool,
@@ -89,7 +90,7 @@ export function useComposerChat(
       await withEditorToolLock(async () => {
         const deps: ChatToolDeps = {
           getStore: () => storeRef.current,
-          dispatch,
+          dispatch: (action) => dispatchAndRender(dispatch, action),
           getProjectGeneration: () => generationRef.current,
           getAudioStemSeparationTarget: () =>
             getAudioStemSeparationTargetRef.current?.() ?? null,

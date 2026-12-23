@@ -151,23 +151,23 @@ describe("composer request schema", () => {
 describe("composer plan schema", () => {
   it("parses a valid structured planner response", () => {
     const parsed = parseComposerPlan({
-      tool: "generateDrums",
+      tool: "generateMidiDrums",
       reply: "Generated a four-on-the-floor drum preview for the selected bars.",
       seed: 4242,
     });
 
     expect(parsed.success).toBe(true);
     expect(parsed.data).toEqual({
-      tool: "generateDrums",
+      tool: "generateMidiDrums",
       reply: "Generated a four-on-the-floor drum preview for the selected bars.",
       seed: 4242,
     });
-    expect(composerPlanSchema.parse(parsed.data).tool).toBe("generateDrums");
+    expect(composerPlanSchema.parse(parsed.data).tool).toBe("generateMidiDrums");
   });
 
   it("parses optional melody direction for melody continuation", () => {
     const parsed = parseComposerPlan({
-      tool: "generateMelodyContinuation",
+      tool: "generateMidiMelody",
       reply: "Contextual lead preview for bars 9–24.",
       seed: 12,
       melodyDirection: {
@@ -184,7 +184,7 @@ describe("composer plan schema", () => {
   it("uses an OpenAI-compatible strict model plan shape", () => {
     expect(
       composerModelPlanSchema.parse({
-        tool: "generateBass",
+        tool: "generateMidiBass",
         reply: "Bass preview.",
         seed: 7,
         melodyDirection: null,
@@ -193,7 +193,7 @@ describe("composer plan schema", () => {
 
     expect(
       composerModelPlanSchema.safeParse({
-        tool: "generateMelodyContinuation",
+        tool: "generateMidiMelody",
         reply: "Lead preview.",
         seed: 8,
         melodyDirection: { relationship: "complementBass" },
@@ -212,7 +212,7 @@ describe("composer plan schema", () => {
 
     expect(
       parseComposerPlan({
-        tool: "generateBass",
+        tool: "generateMidiBass",
         reply: "Done",
         seed: 1.5,
       }).success,
@@ -224,7 +224,7 @@ describe("local melody intent fallback", () => {
   it("infers complementBass from accompaniment wording", () => {
     const store = createInitialStore();
     const intent = resolveIntent("add a melodic lead here that goes with the bass", store);
-    expect(intent.tool).toBe("generateMelodyContinuation");
+    expect(intent.tool).toBe("generateMidiMelody");
     expect(intent.melodyDirection?.relationship).toBe("complementBass");
     expect(intent.melodyDirection?.density).toBe("medium");
   });

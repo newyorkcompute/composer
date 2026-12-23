@@ -12,9 +12,9 @@ import {
 } from "@/components/ui/message-scroller";
 
 const SUGGESTIONS = [
+  "Make a dreamy synth pad",
   "Add four-on-the-floor drums",
-  "Write a bass groove for bars 9–16",
-  "Generate a dreamy synth pad audio layer",
+  "Add a bassline",
   "Create an Intro and Drop section structure",
 ] as const;
 

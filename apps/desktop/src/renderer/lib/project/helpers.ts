@@ -515,10 +515,10 @@ export function notesInBeatRange(
 }
 
 const TOOL_TRACK_HINTS: Record<string, readonly string[]> = {
-  generateDrums: ["drum"],
-  generateBass: ["bass", "sub"],
-  generateChords: ["chord", "pad", "stab"],
-  generateMelodyContinuation: ["lead", "melody", "hook"],
+  generateMidiDrums: ["drum"],
+  generateMidiBass: ["bass", "sub"],
+  generateMidiChords: ["chord", "pad", "stab"],
+  generateMidiMelody: ["lead", "melody", "hook"],
 };
 
 export class NoMidiTrackError extends Error {
