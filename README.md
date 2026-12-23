@@ -55,7 +55,7 @@ Most AI music tools are one-shot generators: you get a clip, and then you're stu
 
 ## Quick start
 
-You need Node.js 22.22.1+ and npm 10.9.4 or a later 10.x. npm refuses to install with other versions. `nvm use` picks the right Node version.
+You need Node.js 22.22.1+ and npm 10.9.4 or later, up to 11.x. npm refuses to install with other versions. `nvm use` picks Node 24, which CI uses.
 
 ```bash
 npm install
