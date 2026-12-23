@@ -126,10 +126,6 @@ export function ClipLane({
     () => new Set(project.selection.trackIds),
     [project.selection.trackIds],
   );
-  const projectTrackIds = useMemo(
-    () => project.tracks.map((track) => track.id),
-    [project.tracks],
-  );
 
   return (
     <div
@@ -224,7 +220,7 @@ export function ClipLane({
                     trackId={track.id}
                     trackKind={track.kind}
                     trackName={track.name}
-                    trackAccentColor={resolveTrackAccentColor(track.id, projectTrackIds)}
+                    trackAccentColor={resolveTrackAccentColor(track)}
                     isSelected={isSelected}
                     isDragging={movePreviewByClipId?.has(clip.id) ?? false}
                     isPreview={isPreview}

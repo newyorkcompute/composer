@@ -180,6 +180,7 @@ describe("addLayer chat tool", () => {
 
   it("puts the layer on its own track, over the selected bars", async () => {
     const editor = setup();
+    const existing = editor.current().tracks;
     const result = await editor.run();
 
     expect(result).toMatchObject({
@@ -187,7 +188,7 @@ describe("addLayer chat tool", () => {
       targetTrack: "Synth bass",
     });
     const tracks = editor.current().tracks;
-    expect(tracks.slice(0, 2)).toEqual(project.tracks);
+    expect(tracks.slice(0, 2)).toEqual(existing);
     expect(tracks[2]).toMatchObject({
       name: "Synth bass",
       clips: [

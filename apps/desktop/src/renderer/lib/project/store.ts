@@ -14,6 +14,7 @@ import {
 import { derivePostApplyMidiSelection } from "./apply-midi-selection";
 import { preflightCommitOnlySectionPatches } from "./preview-apply";
 import { mergePreviewTransaction } from "./preview-transaction";
+import { withNewTrackColor, withSavedTrackColors } from "./track-colors";
 import {
   addSectionToProject,
   barRangesEqual,
@@ -57,7 +58,7 @@ const MAX_HISTORY = 50;
 
 export function createInitialStore(project: Project = DEMO_PROJECT): ProjectStore {
   return {
-    committed: cloneProject(project),
+    committed: withSavedTrackColors(cloneProject(project)),
     contentRevision: 0,
     past: [],
     future: [],
@@ -259,13 +260,21 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     case "ADD_MIDI_TRACK":
       return withCommitted(state, (project) => ({
         ...project,
-        tracks: insertTrackAfter(project.tracks, action.track, action.afterTrackId),
+        tracks: insertTrackAfter(
+          project.tracks,
+          withNewTrackColor(project.tracks, action.track),
+          action.afterTrackId,
+        ),
       }));
 
     case "ADD_AUDIO_TRACK":
       return withCommitted(state, (project) => ({
         ...project,
-        tracks: insertTrackAfter(project.tracks, action.track, action.afterTrackId),
+        tracks: insertTrackAfter(
+          project.tracks,
+          withNewTrackColor(project.tracks, action.track),
+          action.afterTrackId,
+        ),
       }));
 
     case "ADD_AUDIO_CLIP":

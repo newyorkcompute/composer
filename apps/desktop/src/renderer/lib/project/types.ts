@@ -167,6 +167,8 @@ export interface TrackBase {
   locked: boolean;
   inserts: TrackInserts;
   automation: TrackAutomation;
+  /** Which `--track-N` color it has. The store fills it in when the track arrives. */
+  colorSlot?: number;
 }
 
 export type TrackMix = Pick<TrackBase, "volume" | "pan" | "inserts" | "automation">;
