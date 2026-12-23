@@ -16,6 +16,7 @@ import { GeminiSettingsSection } from "./GeminiSettingsSection";
 import { McpSettingsSection } from "./McpSettingsSection";
 import { MusicProviderSettingsSection } from "./MusicProviderSettingsSection";
 import { OpenAiSettingsSection } from "./OpenAiSettingsSection";
+import { RecordingSettingsSection } from "./RecordingSettingsSection";
 import { SoundProfilesSection } from "./SoundProfilesSection";
 
 interface AppSettingsDialogProps {
@@ -48,7 +49,7 @@ export function AppSettingsDialog({
           <div>
             <DialogTitle>Settings</DialogTitle>
             <DialogDescription>
-              Configure providers and local editor control.
+              Configure providers, recording and local editor control.
             </DialogDescription>
           </div>
           <DialogClose
@@ -73,6 +74,7 @@ export function AppSettingsDialog({
             onConfiguredChange={handleElevenLabsConfiguredChange}
           />
           <SoundProfilesSection enabled={elevenLabsConfigured} />
+          <RecordingSettingsSection />
           <McpSettingsSection />
         </div>
       </DialogContent>
