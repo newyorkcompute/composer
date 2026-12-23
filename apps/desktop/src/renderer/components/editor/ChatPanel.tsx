@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent } from "react";
+import { memo, useEffect, useEffectEvent } from "react";
 import { Button } from "@/components/ui/button";
 import {
   MessageScroller,
@@ -57,7 +57,8 @@ export interface ChatPanelProps {
   agentAvailabilityRefreshToken?: number;
 }
 
-export function ChatPanel({
+/** Memoized so that zooming the arrangement does not redraw it. */
+export const ChatPanel = memo(function ChatPanel({
   embedded = false,
   audioTarget,
   audioInpaintTarget,
@@ -223,4 +224,4 @@ export function ChatPanel({
       />
     </div>
   );
-}
+});

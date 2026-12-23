@@ -127,12 +127,6 @@ describe("ClipLane", () => {
     } as unknown as typeof window.composer;
   });
 
-  it("shows the empty arrangement guidance when there are no tracks", () => {
-    render(<ClipLaneHarness />);
-
-    expect(screen.getByText("Start with a track")).toBeInTheDocument();
-  });
-
   it("shows the clip name for a seeded MIDI region", async () => {
     render(<ClipLaneHarness seeded />);
 

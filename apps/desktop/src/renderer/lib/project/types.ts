@@ -177,6 +177,8 @@ export interface TrackBase {
   automation: TrackAutomation;
 }
 
+export type TrackMix = Pick<TrackBase, "volume" | "pan" | "inserts" | "automation">;
+
 export interface MidiTrack extends TrackBase {
   kind: "midi";
   instrumentId: InstrumentId;
@@ -259,8 +261,12 @@ export type ProjectPatch =
       section: Pick<Section, "id" | "name" | "startBar" | "endBar" | "color">;
     }
   | { type: "setTrackMute"; trackId: TrackId; mute: boolean }
+  | { type: "setTrackMix"; trackId: TrackId; mix: TrackMix }
   /** Never shortens the project. */
   | { type: "extendProject"; lengthBars: Bar };
+
+/** The longest project a project file can hold. */
+export const MAX_PROJECT_BARS = 10_000;
 
 export interface PreviewTake {
   id: TakeId;

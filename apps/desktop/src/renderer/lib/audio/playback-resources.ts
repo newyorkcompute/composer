@@ -1,10 +1,8 @@
 import * as Tone from "tone";
 import type { AudioClip, Track } from "@/lib/project";
 import { assetByteCache } from "./asset-byte-cache";
-import { assetUrl } from "./asset-url";
 import {
   clipAudioRenderKey,
-  isOriginalAudio,
   renderClipAudio,
   resolveClipAudioRender,
   type ClipAudioRender,
@@ -74,7 +72,7 @@ export class PlaybackResourceCache {
   private clipGains = new Map<string, Tone.Gain>();
   private loadingSources = new Map<string, InFlightLoad>();
   private clipLoadTokens = new Map<string, number>();
-  /** Rendered audio, shared by every clip cut from the same loop, and preloaded takes. */
+  /** Rendered audio, shared by every clip cut from the same file, and preloaded takes. */
   private buffers = new Map<string, Promise<AudioBuffer>>();
   private preloaded: readonly ActiveAudioClipResource[] = [];
   private preloadKeys = "";
@@ -258,15 +256,6 @@ export class PlaybackResourceCache {
     }
   }
 
-  private async resolveAssetUrl(assetPath: string): Promise<string> {
-    try {
-      const namespace = assetByteCache.getNamespace();
-      return await assetByteCache.getBlobUrl(namespace, assetPath);
-    } catch {
-      return assetUrl(assetPath);
-    }
-  }
-
   private async createSource(
     clip: AudioClip,
     identity: ActiveAudioClipResource,
@@ -284,33 +273,15 @@ export class PlaybackResourceCache {
     }
 
     try {
-      const source =
-        isOriginalAudio(identity.render) && !this.buffers.has(bufferKey(identity))
-          ? await this.createPlayer(identity.assetPath, isCurrentLoad)
-          : new Tone.Player(await this.loadBuffer(identity));
+      const buffer = await this.loadBuffer(identity);
+      if (!isCurrentLoad()) return null;
 
-      if (!source) return null;
-      if (!isCurrentLoad()) {
-        source.dispose();
-        return null;
-      }
-
+      const source = new Tone.Player(buffer);
       this.sources.set(clip.id, { source, resource: identity });
       return source;
     } catch {
       return null;
     }
-  }
-
-  private async createPlayer(
-    assetPath: string,
-    isCurrentLoad: () => boolean,
-  ): Promise<Tone.Player | null> {
-    const url = await this.resolveAssetUrl(assetPath);
-    if (!isCurrentLoad()) return null;
-    const player = new Tone.Player();
-    await player.load(url);
-    return player;
   }
 
   /**

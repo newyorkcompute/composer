@@ -1,16 +1,18 @@
 import { Midi } from "@tonejs/midi";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
-import { beginImportBatch, createImportGuard } from "./import-guard";
+import type { StoreAction } from "@/lib/project";
+import { bumpProjectGeneration, createImportGuard } from "./import-guard";
 import {
   applyImportedAudio,
   applyImportedMidi,
+  ImportCancelledError,
+  importDroppedFiles,
   type EditorFileImportDeps,
 } from "./editor-file-import";
 
-vi.mock("./drop-import-audio", () => ({
-  loadAudioDurationBeats: vi.fn(async () => 8),
-}));
+const loadAudioDurationBeats = vi.hoisted(() => vi.fn());
+vi.mock("./drop-import-audio", () => ({ loadAudioDurationBeats }));
 
 const matchLoopTempo = vi.hoisted(() => vi.fn());
 vi.mock("./match-loop-tempo", () => ({ matchLoopTempo }));
@@ -23,198 +25,188 @@ function createValidMidiBytes(): Uint8Array {
   return new Uint8Array(midi.toArray());
 }
 
-function createDeps(overrides: Partial<EditorFileImportDeps> = {}): {
-  deps: EditorFileImportDeps;
-  dispatch: ReturnType<typeof vi.fn>;
-  cleanupStagedAsset: ReturnType<typeof vi.fn>;
-} {
+const STEM = {
+  name: "stem.wav",
+  assetPath: "assets/stem.wav",
+  url: "composer-asset://assets/stem.wav",
+};
+
+function createDeps(project = DEMO_PROJECT) {
   let guard = createImportGuard();
   const dispatch = vi.fn();
   const cleanupStagedAsset = vi.fn(async () => undefined);
-
   const deps: EditorFileImportDeps = {
-    guard: {
-      get: () => guard,
-      set: (next) => {
-        guard = next;
-      },
-    },
+    getGuard: () => guard,
+    getProject: () => project,
     dispatch,
     cleanupStagedAsset,
+    importAudioData: async (name) => ({
+      name,
+      assetPath: `assets/${name}`,
+      url: `composer-asset://assets/${name}`,
+    }),
     importContext: () => ({ projectGeneration: guard.projectGeneration }),
-    ...overrides,
   };
-
-  return { deps, dispatch, cleanupStagedAsset };
+  const openAnotherProject = () => {
+    guard = bumpProjectGeneration(guard, guard.projectGeneration + 1);
+  };
+  const committedPatches = () =>
+    dispatch.mock.calls
+      .map(([action]) => action as StoreAction)
+      .flatMap((action) => (action.type === "COMMIT_PATCHES" ? [action.patches] : []));
+  return { deps, dispatch, cleanupStagedAsset, openAnotherProject, committedPatches };
 }
 
+function wavFile(name: string): File {
+  return new File(["RIFF0000WAVEfmt "], name);
+}
+
+beforeEach(() => {
+  matchLoopTempo.mockReset().mockResolvedValue(null);
+  loadAudioDurationBeats.mockReset().mockResolvedValue(8);
+});
+
 describe("applyImportedMidi", () => {
-  beforeEach(() => {
-    vi.stubGlobal("crypto", {
-      randomUUID: () => "test-uuid",
-    });
-  });
-
-  it("dispatches patches and returns placement for valid MIDI", async () => {
+  it("adds the clip and selects it", () => {
     const { deps, dispatch } = createDeps();
-    const batch = beginImportBatch(deps.guard.get());
-    deps.guard.set(batch.guard);
 
-    const placement = await applyImportedMidi(
-      DEMO_PROJECT,
+    const placement = applyImportedMidi(
       { name: "lead.mid", data: createValidMidiBytes() },
       { preferTrackId: "trk-drums" },
-      batch.token,
+      deps.getGuard(),
       deps,
     );
 
-    expect(placement.startBeat).toBeGreaterThanOrEqual(0);
     expect(placement.durationBeats).toBeGreaterThan(0);
     expect(placement.trackId).toBe("trk-drums");
-    expect(dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "COMMIT_PATCHES" }),
-    );
-    expect(dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "SET_SELECTION" }),
-    );
+    expect(dispatch.mock.calls.map(([action]) => action.type)).toEqual([
+      "COMMIT_PATCHES",
+      "SET_SELECTION",
+    ]);
   });
 
-  it("throws when the import guard is stale", async () => {
-    const { deps } = createDeps();
-    const batch = beginImportBatch(deps.guard.get());
-    deps.guard.set(batch.guard);
+  it("adds nothing once another project is open", () => {
+    const { deps, dispatch, openAnotherProject } = createDeps();
+    const token = deps.getGuard();
+    openAnotherProject();
 
-    deps.guard.set({
-      projectGeneration: batch.token.projectGeneration + 1,
-      importGeneration: batch.token.importGeneration,
-    });
-
-    await expect(
+    expect(() =>
       applyImportedMidi(
-        DEMO_PROJECT,
         { name: "lead.mid", data: createValidMidiBytes() },
         {},
-        batch.token,
+        token,
         deps,
       ),
-    ).rejects.toThrow(/cancelled because the project changed/i);
+    ).toThrow(ImportCancelledError);
+    expect(dispatch).not.toHaveBeenCalled();
   });
 });
 
 describe("applyImportedAudio", () => {
-  beforeEach(() => {
-    matchLoopTempo.mockReset().mockResolvedValue(null);
-    vi.stubGlobal("crypto", {
-      randomUUID: () => "test-uuid",
-    });
-  });
+  const importStem = (deps: EditorFileImportDeps, startBeat = 0) =>
+    applyImportedAudio(STEM, { startBeat, forceNewTrack: true }, deps.getGuard(), deps);
 
-  it("dispatches patches and returns placement for staged audio", async () => {
+  it("adds the clip where it was dropped and selects it", async () => {
     const { deps, dispatch } = createDeps();
-    const batch = beginImportBatch(deps.guard.get());
-    deps.guard.set(batch.guard);
 
-    const placement = await applyImportedAudio(
-      DEMO_PROJECT,
-      {
-        name: "stem.wav",
-        assetPath: "assets/stem.wav",
-        url: "composer-asset://assets/stem.wav",
-      },
-      { startBeat: 16, forceNewTrack: true },
-      batch.token,
-      deps,
-    );
-
-    expect(placement).toEqual({
+    expect(await importStem(deps, 16)).toEqual({
       trackId: expect.any(String),
       startBeat: 16,
       durationBeats: 8,
     });
-    expect(dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "COMMIT_PATCHES" }),
-    );
-    expect(dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "SET_SELECTION" }),
-    );
+    expect(dispatch.mock.calls.map(([action]) => action.type)).toEqual([
+      "COMMIT_PATCHES",
+      "SET_SELECTION",
+    ]);
   });
 
-  it("places a matched loop in one commit, and still imports audio it cannot read", async () => {
-    const importStem = async () => {
-      const { deps, dispatch } = createDeps();
-      const batch = beginImportBatch(deps.guard.get());
-      deps.guard.set(batch.guard);
-      const placement = await applyImportedAudio(
-        DEMO_PROJECT,
-        {
-          name: "stem.wav",
-          assetPath: "assets/stem.wav",
-          url: "composer-asset://assets/stem.wav",
-        },
-        { startBeat: 0, forceNewTrack: true },
-        batch.token,
-        deps,
-      );
-      const commits = dispatch.mock.calls
-        .map(([action]) => action)
-        .filter((action) => action.type === "COMMIT_PATCHES");
-      return { placement, commits };
-    };
-
+  it("places a matched loop in one commit, and still imports audio it cannot match", async () => {
     const alignment = { mode: "stretch" };
     matchLoopTempo.mockResolvedValueOnce({ durationBeats: 16, alignment });
-    const matched = await importStem();
-    expect(matched.placement.durationBeats).toBe(16);
-    expect(matched.commits).toHaveLength(1);
-    expect(matched.commits[0].patches.at(-1).clip).toMatchObject({ alignment });
+    const { deps, committedPatches } = createDeps();
+    expect((await importStem(deps)).durationBeats).toBe(16);
+    expect(committedPatches()).toHaveLength(1);
+    expect(committedPatches()[0]?.at(-1)).toMatchObject({ clip: { alignment } });
 
     matchLoopTempo.mockRejectedValueOnce(new Error("Cannot decode"));
-    expect((await importStem()).placement.durationBeats).toBe(8);
+    expect((await importStem(deps)).durationBeats).toBe(8);
   });
 
-  it("cleans up staged assets and throws when the import guard is stale", async () => {
-    const dispatch = vi.fn();
-    const cleanupStagedAsset = vi.fn(async () => undefined);
-    const batch = beginImportBatch(createImportGuard());
-    let guard = batch.guard;
-    let guardReads = 0;
+  it("makes the project long enough for a whole song, in the same undo step", async () => {
+    const { deps, committedPatches } = createDeps({ ...DEMO_PROJECT, lengthBars: 32 });
+    loadAudioDurationBeats.mockResolvedValue(401);
 
-    const deps: EditorFileImportDeps = {
-      guard: {
-        get: () => {
-          guardReads += 1;
-          if (guardReads === 1) return guard;
-          return {
-            projectGeneration: batch.token.projectGeneration,
-            importGeneration: batch.token.importGeneration + 1,
-          };
-        },
-        set: (next) => {
-          guard = next;
-        },
-      },
-      dispatch,
-      cleanupStagedAsset,
-      importContext: () => ({ projectGeneration: guard.projectGeneration }),
-    };
+    expect((await importStem(deps)).durationBeats).toBe(401);
+    expect(committedPatches()).toHaveLength(1);
+    expect(committedPatches()[0]?.[0]).toEqual({ type: "extendProject", lengthBars: 101 });
+  });
 
-    await expect(
-      applyImportedAudio(
-        DEMO_PROJECT,
-        {
-          name: "stem.wav",
-          assetPath: "assets/stem.wav",
-          url: "composer-asset://assets/stem.wav",
-        },
-        {},
-        batch.token,
-        deps,
-      ),
-    ).rejects.toThrow(/cancelled because the project changed/i);
+  it("removes the staged file and says what to do when it cannot be read", async () => {
+    const { deps, cleanupStagedAsset } = createDeps();
+    loadAudioDurationBeats.mockRejectedValue(new Error("Could not decode"));
 
-    expect(cleanupStagedAsset).toHaveBeenCalledWith(
-      "assets/stem.wav",
-      batch.token,
+    await expect(importStem(deps)).rejects.toThrow(/"stem.wav".*Export it as WAV or MP3/);
+    expect(cleanupStagedAsset).toHaveBeenCalledWith("assets/stem.wav", deps.getGuard());
+  });
+
+  it("removes the staged file if another project is opened meanwhile", async () => {
+    const { deps, dispatch, cleanupStagedAsset, openAnotherProject } = createDeps();
+    const token = deps.getGuard();
+    loadAudioDurationBeats.mockImplementation(async () => {
+      openAnotherProject();
+      return 8;
+    });
+
+    await expect(applyImportedAudio(STEM, {}, token, deps)).rejects.toThrow(
+      ImportCancelledError,
     );
+    expect(cleanupStagedAsset).toHaveBeenCalledWith("assets/stem.wav", token);
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+});
+
+describe("importDroppedFiles", () => {
+  const drop = (files: File[], deps: EditorFileImportDeps, onProgress = vi.fn()) =>
+    importDroppedFiles(files, { startBeat: 0 }, deps, onProgress);
+
+  it("imports the good files and explains the bad ones", async () => {
+    const { deps, committedPatches } = createDeps();
+
+    const message = await drop(
+      [new File(["not audio at all"], "fake.wav"), wavFile("a.wav"), new File(["x"], "notes.txt"), wavFile("b.wav")],
+      deps,
+    );
+
+    expect(committedPatches()).toHaveLength(2);
+    expect(message).toMatch(/^2 of 4 files imported\. "fake\.wav" is not.* 1 more could not/);
+  });
+
+  it("names the formats it can open when nothing fits", async () => {
+    const { deps } = createDeps();
+    expect(await drop([new File(["x"], "notes.txt")], deps)).toMatch(
+      /^Composer can't open "notes\.txt"\. Use WAV/,
+    );
+  });
+
+  it("reports progress for each file and returns nothing when all import", async () => {
+    const { deps } = createDeps();
+    const onProgress = vi.fn();
+
+    expect(await drop([wavFile("a.wav"), wavFile("b.wav")], deps, onProgress)).toBeNull();
+    expect(onProgress.mock.calls.flat()).toEqual([
+      "Importing 1 of 2: a.wav…",
+      "Importing 2 of 2: b.wav…",
+    ]);
+  });
+
+  it("stops quietly when another project is opened", async () => {
+    const { deps, openAnotherProject, committedPatches } = createDeps();
+    loadAudioDurationBeats.mockImplementation(async () => {
+      openAnotherProject();
+      return 8;
+    });
+
+    expect(await drop([wavFile("a.wav"), wavFile("b.wav")], deps)).toBeNull();
+    expect(committedPatches()).toHaveLength(0);
   });
 });

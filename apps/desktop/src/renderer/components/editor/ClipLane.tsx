@@ -137,14 +137,6 @@ export function ClipLane({
       }}
       data-marquee-active={marqueeRect ? "true" : "false"}
     >
-      {displayTracks.length === 0 && (
-        <div className="editor-arrangement-empty" role="status">
-          <strong>Start with a track</strong>
-          <span>
-            Add a MIDI track, import audio, or drag a sample from the browser onto the grid.
-          </span>
-        </div>
-      )}
       {viewport.topSpacerHeight > 0 && (
         <div
           key="track-spacer-top"

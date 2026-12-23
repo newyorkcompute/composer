@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   applyImportedAudio,
   applyImportedMidi,
@@ -15,11 +15,12 @@ import {
 } from "@/lib/editor/drop-import-options";
 import type { SnapMode } from "@/lib/editor/clip-edit";
 import {
-  beginImportBatch,
   bumpProjectGeneration,
   createImportGuard,
   isImportStale,
+  type ImportGuardSnapshot,
 } from "@/lib/editor/import-guard";
+import { errorMessage } from "@/lib/ipc-error-message";
 import type { ImportContext } from "../../shared/ipc";
 import { LIBRARY_SAMPLE_MIME } from "../../shared/sample-library";
 import { useProjectStore } from "./useProjectStore";
@@ -42,6 +43,9 @@ function sameDropGuide(
   );
 }
 
+/** What to tell the person about imports: running ones first, then the last failure. */
+export type ImportNoticeState = { kind: "progress" | "error"; message: string };
+
 export function useEditorFileImport(params: {
   clipScrollRef: RefObject<HTMLDivElement | null>;
   trackScrollRef: RefObject<HTMLDivElement | null>;
@@ -49,7 +53,8 @@ export function useEditorFileImport(params: {
   trackRowHeight: number;
   snapMode: SnapMode;
 }): {
-  importError: string | null;
+  importNotice: ImportNoticeState | null;
+  dismissImportError: () => void;
   /** OS file drag that is not currently aimed at the arrangement grid. */
   showExternalDropOverlay: boolean;
   /** Beat and track under the pointer while dragging audio onto the grid. */
@@ -66,9 +71,12 @@ export function useEditorFileImport(params: {
   const { project, store, dispatch, projectGeneration } = useProjectStore();
 
   const [importError, setImportError] = useState<string | null>(null);
+  const [runningImports, setRunningImports] = useState<ReadonlyMap<symbol, string>>(
+    () => new Map(),
+  );
   const [dragKind, setDragKind] = useState<null | "files" | "library">(null);
   const [dropGuide, setDropGuide] = useState<ArrangementDropGuide | null>(null);
-  const importGuardRef = useRef<ReturnType<typeof createImportGuard> | null>(null);
+  const importGuardRef = useRef<ImportGuardSnapshot | null>(null);
   const getImportGuard = useCallback(() => {
     if (importGuardRef.current === null) {
       importGuardRef.current = createImportGuard();
@@ -76,8 +84,10 @@ export function useEditorFileImport(params: {
     return importGuardRef.current;
   }, []);
   const projectGenerationRef = useRef(projectGeneration);
+  const committedRef = useRef(store.committed);
   useLayoutEffect(() => {
     projectGenerationRef.current = projectGeneration;
+    committedRef.current = store.committed;
   });
 
   useLayoutEffect(() => {
@@ -94,12 +104,8 @@ export function useEditorFileImport(params: {
 
   const getImportDeps = useCallback(
     (): EditorFileImportDeps => ({
-      guard: {
-        get: getImportGuard,
-        set: (guard) => {
-          importGuardRef.current = guard;
-        },
-      },
+      getGuard: getImportGuard,
+      getProject: () => committedRef.current,
       dispatch,
       cleanupStagedAsset,
       importAudioData:
@@ -149,100 +155,84 @@ export function useEditorFileImport(params: {
     return () => window.removeEventListener("dragend", clearDrag);
   }, [clearDrag]);
 
-  const handleMidiImport = useCallback(async () => {
-    setImportError(null);
-    const batch = beginImportBatch(getImportGuard());
-    importGuardRef.current = batch.guard;
-    const imported = await window.composer.files.importMidi();
-    if (!imported) return;
-    try {
-      await applyImportedMidi(
-        store.committed,
-        imported,
-        {},
-        batch.token,
-        getImportDeps(),
-      );
-    } catch (error) {
-      setImportError(
-        error instanceof Error ? error.message : "MIDI import failed.",
-      );
-    }
-  }, [getImportDeps, getImportGuard, store.committed]);
-
-  const handleAudioImport = useCallback(async () => {
-    setImportError(null);
-    const batch = beginImportBatch(getImportGuard());
-    importGuardRef.current = batch.guard;
-    const imported = await window.composer.files.importAudio();
-    if (!imported) return;
-    if (isImportStale(getImportGuard(), batch.token)) {
-      await cleanupStagedAsset(imported.assetPath, batch.token);
-      return;
-    }
-    try {
-      await applyImportedAudio(
-        store.committed,
-        imported,
-        {},
-        batch.token,
-        getImportDeps(),
-      );
-    } catch (error) {
-      setImportError(
-        error instanceof Error ? error.message : "Audio import failed.",
-      );
-    }
-  }, [getImportDeps, getImportGuard, store.committed]);
-
-  const handleDroppedFiles = useCallback(
-    async (fileList: FileList | File[], dropOptions: DropImportOptions = {}) => {
+  /** Run an import, showing its progress and then what went wrong, if anything. */
+  const runImport = useCallback(
+    async (
+      run: (
+        showProgress: (label: string) => void,
+        token: ImportGuardSnapshot,
+      ) => Promise<string | null | void>,
+      fallback: string,
+    ) => {
+      const id = Symbol("import");
+      const token = getImportGuard();
       setImportError(null);
-      const error = await importDroppedFiles(
-        store.committed,
-        fileList,
-        dropOptions,
-        getImportDeps(),
-      );
-      if (error) {
-        setImportError(error);
+      try {
+        const error = await run(
+          (label) => setRunningImports((running) => new Map(running).set(id, label)),
+          token,
+        );
+        if (error) setImportError(error);
+      } catch (error) {
+        // The person has moved on to another project.
+        if (!isImportStale(getImportGuard(), token)) {
+          setImportError(errorMessage(error, fallback));
+        }
+      } finally {
+        setRunningImports((running) => {
+          const next = new Map(running);
+          next.delete(id);
+          return next;
+        });
       }
     },
-    [getImportDeps, store.committed],
+    [getImportGuard],
+  );
+
+  const handleMidiImport = useCallback(
+    () =>
+      runImport(async (_showProgress, token) => {
+        const imported = await window.composer.files.importMidi();
+        if (imported) applyImportedMidi(imported, {}, token, getImportDeps());
+      }, "MIDI import failed."),
+    [getImportDeps, runImport],
+  );
+
+  const handleAudioImport = useCallback(
+    () =>
+      runImport(async (showProgress, token) => {
+        const imported = await window.composer.files.importAudio();
+        if (!imported) return;
+        showProgress(`Importing ${imported.name}…`);
+        await applyImportedAudio(imported, {}, token, getImportDeps());
+      }, "Audio import failed."),
+    [getImportDeps, runImport],
+  );
+
+  const handleDroppedFiles = useCallback(
+    (files: FileList, dropOptions: DropImportOptions) =>
+      runImport(
+        (showProgress) =>
+          importDroppedFiles(files, dropOptions, getImportDeps(), showProgress),
+        "Import failed.",
+      ),
+    [getImportDeps, runImport],
   );
 
   const handleLibrarySampleDrop = useCallback(
-    async (entryId: string, dropOptions: DropImportOptions) => {
-      setImportError(null);
-      if (typeof window.composer.library?.importEntry !== "function") {
-        setImportError("Sample library import is unavailable. Restart Composer.");
-        return;
-      }
-      const batch = beginImportBatch(getImportGuard());
-      importGuardRef.current = batch.guard;
-      try {
+    (entryId: string, dropOptions: DropImportOptions) =>
+      runImport(async (showProgress, token) => {
+        if (typeof window.composer.library?.importEntry !== "function") {
+          return "Sample library import is unavailable. Restart Composer.";
+        }
+        showProgress("Importing sample…");
         const imported = await window.composer.library.importEntry(
           entryId,
           importContext(),
         );
-        if (isImportStale(getImportGuard(), batch.token)) {
-          await cleanupStagedAsset(imported.assetPath, batch.token);
-          return;
-        }
-        await applyImportedAudio(
-          store.committed,
-          imported,
-          dropOptions,
-          batch.token,
-          getImportDeps(),
-        );
-      } catch (error) {
-        setImportError(
-          error instanceof Error ? error.message : "Sample import failed.",
-        );
-      }
-    },
-    [getImportDeps, getImportGuard, importContext, store.committed],
+        await applyImportedAudio(imported, dropOptions, token, getImportDeps());
+      }, "Sample import failed."),
+    [getImportDeps, importContext, runImport],
   );
 
   const noteImportDrag = useCallback(
@@ -290,8 +280,16 @@ export function useEditorFileImport(params: {
     [handleDroppedFiles, handleLibrarySampleDrop, resolveDrop],
   );
 
+  const progress = [...runningImports.values()].at(-1);
+  const importNotice = useMemo<ImportNoticeState | null>(() => {
+    if (progress) return { kind: "progress", message: progress };
+    return importError ? { kind: "error", message: importError } : null;
+  }, [importError, progress]);
+  const dismissImportError = useCallback(() => setImportError(null), []);
+
   return {
-    importError,
+    importNotice,
+    dismissImportError,
     showExternalDropOverlay: dragKind === "files" && dropGuide === null,
     dropGuide,
     handleMidiImport,

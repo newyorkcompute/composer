@@ -101,6 +101,7 @@ import {
   LayerProjectChangedError,
   runAddLayer,
 } from "@/lib/agent/chat-tools-add-layer";
+import { runMixTracks } from "@/lib/agent/chat-tools-mix";
 import { runAnalyzeAudioTool } from "@/lib/agent/chat-tools-analyze-audio";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
@@ -1660,6 +1661,9 @@ export async function executeChatTool(
       deps.dispatch({ type: "SET_TRACK_MUTE", trackId, mute });
       return { ok: true, trackId, mute, note: "Updated track mute (undoable)." };
     }
+
+    case "mixTracks":
+      return runMixTracks(input as Parameters<typeof runMixTracks>[0], deps);
 
     case "setTrackSolo": {
       const { trackId: rawTrackId, solo } = input as {

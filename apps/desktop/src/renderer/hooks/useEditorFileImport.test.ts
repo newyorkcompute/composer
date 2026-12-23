@@ -108,10 +108,10 @@ describe("useEditorFileImport", () => {
     });
 
     expect(importDroppedFiles).toHaveBeenCalledWith(
-      createInitialStore().committed,
       [file],
       { preferTrackId: "trk-1" },
       expect.any(Object),
+      expect.any(Function),
     );
   });
 
@@ -150,12 +150,48 @@ describe("useEditorFileImport", () => {
     });
 
     expect(applyImportedMidi).toHaveBeenCalledWith(
-      createInitialStore().committed,
       imported,
       {},
       expect.any(Object),
       expect.any(Object),
     );
+  });
+
+  it("shows why a chosen file was refused, until dismissed", async () => {
+    window.composer.files.importAudio = vi
+      .fn()
+      .mockRejectedValue(
+        new Error("Error invoking remote method 'file:import-audio': ImportSizeError: Too big."),
+      );
+    const { result } = renderHook(() => useEditorFileImport(hookParams));
+
+    await act(() => result.current.handleAudioImport());
+    expect(result.current.importNotice).toEqual({ kind: "error", message: "Too big." });
+
+    act(() => result.current.dismissImportError());
+    expect(result.current.importNotice).toBeNull();
+  });
+
+  it("shows progress until a chosen file is on the timeline", async () => {
+    let finish = () => {};
+    applyImportedAudio.mockReturnValue(new Promise<void>((resolve) => { finish = resolve; }));
+    window.composer.files.importAudio = vi.fn().mockResolvedValue({ name: "song.wav" });
+    const { result } = renderHook(() => useEditorFileImport(hookParams));
+
+    let importing: void | Promise<void>;
+    await act(async () => {
+      importing = result.current.handleAudioImport();
+    });
+    expect(result.current.importNotice).toEqual({
+      kind: "progress",
+      message: "Importing song.wav…",
+    });
+
+    await act(async () => {
+      finish();
+      await importing;
+    });
+    expect(result.current.importNotice).toBeNull();
   });
 
   it("skips MIDI apply when the user cancels the file picker", async () => {

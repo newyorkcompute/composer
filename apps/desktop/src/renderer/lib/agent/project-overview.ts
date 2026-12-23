@@ -1,5 +1,6 @@
 import type { BarRange, Project } from "@/lib/project";
 import { buildScopedOverview } from "@/lib/agent/scoped-overview";
+import { summarizeTrackMix, type TrackMixSummary } from "@/lib/agent/track-mix-summary";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
 import {
   MAX_OVERVIEW_SELECTION_CLIP_IDS,
@@ -27,6 +28,8 @@ export interface OverviewTrackSummary {
   name: string;
   kind: "midi" | "audio";
   mute: boolean;
+  solo: boolean;
+  mix: TrackMixSummary;
   selected: boolean;
   clipCount: number;
   clipsTruncated: boolean;
@@ -217,6 +220,8 @@ export function buildProjectOverview(
       name: track.name,
       kind: track.kind,
       mute: track.mute,
+      solo: track.solo,
+      mix: summarizeTrackMix(track),
       selected: selectedTrackIds.has(track.id),
       clipCount: track.clips.length,
       clipsTruncated,

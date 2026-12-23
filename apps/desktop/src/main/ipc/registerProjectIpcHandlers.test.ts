@@ -130,7 +130,7 @@ describe("registerProjectIpcHandlers", () => {
     expect(open).not.toHaveBeenCalled();
     expect(dialogError).toHaveBeenCalledWith(
       "Could not open project",
-      "Rejected IPC from an untrusted renderer.",
+      expect.any(String),
     );
     expect(appState.projectContentDirty).toBe(true);
     expect(rebuildApplicationMenu).not.toHaveBeenCalled();
@@ -166,27 +166,32 @@ describe("registerProjectIpcHandlers", () => {
     expect(dialogError).not.toHaveBeenCalled();
   });
 
-  it("shows the open error and returns null", async () => {
-    open.mockRejectedValue(new Error("bad file"));
+  it("explains an unreadable project file and returns null", async () => {
+    open.mockRejectedValue(new Error("Unexpected token"));
 
     await expect(invoke(IPC_CHANNELS.projectOpen)).resolves.toBeNull();
 
     expect(dialogError).toHaveBeenCalledWith(
       "Could not open project",
-      "bad file",
+      expect.stringMatching(/damaged, or a newer version/),
     );
     expect(rebuildApplicationMenu).not.toHaveBeenCalled();
   });
 
-  it("uses a generic message when open fails with a non-Error", async () => {
-    open.mockRejectedValue("nope");
+  it.each([
+    [IPC_CHANNELS.projectSave, save],
+    [IPC_CHANNELS.projectSaveAs, saveAs],
+  ])("says so when %s fails, and keeps the changes unsaved", async (channel, method) => {
+    appState.projectContentDirty = true;
+    method.mockRejectedValue(Object.assign(new Error("ENOSPC"), { code: "ENOSPC" }));
 
-    await expect(invoke(IPC_CHANNELS.projectOpen)).resolves.toBeNull();
+    await expect(invoke(channel, PROJECT)).resolves.toBeNull();
 
     expect(dialogError).toHaveBeenCalledWith(
-      "Could not open project",
-      "The project is invalid.",
+      "Could not save project",
+      expect.stringMatching(/disk is full/i),
     );
+    expect(appState.projectContentDirty).toBe(true);
   });
 
   it("saves a parsed project and clears the dirty flag", async () => {
@@ -213,10 +218,11 @@ describe("registerProjectIpcHandlers", () => {
     expect(rebuildApplicationMenu).not.toHaveBeenCalled();
   });
 
-  it("rejects an invalid project before save", async () => {
+  it("reports an invalid project instead of saving it", async () => {
     await expect(
       invoke(IPC_CHANNELS.projectSave, { name: "missing fields" }),
-    ).rejects.toBeInstanceOf(ZodError);
+    ).resolves.toBeNull();
+    expect(dialogError).toHaveBeenCalledWith("Could not save project", expect.any(String));
     expect(save).not.toHaveBeenCalled();
   });
 

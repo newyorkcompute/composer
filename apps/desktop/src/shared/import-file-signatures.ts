@@ -72,7 +72,7 @@ export function assertSupportedAudioBytes(
   const signature = detectAudioSignature(bytes);
   if (!signature) {
     throw new ImportSignatureError(
-      `"${fileName}" is not a supported audio file (unrecognized format).`,
+      `"${fileName}" is not a supported audio file. Export it as WAV or MP3, then try again.`,
     );
   }
 
@@ -80,7 +80,7 @@ export function assertSupportedAudioBytes(
   const expected = AUDIO_EXTENSION_TO_SIGNATURE[extension];
   if (expected && expected !== signature) {
     throw new ImportSignatureError(
-      `"${fileName}" extension does not match file contents (expected ${expected}, found ${signature}).`,
+      `"${fileName}" extension does not match file contents. Rename it to end in .${signature}, then try again.`,
     );
   }
 
@@ -123,7 +123,7 @@ export function assertSupportedMidiBytes(
 ): void {
   if (!isMidiSignature(bytes)) {
     throw new ImportSignatureError(
-      `"${fileName}" is not a valid MIDI file (missing MThd header).`,
+      `"${fileName}" is not a valid MIDI file. Export it again, then retry.`,
     );
   }
 }
