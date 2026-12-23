@@ -39,6 +39,8 @@ export interface AudioClipPlaybackTimingInput {
   playDurationBeats: number;
   projectTempoBpm: number;
   alignment?: AudioClipAlignment;
+  /** Set for reversed clips, whose rendered audio runs from here back to the file's start. */
+  reversedFromBeats?: number;
 }
 
 /** How much faster than recorded a clip plays at this tempo; 1 needs no stretching. */
@@ -125,7 +127,9 @@ export function computeAudioClipPlaybackTiming(
     const { sourceOffsetSeconds, sourceDurationSeconds } = clampStretchSourceWindow(
       rawOffsetSeconds,
       rawDurationSeconds,
-      input.alignment.sourceDurationSeconds,
+      input.reversedFromBeats === undefined
+        ? input.alignment.sourceDurationSeconds
+        : input.reversedFromBeats * sourceSpb,
     );
     const playbackRate = resolveAudioClipStretchRate(
       input.alignment,
@@ -165,6 +169,17 @@ export function computeAudioClipPlaybackTiming(
   };
 }
 
+/** A position in a clip's file, which may lie past its end. */
+export function mapFileBeatsToSeconds(
+  beats: number,
+  tempoBpm: number,
+  alignment?: AudioClipAlignment,
+): number {
+  return alignment?.mode === "stretch"
+    ? beats * alignment.sourceSecondsPerBeat
+    : beatsToDurationSeconds(beats, tempoBpm);
+}
+
 export function mapClipBeatsToSourceSeconds(
   beats: number,
   tempoBpm: number,
@@ -199,9 +214,20 @@ export function timingWithinLiveBounceParity(
   return timingParityDeltaMs(live, bounce) <= LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS;
 }
 
-/** Start a source whose audio was already stretched to `timing.playbackRate`. */
+/** Short enough to keep an attack sharp, long enough to hide a cut. */
+export const CUT_FADE_SECONDS = 0.003;
+
+/**
+ * Start a source whose audio was already stretched to `timing.playbackRate`.
+ *
+ * A clip cut from the middle of a file would click, so its edges are faded. The
+ * fade-out runs past the end of the clip, over audio the next slice fades in on.
+ * Slices left in place therefore add up to the uncut audio.
+ */
 export function startPlaybackSource(
   source: {
+    fadeIn: unknown;
+    fadeOut: unknown;
     start: (time?: number, offset?: number, duration?: number) => unknown;
   },
   timing: Pick<
@@ -210,9 +236,12 @@ export function startPlaybackSource(
   >,
   time: number,
 ): void {
+  source.fadeIn = timing.sourceOffsetSeconds > 0 ? CUT_FADE_SECONDS : 0;
+  source.fadeOut = CUT_FADE_SECONDS;
   source.start(
     time,
     timing.sourceOffsetSeconds / timing.playbackRate,
-    timing.outputDurationSeconds,
+    // Tone ends the fade-out here, so this moves its start to the end of the clip.
+    timing.outputDurationSeconds + CUT_FADE_SECONDS,
   );
 }

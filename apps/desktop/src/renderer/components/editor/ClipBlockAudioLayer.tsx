@@ -70,6 +70,7 @@ export function ClipBlockAudioLayer({
         assetPath={audioClip.assetPath}
         cacheNamespace={cacheNamespace}
         sourceOffsetBeats={audioClip.sourceOffsetBeats ?? 0}
+        reversedFromBeats={audioClip.reversedFromBeats}
         durationBeats={durationBeats}
         loopLengthBeats={audioClip.loopLengthBeats}
         tempoBpm={tempoBpm}

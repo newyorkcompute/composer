@@ -7,6 +7,7 @@ import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import {
   LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS,
   computeAudioClipPlaybackTiming,
+  CUT_FADE_SECONDS,
   startPlaybackSource,
   timingParityDeltaMs,
   timingWithinLiveBounceParity,
@@ -100,7 +101,7 @@ describe("buildLiveAudioClipSchedule", () => {
 
     const live = buildLiveAudioClipSchedule(clip, event!, 0.5);
     const expected = expectedStretchTiming(clip, event!, 120);
-    const source = { start: vi.fn() };
+    const source = { start: vi.fn(), fadeIn: 0, fadeOut: 0 };
 
     startPlaybackSource(source, live.timing, 1.25);
 
@@ -108,7 +109,7 @@ describe("buildLiveAudioClipSchedule", () => {
     expect(source.start).toHaveBeenCalledWith(
       1.25,
       expected.sourceOffsetSeconds / expected.playbackRate,
-      expected.outputDurationSeconds,
+      expected.outputDurationSeconds + CUT_FADE_SECONDS,
     );
   });
 
@@ -126,7 +127,7 @@ describe("buildLiveAudioClipSchedule", () => {
     );
     const live = buildLiveAudioClipSchedule(clip, event!, 0.5);
     const expected = expectedStretchTiming(clip, event!, 120);
-    const source = { start: vi.fn() };
+    const source = { start: vi.fn(), fadeIn: 0, fadeOut: 0 };
 
     startPlaybackSource(source, live.timing, 0);
 
@@ -134,7 +135,7 @@ describe("buildLiveAudioClipSchedule", () => {
     expect(source.start).toHaveBeenCalledWith(
       0,
       expected.sourceOffsetSeconds,
-      expected.outputDurationSeconds,
+      expected.outputDurationSeconds + CUT_FADE_SECONDS,
     );
   });
 
@@ -144,7 +145,7 @@ describe("buildLiveAudioClipSchedule", () => {
     expect(event).not.toBeNull();
 
     const live = buildLiveAudioClipSchedule(clip, event!, 0.5);
-    const source = { start: vi.fn() };
+    const source = { start: vi.fn(), fadeIn: 0, fadeOut: 0 };
     startPlaybackSource(source, live.timing, 0);
 
     expect(live.timing.requestedOutputDurationSeconds).toBe(2);
@@ -152,7 +153,7 @@ describe("buildLiveAudioClipSchedule", () => {
     expect(source.start).toHaveBeenCalledWith(
       0,
       live.timing.sourceOffsetSeconds / live.timing.playbackRate,
-      live.timing.outputDurationSeconds,
+      live.timing.outputDurationSeconds + CUT_FADE_SECONDS,
     );
   });
 

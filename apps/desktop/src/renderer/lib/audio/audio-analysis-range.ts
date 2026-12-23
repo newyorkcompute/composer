@@ -1,4 +1,10 @@
-import type { AudioClip, BarRange } from "@/lib/project";
+import type { AudioAnalysisResult } from "@composer/desktop/shared/audio-analysis-schema";
+import { transposeNoteName } from "@composer/desktop/shared/music-theory";
+import {
+  forwardSourceOffsetBeats,
+  type AudioClip,
+  type BarRange,
+} from "@/lib/project";
 
 export const MIN_ANALYSIS_DURATION_SECONDS = 0.05;
 
@@ -7,6 +13,8 @@ export interface AudioAnalysisClipContext {
   startBeat: number;
   durationBeats: number;
   sourceOffsetBeats: number;
+  /** Bars of a reversed clip cover its file from right to left. */
+  isReversed?: boolean;
   /** Set for tempo-matched clips, whose beats do not follow the project tempo. */
   sourceSecondsPerBeat?: number;
 }
@@ -63,10 +71,27 @@ export function audioAnalysisClipContext(clip: AudioClip): AudioAnalysisClipCont
     clipId: clip.id,
     startBeat: clip.startBeat,
     durationBeats: clip.durationBeats,
-    sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
+    sourceOffsetBeats: forwardSourceOffsetBeats(clip),
+    ...(clip.reversedFromBeats === undefined ? {} : { isReversed: true }),
     ...(clip.alignment?.mode === "stretch"
       ? { sourceSecondsPerBeat: clip.alignment.sourceSecondsPerBeat }
       : {}),
+  };
+}
+
+/** Files are analyzed as recorded, so the key of a repitched clip has to be moved. */
+export function analysisAsPlayed(
+  result: AudioAnalysisResult,
+  clip: AudioClip,
+): AudioAnalysisResult {
+  const { key } = result;
+  if (key.kind !== "estimated" || !clip.pitchSemitones) return result;
+  return {
+    ...result,
+    key: {
+      ...key,
+      pitchClass: transposeNoteName(key.pitchClass, clip.pitchSemitones),
+    },
   };
 }
 
@@ -140,8 +165,11 @@ export function mapAudioAnalysisSourceRange(
   }
 
   const msPerBeat = sourceMsPerBeat(clip, timeline.tempoBpm);
-  const clipLocalStartBeat = selectionStartBeat - clipStartBeat;
-  const clipLocalEndBeat = selectionEndBeat - clipStartBeat;
+  const clipLocalStartBeat = clip.isReversed
+    ? clipEndBeat - selectionEndBeat
+    : selectionStartBeat - clipStartBeat;
+  const clipLocalEndBeat =
+    clipLocalStartBeat + (selectionEndBeat - selectionStartBeat);
   const startSeconds =
     clampMs((clip.sourceOffsetBeats + clipLocalStartBeat) * msPerBeat) / 1000;
   const endSeconds =

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
+import { mockAudioClipEdits } from "../../../test/audio-clip-edits";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -82,7 +83,10 @@ function ClipLaneHarness({ seeded }: { seeded?: boolean }) {
               ref={scrollRef}
               className="editor-clip-scroll-wrap"
             >
-              <ClipLane commands={createCommands()} />
+              <ClipLane
+                commands={createCommands()}
+                audioClipEdits={mockAudioClipEdits()}
+              />
             </div>
           </ArrangementZoomProvider>
         </ScopeRangeSyncProvider>

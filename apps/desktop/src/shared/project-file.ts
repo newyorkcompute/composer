@@ -35,6 +35,9 @@ const LEGACY_PROJECT_FILE_FORMAT_VERSION_V3 = 3 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V2 = 2 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V1 = 1 as const;
 
+export const MAX_PITCH_SEMITONES = 24;
+export const MAX_CLIPS_PER_TRACK = 1024;
+
 const idSchema = z.string().trim().min(1).max(128);
 const nameSchema = z.string().trim().min(1).max(200);
 const beatSchema = z.number().finite().min(0).max(1_000_000);
@@ -207,6 +210,13 @@ export const audioClipSchema = legacyV8AudioClipSchema
     alignment: audioClipAlignmentSchema.optional(),
     color: persistedHexColorSchema.optional(),
     loopLengthBeats: beatSchema.min(0.001).optional(),
+    reversedFromBeats: beatSchema.min(0.001).optional(),
+    pitchSemitones: z
+      .number()
+      .int()
+      .min(-MAX_PITCH_SEMITONES)
+      .max(MAX_PITCH_SEMITONES)
+      .optional(),
     generationMetadata: credentialSafeAudioGenerationMetadataSchema.optional(),
     take: clipTakeFitSchema.optional(),
     otherTakes: z.array(clipTakeSchema).max(MAX_CLIP_TAKES).optional(),
@@ -283,7 +293,7 @@ const legacyV9MidiTrackSchema = legacyV9TrackBaseSchema.extend({
 
 export const audioTrackSchema = v11TrackBaseSchema.extend({
   kind: z.literal("audio"),
-  clips: z.array(audioClipSchema).max(1024),
+  clips: z.array(audioClipSchema).max(MAX_CLIPS_PER_TRACK),
 });
 
 const legacyV9AudioTrackSchema = legacyV9TrackBaseSchema.extend({

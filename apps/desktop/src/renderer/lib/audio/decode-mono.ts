@@ -1,0 +1,23 @@
+import { assetByteCache } from "./asset-byte-cache";
+import { mergeChannelsToMono } from "./waveform-peaks";
+
+const DECODE_SAMPLE_RATE = 44_100;
+
+/** Decode a project file for analysis. */
+export async function decodeMono(assetPath: string) {
+  const bytes = await assetByteCache.fetchBytes(
+    assetByteCache.getNamespace(),
+    assetPath,
+  );
+  const context = new OfflineAudioContext(1, 1, DECODE_SAMPLE_RATE);
+  const buffer = await context.decodeAudioData(bytes);
+  return {
+    mono: mergeChannelsToMono(
+      Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
+        buffer.getChannelData(channel),
+      ),
+    ),
+    sampleRate: buffer.sampleRate,
+    durationSeconds: buffer.duration,
+  };
+}

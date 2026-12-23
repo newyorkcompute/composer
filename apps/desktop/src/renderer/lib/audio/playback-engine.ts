@@ -4,7 +4,6 @@ import {
   barsToBeats,
   expandedAudioClipIterations,
   type AudioClip,
-  type ClipTake,
   type MidiNote,
   type Project,
   type Track,
@@ -60,6 +59,7 @@ import {
 import {
   activeAudioClipResources,
   PlaybackResourceCache,
+  type ClipAudioFields,
 } from "./playback-resources";
 import {
   createTrackInsertChain,
@@ -191,7 +191,7 @@ class PlaybackEngine {
   private trackInstrumentIds = new Map<string, InstrumentId>();
   private synths = new TrackSynths();
   private resources = new PlaybackResourceCache();
-  private takesToPreload: readonly ClipTake[] = [];
+  private takesToPreload: readonly ClipAudioFields[] = [];
   /** Transport events that belong to no clip, with the time each one fires. */
   private scheduledEvents = new Map<number, number>();
   private metronomeClickIds = new Set<number>();
@@ -531,7 +531,7 @@ class PlaybackEngine {
   }
 
   /** Get takes ready to be switched to while the song plays. */
-  preloadTakes(takes: readonly ClipTake[]): void {
+  preloadTakes(takes: readonly ClipAudioFields[]): void {
     this.takesToPreload = takes;
     if (!this.project) return;
     const { tracks, tempo } = this.project;

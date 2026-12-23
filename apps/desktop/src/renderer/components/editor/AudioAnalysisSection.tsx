@@ -11,7 +11,7 @@ import {
   type AudioAnalysisCacheStatus,
   type AudioAnalysisRequestKey,
 } from "@/lib/audio/audio-analysis-cache";
-import { audioAnalysisClipContext } from "@/lib/audio/audio-analysis-range";
+import { analysisAsPlayed, audioAnalysisClipContext } from "@/lib/audio/audio-analysis-range";
 import type { BarRange } from "@/lib/project";
 import type { ScalarAnalysisField } from "@composer/desktop/shared/audio-analysis-schema";
 
@@ -141,7 +141,7 @@ export function AudioAnalysisSection({
   });
 
   const isBusy = status.state === "decoding" || status.state === "analyzing";
-  const result = status.state === "ready" ? status.entry.result : null;
+  const result = status.state === "ready" ? analysisAsPlayed(status.entry.result, clip) : null;
 
   return (
     <section className="editor-audio-editor-analysis" aria-label="Audio analysis">

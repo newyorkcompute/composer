@@ -92,6 +92,7 @@ import {
   PlaybackResourceCache,
 } from "./playback-resources";
 import { assetByteCache } from "./asset-byte-cache";
+import { ORIGINAL_AUDIO } from "./clip-audio-render";
 
 function testClip(id: string, assetPath = `assets/${id}.wav`): AudioClip {
   return {
@@ -159,8 +160,8 @@ describe("activeAudioClipResources", () => {
 
     expect(active).toEqual(
       new Map([
-        ["clip-a", { assetPath: "assets/a.wav", stretchRate: 1 }],
-        ["clip-b", { assetPath: "assets/clip-b.wav", stretchRate: 1.125 }],
+        ["clip-a", { assetPath: "assets/a.wav", render: ORIGINAL_AUDIO }],
+        ["clip-b", { assetPath: "assets/clip-b.wav", render: { ...ORIGINAL_AUDIO, stretchRate: 1.125 } }],
       ]),
     );
   });
@@ -205,7 +206,7 @@ describe("PlaybackResourceCache", () => {
     cache.getClipGain("clip-a");
 
     cache.pruneToActiveClips(
-      new Map([["clip-a", { assetPath: "assets/new.wav", stretchRate: 1 }]]),
+      new Map([["clip-a", { assetPath: "assets/new.wav", render: ORIGINAL_AUDIO }]]),
     );
 
     expect(cache.getLoadedSource("clip-a")).toBeNull();
@@ -248,7 +249,7 @@ describe("PlaybackResourceCache", () => {
     expect(player).toHaveProperty("buffer", undefined);
 
     cache.pruneToActiveClips(
-      new Map([["clip-a", { assetPath: clip.assetPath, stretchRate: 1.125 }]]),
+      new Map([["clip-a", { assetPath: clip.assetPath, render: { ...ORIGINAL_AUDIO, stretchRate: 1.125 } }]]),
     );
 
     const stretched = await loadSourceAndWait(cache, stretchClip("clip-a"), session);
@@ -280,11 +281,11 @@ describe("PlaybackResourceCache", () => {
 
     await Promise.all(slices.map((clip) => cache.loadSource(clip, 120, session)));
     expect(stretch).toHaveBeenCalledTimes(1);
-    expect(stretch).toHaveBeenLastCalledWith("decoded", expect.closeTo(1.125, 8));
+    expect(stretch).toHaveBeenLastCalledWith("decoded", expect.closeTo(1.125, 8), 0);
 
     await cache.loadSource(slices[0]!, 90, session);
     expect(stretch).toHaveBeenCalledTimes(2);
-    expect(stretch).toHaveBeenLastCalledWith("decoded", expect.closeTo(0.84375, 8));
+    expect(stretch).toHaveBeenLastCalledWith("decoded", expect.closeTo(0.84375, 8), 0);
   });
 
   it("does not reuse stretched audio from another project with the same file name", async () => {
@@ -358,7 +359,7 @@ describe("PlaybackResourceCache", () => {
     const playerLoad = cache.loadSource(clip, 120, session);
     await Promise.resolve();
     cache.pruneToActiveClips(
-      new Map([["clip-a", { assetPath: clip.assetPath, stretchRate: 1.125 }]]),
+      new Map([["clip-a", { assetPath: clip.assetPath, render: { ...ORIGINAL_AUDIO, stretchRate: 1.125 } }]]),
     );
     const stretched = await loadSourceAndWait(cache, stretchClip("clip-a"), session);
     flushPendingLoads();
@@ -378,7 +379,7 @@ describe("PlaybackResourceCache", () => {
     void cache.loadSource(stretchClip("clip-a"), 120, session);
     await Promise.resolve();
     cache.pruneToActiveClips(
-      new Map([["clip-a", { assetPath: "assets/clip-a.wav", stretchRate: 1 }]]),
+      new Map([["clip-a", { assetPath: "assets/clip-a.wav", render: ORIGINAL_AUDIO }]]),
     );
     const player = await loadSourceAndWait(cache, testClip("clip-a"), session);
     finishStretch("stretched");
@@ -402,7 +403,7 @@ describe("PlaybackResourceCache", () => {
     expect(mockDisconnect).toHaveBeenCalledTimes(2);
 
     cache.pruneToActiveClips(
-      new Map([["clip-a", { assetPath: "assets/new.wav", stretchRate: 1 }]]),
+      new Map([["clip-a", { assetPath: "assets/new.wav", render: ORIGINAL_AUDIO }]]),
     );
     expect(mockDisconnect).toHaveBeenCalled();
   });
@@ -419,7 +420,7 @@ describe("PlaybackResourceCache", () => {
     playerLoadCalls = 0;
     cache.preload([second], 120);
     cache.pruneToActiveClips(
-      new Map([["clip-a", { assetPath: first.assetPath, stretchRate: 1 }]]),
+      new Map([["clip-a", { assetPath: first.assetPath, render: ORIGINAL_AUDIO }]]),
     );
 
     const source = await loadSourceAndWait(cache, second, session);

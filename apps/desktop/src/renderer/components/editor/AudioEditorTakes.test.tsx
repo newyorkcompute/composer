@@ -61,8 +61,8 @@ describe("AudioEditorTakes", () => {
     );
     // Nearest first, in case they do not all fit in memory.
     expect(preloadTakes).toHaveBeenLastCalledWith([
-      expect.objectContaining({ number: 2 }),
-      expect.objectContaining({ number: 1 }),
+      expect.objectContaining({ assetPath: "assets/two.wav" }),
+      expect.objectContaining({ assetPath: "assets/one.wav" }),
     ]);
 
     fireEvent.click(screen.getByRole("button", { name: "Take 1" }));

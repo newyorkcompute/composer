@@ -12,7 +12,7 @@ import { LIMITER_CEILING } from "./lookahead-limiter";
 import { buildBounceSchedule } from "./bounce-schedule";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import { audioLookaheadScheduleEvent } from "./playback-schedule";
-import { timingWithinLiveBounceParity } from "@composer/desktop/shared/audio-clip-playback-timing";
+import { CUT_FADE_SECONDS, timingWithinLiveBounceParity } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 
@@ -891,7 +891,7 @@ describe("scheduleAudioEvents stretch integration", () => {
     callbacks[0]?.(0);
 
     expect(stretch).toHaveBeenCalledTimes(1);
-    expect(stretch).toHaveBeenCalledWith(buffer, schedule.audioEvents[0]!.playbackRate);
+    expect(stretch).toHaveBeenCalledWith(buffer, schedule.audioEvents[0]!.render);
     expect(playerStarts).toHaveLength(1);
     expect(playerStarts[0]?.buffer).toBe(stretched);
 
@@ -919,7 +919,7 @@ describe("scheduleAudioEvents stretch integration", () => {
     expect(playerStarts[0]?.args).toEqual([
       0,
       bounceEvent.sourceOffsetSeconds / bounceEvent.playbackRate,
-      bounceEvent.outputDurationSeconds,
+      bounceEvent.outputDurationSeconds + CUT_FADE_SECONDS,
     ]);
   });
 
@@ -949,7 +949,7 @@ describe("scheduleAudioEvents stretch integration", () => {
 
     const stems = await bounceProjectStemsToWav(project, {
       loadAudioBuffer: async () => buffer,
-      stretchBuffer: async (audio) => audio,
+      renderClip: async (audio) => audio,
     });
 
     expect(stems).toHaveLength(1);
@@ -967,15 +967,15 @@ describe("scheduleAudioEvents stretch integration", () => {
       id,
       clips: [{ ...stretchClip, id: `clip-${id}`, trackId: id }],
     });
-    const stretchBuffer = vi.fn(async (audio: AudioBuffer) => audio);
+    const renderClip = vi.fn(async (audio: AudioBuffer) => audio);
 
     const stems = await bounceProjectStemsToWav(
       { ...shortProject(), tracks: [track("one"), track("two")] } as Project,
-      { loadAudioBuffer: async () => buffer, stretchBuffer },
+      { loadAudioBuffer: async () => buffer, renderClip },
     );
 
     expect(stems).toHaveLength(2);
-    expect(stretchBuffer).toHaveBeenCalledTimes(1);
+    expect(renderClip).toHaveBeenCalledTimes(1);
   });
 
   it("caps concurrent stretches across parallel stems", async () => {
@@ -998,7 +998,7 @@ describe("scheduleAudioEvents stretch integration", () => {
 
     let activeStretches = 0;
     let maxActiveStretches = 0;
-    const stretchBuffer = vi.fn(async (audio: AudioBuffer) => {
+    const renderClip = vi.fn(async (audio: AudioBuffer) => {
       activeStretches += 1;
       maxActiveStretches = Math.max(maxActiveStretches, activeStretches);
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -1011,12 +1011,12 @@ describe("scheduleAudioEvents stretch integration", () => {
       {
         stemConcurrency: 4,
         loadAudioBuffer: async () => fakeAudioBuffer(),
-        stretchBuffer,
+        renderClip,
       },
     );
 
     expect(stems).toHaveLength(4);
-    expect(stretchBuffer).toHaveBeenCalledTimes(12);
+    expect(renderClip).toHaveBeenCalledTimes(12);
     expect(maxActiveStretches).toBe(4);
   });
 });

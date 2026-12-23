@@ -491,3 +491,28 @@ export function getPeaksForDisplay(
   const level = selectPeakLevel(peaks, pixelsWide, sourceStartSeconds, sourceEndSeconds);
   return slicePeaksForWindow(level, peaks.sampleRate, sourceStartSeconds, sourceEndSeconds);
 }
+
+/**
+ * Peaks of the same audio played backwards from `fromSeconds`, for drawing. Exact
+ * to one bucket, and flat where the audio had already ended.
+ */
+export function reverseWaveformPeaks(
+  peaks: WaveformPeaks,
+  fromSeconds: number,
+): WaveformPeaks {
+  const fromSample = fromSeconds * peaks.sampleRate;
+  return {
+    ...peaks,
+    durationSeconds: fromSeconds,
+    levels: peaks.levels.map(({ samplesPerPeak, peaks: forward }) => {
+      const reversed = new Float32Array(Math.ceil(fromSample / samplesPerPeak) * 2);
+      for (let index = 0; index < reversed.length; index += 2) {
+        const sample = fromSample - (index / 2 + 0.5) * samplesPerPeak;
+        const source = Math.max(0, Math.floor(sample / samplesPerPeak)) * 2;
+        reversed[index] = forward[source] ?? 0;
+        reversed[index + 1] = forward[source + 1] ?? 0;
+      }
+      return { samplesPerPeak, peaks: reversed };
+    }),
+  };
+}

@@ -1,4 +1,8 @@
-import type { AudioClip, BarRange } from "@/lib/project";
+import {
+  isReversedOrRepitched,
+  type AudioClip,
+  type BarRange,
+} from "@/lib/project";
 import {
   mapReferenceConditioningSelectionToSourceRangeMs,
   resolveReferenceConditioningBarRangeForClip,
@@ -37,5 +41,5 @@ export function isReferenceConditioningEligibleClip(
   clip: AudioClip,
   isPreviewClip: boolean,
 ): boolean {
-  return !isPreviewClip;
+  return !isPreviewClip && !isReversedOrRepitched(clip);
 }

@@ -6,6 +6,7 @@ declare module "signalsmith-stretch" {
       active: boolean;
       input: number;
       rate: number;
+      semitones: number;
     }): Promise<unknown>;
   }
 

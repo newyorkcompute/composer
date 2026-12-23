@@ -4,13 +4,19 @@ import {
   DEFAULT_AUDIO_GAIN,
   gainToDb,
 } from "@/lib/editor/audio-clip-edit";
-import { isAudioClipLooping, type AudioClip } from "@/lib/project";
+import {
+  forwardSourceOffsetBeats,
+  isAudioClipLooping,
+  type AudioClip,
+} from "@/lib/project";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 import { AudioProvenanceSection } from "./AudioProvenanceSection";
 import { AudioAlignmentSection } from "./AudioAlignmentSection";
 import { AudioAnalysisSection } from "./AudioAnalysisSection";
 import { AudioEditorTakes } from "./AudioEditorTakes";
+import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
+import { AudioEditorClipEdits } from "./AudioEditorClipEdits";
 import { AudioEditorClipActions } from "./AudioEditorClipActions";
 import { AudioEditorClipHints } from "./AudioEditorClipHints";
 
@@ -22,7 +28,8 @@ interface AudioEditorClipContentProps {
   cacheNamespace: string;
   tempoToggle: "original" | "match" | null;
   onToggleTempoMatch: () => void;
-  canEditTakes: boolean;
+  /** Null while the clip cannot be edited. */
+  clipEdits: AudioClipEdits | null;
   onTryAgain?: () => void;
   canRegenerateSelection: boolean;
   onRegenerateSelection?: () => void;
@@ -53,7 +60,7 @@ export function AudioEditorClipContent({
   cacheNamespace,
   tempoToggle,
   onToggleTempoMatch,
-  canEditTakes,
+  clipEdits,
   onTryAgain,
   canRegenerateSelection,
   onRegenerateSelection,
@@ -76,6 +83,7 @@ export function AudioEditorClipContent({
           assetPath={clip.assetPath}
           cacheNamespace={waveformCache.getNamespace()}
           sourceOffsetBeats={sourceOffset}
+          reversedFromBeats={clip.reversedFromBeats}
           durationBeats={clip.durationBeats}
           loopLengthBeats={clip.loopLengthBeats}
           tempoBpm={tempoBpm}
@@ -89,9 +97,10 @@ export function AudioEditorClipContent({
       <aside className="editor-audio-editor-meta" aria-label="Clip properties">
         <AudioEditorTakes
           clip={clip}
-          canEdit={canEditTakes}
+          canEdit={clipEdits !== null}
           onTryAgain={onTryAgain}
         />
+        {clipEdits && <AudioEditorClipEdits clip={clip} edits={clipEdits} />}
         <AudioEditorClipActions
           tempoToggle={tempoToggle}
           onToggleTempoMatch={onToggleTempoMatch}
@@ -119,7 +128,7 @@ export function AudioEditorClipContent({
           </div>
           <div>
             <dt>Source offset</dt>
-            <dd>{formatBeats(sourceOffset)} beats</dd>
+            <dd>{formatBeats(forwardSourceOffsetBeats(clip))} beats</dd>
           </div>
           <div>
             <dt>Duration</dt>

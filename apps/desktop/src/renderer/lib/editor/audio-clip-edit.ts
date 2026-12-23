@@ -82,10 +82,14 @@ export function audioClipSourceEndBeats(clip: AudioClip): Beat {
   return sourceOffsetBeats(clip) + clip.durationBeats;
 }
 
-function resolvedSourceDurationBeats(
+/** How far right a clip can reach into its audio, or null while that is unknown. */
+export function resolvedSourceDurationBeats(
   sourceDurationBeats: Beat | null | undefined,
   clip: AudioClip,
 ): Beat | null {
+  if (clip.reversedFromBeats !== undefined) {
+    return clip.reversedFromBeats;
+  }
   if (sourceDurationBeats != null) {
     return sourceDurationBeats;
   }

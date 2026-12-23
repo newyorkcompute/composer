@@ -6,6 +6,7 @@ import { TimelineRuler } from "./TimelineRuler";
 import { TrackList } from "./TrackList";
 import { ClipLane } from "./ClipLane";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
+import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ArrangementDropGuide } from "@/lib/editor/drop-import-options";
@@ -18,6 +19,7 @@ export function ArrangementGrid({
   onTimelineScroll,
   onClipScroll,
   clipCommands,
+  audioClipEdits,
   audioGenerationDraft,
   onAudioGenerationDraftRangeChange,
   onGenerateAudioHere,
@@ -35,6 +37,7 @@ export function ArrangementGrid({
   onTimelineScroll: (e: React.UIEvent<HTMLDivElement>) => void;
   onClipScroll: (e: React.UIEvent<HTMLDivElement>) => void;
   clipCommands: ArrangementClipCommands;
+  audioClipEdits: AudioClipEdits;
   audioGenerationDraft: AudioGenerationTarget | null;
   onAudioGenerationDraftRangeChange: (barRange: BarRange) => void;
   onGenerateAudioHere: (target: AudioGenerationTarget) => void;
@@ -80,6 +83,7 @@ export function ArrangementGrid({
         >
           <ClipLane
             commands={clipCommands}
+            audioClipEdits={audioClipEdits}
             audioGenerationDraft={audioGenerationDraft}
             onAudioGenerationDraftRangeChange={onAudioGenerationDraftRangeChange}
             onGenerateAudioHere={onGenerateAudioHere}

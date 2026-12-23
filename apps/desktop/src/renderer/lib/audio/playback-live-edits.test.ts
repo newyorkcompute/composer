@@ -70,6 +70,7 @@ import {
   DEFAULT_AUDIO_CLIP_FIELDS,
   type Track,
 } from "@/lib/project";
+import { CUT_FADE_SECONDS } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { playbackEngine } from "./playback-engine";
 import { PlaybackResourceCache } from "./playback-resources";
@@ -546,7 +547,7 @@ describe("playbackEngine live edits", () => {
       starts.forEach(([time, offset, duration], pass) => {
         expect(time).toBeCloseTo(pass * 4 * SECONDS_PER_BEAT, 9);
         expect(offset).toBe(0);
-        expect(duration).toBeCloseTo(4 * SECONDS_PER_BEAT, 9);
+        expect(duration).toBeCloseTo(4 * SECONDS_PER_BEAT + CUT_FADE_SECONDS, 9);
       });
       expect(playbackEngine.getCurrentBeat()).toBeCloseTo(3, 9);
       // Events that have played are dropped rather than piling up.
@@ -609,7 +610,7 @@ describe("playbackEngine live edits", () => {
       const [time, offset, duration] = sources.get("a")!.start.mock.calls[0]!;
       expect(time).toBeCloseTo(2 * SECONDS_PER_BEAT + JOIN_LEAD_SECONDS, 9);
       expect(offset).toBe(0);
-      expect(duration).toBeCloseTo(4 * SECONDS_PER_BEAT, 9);
+      expect(duration).toBeCloseTo(4 * SECONDS_PER_BEAT + CUT_FADE_SECONDS, 9);
     });
 
     it("keeps everything else playing while a slow file loads, then joins it", async () => {

@@ -21,6 +21,7 @@ import {
   buildClipEnvelopeAutomation,
   type EnvelopeAutomationPoint,
 } from "./clip-envelope";
+import { resolveClipAudioRender, type ClipAudioRender } from "./clip-audio-render";
 import { resolveTrackInstrumentId } from "./instruments";
 import { isTrackAudible } from "./track-audible";
 import { computeMaxReverbTailExtensionSeconds } from "./track-insert-chain";
@@ -48,6 +49,7 @@ export type BounceAudioEvent = {
   /** Achievable wall-clock output passed to Player.start. */
   outputDurationSeconds: number;
   playbackRate: number;
+  render: ClipAudioRender;
   playbackRateLimited: boolean;
   initialGain: number;
   points: readonly EnvelopeAutomationPoint[];
@@ -121,6 +123,7 @@ function scheduleAudioClip(
   if (track.kind !== "audio") return;
   if (!clipOverlapsProject(clip, endBeat)) return;
 
+  const render = resolveClipAudioRender(clip, 60 / secondsPerBeat);
   for (const iteration of expandedAudioClipIterations(clip)) {
     const playStartBeat = Math.max(0, iteration.startBeat);
     const playEndBeat = Math.min(endBeat, iteration.startBeat + iteration.durationBeats);
@@ -134,6 +137,7 @@ function scheduleAudioClip(
       playDurationBeats,
       projectTempoBpm: 60 / secondsPerBeat,
       alignment: clip.alignment,
+      reversedFromBeats: clip.reversedFromBeats,
     });
     const envelope = buildClipEnvelopeAutomation(
       clip,
@@ -153,6 +157,7 @@ function scheduleAudioClip(
       requestedOutputDurationSeconds: timing.requestedOutputDurationSeconds,
       outputDurationSeconds: timing.outputDurationSeconds,
       playbackRate: timing.playbackRate,
+      render,
       playbackRateLimited: timing.playbackRateLimited,
       initialGain: envelope.initialGain,
       points: envelope.points,

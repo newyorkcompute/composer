@@ -15,7 +15,7 @@ import {
   createAudioAnalysisRequestKey,
   type AudioAnalysisCache,
 } from "@/lib/audio/audio-analysis-cache";
-import { audioAnalysisClipContext } from "@/lib/audio/audio-analysis-range";
+import { analysisAsPlayed, audioAnalysisClipContext } from "@/lib/audio/audio-analysis-range";
 import {
   audioAnalysisSourceSnapshotMatches,
   captureAudioAnalysisSourceSnapshot,
@@ -253,7 +253,10 @@ export async function runAnalyzeAudioTool(
     rangeEndMs,
   );
 
-  const result = applyMeasuredVocalPresence(finalStatus.entry.result, wordSummary);
+  const result = applyMeasuredVocalPresence(
+    analysisAsPlayed(finalStatus.entry.result, freshClip),
+    wordSummary,
+  );
 
   try {
     const compact = compactAnalysisForAgent(result, {

@@ -8,13 +8,14 @@ SignalsmithStretch.moduleUrl = stretchWorkletUrl;
 const PADDING_SECONDS = 0.25;
 
 /**
- * Render `buffer` at `rate` (2 is twice as fast) without changing its pitch.
+ * Render `buffer` at `rate` (2 is twice as fast), moving its pitch only by `semitones`.
  * Rendering ahead lets playback and export start the result like any other
  * audio, so stretched clips are sample-accurate and sound the same in both.
  */
 export async function stretchAudioBuffer(
   buffer: AudioBuffer,
   rate: number,
+  semitones: number,
 ): Promise<AudioBuffer> {
   const { numberOfChannels, sampleRate } = buffer;
   const length = Math.max(1, Math.round(buffer.length / rate));
@@ -37,7 +38,7 @@ export async function stretchAudioBuffer(
       return padded;
     }),
   );
-  await node.schedule({ output: 0, active: true, input: 0, rate });
+  await node.schedule({ output: 0, active: true, input: 0, rate, semitones });
   node.connect(context.destination);
   const rendered = await context.startRendering();
 

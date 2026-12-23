@@ -7,6 +7,7 @@ import {
   mapClipBeatsToSourceSeconds,
   projectSecondsPerBeat,
   resolveAudioClipStretchRate,
+  CUT_FADE_SECONDS,
   startPlaybackSource,
   timingParityDeltaMs,
   timingWithinLiveBounceParity,
@@ -198,7 +199,7 @@ describe("mapClipBeatsToSourceSeconds", () => {
 
 describe("startPlaybackSource", () => {
   it("starts at the offset's place in the stretched audio, with capped duration", () => {
-    const source = { start: vi.fn() };
+    const source = { start: vi.fn(), fadeIn: 0, fadeOut: 0 };
     const timing = stretchTimingAtTempo(120, {
       sourceOffsetBeats: 14,
       playDurationBeats: 4,
@@ -210,9 +211,32 @@ describe("startPlaybackSource", () => {
     expect(source.start).toHaveBeenCalledWith(
       1.5,
       expect.closeTo(7, 8),
-      timing.outputDurationSeconds,
+      timing.outputDurationSeconds + CUT_FADE_SECONDS,
     );
     expect(timing.outputDurationSeconds).toBeLessThan(timing.requestedOutputDurationSeconds);
+  });
+});
+
+describe("cut fades", () => {
+  const start = (sourceOffsetSeconds: number) => {
+    const source = { start: vi.fn(), fadeIn: 0, fadeOut: 0 };
+    startPlaybackSource(
+      source,
+      { playbackRate: 1, sourceOffsetSeconds, outputDurationSeconds: 1 },
+      0,
+    );
+    return source;
+  };
+
+  it("keeps the attack of a file that plays from its start", () => {
+    expect(start(0)).toMatchObject({ fadeIn: 0, fadeOut: CUT_FADE_SECONDS });
+  });
+
+  it("fades in a clip cut from the middle of a file", () => {
+    expect(start(0.5)).toMatchObject({
+      fadeIn: CUT_FADE_SECONDS,
+      fadeOut: CUT_FADE_SECONDS,
+    });
   });
 });
 

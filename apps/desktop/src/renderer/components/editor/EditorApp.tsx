@@ -14,6 +14,7 @@ import { ZoomControls } from "./ZoomControls";
 import { ArrangementGrid } from "./ArrangementGrid";
 import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
 import { useProjectStore, useProjectStoreMeta } from "@/hooks/useProjectStore";
+import { useAudioClipEdits } from "@/hooks/useAudioClipEdits";
 import { useArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import {
   ArrangementSessionProvider,
@@ -79,6 +80,7 @@ function EditorAppInner() {
   useSpaceTransportShortcut();
   const { snapMode } = useArrangementSession();
   const clipCommands = useArrangementClipCommands();
+  const audioClipEdits = useAudioClipEdits();
   const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [agentAvailabilityRefreshToken, setAgentAvailabilityRefreshToken] =
@@ -416,6 +418,11 @@ function EditorAppInner() {
             />
             <div className="editor-toolbar-group editor-toolbar-group-edit" role="group" aria-label="Edit controls">
               <ArrangementEditControls commands={clipCommands} />
+              {audioClipEdits.problem && (
+                <span className="editor-toolbar-status" role="status">
+                  {audioClipEdits.problem}
+                </span>
+              )}
             </div>
             <div className="editor-toolbar-group editor-toolbar-group-zoom" role="group" aria-label="Zoom controls">
               <ZoomControls />
@@ -453,6 +460,7 @@ function EditorAppInner() {
                 onTimelineScroll={handleTimelineScroll}
                 onClipScroll={handleClipScroll}
                 clipCommands={clipCommands}
+                audioClipEdits={audioClipEdits}
                 audioGenerationDraft={audioGenerationTarget}
                 onAudioGenerationDraftRangeChange={handleAudioGenerationRangeChange}
                 onGenerateAudioHere={handleOpenAudioGeneration}
@@ -475,6 +483,7 @@ function EditorAppInner() {
         {!bottomEditorCollapsed &&
           (bottomEditorKind === "audio" ? (
             <AudioEditor
+              clipEdits={audioClipEdits}
               collapsed={false}
               onCollapsedChange={setBottomEditorCollapsed}
               panelHeight={pianoRollExpandedHeight}

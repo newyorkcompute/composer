@@ -1,0 +1,70 @@
+"use client";
+
+import {
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuSeparator,
+} from "@/components/ui/menu";
+import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
+import {
+  formatSemitones,
+  GRID_SLICE_LABELS,
+} from "@/lib/editor/audio-clip-edit-labels";
+import type { AudioClip } from "@/lib/project";
+
+export function ClipContextMenuAudioGroup({
+  clip,
+  edits,
+}: {
+  clip: AudioClip;
+  edits: AudioClipEdits;
+}) {
+  return (
+    <>
+      <MenuGroup>
+        <MenuItem
+          value="slice-hits"
+          compact
+          onSelect={() => void edits.sliceAtHits(clip.id)}
+        >
+          Slice at hits
+        </MenuItem>
+        <MenuItem
+          value="slice-grid"
+          compact
+          disabled={edits.snapMode === "off"}
+          onSelect={() => edits.sliceOnGrid(clip.id)}
+        >
+          {GRID_SLICE_LABELS[edits.snapMode]}
+        </MenuItem>
+        <MenuItem value="reverse" compact onSelect={() => edits.reverse(clip.id)}>
+          {clip.reversedFromBeats === undefined ? "Reverse" : "Play forwards"}
+        </MenuItem>
+      </MenuGroup>
+      <MenuSeparator />
+      <MenuGroup>
+        <MenuGroupLabel variant="caption">
+          Pitch {formatSemitones(clip.pitchSemitones ?? 0)}
+        </MenuGroupLabel>
+        <MenuItem
+          value="pitch-up"
+          compact
+          closeOnSelect={false}
+          onSelect={() => edits.shiftPitch(clip.id, 1)}
+        >
+          Up a semitone
+        </MenuItem>
+        <MenuItem
+          value="pitch-down"
+          compact
+          closeOnSelect={false}
+          onSelect={() => edits.shiftPitch(clip.id, -1)}
+        >
+          Down a semitone
+        </MenuItem>
+      </MenuGroup>
+      <MenuSeparator />
+    </>
+  );
+}
