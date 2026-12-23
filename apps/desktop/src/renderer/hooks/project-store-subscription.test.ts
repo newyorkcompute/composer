@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createInitialStore, projectReducer } from "@/lib/project";
+import { createInitialStore, DEMO_PROJECT, EMPTY_PROJECT, projectReducer } from "@/lib/project";
 import {
   ProjectStoreSubscriptions,
   contentSnapshotChanged,
@@ -29,6 +29,17 @@ describe("project store subscriptions", () => {
 
     expect(contentSnapshotChanged(initial, next)).toBe(true);
     expect(next.contentRevision).toBe(initial.contentRevision);
+  });
+
+  it("detects an opened project that shares its id and name with the blank one", () => {
+    const blank = createInitialStore(EMPTY_PROJECT);
+    const { id, name } = EMPTY_PROJECT;
+    const next = projectReducer(blank, {
+      type: "LOAD_PROJECT",
+      project: { ...DEMO_PROJECT, id, name },
+    });
+
+    expect(contentSnapshotChanged(blank, next)).toBe(true);
   });
 
   it("notifies only selection listeners for SET_SELECTION", () => {
