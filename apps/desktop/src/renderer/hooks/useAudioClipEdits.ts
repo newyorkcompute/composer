@@ -157,7 +157,7 @@ export function useAudioClipEdits() {
     snapMode,
     sliceAtHits,
     sliceOnGrid,
-    reverse: useCallback((clipId: ClipId) => updateClips(clipId, reverse), [updateClips]),
+    toggleReverse: useCallback((clipId: ClipId) => updateClips(clipId, reverse), [updateClips]),
     shiftPitch: useCallback(
       (clipId: ClipId, semitones: number) =>
         updateClips(clipId, (clip) => shiftPitch(clip, semitones)),

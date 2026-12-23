@@ -123,7 +123,10 @@ describe("playbackEngine live edits", () => {
     loadSource = vi
       .spyOn(PlaybackResourceCache.prototype, "loadSource")
       .mockImplementation(async (clip) => {
-        const source = sources.get(clip.id) ?? { start: vi.fn() };
+        const source = sources.get(clip.id) ?? {
+          context: { sampleRate: 48_000 }, buffer: { duration: 600 },
+          start: vi.fn(),
+        };
         sources.set(clip.id, source);
         return source as never;
       });
@@ -189,8 +192,8 @@ describe("playbackEngine live edits", () => {
     expect(event!.time).toBeCloseTo(joinSeconds, 6);
     event!.callback(10);
     const [time, offset] = sources.get("new")!.start.mock.calls[0]!;
-    expect(time).toBe(10);
-    expect(offset).toBeCloseTo(joinSeconds, 6);
+    expect(time).toBeCloseTo(10 - CUT_FADE_SECONDS, 6);
+    expect(offset).toBeCloseTo(joinSeconds - CUT_FADE_SECONDS, 6);
   });
 
   it("restarts at a new tempo without waiting for a slow clip, then joins it", async () => {
@@ -547,7 +550,7 @@ describe("playbackEngine live edits", () => {
       starts.forEach(([time, offset, duration], pass) => {
         expect(time).toBeCloseTo(pass * 4 * SECONDS_PER_BEAT, 9);
         expect(offset).toBe(0);
-        expect(duration).toBeCloseTo(4 * SECONDS_PER_BEAT + CUT_FADE_SECONDS, 9);
+        expect(duration).toBeCloseTo(4 * SECONDS_PER_BEAT, 9);
       });
       expect(playbackEngine.getCurrentBeat()).toBeCloseTo(3, 9);
       // Events that have played are dropped rather than piling up.
@@ -610,7 +613,7 @@ describe("playbackEngine live edits", () => {
       const [time, offset, duration] = sources.get("a")!.start.mock.calls[0]!;
       expect(time).toBeCloseTo(2 * SECONDS_PER_BEAT + JOIN_LEAD_SECONDS, 9);
       expect(offset).toBe(0);
-      expect(duration).toBeCloseTo(4 * SECONDS_PER_BEAT + CUT_FADE_SECONDS, 9);
+      expect(duration).toBeCloseTo(4 * SECONDS_PER_BEAT, 9);
     });
 
     it("keeps everything else playing while a slow file loads, then joins it", async () => {
@@ -638,7 +641,10 @@ describe("playbackEngine live edits", () => {
       finishLoad();
       await settle();
       await advanceTo(25);
-      expect(startBeats("slow")[0]).toBeCloseTo(21 + JOIN_LEAD_SECONDS / SECONDS_PER_BEAT, 6);
+      expect(startBeats("slow")[0]).toBeCloseTo(
+        21 + (JOIN_LEAD_SECONDS - CUT_FADE_SECONDS) / SECONDS_PER_BEAT,
+        6,
+      );
       expect(startBeats("slow").at(-1)).toBeCloseTo(24, 9);
     });
 

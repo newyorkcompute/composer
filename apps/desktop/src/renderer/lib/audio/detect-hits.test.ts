@@ -23,24 +23,22 @@ function drums(hitSeconds: readonly number[], bass = 0): Float32Array {
   return samples;
 }
 
-function expectCutsJustBefore(cuts: number[], hits: number[]) {
+function expectCutsOn(cuts: number[], hits: number[]) {
   expect(cuts).toHaveLength(hits.length);
   for (const [index, hit] of hits.entries()) {
-    const lead = hit - cuts[index]!;
-    expect(lead).toBeGreaterThan(0.002);
-    expect(lead).toBeLessThan(0.005);
+    expect(Math.abs(hit - cuts[index]!)).toBeLessThan(0.001);
   }
 }
 
 describe("detectHits", () => {
   const hits = [0.25, 0.5, 0.75, 1.013, 1.5];
 
-  it("cuts just ahead of loud and quiet hits", () => {
-    expectCutsJustBefore(detectHits(drums(hits), SAMPLE_RATE), hits);
+  it("cuts on loud and quiet hits", () => {
+    expectCutsOn(detectHits(drums(hits), SAMPLE_RATE), hits);
   });
 
   it("finds hits over a held bass note", () => {
-    expectCutsJustBefore(detectHits(drums(hits, 0.4), SAMPLE_RATE), hits);
+    expectCutsOn(detectHits(drums(hits, 0.4), SAMPLE_RATE), hits);
   });
 
   it("finds none in a held note or silence", () => {

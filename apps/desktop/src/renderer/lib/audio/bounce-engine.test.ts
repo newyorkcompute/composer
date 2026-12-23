@@ -12,7 +12,7 @@ import { LIMITER_CEILING } from "./lookahead-limiter";
 import { buildBounceSchedule } from "./bounce-schedule";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import { audioLookaheadScheduleEvent } from "./playback-schedule";
-import { CUT_FADE_SECONDS, timingWithinLiveBounceParity } from "@composer/desktop/shared/audio-clip-playback-timing";
+import { timingWithinLiveBounceParity } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 
@@ -170,6 +170,7 @@ vi.mock("tone", () => {
       dispose() {}
     },
     Player: class FakePlayer {
+      context = { sampleRate: 48_000 };
       constructor(private buffer?: AudioBuffer) {}
       connect() {
         return this;
@@ -915,11 +916,12 @@ describe("scheduleAudioEvents stretch integration", () => {
       outputDurationSeconds: bounceEvent.outputDurationSeconds,
       playbackRate: bounceEvent.playbackRate,
       playbackRateLimited: bounceEvent.playbackRateLimited,
+      isReversed: bounceEvent.isReversed,
     })).toBe(true);
     expect(playerStarts[0]?.args).toEqual([
       0,
       bounceEvent.sourceOffsetSeconds / bounceEvent.playbackRate,
-      bounceEvent.outputDurationSeconds + CUT_FADE_SECONDS,
+      bounceEvent.outputDurationSeconds,
     ]);
   });
 

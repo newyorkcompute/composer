@@ -38,7 +38,7 @@ export function ClipContextMenuAudioGroup({
         >
           {GRID_SLICE_LABELS[edits.snapMode]}
         </MenuItem>
-        <MenuItem value="reverse" compact onSelect={() => edits.reverse(clip.id)}>
+        <MenuItem value="reverse" compact onSelect={() => edits.toggleReverse(clip.id)}>
           {clip.reversedFromBeats === undefined ? "Reverse" : "Play forwards"}
         </MenuItem>
       </MenuGroup>

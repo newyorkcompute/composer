@@ -42,7 +42,7 @@ export function AudioEditorClipEdits({
         variant={isReversed ? "default" : "secondary"}
         size="sm"
         aria-pressed={isReversed}
-        onClick={() => edits.reverse(clip.id)}
+        onClick={() => edits.toggleReverse(clip.id)}
       >
         Reverse
       </Button>

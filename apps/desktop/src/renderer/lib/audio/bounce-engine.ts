@@ -426,13 +426,13 @@ export function scheduleAudioEvents(
     clipGain.connect(destination);
 
     transport.schedule((time) => {
-      clipGain.gain.cancelScheduledValues(time);
-      clipGain.gain.setValueAtTime(event.initialGain, time);
+      const startTime = startPlaybackSource(source, event, time);
+      clipGain.gain.cancelScheduledValues(startTime);
+      clipGain.gain.setValueAtTime(event.initialGain, startTime);
       for (const point of event.points) {
         if (point.timeSeconds <= 0) continue;
         clipGain.gain.linearRampToValueAtTime(point.gain, time + point.timeSeconds);
       }
-      startPlaybackSource(source, event, time);
     }, event.startSeconds);
   }
 }

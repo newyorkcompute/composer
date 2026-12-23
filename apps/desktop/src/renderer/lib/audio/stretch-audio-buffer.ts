@@ -7,6 +7,9 @@ SignalsmithStretch.moduleUrl = stretchWorkletUrl;
 /** Silence around the audio; without it the stretcher swallows a hit on the first beat. */
 const PADDING_SECONDS = 0.25;
 
+/** With the library's own settings, bass notes land up to half a semitone off. */
+const REPITCH_BLOCKS = { blockMs: 160, intervalMs: 32 };
+
 /**
  * Render `buffer` at `rate` (2 is twice as fast), moving its pitch only by `semitones`.
  * Rendering ahead lets playback and export start the result like any other
@@ -31,6 +34,7 @@ export async function stretchAudioBuffer(
     numberOfOutputs: 1,
     outputChannelCount: [numberOfChannels],
   });
+  if (semitones !== 0) await node.configure(REPITCH_BLOCKS);
   await node.addBuffers(
     Array.from({ length: numberOfChannels }, (_, channel) => {
       const padded = new Float32Array(buffer.length + 2 * sourcePaddingLength);

@@ -31,6 +31,7 @@ export interface AudioClipPlaybackTiming {
   playbackRate: number;
   /** True when tempo forced the stretch rate outside supported bounds. */
   playbackRateLimited: boolean;
+  isReversed: boolean;
 }
 
 export interface AudioClipPlaybackTimingInput {
@@ -114,6 +115,7 @@ export function computeAudioClipPlaybackTiming(
   input: AudioClipPlaybackTimingInput,
 ): AudioClipPlaybackTiming {
   const projectSpb = projectSecondsPerBeat(input.projectTempoBpm);
+  const isReversed = input.reversedFromBeats !== undefined;
   const requestedOutputDurationSeconds = Math.max(
     0,
     input.playDurationBeats * projectSpb,
@@ -150,6 +152,7 @@ export function computeAudioClipPlaybackTiming(
       outputDurationSeconds,
       playbackRate,
       playbackRateLimited,
+      isReversed,
     };
   }
 
@@ -166,6 +169,7 @@ export function computeAudioClipPlaybackTiming(
     outputDurationSeconds: requestedOutputDurationSeconds,
     playbackRate: 1,
     playbackRateLimited: false,
+    isReversed,
   };
 }
 
@@ -218,30 +222,49 @@ export function timingWithinLiveBounceParity(
 export const CUT_FADE_SECONDS = 0.003;
 
 /**
- * Start a source whose audio was already stretched to `timing.playbackRate`.
+ * Start a source whose audio was already stretched to `timing.playbackRate`, and
+ * return when it is first heard.
  *
- * A clip cut from the middle of a file would click, so its edges are faded. The
- * fade-out runs past the end of the clip, over audio the next slice fades in on.
- * Slices left in place therefore add up to the uncut audio.
+ * A clip cut from the middle of its audio would click, so slices that touch
+ * crossfade into the uncut audio. Cuts sit on attacks, so the crossfade happens
+ * just before them, or after them when the attack plays backwards. Otherwise a
+ * slice that was moved would let a moment of the neighbouring hit through.
+ *
+ * Starting between two samples would play a blend of them, dulling the sound, so
+ * everything lands on whole samples.
  */
 export function startPlaybackSource(
   source: {
+    context: { sampleRate: number };
+    buffer: { duration: number };
     fadeIn: unknown;
     fadeOut: unknown;
     start: (time?: number, offset?: number, duration?: number) => unknown;
   },
   timing: Pick<
     AudioClipPlaybackTiming,
-    "playbackRate" | "sourceOffsetSeconds" | "outputDurationSeconds"
+    "playbackRate" | "sourceOffsetSeconds" | "outputDurationSeconds" | "isReversed"
   >,
   time: number,
-): void {
-  source.fadeIn = timing.sourceOffsetSeconds > 0 ? CUT_FADE_SECONDS : 0;
-  source.fadeOut = CUT_FADE_SECONDS;
-  source.start(
-    time,
-    timing.sourceOffsetSeconds / timing.playbackRate,
-    // Tone ends the fade-out here, so this moves its start to the end of the clip.
-    timing.outputDurationSeconds + CUT_FADE_SECONDS,
-  );
+): number {
+  const { sampleRate } = source.context;
+  const toWholeSample = (seconds: number) =>
+    Math.round(seconds * sampleRate) / sampleRate;
+  const fade = toWholeSample(CUT_FADE_SECONDS);
+  const clipStart = toWholeSample(time);
+  const clipEnd = toWholeSample(time + timing.outputDurationSeconds);
+  const clipOffset = toWholeSample(timing.sourceOffsetSeconds / timing.playbackRate);
+  const endsInCut =
+    clipOffset + clipEnd - clipStart < source.buffer.duration - 2 / sampleRate;
+
+  const fadeIn = Math.min(fade, clipOffset);
+  const fadeOut = endsInCut ? fade : 0;
+  // Nothing can be heard before the start of an export.
+  const startTime = timing.isReversed ? clipStart : Math.max(0, clipStart - fadeIn);
+  const endTime = timing.isReversed ? clipEnd + fadeOut : clipEnd;
+
+  source.fadeIn = fadeIn;
+  source.fadeOut = fadeOut;
+  source.start(startTime, clipOffset - (clipStart - startTime), endTime - startTime);
+  return startTime;
 }

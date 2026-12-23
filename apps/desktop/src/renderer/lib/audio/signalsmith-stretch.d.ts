@@ -1,5 +1,6 @@
 declare module "signalsmith-stretch" {
   interface StretchNode extends AudioWorkletNode {
+    configure(blocks: { blockMs: number; intervalMs: number }): Promise<unknown>;
     addBuffers(channels: Float32Array[]): Promise<number>;
     schedule(change: {
       output: number;

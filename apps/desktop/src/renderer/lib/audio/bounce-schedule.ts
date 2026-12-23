@@ -51,6 +51,7 @@ export type BounceAudioEvent = {
   playbackRate: number;
   render: ClipAudioRender;
   playbackRateLimited: boolean;
+  isReversed: boolean;
   initialGain: number;
   points: readonly EnvelopeAutomationPoint[];
 };
@@ -159,6 +160,7 @@ function scheduleAudioClip(
       playbackRate: timing.playbackRate,
       render,
       playbackRateLimited: timing.playbackRateLimited,
+      isReversed: timing.isReversed,
       initialGain: envelope.initialGain,
       points: envelope.points,
     });

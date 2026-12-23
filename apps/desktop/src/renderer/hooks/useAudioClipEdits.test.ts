@@ -98,7 +98,7 @@ describe("useAudioClipEdits", () => {
     hitCutBeats.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const { result, rerender } = renderHook(() => useAudioClipEdits());
     const slicing = result.current.sliceAtHits("a");
-    act(() => result.current.reverse("a"));
+    act(() => result.current.toggleReverse("a"));
     rerender();
     await act(async () => {
       finish([1]);
@@ -113,7 +113,7 @@ describe("useAudioClipEdits", () => {
       selection: { ...store.committed.selection, clipIds: ["a", "b", "c"] },
     });
     const { result } = renderHook(() => useAudioClipEdits());
-    act(() => result.current.reverse("b"));
+    act(() => result.current.toggleReverse("b"));
     expect(clips().map(({ reversedFromBeats }) => reversedFromBeats)).toEqual([4, 4, undefined]);
   });
 

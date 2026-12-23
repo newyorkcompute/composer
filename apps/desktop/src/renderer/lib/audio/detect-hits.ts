@@ -1,5 +1,3 @@
-import { CUT_FADE_SECONDS } from "@composer/desktop/shared/audio-clip-playback-timing";
-
 const FRAME_SECONDS = 0.004;
 /** Long enough to span a cycle of the lowest bass, so that a held note is not a hit. */
 const LOOKBACK_FRAMES = 8;
@@ -13,10 +11,7 @@ const PRE_EMPHASIS = 0.9;
 /** How far an attack has risen where the cut is placed. */
 const ATTACK_START = 0.1;
 
-/**
- * Where to cut audio so that each piece starts on a hit, in seconds. Cuts sit
- * just ahead of the attack, leaving room for the fade that hides them.
- */
+/** Where to cut audio so that each piece starts on a hit, in seconds. */
 export function detectHits(mono: Float32Array, sampleRate: number): number[] {
   const frameLength = Math.max(1, Math.round(FRAME_SECONDS * sampleRate));
   const samples = preEmphasize(mono);
@@ -34,8 +29,7 @@ export function detectHits(mono: Float32Array, sampleRate: number): number[] {
     );
     if (energy < before * MIN_ENERGY_RISE) continue;
     lastFrame = frame;
-    const attack = attackSample(samples, frame * frameLength, frameLength);
-    hits.push(Math.max(0, attack / sampleRate - CUT_FADE_SECONDS));
+    hits.push(attackSample(samples, frame * frameLength, frameLength) / sampleRate);
   }
   return hits;
 }

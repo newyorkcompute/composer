@@ -8,7 +8,7 @@ export function mockAudioClipEdits(
     snapMode: "beat",
     sliceAtHits: vi.fn(async () => undefined),
     sliceOnGrid: vi.fn(),
-    reverse: vi.fn(),
+    toggleReverse: vi.fn(),
     shiftPitch: vi.fn(),
     problem: null,
     ...overrides,

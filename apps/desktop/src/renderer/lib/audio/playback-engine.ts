@@ -1048,8 +1048,12 @@ class PlaybackEngine {
       this.resources.ensureClipWired(clip.id, track.id, channel.input);
 
       const eventId = this.scheduleSegmentEvent((t) => {
-        clipGain.gain.cancelAndHoldAtTime(t);
-        clipGain.gain.setValueAtTime(fadeInSeconds > 0 ? 0 : envelope.initialGain, t);
+        const startTime = startPlaybackSource(source, timing, t);
+        clipGain.gain.cancelAndHoldAtTime(startTime);
+        clipGain.gain.setValueAtTime(
+          fadeInSeconds > 0 ? 0 : envelope.initialGain,
+          startTime,
+        );
         if (fadeInSeconds > 0) {
           clipGain.gain.linearRampToValueAtTime(envelope.initialGain, t + fadeInSeconds);
         }
@@ -1057,11 +1061,6 @@ class PlaybackEngine {
           if (point.timeSeconds <= fadeInSeconds) continue;
           clipGain.gain.linearRampToValueAtTime(point.gain, t + point.timeSeconds);
         }
-        startPlaybackSource(
-          source,
-          timing,
-          t,
-        );
       }, startSeconds);
       entry.events.push({
         eventId,
