@@ -73,6 +73,7 @@ export function useAudioAnalysis({
 
   useEffect(() => {
     if (validationError) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- shows what the analysis cache holds, then follows its changes
       setStatus({ state: "error", error: validationError, canRetry: false });
       return;
     }

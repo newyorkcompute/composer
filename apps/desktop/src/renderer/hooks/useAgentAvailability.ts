@@ -44,6 +44,7 @@ export function useAgentAvailability(refreshToken = 0) {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- asks the main process, and shows that it is loading
     void refresh();
   }, [refresh, refreshToken]);
 

@@ -1,21 +1,33 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useState } from "react";
+import type { StoreAction } from "@/lib/project";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { MasterVolume } from "./MasterVolume";
 
-const dispatch = vi.fn();
+const dispatch = vi.fn<(action: StoreAction) => void>();
+let setMasterVolume: (volume: number) => void;
 
 vi.mock("@/hooks/useProjectStore", () => ({
-  useProjectContent: () => ({
-    project: { ...DEMO_PROJECT, masterVolume: 0.5 },
-    dispatch,
-  }),
+  useProjectContent: () => {
+    const [masterVolume, setVolume] = useState(0.5);
+    setMasterVolume = setVolume;
+    return {
+      project: { ...DEMO_PROJECT, masterVolume },
+      dispatch: (action: StoreAction) => {
+        dispatch(action);
+        if (action.type === "SET_MASTER_VOLUME") setVolume(action.volume);
+      },
+    };
+  },
 }));
 
 describe("MasterVolume", () => {
+  beforeEach(() => dispatch.mockReset());
+
   it("shows the level in decibels and commits a change", async () => {
     const user = userEvent.setup();
     render(<MasterVolume />);
@@ -27,5 +39,23 @@ describe("MasterVolume", () => {
       type: "SET_MASTER_VOLUME",
       volume: 0.51,
     });
+    expect(screen.getByText("−5.8")).toBeInTheDocument();
+
+    act(() => setMasterVolume(0.5));
+    expect(screen.getByText("−6.0")).toBeInTheDocument();
+  });
+
+  it("keeps an unfinished change when the saved level changes, and drops it on Escape", () => {
+    render(<MasterVolume />);
+    const slider = screen.getByRole("slider", { name: "Master volume" });
+    slider.focus();
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    expect(screen.getByText("−5.8")).toBeInTheDocument();
+
+    act(() => setMasterVolume(1));
+    expect(screen.getByText("−5.8")).toBeInTheDocument();
+
+    fireEvent.keyDown(slider, { key: "Escape" });
+    expect(screen.getByText("0.0")).toBeInTheDocument();
   });
 });

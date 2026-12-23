@@ -16,7 +16,7 @@ export function findAudioClipOnProject(
   return null;
 }
 
-export function barRangesEqual(
+function barRangesEqual(
   left: BarRange | null | undefined,
   right: BarRange | null | undefined,
 ): boolean {

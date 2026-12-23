@@ -2,10 +2,8 @@
 
 import {
   isValidElement,
-  useEffect,
   useId,
   useRef,
-  useState,
   type KeyboardEvent,
   type ReactNode,
 } from "react";
@@ -17,6 +15,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { SelectField } from "@/components/ui/select-field";
+import { useDraftValue } from "@/hooks/useDraftValue";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { scaleLabel } from "@/lib/music/scale-labels";
 import {
@@ -25,6 +24,72 @@ import {
   type NoteName,
   type ScaleName,
 } from "@/lib/project";
+
+function ProjectNumberField({
+  label,
+  ariaLabel,
+  unit,
+  inputMode,
+  min,
+  max,
+  saved,
+  onCommit,
+}: {
+  label: string;
+  ariaLabel: string;
+  unit: string;
+  inputMode: "decimal" | "numeric";
+  min: number;
+  max: number;
+  saved: number;
+  onCommit: (value: number) => void;
+}) {
+  const id = useId();
+  const { value, setDraft, clearDraft } = useDraftValue(String(saved));
+  const skipBlurCommitRef = useRef(false);
+
+  const handleBlur = () => {
+    clearDraft();
+    const parsed = parseFloat(value);
+    if (!skipBlurCommitRef.current && Number.isFinite(parsed)) onCommit(parsed);
+    skipBlurCommitRef.current = false;
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Enter" && event.key !== "Escape") return;
+    if (event.key === "Escape") {
+      event.preventDefault();
+      skipBlurCommitRef.current = true;
+    }
+    event.currentTarget.blur();
+  };
+
+  return (
+    <div className="grid gap-1">
+      <label htmlFor={id} className="text-xs text-muted-foreground">
+        {label}
+      </label>
+      <div className="flex items-center gap-1.5">
+        <Input
+          id={id}
+          type="number"
+          inputMode={inputMode}
+          min={min}
+          max={max}
+          step={1}
+          mono
+          numeric
+          value={value}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={handleBlur}
+          onKeyDown={handleKeyDown}
+          aria-label={ariaLabel}
+        />
+        <span className="shrink-0 text-xs text-muted-foreground">{unit}</span>
+      </div>
+    </div>
+  );
+}
 
 interface ProjectSettingsPopoverProps {
   open?: boolean;
@@ -39,73 +104,8 @@ export function ProjectSettingsPopover({
 }: ProjectSettingsPopoverProps) {
   const { project, dispatch } = useProjectStore();
   const fieldId = useId();
-  const tempoId = `${fieldId}-tempo`;
   const keyId = `${fieldId}-key`;
   const scaleId = `${fieldId}-scale`;
-  const lengthId = `${fieldId}-length`;
-  const [tempoDraft, setTempoDraft] = useState(String(project.tempo));
-  const [lengthDraft, setLengthDraft] = useState(String(project.lengthBars));
-  const skipBlurCommitRef = useRef(false);
-
-  useEffect(() => {
-    setTempoDraft(String(project.tempo));
-  }, [project.tempo]);
-
-  useEffect(() => {
-    setLengthDraft(String(project.lengthBars));
-  }, [project.lengthBars]);
-
-  const commitTempo = () => {
-    const parsed = parseFloat(tempoDraft);
-    if (!Number.isFinite(parsed)) {
-      setTempoDraft(String(project.tempo));
-      return;
-    }
-    dispatch({ type: "SET_TEMPO", tempo: parsed });
-  };
-
-  const commitLength = () => {
-    const parsed = parseFloat(lengthDraft);
-    if (!Number.isFinite(parsed)) {
-      setLengthDraft(String(project.lengthBars));
-      return;
-    }
-    dispatch({ type: "SET_LENGTH_BARS", lengthBars: parsed });
-  };
-
-  const handleTempoBlur = () => {
-    if (skipBlurCommitRef.current) {
-      skipBlurCommitRef.current = false;
-      return;
-    }
-    commitTempo();
-  };
-
-  const handleLengthBlur = () => {
-    if (skipBlurCommitRef.current) {
-      skipBlurCommitRef.current = false;
-      return;
-    }
-    commitLength();
-  };
-
-  const discardNumberDrafts = () => {
-    skipBlurCommitRef.current = true;
-    setTempoDraft(String(project.tempo));
-    setLengthDraft(String(project.lengthBars));
-  };
-
-  const handleNumberKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Enter") {
-      event.currentTarget.blur();
-      return;
-    }
-    if (event.key === "Escape") {
-      event.preventDefault();
-      discardNumberDrafts();
-      event.currentTarget.blur();
-    }
-  };
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
@@ -136,29 +136,16 @@ export function ProjectSettingsPopover({
             Project settings
           </PopoverTitle>
           <div className="grid gap-3">
-            <div className="grid gap-1">
-              <label htmlFor={tempoId} className="text-xs text-muted-foreground">
-                Tempo
-              </label>
-              <div className="flex items-center gap-1.5">
-                <Input
-                  id={tempoId}
-                  type="number"
-                  inputMode="decimal"
-                  min={20}
-                  max={300}
-                  step={1}
-                  mono
-                  numeric
-                  value={tempoDraft}
-                  onChange={(event) => setTempoDraft(event.target.value)}
-                  onBlur={handleTempoBlur}
-                  onKeyDown={handleNumberKeyDown}
-                  aria-label="Tempo in BPM"
-                />
-                <span className="shrink-0 text-xs text-muted-foreground">BPM</span>
-              </div>
-            </div>
+            <ProjectNumberField
+              label="Tempo"
+              ariaLabel="Tempo in BPM"
+              unit="BPM"
+              inputMode="decimal"
+              min={20}
+              max={300}
+              saved={project.tempo}
+              onCommit={(tempo) => dispatch({ type: "SET_TEMPO", tempo })}
+            />
 
             <div className="grid gap-1">
               <label htmlFor={keyId} className="text-xs text-muted-foreground">
@@ -202,29 +189,18 @@ export function ProjectSettingsPopover({
               </SelectField>
             </div>
 
-            <div className="grid gap-1">
-              <label htmlFor={lengthId} className="text-xs text-muted-foreground">
-                Length
-              </label>
-              <div className="flex items-center gap-1.5">
-                <Input
-                  id={lengthId}
-                  type="number"
-                  inputMode="numeric"
-                  min={1}
-                  max={10000}
-                  step={1}
-                  mono
-                  numeric
-                  value={lengthDraft}
-                  onChange={(event) => setLengthDraft(event.target.value)}
-                  onBlur={handleLengthBlur}
-                  onKeyDown={handleNumberKeyDown}
-                  aria-label="Project length in bars"
-                />
-                <span className="shrink-0 text-xs text-muted-foreground">bars</span>
-              </div>
-            </div>
+            <ProjectNumberField
+              label="Length"
+              ariaLabel="Project length in bars"
+              unit="bars"
+              inputMode="numeric"
+              min={1}
+              max={10000}
+              saved={project.lengthBars}
+              onCommit={(lengthBars) =>
+                dispatch({ type: "SET_LENGTH_BARS", lengthBars })
+              }
+            />
           </div>
         </div>
       </PopoverContent>

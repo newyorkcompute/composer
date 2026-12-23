@@ -310,6 +310,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
 
     const initialValue = readTextEntryFocus(document.activeElement);
     textEntryFocusedRef.current = initialValue;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the focus that the listeners below then follow
     setTextEntryFocused(initialValue);
     window.addEventListener("focusin", onFocusIn);
     window.addEventListener("focusout", onFocusOut);
