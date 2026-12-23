@@ -35,11 +35,11 @@ describe("loadPiano", () => {
     vi.stubGlobal("OfflineAudioContext", class {
       decodeAudioData = decodeAudioData;
     });
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("no file")));
-    await expect(loadPiano()).rejects.toThrow("no file");
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 404 })));
+    await expect(loadPiano()).rejects.toThrow("404");
     expect(pianoLayers()).toBeNull();
 
-    vi.stubGlobal("fetch", vi.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(0) })));
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) })));
     await loadPiano();
     await loadPiano();
     expect(pianoLayers()).toHaveLength(4);

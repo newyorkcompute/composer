@@ -71,6 +71,7 @@ function decodeLayers(): Promise<AudioBuffer[]> {
   return Promise.all(
     LAYERS.map(async ({ url }) => {
       const response = await fetch(url);
+      if (!response.ok) throw new Error(`Could not read ${url} (${response.status})`);
       return context.decodeAudioData(await response.arrayBuffer());
     }),
   );
