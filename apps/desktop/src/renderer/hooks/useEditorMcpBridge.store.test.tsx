@@ -13,7 +13,10 @@ it("shows each tool the changes made by the tools before it", async () => {
   const subscribe = vi.fn(() => () => undefined);
   window.composer = {
     projects: {
-      getGeneration: vi.fn().mockResolvedValue(1),
+      getGeneration: vi.fn().mockResolvedValue({
+        projectGeneration: 1,
+        viewState: { browserOpen: true },
+      }),
       loadRecovery: vi.fn().mockResolvedValue(null),
       autosave: nothing,
       setDirty: nothing,

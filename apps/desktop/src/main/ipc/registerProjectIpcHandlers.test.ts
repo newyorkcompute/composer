@@ -49,6 +49,7 @@ const startNew = vi.fn();
 const getGeneration = vi.fn();
 const autosave = vi.fn();
 const loadRecovery = vi.fn();
+const setViewState = vi.fn();
 const syncPreviewManifest = vi.fn();
 const clearPreviewManifest = vi.fn();
 const rejectPreviewManifest = vi.fn();
@@ -107,6 +108,7 @@ describe("registerProjectIpcHandlers", () => {
         getGeneration,
         autosave,
         loadRecovery,
+        setViewState,
         syncPreviewManifest,
         clearPreviewManifest,
         rejectPreviewManifest,
@@ -310,6 +312,21 @@ describe("registerProjectIpcHandlers", () => {
     ).toThrow(/invalid dirty state/i);
   });
 
+  it("saves view state only with a valid shape and generation", async () => {
+    await invoke(IPC_CHANNELS.projectSetViewState, { browserOpen: false }, 3);
+    expect(setViewState).toHaveBeenCalledExactlyOnceWith({ browserOpen: false }, 3);
+
+    setViewState.mockClear();
+    await expect(
+      invoke(IPC_CHANNELS.projectSetViewState, { browserOpen: "no" }, 3),
+    ).rejects.toThrow(ZodError);
+    await expect(
+      invoke(IPC_CHANNELS.projectSetViewState, { browserOpen: false }, 0),
+    ).rejects.toThrow(/invalid project generation/i);
+    expect(setViewState).not.toHaveBeenCalled();
+    expect(appState.projectContentDirty).toBe(false);
+  });
+
   it("syncs a preview manifest only with an integer token", async () => {
     const manifest = { projectGeneration: 2, assets: ["assets/a.wav"] };
     syncPreviewManifest.mockResolvedValue(undefined);
@@ -427,6 +444,7 @@ describe("registerProjectIpcHandlers", () => {
       [IPC_CHANNELS.projectAutosave, [PROJECT]],
       [IPC_CHANNELS.projectRecovery, []],
       [IPC_CHANNELS.projectSetDirty, [DIRTY]],
+      [IPC_CHANNELS.projectSetViewState, [{ browserOpen: false }, 1]],
       [IPC_CHANNELS.projectSyncPreviewManifest, [{}, 1]],
       [IPC_CHANNELS.projectClearPreviewManifest, [1]],
       [IPC_CHANNELS.projectRejectPreviewManifest, [1]],
@@ -450,6 +468,7 @@ describe("registerProjectIpcHandlers", () => {
     expect(autosave).not.toHaveBeenCalled();
     expect(loadRecovery).not.toHaveBeenCalled();
     expect(syncPreviewManifest).not.toHaveBeenCalled();
+    expect(setViewState).not.toHaveBeenCalled();
     expect(clearPreviewManifest).not.toHaveBeenCalled();
     expect(rejectPreviewManifest).not.toHaveBeenCalled();
     expect(confirmDiscard).not.toHaveBeenCalled();

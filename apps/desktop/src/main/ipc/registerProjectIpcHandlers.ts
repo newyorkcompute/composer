@@ -1,12 +1,20 @@
 import { ipcMain } from "electron";
 
 import { projectSchema } from "../../shared/project-file";
+import { projectViewStateSchema } from "../../shared/project-view-state";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { ProjectService } from "../project-service";
 import { parseEditHistoryState, parseConfirmDiscardOptions } from "./ipc-utils";
 import { applyProjectDirtyState } from "./project-dirty-state";
 import type { MainAppState } from "./types";
 import type { TrustedWindow } from "./trusted-window";
+
+function parseProjectGeneration(value: unknown): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
+    throw new Error("Invalid project generation.");
+  }
+  return value;
+}
 
 export function registerProjectIpcHandlers(
   trustedWindow: TrustedWindow,
@@ -80,6 +88,16 @@ export function registerProjectIpcHandlers(
     applyProjectDirtyState(appState, dirty);
   });
   ipcMain.handle(
+    IPC_CHANNELS.projectSetViewState,
+    async (event, viewState: unknown, projectGeneration: unknown) => {
+      trustedWindow(event);
+      await service.setViewState(
+        projectViewStateSchema.parse(viewState),
+        parseProjectGeneration(projectGeneration),
+      );
+    },
+  );
+  ipcMain.handle(
     IPC_CHANNELS.projectSyncPreviewManifest,
     async (event, manifest: unknown, syncToken: unknown) => {
       trustedWindow(event);
@@ -103,14 +121,9 @@ export function registerProjectIpcHandlers(
     IPC_CHANNELS.projectRejectPreviewManifest,
     async (event, projectGeneration: unknown) => {
       trustedWindow(event);
-      if (
-        typeof projectGeneration !== "number" ||
-        !Number.isInteger(projectGeneration) ||
-        projectGeneration < 1
-      ) {
-        throw new Error("Invalid project generation.");
-      }
-      return service.rejectPreviewManifest(projectGeneration);
+      return service.rejectPreviewManifest(
+        parseProjectGeneration(projectGeneration),
+      );
     },
   );
   ipcMain.handle(IPC_CHANNELS.menuSetHistoryState, (event, input: unknown) => {

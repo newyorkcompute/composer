@@ -69,6 +69,7 @@ function createComposerMock(): ComposerDesktopApi {
       autosave: vi.fn(),
       loadRecovery: vi.fn(),
       setDirty: vi.fn(),
+      setViewState: vi.fn(),
       syncPreviewManifest: vi.fn(),
       clearPreviewManifest: vi.fn(),
       rejectPreviewManifest: vi.fn(),

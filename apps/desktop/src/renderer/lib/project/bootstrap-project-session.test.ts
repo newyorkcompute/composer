@@ -13,7 +13,7 @@ afterEach(() => {
 
 describe("bootstrapProjectSession", () => {
   it("returns empty when recovery is skipped", async () => {
-    const session = { projectGeneration: 2 };
+    const session = { projectGeneration: 2, viewState: { browserOpen: true } };
     const api = {
       getGeneration: vi.fn().mockResolvedValue(session),
       loadRecovery: vi.fn().mockResolvedValue(null),
@@ -31,12 +31,14 @@ describe("bootstrapProjectSession", () => {
   it("returns recovered project after generation is read", async () => {
     const session = {
       projectGeneration: 1,
+      viewState: { browserOpen: true },
       discardedStalePreview: true,
       stalePreviewAssetsRemoved: 2,
     };
     const opened: OpenProjectResult = {
       project: { ...DEMO_PROJECT, id: "proj-restored", name: "Recovered" },
       projectGeneration: 3,
+      viewState: { browserOpen: true },
     };
     const api = {
       getGeneration: vi.fn().mockResolvedValue(session),

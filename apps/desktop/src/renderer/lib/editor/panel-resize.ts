@@ -5,7 +5,6 @@ export const PIANO_ROLL_COLLAPSED_HEIGHT = 40;
 
 export const COMPOSER_PANEL_DEFAULT_OPEN = false;
 
-export const BROWSER_PANEL_DEFAULT_OPEN = true;
 export const BROWSER_PANEL_DEFAULT_WIDTH = 420;
 export const BROWSER_PANEL_MIN_WIDTH = 320;
 export const BROWSER_PANEL_MAX_WIDTH_CAP = 640;

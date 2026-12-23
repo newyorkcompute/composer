@@ -309,12 +309,16 @@ describe("ProjectService bootstrap session notice", () => {
     const firstGet = service.getGeneration();
     expect(firstGet).toEqual({
       projectGeneration: 1,
+      viewState: { browserOpen: true },
       discardedStalePreview: true,
       stalePreviewAssetsRemoved: 1,
     });
 
     const secondGet = service.getGeneration();
-    expect(secondGet).toEqual({ projectGeneration: 1 });
+    expect(secondGet).toEqual({
+      projectGeneration: 1,
+      viewState: { browserOpen: true },
+    });
   });
 
   it("does not surface a stale notice for corrupt-only cleanup", async () => {
