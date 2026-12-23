@@ -1,6 +1,6 @@
 /** Highest level the master can reach, -0.3 dBFS, so 16-bit export never hits full scale. */
 export const LIMITER_CEILING = 10 ** (-0.3 / 20);
-const LOOKAHEAD_SECONDS = 0.005;
+export const LOOKAHEAD_SECONDS = 0.005;
 const RELEASE_SECONDS = 0.2;
 
 /**

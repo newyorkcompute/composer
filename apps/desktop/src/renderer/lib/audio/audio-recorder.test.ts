@@ -1,30 +1,120 @@
 // @vitest-environment jsdom
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AudioRecorder,
   AudioRecorderDeviceMissingError,
   AudioRecorderPermissionDeniedError,
+  type CapturedChunk,
 } from "./audio-recorder";
 
-describe("AudioRecorder", () => {
-  it("start/stop encodes WAV with a RIFF header", async () => {
-    const recorder = new AudioRecorder({
-      getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [] }),
-      createCaptureSession: () => ({
-        pushChunk(chunk) {
-          void chunk;
-        },
-        getSampleRate: () => 44100,
-        getChunks: () => [new Float32Array([0, 0.5, -0.5, 0.25])],
-        dispose: vi.fn(),
-      }),
-    });
+const RATE = 1000;
 
-    await recorder.start();
-    const wav = recorder.stop();
+function chunk(capturedAtMs: number, samples: number[]): CapturedChunk {
+  return { capturedAtMs, samples: new Float32Array(samples), sampleRate: RATE };
+}
+
+async function record(chunks: CapturedChunk[]): Promise<AudioRecorder> {
+  const recorder = new AudioRecorder({
+    getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [] }),
+    createCaptureSession: () => ({ chunks, dispose: vi.fn() }),
+  });
+  await recorder.start();
+  return recorder;
+}
+
+/** The samples of a 16-bit WAV, as whole percentages of full scale. */
+function samplesOf(wav: Uint8Array): number[] {
+  const samples = new Int16Array(wav.slice(44).buffer);
+  return [...samples].map((sample) => Math.round((sample / 0x7fff) * 100));
+}
+
+describe("AudioRecorder", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("returns a WAV that begins at the requested moment", async () => {
+    const recorder = await record([
+      chunk(100, [0.1, 0.2, 0.3, 0.4]),
+      chunk(104, [0.5, 0.6]),
+    ]);
+    const wav = recorder.stop(102);
 
     expect(String.fromCharCode(...wav.slice(0, 4))).toBe("RIFF");
     expect(String.fromCharCode(...wav.slice(8, 12))).toBe("WAVE");
+    expect(samplesOf(wav)).toEqual([30, 40, 50, 60]);
+  });
+
+  it("drops whole chunks from before the requested moment", async () => {
+    const recorder = await record([
+      chunk(100, [0.1, 0.2]),
+      chunk(102, [0.3, 0.4]),
+      chunk(104, [0.5, 0.6]),
+    ]);
+    expect(samplesOf(recorder.stop(103))).toEqual([40, 50, 60]);
+  });
+
+  it("starts with silence when the microphone was late", async () => {
+    const recorder = await record([chunk(102, [0.1, 0.2])]);
+    expect(samplesOf(recorder.stop(100))).toEqual([0, 0, 10, 20]);
+  });
+
+  it("keeps its timing when a chunk reports the wrong time", async () => {
+    const recorder = await record([
+      chunk(105, [0.1, 0.2]),
+      chunk(102, [0.3, 0.4]),
+      chunk(104, [0.5, 0.6]),
+    ]);
+    expect(samplesOf(recorder.stop(101))).toEqual([20, 30, 40, 50, 60]);
+  });
+
+  it("refuses a take with nothing after the requested moment", async () => {
+    await expect(record([]).then((recorder) => recorder.stop(100))).rejects.toThrow(
+      "too short",
+    );
+    await expect(
+      record([chunk(100, [0.1, 0.2])]).then((recorder) => recorder.stop(200)),
+    ).rejects.toThrow("too short");
+  });
+
+  it("captures the unprocessed microphone, mixed to mono", async () => {
+    const planes = [
+      [0.2, 0.4],
+      [0.6, 0],
+    ];
+    const close = vi.fn();
+    vi.stubGlobal(
+      "MediaStreamTrackProcessor",
+      class {
+        readable = new ReadableStream({
+          start(controller) {
+            controller.enqueue({
+              numberOfFrames: 2,
+              numberOfChannels: 2,
+              sampleRate: RATE,
+              timestamp: 100_000,
+              copyTo: (target: Float32Array, options: { planeIndex: number }) =>
+                target.set(planes[options.planeIndex]!),
+              close,
+            });
+          },
+        });
+      },
+    );
+    const track = { stop: vi.fn() };
+    const getUserMedia = vi.fn().mockResolvedValue({
+      getTracks: () => [track],
+      getAudioTracks: () => [track],
+    });
+    const recorder = new AudioRecorder({ getUserMedia });
+    await recorder.start();
+    await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+
+    expect(samplesOf(recorder.stop(100))).toEqual([40, 20]);
+    expect(track.stop).toHaveBeenCalledOnce();
+    expect(getUserMedia).toHaveBeenCalledWith({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+    });
   });
 
   it("maps permission denial to a typed error", async () => {

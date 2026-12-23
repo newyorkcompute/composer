@@ -14,10 +14,15 @@ export class AudioRecorderDeviceMissingError extends Error {
   }
 }
 
+export type CapturedChunk = {
+  samples: Float32Array;
+  sampleRate: number;
+  /** When the microphone picked up the first sample, on the `performance.now()` clock. */
+  capturedAtMs: number;
+};
+
 export type AudioCaptureSession = {
-  pushChunk: (chunk: Float32Array) => void;
-  getSampleRate: () => number;
-  getChunks: () => Float32Array[];
+  chunks: readonly CapturedChunk[];
   dispose: () => void;
 };
 
@@ -25,9 +30,14 @@ export type AudioRecorderDeps = {
   getUserMedia?: (
     constraints: MediaStreamConstraints,
   ) => Promise<MediaStream>;
-  createCaptureSession?: (
-    stream: MediaStream,
-  ) => Promise<AudioCaptureSession> | AudioCaptureSession;
+  createCaptureSession?: (stream: MediaStream) => AudioCaptureSession;
+};
+
+/** Browsers clean up speech by default, which delays music and cuts parts of it out. */
+const MUSIC_INPUT: MediaTrackConstraints = {
+  echoCancellation: false,
+  noiseSuppression: false,
+  autoGainControl: false,
 };
 
 function mapGetUserMediaError(error: unknown): Error {
@@ -46,45 +56,89 @@ function mapGetUserMediaError(error: unknown): Error {
   return error;
 }
 
-async function defaultCreateCaptureSession(
-  stream: MediaStream,
-): Promise<AudioCaptureSession> {
-  const context = new AudioContext();
-  const source = context.createMediaStreamSource(stream);
-  const processor = context.createScriptProcessor(4096, 1, 1);
-  const mute = context.createGain();
-  mute.gain.value = 0;
-  const chunks: Float32Array[] = [];
+/** Chromium has this, but TypeScript's DOM types do not. */
+declare const MediaStreamTrackProcessor: new (init: {
+  track: MediaStreamTrack;
+  maxBufferSize: number;
+}) => { readable: ReadableStream<AudioData> };
 
-  processor.onaudioprocess = (event) => {
-    const input = event.inputBuffer.getChannelData(0);
-    chunks.push(new Float32Array(input));
-  };
+/** Chunks held while the page is busy, about 10 seconds. Any more would be dropped. */
+const MAX_WAITING_CHUNKS = 1000;
 
-  // ScriptProcessor only fires when its output is in the graph. Route through a
-  // muted gain so Chromium pulls buffers without speaker monitoring.
-  source.connect(processor);
-  processor.connect(mute);
-  mute.connect(context.destination);
-  await context.resume();
+/**
+ * Read the microphone directly rather than through an audio context: each chunk then
+ * says when it was picked up, however long it took to get here.
+ */
+function defaultCreateCaptureSession(stream: MediaStream): AudioCaptureSession {
+  const [track] = stream.getAudioTracks();
+  if (!track) throw new AudioRecorderDeviceMissingError();
+  const { readable } = new MediaStreamTrackProcessor({
+    track,
+    maxBufferSize: MAX_WAITING_CHUNKS,
+  });
+  const chunks: CapturedChunk[] = [];
+  const capture = new WritableStream<AudioData>({
+    write(data) {
+      chunks.push({
+        samples: mixToMono(data),
+        sampleRate: data.sampleRate,
+        capturedAtMs: data.timestamp / 1000,
+      });
+      data.close();
+    },
+  });
+  readable.pipeTo(capture).catch((error: unknown) => {
+    console.warn("Microphone capture ended early", error);
+  });
 
   return {
-    pushChunk(chunk) {
-      chunks.push(chunk);
-    },
-    getSampleRate: () => context.sampleRate,
-    getChunks: () => chunks,
+    chunks,
     dispose() {
-      processor.onaudioprocess = null;
-      processor.disconnect();
-      mute.disconnect();
-      source.disconnect();
-      for (const track of stream.getTracks()) {
-        track.stop();
-      }
-      void context.close();
+      for (const streamTrack of stream.getTracks()) streamTrack.stop();
     },
   };
+}
+
+function mixToMono(data: AudioData): Float32Array {
+  const mono = new Float32Array(data.numberOfFrames);
+  const channel = new Float32Array(data.numberOfFrames);
+  for (let planeIndex = 0; planeIndex < data.numberOfChannels; planeIndex += 1) {
+    data.copyTo(channel, { planeIndex, format: "f32-planar" });
+    for (let index = 0; index < mono.length; index += 1) {
+      mono[index]! += channel[index]! / data.numberOfChannels;
+    }
+  }
+  return mono;
+}
+
+/** Chunks used to time a take. A long one would mix in drift between device clocks. */
+const TIMING_CHUNKS = 100;
+
+/** When the first sample was picked up. Each chunk's own time is off by a few ms. */
+function captureStartMs(chunks: readonly CapturedChunk[]): number {
+  let elapsedMs = 0;
+  const estimates = chunks.slice(0, TIMING_CHUNKS).map((chunk) => {
+    const estimate = chunk.capturedAtMs - elapsedMs;
+    elapsedMs += (chunk.samples.length / chunk.sampleRate) * 1000;
+    return estimate;
+  });
+  estimates.sort((a, b) => a - b);
+  return estimates[Math.floor(estimates.length / 2)]!;
+}
+
+/** One take beginning at `startMs`: earlier sound is dropped, a late start is silent. */
+function takeFrom(chunks: readonly CapturedChunk[], startMs: number): Float32Array {
+  const [first] = chunks;
+  if (!first) return new Float32Array(0);
+  let offset = Math.round(((captureStartMs(chunks) - startMs) / 1000) * first.sampleRate);
+  const length = chunks.reduce((total, { samples }) => total + samples.length, offset);
+  const take = new Float32Array(Math.max(0, length));
+  for (const { samples } of chunks) {
+    const kept = samples.subarray(Math.max(0, -offset));
+    if (kept.length > 0) take.set(kept, Math.max(0, offset));
+    offset += samples.length;
+  }
+  return take;
 }
 
 export class AudioRecorder {
@@ -108,7 +162,7 @@ export class AudioRecorder {
 
     let stream: MediaStream;
     try {
-      stream = await getUserMedia({ audio: true });
+      stream = await getUserMedia({ audio: MUSIC_INPUT });
     } catch (error) {
       throw mapGetUserMediaError(error);
     }
@@ -116,7 +170,7 @@ export class AudioRecorder {
     const createSession =
       this.deps.createCaptureSession ?? defaultCreateCaptureSession;
     try {
-      this.session = await createSession(stream);
+      this.session = createSession(stream);
     } catch (error) {
       for (const track of stream.getTracks()) {
         track.stop();
@@ -125,29 +179,23 @@ export class AudioRecorder {
     }
   }
 
-  stop(): Uint8Array {
+  /** Stop, and return a WAV of what was played from `startMs` on. */
+  stop(startMs: number): Uint8Array {
     const session = this.session;
     if (!session) {
       throw new Error("Audio recording is not active.");
     }
+    this.cancel();
 
-    const chunks = session.getChunks();
-    const sampleRate = session.getSampleRate();
-    session.dispose();
-    this.session = null;
-
-    const sampleCount = chunks.reduce((total, chunk) => total + chunk.length, 0);
-    const channelData = new Float32Array(sampleCount);
-    let offset = 0;
-    for (const chunk of chunks) {
-      channelData.set(chunk, offset);
-      offset += chunk.length;
+    const [first] = session.chunks;
+    const take = takeFrom(session.chunks, startMs);
+    if (!first || take.length === 0) {
+      throw new Error("The recording was too short to keep.");
     }
-
     return encodeWavFromChannels({
-      sampleRate,
+      sampleRate: first.sampleRate,
       numberOfChannels: 1,
-      channelData: [channelData],
+      channelData: [take],
     });
   }
 

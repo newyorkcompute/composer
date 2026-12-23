@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const transport = vi.hoisted(() => ({
   bpm: { value: 120 },
   seconds: 0,
+  getSecondsAtTime: vi.fn(() => 0),
   position: 0,
   stop: vi.fn(),
   cancel: vi.fn(),
@@ -38,6 +39,12 @@ const metronomeClick = vi.hoisted(() => ({
 }));
 
 vi.mock("./metronome-click", () => metronomeClick);
+
+const outputTimestamp = vi.hoisted(() => ({ contextTime: 0, performanceTime: 0 }));
+
+vi.mock("./live-audio-context", () => ({
+  liveAudioContext: () => ({ getOutputTimestamp: () => outputTimestamp }),
+}));
 
 vi.mock("tone", () => {
   let nodeCounter = 0;
@@ -236,6 +243,45 @@ describe("playbackEngine queries", () => {
     expect(playbackEngine.getTrackMeterLevels("missing-track")).toBeNull();
     expect(playbackEngine.advanceTrackMeter("missing-track", 16)).toBe(false);
     expect(playbackEngine.isTrackAudibleById("missing-track")).toBe(false);
+  });
+});
+
+describe("playbackEngine heard position", () => {
+  beforeEach(() => {
+    vi.spyOn(performance, "now").mockReturnValue(5000);
+    // What the audio clock calls 2 s left the speakers at 5000 ms.
+    Object.assign(outputTimestamp, { contextTime: 2, performanceTime: 5000 });
+  });
+
+  afterEach(() => {
+    playbackEngine.stop();
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+    transport.getSecondsAtTime.mockReset().mockReturnValue(0);
+  });
+
+  it("is null while stopped", () => {
+    expect(playbackEngine.getHeardPosition()).toBeNull();
+  });
+
+  it("follows the speakers, which lag behind the transport", async () => {
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    await playbackEngine.play({ ...cloneProject(DEMO_PROJECT), tempo: 120 }, 4);
+
+    // The clock reads 0 s, so a transport 0.5 s in started at -0.5 s: heard 2.5 s ago.
+    transport.getSecondsAtTime.mockReturnValue(0.5);
+    expect(playbackEngine.getHeardPosition()).toEqual({ beat: 9, heardAtMs: 5000 });
+  });
+
+  it("waits at the start until the start is heard", async () => {
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    await playbackEngine.play({ ...cloneProject(DEMO_PROJECT), tempo: 120 }, 4);
+
+    // The transport starts at 0 s, but the speakers are still 0.25 s short of it.
+    outputTimestamp.contextTime = -0.25;
+    expect(playbackEngine.getHeardPosition()).toEqual({ beat: 4, heardAtMs: 5250 });
   });
 });
 

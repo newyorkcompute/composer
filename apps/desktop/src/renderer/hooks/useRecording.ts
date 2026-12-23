@@ -8,7 +8,7 @@ import {
 } from "@/lib/audio/audio-recorder";
 import { isBounceActive } from "@/lib/audio/bounce-lock";
 import { setRecordActive, setRecordStopHandler } from "@/lib/audio/record-lock";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { playbackEngine, type SongPosition } from "@/lib/audio/playback-engine";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import {
   cleanupStagedAsset,
@@ -66,7 +66,7 @@ export function useRecording(): {
 } {
   const { project, store, dispatch, projectGeneration, isPreviewActive } =
     useProjectStore();
-  const { isPlaying, play, stop: stopPlayback } = usePlayback();
+  const { play, stop: stopPlayback } = usePlayback();
   const [isRecording, setIsRecording] = useState(false);
   const [recordingNotice, setRecordingNotice] = useState<RecordingNotice | null>(
     null,
@@ -79,7 +79,7 @@ export function useRecording(): {
     }
     return importGuardRef.current;
   }, []);
-  const startBeatRef = useRef(0);
+  const startRef = useRef<SongPosition>({ beat: 0, heardAtMs: 0 });
   const recordingKindRef = useRef<"audio" | "midi">("audio");
   const targetTrackIdRef = useRef<string | undefined>(undefined);
   const targetSelectionRef = useRef(store.committed.selection);
@@ -116,7 +116,7 @@ export function useRecording(): {
     if (stopInFlightRef.current || !recordingActiveRef.current) return;
     stopInFlightRef.current = true;
 
-    const startBeat = startBeatRef.current;
+    const { beat: startBeat, heardAtMs } = startRef.current;
     const kind = recordingKindRef.current;
     const token = importTokenRef.current;
     const preferTrackId = targetTrackIdRef.current;
@@ -125,7 +125,7 @@ export function useRecording(): {
 
     try {
       if (kind === "audio") {
-        const wav = getAudioRecorder().stop();
+        const wav = getAudioRecorder().stop(heardAtMs);
         if (typeof window.composer.files.importAudioData !== "function") {
           throw new Error(
             "Recording needs an app restart (preload out of date). Quit and relaunch Composer.",
@@ -233,14 +233,14 @@ export function useRecording(): {
       ...project.selection,
       trackIds: targetTrackIdRef.current ? [targetTrackIdRef.current] : [],
     };
-    startBeatRef.current = playbackEngine.getCurrentBeat();
 
     const batch = beginImportBatch(getImportGuard());
     importGuardRef.current = batch.guard;
     importTokenRef.current = batch.token;
 
-    midiRecorderRef.current = new MidiInputRecorder(() =>
-      playbackEngine.getCurrentBeat(),
+    midiRecorderRef.current = new MidiInputRecorder(
+      () =>
+        playbackEngine.getHeardPosition()?.beat ?? playbackEngine.getCurrentBeat(),
     );
 
     try {
@@ -249,7 +249,13 @@ export function useRecording(): {
       } else {
         await getAudioRecorder().start();
       }
+      if (!playbackEngine.isPlaying()) await play();
+      const start = playbackEngine.getHeardPosition();
+      if (!start) throw new Error("Playback stopped before recording began.");
+      startRef.current = start;
     } catch (error) {
+      getAudioRecorder().cancel();
+      midiRecorderRef.current.cancel();
       importTokenRef.current = null;
       startInFlightRef.current = false;
       setRecordingNotice({
@@ -263,13 +269,9 @@ export function useRecording(): {
     setRecordActive(true);
     setIsRecording(true);
     startInFlightRef.current = false;
-    if (!isPlaying) {
-      await play();
-    }
   }, [
     getAudioRecorder,
     getImportGuard,
-    isPlaying,
     isPreviewActive,
     play,
     project.selection,

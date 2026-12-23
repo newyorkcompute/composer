@@ -61,7 +61,7 @@ export function usePlayback() {
       cycleEnabled,
       cycleRange,
     );
-    void playbackEngine.play(project, fromBeat);
+    return playbackEngine.play(project, fromBeat);
   }, [project, cycleEnabled, cycleRange]);
 
   const stop = useCallback(() => {
