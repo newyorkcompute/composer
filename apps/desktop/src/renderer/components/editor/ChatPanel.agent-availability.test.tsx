@@ -62,7 +62,7 @@ describe("ChatPanel agent availability", () => {
       controlsDisabled: false,
     });
     mockUseAgentAvailability.mockReturnValue({
-      availability: { status: "unconfigured" },
+      availability: { status: "unconfigured", providerId: "gemini" },
       refresh: vi.fn(),
     });
   });
@@ -84,7 +84,7 @@ describe("ChatPanel agent availability", () => {
 
     expect(screen.getByRole("textbox", { name: "Composer prompt" })).toBeDisabled();
     expect(
-      screen.getByText("Checking OpenAI configuration…"),
+      screen.getByText("Checking chat settings…"),
     ).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Composer prompt" })).toHaveAttribute(
       "aria-describedby",
@@ -105,7 +105,7 @@ describe("ChatPanel agent availability", () => {
 
     expect(screen.getByRole("textbox", { name: "Composer prompt" })).toBeDisabled();
     expect(
-      screen.getByText(/Add an OpenAI API key in Settings/i),
+      screen.getByText(/Add your Gemini API key in Settings/i),
     ).toBeInTheDocument();
   });
 
@@ -124,7 +124,7 @@ describe("ChatPanel agent availability", () => {
     );
 
     const banner = screen
-      .getByText(/Add an OpenAI API key in Settings/i)
+      .getByText(/Add your Gemini API key in Settings/i)
       .closest('[role="status"]');
     expect(banner).not.toBeNull();
     await user.click(

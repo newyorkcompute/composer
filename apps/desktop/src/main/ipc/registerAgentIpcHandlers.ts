@@ -42,9 +42,8 @@ export function registerAgentIpcHandlers(
     }
     agentService.abort(requestId);
   });
-  ipcMain.handle(IPC_CHANNELS.agentStatus, async (event) => {
+  ipcMain.handle(IPC_CHANNELS.agentStatus, (event) => {
     trustedWindow(event);
-    const configured = await agentService.isConfigured();
-    return { configured };
+    return agentService.getStatus();
   });
 }

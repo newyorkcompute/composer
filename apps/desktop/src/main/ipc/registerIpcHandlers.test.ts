@@ -59,6 +59,7 @@ describe("registerIpcHandlers", () => {
         getActive: () => ({}),
       } as never,
       musicProviderSelection: { get: async () => "elevenlabs", set: async () => "elevenlabs" } as never,
+      chatProvider: {} as never,
       openAiSettings: {} as never,
       finetuneService: {} as never,
       finetuneSelection: {} as never,

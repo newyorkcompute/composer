@@ -3,6 +3,7 @@ import "../../test/setup-react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { AgentStatus } from "../../shared/agent-chat";
 import type { ComposerDesktopApi } from "../../shared/ipc";
 import { useAgentAvailability } from "./useAgentAvailability";
 
@@ -38,6 +39,7 @@ function createComposerMock(): ComposerDesktopApi {
       },
     },
     settings: {
+      setChatProvider: vi.fn(),
       getOpenAi: vi.fn(),
       setOpenAi: vi.fn(),
       removeOpenAi: vi.fn(),
@@ -113,6 +115,7 @@ describe("useAgentAvailability", () => {
 
   it("starts in loading and resolves configured status on mount", async () => {
     vi.mocked(window.composer.agent.status).mockResolvedValue({
+      providerId: "openai",
       configured: true,
     });
 
@@ -126,13 +129,17 @@ describe("useAgentAvailability", () => {
 
   it("resolves unconfigured status on mount", async () => {
     vi.mocked(window.composer.agent.status).mockResolvedValue({
+      providerId: "gemini",
       configured: false,
     });
 
     const { result } = renderHook(() => useAgentAvailability());
 
     await waitFor(() => {
-      expect(result.current.availability).toEqual({ status: "unconfigured" });
+      expect(result.current.availability).toEqual({
+        status: "unconfigured",
+        providerId: "gemini",
+      });
     });
   });
 
@@ -153,6 +160,7 @@ describe("useAgentAvailability", () => {
 
   it("refreshes when the refresh token changes", async () => {
     vi.mocked(window.composer.agent.status).mockResolvedValue({
+      providerId: "openai",
       configured: true,
     });
 
@@ -173,13 +181,13 @@ describe("useAgentAvailability", () => {
   });
 
   it("ignores stale status responses when a newer request finishes first", async () => {
-    let resolveFirst: ((value: { configured: boolean }) => void) | undefined;
-    const first = new Promise<{ configured: boolean }>((resolve) => {
+    let resolveFirst: ((value: AgentStatus) => void) | undefined;
+    const first = new Promise<AgentStatus>((resolve) => {
       resolveFirst = resolve;
     });
     vi.mocked(window.composer.agent.status)
       .mockImplementationOnce(() => first)
-      .mockResolvedValueOnce({ configured: true });
+      .mockResolvedValueOnce({ providerId: "openai", configured: true });
 
     const { result, rerender } = renderHook(
       ({ refreshToken }) => useAgentAvailability(refreshToken),
@@ -196,7 +204,7 @@ describe("useAgentAvailability", () => {
     });
 
     await act(async () => {
-      resolveFirst?.({ configured: false });
+      resolveFirst?.({ providerId: null, configured: false });
       await first;
     });
 

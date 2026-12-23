@@ -75,6 +75,8 @@ const api: ComposerDesktopApi = {
     },
   },
   settings: {
+    setChatProvider: (providerId) =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsSetChatProvider, providerId),
     getOpenAi: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGetOpenAi),
     setOpenAi: (input) =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsSetOpenAi, input),

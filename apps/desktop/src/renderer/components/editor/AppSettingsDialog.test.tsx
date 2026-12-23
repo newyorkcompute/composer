@@ -37,7 +37,7 @@ function createComposerMock(): ComposerDesktopApi {
     agent: {
       stream: vi.fn(),
       abort: vi.fn(),
-      status: vi.fn(),
+      status: vi.fn().mockResolvedValue({ providerId: "openai", configured: true }),
       onChunk: vi.fn(() => () => undefined),
     },
     planner: { plan: vi.fn() },
@@ -63,6 +63,7 @@ function createComposerMock(): ComposerDesktopApi {
       },
     },
     settings: {
+      setChatProvider: vi.fn(),
       getOpenAi: vi.fn().mockResolvedValue({
         configured: true,
         source: "stored",
@@ -147,31 +148,31 @@ describe("AppSettingsDialog OpenAI stability", () => {
   });
 
   it("loads OpenAI settings once when opened and does not refresh agent availability", async () => {
-    const onOpenAiConfiguredChange = vi.fn();
+    const onChatSettingsChange = vi.fn();
     const { rerender } = render(
       <AppSettingsDialog
         open
         onOpenChange={vi.fn()}
-        onOpenAiConfiguredChange={onOpenAiConfiguredChange}
+        onChatSettingsChange={onChatSettingsChange}
       />,
     );
 
     await screen.findByText("Saved key");
     expect(window.composer.settings.getOpenAi).toHaveBeenCalledTimes(1);
-    expect(onOpenAiConfiguredChange).not.toHaveBeenCalled();
+    expect(onChatSettingsChange).not.toHaveBeenCalled();
 
     rerender(
       <AppSettingsDialog
         open
         onOpenChange={vi.fn()}
-        onOpenAiConfiguredChange={onOpenAiConfiguredChange}
+        onChatSettingsChange={onChatSettingsChange}
       />,
     );
 
     await waitFor(() => {
       expect(window.composer.settings.getOpenAi).toHaveBeenCalledTimes(1);
     });
-    expect(onOpenAiConfiguredChange).not.toHaveBeenCalled();
+    expect(onChatSettingsChange).not.toHaveBeenCalled();
   });
 
   it("wires dialog title, description, close button, and Escape dismissal", async () => {

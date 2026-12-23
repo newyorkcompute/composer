@@ -18,6 +18,7 @@ import type {
   GeminiConnectionTestResult,
   GeminiSettingsStatus,
 } from "./gemini-settings";
+import type { ChatProviderId } from "./chat-provider";
 import type { MusicProviderId } from "./music-provider";
 import type { MusicProviderSettingsStatus } from "./music-provider-settings";
 import type {
@@ -99,6 +100,7 @@ export const IPC_CHANNELS = {
   settingsTestGemini: "settings:gemini:test",
   settingsGetMusicProvider: "settings:music-provider:get",
   settingsSetMusicProvider: "settings:music-provider:set",
+  settingsSetChatProvider: "settings:chat-provider:set",
   settingsGetOpenAi: "settings:openai:get",
   settingsSetOpenAi: "settings:openai:set",
   settingsRemoveOpenAi: "settings:openai:remove",
@@ -307,6 +309,7 @@ export interface ComposerDesktopApi {
     };
   };
   settings: {
+    setChatProvider(providerId: ChatProviderId): Promise<AgentStatus>;
     getOpenAi(): Promise<OpenAiSettingsStatus>;
     setOpenAi(input: {
       apiKey: string;

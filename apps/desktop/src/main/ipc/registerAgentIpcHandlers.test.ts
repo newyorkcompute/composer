@@ -15,7 +15,7 @@ vi.mock("electron", () => ({
 }));
 
 const trustedWindow = vi.fn();
-const isConfigured = vi.fn();
+const getStatus = vi.fn();
 const stream = vi.fn();
 const abort = vi.fn();
 const resolveConfig = vi.fn();
@@ -24,12 +24,12 @@ describe("registerAgentIpcHandlers", () => {
   beforeEach(async () => {
     handlers.clear();
     trustedWindow.mockReset();
-    isConfigured.mockReset();
+    getStatus.mockReset();
     stream.mockReset();
     abort.mockReset();
     resolveConfig.mockReset();
 
-    isConfigured.mockResolvedValue(true);
+    getStatus.mockResolvedValue({ providerId: "gemini", configured: true });
     resolveConfig.mockResolvedValue({
       apiKey: "sk-test",
       baseURL: "https://api.openai.com/v1",
@@ -40,7 +40,7 @@ describe("registerAgentIpcHandlers", () => {
     registerAgentIpcHandlers(
       trustedWindow,
       {
-        isConfigured,
+        getStatus,
         stream,
         abort,
       } as never,
@@ -54,7 +54,10 @@ describe("registerAgentIpcHandlers", () => {
     trustedWindow.mockReturnValue({ isDestroyed: () => false });
     const handler = handlers.get(IPC_CHANNELS.agentStatus);
 
-    await expect(handler?.({}, {})).resolves.toEqual({ configured: true });
+    await expect(handler?.({}, {})).resolves.toEqual({
+      providerId: "gemini",
+      configured: true,
+    });
   });
 
   it("rejects untrusted agent status checks", async () => {
@@ -66,7 +69,7 @@ describe("registerAgentIpcHandlers", () => {
     await expect(async () => handler?.({}, {})).rejects.toThrow(
       /untrusted renderer/i,
     );
-    expect(isConfigured).not.toHaveBeenCalled();
+    expect(getStatus).not.toHaveBeenCalled();
   });
 
   it("returns null from planner when stored config resolution fails", async () => {

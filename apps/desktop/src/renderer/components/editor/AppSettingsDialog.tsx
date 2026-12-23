@@ -10,6 +10,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ChatProviderSettingsSection } from "./ChatProviderSettingsSection";
 import { ElevenLabsSettingsSection } from "./ElevenLabsSettingsSection";
 import { GeminiSettingsSection } from "./GeminiSettingsSection";
 import { McpSettingsSection } from "./McpSettingsSection";
@@ -20,24 +21,24 @@ import { SoundProfilesSection } from "./SoundProfilesSection";
 interface AppSettingsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onOpenAiConfiguredChange?: (configured: boolean) => void;
+  /** The chat provider or one of its keys changed. */
+  onChatSettingsChange?: () => void;
 }
 
 export function AppSettingsDialog({
   open,
   onOpenChange,
-  onOpenAiConfiguredChange,
+  onChatSettingsChange,
 }: AppSettingsDialogProps) {
   const [elevenLabsConfigured, setElevenLabsConfigured] = useState(false);
   const handleElevenLabsConfiguredChange = useCallback((configured: boolean) => {
     setElevenLabsConfigured(configured);
   }, []);
-  const handleOpenAiConfiguredChange = useCallback(
-    (configured: boolean) => {
-      onOpenAiConfiguredChange?.(configured);
-    },
-    [onOpenAiConfiguredChange],
-  );
+  const [keysToken, setKeysToken] = useState(0);
+  const handleChatKeyChange = useCallback(() => {
+    setKeysToken((token) => token + 1);
+    onChatSettingsChange?.();
+  }, [onChatSettingsChange]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -61,14 +62,16 @@ export function AppSettingsDialog({
         </header>
 
         <div className="space-y-4 p-5">
-          <OpenAiSettingsSection
-            onConfiguredChange={handleOpenAiConfiguredChange}
+          <ChatProviderSettingsSection
+            refreshToken={keysToken}
+            onChange={onChatSettingsChange}
           />
+          <GeminiSettingsSection onKeyChange={handleChatKeyChange} />
+          <OpenAiSettingsSection onConfiguredChange={handleChatKeyChange} />
           <MusicProviderSettingsSection />
           <ElevenLabsSettingsSection
             onConfiguredChange={handleElevenLabsConfiguredChange}
           />
-          <GeminiSettingsSection />
           <SoundProfilesSection enabled={elevenLabsConfigured} />
           <McpSettingsSection />
         </div>

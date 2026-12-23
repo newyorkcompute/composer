@@ -35,6 +35,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.geminiSettings,
     deps.musicProviders,
     deps.musicProviderSelection,
+    deps.chatProvider,
   );
   registerProjectIpcHandlers(
     trustedWindow,

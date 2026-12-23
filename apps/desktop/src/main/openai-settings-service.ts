@@ -65,7 +65,7 @@ function trimOrNull(value: string | undefined): string | null {
 export function redactSensitiveText(
   text: string,
   apiKey: string,
-  baseURL: string,
+  baseURL = "",
 ): string {
   let redacted = text;
   if (apiKey) {

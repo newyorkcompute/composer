@@ -29,6 +29,7 @@ const testGeminiConnection = vi.fn();
 const getActiveProviderId = vi.fn();
 const setActiveProviderId = vi.fn();
 const setStoredProviderId = vi.fn();
+const selectChatProvider = vi.fn();
 
 const ELEVENLABS_STATUS = {
   configured: true,
@@ -137,6 +138,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
         get: vi.fn(),
         set: setStoredProviderId,
       } as never,
+      { select: selectChatProvider } as never,
     );
   });
 
@@ -254,5 +256,18 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
     expect(testGeminiConnection).toHaveBeenCalledOnce();
     expect(setActiveProviderId).toHaveBeenCalledWith("lyria");
     expect(setStoredProviderId).toHaveBeenCalledWith("lyria");
+  });
+
+  it("saves only a chat provider it knows", async () => {
+    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    selectChatProvider.mockResolvedValue({ providerId: "gemini", configured: true });
+    const handler = handlers.get(IPC_CHANNELS.settingsSetChatProvider)!;
+
+    await expect(handler({}, "gemini")).resolves.toEqual({
+      providerId: "gemini",
+      configured: true,
+    });
+    expect(() => handler({}, "nope")).toThrow();
+    expect(selectChatProvider).toHaveBeenCalledExactlyOnceWith("gemini");
   });
 });

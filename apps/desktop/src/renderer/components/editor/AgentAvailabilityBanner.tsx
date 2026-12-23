@@ -2,6 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import type { AgentAvailabilityState } from "@/hooks/useAgentAvailability";
+import { CHAT_PROVIDER_NAMES } from "../../../shared/chat-provider";
 
 export const AGENT_AVAILABILITY_MESSAGE_ID = "composer-agent-availability-message";
 
@@ -24,7 +25,7 @@ export function AgentAvailabilityBanner({
         role="status"
         aria-live="polite"
       >
-        Checking OpenAI configuration…
+        Checking chat settings…
       </div>
     );
   }
@@ -36,7 +37,11 @@ export function AgentAvailabilityBanner({
         className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground"
         role="status"
       >
-        <span>Add an OpenAI API key in Settings to use Composer chat.</span>
+        <span>
+          {availability.providerId
+            ? `Add your ${CHAT_PROVIDER_NAMES[availability.providerId]} API key in Settings to use Composer chat.`
+            : "Add a Gemini or OpenAI API key in Settings to use Composer chat."}
+        </span>
         {onOpenSettings && (
           <Button type="button" size="xs" variant="secondary" onClick={onOpenSettings}>
             Open Settings

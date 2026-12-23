@@ -15,6 +15,7 @@ import {
   composerProjectContextSchema,
   type ComposerProjectContext,
 } from "./composer-planner-schema";
+import type { ChatProviderId } from "./chat-provider";
 import { MAX_CLIP_TAKES } from "./clip-take-assets";
 
 /**
@@ -161,6 +162,8 @@ export type AgentChunkEnvelope =
   | { requestId: string; type: "error"; message: string };
 
 export interface AgentStatus {
+  /** Null when the user has picked no provider and has no key for one. */
+  providerId: ChatProviderId | null;
   configured: boolean;
 }
 
