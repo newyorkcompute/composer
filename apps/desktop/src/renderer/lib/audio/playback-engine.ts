@@ -28,6 +28,7 @@ import {
   type ScheduledEvent,
   type ScheduledMidiClip,
 } from "./playback-arrangement";
+import { PlaybackMaster } from "./playback-master";
 import { PlaybackRequestState } from "./playback-request-state";
 import { SegmentGenerationState } from "./playback-segment-state";
 import { resolveStopBeat } from "./playback-stop-beat";
@@ -184,7 +185,7 @@ class PlaybackEngine {
   private project: Project | null = null;
   private startBeat = 0;
   private endBeat = 0;
-  private masterChannel: Tone.Volume | null = null;
+  private master: PlaybackMaster | null = null;
   private trackChannels = new Map<string, PlaybackTrackChannel>();
   private meters = new PlaybackMeters();
   private trackInstrumentIds = new Map<string, InstrumentId>();
@@ -263,11 +264,9 @@ class PlaybackEngine {
     return timelineBeatAt(this.timeline, Tone.getTransport().seconds);
   }
 
-  private getMasterChannel(): Tone.Volume {
-    if (!this.masterChannel) {
-      this.masterChannel = new Tone.Volume(0).toDestination();
-    }
-    return this.masterChannel;
+  private getMaster(): PlaybackMaster {
+    this.master ??= new PlaybackMaster();
+    return this.master;
   }
 
   private insertChainOptionsForTrack(trackId: string): TrackInsertChainOptions {
@@ -296,7 +295,7 @@ class PlaybackEngine {
     insertChain.output.connect(panner);
     panner.connect(automationGain);
     automationGain.connect(volume);
-    volume.connect(this.getMasterChannel());
+    volume.connect(this.getMaster().mix);
 
     const channel: PlaybackTrackChannel = {
       input,
@@ -408,7 +407,7 @@ class PlaybackEngine {
     project: Project,
     audibility: Map<string, boolean>,
   ): void {
-    this.getMasterChannel().volume.value = Tone.gainToDb(project.masterVolume);
+    this.getMaster().mix.volume.value = Tone.gainToDb(project.masterVolume);
     for (const track of project.tracks) {
       const channel = this.getChannel(track);
       channel.volume.volume.value = audibility.get(track.id) ? 0 : -Infinity;
@@ -907,7 +906,7 @@ class PlaybackEngine {
     );
     if (clicks.length === 0) return;
 
-    prepareMetronomeClickBus();
+    prepareMetronomeClickBus(this.getMaster().limiterInput);
     const playGeneration = this.activePlayGeneration;
     for (const { accent, transportTimeSeconds } of clicks) {
       const id = transport.schedule((time) => {
@@ -1261,7 +1260,7 @@ class PlaybackEngine {
     this.activePlayGeneration = playGeneration;
 
     try {
-      await Tone.start();
+      await Promise.all([Tone.start(), this.getMaster().ready]);
     } catch {
       if (this.playRequests.isCurrent(playGeneration)) this.stop();
       return;
@@ -1381,8 +1380,8 @@ class PlaybackEngine {
     for (const trackId of [...this.trackChannels.keys()]) this.disposeTrackResources(trackId);
     this.resources.disposeAll();
     clearAllTrackInsertWarnings();
-    this.masterChannel?.dispose();
-    this.masterChannel = null;
+    this.master?.dispose();
+    this.master = null;
   }
 }
 

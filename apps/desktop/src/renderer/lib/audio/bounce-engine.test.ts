@@ -7,6 +7,7 @@ import {
   publishTrackInsertWarning,
   resetTrackInsertWarningStoreForTests,
 } from "./track-insert-warning-store";
+import { LIMITER_CEILING } from "./lookahead-limiter";
 import { buildBounceSchedule } from "./bounce-schedule";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import { audioLookaheadScheduleEvent } from "./playback-schedule";
@@ -373,6 +374,35 @@ describe("bounceProjectToWav", () => {
         },
       }),
     ).rejects.toBeInstanceOf(BounceCancelledError);
+  });
+});
+
+describe("master limiter", () => {
+  function peakOf(wav: Uint8Array): number {
+    const samples = new Int16Array(wav.slice(44).buffer);
+    return samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+  }
+
+  it("keeps a loud mix below full scale and leaves stems as they are", async () => {
+    Offline.mockImplementation(async () => {
+      const loud = new Float32Array(4_410).fill(2);
+      return {
+        get: () => ({
+          sampleRate: 44_100,
+          length: loud.length,
+          duration: 0.1,
+          numberOfChannels: 1,
+          getChannelData: () => loud,
+        }),
+      };
+    });
+    const options = { loadAudioBuffer: async () => null };
+
+    const mix = await bounceProjectToWav(shortProject(), options);
+    expect(peakOf(mix.wav)).toBe(Math.round(LIMITER_CEILING * 0x7fff));
+
+    const stems = await bounceProjectStemsToWav(shortProject(), options);
+    expect(stems.map(({ wav }) => peakOf(wav))).toEqual([0x7fff, 0x7fff]);
   });
 });
 

@@ -160,6 +160,9 @@ vi.mock("tone", () => {
       constructor(_value?: number) {
         channelInputs.push(this.id);
       }
+      toDestination() {
+        return this;
+      }
       connect(target?: { id?: string }) {
         recordConnect(this.id, target);
         return this;

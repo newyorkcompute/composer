@@ -87,6 +87,9 @@ vi.mock("tone", () => {
         setValueAtTime: vi.fn(),
         linearRampToValueAtTime: vi.fn(),
       };
+      toDestination() {
+        return this;
+      }
       connect() {
         return this;
       }
