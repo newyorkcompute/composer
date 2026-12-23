@@ -1,3 +1,4 @@
+import { formatBars } from "@composer/desktop/shared/format-bars";
 import type { AudioClip, AudioTrack, BarRange, Project } from "@/lib/project";
 
 /** A chat message that a button outside the chat asks for. */
@@ -11,13 +12,6 @@ export const TRY_AGAIN_REQUEST: ChatRequest = { text: "Try again" };
 
 export const LAYER_PARTS = ["Drums", "Bass", "Chords", "Melody", "Pad"] as const;
 export type LayerPart = (typeof LAYER_PARTS)[number];
-
-/** For the user, who counts bars from 1. */
-export function formatBars({ startBar, endBar }: BarRange): string {
-  return endBar - startBar === 1
-    ? `bar ${endBar}`
-    : `bars ${startBar + 1}–${endBar}`;
-}
 
 /** Without a part, the user writes what they want. */
 export function addLayerRequest(

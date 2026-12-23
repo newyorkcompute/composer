@@ -275,6 +275,8 @@ export interface PreviewTake {
   patches: readonly ProjectPatch[];
   /** Applied on preview commit but omitted from {@link resolveProject}. */
   commitOnlyPatches?: readonly ProjectPatch[];
+  /** What to select once the preview is applied. */
+  selection?: Selection;
 }
 
 export interface PreviewTransaction {

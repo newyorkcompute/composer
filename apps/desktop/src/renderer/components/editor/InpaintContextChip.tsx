@@ -2,13 +2,10 @@
 
 import { X } from "lucide-react";
 
+import { formatBarsLabel } from "@composer/desktop/shared/format-bars";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
-
-function formatBarRange(startBar: number, endBar: number): string {
-  return `Bars ${startBar + 1}–${endBar}`;
-}
 
 interface InpaintContextChipProps {
   target: AudioInpaintTarget;
@@ -28,7 +25,7 @@ export function InpaintContextChip({
     >
       <span>
         Inpaint selection ·{" "}
-        {formatBarRange(target.barRange.startBar, target.barRange.endBar)}
+        {formatBarsLabel(target.barRange)}
       </span>
       <Button
         type="button"

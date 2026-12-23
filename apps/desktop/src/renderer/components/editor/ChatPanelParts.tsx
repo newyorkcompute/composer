@@ -14,8 +14,11 @@ import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { AgentContextRef } from "../../../shared/agent-chat";
+import { isToolRunning, toolNameOfPart } from "@/lib/agent/tool-parts";
 import type { Track } from "@/lib/project";
 import { AGENT_AVAILABILITY_MESSAGE_ID } from "./AgentAvailabilityBanner";
+import { ChatMarkdown } from "./ChatMarkdown";
+import { ToolElapsedTime } from "./ToolElapsedTime";
 import { ChatContextChips } from "./ChatContextChips";
 import { ChatMusicProviderPicker } from "./ChatMusicProviderPicker";
 
@@ -62,16 +65,6 @@ const TOOL_LABELS: Record<string, string> = {
   setScale: "Setting scale",
 };
 
-function getToolNameFromPart(part: UIMessage["parts"][number]): string | null {
-  if (part.type === "dynamic-tool") return part.toolName;
-  if (part.type.startsWith("tool-")) return part.type.slice("tool-".length);
-  return null;
-}
-
-function isToolPart(part: UIMessage["parts"][number]): boolean {
-  return part.type === "dynamic-tool" || part.type.startsWith("tool-");
-}
-
 function ToolMarker({
   part,
   partKey,
@@ -79,13 +72,12 @@ function ToolMarker({
   part: UIMessage["parts"][number];
   partKey: string;
 }) {
-  const toolName = getToolNameFromPart(part);
+  const toolName = toolNameOfPart(part);
   if (!toolName || !("state" in part)) return null;
 
   const label = TOOL_LABELS[toolName] ?? toolName;
   const state = part.state as string;
-  const isInProgress =
-    state === "input-streaming" || state === "input-available";
+  const isInProgress = isToolRunning(part);
   const isDone = state === "output-available";
   const isError = state === "output-error";
   const errorText = isError && "errorText" in part ? part.errorText : undefined;
@@ -100,6 +92,7 @@ function ToolMarker({
       <MarkerContent shimmer={isInProgress} tone={isError ? "destructive" : undefined}>
         {isError && errorText ? `${label}: ${errorText}` : label}
       </MarkerContent>
+      {isInProgress && <ToolElapsedTime toolName={toolName} />}
     </Marker>
   );
 }
@@ -112,21 +105,14 @@ export function AssistantMessageParts({ message }: { message: UIMessage }) {
 
         if (part.type === "text") {
           if (!part.text) return null;
-          return (
-            <p
-              key={partKey}
-              className="text-sm leading-relaxed whitespace-pre-wrap"
-            >
-              {part.text}
-            </p>
-          );
+          return <ChatMarkdown key={partKey}>{part.text}</ChatMarkdown>;
         }
 
         if (part.type === "reasoning" || part.type === "step-start") {
           return null;
         }
 
-        if (isToolPart(part)) {
+        if (toolNameOfPart(part)) {
           return <ToolMarker key={partKey} part={part} partKey={partKey} />;
         }
 

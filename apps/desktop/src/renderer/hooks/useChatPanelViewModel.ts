@@ -13,6 +13,7 @@ import { shouldAutoApplyAudio } from "@/lib/project/preview-apply";
 import { usePreviewActions } from "@/hooks/PreviewActionsProvider";
 import { useChatPanelPlanEditor } from "@/hooks/useChatPanelPlanEditor";
 import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";
+import { isToolRunning, toolNameOfPart } from "@/lib/agent/tool-parts";
 import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
 import { dismissChatContextRef } from "@/lib/agent/chat-context-dismiss";
 import type { AgentContextRef } from "../../shared/agent-chat";
@@ -24,35 +25,20 @@ const MUSIC_TOOL_NAMES = new Set([
   "generateAudioFromPlan",
 ]);
 
-function getToolNameFromPart(part: UIMessage["parts"][number]): string | null {
-  if (part.type === "dynamic-tool") return part.toolName;
-  if (part.type.startsWith("tool-")) return part.type.slice("tool-".length);
-  return null;
-}
-
-function isToolPart(part: UIMessage["parts"][number]): boolean {
-  return part.type === "dynamic-tool" || part.type.startsWith("tool-");
-}
-
 function messageHasActiveMusicTool(message: UIMessage): boolean {
-  return message.parts.some((part) => {
-    if (!isToolPart(part) || !("state" in part)) {
-      return false;
-    }
-    const toolName = getToolNameFromPart(part);
-    if (!toolName || !MUSIC_TOOL_NAMES.has(toolName)) {
-      return false;
-    }
-    const state = part.state as string;
-    return state === "input-streaming" || state === "input-available";
-  });
+  return message.parts.some(
+    (part) =>
+      isToolRunning(part) && MUSIC_TOOL_NAMES.has(toolNameOfPart(part) ?? ""),
+  );
 }
 
-function hasStreamingVisibleText(messages: UIMessage[]): boolean {
-  const last = messages[messages.length - 1];
-  if (!last || last.role !== "assistant") return false;
-  return last.parts.some(
-    (part) => part.type === "text" && part.text.trim().length > 0,
+/** Streaming text or a running tool already shows that something is happening. */
+function showsActivity(message: UIMessage | undefined): boolean {
+  if (message?.role !== "assistant") return false;
+  const part = message.parts.at(-1);
+  if (!part) return false;
+  return (
+    (part.type === "text" && part.text.trim().length > 0) || isToolRunning(part)
   );
 }
 
@@ -155,7 +141,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     : undefined;
 
   const preview = shouldAutoApplyAudio(store) ? null : store.preview;
-  const showThinking = isBusy && !hasStreamingVisibleText(messages);
+  const showThinking = isBusy && !showsActivity(messages.at(-1));
   const showMusicProgress = messages.some(messageHasActiveMusicTool);
   const persistenceKey = `${projectGeneration}:${store.committed.id}`;
 

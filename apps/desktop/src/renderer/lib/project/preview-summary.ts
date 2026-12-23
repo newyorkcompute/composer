@@ -3,6 +3,7 @@ import {
   formatSignedDriftLabel,
   type AudioClipAlignmentMode,
 } from "@composer/desktop/shared/audio-clip-alignment";
+import { formatBars } from "@composer/desktop/shared/format-bars";
 import { getActiveTake, patchesForPreviewApply } from "./store";
 import type { PreviewTransaction, Project, ProjectPatch, TrackId } from "./types";
 
@@ -89,9 +90,7 @@ function summarizePatches(
 
   const barRangeLabel =
     minBar !== null && maxBar !== null
-      ? minBar === maxBar
-        ? `bar ${minBar + 1}`
-        : `bars ${minBar + 1}–${maxBar}`
+      ? formatBars({ startBar: minBar, endBar: maxBar })
       : null;
 
   return { trackNames, clipCount, barRangeLabel };
