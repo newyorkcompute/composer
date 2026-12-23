@@ -1,39 +1,21 @@
 import type { Selection, TrackId } from "@/lib/project";
 
-function isPointerInsideSelector(
-  target: EventTarget | null,
-  selector: string,
-): boolean {
-  if (!target || typeof (target as Element).closest !== "function") {
-    return false;
-  }
-  return Boolean((target as Element).closest(selector));
-}
-
-/** Whether a pointer target lies inside the bottom clip editor panel. */
-export function isPointerInsideBottomEditor(target: EventTarget | null): boolean {
-  return isPointerInsideSelector(target, ".editor-piano-roll");
-}
-
-/** Whether a pointer target lies inside the right-side Composer chat panel. */
-export function isPointerInsideComposerPanel(target: EventTarget | null): boolean {
-  return isPointerInsideSelector(target, ".editor-composer");
-}
-
-/** Whether a pointer target lies inside the transport bar, such as on Play. */
-export function isPointerInsideTransport(target: EventTarget | null): boolean {
-  return isPointerInsideSelector(target, ".editor-transport");
-}
+/** UI that acts on the selection, so pressing it must not clear the selection. */
+const SELECTION_SAFE_CHROME = [
+  ".editor-piano-roll",
+  ".editor-composer",
+  ".editor-transport",
+  ".editor-toolbar-secondary",
+].join(", ");
 
 /** Whether a pointer target lies inside UI that should not clear track selection. */
 export function isPointerInsideSelectionSafeChrome(
   target: EventTarget | null,
 ): boolean {
-  return (
-    isPointerInsideBottomEditor(target) ||
-    isPointerInsideComposerPanel(target) ||
-    isPointerInsideTransport(target)
-  );
+  if (!target || typeof (target as Element).closest !== "function") {
+    return false;
+  }
+  return Boolean((target as Element).closest(SELECTION_SAFE_CHROME));
 }
 
 /** Whether a pointer target lies inside any selected track row (header or clip lane). */

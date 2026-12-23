@@ -1,51 +1,17 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project";
 import {
-  isPointerInsideBottomEditor,
-  isPointerInsideComposerPanel,
   isPointerInsideSelectedTracks,
   isPointerInsideSelectionSafeChrome,
   selectionAfterClearingTrackSelection,
 } from "./track-selection-outside-click";
 
-type MockElement = {
-  dataset: Record<string, string>;
-  parent: MockElement | null;
-  closest(selector: string): MockElement | null;
-};
-
-function mockElement(
-  dataset: Record<string, string>,
-  parent: MockElement | null = null,
-): MockElement {
-  const element: MockElement = {
-    dataset,
-    parent,
-    closest(selector: string) {
-      let node: MockElement | null = element;
-      while (node) {
-        const trackId = node.dataset.trackId;
-        if (selector === `[data-track-id="${trackId}"]` && trackId) {
-          return node;
-        }
-        if (
-          selector === ".editor-piano-roll" &&
-          node.dataset.editorPianoRoll === "true"
-        ) {
-          return node;
-        }
-        if (selector === ".editor-composer" && node.dataset.editorComposer === "true") {
-          return node;
-        }
-        if (selector === ".editor-transport" && node.dataset.editorTransport === "true") {
-          return node;
-        }
-        node = node.parent;
-      }
-      return null;
-    },
-  };
-  return element;
+function elementInside(attributes: { className?: string; trackId?: string }): Element {
+  const parent = document.createElement("div");
+  parent.className = attributes.className ?? "";
+  if (attributes.trackId) parent.dataset.trackId = attributes.trackId;
+  return parent.appendChild(document.createElement("button"));
 }
 
 describe("track-selection-outside-click", () => {
@@ -75,56 +41,26 @@ describe("track-selection-outside-click", () => {
     ).toBeNull();
   });
 
-  it("detects pointer targets inside the bottom editor", () => {
-    const editor = mockElement({ editorPianoRoll: "true" });
-    const child = mockElement({}, editor);
-
-    expect(isPointerInsideBottomEditor(child as unknown as EventTarget)).toBe(true);
-    expect(isPointerInsideBottomEditor(null)).toBe(false);
+  it.each([
+    ["the bottom editor", "editor-piano-roll"],
+    ["the Composer chat panel", "editor-composer"],
+    ["the transport bar", "editor-transport"],
+    ["the arrangement toolbar", "editor-toolbar-secondary"],
+  ])("keeps the selection for presses inside %s", (_label, className) => {
+    expect(isPointerInsideSelectionSafeChrome(elementInside({ className }))).toBe(true);
   });
 
-  it("detects pointer targets inside the Composer chat panel", () => {
-    const composer = mockElement({ editorComposer: "true" });
-    const child = mockElement({}, composer);
-
-    expect(isPointerInsideComposerPanel(child as unknown as EventTarget)).toBe(true);
-    expect(isPointerInsideComposerPanel(null)).toBe(false);
-    expect(isPointerInsideComposerPanel({} as EventTarget)).toBe(false);
-  });
-
-  it("keeps the selection when Play is pressed", () => {
-    const play = mockElement({}, mockElement({ editorTransport: "true" }));
-    expect(isPointerInsideSelectionSafeChrome(play as unknown as EventTarget)).toBe(
-      true,
-    );
-  });
-
-  it("treats bottom editor and Composer panel as selection-safe chrome", () => {
-    const composer = mockElement({ editorComposer: "true" });
-    const pianoRoll = mockElement({ editorPianoRoll: "true" });
-    const outside = mockElement({});
-
-    expect(
-      isPointerInsideSelectionSafeChrome(composer as unknown as EventTarget),
-    ).toBe(true);
-    expect(
-      isPointerInsideSelectionSafeChrome(pianoRoll as unknown as EventTarget),
-    ).toBe(true);
-    expect(
-      isPointerInsideSelectionSafeChrome(outside as unknown as EventTarget),
-    ).toBe(false);
+  it("does not treat other targets as selection-safe chrome", () => {
+    expect(isPointerInsideSelectionSafeChrome(elementInside({}))).toBe(false);
+    expect(isPointerInsideSelectionSafeChrome(window)).toBe(false);
+    expect(isPointerInsideSelectionSafeChrome(null)).toBe(false);
   });
 
   it("detects pointer targets inside selected track rows", () => {
-    const header = mockElement({ trackId: "trk-drums" });
-    const child = mockElement({}, header);
+    const child = elementInside({ trackId: "trk-drums" });
 
-    expect(isPointerInsideSelectedTracks(child as unknown as EventTarget, ["trk-drums"])).toBe(
-      true,
-    );
-    expect(isPointerInsideSelectedTracks(child as unknown as EventTarget, ["trk-lead"])).toBe(
-      false,
-    );
+    expect(isPointerInsideSelectedTracks(child, ["trk-drums"])).toBe(true);
+    expect(isPointerInsideSelectedTracks(child, ["trk-lead"])).toBe(false);
     expect(isPointerInsideSelectedTracks(null, ["trk-drums"])).toBe(false);
   });
 });
