@@ -53,6 +53,8 @@ jobs:
       - name: Lint, typecheck, and test with coverage
         run: npx nx run-many -t lint,typecheck,test-coverage -p desktop --parallel=3 --outputStyle=static
       - run: npm run build
+      - name: Make, export and reopen songs in the real app
+        run: npm run test:songs
       - name: Audit accessibility and Lighthouse scores
         run: npm run audit:ui
       - uses: actions/upload-artifact@v7

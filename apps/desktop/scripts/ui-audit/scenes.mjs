@@ -1,45 +1,5 @@
+import { dropFile, find, pointAt, press } from "../composer-app/controls.mjs";
 import { LOOP_FILE, SONG_FILE } from "./fixtures.mjs";
-
-const find = (role, name) => `::-p-aria([name="${name}"][role="${role}"])`;
-
-/** Clicks through the DOM, since a tooltip can sit over the point a mouse would hit. */
-async function press(page, role, name) {
-  const control = await page.waitForSelector(find(role, name), { visible: true });
-  await control.focus();
-  await control.evaluate((element) => element.click());
-}
-
-async function pointAt(page, selector, options) {
-  const target = await page.waitForSelector(selector, { visible: true });
-  await target.click(options);
-}
-
-async function dropFile(page, { name, type, bytes }) {
-  await page.evaluate(
-    (fileName, fileType, base64) => {
-      const content = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
-      const dataTransfer = new DataTransfer();
-      dataTransfer.items.add(new File([content], fileName, { type: fileType }));
-      const target = document.querySelector(".editor-arrangement-workspace");
-      const box = target.getBoundingClientRect();
-      for (const eventType of ["dragenter", "dragover", "drop"]) {
-        target.dispatchEvent(
-          new DragEvent(eventType, {
-            bubbles: true,
-            cancelable: true,
-            dataTransfer,
-            clientX: box.x + box.width / 2,
-            // Below the last track, where a drop makes a new one.
-            clientY: box.bottom - 80,
-          }),
-        );
-      }
-    },
-    name,
-    type,
-    bytes.toString("base64"),
-  );
-}
 
 const TRACK_COLOR_COUNT = 7;
 const TRACK_HEADER = ".editor-track-header";

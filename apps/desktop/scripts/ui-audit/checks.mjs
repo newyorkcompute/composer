@@ -4,8 +4,8 @@ import { createRequire } from "node:module";
 import path from "node:path";
 import { navigation, snapshot } from "lighthouse";
 
+import { desktopRoot } from "../composer-app/app.mjs";
 import { ACCEPTED_AUDITS, ACCEPTED_ELEMENTS } from "./accepted.mjs";
-import { desktopRoot } from "./app.mjs";
 
 const axeSource = fs.readFileSync(
   createRequire(import.meta.url).resolve("axe-core/axe.min.js"),

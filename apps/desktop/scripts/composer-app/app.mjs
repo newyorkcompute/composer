@@ -4,48 +4,37 @@ import os from "node:os";
 import path from "node:path";
 import puppeteer from "puppeteer-core";
 
-import { LOOP_FILE } from "./fixtures.mjs";
-
 export const desktopRoot = path.resolve(import.meta.dirname, "../..");
+
+export const packageDirectory = path.join(
+  desktopRoot,
+  "out",
+  `Composer-${process.platform}-${process.arch}`,
+);
 
 const START_TIMEOUT_MS = 30_000;
 const CONTROL_TIMEOUT_MS = 10_000;
 
-function packagedExecutable() {
-  const outDirectory = path.join(desktopRoot, "out");
-  const packageName = `Composer-${process.platform}-${process.arch}`;
+export function packagedExecutable() {
   const relativePath =
     process.platform === "darwin" ? "Composer.app/Contents/MacOS/Composer" : "Composer";
-  const executable = path.join(outDirectory, packageName, relativePath);
+  const executable = path.join(packageDirectory, relativePath);
   if (!fs.existsSync(executable)) {
     throw new Error(`No packaged app at ${executable}. Run "npm run build" first.`);
   }
   return executable;
 }
 
-/** The placeholder unlocks the chat box. No scene sends a request with it. */
-function auditEnvironment() {
-  const env = { ...process.env, GEMINI_API_KEY: "ui-audit-placeholder" };
+/** The placeholder unlocks the chat box. Nothing here sends a request with it. */
+function keylessEnvironment() {
+  const env = { ...process.env, GEMINI_API_KEY: "placeholder" };
   delete env.ELEVENLABS_API_KEY;
   delete env.OPENAI_API_KEY;
   delete env.COMPOSER_DESKTOP_SMOKE;
   return env;
 }
 
-/** A sample folder on the profile, so the browser has rows to audit. */
-function seedSampleLibrary(userDataDir) {
-  const samples = path.join(userDataDir, "Samples");
-  fs.mkdirSync(path.join(samples, "Drums"), { recursive: true });
-  fs.writeFileSync(path.join(samples, "Drums", "Kick Loop.wav"), LOOP_FILE.bytes);
-  fs.writeFileSync(
-    path.join(userDataDir, "sample-library.json"),
-    JSON.stringify({
-      roots: [{ path: samples, name: "Samples", addedAt: new Date().toISOString() }],
-    }),
-  );
-}
-
-/** Chromium writes the port it picked, so parallel audits never collide. */
+/** Chromium writes the port it picked, so parallel runs never collide. */
 async function readDebugPort(userDataDir, child) {
   const portFile = path.join(userDataDir, "DevToolsActivePort");
   const deadline = Date.now() + START_TIMEOUT_MS;
@@ -70,19 +59,24 @@ function stop(child) {
   return exited;
 }
 
-/** Runs `use` with the packaged app's window, on an empty profile, then stops the app. */
-export async function withComposer(use) {
-  const executable = packagedExecutable();
-  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "composer-ui-audit-"));
-  seedSampleLibrary(userDataDir);
-  const args = ["--remote-debugging-port=0", `--user-data-dir=${userDataDir}`];
+/**
+ * Runs `use` with the app's window, on a fresh profile, then stops the app.
+ * `seedProfile` can write settings into the profile before the app reads them.
+ */
+export async function withComposer(
+  use,
+  { executable = packagedExecutable(), extraArgs = [], seedProfile } = {},
+) {
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), "composer-profile-"));
+  seedProfile?.(userDataDir);
+  const args = [...extraArgs, "--remote-debugging-port=0", `--user-data-dir=${userDataDir}`];
   // Linux CI images block the sandbox helper, and macOS would ask for the keychain.
   args.push(process.platform === "darwin" ? "--use-mock-keychain" : "--no-sandbox");
   const needsDisplay = process.platform === "linux" && !process.env.DISPLAY;
   const command = needsDisplay ? "xvfb-run" : executable;
   const child = spawn(command, needsDisplay ? ["-a", executable, ...args] : args, {
     detached: true,
-    env: auditEnvironment(),
+    env: keylessEnvironment(),
     stdio: "ignore",
   });
   await new Promise((resolve, reject) => {

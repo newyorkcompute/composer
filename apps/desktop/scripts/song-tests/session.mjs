@@ -1,0 +1,134 @@
+import fs from "node:fs";
+import path from "node:path";
+import { setTimeout } from "node:timers/promises";
+
+import { withComposer } from "../composer-app/app.mjs";
+import { dropFile, find, pointAt, press } from "../composer-app/controls.mjs";
+import { findFreePort, nativeControls } from "../composer-app/main-process.mjs";
+import { KEYS_FILE, LOOP_FILE } from "./song.mjs";
+import { decodeWav } from "./wav.mjs";
+
+/** Rendering a few seconds of song can take a while on a busy CI machine. */
+const EXPORT_TIMEOUT_MS = 30_000;
+
+const PLAY_TIMEOUT_MS = 20_000;
+const SAVE_TIMEOUT_MS = 10_000;
+
+const LOOP_CLIP = '[aria-label^="Loop on Loop"]';
+
+/** Composer moves a finished file into place, so it is complete once it exists. */
+async function readWhenWritten(file) {
+  const deadline = Date.now() + SAVE_TIMEOUT_MS;
+  while (!fs.existsSync(file)) {
+    if (Date.now() > deadline) throw new Error(`Composer did not save ${file}.`);
+    await setTimeout(50);
+  }
+  return fs.readFileSync(file, "utf8");
+}
+
+/** Runs `use` with the app open and the steps of making a song. Files land in `workDir`. */
+export async function withSongSession({ executable, workDir }, use) {
+  const port = await findFreePort();
+  const native = nativeControls(port);
+
+  return withComposer(
+    (page) =>
+      use({
+        async importSong() {
+          await dropFile(page, LOOP_FILE, "start");
+          await page.waitForSelector(find("group", "Loop track"));
+          await dropFile(page, KEYS_FILE, "start");
+          await page.waitForSelector(find("group", "Keys track"));
+        },
+
+        async panHardRight(track) {
+          const knob = await page.waitForSelector(find("slider", `${track} pan`));
+          await knob.press("End");
+        },
+
+        async reverseLoop() {
+          await pointAt(page, LOOP_CLIP, { button: "right" });
+          await pointAt(page, find("menuitem", "Reverse"));
+        },
+
+        async addDevice(track, device) {
+          await press(page, "button", `${track} FX 0 on`);
+          await press(page, "button", "Add device");
+          await press(page, "menuitem", device);
+          await page.waitForSelector(find("button", `Remove ${device}`));
+        },
+
+        async setTempo(from, to) {
+          await press(page, "button", `Tempo ${from} BPM. Open project settings`);
+          const tempo = await page.waitForSelector(find("spinbutton", "Tempo in BPM"));
+          await tempo.click({ count: 3 });
+          await tempo.type(String(to));
+          await tempo.press("Enter");
+          await page.keyboard.press("Escape");
+          await page.waitForSelector(find("button", `Tempo ${to} BPM. Open project settings`));
+        },
+
+        /** Mutes the first track by mistake and takes it back. */
+        async muteAndUndo() {
+          await press(page, "button", "Mute track");
+          await page.waitForSelector(find("button", "Unmute track"));
+          await press(page, "button", "Undo");
+          await page.waitForSelector(find("button", "Unmute track"), { hidden: true });
+        },
+
+        /** Plays from the start until every track has sounded and the song is in bar 3. */
+        async playToBarThree() {
+          await press(page, "button", "Play");
+          await page.waitForFunction(
+            () => {
+              const meters = [...document.querySelectorAll(".editor-track-meter")];
+              const position = document.querySelector(".editor-transport-readout-fixed");
+              return (
+                position.textContent.startsWith("03") &&
+                meters.length === 2 &&
+                meters.every((meter) => Number(meter.style.getPropertyValue("--meter-peak-right")) > 0.1)
+              );
+            },
+            { timeout: PLAY_TIMEOUT_MS },
+          );
+          await press(page, "button", "Stop");
+          await page.waitForSelector(find("button", "Play"));
+        },
+
+        /** Saves a copy in a new folder and returns what was written. */
+        async saveAs(directory) {
+          await native.answerFileDialogs(directory);
+          await native.chooseMenuItem("File", "Save As…");
+          const file = path.join(directory, "project.composer");
+          return JSON.parse(await readWhenWritten(file)).project;
+        },
+
+        async open(directory) {
+          await native.answerFileDialogs(directory);
+          await native.chooseMenuItem("File", "Open…");
+          await page.waitForSelector(find("group", "Keys track"));
+        },
+
+        async exportSong(name) {
+          const file = path.join(workDir, name);
+          await native.answerFileDialogs(file);
+          await press(page, "button", "Export");
+          await pointAt(page, "::-p-text(Song as WAV)");
+          await page.waitForSelector("::-p-text(Song exported as WAV.)", {
+            timeout: EXPORT_TIMEOUT_MS,
+          });
+          return decodeWav(fs.readFileSync(file));
+        },
+      }),
+    {
+      executable,
+      extraArgs: [`--inspect=127.0.0.1:${port}`],
+      // Keeps Composer from making its folder in the real Music folder.
+      seedProfile: (profile) =>
+        fs.writeFileSync(
+          path.join(profile, "projects-folder.json"),
+          JSON.stringify({ version: 1, path: workDir }),
+        ),
+    },
+  );
+}

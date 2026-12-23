@@ -28,6 +28,8 @@ Run tasks from the repo root with `npm run <task>`: `dev`, `test`, `typecheck`, 
 
 For a change the user can see or hear, run the app with the `verify-composer` skill and attach screenshots or a short video to the PR. Tests and CI are enough for changes with no visible behavior.
 
+After a change to playback, export, import or project files, run `npm run test:songs`. It makes songs in the packaged app through its real controls, then checks the exported audio and that nothing is lost on reopening. The unit tests use a fake audio engine and can't hear a difference.
+
 After an interface change, run `npm run audit:ui`, which scores accessibility and load speed with axe and Lighthouse and fails on new findings. The `ui-audit` skill explains the results. Add a scene for each new panel, menu or dialog.
 
 Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making real ones.
