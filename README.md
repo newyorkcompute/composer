@@ -34,6 +34,7 @@ Most AI music tools are one-shot generators: you get a clip, and then you're stu
 | Loops | Browse local sample folders and drag them in. Loops up to 90 seconds with a clear tempo match the project BPM; switch a matched loop back with **Original speed** |
 | AI audio | Generate songs and parts, add layers, edit selected bars, use a clip as a reference, and split stems. A single generated clip lands right on the timeline, with undo. Stems and combined results wait for **Apply** or **Reject** |
 | AI MIDI | Ask chat for MIDI in any style, such as jazzy chords or a swing beat. The AI writes the notes, and you preview them before you apply them |
+| Melodies | Hum, sing or play a melody, then right-click the clip and choose **Turn into notes**. A new track plays it, ready to edit. This happens on your computer and uploads nothing |
 | Recording | Record from the playhead (`R`) onto the selected audio or MIDI track. A one-bar count-in plays first. With no track selected, audio goes to a new track. Choose the microphone in Settings |
 | Mixing | Volume and pan automation, plus a row of effects on each track: EQ, compressor, reverb, delay, and filter. The EQ shows the live sound behind its curve |
 | Piano roll | Note, velocity, and quantize editing |
