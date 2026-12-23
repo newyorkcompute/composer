@@ -1,3 +1,4 @@
+import { formatBarsLabel } from "./format-bars";
 import type { AudioGenerationMetadata } from "./music-generation-provenance";
 
 export const ELEVENLABS_RIGHTS_NOTICE_TEXT =
@@ -28,13 +29,6 @@ function formatGeneratedTimestamp(iso: string): string {
   });
 }
 
-function formatBarRangeLabel(barRange: {
-  startBar: number;
-  endBar: number;
-}): string {
-  return `Bars ${barRange.startBar + 1}–${barRange.endBar}`;
-}
-
 export function buildAudioProvenanceDisplay(
   metadata: AudioGenerationMetadata,
 ): AudioProvenanceDisplay {
@@ -62,7 +56,7 @@ export function buildAudioProvenanceDisplay(
       },
       {
         label: "Requested duration",
-        value: `${Math.round(metadata.musicLengthMs / 1000)}s · ${formatBarRangeLabel(metadata.barRange)}`,
+        value: `${Math.round(metadata.musicLengthMs / 1000)}s · ${formatBarsLabel(metadata.barRange)}`,
       },
     );
     if (metadata.providerSongId) {
@@ -103,7 +97,7 @@ export function buildAudioProvenanceDisplay(
     },
     {
       label: "Requested duration",
-      value: `${Math.round(metadata.musicLengthMs / 1000)}s · ${formatBarRangeLabel(metadata.barRange)}`,
+      value: `${Math.round(metadata.musicLengthMs / 1000)}s · ${formatBarsLabel(metadata.barRange)}`,
     },
   );
 

@@ -4,11 +4,14 @@ import {
   validateAnalysisWorkerRequest,
   validateWorkerResponseAgainstRequest,
 } from "./audio-analysis-worker-protocol";
-import type { AudioAnalysisResult } from "@composer/desktop/shared/audio-analysis-schema";
+import {
+  AUDIO_ANALYSIS_ALGORITHM_VERSION,
+  type AudioAnalysisResult,
+} from "@composer/desktop/shared/audio-analysis-schema";
 
 function minimalResult(): AudioAnalysisResult {
   return {
-    algorithmVersion: 2,
+    algorithmVersion: AUDIO_ANALYSIS_ALGORITHM_VERSION,
     sourceRange: { startSeconds: 0, endSeconds: 1, durationSeconds: 1 },
     analyzedCoverage: {
       requestedDurationSeconds: 1,

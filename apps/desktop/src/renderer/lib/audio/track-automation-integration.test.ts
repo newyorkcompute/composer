@@ -7,7 +7,7 @@ const transport = vi.hoisted(() => ({
   stop: vi.fn(),
   cancel: vi.fn(),
   start: vi.fn(),
-  schedule: vi.fn(() => 1),
+  scheduleOnce: vi.fn(() => 1),
   clear: vi.fn(),
 }));
 

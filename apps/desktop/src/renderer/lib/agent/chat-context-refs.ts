@@ -1,5 +1,6 @@
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import { MAX_CONTEXT_REFS } from "@composer/desktop/shared/agent-bounds";
+import { formatBarsLabel } from "@composer/desktop/shared/format-bars";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import {
@@ -455,7 +456,7 @@ function formatScopeRangeLabel(
     return " · no overlap";
   }
   if (scopeBarRange != null) {
-    return ` · Bars ${scopeBarRange.startBar + 1}–${scopeBarRange.endBar}`;
+    return ` · ${formatBarsLabel(scopeBarRange)}`;
   }
   return "";
 }
@@ -467,18 +468,18 @@ export function formatContextRefLabel(ref: AgentContextRef): string {
         ref.sectionNames && ref.sectionNames.length > 0
           ? ` · ${ref.sectionNames.join(", ")}`
           : "";
-      return `Bars ${ref.startBar + 1}–${ref.endBar}${sectionPart}`;
+      return `${formatBarsLabel(ref)}${sectionPart}`;
     }
     case "track": {
       const range =
         ref.scopeBarRange != null
-          ? ` · Bars ${ref.scopeBarRange.startBar + 1}–${ref.scopeBarRange.endBar}`
+          ? ` · ${formatBarsLabel(ref.scopeBarRange)}`
           : "";
       const kindLabel = ref.trackKind === "midi" ? "MIDI" : "Audio";
       return `${ref.name} · ${kindLabel}${range}`;
     }
     case "section":
-      return `${ref.name} · Bars ${ref.startBar + 1}–${ref.endBar}`;
+      return `${ref.name} · ${formatBarsLabel(ref)}`;
     case "audioClip":
       return `${ref.trackName} · ${ref.name}${formatScopeRangeLabel(ref.scopeBarRange, ref.scopeHasOverlap)}`;
     case "midiClip":

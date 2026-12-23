@@ -196,7 +196,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       const appliedPatches = patchesForPreviewApply(take);
       const nextProject = applyPatches(state.committed, appliedPatches);
       const selection = derivePostApplyMidiSelection(
-        state.committed.selection,
+        take.selection ?? state.committed.selection,
         take.patches,
         nextProject,
       );

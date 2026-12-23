@@ -157,7 +157,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   analyzeAudio: {
     description:
-      "Analyze a selected audio clip or explicit clipId with optional barRange. Returns compact structured DSP summary (levels, silence, tempo/key estimates with confidence, spectral character, landmarks). No provider credits. Call before audio-aware edits or alignment; treat estimates as non-ground-truth.",
+      "Analyze a selected audio clip or explicit clipId with optional barRange. Returns compact structured DSP summary (levels, silence, tempo/key estimates with confidence, spectral character, landmarks). The key can name the relative major or minor, which has the same notes. No provider credits. Call before audio-aware edits or alignment; treat estimates as non-ground-truth.",
     inputSchema: z.object({
       clipId: z
         .string()

@@ -7,7 +7,10 @@ import {
   analyzeAudioWithWorker,
   resetAudioAnalysisWorkerClientForTests,
 } from "./audio-analysis-worker-client";
-import type { AudioAnalysisResult } from "@composer/desktop/shared/audio-analysis-schema";
+import {
+  AUDIO_ANALYSIS_ALGORITHM_VERSION,
+  type AudioAnalysisResult,
+} from "@composer/desktop/shared/audio-analysis-schema";
 
 const workerState = vi.hoisted(() => ({
   mode: "success" as "success" | "error" | "hang" | "wrong-id" | "malformed",
@@ -61,7 +64,7 @@ class MockWorker {
 
 function minimalAnalysisResult(): AudioAnalysisResult {
   return {
-    algorithmVersion: 2,
+    algorithmVersion: AUDIO_ANALYSIS_ALGORITHM_VERSION,
     sourceRange: { startSeconds: 0, endSeconds: 0.08, durationSeconds: 0.08 },
     analyzedCoverage: {
       requestedDurationSeconds: 0.08,

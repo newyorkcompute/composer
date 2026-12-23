@@ -3,6 +3,7 @@ import {
   analyzeGridDurationDrift,
   buildAudioClipAlignment,
 } from "@composer/desktop/shared/audio-clip-alignment";
+import { formatBars } from "@composer/desktop/shared/format-bars";
 import { assembleClipGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import { MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
@@ -100,7 +101,7 @@ export async function runAddLayer(
     return {
       ok: false,
       error: takeSource
-        ? `The clip now covers bars ${barRange.startBar + 1}–${barRange.endBar}. Pass the barRange the user agreed to, or ask again if the clip has moved.`
+        ? `The clip now covers ${formatBars(barRange)}. Pass the barRange the user agreed to, or ask again if the clip has moved.`
         : "Pass the barRange the user agreed to. The selection may have changed since.",
     };
   }
@@ -108,7 +109,7 @@ export async function runAddLayer(
     return {
       status: "confirmation-required",
       requiresUpload: true,
-      message: `Composer will upload a mix of bars ${barRange.startBar + 1}–${barRange.endBar} to Google and make two paid Lyria requests, about $0.20 in total. It takes about a minute.`,
+      message: `Composer will upload a mix of ${formatBars(barRange)} to Google and make two paid Lyria requests, about $0.20 in total. It takes about a minute.`,
       barRange,
       uploads: tracks.mixed.map(({ name }) => name),
       leftOutOfUpload,
@@ -243,7 +244,7 @@ async function placeLayer({
     const take = {
       id: `take-layer-${clip.id}`,
       name: clip.name,
-      description: `Layer for bars ${barRange.startBar + 1}–${barRange.endBar}`,
+      description: `Layer for ${formatBars(barRange)}`,
       patches: [
         { type: "addAudioTrack" as const, track },
         {
@@ -252,6 +253,15 @@ async function placeLayer({
           clip: { ...clip, ...fitted },
         },
       ],
+      // Unless the user has moved on to something else meanwhile.
+      ...(sameItems(current.selection.clipIds, project.selection.clipIds) && {
+        selection: {
+          ...current.selection,
+          trackIds: [track.id],
+          clipIds: [clip.id],
+          noteIds: [],
+        },
+      }),
     };
     const transaction = mergeIntoPreview(store, {
       autoApply: true,
@@ -280,6 +290,10 @@ async function placeLayer({
       .catch(() => undefined);
     throw error;
   }
+}
+
+function sameItems(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((item, index) => item === b[index]);
 }
 
 function layerNotes(timingConfirmed: boolean, missingSeconds: number): string[] {
