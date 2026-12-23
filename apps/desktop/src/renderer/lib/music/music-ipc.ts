@@ -21,6 +21,10 @@ import type {
   MusicLayerRequest,
   MusicLayerResult,
 } from "../../../shared/music-layer-schema";
+import type {
+  MusicListenRequest,
+  MusicListenResult,
+} from "../../../shared/music-listen-schema";
 import {
   isMusicReferenceConditioningConfirmationRequiredEnvelope,
   type MusicReferenceConditioningRequestInput,
@@ -203,5 +207,20 @@ export async function invokeMusicAddLayer<
     );
     assertActive();
     return await place({ mix, result }, assertActive);
+  });
+}
+
+export async function invokeMusicListen(
+  request: Omit<MusicListenRequest, "requestId" | "wav">,
+  prepareWav: () => Promise<Uint8Array>,
+): Promise<MusicListenResult> {
+  const requestId = createMusicRequestId();
+  return invokeTrackedMusicRequest(requestId, async () => {
+    const wav = await prepareWav();
+    // Stop can land while the mix is being made, before main knows the request.
+    if (!isMusicRequestTracked(requestId)) throw new MusicCancelledError();
+    return unwrapMusicIpcResult<MusicListenResult>(
+      await window.composer.music.listen({ ...request, wav, requestId }),
+    );
   });
 }

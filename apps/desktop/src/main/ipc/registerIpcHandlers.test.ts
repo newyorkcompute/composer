@@ -55,6 +55,7 @@ describe("registerIpcHandlers", () => {
       geminiSettings: {} as never,
       musicProviders: {} as never,
       chatProvider: {} as never,
+      audioListening: {} as never,
       openAiSettings: {} as never,
       finetuneService: {} as never,
       finetuneSelection: {} as never,

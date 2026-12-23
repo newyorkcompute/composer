@@ -167,6 +167,28 @@ export const AGENT_TOOL_DEFINITIONS = {
       barRange: optionalBarRange,
     }),
   },
+  listenToAudio: {
+    description:
+      "Let Google Gemini hear the selected bars, or one audio clip, and describe them: the instruments, the key, the chords in each bar, the drum pattern and what could be added. Works with any music provider. It cannot tell whether parts fit together, are in tune or are in time. Uploads audio and makes one paid request, so call it without confirmUpload first to get the message to show the user.",
+    inputSchema: z.object({
+      clipId: z
+        .string()
+        .min(1)
+        .optional()
+        .describe(
+          "Hear only this audio clip. Leave it out to hear everything that plays in the bars.",
+        ),
+      barRange: barRangeSchema
+        .optional()
+        .describe(
+          "Bars to hear (0-based startBar, exclusive endBar). Defaults to the whole clip when clipId is set, otherwise to the user's timeline selection.",
+        ),
+      confirmUpload: z
+        .boolean()
+        .optional()
+        .describe("True only after the user agreed to the upload and cost."),
+    }),
+  },
   editNotes: {
     description:
       "Edit MIDI notes in a clip (velocity, transpose, quantize, delete, shorten) as a non-destructive preview the user can apply or reject. Defaults to the selected MIDI clip, timeline bar range, and selected notes when present. Pass trackId to disambiguate when multiple clips overlap the bar range. When a midiClip context ref or scopeBarRange is attached, treat them as authoritative: pass explicit clipId and barRange to editNotes (they override piano-roll selection). Never edit preview-only clips before Apply.",

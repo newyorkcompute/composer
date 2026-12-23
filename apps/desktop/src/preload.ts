@@ -38,6 +38,8 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.musicGenerateWithReference, request),
     addLayer: (request) =>
       ipcRenderer.invoke(IPC_CHANNELS.musicAddLayer, request),
+    listen: (request) =>
+      ipcRenderer.invoke(IPC_CHANNELS.musicListen, request),
     separateStems: (request) =>
       ipcRenderer.invoke(IPC_CHANNELS.musicSeparateStems, request),
     plan: (request) => ipcRenderer.invoke(IPC_CHANNELS.musicPlan, request),

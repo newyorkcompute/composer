@@ -2,6 +2,7 @@ import type { BrowserWindow } from "electron";
 
 import type { AgentService } from "../agent-service";
 import type { ChatProviderService } from "../chat-provider-service";
+import type { AudioListeningService } from "../audio-listening-service";
 import type { ChatStore } from "../chat-store";
 import type { EditorMcpServer } from "../mcp/editor-mcp-server";
 import type { RendererEditorToolBridge } from "../mcp/renderer-tool-bridge";
@@ -35,6 +36,7 @@ export interface RegisterIpcHandlersDeps {
   geminiSettings: GeminiSettingsService;
   musicProviders: MusicProviderRegistry;
   chatProvider: ChatProviderService;
+  audioListening: AudioListeningService;
   openAiSettings: OpenAiSettingsService;
   finetuneService: MusicFinetuneService;
   finetuneSelection: MusicFinetuneSelectionService;

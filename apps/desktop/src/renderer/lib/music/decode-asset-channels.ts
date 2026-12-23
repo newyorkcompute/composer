@@ -5,8 +5,9 @@ export const LYRIA_SAMPLE_RATE = 48_000;
 
 export async function decodeChannels(
   bytes: ArrayBuffer,
+  sampleRate = LYRIA_SAMPLE_RATE,
 ): Promise<Float32Array[]> {
-  const context = new OfflineAudioContext(1, 1, LYRIA_SAMPLE_RATE);
+  const context = new OfflineAudioContext(1, 1, sampleRate);
   const buffer = await context.decodeAudioData(bytes);
   return Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
     buffer.getChannelData(channel),
