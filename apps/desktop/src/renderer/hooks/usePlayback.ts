@@ -55,13 +55,13 @@ export function usePlayback() {
     playbackEngine.setCycleConfig(cycleEnabled, cycleRange);
   }, [cycleEnabled, cycleRange]);
 
-  const play = useCallback(() => {
+  const play = useCallback((countInBeats = 0) => {
     const fromBeat = resolveTransportPlayStartBeat(
       playbackEngine.getCurrentBeat(),
       cycleEnabled,
       cycleRange,
     );
-    return playbackEngine.play(project, fromBeat);
+    return playbackEngine.play(project, fromBeat, countInBeats);
   }, [project, cycleEnabled, cycleRange]);
 
   const stop = useCallback(() => {

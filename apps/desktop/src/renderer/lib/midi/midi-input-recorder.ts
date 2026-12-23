@@ -55,6 +55,9 @@ export class MidiInputRecorder {
     if (messageType === 0x80 || (messageType === 0x90 && velocity === 0)) {
       const active = this.activeNotes.get(note);
       if (!active) return;
+      this.activeNotes.delete(note);
+      // No time has passed while the beat waits for the count-in to finish.
+      if (currentBeat === active.startBeat) return;
       this.notes.push({
         id: createNoteId("record"),
         pitch: note,
@@ -62,7 +65,6 @@ export class MidiInputRecorder {
         durationBeats: Math.max(0.0625, currentBeat - active.startBeat),
         velocity: active.velocity,
       });
-      this.activeNotes.delete(note);
     }
   }
 

@@ -90,7 +90,7 @@ import {
   prepareMetronomeClickBus,
   triggerMetronomeClick,
 } from "./metronome-click";
-import { metronomeClicksInWindow } from "./metronome-schedule";
+import { metronomeClicksInWindow, type MetronomeClickEvent } from "./metronome-schedule";
 
 export type { TrackMeterDisplay } from "./meter-levels";
 export { isTrackAudible } from "./track-audible";
@@ -933,19 +933,35 @@ class PlaybackEngine {
         minimumTransportTimeSeconds: transport.seconds - 1e-4,
       }),
     );
-    if (clicks.length === 0) return;
+    for (const id of this.scheduleClicks(clicks)) this.metronomeClickIds.add(id);
+  }
 
+  /** Click the beats before the song starts, whether or not the metronome is on. */
+  private scheduleCountIn(project: Project, beats: number): void {
+    this.scheduleClicks(
+      metronomeClicksInWindow({
+        transportOriginBeat: 0,
+        fromBeat: 0,
+        untilBeat: beats,
+        beatsPerBar: project.timeSignature.beatsPerBar,
+        secondsPerBeat: 60 / project.tempo,
+      }),
+    );
+  }
+
+  private scheduleClicks(clicks: readonly MetronomeClickEvent[]): number[] {
+    if (clicks.length === 0) return [];
     prepareMetronomeClickBus(this.getMaster().limiterInput);
     const playGeneration = this.activePlayGeneration;
-    for (const { accent, transportTimeSeconds } of clicks) {
-      const id = transport.schedule((time) => {
-        if (this.state !== "playing" || !this.metronomeEnabled) return;
+    return clicks.map(({ accent, transportTimeSeconds }) => {
+      const id = Tone.getTransport().schedule((time) => {
+        if (this.state !== "playing") return;
         if (this.activePlayGeneration !== playGeneration) return;
         triggerMetronomeClick(time, accent);
       }, transportTimeSeconds);
-      this.metronomeClickIds.add(id);
       this.scheduledEvents.set(id, transportTimeSeconds);
-    }
+      return id;
+    });
   }
 
   private isAudible(track: Track, tracks: readonly Track[]): boolean {
@@ -1168,12 +1184,14 @@ class PlaybackEngine {
     this.scheduledEvents.set(this.refillEventId, refillSeconds);
   }
 
-  private schedulePlaybackSegment(project: Project): void {
+  private schedulePlaybackSegment(project: Project, countInBeats = 0): void {
     this.segmentState.beginSegment();
     this.arrangement = playbackArrangement(project, this.endBeat);
-    this.timeline = this.createTimeline(project, 0);
+    const startSeconds = (countInBeats * 60) / project.tempo;
+    this.timeline = this.createTimeline(project, startSeconds);
+    this.scheduleCountIn(project, countInBeats);
     this.scheduleEnd();
-    this.schedulePlaybackWindow(0);
+    this.schedulePlaybackWindow(startSeconds);
     this.prepareStretchedClips(project);
   }
 
@@ -1275,7 +1293,8 @@ class PlaybackEngine {
     );
   }
 
-  async play(project: Project, fromBeat?: number): Promise<void> {
+  /** Play from a beat, after `countInBeats` beats of clicks. */
+  async play(project: Project, fromBeat?: number, countInBeats = 0): Promise<void> {
     const playGeneration = this.playRequests.requestPlay();
     const maxBeat = barsToBeats(project.lengthBars, project.timeSignature);
     const requestedBeat = clampBeat(fromBeat ?? 0, maxBeat);
@@ -1312,7 +1331,7 @@ class PlaybackEngine {
 
     // The cycle may have changed while loading.
     this.startBeat = this.resolvePlaybackStart(this.startBeat);
-    this.schedulePlaybackSegment(this.project ?? project);
+    this.schedulePlaybackSegment(this.project ?? project, countInBeats);
 
     this.state = "playing";
     this.emit();

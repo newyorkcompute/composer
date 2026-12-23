@@ -822,6 +822,27 @@ describe("playbackEngine metronome", () => {
     ]);
   });
 
+  it("counts in with the metronome off, and starts the song after it", async () => {
+    vi.spyOn(performance, "now").mockReturnValue(0);
+    Object.assign(outputTimestamp, { contextTime: 0, performanceTime: 0 });
+    const project = cloneProject(DEMO_PROJECT);
+    project.tempo = 120;
+    project.lengthBars = 4;
+
+    await playbackEngine.play(project, 5, 4);
+
+    expect(clickCallsFrom(0)).toEqual([
+      { time: 10, accent: true },
+      { time: 10.5, accent: false },
+      { time: 11, accent: false },
+      { time: 11.5, accent: false },
+    ]);
+    expect(playbackEngine.getHeardPosition()).toEqual({ beat: 5, heardAtMs: 2000 });
+    // The project is 16 beats long, so it ends 11 beats after the count-in.
+    expect(playbackToneState.scheduledEvents.map((event) => event.time)).toContain(7.5);
+    vi.mocked(performance.now).mockRestore();
+  });
+
   it("clears scheduled clicks when the metronome is turned off", async () => {
     const project = cloneProject(DEMO_PROJECT);
     project.tempo = 120;

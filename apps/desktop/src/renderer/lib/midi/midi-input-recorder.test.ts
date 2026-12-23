@@ -23,6 +23,15 @@ describe("MidiInputRecorder", () => {
     ]);
   });
 
+  it("ignores notes played and released before the count-in ends", () => {
+    const recorder = new MidiInputRecorder(() => 4);
+
+    recorder.handleMessage(new Uint8Array([0x90, 60, 100]));
+    recorder.handleMessage(new Uint8Array([0x80, 60, 0]));
+
+    expect(recorder.finish(4)).toEqual([]);
+  });
+
   it("ignores notes played while the song is not heard", () => {
     const getCurrentBeat = vi.fn<() => number | null>(() => null);
     const recorder = new MidiInputRecorder(getCurrentBeat);

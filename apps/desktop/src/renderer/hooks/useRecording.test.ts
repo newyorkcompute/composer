@@ -59,7 +59,7 @@ describe("useRecording", () => {
     previewActive = false;
     play.mockClear();
     engine.isPlaying.mockReset().mockReturnValue(false);
-    engine.getHeardPosition.mockReset().mockReturnValue({ beat: 8, heardAtMs: 1234 });
+    engine.getHeardPosition.mockReset().mockReturnValue({ beat: 8, heardAtMs: 0 });
     stopPlayback.mockClear();
     dispatch.mockClear();
     importAudioData.mockReset();
@@ -106,13 +106,34 @@ describe("useRecording", () => {
     expect(result.current.isRecording).toBe(false);
   });
 
+  it("counts in for a bar, and keeps nothing when stopped before it ends", async () => {
+    const { AudioRecorder } = await import("@/lib/audio/audio-recorder");
+    engine.getHeardPosition.mockReturnValue({
+      beat: 8,
+      heardAtMs: performance.now() + 60_000,
+    });
+    vi.spyOn(AudioRecorder.prototype, "start").mockResolvedValue(undefined);
+    const cancel = vi.spyOn(AudioRecorder.prototype, "cancel");
+
+    const { result } = renderHook(() => useRecording());
+    await act(() => result.current.toggleRecording());
+    expect(play).toHaveBeenCalledWith(DEMO_PROJECT.timeSignature.beatsPerBar);
+    expect(result.current.isRecording).toBe(true);
+
+    await act(() => result.current.toggleRecording());
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(importAudioData).not.toHaveBeenCalled();
+    expect(result.current.isRecording).toBe(false);
+    expect(result.current.recordingNotice).toBeNull();
+  });
+
   it("joins a song already playing where it is heard once the microphone opens", async () => {
     const { AudioRecorder } = await import("@/lib/audio/audio-recorder");
     engine.isPlaying.mockReturnValue(true);
-    engine.getHeardPosition.mockReturnValue({ beat: 2, heardAtMs: 500 });
+    engine.getHeardPosition.mockReturnValue({ beat: 2, heardAtMs: -500 });
     vi.spyOn(AudioRecorder.prototype, "start").mockImplementation(async () => {
       // The song moved on while the microphone opened.
-      engine.getHeardPosition.mockReturnValue({ beat: 5, heardAtMs: 2000 });
+      engine.getHeardPosition.mockReturnValue({ beat: 5, heardAtMs: -100 });
     });
     const stop = vi
       .spyOn(AudioRecorder.prototype, "stop")
@@ -123,7 +144,7 @@ describe("useRecording", () => {
     await act(() => result.current.toggleRecording());
 
     expect(play).not.toHaveBeenCalled();
-    expect(stop).toHaveBeenCalledWith(2000);
+    expect(stop).toHaveBeenCalledWith(-100);
     const commit = dispatch.mock.calls
       .map(([action]) => action)
       .find((action) => action.type === "COMMIT_PATCHES");
