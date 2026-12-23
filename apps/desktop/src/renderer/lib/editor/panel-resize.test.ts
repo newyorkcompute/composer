@@ -6,7 +6,6 @@ import {
   COMPOSER_PANEL_DEFAULT_OPEN,
   COMPOSER_PANEL_DEFAULT_WIDTH,
   COMPOSER_PANEL_MIN_WIDTH,
-  BROWSER_PANEL_DEFAULT_OPEN,
   BROWSER_PANEL_DEFAULT_WIDTH,
   BROWSER_PANEL_MIN_WIDTH,
   TRACK_HEADER_CLIP_MIN_WIDTH,
@@ -205,10 +204,6 @@ describe("composerPanelDesktopBounds", () => {
 });
 
 describe("browserPanelBounds", () => {
-  it("opens the sample browser by default", () => {
-    expect(BROWSER_PANEL_DEFAULT_OPEN).toBe(true);
-  });
-
   it("keeps the default width on a wide arrangement", () => {
     const bounds = browserPanelBounds(1400);
     expect(bounds.default).toBe(BROWSER_PANEL_DEFAULT_WIDTH);

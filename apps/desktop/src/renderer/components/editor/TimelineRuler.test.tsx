@@ -46,10 +46,14 @@ describe("TimelineRuler", () => {
   beforeEach(() => {
     window.composer = {
       projects: {
-        getGeneration: vi.fn().mockResolvedValue(1),
+        getGeneration: vi.fn().mockResolvedValue({
+        projectGeneration: 1,
+        viewState: { browserOpen: true },
+      }),
         autosave: vi.fn().mockResolvedValue(undefined),
         loadRecovery: vi.fn().mockResolvedValue(null),
         setDirty: vi.fn().mockResolvedValue(undefined),
+        setViewState: vi.fn().mockResolvedValue(undefined),
         syncPreviewManifest: vi.fn().mockResolvedValue(undefined),
         clearPreviewManifest: vi.fn().mockResolvedValue(undefined),
         rejectPreviewManifest: vi.fn().mockResolvedValue(undefined),

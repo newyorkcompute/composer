@@ -35,6 +35,7 @@ import type {
 } from "./mcp";
 import type { Project } from "../renderer/lib/project";
 import type { SyncPreviewManifestInput } from "./preview-manifest";
+import type { ProjectViewState } from "./project-view-state";
 import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import type { MusicInpaintConfirmationRequiredEnvelope } from "@composer/desktop/shared/music-inpaint-schema";
 import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
@@ -107,6 +108,7 @@ export const IPC_CHANNELS = {
   projectAutosave: "project:autosave",
   projectRecovery: "project:recovery",
   projectSetDirty: "project:set-dirty",
+  projectSetViewState: "project:set-view-state",
   projectSyncPreviewManifest: "project:sync-preview-manifest",
   projectClearPreviewManifest: "project:clear-preview-manifest",
   projectRejectPreviewManifest: "project:reject-preview-manifest",
@@ -169,6 +171,7 @@ export interface ProjectDirtyState {
 
 export interface ProjectSessionResult {
   projectGeneration: number;
+  viewState: ProjectViewState;
   discardedStalePreview?: boolean;
   stalePreviewAssetsRemoved?: number;
 }
@@ -332,6 +335,10 @@ export interface ComposerDesktopApi {
     autosave(project: Project): Promise<void>;
     loadRecovery(): Promise<OpenProjectResult | null>;
     setDirty(state: ProjectDirtyState): Promise<void>;
+    setViewState(
+      viewState: ProjectViewState,
+      projectGeneration: number,
+    ): Promise<void>;
     syncPreviewManifest(
       manifest: SyncPreviewManifestInput,
       syncToken: number,

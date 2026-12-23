@@ -5,6 +5,8 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectStoreProvider } from "@/hooks/useProjectStore";
+import { DEMO_PROJECT } from "@/lib/project";
+import type { OpenProjectResult } from "../../../shared/ipc";
 import { EditorApp } from "./EditorApp";
 
 function renderEditorApp() {
@@ -187,10 +189,14 @@ function setupComposerMock() {
       save: vi.fn(),
       saveAs: vi.fn(),
       startNew: vi.fn(),
-      getGeneration: vi.fn().mockResolvedValue(1),
+      getGeneration: vi.fn().mockResolvedValue({
+        projectGeneration: 1,
+        viewState: { browserOpen: true },
+      }),
       autosave: vi.fn().mockResolvedValue(undefined),
       loadRecovery: vi.fn().mockResolvedValue(null),
       setDirty: vi.fn().mockResolvedValue(undefined),
+      setViewState: vi.fn().mockResolvedValue(undefined),
       syncPreviewManifest: vi.fn().mockResolvedValue(undefined),
       clearPreviewManifest: vi.fn().mockResolvedValue(undefined),
       rejectPreviewManifest: vi.fn().mockResolvedValue(undefined),
@@ -220,6 +226,31 @@ describe("EditorApp", () => {
   beforeEach(() => {
     document.title = "Composer";
     setupComposerMock();
+  });
+
+  // Startup runs once per module load, so the test that waits for it goes first.
+  it("keeps the sidebar hidden until it knows a recovered project had it closed", async () => {
+    let recover: ((opened: OpenProjectResult) => void) | undefined;
+    window.composer.projects.loadRecovery = () =>
+      new Promise((resolve) => {
+        recover = resolve;
+      });
+    renderEditorApp();
+    const sidebar = screen.getByLabelText("Browser");
+    await waitFor(() => expect(recover).toBeDefined());
+    expect(sidebar).toHaveAttribute("data-state", "closed");
+
+    recover?.({
+      project: DEMO_PROJECT,
+      projectGeneration: 2,
+      viewState: { browserOpen: false },
+    });
+
+    expect(await screen.findByText("Arrangement grid")).toBeInTheDocument();
+    expect(sidebar).toHaveAttribute("data-state", "closed");
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Show Browser" }));
+    expect(sidebar).toHaveAttribute("data-state", "open");
   });
 
   it("sets document title to the project name while mounted", async () => {

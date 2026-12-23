@@ -26,6 +26,10 @@ import {
   createProjectFile,
   parseProjectFile,
 } from "../shared/project-file";
+import {
+  DEFAULT_PROJECT_VIEW_STATE,
+  type ProjectViewState,
+} from "../shared/project-view-state";
 import type { Project } from "../renderer/lib/project";
 import type {
   ImportedAudioFile,
@@ -45,6 +49,7 @@ import {
   writeProjectAsset,
 } from "./project-asset-write";
 import { runManualSaveWithBackup } from "./project-manual-backup";
+import { readProjectViewState, VIEW_STATE_FILENAME } from "./project-view-state";
 import { deleteRemovedTakes } from "./removed-take-cleanup";
 import {
   collectReferencedAudioAssetPaths,
@@ -119,6 +124,7 @@ export class ProjectService {
   private readonly recoveryDirectory: string;
   private readonly recentFile: string;
   private projectGeneration = 1;
+  private viewState = DEFAULT_PROJECT_VIEW_STATE;
   private operationTail: Promise<void> = Promise.resolve();
   private readonly stagedAssetRoots = new Map<string, string>();
   private previewManifestSyncToken = 0;
@@ -153,6 +159,7 @@ export class ProjectService {
       workingCleanup.removedAssetCount + currentCleanup.removedAssetCount;
     const session: ProjectSessionResult = {
       projectGeneration: this.projectGeneration,
+      viewState: this.viewState,
       discardedStalePreview: removedAssetCount > 0,
       stalePreviewAssetsRemoved: removedAssetCount,
     };
@@ -166,7 +173,10 @@ export class ProjectService {
       this.pendingBootstrapSession = null;
       return session;
     }
-    return { projectGeneration: this.projectGeneration };
+    return {
+      projectGeneration: this.projectGeneration,
+      viewState: this.viewState,
+    };
   }
 
   private sessionCleanupTotals(
@@ -309,6 +319,7 @@ export class ProjectService {
     return this.enqueueOperation(async () => {
       const previousAssetRoot = this.assetRoot;
       this.currentProjectDirectory = null;
+      this.viewState = DEFAULT_PROJECT_VIEW_STATE;
       this.assetRoot = path.join(
         this.userDataDirectory,
         "working-projects",
@@ -326,6 +337,7 @@ export class ProjectService {
       );
       return {
         projectGeneration: generation,
+        viewState: this.viewState,
         ...this.sessionCleanupTotals(cleanup),
       };
     });
@@ -352,6 +364,7 @@ export class ProjectService {
       const previousAssetRoot = this.assetRoot;
       this.currentProjectDirectory = path.dirname(filePath);
       this.assetRoot = this.currentProjectDirectory;
+      this.viewState = await readProjectViewState(this.assetRoot);
       await this.addRecent(document.project.name, filePath);
       await this.clearRecovery();
       await this.cleanupWorkingRoot(previousAssetRoot);
@@ -362,6 +375,7 @@ export class ProjectService {
       return {
         project: await deleteRemovedTakes(this.assetRoot, document.project),
         projectGeneration: generation,
+        viewState: this.viewState,
         ...this.sessionCleanupTotals(cleanup),
       };
     });
@@ -402,6 +416,7 @@ export class ProjectService {
         targetDirectory,
       );
       await migratePreviewManifest(oldAssetRoot, targetDirectory);
+      await this.writeViewState(targetDirectory);
       const saved = await this.writeProject(targetDirectory, project);
       await this.cleanupWorkingRoot(oldAssetRoot);
       return saved;
@@ -411,6 +426,22 @@ export class ProjectService {
   async autosave(project: Project): Promise<void> {
     await this.enqueueOperation(async () => {
       await runRecoveryAutosave(project, this.assetRoot, this.recoveryDirectory);
+      await this.writeViewState(this.recoveryDirectory);
+    });
+  }
+
+  /** Saved right away, because it isn't part of the project's unsaved changes. */
+  async setViewState(
+    viewState: ProjectViewState,
+    projectGeneration: number,
+  ): Promise<void> {
+    await this.enqueueOperation(async () => {
+      if (projectGeneration !== this.projectGeneration) return;
+      this.viewState = viewState;
+      await this.writeViewState(this.assetRoot);
+      if (await exists(path.join(this.recoveryDirectory, PROJECT_FILENAME))) {
+        await this.writeViewState(this.recoveryDirectory);
+      }
     });
   }
 
@@ -450,6 +481,7 @@ export class ProjectService {
     return this.enqueueOperation(async () => {
       this.currentProjectDirectory = null;
       this.assetRoot = this.recoveryDirectory;
+      this.viewState = await readProjectViewState(this.assetRoot);
       const generation = this.bumpProjectGeneration();
       const cleanup = await this.cleanupPreviewManifestForProject(
         document.project,
@@ -457,6 +489,7 @@ export class ProjectService {
       return {
         project: document.project,
         projectGeneration: generation,
+        viewState: this.viewState,
         ...this.sessionCleanupTotals(cleanup),
       };
     });
@@ -750,6 +783,13 @@ export class ProjectService {
     await this.addRecent(project.name, filePath);
     await this.clearRecovery();
     return { saved: true };
+  }
+
+  private async writeViewState(directory: string): Promise<void> {
+    await this.atomicWrite(
+      path.join(directory, VIEW_STATE_FILENAME),
+      JSON.stringify(this.viewState, null, 2),
+    );
   }
 
   private async addRecent(name: string, filePath: string): Promise<void> {

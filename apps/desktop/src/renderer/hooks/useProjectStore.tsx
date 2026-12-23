@@ -41,6 +41,11 @@ import {
   clearPreviewRegistryOnProjectLoad,
 } from "@/lib/preview/preview-actions";
 import { handlePreviewDiscardedByMain } from "@/lib/preview/preview-lifecycle";
+import { DEFAULT_PROJECT_VIEW_STATE } from "@composer/desktop/shared/project-view-state";
+import type {
+  OpenProjectResult,
+  ProjectSessionResult,
+} from "@composer/desktop/shared/ipc";
 
 interface ProjectStoreContextValue {
   store: ProjectStore;
@@ -69,6 +74,8 @@ interface ProjectStoreRuntimeContextValue {
 interface ProjectStoreMetaContextValue {
   projectGeneration: number;
   projectSessionReady: boolean;
+  browserOpen: boolean;
+  setBrowserOpen: (open: boolean) => void;
   isDirty: boolean;
   isContentDirty: boolean;
   isPreviewActive: boolean;
@@ -176,26 +183,40 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     subscriptionsRef.current?.flushNotifications();
   }, [store, canUndo, canRedo]);
 
-  const onRecoveryProject = useCallback(
-    (
-      project: ProjectStore["committed"],
-      generation: number,
-      discardedStalePreview?: boolean,
-      stalePreviewAssetsRemoved?: number,
-    ) => {
-      clearPreviewRegistryOnProjectLoad();
-      activateWaveformSession(project.id, generation);
-      dispatch({ type: "LOAD_PROJECT", project });
-      setProjectGeneration(generation);
-      if (discardedStalePreview) {
-        setStalePreviewNotice(stalePreviewNoticeMessage(stalePreviewAssetsRemoved));
+  const [stalePreviewNotice, setStalePreviewNotice] = useState<string | null>(
+    null,
+  );
+  const [browserOpen, setBrowserOpenState] = useState(
+    DEFAULT_PROJECT_VIEW_STATE.browserOpen,
+  );
+  const setBrowserOpen = useCallback((open: boolean) => {
+    setBrowserOpenState(open);
+    void window.composer.projects
+      .setViewState({ browserOpen: open }, projectGenerationRef.current)
+      .catch(console.error);
+  }, []);
+
+  const startSession = useCallback(
+    (projectId: string, session: ProjectSessionResult) => {
+      activateWaveformSession(projectId, session.projectGeneration);
+      setProjectGeneration(session.projectGeneration);
+      setBrowserOpenState(session.viewState.browserOpen);
+      if (session.discardedStalePreview) {
+        setStalePreviewNotice(
+          stalePreviewNoticeMessage(session.stalePreviewAssetsRemoved),
+        );
       }
     },
     [],
   );
 
-  const [stalePreviewNotice, setStalePreviewNotice] = useState<string | null>(
-    null,
+  const loadProject = useCallback(
+    (opened: OpenProjectResult) => {
+      clearPreviewRegistryOnProjectLoad();
+      dispatch({ type: "LOAD_PROJECT", project: opened.project });
+      startSession(opened.project.id, opened);
+    },
+    [startSession],
   );
 
   const {
@@ -214,36 +235,18 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   });
 
   const openLoadedProject = useCallback(
-    (
-      project: ProjectStore["committed"],
-      generation: number,
-      discardedStalePreview?: boolean,
-      stalePreviewAssetsRemoved?: number,
-    ) => {
-      clearPreviewRegistryOnProjectLoad();
-      activateWaveformSession(project.id, generation);
-      dispatch({ type: "LOAD_PROJECT", project });
+    (opened: OpenProjectResult) => {
+      loadProject(opened);
       setSavedRevision(0);
-      setProjectGeneration(generation);
-      if (discardedStalePreview) {
-        setStalePreviewNotice(stalePreviewNoticeMessage(stalePreviewAssetsRemoved));
-      }
     },
-    [setSavedRevision],
+    [loadProject, setSavedRevision],
   );
 
   const openProject = useCallback(async () => {
     if (!(await confirmReplacement())) return;
     try {
       const result = await window.composer.projects.open();
-      if (result) {
-        openLoadedProject(
-          result.project,
-          result.projectGeneration,
-          result.discardedStalePreview,
-          result.stalePreviewAssetsRemoved,
-        );
-      }
+      if (result) openLoadedProject(result);
     } catch (error) {
       console.error("Could not open Composer project:", error);
     }
@@ -253,19 +256,13 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     if (!(await confirmReplacement())) return;
     try {
       const result = await window.composer.projects.startNew();
-      activateWaveformSession(EMPTY_PROJECT.id, result.projectGeneration);
       dispatch({ type: "LOAD_PROJECT", project: EMPTY_PROJECT });
+      startSession(EMPTY_PROJECT.id, result);
       setSavedRevision(0);
-      setProjectGeneration(result.projectGeneration);
-      if (result.discardedStalePreview) {
-        setStalePreviewNotice(
-          stalePreviewNoticeMessage(result.stalePreviewAssetsRemoved),
-        );
-      }
     } catch (error) {
       console.error("Could not create Composer project:", error);
     }
-  }, [confirmReplacement, setSavedRevision]);
+  }, [confirmReplacement, setSavedRevision, startSession]);
 
   useEffect(() => {
     const readTextEntryFocus = (target: EventTarget | null): boolean =>
@@ -355,15 +352,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(
-    () =>
-      window.composer.app.onProjectOpened((result) => {
-        openLoadedProject(
-          result.project,
-          result.projectGeneration,
-          result.discardedStalePreview,
-          result.stalePreviewAssetsRemoved,
-        );
-      }),
+    () => window.composer.app.onProjectOpened(openLoadedProject),
     [openLoadedProject],
   );
 
@@ -387,21 +376,10 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
         if (cancelled || startupBootstrapApplied) return;
         startupBootstrapApplied = true;
         if (bootstrap.kind === "recovered") {
-          onRecoveryProject(
-            bootstrap.opened.project,
-            bootstrap.opened.projectGeneration,
-            bootstrap.opened.discardedStalePreview,
-            bootstrap.opened.stalePreviewAssetsRemoved,
-          );
+          loadProject(bootstrap.opened);
           setSavedRevision(-1);
         } else {
-          activateWaveformSession(EMPTY_PROJECT.id, bootstrap.session.projectGeneration);
-          setProjectGeneration(bootstrap.session.projectGeneration);
-          if (bootstrap.session.discardedStalePreview) {
-            setStalePreviewNotice(
-              stalePreviewNoticeMessage(bootstrap.session.stalePreviewAssetsRemoved),
-            );
-          }
+          startSession(EMPTY_PROJECT.id, bootstrap.session);
         }
         setProjectSessionReady(true);
       })
@@ -414,7 +392,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [onRecoveryProject, setSavedRevision]);
+  }, [loadProject, setSavedRevision, startSession]);
 
   useEffect(() => {
     if (!stalePreviewNotice) return;
@@ -438,6 +416,8 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     () => ({
       projectGeneration,
       projectSessionReady,
+      browserOpen,
+      setBrowserOpen,
       isDirty,
       isContentDirty,
       isPreviewActive,
@@ -447,6 +427,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       saveProjectAs,
     }),
     [
+      browserOpen,
       isContentDirty,
       isDirty,
       isPreviewActive,
@@ -456,6 +437,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       projectSessionReady,
       saveProject,
       saveProjectAs,
+      setBrowserOpen,
     ],
   );
 

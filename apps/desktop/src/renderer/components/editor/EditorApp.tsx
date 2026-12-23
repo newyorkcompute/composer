@@ -32,7 +32,6 @@ import {
 } from "@/lib/editor/space-transport-shortcut";
 import { resolveBottomEditorKind } from "@/lib/editor/bottom-editor-kind";
 import {
-  BROWSER_PANEL_DEFAULT_OPEN,
   COMPOSER_LAYOUT_BREAKPOINT,
   COMPOSER_PANEL_DEFAULT_OPEN,
 } from "@/lib/editor/panel-resize";
@@ -68,14 +67,19 @@ function EditorAppInner() {
       document.title = "Composer";
     };
   }, [windowTitle]);
-  const { projectSessionReady } = useProjectStoreMeta();
+  const {
+    projectSessionReady,
+    browserOpen: projectBrowserOpen,
+    setBrowserOpen,
+  } = useProjectStoreMeta();
+  // Until the session is known, a sidebar shown now could close again at once.
+  const browserOpen = projectSessionReady && projectBrowserOpen;
   useArrangementSessionProjectSync();
   useClearTrackSelectionOnOutsideClick();
   useSpaceTransportShortcut();
   const { snapMode } = useArrangementSession();
   const clipCommands = useArrangementClipCommands();
   const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
-  const [browserOpen, setBrowserOpen] = useState(BROWSER_PANEL_DEFAULT_OPEN);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [agentAvailabilityRefreshToken, setAgentAvailabilityRefreshToken] =
     useState(0);
@@ -127,8 +131,8 @@ function EditorAppInner() {
   }, []);
 
   const toggleBrowser = useCallback(() => {
-    setBrowserOpen((open) => !open);
-  }, []);
+    setBrowserOpen(!browserOpen);
+  }, [browserOpen, setBrowserOpen]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {

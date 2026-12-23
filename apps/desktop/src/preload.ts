@@ -110,6 +110,12 @@ const api: ComposerDesktopApi = {
     loadRecovery: () => ipcRenderer.invoke(IPC_CHANNELS.projectRecovery),
     setDirty: (state) =>
       ipcRenderer.invoke(IPC_CHANNELS.projectSetDirty, state),
+    setViewState: (viewState, projectGeneration) =>
+      ipcRenderer.invoke(
+        IPC_CHANNELS.projectSetViewState,
+        viewState,
+        projectGeneration,
+      ),
     syncPreviewManifest: (manifest, syncToken) =>
       ipcRenderer.invoke(
         IPC_CHANNELS.projectSyncPreviewManifest,
