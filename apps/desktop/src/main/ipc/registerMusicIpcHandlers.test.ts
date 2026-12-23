@@ -27,6 +27,7 @@ const draftCompositionPlan = vi.fn();
 const inpaintMusic = vi.fn();
 const separateMusicStems = vi.fn();
 const generateMusicWithReference = vi.fn();
+const listen = vi.fn();
 const progressEmit = vi.fn();
 const progressRelease = vi.fn();
 
@@ -89,6 +90,7 @@ async function registerHandlers(registry: MusicRequestRegistry) {
       finetuneSelection: { resolveForGeneration } as never,
       selection: { get: async () => "elevenlabs", set: vi.fn() },
     }),
+    { listen },
     registry,
   );
 }
@@ -1148,5 +1150,24 @@ describe("registerMusicIpcHandlers generate with reference", () => {
       },
     );
     expect(generateMusicWithDetailedStream).not.toHaveBeenCalled();
+  });
+
+  it("never lets Gemini listen without the user's yes", async () => {
+    const request = {
+      requestId: REQUEST_ID,
+      wav: new Uint8Array(100),
+      tempoBpm: 120,
+      beatsPerBar: 4,
+      bars: 2,
+    };
+    listen.mockResolvedValue({ summary: "A loop" });
+    const handler = handlers.get(IPC_CHANNELS.musicListen)!;
+
+    await expect(handler({}, request)).rejects.toThrow();
+    expect(listen).not.toHaveBeenCalled();
+
+    await expect(handler({}, { ...request, confirmUpload: true })).resolves.toEqual({
+      summary: "A loop",
+    });
   });
 });

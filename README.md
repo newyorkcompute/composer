@@ -19,6 +19,7 @@
 Most AI music tools are one-shot generators: you get a clip, and then you're stuck. Composer is a desktop DAW you can stay inside. Bring your own audio, ask for a part that fits it, change a few bars, and keep going.
 
 - **Layers that fit:** select some bars, ask for "a warm bassline", and get it on its own track, in time (with Google Lyria)
+- **A second pair of ears:** ask what the chords are, or what a loop is missing, and Gemini listens to the bars you select
 - **Takes:** say "try again" or "less busy" and the clip keeps every version. Switch between them while the song plays, at matched loudness
 - **Edits that stay put:** regenerate only the bars you select and keep the rest of the clip
 - **Loops that lock:** drop in a loop and it matches the project tempo
@@ -67,7 +68,7 @@ Open **Composer → Settings…** (`Cmd/Ctrl+,`) to add keys. They are encrypted
 
 | Service | Used for | `.env` key |
 | --- | --- | --- |
-| Google Gemini | Composer chat (Gemini 4 Neon) and Lyria music generation, both with one paid key | `GEMINI_API_KEY` |
+| Google Gemini | Composer chat (Gemini 4 Neon), listening to your audio, and Lyria music generation, all with one paid key | `GEMINI_API_KEY` |
 | OpenAI | Composer chat, instead of Gemini | `OPENAI_API_KEY` |
 | ElevenLabs | Music generation. Needs a paid account | `ELEVENLABS_API_KEY` |
 
@@ -85,7 +86,7 @@ Pick Lyria or ElevenLabs for music in Settings or in the chat panel. Until you p
 | Composition plans, up to 10 minutes | No | Yes |
 | Sound Profiles | No | Yes |
 
-Chat asks before it uploads your audio. Generating from a prompt also costs money, but starts without asking. Tracks named as vocals are left out of layer uploads, because Lyria rejects vocals.
+Chat asks before it uploads your audio. Listening always goes to Google Gemini, whichever services you pick for chat and music, and includes vocals. Gemini can mishear, and does not notice wrong notes or bad timing. Generating from a prompt also costs money, but starts without asking. Tracks named as vocals are left out of layer uploads, because Lyria rejects vocals.
 
 ### Custom OpenAI endpoints
 

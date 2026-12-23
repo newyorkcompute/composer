@@ -18,6 +18,10 @@ import {
   type MusicLayerResult,
 } from "@composer/desktop/shared/music-layer-schema";
 import {
+  musicListenRequestSchema,
+  type MusicListenResult,
+} from "@composer/desktop/shared/music-listen-schema";
+import {
   isMusicReferenceConditioningConfirmationRequiredEnvelope,
   musicReferenceConditioningRequestSchema,
 } from "@composer/desktop/shared/music-reference-conditioning-schema";
@@ -44,6 +48,7 @@ import {
   MusicNotConfiguredError,
   type MusicStemSeparationResult,
 } from "../music-service";
+import type { AudioListeningService } from "../audio-listening-service";
 import type { ProjectService } from "../project-service";
 import type { TrustedWindow } from "./trusted-window";
 
@@ -162,6 +167,7 @@ export function registerMusicIpcHandlers(
   trustedWindow: TrustedWindow,
   service: ProjectService,
   musicProviders: MusicProviderRegistry,
+  audioListening: Pick<AudioListeningService, "listen">,
   registry: MusicRequestRegistry = defaultMusicRequestRegistry,
 ): void {
   ipcMain.handle(IPC_CHANNELS.musicGenerate, async (event, input: unknown) => {
@@ -348,6 +354,25 @@ export function registerMusicIpcHandlers(
         throw error;
       }
       return toMusicIpcResult<MusicLayerResult>(error);
+    } finally {
+      registry.release(request.requestId);
+    }
+  });
+
+  ipcMain.handle(IPC_CHANNELS.musicListen, async (event, input: unknown) => {
+    trustedWindow(event);
+    const request = musicListenRequestSchema.parse(input);
+    const signal = registry.register(request.requestId);
+    try {
+      return await audioListening.listen(request, signal);
+    } catch (error) {
+      if (
+        error instanceof MusicCancelledError ||
+        error instanceof MusicNotConfiguredError
+      ) {
+        throw error;
+      }
+      return toMusicIpcResult<MusicListenResult>(error);
     } finally {
       registry.release(request.requestId);
     }

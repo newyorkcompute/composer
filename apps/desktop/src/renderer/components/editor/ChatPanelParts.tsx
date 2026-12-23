@@ -43,6 +43,7 @@ const TOOL_LABELS: Record<string, string> = {
   generateAudioFromPlan: "Composing full arrangement",
   inpaintAudioSelection: "Regenerating audio selection",
   generateAudioWithReference: "Generating audio with reference conditioning",
+  listenToAudio: "Listening",
   addLayer: "Writing a layer that fits",
   switchTake: "Switching takes",
   separateAudioStems: "Separating audio stems",
