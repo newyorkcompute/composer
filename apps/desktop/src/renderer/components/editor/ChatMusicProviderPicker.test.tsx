@@ -39,6 +39,7 @@ function createComposerMock(): ComposerDesktopApi {
       },
     },
     settings: {
+      setChatProvider: vi.fn(),
       getOpenAi: vi.fn(),
       setOpenAi: vi.fn(),
       removeOpenAi: vi.fn(),

@@ -13,7 +13,13 @@ import {
   type GeminiSettingsFeedback,
 } from "./gemini-settings-ui";
 
-export function GeminiSettingsSection() {
+interface GeminiSettingsSectionProps {
+  onKeyChange?: () => void;
+}
+
+export function GeminiSettingsSection({
+  onKeyChange,
+}: GeminiSettingsSectionProps) {
   const [status, setStatus] = useState<GeminiSettingsStatus | null>(null);
   const [apiKey, setApiKey] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -51,6 +57,7 @@ export function GeminiSettingsSection() {
       setStatus(nextStatus);
       setApiKey("");
       void refreshMusicProviderSelection();
+      onKeyChange?.();
       setFeedback({
         tone: "success",
         message: "API key saved in encrypted local storage.",
@@ -98,6 +105,7 @@ export function GeminiSettingsSection() {
       setStatus(nextStatus);
       setApiKey("");
       void refreshMusicProviderSelection();
+      onKeyChange?.();
       setFeedback({
         tone: "success",
         message:
@@ -138,7 +146,8 @@ export function GeminiSettingsSection() {
           </div>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             Your key is encrypted by the operating system and is never saved in
-            a Composer project. Lyria 4 requires a paid Gemini API key.
+            a Composer project. Lyria 4 and Gemini chat require a paid Gemini API
+            key.
           </p>
         </div>
       </div>

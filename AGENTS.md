@@ -28,7 +28,7 @@ Run tasks from the repo root with `npm run <task>`: `dev`, `test`, `typecheck`, 
 
 For a change the user can see or hear, run the app with the `verify-composer` skill and attach screenshots or a short video to the PR. Tests and CI are enough for changes with no visible behavior.
 
-Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making real ones.
+Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making real ones.
 
 # Agent delegation
 

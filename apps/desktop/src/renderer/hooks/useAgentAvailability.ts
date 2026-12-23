@@ -2,10 +2,12 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import type { ChatProviderId } from "../../shared/chat-provider";
+
 export type AgentAvailabilityState =
   | { status: "loading" }
   | { status: "configured" }
-  | { status: "unconfigured" }
+  | { status: "unconfigured"; providerId: ChatProviderId | null }
   | { status: "error"; message: string };
 
 export function useAgentAvailability(refreshToken = 0) {
@@ -25,7 +27,7 @@ export function useAgentAvailability(refreshToken = 0) {
       setAvailability(
         status.configured
           ? { status: "configured" }
-          : { status: "unconfigured" },
+          : { status: "unconfigured", providerId: status.providerId },
       );
     } catch (error) {
       if (requestId !== requestIdRef.current) {

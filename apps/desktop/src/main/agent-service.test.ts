@@ -22,6 +22,15 @@ const baseRequest: AgentStreamRequest = {
   context: buildCompactProjectContext(DEMO_PROJECT),
 };
 
+const chatModel = {
+  model: "test-model",
+  redact: (text: string) => text.replaceAll("sk-super-secret", "[REDACTED]"),
+};
+const chatProvider = {
+  getStatus: async () => ({ providerId: "openai" as const, configured: true }),
+  resolveModel: async () => chatModel,
+};
+
 describe("AgentService", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -51,11 +60,7 @@ describe("AgentService", () => {
       },
     });
     const service = new AgentService({
-      resolveConfig: async () => ({
-        apiKey: "sk-live",
-        baseURL: "https://api.openai.com/v1",
-        model: "gpt-5.4-mini",
-      }),
+      chatProvider,
       getActiveMusicProviderId: () => "lyria",
       streamText,
     });
@@ -85,11 +90,7 @@ describe("AgentService", () => {
         toUIMessageStream: async function* () {},
       });
       const service = new AgentService({
-        resolveConfig: async () => ({
-          apiKey: "sk-live",
-          baseURL: "https://api.openai.com/v1",
-          model: "gpt-5.4-mini",
-        }),
+        chatProvider,
         streamText,
       });
       await service.stream(
@@ -156,17 +157,9 @@ describe("AgentService", () => {
     });
   });
 
-  it("reports configured status from injected resolver", async () => {
-    const service = new AgentService({
-      getStatus: async () => ({ configured: true }),
-    });
-
-    await expect(service.isConfigured()).resolves.toBe(true);
-  });
-
   it("throws when streaming without configuration", async () => {
     const service = new AgentService({
-      resolveConfig: async () => null,
+      chatProvider: { ...chatProvider, resolveModel: async () => null },
     });
 
     await expect(
@@ -182,15 +175,10 @@ describe("AgentService", () => {
       },
     });
     const service = new AgentService({
-      resolveConfig: async () =>
-        configured
-          ? {
-              apiKey: "sk-live",
-              baseURL: "https://api.openai.com/v1",
-              model: "gpt-5.4-mini",
-            }
-          : null,
-      getStatus: async () => ({ configured }),
+      chatProvider: {
+        ...chatProvider,
+        resolveModel: async () => (configured ? chatModel : null),
+      },
       streamText,
     });
 
@@ -221,11 +209,7 @@ describe("AgentService", () => {
       .spyOn(console, "error")
       .mockImplementation(() => undefined);
     const service = new AgentService({
-      resolveConfig: async () => ({
-        apiKey: "sk-super-secret",
-        baseURL: "https://api.openai.com/v1",
-        model: "gpt-5.4-mini",
-      }),
+      chatProvider,
       streamText,
     });
 
@@ -259,11 +243,7 @@ describe("AgentService", () => {
     }));
     const send = vi.fn();
     const service = new AgentService({
-      resolveConfig: async () => ({
-        apiKey: "sk-live",
-        baseURL: "https://api.openai.com/v1",
-        model: "gpt-5.4-mini",
-      }),
+      chatProvider,
       streamText,
     });
 

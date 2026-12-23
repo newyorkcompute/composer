@@ -67,11 +67,13 @@ Open **Composer → Settings…** (`Cmd/Ctrl+,`) to add keys. They are encrypted
 
 | Service | Used for | `.env` key |
 | --- | --- | --- |
-| OpenAI | Composer chat. Not needed for MCP clients or the composition plan editor | `OPENAI_API_KEY` |
-| Google Lyria | Music generation. Needs a paid Gemini key | `GEMINI_API_KEY` |
+| Google Gemini | Composer chat (Gemini 4 Neon) and Lyria music generation, both with one paid key | `GEMINI_API_KEY` |
+| OpenAI | Composer chat, instead of Gemini | `OPENAI_API_KEY` |
 | ElevenLabs | Music generation. Needs a paid account | `ELEVENLABS_API_KEY` |
 
-Pick Lyria or ElevenLabs in Settings or in the chat panel. ElevenLabs is the default.
+Pick Gemini or OpenAI for chat in Settings. Until you pick one, Composer uses whichever has a key, and OpenAI if both do. MCP clients and the composition plan editor need neither.
+
+Pick Lyria or ElevenLabs for music in Settings or in the chat panel. ElevenLabs is the default.
 
 | | Google Lyria | ElevenLabs |
 | --- | --- | --- |

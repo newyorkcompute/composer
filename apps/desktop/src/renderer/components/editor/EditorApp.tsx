@@ -340,7 +340,7 @@ function EditorAppInner() {
     setPlanOpenRequest(null);
   }, []);
 
-  const handleOpenAiConfiguredChange = useCallback(() => {
+  const handleChatSettingsChange = useCallback(() => {
     setAgentAvailabilityRefreshToken((token) => token + 1);
   }, []);
 
@@ -525,7 +525,7 @@ function EditorAppInner() {
       <AppSettingsDialog
         open={settingsOpen}
         onOpenChange={setSettingsOpen}
-        onOpenAiConfiguredChange={handleOpenAiConfiguredChange}
+        onChatSettingsChange={handleChatSettingsChange}
       />
     </div>
   );

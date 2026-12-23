@@ -9,6 +9,7 @@
     "forge": "./forge.config.ts"
   },
   "dependencies": {
+    "@ai-sdk/google": "^3.0.156",
     "@ai-sdk/openai": "^3.0.146",
     "@ai-sdk/react": "^3.0.340",
     "@fontsource-variable/geist": "^5.2.9",

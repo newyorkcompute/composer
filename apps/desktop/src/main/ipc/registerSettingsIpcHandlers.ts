@@ -1,11 +1,14 @@
 import { ipcMain } from "electron";
 
+import { chatProviderIdSchema } from "../../shared/chat-provider";
+import type { MusicProviderId } from "../../shared/music-provider";
 import { musicProviderIdSchema } from "../../shared/music-provider-settings";
 import { IPC_CHANNELS } from "../../shared/ipc";
+import type { ChatProviderService } from "../chat-provider-service";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { GeminiSettingsService } from "../gemini-settings-service";
 import type { MusicProviderRegistry } from "../music-providers";
-import type { MusicProviderSelectionStore } from "../music-provider-selection-store";
+import type { ProviderSelectionStore } from "../provider-selection-store";
 import type { OpenAiSettingsService } from "../openai-settings-service";
 import type { TrustedWindow } from "./trusted-window";
 
@@ -15,7 +18,8 @@ export function registerSettingsIpcHandlers(
   openAiSettings: OpenAiSettingsService,
   geminiSettings: GeminiSettingsService,
   musicProviders: MusicProviderRegistry,
-  musicProviderSelection: MusicProviderSelectionStore,
+  musicProviderSelection: ProviderSelectionStore<MusicProviderId>,
+  chatProvider: ChatProviderService,
 ): void {
   ipcMain.handle(IPC_CHANNELS.settingsGetElevenLabs, (event) => {
     trustedWindow(event);
@@ -83,6 +87,13 @@ export function registerSettingsIpcHandlers(
       musicProviders.setActiveProviderId(activeProviderId);
       await musicProviderSelection.set(activeProviderId);
       return { activeProviderId };
+    },
+  );
+  ipcMain.handle(
+    IPC_CHANNELS.settingsSetChatProvider,
+    (event, providerId: unknown) => {
+      trustedWindow(event);
+      return chatProvider.select(chatProviderIdSchema.parse(providerId));
     },
   );
 }

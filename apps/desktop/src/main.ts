@@ -13,18 +13,21 @@ import started from "electron-squirrel-startup";
 
 import { appMetadata } from "./app-metadata";
 import { AgentService } from "./main/agent-service";
+import { ChatProviderService } from "./main/chat-provider-service";
 import { ChatStore } from "./main/chat-store";
 import { ElevenLabsCredentialStore } from "./main/elevenlabs-credential-store";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { GeminiCredentialStore } from "./main/gemini-credential-store";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
 import { createMusicProviderRegistry } from "./main/music-providers";
-import { MusicProviderSelectionStore } from "./main/music-provider-selection-store";
 import { OpenAiCredentialStore } from "./main/openai-credential-store";
 import { OpenAiSettingsService } from "./main/openai-settings-service";
+import { ProviderSelectionStore } from "./main/provider-selection-store";
 import { MusicFinetuneSelectionService } from "./main/music-finetune-selection-service";
 import { MusicFinetuneSelectionStore } from "./main/music-finetune-selection-store";
 import { MusicFinetuneService } from "./main/music-finetune-service";
+import { chatProviderIdSchema } from "./shared/chat-provider";
+import { musicProviderIdSchema } from "./shared/music-provider-settings";
 import { registerIpcHandlers, type MainAppState } from "./main/ipc";
 import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
 import { RendererEditorToolBridge } from "./main/mcp/renderer-tool-bridge";
@@ -426,6 +429,7 @@ const createWindow = () => {
          typeof window.composer?.settings?.testGemini === "function" &&
          typeof window.composer?.settings?.getMusicProvider === "function" &&
          typeof window.composer?.settings?.setMusicProvider === "function" &&
+         typeof window.composer?.settings?.setChatProvider === "function" &&
          typeof window.composer?.settings?.getOpenAi === "function" &&
          typeof window.composer?.settings?.setOpenAi === "function" &&
          typeof window.composer?.settings?.removeOpenAi === "function" &&
@@ -492,8 +496,9 @@ app.whenReady().then(async () => {
     safeStorage,
   );
   const geminiSettingsService = new GeminiSettingsService(geminiCredentialStore);
-  const musicProviderSelection = new MusicProviderSelectionStore(
-    app.getPath("userData"),
+  const musicProviderSelection = new ProviderSelectionStore(
+    path.join(app.getPath("userData"), "music-provider-selection.json"),
+    musicProviderIdSchema,
   );
   const openAiCredentialStore = new OpenAiCredentialStore(
     app.getPath("userData"),
@@ -514,18 +519,16 @@ app.whenReady().then(async () => {
     geminiSettings: geminiSettingsService,
     activeProviderId: await musicProviderSelection.get(),
   });
+  const chatProvider = new ChatProviderService({
+    openAi: openAiSettingsService,
+    gemini: geminiSettingsService,
+    selection: new ProviderSelectionStore(
+      path.join(app.getPath("userData"), "chat-provider-selection.json"),
+      chatProviderIdSchema,
+    ),
+  });
   const agentService = new AgentService({
-    resolveConfig: async () => {
-      try {
-        return await openAiSettingsService.resolveConfig();
-      } catch {
-        return null;
-      }
-    },
-    getStatus: async () => {
-      const status = await openAiSettingsService.getStatus();
-      return { configured: status.configured };
-    },
+    chatProvider,
     getActiveMusicProviderId: () => musicProviders.getActiveProviderId(),
   });
   const chatStore = new ChatStore(() => projectService!.getCurrentProjectDirectory());
@@ -553,6 +556,7 @@ app.whenReady().then(async () => {
     geminiSettings: geminiSettingsService,
     musicProviders,
     musicProviderSelection,
+    chatProvider,
     openAiSettings: openAiSettingsService,
     finetuneService,
     finetuneSelection: finetuneSelectionService,

@@ -31,7 +31,7 @@ export function OpenAiSettingsHeader({
           </Badge>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          Composer chat streams through OpenAI from the main process. Your key is
+          Answers Composer chat when OpenAI is the chat provider. Your key is
           encrypted by the operating system and is never saved in a Composer
           project.
         </p>
