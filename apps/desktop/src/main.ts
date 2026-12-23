@@ -13,6 +13,7 @@ import started from "electron-squirrel-startup";
 
 import { appMetadata } from "./app-metadata";
 import { AgentService } from "./main/agent-service";
+import { AudioListeningService } from "./main/audio-listening-service";
 import { ChatProviderService } from "./main/chat-provider-service";
 import { ChatStore } from "./main/chat-store";
 import { ElevenLabsCredentialStore } from "./main/elevenlabs-credential-store";
@@ -554,6 +555,7 @@ app.whenReady().then(async () => {
     geminiSettings: geminiSettingsService,
     musicProviders,
     chatProvider,
+    audioListening: new AudioListeningService(geminiSettingsService),
     openAiSettings: openAiSettingsService,
     finetuneService,
     finetuneSelection: finetuneSelectionService,

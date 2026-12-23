@@ -1,3 +1,4 @@
+import type { MusicListenRequest, MusicListenResult } from "./music-listen-schema";
 import type { MusicLayerRequest, MusicLayerResult } from "./music-layer-schema";
 import type {
   CompositionPlan,
@@ -73,6 +74,7 @@ export const IPC_CHANNELS = {
   musicInpaint: "music:inpaint",
   musicGenerateWithReference: "music:generate-with-reference",
   musicAddLayer: "music:add-layer",
+  musicListen: "music:listen",
   musicSeparateStems: "music:separate-stems",
   musicPlan: "music:plan",
   musicCancel: "music:cancel",
@@ -251,6 +253,10 @@ export interface ComposerDesktopApi {
     addLayer(
       request: MusicLayerRequest,
     ): Promise<MusicLayerResult | MusicProviderFailureEnvelope>;
+    /** Uploads audio for Gemini to describe, whichever provider makes music. */
+    listen(
+      request: MusicListenRequest,
+    ): Promise<MusicListenResult | MusicProviderFailureEnvelope>;
     separateStems(
       request: MusicStemSeparationRequest,
     ): Promise<

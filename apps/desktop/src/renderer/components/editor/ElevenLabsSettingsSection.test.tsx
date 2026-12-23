@@ -19,6 +19,7 @@ function createComposerMock(): ComposerDesktopApi {
       inpaint: vi.fn(),
       generateWithReference: vi.fn(),
       addLayer: vi.fn(),
+      listen: vi.fn(),
       separateStems: vi.fn(),
       plan: vi.fn(),
       cancel: vi.fn(),

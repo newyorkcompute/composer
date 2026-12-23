@@ -103,6 +103,7 @@ import {
 } from "@/lib/agent/chat-tools-add-layer";
 import { runMixTracks } from "@/lib/agent/chat-tools-mix";
 import { runAnalyzeAudioTool } from "@/lib/agent/chat-tools-analyze-audio";
+import { runListenToAudio } from "@/lib/agent/chat-tools-listen";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
   registerPendingPreviewAsset,
@@ -1328,6 +1329,22 @@ export async function executeChatTool(
         input as Parameters<typeof runSwitchTake>[0],
         deps,
       );
+    case "listenToAudio":
+      try {
+        return await runListenToAudio(
+          input as Parameters<typeof runListenToAudio>[0],
+          deps,
+        );
+      } catch (error) {
+        if (isMusicCancelledError(error)) {
+          return { status: "cancelled", reason: "Listening was stopped." };
+        }
+        if (error instanceof MusicGenerationError) {
+          return musicProviderFailureResult(error);
+        }
+        throw error;
+      }
+
     case "addLayer":
       try {
         return await runAddLayer(
