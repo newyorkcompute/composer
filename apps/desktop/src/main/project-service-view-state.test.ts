@@ -15,7 +15,8 @@ vi.mock("electron", () => ({
 }));
 
 import { DEMO_PROJECT } from "../renderer/lib/project";
-import { ProjectService } from "./project-service";
+import { createTestProjectService } from "../test/project-service";
+import type { ProjectService } from "./project-service";
 import { VIEW_STATE_FILENAME } from "./project-view-state";
 import { PROJECT_FILENAME } from "./recovery-autosave";
 
@@ -26,7 +27,7 @@ let root: string;
 
 /** Each launch shares the user data directory, like quitting and reopening the app. */
 async function launch(): Promise<ProjectService> {
-  const service = new ProjectService(path.join(root, "user-data"));
+  const service = createTestProjectService(path.join(root, "user-data"));
   await service.initialize();
   return service;
 }

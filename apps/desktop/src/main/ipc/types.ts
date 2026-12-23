@@ -12,6 +12,7 @@ import type { MusicProviderRegistry } from "../music-providers";
 import type { OpenAiSettingsService } from "../openai-settings-service";
 import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
 import type { MusicFinetuneService } from "../music-finetune-service";
+import type { ProjectsFolder } from "../projects-folder";
 import type { ProjectService } from "../project-service";
 import type { SampleLibraryService } from "../sample-library-service";
 
@@ -31,6 +32,7 @@ export interface RegisterIpcHandlersDeps {
   getMainWindow: () => BrowserWindow | null;
   appState: MainAppState;
   projectService: ProjectService;
+  projectsFolder: ProjectsFolder;
   sampleLibrary: SampleLibraryService;
   settings: ElevenLabsSettingsService;
   geminiSettings: GeminiSettingsService;

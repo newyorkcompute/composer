@@ -42,6 +42,20 @@ describe("projectReducer", () => {
     expect(state.preview).toBeNull();
   });
 
+  it("renames the project without an edit, and keeps the name through undo and redo", () => {
+    const mute = { type: "SET_TRACK_MUTE", trackId: "trk-drums", mute: true } as const;
+    const edited = projectReducer(createInitialStore(), mute);
+    const renamed = projectReducer(edited, { type: "RENAME_PROJECT", name: "Night Song" });
+    expect(renamed.committed.name).toBe("Night Song");
+    expect(isProjectContentDirty(renamed, edited.contentRevision)).toBe(false);
+    expect(projectReducer(renamed, { type: "RENAME_PROJECT", name: "Night Song" })).toBe(renamed);
+
+    const undone = projectReducer(renamed, { type: "UNDO" });
+    expect(undone.committed.name).toBe("Night Song");
+    const again = projectReducer(undone, { type: "RENAME_PROJECT", name: "Dawn" });
+    expect(projectReducer(again, { type: "REDO" }).committed.name).toBe("Dawn");
+  });
+
   it("tracks mute, solo, volume, pan, and master volume immutably", () => {
     let state = createInitialStore();
     state = projectReducer(state, {

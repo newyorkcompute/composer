@@ -28,7 +28,7 @@ vi.mock("electron", () => ({
 
 import { DEMO_PROJECT } from "../renderer/lib/project";
 import { MAX_IMPORT_FILE_BYTES } from "../shared/import-limits";
-import { ProjectService } from "./project-service";
+import { createTestProjectService } from "../test/project-service";
 
 const tempDirs: string[] = [];
 
@@ -66,7 +66,7 @@ describe("ProjectService path imports", () => {
     await truncate(filePath, MAX_IMPORT_FILE_BYTES + 1);
     expect((await stat(filePath)).size).toBe(MAX_IMPORT_FILE_BYTES + 1);
 
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const operation =
       kind === "audio"
@@ -81,7 +81,7 @@ describe("ProjectService exportWav", () => {
   it("writes WAV bytes when save dialog returns a path", async () => {
     const userData = await makeTempDir();
     const exportPath = path.join(await makeTempDir(), "bounce.wav");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     showSaveDialog.mockResolvedValue({ canceled: false, filePath: exportPath });
 
@@ -94,7 +94,7 @@ describe("ProjectService exportWav", () => {
 
   it("returns false when save dialog is canceled", async () => {
     const userData = await makeTempDir();
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     showSaveDialog.mockResolvedValue({ canceled: true });
 
@@ -108,7 +108,7 @@ describe("ProjectService exportWavStems", () => {
   it("writes stem files into the chosen directory", async () => {
     const userData = await makeTempDir();
     const exportDir = await makeTempDir();
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     showOpenDialog.mockResolvedValue({ canceled: false, filePaths: [exportDir] });
 
@@ -130,7 +130,7 @@ describe("ProjectService exportWavStems", () => {
 
   it("returns false when directory picker is canceled", async () => {
     const userData = await makeTempDir();
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     showOpenDialog.mockResolvedValue({ canceled: true });
 
@@ -174,7 +174,7 @@ describe("ProjectService recent", () => {
       ]),
     );
 
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     const result = await service.recent();
 
     expect(result).toEqual([
@@ -210,7 +210,7 @@ describe("ProjectService recent", () => {
       JSON.stringify(projects),
     );
 
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     const result = await service.recent();
 
     expect(result).toHaveLength(10);
@@ -223,7 +223,7 @@ describe("ProjectService recent", () => {
     const userData = await makeTempDir();
     await writeFile(path.join(userData, "recent-projects.json"), "{ not json");
 
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
 
     await expect(service.recent()).resolves.toEqual([]);
   });
@@ -233,7 +233,7 @@ describe("ProjectService asset operation serialization", () => {
   it("copies a complete concurrent staged write during Save As", async () => {
     const userData = await makeTempDir();
     const target = path.join(await makeTempDir(), "saved-project");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     showSaveDialog.mockResolvedValue({ canceled: false, filePath: target });
 
@@ -242,7 +242,7 @@ describe("ProjectService asset operation serialization", () => {
     const savePromise = service.saveAs({} as never, DEMO_PROJECT);
     const [imported, saved] = await Promise.all([importPromise, savePromise]);
 
-    expect(saved).toEqual({ saved: true });
+    expect(saved).toEqual({ saved: true, name: "saved-project" });
     const copied = new Uint8Array(
       await readFile(path.join(target, imported.assetPath)),
     );
@@ -252,7 +252,7 @@ describe("ProjectService asset operation serialization", () => {
   it("migrates staged ownership and permits stale-token cleanup only for its asset", async () => {
     const userData = await makeTempDir();
     const target = path.join(await makeTempDir(), "saved-project");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const imported = await service.importAudioFromBytes(
       "take.wav",

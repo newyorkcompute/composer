@@ -23,6 +23,14 @@ describe("project store subscriptions", () => {
     expect(next.contentRevision).toBe(initial.contentRevision);
   });
 
+  it("detects a new project name, which has no content revision of its own", () => {
+    const initial = createInitialStore();
+    const next = projectReducer(initial, { type: "RENAME_PROJECT", name: "Night Song" });
+
+    expect(contentSnapshotChanged(initial, next)).toBe(true);
+    expect(next.contentRevision).toBe(initial.contentRevision);
+  });
+
   it("notifies only selection listeners for SET_SELECTION", () => {
     const store = createInitialStore();
     const subscriptions = new ProjectStoreSubscriptions(store, false, false);

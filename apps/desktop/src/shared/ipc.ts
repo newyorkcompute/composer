@@ -36,6 +36,7 @@ import type {
 } from "./mcp";
 import type { Project } from "../renderer/lib/project";
 import type { SyncPreviewManifestInput } from "./preview-manifest";
+import type { ProjectsFolderStatus } from "./projects-folder";
 import type { ProjectViewState } from "./project-view-state";
 import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import type { MusicInpaintConfirmationRequiredEnvelope } from "@composer/desktop/shared/music-inpaint-schema";
@@ -103,6 +104,9 @@ export const IPC_CHANNELS = {
   settingsSetOpenAi: "settings:openai:set",
   settingsRemoveOpenAi: "settings:openai:remove",
   settingsTestOpenAi: "settings:openai:test",
+  settingsGetProjectsFolder: "settings:projects-folder:get",
+  settingsChooseProjectsFolder: "settings:projects-folder:choose",
+  settingsResetProjectsFolder: "settings:projects-folder:reset",
   projectOpen: "project:open",
   projectSave: "project:save",
   projectSaveAs: "project:save-as",
@@ -188,6 +192,8 @@ export interface ImportContext {
 
 export interface SaveProjectResult {
   saved: true;
+  /** What the project is called now. Save As names it after its folder. */
+  name: string;
 }
 
 export interface RejectPreviewManifestResult {
@@ -331,6 +337,10 @@ export interface ComposerDesktopApi {
     setMusicProvider(
       providerId: MusicProviderId,
     ): Promise<MusicProviderSettingsStatus>;
+    getProjectsFolder(): Promise<ProjectsFolderStatus>;
+    /** Asks the user for a folder. Null if they cancel. */
+    chooseProjectsFolder(): Promise<ProjectsFolderStatus | null>;
+    resetProjectsFolder(): Promise<ProjectsFolderStatus>;
   };
   projects: {
     open(): Promise<OpenProjectResult | null>;

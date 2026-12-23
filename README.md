@@ -100,7 +100,7 @@ There is no password, so any program on your computer can connect, including to 
 
 ## Projects
 
-A project is a folder:
+New projects are saved in `Composer` inside your Music folder. Change that under **Settings → Projects folder**, or use **File → Save As…** to put one project somewhere else. A project is a folder:
 
 ```text
 My Song.composer-project/

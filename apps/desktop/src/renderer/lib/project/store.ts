@@ -93,6 +93,21 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     case "LOAD_PROJECT":
       return createInitialStore(action.project);
 
+    case "RENAME_PROJECT": {
+      if (state.committed.name === action.name) return state;
+      // The name follows the saved folder, so it isn't an edit and undo keeps it.
+      const renamed = (entry: HistoryEntry): HistoryEntry => ({
+        ...entry,
+        project: { ...entry.project, name: action.name },
+      });
+      return {
+        ...state,
+        committed: { ...state.committed, name: action.name },
+        past: state.past.map(renamed),
+        future: state.future.map(renamed),
+      };
+    }
+
     case "SET_SELECTION":
       return {
         ...state,

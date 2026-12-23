@@ -1,6 +1,5 @@
 import { randomUUID } from "node:crypto";
 import {
-  access,
   cp,
   mkdir,
   readFile,
@@ -48,6 +47,12 @@ import {
   readProjectAsset,
   writeProjectAsset,
 } from "./project-asset-write";
+import { pathExists } from "./path-exists";
+import {
+  freeProjectDirectory,
+  projectNameFromDirectory,
+  type ProjectsFolder,
+} from "./projects-folder";
 import { runManualSaveWithBackup } from "./project-manual-backup";
 import { readProjectViewState, VIEW_STATE_FILENAME } from "./project-view-state";
 import { deleteRemovedTakes } from "./removed-take-cleanup";
@@ -81,27 +86,8 @@ function safeFilename(filename: string): string {
   return `${stem}-${randomUUID().slice(0, 8)}${extension}`;
 }
 
-function projectDirectoryName(name: string): string {
-  const normalized =
-    name
-      .normalize("NFKD")
-      .replace(/[^a-zA-Z0-9._-]+/g, "-")
-      .replace(/^-+|-+$/g, "")
-      .toLowerCase() || "untitled";
-  return `${normalized}.composer-project`;
-}
-
 function assertAssetPath(assetPath: string): string {
   return assertRelativeAssetPath(assetPath);
-}
-
-async function exists(filePath: string): Promise<boolean> {
-  try {
-    await access(filePath);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function assetUrl(relativePath: string): string {
@@ -133,7 +119,10 @@ export class ProjectService {
   /** Coalesces Strict Mode / duplicate IPC so the recovery dialog shows once. */
   private recoveryOffer: Promise<OpenProjectResult | null> | null = null;
 
-  constructor(private readonly userDataDirectory: string) {
+  constructor(
+    private readonly userDataDirectory: string,
+    private readonly projectsFolder: ProjectsFolder,
+  ) {
     this.assetRoot = path.join(
       userDataDirectory,
       "working-projects",
@@ -344,8 +333,13 @@ export class ProjectService {
   }
 
   async open(parent: BrowserWindow): Promise<OpenProjectResult | null> {
+    const folder =
+      (await this.currentParentDirectory()) ??
+      (await this.projectsFolder.getStatus()).path;
     const result = await dialog.showOpenDialog(parent, {
       title: "Open Composer project",
+      // Without a path, the system starts where the user last opened something.
+      ...((await pathExists(folder)) && { defaultPath: folder }),
       message: `Choose a project folder containing ${PROJECT_FILENAME}.`,
       properties: ["openDirectory"],
     });
@@ -396,9 +390,11 @@ export class ProjectService {
     parent: BrowserWindow,
     project: Project,
   ): Promise<SaveProjectResult | null> {
+    const folder =
+      (await this.currentParentDirectory()) ?? (await this.projectsFolder.prepare());
     const result = await dialog.showSaveDialog(parent, {
       title: "Save Composer project",
-      defaultPath: projectDirectoryName(project.name),
+      defaultPath: await freeProjectDirectory(folder, project.name),
       buttonLabel: "Save Project",
     });
     if (result.canceled || !result.filePath) return null;
@@ -417,7 +413,10 @@ export class ProjectService {
       );
       await migratePreviewManifest(oldAssetRoot, targetDirectory);
       await this.writeViewState(targetDirectory);
-      const saved = await this.writeProject(targetDirectory, project);
+      const saved = await this.writeProject(targetDirectory, {
+        ...project,
+        name: projectNameFromDirectory(targetDirectory) || project.name,
+      });
       await this.cleanupWorkingRoot(oldAssetRoot);
       return saved;
     });
@@ -439,7 +438,7 @@ export class ProjectService {
       if (projectGeneration !== this.projectGeneration) return;
       this.viewState = viewState;
       await this.writeViewState(this.assetRoot);
-      if (await exists(path.join(this.recoveryDirectory, PROJECT_FILENAME))) {
+      if (await pathExists(path.join(this.recoveryDirectory, PROJECT_FILENAME))) {
         await this.writeViewState(this.recoveryDirectory);
       }
     });
@@ -459,7 +458,7 @@ export class ProjectService {
       this.recoveryDirectory,
       PROJECT_FILENAME,
     );
-    if (!(await exists(recoveryFile))) return null;
+    if (!(await pathExists(recoveryFile))) return null;
 
     const choice = await dialog.showMessageBox(parent, {
       type: "question",
@@ -760,13 +759,20 @@ export class ProjectService {
           typeof (item as RecentProject).openedAt === "string",
       );
       const availability = await Promise.all(
-        projects.map((project) => exists(project.filePath)),
+        projects.map((project) => pathExists(project.filePath)),
       );
       const available = projects.filter((_, index) => availability[index]);
       return available.slice(0, 10);
     } catch {
       return [];
     }
+  }
+
+  /** The folder that holds the open project, or null if it isn't saved or is gone. */
+  private async currentParentDirectory(): Promise<string | null> {
+    if (!this.currentProjectDirectory) return null;
+    const parent = path.dirname(this.currentProjectDirectory);
+    return (await pathExists(parent)) ? parent : null;
   }
 
   private async writeProject(
@@ -782,7 +788,7 @@ export class ProjectService {
     });
     await this.addRecent(project.name, filePath);
     await this.clearRecovery();
-    return { saved: true };
+    return { saved: true, name: project.name };
   }
 
   private async writeViewState(directory: string): Promise<void> {
@@ -807,7 +813,7 @@ export class ProjectService {
     const target = path.join(targetRoot, ASSETS_DIRECTORY);
     if (path.resolve(source) === path.resolve(target)) return;
     await mkdir(target, { recursive: true });
-    if (await exists(source)) {
+    if (await pathExists(source)) {
       await cp(source, target, { recursive: true, force: true });
     }
   }

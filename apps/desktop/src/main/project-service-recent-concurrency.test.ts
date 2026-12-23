@@ -25,7 +25,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
   };
 });
 
-import { ProjectService } from "./project-service";
+import { createTestProjectService } from "../test/project-service";
 
 const tempDirs: string[] = [];
 
@@ -65,7 +65,7 @@ describe("ProjectService recent concurrency", () => {
       });
     });
 
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     const recentPromise = service.recent();
 
     await vi.waitFor(() => {
