@@ -29,7 +29,8 @@ async function dropFile(page, { name, type, bytes }) {
             cancelable: true,
             dataTransfer,
             clientX: box.x + box.width / 2,
-            clientY: box.y + box.height / 2,
+            // Below the last track, where a drop makes a new one.
+            clientY: box.bottom - 80,
           }),
         );
       }
@@ -39,6 +40,9 @@ async function dropFile(page, { name, type, bytes }) {
     bytes.toString("base64"),
   );
 }
+
+const TRACK_COLOR_COUNT = 7;
+const TRACK_HEADER = ".editor-track-header";
 
 const KEYS_CLIP = '[aria-label^="Keys on Keys"]';
 const LOOP_CLIP = '[aria-label^="Loop on Loop"]';
@@ -125,7 +129,12 @@ export const SCENES = [
   },
   {
     id: "piano-roll",
-    open: (page) => pointAt(page, KEYS_CLIP, { count: 2 }),
+    open: async (page) => {
+      await pointAt(page, KEYS_CLIP, { count: 2 });
+      // Brings a C into view, the only white key with its name on it.
+      const grid = await page.waitForSelector(".editor-piano-roll-grid-scroll");
+      await grid.evaluate((element) => element.scrollBy(0, 40));
+    },
     shows: '[aria-label^="Note "]',
   },
   {
@@ -177,5 +186,24 @@ export const SCENES = [
     },
     shows: find("dialog", "Settings"),
     close: escape,
+  },
+  {
+    id: "every-track-color",
+    open: async (page) => {
+      const { length } = await page.$$(TRACK_HEADER);
+      for (let index = length; index < TRACK_COLOR_COUNT; index += 1) {
+        await dropFile(page, SONG_FILE);
+        await page.waitForSelector(`${TRACK_HEADER}[data-track-index="${index}"]`);
+      }
+    },
+    shows: `${TRACK_HEADER}[data-track-index="${TRACK_COLOR_COUNT - 1}"]`,
+  },
+  {
+    id: "muted-tracks",
+    open: (page) =>
+      page.$$eval('[aria-label="Mute track"]', (buttons) => {
+        for (const button of buttons) button.click();
+      }),
+    shows: ".editor-clip-row.is-inaudible",
   },
 ];
