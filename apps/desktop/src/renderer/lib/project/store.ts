@@ -8,8 +8,7 @@ import {
 } from "./helpers";
 import {
   removeTakesFromProject,
-  selectClipTake,
-  updateAudioClip,
+  selectTakeInProject,
 } from "./clip-takes";
 import { derivePostApplyMidiSelection } from "./apply-midi-selection";
 import { preflightCommitOnlySectionPatches } from "./preview-apply";
@@ -230,17 +229,13 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     }
 
     case "SELECT_CLIP_TAKE": {
-      const next = updateAudioClip(state.committed, action.clipId, (clip) =>
-        selectClipTake(clip, action.takeNumber),
-      );
+      const next = selectTakeInProject(state.committed, action.clipId, action.takeNumber);
       if (next === state.committed) return state;
       // Comparing takes is listening, not editing, so it does not fill up undo.
       // It holds for the whole history, or undoing an edit would switch back.
       let revision = nextRevision(state);
       const switched = (entry: HistoryEntry): HistoryEntry => {
-        const project = updateAudioClip(entry.project, action.clipId, (clip) =>
-          selectClipTake(clip, action.takeNumber),
-        );
+        const project = selectTakeInProject(entry.project, action.clipId, action.takeNumber);
         return project === entry.project
           ? entry
           : { project, contentRevision: revision++ };

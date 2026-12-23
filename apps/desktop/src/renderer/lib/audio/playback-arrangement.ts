@@ -48,7 +48,7 @@ export type PlaybackArrangement = Map<string, ScheduledClip>;
 
 /** Everything that changes how a clip sounds. Names, colors and locks are left out. */
 function clipSignature(clip: MidiClip | AudioClip, endBeat: number, instrumentId?: InstrumentId): string {
-  const sound: Partial<MidiClip & AudioClip> = { ...clip };
+  const sound: Record<string, unknown> = { ...clip };
   delete sound.name;
   delete sound.color;
   delete sound.locked;

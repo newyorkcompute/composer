@@ -82,6 +82,8 @@ export function buildRecordedMidiApply(args: {
   committed: Project;
   notes: readonly MidiNote[];
   startBeat: Beat;
+  /** Where the clip ends at the earliest. A bar after its start unless given. */
+  endBeat?: Beat;
   clipName?: string;
   selection: Selection;
   preferTrackId?: TrackId;
@@ -96,7 +98,7 @@ export function buildRecordedMidiApply(args: {
   // With the cycle on, a take can wrap round to before the beat it started on.
   const startBeat = Math.min(args.startBeat, ...notes.map((note) => note.startBeat));
   const endBeat = Math.max(
-    startBeat + committed.timeSignature.beatsPerBar,
+    args.endBeat ?? startBeat + committed.timeSignature.beatsPerBar,
     ...notes.map((note) => note.startBeat + note.durationBeats),
   );
   const durationBeats = endBeat - startBeat;

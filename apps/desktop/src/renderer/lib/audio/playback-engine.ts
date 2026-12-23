@@ -44,6 +44,7 @@ import {
   timelineBeatAt,
   timelineEndSeconds,
   timelinePassEndBeat,
+  timelineUnwrappedBeatAt,
   timelineWindows,
   type PlaybackTimeline,
   type ScheduleWindow,
@@ -117,6 +118,8 @@ export interface PlaybackSnapshot {
 /** A beat, and when it comes out of the speakers, on the `performance.now()` clock. */
 export interface SongPosition {
   beat: number;
+  /** The beat if a cycle ran on past its end instead of jumping back to its start. */
+  unwrappedBeat: number;
   heardAtMs: number;
 }
 
@@ -216,6 +219,7 @@ class PlaybackEngine {
   /** What the transport is playing; null whenever no segment is scheduled. */
   private arrangement: PlaybackArrangement | null = null;
   private arrangementSync = 0;
+  private silencedClipId: string | null = null;
 
   subscribe(listener: Listener): () => void {
     this.listeners.add(listener);
@@ -270,9 +274,10 @@ class PlaybackEngine {
       liveAudioContext().getOutputTimestamp();
     const startHeardAtMs = performanceTime + (startTime - contextTime) * 1000;
     const heardAtMs = Math.max(startHeardAtMs, atMs);
-    const secondsHeard = (heardAtMs - startHeardAtMs) / 1000;
+    const heardSeconds = this.timeline.startSeconds + (heardAtMs - startHeardAtMs) / 1000;
     return {
-      beat: timelineBeatAt(this.timeline, this.timeline.startSeconds + secondsHeard),
+      beat: timelineBeatAt(this.timeline, heardSeconds),
+      unwrappedBeat: timelineUnwrappedBeatAt(this.timeline, heardSeconds),
       heardAtMs,
     };
   }
@@ -451,6 +456,11 @@ class PlaybackEngine {
     const changed = this.applyNormalizedCycleConfig(cycleEnabled, cycleRange);
 
     if (changed && this.state === "playing") this.retimeline();
+  }
+
+  /** The range that playback repeats, or null when it does not. */
+  getActiveCycle(): CycleBeatRange | null {
+    return this.cycleEnabled ? this.cycleRange : null;
   }
 
   private applyMixLevels(
@@ -661,10 +671,25 @@ class PlaybackEngine {
     void this.syncArrangement();
   }
 
+  /** Leave a clip out of playback, such as one being recorded again. Null brings it back. */
+  silenceClip(clipId: string | null): void {
+    if (this.silencedClipId === clipId) return;
+    this.silencedClipId = clipId;
+    void this.syncArrangement();
+  }
+
+  private audibleArrangement(project: Project): PlaybackArrangement {
+    const arrangement = playbackArrangement(project, this.endBeat);
+    for (const [key, { clip }] of arrangement) {
+      if (clip.id === this.silencedClipId) arrangement.delete(key);
+    }
+    return arrangement;
+  }
+
   /** Silence clips whose source or track is about to be disposed. */
   private releaseReplacedSources(project: Project): void {
     if (!this.arrangement) return;
-    const next = playbackArrangement(project, this.endBeat);
+    const next = this.audibleArrangement(project);
     for (const [key, entry] of this.arrangement) {
       if (sharesPlaybackSource(entry, next.get(key), project.tempo)) continue;
       this.unscheduleClip(entry);
@@ -682,7 +707,7 @@ class PlaybackEngine {
     if (!project || playGeneration === null) return;
     const sync = ++this.arrangementSync;
 
-    const next = playbackArrangement(project, this.endBeat);
+    const next = this.audibleArrangement(project);
     await Promise.all(
       changedClipKeys(this.arrangement ?? new Map(), next).map((key) => {
         const entry = next.get(key);
@@ -849,7 +874,7 @@ class PlaybackEngine {
     const sharedEndBeat = Math.min(previousEndBeat, endBeat) - SCHEDULE_BOUNDARY_EPSILON;
     const beatAt = (seconds: number) =>
       currentBeat + (seconds - now) / timeline.secondsPerBeat;
-    const next = playbackArrangement(project, this.endBeat);
+    const next = this.audibleArrangement(project);
     this.swapClips(
       next,
       [...new Set([...this.arrangement.keys(), ...next.keys()])],
@@ -1213,7 +1238,7 @@ class PlaybackEngine {
 
   private schedulePlaybackSegment(project: Project, countInBeats = 0): void {
     this.segmentState.beginSegment();
-    this.arrangement = playbackArrangement(project, this.endBeat);
+    this.arrangement = this.audibleArrangement(project);
     const startSeconds = (countInBeats * 60) / project.tempo;
     this.timeline = this.createTimeline(project, startSeconds);
     this.scheduleCountIn(project, countInBeats);

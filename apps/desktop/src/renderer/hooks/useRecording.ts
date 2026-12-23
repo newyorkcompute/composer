@@ -8,11 +8,17 @@ import {
 } from "@/lib/audio/audio-recorder";
 import { isBounceActive } from "@/lib/audio/bounce-lock";
 import { setRecordActive, setRecordStopHandler } from "@/lib/audio/record-lock";
+import type { CycleBeatRange } from "@/lib/audio/playback-cycle";
 import { playbackEngine, type SongPosition } from "@/lib/audio/playback-engine";
-import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import {
-  cleanupStagedAsset,
-} from "@/lib/editor/editor-file-import";
+  cameRound,
+  mergePasses,
+  notesByPass,
+  recordingPasses,
+  type RecordingPass,
+} from "@/lib/audio/recording-passes";
+import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
+import { cleanupStagedAsset } from "@/lib/editor/editor-file-import";
 import {
   beginImportBatch,
   bumpProjectGeneration,
@@ -25,9 +31,17 @@ import {
   resolveRecordingTargetKind,
   resolveRecordingTargetTrackId,
 } from "@/lib/editor/record-apply";
+import {
+  buildRecordedAudioTakes,
+  buildRecordedMidiTakes,
+  findClipToRetake,
+  takeRoom,
+  type RecordedTakesApply,
+} from "@/lib/editor/record-takes";
 import { resolvePianoRollAuditionTrackId } from "@/lib/editor/piano-roll-audition";
 import { MidiInputRecorder } from "@/lib/midi/midi-input-recorder";
 import { midiKeyboards, MidiKeyboardMissingError } from "@/lib/midi/midi-keyboards";
+import type { ImportedAudioFile } from "../../shared/ipc";
 import { usePlayback } from "./usePlayback";
 import { useProjectStore } from "./useProjectStore";
 
@@ -53,6 +67,32 @@ function recordingErrorMessage(error: unknown, kind: "audio" | "midi"): string {
   return kind === "midi" ? "MIDI recording failed." : "Audio recording failed.";
 }
 
+type ImportToken = ReturnType<typeof beginImportBatch>["token"];
+
+async function cleanupStagedAssets(assetPaths: readonly string[], token: ImportToken) {
+  await Promise.all(assetPaths.map((assetPath) => cleanupStagedAsset(assetPath, token)));
+}
+
+function isSameCycle(cycle: CycleBeatRange, other: CycleBeatRange | null): boolean {
+  return cycle.startBeat === other?.startBeat && cycle.endBeat === other.endBeat;
+}
+
+type FinishedRecording = RecordedTakesApply & { takeCount: number };
+
+/** The take to play first: the last one that was not cut short. */
+function takeToPlay(passes: readonly RecordingPass[]): number {
+  const lastWhole = passes.findLastIndex(({ isWhole }) => isWhole);
+  return lastWhole >= 0 ? lastWhole : passes.length - 1;
+}
+
+function takesNotice(count: number): RecordingNotice | null {
+  if (count < 2) return null;
+  return {
+    kind: "success",
+    message: `Recorded ${count} takes. Switch between them beside the clip.`,
+  };
+}
+
 /** `prefersMidi` records the MIDI track the on-screen keyboard plays when no track is selected. */
 export function useRecording({ prefersMidi = false } = {}): {
   isRecording: boolean;
@@ -76,7 +116,9 @@ export function useRecording({ prefersMidi = false } = {}): {
     }
     return importGuardRef.current;
   }, []);
-  const startRef = useRef<SongPosition>({ beat: 0, heardAtMs: 0 });
+  const startRef = useRef<SongPosition>({ beat: 0, unwrappedBeat: 0, heardAtMs: 0 });
+  const cycleRef = useRef<CycleBeatRange | null>(null);
+  const retakenClipIdRef = useRef<string | null>(null);
   const recordingKindRef = useRef<"audio" | "midi">("audio");
   const targetTrackIdRef = useRef<string | undefined>(undefined);
   const targetSelectionRef = useRef(store.committed.selection);
@@ -88,10 +130,7 @@ export function useRecording({ prefersMidi = false } = {}): {
     return audioRecorderRef.current;
   }, []);
   const midiRecorderRef = useRef<MidiInputRecorder | null>(null);
-  const stagedAssetPathRef = useRef<string | null>(null);
-  const importTokenRef = useRef<ReturnType<typeof beginImportBatch>["token"] | null>(
-    null,
-  );
+  const importTokenRef = useRef<ImportToken | null>(null);
   const recordingActiveRef = useRef(false);
   const stopInFlightRef = useRef(false);
   const startInFlightRef = useRef(false);
@@ -113,105 +152,144 @@ export function useRecording({ prefersMidi = false } = {}): {
     if (stopInFlightRef.current || !recordingActiveRef.current) return;
     stopInFlightRef.current = true;
 
-    const { beat: startBeat, heardAtMs } = startRef.current;
+    const start = startRef.current;
+    const end = playbackEngine.getHeardPosition();
+    // At once, as saving many takes can take a moment.
+    if (playbackEngine.isPlaying()) stopPlayback();
+    const cycle = cycleRef.current;
+    const retakenClipId = retakenClipIdRef.current;
     const kind = recordingKindRef.current;
     const token = importTokenRef.current;
-    const preferTrackId = targetTrackIdRef.current;
-    const selection = targetSelectionRef.current;
-    let stagedAssetPath: string | null = null;
+    const { committed } = store;
+    const target = {
+      committed,
+      selection: targetSelectionRef.current,
+      preferTrackId: targetTrackIdRef.current,
+    };
+    const stagedAssetPaths: string[] = [];
+
+    /** One for each time round the cycle, or null for a recording that is one piece. */
+    const findPasses = () => {
+      if (!cycle || !end || !isSameCycle(cycle, playbackEngine.getActiveCycle())) return null;
+      const { tempo, timeSignature } = committed;
+      const span = { start, end, cycle, tempo, beatsPerBar: timeSignature.beatsPerBar };
+      if (!cameRound(span) && !retakenClipId) return null;
+      const passes = recordingPasses(span)?.slice(-takeRoom(committed, retakenClipId));
+      return passes ? { cycle, passes } : null;
+    };
+
+    const finishAudio = async (): Promise<FinishedRecording | null> => {
+      const looped = findPasses();
+      const recorder = getAudioRecorder();
+      const wavs = looped
+        ? recorder.stopInStretches(looped.passes)
+        : [recorder.stop(start.heardAtMs)];
+      if (typeof window.composer.files.importAudioData !== "function") {
+        throw new Error(
+          "Recording needs an app restart (preload out of date). Quit and relaunch Composer.",
+        );
+      }
+      if (!token) {
+        throw new Error("Recording session is no longer valid.");
+      }
+
+      const files: ImportedAudioFile[] = [];
+      for (const wav of wavs) {
+        const file = await window.composer.files.importAudioData(recordingFileName(), wav, {
+          projectGeneration: token.projectGeneration,
+        });
+        stagedAssetPaths.push(file.assetPath);
+        files.push(file);
+        if (isImportStale(getImportGuard(), token)) return null;
+      }
+      if (looped) {
+        const playIndex = takeToPlay(looped.passes);
+        return {
+          ...buildRecordedAudioTakes({
+            ...target,
+            cycle: looped.cycle,
+            retakenClipId,
+            imported: files,
+            playIndex,
+          }),
+          takeCount: files.length,
+        };
+      }
+      const imported = files[0]!;
+      const durationBeats = await loadAudioDurationBeats(imported.url, committed.tempo);
+      return {
+        ...buildRecordedAudioApply({
+          ...target,
+          imported,
+          startBeat: start.beat,
+          durationBeats,
+        }),
+        takeCount: 1,
+      };
+    };
+
+    const finishMidi = (): FinishedRecording | null => {
+      const endBeat = end?.unwrappedBeat ?? playbackEngine.getCurrentBeat();
+      const notes = midiRecorderRef.current?.finish(endBeat) ?? [];
+      if (notes.length === 0) return null;
+      const looped = findPasses();
+      if (!looped) {
+        return {
+          ...buildRecordedMidiApply({
+            ...target,
+            notes: mergePasses(notes, cycle ?? playbackEngine.getActiveCycle()),
+            startBeat: start.beat,
+          }),
+          takeCount: 1,
+        };
+      }
+      const notesOfPasses = notesByPass(notes, looped.passes, looped.cycle);
+      const isPlayed = (_: unknown, index: number) => notesOfPasses[index]!.length > 0;
+      const takes = notesOfPasses.filter(isPlayed);
+      if (takes.length === 0) return null;
+      return {
+        ...buildRecordedMidiTakes({
+          ...target,
+          cycle: looped.cycle,
+          retakenClipId,
+          takes,
+          playIndex: takeToPlay(looped.passes.filter(isPlayed)),
+        }),
+        takeCount: takes.length,
+      };
+    };
 
     try {
-      if (performance.now() < heardAtMs) {
+      if (performance.now() < start.heardAtMs) {
         // Stopped during the count-in, so there is nothing to keep.
         getAudioRecorder().cancel();
         midiRecorderRef.current?.cancel();
         return;
       }
-      if (kind === "audio") {
-        const wav = getAudioRecorder().stop(heardAtMs);
-        if (typeof window.composer.files.importAudioData !== "function") {
-          throw new Error(
-            "Recording needs an app restart (preload out of date). Quit and relaunch Composer.",
-          );
-        }
-        if (!token) {
-          throw new Error("Recording session is no longer valid.");
-        }
-
-        const imported = await window.composer.files.importAudioData(
-          recordingFileName(),
-          wav,
-          { projectGeneration: token.projectGeneration },
-        );
-        stagedAssetPath = imported.assetPath;
-        stagedAssetPathRef.current = imported.assetPath;
-
-        if (isImportStale(getImportGuard(), token)) {
-          await cleanupStagedAsset(imported.assetPath, token);
-          return;
-        }
-
-        const durationBeats = await loadAudioDurationBeats(
-          imported.url,
-          store.committed.tempo,
-        );
-        const result = buildRecordedAudioApply({
-          committed: store.committed,
-          imported,
-          startBeat,
-          durationBeats,
-          selection,
-          preferTrackId,
-        });
-
-        if (isImportStale(getImportGuard(), token)) {
-          await cleanupStagedAsset(imported.assetPath, token);
-          return;
-        }
-
-        dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
-        dispatch({ type: "SET_SELECTION", selection: result.selection });
-        stagedAssetPathRef.current = null;
-      } else {
-        const heardBeat =
-          playbackEngine.getHeardPosition()?.beat ?? playbackEngine.getCurrentBeat();
-        const notes = midiRecorderRef.current?.finish(heardBeat) ?? [];
-        if (notes.length === 0) return;
-        const result = buildRecordedMidiApply({
-          committed: store.committed,
-          notes,
-          startBeat,
-          selection,
-          preferTrackId,
-        });
-
-        if (token && isImportStale(getImportGuard(), token)) {
-          return;
-        }
-
-        dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
-        dispatch({ type: "SET_SELECTION", selection: result.selection });
+      const finished = kind === "audio" ? await finishAudio() : finishMidi();
+      if (token && isImportStale(getImportGuard(), token)) {
+        await cleanupStagedAssets(stagedAssetPaths, token);
+        return;
       }
+      if (!finished) return;
+      dispatch({ type: "COMMIT_PATCHES", patches: finished.patches });
+      dispatch({ type: "SET_SELECTION", selection: finished.selection });
+      setRecordingNotice(takesNotice(finished.takeCount));
     } catch (error) {
-      if (stagedAssetPath && token) {
-        await cleanupStagedAsset(stagedAssetPath, token);
-      }
+      if (token) await cleanupStagedAssets(stagedAssetPaths, token);
       setRecordingNotice({
         kind: "error",
         message: recordingErrorMessage(error, kind),
       });
     } finally {
-      stagedAssetPathRef.current = null;
       importTokenRef.current = null;
       recordingActiveRef.current = false;
       setRecordActive(false);
       setIsRecording(false);
       stopInFlightRef.current = false;
-      if (playbackEngine.isPlaying()) {
-        stopPlayback();
-      }
+      playbackEngine.silenceClip(null);
     }
-  }, [dispatch, getAudioRecorder, getImportGuard, stopPlayback, store.committed]);
+  }, [dispatch, getAudioRecorder, getImportGuard, stopPlayback, store]);
 
   const startRecording = useCallback(async () => {
     if (
@@ -245,7 +323,7 @@ export function useRecording({ prefersMidi = false } = {}): {
     importTokenRef.current = batch.token;
 
     midiRecorderRef.current = new MidiInputRecorder(
-      (atMs) => playbackEngine.getHeardPosition(atMs)?.beat ?? null,
+      (atMs) => playbackEngine.getHeardPosition(atMs)?.unwrappedBeat ?? null,
     );
 
     try {
@@ -255,6 +333,14 @@ export function useRecording({ prefersMidi = false } = {}): {
       } else {
         await getAudioRecorder().start();
       }
+      // Its old take would play over the new ones.
+      const retaken = findClipToRetake(
+        project,
+        targetTrackIdRef.current,
+        playbackEngine.getActiveCycle(),
+      );
+      retakenClipIdRef.current = retaken?.id ?? null;
+      playbackEngine.silenceClip(retakenClipIdRef.current);
       if (!playbackEngine.isPlaying()) {
         // One bar to get ready.
         await play(project.timeSignature.beatsPerBar);
@@ -262,9 +348,11 @@ export function useRecording({ prefersMidi = false } = {}): {
       const start = playbackEngine.getHeardPosition();
       if (!start) throw new Error("Playback stopped before recording began.");
       startRef.current = start;
+      cycleRef.current = playbackEngine.getActiveCycle();
     } catch (error) {
       getAudioRecorder().cancel();
       midiRecorderRef.current.cancel();
+      playbackEngine.silenceClip(null);
       importTokenRef.current = null;
       startInFlightRef.current = false;
       setRecordingNotice({

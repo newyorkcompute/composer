@@ -55,6 +55,15 @@ export interface MidiNote {
   velocity: number;
 }
 
+/** A version of a clip's notes that is kept but not playing. */
+export interface MidiClipTake {
+  /** Shown to the user. The first take is 1. */
+  number: number;
+  /** Where the clip started when these notes were put aside. They move along with it. */
+  startBeat: Beat;
+  notes: readonly MidiNote[];
+}
+
 export interface MidiClip {
   id: ClipId;
   trackId: TrackId;
@@ -67,6 +76,9 @@ export interface MidiClip {
   locked: boolean;
   /** Optional arrangement color override (hex). */
   color?: string;
+  /** The take now playing, when the clip has or had more than one. */
+  take?: Pick<MidiClipTake, "number">;
+  otherTakes?: readonly MidiClipTake[];
 }
 
 /** How one take of a clip lines up with the others. */

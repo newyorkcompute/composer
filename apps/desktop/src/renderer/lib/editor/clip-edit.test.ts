@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { expandedMidiClipNotes } from "@/lib/project";
+import { addMidiClipTake, expandedMidiClipNotes, selectMidiClipTake } from "@/lib/project";
 import type { AudioClip, MidiClip } from "@/lib/project";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
 import {
@@ -1000,5 +1000,38 @@ describe("clip-edit", () => {
     expect(rects).toHaveLength(1);
     expect(rects[0].heightPercent).toBeGreaterThanOrEqual(12);
     expect(rects[0].heightPercent).toBeLessThanOrEqual(16);
+  });
+});
+
+describe("MIDI clips with takes", () => {
+  const takeNote = { id: "t1", pitch: 72, startBeat: 9, durationBeats: 2, velocity: 90 };
+  const withTakes = selectMidiClipTake(addMidiClipTake(midiClip, [takeNote]), 1);
+
+  it("splits every take", () => {
+    const split = splitMidiClipAtBeat(withTakes, 10)!;
+    expect(selectMidiClipTake(split.left, 2).notes).toMatchObject([
+      { pitch: 72, startBeat: 9, durationBeats: 1 },
+    ]);
+    expect(selectMidiClipTake(split.right, 2).notes).toMatchObject([
+      { pitch: 72, startBeat: 10, durationBeats: 1 },
+    ]);
+  });
+
+  it("pastes every take, with note ids of its own", () => {
+    const clipboard = normalizeClipsForClipboard([
+      { trackId: "trk-midi", trackIndex: 0, kind: "midi", clip: withTakes },
+    ])!;
+    const pasted = buildPasteClipPatches({
+      clipboard,
+      anchorBeat: 16,
+      anchorTrackIndex: 0,
+      destinationTracks: [{ id: "trk-midi", kind: "midi" }],
+      maxBeat: 64,
+    })!;
+    const [patch] = pasted.patches;
+    if (patch?.type !== "addMidiClip") throw new Error("Expected a MIDI clip");
+    const [note] = selectMidiClipTake(patch.clip, 2).notes;
+    expect(note).toMatchObject({ pitch: 72, startBeat: 17 });
+    expect(note!.id).not.toBe("t1");
   });
 });

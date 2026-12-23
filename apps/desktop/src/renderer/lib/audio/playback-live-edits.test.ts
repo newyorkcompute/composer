@@ -171,6 +171,24 @@ describe("playbackEngine live edits", () => {
     expect(playbackEngine.isPlaying()).toBe(true);
   }
 
+  it("leaves a silenced clip out until it is brought back", async () => {
+    const project = audioProject([
+      [
+        { id: "old-take", startBeat: 4, durationBeats: 2 },
+        { id: "backing", startBeat: 2, durationBeats: 2 },
+      ],
+    ]);
+    playbackEngine.silenceClip("old-take");
+    await playbackEngine.play(project, 0);
+    await settle();
+    expect(pendingTimes()).toContain(1);
+    expect(pendingTimes()).not.toContain(2);
+
+    playbackEngine.silenceClip(null);
+    await settle();
+    expect(pendingTimes()).toContain(2);
+  });
+
   it("reschedules only the moved clip and keeps the transport running", async () => {
     const still = { id: "still", startBeat: 0, durationBeats: 8 };
     await playThenReachBeat(

@@ -48,10 +48,15 @@ export function timelineEndSeconds(timeline: PlaybackTimeline): number {
   return timeline.startSeconds + beats * timeline.secondsPerBeat;
 }
 
+/** Like `timelineBeatAt`, but counting on past the cycle end instead of jumping back. */
+export function timelineUnwrappedBeatAt(timeline: PlaybackTimeline, seconds: number): number {
+  const elapsedSeconds = Math.max(0, seconds - timeline.startSeconds);
+  return timeline.startBeat + elapsedSeconds / timeline.secondsPerBeat;
+}
+
 /** Project beat playing at a transport time. */
 export function timelineBeatAt(timeline: PlaybackTimeline, seconds: number): number {
-  const elapsedSeconds = Math.max(0, seconds - timeline.startSeconds);
-  const beat = timeline.startBeat + elapsedSeconds / timeline.secondsPerBeat;
+  const beat = timelineUnwrappedBeatAt(timeline, seconds);
   if (!timeline.cycleRange || beat < timeline.cycleRange.endBeat) return beat;
   return normalizeBeatToCycle(beat, timeline.cycleRange);
 }

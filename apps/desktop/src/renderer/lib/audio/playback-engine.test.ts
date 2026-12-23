@@ -265,7 +265,22 @@ describe("playbackEngine heard position", () => {
 
     // The clock reads 0 s, so a transport 0.5 s in started at -0.5 s: heard 2.5 s ago.
     transport.getSecondsAtTime.mockReturnValue(0.5);
-    expect(playbackEngine.getHeardPosition()).toEqual({ beat: 9, heardAtMs: 5000 });
+    expect(playbackEngine.getHeardPosition()).toEqual({
+      beat: 9,
+      unwrappedBeat: 9,
+      heardAtMs: 5000,
+    });
+  });
+
+  it("counts on past the end of a cycle", async () => {
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    playbackEngine.setCycleConfig(true, { startBeat: 4, endBeat: 8 });
+    await playbackEngine.play({ ...cloneProject(DEMO_PROJECT), tempo: 120 }, 4);
+
+    transport.getSecondsAtTime.mockReturnValue(0.5);
+    expect(playbackEngine.getHeardPosition()).toMatchObject({ beat: 5, unwrappedBeat: 9 });
+    playbackEngine.setCycleConfig(false, null);
   });
 
   it("waits at the start until the start is heard", async () => {
@@ -275,7 +290,11 @@ describe("playbackEngine heard position", () => {
 
     // The transport starts at 0 s, but the speakers are still 0.25 s short of it.
     outputTimestamp.contextTime = -0.25;
-    expect(playbackEngine.getHeardPosition()).toEqual({ beat: 4, heardAtMs: 5250 });
+    expect(playbackEngine.getHeardPosition()).toEqual({
+      beat: 4,
+      unwrappedBeat: 4,
+      heardAtMs: 5250,
+    });
   });
 });
 
@@ -808,7 +827,11 @@ describe("playbackEngine metronome", () => {
       { time: 11, accent: false },
       { time: 11.5, accent: false },
     ]);
-    expect(playbackEngine.getHeardPosition()).toEqual({ beat: 5, heardAtMs: 2000 });
+    expect(playbackEngine.getHeardPosition()).toEqual({
+      beat: 5,
+      unwrappedBeat: 5,
+      heardAtMs: 2000,
+    });
     // The project is 16 beats long, so it ends 11 beats after the count-in.
     expect(playbackToneState.scheduledEvents.map((event) => event.time)).toContain(7.5);
     vi.mocked(performance.now).mockRestore();

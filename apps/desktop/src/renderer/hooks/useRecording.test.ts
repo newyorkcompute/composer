@@ -3,6 +3,7 @@ import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
+import { applyPatches, createEmptyAudioTrack, takeChoice, type Project } from "@/lib/project";
 import type { MidiKeyEvent } from "@/lib/midi/midi-keyboards";
 import { useRecording } from "./useRecording";
 
@@ -12,11 +13,20 @@ const importAudioData = vi.fn();
 const deleteStagedAsset = vi.fn().mockResolvedValue(undefined);
 const dispatch = vi.fn();
 
+/** Counting on past the cycle, which here is 4 beats long and starts at beat 8. */
+function heardAt(unwrappedBeat: number, heardAtMs: number) {
+  const beat = unwrappedBeat < 12 ? unwrappedBeat : 8 + ((unwrappedBeat - 8) % 4);
+  return { beat, unwrappedBeat, heardAtMs };
+}
+
+let committed: Project = DEMO_PROJECT;
 let previewActive = false;
 let trackIds = DEMO_PROJECT.selection.trackIds;
 const engine = vi.hoisted(() => ({
   isPlaying: vi.fn(),
   getHeardPosition: vi.fn(),
+  getActiveCycle: vi.fn(),
+  silenceClip: vi.fn(),
 }));
 
 vi.mock("@/lib/audio/bounce-lock", () => ({
@@ -44,8 +54,8 @@ vi.mock("@/hooks/usePlayback", () => ({
 
 vi.mock("@/hooks/useProjectStore", () => ({
   useProjectStore: () => ({
-    project: { ...DEMO_PROJECT, selection: { ...DEMO_PROJECT.selection, trackIds } },
-    store: { committed: DEMO_PROJECT },
+    project: { ...committed, selection: { ...committed.selection, trackIds } },
+    store: { committed },
     dispatch,
     projectGeneration: 1,
     isPreviewActive: previewActive,
@@ -74,7 +84,10 @@ describe("useRecording", () => {
     trackIds = DEMO_PROJECT.selection.trackIds;
     play.mockClear();
     engine.isPlaying.mockReset().mockReturnValue(false);
-    engine.getHeardPosition.mockReset().mockReturnValue({ beat: 8, heardAtMs: 0 });
+    engine.getHeardPosition.mockReset().mockReturnValue(heardAt(8, 0));
+    engine.getActiveCycle.mockReset().mockReturnValue(null);
+    engine.silenceClip.mockReset();
+    committed = DEMO_PROJECT;
     stopPlayback.mockClear();
     dispatch.mockClear();
     importAudioData.mockReset();
@@ -123,10 +136,7 @@ describe("useRecording", () => {
 
   it("counts in for a bar, and keeps nothing when stopped before it ends", async () => {
     const { AudioRecorder } = await import("@/lib/audio/audio-recorder");
-    engine.getHeardPosition.mockReturnValue({
-      beat: 8,
-      heardAtMs: performance.now() + 60_000,
-    });
+    engine.getHeardPosition.mockReturnValue(heardAt(8, performance.now() + 60_000));
     vi.spyOn(AudioRecorder.prototype, "start").mockResolvedValue(undefined);
     const cancel = vi.spyOn(AudioRecorder.prototype, "cancel");
 
@@ -145,10 +155,10 @@ describe("useRecording", () => {
   it("joins a song already playing where it is heard once the microphone opens", async () => {
     const { AudioRecorder } = await import("@/lib/audio/audio-recorder");
     engine.isPlaying.mockReturnValue(true);
-    engine.getHeardPosition.mockReturnValue({ beat: 2, heardAtMs: -500 });
+    engine.getHeardPosition.mockReturnValue(heardAt(2, -500));
     vi.spyOn(AudioRecorder.prototype, "start").mockImplementation(async () => {
       // The song moved on while the microphone opened.
-      engine.getHeardPosition.mockReturnValue({ beat: 5, heardAtMs: -100 });
+      engine.getHeardPosition.mockReturnValue(heardAt(5, -100));
     });
     const stop = vi
       .spyOn(AudioRecorder.prototype, "stop")
@@ -270,7 +280,7 @@ describe("useRecording", () => {
     for (const listener of keyListeners) {
       listener({ type: "down", pitch: 60, velocity: 90, atMs: 0 });
     }
-    engine.getHeardPosition.mockReturnValue({ beat: 9, heardAtMs: 0 });
+    engine.getHeardPosition.mockReturnValue(heardAt(9, 0));
     await act(() => result.current.toggleRecording());
 
     expect(importAudioData).not.toHaveBeenCalled();
@@ -293,5 +303,99 @@ describe("useRecording", () => {
 
     expect(dispatch).not.toHaveBeenCalled();
     expect(result.current.isRecording).toBe(false);
+  });
+
+  describe("over a cycle", () => {
+    const CYCLE = { startBeat: 8, endBeat: 12 };
+    const MS_PER_BEAT = 60_000 / DEMO_PROJECT.tempo;
+    const passMs = 4 * MS_PER_BEAT;
+
+    async function recordBeats(beats: number, { prefersMidi = false, during = () => {} } = {}) {
+      const { result } = renderHook(() => useRecording({ prefersMidi }));
+      engine.getHeardPosition.mockReturnValue(heardAt(8, 0));
+      await act(() => result.current.toggleRecording());
+      during();
+      engine.getHeardPosition.mockReturnValue(heardAt(8 + beats, beats * MS_PER_BEAT));
+      await act(() => result.current.toggleRecording());
+      const commits = dispatch.mock.calls.filter(([{ type }]) => type === "COMMIT_PATCHES");
+      dispatch.mockClear();
+      for (const [{ patches }] of commits) committed = applyPatches(committed, patches);
+      return result;
+    }
+
+    const clipsOf = (trackId: string) =>
+      committed.tracks.find(({ id }) => id === trackId)!.clips;
+
+    beforeEach(async () => {
+      engine.getActiveCycle.mockReturnValue(CYCLE);
+      const { AudioRecorder } = await import("@/lib/audio/audio-recorder");
+      vi.spyOn(AudioRecorder.prototype, "start").mockResolvedValue(undefined);
+      vi.spyOn(AudioRecorder.prototype, "stopInStretches").mockImplementation((stretches) =>
+        stretches.map(() => new Uint8Array([0])),
+      );
+      let files = 0;
+      importAudioData.mockImplementation(async () => {
+        files += 1;
+        return { name: "recording.wav", assetPath: `assets/${files}.wav`, url: "" };
+      });
+      const track = { ...createEmptyAudioTrack("Voice"), id: "voice" };
+      committed = { ...DEMO_PROJECT, tracks: [...DEMO_PROJECT.tracks, track] };
+      trackIds = ["voice"];
+    });
+
+    it("puts each pass in one clip as a take, and adds to them next time", async () => {
+      const { AudioRecorder } = await import("@/lib/audio/audio-recorder");
+      const result = await recordBeats(12.5);
+      // The half beat before Stop is not worth a take.
+      const [stretches] = vi.mocked(AudioRecorder.prototype.stopInStretches).mock.calls[0]!;
+      expect(stretches.map(({ startMs }) => Math.round(startMs))).toEqual(
+        [0, passMs, 2 * passMs].map(Math.round),
+      );
+      const [clip] = clipsOf("voice");
+      expect(clip).toMatchObject({ startBeat: 8, durationBeats: 4, assetPath: "assets/3.wav" });
+      expect(takeChoice(clip!)).toEqual({ numbers: [1, 2, 3], playing: 3 });
+      expect(result.current.recordingNotice?.message).toContain("3 takes");
+
+      engine.silenceClip.mockClear();
+      await recordBeats(4);
+      expect(engine.silenceClip.mock.calls).toEqual([[clip!.id], [null]]);
+      expect(clipsOf("voice")).toHaveLength(1);
+      expect(takeChoice(clipsOf("voice")[0]!)).toEqual({ numbers: [1, 2, 3, 4], playing: 4 });
+    });
+
+    it("throws away every file when one take cannot be saved", async () => {
+      importAudioData
+        .mockResolvedValueOnce({ name: "a.wav", assetPath: "assets/a.wav", url: "" })
+        .mockRejectedValueOnce(new Error("disk full"));
+      const result = await recordBeats(8);
+      expect(deleteStagedAsset).toHaveBeenCalledWith("assets/a.wav", { projectGeneration: 1 });
+      expect(clipsOf("voice")).toHaveLength(0);
+      expect(result.current.recordingNotice?.message).toBe("disk full");
+    });
+
+    it("keeps the notes of each pass apart", async () => {
+      const midiTrack = DEMO_PROJECT.tracks.find((track) => track.kind === "midi")!;
+      trackIds = [midiTrack.id];
+      connectKeyboard.mockResolvedValue(true);
+      const press = (pitch: number, from: number, until: number) => {
+        for (const [type, beat] of [["down", from], ["up", until]] as const) {
+          engine.getHeardPosition.mockReturnValue(heardAt(beat, 0));
+          for (const listener of keyListeners) listener({ type, pitch, velocity: 90, atMs: 0 });
+        }
+      };
+      await recordBeats(8, {
+        during: () => {
+          press(60, 9, 10);
+          press(62, 13, 14);
+        },
+      });
+      const clip = clipsOf(midiTrack.id).at(-1)!;
+      expect(clip).toMatchObject({
+        startBeat: 8,
+        durationBeats: 4,
+        notes: [{ pitch: 62, startBeat: 9, durationBeats: 1 }],
+        otherTakes: [{ number: 1, notes: [{ pitch: 60, startBeat: 9 }] }],
+      });
+    });
   });
 });

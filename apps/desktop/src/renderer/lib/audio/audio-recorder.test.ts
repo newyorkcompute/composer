@@ -70,6 +70,33 @@ describe("AudioRecorder", () => {
     expect(samplesOf(recorder.stop(101))).toEqual([20, 30, 40, 50, 60]);
   });
 
+  it("cuts a recording into stretches, with silence where nothing was recorded", async () => {
+    const recorder = await record([chunk(102, [0.1, 0.2, 0.3]), chunk(105, [0.4, 0.5])]);
+    const wavs = recorder.stopInStretches([
+      { startMs: 100, endMs: 104 },
+      { startMs: 104, endMs: 108 },
+      { startMs: 1000, endMs: 1002 },
+    ]);
+    expect(wavs.map(samplesOf)).toEqual([
+      [0, 0, 10, 20],
+      [30, 40, 50, 0],
+      [0, 0],
+    ]);
+  });
+
+  it("does not let a drifting clock move later stretches", async () => {
+    // A microphone that runs 1% slow: 100 samples take 101 ms.
+    const recorder = await record(
+      Array.from({ length: 50 }, (_, index) =>
+        chunk(index * 101, Array.from({ length: 100 }, () => (index === 40 ? 0.5 : 0.1))),
+      ),
+    );
+    const [late] = recorder.stopInStretches([{ startMs: 4000, endMs: 4200 }]);
+    // Played at 4040 ms. Counted from the start, it would seem to be 40 ms earlier.
+    const onset = samplesOf(late!).indexOf(50);
+    expect(Math.abs(onset - 40)).toBeLessThanOrEqual(2);
+  });
+
   it("refuses a take with nothing after the requested moment", async () => {
     await expect(record([]).then((recorder) => recorder.stop(100))).rejects.toThrow(
       "too short",

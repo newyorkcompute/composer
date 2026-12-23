@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Plus, SlidersHorizontal } from "lucide-react";
 import { Toolbar, ToolbarButton, ToolbarSeparator } from "@ui-sdk/react/toolbar";
 import { formatBars } from "@composer/desktop/shared/format-bars";
@@ -26,10 +27,12 @@ import {
 } from "@/lib/agent/chat-request";
 import { clipActionBarSide } from "@/lib/editor/clip-action-bar-placement";
 import {
-  activeTakeFit,
-  clipTakes,
+  findMidiClipById,
+  isPreviewOnlyClip,
   isReversedOrRepitched,
+  takeChoice,
   type AudioClip,
+  type MidiClip,
 } from "@/lib/project";
 import { useAudioEditorSelection } from "./useAudioEditorSelection";
 
@@ -43,8 +46,33 @@ interface ClipActionBarProps {
   onOpenDetails?: () => void;
 }
 
-/** What to do next with the selected audio clip, right beside it. */
-export function ClipActionBar({
+/** What to do next with the selected clip, right beside it. MIDI clips only get their takes. */
+export function ClipActionBar(props: ClipActionBarProps) {
+  const { project, store } = useProjectStore();
+  const [clipId, ...otherClipIds] = project.selection.clipIds;
+  const midiClip =
+    clipId && otherClipIds.length === 0 ? findMidiClipById(project, clipId)?.clip : undefined;
+  if (!midiClip) return <AudioClipActionBar {...props} />;
+  if (
+    props.hidden ||
+    midiClip.locked ||
+    isPreviewOnlyClip(store, midiClip.trackId, midiClip.id) ||
+    takeChoice(midiClip).numbers.length < 2
+  ) {
+    return null;
+  }
+  return (
+    <ClipActionToolbar
+      clip={midiClip}
+      pixelsPerBeat={props.pixelsPerBeat}
+      trackRowHeight={props.trackRowHeight}
+    >
+      <TakeSwitcher clip={midiClip} />
+    </ClipActionToolbar>
+  );
+}
+
+function AudioClipActionBar({
   audioClipEdits,
   pixelsPerBeat,
   trackRowHeight,
@@ -52,13 +80,81 @@ export function ClipActionBar({
   onChatRequest,
   onOpenDetails,
 }: ClipActionBarProps) {
-  const { project, selectedClip: clip, isPreviewClip, isLocked } =
+  const { selectedClip: clip, isPreviewClip, isLocked } =
     useAudioEditorSelection();
   usePreloadTakes(clip);
   const { controlsDisabled } = usePreviewActions();
 
   if (!clip || hidden || isPreviewClip || isLocked) return null;
 
+  return (
+    <ClipActionToolbar
+      clip={clip}
+      pixelsPerBeat={pixelsPerBeat}
+      trackRowHeight={trackRowHeight}
+    >
+      <AddLayerMenu
+        clip={clip}
+        disabled={controlsDisabled}
+        onChatRequest={onChatRequest}
+      />
+      <ToolbarSeparator className="editor-clip-action-separator" />
+      {takeChoice(clip).numbers.length > 1 && (
+        <>
+          <TakeSwitcher clip={clip} />
+          <ToolbarSeparator className="editor-clip-action-separator" />
+        </>
+      )}
+      {clip.generationMetadata && !isReversedOrRepitched(clip) && (
+        <ToolbarButton
+          disabled={controlsDisabled}
+          onClick={() => onChatRequest(TRY_AGAIN_REQUEST)}
+          render={<Button type="button" variant="ghost" size="xs" />}
+        >
+          Try again
+        </ToolbarButton>
+      )}
+      <ToolbarButton
+        onClick={() => void audioClipEdits.sliceAtHits(clip.id)}
+        render={<Button type="button" variant="ghost" size="xs" />}
+      >
+        Slice at hits
+      </ToolbarButton>
+      <ToolbarButton
+        aria-pressed={clip.reversedFromBeats !== undefined}
+        onClick={() => audioClipEdits.toggleReverse(clip.id)}
+        render={
+          <Button
+            type="button"
+            variant={clip.reversedFromBeats === undefined ? "ghost" : "secondary"}
+            size="xs"
+          />
+        }
+      >
+        Reverse
+      </ToolbarButton>
+      <ToolbarButton
+        aria-label="More in the audio editor"
+        title="More in the audio editor"
+        onClick={onOpenDetails}
+        render={<Button type="button" variant="ghost" size="icon-xs" />}
+      >
+        <SlidersHorizontal aria-hidden />
+      </ToolbarButton>
+    </ClipActionToolbar>
+  );
+}
+
+function ClipActionToolbar({
+  clip,
+  pixelsPerBeat,
+  trackRowHeight,
+  children,
+}: Pick<ClipActionBarProps, "pixelsPerBeat" | "trackRowHeight"> & {
+  clip: MidiClip | AudioClip;
+  children: ReactNode;
+}) {
+  const { project } = useProjectStore();
   return (
     <div
       className="editor-clip-action-area"
@@ -70,53 +166,8 @@ export function ClipActionBar({
         "--clip-row-height": `${trackRowHeight}px`,
       }}
     >
-      <Toolbar
-        aria-label={`Actions for ${clip.name}`}
-        className="editor-clip-action-bar"
-      >
-        <AddLayerMenu
-          clip={clip}
-          disabled={controlsDisabled}
-          onChatRequest={onChatRequest}
-        />
-        <ToolbarSeparator className="editor-clip-action-separator" />
-        <TakeSwitcher clip={clip} />
-        {clip.generationMetadata && !isReversedOrRepitched(clip) && (
-          <ToolbarButton
-            disabled={controlsDisabled}
-            onClick={() => onChatRequest(TRY_AGAIN_REQUEST)}
-            render={<Button type="button" variant="ghost" size="xs" />}
-          >
-            Try again
-          </ToolbarButton>
-        )}
-        <ToolbarButton
-          onClick={() => void audioClipEdits.sliceAtHits(clip.id)}
-          render={<Button type="button" variant="ghost" size="xs" />}
-        >
-          Slice at hits
-        </ToolbarButton>
-        <ToolbarButton
-          aria-pressed={clip.reversedFromBeats !== undefined}
-          onClick={() => audioClipEdits.toggleReverse(clip.id)}
-          render={
-            <Button
-              type="button"
-              variant={clip.reversedFromBeats === undefined ? "ghost" : "secondary"}
-              size="xs"
-            />
-          }
-        >
-          Reverse
-        </ToolbarButton>
-        <ToolbarButton
-          aria-label="More in the audio editor"
-          title="More in the audio editor"
-          onClick={onOpenDetails}
-          render={<Button type="button" variant="ghost" size="icon-xs" />}
-        >
-          <SlidersHorizontal aria-hidden />
-        </ToolbarButton>
+      <Toolbar aria-label={`Actions for ${clip.name}`} className="editor-clip-action-bar">
+        {children}
       </Toolbar>
     </div>
   );
@@ -174,11 +225,9 @@ function AddLayerMenu({
   );
 }
 
-function TakeSwitcher({ clip }: { clip: AudioClip }) {
+function TakeSwitcher({ clip }: { clip: MidiClip | AudioClip }) {
   const { dispatch } = useProjectStore();
-  const numbers = clipTakes(clip).map(({ number }) => number);
-  if (numbers.length < 2) return null;
-  const playing = activeTakeFit(clip).number;
+  const { numbers, playing } = takeChoice(clip);
   const position = numbers.indexOf(playing);
   const switchBy = (step: number) =>
     dispatch({
@@ -219,7 +268,6 @@ function TakeSwitcher({ clip }: { clip: AudioClip }) {
       >
         Keep this one
       </ToolbarButton>
-      <ToolbarSeparator className="editor-clip-action-separator" />
     </>
   );
 }

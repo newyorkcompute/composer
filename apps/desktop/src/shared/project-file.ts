@@ -124,6 +124,14 @@ export const midiNoteSchema = z.object({
   velocity: z.number().int().min(1).max(127),
 });
 
+const takeNumberSchema = z.number().int().min(1).max(100_000);
+
+const midiClipTakeSchema = z.object({
+  number: takeNumberSchema,
+  startBeat: beatSchema,
+  notes: z.array(midiNoteSchema).max(MAX_NOTES_PER_CLIP),
+});
+
 export const midiClipSchema = z
   .object({
     id: idSchema,
@@ -136,6 +144,8 @@ export const midiClipSchema = z
     notes: z.array(midiNoteSchema).max(MAX_NOTES_PER_CLIP),
     locked: z.boolean(),
     color: persistedHexColorSchema.optional(),
+    take: midiClipTakeSchema.pick({ number: true }).optional(),
+    otherTakes: z.array(midiClipTakeSchema).max(MAX_CLIP_TAKES).optional(),
   })
   .refine(
     (clip) =>
@@ -196,7 +206,7 @@ const legacyV8AudioClipSchema = v6AudioClipSchema.safeExtend({
 });
 
 const clipTakeFitSchema = z.object({
-  number: z.number().int().min(1).max(100_000),
+  number: takeNumberSchema,
   gain: z.number().finite().min(0).max(16),
   shiftBeats: z.number().finite().min(-1_000_000).max(1_000_000),
   hiddenStart: z
