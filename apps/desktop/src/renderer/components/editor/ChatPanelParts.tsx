@@ -52,6 +52,7 @@ const TOOL_LABELS: Record<string, string> = {
   moveClipsToTrack: "Moving clips to track",
   setTrackMute: "Updating track mute",
   setTrackSolo: "Updating track solo",
+  mixTracks: "Adjusting the mix",
   addSection: "Editing sections",
   updateSection: "Editing sections",
   removeSection: "Editing sections",

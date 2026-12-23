@@ -209,6 +209,13 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
           track.id === patch.trackId ? { ...track, mute: patch.mute } : track,
         ),
       };
+    case "setTrackMix":
+      return {
+        ...project,
+        tracks: project.tracks.map((track) =>
+          track.id === patch.trackId ? { ...track, ...patch.mix } : track,
+        ),
+      };
     case "extendProject":
       return {
         ...project,

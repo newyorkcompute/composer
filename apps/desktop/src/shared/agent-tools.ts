@@ -10,6 +10,11 @@ import { boundedNameSchema } from "./agent-bounds";
 import { INSTRUMENT_IDS } from "./instruments";
 import { NOTE_NAMES } from "./music-theory";
 import {
+  compressorInsertSchema,
+  eqInsertSchema,
+  reverbInsertSchema,
+} from "./track-inserts";
+import {
   barRangeSchema,
 } from "./project-context-schema";
 
@@ -70,6 +75,60 @@ export const editNotesOpSchema = z.discriminatedUnion("type", [
 ]);
 
 export type EditNotesOp = z.infer<typeof editNotesOpSchema>;
+
+const effectSwitch = {
+  enabled: z
+    .boolean()
+    .optional()
+    .describe("False turns the effect off. Changing any setting turns it on."),
+};
+
+const trackMixChangeSchema = z
+  .object({
+    trackId: z.string().min(1).describe("Track id from getProjectOverview."),
+    changeVolumeDb: z
+      .number()
+      .min(-60)
+      .max(60)
+      .optional()
+      .describe(
+        "Louder or quieter by this many dB. 3 is clear, 6 is strong. Keeps volume automation in shape.",
+      ),
+    volumeDb: z
+      .number()
+      .min(-100)
+      .max(6)
+      .optional()
+      .describe("Exact fader level instead of a change. 0 plays the audio at its own level; new tracks start at -1.4."),
+    pan: z
+      .number()
+      .min(-1)
+      .max(1)
+      .optional()
+      .describe("-1 is full left, 0 is center, 1 is full right."),
+    eq: eqInsertSchema.omit({ bypass: true }).partial().extend(effectSwitch).optional(),
+    compressor: compressorInsertSchema
+      .omit({ bypass: true })
+      .partial()
+      .extend(effectSwitch)
+      .optional(),
+    reverb: reverbInsertSchema
+      .omit({ bypass: true })
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe("wet is the amount: 0 is dry, 1 is only reverb."),
+  })
+  .refine(
+    ({ volumeDb, changeVolumeDb }) =>
+      volumeDb === undefined || changeVolumeDb === undefined,
+    { message: "Set volumeDb or changeVolumeDb, not both." },
+  )
+  .refine(({ trackId: _trackId, ...changes }) => Object.keys(changes).length > 0, {
+    message: "Give at least one thing to change on the track.",
+  });
+
+export type TrackMixChange = z.infer<typeof trackMixChangeSchema>;
 
 export const AGENT_TOOL_DEFINITIONS = {
   getProjectOverview: {
@@ -525,6 +584,13 @@ export const AGENT_TOOL_DEFINITIONS = {
         "Track id. Defaults to the first selected track.",
       ),
       solo: z.boolean(),
+    }),
+  },
+  mixTracks: {
+    description:
+      "Change the volume, pan and effects (EQ, compressor, reverb) of whole tracks. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
+    inputSchema: z.object({
+      tracks: z.array(trackMixChangeSchema).min(1).max(64),
     }),
   },
   addSection: {
