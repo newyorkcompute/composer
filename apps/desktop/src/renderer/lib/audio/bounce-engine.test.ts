@@ -298,10 +298,10 @@ afterEach(() => {
 describe("bounceProjectToWav", () => {
   it("encodes offline render output and reports missing assets", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void | Promise<void>) => {
+    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void | Promise<void>) => {
       await callback({
         transport: {
-          schedule: () => 1,
+          scheduleOnce: () => 1,
           start: () => undefined,
         },
       });
@@ -344,10 +344,10 @@ describe("bounceProjectToWav", () => {
 
   it("cancels after encoding when abort fires before return", async () => {
     const controller = new AbortController();
-    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
       await callback({
         transport: {
-          schedule: () => 1,
+          scheduleOnce: () => 1,
           start: () => undefined,
         },
       });
@@ -420,10 +420,10 @@ describe("buildStemFileNames", () => {
 describe("bounceProjectStemsToWav", () => {
   it("renders one stem per track with content and skips empty tracks", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
       await callback({
         transport: {
-          schedule: () => 1,
+          scheduleOnce: () => 1,
           start: () => undefined,
         },
       });
@@ -474,12 +474,12 @@ describe("bounceProjectStemsToWav", () => {
   it("throws when aborted between stems", async () => {
     const controller = new AbortController();
     let renderCount = 0;
-    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
       renderCount += 1;
       if (renderCount === 2) controller.abort();
       await callback({
         transport: {
-          schedule: () => 1,
+          scheduleOnce: () => 1,
           start: () => undefined,
         },
       });
@@ -529,13 +529,13 @@ describe("bounceProjectStemsToWav", () => {
     let activeRenders = 0;
     let maxActiveRenders = 0;
 
-    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
       activeRenders += 1;
       maxActiveRenders = Math.max(maxActiveRenders, activeRenders);
       await new Promise((resolve) => setTimeout(resolve, 10));
       await callback({
         transport: {
-          schedule: () => 1,
+          scheduleOnce: () => 1,
           start: () => undefined,
         },
       });
@@ -600,10 +600,10 @@ describe("bounceProjectStemsToWav", () => {
 
   it("matches sequential stem output when rendered in parallel", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
       await callback({
         transport: {
-          schedule: () => 1,
+          scheduleOnce: () => 1,
           start: () => undefined,
         },
       });
@@ -672,11 +672,11 @@ describe("bounceProjectStemsToWav", () => {
 
   it("reports monotonic progress while stems render in parallel", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
       await new Promise((resolve) => setTimeout(resolve, 5));
       await callback({
         transport: {
-          schedule: () => 1,
+          scheduleOnce: () => 1,
           start: () => undefined,
         },
       });
@@ -703,13 +703,13 @@ describe("bounceProjectStemsToWav", () => {
     const buffer = fakeAudioBuffer();
     let activeRenders = 0;
 
-    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
       activeRenders += 1;
       if (activeRenders >= 2) controller.abort();
       await new Promise((resolve) => setTimeout(resolve, 20));
       await callback({
         transport: {
-          schedule: () => 1,
+          scheduleOnce: () => 1,
           start: () => undefined,
         },
       });
@@ -789,7 +789,7 @@ describe("scheduleMidiEvents", () => {
         { ...note, pitch: 64, startSeconds: 1 },
       ] as never,
       new Map([["keys", {}]]) as never,
-      { schedule: (callback) => callbacks.push(callback), start: () => undefined },
+      { scheduleOnce: (callback) => callbacks.push(callback), start: () => undefined },
     );
 
     expect(connect).toHaveBeenCalledOnce();
@@ -807,7 +807,7 @@ describe("scheduleMidiEvents", () => {
         { ...drum, pitch: 38, startSeconds: 1, velocity: 0.5 },
       ] as never,
       new Map([["drums", {}]]) as never,
-      { schedule: (callback, time) => (callback(time), 0), start: () => undefined },
+      { scheduleOnce: (callback, time) => (callback(time), 0), start: () => undefined },
     );
 
     expect(hit.mock.calls).toEqual([
@@ -869,7 +869,7 @@ describe("scheduleAudioEvents stretch integration", () => {
     ]);
     const callbacks: Array<(time: number) => void> = [];
     const transport = {
-      schedule: (callback: (time: number) => void) => {
+      scheduleOnce: (callback: (time: number) => void) => {
         callbacks.push(callback);
         return callbacks.length;
       },
@@ -927,10 +927,10 @@ describe("scheduleAudioEvents stretch integration", () => {
 
   it("uses the shared stem render path for stretch clips", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback: (ctx: { transport: { schedule: () => number; start: () => void } }) => void) => {
+    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
       await callback({
         transport: {
-          schedule: () => 1,
+          scheduleOnce: () => 1,
           start: () => undefined,
         },
       });
@@ -961,7 +961,7 @@ describe("scheduleAudioEvents stretch integration", () => {
   it("stretches a loop once when several stems use it", async () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback) => {
-      await callback({ transport: { schedule: () => 1, start: () => undefined } });
+      await callback({ transport: { scheduleOnce: () => 1, start: () => undefined } });
       return { get: () => buffer };
     });
     const track = (id: string) => ({
@@ -983,7 +983,7 @@ describe("scheduleAudioEvents stretch integration", () => {
   it("caps concurrent stretches across parallel stems", async () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback) => {
-      await callback({ transport: { schedule: () => 1, start: () => undefined } });
+      await callback({ transport: { scheduleOnce: () => 1, start: () => undefined } });
       return { get: () => buffer };
     });
 
@@ -1028,7 +1028,7 @@ describe("bounce insert chains", () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback) => {
       await callback({
-        transport: { schedule: () => 1, start: () => undefined },
+        transport: { scheduleOnce: () => 1, start: () => undefined },
       });
       return { get: () => buffer };
     });
@@ -1044,7 +1044,7 @@ describe("bounce insert chains", () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback) => {
       await callback({
-        transport: { schedule: () => 1, start: () => undefined },
+        transport: { scheduleOnce: () => 1, start: () => undefined },
       });
       return { get: () => buffer };
     });
@@ -1082,7 +1082,7 @@ describe("bounce insert chains", () => {
     Offline.mockImplementation(async (callback, duration) => {
       renderDuration = duration as number;
       await callback({
-        transport: { schedule: () => 1, start: () => undefined },
+        transport: { scheduleOnce: () => 1, start: () => undefined },
       });
       return { get: () => buffer };
     });
@@ -1115,7 +1115,7 @@ describe("bounce insert chains", () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback) => {
       await callback({
-        transport: { schedule: () => 1, start: () => undefined },
+        transport: { scheduleOnce: () => 1, start: () => undefined },
       });
       return { get: () => buffer };
     });
@@ -1147,7 +1147,7 @@ describe("bounce insert chains", () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback) => {
       await callback({
-        transport: { schedule: () => 1, start: () => undefined },
+        transport: { scheduleOnce: () => 1, start: () => undefined },
       });
       return { get: () => buffer };
     });
@@ -1185,7 +1185,7 @@ describe("bounce insert chains", () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback) => {
       await callback({
-        transport: { schedule: () => 1, start: () => undefined },
+        transport: { scheduleOnce: () => 1, start: () => undefined },
       });
       return { get: () => buffer };
     });
@@ -1221,7 +1221,7 @@ describe("bounce insert chains", () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback) => {
       await callback({
-        transport: { schedule: () => 1, start: () => undefined },
+        transport: { scheduleOnce: () => 1, start: () => undefined },
       });
       return { get: () => buffer };
     });

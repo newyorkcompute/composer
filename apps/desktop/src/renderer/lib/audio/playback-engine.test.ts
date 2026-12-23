@@ -8,7 +8,7 @@ const transport = vi.hoisted(() => ({
   stop: vi.fn(),
   cancel: vi.fn(),
   start: vi.fn(),
-  schedule: vi.fn((_callback: (time: number) => void, _time?: number) => 1),
+  scheduleOnce: vi.fn((_callback: (time: number) => void, _time?: number) => 1),
   clear: vi.fn(),
 }));
 
@@ -221,7 +221,7 @@ import { PlaybackRequestState } from "./playback-request-state";
 import { PlaybackResourceCache } from "./playback-resources";
 import { meterAnimationRunner, playbackEngine } from "./playback-engine";
 
-transport.schedule.mockImplementation((callback: (time: number) => void, time?: number) => {
+transport.scheduleOnce.mockImplementation((callback: (time: number) => void, time?: number) => {
   const id = playbackToneState.nextScheduleId++;
   playbackToneState.scheduledEvents.push({
     id,
@@ -456,7 +456,7 @@ describe("playbackEngine applyMix", () => {
 
   it("reschedules playback when tempo changes while playing", async () => {
     await playbackEngine.play(cloneProject(DEMO_PROJECT), 0);
-    transport.schedule.mockClear();
+    transport.scheduleOnce.mockClear();
     transport.start.mockClear();
 
     const next = cloneProject(DEMO_PROJECT);
@@ -465,7 +465,7 @@ describe("playbackEngine applyMix", () => {
 
     expect(transport.bpm.value).toBe(140);
     await vi.waitFor(() => {
-      expect(transport.schedule).toHaveBeenCalled();
+      expect(transport.scheduleOnce).toHaveBeenCalled();
     });
   });
 

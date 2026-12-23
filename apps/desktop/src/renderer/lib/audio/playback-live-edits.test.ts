@@ -16,7 +16,7 @@ const tone = vi.hoisted(() => {
       cancel: vi.fn(),
       start: vi.fn(),
       clear: vi.fn(),
-      schedule: vi.fn((callback: (time: number) => void, time: number) => {
+      scheduleOnce: vi.fn((callback: (time: number) => void, time: number) => {
         scheduledEvents.push({ id: nextId, time, callback });
         return nextId++;
       }),

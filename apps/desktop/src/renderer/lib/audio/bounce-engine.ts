@@ -233,7 +233,8 @@ async function defaultLoadAudioBuffer(assetPath: string): Promise<AudioBuffer | 
 }
 
 type BounceTransport = {
-  schedule: (callback: (time: number) => void, time: number) => number;
+  /** Not `schedule`: Tone can fire that twice when an event falls right between two audio blocks. */
+  scheduleOnce: (callback: (time: number) => void, time: number) => number;
   start: (time?: number) => unknown;
 };
 
@@ -322,12 +323,12 @@ export function scheduleMidiEvents(
         }).connect(destination),
       );
       const note = Tone.Frequency(pitch, "midi").toNote();
-      transport.schedule((time) => {
+      transport.scheduleOnce((time) => {
         poly.triggerAttackRelease(note, durationSeconds, time, velocity);
       }, startSeconds);
     } else {
       const kit = getOrCreate(drumKits, trackId, () => new DrumKit(destination));
-      transport.schedule((time) => kit.hit(pitch, time, velocity), startSeconds);
+      transport.scheduleOnce((time) => kit.hit(pitch, time, velocity), startSeconds);
     }
   }
 }
@@ -425,7 +426,7 @@ export function scheduleAudioEvents(
     source.connect(clipGain);
     clipGain.connect(destination);
 
-    transport.schedule((time) => {
+    transport.scheduleOnce((time) => {
       const startTime = startPlaybackSource(source, event, time);
       clipGain.gain.cancelScheduledValues(startTime);
       clipGain.gain.setValueAtTime(event.initialGain, startTime);
