@@ -124,6 +124,12 @@ export function useRecording(): {
     let stagedAssetPath: string | null = null;
 
     try {
+      if (performance.now() < heardAtMs) {
+        // Stopped during the count-in, so there is nothing to keep.
+        getAudioRecorder().cancel();
+        midiRecorderRef.current?.cancel();
+        return;
+      }
       if (kind === "audio") {
         const wav = getAudioRecorder().stop(heardAtMs);
         if (typeof window.composer.files.importAudioData !== "function") {
@@ -250,7 +256,10 @@ export function useRecording(): {
       } else {
         await getAudioRecorder().start();
       }
-      if (!playbackEngine.isPlaying()) await play();
+      if (!playbackEngine.isPlaying()) {
+        // One bar to get ready.
+        await play(project.timeSignature.beatsPerBar);
+      }
       const start = playbackEngine.getHeardPosition();
       if (!start) throw new Error("Playback stopped before recording began.");
       startRef.current = start;
@@ -276,6 +285,7 @@ export function useRecording(): {
     isPreviewActive,
     play,
     project.selection,
+    project.timeSignature.beatsPerBar,
     project.tracks,
   ]);
 

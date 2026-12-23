@@ -117,7 +117,7 @@ describe("usePlayback", () => {
       result.current.play();
     });
 
-    expect(play).toHaveBeenCalledWith(mockProject, 8);
+    expect(play).toHaveBeenCalledWith(mockProject, 8, 0);
   });
 
   it("forwards stop and seek to the playback engine", () => {
