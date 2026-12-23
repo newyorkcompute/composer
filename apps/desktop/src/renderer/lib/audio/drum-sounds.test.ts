@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { computeMagnitudeSpectrum, computeSpectralCentroidHz } from "./audio-dsp";
+import { computeSpectralCentroidHz } from "./audio-dsp";
+import { computeMagnitudeSpectrum } from "./audio-spectrum";
 import { DRUM_SAMPLE_RATE, renderDrum } from "./drum-sounds";
 
 const KIT = { kick: 36, snare: 38, clap: 39, closedHat: 42, openHat: 46, tom: 45 };

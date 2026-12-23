@@ -8,6 +8,13 @@ import {
   type AudioAnalysisResult,
   type ScalarAnalysisField,
 } from "@composer/desktop/shared/audio-analysis-schema";
+import {
+  assertNotAborted,
+  computeMagnitudeSpectrum,
+  processFramesWithYield,
+  type FrameLoopOptions,
+} from "./audio-spectrum";
+import { detectKey } from "./key-detection";
 import { mergeChannelsToMono } from "./waveform-peaks";
 
 export const SILENCE_LINEAR_THRESHOLD = 0.003;
@@ -15,20 +22,6 @@ export const ANALYSIS_FRAME_SIZE = 2048;
 export const ANALYSIS_HOP_SIZE = 512;
 export const MIN_BPM = 60;
 export const MAX_BPM = 200;
-export const MIN_CHROMA_ENERGY = 0.02;
-export const MIN_CHROMA_PEAKINESS = 2.2;
-export const MIN_KEY_MARGIN = 0.05;
-export const DSP_YIELD_EVERY_FRAMES = 32;
-
-const PITCH_CLASS_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] as const;
-const A4_HZ = 440;
-
-const KRUMHANSL_MAJOR = [
-  6.35, 2.23, 3.48, 2.33, 4.38, 4.09, 2.52, 5.19, 2.39, 3.66, 2.29, 2.88,
-];
-const KRUMHANSL_MINOR = [
-  6.33, 2.68, 3.52, 5.38, 2.6, 3.53, 2.54, 4.75, 3.98, 2.69, 3.34, 3.17,
-];
 
 export type RunAudioDspOptions = {
   sourceRange: { startSeconds: number; endSeconds: number; durationSeconds: number };
@@ -36,9 +29,7 @@ export type RunAudioDspOptions = {
   channelCount: number;
   sourceSampleRate: number;
   landmarkOffsetSeconds?: number;
-  shouldAbort?: () => boolean;
-  scheduleYield?: () => Promise<void>;
-};
+} & FrameLoopOptions;
 
 function measured(value: number, unit: string): ScalarAnalysisField {
   return { kind: "measured", value, unit };
@@ -61,38 +52,6 @@ function estimated(
 
 function unknown(reason: string): ScalarAnalysisField {
   return { kind: "unknown", reason };
-}
-
-function assertNotAborted(shouldAbort?: () => boolean): void {
-  if (shouldAbort?.()) {
-    throw new Error("Audio analysis aborted");
-  }
-}
-
-async function processFramesWithYield(
-  frameCount: number,
-  options: Pick<RunAudioDspOptions, "shouldAbort" | "scheduleYield"> | undefined,
-  processFrame: (frame: number) => void,
-  frameStep = 1,
-  startFrame = 0,
-): Promise<void> {
-  if (startFrame >= frameCount) return;
-  assertNotAborted(options?.shouldAbort);
-  if (
-    startFrame > 0 &&
-    startFrame % DSP_YIELD_EVERY_FRAMES === 0 &&
-    options?.scheduleYield
-  ) {
-    await options.scheduleYield();
-  }
-  processFrame(startFrame);
-  return processFramesWithYield(
-    frameCount,
-    options,
-    processFrame,
-    frameStep,
-    startFrame + frameStep,
-  );
 }
 
 export function linearToDbfs(sample: number): number {
@@ -172,21 +131,11 @@ export function downsampleMono(
   return output;
 }
 
-export function applyHannWindow(frame: Float32Array): Float32Array {
-  const windowed = new Float32Array(frame.length);
-  const denom = Math.max(1, frame.length - 1);
-  for (let i = 0; i < frame.length; i += 1) {
-    const w = 0.5 * (1 - Math.cos((2 * Math.PI * i) / denom));
-    windowed[i] = (frame[i] ?? 0) * w;
-  }
-  return windowed;
-}
-
 export async function computeFrameEnergiesAsync(
   mono: Float32Array,
   frameSize = ANALYSIS_FRAME_SIZE,
   hopSize = ANALYSIS_HOP_SIZE,
-  options?: Pick<RunAudioDspOptions, "shouldAbort" | "scheduleYield">,
+  options?: FrameLoopOptions,
 ): Promise<Float32Array> {
   const frameCount = Math.max(0, Math.floor((mono.length - frameSize) / hopSize) + 1);
   const energies = new Float32Array(frameCount);
@@ -241,77 +190,6 @@ export function detectOnsetFrames(energies: Float32Array, thresholdRatio = 1.4):
   return onsets;
 }
 
-function nextPowerOfTwo(value: number): number {
-  let power = 1;
-  while (power < value) power <<= 1;
-  return power;
-}
-
-export function fftRadix2(real: Float32Array, imag: Float32Array): void {
-  const n = real.length;
-  if (n <= 1) return;
-
-  let j = 0;
-  for (let i = 1; i < n; i += 1) {
-    let bit = n >> 1;
-    while (j & bit) {
-      j ^= bit;
-      bit >>= 1;
-    }
-    j ^= bit;
-    if (i < j) {
-      const tempReal = real[i]!;
-      real[i] = real[j]!;
-      real[j] = tempReal;
-      const tempImag = imag[i]!;
-      imag[i] = imag[j]!;
-      imag[j] = tempImag;
-    }
-  }
-
-  for (let size = 2; size <= n; size <<= 1) {
-    const halfSize = size >> 1;
-    const angle = (-2 * Math.PI) / size;
-    const wStepReal = Math.cos(angle);
-    const wStepImag = Math.sin(angle);
-    for (let i = 0; i < n; i += size) {
-      let wReal = 1;
-      let wImag = 0;
-      for (let k = 0; k < halfSize; k += 1) {
-        const evenIndex = i + k;
-        const oddIndex = i + k + halfSize;
-        const oddReal = real[oddIndex]!;
-        const oddImag = imag[oddIndex]!;
-        const tReal = wReal * oddReal - wImag * oddImag;
-        const tImag = wReal * oddImag + wImag * oddReal;
-        real[oddIndex] = real[evenIndex]! - tReal;
-        imag[oddIndex] = imag[evenIndex]! - tImag;
-        real[evenIndex] = real[evenIndex]! + tReal;
-        imag[evenIndex] = imag[evenIndex]! + tImag;
-        const nextWReal = wReal * wStepReal - wImag * wStepImag;
-        wImag = wReal * wStepImag + wImag * wStepReal;
-        wReal = nextWReal;
-      }
-    }
-  }
-}
-
-export function computeMagnitudeSpectrum(frame: Float32Array, applyWindow = true): Float32Array {
-  const input = applyWindow ? applyHannWindow(frame) : frame;
-  const fftSize = nextPowerOfTwo(input.length);
-  const real = new Float32Array(fftSize);
-  const imag = new Float32Array(fftSize);
-  for (let i = 0; i < input.length; i += 1) {
-    real[i] = input[i] ?? 0;
-  }
-  fftRadix2(real, imag);
-  const magnitudes = new Float32Array(fftSize / 2);
-  for (let i = 0; i < magnitudes.length; i += 1) {
-    magnitudes[i] = Math.hypot(real[i] ?? 0, imag[i] ?? 0);
-  }
-  return magnitudes;
-}
-
 export function computeSpectralCentroidHz(
   magnitudes: Float32Array,
   sampleRate: number,
@@ -331,7 +209,7 @@ export function computeSpectralCentroidHz(
 export async function computeAverageSpectralCentroidHz(
   mono: Float32Array,
   sampleRate: number,
-  options?: Pick<RunAudioDspOptions, "shouldAbort" | "scheduleYield">,
+  options?: FrameLoopOptions,
 ): Promise<number> {
   const frameSize = ANALYSIS_FRAME_SIZE;
   const hopSize = ANALYSIS_HOP_SIZE;
@@ -358,131 +236,6 @@ export async function computeAverageSpectralCentroidHz(
     step,
   );
   return count > 0 ? weightedSum / count : 0;
-}
-
-export async function computeChromaVectorAsync(
-  mono: Float32Array,
-  sampleRate: number,
-  options?: Pick<RunAudioDspOptions, "shouldAbort" | "scheduleYield">,
-): Promise<Float32Array> {
-  const chroma = new Float32Array(12);
-  const frameSize = ANALYSIS_FRAME_SIZE;
-  const hopSize = ANALYSIS_HOP_SIZE;
-  const frameCount = Math.max(0, Math.floor((mono.length - frameSize) / hopSize) + 1);
-
-  await processFramesWithYield(frameCount, options, (frame) => {
-    const start = frame * hopSize;
-    const window = mono.subarray(start, start + frameSize);
-    const magnitudes = computeMagnitudeSpectrum(window);
-    for (let bin = 1; bin < magnitudes.length; bin += 1) {
-      const frequency = (bin * sampleRate) / (2 * magnitudes.length);
-      if (frequency < 50 || frequency > 5000) continue;
-      const semitonesFromA4 = Math.round(12 * Math.log2(frequency / A4_HZ));
-      // Pitch-class index 0 is C; A4 is 9 semitones above C.
-      const pitchClass = ((semitonesFromA4 + 9) % 12 + 12) % 12;
-      chroma[pitchClass] += magnitudes[bin] ?? 0;
-    }
-  });
-
-  let sum = 0;
-  for (let i = 0; i < 12; i += 1) sum += chroma[i] ?? 0;
-  if (sum > 0) {
-    for (let i = 0; i < 12; i += 1) chroma[i] /= sum;
-  }
-  return chroma;
-}
-
-export function chromaEnergy(chroma: Float32Array): number {
-  let sum = 0;
-  for (let i = 0; i < 12; i += 1) sum += chroma[i] ?? 0;
-  return sum;
-}
-
-function chromaPeakiness(chroma: Float32Array): number {
-  let max = 0;
-  let sum = 0;
-  for (let i = 0; i < 12; i += 1) {
-    const value = chroma[i] ?? 0;
-    if (value > max) max = value;
-    sum += value;
-  }
-  if (sum <= 0) return 0;
-  const mean = sum / 12;
-  return mean > 0 ? max / mean : 0;
-}
-
-export function estimateKeyFromChroma(chroma: Float32Array): {
-  pitchClass: string;
-  scale: "major" | "minor";
-  confidence: number;
-} | null {
-  const energy = chromaEnergy(chroma);
-  if (energy < MIN_CHROMA_ENERGY) return null;
-  if (chromaPeakiness(chroma) < MIN_CHROMA_PEAKINESS) return null;
-
-  let bestShift = 0;
-  let bestScale: "major" | "minor" = "major";
-  let bestScore = -Infinity;
-  let secondBest = -Infinity;
-
-  for (let shift = 0; shift < 12; shift += 1) {
-    let majorScore = 0;
-    let minorScore = 0;
-    for (let i = 0; i < 12; i += 1) {
-      const value = chroma[i] ?? 0;
-      majorScore += value * KRUMHANSL_MAJOR[(i - shift + 12) % 12]!;
-      minorScore += value * KRUMHANSL_MINOR[(i - shift + 12) % 12]!;
-    }
-
-    if (majorScore > bestScore) {
-      secondBest = bestScore;
-      bestScore = majorScore;
-      bestShift = shift;
-      bestScale = "major";
-    } else if (majorScore > secondBest) {
-      secondBest = majorScore;
-    }
-
-    if (minorScore > bestScore) {
-      secondBest = bestScore;
-      bestScore = minorScore;
-      bestShift = shift;
-      bestScale = "minor";
-    } else if (minorScore > secondBest) {
-      secondBest = minorScore;
-    }
-  }
-
-  if (!Number.isFinite(bestScore) || bestScore <= 0) return null;
-
-  let competingSecondBest = -Infinity;
-  for (let shift = 0; shift < 12; shift += 1) {
-    let majorScore = 0;
-    let minorScore = 0;
-    for (let i = 0; i < 12; i += 1) {
-      const value = chroma[i] ?? 0;
-      majorScore += value * KRUMHANSL_MAJOR[(i - shift + 12) % 12]!;
-      minorScore += value * KRUMHANSL_MINOR[(i - shift + 12) % 12]!;
-    }
-    for (const score of [majorScore, minorScore]) {
-      if (shift === bestShift) continue;
-      if (score > competingSecondBest) competingSecondBest = score;
-    }
-  }
-
-  const margin =
-    competingSecondBest === -Infinity
-      ? 1
-      : bestScore > 0
-        ? (bestScore - competingSecondBest) / bestScore
-        : 0;
-  if (margin < MIN_KEY_MARGIN) return null;
-  const confidence = Math.min(0.95, margin * 2);
-  return {
-    pitchClass: PITCH_CLASS_NAMES[bestShift]!,
-    scale: bestScale,
-    confidence,
-  };
 }
 
 function normalizeBpmToRange(bpm: number): number {
@@ -724,7 +477,7 @@ export async function runAudioDspAnalysis(
   let bpmField: ScalarAnalysisField = unknown("Not enough transient evidence.");
   let keyField: AudioAnalysisResult["key"] = {
     kind: "unknown",
-    reason: "Not enough harmonic content.",
+    reason: "No clear key.",
   };
   let brightnessField: AudioAnalysisResult["brightness"] = {
     kind: "unknown",
@@ -742,16 +495,9 @@ export async function runAudioDspAnalysis(
       );
     }
 
-    const chroma = await computeChromaVectorAsync(workingMono, workingRate, options);
-    const keyEstimate = estimateKeyFromChroma(chroma);
+    const keyEstimate = await detectKey(workingMono, workingRate, options);
     if (keyEstimate) {
-      keyField = {
-        kind: "estimated",
-        pitchClass: keyEstimate.pitchClass,
-        scale: keyEstimate.scale,
-        confidence: keyEstimate.confidence,
-        method: "chroma-krumhansl",
-      };
+      keyField = { kind: "estimated", ...keyEstimate, method: "tuned-chroma-correlation" };
     }
 
     if (spectralCentroidHz > 0) {
