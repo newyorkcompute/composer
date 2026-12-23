@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
@@ -79,6 +79,55 @@ describe("ProjectSettingsPopover", () => {
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
+  });
+
+  /** Tap at these times. React replaces a time of zero with the clock, so none is zero. */
+  function tapAt(...times: number[]) {
+    const button = screen.getByRole("button", { name: "Tap tempo" });
+    button.focus();
+    for (const time of times) {
+      const press = new MouseEvent("pointerdown", { bubbles: true, button: 0 });
+      Object.defineProperty(press, "timeStamp", { value: 1000 + time });
+      fireEvent(button, press);
+    }
+  }
+
+  it("sets the tempo once, after tapping stops", () => {
+    vi.useFakeTimers();
+    try {
+      dispatchMock.mockReset();
+      render(<ProjectSettingsPopover open />);
+      const tempo = screen.getByRole("spinbutton", { name: "Tempo in BPM" });
+
+      tapAt(0, 600, 1200);
+      expect(tempo).toHaveValue(120);
+      tapAt(1800, 2400);
+      expect(tempo).toHaveValue(100);
+      expect(dispatchMock).not.toHaveBeenCalled();
+
+      act(() => vi.advanceTimersByTime(2000));
+      expect(dispatchMock.mock.calls).toEqual([[{ type: "SET_TEMPO", tempo: 100 }]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps a tapped tempo when the settings close, but not over a typed one", async () => {
+    dispatchMock.mockReset();
+    const user = userEvent.setup();
+    render(<ProjectSettingsPopover />);
+    await user.click(screen.getByRole("button", { name: "Project settings" }));
+    tapAt(0, 600, 1200, 1800);
+    await user.keyboard("{Escape}");
+    expect(dispatchMock).toHaveBeenLastCalledWith({ type: "SET_TEMPO", tempo: 100 });
+
+    await user.click(screen.getByRole("button", { name: "Project settings" }));
+    tapAt(0, 500, 1000, 1500);
+    const tempo = screen.getByRole("spinbutton", { name: "Tempo in BPM" });
+    await user.clear(tempo);
+    await user.type(tempo, "90{Enter}");
+    await user.keyboard("{Escape}");
+    expect(dispatchMock).toHaveBeenLastCalledWith({ type: "SET_TEMPO", tempo: 90 });
   });
 
   it("supports a custom trigger element like TransportBar", async () => {

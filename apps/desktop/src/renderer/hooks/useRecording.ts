@@ -1,11 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { AudioRecorder } from "@/lib/audio/audio-recorder";
 import {
-  AudioRecorder,
   AudioRecorderDeviceMissingError,
   AudioRecorderPermissionDeniedError,
-} from "@/lib/audio/audio-recorder";
+} from "@/lib/audio/microphone";
 import { isBounceActive } from "@/lib/audio/bounce-lock";
 import { setRecordActive, setRecordStopHandler } from "@/lib/audio/record-lock";
 import { playbackEngine, type SongPosition } from "@/lib/audio/playback-engine";
@@ -24,6 +24,7 @@ import {
   buildRecordedMidiApply,
   resolveRecordingTargetKind,
   resolveRecordingTargetTrackId,
+  type RecordingKind,
 } from "@/lib/editor/record-apply";
 import { resolvePianoRollAuditionTrackId } from "@/lib/editor/piano-roll-audition";
 import { MidiInputRecorder } from "@/lib/midi/midi-input-recorder";
@@ -40,7 +41,7 @@ function recordingFileName(): string {
   return `recording-${Date.now()}.wav`;
 }
 
-function recordingErrorMessage(error: unknown, kind: "audio" | "midi"): string {
+function recordingErrorMessage(error: unknown, kind: RecordingKind): string {
   if (error instanceof AudioRecorderPermissionDeniedError) {
     return "Microphone permission was denied.";
   }
@@ -56,6 +57,8 @@ function recordingErrorMessage(error: unknown, kind: "audio" | "midi"): string {
 /** `prefersMidi` records the MIDI track the on-screen keyboard plays when no track is selected. */
 export function useRecording({ prefersMidi = false } = {}): {
   isRecording: boolean;
+  /** What is being recorded, or null. */
+  recordingKind: RecordingKind | null;
   toggleRecording: () => Promise<void>;
   stopRecordingIfActive: () => Promise<boolean>;
   recordingNotice: RecordingNotice | null;
@@ -64,7 +67,8 @@ export function useRecording({ prefersMidi = false } = {}): {
   const { project, store, dispatch, projectGeneration, isPreviewActive } =
     useProjectStore();
   const { play, stop: stopPlayback } = usePlayback();
-  const [isRecording, setIsRecording] = useState(false);
+  const [recordingKind, setRecordingKind] = useState<RecordingKind | null>(null);
+  const isRecording = recordingKind !== null;
   const [recordingNotice, setRecordingNotice] = useState<RecordingNotice | null>(
     null,
   );
@@ -77,7 +81,7 @@ export function useRecording({ prefersMidi = false } = {}): {
     return importGuardRef.current;
   }, []);
   const startRef = useRef<SongPosition>({ beat: 0, heardAtMs: 0 });
-  const recordingKindRef = useRef<"audio" | "midi">("audio");
+  const recordingKindRef = useRef<RecordingKind>("audio");
   const targetTrackIdRef = useRef<string | undefined>(undefined);
   const targetSelectionRef = useRef(store.committed.selection);
   const audioRecorderRef = useRef<AudioRecorder | null>(null);
@@ -205,7 +209,7 @@ export function useRecording({ prefersMidi = false } = {}): {
       importTokenRef.current = null;
       recordingActiveRef.current = false;
       setRecordActive(false);
-      setIsRecording(false);
+      setRecordingKind(null);
       stopInFlightRef.current = false;
       if (playbackEngine.isPlaying()) {
         stopPlayback();
@@ -276,7 +280,7 @@ export function useRecording({ prefersMidi = false } = {}): {
 
     recordingActiveRef.current = true;
     setRecordActive(true);
-    setIsRecording(true);
+    setRecordingKind(kind);
     startInFlightRef.current = false;
   }, [
     getAudioRecorder,
@@ -310,6 +314,7 @@ export function useRecording({ prefersMidi = false } = {}): {
 
   return {
     isRecording,
+    recordingKind,
     toggleRecording,
     stopRecordingIfActive,
     recordingNotice,

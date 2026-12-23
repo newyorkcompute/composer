@@ -9,6 +9,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -18,6 +19,7 @@ import {
 } from "@/components/ui/popover";
 import { SelectField } from "@/components/ui/select-field";
 import { useProjectStore } from "@/hooks/useProjectStore";
+import { useTapTempo } from "@/hooks/useTapTempo";
 import { scaleLabel } from "@/lib/music/scale-labels";
 import {
   NOTE_NAMES,
@@ -46,6 +48,10 @@ export function ProjectSettingsPopover({
   const [tempoDraft, setTempoDraft] = useState(String(project.tempo));
   const [lengthDraft, setLengthDraft] = useState(String(project.lengthBars));
   const skipBlurCommitRef = useRef(false);
+  const tapTempo = useTapTempo({
+    onTempo: (tempo) => setTempoDraft(String(tempo)),
+    onDone: (tempo) => dispatch({ type: "SET_TEMPO", tempo }),
+  });
 
   useEffect(() => {
     setTempoDraft(String(project.tempo));
@@ -91,6 +97,7 @@ export function ProjectSettingsPopover({
 
   const discardNumberDrafts = () => {
     skipBlurCommitRef.current = true;
+    tapTempo.cancel();
     setTempoDraft(String(project.tempo));
     setLengthDraft(String(project.lengthBars));
   };
@@ -107,8 +114,13 @@ export function ProjectSettingsPopover({
     }
   };
 
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) tapTempo.finish();
+    onOpenChange?.(nextOpen);
+  };
+
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       {trigger !== null &&
         (isValidElement(trigger) ? (
           <PopoverTrigger render={trigger} />
@@ -151,12 +163,32 @@ export function ProjectSettingsPopover({
                   mono
                   numeric
                   value={tempoDraft}
-                  onChange={(event) => setTempoDraft(event.target.value)}
+                  onChange={(event) => {
+                    tapTempo.cancel();
+                    setTempoDraft(event.target.value);
+                  }}
                   onBlur={handleTempoBlur}
                   onKeyDown={handleNumberKeyDown}
                   aria-label="Tempo in BPM"
                 />
                 <span className="shrink-0 text-xs text-muted-foreground">BPM</span>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  title="Tap along with the beat, at least 4 times"
+                  aria-label="Tap tempo"
+                  // Pressing is closer to the beat than letting go.
+                  onPointerDown={(event) => {
+                    if (event.button === 0) tapTempo.tap(event.timeStamp);
+                  }}
+                  // A click without a pointer comes from the keyboard.
+                  onClick={(event) => {
+                    if (event.detail === 0) tapTempo.tap(event.timeStamp);
+                  }}
+                >
+                  Tap
+                </Button>
               </div>
             </div>
 
