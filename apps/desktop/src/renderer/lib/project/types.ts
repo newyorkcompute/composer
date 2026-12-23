@@ -294,6 +294,7 @@ export interface ProjectStore {
 
 export type StoreAction =
   | { type: "LOAD_PROJECT"; project: Project }
+  | { type: "RENAME_PROJECT"; name: string }
   | { type: "SET_SELECTION"; selection: Selection }
   | { type: "SET_TRACK_MUTE"; trackId: TrackId; mute: boolean }
   | { type: "SET_TRACK_SOLO"; trackId: TrackId; solo: boolean }

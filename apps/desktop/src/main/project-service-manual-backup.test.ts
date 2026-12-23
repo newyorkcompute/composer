@@ -33,7 +33,7 @@ import {
   listProjectManualBackups,
   MANUAL_BACKUP_DIRECTORY,
 } from "./project-manual-backup";
-import { ProjectService } from "./project-service";
+import { createTestProjectService } from "../test/project-service";
 import {
   ASSETS_DIRECTORY,
   PROJECT_FILENAME,
@@ -116,9 +116,9 @@ afterEach(async () => {
 describe("ProjectService manual save backups", () => {
   it("creates no backup on first Save As", async () => {
     const userData = await makeTempDir();
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
-    const target = path.join(await makeTempDir(), "new-project");
+    const target = path.join(await makeTempDir(), `${DEMO_PROJECT.name}.composer-project`);
     showSaveDialog.mockResolvedValue({ canceled: false, filePath: target });
 
     await service.saveAs({} as never, DEMO_PROJECT);
@@ -131,9 +131,9 @@ describe("ProjectService manual save backups", () => {
 
   it("backs up prior project content on repeated manual saves", async () => {
     const userData = await makeTempDir();
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
-    const target = path.join(await makeTempDir(), "saved-project");
+    const target = path.join(await makeTempDir(), "Version One.composer-project");
     showSaveDialog.mockResolvedValue({ canceled: false, filePath: target });
 
     await service.saveAs({} as never, { ...DEMO_PROJECT, name: "Version One" });
@@ -155,7 +155,7 @@ describe("ProjectService manual save backups", () => {
 
   it("backs up an existing document when Save As overwrites a project folder", async () => {
     const userData = await makeTempDir();
-    const target = path.join(await makeTempDir(), "existing-project");
+    const target = path.join(await makeTempDir(), "Replacement.composer-project");
     await mkdir(path.join(target, ASSETS_DIRECTORY), { recursive: true });
     await writeFile(
       path.join(target, PROJECT_FILENAME),
@@ -163,7 +163,7 @@ describe("ProjectService manual save backups", () => {
       "utf8",
     );
 
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     showSaveDialog.mockResolvedValue({ canceled: false, filePath: target });
 
@@ -181,7 +181,7 @@ describe("ProjectService manual save backups", () => {
 
   it("does not copy audio assets into manual backups", async () => {
     const userData = await makeTempDir();
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const imported = await service.importAudioFromBytes(
       "take.wav",
@@ -209,9 +209,9 @@ describe("ProjectService manual save backups", () => {
 
   it("retains only the newest manual backups after many saves", async () => {
     const userData = await makeTempDir();
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
-    const target = path.join(await makeTempDir(), "retention-project");
+    const target = path.join(await makeTempDir(), "Version 0.composer-project");
     showSaveDialog.mockResolvedValue({ canceled: false, filePath: target });
 
     await service.saveAs(
@@ -237,7 +237,7 @@ describe("ProjectService manual save backups", () => {
 
   it("does not create manual backups during autosave", async () => {
     const userData = await makeTempDir();
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const imported = await service.importAudioFromBytes(
       "take.wav",

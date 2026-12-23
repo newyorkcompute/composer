@@ -99,6 +99,12 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.settingsGetMusicProvider),
     setMusicProvider: (providerId) =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsSetMusicProvider, providerId),
+    getProjectsFolder: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsGetProjectsFolder),
+    chooseProjectsFolder: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsChooseProjectsFolder),
+    resetProjectsFolder: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsResetProjectsFolder),
   },
   projects: {
     open: () => ipcRenderer.invoke(IPC_CHANNELS.projectOpen),

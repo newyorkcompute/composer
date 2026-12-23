@@ -20,7 +20,7 @@ vi.mock("electron", () => ({
 import { DEMO_PROJECT } from "../renderer/lib/project";
 import { createProjectFile } from "../shared/project-file";
 import { PROJECT_FILENAME } from "./recovery-autosave";
-import { ProjectService } from "./project-service";
+import { createTestProjectService } from "../test/project-service";
 import { openRecentProject, markPreviewDiscardedOnMain } from "./open-recent-project";
 import type { MainAppState } from "./ipc/types";
 
@@ -58,7 +58,7 @@ afterEach(async () => {
 describe("openRecentProject", () => {
   it("does not notify renderer or open when discard is cancelled", async () => {
     const userData = await makeTempDir("composer-open-recent-cancel-");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const projectDir = await makeTempDir("composer-open-recent-project-");
     await writeFile(
@@ -90,7 +90,7 @@ describe("openRecentProject", () => {
 
   it("notifies renderer before openPath and still clears preview when open fails", async () => {
     const userData = await makeTempDir("composer-open-recent-fail-");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const generation = service.getGeneration().projectGeneration;
 
@@ -124,7 +124,7 @@ describe("openRecentProject", () => {
 
   it("clears previewActive before openPath and preserves content dirty on failure", async () => {
     const userData = await makeTempDir("composer-open-recent-dirty-");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     showMessageBox.mockResolvedValue({ response: 1 });
     const state = appState({
@@ -151,7 +151,7 @@ describe("openRecentProject", () => {
 
   it("preserves newer content dirty=true updates during deferred open on failure", async () => {
     const userData = await makeTempDir("composer-open-recent-deferred-dirty-");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     showMessageBox.mockResolvedValue({ response: 1 });
     const state = appState({ previewActive: true, projectContentDirty: false });
@@ -178,7 +178,7 @@ describe("openRecentProject", () => {
 
   it("preserves newer content dirty=false updates during deferred open on failure", async () => {
     const userData = await makeTempDir("composer-open-recent-deferred-clean-");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     showMessageBox.mockResolvedValue({ response: 1 });
     const state = appState({ previewActive: true, projectContentDirty: true });
@@ -223,7 +223,7 @@ describe("openRecentProject", () => {
 
   it("emits previewDiscarded before projectOpened on success", async () => {
     const userData = await makeTempDir("composer-open-recent-success-");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const generation = service.getGeneration().projectGeneration;
     const projectDir = await makeTempDir("composer-open-recent-target-");
@@ -270,7 +270,7 @@ describe("openRecentProject", () => {
 
   it("skips previewDiscarded when no preview is active", async () => {
     const userData = await makeTempDir("composer-open-recent-clean-");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const projectDir = await makeTempDir("composer-open-recent-clean-target-");
     const filePath = path.join(projectDir, PROJECT_FILENAME);

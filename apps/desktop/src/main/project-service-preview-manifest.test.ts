@@ -31,7 +31,7 @@ vi.mock("electron", () => ({
 
 import { DEMO_PROJECT } from "../renderer/lib/project";
 import { PREVIEW_MANIFEST_FILENAME } from "../shared/preview-manifest";
-import { ProjectService } from "./project-service";
+import { createTestProjectService } from "../test/project-service";
 import {
   scanStaleWorkingProjectManifests,
   writePreviewManifest,
@@ -72,7 +72,7 @@ afterEach(async () => {
 describe("ProjectService preview manifest IPC", () => {
   it("ignores stale and out-of-order sync/clear tokens", async () => {
     const userData = await makeTempDir("composer-preview-ipc-");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
 
     await service.syncPreviewManifest(
@@ -106,7 +106,7 @@ describe("ProjectService preview manifest IPC", () => {
 
   it("ignores sync for previous project generations after bump", async () => {
     const userData = await makeTempDir("composer-preview-gen-");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const previousGeneration = service.getGeneration().projectGeneration;
     const previousRoot = await currentAssetRoot(userData);
@@ -134,7 +134,7 @@ describe("ProjectService preview manifest IPC", () => {
 
   it("rejects preview manifest on confirmed discard only", async () => {
     const userData = await makeTempDir("composer-preview-discard-");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const generation = service.getGeneration().projectGeneration;
     const assetRoot = await currentAssetRoot(userData);
@@ -174,7 +174,7 @@ describe("ProjectService preview manifest IPC", () => {
 
   it("promptPreviewClose is single-flight", async () => {
     const userData = await makeTempDir("composer-preview-close-");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
 
     let resolvePrompt: (() => void) | undefined;
@@ -194,7 +194,7 @@ describe("ProjectService preview manifest IPC", () => {
 
   it("migrates preview manifest on Save As", async () => {
     const userData = await makeTempDir("composer-preview-saveas-");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const generation = service.getGeneration().projectGeneration;
 
@@ -223,7 +223,7 @@ describe("ProjectService preview manifest IPC", () => {
 
   it("completes Save As when the source preview manifest is corrupt", async () => {
     const userData = await makeTempDir("composer-preview-saveas-corrupt-");
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const generation = service.getGeneration().projectGeneration;
     const assetRoot = await currentAssetRoot(userData);
@@ -282,7 +282,7 @@ describe("ProjectService preview manifest IPC", () => {
       ],
     });
 
-    expect(result).toEqual({ saved: true });
+    expect(result).toMatchObject({ saved: true });
     await expect(readFile(path.join(saveTarget, imported.assetPath))).resolves.toBeDefined();
     await expect(readFile(path.join(saveTarget, PREVIEW_MANIFEST_FILENAME))).rejects.toThrow();
   });
@@ -301,7 +301,7 @@ describe("ProjectService bootstrap session notice", () => {
       assets: ["assets/orphan.wav"],
     });
 
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     const initialized = await service.initialize();
     expect(initialized.discardedStalePreview).toBe(true);
     expect(initialized.stalePreviewAssetsRemoved).toBe(1);
@@ -333,7 +333,7 @@ describe("ProjectService bootstrap session notice", () => {
       "utf8",
     );
 
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     const initialized = await service.initialize();
     expect(initialized.discardedStalePreview).toBe(false);
     expect(initialized.stalePreviewAssetsRemoved).toBe(0);

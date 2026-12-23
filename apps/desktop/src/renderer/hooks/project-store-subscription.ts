@@ -19,7 +19,8 @@ export function contentSnapshotChanged(prev: ProjectStore, next: ProjectStore): 
     prev.preview !== next.preview ||
     prev.past.length !== next.past.length ||
     prev.future.length !== next.future.length ||
-    prev.committed.id !== next.committed.id
+    prev.committed.id !== next.committed.id ||
+    prev.committed.name !== next.committed.name
   );
 }
 

@@ -16,6 +16,7 @@ import { GeminiSettingsSection } from "./GeminiSettingsSection";
 import { McpSettingsSection } from "./McpSettingsSection";
 import { MusicProviderSettingsSection } from "./MusicProviderSettingsSection";
 import { OpenAiSettingsSection } from "./OpenAiSettingsSection";
+import { ProjectsFolderSettingsSection } from "./ProjectsFolderSettingsSection";
 import { RecordingSettingsSection } from "./RecordingSettingsSection";
 import { SoundProfilesSection } from "./SoundProfilesSection";
 
@@ -49,7 +50,7 @@ export function AppSettingsDialog({
           <div>
             <DialogTitle>Settings</DialogTitle>
             <DialogDescription>
-              Configure providers, recording and local editor control.
+              Configure providers, recording, projects and local editor control.
             </DialogDescription>
           </div>
           <DialogClose
@@ -75,6 +76,7 @@ export function AppSettingsDialog({
           />
           <SoundProfilesSection enabled={elevenLabsConfigured} />
           <RecordingSettingsSection />
+          <ProjectsFolderSettingsSection />
           <McpSettingsSection />
         </div>
       </DialogContent>

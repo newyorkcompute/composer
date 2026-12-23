@@ -29,6 +29,9 @@ const testGeminiConnection = vi.fn();
 const getActiveProviderId = vi.fn();
 const selectMusicProvider = vi.fn();
 const selectChatProvider = vi.fn();
+const getProjectsFolder = vi.fn();
+const chooseProjectsFolder = vi.fn();
+const resetProjectsFolder = vi.fn();
 
 const ELEVENLABS_STATUS = {
   configured: true,
@@ -132,6 +135,11 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
         select: selectMusicProvider,
       } as never,
       { select: selectChatProvider } as never,
+      {
+        getStatus: getProjectsFolder,
+        choose: chooseProjectsFolder,
+        reset: resetProjectsFolder,
+      } as never,
     );
   });
 
@@ -264,5 +272,33 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
     });
     expect(() => handler({}, "nope")).toThrow();
     expect(selectChatProvider).toHaveBeenCalledExactlyOnceWith("gemini");
+  });
+
+  it("reads, changes and resets the projects folder for the trusted window only", async () => {
+    const window = { isDestroyed: () => false };
+    trustedWindow.mockReturnValue(window);
+    const chosen = { path: "/Songs", isDefault: false };
+    const original = { path: "/Music/Composer", isDefault: true };
+    getProjectsFolder.mockResolvedValue(original);
+    chooseProjectsFolder.mockResolvedValue(chosen);
+    resetProjectsFolder.mockResolvedValue(original);
+
+    const channels = [
+      [IPC_CHANNELS.settingsGetProjectsFolder, original],
+      [IPC_CHANNELS.settingsChooseProjectsFolder, chosen],
+      [IPC_CHANNELS.settingsResetProjectsFolder, original],
+    ] as const;
+    for (const [channel, status] of channels) {
+      await expect(handlers.get(channel)?.({})).resolves.toEqual(status);
+    }
+    expect(chooseProjectsFolder).toHaveBeenCalledExactlyOnceWith(window);
+
+    trustedWindow.mockImplementation(() => {
+      throw new Error("Rejected IPC from an untrusted renderer.");
+    });
+    for (const [channel] of channels) {
+      expect(() => handlers.get(channel)?.({})).toThrow(/untrusted renderer/i);
+    }
+    expect(resetProjectsFolder).toHaveBeenCalledOnce();
   });
 });

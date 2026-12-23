@@ -39,6 +39,9 @@ function createComposerMock(): ComposerDesktopApi {
       },
     },
     settings: {
+      getProjectsFolder: vi.fn().mockResolvedValue({ path: "/Music/Composer", isDefault: true }),
+      chooseProjectsFolder: vi.fn(),
+      resetProjectsFolder: vi.fn(),
       setChatProvider: vi.fn(),
       getOpenAi: vi.fn(),
       setOpenAi: vi.fn(),

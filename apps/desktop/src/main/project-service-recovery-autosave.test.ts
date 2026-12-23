@@ -25,7 +25,7 @@ vi.mock("electron", () => ({
 }));
 
 import { DEMO_PROJECT, type AudioClip, type Project } from "../renderer/lib/project";
-import { ProjectService } from "./project-service";
+import { createTestProjectService } from "../test/project-service";
 import {
   PROJECT_FILENAME,
   RECOVERY_MANIFEST_FILENAME,
@@ -100,7 +100,7 @@ afterEach(async () => {
 describe("ProjectService recovery autosave integration", () => {
   it("leaves manual save behavior unchanged while autosave stays incremental", async () => {
     const userData = await makeTempDir();
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
 
     const imported = await service.importAudioFromBytes(
@@ -127,7 +127,7 @@ describe("ProjectService recovery autosave integration", () => {
 
   it("clears recovery manifest files when recovery is discarded after save", async () => {
     const userData = await makeTempDir();
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const imported = await service.importAudioFromBytes(
       "take.wav",
@@ -156,7 +156,7 @@ describe("ProjectService recovery autosave integration", () => {
 
   it("restores recovery in place and allows subsequent autosave without clearing recovery", async () => {
     const userData = await makeTempDir();
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const imported = await service.importAudioFromBytes(
       "take.wav",
@@ -188,7 +188,7 @@ describe("ProjectService recovery autosave integration", () => {
 
   it("shows the recovery dialog only once when loadRecovery is called concurrently", async () => {
     const userData = await makeTempDir();
-    const service = new ProjectService(userData);
+    const service = createTestProjectService(userData);
     await service.initialize();
     const imported = await service.importAudioFromBytes(
       "take.wav",

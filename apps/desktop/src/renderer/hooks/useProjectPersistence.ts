@@ -80,13 +80,14 @@ export function useProjectPersistence({
         storeRef.current.committed,
       );
       if (!result) return false;
+      dispatch({ type: "RENAME_PROJECT", name: result.name });
       setSavedRevision(storeRef.current.contentRevision);
       return true;
     } catch (error) {
       console.error("Could not save Composer project:", error);
       return false;
     }
-  }, [storeRef]);
+  }, [dispatch, storeRef]);
 
   const saveProjectAs = useCallback(async (): Promise<boolean> => {
     try {
@@ -94,13 +95,14 @@ export function useProjectPersistence({
         storeRef.current.committed,
       );
       if (!result) return false;
+      dispatch({ type: "RENAME_PROJECT", name: result.name });
       setSavedRevision(storeRef.current.contentRevision);
       return true;
     } catch (error) {
       console.error("Could not save Composer project:", error);
       return false;
     }
-  }, [storeRef]);
+  }, [dispatch, storeRef]);
 
   const confirmReplacement = useCallback(async (): Promise<boolean> => {
     const current = storeRef.current;

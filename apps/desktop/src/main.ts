@@ -33,6 +33,7 @@ import { registerIpcHandlers, type MainAppState } from "./main/ipc";
 import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
 import { RendererEditorToolBridge } from "./main/mcp/renderer-tool-bridge";
 import { SampleLibraryService } from "./main/sample-library-service";
+import { ProjectsFolder } from "./main/projects-folder";
 import { ProjectService } from "./main/project-service";
 import { configureMediaPermissions } from "./main/media-permission";
 import { openRecentProject } from "./main/open-recent-project";
@@ -484,7 +485,11 @@ app.setName(appMetadata.productName);
 app.whenReady().then(async () => {
   loadDevelopmentEnvironment();
   setDevelopmentDockIcon();
-  projectService = new ProjectService(app.getPath("userData"));
+  const projectsFolder = new ProjectsFolder(
+    app.getPath("userData"),
+    path.join(app.getPath("music"), appMetadata.productName),
+  );
+  projectService = new ProjectService(app.getPath("userData"), projectsFolder);
   const sampleLibrary = new SampleLibraryService(app.getPath("userData"));
   const credentialStore = new ElevenLabsCredentialStore(
     app.getPath("userData"),
@@ -550,6 +555,7 @@ app.whenReady().then(async () => {
     getMainWindow: () => mainWindow,
     appState,
     projectService,
+    projectsFolder,
     sampleLibrary,
     settings: settingsService,
     geminiSettings: geminiSettingsService,

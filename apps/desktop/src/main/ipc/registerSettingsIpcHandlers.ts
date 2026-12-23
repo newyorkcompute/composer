@@ -8,6 +8,7 @@ import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { GeminiSettingsService } from "../gemini-settings-service";
 import type { MusicProviderRegistry } from "../music-providers";
 import type { OpenAiSettingsService } from "../openai-settings-service";
+import type { ProjectsFolder } from "../projects-folder";
 import type { TrustedWindow } from "./trusted-window";
 
 export function registerSettingsIpcHandlers(
@@ -17,6 +18,7 @@ export function registerSettingsIpcHandlers(
   geminiSettings: GeminiSettingsService,
   musicProviders: MusicProviderRegistry,
   chatProvider: ChatProviderService,
+  projectsFolder: ProjectsFolder,
 ): void {
   ipcMain.handle(IPC_CHANNELS.settingsGetElevenLabs, (event) => {
     trustedWindow(event);
@@ -92,4 +94,16 @@ export function registerSettingsIpcHandlers(
       return chatProvider.select(chatProviderIdSchema.parse(providerId));
     },
   );
+
+  ipcMain.handle(IPC_CHANNELS.settingsGetProjectsFolder, (event) => {
+    trustedWindow(event);
+    return projectsFolder.getStatus();
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsChooseProjectsFolder, (event) =>
+    projectsFolder.choose(trustedWindow(event)),
+  );
+  ipcMain.handle(IPC_CHANNELS.settingsResetProjectsFolder, (event) => {
+    trustedWindow(event);
+    return projectsFolder.reset();
+  });
 }
