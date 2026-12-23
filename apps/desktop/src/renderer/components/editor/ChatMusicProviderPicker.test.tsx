@@ -16,7 +16,6 @@ function createComposerMock(): ComposerDesktopApi {
       status: vi.fn(),
       onChunk: vi.fn(() => () => undefined),
     },
-    planner: { plan: vi.fn() },
     music: {
       generate: vi.fn(),
       inpaint: vi.fn(),

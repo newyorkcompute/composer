@@ -29,9 +29,6 @@ const api: ComposerDesktopApi = {
       return () => ipcRenderer.removeListener(IPC_CHANNELS.agentChunk, wrapped);
     },
   },
-  planner: {
-    plan: (request) => ipcRenderer.invoke(IPC_CHANNELS.plannerPlan, request),
-  },
   music: {
     generate: (request) =>
       ipcRenderer.invoke(IPC_CHANNELS.musicGenerate, request),

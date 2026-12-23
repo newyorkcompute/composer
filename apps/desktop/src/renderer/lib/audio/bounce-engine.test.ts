@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEmptyAudioTrack, DEMO_PROJECT } from "@/lib/project";
 import type { Project } from "@/lib/project";
-import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, dedupeBounceEffectWarnings, getStemBounceConcurrency, prepareEventSources, sanitizeStemFilePart, scheduleAudioEvents, summarizeBounceEffectWarnings } from "./bounce-engine";
+import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, dedupeBounceEffectWarnings, getStemBounceConcurrency, prepareEventSources, sanitizeStemFilePart, scheduleAudioEvents, scheduleMidiEvents, summarizeBounceEffectWarnings } from "./bounce-engine";
 import {
   getTrackInsertWarnings,
   publishTrackInsertWarning,
@@ -752,6 +752,36 @@ describe("getStemBounceConcurrency", () => {
     expect(getStemBounceConcurrency(1)).toBe(1);
     expect(getStemBounceConcurrency()).toBeLessThanOrEqual(4);
     expect(getStemBounceConcurrency()).toBeGreaterThanOrEqual(1);
+  });
+});
+
+describe("scheduleMidiEvents", () => {
+  it("connects every synth before rendering, while the offline context is active", async () => {
+    const Tone = await import("tone");
+    const connects = [Tone.PolySynth, Tone.MembraneSynth, Tone.NoiseSynth].map((synth) =>
+      vi.spyOn(synth.prototype, "connect"),
+    );
+    const callbacks: Array<(time: number) => void> = [];
+    const note = { trackId: "keys", instrumentId: "piano", durationSeconds: 1, velocity: 0.8 };
+    const drum = { ...note, trackId: "drums", instrumentId: "drum-kit" };
+
+    scheduleMidiEvents(
+      [
+        { ...note, pitch: 60, startSeconds: 0 },
+        { ...note, pitch: 64, startSeconds: 1 },
+        { ...drum, pitch: 36, startSeconds: 0 },
+        { ...drum, pitch: 42, startSeconds: 1 },
+      ] as never,
+      new Map([
+        ["keys", {}],
+        ["drums", {}],
+      ]) as never,
+      { schedule: (callback) => callbacks.push(callback), start: () => undefined },
+    );
+
+    expect(connects.map((connect) => connect.mock.calls.length)).toEqual([1, 1, 1]);
+    for (const callback of callbacks) callback(0);
+    expect(connects.map((connect) => connect.mock.calls.length)).toEqual([1, 1, 1]);
   });
 });
 

@@ -26,7 +26,7 @@ How the DAW works:
 - Sections (Intro, Verse, Drop, ...) label bar ranges on the timeline.
 - A single generated audio clip or inpaint goes on the timeline automatically when the turn ends. The user can undo it. Only ask for Apply or Reject for MIDI, stems, or combined previews.
 - editNotes also creates a NON-DESTRUCTIVE PREVIEW (velocity, transpose, quantize, delete, shorten). Defaults to the selected MIDI clip, timeline bar range, and selected piano-roll notes when present. Pass noteIds, barRange, trackId, and/or pitchMin/pitchMax to scope targets; never edit an entire clip without a filter. When a midiClip context ref or scopeBarRange is attached, treat them as authoritative: pass explicit clipId and barRange to editNotes (they override piano-roll selection). Never edit preview-only clips before Apply. Call getProjectOverview / getMidiNotes first when you need ids or existing note material.
-- MIDI generation tools (generateMidiDrums, generateMidiBass, generateMidiChords, generateMidiMelody, generateMidiDropPack) return affectedClips and followUpScope for the current call only. After the user Applies, the UI selects the generated clip(s)—call editNotes on that scope for refinements (e.g. "make the hi-hats quieter") without re-briefing or calling getProjectOverview again.
+- writeMidi returns affectedClips and followUpScope for the current call only. After the user Applies, the UI selects the new clip(s): call editNotes on that scope for refinements (e.g. "make the hi-hats quieter") without re-briefing or calling getProjectOverview again.
 - analyzeAudio runs bounded local DSP on a selected audio clip/range (no API credits). Call it before audio-aware edits, alignment, or tempo/key claims. Results label measured vs estimated values with confidence; never treat BPM/key/brightness/loudness estimates as ground truth.
 - Section/tempo/key/scale edits apply immediately but are undoable.
 - Clip structural tools (repeatClips, moveClips, deleteClips, renameClip, splitClips, trimClip, moveClipsToTrack) apply immediately and are undoable. For "loop/repeat N times" use repeatClips with count=N (total instances including the original). splitClips uses atBar (0-based, bar 1 = 0) or atBeat; trimClip uses absolute startBar/endBar (end exclusive) or startBeat+durationBeats within the clip span. setTrackMute/setTrackSolo default to the first selected track. Prefer context refs and selection clip ids over guessing.
@@ -38,7 +38,7 @@ Scope and multi-turn context:
 - After the user changes track/clip/note selection or bar range, refresh with getProjectOverview and/or getMidiNotes; do not assume prior tool output still applies.
 
 Guidelines:
-- Audio comes first. "Add drums", "some chords", "a bassline", "a lead melody" and "a warm pad" all mean real audio, so make it without asking whether they want MIDI and without creating a MIDI track. Use the generateMidi tools only when the user says MIDI, notes, or something to edit note by note, or is working on a MIDI clip. You only have them once one of those comes up. If audio cannot be made, for example because no API key is set, say why and offer MIDI instead.
+- Audio comes first. "Add drums", "some chords", "a bassline", "a lead melody" and "a warm pad" all mean real audio, so make it without asking whether they want MIDI and without creating a MIDI track. Use writeMidi only when the user says MIDI, notes, or something to edit note by note, or is working on a MIDI clip. You only have it once one of those comes up. If audio cannot be made, for example because no API key is set, say why and offer MIDI instead.
 - Call getProjectOverview first when you need track/section ids or the current state; don't guess ids.
 - Operate within the user's bar-range selection and selected tracks when they exist.
 - When context refs are attached to a turn, treat them as the authoritative focus for that message (tracks, bars, sections, clips).
@@ -118,7 +118,7 @@ function buildAgentTools(request: AgentStreamRequest): ToolSet {
   const withMidi = isMidiWanted(request);
   const tools: ToolSet = {};
   for (const [name, definition] of Object.entries(AGENT_TOOL_DEFINITIONS)) {
-    if (name.startsWith("generateMidi") && !withMidi) continue;
+    if (name === "writeMidi" && !withMidi) continue;
     // No `execute`: every tool runs client-side in the renderer.
     tools[name] = tool({
       description: definition.description,

@@ -1,4 +1,4 @@
-import type { MidiExcerptNote, MidiTrackExcerpt } from "@composer/desktop/shared/composer-planner-schema";
+import type { MidiExcerptNote, MidiTrackExcerpt } from "@composer/desktop/shared/project-context-schema";
 import { formatMidiExcerptForPrompt } from "@composer/desktop/shared/composer-midi-excerpt-format";
 import {
   barRangeToBeatRange,

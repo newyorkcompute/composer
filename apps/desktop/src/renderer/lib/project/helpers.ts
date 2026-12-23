@@ -514,54 +514,6 @@ export function notesInBeatRange(
   );
 }
 
-const TOOL_TRACK_HINTS: Record<string, readonly string[]> = {
-  generateMidiDrums: ["drum"],
-  generateMidiBass: ["bass", "sub"],
-  generateMidiChords: ["chord", "pad", "stab"],
-  generateMidiMelody: ["lead", "melody", "hook"],
-};
-
-export class NoMidiTrackError extends Error {
-  constructor() {
-    super("No MIDI tracks in project. Add a MIDI track first.");
-    this.name = "NoMidiTrackError";
-  }
-}
-
-/** Pick a MIDI track for generation: semantic name, then selection, then first MIDI track. */
-export function resolveMidiTrackForTool(
-  project: Project,
-  tool: string,
-  selectedTrackIds: readonly TrackId[],
-): MidiTrack {
-  const midiTracks = project.tracks.filter((t): t is MidiTrack => t.kind === "midi");
-  if (midiTracks.length === 0) {
-    throw new NoMidiTrackError();
-  }
-
-  const hints = TOOL_TRACK_HINTS[tool] ?? [];
-  for (const hint of hints) {
-    const match = midiTracks.find((t) => t.name.toLowerCase().includes(hint));
-    if (match) return match;
-  }
-
-  const midiTracksById = new Map(midiTracks.map((track) => [track.id, track]));
-  for (const id of selectedTrackIds) {
-    const track = midiTracksById.get(id);
-    if (track) return track;
-  }
-
-  return midiTracks[0];
-}
-
-export function findMidiTrackByName(project: Project, name: string): MidiTrack | undefined {
-  const lower = name.toLowerCase();
-  const track = project.tracks.find(
-    (t): t is MidiTrack => t.kind === "midi" && t.name.toLowerCase() === lower,
-  );
-  return track;
-}
-
 export function isPreviewOnlyClip(
   store: ProjectStore,
   trackId: TrackId,

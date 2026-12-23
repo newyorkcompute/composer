@@ -14,7 +14,6 @@ import {
   getInstrument,
   POLY_SYNTH_MAX_POLYPHONY,
   polySynthOptionsForInstrument,
-  type InstrumentId,
 } from "./instruments";
 import type { Project } from "@/lib/project";
 import {
@@ -288,7 +287,11 @@ async function loadAssetBuffers(
   return { buffers, missingAssets };
 }
 
-function scheduleMidiEvents(
+/**
+ * Synths are made here, not in the transport callbacks: Tone restores the live
+ * audio context before rendering, so a synth made mid-render can't connect.
+ */
+export function scheduleMidiEvents(
   events: readonly BounceMidiEvent[],
   destinations: Map<string, Tone.ToneAudioNode>,
   transport: BounceTransport,
@@ -297,63 +300,54 @@ function scheduleMidiEvents(
   const drumSynths = new Map<string, Tone.MembraneSynth>();
   const hatSynths = new Map<string, Tone.NoiseSynth>();
 
-  const getPoly = (trackId: string, instrumentId: InstrumentId, destination: Tone.ToneAudioNode) => {
-    const key = `${trackId}-${instrumentId}`;
-    let synth = polySynths.get(key);
-    if (!synth) {
-      synth = new Tone.PolySynth({
-        voice: Tone.Synth,
-        maxPolyphony: POLY_SYNTH_MAX_POLYPHONY,
-        options: polySynthOptionsForInstrument(instrumentId) ?? {},
-      }).connect(destination);
-      polySynths.set(key, synth);
-    }
-    return synth;
-  };
-
   for (const event of events) {
     const destination = destinations.get(event.trackId);
     if (!destination) continue;
-    const instrument = getInstrument(event.instrumentId);
+    const { durationSeconds, instrumentId, pitch, startSeconds, trackId, velocity } = event;
 
-    transport.schedule((time) => {
-      if (instrument.isDrumKit) {
-        if (isHatPitch(event.pitch)) {
-          let hat = hatSynths.get(event.trackId);
-          if (!hat) {
-            hat = new Tone.NoiseSynth({
-              envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
-            }).connect(destination);
-            hatSynths.set(event.trackId, hat);
-          }
-          hat.triggerAttackRelease(event.durationSeconds, time, event.velocity);
-        } else {
-          let drum = drumSynths.get(event.trackId);
-          if (!drum) {
-            drum = new Tone.MembraneSynth({
-              pitchDecay: 0.02,
-              octaves: 4,
-              envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.1 },
-            }).connect(destination);
-            drumSynths.set(event.trackId, drum);
-          }
-          drum.triggerAttackRelease(
-            Tone.Frequency(event.pitch, "midi").toFrequency(),
-            event.durationSeconds,
-            time,
-            event.velocity,
-          );
-        }
-      } else {
-        getPoly(event.trackId, event.instrumentId, destination).triggerAttackRelease(
-          Tone.Frequency(event.pitch, "midi").toNote(),
-          event.durationSeconds,
-          time,
-          event.velocity,
-        );
-      }
-    }, event.startSeconds);
+    if (!getInstrument(instrumentId).isDrumKit) {
+      const poly = getOrCreate(polySynths, `${trackId}-${instrumentId}`, () =>
+        new Tone.PolySynth({
+          voice: Tone.Synth,
+          maxPolyphony: POLY_SYNTH_MAX_POLYPHONY,
+          options: polySynthOptionsForInstrument(instrumentId) ?? {},
+        }).connect(destination),
+      );
+      const note = Tone.Frequency(pitch, "midi").toNote();
+      transport.schedule((time) => {
+        poly.triggerAttackRelease(note, durationSeconds, time, velocity);
+      }, startSeconds);
+    } else if (isHatPitch(pitch)) {
+      const hat = getOrCreate(hatSynths, trackId, () =>
+        new Tone.NoiseSynth({
+          envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
+        }).connect(destination),
+      );
+      transport.schedule((time) => {
+        hat.triggerAttackRelease(durationSeconds, time, velocity);
+      }, startSeconds);
+    } else {
+      const drum = getOrCreate(drumSynths, trackId, () =>
+        new Tone.MembraneSynth({
+          pitchDecay: 0.02,
+          octaves: 4,
+          envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.1 },
+        }).connect(destination),
+      );
+      const frequency = Tone.Frequency(pitch, "midi").toFrequency();
+      transport.schedule((time) => {
+        drum.triggerAttackRelease(frequency, durationSeconds, time, velocity);
+      }, startSeconds);
+    }
   }
+}
+
+function getOrCreate<T>(items: Map<string, T>, key: string, create: () => T): T {
+  const existing = items.get(key);
+  if (existing) return existing;
+  const created = create();
+  items.set(key, created);
+  return created;
 }
 
 function eventSourceKey(event: BounceAudioEvent): string {

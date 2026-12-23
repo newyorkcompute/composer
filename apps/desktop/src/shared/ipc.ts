@@ -1,9 +1,5 @@
 import type { MusicLayerRequest, MusicLayerResult } from "./music-layer-schema";
 import type {
-  ComposerPlan,
-  ComposerRequest,
-} from "./composer-planner-schema";
-import type {
   CompositionPlan,
   MusicGenerationRequest,
   MusicPlanRequest,
@@ -72,7 +68,6 @@ import type {
 
 export const IPC_CHANNELS = {
   ...AGENT_IPC_CHANNELS,
-  plannerPlan: "planner:plan",
   musicGenerate: "music:generate",
   musicInpaint: "music:inpaint",
   musicGenerateWithReference: "music:generate-with-reference",
@@ -231,9 +226,6 @@ export interface ComposerDesktopApi {
     abort(requestId: string): Promise<void>;
     status(): Promise<AgentStatus>;
     onChunk(listener: (envelope: AgentChunkEnvelope) => void): () => void;
-  };
-  planner: {
-    plan(request: ComposerRequest): Promise<ComposerPlan | null>;
   };
   music: {
     generate(

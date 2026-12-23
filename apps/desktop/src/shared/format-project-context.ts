@@ -1,7 +1,7 @@
 import type { AgentContextRef } from "./agent-chat";
 import { formatMidiExcerptForPrompt } from "./composer-midi-excerpt-format";
 import { formatScopedOverviewForPrompt } from "./format-scoped-overview";
-import type { ComposerProjectContext } from "./composer-planner-schema";
+import type { ComposerProjectContext } from "./project-context-schema";
 
 function formatBarRangeUi(startBar: number, endBar: number): string {
   return `bars ${startBar + 1}–${endBar} (startBar=${startBar}, endBar=${endBar})`;
