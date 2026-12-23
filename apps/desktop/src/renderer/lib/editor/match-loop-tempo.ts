@@ -3,19 +3,17 @@ import {
   buildAudioClipAlignment,
   type AudioClipAlignment,
 } from "@composer/desktop/shared/audio-clip-alignment";
-import { assetByteCache } from "@/lib/audio/asset-byte-cache";
+import { decodeMono } from "@/lib/audio/decode-mono";
 import {
   detectLoopTempo,
   foldTempoToward,
   type LoopTempo,
 } from "@/lib/audio/loop-tempo";
-import { mergeChannelsToMono } from "@/lib/audio/waveform-peaks";
 import { clampAudioClipFades } from "@/lib/editor/audio-clip-edit";
 import type { AudioClip, Beat } from "@/lib/project";
 
 /** Longer files are songs, not loops, even with a BPM in the name. */
 const MAX_LOOP_SECONDS = 90;
-const DECODE_SAMPLE_RATE = 44_100;
 
 export interface MatchedLoop {
   durationBeats: Beat;
@@ -47,24 +45,6 @@ export function alignLoop(
   return {
     durationBeats: beats,
     alignment: buildAudioClipAlignment("stretch", analysis, projectBpm),
-  };
-}
-
-async function decodeMono(assetPath: string) {
-  const bytes = await assetByteCache.fetchBytes(
-    assetByteCache.getNamespace(),
-    assetPath,
-  );
-  const context = new OfflineAudioContext(1, 1, DECODE_SAMPLE_RATE);
-  const buffer = await context.decodeAudioData(bytes);
-  return {
-    mono: mergeChannelsToMono(
-      Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
-        buffer.getChannelData(channel),
-      ),
-    ),
-    sampleRate: buffer.sampleRate,
-    durationSeconds: buffer.duration,
   };
 }
 
@@ -120,6 +100,7 @@ export function toggleTempoMatch(
     },
     durationBeats,
     sourceOffsetBeats: scaled(clip.sourceOffsetBeats),
+    reversedFromBeats: scaled(clip.reversedFromBeats),
     loopLengthBeats:
       loopLengthBeats !== undefined && loopLengthBeats < durationBeats
         ? loopLengthBeats

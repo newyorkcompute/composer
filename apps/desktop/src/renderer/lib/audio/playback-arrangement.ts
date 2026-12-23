@@ -6,7 +6,7 @@ import {
   type Project,
   type Track,
 } from "@/lib/project";
-import { resolveAudioClipStretchRate } from "@composer/desktop/shared/audio-clip-playback-timing";
+import { clipAudioRenderKey, resolveClipAudioRender } from "./clip-audio-render";
 import { resolveTrackInstrumentId, type InstrumentId } from "./instruments";
 import { isTrackAudible } from "./track-audible";
 
@@ -121,8 +121,8 @@ export function sharesPlaybackSource(
   return (
     next?.kind === "audio" &&
     current.clip.assetPath === next.clip.assetPath &&
-    resolveAudioClipStretchRate(current.clip.alignment, tempoBpm) ===
-      resolveAudioClipStretchRate(next.clip.alignment, tempoBpm)
+    clipAudioRenderKey(resolveClipAudioRender(current.clip, tempoBpm)) ===
+      clipAudioRenderKey(resolveClipAudioRender(next.clip, tempoBpm))
   );
 }
 

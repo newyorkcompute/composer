@@ -17,6 +17,14 @@ export const NOTE_NAMES = [
 
 export type NoteName = (typeof NOTE_NAMES)[number];
 
+/** Names a pitch class after a pitch change. Unknown names are returned as they are. */
+export function transposeNoteName(name: string, semitones: number): string {
+  const index = NOTE_NAMES.findIndex((note) => note === name);
+  if (index < 0) return name;
+  const { length } = NOTE_NAMES;
+  return NOTE_NAMES[(((index + semitones) % length) + length) % length]!;
+}
+
 export const SCALE_NAMES = [
   "major",
   "naturalMinor",

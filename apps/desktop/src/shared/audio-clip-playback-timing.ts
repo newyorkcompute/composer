@@ -31,6 +31,7 @@ export interface AudioClipPlaybackTiming {
   playbackRate: number;
   /** True when tempo forced the stretch rate outside supported bounds. */
   playbackRateLimited: boolean;
+  isReversed: boolean;
 }
 
 export interface AudioClipPlaybackTimingInput {
@@ -39,6 +40,8 @@ export interface AudioClipPlaybackTimingInput {
   playDurationBeats: number;
   projectTempoBpm: number;
   alignment?: AudioClipAlignment;
+  /** Set for reversed clips, whose rendered audio runs from here back to the file's start. */
+  reversedFromBeats?: number;
 }
 
 /** How much faster than recorded a clip plays at this tempo; 1 needs no stretching. */
@@ -112,6 +115,7 @@ export function computeAudioClipPlaybackTiming(
   input: AudioClipPlaybackTimingInput,
 ): AudioClipPlaybackTiming {
   const projectSpb = projectSecondsPerBeat(input.projectTempoBpm);
+  const isReversed = input.reversedFromBeats !== undefined;
   const requestedOutputDurationSeconds = Math.max(
     0,
     input.playDurationBeats * projectSpb,
@@ -125,7 +129,9 @@ export function computeAudioClipPlaybackTiming(
     const { sourceOffsetSeconds, sourceDurationSeconds } = clampStretchSourceWindow(
       rawOffsetSeconds,
       rawDurationSeconds,
-      input.alignment.sourceDurationSeconds,
+      input.reversedFromBeats === undefined
+        ? input.alignment.sourceDurationSeconds
+        : input.reversedFromBeats * sourceSpb,
     );
     const playbackRate = resolveAudioClipStretchRate(
       input.alignment,
@@ -146,6 +152,7 @@ export function computeAudioClipPlaybackTiming(
       outputDurationSeconds,
       playbackRate,
       playbackRateLimited,
+      isReversed,
     };
   }
 
@@ -162,7 +169,19 @@ export function computeAudioClipPlaybackTiming(
     outputDurationSeconds: requestedOutputDurationSeconds,
     playbackRate: 1,
     playbackRateLimited: false,
+    isReversed,
   };
+}
+
+/** A position in a clip's file, which may lie past its end. */
+export function mapFileBeatsToSeconds(
+  beats: number,
+  tempoBpm: number,
+  alignment?: AudioClipAlignment,
+): number {
+  return alignment?.mode === "stretch"
+    ? beats * alignment.sourceSecondsPerBeat
+    : beatsToDurationSeconds(beats, tempoBpm);
 }
 
 export function mapClipBeatsToSourceSeconds(
@@ -199,20 +218,53 @@ export function timingWithinLiveBounceParity(
   return timingParityDeltaMs(live, bounce) <= LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS;
 }
 
-/** Start a source whose audio was already stretched to `timing.playbackRate`. */
+/** Short enough to keep an attack sharp, long enough to hide a cut. */
+export const CUT_FADE_SECONDS = 0.003;
+
+/**
+ * Start a source whose audio was already stretched to `timing.playbackRate`, and
+ * return when it is first heard.
+ *
+ * A clip cut from the middle of its audio would click, so slices that touch
+ * crossfade into the uncut audio. Cuts sit on attacks, so the crossfade happens
+ * just before them, or after them when the attack plays backwards. Otherwise a
+ * slice that was moved would let a moment of the neighbouring hit through.
+ *
+ * Starting between two samples would play a blend of them, dulling the sound, so
+ * everything lands on whole samples.
+ */
 export function startPlaybackSource(
   source: {
+    context: { sampleRate: number };
+    buffer: { duration: number };
+    fadeIn: unknown;
+    fadeOut: unknown;
     start: (time?: number, offset?: number, duration?: number) => unknown;
   },
   timing: Pick<
     AudioClipPlaybackTiming,
-    "playbackRate" | "sourceOffsetSeconds" | "outputDurationSeconds"
+    "playbackRate" | "sourceOffsetSeconds" | "outputDurationSeconds" | "isReversed"
   >,
   time: number,
-): void {
-  source.start(
-    time,
-    timing.sourceOffsetSeconds / timing.playbackRate,
-    timing.outputDurationSeconds,
-  );
+): number {
+  const { sampleRate } = source.context;
+  const toWholeSample = (seconds: number) =>
+    Math.round(seconds * sampleRate) / sampleRate;
+  const fade = toWholeSample(CUT_FADE_SECONDS);
+  const clipStart = toWholeSample(time);
+  const clipEnd = toWholeSample(time + timing.outputDurationSeconds);
+  const clipOffset = toWholeSample(timing.sourceOffsetSeconds / timing.playbackRate);
+  const endsInCut =
+    clipOffset + clipEnd - clipStart < source.buffer.duration - 2 / sampleRate;
+
+  const fadeIn = Math.min(fade, clipOffset);
+  const fadeOut = endsInCut ? fade : 0;
+  // Nothing can be heard before the start of an export.
+  const startTime = timing.isReversed ? clipStart : Math.max(0, clipStart - fadeIn);
+  const endTime = timing.isReversed ? clipEnd + fadeOut : clipEnd;
+
+  source.fadeIn = fadeIn;
+  source.fadeOut = fadeOut;
+  source.start(startTime, clipOffset - (clipStart - startTime), endTime - startTime);
+  return startTime;
 }

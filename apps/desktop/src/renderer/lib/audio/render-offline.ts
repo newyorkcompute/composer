@@ -1,5 +1,8 @@
 import * as Tone from "tone";
 
+/** By default Tone looks for events only after rendering past them, up to 3 ms late. */
+const LOOK_AHEAD_SECONDS = 0.1;
+
 /**
  * Tone.Offline, safe to run in parallel and beside live playback.
  *
@@ -16,6 +19,7 @@ export async function renderOffline(
 ): Promise<Tone.ToneAudioBuffer> {
   const sharedContext = Tone.getContext();
   const context = new Tone.OfflineContext(numberOfChannels, durationSeconds, sampleRate);
+  context.lookAhead = LOOK_AHEAD_SECONDS;
   let ready: Promise<unknown>;
   Tone.setContext(context);
   try {

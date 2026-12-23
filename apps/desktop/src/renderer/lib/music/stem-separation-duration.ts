@@ -6,10 +6,13 @@ export const STEM_SEPARATION_DURATION_TOLERANCE_BEATS = 0.75;
 export function computeRequiredStemCoverageBeats(
   sourceClip: Pick<
     AudioClip,
-    "sourceOffsetBeats" | "durationBeats" | "loopLengthBeats"
+    "sourceOffsetBeats" | "durationBeats" | "loopLengthBeats" | "reversedFromBeats"
   >,
 ): number {
   const sourceOffsetBeats = sourceClip.sourceOffsetBeats ?? 0;
+  if (sourceClip.reversedFromBeats !== undefined) {
+    return sourceClip.reversedFromBeats - sourceOffsetBeats;
+  }
   return sourceOffsetBeats + (sourceClip.loopLengthBeats ?? sourceClip.durationBeats);
 }
 

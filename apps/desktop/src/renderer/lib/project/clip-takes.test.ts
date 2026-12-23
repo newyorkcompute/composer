@@ -10,6 +10,7 @@ import {
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
   removeClipTakes,
+  reverseAudioClip,
   selectClipTake,
   type AudioClip,
   type Project,
@@ -41,6 +42,16 @@ const third = addClipTake(second, {
 });
 
 describe("clip takes", () => {
+  it("switches takes of a reversed clip as if it played forwards", () => {
+    const reversed = reverseAudioClip(third, 40);
+    const switched = selectClipTake(reversed, 2);
+    expect(switched).toMatchObject({ startBeat: 8, durationBeats: 16 });
+    expect(reverseAudioClip(switched, null)).toEqual({
+      ...selectClipTake(third, 2),
+      reversedFromBeats: undefined,
+    });
+  });
+
   it("plays a new take in the same place and keeps the earlier ones", () => {
     expect(third).toMatchObject({
       assetPath: "assets/three.wav",

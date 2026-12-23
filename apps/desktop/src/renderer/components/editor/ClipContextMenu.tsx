@@ -13,16 +13,32 @@ import {
   type ClipContextMenuHandlers,
   type ClipContextMenuPayload,
 } from "@/lib/editor/clip-context-menu-actions";
+import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
+import type { AudioClip, Track } from "@/lib/project";
+import { ClipContextMenuAudioGroup } from "./ClipContextMenuAudioGroup";
 import { ClipContextMenuColorGroup } from "./ClipContextMenuColorGroup";
 
 export type ClipContextMenuState = ClipContextMenuPayload;
 
 export type ClipContextMenuProps = ClipContextMenuHandlers & {
   controller: MenuController<ClipContextMenuState>;
+  tracks: readonly Track[];
+  audioClipEdits: AudioClipEdits;
 };
+
+function editableAudioClip(
+  tracks: readonly Track[],
+  { trackId, clipId }: ClipContextMenuPayload,
+): AudioClip | undefined {
+  const track = tracks.find(({ id }) => id === trackId);
+  if (track?.kind !== "audio") return undefined;
+  return track.clips.find(({ id, locked }) => id === clipId && !locked);
+}
 
 export function ClipContextMenu({
   controller,
+  tracks,
+  audioClipEdits,
   onSetColor,
   onResetColor,
 }: ClipContextMenuProps) {
@@ -45,17 +61,22 @@ export function ClipContextMenu({
         aria-label="Clip actions"
         onContextMenu={(event) => event.preventDefault()}
       >
-        {(state) =>
-          state.payload ? (
+        {(state) => {
+          if (!state.payload) return null;
+          const audioClip = editableAudioClip(tracks, state.payload);
+          return (
             <>
+              {audioClip && (
+                <ClipContextMenuAudioGroup clip={audioClip} edits={audioClipEdits} />
+              )}
               <ClipContextMenuColorGroup />
               <MenuSeparator />
               <MenuItem value={CLIP_CONTEXT_MENU_RESET_COLOR} compact>
                 Reset to default
               </MenuItem>
             </>
-          ) : null
-        }
+          );
+        }}
       </MenuContent>
     </Menu>
   );

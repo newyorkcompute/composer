@@ -9,6 +9,7 @@ import { useProjectContent } from "@/hooks/useProjectStore";
 import { useTrackReorderPreview } from "@/hooks/useTrackReorderPreview";
 import { projectEndBeat } from "@/lib/editor/clip-edit";
 import { clipsForTrackWithMovePreview } from "@/lib/editor/clip-track-move";
+import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import { audioSourceDurationBeats } from "@/lib/editor/audio-clip-edit";
 import { isTrackAudible } from "@/lib/audio/track-audible";
@@ -37,6 +38,7 @@ import { useArrangementSession } from "@/hooks/useArrangementSession";
 
 export function ClipLane({
   commands,
+  audioClipEdits,
   onClipOpen,
   onGenerateAudioHere,
   audioGenerationDraft,
@@ -44,6 +46,7 @@ export function ClipLane({
   dropGuide = null,
 }: {
   commands: ArrangementClipCommands;
+  audioClipEdits: AudioClipEdits;
   onClipOpen?: () => void;
   onGenerateAudioHere?: (target: AudioGenerationTarget) => void;
   audioGenerationDraft?: AudioGenerationTarget | null;
@@ -267,6 +270,8 @@ export function ClipLane({
       )}
       <ClipContextMenu
         controller={clipMenuController}
+        tracks={displayTracks}
+        audioClipEdits={audioClipEdits}
         onSetColor={(trackId, clipId, color) => setClipColor(trackId, clipId, color)}
         onResetColor={(trackId, clipId) => setClipColor(trackId, clipId, null)}
       />

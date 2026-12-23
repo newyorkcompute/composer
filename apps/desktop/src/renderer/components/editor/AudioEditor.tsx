@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo } from "react";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
+import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import type { AudioClip } from "@/lib/project";
 import { cn } from "@/lib/utils";
@@ -24,6 +25,7 @@ import {
 } from "@/lib/music/reference-conditioning-selection";
 
 interface AudioEditorProps {
+  clipEdits: AudioClipEdits;
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   panelHeight: number;
@@ -49,6 +51,7 @@ function submittedCompositionPlan(clip: AudioClip | null): CompositionPlan | nul
 }
 
 export function AudioEditor({
+  clipEdits,
   collapsed,
   onCollapsedChange,
   panelHeight,
@@ -247,7 +250,7 @@ export function AudioEditor({
             cacheNamespace={waveformCache.getNamespace()}
             tempoToggle={tempoToggle}
             onToggleTempoMatch={onToggleTempoMatch}
-            canEditTakes={!isPreviewClip && !isLocked}
+            clipEdits={!isPreviewClip && !isLocked ? clipEdits : null}
             onTryAgain={onTryAgain}
             canRegenerateSelection={canRegenerateSelection}
             onRegenerateSelection={handleRegenerateSelection}

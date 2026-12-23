@@ -37,6 +37,14 @@ describe("mapAudioAnalysisSourceRange", () => {
     expect(result.usedBarRange).toEqual({ startBar: 1, endBar: 2 });
   });
 
+  it("maps the bars of a reversed clip from right to left", () => {
+    const result = mapAudioAnalysisSourceRange(
+      { ...clip, isReversed: true },
+      { tempoBpm: 120, beatsPerBar: 4, barRange: { startBar: 0, endBar: 1 } },
+    );
+    expect(result).toMatchObject({ range: { startSeconds: 6, endSeconds: 8 } });
+  });
+
   it("follows the file's own tempo for a tempo-matched clip", () => {
     // 16 beats recorded at 90 BPM last 10.67 seconds, whatever the project tempo.
     const matched = { ...clip, sourceSecondsPerBeat: 60 / 90 };

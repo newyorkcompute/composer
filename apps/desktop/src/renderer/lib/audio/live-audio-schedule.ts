@@ -27,6 +27,7 @@ export function buildLiveAudioClipSchedule(
     playDurationBeats: event.playDurationBeats,
     projectTempoBpm: 60 / secondsPerBeat,
     alignment: clip.alignment,
+    reversedFromBeats: clip.reversedFromBeats,
   });
   const envelope = buildClipEnvelopeAutomation(
     clip,

@@ -436,6 +436,7 @@ describe("buildBounceSchedule", () => {
       outputDurationSeconds: event.outputDurationSeconds,
       playbackRate: event.playbackRate,
       playbackRateLimited: event.playbackRateLimited,
+      isReversed: event.isReversed,
     })).toBe(true);
   });
 

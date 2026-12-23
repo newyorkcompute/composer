@@ -7,6 +7,7 @@ import {
   mapClipBeatsToSourceSeconds,
   projectSecondsPerBeat,
   resolveAudioClipStretchRate,
+  CUT_FADE_SECONDS,
   startPlaybackSource,
   timingParityDeltaMs,
   timingWithinLiveBounceParity,
@@ -57,6 +58,7 @@ describe("computeAudioClipPlaybackTiming", () => {
       outputDurationSeconds: 4,
       playbackRate: 1,
       playbackRateLimited: false,
+      isReversed: false,
     });
   });
 
@@ -198,7 +200,7 @@ describe("mapClipBeatsToSourceSeconds", () => {
 
 describe("startPlaybackSource", () => {
   it("starts at the offset's place in the stretched audio, with capped duration", () => {
-    const source = { start: vi.fn() };
+    const source = { context: { sampleRate: 48_000 }, buffer: { duration: 600 }, start: vi.fn(), fadeIn: 0, fadeOut: 0 };
     const timing = stretchTimingAtTempo(120, {
       sourceOffsetBeats: 14,
       playDurationBeats: 4,
@@ -208,11 +210,88 @@ describe("startPlaybackSource", () => {
 
     // Beat 14 of audio matched to 120 BPM is 7 seconds in.
     expect(source.start).toHaveBeenCalledWith(
-      1.5,
-      expect.closeTo(7, 8),
-      timing.outputDurationSeconds,
+      expect.closeTo(1.5 - CUT_FADE_SECONDS, 8),
+      expect.closeTo(7 - CUT_FADE_SECONDS, 8),
+      expect.closeTo(timing.outputDurationSeconds + CUT_FADE_SECONDS, 8),
     );
     expect(timing.outputDurationSeconds).toBeLessThan(timing.requestedOutputDurationSeconds);
+  });
+});
+
+describe("cut fades", () => {
+  const FILE_SECONDS = 4;
+  const sampleRate = 48_000;
+  const play = (
+    time: number,
+    sourceOffsetSeconds: number,
+    outputDurationSeconds: number,
+    isReversed = false,
+  ) => {
+    const source = {
+      context: { sampleRate },
+      buffer: { duration: FILE_SECONDS },
+      start: vi.fn(),
+      fadeIn: -1,
+      fadeOut: -1,
+    };
+    const heardFrom = startPlaybackSource(
+      source,
+      { playbackRate: 1, sourceOffsetSeconds, outputDurationSeconds, isReversed },
+      time,
+    );
+    const [start, offset, duration] = source.start.mock.calls[0]!;
+    expect(start).toBe(heardFrom);
+    return { start, offset, end: start + duration, fadeIn: source.fadeIn, fadeOut: source.fadeOut };
+  };
+
+  it("leaves a whole file alone, so loops of it stay seamless", () => {
+    expect(play(1, 0, FILE_SECONDS)).toEqual({
+      start: 1,
+      offset: 0,
+      end: 5,
+      fadeIn: 0,
+      fadeOut: 0,
+    });
+  });
+
+  it("fades in before a cut, keeping the attack on it, and out at the end", () => {
+    const { start, offset, end, fadeIn, fadeOut } = play(1, 0.5, 1);
+    expect(start).toBeCloseTo(1 - CUT_FADE_SECONDS, 9);
+    expect(offset).toBeCloseTo(0.5 - CUT_FADE_SECONDS, 9);
+    expect(end).toBeCloseTo(2, 9);
+    expect([fadeIn, fadeOut]).toEqual([CUT_FADE_SECONDS, CUT_FADE_SECONDS]);
+  });
+
+  it("fades after the cuts when reversed, since attacks then end on them", () => {
+    const { start, offset, end, fadeIn, fadeOut } = play(1, 0.5, 1, true);
+    expect([start, offset]).toEqual([1, 0.5]);
+    expect(end).toBeCloseTo(2 + CUT_FADE_SECONDS, 9);
+    expect([fadeIn, fadeOut]).toEqual([CUT_FADE_SECONDS, CUT_FADE_SECONDS]);
+    expect(play(1, 0, FILE_SECONDS, true)).toMatchObject({ end: 5, fadeIn: 0, fadeOut: 0 });
+  });
+
+  it("does not start before an export does", () => {
+    expect(play(0, 0.5, 1)).toMatchObject({ start: 0, offset: 0.5, fadeIn: CUT_FADE_SECONDS });
+  });
+
+  it("does not reach back past the start of the file", () => {
+    expect(play(1, 0.001, 1)).toMatchObject({
+      offset: expect.closeTo(0, 9),
+      fadeIn: 0.001,
+    });
+  });
+
+  it.each([false, true])("keeps slices that touch in step on whole samples", (isReversed) => {
+    const cuts = [0, 0.123_456, 0.234_567, 0.5];
+    const played = cuts
+      .slice(0, -1)
+      .map((cut, index) => play(1 + cut, cut, cuts[index + 1]! - cut, isReversed));
+    for (const [index, { start, offset, end }] of played.entries()) {
+      expect(offset * sampleRate).toBeCloseTo(Math.round(offset * sampleRate), 6);
+      expect(start - offset).toBeCloseTo(1, 9);
+      const next = played[index + 1];
+      if (next) expect(end - next.start).toBeCloseTo(CUT_FADE_SECONDS, 9);
+    }
   });
 });
 

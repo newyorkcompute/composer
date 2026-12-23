@@ -1,4 +1,5 @@
 import { clipAssetPaths } from "@composer/desktop/shared/clip-take-assets";
+import { reverseAudioClip } from "./clip-reverse";
 import type { AudioClip, ClipTake, ClipTakeFit, Project } from "./types";
 
 const MIN_BEATS = 0.001;
@@ -44,11 +45,17 @@ function boundsWithHiddenStart(clip: AudioClip) {
   };
 }
 
+/** Takes line up at their first beat, so a reversed clip is turned around to switch. */
 function playTake(
   clip: AudioClip,
   take: ClipTake,
   otherTakes: readonly ClipTake[],
 ): AudioClip {
+  if (clip.reversedFromBeats !== undefined) {
+    const forward = playTake(reverseAudioClip(clip, null), take, otherTakes);
+    // Audio missing from the start of the take is missing from the end of this clip.
+    return { ...reverseAudioClip(forward, null), startBeat: clip.startBeat };
+  }
   const { assetPath, alignment, generationMetadata } = take;
   const { number, gain, shiftBeats } = take;
   const full = boundsWithHiddenStart(clip);

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
+import { mockAudioClipEdits } from "../../../test/audio-clip-edits";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project";
@@ -30,6 +31,7 @@ describe("AudioEditor", () => {
   it("shows the empty inspector message when no audio clip is selected", () => {
     render(
       <AudioEditor
+        clipEdits={mockAudioClipEdits()}
         collapsed={false}
         onCollapsedChange={vi.fn()}
         panelHeight={240}

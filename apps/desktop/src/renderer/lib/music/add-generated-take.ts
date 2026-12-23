@@ -7,6 +7,7 @@ import {
   activeTakeFit,
   addClipTake,
   clipTakes,
+  isReversedOrRepitched,
   mergeIntoPreview,
   resolveProject,
   sourceDurationForAudioClip,
@@ -29,6 +30,9 @@ export class TakeClipChangedError extends Error {
   }
 }
 
+export const REVERSED_OR_REPITCHED_ERROR =
+  "That clip is reversed or repitched, and AI edits work on its original audio. Ask the user to undo that on the clip first, or make a new clip.";
+
 /** The clip a new take is for, or why it cannot have one. */
 export function resolveTakeClip(
   project: Project,
@@ -37,6 +41,7 @@ export function resolveTakeClip(
   const clip = findAudioClipById(project, clipId);
   if (!clip) return { error: `There is no audio clip with id ${clipId}, so it cannot get a new take. To make a new clip, call the tool without newTakeOfClipId.` };
   if (clip.locked) return { error: "That clip is locked. Unlock it first." };
+  if (isReversedOrRepitched(clip)) return { error: REVERSED_OR_REPITCHED_ERROR };
   if (clipTakes(clip).length >= MAX_CLIP_TAKES) {
     return {
       error: `That clip already has ${MAX_CLIP_TAKES} takes. Ask the user to remove some first.`,

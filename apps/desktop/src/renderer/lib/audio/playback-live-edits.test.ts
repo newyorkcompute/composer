@@ -70,6 +70,7 @@ import {
   DEFAULT_AUDIO_CLIP_FIELDS,
   type Track,
 } from "@/lib/project";
+import { CUT_FADE_SECONDS } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { playbackEngine } from "./playback-engine";
 import { PlaybackResourceCache } from "./playback-resources";
@@ -122,7 +123,10 @@ describe("playbackEngine live edits", () => {
     loadSource = vi
       .spyOn(PlaybackResourceCache.prototype, "loadSource")
       .mockImplementation(async (clip) => {
-        const source = sources.get(clip.id) ?? { start: vi.fn() };
+        const source = sources.get(clip.id) ?? {
+          context: { sampleRate: 48_000 }, buffer: { duration: 600 },
+          start: vi.fn(),
+        };
         sources.set(clip.id, source);
         return source as never;
       });
@@ -188,8 +192,8 @@ describe("playbackEngine live edits", () => {
     expect(event!.time).toBeCloseTo(joinSeconds, 6);
     event!.callback(10);
     const [time, offset] = sources.get("new")!.start.mock.calls[0]!;
-    expect(time).toBe(10);
-    expect(offset).toBeCloseTo(joinSeconds, 6);
+    expect(time).toBeCloseTo(10 - CUT_FADE_SECONDS, 6);
+    expect(offset).toBeCloseTo(joinSeconds - CUT_FADE_SECONDS, 6);
   });
 
   it("restarts at a new tempo without waiting for a slow clip, then joins it", async () => {
@@ -637,7 +641,10 @@ describe("playbackEngine live edits", () => {
       finishLoad();
       await settle();
       await advanceTo(25);
-      expect(startBeats("slow")[0]).toBeCloseTo(21 + JOIN_LEAD_SECONDS / SECONDS_PER_BEAT, 6);
+      expect(startBeats("slow")[0]).toBeCloseTo(
+        21 + (JOIN_LEAD_SECONDS - CUT_FADE_SECONDS) / SECONDS_PER_BEAT,
+        6,
+      );
       expect(startBeats("slow").at(-1)).toBeCloseTo(24, 9);
     });
 

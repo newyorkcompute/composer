@@ -30,6 +30,7 @@ import {
 } from "@/lib/music/music-ipc";
 import {
   resolveTakeClip,
+  REVERSED_OR_REPITCHED_ERROR,
   takeBarRange,
   TakeClipChangedError,
 } from "@/lib/music/add-generated-take";
@@ -79,6 +80,7 @@ import {
   type TrackId,
   type AudioClip,
   type StoreAction,
+  isReversedOrRepitched,
   resolveProject,
   sourceDurationForAudioClip,
 } from "@/lib/project";
@@ -738,6 +740,9 @@ async function runGenerateAudioWithReference(
   const sourceClip = findAudioClipById(project, referenceClipId);
   if (!sourceClip) {
     return { ok: false, error: "The source audio clip is no longer available." };
+  }
+  if (isReversedOrRepitched(sourceClip)) {
+    return { ok: false, error: REVERSED_OR_REPITCHED_ERROR };
   }
 
   const referenceBarRange = resolveReferenceConditioningBarRange({

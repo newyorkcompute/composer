@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { waveformCache, type WaveformCacheStatus } from "@/lib/audio/waveform-cache";
 import { drawLoopedWaveform, drawWaveform, type LoopedWaveformSegment } from "@/lib/audio/waveform-draw";
-import { getPeaksForDisplay } from "@/lib/audio/waveform-peaks";
+import { getPeaksForDisplay, reverseWaveformPeaks } from "@/lib/audio/waveform-peaks";
 import { subscribeWaveformViewport } from "@/lib/audio/waveform-viewport-scheduler";
 import { readAudioClipPreviewOverrides, subscribeAudioClipPreview } from "@/lib/editor/clip-audio-preview";
 import {
@@ -12,7 +12,10 @@ import {
   mapVisibleRegionToSource,
 } from "@/lib/audio/waveform-viewport";
 import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
-import { mapClipBeatsToSourceSeconds } from "@composer/desktop/shared/audio-clip-playback-timing";
+import {
+  mapClipBeatsToSourceSeconds,
+  mapFileBeatsToSeconds,
+} from "@composer/desktop/shared/audio-clip-playback-timing";
 import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
 
 const WAVEFORM_CANVAS_LEFT_VAR = "--editor-waveform-canvas-left";
@@ -24,6 +27,8 @@ type AudioClipWaveformProps = {
   /** Scopes cache keys so project-relative paths cannot collide across sessions. */
   cacheNamespace?: string;
   sourceOffsetBeats?: number;
+  /** Draws the audio backwards from this position in the file. */
+  reversedFromBeats?: number;
   durationBeats: number;
   loopLengthBeats?: number;
   tempoBpm: number;
@@ -51,6 +56,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
   clipId,
   cacheNamespace,
   sourceOffsetBeats = 0,
+  reversedFromBeats,
   durationBeats,
   loopLengthBeats,
   tempoBpm,
@@ -140,10 +146,20 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     return () => observer.disconnect();
   }, []);
 
+  const peaks = useMemo(() => {
+    if (status.state !== "ready") return null;
+    return reversedFromBeats === undefined
+      ? status.entry.peaks
+      : reverseWaveformPeaks(
+          status.entry.peaks,
+          mapFileBeatsToSeconds(reversedFromBeats, tempoBpm, alignment),
+        );
+  }, [alignment, reversedFromBeats, status, tempoBpm]);
+
   const redraw = useCallback(() => {
     const canvas = canvasRef.current;
     const container = containerRef.current;
-    if (!canvas || !container || !isVisible || status.state !== "ready") return;
+    if (!canvas || !container || !isVisible || !peaks) return;
 
     const clipElement = container.closest("[data-clip-id]") as HTMLElement | null;
     const previewOverrides = readAudioClipPreviewOverrides(clipElement, {
@@ -230,7 +246,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
         alignment,
       );
       const cycleWindowSec = Math.max(0, cycleEndSec - cycleStartSec);
-      const cycleSourceEndSec = Math.min(cycleEndSec, status.entry.durationSeconds);
+      const cycleSourceEndSec = Math.min(cycleEndSec, peaks.durationSeconds);
       const cycleAudibleSec = Math.max(0, cycleSourceEndSec - cycleStartSec);
       const cycleAudibleCssWidth =
         cycleAudibleSec <= 0
@@ -259,14 +275,14 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
           const endFraction = (visEnd - iterStartCss) / cycleAudibleCssWidth;
           const srcStart = cycleStartSec + cycleAudibleSec * startFraction;
           const srcEnd = cycleStartSec + cycleAudibleSec * endFraction;
-          const peaks = getPeaksForDisplay(
-            status.entry.peaks,
+          const segmentPeaks = getPeaksForDisplay(
+            peaks,
             Math.max(1, Math.floor(visWidth)),
             srcStart,
             srcEnd,
           );
           segments.push({
-            peaks,
+            peaks: segmentPeaks,
             waveformLeft: visStart - intersection.visibleLeft,
             waveformWidth: visWidth,
             isRepeat: iteration > 0,
@@ -295,7 +311,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       alignment,
     );
     const windowSeconds = Math.max(0, endSec - startSec);
-    const sourceEndSec = Math.min(endSec, status.entry.durationSeconds);
+    const sourceEndSec = Math.min(endSec, peaks.durationSeconds);
     const audibleSeconds = Math.max(0, sourceEndSec - startSec);
     const drawWidth =
       audibleSeconds <= 0
@@ -312,8 +328,8 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
       sourceEndSec,
     );
 
-    const peaks = getPeaksForDisplay(
-      status.entry.peaks,
+    const visiblePeaks = getPeaksForDisplay(
+      peaks,
       visibleSource.pixelsWide,
       visibleSource.sourceStartSeconds,
       visibleSource.sourceEndSeconds,
@@ -321,7 +337,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
 
     drawWaveform(
       ctx,
-      peaks,
+      visiblePeaks,
       layout.cssWidth,
       cssHeight,
       drawFadeInBeats,
@@ -339,9 +355,9 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     fit,
     isVisible,
     loopLengthBeats,
+    peaks,
     size.height,
     sourceOffsetBeats,
-    status,
     tempoBpm,
     alignment,
   ]);

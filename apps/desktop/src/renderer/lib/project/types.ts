@@ -110,6 +110,13 @@ export interface AudioClip {
   assetPath: string;
   /** Source window offset within the asset, in beats. */
   sourceOffsetBeats: Beat;
+  /**
+   * Set when the clip plays its file backwards. Beats of the file are then
+   * counted back from here, so `sourceOffsetBeats` still grows towards the right.
+   */
+  reversedFromBeats?: Beat;
+  /** Pitch change that keeps the length. */
+  pitchSemitones?: number;
   /** Linear gain 0–2 (1 = unity). */
   gain: number;
   /** Fade-in ramp beats remaining from this clip's start. */
