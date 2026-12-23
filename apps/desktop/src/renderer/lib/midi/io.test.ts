@@ -6,8 +6,6 @@ import { DEMO_PROJECT, type MidiTrack, type Project } from "@/lib/project";
 import { createInitialStore, projectReducer, resolveProject } from "@/lib/project/store";
 import {
   exportProjectMidi,
-  importMidiToClip,
-  MidiImportError,
   projectHasExportableMidi,
 } from "./io";
 
@@ -93,18 +91,6 @@ describe("midi io", () => {
     };
 
     expect(projectHasExportableMidi(project)).toBe(true);
-  });
-
-  it("rejects empty or header-only MIDI files", () => {
-    const empty = new Midi();
-    const buffer = empty.toArray().buffer as ArrayBuffer;
-
-    expect(() =>
-      importMidiToClip(buffer, "trk-drums", DEMO_PROJECT, 0),
-    ).toThrow(MidiImportError);
-    expect(() =>
-      importMidiToClip(buffer, "trk-drums", DEMO_PROJECT, 0),
-    ).toThrow(/no tracks/i);
   });
 
   it("exports committed project state only, not active preview", () => {

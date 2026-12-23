@@ -1,6 +1,7 @@
 import {
   buildImportedAudioApply,
-  buildImportedMidiApply,
+  buildMidiFileApply,
+  type ImportPlacement,
 } from "@/lib/editor/drop-import-apply";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import {
@@ -16,7 +17,7 @@ import {
   type ImportGuardSnapshot,
 } from "@/lib/editor/import-guard";
 import { errorMessage } from "@/lib/ipc-error-message";
-import { importMidiToClip, MidiImportError } from "@/lib/midi/io";
+import { MidiImportError, readMidiFile } from "@/lib/midi/import";
 import {
   barsToBeats,
   MAX_PROJECT_BARS,
@@ -27,6 +28,7 @@ import {
   type TrackId,
 } from "@/lib/project";
 import { classifyImportFileName, type ImportFileKind } from "../../../shared/import-file-types";
+import { MAX_PROJECT_TRACKS } from "../../../shared/project-file";
 import {
   assertImportBatchSize,
   assertImportFileSize,
@@ -118,47 +120,63 @@ function importStartBeat(project: Project, options: DropImportOptions): Beat {
   );
 }
 
+/** Where a file landed, and what about it the project could not hold. */
+export type ImportedFile = { placement: ImportPlacement; caveat: string | null };
+
+/** What to tell the person once an import is over. */
+export type ImportReport = { kind: "error" | "info"; message: string };
+
+export function importReport(
+  failure: string | null,
+  caveats: readonly (string | null)[],
+): ImportReport | null {
+  const message = [failure, ...caveats].filter((part) => part !== null).join(" ");
+  return message ? { kind: failure ? "error" : "info", message } : null;
+}
+
+/** One paragraph about a file, from sentences without a subject. */
+function describeCaveats(fileName: string, caveats: readonly string[]): string | null {
+  if (caveats.length === 0) return null;
+  return `"${fileName}" ${caveats.join(" It ")}`;
+}
+
+/** Add every track of a MIDI file, as one undo step. */
 export function applyImportedMidi(
   imported: ImportedMidiFile,
   options: DropImportOptions,
   token: ImportGuardSnapshot,
   deps: EditorFileImportDeps,
-): { trackId: TrackId; startBeat: Beat; durationBeats: Beat } {
+): ImportedFile {
   assertNotStale(token, deps);
   assertSupportedMidiBytes(imported.data, imported.name);
 
   const project = deps.getProject();
-  const buffer = imported.data.buffer.slice(
-    imported.data.byteOffset,
-    imported.data.byteOffset + imported.data.byteLength,
-  ) as ArrayBuffer;
-  const parsedClip = importMidiToClip(
-    buffer,
-    "pending-import-track",
-    project,
-    importStartBeat(project, options),
-  );
+  const startBeat = importStartBeat(project, options);
+  const { parts, caveats } = readMidiFile(imported.data, project, startBeat);
+  if (project.tracks.length + parts.length > MAX_PROJECT_TRACKS) {
+    throw new MidiImportError(
+      `"${imported.name}" has ${parts.length} tracks, and a project can hold ${MAX_PROJECT_TRACKS} in total.`,
+    );
+  }
   const { fitted, extend } = placeImport(
     project,
-    parsedClip.startBeat,
-    parsedClip.durationBeats,
+    startBeat,
+    Math.max(...parts.map((part) => part.durationBeats)),
   );
   if (!fitted) {
     throw new MidiImportError(`"${imported.name}" has no notes to import.`);
   }
 
-  const result = buildImportedMidiApply({
-    parsedClip,
+  const { patches, selection, placement } = buildMidiFileApply({
+    parts,
     fitted,
     options,
-    tracks: project.tracks,
-    selectedTrackIds: project.selection.trackIds,
-    selection: project.selection,
+    project,
     fileName: imported.name,
   });
-  deps.dispatch({ type: "COMMIT_PATCHES", patches: [...extend, ...result.patches] });
-  deps.dispatch({ type: "SET_SELECTION", selection: result.selection });
-  return result.placement;
+  deps.dispatch({ type: "COMMIT_PATCHES", patches: [...extend, ...patches] });
+  deps.dispatch({ type: "SET_SELECTION", selection });
+  return { placement, caveat: describeCaveats(imported.name, caveats) };
 }
 
 /** Measure staged audio and match it to the tempo if it is a loop. */
@@ -230,7 +248,7 @@ async function importDroppedFile(
   options: DropImportOptions,
   token: ImportGuardSnapshot,
   deps: EditorFileImportDeps,
-) {
+): Promise<ImportedFile> {
   assertImportFileSize(file.size, file.name);
   const bytes = new Uint8Array(await file.arrayBuffer());
   assertDeclaredFileSizeMatches(file.size, bytes.byteLength, file.name);
@@ -246,7 +264,10 @@ async function importDroppedFile(
     );
   }
   const imported = await deps.importAudioData(file.name, bytes, deps.importContext());
-  return applyImportedAudio(imported, options, token, deps);
+  return {
+    placement: await applyImportedAudio(imported, options, token, deps),
+    caveat: null,
+  };
 }
 
 /** One message for everything that did not import. */
@@ -261,23 +282,24 @@ function importFailureMessage(failures: readonly string[], fileCount: number): s
     : `${count} ${first} ${others} more could not be imported.`;
 }
 
-/** Import every file that can be, and return a message about any that cannot. */
+/** Import every file that can be, and report any that cannot or that lost something. */
 export async function importDroppedFiles(
   fileList: FileList | File[],
   dropOptions: DropImportOptions,
   deps: EditorFileImportDeps,
   onProgress: (label: string) => void,
-): Promise<string | null> {
+): Promise<ImportReport | null> {
   const files = Array.from(fileList);
   const readable = files.filter((file) => classifyImportFileName(file.name));
   try {
     assertImportBatchSize(sumFileSizes(readable), readable.length);
   } catch (error) {
-    return errorMessage(error, "Import failed.");
+    return { kind: "error", message: errorMessage(error, "Import failed.") };
   }
 
   const token = deps.getGuard();
   const failures: string[] = [];
+  const caveats: (string | null)[] = [];
   let batchState = createDropImportBatchState(dropOptions);
   let importedCount = 0;
 
@@ -296,7 +318,8 @@ export async function importDroppedFiles(
     }
     const options = resolveBatchFileOptions(batchState, dropOptions, importedCount, kind);
     try {
-      const placement = await importDroppedFile(file, kind, options, token, deps);
+      const { placement, caveat } = await importDroppedFile(file, kind, options, token, deps);
+      caveats.push(caveat);
       batchState = recordBatchClipPlacement(batchState, { ...placement, kind });
       importedCount += 1;
     } catch (error) {
@@ -305,5 +328,5 @@ export async function importDroppedFiles(
     }
   }
 
-  return importFailureMessage(failures, files.length);
+  return importReport(importFailureMessage(failures, files.length), caveats);
 }

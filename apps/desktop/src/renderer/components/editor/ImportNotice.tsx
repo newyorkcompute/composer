@@ -1,8 +1,14 @@
-import { CircleAlert, LoaderCircle, X } from "lucide-react";
+import { CircleAlert, Info, LoaderCircle, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { ImportNoticeState } from "@/hooks/useEditorFileImport";
 
-/** Import progress and errors, over the bottom of the arrangement. */
+const ICONS = {
+  progress: { Icon: LoaderCircle, className: "shrink-0 animate-spin" },
+  info: { Icon: Info, className: "shrink-0" },
+  error: { Icon: CircleAlert, className: "shrink-0 text-destructive" },
+};
+
+/** Import progress and results worth reading, over the bottom of the arrangement. */
 export function ImportNotice({
   notice,
   onDismiss,
@@ -11,22 +17,18 @@ export function ImportNotice({
   onDismiss: () => void;
 }) {
   if (!notice) return null;
-  const isError = notice.kind === "error";
+  const { Icon, className } = ICONS[notice.kind];
   return (
-    <div className="editor-import-notice" role={isError ? "alert" : "status"}>
-      {isError ? (
-        <CircleAlert size={16} className="shrink-0 text-destructive" aria-hidden />
-      ) : (
-        <LoaderCircle size={16} className="shrink-0 animate-spin" aria-hidden />
-      )}
+    <div className="editor-import-notice" role={notice.kind === "error" ? "alert" : "status"}>
+      <Icon size={16} className={className} aria-hidden />
       <span>{notice.message}</span>
-      {isError && (
+      {notice.kind !== "progress" && (
         <Button
           type="button"
           variant="ghost"
           size="icon-sm"
           className="shrink-0"
-          aria-label="Dismiss import error"
+          aria-label={notice.kind === "error" ? "Dismiss import error" : "Dismiss import note"}
           onClick={onDismiss}
         >
           <X size={14} aria-hidden />

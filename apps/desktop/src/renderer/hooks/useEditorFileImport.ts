@@ -6,7 +6,9 @@ import {
   applyImportedMidi,
   cleanupStagedAsset,
   importDroppedFiles,
+  importReport,
   type EditorFileImportDeps,
+  type ImportReport,
 } from "@/lib/editor/editor-file-import";
 import {
   resolveArrangementDrop,
@@ -43,8 +45,8 @@ function sameDropGuide(
   );
 }
 
-/** What to tell the person about imports: running ones first, then the last failure. */
-export type ImportNoticeState = { kind: "progress" | "error"; message: string };
+/** What to tell the person about imports: running ones first, then the last report. */
+export type ImportNoticeState = { kind: "progress"; message: string } | ImportReport;
 
 export function useEditorFileImport(params: {
   clipScrollRef: RefObject<HTMLDivElement | null>;
@@ -54,7 +56,7 @@ export function useEditorFileImport(params: {
   snapMode: SnapMode;
 }): {
   importNotice: ImportNoticeState | null;
-  dismissImportError: () => void;
+  dismissImportReport: () => void;
   /** OS file drag that is not currently aimed at the arrangement grid. */
   showExternalDropOverlay: boolean;
   /** Beat and track under the pointer while dragging audio onto the grid. */
@@ -70,7 +72,7 @@ export function useEditorFileImport(params: {
     params;
   const { project, store, dispatch, projectGeneration } = useProjectStore();
 
-  const [importError, setImportError] = useState<string | null>(null);
+  const [report, setReport] = useState<ImportReport | null>(null);
   const [runningImports, setRunningImports] = useState<ReadonlyMap<symbol, string>>(
     () => new Map(),
   );
@@ -155,28 +157,28 @@ export function useEditorFileImport(params: {
     return () => window.removeEventListener("dragend", clearDrag);
   }, [clearDrag]);
 
-  /** Run an import, showing its progress and then what went wrong, if anything. */
+  /** Run an import, showing its progress and then what there is to say about it. */
   const runImport = useCallback(
     async (
       run: (
         showProgress: (label: string) => void,
         token: ImportGuardSnapshot,
-      ) => Promise<string | null | void>,
+      ) => Promise<ImportReport | null | void>,
       fallback: string,
     ) => {
       const id = Symbol("import");
       const token = getImportGuard();
-      setImportError(null);
+      setReport(null);
       try {
-        const error = await run(
+        const result = await run(
           (label) => setRunningImports((running) => new Map(running).set(id, label)),
           token,
         );
-        if (error) setImportError(error);
+        if (result) setReport(result);
       } catch (error) {
         // The person has moved on to another project.
         if (!isImportStale(getImportGuard(), token)) {
-          setImportError(errorMessage(error, fallback));
+          setReport({ kind: "error", message: errorMessage(error, fallback) });
         }
       } finally {
         setRunningImports((running) => {
@@ -193,7 +195,9 @@ export function useEditorFileImport(params: {
     () =>
       runImport(async (_showProgress, token) => {
         const imported = await window.composer.files.importMidi();
-        if (imported) applyImportedMidi(imported, {}, token, getImportDeps());
+        if (!imported) return;
+        const { caveat } = applyImportedMidi(imported, {}, token, getImportDeps());
+        return importReport(null, [caveat]);
       }, "MIDI import failed."),
     [getImportDeps, runImport],
   );
@@ -223,7 +227,10 @@ export function useEditorFileImport(params: {
     (entryId: string, dropOptions: DropImportOptions) =>
       runImport(async (showProgress, token) => {
         if (typeof window.composer.library?.importEntry !== "function") {
-          return "Sample library import is unavailable. Restart Composer.";
+          return {
+            kind: "error",
+            message: "Sample library import is unavailable. Restart Composer.",
+          };
         }
         showProgress("Importing sample…");
         const imported = await window.composer.library.importEntry(
@@ -281,15 +288,15 @@ export function useEditorFileImport(params: {
   );
 
   const progress = [...runningImports.values()].at(-1);
-  const importNotice = useMemo<ImportNoticeState | null>(() => {
-    if (progress) return { kind: "progress", message: progress };
-    return importError ? { kind: "error", message: importError } : null;
-  }, [importError, progress]);
-  const dismissImportError = useCallback(() => setImportError(null), []);
+  const importNotice = useMemo<ImportNoticeState | null>(
+    () => (progress ? { kind: "progress", message: progress } : report),
+    [progress, report],
+  );
+  const dismissImportReport = useCallback(() => setReport(null), []);
 
   return {
     importNotice,
-    dismissImportError,
+    dismissImportReport,
     showExternalDropOverlay: dragKind === "files" && dropGuide === null,
     dropGuide,
     handleMidiImport,

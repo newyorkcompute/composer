@@ -25,4 +25,14 @@ describe("ImportNotice", () => {
     fireEvent.click(screen.getByRole("button", { name: "Dismiss import error" }));
     expect(onDismiss).toHaveBeenCalledOnce();
   });
+
+  it("shows what an import lost without raising an alert", () => {
+    const onDismiss = vi.fn();
+    render(
+      <ImportNotice notice={{ kind: "info", message: "No pedal." }} onDismiss={onDismiss} />,
+    );
+    expect(screen.getByRole("status")).toHaveTextContent("No pedal.");
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss import note" }));
+    expect(onDismiss).toHaveBeenCalledOnce();
+  });
 });
