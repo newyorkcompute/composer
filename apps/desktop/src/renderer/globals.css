@@ -98,7 +98,7 @@
   --color-danger-text: var(--red-400);
 
   --color-selection: var(--neutral-100);
-  --color-clip-muted-wash: var(--neutral-500);
+  --color-clip-dimmed-base: var(--neutral-700);
   --color-key-edge: var(--neutral-950);
   --color-grid-line: oklch(0.394 0.015 286);
   --color-ruler-mark: var(--neutral-400);
@@ -1255,11 +1255,20 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   color: var(--text-primary);
 }
 
-.editor-track-header.is-inaudible .editor-track-color-bar,
+.editor-track-header.is-inaudible .editor-track-color-bar {
+  opacity: 0.46;
+}
+
+/* Dimmed, but still in use: any fainter and the letters stop being readable. */
 .editor-track-header.is-inaudible .editor-track-fx,
 .editor-track-header.is-inaudible .editor-track-ms,
 .editor-track-header.is-inaudible .editor-track-mix-controls {
-  opacity: 0.46;
+  opacity: 0.75;
+}
+
+/* The darker track colors need some white to stay readable at that opacity. */
+.editor-track-header.is-inaudible :is(.editor-track-fx-btn, .editor-track-automation-btn).is-active {
+  color: color-mix(in oklab, var(--track-accent) 60%, var(--foreground));
 }
 
 .editor-track-header.is-inaudible .editor-track-identity {
@@ -1627,7 +1636,6 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-clip-row.has-automation-lane .editor-clip {
   pointer-events: none;
-  opacity: 0.45;
 }
 
 .editor-automation-lane {
@@ -2102,7 +2110,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   width: var(--clip-width);
   /* Dark on the bright track colors, light on a dark color saved in an older project. */
   --clip-ink: oklch(from var(--clip-color) clamp(0.16, (0.6 - l) * 1000, 0.97) 0 h);
-  background-color: var(--clip-color);
+  --clip-fill: var(--clip-color);
+  --clip-dimmed-fill: color-mix(in oklab, var(--clip-color) 38%, var(--color-clip-dimmed-base));
+  --clip-label-ink: var(--clip-ink);
+  background-color: var(--clip-fill);
   color: var(--clip-ink);
   display: flex;
   align-items: flex-start;
@@ -2153,23 +2164,9 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
     0 0 0 1px color-mix(in oklab, var(--accent-selection) 32%, transparent);
 }
 
-.editor-clip-row.is-inaudible .editor-clip {
-  opacity: 0.48;
-}
-
-.editor-clip-row.is-inaudible .editor-clip::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  border-radius: inherit;
-  background: color-mix(in oklab, var(--color-clip-muted-wash) 42%, transparent);
-  pointer-events: none;
-}
-
-.editor-clip-row.is-inaudible .editor-clip:hover,
-.editor-clip-row.is-inaudible .editor-clip:focus-visible {
-  opacity: 0.58;
+.editor-clip-row:is(.is-inaudible, .has-automation-lane) .editor-clip {
+  --clip-fill: var(--clip-dimmed-fill);
+  --clip-label-ink: var(--color-text-primary);
 }
 
 .editor-clip-marquee {
@@ -2307,6 +2304,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   gap: 5px;
   overflow: hidden;
   padding: 3px 8px 6px;
+  color: var(--clip-label-ink);
   font-size: var(--type-caption-size);
   font-weight: 600;
   line-height: 1;
@@ -3472,7 +3470,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   transform: translateY(-50%);
   font-size: 0.5625rem;
   font-family: var(--font-family-mono);
-  color: var(--text-muted);
+  color: var(--color-text-inverse);
   line-height: 1;
   pointer-events: none;
 }
@@ -3680,11 +3678,14 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   height: var(--note-height);
   display: flex;
   align-items: center;
-  background: color-mix(
+  --note-fill: color-mix(
     in srgb,
     var(--track-accent, var(--primary)) var(--note-velocity-mix, 70%),
     var(--surface-2)
   );
+  /* Black on loud notes, white on soft ones, which are drawn darker. */
+  --note-ink: contrast-color(var(--note-fill));
+  background: var(--note-fill);
   border: 1px solid var(--track-accent, var(--primary));
   border-radius: 3px;
   padding: 0;
@@ -3753,7 +3754,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-note-label {
   padding: 0 3px;
   overflow: hidden;
-  color: var(--color-text-inverse);
+  color: var(--note-ink);
   font-family: var(--font-family-mono);
   font-size: 0.5625rem;
   font-weight: 600;
@@ -3764,7 +3765,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-note.is-selected {
-  background: var(--base-white);
+  --note-fill: var(--base-white);
   border-color: var(--base-white);
 }
 
