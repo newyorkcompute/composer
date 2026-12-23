@@ -6,11 +6,12 @@ import {
   AudioRecorderPermissionDeniedError,
   type CapturedChunk,
 } from "./audio-recorder";
+import { setRecordingInputId } from "./recording-input";
 
 const RATE = 1000;
 
 function chunk(capturedAtMs: number, samples: number[]): CapturedChunk {
-  return { capturedAtMs, samples: new Float32Array(samples), sampleRate: RATE };
+  return { capturedAtMs, channels: [new Float32Array(samples)], sampleRate: RATE };
 }
 
 async function record(chunks: CapturedChunk[]): Promise<AudioRecorder> {
@@ -31,6 +32,7 @@ function samplesOf(wav: Uint8Array): number[] {
 describe("AudioRecorder", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+    setRecordingInputId(null);
   });
 
   it("returns a WAV that begins at the requested moment", async () => {
@@ -77,7 +79,7 @@ describe("AudioRecorder", () => {
     ).rejects.toThrow("too short");
   });
 
-  it("captures the unprocessed microphone, mixed to mono", async () => {
+  it("captures the unprocessed microphone, in stereo", async () => {
     const planes = [
       [0.2, 0.4],
       [0.6, 0],
@@ -110,10 +112,40 @@ describe("AudioRecorder", () => {
     await recorder.start();
     await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
 
-    expect(samplesOf(recorder.stop(100))).toEqual([40, 20]);
+    expect(samplesOf(recorder.stop(100))).toEqual([20, 60, 40, 0]);
     expect(track.stop).toHaveBeenCalledOnce();
     expect(getUserMedia).toHaveBeenCalledWith({
-      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 2 } },
+    });
+  });
+
+  it.each([
+    ["one input", [[0.5, 0.2], [0.001, 0]], [50, 20]],
+    ["the other input", [[0, 0.001], [0.5, 0.2]], [50, 20]],
+    ["the same sound on both", [[0.5, 0.2], [0.5, 0.2]], [50, 20]],
+  ])("records mono from %s", async (_name, channels, expected) => {
+    const recorder = await record([
+      {
+        capturedAtMs: 100,
+        sampleRate: RATE,
+        channels: channels.map((samples) => new Float32Array(samples)),
+      },
+    ]);
+    const wav = recorder.stop(100);
+    expect(wav[22]).toBe(1);
+    expect(samplesOf(wav)).toEqual(expected);
+  });
+
+  it("asks for the chosen microphone, and says so when it is gone", async () => {
+    setRecordingInputId("usb-mic");
+    const getUserMedia = vi
+      .fn()
+      .mockRejectedValue(new DOMException("", "OverconstrainedError"));
+    await expect(new AudioRecorder({ getUserMedia }).start()).rejects.toThrow(
+      "chosen in Settings is not connected",
+    );
+    expect(getUserMedia).toHaveBeenCalledWith({
+      audio: expect.objectContaining({ deviceId: { exact: "usb-mic" } }),
     });
   });
 

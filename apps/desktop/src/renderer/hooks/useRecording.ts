@@ -46,7 +46,7 @@ function recordingErrorMessage(error: unknown, kind: "audio" | "midi"): string {
     return "Microphone permission was denied.";
   }
   if (error instanceof AudioRecorderDeviceMissingError) {
-    return "No microphone input device is available.";
+    return error.message;
   }
   if (error instanceof MidiAccessUnavailableError) {
     return "MIDI input is unavailable for recording.";

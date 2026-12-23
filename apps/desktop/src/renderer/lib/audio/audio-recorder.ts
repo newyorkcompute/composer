@@ -1,4 +1,5 @@
 import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
+import { getRecordingInputId } from "./recording-input";
 
 export class AudioRecorderPermissionDeniedError extends Error {
   constructor(message = "Microphone permission was denied.") {
@@ -15,7 +16,7 @@ export class AudioRecorderDeviceMissingError extends Error {
 }
 
 export type CapturedChunk = {
-  samples: Float32Array;
+  channels: Float32Array[];
   sampleRate: number;
   /** When the microphone picked up the first sample, on the `performance.now()` clock. */
   capturedAtMs: number;
@@ -38,6 +39,7 @@ const MUSIC_INPUT: MediaTrackConstraints = {
   echoCancellation: false,
   noiseSuppression: false,
   autoGainControl: false,
+  channelCount: { ideal: 2 },
 };
 
 function mapGetUserMediaError(error: unknown): Error {
@@ -52,6 +54,11 @@ function mapGetUserMediaError(error: unknown): Error {
   }
   if (error.name === "NotFoundError" || error.name === "DevicesNotFoundError") {
     return new AudioRecorderDeviceMissingError();
+  }
+  if (error.name === "OverconstrainedError") {
+    return new AudioRecorderDeviceMissingError(
+      "The microphone chosen in Settings is not connected.",
+    );
   }
   return error;
 }
@@ -80,7 +87,7 @@ function defaultCreateCaptureSession(stream: MediaStream): AudioCaptureSession {
   const capture = new WritableStream<AudioData>({
     write(data) {
       chunks.push({
-        samples: mixToMono(data),
+        channels: readChannels(data),
         sampleRate: data.sampleRate,
         capturedAtMs: data.timestamp / 1000,
       });
@@ -99,16 +106,12 @@ function defaultCreateCaptureSession(stream: MediaStream): AudioCaptureSession {
   };
 }
 
-function mixToMono(data: AudioData): Float32Array {
-  const mono = new Float32Array(data.numberOfFrames);
-  const channel = new Float32Array(data.numberOfFrames);
-  for (let planeIndex = 0; planeIndex < data.numberOfChannels; planeIndex += 1) {
+function readChannels(data: AudioData): Float32Array[] {
+  return Array.from({ length: data.numberOfChannels }, (_, planeIndex) => {
+    const channel = new Float32Array(data.numberOfFrames);
     data.copyTo(channel, { planeIndex, format: "f32-planar" });
-    for (let index = 0; index < mono.length; index += 1) {
-      mono[index]! += channel[index]! / data.numberOfChannels;
-    }
-  }
-  return mono;
+    return channel;
+  });
 }
 
 /** Chunks used to time a take. A long one would mix in drift between device clocks. */
@@ -119,26 +122,60 @@ function captureStartMs(chunks: readonly CapturedChunk[]): number {
   let elapsedMs = 0;
   const estimates = chunks.slice(0, TIMING_CHUNKS).map((chunk) => {
     const estimate = chunk.capturedAtMs - elapsedMs;
-    elapsedMs += (chunk.samples.length / chunk.sampleRate) * 1000;
+    elapsedMs += (frameCount(chunk) / chunk.sampleRate) * 1000;
     return estimate;
   });
   estimates.sort((a, b) => a - b);
   return estimates[Math.floor(estimates.length / 2)]!;
 }
 
-/** One take beginning at `startMs`: earlier sound is dropped, a late start is silent. */
-function takeFrom(chunks: readonly CapturedChunk[], startMs: number): Float32Array {
+/**
+ * Each channel from `startMs` on: earlier sound is dropped, a late start is silent.
+ */
+function takeFrom(chunks: readonly CapturedChunk[], startMs: number): Float32Array[] {
   const [first] = chunks;
-  if (!first) return new Float32Array(0);
-  let offset = Math.round(((captureStartMs(chunks) - startMs) / 1000) * first.sampleRate);
-  const length = chunks.reduce((total, { samples }) => total + samples.length, offset);
-  const take = new Float32Array(Math.max(0, length));
-  for (const { samples } of chunks) {
-    const kept = samples.subarray(Math.max(0, -offset));
-    if (kept.length > 0) take.set(kept, Math.max(0, offset));
-    offset += samples.length;
-  }
-  return take;
+  if (!first) return [];
+  const lateMs = captureStartMs(chunks) - startMs;
+  const firstOffset = Math.round((lateMs / 1000) * first.sampleRate);
+  const length = chunks.reduce((total, chunk) => total + frameCount(chunk), firstOffset);
+  if (length <= 0) return [];
+
+  return first.channels.map((_, channelIndex) => {
+    const take = new Float32Array(length);
+    let offset = firstOffset;
+    for (const chunk of chunks) {
+      const kept = chunk.channels[channelIndex]?.subarray(Math.max(0, -offset));
+      if (kept?.length) take.set(kept, Math.max(0, offset));
+      offset += frameCount(chunk);
+    }
+    return take;
+  });
+}
+
+function frameCount({ channels }: CapturedChunk): number {
+  return channels[0]?.length ?? 0;
+}
+
+/** -40 dB: far below the difference between the sides of a real stereo recording. */
+const EMPTY_CHANNEL_LEVEL = 0.01;
+
+/**
+ * Keep stereo only when both channels matter. One microphone on a two-input interface
+ * fills one channel, which would otherwise play from one side.
+ */
+function withoutEmptyChannels(channels: Float32Array[]): Float32Array[] {
+  const peaks = channels.map(peakLevel);
+  const threshold = Math.max(...peaks) * EMPTY_CHANNEL_LEVEL;
+  const [first, ...rest] = channels.filter((_, index) => peaks[index]! >= threshold);
+  if (!first) return [];
+  const isMono = rest.every((channel) =>
+    channel.every((sample, index) => Math.abs(sample - first[index]!) <= threshold),
+  );
+  return isMono ? [first] : [first, ...rest];
+}
+
+function peakLevel(channel: Float32Array): number {
+  return channel.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
 }
 
 export class AudioRecorder {
@@ -162,7 +199,10 @@ export class AudioRecorder {
 
     let stream: MediaStream;
     try {
-      stream = await getUserMedia({ audio: MUSIC_INPUT });
+      const inputId = getRecordingInputId();
+      stream = await getUserMedia({
+        audio: inputId ? { ...MUSIC_INPUT, deviceId: { exact: inputId } } : MUSIC_INPUT,
+      });
     } catch (error) {
       throw mapGetUserMediaError(error);
     }
@@ -188,14 +228,14 @@ export class AudioRecorder {
     this.cancel();
 
     const [first] = session.chunks;
-    const take = takeFrom(session.chunks, startMs);
-    if (!first || take.length === 0) {
+    const channelData = withoutEmptyChannels(takeFrom(session.chunks, startMs));
+    if (!first || channelData.length === 0) {
       throw new Error("The recording was too short to keep.");
     }
     return encodeWavFromChannels({
       sampleRate: first.sampleRate,
-      numberOfChannels: 1,
-      channelData: [take],
+      numberOfChannels: channelData.length,
+      channelData,
     });
   }
 
