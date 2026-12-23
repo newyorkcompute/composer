@@ -1,7 +1,6 @@
 import * as Tone from "tone";
 import { startPlaybackSource } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { assetByteCache } from "./asset-byte-cache";
-import { DrumKit } from "./drum-kit";
 import { encodeAudioBufferToWav } from "./encode-wav";
 import {
   clipAudioRenderKey,
@@ -17,15 +16,12 @@ import {
   type BounceMidiEvent,
   type BounceSchedule,
 } from "./bounce-schedule";
-import {
-  getInstrument,
-  POLY_SYNTH_MAX_POLYPHONY,
-  polySynthOptionsForInstrument,
-} from "./instruments";
+import { loadInstruments } from "./note-player";
 import type { Project } from "@/lib/project";
 import { TRACK_INSERT_LABELS, type TrackInsertType } from "@composer/desktop/shared/track-inserts";
 import { TrackInsertChain } from "./track-insert-chain";
 import { TrackPanner } from "./track-panner";
+import { TrackSynths } from "./track-synths";
 import { applyTrackAutomationSchedule, captureBounceTrackAutomationEvents, type AppliedAutomationEvent } from "./track-automation-audio";
 
 export type BounceEffectWarning = {
@@ -286,41 +282,24 @@ async function loadAssetBuffers(
   return { buffers, missingAssets };
 }
 
-/**
- * Synths are made here, not in the transport callbacks: {@link renderOffline}
- * restores the live audio context before rendering, so a synth made mid-render
- * can't connect.
- * A drum kit can add hits mid-render, because it uses its destination's context.
- */
+/** Notes start mid-render, which works because the instruments use their destination's context. */
 export function scheduleMidiEvents(
   events: readonly BounceMidiEvent[],
   destinations: Map<string, Tone.ToneAudioNode>,
   transport: BounceTransport,
 ): void {
-  const polySynths = new Map<string, Tone.PolySynth>();
-  const drumKits = new Map<string, DrumKit>();
+  const synths = new TrackSynths();
 
   for (const event of events) {
     const destination = destinations.get(event.trackId);
     if (!destination) continue;
     const { durationSeconds, instrumentId, pitch, startSeconds, trackId, velocity } = event;
-
-    if (!getInstrument(instrumentId).isDrumKit) {
-      const poly = getOrCreate(polySynths, `${trackId}-${instrumentId}`, () =>
-        new Tone.PolySynth({
-          voice: Tone.Synth,
-          maxPolyphony: POLY_SYNTH_MAX_POLYPHONY,
-          options: polySynthOptionsForInstrument(instrumentId) ?? {},
-        }).connect(destination),
-      );
-      const note = Tone.Frequency(pitch, "midi").toNote();
-      transport.scheduleOnce((time) => {
-        poly.triggerAttackRelease(note, durationSeconds, time, velocity);
-      }, startSeconds);
-    } else {
-      const kit = getOrCreate(drumKits, trackId, () => new DrumKit(destination));
-      transport.scheduleOnce((time) => kit.hit(pitch, time, velocity), startSeconds);
-    }
+    transport.scheduleOnce((time) => {
+      synths.noteOn({ trackId, instrumentId, destination }, pitch, time, velocity);
+    }, startSeconds);
+    transport.scheduleOnce((time) => {
+      synths.releaseNote(trackId, pitch, time);
+    }, startSeconds + durationSeconds);
   }
 }
 
@@ -458,6 +437,7 @@ async function renderSchedule(
       return (options.renderClip ?? renderClipAudio)(buffer, render);
     },
   );
+  await loadInstruments(schedule.midiEvents.map((event) => event.instrumentId));
   throwIfAborted(options.signal);
 
   const rendered = await renderOffline(

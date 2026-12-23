@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import {
   formatSemitones,
-  GRID_SLICE_LABELS,
 } from "@/lib/editor/audio-clip-edit-labels";
+import { SNAP_GRIDS } from "@/lib/editor/snap-grid";
 import type { AudioClip } from "@/lib/project";
 
 export function AudioEditorClipEdits({
@@ -35,7 +35,7 @@ export function AudioEditorClipEdits({
         disabled={edits.snapMode === "off"}
         onClick={() => edits.sliceOnGrid(clip.id)}
       >
-        {GRID_SLICE_LABELS[edits.snapMode]}
+        {SNAP_GRIDS[edits.snapMode].sliceLabel}
       </Button>
       <Button
         type="button"

@@ -9,8 +9,8 @@ import {
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import {
   formatSemitones,
-  GRID_SLICE_LABELS,
 } from "@/lib/editor/audio-clip-edit-labels";
+import { SNAP_GRIDS } from "@/lib/editor/snap-grid";
 import type { AudioClip } from "@/lib/project";
 
 export function ClipContextMenuAudioGroup({
@@ -36,7 +36,7 @@ export function ClipContextMenuAudioGroup({
           disabled={edits.snapMode === "off"}
           onSelect={() => edits.sliceOnGrid(clip.id)}
         >
-          {GRID_SLICE_LABELS[edits.snapMode]}
+          {SNAP_GRIDS[edits.snapMode].sliceLabel}
         </MenuItem>
         <MenuItem value="reverse" compact onSelect={() => edits.toggleReverse(clip.id)}>
           {clip.reversedFromBeats === undefined ? "Reverse" : "Play forwards"}

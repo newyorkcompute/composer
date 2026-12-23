@@ -73,7 +73,7 @@ describe("resolveDropImportOptions", () => {
 
     const quarterSnapped = resolveDropImportOptions(425, 130, {
       ...baseParams,
-      snapMode: "quarter-beat",
+      snapMode: "1/16",
     });
     // raw beat ≈ 9.375 → nearest quarter beat = 9.5
     expect(quarterSnapped.startBeat).toBe(9.5);

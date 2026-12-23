@@ -15,7 +15,6 @@ const transport = vi.hoisted(() => ({
 const playbackToneState = vi.hoisted(() => ({
   connectEdges: [] as Array<{ from: string; to: string }>,
   channelInputs: [] as string[],
-  polySynthConnectTargets: [] as unknown[],
   eqConstructorReject: false,
   scheduledEvents: [] as Array<{
     id: number;
@@ -25,7 +24,7 @@ const playbackToneState = vi.hoisted(() => ({
   nextScheduleId: 1,
 }));
 
-const { connectEdges, channelInputs, polySynthConnectTargets } =
+const { connectEdges, channelInputs } =
   playbackToneState;
 
 const metronomeClick = vi.hoisted(() => ({
@@ -40,6 +39,15 @@ const outputTimestamp = vi.hoisted(() => ({ contextTime: 0, performanceTime: 0 }
 
 vi.mock("./live-audio-context", () => ({
   liveAudioContext: () => ({ getOutputTimestamp: () => outputTimestamp }),
+}));
+
+vi.mock("./note-player", () => ({
+  loadInstruments: async () => undefined,
+  NotePlayer: class {
+    noteOn = vi.fn();
+    noteOff = vi.fn();
+    stop() {}
+  },
 }));
 
 vi.mock("tone", () => {
@@ -178,18 +186,6 @@ vi.mock("tone", () => {
       disconnect() {}
       dispose() {}
     },
-    PolySynth: class MockPolySynth {
-      triggerAttack = vi.fn();
-      triggerRelease = vi.fn();
-      constructor() {}
-      connect(target: unknown) {
-        polySynthConnectTargets.push(target);
-        return this;
-      }
-      triggerAttackRelease() {}
-      releaseAll() {}
-      dispose() {}
-    },
     Analyser: class MockAnalyser {
       constructor() {}
       connect() {
@@ -200,11 +196,6 @@ vi.mock("tone", () => {
       }
       dispose() {}
     },
-    Synth: class MockSynth {},
-    Frequency: vi.fn((value: number | string) => ({
-      toFrequency: () => (typeof value === "number" ? value : 440),
-      toNote: () => "C4",
-    })),
     getTransport: () => transport,
     gainToDb: (gain: number) => gain,
     now: () => 0,
@@ -304,12 +295,12 @@ describe("playbackEngine piano-roll audition", () => {
     playbackEngine.auditionMidiNoteOn(leadTrack!.id, 60);
     playbackEngine.auditionMidiNoteOff(leadTrack!.id, 60);
 
-    const { poly: synths } = (
-      playbackEngine as unknown as { auditionSynths: { poly: Map<string, MockPolySynthLike> } }
+    const { pitched: synths } = (
+      playbackEngine as unknown as { auditionSynths: { pitched: Map<string, FakeNotePlayer> } }
     ).auditionSynths;
     const leadSynth = synths.get("trk-lead");
-    expect(leadSynth?.triggerAttack).toHaveBeenCalled();
-    expect(leadSynth?.triggerRelease).toHaveBeenCalled();
+    expect(leadSynth?.noteOn).toHaveBeenCalled();
+    expect(leadSynth?.noteOff).toHaveBeenCalled();
   });
 
   it("does not audition muted tracks", () => {
@@ -326,10 +317,10 @@ describe("playbackEngine piano-roll audition", () => {
     playbackEngine.loadProject(mutedProject);
     playbackEngine.auditionMidiNoteOn(midiTrack!.id, 60);
 
-    const { poly: synths } = (
-      playbackEngine as unknown as { auditionSynths: { poly: Map<string, MockPolySynthLike> } }
+    const { pitched: synths } = (
+      playbackEngine as unknown as { auditionSynths: { pitched: Map<string, FakeNotePlayer> } }
     ).auditionSynths;
-    expect([...synths.values()].every((synth) => synth.triggerAttack.mock.calls.length === 0)).toBe(
+    expect([...synths.values()].every((synth) => synth.noteOn.mock.calls.length === 0)).toBe(
       true,
     );
   });
@@ -339,8 +330,8 @@ describe("playbackEngine notes held by hand", () => {
   const trackId = "trk-lead";
   const heldSynth = () =>
     (
-      playbackEngine as unknown as { auditionSynths: { poly: Map<string, MockPolySynthLike> } }
-    ).auditionSynths.poly.get(trackId);
+      playbackEngine as unknown as { auditionSynths: { pitched: Map<string, FakeNotePlayer> } }
+    ).auditionSynths.pitched.get(trackId);
 
   beforeEach(() => playbackEngine.loadProject(cloneProject(DEMO_PROJECT)));
   afterEach(() => playbackEngine.stop());
@@ -349,14 +340,14 @@ describe("playbackEngine notes held by hand", () => {
     const now = vi.spyOn(Tone, "now").mockReturnValue(5.1);
     const immediate = vi.spyOn(Tone, "immediate").mockReturnValue(5);
     playbackEngine.auditionMidiNoteOn(trackId, 60, 127);
-    expect(heldSynth()?.triggerAttack).toHaveBeenLastCalledWith(expect.anything(), 5, 1);
+    expect(heldSynth()?.noteOn).toHaveBeenLastCalledWith(60, 5, 1);
     now.mockRestore();
     immediate.mockRestore();
   });
 
   it("lets go of a note whose track was muted while it was held", () => {
     playbackEngine.auditionMidiNoteOn(trackId, 60);
-    const release = heldSynth()!.triggerRelease;
+    const release = heldSynth()!.noteOff;
     release.mockClear();
     const project = cloneProject(DEMO_PROJECT);
     playbackEngine.applyMix({
@@ -370,9 +361,9 @@ describe("playbackEngine notes held by hand", () => {
   });
 });
 
-type MockPolySynthLike = {
-  triggerAttack: ReturnType<typeof vi.fn>;
-  triggerRelease: ReturnType<typeof vi.fn>;
+type FakeNotePlayer = {
+  noteOn: ReturnType<typeof vi.fn>;
+  noteOff: ReturnType<typeof vi.fn>;
 };
 
 describe("PlaybackRequestState cancellation", () => {
@@ -418,7 +409,6 @@ describe("playbackEngine applyMix", () => {
     pruneToActiveClips = vi.spyOn(PlaybackResourceCache.prototype, "pruneToActiveClips");
     connectEdges.length = 0;
     channelInputs.length = 0;
-    polySynthConnectTargets.length = 0;
     vi.stubGlobal(
       "requestAnimationFrame",
       vi.fn(() => 1),
@@ -523,7 +513,6 @@ describe("playbackEngine insert chain wiring", () => {
     playbackEngine.dispose();
     connectEdges.length = 0;
     channelInputs.length = 0;
-    polySynthConnectTargets.length = 0;
     playbackToneState.eqConstructorReject = false;
     vi.stubGlobal(
       "requestAnimationFrame",
@@ -560,7 +549,6 @@ describe("playbackEngine insert chain wiring", () => {
 
     channelInputs.length = 0;
     connectEdges.length = 0;
-    polySynthConnectTargets.length = 0;
     playbackEngine.loadProject(project);
     const trackInputId = channelInputs.find((id) =>
       connectEdges.some((edge) => edge.from === id && edge.to.startsWith("BiquadFilter-")),

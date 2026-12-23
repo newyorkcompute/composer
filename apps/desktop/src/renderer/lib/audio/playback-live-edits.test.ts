@@ -6,8 +6,8 @@ const tone = vi.hoisted(() => {
   let nextId = 1;
   return {
     scheduledEvents,
-    triggerRelease: vi.fn(),
-    triggerAttack: vi.fn(),
+    noteOff: vi.fn(),
+    noteOn: vi.fn(),
     transport: {
       bpm: { value: 120 },
       seconds: 0,
@@ -23,6 +23,15 @@ const tone = vi.hoisted(() => {
     },
   };
 });
+
+vi.mock("./note-player", () => ({
+  loadInstruments: async () => undefined,
+  NotePlayer: class {
+    noteOn = tone.noteOn;
+    noteOff = tone.noteOff;
+    stop() {}
+  },
+}));
 
 vi.mock("tone", () => {
   const param = () => ({
@@ -44,10 +53,6 @@ vi.mock("tone", () => {
     }
     disconnect() {}
     dispose() {}
-    releaseAll() {}
-    triggerRelease = tone.triggerRelease;
-    triggerAttack = tone.triggerAttack;
-    triggerAttackRelease() {}
   }
   class MockSignal extends MockNode {
     cancelScheduledValues = vi.fn();
@@ -62,9 +67,6 @@ vi.mock("tone", () => {
     WaveShaper: MockNode,
     Gain: MockNode,
     Analyser: MockNode,
-    PolySynth: MockNode,
-    Synth: class {},
-    Frequency: (pitch: number) => ({ toNote: () => pitch, toFrequency: () => pitch }),
     getTransport: () => tone.transport,
     gainToDb: (gain: number) => gain,
     now: () => 0,
@@ -287,16 +289,16 @@ describe("playbackEngine live edits", () => {
     await playbackEngine.play(midiProject([[pad, kept], [{ ...kept, pitch: 72 }]]), 0);
     fireUntil(2);
     tone.transport.seconds = 2 * SECONDS_PER_BEAT;
-    tone.triggerRelease.mockClear();
+    tone.noteOff.mockClear();
 
     playbackEngine.loadProject(midiProject([[kept], [{ ...kept, pitch: 72 }]]));
     await settle();
-    expect(tone.triggerRelease.mock.calls.map(([pitch]) => pitch)).toEqual([48]);
+    expect(tone.noteOff.mock.calls.map(([pitch]) => pitch)).toEqual([48]);
 
     // The kept note was handed to the edited clip, so deleting it later still releases it.
     playbackEngine.loadProject(midiProject([[], [{ ...kept, pitch: 72 }]]));
     await settle();
-    expect(tone.triggerRelease.mock.calls.map(([pitch]) => pitch)).toEqual([48, 55]);
+    expect(tone.noteOff.mock.calls.map(([pitch]) => pitch)).toEqual([48, 55]);
   });
 
   it("does not drop an unchanged note that is about to start", async () => {
@@ -321,17 +323,17 @@ describe("playbackEngine live edits", () => {
     fireUntil(2);
     tone.transport.seconds = 2 * SECONDS_PER_BEAT;
     tone.scheduledEvents.length = 0;
-    tone.triggerRelease.mockClear();
-    tone.triggerAttack.mockClear();
+    tone.noteOff.mockClear();
+    tone.noteOn.mockClear();
 
     playbackEngine.loadProject(midiProject([[{ pitch: 48, startBeat: 1, durationBeats: 8 }]]));
     await settle();
 
-    expect(tone.triggerRelease.mock.calls.map(([pitch]) => pitch)).toEqual([48]);
+    expect(tone.noteOff.mock.calls.map(([pitch]) => pitch)).toEqual([48]);
     const [start, end] = tone.scheduledEvents;
     expect(start!.time).toBeCloseTo(2 * SECONDS_PER_BEAT + JOIN_LEAD_SECONDS, 6);
     start!.callback(10);
-    expect(tone.triggerAttack.mock.calls.map(([pitch]) => pitch)).toEqual([48]);
+    expect(tone.noteOn.mock.calls.map(([pitch]) => pitch)).toEqual([48]);
     // The note's first release is withdrawn, so it cannot cut the resumed note short.
     expect(pendingTimes()).toHaveLength(2);
     expect(end!.time).toBeCloseTo(9 * SECONDS_PER_BEAT, 6);

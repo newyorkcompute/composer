@@ -8,6 +8,7 @@ import {
   resetTrackInsertWarningStoreForTests,
 } from "./track-insert-warning-store";
 import { DrumKit } from "./drum-kit";
+import { NotePlayer } from "./note-player";
 import { LIMITER_CEILING } from "./lookahead-limiter";
 import { buildBounceSchedule } from "./bounce-schedule";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
@@ -152,18 +153,6 @@ vi.mock("tone", () => {
         bounceToneState.playerStarts.push({ buffer: this.buffer, args });
       }
     },
-    PolySynth: class FakePoly {
-      constructor() {}
-      connect() {
-        return this;
-      }
-      triggerAttackRelease() {}
-    },
-    Synth: class FakeSynth {},
-    Frequency: () => ({
-      toFrequency: () => 440,
-      toNote: () => "A4",
-    }),
     gainToDb: (gain: number) => 20 * Math.log10(Math.max(gain, 1e-6)),
   };
 });
@@ -750,10 +739,10 @@ describe("getStemBounceConcurrency", () => {
 });
 
 describe("scheduleMidiEvents", () => {
-  it("connects every synth before rendering, while the offline context is active", async () => {
-    const Tone = await import("tone");
-    const connect = vi.spyOn(Tone.PolySynth.prototype, "connect");
-    const callbacks: Array<(time: number) => void> = [];
+  it("holds each note from its start to its end", () => {
+    const calls: unknown[][] = [];
+    vi.spyOn(NotePlayer.prototype, "noteOn").mockImplementation((...args) => void calls.push(["on", ...args]));
+    vi.spyOn(NotePlayer.prototype, "noteOff").mockImplementation((...args) => void calls.push(["off", ...args]));
     const note = { trackId: "keys", instrumentId: "piano", durationSeconds: 1, velocity: 0.8 };
 
     scheduleMidiEvents(
@@ -762,12 +751,15 @@ describe("scheduleMidiEvents", () => {
         { ...note, pitch: 64, startSeconds: 1 },
       ] as never,
       new Map([["keys", {}]]) as never,
-      { scheduleOnce: (callback) => callbacks.push(callback), start: () => undefined },
+      { scheduleOnce: (callback, time) => (callback(time), 0), start: () => undefined },
     );
 
-    expect(connect).toHaveBeenCalledOnce();
-    for (const callback of callbacks) callback(0);
-    expect(connect).toHaveBeenCalledOnce();
+    expect(calls).toEqual([
+      ["on", 60, 0, 0.8],
+      ["off", 60, 1],
+      ["on", 64, 1, 0.8],
+      ["off", 64, 2],
+    ]);
   });
 
   it("plays drums through the shared kit, at each note's time and velocity", () => {

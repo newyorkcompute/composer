@@ -1,4 +1,3 @@
-import type { SnapMode } from "@/lib/editor/clip-edit";
 import { isBlackKey, isCNote } from "@/lib/editor/piano-roll";
 import { isPitchInScale } from "@/lib/music/scale";
 import type { NoteName, ScaleName } from "@/lib/project";
@@ -18,17 +17,4 @@ export function pianoRollRowClassName(
     isCNote(pitch) && "is-c-note",
     isPitchInScale(pitch, projectKey, scale) && "is-in-scale",
   );
-}
-
-export function snapModeLabel(mode: SnapMode): string {
-  switch (mode) {
-    case "bar":
-      return "Bar";
-    case "beat":
-      return "Beat";
-    case "quarter-beat":
-      return "1/4";
-    case "off":
-      return "Off";
-  }
 }

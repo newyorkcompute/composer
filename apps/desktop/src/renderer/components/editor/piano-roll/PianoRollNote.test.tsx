@@ -46,7 +46,7 @@ describe("PianoRollNote", () => {
     renderNote({ isSelected: true });
 
     const note = screen.getByRole("button", {
-      name: "Note C4, beat 4.00, duration 1 beats",
+      name: "Note C4, beat 4.00, duration 1 beats, velocity 100",
     });
 
     expect(note).toHaveAttribute("aria-pressed", "true");
@@ -59,7 +59,7 @@ describe("PianoRollNote", () => {
 
     await user.click(
       screen.getByRole("button", {
-        name: "Note C4, beat 4.00, duration 1 beats",
+        name: "Note C4, beat 4.00, duration 1 beats, velocity 100",
       }),
     );
 
@@ -73,7 +73,7 @@ describe("PianoRollNote", () => {
       isPreviewClip: false,
     });
     const note = screen.getByRole("button", {
-      name: "Note C4, beat 4.00, duration 1 beats",
+      name: "Note C4, beat 4.00, duration 1 beats, velocity 100",
     });
 
     fireEvent.pointerDown(note, { pointerId: 1, clientX: 12, button: 0 });
@@ -88,7 +88,7 @@ describe("PianoRollNote", () => {
       isPreviewClip: true,
     });
     const note = screen.getByRole("button", {
-      name: "Note C4, beat 4.00, duration 1 beats",
+      name: "Note C4, beat 4.00, duration 1 beats, velocity 100",
     });
 
     fireEvent.pointerDown(note, { pointerId: 1, clientX: 12, button: 0 });

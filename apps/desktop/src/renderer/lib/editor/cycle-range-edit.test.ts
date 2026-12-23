@@ -21,7 +21,7 @@ import {
 const context = {
   beatsPerBar: 4,
   projectEndBeat: 64,
-  snapMode: "quarter-beat" as const,
+  snapMode: "1/16" as const,
 };
 
 describe("cycle-range-edit", () => {
@@ -52,7 +52,7 @@ describe("cycle-range-edit", () => {
       projectEndBeat: 2,
     });
 
-    expect(cycleRangeLength(short)).toBeGreaterThanOrEqual(minCycleBeats("quarter-beat", 4));
+    expect(cycleRangeLength(short)).toBeGreaterThanOrEqual(minCycleBeats("1/16", 4));
     expect(short.endBeat).toBeLessThanOrEqual(2);
   });
 
@@ -212,7 +212,7 @@ describe("cycle-range-edit", () => {
       { projectId: "a", lengthBars: 16, beatsPerBar: 4 },
       { projectId: "b", lengthBars: 16, beatsPerBar: 4 },
       current,
-      "quarter-beat",
+      "1/16",
     );
 
     expect(result).toEqual({ range: null, resetCycle: true });
@@ -224,7 +224,7 @@ describe("cycle-range-edit", () => {
       { projectId: "a", lengthBars: 16, beatsPerBar: 4 },
       { projectId: "a", lengthBars: 12, beatsPerBar: 4 },
       current,
-      "quarter-beat",
+      "1/16",
     );
 
     expect(result.resetCycle).toBe(false);
@@ -237,7 +237,7 @@ describe("cycle-range-edit", () => {
       { projectId: "a", lengthBars: 16, beatsPerBar: 4 },
       { projectId: "a", lengthBars: 16, beatsPerBar: 3 },
       current,
-      "quarter-beat",
+      "1/16",
     );
 
     expect(result.resetCycle).toBe(false);

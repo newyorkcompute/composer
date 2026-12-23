@@ -40,13 +40,14 @@ function baseOptions(overrides: Partial<Parameters<typeof usePianoRollNoteComman
     selectedClipNoteIds: ["note-a"],
     selectedSourceDuration: 4,
     selectedSourceBounds: { startBeat: 0, durationBeats: 4 },
+    snapMode: "1/16" as const,
     snapBeats: 0.25,
+    quantizeFeel: { strength: 1, swing: 0 },
     pixelsPerBeat: 24,
     rowHeight: 13,
     gridContentRef: { current: null },
     suppressGridClickRef: { current: false },
-    velocityDraft: null,
-    setVelocityDraft: vi.fn(),
+    setVelocityDelta: vi.fn(),
     ...overrides,
   };
 }
@@ -246,23 +247,29 @@ describe("usePianoRollNoteCommands", () => {
     ).toBe(false);
   });
 
-  it("commits velocity changes for selected notes via commitVelocityDraft", () => {
+  it("shifts every selected note's velocity in one edit, keeping accents", () => {
     const dispatch = vi.fn();
-    const setVelocityDraft = vi.fn();
+    const setVelocityDelta = vi.fn();
+    const clip = {
+      ...testClip,
+      notes: [testClip.notes[0]!, { ...testClip.notes[1]!, velocity: 60 }],
+    };
     const { result } = renderHook(() =>
       usePianoRollNoteCommands(
         baseOptions({
           dispatch,
-          velocityDraft: 40,
-          setVelocityDraft,
+          setVelocityDelta,
+          selectedClip: clip,
+          selectedClipNoteIds: ["note-a", "note-b"],
         }),
       ),
     );
 
     act(() => {
-      result.current.commitVelocityDraft();
+      result.current.commitVelocityDelta(-10);
     });
 
+    expect(dispatch).toHaveBeenCalledTimes(1);
     expect(dispatch).toHaveBeenCalledWith({
       type: "COMMIT_PATCHES",
       patches: [
@@ -271,31 +278,79 @@ describe("usePianoRollNoteCommands", () => {
           trackId: "trk-lead",
           clipId: "clip-1",
           notes: [
-            { ...testClip.notes[0], velocity: 40 },
-            testClip.notes[1],
+            { ...clip.notes[0], velocity: 80 },
+            { ...clip.notes[1], velocity: 50 },
           ],
         },
       ],
     });
-    expect(setVelocityDraft).toHaveBeenCalledWith(null);
+    expect(setVelocityDelta).toHaveBeenCalledWith(null);
   });
 
-  it("does not dispatch when commitVelocityDraft matches existing velocity", () => {
+  it("does not dispatch when the velocity ends where it started", () => {
     const dispatch = vi.fn();
+    const { result } = renderHook(() =>
+      usePianoRollNoteCommands(baseOptions({ dispatch })),
+    );
+
+    act(() => {
+      result.current.commitVelocityDelta(0);
+    });
+
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
+  it("quantizes with the chosen strength and swing in one edit", () => {
+    const dispatch = vi.fn();
+    const clip = {
+      ...testClip,
+      notes: [{ ...testClip.notes[0]!, startBeat: 0.5 }],
+    };
     const { result } = renderHook(() =>
       usePianoRollNoteCommands(
         baseOptions({
           dispatch,
-          velocityDraft: 90,
+          selectedClip: clip,
+          snapBeats: 0.5,
+          quantizeFeel: { strength: 0.5, swing: 1 },
         }),
       ),
     );
 
     act(() => {
-      result.current.commitVelocityDraft();
+      result.current.handleQuantizeSelectedNotes();
     });
 
-    expect(dispatch).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledTimes(1);
+    const [{ patches }] = dispatch.mock.calls[0]!;
+    // Half way from 0.5 to the swung off-beat at 2/3.
+    expect(patches[0].notes[0].startBeat).toBeCloseTo(7 / 12);
+  });
+
+  it("ignores swing on a grid that can't swing", () => {
+    const dispatch = vi.fn();
+    const clip = {
+      ...testClip,
+      notes: [{ ...testClip.notes[0]!, startBeat: 0.3 }],
+    };
+    const { result } = renderHook(() =>
+      usePianoRollNoteCommands(
+        baseOptions({
+          dispatch,
+          selectedClip: clip,
+          snapMode: "1/8T",
+          snapBeats: 1 / 3,
+          quantizeFeel: { strength: 1, swing: 1 },
+        }),
+      ),
+    );
+
+    act(() => {
+      result.current.handleQuantizeSelectedNotes();
+    });
+
+    const [{ patches }] = dispatch.mock.calls[0]!;
+    expect(patches[0].notes[0].startBeat).toBeCloseTo(1 / 3);
   });
 
   it("ignores copy shortcut when the key event was already default-prevented", () => {

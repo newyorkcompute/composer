@@ -104,14 +104,6 @@ vi.mock("tone", () => {
       disconnect() {}
       dispose() {}
     },
-    PolySynth: class {
-      connect() {
-        return this;
-      }
-      triggerAttackRelease() {}
-      releaseAll() {}
-      dispose() {}
-    },
     Analyser: class {
       connect() {
         return this;
@@ -121,11 +113,6 @@ vi.mock("tone", () => {
       }
       dispose() {}
     },
-    Synth: class {},
-    Frequency: vi.fn((value: number | string) => ({
-      toFrequency: () => (typeof value === "number" ? value : 440),
-      toNote: () => "C4",
-    })),
     getTransport: () => transport,
     gainToDb: (gain: number) => gain,
     now: () => 0,

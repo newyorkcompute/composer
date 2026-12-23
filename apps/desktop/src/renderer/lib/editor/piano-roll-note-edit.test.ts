@@ -9,6 +9,7 @@ import {
   applyResizeStartEdit,
   buildPastedNotes,
   clampMoveDelta,
+  clampVelocityDelta,
   clipBoundsFromClip,
   deleteSelectedNotes,
   getNoteAggregateBounds,
@@ -19,6 +20,7 @@ import {
   hitTestNoteEdge,
   isNoOpNoteEdit,
   MIN_NOTE_DURATION_BEATS,
+  newNoteDurationBeats,
   normalizeContentRect,
   normalizeNotesForClipboard,
   noteEndBeat,
@@ -27,8 +29,10 @@ import {
   quantizeSelectedNotes,
   rectsIntersect,
   setSelectedNotesVelocity,
+  shiftSelectedNotesVelocity,
   snapBeat,
   snapBeatDelta,
+  snapBeatWithSwing,
   snapPitchDelta,
 } from "./piano-roll-note-edit";
 
@@ -278,6 +282,60 @@ describe("piano-roll-note-edit helpers", () => {
     const quantized = quantizeSelectedNotes(notes, ["a"], 1, bounds);
     expect(quantized[0]?.startBeat).toBe(47);
     expect(noteEndBeat(quantized[0]!)).toBe(48);
+  });
+
+  it("shifts velocities together and stops before any accent flattens", () => {
+    const notes = [
+      { ...note("a", 60, 34, 1), velocity: 110 },
+      { ...note("b", 64, 36, 1), velocity: 60 },
+      { ...note("c", 67, 38, 1), velocity: 20 },
+    ];
+    const velocities = (delta: number) =>
+      shiftSelectedNotesVelocity(notes, ["a", "b"], delta).map((entry) => entry.velocity);
+
+    expect(velocities(10)).toEqual([120, 70, 20]);
+    expect(velocities(50)).toEqual([127, 77, 20]);
+    expect(velocities(-100)).toEqual([51, 1, 20]);
+    expect(clampVelocityDelta([], 10)).toBe(0);
+  });
+
+  it("moves notes part of the way at a lower quantize strength", () => {
+    const notes = [note("a", 60, 32.1, 1), note("b", 64, 33.9, 1)];
+    const quantized = quantizeSelectedNotes(notes, ["a", "b"], 1, bounds, {
+      strength: 0.5,
+      swing: 0,
+    });
+    expect(quantized[0]!.startBeat).toBeCloseTo(32.05);
+    expect(quantized[1]!.startBeat).toBeCloseTo(33.95);
+  });
+
+  it("pushes only the off-beats late when swinging", () => {
+    const swung = [32.05, 32.5, 33, 33.45].map((beat) => snapBeatWithSwing(beat, 0.5, 1));
+    expect(swung[0]).toBe(32);
+    expect(swung[1]).toBeCloseTo(32 + 2 / 3);
+    expect(swung[2]).toBe(33);
+    expect(swung[3]).toBeCloseTo(33 + 2 / 3);
+    expect(snapBeatWithSwing(32 + 2 / 3, 0.5, 1)).toBeCloseTo(32 + 2 / 3);
+    expect(snapBeatWithSwing(32.95, 0.5, 1)).toBe(33);
+  });
+
+  it("quantizes to triplets and 1/32", () => {
+    const notes = [note("a", 60, 32.36, 0.25)];
+    expect(
+      quantizeSelectedNotes(notes, ["a"], 1 / 3, bounds)[0]!.startBeat,
+    ).toBeCloseTo(32 + 1 / 3);
+    expect(quantizeSelectedNotes(notes, ["a"], 1 / 8, bounds)[0]!.startBeat).toBe(32.375);
+  });
+
+  it("adds and resizes notes as short as a fine grid's step", () => {
+    expect(newNoteDurationBeats(4)).toBe(0.5);
+    expect(newNoteDurationBeats(null)).toBe(0.5);
+    expect(newNoteDurationBeats(1 / 3)).toBeCloseTo(1 / 3);
+    expect(newNoteDurationBeats(1 / 8)).toBe(0.125);
+
+    const short = note("a", 60, 34, 0.125);
+    expect(applyResizeEndEdit(short, 34, bounds, 0.125).durationBeats).toBe(0.125);
+    expect(applyResizeStartEdit(short, 34.125, bounds, 0.25)).toEqual(short);
   });
 
   it("deletes only selected notes", () => {

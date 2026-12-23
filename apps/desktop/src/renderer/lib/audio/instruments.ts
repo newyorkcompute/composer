@@ -34,13 +34,8 @@ export type InstrumentDefinition = {
   category: InstrumentCategory;
   /** General MIDI program 0–127 for .mid export hint */
   gmProgram: number;
-  /** true = each pitch is its own drum, played by DrumKit */
+  /** true = each pitch is its own drum, played by DrumKit; otherwise NotePlayer plays it */
   isDrumKit: boolean;
-  /** PolySynth options; ignored when isDrumKit. undefined = Tone defaults */
-  polySynthOptions?: {
-    oscillator: { type: "sine" | "square" | "sawtooth" | "triangle" };
-    envelope: { attack: number; decay: number; sustain: number; release: number };
-  };
 };
 
 export const INSTRUMENTS: readonly InstrumentDefinition[] = [
@@ -57,10 +52,6 @@ export const INSTRUMENTS: readonly InstrumentDefinition[] = [
     category: "bass",
     gmProgram: 38,
     isDrumKit: false,
-    polySynthOptions: {
-      oscillator: { type: "sawtooth" },
-      envelope: { attack: 0.01, decay: 0.2, sustain: 0.4, release: 0.3 },
-    },
   },
   {
     id: "reese-bass",
@@ -68,10 +59,6 @@ export const INSTRUMENTS: readonly InstrumentDefinition[] = [
     category: "bass",
     gmProgram: 39,
     isDrumKit: false,
-    polySynthOptions: {
-      oscillator: { type: "sawtooth" },
-      envelope: { attack: 0.02, decay: 0.3, sustain: 0.7, release: 0.5 },
-    },
   },
   {
     id: "pluck-bass",
@@ -79,10 +66,6 @@ export const INSTRUMENTS: readonly InstrumentDefinition[] = [
     category: "bass",
     gmProgram: 36,
     isDrumKit: false,
-    polySynthOptions: {
-      oscillator: { type: "triangle" },
-      envelope: { attack: 0.001, decay: 0.15, sustain: 0.1, release: 0.2 },
-    },
   },
   {
     id: "piano",
@@ -90,10 +73,6 @@ export const INSTRUMENTS: readonly InstrumentDefinition[] = [
     category: "keys",
     gmProgram: 0,
     isDrumKit: false,
-    polySynthOptions: {
-      oscillator: { type: "triangle" },
-      envelope: { attack: 0.01, decay: 0.5, sustain: 0.3, release: 0.8 },
-    },
   },
   {
     id: "electric-piano",
@@ -101,10 +80,6 @@ export const INSTRUMENTS: readonly InstrumentDefinition[] = [
     category: "keys",
     gmProgram: 4,
     isDrumKit: false,
-    polySynthOptions: {
-      oscillator: { type: "sine" },
-      envelope: { attack: 0.02, decay: 0.4, sustain: 0.5, release: 0.6 },
-    },
   },
   {
     id: "warm-pad",
@@ -112,10 +87,6 @@ export const INSTRUMENTS: readonly InstrumentDefinition[] = [
     category: "pads",
     gmProgram: 89,
     isDrumKit: false,
-    polySynthOptions: {
-      oscillator: { type: "triangle" },
-      envelope: { attack: 0.05, decay: 0.3, sustain: 0.6, release: 0.8 },
-    },
   },
   {
     id: "choir-pad",
@@ -123,10 +94,6 @@ export const INSTRUMENTS: readonly InstrumentDefinition[] = [
     category: "pads",
     gmProgram: 52,
     isDrumKit: false,
-    polySynthOptions: {
-      oscillator: { type: "sine" },
-      envelope: { attack: 0.1, decay: 0.4, sustain: 0.8, release: 1.2 },
-    },
   },
   {
     id: "square-lead",
@@ -134,10 +101,6 @@ export const INSTRUMENTS: readonly InstrumentDefinition[] = [
     category: "leads",
     gmProgram: 80,
     isDrumKit: false,
-    polySynthOptions: {
-      oscillator: { type: "square" },
-      envelope: { attack: 0.005, decay: 0.1, sustain: 0.5, release: 0.2 },
-    },
   },
   {
     id: "saw-lead",
@@ -145,10 +108,6 @@ export const INSTRUMENTS: readonly InstrumentDefinition[] = [
     category: "leads",
     gmProgram: 81,
     isDrumKit: false,
-    polySynthOptions: {
-      oscillator: { type: "sawtooth" },
-      envelope: { attack: 0.003, decay: 0.08, sustain: 0.6, release: 0.15 },
-    },
   },
   {
     id: "pluck",
@@ -156,10 +115,6 @@ export const INSTRUMENTS: readonly InstrumentDefinition[] = [
     category: "leads",
     gmProgram: 45,
     isDrumKit: false,
-    polySynthOptions: {
-      oscillator: { type: "triangle" },
-      envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.1 },
-    },
   },
   {
     id: "basic-synth",
@@ -174,10 +129,6 @@ export const INSTRUMENTS: readonly InstrumentDefinition[] = [
     category: "synth",
     gmProgram: 7,
     isDrumKit: false,
-    polySynthOptions: {
-      oscillator: { type: "square" },
-      envelope: { attack: 0.002, decay: 0.08, sustain: 0.2, release: 0.15 },
-    },
   },
 ] as const;
 
@@ -237,13 +188,4 @@ export function instrumentIdForMidiFileTrack(track: {
   }
   const exact = INSTRUMENTS.find((instrument) => instrument.gmProgram === track.program);
   return exact?.id ?? INSTRUMENT_BY_GM_FAMILY[Math.floor(track.program / 8)];
-}
-
-/** Tighter than Tone's default 32 to limit CPU and voice stealing on dense MIDI. */
-export const POLY_SYNTH_MAX_POLYPHONY = 24;
-
-export function polySynthOptionsForInstrument(
-  id: InstrumentId,
-): InstrumentDefinition["polySynthOptions"] {
-  return getInstrument(id).polySynthOptions;
 }

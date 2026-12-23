@@ -104,14 +104,18 @@ describe("clip-edit", () => {
   it("resolves snap intervals for each snap mode", () => {
     expect(snapBeatsForMode("bar", 4)).toBe(4);
     expect(snapBeatsForMode("beat", 4)).toBe(1);
-    expect(snapBeatsForMode("quarter-beat", 4)).toBe(0.25);
+    expect(snapBeatsForMode("1/16", 4)).toBe(0.25);
+    expect(snapBeatsForMode("1/8", 4)).toBe(0.5);
+    expect(snapBeatsForMode("1/8T", 4)).toBeCloseTo(1 / 3);
+    expect(snapBeatsForMode("1/16T", 4)).toBeCloseTo(1 / 6);
+    expect(snapBeatsForMode("1/32", 4)).toBe(0.125);
     expect(snapBeatsForMode("off", 4)).toBeNull();
   });
 
   it("snaps beats by mode and leaves raw beats when snap is off", () => {
     expect(snapBeatForMode(9.37, "bar", 4)).toBe(8);
     expect(snapBeatForMode(9.37, "beat", 4)).toBe(9);
-    expect(snapBeatForMode(9.37, "quarter-beat", 4)).toBe(9.25);
+    expect(snapBeatForMode(9.37, "1/16", 4)).toBe(9.25);
     expect(snapBeatForMode(9.37, "off", 4)).toBe(9.37);
     expect(snapClipBeat(9.37, null)).toBe(9.37);
   });
@@ -119,7 +123,7 @@ describe("clip-edit", () => {
   it("ceil-snaps beats forward for duplicate placement", () => {
     expect(snapClipBeatForward(4.37)).toBe(4.5);
     expect(snapClipBeatForward(4)).toBe(4);
-    expect(snapBeatForwardForMode(12.37, "quarter-beat", 4)).toBe(12.5);
+    expect(snapBeatForwardForMode(12.37, "1/16", 4)).toBe(12.5);
     expect(snapBeatForwardForMode(12.37, "off", 4)).toBe(12.37);
   });
 
@@ -469,7 +473,7 @@ describe("clip-edit", () => {
       items: [midiItem(offGrid, 0)],
       anchorBeat: snapBeatForwardForMode(
         offGrid.startBeat + offGrid.durationBeats,
-        "quarter-beat",
+        "1/16",
         4,
       ),
       anchorTrackIndex: 0,
