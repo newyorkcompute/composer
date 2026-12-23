@@ -30,6 +30,8 @@ const bounceToneState = vi.hoisted(() => ({
 const { Offline, pannerPans, volumeDbs, playerStarts, effectCreations, connectEdges } =
   bounceToneState;
 
+vi.mock("./render-offline", () => ({ renderOffline: bounceToneState.Offline }));
+
 vi.mock("tone", () => {
   let nodeCounter = 0;
   function toneId(kind: string): string {
@@ -145,7 +147,6 @@ vi.mock("tone", () => {
   }
 
   return {
-    Offline: bounceToneState.Offline,
     Volume: FakeVolume,
     Panner: FakePanner,
     EQ3: FakeEQ3,
