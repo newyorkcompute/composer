@@ -20,7 +20,9 @@ export function contentSnapshotChanged(prev: ProjectStore, next: ProjectStore): 
     prev.past.length !== next.past.length ||
     prev.future.length !== next.future.length ||
     prev.committed.id !== next.committed.id ||
-    prev.committed.name !== next.committed.name
+    prev.committed.name !== next.committed.name ||
+    // Opening a project. It can share its id and name with the one that was open.
+    prev.committed.tracks !== next.committed.tracks
   );
 }
 
