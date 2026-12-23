@@ -94,6 +94,7 @@ export function PanKnob({
         {/* Invisible over the drawing, so assistive technology gets a real slider. */}
         <TooltipTrigger
           render={
+            // eslint-disable-next-line no-restricted-syntax -- invisible over the drawn knob
             <input
               type="range"
               min={-1}

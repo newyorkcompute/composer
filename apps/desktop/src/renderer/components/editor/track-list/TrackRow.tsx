@@ -225,6 +225,7 @@ export const TrackRow = memo(function TrackRow({
           automationUi={automationUi}
         />
 
+        {/* eslint-disable-next-line no-restricted-syntax -- covers the header, and is dragged to reorder tracks */}
         <button
           type="button"
           className="editor-track-select-overlay"

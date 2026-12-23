@@ -235,6 +235,7 @@ export function TrackAutomationLane({
         const selected = selectedPointIdSet.has(point.id);
         const formatted = spec?.formatValue(point.value) ?? String(point.value);
         return (
+          // eslint-disable-next-line no-restricted-syntax -- dragged on the automation lane
           <button
             key={point.id}
             type="button"

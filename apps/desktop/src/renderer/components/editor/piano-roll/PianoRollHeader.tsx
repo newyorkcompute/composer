@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { ArrowDownUp, ArrowLeftRight, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Slider } from "@/components/ui/slider";
 import {
   Tooltip,
   TooltipContent,
@@ -77,24 +78,21 @@ function SelectedNoteControls({
 
   return (
     <>
-      <label className="editor-piano-roll-velocity">
+      <div className="editor-piano-roll-velocity">
         <span>Vel</span>
-        <input
-          type="range"
+        <Slider
+          editor="velocity"
           min={1}
           max={127}
           step={1}
           value={velocityControlValue}
-          onChange={(event) => onVelocityChange(Number(event.currentTarget.value))}
-          onPointerUp={onVelocityCommit}
-          onKeyUp={(event) => {
-            if (event.key === "Enter") onVelocityCommit();
-          }}
+          onValueChange={(value) => onVelocityChange(value)}
+          onValueCommit={onVelocityCommit}
           onBlur={onVelocityCommit}
           aria-label={`Velocity for ${noteLabel}`}
         />
         <span className="font-mono tabular-nums">{velocityReadout}</span>
-      </label>
+      </div>
       <Tooltip>
         <TooltipTrigger
           render={

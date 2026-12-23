@@ -1,5 +1,6 @@
 "use client";
 
+import { EditorButton } from "@/components/ui/editor-chrome";
 import type { DetailView } from "@/lib/editor/detail-track";
 
 const VIEWS: readonly { view: DetailView; label: string }[] = [
@@ -17,15 +18,14 @@ export function DetailViewTabs({
   return (
     <div className="editor-detail-tabs" role="group" aria-label="Detail view">
       {VIEWS.map((option) => (
-        <button
+        <EditorButton
           key={option.view}
-          type="button"
-          className="editor-detail-tab"
+          editor="detail-tab"
           aria-pressed={option.view === view}
           onClick={() => onViewChange(option.view)}
         >
           {option.label}
-        </button>
+        </EditorButton>
       ))}
     </div>
   );

@@ -142,6 +142,7 @@ export function EqEditor({
             onCommit(change);
           };
           return (
+            // eslint-disable-next-line no-restricted-syntax -- dragged on the EQ curve
             <button
               key={band.hz}
               type="button"

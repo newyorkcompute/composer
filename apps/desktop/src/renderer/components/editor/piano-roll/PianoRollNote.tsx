@@ -80,6 +80,7 @@ export const PianoRollNote = memo(function PianoRollNote({
   const showNoteLabel = noteWidth >= 20 && noteHeight >= 10;
 
   return (
+    // eslint-disable-next-line no-restricted-syntax -- dragged and resized on the piano roll
     <button
       type="button"
       ref={onNoteElement}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
+import { EditorButton } from "@/components/ui/editor-chrome";
 import { Input } from "@/components/ui/input";
 import { createMenuController } from "@/components/ui/menu";
 import {
@@ -149,16 +150,15 @@ export function SectionAddButton() {
   };
 
   return (
-    <button
-      type="button"
-      className="editor-section-add"
+    <EditorButton
+      editor="section-add"
       onClick={handleAddSection}
       title="Add a section at the playhead marker. Right-click the section lane to add at a specific bar."
       aria-label="Add section at playhead marker. Right-click the section lane to add at a specific bar."
     >
       <Plus size={12} />
       Section
-    </button>
+    </EditorButton>
   );
 }
 
@@ -524,6 +524,7 @@ export function SectionLane() {
         }
 
         return (
+          // eslint-disable-next-line no-restricted-syntax -- dragged and resized on the timeline
           <button
             key={section.id}
             type="button"
