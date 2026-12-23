@@ -5,6 +5,7 @@ const SELECTION_SAFE_CHROME = [
   ".editor-piano-roll",
   ".editor-composer",
   ".editor-transport",
+  ".editor-software-keyboard",
   ".editor-ruler-gutter",
   ".editor-arrangement-footer",
   ".editor-clip-action-bar",

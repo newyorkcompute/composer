@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { SoftwareKeyboard } from "./SoftwareKeyboard";
 import { TransportBar } from "./TransportBar";
 import { DetailPanel } from "./DetailPanel";
 import { RightRail } from "./RightRail";
@@ -25,6 +26,7 @@ import {
 } from "@/hooks/useArrangementSession";
 import { useClearTrackSelectionOnOutsideClick } from "@/hooks/useClearTrackSelectionOnOutsideClick";
 import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
+import { useSoftwareKeyboard } from "@/hooks/useSoftwareKeyboard";
 import { useMidiKeyboard } from "@/hooks/useMidiKeyboard";
 import { useRecording } from "@/hooks/useRecording";
 import { useTrackKeyboardShortcuts } from "@/hooks/useTrackKeyboardShortcuts";
@@ -110,7 +112,8 @@ function EditorAppInner() {
     audioStemSeparationTarget,
     audioReferenceConditioningTarget,
   });
-  const recording = useRecording();
+  const softwareKeyboard = useSoftwareKeyboard();
+  const recording = useRecording({ prefersMidi: softwareKeyboard.open });
   useMidiKeyboard(project);
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
   const [detailView, setDetailView] = useState<DetailView>("clip");
@@ -411,6 +414,8 @@ function EditorAppInner() {
         browserOpen={browserOpen}
         onBrowserToggle={toggleBrowser}
         recording={recording}
+        keyboardOpen={softwareKeyboard.open}
+        onKeyboardToggle={softwareKeyboard.toggle}
       />
       {preview ? (
         <GlobalPreviewBanner
@@ -533,6 +538,9 @@ function EditorAppInner() {
             onOpenStemSeparation={handleOpenStemSeparation}
             onOpenCompositionPlan={handleOpenCompositionPlan}
           />
+        )}
+        {softwareKeyboard.open && (
+          <SoftwareKeyboard keyboard={softwareKeyboard} onAddMidiTrack={handleAddMidiTrack} />
         )}
       </main>
 

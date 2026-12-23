@@ -25,6 +25,7 @@ import {
   resolveRecordingTargetKind,
   resolveRecordingTargetTrackId,
 } from "@/lib/editor/record-apply";
+import { resolvePianoRollAuditionTrackId } from "@/lib/editor/piano-roll-audition";
 import { MidiInputRecorder } from "@/lib/midi/midi-input-recorder";
 import { midiKeyboards, MidiKeyboardMissingError } from "@/lib/midi/midi-keyboards";
 import { usePlayback } from "./usePlayback";
@@ -52,7 +53,8 @@ function recordingErrorMessage(error: unknown, kind: "audio" | "midi"): string {
   return kind === "midi" ? "MIDI recording failed." : "Audio recording failed.";
 }
 
-export function useRecording(): {
+/** `prefersMidi` records the MIDI track the on-screen keyboard plays when no track is selected. */
+export function useRecording({ prefersMidi = false } = {}): {
   isRecording: boolean;
   toggleRecording: () => Promise<void>;
   stopRecordingIfActive: () => Promise<boolean>;
@@ -223,15 +225,15 @@ export function useRecording(): {
 
     startInFlightRef.current = true;
     setRecordingNotice(null);
+    const targetTrackId =
+      resolveRecordingTargetTrackId(project.tracks, project.selection.trackIds) ??
+      (prefersMidi ? resolvePianoRollAuditionTrackId(project, null) : null);
     const kind = resolveRecordingTargetKind(
       project.tracks,
-      project.selection.trackIds,
+      targetTrackId ? [targetTrackId] : [],
     );
     recordingKindRef.current = kind;
-    targetTrackIdRef.current = resolveRecordingTargetTrackId(
-      project.tracks,
-      project.selection.trackIds,
-    );
+    targetTrackIdRef.current = targetTrackId ?? undefined;
     targetSelectionRef.current = {
       ...project.selection,
       trackIds: targetTrackIdRef.current ? [targetTrackIdRef.current] : [],
@@ -280,9 +282,8 @@ export function useRecording(): {
     getImportGuard,
     isPreviewActive,
     play,
-    project.selection,
-    project.timeSignature.beatsPerBar,
-    project.tracks,
+    prefersMidi,
+    project,
   ]);
 
   const toggleRecording = useCallback(async () => {

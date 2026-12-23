@@ -107,4 +107,13 @@ describe("MidiKeyboards", () => {
     await expect(keyboards.connect()).rejects.toThrow(MidiAccessUnavailableError);
     expect(await keyboards.connect()).toBe(true);
   });
+
+  it("counts an attached keyboard even where MIDI is unavailable", async () => {
+    stubMidi().requestMIDIAccess.mockRejectedValue(new Error("no MIDI"));
+    const keyboards = new MidiKeyboards();
+    keyboards.attach("on-screen");
+    expect(await keyboards.connect()).toBe(true);
+    keyboards.detach("on-screen");
+    await expect(keyboards.connect()).rejects.toThrow(MidiAccessUnavailableError);
+  });
 });

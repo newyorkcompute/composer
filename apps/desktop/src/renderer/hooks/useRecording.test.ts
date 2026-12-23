@@ -250,7 +250,25 @@ describe("useRecording", () => {
     expect(play).not.toHaveBeenCalled();
     expect(result.current.isRecording).toBe(false);
     expect(result.current.recordingNotice?.message).toBe(
-      "No MIDI keyboard found. Connect one and try again.",
+      "No MIDI keyboard found. Connect one, or open the on-screen keyboard.",
+    );
+  });
+
+  it("records the track the on-screen keyboard plays when none is selected", async () => {
+    trackIds = [];
+    connectKeyboard.mockResolvedValue(true);
+
+    const { result } = renderHook(() => useRecording({ prefersMidi: true }));
+    await act(() => result.current.toggleRecording());
+    await act(() => result.current.toggleRecording());
+
+    expect(importAudioData).not.toHaveBeenCalled();
+    const midiTrack = DEMO_PROJECT.tracks.find((track) => track.kind === "midi");
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "COMMIT_PATCHES",
+        patches: [expect.objectContaining({ type: "addMidiClip", trackId: midiTrack!.id })],
+      }),
     );
   });
 });
