@@ -12,10 +12,12 @@ import { ChatProviderService } from "./chat-provider-service";
 
 const GEMINI_KEY = "gem-secret";
 
-function createService(keys: { openAi: boolean; gemini: boolean }, chosen?: ChatProviderId) {
-  const status = (configured: boolean) => ({
-    configured,
-    source: configured ? ("stored" as const) : ("none" as const),
+type Key = boolean | "unreadable";
+
+function createService(keys: { openAi: Key; gemini: Key }, chosen?: ChatProviderId) {
+  const status = (key: Key) => ({
+    configured: key === true,
+    source: key ? ("stored" as const) : ("none" as const),
     secureStorageAvailable: true,
   });
   return new ChatProviderService({
@@ -33,7 +35,10 @@ function createService(keys: { openAi: boolean; gemini: boolean }, chosen?: Chat
       }),
     },
     gemini: {
-      getStatus: async () => status(keys.gemini),
+      getStatus: async () => {
+        if (keys.gemini === "unreadable") throw new Error("could not be decrypted");
+        return status(keys.gemini);
+      },
       resolveApiKey: async () => GEMINI_KEY,
     },
     selection: {
@@ -51,7 +56,10 @@ describe("which provider answers chat", () => {
     [{ openAi: true, gemini: false }, "openai", true],
     [{ openAi: false, gemini: true }, "gemini", true],
     [{ openAi: false, gemini: false }, null, false],
-  ])("with keys %o and no choice, it is %s", async (keys, providerId, configured) => {
+    [{ openAi: "unreadable", gemini: true }, "gemini", true],
+    [{ openAi: true, gemini: "unreadable" }, "openai", true],
+    [{ openAi: false, gemini: "unreadable" }, null, false],
+  ] as const)("with keys %o and no choice, it is %s", async (keys, providerId, configured) => {
     const service = createService(keys);
     expect(await service.getStatus()).toEqual({ providerId, configured });
     expect((await service.resolveModel()) !== null).toBe(configured);
@@ -64,6 +72,12 @@ describe("which provider answers chat", () => {
       configured: false,
     });
     expect(await service.resolveModel()).toBeNull();
+  });
+
+  it("lets the user switch away from a provider whose saved key can't be read", async () => {
+    const service = createService({ openAi: true, gemini: "unreadable" }, "gemini");
+    expect(await service.getStatus()).toEqual({ providerId: "gemini", configured: false });
+    expect(await service.select("openai")).toEqual({ providerId: "openai", configured: true });
   });
 });
 

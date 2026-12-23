@@ -34,16 +34,24 @@ export class ChatProviderService {
 
   /** Uses the provider the user picked, or else whichever one has a key. */
   async getStatus(): Promise<AgentStatus> {
-    const [chosen, openAi, gemini] = await Promise.all([
-      this.deps.selection.get(),
-      this.deps.openAi.getStatus(),
-      this.deps.gemini.getStatus(),
-    ]);
-    const providerId =
-      chosen ??
-      (openAi.source !== "none" ? "openai" : gemini.configured ? "gemini" : null);
-    const { configured } = providerId === "gemini" ? gemini : openAi;
-    return { providerId, configured };
+    const chosen = await this.deps.selection.get();
+    if (chosen) {
+      return { providerId: chosen, configured: await this.hasKey(chosen) };
+    }
+    for (const providerId of ["openai", "gemini"] as const) {
+      if (await this.hasKey(providerId)) return { providerId, configured: true };
+    }
+    return { providerId: null, configured: false };
+  }
+
+  /** A saved key that can't be read counts as none, so it can't block the other provider. */
+  private async hasKey(providerId: ChatProviderId): Promise<boolean> {
+    const settings = providerId === "gemini" ? this.deps.gemini : this.deps.openAi;
+    try {
+      return (await settings.getStatus()).configured;
+    } catch {
+      return false;
+    }
   }
 
   async select(providerId: ChatProviderId): Promise<AgentStatus> {
