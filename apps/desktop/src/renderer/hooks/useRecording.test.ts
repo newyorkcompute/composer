@@ -12,6 +12,7 @@ const deleteStagedAsset = vi.fn().mockResolvedValue(undefined);
 const dispatch = vi.fn();
 
 let previewActive = false;
+let trackIds = DEMO_PROJECT.selection.trackIds;
 const engine = vi.hoisted(() => ({
   isPlaying: vi.fn(),
   getHeardPosition: vi.fn(),
@@ -42,12 +43,18 @@ vi.mock("@/hooks/usePlayback", () => ({
 
 vi.mock("@/hooks/useProjectStore", () => ({
   useProjectStore: () => ({
-    project: DEMO_PROJECT,
+    project: { ...DEMO_PROJECT, selection: { ...DEMO_PROJECT.selection, trackIds } },
     store: { committed: DEMO_PROJECT },
     dispatch,
     projectGeneration: 1,
     isPreviewActive: previewActive,
   }),
+}));
+
+const connectKeyboard = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/midi/midi-keyboards", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/midi/midi-keyboards")>()),
+  midiKeyboards: { connect: connectKeyboard, subscribe: () => () => undefined },
 }));
 
 describe("useRecording", () => {
@@ -57,6 +64,7 @@ describe("useRecording", () => {
 
   beforeEach(() => {
     previewActive = false;
+    trackIds = DEMO_PROJECT.selection.trackIds;
     play.mockClear();
     engine.isPlaying.mockReset().mockReturnValue(false);
     engine.getHeardPosition.mockReset().mockReturnValue({ beat: 8, heardAtMs: 0 });
@@ -230,5 +238,19 @@ describe("useRecording", () => {
 
     expect(startSpy).not.toHaveBeenCalled();
     expect(result.current.isRecording).toBe(false);
+  });
+
+  it("asks for a keyboard instead of recording nothing on a MIDI track", async () => {
+    trackIds = [DEMO_PROJECT.tracks.find((track) => track.kind === "midi")!.id];
+    connectKeyboard.mockResolvedValue(false);
+
+    const { result } = renderHook(() => useRecording());
+    await act(() => result.current.toggleRecording());
+
+    expect(play).not.toHaveBeenCalled();
+    expect(result.current.isRecording).toBe(false);
+    expect(result.current.recordingNotice?.message).toBe(
+      "No MIDI keyboard found. Connect one and try again.",
+    );
   });
 });

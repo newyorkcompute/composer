@@ -24,6 +24,7 @@ import {
 } from "@/hooks/useArrangementSession";
 import { useClearTrackSelectionOnOutsideClick } from "@/hooks/useClearTrackSelectionOnOutsideClick";
 import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
+import { useMidiKeyboard } from "@/hooks/useMidiKeyboard";
 import { useRecording } from "@/hooks/useRecording";
 import { useTrackKeyboardShortcuts } from "@/hooks/useTrackKeyboardShortcuts";
 import { isBounceActive } from "@/lib/audio/bounce-lock";
@@ -109,6 +110,7 @@ function EditorAppInner() {
     audioReferenceConditioningTarget,
   });
   const recording = useRecording();
+  useMidiKeyboard(project);
   const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
   const [detailView, setDetailView] = useState<DetailView>("clip");
   const [planOpenRequest, setPlanOpenRequest] =

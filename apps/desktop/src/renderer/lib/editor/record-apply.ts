@@ -90,22 +90,16 @@ export function buildRecordedMidiApply(args: {
   selection: Selection;
   placement: { trackId: TrackId; startBeat: Beat; durationBeats: Beat };
 } {
-  const { committed, notes, startBeat, selection } = args;
+  const { committed, notes, selection } = args;
   const clipName = args.clipName ?? "Recording";
 
-  const relativeNotes = notes.map((note) => ({
-    ...note,
-    startBeat: note.startBeat - startBeat,
-  }));
-
-  const endBeat = relativeNotes.reduce(
-    (max, note) => Math.max(max, note.startBeat + note.durationBeats),
-    0,
+  // With the cycle on, a take can wrap round to before the beat it started on.
+  const startBeat = Math.min(args.startBeat, ...notes.map((note) => note.startBeat));
+  const endBeat = Math.max(
+    startBeat + committed.timeSignature.beatsPerBar,
+    ...notes.map((note) => note.startBeat + note.durationBeats),
   );
-  const durationBeats = Math.max(
-    committed.timeSignature.beatsPerBar,
-    endBeat,
-  );
+  const durationBeats = endBeat - startBeat;
 
   const parsedClip = {
     id: createClipId("record"),
@@ -114,7 +108,7 @@ export function buildRecordedMidiApply(args: {
     startBeat,
     durationBeats,
     locked: false,
-    notes: relativeNotes,
+    notes: [...notes],
   };
 
   const fitted = fitClipWithinProject(

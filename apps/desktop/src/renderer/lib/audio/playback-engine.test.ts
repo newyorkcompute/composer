@@ -285,22 +285,22 @@ describe("playbackEngine piano-roll audition", () => {
     playbackEngine.stop();
   });
 
-  it("triggers note on and off for an audible MIDI track", async () => {
+  it("triggers note on and off for an audible MIDI track", () => {
     const leadTrack = DEMO_PROJECT.tracks.find((track) => track.id === "trk-lead");
     expect(leadTrack).toBeDefined();
 
-    await playbackEngine.auditionMidiNoteOn(leadTrack!.id, 60);
+    playbackEngine.auditionMidiNoteOn(leadTrack!.id, 60);
     playbackEngine.auditionMidiNoteOff(leadTrack!.id, 60);
 
     const { poly: synths } = (
-      playbackEngine as unknown as { synths: { poly: Map<string, MockPolySynthLike> } }
-    ).synths;
+      playbackEngine as unknown as { auditionSynths: { poly: Map<string, MockPolySynthLike> } }
+    ).auditionSynths;
     const leadSynth = synths.get("trk-lead");
     expect(leadSynth?.triggerAttack).toHaveBeenCalled();
     expect(leadSynth?.triggerRelease).toHaveBeenCalled();
   });
 
-  it("does not audition muted tracks", async () => {
+  it("does not audition muted tracks", () => {
     const midiTrack = DEMO_PROJECT.tracks.find((track) => track.kind === "midi");
     expect(midiTrack).toBeDefined();
     const project = cloneProject(DEMO_PROJECT);
@@ -312,14 +312,49 @@ describe("playbackEngine piano-roll audition", () => {
     };
 
     playbackEngine.loadProject(mutedProject);
-    await playbackEngine.auditionMidiNoteOn(midiTrack!.id, 60);
+    playbackEngine.auditionMidiNoteOn(midiTrack!.id, 60);
 
     const { poly: synths } = (
-      playbackEngine as unknown as { synths: { poly: Map<string, MockPolySynthLike> } }
-    ).synths;
+      playbackEngine as unknown as { auditionSynths: { poly: Map<string, MockPolySynthLike> } }
+    ).auditionSynths;
     expect([...synths.values()].every((synth) => synth.triggerAttack.mock.calls.length === 0)).toBe(
       true,
     );
+  });
+});
+
+describe("playbackEngine notes held by hand", () => {
+  const trackId = "trk-lead";
+  const heldSynth = () =>
+    (
+      playbackEngine as unknown as { auditionSynths: { poly: Map<string, MockPolySynthLike> } }
+    ).auditionSynths.poly.get(trackId);
+
+  beforeEach(() => playbackEngine.loadProject(cloneProject(DEMO_PROJECT)));
+  afterEach(() => playbackEngine.stop());
+
+  it("starts right away, without the time the song schedules ahead", () => {
+    const now = vi.spyOn(Tone, "now").mockReturnValue(5.1);
+    const immediate = vi.spyOn(Tone, "immediate").mockReturnValue(5);
+    playbackEngine.auditionMidiNoteOn(trackId, 60, 127);
+    expect(heldSynth()?.triggerAttack).toHaveBeenLastCalledWith(expect.anything(), 5, 1);
+    now.mockRestore();
+    immediate.mockRestore();
+  });
+
+  it("lets go of a note whose track was muted while it was held", () => {
+    playbackEngine.auditionMidiNoteOn(trackId, 60);
+    const release = heldSynth()!.triggerRelease;
+    release.mockClear();
+    const project = cloneProject(DEMO_PROJECT);
+    playbackEngine.applyMix({
+      ...project,
+      tracks: project.tracks.map((track) =>
+        track.id === trackId ? { ...track, mute: true } : track,
+      ),
+    });
+    playbackEngine.auditionMidiNoteOff(trackId, 60);
+    expect(release).toHaveBeenCalledOnce();
   });
 });
 

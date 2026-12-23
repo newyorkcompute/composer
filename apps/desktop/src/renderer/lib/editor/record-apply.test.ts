@@ -96,11 +96,29 @@ describe("buildRecordedMidiApply", () => {
           type: "addMidiClip",
           clip: expect.objectContaining({
             startBeat: 12,
-            notes: [expect.objectContaining({ startBeat: 0, durationBeats: 2 })],
+            // Clips keep their notes at song beats, not relative to the clip.
+            notes: [expect.objectContaining({ startBeat: 12, durationBeats: 2 })],
           }),
         }),
       ]),
     );
+  });
+});
+
+describe("buildRecordedMidiApply with the cycle on", () => {
+  it("covers notes from before the beat the take started on", () => {
+    const note = { id: "note-1", pitch: 60, durationBeats: 1, velocity: 100 };
+    const { placement } = buildRecordedMidiApply({
+      committed: DEMO_PROJECT,
+      startBeat: 6,
+      notes: [
+        { ...note, startBeat: 6 },
+        { ...note, id: "note-2", startBeat: 4 },
+      ],
+      selection: DEMO_PROJECT.selection,
+    });
+
+    expect(placement).toMatchObject({ startBeat: 4, durationBeats: 4 });
   });
 });
 

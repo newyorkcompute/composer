@@ -25,10 +25,8 @@ import {
   resolveRecordingTargetKind,
   resolveRecordingTargetTrackId,
 } from "@/lib/editor/record-apply";
-import {
-  MidiAccessUnavailableError,
-  MidiInputRecorder,
-} from "@/lib/midi/midi-input-recorder";
+import { MidiInputRecorder } from "@/lib/midi/midi-input-recorder";
+import { midiKeyboards, MidiKeyboardMissingError } from "@/lib/midi/midi-keyboards";
 import { usePlayback } from "./usePlayback";
 import { useProjectStore } from "./useProjectStore";
 
@@ -47,9 +45,6 @@ function recordingErrorMessage(error: unknown, kind: "audio" | "midi"): string {
   }
   if (error instanceof AudioRecorderDeviceMissingError) {
     return error.message;
-  }
-  if (error instanceof MidiAccessUnavailableError) {
-    return "MIDI input is unavailable for recording.";
   }
   if (error instanceof Error) {
     return error.message;
@@ -247,12 +242,13 @@ export function useRecording(): {
     importTokenRef.current = batch.token;
 
     midiRecorderRef.current = new MidiInputRecorder(
-      () => playbackEngine.getHeardPosition()?.beat ?? null,
+      (atMs) => playbackEngine.getHeardPosition(atMs)?.beat ?? null,
     );
 
     try {
       if (kind === "midi") {
-        await midiRecorderRef.current.start();
+        if (!(await midiKeyboards.connect())) throw new MidiKeyboardMissingError();
+        midiRecorderRef.current.start(midiKeyboards);
       } else {
         await getAudioRecorder().start();
       }
