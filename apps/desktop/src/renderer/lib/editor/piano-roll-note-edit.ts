@@ -1,5 +1,9 @@
 import type { MidiNote } from "@/lib/project";
-import { clampVelocity } from "../music/validation";
+import {
+  clampVelocity,
+  MIDI_VELOCITY_MAX,
+  MIDI_VELOCITY_MIN,
+} from "../music/validation";
 import {
   PIANO_HIGH_PITCH,
   PIANO_LOW_PITCH,
@@ -10,6 +14,8 @@ import {
 
 export type NoteDragMode = "move" | "resize-start" | "resize-end";
 
+/** Longest note a click adds. A finer grid adds one step instead. */
+const MAX_NEW_NOTE_BEATS = 0.5;
 export const MIN_NOTE_DURATION_BEATS = PIANO_SNAP_BEATS;
 export const NOTE_EDGE_GRIP_PX = 8;
 export const NOTE_DRAG_THRESHOLD_PX = 3;
@@ -38,6 +44,14 @@ export type NotePosition = Pick<MidiNote, "startBeat" | "durationBeats" | "pitch
 export interface ClipBounds {
   clipStartBeat: number;
   clipEndBeat: number;
+}
+
+/** How firmly Quantize pulls notes to the grid, and how late it puts the off-beats. */
+export interface QuantizeFeel {
+  /** 0 leaves notes where they are, 1 moves them all the way. */
+  strength: number;
+  /** 0 is straight, 1 is a full triplet feel. */
+  swing: number;
 }
 
 export interface MoveDelta {
@@ -70,6 +84,19 @@ export function snapBeatDelta(
 
 export function snapPitchDelta(delta: number): number {
   return Math.round(delta);
+}
+
+export function newNoteDurationBeats(snapBeats: number | null): number {
+  return Math.min(MAX_NEW_NOTE_BEATS, snapBeats ?? MAX_NEW_NOTE_BEATS);
+}
+
+/** Resizing never makes a note shorter than this, nor lengthens one that already is. */
+function minResizedDuration(note: MidiNote, snapBeats: number | null): number {
+  return Math.min(
+    MIN_NOTE_DURATION_BEATS,
+    note.durationBeats,
+    snapBeats ?? MIN_NOTE_DURATION_BEATS,
+  );
 }
 
 export function noteEndBeat(
@@ -175,7 +202,7 @@ export function applyResizeStartEdit(
   const snappedStart = snapBeat(targetStartBeat, snapBeats);
   const clampedStart = Math.max(
     bounds.clipStartBeat,
-    Math.min(snappedStart, originalEnd - MIN_NOTE_DURATION_BEATS),
+    Math.min(snappedStart, originalEnd - minResizedDuration(note, snapBeats)),
   );
   return {
     ...note,
@@ -194,7 +221,7 @@ export function applyResizeEndEdit(
   const snappedEnd = snapBeat(targetEndBeat, snapBeats);
   const clampedEnd = Math.min(
     bounds.clipEndBeat,
-    Math.max(snappedEnd, start + MIN_NOTE_DURATION_BEATS),
+    Math.max(snappedEnd, start + minResizedDuration(note, snapBeats)),
   );
   return {
     ...note,
@@ -328,6 +355,30 @@ export function setSelectedNotesVelocity(
   );
 }
 
+/** Stop a group at the loudest or softest velocity, so its accents never flatten. */
+export function clampVelocityDelta(
+  selectedNotes: readonly MidiNote[],
+  delta: number,
+): number {
+  if (selectedNotes.length === 0) return 0;
+  const velocities = selectedNotes.map((note) => note.velocity);
+  const lowest = MIDI_VELOCITY_MIN - Math.min(...velocities);
+  const highest = MIDI_VELOCITY_MAX - Math.max(...velocities);
+  return Math.min(highest, Math.max(lowest, Math.round(delta)));
+}
+
+export function shiftSelectedNotesVelocity(
+  notes: readonly MidiNote[],
+  selectedIds: readonly string[],
+  delta: number,
+): MidiNote[] {
+  const selected = new Set(selectedIds);
+  const shift = clampVelocityDelta(getSelectedNotes(notes, selectedIds), delta);
+  return notes.map((note) =>
+    selected.has(note.id) ? { ...note, velocity: note.velocity + shift } : note,
+  );
+}
+
 export function scaleSelectedNotesVelocity(
   notes: readonly MidiNote[],
   selectedIds: readonly string[],
@@ -342,11 +393,26 @@ export function scaleSelectedNotesVelocity(
   );
 }
 
+/** Nearest grid line, with every second line pushed late by the swing. */
+export function snapBeatWithSwing(
+  beat: number,
+  snapBeats: number,
+  swing: number,
+): number {
+  if (swing === 0) return snapBeat(beat, snapBeats);
+  const pairStart = Math.floor(beat / (snapBeats * 2)) * snapBeats * 2;
+  const offBeat = pairStart + snapBeats * (1 + swing / 3);
+  const nextPair = pairStart + snapBeats * 2;
+  if (beat < (pairStart + offBeat) / 2) return pairStart;
+  return beat < (offBeat + nextPair) / 2 ? offBeat : nextPair;
+}
+
 export function quantizeSelectedNotes(
   notes: readonly MidiNote[],
   selectedIds: readonly string[],
   snapBeats: number | null,
   bounds: ClipBounds,
+  { strength, swing }: QuantizeFeel = { strength: 1, swing: 0 },
 ): MidiNote[] {
   if (selectedIds.length === 0 || snapBeats === null || snapBeats <= 0) {
     return [...notes];
@@ -359,9 +425,11 @@ export function quantizeSelectedNotes(
       bounds.clipStartBeat,
       bounds.clipEndBeat - note.durationBeats,
     );
+    const gridBeat = snapBeatWithSwing(note.startBeat, snapBeats, swing);
+    const targetBeat = note.startBeat * (1 - strength) + gridBeat * strength;
     const startBeat = Math.min(
       maxStartBeat,
-      Math.max(bounds.clipStartBeat, snapBeat(note.startBeat, snapBeats)),
+      Math.max(bounds.clipStartBeat, targetBeat),
     );
     return { ...note, startBeat };
   });

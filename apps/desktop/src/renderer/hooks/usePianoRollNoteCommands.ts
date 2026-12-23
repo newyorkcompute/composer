@@ -25,11 +25,15 @@ import {
   deleteSelectedNotes,
   gridContentPointToSnappedBeatPitch,
   isNoOpNoteEdit,
+  newNoteDurationBeats,
   normalizeNotesForClipboard,
   quantizeSelectedNotes,
-  setSelectedNotesVelocity,
+  shiftSelectedNotesVelocity,
   type PianoRollNoteClipboard,
+  type QuantizeFeel,
 } from "@/lib/editor/piano-roll-note-edit";
+import { SNAP_GRIDS, type SnapMode } from "@/lib/editor/snap-grid";
+
 type UsePianoRollNoteCommandsOptions = {
   project: Project;
   dispatch: (action: StoreAction) => void;
@@ -42,13 +46,14 @@ type UsePianoRollNoteCommandsOptions = {
   selectedClipNoteIds: string[];
   selectedSourceDuration: number;
   selectedSourceBounds: { startBeat: number; durationBeats: number } | null;
+  snapMode: SnapMode;
   snapBeats: number | null;
   pixelsPerBeat: number;
   rowHeight: number;
   gridContentRef: RefObject<HTMLDivElement | null>;
   suppressGridClickRef: RefObject<boolean>;
-  velocityDraft: number | null;
-  setVelocityDraft: (value: number | null) => void;
+  quantizeFeel: QuantizeFeel;
+  setVelocityDelta: (delta: number | null) => void;
 };
 
 export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOptions) {
@@ -64,13 +69,14 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
     selectedClipNoteIds,
     selectedSourceDuration,
     selectedSourceBounds,
+    snapMode,
     snapBeats,
     pixelsPerBeat,
     rowHeight,
     gridContentRef,
     suppressGridClickRef,
-    velocityDraft,
-    setVelocityDraft,
+    quantizeFeel,
+    setVelocityDelta,
   } = options;
 
   const gridPointerRef = useRef<{ x: number; y: number } | null>(null);
@@ -95,41 +101,23 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
   );
 
   useEffect(() => {
-    setVelocityDraft(null);
-  }, [selectedClip?.id, selectedClipNoteIds, setVelocityDraft]);
+    setVelocityDelta(null);
+  }, [selectedClip?.id, selectedClipNoteIds, setVelocityDelta]);
 
-  const commitSelectedVelocity = useCallback(
-    (velocity: number) => {
-      if (
-        !selectedClip ||
-        !trackId ||
-        !isNotesEditable ||
-        selectedClipNoteIds.length === 0
-      ) {
-        return;
-      }
-      const notes = setSelectedNotesVelocity(
+  const commitVelocityDelta = useCallback(
+    (delta: number) => {
+      setVelocityDelta(null);
+      if (!selectedClip) return;
+      const notes = shiftSelectedNotesVelocity(
         selectedClip.notes,
         selectedClipNoteIds,
-        velocity,
+        delta,
       );
       if (isNoOpNoteEdit(selectedClip.notes, notes)) return;
       commitClipNotes(notes);
     },
-    [
-      commitClipNotes,
-      isNotesEditable,
-      selectedClip,
-      selectedClipNoteIds,
-      trackId,
-    ],
+    [commitClipNotes, selectedClip, selectedClipNoteIds, setVelocityDelta],
   );
-
-  const commitVelocityDraft = useCallback(() => {
-    if (velocityDraft === null) return;
-    commitSelectedVelocity(velocityDraft);
-    setVelocityDraft(null);
-  }, [commitSelectedVelocity, velocityDraft, setVelocityDraft]);
 
   const handleQuantizeSelectedNotes = useCallback(() => {
     if (
@@ -146,16 +134,19 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
       selectedClipNoteIds,
       snapBeats,
       clipBoundsFromClip(selectedSourceBounds ?? selectedClip),
+      { ...quantizeFeel, swing: SNAP_GRIDS[snapMode].canSwing ? quantizeFeel.swing : 0 },
     );
     if (isNoOpNoteEdit(selectedClip.notes, notes)) return;
     commitClipNotes(notes);
   }, [
     commitClipNotes,
     isNotesEditable,
+    quantizeFeel,
     selectedClip,
     selectedClipNoteIds,
     selectedSourceBounds,
     snapBeats,
+    snapMode,
     trackId,
   ]);
 
@@ -360,14 +351,14 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
       const y = e.clientY - rect.top;
       const beat = selectedClip.startBeat + x / pixelsPerBeat;
       const pitch = pointToPitch(y, rowHeight);
-      const defaultDurationBeats = 0.5;
+      const durationBeats = newNoteDurationBeats(snapBeats);
       const snappedRawBeat =
         snapBeats === null || snapBeats <= 0
           ? beat
           : Math.round(beat / snapBeats) * snapBeats;
       const maxStartBeat = Math.max(
         selectedClip.startBeat,
-        selectedClip.startBeat + selectedSourceDuration - defaultDurationBeats,
+        selectedClip.startBeat + selectedSourceDuration - durationBeats,
       );
       const snappedBeat = Math.min(
         maxStartBeat,
@@ -378,7 +369,7 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
         id: createNoteId(),
         pitch,
         startBeat: snappedBeat,
-        durationBeats: defaultDurationBeats,
+        durationBeats,
         velocity: 90,
       };
 
@@ -408,7 +399,7 @@ export function usePianoRollNoteCommands(options: UsePianoRollNoteCommandsOption
 
   return {
     commitClipNotes,
-    commitVelocityDraft,
+    commitVelocityDelta,
     handleQuantizeSelectedNotes,
     handleNoteSelection,
     handleDeleteSelectedNotes,

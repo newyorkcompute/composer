@@ -65,7 +65,7 @@ describe("usePianoRollClipContext", () => {
         rowHeight: 13,
         collapsed: false,
         gridScrollRef,
-        velocityDraft: null,
+        velocityDelta: null,
         marqueePreviewNoteIds: null,
         draggingNoteIds: null,
         snapMode: "beat",
@@ -84,7 +84,6 @@ describe("usePianoRollClipContext", () => {
     expect(result.current.editableSelectedCount).toBe(1);
     expect(result.current.selectedClipNotes).toEqual([testClip.notes[0]]);
     expect(result.current.displayNotes).toEqual(testClip.notes);
-    expect(result.current.canQuantizeSelectedNotes).toBe(true);
   });
 
   it("returns empty editable context when no clip is selected", () => {
@@ -107,7 +106,7 @@ describe("usePianoRollClipContext", () => {
         rowHeight: 13,
         collapsed: false,
         gridScrollRef,
-        velocityDraft: null,
+        velocityDelta: null,
         marqueePreviewNoteIds: null,
         draggingNoteIds: null,
         snapMode: "beat",

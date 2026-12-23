@@ -46,9 +46,9 @@ function renderHeader(
     velocityReadout: 100,
     onVelocityChange: vi.fn(),
     onVelocityCommit: vi.fn(),
-    canQuantizeSelectedNotes: true,
-    snapLabel: "1/16",
-    snapBeats: 0.25,
+    snapMode: "1/16" as const,
+    quantizeFeel: { strength: 1, swing: 0 },
+    onQuantizeFeelChange: vi.fn(),
     onQuantizeSelectedNotes: vi.fn(),
     onDeleteSelectedNotes: vi.fn(),
     horizontalZoomPercent: 100,
@@ -138,6 +138,38 @@ describe("PianoRollHeader", () => {
 
     expect(onVelocityChange).toHaveBeenLastCalledWith(103);
     expect(props.onVelocityCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it("quantizes to the snap grid with adjustable strength and swing", async () => {
+    const user = userEvent.setup();
+    const { onQuantizeSelectedNotes, onQuantizeFeelChange } = renderHeader({
+      selectedClip,
+      editableSelectedCount: 2,
+    });
+
+    await user.click(
+      screen.getByRole("button", { name: "Quantize 2 selected notes to 1/16" }),
+    );
+    expect(onQuantizeSelectedNotes).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole("button", { name: "Quantize strength and swing" }));
+    fireEvent.change(screen.getByRole("slider", { name: "Quantize strength" }), {
+      target: { value: "60" },
+    });
+    expect(onQuantizeFeelChange).toHaveBeenCalledWith({ strength: 0.6, swing: 0 });
+    fireEvent.change(screen.getByRole("slider", { name: "Quantize swing" }), {
+      target: { value: "50" },
+    });
+    expect(onQuantizeFeelChange).toHaveBeenCalledWith({ strength: 1, swing: 0.5 });
+  });
+
+  it("turns swing off on a triplet grid", async () => {
+    const user = userEvent.setup();
+    renderHeader({ selectedClip, editableSelectedCount: 1, snapMode: "1/8T" });
+
+    await user.click(screen.getByRole("button", { name: "Quantize strength and swing" }));
+    expect(screen.getByRole("slider", { name: "Quantize swing" })).toBeDisabled();
+    expect(screen.getByRole("slider", { name: "Quantize strength" })).toBeEnabled();
   });
 
   it("hides editing controls when collapsed", () => {

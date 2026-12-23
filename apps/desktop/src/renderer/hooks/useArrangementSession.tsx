@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, useLayoutEffect } from "react";
 import type { BarRange, Beat, Selection } from "@/lib/project";
 import type { SnapMode } from "@/lib/editor/clip-edit";
+import type { QuantizeFeel } from "@/lib/editor/piano-roll-note-edit";
 import {
   barRangeToCycleRange,
   createDefaultCycleRange,
@@ -30,6 +31,8 @@ type CycleRangeUpdater =
 type ArrangementSessionContextValue = {
   snapMode: SnapMode;
   setSnapMode: (mode: SnapMode) => void;
+  quantizeFeel: QuantizeFeel;
+  setQuantizeFeel: (feel: QuantizeFeel) => void;
   cycleEnabled: boolean;
   cycleRange: CycleBeatRange | null;
   setCycleEnabled: (enabled: boolean, context?: CycleEnableContext) => void;
@@ -37,7 +40,8 @@ type ArrangementSessionContextValue = {
   toggleCycle: (context?: CycleEnableContext) => void;
 };
 
-const DEFAULT_SNAP_MODE: SnapMode = "quarter-beat";
+const DEFAULT_SNAP_MODE: SnapMode = "1/16";
+const DEFAULT_QUANTIZE_FEEL: QuantizeFeel = { strength: 1, swing: 0 };
 
 const ArrangementSessionContext = createContext<ArrangementSessionContextValue | null>(
   null,
@@ -56,6 +60,7 @@ function rangeContext(
 
 export function ArrangementSessionProvider({ children }: { children: ReactNode }) {
   const [snapMode, setSnapModeState] = useState<SnapMode>(DEFAULT_SNAP_MODE);
+  const [quantizeFeel, setQuantizeFeel] = useState(DEFAULT_QUANTIZE_FEEL);
   const [cycleEnabled, setCycleEnabledState] = useState(false);
   const [cycleRange, setCycleRangeState] = useState<CycleBeatRange | null>(null);
 
@@ -109,6 +114,8 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
     () => ({
       snapMode,
       setSnapMode,
+      quantizeFeel,
+      setQuantizeFeel,
       cycleEnabled,
       cycleRange,
       setCycleEnabled,
@@ -118,6 +125,7 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
     [
       snapMode,
       setSnapMode,
+      quantizeFeel,
       cycleEnabled,
       cycleRange,
       setCycleEnabled,

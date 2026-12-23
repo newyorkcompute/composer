@@ -129,7 +129,7 @@ export const PianoRollNote = memo(function PianoRollNote({
         onNoteClick?.(note);
       }}
       aria-pressed={isSelected}
-      aria-label={`Note ${noteLabel}, beat ${relBeat.toFixed(2)}, duration ${note.durationBeats} beats`}
+      aria-label={`Note ${noteLabel}, beat ${relBeat.toFixed(2)}, duration ${Number(note.durationBeats.toFixed(2))} beats, velocity ${note.velocity}`}
       tabIndex={isDisabled || isPreviewClip ? -1 : isSelected ? 0 : -1}
     >
       {isSelected && isNotesEditable && (

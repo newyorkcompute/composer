@@ -42,7 +42,7 @@ describe("useAutomationPointDrag", () => {
         target: "track.volume",
         dispatch,
         pixelsPerBeat: 20,
-        snapMode: "quarter-beat",
+        snapMode: "1/16",
         beatsPerBar: 4,
         maxBeat: 16,
         laneRef,

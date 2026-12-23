@@ -10,7 +10,7 @@ import { createMidiTrackFixture } from "./track-insert-test-fixtures";
 const agent = createAgent();
 
 vi.mock("@/hooks/useArrangementSession", () => ({
-  useArrangementSession: () => ({ snapMode: "quarter-beat" as const }),
+  useArrangementSession: () => ({ snapMode: "1/16" as const }),
 }));
 
 const automationHidden = { visible: false as const };

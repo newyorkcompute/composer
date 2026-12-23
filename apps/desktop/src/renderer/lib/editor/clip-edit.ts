@@ -14,11 +14,12 @@ import {
 import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
 import { createClipId, createNoteId } from "@/lib/project/helpers";
 import { splitClipEnvelopeAtBeat } from "@/lib/audio/clip-envelope";
+import { snapBeatsForMode, type SnapMode } from "./snap-grid";
+
+export { snapBeatsForMode, type SnapMode } from "./snap-grid";
 
 export const CLIP_SNAP_BEATS = 0.25;
 export const MIN_CLIP_VISUAL_WIDTH_PX = 24;
-
-export type SnapMode = "bar" | "beat" | "quarter-beat" | "off";
 
 export interface MiniMidiNoteRect {
   id: string;
@@ -142,19 +143,6 @@ export interface AudioSplitResult {
 
 const MIN_CLIP_DURATION_BEATS = 0.001;
 const EPSILON = 1e-6;
-
-export function snapBeatsForMode(mode: SnapMode, beatsPerBar: number): number | null {
-  switch (mode) {
-    case "bar":
-      return beatsPerBar;
-    case "beat":
-      return 1;
-    case "quarter-beat":
-      return 0.25;
-    case "off":
-      return null;
-  }
-}
 
 export function snapClipBeat(beat: Beat, snap: Beat | null = CLIP_SNAP_BEATS): Beat {
   if (snap === null || snap <= 0) return beat;

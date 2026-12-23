@@ -2766,6 +2766,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   position: relative;
   flex-shrink: 0;
   height: var(--piano-roll-height);
+  container: piano-roll / size;
   background: var(--surface-1);
   display: flex;
   flex-direction: column;
@@ -3155,11 +3156,73 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   position: relative;
   display: grid;
   grid-template-columns: var(--piano-keyboard-width, 52px) minmax(0, 1fr);
-  grid-template-rows: 24px minmax(0, 1fr);
+  grid-template-rows: 24px minmax(0, 1fr) auto;
   flex: 1;
   min-height: 0;
   overflow: hidden;
   border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+}
+
+.editor-velocity-lane-label {
+  grid-column: 1;
+  grid-row: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-top: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--muted-foreground);
+  font-size: 0.625rem;
+}
+
+.editor-velocity-lane-scroll {
+  grid-column: 2;
+  grid-row: 3;
+  box-sizing: content-box;
+  height: var(--velocity-lane-height);
+  min-width: 0;
+  overflow: hidden;
+  border-top: 1px solid var(--border);
+  background: var(--surface-1);
+}
+
+.editor-velocity-lane {
+  position: relative;
+  width: var(--lane-width);
+  height: 100%;
+  transform: var(--lane-shift);
+  background-image: var(--beat-grid-image);
+  cursor: ns-resize;
+  touch-action: none;
+}
+
+.editor-velocity-lane.is-read-only {
+  cursor: default;
+}
+
+.editor-velocity-bar {
+  position: absolute;
+  bottom: 0;
+  left: var(--bar-left);
+  width: 5px;
+  height: var(--bar-height);
+  border-radius: 2px 2px 0 0;
+  background: var(--track-accent, var(--primary));
+  pointer-events: none;
+}
+
+.editor-velocity-bar.is-selected {
+  z-index: 1;
+  background: var(--base-white);
+}
+
+/* A short panel keeps its room for notes. */
+@container piano-roll (height < 11.25rem) {
+  .editor-velocity-lane-label,
+  .editor-velocity-lane-scroll {
+    display: none;
+  }
 }
 
 .editor-piano-roll-ruler-gutter {
