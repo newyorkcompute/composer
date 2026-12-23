@@ -81,8 +81,9 @@ function clearMarks() {
   }
 }
 
+const HOLD_STILL =
+  "*, *::before, *::after { transition: none !important; animation: none !important; }";
 const HIDE_LETTERS = `
-  *, *::before, *::after { transition: none !important; animation: none !important; }
   * { -webkit-text-fill-color: transparent !important; text-shadow: none !important; caret-color: transparent !important; }
 `;
 const fillText = (color) =>
@@ -142,12 +143,16 @@ async function measure(texts, images) {
 /** Every visible text with its contrast, lowest first. */
 async function measureTextContrast(page, acceptedElements) {
   const texts = await page.evaluate(collectTexts, acceptedElements);
+  const still = await page.addStyleTag({ content: HOLD_STILL });
   const images = [];
   for (const fill of ["", fillText("var(--contrast-text)"), fillText("#f0f")]) {
     images.push(await screenshotWith(page, HIDE_LETTERS + fill));
   }
   const measured = await page.evaluate(measure, texts, images);
   await page.evaluate(clearMarks);
+  // Until the real colors are drawn again, or controls fade back to them under axe.
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await still.evaluate((element) => element.remove());
   return measured.sort((a, b) => a.ratio - b.ratio);
 }
 
