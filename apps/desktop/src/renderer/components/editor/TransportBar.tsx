@@ -11,6 +11,7 @@ import {
 import { ProjectSettingsPopover } from "@/components/editor/ProjectSettingsPopover";
 import { ConfirmAlertDialog } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { EditorButton } from "@/components/ui/editor-chrome";
 import {
   Tooltip,
   TooltipContent,
@@ -101,14 +102,13 @@ function TransportBeatReadout({
         <span className="editor-transport-readout-sep" aria-hidden>
           ·
         </span>
-        <button
-          type="button"
-          className="text-muted-foreground hover:text-foreground transition-colors"
+        <EditorButton
+          editor="transport-tempo"
           onClick={onTempoClick}
           aria-label={`Tempo ${tempo} BPM. Open project settings`}
         >
           {tempo} BPM
-        </button>
+        </EditorButton>
       </span>
       <span className="editor-transport-readout-key">
         <span className="editor-transport-readout-sep" aria-hidden>
@@ -118,14 +118,13 @@ function TransportBeatReadout({
           open={settingsOpen}
           onOpenChange={onSettingsOpenChange}
           trigger={
-            <button
-              type="button"
-              className="editor-transport-readout-key-label text-muted-foreground hover:text-foreground transition-colors"
+            <EditorButton
+              editor="transport-key"
               title={compactScaleLabelText}
               aria-label={`Key ${projectKey} ${scaleLabelText}. Open project settings`}
             >
               {compactScaleLabelText}
-            </button>
+            </EditorButton>
           }
         />
       </span>

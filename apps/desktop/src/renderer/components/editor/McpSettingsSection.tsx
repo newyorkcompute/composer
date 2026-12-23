@@ -5,6 +5,7 @@ import { Server } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import {
   cursorMcpClientConfig,
   type McpServerStatus,
@@ -98,13 +99,13 @@ export function McpSettingsSection() {
           >
             Client configuration
           </label>
-          <textarea
+          <Textarea
             id="mcp-client-config"
             readOnly
-            rows={6}
             spellCheck={false}
             value={config}
-            className="mt-2 w-full resize-none rounded-md border border-border bg-black/20 p-3 font-mono text-xs leading-relaxed text-foreground"
+            mono
+            className="mt-2"
           />
           <div className="mt-3 flex items-center gap-3">
             <Button

@@ -250,6 +250,7 @@ export function TimelineRuler() {
             onPointerDown={(event) => beginCycleDrag(event, "start")}
             onKeyDown={(event) => handleCycleHandleKeyDown(event, "start")}
           />
+          {/* eslint-disable-next-line no-restricted-syntax -- dragged on the ruler */}
           <button
             type="button"
             className="editor-cycle-body"

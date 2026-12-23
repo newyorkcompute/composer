@@ -163,6 +163,7 @@ export function AudioGenerationDraftRange({
         <span aria-hidden>✦</span>
         AI draft · {draftRange.endBar - draftRange.startBar} bars
       </span>
+      {/* eslint-disable-next-line no-restricted-syntax -- drag handle */}
       <button
         type="button"
         className="editor-audio-generation-draft-handle is-start"
@@ -171,6 +172,7 @@ export function AudioGenerationDraftRange({
         onPointerDown={(event) => beginDrag(event, "start")}
         onKeyDown={(event) => handleKeyDown(event, "start")}
       />
+      {/* eslint-disable-next-line no-restricted-syntax -- drag handle */}
       <button
         type="button"
         className="editor-audio-generation-draft-handle is-end"

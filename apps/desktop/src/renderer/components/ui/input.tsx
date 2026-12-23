@@ -15,7 +15,7 @@ function Input({
   mono?: boolean
   numeric?: boolean
   textSize?: "sm"
-  editor?: "section-rename"
+  editor?: "section-rename" | "track-rename"
   inset?: "start"
 }) {
   return (
@@ -29,6 +29,7 @@ function Input({
         textSize === "sm" && "text-xs",
         inset === "start" && "ps-8 text-sm",
         editor === "section-rename" && "editor-section-rename-input",
+        editor === "track-rename" && "editor-track-rename-input",
         className
       )}
       {...props}

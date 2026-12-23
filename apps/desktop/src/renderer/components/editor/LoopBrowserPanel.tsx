@@ -17,6 +17,7 @@ import {
 
 import { errorMessage } from "@/lib/ipc-error-message";
 import { Button } from "@/components/ui/button";
+import { EditorButton } from "@/components/ui/editor-chrome";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Slider } from "@/components/ui/slider";
@@ -103,14 +104,14 @@ function BrowserFilterChip({
   onClick: () => void;
 }) {
   return (
-    <button
-      type="button"
-      className={cn("editor-browser-chip", selected && "is-selected")}
+    <EditorButton
+      editor="browser-chip"
+      active={selected}
       aria-current={selected ? "true" : undefined}
       onClick={onClick}
     >
       {label}
-    </button>
+    </EditorButton>
   );
 }
 
@@ -179,6 +180,7 @@ function SampleFileRow({
   const Icon = kind === "loop" ? Repeat : AudioWaveform;
   return (
     <li>
+      {/* eslint-disable-next-line no-restricted-syntax -- dragged onto the timeline */}
       <button
         type="button"
         className={cn("editor-browser-row", selected && "is-selected")}
@@ -269,21 +271,19 @@ function FolderBranch({
     <li>
       <div className={cn("editor-browser-location", selected && "is-selected")}>
         {childFolders.length > 0 ? (
-          <button
-            type="button"
-            className="editor-browser-location-disclose"
+          <EditorButton
+            editor="browser-disclose"
             aria-expanded={open}
             aria-label={`${open ? "Collapse" : "Expand"} ${name}`}
             onClick={() => setOpen((value) => !value)}
           >
             <ChevronRight size={12} className={cn(open && "is-open")} aria-hidden />
-          </button>
+          </EditorButton>
         ) : (
           <span className="editor-browser-location-spacer" aria-hidden />
         )}
-        <button
-          type="button"
-          className="editor-browser-location-select"
+        <EditorButton
+          editor="browser-folder"
           aria-current={selected ? "true" : undefined}
           aria-label={`${name} folder`}
           title={name}
@@ -291,7 +291,7 @@ function FolderBranch({
         >
           <Folder size={14} aria-hidden />
           <span>{name}</span>
-        </button>
+        </EditorButton>
       </div>
       {open && childFolders.length > 0 ? (
         <ul className="editor-browser-folder-tree">
@@ -332,28 +332,26 @@ function LocationBranch({
     <li>
       <div className={cn("editor-browser-location", selected && "is-selected")}>
         {childFolders.length > 0 ? (
-          <button
-            type="button"
-            className="editor-browser-location-disclose"
+          <EditorButton
+            editor="browser-disclose"
             aria-expanded={open}
             aria-label={`${open ? "Collapse" : "Expand"} ${root.name}`}
             onClick={() => setOpen((value) => !value)}
           >
             <ChevronRight size={12} className={cn(open && "is-open")} aria-hidden />
-          </button>
+          </EditorButton>
         ) : (
           <span className="editor-browser-location-spacer" aria-hidden />
         )}
-        <button
-          type="button"
-          className="editor-browser-location-select"
+        <EditorButton
+          editor="browser-folder"
           aria-current={selected ? "true" : undefined}
           title={root.path}
           onClick={() => onSelect(root.path, "")}
         >
           <Folder size={14} aria-hidden />
           <span>{root.name}</span>
-        </button>
+        </EditorButton>
         <span className="editor-browser-location-remove">
           <Button
             type="button"
@@ -457,6 +455,7 @@ function BrowserPreview({
       </span>
       <div className="editor-browser-preview-track">
         {entry ? <SamplePreviewWaveform peaks={peaks} progress={progress} /> : null}
+        {/* eslint-disable-next-line no-restricted-syntax -- invisible over the drawn waveform */}
         <input
           className="editor-browser-preview-position"
           type="range"

@@ -3,6 +3,7 @@
 import { Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select-field";
 import { Textarea } from "@/components/ui/textarea";
@@ -68,23 +69,17 @@ export function SoundProfileCreateForm({
           <option value="workspace">Workspace</option>
         </SelectField>
         <label className="flex items-start gap-2 text-xs">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={create.confirmOwnership}
-            onChange={(event) =>
-              onFieldChange("confirmOwnership", event.target.checked)
-            }
+            onCheckedChange={(checked) => onFieldChange("confirmOwnership", checked)}
             disabled={!enabled || create.isCreating}
           />
           <span>I own or have rights to the training audio I will upload.</span>
         </label>
         <label className="flex items-start gap-2 text-xs">
-          <input
-            type="checkbox"
+          <Checkbox
             checked={create.confirmTrainingCost}
-            onChange={(event) =>
-              onFieldChange("confirmTrainingCost", event.target.checked)
-            }
+            onCheckedChange={(checked) => onFieldChange("confirmTrainingCost", checked)}
             disabled={!enabled || create.isCreating}
           />
           <span>{MUSIC_FINETUNE_CREATE_CONFIRMATION_MESSAGE}</span>

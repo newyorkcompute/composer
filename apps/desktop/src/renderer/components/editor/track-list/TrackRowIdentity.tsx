@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { Input } from "@/components/ui/input";
 import { SelectField } from "@/components/ui/select-field";
 import {
   INSTRUMENT_CATEGORIES,
@@ -56,10 +57,10 @@ export function TrackRowIdentity({
     <div className="editor-track-identity">
       <div className="editor-track-name-row">
         {isRenaming ? (
-          <input
+          <Input
             ref={inputRef}
             type="text"
-            className="editor-track-rename-input"
+            editor="track-rename"
             value={draftName}
             onChange={(event) => onDraftNameChange(event.target.value)}
             onKeyDown={(event) => {

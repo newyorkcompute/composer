@@ -62,6 +62,7 @@ function renderHeader(
 
   return {
     ...props,
+    props,
     ...render(<PianoRollHeader {...props} />),
   };
 }
@@ -113,6 +114,30 @@ describe("PianoRollHeader", () => {
       screen.getByRole("button", { name: "Delete 2 selected notes" }),
     );
     expect(onDeleteSelectedNotes).toHaveBeenCalledTimes(1);
+  });
+
+  it("commits a velocity change once, when the key comes up", async () => {
+    const user = userEvent.setup();
+    const props = {
+      selectedClip,
+      editableSelectedCount: 1,
+      onVelocityCommit: vi.fn(),
+    };
+    const onVelocityChange = vi.fn((velocityControlValue: number) =>
+      view.rerender(
+        <PianoRollHeader
+          {...view.props}
+          velocityControlValue={velocityControlValue}
+        />,
+      ),
+    );
+    const view = renderHeader({ ...props, onVelocityChange });
+
+    screen.getByRole("slider", { name: "Velocity for 1 selected note" }).focus();
+    await user.keyboard("{ArrowRight>3/}");
+
+    expect(onVelocityChange).toHaveBeenLastCalledWith(103);
+    expect(props.onVelocityCommit).toHaveBeenCalledTimes(1);
   });
 
   it("hides editing controls when collapsed", () => {

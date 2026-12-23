@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { EditorButton } from "@/components/ui/editor-chrome";
 import {
   Popover,
   PopoverContent,
@@ -20,7 +21,6 @@ import {
   showAutomationLane,
   setAutomationPointSelection,
 } from "@/lib/editor/automation-lane-ui-store";
-import { cn } from "@/lib/utils";
 import type { Project, StoreAction, Track } from "@/lib/project";
 import {
   createAutomationPointId,
@@ -181,13 +181,10 @@ export function TrackAutomationPopover({
                 {index > 0 ? (
                   <div className="editor-track-automation-separator" aria-hidden />
                 ) : null}
-                <button
+                <EditorButton
                   ref={index === 0 ? firstTargetRef : undefined}
-                  type="button"
-                  className={cn(
-                    "editor-track-automation-row",
-                    isActive && "is-active",
-                  )}
+                  editor="automation-row"
+                  active={isActive}
                   aria-pressed={isActive}
                   onClick={() => showTarget(target)}
                 >
@@ -195,7 +192,7 @@ export function TrackAutomationPopover({
                   <span className="editor-track-automation-meta">
                     {pointCount}/{MAX_AUTOMATION_POINTS_PER_LANE}
                   </span>
-                </button>
+                </EditorButton>
                 <label
                   className="editor-track-automation-row"
                   title={
@@ -204,37 +201,31 @@ export function TrackAutomationPopover({
                       : `Playback uses static ${spec.label.toLowerCase()} while bypassed. Points stay editable.`
                   }
                 >
-                  <input
-                    className="editor-track-automation-checkbox"
-                    type="checkbox"
+                  <Checkbox
+                    plain
                     checked={enabled}
                     disabled={readOnly}
-                    onChange={(event) => {
+                    onCheckedChange={(checked) => {
                       dispatch({
                         type: "SET_TRACK_AUTOMATION_ENABLED",
                         trackId: track.id,
                         target,
-                        enabled: event.target.checked,
+                        enabled: checked,
                       });
                     }}
                   />
-                  <span className="editor-track-automation-check" aria-hidden>
-                    {enabled ? <Check size={12} strokeWidth={2.5} /> : null}
-                  </span>
                   Lane enabled
                 </label>
-                <button
-                  type="button"
-                  className="editor-track-automation-row"
+                <EditorButton
+                  editor="automation-row"
                   disabled={readOnly || atCap}
                   title={atCap ? "Point cap reached (512)" : undefined}
                   onClick={() => addAtPlayhead(target)}
                 >
                   Add point at playhead
-                </button>
-                <button
-                  type="button"
-                  className="editor-track-automation-row"
+                </EditorButton>
+                <EditorButton
+                  editor="automation-row"
                   disabled={readOnly || pointCount === 0}
                   onClick={() => {
                     dispatch({
@@ -246,18 +237,17 @@ export function TrackAutomationPopover({
                   }}
                 >
                   Clear lane
-                </button>
+                </EditorButton>
               </section>
             );
           })}
           <div className="editor-track-automation-separator" aria-hidden />
-          <button
-            type="button"
-            className="editor-track-automation-row"
+          <EditorButton
+            editor="automation-row"
             onClick={() => hideAutomationLane()}
           >
             Hide lane
-          </button>
+          </EditorButton>
         </div>
       </PopoverContent>
     </Popover>

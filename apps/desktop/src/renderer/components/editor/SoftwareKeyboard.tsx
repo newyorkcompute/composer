@@ -103,6 +103,7 @@ function PianoKeys({ keyboard }: { keyboard: SoftwareKeyboardState }) {
         const isBlack = isBlackKey(pitch);
         const whiteKeysBefore = pitches.slice(0, index).filter((p) => !isBlackKey(p)).length;
         return (
+          // eslint-disable-next-line no-restricted-syntax -- a piano key, played by press and hold
           <button
             key={pitch}
             type="button"

@@ -2,6 +2,7 @@
 
 import type { KeyboardEvent, PointerEvent } from "react";
 import { GripVertical, Power, X } from "lucide-react";
+import { EditorButton } from "@/components/ui/editor-chrome";
 import { hzToPosition, positionToHz } from "@/lib/editor/hz-scale";
 import { formatTrackInsertParamValue } from "@/lib/editor/track-insert-format";
 import { cn } from "@/lib/utils";
@@ -69,9 +70,10 @@ export function DeviceCard({
       data-device-type={insert.type}
     >
       <header className="editor-device-header">
+        {/* eslint-disable-next-line no-restricted-syntax -- drag handle */}
         <button
           type="button"
-          className="editor-device-grip"
+          className="editor-device-button editor-device-grip"
           disabled={disabled}
           onPointerDown={onGripPointerDown}
           onKeyDown={handleGripKeyDown}
@@ -80,9 +82,8 @@ export function DeviceCard({
         >
           <GripVertical size={12} />
         </button>
-        <button
-          type="button"
-          className="editor-device-power"
+        <EditorButton
+          editor="device-power"
           disabled={disabled}
           onClick={() => editing.commit(change({ bypass: isOn }))}
           aria-pressed={isOn}
@@ -90,26 +91,25 @@ export function DeviceCard({
           title={isOn ? "Turn off" : "Turn on"}
         >
           <Power size={11} strokeWidth={2.5} />
-        </button>
+        </EditorButton>
         <h3>{label}</h3>
-        <button
-          type="button"
-          className="editor-device-reset"
+        <EditorButton
+          editor="device-reset"
           disabled={disabled}
           onClick={() => editing.commit(change(defaultInsertParams(insert.type)))}
           aria-label={`Reset ${label}`}
         >
           Reset
-        </button>
-        <button
-          type="button"
+        </EditorButton>
+        <EditorButton
+          editor="device"
           disabled={disabled}
           onClick={() => editing.commit(editing.inserts.filter(({ id }) => id !== insert.id))}
           aria-label={`Remove ${label}`}
           title="Remove"
         >
           <X size={12} />
-        </button>
+        </EditorButton>
       </header>
       {warning ? (
         <p className="editor-device-warning" role="alert">
