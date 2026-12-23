@@ -345,6 +345,12 @@ async function revealDevRenderer(window: BrowserWindow): Promise<void> {
   }
 }
 
+/**
+ * Twice the distance from the window's top edge to the middle of the renderer's
+ * top bar, which puts the macOS window buttons level with the controls in it.
+ */
+const MAC_WINDOW_CONTROLS_HEIGHT = 42;
+
 const createWindow = () => {
   mainWindow = new BrowserWindow({
     width: 1280,
@@ -353,6 +359,11 @@ const createWindow = () => {
     minHeight: 600,
     title: appMetadata.productName,
     show: false,
+    // On macOS the renderer's top bar is also the title bar.
+    ...(process.platform === "darwin" && {
+      titleBarStyle: "hidden",
+      titleBarOverlay: { height: MAC_WINDOW_CONTROLS_HEIGHT },
+    }),
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
       contextIsolation: true,
