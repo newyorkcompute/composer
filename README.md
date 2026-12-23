@@ -35,7 +35,7 @@ Most AI music tools are one-shot generators: you get a clip, and then you're stu
 | AI audio | Generate songs and parts, add layers, edit selected bars, use a clip as a reference, and split stems. A single generated clip lands right on the timeline, with undo. Stems and combined results wait for **Apply** or **Reject** |
 | AI MIDI | Ask chat for MIDI in any style, such as jazzy chords or a swing beat. The AI writes the notes, and you preview them before you apply them |
 | Recording | Record from the playhead (`R`) onto the selected audio or MIDI track. A one-bar count-in plays first. With no track selected, audio goes to a new track. Choose the microphone in Settings |
-| Mixing | Volume and pan automation, plus a row of effects on each track: EQ, compressor, and reverb |
+| Mixing | Volume and pan automation, plus a row of effects on each track: EQ, compressor, reverb, delay, and filter. The EQ shows the live sound behind its curve |
 | Piano roll | Note, velocity, and quantize editing |
 | Export | WAV mix, stems, and MIDI |
 | MCP server | Control the open project from other AI apps |

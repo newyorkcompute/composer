@@ -68,8 +68,8 @@ export type BounceSchedule = {
   durationSeconds: number;
   /** Beat index of project end used for automation and clip scheduling. */
   projectEndBeat: number;
-  /** Seconds rendered after project end for enabled reverb tails. */
-  reverbTailSeconds: number;
+  /** Seconds rendered after project end for effects that ring on. */
+  effectTailSeconds: number;
   secondsPerBeat: number;
   masterVolume: number;
   channels: readonly BounceTrackChannel[];
@@ -221,15 +221,15 @@ export function buildBounceSchedule(
   midiEvents.sort((a, b) => a.startSeconds - b.startSeconds);
   audioEvents.sort((a, b) => a.startSeconds - b.startSeconds);
 
-  const reverbTailSeconds = Math.max(
+  const effectTailSeconds = Math.max(
     0,
-    ...channels.map((channel) => insertTailSeconds(channel.inserts)),
+    ...channels.map((channel) => insertTailSeconds(channel.inserts, secondsPerBeat)),
   );
 
   return {
-    durationSeconds: projectDurationSeconds + reverbTailSeconds,
+    durationSeconds: projectDurationSeconds + effectTailSeconds,
     projectEndBeat: endBeat,
-    reverbTailSeconds,
+    effectTailSeconds,
     secondsPerBeat,
     masterVolume: options.applyMasterVolume === false ? 1 : project.masterVolume,
     channels,

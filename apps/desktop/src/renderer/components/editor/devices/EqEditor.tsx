@@ -2,6 +2,7 @@
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { EQ_BANDS, eqResponseDb } from "@/lib/audio/eq-bands";
+import { hzToPosition, positionToHz } from "@/lib/editor/hz-scale";
 import { formatTrackInsertParamValue } from "@/lib/editor/track-insert-format";
 import { cn } from "@/lib/utils";
 import {
@@ -10,9 +11,8 @@ import {
   type TrackInsertParams,
 } from "@composer/desktop/shared/track-inserts";
 import { DeviceParamSlider } from "./DeviceParamSlider";
+import { EqSpectrum } from "./EqSpectrum";
 
-const MIN_HZ = 20;
-const MAX_HZ = 20_000;
 /** A little more than a band can reach, so its point stays inside the plot. */
 const PLOT_DB = 15;
 const CURVE_STEPS = 160;
@@ -25,9 +25,6 @@ const KEY_HZ_RATIO = 2 ** (1 / 12);
 const Q_SPEC = TRACK_INSERT_PARAM_SPECS.eq.find(({ name }) => name === "lowMidQ")!;
 const Q_RATIO = Q_SPEC.max / Q_SPEC.min;
 
-const hzToX = (hz: number) => (Math.log(hz / MIN_HZ) / Math.log(MAX_HZ / MIN_HZ)) * 100;
-const xToHz = (x: number) =>
-  MIN_HZ * (MAX_HZ / MIN_HZ) ** (Math.min(100, Math.max(0, x)) / 100);
 const dbToY = (db: number) => 50 - (db / PLOT_DB) * 50;
 const yToDb = (y: number) => ((50 - y) / 50) * PLOT_DB;
 
@@ -35,19 +32,20 @@ const yToDb = (y: number) => ((50 - y) / 50) * PLOT_DB;
 const qToWidth = (q: number) => 1 - Math.log(q / Q_SPEC.min) / Math.log(Q_RATIO);
 const widthToQ = (width: number) => Q_SPEC.min * Q_RATIO ** (1 - width);
 
-const hzText = (hz: number) => formatTrackInsertParamValue({ unit: "Hz", min: MIN_HZ }, hz);
+const hzText = (hz: number) => formatTrackInsertParamValue({ unit: "Hz", min: 20 }, hz);
 const dbText = (db: number) => formatTrackInsertParamValue({ unit: "dB", min: -PLOT_DB }, db);
 
 function curvePath(insert: TrackInsertOf<"eq">): string {
   const points = Array.from({ length: CURVE_STEPS + 1 }, (_, step) => {
     const x = (step / CURVE_STEPS) * 100;
-    const y = Math.min(99, Math.max(1, dbToY(eqResponseDb(insert, xToHz(x)))));
+    const y = Math.min(99, Math.max(1, dbToY(eqResponseDb(insert, positionToHz(x)))));
     return `${x.toFixed(2)} ${y.toFixed(2)}`;
   });
   return `M${points.join("L")}`;
 }
 
 export function EqEditor({
+  trackId,
   insert,
   disabled,
   onBegin,
@@ -55,6 +53,7 @@ export function EqEditor({
   onCommit,
   onCancel,
 }: {
+  trackId: string;
   insert: TrackInsertOf<"eq">;
   disabled: boolean;
   onBegin: () => void;
@@ -87,7 +86,7 @@ export function EqEditor({
       <div ref={plotRef} className="editor-eq-plot">
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden>
           {HZ_LINES.map((hz) => (
-            <line key={hz} x1={hzToX(hz)} x2={hzToX(hz)} y1={0} y2={100} />
+            <line key={hz} x1={hzToPosition(hz)} x2={hzToPosition(hz)} y1={0} y2={100} />
           ))}
           {DB_LINES.map((db) => (
             <line
@@ -99,6 +98,7 @@ export function EqEditor({
               y2={dbToY(db)}
             />
           ))}
+          <EqSpectrum trackId={trackId} insertId={insert.id} />
           <path className="editor-eq-area" d={`${curve}L100 50L0 50Z`} />
           <path className="editor-eq-curve" d={curve} />
         </svg>
@@ -106,7 +106,7 @@ export function EqEditor({
           <span
             key={hz}
             className="editor-eq-hz-label"
-            style={{ "--eq-x": `${hzToX(hz)}%` }}
+            style={{ "--eq-x": `${hzToPosition(hz)}%` }}
             aria-hidden
           >
             {HZ_LABELS[hz]}
@@ -146,7 +146,7 @@ export function EqEditor({
               key={band.hz}
               type="button"
               className={cn("editor-eq-point", index === selectedIndex && "is-selected")}
-              style={{ "--eq-x": `${hzToX(hz)}%`, "--eq-y": `${dbToY(db)}%` }}
+              style={{ "--eq-x": `${hzToPosition(hz)}%`, "--eq-y": `${dbToY(db)}%` }}
               disabled={disabled}
               aria-label={`${band.label}, ${hzText(hz)}, ${dbText(db)}`}
               title="Drag to shape · double-click for 0 dB · arrow keys to nudge"
@@ -155,7 +155,7 @@ export function EqEditor({
                 if (event.button !== 0) return;
                 event.currentTarget.setPointerCapture(event.pointerId);
                 const { x, y } = plotPosition(event);
-                gripRef.current = { x: x - hzToX(hz), y: y - dbToY(db) };
+                gripRef.current = { x: x - hzToPosition(hz), y: y - dbToY(db) };
                 setSelectedIndex(index);
                 onBegin();
               }}
@@ -164,7 +164,7 @@ export function EqEditor({
                 if (!grip) return;
                 const { x, y } = plotPosition(event);
                 onPreview({
-                  [band.hz]: Math.round(xToHz(x - grip.x)),
+                  [band.hz]: Math.round(positionToHz(x - grip.x)),
                   [band.db]: Math.round(yToDb(y - grip.y) * 10) / 10,
                 });
               }}

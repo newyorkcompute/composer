@@ -3397,7 +3397,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   align-content: space-evenly;
   gap: 0.375rem 0.875rem;
   padding: 0.375rem 0.625rem;
-  overflow-y: auto;
+  overflow: hidden auto;
 }
 
 .editor-device-param-header {
@@ -3479,6 +3479,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-eq-plot line.is-zero {
   stroke: color-mix(in oklab, var(--foreground) 28%, transparent);
+}
+
+.editor-eq-spectrum {
+  fill: color-mix(in oklab, var(--foreground) 14%, transparent);
 }
 
 .editor-eq-curve {

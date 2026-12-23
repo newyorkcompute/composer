@@ -48,10 +48,10 @@ export function migrateLegacyTrackInserts(legacy: LegacyTrackInserts): TrackInse
     const defaults: Record<string, unknown> = DEFAULT_LEGACY_TRACK_INSERTS[slot];
     return Object.entries(legacy[slot]).some(([name, value]) => value !== defaults[name]);
   };
-  const devices: TrackInserts = [
-    migrateEq(legacy.eq),
-    { id: "compressor", type: "compressor", ...legacy.compressor },
-    { id: "reverb", type: "reverb", ...legacy.reverb },
-  ];
-  return devices.filter(({ type }) => wasUsed(type));
+  const devices: Record<keyof LegacyTrackInserts, TrackInsert> = {
+    eq: migrateEq(legacy.eq),
+    compressor: { id: "compressor", type: "compressor", ...legacy.compressor },
+    reverb: { id: "reverb", type: "reverb", ...legacy.reverb },
+  };
+  return (["eq", "compressor", "reverb"] as const).filter(wasUsed).map((slot) => devices[slot]);
 }

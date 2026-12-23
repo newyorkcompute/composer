@@ -62,6 +62,7 @@ import {
   PlaybackResourceCache,
   type ClipAudioFields,
 } from "./playback-resources";
+import type { Spectrum } from "./spectrum-path";
 import { TrackInsertChain, type TrackInsertChainOptions } from "./track-insert-chain";
 import {
   clearAllTrackInsertWarnings,
@@ -183,6 +184,8 @@ class PlaybackEngine {
   private state: PlaybackState = "stopped";
   private rafId: number | null = null;
   private project: Project | null = null;
+  /** For effects that keep time with the song. */
+  private secondsPerBeat = 0.5;
   private startBeat = 0;
   private endBeat = 0;
   private master: PlaybackMaster | null = null;
@@ -308,6 +311,7 @@ class PlaybackEngine {
 
     const insertChain = new TrackInsertChain(
       track.inserts,
+      this.secondsPerBeat,
       this.insertChainOptionsForTrack(track.id),
     );
     const panner = new Tone.Panner(track.pan);
@@ -323,19 +327,24 @@ class PlaybackEngine {
       panner,
       automationGain,
       volume,
-      insertSignature: trackInsertsSignature(track.inserts),
+      insertSignature: this.insertSignature(track.inserts),
     };
     this.trackChannels.set(track.id, channel);
     this.meters.attachToTrackVolume(track.id, volume);
     return channel;
   }
 
+  /** Delays follow the tempo, so it counts as a change too. */
+  private insertSignature(inserts: TrackInserts): string {
+    return `${this.secondsPerBeat}:${trackInsertsSignature(inserts)}`;
+  }
+
   private syncChannelInserts(channel: PlaybackTrackChannel, inserts: TrackInserts): void {
-    const nextSignature = trackInsertsSignature(inserts);
+    const nextSignature = this.insertSignature(inserts);
     if (nextSignature === channel.insertSignature) return;
 
     channel.insertSignature = nextSignature;
-    channel.insertChain.sync(inserts);
+    channel.insertChain.sync(inserts, this.secondsPerBeat);
   }
 
   /** Play device settings that are still being dragged. The next project version replaces them. */
@@ -372,6 +381,13 @@ class PlaybackEngine {
   advanceTrackMeter(trackId: string, deltaMs: number): boolean {
     const sampleAudio = this.state === "playing" && this.isTrackAudibleById(trackId);
     return this.meters.advanceTrackMeter(trackId, deltaMs, sampleAudio);
+  }
+
+  /** Null while nothing plays, or when the device is off. */
+  getInsertSpectrum(trackId: string, insertId: string): Spectrum | null {
+    if (this.state !== "playing") return null;
+    const db = this.trackChannels.get(trackId)?.insertChain.getSpectrum(insertId);
+    return db ? { db, sampleRate: Tone.getContext().sampleRate } : null;
   }
 
   isTrackAudibleById(trackId: string): boolean {
@@ -574,6 +590,7 @@ class PlaybackEngine {
       clearAllTrackInsertWarnings();
     }
     Tone.getTransport().bpm.value = project.tempo;
+    this.secondsPerBeat = 60 / project.tempo;
     this.endBeat = barsToBeats(project.lengthBars, project.timeSignature);
     const cycleChanged = this.applyNormalizedCycleConfig(this.cycleEnabled, this.cycleRange);
 

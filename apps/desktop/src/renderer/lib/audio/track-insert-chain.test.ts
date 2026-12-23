@@ -58,6 +58,38 @@ vi.mock("tone", () => {
         this.Q = new Param(options.Q ?? 1);
       }
     },
+    Analyser: class extends Node {
+      constructor() {
+        super("Analyser");
+      }
+      getValue() {
+        return new Float32Array([-20]);
+      }
+    },
+    getContext: () => ({ sampleRate: 48_000 }),
+    Delay: class extends Node {
+      delayTime: Param;
+      constructor(delayTime: number) {
+        super("Delay");
+        this.delayTime = new Param(delayTime);
+      }
+    },
+    CrossFade: class extends Node {
+      a = new Node("Dry");
+      b = new Node("Wet");
+      output = new Node("Mix");
+      fade: Param;
+      constructor(fade: number) {
+        super("CrossFade");
+        this.fade = new Param(fade);
+        this.a.connect(this.output);
+        this.b.connect(this.output);
+      }
+      dispose() {
+        super.dispose();
+        for (const node of [this.a, this.b, this.output]) node.dispose();
+      }
+    },
     Compressor: class extends Node {
       threshold = new Param(0);
       ratio = new Param(0);
@@ -87,8 +119,10 @@ type FakeNode = {
   kind: string;
   disposed: boolean;
   targets: Set<FakeNode>;
+  delayTime: { value: number };
   gain: { value: number };
   frequency: { value: number };
+  Q: { value: number };
   wet: { value: number };
   decay: number;
 };
@@ -111,6 +145,10 @@ const EQ_PATH = "lowshelf > peaking > peaking > highshelf";
 const eq = createTrackInsert("eq", "eq");
 const compressor = createTrackInsert("compressor", "compressor");
 const reverb = createTrackInsert("reverb", "reverb");
+const delay = createTrackInsert("delay", "delay");
+const filter = createTrackInsert("filter", "filter");
+/** Seconds a beat lasts at 120 BPM. */
+const BEAT = 0.5;
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -125,17 +163,17 @@ afterEach(() => {
 
 describe("TrackInsertChain", () => {
   it("passes the sound straight through without devices", () => {
-    expect(paths(new TrackInsertChain([]))).toEqual([""]);
+    expect(paths(new TrackInsertChain([], BEAT))).toEqual([""]);
   });
 
   it("runs the sound through the devices that are on, in order", () => {
-    const chain = new TrackInsertChain([compressor, { ...reverb, bypass: true }, eq]);
+    const chain = new TrackInsertChain([compressor, { ...reverb, bypass: true }, eq], BEAT);
     expect(paths(chain)).toEqual([`Compressor > ${EQ_PATH}`]);
   });
 
   it("changes settings in place, without a dip in the sound", () => {
-    const chain = new TrackInsertChain([eq]);
-    chain.sync([{ ...eq, lowDb: 6, lowHz: 200 }]);
+    const chain = new TrackInsertChain([eq], BEAT);
+    chain.sync([{ ...eq, lowDb: 6, lowHz: 200 }], BEAT);
     expect(created("lowshelf")).toHaveLength(1);
     expect(created("lowshelf")[0]!.gain.value).toBe(6);
     expect(created("lowshelf")[0]!.frequency.value).toBe(200);
@@ -143,8 +181,8 @@ describe("TrackInsertChain", () => {
   });
 
   it("fades out before it rewires, and keeps the nodes of devices that stay", () => {
-    const chain = new TrackInsertChain([eq, compressor]);
-    chain.sync([compressor, eq]);
+    const chain = new TrackInsertChain([eq, compressor], BEAT);
+    chain.sync([compressor, eq], BEAT);
     expect(paths(chain)).toEqual([`${EQ_PATH} > Compressor`]);
     expect(chain.output.gain.value).toBe(0);
 
@@ -153,26 +191,59 @@ describe("TrackInsertChain", () => {
     expect(chain.output.gain.value).toBe(1);
     expect(created("Compressor")).toHaveLength(1);
 
-    chain.sync([eq]);
+    chain.sync([eq], BEAT);
     vi.runAllTimers();
     expect(paths(chain)).toEqual([EQ_PATH]);
     expect(created("Compressor")[0]!.disposed).toBe(true);
   });
 
   it("wires the newest order when it changes again during the fade", () => {
-    const chain = new TrackInsertChain([]);
-    chain.sync([eq]);
-    chain.sync([eq, compressor]);
+    const chain = new TrackInsertChain([], BEAT);
+    chain.sync([eq], BEAT);
+    chain.sync([eq, compressor], BEAT);
     vi.runAllTimers();
     expect(paths(chain)).toEqual([`${EQ_PATH} > Compressor`]);
   });
 
+  it("shows the spectrum of an EQ that is on", () => {
+    const chain = new TrackInsertChain([eq, compressor], BEAT);
+    expect(chain.getSpectrum("eq")).toEqual(new Float32Array([-20]));
+    expect(chain.getSpectrum("compressor")).toBeNull();
+    chain.sync([{ ...eq, bypass: true }, compressor], BEAT);
+    vi.runAllTimers();
+    expect(chain.getSpectrum("eq")).toBeNull();
+  });
+
+  it("keeps an EQ's spectrum after the chain is rewired", () => {
+    const chain = new TrackInsertChain([eq, compressor], BEAT);
+    chain.sync([compressor, eq], BEAT);
+    vi.runAllTimers();
+    const [analyser] = created("Analyser");
+    expect(created("highshelf")[0]!.targets.has(analyser!)).toBe(true);
+  });
+
+  it("keeps a delay in time when the tempo changes", () => {
+    const times = () => created("Delay").map(({ delayTime }) => delayTime.value);
+    const chain = new TrackInsertChain([delay], BEAT);
+    // The browser adds 128 samples to the loop.
+    expect(times()).toEqual([0.25, 0.25 - 128 / 48_000]);
+    chain.sync([delay], 1);
+    expect(times()).toEqual([0.5, 0.5 - 128 / 48_000]);
+  });
+
+  it("gives a filter's resonance only to the cuts in use", () => {
+    const chain = new TrackInsertChain([{ ...filter, highCutHz: 1000, resonanceDb: 12 }], BEAT);
+    expect(paths(chain)).toEqual(["highpass > lowpass"]);
+    expect(created("highpass")[0]!.Q.value).toBe(-3);
+    expect(created("lowpass")[0]!.Q.value).toBe(9);
+  });
+
   it("does nothing after it is disposed", () => {
-    const chain = new TrackInsertChain([eq]);
-    chain.sync([]);
+    const chain = new TrackInsertChain([eq], BEAT);
+    chain.sync([], BEAT);
     chain.dispose();
     vi.runAllTimers();
-    chain.sync([compressor]);
+    chain.sync([compressor], BEAT);
     vi.runAllTimers();
     expect(created("Compressor")).toHaveLength(0);
     expect(tone.created.filter(({ disposed }) => !disposed)).toEqual([]);
@@ -183,7 +254,7 @@ describe("a device that can't start", () => {
   const setup = (inserts: TrackInserts) => {
     const onInsertWarning = vi.fn();
     const onInsertRecovered = vi.fn();
-    const chain = new TrackInsertChain(inserts, { onInsertWarning, onInsertRecovered });
+    const chain = new TrackInsertChain(inserts, BEAT, { onInsertWarning, onInsertRecovered });
     return { chain, onInsertWarning, onInsertRecovered };
   };
 
@@ -198,11 +269,11 @@ describe("a device that can't start", () => {
     });
 
     tone.broken.clear();
-    chain.sync([eq, compressor]);
+    chain.sync([eq, compressor], BEAT);
     vi.runAllTimers();
     expect(paths(chain)).toEqual([EQ_PATH]);
 
-    chain.sync([eq, { ...compressor, ratio: 4 }]);
+    chain.sync([eq, { ...compressor, ratio: 4 }], BEAT);
     await vi.runAllTimersAsync();
     expect(paths(chain)).toEqual([`${EQ_PATH} > Compressor`]);
     expect(onInsertRecovered).toHaveBeenCalledWith("compressor");
@@ -212,8 +283,8 @@ describe("a device that can't start", () => {
     tone.broken.add("Compressor");
     const { chain } = setup([compressor]);
     tone.broken.clear();
-    chain.sync([{ ...compressor, bypass: true }]);
-    chain.sync([compressor]);
+    chain.sync([{ ...compressor, bypass: true }], BEAT);
+    chain.sync([compressor], BEAT);
     vi.runAllTimers();
     expect(paths(chain)).toEqual(["Compressor"]);
   });
@@ -229,14 +300,14 @@ describe("a device that can't start", () => {
 
 describe("reverb", () => {
   const start = async (insert: TrackInsertOf<"reverb"> = reverb) => {
-    const chain = new TrackInsertChain([insert]);
+    const chain = new TrackInsertChain([insert], BEAT);
     tone.reverbReady[0]!.resolve();
     await chain.ready;
     return chain;
   };
 
   it("is ready once its tail is made", async () => {
-    const chain = new TrackInsertChain([reverb]);
+    const chain = new TrackInsertChain([reverb], BEAT);
     const onReady = vi.fn();
     void chain.ready.then(onReady);
     await vi.runAllTimersAsync();
@@ -248,15 +319,15 @@ describe("reverb", () => {
 
   it("changes its amount in place", async () => {
     const chain = await start();
-    chain.sync([{ ...reverb, wet: 0.7 }]);
+    chain.sync([{ ...reverb, wet: 0.7 }], BEAT);
     await vi.runAllTimersAsync();
     expect(created("Reverb").map(({ wet }) => wet.value)).toEqual([0.7]);
   });
 
   it("keeps the old tail until a dragged decay rests and the new one is made", async () => {
     const chain = await start();
-    chain.sync([{ ...reverb, decaySeconds: 2 }]);
-    chain.sync([{ ...reverb, decaySeconds: 3 }]);
+    chain.sync([{ ...reverb, decaySeconds: 2 }], BEAT);
+    chain.sync([{ ...reverb, decaySeconds: 3 }], BEAT);
     await vi.runAllTimersAsync();
     expect(created("Reverb").map(({ decay }) => decay)).toEqual([1.2, 3]);
     expect(paths(chain)).toEqual(["Reverb"]);
@@ -270,9 +341,9 @@ describe("reverb", () => {
 
   it("drops a tail that is no longer wanted when it arrives", async () => {
     const chain = await start();
-    chain.sync([{ ...reverb, decaySeconds: 3 }]);
+    chain.sync([{ ...reverb, decaySeconds: 3 }], BEAT);
     await vi.runAllTimersAsync();
-    chain.sync([reverb]);
+    chain.sync([reverb], BEAT);
     tone.reverbReady[1]!.resolve();
     await vi.runAllTimersAsync();
     expect(created("Reverb").map(({ disposed }) => disposed)).toEqual([false, true]);
@@ -282,8 +353,15 @@ describe("reverb", () => {
 describe("insertTailSeconds", () => {
   it("adds up the reverbs that are heard", () => {
     const long = { ...reverb, preDelaySeconds: 0.02, decaySeconds: 1.5 };
-    expect(insertTailSeconds([eq, long])).toBeCloseTo(1.52);
-    expect(insertTailSeconds([long, { ...long, id: "b" }])).toBeCloseTo(3.04);
-    expect(insertTailSeconds([{ ...long, wet: 0 }, { ...long, id: "b", bypass: true }])).toBe(0);
+    expect(insertTailSeconds([eq, long], BEAT)).toBeCloseTo(1.52);
+    expect(insertTailSeconds([long, { ...long, id: "b" }], BEAT)).toBeCloseTo(3.04);
+    expect(insertTailSeconds([{ ...long, wet: 0 }, { ...long, id: "b", bypass: true }], BEAT)).toBe(0);
+  });
+
+  it("waits for a delay's echoes to fade", () => {
+    expect(insertTailSeconds([{ ...delay, timeBeats: 1, feedback: 0 }], BEAT)).toBe(0.5);
+    // 0.5 to the tenth is the first echo below a thousandth.
+    expect(insertTailSeconds([{ ...delay, timeBeats: 1, feedback: 0.5 }], BEAT)).toBe(5.5);
+    expect(insertTailSeconds([{ ...delay, wet: 0 }], BEAT)).toBe(0);
   });
 });

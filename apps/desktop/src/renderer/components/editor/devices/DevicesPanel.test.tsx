@@ -13,8 +13,12 @@ import { createTrackInsert, type TrackInserts } from "@composer/desktop/shared/t
 import { createMidiTrackFixture } from "../track-list/track-insert-test-fixtures";
 import { DevicesPanel } from "./DevicesPanel";
 
-const engine = vi.hoisted(() => ({ previewTrackInserts: vi.fn() }));
-vi.mock("@/lib/audio/playback-engine", () => ({ playbackEngine: engine }));
+const engine = vi.hoisted(() => ({ previewTrackInserts: vi.fn(), getInsertSpectrum: vi.fn() }));
+const meters = vi.hoisted(() => ({ register: vi.fn(), unregister: vi.fn() }));
+vi.mock("@/lib/audio/playback-engine", () => ({
+  playbackEngine: engine,
+  meterAnimationRunner: meters,
+}));
 
 const eq = createTrackInsert("eq", "eq");
 const compressor = createTrackInsert("compressor", "compressor");
@@ -144,6 +148,39 @@ describe("DevicesPanel", () => {
     for (const name of ["Move EQ", "EQ on", "Reset EQ", "Remove EQ", /^Low shelf/, "Add device"]) {
       expect(button(name)).toBeDisabled();
     }
+  });
+});
+
+describe("filter", () => {
+  it("gives every octave the same room on its sliders", async () => {
+    const user = userEvent.setup();
+    const { commits } = show([createTrackInsert("filter", "filter")]);
+    const lowCut = screen.getByRole("slider", { name: "Low cut" });
+    act(() => lowCut.focus());
+    await user.keyboard("{End}");
+    expect(commits.at(-1)).toMatchObject([{ lowCutHz: 20_000 }]);
+    // One step of 200 is a twentieth of an octave.
+    await user.keyboard("{ArrowLeft}");
+    expect(commits.at(-1)).toMatchObject([{ lowCutHz: expect.closeTo(19_321, 0) }]);
+  });
+});
+
+describe("EQ spectrum", () => {
+  it("is drawn while the track plays, and cleared when it stops", () => {
+    const { unmount } = show([eq]);
+    const [key, onFrame] = meters.register.mock.lastCall as [string, () => boolean];
+    const drawn = () => document.querySelector(".editor-eq-spectrum")?.getAttribute("d");
+
+    engine.getInsertSpectrum.mockReturnValue({ db: new Float32Array(64).fill(-40), sampleRate: 48_000 });
+    expect(onFrame()).toBe(true);
+    expect(drawn()).toMatch(/^M0 100L/);
+
+    engine.getInsertSpectrum.mockReturnValue(null);
+    expect(onFrame()).toBe(false);
+    expect(drawn()).toBe("");
+
+    unmount();
+    expect(meters.unregister).toHaveBeenCalledWith(key);
   });
 });
 

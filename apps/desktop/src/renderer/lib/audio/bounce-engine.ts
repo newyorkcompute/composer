@@ -466,7 +466,7 @@ async function renderSchedule(
       const insertChains: TrackInsertChain[] = [];
 
       for (const channel of schedule.channels) {
-        const insertChain = new TrackInsertChain(channel.inserts, {
+        const insertChain = new TrackInsertChain(channel.inserts, schedule.secondsPerBeat, {
           onInsertWarning: (warning) => {
             warningCollector.onInsertWarning(channel.trackId, warning);
           },

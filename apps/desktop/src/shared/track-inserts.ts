@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** The stock devices, in the order the "Add device" menu lists them. */
-export const TRACK_INSERT_TYPES = ["eq", "compressor", "reverb"] as const;
+export const TRACK_INSERT_TYPES = ["eq", "compressor", "reverb", "delay", "filter"] as const;
 
 export type TrackInsertType = (typeof TRACK_INSERT_TYPES)[number];
 
@@ -9,6 +9,8 @@ export const TRACK_INSERT_LABELS: Record<TrackInsertType, string> = {
   eq: "EQ",
   compressor: "Compressor",
   reverb: "Reverb",
+  delay: "Delay",
+  filter: "Filter",
 };
 
 export interface TrackInsertParamSpec {
@@ -18,7 +20,7 @@ export interface TrackInsertParamSpec {
   max: number;
   step: number;
   default: number;
-  unit: "" | "dB" | "Hz" | "s" | ":1" | "%";
+  unit: "" | "dB" | "Hz" | "s" | ":1" | "%" | "beats";
 }
 
 const bandHz = (label: string, defaultHz: number) =>
@@ -52,6 +54,16 @@ export const TRACK_INSERT_PARAM_SPECS = {
     { name: "decaySeconds", label: "Decay", min: 0.1, max: 4, step: 0.05, default: 1.2, unit: "s" },
     { name: "preDelaySeconds", label: "Pre-delay", min: 0, max: 0.1, step: 0.001, default: 0.01, unit: "s" },
     { name: "wet", label: "Amount", min: 0, max: 1, step: 0.01, default: 0.2, unit: "%" },
+  ],
+  delay: [
+    { name: "timeBeats", label: "Time", min: 0.25, max: 2, step: 0.25, default: 0.5, unit: "beats" },
+    { name: "feedback", label: "Feedback", min: 0, max: 0.8, step: 0.01, default: 0.35, unit: "%" },
+    { name: "wet", label: "Amount", min: 0, max: 1, step: 0.01, default: 0.25, unit: "%" },
+  ],
+  filter: [
+    { name: "lowCutHz", ...bandHz("Low cut", 20) },
+    { name: "highCutHz", ...bandHz("High cut", 20_000) },
+    { name: "resonanceDb", label: "Resonance", min: 0, max: 18, step: 0.5, default: 0, unit: "dB" },
   ],
 } as const satisfies Record<TrackInsertType, readonly TrackInsertParamSpec[]>;
 
@@ -102,6 +114,8 @@ export const trackInsertsSchema = z
       insertSchema("eq"),
       insertSchema("compressor"),
       insertSchema("reverb"),
+      insertSchema("delay"),
+      insertSchema("filter"),
     ]),
   )
   .max(MAX_TRACK_INSERTS)
