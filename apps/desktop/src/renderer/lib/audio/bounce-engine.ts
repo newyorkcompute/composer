@@ -1,12 +1,12 @@
 import * as Tone from "tone";
 import { startPlaybackSource } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { assetByteCache } from "./asset-byte-cache";
+import { DrumKit } from "./drum-kit";
 import { encodeAudioBufferToWav } from "./encode-wav";
 import { limitChannels } from "./lookahead-limiter";
 import { stretchAudioBuffer } from "./stretch-audio-buffer";
 import {
   buildBounceSchedule,
-  isHatPitch,
   type BounceAudioEvent,
   type BounceMidiEvent,
   type BounceSchedule,
@@ -291,6 +291,7 @@ async function loadAssetBuffers(
 /**
  * Synths are made here, not in the transport callbacks: Tone restores the live
  * audio context before rendering, so a synth made mid-render can't connect.
+ * A drum kit can add hits mid-render, because it uses its destination's context.
  */
 export function scheduleMidiEvents(
   events: readonly BounceMidiEvent[],
@@ -298,8 +299,7 @@ export function scheduleMidiEvents(
   transport: BounceTransport,
 ): void {
   const polySynths = new Map<string, Tone.PolySynth>();
-  const drumSynths = new Map<string, Tone.MembraneSynth>();
-  const hatSynths = new Map<string, Tone.NoiseSynth>();
+  const drumKits = new Map<string, DrumKit>();
 
   for (const event of events) {
     const destination = destinations.get(event.trackId);
@@ -318,27 +318,9 @@ export function scheduleMidiEvents(
       transport.schedule((time) => {
         poly.triggerAttackRelease(note, durationSeconds, time, velocity);
       }, startSeconds);
-    } else if (isHatPitch(pitch)) {
-      const hat = getOrCreate(hatSynths, trackId, () =>
-        new Tone.NoiseSynth({
-          envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
-        }).connect(destination),
-      );
-      transport.schedule((time) => {
-        hat.triggerAttackRelease(durationSeconds, time, velocity);
-      }, startSeconds);
     } else {
-      const drum = getOrCreate(drumSynths, trackId, () =>
-        new Tone.MembraneSynth({
-          pitchDecay: 0.02,
-          octaves: 4,
-          envelope: { attack: 0.001, decay: 0.2, sustain: 0, release: 0.1 },
-        }).connect(destination),
-      );
-      const frequency = Tone.Frequency(pitch, "midi").toFrequency();
-      transport.schedule((time) => {
-        drum.triggerAttackRelease(frequency, durationSeconds, time, velocity);
-      }, startSeconds);
+      const kit = getOrCreate(drumKits, trackId, () => new DrumKit(destination));
+      transport.schedule((time) => kit.hit(pitch, time, velocity), startSeconds);
     }
   }
 }

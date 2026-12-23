@@ -993,12 +993,10 @@ class PlaybackEngine {
     const startSeconds = window.originSeconds + event.transportDelayBeats * secondsPerBeat;
     const endSeconds = startSeconds + duration;
     const velocity = note.velocity / 127;
-    const { isDrumKit } = getInstrument(entry.instrumentId);
     const eventId = this.scheduleSegmentEvent((time) => {
-      if (isDrumKit) this.synths.playHit(voice, note.pitch, duration, time, velocity);
-      else this.synths.noteOn(voice, note.pitch, time, velocity);
+      this.synths.noteOn(voice, note.pitch, time, velocity);
     }, startSeconds);
-    const releaseEventId = isDrumKit
+    const releaseEventId = getInstrument(entry.instrumentId).isDrumKit
       ? undefined
       : this.scheduleSegmentEvent((time) => {
           this.synths.releaseNote(voice.trackId, note.pitch, time);
@@ -1348,7 +1346,7 @@ class PlaybackEngine {
     if (!track || track.kind !== "midi") return;
     if (!this.isAudible(track, this.project.tracks)) return;
 
-    this.synths.noteOff(this.trackVoice(track), pitch, Tone.now());
+    this.synths.releaseNote(trackId, pitch, Tone.now());
   }
 
   seek(beat: number): void {

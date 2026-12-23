@@ -25,12 +25,6 @@ import { resolveTrackInstrumentId } from "./instruments";
 import { isTrackAudible } from "./track-audible";
 import { computeMaxReverbTailExtensionSeconds } from "./track-insert-chain";
 
-const HAT_PITCHES = new Set([42, 44, 46]);
-
-export function isHatPitch(pitch: number): boolean {
-  return HAT_PITCHES.has(pitch);
-}
-
 export type BounceMidiEvent = {
   trackId: string;
   instrumentId: InstrumentId;

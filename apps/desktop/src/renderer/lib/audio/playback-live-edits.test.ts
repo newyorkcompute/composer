@@ -55,8 +55,6 @@ vi.mock("tone", () => {
     Gain: MockNode,
     Analyser: MockNode,
     PolySynth: MockNode,
-    MembraneSynth: MockNode,
-    NoiseSynth: MockNode,
     Synth: class {},
     Frequency: (pitch: number) => ({ toNote: () => pitch, toFrequency: () => pitch }),
     getTransport: () => tone.transport,
