@@ -3,7 +3,6 @@
 import {
   Circle,
   Download,
-  ChevronDown,
   KeyboardMusic,
   LoaderCircle,
   MessageSquare,
@@ -399,11 +398,18 @@ export function TransportEndControls({
           }
         }}
       >
-        <MenuTrigger variant="secondary" size="sm" className="shrink-0">
-          <Download size={14} aria-hidden />
-          Export
-          <ChevronDown size={14} className="opacity-60" aria-hidden />
-        </MenuTrigger>
+        <span className="editor-transport-disc">
+          <Tooltip>
+            <TooltipTrigger
+              render={
+                <MenuTrigger variant="ghost" size="icon-sm" className="shrink-0" aria-label="Export" />
+              }
+            >
+              <Download size={16} />
+            </TooltipTrigger>
+            <TooltipContent>Export</TooltipContent>
+          </Tooltip>
+        </span>
         <MenuContent align="end" className="w-60">
           <div className="flex flex-col gap-0.5">
             <MenuItem
@@ -442,17 +448,26 @@ export function TransportEndControls({
           </div>
         </MenuContent>
       </Menu>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        className="shrink-0"
-        onClick={onComposerToggle}
-        aria-pressed={composerOpen}
-      >
-        <MessageSquare size={14} aria-hidden />
-        Ask Composer
-      </Button>
+      <span className="editor-transport-disc">
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="shrink-0"
+                onClick={onComposerToggle}
+                aria-label="Ask Composer"
+                aria-pressed={composerOpen}
+              />
+            }
+          >
+            <MessageSquare size={16} />
+          </TooltipTrigger>
+          <TooltipContent>{composerOpen ? "Hide chat" : "Ask Composer"}</TooltipContent>
+        </Tooltip>
+      </span>
     </>
   );
 }

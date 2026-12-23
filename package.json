@@ -41,6 +41,12 @@
   "lint-staged": {
     "apps/desktop/**/*.{ts,tsx,mjs,css}": "eslint --config apps/desktop/eslint.config.mjs --max-warnings=0"
   },
+  "allowScripts": {
+    "fs-xattr@0.3.1": true,
+    "macos-alias@0.2.12": true,
+    "fsevents": false,
+    "nx": false
+  },
   "devDependencies": {
     "@electron-forge/cli": "^8.1.2",
     "@electron-forge/maker-dmg": "^8.1.2",
