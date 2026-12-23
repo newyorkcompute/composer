@@ -10,11 +10,11 @@ import {
 import { scopedOverviewSchema } from "./scoped-overview-schema";
 
 export const agentToolNameSchema = z.enum([
-  "generateChords",
-  "generateBass",
-  "generateDrums",
-  "generateMelodyContinuation",
-  "generateDropPack",
+  "generateMidiChords",
+  "generateMidiBass",
+  "generateMidiDrums",
+  "generateMidiMelody",
+  "generateMidiDropPack",
 ]);
 
 export type ComposerPlanTool = z.infer<typeof agentToolNameSchema>;

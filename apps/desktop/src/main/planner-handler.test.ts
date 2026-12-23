@@ -41,7 +41,7 @@ describe("handlePlannerPlan", () => {
     const { handlePlannerPlan } = await import("./planner-handler");
     const context = buildCompactProjectContext(DEMO_PROJECT);
     const plan = {
-      tool: "generateDrums" as const,
+      tool: "generateMidiDrums" as const,
       reply: "Drum preview.",
       seed: 42,
     };

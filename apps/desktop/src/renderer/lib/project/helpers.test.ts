@@ -274,16 +274,16 @@ describe("project helpers", () => {
       },
     };
 
-    const drums = resolveMidiTrackForTool(store.committed, "generateDrums", ["trk-vox"]);
+    const drums = resolveMidiTrackForTool(store.committed, "generateMidiDrums", ["trk-vox"]);
     expect(drums.kind).toBe("midi");
     expect(drums.name).toBe("Drums");
 
-    const bass = resolveMidiTrackForTool(store.committed, "generateBass", ["trk-vox"]);
+    const bass = resolveMidiTrackForTool(store.committed, "generateMidiBass", ["trk-vox"]);
     expect(bass.name).toBe("Bass");
   });
 
   it("falls back to first MIDI track when selection is empty", () => {
-    const track = resolveMidiTrackForTool(DEMO_PROJECT, "generateChords", []);
+    const track = resolveMidiTrackForTool(DEMO_PROJECT, "generateMidiChords", []);
     expect(track.kind).toBe("midi");
   });
 
@@ -293,7 +293,7 @@ describe("project helpers", () => {
       tracks: [DEMO_AUDIO_TRACK],
     };
     expect(() =>
-      resolveMidiTrackForTool(audioOnly, "generateDrums", []),
+      resolveMidiTrackForTool(audioOnly, "generateMidiDrums", []),
     ).toThrow(NoMidiTrackError);
   });
 

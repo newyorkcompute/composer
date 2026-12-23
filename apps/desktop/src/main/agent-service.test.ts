@@ -73,6 +73,78 @@ describe("AgentService", () => {
     );
   });
 
+  describe("MIDI tools", () => {
+    const user = (text: string) => ({ role: "user", text }) as const;
+    const assistant = (text: string) => ({ role: "assistant", text }) as const;
+
+    async function offersMidi(
+      turns: Array<{ role: "user" | "assistant"; text: string }>,
+      selectedTrackIds: string[] = [],
+    ) {
+      const streamText = vi.fn().mockReturnValue({
+        toUIMessageStream: async function* () {},
+      });
+      const service = new AgentService({
+        resolveConfig: async () => ({
+          apiKey: "sk-live",
+          baseURL: "https://api.openai.com/v1",
+          model: "gpt-5.4-mini",
+        }),
+        streamText,
+      });
+      await service.stream(
+        {
+          ...baseRequest,
+          context: { ...baseRequest.context, selectedTrackIds },
+          messages: turns.map(({ role, text }, index) => ({
+            id: `m${index}`,
+            role,
+            parts: [{ type: "text" as const, text }],
+          })),
+        },
+        { send: vi.fn() },
+      );
+      const { tools } = streamText.mock.calls[0]![0];
+      expect(tools.generateAudio).toBeDefined();
+      return tools.generateMidiDrums !== undefined;
+    }
+
+    it("are held back for a plain request, so it becomes audio", async () => {
+      expect(await offersMidi([user("Add four-on-the-floor drums")])).toBe(false);
+      expect(
+        await offersMidi([
+          user("Add drums"),
+          assistant("There is no MIDI track, so I made audio."),
+          user("Edit bars 5 to 8 to be louder"),
+          assistant("Done."),
+          user("Make a catchy lead melody"),
+        ]),
+      ).toBe(false);
+    });
+
+    it.each(["Give me MIDI chords", "Write a drum pattern I can edit", "Show me the notes"])(
+      "are offered for: %s",
+      async (text) => {
+        expect(await offersMidi([user(text)])).toBe(true);
+      },
+    );
+
+    it("are offered when the user accepts an offer of MIDI", async () => {
+      expect(
+        await offersMidi([
+          user("Add drums"),
+          assistant("No music key is set. Want MIDI instead?"),
+          user("Yes please"),
+        ]),
+      ).toBe(true);
+    });
+
+    it("are offered when a MIDI track is selected", async () => {
+      const { id } = baseRequest.context.tracks.find(({ kind }) => kind === "midi")!;
+      expect(await offersMidi([user("Continue this")], [id])).toBe(true);
+    });
+  });
+
   it("reports configured status from injected resolver", async () => {
     const service = new AgentService({
       getStatus: async () => ({ configured: true }),

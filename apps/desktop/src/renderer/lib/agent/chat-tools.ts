@@ -86,7 +86,6 @@ import {
   type TrackId,
   type AudioClip,
   type StoreAction,
-  projectReducer,
   resolveProject,
   sourceDurationForAudioClip,
 } from "@/lib/project";
@@ -1344,11 +1343,11 @@ export async function executeChatTool(
           deps,
         );
 
-      case "generateChords":
-      case "generateBass":
-      case "generateDrums":
-      case "generateMelodyContinuation":
-      case "generateDropPack":
+      case "generateMidiChords":
+      case "generateMidiBass":
+      case "generateMidiDrums":
+      case "generateMidiMelody":
+      case "generateMidiDropPack":
         return runMidiGenerationTool(
           name,
           input as Parameters<typeof runMidiGenerationTool>[1],
@@ -1483,20 +1482,20 @@ export async function executeChatTool(
 
       case "setTempo": {
         const { tempo } = input as { tempo: number };
-        const project = dispatchAndRead(deps, { type: "SET_TEMPO", tempo });
-        return { ok: true, tempo: project.tempo };
+        deps.dispatch({ type: "SET_TEMPO", tempo });
+        return { ok: true, tempo: deps.getStore().committed.tempo };
       }
 
       case "setKey": {
         const { key } = input as { key: never };
-        const project = dispatchAndRead(deps, { type: "SET_KEY", key });
-        return { ok: true, key: project.key };
+        deps.dispatch({ type: "SET_KEY", key });
+        return { ok: true, key: deps.getStore().committed.key };
       }
 
       case "setScale": {
         const { scale } = input as { scale: never };
-        const project = dispatchAndRead(deps, { type: "SET_SCALE", scale });
-        return { ok: true, scale: project.scale };
+        deps.dispatch({ type: "SET_SCALE", scale });
+        return { ok: true, scale: deps.getStore().committed.scale };
       }
 
       case "repeatClips": {
@@ -1750,20 +1749,14 @@ export async function executeChatTool(
   }
 }
 
-/** `getStore` only shows a change after React renders, so work out the result here. */
-function dispatchAndRead(deps: ChatToolDeps, action: StoreAction): Project {
-  const { committed } = projectReducer(deps.getStore(), action);
-  deps.dispatch(action);
-  return committed;
-}
-
 function changeSections(
   deps: ChatToolDeps,
   action: StoreAction,
   summary: string,
 ): ToolResult {
   const before = deps.getStore().committed;
-  const project = dispatchAndRead(deps, action);
+  deps.dispatch(action);
+  const project = deps.getStore().committed;
   const sections = project.sections.map(({ id, name, startBar, endBar }) => ({
     id,
     name,

@@ -23,13 +23,13 @@ Rules:
 - Keep replies concise, specific, and honest about generating a preview (not final audio editing).
 
 Allowed tools:
-- generateChords: diatonic chord pads or stabs
-- generateBass: root-focused bass grooves
-- generateDrums: drum patterns (four-on-the-floor, breakbeat, etc.)
-- generateMelodyContinuation: extend or continue existing melodic material, or write a new lead that fits the bass/chords in scope
-- generateDropPack: multi-track drop variations with several preview takes
+- generateMidiChords: diatonic chord pads or stabs
+- generateMidiBass: root-focused bass grooves
+- generateMidiDrums: drum patterns (four-on-the-floor, breakbeat, etc.)
+- generateMidiMelody: extend or continue existing melodic material, or write a new lead that fits the bass/chords in scope
+- generateMidiDropPack: multi-track drop variations with several preview takes
 
-Always return melodyDirection. For generateMelodyContinuation, return all five fields:
+Always return melodyDirection. For generateMidiMelody, return all five fields:
 - relationship: followBass | complementBass | independent (prompts like "goes with the bass" should prefer complementBass or followBass, not independent)
 - density: sparse | medium | dense
 - contour: arch | wave | descending | ascending | mixed

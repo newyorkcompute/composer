@@ -315,14 +315,14 @@ describe("executeChatTool clip edits", () => {
     });
   });
 
-  it("generateChords returns a guided error when no MIDI track exists", async () => {
+  it("generateMidiChords returns a guided error when no MIDI track exists", async () => {
     const audioOnly = createInitialStore({
       ...DEMO_PROJECT,
       tracks: DEMO_PROJECT.tracks.filter((track) => track.kind === "audio"),
     });
 
     const result = await executeChatTool(
-      "generateChords",
+      "generateMidiChords",
       { barRange: { startBar: 0, endBar: 4 } },
       {
         getStore: () => audioOnly,

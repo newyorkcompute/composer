@@ -101,7 +101,7 @@ describe("generative refinement loop", () => {
     const harness = createToolHarness(generativeLoopProject());
     const scopeBeforeGenerate = scopeFingerprint(harness.getStore().committed);
 
-    const generateResult = await harness.runTool("generateDrums", {
+    const generateResult = await harness.runTool("generateMidiDrums", {
       barRange: { startBar: 8, endBar: 16 },
       style: "fourOnFloor",
     });
@@ -173,14 +173,14 @@ describe("generative refinement loop", () => {
   it("returns affectedClips for the current generation only when preview layers merge", async () => {
     const harness = createToolHarness(generativeLoopProject());
 
-    await harness.runTool("generateDrums", { barRange: { startBar: 8, endBar: 16 } });
+    await harness.runTool("generateMidiDrums", { barRange: { startBar: 8, endBar: 16 } });
     const drumsTrack = resolveProject(harness.getStore()).tracks.find(
       (track) => track.id === "trk-drums" && track.kind === "midi",
     );
     const firstClipId =
       drumsTrack?.kind === "midi" ? drumsTrack.clips[0]?.id : undefined;
 
-    const bassResult = await harness.runTool("generateBass", {
+    const bassResult = await harness.runTool("generateMidiBass", {
       barRange: { startBar: 8, endBar: 16 },
     });
     expect(bassResult.affectedClips).toHaveLength(1);
@@ -191,8 +191,8 @@ describe("generative refinement loop", () => {
   it("selects both MIDI layers after a single apply of merged drums+bass preview", async () => {
     const harness = createToolHarness(generativeLoopProject());
 
-    await harness.runTool("generateDrums", { barRange: { startBar: 8, endBar: 16 } });
-    await harness.runTool("generateBass", { barRange: { startBar: 8, endBar: 16 } });
+    await harness.runTool("generateMidiDrums", { barRange: { startBar: 8, endBar: 16 } });
+    await harness.runTool("generateMidiBass", { barRange: { startBar: 8, endBar: 16 } });
 
     harness.dispatch({ type: "APPLY_PREVIEW" });
     const store = harness.getStore();
