@@ -1,4 +1,4 @@
-import { createGoogleGenerativeAI } from "@ai-sdk/google";
+import { createGoogle } from "@ai-sdk/google";
 import { generateText, Output } from "ai";
 
 import { GEMINI_CHAT_MODEL } from "@composer/desktop/shared/chat-provider";
@@ -43,7 +43,7 @@ export class AudioListeningService {
     const timeout = AbortSignal.timeout(LISTEN_TIMEOUT_MS);
     try {
       const { output } = await generateText({
-        model: createGoogleGenerativeAI({ apiKey, fetch: this.fetchImpl })(
+        model: createGoogle({ apiKey, fetch: this.fetchImpl })(
           GEMINI_CHAT_MODEL,
         ),
         providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
