@@ -76,6 +76,13 @@
         "command": "node apps/desktop/scripts/ui-audit/run.mjs"
       }
     },
+    "test-songs": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["package"],
+      "options": {
+        "command": "node --test --test-reporter=spec apps/desktop/scripts/song-tests/songs.test.mjs"
+      }
+    },
     "smoke-packaged": {
       "executor": "nx:run-commands",
       "dependsOn": ["package"],

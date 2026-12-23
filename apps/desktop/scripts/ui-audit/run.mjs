@@ -8,10 +8,11 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { desktopRoot, withComposer } from "../composer-app/app.mjs";
 import { ACCEPTED_AUDITS, ACCEPTED_ELEMENTS } from "./accepted.mjs";
-import { desktopRoot, withComposer } from "./app.mjs";
 import { runAxe, runLighthouseLoad, runLighthouseSnapshot } from "./checks.mjs";
 import { runDrawnContrast } from "./contrast.mjs";
+import { LOOP_FILE } from "./fixtures.mjs";
 import { SCENES } from "./scenes.mjs";
 
 const MIN_PERFORMANCE = 90;
@@ -19,6 +20,19 @@ const MIN_PERFORMANCE = 90;
 const SETTLE_MS = 400;
 
 const outputDir = path.join(desktopRoot, "ui-audit-report");
+
+/** A sample folder on the profile, so the browser has rows to audit. */
+function seedSampleLibrary(userDataDir) {
+  const samples = path.join(userDataDir, "Samples");
+  fs.mkdirSync(path.join(samples, "Drums"), { recursive: true });
+  fs.writeFileSync(path.join(samples, "Drums", "Kick Loop.wav"), LOOP_FILE.bytes);
+  fs.writeFileSync(
+    path.join(userDataDir, "sample-library.json"),
+    JSON.stringify({
+      roots: [{ path: samples, name: "Samples", addedAt: new Date().toISOString() }],
+    }),
+  );
+}
 
 async function auditScene(page, scene) {
   await scene.open(page);
@@ -97,7 +111,7 @@ const results = await withComposer(async (page) => {
     }
   }
   return [...audited, await auditLoad(page)];
-});
+}, { seedProfile: seedSampleLibrary });
 
 const problems = listProblems(results);
 const summary = [

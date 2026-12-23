@@ -1,0 +1,126 @@
+/**
+ * Makes songs in the real app and checks what comes out.
+ * Run it with `npm run test:songs`.
+ */
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { after, before, test } from "node:test";
+
+import { copyInspectableApp } from "../composer-app/main-process.mjs";
+import { withSongSession } from "./session.mjs";
+import { HIT_LEVEL, LEFT_HITS, NOTES, RIGHT_HITS, SONG_SECONDS } from "./song.mjs";
+import { findStarts, largestDifference, peak } from "./wav.mjs";
+
+/** A new track's volume, and the 3 dB that a centered track loses so panning keeps its loudness. */
+const TRACK_LEVEL = 0.85 * Math.SQRT1_2;
+/** A quarter of a decibel. */
+const LEVEL_TOLERANCE = 0.03;
+/** Two hits this close sound like one. */
+const HIT_TOLERANCE_SECONDS = 0.001;
+/** Piano recordings take a moment to get loud. */
+const NOTE_TOLERANCE_SECONDS = 0.03;
+/** About -60 dB. */
+const INAUDIBLE = 0.001;
+
+let app;
+let workDir;
+
+before(async () => {
+  app = await copyInspectableApp();
+  workDir = fs.mkdtempSync(path.join(os.tmpdir(), "composer-songs-"));
+});
+
+after(() => {
+  app?.remove();
+  if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
+});
+
+const openSession = (use) => withSongSession({ executable: app.executable, workDir }, use);
+
+function assertStarts(actual, expected, tolerance, what) {
+  const matches =
+    actual.length === expected.length &&
+    actual.every((start, index) => Math.abs(start - expected[index]) <= tolerance);
+  assert.ok(matches, `${what} should start at ${expected} s, but starts at ${actual} s`);
+}
+
+function assertLevel(actual, expected, what) {
+  assert.ok(
+    Math.abs(actual / expected - 1) <= LEVEL_TOLERANCE,
+    `${what} should peak at ${expected}, but peaks at ${actual}`,
+  );
+}
+
+test("an exported song has the right length, timing, loudness and stereo", async () => {
+  const song = await openSession(async (session) => {
+    await session.importSong();
+    await session.panHardRight("Keys");
+    return session.exportSong("sound-check.wav");
+  });
+
+  assert.equal(song.channels.length, 2);
+  assert.equal(song.seconds, SONG_SECONDS);
+
+  const loopEnd = NOTES[0] * song.sampleRate;
+  const [loopLeft, loopRight] = song.channels.map((channel) => channel.slice(0, loopEnd));
+  const [keysLeft, keysRight] = song.channels.map((channel) => channel.slice(loopEnd));
+  const notesInKeys = NOTES.map((note) => note - NOTES[0]);
+
+  // A hit on the wrong side shows up as a start that should not be there.
+  assertStarts(findStarts(loopLeft, song.sampleRate), LEFT_HITS, HIT_TOLERANCE_SECONDS, "Left hits");
+  assertStarts(findStarts(loopRight, song.sampleRate), RIGHT_HITS, HIT_TOLERANCE_SECONDS, "Right hits");
+  assertLevel(peak(loopLeft), HIT_LEVEL * TRACK_LEVEL, "The left side of the loop");
+  assertLevel(peak(loopRight), HIT_LEVEL * TRACK_LEVEL, "The right side of the loop");
+
+  assertStarts(findStarts(keysRight, song.sampleRate), notesInKeys, NOTE_TOLERANCE_SECONDS, "Piano notes");
+  assert.ok(peak(keysRight) > 0.1 && peak(keysRight) < 1, `Piano peaks at ${peak(keysRight)}`);
+  assert.ok(peak(keysLeft) < INAUDIBLE, `Piano panned right leaks ${peak(keysLeft)} to the left`);
+});
+
+test("a song survives import, edit, play, save, reopen and export", async () => {
+  const saved = path.join(workDir, "Demo.composer-project");
+  const moved = path.join(workDir, "moved", "Demo.composer-project");
+  const savedAgain = path.join(workDir, "again", "Demo.composer-project");
+
+  const before = await openSession(async (session) => {
+    await session.importSong();
+    await session.reverseLoop();
+    await session.panHardRight("Keys");
+    await session.addDevice("Keys", "Delay");
+    await session.setTempo(120, 100);
+    await session.muteAndUndo();
+    await session.playToBarThree();
+    const project = await session.saveAs(saved);
+    return { project, song: await session.exportSong("before.wav") };
+  });
+
+  const [loop, keys] = before.project.tracks;
+  assert.equal(before.project.name, "Demo");
+  assert.equal(before.project.tempo, 100);
+  assert.equal(loop.mute, false);
+  assert.notEqual(loop.clips[0].reversedFromBeats, undefined);
+  assert.equal(keys.pan, 1);
+  assert.deepEqual(keys.inserts.map(({ type }) => type), ["delay"]);
+  assert.equal(keys.clips[0].notes.length, NOTES.length);
+
+  // Moving the folder proves that the project carries its own audio.
+  fs.mkdirSync(path.dirname(moved));
+  fs.renameSync(saved, moved);
+
+  const reopened = await openSession(async (session) => {
+    await session.open(moved);
+    const project = await session.saveAs(savedAgain);
+    return { project, song: await session.exportSong("after.wav") };
+  });
+
+  assert.deepEqual(reopened.project, before.project);
+  assert.equal(reopened.song.seconds, before.song.seconds);
+  before.song.channels.forEach((channel, index) => {
+    assert.ok(peak(channel) > 0.1, `Channel ${index} of the first export is silent`);
+    const difference = largestDifference(channel, reopened.song.channels[index]);
+    assert.ok(difference < INAUDIBLE, `Channel ${index} changed by ${difference} after reopening`);
+  });
+});

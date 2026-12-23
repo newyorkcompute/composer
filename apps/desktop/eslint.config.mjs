@@ -11,8 +11,8 @@ export default defineConfig([
     extends: [js.configs.recommended, tseslint.configs.recommended],
   },
   {
-    // Half of each audit file runs in Node and half in the page it opens.
-    files: ["**/scripts/ui-audit/*.mjs"],
+    // These files run partly in Node and partly in the page they open.
+    files: ["**/scripts/{composer-app,song-tests,ui-audit}/*.mjs"],
     rules: { "no-undef": "off" },
   },
   globalIgnores(["**/.vite/**", "**/out/**"]),
