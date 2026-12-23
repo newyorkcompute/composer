@@ -2393,6 +2393,30 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   will-change: transform;
 }
 
+/* Lies over the clips, so it shows whichever of the two is on top. */
+.editor-clip-crossfade {
+  position: absolute;
+  z-index: 3;
+  top: 17px;
+  bottom: 4px;
+  left: var(--crossfade-left);
+  width: var(--crossfade-width);
+  background: rgb(0 0 0 / 45%);
+  color: var(--base-white);
+  pointer-events: none;
+}
+
+.editor-clip-crossfade svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The clip's edge follows the pointer while the song still holds the old one. */
+.editor-clip-row:has([data-audio-clip-preview-active]) .editor-clip-crossfade {
+  display: none;
+}
+
 .editor-waveform.is-loading {
   opacity: 0.35;
 }

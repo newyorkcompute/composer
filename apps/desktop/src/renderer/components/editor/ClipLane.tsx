@@ -29,6 +29,7 @@ import type { ArrangementDropGuide } from "@/lib/editor/drop-import-options";
 import { AudioGenerationDraftRange } from "./AudioGenerationDraftRange";
 import { ClipActionBar } from "./ClipActionBar";
 import { ClipBlock } from "./ClipBlock";
+import { ClipCrossfades } from "./ClipCrossfades";
 import { ClipLaneContextMenu } from "./ClipLaneContextMenu";
 import { ClipContextMenu } from "./ClipContextMenu";
 import { ClipLanePlayhead } from "./ClipLanePlayhead";
@@ -241,6 +242,12 @@ export function ClipLane({
                   />
                 );
               })}
+              {track.kind === "audio" && (
+                <ClipCrossfades
+                  clips={visibleClips as AudioClip[]}
+                  pixelsPerBeat={pixelsPerBeat}
+                />
+              )}
               {automationActive && automationUi.visible ? (
                 <TrackAutomationLane
                   track={track}

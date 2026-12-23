@@ -1,9 +1,9 @@
-import type { AudioClip } from "@/lib/project";
 import { computeAudioClipPlaybackTiming, type AudioClipPlaybackTiming } from "@composer/desktop/shared/audio-clip-playback-timing";
 import {
   buildClipEnvelopeAutomation,
   type EnvelopeAutomationPoint,
 } from "./clip-envelope";
+import type { CrossfadedAudioClip } from "./clip-crossfades";
 import type { PlaybackScheduleEvent } from "./playback-schedule";
 
 export type LiveAudioClipSchedule = {
@@ -13,7 +13,7 @@ export type LiveAudioClipSchedule = {
 };
 
 export function buildLiveAudioClipSchedule(
-  clip: AudioClip,
+  clip: CrossfadedAudioClip,
   event: Pick<
     PlaybackScheduleEvent,
     "timelineOffsetBeats" | "playDurationBeats" | "transportDelayBeats"
