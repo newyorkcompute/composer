@@ -1,8 +1,9 @@
 import { Midi } from "@tonejs/midi";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
+import { EMPTY_PROJECT } from "@/lib/project/empty";
 import { createProjectFile } from "@composer/desktop/shared/project-file";
-import { applyPatches, createEmptyMidiTrack, type StoreAction } from "@/lib/project";
+import { applyPatches, createEmptyMidiTrack, type Project, type StoreAction } from "@/lib/project";
 import { bumpProjectGeneration, createImportGuard } from "./import-guard";
 import {
   applyImportedAudio,
@@ -133,6 +134,18 @@ describe("applyImportedMidi", () => {
       type: "SET_SELECTION",
       selection: { trackIds: project.tracks.slice(-2).map((track) => track.id) },
     });
+  });
+
+  it("gives an empty project the file's tempo, in the same undo step", () => {
+    const importSong = (project: Project) => {
+      const { deps, committedPatches } = createDeps(project);
+      const data = createSongBytes();
+      const { caveat } = applyImportedMidi({ name: "song.mid", data }, {}, deps.getGuard(), deps);
+      expect(committedPatches()).toHaveLength(1);
+      return { caveat, tempo: applyPatches(project, committedPatches()[0] ?? []).tempo };
+    };
+    expect(importSong(EMPTY_PROJECT)).toEqual({ tempo: 90, caveat: null });
+    expect(importSong(DEMO_PROJECT).tempo).toBe(DEMO_PROJECT.tempo);
   });
 
   it("adds a drum file to a drum track, and never to another instrument", () => {

@@ -216,6 +216,8 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
           track.id === patch.trackId ? { ...track, ...patch.mix } : track,
         ),
       };
+    case "setTempo":
+      return { ...project, tempo: patch.tempo };
     case "extendProject":
       return {
         ...project,

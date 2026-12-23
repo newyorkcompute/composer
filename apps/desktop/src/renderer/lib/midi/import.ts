@@ -2,6 +2,8 @@ import { Midi, type Track as MidiFileTrack } from "@tonejs/midi";
 import { MAX_NOTES_PER_CLIP } from "@composer/desktop/shared/project-file";
 import {
   createNoteId,
+  MAX_TEMPO,
+  MIN_TEMPO,
   normalizeTrackName,
   type Beat,
   type MidiNote,
@@ -30,6 +32,8 @@ export type MidiFilePart = {
 
 export type MidiFileImport = {
   parts: MidiFilePart[];
+  /** The tempo to play it at: the file's in an empty project, otherwise the project's. */
+  tempo: number;
   /** What the project can't hold, as sentences without their subject, which is the file. */
   caveats: string[];
 };
@@ -37,7 +41,7 @@ export type MidiFileImport = {
 /** Read every track that has notes, starting at `startBeat` of the project. */
 export function readMidiFile(
   data: Uint8Array,
-  project: Pick<Project, "tempo" | "timeSignature">,
+  project: Pick<Project, "tempo" | "timeSignature" | "tracks">,
   startBeat: Beat,
 ): MidiFileImport {
   const midi = new Midi(data);
@@ -68,7 +72,11 @@ export function readMidiFile(
   });
   if (parts.length === 0) throw new MidiImportError("MIDI file contains no notes.");
 
-  return { parts, caveats: findCaveats(midi, project) };
+  const fileTempo = roundTempo(openingEvent(midi.header.tempos)?.bpm ?? project.tempo);
+  const adoptsTempo =
+    project.tracks.length === 0 && fileTempo >= MIN_TEMPO && fileTempo <= MAX_TEMPO;
+  const tempo = adoptsTempo ? fileTempo : project.tempo;
+  return { parts, tempo, caveats: findCaveats(midi, { ...project, tempo }) };
 }
 
 /**
@@ -135,12 +143,16 @@ function findCaveats(
 
 const LIST_FORMAT = new Intl.ListFormat("en-GB");
 
+function openingEvent<T extends { ticks: number }>(events: readonly T[]): T | undefined {
+  return events.findLast((event) => event.ticks === 0) ?? events[0];
+}
+
 /** The setting a file starts with, and whether it moves away from it later. */
 function openingAndChanges<T extends { ticks: number }>(
   events: readonly T[],
   describe: (event: T) => string,
 ): { opening?: string; changes: boolean } {
-  const first = events.findLast((event) => event.ticks === 0) ?? events[0];
+  const first = openingEvent(events);
   if (!first) return { changes: false };
   const opening = describe(first);
   return {

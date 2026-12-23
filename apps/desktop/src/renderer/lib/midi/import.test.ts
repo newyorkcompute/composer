@@ -1,7 +1,7 @@
 import { Midi } from "@tonejs/midi";
 import { describe, expect, it } from "vitest";
 import { MAX_NOTES_PER_CLIP } from "@composer/desktop/shared/project-file";
-import { EMPTY_PROJECT } from "@/lib/project/empty";
+import { DEMO_PROJECT } from "@/lib/project";
 import { MidiImportError, readMidiFile } from "./import";
 
 const PPQ = 480;
@@ -13,7 +13,8 @@ function createMidi(build: (midi: Midi) => void): Uint8Array {
   return midi.toArray();
 }
 
-const read = (data: Uint8Array, startBeat = 0) => readMidiFile(data, EMPTY_PROJECT, startBeat);
+const PROJECT = { ...DEMO_PROJECT, tempo: 120 };
+const read = (data: Uint8Array, startBeat = 0) => readMidiFile(data, PROJECT, startBeat);
 
 /** A file with one track, from its raw events, for shapes the library never writes. */
 function rawMidi(events: number[], { format = 0, division = [0x01, 0xe0] } = {}): Uint8Array {
@@ -56,6 +57,7 @@ describe("readMidiFile", () => {
         },
         expect.objectContaining({ name: "Kit", isDrums: true, durationBeats: 6.0625 }),
       ],
+      tempo: 120,
       caveats: [],
     });
   });
@@ -103,6 +105,17 @@ describe("readMidiFile", () => {
       "was written at 92 BPM and plays at your project's 120 BPM.",
       "is in 3/4 and your project is in 4/4, so the bar lines don't match.",
     ]);
+  });
+
+  it("leaves a tempo that Composer can't play, and says so", () => {
+    const data = createMidi((midi) => {
+      midi.header.setTempo(400);
+      midi.addTrack().addNote({ midi: 60, ticks: 0, durationTicks: PPQ });
+    });
+    expect(readMidiFile(data, { ...PROJECT, tracks: [] }, 0)).toMatchObject({
+      tempo: 120,
+      caveats: ["was written at 400 BPM and plays at your project's 120 BPM."],
+    });
   });
 
   it("does not mention controls that are only reset to zero", () => {

@@ -51,7 +51,7 @@ import type {
   ProjectStore,
   StoreAction,
 } from "./types";
-import { MAX_PROJECT_BARS, NOTE_NAMES, SCALE_NAMES } from "./types";
+import { MAX_PROJECT_BARS, MAX_TEMPO, MIN_TEMPO, NOTE_NAMES, SCALE_NAMES } from "./types";
 
 const MAX_HISTORY = 50;
 
@@ -420,7 +420,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
 
     case "SET_TEMPO": {
       if (!Number.isFinite(action.tempo)) return state;
-      const tempo = clamp(action.tempo, 20, 300);
+      const tempo = clamp(action.tempo, MIN_TEMPO, MAX_TEMPO);
       if (state.committed.tempo === tempo) return state;
       return withCommitted(state, (project) => ({ ...project, tempo }));
     }

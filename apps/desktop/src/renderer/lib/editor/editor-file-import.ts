@@ -152,7 +152,7 @@ export function applyImportedMidi(
 
   const project = deps.getProject();
   const startBeat = importStartBeat(project, options);
-  const { parts, caveats } = readMidiFile(imported.data, project, startBeat);
+  const { parts, tempo, caveats } = readMidiFile(imported.data, project, startBeat);
   if (project.tracks.length + parts.length > MAX_PROJECT_TRACKS) {
     throw new MidiImportError(
       `"${imported.name}" has ${parts.length} tracks, and a project can hold ${MAX_PROJECT_TRACKS} in total.`,
@@ -174,7 +174,12 @@ export function applyImportedMidi(
     project,
     fileName: imported.name,
   });
-  deps.dispatch({ type: "COMMIT_PATCHES", patches: [...extend, ...patches] });
+  const setTempo: ProjectPatch[] =
+    tempo === project.tempo ? [] : [{ type: "setTempo", tempo }];
+  deps.dispatch({
+    type: "COMMIT_PATCHES",
+    patches: [...setTempo, ...extend, ...patches],
+  });
   deps.dispatch({ type: "SET_SELECTION", selection });
   return { placement, caveat: describeCaveats(imported.name, caveats) };
 }
