@@ -170,7 +170,9 @@ export function useRecording(): {
         dispatch({ type: "SET_SELECTION", selection: result.selection });
         stagedAssetPathRef.current = null;
       } else {
-        const notes = midiRecorderRef.current?.finish() ?? [];
+        const heardBeat =
+          playbackEngine.getHeardPosition()?.beat ?? playbackEngine.getCurrentBeat();
+        const notes = midiRecorderRef.current?.finish(heardBeat) ?? [];
         const result = buildRecordedMidiApply({
           committed: store.committed,
           notes,
@@ -239,8 +241,7 @@ export function useRecording(): {
     importTokenRef.current = batch.token;
 
     midiRecorderRef.current = new MidiInputRecorder(
-      () =>
-        playbackEngine.getHeardPosition()?.beat ?? playbackEngine.getCurrentBeat(),
+      () => playbackEngine.getHeardPosition()?.beat ?? null,
     );
 
     try {

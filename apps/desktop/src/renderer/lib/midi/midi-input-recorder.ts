@@ -27,12 +27,13 @@ export type MIDIInputLike = {
 };
 
 export class MidiInputRecorder {
-  private readonly getCurrentBeat: () => Beat;
+  /** Null while the song is not being heard. Notes played then are ignored. */
+  private readonly getCurrentBeat: () => Beat | null;
   private readonly activeNotes = new Map<number, ActiveNote>();
   private readonly notes: MidiNote[] = [];
   private disposeMessageHandler: (() => void) | null = null;
 
-  constructor(getCurrentBeat: () => Beat) {
+  constructor(getCurrentBeat: () => Beat | null) {
     this.getCurrentBeat = getCurrentBeat;
   }
 
@@ -44,6 +45,7 @@ export class MidiInputRecorder {
     const note = data[1] ?? 0;
     const velocity = data[2] ?? 0;
     const currentBeat = beat ?? this.getCurrentBeat();
+    if (currentBeat === null) return;
 
     if (messageType === 0x90 && velocity > 0) {
       this.activeNotes.set(note, { startBeat: currentBeat, velocity });
@@ -64,8 +66,8 @@ export class MidiInputRecorder {
     }
   }
 
-  finish(atBeat?: Beat): MidiNote[] {
-    const endBeat = atBeat ?? this.getCurrentBeat();
+  /** Stop, ending any held notes at `endBeat`. */
+  finish(endBeat: Beat): MidiNote[] {
     for (const [pitch, active] of this.activeNotes) {
       this.notes.push({
         id: createNoteId("record"),
