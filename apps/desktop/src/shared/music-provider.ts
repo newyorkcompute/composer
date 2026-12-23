@@ -6,8 +6,7 @@
  * Google Lyria 4 uses Interactions API turns (`previous_interaction_id`) and
  * has different duration floors (~45s for lyria-4) and no finetunes.
  *
- * ElevenLabs is the default adapter. Lyria is a second MusicAudioProvider
- * with Gemini credentials; unsupported capabilities throw
+ * Lyria runs on the Gemini key. Unsupported capabilities throw
  * MusicCapabilityUnsupportedError.
  */
 
@@ -15,7 +14,14 @@ export const MUSIC_PROVIDER_IDS = ["elevenlabs", "lyria"] as const;
 
 export type MusicProviderId = (typeof MUSIC_PROVIDER_IDS)[number];
 
+/** Active when the user has neither picked a provider nor saved a key. */
 export const DEFAULT_MUSIC_PROVIDER_ID: MusicProviderId = "elevenlabs";
+
+/** Until the user picks a provider, the first of these with a key is active. */
+export const MUSIC_PROVIDER_PREFERENCE: readonly MusicProviderId[] = [
+  "lyria",
+  "elevenlabs",
+];
 
 export type MusicProviderCapability =
   | "promptGenerate"
@@ -59,7 +65,7 @@ export interface MusicProviderCapabilities {
   duration: MusicProviderDurationLimits;
 }
 
-/** ElevenLabs Music v2.5 — current Composer default. */
+/** ElevenLabs Music v2.5. */
 export const ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities =
   {
     promptGenerate: true,

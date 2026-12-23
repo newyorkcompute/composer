@@ -73,7 +73,7 @@ Open **Composer → Settings…** (`Cmd/Ctrl+,`) to add keys. They are encrypted
 
 Pick Gemini or OpenAI for chat in Settings. Until you pick one, Composer uses whichever has a key, and OpenAI if both do. MCP clients and the composition plan editor need neither.
 
-Pick Lyria or ElevenLabs for music in Settings or in the chat panel. ElevenLabs is the default.
+Pick Lyria or ElevenLabs for music in Settings or in the chat panel. Until you pick one, Composer uses whichever has a key, and Lyria if both do.
 
 | | Google Lyria | ElevenLabs |
 | --- | --- | --- |

@@ -54,7 +54,7 @@ export type StreamTextFn = typeof streamText;
 
 export interface AgentServiceDeps {
   chatProvider: Pick<ChatProviderService, "getStatus" | "resolveModel">;
-  getActiveMusicProviderId?: () => MusicProviderId;
+  getActiveMusicProviderId?: () => Promise<MusicProviderId>;
   streamText?: StreamTextFn;
 }
 
@@ -156,13 +156,13 @@ function toSafeErrorMessage(error: unknown, { redact }: ChatModel): string {
 export class AgentService {
   private readonly activeRequests = new Map<string, AbortController>();
   private readonly chatProvider: AgentServiceDeps["chatProvider"];
-  private readonly getActiveMusicProviderId: () => MusicProviderId;
+  private readonly getActiveMusicProviderId: () => Promise<MusicProviderId>;
   private readonly runStreamText: StreamTextFn;
 
   constructor(deps: AgentServiceDeps) {
     this.chatProvider = deps.chatProvider;
     this.getActiveMusicProviderId =
-      deps.getActiveMusicProviderId ?? (() => "elevenlabs");
+      deps.getActiveMusicProviderId ?? (async () => "elevenlabs");
     this.runStreamText = deps.streamText ?? streamText;
   }
 
@@ -192,7 +192,7 @@ export class AgentService {
       const result = this.runStreamText({
         model: chatModel.model,
         providerOptions: chatModel.providerOptions,
-        system: `${buildAgentSystemPrompt(this.getActiveMusicProviderId())}\n\n${formatProjectContext(request.context, request.contextRefs)}`,
+        system: `${buildAgentSystemPrompt(await this.getActiveMusicProviderId())}\n\n${formatProjectContext(request.context, request.contextRefs)}`,
         messages: await convertToModelMessages(request.messages as UIMessage[], {
           ignoreIncompleteToolCalls: true,
         }),

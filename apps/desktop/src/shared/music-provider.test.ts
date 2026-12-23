@@ -1,17 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  DEFAULT_MUSIC_PROVIDER_ID,
   ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES,
   LYRIA_MUSIC_PROVIDER_CAPABILITIES,
   musicProviderSupports,
 } from "./music-provider";
 
 describe("music-provider capabilities", () => {
-  it("defaults to elevenlabs", () => {
-    expect(DEFAULT_MUSIC_PROVIDER_ID).toBe("elevenlabs");
-  });
-
   it("marks ElevenLabs as supporting plans, stems, finetunes, and streaming", () => {
     expect(
       musicProviderSupports(

@@ -58,6 +58,9 @@ function patch(partial: Partial<MusicProviderSelectionSnapshot>): void {
   publish({ ...snapshot, ...partial });
 }
 
+/** A key that can't be read must not hide the other provider. Its Settings section shows why. */
+const unreadableKey = () => ({ configured: false });
+
 async function performLoad(generation: number): Promise<void> {
   if (!hasSettingsApi()) {
     if (generation !== loadGeneration) return;
@@ -75,8 +78,8 @@ async function performLoad(generation: number): Promise<void> {
     const settings = window.composer.settings;
     const [providerStatus, elevenLabsStatus, geminiStatus] = await Promise.all([
       settings.getMusicProvider(),
-      settings.getElevenLabs(),
-      settings.getGemini(),
+      settings.getElevenLabs().catch(unreadableKey),
+      settings.getGemini().catch(unreadableKey),
     ]);
     if (generation !== loadGeneration) return;
     publish({
@@ -141,7 +144,8 @@ export function refreshMusicProviderSelection(): Promise<void> {
 export async function selectMusicProvider(
   providerId: MusicProviderId,
 ): Promise<void> {
-  if (snapshot.isSelecting || providerId === snapshot.activeProviderId) {
+  // Picking the provider that is already active still counts: it makes the default a choice.
+  if (snapshot.isSelecting) {
     return;
   }
   if (!hasSettingsApi()) {

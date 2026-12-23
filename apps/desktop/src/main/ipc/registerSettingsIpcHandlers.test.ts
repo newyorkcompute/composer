@@ -27,8 +27,7 @@ const setGeminiApiKey = vi.fn();
 const removeGeminiApiKey = vi.fn();
 const testGeminiConnection = vi.fn();
 const getActiveProviderId = vi.fn();
-const setActiveProviderId = vi.fn();
-const setStoredProviderId = vi.fn();
+const selectMusicProvider = vi.fn();
 const selectChatProvider = vi.fn();
 
 const ELEVENLABS_STATUS = {
@@ -88,8 +87,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
     removeGeminiApiKey.mockReset();
     testGeminiConnection.mockReset();
     getActiveProviderId.mockReset();
-    setActiveProviderId.mockReset();
-    setStoredProviderId.mockReset();
+    selectMusicProvider.mockReset();
     getGeminiStatus.mockResolvedValue({
       configured: true,
       source: "stored",
@@ -106,8 +104,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
       secureStorageAvailable: true,
     });
     testGeminiConnection.mockResolvedValue({ ok: true });
-    getActiveProviderId.mockReturnValue("elevenlabs");
-    setStoredProviderId.mockImplementation(async (providerId: string) => providerId);
+    getActiveProviderId.mockResolvedValue("elevenlabs");
 
     const { registerSettingsIpcHandlers } = await import("./registerSettingsIpcHandlers");
     registerSettingsIpcHandlers(
@@ -132,11 +129,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
       } as never,
       {
         getActiveProviderId,
-        setActiveProviderId,
-      } as never,
-      {
-        get: vi.fn(),
-        set: setStoredProviderId,
+        select: selectMusicProvider,
       } as never,
       { select: selectChatProvider } as never,
     );
@@ -254,8 +247,10 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
 
     expect(setGeminiApiKey).toHaveBeenCalledWith("gem-test");
     expect(testGeminiConnection).toHaveBeenCalledOnce();
-    expect(setActiveProviderId).toHaveBeenCalledWith("lyria");
-    expect(setStoredProviderId).toHaveBeenCalledWith("lyria");
+    expect(selectMusicProvider).toHaveBeenCalledWith("lyria");
+    await expect(
+      handlers.get(IPC_CHANNELS.settingsGetMusicProvider)?.({}),
+    ).resolves.toEqual({ activeProviderId: "elevenlabs" });
   });
 
   it("saves only a chat provider it knows", async () => {

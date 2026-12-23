@@ -77,6 +77,22 @@ const INPAINT_INPUT = {
   providerSongId: "stored-song",
 };
 
+async function registerHandlers(registry: MusicRequestRegistry) {
+  const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
+  const { MusicProviderRegistry } = await import("../music-providers");
+  registerMusicIpcHandlers(
+    trustedWindow,
+    { importAudioFromBytes, deleteStagedAsset } as never,
+    new MusicProviderRegistry({
+      elevenLabsSettings: { resolveApiKey } as never,
+      geminiSettings: {} as never,
+      finetuneSelection: { resolveForGeneration } as never,
+      selection: { get: async () => "elevenlabs", set: vi.fn() },
+    }),
+    registry,
+  );
+}
+
 describe("registerMusicIpcHandlers", () => {
   let registry: MusicRequestRegistry;
 
@@ -128,14 +144,7 @@ describe("registerMusicIpcHandlers", () => {
       },
     });
 
-    const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
-    registerMusicIpcHandlers(
-      trustedWindow,
-      { importAudioFromBytes, deleteStagedAsset } as never,
-      { resolveApiKey } as never,
-      { resolveForGeneration } as never,
-      registry,
-    );
+    await registerHandlers(registry);
   });
 
   it("registers generate requests with abort signals and cleans them up", async () => {
@@ -479,14 +488,7 @@ describe("registerMusicIpcHandlers inpaint", () => {
       },
     });
 
-    const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
-    registerMusicIpcHandlers(
-      trustedWindow,
-      { importAudioFromBytes, deleteStagedAsset } as never,
-      { resolveApiKey } as never,
-      { resolveForGeneration } as never,
-      registry,
-    );
+    await registerHandlers(registry);
   });
 
   it("returns a confirmation envelope without importing audio", async () => {
@@ -754,14 +756,7 @@ describe("registerMusicIpcHandlers stem separation", () => {
         url: "composer-asset://drums.mp3",
       });
 
-    const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
-    registerMusicIpcHandlers(
-      trustedWindow,
-      { importAudioFromBytes, deleteStagedAsset } as never,
-      { resolveApiKey } as never,
-      { resolveForGeneration } as never,
-      registry,
-    );
+    await registerHandlers(registry);
   });
 
   it("returns confirmation without importing when confirmCost is false", async () => {
@@ -943,14 +938,7 @@ describe("registerMusicIpcHandlers generate with reference", () => {
       },
     });
 
-    const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
-    registerMusicIpcHandlers(
-      trustedWindow,
-      { importAudioFromBytes, deleteStagedAsset } as never,
-      { resolveApiKey } as never,
-      { resolveForGeneration } as never,
-      registry,
-    );
+    await registerHandlers(registry);
   });
 
   it("returns a confirmation envelope without importing audio", async () => {

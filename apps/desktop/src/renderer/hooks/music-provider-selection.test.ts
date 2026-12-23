@@ -160,6 +160,39 @@ describe("music-provider-selection", () => {
     expect(getMusicProviderSelectionSnapshot().activeProviderId).toBe("lyria");
   });
 
+  it("saves the active provider when the user picks it", async () => {
+    await loadMusicProviderSelection();
+
+    await selectMusicProvider("elevenlabs");
+
+    expect(window.composer.settings.setMusicProvider).toHaveBeenCalledWith(
+      "elevenlabs",
+    );
+  });
+
+  it("still shows the active provider when the other key can't be read", async () => {
+    vi.mocked(window.composer.settings.getMusicProvider).mockResolvedValue({
+      activeProviderId: "lyria",
+    });
+    vi.mocked(window.composer.settings.getElevenLabs).mockRejectedValue(
+      new Error("could not be decrypted"),
+    );
+    vi.mocked(window.composer.settings.getGemini).mockResolvedValue({
+      configured: true,
+      source: "stored",
+      secureStorageAvailable: true,
+    });
+
+    await loadMusicProviderSelection();
+
+    expect(getMusicProviderSelectionSnapshot()).toMatchObject({
+      activeProviderId: "lyria",
+      elevenLabsConfigured: false,
+      lyriaConfigured: true,
+      error: null,
+    });
+  });
+
   it("notifies subscribers when the active provider changes", async () => {
     const listener = vi.fn();
     subscribeMusicProviderSelection(listener);

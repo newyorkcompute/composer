@@ -61,7 +61,7 @@ describe("AgentService", () => {
     });
     const service = new AgentService({
       chatProvider,
-      getActiveMusicProviderId: () => "lyria",
+      getActiveMusicProviderId: async () => "lyria",
       streamText,
     });
 
