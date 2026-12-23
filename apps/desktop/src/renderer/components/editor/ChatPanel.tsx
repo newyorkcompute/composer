@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useEffectEvent } from "react";
+import { memo, useEffect, useEffectEvent, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import {
   MessageScroller,
@@ -11,6 +11,7 @@ import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
+import type { ChatRequest } from "@/lib/agent/chat-request";
 import { cn } from "@/lib/utils";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
@@ -40,7 +41,7 @@ export interface ChatPanelProps {
   onAudioReferenceConditioningTargetClear: () => void;
   onAudioStemSeparationTargetClear: () => void;
   /** A message another panel wants sent. */
-  chatRequest?: string | null;
+  chatRequest?: ChatRequest | null;
   onChatRequestHandled?: () => void;
   planOpenRequest?: import("@/hooks/useCompositionPlanEditorState").ExternalPlanOpenRequest | null;
   onPlanOpenRequestHandled?: () => void;
@@ -102,16 +103,19 @@ export const ChatPanel = memo(function ChatPanel({
     viewModel.handleSend(text);
   };
 
-  const sendChatRequest = useEffectEvent((text: string) => {
-    const draft = viewModel.prompt;
-    if (!inputDisabled) viewModel.handleSend(text);
+  const promptRef = useRef<HTMLTextAreaElement>(null);
+  const handleChatRequest = useEffectEvent(({ text, isDraft }: ChatRequest) => {
+    const typed = viewModel.prompt;
+    const canSend = !inputDisabled && !isDraft;
+    if (canSend) viewModel.handleSend(text);
     // Never lose what the user was typing.
-    if (inputDisabled || draft) viewModel.setPrompt(draft || text);
+    if (!canSend || typed) viewModel.setPrompt(typed || text);
+    if (isDraft) promptRef.current?.focus();
     onChatRequestHandled?.();
   });
   const isAgentLoading = availability.status === "loading";
   useEffect(() => {
-    if (chatRequest && !isAgentLoading) sendChatRequest(chatRequest);
+    if (chatRequest && !isAgentLoading) handleChatRequest(chatRequest);
   }, [chatRequest, isAgentLoading]);
 
   return (
@@ -198,6 +202,7 @@ export const ChatPanel = memo(function ChatPanel({
       />
 
       <ChatPanelComposerForm
+        promptRef={promptRef}
         prompt={viewModel.prompt}
         inputDisabled={inputDisabled}
         agentSendBlocked={agentSendBlocked}

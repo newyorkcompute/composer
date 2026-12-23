@@ -1,11 +1,9 @@
 "use client";
 
-import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { usePreviewActions } from "@/hooks/PreviewActionsProvider";
 import { useProjectStore } from "@/hooks/useProjectStore";
-import { playbackEngine } from "@/lib/audio/playback-engine";
-import { activeTakeFit, clipTakes, selectClipTake, type AudioClip, type ClipTake } from "@/lib/project";
+import { activeTakeFit, clipTakes, type AudioClip } from "@/lib/project";
 
 interface AudioEditorTakesProps {
   clip: AudioClip;
@@ -23,18 +21,6 @@ export function AudioEditorTakes({
   const takes = clipTakes(clip);
   const playing = activeTakeFit(clip).number;
   const hasChoice = takes.length > 1;
-
-  // Loaded ahead of time, so switching is instant while the song plays. The takes
-  // next to the playing one come first, in case they do not all fit in memory.
-  useEffect(() => {
-    const distance = (take: ClipTake) => Math.abs(take.number - playing);
-    playbackEngine.preloadTakes(
-      [...(clip.otherTakes ?? [])]
-        .sort((a, b) => distance(a) - distance(b))
-        .map(({ number }) => selectClipTake(clip, number)),
-    );
-  }, [clip, playing]);
-  useEffect(() => () => playbackEngine.preloadTakes([]), []);
 
   if (!canEdit || (!hasChoice && !clip.generationMetadata)) return null;
 

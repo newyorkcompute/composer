@@ -8,6 +8,7 @@ import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
+import type { ChatRequest } from "@/lib/agent/chat-request";
 import { ChatPanel } from "./ChatPanel";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 
@@ -19,7 +20,7 @@ export interface RightRailProps {
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
   audioStemSeparationTarget?: AudioStemSeparationTarget | null;
   /** A message another panel wants sent. */
-  chatRequest?: string | null;
+  chatRequest?: ChatRequest | null;
   onChatRequestHandled?: () => void;
   planOpenRequest?: import("@/hooks/useCompositionPlanEditorState").ExternalPlanOpenRequest | null;
   onPlanOpenRequestHandled?: () => void;

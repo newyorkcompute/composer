@@ -10,6 +10,7 @@ import {
 } from "@/hooks/useArrangementSession";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
+import { PreviewActionsProvider } from "@/hooks/PreviewActionsProvider";
 import { ProjectStoreProvider, useProjectStore } from "@/hooks/useProjectStore";
 import { createEmptyMidiTrack, type MidiClip } from "@/lib/project";
 import { ClipLane } from "./ClipLane";
@@ -21,6 +22,7 @@ vi.mock("@/lib/audio/playback-engine", async (importOriginal) => {
     playbackEngine: {
       ...actual.playbackEngine,
       getCurrentBeat: () => 0,
+      preloadTakes: () => undefined,
       subscribe: () => () => undefined,
     },
   };
@@ -78,16 +80,19 @@ function ClipLaneHarness({ seeded }: { seeded?: boolean }) {
       <ArrangementSessionProvider>
         <ScopeRangeSyncProvider>
           <ArrangementZoomProvider>
-            {seeded ? <SeedMidiClip /> : null}
-            <div
-              ref={scrollRef}
-              className="editor-clip-scroll-wrap"
-            >
-              <ClipLane
-                commands={createCommands()}
-                audioClipEdits={mockAudioClipEdits()}
-              />
-            </div>
+            <PreviewActionsProvider>
+              {seeded ? <SeedMidiClip /> : null}
+              <div
+                ref={scrollRef}
+                className="editor-clip-scroll-wrap"
+              >
+                <ClipLane
+                  commands={createCommands()}
+                  audioClipEdits={mockAudioClipEdits()}
+                  onChatRequest={vi.fn()}
+                />
+              </div>
+            </PreviewActionsProvider>
           </ArrangementZoomProvider>
         </ScopeRangeSyncProvider>
       </ArrangementSessionProvider>

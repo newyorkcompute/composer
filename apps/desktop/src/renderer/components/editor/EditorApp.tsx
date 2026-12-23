@@ -42,6 +42,7 @@ import {
   createEmptyMidiTrack,
   nextNumberedTrackName,
 } from "@/lib/project";
+import { TRY_AGAIN_REQUEST, type ChatRequest } from "@/lib/agent/chat-request";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ExternalPlanOpenRequest } from "@/hooks/useCompositionPlanEditorState";
 import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
@@ -288,18 +289,23 @@ function EditorAppInner() {
     [clearAudioInpaintTarget, clearAudioReferenceConditioningTarget, clearAudioStemSeparationTarget, openComposer],
   );
 
-  const [chatRequest, setChatRequest] = useState<string | null>(null);
+  const [chatRequest, setChatRequest] = useState<ChatRequest | null>(null);
   const handleChatRequestHandled = useCallback(() => setChatRequest(null), []);
 
   /** The selected clip goes with the message, so the chat knows what to redo. */
-  const handleTryAgain = useCallback(() => {
+  const handleChatRequest = useCallback((request: ChatRequest) => {
     setAudioGenerationTarget(null);
     clearAudioInpaintTarget();
     clearAudioReferenceConditioningTarget();
     clearAudioStemSeparationTarget();
-    setChatRequest("Try again");
+    setChatRequest(request);
     openComposer();
   }, [clearAudioInpaintTarget, clearAudioReferenceConditioningTarget, clearAudioStemSeparationTarget, openComposer]);
+
+  const handleTryAgain = useCallback(
+    () => handleChatRequest(TRY_AGAIN_REQUEST),
+    [handleChatRequest],
+  );
 
   const handleOpenInpaintSelection = useCallback(
     (target: Parameters<typeof openAudioInpaintTarget>[0]) => {
@@ -479,6 +485,7 @@ function EditorAppInner() {
                 onAudioGenerationDraftRangeChange={handleAudioGenerationRangeChange}
                 onGenerateAudioHere={handleOpenAudioGeneration}
                 onClipOpen={openBottomEditor}
+                onChatRequest={handleChatRequest}
                 onOpenTrack={openBottomEditor}
                 trackHeaderWidth={trackHeaderWidth}
                 trackHeaderSizeBounds={trackHeaderSizeBounds}

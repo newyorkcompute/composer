@@ -2811,6 +2811,66 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   z-index: 6;
 }
 
+/*
+ * The bar sticks to the edges of the view while part of its clip is in it. This area
+ * ends soon after the clip, so the bar scrolls away with it, and never reaches past the
+ * arrangement, which would add scrollbars. A spacer puts the bar in place, because a
+ * margin would stop it from sticking to the right.
+ */
+.editor-clip-action-area {
+  --clip-action-bar-height: 2rem;
+  --clip-action-area-height: calc(
+    var(--clip-row-top) + var(--clip-row-height) + var(--clip-action-bar-height) + 0.25rem
+  );
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-end;
+  width: min(
+    calc(var(--clip-right) * var(--editor-horizontal-zoom-preview-scale, 1) + 10rem),
+    100%
+  );
+  height: min(var(--clip-action-area-height), 100%);
+  pointer-events: none;
+}
+
+.editor-clip-action-area[data-side="above"] {
+  --clip-action-area-height: calc(var(--clip-row-top) - 0.25rem);
+}
+
+.editor-clip-action-area::before {
+  content: "";
+  flex: 0 0 calc(var(--clip-left) * var(--editor-horizontal-zoom-preview-scale, 1));
+}
+
+.editor-clip-action-bar {
+  position: sticky;
+  right: 0.5rem;
+  bottom: 0.5rem;
+  left: 0.5rem;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.125rem;
+  height: var(--clip-action-bar-height);
+  padding: 0.1875rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-floating);
+  background: var(--surface-chrome-elevated);
+  color: var(--foreground);
+  box-shadow: var(--shadow-floating);
+  pointer-events: auto;
+}
+
+.editor-clip-action-separator {
+  width: 1px;
+  height: 1rem;
+  margin-inline: 0.125rem;
+  background: var(--border-strong);
+}
+
 .editor-clip-drop-guide {
   position: absolute;
   z-index: 5;
