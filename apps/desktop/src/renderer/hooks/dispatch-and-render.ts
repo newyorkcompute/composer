@@ -1,3 +1,4 @@
+// react-doctor-disable-next-line react-doctor/no-flush-sync -- the app has no View Transitions, and tools need the rendered change
 import { flushSync } from "react-dom";
 import type { StoreAction } from "@/lib/project";
 
