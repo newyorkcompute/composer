@@ -51,6 +51,10 @@ function TrackVolumeControl({
   );
 }
 
+function TrackPanControl({ className, ...props }: React.ComponentProps<"div">) {
+  return <div className={cn("editor-track-pan-knob", className)} {...props} />;
+}
+
 function ClipEdgeHandle({
   zone,
   className,
@@ -70,4 +74,10 @@ function ClipEdgeHandle({
   );
 }
 
-export { ClipEdgeHandle, TrackDevicesButton, TrackMixButton, TrackVolumeControl };
+export {
+  ClipEdgeHandle,
+  TrackDevicesButton,
+  TrackMixButton,
+  TrackPanControl,
+  TrackVolumeControl,
+};

@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/tooltip";
 import {
   formatTrackVolumeDb,
+  formatTrackVolumeValue,
   linearTrackVolumeToDb,
   TRACK_VOLUME_DB_STEP,
   TRACK_VOLUME_MAX_DB,
@@ -20,6 +21,7 @@ import type { StoreAction, Track } from "@/lib/project";
 import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
 import { getAutomationLane } from "@composer/desktop/shared/track-automation";
 import { TrackLevelMeter } from "../TrackLevelMeter";
+import { PanKnob } from "./PanKnob";
 
 function stopRowOverlay(event: { stopPropagation: () => void }) {
   event.stopPropagation();
@@ -48,12 +50,10 @@ export function TrackRowMixControls({ track, dispatch, automationUi }: TrackRowM
   const [draftVolumeDb, setDraftVolumeDb] = useState(() =>
     linearTrackVolumeToDb(track.volume),
   );
-  const [draftPan, setDraftPan] = useState(track.pan);
   const [isVolumeHovered, setIsVolumeHovered] = useState(false);
   const [isVolumeFocused, setIsVolumeFocused] = useState(false);
   const [isDraggingVolume, setIsDraggingVolume] = useState(false);
   const isDraggingVolumeRef = useRef(false);
-  const isDraggingPanRef = useRef(false);
   const isVolumeTooltipOpen =
     isVolumeHovered || isVolumeFocused || isDraggingVolume;
 
@@ -62,16 +62,10 @@ export function TrackRowMixControls({ track, dispatch, automationUi }: TrackRowM
     setDraftVolumeDb(linearTrackVolumeToDb(track.volume));
   }, [track.volume]);
 
-  useEffect(() => {
-    if (isDraggingPanRef.current) return;
-    setDraftPan(track.pan);
-  }, [track.pan]);
-
   const beginVolumeDrag = (event: { stopPropagation: () => void }) => {
     stopRowOverlay(event);
     isDraggingVolumeRef.current = true;
     setIsDraggingVolume(true);
-    setDraftVolumeDb(linearTrackVolumeToDb(track.volume));
   };
 
   const cancelVolumeDrag = () => {
@@ -91,55 +85,8 @@ export function TrackRowMixControls({ track, dispatch, automationUi }: TrackRowM
     });
   };
 
-  const beginPanDrag = (event: { stopPropagation: () => void }) => {
-    stopRowOverlay(event);
-    isDraggingPanRef.current = true;
-    setDraftPan(track.pan);
-  };
-
-  const cancelPanDrag = () => {
-    isDraggingPanRef.current = false;
-    setDraftPan(track.pan);
-  };
-
-  const commitPan = ([pan]: number[]) => {
-    isDraggingPanRef.current = false;
-    setDraftPan(pan);
-    dispatch({
-      type: "SET_TRACK_PAN",
-      trackId: track.id,
-      pan,
-    });
-  };
-
   return (
     <div className="editor-track-mix-controls">
-      <div className="editor-track-pan-control">
-        <span className="editor-track-pan-label" aria-hidden>
-          Pan
-        </span>
-        <Slider
-          editor="pan"
-          min={-1}
-          max={1}
-          step={0.01}
-          value={[draftPan]}
-          title={baselineTooltip(track, "track.pan", automationUi)}
-          onValueChange={([pan]) => setDraftPan(pan)}
-          onValueCommit={commitPan}
-          onPointerDown={beginPanDrag}
-          onDoubleClick={stopRowOverlay}
-          onKeyDown={(event) => {
-            event.stopPropagation();
-            if (event.key === "Escape") {
-              event.preventDefault();
-              cancelPanDrag();
-            }
-          }}
-          onBlur={cancelPanDrag}
-          aria-label={`${track.name} pan`}
-        />
-      </div>
       <Tooltip open={isVolumeTooltipOpen}>
         <TooltipTrigger
           render={
@@ -188,6 +135,15 @@ export function TrackRowMixControls({ track, dispatch, automationUi }: TrackRowM
           {baselineTooltip(track, "track.volume", automationUi) ?? formatTrackVolumeDb(draftVolumeDb)}
         </TooltipContent>
       </Tooltip>
+      <span className="editor-track-volume-value" aria-hidden>
+        {formatTrackVolumeValue(draftVolumeDb)}
+      </span>
+      <PanKnob
+        label={`${track.name} pan`}
+        value={track.pan}
+        hint={baselineTooltip(track, "track.pan", automationUi)}
+        onCommit={(pan) => dispatch({ type: "SET_TRACK_PAN", trackId: track.id, pan })}
+      />
     </div>
   );
 }

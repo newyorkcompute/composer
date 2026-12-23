@@ -139,12 +139,7 @@ export function TrackAutomationPopover({
             />
           }
         >
-          A
-          {activeCount > 0 ? (
-            <span className="editor-track-automation-count" aria-hidden>
-              {activeCount}
-            </span>
-          ) : null}
+          A{activeCount > 0 ? ` ${activeCount}` : null}
         </TooltipTrigger>
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>

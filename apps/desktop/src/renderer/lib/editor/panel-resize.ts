@@ -24,8 +24,8 @@ export const COMPOSER_LAYOUT_BREAKPOINT = 680;
 /** Viewport width where the browser stacks above the arrangement. Matches the 900px media query. */
 export const BROWSER_LAYOUT_BREAKPOINT = 900;
 
-export const TRACK_HEADER_DEFAULT_WIDTH = 200;
-export const TRACK_HEADER_MIN_WIDTH = 160;
+export const TRACK_HEADER_DEFAULT_WIDTH = 236;
+export const TRACK_HEADER_MIN_WIDTH = 200;
 export const TRACK_HEADER_CLIP_MIN_WIDTH = 320;
 export const TRACK_HEADER_MAX_WIDTH_CAP = 480;
 
