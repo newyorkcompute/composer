@@ -1,4 +1,5 @@
 import { addSectionToProject } from "./section-mutations";
+import { withNewTrackColor } from "./track-colors";
 import type {
   AudioClip,
   AudioTrack,
@@ -121,9 +122,9 @@ export function applyPatches(
 export function applyPatch(project: Project, patch: ProjectPatch): Project {
   switch (patch.type) {
     case "addMidiTrack":
-      return { ...project, tracks: [...project.tracks, patch.track] };
+      return { ...project, tracks: [...project.tracks, withNewTrackColor(project.tracks, patch.track)] };
     case "addAudioTrack":
-      return { ...project, tracks: [...project.tracks, patch.track] };
+      return { ...project, tracks: [...project.tracks, withNewTrackColor(project.tracks, patch.track)] };
     case "addAudioClip":
       return mapAudioTrack(project, patch.trackId, (track) => ({
         ...track,

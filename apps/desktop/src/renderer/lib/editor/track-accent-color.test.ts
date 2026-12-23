@@ -4,52 +4,18 @@ import {
   deriveTrackHeaderAccentFromClips,
   resolveTrackAccentColor,
   resolveTrackHeaderAccentColor,
-  trackAccentSlot,
   TRACK_ACCENT_SLOT_COUNT,
 } from "./track-accent-color";
 
-describe("trackAccentSlot", () => {
-  const projectIds = ["trk-drums", "trk-chords", "trk-lead", "trk-bass"];
-
-  it("is stable for the same track id within a project", () => {
-    expect(trackAccentSlot("trk-drums", projectIds)).toBe(
-      trackAccentSlot("trk-drums", projectIds),
-    );
-  });
-
-  it("stays within the accent palette", () => {
-    for (const id of projectIds) {
-      const slot = trackAccentSlot(id, projectIds);
-      expect(slot).toBeGreaterThanOrEqual(0);
-      expect(slot).toBeLessThan(TRACK_ACCENT_SLOT_COUNT);
-    }
-  });
-
-  it("does not depend on visual list order — only the id set", () => {
-    const visualOrder = ["trk-lead", "trk-drums", "trk-bass", "trk-chords"];
-    const reordered = ["trk-bass", "trk-chords", "trk-drums", "trk-lead"];
-    for (const id of projectIds) {
-      expect(trackAccentSlot(id, visualOrder)).toBe(trackAccentSlot(id, reordered));
-    }
-  });
-
-  it("gives distinct slots to sibling tracks when possible", () => {
-    const slots = projectIds.map((id) => trackAccentSlot(id, projectIds));
-    expect(new Set(slots).size).toBe(projectIds.length);
-  });
-
-  it("falls back to an id hash when no project list is provided", () => {
-    expect(trackAccentSlot("trk-drums")).toBe(trackAccentSlot("trk-drums"));
-    expect(trackAccentSlot("trk-drums")).toBeGreaterThanOrEqual(0);
-    expect(trackAccentSlot("trk-drums")).toBeLessThan(TRACK_ACCENT_SLOT_COUNT);
-  });
-});
-
 describe("resolveTrackAccentColor", () => {
-  it("returns the matching CSS custom property", () => {
-    const ids = ["trk-chords", "trk-drums"];
-    const slot = trackAccentSlot("trk-chords", ids);
-    expect(resolveTrackAccentColor("trk-chords", ids)).toBe(`var(--track-${slot})`);
+  it("returns the CSS custom property of the track's color", () => {
+    expect(resolveTrackAccentColor({ colorSlot: 3 })).toBe("var(--track-3)");
+  });
+
+  it("wraps a color saved by a version with more of them", () => {
+    expect(resolveTrackAccentColor({ colorSlot: TRACK_ACCENT_SLOT_COUNT + 1 })).toBe(
+      "var(--track-1)",
+    );
   });
 });
 
@@ -90,20 +56,13 @@ describe("deriveTrackHeaderAccentFromClips", () => {
 });
 
 describe("resolveTrackHeaderAccentColor", () => {
-  const projectIds = ["trk-a", "trk-b"];
-
-  it("falls back to the stable accent when clips are ambiguous", () => {
-    expect(
-      resolveTrackHeaderAccentColor({ id: "trk-a", clips: [{}] }, projectIds),
-    ).toBe(resolveTrackAccentColor("trk-a", projectIds));
+  it("falls back to the track's color when clips are ambiguous", () => {
+    expect(resolveTrackHeaderAccentColor({ colorSlot: 2, clips: [{}] })).toBe("var(--track-2)");
   });
 
   it("uses the shared clip swatch for a single colored region", () => {
     expect(
-      resolveTrackHeaderAccentColor(
-        { id: "trk-a", clips: [{ color: PALETTE.coral }] },
-        projectIds,
-      ),
+      resolveTrackHeaderAccentColor({ colorSlot: 2, clips: [{ color: PALETTE.coral }] }),
     ).toBe(PALETTE.coral);
   });
 });

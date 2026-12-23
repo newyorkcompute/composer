@@ -69,10 +69,6 @@ export function TrackList({
     [project, reorderPreview],
   );
   const tracks = displayProject.tracks;
-  const projectTrackIds = useMemo(
-    () => project.tracks.map((track) => track.id),
-    [project.tracks],
-  );
   const resolveAccentColor = useCallback(
     (trackId: TrackId) =>
       findTrackHeaderAccentColor(trackId, tracksRef.current) ?? "var(--gray-500)",
@@ -198,7 +194,7 @@ export function TrackList({
               isSelected={selectedTrackIdSet.has(track.id)}
               isDragging={isDragging}
               isAudible={isTrackAudible(track, tracks)}
-              accentColor={resolveTrackHeaderAccentColor(track, projectTrackIds)}
+              accentColor={resolveTrackHeaderAccentColor(track)}
               trackRowHeight={trackRowHeight}
               dispatch={dispatch}
               onSelectTrack={onSelectTrack}

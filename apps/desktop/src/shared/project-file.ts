@@ -269,6 +269,7 @@ const legacyV10TrackBaseSchema = trackBaseSchema.extend({
 
 const currentTrackBaseSchema = trackBaseSchema.extend({
   automation: trackAutomationSchema,
+  colorSlot: z.number().int().min(0).max(255).optional(),
 });
 
 const legacyV10MidiTrackSchema = legacyV10TrackBaseSchema.extend({
