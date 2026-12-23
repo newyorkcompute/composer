@@ -129,14 +129,25 @@ describe("AgentService", () => {
       },
     );
 
-    it("are offered when the user accepts an offer of MIDI", async () => {
+    const offer = assistant("No music key is set. Want MIDI instead?");
+
+    it("are offered once the user accepts an offer of MIDI", async () => {
+      const accepted = [user("Add drums"), offer, user("Yes please")];
+      expect(await offersMidi(accepted)).toBe(true);
       expect(
-        await offersMidi([
-          user("Add drums"),
-          assistant("No music key is set. Want MIDI instead?"),
-          user("Yes please"),
-        ]),
+        await offersMidi([...accepted, assistant("Done."), user("Now a bassline")]),
       ).toBe(true);
+    });
+
+    it.each([
+      ["the user declines", [user("Add drums"), offer, user("No, make a pad")]],
+      [
+        "the assistant only mentions MIDI",
+        [user("Add drums"), assistant("I made audio, not MIDI."), user("OK, add a pad")],
+      ],
+      ["the user rules MIDI out", [user("Add drums, not MIDI")]],
+    ])("are held back when %s", async (_when, turns) => {
+      expect(await offersMidi(turns)).toBe(false);
     });
 
     it("are offered when a MIDI track is selected", async () => {

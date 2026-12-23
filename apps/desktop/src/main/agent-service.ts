@@ -88,7 +88,11 @@ export function buildAgentSystemPrompt(
   );
 }
 
-const MIDI_REQUEST = /\b(midi|notes?|editable|i can edit)\b/i;
+const MIDI_REQUEST =
+  /(?<!\b(?:no|not|without|instead of|don['’]t (?:want|use|make)) )\bmidi\b|\b(?:notes?|editable|i can edit)\b/i;
+const MIDI_OFFER = /\bmidi\b[^.!?]*\?/i;
+const ACCEPTANCE =
+  /^\W*(?:yes|yeah|yep|sure|ok|okay|please|go ahead|go for it|do it|do that|sounds good)\b/i;
 
 function messageText(message: UIMessage | undefined): string {
   return (message?.parts ?? [])
@@ -97,18 +101,20 @@ function messageText(message: UIMessage | undefined): string {
 }
 
 /**
- * Whether MIDI has come up: the user asked for it, the assistant just offered it,
- * or a MIDI track is selected. Told only in words, the model still answers "add drums"
- * with MIDI.
+ * Whether MIDI has come up: the user asked for it, said yes to an offer of it, or
+ * has a MIDI track selected. Told only in words, the model still answers "add
+ * drums" with MIDI.
  */
 function isMidiWanted({ messages, context }: AgentStreamRequest): boolean {
-  const lastUserIndex = messages.findLastIndex(({ role }) => role === "user");
   return (
-    messages.some(
-      (message, index) =>
-        (message.role === "user" || index === lastUserIndex - 1) &&
-        MIDI_REQUEST.test(messageText(message)),
-    ) ||
+    messages.some((message, index) => {
+      if (message.role !== "user") return false;
+      const text = messageText(message);
+      return (
+        MIDI_REQUEST.test(text) ||
+        (ACCEPTANCE.test(text) && MIDI_OFFER.test(messageText(messages[index - 1])))
+      );
+    }) ||
     // Not `contextRefs`: only the first step of a turn has those.
     context.tracks.some(
       ({ id, kind }) => kind === "midi" && context.selectedTrackIds.includes(id),
