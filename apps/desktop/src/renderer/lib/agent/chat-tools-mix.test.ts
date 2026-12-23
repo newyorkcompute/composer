@@ -1,0 +1,147 @@
+import { describe, expect, it } from "vitest";
+
+import { executeChatTool } from "@/lib/agent/chat-tools";
+import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import { trackVolumeDbToLinear } from "@/lib/audio/track-volume";
+import { DEMO_PROJECT, type Track, type TrackAutomationLane } from "@/lib/project";
+import { createInitialStore, projectReducer } from "@/lib/project/store";
+import { AGENT_TOOL_DEFINITIONS } from "@composer/desktop/shared/agent-tools";
+
+const DRUMS = "trk-drums";
+const CHORDS = "trk-chords";
+
+function setup(drums: Partial<Pick<Track, "locked" | "automation" | "volume">> = {}) {
+  let store = createInitialStore({
+    ...DEMO_PROJECT,
+    tracks: DEMO_PROJECT.tracks.map((track) =>
+      track.id === DRUMS ? { ...track, volume: 1, ...drums } : track,
+    ),
+  });
+  const deps: ChatToolDeps = {
+    getStore: () => store,
+    dispatch: (action) => {
+      store = projectReducer(store, action);
+    },
+    getProjectGeneration: () => 0,
+  };
+  return {
+    deps,
+    mix: (...tracks: unknown[]) => executeChatTool("mixTracks", { tracks }, deps),
+    track: (id = DRUMS) => store.committed.tracks.find((track) => track.id === id)!,
+    store: () => store,
+  };
+}
+
+function curve(target: TrackAutomationLane["target"], ...values: number[]): TrackAutomationLane {
+  return {
+    target,
+    enabled: true,
+    interpolation: "linear",
+    points: values.map((value, index) => ({ id: `ap-${index}`, beat: index * 4, value })),
+  };
+}
+
+describe("mixTracks", () => {
+  it("turns a track down and leaves the rest of its mix alone", async () => {
+    const { mix, track } = setup();
+    const before = track();
+    const result = await mix({ trackId: DRUMS, changeVolumeDb: -6 });
+
+    expect(result).toMatchObject({ ok: true, tracks: [{ id: DRUMS, volumeDb: -6 }] });
+    expect(track()).toEqual({ ...before, volume: expect.closeTo(0.501, 3) });
+  });
+
+  it("reverts every track of one request with one undo", async () => {
+    const { deps, mix, track, store } = setup();
+    const before = store().committed.tracks;
+    await mix(
+      { trackId: DRUMS, volumeDb: -3, pan: -0.25 },
+      { trackId: CHORDS, reverb: { wet: 0.4 } },
+    );
+    expect(track().volume).toBeCloseTo(trackVolumeDbToLinear(-3));
+    expect(track().pan).toBe(-0.25);
+    expect(track(CHORDS).inserts.reverb).toMatchObject({ bypass: false, wet: 0.4 });
+
+    deps.dispatch({ type: "UNDO" });
+    expect(store().committed.tracks).toEqual(before);
+  });
+
+  it("turns an effect off and keeps its settings", async () => {
+    const { mix, track } = setup();
+    await mix({ trackId: DRUMS, eq: { lowDb: 4 } });
+    const result = await mix({ trackId: DRUMS, eq: { enabled: false } });
+    expect(track().inserts.eq).toMatchObject({ bypass: true, lowDb: 4 });
+    expect(result).toMatchObject({ tracks: [{ effects: {} }] });
+  });
+
+  it("moves a volume curve with the fader", async () => {
+    const { mix, track } = setup({ automation: [curve("track.volume", 1, 0.5)] });
+    await mix({ trackId: DRUMS, changeVolumeDb: -20 });
+    expect(track().volume).toBeCloseTo(0.1);
+    expect(track().automation[0]!.points.map(({ value }) => value)).toEqual([
+      expect.closeTo(0.1),
+      expect.closeTo(0.05),
+    ]);
+  });
+
+  it("stops at the loudest fader level and reports it", async () => {
+    const { mix } = setup();
+    expect(await mix({ trackId: DRUMS, changeVolumeDb: 20 })).toMatchObject({
+      tracks: [{ volumeDb: 6 }],
+    });
+  });
+
+  it.each([
+    ["an unknown track", {}, { trackId: "missing", pan: 0 }, /not found/],
+    ["effects on a locked track", { locked: true }, { trackId: DRUMS, eq: { lowDb: 1 } }, /locked/],
+    [
+      "a level that a curve would override",
+      { automation: [curve("track.volume", 1)] },
+      { trackId: DRUMS, volumeDb: -3 },
+      /changeVolumeDb/,
+    ],
+    [
+      "a pan that a curve would override",
+      { automation: [curve("track.pan", 1)] },
+      { trackId: DRUMS, pan: 0 },
+      /automation/i,
+    ],
+  ])("changes nothing at all for %s", async (_name, drums, change, error) => {
+    const { mix, store } = setup(drums);
+    const before = store();
+    const result = await mix({ trackId: CHORDS, pan: 0.5 }, change);
+    expect(result).toMatchObject({ ok: false, error: expect.stringMatching(error) });
+    expect(store()).toBe(before);
+  });
+
+  it("shows the mix in the project overview", async () => {
+    const { deps, mix } = setup({ automation: [curve("track.volume", 1)] });
+    await mix({ trackId: DRUMS, pan: 0.5, compressor: { ratio: 4 } });
+    const overview = (await executeChatTool("getProjectOverview", {}, deps)) as {
+      tracks: Array<{ id: string }>;
+    };
+    expect(overview.tracks.find(({ id }) => id === DRUMS)).toMatchObject({
+      solo: false,
+      mix: {
+        volumeDb: 0,
+        pan: 0.5,
+        effects: { compressor: { ratio: 4 } },
+        automated: ["track.volume"],
+      },
+    });
+  });
+});
+
+describe("mixTracks input", () => {
+  const { inputSchema } = AGENT_TOOL_DEFINITIONS.mixTracks;
+  it.each([
+    [{ pan: 0.2 }, true],
+    [{ reverb: { enabled: false } }, true],
+    [{}, false],
+    [{ volumeDb: -3, changeVolumeDb: -3 }, false],
+    [{ eq: { lowDb: 40 } }, false],
+    [{ eq: { bypass: false } }, false],
+  ])("%j is valid: %s", (change, valid) => {
+    expect(inputSchema.safeParse({ tracks: [{ trackId: DRUMS, ...change }] }).success).toBe(valid);
+  });
+});
