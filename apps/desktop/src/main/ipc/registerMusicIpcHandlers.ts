@@ -34,10 +34,7 @@ import {
   musicRequestIdSchema,
 } from "../../shared/music-generation-schema";
 import { IPC_CHANNELS } from "../../shared/ipc";
-import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
-import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
 import {
-  createMusicProviderRegistry,
   MusicCapabilityUnsupportedError,
   type MusicProviderRegistry,
 } from "../music-providers";
@@ -164,13 +161,8 @@ function assetBasename(
 export function registerMusicIpcHandlers(
   trustedWindow: TrustedWindow,
   service: ProjectService,
-  settings: ElevenLabsSettingsService,
-  finetuneSelection: MusicFinetuneSelectionService,
+  musicProviders: MusicProviderRegistry,
   registry: MusicRequestRegistry = defaultMusicRequestRegistry,
-  musicProviders: MusicProviderRegistry = createMusicProviderRegistry({
-    elevenLabsSettings: settings,
-    finetuneSelection,
-  }),
 ): void {
   ipcMain.handle(IPC_CHANNELS.musicGenerate, async (event, input: unknown) => {
     trustedWindow(event);
@@ -181,7 +173,7 @@ export function registerMusicIpcHandlers(
       requestId: request.requestId,
       channel: IPC_CHANNELS.musicProgress,
     });
-    const provider = musicProviders.getActive();
+    const provider = await musicProviders.getActive();
     try {
       const { promptPathMaxMs } = provider.capabilities.duration;
       if ("prompt" in request && request.musicLengthMs > promptPathMaxMs) {
@@ -242,7 +234,7 @@ export function registerMusicIpcHandlers(
     trustedWindow(event);
     const request = musicInpaintRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
-    const provider = musicProviders.getActive();
+    const provider = await musicProviders.getActive();
     try {
       const outcome = await provider.inpaint(request, {
         signal,
@@ -294,7 +286,7 @@ export function registerMusicIpcHandlers(
       trustedWindow(event);
       const request = musicReferenceConditioningRequestSchema.parse(input);
       const signal = registry.register(request.requestId);
-      const provider = musicProviders.getActive();
+      const provider = await musicProviders.getActive();
       try {
         const outcome = await provider.generateWithReference(request, {
           signal,
@@ -346,7 +338,8 @@ export function registerMusicIpcHandlers(
     const request = musicLayerRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
     try {
-      return await musicProviders.getActive().addLayer(request, { signal });
+      const provider = await musicProviders.getActive();
+      return await provider.addLayer(request, { signal });
     } catch (error) {
       if (
         error instanceof MusicCancelledError ||
@@ -364,7 +357,7 @@ export function registerMusicIpcHandlers(
     trustedWindow(event);
     const request = musicStemSeparationRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
-    const provider = musicProviders.getActive();
+    const provider = await musicProviders.getActive();
     try {
       const outcome = await provider.separateStems(request, {
         signal,
@@ -407,7 +400,7 @@ export function registerMusicIpcHandlers(
     trustedWindow(event);
     const request = musicPlanRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
-    const provider = musicProviders.getActive();
+    const provider = await musicProviders.getActive();
     try {
       const plan = await provider.draftPlan(request, { signal });
       if (signal.aborted) {

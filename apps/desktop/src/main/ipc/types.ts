@@ -1,7 +1,6 @@
 import type { BrowserWindow } from "electron";
 
 import type { AgentService } from "../agent-service";
-import type { MusicProviderId } from "../../shared/music-provider";
 import type { ChatProviderService } from "../chat-provider-service";
 import type { ChatStore } from "../chat-store";
 import type { EditorMcpServer } from "../mcp/editor-mcp-server";
@@ -9,7 +8,6 @@ import type { RendererEditorToolBridge } from "../mcp/renderer-tool-bridge";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { GeminiSettingsService } from "../gemini-settings-service";
 import type { MusicProviderRegistry } from "../music-providers";
-import type { ProviderSelectionStore } from "../provider-selection-store";
 import type { OpenAiSettingsService } from "../openai-settings-service";
 import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
 import type { MusicFinetuneService } from "../music-finetune-service";
@@ -36,7 +34,6 @@ export interface RegisterIpcHandlersDeps {
   settings: ElevenLabsSettingsService;
   geminiSettings: GeminiSettingsService;
   musicProviders: MusicProviderRegistry;
-  musicProviderSelection: ProviderSelectionStore<MusicProviderId>;
   chatProvider: ChatProviderService;
   openAiSettings: OpenAiSettingsService;
   finetuneService: MusicFinetuneService;

@@ -22,7 +22,7 @@ export function MusicProviderSettingsSection() {
       </h2>
       <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
         Generation, inpaint, and reference conditioning use the selected
-        backend. ElevenLabs remains the default.
+        backend. Until you pick one, Composer uses whichever has a key.
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
         <Button

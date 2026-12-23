@@ -19,7 +19,7 @@ import { ElevenLabsCredentialStore } from "./main/elevenlabs-credential-store";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { GeminiCredentialStore } from "./main/gemini-credential-store";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
-import { createMusicProviderRegistry } from "./main/music-providers";
+import { MusicProviderRegistry } from "./main/music-providers";
 import { OpenAiCredentialStore } from "./main/openai-credential-store";
 import { OpenAiSettingsService } from "./main/openai-settings-service";
 import { ProviderSelectionStore } from "./main/provider-selection-store";
@@ -495,10 +495,6 @@ app.whenReady().then(async () => {
     safeStorage,
   );
   const geminiSettingsService = new GeminiSettingsService(geminiCredentialStore);
-  const musicProviderSelection = new ProviderSelectionStore(
-    path.join(app.getPath("userData"), "music-provider-selection.json"),
-    musicProviderIdSchema,
-  );
   const openAiCredentialStore = new OpenAiCredentialStore(
     app.getPath("userData"),
     safeStorage,
@@ -512,11 +508,14 @@ app.whenReady().then(async () => {
     finetuneSelectionStore,
     finetuneService,
   );
-  const musicProviders = createMusicProviderRegistry({
+  const musicProviders = new MusicProviderRegistry({
     elevenLabsSettings: settingsService,
     finetuneSelection: finetuneSelectionService,
     geminiSettings: geminiSettingsService,
-    activeProviderId: await musicProviderSelection.get(),
+    selection: new ProviderSelectionStore(
+      path.join(app.getPath("userData"), "music-provider-selection.json"),
+      musicProviderIdSchema,
+    ),
   });
   const chatProvider = new ChatProviderService({
     openAi: openAiSettingsService,
@@ -554,7 +553,6 @@ app.whenReady().then(async () => {
     settings: settingsService,
     geminiSettings: geminiSettingsService,
     musicProviders,
-    musicProviderSelection,
     chatProvider,
     openAiSettings: openAiSettingsService,
     finetuneService,

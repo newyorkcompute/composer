@@ -1,14 +1,12 @@
 import { ipcMain } from "electron";
 
 import { chatProviderIdSchema } from "../../shared/chat-provider";
-import type { MusicProviderId } from "../../shared/music-provider";
 import { musicProviderIdSchema } from "../../shared/music-provider-settings";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { ChatProviderService } from "../chat-provider-service";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { GeminiSettingsService } from "../gemini-settings-service";
 import type { MusicProviderRegistry } from "../music-providers";
-import type { ProviderSelectionStore } from "../provider-selection-store";
 import type { OpenAiSettingsService } from "../openai-settings-service";
 import type { TrustedWindow } from "./trusted-window";
 
@@ -18,7 +16,6 @@ export function registerSettingsIpcHandlers(
   openAiSettings: OpenAiSettingsService,
   geminiSettings: GeminiSettingsService,
   musicProviders: MusicProviderRegistry,
-  musicProviderSelection: ProviderSelectionStore<MusicProviderId>,
   chatProvider: ChatProviderService,
 ): void {
   ipcMain.handle(IPC_CHANNELS.settingsGetElevenLabs, (event) => {
@@ -75,17 +72,16 @@ export function registerSettingsIpcHandlers(
     return geminiSettings.testConnection();
   });
 
-  ipcMain.handle(IPC_CHANNELS.settingsGetMusicProvider, (event) => {
+  ipcMain.handle(IPC_CHANNELS.settingsGetMusicProvider, async (event) => {
     trustedWindow(event);
-    return { activeProviderId: musicProviders.getActiveProviderId() };
+    return { activeProviderId: await musicProviders.getActiveProviderId() };
   });
   ipcMain.handle(
     IPC_CHANNELS.settingsSetMusicProvider,
     async (event, providerId: unknown) => {
       trustedWindow(event);
       const activeProviderId = musicProviderIdSchema.parse(providerId);
-      musicProviders.setActiveProviderId(activeProviderId);
-      await musicProviderSelection.set(activeProviderId);
+      await musicProviders.select(activeProviderId);
       return { activeProviderId };
     },
   );

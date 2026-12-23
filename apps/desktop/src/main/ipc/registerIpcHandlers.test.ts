@@ -53,12 +53,7 @@ describe("registerIpcHandlers", () => {
       sampleLibrary: {} as never,
       settings: {} as never,
       geminiSettings: {} as never,
-      musicProviders: {
-        getActiveProviderId: () => "elevenlabs",
-        setActiveProviderId: () => undefined,
-        getActive: () => ({}),
-      } as never,
-      musicProviderSelection: { get: async () => "elevenlabs", set: async () => "elevenlabs" } as never,
+      musicProviders: {} as never,
       chatProvider: {} as never,
       openAiSettings: {} as never,
       finetuneService: {} as never,
