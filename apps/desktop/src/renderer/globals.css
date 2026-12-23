@@ -3096,7 +3096,9 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   position: absolute;
   z-index: 3;
   right: 0;
-  width: 14px;
+  /* Leaves room to grab and move a short clip. */
+  width: min(14px, 25%);
+  overflow: hidden;
   opacity: 0;
   transition: opacity 80ms var(--ease-out), background 80ms var(--ease-out);
   touch-action: none;
