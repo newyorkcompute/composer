@@ -16,86 +16,51 @@
    * Color system — two tiers.
    * Primitives name a hue + step and are never used in components.
    * Semantics name a role and are the only tier rules should reference.
-   * Ramps are OKLCH hex with hue held constant and chroma peaked at 500.
+   * Colors are written in OKLCH: lightness, chroma, hue. A ramp holds its hue.
+   * Track colors share a lightness band, so dark text reads on every one.
    * Neutrals carry all of the chrome: near-black panels on a darker ground,
    * separated by gaps. Bright color is kept for the music, one hue per track.
    */
 
-  --neutral-50: #ececef;
-  --neutral-100: #dedee3;
-  --neutral-200: #cfcfd6;
-  --neutral-300: #b9b9c1;
-  --neutral-400: #a2a2ab;
-  --neutral-500: #5e5e68;
-  --neutral-600: #2b2b31;
-  --neutral-700: #1d1d22;
-  --neutral-800: #131316;
-  --neutral-900: #0a0a0c;
-  --neutral-950: #060607;
+  --neutral-50: oklch(0.944 0.004 286);
+  --neutral-100: oklch(0.902 0.007 286);
+  --neutral-200: oklch(0.857 0.01 286);
+  --neutral-300: oklch(0.788 0.011 286);
+  --neutral-400: oklch(0.715 0.013 286);
+  --neutral-500: oklch(0.485 0.016 286);
+  --neutral-600: oklch(0.292 0.011 286);
+  --neutral-700: oklch(0.233 0.01 286);
+  --neutral-800: oklch(0.188 0.006 286);
+  --neutral-900: oklch(0.146 0.004 286);
+  --neutral-950: oklch(0.123 0.003 286);
 
-  --green-50: #eefae8;
-  --green-100: #daf0d0;
-  --green-200: #b8dfa5;
-  --green-300: #8dc86d;
-  --green-400: #6cbe35;
-  --green-500: #66c800;
-  --green-600: #439b00;
-  --green-700: #2d6e00;
-  --green-800: #1c4300;
-  --green-900: #112504;
-  --green-950: #071103;
+  --green-400: oklch(0.722 0.1869 135.5);
+  --green-500: oklch(0.743 0.219 135.4);
 
-  --yellow-50: #f7f5ee;
-  --yellow-100: #f3f1e2;
-  --yellow-200: #f1ebc9;
-  --yellow-300: #efe3a5;
-  --yellow-400: #eeda74;
-  --yellow-500: #e9ce39;
-  --yellow-600: #bba52b;
-  --yellow-700: #7f7230;
-  --yellow-800: #4f4827;
-  --yellow-900: #272416;
-  --yellow-950: #0f0d07;
+  --yellow-400: oklch(0.884 0.125 98.5);
+  --yellow-500: oklch(0.85 0.16 98.4);
+  --yellow-800: oklch(0.4 0.051 98);
 
-  --red-50: #ffefea;
-  --red-100: #ffdcd3;
-  --red-200: #ffbbac;
-  --red-300: #ff907a;
-  --red-400: #f75d42;
-  --red-500: #fc401f;
-  --red-600: #ca1900;
-  --red-700: #910e00;
-  --red-800: #580d02;
-  --red-900: #2f0904;
-  --red-950: #160402;
+  --red-400: oklch(0.676 0.194 32);
+  --red-500: oklch(0.652 0.228 32.2);
 
-  --pink-50: #fdf2f6;
-  --pink-100: #f6e2e9;
-  --pink-200: #e9c6d4;
-  --pink-300: #d8a3b8;
-  --pink-400: #e199b8;
-  --pink-500: #fea8cd;
-  --pink-600: #c87d9e;
-  --pink-700: #8f5870;
-  --pink-800: #583645;
-  --pink-900: #311f26;
-  --pink-950: #180f13;
+  --pink-500: oklch(0.826 0.11 352);
 
-  --track-0: #f0a63c;
-  --track-1: #f2796a;
-  --track-2: #36c5a4;
-  --track-3: #a68cf5;
-  --track-4: #62b2f2;
-  --track-5: #ee82bb;
-  --track-6: #bdd65a;
+  --track-0: oklch(0.779 0.145 72);
+  --track-1: oklch(0.712 0.152 28.7);
+  --track-2: oklch(0.741 0.128 173.4);
+  --track-3: oklch(0.707 0.151 293.6);
+  --track-4: oklch(0.739 0.122 244.7);
+  --track-5: oklch(0.742 0.147 348.4);
+  --track-6: oklch(0.833 0.152 119.4);
 
   --color-bg-page: var(--neutral-900);
-  --color-bg-lane: #0e0e11;
+  --color-bg-lane: oklch(0.165 0.006 286);
   --color-bg-surface: var(--neutral-800);
   --color-bg-raised: var(--neutral-700);
   --color-bg-sunken: var(--neutral-950);
   --color-bg-hover: var(--neutral-600);
-  --color-bg-selected: #212126;
+  --color-bg-selected: oklch(0.25 0.009 286);
   --color-bg-overlay: color-mix(in oklab, var(--neutral-950) 72%, transparent);
 
   --color-text-primary: var(--neutral-50);
@@ -104,9 +69,9 @@
   --color-text-inverse: var(--neutral-900);
   --color-text-on-accent: var(--neutral-900);
 
-  --color-border-subtle: #1c1c21;
-  --color-border: #26262c;
-  --color-border-strong: #36363e;
+  --color-border-subtle: oklch(0.229 0.01 286);
+  --color-border: oklch(0.271 0.011 286);
+  --color-border-strong: oklch(0.336 0.014 286);
   --color-border-focus: var(--neutral-100);
   --color-separator: var(--color-border-subtle);
 
@@ -125,6 +90,7 @@
   --color-warning-border: var(--yellow-400);
   --color-warning-solid: var(--yellow-500);
   --color-warning-text: var(--yellow-400);
+  --color-warning-shade: var(--yellow-800);
 
   --color-danger-subtle: color-mix(in oklab, var(--red-500) 14%, transparent);
   --color-danger-border: var(--red-400);
@@ -132,7 +98,9 @@
   --color-danger-text: var(--red-400);
 
   --color-selection: var(--neutral-100);
-  --color-grid-line: #45454e;
+  --color-clip-muted-wash: var(--neutral-500);
+  --color-key-edge: var(--neutral-950);
+  --color-grid-line: oklch(0.394 0.015 286);
   --color-ruler-mark: var(--neutral-400);
   --color-lane-volume: var(--track-4);
   --color-lane-pan: var(--track-3);
@@ -1097,8 +1065,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-cycle-band.is-enabled .editor-cycle-body {
-  background: color-mix(in oklab, var(--color-warning-solid) 78%, var(--yellow-800));
-  border-color: color-mix(in oklab, var(--color-warning-solid) 72%, var(--yellow-800));
+  background: color-mix(in oklab, var(--color-warning-solid) 78%, var(--color-warning-shade));
+  border-color: color-mix(in oklab, var(--color-warning-solid) 72%, var(--color-warning-shade));
   box-shadow:
     inset 0 1px rgb(255 255 255 / 20%),
     inset 0 -1px rgb(0 0 0 / 28%);
@@ -1158,7 +1126,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-cycle-band.is-enabled .editor-cycle-handle::after {
-  background: color-mix(in oklab, var(--color-warning-solid) 74%, var(--yellow-800));
+  background: color-mix(in oklab, var(--color-warning-solid) 74%, var(--color-warning-shade));
 }
 
 .editor-cycle-handle.is-start::after {
@@ -2195,7 +2163,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   inset: 0;
   z-index: 5;
   border-radius: inherit;
-  background: color-mix(in oklab, var(--neutral-500) 42%, transparent);
+  background: color-mix(in oklab, var(--color-clip-muted-wash) 42%, transparent);
   pointer-events: none;
 }
 
@@ -3593,7 +3561,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   width: var(--key-width);
   height: 60%;
   transform: translateX(-50%);
-  border: 1px solid var(--neutral-950);
+  border: 1px solid var(--color-key-edge);
   border-top: 0;
   background: var(--gray-700);
   color: var(--color-text-primary);

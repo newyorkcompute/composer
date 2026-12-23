@@ -10,6 +10,11 @@ export default defineConfig([
     files: ["**/*.{js,mjs,ts,tsx}"],
     extends: [js.configs.recommended, tseslint.configs.recommended],
   },
+  {
+    // Half of each audit file runs in Node and half in the page it opens.
+    files: ["**/scripts/ui-audit/*.mjs"],
+    rules: { "no-undef": "off" },
+  },
   globalIgnores(["**/.vite/**", "**/out/**"]),
   {
     files: ["**/*.{ts,tsx}"],
@@ -61,7 +66,22 @@ export default defineConfig([
     },
   },
   {
-    // Colors live in custom properties. Black and white are fine for shadows.
+    // Canvas code reads its colors from the tokens in globals.css.
+    files: ["src/renderer/**/*.ts", "**/src/renderer/**/*.ts"],
+    ignores: ["**/*.test.ts", "**/lib/ui/palette.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector:
+            "Literal[value=/^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?[(](?!0 0 0|255 255 255).*)$/i]",
+          message: "Read a color token from globals.css instead.",
+        },
+      ],
+    },
+  },
+  {
+    // Colors live in custom properties, in OKLCH. Black and white are fine for shadows.
     files: ["**/*.css"],
     plugins: { css },
     language: "css/css",
@@ -70,13 +90,28 @@ export default defineConfig([
       "no-restricted-syntax": [
         "error",
         {
-          selector: "Declaration[property!=/^--/] Hash",
+          // The parser leaves the value of a custom property as raw text.
+          selector:
+            "Declaration[property=/^--/] > Raw[value=/#[0-9a-f]{3,8}\\b|\\b(rgb|hsl)a?[(](?!0 0 0|255 255 255)|\\b(hwb|lab|lch|oklab)[(]/i]",
+          message: "Write color tokens in oklch().",
+        },
+        {
+          selector: "Hash",
           message: "Use a color token instead of a hex color.",
         },
         {
           selector:
-            "Declaration[property!=/^--/] Function[name=/^(rgba?|hsla?|hwb|lab|lch|oklab|oklch)$/] > Number:first-child[value!=/^(0|255)$/]",
+            "Function[name=/^(rgba?|hsla?|hwb|lab|lch|oklab)$/] > Number:first-child[value!=/^(0|255)$/]",
           message: "Use a color token instead of a raw color.",
+        },
+        {
+          selector: "Declaration[property!=/^--/] Function[name=oklch] > Number:first-child",
+          message: "Use a color token instead of a raw color.",
+        },
+        {
+          selector:
+            "Declaration[property!=/^--/] Function[name=var] > Identifier[name=/^--(neutral|green|yellow|red|pink)-[0-9]+$/]",
+          message: "Use a token named for its role. Ramp steps only feed those tokens.",
         },
       ],
     },

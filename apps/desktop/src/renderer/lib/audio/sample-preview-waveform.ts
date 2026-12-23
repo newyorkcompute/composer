@@ -37,7 +37,7 @@ export function paintPreviewWaveform(
   ctx.clearRect(0, 0, width, height);
 
   const styles = getComputedStyle(canvas);
-  const played = styles.getPropertyValue("--clip-audio").trim() || "#7eb6ff";
+  const played = styles.getPropertyValue("--clip-audio").trim();
   const rest = "rgb(255 255 255 / 32%)";
   const peakCount = peaks ? peaks.length / 2 : 0;
   if (!peaks || peakCount === 0) {

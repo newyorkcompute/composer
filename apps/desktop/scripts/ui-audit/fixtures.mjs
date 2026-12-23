@@ -3,13 +3,19 @@ import toneMidi from "@tonejs/midi";
 const SAMPLE_RATE = 22_050;
 const WAV_HEADER_BYTES = 44;
 
-/** Four bars of eighth notes on one track named Keys. */
+/** Four bars of eighth notes, loud to soft, on one track named Keys. */
 function midiSong() {
   const midi = new toneMidi.Midi();
   const track = midi.addTrack();
   track.name = "Keys";
   for (let step = 0; step < 16; step += 1) {
-    track.addNote({ midi: 60 + [0, 4, 7, 11][step % 4], time: step / 2, duration: 0.45 });
+    track.addNote({
+      midi: 60 + [0, 4, 7, 11][step % 4],
+      time: step / 2,
+      duration: 0.45,
+      // Softer notes are drawn fainter.
+      velocity: [1, 0.7, 0.45, 0.2][step % 4],
+    });
   }
   return Buffer.from(midi.toArray());
 }

@@ -11,6 +11,7 @@ import path from "node:path";
 import { ACCEPTED_AUDITS, ACCEPTED_ELEMENTS } from "./accepted.mjs";
 import { desktopRoot, withComposer } from "./app.mjs";
 import { runAxe, runLighthouseLoad, runLighthouseSnapshot } from "./checks.mjs";
+import { runDrawnContrast } from "./contrast.mjs";
 import { SCENES } from "./scenes.mjs";
 
 const MIN_PERFORMANCE = 90;
@@ -24,6 +25,7 @@ async function auditScene(page, scene) {
   await page.waitForSelector(scene.shows, { visible: true });
   await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
   await page.screenshot({ path: path.join(outputDir, `${scene.id}.png`) });
+  const contrast = await runDrawnContrast(page);
   const axe = await runAxe(page);
   const lighthouse = await runLighthouseSnapshot(page);
   // Lighthouse must have scored the surface, not the window after it closed.
@@ -34,8 +36,8 @@ async function auditScene(page, scene) {
     name: scene.id,
     scores: lighthouse.scores,
     needsReview: axe.needsReview,
-    problems: [...axe.problems, ...lighthouse.problems],
-    accepted: axe.accepted.union(lighthouse.accepted),
+    problems: [...contrast.problems, ...axe.problems, ...lighthouse.problems],
+    accepted: contrast.accepted.union(axe.accepted).union(lighthouse.accepted),
   };
 }
 

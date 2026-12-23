@@ -32,6 +32,13 @@ After an interface change, run `npm run audit:ui`, which scores accessibility an
 
 Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making real ones.
 
+# Colors
+
+- Every color is a token in `:root` of `apps/desktop/src/renderer/globals.css`, written in `oklch()`. Lint rejects hex and other raw colors elsewhere.
+- Rules use tokens named for their role, such as `--color-text-secondary`. Lint rejects ramp steps such as `--neutral-500` there. If a role has no token, add one.
+- Track colors stay in one lightness band so dark text reads on them. `palette.test.ts` checks that, and that `PALETTE`, the hex copy saved in projects, matches. Songs keep the hex they were saved with, so a changed value does not reach them.
+- `npm run audit:ui` measures the contrast of text as drawn, at WCAG AA. For anything it can't see, follow the `better-colors` skill.
+
 # Agent delegation
 
 In Cursor, delegate small, well-scoped implementation tasks to the `composer-2.5` model. Planning, architecture decisions, and final synthesis stay with the parent session's model. Do not hardcode a frontier-model slug.

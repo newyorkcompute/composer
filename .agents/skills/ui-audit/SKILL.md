@@ -11,7 +11,7 @@ npm run audit:ui
 
 This packages the app, opens it on an empty profile, and walks it through the scenes in `apps/desktop/scripts/ui-audit/scenes.mjs`. It takes about 90 seconds, and CI runs it in `verify`. On Linux without a display it starts `xvfb-run` itself. It sends no paid requests.
 
-Each scene gets every axe rule plus a Lighthouse snapshot of the window as it stands, so an open menu counts. The last row, `app-load`, times a real load in the app's own window. Reports and a screenshot per scene land in `apps/desktop/ui-audit-report`.
+Each scene gets a contrast check of its text as drawn, every axe rule and a Lighthouse snapshot of the window as it stands, so an open menu counts. The last row, `app-load`, times a real load in the app's own window. Reports and a screenshot per scene land in `apps/desktop/ui-audit-report`.
 
 ## What fails
 
@@ -29,6 +29,8 @@ SEO and agentic browsing are not scored. They ask for search metadata and `llms.
 - Load is timed without simulated network delay, since the app loads from disk. Compare runs from the same machine only.
 - "Needs a person" counts what axe could not decide, mostly text over a drawn background. It does not fail the run.
 
+- `color-contrast` findings that say "drawn text" come from `contrast.mjs`, which reads the text and what is behind it from screenshots. It covers what axe leaves undecided: names on clips and notes, piano keys, and anything dimmed. Text in a disabled control is exempt.
+
 ## Fixing a finding
 
 1. Open `<scene>.html` in the report folder. It names the element and links to the rule.
@@ -43,5 +45,6 @@ Add one when you add a panel, menu or dialog. Give it an `open` step, a `shows` 
 
 ## Not covered
 
+- Contrast of shapes without text: waveforms, meters, slider tracks, grid lines and focus rings.
 - Chat replies, generation progress, the preview banner and the composition plan editor, because they need a paid request.
 - Tab order, focus rings and what a screen reader says. Check those by hand with `better-accessibility`.
