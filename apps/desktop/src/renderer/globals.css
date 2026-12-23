@@ -2828,10 +2828,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   left: 0;
   display: flex;
   align-items: flex-end;
-  width: min(
-    calc(var(--clip-right) * var(--editor-horizontal-zoom-preview-scale, 1) + 10rem),
-    100%
-  );
+  width: max-content;
+  max-width: 100%;
   height: min(var(--clip-action-area-height), 100%);
   pointer-events: none;
 }
@@ -2843,6 +2841,14 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-clip-action-area::before {
   content: "";
   flex: 0 0 calc(var(--clip-left) * var(--editor-horizontal-zoom-preview-scale, 1));
+}
+
+/* Room for the bar to stay in view until the whole clip has scrolled away. */
+.editor-clip-action-area::after {
+  content: "";
+  width: calc(
+    (var(--clip-right) - var(--clip-left)) * var(--editor-horizontal-zoom-preview-scale, 1)
+  );
 }
 
 .editor-clip-action-bar {

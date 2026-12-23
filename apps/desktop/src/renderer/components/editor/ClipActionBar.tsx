@@ -2,6 +2,7 @@
 
 import { ChevronDown, ChevronLeft, ChevronRight, Plus, SlidersHorizontal } from "lucide-react";
 import { Toolbar, ToolbarButton, ToolbarSeparator } from "@ui-sdk/react/toolbar";
+import { formatBars } from "@composer/desktop/shared/format-bars";
 import { Button } from "@/components/ui/button";
 import {
   Menu,
@@ -18,7 +19,6 @@ import { usePreloadTakes } from "@/hooks/usePreloadTakes";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import {
   addLayerRequest,
-  formatBars,
   LAYER_PARTS,
   layerBarRange,
   TRY_AGAIN_REQUEST,

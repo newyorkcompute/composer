@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 
+import { formatBarsLabel } from "@composer/desktop/shared/format-bars";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AgentContextRef } from "../../../shared/agent-chat";
@@ -13,10 +14,6 @@ import { chatContextRefKey, formatContextRefLabel } from "@/lib/agent/chat-conte
 import type { Track } from "@/lib/project";
 import { InpaintContextChip } from "./InpaintContextChip";
 import { ReferenceConditioningContextChip } from "./ReferenceConditioningContextChip";
-
-function formatBarRange(startBar: number, endBar: number): string {
-  return `Bars ${startBar + 1}–${endBar}`;
-}
 
 function contextChipMediaKind(
   ref: AgentContextRef,
@@ -138,10 +135,7 @@ export function ChatContextChips({
         >
           <span>
             Audio → {audioTrack.name} ·{" "}
-            {formatBarRange(
-              audioTarget.barRange.startBar,
-              audioTarget.barRange.endBar,
-            )}
+            {formatBarsLabel(audioTarget.barRange)}
           </span>
           <Button
             type="button"
