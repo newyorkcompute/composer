@@ -104,22 +104,6 @@ vi.mock("tone", () => {
       releaseAll() {}
       dispose() {}
     },
-    MembraneSynth: class {
-      connect() {
-        return this;
-      }
-      triggerAttackRelease() {}
-      triggerRelease() {}
-      dispose() {}
-    },
-    NoiseSynth: class {
-      connect() {
-        return this;
-      }
-      triggerAttackRelease() {}
-      triggerRelease() {}
-      dispose() {}
-    },
     Analyser: class {
       connect() {
         return this;

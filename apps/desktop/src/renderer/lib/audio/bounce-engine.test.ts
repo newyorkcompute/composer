@@ -7,6 +7,7 @@ import {
   publishTrackInsertWarning,
   resetTrackInsertWarningStoreForTests,
 } from "./track-insert-warning-store";
+import { DrumKit } from "./drum-kit";
 import { LIMITER_CEILING } from "./lookahead-limiter";
 import { buildBounceSchedule } from "./bounce-schedule";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
@@ -185,18 +186,6 @@ vi.mock("tone", () => {
       triggerAttackRelease() {}
     },
     Synth: class FakeSynth {},
-    MembraneSynth: class FakeMembrane {
-      connect() {
-        return this;
-      }
-      triggerAttackRelease() {}
-    },
-    NoiseSynth: class FakeNoise {
-      connect() {
-        return this;
-      }
-      triggerAttackRelease() {}
-    },
     Frequency: () => ({
       toFrequency: () => 440,
       toNote: () => "A4",
@@ -789,30 +778,41 @@ describe("getStemBounceConcurrency", () => {
 describe("scheduleMidiEvents", () => {
   it("connects every synth before rendering, while the offline context is active", async () => {
     const Tone = await import("tone");
-    const connects = [Tone.PolySynth, Tone.MembraneSynth, Tone.NoiseSynth].map((synth) =>
-      vi.spyOn(synth.prototype, "connect"),
-    );
+    const connect = vi.spyOn(Tone.PolySynth.prototype, "connect");
     const callbacks: Array<(time: number) => void> = [];
     const note = { trackId: "keys", instrumentId: "piano", durationSeconds: 1, velocity: 0.8 };
-    const drum = { ...note, trackId: "drums", instrumentId: "drum-kit" };
 
     scheduleMidiEvents(
       [
         { ...note, pitch: 60, startSeconds: 0 },
         { ...note, pitch: 64, startSeconds: 1 },
-        { ...drum, pitch: 36, startSeconds: 0 },
-        { ...drum, pitch: 42, startSeconds: 1 },
       ] as never,
-      new Map([
-        ["keys", {}],
-        ["drums", {}],
-      ]) as never,
+      new Map([["keys", {}]]) as never,
       { schedule: (callback) => callbacks.push(callback), start: () => undefined },
     );
 
-    expect(connects.map((connect) => connect.mock.calls.length)).toEqual([1, 1, 1]);
+    expect(connect).toHaveBeenCalledOnce();
     for (const callback of callbacks) callback(0);
-    expect(connects.map((connect) => connect.mock.calls.length)).toEqual([1, 1, 1]);
+    expect(connect).toHaveBeenCalledOnce();
+  });
+
+  it("plays drums through the shared kit, at each note's time and velocity", () => {
+    const hit = vi.spyOn(DrumKit.prototype, "hit").mockImplementation(() => undefined);
+    const drum = { trackId: "drums", instrumentId: "drum-kit", durationSeconds: 0.1 };
+
+    scheduleMidiEvents(
+      [
+        { ...drum, pitch: 36, startSeconds: 0, velocity: 0.9 },
+        { ...drum, pitch: 38, startSeconds: 1, velocity: 0.5 },
+      ] as never,
+      new Map([["drums", {}]]) as never,
+      { schedule: (callback, time) => (callback(time), 0), start: () => undefined },
+    );
+
+    expect(hit.mock.calls).toEqual([
+      [36, 0, 0.9],
+      [38, 1, 0.5],
+    ]);
   });
 });
 

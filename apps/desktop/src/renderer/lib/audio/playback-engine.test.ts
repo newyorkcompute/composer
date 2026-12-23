@@ -15,7 +15,6 @@ const playbackToneState = vi.hoisted(() => ({
   connectEdges: [] as Array<{ from: string; to: string }>,
   channelInputs: [] as string[],
   polySynthConnectTargets: [] as unknown[],
-  membraneConnectTargets: [] as unknown[],
   reverbReadyState: {
     autoResolve: true,
     resolveQueue: [] as Array<(value: void) => void>,
@@ -29,7 +28,7 @@ const playbackToneState = vi.hoisted(() => ({
   nextScheduleId: 1,
 }));
 
-const { connectEdges, channelInputs, polySynthConnectTargets, membraneConnectTargets, reverbReadyState } =
+const { connectEdges, channelInputs, polySynthConnectTargets, reverbReadyState } =
   playbackToneState;
 
 const metronomeClick = vi.hoisted(() => ({
@@ -180,27 +179,6 @@ vi.mock("tone", () => {
       }
       triggerAttackRelease() {}
       releaseAll() {}
-      dispose() {}
-    },
-    MembraneSynth: class MockMembraneSynth {
-      triggerAttack = vi.fn();
-      triggerRelease = vi.fn();
-      constructor() {}
-      connect(target: unknown) {
-        membraneConnectTargets.push(target);
-        return this;
-      }
-      triggerAttackRelease() {}
-      dispose() {}
-    },
-    NoiseSynth: class MockNoiseSynth {
-      triggerAttack = vi.fn();
-      triggerRelease = vi.fn();
-      constructor() {}
-      connect() {
-        return this;
-      }
-      triggerAttackRelease() {}
       dispose() {}
     },
     Analyser: class MockAnalyser {

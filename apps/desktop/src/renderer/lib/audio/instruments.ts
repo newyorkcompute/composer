@@ -34,7 +34,7 @@ export type InstrumentDefinition = {
   category: InstrumentCategory;
   /** General MIDI program 0–127 for .mid export hint */
   gmProgram: number;
-  /** true = drum kit routing (membrane + noise hats) */
+  /** true = each pitch is its own drum, played by DrumKit */
   isDrumKit: boolean;
   /** PolySynth options; ignored when isDrumKit. undefined = Tone defaults */
   polySynthOptions?: {
