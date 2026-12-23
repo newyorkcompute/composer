@@ -487,6 +487,10 @@ const createWindow = () => {
 };
 
 app.setName(appMetadata.productName);
+app.setAboutPanelOptions({
+  copyright: appMetadata.copyright,
+  credits: appMetadata.credits,
+});
 
 app.whenReady().then(async () => {
   loadDevelopmentEnvironment();

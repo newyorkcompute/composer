@@ -33,6 +33,7 @@ import { PlaybackRequestState } from "./playback-request-state";
 import { SegmentGenerationState } from "./playback-segment-state";
 import { resolveStopBeat } from "./playback-stop-beat";
 import { isTrackAudible } from "./track-audible";
+import { loadInstruments } from "./note-player";
 import { TrackSynths, type TrackVoice } from "./track-synths";
 import {
   PLAYBACK_LOOKAHEAD_BEATS,
@@ -356,6 +357,15 @@ class PlaybackEngine {
     if (channel) this.syncChannelInserts(channel, inserts);
   }
 
+  /** A failure leaves only that instrument silent, so the rest of the song still plays. */
+  private async loadInstruments(): Promise<void> {
+    try {
+      await loadInstruments(this.trackInstrumentIds.values());
+    } catch (error) {
+      console.error("Could not load an instrument", error);
+    }
+  }
+
   private disposeTrackResources(trackId: string): void {
     this.meters.disposeTrack(trackId);
     clearTrackInsertWarningsForTrack(trackId);
@@ -625,6 +635,8 @@ class PlaybackEngine {
         this.trackInstrumentIds.set(track.id, instrumentId);
       }
     }
+    // Ahead of time, so that notes played by hand sound at once.
+    void this.loadInstruments();
 
     this.applyMixLevels(project, trackAudibilityById(project));
 
@@ -1227,7 +1239,7 @@ class PlaybackEngine {
     this.clearSchedule();
     this.restoreAllTrackAutomationStaticBases();
     this.stopPlayers();
-    this.synths.releaseAll();
+    this.synths.stopAll();
     this.scheduledUntilSeconds = 0;
     transport.position = 0;
     return invalidatedSegmentGeneration;
@@ -1320,7 +1332,7 @@ class PlaybackEngine {
     this.activePlayGeneration = playGeneration;
 
     try {
-      await Promise.all([Tone.start(), this.getMaster().ready]);
+      await Promise.all([Tone.start(), this.getMaster().ready, this.loadInstruments()]);
     } catch {
       if (this.playRequests.isCurrent(playGeneration)) this.stop();
       return;
@@ -1356,7 +1368,7 @@ class PlaybackEngine {
 
   stop(): void {
     this.playRequests.cancel();
-    this.auditionSynths.releaseAll();
+    this.auditionSynths.stopAll();
     this.startBeat = clampBeat(
       resolveStopBeat(
         this.state,
@@ -1375,7 +1387,7 @@ class PlaybackEngine {
     this.clearSchedule();
     this.restoreAllTrackAutomationStaticBases();
     this.stopPlayers();
-    this.synths.releaseAll();
+    this.synths.stopAll();
     this.activePlayGeneration = null;
     this.scheduledUntilSeconds = 0;
     this.state = "stopped";
