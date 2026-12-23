@@ -42,15 +42,15 @@ const BANDS = FILTER_BANKS[0]!.bands.length;
  * This runs the SwiftF0 model, credited in `assets/swift-f0`. It is small enough that
  * plain code beats shipping a general runtime a hundred times its size.
  */
-export function trackPitch(samples: Float32Array): PitchTrack {
+export function trackPitch(samples: Float32Array, pieceFrames = PIECE_FRAMES): PitchTrack {
   const frameCount = Math.floor(samples.length / HOP);
   const track: PitchTrack = {
     pitches: new Float32Array(frameCount),
     confidences: new Float32Array(frameCount),
     loudnessDb: loudness(samples, frameCount),
   };
-  for (let start = 0; start < frameCount; start += PIECE_FRAMES) {
-    const end = Math.min(frameCount, start + PIECE_FRAMES);
+  for (let start = 0; start < frameCount; start += pieceFrames) {
+    const end = Math.min(frameCount, start + pieceFrames);
     const from = Math.max(0, start - CONTEXT_FRAMES);
     const to = Math.min(frameCount, end + CONTEXT_FRAMES);
     const { salience, confidence } = runPitchNetwork(

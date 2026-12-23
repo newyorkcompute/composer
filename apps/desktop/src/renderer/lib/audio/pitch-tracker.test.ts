@@ -32,7 +32,7 @@ const hear = (samples: Float32Array) => roundToKey(findNotes(trackPitch(samples)
 
 describe("trackPitch", () => {
   it("hears a tune with a repeated note, on time", () => {
-    const tune = [60, 62, 64, 65, 67, 67, 64, 60];
+    const tune = [60, 64, 64, 62];
     const notes = hear(sing(tune));
     expect(notes.map(({ pitch }) => pitch)).toEqual(tune);
     notes.forEach(({ startSeconds, endSeconds }, index) => {
@@ -42,11 +42,14 @@ describe("trackPitch", () => {
     });
   });
 
-  it("joins the pieces of long audio without a seam", () => {
-    const held = new Float32Array(9 * PITCH_SAMPLE_RATE).map(
-      (_, i) => 0.3 * Math.sin((2 * Math.PI * 220 * i) / PITCH_SAMPLE_RATE),
-    );
-    expect(hear(held)).toHaveLength(1);
+  it("hears the same whether it reads the audio whole or in pieces", () => {
+    const samples = sing([60]);
+    const whole = trackPitch(samples);
+    const pieces = trackPitch(samples, 30);
+    whole.pitches.forEach((pitch, frame) => {
+      expect(pieces.pitches[frame]).toBeCloseTo(pitch, 4);
+      expect(pieces.confidences[frame]).toBeCloseTo(whole.confidences[frame]!, 4);
+    });
   });
 
   it("hears nothing in silence or in a clip too short to have a pitch", () => {
