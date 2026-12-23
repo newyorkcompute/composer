@@ -152,6 +152,11 @@ function resolveTarget(
     clip.startBeat === startBeat &&
     clip.durationBeats === lengthBeats
   ) {
+    if (clip.locked) {
+      return {
+        error: `"${clip.name}" is locked. Ask the user to unlock it, or leave out trackId to put the part on a new track.`,
+      };
+    }
     return { track, isNew: false, replaces: clip };
   }
   const { beatsPerBar } = project.timeSignature;

@@ -115,6 +115,25 @@ describe("writeMidi", () => {
     ).toMatchObject({ ok: false, error: expect.stringMatching(/already has notes.*4–8/) });
   });
 
+  it("leaves a locked clip alone", async () => {
+    const track = createEmptyMidiTrack("Keys");
+    const clip = {
+      id: "locked",
+      trackId: track.id,
+      name: "Final take",
+      startBeat: 16,
+      durationBeats: 16,
+      locked: true,
+      notes: [],
+    };
+    const app = setup({ tracks: [{ ...track, clips: [clip] }] });
+    expect(await app.write({ notes: "C3@0:4", trackId: track.id })).toMatchObject({
+      ok: false,
+      error: expect.stringMatching(/"Final take" is locked/),
+    });
+    expect(midiTracks(app.preview())[0].clips).toEqual([clip]);
+  });
+
   it("uses an empty MIDI track the user already has", async () => {
     const empty = createEmptyMidiTrack("My keys");
     const app = setup({ tracks: [empty] });
