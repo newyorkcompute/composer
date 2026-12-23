@@ -46,8 +46,11 @@ export function resolveArrangementDrop(
     trackCount: params.tracks.length,
   });
 
-  const startBeat =
-    placement.startBeat === null
+  // The first sound starts the song, wherever in the empty grid it lands.
+  const isFirstSound = params.tracks.length === 0 && placement.overArrangement;
+  const startBeat = isFirstSound
+    ? 0
+    : placement.startBeat === null
       ? undefined
       : snapBeatForMode(
           placement.startBeat,

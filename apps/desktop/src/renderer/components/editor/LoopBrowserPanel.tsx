@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AudioLines,
   AudioWaveform,
@@ -23,6 +23,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { errorMessage } from "@/lib/ipc-error-message";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -108,10 +109,6 @@ function emptySamplesMessage(search: string, selection: BrowserSelection): strin
     return "No samples in these folders yet. Add a folder or refresh the library.";
   }
   return "No samples in this category.";
-}
-
-function errorMessage(err: unknown, fallback: string): string {
-  return err instanceof Error ? err.message : fallback;
 }
 
 function BrowserNavButton({
@@ -503,7 +500,8 @@ function BrowserPreview({
   );
 }
 
-export function LoopBrowserPanel({ active }: { active: boolean }) {
+/** Memoized so that zooming the arrangement does not redraw it. */
+export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { active: boolean }) {
   const [roots, setRoots] = useState<SampleLibraryRoot[]>([]);
   const [entries, setEntries] = useState<SampleLibraryEntry[]>([]);
   const [truncated, setTruncated] = useState(false);
@@ -868,4 +866,4 @@ export function LoopBrowserPanel({ active }: { active: boolean }) {
       </footer>
     </div>
   );
-}
+});

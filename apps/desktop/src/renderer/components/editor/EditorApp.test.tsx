@@ -90,7 +90,8 @@ vi.mock("@/hooks/useEditorShell", () => ({
 
 vi.mock("@/hooks/useEditorFileImport", () => ({
   useEditorFileImport: () => ({
-    importError: null,
+    importNotice: null,
+    dismissImportError: vi.fn(),
     showExternalDropOverlay: false,
     dropGuide: null,
     handleMidiImport: vi.fn(),

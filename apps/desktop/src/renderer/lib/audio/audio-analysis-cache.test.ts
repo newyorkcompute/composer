@@ -349,13 +349,7 @@ describe("AudioAnalysisCache", () => {
     }
   });
 
-  it("revalidates fingerprints without revoking shared playback blob URLs", async () => {
-    const revokeObjectURL = vi.fn();
-    vi.stubGlobal("URL", {
-      createObjectURL: vi.fn(() => "blob:playback-a"),
-      revokeObjectURL,
-    });
-
+  it("revalidates fingerprints without evicting shared playback bytes", async () => {
     const monoA = new Float32Array(SAMPLE_RATE).fill(0.2);
     const monoB = new Float32Array(SAMPLE_RATE).fill(0.5);
     const wavA = encodeWavMono(monoA);
@@ -368,54 +362,45 @@ describe("AudioAnalysisCache", () => {
     const byteCache = new AssetByteCache({ fetchImpl: mutableFetch });
     bindWaveformAssetByteCache(byteCache);
 
-    const playbackUrl = await byteCache.getBlobUrl("blob-ns", "assets/a.wav");
-    expect(playbackUrl).toBe("blob:playback-a");
-    expect(revokeObjectURL).not.toHaveBeenCalled();
+    await byteCache.fetchBytes("shared-ns", "assets/a.wav");
 
     const analysisCache = new AudioAnalysisCache({
       fetchImpl: mutableFetch,
       decodeAudioData: makeDecode(),
       scheduleIdle: (cb) => cb(),
     });
-    analysisCache.setNamespace("blob-ns", { clear: true });
+    analysisCache.setNamespace("shared-ns", { clear: true });
 
     const { requestKey } = analysisCache.request({
       assetPath: "assets/a.wav",
       clip,
       timeline,
-      namespace: "blob-ns",
+      namespace: "shared-ns",
     });
     expect(requestKey).not.toBeNull();
     await waitForRequestStatus(analysisCache, requestKey!, (status) => status.state === "ready");
     const first = analysisCache.getStatus(requestKey!);
     expect(first.state).toBe("ready");
-    expect(revokeObjectURL).not.toHaveBeenCalled();
 
     useB = true;
     const refreshed = analysisCache.request({
       assetPath: "assets/a.wav",
       clip,
       timeline,
-      namespace: "blob-ns",
+      namespace: "shared-ns",
     });
     expect(refreshed.status.state).toBe("decoding");
     await waitForRequestStatus(analysisCache, requestKey!, (status) => status.state === "ready");
     const second = analysisCache.getStatus(requestKey!);
     expect(second.state).toBe("ready");
-    expect(revokeObjectURL).not.toHaveBeenCalled();
     if (second.state === "ready" && first.state === "ready") {
       expect(second.entry.key.fingerprint).not.toBe(first.entry.key.fingerprint);
     }
+    expect(byteCache.has("shared-ns", "assets/a.wav")).toBe(true);
     expect(getSharedByteCache()).toBe(byteCache);
   });
 
   it("decodes fresh bytes for a new range when playback cache is stale", async () => {
-    const revokeObjectURL = vi.fn();
-    vi.stubGlobal("URL", {
-      createObjectURL: vi.fn(() => "blob:playback-stale"),
-      revokeObjectURL,
-    });
-
     const monoA = new Float32Array(SAMPLE_RATE).fill(0.2);
     const monoB = new Float32Array(SAMPLE_RATE).fill(0.5);
     const wavA = encodeWavMono(monoA);
@@ -426,8 +411,7 @@ describe("AudioAnalysisCache", () => {
 
     const byteCache = new AssetByteCache({ fetchImpl: playbackFetch });
     bindWaveformAssetByteCache(byteCache);
-    await byteCache.getBlobUrl("stale-ns", "assets/a.wav");
-    expect(revokeObjectURL).not.toHaveBeenCalled();
+    await byteCache.fetchBytes("stale-ns", "assets/a.wav");
 
     const decodedSamplePeaks: number[] = [];
     const trackingDecode = vi.fn(async (arrayBuffer: ArrayBuffer) => {
@@ -493,7 +477,6 @@ describe("AudioAnalysisCache", () => {
         expect(partialStatus.entry.key.fingerprint).toBe(fullStatus.entry.key.fingerprint);
       }
     }
-    expect(revokeObjectURL).not.toHaveBeenCalled();
     expect(playbackFetch).toHaveBeenCalledTimes(1);
     expect(analysisFetch).toHaveBeenCalledTimes(2);
   });

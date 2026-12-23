@@ -12,7 +12,6 @@ function renderMenu(
   overrides: Partial<React.ComponentProps<typeof AddTrackMenu>> = {},
 ) {
   const props = {
-    importError: null,
     onAddMidiTrack: vi.fn(),
     onAddAudioTrack: vi.fn(),
     onImportMidi: vi.fn(),
@@ -98,13 +97,5 @@ describe("AddTrackMenu", () => {
     });
     expect(result.ok, result.error?.message).toBe(true);
     expect(onAddAudioTrack).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows import errors", () => {
-    renderMenu({ importError: "Could not import MIDI file" });
-
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Could not import MIDI file",
-    );
   });
 });

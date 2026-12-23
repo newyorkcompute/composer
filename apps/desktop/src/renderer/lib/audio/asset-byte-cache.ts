@@ -21,7 +21,6 @@ export class AssetByteCache {
   private generation = 0;
   private activeNamespace = DEFAULT_NAMESPACE;
   private readonly entries = new Map<string, ArrayBuffer>();
-  private readonly blobUrls = new Map<string, string>();
   private readonly inFlight = new Map<string, Promise<ArrayBuffer>>();
 
   constructor(options?: { fetchImpl?: typeof fetch }) {
@@ -83,39 +82,6 @@ export class AssetByteCache {
     return stored.slice(0);
   }
 
-  /**
-   * Blob URL for Tone.Player.load without a second network fetch.
-   * Revoked when the cache entry is cleared or evicted.
-   */
-  async getBlobUrl(
-    namespace: string,
-    assetPath: string,
-    fetchImpl: typeof fetch = this.fetchImpl,
-  ): Promise<string> {
-    const normalized = normalizeNamespace(namespace);
-    const id = cacheId(normalized, assetPath);
-
-    const existingUrl = this.blobUrls.get(id);
-    if (existingUrl) return existingUrl;
-
-    await this.fetchBytes(normalized, assetPath, fetchImpl);
-
-    const stored = this.entries.get(id);
-    if (!stored) {
-      throw new Error("Asset byte cache entry missing after fetch");
-    }
-
-    const staleUrl = this.blobUrls.get(id);
-    if (staleUrl) {
-      URL.revokeObjectURL(staleUrl);
-      this.blobUrls.delete(id);
-    }
-    // react-doctor-disable-next-line react-doctor/no-create-object-url-without-revoke -- cached URLs are revoked in revokeBlobUrl/clear
-    const url = URL.createObjectURL(new Blob([stored]));
-    this.blobUrls.set(id, url);
-    return url;
-  }
-
   clear(namespace?: string): void {
     this.generation += 1;
     for (const pending of this.inFlight.values()) {
@@ -124,7 +90,6 @@ export class AssetByteCache {
     this.inFlight.clear();
 
     if (namespace === undefined) {
-      this.revokeAllBlobUrls();
       this.entries.clear();
       return;
     }
@@ -134,7 +99,6 @@ export class AssetByteCache {
 
     for (const id of [...this.entries.keys()]) {
       if (!id.startsWith(prefix)) continue;
-      this.revokeBlobUrl(id);
       this.entries.delete(id);
     }
   }
@@ -171,22 +135,8 @@ export class AssetByteCache {
     }
 
     const owned = buffer.slice(0);
-    this.revokeBlobUrl(id);
     this.entries.set(id, owned);
     return owned;
-  }
-
-  private revokeBlobUrl(id: string): void {
-    const url = this.blobUrls.get(id);
-    if (!url) return;
-    URL.revokeObjectURL(url);
-    this.blobUrls.delete(id);
-  }
-
-  private revokeAllBlobUrls(): void {
-    for (const id of [...this.blobUrls.keys()]) {
-      this.revokeBlobUrl(id);
-    }
   }
 }
 

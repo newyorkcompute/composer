@@ -12,19 +12,21 @@ import type { DropImportOptions } from "@/lib/editor/drop-import-options";
 import { fitClipWithinProject } from "@/lib/editor/clip-edit";
 import { matchLoopTempo } from "@/lib/editor/match-loop-tempo";
 import {
-  beginImportBatch,
   isImportStale,
   type ImportGuardSnapshot,
 } from "@/lib/editor/import-guard";
+import { errorMessage } from "@/lib/ipc-error-message";
 import { importMidiToClip, MidiImportError } from "@/lib/midi/io";
 import {
   barsToBeats,
+  MAX_PROJECT_BARS,
   type Beat,
   type Project,
+  type ProjectPatch,
   type StoreAction,
   type TrackId,
 } from "@/lib/project";
-import { classifyImportFileName } from "../../../shared/import-file-types";
+import { classifyImportFileName, type ImportFileKind } from "../../../shared/import-file-types";
 import {
   assertImportBatchSize,
   assertImportFileSize,
@@ -41,13 +43,10 @@ import type {
   ImportContext,
 } from "../../../shared/ipc";
 
-export type ImportGuardAccess = {
-  get: () => ImportGuardSnapshot;
-  set: (guard: ImportGuardSnapshot) => void;
-};
-
 export type EditorFileImportDeps = {
-  guard: ImportGuardAccess;
+  getGuard: () => ImportGuardSnapshot;
+  /** The project as it is now, since it can be edited while a file loads. */
+  getProject: () => Project;
   dispatch: (action: StoreAction) => void;
   /** Best-effort staged asset cleanup */
   cleanupStagedAsset: (assetPath: string, token: ImportGuardSnapshot) => Promise<void>;
@@ -74,233 +73,237 @@ export async function cleanupStagedAsset(
   }
 }
 
-export async function applyImportedMidi(
-  committed: Project,
+/** Another project was opened while a file was loading, so there is nowhere to put it. */
+export class ImportCancelledError extends Error {
+  constructor() {
+    super("Import was cancelled because the project changed.");
+    this.name = "ImportCancelledError";
+  }
+}
+
+function assertNotStale(token: ImportGuardSnapshot, deps: EditorFileImportDeps): void {
+  if (isImportStale(deps.getGuard(), token)) throw new ImportCancelledError();
+}
+
+/** Where an import lands, and the patch that makes room for it if the project is too short. */
+function placeImport(
+  project: Project,
+  startBeat: Beat,
+  durationBeats: Beat,
+): {
+  fitted: { startBeat: Beat; durationBeats: Beat } | null;
+  extend: ProjectPatch[];
+} {
+  const { beatsPerBar } = project.timeSignature;
+  const fitted = fitClipWithinProject(
+    startBeat,
+    durationBeats,
+    MAX_PROJECT_BARS,
+    beatsPerBar,
+  );
+  if (!fitted) return { fitted, extend: [] };
+  const endBar = (fitted.startBeat + fitted.durationBeats) / beatsPerBar;
+  const lengthBars = Math.ceil(endBar - 1e-6);
+  return {
+    fitted,
+    extend:
+      lengthBars > project.lengthBars ? [{ type: "extendProject", lengthBars }] : [],
+  };
+}
+
+function importStartBeat(project: Project, options: DropImportOptions): Beat {
+  return (
+    options.startBeat ??
+    barsToBeats(project.selection.barRange?.startBar ?? 0, project.timeSignature)
+  );
+}
+
+export function applyImportedMidi(
   imported: ImportedMidiFile,
   options: DropImportOptions,
   token: ImportGuardSnapshot,
   deps: EditorFileImportDeps,
-): Promise<{ trackId: TrackId; startBeat: Beat; durationBeats: Beat }> {
-  if (isImportStale(deps.guard.get(), token)) {
-    throw new Error("Import was cancelled because the project changed.");
-  }
+): { trackId: TrackId; startBeat: Beat; durationBeats: Beat } {
+  assertNotStale(token, deps);
+  assertSupportedMidiBytes(imported.data, imported.name);
 
+  const project = deps.getProject();
   const buffer = imported.data.buffer.slice(
     imported.data.byteOffset,
     imported.data.byteOffset + imported.data.byteLength,
   ) as ArrayBuffer;
-
-  assertSupportedMidiBytes(imported.data, imported.name);
-
-  const resolvedStartBeat =
-    options.startBeat ??
-    barsToBeats(
-      committed.selection.barRange?.startBar ?? 0,
-      committed.timeSignature,
-    );
-
   const parsedClip = importMidiToClip(
     buffer,
     "pending-import-track",
-    committed,
-    resolvedStartBeat,
+    project,
+    importStartBeat(project, options),
   );
-
-  const fitted = fitClipWithinProject(
+  const { fitted, extend } = placeImport(
+    project,
     parsedClip.startBeat,
     parsedClip.durationBeats,
-    committed.lengthBars,
-    committed.timeSignature.beatsPerBar,
   );
   if (!fitted) {
-    throw new MidiImportError(
-      "Imported MIDI does not fit in the project timeline.",
-    );
-  }
-
-  if (isImportStale(deps.guard.get(), token)) {
-    throw new Error("Import was cancelled because the project changed.");
+    throw new MidiImportError(`"${imported.name}" has no notes to import.`);
   }
 
   const result = buildImportedMidiApply({
     parsedClip,
     fitted,
     options,
-    tracks: committed.tracks,
-    selectedTrackIds: committed.selection.trackIds,
-    selection: committed.selection,
+    tracks: project.tracks,
+    selectedTrackIds: project.selection.trackIds,
+    selection: project.selection,
     fileName: imported.name,
   });
-
-  deps.dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
-  deps.dispatch({
-    type: "SET_SELECTION",
-    selection: result.selection,
-  });
-
+  deps.dispatch({ type: "COMMIT_PATCHES", patches: [...extend, ...result.patches] });
+  deps.dispatch({ type: "SET_SELECTION", selection: result.selection });
   return result.placement;
 }
 
-export async function applyImportedAudio(
-  committed: Project,
-  imported: ImportedAudioFile,
-  options: DropImportOptions,
-  token: ImportGuardSnapshot,
-  deps: EditorFileImportDeps,
-): Promise<{ trackId: TrackId; startBeat: Beat; durationBeats: Beat }> {
-  if (isImportStale(deps.guard.get(), token)) {
-    throw new Error("Import was cancelled because the project changed.");
-  }
-
+/** Measure staged audio and match it to the tempo if it is a loop. */
+async function measureImportedAudio(imported: ImportedAudioFile, tempo: number) {
   let durationBeats: Beat;
   try {
-    durationBeats = await loadAudioDurationBeats(imported.url, committed.tempo);
+    durationBeats = await loadAudioDurationBeats(imported.url, tempo);
   } catch (error) {
-    await deps.cleanupStagedAsset(imported.assetPath, token);
-    throw error;
+    throw new Error(
+      `Composer could not read "${imported.name}". Export it as WAV or MP3, then try again.`,
+      { cause: error },
+    );
   }
-
   // Matching is a convenience, so audio it cannot read still imports as recorded.
   const loop = await matchLoopTempo(
     {
       name: imported.name,
       assetPath: imported.assetPath,
-      durationSeconds: (durationBeats * 60) / committed.tempo,
+      durationSeconds: (durationBeats * 60) / tempo,
     },
-    committed.tempo,
+    tempo,
   ).catch(() => null);
-
-  if (isImportStale(deps.guard.get(), token)) {
-    await deps.cleanupStagedAsset(imported.assetPath, token);
-    throw new Error("Import was cancelled because the project changed.");
-  }
-
-  const resolvedStartBeat =
-    options.startBeat ??
-    barsToBeats(
-      committed.selection.barRange?.startBar ?? 0,
-      committed.timeSignature,
-    );
-
-  const fitted = fitClipWithinProject(
-    resolvedStartBeat,
-    loop?.durationBeats ?? durationBeats,
-    committed.lengthBars,
-    committed.timeSignature.beatsPerBar,
-  );
-  if (!fitted) {
-    await deps.cleanupStagedAsset(imported.assetPath, token);
-    throw new Error("Imported audio does not fit in the project timeline.");
-  }
-
-  const result = buildImportedAudioApply({
-    importedName: imported.name,
-    assetPath: imported.assetPath,
-    fitted,
+  return {
+    durationBeats: loop?.durationBeats ?? durationBeats,
     alignment: loop?.alignment,
-    options,
-    tracks: committed.tracks,
-    selectedTrackIds: committed.selection.trackIds,
-    selection: committed.selection,
-  });
-
-  deps.dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
-  deps.dispatch({
-    type: "SET_SELECTION",
-    selection: result.selection,
-  });
-
-  return result.placement;
+  };
 }
 
+export async function applyImportedAudio(
+  imported: ImportedAudioFile,
+  options: DropImportOptions,
+  token: ImportGuardSnapshot,
+  deps: EditorFileImportDeps,
+): Promise<{ trackId: TrackId; startBeat: Beat; durationBeats: Beat }> {
+  try {
+    const audio = await measureImportedAudio(imported, deps.getProject().tempo);
+    assertNotStale(token, deps);
+
+    const project = deps.getProject();
+    const { fitted, extend } = placeImport(
+      project,
+      importStartBeat(project, options),
+      audio.durationBeats,
+    );
+    if (!fitted) throw new Error(`"${imported.name}" has no sound to import.`);
+
+    const result = buildImportedAudioApply({
+      importedName: imported.name,
+      assetPath: imported.assetPath,
+      fitted,
+      alignment: audio.alignment,
+      options,
+      tracks: project.tracks,
+      selectedTrackIds: project.selection.trackIds,
+      selection: project.selection,
+    });
+    deps.dispatch({ type: "COMMIT_PATCHES", patches: [...extend, ...result.patches] });
+    deps.dispatch({ type: "SET_SELECTION", selection: result.selection });
+    return result.placement;
+  } catch (error) {
+    await deps.cleanupStagedAsset(imported.assetPath, token);
+    throw error;
+  }
+}
+
+async function importDroppedFile(
+  file: File,
+  kind: ImportFileKind,
+  options: DropImportOptions,
+  token: ImportGuardSnapshot,
+  deps: EditorFileImportDeps,
+) {
+  assertImportFileSize(file.size, file.name);
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  assertDeclaredFileSizeMatches(file.size, bytes.byteLength, file.name);
+
+  if (kind === "midi") {
+    return applyImportedMidi({ name: file.name, data: bytes }, options, token, deps);
+  }
+
+  assertSupportedAudioBytes(bytes, file.name);
+  if (typeof deps.importAudioData !== "function") {
+    throw new Error(
+      "Audio drop import needs an app restart (preload out of date). Quit and relaunch Composer.",
+    );
+  }
+  const imported = await deps.importAudioData(file.name, bytes, deps.importContext());
+  return applyImportedAudio(imported, options, token, deps);
+}
+
+/** One message for everything that did not import. */
+function importFailureMessage(failures: readonly string[], fileCount: number): string | null {
+  const [first] = failures;
+  if (!first) return null;
+  if (fileCount === 1) return first;
+  const count = `${fileCount - failures.length} of ${fileCount} files imported.`;
+  const others = failures.length - 1;
+  return others === 0
+    ? `${count} ${first}`
+    : `${count} ${first} ${others} more could not be imported.`;
+}
+
+/** Import every file that can be, and return a message about any that cannot. */
 export async function importDroppedFiles(
-  committed: Project,
   fileList: FileList | File[],
   dropOptions: DropImportOptions,
   deps: EditorFileImportDeps,
+  onProgress: (label: string) => void,
 ): Promise<string | null> {
   const files = Array.from(fileList);
-  const supported = files.filter((file) => classifyImportFileName(file.name));
-  if (supported.length === 0) {
-    return "Drop a MIDI (.mid/.midi) or audio file to import.";
-  }
-
+  const readable = files.filter((file) => classifyImportFileName(file.name));
   try {
-    assertImportBatchSize(sumFileSizes(supported), supported.length);
+    assertImportBatchSize(sumFileSizes(readable), readable.length);
   } catch (error) {
-    return error instanceof Error ? error.message : "Import failed.";
+    return errorMessage(error, "Import failed.");
   }
 
-  const batch = beginImportBatch(deps.guard.get());
-  deps.guard.set(batch.guard);
-  const token = batch.token;
+  const token = deps.getGuard();
+  const failures: string[] = [];
   let batchState = createDropImportBatchState(dropOptions);
+  let importedCount = 0;
 
-  for (const [index, file] of supported.entries()) {
-    if (isImportStale(deps.guard.get(), token)) {
-      return null;
-    }
-
-    const kind = classifyImportFileName(file.name);
-    if (!kind) continue;
-    const fileOptions = resolveBatchFileOptions(
-      batchState,
-      dropOptions,
-      index,
-      kind,
+  for (const [index, file] of files.entries()) {
+    onProgress(
+      files.length === 1
+        ? `Importing ${file.name}…`
+        : `Importing ${index + 1} of ${files.length}: ${file.name}…`,
     );
-
+    const kind = classifyImportFileName(file.name);
+    if (!kind) {
+      failures.push(
+        `Composer can't open "${file.name}". Use WAV, AIFF, MP3, M4A, FLAC, OGG or MIDI.`,
+      );
+      continue;
+    }
+    const options = resolveBatchFileOptions(batchState, dropOptions, importedCount, kind);
     try {
-      assertImportFileSize(file.size, file.name);
-      const bytes = new Uint8Array(await file.arrayBuffer());
-      assertDeclaredFileSizeMatches(file.size, bytes.byteLength, file.name);
-      assertImportFileSize(bytes.byteLength, file.name);
-
-      if (kind === "midi") {
-        assertSupportedMidiBytes(bytes, file.name);
-        const placement = await applyImportedMidi(
-          committed,
-          { name: file.name, data: bytes },
-          fileOptions,
-          token,
-          deps,
-        );
-        batchState = recordBatchClipPlacement(batchState, {
-          ...placement,
-          kind,
-        });
-      } else if (kind === "audio") {
-        assertSupportedAudioBytes(bytes, file.name);
-        if (typeof deps.importAudioData !== "function") {
-          throw new Error(
-            "Audio drop import needs an app restart (preload out of date). Quit and relaunch Composer.",
-          );
-        }
-        const imported = await deps.importAudioData(
-          file.name,
-          bytes,
-          deps.importContext(),
-        );
-        if (isImportStale(deps.guard.get(), token)) {
-          await deps.cleanupStagedAsset(imported.assetPath, token);
-          return null;
-        }
-        const placement = await applyImportedAudio(
-          committed,
-          imported,
-          fileOptions,
-          token,
-          deps,
-        );
-        batchState = recordBatchClipPlacement(batchState, {
-          ...placement,
-          kind,
-        });
-      }
+      const placement = await importDroppedFile(file, kind, options, token, deps);
+      batchState = recordBatchClipPlacement(batchState, { ...placement, kind });
+      importedCount += 1;
     } catch (error) {
-      return error instanceof Error ? error.message : "Import failed.";
+      if (isImportStale(deps.getGuard(), token)) return null;
+      failures.push(errorMessage(error, `"${file.name}" could not be imported.`));
     }
   }
 
-  return null;
+  return importFailureMessage(failures, files.length);
 }

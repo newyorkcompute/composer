@@ -30,12 +30,13 @@ export function assertImportFileSize(
   fileName?: string,
 ): void {
   if (!Number.isFinite(byteLength) || byteLength <= 0) {
-    throw new ImportSizeError("Import file is empty or invalid.");
+    const label = fileName ? `"${fileName}"` : "Import file";
+    throw new ImportSizeError(`${label} is empty or invalid. Export it again, then retry.`);
   }
   if (byteLength > MAX_IMPORT_FILE_BYTES) {
     const label = fileName ? `"${fileName}"` : "File";
     throw new ImportSizeError(
-      `${label} exceeds the ${formatMegabytes(MAX_IMPORT_FILE_BYTES)} per-file import limit.`,
+      `${label} exceeds the ${formatMegabytes(MAX_IMPORT_FILE_BYTES)} per-file import limit. Trim it or convert it to MP3, then try again.`,
     );
   }
 }
@@ -48,9 +49,9 @@ export function assertImportBatchSize(
     const countLabel =
       fileCount !== undefined && fileCount > 1
         ? `${fileCount} files `
-        : "";
+        : "These files ";
     throw new ImportSizeError(
-      `${countLabel}exceed the ${formatMegabytes(MAX_IMPORT_BATCH_BYTES)} batch import limit.`,
+      `${countLabel}exceed the ${formatMegabytes(MAX_IMPORT_BATCH_BYTES)} batch import limit. Add fewer at a time.`,
     );
   }
 }
@@ -67,7 +68,7 @@ export function assertDeclaredFileSizeMatches(
   if (declaredSize !== actualBytes) {
     const label = fileName ? `"${fileName}"` : "File";
     throw new ImportSizeError(
-      `${label} size does not match its declared length.`,
+      `${label} changed while it was being read. Try again.`,
     );
   }
 }

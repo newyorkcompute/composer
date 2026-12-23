@@ -8,6 +8,7 @@ import { RightRail } from "./RightRail";
 import { LoopBrowserPanel } from "./LoopBrowserPanel";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { AppSettingsDialog } from "./AppSettingsDialog";
+import { ImportNotice } from "./ImportNotice";
 import { AddTrackMenu } from "./AddTrackMenu";
 import { ArrangementEditControls } from "./ArrangementEditControls";
 import { ZoomControls } from "./ZoomControls";
@@ -118,6 +119,18 @@ function EditorAppInner() {
   } = usePreviewActions();
   const preview = shouldAutoApplyAudio(store) ? null : store.preview;
 
+  const openBottomEditor = useCallback(() => {
+    setBottomEditorCollapsed(false);
+  }, []);
+
+  const openSettings = useCallback(() => {
+    setSettingsOpen(true);
+  }, []);
+
+  const clearAudioGenerationTarget = useCallback(() => {
+    setAudioGenerationTarget(null);
+  }, []);
+
   const openComposer = useCallback(() => {
     setComposerOpen(true);
   }, []);
@@ -206,7 +219,8 @@ function EditorAppInner() {
   });
 
   const {
-    importError,
+    importNotice,
+    dismissImportError,
     showExternalDropOverlay,
     dropGuide,
     handleMidiImport,
@@ -371,7 +385,7 @@ function EditorAppInner() {
       <h1 className="sr-only">{windowTitle}</h1>
       {showExternalDropOverlay && (
         <div className="editor-file-drop-overlay" aria-hidden>
-          <div className="editor-file-drop-message">Drop MIDI, audio, or a library sample to import</div>
+          <div className="editor-file-drop-message">Drop audio or MIDI to import</div>
         </div>
       )}
       <TransportBar
@@ -408,7 +422,6 @@ function EditorAppInner() {
         >
           <div className="editor-toolbar-secondary">
             <AddTrackMenu
-              importError={importError}
               onAddMidiTrack={handleAddMidiTrack}
               onAddAudioTrack={handleAddAudioTrack}
               onImportMidi={handleMidiImport}
@@ -423,6 +436,7 @@ function EditorAppInner() {
           </div>
 
           <div className="editor-arrangement-workspace">
+            <ImportNotice notice={importNotice} onDismiss={dismissImportError} />
             <aside
               className="editor-browser"
               data-state={browserOpen ? "open" : "closed"}
@@ -456,13 +470,14 @@ function EditorAppInner() {
                 audioGenerationDraft={audioGenerationTarget}
                 onAudioGenerationDraftRangeChange={handleAudioGenerationRangeChange}
                 onGenerateAudioHere={handleOpenAudioGeneration}
-                onClipOpen={() => setBottomEditorCollapsed(false)}
-                onOpenTrack={() => setBottomEditorCollapsed(false)}
+                onClipOpen={openBottomEditor}
+                onOpenTrack={openBottomEditor}
                 trackHeaderWidth={trackHeaderWidth}
                 trackHeaderSizeBounds={trackHeaderSizeBounds}
                 onTrackHeaderWidthPreview={previewTrackHeaderWidth}
                 onTrackHeaderWidthChange={setTrackHeaderPanelWidth}
                 dropGuide={dropGuide}
+                onImportAudio={handleAudioImport}
               />
             ) : (
               <div className="editor-arrangement-bootstrap" role="status">
@@ -506,7 +521,7 @@ function EditorAppInner() {
           audioInpaintTarget={audioInpaintTarget}
           audioReferenceConditioningTarget={audioReferenceConditioningTarget}
           audioStemSeparationTarget={audioStemSeparationTarget}
-          onAudioTargetClear={() => setAudioGenerationTarget(null)}
+          onAudioTargetClear={clearAudioGenerationTarget}
           onAudioInpaintTargetClear={clearAudioInpaintTarget}
           onAudioReferenceConditioningTargetClear={clearAudioReferenceConditioningTarget}
           onAudioStemSeparationTargetClear={clearAudioStemSeparationTarget}
@@ -523,7 +538,7 @@ function EditorAppInner() {
           onMobileHeightChange={setComposerPanelMobileHeight}
           mobileHeightBounds={composerMobileBounds}
           layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
-          onOpenSettings={() => setSettingsOpen(true)}
+          onOpenSettings={openSettings}
           agentAvailabilityRefreshToken={agentAvailabilityRefreshToken}
         />
       <AppSettingsDialog
