@@ -4,12 +4,15 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenProjectResult } from "../../shared/ipc";
-import { DEMO_PROJECT } from "@/lib/project";
+import { DEMO_PROJECT, EMPTY_PROJECT } from "@/lib/project";
 import {
   ProjectStoreProvider,
   useProjectStore,
   useProjectStoreMeta,
 } from "./useProjectStore";
+
+const engine = vi.hoisted(() => ({ stop: vi.fn() }));
+vi.mock("@/lib/audio/playback-engine", () => ({ playbackEngine: engine }));
 
 function setupWindowComposerMock() {
   window.composer = {
@@ -86,6 +89,19 @@ describe("useProjectStore", () => {
     );
     expect(result.current.isDirty).toBe(false);
     expect(result.current.canUndo).toBe(false);
+  });
+
+  it("stops the song that plays when another one replaces it, even with the same id", async () => {
+    const session = { projectGeneration: 5, viewState: { browserOpen: true } };
+    vi.mocked(window.composer.projects.open).mockResolvedValue({ ...session, project: EMPTY_PROJECT });
+    vi.mocked(window.composer.projects.startNew).mockResolvedValue(session);
+    const { result } = renderHook(() => useProjectStore(), { wrapper });
+    engine.stop.mockClear();
+
+    await act(() => result.current.openProject());
+    expect(engine.stop).toHaveBeenCalledTimes(1);
+    await act(() => result.current.newProject());
+    expect(engine.stop).toHaveBeenCalledTimes(2);
   });
 
   it("subscribes to content updates when dispatch changes tempo", async () => {
