@@ -2,6 +2,7 @@ import * as Tone from "tone";
 import { startPlaybackSource } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { assetByteCache } from "./asset-byte-cache";
 import { encodeAudioBufferToWav } from "./encode-wav";
+import { limitChannels } from "./lookahead-limiter";
 import { stretchAudioBuffer } from "./stretch-audio-buffer";
 import {
   buildBounceSchedule,
@@ -554,9 +555,17 @@ export function testCaptureBounceTrackAutomationEventsFromSchedule(
   });
 }
 
+function limitAudioBuffer(buffer: AudioBuffer): void {
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, channel) =>
+    buffer.getChannelData(channel),
+  );
+  limitChannels(channels, buffer.sampleRate);
+}
+
 /**
  * Offline-bounce the audible arrangement to WAV bytes.
- * Respects mute/solo/volume and audio clip envelopes. Missing assets are skipped.
+ * Respects mute/solo/volume and audio clip envelopes, and ends in the master limiter.
+ * Missing assets are skipped.
  */
 export async function bounceProjectToWav(
   project: Project,
@@ -586,6 +595,8 @@ export async function bounceProjectToWav(
   throwIfAborted(options.signal);
   report(options.onProgress, "encoding", 0.95, missingAssets);
 
+  // Only the mix is limited: stems stay pre-master.
+  limitAudioBuffer(audioBuffer);
   const wav = encodeAudioBufferToWav(audioBuffer);
   throwIfAborted(options.signal);
   report(options.onProgress, "encoding", 1, missingAssets);

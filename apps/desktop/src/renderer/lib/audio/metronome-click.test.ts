@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 const route = vi.hoisted(() => ({
-  toDestinationIds: [] as string[],
   connects: [] as Array<{ from: string; to: string }>,
   triggers: [] as Array<{ id: string; note: string; time: number | undefined }>,
 }));
@@ -12,10 +11,6 @@ vi.mock("tone", () => {
   class MockGain {
     id = `Gain-${nodeCounter++}`;
     constructor(_gain?: number) {}
-    toDestination() {
-      route.toDestinationIds.push(this.id);
-      return this;
-    }
     connect(target?: { id?: string }) {
       route.connects.push({ from: this.id, to: target?.id ?? "unknown" });
       return this;
@@ -40,6 +35,7 @@ vi.mock("tone", () => {
   return { Gain: MockGain, Synth: MockSynth };
 });
 
+import * as Tone from "tone";
 import {
   disposeMetronomeClickBus,
   prepareMetronomeClickBus,
@@ -49,30 +45,30 @@ import {
 describe("metronome click bus", () => {
   afterEach(() => {
     disposeMetronomeClickBus();
-    route.toDestinationIds.length = 0;
     route.connects.length = 0;
     route.triggers.length = 0;
   });
 
-  it("sends the click to the destination and not through another node", () => {
-    prepareMetronomeClickBus();
-    prepareMetronomeClickBus();
+  it("sends the click straight to the given destination, once", () => {
+    const destination = new Tone.Gain() as Tone.Gain & { id: string };
+    prepareMetronomeClickBus(destination);
+    prepareMetronomeClickBus(destination);
 
-    expect(route.toDestinationIds).toHaveLength(1);
-    const outputId = route.toDestinationIds[0];
+    const outputEdges = route.connects.filter((edge) => edge.to === destination.id);
+    expect(outputEdges).toHaveLength(1);
+    const outputId = outputEdges[0]!.from;
     const synthEdges = route.connects.filter((edge) => edge.from.startsWith("Synth-"));
     expect(synthEdges).toHaveLength(2);
     expect(synthEdges.every((edge) => edge.to === outputId)).toBe(true);
-    expect(route.connects.some((edge) => edge.from === outputId)).toBe(false);
   });
 
   it("plays a higher accent on beat 1 and a quieter pulse on the other beats", () => {
+    prepareMetronomeClickBus(new Tone.Gain());
     triggerMetronomeClick(0.5, true);
     triggerMetronomeClick(1, false);
 
     expect(route.triggers.map((trigger) => trigger.note)).toEqual(["A5", "E5"]);
     expect(route.triggers[0]?.time).toBe(0.5);
     expect(route.triggers[1]?.id).not.toBe(route.triggers[0]?.id);
-    expect(route.toDestinationIds).toHaveLength(1);
   });
 });
