@@ -2,25 +2,17 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  AudioLines,
   AudioWaveform,
   ChevronRight,
-  Drum,
   Folder,
   FolderPlus,
-  Guitar,
-  LayoutGrid,
-  Mic,
   Pause,
   Play,
-  Piano,
   RefreshCw,
   Repeat,
   Search,
-  Sparkles,
   Volume2,
   X,
-  type LucideIcon,
 } from "lucide-react";
 
 import { errorMessage } from "@/lib/ipc-error-message";
@@ -56,16 +48,6 @@ type BrowserSelection =
   | { type: "kind"; kind: SampleLibraryKind }
   | { type: "instrument"; tag: SampleLibraryInstrumentTag }
   | { type: "location"; rootPath: string; directory: string };
-
-const INSTRUMENT_ICONS: Record<SampleLibraryInstrumentTag, LucideIcon> = {
-  Drums: Drum,
-  Bass: AudioLines,
-  Keys: Piano,
-  Guitar: Guitar,
-  Vocals: Mic,
-  FX: Sparkles,
-  Other: AudioWaveform,
-};
 
 function selectionKey(selection: BrowserSelection): string {
   switch (selection.type) {
@@ -111,26 +93,23 @@ function emptySamplesMessage(search: string, selection: BrowserSelection): strin
   return "No samples in this category.";
 }
 
-function BrowserNavButton({
+function BrowserFilterChip({
   selected,
-  icon: Icon,
   label,
   onClick,
 }: {
   selected: boolean;
-  icon: LucideIcon;
   label: string;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
-      className={cn("editor-browser-nav-item", selected && "is-selected")}
+      className={cn("editor-browser-chip", selected && "is-selected")}
       aria-current={selected ? "true" : undefined}
       onClick={onClick}
     >
-      <Icon size={14} aria-hidden />
-      <span>{label}</span>
+      {label}
     </button>
   );
 }
@@ -708,40 +687,38 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
   return (
     <div className="editor-browser-panel">
       <header className="editor-browser-header">
-        <h2 className="editor-browser-title">Browser</h2>
-        <div className="editor-browser-header-actions">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Add sample folder"
-            onClick={() => void handleAddFolder()}
-          >
-            <FolderPlus size={14} />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Refresh library"
-            onClick={() => void refresh(true)}
-          >
-            <RefreshCw size={14} />
-          </Button>
+        <div className="editor-browser-search">
+          <Search size={14} aria-hidden />
+          <Input
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder="Search samples"
+            aria-label="Search samples"
+            inset="start"
+            spellCheck={false}
+          />
         </div>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Add sample folder"
+          title="Add sample folder"
+          onClick={() => void handleAddFolder()}
+        >
+          <FolderPlus size={14} />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Refresh library"
+          title="Refresh library"
+          onClick={() => void refresh(true)}
+        >
+          <RefreshCw size={14} />
+        </Button>
       </header>
-
-      <div className="editor-browser-search">
-        <Search size={14} aria-hidden />
-        <Input
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search"
-          aria-label="Search samples"
-          inset="start"
-          spellCheck={false}
-        />
-      </div>
 
       {error && (
         <div className="editor-browser-error" role="alert">
@@ -759,42 +736,33 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
 
       <div className="editor-browser-body">
         <nav className="editor-browser-nav" aria-label="Sample library">
-          <BrowserNavButton
-            selected={activeKey === "all"}
-            icon={LayoutGrid}
-            label="All"
-            onClick={() => setSelection({ type: "all" })}
-          />
-          <BrowserNavButton
-            selected={activeKey === "kind:loop"}
-            icon={Repeat}
-            label="Loops"
-            onClick={() => setSelection({ type: "kind", kind: "loop" })}
-          />
-          <BrowserNavButton
-            selected={activeKey === "kind:one-shot"}
-            icon={AudioWaveform}
-            label="One-Shots"
-            onClick={() => setSelection({ type: "kind", kind: "one-shot" })}
-          />
-
-          <hr className="editor-browser-nav-divider" />
-
-          {SAMPLE_LIBRARY_INSTRUMENT_TAGS.map((tag) => (
-            <BrowserNavButton
-              key={tag}
-              selected={activeKey === `instrument:${tag}`}
-              icon={INSTRUMENT_ICONS[tag]}
-              label={tag}
-              onClick={() => setSelection({ type: "instrument", tag })}
+          <div className="editor-browser-chips">
+            <BrowserFilterChip
+              selected={activeKey === "all"}
+              label="All"
+              onClick={() => setSelection({ type: "all" })}
             />
-          ))}
-
-          <div className="editor-browser-nav-label">Locations</div>
-          {roots.length === 0 ? (
-            <p className="editor-browser-nav-empty">No folders yet.</p>
-          ) : (
-            <ul className="editor-browser-locations">
+            <BrowserFilterChip
+              selected={activeKey === "kind:loop"}
+              label="Loops"
+              onClick={() => setSelection({ type: "kind", kind: "loop" })}
+            />
+            <BrowserFilterChip
+              selected={activeKey === "kind:one-shot"}
+              label="One-Shots"
+              onClick={() => setSelection({ type: "kind", kind: "one-shot" })}
+            />
+            {SAMPLE_LIBRARY_INSTRUMENT_TAGS.map((tag) => (
+              <BrowserFilterChip
+                key={tag}
+                selected={activeKey === `instrument:${tag}`}
+                label={tag}
+                onClick={() => setSelection({ type: "instrument", tag })}
+              />
+            ))}
+          </div>
+          {roots.length > 0 && (
+            <ul className="editor-browser-locations" aria-label="Sample folders">
               {roots.map((root) => (
                 <LocationBranch
                   key={root.path}
@@ -847,8 +815,7 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
       />
 
       <footer className="editor-browser-footer">
-        <span className="min-w-0 truncate">Sorted by: Name</span>
-        <span className="shrink-0 tabular-nums">
+        <span className="min-w-0 flex-1 truncate tabular-nums">
           {filtered.length.toLocaleString()}
           {truncated ? "+" : ""} Items
         </span>

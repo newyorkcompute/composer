@@ -9,7 +9,8 @@ import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { AppSettingsDialog } from "./AppSettingsDialog";
 import { ImportNotice } from "./ImportNotice";
 import { AddTrackMenu } from "./AddTrackMenu";
-import { ArrangementEditControls } from "./ArrangementEditControls";
+import { MasterVolume } from "./MasterVolume";
+import { SnapMenu } from "./SnapMenu";
 import { ZoomControls } from "./ZoomControls";
 import { ArrangementGrid } from "./ArrangementGrid";
 import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
@@ -437,26 +438,6 @@ function EditorAppInner() {
           aria-busy={projectSessionReady ? undefined : true}
           onPointerDownCapture={handleArrangementPanePointerDownCapture}
         >
-          <div className="editor-toolbar-secondary">
-            <AddTrackMenu
-              onAddMidiTrack={handleAddMidiTrack}
-              onAddAudioTrack={handleAddAudioTrack}
-              onImportMidi={handleMidiImport}
-              onImportAudio={handleAudioImport}
-            />
-            <div className="editor-toolbar-group editor-toolbar-group-edit" role="group" aria-label="Edit controls">
-              <ArrangementEditControls commands={clipCommands} />
-              {audioClipEdits.problem && (
-                <span className="px-1.5 text-xs font-semibold" role="status">
-                  {audioClipEdits.problem}
-                </span>
-              )}
-            </div>
-            <div className="editor-toolbar-group editor-toolbar-group-zoom" role="group" aria-label="Zoom controls">
-              <ZoomControls />
-            </div>
-          </div>
-
           <div className="editor-arrangement-workspace">
             <ImportNotice notice={importNotice} onDismiss={dismissImportReport} />
             <aside
@@ -483,6 +464,28 @@ function EditorAppInner() {
             />
             {projectSessionReady ? (
               <ArrangementGrid
+                toolbar={
+                  <>
+                    <AddTrackMenu
+                      onAddMidiTrack={handleAddMidiTrack}
+                      onAddAudioTrack={handleAddAudioTrack}
+                      onImportMidi={handleMidiImport}
+                      onImportAudio={handleAudioImport}
+                    />
+                    <SnapMenu />
+                  </>
+                }
+                footer={
+                  <>
+                    <MasterVolume />
+                    {audioClipEdits.problem && (
+                      <span className="editor-arrangement-problem" role="status">
+                        {audioClipEdits.problem}
+                      </span>
+                    )}
+                    <ZoomControls />
+                  </>
+                }
                 timelineScrollRef={timelineScrollRef}
                 clipScrollRef={clipScrollRef}
                 trackScrollRef={trackScrollRef}

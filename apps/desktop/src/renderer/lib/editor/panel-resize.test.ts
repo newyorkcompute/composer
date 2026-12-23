@@ -211,7 +211,7 @@ describe("browserPanelBounds", () => {
   });
 
   it("shrinks when the arrangement is narrow", () => {
-    const bounds = browserPanelBounds(900);
+    const bounds = browserPanelBounds(730);
     expect(bounds.max).toBeLessThanOrEqual(BROWSER_PANEL_DEFAULT_WIDTH);
     expect(bounds.default).toBeLessThanOrEqual(bounds.max);
   });

@@ -5,11 +5,10 @@ import {
   Download,
   ChevronDown,
   LoaderCircle,
+  MessageSquare,
   Metronome,
   PanelLeft,
   PanelLeftClose,
-  PanelRightClose,
-  PanelRightOpen,
   Play,
   Repeat,
   Square,
@@ -22,7 +21,6 @@ import {
   MenuItem,
   MenuTrigger,
 } from "@/components/ui/menu";
-import { Slider } from "@/components/ui/slider";
 import {
   Tooltip,
   TooltipContent,
@@ -284,7 +282,7 @@ export function TransportProjectStatus({
   if (!isPreviewActive && !isContentDirty) return null;
 
   return (
-    <div className="editor-transport-center">
+    <>
       {isPreviewActive ? (
         <span className="editor-transport-status editor-transport-status-preview">
           Unapplied preview
@@ -294,7 +292,7 @@ export function TransportProjectStatus({
           Unsaved changes
         </span>
       )}
-    </div>
+    </>
   );
 }
 
@@ -327,11 +325,6 @@ export function TransportBounceProgress({
 }
 
 interface TransportEndControlsProps {
-  draftMasterVolume: number;
-  onDraftMasterVolumeChange: (volume: number) => void;
-  onCommitMasterVolume: (volume: number[]) => void;
-  onBeginMasterDrag: () => void;
-  onCancelMasterDrag: () => void;
   exportOpen: boolean;
   onExportOpenChange: (open: boolean) => void;
   canExportMidi: boolean;
@@ -343,11 +336,6 @@ interface TransportEndControlsProps {
 }
 
 export function TransportEndControls({
-  draftMasterVolume,
-  onDraftMasterVolumeChange,
-  onCommitMasterVolume,
-  onBeginMasterDrag,
-  onCancelMasterDrag,
   exportOpen,
   onExportOpenChange,
   canExportMidi,
@@ -359,30 +347,6 @@ export function TransportEndControls({
 }: TransportEndControlsProps) {
   return (
     <>
-      <div className="editor-master-volume-control min-w-0">
-        <span className="editor-ui-caption shrink-0 uppercase text-muted-foreground">
-          Master
-        </span>
-        <Slider
-          editor="master"
-          min={0}
-          max={1}
-          step={0.01}
-          value={[draftMasterVolume]}
-          onValueChange={([volume]) => onDraftMasterVolumeChange(volume)}
-          onValueCommit={onCommitMasterVolume}
-          onPointerDown={onBeginMasterDrag}
-          onKeyDown={(event) => {
-            event.stopPropagation();
-            if (event.key === "Escape") {
-              event.preventDefault();
-              onCancelMasterDrag();
-            }
-          }}
-          onBlur={onCancelMasterDrag}
-          aria-label="Master volume"
-        />
-      </div>
       <Menu
         open={exportOpen}
         onOpenChange={onExportOpenChange}
@@ -400,7 +364,7 @@ export function TransportEndControls({
           }
         }}
       >
-        <MenuTrigger variant="ghost" size="sm" className="shrink-0">
+        <MenuTrigger variant="secondary" size="sm" className="shrink-0">
           <Download size={14} aria-hidden />
           Export
           <ChevronDown size={14} className="opacity-60" aria-hidden />
@@ -443,26 +407,17 @@ export function TransportEndControls({
           </div>
         </MenuContent>
       </Menu>
-      <span className="editor-transport-disc">
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                className="shrink-0"
-                onClick={onComposerToggle}
-                aria-label={composerOpen ? "Hide Composer" : "Show Composer"}
-                aria-pressed={composerOpen}
-              />
-            }
-          >
-            {composerOpen ? <PanelRightClose size={16} /> : <PanelRightOpen size={16} />}
-          </TooltipTrigger>
-          <TooltipContent>{composerOpen ? "Hide Composer" : "Show Composer"}</TooltipContent>
-        </Tooltip>
-      </span>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        className="shrink-0"
+        onClick={onComposerToggle}
+        aria-pressed={composerOpen}
+      >
+        <MessageSquare size={14} aria-hidden />
+        Ask Composer
+      </Button>
     </>
   );
 }

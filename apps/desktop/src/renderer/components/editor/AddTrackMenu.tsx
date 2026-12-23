@@ -40,54 +40,48 @@ export function AddTrackMenu({
   };
 
   return (
-    <div
-      className="editor-toolbar-group"
-      role="group"
-      aria-label="Track creation"
-    >
-      <Menu onAction={handleAction}>
-        <MenuTrigger variant="ghost" size="sm" aria-label="Add track or import">
-          <Plus size={14} aria-hidden />
-          Add
-          <ChevronDown size={14} className="opacity-60" aria-hidden />
-        </MenuTrigger>
-        <MenuContent align="start" className="w-56">
-          <MenuGroup tight>
-            <MenuGroupLabel variant="track" data-track-kind="midi">
-              MIDI
-            </MenuGroupLabel>
-            <MenuItem value="add-midi">
-              <MenuItemIcon>
-                <Plus size={14} aria-hidden />
-              </MenuItemIcon>
-              <span>New MIDI track</span>
-            </MenuItem>
-            <MenuItem value="import-midi">
-              <MenuItemIcon>
-                <Upload size={14} aria-hidden />
-              </MenuItemIcon>
-              <span>Import MIDI…</span>
-            </MenuItem>
-          </MenuGroup>
-          <MenuGroup tight>
-            <MenuGroupLabel variant="track" data-track-kind="audio">
-              Audio
-            </MenuGroupLabel>
-            <MenuItem value="add-audio">
-              <MenuItemIcon>
-                <Plus size={14} aria-hidden />
-              </MenuItemIcon>
-              <span>New audio track</span>
-            </MenuItem>
-            <MenuItem value="import-audio">
-              <MenuItemIcon>
-                <FileAudio size={14} aria-hidden />
-              </MenuItemIcon>
-              <span>Import audio…</span>
-            </MenuItem>
-          </MenuGroup>
-        </MenuContent>
-      </Menu>
-    </div>
+    <Menu onAction={handleAction}>
+      <MenuTrigger variant="secondary" size="sm" aria-label="Add track or import">
+        <Plus size={14} aria-hidden />
+        Add track
+        <ChevronDown size={14} className="opacity-60" aria-hidden />
+      </MenuTrigger>
+      <MenuContent align="start" className="w-56">
+        <MenuGroup tight>
+          <MenuGroupLabel variant="track" data-track-kind="midi">
+            MIDI
+          </MenuGroupLabel>
+          <MenuItem value="add-midi">
+            <MenuItemIcon>
+              <Plus size={14} aria-hidden />
+            </MenuItemIcon>
+            <span>New MIDI track</span>
+          </MenuItem>
+          <MenuItem value="import-midi">
+            <MenuItemIcon>
+              <Upload size={14} aria-hidden />
+            </MenuItemIcon>
+            <span>Import MIDI…</span>
+          </MenuItem>
+        </MenuGroup>
+        <MenuGroup tight>
+          <MenuGroupLabel variant="track" data-track-kind="audio">
+            Audio
+          </MenuGroupLabel>
+          <MenuItem value="add-audio">
+            <MenuItemIcon>
+              <Plus size={14} aria-hidden />
+            </MenuItemIcon>
+            <span>New audio track</span>
+          </MenuItem>
+          <MenuItem value="import-audio">
+            <MenuItemIcon>
+              <FileAudio size={14} aria-hidden />
+            </MenuItemIcon>
+            <span>Import audio…</span>
+          </MenuItem>
+        </MenuGroup>
+      </MenuContent>
+    </Menu>
   );
 }
