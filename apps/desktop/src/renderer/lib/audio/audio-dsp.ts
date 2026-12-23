@@ -15,13 +15,15 @@ import {
   type FrameLoopOptions,
 } from "./audio-spectrum";
 import { detectKey } from "./key-detection";
-import { mergeChannelsToMono } from "./waveform-peaks";
+import { measurePulse } from "./pulse";
+import { downsampleMono, mergeChannelsToMono } from "./waveform-peaks";
 
 export const SILENCE_LINEAR_THRESHOLD = 0.003;
 export const ANALYSIS_FRAME_SIZE = 2048;
 export const ANALYSIS_HOP_SIZE = 512;
-export const MIN_BPM = 60;
-export const MAX_BPM = 200;
+/** Noise stays below this. Unevenly spaced hits can pass it, but never with high confidence. */
+const MIN_TEMPO_PULSE = 0.1;
+const TYPICAL_BPM = 120;
 
 export type RunAudioDspOptions = {
   sourceRange: { startSeconds: number; endSeconds: number; durationSeconds: number };
@@ -103,32 +105,6 @@ export function classifyNearSilence(input: {
   if (peakDb <= -80) return true;
   if (peakDb > -45) return false;
   return silenceRatio > 0.98 && rmsDb <= -50;
-}
-
-/** Bounded box averaging decimation (anti-aliasing vs nearest-neighbor). */
-export function downsampleMono(
-  mono: Float32Array,
-  sourceSampleRate: number,
-  targetSampleRate: number,
-): Float32Array {
-  if (targetSampleRate >= sourceSampleRate) return mono;
-  const ratio = sourceSampleRate / targetSampleRate;
-  const outputLength = Math.max(1, Math.floor(mono.length / ratio));
-  const output = new Float32Array(outputLength);
-  for (let i = 0; i < outputLength; i += 1) {
-    const start = Math.floor(i * ratio);
-    const end = Math.min(mono.length, Math.floor((i + 1) * ratio));
-    if (end <= start) {
-      output[i] = mono[Math.min(start, mono.length - 1)] ?? 0;
-      continue;
-    }
-    let sum = 0;
-    for (let j = start; j < end; j += 1) {
-      sum += mono[j] ?? 0;
-    }
-    output[i] = sum / (end - start);
-  }
-  return output;
 }
 
 export async function computeFrameEnergiesAsync(
@@ -238,146 +214,9 @@ export async function computeAverageSpectralCentroidHz(
   return count > 0 ? weightedSum / count : 0;
 }
 
-function normalizeBpmToRange(bpm: number): number {
-  let normalized = bpm;
-  while (normalized < MIN_BPM) normalized *= 2;
-  while (normalized > MAX_BPM) normalized /= 2;
-  return normalized;
-}
-
-function bpmOctaveDistance(bpm: number, target: number): number {
-  let best = Math.abs(bpm - target);
-  let doubled = bpm;
-  for (let i = 0; i < 3; i += 1) {
-    doubled *= 2;
-    best = Math.min(best, Math.abs(doubled - target));
-    best = Math.min(best, Math.abs(doubled / 2 - target));
-  }
-  return best;
-}
-
-function dedupeOnsetFrames(onsets: number[], minGapFrames = 4): number[] {
-  if (onsets.length <= 1) return onsets;
-  const deduped: number[] = [onsets[0]!];
-  for (let i = 1; i < onsets.length; i += 1) {
-    const frame = onsets[i]!;
-    if (frame - deduped[deduped.length - 1]! >= minGapFrames) {
-      deduped.push(frame);
-    }
-  }
-  return deduped;
-}
-
-function medianOf(values: number[]): number {
-  if (values.length === 0) return 0;
-  const sorted = values.toSorted((a, b) => a - b);
-  const mid = Math.floor(sorted.length / 2);
-  if (sorted.length % 2 === 0) {
-    return (sorted[mid - 1]! + sorted[mid]!) / 2;
-  }
-  return sorted[mid]!;
-}
-
-function smoothHistogramTriangular(histogram: Float32Array): Float32Array {
-  const smoothed = new Float32Array(histogram.length);
-  for (let i = 0; i < histogram.length; i += 1) {
-    const left = i > 0 ? histogram[i - 1]! : 0;
-    const center = histogram[i] ?? 0;
-    const right = i < histogram.length - 1 ? histogram[i + 1]! : 0;
-    smoothed[i] = 0.25 * left + 0.5 * center + 0.25 * right;
-  }
-  return smoothed;
-}
-
-function intervalConsistencyScore(frameLags: number[]): number {
-  if (frameLags.length === 0) return 0;
-  const medianLag = medianOf(frameLags);
-  const deviations = frameLags.map((lag) => Math.abs(lag - medianLag));
-  const mad = medianOf(deviations);
-  const tolerance = Math.max(1, mad * 2.5, medianLag * 0.12);
-  let consistent = 0;
-  for (const lag of frameLags) {
-    if (Math.abs(lag - medianLag) <= tolerance) consistent += 1;
-  }
-  return consistent / frameLags.length;
-}
-
-/** Onset-interval histogram with octave normalization and frame-quantization robustness. */
-export function estimateBpmFromOnsets(
-  onsets: number[],
-  hopSize: number,
-  sampleRate: number,
-): { bpm: number; confidence: number } | null {
-  const dedupedOnsets = dedupeOnsetFrames(onsets);
-  if (dedupedOnsets.length < 4) return null;
-
-  const frameLags: number[] = [];
-  const intervals: number[] = [];
-  for (let i = 1; i < dedupedOnsets.length; i += 1) {
-    const frameLag = dedupedOnsets[i]! - dedupedOnsets[i - 1]!;
-    if (frameLag <= 0) continue;
-    frameLags.push(frameLag);
-    intervals.push((frameLag * hopSize) / sampleRate);
-  }
-  if (intervals.length === 0) return null;
-
-  const minLag = Math.floor((60 / MAX_BPM) * sampleRate / hopSize);
-  const maxLag = Math.ceil((60 / MIN_BPM) * sampleRate / hopSize);
-  const histogram = new Float32Array(maxLag - minLag + 1);
-
-  for (const interval of intervals) {
-    const lag = Math.round((interval * sampleRate) / hopSize);
-    const index = lag - minLag;
-    if (index >= 0 && index < histogram.length) {
-      histogram[index] += 1;
-    }
-    const halfLag = Math.round(((interval * 2) * sampleRate) / hopSize);
-    const halfIndex = halfLag - minLag;
-    if (halfIndex >= 0 && halfIndex < histogram.length) {
-      histogram[halfIndex] += 0.5;
-    }
-  }
-
-  const smoothed = smoothHistogramTriangular(histogram);
-  let bestIndex = 0;
-  let bestSmoothed = 0;
-  let secondSmoothed = 0;
-  for (let i = 0; i < smoothed.length; i += 1) {
-    const count = smoothed[i] ?? 0;
-    if (count > bestSmoothed) {
-      secondSmoothed = bestSmoothed;
-      bestSmoothed = count;
-      bestIndex = i;
-    } else if (count > secondSmoothed) {
-      secondSmoothed = count;
-    }
-  }
-
-  if (bestSmoothed <= 0) return null;
-
-  const histogramLag = bestIndex + minLag;
-  const medianLag = medianOf(frameLags);
-  const consistency = intervalConsistencyScore(frameLags);
-  const estimateLag = consistency >= 0.6 ? medianLag : histogramLag;
-  if (estimateLag <= 0) return null;
-
-  let bpm = (60 * sampleRate) / (estimateLag * hopSize);
-  bpm = normalizeBpmToRange(bpm);
-  if (bpm < MIN_BPM || bpm > MAX_BPM) return null;
-
-  const histogramMargin =
-    bestSmoothed > 0 ? Math.max(0, (bestSmoothed - secondSmoothed) / bestSmoothed) : 0;
-  const confidence = Math.min(
-    0.95,
-    Math.max(0, histogramMargin * 0.75 + consistency * 0.92),
-  );
-  if (confidence < 0.08) return null;
-
-  return { bpm: Math.round(bpm * 10) / 10, confidence };
-}
-
-export function bpmMatchesWithinOctave(actual: number, expected: number, tolerance = 3): boolean {
-  return bpmOctaveDistance(actual, expected) <= tolerance;
+/** Falls off by octaves from a typical tempo, so a dotted rhythm isn't taken for the beat. */
+function tempoLikelihood(bpm: number): number {
+  return Math.exp(-(Math.log2(bpm / TYPICAL_BPM) ** 2) / 2);
 }
 
 export function computeNoveltyCurve(energies: Float32Array, kernelSize = 8): Float32Array {
@@ -474,7 +313,7 @@ export async function runAudioDspAnalysis(
 
   const landmarkOffsetSeconds = options.landmarkOffsetSeconds ?? options.sourceRange.startSeconds;
 
-  let bpmField: ScalarAnalysisField = unknown("Not enough transient evidence.");
+  let bpmField: ScalarAnalysisField = unknown("No clear pulse.");
   let keyField: AudioAnalysisResult["key"] = {
     kind: "unknown",
     reason: "No clear key.",
@@ -485,13 +324,14 @@ export async function runAudioDspAnalysis(
   };
 
   if (!isSilent) {
-    const bpmEstimate = estimateBpmFromOnsets(onsetFrames, ANALYSIS_HOP_SIZE, workingRate);
-    if (bpmEstimate && bpmEstimate.confidence > 0) {
+    const pulse = measurePulse(workingMono, workingRate).strongest(tempoLikelihood);
+    if (pulse.strength >= MIN_TEMPO_PULSE) {
       bpmField = estimated(
-        bpmEstimate.bpm,
+        Math.round(pulse.bpm),
         "BPM",
-        bpmEstimate.confidence,
-        "onset-interval-histogram",
+        // Follows how often generated loops with a known tempo came out right.
+        Math.min(0.9, 0.5 + pulse.strength),
+        "pulse-autocorrelation",
       );
     }
 
