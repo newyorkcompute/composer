@@ -154,7 +154,8 @@ export function SoftwareKeyboard({
   const track = project.tracks.find((candidate) => candidate.id === trackId);
 
   return (
-    <section
+    <div
+      role="toolbar"
       className="editor-software-keyboard"
       aria-label="On-screen keyboard"
       style={{ "--track-accent": findTrackHeaderAccentColor(track?.id, project.tracks) }}
@@ -188,6 +189,6 @@ export function SoftwareKeyboard({
         />
       </div>
       <PianoKeys keyboard={keyboard} />
-    </section>
+    </div>
   );
 }

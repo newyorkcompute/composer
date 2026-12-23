@@ -18,8 +18,8 @@ A piano under the arrangement that plays and records the selected MIDI track wit
 
 Preconditions: baseline state, no tracks.
 
-- Open it: `click --role button --name "On-screen keyboard"`. The button reports `aria-pressed` true and the `On-screen keyboard` region appears.
-- Give it a track: `click --role button --name "Add a MIDI track to play"`. The region shows `MIDI 1`.
+- Open it: `click --role button --name "On-screen keyboard"`. The button reports `aria-pressed` true and the `On-screen keyboard` toolbar appears.
+- Give it a track: `click --role button --name "Add a MIDI track to play"`. The panel shows `MIDI 1`.
 - Raise the octave: `click --role button --name "Octave up"`. The octave reads `C5`.
 
 ## Gotchas
