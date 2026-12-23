@@ -47,7 +47,10 @@ Most AI music tools are one-shot generators: you get a clip, and then you're stu
 | `Space` | Play or stop |
 | `R` | Start or stop recording |
 | `Cmd/Ctrl` + `E` | Split the selected clip at the playhead |
-| `Cmd/Ctrl` + `D` | Duplicate the selected clip |
+| `Cmd/Ctrl` + `D` | Duplicate the selected clip, or the selected notes in the piano roll |
+| `Cmd/Ctrl` + `A` | Select every note in the piano roll |
+| `←` / `→` | Move the selected notes by one grid step |
+| `↑` / `↓` | Move the selected notes by a semitone, or by an octave with `Shift` |
 | `M` / `S` | Mute or solo the selected track |
 | `Shift` + wheel | Scroll horizontally |
 | Pinch or `Cmd/Ctrl` + wheel | Zoom time around the pointer |

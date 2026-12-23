@@ -17,6 +17,7 @@ import { usePianoRollNoteDrag } from "@/hooks/usePianoRollNoteDrag";
 import { usePianoRollVelocityDrag } from "@/hooks/usePianoRollVelocityDrag";
 import { usePianoRollScrollZoom } from "@/hooks/usePianoRollScrollZoom";
 import { usePianoRollKeyboardAudition } from "@/hooks/usePianoRollKeyboardAudition";
+import { getInstrument, resolveTrackInstrumentId } from "@/lib/audio/instruments";
 import { type MidiClip, type MidiNote } from "@/lib/project";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { cn } from "@/lib/utils";
@@ -152,7 +153,6 @@ export function PianoRoll({
     trackId,
     isNotesEditable,
     isPreviewClip,
-    isLockedClip,
     selectedNoteIds,
     selectedClipNoteIds,
     selectedSourceDuration,
@@ -161,6 +161,7 @@ export function PianoRoll({
     snapBeats,
     pixelsPerBeat,
     rowHeight,
+    gridScrollRef,
     gridContentRef,
     suppressGridClickRef,
     quantizeFeel,
@@ -237,6 +238,11 @@ export function PianoRoll({
     rollHeightRef.current = rollHeight;
     updateGridPointerRef.current = updateGridPointer;
   }, [selectedClip, isPreviewClip, contentWidth, rollHeight, updateGridPointer]);
+
+  const selectedTrack = project.tracks.find((track) => track.id === trackId);
+  const isDrumKit =
+    selectedTrack?.kind === "midi" &&
+    getInstrument(resolveTrackInstrumentId(selectedTrack)).isDrumKit;
 
   const draggingNoteIdSet = useMemo(
     () => (draggingNoteIds ? new Set(draggingNoteIds) : null),
@@ -334,6 +340,7 @@ export function PianoRoll({
           visiblePitches={visiblePitches}
           projectKey={project.key}
           scale={project.scale}
+          isDrumKit={isDrumKit}
           auditionEnabled={auditionEnabled}
           pressedPitch={pressedPitch}
           onKeyPointerDown={handleKeyPointerDown}

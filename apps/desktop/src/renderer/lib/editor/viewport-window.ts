@@ -194,3 +194,14 @@ export function filterNotesInVisiblePitchRange<T extends { id: string; pitch: nu
       (note.pitch >= minPitch && note.pitch <= maxPitch),
   );
 }
+
+/** The nearest scroll offset that shows a span, or fills the view with it if it can't fit. */
+export function scrollOffsetToReveal(
+  current: number,
+  viewportSize: number,
+  start: number,
+  end: number,
+): number {
+  const endAligned = end - viewportSize;
+  return Math.min(Math.max(start, endAligned), Math.max(Math.min(start, endAligned), current));
+}
