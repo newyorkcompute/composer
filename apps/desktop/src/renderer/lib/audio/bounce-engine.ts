@@ -20,6 +20,7 @@ import { loadInstruments } from "./note-player";
 import type { Project } from "@/lib/project";
 import { TRACK_INSERT_LABELS, type TrackInsertType } from "@composer/desktop/shared/track-inserts";
 import { TrackInsertChain } from "./track-insert-chain";
+import { TrackPanner } from "./track-panner";
 import { TrackSynths } from "./track-synths";
 import { applyTrackAutomationSchedule, captureBounceTrackAutomationEvents, type AppliedAutomationEvent } from "./track-automation-audio";
 
@@ -452,11 +453,11 @@ async function renderSchedule(
           },
         });
         insertChains.push(insertChain);
-        const panner = new Tone.Panner(channel.pan);
+        const panner = new TrackPanner(channel.pan);
         const automationGain = new Tone.Gain(channel.volume);
         const volume = new Tone.Volume(0);
-        insertChain.output.connect(panner);
-        panner.connect(automationGain);
+        insertChain.output.connect(panner.input);
+        panner.output.connect(automationGain);
         automationGain.connect(volume);
         volume.connect(master);
         destinations.set(channel.trackId, insertChain.input);

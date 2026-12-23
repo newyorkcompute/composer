@@ -54,9 +54,17 @@ vi.mock("tone", () => {
     disconnect() {}
     dispose() {}
   }
+  class MockSignal extends MockNode {
+    cancelScheduledValues = vi.fn();
+    cancelAndHoldAtTime = vi.fn();
+    setValueAtTime = vi.fn();
+    linearRampToValueAtTime = vi.fn();
+  }
   return {
     Volume: MockNode,
     Panner: MockNode,
+    Signal: MockSignal,
+    WaveShaper: MockNode,
     Gain: MockNode,
     Analyser: MockNode,
     getTransport: () => tone.transport,

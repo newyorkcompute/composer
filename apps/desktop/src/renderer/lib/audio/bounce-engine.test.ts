@@ -19,7 +19,7 @@ import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-aut
 
 const bounceToneState = vi.hoisted(() => ({
   Offline: vi.fn(),
-  pannerPans: [] as number[],
+  trackPans: [] as number[],
   volumeDbs: [] as number[],
   playerStarts: [] as Array<{ buffer: unknown; args: unknown[] }>,
   effectCreations: [] as string[],
@@ -28,7 +28,7 @@ const bounceToneState = vi.hoisted(() => ({
   eqConstructorReject: false,
 }));
 
-const { Offline, pannerPans, volumeDbs, playerStarts, effectCreations, connectEdges } =
+const { Offline, trackPans, volumeDbs, playerStarts, effectCreations, connectEdges } =
   bounceToneState;
 
 vi.mock("./render-offline", () => ({ renderOffline: bounceToneState.Offline }));
@@ -61,25 +61,30 @@ vi.mock("tone", () => {
 
   class FakePanner {
     id = toneId("Panner");
-    pan: {
-      value: number;
-      cancelScheduledValues: ReturnType<typeof vi.fn>;
-      cancelAndHoldAtTime: ReturnType<typeof vi.fn>;
-      setValueAtTime: ReturnType<typeof vi.fn>;
-      linearRampToValueAtTime: ReturnType<typeof vi.fn>;
-    };
-    constructor(pan = 0) {
-      this.pan = {
-        value: pan,
-        cancelScheduledValues: vi.fn(),
-        cancelAndHoldAtTime: vi.fn(),
-        setValueAtTime: vi.fn(),
-        linearRampToValueAtTime: vi.fn(),
-      };
-      bounceToneState.pannerPans.push(pan);
-    }
+    pan = {};
     connect(target: { id?: string }) {
       recordConnect(this.id, target);
+      return this;
+    }
+  }
+
+  class FakeSignal {
+    value: number;
+    cancelScheduledValues = vi.fn();
+    cancelAndHoldAtTime = vi.fn();
+    setValueAtTime = vi.fn();
+    linearRampToValueAtTime = vi.fn();
+    constructor(value = 0) {
+      this.value = value;
+      bounceToneState.trackPans.push(value);
+    }
+    connect() {
+      return this;
+    }
+  }
+
+  class FakeWaveShaper {
+    connect() {
       return this;
     }
   }
@@ -112,6 +117,8 @@ vi.mock("tone", () => {
   return {
     Volume: FakeVolume,
     Panner: FakePanner,
+    Signal: FakeSignal,
+    WaveShaper: FakeWaveShaper,
     BiquadFilter: fakeEffect("BiquadFilter"),
     Compressor: fakeEffect("Compressor"),
     Reverb: fakeEffect("Reverb"),
@@ -241,7 +248,7 @@ function fakeAudioBuffer(sampleRate = 44100): AudioBuffer {
 
 afterEach(() => {
   Offline.mockReset();
-  pannerPans.length = 0;
+  trackPans.length = 0;
   volumeDbs.length = 0;
   playerStarts.length = 0;
   effectCreations.length = 0;
@@ -276,7 +283,7 @@ describe("bounceProjectToWav", () => {
     expect(result.missingAssets).toEqual(["assets/missing.wav"]);
     expect(result.wav.byteLength).toBeGreaterThan(44);
     expect(new TextDecoder().decode(result.wav.slice(0, 4))).toBe("RIFF");
-    expect(pannerPans).toEqual([0.2, -0.4]);
+    expect(trackPans).toEqual([0.2, -0.4]);
     expect(volumeDbs[0]).toBeCloseTo(20 * Math.log10(0.5), 5);
     expect(phases).toContain("loading");
     expect(phases).toContain("rendering");
