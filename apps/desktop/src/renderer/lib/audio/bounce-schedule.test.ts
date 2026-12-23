@@ -571,7 +571,7 @@ describe("buildBounceSchedule", () => {
 
     const schedule = buildBounceSchedule(project);
     const baseDuration = (8 / project.tempo) * 60;
-    expect(schedule.reverbTailSeconds).toBeCloseTo(1.52, 5);
+    expect(schedule.effectTailSeconds).toBeCloseTo(1.52, 5);
     expect(schedule.durationSeconds).toBeCloseTo(baseDuration + 1.52, 5);
     expect(schedule.channels[0]?.inserts).toEqual(inserts);
     expect(schedule.channels[0]?.inserts).not.toBe(inserts);

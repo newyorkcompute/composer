@@ -123,7 +123,7 @@ describe("mixTracks", () => {
 
   it.each([
     ["an unknown track", {}, { trackId: "missing", pan: 0 }, /not found/],
-    ["an unknown effect id", {}, { trackId: DRUMS, eq: { id: "missing" } }, /no effect/],
+    ["an unknown effect id", {}, { trackId: DRUMS, eq: { id: "missing" } }, /no eq with id missing/],
     [
       "one effect too many",
       { inserts: Array.from({ length: 16 }, (_, index) => createTrackInsert("eq", `${index}`)) },
@@ -155,6 +155,15 @@ describe("mixTracks", () => {
     const result = await mix({ trackId: CHORDS, pan: 0.5 }, change);
     expect(result).toMatchObject({ ok: false, error: expect.stringMatching(error) });
     expect(store()).toBe(before);
+  });
+
+  it("adds echoes and filters", async () => {
+    const { mix, store } = setup();
+    await mix({ trackId: DRUMS, delay: { timeBeats: 0.75 }, filter: { lowCutHz: 200 } });
+    expect(store().committed.tracks.find(({ id }) => id === DRUMS)!.inserts).toMatchObject([
+      { type: "delay", timeBeats: 0.75, feedback: 0.35 },
+      { type: "filter", lowCutHz: 200, highCutHz: 20_000 },
+    ]);
   });
 
   it("shows the mix in the project overview", async () => {

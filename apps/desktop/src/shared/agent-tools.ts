@@ -120,6 +120,16 @@ const trackMixChangeSchema = z
       .extend(effectSwitch)
       .optional()
       .describe("wet is the amount: 0 is dry, 1 is only reverb."),
+    delay: insertParamsSchema("delay")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe("Echoes in time with the song: timeBeats 0.5 is an eighth note. wet is the amount."),
+    filter: insertParamsSchema("filter")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe("Removes everything below lowCutHz and above highCutHz. 20 and 20000 are fully open."),
   })
   .refine(
     ({ volumeDb, changeVolumeDb }) =>
@@ -612,7 +622,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   mixTracks: {
     description:
-      "Change the volume, pan and effects (EQ, compressor, reverb) of whole tracks. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
+      "Change the volume, pan and effects (EQ, compressor, reverb, delay, filter) of whole tracks. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
     inputSchema: z.object({
       tracks: z.array(trackMixChangeSchema).min(1).max(64),
     }),

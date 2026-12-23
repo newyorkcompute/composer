@@ -1,9 +1,20 @@
 import * as Tone from "tone";
-import type { TrackInsertOf, TrackInsertType } from "@composer/desktop/shared/track-inserts";
+import {
+  TRACK_INSERT_PARAM_SPECS,
+  type TrackInsertOf,
+  type TrackInsertType,
+} from "@composer/desktop/shared/track-inserts";
 import { EQ_BANDS } from "./eq-bands";
 
 /** How long a changed setting takes to arrive, so a dragged control doesn't click. */
 const PARAM_RAMP_SECONDS = 0.02;
+/** Fine enough to tell low notes apart. */
+const SPECTRUM_SIZE = 4096;
+/** The longest delay, at the slowest tempo. */
+const MAX_DELAY_SECONDS = 6;
+/** The echoes go quiet this long before and after their time changes, or the jump would chirp. */
+const ECHO_FADE_SECONDS = 0.008;
+const ECHO_JUMP_SECONDS = 0.002;
 /** A new reverb tail takes a while to make, so wait until its control rests. */
 const REVERB_REBUILD_DELAY_MS = 120;
 const REVERB_CROSSFADE_SECONDS = 0.05;
@@ -12,9 +23,11 @@ const REVERB_CROSSFADE_SECONDS = 0.05;
 export interface InsertNode<T extends TrackInsertType> {
   input: Tone.ToneAudioNode;
   output: Tone.ToneAudioNode;
-  update(insert: TrackInsertOf<T>): void;
+  update(insert: TrackInsertOf<T>, secondsPerBeat: number): void;
   /** Settles once the device sounds as set. Rejects when it can't. */
   ready: Promise<void>;
+  /** The sound that leaves the device, where its editor draws it. */
+  analyser?: Tone.Analyser;
   dispose(): void;
 }
 
@@ -45,9 +58,15 @@ function createEq(insert: TrackInsertOf<"eq">): InsertNode<"eq"> {
   for (let index = 1; index < filters.length; index += 1) {
     filters[index - 1].connect(filters[index]);
   }
+  // A node of its own, because rewiring the chain disconnects everything from the output.
+  const output = new Tone.Gain(1);
+  const analyser = new Tone.Analyser({ type: "fft", size: SPECTRUM_SIZE, smoothing: 0.8 });
+  filters[filters.length - 1].connect(output);
+  filters[filters.length - 1].connect(analyser);
   return {
     input: filters[0],
-    output: filters[filters.length - 1],
+    output,
+    analyser,
     ready: Promise.resolve(),
     update(next) {
       EQ_BANDS.forEach(({ hz, db, q }, index) => {
@@ -57,7 +76,7 @@ function createEq(insert: TrackInsertOf<"eq">): InsertNode<"eq"> {
       });
     },
     dispose() {
-      for (const filter of filters) filter.dispose();
+      for (const node of [...filters, output, analyser]) node.dispose();
     },
   };
 }
@@ -175,15 +194,108 @@ function createReverb(insert: TrackInsertOf<"reverb">): InsertNode<"reverb"> {
   };
 }
 
+/** The browser makes every loop of nodes this many samples longer. */
+const LOOP_LATENCY_SAMPLES = 128;
+
+/**
+ * Tone's FeedbackDelay plays each repeat a little later than the last, because of the loop's own
+ * latency. Here the first echo has a delay outside the loop, and the loop's delay is shortened.
+ */
+function createDelay(insert: TrackInsertOf<"delay">, secondsPerBeat: number): InsertNode<"delay"> {
+  const times = ({ timeBeats }: TrackInsertOf<"delay">, beatSeconds: number) => {
+    const echo = timeBeats * beatSeconds;
+    return { echo, loop: echo - LOOP_LATENCY_SAMPLES / Tone.getContext().sampleRate };
+  };
+  let { echo, loop } = times(insert, secondsPerBeat);
+  const input = new Tone.Gain(1);
+  const firstEcho = new Tone.Delay(echo, MAX_DELAY_SECONDS);
+  const echoes = new Tone.Gain(1);
+  const feedback = new Tone.Gain(insert.feedback);
+  const loopDelay = new Tone.Delay(loop, MAX_DELAY_SECONDS);
+  const mix = new Tone.CrossFade(insert.wet);
+  input.connect(mix.a);
+  input.connect(firstEcho);
+  firstEcho.connect(echoes);
+  echoes.connect(mix.b);
+  echoes.connect(feedback);
+  feedback.connect(loopDelay);
+  loopDelay.connect(echoes);
+  return {
+    input,
+    output: mix.output,
+    ready: Promise.resolve(),
+    update(next, nextSecondsPerBeat) {
+      const time = times(next, nextSecondsPerBeat);
+      if (time.echo !== echo) {
+        ({ echo, loop } = time);
+        rampParam(echoes.gain, 0, ECHO_FADE_SECONDS);
+        rampParam(firstEcho.delayTime, echo, ECHO_JUMP_SECONDS, ECHO_FADE_SECONDS);
+        rampParam(loopDelay.delayTime, loop, ECHO_JUMP_SECONDS, ECHO_FADE_SECONDS);
+        rampParam(echoes.gain, 1, ECHO_FADE_SECONDS, ECHO_FADE_SECONDS + ECHO_JUMP_SECONDS);
+      }
+      rampParam(feedback.gain, next.feedback);
+      rampParam(mix.fade, next.wet);
+    },
+    dispose() {
+      for (const node of [input, firstEcho, echoes, feedback, loopDelay, mix]) node.dispose();
+    },
+  };
+}
+
+/** The Q, in dB, at which a cut has no bump of its own. */
+const FLAT_CUT_Q_DB = -3;
+const [LOW_CUT_SPEC, HIGH_CUT_SPEC] = TRACK_INSERT_PARAM_SPECS.filter;
+
+/** A cut that is fully open has no resonance, or it would boost rumble or hiss. */
+function cutSettings({ lowCutHz, highCutHz, resonanceDb }: TrackInsertOf<"filter">) {
+  const settings = (frequency: number, openHz: number) => ({
+    frequency,
+    Q: FLAT_CUT_Q_DB + (frequency === openHz ? 0 : resonanceDb),
+  });
+  return {
+    low: settings(lowCutHz, LOW_CUT_SPEC.default),
+    high: settings(highCutHz, HIGH_CUT_SPEC.default),
+  };
+}
+
+function createFilter(insert: TrackInsertOf<"filter">): InsertNode<"filter"> {
+  const { low, high } = cutSettings(insert);
+  const lowCut = new Tone.BiquadFilter({ type: "highpass", ...low });
+  const highCut = new Tone.BiquadFilter({ type: "lowpass", ...high });
+  lowCut.connect(highCut);
+  return {
+    input: lowCut,
+    output: highCut,
+    ready: Promise.resolve(),
+    update(next) {
+      const settings = cutSettings(next);
+      rampParam(lowCut.frequency, settings.low.frequency);
+      rampParam(lowCut.Q, settings.low.Q);
+      rampParam(highCut.frequency, settings.high.frequency);
+      rampParam(highCut.Q, settings.high.Q);
+    },
+    dispose() {
+      lowCut.dispose();
+      highCut.dispose();
+    },
+  };
+}
+
 const CREATE_NODE: {
-  [T in TrackInsertType]: (insert: TrackInsertOf<T>) => InsertNode<T>;
+  [T in TrackInsertType]: (insert: TrackInsertOf<T>, secondsPerBeat: number) => InsertNode<T>;
 } = {
   eq: createEq,
   compressor: createCompressor,
   reverb: createReverb,
+  delay: createDelay,
+  filter: createFilter,
 };
 
-export function createInsertNode<T extends TrackInsertType>(insert: TrackInsertOf<T>): InsertNode<T> {
-  const create: (insert: TrackInsertOf<T>) => InsertNode<T> = CREATE_NODE[insert.type];
-  return create(insert);
+export function createInsertNode<T extends TrackInsertType>(
+  insert: TrackInsertOf<T>,
+  secondsPerBeat: number,
+): InsertNode<T> {
+  const create: (insert: TrackInsertOf<T>, secondsPerBeat: number) => InsertNode<T> =
+    CREATE_NODE[insert.type];
+  return create(insert, secondsPerBeat);
 }

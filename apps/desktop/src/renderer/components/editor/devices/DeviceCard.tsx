@@ -2,6 +2,7 @@
 
 import type { KeyboardEvent, PointerEvent } from "react";
 import { GripVertical, Power, X } from "lucide-react";
+import { hzToPosition, positionToHz } from "@/lib/editor/hz-scale";
 import { formatTrackInsertParamValue } from "@/lib/editor/track-insert-format";
 import { cn } from "@/lib/utils";
 import {
@@ -18,7 +19,15 @@ import type { InsertEditing } from "./useInsertEditing";
 
 type DeviceChange = Parameters<typeof updateTrackInsert>[2];
 
+/** Frequencies get the same room for every octave. */
+function sliderScale({ unit, min, max, step }: TrackInsertParamSpec, value: number) {
+  return unit === "Hz"
+    ? { value: hzToPosition(value), min: 0, max: 100, step: 0.5 }
+    : { value, min, max, step };
+}
+
 export function DeviceCard({
+  trackId,
   insert,
   editing,
   disabled,
@@ -27,6 +36,7 @@ export function DeviceCard({
   onGripPointerDown,
   onMoveBy,
 }: {
+  trackId: string;
   insert: TrackInsert;
   editing: InsertEditing;
   disabled: boolean;
@@ -108,6 +118,7 @@ export function DeviceCard({
       ) : null}
       {insert.type === "eq" ? (
         <EqEditor
+          trackId={trackId}
           insert={insert}
           disabled={disabled}
           onBegin={editing.begin}
@@ -122,13 +133,14 @@ export function DeviceCard({
               key={spec.name}
               label={spec.label}
               text={formatTrackInsertParamValue(spec, Number(values[spec.name]))}
-              value={Number(values[spec.name])}
-              min={spec.min}
-              max={spec.max}
-              step={spec.step}
+              {...sliderScale(spec, Number(values[spec.name]))}
               disabled={disabled}
               onBegin={editing.begin}
-              onPreview={(value) => editing.preview(change({ [spec.name]: value }))}
+              onPreview={(position) =>
+                editing.preview(
+                  change({ [spec.name]: spec.unit === "Hz" ? positionToHz(position) : position }),
+                )
+              }
               onCommit={() => editing.commit()}
               onCancel={editing.cancel}
             />

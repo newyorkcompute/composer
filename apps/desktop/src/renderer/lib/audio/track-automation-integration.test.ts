@@ -341,7 +341,7 @@ describe("track automation integration", () => {
     project.tracks[0].automation = [volumeLane([{ id: "p1", beat: 4, value: 0.35 }])];
     project.tracks[0].inserts = [{ ...createTrackInsert("reverb"), decaySeconds: 2.5 }];
     const schedule = buildBounceSchedule(project);
-    expect(schedule.reverbTailSeconds).toBeGreaterThan(0);
+    expect(schedule.effectTailSeconds).toBeGreaterThan(0);
 
     const events = testCaptureBounceTrackAutomationEventsFromSchedule(
       schedule,
@@ -415,7 +415,7 @@ describe("bounce schedule projectEndBeat", () => {
     const expectedEndBeat = barsToBeats(project.lengthBars, project.timeSignature);
     expect(schedule.projectEndBeat).toBe(expectedEndBeat);
     expect(schedule.secondsPerBeat).toBeCloseTo(60 / 128.5, 8);
-    expect(schedule.durationSeconds - schedule.reverbTailSeconds).toBeCloseTo(
+    expect(schedule.durationSeconds - schedule.effectTailSeconds).toBeCloseTo(
       schedule.projectEndBeat * schedule.secondsPerBeat,
       8,
     );

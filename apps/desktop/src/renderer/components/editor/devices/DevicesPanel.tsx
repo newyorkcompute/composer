@@ -42,6 +42,7 @@ function DeviceRow({
       {ordered.map((insert, index) => (
         <DeviceCard
           key={insert.id}
+          trackId={track.id}
           insert={insert}
           editing={editing}
           disabled={track.locked}

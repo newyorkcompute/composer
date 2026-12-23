@@ -21,13 +21,26 @@ export type TrackInsertChainOptions = {
   onInsertRecovered?: (insertId: string) => void;
 };
 
-/** Seconds an effect keeps sounding after its input stops. In a row, tails add up. */
-export function insertTailSeconds(inserts: TrackInserts): number {
+/** An echo this much quieter than the first is no longer heard. */
+const DELAY_TAIL_GAIN = 0.001;
+
+/** Seconds a device keeps sounding after its input stops. */
+function tailSeconds(insert: TrackInsert, secondsPerBeat: number): number {
+  if (insert.type === "reverb" && insert.wet > 0) {
+    return insert.preDelaySeconds + insert.decaySeconds;
+  }
+  if (insert.type === "delay" && insert.wet > 0) {
+    const repeats =
+      insert.feedback > 0 ? Math.log(DELAY_TAIL_GAIN) / Math.log(insert.feedback) : 0;
+    return (1 + Math.ceil(repeats)) * insert.timeBeats * secondsPerBeat;
+  }
+  return 0;
+}
+
+/** In a row, the tails of the devices that are on add up. */
+export function insertTailSeconds(inserts: TrackInserts, secondsPerBeat: number): number {
   return activeInserts(inserts).reduce(
-    (total, insert) =>
-      insert.type === "reverb" && insert.wet > 0
-        ? total + insert.preDelaySeconds + insert.decaySeconds
-        : total,
+    (total, insert) => total + tailSeconds(insert, secondsPerBeat),
     0,
   );
 }
@@ -59,17 +72,19 @@ export class TrackInsertChain {
 
   constructor(
     inserts: TrackInserts,
+    private secondsPerBeat: number,
     private readonly options: TrackInsertChainOptions = {},
   ) {
     this.inserts = inserts;
     this.rewire();
   }
 
-  sync(inserts: TrackInserts): void {
+  sync(inserts: TrackInserts, secondsPerBeat: number): void {
     if (this.disposed) return;
     this.inserts = inserts;
+    this.secondsPerBeat = secondsPerBeat;
     const wanted = this.wantedInserts();
-    for (const insert of wanted) this.nodes.get(insert.id)?.update(insert);
+    for (const insert of wanted) this.nodes.get(insert.id)?.update(insert, secondsPerBeat);
     if (this.rewireTimer !== undefined) return;
     if (wanted.map(({ id }) => id).join() === this.wired.join()) return;
 
@@ -79,6 +94,12 @@ export class TrackInsertChain {
       this.rewire();
       rampParam(this.output.gain, 1, REWIRE_FADE_SECONDS, REWIRE_SETTLE_SECONDS);
     }, REWIRE_DELAY_MS);
+  }
+
+  /** The live spectrum of the sound that leaves a device. Null when it's off or draws none. */
+  getSpectrum(insertId: string): Float32Array | null {
+    const analyser = this.nodes.get(insertId)?.analyser;
+    return analyser ? (analyser.getValue() as Float32Array) : null;
   }
 
   dispose(): void {
@@ -130,7 +151,7 @@ export class TrackInsertChain {
   ): InsertNode<TrackInsertType> | null {
     let node: InsertNode<TrackInsertType>;
     try {
-      node = createInsertNode<TrackInsertType>(insert);
+      node = createInsertNode<TrackInsertType>(insert, this.secondsPerBeat);
     } catch {
       this.fail(insert);
       return null;

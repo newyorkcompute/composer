@@ -546,12 +546,16 @@ describe("playbackEngine insert chain wiring", () => {
 
     const dragged = [{ ...createTrackInsert("eq", "eq"), lowDb: 5 }];
     playbackEngine.previewTrackInserts(track.id, dragged);
-    expect(sync).toHaveBeenLastCalledWith(dragged);
+    expect(sync).toHaveBeenLastCalledWith(dragged, 60 / project.tempo);
 
     playbackEngine.applyMix(project);
-    expect(sync).toHaveBeenLastCalledWith(track.inserts);
+    expect(sync).toHaveBeenLastCalledWith(track.inserts, 60 / project.tempo);
     playbackEngine.applyMix(project);
     expect(sync).toHaveBeenCalledTimes(2);
+
+    // Delays keep time with the song.
+    playbackEngine.loadProject({ ...project, tempo: 60 });
+    expect(sync).toHaveBeenLastCalledWith(track.inserts, 1);
   });
 
   it("publishes insert warnings independently per track", () => {

@@ -114,6 +114,10 @@ vi.mock("tone", () => {
     BiquadFilter: fakeEffect("BiquadFilter"),
     Compressor: fakeEffect("Compressor"),
     Reverb: fakeEffect("Reverb"),
+    Analyser: class {
+      id = toneId("Analyser");
+      dispose() {}
+    },
     Gain: class FakeGain {
       id = toneId("Gain");
       gain = {
@@ -1068,7 +1072,7 @@ describe("bounce insert chains", () => {
     const schedule = buildBounceSchedule(project);
     await bounceProjectToWav(project, { loadAudioBuffer: async () => null });
 
-    expect(schedule.reverbTailSeconds).toBeCloseTo(1.52, 5);
+    expect(schedule.effectTailSeconds).toBeCloseTo(1.52, 5);
     expect(renderDuration).toBeCloseTo(schedule.durationSeconds, 5);
   });
 

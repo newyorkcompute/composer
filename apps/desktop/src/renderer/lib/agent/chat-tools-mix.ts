@@ -12,6 +12,7 @@ import type { TrackMixChange } from "@composer/desktop/shared/agent-tools";
 import {
   createTrackInsert,
   MAX_TRACK_INSERTS,
+  TRACK_INSERT_TYPES,
   updateTrackInsert,
   type TrackInsert,
   type TrackInsertOf,
@@ -73,8 +74,9 @@ function changeEffect<T extends TrackInsertType>(
 }
 
 function changeMix(track: Track, change: TrackMixChange): MixResult {
-  const { volumeDb, changeVolumeDb, pan, eq, compressor, reverb } = change;
-  if (track.locked && (eq || compressor || reverb)) {
+  const { volumeDb, changeVolumeDb, pan } = change;
+  const changedTypes = TRACK_INSERT_TYPES.filter((type) => change[type]);
+  if (track.locked && changedTypes.length > 0) {
     return { ok: false, error: `"${track.name}" is locked, so its effects can't change.` };
   }
   if (track.locked && changeVolumeDb !== undefined && isAutomated(track, "track.volume")) {
@@ -95,16 +97,16 @@ function changeMix(track: Track, change: TrackMixChange): MixResult {
       error: `Automation controls the pan of "${track.name}". The user can edit it or turn it off in the track's automation lane.`,
     };
   }
-  const missing = [eq, compressor, reverb].find(
-    (effect) => effect?.id !== undefined && !track.inserts.some(({ id }) => id === effect.id),
-  );
-  if (missing) {
-    return { ok: false, error: `"${track.name}" has no effect with id ${missing.id}.` };
+  for (const type of changedTypes) {
+    const id = change[type]?.id;
+    if (id === undefined || track.inserts.some((insert) => insert.type === type && insert.id === id)) {
+      continue;
+    }
+    return { ok: false, error: `"${track.name}" has no ${type} with id ${id}.` };
   }
-  const inserts = changeEffect(
-    changeEffect(changeEffect(track.inserts, "eq", eq), "compressor", compressor),
-    "reverb",
-    reverb,
+  const inserts = changedTypes.reduce(
+    (current, type) => changeEffect(current, type, change[type]),
+    track.inserts,
   );
   if (inserts.length > MAX_TRACK_INSERTS) {
     return { ok: false, error: `"${track.name}" already has ${MAX_TRACK_INSERTS} effects.` };
