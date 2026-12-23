@@ -415,7 +415,6 @@ const createWindow = () => {
       .executeJavaScript(
         `typeof process === "undefined" &&
          typeof require === "undefined" &&
-         typeof window.composer?.planner?.plan === "function" &&
          typeof window.composer?.files?.importAudio === "function" &&
          typeof window.composer?.files?.importAudioData === "function" &&
          typeof window.composer?.files?.deleteStagedAsset === "function" &&

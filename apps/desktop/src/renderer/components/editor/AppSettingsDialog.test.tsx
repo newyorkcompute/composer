@@ -40,7 +40,6 @@ function createComposerMock(): ComposerDesktopApi {
       status: vi.fn().mockResolvedValue({ providerId: "openai", configured: true }),
       onChunk: vi.fn(() => () => undefined),
     },
-    planner: { plan: vi.fn() },
     music: {
       generate: vi.fn(),
       inpaint: vi.fn(),

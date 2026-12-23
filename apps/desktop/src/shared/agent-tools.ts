@@ -6,11 +6,12 @@ import {
 import { z } from "zod";
 
 import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "./music-generation-schema";
+import { boundedNameSchema } from "./agent-bounds";
+import { INSTRUMENT_IDS } from "./instruments";
 import { NOTE_NAMES } from "./music-theory";
 import {
   barRangeSchema,
-  melodyDirectionSchema,
-} from "./composer-planner-schema";
+} from "./project-context-schema";
 
 /**
  * Shared tool contract for the Composer chat agent.
@@ -19,14 +20,6 @@ import {
  * so the model can call them; the renderer executes each call against the
  * project store (client-side tool pattern) and returns the result.
  */
-
-const seedSchema = z
-  .number()
-  .int()
-  .min(0)
-  .max(2_147_483_647)
-  .optional()
-  .describe("Stable seed so repeated previews are reproducible.");
 
 const optionalBarRange = barRangeSchema
   .optional()
@@ -159,50 +152,40 @@ export const AGENT_TOOL_DEFINITIONS = {
         .describe("Ordered note operations to apply to the resolved targets."),
     }),
   },
-  generateMidiChords: {
-    description:
-      `${MIDI_ONLY} Generate a diatonic chord MIDI clip as a non-destructive preview the user can apply or reject. Returns affectedClips and followUpScope for the current call only—after Apply, use editNotes on the selected clip without re-briefing.`,
+  writeMidi: {
+    description: `${MIDI_ONLY} Compose one part by writing its notes. Creates a preview the user can apply or reject. Write what a good player of that style would play: real voicings and voice leading, a rhythm with rests, accents and varied velocity. Avoid plain block chords on every bar unless asked for. Finish the phrase. Fit the key and the MIDI parts already there, which getMidiNotes shows. Call it once per part. To change a whole part, write it again with its trackId and exact bars. For small fixes use editNotes.`,
     inputSchema: z.object({
+      part: boundedNameSchema.describe(
+        "Short name of the part, for example: Jazz chords. Also names the new track.",
+      ),
+      instrument: z
+        .enum(INSTRUMENT_IDS)
+        .describe("Sound of the new track. Always drum-kit for drums. Ignored with trackId."),
       barRange: optionalBarRange,
-      trackId: optionalTrackId,
-      seed: seedSchema,
-    }),
-  },
-  generateMidiBass: {
-    description:
-      `${MIDI_ONLY} Generate a root-focused bass groove MIDI clip as a non-destructive preview. Returns affectedClips and followUpScope for the current call only—after Apply, use editNotes on the selected clip without re-briefing.`,
-    inputSchema: z.object({
-      barRange: optionalBarRange,
-      trackId: optionalTrackId,
-      seed: seedSchema,
-    }),
-  },
-  generateMidiDrums: {
-    description:
-      `${MIDI_ONLY} Generate a drum pattern MIDI clip (four-on-the-floor or breakbeat) as a non-destructive preview. Returns affectedClips and followUpScope for the current call only—after Apply, refine with editNotes (e.g. quieter hats) without re-briefing.`,
-    inputSchema: z.object({
-      barRange: optionalBarRange,
-      trackId: optionalTrackId,
-      seed: seedSchema,
-      style: z.enum(["fourOnFloor", "breakbeat"]).optional(),
-    }),
-  },
-  generateMidiMelody: {
-    description:
-      `${MIDI_ONLY} Extend or write a MIDI lead melody that fits the existing bass/chords in scope, as a non-destructive preview. Provide melodyDirection derived from the user's wording. Returns affectedClips and followUpScope for the current call only—after Apply, use editNotes without re-briefing.`,
-    inputSchema: z.object({
-      barRange: optionalBarRange,
-      trackId: optionalTrackId,
-      seed: seedSchema,
-      melodyDirection: melodyDirectionSchema.optional(),
-    }),
-  },
-  generateMidiDropPack: {
-    description:
-      "Generate a multi-track drop (drums + bass + chords) with several alternative preview takes the user can switch between. Returns affectedClips (up to 3) and followUpScope for the active take only—after Apply, refine individual layers with editNotes.",
-    inputSchema: z.object({
-      barRange: optionalBarRange,
-      seed: seedSchema,
+      patternBars: z
+        .number()
+        .int()
+        .min(1)
+        .max(64)
+        .optional()
+        .describe(
+          "For a part that repeats, such as drums: how many bars you wrote. Composer repeats them to fill barRange. Leave it out when you wrote every bar.",
+        ),
+      notes: z
+        .string()
+        .min(1)
+        .max(40_000)
+        .describe(
+          "Comma-separated notes, each as PITCHES@START:LENGTH vVELOCITY, for example: D3 F3 A3 C4@0:1.5 v78, G2@4:0.5 v90. START and LENGTH are in beats and may be decimals. Beat 0 is the start of the part, not of the song. C4 is middle C. Drums: kick C2, snare D2, clap Eb2, closed hat F#2, open hat Bb2.",
+        ),
+      trackId: z
+        .string()
+        .min(1)
+        .max(128)
+        .optional()
+        .describe(
+          "An existing MIDI track to write on, such as the selected one. Leave it out to make a new track; createTrack is not needed.",
+        ),
     }),
   },
   generateAudio: {

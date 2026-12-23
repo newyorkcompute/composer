@@ -61,6 +61,29 @@ function createToolHarness(initial: Project) {
   };
 }
 
+type Harness = ReturnType<typeof createToolHarness>;
+
+function writeDrums(harness: Harness) {
+  return harness.runTool("writeMidi", {
+    part: "Drums",
+    instrument: "drum-kit",
+    trackId: "trk-drums",
+    barRange: { startBar: 8, endBar: 16 },
+    patternBars: 1,
+    notes: "C2@0:0.25 v110, C2@2:0.25 v105, F#2@0.5:0.25 v70, F#2@1.5:0.25 v64, Bb2@3.5:0.25 v80",
+  });
+}
+
+function writeBass(harness: Harness) {
+  return harness.runTool("writeMidi", {
+    part: "Bass",
+    instrument: "sub-bass",
+    trackId: "trk-bass",
+    barRange: { startBar: 8, endBar: 16 },
+    notes: "A1@0:2, E2@2:1.5",
+  });
+}
+
 function hatVelocityMap(project: Project, clipId: string): Map<string, number> {
   const track = project.tracks.find((t) => t.id === "trk-drums" && t.kind === "midi");
   const clip = track?.kind === "midi" ? track.clips.find((c) => c.id === clipId) : undefined;
@@ -101,10 +124,7 @@ describe("generative refinement loop", () => {
     const harness = createToolHarness(generativeLoopProject());
     const scopeBeforeGenerate = scopeFingerprint(harness.getStore().committed);
 
-    const generateResult = await harness.runTool("generateMidiDrums", {
-      barRange: { startBar: 8, endBar: 16 },
-      style: "fourOnFloor",
-    });
+    const generateResult = await writeDrums(harness);
     expect(generateResult.status).toBe("preview-created");
     expect(generateResult.affectedClips).toHaveLength(1);
     expect(scopeFingerprint(harness.getStore().committed)).toBe(scopeBeforeGenerate);
@@ -173,16 +193,14 @@ describe("generative refinement loop", () => {
   it("returns affectedClips for the current generation only when preview layers merge", async () => {
     const harness = createToolHarness(generativeLoopProject());
 
-    await harness.runTool("generateMidiDrums", { barRange: { startBar: 8, endBar: 16 } });
+    await writeDrums(harness);
     const drumsTrack = resolveProject(harness.getStore()).tracks.find(
       (track) => track.id === "trk-drums" && track.kind === "midi",
     );
     const firstClipId =
       drumsTrack?.kind === "midi" ? drumsTrack.clips[0]?.id : undefined;
 
-    const bassResult = await harness.runTool("generateMidiBass", {
-      barRange: { startBar: 8, endBar: 16 },
-    });
+    const bassResult = await writeBass(harness);
     expect(bassResult.affectedClips).toHaveLength(1);
     expect((bassResult.affectedClips as { clipId: string }[])[0].clipId).not.toBe(firstClipId);
     expect((bassResult.affectedClips as { trackId: string }[])[0].trackId).toBe("trk-bass");
@@ -191,8 +209,8 @@ describe("generative refinement loop", () => {
   it("selects both MIDI layers after a single apply of merged drums+bass preview", async () => {
     const harness = createToolHarness(generativeLoopProject());
 
-    await harness.runTool("generateMidiDrums", { barRange: { startBar: 8, endBar: 16 } });
-    await harness.runTool("generateMidiBass", { barRange: { startBar: 8, endBar: 16 } });
+    await writeDrums(harness);
+    await writeBass(harness);
 
     harness.dispatch({ type: "APPLY_PREVIEW" });
     const store = harness.getStore();

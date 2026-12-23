@@ -3,14 +3,12 @@ import {
   type AgentToolCallName,
   type EditNotesOp,
 } from "../../../shared/agent-tools";
-import { agentTools, type AgentToolName } from "@/lib/agent/tools";
 import { buildMidiExcerptResult } from "@/lib/agent/midi-excerpt";
+import { runWriteMidi, type WriteMidiInput } from "@/lib/agent/chat-tools-write-midi";
 import { buildProjectOverview } from "@/lib/agent/project-overview";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
 import { buildQueryFingerprint } from "@composer/desktop/shared/query-fingerprint";
 import { findMidiClipById, findTrack } from "@/lib/project";
-import { withMelodyDirectionDefaults } from "@/lib/agent/melody-direction";
-import type { MelodyDirectionInput } from "@/lib/agent/schema";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import {
   buildElevenLabsMusicPrompt,
@@ -70,14 +68,9 @@ import { importSplicedInpaint } from "@/lib/music/import-spliced-inpaint";
 import { toInpaintClipContext } from "@/lib/music/inpaint-selection";
 import { mergeIntoPreview } from "@/lib/project/preview-transaction";
 import {
-  buildAffectedMidiClips,
-  buildFollowUpScope,
-} from "@/lib/project/apply-midi-selection";
-import {
   createEmptyAudioTrack,
   createEmptyMidiTrack,
   createSectionId,
-  NoMidiTrackError,
   type BarRange,
   type PreviewTake,
   type Project,
@@ -136,9 +129,6 @@ const PREVIEW_NOTE =
 
 const AUDIO_NOTE =
   "Standalone audio goes straight onto the timeline with Undo. If combined with other preview edits, review and apply or reject them together.";
-
-const MIDI_GENERATION_PREVIEW_NOTE =
-  "Created a non-destructive preview. Click Apply to keep it, then refine the selected clip in chat (e.g. quieter hats). Reject discards it. affectedClips/followUpScope clipIds are preview-only—do not call editNotes on them until Apply.";
 
 const MUSIC_CANCELLED_RESULT: ToolResult = {
   status: "cancelled",
@@ -211,59 +201,6 @@ function describePatchTargets(
     }
   }
   return [...names];
-}
-
-function runMidiGenerationTool(
-  tool: AgentToolName,
-  input: {
-    barRange?: BarRange;
-    seed?: number;
-    style?: string;
-    melodyDirection?: MelodyDirectionInput;
-    trackId?: string;
-  },
-  deps: ChatToolDeps,
-): ToolResult {
-  const store = deps.getStore();
-  const barRange = resolveBarRange(store, input);
-  const result = agentTools[tool]({
-    store,
-    trackId: input.trackId ?? "",
-    barRange,
-    seed: input.seed,
-    ...(input.melodyDirection
-      ? { melodyDirection: withMelodyDirectionDefaults(input.melodyDirection) }
-      : {}),
-  });
-
-  const currentTake =
-    result.transaction.takes.find((t) => t.id === result.transaction.activeTakeId) ??
-    result.transaction.takes[0];
-  const affectedClips = buildAffectedMidiClips(
-    currentTake.patches,
-    result.resolvedPreview,
-  );
-  const followUpScope = buildFollowUpScope(affectedClips);
-
-  const transaction = mergeIntoPreview(store, result.transaction);
-  deps.dispatch({ type: "START_PREVIEW", transaction });
-
-  const activeTake =
-    transaction.takes.find((t) => t.id === transaction.activeTakeId) ??
-    transaction.takes[0];
-  return {
-    status: "preview-created",
-    tool,
-    barRange,
-    affectedClips,
-    followUpScope,
-    takes: transaction.takes.map((take) => ({
-      name: take.name,
-      description: take.description,
-    })),
-    targetTracks: describePatchTargets(store, activeTake.patches),
-    note: MIDI_GENERATION_PREVIEW_NOTE,
-  };
 }
 
 function runEditNotesTool(
@@ -1319,433 +1256,419 @@ export async function executeChatTool(
   const name: AgentToolCallName = toolName;
   const input = (rawInput ?? {}) as Record<string, unknown>;
 
-  try {
-    switch (name) {
-      case "getProjectOverview":
-        return projectOverview(deps);
+  switch (name) {
+    case "getProjectOverview":
+      return projectOverview(deps);
 
-      case "getMidiNotes":
-        return runGetMidiNotes(deps, input as {
-          barRange?: BarRange;
-          clipId?: string;
-          trackId?: string;
-        });
+    case "getMidiNotes":
+      return runGetMidiNotes(deps, input as {
+        barRange?: BarRange;
+        clipId?: string;
+        trackId?: string;
+      });
 
-      case "analyzeAudio":
-        return await runAnalyzeAudioTool(
-          input as Parameters<typeof runAnalyzeAudioTool>[0],
-          deps,
-        );
+    case "analyzeAudio":
+      return await runAnalyzeAudioTool(
+        input as Parameters<typeof runAnalyzeAudioTool>[0],
+        deps,
+      );
 
-      case "editNotes":
-        return runEditNotesTool(
-          input as Parameters<typeof runEditNotesTool>[0],
-          deps,
-        );
+    case "editNotes":
+      return runEditNotesTool(
+        input as Parameters<typeof runEditNotesTool>[0],
+        deps,
+      );
 
-      case "generateMidiChords":
-      case "generateMidiBass":
-      case "generateMidiDrums":
-      case "generateMidiMelody":
-      case "generateMidiDropPack":
-        return runMidiGenerationTool(
-          name,
-          input as Parameters<typeof runMidiGenerationTool>[1],
-          deps,
-        );
-
-      case "generateAudio":
-        return await runGenerateAudio(
-          input as Parameters<typeof runGenerateAudio>[0],
-          deps,
-        );
-
-      case "draftCompositionPlan":
-        return await runDraftCompositionPlan(
-          input as Parameters<typeof runDraftCompositionPlan>[0],
-          deps,
-        );
-
-      case "generateAudioFromPlan":
-        return await runGenerateAudioFromPlan(
-          input as Parameters<typeof runGenerateAudioFromPlan>[0],
-          deps,
-        );
-
-      case "inpaintAudioSelection":
-        return await runInpaintAudioSelection(
-          input as Parameters<typeof runInpaintAudioSelection>[0],
-          deps,
-        );
-
-      case "generateAudioWithReference":
-        return await runGenerateAudioWithReference(
-          input as Parameters<typeof runGenerateAudioWithReference>[0],
-          deps,
-        );
-
-      case "switchTake":
-        return runSwitchTake(
-          input as Parameters<typeof runSwitchTake>[0],
-          deps,
-        );
-      case "addLayer":
-        try {
-          return await runAddLayer(
-            input as Parameters<typeof runAddLayer>[0],
-            deps,
-          );
-        } catch (error) {
-          if (
-            isMusicCancelledError(error) ||
-            error instanceof LayerProjectChangedError
-          ) {
-            return MUSIC_CANCELLED_RESULT;
-          }
-          if (error instanceof MusicGenerationError) {
-            return musicProviderFailureResult(error);
-          }
-          throw error;
-        }
-
-      case "separateAudioStems":
-        return await runSeparateAudioStems(
-          input as Parameters<typeof runSeparateAudioStems>[0],
-          deps,
-        );
-
-      case "createTrack": {
-        const { kind, name: trackName } = input as {
-          kind: "midi" | "audio";
-          name: string;
-        };
-        let track: { id: string; name: string };
-        if (kind === "midi") {
-          const midiTrack = createEmptyMidiTrack(trackName);
-          deps.dispatch({ type: "ADD_MIDI_TRACK", track: midiTrack });
-          track = midiTrack;
-        } else {
-          const audioTrack = createEmptyAudioTrack(trackName);
-          deps.dispatch({ type: "ADD_AUDIO_TRACK", track: audioTrack });
-          track = audioTrack;
-        }
-        return {
-          ok: true,
-          track: { id: track.id, name: track.name, kind },
-          note: "Track created immediately (undoable).",
-        };
-      }
-
-      case "addSection": {
-        const { name: sectionName, startBar, endBar, color } = input as {
-          name: string;
-          startBar: number;
-          endBar: number;
-          color?: string;
-        };
-        const section = {
-          id: createSectionId("sec"),
-          name: sectionName,
-          startBar,
-          endBar,
-          ...(color ? { color } : {}),
-        };
-        return changeSections(
-          deps,
-          { type: "ADD_SECTION", section },
-          `Added section "${sectionName}".`,
-        );
-      }
-
-      case "updateSection": {
-        const { sectionId, ...rest } = input as {
-          sectionId: string;
-          name?: string;
-          startBar?: number;
-          endBar?: number;
-        };
-        return changeSections(
-          deps,
-          { type: "UPDATE_SECTION", sectionId, ...rest },
-          "Updated section.",
-        );
-      }
-
-      case "removeSection": {
-        const { sectionId } = input as { sectionId: string };
-        return changeSections(
-          deps,
-          { type: "REMOVE_SECTION", sectionId },
-          "Removed section.",
-        );
-      }
-
-      case "setTempo": {
-        const { tempo } = input as { tempo: number };
-        deps.dispatch({ type: "SET_TEMPO", tempo });
-        return { ok: true, tempo: deps.getStore().committed.tempo };
-      }
-
-      case "setKey": {
-        const { key } = input as { key: never };
-        deps.dispatch({ type: "SET_KEY", key });
-        return { ok: true, key: deps.getStore().committed.key };
-      }
-
-      case "setScale": {
-        const { scale } = input as { scale: never };
-        deps.dispatch({ type: "SET_SCALE", scale });
-        return { ok: true, scale: deps.getStore().committed.scale };
-      }
-
-      case "repeatClips": {
-        const { clipIds, count } = input as {
-          clipIds?: string[];
-          count: number;
-        };
-        const store = deps.getStore();
-        const project = store.committed;
-        const items = resolveClipGroupItems(project, store, clipIds);
-        const result = buildRepeatClipPatches({
-          items,
-          count,
-          destinationTracks: destinationTracksFromProject(project),
-          maxBeat:
-            project.lengthBars * project.timeSignature.beatsPerBar,
-        });
-        if (!result.ok) {
-          return { ok: false, error: result.error };
-        }
-        deps.dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
-        return {
-          ok: true,
-          addedClipIds: result.newClipIds,
-          note: `Repeated clip(s) to ${count} consecutive instance(s) (undoable).`,
-        };
-      }
-
-      case "moveClips": {
-        const { clipIds, deltaBars } = input as {
-          clipIds?: string[];
-          deltaBars: number;
-        };
-        const store = deps.getStore();
-        const project = store.committed;
-        const items = resolveClipGroupItems(project, store, clipIds);
-        if (items.length === 0) {
-          return {
-            ok: false,
-            error: "No clips to move (check clipIds or selection).",
-          };
-        }
-        const deltaBeats = deltaBars * project.timeSignature.beatsPerBar;
-        const patches = buildMoveClipsPatches(items, deltaBeats, project);
-        if (!patches || patches.length === 0) {
-          return {
-            ok: false,
-            error: "Clips could not be moved (already at timeline bounds or zero delta).",
-          };
-        }
-        deps.dispatch({ type: "COMMIT_PATCHES", patches });
-        return {
-          ok: true,
-          deltaBars,
-          deltaBeats,
-          movedClipIds: items.map((item) => item.clip.id),
-          note: "Moved clip(s) immediately (undoable).",
-        };
-      }
-
-      case "deleteClips": {
-        const { clipIds } = input as { clipIds?: string[] };
-        const store = deps.getStore();
-        const project = store.committed;
-        const items = resolveClipGroupItems(project, store, clipIds);
-        const editable = items.filter((item) => !item.clip.locked);
-        const { patches, removedClipIds, skippedLockedClipIds } =
-          buildClipDeletePatches(editable);
-        if (patches.length === 0) {
-          return {
-            ok: false,
-            error:
-              items.length === 0
-                ? "No clips to delete (check clipIds or selection)."
-                : "No deletable clips (all selected clips are locked).",
-            skippedLockedClipIds,
-          };
-        }
-        deps.dispatch({ type: "COMMIT_PATCHES", patches });
-        return {
-          ok: true,
-          removedClipIds,
-          skippedLockedClipIds,
-          note: "Deleted clip(s) immediately (undoable).",
-        };
-      }
-
-      case "renameClip": {
-        const { clipId, name } = input as { clipId: string; name: string };
-        const store = deps.getStore();
-        const project = store.committed;
-        const items = resolveClipGroupItems(project, store, [clipId]);
-        const item = items[0];
-        if (!item) {
-          return { ok: false, error: `Clip not found: ${clipId}` };
-        }
-        const patches = buildRenameClipPatches(item, name);
-        deps.dispatch({ type: "COMMIT_PATCHES", patches });
-        return {
-          ok: true,
-          clipId,
-          name,
-          note: "Renamed clip immediately (undoable).",
-        };
-      }
-
-      case "splitClips": {
-        const { clipIds, atBar, atBeat } = input as {
-          clipIds?: string[];
-          atBar?: number;
-          atBeat?: number;
-        };
-        const store = deps.getStore();
-        const project = store.committed;
-        const bpb = project.timeSignature.beatsPerBar;
-        const splitBeat =
-          atBeat !== undefined ? atBeat : (atBar as number) * bpb;
-        const items = resolveClipGroupItems(project, store, clipIds);
-        if (items.length === 0) {
-          return {
-            ok: false,
-            error: "No clips to split (check clipIds or selection).",
-          };
-        }
-        const { patches, newClipIds, splitCount } = buildSplitClipsPatches(
-          items,
-          splitBeat,
-        );
-        if (patches.length === 0 || splitCount === 0) {
-          return {
-            ok: false,
-            error:
-              "No clips were split (split position must be strictly inside each clip; locked clips are skipped).",
-            splitBeat,
-          };
-        }
-        deps.dispatch({ type: "COMMIT_PATCHES", patches });
-        return {
-          ok: true,
-          splitBeat,
-          splitClipCount: splitCount,
-          newClipIds,
-          note: "Split clip(s) immediately (undoable).",
-        };
-      }
-
-      case "trimClip": {
-        const body = input as {
-          clipId: string;
-          startBar?: number;
-          endBar?: number;
-          startBeat?: number;
-          durationBeats?: number;
-        };
-        const store = deps.getStore();
-        const project = store.committed;
-        const bpb = project.timeSignature.beatsPerBar;
-        const maxBeat = project.lengthBars * bpb;
-        let newStartBeat: number;
-        let newEndBeat: number;
-        if (body.startBeat !== undefined && body.durationBeats !== undefined) {
-          newStartBeat = body.startBeat;
-          newEndBeat = body.startBeat + body.durationBeats;
-        } else {
-          newStartBeat = (body.startBar as number) * bpb;
-          newEndBeat = (body.endBar as number) * bpb;
-        }
-        const items = resolveClipGroupItems(project, store, [body.clipId]);
-        const item = items[0];
-        if (!item) {
-          return { ok: false, error: `Clip not found: ${body.clipId}` };
-        }
-        const result = buildTrimClipPatches(
-          item,
-          newStartBeat,
-          newEndBeat,
-          maxBeat,
-        );
-        if (!result.ok) {
-          return { ok: false, error: result.error };
-        }
-        deps.dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
-        return {
-          ok: true,
-          clipId: body.clipId,
-          startBeat: newStartBeat,
-          endBeat: newEndBeat,
-          durationBeats: newEndBeat - newStartBeat,
-          note: "Trimmed clip immediately (undoable).",
-        };
-      }
-
-      case "moveClipsToTrack": {
-        const { clipIds, trackId } = input as {
-          clipIds?: string[];
-          trackId: string;
-        };
-        const store = deps.getStore();
-        const project = store.committed;
-        const items = resolveClipGroupItems(project, store, clipIds);
-        const result = buildMoveClipsToTrackPatches(items, trackId, project);
-        if (!result.ok) {
-          return { ok: false, error: result.error };
-        }
-        deps.dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
-        return {
-          ok: true,
-          trackId,
-          movedClipIds: result.movedClipIds,
-          note: "Moved clip(s) to track immediately (undoable).",
-        };
-      }
-
-      case "setTrackMute": {
-        const { trackId: rawTrackId, mute } = input as {
-          trackId?: string;
-          mute: boolean;
-        };
-        const project = deps.getStore().committed;
-        const trackId = resolveTrackIdOrDefault(project, rawTrackId);
-        if (!trackId) {
-          return { ok: false, error: "No track found (provide trackId or select a track)." };
-        }
-        deps.dispatch({ type: "SET_TRACK_MUTE", trackId, mute });
-        return { ok: true, trackId, mute, note: "Updated track mute (undoable)." };
-      }
-
-      case "setTrackSolo": {
-        const { trackId: rawTrackId, solo } = input as {
-          trackId?: string;
-          solo: boolean;
-        };
-        const project = deps.getStore().committed;
-        const trackId = resolveTrackIdOrDefault(project, rawTrackId);
-        if (!trackId) {
-          return { ok: false, error: "No track found (provide trackId or select a track)." };
-        }
-        deps.dispatch({ type: "SET_TRACK_SOLO", trackId, solo });
-        return { ok: true, trackId, solo, note: "Updated track solo (undoable)." };
-      }
+    case "writeMidi": {
+      const part = input as Omit<WriteMidiInput, "barRange"> & { barRange?: BarRange };
+      return runWriteMidi(
+        { ...part, barRange: resolveBarRange(deps.getStore(), part) },
+        deps,
+      );
     }
-  } catch (error) {
-    if (error instanceof NoMidiTrackError) {
+
+    case "generateAudio":
+      return await runGenerateAudio(
+        input as Parameters<typeof runGenerateAudio>[0],
+        deps,
+      );
+
+    case "draftCompositionPlan":
+      return await runDraftCompositionPlan(
+        input as Parameters<typeof runDraftCompositionPlan>[0],
+        deps,
+      );
+
+    case "generateAudioFromPlan":
+      return await runGenerateAudioFromPlan(
+        input as Parameters<typeof runGenerateAudioFromPlan>[0],
+        deps,
+      );
+
+    case "inpaintAudioSelection":
+      return await runInpaintAudioSelection(
+        input as Parameters<typeof runInpaintAudioSelection>[0],
+        deps,
+      );
+
+    case "generateAudioWithReference":
+      return await runGenerateAudioWithReference(
+        input as Parameters<typeof runGenerateAudioWithReference>[0],
+        deps,
+      );
+
+    case "switchTake":
+      return runSwitchTake(
+        input as Parameters<typeof runSwitchTake>[0],
+        deps,
+      );
+    case "addLayer":
+      try {
+        return await runAddLayer(
+          input as Parameters<typeof runAddLayer>[0],
+          deps,
+        );
+      } catch (error) {
+        if (
+          isMusicCancelledError(error) ||
+          error instanceof LayerProjectChangedError
+        ) {
+          return MUSIC_CANCELLED_RESULT;
+        }
+        if (error instanceof MusicGenerationError) {
+          return musicProviderFailureResult(error);
+        }
+        throw error;
+      }
+
+    case "separateAudioStems":
+      return await runSeparateAudioStems(
+        input as Parameters<typeof runSeparateAudioStems>[0],
+        deps,
+      );
+
+    case "createTrack": {
+      const { kind, name: trackName } = input as {
+        kind: "midi" | "audio";
+        name: string;
+      };
+      let track: { id: string; name: string };
+      if (kind === "midi") {
+        const midiTrack = createEmptyMidiTrack(trackName);
+        deps.dispatch({ type: "ADD_MIDI_TRACK", track: midiTrack });
+        track = midiTrack;
+      } else {
+        const audioTrack = createEmptyAudioTrack(trackName);
+        deps.dispatch({ type: "ADD_AUDIO_TRACK", track: audioTrack });
+        track = audioTrack;
+      }
       return {
-        status: "error",
-        message: error.message,
-        hint: "Create a MIDI track first with createTrack({ kind: 'midi', name: ... }), then retry.",
+        ok: true,
+        track: { id: track.id, name: track.name, kind },
+        note: "Track created immediately (undoable).",
       };
     }
-    throw error;
+
+    case "addSection": {
+      const { name: sectionName, startBar, endBar, color } = input as {
+        name: string;
+        startBar: number;
+        endBar: number;
+        color?: string;
+      };
+      const section = {
+        id: createSectionId("sec"),
+        name: sectionName,
+        startBar,
+        endBar,
+        ...(color ? { color } : {}),
+      };
+      return changeSections(
+        deps,
+        { type: "ADD_SECTION", section },
+        `Added section "${sectionName}".`,
+      );
+    }
+
+    case "updateSection": {
+      const { sectionId, ...rest } = input as {
+        sectionId: string;
+        name?: string;
+        startBar?: number;
+        endBar?: number;
+      };
+      return changeSections(
+        deps,
+        { type: "UPDATE_SECTION", sectionId, ...rest },
+        "Updated section.",
+      );
+    }
+
+    case "removeSection": {
+      const { sectionId } = input as { sectionId: string };
+      return changeSections(
+        deps,
+        { type: "REMOVE_SECTION", sectionId },
+        "Removed section.",
+      );
+    }
+
+    case "setTempo": {
+      const { tempo } = input as { tempo: number };
+      deps.dispatch({ type: "SET_TEMPO", tempo });
+      return { ok: true, tempo: deps.getStore().committed.tempo };
+    }
+
+    case "setKey": {
+      const { key } = input as { key: never };
+      deps.dispatch({ type: "SET_KEY", key });
+      return { ok: true, key: deps.getStore().committed.key };
+    }
+
+    case "setScale": {
+      const { scale } = input as { scale: never };
+      deps.dispatch({ type: "SET_SCALE", scale });
+      return { ok: true, scale: deps.getStore().committed.scale };
+    }
+
+    case "repeatClips": {
+      const { clipIds, count } = input as {
+        clipIds?: string[];
+        count: number;
+      };
+      const store = deps.getStore();
+      const project = store.committed;
+      const items = resolveClipGroupItems(project, store, clipIds);
+      const result = buildRepeatClipPatches({
+        items,
+        count,
+        destinationTracks: destinationTracksFromProject(project),
+        maxBeat:
+          project.lengthBars * project.timeSignature.beatsPerBar,
+      });
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+      deps.dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
+      return {
+        ok: true,
+        addedClipIds: result.newClipIds,
+        note: `Repeated clip(s) to ${count} consecutive instance(s) (undoable).`,
+      };
+    }
+
+    case "moveClips": {
+      const { clipIds, deltaBars } = input as {
+        clipIds?: string[];
+        deltaBars: number;
+      };
+      const store = deps.getStore();
+      const project = store.committed;
+      const items = resolveClipGroupItems(project, store, clipIds);
+      if (items.length === 0) {
+        return {
+          ok: false,
+          error: "No clips to move (check clipIds or selection).",
+        };
+      }
+      const deltaBeats = deltaBars * project.timeSignature.beatsPerBar;
+      const patches = buildMoveClipsPatches(items, deltaBeats, project);
+      if (!patches || patches.length === 0) {
+        return {
+          ok: false,
+          error: "Clips could not be moved (already at timeline bounds or zero delta).",
+        };
+      }
+      deps.dispatch({ type: "COMMIT_PATCHES", patches });
+      return {
+        ok: true,
+        deltaBars,
+        deltaBeats,
+        movedClipIds: items.map((item) => item.clip.id),
+        note: "Moved clip(s) immediately (undoable).",
+      };
+    }
+
+    case "deleteClips": {
+      const { clipIds } = input as { clipIds?: string[] };
+      const store = deps.getStore();
+      const project = store.committed;
+      const items = resolveClipGroupItems(project, store, clipIds);
+      const editable = items.filter((item) => !item.clip.locked);
+      const { patches, removedClipIds, skippedLockedClipIds } =
+        buildClipDeletePatches(editable);
+      if (patches.length === 0) {
+        return {
+          ok: false,
+          error:
+            items.length === 0
+              ? "No clips to delete (check clipIds or selection)."
+              : "No deletable clips (all selected clips are locked).",
+          skippedLockedClipIds,
+        };
+      }
+      deps.dispatch({ type: "COMMIT_PATCHES", patches });
+      return {
+        ok: true,
+        removedClipIds,
+        skippedLockedClipIds,
+        note: "Deleted clip(s) immediately (undoable).",
+      };
+    }
+
+    case "renameClip": {
+      const { clipId, name } = input as { clipId: string; name: string };
+      const store = deps.getStore();
+      const project = store.committed;
+      const items = resolveClipGroupItems(project, store, [clipId]);
+      const item = items[0];
+      if (!item) {
+        return { ok: false, error: `Clip not found: ${clipId}` };
+      }
+      const patches = buildRenameClipPatches(item, name);
+      deps.dispatch({ type: "COMMIT_PATCHES", patches });
+      return {
+        ok: true,
+        clipId,
+        name,
+        note: "Renamed clip immediately (undoable).",
+      };
+    }
+
+    case "splitClips": {
+      const { clipIds, atBar, atBeat } = input as {
+        clipIds?: string[];
+        atBar?: number;
+        atBeat?: number;
+      };
+      const store = deps.getStore();
+      const project = store.committed;
+      const bpb = project.timeSignature.beatsPerBar;
+      const splitBeat =
+        atBeat !== undefined ? atBeat : (atBar as number) * bpb;
+      const items = resolveClipGroupItems(project, store, clipIds);
+      if (items.length === 0) {
+        return {
+          ok: false,
+          error: "No clips to split (check clipIds or selection).",
+        };
+      }
+      const { patches, newClipIds, splitCount } = buildSplitClipsPatches(
+        items,
+        splitBeat,
+      );
+      if (patches.length === 0 || splitCount === 0) {
+        return {
+          ok: false,
+          error:
+            "No clips were split (split position must be strictly inside each clip; locked clips are skipped).",
+          splitBeat,
+        };
+      }
+      deps.dispatch({ type: "COMMIT_PATCHES", patches });
+      return {
+        ok: true,
+        splitBeat,
+        splitClipCount: splitCount,
+        newClipIds,
+        note: "Split clip(s) immediately (undoable).",
+      };
+    }
+
+    case "trimClip": {
+      const body = input as {
+        clipId: string;
+        startBar?: number;
+        endBar?: number;
+        startBeat?: number;
+        durationBeats?: number;
+      };
+      const store = deps.getStore();
+      const project = store.committed;
+      const bpb = project.timeSignature.beatsPerBar;
+      const maxBeat = project.lengthBars * bpb;
+      let newStartBeat: number;
+      let newEndBeat: number;
+      if (body.startBeat !== undefined && body.durationBeats !== undefined) {
+        newStartBeat = body.startBeat;
+        newEndBeat = body.startBeat + body.durationBeats;
+      } else {
+        newStartBeat = (body.startBar as number) * bpb;
+        newEndBeat = (body.endBar as number) * bpb;
+      }
+      const items = resolveClipGroupItems(project, store, [body.clipId]);
+      const item = items[0];
+      if (!item) {
+        return { ok: false, error: `Clip not found: ${body.clipId}` };
+      }
+      const result = buildTrimClipPatches(
+        item,
+        newStartBeat,
+        newEndBeat,
+        maxBeat,
+      );
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+      deps.dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
+      return {
+        ok: true,
+        clipId: body.clipId,
+        startBeat: newStartBeat,
+        endBeat: newEndBeat,
+        durationBeats: newEndBeat - newStartBeat,
+        note: "Trimmed clip immediately (undoable).",
+      };
+    }
+
+    case "moveClipsToTrack": {
+      const { clipIds, trackId } = input as {
+        clipIds?: string[];
+        trackId: string;
+      };
+      const store = deps.getStore();
+      const project = store.committed;
+      const items = resolveClipGroupItems(project, store, clipIds);
+      const result = buildMoveClipsToTrackPatches(items, trackId, project);
+      if (!result.ok) {
+        return { ok: false, error: result.error };
+      }
+      deps.dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
+      return {
+        ok: true,
+        trackId,
+        movedClipIds: result.movedClipIds,
+        note: "Moved clip(s) to track immediately (undoable).",
+      };
+    }
+
+    case "setTrackMute": {
+      const { trackId: rawTrackId, mute } = input as {
+        trackId?: string;
+        mute: boolean;
+      };
+      const project = deps.getStore().committed;
+      const trackId = resolveTrackIdOrDefault(project, rawTrackId);
+      if (!trackId) {
+        return { ok: false, error: "No track found (provide trackId or select a track)." };
+      }
+      deps.dispatch({ type: "SET_TRACK_MUTE", trackId, mute });
+      return { ok: true, trackId, mute, note: "Updated track mute (undoable)." };
+    }
+
+    case "setTrackSolo": {
+      const { trackId: rawTrackId, solo } = input as {
+        trackId?: string;
+        solo: boolean;
+      };
+      const project = deps.getStore().committed;
+      const trackId = resolveTrackIdOrDefault(project, rawTrackId);
+      if (!trackId) {
+        return { ok: false, error: "No track found (provide trackId or select a track)." };
+      }
+      deps.dispatch({ type: "SET_TRACK_SOLO", trackId, solo });
+      return { ok: true, trackId, solo, note: "Updated track solo (undoable)." };
+    }
   }
 }
 

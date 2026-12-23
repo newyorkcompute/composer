@@ -14,7 +14,6 @@ import {
   MAX_SECTION_NAME_LENGTH,
   MAX_TRACK_NAME_LENGTH,
   nextNumberedTrackName,
-  NoMidiTrackError,
   normalizeSectionName,
   normalizeTrackName,
   notesInBeatRange,
@@ -22,7 +21,6 @@ import {
   projectPlaybackContentLoadKey,
   projectPlaybackLoadKey,
   projectPlaybackMixLoadKey,
-  resolveMidiTrackForTool,
   unusedTrackIds,
 } from "./helpers";
 import { createInitialStore, projectReducer } from "./store";
@@ -260,43 +258,6 @@ describe("playback load keys", () => {
 });
 
 describe("project helpers", () => {
-  it("resolves MIDI tracks by tool semantics, not audio selection", () => {
-    let store = createInitialStore();
-    store = {
-      ...store,
-      committed: {
-        ...store.committed,
-        tracks: [...store.committed.tracks, DEMO_AUDIO_TRACK],
-        selection: {
-          ...store.committed.selection,
-          trackIds: ["trk-vox"],
-        },
-      },
-    };
-
-    const drums = resolveMidiTrackForTool(store.committed, "generateMidiDrums", ["trk-vox"]);
-    expect(drums.kind).toBe("midi");
-    expect(drums.name).toBe("Drums");
-
-    const bass = resolveMidiTrackForTool(store.committed, "generateMidiBass", ["trk-vox"]);
-    expect(bass.name).toBe("Bass");
-  });
-
-  it("falls back to first MIDI track when selection is empty", () => {
-    const track = resolveMidiTrackForTool(DEMO_PROJECT, "generateMidiChords", []);
-    expect(track.kind).toBe("midi");
-  });
-
-  it("throws when no MIDI tracks exist", () => {
-    const audioOnly = {
-      ...DEMO_PROJECT,
-      tracks: [DEMO_AUDIO_TRACK],
-    };
-    expect(() =>
-      resolveMidiTrackForTool(audioOnly, "generateMidiDrums", []),
-    ).toThrow(NoMidiTrackError);
-  });
-
   it("detects preview-only clips", () => {
     let store = createInitialStore();
     const patch = {

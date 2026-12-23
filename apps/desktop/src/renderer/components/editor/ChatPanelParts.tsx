@@ -22,12 +22,13 @@ const TOOL_LABELS: Record<string, string> = {
   getProjectOverview: "Reading project",
   getMidiNotes: "Reading MIDI",
   editNotes: "Editing notes",
+  writeMidi: "Writing MIDI",
+  // Tools that older saved chats used.
   generateMidiChords: "Writing MIDI chords",
   generateMidiBass: "Writing MIDI bass",
   generateMidiDrums: "Writing MIDI drums",
   generateMidiMelody: "Writing a MIDI melody",
   generateMidiDropPack: "Writing a MIDI drop pack",
-  // Names used by chats saved before the MIDI tools were renamed.
   generateChords: "Writing MIDI chords",
   generateBass: "Writing MIDI bass",
   generateDrums: "Writing MIDI drums",

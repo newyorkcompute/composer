@@ -14,7 +14,7 @@ import {
 import {
   composerProjectContextSchema,
   type ComposerProjectContext,
-} from "./composer-planner-schema";
+} from "./project-context-schema";
 import type { ChatProviderId } from "./chat-provider";
 import { MAX_CLIP_TAKES } from "./clip-take-assets";
 

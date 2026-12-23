@@ -14,7 +14,7 @@ import type { RegisterIpcHandlersDeps } from "./types";
 export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
   const trustedWindow = createTrustedWindow(deps.getMainWindow);
 
-  registerAgentIpcHandlers(trustedWindow, deps.agentService, deps.openAiSettings);
+  registerAgentIpcHandlers(trustedWindow, deps.agentService);
   registerMusicIpcHandlers(
     trustedWindow,
     deps.projectService,

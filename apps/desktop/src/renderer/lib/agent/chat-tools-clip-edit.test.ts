@@ -314,26 +314,4 @@ describe("executeChatTool clip edits", () => {
       error: "No clips to move (check clipIds or selection).",
     });
   });
-
-  it("generateMidiChords returns a guided error when no MIDI track exists", async () => {
-    const audioOnly = createInitialStore({
-      ...DEMO_PROJECT,
-      tracks: DEMO_PROJECT.tracks.filter((track) => track.kind === "audio"),
-    });
-
-    const result = await executeChatTool(
-      "generateMidiChords",
-      { barRange: { startBar: 0, endBar: 4 } },
-      {
-        getStore: () => audioOnly,
-        dispatch: vi.fn(),
-        getProjectGeneration: () => 0,
-      },
-    );
-
-    expect(result).toMatchObject({
-      status: "error",
-      hint: expect.stringMatching(/createTrack/i),
-    });
-  });
 });

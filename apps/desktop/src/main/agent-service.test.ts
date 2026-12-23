@@ -107,7 +107,7 @@ describe("AgentService", () => {
       );
       const { tools } = streamText.mock.calls[0]![0];
       expect(tools.generateAudio).toBeDefined();
-      return tools.generateMidiDrums !== undefined;
+      return tools.writeMidi !== undefined;
     }
 
     it("are held back for a plain request, so it becomes audio", async () => {
