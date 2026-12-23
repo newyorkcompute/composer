@@ -197,7 +197,7 @@ function TakeSwitcher({ clip }: { clip: AudioClip }) {
         <ChevronLeft aria-hidden />
       </ToolbarButton>
       <output aria-label="Playing take" className="text-xs tabular-nums">
-        Take {position + 1} of {numbers.length}
+        Take {playing}
       </output>
       <ToolbarButton
         aria-label="Next take"

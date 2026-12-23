@@ -115,7 +115,7 @@ describe("ClipActionBar", () => {
 
   it("switches between takes, gets the others ready, and keeps one", () => {
     show(withTakes);
-    expect(screen.getByText("Take 3 of 3")).toBeInTheDocument();
+    expect(screen.getByText("Take 3")).toBeInTheDocument();
     // Nearest first, in case they do not all fit in memory.
     expect(preloadTakes).toHaveBeenLastCalledWith([
       expect.objectContaining({ assetPath: "assets/two.wav" }),
