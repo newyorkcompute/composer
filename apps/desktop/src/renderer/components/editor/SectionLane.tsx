@@ -409,6 +409,7 @@ export function SectionLane() {
       ref={laneRef}
       className="editor-section-lane"
       style={{ "--section-lane-width": previewScaledCssPx(totalWidth) }}
+      role="group"
       aria-label="Song sections"
       onContextMenu={(event) => {
         if ((event.target as HTMLElement).closest(".editor-section-chip")) return;

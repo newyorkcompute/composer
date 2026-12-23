@@ -21,7 +21,7 @@ export function AudioProvenanceSection({
       className="editor-audio-editor-provenance"
       aria-label="AI provenance"
     >
-      <h3 className="editor-audio-editor-provenance-title">AI provenance</h3>
+      <h2 className="editor-audio-editor-provenance-title">AI provenance</h2>
       <dl className="editor-audio-editor-meta-list">
         {provenanceDisplay.rows.map((row) => (
           <div key={row.label}>

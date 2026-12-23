@@ -63,7 +63,7 @@ Prefer accessible names over coordinates. Roles that matter in this app:
 - `spinbutton` for tempo and project length (`input type="number"`)
 - `menuitem` for New MIDI track and New audio track
 - `menuitemradio` for snap choices
-- `row` for a track header (`MIDI 1 track`)
+- `group` for a track header (`MIDI 1 track`)
 - `slider` for Master volume
 
 ```bash

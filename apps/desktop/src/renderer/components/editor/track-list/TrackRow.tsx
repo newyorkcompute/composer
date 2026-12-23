@@ -118,7 +118,7 @@ export const TrackRow = memo(function TrackRow({
         inaudible={!isAudible}
         density={rowDensity}
         style={{ "--track-row-height": `${trackRowHeight}px`, "--track-accent": accentColor }}
-        role="row"
+        role="group"
         tabIndex={0}
         aria-label={`${track.name} track`}
         data-track-id={track.id}
@@ -209,7 +209,7 @@ export const TrackRow = memo(function TrackRow({
                   }}
                   onPointerDown={stopRowOverlay}
                   onDoubleClick={stopRowOverlay}
-                  aria-label={`${track.name} devices (${activeInsertCount} on)`}
+                  aria-label={`${track.name} FX ${activeInsertCount} on`}
                 />
               }
             >

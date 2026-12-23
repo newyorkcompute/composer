@@ -92,6 +92,9 @@ export function ArrangementGrid({
         <div
           ref={clipScrollRef}
           className="editor-clip-scroll-wrap editor-scrollbar"
+          role="region"
+          aria-label="Arrangement"
+          tabIndex={0}
           onScroll={onClipScroll}
           title="Scroll: trackpad or wheel · Shift+wheel: horizontal · Cmd/Ctrl+wheel: time zoom · Option/Alt+wheel: track height"
         >

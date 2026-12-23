@@ -1431,11 +1431,16 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  /* A clear border makes the click target 24px tall around a shorter chip. */
+  --chip-inset: 2px;
   min-width: 1.5rem;
-  height: 1.25rem;
+  height: 1.5rem;
+  margin-block: calc(-1 * var(--chip-inset));
   padding: 0 0.3125rem;
-  border-radius: var(--radius-control);
-  background: var(--surface-3);
+  border: 0 solid transparent;
+  border-block-width: var(--chip-inset);
+  border-radius: var(--radius-control) / calc(var(--radius-control) + var(--chip-inset));
+  background: var(--surface-3) padding-box;
   color: var(--text-muted);
   font-size: var(--type-caption-size);
   font-weight: 600;
@@ -1468,7 +1473,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-track-header.is-row-compact :is(.editor-track-ms-btn, .editor-track-fx-btn, .editor-track-automation-btn) {
-  height: 1rem;
+  --chip-inset: 4px;
 }
 
 .editor-track-fx-btn.is-active,
@@ -1746,12 +1751,12 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-track-ms-btn.is-mute[aria-pressed="true"] {
-  background: var(--primary);
+  background-color: var(--primary);
   color: var(--primary-foreground);
 }
 
 .editor-track-ms-btn.is-solo[aria-pressed="true"] {
-  background: var(--yellow);
+  background-color: var(--yellow);
   color: var(--color-text-inverse);
 }
 
@@ -1943,6 +1948,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   overflow: auto;
   min-width: 0;
   background: var(--surface-lane);
+}
+
+.editor-clip-scroll-wrap:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
 }
 
 .editor-clip-scroll {
@@ -2893,7 +2903,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   border-color: var(--accent-selection);
 }
 
-.editor-device.is-off :is(.editor-eq, .editor-device-params, h3) {
+.editor-device.is-off :is(.editor-eq, .editor-device-params, h2) {
   opacity: 0.5;
 }
 
@@ -2906,7 +2916,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   padding: 0 0.25rem 0 0.125rem;
 }
 
-.editor-device-header h3 {
+.editor-device-header h2 {
   flex: 1;
   margin: 0 0.25rem;
   font-size: var(--type-label-size);
@@ -2917,8 +2927,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 1.25rem;
-  min-width: 1.25rem;
+  /* 24px to click, in the space of 20px. */
+  height: 1.5rem;
+  min-width: 1.5rem;
+  margin-inline: -2px;
   border-radius: var(--radius-control);
   color: var(--text-muted);
 }
@@ -2943,14 +2955,13 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-device-header .editor-device-power {
-  height: 1.125rem;
-  min-width: 1.125rem;
+  border: 3px solid transparent;
   border-radius: 999px;
-  background: var(--surface-canvas);
+  background: var(--surface-canvas) padding-box;
 }
 
 .editor-device-header .editor-device-power[aria-pressed="true"] {
-  background: var(--track-accent, var(--primary));
+  background-color: var(--track-accent, var(--primary));
   color: var(--color-text-inverse);
 }
 
@@ -3309,7 +3320,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   margin-bottom: 0.75rem;
 }
 
-.editor-audio-editor-takes > h3 {
+.editor-audio-editor-takes > h2 {
   margin: 0 0 0.35rem;
   font-size: var(--type-caption-size);
   font-weight: inherit;
@@ -4126,12 +4137,15 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-browser-location-disclose {
+  /* 24px to click, in the space of 16px, so it lies over the folder button's edge. */
+  position: relative;
+  z-index: 1;
   display: grid;
   place-items: center;
-  width: 1rem;
-  height: 1.25rem;
+  width: 1.5rem;
+  height: 1.5rem;
   flex-shrink: 0;
-  margin-left: 0.125rem;
+  margin: -2px -4px -2px -2px;
   border: 0;
   border-radius: 0.25rem;
   background: transparent;

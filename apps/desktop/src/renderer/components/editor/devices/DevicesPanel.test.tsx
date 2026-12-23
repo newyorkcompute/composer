@@ -199,7 +199,7 @@ describe("EQ points", () => {
 
     fireEvent.pointerUp(point(), { pointerId: 1 });
     expect(commits).toHaveLength(1);
-    expect(point()).toHaveAccessibleName("Low mid, 698 Hz, +6 dB");
+    expect(point()).toHaveAccessibleName("Low mid, band 2, 698 Hz, +6 dB");
   });
 
   it("go back on Escape, and stay there for the rest of the drag", () => {
@@ -210,7 +210,7 @@ describe("EQ points", () => {
     expect(engine.previewTrackInserts).toHaveBeenLastCalledWith("trk-test", [eq]);
     fireEvent.pointerMove(point(), { pointerId: 1, clientX: 40, clientY: 20 });
     fireEvent.pointerUp(point(), { pointerId: 1 });
-    expect(point()).toHaveAccessibleName("Low mid, 350 Hz, 0 dB");
+    expect(point()).toHaveAccessibleName("Low mid, band 2, 350 Hz, 0 dB");
     expect(commits).toEqual([]);
   });
 
@@ -219,9 +219,9 @@ describe("EQ points", () => {
     show([eq]);
     act(() => point().focus());
     await user.keyboard("{ArrowUp}{ArrowUp}{ArrowRight}");
-    expect(point()).toHaveAccessibleName("Low mid, 371 Hz, +1 dB");
+    expect(point()).toHaveAccessibleName("Low mid, band 2, 371 Hz, +1 dB");
     fireEvent.doubleClick(point());
-    expect(point()).toHaveAccessibleName("Low mid, 371 Hz, 0 dB");
+    expect(point()).toHaveAccessibleName("Low mid, band 2, 371 Hz, 0 dB");
   });
 
   it("keep a change when the panel closes mid-drag", () => {

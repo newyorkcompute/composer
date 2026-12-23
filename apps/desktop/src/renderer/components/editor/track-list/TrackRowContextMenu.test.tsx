@@ -55,7 +55,7 @@ describe("TrackRowContextMenu", () => {
     const user = userEvent.setup();
     const { dispatch, onSelectTrack, track } = renderTrackRow();
 
-    const row = screen.getByRole("row", { name: `${track.name} track` });
+    const row = screen.getByRole("group", { name: `${track.name} track` });
     await user.pointer({ target: row, keys: "[MouseRight]" });
 
     expect(onSelectTrack).toHaveBeenCalledWith(track.id);
@@ -92,7 +92,7 @@ describe("TrackRowContextMenu", () => {
     const user = userEvent.setup();
     const { track } = renderTrackRow();
 
-    const row = screen.getByRole("row", { name: `${track.name} track` });
+    const row = screen.getByRole("group", { name: `${track.name} track` });
     row.focus();
     expect(row).toHaveFocus();
     fireEvent.keyDown(row, { key: "ContextMenu", code: "ContextMenu" });
@@ -141,7 +141,7 @@ describe("TrackRowContextMenu", () => {
       unusedTrackCount: 2,
     });
 
-    const row = screen.getByRole("row", { name: `${track.name} track` });
+    const row = screen.getByRole("group", { name: `${track.name} track` });
     await user.pointer({ target: row, keys: "[MouseRight]" });
     await user.click(screen.getByRole("menuitem", { name: "New Audio Track" }));
     expect(onCreateTrack).toHaveBeenCalledWith(track.id, "audio");
@@ -172,7 +172,7 @@ describe("TrackRowContextMenu", () => {
   it("disables unused-track deletion when every track has clips", async () => {
     const user = userEvent.setup();
     const { track } = renderTrackRow({ unusedTrackCount: 0 });
-    const row = screen.getByRole("row", { name: `${track.name} track` });
+    const row = screen.getByRole("group", { name: `${track.name} track` });
     await user.pointer({ target: row, keys: "[MouseRight]" });
     expect(screen.getByRole("menuitem", { name: "Delete unused Tracks" })).toHaveAttribute(
       "aria-disabled",
@@ -183,7 +183,7 @@ describe("TrackRowContextMenu", () => {
   it("reassigns a MIDI instrument from the submenu", async () => {
     const user = userEvent.setup();
     const { dispatch, track } = renderTrackRow();
-    const row = screen.getByRole("row", { name: `${track.name} track` });
+    const row = screen.getByRole("group", { name: `${track.name} track` });
     await user.pointer({ target: row, keys: "[MouseRight]" });
     const reassign = await screen.findByRole("menuitem", { name: "Reassign Track" });
     reassign.focus();

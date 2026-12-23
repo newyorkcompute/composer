@@ -22,6 +22,7 @@ import { useProjectExport, type ExportNotice } from "@/hooks/useProjectExport";
 import { type RecordingNotice } from "@/hooks/useRecording";
 import { useProjectContent, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
+import { projectWindowTitle } from "@/lib/editor/project-window-title";
 import { transportBeatDigits } from "@/lib/editor/transport-readout";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { compactScaleLabel, scaleLabel } from "@/lib/music/scale-labels";
@@ -187,141 +188,144 @@ export function TransportBar({
     recordingNotice ?? exportNotice;
 
   return (
-    <header className="editor-transport" role="toolbar" aria-label="Transport controls">
-      <div className="editor-transport-start">
-        <TransportBrowserToggle
-          browserOpen={browserOpen}
-          onBrowserToggle={onBrowserToggle}
-        />
-        <span className="editor-transport-project" title={project.name}>
-          {project.name}
-        </span>
-        <div className="flex shrink-0 items-center gap-1">
-          <span className="editor-transport-disc">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => dispatch({ type: "UNDO" })}
-                    disabled={!canUndo}
-                    focusableWhenDisabled
-                    aria-label="Undo"
-                  />
-                }
-              >
-                <Undo2 size={16} />
-              </TooltipTrigger>
-              <TooltipContent>Undo</TooltipContent>
-            </Tooltip>
+    <header className="contents">
+      <h1 className="sr-only">{projectWindowTitle(project.name)}</h1>
+      <div className="editor-transport" role="toolbar" aria-label="Transport controls">
+        <div className="editor-transport-start">
+          <TransportBrowserToggle
+            browserOpen={browserOpen}
+            onBrowserToggle={onBrowserToggle}
+          />
+          <span className="editor-transport-project" title={project.name}>
+            {project.name}
           </span>
-          <span className="editor-transport-disc">
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    onClick={() => dispatch({ type: "REDO" })}
-                    disabled={!canRedo}
-                    focusableWhenDisabled
-                    aria-label="Redo"
-                  />
-                }
-              >
-                <Redo2 size={16} />
-              </TooltipTrigger>
-              <TooltipContent>Redo</TooltipContent>
-            </Tooltip>
-          </span>
+          <div className="flex shrink-0 items-center gap-1">
+            <span className="editor-transport-disc">
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => dispatch({ type: "UNDO" })}
+                      disabled={!canUndo}
+                      focusableWhenDisabled
+                      aria-label="Undo"
+                    />
+                  }
+                >
+                  <Undo2 size={16} />
+                </TooltipTrigger>
+                <TooltipContent>Undo</TooltipContent>
+              </Tooltip>
+            </span>
+            <span className="editor-transport-disc">
+              <Tooltip>
+                <TooltipTrigger
+                  render={
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => dispatch({ type: "REDO" })}
+                      disabled={!canRedo}
+                      focusableWhenDisabled
+                      aria-label="Redo"
+                    />
+                  }
+                >
+                  <Redo2 size={16} />
+                </TooltipTrigger>
+                <TooltipContent>Redo</TooltipContent>
+              </Tooltip>
+            </span>
+          </div>
+          <TransportProjectStatus
+            isPreviewActive={isPreviewActive && !shouldAutoApplyAudio(store)}
+            isContentDirty={isContentDirty}
+          />
         </div>
-        <TransportProjectStatus
-          isPreviewActive={isPreviewActive && !shouldAutoApplyAudio(store)}
-          isContentDirty={isContentDirty}
-        />
-      </div>
 
-      <div className="editor-transport-center">
-        <TransportPlaybackCluster
-          isRecording={isRecording}
-          canRecord={canRecord}
-          isPlaying={isPlaying}
-          isBouncing={isBouncing}
-          cycleEnabled={cycleEnabled}
-          beatsPerBar={beatsPerBar}
-          projectEndBeat={projectEndBeat}
-          onToggleRecording={() => void toggleRecording()}
-          onTransportToggle={handleTransportToggle}
-          onToggleCycle={toggleCycle}
-          metronomeEnabled={metronomeEnabled}
-          onMetronomeEnabledChange={(enabled) => {
-            playbackEngine.setMetronomeEnabled(enabled);
-            setMetronomeEnabled(enabled);
-          }}
-          keyboardOpen={keyboardOpen}
-          onKeyboardToggle={onKeyboardToggle}
-        />
-        <TransportBeatReadout
-          tempo={project.tempo}
-          projectKey={project.key}
-          scaleLabelText={scaleLabel(project.scale)}
-          compactScaleLabelText={compactScaleLabel(project.key, project.scale)}
-          timeSignature={project.timeSignature}
-          settingsOpen={settingsOpen}
-          onTempoClick={() => setSettingsOpen(true)}
-          onSettingsOpenChange={setSettingsOpen}
-        />
-      </div>
+        <div className="editor-transport-center">
+          <TransportPlaybackCluster
+            isRecording={isRecording}
+            canRecord={canRecord}
+            isPlaying={isPlaying}
+            isBouncing={isBouncing}
+            cycleEnabled={cycleEnabled}
+            beatsPerBar={beatsPerBar}
+            projectEndBeat={projectEndBeat}
+            onToggleRecording={() => void toggleRecording()}
+            onTransportToggle={handleTransportToggle}
+            onToggleCycle={toggleCycle}
+            metronomeEnabled={metronomeEnabled}
+            onMetronomeEnabledChange={(enabled) => {
+              playbackEngine.setMetronomeEnabled(enabled);
+              setMetronomeEnabled(enabled);
+            }}
+            keyboardOpen={keyboardOpen}
+            onKeyboardToggle={onKeyboardToggle}
+          />
+          <TransportBeatReadout
+            tempo={project.tempo}
+            projectKey={project.key}
+            scaleLabelText={scaleLabel(project.scale)}
+            compactScaleLabelText={compactScaleLabel(project.key, project.scale)}
+            timeSignature={project.timeSignature}
+            settingsOpen={settingsOpen}
+            onTempoClick={() => setSettingsOpen(true)}
+            onSettingsOpenChange={setSettingsOpen}
+          />
+        </div>
 
-      <div className="editor-transport-end">
-        {isBouncing ? (
-          <TransportBounceProgress
-            bounceProgressText={bounceProgressText}
-            onCancel={cancelBounce}
-          />
-        ) : (
-          <TransportEndControls
-            exportOpen={exportOpen}
-            onExportOpenChange={setExportOpen}
-            canExportMidi={canExportMidi}
-            onExportWav={() => {
-              setExportOpen(false);
-              void exportWav();
-            }}
-            onExportMidi={() => {
-              setExportOpen(false);
-              void exportMidi();
-            }}
-            onExportStems={() => {
-              setExportOpen(false);
-              void exportStems();
-            }}
-            composerOpen={composerOpen}
-            onComposerToggle={onComposerToggle}
-          />
-        )}
+        <div className="editor-transport-end">
+          {isBouncing ? (
+            <TransportBounceProgress
+              bounceProgressText={bounceProgressText}
+              onCancel={cancelBounce}
+            />
+          ) : (
+            <TransportEndControls
+              exportOpen={exportOpen}
+              onExportOpenChange={setExportOpen}
+              canExportMidi={canExportMidi}
+              onExportWav={() => {
+                setExportOpen(false);
+                void exportWav();
+              }}
+              onExportMidi={() => {
+                setExportOpen(false);
+                void exportMidi();
+              }}
+              onExportStems={() => {
+                setExportOpen(false);
+                void exportStems();
+              }}
+              composerOpen={composerOpen}
+              onComposerToggle={onComposerToggle}
+            />
+          )}
+        </div>
+        {transportNotice
+          ? createPortal(
+              <div
+                className="fixed right-4 bottom-4 z-50 flex max-w-sm items-center gap-2 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md"
+                role={transportNotice.kind === "error" ? "alert" : "status"}
+                aria-live={transportNotice.kind === "error" ? "assertive" : "polite"}
+              >
+                {transportNotice.kind === "success" ? (
+                  <CheckCircle2 size={16} className="shrink-0 text-success" />
+                ) : (
+                  <CircleAlert size={16} className="shrink-0 text-destructive" />
+                )}
+                <span>{transportNotice.message}</span>
+              </div>,
+              document.body,
+            )
+          : null}
+        <ConfirmAlertDialog controller={exportConfirmController} />
       </div>
-      {transportNotice
-        ? createPortal(
-            <div
-              className="fixed right-4 bottom-4 z-50 flex max-w-sm items-center gap-2 rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md"
-              role={transportNotice.kind === "error" ? "alert" : "status"}
-              aria-live={transportNotice.kind === "error" ? "assertive" : "polite"}
-            >
-              {transportNotice.kind === "success" ? (
-                <CheckCircle2 size={16} className="shrink-0 text-success" />
-              ) : (
-                <CircleAlert size={16} className="shrink-0 text-destructive" />
-              )}
-              <span>{transportNotice.message}</span>
-            </div>,
-            document.body,
-          )
-        : null}
-      <ConfirmAlertDialog controller={exportConfirmController} />
     </header>
   );
 }

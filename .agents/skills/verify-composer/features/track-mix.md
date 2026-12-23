@@ -19,7 +19,7 @@ Track mix mutes or solos a track from its header. Undo returns the track to the 
 Preconditions:
 
 - `doctor` reports `transport: true`.
-- A MIDI track exists. If the track list has no `row "MIDI 1 track"`, follow [Add a track](./add-track.md) for `add-midi` first.
+- A MIDI track exists. If the track list has no `group "MIDI 1 track"`, follow [Add a track](./add-track.md) for `add-midi` first.
 - Undo is available after that add or after the mute. The transport button is named Undo.
 
 - **Mute.** Click Mute track. Run `node .agents/skills/verify-composer/control-composer.mjs click --role button --name "Mute track"`. `after.pressed` is `true` and the name under the pointer is `Unmute track`.

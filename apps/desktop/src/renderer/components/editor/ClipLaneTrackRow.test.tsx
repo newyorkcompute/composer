@@ -11,6 +11,7 @@ describe("ClipLaneTrackRow automation overlay", () => {
 
     const { rerender } = render(
       <ClipLaneTrackRow
+        trackName="Keys"
         trackId="trk-1"
         trackIndex={0}
         isAudible
@@ -35,6 +36,7 @@ describe("ClipLaneTrackRow automation overlay", () => {
 
     rerender(
       <ClipLaneTrackRow
+        trackName="Keys"
         trackId="trk-1"
         trackIndex={0}
         isAudible
@@ -63,6 +65,7 @@ describe("ClipLaneTrackRow automation overlay", () => {
 
     render(
       <ClipLaneTrackRow
+        trackName="Keys"
         trackId="trk-1"
         trackIndex={0}
         isAudible

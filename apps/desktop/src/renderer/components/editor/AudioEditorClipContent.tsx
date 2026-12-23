@@ -98,7 +98,7 @@ export function AudioEditorClipContent({
           className="editor-audio-editor-waveform-canvas"
         />
       </div>
-      <aside className="editor-audio-editor-meta" aria-label="Clip properties">
+      <section className="editor-audio-editor-meta" aria-label="Clip properties">
         <AudioEditorTakes
           clip={clip}
           canEdit={clipEdits !== null}
@@ -166,7 +166,7 @@ export function AudioEditorClipContent({
             tempoBpm={tempoBpm}
           />
         )}
-      </aside>
+      </section>
     </>
   );
 }

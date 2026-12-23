@@ -27,11 +27,7 @@ export function SnapMenu() {
 
   return (
     <Menu>
-      <MenuTrigger
-        variant="ghost"
-        size="sm"
-        aria-label={`Snap grid: ${activeSnap.label}`}
-      >
+      <MenuTrigger variant="ghost" size="sm">
         Snap {activeSnap.label}
         <ChevronDown size={14} className="opacity-60" aria-hidden />
       </MenuTrigger>

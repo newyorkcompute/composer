@@ -170,8 +170,7 @@ export function TrackList({
   });
 
   return (
-    // react-doctor-disable-next-line react-doctor/prefer-tag-over-role -- CSS grid track list cannot use table layout
-    <div ref={listRef} className="editor-track-list" role="table" aria-label="Tracks">
+    <div ref={listRef} className="editor-track-list" role="group" aria-label="Tracks">
       {viewport.topSpacerHeight > 0 && (
         <div
           className="editor-virtual-spacer"
