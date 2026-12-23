@@ -100,6 +100,18 @@ describe("ProjectService view state", () => {
     expect(recovered?.viewState).toEqual(CLOSED);
   });
 
+  it("recovers a change made after the last autosave", async () => {
+    const service = await launch();
+    await saveAs(service, "song");
+    await service.autosave(DEMO_PROJECT);
+    await service.setViewState(CLOSED, currentGeneration(service));
+    showMessageBox.mockResolvedValue({ response: 0 });
+
+    const recovered = await (await launch()).loadRecovery({} as never);
+
+    expect(recovered?.viewState).toEqual(CLOSED);
+  });
+
   it("ignores a change that arrives after another project was opened", async () => {
     const service = await launch();
     const filePath = await saveAs(service, "song");

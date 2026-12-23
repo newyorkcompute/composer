@@ -439,6 +439,9 @@ export class ProjectService {
       if (projectGeneration !== this.projectGeneration) return;
       this.viewState = viewState;
       await this.writeViewState(this.assetRoot);
+      if (await exists(path.join(this.recoveryDirectory, PROJECT_FILENAME))) {
+        await this.writeViewState(this.recoveryDirectory);
+      }
     });
   }
 
