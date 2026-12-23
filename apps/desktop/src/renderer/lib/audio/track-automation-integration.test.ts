@@ -1,3 +1,4 @@
+import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const transport = vi.hoisted(() => ({
@@ -60,11 +61,6 @@ vi.mock("tone", () => {
   return {
     Volume: MockVolume,
     Panner: MockPanner,
-    EQ3: class extends MockEffect {
-      low = { value: 0 };
-      mid = { value: 0 };
-      high = { value: 0 };
-    },
     Compressor: class extends MockEffect {
       threshold = { value: 0 };
       ratio = { value: 1 };
@@ -343,11 +339,7 @@ describe("track automation integration", () => {
   it("holds final gain and pan across bounce reverb tail via projectEndBeat", () => {
     const project = cloneProject(DEMO_PROJECT);
     project.tracks[0].automation = [volumeLane([{ id: "p1", beat: 4, value: 0.35 }])];
-    project.tracks[0].inserts.reverb = {
-      ...project.tracks[0].inserts.reverb,
-      bypass: false,
-      decaySeconds: 2.5,
-    };
+    project.tracks[0].inserts = [{ ...createTrackInsert("reverb"), decaySeconds: 2.5 }];
     const schedule = buildBounceSchedule(project);
     expect(schedule.reverbTailSeconds).toBeGreaterThan(0);
 

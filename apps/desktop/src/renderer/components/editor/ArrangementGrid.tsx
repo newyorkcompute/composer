@@ -28,6 +28,7 @@ export function ArrangementGrid({
   onClipOpen,
   onChatRequest,
   onOpenTrack,
+  onOpenDevices,
   trackHeaderWidth,
   trackHeaderSizeBounds,
   onTrackHeaderWidthPreview,
@@ -48,6 +49,7 @@ export function ArrangementGrid({
   onClipOpen: () => void;
   onChatRequest: (request: ChatRequest) => void;
   onOpenTrack: () => void;
+  onOpenDevices: () => void;
   trackHeaderWidth: number;
   trackHeaderSizeBounds: { min: number; max: number; default: number };
   onTrackHeaderWidthPreview: (width: number) => void;
@@ -78,7 +80,7 @@ export function ArrangementGrid({
       <div className="editor-arrangement">
         <div className="editor-track-gutter">
           <div ref={trackScrollRef} className="editor-track-scroll">
-            <TrackList onOpenTrack={onOpenTrack} />
+            <TrackList onOpenTrack={onOpenTrack} onOpenDevices={onOpenDevices} />
           </div>
         </div>
         <div

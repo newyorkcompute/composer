@@ -24,7 +24,7 @@ Run this checklist against both `npm run dev` and the packaged macOS application
 - [ ] Undo and redo work from buttons, keyboard shortcuts, and the native Edit menu.
 - [ ] Native Edit menu Undo/Redo enablement tracks history availability (and stays available while typing in text fields).
 - [ ] MIDI and audio tracks can be added, renamed, muted, soloed, and removed.
-- [ ] Per-track FX (EQ, compressor, reverb) can be enabled, bypassed, reset, and adjusted from the track header FX popover.
+- [ ] Per-track FX (EQ, compressor, reverb) can be added, reordered, turned off, reset, removed, and adjusted in the Devices tab, which the track header FX button opens. EQ points can be dragged.
 - [ ] Track automation (A button): show volume/pan lane, add at playhead, double-click lane, drag/nudge/delete points, lane enable/bypass, save/reopen preserves lanes, live playback and WAV/stem bounce follow automation.
 - [ ] Enabled insert settings affect live playback on slider release and are included in WAV bounce and stem export.
 - [ ] Composer previews can be generated, switched, applied, rejected, and regenerated.

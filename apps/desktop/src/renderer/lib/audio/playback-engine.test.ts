@@ -16,10 +16,6 @@ const playbackToneState = vi.hoisted(() => ({
   connectEdges: [] as Array<{ from: string; to: string }>,
   channelInputs: [] as string[],
   polySynthConnectTargets: [] as unknown[],
-  reverbReadyState: {
-    autoResolve: true,
-    resolveQueue: [] as Array<(value: void) => void>,
-  },
   eqConstructorReject: false,
   scheduledEvents: [] as Array<{
     id: number;
@@ -29,7 +25,7 @@ const playbackToneState = vi.hoisted(() => ({
   nextScheduleId: 1,
 }));
 
-const { connectEdges, channelInputs, polySynthConnectTargets, reverbReadyState } =
+const { connectEdges, channelInputs, polySynthConnectTargets } =
   playbackToneState;
 
 const metronomeClick = vi.hoisted(() => ({
@@ -102,62 +98,56 @@ vi.mock("tone", () => {
     dispose() {}
   }
 
-  class MockEQ3 extends MockEffect {
-    low = { value: 0 };
-    mid = { value: 0 };
-    high = { value: 0 };
-    constructor(params?: { low?: number; mid?: number; high?: number }) {
+  const param = (value = 0) => ({
+    value,
+    linearRampTo(next: number) {
+      this.value = next;
+    },
+  });
+
+  class MockBiquadFilter extends MockEffect {
+    frequency = param();
+    gain = param();
+    Q = param();
+    constructor() {
       if (playbackToneState.eqConstructorReject) throw new Error("eq ctor failed");
-      super("EQ3");
-      this.id = toneId("EQ3");
-      this.low.value = params?.low ?? 0;
-      this.mid.value = params?.mid ?? 0;
-      this.high.value = params?.high ?? 0;
+      super("BiquadFilter");
+      this.id = toneId("BiquadFilter");
     }
   }
 
   class MockCompressor extends MockEffect {
-    threshold = { value: 0 };
-    ratio = { value: 1 };
-    attack = { value: 0.01 };
-    release = { value: 0.2 };
-    knee = { value: 6 };
-    constructor(_params?: Record<string, number>) {
+    threshold = param();
+    ratio = param();
+    attack = param();
+    release = param();
+    knee = param();
+    constructor() {
       super("Compressor");
       this.id = toneId("Compressor");
     }
   }
 
   class MockReverb extends MockEffect {
-    decay = 1;
-    preDelay = 0;
-    wet = { value: 0 };
-    ready: Promise<void>;
-    generate = vi.fn().mockResolvedValue(undefined);
-    constructor(params?: { decay?: number; preDelay?: number; wet?: number }) {
+    wet = param();
+    ready = Promise.resolve();
+    constructor() {
       super("Reverb");
       this.id = toneId("Reverb");
-      this.decay = params?.decay ?? 1;
-      this.preDelay = params?.preDelay ?? 0;
-      this.wet.value = params?.wet ?? 0;
-      this.ready = new Promise<void>((resolve) => {
-        reverbReadyState.resolveQueue.push(resolve);
-        if (reverbReadyState.autoResolve) {
-          queueMicrotask(() => resolve());
-        }
-      });
     }
   }
 
   return {
     Volume: MockVolume,
     Panner: MockPanner,
-    EQ3: MockEQ3,
+    immediate: () => 0,
+    BiquadFilter: MockBiquadFilter,
     Compressor: MockCompressor,
     Reverb: MockReverb,
     Gain: class MockGain {
       id = toneId("Gain");
       gain = {
+        ...param(1),
         cancelScheduledValues: vi.fn(),
         cancelAndHoldAtTime: vi.fn(),
         setValueAtTime: vi.fn(),
@@ -211,6 +201,7 @@ vi.mock("tone", () => {
 });
 
 import * as Tone from "tone";
+import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
 import { cloneProject, createEmptyAudioTrack, DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import {
@@ -471,10 +462,7 @@ describe("playbackEngine applyMix", () => {
 
   it("updates insert params without starting a resource session", () => {
     const next = cloneProject(DEMO_PROJECT);
-    next.tracks[0].inserts = {
-      ...next.tracks[0].inserts,
-      eq: { ...next.tracks[0].inserts.eq, bypass: false, lowDb: 4 },
-    };
+    next.tracks[0]!.inserts = [createTrackInsert("eq")];
 
     playbackEngine.applyMix(next);
 
@@ -489,8 +477,6 @@ describe("playbackEngine insert chain wiring", () => {
     connectEdges.length = 0;
     channelInputs.length = 0;
     polySynthConnectTargets.length = 0;
-    reverbReadyState.autoResolve = true;
-    reverbReadyState.resolveQueue.length = 0;
     playbackToneState.eqConstructorReject = false;
     vi.stubGlobal(
       "requestAnimationFrame",
@@ -508,12 +494,11 @@ describe("playbackEngine insert chain wiring", () => {
     const project = cloneProject(DEMO_PROJECT);
     project.lengthBars = 1;
     const track = project.tracks.find((candidate) => candidate.id === "trk-chords")!;
-    track.inserts = {
-      ...track.inserts,
-      eq: { ...track.inserts.eq, bypass: false },
-      compressor: { ...track.inserts.compressor, bypass: false },
-      reverb: { ...track.inserts.reverb, bypass: false, wet: 0.3 },
-    };
+    track.inserts = [
+      createTrackInsert("eq", "eq"),
+      createTrackInsert("compressor", "compressor"),
+      createTrackInsert("reverb", "reverb"),
+    ];
     track.clips = [
       {
         id: "clip-chords-test",
@@ -531,86 +516,42 @@ describe("playbackEngine insert chain wiring", () => {
     polySynthConnectTargets.length = 0;
     playbackEngine.loadProject(project);
     const trackInputId = channelInputs.find((id) =>
-      connectEdges.some((edge) => edge.from === id && edge.to.startsWith("EQ3-")),
+      connectEdges.some((edge) => edge.from === id && edge.to.startsWith("BiquadFilter-")),
     );
     expect(trackInputId).toBeTruthy();
 
-    const outputGain = connectEdges.find((edge) => edge.from.startsWith("Reverb-"))?.to;
-    expect(outputGain).toBeTruthy();
-    expect(connectEdges.some((edge) => edge.from === trackInputId && edge.to === outputGain)).toBe(false);
-    expect(connectEdges.some((edge) => edge.from === trackInputId && edge.to.startsWith("EQ3-"))).toBe(true);
-    expect(connectEdges.some((edge) => edge.from === outputGain && edge.to.startsWith("Panner-"))).toBe(true);
-
-    const next = cloneProject(project);
-    const nextTrack = next.tracks.find((candidate) => candidate.id === "trk-chords")!;
-    nextTrack.inserts = {
-      ...nextTrack.inserts,
-      eq: { ...nextTrack.inserts.eq, lowDb: 3 },
+    const follow = (id: string): string[] => {
+      const next = connectEdges.find((edge) => edge.from === id)?.to;
+      return next ? [next.split("-")[0]!, ...follow(next)] : [];
     };
-    playbackEngine.applyMix(next);
-    expect(
-      channelInputs.some((id) =>
-        id === trackInputId &&
-        connectEdges.some((edge) => edge.from === id && edge.to.startsWith("EQ3-")),
-      ),
-    ).toBe(true);
+    expect(follow(trackInputId!).filter((kind) => kind !== "Gain").slice(0, 7)).toEqual([
+      ...Array(4).fill("BiquadFilter"),
+      "Compressor",
+      "Reverb",
+      "Panner",
+    ]);
   });
 
-  it("keeps output→panner connected after insert topology rebuild", () => {
+  it("plays a dragged setting at once, and the project's again when it is next applied", () => {
     const project = cloneProject(DEMO_PROJECT);
-    const track = project.tracks.find((candidate) => candidate.id === "trk-chords")!;
-    track.inserts = {
-      ...track.inserts,
-      eq: { ...track.inserts.eq, bypass: false },
-    };
-
-    channelInputs.length = 0;
-    connectEdges.length = 0;
+    const track = project.tracks[0]!;
+    track.inserts = [createTrackInsert("eq", "eq")];
     playbackEngine.loadProject(project);
-    const outputGain = connectEdges.find((edge) => edge.from.startsWith("EQ3-"))?.to;
-    expect(outputGain).toBeTruthy();
-    expect(connectEdges.filter((edge) => edge.from === outputGain && edge.to.startsWith("Panner-"))).toHaveLength(1);
+    const { insertChain } = (
+      playbackEngine as unknown as {
+        trackChannels: Map<string, { insertChain: { sync: (inserts: unknown) => void } }>;
+      }
+    ).trackChannels.get(track.id)!;
+    const sync = vi.spyOn(insertChain, "sync");
 
-    const next = cloneProject(project);
-    const nextTrack = next.tracks.find((candidate) => candidate.id === "trk-chords")!;
-    nextTrack.inserts = {
-      ...nextTrack.inserts,
-      eq: { ...nextTrack.inserts.eq, bypass: true },
-    };
-    playbackEngine.applyMix(next);
+    const dragged = [{ ...createTrackInsert("eq", "eq"), lowDb: 5 }];
+    playbackEngine.previewTrackInserts(track.id, dragged);
+    expect(sync).toHaveBeenLastCalledWith(dragged);
 
-    expect(connectEdges.filter((edge) => edge.from === outputGain && edge.to.startsWith("Panner-"))).toHaveLength(1);
-    const trackInputId = channelInputs.find((id) =>
-      connectEdges.some((edge) => edge.from === id && edge.to === outputGain),
-    );
-    expect(trackInputId).toBeTruthy();
-  });
-
-  it("keeps reverb dry during applyMix until ready resolves without restarting resources", async () => {
-    reverbReadyState.autoResolve = false;
-    const project = cloneProject(DEMO_PROJECT);
-    const track = project.tracks.find((candidate) => candidate.id === "trk-chords")!;
-    track.inserts = {
-      ...track.inserts,
-      reverb: { ...track.inserts.reverb, bypass: false, wet: 0.45 },
-    };
-
-    playbackEngine.loadProject(project);
-
-    const channel = (playbackEngine as unknown as {
-      trackChannels: Map<string, { insertChain: { nodes: { reverb: { wet: { value: number } } | null } } }>;
-    }).trackChannels.get(track.id);
-    expect(channel?.insertChain.nodes.reverb?.wet.value).toBe(0);
-
-    reverbReadyState.resolveQueue.shift()?.();
-    await Promise.resolve();
-
-    expect(channel?.insertChain.nodes.reverb?.wet.value).toBe(0.45);
-
-    const next = cloneProject(project);
-    next.tracks[0].volume = 0.5;
-    playbackEngine.applyMix(next);
-    expect(channel?.insertChain.nodes.reverb?.wet.value).toBe(0.45);
+    playbackEngine.applyMix(project);
+    expect(sync).toHaveBeenLastCalledWith(track.inserts);
+    playbackEngine.applyMix(project);
+    expect(sync).toHaveBeenCalledTimes(2);
   });
 
   it("publishes insert warnings independently per track", () => {
@@ -619,10 +560,7 @@ describe("playbackEngine insert chain wiring", () => {
 
     const project = cloneProject(DEMO_PROJECT);
     for (const track of project.tracks) {
-      track.inserts = {
-        ...track.inserts,
-        eq: { ...track.inserts.eq, bypass: false },
-      };
+      track.inserts = [createTrackInsert("eq")];
     }
 
     playbackEngine.loadProject(project);
@@ -640,10 +578,7 @@ describe("playbackEngine insert chain wiring", () => {
     playbackToneState.eqConstructorReject = true;
 
     const project = cloneProject(DEMO_PROJECT);
-    project.tracks[0]!.inserts = {
-      ...project.tracks[0]!.inserts,
-      eq: { ...project.tracks[0]!.inserts.eq, bypass: false },
-    };
+    project.tracks[0]!.inserts = [createTrackInsert("eq")];
     playbackEngine.loadProject(project);
 
     const removedTrackId = project.tracks[0]!.id;
@@ -662,10 +597,7 @@ describe("playbackEngine insert chain wiring", () => {
     playbackToneState.eqConstructorReject = true;
 
     const project = cloneProject(DEMO_PROJECT);
-    project.tracks[0]!.inserts = {
-      ...project.tracks[0]!.inserts,
-      eq: { ...project.tracks[0]!.inserts.eq, bypass: false },
-    };
+    project.tracks[0]!.inserts = [createTrackInsert("eq")];
     playbackEngine.loadProject(project);
     expect(getTrackInsertWarnings(project.tracks[0]!.id).length).toBeGreaterThan(0);
 

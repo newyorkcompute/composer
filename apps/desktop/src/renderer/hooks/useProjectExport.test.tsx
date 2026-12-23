@@ -87,8 +87,8 @@ describe("useProjectExport", () => {
       effectWarnings: [
         {
           trackId: DEMO_PROJECT.tracks[0]!.id,
-          slot: "eq",
-          message: "EQ failed to initialize; slot bypassed.",
+          type: "eq",
+          message: "EQ could not start, so the sound skips it.",
         },
       ],
     });
@@ -122,8 +122,8 @@ describe("useProjectExport", () => {
       effectWarnings: [
         {
           trackId: DEMO_PROJECT.tracks[0]!.id,
-          slot: "reverb",
-          message: "Reverb impulse failed to generate; slot bypassed.",
+          type: "reverb",
+          message: "Reverb could not start, so the sound skips it.",
         },
       ],
     });
@@ -152,8 +152,8 @@ describe("useProjectExport", () => {
       effectWarnings: [
         {
           trackId: DEMO_PROJECT.tracks[0]!.id,
-          slot: "eq",
-          message: "EQ failed to initialize; slot bypassed.",
+          type: "eq",
+          message: "EQ could not start, so the sound skips it.",
         },
       ],
     });
@@ -191,8 +191,8 @@ describe("useProjectExport", () => {
         effectWarnings: [
           {
             trackId: DEMO_PROJECT.tracks[0]!.id,
-            slot: "eq",
-            message: "EQ failed to initialize; slot bypassed.",
+            type: "eq",
+            message: "EQ could not start, so the sound skips it.",
           },
         ],
       },
@@ -205,8 +205,8 @@ describe("useProjectExport", () => {
         effectWarnings: [
           {
             trackId: DEMO_PROJECT.tracks[1]!.id,
-            slot: "eq",
-            message: "EQ failed to initialize; slot bypassed.",
+            type: "eq",
+            message: "EQ could not start, so the sound skips it.",
           },
         ],
       },

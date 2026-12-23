@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createDefaultTrackInserts, createTrackInsert } from "@composer/desktop/shared/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 import { DEMO_PROJECT } from "@/lib/project";
 import type { AudioClip, Project } from "@/lib/project";
@@ -553,11 +553,9 @@ describe("buildBounceSchedule", () => {
   });
 
   it("deep-clones channel inserts and extends duration for enabled reverb tails", () => {
-    const inserts = createDefaultTrackInserts();
-    inserts.reverb.bypass = false;
-    inserts.reverb.wet = 0.35;
-    inserts.reverb.preDelaySeconds = 0.02;
-    inserts.reverb.decaySeconds = 1.5;
+    const inserts = [
+      { ...createTrackInsert("reverb"), preDelaySeconds: 0.02, decaySeconds: 1.5 },
+    ];
 
     const base = projectWithAudio();
     const project: Project = {

@@ -39,6 +39,7 @@ function renderTrackRow(
       dispatch={dispatch}
       onSelectTrack={onSelectTrack}
       onOpenTrack={onOpenTrack}
+      onOpenDevices={vi.fn()}
       onBeginTrackDrag={vi.fn()}
       automationUi={automationHidden}
       project={projectFixture}

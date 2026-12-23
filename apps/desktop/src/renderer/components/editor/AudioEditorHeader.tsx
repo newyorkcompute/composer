@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,6 +11,7 @@ import {
 import type { AudioClip } from "@/lib/project";
 
 interface AudioEditorHeaderProps {
+  viewTabs: ReactNode;
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   selectedClip: AudioClip | null;
@@ -23,6 +25,7 @@ function formatBeats(beats: number): string {
 }
 
 export function AudioEditorHeader({
+  viewTabs,
   collapsed,
   onCollapsedChange,
   selectedClip,
@@ -54,10 +57,7 @@ export function AudioEditorHeader({
             {collapsed ? "Expand audio editor" : "Collapse audio editor"}
           </TooltipContent>
         </Tooltip>
-        <span className="editor-detail-mode">
-          <span>Detail</span>
-          <strong>Audio Inspector</strong>
-        </span>
+        {viewTabs}
         <span className="truncate text-xs font-medium" title={selectedClip?.name}>
           {selectedClip ? selectedClip.name : "No audio clip selected"}
         </span>

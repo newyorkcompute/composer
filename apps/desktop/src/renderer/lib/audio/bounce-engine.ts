@@ -23,24 +23,21 @@ import {
   polySynthOptionsForInstrument,
 } from "./instruments";
 import type { Project } from "@/lib/project";
-import {
-  createTrackInsertChain,
-  type TrackInsertChain,
-  type TrackInsertEffectSlot,
-} from "./track-insert-chain";
+import { TRACK_INSERT_LABELS, type TrackInsertType } from "@composer/desktop/shared/track-inserts";
+import { TrackInsertChain } from "./track-insert-chain";
 import { applyTrackAutomationSchedule, captureBounceTrackAutomationEvents, type AppliedAutomationEvent } from "./track-automation-audio";
 
 export type BounceEffectWarning = {
   trackId: string;
-  slot: TrackInsertEffectSlot;
+  type: TrackInsertType;
   message: string;
 };
 
 function bounceEffectWarningKey(warning: BounceEffectWarning): string {
-  return `${warning.trackId}:${warning.slot}:${warning.message}`;
+  return `${warning.trackId}:${warning.type}:${warning.message}`;
 }
 
-/** Collect a bounded bounce warning; dedupes by track, slot, and message. */
+/** Collect a bounded bounce warning; dedupes by track, device type, and message. */
 export function collectBounceEffectWarning(
   warnings: BounceEffectWarning[],
   seen: Set<string>,
@@ -64,12 +61,6 @@ export function dedupeBounceEffectWarnings(
   return deduped;
 }
 
-const BOUNCE_EFFECT_WARNING_SLOT_LABELS: Record<TrackInsertEffectSlot, string> = {
-  eq: "EQ",
-  compressor: "Compressor",
-  reverb: "Reverb",
-};
-
 /** Safe user-facing summary for export confirm dialogs. */
 export function summarizeBounceEffectWarnings(
   warnings: readonly BounceEffectWarning[],
@@ -80,8 +71,7 @@ export function summarizeBounceEffectWarnings(
   const trackNames = new Map(tracks.map((track) => [track.id, track.name]));
   const parts = dedupeBounceEffectWarnings(warnings).map((warning) => {
     const trackName = trackNames.get(warning.trackId) ?? "Track";
-    const slotLabel = BOUNCE_EFFECT_WARNING_SLOT_LABELS[warning.slot];
-    return `${slotLabel} on ${trackName}`;
+    return `${TRACK_INSERT_LABELS[warning.type]} on ${trackName}`;
   });
   const uniqueParts = [...new Set(parts)];
   const listed = uniqueParts.slice(0, 5).join(", ");
@@ -92,7 +82,7 @@ export function summarizeBounceEffectWarnings(
 
 function createBounceWarningCollector(): {
   warnings: BounceEffectWarning[];
-  onInsertWarning: (trackId: string, warning: { slot: TrackInsertEffectSlot; message: string }) => void;
+  onInsertWarning: (trackId: string, warning: { type: TrackInsertType; message: string }) => void;
 } {
   const warnings: BounceEffectWarning[] = [];
   const seen = new Set<string>();
@@ -476,7 +466,7 @@ async function renderSchedule(
       const insertChains: TrackInsertChain[] = [];
 
       for (const channel of schedule.channels) {
-        const insertChain = createTrackInsertChain(channel.inserts, {
+        const insertChain = new TrackInsertChain(channel.inserts, {
           onInsertWarning: (warning) => {
             warningCollector.onInsertWarning(channel.trackId, warning);
           },

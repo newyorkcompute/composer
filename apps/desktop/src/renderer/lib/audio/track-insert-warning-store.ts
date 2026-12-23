@@ -1,12 +1,10 @@
-import type { TrackInsertSlotId } from "@composer/desktop/shared/track-inserts";
-
 export type StoredTrackInsertWarning = {
   trackId: string;
-  slot: TrackInsertSlotId;
+  insertId: string;
   message: string;
 };
 
-type WarningKey = `${string}:${TrackInsertSlotId}`;
+type WarningKey = `${string}:${string}`;
 
 const warnings = new Map<WarningKey, StoredTrackInsertWarning>();
 const listeners = new Set<() => void>();
@@ -14,8 +12,8 @@ let storeVersion = 0;
 const snapshotCache = new Map<string, { version: number; snapshot: StoredTrackInsertWarning[] }>();
 const EMPTY_WARNINGS: StoredTrackInsertWarning[] = [];
 
-function warningKey(trackId: string, slot: TrackInsertSlotId): WarningKey {
-  return `${trackId}:${slot}`;
+function warningKey(trackId: string, insertId: string): WarningKey {
+  return `${trackId}:${insertId}`;
 }
 
 function invalidateSnapshotCache(): void {
@@ -28,30 +26,21 @@ function emitChange(): void {
   for (const listener of listeners) listener();
 }
 
-/** Publish a bounded insert warning for a track slot. */
+/** Publish a bounded insert warning for one device. */
 export function publishTrackInsertWarning(warning: StoredTrackInsertWarning): void {
-  const key = warningKey(warning.trackId, warning.slot);
+  const key = warningKey(warning.trackId, warning.insertId);
   const existing = warnings.get(key);
   if (existing?.message === warning.message) return;
   warnings.set(key, warning);
   emitChange();
 }
 
-/** Dismiss a warning shown in the FX popover. */
-export function dismissTrackInsertWarning(
-  trackId: string,
-  slot: TrackInsertSlotId,
-): void {
-  if (!warnings.delete(warningKey(trackId, slot))) return;
-  emitChange();
-}
-
-/** Clear a warning after successful slot recovery. */
+/** Clear a warning after successful recovery. */
 export function clearTrackInsertWarning(
   trackId: string,
-  slot: TrackInsertSlotId,
+  insertId: string,
 ): void {
-  dismissTrackInsertWarning(trackId, slot);
+  if (warnings.delete(warningKey(trackId, insertId))) emitChange();
 }
 
 export function clearTrackInsertWarningsForTrack(trackId: string): void {

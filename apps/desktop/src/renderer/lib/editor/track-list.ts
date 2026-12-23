@@ -25,6 +25,7 @@ export type TrackRowProps = {
   dispatch: (action: StoreAction) => void;
   onSelectTrack: (trackId: TrackId) => void;
   onOpenTrack: (trackId: TrackId) => void;
+  onOpenDevices: (trackId: TrackId) => void;
   onBeginTrackDrag: (event: ReactPointerEvent<HTMLElement>, track: Track) => void;
   onCreateTrack?: (trackId: TrackId, kind: "midi" | "audio") => void;
   onDuplicateTrack?: (trackId: TrackId, includeContent: boolean) => void;
@@ -117,6 +118,7 @@ export function areTrackRowPropsEqual(
     previous.dispatch === next.dispatch &&
     previous.onSelectTrack === next.onSelectTrack &&
     previous.onOpenTrack === next.onOpenTrack &&
+    previous.onOpenDevices === next.onOpenDevices &&
     previous.onBeginTrackDrag === next.onBeginTrackDrag &&
     previous.onCreateTrack === next.onCreateTrack &&
     previous.onDuplicateTrack === next.onDuplicateTrack &&

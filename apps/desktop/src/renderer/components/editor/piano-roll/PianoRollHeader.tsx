@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { ArrowDownUp, ArrowLeftRight, ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +14,7 @@ import { ZoomGroup } from "../ZoomGroup";
 import { PIANO_GESTURE_HELP } from "./piano-roll-ui";
 
 export type PianoRollHeaderProps = {
+  viewTabs: ReactNode;
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   selectedClip: MidiClip | null;
@@ -136,6 +138,7 @@ function SelectedNoteControls({
 }
 
 export function PianoRollHeader({
+  viewTabs,
   collapsed,
   onCollapsedChange,
   selectedClip,
@@ -183,10 +186,7 @@ export function PianoRollHeader({
           </TooltipTrigger>
           <TooltipContent side="bottom">{collapseLabel}</TooltipContent>
         </Tooltip>
-        <span className="editor-detail-mode">
-          <span>Detail</span>
-          <strong>Piano Roll</strong>
-        </span>
+        {viewTabs}
         <span className="truncate text-xs font-medium" title={selectedClip?.name}>
           {selectedClip ? selectedClip.name : "No MIDI clip selected"}
         </span>

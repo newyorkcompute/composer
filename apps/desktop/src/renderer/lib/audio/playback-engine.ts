@@ -62,20 +62,14 @@ import {
   PlaybackResourceCache,
   type ClipAudioFields,
 } from "./playback-resources";
-import {
-  createTrackInsertChain,
-  disposeTrackInsertChain,
-  syncTrackInsertChain,
-  type TrackInsertChain,
-  type TrackInsertChainOptions,
-} from "./track-insert-chain";
+import { TrackInsertChain, type TrackInsertChainOptions } from "./track-insert-chain";
 import {
   clearAllTrackInsertWarnings,
   clearTrackInsertWarning,
   clearTrackInsertWarningsForTrack,
   publishTrackInsertWarning,
 } from "./track-insert-warning-store";
-import { trackInsertsPlaybackSignature } from "@composer/desktop/shared/track-inserts";
+import { trackInsertsSignature, type TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { trackAutomationPlaybackSignature } from "@composer/desktop/shared/track-automation";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import {
@@ -136,7 +130,6 @@ const PRUNE_MARGIN_SECONDS = 1;
 const LIVE_EDIT_FADE_IN_SECONDS = 0.005;
 
 type PlaybackTrackChannel = {
-  input: Tone.Gain;
   insertChain: TrackInsertChain;
   panner: Tone.Panner;
   automationGain: Tone.Gain;
@@ -300,11 +293,11 @@ class PlaybackEngine {
 
   private insertChainOptionsForTrack(trackId: string): TrackInsertChainOptions {
     return {
-      onInsertWarning: (warning) => {
-        publishTrackInsertWarning({ trackId, ...warning });
+      onInsertWarning: ({ insertId, message }) => {
+        publishTrackInsertWarning({ trackId, insertId, message });
       },
-      onInsertRecovered: (slot) => {
-        clearTrackInsertWarning(trackId, slot);
+      onInsertRecovered: (insertId) => {
+        clearTrackInsertWarning(trackId, insertId);
       },
     };
   }
@@ -313,11 +306,10 @@ class PlaybackEngine {
     const existing = this.trackChannels.get(track.id);
     if (existing) return existing;
 
-    const input = new Tone.Gain(1);
-    const insertChain = createTrackInsertChain(track.inserts, {
-      existingInput: input,
-      ...this.insertChainOptionsForTrack(track.id),
-    });
+    const insertChain = new TrackInsertChain(
+      track.inserts,
+      this.insertChainOptionsForTrack(track.id),
+    );
     const panner = new Tone.Panner(track.pan);
     const automationGain = new Tone.Gain(track.volume);
     const volume = new Tone.Volume(0);
@@ -327,28 +319,29 @@ class PlaybackEngine {
     volume.connect(this.getMaster().mix);
 
     const channel: PlaybackTrackChannel = {
-      input,
       insertChain,
       panner,
       automationGain,
       volume,
-      insertSignature: trackInsertsPlaybackSignature(track.inserts),
+      insertSignature: trackInsertsSignature(track.inserts),
     };
     this.trackChannels.set(track.id, channel);
     this.meters.attachToTrackVolume(track.id, volume);
     return channel;
   }
 
-  private syncChannelInserts(track: Track, channel: PlaybackTrackChannel): void {
-    const nextSignature = trackInsertsPlaybackSignature(track.inserts);
+  private syncChannelInserts(channel: PlaybackTrackChannel, inserts: TrackInserts): void {
+    const nextSignature = trackInsertsSignature(inserts);
     if (nextSignature === channel.insertSignature) return;
 
     channel.insertSignature = nextSignature;
-    void syncTrackInsertChain(
-      channel.insertChain,
-      track.inserts,
-      this.insertChainOptionsForTrack(track.id),
-    );
+    channel.insertChain.sync(inserts);
+  }
+
+  /** Play device settings that are still being dragged. The next project version replaces them. */
+  previewTrackInserts(trackId: string, inserts: TrackInserts): void {
+    const channel = this.trackChannels.get(trackId);
+    if (channel) this.syncChannelInserts(channel, inserts);
   }
 
   private disposeTrackResources(trackId: string): void {
@@ -357,10 +350,7 @@ class PlaybackEngine {
 
     const channel = this.trackChannels.get(trackId);
     if (channel) {
-      disposeTrackInsertChain(channel.insertChain);
-      if (!channel.insertChain.ownsInput) {
-        channel.input.dispose();
-      }
+      channel.insertChain.dispose();
       channel.panner.dispose();
       channel.automationGain.dispose();
       channel.volume.dispose();
@@ -395,7 +385,7 @@ class PlaybackEngine {
     return {
       trackId: track.id,
       instrumentId: resolveTrackInstrumentId(track),
-      destination: this.getChannel(track).input,
+      destination: this.getChannel(track).insertChain.input,
     };
   }
 
@@ -440,7 +430,7 @@ class PlaybackEngine {
     for (const track of project.tracks) {
       const channel = this.getChannel(track);
       channel.volume.volume.value = audibility.get(track.id) ? 0 : -Infinity;
-      this.syncChannelInserts(track, channel);
+      this.syncChannelInserts(channel, track.inserts);
     }
     if (this.state !== "playing") {
       const audioTime = Tone.now();
@@ -1090,7 +1080,7 @@ class PlaybackEngine {
       const startSeconds = window.originSeconds + schedule.transportDelaySeconds;
       const fadeInSeconds = event.timelineOffsetBeats > 0 ? joinFadeSeconds : 0;
 
-      this.resources.ensureClipWired(clip.id, track.id, channel.input);
+      this.resources.ensureClipWired(clip.id, track.id, channel.insertChain.input);
 
       const eventId = this.scheduleSegmentEvent((t) => {
         const startTime = startPlaybackSource(source, timing, t);

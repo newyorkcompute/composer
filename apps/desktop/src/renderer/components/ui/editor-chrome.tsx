@@ -20,6 +20,20 @@ function TrackMixButton({
   );
 }
 
+function TrackDevicesButton({
+  active,
+  className,
+  ...props
+}: React.ComponentProps<"button"> & { active: boolean }) {
+  return (
+    <button
+      type="button"
+      className={cn("editor-track-fx-btn", active && "is-active", className)}
+      {...props}
+    />
+  );
+}
+
 function TrackVolumeControl({
   dragging = false,
   className,
@@ -56,4 +70,4 @@ function ClipEdgeHandle({
   );
 }
 
-export { ClipEdgeHandle, TrackMixButton, TrackVolumeControl };
+export { ClipEdgeHandle, TrackDevicesButton, TrackMixButton, TrackVolumeControl };

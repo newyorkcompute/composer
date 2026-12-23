@@ -30,8 +30,10 @@ import { TrackRow } from "./track-list/TrackRow";
 
 export function TrackList({
   onOpenTrack,
+  onOpenDevices,
 }: {
   onOpenTrack?: () => void;
+  onOpenDevices?: () => void;
 } = {}) {
   const { project, dispatch } = useProjectStoreWithSelection();
   const { trackRowHeight } = useArrangementZoom();
@@ -111,6 +113,13 @@ export function TrackList({
       onOpenTrack?.();
     },
     [dispatch, onOpenTrack],
+  );
+  const handleOpenDevices = useCallback(
+    (trackId: TrackId) => {
+      onSelectTrack(trackId);
+      onOpenDevices?.();
+    },
+    [onOpenDevices, onSelectTrack],
   );
   const selectCreatedTrack = useCallback(
     (trackId: TrackId) => {
@@ -194,6 +203,7 @@ export function TrackList({
               dispatch={dispatch}
               onSelectTrack={onSelectTrack}
               onOpenTrack={handleOpenTrack}
+              onOpenDevices={handleOpenDevices}
               onBeginTrackDrag={beginTrackDrag}
               onCreateTrack={handleCreateTrack}
               onDuplicateTrack={handleDuplicateTrack}

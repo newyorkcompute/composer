@@ -22,7 +22,7 @@ import { defaultInstrumentIdForTrackName } from "@composer/desktop/shared/instru
 import {
   cloneTrackInserts,
   createDefaultTrackInserts,
-  trackInsertsPlaybackSignature,
+  trackInsertsSignature,
 } from "@composer/desktop/shared/track-inserts";
 import {
   cloneTrackAutomation,
@@ -600,7 +600,7 @@ export function projectPlaybackMixLoadKey(store: ProjectStore): string {
       pan,
       mute,
       solo,
-      inserts: trackInsertsPlaybackSignature(inserts),
+      inserts: trackInsertsSignature(inserts),
     })),
   });
 }

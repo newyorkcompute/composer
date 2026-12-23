@@ -16,7 +16,6 @@ const SLIDER_EDITOR_CLASS = {
   zoom: "editor-zoom-slider",
   pan: "editor-track-pan-slider",
   volume: "editor-track-volume-slider",
-  insert: "editor-track-insert-param-slider",
 } as const;
 
 type SliderProps<Value extends number | number[] = number[]> =

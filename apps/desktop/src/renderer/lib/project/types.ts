@@ -3,10 +3,6 @@
 import type { InstrumentId } from "@composer/desktop/shared/instruments";
 import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
 import type {
-  CompressorInsertParamName,
-  EqInsertParamName,
-  ReverbInsertParamName,
-  TrackInsertSlotId,
   TrackInserts,
 } from "@composer/desktop/shared/track-inserts";
 import type {
@@ -25,10 +21,6 @@ export type { InstrumentId };
 export type { AudioGenerationMetadata };
 export type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 export type {
-  CompressorInsertParamName,
-  EqInsertParamName,
-  ReverbInsertParamName,
-  TrackInsertSlotId,
   TrackInserts,
 } from "@composer/desktop/shared/track-inserts";
 export type {
@@ -349,39 +341,7 @@ export type StoreAction =
   | { type: "SET_KEY"; key: NoteName }
   | { type: "SET_SCALE"; scale: ScaleName }
   | { type: "SET_LENGTH_BARS"; lengthBars: Bar }
-  | {
-      type: "SET_TRACK_INSERT_BYPASS";
-      trackId: TrackId;
-      slot: TrackInsertSlotId;
-      bypass: boolean;
-    }
-  | {
-      type: "SET_TRACK_INSERT_PARAM";
-      trackId: TrackId;
-      slot: "eq";
-      param: EqInsertParamName;
-      value: number;
-    }
-  | {
-      type: "SET_TRACK_INSERT_PARAM";
-      trackId: TrackId;
-      slot: "compressor";
-      param: CompressorInsertParamName;
-      value: number;
-    }
-  | {
-      type: "SET_TRACK_INSERT_PARAM";
-      trackId: TrackId;
-      slot: "reverb";
-      param: ReverbInsertParamName;
-      value: number;
-    }
-  | {
-      type: "RESET_TRACK_INSERT";
-      trackId: TrackId;
-      slot: TrackInsertSlotId;
-      preserveBypass?: boolean;
-    }
+  | { type: "SET_TRACK_INSERTS"; trackId: TrackId; inserts: TrackInserts }
   | {
       type: "UPSERT_TRACK_AUTOMATION_POINT";
       trackId: TrackId;

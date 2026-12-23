@@ -13,9 +13,10 @@ import {
 } from "./project-file";
 import {
   createDefaultTrackInserts,
-  DEFAULT_TRACK_INSERTS,
-  trackInsertsSchema,
+  createTrackInsert,
+  type TrackInserts,
 } from "./track-inserts";
+import { DEFAULT_LEGACY_TRACK_INSERTS } from "./legacy-track-inserts";
 
 const DEMO_WITH_AUDIO: Project = {
   ...DEMO_PROJECT,
@@ -75,13 +76,8 @@ function expectMigratedAudioClipDefaults(
   expect(clip.fadeOutAnchorBeats).toBe(0);
 }
 
-function expectMigratedInsertDefaults(
-  inserts: (typeof DEFAULT_TRACK_INSERTS),
-) {
-  expect(inserts).toEqual(DEFAULT_TRACK_INSERTS);
-  expect(inserts.eq.bypass).toBe(true);
-  expect(inserts.compressor.bypass).toBe(true);
-  expect(inserts.reverb.bypass).toBe(true);
+function expectMigratedInsertDefaults(inserts: TrackInserts) {
+  expect(inserts).toEqual([]);
 }
 
 function projectWithMigratedInserts<T extends { tracks: readonly object[] }>(
@@ -702,93 +698,76 @@ describe("project file document schema", () => {
     }
   });
 
-  it("migrates v9 to v10 with independent insert object references per track and slot", () => {
-    const v9Project = {
-      ...DEMO_WITH_AUDIO,
-      tracks: DEMO_WITH_AUDIO.tracks.map(({ inserts: _inserts, ...track }) => track),
-    };
+  it("turns the fixed effects of a v11 project into devices", () => {
+    const off = DEFAULT_LEGACY_TRACK_INSERTS;
+    const [first, second, ...rest] = DEMO_WITH_AUDIO.tracks;
     const parsed = safeParseProjectFile({
-      formatVersion: 9,
-      project: v9Project,
-    });
-
-    expect(parsed.success).toBe(true);
-    if (!parsed.success) return;
-
-    const tracks = parsed.data.project.tracks;
-    expect(tracks.length).toBeGreaterThan(1);
-
-    for (let i = 0; i < tracks.length; i += 1) {
-      for (let j = i + 1; j < tracks.length; j += 1) {
-        expect(tracks[i]!.inserts).not.toBe(tracks[j]!.inserts);
-        expect(tracks[i]!.inserts.eq).not.toBe(tracks[j]!.inserts.eq);
-        expect(tracks[i]!.inserts.compressor).not.toBe(tracks[j]!.inserts.compressor);
-        expect(tracks[i]!.inserts.reverb).not.toBe(tracks[j]!.inserts.reverb);
-      }
-    }
-  });
-
-  it("round-trips v10 insert metadata through save and load", () => {
-    const project: Project = {
-      ...DEMO_WITH_AUDIO,
-      tracks: DEMO_WITH_AUDIO.tracks.map((track) => ({
-        ...track,
-        inserts: {
-          ...track.inserts,
-          eq: { ...track.inserts.eq, bypass: false, lowDb: 3 },
-          reverb: { ...track.inserts.reverb, wet: 0.35 },
-        },
-      })),
-    };
-
-    const document = createProjectFileDocument(project);
-    expect(document.formatVersion).toBe(11);
-    const parsed = safeParseProjectFile(document);
-    expect(parsed.success).toBe(true);
-    if (parsed.success) {
-      const drums = parsed.data.project.tracks.find((track) => track.id === "trk-drums");
-      expect(drums?.inserts.eq.bypass).toBe(false);
-      expect(drums?.inserts.eq.lowDb).toBe(3);
-      expect(drums?.inserts.reverb.wet).toBe(0.35);
-    }
-  });
-
-  it("rejects invalid insert parameter values and extra insert keys", () => {
-    const inserts = createDefaultTrackInserts();
-    expect(
-      trackInsertsSchema.safeParse({
-        ...inserts,
-        eq: { ...inserts.eq, lowDb: 99 },
-      }).success,
-    ).toBe(false);
-    expect(
-      trackInsertsSchema.safeParse({
-        ...inserts,
-        extraSlot: { bypass: true },
-      }).success,
-    ).toBe(false);
-
-    const invalidDocument = {
-      formatVersion: PROJECT_FILE_FORMAT_VERSION,
+      formatVersion: 11,
       project: {
         ...DEMO_WITH_AUDIO,
         tracks: [
           {
-            ...DEMO_WITH_AUDIO.tracks[0],
+            ...first,
             inserts: {
-              ...inserts,
-              compressor: { ...inserts.compressor, ratio: 0 },
+              ...off,
+              eq: { bypass: false, lowDb: 3, midDb: -2, highDb: 1 },
+              reverb: { ...off.reverb, wet: 0.35 },
             },
           },
-          ...DEMO_WITH_AUDIO.tracks.slice(1),
+          ...[second, ...rest].map((track) => ({ ...track, inserts: off })),
         ],
       },
-    };
-    expect(safeParseProjectFile(invalidDocument).success).toBe(false);
+    });
+
+    expect(parsed.success).toBe(true);
+    if (!parsed.success) return;
+    const [used, unused] = parsed.data.project.tracks;
+    expect(used!.inserts).toEqual([
+      {
+        ...createTrackInsert("eq", "eq"),
+        ...{ lowHz: 400, lowDb: 3 },
+        ...{ highMidHz: 1000, highMidDb: -2, highMidQ: 0.5 },
+        ...{ highHz: 2500, highDb: 1 },
+      },
+      { ...createTrackInsert("reverb", "reverb"), bypass: true, wet: 0.35 },
+    ]);
+    expect(unused!.inserts).toEqual([]);
+  });
+
+  it("round-trips devices and their order", () => {
+    const inserts = [
+      { ...createTrackInsert("reverb"), wet: 0.35 },
+      { ...createTrackInsert("eq"), bypass: true, lowDb: 3 },
+      createTrackInsert("eq"),
+    ];
+    const document = createProjectFileDocument({
+      ...DEMO_WITH_AUDIO,
+      tracks: DEMO_WITH_AUDIO.tracks.map((track) => ({ ...track, inserts })),
+    });
+    expect(document.formatVersion).toBe(12);
+    const parsed = safeParseProjectFile(document);
+    expect(parsed.success && parsed.data.project.tracks[0]!.inserts).toEqual(inserts);
+  });
+
+  it("rejects a project with a device setting out of range", () => {
+    const [first, ...rest] = DEMO_WITH_AUDIO.tracks;
+    const parse = (ratio: number) =>
+      safeParseProjectFile({
+        formatVersion: PROJECT_FILE_FORMAT_VERSION,
+        project: {
+          ...DEMO_WITH_AUDIO,
+          tracks: [
+            { ...first, inserts: [{ ...createTrackInsert("compressor"), ratio }] },
+            ...rest,
+          ],
+        },
+      });
+    expect(parse(4).success).toBe(true);
+    expect(parse(0).success).toBe(false);
   });
 
   it("canonicalizes inserts without shared references on save", () => {
-    const sharedInserts = createDefaultTrackInserts();
+    const sharedInserts = [createTrackInsert("eq")];
     const project: Project = {
       ...DEMO_WITH_AUDIO,
       tracks: DEMO_WITH_AUDIO.tracks.map((track) => ({
@@ -1283,7 +1262,10 @@ describe("project file document schema", () => {
   it("migrates v10 project documents with empty automation arrays", () => {
     const v10Project = {
       ...DEMO_WITH_AUDIO,
-      tracks: DEMO_WITH_AUDIO.tracks.map(({ automation: _automation, ...track }) => track),
+      tracks: DEMO_WITH_AUDIO.tracks.map(({ automation: _automation, ...track }) => ({
+        ...track,
+        inserts: DEFAULT_LEGACY_TRACK_INSERTS,
+      })),
     };
     const parsed = safeParseProjectFile({
       formatVersion: 10,
@@ -1323,7 +1305,7 @@ describe("project file document schema", () => {
     };
 
     const document = createProjectFileDocument(project);
-    expect(document.formatVersion).toBe(11);
+    expect(document.formatVersion).toBe(12);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;

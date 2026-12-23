@@ -6,11 +6,12 @@ import { trackVolumeDbToLinear } from "@/lib/audio/track-volume";
 import { DEMO_PROJECT, type Track, type TrackAutomationLane } from "@/lib/project";
 import { createInitialStore, projectReducer } from "@/lib/project/store";
 import { AGENT_TOOL_DEFINITIONS } from "@composer/desktop/shared/agent-tools";
+import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
 
 const DRUMS = "trk-drums";
 const CHORDS = "trk-chords";
 
-function setup(drums: Partial<Pick<Track, "locked" | "automation" | "volume">> = {}) {
+function setup(drums: Partial<Pick<Track, "locked" | "automation" | "volume" | "inserts">> = {}) {
   let store = createInitialStore({
     ...DEMO_PROJECT,
     tracks: DEMO_PROJECT.tracks.map((track) =>
@@ -60,7 +61,7 @@ describe("mixTracks", () => {
     );
     expect(track().volume).toBeCloseTo(trackVolumeDbToLinear(-3));
     expect(track().pan).toBe(-0.25);
-    expect(track(CHORDS).inserts.reverb).toMatchObject({ bypass: false, wet: 0.4 });
+    expect(track(CHORDS).inserts).toMatchObject([{ type: "reverb", bypass: false, wet: 0.4 }]);
 
     deps.dispatch({ type: "UNDO" });
     expect(store().committed.tracks).toEqual(before);
@@ -70,8 +71,20 @@ describe("mixTracks", () => {
     const { mix, track } = setup();
     await mix({ trackId: DRUMS, eq: { lowDb: 4 } });
     const result = await mix({ trackId: DRUMS, eq: { enabled: false } });
-    expect(track().inserts.eq).toMatchObject({ bypass: true, lowDb: 4 });
-    expect(result).toMatchObject({ tracks: [{ effects: {} }] });
+    expect(track().inserts).toMatchObject([{ type: "eq", bypass: true, lowDb: 4 }]);
+    expect(result).toMatchObject({ tracks: [{ effects: [] }] });
+  });
+
+  it("changes the first effect of a kind, or the one it names", async () => {
+    const first = createTrackInsert("eq", "first");
+    const second = createTrackInsert("eq", "second");
+    const { mix, track } = setup({ inserts: [first, second] });
+    await mix({ trackId: DRUMS, eq: { lowDb: 2 } });
+    await mix({ trackId: DRUMS, eq: { id: "second", lowDb: 5 } });
+    expect(track().inserts).toEqual([
+      { ...first, lowDb: 2 },
+      { ...second, lowDb: 5 },
+    ]);
   });
 
   it("moves a volume curve with the fader", async () => {
@@ -110,6 +123,13 @@ describe("mixTracks", () => {
 
   it.each([
     ["an unknown track", {}, { trackId: "missing", pan: 0 }, /not found/],
+    ["an unknown effect id", {}, { trackId: DRUMS, eq: { id: "missing" } }, /no effect/],
+    [
+      "one effect too many",
+      { inserts: Array.from({ length: 16 }, (_, index) => createTrackInsert("eq", `${index}`)) },
+      { trackId: DRUMS, reverb: { wet: 0.3 } },
+      /already has 16/,
+    ],
     ["effects on a locked track", { locked: true }, { trackId: DRUMS, eq: { lowDb: 1 } }, /locked/],
     [
       "a volume curve on a locked track",
@@ -148,7 +168,7 @@ describe("mixTracks", () => {
       mix: {
         volumeDb: 0,
         pan: 0.5,
-        effects: { compressor: { ratio: 4 } },
+        effects: [{ type: "compressor", ratio: 4 }],
         automated: ["track.volume"],
       },
     });

@@ -3,7 +3,6 @@ import {
   clearAllTrackInsertWarnings,
   clearTrackInsertWarning,
   clearTrackInsertWarningsForTrack,
-  dismissTrackInsertWarning,
   getTrackInsertWarnings,
   publishTrackInsertWarning,
   resetTrackInsertWarningStoreForTests,
@@ -15,7 +14,7 @@ beforeEach(() => {
 });
 
 describe("track-insert-warning-store", () => {
-  it("dedupes identical warnings for the same track slot", () => {
+  it("dedupes identical warnings for the same device", () => {
     let notifications = 0;
     subscribeTrackInsertWarnings(() => {
       notifications += 1;
@@ -23,12 +22,12 @@ describe("track-insert-warning-store", () => {
 
     publishTrackInsertWarning({
       trackId: "trk-a",
-      slot: "reverb",
+      insertId: "reverb",
       message: "Reverb failed",
     });
     publishTrackInsertWarning({
       trackId: "trk-a",
-      slot: "reverb",
+      insertId: "reverb",
       message: "Reverb failed",
     });
 
@@ -39,12 +38,12 @@ describe("track-insert-warning-store", () => {
   it("isolates warnings by track", () => {
     publishTrackInsertWarning({
       trackId: "trk-a",
-      slot: "eq",
+      insertId: "eq",
       message: "EQ failed",
     });
     publishTrackInsertWarning({
       trackId: "trk-b",
-      slot: "eq",
+      insertId: "eq",
       message: "EQ failed",
     });
 
@@ -53,21 +52,13 @@ describe("track-insert-warning-store", () => {
     expect(getTrackInsertWarnings("trk-c")).toHaveLength(0);
   });
 
-  it("dismisses and clears warnings", () => {
+  it("clears a device's warning", () => {
     publishTrackInsertWarning({
       trackId: "trk-a",
-      slot: "compressor",
+      insertId: "compressor",
       message: "Compressor failed",
     });
 
-    dismissTrackInsertWarning("trk-a", "compressor");
-    expect(getTrackInsertWarnings("trk-a")).toHaveLength(0);
-
-    publishTrackInsertWarning({
-      trackId: "trk-a",
-      slot: "compressor",
-      message: "Compressor failed",
-    });
     clearTrackInsertWarning("trk-a", "compressor");
     expect(getTrackInsertWarnings("trk-a")).toHaveLength(0);
   });
@@ -75,12 +66,12 @@ describe("track-insert-warning-store", () => {
   it("clears warnings by track or across the project", () => {
     publishTrackInsertWarning({
       trackId: "trk-a",
-      slot: "eq",
+      insertId: "eq",
       message: "EQ failed",
     });
     publishTrackInsertWarning({
       trackId: "trk-b",
-      slot: "reverb",
+      insertId: "reverb",
       message: "Reverb failed",
     });
 
@@ -97,7 +88,7 @@ describe("track-insert-warning-store", () => {
 
     publishTrackInsertWarning({
       trackId: "trk-a",
-      slot: "eq",
+      insertId: "eq",
       message: "EQ failed",
     });
     expect(getTrackInsertWarnings("trk-a")).toBe(getTrackInsertWarnings("trk-a"));

@@ -9,11 +9,7 @@ import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "./music-gener
 import { boundedNameSchema } from "./agent-bounds";
 import { INSTRUMENT_IDS } from "./instruments";
 import { NOTE_NAMES } from "./music-theory";
-import {
-  compressorInsertSchema,
-  eqInsertSchema,
-  reverbInsertSchema,
-} from "./track-inserts";
+import { insertParamsSchema } from "./track-inserts";
 import {
   barRangeSchema,
 } from "./project-context-schema";
@@ -81,6 +77,11 @@ const effectSwitch = {
     .boolean()
     .optional()
     .describe("False turns the effect off. Changing any setting turns it on."),
+  id: z
+    .string()
+    .min(1)
+    .optional()
+    .describe("Effect id from getProjectOverview. Only needed when the track has several of this type."),
 };
 
 const trackMixChangeSchema = z
@@ -106,14 +107,15 @@ const trackMixChangeSchema = z
       .max(1)
       .optional()
       .describe("-1 is full left, 0 is center, 1 is full right."),
-    eq: eqInsertSchema.omit({ bypass: true }).partial().extend(effectSwitch).optional(),
-    compressor: compressorInsertSchema
-      .omit({ bypass: true })
+    eq: insertParamsSchema("eq")
       .partial()
       .extend(effectSwitch)
-      .optional(),
-    reverb: reverbInsertSchema
-      .omit({ bypass: true })
+      .optional()
+      .describe(
+        "low and high are shelves, lowMid and highMid are bells. A higher Q is narrower.",
+      ),
+    compressor: insertParamsSchema("compressor").partial().extend(effectSwitch).optional(),
+    reverb: insertParamsSchema("reverb")
       .partial()
       .extend(effectSwitch)
       .optional()

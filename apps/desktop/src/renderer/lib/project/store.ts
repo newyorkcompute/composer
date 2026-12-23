@@ -33,12 +33,7 @@ import { isInstrumentId } from "@/lib/audio/instruments";
 import { TRACK_VOLUME_MAX_LINEAR } from "@/lib/audio/track-volume";
 import { projectEndBeat } from "@/lib/editor/clip-edit";
 import { DEMO_PROJECT } from "./demo";
-import {
-  resetTrackInsert,
-  trackInsertsEqual,
-  updateTrackInsertBypass,
-  updateTrackInsertParam,
-} from "@composer/desktop/shared/track-inserts";
+import { trackInsertsSignature } from "@composer/desktop/shared/track-inserts";
 import {
   clearAutomationLane,
   deleteAutomationPoints,
@@ -434,48 +429,16 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       return withCommitted(state, (project) => ({ ...project, lengthBars }));
     }
 
-    case "SET_TRACK_INSERT_BYPASS": {
+    case "SET_TRACK_INSERTS": {
       const track = state.committed.tracks.find((t) => t.id === action.trackId);
       if (!track || track.locked) return state;
-      const nextInserts = updateTrackInsertBypass(track.inserts, action.slot, action.bypass);
-      if (nextInserts === track.inserts) return state;
+      if (trackInsertsSignature(action.inserts) === trackInsertsSignature(track.inserts)) {
+        return state;
+      }
       return withCommitted(state, (project) => ({
         ...project,
         tracks: project.tracks.map((t) =>
-          t.id === action.trackId ? { ...t, inserts: nextInserts } : t,
-        ),
-      }));
-    }
-
-    case "SET_TRACK_INSERT_PARAM": {
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || track.locked) return state;
-      const nextInserts = updateTrackInsertParam(
-        track.inserts,
-        action.slot,
-        action.param,
-        action.value,
-      );
-      if (nextInserts === null || nextInserts === track.inserts) return state;
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((t) =>
-          t.id === action.trackId ? { ...t, inserts: nextInserts } : t,
-        ),
-      }));
-    }
-
-    case "RESET_TRACK_INSERT": {
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || track.locked) return state;
-      const nextInserts = resetTrackInsert(track.inserts, action.slot, {
-        preserveBypass: action.preserveBypass,
-      });
-      if (trackInsertsEqual(nextInserts, track.inserts)) return state;
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((t) =>
-          t.id === action.trackId ? { ...t, inserts: nextInserts } : t,
+          t.id === action.trackId ? { ...t, inserts: action.inserts } : t,
         ),
       }));
     }

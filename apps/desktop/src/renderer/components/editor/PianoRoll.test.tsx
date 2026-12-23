@@ -24,6 +24,7 @@ function renderPianoRoll() {
       <ArrangementSessionProvider>
         <ScopeRangeSyncProvider>
           <PianoRoll
+      viewTabs={null}
             collapsed={false}
             onCollapsedChange={vi.fn()}
             panelHeight={240}

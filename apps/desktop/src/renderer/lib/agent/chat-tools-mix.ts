@@ -9,6 +9,16 @@ import {
   type TrackMix,
 } from "@/lib/project";
 import type { TrackMixChange } from "@composer/desktop/shared/agent-tools";
+import {
+  createTrackInsert,
+  MAX_TRACK_INSERTS,
+  updateTrackInsert,
+  type TrackInsert,
+  type TrackInsertOf,
+  type TrackInsertParams,
+  type TrackInserts,
+  type TrackInsertType,
+} from "@composer/desktop/shared/track-inserts";
 import { getAutomationLane } from "@composer/desktop/shared/track-automation";
 
 type MixResult = { ok: true; mix: TrackMix } | { ok: false; error: string };
@@ -37,13 +47,29 @@ function scaleVolume(track: Track, changeDb: number): Pick<TrackMix, "volume" | 
   };
 }
 
-function changeEffect<T extends { bypass: boolean }>(
-  current: T,
-  change: ({ enabled?: boolean } & Partial<Omit<T, "bypass">>) | undefined,
-): T {
-  if (!change) return current;
-  const { enabled = true, ...params } = change;
-  return { ...current, ...params, bypass: !enabled };
+type EffectChange<T extends TrackInsertType> = Partial<TrackInsertParams<T>> & {
+  enabled?: boolean;
+  id?: string;
+};
+
+/** Change the named effect, or the first of its type. A track without one gets it at the end. */
+function changeEffect<T extends TrackInsertType>(
+  inserts: TrackInserts,
+  type: T,
+  change: EffectChange<T> | undefined,
+): TrackInserts {
+  if (!change) return inserts;
+  const { enabled = true, id, ...params } = change;
+  const isTarget = (insert: TrackInsert): insert is TrackInsert & TrackInsertOf<T> =>
+    insert.type === type && (id === undefined || insert.id === id);
+  const current = inserts.find(isTarget);
+  if (!current && !enabled) return inserts;
+  const target = current ?? createTrackInsert(type);
+  return updateTrackInsert(
+    current ? inserts : [...inserts, target as TrackInsert],
+    target,
+    { ...(params as Partial<TrackInsertParams<T>>), bypass: !enabled },
+  );
 }
 
 function changeMix(track: Track, change: TrackMixChange): MixResult {
@@ -69,6 +95,20 @@ function changeMix(track: Track, change: TrackMixChange): MixResult {
       error: `Automation controls the pan of "${track.name}". The user can edit it or turn it off in the track's automation lane.`,
     };
   }
+  const missing = [eq, compressor, reverb].find(
+    (effect) => effect?.id !== undefined && !track.inserts.some(({ id }) => id === effect.id),
+  );
+  if (missing) {
+    return { ok: false, error: `"${track.name}" has no effect with id ${missing.id}.` };
+  }
+  const inserts = changeEffect(
+    changeEffect(changeEffect(track.inserts, "eq", eq), "compressor", compressor),
+    "reverb",
+    reverb,
+  );
+  if (inserts.length > MAX_TRACK_INSERTS) {
+    return { ok: false, error: `"${track.name}" already has ${MAX_TRACK_INSERTS} effects.` };
+  }
   const { volume, automation } = scaleVolume(track, changeVolumeDb ?? 0);
   return {
     ok: true,
@@ -76,11 +116,7 @@ function changeMix(track: Track, change: TrackMixChange): MixResult {
       volume: volumeDb === undefined ? volume : trackVolumeDbToLinear(volumeDb),
       automation,
       pan: pan ?? track.pan,
-      inserts: {
-        eq: changeEffect(track.inserts.eq, eq),
-        compressor: changeEffect(track.inserts.compressor, compressor),
-        reverb: changeEffect(track.inserts.reverb, reverb),
-      },
+      inserts,
     },
   };
 }

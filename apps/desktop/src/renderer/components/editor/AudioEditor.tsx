@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, type ReactNode } from "react";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import { waveformCache } from "@/lib/audio/waveform-cache";
@@ -25,6 +25,8 @@ import {
 } from "@/lib/music/reference-conditioning-selection";
 
 interface AudioEditorProps {
+  /** Switches the bottom panel to the track's devices and back. */
+  viewTabs: ReactNode;
   clipEdits: AudioClipEdits;
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
@@ -51,6 +53,7 @@ function submittedCompositionPlan(clip: AudioClip | null): CompositionPlan | nul
 }
 
 export function AudioEditor({
+  viewTabs,
   clipEdits,
   collapsed,
   onCollapsedChange,
@@ -228,6 +231,7 @@ export function AudioEditor({
       )}
 
       <AudioEditorHeader
+        viewTabs={viewTabs}
         collapsed={collapsed}
         onCollapsedChange={onCollapsedChange}
         selectedClip={selectedClip}
