@@ -94,6 +94,8 @@ describe("TransportBar", () => {
         composerOpen={false}
         onComposerToggle={vi.fn()}
         browserOpen={false}
+        keyboardOpen={false}
+        onKeyboardToggle={vi.fn()}
         onBrowserToggle={vi.fn()}
         recording={defaultRecording()}
       />,
@@ -109,6 +111,8 @@ describe("TransportBar", () => {
         composerOpen={false}
         onComposerToggle={vi.fn()}
         browserOpen={false}
+        keyboardOpen={false}
+        onKeyboardToggle={vi.fn()}
         onBrowserToggle={vi.fn()}
         recording={defaultRecording({ isRecording: true })}
       />,

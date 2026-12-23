@@ -41,6 +41,8 @@ interface TransportBarProps {
   onComposerToggle: () => void;
   browserOpen: boolean;
   onBrowserToggle: () => void;
+  keyboardOpen: boolean;
+  onKeyboardToggle: () => void;
   recording: {
     isRecording: boolean;
     toggleRecording: () => Promise<void>;
@@ -130,7 +132,15 @@ function TransportBeatReadout({
   );
 }
 
-export function TransportBar({ composerOpen, onComposerToggle, browserOpen, onBrowserToggle, recording }: TransportBarProps) {
+export function TransportBar({
+  composerOpen,
+  onComposerToggle,
+  browserOpen,
+  onBrowserToggle,
+  recording,
+  keyboardOpen,
+  onKeyboardToggle,
+}: TransportBarProps) {
   const { store, project, dispatch, canUndo, canRedo } = useProjectContent();
   const { isContentDirty, isPreviewActive } = useProjectStoreMeta();
   const { isPlaying, play, stop } = usePlayback();
@@ -251,6 +261,8 @@ export function TransportBar({ composerOpen, onComposerToggle, browserOpen, onBr
             playbackEngine.setMetronomeEnabled(enabled);
             setMetronomeEnabled(enabled);
           }}
+          keyboardOpen={keyboardOpen}
+          onKeyboardToggle={onKeyboardToggle}
         />
         <TransportBeatReadout
           tempo={project.tempo}

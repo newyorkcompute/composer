@@ -3,6 +3,7 @@ import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
+import type { MidiKeyEvent } from "@/lib/midi/midi-keyboards";
 import { useRecording } from "./useRecording";
 
 const play = vi.fn().mockResolvedValue(undefined);
@@ -52,9 +53,15 @@ vi.mock("@/hooks/useProjectStore", () => ({
 }));
 
 const connectKeyboard = vi.hoisted(() => vi.fn());
+const keyListeners = vi.hoisted(() => new Set<(event: MidiKeyEvent) => void>());
 vi.mock("@/lib/midi/midi-keyboards", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/midi/midi-keyboards")>()),
-  midiKeyboards: { connect: connectKeyboard, subscribe: () => () => undefined },
+  midiKeyboards: { connect: connectKeyboard, 
+    subscribe: (listener: (event: MidiKeyEvent) => void) => {
+      keyListeners.add(listener);
+      return () => keyListeners.delete(listener);
+    },
+  },
 }));
 
 describe("useRecording", () => {
@@ -250,7 +257,41 @@ describe("useRecording", () => {
     expect(play).not.toHaveBeenCalled();
     expect(result.current.isRecording).toBe(false);
     expect(result.current.recordingNotice?.message).toBe(
-      "No MIDI keyboard found. Connect one and try again.",
+      "No MIDI keyboard found. Connect one, or open the on-screen keyboard.",
     );
+  });
+
+  it("records the track the on-screen keyboard plays when none is selected", async () => {
+    trackIds = [];
+    connectKeyboard.mockResolvedValue(true);
+
+    const { result } = renderHook(() => useRecording({ prefersMidi: true }));
+    await act(() => result.current.toggleRecording());
+    for (const listener of keyListeners) {
+      listener({ type: "down", pitch: 60, velocity: 90, atMs: 0 });
+    }
+    engine.getHeardPosition.mockReturnValue({ beat: 9, heardAtMs: 0 });
+    await act(() => result.current.toggleRecording());
+
+    expect(importAudioData).not.toHaveBeenCalled();
+    const midiTrack = DEMO_PROJECT.tracks.find((track) => track.kind === "midi");
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: "COMMIT_PATCHES",
+        patches: [expect.objectContaining({ type: "addMidiClip", trackId: midiTrack!.id })],
+      }),
+    );
+  });
+
+  it("leaves no clip when nothing was played", async () => {
+    trackIds = [DEMO_PROJECT.tracks.find((track) => track.kind === "midi")!.id];
+    connectKeyboard.mockResolvedValue(true);
+
+    const { result } = renderHook(() => useRecording());
+    await act(() => result.current.toggleRecording());
+    await act(() => result.current.toggleRecording());
+
+    expect(dispatch).not.toHaveBeenCalled();
+    expect(result.current.isRecording).toBe(false);
   });
 });

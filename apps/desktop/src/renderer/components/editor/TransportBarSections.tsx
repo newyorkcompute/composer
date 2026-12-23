@@ -4,6 +4,7 @@ import {
   Circle,
   Download,
   ChevronDown,
+  KeyboardMusic,
   LoaderCircle,
   MessageSquare,
   Metronome,
@@ -26,6 +27,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { KEYBOARD_SHORTCUT_LABEL } from "@/lib/midi/typing-keys";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 
 export function TransportBrowserToggle({
@@ -76,6 +78,8 @@ interface TransportPlaybackClusterProps {
   }) => void;
   metronomeEnabled: boolean;
   onMetronomeEnabledChange: (enabled: boolean) => void;
+  keyboardOpen: boolean;
+  onKeyboardToggle: () => void;
 }
 
 function RecordToggleButton({
@@ -224,6 +228,34 @@ function MetronomeToggleButton({
   );
 }
 
+function KeyboardToggleButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  return (
+    <span className="editor-transport-disc editor-transport-disc-toggle">
+      <Tooltip>
+        <TooltipTrigger
+          render={
+            <Button
+              type="button"
+              size="icon-sm"
+              variant="ghost"
+              onClick={onToggle}
+              // Keeps focus off the button, so Space still plays the song.
+              onMouseDown={(event) => event.preventDefault()}
+              aria-label="On-screen keyboard"
+              aria-pressed={open}
+            />
+          }
+        >
+          <KeyboardMusic size={16} />
+        </TooltipTrigger>
+        <TooltipContent>
+          {open ? "Hide keyboard" : "Play notes with your keyboard"} ({KEYBOARD_SHORTCUT_LABEL})
+        </TooltipContent>
+      </Tooltip>
+    </span>
+  );
+}
+
 export function TransportPlaybackCluster({
   isRecording,
   canRecord,
@@ -237,6 +269,8 @@ export function TransportPlaybackCluster({
   onToggleCycle,
   metronomeEnabled,
   onMetronomeEnabledChange,
+  keyboardOpen,
+  onKeyboardToggle,
 }: TransportPlaybackClusterProps) {
   return (
     <div className="editor-transport-playback-cluster">
@@ -266,6 +300,7 @@ export function TransportPlaybackCluster({
         disabled={isBouncing}
         onMetronomeEnabledChange={onMetronomeEnabledChange}
       />
+      <KeyboardToggleButton open={keyboardOpen} onToggle={onKeyboardToggle} />
     </div>
   );
 }
