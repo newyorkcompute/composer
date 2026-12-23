@@ -23,6 +23,17 @@ describe("MidiInputRecorder", () => {
     ]);
   });
 
+  it("ignores notes played while the song is not heard", () => {
+    const getCurrentBeat = vi.fn<() => number | null>(() => null);
+    const recorder = new MidiInputRecorder(getCurrentBeat);
+
+    recorder.handleMessage(new Uint8Array([0x90, 60, 100]));
+    getCurrentBeat.mockReturnValue(4);
+    recorder.handleMessage(new Uint8Array([0x80, 60, 0]));
+
+    expect(recorder.finish(5)).toEqual([]);
+  });
+
   it("closes unmatched note-on events at stop", () => {
     const recorder = new MidiInputRecorder(() => 8);
 

@@ -28,6 +28,7 @@ import {
   type ScheduledEvent,
   type ScheduledMidiClip,
 } from "./playback-arrangement";
+import { liveAudioContext } from "./live-audio-context";
 import { PlaybackMaster } from "./playback-master";
 import { PlaybackRequestState } from "./playback-request-state";
 import { SegmentGenerationState } from "./playback-segment-state";
@@ -114,6 +115,12 @@ export type PlaybackState = "stopped" | "playing" | "paused";
 export interface PlaybackSnapshot {
   state: PlaybackState;
   currentBeat: number;
+}
+
+/** A beat, and when it comes out of the speakers, on the `performance.now()` clock. */
+export interface SongPosition {
+  beat: number;
+  heardAtMs: number;
 }
 
 type Listener = (snapshot: PlaybackSnapshot) => void;
@@ -245,6 +252,28 @@ class PlaybackEngine {
 
   getCurrentBeat(): number {
     return this.snapshot().currentBeat;
+  }
+
+  /**
+   * What is being heard now, or the start of playback until that is heard. The
+   * transport's own beat runs ahead of the speakers. Null when nothing is playing.
+   */
+  getHeardPosition(): SongPosition | null {
+    if (this.state !== "playing" || !this.timeline) return null;
+    const now = Tone.now();
+    const elapsedSeconds =
+      Tone.getTransport().getSecondsAtTime(now) - this.timeline.startSeconds;
+    const startTime = now - elapsedSeconds + this.getMaster().latencySeconds;
+
+    const { contextTime = 0, performanceTime = 0 } =
+      liveAudioContext().getOutputTimestamp();
+    const startHeardAtMs = performanceTime + (startTime - contextTime) * 1000;
+    const heardAtMs = Math.max(startHeardAtMs, performance.now());
+    const secondsHeard = (heardAtMs - startHeardAtMs) / 1000;
+    return {
+      beat: timelineBeatAt(this.timeline, this.timeline.startSeconds + secondsHeard),
+      heardAtMs,
+    };
   }
 
   private snapshot(): PlaybackSnapshot {

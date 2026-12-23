@@ -1,4 +1,6 @@
 import * as Tone from "tone";
+import { liveAudioContext } from "./live-audio-context";
+import { LOOKAHEAD_SECONDS } from "./lookahead-limiter";
 import limiterWorkletUrl from "./master-limiter.worklet?worker&url";
 
 /** Where live playback comes together: the mix at master volume, then the limiter. */
@@ -21,8 +23,7 @@ export class PlaybackMaster {
   private async insertLimiter(): Promise<void> {
     const context = Tone.getContext();
     // Tone's own loader goes through a blob: URL, which the app's CSP blocks.
-    const { _nativeContext } = context.rawContext as unknown as { _nativeContext: AudioContext };
-    await _nativeContext.audioWorklet.addModule(limiterWorkletUrl);
+    await liveAudioContext().audioWorklet.addModule(limiterWorkletUrl);
     if (this.disposed) return;
 
     this.limiter = context.createAudioWorkletNode("master-limiter", {
@@ -33,6 +34,11 @@ export class PlaybackMaster {
     Tone.connect(this.limiter, Tone.getDestination());
     this.limiterInput.disconnect();
     this.limiterInput.connect(this.limiter);
+  }
+
+  /** How long the limiter holds the mix back. */
+  get latencySeconds(): number {
+    return this.limiter ? LOOKAHEAD_SECONDS : 0;
   }
 
   dispose(): void {
