@@ -9,7 +9,6 @@ import {
   protocol,
   safeStorage,
 } from "electron";
-import started from "electron-squirrel-startup";
 
 import { appMetadata } from "./app-metadata";
 import { AgentService } from "./main/agent-service";
@@ -54,10 +53,6 @@ protocol.registerSchemesAsPrivileged([
     },
   },
 ]);
-
-if (started) {
-  app.quit();
-}
 
 let mainWindow: BrowserWindow | null = null;
 let projectService: ProjectService | null = null;
