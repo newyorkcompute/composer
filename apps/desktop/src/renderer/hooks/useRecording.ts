@@ -41,7 +41,6 @@ import {
 import { resolvePianoRollAuditionTrackId } from "@/lib/editor/piano-roll-audition";
 import { MidiInputRecorder } from "@/lib/midi/midi-input-recorder";
 import { midiKeyboards, MidiKeyboardMissingError } from "@/lib/midi/midi-keyboards";
-import type { ImportedAudioFile } from "../../shared/ipc";
 import { usePlayback } from "./usePlayback";
 import { useProjectStore } from "./useProjectStore";
 
@@ -193,15 +192,21 @@ export function useRecording({ prefersMidi = false } = {}): {
         throw new Error("Recording session is no longer valid.");
       }
 
-      const files: ImportedAudioFile[] = [];
-      for (const wav of wavs) {
-        const file = await window.composer.files.importAudioData(recordingFileName(), wav, {
-          projectGeneration: token.projectGeneration,
-        });
-        stagedAssetPaths.push(file.assetPath);
-        files.push(file);
-        if (isImportStale(getImportGuard(), token)) return null;
-      }
+      const { projectGeneration: generation } = token;
+      const results = await Promise.allSettled(
+        wavs.map((wav) =>
+          window.composer.files.importAudioData(recordingFileName(), wav, {
+            projectGeneration: generation,
+          }),
+        ),
+      );
+      const files = results.flatMap((result) =>
+        result.status === "fulfilled" ? [result.value] : [],
+      );
+      stagedAssetPaths.push(...files.map(({ assetPath }) => assetPath));
+      const failure = results.find((result) => result.status === "rejected");
+      if (failure) throw failure.reason;
+      if (isImportStale(getImportGuard(), token)) return null;
       if (looped) {
         const playIndex = takeToPlay(looped.passes);
         return {
