@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /** Bump when analysis algorithms or default options change. */
-export const AUDIO_ANALYSIS_ALGORITHM_VERSION = 2;
+export const AUDIO_ANALYSIS_ALGORITHM_VERSION = 3;
 
 export const MAX_ANALYSIS_DURATION_SECONDS = 120;
 export const MAX_ANALYSIS_SAMPLE_RATE = 22_050;

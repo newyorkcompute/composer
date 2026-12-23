@@ -2,14 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   bpmMatchesWithinOctave,
   classifyNearSilence,
-  computeChromaVectorAsync,
   computePeakDbfs,
   computeRmsDbfs,
   computeSilenceRatio,
   detectOnsetFrames,
   downsampleMono,
   estimateBpmFromOnsets,
-  estimateKeyFromChroma,
   computeFrameEnergies,
   runAudioDspAnalysis,
   linearToDbfs,
@@ -237,49 +235,6 @@ describe("audio-dsp tempo", () => {
   });
 });
 
-describe("audio-dsp key", () => {
-  it("returns unknown for low chroma energy", () => {
-    const chroma = new Float32Array(12).fill(0.001);
-    expect(estimateKeyFromChroma(chroma)).toBeNull();
-  });
-
-  it("estimates key from A-major-ish chroma with meaningful margin", () => {
-    const chroma = new Float32Array(12);
-    chroma[9] = 0.55;
-    chroma[4] = 0.15;
-    chroma[11] = 0.1;
-    chroma[2] = 0.05;
-    chroma[7] = 0.05;
-    const key = estimateKeyFromChroma(chroma);
-    expect(key).not.toBeNull();
-    expect(key!.pitchClass).toBe("A");
-    expect(key!.scale).toBe("major");
-    expect(key!.confidence).toBeLessThanOrEqual(0.95);
-  });
-
-  it("detects plausible pitch class from sine tone", async () => {
-    const mono = sine(SAMPLE_RATE * 2, 440);
-    const result = await runAudioDspAnalysis([mono], SAMPLE_RATE, baseOptions);
-    expect(result.key.kind).toBe("estimated");
-    if (result.key.kind === "estimated") {
-      expect(result.key.pitchClass).toBe("A");
-    }
-  });
-
-  it("returns unknown for white noise", async () => {
-    const mono = new Float32Array(SAMPLE_RATE);
-    for (let i = 0; i < mono.length; i += 1) {
-      mono[i] = (i % 17) / 17 - 0.5;
-    }
-    const result = await runAudioDspAnalysis([mono], SAMPLE_RATE, baseOptions);
-    if (result.key.kind === "estimated") {
-      expect(result.key.confidence).toBeLessThanOrEqual(0.45);
-    } else {
-      expect(result.key.kind).toBe("unknown");
-    }
-  });
-});
-
 describe("runAudioDspAnalysis landmarks", () => {
   it("uses absolute source seconds for landmarks", async () => {
     const mono = clickTrackBpm(120, 1);
@@ -301,31 +256,5 @@ describe("runAudioDspAnalysis landmarks", () => {
     const result = await runAudioDspAnalysis([mono], SAMPLE_RATE, baseOptions);
     expect(result.waveformLandmarks.length).toBeLessThanOrEqual(16);
     expect(result.sectionBoundaries.length).toBeLessThanOrEqual(8);
-  });
-});
-
-describe("computeChromaVectorAsync", () => {
-  it("produces chroma from sine tone", async () => {
-    const mono = sine(SAMPLE_RATE * 2, 440);
-    const chroma = await computeChromaVectorAsync(mono, SAMPLE_RATE);
-    const total = chroma.reduce((sum, value) => sum + value, 0);
-    expect(total).toBeGreaterThan(0);
-  });
-
-  it("maps 440 Hz energy to pitch class A (index 9)", async () => {
-    const mono = sine(SAMPLE_RATE * 4, 440);
-    const chroma = await computeChromaVectorAsync(mono, SAMPLE_RATE);
-    let peakIndex = 0;
-    let peakValue = chroma[0] ?? 0;
-    for (let i = 1; i < 12; i += 1) {
-      const value = chroma[i] ?? 0;
-      if (value > peakValue) {
-        peakValue = value;
-        peakIndex = i;
-      }
-    }
-    expect(peakIndex).toBe(9);
-    expect(chroma[9] ?? 0).toBeGreaterThan(chroma[0] ?? 0);
-    expect(chroma[9] ?? 0).toBeGreaterThan(chroma[3] ?? 0);
   });
 });
