@@ -1,0 +1,47 @@
+---
+name: ui-audit
+description: "Score Composer's accessibility, best practices and load speed with axe and Lighthouse, and fix what they find. Use when changing the interface, when `npm run audit:ui` fails in CI, or when asked for an accessibility or Lighthouse score."
+---
+
+# UI audit
+
+```bash
+npm run audit:ui
+```
+
+This packages the app, opens it on an empty profile, and walks it through the scenes in `apps/desktop/scripts/ui-audit/scenes.mjs`. It takes about 90 seconds, and CI runs it in `verify`. On Linux without a display it starts `xvfb-run` itself. It sends no paid requests.
+
+Each scene gets every axe rule plus a Lighthouse snapshot of the window as it stands, so an open menu counts. The last row, `app-load`, times a real load in the app's own window. Reports and a screenshot per scene land in `apps/desktop/ui-audit-report`.
+
+## What fails
+
+- Any axe or Lighthouse finding that `accepted.mjs` does not list.
+- An entry in `accepted.mjs` that no longer matches anything.
+- A load performance score under 90.
+- A scene whose surface did not open.
+
+SEO and agentic browsing are not scored. They ask for search metadata and `llms.txt`, which a desktop app has no use for.
+
+## Reading the scores
+
+- Scores are Lighthouse's own. Accepting a finding stops it from failing the run and never raises the score.
+- Scenes with a selected audio clip score 96 or 97, because clip handles are smaller than 24px. `app-load` scores 81 for best practices, because of a Chromium notice about MIDI. `accepted.mjs` has the reasons.
+- Load is timed without simulated network delay, since the app loads from disk. Compare runs from the same machine only.
+- "Needs a person" counts what axe could not decide, mostly text over a drawn background. It does not fail the run.
+
+## Fixing a finding
+
+1. Open `<scene>.html` in the report folder. It names the element and links to the rule.
+2. Fix the element, following `better-accessibility`. Change the markup before adding ARIA.
+3. To enlarge a click target without changing how it looks, give it a clear border with `background-clip: padding-box` and a matching negative margin, as `.editor-track-ms-btn` does.
+4. The current look is approved. If a fix would visibly change it, such as a contrast fix, show before and after first.
+5. Accept a finding only when fixing it would make the app worse, and write down why.
+
+## Adding a scene
+
+Add one when you add a panel, menu or dialog. Give it an `open` step, a `shows` selector that proves it opened, and a `close` step if it would cover the next scene. Scenes run in order in one window and build on each other. Find controls by role and name, as a screen reader does.
+
+## Not covered
+
+- Chat replies, generation progress, the preview banner and the composition plan editor, because they need a paid request.
+- Tab order, focus rings and what a screen reader says. Check those by hand with `better-accessibility`.

@@ -92,7 +92,7 @@ export function DeviceCard({
         >
           <Power size={11} strokeWidth={2.5} />
         </EditorButton>
-        <h3>{label}</h3>
+        <h2>{label}</h2>
         <EditorButton
           editor="device-reset"
           disabled={disabled}

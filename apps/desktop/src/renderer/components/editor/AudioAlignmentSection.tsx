@@ -32,7 +32,7 @@ export function AudioAlignmentSection({
       className="editor-audio-editor-provenance"
       aria-label="Beat alignment"
     >
-      <h3 className="editor-audio-editor-provenance-title">Beat alignment</h3>
+      <h2 className="editor-audio-editor-provenance-title">Beat alignment</h2>
       <dl className="editor-audio-editor-meta-list">
         {rows.map((row) => (
           <div key={row.label}>

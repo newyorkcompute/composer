@@ -95,7 +95,7 @@ describe("TrackList", () => {
   it("lists the track table without rows for an empty project", () => {
     render(<TrackListHarness />);
 
-    expect(screen.getByRole("table", { name: "Tracks" })).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Tracks" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Select / })).not.toBeInTheDocument();
   });
 

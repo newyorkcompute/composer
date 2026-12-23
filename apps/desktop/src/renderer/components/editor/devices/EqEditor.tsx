@@ -149,7 +149,7 @@ export function EqEditor({
               className={cn("editor-eq-point", index === selectedIndex && "is-selected")}
               style={{ "--eq-x": `${hzToPosition(hz)}%`, "--eq-y": `${dbToY(db)}%` }}
               disabled={disabled}
-              aria-label={`${band.label}, ${hzText(hz)}, ${dbText(db)}`}
+              aria-label={`${band.label}, band ${index + 1}, ${hzText(hz)}, ${dbText(db)}`}
               title="Drag to shape · double-click for 0 dB · arrow keys to nudge"
               onFocus={() => setSelectedIndex(index)}
               onPointerDown={(event) => {

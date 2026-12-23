@@ -1,0 +1,181 @@
+import { LOOP_FILE, SONG_FILE } from "./fixtures.mjs";
+
+const find = (role, name) => `::-p-aria([name="${name}"][role="${role}"])`;
+
+/** Clicks through the DOM, since a tooltip can sit over the point a mouse would hit. */
+async function press(page, role, name) {
+  const control = await page.waitForSelector(find(role, name), { visible: true });
+  await control.focus();
+  await control.evaluate((element) => element.click());
+}
+
+async function pointAt(page, selector, options) {
+  const target = await page.waitForSelector(selector, { visible: true });
+  await target.click(options);
+}
+
+async function dropFile(page, { name, type, bytes }) {
+  await page.evaluate(
+    (fileName, fileType, base64) => {
+      const content = Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+      const dataTransfer = new DataTransfer();
+      dataTransfer.items.add(new File([content], fileName, { type: fileType }));
+      const target = document.querySelector(".editor-arrangement-workspace");
+      const box = target.getBoundingClientRect();
+      for (const eventType of ["dragenter", "dragover", "drop"]) {
+        target.dispatchEvent(
+          new DragEvent(eventType, {
+            bubbles: true,
+            cancelable: true,
+            dataTransfer,
+            clientX: box.x + box.width / 2,
+            clientY: box.y + box.height / 2,
+          }),
+        );
+      }
+    },
+    name,
+    type,
+    bytes.toString("base64"),
+  );
+}
+
+const KEYS_CLIP = '[aria-label^="Keys on Keys"]';
+const LOOP_CLIP = '[aria-label^="Loop on Loop"]';
+
+const escape = (page) => page.keyboard.press("Escape");
+
+/**
+ * What the audit looks at, in order. Each scene builds on the one before it.
+ * `open` brings the surface up, `shows` must be on screen for the scene to count,
+ * and `close` puts the window back when the surface would cover the next scene.
+ */
+export const SCENES = [
+  {
+    id: "empty-project",
+    open: async () => {},
+    shows: find("button", "Add track or import"),
+  },
+  {
+    id: "add-track-menu",
+    open: (page) => press(page, "button", "Add track or import"),
+    shows: find("menuitem", "New MIDI track"),
+    close: escape,
+  },
+  {
+    id: "song",
+    open: async (page) => {
+      await dropFile(page, SONG_FILE);
+      await page.waitForSelector(find("group", "Keys track"));
+      await dropFile(page, LOOP_FILE);
+    },
+    shows: find("group", "Loop track"),
+  },
+  {
+    id: "project-settings",
+    open: (page) => press(page, "button", "Tempo 120 BPM. Open project settings"),
+    shows: find("spinbutton", "Tempo in BPM"),
+    close: escape,
+  },
+  {
+    id: "export-menu",
+    open: (page) => press(page, "button", "Export"),
+    shows: "::-p-text(Song as WAV)",
+    close: escape,
+  },
+  {
+    id: "snap-menu",
+    open: (page) => press(page, "button", "Snap 1/4"),
+    shows: "::-p-text(Snap to bar lines)",
+    close: escape,
+  },
+  {
+    id: "track-menu",
+    open: (page) => pointAt(page, find("button", "Select Keys"), { button: "right" }),
+    shows: find("menuitem", "Rename Track"),
+    close: escape,
+  },
+  {
+    id: "automation-menu",
+    open: (page) => press(page, "button", "Keys automation"),
+    shows: "::-p-text(Show Volume)",
+  },
+  {
+    id: "automation-lane",
+    open: (page) => press(page, "button", "Show Volume 0/512"),
+    shows: ".editor-automation-lane",
+    close: async (page) => {
+      await press(page, "button", "Hide lane");
+      await escape(page);
+    },
+  },
+  {
+    id: "clip-menu",
+    open: (page) => pointAt(page, LOOP_CLIP, { button: "right" }),
+    shows: "::-p-text(Split at playhead)",
+    close: escape,
+  },
+  {
+    id: "audio-editor",
+    open: async (page) => {
+      await pointAt(page, LOOP_CLIP);
+      await press(page, "button", "More in the audio editor");
+    },
+    shows: "::-p-text(Slice every)",
+  },
+  {
+    id: "piano-roll",
+    open: (page) => pointAt(page, KEYS_CLIP, { count: 2 }),
+    shows: '[aria-label^="Note "]',
+  },
+  {
+    id: "add-device-menu",
+    open: async (page) => {
+      await press(page, "button", "Keys FX 0 on");
+      await press(page, "button", "Add device");
+    },
+    shows: find("menuitem", "Compressor"),
+  },
+  {
+    id: "devices",
+    open: async (page) => {
+      for (const device of ["EQ", "Compressor", "Reverb", "Delay", "Filter"]) {
+        const isMenuOpen = await page.$(find("menuitem", device));
+        if (!isMenuOpen) await press(page, "button", "Add device");
+        await press(page, "menuitem", device);
+        await page.waitForSelector(find("button", `Remove ${device}`));
+      }
+    },
+    shows: find("button", "Remove Filter"),
+    close: (page) => press(page, "button", "Collapse devices"),
+  },
+  {
+    id: "on-screen-keyboard",
+    open: (page) => press(page, "button", "On-screen keyboard"),
+    shows: find("button", "Octave up"),
+    close: (page) => press(page, "button", "On-screen keyboard"),
+  },
+  {
+    id: "chat",
+    open: async (page) => {
+      await press(page, "button", "Ask Composer");
+      const prompt = await page.waitForSelector(find("textbox", "Composer prompt"));
+      await prompt.type("Make the drums hit harder");
+    },
+    shows: find("button", "Hide Composer"),
+  },
+  {
+    id: "music-provider-menu",
+    open: (page) => press(page, "combobox", "Music provider"),
+    shows: find("option", "ElevenLabs"),
+  },
+  {
+    id: "app-settings",
+    open: async (page) => {
+      await press(page, "option", "ElevenLabs");
+      await press(page, "button", "Open Settings");
+    },
+    shows: find("dialog", "Settings"),
+    close: escape,
+  },
+];

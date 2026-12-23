@@ -13,6 +13,7 @@ export function resolveClipLaneAutomationActive(
 
 export type ClipLaneTrackRowProps = {
   trackId: string;
+  trackName: string;
   trackIndex: number;
   isAudible: boolean;
   isSelected: boolean;
@@ -27,6 +28,7 @@ export type ClipLaneTrackRowProps = {
 
 export function ClipLaneTrackRow({
   trackId,
+  trackName,
   trackIndex,
   isAudible,
   isSelected,
@@ -55,7 +57,8 @@ export function ClipLaneTrackRow({
       onPointerDown={automationActive ? undefined : onRowPointerDown}
       onContextMenuCapture={automationActive ? undefined : onRowContextMenuCapture}
       onContextMenu={automationActive ? undefined : onRowContextMenu}
-      role="row"
+      role="group"
+      aria-label={`${trackName} lane`}
       tabIndex={automationActive ? -1 : 0}
       data-track-id={trackId}
       data-track-index={trackIndex}

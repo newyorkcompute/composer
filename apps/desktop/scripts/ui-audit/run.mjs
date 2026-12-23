@@ -1,0 +1,112 @@
+/* global console, process */
+
+/**
+ * Audits the packaged app with axe and Lighthouse, one scene at a time.
+ * Run it with `npm run audit:ui`. See .agents/skills/ui-audit/SKILL.md.
+ */
+
+import fs from "node:fs";
+import path from "node:path";
+
+import { ACCEPTED_AUDITS, ACCEPTED_ELEMENTS } from "./accepted.mjs";
+import { desktopRoot, withComposer } from "./app.mjs";
+import { runAxe, runLighthouseLoad, runLighthouseSnapshot } from "./checks.mjs";
+import { SCENES } from "./scenes.mjs";
+
+const MIN_PERFORMANCE = 90;
+/** Long enough for the slowest entrance animation, so contrast is read at rest. */
+const SETTLE_MS = 400;
+
+const outputDir = path.join(desktopRoot, "ui-audit-report");
+
+async function auditScene(page, scene) {
+  await scene.open(page);
+  await page.waitForSelector(scene.shows, { visible: true });
+  await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
+  await page.screenshot({ path: path.join(outputDir, `${scene.id}.png`) });
+  const axe = await runAxe(page);
+  const lighthouse = await runLighthouseSnapshot(page);
+  // Lighthouse must have scored the surface, not the window after it closed.
+  if (!(await page.$(scene.shows))) throw new Error("The surface closed during the audit.");
+  fs.writeFileSync(path.join(outputDir, `${scene.id}.html`), lighthouse.report);
+  await scene.close?.(page);
+  return {
+    name: scene.id,
+    scores: lighthouse.scores,
+    needsReview: axe.needsReview,
+    problems: [...axe.problems, ...lighthouse.problems],
+    accepted: axe.accepted.union(lighthouse.accepted),
+  };
+}
+
+async function auditLoad(page) {
+  const { accepted, problems, report, scores } = await runLighthouseLoad(page);
+  fs.writeFileSync(path.join(outputDir, "app-load.html"), report);
+  if (scores.performance < MIN_PERFORMANCE) {
+    problems.push(`Lighthouse performance is ${scores.performance}, below ${MIN_PERFORMANCE}`);
+  }
+  return { name: "app-load", scores, needsReview: 0, problems, accepted };
+}
+
+function summarize(results) {
+  const rows = results.map(({ name, scores, problems, needsReview }) =>
+    [
+      name,
+      scores.accessibility,
+      scores["best-practices"],
+      scores.performance ?? "",
+      problems.length,
+      needsReview,
+    ].join(" | "),
+  );
+  return [
+    "| Scene | Accessibility | Best practices | Performance | Problems | Needs a person |",
+    "| --- | --- | --- | --- | --- | --- |",
+    ...rows.map((row) => `| ${row} |`),
+  ].join("\n");
+}
+
+function listProblems(results) {
+  const scenesByProblem = Map.groupBy(
+    results.flatMap(({ name, problems }) => problems.map((problem) => ({ name, problem }))),
+    ({ problem }) => problem,
+  );
+  const lines = [...scenesByProblem].map(
+    ([problem, found]) => `- ${problem}\n  In: ${found.map(({ name }) => name).join(", ")}`,
+  );
+  const seen = results.reduce((all, { accepted }) => all.union(accepted), new Set());
+  for (const entry of [...ACCEPTED_ELEMENTS, ...ACCEPTED_AUDITS]) {
+    if (seen.has(entry)) continue;
+    lines.push(`- Nothing matches the accepted ${entry.rule ?? entry.audit} entry. Remove it.`);
+  }
+  return lines;
+}
+
+fs.rmSync(outputDir, { recursive: true, force: true });
+fs.mkdirSync(outputDir, { recursive: true });
+
+const results = await withComposer(async (page) => {
+  const audited = [];
+  for (const scene of SCENES) {
+    try {
+      audited.push(await auditScene(page, scene));
+    } catch (error) {
+      throw new Error(`Scene ${scene.id} could not be audited.`, { cause: error });
+    }
+  }
+  return [...audited, await auditLoad(page)];
+});
+
+const problems = listProblems(results);
+const summary = [
+  summarize(results),
+  problems.length > 0 ? problems.join("\n") : "No problems found.",
+].join("\n\n");
+
+console.log(summary);
+console.log(`\nScreenshots and Lighthouse reports: ${outputDir}`);
+fs.writeFileSync(path.join(outputDir, "summary.md"), `${summary}\n`);
+if (process.env.GITHUB_STEP_SUMMARY) {
+  fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
+}
+process.exit(problems.length > 0 ? 1 : 0);

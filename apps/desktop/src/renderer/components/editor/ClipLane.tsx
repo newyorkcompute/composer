@@ -174,6 +174,7 @@ export function ClipLane({
             <ClipLaneTrackRow
               key={track.id}
               trackId={track.id}
+              trackName={track.name}
               trackIndex={trackIndex}
               isAudible={isAudible}
               isSelected={selectedTrackIdSet.has(track.id)}

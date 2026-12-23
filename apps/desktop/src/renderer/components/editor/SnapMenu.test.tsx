@@ -22,7 +22,7 @@ describe("SnapMenu", () => {
     const user = userEvent.setup();
     renderMenu();
 
-    const trigger = screen.getByRole("button", { name: "Snap grid: 1/4" });
+    const trigger = screen.getByRole("button", { name: "Snap 1/4" });
     await user.click(trigger);
 
     expect(
@@ -32,7 +32,7 @@ describe("SnapMenu", () => {
     await user.click(screen.getByRole("menuitemradio", { name: /^Bar/ }));
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Snap grid: Bar" }),
+      screen.getByRole("button", { name: "Snap Bar" }),
     ).toBeInTheDocument();
   });
 
@@ -40,14 +40,14 @@ describe("SnapMenu", () => {
     const user = userEvent.setup();
     renderMenu();
 
-    const trigger = screen.getByRole("button", { name: "Snap grid: 1/4" });
+    const trigger = screen.getByRole("button", { name: "Snap 1/4" });
     trigger.focus();
     await user.keyboard("{ArrowDown}");
     expect(screen.getByRole("menuitemradio", { name: /^Bar/ })).toHaveFocus();
 
     await user.keyboard("{ArrowDown}{Enter}");
     expect(
-      screen.getByRole("button", { name: "Snap grid: Beat" }),
+      screen.getByRole("button", { name: "Snap Beat" }),
     ).toHaveFocus();
   });
 
@@ -60,14 +60,14 @@ describe("SnapMenu", () => {
     for (const entry of components) {
       expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
     }
-    expect(components.map((entry) => entry.label)).toContain("Snap grid: 1/4");
+    expect(components.map((entry) => entry.label)).toContain("Snap 1/4");
 
     const result = await agent.act({
-      steps: [{ ref: "Snap grid: 1/4", action: "press", args: ["Off"] }],
+      steps: [{ ref: "Snap 1/4", action: "press", args: ["Off"] }],
     });
     expect(result.ok, result.error?.message).toBe(true);
     expect(
-      screen.getByRole("button", { name: "Snap grid: Off" }),
+      screen.getByRole("button", { name: "Snap Off" }),
     ).toBeInTheDocument();
   });
 });

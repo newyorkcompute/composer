@@ -31,7 +31,7 @@ export function AudioEditorTakes({
     <section className="editor-audio-editor-takes" aria-label="Takes">
       {hasChoice && (
         <>
-          <h3>Takes</h3>
+          <h2>Takes</h2>
           <div role="group" aria-label="Play take">
             {takes.map(({ number, generationMetadata }) => (
               <Button

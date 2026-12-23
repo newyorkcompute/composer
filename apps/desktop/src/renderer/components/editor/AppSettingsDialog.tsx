@@ -46,7 +46,7 @@ export function AppSettingsDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogBackdrop />
       <DialogContent>
-        <header className="flex items-center gap-3 border-b border-border px-5 py-4">
+        <div className="flex items-center gap-3 border-b border-border px-5 py-4">
           <div>
             <DialogTitle>Settings</DialogTitle>
             <DialogDescription>
@@ -61,7 +61,7 @@ export function AppSettingsDialog({
           >
             <X size={14} aria-hidden />
           </DialogClose>
-        </header>
+        </div>
 
         <div className="space-y-4 p-5">
           <ChatProviderSettingsSection

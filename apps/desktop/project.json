@@ -69,6 +69,13 @@
         "command": "node apps/desktop/scripts/smoke.mjs"
       }
     },
+    "audit-ui": {
+      "executor": "nx:run-commands",
+      "dependsOn": ["package"],
+      "options": {
+        "command": "node apps/desktop/scripts/ui-audit/run.mjs"
+      }
+    },
     "smoke-packaged": {
       "executor": "nx:run-commands",
       "dependsOn": ["package"],

@@ -42,7 +42,7 @@ describe("TrackRow FX interactions", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Lead devices (1 on)" }));
+    await user.click(screen.getByRole("button", { name: "Lead FX 1 on" }));
     expect(onOpenDevices).toHaveBeenCalledExactlyOnceWith("trk-test");
     expect(onOpenTrack).not.toHaveBeenCalled();
   });

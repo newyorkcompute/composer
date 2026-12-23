@@ -53,6 +53,16 @@ jobs:
       - name: Lint, typecheck, and test with coverage
         run: npx nx run-many -t lint,typecheck,test-coverage -p desktop --parallel=3 --outputStyle=static
       - run: npm run build
+      - name: Audit accessibility and Lighthouse scores
+        run: npm run audit:ui
+      - uses: actions/upload-artifact@v7
+        if: always()
+        continue-on-error: true
+        with:
+          name: ui-audit-report
+          path: apps/desktop/ui-audit-report
+          retention-days: 14
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v7
         if: always()
         continue-on-error: true

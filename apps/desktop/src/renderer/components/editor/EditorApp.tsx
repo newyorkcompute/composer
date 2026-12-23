@@ -402,7 +402,6 @@ function EditorAppInner() {
       onDragLeave={handleFileDragLeave}
       onDrop={handleFileDrop}
     >
-      <h1 className="sr-only">{windowTitle}</h1>
       {showExternalDropOverlay && (
         <div className="editor-file-drop-overlay" aria-hidden>
           <div className="editor-file-drop-message">Drop audio or MIDI to import</div>

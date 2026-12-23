@@ -19,10 +19,10 @@ Right-clicking a track header opens track actions: reassign instrument, add a tr
 Preconditions:
 
 - `doctor` reports `transport: true`.
-- A MIDI track exists. If the track list has no `row "MIDI 1 track"`, follow [Add a track](./add-track.md) for `add-midi` first.
+- A MIDI track exists. If the track list has no `group "MIDI 1 track"`, follow [Add a track](./add-track.md) for `add-midi` first.
 
-- **Open the header menu.** Right-click is a pointer action this harness drives as a click on the row only when a context menu is already the target. Prefer the keyboard. Focus the row, then press Shift+F10. Run `node .agents/skills/verify-composer/control-composer.mjs click --role row --name "MIDI 1 track"` and `node .agents/skills/verify-composer/control-composer.mjs press Shift+F10`. A following snapshot includes `menuitem "Reassign Track"`, `menuitem "New Audio Track"`, `menuitem "New MIDI Track"`, and `menuitem "Rename Track"`.
-- **Add underneath.** Choose New MIDI Track. Run `node .agents/skills/verify-composer/control-composer.mjs click --role menuitem --name "New MIDI Track"`. A later snapshot includes `row "MIDI 2 track"`.
+- **Open the header menu.** Right-click is a pointer action this harness drives as a click on the row only when a context menu is already the target. Prefer the keyboard. Focus the row, then press Shift+F10. Run `node .agents/skills/verify-composer/control-composer.mjs click --role group --name "MIDI 1 track"` and `node .agents/skills/verify-composer/control-composer.mjs press Shift+F10`. A following snapshot includes `menuitem "Reassign Track"`, `menuitem "New Audio Track"`, `menuitem "New MIDI Track"`, and `menuitem "Rename Track"`.
+- **Add underneath.** Choose New MIDI Track. Run `node .agents/skills/verify-composer/control-composer.mjs click --role menuitem --name "New MIDI Track"`. A later snapshot includes `group "MIDI 2 track"`.
 - **Open automation.** Click A. Run `node .agents/skills/verify-composer/control-composer.mjs click --role button --name "MIDI 1 automation"`. A snapshot includes `button "Show Volume 0/512"` and `button "Hide lane"`.
 - **Proof.** Capture the open header menu and the automation panel. Run `node .agents/skills/verify-composer/control-composer.mjs snapshot --path evidence/track-header-menu/menu.txt` and `node .agents/skills/verify-composer/control-composer.mjs screenshot --path evidence/track-header-menu/menu.png` while the menu is open. Repeat with `evidence/track-header-menu/automation.txt` and `evidence/track-header-menu/automation.png` while the A panel is open.
 

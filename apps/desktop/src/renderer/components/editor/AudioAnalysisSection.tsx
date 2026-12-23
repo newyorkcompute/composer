@@ -146,7 +146,7 @@ export function AudioAnalysisSection({
   return (
     <section className="editor-audio-editor-analysis" aria-label="Audio analysis">
       <div className="editor-audio-editor-analysis-header">
-        <h3 className="editor-audio-editor-provenance-title">Analysis</h3>
+        <h2 className="editor-audio-editor-provenance-title">Analysis</h2>
         <div className="editor-audio-editor-analysis-actions">
           <Button
             type="button"

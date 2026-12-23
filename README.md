@@ -120,6 +120,7 @@ npm run test:coverage   # what CI runs; fails if coverage drops
 npm run typecheck
 npm run lint
 npm run doctor:changed  # React Doctor, new issues only
+npm run audit:ui        # accessibility and Lighthouse scores for each screen
 npm run smoke
 npm run build           # unsigned local .app
 npm run package:mac     # unsigned DMG and ZIP

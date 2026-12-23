@@ -37,7 +37,7 @@ Commands:
 
 Options:
   --dry-run           Print the action for launch and cleanup without doing it
-  --role <role>       ARIA role (button, spinbutton, menuitem, menuitemradio, row, slider)
+  --role <role>       ARIA role (button, spinbutton, menuitem, menuitemradio, group, slider)
   --name <name>       Accessible name, or the control's first text line
   --value <text>      Value for fill
   --path <file>       Artifact path. Relative paths resolve from the current directory
