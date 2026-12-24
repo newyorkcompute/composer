@@ -22,7 +22,12 @@ GitHub does not enforce any of this, so check it yourself.
 
 # Commands
 
-Run tasks from the repo root with `npm run <task>`: `dev`, `test`, `typecheck`, `lint`, `knip`, `doctor:changed`. CI runs `test:coverage`, which is slower and fails if coverage drops below the limits in `apps/desktop/vitest.config.ts`. Pushing runs `typecheck` and `doctor:changed`, which blocks new React Doctor warnings.
+Run tasks from the repo root with `npm run <task>`: `dev`, `test`, `typecheck`, `lint`, `knip`, `doctor:changed`. Checks run in stages, to save CI minutes:
+
+- **Commit:** lint on the staged files.
+- **Push:** `typecheck`, `knip`, `doctor:changed`, which blocks new React Doctor warnings, and `test:changed`, which runs the tests related to your changes.
+- **Pull request:** lint, the push checks, all unit tests and the song tests. This is what a merge waits for, because hooks can be skipped.
+- **Nightly on `main`, if it changed:** everything, plus `test:coverage`, which fails below the limits in `apps/desktop/vitest.config.ts`, and `audit:ui`. Merges to `main` don't start a run of their own.
 
 `npm run knip` finds unused code. CI fails on unused files and on unused or unlisted dependencies. Unused exports only warn for now. Before deleting a finding, check that nothing loads it by name; if something does, tell Knip about it in `knip.jsonc`.
 
@@ -32,7 +37,7 @@ For a change the user can see or hear, run the app with the `verify-composer` sk
 
 After a change to playback, export, import or project files, run `npm run test:songs`. It makes songs in the packaged app through its real controls, then checks the exported audio and that nothing is lost on reopening. The unit tests use a fake audio engine and can't hear a difference.
 
-After an interface change, run `npm run audit:ui`, which scores accessibility and load speed with axe and Lighthouse and fails on new findings. The `ui-audit` skill explains the results. Add a scene for each new panel, menu or dialog.
+After an interface change, run `npm run audit:ui`. Pull requests don't run it, so a problem you miss shows up only that night. It scores accessibility and load speed with axe and Lighthouse and fails on new findings. The `ui-audit` skill explains the results. Add a scene for each new panel, menu or dialog.
 
 Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making real ones.
 

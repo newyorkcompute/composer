@@ -223,7 +223,8 @@ describe("OpenAiCredentialStore", () => {
     await expect(store.get()).rejects.toThrow(/invalid/i);
   });
 
-  it("rejects unreadable credential files with safe errors", async () => {
+  // Root ignores file permissions, so this can only run as a normal user.
+  it.skipIf(process.getuid?.() === 0)("rejects unreadable credential files with safe errors", async () => {
     const userDataDirectory = await makeTempDir();
     await writeFile(
       credentialPath(userDataDirectory),
