@@ -1,0 +1,11 @@
+{
+  "name": "@composer/effects",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "exports": {
+    "./effect-voices": "./src/effect-voices.ts",
+    "./effects.wasm": "./src/effects.wasm"
+  }
+}

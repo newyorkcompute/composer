@@ -392,6 +392,15 @@ async function renderSchedule(
         groupInputs.set(group.id, bus.insertChain.input);
       }
 
+      const automationWindow = {
+        windowStartBeat: 0,
+        windowEndBeat: schedule.projectEndBeat,
+        secondsPerBeat: schedule.secondsPerBeat,
+        audioStartTime: 0,
+      };
+      // Only tracks have curves, but a tremolo on a group follows the song too.
+      for (const insertChain of insertChains) insertChain.automate([], automationWindow);
+
       for (const channel of schedule.channels) {
         const insertChain = createInsertChain(channel.trackId, channel.inserts);
         insertChains.push(insertChain);
@@ -404,12 +413,6 @@ async function renderSchedule(
         volume.connect(groupInputs.get(channel.groupId) ?? masterChain.input);
         new ChannelSends(volume).sync(channel.sends, effectBuses);
         destinations.set(channel.trackId, insertChain.input);
-        const automationWindow = {
-          windowStartBeat: 0,
-          windowEndBeat: schedule.projectEndBeat,
-          secondsPerBeat: schedule.secondsPerBeat,
-          audioStartTime: 0,
-        };
         applyTrackAutomationSchedule({
           volumeParam: automationGain.gain,
           panParam: panner.pan,

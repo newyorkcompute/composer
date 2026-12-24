@@ -46,3 +46,65 @@ export function reverbTailLevel(
   const timeConstant = Math.log(decaySeconds + 1) / Math.log(200);
   return wetMix(wet).wet * Math.exp((preDelaySeconds - atSeconds) / timeConstant);
 }
+
+/** How loud a sound at this level stays, whatever the drive. */
+const USUAL_LEVEL = 0.35;
+const DISTORTION_LEVEL = 0.24;
+const SATURATOR_LEVEL = 0.7;
+
+const mixed = (amount: number, dryLevel: number, wetLevel: number) => {
+  const { dry, wet } = wetMix(amount);
+  return dry * dryLevel + wet * wetLevel;
+};
+
+/** What the distortion makes of a level between -1 and 1, before its tone filter. As in effects.cpp. */
+export function distortedLevel(
+  { driveDb, wet }: TrackInsertOf<"distortion">,
+  level: number,
+): number {
+  const gain = 10 ** (driveDb / 20);
+  const clip = (x: number) => x / (1 + x ** 4) ** 0.25;
+  return mixed(wet, level, (clip(gain * level) * DISTORTION_LEVEL) / clip(gain * USUAL_LEVEL));
+}
+
+/** What the saturator makes of a level between -1 and 1. As in effects.cpp. */
+export function saturatedLevel(
+  { driveDb, warmth, wet }: TrackInsertOf<"saturator">,
+  level: number,
+): number {
+  const gain = 10 ** (driveDb / 20);
+  const offset = warmth * 0.8;
+  const bend = (x: number) => Math.tanh(gain * x + offset) - Math.tanh(offset);
+  const makeUp = SATURATOR_LEVEL / (bend(USUAL_LEVEL) - bend(-USUAL_LEVEL));
+  return mixed(wet, level, bend(level) * makeUp);
+}
+
+/** The flanger's delay at a place in its sweep, from its shortest at 0 to its longest at 1. */
+export const flangerDelaySeconds = ({ depth }: TrackInsertOf<"flanger">, place: number) =>
+  0.0005 + depth * 0.007 * place;
+
+/** How loud a frequency is, in dB, when the sound meets its own delayed copy. */
+export function flangerGainDb(
+  { feedback, wet }: TrackInsertOf<"flanger">,
+  delaySeconds: number,
+  hz: number,
+): number {
+  const angle = 2 * Math.PI * hz * delaySeconds;
+  const mix = wetMix(wet);
+  const copy = mix.wet * Math.sqrt(1 - feedback ** 2);
+  // The copy is e^-ja / (1 - feedback * e^-ja).
+  const size = 1 - 2 * feedback * Math.cos(angle) + feedback ** 2;
+  const real = mix.dry + (copy * (Math.cos(angle) - feedback)) / size;
+  const imaginary = (copy * -Math.sin(angle)) / size;
+  return 10 * Math.log10(real ** 2 + imaginary ** 2 + 1e-6);
+}
+
+/** How loud the tremolo leaves the sound. The right side can be up to half a cycle ahead. */
+export function tremoloLevel(
+  { rateHz, depth, spread }: TrackInsertOf<"tremolo">,
+  seconds: number,
+  side: "left" | "right",
+): number {
+  const ahead = side === "right" ? spread / 2 : 0;
+  return 1 - depth / 2 + (depth / 2) * Math.sin(2 * Math.PI * (rateHz * seconds + ahead));
+}

@@ -20,7 +20,7 @@ export default defineConfig((env) => {
     },
     // Vite would keep a stale copy of our own packages, and a new export in one
     // then leaves the window blank.
-    optimizeDeps: { exclude: ["@composer/listen", "@composer/song"] },
+    optimizeDeps: { exclude: ["@composer/effects", "@composer/listen", "@composer/song"] },
     root: path.join(desktopRoot, "src/renderer"),
     build: {
       outDir: path.join(desktopRoot, ".vite/renderer", name),

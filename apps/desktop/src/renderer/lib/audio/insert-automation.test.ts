@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { insertAutomationTarget } from "@composer/song/automation-targets";
 import type { TrackAutomationLane } from "@composer/song/track-automation";
 import { createTrackInsert, type TrackInsert } from "@composer/song/track-inserts";
-import { buildControlSchedule, insertsAtTheirPeak, windowFrom } from "./insert-automation";
+import { buildControlSchedule, insertsAtTheirPeak, turnsBefore, windowFrom } from "./insert-automation";
 import type { InsertControl } from "./insert-nodes";
 
 const filter = { ...createTrackInsert("filter", "filter"), highCutHz: 1000, resonanceDb: 6 };
@@ -86,4 +86,26 @@ it("finds how far curves push a device, for its tail", () => {
   const curve = lane(reverb, "wet", [[0, 0], [4, 0.6]]);
   expect(insertsAtTheirPeak([reverb], [curve])).toEqual([{ ...reverb, wet: 0.6 }]);
   expect(insertsAtTheirPeak([reverb], [{ ...curve, enabled: false }])).toEqual([reverb]);
+});
+
+it("counts how often a device has moved since the song started", () => {
+  const tremolo = { ...createTrackInsert("tremolo", "tremolo"), rateHz: 2 };
+  const rate = {
+    follows: ["rateHz"],
+    value: ({ rateHz }: { rateHz: number }) => rateHz,
+    curve: "exponential",
+  } as never;
+  const at = (beat: number, points: [number, number][]) =>
+    turnsBefore(rate, tremolo, points.length > 0 ? [lane(tremolo, "rateHz", points)] : [], {
+      windowStartBeat: beat,
+      windowEndBeat: 100,
+      secondsPerBeat: 0.5,
+      audioStartTime: 3,
+    });
+  expect(at(0, [])).toBe(0);
+  expect(at(6, [])).toBe(6);
+  // Two seconds at its own rate, then two at 4 Hz.
+  expect(at(8, [[4, 4]])).toBeCloseTo(12);
+  // Speeding up from 1 to 8 Hz over two seconds.
+  expect(at(4, [[0, 1], [4, 8]])).toBeCloseTo((2 * 7) / Math.log(8));
 });

@@ -1,7 +1,18 @@
 import { z } from "zod";
 
 /** The stock devices, in the order the "Add device" menu lists them. */
-export const TRACK_INSERT_TYPES = ["eq", "compressor", "reverb", "delay", "filter"] as const;
+export const TRACK_INSERT_TYPES = [
+  "eq",
+  "compressor",
+  "reverb",
+  "delay",
+  "filter",
+  "distortion",
+  "saturator",
+  "chorus",
+  "flanger",
+  "tremolo",
+] as const;
 
 export type TrackInsertType = (typeof TRACK_INSERT_TYPES)[number];
 
@@ -11,6 +22,11 @@ export const TRACK_INSERT_LABELS: Record<TrackInsertType, string> = {
   reverb: "Reverb",
   delay: "Delay",
   filter: "Filter",
+  distortion: "Distortion",
+  saturator: "Saturator",
+  chorus: "Chorus",
+  flanger: "Flanger",
+  tremolo: "Tremolo",
 };
 
 export interface TrackInsertParamSpec {
@@ -31,7 +47,10 @@ const bandDb = (label: string) =>
   ({ label, min: -12, max: 12, step: 0.5, default: 0, unit: "dB" }) as const;
 const bandQ = (label: string) =>
   ({ label, min: 0.3, max: 8, step: 0.1, default: 1, unit: "" }) as const;
+const percent = (label: string, defaultValue: number) =>
+  ({ label, min: 0, max: 1, step: 0.01, default: defaultValue, unit: "%" }) as const;
 
+/** The effects package reads the settings of its effects in this order. */
 export const TRACK_INSERT_PARAM_SPECS = {
   eq: [
     { name: "lowHz", ...bandHz("Low frequency", 100) },
@@ -66,6 +85,32 @@ export const TRACK_INSERT_PARAM_SPECS = {
     { name: "lowCutHz", ...bandHz("Low cut", 20) },
     { name: "highCutHz", ...bandHz("High cut", 20_000) },
     { name: "resonanceDb", label: "Resonance", min: 0, max: 18, step: 0.5, default: 0, unit: "dB" },
+  ],
+  distortion: [
+    { name: "driveDb", label: "Drive", min: 0, max: 48, step: 0.5, default: 24, unit: "dB" },
+    { name: "toneHz", label: "Tone", min: 500, max: 16_000, step: 10, default: 5000, unit: "Hz" },
+    { name: "wet", ...percent("Amount", 1) },
+  ],
+  saturator: [
+    { name: "driveDb", label: "Drive", min: 0, max: 30, step: 0.5, default: 9, unit: "dB" },
+    { name: "warmth", ...percent("Warmth", 0.3) },
+    { name: "wet", ...percent("Amount", 1) },
+  ],
+  chorus: [
+    { name: "rateHz", label: "Rate", min: 0.1, max: 5, step: 0.05, default: 0.8, unit: "Hz" },
+    { name: "depth", ...percent("Depth", 0.4) },
+    { name: "wet", ...percent("Amount", 0.4) },
+  ],
+  flanger: [
+    { name: "rateHz", label: "Rate", min: 0.05, max: 5, step: 0.01, default: 0.25, unit: "Hz" },
+    { name: "depth", ...percent("Depth", 0.7) },
+    { name: "feedback", ...percent("Feedback", 0.5), max: 0.9 },
+    { name: "wet", ...percent("Amount", 0.5) },
+  ],
+  tremolo: [
+    { name: "rateHz", label: "Rate", min: 0.1, max: 16, step: 0.05, default: 4, unit: "Hz" },
+    { name: "depth", ...percent("Depth", 0.6) },
+    { name: "spread", ...percent("Side to side", 0) },
   ],
 } as const satisfies Record<TrackInsertType, readonly TrackInsertParamSpec[]>;
 
@@ -118,6 +163,11 @@ export const trackInsertsSchema = z
       insertSchema("reverb"),
       insertSchema("delay"),
       insertSchema("filter"),
+      insertSchema("distortion"),
+      insertSchema("saturator"),
+      insertSchema("chorus"),
+      insertSchema("flanger"),
+      insertSchema("tremolo"),
     ]),
   )
   .max(MAX_TRACK_INSERTS)

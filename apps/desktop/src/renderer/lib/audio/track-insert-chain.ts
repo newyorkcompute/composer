@@ -8,7 +8,12 @@ import {
   type TrackInsertType,
 } from "@composer/song/track-inserts";
 import type { TrackAutomation } from "@composer/song/track-automation";
-import { buildControlSchedule, windowFrom, type AutomationWindow } from "./insert-automation";
+import {
+  buildControlSchedule,
+  turnsBefore,
+  windowFrom,
+  type AutomationWindow,
+} from "./insert-automation";
 import { createInsertNode, rampParam, type InsertNode } from "./insert-nodes";
 import { scheduleParam } from "./track-automation-audio";
 
@@ -27,15 +32,25 @@ export type TrackInsertChainOptions = {
 /** An echo this much quieter than the first is no longer heard. */
 const DELAY_TAIL_GAIN = 0.001;
 
+/** The longest delays in the effects package's effects.cpp. */
+const CHORUS_DELAY_SECONDS = 0.02;
+const FLANGER_DELAY_SECONDS = 0.0075;
+
+/** How many echoes can be heard after the first. */
+const repeatsOf = (feedback: number) =>
+  feedback > 0 ? Math.ceil(Math.log(DELAY_TAIL_GAIN) / Math.log(feedback)) : 0;
+
 /** Seconds a device keeps sounding after its input stops. */
 function tailSeconds(insert: TrackInsert, secondsPerBeat: number): number {
   if (insert.type === "reverb" && insert.wet > 0) {
     return insert.preDelaySeconds + insert.decaySeconds;
   }
   if (insert.type === "delay" && insert.wet > 0) {
-    const repeats =
-      insert.feedback > 0 ? Math.log(DELAY_TAIL_GAIN) / Math.log(insert.feedback) : 0;
-    return (1 + Math.ceil(repeats)) * insert.timeBeats * secondsPerBeat;
+    return (1 + repeatsOf(insert.feedback)) * insert.timeBeats * secondsPerBeat;
+  }
+  if (insert.type === "chorus" && insert.wet > 0) return CHORUS_DELAY_SECONDS;
+  if (insert.type === "flanger" && insert.wet > 0) {
+    return (1 + repeatsOf(insert.feedback)) * FLANGER_DELAY_SECONDS;
   }
   return 0;
 }
@@ -119,9 +134,13 @@ export class TrackInsertChain {
     }, REWIRE_DELAY_MS);
   }
 
-  /** Moves the devices' settings along their curves from here on. */
+  /**
+   * Moves the devices' settings along their curves from here on, and puts devices that move by
+   * themselves where they are at this point of the song.
+   */
   automate(automation: TrackAutomation, window: AutomationWindow): void {
     this.setCurves({ automation, window });
+    for (const insert of this.inserts) this.placeInCycle(insert);
   }
 
   /** Puts every setting back where the device has it. */
@@ -160,6 +179,14 @@ export class TrackInsertChain {
         }
       }
     }
+  }
+
+  private placeInCycle(insert: TrackInsert): void {
+    const movement = this.nodes.get(insert.id)?.movement;
+    if (!movement || !this.curves) return;
+    const { automation, window } = this.curves;
+    const rest = windowFrom(window, Tone.now());
+    movement.moveTo(turnsBefore(movement.rate, insert, automation, rest), rest.audioStartTime);
   }
 
   /** A setting that follows a curve picks it up from the current moment. */
@@ -225,7 +252,10 @@ export class TrackInsertChain {
       return null;
     }
     this.nodes.set(insert.id, node);
-    if (this.curves) this.syncControls(node, insert);
+    if (this.curves) {
+      this.syncControls(node, insert);
+      this.placeInCycle(insert);
+    }
     starting.push(
       node.ready.then(
         () => {

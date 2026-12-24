@@ -25,6 +25,7 @@ export function formatTrackInsertParamValue(
       return `${rounded > 0 && min < 0 ? "+" : ""}${rounded || 0} dB`;
     }
     case "Hz":
+      if (value < 20) return `${Number(value.toFixed(2))} Hz`;
       return value < 1000 ? `${Math.round(value)} Hz` : `${(value / 1000).toFixed(1)} kHz`;
     case "s":
       return value < 0.1 ? `${Math.round(value * 1000)} ms` : `${Number(value.toFixed(2))} s`;

@@ -742,9 +742,10 @@ describe("project file document schema", () => {
       ...DEMO_WITH_AUDIO,
       tracks: DEMO_WITH_AUDIO.tracks.map((track) => ({ ...track, inserts })),
     });
-    expect(document.formatVersion).toBe(12);
+    expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success && parsed.data.project.tracks[0]!.inserts).toEqual(inserts);
+    expect(safeParseProjectFile({ ...document, formatVersion: 12 })).toEqual(parsed);
   });
 
   it("rejects a project with a device setting out of range", () => {
@@ -1319,7 +1320,7 @@ describe("project file document schema", () => {
     };
 
     const document = createProjectFileDocument(project);
-    expect(document.formatVersion).toBe(12);
+    expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success).toBe(true);
     if (!parsed.success) return;

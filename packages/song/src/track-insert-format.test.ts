@@ -26,6 +26,8 @@ describe("formatTrackInsertParamValue", () => {
     const hz = TRACK_INSERT_PARAM_SPECS.eq.find((entry) => entry.name === "lowHz")!;
     expect(formatTrackInsertParamValue(hz, 350.4)).toBe("350 Hz");
     expect(formatTrackInsertParamValue(hz, 2500)).toBe("2.5 kHz");
+    const rate = TRACK_INSERT_PARAM_SPECS.flanger[0];
+    expect(formatTrackInsertParamValue(rate, 0.25)).toBe("0.25 Hz");
   });
 
   it("formats sub-0.1 second timings as milliseconds", () => {

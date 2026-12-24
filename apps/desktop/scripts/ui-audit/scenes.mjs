@@ -136,6 +136,17 @@ export const SCENES = [
     shows: find("button", "Remove Filter"),
   },
   {
+    id: "drive-and-movement-devices",
+    open: async (page) => {
+      for (const device of ["Distortion", "Saturator", "Chorus", "Flanger", "Tremolo"]) {
+        await press(page, "button", "Add device");
+        await press(page, "menuitem", device);
+        await page.waitForSelector(find("button", `Remove ${device}`));
+      }
+    },
+    shows: find("button", "Remove Tremolo"),
+  },
+  {
     id: "device-automation",
     open: async (page) => {
       await press(page, "button", "Automate Filter: High cut");

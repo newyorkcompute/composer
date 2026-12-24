@@ -1,0 +1,45 @@
+#pragma once
+
+// The sound of Composer's own effects. The same source runs in the app today, as WebAssembly in
+// an audio worklet, and can be compiled into a native engine. Both give the same samples.
+//
+// Rules that keep it so: only float arithmetic and square roots, no library functions, no
+// allocation, and always `-ffp-contract=off`.
+
+#if defined(__wasm__)
+#define COMPOSER_EXPORT(name) __attribute__((export_name(name)))
+#else
+#define COMPOSER_EXPORT(name)
+#endif
+
+namespace composer {
+
+// The order matches EFFECT_TYPES in effect-voices.ts.
+enum Effect { DISTORTION, SATURATOR, CHORUS, FLANGER, TREMOLO };
+
+// The settings of each effect, in the order of its knobs (TRACK_INSERT_PARAM_SPECS).
+enum DriveSetting { DRIVE_DB, TONE_HZ, WARMTH = TONE_HZ, DRIVE_WET };
+enum ChorusSetting { CHORUS_RATE_HZ, CHORUS_DEPTH, CHORUS_WET };
+enum FlangerSetting { FLANGER_RATE_HZ, FLANGER_DEPTH, FLANGER_FEEDBACK, FLANGER_WET };
+enum TremoloSetting { TREMOLO_RATE_HZ, TREMOLO_DEPTH, TREMOLO_SPREAD };
+constexpr int MAX_SETTINGS = 4;
+
+struct Voice;
+
+extern "C" {
+
+/// How much memory one voice needs, aligned to 16 bytes. The caller owns it.
+COMPOSER_EXPORT("voiceBytes") int composer_voice_bytes();
+
+COMPOSER_EXPORT("start") void composer_start(Voice* voice, int effect, float sampleRate);
+
+/// Puts a moving effect at a place in its cycle, from 0 to 1. Without this it runs freely.
+COMPOSER_EXPORT("moveTo") void composer_move_to(Voice* voice, float turns);
+
+/// Settings glide from their last values to these over the block. Input and output are stereo,
+/// one side after the other, and may be the same memory.
+COMPOSER_EXPORT("process")
+void composer_process(Voice* voice, const float* settings, const float* input, float* output, int frames);
+}
+
+}  // namespace composer

@@ -10,6 +10,11 @@ import { insertAutomationTarget } from "@composer/song/automation-targets";
 const tone = vi.hoisted(() => ({
   /** Kinds whose constructor throws. */
   broken: new Set<string>(),
+  effects: [] as {
+    settings: { name: string; signal: { value: number } }[];
+    places: [number, number][];
+    output: { disposed: boolean };
+  }[],
   now: 0,
   reverbReady: [] as { resolve: () => void; reject: (reason: Error) => void }[],
   created: [] as { kind: string; disposed: boolean }[],
@@ -130,6 +135,28 @@ vi.mock("tone", () => {
   };
 });
 
+vi.mock("./effect-node", async () => {
+  const { Gain } = await import("tone");
+  return {
+    createEffectNode(insert: Record<string, unknown>) {
+      const effect = {
+        input: new Gain(1),
+        output: new Gain(1),
+        settings: Object.entries(insert)
+          .filter(([, value]) => typeof value === "number")
+          .map(([name, value]) => ({ name, signal: new Gain(value as number).gain })),
+        places: [] as [number, number][],
+        ready: Promise.resolve(),
+        moveTo: (turns: number, time: number) => effect.places.push([turns, time]),
+        dispose: () => effect.output.dispose(),
+      };
+      effect.input.connect(effect.output);
+      tone.effects.push(effect as never);
+      return effect;
+    },
+  };
+});
+
 import { insertTailSeconds, TrackInsertChain } from "./track-insert-chain";
 
 type FakeParam = { value: number; schedule: [string, number, number][] };
@@ -176,6 +203,7 @@ beforeEach(() => {
   tone.now = 0;
   tone.reverbReady.length = 0;
   tone.created.length = 0;
+  tone.effects.length = 0;
 });
 
 afterEach(() => {
@@ -436,6 +464,34 @@ describe("automation", () => {
   });
 });
 
+describe("effects from the effects package", () => {
+  const tremolo = { ...createTrackInsert("tremolo", "tremolo"), rateHz: 3 };
+  const window = { windowStartBeat: 5, windowEndBeat: 8, secondsPerBeat: BEAT, audioStartTime: 1 };
+
+  it("follow their settings", () => {
+    const chain = new TrackInsertChain([tremolo], BEAT);
+    chain.sync([{ ...tremolo, depth: 0.9 }], BEAT);
+    const depth = tone.effects[0]!.settings.find(({ name }) => name === "depth");
+    expect(depth?.signal.value).toBe(0.9);
+  });
+
+  it("start in their cycle where the song does", () => {
+    const chain = new TrackInsertChain([tremolo], BEAT);
+    expect(tone.effects[0]!.places).toEqual([]);
+    chain.automate([], window);
+    expect(tone.effects[0]!.places).toEqual([[7.5, 1]]);
+  });
+
+  it("join the cycle when they are added during playback", () => {
+    const chain = new TrackInsertChain([], BEAT);
+    chain.automate([], window);
+    tone.now = 2;
+    chain.sync([tremolo], BEAT);
+    vi.runAllTimers();
+    expect(tone.effects[0]!.places).toEqual([[10.5, 2]]);
+  });
+});
+
 describe("insertTailSeconds", () => {
   it("adds up the reverbs that are heard", () => {
     const long = { ...reverb, preDelaySeconds: 0.02, decaySeconds: 1.5 };
@@ -449,5 +505,8 @@ describe("insertTailSeconds", () => {
     // 0.5 to the tenth is the first echo below a thousandth.
     expect(insertTailSeconds([{ ...delay, timeBeats: 1, feedback: 0.5 }], BEAT)).toBe(5.5);
     expect(insertTailSeconds([{ ...delay, wet: 0 }], BEAT)).toBe(0);
+    const flanger = createTrackInsert("flanger");
+    expect(insertTailSeconds([{ ...flanger, feedback: 0 }], BEAT)).toBe(0.0075);
+    expect(insertTailSeconds([{ ...flanger, feedback: 0.9 }], BEAT)).toBeCloseTo(0.5025);
   });
 });

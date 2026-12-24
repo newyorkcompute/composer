@@ -109,6 +109,32 @@ export function buildControlSchedule(
   };
 }
 
+/**
+ * How many times a device has moved back and forth between the start of the song and the start
+ * of the window. With it, the song sounds the same wherever playback starts, and in an export.
+ */
+export function turnsBefore(
+  rate: InsertControl<TrackInsertType>,
+  insert: TrackInsert,
+  automation: TrackAutomation,
+  window: AutomationWindow,
+): number {
+  const { windowStartBeat, secondsPerBeat } = window;
+  const passed = { ...window, windowStartBeat: 0, windowEndBeat: windowStartBeat };
+  const schedule = buildControlSchedule(rate, insert, automation, passed);
+  if (!schedule) return rate.value(insert) * windowStartBeat * secondsPerBeat;
+  let turns = 0;
+  let from = schedule.initial;
+  for (const point of schedule.points) {
+    const growth = Math.log(point.value / from.value);
+    // The average along an exponential ramp.
+    const average = Math.abs(growth) < 1e-6 ? point.value : (point.value - from.value) / growth;
+    turns += average * (point.timeSeconds - from.timeSeconds);
+    from = point;
+  }
+  return turns;
+}
+
 /** The rest of a window, from a moment inside it. */
 export function windowFrom(window: AutomationWindow, audioTime: number): AutomationWindow {
   const audioStartTime = Math.max(audioTime, window.audioStartTime);

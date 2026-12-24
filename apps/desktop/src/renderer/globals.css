@@ -3232,6 +3232,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   width: 24rem;
 }
 
+.editor-device[data-device-type="flanger"] {
+  width: 18rem;
+}
+
 .editor-device[data-device-type="sends"] {
   width: auto;
   min-width: 8rem;
@@ -3361,6 +3365,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   gap: 0.25rem;
 }
 
+.editor-device[data-device-type="flanger"] .editor-device-params {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .editor-device[data-device-type="compressor"] .editor-device-params {
   width: 13.5rem;
   min-height: 0;
@@ -3377,12 +3385,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 /* In a short panel the knobs matter more than the pictures above them. */
 @container device-panel (height < 10.5rem) {
-  .editor-device:is(
-      [data-device-type="filter"],
-      [data-device-type="delay"],
-      [data-device-type="reverb"]
-    )
-    .editor-plot {
+  .editor-device:not([data-device-type="eq"], [data-device-type="compressor"]) .editor-plot {
     display: none;
   }
 

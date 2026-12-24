@@ -6,6 +6,8 @@ import {
   type TrackInsertParamSpec,
   type TrackInsertType,
 } from "@composer/song/track-inserts";
+import type { EffectType } from "@composer/effects/effect-voices";
+import { createEffectNode } from "./effect-node";
 import { EQ_BANDS } from "./eq-bands";
 import { cutQ, HIGH_CUT_OPEN_HZ, LOW_CUT_OPEN_HZ, RESONANCE_FADE_OCTAVES } from "./filter-cuts";
 import type { SchedulableParam } from "./track-automation-audio";
@@ -40,6 +42,13 @@ export interface InsertNode<T extends TrackInsertType> {
   input: Tone.ToneAudioNode;
   output: Tone.ToneAudioNode;
   controls: readonly InsertControl<T>[];
+  /** On a device that moves by itself. */
+  movement?: {
+    /** How many times it moves back and forth in a second. */
+    rate: InsertControl<T>;
+    /** Puts it at a place in its cycle, from 0 to 1, at this audio time. */
+    moveTo(turns: number, audioTime: number): void;
+  };
   /** For the settings that no control covers. */
   update?(insert: TrackInsertOf<T>, secondsPerBeat: number): void;
   /** Settles once the device sounds as set. Rejects when it can't. */
@@ -319,6 +328,16 @@ function createFilter(insert: TrackInsertOf<"filter">): InsertNode<"filter"> {
   };
 }
 
+/** One of Composer's own effects. The effects package makes its sound. */
+function createEffect<T extends EffectType>(insert: TrackInsertOf<T>): InsertNode<T> {
+  const { settings, moveTo, ...node } = createEffectNode(insert);
+  const controls = settings.map(({ name, signal }) =>
+    settingControl<T>(insert.type, name as keyof TrackInsertParams<T> & string, signal),
+  );
+  const rate = controls.find(({ follows }) => follows.some((name) => name === "rateHz"));
+  return { ...node, controls, ...(rate ? { movement: { rate, moveTo } } : {}) };
+}
+
 const CREATE_NODE: {
   [T in TrackInsertType]: (insert: TrackInsertOf<T>, secondsPerBeat: number) => InsertNode<T>;
 } = {
@@ -327,6 +346,11 @@ const CREATE_NODE: {
   reverb: createReverb,
   delay: createDelay,
   filter: createFilter,
+  distortion: createEffect,
+  saturator: createEffect,
+  chorus: createEffect,
+  flanger: createEffect,
+  tremolo: createEffect,
 };
 
 export function createInsertNode<T extends TrackInsertType>(

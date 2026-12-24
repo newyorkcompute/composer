@@ -15,6 +15,10 @@
       "entry": ["src/renderer/components/ui/*.tsx"],
       // Vite's root is src/renderer, so PostCSS reads its config from there.
       "postcss": { "config": ["src/renderer/postcss.config.mjs"] }
+    },
+    "packages/effects": {
+      // Nx targets run these.
+      "entry": ["scripts/{build-wasm,compare-native}.mjs"]
     }
   }
 }

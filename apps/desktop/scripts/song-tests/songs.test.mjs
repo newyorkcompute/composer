@@ -131,6 +131,46 @@ test("a filter sweep closes over the loop, and the rest of the song keeps its so
   assert.ok(difference < INAUDIBLE, `The piano changed by ${difference}`);
 });
 
+test("Composer's own effects start in an export, and a tremolo follows the song", async () => {
+  const saved = path.join(workDir, "Effects.composer-project");
+  const file = path.join(saved, "project.composer");
+
+  const plain = await openSession(async (session) => {
+    await session.importSong();
+    await session.addDevice("Loop", "Tremolo");
+    await session.addDevice("Keys", "Distortion");
+    await session.saveAs(saved);
+    return session.exportSong("effects-as-added.wav");
+  });
+
+  const contents = JSON.parse(fs.readFileSync(file, "utf8"));
+  const [loop, keys] = contents.project.tracks;
+  // One cycle in four seconds, so the hits meet it at different places.
+  Object.assign(loop.inserts[0], { rateHz: 0.25, depth: 1, spread: 0 });
+  Object.assign(keys.inserts[0], { wet: 0 });
+  fs.writeFileSync(file, JSON.stringify(contents));
+
+  const slow = await openSession(async (session) => {
+    await session.open(saved);
+    return session.exportSong("effects-changed.wav");
+  });
+
+  const [left] = slow.channels;
+  for (const start of LEFT_HITS) {
+    const level = peak(left.slice(start * slow.sampleRate, (start + 0.01) * slow.sampleRate));
+    const expected = HIT_LEVEL * TRACK_LEVEL * (0.5 + 0.5 * Math.sin((Math.PI / 2) * start));
+    assert.ok(
+      Math.abs(level - expected) < 0.01,
+      `The hit at ${start} s should peak at ${expected}, but peaks at ${level}`,
+    );
+  }
+
+  const notesFrom = (song) => song.channels[0].slice(NOTES[0] * song.sampleRate);
+  assert.ok(peak(notesFrom(slow)) > 0.05, "The piano is silent");
+  const difference = largestDifference(notesFrom(plain), notesFrom(slow));
+  assert.ok(difference > 0.05, `The distortion changed the piano by only ${difference}`);
+});
+
 test("a hit moved inside a recording is exported where it was moved to", async () => {
   const saved = path.join(workDir, "Timing.composer-project");
   const file = path.join(saved, "project.composer");
