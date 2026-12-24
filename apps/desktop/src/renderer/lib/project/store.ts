@@ -33,7 +33,7 @@ import { isInstrumentId } from "@/lib/audio/instruments";
 import { TRACK_VOLUME_MAX_LINEAR } from "@/lib/audio/track-volume";
 import { projectEndBeat } from "@/lib/editor/clip-edit";
 import { DEMO_PROJECT } from "./demo";
-import { findDeviceChannel, withChannelInserts, withoutHiddenChannel } from "./device-channel";
+import { findDeviceChannel, withChannelMix, withoutHiddenChannel } from "./device-channel";
 import {
   saveTrackGroup,
   ungroupTracks,
@@ -509,7 +509,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       const channel = findDeviceChannel(state.committed, channelId);
       if (!channel || channel.locked) return state;
       if (trackInsertsSignature(inserts) === trackInsertsSignature(channel.inserts)) return state;
-      return withCommitted(state, (project) => withChannelInserts(project, channelId, inserts));
+      return withCommitted(state, (project) => withChannelMix(project, channelId, { inserts }));
     }
 
     case "UPSERT_TRACK_AUTOMATION_POINT": {
