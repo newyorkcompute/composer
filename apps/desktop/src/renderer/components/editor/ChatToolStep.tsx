@@ -98,11 +98,7 @@ export function ChatToolStep({ step: { toolName, outcome, details } }: { step: T
     <TraceCollapsible>
       <TraceTrigger>{line}</TraceTrigger>
       <TraceContent>
-        <ul className="grid gap-1">
-          {details.map((detail, index) => (
-            <li key={index}>{detail}</li>
-          ))}
-        </ul>
+        <p className="leading-5 whitespace-pre-line">{details.join("\n")}</p>
       </TraceContent>
     </TraceCollapsible>
   );
