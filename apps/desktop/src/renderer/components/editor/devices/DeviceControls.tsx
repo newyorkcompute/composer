@@ -10,9 +10,11 @@ import {
 } from "@composer/song/track-inserts";
 import { CompressorPlot } from "./CompressorPlot";
 import { DeviceKnob } from "./DeviceKnob";
+import { DistortionPlot, SaturatorPlot } from "./DrivePlots";
 import { DelayPlot, ReverbPlot } from "./EchoPlots";
 import { EqPlot } from "./EqPlot";
 import { FilterPlot } from "./FilterPlot";
+import { ChorusPlot, FlangerPlot, TremoloPlot } from "./MovementPlots";
 import type { InsertEditing } from "./useInsertEditing";
 
 type DeviceChange = Parameters<typeof updateTrackInsert>[2];
@@ -81,6 +83,16 @@ export function DeviceControls({
         return <DelayPlot insert={insert} />;
       case "reverb":
         return <ReverbPlot insert={insert} />;
+      case "distortion":
+        return <DistortionPlot insert={insert} />;
+      case "saturator":
+        return <SaturatorPlot insert={insert} />;
+      case "chorus":
+        return <ChorusPlot insert={insert} />;
+      case "flanger":
+        return <FlangerPlot insert={insert} />;
+      case "tremolo":
+        return <TremoloPlot insert={insert} />;
     }
   };
 

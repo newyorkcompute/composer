@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // The DOM types are only for WebAssembly. The tests read files with Node.
+    "lib": ["ESNext", "DOM"],
+    "types": ["node"],
+    "target": "ESNext",
+    "module": "ESNext"
+  },
+  "include": ["src", "vitest.config.ts"]
+}

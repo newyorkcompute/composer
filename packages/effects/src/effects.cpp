@@ -1,0 +1,369 @@
+#include "effects.h"
+
+namespace composer {
+namespace {
+
+constexpr int SIDES = 2;
+constexpr float TAU = 6.2831853f;
+
+// ---- Arithmetic that is the same on every machine ----
+
+float squareRoot(float x) { return __builtin_sqrtf(x); }
+
+float clamp(float x, float low, float high) { return x < low ? low : x > high ? high : x; }
+
+/// Drops what is too quiet to hear, which would slow the processor down, and anything that is not
+/// a sound, which would otherwise stay in a feedback loop for good.
+float keepSound(float x) {
+  const float size = x < 0 ? -x : x;
+  return size > 1e-15f && size < 1e6f ? x : 0.0f;
+}
+
+/// 2 to the power of x.
+float powerOfTwo(float x) {
+  x = clamp(x, -120.0f, 120.0f);
+  const int whole = static_cast<int>(x + (x < 0 ? -0.5f : 0.5f));
+  const float y = (x - static_cast<float>(whole)) * 0.69314718f;
+  const float fraction =
+      1 + y * (1 + y * (0.5f + y * (0.16666667f + y * (0.041666667f + y * (0.0083333333f + y * 0.0013888889f)))));
+  return fraction * __builtin_bit_cast(float, (whole + 127) << 23);
+}
+
+float decibelsToGain(float db) { return powerOfTwo(db * 0.16609640f); }
+
+float hyperbolicTangent(float x) {
+  if (x > 9) return 1;
+  if (x < -9) return -1;
+  const float power = powerOfTwo(x * 2.8853901f);
+  return (power - 1) / (power + 1);
+}
+
+/// The sine of an angle in turns, which must not be negative.
+float sineOfTurns(float turns) {
+  turns -= static_cast<float>(static_cast<int>(turns));
+  const float triangle = turns < 0.25f ? turns : turns < 0.75f ? 0.5f - turns : turns - 1.0f;
+  const float x = triangle * TAU;
+  const float square = x * x;
+  return x * (1 - square * (0.16666667f - square * (0.0083333333f - square * (0.00019841270f - square * 0.0000027557319f))));
+}
+
+/// How far a one-pole filter moves toward its input with every sample.
+float onePoleStep(float hz, float sampleRate) {
+  return 1 - powerOfTwo(-TAU * 1.4426950f * hz / sampleRate);
+}
+
+/// A value that moves in a straight line over one block.
+struct Glide {
+  float value = 0;
+  float step = 0;
+  bool started = false;
+
+  void begin(float target, int frames) {
+    if (!started) value = target;
+    started = true;
+    step = (target - value) / static_cast<float>(frames);
+  }
+  float next() { return value += step; }
+};
+
+/// Both sides of a mix. Halfway, each is a little louder than half, like the app's other effects.
+struct Mix {
+  Glide dry;
+  Glide wet;
+
+  void begin(float amount, int frames) {
+    dry.begin(amount >= 1 ? 0 : sineOfTurns(0.25f + amount * 0.25f), frames);
+    wet.begin(sineOfTurns(amount * 0.25f), frames);
+  }
+};
+
+// ---- Bending the sound at four times the sample rate, so that new overtones don't fold back ----
+
+/// Half of a filter that splits the band in two. It delays the sound by next to nothing.
+template <int COUNT>
+struct AllPasses {
+  float before[COUNT] = {};
+  float after[COUNT] = {};
+
+  float next(const float (&coefficients)[COUNT], float x) {
+    for (int i = 0; i < COUNT; i++) {
+      const float y = before[i] + coefficients[i] * (x - after[i]);
+      before[i] = x;
+      after[i] = keepSound(y);
+      x = after[i];
+    }
+    return x;
+  }
+};
+
+// From the elliptic half-band design in Valenzuela and Constantinides, "Digital signal processing
+// schemes for efficient interpolation and decimation" (1983).
+// Flat to 20 kHz at 44.1 kHz, and 80 dB down from 22.5 kHz.
+constexpr float STEEP_EVEN[] = {0.057517185f, 0.392204435f, 0.713911428f, 0.904270154f};
+constexpr float STEEP_ODD[] = {0.205933032f, 0.569338783f, 0.822958357f, 0.969458154f};
+// The second doubling has more room.
+constexpr float GENTLE_EVEN[] = {0.067013491f, 0.499129127f};
+constexpr float GENTLE_ODD[] = {0.246876758f, 0.809598426f};
+
+template <int COUNT>
+struct HalfBand {
+  AllPasses<COUNT> even;
+  AllPasses<COUNT> odd;
+};
+
+struct Oversampler {
+  HalfBand<4> firstUp, lastDown;
+  HalfBand<2> secondUp, firstDown;
+
+  template <typename Bend>
+  float process(float x, Bend bend) {
+    const float doubled[2] = {firstUp.even.next(STEEP_EVEN, x), firstUp.odd.next(STEEP_ODD, x)};
+    float halved[2];
+    for (int i = 0; i < 2; i++) {
+      const float early = bend(secondUp.even.next(GENTLE_EVEN, doubled[i]));
+      const float late = bend(secondUp.odd.next(GENTLE_ODD, doubled[i]));
+      halved[i] = 0.5f * (firstDown.even.next(GENTLE_EVEN, late) + firstDown.odd.next(GENTLE_ODD, early));
+    }
+    return 0.5f * (lastDown.even.next(STEEP_EVEN, halved[1]) + lastDown.odd.next(STEEP_ODD, halved[0]));
+  }
+};
+
+constexpr float OVERSAMPLING = 4;
+/// The level that keeps its loudness whatever the drive.
+constexpr float USUAL_LEVEL = 0.35f;
+
+struct Drive {
+  bool isDistortion = false;
+  Oversampler oversamplers[SIDES];
+  /// The tone filter of the distortion, or what the saturator removes below the lowest notes.
+  float low[SIDES] = {};
+  Glide gain, level, lowStep, offset, restingLevel;
+  Mix mix;
+
+  void beginGain(const float* settings, int frames) {
+    gain.begin(decibelsToGain(settings[DRIVE_DB]), frames);
+    mix.begin(settings[DRIVE_WET], frames);
+  }
+
+  /// `bend` gets the driven sound and gives back the wet one.
+  template <typename Bend>
+  void run(const float* input, float* output, int frames, Bend bend) {
+    for (int i = 0; i < frames; i++) {
+      const float g = gain.next(), l = level.next(), step = lowStep.next();
+      const float bias = offset.next(), rest = restingLevel.next();
+      const float dry = mix.dry.next(), wet = mix.wet.next();
+      for (int side = 0; side < SIDES; side++) {
+        const int at = side * frames + i;
+        output[at] = oversamplers[side].process(keepSound(input[at]), [&](float x) {
+          const float bent = (bend(g * x + bias) - rest) * l;
+          low[side] = keepSound(low[side] + step * (bent - low[side]));
+          return dry * x + wet * (isDistortion ? low[side] : bent - low[side]);
+        });
+      }
+    }
+  }
+};
+
+/// Clips hard but with a rounded corner.
+float clip(float x) {
+  const float square = x * x;
+  return x / squareRoot(squareRoot(1 + square * square));
+}
+
+constexpr float DISTORTION_LEVEL = 0.24f;
+
+void distort(Drive& drive, const float* settings, float sampleRate, const float* input, float* output, int frames) {
+  const float gain = decibelsToGain(settings[DRIVE_DB]);
+  drive.isDistortion = true;
+  drive.beginGain(settings, frames);
+  drive.level.begin(DISTORTION_LEVEL / clip(gain * USUAL_LEVEL), frames);
+  drive.lowStep.begin(onePoleStep(settings[TONE_HZ], sampleRate * OVERSAMPLING), frames);
+  drive.offset.begin(0, frames);
+  drive.restingLevel.begin(0, frames);
+  drive.run(input, output, frames, clip);
+}
+
+constexpr float SATURATOR_LEVEL = 0.7f;
+constexpr float LOWEST_HZ = 12;
+
+/// Warmth bends one half of the wave more than the other, which adds even overtones.
+void saturate(Drive& drive, const float* settings, float sampleRate, const float* input, float* output, int frames) {
+  const float gain = decibelsToGain(settings[DRIVE_DB]);
+  const float offset = settings[WARMTH] * 0.8f;
+  drive.isDistortion = false;
+  drive.beginGain(settings, frames);
+  drive.offset.begin(offset, frames);
+  drive.restingLevel.begin(hyperbolicTangent(offset), frames);
+  drive.level.begin(
+      SATURATOR_LEVEL / (hyperbolicTangent(gain * USUAL_LEVEL + offset) - hyperbolicTangent(offset - gain * USUAL_LEVEL)),
+      frames);
+  drive.lowStep.begin(onePoleStep(LOWEST_HZ, sampleRate * OVERSAMPLING), frames);
+  drive.run(input, output, frames, hyperbolicTangent);
+}
+
+// ---- Movement ----
+
+/// A jump to another place in the cycle would click, so the old place fades into the new one.
+constexpr float CATCH_UP_SECONDS = 0.01f;
+
+struct Movement {
+  float turns = 0;
+  float behind = 0;
+  float catchUp = 0;
+  bool started = false;
+  Glide rate;
+
+  void moveTo(float next) {
+    next -= static_cast<float>(static_cast<int>(next));
+    if (next < 0) next += 1;
+    if (started) {
+      behind += turns - next;
+      behind -= static_cast<float>(static_cast<int>(behind + (behind < 0 ? -0.5f : 0.5f)));
+    }
+    turns = next;
+  }
+
+  void begin(float hz, float sampleRate, int frames) {
+    rate.begin(hz / sampleRate, frames);
+    catchUp = onePoleStep(1 / (TAU * CATCH_UP_SECONDS), sampleRate);
+    started = true;
+  }
+
+  /// The place in the cycle for this sample, from 0 to 2.
+  float next() {
+    const float now = turns + behind;
+    behind = keepSound(behind - behind * catchUp);
+    turns += rate.next();
+    if (turns >= 1) turns -= 1;
+    return now < 0 ? now + 1 : now;
+  }
+};
+
+/// The right side is a quarter of a cycle ahead, which makes the sound wide.
+constexpr float SIDE_TURNS = 0.25f;
+/// Enough for the longest delay, 20 ms, up to 192 kHz. A power of two.
+constexpr int LINE_SAMPLES = 4096;
+
+struct SweptDelay {
+  float lines[SIDES][LINE_SAMPLES] = {};
+  int head = 0;
+  Glide middle, reach, feedback, level;
+  Mix mix;
+
+  /// The sound this many samples ago, on a smooth curve through the four nearest samples.
+  float read(int side, float samplesAgo) const {
+    const int whole = static_cast<int>(samplesAgo);
+    const float t = samplesAgo - static_cast<float>(whole);
+    const float* line = lines[side];
+    const auto ago = [&](int samples) { return line[(head - samples) & (LINE_SAMPLES - 1)]; };
+    const float a = ago(whole - 1), b = ago(whole), c = ago(whole + 1), d = ago(whole + 2);
+    const float slope = 0.5f * (c - a);
+    const float bend = a - 2.5f * b + 2 * c - 0.5f * d;
+    const float twist = 0.5f * (d - a) + 1.5f * (b - c);
+    return ((twist * t + bend) * t + slope) * t + b;
+  }
+
+  void run(Movement& movement, const float* input, float* output, int frames) {
+    for (int i = 0; i < frames; i++) {
+      const float turns = movement.next();
+      const float centre = middle.next(), width = reach.next(), back = feedback.next();
+      const float loudness = level.next();
+      const float dry = mix.dry.next(), wet = mix.wet.next() * loudness;
+      for (int side = 0; side < SIDES; side++) {
+        const int at = side * frames + i;
+        const float x = keepSound(input[at]);
+        const float delayed = read(side, centre + width * sineOfTurns(turns + SIDE_TURNS * static_cast<float>(side)));
+        lines[side][head] = keepSound(x + delayed * back);
+        output[at] = dry * x + wet * delayed;
+      }
+      head = (head + 1) & (LINE_SAMPLES - 1);
+    }
+  }
+};
+
+constexpr float CHORUS_MIDDLE_SECONDS = 0.012f;
+constexpr float CHORUS_REACH_SECONDS = 0.008f;
+
+void chorus(SweptDelay& delay, Movement& movement, const float* settings, float sampleRate, const float* input,
+            float* output, int frames) {
+  movement.begin(settings[CHORUS_RATE_HZ], sampleRate, frames);
+  delay.middle.begin(CHORUS_MIDDLE_SECONDS * sampleRate, frames);
+  delay.reach.begin(settings[CHORUS_DEPTH] * CHORUS_REACH_SECONDS * sampleRate, frames);
+  delay.feedback.begin(0, frames);
+  delay.level.begin(1, frames);
+  delay.mix.begin(settings[CHORUS_WET], frames);
+  delay.run(movement, input, output, frames);
+}
+
+constexpr float FLANGER_SHORTEST_SECONDS = 0.0005f;
+constexpr float FLANGER_SWEEP_SECONDS = 0.007f;
+
+void flange(SweptDelay& delay, Movement& movement, const float* settings, float sampleRate, const float* input,
+            float* output, int frames) {
+  const float reach = settings[FLANGER_DEPTH] * FLANGER_SWEEP_SECONDS * 0.5f;
+  const float feedback = settings[FLANGER_FEEDBACK];
+  movement.begin(settings[FLANGER_RATE_HZ], sampleRate, frames);
+  delay.middle.begin((FLANGER_SHORTEST_SECONDS + reach) * sampleRate, frames);
+  delay.reach.begin(reach * sampleRate, frames);
+  delay.feedback.begin(feedback, frames);
+  // Feedback piles up. This takes out as much as it adds to a sound with every frequency in it.
+  delay.level.begin(squareRoot(1 - feedback * feedback), frames);
+  delay.mix.begin(settings[FLANGER_WET], frames);
+  delay.run(movement, input, output, frames);
+}
+
+struct Tremolo {
+  Glide depth, spread;
+};
+
+/// Turns the sound down and up again. With the sides apart, it moves from left to right.
+void tremble(Tremolo& tremolo, Movement& movement, const float* settings, float sampleRate, const float* input,
+             float* output, int frames) {
+  movement.begin(settings[TREMOLO_RATE_HZ], sampleRate, frames);
+  tremolo.depth.begin(settings[TREMOLO_DEPTH] * 0.5f, frames);
+  tremolo.spread.begin(settings[TREMOLO_SPREAD] * 0.5f, frames);
+  for (int i = 0; i < frames; i++) {
+    const float turns = movement.next();
+    const float depth = tremolo.depth.next(), spread = tremolo.spread.next();
+    for (int side = 0; side < SIDES; side++) {
+      const int at = side * frames + i;
+      output[at] = input[at] * (1 - depth + depth * sineOfTurns(turns + spread * static_cast<float>(side)));
+    }
+  }
+}
+
+}  // namespace
+
+// ---- One effect on one channel ----
+
+struct alignas(16) Voice {
+  int effect = 0;
+  float sampleRate = 0;
+  Movement movement;
+  Drive drive;
+  SweptDelay delay;
+  Tremolo tremolo;
+};
+
+int composer_voice_bytes() { return sizeof(Voice); }
+
+void composer_start(Voice* voice, int effect, float sampleRate) {
+  *voice = Voice{};
+  voice->effect = effect;
+  voice->sampleRate = sampleRate;
+}
+
+void composer_move_to(Voice* voice, float turns) { voice->movement.moveTo(turns); }
+
+void composer_process(Voice* voice, const float* settings, const float* input, float* output, int frames) {
+  auto& [effect, sampleRate, movement, drive, delay, tremolo] = *voice;
+  switch (effect) {
+    case DISTORTION: return distort(drive, settings, sampleRate, input, output, frames);
+    case SATURATOR: return saturate(drive, settings, sampleRate, input, output, frames);
+    case CHORUS: return chorus(delay, movement, settings, sampleRate, input, output, frames);
+    case FLANGER: return flange(delay, movement, settings, sampleRate, input, output, frames);
+    case TREMOLO: return tremble(tremolo, movement, settings, sampleRate, input, output, frames);
+  }
+}
+
+}  // namespace composer

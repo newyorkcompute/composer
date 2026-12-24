@@ -589,7 +589,12 @@ class PlaybackEngine {
     windowEndBeat: number,
     audioStartTime: number,
   ): void {
-    const secondsPerBeat = 60 / project.tempo;
+    const window = {
+      windowStartBeat,
+      windowEndBeat,
+      secondsPerBeat: 60 / project.tempo,
+      audioStartTime,
+    };
     for (const track of project.tracks) {
       const channel = this.trackChannels.get(track.id);
       if (!channel) continue;
@@ -597,18 +602,13 @@ class PlaybackEngine {
         volumeParam: channel.automationGain.gain,
         panParam: channel.panner.pan,
         track,
-        windowStartBeat,
-        windowEndBeat,
-        secondsPerBeat,
-        audioStartTime,
+        ...window,
       });
-      channel.insertChain.automate(track.automation, {
-        windowStartBeat,
-        windowEndBeat,
-        secondsPerBeat,
-        audioStartTime,
-      });
+      channel.insertChain.automate(track.automation, window);
     }
+    // Only tracks have curves, but a tremolo on a group follows the song too.
+    const buses = [this.getMaster(), ...this.groupBuses.values(), ...this.effectBuses.values()];
+    for (const { insertChain } of buses) insertChain.automate([], window);
   }
 
   /** Schedule automation for each pass that begins inside these windows. */

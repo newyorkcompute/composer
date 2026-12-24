@@ -27,7 +27,8 @@ import {
   trackAutomationSchema,
 } from "./track-automation";
 
-export const PROJECT_FILE_FORMAT_VERSION = 12 as const;
+export const PROJECT_FILE_FORMAT_VERSION = 13 as const;
+const LEGACY_PROJECT_FILE_FORMAT_VERSION_V12 = 12 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V11 = 11 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V10 = 10 as const;
 const LEGACY_PROJECT_FILE_FORMAT_VERSION_V9 = 9 as const;
@@ -596,6 +597,11 @@ export const projectFileDocumentSchema = z.object({
   project: projectSchema,
 });
 
+/** The same as now, but older versions of the app don't know every device that is in version 13. */
+const legacyV12ProjectFileDocumentSchema = projectFileDocumentSchema.extend({
+  formatVersion: z.literal(LEGACY_PROJECT_FILE_FORMAT_VERSION_V12),
+});
+
 const legacyV3ProjectFileDocumentSchema = z.object({
   formatVersion: z.literal(LEGACY_PROJECT_FILE_FORMAT_VERSION_V3),
   project: v3ProjectSchema,
@@ -822,6 +828,14 @@ function upgradeV11Project(project: LegacyV11Project) {
 export function safeParseProjectFile(body: unknown) {
   const current = projectFileDocumentSchema.safeParse(body);
   if (current.success) return current;
+
+  const legacyV12 = legacyV12ProjectFileDocumentSchema.safeParse(body);
+  if (legacyV12.success) {
+    return projectFileDocumentSchema.safeParse({
+      ...legacyV12.data,
+      formatVersion: PROJECT_FILE_FORMAT_VERSION,
+    });
+  }
 
   const legacyV11 = legacyV11ProjectFileDocumentSchema.safeParse(body);
   if (legacyV11.success) return upgradeV11Project(legacyV11.data.project);

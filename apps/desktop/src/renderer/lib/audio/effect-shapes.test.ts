@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { createTrackInsert } from "@composer/song/track-inserts";
-import { compressorOutputDb, delayEchoes, reverbTailLevel } from "./effect-shapes";
+import {
+  compressorOutputDb,
+  delayEchoes,
+  distortedLevel,
+  flangerDelaySeconds,
+  flangerGainDb,
+  reverbTailLevel,
+  saturatedLevel,
+  tremoloLevel,
+} from "./effect-shapes";
 
 describe("compressorOutputDb", () => {
   const compressor = { ...createTrackInsert("compressor"), thresholdDb: -20, ratio: 4 };
@@ -39,4 +48,34 @@ describe("reverbTailLevel", () => {
     expect(reverbTailLevel(reverb, 0.05)).toBeCloseTo(1);
     expect(reverbTailLevel(reverb, 0.5)).toBeLessThan(reverbTailLevel(reverb, 0.2));
   });
+});
+
+describe("the pictures of the driven effects", () => {
+  const distortion = createTrackInsert("distortion");
+  const saturator = createTrackInsert("saturator");
+
+  it("leave the sound as it is without any amount", () => {
+    expect(distortedLevel({ ...distortion, wet: 0 }, 0.3)).toBe(0.3);
+    expect(saturatedLevel({ ...saturator, wet: 0 }, -0.3)).toBe(-0.3);
+  });
+
+  it("flatten the top of the wave, evenly unless there is warmth", () => {
+    expect(distortedLevel(distortion, 0.2) / distortedLevel(distortion, 0.5)).toBeGreaterThan(0.9);
+    const even = { ...saturator, warmth: 0 };
+    expect(saturatedLevel(even, 0.5)).toBeCloseTo(-saturatedLevel(even, -0.5));
+    expect(saturatedLevel(saturator, 0.5)).toBeLessThan(-saturatedLevel(saturator, -0.5));
+  });
+});
+
+it("draws the flanger's first notch where half a wave fits in its delay", () => {
+  const flanger = { ...createTrackInsert("flanger"), feedback: 0 };
+  expect(flangerDelaySeconds(flanger, 0)).toBe(0.0005);
+  expect(flangerGainDb(flanger, 0.0005, 1000)).toBeLessThan(-50);
+  expect(flangerGainDb(flanger, 0.0005, 2000)).toBeCloseTo(3, 1);
+});
+
+it("draws the tremolo's sides apart by its spread", () => {
+  const tremolo = { ...createTrackInsert("tremolo"), rateHz: 1, depth: 1, spread: 1 };
+  expect(tremoloLevel(tremolo, 0.25, "left")).toBeCloseTo(1);
+  expect(tremoloLevel(tremolo, 0.25, "right")).toBeCloseTo(0);
 });

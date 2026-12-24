@@ -1,0 +1,249 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { BLOCK_FRAMES, EffectVoices, type EffectType, type EffectVoice } from "./effect-voices";
+import { SOURCE_SECTION, sourceFingerprint } from "./source-fingerprint";
+
+const RATE = 48_000;
+const SECOND = 375 * BLOCK_FRAMES;
+
+const module = new WebAssembly.Module(readFileSync(path.join(import.meta.dirname, "effects.wasm")));
+
+type Sides = [Float32Array, Float32Array];
+type Signal = (index: number) => number;
+
+const sine =
+  (hz: number, level = 0.35): Signal =>
+  (index) =>
+    level * Math.sin((2 * Math.PI * hz * index) / RATE);
+const click: Signal = (index) => (index === 0 ? 1 : 0);
+
+/** A steady hiss, the same every time. */
+function noise(): Signal {
+  let seed = 1;
+  return () => {
+    seed = (seed * 48_271) % 2_147_483_647;
+    return seed / 1_073_741_823.5 - 1;
+  };
+}
+
+function run(voice: EffectVoice, settings: number[], signal: Signal, frames = SECOND): Sides {
+  const output: Sides = [new Float32Array(frames), new Float32Array(frames)];
+  for (let from = 0; from < frames; from += BLOCK_FRAMES) {
+    const input = Float32Array.from({ length: BLOCK_FRAMES }, (_, index) => signal(from + index));
+    voice.process(
+      settings,
+      [input, input],
+      output.map((side) => side.subarray(from, from + BLOCK_FRAMES)),
+    );
+  }
+  return output;
+}
+
+const render = (type: EffectType, settings: number[], signal: Signal, frames = SECOND) =>
+  run(new EffectVoices(module).start(type, RATE), settings, signal, frames);
+
+/** How strong one frequency is, once the effect has settled. */
+function levelAt(samples: Float32Array, hz: number): number {
+  const settled = samples.subarray(SECOND / 5);
+  let real = 0;
+  let imaginary = 0;
+  settled.forEach((sample, index) => {
+    const angle = (2 * Math.PI * hz * index) / RATE;
+    // The Hann window keeps strong frequencies from leaking into the one that is measured.
+    const weight = sample * (1 - Math.cos((2 * Math.PI * index) / settled.length));
+    real += weight * Math.cos(angle);
+    imaginary += weight * Math.sin(angle);
+  });
+  return (2 * Math.hypot(real, imaginary)) / settled.length;
+}
+
+const loudness = (samples: Float32Array) =>
+  Math.sqrt(samples.reduce((sum, sample) => sum + sample ** 2, 0) / samples.length);
+
+const inDb = (ratio: number) => 20 * Math.log10(ratio);
+
+it("was built from the current source", () => {
+  const [section] = WebAssembly.Module.customSections(module, SOURCE_SECTION);
+  // If this fails, run `npx nx run effects:build-wasm`.
+  expect(new TextDecoder().decode(section)).toBe(sourceFingerprint());
+});
+
+describe("distortion", () => {
+  const settings = (drive: number, tone = 16_000, wet = 1) => [drive, tone, wet];
+
+  it("adds odd overtones, and more of them with more drive", () => {
+    const third = (drive: number) => {
+      const [left] = render("distortion", settings(drive), sine(200));
+      return levelAt(left, 600) / levelAt(left, 200);
+    };
+    expect(third(0)).toBeLessThan(0.01);
+    expect(third(12)).toBeGreaterThan(0.1);
+    // A square wave's third overtone is a third as strong.
+    expect(third(40)).toBeCloseTo(1 / 3, 1);
+  });
+
+  it("stays about as loud whatever the drive", () => {
+    const levels = [0, 12, 24, 48].map((drive) =>
+      loudness(render("distortion", settings(drive), sine(200))[0]),
+    );
+    expect(inDb(Math.max(...levels) / Math.min(...levels))).toBeLessThan(3.5);
+  });
+
+  it("does not fold high overtones back into the sound", () => {
+    // The 9th overtone of 5 kHz is at 45 kHz, which would come back at 3 kHz.
+    const [left] = render("distortion", settings(24), sine(5000));
+    expect(inDb(levelAt(left, 3000) / levelAt(left, 5000))).toBeLessThan(-60);
+  });
+
+  it("darkens with the tone", () => {
+    const [bright] = render("distortion", settings(24, 16_000), sine(1000));
+    const [dark] = render("distortion", settings(24, 500), sine(1000));
+    expect(levelAt(dark, 3000)).toBeLessThan(levelAt(bright, 3000) / 4);
+  });
+
+  it("leaves the sound as it is at no amount", () => {
+    for (const hz of [50, 1000, 15_000]) {
+      const [left] = render("distortion", settings(24, 5000, 0), sine(hz));
+      expect(levelAt(left, hz)).toBeCloseTo(0.35, 3);
+    }
+  });
+});
+
+describe("saturator", () => {
+  it("adds even overtones with warmth", () => {
+    const second = (warmth: number) =>
+      levelAt(render("saturator", [9, warmth, 1], sine(200))[0], 400);
+    expect(second(0)).toBeLessThan(0.0001);
+    expect(second(0.5)).toBeGreaterThan(0.005);
+  });
+
+  it("does not push the sound off center", () => {
+    const [left] = render("saturator", [18, 1, 1], sine(200));
+    const settled = left.subarray(SECOND / 2);
+    const middle = settled.reduce((sum, sample) => sum + sample, 0) / settled.length;
+    expect(Math.abs(middle)).toBeLessThan(0.005);
+  });
+});
+
+/** Where the loudest echo of a click is, in seconds. */
+function echoSeconds(side: Float32Array): number {
+  let loudest = 0;
+  side.forEach((sample, index) => {
+    if (Math.abs(sample) > Math.abs(side[loudest]!)) loudest = index;
+  });
+  return loudest / RATE;
+}
+
+describe("chorus and flanger", () => {
+  it("delay the sound by 12 ms in a chorus and next to nothing in a flanger", () => {
+    const [chorus] = render("chorus", [1, 0, 1], click, 4096);
+    expect(echoSeconds(chorus)).toBeCloseTo(0.012, 4);
+    const [flanger] = render("flanger", [1, 0, 0, 1], click, 4096);
+    expect(echoSeconds(flanger)).toBeCloseTo(0.0005, 4);
+  });
+
+  it("sweep, with the right side a quarter of a cycle ahead", () => {
+    const delayAt = (turns: number) => {
+      const voice = new EffectVoices(module).start("chorus", RATE);
+      voice.moveTo(turns);
+      return run(voice, [0.1, 1, 1], click, 4096).map(echoSeconds);
+    };
+    const [left, right] = delayAt(0.25);
+    expect(left).toBeCloseTo(0.02, 3);
+    expect(right).toBeCloseTo(0.012, 3);
+    expect(delayAt(0.75)[0]).toBeCloseTo(0.004, 3);
+  });
+
+  it("cut notches into a flat sound", () => {
+    // Half a millisecond later, a tone at 1 kHz is upside down.
+    const [left] = render("flanger", [0.05, 0, 0, 0.5], sine(1000));
+    const [open] = render("flanger", [0.05, 0, 0, 0.5], sine(2000));
+    expect(levelAt(left, 1000)).toBeLessThan(levelAt(open, 2000) / 100);
+  });
+
+  it("feed back without getting much louder, and die away", () => {
+    const hiss = noise();
+    const voice = new EffectVoices(module).start("flanger", RATE);
+    const [loud] = run(voice, [0.25, 0.7, 0.9, 1], hiss);
+    const change = inDb(loudness(loud) / Math.sqrt(1 / 3));
+    expect(change).toBeLessThan(1);
+    // Each round takes a little off the highest frequencies.
+    expect(change).toBeGreaterThan(-3);
+    const [after] = run(voice, [0.25, 0.7, 0.9, 1], () => 0, 2 * SECOND);
+    expect(Math.max(...after.subarray(SECOND).map(Math.abs))).toBeLessThan(0.0001);
+    expect(after.at(-1)).toBe(0);
+  });
+
+  it("recover from a broken sample", () => {
+    const voice = new EffectVoices(module).start("flanger", RATE);
+    run(voice, [0.25, 0.7, 0.9, 1], () => NaN, BLOCK_FRAMES);
+    const [left] = run(voice, [0.25, 0.7, 0.9, 1], sine(200));
+    expect(left.every(Number.isFinite)).toBe(true);
+    expect(loudness(left)).toBeGreaterThan(0.01);
+  });
+});
+
+describe("tremolo", () => {
+  const levels = (settings: number[], turns = 0) => {
+    const voice = new EffectVoices(module).start("tremolo", RATE);
+    voice.moveTo(turns);
+    return run(voice, settings, () => 1);
+  };
+
+  it("goes from full level down by its depth, at its rate", () => {
+    const [left, right] = levels([4, 0.6, 0]);
+    expect(Math.max(...left)).toBeCloseTo(1, 3);
+    expect(Math.min(...left)).toBeCloseTo(0.4, 3);
+    expect(right).toEqual(left);
+    const loudest = left.indexOf(Math.max(...left.subarray(0, SECOND / 4)));
+    expect(loudest / RATE).toBeCloseTo(1 / 16, 2);
+  });
+
+  it("moves from side to side at full spread", () => {
+    const [left, right] = levels([4, 1, 1]);
+    const together = left.map((sample, index) => sample + right[index]!);
+    expect(Math.max(...together) - Math.min(...together)).toBeLessThan(0.001);
+  });
+
+  it("picks up at any place in the cycle", () => {
+    const whole = levels([4, 1, 0])[0].subarray(SECOND / 8);
+    const [joined] = levels([4, 1, 0], 0.5);
+    const difference = whole.map((sample, index) => Math.abs(sample - joined[index]!));
+    expect(Math.max(...difference)).toBeLessThan(0.001);
+  });
+
+  it("does not click when the song jumps", () => {
+    const voice = new EffectVoices(module).start("tremolo", RATE);
+    const settings = [1, 1, 0];
+    const [before] = run(voice, settings, () => 1, BLOCK_FRAMES);
+    voice.moveTo(0.25);
+    const [after] = run(voice, settings, () => 1, SECOND / 5);
+    const both = [...before, ...after];
+    const steps = both.slice(1).map((sample, index) => Math.abs(sample - both[index]!));
+    expect(Math.max(...steps)).toBeLessThan(0.005);
+    expect(after[SECOND / 10]).toBeCloseTo(0.5 + 0.5 * Math.cos(0.2 * Math.PI), 2);
+  });
+});
+
+describe("EffectVoices", () => {
+  it("keeps voices apart, and starts a reused one clean", () => {
+    const voices = new EffectVoices(module);
+    const alone = render("flanger", [0.25, 0.7, 0.9, 1], sine(200), 4096)[0];
+    const first = voices.start("flanger", RATE);
+    run(first, [0.25, 0.7, 0.9, 1], noise(), 4096);
+    first.release();
+    const reused = voices.start("flanger", RATE);
+    expect(run(reused, [0.25, 0.7, 0.9, 1], sine(200), 4096)[0]).toEqual(alone);
+    // More than the memory it starts with.
+    const many = Array.from({ length: 40 }, () => voices.start("distortion", RATE));
+    for (const voice of many) run(voice, [24, 5000, 1], noise(), BLOCK_FRAMES);
+    expect(run(voices.start("flanger", RATE), [0.25, 0.7, 0.9, 1], sine(200), 4096)[0]).toEqual(alone);
+  });
+
+  it("plays silence without an input", () => {
+    const output = [new Float32Array(BLOCK_FRAMES).fill(1), new Float32Array(BLOCK_FRAMES).fill(1)];
+    new EffectVoices(module).start("distortion", RATE).process([24, 5000, 1], [], output);
+    expect(output.flatMap((side) => [...side]).every((sample) => sample === 0)).toBe(true);
+  });
+});

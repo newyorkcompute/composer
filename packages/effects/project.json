@@ -1,0 +1,51 @@
+{
+  "name": "effects",
+  "$schema": "../../node_modules/nx/schemas/project-schema.json",
+  "sourceRoot": "packages/effects/src",
+  "projectType": "library",
+  "tags": ["type:lib"],
+  "targets": {
+    "build-wasm": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node packages/effects/scripts/build-wasm.mjs"
+      }
+    },
+    "compare-native": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node packages/effects/scripts/compare-native.mjs"
+      }
+    },
+    "typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "tsc --noEmit -p packages/effects/tsconfig.json"
+      }
+    },
+    "lint": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "eslint --config packages/effects/eslint.config.mjs packages/effects/src packages/effects/scripts --max-warnings=0"
+      }
+    },
+    "test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config packages/effects/vitest.config.ts"
+      }
+    },
+    "test-changed": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config packages/effects/vitest.config.ts --changed origin/main --passWithNoTests"
+      }
+    },
+    "test-coverage": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "vitest run --config packages/effects/vitest.config.ts --coverage"
+      }
+    }
+  }
+}

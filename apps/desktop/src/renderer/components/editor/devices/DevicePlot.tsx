@@ -5,9 +5,9 @@ import type { ReactNode } from "react";
 const CURVE_STEPS = 160;
 
 /** A line across the plot, from a height in percent for each place in percent. */
-export function curvePath(heightAt: (x: number) => number): string {
-  const points = Array.from({ length: CURVE_STEPS + 1 }, (_, step) => {
-    const x = (step / CURVE_STEPS) * 100;
+export function curvePath(heightAt: (x: number) => number, steps = CURVE_STEPS): string {
+  const points = Array.from({ length: steps + 1 }, (_, step) => {
+    const x = (step / steps) * 100;
     // The line is 2 pixels wide, so it needs a little room at the edges.
     const y = Math.min(99, Math.max(1, heightAt(x)));
     return `${x.toFixed(2)} ${y.toFixed(2)}`;

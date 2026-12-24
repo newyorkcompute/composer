@@ -45,7 +45,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
   <img src="docs/assets/screenshots/devices-dark.png" alt="The effects on a vocal: an EQ with the live sound behind its curve, a compressor, a delay and a shared reverb" width="100%" />
 </picture>
 
-- **Effects:** EQ, compressor, reverb, delay and filter, on tracks, groups or the whole mix.
+- **Effects:** EQ, compressor, reverb, delay, filter, distortion, saturator, chorus, flanger and tremolo, on tracks, groups or the whole mix.
 - **Groups and shared effects:** put the drums under one fader, or several tracks in the same reverb.
 - **Automation:** draw changes to a track's volume, pan and most effect settings.
 - **Mix by asking:** the chat can set levels, effects, groups and shared effects, and draw automation such as a filter sweep. You can undo each step.
