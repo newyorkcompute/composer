@@ -87,7 +87,7 @@ Audio you import, record or generate is copied into `assets/`, so you can move o
 
 ## Development
 
-The app lives in `apps/desktop`, the song format and editing rules in `packages/song`, and the code that finds tempo, key, chords and notes in audio in `packages/listen`.
+The app lives in `apps/desktop`, the song format and editing rules in `packages/song`, and the code that finds tempo, key, chords and notes in audio in `packages/listen`. An early native audio engine is in `packages/engine`.
 
 ```bash
 npm test

@@ -122,14 +122,19 @@ describe("NativeEngine", () => {
     const started = engine.play(audioSong());
     await vi.waitFor(() => expect(last("play")).toBeDefined());
     engine.loadProject(audioSong({ volume: 0.25 }));
+    await Promise.resolve();
     expect(lastScore().tracks[0]!.gain).toBe(0.25);
     status();
     await started;
 
+    const { revision } = lastScore();
     engine.setMetronomeEnabled(true);
     engine.silenceClip("clip");
+    await Promise.resolve();
+    expect(lastScore().revision).toBe(revision + 1);
     expect(lastScore()).toMatchObject({ isMetronomeOn: true, regions: [] });
     engine.setCycleConfig(true, { startBeat: 4, endBeat: 8 });
+    await Promise.resolve();
     expect(lastScore().cycle).toEqual({ startSeconds: 2, endSeconds: 4 });
   });
 
@@ -137,7 +142,21 @@ describe("NativeEngine", () => {
     await start();
     const { audioId } = lastScore().regions[0]!;
     engine.loadProject(audioSong({ clips: [] }));
+    await Promise.resolve();
     expect(sent.slice(-2)).toMatchObject([{ type: "setScore" }, { type: "removeAudio", id: audioId }]);
+  });
+
+  it("keeps the old sound of a silenced clip whose new audio is still loading", async () => {
+    await start();
+    const { audioId } = lastScore().regions[0]!;
+    loadClipAudio.mockReturnValue(new Promise(() => {}));
+    engine.silenceClip("clip");
+    engine.loadProject(audioSong({ clips: [audioClip("clip", { assetPath: "assets/new.wav" })] }));
+    await Promise.resolve();
+    expect(last("removeAudio")).toBeUndefined();
+    engine.silenceClip(null);
+    await Promise.resolve();
+    expect(lastScore().regions).toMatchObject([{ audioId }]);
   });
 
   it("shows the engine's levels while it plays", async () => {

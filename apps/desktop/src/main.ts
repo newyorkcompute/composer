@@ -634,7 +634,6 @@ async function start(): Promise<void> {
   createWindow();
   await rebuildApplicationMenu();
   app.on("before-quit", () => {
-    nativeEngine?.stop();
     void mcpServer.stop().catch((error: unknown) => {
       const message = error instanceof Error ? error.message : "unknown error";
       console.error(`Composer MCP server failed to stop: ${message}`);

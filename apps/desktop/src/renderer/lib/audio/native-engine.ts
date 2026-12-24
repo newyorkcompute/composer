@@ -77,6 +77,7 @@ export class NativeEngine {
   private isRequested = false;
   /** Whether the engine was told to play, so that it needs every change from then on. */
   private isStarted = false;
+  private isSyncQueued = false;
   private timeline: PlaybackTimeline | null = null;
   /** When the timeline's start is heard, on the `performance.now()` clock. */
   private startHeardAtMs = 0;
@@ -309,11 +310,19 @@ export class NativeEngine {
     return resolveActivePlaybackStartBeat(beat, this.cycleEnabled, this.cycleRange, this.endBeat);
   }
 
-  /** Bring the engine up to date. When nothing plays, the next start does that. */
+  /**
+   * Bring the engine up to date, once for all the calls that one edit causes. When nothing
+   * plays, the next start does that.
+   */
   private sync(): void {
-    if (!this.isRequested || !this.session) return;
-    this.wantAudio(this.session);
-    if (this.isStarted) this.sendScore(this.session);
+    if (this.isSyncQueued) return;
+    this.isSyncQueued = true;
+    queueMicrotask(() => {
+      this.isSyncQueued = false;
+      if (!this.isRequested || !this.session) return;
+      this.wantAudio(this.session);
+      if (this.isStarted) this.sendScore(this.session);
+    });
   }
 
   /** The clips from the playhead on come first, then the ones before it, then other takes. */
@@ -378,7 +387,9 @@ export class NativeEngine {
         accentAudioId: clicks.accent,
       }),
     );
-    session.library.prune(new Set(regions.map(({ audioId }) => audioId)));
+    // Also what a silenced clip last played, since it can come back at any time.
+    const kept = [...session.regions.values()].flatMap(({ regions }) => regions);
+    session.library.prune(new Set(kept.map(({ audioId }) => audioId)));
   }
 
   /** A clip whose new audio is still loading keeps its old sound, unless the tempo changed. */

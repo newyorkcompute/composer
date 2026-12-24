@@ -17,7 +17,7 @@ export class NativeAudioLibrary {
   private failed = new Set<string>();
   private needed: readonly ActiveAudioClipResource[] = [];
   private extra: readonly ActiveAudioClipResource[] = [];
-  private loading: Promise<void> | null = null;
+  private isLoading = false;
 
   constructor(
     private readonly commands: EngineCommands,
@@ -62,9 +62,7 @@ export class NativeAudioLibrary {
   ): void {
     this.needed = needed;
     this.extra = extra;
-    this.loading ??= this.loadWanted().finally(() => {
-      this.loading = null;
-    });
+    if (!this.isLoading) void this.loadWanted();
   }
 
   /** Drop what is neither wanted nor `inUse`. Send the score that no longer uses it first. */
@@ -90,6 +88,7 @@ export class NativeAudioLibrary {
   }
 
   private async loadWanted(): Promise<void> {
+    this.isLoading = true;
     for (let next = this.nextToLoad(); next; next = this.nextToLoad()) {
       const key = clipAudioKey(next);
       try {
@@ -104,5 +103,6 @@ export class NativeAudioLibrary {
       }
       this.onSettled();
     }
+    this.isLoading = false;
   }
 }
