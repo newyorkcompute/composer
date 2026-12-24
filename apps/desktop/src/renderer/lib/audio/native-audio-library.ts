@@ -92,6 +92,7 @@ export class NativeAudioLibrary {
     for (let next = this.nextToLoad(); next; next = this.nextToLoad()) {
       const key = clipAudioKey(next);
       try {
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- what comes next can change
         const buffer = await loadClipAudio(next);
         const sides = Array.from({ length: Math.min(2, buffer.numberOfChannels) }, (_, side) =>
           buffer.getChannelData(side),

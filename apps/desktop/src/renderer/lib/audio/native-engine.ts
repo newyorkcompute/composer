@@ -455,8 +455,9 @@ export class NativeEngine {
   }
 
   private checkWaiting(): void {
-    const ready = this.waiting.filter(({ isReady }) => isReady());
-    this.waiting = this.waiting.filter((entry) => !ready.includes(entry));
-    for (const { resolve } of ready) resolve();
+    for (const entry of this.waiting.splice(0)) {
+      if (entry.isReady()) entry.resolve();
+      else this.waiting.push(entry);
+    }
   }
 }
