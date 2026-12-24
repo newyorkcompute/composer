@@ -1,6 +1,6 @@
 import type { Beat, MidiNote } from "@composer/song";
 import { wrapBeatAtCycleEnd, type CycleBeatRange } from "./playback-cycle";
-import type { SongPosition } from "./playback-engine";
+import type { SongPosition } from "./audio-engine-types";
 
 const BEAT_EPSILON = 1e-3;
 

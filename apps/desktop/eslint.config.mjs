@@ -50,6 +50,30 @@ export default defineConfig([
     },
   },
   {
+    // Everything outside lib/audio makes sound through one interface, so that the
+    // engine behind it can be replaced.
+    files: ["src/renderer/**/*.{ts,tsx}", "**/src/renderer/**/*.{ts,tsx}"],
+    ignores: ["**/lib/audio/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: [
+                "tone",
+                "**/audio/playback-engine",
+                "**/audio/bounce-engine",
+                "**/audio/live-audio-context",
+              ],
+              message: "Use audioEngine from @/lib/audio/audio-engine instead.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
     // Copying props or state into more state renders twice and can go stale.
     // Compute the value while rendering instead. React Doctor covers the other
     // hook rules. https://react.dev/learn/you-might-not-need-an-effect

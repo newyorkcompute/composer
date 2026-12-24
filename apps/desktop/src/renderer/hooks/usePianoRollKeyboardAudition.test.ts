@@ -11,8 +11,8 @@ const { auditionMidiNoteOn, auditionMidiNoteOff } = vi.hoisted(() => ({
   auditionMidiNoteOff: vi.fn(),
 }));
 
-vi.mock("@/lib/audio/playback-engine", () => ({
-  playbackEngine: {
+vi.mock("@/lib/audio/audio-engine", () => ({
+  audioEngine: {
     auditionMidiNoteOn,
     auditionMidiNoteOff,
   },

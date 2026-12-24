@@ -1,7 +1,7 @@
 "use client";
 
 import { useDraftValue } from "@/hooks/useDraftValue";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import type { StoreAction } from "@composer/song";
 import { DeviceKnob } from "./DeviceKnob";
 
@@ -31,7 +31,7 @@ function SendKnob({
       onBegin={clearDraft}
       onPreview={(next) => {
         setDraft(next);
-        playbackEngine.previewSend(channelId, effectId, next);
+        audioEngine.previewSend(channelId, effectId, next);
       }}
       onCommit={(next) => {
         clearDraft();
@@ -39,7 +39,7 @@ function SendKnob({
       }}
       onCancel={() => {
         clearDraft();
-        playbackEngine.previewSend(channelId, effectId, amount);
+        audioEngine.previewSend(channelId, effectId, amount);
       }}
     />
   );

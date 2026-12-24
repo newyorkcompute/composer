@@ -15,7 +15,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import { projectEndBeat, snapBeatForMode } from "@composer/song/clip-edit";
 import {
   hideAutomationLane,
@@ -86,7 +86,7 @@ export function TrackAutomationPopover({
       const lane = getAutomationLane(track.automation, target);
       if (lane && lane.points.length >= MAX_AUTOMATION_POINTS_PER_LANE) return;
       const beat = snapBeatForMode(
-        Math.min(endBeat, Math.max(0, playbackEngine.getCurrentBeat())),
+        Math.min(endBeat, Math.max(0, audioEngine.getCurrentBeat())),
         snapMode,
         barBeats(project.timeSignature),
       );

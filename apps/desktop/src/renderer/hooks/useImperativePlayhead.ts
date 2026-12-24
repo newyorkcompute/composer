@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, type RefObject } from "react";
 import { beatToPx, HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 
 export type ImperativePlayheadOptions = {
   pixelsPerBeat: number;
@@ -34,7 +34,7 @@ function paintPlayhead(
   el.style.transform = playheadTransform(beatToPx(mappedBeat, pixelsPerBeat));
 }
 
-/** Imperatively positions a playhead element from playbackEngine without React state. */
+/** Imperatively positions a playhead element from audioEngine without React state. */
 export function useImperativePlayhead(
   playheadRef: RefObject<HTMLElement | null>,
   { pixelsPerBeat, mapBeat, onBeat }: ImperativePlayheadOptions,
@@ -48,8 +48,8 @@ export function useImperativePlayhead(
       onBeat?.(projectBeat);
     };
 
-    syncBeat(playbackEngine.getCurrentBeat());
-    return playbackEngine.subscribe((snapshot) => {
+    syncBeat(audioEngine.getCurrentBeat());
+    return audioEngine.subscribe((snapshot) => {
       syncBeat(snapshot.currentBeat);
     });
   }, [playheadRef, pixelsPerBeat, mapBeat, onBeat]);

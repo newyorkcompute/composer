@@ -18,7 +18,7 @@ import { useProjectContent } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
 import { useImperativePlayhead } from "@/hooks/useImperativePlayhead";
 import { useTimelineRulerDrag } from "@/hooks/useTimelineRulerDrag";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import { barsToBeats, type TimeSignature } from "@composer/song";
 
 function TimelineRulerPlayhead({
@@ -129,7 +129,7 @@ export function TimelineRuler() {
           break;
         case "ArrowLeft":
           nextBeat = stepSeekBeat(
-            playbackEngine.getCurrentBeat(),
+            audioEngine.getCurrentBeat(),
             -1,
             timeSignature,
             maxBeat,
@@ -138,7 +138,7 @@ export function TimelineRuler() {
           break;
         case "ArrowRight":
           nextBeat = stepSeekBeat(
-            playbackEngine.getCurrentBeat(),
+            audioEngine.getCurrentBeat(),
             1,
             timeSignature,
             maxBeat,

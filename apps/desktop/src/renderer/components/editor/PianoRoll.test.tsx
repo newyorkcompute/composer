@@ -9,8 +9,8 @@ import {
 import { ProjectStoreProvider } from "@/hooks/useProjectStore";
 import { PianoRoll } from "./PianoRoll";
 
-vi.mock("@/lib/audio/playback-engine", () => ({
-  playbackEngine: {
+vi.mock("@/lib/audio/audio-engine", () => ({
+  audioEngine: {
     getCurrentBeat: () => 0,
     subscribe: () => () => undefined,
   },

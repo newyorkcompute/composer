@@ -14,7 +14,7 @@ const keyboards = vi.hoisted(() => ({
   listener: undefined as ((event: MidiKeyEvent) => void) | undefined,
 }));
 
-vi.mock("@/lib/audio/playback-engine", () => ({ playbackEngine: engine }));
+vi.mock("@/lib/audio/audio-engine", () => ({ audioEngine: engine }));
 vi.mock("@/lib/midi/midi-keyboards", () => ({
   midiKeyboards: {
     connect: () => Promise.reject(new Error("unavailable")),

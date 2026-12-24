@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef } from "react";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import { resolvePianoRollAuditionTrackId } from "@/lib/editor/piano-roll-audition";
 import { midiKeyboards } from "@/lib/midi/midi-keyboards";
 import type { Project } from "@composer/song";
@@ -18,7 +18,7 @@ export function useMidiKeyboard(project: Project): void {
     const heldOn = new Map<number, string>();
     const release = (pitch: number) => {
       const trackId = heldOn.get(pitch);
-      if (trackId) playbackEngine.auditionMidiNoteOff(trackId, pitch);
+      if (trackId) audioEngine.auditionMidiNoteOff(trackId, pitch);
       heldOn.delete(pitch);
     };
 
@@ -28,7 +28,7 @@ export function useMidiKeyboard(project: Project): void {
       const trackId = resolvePianoRollAuditionTrackId(projectRef.current, null);
       if (!trackId) return;
       heldOn.set(pitch, trackId);
-      playbackEngine.auditionMidiNoteOn(trackId, pitch, velocity);
+      audioEngine.auditionMidiNoteOn(trackId, pitch, velocity);
     });
     // Without MIDI there is nothing to play. Recording reports the problem when it matters.
     midiKeyboards.connect().catch(() => undefined);

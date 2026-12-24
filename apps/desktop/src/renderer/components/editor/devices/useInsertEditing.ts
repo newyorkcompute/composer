@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import type { DeviceChannel, StoreAction } from "@composer/song";
 import { trackInsertsSignature, type TrackInserts } from "@composer/song/track-inserts";
 
@@ -51,14 +51,14 @@ export function useInsertEditing(
     preview(next) {
       if (isCancelledRef.current || channel.locked) return;
       setCurrentDraft(next);
-      playbackEngine.previewInserts(channel.id, next);
+      audioEngine.previewInserts(channel.id, next);
     },
     commit,
     cancel() {
       if (!draftRef.current) return;
       isCancelledRef.current = true;
       setCurrentDraft(null);
-      playbackEngine.previewInserts(channel.id, channel.inserts);
+      audioEngine.previewInserts(channel.id, channel.inserts);
     },
   };
 }
