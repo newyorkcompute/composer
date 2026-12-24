@@ -1,21 +1,22 @@
 "use client";
 
-import type { PointerEvent as ReactPointerEvent } from "react";
+import type { PointerEvent as ReactPointerEvent, RefObject } from "react";
 import {
   VELOCITY_LANE_HEIGHT,
   velocityToBarHeight,
 } from "@/lib/editor/piano-roll-velocity-lane";
-import { beatToPx } from "@/lib/editor/zoom";
+import { beatToPx, previewScaledCssPx } from "@/lib/editor/zoom";
 import type { MidiNote } from "@/lib/project";
 import { cn } from "@/lib/utils";
 
 export type PianoRollVelocityLaneProps = {
+  /** The grid scrolls and zooms this through it, so the two move in the same frame. */
+  laneRef: RefObject<HTMLDivElement | null>;
   notes: readonly MidiNote[];
   selectedNoteIdSet: ReadonlySet<string>;
   clipStartBeat: number;
   pixelsPerBeat: number;
   contentWidth: number;
-  scrollLeft: number;
   beatGridImage: string;
   isNotesEditable: boolean;
   /** Left out when the clip is a preview, whose notes can't be selected. */
@@ -27,12 +28,12 @@ export type PianoRollVelocityLaneProps = {
  * velocity, and the header's slider changes it from the keyboard.
  */
 export function PianoRollVelocityLane({
+  laneRef,
   notes,
   selectedNoteIdSet,
   clipStartBeat,
   pixelsPerBeat,
   contentWidth,
-  scrollLeft,
   beatGridImage,
   isNotesEditable,
   onPointerDown,
@@ -48,10 +49,10 @@ export function PianoRollVelocityLane({
         aria-hidden
       >
         <div
+          ref={laneRef}
           className={cn("editor-velocity-lane", !isNotesEditable && "is-read-only")}
           style={{
-            "--lane-width": `${contentWidth}px`,
-            "--lane-shift": `translateX(${-scrollLeft}px)`,
+            "--lane-width": previewScaledCssPx(contentWidth),
             "--beat-grid-image": beatGridImage,
           }}
           onPointerDown={onPointerDown}
@@ -64,7 +65,9 @@ export function PianoRollVelocityLane({
                 selectedNoteIdSet.has(note.id) && "is-selected",
               )}
               style={{
-                "--bar-left": `${beatToPx(note.startBeat - clipStartBeat, pixelsPerBeat)}px`,
+                "--bar-left": previewScaledCssPx(
+                  beatToPx(note.startBeat - clipStartBeat, pixelsPerBeat),
+                ),
                 "--bar-height": `${velocityToBarHeight(note.velocity)}px`,
               }}
             />

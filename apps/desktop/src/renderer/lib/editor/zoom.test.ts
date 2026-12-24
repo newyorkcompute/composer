@@ -24,6 +24,7 @@ import {
   pointerXToContentPx,
   previewScaledCssPx,
   pxToBeat,
+  rulerBarLines,
   rulerLabelStep,
   stepSeekBeat,
   stepZoom,
@@ -75,7 +76,7 @@ describe("beat/px conversions", () => {
 describe("beatGridBackground", () => {
   it("draws one vertical line per beat", () => {
     const background = beatGridBackground(24, 1);
-    expect(background).toContain("23px");
+    expect(background).toContain("calc(24px");
     expect(background).toContain("var(--border-subtle)");
     expect(background).toContain("repeating-linear-gradient");
   });
@@ -107,6 +108,14 @@ describe("barGridBackground", () => {
     const background = barGridBackground(SIX_EIGHT, 24);
     expect(background).toContain("72px");
     expect(background).toContain("12px");
+  });
+
+  it("starts each line where the ruler's line for that bar starts", () => {
+    const stops = (background: string) =>
+      background.replaceAll(/color-mix\([^)]*\)[^)]*\)/g, "COLOR").split("), repeating")[0];
+    const grid = barGridBackground(FOUR_FOUR, 8);
+    expect(stops(grid)).toContain("90deg, COLOR 0, COLOR 1px, transparent 1px");
+    expect(stops(rulerBarLines(32))).toBe(stops(grid));
   });
 
   it("removes fine grid layers while zooming out", () => {

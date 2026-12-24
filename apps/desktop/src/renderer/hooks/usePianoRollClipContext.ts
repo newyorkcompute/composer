@@ -60,7 +60,6 @@ export type PianoRollClipContext = {
   selectedSourceDuration: number;
   selectedSourceBounds: { startBeat: number; durationBeats: number } | null;
   clipPixelWidth: number;
-  scrollLeft: number;
   viewportWidth: number;
   gridScrollTop: number;
   gridViewportHeight: number;
@@ -436,7 +435,6 @@ export function usePianoRollClipContext(
     selectedSourceDuration,
     selectedSourceBounds,
     clipPixelWidth,
-    scrollLeft,
     viewportWidth,
     gridScrollTop,
     gridViewportHeight,

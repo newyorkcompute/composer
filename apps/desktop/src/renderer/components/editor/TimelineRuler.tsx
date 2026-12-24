@@ -7,14 +7,11 @@ import {
   beatToPx,
   formatSeekAriaValue,
   previewScaledCssPx,
-  rulerLabelStep,
+  rulerBarLines,
   stepSeekBeat,
 } from "@/lib/editor/zoom";
-import {
-  barRangeLength,
-  visibleBarRange,
-} from "@/lib/editor/viewport-window";
-import { useHorizontalScrollViewport } from "@/hooks/useHorizontalScrollViewport";
+import { barRangeLength } from "@/lib/editor/viewport-window";
+import { useVisibleRulerBars } from "@/hooks/useVisibleRulerBars";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectContent } from "@/hooks/useProjectStore";
@@ -70,30 +67,19 @@ export function TimelineRuler() {
   const totalWidth = barToPx(project.lengthBars, beatsPerBar, pixelsPerBeat);
 
   const rulerRef = useRef<HTMLDivElement>(null);
-  const { scrollLeft, viewportWidth } = useHorizontalScrollViewport({
-    contentRef: rulerRef,
-  });
-  const visibleBars = useMemo(() => {
-    const { startBar, endBar } = visibleBarRange(
-      scrollLeft,
-      viewportWidth,
-      pixelsPerBeat,
-      beatsPerBar,
-      project.lengthBars,
-    );
-    const count = barRangeLength({ startBar, endBar });
-    return Array.from({ length: count }, (_, index) => startBar + index);
-  }, [
+  const { barRange, labelStep } = useVisibleRulerBars(
+    rulerRef,
     beatsPerBar,
-    pixelsPerBeat,
     project.lengthBars,
-    scrollLeft,
-    viewportWidth,
-  ]);
-  const labelStep = useMemo(() => {
-    const pixelsPerBar = beatsPerBar * pixelsPerBeat;
-    return rulerLabelStep(pixelsPerBar);
-  }, [beatsPerBar, pixelsPerBeat]);
+  );
+  const labeledBars = useMemo(
+    () =>
+      Array.from(
+        { length: barRangeLength(barRange) },
+        (_, index) => barRange.startBar + index,
+      ).filter((bar) => bar % labelStep === 0),
+    [barRange, labelStep],
+  );
 
   const rangeContext = useMemo(
     () => ({
@@ -172,7 +158,10 @@ export function TimelineRuler() {
   return (
     <div
       className="editor-ruler"
-      style={{ "--ruler-width": previewScaledCssPx(totalWidth) }}
+      style={{
+        "--ruler-width": previewScaledCssPx(totalWidth),
+        "--ruler-bar-lines": rulerBarLines(barToPx(1, beatsPerBar, pixelsPerBeat)),
+      }}
     >
       <div
         ref={rulerRef}
@@ -191,23 +180,20 @@ export function TimelineRuler() {
         onClick={handleClick}
         onKeyDown={handleKeyDown}
       >
-        {visibleBars.map((bar) => {
-          const shouldShowLabel = bar === 0 || bar % labelStep === 0;
-          return (
-            <div
-              key={bar}
-              className="editor-ruler-tick"
-              style={{
-                "--ruler-tick-left": previewScaledCssPx(
-                  barToPx(bar, beatsPerBar, pixelsPerBeat),
-                ),
-              }}
-              aria-hidden
-            >
-              {shouldShowLabel && <span>{bar + 1}</span>}
-            </div>
-          );
-        })}
+        {labeledBars.map((bar) => (
+          <div
+            key={bar}
+            className="editor-ruler-tick"
+            style={{
+              "--ruler-tick-left": previewScaledCssPx(
+                barToPx(bar, beatsPerBar, pixelsPerBeat),
+              ),
+            }}
+            aria-hidden
+          >
+            <span>{bar + 1}</span>
+          </div>
+        ))}
 
         <TimelineRulerPlayhead
           rulerRef={rulerRef}

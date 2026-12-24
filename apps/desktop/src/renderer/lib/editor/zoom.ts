@@ -202,6 +202,14 @@ export function computeVerticalZoomScroll(
   return Math.max(0, rowAtCursor * newRowHeight - cursorYInViewport);
 }
 
+/**
+ * A 1px line at the start of every period, where ruler ticks, clips and notes start too.
+ * Follows the inherited zoom preview, so lines keep up while zooming.
+ */
+function repeatingLines(periodPx: number, color: string): string {
+  return `repeating-linear-gradient(90deg, ${color} 0, ${color} 1px, transparent 1px, transparent ${previewScaledCssPx(periodPx)})`;
+}
+
 const MIN_GRID_STEP_PX = 6;
 
 /** Piano roll grid: a line per beat, and fainter lines for finer snap steps with room to show. */
@@ -210,49 +218,34 @@ export function beatGridBackground(
   beatLength: number,
   snapBeats: number | null = null,
 ): string {
-  const gridLine = (period: number, color: string) => {
-    const lineStart = Math.max(0, period - 1);
-    return `repeating-linear-gradient(90deg, transparent 0, transparent ${lineStart}px, ${color} ${lineStart}px, ${color} ${period}px)`;
-  };
-  const beatLines = gridLine(beatLength * pixelsPerBeat, "var(--border-subtle)");
+  const beatLines = repeatingLines(beatLength * pixelsPerBeat, "var(--border-subtle)");
   if (snapBeats === null || snapBeats >= beatLength) return beatLines;
 
   const stepPx = snapBeats * pixelsPerBeat;
   if (stepPx < MIN_GRID_STEP_PX) return beatLines;
-  const stepLines = gridLine(
+  const stepLines = repeatingLines(
     stepPx,
     "color-mix(in oklab, var(--border-subtle) 50%, transparent)",
   );
   return `${beatLines}, ${stepLines}`;
 }
 
+/** The timeline ruler's bar lines, drawn the way the arrangement grid draws its own. */
+export function rulerBarLines(barPx: number): string {
+  return repeatingLines(barPx, "color-mix(in oklab, var(--color-ruler-mark) 28%, transparent)");
+}
+
 export function barGridBackground(timeSignature: TimeSignature, pixelsPerBeat: number): string {
-  const gridLine = (period: number, color: string) => {
-    const scaledPeriod = `calc(${period}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
-    const lineStart = `calc(${period}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1) - 1px)`;
-    return `repeating-linear-gradient(90deg, transparent 0, transparent ${lineStart}, ${color} ${lineStart}, ${color} ${scaledPeriod})`;
-  };
+  const gridLine = (period: number, strength: number) =>
+    repeatingLines(
+      period,
+      `color-mix(in oklab, var(--color-grid-line) ${strength}%, transparent)`,
+    );
 
-  const barPeriod = barBeats(timeSignature) * pixelsPerBeat;
   const beatPeriod = countedBeatLength(timeSignature) * pixelsPerBeat;
-  const sixteenthPeriod = pixelsPerBeat / 4;
-  const layers = [
-    gridLine(barPeriod, "color-mix(in oklab, var(--color-grid-line) 48%, transparent)"),
-  ];
-
-  if (beatPeriod >= 12) {
-    layers.push(
-      gridLine(beatPeriod, "color-mix(in oklab, var(--color-grid-line) 26%, transparent)"),
-    );
-  }
-  if (pixelsPerBeat >= DEFAULT_PIXELS_PER_BEAT) {
-    layers.push(
-      gridLine(
-        sixteenthPeriod,
-        "color-mix(in oklab, var(--color-grid-line) 13%, transparent)",
-      ),
-    );
-  }
+  const layers = [gridLine(barBeats(timeSignature) * pixelsPerBeat, 48)];
+  if (beatPeriod >= 12) layers.push(gridLine(beatPeriod, 26));
+  if (pixelsPerBeat >= DEFAULT_PIXELS_PER_BEAT) layers.push(gridLine(pixelsPerBeat / 4, 13));
 
   return layers.join(", ");
 }

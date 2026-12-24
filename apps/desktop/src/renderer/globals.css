@@ -852,6 +852,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   overflow-y: hidden;
   flex: 1;
   min-width: 0;
+  /* As far as the arrangement can scroll when its 10px scrollbar takes room beside it. */
+  padding-right: 10px;
   scrollbar-width: none;
 }
 
@@ -1136,11 +1138,20 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   top: var(--editor-cycle-lane-height);
   bottom: 0;
   z-index: 5;
-  border-left: 1px solid color-mix(in oklab, var(--color-ruler-mark) 28%, transparent);
-  padding-left: 0.25rem;
+  padding-left: calc(0.25rem + 1px);
   font-size: var(--type-caption-size);
   color: var(--color-ruler-mark);
   font-family: var(--font-family-mono);
+  pointer-events: none;
+}
+
+/* The same kind of gradient as the grid below, so the two round to the same pixels. */
+.editor-ruler-interactive::after {
+  content: "";
+  position: absolute;
+  inset: var(--editor-cycle-lane-height) 0 0;
+  background: var(--ruler-bar-lines);
+  background-repeat: no-repeat;
   pointer-events: none;
 }
 
@@ -2250,7 +2261,9 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-clip-area {
   position: relative;
   width: var(--clip-area-width);
+  /* Without no-repeat, Chromium tiles a grid of fractional width and blurs its lines. */
   background: var(--clip-area-background);
+  background-repeat: no-repeat;
   min-height: 100%;
 }
 
@@ -3575,8 +3588,9 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   position: relative;
   width: var(--lane-width);
   height: 100%;
-  transform: var(--lane-shift);
+  transform: translateX(var(--time-scroll-x, 0px));
   background-image: var(--beat-grid-image);
+  background-repeat: no-repeat;
   cursor: ns-resize;
   touch-action: none;
 }
@@ -3631,11 +3645,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-piano-roll-ruler {
   position: relative;
   width: var(--ruler-width);
-  transform: var(--ruler-shift);
+  transform: translateX(var(--time-scroll-x, 0px));
   background-image: var(--ruler-grid);
   height: 24px;
   background-color: var(--color-bg-ruler);
-  background-repeat: repeat;
+  background-repeat: no-repeat;
   will-change: transform;
 }
 
@@ -4090,6 +4104,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   position: absolute;
   inset: 0;
   background-image: var(--beat-grid-image);
+  background-repeat: no-repeat;
   pointer-events: none;
   z-index: 0;
 }

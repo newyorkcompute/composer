@@ -1,13 +1,15 @@
 "use client";
 
+import type { RefObject } from "react";
 import { PIANO_KEYBOARD_WIDTH } from "@/lib/editor/piano-roll";
 import type { PianoRollRulerTick } from "@/lib/editor/piano-roll";
-import { beatToPx } from "@/lib/editor/zoom";
+import { beatToPx, previewScaledCssPx } from "@/lib/editor/zoom";
 import { cn } from "@/lib/utils";
 
 export type PianoRollRulerProps = {
+  /** The grid scrolls and zooms this through it, so the two move in the same frame. */
+  rulerRef: RefObject<HTMLDivElement | null>;
   contentWidth: number;
-  scrollLeft: number;
   beatGridBackgroundImage: string;
   hasSelectedClip: boolean;
   rulerTicks: readonly PianoRollRulerTick[];
@@ -15,8 +17,8 @@ export type PianoRollRulerProps = {
 };
 
 export function PianoRollRuler({
+  rulerRef,
   contentWidth,
-  scrollLeft,
   beatGridBackgroundImage,
   hasSelectedClip,
   rulerTicks,
@@ -32,13 +34,13 @@ export function PianoRollRuler({
 
       <div className="editor-piano-roll-ruler-scroll" aria-hidden>
         <div
+          ref={rulerRef}
           className={cn(
             "editor-piano-roll-ruler",
             !hasSelectedClip && "is-empty",
           )}
           style={{
-            "--ruler-width": `${contentWidth}px`,
-            "--ruler-shift": `translateX(${-scrollLeft}px)`,
+            "--ruler-width": previewScaledCssPx(contentWidth),
             "--ruler-grid": beatGridBackgroundImage,
           }}
         >
@@ -48,7 +50,9 @@ export function PianoRollRuler({
                 key={tick.barNumber}
                 className="editor-piano-roll-ruler-tick"
                 style={{
-                  "--ruler-tick-left": `${beatToPx(tick.localBeat, pixelsPerBeat)}px`,
+                  "--ruler-tick-left": previewScaledCssPx(
+                    beatToPx(tick.localBeat, pixelsPerBeat),
+                  ),
                 }}
               >
                 <span>{tick.barNumber}</span>
