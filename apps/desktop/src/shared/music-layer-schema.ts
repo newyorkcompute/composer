@@ -13,8 +13,14 @@ export const musicLayerPromptSchema = z.object({
   otherParts: z.string().trim().min(1).max(300),
 });
 
+export const musicLayerVoiceSchema = z
+  .object({ lyrics: z.string().trim().min(1).max(1500).optional() })
+  .strict();
+
 export const musicLayerRequestSchema = musicLayerPromptSchema
   .extend({
+    /** Set when the part is sung. Lyria writes the words when there are none. */
+    voice: musicLayerVoiceSchema.optional(),
     requestId: musicRequestIdSchema,
     /** A mix of the selected bars, without the new part. */
     wav: z
