@@ -41,6 +41,7 @@ import {
   withSolo,
   withTidyGroups,
 } from "./track-groups";
+import { removeSharedEffect, updateSharedEffect, withSend } from "./shared-effects";
 import { trackInsertsSignature } from "@composer/desktop/shared/track-inserts";
 import {
   clearAutomationLane,
@@ -168,6 +169,25 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
 
     case "UNGROUP_TRACKS":
       return withCommitted(state, (project) => ungroupTracks(project, action.groupId));
+
+    case "ADD_SHARED_EFFECT":
+      return withCommitted(state, (project) => ({
+        ...project,
+        sharedEffects: [...project.sharedEffects, action.effect],
+      }));
+
+    case "UPDATE_SHARED_EFFECT":
+      return withCommitted(state, (project) =>
+        updateSharedEffect(project, action.effectId, action.changes),
+      );
+
+    case "REMOVE_SHARED_EFFECT":
+      return withCommitted(state, (project) => removeSharedEffect(project, action.effectId));
+
+    case "SET_SEND":
+      return withCommitted(state, (project) =>
+        withSend(project, action.channelId, action.effectId, action.amount),
+      );
 
     case "SET_TRACK_VOLUME":
       return withCommitted(state, (project) => ({

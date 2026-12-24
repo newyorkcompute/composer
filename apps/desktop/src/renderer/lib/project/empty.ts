@@ -12,6 +12,7 @@ export const EMPTY_PROJECT: Project = {
   masterVolume: 1,
   masterInserts: [],
   groups: [],
+  sharedEffects: [],
   sections: [],
   selection: {
     trackIds: [],

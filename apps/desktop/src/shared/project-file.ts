@@ -280,10 +280,13 @@ const legacyV10TrackBaseSchema = trackBaseSchema.extend({
 
 const colorSlotSchema = z.number().int().min(0).max(255);
 
+const sendsSchema = z.record(idSchema, z.number().finite().min(0).max(1));
+
 const currentTrackBaseSchema = trackBaseSchema.extend({
   automation: trackAutomationSchema,
   colorSlot: colorSlotSchema.optional(),
   groupId: idSchema.optional(),
+  sends: sendsSchema.optional(),
 });
 
 const legacyV10MidiTrackSchema = legacyV10TrackBaseSchema.extend({
@@ -421,6 +424,15 @@ const trackGroupSchema = z.object({
   inserts: trackInsertsSchema,
   colorSlot: colorSlotSchema,
   collapsed: z.boolean(),
+  sends: sendsSchema.optional(),
+});
+
+const sharedEffectSchema = trackGroupSchema.pick({
+  id: true,
+  name: true,
+  mute: true,
+  volume: true,
+  inserts: true,
 });
 
 export const projectSchema = z.object({
@@ -435,6 +447,7 @@ export const projectSchema = z.object({
   masterInserts: trackInsertsSchema.default([]),
   tracks: z.array(trackSchema).max(MAX_PROJECT_TRACKS),
   groups: z.array(trackGroupSchema).max(MAX_PROJECT_TRACKS).default([]),
+  sharedEffects: z.array(sharedEffectSchema).max(MAX_PROJECT_TRACKS).default([]),
   sections: z.array(sectionSchema).max(256),
   selection: selectionSchema,
   removedTakeAssets: z.array(audioAssetPathSchema).max(10_000).optional(),
@@ -746,6 +759,7 @@ function migrateProjectToV11(project: LegacyV10Project): LegacyV11Project {
     ...project,
     masterInserts: [],
     groups: [],
+    sharedEffects: [],
     tracks: project.tracks.map((track) => ({
       ...track,
       automation: [],
@@ -768,6 +782,10 @@ function canonicalizeProjectForSave(project: Project): Project {
     ...project,
     masterInserts: cloneTrackInserts(project.masterInserts),
     groups: project.groups.map((group) => ({ ...group, inserts: cloneTrackInserts(group.inserts) })),
+    sharedEffects: project.sharedEffects.map((effect) => ({
+      ...effect,
+      inserts: cloneTrackInserts(effect.inserts),
+    })),
     tracks: project.tracks.map((track) => {
       const inserts = cloneTrackInserts(track.inserts);
       const automation = cloneTrackAutomation(track.automation);

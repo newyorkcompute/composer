@@ -24,7 +24,8 @@ import {
   type TrackInserts,
   type TrackInsertType,
 } from "@composer/desktop/shared/track-inserts";
-import { GroupBus } from "./group-bus";
+import { ChannelSends } from "./channel-sends";
+import { MixBus } from "./mix-bus";
 import { TrackInsertChain, type TrackInsertChainOptions } from "./track-insert-chain";
 import { TrackPanner } from "./track-panner";
 import { TrackSynths } from "./track-synths";
@@ -462,15 +463,23 @@ async function renderSchedule(
       masterChain.output.connect(master);
       const insertChains = [masterChain];
 
-      const groupInputs = new Map<string | undefined, Tone.ToneAudioNode>();
-      for (const group of schedule.groups) {
-        const bus = new GroupBus(
-          group,
+      const createBus = (channel: { id: string; inserts: TrackInserts; volume: number }) => {
+        const bus = new MixBus(
+          channel,
           schedule.secondsPerBeat,
           masterChain.input,
-          insertChainOptions(group.id),
+          insertChainOptions(channel.id),
         );
         insertChains.push(bus.insertChain);
+        return bus;
+      };
+      const effectBuses = new Map(
+        schedule.sharedEffects.map((effect) => [effect.id, createBus(effect)]),
+      );
+      const groupInputs = new Map<string | undefined, Tone.ToneAudioNode>();
+      for (const group of schedule.groups) {
+        const bus = createBus(group);
+        new ChannelSends(bus.output).sync(group.sends, effectBuses);
         groupInputs.set(group.id, bus.insertChain.input);
       }
 
@@ -484,6 +493,7 @@ async function renderSchedule(
         panner.output.connect(automationGain);
         automationGain.connect(volume);
         volume.connect(groupInputs.get(channel.groupId) ?? masterChain.input);
+        new ChannelSends(volume).sync(channel.sends, effectBuses);
         destinations.set(channel.trackId, insertChain.input);
         applyTrackAutomationSchedule({
           volumeParam: automationGain.gain,

@@ -161,6 +161,17 @@ export const SCENES = [
     close: (page) => press(page, "button", "Group 1 tracks"),
   },
   {
+    id: "shared-effect",
+    open: async (page) => {
+      await press(page, "button", "Add track or import");
+      await press(page, "menuitem", "Shared reverb");
+      const send = await page.waitForSelector(find("slider", "Keys"));
+      await send.press("End");
+    },
+    shows: find("group", "Shared reverb effect"),
+    close: (page) => press(page, "button", "Collapse devices"),
+  },
+  {
     id: "on-screen-keyboard",
     open: (page) => press(page, "button", "On-screen keyboard"),
     shows: find("button", "Octave up"),

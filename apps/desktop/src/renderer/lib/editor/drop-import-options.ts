@@ -48,7 +48,7 @@ export function resolveArrangementDrop(
   });
 
   // The first sound starts the song, wherever in the empty grid it lands.
-  const isFirstSound = params.rows.length === 0 && placement.overArrangement;
+  const isFirstSound = params.rows.every(({ kind }) => kind === "effect") && placement.overArrangement;
   const startBeat = isFirstSound
     ? 0
     : placement.startBeat === null

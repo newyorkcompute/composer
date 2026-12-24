@@ -169,6 +169,9 @@ export const DEFAULT_AUDIO_CLIP_FIELDS = {
   | "fadeOutAnchorBeats"
 >;
 
+/** How much goes into each shared effect, 0–1, by the effect's id. */
+export type Sends = Readonly<Record<string, number>>;
+
 export interface TrackBase {
   id: TrackId;
   name: string;
@@ -183,6 +186,7 @@ export interface TrackBase {
   colorSlot?: number;
   /** The group it plays through, if any. The tracks of a group are next to each other. */
   groupId?: string;
+  sends?: Sends;
 }
 
 export type TrackMix = Pick<TrackBase, "volume" | "pan" | "inserts" | "automation">;
@@ -211,6 +215,16 @@ export interface TrackGroup {
   colorSlot: number;
   /** Shows as one row, without its tracks. */
   collapsed: boolean;
+  sends?: Sends;
+}
+
+/** An effect that several tracks play into, like one reverb for the whole band. */
+export interface SharedEffect {
+  id: string;
+  name: string;
+  mute: boolean;
+  volume: number;
+  inserts: TrackInserts;
 }
 
 export interface Section {
@@ -248,6 +262,7 @@ export interface Project {
   masterInserts: TrackInserts;
   tracks: readonly Track[];
   groups: readonly TrackGroup[];
+  sharedEffects: readonly SharedEffect[];
   sections: readonly Section[];
   selection: Selection;
   /** Files of takes the user removed, deleted once nothing can bring them back. */
@@ -350,6 +365,14 @@ export type StoreAction =
     }
   | { type: "SET_GROUP_COLLAPSED"; groupId: string; collapsed: boolean }
   | { type: "UNGROUP_TRACKS"; groupId: string }
+  | { type: "ADD_SHARED_EFFECT"; effect: SharedEffect }
+  | {
+      type: "UPDATE_SHARED_EFFECT";
+      effectId: string;
+      changes: Partial<Pick<SharedEffect, "mute" | "volume">>;
+    }
+  | { type: "REMOVE_SHARED_EFFECT"; effectId: string }
+  | { type: "SET_SEND"; channelId: string; effectId: string; amount: number }
   | { type: "SET_TRACK_VOLUME"; trackId: TrackId; volume: number }
   | { type: "SET_TRACK_PAN"; trackId: TrackId; pan: number }
   | { type: "SET_MASTER_VOLUME"; volume: number }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Group, Plus, Upload, FileAudio, ChevronDown } from "lucide-react";
+import { Group, Plus, Share2, Upload, FileAudio, ChevronDown } from "lucide-react";
 import {
   Menu,
   MenuContent,
@@ -10,20 +10,27 @@ import {
   MenuItemIcon,
   MenuTrigger,
 } from "@/components/ui/menu";
+import { SHARED_EFFECT_TYPES } from "@/lib/project";
+import { TRACK_INSERT_LABELS } from "@composer/desktop/shared/track-inserts";
 
 export function AddTrackMenu({
   onAddMidiTrack,
   onAddAudioTrack,
   onImportMidi,
   onImportAudio,
+  hasTracks,
   onGroupTracks,
+  onAddSharedEffect,
 }: {
   onAddMidiTrack: () => void;
   onAddAudioTrack: () => void;
   onImportMidi: () => void;
   onImportAudio: () => void;
   /** Left out while there are no tracks. */
-  onGroupTracks?: () => void;
+  /** Groups and shared effects need tracks to work on. */
+  hasTracks: boolean;
+  onGroupTracks: () => void;
+  onAddSharedEffect: (type: (typeof SHARED_EFFECT_TYPES)[number]) => void;
 }) {
   const handleAction = (value: string) => {
     switch (value) {
@@ -40,7 +47,7 @@ export function AddTrackMenu({
         void onImportAudio();
         break;
       case "group-tracks":
-        onGroupTracks?.();
+        onGroupTracks();
         break;
     }
   };
@@ -88,13 +95,26 @@ export function AddTrackMenu({
           </MenuItem>
         </MenuGroup>
         <MenuGroup tight>
-          <MenuGroupLabel>Mix</MenuGroupLabel>
-          <MenuItem value="group-tracks" disabled={!onGroupTracks}>
+          <MenuGroupLabel variant="track">Mix</MenuGroupLabel>
+          <MenuItem value="group-tracks" disabled={!hasTracks}>
             <MenuItemIcon>
               <Group size={14} aria-hidden />
             </MenuItemIcon>
             <span>Group tracks…</span>
           </MenuItem>
+          {SHARED_EFFECT_TYPES.map((type) => (
+            <MenuItem
+              key={type}
+              value={type}
+              disabled={!hasTracks}
+              onClick={() => onAddSharedEffect(type)}
+            >
+              <MenuItemIcon>
+                <Share2 size={14} aria-hidden />
+              </MenuItemIcon>
+              <span>Shared {TRACK_INSERT_LABELS[type].toLowerCase()}</span>
+            </MenuItem>
+          ))}
         </MenuGroup>
       </MenuContent>
     </Menu>

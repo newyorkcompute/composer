@@ -30,7 +30,7 @@ function side(above: AudioTrack[], below: AudioTrack[]) {
   const selected = track("selected", 8);
   return clipActionBarSide(
     selected.clips[0]!,
-    arrangementRows({ tracks: [...above, selected, ...below], groups: [] }),
+    arrangementRows({ tracks: [...above, selected, ...below], groups: [], sharedEffects: [] }),
     24,
   );
 }

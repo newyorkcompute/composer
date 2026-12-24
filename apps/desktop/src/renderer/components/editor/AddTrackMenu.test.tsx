@@ -16,6 +16,9 @@ function renderMenu(
     onAddAudioTrack: vi.fn(),
     onImportMidi: vi.fn(),
     onImportAudio: vi.fn(),
+    hasTracks: true,
+    onGroupTracks: vi.fn(),
+    onAddSharedEffect: vi.fn(),
     ...overrides,
   };
 

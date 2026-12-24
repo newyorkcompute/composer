@@ -7,7 +7,6 @@ import {
   type MidiNote,
   type Project,
   type Track,
-  type TrackGroup,
 } from "@/lib/project";
 import { type MeterWaveformValue, type TrackMeterDisplay } from "./meter-levels";
 import { PlaybackMeters } from "./playback-meters";
@@ -74,7 +73,8 @@ import {
   publishTrackInsertWarning,
 } from "./track-insert-warning-store";
 import { TrackPanner } from "./track-panner";
-import { GroupBus } from "./group-bus";
+import { ChannelSends } from "./channel-sends";
+import { MixBus, sharedEffectSound } from "./mix-bus";
 import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
 import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { trackAutomationPlaybackSignature } from "@composer/desktop/shared/track-automation";
@@ -145,6 +145,7 @@ type PlaybackTrackChannel = {
   volume: Tone.Volume;
   /** Where it plays into: its group, or the whole mix. */
   destination: Tone.ToneAudioNode;
+  sends: ChannelSends;
 };
 
 function trackAudibilityById(project: Project | null): Map<string, boolean> {
@@ -199,7 +200,9 @@ class PlaybackEngine {
   private endBeat = 0;
   private master: PlaybackMaster | null = null;
   private trackChannels = new Map<string, PlaybackTrackChannel>();
-  private groupBuses = new Map<string, GroupBus>();
+  private groupBuses = new Map<string, MixBus>();
+  private groupSends = new Map<string, ChannelSends>();
+  private effectBuses = new Map<string, MixBus>();
   private meters = new PlaybackMeters();
   private trackInstrumentIds = new Map<string, InstrumentId>();
   private synths = new TrackSynths();
@@ -348,6 +351,7 @@ class PlaybackEngine {
       automationGain,
       volume,
       destination,
+      sends: new ChannelSends(volume),
     };
     this.trackChannels.set(track.id, channel);
     this.meters.attach(track.id, volume);
@@ -367,40 +371,71 @@ class PlaybackEngine {
     channel.destination = destination;
   }
 
-  private syncGroupBuses(groups: readonly TrackGroup[]): void {
-    for (const group of groups) {
-      const bus = this.groupBuses.get(group.id);
+  /** Groups and shared effects each have a bus. New ones start here, and the others follow the project. */
+  private syncBuses(
+    buses: Map<string, MixBus>,
+    channels: readonly { id: string; inserts: TrackInserts; volume: number }[],
+  ): void {
+    for (const channel of channels) {
+      const bus = buses.get(channel.id);
       if (bus) {
-        bus.sync(group, this.secondsPerBeat);
+        bus.sync(channel, this.secondsPerBeat);
         continue;
       }
-      const newBus = new GroupBus(
-        group,
+      const newBus = new MixBus(
+        channel,
         this.secondsPerBeat,
         this.getMaster().insertChain.input,
-        this.insertChainOptions(group.id),
+        this.insertChainOptions(channel.id),
       );
-      this.groupBuses.set(group.id, newBus);
-      this.meters.attach(group.id, newBus.output);
+      buses.set(channel.id, newBus);
+      this.meters.attach(channel.id, newBus.output);
     }
   }
 
-  /** Once their tracks have moved elsewhere. */
-  private disposeUnusedGroupBuses(groups: readonly TrackGroup[]): void {
-    const kept = new Set(groups.map(({ id }) => id));
-    for (const [id, bus] of this.groupBuses) {
+  /** Once nothing plays into them anymore. */
+  private disposeUnusedBuses(
+    buses: Map<string, MixBus>,
+    channels: readonly { id: string }[],
+  ): void {
+    const kept = new Set(channels.map(({ id }) => id));
+    for (const [id, bus] of buses) {
       if (kept.has(id)) continue;
+      this.groupSends.get(id)?.dispose();
+      this.groupSends.delete(id);
       this.meters.dispose(id);
       bus.dispose();
-      this.groupBuses.delete(id);
+      buses.delete(id);
       clearTrackInsertWarningsForTrack(id);
     }
   }
 
-  /** Anything with devices: a track, a group, or the whole mix. */
+  private syncGroupSends(groups: Project["groups"]): void {
+    for (const { id, sends } of groups) {
+      const bus = this.groupBuses.get(id);
+      if (!bus) continue;
+      const groupSends = this.groupSends.get(id) ?? new ChannelSends(bus.output);
+      this.groupSends.set(id, groupSends);
+      groupSends.sync(sends, this.effectBuses);
+    }
+  }
+
+  /** Play a send that is still being dragged. The next project version replaces it. */
+  previewSend(channelId: string, effectId: string, amount: number): void {
+    const effect = this.effectBuses.get(effectId);
+    const sends = this.trackChannels.get(channelId)?.sends ?? this.groupSends.get(channelId);
+    if (effect) sends?.set(effectId, amount, effect);
+  }
+
+  /** Anything with devices: a track, a group, a shared effect, or the whole mix. */
   private findChannel(channelId: string): { insertChain: TrackInsertChain } | null {
     if (channelId === MASTER_CHANNEL_ID) return this.master;
-    return this.trackChannels.get(channelId) ?? this.groupBuses.get(channelId) ?? null;
+    return (
+      this.trackChannels.get(channelId) ??
+      this.groupBuses.get(channelId) ??
+      this.effectBuses.get(channelId) ??
+      null
+    );
   }
 
   /** Play device settings that are still being dragged. The next project version replaces them. */
@@ -431,6 +466,7 @@ class PlaybackEngine {
       channel.panner.dispose();
       channel.automationGain.dispose();
       channel.volume.dispose();
+      channel.sends.dispose();
     }
     this.trackChannels.delete(trackId);
 
@@ -448,7 +484,8 @@ class PlaybackEngine {
   }
 
   advanceMeter(channelId: string, deltaMs: number): boolean {
-    const isHeard = this.groupBuses.has(channelId) || this.isTrackAudibleById(channelId);
+    const isBus = this.groupBuses.has(channelId) || this.effectBuses.has(channelId);
+    const isHeard = isBus || this.isTrackAudibleById(channelId);
     const sampleAudio = this.state === "playing" && isHeard;
     return this.meters.advance(channelId, deltaMs, sampleAudio);
   }
@@ -519,14 +556,18 @@ class PlaybackEngine {
   ): void {
     this.getMaster().volume.volume.value = Tone.gainToDb(project.masterVolume);
     this.getMaster().syncInserts(project.masterInserts, this.secondsPerBeat);
-    this.syncGroupBuses(project.groups);
+    this.syncBuses(this.groupBuses, project.groups);
+    this.syncBuses(this.effectBuses, project.sharedEffects.map(sharedEffectSound));
+    this.syncGroupSends(project.groups);
     for (const track of project.tracks) {
       const channel = this.getChannel(track);
       channel.volume.volume.value = audibility.get(track.id) ? 0 : -Infinity;
       channel.insertChain.sync(track.inserts, this.secondsPerBeat);
       this.syncTrackDestination(channel, track);
+      channel.sends.sync(track.sends, this.effectBuses);
     }
-    this.disposeUnusedGroupBuses(project.groups);
+    this.disposeUnusedBuses(this.groupBuses, project.groups);
+    this.disposeUnusedBuses(this.effectBuses, project.sharedEffects);
     if (this.state !== "playing") {
       const audioTime = Tone.now();
       for (const track of project.tracks) {
@@ -1520,7 +1561,8 @@ class PlaybackEngine {
     this.stop();
     disposeMetronomeClickBus();
     for (const trackId of [...this.trackChannels.keys()]) this.disposeTrackResources(trackId);
-    this.disposeUnusedGroupBuses([]);
+    this.disposeUnusedBuses(this.groupBuses, []);
+    this.disposeUnusedBuses(this.effectBuses, []);
     this.resources.disposeAll();
     clearAllTrackInsertWarnings();
     this.master?.dispose();

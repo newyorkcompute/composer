@@ -1,0 +1,33 @@
+"use client";
+
+import { sendersOf, type Project, type SharedEffect } from "@/lib/project";
+import { cn } from "@/lib/utils";
+
+/** The arrangement beside a shared effect's header. It says which tracks use the effect. */
+export function SharedEffectLane({
+  effect,
+  project,
+  isSelected,
+  trackRowHeight,
+}: {
+  effect: SharedEffect;
+  project: Project;
+  isSelected: boolean;
+  trackRowHeight: number;
+}) {
+  const users = sendersOf(project).filter(({ sends }) => sends?.[effect.id]);
+  return (
+    <div
+      className={cn("editor-clip-row editor-group-lane", isSelected && "is-selected")}
+      style={{ "--clip-row-height": `${trackRowHeight}px` }}
+      role="group"
+      aria-label={`${effect.name} lane`}
+    >
+      <span className="editor-group-lane-count">
+        {users.length > 0
+          ? `Used by ${users.map(({ name }) => name).join(", ")}`
+          : "No tracks use this yet"}
+      </span>
+    </div>
+  );
+}

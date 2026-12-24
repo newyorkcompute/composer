@@ -9,10 +9,11 @@ import {
   subscribeTrackInsertWarnings,
 } from "@/lib/audio/track-insert-warning-store";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
-import { createSelectTrackSelection } from "@/lib/editor/track-list";
+import { createSelectChannelSelection, createSelectTrackSelection } from "@/lib/editor/track-list";
 import {
   describeChannel,
   groupTracks,
+  sendersOf,
   type DeviceChannel,
   type Project,
   type StoreAction,
@@ -27,6 +28,7 @@ import {
 import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
 import { PanelResizeSeparator } from "../PanelResizeSeparator";
 import { DeviceCard } from "./DeviceCard";
+import { SendsCard } from "./SendsCard";
 import { useDeviceReorder } from "./useDeviceReorder";
 import { useInsertEditing } from "./useInsertEditing";
 
@@ -42,14 +44,53 @@ function LimiterCard() {
   );
 }
 
+type SendsProps = { project: Project; dispatch: (action: StoreAction) => void };
+
+/** On a shared effect: how much each track sends to it. */
+function EffectInputs({ project, effectId, dispatch }: SendsProps & { effectId: string }) {
+  return (
+    <SendsCard
+      title="How much of each track goes in"
+      sends={sendersOf(project).map(({ id, name, sends }) => ({
+        channelId: id,
+        effectId,
+        label: name,
+        amount: sends?.[effectId] ?? 0,
+      }))}
+      dispatch={dispatch}
+    />
+  );
+}
+
+/** On a track or a group: how much it sends to each shared effect. */
+function ChannelSends({ project, channelId, dispatch }: SendsProps & { channelId: string }) {
+  const sender = sendersOf(project).find(({ id }) => id === channelId);
+  if (!sender || project.sharedEffects.length === 0) return null;
+  return (
+    <SendsCard
+      title="Shared effects"
+      sends={project.sharedEffects.map(({ id, name }) => ({
+        channelId,
+        effectId: id,
+        label: name,
+        amount: sender.sends?.[id] ?? 0,
+      }))}
+      dispatch={dispatch}
+    />
+  );
+}
+
 function DeviceRow({
+  project,
   channel,
   dispatch,
 }: {
+  project: Project;
   channel: DeviceChannel;
   dispatch: (action: StoreAction) => void;
 }) {
   const editing = useInsertEditing(channel, dispatch);
+  const isShared = project.sharedEffects.some(({ id }) => id === channel.id);
   const { rowRef, beginDrag, draggedId, ordered } = useDeviceReorder(
     editing.inserts,
     editing.commit,
@@ -59,12 +100,16 @@ function DeviceRow({
 
   return (
     <div ref={rowRef} className="editor-device-row editor-scrollbar">
+      {isShared ? (
+        <EffectInputs project={project} effectId={channel.id} dispatch={dispatch} />
+      ) : null}
       {ordered.map((insert, index) => (
         <DeviceCard
           key={insert.id}
           channelId={channel.id}
           insert={insert}
           editing={editing}
+          isShared={isShared}
           disabled={channel.locked}
           dragging={insert.id === draggedId}
           warning={warnings.find(({ insertId }) => insertId === insert.id)?.message ?? null}
@@ -95,6 +140,7 @@ function DeviceRow({
           </MenuContent>
         </Menu>
       </div>
+      <ChannelSends project={project} channelId={channel.id} dispatch={dispatch} />
       {channel.id === MASTER_CHANNEL_ID ? <LimiterCard /> : null}
     </div>
   );
@@ -156,6 +202,14 @@ export function DevicesPanel({
   panelHeightBounds: { min: number; max: number; default: number };
 }) {
   const group = project.groups.find(({ id }) => id === channel?.id);
+  const effect = project.sharedEffects.find(({ id }) => id === channel?.id);
+  const removeEffect = (effectId: string) => {
+    dispatch({ type: "REMOVE_SHARED_EFFECT", effectId });
+    dispatch({
+      type: "SET_SELECTION",
+      selection: createSelectChannelSelection(MASTER_CHANNEL_ID, project.selection.barRange),
+    });
+  };
 
   return (
     <div
@@ -209,9 +263,19 @@ export function DevicesPanel({
             dispatch={dispatch}
           />
         ) : null}
+        {effect ? (
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={() => removeEffect(effect.id)}
+          >
+            Remove
+          </Button>
+        ) : null}
       </div>
       {channel ? (
-        <DeviceRow key={channel.id} channel={channel} dispatch={dispatch} />
+        <DeviceRow key={channel.id} project={project} channel={channel} dispatch={dispatch} />
       ) : (
         <div className="editor-audio-editor-empty">
           <span>Select a track to see its devices.</span>

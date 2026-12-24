@@ -70,6 +70,14 @@ export async function withSongSession({ executable, workDir }, use) {
           await page.waitForSelector(find("group", "Group 1 group"));
         },
 
+        /** Adds a shared delay that takes all of a track or a group. */
+        async addSharedDelay(from) {
+          await press(page, "button", "Add track or import");
+          await press(page, "menuitem", "Shared delay");
+          const send = await page.waitForSelector(find("slider", from));
+          await send.press("End");
+        },
+
         async setTempo(from, to) {
           await press(page, "button", `Tempo ${from} BPM. Open project settings`);
           const tempo = await page.waitForSelector(find("spinbutton", "Tempo in BPM"));
@@ -88,7 +96,7 @@ export async function withSongSession({ executable, workDir }, use) {
           await page.waitForSelector(find("button", "Unmute track"), { hidden: true });
         },
 
-        /** Plays from the start until both tracks and their group have sounded and the song is in bar 3. */
+        /** Plays from the start until both tracks, their group and the shared effect have sounded and the song is in bar 3. */
         async playToBarThree() {
           await press(page, "button", "Play");
           await page.waitForFunction(
@@ -97,7 +105,7 @@ export async function withSongSession({ executable, workDir }, use) {
               const position = document.querySelector(".editor-transport-readout-fixed");
               return (
                 position.textContent.startsWith("03") &&
-                meters.length === 3 &&
+                meters.length === 4 &&
                 meters.every((meter) => Number(meter.style.getPropertyValue("--meter-peak-right")) > 0.1)
               );
             },

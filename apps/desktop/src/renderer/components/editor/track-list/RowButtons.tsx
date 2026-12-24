@@ -13,7 +13,7 @@ const MIX_BUTTON = {
   solo: { letter: "S", on: "Unsolo", off: "Solo" },
 } as const;
 
-/** Mute or solo for a track or a group. */
+/** Mute or solo for a row in the track list. */
 export function RowMixButton({
   kind,
   noun,
@@ -21,7 +21,7 @@ export function RowMixButton({
   onToggle,
 }: {
   kind: keyof typeof MIX_BUTTON;
-  noun: "track" | "group";
+  noun: "track" | "group" | "effect";
   pressed: boolean;
   onToggle: () => void;
 }) {

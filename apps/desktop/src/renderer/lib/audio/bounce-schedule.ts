@@ -6,6 +6,8 @@ import {
   type Project,
   type Track,
   type TrackGroup,
+  type Sends,
+  type SharedEffect,
 } from "@/lib/project";
 import type { InstrumentId } from "@composer/desktop/shared/instruments";
 import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
@@ -64,6 +66,7 @@ export type BounceTrackChannel = {
   inserts: TrackInserts;
   automation: TrackAutomation;
   groupId?: string;
+  sends?: Sends;
 };
 
 export type BounceSchedule = {
@@ -78,6 +81,8 @@ export type BounceSchedule = {
   channels: readonly BounceTrackChannel[];
   /** The groups that the channels play through. */
   groups: readonly TrackGroup[];
+  /** The shared effects that can be heard. */
+  sharedEffects: readonly SharedEffect[];
   midiEvents: readonly BounceMidiEvent[];
   audioEvents: readonly BounceAudioEvent[];
   requiredAssetPaths: readonly string[];
@@ -177,7 +182,7 @@ export type BounceScheduleOptions = {
   includeTrackIds?: readonly string[];
   /** When true, mute/solo are ignored and included tracks are always scheduled. */
   ignoreMixAudibility?: boolean;
-  /** Stem renders leave out the group and the whole mix, so they can be balanced independently later. */
+  /** Stem renders leave out the group, the shared effects and the whole mix, so they can be balanced independently later. */
   applyMaster?: boolean;
 };
 
@@ -211,6 +216,7 @@ export function buildBounceSchedule(
       inserts: cloneTrackInserts(track.inserts),
       automation: cloneTrackAutomation(track.automation),
       groupId: isMastered ? track.groupId : undefined,
+      sends: isMastered ? track.sends : undefined,
     });
 
     if (track.kind === "midi") {
@@ -240,7 +246,15 @@ export function buildBounceSchedule(
         insertTailSeconds(inserts, secondsPerBeat) + (groupTails.get(groupId) ?? 0),
     ),
   );
-  const effectTailSeconds = trackTailSeconds + insertTailSeconds(masterInserts, secondsPerBeat);
+  const sharedEffects = project.sharedEffects.filter(
+    ({ id, mute }) => !mute && [...channels, ...groups].some(({ sends }) => sends?.[id]),
+  );
+  const sharedTailSeconds = Math.max(
+    0,
+    ...sharedEffects.map(({ inserts }) => insertTailSeconds(inserts, secondsPerBeat)),
+  );
+  const effectTailSeconds =
+    trackTailSeconds + sharedTailSeconds + insertTailSeconds(masterInserts, secondsPerBeat);
 
   return {
     durationSeconds: projectDurationSeconds + effectTailSeconds,
@@ -251,6 +265,7 @@ export function buildBounceSchedule(
     masterInserts,
     channels,
     groups,
+    sharedEffects,
     midiEvents,
     audioEvents,
     requiredAssetPaths: [...assetPaths],

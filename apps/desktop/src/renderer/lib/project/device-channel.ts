@@ -1,8 +1,9 @@
 import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "@composer/desktop/shared/mix-channels";
 import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
+import { withoutDrySound } from "./shared-effects";
 import type { Project, Selection } from "./types";
 
-/** Anything the sound runs through that can hold devices: a track, a group, or the whole mix. */
+/** Anything the sound runs through that can hold devices: a track, a group, a shared effect, or the whole mix. */
 export interface DeviceChannel {
   id: string;
   name: string;
@@ -21,16 +22,19 @@ export function findDeviceChannel(project: Project, channelId: string): DeviceCh
   }
   const group = project.groups.find(({ id }) => id === channelId);
   if (group) return { ...group, locked: false };
+  const effect = project.sharedEffects.find(({ id }) => id === channelId);
+  if (effect) return { ...effect, locked: false };
   return project.tracks.find((track) => track.id === channelId) ?? null;
 }
 
 /** What the devices of a channel work on, or where its sound goes next. */
 export function describeChannel(
-  { tracks, groups }: Pick<Project, "tracks" | "groups">,
+  { tracks, groups, sharedEffects }: Project,
   channelId: string,
 ): string {
   if (channelId === MASTER_CHANNEL_ID) return "Effects on the whole mix";
   if (groups.some(({ id }) => id === channelId)) return "Effects on the group";
+  if (sharedEffects.some(({ id }) => id === channelId)) return "Shared by several tracks";
   const track = tracks.find(({ id }) => id === channelId);
   const group = groups.find(({ id }) => id === track?.groupId);
   return group
@@ -46,7 +50,14 @@ export function withChannelInserts(
   if (channelId === MASTER_CHANNEL_ID) return { ...project, masterInserts: inserts };
   const set = <T extends { id: string; inserts: TrackInserts }>(channel: T): T =>
     channel.id === channelId ? { ...channel, inserts } : channel;
-  return { ...project, tracks: project.tracks.map(set), groups: project.groups.map(set) };
+  return {
+    ...project,
+    tracks: project.tracks.map(set),
+    groups: project.groups.map(set),
+    sharedEffects: project.sharedEffects.map((effect) =>
+      effect.id === channelId ? { ...effect, inserts: withoutDrySound(inserts) } : effect,
+    ),
+  };
 }
 
 /** Selecting a track or a clip closes the channel that was open. */
