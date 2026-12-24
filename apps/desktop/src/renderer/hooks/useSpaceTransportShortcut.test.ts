@@ -1,145 +1,63 @@
 // @vitest-environment jsdom
 import "../../test/setup-react";
-import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEMO_PROJECT } from "@composer/song";
+import { fireEvent, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSpaceTransportShortcut } from "./useSpaceTransportShortcut";
 
-const {
-  play,
-  stop,
-  isPlaying,
-  getCurrentBeat,
-  setCycleConfig,
-  requestRecordStop,
-  locks,
-} = vi.hoisted(() => {
-  const play = vi.fn().mockResolvedValue(undefined);
-  const stop = vi.fn();
-  const isPlaying = vi.fn(() => false);
-  const getCurrentBeat = vi.fn(() => 0);
-  const setCycleConfig = vi.fn();
-  const requestRecordStop = vi.fn();
-  const locks = {
-    bounceActive: false,
-    recordActive: false,
-  };
-  return {
-    play,
-    stop,
-    isPlaying,
-    getCurrentBeat,
-    setCycleConfig,
-    requestRecordStop,
-    locks,
-  };
-});
+const locks = vi.hoisted(() => ({ bounceActive: false }));
+vi.mock("@/lib/audio/bounce-lock", () => ({ isBounceActive: () => locks.bounceActive }));
 
-vi.mock("@/lib/audio/bounce-lock", () => ({
-  isBounceActive: () => locks.bounceActive,
-}));
+const toggle = vi.fn();
+/** False when the shortcut took the key, so that the browser does not press the button. */
+const pressSpace = (target: Element) => fireEvent.keyDown(target, { key: " " });
 
-vi.mock("@/lib/audio/record-lock", () => ({
-  isRecordActive: () => locks.recordActive,
-  requestRecordStop,
-}));
-
-vi.mock("@/lib/audio/playback-engine", () => ({
-  playbackEngine: {
-    play,
-    stop,
-    isPlaying,
-    getCurrentBeat,
-    setCycleConfig,
-  },
-}));
-
-vi.mock("./useArrangementSession", () => ({
-  useArrangementSession: () => ({
-    cycleEnabled: false,
-    cycleRange: null,
-  }),
-}));
-
-vi.mock("./useProjectStore", () => ({
-  useProjectStore: () => ({
-    project: DEMO_PROJECT,
-  }),
-}));
-
-function spaceKey(target: EventTarget = document.body) {
-  const event = new KeyboardEvent("keydown", {
-    key: " ",
-    bubbles: true,
-    repeat: false,
-  });
-  Object.defineProperty(event, "target", { value: target });
-  act(() => {
-    window.dispatchEvent(event);
-  });
-  return event;
+function add(html: string, selector: string): Element {
+  document.body.innerHTML = html;
+  return document.querySelector(selector)!;
 }
 
 describe("useSpaceTransportShortcut", () => {
   beforeEach(() => {
-    play.mockClear();
-    stop.mockClear();
-    requestRecordStop.mockClear();
-    isPlaying.mockReturnValue(false);
+    toggle.mockClear();
     locks.bounceActive = false;
-    locks.recordActive = false;
-    getCurrentBeat.mockReturnValue(0);
+    renderHook(() => useSpaceTransportShortcut(toggle));
+  });
+  afterEach(() => {
+    document.body.innerHTML = "";
   });
 
-  it("starts playback when transport is stopped", () => {
-    renderHook(() => useSpaceTransportShortcut());
-
-    spaceKey();
-
-    expect(play).toHaveBeenCalledWith(DEMO_PROJECT, 0);
-    expect(stop).not.toHaveBeenCalled();
+  it("plays or stops the song", () => {
+    pressSpace(document.body);
+    expect(toggle).toHaveBeenCalledTimes(1);
   });
 
-  it("stops playback when transport is already playing", () => {
-    isPlaying.mockReturnValue(true);
-    renderHook(() => useSpaceTransportShortcut());
-
-    spaceKey();
-
-    expect(stop).toHaveBeenCalledTimes(1);
-    expect(play).not.toHaveBeenCalled();
-  });
-
-  it("requests record stop when recording is active", () => {
-    locks.recordActive = true;
-    renderHook(() => useSpaceTransportShortcut());
-
-    spaceKey();
-
-    expect(requestRecordStop).toHaveBeenCalledTimes(1);
-    expect(play).not.toHaveBeenCalled();
-    expect(stop).not.toHaveBeenCalled();
-  });
-
-  it("does nothing when Space is pressed in an editable target", () => {
-    renderHook(() => useSpaceTransportShortcut());
-    const input = document.createElement("input");
-    document.body.appendChild(input);
-
-    spaceKey(input);
-
-    expect(play).not.toHaveBeenCalled();
-    expect(stop).not.toHaveBeenCalled();
-    input.remove();
-  });
-
-  it("does nothing while bounce is active", () => {
+  it("leaves text fields alone, and does nothing during an export", () => {
+    pressSpace(add("<input>", "input"));
     locks.bounceActive = true;
-    renderHook(() => useSpaceTransportShortcut());
+    pressSpace(document.body);
+    expect(toggle).not.toHaveBeenCalled();
+  });
 
-    spaceKey();
+  it("plays instead of pressing a button again that was just clicked", () => {
+    const button = add("<button><svg></svg></button>", "button");
+    fireEvent.pointerDown(button.firstElementChild!);
+    expect(pressSpace(button)).toBe(false);
+    expect(toggle).toHaveBeenCalledTimes(1);
+  });
 
-    expect(play).not.toHaveBeenCalled();
-    expect(stop).not.toHaveBeenCalled();
+  it("presses a button that was reached with the keyboard", () => {
+    const button = add("<button>Mute</button>", "button");
+    expect(pressSpace(button)).toBe(true);
+    fireEvent.pointerDown(button);
+    fireEvent.keyDown(button, { key: "Tab" });
+    expect(pressSpace(button)).toBe(true);
+    expect(toggle).not.toHaveBeenCalled();
+  });
+
+  it("leaves dialogs alone", () => {
+    const button = add('<div role="dialog"><button>OK</button></div>', "button");
+    fireEvent.pointerDown(button);
+    pressSpace(button);
+    expect(toggle).not.toHaveBeenCalled();
   });
 });

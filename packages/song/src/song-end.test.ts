@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createEmptyAudioTrack, DEFAULT_AUDIO_CLIP_FIELDS } from "./index";
 import { DEMO_PROJECT } from "./demo";
-import { endAtLastClip } from "./song-end";
+import { endAtLastClip, songEndBeat } from "./song-end";
 
 function projectEndingAt(beat: number, mute = false) {
   const track = createEmptyAudioTrack("Loop");
@@ -35,5 +35,13 @@ describe("endAtLastClip", () => {
     expect(endAtLastClip(projectEndingAt(16, true)).lengthBars).toBe(4);
     const empty = { ...DEMO_PROJECT, tracks: [] };
     expect(endAtLastClip(empty)).toBe(empty);
+  });
+});
+
+describe("songEndBeat", () => {
+  it("is the bar line after the last clip, in quarter notes", () => {
+    expect(songEndBeat(projectEndingAt(17))).toBe(20);
+    const inSixEight = { ...projectEndingAt(4), timeSignature: { beatsPerBar: 6, beatUnit: 8 } };
+    expect(songEndBeat(inSixEight)).toBe(6);
   });
 });

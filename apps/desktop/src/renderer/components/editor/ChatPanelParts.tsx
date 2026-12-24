@@ -14,7 +14,7 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import { messageText } from "@/lib/agent/chat-retry";
-import { readToolStep } from "@/lib/agent/tool-parts";
+import { needsApproval, readToolStep } from "@/lib/agent/tool-parts";
 import type { Track } from "@composer/song";
 import { AGENT_AVAILABILITY_MESSAGE_ID } from "./AgentAvailabilityBanner";
 import { ChatMarkdown } from "./ChatMarkdown";
@@ -27,11 +27,14 @@ export function AssistantMessageParts({
   isLast = false,
   isStreaming = false,
   onRetry,
+  onApprove,
 }: {
   message: UIMessage;
   isLast?: boolean;
   isStreaming?: boolean;
   onRetry?: () => void;
+  /** Says yes to what the message asks before it uploads or spends anything. */
+  onApprove?: () => void;
 }) {
   return (
     <MessageGroup spacing="tight" className="group/message">
@@ -50,6 +53,11 @@ export function AssistantMessageParts({
         const step = readToolStep(part);
         return step && <ChatToolStep key={partKey} step={step} />;
       })}
+      {onApprove && !isStreaming && needsApproval(message) && (
+        <Button type="button" size="sm" className="self-start" onClick={onApprove}>
+          Yes, go ahead
+        </Button>
+      )}
       {!isStreaming && (
         <ChatMessageActions
           text={messageText(message)}
@@ -201,7 +209,8 @@ export function ChatPanelComposerForm({
           aria-describedby={
             agentSendBlocked ? AGENT_AVAILABILITY_MESSAGE_ID : undefined
           }
-          disabled={inputDisabled}
+          // Kept open while the assistant works, to write what comes next.
+          disabled={agentSendBlocked}
           onKeyDown={(event) => {
             if (event.key === "Enter" && !event.shiftKey) {
               event.preventDefault();

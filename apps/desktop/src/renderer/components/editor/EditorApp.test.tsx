@@ -81,6 +81,7 @@ vi.mock("@/hooks/useEditorShell", () => ({
     clipScrollRef: createRef<HTMLDivElement>(),
     trackScrollRef: createRef<HTMLDivElement>(),
     revealSelectedTrack: vi.fn(),
+    fitSong: vi.fn(),
     handleClipScroll: vi.fn(),
     handleTimelineScroll: vi.fn(),
     pixelsPerBeat: 40,
@@ -119,10 +120,6 @@ vi.mock("@/hooks/useRecording", () => ({
 
 vi.mock("@/hooks/useClearTrackSelectionOnOutsideClick", () => ({
   useClearTrackSelectionOnOutsideClick: () => undefined,
-}));
-
-vi.mock("@/hooks/useSpaceTransportShortcut", () => ({
-  useSpaceTransportShortcut: () => undefined,
 }));
 
 vi.mock("@/hooks/useTrackKeyboardShortcuts", () => ({

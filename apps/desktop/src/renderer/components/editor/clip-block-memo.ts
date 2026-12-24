@@ -88,6 +88,7 @@ export function clipBlockPropsAreEqual(
     prev.isLocked !== next.isLocked ||
     prev.trackRowHeight !== next.trackRowHeight ||
     prev.pixelsPerBeat !== next.pixelsPerBeat ||
+    prev.beatsToNextClip !== next.beatsToNextClip ||
     prev.tempoBpm !== next.tempoBpm ||
     prev.cacheNamespace !== next.cacheNamespace ||
     prev.trackId !== next.trackId ||

@@ -16,6 +16,7 @@ import {
 } from "@/lib/editor/panel-resize";
 import { DEFAULT_PIXELS_PER_BEAT, DEFAULT_TRACK_ROW_HEIGHT } from "@/lib/editor/zoom";
 import { DEMO_PROJECT } from "@composer/song";
+import { songEndBeat } from "@composer/song/song-end";
 import { useEditorShell } from "./useEditorShell";
 
 const setMinPixelsPerBeat = vi.fn();
@@ -140,6 +141,22 @@ describe("useEditorShell", () => {
     });
 
     expect(clipScroll.scrollTop).toBe(trackTop);
+  });
+
+  it("fits the song from its start to its last clip, not the empty bars after it", () => {
+    const { result } = renderHook(() => useEditorShell(defaultParams));
+    const clipScroll = document.createElement("div");
+    const songEnd = songEndBeat(DEMO_PROJECT);
+    Object.defineProperty(clipScroll, "clientWidth", { value: songEnd * 10 });
+    clipScroll.scrollLeft = 300;
+
+    act(() => {
+      result.current.clipScrollRef.current = clipScroll;
+      result.current.fitSong();
+    });
+
+    expect(setPixelsPerBeat).toHaveBeenCalledWith(10);
+    expect(clipScroll.scrollLeft).toBe(0);
   });
 
   it("recomputes viewport-dependent bounds when the window resizes", () => {

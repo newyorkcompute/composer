@@ -54,3 +54,9 @@ export function readToolStep(part: MessagePart): ToolStep | null {
       return { toolName, outcome: "running", details: [] };
   }
 }
+
+/** Whether the last thing the assistant tried is waiting for a yes. */
+export function needsApproval({ parts }: UIMessage): boolean {
+  const steps = parts.map(readToolStep).filter((step) => step !== null);
+  return steps.at(-1)?.outcome === "needs-ok";
+}

@@ -42,6 +42,7 @@ import {
 } from "@/lib/editor/zoom";
 import { createCoalescedHorizontalWheelZoom } from "@/lib/editor/wheel-zoom-coalescer";
 import { projectEndBeat } from "@composer/song/clip-edit";
+import { songEndBeat } from "@composer/song/song-end";
 import { createArrangementScrollSync } from "@/lib/editor/arrangement-scroll-sync";
 import {
   isArrangementPointerDragActive,
@@ -80,6 +81,7 @@ export function useEditorShell(params: {
   clipScrollRef: RefObject<HTMLDivElement | null>;
   trackScrollRef: RefObject<HTMLDivElement | null>;
   revealSelectedTrack: (rowIndex: number) => void;
+  fitSong: () => void;
   handleClipScroll: (e: React.UIEvent<HTMLDivElement>) => void;
   handleTimelineScroll: (e: React.UIEvent<HTMLDivElement>) => void;
   pixelsPerBeat: number;
@@ -438,6 +440,18 @@ export function useEditorShell(params: {
     prevZoom.current = { pixelsPerBeat, trackRowHeight };
   }, [pixelsPerBeat, trackRowHeight]);
 
+  /** Shows the song from its start to the end of its last clip. */
+  const fitSong = useCallback(() => {
+    const clipEl = clipScrollRef.current;
+    if (!clipEl) return;
+    clipEl.scrollLeft = 0;
+    scrollSyncRef.current!.applyFollowersFromClip(0, clipEl.scrollTop);
+    const fitted = clampPixelsPerBeat(clipEl.clientWidth / songEndBeat(project));
+    if (fitted === pixelsPerBeat) return;
+    pendingZoomScroll.current = { scrollLeft: 0 };
+    setPixelsPerBeat(fitted);
+  }, [pixelsPerBeat, project, setPixelsPerBeat]);
+
   useEffect(() => {
     if (!arrangementReady) return;
     const clipEl = clipScrollRef.current;
@@ -539,6 +553,7 @@ export function useEditorShell(params: {
     clipScrollRef,
     trackScrollRef,
     revealSelectedTrack,
+    fitSong,
     handleClipScroll,
     handleTimelineScroll,
     pixelsPerBeat,

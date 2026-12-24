@@ -1,8 +1,11 @@
 import { useMemo } from "react";
 import type { AudioClipTrimOptions } from "@/lib/editor/audio-clip-control-keyboard";
 import { clipAccessibilitySemantics } from "@/lib/editor/clip-accessibility";
+import { MIN_CLIP_VISUAL_WIDTH_PX } from "@/lib/editor/clip-geometric-preview";
 import { beatToPx } from "@/lib/editor/zoom";
 import type { AudioClip, MidiClip } from "@composer/song";
+
+const MIN_GRAB_WIDTH_PX = 8;
 
 type UseClipBlockViewModelInput = {
   clip: MidiClip | AudioClip;
@@ -12,6 +15,7 @@ type UseClipBlockViewModelInput = {
   isPreview: boolean;
   isLocked: boolean;
   pixelsPerBeat: number;
+  beatsToNextClip: number;
   projectMaxBeat: number;
   audioSnap: number | null;
   audioSourceDurationBeats: number | null;
@@ -25,13 +29,18 @@ export function useClipBlockViewModel({
   isPreview,
   isLocked,
   pixelsPerBeat,
+  beatsToNextClip,
   projectMaxBeat,
   audioSnap,
   audioSourceDurationBeats,
 }: UseClipBlockViewModelInput) {
   const left = beatToPx(clip.startBeat, pixelsPerBeat);
   const width = beatToPx(clip.durationBeats, pixelsPerBeat);
-  const clipWidthPx = Math.max(width, 24);
+  // Wide enough to grab, but not over the next clip. Handles need more room.
+  const minWidthPx = isSelected
+    ? MIN_CLIP_VISUAL_WIDTH_PX
+    : Math.min(MIN_GRAB_WIDTH_PX, beatToPx(beatsToNextClip, pixelsPerBeat));
+  const clipWidthPx = Math.max(width, minWidthPx);
   const isMidi = trackKind === "midi";
   const isAudio = trackKind === "audio";
   const midiClip = isMidi ? (clip as MidiClip) : null;
@@ -65,6 +74,7 @@ export function useClipBlockViewModel({
   return {
     left,
     width,
+    minWidthPx,
     clipWidthPx,
     midiClip,
     audioClip,

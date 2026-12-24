@@ -44,6 +44,7 @@ function renderClipBlock(
       trackId={clip.trackId}
       trackKind={trackKind}
       trackName={trackKind === "midi" ? "Synth" : "Vocals"}
+      beatsToNextClip={Infinity}
       isSelected={overrides.isSelected ?? false}
       isDragging={false}
       isPreview={overrides.isPreview ?? false}

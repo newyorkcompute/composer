@@ -26,7 +26,7 @@ import {
   type ChatRequest,
 } from "@/lib/agent/chat-request";
 import { arrangementRows, rowOfTrack } from "@/lib/editor/arrangement-rows";
-import { clipActionBarSide } from "@/lib/editor/clip-action-bar-placement";
+import { clipActionBarPlacement } from "@/lib/editor/clip-action-bar-placement";
 import {
   findMidiClipById,
   isPreviewOnlyClip,
@@ -157,17 +157,17 @@ function ClipActionToolbar({
 }) {
   const { project } = useProjectStore();
   const rows = arrangementRows(project);
-  const clipRow = rowOfTrack(rows, clip.trackId);
-  if (clipRow === -1) return null;
+  if (rowOfTrack(rows, clip.trackId) === -1) return null;
+  const { row, side } = clipActionBarPlacement(clip, rows, pixelsPerBeat);
 
   return (
     <div
       className="editor-clip-action-area"
-      data-side={clipActionBarSide(clip, rows, pixelsPerBeat)}
+      data-side={side}
       style={{
         "--clip-left": `${clip.startBeat * pixelsPerBeat}px`,
         "--clip-right": `${(clip.startBeat + clip.durationBeats) * pixelsPerBeat}px`,
-        "--clip-row-top": `${clipRow * trackRowHeight}px`,
+        "--clip-row-top": `${row * trackRowHeight}px`,
         "--clip-row-height": `${trackRowHeight}px`,
       }}
     >

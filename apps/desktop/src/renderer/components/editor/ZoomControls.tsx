@@ -13,13 +13,12 @@ import {
 const GESTURE_HELP =
   "Shift+wheel scrolls horizontally · Cmd/Ctrl+wheel zooms time · Option/Alt+wheel zooms track height";
 
-export function ZoomControls() {
+export function ZoomControls({ onFitSong }: { onFitSong: () => void }) {
   const {
     pixelsPerBeat,
     trackRowHeight,
     minPixelsPerBeat,
     verticalZoomPercent,
-    setPixelsPerBeat,
     setTrackRowHeight,
     zoomHorizontal,
     resetVerticalZoom,
@@ -60,7 +59,7 @@ export function ZoomControls() {
         type="button"
         variant="secondary"
         size="sm"
-        onClick={() => setPixelsPerBeat(minPixelsPerBeat)}
+        onClick={onFitSong}
       >
         Fit song
       </Button>
