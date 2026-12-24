@@ -36,6 +36,7 @@ import type {
 } from "./mcp";
 import type { Project } from "../renderer/lib/project";
 import type { SyncPreviewManifestInput } from "./preview-manifest";
+import type { InterfaceSize } from "./interface-size";
 import type { ProjectsFolderStatus } from "./projects-folder";
 import type { ProjectViewState } from "./project-view-state";
 import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
@@ -108,6 +109,8 @@ export const IPC_CHANNELS = {
   settingsSetOpenAi: "settings:openai:set",
   settingsRemoveOpenAi: "settings:openai:remove",
   settingsTestOpenAi: "settings:openai:test",
+  settingsGetInterfaceSize: "settings:interface-size:get",
+  settingsSetInterfaceSize: "settings:interface-size:set",
   settingsGetProjectsFolder: "settings:projects-folder:get",
   settingsChooseProjectsFolder: "settings:projects-folder:choose",
   settingsResetProjectsFolder: "settings:projects-folder:reset",
@@ -345,6 +348,8 @@ export interface ComposerDesktopApi {
     setMusicProvider(
       providerId: MusicProviderId,
     ): Promise<MusicProviderSettingsStatus>;
+    getInterfaceSize(): Promise<InterfaceSize>;
+    setInterfaceSize(size: InterfaceSize): Promise<void>;
     getProjectsFolder(): Promise<ProjectsFolderStatus>;
     /** Asks the user for a folder. Null if they cancel. */
     chooseProjectsFolder(): Promise<ProjectsFolderStatus | null>;

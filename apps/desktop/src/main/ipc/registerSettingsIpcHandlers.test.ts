@@ -284,6 +284,17 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
     expect(setGeminiApiKey).not.toHaveBeenCalled();
   });
 
+  it("reads the interface size and sets only a size it offers", () => {
+    const setZoomFactor = vi.fn();
+    trustedWindow.mockReturnValue({ webContents: { getZoomFactor: () => 1.1, setZoomFactor } });
+    const set = handlers.get(IPC_CHANNELS.settingsSetInterfaceSize)!;
+
+    expect(handlers.get(IPC_CHANNELS.settingsGetInterfaceSize)!({})).toBe(110);
+    set({}, 125);
+    expect(() => set({}, 1000)).toThrow();
+    expect(setZoomFactor).toHaveBeenCalledExactlyOnceWith(1.25);
+  });
+
   it("reads, changes and resets the projects folder for the trusted window only", async () => {
     const window = { isDestroyed: () => false };
     trustedWindow.mockReturnValue(window);

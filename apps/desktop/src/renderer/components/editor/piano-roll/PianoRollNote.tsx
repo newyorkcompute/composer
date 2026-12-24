@@ -77,7 +77,7 @@ export const PianoRollNote = memo(function PianoRollNote({
   const relBeat = note.startBeat - clipStartBeat;
   const noteWidth = Math.max(beatToPx(note.durationBeats, pixelsPerBeat), 6);
   const noteLabel = midiPitchLabel(note.pitch);
-  const showNoteLabel = noteWidth >= 20 && noteHeight >= 10;
+  const showNoteLabel = noteWidth >= 20 && noteHeight >= 11;
 
   return (
     // eslint-disable-next-line no-restricted-syntax -- dragged and resized on the piano roll
