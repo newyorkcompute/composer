@@ -70,7 +70,15 @@ function createComposerMock(): ComposerDesktopApi {
       getProjectsFolder: vi.fn().mockResolvedValue({ path: "/Music/Composer", isDefault: true }),
       chooseProjectsFolder: vi.fn(),
       resetProjectsFolder: vi.fn(),
-      setChatProvider: vi.fn(),
+      setChatModel: vi.fn(),
+      getAnthropic: vi.fn().mockResolvedValue({
+        configured: false,
+        source: "none",
+        secureStorageAvailable: true,
+      }),
+      setAnthropic: vi.fn(),
+      removeAnthropic: vi.fn(),
+      testAnthropic: vi.fn(),
       getOpenAi: vi.fn().mockResolvedValue({
         configured: true,
         source: "stored",

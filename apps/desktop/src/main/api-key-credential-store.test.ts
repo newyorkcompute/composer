@@ -4,15 +4,15 @@ import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
-  GeminiCredentialStore,
+  ApiKeyCredentialStore,
   type SafeStorageAdapter,
-} from "./gemini-credential-store";
+} from "./api-key-credential-store";
 
 const tempDirs: string[] = [];
 
 async function makeTempDir(): Promise<string> {
   const directory = await mkdtemp(
-    path.join(os.tmpdir(), "composer-gemini-credentials-"),
+    path.join(os.tmpdir(), "composer-api-key-credentials-"),
   );
   tempDirs.push(directory);
   return directory;
@@ -37,11 +37,34 @@ afterEach(async () => {
   );
 });
 
-describe("GeminiCredentialStore", () => {
+describe("ApiKeyCredentialStore", () => {
+  it("keeps each service's key apart", async () => {
+    const directory = await makeTempDir();
+    const gemini = new ApiKeyCredentialStore(
+      directory,
+      createFakeSafeStorage(),
+      "gemini-credentials.json",
+      "Gemini",
+    );
+    const claude = new ApiKeyCredentialStore(
+      directory,
+      createFakeSafeStorage(),
+      "anthropic-credentials.json",
+      "Claude",
+    );
+    await gemini.set("gem-secret");
+    await claude.set("claude-secret");
+    await gemini.remove();
+    await expect(gemini.get()).resolves.toBeNull();
+    await expect(claude.get()).resolves.toBe("claude-secret");
+  });
+
   it("round-trips an encrypted API key", async () => {
-    const store = new GeminiCredentialStore(
+    const store = new ApiKeyCredentialStore(
       await makeTempDir(),
       createFakeSafeStorage(),
+      "gemini-credentials.json",
+      "Gemini",
     );
     await store.set("gem-secret");
     await expect(store.get()).resolves.toBe("gem-secret");

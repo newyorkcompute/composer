@@ -4982,20 +4982,26 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   flex-shrink: 0;
 }
 
-.editor-composer-music-provider {
+.editor-composer-providers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+}
+
+.editor-composer-provider {
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
 }
 
-.editor-composer-music-provider-row {
+.editor-composer-provider-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.375rem 0.5rem;
 }
 
-.editor-composer-music-provider-label {
+.editor-composer-provider-label {
   font-size: var(--type-caption-size);
   font-weight: 600;
   line-height: 1;
@@ -5004,13 +5010,13 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   user-select: none;
 }
 
-.editor-composer-music-provider-row .ui-select-field {
+.editor-composer-provider-row .ui-select-field {
   min-width: 7.5rem;
   max-width: 10rem;
   flex: 0 1 auto;
 }
 
-.editor-composer-music-provider-hint {
+.editor-composer-provider-hint {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -5021,7 +5027,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   color: var(--text-muted);
 }
 
-.editor-composer-music-provider-error {
+.editor-composer-provider-error {
   margin: 0;
   font-size: var(--type-caption-size);
   line-height: 1.35;

@@ -5,7 +5,10 @@ import { CheckCircle2, KeyRound, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import type { OpenAiSettingsStatus } from "../../../shared/openai-settings";
+import {
+  DEFAULT_OPENAI_MODEL,
+  type OpenAiSettingsStatus,
+} from "../../../shared/openai-settings";
 import {
   openAiStatusLabel,
   type OpenAiSettingsFeedback,
@@ -31,9 +34,9 @@ export function OpenAiSettingsHeader({
           </Badge>
         </div>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          Answers Composer chat when OpenAI is the chat provider. Your key is
-          encrypted by the operating system and is never saved in a Composer
-          project.
+          For GPT models in chat. Listening to your audio still needs a Gemini
+          key. Your key is encrypted by the operating system and is never saved
+          in a Composer project.
         </p>
       </div>
     </div>
@@ -133,7 +136,8 @@ export function OpenAiOptionalFields({
           id="openai-model"
           value={model}
           onChange={(event) => onModelChange(event.target.value)}
-          placeholder="gpt-5.4-mini"
+          placeholder={DEFAULT_OPENAI_MODEL}
+          aria-describedby="openai-model-hint"
           autoComplete="off"
           spellCheck={false}
           disabled={busy}
@@ -141,6 +145,12 @@ export function OpenAiOptionalFields({
           textSize="sm"
           className="mt-2"
         />
+        <p
+          id="openai-model-hint"
+          className="mt-2 text-caption text-muted-foreground"
+        >
+          Listed first under OpenAI in the chat model picker.
+        </p>
       </div>
     </div>
   );

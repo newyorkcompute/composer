@@ -26,6 +26,8 @@ const getGeminiStatus = vi.fn();
 const setGeminiApiKey = vi.fn();
 const removeGeminiApiKey = vi.fn();
 const testGeminiConnection = vi.fn();
+const getAnthropicStatus = vi.fn();
+const setAnthropicApiKey = vi.fn();
 const getActiveProviderId = vi.fn();
 const selectMusicProvider = vi.fn();
 const selectChatProvider = vi.fn();
@@ -130,6 +132,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
         removeApiKey: removeGeminiApiKey,
         testConnection: testGeminiConnection,
       } as never,
+      { getStatus: getAnthropicStatus, setApiKey: setAnthropicApiKey } as never,
       {
         getActiveProviderId,
         select: selectMusicProvider,
@@ -261,17 +264,24 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
     ).resolves.toEqual({ activeProviderId: "elevenlabs" });
   });
 
-  it("saves only a chat provider it knows", async () => {
+  it("saves only a chat model of a provider it knows", async () => {
     trustedWindow.mockReturnValue({ isDestroyed: () => false });
-    selectChatProvider.mockResolvedValue({ providerId: "gemini", configured: true });
-    const handler = handlers.get(IPC_CHANNELS.settingsSetChatProvider)!;
+    selectChatProvider.mockResolvedValue({ providerId: "anthropic" });
+    const handler = handlers.get(IPC_CHANNELS.settingsSetChatModel)!;
+    const choice = { providerId: "anthropic", modelId: "claude-opus-5-6" };
 
-    await expect(handler({}, "gemini")).resolves.toEqual({
-      providerId: "gemini",
-      configured: true,
-    });
-    expect(() => handler({}, "nope")).toThrow();
-    expect(selectChatProvider).toHaveBeenCalledExactlyOnceWith("gemini");
+    await expect(handler({}, choice)).resolves.toEqual({ providerId: "anthropic" });
+    expect(() => handler({}, { ...choice, providerId: "nope" })).toThrow();
+    expect(() => handler({}, { providerId: "anthropic" })).toThrow();
+    expect(selectChatProvider).toHaveBeenCalledExactlyOnceWith(choice);
+  });
+
+  it("keeps the Claude key apart from the Gemini one", async () => {
+    trustedWindow.mockReturnValue({ isDestroyed: () => false });
+    setGeminiApiKey.mockClear();
+    await handlers.get(IPC_CHANNELS.settingsSetAnthropic)!({}, "sk-ant-test");
+    expect(setAnthropicApiKey).toHaveBeenCalledExactlyOnceWith("sk-ant-test");
+    expect(setGeminiApiKey).not.toHaveBeenCalled();
   });
 
   it("reads, changes and resets the projects folder for the trusted window only", async () => {

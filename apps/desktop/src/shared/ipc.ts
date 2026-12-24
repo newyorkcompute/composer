@@ -12,10 +12,10 @@ import type {
   ElevenLabsSettingsStatus,
 } from "./elevenlabs-settings";
 import type {
-  GeminiConnectionTestResult,
-  GeminiSettingsStatus,
-} from "./gemini-settings";
-import type { ChatProviderId } from "./chat-provider";
+  ApiKeyConnectionTestResult,
+  ApiKeySettingsStatus,
+} from "./api-key-settings";
+import type { ChatModelChoice } from "./chat-provider";
 import type { MusicProviderId } from "./music-provider";
 import type { MusicProviderSettingsStatus } from "./music-provider-settings";
 import type {
@@ -93,13 +93,17 @@ export const IPC_CHANNELS = {
   settingsSetElevenLabs: "settings:elevenlabs:set",
   settingsRemoveElevenLabs: "settings:elevenlabs:remove",
   settingsTestElevenLabs: "settings:elevenlabs:test",
+  settingsGetAnthropic: "settings:anthropic:get",
+  settingsSetAnthropic: "settings:anthropic:set",
+  settingsRemoveAnthropic: "settings:anthropic:remove",
+  settingsTestAnthropic: "settings:anthropic:test",
   settingsGetGemini: "settings:gemini:get",
   settingsSetGemini: "settings:gemini:set",
   settingsRemoveGemini: "settings:gemini:remove",
   settingsTestGemini: "settings:gemini:test",
   settingsGetMusicProvider: "settings:music-provider:get",
   settingsSetMusicProvider: "settings:music-provider:set",
-  settingsSetChatProvider: "settings:chat-provider:set",
+  settingsSetChatModel: "settings:chat-model:set",
   settingsGetOpenAi: "settings:openai:get",
   settingsSetOpenAi: "settings:openai:set",
   settingsRemoveOpenAi: "settings:openai:remove",
@@ -316,7 +320,7 @@ export interface ComposerDesktopApi {
     };
   };
   settings: {
-    setChatProvider(providerId: ChatProviderId): Promise<AgentStatus>;
+    setChatModel(choice: ChatModelChoice): Promise<AgentStatus>;
     getOpenAi(): Promise<OpenAiSettingsStatus>;
     setOpenAi(input: {
       apiKey: string;
@@ -329,10 +333,14 @@ export interface ComposerDesktopApi {
     setElevenLabs(apiKey: string): Promise<ElevenLabsSettingsStatus>;
     removeElevenLabs(): Promise<ElevenLabsSettingsStatus>;
     testElevenLabs(): Promise<ElevenLabsConnectionTestResult>;
-    getGemini(): Promise<GeminiSettingsStatus>;
-    setGemini(apiKey: string): Promise<GeminiSettingsStatus>;
-    removeGemini(): Promise<GeminiSettingsStatus>;
-    testGemini(): Promise<GeminiConnectionTestResult>;
+    getAnthropic(): Promise<ApiKeySettingsStatus>;
+    setAnthropic(apiKey: string): Promise<ApiKeySettingsStatus>;
+    removeAnthropic(): Promise<ApiKeySettingsStatus>;
+    testAnthropic(): Promise<ApiKeyConnectionTestResult>;
+    getGemini(): Promise<ApiKeySettingsStatus>;
+    setGemini(apiKey: string): Promise<ApiKeySettingsStatus>;
+    removeGemini(): Promise<ApiKeySettingsStatus>;
+    testGemini(): Promise<ApiKeyConnectionTestResult>;
     getMusicProvider(): Promise<MusicProviderSettingsStatus>;
     setMusicProvider(
       providerId: MusicProviderId,

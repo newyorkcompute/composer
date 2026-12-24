@@ -1,8 +1,9 @@
 import { ipcMain } from "electron";
 
-import { chatProviderIdSchema } from "../../shared/chat-provider";
+import { chatModelChoiceSchema } from "../../shared/chat-provider";
 import { musicProviderIdSchema } from "../../shared/music-provider-settings";
 import { IPC_CHANNELS } from "../../shared/ipc";
+import type { AnthropicSettingsService } from "../anthropic-settings-service";
 import type { ChatProviderService } from "../chat-provider-service";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { GeminiSettingsService } from "../gemini-settings-service";
@@ -16,6 +17,7 @@ export function registerSettingsIpcHandlers(
   elevenLabsSettings: ElevenLabsSettingsService,
   openAiSettings: OpenAiSettingsService,
   geminiSettings: GeminiSettingsService,
+  anthropicSettings: AnthropicSettingsService,
   musicProviders: MusicProviderRegistry,
   chatProvider: ChatProviderService,
   projectsFolder: ProjectsFolder,
@@ -74,6 +76,23 @@ export function registerSettingsIpcHandlers(
     return geminiSettings.testConnection();
   });
 
+  ipcMain.handle(IPC_CHANNELS.settingsGetAnthropic, (event) => {
+    trustedWindow(event);
+    return anthropicSettings.getStatus();
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsSetAnthropic, (event, apiKey: unknown) => {
+    trustedWindow(event);
+    return anthropicSettings.setApiKey(apiKey);
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsRemoveAnthropic, (event) => {
+    trustedWindow(event);
+    return anthropicSettings.removeApiKey();
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsTestAnthropic, (event) => {
+    trustedWindow(event);
+    return anthropicSettings.testConnection();
+  });
+
   ipcMain.handle(IPC_CHANNELS.settingsGetMusicProvider, async (event) => {
     trustedWindow(event);
     return { activeProviderId: await musicProviders.getActiveProviderId() };
@@ -88,10 +107,10 @@ export function registerSettingsIpcHandlers(
     },
   );
   ipcMain.handle(
-    IPC_CHANNELS.settingsSetChatProvider,
-    (event, providerId: unknown) => {
+    IPC_CHANNELS.settingsSetChatModel,
+    (event, choice: unknown) => {
       trustedWindow(event);
-      return chatProvider.select(chatProviderIdSchema.parse(providerId));
+      return chatProvider.select(chatModelChoiceSchema.parse(choice));
     },
   );
 

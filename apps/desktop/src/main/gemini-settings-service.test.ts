@@ -4,9 +4,9 @@ import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  GeminiCredentialStore,
+  ApiKeyCredentialStore,
   type SafeStorageAdapter,
-} from "./gemini-credential-store";
+} from "./api-key-credential-store";
 import { GeminiSettingsService } from "./gemini-settings-service";
 import { MusicNotConfiguredError } from "./music-service";
 
@@ -28,7 +28,12 @@ async function createService(
       shouldReEncrypt: false,
     }),
   };
-  const credentialStore = new GeminiCredentialStore(directory, safeStorage);
+  const credentialStore = new ApiKeyCredentialStore(
+    directory,
+    safeStorage,
+    "gemini-credentials.json",
+    "Gemini",
+  );
   return {
     fetchImpl,
     service: new GeminiSettingsService(credentialStore, {

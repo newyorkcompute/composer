@@ -15,7 +15,7 @@ import {
 } from "./OpenAiSettingsParts";
 
 interface OpenAiSettingsSectionProps {
-  onConfiguredChange?: (configured: boolean) => void;
+  onChange?: () => void;
 }
 
 function hydrateOptionalFields(
@@ -28,7 +28,7 @@ function hydrateOptionalFields(
 }
 
 export function OpenAiSettingsSection({
-  onConfiguredChange,
+  onChange,
 }: OpenAiSettingsSectionProps) {
   const [status, setStatus] = useState<OpenAiSettingsStatus | null>(null);
   const [apiKey, setApiKey] = useState("");
@@ -45,13 +45,15 @@ export function OpenAiSettingsSection({
       const previous = statusRef.current;
       if (
         previous?.configured !== nextStatus.configured ||
-        previous?.source !== nextStatus.source
+        previous?.source !== nextStatus.source ||
+        previous?.model !== nextStatus.model ||
+        previous?.baseURL !== nextStatus.baseURL
       ) {
-        onConfiguredChange?.(nextStatus.configured);
+        onChange?.();
       }
       statusRef.current = nextStatus;
     },
-    [onConfiguredChange],
+    [onChange],
   );
 
   const applyStatus = useCallback((nextStatus: OpenAiSettingsStatus) => {

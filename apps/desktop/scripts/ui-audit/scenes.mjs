@@ -187,6 +187,12 @@ export const SCENES = [
     shows: find("button", "Hide Composer"),
   },
   {
+    id: "chat-model-menu",
+    open: (page) => press(page, "combobox", "Chat model"),
+    shows: find("option", "Gemini Helium"),
+    close: escape,
+  },
+  {
     id: "music-provider-menu",
     open: (page) => press(page, "combobox", "Music provider"),
     shows: find("option", "ElevenLabs"),

@@ -10,7 +10,7 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ChatProviderSettingsSection } from "./ChatProviderSettingsSection";
+import { AnthropicSettingsSection } from "./AnthropicSettingsSection";
 import { ElevenLabsSettingsSection } from "./ElevenLabsSettingsSection";
 import { GeminiSettingsSection } from "./GeminiSettingsSection";
 import { McpSettingsSection } from "./McpSettingsSection";
@@ -23,7 +23,7 @@ import { SoundProfilesSection } from "./SoundProfilesSection";
 interface AppSettingsDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** The chat provider or one of its keys changed. */
+  /** A chat provider's key or settings changed. */
   onChatSettingsChange?: () => void;
 }
 
@@ -36,11 +36,6 @@ export function AppSettingsDialog({
   const handleElevenLabsConfiguredChange = useCallback((configured: boolean) => {
     setElevenLabsConfigured(configured);
   }, []);
-  const [keysToken, setKeysToken] = useState(0);
-  const handleChatKeyChange = useCallback(() => {
-    setKeysToken((token) => token + 1);
-    onChatSettingsChange?.();
-  }, [onChatSettingsChange]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -64,12 +59,9 @@ export function AppSettingsDialog({
         </div>
 
         <div className="space-y-4 p-5">
-          <ChatProviderSettingsSection
-            refreshToken={keysToken}
-            onChange={onChatSettingsChange}
-          />
-          <GeminiSettingsSection onKeyChange={handleChatKeyChange} />
-          <OpenAiSettingsSection onConfiguredChange={handleChatKeyChange} />
+          <OpenAiSettingsSection onChange={onChatSettingsChange} />
+          <AnthropicSettingsSection onKeyChange={onChatSettingsChange} />
+          <GeminiSettingsSection onKeyChange={onChatSettingsChange} />
           <MusicProviderSettingsSection />
           <ElevenLabsSettingsSection
             onConfiguredChange={handleElevenLabsConfiguredChange}
