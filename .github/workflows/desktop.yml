@@ -39,24 +39,46 @@ jobs:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      # A pull request checks only the projects it changes, compared with the
+      # commit it would merge into. Every other run checks all projects.
+      NX_RUN: ${{ github.event_name == 'pull_request' && 'affected' || 'run-many' }}
+      NX_BASE: HEAD^1
+      # Keep the cache and its index in the checkout, under a fixed name, so
+      # actions/cache can carry them to the next runner.
+      NX_CACHE_DIRECTORY: ${{ github.workspace }}/.nx/cache
+      NX_WORKSPACE_DATA_DIRECTORY: ${{ github.workspace }}/.nx/workspace-data
+      NX_DB_NAME: ci
+      NX_MAX_CACHE_SIZE: 200MB
+      NX_NO_CLOUD: 'true'
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
+      # A pull request can read main's cache, but main never reads one saved by
+      # a pull request, so unmerged code can't affect main's results.
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .nx/cache
+            .nx/workspace-data/ci-*.db
+          key: nx-${{ runner.os }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: nx-${{ runner.os }}-
       - uses: ./.github/actions/cache-electron
       - run: npm ci
       # Coverage is part of verify on every event. The suite is about 25s,
       # and vitest thresholds in apps/desktop/vitest.config.ts fail the job
       # if line, statement, function, or branch coverage drops.
       - name: Lint, typecheck, and test with coverage
-        run: npx nx run-many -t lint,typecheck,test-coverage -p desktop --parallel=3 --outputStyle=static
-      - run: npm run build
-      - name: Make, export and reopen songs in the real app
-        run: npm run test:songs
-      - name: Audit accessibility and Lighthouse scores
-        run: npm run audit:ui
+        run: npx nx "$NX_RUN" -t lint,typecheck,test-coverage --parallel=3 --outputStyle=static
+      # Both need the packaged app, which Nx builds once first. One at a time,
+      # so they don't skew each other's timings.
+      - name: Make songs in the real app, then audit accessibility and Lighthouse
+        run: npx nx "$NX_RUN" -t test-songs,audit-ui --parallel=1 --outputStyle=stream
       - uses: actions/upload-artifact@v7
         if: always()
         continue-on-error: true
