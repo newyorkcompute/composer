@@ -2,7 +2,10 @@ import {
   mapFileBeatsToSeconds,
   resolveAudioClipStretchRate,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
+import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
 import type { AudioClip } from "@/lib/project";
+import { clipTimingKey, isRetimed } from "./clip-timing";
+import { retimeAudioBuffer } from "./retime-audio-buffer";
 import { stretchAudioBuffer } from "./stretch-audio-buffer";
 
 /** What is done to a clip's file before it is played. The file itself never changes. */
@@ -12,18 +15,21 @@ export interface ClipAudioRender {
   pitchSemitones: number;
   /** The file position that plays first when the audio runs backwards. */
   reversedFromSeconds: number | null;
+  /** Hits that play earlier or later than they were recorded. */
+  timing: ClipTiming | undefined;
 }
 
 /** The parts of a clip that decide how its audio is rendered. */
 export type RenderedClipFields = Pick<
   AudioClip,
-  "alignment" | "pitchSemitones" | "reversedFromBeats"
+  "alignment" | "pitchSemitones" | "reversedFromBeats" | "timing"
 >;
 
 export const ORIGINAL_AUDIO: ClipAudioRender = {
   stretchRate: 1,
   pitchSemitones: 0,
   reversedFromSeconds: null,
+  timing: undefined,
 };
 
 export function resolveClipAudioRender(
@@ -37,13 +43,14 @@ export function resolveClipAudioRender(
       clip.reversedFromBeats === undefined
         ? null
         : mapFileBeatsToSeconds(clip.reversedFromBeats, tempoBpm, clip.alignment),
+    timing: isRetimed(clip.timing) ? clip.timing : undefined,
   };
 }
 
 /** Equal for clips that can share one rendered buffer of the same file. */
 export function clipAudioRenderKey(render: ClipAudioRender): string {
-  const { stretchRate, pitchSemitones, reversedFromSeconds } = render;
-  return `${stretchRate}:${pitchSemitones}:${reversedFromSeconds ?? ""}`;
+  const { stretchRate, pitchSemitones, reversedFromSeconds, timing } = render;
+  return `${stretchRate}:${pitchSemitones}:${reversedFromSeconds ?? ""}:${clipTimingKey(timing)}`;
 }
 
 const ORIGINAL_AUDIO_KEY = clipAudioRenderKey(ORIGINAL_AUDIO);
@@ -57,11 +64,12 @@ export async function renderClipAudio(
   buffer: AudioBuffer,
   render: ClipAudioRender,
 ): Promise<AudioBuffer> {
-  const { stretchRate, pitchSemitones, reversedFromSeconds } = render;
+  const { stretchRate, pitchSemitones, reversedFromSeconds, timing } = render;
+  const timed = timing ? await retimeAudioBuffer(buffer, timing) : buffer;
   const directed =
     reversedFromSeconds === null
-      ? buffer
-      : reverseAudioBuffer(buffer, reversedFromSeconds);
+      ? timed
+      : reverseAudioBuffer(timed, reversedFromSeconds);
   return stretchRate === 1 && pitchSemitones === 0
     ? directed
     : stretchAudioBuffer(directed, stretchRate, pitchSemitones);

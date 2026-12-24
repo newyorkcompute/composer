@@ -88,6 +88,15 @@ export const SCENES = [
     shows: "::-p-text(Slice every)",
   },
   {
+    id: "clip-timing",
+    open: async (page) => {
+      await pointAt(page, '[role="option"][aria-label^="Hit at"]');
+      const hits = await page.waitForSelector(find("listbox", "Hits"));
+      await hits.press("ArrowRight");
+    },
+    shows: "::-p-text(Reset hit)",
+  },
+  {
     id: "piano-roll",
     open: async (page) => {
       await pointAt(page, KEYS_CLIP, { count: 2 });

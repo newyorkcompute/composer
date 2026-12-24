@@ -1,6 +1,6 @@
 import type { AudioClip, BarRange } from "@/lib/project";
 import { sourceDurationForAudioClip } from "@/lib/project/clip-loop";
-import { isReversedOrRepitched } from "@/lib/project/clip-reverse";
+import { soundsUnlikeItsFile } from "@/lib/project/clip-reverse";
 import {
   mapInpaintSelectionToSourceRangeMs,
   resolveInpaintBarRangeForClip,
@@ -49,5 +49,5 @@ export function resolveInpaintTargetForClip(input: {
 }
 
 export function isGeneratedInpaintEligibleClip(clip: AudioClip): boolean {
-  return clip.generationMetadata != null && !isReversedOrRepitched(clip);
+  return clip.generationMetadata != null && !soundsUnlikeItsFile(clip);
 }

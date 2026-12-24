@@ -1,5 +1,8 @@
 /** Pure min/max waveform peak generation for multi-resolution display. */
 
+import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
+import { recordedAt } from "./clip-timing";
+
 export type PeakSample = { min: number; max: number };
 
 export type WaveformPeakLevel = {
@@ -539,6 +542,27 @@ export function reverseWaveformPeaks(
         reversed[index + 1] = forward[source + 1] ?? 0;
       }
       return { samplesPerPeak, peaks: reversed };
+    }),
+  };
+}
+
+/** The waveform of a file whose hits have moved, at the same length. */
+export function retimeWaveformPeaks(
+  peaks: WaveformPeaks,
+  timing: ClipTiming,
+): WaveformPeaks {
+  return {
+    ...peaks,
+    levels: peaks.levels.map(({ samplesPerPeak, peaks: recorded }) => {
+      const secondsPerPeak = samplesPerPeak / peaks.sampleRate;
+      const retimed = new Float32Array(recorded.length);
+      for (let index = 0; index < retimed.length; index += 2) {
+        const seconds = recordedAt((index / 2 + 0.5) * secondsPerPeak, timing);
+        const source = Math.floor(seconds / secondsPerPeak) * 2;
+        retimed[index] = recorded[source] ?? 0;
+        retimed[index + 1] = recorded[source + 1] ?? 0;
+      }
+      return { samplesPerPeak, peaks: retimed };
     }),
   };
 }

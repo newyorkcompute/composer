@@ -1,5 +1,6 @@
 /** Canonical beat-unit project model for EDM songwriting. */
 
+import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
 import type { InstrumentId } from "@composer/desktop/shared/instruments";
 import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
 import type {
@@ -100,6 +101,7 @@ export interface ClipTake extends ClipTakeFit {
   assetPath: string;
   generationMetadata?: AudioGenerationMetadata;
   alignment?: AudioClipAlignment;
+  timing?: ClipTiming;
 }
 
 export interface AudioClip {
@@ -120,6 +122,8 @@ export interface AudioClip {
   reversedFromBeats?: Beat;
   /** Pitch change that keeps the length. */
   pitchSemitones?: number;
+  /** Hits of the file that play earlier or later than they were recorded. */
+  timing?: ClipTiming;
   /** Linear gain 0–2 (1 = unity). */
   gain: number;
   /** Fade-in ramp beats remaining from this clip's start. */

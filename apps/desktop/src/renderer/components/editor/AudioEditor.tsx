@@ -251,7 +251,7 @@ export function AudioEditor({
           <AudioEditorClipContent
             clip={selectedClip}
             tempoBpm={project.tempo}
-            beatsPerBar={barBeats(project.timeSignature)}
+            timeSignature={project.timeSignature}
             barRange={project.selection.barRange}
             accentColor={findTrackHeaderAccentColor(
               selectedClipContext?.trackId,

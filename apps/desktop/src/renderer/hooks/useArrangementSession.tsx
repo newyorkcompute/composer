@@ -2,7 +2,7 @@
 
 import { barBeats } from "@composer/desktop/shared/time-signature";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, useLayoutEffect } from "react";
-import type { BarRange, Beat, Selection } from "@/lib/project";
+import type { BarRange, Beat, ClipId, Selection } from "@/lib/project";
 import type { SnapMode } from "@/lib/editor/clip-edit";
 import type { QuantizeFeel } from "@/lib/editor/piano-roll-note-edit";
 import {
@@ -40,6 +40,9 @@ type ArrangementSessionContextValue = {
   setCycleEnabled: (enabled: boolean, context?: CycleEnableContext) => void;
   setCycleRange: (range: CycleRangeUpdater) => void;
   toggleCycle: (context?: CycleEnableContext) => void;
+  /** The clip that plays with its recorded timing for now, to compare. Never saved. */
+  clipHeardAsRecorded: ClipId | null;
+  setClipHeardAsRecorded: (clipId: ClipId | null) => void;
 };
 
 const DEFAULT_SNAP_MODE: SnapMode = "1/16";
@@ -67,6 +70,7 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
   const [quantizeFeel, setQuantizeFeel] = useState(DEFAULT_QUANTIZE_FEEL);
   const [cycleEnabled, setCycleEnabledState] = useState(false);
   const [cycleRange, setCycleRangeState] = useState<CycleBeatRange | null>(null);
+  const [clipHeardAsRecorded, setClipHeardAsRecorded] = useState<ClipId | null>(null);
 
   const setSnapMode = useCallback((mode: SnapMode) => {
     setSnapModeState(mode);
@@ -125,6 +129,8 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
       setCycleEnabled,
       setCycleRange,
       toggleCycle,
+      clipHeardAsRecorded,
+      setClipHeardAsRecorded,
     }),
     [
       snapMode,
@@ -135,6 +141,7 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
       setCycleEnabled,
       setCycleRange,
       toggleCycle,
+      clipHeardAsRecorded,
     ],
   );
 

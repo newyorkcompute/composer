@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { Project } from "@/lib/project/types";
+import { clipTimingSchema } from "./clip-timing";
 import { NOTE_NAMES, SCALE_NAMES } from "./music-theory";
 import {
   defaultInstrumentIdForTrackName,
@@ -218,6 +219,7 @@ const clipTakeFitSchema = z.object({
 const clipTakeSchema = clipTakeFitSchema.extend({
   assetPath: audioAssetPathSchema,
   alignment: audioClipAlignmentSchema.optional(),
+  timing: clipTimingSchema.optional(),
   generationMetadata: credentialSafeAudioGenerationMetadataSchema.optional(),
 });
 
@@ -234,6 +236,7 @@ export const audioClipSchema = legacyV8AudioClipSchema
       .min(-MAX_PITCH_SEMITONES)
       .max(MAX_PITCH_SEMITONES)
       .optional(),
+    timing: clipTimingSchema.optional(),
     generationMetadata: credentialSafeAudioGenerationMetadataSchema.optional(),
     take: clipTakeFitSchema.optional(),
     otherTakes: z.array(clipTakeSchema).max(MAX_CLIP_TAKES).optional(),

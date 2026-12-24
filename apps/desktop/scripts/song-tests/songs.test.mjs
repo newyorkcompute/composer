@@ -131,6 +131,36 @@ test("a filter sweep closes over the loop, and the rest of the song keeps its so
   assert.ok(difference < INAUDIBLE, `The piano changed by ${difference}`);
 });
 
+test("a hit moved inside a recording is exported where it was moved to", async () => {
+  const saved = path.join(workDir, "Timing.composer-project");
+  const file = path.join(saved, "project.composer");
+
+  await openSession(async (session) => {
+    await session.importSong();
+    await session.saveAs(saved);
+  });
+
+  const contents = JSON.parse(fs.readFileSync(file, "utf8"));
+  const hits = [...LEFT_HITS, ...RIGHT_HITS]
+    .sort((a, b) => a - b)
+    .filter((at) => at > 0)
+    .map((at) => ({ at, to: at === 2 ? 1.9 : at }));
+  contents.project.tracks[0].clips[0].timing = { fileSeconds: 4, tightened: 0, hits };
+  fs.writeFileSync(file, JSON.stringify(contents));
+
+  const song = await openSession(async (session) => {
+    await session.open(saved);
+    return session.exportSong("timing.wav");
+  });
+
+  const [left, right] = song.channels.map((channel) =>
+    channel.slice(0, NOTES[0] * song.sampleRate),
+  );
+  assertStarts(findStarts(left, song.sampleRate), [0, 1, 1.9, 3], HIT_TOLERANCE_SECONDS, "Left hits");
+  assertStarts(findStarts(right, song.sampleRate), RIGHT_HITS, HIT_TOLERANCE_SECONDS, "Right hits");
+  assertLevel(peak(left), HIT_LEVEL * TRACK_LEVEL, "The left side of the loop");
+});
+
 test("two clips that overlap on a track crossfade", async () => {
   const saved = path.join(workDir, "Crossfade.composer-project");
   const file = path.join(saved, "project.composer");

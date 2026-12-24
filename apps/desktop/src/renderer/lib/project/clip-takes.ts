@@ -21,6 +21,7 @@ function activeTake(clip: AudioClip): ClipTake {
     ...activeTakeFit(clip),
     assetPath: clip.assetPath,
     alignment: clip.alignment,
+    timing: clip.timing,
     generationMetadata: clip.generationMetadata,
   };
 }
@@ -69,7 +70,7 @@ function playTake(
     // Audio missing from the start of the take is missing from the end of this clip.
     return { ...reverseAudioClip(forward, null), startBeat: clip.startBeat };
   }
-  const { assetPath, alignment, generationMetadata } = take;
+  const { assetPath, alignment, timing, generationMetadata } = take;
   const { number, gain, shiftBeats } = take;
   const full = boundsWithHiddenStart(clip);
   const offset =
@@ -83,6 +84,7 @@ function playTake(
     ...clip,
     assetPath,
     alignment,
+    timing,
     generationMetadata,
     startBeat: full.startBeat + missing,
     durationBeats,

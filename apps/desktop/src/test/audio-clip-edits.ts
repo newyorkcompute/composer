@@ -10,6 +10,7 @@ export function mockAudioClipEdits(
     sliceOnGrid: vi.fn(),
     toggleReverse: vi.fn(),
     shiftPitch: vi.fn(),
+    setTiming: vi.fn(),
     turnIntoNotes: vi.fn(async () => undefined),
     isFindingNotes: false,
     status: null,

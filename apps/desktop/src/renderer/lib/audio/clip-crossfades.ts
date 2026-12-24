@@ -1,4 +1,5 @@
 import { isAudioClipLooping, type AudioClip, type ClipId } from "@/lib/project";
+import { clipTimingKey } from "./clip-timing";
 
 /** Overlaps shorter than this are rounding, not something the user made. */
 const MIN_OVERLAP_BEATS = 1e-6;
@@ -44,6 +45,7 @@ function playSameSound(a: AudioClip, b: AudioClip): boolean {
     a.reversedFromBeats === b.reversedFromBeats &&
     a.alignment?.sourceSecondsPerBeat === b.alignment?.sourceSecondsPerBeat &&
     (a.pitchSemitones ?? 0) === (b.pitchSemitones ?? 0) &&
+    clipTimingKey(a.timing) === clipTimingKey(b.timing) &&
     !isAudioClipLooping(a) &&
     !isAudioClipLooping(b) &&
     Math.abs(filePositionAtSongStart(a) - filePositionAtSongStart(b)) < SAME_POSITION_BEATS

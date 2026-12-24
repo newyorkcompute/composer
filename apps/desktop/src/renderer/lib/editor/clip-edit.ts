@@ -81,6 +81,7 @@ export interface ClipClipboardAudioEntry {
   sourceOffsetBeats: Beat;
   reversedFromBeats?: Beat;
   pitchSemitones?: number;
+  timing?: AudioClip["timing"];
   gain: number;
   fadeInBeats: Beat;
   fadeOutBeats: Beat;
@@ -420,6 +421,7 @@ export function normalizeClipsForClipboard(
       sourceOffsetBeats: clip.sourceOffsetBeats,
       reversedFromBeats: clip.reversedFromBeats,
       pitchSemitones: clip.pitchSemitones,
+      timing: clip.timing,
       gain: clip.gain,
       fadeInBeats: clip.fadeInBeats,
       fadeOutBeats: clip.fadeOutBeats,
@@ -516,6 +518,7 @@ export function buildPasteClipPatches(input: {
       sourceOffsetBeats: entry.sourceOffsetBeats,
       reversedFromBeats: entry.reversedFromBeats,
       pitchSemitones: entry.pitchSemitones,
+      timing: entry.timing,
       gain: entry.gain,
       fadeInBeats: entry.fadeInBeats,
       fadeOutBeats: entry.fadeOutBeats,

@@ -1,6 +1,10 @@
 "use client";
 
 import {
+  barBeats,
+  type TimeSignature,
+} from "@composer/desktop/shared/time-signature";
+import {
   DEFAULT_AUDIO_GAIN,
   gainToDb,
 } from "@/lib/editor/audio-clip-edit";
@@ -11,6 +15,7 @@ import {
 } from "@/lib/project";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import { AudioClipWaveform } from "./AudioClipWaveform";
+import { ClipTimingEditor } from "./clip-timing/ClipTimingEditor";
 import { AudioProvenanceSection } from "./AudioProvenanceSection";
 import { AudioAlignmentSection } from "./AudioAlignmentSection";
 import { AudioAnalysisSection } from "./AudioAnalysisSection";
@@ -24,7 +29,7 @@ import { AudioEditorClipHints } from "./AudioEditorClipHints";
 interface AudioEditorClipContentProps {
   clip: AudioClip;
   tempoBpm: number;
-  beatsPerBar: number;
+  timeSignature: TimeSignature;
   barRange?: { startBar: number; endBar: number } | null;
   /** The track's color. */
   accentColor?: string;
@@ -58,7 +63,7 @@ function formatGainDb(gain: number): string {
 export function AudioEditorClipContent({
   clip,
   tempoBpm,
-  beatsPerBar,
+  timeSignature,
   barRange,
   accentColor,
   cacheNamespace,
@@ -82,23 +87,36 @@ export function AudioEditorClipContent({
 
   return (
     <>
-      <div className="editor-audio-editor-waveform">
-        <AudioClipWaveform
-          assetPath={clip.assetPath}
-          cacheNamespace={waveformCache.getNamespace()}
-          sourceOffsetBeats={sourceOffset}
-          reversedFromBeats={clip.reversedFromBeats}
-          durationBeats={clip.durationBeats}
-          loopLengthBeats={clip.loopLengthBeats}
+      {clipEdits && clip.reversedFromBeats === undefined ? (
+        <ClipTimingEditor
+          key={`${clip.id}:${clip.assetPath}`}
+          clip={clip}
           tempoBpm={tempoBpm}
-          fadeInBeats={fadeIn}
-          fadeOutBeats={fadeOut}
-          alignment={clip.alignment}
-          fit="stretch"
+          timeSignature={timeSignature}
+          cacheNamespace={cacheNamespace}
           accentColor={accentColor}
-          className="editor-audio-editor-waveform-canvas"
+          onTimingChange={(timing) => clipEdits.setTiming(clip.id, timing)}
         />
-      </div>
+      ) : (
+        <div className="editor-audio-editor-waveform">
+          <AudioClipWaveform
+            assetPath={clip.assetPath}
+            cacheNamespace={waveformCache.getNamespace()}
+            sourceOffsetBeats={sourceOffset}
+            reversedFromBeats={clip.reversedFromBeats}
+            timing={clip.timing}
+            durationBeats={clip.durationBeats}
+            loopLengthBeats={clip.loopLengthBeats}
+            tempoBpm={tempoBpm}
+            fadeInBeats={fadeIn}
+            fadeOutBeats={fadeOut}
+            alignment={clip.alignment}
+            fit="stretch"
+            accentColor={accentColor}
+            className="editor-audio-editor-waveform-canvas"
+          />
+        </div>
+      )}
       <section className="editor-audio-editor-meta" aria-label="Clip properties">
         <AudioEditorTakes
           clip={clip}
@@ -154,7 +172,7 @@ export function AudioEditorClipContent({
         <AudioAnalysisSection
           clip={clip}
           tempoBpm={tempoBpm}
-          beatsPerBar={beatsPerBar}
+          beatsPerBar={barBeats(timeSignature)}
           barRange={barRange}
           namespace={cacheNamespace}
         />

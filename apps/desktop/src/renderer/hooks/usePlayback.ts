@@ -9,14 +9,22 @@ import {
 import {
   projectPlaybackContentLoadKey,
   projectPlaybackMixLoadKey,
+  withRecordedTiming,
   type ProjectStore,
 } from "@/lib/project";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectContent } from "./useProjectStore";
 
 export function usePlayback() {
-  const { project, store } = useProjectContent();
-  const { cycleEnabled, cycleRange } = useArrangementSession();
+  const { project: savedProject, store } = useProjectContent();
+  const { cycleEnabled, cycleRange, clipHeardAsRecorded } = useArrangementSession();
+  const project = useMemo(
+    () =>
+      clipHeardAsRecorded === null
+        ? savedProject
+        : withRecordedTiming(savedProject, clipHeardAsRecorded),
+    [clipHeardAsRecorded, savedProject],
+  );
   const [state, setState] = useState<PlaybackState>("stopped");
 
   const { committed, preview } = store;
@@ -45,7 +53,7 @@ export function usePlayback() {
 
   useEffect(() => {
     void playbackEngine.loadProject(projectRef.current);
-  }, [contentLoadKey]);
+  }, [clipHeardAsRecorded, contentLoadKey]);
 
   useEffect(() => {
     playbackEngine.applyMix(projectRef.current);

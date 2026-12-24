@@ -1,4 +1,4 @@
-import { runWorker } from "@/lib/music/run-worker";
+import { renderBufferInWorker } from "./render-buffer-in-worker";
 import type { StretchInput } from "./stretch-samples";
 
 /**
@@ -6,32 +6,16 @@ import type { StretchInput } from "./stretch-samples";
  * Rendering ahead lets playback and export start the result like any other
  * audio, so stretched clips are sample-accurate and sound the same in both.
  */
-export async function stretchAudioBuffer(
+export function stretchAudioBuffer(
   buffer: AudioBuffer,
   rate: number,
   semitones: number,
 ): Promise<AudioBuffer> {
-  const { numberOfChannels, sampleRate } = buffer;
-  const input: StretchInput = {
-    channels: Array.from({ length: numberOfChannels }, (_, channel) =>
-      buffer.getChannelData(channel).slice(),
-    ),
-    sampleRate,
-    rate,
-    semitones,
-  };
-  const channels = await runWorker<StretchInput, Float32Array<ArrayBuffer>[]>(
+  return renderBufferInWorker<StretchInput>(
+    buffer,
     new Worker(new URL("./stretch-samples.worker.ts", import.meta.url), {
       type: "module",
     }),
-    input,
-    input.channels.map((samples) => samples.buffer as ArrayBuffer),
+    { rate, semitones },
   );
-  const stretched = new AudioBuffer({
-    numberOfChannels,
-    length: channels[0]!.length,
-    sampleRate,
-  });
-  channels.forEach((samples, channel) => stretched.copyToChannel(samples, channel));
-  return stretched;
 }

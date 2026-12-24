@@ -16,6 +16,8 @@ export interface StretchInput {
 }
 
 interface StretchProcessor {
+  /** How far ahead of the audio it returns the library works. */
+  outputLatencySeconds: number;
   process(inputs: Float32Array[][], outputs: Float32Array[][]): boolean;
 }
 
@@ -30,20 +32,47 @@ interface ProcessorPort {
   postMessage: (data: unknown[]) => void;
 }
 
+/** From `output` on, the audio plays from `input` at `rate`. All but the rate in seconds. */
+export interface StretchStep {
+  output: number;
+  input: number;
+  rate: number;
+}
+
+/** Change the speed of audio, and its pitch only by `semitones`. */
+export function stretchSamples({
+  channels,
+  sampleRate,
+  rate,
+  semitones,
+}: StretchInput): Promise<Float32Array<ArrayBuffer>[]> {
+  return renderStretch({
+    channels,
+    sampleRate,
+    semitones,
+    steps: [{ output: 0, input: 0, rate }],
+    length: Math.max(1, Math.round(channels[0]!.length / rate)),
+  });
+}
+
 /**
- * Change the speed of audio, and its pitch only by `semitones`.
+ * Render `length` samples of audio that changes speed at each of `steps`.
  *
  * The library only comes as an audio worklet. A page never gets back the memory of
  * a worklet's WebAssembly, and renders hang once about 125 have run. So this gives
  * the library what it expects of a worklet, to run it in a worker that is shut down
  * after each render. It leaves globals behind, so it needs a worker of its own.
  */
-export async function stretchSamples({
+export async function renderStretch({
   channels,
   sampleRate,
-  rate,
   semitones,
-}: StretchInput): Promise<Float32Array<ArrayBuffer>[]> {
+  steps,
+  length,
+}: Omit<StretchInput, "rate"> & {
+  steps: readonly StretchStep[];
+  length: number;
+}): Promise<Float32Array<ArrayBuffer>[]> {
   const Processor = await loadProcessor(sampleRate);
   const port = createPort();
   Processor.prototype.port = port;
@@ -53,11 +82,12 @@ export async function stretchSamples({
   });
   await port.ready;
 
-  const paddingLength = Math.round(PADDING_SECONDS * sampleRate);
-  const sourcePaddingLength = Math.round(paddingLength * rate);
   const send = (method: string, argument: unknown) =>
     port.onmessage?.({ data: [0, method, argument] });
   if (semitones !== 0) send("configure", REPITCH_BLOCKS);
+  const paddingLength = Math.round(PADDING_SECONDS * sampleRate);
+  const firstRate = steps[0]!.rate;
+  const sourcePaddingLength = Math.round(paddingLength * firstRate);
   send(
     "addBuffers",
     channels.map((samples) => {
@@ -66,16 +96,36 @@ export async function stretchSamples({
       return padded;
     }),
   );
-  send("schedule", { output: 0, active: true, input: 0, rate, semitones });
+  const [first, ...later] = steps.map(({ output, input, rate }) => ({
+    output: output + PADDING_SECONDS,
+    input: input + sourcePaddingLength / sampleRate,
+    rate,
+  }));
+  send("schedule", {
+    ...first,
+    output: 0,
+    input: first!.input - sourcePaddingLength / sampleRate,
+    active: true,
+    semitones,
+  });
 
-  const length = Math.max(1, Math.round(channels[0]!.length / rate));
   const blockCount = Math.ceil((paddingLength + length) / BLOCK_LENGTH);
   const rendered = channels.map(
     () => new Float32Array(blockCount * BLOCK_LENGTH),
   );
+  let nextStep = 0;
   for (let block = 0; block < blockCount; block += 1) {
     const start = block * BLOCK_LENGTH;
-    Object.assign(globalThis, { currentTime: start / sampleRate });
+    const currentTime = start / sampleRate;
+    Object.assign(globalThis, { currentTime });
+    // The library starts a step as soon as it hears of it, so each waits its turn.
+    while (
+      nextStep < later.length &&
+      later[nextStep]!.output <= currentTime + processor.outputLatencySeconds
+    ) {
+      send("schedule", { ...later[nextStep], active: true, semitones });
+      nextStep += 1;
+    }
     processor.process(
       [[]],
       [rendered.map((samples) => samples.subarray(start, start + BLOCK_LENGTH))],

@@ -79,6 +79,19 @@ describe("clip takes", () => {
     expect(otherTakes).toHaveLength(2);
   });
 
+  it("keeps the moved hits of each take with that take, and saves them", () => {
+    const timing = { fileSeconds: 8, tightened: 0, hits: [{ at: 1, to: 1.1 }] };
+    const timed = { ...original, timing };
+    const switched = addClipTake(timed, { assetPath: "assets/two.wav", gain: 1, shiftBeats: 0 });
+    expect(switched.timing).toBeUndefined();
+    expect(selectClipTake(switched, 1).timing).toEqual(timing);
+
+    const track = { ...createEmptyAudioTrack("Loop"), clips: [switched, { ...timed, id: "b" }] };
+    const file = createProjectFile({ ...DEMO_PROJECT, tracks: [track] });
+    const [opened] = parseProjectFile(JSON.parse(JSON.stringify(file))).project.tracks;
+    expect(opened!.clips).toMatchObject([{ otherTakes: [{ timing }] }, { timing }]);
+  });
+
   it("carries a trim made on one take over to the others", () => {
     const trimmed = {
       ...second,
