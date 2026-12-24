@@ -188,12 +188,16 @@ function MenuItem({
 
 function MenuRadioItem({
   className,
+  compact = false,
   ...props
-}: React.ComponentProps<typeof UiMenuRadioItem>) {
+}: React.ComponentProps<typeof UiMenuRadioItem> & { compact?: boolean }) {
   return (
     <UiMenuRadioItem
       className={mergePartClassName(
-        "flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-2 text-left text-[0.8125rem] font-medium outline-none select-none transition-colors data-checked:bg-secondary data-checked:text-secondary-foreground data-highlighted:bg-muted data-highlighted:text-foreground data-disabled:opacity-50",
+        cn(
+          "flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-2 text-left text-[0.8125rem] font-medium outline-none select-none transition-colors data-checked:bg-secondary data-checked:text-secondary-foreground data-highlighted:bg-muted data-highlighted:text-foreground data-disabled:opacity-50",
+          compact && "py-1.5",
+        ),
         className,
       )}
       {...props}

@@ -21,7 +21,6 @@ import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMessageActions } from "./ChatMessageActions";
 import { ChatToolStep } from "./ChatToolStep";
 import { ChatContextChips } from "./ChatContextChips";
-import { ChatMusicProviderPicker } from "./ChatMusicProviderPicker";
 
 export function AssistantMessageParts({
   message,
@@ -115,7 +114,6 @@ interface ChatPanelComposerFormProps {
   onAudioInpaintTargetClear: () => void;
   onAudioReferenceConditioningTargetClear: () => void;
   onAudioStemSeparationTargetClear: () => void;
-  onOpenSettings?: () => void;
   modelPicker?: ReactNode;
 }
 
@@ -142,7 +140,6 @@ export function ChatPanelComposerForm({
   onAudioInpaintTargetClear,
   onAudioReferenceConditioningTargetClear,
   onAudioStemSeparationTargetClear,
-  onOpenSettings,
   modelPicker,
 }: ChatPanelComposerFormProps) {
   return (
@@ -172,7 +169,7 @@ export function ChatPanelComposerForm({
         onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
       />
 
-      <div className="relative">
+      <div className="editor-composer-box">
         <Textarea
           ref={promptRef}
           value={prompt}
@@ -193,32 +190,31 @@ export function ChatPanelComposerForm({
             }
           }}
         />
-        {isBusy ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            className="absolute end-1.5 bottom-1.5"
-            onClick={onStop}
-            aria-label="Stop generation"
-          >
-            <Square size={14} />
-          </Button>
-        ) : (
-          <Button
-            type="submit"
-            size="icon-sm"
-            className="absolute end-1.5 bottom-1.5"
-            disabled={!prompt.trim() || inputDisabled}
-            aria-label="Send message"
-          >
-            <ArrowUp size={14} />
-          </Button>
-        )}
-      </div>
-      <div className="editor-composer-providers">
-        {modelPicker}
-        <ChatMusicProviderPicker onOpenSettings={onOpenSettings} />
+        <div className="editor-composer-bar">
+          {modelPicker}
+          {isBusy ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon-sm"
+              className="ms-auto"
+              onClick={onStop}
+              aria-label="Stop generation"
+            >
+              <Square size={14} />
+            </Button>
+          ) : (
+            <Button
+              type="submit"
+              size="icon-sm"
+              className="ms-auto"
+              disabled={!prompt.trim() || inputDisabled}
+              aria-label="Send message"
+            >
+              <ArrowUp size={14} />
+            </Button>
+          )}
+        </div>
       </div>
     </form>
   );

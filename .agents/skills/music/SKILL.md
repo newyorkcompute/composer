@@ -27,7 +27,7 @@ As of 2026-12-19, verified against `apps/desktop/src/main/music-service.ts`, `ap
 | Direct main-process REST (`POST /v1/music/detailed/stream` compose, `POST /v1/music/plan` draft) | **Implemented** — no ElevenLabs JS SDK in Electron main process |
 | Credentials via `ElevenLabsSettingsService` (secure store + env fallback) | **Implemented** — never expose keys in renderer/tests |
 | Gemini / Lyria credentials via `GeminiSettingsService` (`GEMINI_API_KEY` or `GOOGLE_API_KEY`) | **Implemented** — Settings stores the key; Lyria uses Interactions API `v1beta` |
-| Active music provider selection (`elevenlabs` \| `lyria`) | **Implemented** — Settings and the chat Music picker; ElevenLabs remains the default |
+| Active music provider selection (`elevenlabs` \| `lyria`) | **Implemented** — Settings and the model menu in the chat box; ElevenLabs remains the default |
 | Prompt compose | **Implemented** |
 | Composition-plan draft + compose | **Implemented** — ElevenLabs only; Lyria returns unsupported |
 | `music_v2_5` + `mp3_48000_192` output | **Implemented** — new generations use `music_v2_5`; stored project clips may still show historical `modelId` `music_v2` |
