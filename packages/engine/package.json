@@ -1,0 +1,18 @@
+{
+  "name": "@composer/engine",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./build": {
+      "types": "./scripts/build.d.mts",
+      "default": "./scripts/build.mjs"
+    }
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

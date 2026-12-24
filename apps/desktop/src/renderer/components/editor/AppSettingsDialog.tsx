@@ -18,6 +18,7 @@ import { GeminiSettingsSection } from "./GeminiSettingsSection";
 import { InterfaceSizeSettingsSection } from "./InterfaceSizeSettingsSection";
 import { McpSettingsSection } from "./McpSettingsSection";
 import { MusicProviderSettingsSection } from "./MusicProviderSettingsSection";
+import { NativeEngineSettingsSection } from "./NativeEngineSettingsSection";
 import { OpenAiSettingsSection } from "./OpenAiSettingsSection";
 import { ProjectsFolderSettingsSection } from "./ProjectsFolderSettingsSection";
 import { RecordingSettingsSection } from "./RecordingSettingsSection";
@@ -97,6 +98,7 @@ function SettingsPages({ initialPage, onChatSettingsChange }: SettingsPagesProps
             <AppearanceSettingsSection />
             <InterfaceSizeSettingsSection />
             <ProjectsFolderSettingsSection />
+            <NativeEngineSettingsSection />
           </SettingsGroup>
         </SettingsPage>
         <SettingsPage

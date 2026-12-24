@@ -1,3 +1,4 @@
+import type { EngineStatus } from "@composer/engine";
 import { contextBridge, ipcRenderer } from "electron";
 
 import {
@@ -122,6 +123,25 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.settingsChooseProjectsFolder),
     resetProjectsFolder: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsResetProjectsFolder),
+  },
+  nativeEngine: {
+    getSetting: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineGetSetting),
+    setEnabled: (enabled) =>
+      ipcRenderer.invoke(IPC_CHANNELS.nativeEngineSetEnabled, enabled),
+    start: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineStart),
+    send: (message) => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineSend, message),
+    onStatus: (listener) => {
+      const wrapped = (_event: Electron.IpcRendererEvent, status: EngineStatus) =>
+        listener(status);
+      ipcRenderer.on(IPC_CHANNELS.nativeEngineStatus, wrapped);
+      return () =>
+        ipcRenderer.removeListener(IPC_CHANNELS.nativeEngineStatus, wrapped);
+    },
+    onExit: (listener) => {
+      const wrapped = () => listener();
+      ipcRenderer.on(IPC_CHANNELS.nativeEngineExit, wrapped);
+      return () => ipcRenderer.removeListener(IPC_CHANNELS.nativeEngineExit, wrapped);
+    },
   },
   projects: {
     open: () => ipcRenderer.invoke(IPC_CHANNELS.projectOpen),

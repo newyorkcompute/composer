@@ -16,6 +16,14 @@ vi.mock("@/lib/audio/audio-engine", () => ({ audioEngine: engine }));
 
 function setupWindowComposerMock() {
   window.composer = {
+    nativeEngine: {
+      getSetting: vi.fn().mockResolvedValue({ isAvailable: false, isEnabled: false }),
+      setEnabled: vi.fn(),
+      start: vi.fn(),
+      send: vi.fn(),
+      onStatus: vi.fn(() => () => undefined),
+      onExit: vi.fn(() => () => undefined),
+    },
     projects: {
       open: vi.fn(),
       save: vi.fn(),

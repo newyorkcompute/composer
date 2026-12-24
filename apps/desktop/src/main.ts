@@ -35,6 +35,7 @@ import { setInterfaceSize, stepInterfaceSize } from "./main/interface-size";
 import { registerIpcHandlers, type MainAppState } from "./main/ipc";
 import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
 import { RendererEditorToolBridge } from "./main/mcp/renderer-tool-bridge";
+import { NativeEngineService } from "./main/native-engine-service";
 import { SampleLibraryService } from "./main/sample-library-service";
 import { ProjectsFolder } from "./main/projects-folder";
 import { ProjectService } from "./main/project-service";
@@ -60,6 +61,7 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow: BrowserWindow | null = null;
 let projectService: ProjectService | null = null;
+let nativeEngine: NativeEngineService | null = null;
 let editorToolBridge: RendererEditorToolBridge | null = null;
 
 const appState: MainAppState = {
@@ -386,6 +388,9 @@ const createWindow = () => {
   mainWindow.once("ready-to-show", () => {
     if (!MAIN_WINDOW_VITE_DEV_SERVER_URL) mainWindow?.show();
   });
+  // A new or reloaded page knows nothing of the engine that the last one started.
+  mainWindow.webContents.on("did-navigate", () => nativeEngine?.stop());
+  mainWindow.webContents.on("destroyed", () => nativeEngine?.stop());
   mainWindow.webContents.on("did-finish-load", () => {
     void lockVisualZoom(mainWindow);
   });
@@ -517,6 +522,13 @@ async function start(): Promise<void> {
   setDevelopmentDockIcon();
   const appearance = new AppearanceSetting(app.getPath("userData"));
   await appearance.restore();
+  nativeEngine = new NativeEngineService({
+    userDataDirectory: app.getPath("userData"),
+    enginePath: app.isPackaged
+      ? path.join(process.resourcesPath, "composer-engine")
+      : path.resolve(app.getAppPath(), "../../packages/engine/build/composer-engine"),
+    output: process.env.COMPOSER_ENGINE_OUTPUT,
+  });
   const projectsFolder = new ProjectsFolder(
     app.getPath("userData"),
     path.join(app.getPath("music"), appMetadata.productName),
@@ -600,6 +612,7 @@ async function start(): Promise<void> {
     projectService,
     projectsFolder,
     appearance,
+    nativeEngine,
     sampleLibrary,
     settings: settingsService,
     geminiSettings: geminiSettingsService,
@@ -621,6 +634,7 @@ async function start(): Promise<void> {
   createWindow();
   await rebuildApplicationMenu();
   app.on("before-quit", () => {
+    nativeEngine?.stop();
     void mcpServer.stop().catch((error: unknown) => {
       const message = error instanceof Error ? error.message : "unknown error";
       console.error(`Composer MCP server failed to stop: ${message}`);

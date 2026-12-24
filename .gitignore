@@ -15,6 +15,7 @@ packages/*/node_modules
 /coverage
 apps/desktop/coverage
 packages/*/coverage
+packages/engine/build
 
 # production
 /build

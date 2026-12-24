@@ -1,0 +1,451 @@
+import { EngineCommands, type EngineRegion, type EngineStatus } from "@composer/engine";
+import { barsToBeats, type Project } from "@composer/song";
+import * as Tone from "tone";
+import { clampBeat } from "@/lib/editor/zoom";
+import type { ComposerDesktopApi } from "../../../shared/ipc";
+import type { PlaybackSnapshot, PlaybackState, SongPosition } from "./audio-engine-types";
+import type { BounceAudioEvent } from "./bounce-schedule";
+import { meterAnimationRunner } from "./meter-animation-runner";
+import {
+  createMeterBallisticsState,
+  isMeterDisplaySilent,
+  meterDisplayFromState,
+  normalizeMeterSamples,
+  updateMeterBallistics,
+  type MeterBallisticsState,
+  type MeterWaveformValue,
+  type TrackMeterDisplay,
+} from "./meter-levels";
+import { renderMetronomeClick } from "./metronome-click";
+import { NativeAudioLibrary } from "./native-audio-library";
+import { nativeAudioEvents, nativeClicks, nativeRegion, nativeSongSettings } from "./native-score";
+import type { CycleBeatRange } from "./playback-cycle";
+import { clipResource, type ClipAudioFields } from "./playback-resources";
+import { normalizeActiveCycleRange, resolveActivePlaybackStartBeat } from "./playback-schedule";
+import {
+  timelineBeatAt,
+  timelineUnwrappedBeatAt,
+  type PlaybackTimeline,
+} from "./playback-timeline";
+
+type Host = ComposerDesktopApi["nativeEngine"];
+type Regions = readonly Omit<EngineRegion, "track">[];
+
+/** Clips that start sooner than this have to be ready before playback starts. */
+const NEEDED_AT_START_SECONDS = 8;
+
+/** What is needed to understand a report about a score, once the score itself has gone. */
+interface SentScore {
+  secondsPerBeat: number;
+  endBeat: number;
+  cycle: CycleBeatRange | null;
+  /** In the order of the levels. */
+  channelIds: readonly string[];
+}
+
+/** One run of the engine's process. */
+interface Session {
+  commands: EngineCommands;
+  sampleRate: number;
+  library: NativeAudioLibrary;
+  clicks: { pulse: number; accent: number } | null;
+  scores: Map<number, SentScore>;
+  /** What each clip last played, to carry on with while its new audio loads. */
+  regions: Map<string, { secondsPerBeat: number; regions: Regions }>;
+}
+
+/**
+ * Plays songs through the native engine, which runs in a process of its own. It keeps the whole
+ * song and does its own timing. This side sends each new version, and follows its reports.
+ */
+export class NativeEngine {
+  private listeners = new Set<(snapshot: PlaybackSnapshot) => void>();
+  private state: PlaybackState = "stopped";
+  private project: Project | null = null;
+  private startBeat = 0;
+  private endBeat = 0;
+  private cycleEnabled = false;
+  private cycleRange: CycleBeatRange | null = null;
+  private metronomeEnabled = false;
+  private silencedClipId: string | null = null;
+  private takes: readonly ClipAudioFields[] = [];
+  private session: Session | null = null;
+  private revision = 0;
+  /** Counts up with every start and stop, so that late work can tell it is out of date. */
+  private playId = 0;
+  /** Playing, or getting ready to. */
+  private isRequested = false;
+  /** Whether the engine was told to play, so that it needs every change from then on. */
+  private isStarted = false;
+  private timeline: PlaybackTimeline | null = null;
+  /** When the timeline's start is heard, on the `performance.now()` clock. */
+  private startHeardAtMs = 0;
+  private waiting: { isReady: () => boolean; resolve: () => void }[] = [];
+  private rafId: number | null = null;
+  private peaks = new Map<string, readonly [number, number]>();
+  private meters = new Map<string, MeterBallisticsState>();
+
+  /** `onFailure` gets the beat to carry on from in another engine. */
+  constructor(
+    private readonly host: Host,
+    private readonly onFailure: (beat: number) => void,
+  ) {
+    host.onStatus((status) => this.handleStatus(status));
+    host.onExit(() => this.handleExit());
+  }
+
+  subscribe(listener: (snapshot: PlaybackSnapshot) => void): () => void {
+    this.listeners.add(listener);
+    listener(this.snapshot());
+    return () => this.listeners.delete(listener);
+  }
+
+  /** Whether it is playing or getting ready to. */
+  isActive(): boolean {
+    return this.isRequested;
+  }
+
+  isPlaying(): boolean {
+    return this.state === "playing";
+  }
+
+  getCurrentBeat(): number {
+    return this.snapshot().currentBeat;
+  }
+
+  getHeardPosition(atMs = performance.now()): SongPosition | null {
+    if (this.state !== "playing" || !this.timeline) return null;
+    const heardAtMs = Math.max(this.startHeardAtMs, atMs);
+    const seconds = (heardAtMs - this.startHeardAtMs) / 1000;
+    return {
+      beat: timelineBeatAt(this.timeline, seconds),
+      unwrappedBeat: timelineUnwrappedBeatAt(this.timeline, seconds),
+      heardAtMs,
+    };
+  }
+
+  /** Take a new version of the song. If it is playing, it plays on from the same beat. */
+  loadProject(project: Project): void {
+    this.project = project;
+    this.endBeat = barsToBeats(project.lengthBars, project.timeSignature);
+    this.startBeat = clampBeat(this.startBeat, this.endBeat);
+    this.sync();
+  }
+
+  setCycleConfig(cycleEnabled: boolean, cycleRange: CycleBeatRange | null): void {
+    this.cycleEnabled = cycleEnabled;
+    this.cycleRange = cycleRange;
+    this.sync();
+  }
+
+  setMetronomeEnabled(enabled: boolean): void {
+    this.metronomeEnabled = enabled;
+    this.sync();
+  }
+
+  silenceClip(clipId: string | null): void {
+    this.silencedClipId = clipId;
+    this.sync();
+  }
+
+  preloadTakes(takes: readonly ClipAudioFields[]): void {
+    this.takes = takes;
+    this.sync();
+  }
+
+  async play(project: Project, fromBeat = 0, countInBeats = 0): Promise<void> {
+    this.halt();
+    const playId = this.playId;
+    this.isRequested = true;
+    this.loadProject(project);
+    this.startBeat = this.resolveStart(clampBeat(fromBeat, this.endBeat));
+
+    // The rest of the app makes sounds through the browser, such as notes played by hand.
+    void Tone.start();
+    const session = (this.session ??= this.startSession());
+    session.library.retryFailed();
+    this.wantAudio(session);
+    await this.until(() => this.playId !== playId || this.isReadyToStart(session));
+    if (this.playId !== playId || !this.project) return;
+
+    // The song or the cycle may have changed while loading.
+    this.startBeat = this.resolveStart(clampBeat(this.startBeat, this.endBeat));
+    this.sendScore(session);
+    const secondsPerBeat = 60 / this.project.tempo;
+    this.send(
+      session.commands.play({
+        id: playId,
+        fromSeconds: this.startBeat * secondsPerBeat,
+        countInSeconds: countInBeats * secondsPerBeat,
+        countInClicks: nativeClicks(this.project, countInBeats),
+      }),
+    );
+    this.isStarted = true;
+    // Only now is it known when the first beat is heard, which a recording needs.
+    await this.until(() => this.playId !== playId || this.timeline !== null);
+    if (this.playId !== playId) return;
+
+    this.state = "playing";
+    this.emit();
+    meterAnimationRunner.setDelegated(true);
+    this.startRaf();
+  }
+
+  stop(): void {
+    this.startBeat = clampBeat(this.getCurrentBeat(), this.endBeat);
+    this.halt();
+    this.emit();
+  }
+
+  seek(beat: number): void {
+    const wasRequested = this.isRequested;
+    this.halt();
+    this.startBeat = clampBeat(beat, this.endBeat);
+    this.emit();
+    if (wasRequested && this.project) void this.play(this.project, this.startBeat);
+  }
+
+  getMeterLevels(channelId: string): TrackMeterDisplay | null {
+    const state = this.meters.get(channelId);
+    return state ? meterDisplayFromState(state) : null;
+  }
+
+  advanceMeter(channelId: string, deltaMs: number): boolean {
+    const next = updateMeterBallistics(
+      this.meters.get(channelId) ?? createMeterBallisticsState(),
+      normalizeMeterSamples(this.readTrackWaveform(channelId)),
+      deltaMs,
+    );
+    this.meters.set(channelId, next);
+    return !isMeterDisplaySilent(meterDisplayFromState(next));
+  }
+
+  /** The loudest sample of each side stands in for the waveform, since meters need no more. */
+  readTrackWaveform(channelId: string): MeterWaveformValue {
+    const peaks = this.state === "playing" ? this.peaks.get(channelId) : undefined;
+    return peaks ? peaks.map((peak) => Float32Array.of(peak)) : null;
+  }
+
+  private snapshot(): PlaybackSnapshot {
+    return {
+      state: this.state,
+      currentBeat: this.getHeardPosition()?.beat ?? this.startBeat,
+    };
+  }
+
+  private emit(): void {
+    const snapshot = this.snapshot();
+    for (const listener of this.listeners) listener(snapshot);
+  }
+
+  private startRaf(): void {
+    const tick = (timestamp: number) => {
+      this.emit();
+      meterAnimationRunner.tickFrame(timestamp);
+      if (this.state === "playing") this.rafId = requestAnimationFrame(tick);
+    };
+    this.rafId = requestAnimationFrame(tick);
+  }
+
+  /** Stop, without telling anyone. */
+  private halt(): void {
+    if (this.isStarted && this.session) this.send(this.session.commands.stop());
+    this.isRequested = false;
+    this.isStarted = false;
+    this.playId += 1;
+    this.state = "stopped";
+    this.timeline = null;
+    this.peaks.clear();
+    if (this.rafId !== null) cancelAnimationFrame(this.rafId);
+    this.rafId = null;
+    meterAnimationRunner.setDelegated(false);
+    this.checkWaiting();
+  }
+
+  private startSession(): Session {
+    const { sampleRate } = Tone.getContext();
+    const commands = new EngineCommands(sampleRate);
+    void this.host.start();
+    this.send(commands.configure());
+    const library = new NativeAudioLibrary(
+      commands,
+      (message) => {
+        // Loading may outlast the process, and the next one knows nothing of it.
+        if (this.session === session) this.send(message);
+      },
+      () => {
+        if (this.session !== session) return;
+        this.sync();
+        this.checkWaiting();
+      },
+    );
+    const session: Session = {
+      commands,
+      sampleRate,
+      library,
+      clicks: null,
+      scores: new Map(),
+      regions: new Map(),
+    };
+    void this.addClicks(session);
+    return session;
+  }
+
+  private async addClicks(session: Session): Promise<void> {
+    const [pulse, accent] = await Promise.all(
+      [false, true].map(async (isAccent) =>
+        session.library.add([await renderMetronomeClick(isAccent, session.sampleRate)]),
+      ),
+    );
+    session.clicks = { pulse: pulse!, accent: accent! };
+    this.checkWaiting();
+  }
+
+  private send(message: Uint8Array): void {
+    void this.host.send(message);
+  }
+
+  private resolveStart(beat: number): number {
+    return resolveActivePlaybackStartBeat(beat, this.cycleEnabled, this.cycleRange, this.endBeat);
+  }
+
+  /** Bring the engine up to date. When nothing plays, the next start does that. */
+  private sync(): void {
+    if (!this.isRequested || !this.session) return;
+    this.wantAudio(this.session);
+    if (this.isStarted) this.sendScore(this.session);
+  }
+
+  /** The clips from the playhead on come first, then the ones before it, then other takes. */
+  private wantAudio({ library }: Session): void {
+    if (!this.project) return;
+    const { tempo } = this.project;
+    const fromSeconds = (this.getCurrentBeat() * 60) / tempo;
+    const events = nativeAudioEvents(this.project);
+    const isAhead = ({ startSeconds, durationSeconds }: BounceAudioEvent) =>
+      startSeconds + durationSeconds > fromSeconds;
+    library.want(
+      [...events.filter(isAhead), ...events.filter((event) => !isAhead(event))],
+      this.takes.map((take) => clipResource(take, tempo)),
+    );
+  }
+
+  private isReadyToStart({ library, clicks }: Session): boolean {
+    if (!this.project || !clicks) return false;
+    const from = (this.startBeat * 60) / this.project.tempo;
+    return nativeAudioEvents(this.project)
+      .filter(
+        ({ startSeconds, durationSeconds }) =>
+          startSeconds + durationSeconds > from && startSeconds < from + NEEDED_AT_START_SECONDS,
+      )
+      .every((event) => library.isSettled(event));
+  }
+
+  private sendScore(session: Session): void {
+    const { project } = this;
+    const { clicks } = session;
+    if (!project || !clicks) return;
+    const { cycleRange } = normalizeActiveCycleRange(
+      this.cycleEnabled,
+      this.cycleRange,
+      this.endBeat,
+    );
+    const settings = nativeSongSettings(project, this.endBeat, cycleRange);
+    const { secondsPerBeat } = settings;
+
+    this.updateRegions(session, project, secondsPerBeat);
+    const regions = project.tracks.flatMap(({ clips }, track) =>
+      clips
+        .filter(({ id }) => id !== this.silencedClipId)
+        .flatMap(({ id }) => session.regions.get(id)?.regions ?? [])
+        .map((region) => ({ ...region, track })),
+    );
+
+    this.revision += 1;
+    session.scores.set(this.revision, {
+      secondsPerBeat,
+      endBeat: this.endBeat,
+      cycle: cycleRange,
+      channelIds: [...project.tracks, ...project.groups].map(({ id }) => id),
+    });
+    this.send(
+      session.commands.setScore({
+        ...settings,
+        revision: this.revision,
+        regions,
+        isMetronomeOn: this.metronomeEnabled,
+        pulseAudioId: clicks.pulse,
+        accentAudioId: clicks.accent,
+      }),
+    );
+    session.library.prune(new Set(regions.map(({ audioId }) => audioId)));
+  }
+
+  /** A clip whose new audio is still loading keeps its old sound, unless the tempo changed. */
+  private updateRegions(session: Session, project: Project, secondsPerBeat: number): void {
+    const eventsByClip = Map.groupBy(nativeAudioEvents(project), ({ clipId }) => clipId);
+    for (const clipId of session.regions.keys()) {
+      if (!eventsByClip.has(clipId)) session.regions.delete(clipId);
+    }
+    for (const [clipId, events] of eventsByClip) {
+      const audioId = session.library.idOf(events[0]!);
+      if (audioId !== undefined) {
+        const regions = events.map((event) => nativeRegion(event, audioId));
+        session.regions.set(clipId, { secondsPerBeat, regions });
+      } else if (session.regions.get(clipId)?.secondsPerBeat !== secondsPerBeat) {
+        session.regions.delete(clipId);
+      }
+    }
+  }
+
+  private handleStatus({ position, levels }: EngineStatus): void {
+    const { session } = this;
+    if (!session || !this.isRequested) return;
+    const channelIds = levels && session.scores.get(levels.revision)?.channelIds;
+    channelIds?.forEach((id, index) => this.peaks.set(id, levels!.peaks[index]!));
+
+    if (position.play !== this.playId) return;
+    if (!position.isPlaying) {
+      this.startBeat = this.endBeat;
+      this.halt();
+      this.emit();
+      return;
+    }
+    const score = session.scores.get(position.revision);
+    if (!score) return;
+    for (const revision of session.scores.keys()) {
+      if (revision < position.revision) session.scores.delete(revision);
+    }
+    this.timeline = {
+      startBeat: position.startFrame / session.sampleRate / score.secondsPerBeat,
+      startSeconds: 0,
+      secondsPerBeat: score.secondsPerBeat,
+      projectEndBeat: score.endBeat,
+      cycleRange: score.cycle,
+    };
+    // Computed each time, because the two clocks drift apart when the computer sleeps.
+    this.startHeardAtMs = position.startsAtMs - Date.now() + performance.now();
+    this.checkWaiting();
+  }
+
+  private handleExit(): void {
+    const wasActive = this.isRequested;
+    const beat = this.getCurrentBeat();
+    this.session = null;
+    this.halt();
+    if (wasActive) this.onFailure(beat);
+  }
+
+  private until(isReady: () => boolean): Promise<void> {
+    return new Promise((resolve) => {
+      this.waiting.push({ isReady, resolve });
+      this.checkWaiting();
+    });
+  }
+
+  private checkWaiting(): void {
+    const ready = this.waiting.filter(({ isReady }) => isReady());
+    this.waiting = this.waiting.filter((entry) => !ready.includes(entry));
+    for (const { resolve } of ready) resolve();
+  }
+}

@@ -5,7 +5,11 @@ import { FusesPlugin } from "@electron-forge/plugin-fuses";
 import { VitePlugin } from "@electron-forge/plugin-vite";
 import { FuseV1Options, FuseVersion } from "@electron/fuses";
 
+import { buildEngine, enginePath } from "@composer/engine/build";
 import { appMetadata } from "./src/app-metadata";
+
+// The other platforms have no audio output for it yet.
+const hasNativeEngine = process.platform === "darwin";
 
 const config: ForgeConfig = {
   packagerConfig: {
@@ -16,6 +20,7 @@ const config: ForgeConfig = {
     appCategoryType: appMetadata.appCategoryType,
     appCopyright: appMetadata.copyright,
     icon: "assets/Composer.icns",
+    extraResource: hasNativeEngine ? [enginePath] : [],
     extendInfo: {
       NSAppTransportSecurity: {
         NSAllowsArbitraryLoads: false,
@@ -25,6 +30,11 @@ const config: ForgeConfig = {
     },
   },
   rebuildConfig: {},
+  hooks: {
+    generateAssets: async (_config, _platform, arch) => {
+      if (hasNativeEngine) buildEngine({ arch });
+    },
+  },
   makers: [
     new MakerDMG({ icon: "assets/Composer.icns" }),
     new MakerZIP({}, ["darwin"]),
