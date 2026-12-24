@@ -1,6 +1,6 @@
 # Composer
 
-An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, and the code that listens to audio is in `packages/listen`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
+An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, and the sound of our own effects is in `packages/effects`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
 
 - Audio comes first. Don't expand the MIDI features unless asked.
 - Prefer a simple, smooth experience over more options.
@@ -56,6 +56,13 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 - Functions take samples and give back results. Decoding files, caching and starting workers belong to the app.
 - In the app, import one file, as `@composer/listen/<file>`. The pitch model is large, and the index includes it.
 - Keep the credits next to the pitch model and the chord weights, and in the About window. Their licenses require it.
+
+# Effects package
+
+`packages/effects` holds the sound of the distortion, saturator, chorus, flanger and tremolo in C++, written once for today's engine and a native one. Its README explains how to build it and add an effect.
+
+- After changing the C++, run `npx nx run effects:build-wasm` and commit `effects.wasm`. A test fails if they don't match.
+- Use only float arithmetic and square roots, no library functions, and keep `-ffp-contract=off`. Otherwise the two engines sound different.
 
 # Colors
 
