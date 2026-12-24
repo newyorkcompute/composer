@@ -3,6 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { TrackPanControl } from "@/components/ui/editor-chrome";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatPan } from "@/lib/audio/format-pan";
 
 /** Pointer travel, in pixels, from hard left to hard right. */
 const PAN_DRAG_RANGE_PX = 120;
@@ -11,12 +12,6 @@ const PAN_SWEEP_DEGREES = 135;
 
 function clampPan(pan: number): number {
   return Math.round(Math.max(-1, Math.min(1, pan)) * 100) / 100;
-}
-
-export function formatPan(pan: number): string {
-  const percent = Math.round(Math.abs(pan) * 100);
-  if (percent === 0) return "Center";
-  return `${percent}% ${pan < 0 ? "left" : "right"}`;
 }
 
 function panAfterKey(pan: number, key: string): number | null {

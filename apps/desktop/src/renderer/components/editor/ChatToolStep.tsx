@@ -1,0 +1,109 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { Check, CircleHelp, Square, X } from "lucide-react";
+
+import {
+  TraceCollapsible,
+  TraceContent,
+  TraceIcon,
+  TraceLine,
+  TraceStatus,
+  TraceTitle,
+  TraceTrigger,
+} from "@/components/ui/trace";
+import type { ToolOutcome, ToolStep } from "@/lib/agent/tool-parts";
+import { ToolElapsedTime } from "./ToolElapsedTime";
+
+const TOOL_LABELS: Record<string, string> = {
+  getProjectOverview: "Reading project",
+  getMidiNotes: "Reading MIDI",
+  editNotes: "Editing notes",
+  writeMidi: "Writing MIDI",
+  // Tools that older saved chats used.
+  generateMidiChords: "Writing MIDI chords",
+  generateMidiBass: "Writing MIDI bass",
+  generateMidiDrums: "Writing MIDI drums",
+  generateMidiMelody: "Writing a MIDI melody",
+  generateMidiDropPack: "Writing a MIDI drop pack",
+  generateChords: "Writing MIDI chords",
+  generateBass: "Writing MIDI bass",
+  generateDrums: "Writing MIDI drums",
+  generateMelodyContinuation: "Writing a MIDI melody",
+  generateDropPack: "Writing a MIDI drop pack",
+  generateAudio: "Composing audio",
+  draftCompositionPlan: "Drafting composition plan",
+  generateAudioFromPlan: "Composing full arrangement",
+  inpaintAudioSelection: "Regenerating audio selection",
+  generateAudioWithReference: "Generating audio with reference conditioning",
+  analyzeAudio: "Analyzing audio",
+  listenToAudio: "Listening",
+  addLayer: "Writing a layer that fits",
+  switchTake: "Switching takes",
+  separateAudioStems: "Separating audio stems",
+  createTrack: "Creating track",
+  repeatClips: "Repeating clips",
+  moveClips: "Moving clips",
+  deleteClips: "Deleting clips",
+  renameClip: "Renaming clip",
+  splitClips: "Splitting clips",
+  trimClip: "Trimming clip",
+  moveClipsToTrack: "Moving clips to track",
+  setTrackMute: "Updating track mute",
+  setTrackSolo: "Updating track solo",
+  mixTracks: "Adjusting the mix",
+  groupTracks: "Grouping tracks",
+  addSharedEffect: "Adding a shared effect",
+  removeGroupOrEffect: "Adjusting the mix",
+  addSection: "Editing sections",
+  updateSection: "Editing sections",
+  removeSection: "Editing sections",
+  setTempo: "Setting tempo",
+  setKey: "Setting key",
+  setScale: "Setting scale",
+};
+
+const OUTCOMES: Record<
+  Exclude<ToolOutcome, "running">,
+  { icon: ReactNode; status?: ReactNode }
+> = {
+  done: { icon: <Check /> },
+  failed: { icon: <X />, status: <TraceStatus tone="destructive">Didn’t work</TraceStatus> },
+  stopped: { icon: <Square />, status: <TraceStatus>Stopped</TraceStatus> },
+  "needs-ok": { icon: <CircleHelp />, status: <TraceStatus>Needs your OK</TraceStatus> },
+};
+
+/** One thing the assistant did. Opens to show what changed, or why nothing did. */
+export function ChatToolStep({ step: { toolName, outcome, details } }: { step: ToolStep }) {
+  const label = TOOL_LABELS[toolName] ?? toolName;
+  if (outcome === "running") {
+    return (
+      <TraceLine>
+        <TraceTitle running>{label}</TraceTitle>
+        <ToolElapsedTime toolName={toolName} />
+      </TraceLine>
+    );
+  }
+
+  const { icon, status } = OUTCOMES[outcome];
+  const line = (
+    <>
+      <TraceIcon>{icon}</TraceIcon>
+      <TraceTitle>{label}</TraceTitle>{" "}
+      {status}
+    </>
+  );
+  if (details.length === 0) return <TraceLine>{line}</TraceLine>;
+  return (
+    <TraceCollapsible>
+      <TraceTrigger>{line}</TraceTrigger>
+      <TraceContent>
+        <ul className="grid gap-1">
+          {details.map((detail, index) => (
+            <li key={index}>{detail}</li>
+          ))}
+        </ul>
+      </TraceContent>
+    </TraceCollapsible>
+  );
+}

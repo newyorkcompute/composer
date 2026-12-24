@@ -17,6 +17,7 @@ import {
   executeChatTool,
   type ChatToolDeps,
 } from "@/lib/agent/chat-tools";
+import { recordToolChanges } from "@/lib/agent/record-tool-changes";
 import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
 import { IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
 import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
@@ -100,10 +101,8 @@ export function useComposerChat(
         const addToolResult = addToolResultRef.current;
         if (!addToolResult) return;
         try {
-          const output = await executeChatTool(
-            toolCall.toolName,
-            toolCall.input,
-            deps,
+          const output = await recordToolChanges(deps, (recordingDeps) =>
+            executeChatTool(toolCall.toolName, toolCall.input, recordingDeps),
           );
           void addToolResult({
             tool: toolCall.toolName,

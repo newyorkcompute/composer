@@ -1,0 +1,118 @@
+import { describe, expect, it } from "vitest";
+
+import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import { executeChatTool } from "@/lib/agent/chat-tools";
+import { recordToolChanges } from "@/lib/agent/record-tool-changes";
+import { DEMO_PROJECT, type StoreAction } from "@/lib/project";
+import { createInitialStore, projectReducer } from "@/lib/project/store";
+
+const DRUMS = DEMO_PROJECT.tracks.find(({ id }) => id === "trk-drums")!;
+const CHORDS = DEMO_PROJECT.tracks.find(({ id }) => id === "trk-chords")!;
+
+function setup() {
+  let store = createInitialStore(DEMO_PROJECT);
+  const dispatch = (action: StoreAction) => {
+    store = projectReducer(store, action);
+  };
+  const deps: ChatToolDeps = { getStore: () => store, dispatch, getProjectGeneration: () => 0 };
+  return {
+    deps,
+    run: async (tool: string, input: unknown) =>
+      (await recordToolChanges(deps, (recording) => executeChatTool(tool, input, recording)))
+        .changes as string[] | undefined,
+  };
+}
+
+describe("recordToolChanges", () => {
+  it("says what changed in the mix, from what to what", async () => {
+    const { run } = setup();
+    await run("mixTracks", { tracks: [{ trackId: DRUMS.id, volumeDb: 0, pan: 0 }] });
+    expect(
+      await run("mixTracks", {
+        tracks: [
+          { trackId: DRUMS.id, changeVolumeDb: -3, pan: -0.25 },
+          { trackId: "master", filter: { highCutHz: 8000 } },
+        ],
+      }),
+    ).toEqual([
+      `${DRUMS.name}: volume 0.0 dB → −3.0 dB`,
+      `${DRUMS.name}: pan Center → 25% left`,
+      "Master: added Filter",
+      "Master: Filter high cut 8.0 kHz",
+    ]);
+    expect(
+      await run("mixTracks", { tracks: [{ trackId: "master", filter: { highCutHz: 4000 } }] }),
+    ).toEqual(["Master: Filter high cut 8.0 kHz → 4.0 kHz"]);
+  });
+
+  it("names tempo, key and sections", async () => {
+    const { run } = setup();
+    expect(await run("setTempo", { tempo: 93 })).toEqual([
+      `Tempo ${DEMO_PROJECT.tempo} → 93 BPM`,
+    ]);
+    const [section] = DEMO_PROJECT.sections;
+    const { id, startBar, endBar } = section;
+    expect(await run("updateSection", { sectionId: id, name: "Start" })).toEqual([
+      `Section “Start”: renamed from “${section.name}”`,
+    ]);
+    expect(await run("removeSection", { sectionId: id })).toEqual(["Removed section “Start”"]);
+    expect(await run("addSection", { name: "Intro", startBar, endBar })).toEqual([
+      `Added section “Intro”, bars ${startBar + 1}–${endBar}`,
+    ]);
+  });
+
+  it("names groups, shared effects and who plays into them", async () => {
+    const { run } = setup();
+    expect(await run("groupTracks", { name: "Band", trackIds: [DRUMS.id, CHORDS.id] })).toEqual(
+      expect.arrayContaining(["New group “Band”", `${DRUMS.name}: now in group “Band”`]),
+    );
+    expect(
+      await run("addSharedEffect", { type: "reverb", sends: [{ channelId: DRUMS.id, amount: 0.3 }] }),
+    ).toEqual(["New shared effect “Shared reverb”", `${DRUMS.name}: Shared reverb send 0% → 30%`]);
+  });
+
+  it("names clips that were moved, renamed and deleted", async () => {
+    const { run } = setup();
+    const [clip] = DRUMS.clips;
+    expect(await run("renameClip", { clipId: clip.id, name: "Beat" })).toEqual([
+      `“Beat”: renamed from “${clip.name}”`,
+    ]);
+    const [moved] = (await run("moveClips", { clipIds: [clip.id], deltaBars: 1 })) ?? [];
+    expect(moved).toMatch(/^“Beat”: bars? .+ → bars? .+$/);
+    expect(await run("deleteClips", { clipIds: [clip.id] })).toEqual(["Removed “Beat”"]);
+  });
+
+  it("describes a preview, but not the earlier edits it is stacked on", async () => {
+    const { run } = setup();
+    const part = { instrument: "drum-kit", barRange: { startBar: 0, endBar: 1 }, notes: "C2@0:1 v90" };
+    await run("writeMidi", { ...part, part: "Kick" });
+    expect(await run("writeMidi", { ...part, part: "Snare" })).toEqual([
+      "New track “Snare”",
+      "Added “Snare” to Snare, bar 1",
+    ]);
+  });
+
+  it("leaves out what the user edits while the tool works", async () => {
+    const { deps } = setup();
+    const result = await recordToolChanges(deps, async (recording) => {
+      deps.dispatch({ type: "SET_TEMPO", tempo: 77 });
+      recording.dispatch({ type: "SET_KEY", key: "F" });
+      return { ok: true };
+    });
+    expect(result.changes).toEqual([expect.stringMatching(/^Key .+ → F /)]);
+  });
+
+  it("adds nothing when nothing changed, and keeps a long list short", async () => {
+    const { deps, run } = setup();
+    expect(await run("getProjectOverview", {})).toBeUndefined();
+    expect(
+      await run("mixTracks", { tracks: [{ trackId: "gone", volumeDb: 0 }] }),
+    ).toBeUndefined();
+    const { changes } = await recordToolChanges(deps, async ({ dispatch }) => {
+      for (let tempo = 60; tempo < 80; tempo++) dispatch({ type: "SET_TEMPO", tempo });
+      return {};
+    });
+    expect(changes).toHaveLength(13);
+    expect(changes).toContain("and 8 more");
+  });
+});
