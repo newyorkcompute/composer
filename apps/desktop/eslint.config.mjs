@@ -120,7 +120,7 @@ export default defineConfig([
         },
         {
           selector:
-            "Declaration[property!=/^--/] Function[name=var] > Identifier[name=/^--(neutral|green|yellow|red|pink)-[0-9]+$/]",
+            "Declaration[property!=/^--/] Function[name=var] > Identifier[name=/^--(neutral|green|yellow|amber|red|pink)-[0-9]+$/]",
           message: "Use a token named for its role. Ramp steps only feed those tokens.",
         },
       ],
