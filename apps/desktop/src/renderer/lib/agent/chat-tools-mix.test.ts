@@ -72,7 +72,7 @@ describe("mixTracks", () => {
     await mix({ trackId: DRUMS, eq: { lowDb: 4 } });
     const result = await mix({ trackId: DRUMS, eq: { enabled: false } });
     expect(track().inserts).toMatchObject([{ type: "eq", bypass: true, lowDb: 4 }]);
-    expect(result).toMatchObject({ tracks: [{ effects: [] }] });
+    expect(result).toMatchObject({ tracks: [{ effects: [{ type: "eq", enabled: false, lowDb: 4 }] }] });
   });
 
   it("changes the first effect of a kind, or the one it names", async () => {
@@ -85,6 +85,42 @@ describe("mixTracks", () => {
       { ...first, lowDb: 2 },
       { ...second, lowDb: 5 },
     ]);
+  });
+
+  it("adds a second effect of a kind, where it is asked to", async () => {
+    const first = createTrackInsert("eq", "first");
+    const { mix, track } = setup({ inserts: [first, createTrackInsert("reverb", "room")] });
+    await mix({ trackId: DRUMS, eq: { addAnother: true, position: 2, highDb: 3 } });
+    expect(track().inserts).toMatchObject([
+      first,
+      { type: "eq", highDb: 3, bypass: false },
+      { id: "room" },
+    ]);
+  });
+
+  it("moves an effect without switching it on or off", async () => {
+    const off = { ...createTrackInsert("eq", "tone"), bypass: true };
+    const room = createTrackInsert("reverb", "room");
+    const { mix, track } = setup({ inserts: [room, off] });
+    await mix({ trackId: DRUMS, eq: { position: 1 } });
+    expect(track().inserts).toEqual([off, room]);
+  });
+
+  it("swaps an effect for another and drops the curve of the old one", async () => {
+    const { mix, track, deps, store } = setup({
+      inserts: [createTrackInsert("filter", "sweep"), createTrackInsert("eq", "tone")],
+      automation: [curve("insert:filter:highCutHz:sweep", 500), curve("track.pan", 0.5)],
+    });
+    const before = store().committed.tracks;
+    const result = await mix({
+      trackId: DRUMS,
+      removeEffects: ["sweep"],
+      filter: { highCutHz: 900 },
+    });
+    expect(result).toMatchObject({ ok: true, tracks: [{ automated: ["track.pan"] }] });
+    expect(track().inserts).toMatchObject([{ id: "tone" }, { type: "filter", highCutHz: 900 }]);
+    deps.dispatch({ type: "UNDO" });
+    expect(store().committed.tracks).toEqual(before);
   });
 
   it("moves a volume curve with the fader", async () => {
@@ -123,6 +159,13 @@ describe("mixTracks", () => {
 
   it.each([
     ["an unknown track", {}, { trackId: "missing", pan: 0 }, /not found/],
+    ["removing an unknown effect", {}, { trackId: DRUMS, removeEffects: ["gone"] }, /id gone/],
+    [
+      "removing effects from a locked track",
+      { locked: true, inserts: [createTrackInsert("eq", "tone")] },
+      { trackId: DRUMS, removeEffects: ["tone"] },
+      /locked/,
+    ],
     ["an unknown effect id", {}, { trackId: DRUMS, eq: { id: "missing" } }, /no eq with id missing/],
     [
       "one effect too many",
@@ -213,6 +256,9 @@ describe("mixTracks input", () => {
     [{ volumeDb: -3, changeVolumeDb: -3 }, false],
     [{ eq: { lowDb: 40 } }, false],
     [{ eq: { bypass: false } }, false],
+    [{ removeEffects: ["tone"] }, true],
+    [{ eq: { addAnother: true, position: 1 } }, true],
+    [{ eq: { addAnother: true, id: "tone" } }, false],
   ])("%j is valid: %s", (change, valid) => {
     expect(inputSchema.safeParse({ tracks: [{ trackId: DRUMS, ...change }] }).success).toBe(valid);
   });
