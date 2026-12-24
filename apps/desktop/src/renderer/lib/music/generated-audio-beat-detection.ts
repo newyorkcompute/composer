@@ -1,9 +1,9 @@
-import type { AudioAnalysisResult } from "@composer/desktop/shared/audio-analysis-schema";
+import type { AudioAnalysisResult } from "@composer/listen/audio-analysis-schema";
+import { bpmMatchesWithinOctave } from "@composer/listen/tempo-octave";
 import {
   BEAT_DETECTION_HIGH_CONFIDENCE_THRESHOLD,
   BEAT_DETECTION_MEDIUM_CONFIDENCE_THRESHOLD,
   BEAT_DETECTION_MIN_TRANSIENTS_FOR_STRETCH,
-  BPM_OCTAVE_MATCH_TOLERANCE,
   UNAVAILABLE_BEAT_DETECTION_EVIDENCE,
   type BeatDetectionEvidence,
 } from "@composer/song/audio-clip-alignment";
@@ -41,30 +41,6 @@ function readTransientCount(result: AudioAnalysisResult): number | undefined {
   }
   const value = Math.round(result.transientCount.value);
   return Number.isFinite(value) && value >= 0 ? value : undefined;
-}
-
-/**
- * Returns true when estimated BPM matches project tempo within an octave,
- * using relative tolerance after normalizing to the nearest octave ratio.
- */
-export function bpmMatchesWithinOctave(
-  estimatedBpm: number,
-  projectTempoBpm: number,
-  tolerance = BPM_OCTAVE_MATCH_TOLERANCE,
-): boolean {
-  if (
-    !Number.isFinite(estimatedBpm) ||
-    !Number.isFinite(projectTempoBpm) ||
-    estimatedBpm <= 0 ||
-    projectTempoBpm <= 0
-  ) {
-    return false;
-  }
-
-  const log2Ratio = Math.log2(estimatedBpm / projectTempoBpm);
-  const octaveOffset = Math.round(log2Ratio);
-  const normalized = estimatedBpm / (projectTempoBpm * 2 ** octaveOffset);
-  return Math.abs(normalized - 1) <= tolerance;
 }
 
 export function deriveBeatDetectionEvidence(

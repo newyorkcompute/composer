@@ -1,6 +1,6 @@
 # Composer
 
-An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, and the song format with its editing rules is in `packages/song`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
+An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, and the code that listens to audio is in `packages/listen`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
 
 - Audio comes first. Don't expand the MIDI features unless asked.
 - Prefer a simple, smooth experience over more options.
@@ -48,6 +48,14 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 - It has to run in a browser, in Node and beside a native audio engine, so it has no React, Tone, DOM, Node or Electron code, and `zod` is its only dependency. Its type check has no types for those, so using them fails.
 - Pixels, pointers and CSS belong to the app. Split a function that mixes them with song rules.
 - The app imports the package, never the other way around. Lint checks that.
+
+# Listening package
+
+`packages/listen` finds the tempo, key, chords, notes, hits and loudness of audio. It follows the same rules as the song package, and may use `@composer/song`.
+
+- Functions take samples and give back results. Decoding files, caching and starting workers belong to the app.
+- In the app, import one file, as `@composer/listen/<file>`. The pitch model is large, and the index includes it.
+- Keep the credits next to the pitch model and the chord weights, and in the About window. Their licenses require it.
 
 # Colors
 

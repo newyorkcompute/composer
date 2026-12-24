@@ -9,10 +9,8 @@ import {
   generateWaveformPeaks,
   generateWaveformPeaksAsync,
   getPeaksForDisplay,
-  mergeChannelsToMono,
   selectPeakLevel,
   slicePeaksForWindow,
-  downsampleMono,
 } from "./waveform-peaks";
 
 const SAMPLE_RATE = 48_000;
@@ -32,19 +30,6 @@ function sine(length: number, frequency = 440): Float32Array {
   }
   return samples;
 }
-
-describe("mergeChannelsToMono", () => {
-  it("averages stereo channels sample-by-sample", () => {
-    const left = new Float32Array([0, 1, 0.5]);
-    const right = new Float32Array([0, 0.5, 1]);
-    expect(Array.from(mergeChannelsToMono([left, right]))).toEqual([0, 0.75, 0.75]);
-  });
-
-  it("returns empty mono for empty channel lists", () => {
-    expect(mergeChannelsToMono([]).length).toBe(0);
-    expect(mergeChannelsToMono([new Float32Array(0)]).length).toBe(0);
-  });
-});
 
 describe("generatePeakLevelFromChannels", () => {
   it("preserves extrema for out-of-phase stereo instead of averaging to silence", () => {
@@ -297,15 +282,5 @@ describe("getPeaksForDisplay", () => {
   it("handles empty waveform data without throwing", () => {
     const peaks = generateWaveformPeaks([], SAMPLE_RATE);
     expect(getPeaksForDisplay(peaks, 100, 0, 1).length).toBe(0);
-  });
-});
-
-describe("downsampleMono", () => {
-  it("uses box averaging instead of nearest-neighbor pick", () => {
-    const mono = new Float32Array([1, 0, 1, 0, 1, 0, 1, 0]);
-    const down = downsampleMono(mono, 8, 2);
-    expect(down.length).toBe(2);
-    expect(down[0]).toBeCloseTo(0.5, 5);
-    expect(down[1]).toBeCloseTo(0.5, 5);
   });
 });

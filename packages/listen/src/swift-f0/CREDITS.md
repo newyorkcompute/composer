@@ -2,8 +2,8 @@
 
 `model.json` holds the weights and filter banks of
 [SwiftF0](https://github.com/lars76/swift-f0) 0.3.0, taken unchanged from its
-`model.onnx` as little-endian 32-bit floats in base64. `lib/audio/pitch-tracker.ts`
-runs them, and `lib/audio/pitch-notes.ts` adapts the package's `segment_notes`.
+`model.onnx` as little-endian 32-bit floats in base64. `../pitch-tracker.ts`
+runs them, and `../pitch-notes.ts` adapts the package's `segment_notes`.
 The app's About window shows the credit too.
 
 MIT License

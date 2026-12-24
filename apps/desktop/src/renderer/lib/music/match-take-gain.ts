@@ -1,4 +1,4 @@
-import { integratedLoudness, peakLevel } from "@/lib/audio/loudness";
+import { integratedLoudness, peakLevel } from "@composer/listen/loudness";
 
 const MAX_GAIN = 4;
 

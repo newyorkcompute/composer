@@ -1,9 +1,5 @@
 import { barBeats } from "@composer/song/time-signature";
-import {
-  MAX_AGENT_ANALYSIS_JSON_CHARS,
-  type AudioAnalysisResult,
-  type WordTimestampSummary,
-} from "@composer/desktop/shared/audio-analysis-schema";
+import type { AudioAnalysisResult } from "@composer/listen/audio-analysis-schema";
 import {
   isElevenLabsAudioGenerationMetadata,
   type SongMetadata,
@@ -43,6 +39,14 @@ function resolveAudioClipId(project: Project, explicitClipId?: string): string |
   const clip = findAudioClipById(project, selected[0]!);
   return clip ? clip.id : null;
 }
+
+interface WordTimestampSummary {
+  wordCount: number;
+  spanStartMs?: number;
+  spanEndMs?: number;
+}
+
+const MAX_AGENT_ANALYSIS_JSON_CHARS = 16_384;
 
 function buildWordTimestampSummary(
   timestamps: WordTimestamp[] | undefined,

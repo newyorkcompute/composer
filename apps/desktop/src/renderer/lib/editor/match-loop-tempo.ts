@@ -4,16 +4,16 @@ import {
   type AudioClipAlignment,
 } from "@composer/song/audio-clip-alignment";
 import { decodeMono } from "@/lib/audio/decode-mono";
-import { detectKey, type KeyEstimate } from "@/lib/audio/key-detection";
+import { detectKey, type KeyEstimate } from "@composer/listen/key-detection";
 import {
   detectLoopTempo,
   foldTempoToward,
   type LoopTempo,
-} from "@/lib/audio/loop-tempo";
-import { downsampleMono } from "@/lib/audio/waveform-peaks";
+} from "@composer/listen/loop-tempo";
+import { downsampleMono } from "@composer/listen/mono";
 import { clampAudioClipFades } from "@/lib/editor/audio-clip-edit";
 import type { AudioClip, Beat } from "@composer/song";
-import { MAX_ANALYSIS_SAMPLE_RATE } from "@composer/desktop/shared/audio-analysis-schema";
+import { MAX_ANALYSIS_SAMPLE_RATE } from "@composer/listen/audio-analysis-schema";
 
 /** Longer files are songs, not loops, even with a BPM in the name. */
 const MAX_LOOP_SECONDS = 90;

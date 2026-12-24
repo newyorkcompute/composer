@@ -12,7 +12,7 @@ import {
   type AudioAnalysisCacheStatus,
   type AudioAnalysisRequestKey,
 } from "@/lib/audio/audio-analysis-cache";
-import type { AudioAnalysisResult } from "@composer/desktop/shared/audio-analysis-schema";
+import type { AudioAnalysisResult } from "@composer/listen/audio-analysis-schema";
 
 const SAMPLE_RATE = 48_000;
 

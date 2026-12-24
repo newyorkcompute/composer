@@ -41,9 +41,6 @@ export type BeatDetectionStatus = z.infer<typeof beatDetectionStatusSchema>;
 export const BEAT_DETECTION_HIGH_CONFIDENCE_THRESHOLD = 0.75;
 export const BEAT_DETECTION_MEDIUM_CONFIDENCE_THRESHOLD = 0.45;
 export const BEAT_DETECTION_MIN_TRANSIENTS_FOR_STRETCH = 4;
-/** Relative tolerance when comparing estimated BPM to project tempo within octaves. */
-export const BPM_OCTAVE_MATCH_TOLERANCE = 0.03;
-
 export const beatDetectionMethodSchema = z.literal("local-transient-bpm");
 
 export type BeatDetectionMethod = z.infer<typeof beatDetectionMethodSchema>;

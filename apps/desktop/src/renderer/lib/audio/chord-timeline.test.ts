@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { AudioAnalysisResult } from "@composer/desktop/shared/audio-analysis-schema";
+import type { AudioAnalysisResult } from "@composer/listen/audio-analysis-schema";
 import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@composer/song";
 import {
   analysisAsPlayed,

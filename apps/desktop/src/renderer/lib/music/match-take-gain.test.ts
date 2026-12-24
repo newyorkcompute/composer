@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { integratedLoudness } from "@/lib/audio/loudness";
+import { integratedLoudness } from "@composer/listen/loudness";
 import { matchTakeGain } from "./match-take-gain";
 
 const RATE = 48_000;

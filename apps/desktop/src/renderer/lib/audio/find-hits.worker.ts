@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 
-import { detectHits } from "./detect-hits";
+import { detectHits } from "@composer/listen/detect-hits";
 
 export interface FindHitsInput {
   mono: Float32Array;

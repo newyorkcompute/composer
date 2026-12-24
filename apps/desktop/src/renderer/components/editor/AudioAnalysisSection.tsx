@@ -17,7 +17,7 @@ import type { BarRange } from "@composer/song";
 import type {
   AudioAnalysisResult,
   ScalarAnalysisField,
-} from "@composer/desktop/shared/audio-analysis-schema";
+} from "@composer/listen/audio-analysis-schema";
 
 function formatScalarField(field: ScalarAnalysisField): string {
   if (field.kind === "unknown") return field.reason;

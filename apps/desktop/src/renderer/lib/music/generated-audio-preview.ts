@@ -1,7 +1,7 @@
 import { barBeats } from "@composer/song/time-signature";
 import { fitClipWithinProject } from "@composer/song/clip-edit";
 import { findFileHits } from "@/lib/audio/file-hits";
-import { fitBeatGrid, type BeatGrid } from "@/lib/audio/fit-beat-grid";
+import { fitBeatGrid, type BeatGrid } from "@composer/listen/fit-beat-grid";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {

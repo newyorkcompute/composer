@@ -2,12 +2,10 @@ import { describe, expect, it } from "vitest";
 import { runAudioDspAnalysis } from "./audio-dsp";
 import {
   CHORD_SAMPLE_RATE as SAMPLE_RATE,
-  drumLoop,
   major,
   minor,
   renderChords,
-} from "@composer/desktop/test/render-chords";
-import { DRUM_SAMPLE_RATE } from "./drum-sounds";
+} from "./test-fixtures";
 import { detectKey } from "./key-detection";
 
 const C4 = 60;
@@ -46,10 +44,6 @@ describe("detectKey", () => {
       pitchClass: "C",
       scale: "major",
     });
-  });
-
-  it("finds no key in drums", async () => {
-    expect(await detectKey(drumLoop(), DRUM_SAMPLE_RATE)).toBeNull();
   });
 
   it("finds no key in chords from unrelated keys", async () => {

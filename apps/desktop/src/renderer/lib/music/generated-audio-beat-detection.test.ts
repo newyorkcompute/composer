@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { AudioAnalysisResult } from "@composer/desktop/shared/audio-analysis-schema";
+import type { AudioAnalysisResult } from "@composer/listen/audio-analysis-schema";
 import {
   BEAT_DETECTION_HIGH_CONFIDENCE_THRESHOLD,
   BEAT_DETECTION_MIN_TRANSIENTS_FOR_STRETCH,
@@ -13,7 +13,6 @@ import {
   type AudioAnalysisRequestKey,
 } from "@/lib/audio/audio-analysis-cache";
 import {
-  bpmMatchesWithinOctave,
   deriveBeatDetectionEvidence,
   detectGeneratedAudioBeatEvidence,
   GENERATED_AUDIO_BEAT_DETECTION_TIMEOUT_MS,
@@ -136,19 +135,6 @@ function makeReadyEntry(
     result,
   };
 }
-
-describe("bpmMatchesWithinOctave", () => {
-  it("matches project tempo and octave equivalents within tolerance", () => {
-    expect(bpmMatchesWithinOctave(120, 120)).toBe(true);
-    expect(bpmMatchesWithinOctave(60, 120)).toBe(true);
-    expect(bpmMatchesWithinOctave(240, 120)).toBe(true);
-  });
-
-  it("rejects tempos outside octave tolerance", () => {
-    expect(bpmMatchesWithinOctave(130, 120)).toBe(false);
-    expect(bpmMatchesWithinOctave(90, 120)).toBe(false);
-  });
-});
 
 describe("deriveBeatDetectionEvidence", () => {
   it("returns unavailable for unknown BPM without inventing a value", () => {

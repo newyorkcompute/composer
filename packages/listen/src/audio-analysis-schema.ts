@@ -4,12 +4,10 @@ import { z } from "zod";
 /** Bump when analysis algorithms or default options change. */
 export const AUDIO_ANALYSIS_ALGORITHM_VERSION = 5;
 
-export const MAX_ANALYSIS_DURATION_SECONDS = 120;
 export const MAX_ANALYSIS_SAMPLE_RATE = 22_050;
 export const MAX_SECTION_BOUNDARIES = 8;
 export const MAX_WAVEFORM_LANDMARKS = 16;
 export const MAX_TRANSIENT_REPORT_COUNT = 32;
-export const MAX_AGENT_ANALYSIS_JSON_CHARS = 16_384;
 
 export const confidenceSchema = z.number().min(0).max(1);
 
@@ -198,13 +196,3 @@ export const audioAnalysisResultSchema = z
   .strict();
 
 export type AudioAnalysisResult = z.infer<typeof audioAnalysisResultSchema>;
-
-export const wordTimestampSummarySchema = z
-  .object({
-    wordCount: z.number().int().min(0),
-    spanStartMs: z.number().int().min(0).optional(),
-    spanEndMs: z.number().int().min(0).optional(),
-  })
-  .strict();
-
-export type WordTimestampSummary = z.infer<typeof wordTimestampSummarySchema>;

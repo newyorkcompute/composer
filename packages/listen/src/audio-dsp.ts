@@ -7,7 +7,7 @@ import {
   type AnalyzedCoverage,
   type AudioAnalysisResult,
   type ScalarAnalysisField,
-} from "@composer/desktop/shared/audio-analysis-schema";
+} from "./audio-analysis-schema";
 import {
   assertNotAborted,
   computeMagnitudeSpectrum,
@@ -17,7 +17,7 @@ import {
 import { detectChords } from "./chord-detection";
 import { detectKey } from "./key-detection";
 import { measurePulse } from "./pulse";
-import { downsampleMono, mergeChannelsToMono } from "./waveform-peaks";
+import { downsampleMono, mergeChannelsToMono } from "./mono";
 
 export const SILENCE_LINEAR_THRESHOLD = 0.003;
 export const ANALYSIS_FRAME_SIZE = 2048;

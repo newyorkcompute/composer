@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 
-import { runAudioDspAnalysis } from "./audio-dsp";
+import { runAudioDspAnalysis } from "@composer/listen/audio-dsp";
 import {
   deserializeChannelDataFromWorker,
   type AudioAnalysisWorkerRequest,

@@ -44,6 +44,7 @@
   },
   "lint-staged": {
     "apps/desktop/**/*.{ts,tsx,mjs,css}": "eslint --config apps/desktop/eslint.config.mjs --max-warnings=0",
+    "packages/listen/**/*.ts": "eslint --config packages/listen/eslint.config.mjs --max-warnings=0",
     "packages/song/**/*.ts": "eslint --config packages/song/eslint.config.mjs --max-warnings=0"
   },
   "allowScripts": {

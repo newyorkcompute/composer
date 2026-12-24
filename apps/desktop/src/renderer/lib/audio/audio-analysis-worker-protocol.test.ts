@@ -7,7 +7,7 @@ import {
 import {
   AUDIO_ANALYSIS_ALGORITHM_VERSION,
   type AudioAnalysisResult,
-} from "@composer/desktop/shared/audio-analysis-schema";
+} from "@composer/listen/audio-analysis-schema";
 
 function minimalResult(): AudioAnalysisResult {
   return {
