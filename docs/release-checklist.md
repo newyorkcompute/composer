@@ -1,6 +1,6 @@
-# Composer desktop smoke checklist
+# Release checklist
 
-Run this checklist against both `npm run dev` and the packaged macOS application.
+Run this against both `npm run dev` and the packaged macOS application.
 
 ## Security and launch
 
@@ -25,13 +25,19 @@ Run this checklist against both `npm run dev` and the packaged macOS application
 - [ ] Native Edit menu Undo/Redo enablement tracks history availability (and stays available while typing in text fields).
 - [ ] MIDI and audio tracks can be added, renamed, muted, soloed, and removed.
 - [ ] Per-track FX (EQ, compressor, reverb, delay, filter) can be added, reordered, turned off, reset, removed, and adjusted in the Devices tab, which the track header FX button opens. EQ points can be dragged, and the live spectrum moves behind them during playback. Delay times follow the song's tempo.
-- [ ] Track automation (A button): show volume/pan lane, add at playhead, double-click lane, drag/nudge/delete points, lane enable/bypass, save/reopen preserves lanes, live playback and WAV/stem bounce follow automation.
+- [ ] Tracks can be grouped, and the group's fader and effects change all of them. Ungroup restores them.
+- [ ] A shared reverb or delay takes sound from the tracks sent to it, live and in the WAV export.
+- [ ] Effects on **Master** change the whole mix, live and in the WAV export.
+- [ ] Dark, Light and Match system change the whole window, waveforms included.
+- [ ] Track automation (A button): show a volume, pan or effect setting lane, add at playhead, double-click lane, drag/nudge/delete points, lane enable/bypass, save/reopen preserves lanes, live playback and WAV/stem bounce follow automation.
 - [ ] Enabled insert settings affect live playback on slider release and are included in WAV bounce and stem export.
 - [ ] Composer previews can be generated, switched, applied, rejected, and regenerated.
 - [ ] After applying MIDI generation, the generated clip and bar range stay selected for follow-up `editNotes` refinements (e.g. quieter hats).
 
 ## Loops and playback
 
+- [ ] **Fit song** shows the whole song, and the waveforms follow the new zoom.
+- [ ] Recording with the cycle on makes one clip with a take for each pass.
 - [ ] A loop dragged in from the Browser matches the project tempo, and **Original speed** switches it back.
 - [ ] A matched loop follows a project tempo change.
 - [ ] A cycled loop repeats without a gap or drift.
@@ -43,6 +49,8 @@ These use paid requests. Run them with your own keys.
 
 - [ ] Google Lyria generates a song, and it lands on the timeline at the project tempo.
 - [ ] A Lyria layer shows its cost and the tracks it uploads first, then lands on its own track in time.
+- [ ] A sung layer lands on its own track, and its lyrics show in the audio editor.
+- [ ] **Go back to before this** returns the song and the chat, and **Bring it all back** undoes that.
 - [ ] Editing selected bars leaves the rest of the clip unchanged.
 - [ ] Stop cancels a request, and nothing is added.
 - [ ] Undo removes each generated clip and any track it added.

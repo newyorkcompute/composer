@@ -1,0 +1,42 @@
+# AI services
+
+Add keys under **Settings → API keys**. They are encrypted with your operating system's storage, and saved keys are never sent back to the editor window. In development, you can copy `.env.example` to `.env` instead.
+
+## Chat
+
+One menu in the message box picks the chat model and the music service. It lists the chat models of each service that has a key, and you can switch in the middle of a conversation. Until you pick one, Composer uses GPT-6.2 Sol, Gemini 4 Neon or Claude Opus 5.6, the first of these that has a key.
+
+Listening to your audio always uses Gemini, whichever chat model you pick, and includes vocals. Gemini can mishear, and does not notice wrong notes or bad timing.
+
+## Music
+
+Until you pick Lyria or ElevenLabs, Composer uses whichever has a key, and Lyria if both do.
+
+| | Google Lyria | ElevenLabs |
+| --- | --- | --- |
+| Longest generation from a prompt | 5 minutes | 30 seconds |
+| Add a layer that fits | Yes | No |
+| Sing over your track | Yes | No |
+| Edit selected bars | Yes | Yes |
+| Use a clip as a reference | Yes | Yes |
+| Split into stems | No | Yes |
+| Composition plans, up to 10 minutes | No | Yes |
+| Sound Profiles | No | Yes |
+
+A generated clip lands right on the timeline, with undo. Stems and combined results wait for **Apply** or **Reject**.
+
+## Uploads and cost
+
+- Chat asks before it uploads your audio.
+- Generating from a prompt costs money too, but starts without asking.
+- Tracks named as vocals are left out of layer uploads, because Lyria rejects vocals.
+
+## Custom OpenAI endpoints
+
+You can set a different base URL and model for OpenAI in Settings. The model menu then lists only that model for OpenAI. The endpoint receives your API key, so it must use HTTPS unless it runs on your own computer.
+
+## MCP server
+
+While Composer is open, other AI apps on your computer can control the project with the same tools as chat. This needs no API key. Copy the client configuration from **Settings → MCP server**, and copy it again if the port changes.
+
+There is no password, so any program on your computer can connect, including to the paid tools.
