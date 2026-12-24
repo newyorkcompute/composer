@@ -4,7 +4,7 @@ import {
   expandedMidiClipNotesInRange,
   type AudioClip,
   type MidiClip,
-  type Track,
+  type Project,
 } from "@/lib/project";
 import {
   clipScheduleWindowsForPlayback,
@@ -195,7 +195,7 @@ export function midiPlaybackDurationSeconds(
 }
 
 export function audioClipsForPlaybackSegment(
-  tracks: readonly Track[],
+  project: Pick<Project, "tracks" | "groups">,
   transportOriginBeat: number,
   scheduleFromBeat: number,
   scheduleUntilBeat: number,
@@ -206,8 +206,8 @@ export function audioClipsForPlaybackSegment(
   const clipIds = new Set<string>();
   const clips: AudioClip[] = [];
 
-  for (const track of tracks) {
-    if (!isTrackAudible(track, tracks) || track.kind !== "audio") continue;
+  for (const track of project.tracks) {
+    if (!isTrackAudible(track, project) || track.kind !== "audio") continue;
     for (const clip of track.clips) {
       if (clipIds.has(clip.id)) continue;
       const matchesWindow = expandedAudioClipIterations(clip).some(

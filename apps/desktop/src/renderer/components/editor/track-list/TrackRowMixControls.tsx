@@ -1,32 +1,10 @@
 "use client";
 
-import { useState } from "react";
-import { TrackVolumeControl } from "@/components/ui/editor-chrome";
-import { Slider } from "@/components/ui/slider";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  formatTrackVolumeDb,
-  formatTrackVolumeValue,
-  linearTrackVolumeToDb,
-  TRACK_VOLUME_DB_STEP,
-  TRACK_VOLUME_MAX_DB,
-  TRACK_VOLUME_MIN_DB,
-  trackVolumeDbToLinear,
-} from "@/lib/audio/track-volume";
-import { useDraftValue } from "@/hooks/useDraftValue";
 import type { StoreAction, Track } from "@/lib/project";
 import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
 import { getAutomationLane } from "@composer/desktop/shared/track-automation";
-import { TrackLevelMeter } from "../TrackLevelMeter";
 import { PanKnob } from "./PanKnob";
-
-function stopRowOverlay(event: { stopPropagation: () => void }) {
-  event.stopPropagation();
-}
+import { RowFader } from "./RowFader";
 
 type TrackRowMixControlsProps = {
   track: Track;
@@ -48,87 +26,13 @@ function baselineTooltip(
 }
 
 export function TrackRowMixControls({ track, dispatch, automationUi }: TrackRowMixControlsProps) {
-  const {
-    value: shownVolumeDb,
-    setDraft: setDraftVolumeDb,
-    clearDraft: clearDraftVolume,
-  } = useDraftValue(linearTrackVolumeToDb(track.volume));
-  const [isVolumeHovered, setIsVolumeHovered] = useState(false);
-  const [isVolumeFocused, setIsVolumeFocused] = useState(false);
-  const [isDraggingVolume, setIsDraggingVolume] = useState(false);
-  const isVolumeTooltipOpen =
-    isVolumeHovered || isVolumeFocused || isDraggingVolume;
-
-  const beginVolumeDrag = (event: { stopPropagation: () => void }) => {
-    stopRowOverlay(event);
-    setIsDraggingVolume(true);
-  };
-
-  const cancelVolumeDrag = () => {
-    setIsDraggingVolume(false);
-    clearDraftVolume();
-  };
-
-  const commitVolume = ([volumeDb]: number[]) => {
-    setIsDraggingVolume(false);
-    clearDraftVolume();
-    dispatch({
-      type: "SET_TRACK_VOLUME",
-      trackId: track.id,
-      volume: trackVolumeDbToLinear(volumeDb),
-    });
-  };
-
   return (
     <div className="editor-track-mix-controls">
-      <Tooltip open={isVolumeTooltipOpen}>
-        <TooltipTrigger
-          render={
-            <TrackVolumeControl
-              dragging={isDraggingVolume}
-              onPointerEnter={() => setIsVolumeHovered(true)}
-              onPointerLeave={() => setIsVolumeHovered(false)}
-              onFocusCapture={() => setIsVolumeFocused(true)}
-              onBlurCapture={(event) => {
-                if (!event.currentTarget.contains(event.relatedTarget)) {
-                  setIsVolumeFocused(false);
-                }
-              }}
-              onDoubleClick={stopRowOverlay}
-            />
-          }
-        >
-          <TrackLevelMeter trackId={track.id} trackName={track.name} />
-          <Slider
-            editor="volume"
-            min={TRACK_VOLUME_MIN_DB}
-            max={TRACK_VOLUME_MAX_DB}
-            step={TRACK_VOLUME_DB_STEP}
-            value={[shownVolumeDb]}
-            onValueChange={([volumeDb]) => setDraftVolumeDb(volumeDb)}
-            onValueCommit={commitVolume}
-            onPointerDown={beginVolumeDrag}
-            onDoubleClick={stopRowOverlay}
-            onPointerUp={() => setIsDraggingVolume(false)}
-            onKeyDown={(event) => {
-              event.stopPropagation();
-              if (event.key === "Escape") {
-                event.preventDefault();
-                cancelVolumeDrag();
-              }
-            }}
-            onBlur={cancelVolumeDrag}
-            aria-label={`${track.name} volume`}
-            aria-valuetext={formatTrackVolumeDb(shownVolumeDb)}
-          />
-        </TooltipTrigger>
-        <TooltipContent side="top" sideOffset={5}>
-          {baselineTooltip(track, "track.volume", automationUi) ?? formatTrackVolumeDb(shownVolumeDb)}
-        </TooltipContent>
-      </Tooltip>
-      <span className="editor-track-volume-value" aria-hidden>
-        {formatTrackVolumeValue(shownVolumeDb)}
-      </span>
+      <RowFader
+        channel={track}
+        hint={baselineTooltip(track, "track.volume", automationUi)}
+        onCommit={(volume) => dispatch({ type: "SET_TRACK_VOLUME", trackId: track.id, volume })}
+      />
       <PanKnob
         label={`${track.name} pan`}
         value={track.pan}

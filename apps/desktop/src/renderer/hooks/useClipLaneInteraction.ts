@@ -52,12 +52,12 @@ export function useClipLaneInteraction({
   clipAreaRef,
   onClipOpen,
   viewportBeatRange,
-  viewportTrackIndexRange,
+  viewportRowRange,
 }: {
   clipAreaRef: RefObject<HTMLDivElement | null>;
   onClipOpen?: () => void;
   viewportBeatRange: BeatRange;
-  viewportTrackIndexRange: IndexRange;
+  viewportRowRange: IndexRange;
 }) {
   const { project, store, dispatch } = useProjectStoreWithSelection();
   const { snapMode } = useArrangementSession();
@@ -256,7 +256,7 @@ export function useClipLaneInteraction({
     displaySelectedClipIds,
     movePreviewByClipId,
     viewportBeatRange,
-    viewportTrackIndexRange,
+    viewportRowRange,
   ]);
 
   const selectTrackOnly = useCallback((trackId: TrackId) => {

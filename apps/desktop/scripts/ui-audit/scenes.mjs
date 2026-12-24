@@ -2,7 +2,7 @@ import { dropFile, find, pointAt, press } from "../composer-app/controls.mjs";
 import { LOOP_FILE, SONG_FILE } from "./fixtures.mjs";
 
 const TRACK_COLOR_COUNT = 7;
-const TRACK_HEADER = ".editor-track-header";
+const TRACK_HEADER = ".editor-track-header[data-track-id]";
 
 const KEYS_CLIP = '[aria-label^="Keys on Keys"]';
 const LOOP_CLIP = '[aria-label^="Loop on Loop"]';
@@ -136,6 +136,29 @@ export const SCENES = [
     },
     shows: find("region", "Limiter"),
     close: (page) => press(page, "button", "Collapse devices"),
+  },
+  {
+    id: "group-tracks",
+    open: async (page) => {
+      await press(page, "button", "Add track or import");
+      await press(page, "menuitem", "Group tracks…");
+      const checkbox = await page.waitForSelector("[role=dialog] [role=checkbox]");
+      await checkbox.click();
+    },
+    shows: find("button", "Create group"),
+    close: (page) => press(page, "button", "Create group"),
+  },
+  {
+    id: "group-devices",
+    open: (page) => page.waitForSelector(find("button", "Ungroup")),
+    shows: find("group", "Group 1 group"),
+    close: (page) => press(page, "button", "Collapse devices"),
+  },
+  {
+    id: "folded-group",
+    open: (page) => press(page, "button", "Group 1 tracks"),
+    shows: '[aria-label="Group 1 tracks"][aria-expanded="false"]',
+    close: (page) => press(page, "button", "Group 1 tracks"),
   },
   {
     id: "on-screen-keyboard",

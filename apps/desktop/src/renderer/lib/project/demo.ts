@@ -141,6 +141,7 @@ export const DEMO_PROJECT: Project = {
   lengthBars: 48,
   masterVolume: 1,
   masterInserts: [],
+  groups: [],
   sections: [
     { id: "sec-intro", name: "Intro", startBar: 0, endBar: 8, color: PALETTE.gray },
     { id: "sec-drop1", name: "Drop", startBar: 8, endBar: 24, color: PALETTE.sky },

@@ -8,7 +8,7 @@ import {
   publishTrackInsertWarning,
   resetTrackInsertWarningStoreForTests,
 } from "@/lib/audio/track-insert-warning-store";
-import type { StoreAction, Track } from "@/lib/project";
+import { EMPTY_PROJECT, type StoreAction, type Track } from "@/lib/project";
 import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
 import { createTrackInsert, type TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { createMidiTrackFixture } from "../track-list/track-insert-test-fixtures";
@@ -36,6 +36,8 @@ function show(inserts: TrackInserts, overrides: { id?: string; locked?: boolean 
     };
     return (
       <DevicesPanel
+        project={{ ...EMPTY_PROJECT, tracks: [track] }}
+        onEditGroup={vi.fn()}
         channel={track}
         dispatch={dispatch}
         viewTabs={null}

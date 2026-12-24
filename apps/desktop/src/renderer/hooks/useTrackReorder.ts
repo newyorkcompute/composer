@@ -8,6 +8,7 @@ import {
   type RefObject,
 } from "react";
 import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWindowPointerSession";
+import { arrangementRows, resolveTrackDrop } from "@/lib/editor/arrangement-rows";
 import {
   resolveTrackReorderTargetIndex,
   trackIndexInOrder,
@@ -28,6 +29,7 @@ const REORDER_DRAG_THRESHOLD_PX = 4;
 type TrackDragState = {
   trackId: TrackId;
   fromIndex: number;
+  fromGroupId?: string;
   startClientX: number;
   startClientY: number;
   grabOffsetY: number;
@@ -109,6 +111,21 @@ export function useTrackReorder({
     clearTrackReorderPreview();
   }, []);
 
+  const resolveDrop = useCallback(
+    (trackId: TrackId, clientY: number) => {
+      const metrics = resolveScrollMetrics();
+      const rowIndex = resolveTrackReorderTargetIndex(
+        clientY,
+        metrics.top,
+        metrics.scrollTop,
+        trackRowHeightRef.current,
+        arrangementRows(projectRef.current).length,
+      );
+      return resolveTrackDrop(projectRef.current, trackId, rowIndex);
+    },
+    [resolveScrollMetrics],
+  );
+
   const beginTrackDrag = useCallback(
     (event: ReactPointerEvent<HTMLElement>, track: Track) => {
       if (event.button !== 0 || disabledRef.current) return;
@@ -127,6 +144,7 @@ export function useTrackReorder({
       dragRef.current = {
         trackId: track.id,
         fromIndex,
+        fromGroupId: track.groupId,
         startClientX: event.clientX,
         startClientY: event.clientY,
         grabOffsetY,
@@ -152,13 +170,7 @@ export function useTrackReorder({
           if (!drag.active && distance < REORDER_DRAG_THRESHOLD_PX) return;
 
           const metrics = resolveScrollMetrics();
-          const toIndex = resolveTrackReorderTargetIndex(
-            client.clientY,
-            metrics.top,
-            metrics.scrollTop,
-            trackRowHeightRef.current,
-            projectRef.current.tracks.length,
-          );
+          const drop = resolveDrop(drag.trackId, client.clientY);
 
           if (!drag.active) {
             drag.active = true;
@@ -178,7 +190,7 @@ export function useTrackReorder({
           setTrackReorderPreview({
             trackId: drag.trackId,
             fromIndex: drag.fromIndex,
-            toIndex,
+            ...drop,
           });
         },
         onUp: (client) => {
@@ -186,20 +198,12 @@ export function useTrackReorder({
           clearDrag();
           if (!drag?.active) return;
 
-          const metrics = resolveScrollMetrics();
-          const toIndex = resolveTrackReorderTargetIndex(
-            client.clientY,
-            metrics.top,
-            metrics.scrollTop,
-            trackRowHeightRef.current,
-            projectRef.current.tracks.length,
-          );
-          if (toIndex === drag.fromIndex) return;
-
+          const drop = resolveDrop(drag.trackId, client.clientY);
+          if (drop.toIndex === drag.fromIndex && drop.groupId === drag.fromGroupId) return;
           dispatchRef.current({
             type: "REORDER_TRACKS",
             trackId: drag.trackId,
-            toIndex,
+            ...drop,
           });
         },
         onCancel: () => {
@@ -207,7 +211,7 @@ export function useTrackReorder({
         },
       });
     },
-    [beginWindowPointerSession, clearDrag, resolveScrollMetrics],
+    [beginWindowPointerSession, clearDrag, resolveDrop, resolveScrollMetrics],
   );
 
   return { beginTrackDrag };

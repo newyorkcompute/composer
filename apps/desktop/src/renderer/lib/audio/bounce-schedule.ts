@@ -5,6 +5,7 @@ import {
   type MidiClip,
   type Project,
   type Track,
+  type TrackGroup,
 } from "@/lib/project";
 import type { InstrumentId } from "@composer/desktop/shared/instruments";
 import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
@@ -62,6 +63,7 @@ export type BounceTrackChannel = {
   pan: number;
   inserts: TrackInserts;
   automation: TrackAutomation;
+  groupId?: string;
 };
 
 export type BounceSchedule = {
@@ -74,6 +76,8 @@ export type BounceSchedule = {
   masterVolume: number;
   masterInserts: TrackInserts;
   channels: readonly BounceTrackChannel[];
+  /** The groups that the channels play through. */
+  groups: readonly TrackGroup[];
   midiEvents: readonly BounceMidiEvent[];
   audioEvents: readonly BounceAudioEvent[];
   requiredAssetPaths: readonly string[];
@@ -173,7 +177,7 @@ export type BounceScheduleOptions = {
   includeTrackIds?: readonly string[];
   /** When true, mute/solo are ignored and included tracks are always scheduled. */
   ignoreMixAudibility?: boolean;
-  /** Stem renders stay pre-master so they can be balanced independently later. */
+  /** Stem renders leave out the group and the whole mix, so they can be balanced independently later. */
   applyMaster?: boolean;
 };
 
@@ -194,17 +198,19 @@ export function buildBounceSchedule(
   const includeTrackIdSet = options.includeTrackIds
     ? new Set(options.includeTrackIds)
     : null;
+  const isMastered = options.applyMaster !== false;
   const ignoreMixAudibility = options.ignoreMixAudibility === true;
 
   for (const track of project.tracks) {
     if (includeTrackIdSet && !includeTrackIdSet.has(track.id)) continue;
-    if (!ignoreMixAudibility && !isTrackAudible(track, project.tracks)) continue;
+    if (!ignoreMixAudibility && !isTrackAudible(track, project)) continue;
     channels.push({
       trackId: track.id,
       volume: track.volume,
       pan: track.pan,
       inserts: cloneTrackInserts(track.inserts),
       automation: cloneTrackAutomation(track.automation),
+      groupId: isMastered ? track.groupId : undefined,
     });
 
     if (track.kind === "midi") {
@@ -222,11 +228,17 @@ export function buildBounceSchedule(
   midiEvents.sort((a, b) => a.startSeconds - b.startSeconds);
   audioEvents.sort((a, b) => a.startSeconds - b.startSeconds);
 
-  const isMastered = options.applyMaster !== false;
   const masterInserts = isMastered ? cloneTrackInserts(project.masterInserts) : [];
+  const groups = project.groups.filter(({ id }) => channels.some(({ groupId }) => groupId === id));
+  const groupTails = new Map(
+    groups.map(({ id, inserts }) => [id, insertTailSeconds(inserts, secondsPerBeat)]),
+  );
   const trackTailSeconds = Math.max(
     0,
-    ...channels.map((channel) => insertTailSeconds(channel.inserts, secondsPerBeat)),
+    ...channels.map(
+      ({ inserts, groupId = "" }) =>
+        insertTailSeconds(inserts, secondsPerBeat) + (groupTails.get(groupId) ?? 0),
+    ),
   );
   const effectTailSeconds = trackTailSeconds + insertTailSeconds(masterInserts, secondsPerBeat);
 
@@ -238,6 +250,7 @@ export function buildBounceSchedule(
     masterVolume: isMastered ? project.masterVolume : 1,
     masterInserts,
     channels,
+    groups,
     midiEvents,
     audioEvents,
     requiredAssetPaths: [...assetPaths],

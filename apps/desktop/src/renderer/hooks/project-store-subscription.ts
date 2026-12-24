@@ -22,7 +22,9 @@ export function contentSnapshotChanged(prev: ProjectStore, next: ProjectStore): 
     prev.committed.id !== next.committed.id ||
     prev.committed.name !== next.committed.name ||
     // Opening a project. It can share its id and name with the one that was open.
-    prev.committed.tracks !== next.committed.tracks
+    prev.committed.tracks !== next.committed.tracks ||
+    // Folding a group, which is not an edit.
+    prev.committed.groups !== next.committed.groups
   );
 }
 

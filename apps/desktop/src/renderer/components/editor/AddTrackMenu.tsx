@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Upload, FileAudio, ChevronDown } from "lucide-react";
+import { Group, Plus, Upload, FileAudio, ChevronDown } from "lucide-react";
 import {
   Menu,
   MenuContent,
@@ -16,11 +16,14 @@ export function AddTrackMenu({
   onAddAudioTrack,
   onImportMidi,
   onImportAudio,
+  onGroupTracks,
 }: {
   onAddMidiTrack: () => void;
   onAddAudioTrack: () => void;
   onImportMidi: () => void;
   onImportAudio: () => void;
+  /** Left out while there are no tracks. */
+  onGroupTracks?: () => void;
 }) {
   const handleAction = (value: string) => {
     switch (value) {
@@ -35,6 +38,9 @@ export function AddTrackMenu({
         break;
       case "import-audio":
         void onImportAudio();
+        break;
+      case "group-tracks":
+        onGroupTracks?.();
         break;
     }
   };
@@ -79,6 +85,15 @@ export function AddTrackMenu({
               <FileAudio size={14} aria-hidden />
             </MenuItemIcon>
             <span>Import audio…</span>
+          </MenuItem>
+        </MenuGroup>
+        <MenuGroup tight>
+          <MenuGroupLabel>Mix</MenuGroupLabel>
+          <MenuItem value="group-tracks" disabled={!onGroupTracks}>
+            <MenuItemIcon>
+              <Group size={14} aria-hidden />
+            </MenuItemIcon>
+            <span>Group tracks…</span>
           </MenuItem>
         </MenuGroup>
       </MenuContent>

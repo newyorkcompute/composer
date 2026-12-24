@@ -10,7 +10,6 @@ import {
 import {
   getClipsInMarquee,
   normalizeBeatInterval,
-  normalizeTrackIndexInterval,
   type ClipGroupItem,
 } from "@/lib/editor/clip-edit";
 import {
@@ -18,6 +17,7 @@ import {
   normalizeMarqueeRect,
   type MarqueeRect,
 } from "@/lib/editor/clip-lane-selection";
+import { arrangementRows } from "@/lib/editor/arrangement-rows";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { pointerXToContentPx, pxToBeat } from "@/lib/editor/zoom";
 import {
@@ -34,7 +34,6 @@ type MarqueeDragState = {
   startClientX: number;
   startClientY: number;
   startBeat: number;
-  startTrackIndex: number;
   additive: boolean;
   preSelection: readonly ClipId[];
   previewClipIds: ClipId[];
@@ -97,14 +96,19 @@ export function useClipMarqueeSelection({
 
       const startBeat = pxToBeat(Math.min(startX, x), pixelsPerBeatRef.current);
       const endBeat = pxToBeat(Math.max(startX, x), pixelsPerBeatRef.current);
-      const startTrackIndex = Math.floor(Math.min(startY, y) / trackRowHeightRef.current);
-      const endTrackIndex = Math.floor(Math.max(startY, y) / trackRowHeightRef.current);
+      const startRow = Math.max(0, Math.floor(Math.min(startY, y) / trackRowHeightRef.current));
+      const endRow = Math.floor(Math.max(startY, y) / trackRowHeightRef.current);
+      const trackIds = new Set(
+        arrangementRows(projectRef.current)
+          .slice(startRow, endRow + 1)
+          .map((row) => (row.kind === "track" ? row.track.id : null)),
+      );
 
       const hits: string[] = [];
       for (const item of getClipsInMarquee(
         clipGroupItems,
         normalizeBeatInterval(startBeat, endBeat),
-        normalizeTrackIndexInterval(startTrackIndex, endTrackIndex),
+        trackIds,
       )) {
         if (isPreviewOnlyClip(storeRef.current, item.trackId, item.clip.id)) {
           continue;
@@ -122,7 +126,7 @@ export function useClipMarqueeSelection({
       setMarqueeRect(nextRect);
       setMarqueePreviewClipIds(previewIds);
     },
-    [clipAreaRef, clipGroupItems, pixelsPerBeatRef, storeRef, trackRowHeightRef],
+    [clipAreaRef, clipGroupItems, pixelsPerBeatRef, projectRef, storeRef, trackRowHeightRef],
   );
 
   const resolveTrackIndexFromClientY = useCallback(
@@ -132,15 +136,14 @@ export function useClipMarqueeSelection({
       const rect = area.getBoundingClientRect();
       const y = clientY - rect.top;
       if (y < 0) return null;
-      const index = Math.floor(y / trackRowHeightRef.current);
-      if (index < 0 || index >= projectRef.current.tracks.length) return null;
-      return index;
+      const row = arrangementRows(projectRef.current)[Math.floor(y / trackRowHeightRef.current)];
+      return row?.kind === "track" ? row.trackIndex : null;
     },
     [clipAreaRef, projectRef, trackRowHeightRef],
   );
 
   const handleRowPointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>, trackIndex: number, trackId: TrackId) => {
+    (event: ReactPointerEvent<HTMLDivElement>, trackId: TrackId) => {
       if (event.button !== 0 || clipDragRef.current || marqueeDragRef.current) return;
       if (event.target !== event.currentTarget) return;
 
@@ -154,7 +157,6 @@ export function useClipMarqueeSelection({
           pointerXToContentPx(event.clientX, event.currentTarget.getBoundingClientRect().left),
           pixelsPerBeatRef.current,
         ),
-        startTrackIndex: trackIndex,
         additive: event.shiftKey || event.metaKey || event.ctrlKey,
         preSelection: projectRef.current.selection.clipIds,
         previewClipIds: [...projectRef.current.selection.clipIds],
@@ -212,7 +214,7 @@ export function useClipMarqueeSelection({
       if (trackIndex === null) return;
       const track = projectRef.current.tracks[trackIndex];
       if (!track) return;
-      handleRowPointerDown(event, trackIndex, track.id);
+      handleRowPointerDown(event, track.id);
     },
     [handleRowPointerDown, projectRef, resolveTrackIndexFromClientY],
   );

@@ -122,6 +122,8 @@ test("a song survives import, edit, play, save, reopen and export", async () => 
     await session.reverseLoop();
     await session.panHardRight("Keys");
     await session.addDevice("Keys", "Delay");
+    await session.groupAllTracks();
+    await session.addDevice("Group 1", "Filter");
     await session.addDevice("Master", "Filter");
     await session.setTempo(120, 100);
     await session.muteAndUndo();
@@ -137,6 +139,9 @@ test("a song survives import, edit, play, save, reopen and export", async () => 
   assert.notEqual(loop.clips[0].reversedFromBeats, undefined);
   assert.equal(keys.pan, 1);
   assert.deepEqual(keys.inserts.map(({ type }) => type), ["delay"]);
+  const [group] = before.project.groups;
+  assert.deepEqual([loop.groupId, keys.groupId], [group.id, group.id]);
+  assert.deepEqual(group.inserts.map(({ type }) => type), ["filter"]);
   assert.deepEqual(before.project.masterInserts.map(({ type }) => type), ["filter"]);
   assert.equal(keys.clips[0].notes.length, NOTES.length);
 

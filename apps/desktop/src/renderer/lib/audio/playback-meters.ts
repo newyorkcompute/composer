@@ -11,15 +11,15 @@ import {
 } from "./meter-levels";
 
 /**
- * Owns per-track Tone.Analyser nodes and meter ballistics state.
- * Analysers tap each track volume node; ballistics advance on the UI thread.
+ * Owns the Tone.Analyser nodes and meter ballistics state of tracks and groups.
+ * Analysers tap each volume node; ballistics advance on the UI thread.
  */
 export class PlaybackMeters {
-  private trackAnalysers = new Map<string, Tone.Analyser>();
-  private trackMeterBallistics = new Map<string, MeterBallisticsState>();
+  private analysers = new Map<string, Tone.Analyser>();
+  private ballistics = new Map<string, MeterBallisticsState>();
 
-  attachToTrackVolume(trackId: string, volume: Tone.Volume): void {
-    if (this.trackAnalysers.has(trackId)) return;
+  attach(channelId: string, output: Tone.ToneAudioNode): void {
+    if (this.analysers.has(channelId)) return;
 
     const analyser = new Tone.Analyser({
       type: "waveform",
@@ -27,40 +27,40 @@ export class PlaybackMeters {
       channels: 2,
       smoothing: 0,
     });
-    volume.connect(analyser);
+    output.connect(analyser);
 
-    this.trackAnalysers.set(trackId, analyser);
-    this.trackMeterBallistics.set(trackId, createMeterBallisticsState());
+    this.analysers.set(channelId, analyser);
+    this.ballistics.set(channelId, createMeterBallisticsState());
   }
 
-  disposeTrack(trackId: string): void {
-    this.trackAnalysers.get(trackId)?.dispose();
-    this.trackAnalysers.delete(trackId);
-    this.trackMeterBallistics.delete(trackId);
+  dispose(channelId: string): void {
+    this.analysers.get(channelId)?.dispose();
+    this.analysers.delete(channelId);
+    this.ballistics.delete(channelId);
   }
 
-  readTrackWaveform(trackId: string): MeterWaveformValue {
-    const analyser = this.trackAnalysers.get(trackId);
+  readWaveform(channelId: string): MeterWaveformValue {
+    const analyser = this.analysers.get(channelId);
     if (!analyser) return null;
     return analyser.getValue() as MeterWaveformValue;
   }
 
-  getTrackMeterLevels(trackId: string): TrackMeterDisplay | null {
-    const state = this.trackMeterBallistics.get(trackId);
+  getLevels(channelId: string): TrackMeterDisplay | null {
+    const state = this.ballistics.get(channelId);
     if (!state) return null;
     return meterDisplayFromState(state);
   }
 
-  advanceTrackMeter(trackId: string, deltaMs: number, sampleAudio: boolean): boolean {
-    const analyser = this.trackAnalysers.get(trackId);
-    const state = this.trackMeterBallistics.get(trackId);
+  advance(channelId: string, deltaMs: number, sampleAudio: boolean): boolean {
+    const analyser = this.analysers.get(channelId);
+    const state = this.ballistics.get(channelId);
     if (!analyser || !state) return false;
 
     const raw = sampleAudio
       ? normalizeMeterSamples(analyser.getValue() as MeterWaveformValue)
       : normalizeMeterSamples(null);
     const next = updateMeterBallistics(state, raw, deltaMs);
-    this.trackMeterBallistics.set(trackId, next);
+    this.ballistics.set(channelId, next);
     return !isMeterDisplaySilent(meterDisplayFromState(next));
   }
 }

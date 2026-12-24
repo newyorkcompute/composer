@@ -13,9 +13,9 @@ export function TrackLevelMeter({
 }) {
   const readFrame = useCallback(
     (deltaMs: number): MeterFrame => {
-      const moving = playbackEngine.advanceTrackMeter(trackId, deltaMs);
+      const moving = playbackEngine.advanceMeter(trackId, deltaMs);
       return {
-        display: playbackEngine.getTrackMeterLevels(trackId),
+        display: playbackEngine.getMeterLevels(trackId),
         active: playbackEngine.isPlaying() || moving,
       };
     },

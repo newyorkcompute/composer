@@ -7,12 +7,13 @@ import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useSetSelectionBarRange } from "@/hooks/useArrangementSession";
 import { useProjectContent } from "@/hooks/useProjectStore";
 import { useTrackReorderPreview } from "@/hooks/useTrackReorderPreview";
+import { arrangementRows } from "@/lib/editor/arrangement-rows";
 import { projectEndBeat } from "@/lib/editor/clip-edit";
 import { clipsForTrackWithMovePreview } from "@/lib/editor/clip-track-move";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import { audioSourceDurationBeats } from "@/lib/editor/audio-clip-edit";
-import { isTrackAudible } from "@/lib/audio/track-audible";
+import { isGroupAudible, isTrackAudible } from "@/lib/audio/track-audible";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import {
   barToPx,
@@ -21,7 +22,7 @@ import {
 } from "@/lib/editor/zoom";
 import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
 import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
-import { isPreviewOnlyClip } from "@/lib/project";
+import { groupTracks, isPreviewOnlyClip } from "@/lib/project";
 import type { AudioClip, BarRange } from "@/lib/project";
 import { filterClipsInViewport } from "@/lib/editor/viewport-window";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
@@ -32,6 +33,7 @@ import { ClipBlock } from "./ClipBlock";
 import { ClipCrossfades } from "./ClipCrossfades";
 import { ClipLaneContextMenu } from "./ClipLaneContextMenu";
 import { ClipContextMenu } from "./ClipContextMenu";
+import { GroupLane } from "./GroupLane";
 import { ClipLanePlayhead } from "./ClipLanePlayhead";
 import { TrackAutomationLane } from "./automation/TrackAutomationLane";
 import { ClipLaneTrackRow, resolveClipLaneAutomationActive } from "./ClipLaneTrackRow";
@@ -70,7 +72,7 @@ export function ClipLane({
   const viewport = useArrangementScrollViewport(clipAreaRef, ".editor-clip-scroll-wrap", {
     trackRowHeight: viewportTrackRowHeight,
     pixelsPerBeat: viewportPixelsPerBeat,
-    trackCount: viewportProject.tracks.length,
+    rowCount: arrangementRows(viewportProject).length,
     maxBeat: projectEndBeat(viewportProject.lengthBars, viewportBeatsPerBar),
   });
 
@@ -108,21 +110,18 @@ export function ClipLane({
     clipAreaRef,
     onClipOpen,
     viewportBeatRange: viewport.beatRange,
-    viewportTrackIndexRange: viewport.trackIndexRange,
+    viewportRowRange: viewport.rowRange,
   });
 
   const totalWidth = barToPx(project.lengthBars, beatsPerBar, pixelsPerBeat);
   const gridBackground = barGridBackground(beatsPerBar, pixelsPerBeat);
   const reorderPreview = useTrackReorderPreview();
-  const displayTracks = useMemo(
-    () =>
-      projectWithTrackReorderPreview(
-        project,
-        reorderPreview?.trackId ?? null,
-        reorderPreview?.toIndex ?? null,
-      ).tracks,
+  const displayProject = useMemo(
+    () => projectWithTrackReorderPreview(project, reorderPreview),
     [project, reorderPreview],
   );
+  const displayTracks = displayProject.tracks;
+  const displayRows = useMemo(() => arrangementRows(displayProject), [displayProject]);
   const selectedTrackIdSet = useMemo(
     () => new Set(project.selection.trackIds),
     [project.selection.trackIds],
@@ -144,17 +143,30 @@ export function ClipLane({
           className="editor-virtual-spacer"
           style={{ "--spacer-height": `${viewport.topSpacerHeight}px` }}
           data-track-spacer="top"
-          data-track-index={Math.max(0, viewport.trackIndexRange.startIndex - 1)}
+          data-track-index={Math.max(0, viewport.rowRange.startIndex - 1)}
           aria-hidden
           onPointerDown={handleSpacerPointerDown}
           onContextMenu={handleSpacerContextMenu}
         />
       )}
-      {displayTracks
-        .slice(viewport.trackIndexRange.startIndex, viewport.trackIndexRange.endIndex)
-        .map((track, sliceIndex) => {
-          const trackIndex = viewport.trackIndexRange.startIndex + sliceIndex;
-          const isAudible = isTrackAudible(track, displayTracks);
+      {displayRows
+        .slice(viewport.rowRange.startIndex, viewport.rowRange.endIndex)
+        .map((row) => {
+          if (row.kind === "group") {
+            return (
+              <GroupLane
+                key={row.group.id}
+                group={row.group}
+                tracks={groupTracks(displayProject, row.group.id)}
+                isAudible={isGroupAudible(row.group, displayProject)}
+                isSelected={project.selection.channelId === row.group.id}
+                trackRowHeight={trackRowHeight}
+                pixelsPerBeat={pixelsPerBeat}
+              />
+            );
+          }
+          const { track, trackIndex } = row;
+          const isAudible = isTrackAudible(track, displayProject);
           const visibleClips = filterClipsInViewport(
             clipsForTrackWithMovePreview(
               track,
@@ -182,7 +194,7 @@ export function ClipLane({
               isDragging={reorderPreview?.trackId === track.id}
               trackRowHeight={trackRowHeight}
               automationActive={automationActive}
-              onRowPointerDown={(event) => handleRowPointerDown(event, trackIndex, track.id)}
+              onRowPointerDown={(event) => handleRowPointerDown(event, track.id)}
               onRowContextMenuCapture={(event) =>
                 openLaneContextMenu(event, trackIndex, track.id)
               }
@@ -270,7 +282,7 @@ export function ClipLane({
           className="editor-virtual-spacer"
           style={{ "--spacer-height": `${viewport.bottomSpacerHeight}px` }}
           data-track-spacer="bottom"
-          data-track-index={viewport.trackIndexRange.endIndex}
+          data-track-index={viewport.rowRange.endIndex}
           aria-hidden
           onPointerDown={handleSpacerPointerDown}
           onContextMenu={handleSpacerContextMenu}
@@ -326,7 +338,7 @@ export function ClipLane({
           className="editor-clip-drop-guide"
           style={{
             "--drop-left": `${dropGuide.startBeat * pixelsPerBeat}px`,
-            "--drop-top": `${(dropGuide.trackIndex ?? displayTracks.length) * trackRowHeight}px`,
+            "--drop-top": `${(dropGuide.rowIndex ?? displayRows.length) * trackRowHeight}px`,
             "--drop-height": `${trackRowHeight}px`,
           }}
           data-testid="sample-drop-guide"

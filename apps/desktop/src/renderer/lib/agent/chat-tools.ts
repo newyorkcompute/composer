@@ -1692,7 +1692,7 @@ export async function executeChatTool(
       if (!trackId) {
         return { ok: false, error: "No track found (provide trackId or select a track)." };
       }
-      deps.dispatch({ type: "SET_TRACK_SOLO", trackId, solo });
+      deps.dispatch({ type: "SET_CHANNEL_SOLO", channelId: trackId, solo });
       return { ok: true, trackId, solo, note: "Updated track solo (undoable)." };
     }
   }

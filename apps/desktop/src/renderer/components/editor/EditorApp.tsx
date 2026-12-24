@@ -10,6 +10,7 @@ import { PanelResizeSeparator } from "./PanelResizeSeparator";
 import { AppSettingsDialog } from "./AppSettingsDialog";
 import { ImportNotice } from "./ImportNotice";
 import { AddTrackMenu } from "./AddTrackMenu";
+import { GroupTracksDialog } from "./GroupTracksDialog";
 import { MasterVolume } from "./MasterVolume";
 import { SnapMenu } from "./SnapMenu";
 import { ZoomControls } from "./ZoomControls";
@@ -35,7 +36,7 @@ import {
   domElementToSpaceTransportNode,
   shouldHandleRecordShortcutKey,
 } from "@/lib/editor/space-transport-shortcut";
-import { findTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
+import { detailAccentColor } from "@/lib/editor/track-accent-color";
 import {
   COMPOSER_LAYOUT_BREAKPOINT,
   COMPOSER_PANEL_DEFAULT_OPEN,
@@ -48,6 +49,7 @@ import {
 import { TRY_AGAIN_REQUEST, type ChatRequest } from "@/lib/agent/chat-request";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ExternalPlanOpenRequest } from "@/hooks/useCompositionPlanEditorState";
+import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
 import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
 import { useClipTarget } from "@/hooks/useClipTarget";
 import { reconcileAudioInpaintTarget } from "@/lib/music/audio-inpaint-target";
@@ -60,6 +62,7 @@ import { GlobalPreviewBanner } from "./GlobalPreviewBanner";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { projectWindowTitle } from "@/lib/editor/project-window-title";
 import { useDetailPanel } from "@/hooks/useDetailPanel";
+import { useTrackGroupDialog } from "@/hooks/useTrackGroupDialog";
 import { useEditorFileImport } from "@/hooks/useEditorFileImport";
 import { useEditorShell } from "@/hooks/useEditorShell";
 import { cn } from "@/lib/utils";
@@ -116,6 +119,7 @@ function EditorAppInner() {
   const recording = useRecording({ prefersMidi: softwareKeyboard.open });
   useMidiKeyboard(project);
   const detail = useDetailPanel(project, dispatch);
+  const groupDialog = useTrackGroupDialog(project, dispatch, detail.openChannelDevices);
   const [planOpenRequest, setPlanOpenRequest] =
     useState<ExternalPlanOpenRequest | null>(null);
   const {
@@ -415,7 +419,7 @@ function EditorAppInner() {
       <main
         className="editor-main"
         data-active-editing-surface={detail.editingSurface}
-        style={{ "--track-accent": findTrackHeaderAccentColor(detail.track?.id, project.tracks) }}
+        style={{ "--track-accent": detailAccentColor(project, detail) }}
       >
         <div
           className={cn(
@@ -457,13 +461,14 @@ function EditorAppInner() {
                       onAddAudioTrack={handleAddAudioTrack}
                       onImportMidi={handleMidiImport}
                       onImportAudio={handleAudioImport}
+                      onGroupTracks={project.tracks.length > 0 ? groupDialog.newGroup : undefined}
                     />
                     <SnapMenu />
                   </>
                 }
                 footer={
                   <>
-                    <MasterVolume onOpenDevices={detail.openMasterDevices} />
+                    <MasterVolume onOpenDevices={() => detail.openChannelDevices(MASTER_CHANNEL_ID)} />
                     {audioClipEdits.status && (
                       <span className="editor-arrangement-problem" role="status">
                         {audioClipEdits.status}
@@ -486,6 +491,7 @@ function EditorAppInner() {
                 onChatRequest={handleChatRequest}
                 onOpenTrack={detail.openClipEditor}
                 onOpenDevices={detail.openDevices}
+                onOpenGroup={detail.openChannelDevices}
                 trackHeaderWidth={trackHeaderWidth}
                 trackHeaderSizeBounds={trackHeaderSizeBounds}
                 onTrackHeaderWidthPreview={previewTrackHeaderWidth}
@@ -503,10 +509,12 @@ function EditorAppInner() {
 
         {!detail.collapsed && (
           <DetailPanel
+            project={project}
             track={detail.track}
             mixChannel={detail.mixChannel}
             view={detail.view}
             onViewChange={detail.setView}
+            onEditGroup={groupDialog.editGroup}
             dispatch={dispatch}
             onCollapsedChange={detail.setCollapsed}
             panelHeight={pianoRollExpandedHeight}
@@ -553,6 +561,7 @@ function EditorAppInner() {
           onOpenSettings={openSettings}
           agentAvailabilityRefreshToken={agentAvailabilityRefreshToken}
         />
+      <GroupTracksDialog {...groupDialog.dialogProps} />
       <AppSettingsDialog
         open={settingsOpen}
         onOpenChange={setSettingsOpen}

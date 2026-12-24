@@ -21,6 +21,8 @@ export type TrackRowProps = {
   isAudible: boolean;
   /** Stable accent CSS color that follows the track across reorders. */
   accentColor: string;
+  /** The color of the group the track is in, if any. */
+  groupColor?: string;
   trackRowHeight: number;
   dispatch: (action: StoreAction) => void;
   onSelectTrack: (trackId: TrackId) => void;
@@ -52,6 +54,14 @@ export function createSelectTrackSelection(
     noteIds: [],
     barRange,
   };
+}
+
+/** Selection payload when a group or the whole mix is opened. */
+export function createSelectChannelSelection(
+  channelId: string,
+  barRange: BarRange | null,
+): Selection {
+  return { trackIds: [], clipIds: [], noteIds: [], barRange, channelId };
 }
 
 /**
@@ -114,6 +124,7 @@ export function areTrackRowPropsEqual(
     previous.isDragging === next.isDragging &&
     previous.isAudible === next.isAudible &&
     previous.accentColor === next.accentColor &&
+    previous.groupColor === next.groupColor &&
     previous.trackRowHeight === next.trackRowHeight &&
     previous.dispatch === next.dispatch &&
     previous.onSelectTrack === next.onSelectTrack &&

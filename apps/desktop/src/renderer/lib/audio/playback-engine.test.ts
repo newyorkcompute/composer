@@ -243,8 +243,8 @@ describe("playbackEngine queries", () => {
 
   it("returns null meter reads for unknown tracks", () => {
     expect(playbackEngine.readTrackWaveform("missing-track")).toBeNull();
-    expect(playbackEngine.getTrackMeterLevels("missing-track")).toBeNull();
-    expect(playbackEngine.advanceTrackMeter("missing-track", 16)).toBe(false);
+    expect(playbackEngine.getMeterLevels("missing-track")).toBeNull();
+    expect(playbackEngine.advanceMeter("missing-track", 16)).toBe(false);
     expect(playbackEngine.isTrackAudibleById("missing-track")).toBe(false);
   });
 });
@@ -613,8 +613,6 @@ describe("playbackEngine insert chain wiring", () => {
 
     playbackEngine.applyMix(project);
     expect(sync).toHaveBeenLastCalledWith(track.inserts, 60 / project.tempo);
-    playbackEngine.applyMix(project);
-    expect(sync).toHaveBeenCalledTimes(2);
 
     // Delays keep time with the song.
     playbackEngine.loadProject({ ...project, tempo: 60 });

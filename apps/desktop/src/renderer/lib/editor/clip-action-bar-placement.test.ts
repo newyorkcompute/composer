@@ -5,6 +5,7 @@ import {
   type AudioClip,
   type AudioTrack,
 } from "@/lib/project";
+import { arrangementRows } from "./arrangement-rows";
 import { clipActionBarSide } from "./clip-action-bar-placement";
 
 function track(id: string, startBeat?: number): AudioTrack {
@@ -27,7 +28,11 @@ function track(id: string, startBeat?: number): AudioTrack {
 
 function side(above: AudioTrack[], below: AudioTrack[]) {
   const selected = track("selected", 8);
-  return clipActionBarSide(selected.clips[0]!, [...above, selected, ...below], 24);
+  return clipActionBarSide(
+    selected.clips[0]!,
+    arrangementRows({ tracks: [...above, selected, ...below], groups: [] }),
+    24,
+  );
 }
 
 describe("clipActionBarSide", () => {

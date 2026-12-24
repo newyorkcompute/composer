@@ -1,3 +1,5 @@
+import type { Project, Track } from "@/lib/project";
+
 /** Number of CSS `--track-N` accent slots defined in globals.css. */
 export const TRACK_ACCENT_SLOT_COUNT = 7;
 
@@ -47,6 +49,16 @@ export function deriveTrackHeaderAccentFromClips(
 /** Track header tile color: shared clip swatch when unambiguous, else the track's own color. */
 export function resolveTrackHeaderAccentColor(track: TrackForHeaderAccent): string {
   return deriveTrackHeaderAccentFromClips(track) ?? resolveTrackAccentColor(track);
+}
+
+/** The color of what the bottom panel shows. The whole mix has none. */
+export function detailAccentColor(
+  { groups }: Pick<Project, "groups">,
+  { track, mixChannel }: { track: Track | null; mixChannel: { id: string } | null },
+): string | undefined {
+  if (!mixChannel) return track ? resolveTrackHeaderAccentColor(track) : undefined;
+  const group = groups.find(({ id }) => id === mixChannel.id);
+  return group && resolveTrackAccentColor(group);
 }
 
 /** The header color of the track with this id, or undefined when it is gone. */

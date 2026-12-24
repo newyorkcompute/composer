@@ -1,10 +1,12 @@
+import type { TrackDrop } from "./arrangement-rows";
 import type { Project, TrackId } from "@/lib/project";
 
-/** Reorder tracks top-to-bottom. Clips stay on their track. */
+/** Reorder tracks top-to-bottom, into a group or out of one. Clips stay on their track. */
 export function reorderProjectTracks(
   project: Project,
   fromIndex: number,
   toIndex: number,
+  groupId?: string,
 ): Project | null {
   const { tracks } = project;
   if (
@@ -12,7 +14,7 @@ export function reorderProjectTracks(
     toIndex < 0 ||
     fromIndex >= tracks.length ||
     toIndex >= tracks.length ||
-    fromIndex === toIndex
+    (fromIndex === toIndex && tracks[fromIndex]!.groupId === groupId)
   ) {
     return null;
   }
@@ -20,7 +22,7 @@ export function reorderProjectTracks(
   const nextTracks = [...tracks];
   const [moved] = nextTracks.splice(fromIndex, 1);
   if (!moved) return null;
-  nextTracks.splice(toIndex, 0, moved);
+  nextTracks.splice(toIndex, 0, moved.groupId === groupId ? moved : { ...moved, groupId });
 
   return {
     ...project,
@@ -37,34 +39,33 @@ export function trackIndexInOrder(
 
 /**
  * Map a pointer Y position in the track scroll viewport to a stable target
- * index using fixed row slots (original order geometry).
+ * row using fixed row slots (original order geometry).
  */
 export function resolveTrackReorderTargetIndex(
   clientY: number,
   scrollRectTop: number,
   scrollTop: number,
   trackRowHeight: number,
-  trackCount: number,
+  rowCount: number,
 ): number {
-  if (trackCount <= 0) return 0;
+  if (rowCount <= 0) return 0;
   if (trackRowHeight <= 0) return 0;
 
   const y = clientY - scrollRectTop + scrollTop;
-  for (let index = 0; index < trackCount; index += 1) {
+  for (let index = 0; index < rowCount; index += 1) {
     const midpoint = (index + 0.5) * trackRowHeight;
     if (y < midpoint) return index;
   }
-  return trackCount - 1;
+  return rowCount - 1;
 }
 
 /** Apply a transient reorder for drag preview without committing. */
 export function projectWithTrackReorderPreview(
   project: Project,
-  trackId: TrackId | null,
-  toIndex: number | null,
+  preview: ({ trackId: TrackId } & TrackDrop) | null,
 ): Project {
-  if (!trackId || toIndex == null) return project;
+  if (!preview) return project;
+  const { trackId, toIndex, groupId } = preview;
   const fromIndex = trackIndexInOrder(project.tracks, trackId);
-  if (fromIndex < 0 || fromIndex === toIndex) return project;
-  return reorderProjectTracks(project, fromIndex, toIndex) ?? project;
+  return reorderProjectTracks(project, fromIndex, toIndex, groupId) ?? project;
 }

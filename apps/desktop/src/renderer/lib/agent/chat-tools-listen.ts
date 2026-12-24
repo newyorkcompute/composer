@@ -114,7 +114,7 @@ function mixTarget(
   const barRange = withinProject(project, selected);
   const tracks = project.tracks.filter(
     (track) =>
-      isTrackAudible(track, project.tracks) &&
+      isTrackAudible(track, project) &&
       track.clips.some(sectionFilter(project, barRange)),
   );
   return tracks.length > 0

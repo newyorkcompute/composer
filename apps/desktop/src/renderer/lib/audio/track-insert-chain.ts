@@ -72,6 +72,7 @@ export class TrackInsertChain {
   ready: Promise<void> = Promise.resolve();
 
   private inserts: TrackInserts;
+  private signature: string;
   private wired: readonly string[] = [];
   private readonly nodes = new Map<string, InsertNode<TrackInsertType>>();
   /** Settings a device failed with. It is tried again when they change. */
@@ -85,11 +86,14 @@ export class TrackInsertChain {
     private readonly options: TrackInsertChainOptions = {},
   ) {
     this.inserts = inserts;
+    this.signature = this.signatureOf(inserts, secondsPerBeat);
     this.rewire();
   }
 
   sync(inserts: TrackInserts, secondsPerBeat: number): void {
-    if (this.disposed) return;
+    const signature = this.signatureOf(inserts, secondsPerBeat);
+    if (this.disposed || signature === this.signature) return;
+    this.signature = signature;
     this.inserts = inserts;
     this.secondsPerBeat = secondsPerBeat;
     const wanted = this.wantedInserts();
@@ -119,6 +123,11 @@ export class TrackInsertChain {
     this.nodes.clear();
     this.input.dispose();
     this.output.dispose();
+  }
+
+  /** Delays follow the tempo, so it counts as a change too. */
+  private signatureOf(inserts: TrackInserts, secondsPerBeat: number): string {
+    return `${secondsPerBeat}:${trackInsertsSignature(inserts)}`;
   }
 
   private wantedInserts(): TrackInserts {

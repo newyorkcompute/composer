@@ -16,13 +16,13 @@ export type ArrangementScrollMetrics = {
 
 export type ArrangementScrollViewport = {
   metrics: ArrangementScrollMetrics;
-  trackIndexRange: IndexRange;
+  rowRange: IndexRange;
   beatRange: BeatRange;
   topSpacerHeight: number;
   bottomSpacerHeight: number;
 };
 
-const DEFAULT_TRACK_OVERSCAN = 3;
+const DEFAULT_ROW_OVERSCAN = 3;
 
 function beatOverscanForViewport(viewportWidth: number, pixelsPerBeat: number): number {
   if (viewportWidth <= 0 || pixelsPerBeat <= 0) return 4;
@@ -34,21 +34,21 @@ function computeViewportWindow(
   metrics: ArrangementScrollMetrics,
   trackRowHeight: number,
   pixelsPerBeat: number,
-  trackCount: number,
-  trackOverscan: number,
+  rowCount: number,
+  rowOverscan: number,
   maxBeat: number,
 ): ArrangementScrollViewport {
-  const trackIndexRange = visibleIndexRange(
+  const rowRange = visibleIndexRange(
     metrics.scrollTop,
     metrics.clientHeight,
     trackRowHeight,
-    trackCount,
-    trackOverscan,
+    rowCount,
+    rowOverscan,
   );
   const { topHeight, bottomHeight } = indexRangeSpacerHeights(
-    trackIndexRange,
+    rowRange,
     trackRowHeight,
-    trackCount,
+    rowCount,
   );
   const beatRange = visibleBeatRange(
     metrics.scrollLeft,
@@ -60,7 +60,7 @@ function computeViewportWindow(
 
   return {
     metrics,
-    trackIndexRange,
+    rowRange,
     beatRange,
     topSpacerHeight: topHeight,
     bottomSpacerHeight: bottomHeight,
@@ -86,7 +86,7 @@ function readScrollMetrics(element: HTMLElement): ArrangementScrollMetrics {
 
 /**
  * RAF-coalesced scroll observer for arrangement viewport culling.
- * Re-renders only when the visible track index range or beat range changes.
+ * Re-renders only when the visible row range or beat range changes.
  */
 export function useArrangementScrollViewport(
   contentRef: RefObject<HTMLElement | null>,
@@ -94,18 +94,18 @@ export function useArrangementScrollViewport(
   options: {
     trackRowHeight: number;
     pixelsPerBeat: number;
-    trackCount: number;
+    rowCount: number;
     maxBeat?: number;
-    trackOverscan?: number;
+    rowOverscan?: number;
     includeHorizontal?: boolean;
   },
 ): ArrangementScrollViewport {
   const {
     trackRowHeight,
     pixelsPerBeat,
-    trackCount,
+    rowCount,
     maxBeat = Number.POSITIVE_INFINITY,
-    trackOverscan = DEFAULT_TRACK_OVERSCAN,
+    rowOverscan = DEFAULT_ROW_OVERSCAN,
     includeHorizontal = true,
   } = options;
 
@@ -114,15 +114,15 @@ export function useArrangementScrollViewport(
       { scrollLeft: 0, scrollTop: 0, clientWidth: 0, clientHeight: 0 },
       trackRowHeight,
       pixelsPerBeat,
-      trackCount,
-      trackOverscan,
+      rowCount,
+      rowOverscan,
       maxBeat,
     ),
   );
 
   const scrollElementRef = useRef<HTMLElement | null>(null);
   const rafIdRef = useRef<number | null>(null);
-  const lastTrackRangeRef = useRef<IndexRange>(viewport.trackIndexRange);
+  const lastRowRangeRef = useRef<IndexRange>(viewport.rowRange);
   const lastBeatRangeRef = useRef<BeatRange>(viewport.beatRange);
   const lastSpacerRef = useRef({
     top: viewport.topSpacerHeight,
@@ -143,12 +143,12 @@ export function useArrangementScrollViewport(
       if (!element) return;
 
       const metrics = readScrollMetrics(element);
-      const nextTrackRange = visibleIndexRange(
+      const nextRowRange = visibleIndexRange(
         metrics.scrollTop,
         metrics.clientHeight,
         trackRowHeight,
-        trackCount,
-        trackOverscan,
+        rowCount,
+        rowOverscan,
       );
       const nextBeatRange = includeHorizontal
         ? visibleBeatRange(
@@ -160,21 +160,21 @@ export function useArrangementScrollViewport(
           )
         : lastBeatRangeRef.current;
       const nextSpacers = indexRangeSpacerHeights(
-        nextTrackRange,
+        nextRowRange,
         trackRowHeight,
-        trackCount,
+        rowCount,
       );
 
-      const trackChanged = !rangesEqual(nextTrackRange, lastTrackRangeRef.current);
+      const rowsChanged = !rangesEqual(nextRowRange, lastRowRangeRef.current);
       const beatChanged =
         includeHorizontal && !beatRangesEqual(nextBeatRange, lastBeatRangeRef.current);
       const spacerChanged =
         nextSpacers.topHeight !== lastSpacerRef.current.top ||
         nextSpacers.bottomHeight !== lastSpacerRef.current.bottom;
 
-      if (!trackChanged && !beatChanged && !spacerChanged) return;
+      if (!rowsChanged && !beatChanged && !spacerChanged) return;
 
-      lastTrackRangeRef.current = nextTrackRange;
+      lastRowRangeRef.current = nextRowRange;
       if (includeHorizontal) {
         lastBeatRangeRef.current = nextBeatRange;
       }
@@ -185,7 +185,7 @@ export function useArrangementScrollViewport(
 
       setViewport({
         metrics,
-        trackIndexRange: nextTrackRange,
+        rowRange: nextRowRange,
         beatRange: nextBeatRange,
         topSpacerHeight: nextSpacers.topHeight,
         bottomSpacerHeight: nextSpacers.bottomHeight,
@@ -203,11 +203,11 @@ export function useArrangementScrollViewport(
       initialMetrics,
       trackRowHeight,
       pixelsPerBeat,
-      trackCount,
-      trackOverscan,
+      rowCount,
+      rowOverscan,
       maxBeat,
     );
-    lastTrackRangeRef.current = initial.trackIndexRange;
+    lastRowRangeRef.current = initial.rowRange;
     lastBeatRangeRef.current = initial.beatRange;
     lastSpacerRef.current = {
       top: initial.topSpacerHeight,
@@ -232,9 +232,9 @@ export function useArrangementScrollViewport(
     scrollParentSelector,
     trackRowHeight,
     pixelsPerBeat,
-    trackCount,
+    rowCount,
     maxBeat,
-    trackOverscan,
+    rowOverscan,
     includeHorizontal,
   ]);
 

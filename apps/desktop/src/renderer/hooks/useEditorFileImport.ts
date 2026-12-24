@@ -1,5 +1,6 @@
 "use client";
 
+import { arrangementRows } from "@/lib/editor/arrangement-rows";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   applyImportedAudio,
@@ -41,7 +42,7 @@ function sameDropGuide(
   if (!current || !next) return false;
   return (
     current.startBeat === next.startBeat &&
-    current.trackIndex === next.trackIndex
+    current.rowIndex === next.rowIndex
   );
 }
 
@@ -120,7 +121,7 @@ export function useEditorFileImport(params: {
   );
 
   // Hybrid is intentional — do not "fix" to all-project or all-committed:
-  // - tracks: resolved project (matches TrackList/ClipLane under preview)
+  // - rows: resolved project (matches TrackList/ClipLane under preview)
   // - length/timeSig: committed (apply/fit write committed; preview-only
   //   preferTrackId → resolveImportTrackId misses → new track, which is correct)
   const resolveDrop = useCallback(
@@ -132,13 +133,13 @@ export function useEditorFileImport(params: {
         trackRowHeight,
         lengthBars: store.committed.lengthBars,
         beatsPerBar: store.committed.timeSignature.beatsPerBar,
-        tracks: project.tracks,
+        rows: arrangementRows(project),
         snapMode,
       }),
     [
       clipScrollRef,
       pixelsPerBeat,
-      project.tracks,
+      project,
       snapMode,
       store.committed.lengthBars,
       store.committed.timeSignature.beatsPerBar,

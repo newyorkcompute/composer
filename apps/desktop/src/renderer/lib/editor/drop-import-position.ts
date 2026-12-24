@@ -26,17 +26,17 @@ export function beatFromClipScrollDrop(
 }
 
 /**
- * Map a pointer Y within a track/clip scroll viewport to a track row index.
- * Returns null when outside the viewport or below/above existing track rows
+ * Map a pointer Y within a track/clip scroll viewport to an arrangement row index.
+ * Returns null when outside the viewport or below/above existing rows
  * (caller should create a new track).
  */
-export function trackIndexFromScrollDrop(
+export function rowIndexFromScrollDrop(
   clientY: number,
   scroll: Pick<HTMLElement, "getBoundingClientRect" | "scrollTop">,
   trackRowHeight: number,
-  trackCount: number,
+  rowCount: number,
 ): number | null {
-  if (trackRowHeight <= 0 || trackCount <= 0) return null;
+  if (trackRowHeight <= 0 || rowCount <= 0) return null;
 
   const rect = scroll.getBoundingClientRect();
   if (clientY < rect.top || clientY > rect.bottom) return null;
@@ -45,7 +45,7 @@ export function trackIndexFromScrollDrop(
   if (contentPy < 0) return null;
 
   const index = Math.floor(contentPy / trackRowHeight);
-  if (index < 0 || index >= trackCount) return null;
+  if (index < 0 || index >= rowCount) return null;
   return index;
 }
 
@@ -53,10 +53,10 @@ export type DropImportPlacement = {
   /** Snapped/clamped beat when dropped over the clip lane; otherwise null. */
   startBeat: number | null;
   /**
-   * Track row under the pointer when dropped over arrangement rows.
-   * null means outside existing tracks (create a new track).
+   * Row under the pointer when dropped over arrangement rows.
+   * null means outside existing rows (create a new track).
    */
-  trackIndex: number | null;
+  rowIndex: number | null;
   /** True when the pointer was over the clip or track scroll areas. */
   overArrangement: boolean;
 };
@@ -73,7 +73,7 @@ export function resolveDropImportPlacement(
     pixelsPerBeat: number;
     trackRowHeight: number;
     maxBeat: number;
-    trackCount: number;
+    rowCount: number;
   },
 ): DropImportPlacement {
   const {
@@ -82,18 +82,18 @@ export function resolveDropImportPlacement(
     pixelsPerBeat,
     trackRowHeight,
     maxBeat,
-    trackCount,
+    rowCount,
   } = options;
 
   const startBeat = clipScroll
     ? beatFromClipScrollDrop(clientX, clientY, clipScroll, pixelsPerBeat, maxBeat)
     : null;
 
-  const trackIndexFromClip = clipScroll
-    ? trackIndexFromScrollDrop(clientY, clipScroll, trackRowHeight, trackCount)
+  const rowIndexFromClip = clipScroll
+    ? rowIndexFromScrollDrop(clientY, clipScroll, trackRowHeight, rowCount)
     : null;
-  const trackIndexFromTrackHeader = trackScroll
-    ? trackIndexFromScrollDrop(clientY, trackScroll, trackRowHeight, trackCount)
+  const rowIndexFromTrackHeader = trackScroll
+    ? rowIndexFromScrollDrop(clientY, trackScroll, trackRowHeight, rowCount)
     : null;
 
   const overClip =
@@ -121,7 +121,7 @@ export function resolveDropImportPlacement(
 
   return {
     startBeat,
-    trackIndex: trackIndexFromClip ?? trackIndexFromTrackHeader,
+    rowIndex: rowIndexFromClip ?? rowIndexFromTrackHeader,
     overArrangement: overClip || overTrackHeader,
   };
 }

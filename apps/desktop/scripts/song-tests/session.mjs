@@ -58,6 +58,18 @@ export async function withSongSession({ executable, workDir }, use) {
           await page.waitForSelector(find("button", `Remove ${device}`));
         },
 
+        /** Puts every track in one group, called Group 1. */
+        async groupAllTracks() {
+          await press(page, "button", "Add track or import");
+          await press(page, "menuitem", "Group tracks…");
+          await page.waitForSelector(find("button", "Create group"));
+          for (const checkbox of await page.$$("[role=dialog] [role=checkbox]")) {
+            await checkbox.click();
+          }
+          await press(page, "button", "Create group");
+          await page.waitForSelector(find("group", "Group 1 group"));
+        },
+
         async setTempo(from, to) {
           await press(page, "button", `Tempo ${from} BPM. Open project settings`);
           const tempo = await page.waitForSelector(find("spinbutton", "Tempo in BPM"));
@@ -76,7 +88,7 @@ export async function withSongSession({ executable, workDir }, use) {
           await page.waitForSelector(find("button", "Unmute track"), { hidden: true });
         },
 
-        /** Plays from the start until every track has sounded and the song is in bar 3. */
+        /** Plays from the start until both tracks and their group have sounded and the song is in bar 3. */
         async playToBarThree() {
           await press(page, "button", "Play");
           await page.waitForFunction(
@@ -85,7 +97,7 @@ export async function withSongSession({ executable, workDir }, use) {
               const position = document.querySelector(".editor-transport-readout-fixed");
               return (
                 position.textContent.startsWith("03") &&
-                meters.length === 2 &&
+                meters.length === 3 &&
                 meters.every((meter) => Number(meter.style.getPropertyValue("--meter-peak-right")) > 0.1)
               );
             },

@@ -7,14 +7,16 @@ import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStoreWithSelection } from "@/hooks/useProjectStore";
 import { useTrackReorder } from "@/hooks/useTrackReorder";
 import { useTrackReorderPreview } from "@/hooks/useTrackReorderPreview";
-import { isTrackAudible } from "@/lib/audio/track-audible";
+import { isGroupAudible, isTrackAudible } from "@/lib/audio/track-audible";
 import { playbackEngine } from "@/lib/audio/playback-engine";
+import { arrangementRows } from "@/lib/editor/arrangement-rows";
 import {
   createOpenTrackSelection,
   createSelectTrackSelection,
 } from "@/lib/editor/track-list";
 import {
   findTrackHeaderAccentColor,
+  resolveTrackAccentColor,
   resolveTrackHeaderAccentColor,
 } from "@/lib/editor/track-accent-color";
 import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
@@ -29,14 +31,17 @@ import {
 } from "@/lib/project";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
 import { resetAutomationLaneUiForProject } from "@/lib/editor/automation-lane-ui-store";
+import { GroupRow } from "./track-list/GroupRow";
 import { TrackRow } from "./track-list/TrackRow";
 
 export function TrackList({
   onOpenTrack,
   onOpenDevices,
+  onOpenGroup,
 }: {
   onOpenTrack?: () => void;
   onOpenDevices?: () => void;
+  onOpenGroup?: (groupId: string) => void;
 } = {}) {
   const { project, dispatch } = useProjectStoreWithSelection();
   const { trackRowHeight } = useArrangementZoom();
@@ -60,15 +65,10 @@ export function TrackList({
   const selectedTrackIdSet = new Set(project.selection.trackIds);
   const reorderPreview = useTrackReorderPreview();
   const displayProject = useMemo(
-    () =>
-      projectWithTrackReorderPreview(
-        project,
-        reorderPreview?.trackId ?? null,
-        reorderPreview?.toIndex ?? null,
-      ),
+    () => projectWithTrackReorderPreview(project, reorderPreview),
     [project, reorderPreview],
   );
-  const tracks = displayProject.tracks;
+  const rows = useMemo(() => arrangementRows(displayProject), [displayProject]);
   const resolveAccentColor = useCallback(
     (trackId: TrackId) =>
       findTrackHeaderAccentColor(trackId, tracksRef.current) ?? "var(--gray-500)",
@@ -165,7 +165,7 @@ export function TrackList({
   const viewport = useArrangementScrollViewport(listRef, ".editor-track-scroll", {
     trackRowHeight,
     pixelsPerBeat: 1,
-    trackCount: tracks.length,
+    rowCount: rows.length,
     includeHorizontal: false,
   });
 
@@ -176,24 +176,38 @@ export function TrackList({
           className="editor-virtual-spacer"
           style={{ "--spacer-height": `${viewport.topSpacerHeight}px` }}
           data-track-spacer="top"
-          data-track-index={Math.max(0, viewport.trackIndexRange.startIndex - 1)}
+          data-track-index={Math.max(0, viewport.rowRange.startIndex - 1)}
           aria-hidden
         />
       )}
-      {tracks
-        .slice(viewport.trackIndexRange.startIndex, viewport.trackIndexRange.endIndex)
-        .map((track, sliceIndex) => {
-          const index = viewport.trackIndexRange.startIndex + sliceIndex;
+      {rows
+        .slice(viewport.rowRange.startIndex, viewport.rowRange.endIndex)
+        .map((row) => {
+          if (row.kind === "group") {
+            return (
+              <GroupRow
+                key={row.group.id}
+                group={row.group}
+                isSelected={project.selection.channelId === row.group.id}
+                isAudible={isGroupAudible(row.group, displayProject)}
+                trackRowHeight={trackRowHeight}
+                dispatch={dispatch}
+                onOpenDevices={(groupId) => onOpenGroup?.(groupId)}
+              />
+            );
+          }
+          const { track, trackIndex, group } = row;
           const isDragging = reorderPreview?.trackId === track.id;
           return (
             <TrackRow
               key={track.id}
               track={track}
-              index={index}
+              index={trackIndex}
               isSelected={selectedTrackIdSet.has(track.id)}
               isDragging={isDragging}
-              isAudible={isTrackAudible(track, tracks)}
+              isAudible={isTrackAudible(track, displayProject)}
               accentColor={resolveTrackHeaderAccentColor(track)}
+              groupColor={group && resolveTrackAccentColor(group)}
               trackRowHeight={trackRowHeight}
               dispatch={dispatch}
               onSelectTrack={onSelectTrack}
@@ -214,7 +228,7 @@ export function TrackList({
           className="editor-virtual-spacer"
           style={{ "--spacer-height": `${viewport.bottomSpacerHeight}px` }}
           data-track-spacer="bottom"
-          data-track-index={viewport.trackIndexRange.endIndex}
+          data-track-index={viewport.rowRange.endIndex}
           aria-hidden
         />
       )}

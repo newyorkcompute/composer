@@ -74,8 +74,8 @@ describe("TrackRowContextMenu", () => {
     await screen.findByRole("menu", { name: `${track.name} track actions` });
     await user.click(screen.getByRole("menuitem", { name: /^Solo/ }));
     expect(dispatch).toHaveBeenCalledWith({
-      type: "SET_TRACK_SOLO",
-      trackId: track.id,
+      type: "SET_CHANNEL_SOLO",
+      channelId: track.id,
       solo: true,
     });
 
