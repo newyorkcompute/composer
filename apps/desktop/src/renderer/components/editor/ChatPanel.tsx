@@ -113,6 +113,16 @@ export const ChatPanel = memo(function ChatPanel({
     if (isDraft) promptRef.current?.focus();
     onChatRequestHandled?.();
   });
+  const lastMessage = viewModel.messages.at(-1);
+  const handleRetry = agentSendBlocked ? undefined : viewModel.handleRetry;
+  const handleEdit = (text: string) => {
+    // Never lose what the user was typing.
+    const typed = viewModel.prompt.trim();
+    if (!typed.includes(text)) {
+      viewModel.setPrompt(typed ? `${typed}\n${text}` : text);
+    }
+    promptRef.current?.focus();
+  };
   const isAgentLoading = availability.status === "loading";
   useEffect(() => {
     if (chatRequest && !isAgentLoading) handleChatRequest(chatRequest);
@@ -133,9 +143,22 @@ export const ChatPanel = memo(function ChatPanel({
             isBusy={viewModel.isBusy}
             showThinking={viewModel.showThinking}
             onSuggestionSelect={guardedHandleSend}
-            renderUserMessage={(message) => <UserMessageBubble message={message} />}
+            renderUserMessage={(message) => (
+              <UserMessageBubble
+                message={message}
+                disabled={inputDisabled}
+                onEdit={handleEdit}
+              />
+            )}
             renderAssistantMessage={(message) => (
-              <AssistantMessageParts message={message} />
+              <AssistantMessageParts
+                message={message}
+                isLast={message === lastMessage}
+                isStreaming={viewModel.isBusy && message === lastMessage}
+                onRetry={
+                  message === lastMessage && !viewModel.error ? handleRetry : undefined
+                }
+              />
             )}
           />
           {viewModel.showMusicProgress ? (
@@ -149,6 +172,11 @@ export const ChatPanel = memo(function ChatPanel({
       {viewModel.error && (
         <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-destructive">
           <span className="min-w-0 flex-1">{viewModel.error.message}</span>
+          {handleRetry && (
+            <Button type="button" variant="outline" size="xs" onClick={handleRetry}>
+              Retry
+            </Button>
+          )}
           <Button
             type="button"
             variant="ghost"

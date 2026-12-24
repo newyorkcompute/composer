@@ -14,6 +14,7 @@ import { usePreviewActions } from "@/hooks/PreviewActionsProvider";
 import { useChatPanelPlanEditor } from "@/hooks/useChatPanelPlanEditor";
 import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";
 import { isToolRunning, toolNameOfPart } from "@/lib/agent/tool-parts";
+import { canRetryLastTurn } from "@/lib/agent/chat-retry";
 import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
 import { dismissChatContextRef } from "@/lib/agent/chat-context-dismiss";
 import type { AgentContextRef } from "../../shared/agent-chat";
@@ -88,6 +89,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     error,
     isBusy,
     sendChatMessage,
+    retryLastTurn,
     stop,
     clearError,
   } = useComposerChat({
@@ -179,6 +181,11 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     ],
   );
 
+  const handleRetry =
+    isBusy || controlsDisabled || !canRetryLastTurn(messages)
+      ? undefined
+      : () => retryLastTurn(contextRefs);
+
   const dismissContextRef = useCallback(
     (ref: AgentContextRef) => {
       dismissChatContextRef({
@@ -241,6 +248,7 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     persistenceKey,
     planToolDeps,
     handleSend,
+    handleRetry,
     dismissContextRef,
     onAudioTargetClear,
     onAudioInpaintTargetClear,

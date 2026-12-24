@@ -13,17 +13,29 @@ import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { AgentContextRef } from "../../../shared/agent-chat";
+import { messageText } from "@/lib/agent/chat-retry";
 import { readToolStep } from "@/lib/agent/tool-parts";
 import type { Track } from "@/lib/project";
 import { AGENT_AVAILABILITY_MESSAGE_ID } from "./AgentAvailabilityBanner";
 import { ChatMarkdown } from "./ChatMarkdown";
+import { ChatMessageActions } from "./ChatMessageActions";
 import { ChatToolStep } from "./ChatToolStep";
 import { ChatContextChips } from "./ChatContextChips";
 import { ChatMusicProviderPicker } from "./ChatMusicProviderPicker";
 
-export function AssistantMessageParts({ message }: { message: UIMessage }) {
+export function AssistantMessageParts({
+  message,
+  isLast = false,
+  isStreaming = false,
+  onRetry,
+}: {
+  message: UIMessage;
+  isLast?: boolean;
+  isStreaming?: boolean;
+  onRetry?: () => void;
+}) {
   return (
-    <MessageGroup spacing="tight">
+    <MessageGroup spacing="tight" className="group/message">
       {message.parts.map((part, index) => {
         const partKey = `${message.id}-${index}`;
 
@@ -39,11 +51,26 @@ export function AssistantMessageParts({ message }: { message: UIMessage }) {
         const step = readToolStep(part);
         return step && <ChatToolStep key={partKey} step={step} />;
       })}
+      {!isStreaming && (
+        <ChatMessageActions
+          text={messageText(message)}
+          alwaysVisible={isLast}
+          onRetry={onRetry}
+        />
+      )}
     </MessageGroup>
   );
 }
 
-export function UserMessageBubble({ message }: { message: UIMessage }) {
+export function UserMessageBubble({
+  message,
+  disabled,
+  onEdit,
+}: {
+  message: UIMessage;
+  disabled?: boolean;
+  onEdit?: (text: string) => void;
+}) {
   let text = "";
   for (const part of message.parts) {
     if (part.type === "text") {
@@ -59,6 +86,7 @@ export function UserMessageBubble({ message }: { message: UIMessage }) {
         <Bubble variant="secondary" align="end">
           <BubbleContent>{text}</BubbleContent>
         </Bubble>
+        <ChatMessageActions text={text} disabled={disabled} onEdit={onEdit} />
       </MessageContent>
     </Message>
   );
