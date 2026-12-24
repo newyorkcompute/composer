@@ -5059,56 +5059,32 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   flex-shrink: 0;
 }
 
-.editor-composer-providers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem 1rem;
+/* The message, with the model picker and the send button under it. */
+.editor-composer-box {
+  border: 1px solid var(--input);
+  border-radius: var(--radius-lg);
+  background: color-mix(in oklab, var(--input) 30%, transparent);
+  transition: border-color var(--motion-fast) var(--ease-out);
 }
 
-.editor-composer-provider {
+.editor-composer-box:has(textarea:focus-visible) {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 50%, transparent);
+}
+
+.editor-composer-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  padding: 0 0.375rem 0.375rem;
+}
+
+.editor-model-picker {
   display: flex;
   flex-direction: column;
-  gap: 0.375rem;
-}
-
-.editor-composer-provider-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem 0.5rem;
-}
-
-.editor-composer-provider-label {
-  font-size: var(--type-caption-size);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: var(--type-caption-tracking);
-  color: var(--text-muted);
-  user-select: none;
-}
-
-.editor-composer-provider-row .ui-select-field {
-  min-width: 7.5rem;
-  max-width: 10rem;
-  flex: 0 1 auto;
-}
-
-.editor-composer-provider-hint {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.375rem 0.5rem;
-  font-size: var(--type-caption-size);
-  line-height: 1.35;
-  color: var(--text-muted);
-}
-
-.editor-composer-provider-error {
-  margin: 0;
-  font-size: var(--type-caption-size);
-  line-height: 1.35;
-  color: var(--destructive);
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-width: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

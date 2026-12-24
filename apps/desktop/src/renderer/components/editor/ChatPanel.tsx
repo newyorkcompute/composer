@@ -15,9 +15,9 @@ import type { ChatRequest } from "@/lib/agent/chat-request";
 import { cn } from "@/lib/utils";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
-import { ChatModelPicker } from "./ChatModelPicker";
 import { ChatMessageLog } from "./ChatMessageLog";
 import { ChatPreviewControls } from "./ChatPreviewControls";
+import { ModelPicker } from "./ModelPicker";
 import { MusicGenerationProgressMarker } from "./MusicGenerationProgress";
 import {
   AssistantMessageParts,
@@ -226,18 +226,15 @@ export const ChatPanel = memo(function ChatPanel({
           onAudioReferenceConditioningTargetClear
         }
         onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
-        onOpenSettings={onOpenSettings}
         modelPicker={
-          agentStatus && (
-            <ChatModelPicker
-              status={agentStatus}
-              // Every step of a turn asks for the model again.
-              disabled={viewModel.isBusy}
-              error={selectError}
-              onSelect={(choice) => void selectModel(choice)}
-              onOpenSettings={onOpenSettings}
-            />
-          )
+          <ModelPicker
+            chat={agentStatus}
+            // Every step of a turn asks for the model again.
+            chatDisabled={viewModel.isBusy}
+            chatError={selectError}
+            onChatSelect={(choice) => void selectModel(choice)}
+            onOpenSettings={onOpenSettings}
+          />
         }
       />
     </div>

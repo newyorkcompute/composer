@@ -200,22 +200,13 @@ export const SCENES = [
     shows: find("button", "Hide Composer"),
   },
   {
-    id: "chat-model-menu",
-    open: (page) => press(page, "combobox", "Chat model"),
-    shows: find("option", "Gemini Helium"),
-    close: escape,
-  },
-  {
-    id: "music-provider-menu",
-    open: (page) => press(page, "combobox", "Music provider"),
-    shows: find("option", "ElevenLabs"),
+    id: "model-menu",
+    open: (page) => press(page, "button", "Models: Gemini 4 Neon · Lyria"),
+    shows: find("menuitemradio", "Gemini Helium"),
   },
   {
     id: "app-settings",
-    open: async (page) => {
-      await press(page, "option", "ElevenLabs");
-      await press(page, "button", "Open Settings");
-    },
+    open: (page) => press(page, "menuitem", "Add OpenAI, Claude, or ElevenLabs key…"),
     shows: find("dialog", "Settings"),
     close: escape,
   },
