@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useReducer, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 
 import {
   ConfirmAlertDialog,
@@ -17,10 +17,10 @@ import {
   type MusicFinetune,
 } from "../../../shared/music-finetune-schema";
 import { useMusicFinetuneProfiles } from "../../hooks/useMusicFinetuneProfiles";
+import { SettingsRow } from "./SettingsParts";
 import { SoundProfileCreateForm } from "./SoundProfileCreateForm";
 import { SoundProfilesFilters } from "./SoundProfilesFilters";
 import { SoundProfilesList } from "./SoundProfilesList";
-import { SoundProfilesSectionHeader } from "./SoundProfilesSectionHeader";
 import { SoundProfilesSelectionPanel } from "./SoundProfilesSelectionPanel";
 import {
   initialUiState,
@@ -30,10 +30,12 @@ import {
 } from "./sound-profiles-ui";
 
 interface SoundProfilesSectionProps {
+  /** Whether there is an ElevenLabs key. */
   enabled: boolean;
+  onAddKey: () => void;
 }
 
-export function SoundProfilesSection({ enabled }: SoundProfilesSectionProps) {
+export function SoundProfilesSection({ enabled, onAddKey }: SoundProfilesSectionProps) {
   const {
     profiles,
     selection,
@@ -187,86 +189,87 @@ export function SoundProfilesSection({ enabled }: SoundProfilesSectionProps) {
   };
 
   return (
-    <section
-      className="mt-5 rounded-lg border border-border bg-well p-4"
-      aria-labelledby="sound-profiles-settings-title"
+    <SettingsRow
+      titleId="sound-profiles-settings-title"
+      title="Sound profiles"
+      description="Choose or train an ElevenLabs profile that shapes the sound of generated music."
+      control={
+        enabled ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => void refresh()}
+            disabled={loadState !== "idle"}
+            aria-label="Refresh sound profiles"
+          >
+            {loadState === "loading" ? <Loader2 className="animate-spin" /> : <RefreshCw />}
+            Refresh
+          </Button>
+        ) : (
+          <Button type="button" variant="outline" size="sm" onClick={onAddKey}>
+            Add ElevenLabs key
+          </Button>
+        )
+      }
     >
-      <SoundProfilesSectionHeader
-        enabled={enabled}
-        loadState={loadState}
-        onRefresh={() => void refresh()}
-      />
-
-      {featureAvailability === "unavailable" && (
+      {enabled && featureAvailability === "unavailable" && (
         <p className="mt-4 text-xs text-muted-foreground" role="status">
           {featureUnavailableMessage}
         </p>
       )}
 
-      {featureAvailability !== "unavailable" && (
-        <SoundProfilesFilters
-          enabled={enabled}
-          filter={filter}
-          onFilterChange={setFilter}
-        />
-      )}
-
-      {featureAvailability !== "unavailable" && selection && (
-        <SoundProfilesSelectionPanel
-          enabled={enabled}
-          selection={selection}
-          selectedProfile={selectedProfile}
-          strength={strength}
-          strengthSaveState={strengthSaveState}
-          onClearSelection={() => void clearSelectedProfile()}
-          onStrengthChange={persistStrength}
-        />
-      )}
-
-      {featureAvailability !== "unavailable" && (
-        <SoundProfilesList
-          profiles={profiles}
-          enabled={enabled}
-          loadState={loadState}
-          selectionFinetuneId={selection?.finetuneId}
-          busyProfileId={ui.busyProfileId}
-          editingId={ui.edit.id}
-          edit={ui.edit}
-          statusLabels={statusLabels}
-          onSelect={(profile) => void applySelection(profile)}
-          onEdit={(profile) => dispatch({ type: "begin-edit", profile })}
-          onDelete={(profile) => void deleteProfile(profile)}
-          onEditFieldChange={(field, value) =>
-            dispatch({ type: "set-edit-field", field, value })
-          }
-          onSaveEdit={(profileId) => void saveEdit(profileId)}
-          onCancelEdit={() => dispatch({ type: "cancel-edit" })}
-        />
-      )}
-
-      {featureAvailability !== "unavailable" && hasMore && (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          className="mt-3"
-          disabled={!enabled || loadState !== "idle"}
-          onClick={() => void loadMore()}
-        >
-          {loadState === "loading-more" && <Loader2 className="animate-spin" />}
-          Load more
-        </Button>
-      )}
-
-      {featureAvailability !== "unavailable" && (
-        <SoundProfileCreateForm
-          enabled={enabled}
-          create={ui.create}
-          onFieldChange={(field, value) =>
-            dispatch({ type: "set-create-field", field, value })
-          }
-          onCreate={() => void createProfile()}
-        />
+      {enabled && featureAvailability !== "unavailable" && (
+        <>
+          <SoundProfilesFilters filter={filter} onFilterChange={setFilter} />
+          {selection && (
+            <SoundProfilesSelectionPanel
+              selection={selection}
+              selectedProfile={selectedProfile}
+              strength={strength}
+              strengthSaveState={strengthSaveState}
+              onClearSelection={() => void clearSelectedProfile()}
+              onStrengthChange={persistStrength}
+            />
+          )}
+          <SoundProfilesList
+            profiles={profiles}
+            loadState={loadState}
+            selectionFinetuneId={selection?.finetuneId}
+            busyProfileId={ui.busyProfileId}
+            editingId={ui.edit.id}
+            edit={ui.edit}
+            statusLabels={statusLabels}
+            onSelect={(profile) => void applySelection(profile)}
+            onEdit={(profile) => dispatch({ type: "begin-edit", profile })}
+            onDelete={(profile) => void deleteProfile(profile)}
+            onEditFieldChange={(field, value) =>
+              dispatch({ type: "set-edit-field", field, value })
+            }
+            onSaveEdit={(profileId) => void saveEdit(profileId)}
+            onCancelEdit={() => dispatch({ type: "cancel-edit" })}
+          />
+          {hasMore && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-3"
+              disabled={loadState !== "idle"}
+              onClick={() => void loadMore()}
+            >
+              {loadState === "loading-more" && <Loader2 className="animate-spin" />}
+              Load more
+            </Button>
+          )}
+          <SoundProfileCreateForm
+            create={ui.create}
+            onFieldChange={(field, value) =>
+              dispatch({ type: "set-create-field", field, value })
+            }
+            onCreate={() => void createProfile()}
+          />
+        </>
       )}
 
       {(error || ui.feedback) && (
@@ -281,6 +284,6 @@ export function SoundProfilesSection({ enabled }: SoundProfilesSectionProps) {
         controller={confirmDelete.controller}
         agentConfirm="Permanently deletes this sound profile"
       />
-    </section>
+    </SettingsRow>
   );
 }

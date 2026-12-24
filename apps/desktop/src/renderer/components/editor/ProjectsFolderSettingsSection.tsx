@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { ProjectsFolderStatus } from "../../../shared/projects-folder";
+import { SettingsError, SettingsRow } from "./SettingsParts";
 
 export function ProjectsFolderSettingsSection() {
   const [folder, setFolder] = useState<ProjectsFolderStatus | null>(null);
@@ -39,47 +40,39 @@ export function ProjectsFolderSettingsSection() {
   };
 
   return (
-    <section
-      className="rounded-lg border border-border bg-well p-4"
-      aria-labelledby="projects-folder-settings-title"
-    >
-      <h2 id="projects-folder-settings-title" className="text-sm font-medium">
-        Projects folder
-      </h2>
-      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-        New projects are saved here. Changing it doesn&apos;t move existing
-        projects.
-      </p>
-      {folder && (
-        <p className="mt-3 font-mono text-xs break-all">{folder.path}</p>
-      )}
-      <div className="mt-3 flex flex-wrap gap-2">
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={isSaving}
-          onClick={() => void change(window.composer.settings.chooseProjectsFolder)}
-        >
-          Change…
-        </Button>
-        {folder && !folder.isDefault && (
+    <SettingsRow
+      titleId="projects-folder-settings-title"
+      title="Projects folder"
+      description="New projects are saved here. Changing it doesn't move existing projects."
+      control={
+        <>
+          {folder && !folder.isDefault && (
+            <Button
+              type="button"
+              size="sm"
+              variant="quiet"
+              disabled={isSaving}
+              onClick={() => void change(window.composer.settings.resetProjectsFolder)}
+            >
+              Use default
+            </Button>
+          )}
           <Button
             type="button"
             size="sm"
-            variant="quiet"
+            variant="outline"
             disabled={isSaving}
-            onClick={() => void change(window.composer.settings.resetProjectsFolder)}
+            onClick={() => void change(window.composer.settings.chooseProjectsFolder)}
           >
-            Use default
+            Change…
           </Button>
-        )}
-      </div>
-      {error && (
-        <p className="mt-3 text-xs text-danger" role="alert">
-          {error}
-        </p>
+        </>
+      }
+    >
+      {folder && (
+        <p className="mt-2 font-mono text-xs break-all">{folder.path}</p>
       )}
-    </section>
+      {error && <SettingsError>{error}</SettingsError>}
+    </SettingsRow>
   );
 }

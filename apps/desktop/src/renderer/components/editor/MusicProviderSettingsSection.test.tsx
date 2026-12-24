@@ -155,7 +155,8 @@ describe("MusicProviderSettingsSection", () => {
       expect(shared.result.current.hasLoaded).toBe(true);
     });
 
-    await user.click(screen.getByRole("button", { name: "Lyria" }));
+    await user.click(screen.getByRole("combobox", { name: "Music provider" }));
+    await user.click(await screen.findByRole("option", { name: "Lyria" }));
 
     await waitFor(() => {
       expect(shared.result.current.activeProviderId).toBe("lyria");

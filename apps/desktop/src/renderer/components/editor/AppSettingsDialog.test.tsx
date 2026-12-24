@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
@@ -15,24 +15,8 @@ import { AppSettingsDialog } from "./AppSettingsDialog";
 
 const agent = createAgent();
 
-vi.mock("./ElevenLabsSettingsSection", () => ({
-  ElevenLabsSettingsSection: () => null,
-}));
-
-vi.mock("./GeminiSettingsSection", () => ({
-  GeminiSettingsSection: () => null,
-}));
-
-vi.mock("./MusicProviderSettingsSection", () => ({
-  MusicProviderSettingsSection: () => null,
-}));
-
 vi.mock("./RecordingSettingsSection", () => ({
-  RecordingSettingsSection: () => null,
-}));
-
-vi.mock("./SoundProfilesSection", () => ({
-  SoundProfilesSection: () => null,
+  RecordingSettingsSection: () => <p>Recording settings</p>,
 }));
 
 function createComposerMock(): ComposerDesktopApi {
@@ -94,15 +78,23 @@ function createComposerMock(): ComposerDesktopApi {
       setOpenAi: vi.fn(),
       removeOpenAi: vi.fn(),
       testOpenAi: vi.fn(),
-      getElevenLabs: vi.fn(),
+      getElevenLabs: vi.fn().mockResolvedValue({
+        configured: false,
+        source: "none",
+        secureStorageAvailable: true,
+      }),
       setElevenLabs: vi.fn(),
       removeElevenLabs: vi.fn(),
       testElevenLabs: vi.fn(),
-      getGemini: vi.fn(),
+      getGemini: vi.fn().mockResolvedValue({
+        configured: false,
+        source: "none",
+        secureStorageAvailable: true,
+      }),
       setGemini: vi.fn(),
       removeGemini: vi.fn(),
       testGemini: vi.fn(),
-      getMusicProvider: vi.fn(),
+      getMusicProvider: vi.fn().mockResolvedValue({ activeProviderId: "lyria" }),
       setMusicProvider: vi.fn(),
     },
     projects: {
@@ -164,7 +156,7 @@ function createComposerMock(): ComposerDesktopApi {
   };
 }
 
-describe("AppSettingsDialog OpenAI stability", () => {
+describe("AppSettingsDialog", () => {
   beforeEach(() => {
     window.composer = createComposerMock();
   });
@@ -179,7 +171,7 @@ describe("AppSettingsDialog OpenAI stability", () => {
       />,
     );
 
-    await screen.findByText("Saved key");
+    await screen.findByText("Key saved");
     expect(window.composer.settings.getOpenAi).toHaveBeenCalledTimes(1);
     expect(onChatSettingsChange).not.toHaveBeenCalled();
 
@@ -197,16 +189,14 @@ describe("AppSettingsDialog OpenAI stability", () => {
     expect(onChatSettingsChange).not.toHaveBeenCalled();
   });
 
-  it("wires dialog title, description, close button, and Escape dismissal", async () => {
+  it("wires dialog title, close button, and Escape dismissal", async () => {
     const user = userEvent.setup();
     const onOpenChange = vi.fn();
     render(<AppSettingsDialog open onOpenChange={onOpenChange} />);
 
-    await screen.findByText("Saved key");
+    await screen.findByText("Key saved");
     const dialog = screen.getByRole("dialog", { name: "Settings" });
-    expect(dialog).toHaveAccessibleDescription(
-      "Configure the interface, providers, recording, projects and local editor control.",
-    );
+    expect(dialog).toBeVisible();
 
     await user.click(screen.getByRole("button", { name: "Close settings" }));
     expect(onOpenChange).toHaveBeenCalledWith(false, expect.anything());
@@ -229,7 +219,7 @@ describe("AppSettingsDialog OpenAI stability", () => {
     expect(window.composer.settings.getOpenAi).not.toHaveBeenCalled();
 
     rerender(<AppSettingsDialog open onOpenChange={vi.fn()} />);
-    await screen.findByText("Saved key");
+    await screen.findByText("Key saved");
     expect(window.composer.settings.getOpenAi).toHaveBeenCalledTimes(1);
 
     const dialog = screen.getByRole("dialog", { name: "Settings" });
@@ -239,7 +229,7 @@ describe("AppSettingsDialog OpenAI stability", () => {
 
     rerender(<AppSettingsDialog open={false} onOpenChange={vi.fn()} />);
 
-    expect(screen.getByText("Saved key")).toBeInTheDocument();
+    expect(screen.getByText("Key saved")).toBeInTheDocument();
 
     getAnimationsSpy.mockReturnValue([]);
     finishExit?.();
@@ -266,10 +256,10 @@ describe("AppSettingsDialog OpenAI stability", () => {
 
     render(<Harness />);
 
-    await screen.findByText("Saved key");
+    await screen.findByText("Key saved");
     const components = agent
       .snapshot()
-      .filter((entry) => !entry.offPage && entry.component !== "more");
+      .filter((entry) => !entry.offPage && entry.component !== "more" && entry.component !== "closed");
     for (const entry of components) {
       expect(entry.label, `${entry.component} ${entry.ref} has no name`).toBeTruthy();
     }
@@ -281,5 +271,36 @@ describe("AppSettingsDialog OpenAI stability", () => {
     expect(result.ok, result.error?.message).toBe(true);
     expect(onOpenChange).toHaveBeenCalledWith(false);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("shows one page at a time and keeps a key that is typed but not saved", async () => {
+    const user = userEvent.setup();
+    render(<AppSettingsDialog open onOpenChange={vi.fn()} />);
+    expect(screen.getByRole("tab", { name: "General" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("combobox", { name: "Appearance" })).toBeVisible();
+
+    await user.click(screen.getByRole("tab", { name: "API keys" }));
+    expect(screen.queryByRole("combobox", { name: "Appearance" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Anthropic Claude" }));
+    const field = within(screen.getByRole("region", { name: "Anthropic Claude" })).getByLabelText(
+      "API key",
+    );
+    await user.type(field, "sk-ant");
+
+    await user.click(screen.getByRole("tab", { name: "Recording" }));
+    expect(screen.getByText("Recording settings")).toBeVisible();
+    await user.click(screen.getByRole("tab", { name: "API keys" }));
+    expect(screen.queryByText("Recording settings")).not.toBeInTheDocument();
+    expect(field).toBeVisible();
+    expect(field).toHaveValue("sk-ant");
+  });
+
+  it("leads from sound profiles to the ElevenLabs key they need", async () => {
+    const user = userEvent.setup();
+    render(<AppSettingsDialog open initialPage="music" onOpenChange={vi.fn()} />);
+
+    await user.click(await screen.findByRole("button", { name: "Add ElevenLabs key" }));
+    expect(screen.getByRole("tab", { name: "API keys" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("button", { name: "ElevenLabs" })).toBeVisible();
   });
 });

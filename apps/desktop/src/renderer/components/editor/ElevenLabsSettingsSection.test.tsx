@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
 import { ElevenLabsSettingsSection } from "./ElevenLabsSettingsSection";
@@ -135,9 +136,10 @@ describe("ElevenLabsSettingsSection", () => {
 
   it("shows not configured when no key is present", async () => {
     render(<ElevenLabsSettingsSection />);
+    await userEvent.click(screen.getByRole("button", { name: "ElevenLabs" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Not configured")).toBeInTheDocument();
+      expect(screen.getByText("No key")).toBeInTheDocument();
     });
     expect(screen.getByLabelText("API key")).toHaveAttribute(
       "placeholder",
@@ -152,8 +154,9 @@ describe("ElevenLabsSettingsSection", () => {
       secureStorageAvailable: true,
     });
     render(<ElevenLabsSettingsSection />);
+    await userEvent.click(screen.getByRole("button", { name: "ElevenLabs" }));
 
-    await screen.findByText("Saved securely");
+    await screen.findByText("Key saved");
     expect(
       screen.getByRole("button", { name: "Test with 3s generation" }),
     ).not.toBeDisabled();

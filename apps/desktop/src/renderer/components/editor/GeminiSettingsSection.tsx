@@ -20,10 +20,10 @@ export function GeminiSettingsSection({
   return (
     <ApiKeySettingsSection
       id="gemini"
-      title="Google Gemini / Lyria"
+      title="Google Gemini and Lyria"
       serviceName="Gemini"
       description="For Gemini in chat, listening to your audio and Lyria 4 music. Needs a paid Gemini API key."
-      testDescription="The connection test lists Gemini models and does not generate music."
+      note="The connection test lists Gemini models and does not generate music."
       api={api}
       onKeyChange={() => {
         // Lyria uses this key too.

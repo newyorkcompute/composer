@@ -14,7 +14,6 @@ import type {
 import type { SoundProfileStrengthSaveState } from "./sound-profiles-ui";
 
 export function SoundProfilesSelectionPanel({
-  enabled,
   selection,
   selectedProfile,
   strength,
@@ -22,7 +21,6 @@ export function SoundProfilesSelectionPanel({
   onClearSelection,
   onStrengthChange,
 }: {
-  enabled: boolean;
   selection: MusicFinetuneSelection;
   selectedProfile: MusicFinetune | undefined;
   strength: number;
@@ -45,7 +43,6 @@ export function SoundProfilesSelectionPanel({
           variant="outline"
           size="sm"
           onClick={onClearSelection}
-          disabled={!enabled}
         >
           Clear selection
         </Button>
@@ -65,7 +62,7 @@ export function SoundProfilesSelectionPanel({
         }
         aria-label="Sound profile strength"
         aria-valuetext={`${strength.toFixed(2)}`}
-        disabled={!enabled || strengthSaveState === "saving"}
+        disabled={strengthSaveState === "saving"}
       />
       {strengthSaveState === "saving" && (
         <p className="mt-2 text-xs text-muted-foreground" role="status">

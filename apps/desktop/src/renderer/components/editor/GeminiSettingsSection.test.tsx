@@ -144,9 +144,10 @@ describe("GeminiSettingsSection", () => {
 
   it("shows not configured when no key is present", async () => {
     render(<GeminiSettingsSection />);
+    await userEvent.click(screen.getByRole("button", { name: "Google Gemini and Lyria" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Not configured")).toBeInTheDocument();
+      expect(screen.getByText("No key")).toBeInTheDocument();
     });
     expect(screen.getByLabelText("API key")).toHaveAttribute(
       "placeholder",
@@ -161,8 +162,9 @@ describe("GeminiSettingsSection", () => {
       secureStorageAvailable: true,
     });
     render(<GeminiSettingsSection />);
+    await userEvent.click(screen.getByRole("button", { name: "Google Gemini and Lyria" }));
 
-    await screen.findByText("Saved securely");
+    await screen.findByText("Key saved");
     expect(
       screen.getByRole("button", { name: "Test connection" }),
     ).not.toBeDisabled();
@@ -172,7 +174,8 @@ describe("GeminiSettingsSection", () => {
     const onKeyChange = vi.fn();
     const { settings } = window.composer;
     render(<GeminiSettingsSection onKeyChange={onKeyChange} />);
-    await screen.findByText("Not configured");
+    await userEvent.click(screen.getByRole("button", { name: "Google Gemini and Lyria" }));
+    await screen.findByText("No key");
 
     await userEvent.type(screen.getByLabelText("API key"), " gem-key ");
     await userEvent.click(screen.getByRole("button", { name: "Save key" }));
