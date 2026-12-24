@@ -111,6 +111,7 @@ import {
   LayerProjectChangedError,
   runAddLayer,
 } from "@/lib/agent/chat-tools-add-layer";
+import { runAutomateTracks } from "@/lib/agent/chat-tools-automation";
 import { runMixTracks } from "@/lib/agent/chat-tools-mix";
 import {
   muteAction,
@@ -1735,6 +1736,9 @@ export async function executeChatTool(
 
     case "mixTracks":
       return runMixTracks(input as Parameters<typeof runMixTracks>[0], deps);
+
+    case "automateTracks":
+      return runAutomateTracks(input as Parameters<typeof runAutomateTracks>[0], deps);
 
     case "groupTracks":
       return runGroupTracks(input as Parameters<typeof runGroupTracks>[0], deps);

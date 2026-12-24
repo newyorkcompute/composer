@@ -54,7 +54,7 @@ function changeMix(project: Project, track: MixChannel, change: TrackMixChange):
   if (volumeDb !== undefined && isAutomated(track, "track.volume")) {
     return {
       ok: false,
-      error: `Automation controls the volume of "${track.name}". Use changeVolumeDb, which moves the whole curve.`,
+      error: `Automation controls the volume of "${track.name}". Use changeVolumeDb, which moves the whole curve, or automateTracks.`,
     };
   }
   if (pan !== undefined && track.pan === undefined) {
@@ -93,6 +93,18 @@ function changeMix(project: Project, track: MixChannel, change: TrackMixChange):
   };
 }
 
+/** The mix after a change, once for each channel the change names. */
+export function mixOfChannels(project: Project, changes: readonly { trackId: string }[]) {
+  return [...new Set(changes.map(({ trackId }) => trackId))]
+    .flatMap((id) => findMixChannel(project, id) ?? [])
+    .map((channel) => ({
+      id: channel.id,
+      name: channel.name,
+      mute: channel.mute,
+      ...summarizeMix(channel, project.timeSignature),
+    }));
+}
+
 /** All or nothing, and one undo step. */
 export function runMixTracks(
   { tracks: changes }: { tracks: TrackMixChange[] },
@@ -119,18 +131,9 @@ export function runMixTracks(
     project = applyPatches(project, [patch]);
   }
   deps.dispatch({ type: "COMMIT_PATCHES", patches });
-
-  const changed = [...new Set(changes.map(({ trackId }) => trackId))].flatMap(
-    (id) => findMixChannel(project, id) ?? [],
-  );
   return {
     ok: true,
-    tracks: changed.map((channel) => ({
-      id: channel.id,
-      name: channel.name,
-      mute: channel.mute,
-      ...summarizeMix(channel),
-    })),
+    tracks: mixOfChannels(project, changes),
     note: "Changed the mix (undoable).",
   };
 }

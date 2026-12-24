@@ -31,12 +31,12 @@ type EffectChange<T extends TrackInsertType> = Partial<TrackInsertParams<T>> & {
 export function automationError(channel: MixChannel, target: TrackAutomationTarget): Failure {
   return {
     ok: false,
-    error: `Automation controls "${getAutomationTargetSpec(target).label}" on "${channel.name}". The user can edit it or turn it off in the track's automation lane.`,
+    error: `Automation controls "${getAutomationTargetSpec(target).label}" on "${channel.name}". Change or remove the curve with automateTracks.`,
   };
 }
 
 /** The effect with the id, or the first of its type. */
-const findEffect = <T extends TrackInsertType>(inserts: TrackInserts, type: T, id?: string) =>
+export const findEffect = <T extends TrackInsertType>(inserts: TrackInserts, type: T, id?: string) =>
   inserts.find(
     (insert): insert is TrackInsert & TrackInsertOf<T> =>
       insert.type === type && (id === undefined || insert.id === id),

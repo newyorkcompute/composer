@@ -52,6 +52,7 @@ const TOOL_LABELS: Record<string, string> = {
   setTrackMute: "Updating track mute",
   setTrackSolo: "Updating track solo",
   mixTracks: "Adjusting the mix",
+  automateTracks: "Drawing automation",
   groupTracks: "Grouping tracks",
   addSharedEffect: "Adding a shared effect",
   removeGroupOrEffect: "Adjusting the mix",

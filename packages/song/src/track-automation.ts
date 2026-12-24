@@ -653,6 +653,40 @@ export function upsertAutomationPoint(input: {
   return { automation: nextAutomation, changed: true };
 }
 
+/**
+ * Draws a stretch of a curve. Points already between the first and the last new one go, and
+ * the rest stay. A curve that was off starts afresh, so its old points don't come back.
+ */
+export function drawAutomationPoints(
+  automation: TrackAutomation,
+  target: TrackAutomationTarget,
+  points: readonly Omit<TrackAutomationPoint, "id">[],
+): AutomationMutationResult {
+  const beats = points.map(({ beat }) => beat);
+  const first = Math.min(...beats) - AUTOMATION_BEAT_EPSILON;
+  const last = Math.max(...beats) + AUTOMATION_BEAT_EPSILON;
+  const lane = getAutomationLane(automation, target);
+  const kept = lane?.enabled
+    ? lane.points.filter(({ beat }) => beat < first || beat > last)
+    : [];
+  if (kept.length + points.length > MAX_AUTOMATION_POINTS_PER_LANE) {
+    return { automation, changed: false, reason: "point_cap" };
+  }
+  const drawn = points.map((point) => ({
+    ...point,
+    id: `${AUTOMATION_POINT_ID_PREFIX}${crypto.randomUUID()}`,
+  }));
+  return {
+    automation: withLane(automation, target, {
+      target,
+      enabled: true,
+      interpolation: "linear",
+      points: [...kept, ...drawn],
+    }),
+    changed: true,
+  };
+}
+
 export function moveAutomationPoint(input: {
   automation: TrackAutomation;
   target: string;

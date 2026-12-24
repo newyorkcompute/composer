@@ -2,6 +2,7 @@ import { formatTrackInsertParamValue } from "./track-insert-format";
 import {
   TRACK_INSERT_LABELS,
   TRACK_INSERT_PARAM_SPECS,
+  TRACK_INSERT_TYPES,
   type TrackInsert,
   type TrackInserts,
   type TrackInsertParamSpec,
@@ -90,6 +91,14 @@ export function insertAutomationTarget(
   const isAutomatable = automatableParams(type).some(({ name }) => name === paramName);
   return isAutomatable ? `insert:${type}:${paramName}:${id}` : null;
 }
+
+/** A device's type and one of its settings, such as "filter.highCutHz". */
+export type InsertSettingName = `${TrackInsertType}.${string}`;
+
+/** Every device setting that can change over time. */
+export const AUTOMATABLE_INSERT_SETTINGS = TRACK_INSERT_TYPES.flatMap((type) =>
+  automatableParams(type).map(({ name }): InsertSettingName => `${type}.${name}`),
+);
 
 const isMixTarget = (target: string): target is TrackMixTarget =>
   (TRACK_MIX_TARGETS as readonly string[]).includes(target);
