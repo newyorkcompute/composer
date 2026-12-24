@@ -10,6 +10,7 @@ const stopChat = vi.fn();
 vi.mock("@ai-sdk/react", () => ({
   useChat: () => ({
     sendMessage: vi.fn(),
+    regenerate: vi.fn(),
     stop: stopChat,
     clearError: vi.fn(),
     status: "ready",

@@ -32,6 +32,8 @@ export interface ComposerChatHelpers {
   error: Error | undefined;
   isBusy: boolean;
   sendChatMessage(text: string, contextRefs?: AgentContextRef[]): void;
+  /** Runs the last request again, in place of its reply. */
+  retryLastTurn(contextRefs?: AgentContextRef[]): void;
   stop(): void;
   clearError(): void;
 }
@@ -130,7 +132,7 @@ export function useComposerChat(
     clearTrackedMusicProgress();
   }, [projectGeneration]);
 
-  const { sendMessage, stop, clearError, status, messages, error, setMessages } =
+  const { sendMessage, regenerate, stop, clearError, status, messages, error, setMessages } =
     chat;
 
   // Persist chat history as a chat.json sidecar in the project directory.
@@ -181,13 +183,25 @@ export function useComposerChat(
 
   // The SDK can briefly report ready between automatic tool continuations.
   const [turnPending, setTurnPending] = useState(false);
-  const sendChatMessage = useCallback(
-    (text: string, contextRefs?: AgentContextRef[]) => {
-      const body: AgentSendBody = contextRefs?.length ? { contextRefs } : {};
+  const runTurn = useCallback(
+    (
+      start: (options: { body: AgentSendBody }) => Promise<void>,
+      contextRefs?: AgentContextRef[],
+    ) => {
       setTurnPending(true);
-      void sendMessage({ text }, { body }).finally(() => setTurnPending(false));
+      const body = contextRefs?.length ? { contextRefs } : {};
+      void start({ body }).finally(() => setTurnPending(false));
     },
-    [sendMessage],
+    [],
+  );
+  const sendChatMessage = useCallback(
+    (text: string, contextRefs?: AgentContextRef[]) =>
+      runTurn((options) => sendMessage({ text }, options), contextRefs),
+    [runTurn, sendMessage],
+  );
+  const retryLastTurn = useCallback(
+    (contextRefs?: AgentContextRef[]) => runTurn(regenerate, contextRefs),
+    [runTurn, regenerate],
   );
 
   const isBusy = turnPending || status === "submitted" || status === "streaming";
@@ -203,6 +217,7 @@ export function useComposerChat(
     error,
     isBusy,
     sendChatMessage,
+    retryLastTurn,
     stop: () => {
       cancelTrackedMusicRequests();
       clearTrackedMusicProgress();

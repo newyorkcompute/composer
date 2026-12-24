@@ -90,7 +90,28 @@ function MessageFooter({ className, ...props }: React.ComponentProps<"div">) {
   )
 }
 
+/** Buttons for one message. The space is kept, so nothing moves when they show. */
+function MessageActions({
+  className,
+  alwaysVisible = false,
+  ...props
+}: React.ComponentProps<"div"> & { alwaysVisible?: boolean }) {
+  return (
+    <div
+      data-slot="message-actions"
+      className={cn(
+        "-mx-1 flex items-center gap-0.5 transition-opacity duration-150 ease-[var(--ease-out)] motion-reduce:transition-none",
+        !alwaysVisible &&
+          "opacity-0 group-hover/message:opacity-100 focus-within:opacity-100",
+        className
+      )}
+      {...props}
+    />
+  )
+}
+
 export {
+  MessageActions,
   MessageGroup,
   Message,
   MessageAvatar,

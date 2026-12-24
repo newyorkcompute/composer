@@ -52,9 +52,10 @@ describe("configureMediaPermissions", () => {
     expect(handlers.check?.(null, "media")).toBe(false);
     expect(handlers.check?.({ id: 99 }, "media")).toBe(false);
     expect(handlers.check?.({ id: 42 }, "notifications")).toBe(false);
+    expect(handlers.check?.({ id: 42 }, "clipboard-read")).toBe(false);
   });
 
-  it.each(["midi", "midiSysex"])("grants %s only to the trusted window", (permission) => {
+  it.each(["midi", "midiSysex", "clipboard-sanitized-write"])("grants %s only to the trusted window", (permission) => {
     configureMediaPermissions({ webContents: { id: 42 } } as never);
 
     for (const [id, allowed] of [[42, true], [99, false]] as const) {
