@@ -10,7 +10,7 @@ export interface ChatRequest {
 
 export const TRY_AGAIN_REQUEST: ChatRequest = { text: "Try again" };
 
-export const LAYER_PARTS = ["Drums", "Bass", "Chords", "Melody", "Pad"] as const;
+export const LAYER_PARTS = ["Drums", "Bass", "Chords", "Melody", "Pad", "Vocals"] as const;
 export type LayerPart = (typeof LAYER_PARTS)[number];
 
 /** Without a part, the user writes what they want. */
@@ -19,6 +19,7 @@ export function addLayerRequest(
   part?: LayerPart,
 ): ChatRequest {
   const bars = formatBars(barRange);
+  if (part === "Vocals") return { text: `Add vocals to ${bars}` };
   return part
     ? { text: `Add a ${part.toLowerCase()} layer to ${bars}` }
     : { text: `To ${bars}, add a layer of `, isDraft: true };

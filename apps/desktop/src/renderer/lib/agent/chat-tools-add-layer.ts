@@ -4,7 +4,10 @@ import {
   buildAudioClipAlignment,
 } from "@composer/desktop/shared/audio-clip-alignment";
 import { formatBars } from "@composer/desktop/shared/format-bars";
-import { assembleClipGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
+import {
+  assembleClipGenerationMetadata,
+  MAX_GENERATION_PROMPT_LENGTH,
+} from "@composer/desktop/shared/music-generation-provenance";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import { MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
 import type { ImportedAudioFile } from "../../../shared/ipc";
@@ -19,11 +22,14 @@ import {
   LYRIA_SAMPLE_RATE,
 } from "@/lib/music/decode-asset-channels";
 import {
+  isVocalName,
   layerSectionProblem,
   layerTracks,
+  MIN_MIX_SECONDS,
   mixLayerSection,
   type LayerMix,
 } from "@/lib/music/layer-mix";
+import { sectionSeconds } from "@/lib/music/bounce-section";
 import {
   invokeMusicAddLayer,
   isMusicCancelledError,
@@ -42,11 +48,15 @@ import { resolveProject } from "@/lib/project/store";
 import { mergeIntoPreview } from "@/lib/project/preview-transaction";
 
 const MAX_UNREPORTED_GAP_SECONDS = 0.25;
+/** A name that keeps the track out of later uploads, since Lyria refuses vocals. */
+const VOCAL_PART = "lead vocal";
 
 type AddLayerInput = {
   prompt: string;
   part: string;
   otherParts: string;
+  vocals?: boolean;
+  lyrics?: string;
   barRange?: BarRange;
   newTakeOfClipId?: string;
   confirmUploadCost?: boolean;
@@ -56,7 +66,7 @@ type AddLayerInput = {
 export class LayerProjectChangedError extends Error {}
 
 export async function runAddLayer(
-  input: AddLayerInput,
+  toolInput: AddLayerInput,
   deps: ChatToolDeps,
 ): Promise<Record<string, unknown>> {
   const { activeProviderId } = await window.composer.settings.getMusicProvider();
@@ -72,11 +82,15 @@ export async function runAddLayer(
   // Includes a part added earlier in the same turn, which is still a preview.
   const current = resolveProject(deps.getStore());
   let takeSource: AudioClip | undefined;
-  if (input.newTakeOfClipId) {
-    const takeClip = resolveTakeClip(current, input.newTakeOfClipId);
+  if (toolInput.newTakeOfClipId) {
+    const takeClip = resolveTakeClip(current, toolInput.newTakeOfClipId);
     if ("error" in takeClip) return { ok: false, error: takeClip.error };
     takeSource = takeClip.clip;
   }
+  const isSung =
+    toolInput.lyrics !== undefined ||
+    (toolInput.vocals ?? (takeSource ? isVocalName(takeSource.name) : false));
+  const input = isSung ? { ...toolInput, part: VOCAL_PART } : toolInput;
   // Lyria must not hear the take it is replacing, or it would play along with it.
   const project = takeSource ? withoutClip(current, takeSource.id) : current;
   const selected = takeSource
@@ -91,6 +105,23 @@ export async function runAddLayer(
   };
   const problem = layerSectionProblem(project, barRange);
   if (problem) return { ok: false, error: problem };
+  // A shorter section is repeated for Lyria, which would sing on past its end.
+  if (isSung && sectionSeconds(project, barRange) < MIN_MIX_SECONDS) {
+    const bars = Math.ceil(
+      (MIN_MIX_SECONDS * project.tempo) / 60 / project.timeSignature.beatsPerBar,
+    );
+    return {
+      ok: false,
+      error: `Singing needs at least ${MIN_MIX_SECONDS} seconds, which is ${bars} bars at this tempo. Offer a longer range that has something playing.`,
+    };
+  }
+
+  if (clipPrompt(input).length > MAX_GENERATION_PROMPT_LENGTH) {
+    return {
+      ok: false,
+      error: `The prompt and lyrics together can be ${MAX_GENERATION_PROMPT_LENGTH} characters at most. Shorten the prompt, or offer to sing the song in parts.`,
+    };
+  }
 
   const tracks = layerTracks(project, barRange);
   const leftOutOfUpload = tracks.vocals.map(({ name }) => name);
@@ -122,6 +153,7 @@ export async function runAddLayer(
       description: input.prompt,
       part: input.part,
       otherParts: input.otherParts,
+      ...(isSung && { voice: { lyrics: input.lyrics } }),
       tempoBpm: project.tempo,
       confirmUploadCost: true,
     },
@@ -131,6 +163,7 @@ export async function runAddLayer(
         return {
           ...(await placeLayer({
             input,
+            isSung,
             deps,
             projectGeneration,
             project,
@@ -160,6 +193,7 @@ export async function runAddLayer(
 
 async function placeLayer({
   input,
+  isSung,
   deps,
   projectGeneration,
   project,
@@ -170,6 +204,7 @@ async function placeLayer({
   assertActive,
 }: {
   input: AddLayerInput;
+  isSung: boolean;
   deps: ChatToolDeps;
   /** From before the request, to notice a project switch while it ran. */
   projectGeneration: number;
@@ -203,7 +238,8 @@ async function placeLayer({
   try {
     assertCanPlace();
     const { clip, track } = buildLayer(input, project, barRange, imported, result);
-    const notes = layerNotes(timingConfirmed, missingSeconds);
+    // A voice usually stops before the last bar does.
+    const notes = layerNotes(timingConfirmed, isSung ? 0 : missingSeconds);
     if (takeSource) {
       const placed = await placeTake(
         {
@@ -292,6 +328,11 @@ async function placeLayer({
   }
 }
 
+/** Saved with the clip. Includes the lyrics, so that a later take can sing them again. */
+function clipPrompt({ prompt, lyrics }: AddLayerInput): string {
+  return lyrics ? `${prompt}\n\nLyrics:\n${lyrics}` : prompt;
+}
+
 function sameItems(a: readonly string[], b: readonly string[]): boolean {
   return a.length === b.length && a.every((item, index) => item === b[index]);
 }
@@ -375,7 +416,7 @@ function buildLayer(
     locked: false,
     ...DEFAULT_AUDIO_CLIP_FIELDS,
     generationMetadata: assembleClipGenerationMetadata({
-      userPrompt: input.prompt,
+      userPrompt: clipPrompt(input),
       barRange,
       musicLengthMs: Math.round((durationBeats * 60_000) / project.tempo),
       success,

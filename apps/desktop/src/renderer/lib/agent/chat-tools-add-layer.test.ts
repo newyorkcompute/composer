@@ -299,6 +299,63 @@ describe("addLayer chat tool", () => {
     expect(importAudioData).not.toHaveBeenCalled();
   });
 
+  describe("with singing", () => {
+    const sung = {
+      prompt: "a warm female lead vocal",
+      part: "female voice",
+      vocals: true,
+      barRange: { startBar: 0, endBar: 8 },
+    };
+
+    it("sends the lyrics and keeps them with the clip", async () => {
+      const editor = setup();
+      const lyrics = "[Verse]\nPaper boats";
+      const result = await editor.run({ ...sung, lyrics });
+
+      expect(addLayer.mock.calls[0]![0]).toMatchObject({
+        part: "lead vocal",
+        voice: { lyrics },
+      });
+      expect(result).toMatchObject({ targetTrack: "Lead vocal" });
+      expect(editor.current().tracks[2]!.clips[0]).toMatchObject({
+        generationMetadata: {
+          prompt: `a warm female lead vocal\n\nLyrics:\n${lyrics}`,
+        },
+      });
+    });
+
+    it("keeps the voice out of the next layer's upload", async () => {
+      const editor = setup();
+      await editor.run(sung);
+      expect(await editor.run()).toMatchObject({
+        leftOutOfUpload: ["Lead Vocal", "Lead vocal"],
+      });
+    });
+
+    it("asks for more bars instead of cutting the words off", async () => {
+      expect(await setup().run({ ...sung, barRange: input.barRange })).toMatchObject({
+        ok: false,
+        error: expect.stringMatching(/at least 15 seconds, which is 8 bars/),
+      });
+      expect(addLayer).not.toHaveBeenCalled();
+    });
+
+    it("does not pay for lyrics too long to save with the clip", async () => {
+      const result = await setup().run({ ...sung, lyrics: "la ".repeat(550) });
+      expect(result).toMatchObject({ error: expect.stringMatching(/1600 characters/) });
+      expect(addLayer).not.toHaveBeenCalled();
+    });
+
+    it("sings again for a new take of a vocal clip", async () => {
+      const editor = setup();
+      await editor.run({
+        newTakeOfClipId: "clip-Lead Vocal",
+        barRange: { startBar: 0, endBar: 16 },
+      });
+      expect(addLayer.mock.calls[0]![0]).toMatchObject({ voice: {} });
+    });
+  });
+
   it("lets a second layer in the same turn hear the first", async () => {
     const editor = setup();
     await editor.run();

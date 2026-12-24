@@ -15,7 +15,7 @@ import {
 import { LYRIA_SAMPLE_RATE } from "./decode-asset-channels";
 
 /** Lyria follows a recording this long well. Shorter selections are repeated. */
-const MIN_MIX_SECONDS = 15;
+export const MIN_MIX_SECONDS = 15;
 const VOCAL_NAME =
   /\b(vocals?|vox|voices?|a ?capp?ella|lyrics|sing(er|ing)|rap)\b/i;
 
@@ -28,7 +28,7 @@ export interface LayerMix {
 }
 
 /** Also finds the word in names like "lead_vocal-01" and "LeadVocals". */
-function isVocalName(name: string): boolean {
+export function isVocalName(name: string): boolean {
   const words = name
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .replace(/[^a-zA-Z]+/g, " ");

@@ -308,10 +308,10 @@ describe("LyriaMusicProvider", () => {
     });
     const refusal = (code: string) =>
       new LyriaRequestError({ code, uploadedAudio: false, chained: true });
-    const addLayer = () =>
+    const addLayer = (overrides = {}) =>
       new LyriaMusicProvider({
         settings: { resolveApiKey: vi.fn(async () => "key") } as never,
-      }).addLayer(request, { signal });
+      }).addLayer({ ...request, ...overrides }, { signal });
 
     it("adds the part to the mix, then asks for it on its own", async () => {
       generate
@@ -326,6 +326,7 @@ describe("LyriaMusicProvider", () => {
       expect(add).toMatchObject({
         audioReference: { bytes: request.wav, mimeType: "audio/wav" },
         includeDurationHint: false,
+        forceInstrumental: true,
         model: "lyria-4",
       });
       expect(add!.prompt).toContain(
@@ -334,6 +335,22 @@ describe("LyriaMusicProvider", () => {
       expect(solo).toMatchObject({ previousInteractionId: "arrangement" });
       expect(solo!.audioReference).toBeUndefined();
       expect(solo!.prompt).toContain("solo stem of only the synth bass");
+    });
+
+    it.each([
+      ["the user's lyrics", { lyrics: "[Verse]\nPaper boats" }, /\n\nLyrics:\n\[Verse\]\nPaper boats$/],
+      ["lyrics of its own", {}, /Add no other instruments\.$/],
+    ])("sings %s", async (_, voice, ending) => {
+      generate
+        .mockResolvedValueOnce(reply(1, "arrangement"))
+        .mockResolvedValueOnce(reply(2, "solo"));
+
+      await addLayer({ part: "lead vocal", voice });
+
+      const [add, solo] = generate.mock.calls.map(([input]) => input);
+      expect(add!.forceInstrumental).toBe(false);
+      expect(add!.prompt).toMatch(ending);
+      expect(solo!.prompt).toContain("exactly as it was sung, same notes, words");
     });
 
     it("rewords the second request once after a copyright block", async () => {

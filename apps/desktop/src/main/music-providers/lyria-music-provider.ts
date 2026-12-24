@@ -237,11 +237,16 @@ export class LyriaMusicProvider implements MusicAudioProvider {
       model: LYRIA_SONG_MODEL_ID,
     } as const;
 
+    const { part, otherParts, voice } = request;
+
     const arrangement = await generateLyriaMusic(
       {
         ...shared,
-        prompt: `Keep this instrumental recording intact on its exact timeline, unchanged, and add one new part: ${request.description}. ${request.tempoBpm} BPM, in the key of the recording. Start on the first beat and keep the same length and tempo. Add nothing else.`,
-        forceInstrumental: true,
+        prompt: [
+          `Keep this instrumental recording intact on its exact timeline, unchanged, and add one new part: ${request.description}. ${request.tempoBpm} BPM, in the key of the recording. Start on the first beat and keep the same length and tempo. Add ${voice ? "no other instruments" : "nothing else"}.`,
+          ...(voice?.lyrics ? [`Lyrics:\n${voice.lyrics}`] : []),
+        ].join("\n\n"),
+        forceInstrumental: !voice,
         audioReference: { bytes: request.wav, mimeType: "audio/wav" },
       },
       deps,
@@ -258,10 +263,12 @@ export class LyriaMusicProvider implements MusicAudioProvider {
         { ...shared, prompt, forceInstrumental: false, previousInteractionId },
         deps,
       );
-    const { part, otherParts } = request;
+    const performance = voice
+      ? "sung, same notes, words and timing"
+      : "played, same notes and timing";
     try {
       const layer = await solo(
-        `Output a solo stem of only the ${part} that was added in the previous version, exactly as it was played, same notes and timing. Mute everything else completely: ${otherParts}. Do not add, change or recompose anything.`,
+        `Output a solo stem of only the ${part} that was added in the previous version, exactly as it was ${performance}. Mute everything else completely: ${otherParts}. Do not add, change or recompose anything.`,
       ).catch((error: unknown) => {
         if (!(error instanceof LyriaRequestError && error.isCopyrightBlock)) {
           throw error;

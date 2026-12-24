@@ -49,6 +49,9 @@ describe("addLayerRequest", () => {
     expect(addLayerRequest({ startBar: 0, endBar: 4 }, "Bass")).toEqual({
       text: "Add a bass layer to bars 1–4",
     });
+    expect(addLayerRequest({ startBar: 0, endBar: 8 }, "Vocals")).toEqual({
+      text: "Add vocals to bars 1–8",
+    });
     expect(addLayerRequest({ startBar: 2, endBar: 3 })).toEqual({
       text: "To bar 3, add a layer of ",
       isDraft: true,

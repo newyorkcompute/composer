@@ -1,4 +1,4 @@
-import { musicLayerPromptSchema } from "./music-layer-schema";
+import { musicLayerPromptSchema, musicLayerVoiceSchema } from "./music-layer-schema";
 import {
   LYRIA_MUSIC_PROVIDER_CAPABILITIES,
   LYRIA_SONG_MIN_MS,
@@ -449,16 +449,25 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   addLayer: {
     description:
-      "Google Lyria only. Write one new instrumental part that fits what is already playing in the selected bars, such as a bassline, pad or drums, and put it on its own new track. Lyria hears a mix of those bars. The user's audio is never changed. Makes two paid requests, so call it without confirmUploadCost first to get the message to show the user.",
+      "Google Lyria only. Write one new part that fits what is already playing in the selected bars, such as a bassline, pad, drums or a sung lead vocal, and put it on its own new track. Lyria hears a mix of those bars. The user's audio is never changed. Makes two paid requests, so call it without confirmUploadCost first to get the message to show the user.",
     inputSchema: z.object({
       prompt: musicLayerPromptSchema.shape.description.describe(
-        "The new part, starting with an article: its instrument, character and rhythm. For example: a warm, round, syncopated analog bassline.",
+        "The new part, starting with an article: its instrument, character and rhythm. For example: a warm, round, syncopated analog bassline. For singing, describe the voice and delivery, and what the song is about if there are no lyrics: a smoky, laid-back female alto lead vocal singing about late trains.",
       ),
       part: musicLayerPromptSchema.shape.part.describe(
         "The short name of the new part, for example: synth bass.",
       ),
       otherParts: musicLayerPromptSchema.shape.otherParts.describe(
         "What is already playing in those bars and must be left out of the new track, for example: the drums and the plucked synth. Take it from the project's tracks.",
+      ),
+      vocals: z
+        .boolean()
+        .optional()
+        .describe(
+          "True when the new part is sung. Needs a range of at least 15 seconds.",
+        ),
+      lyrics: musicLayerVoiceSchema.shape.lyrics.describe(
+        "The words to sing, only when the user gave or asked you for some, with tags such as [Verse] and [Chorus] on their own lines. Leave it out to let Lyria write them.",
       ),
       barRange: optionalBarRange,
       newTakeOfClipId,
