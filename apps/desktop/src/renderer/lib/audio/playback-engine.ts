@@ -755,7 +755,7 @@ class PlaybackEngine {
 
     if (!isLiveEdit) return;
     if (previousTempo !== project.tempo) {
-      void this.rescheduleFromCurrentBeat();
+      this.rescheduleFromCurrentBeat();
     } else if (cycleChanged) {
       this.retimeline();
       return;
@@ -951,7 +951,7 @@ class PlaybackEngine {
     const previous = this.timeline;
     if (!project || !previous || !this.arrangement) {
       // Between segments, so the one being loaded has to start over.
-      void this.rescheduleFromCurrentBeat();
+      this.rescheduleFromCurrentBeat();
       return;
     }
 
@@ -1425,13 +1425,13 @@ class PlaybackEngine {
     this.emit();
   }
 
-  private async rescheduleFromCurrentBeat(): Promise<void> {
+  private rescheduleFromCurrentBeat(): void {
     if (!this.project || this.state !== "playing") return;
     const playGeneration = this.activePlayGeneration;
     if (playGeneration === null || !this.playRequests.isCurrent(playGeneration)) return;
 
     const currentBeat = this.beatFromTransport();
-    this.restartActiveTransportSegment(currentBeat, playGeneration);
+    void this.restartActiveTransportSegment(currentBeat, playGeneration);
   }
 
   private async loadSource(clip: AudioClip): Promise<Tone.Player | null> {

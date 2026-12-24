@@ -256,7 +256,7 @@ export function useComposerChat(
     stop: () => {
       cancelTrackedMusicRequests();
       clearTrackedMusicProgress();
-      stop();
+      void stop();
     },
     clearError,
   };

@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 import {
   app,
   BrowserWindow,
+  dialog,
   Menu,
   nativeImage,
   protocol,
@@ -274,7 +275,6 @@ async function rebuildApplicationMenu(): Promise<void> {
 
 async function dialogError(title: string, detail: string): Promise<void> {
   if (!mainWindow) return;
-  const { dialog } = await import("electron");
   await dialog.showMessageBox(mainWindow, {
     type: "error",
     title,
@@ -418,10 +418,11 @@ const createWindow = () => {
     if (!sameDocumentUrl(url, allowedUrl)) event.preventDefault();
   });
 
+  // did-fail-load above reports a failed load.
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
-    mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
+    void mainWindow.loadURL(MAIN_WINDOW_VITE_DEV_SERVER_URL);
   } else {
-    mainWindow.loadFile(
+    void mainWindow.loadFile(
       path.join(__dirname, `../renderer/${MAIN_WINDOW_VITE_NAME}/index.html`),
     );
   }
@@ -511,7 +512,7 @@ app.setAboutPanelOptions({
   credits: appMetadata.credits,
 });
 
-app.whenReady().then(async () => {
+async function start(): Promise<void> {
   loadDevelopmentEnvironment();
   setDevelopmentDockIcon();
   const appearance = new AppearanceSetting(app.getPath("userData"));
@@ -631,6 +632,15 @@ app.whenReady().then(async () => {
       void projectService?.startNew().then(() => createWindow());
     }
   });
+}
+
+app.whenReady().then(start).catch((error: unknown) => {
+  console.error("Composer failed to start:", error);
+  dialog.showErrorBox(
+    "Composer couldn’t start",
+    error instanceof Error ? error.message : String(error),
+  );
+  app.exit(1);
 });
 
 app.on("window-all-closed", () => {

@@ -5,7 +5,11 @@ import { Button } from "@/components/ui/button";
 import { useProjectContent } from "@/hooks/useProjectStore";
 
 /** The first step, centered over the visible part of an empty arrangement. */
-export function ArrangementEmptyState({ onImportAudio }: { onImportAudio: () => void }) {
+export function ArrangementEmptyState({
+  onImportAudio,
+}: {
+  onImportAudio: () => void | Promise<void>;
+}) {
   const { project } = useProjectContent();
   if (project.tracks.length > 0) return null;
   return (
@@ -15,7 +19,7 @@ export function ArrangementEmptyState({ onImportAudio }: { onImportAudio: () => 
         Drag a loop, song or recording here. Loops are matched to your tempo. You can also
         ask Composer to make a sound.
       </span>
-      <Button type="button" variant="outline" size="sm" onClick={onImportAudio}>
+      <Button type="button" variant="outline" size="sm" onClick={() => void onImportAudio()}>
         <FileAudio size={14} aria-hidden />
         Choose a file…
       </Button>

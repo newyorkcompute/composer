@@ -19,7 +19,7 @@ interface GlobalPreviewBannerProps {
   rejectError: PreviewActionError | null;
   onSelectTake: (takeId: string) => void;
   onApply: () => void;
-  onReject: () => void;
+  onReject: () => void | Promise<void>;
   onRevealComposer: () => void;
 }
 

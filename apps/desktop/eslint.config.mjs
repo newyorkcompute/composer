@@ -41,6 +41,16 @@ export default defineConfig([
     },
   },
   {
+    // A promise nobody waits for hides its error. Await it or catch it. Where
+    // the error is handled elsewhere, mark it with `void`.
+    files: ["**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-floating-promises": "error",
+      "@typescript-eslint/no-misused-promises": "error",
+    },
+  },
+  {
     // Copying props or state into more state renders twice and can go stale.
     // Compute the value while rendering instead. React Doctor covers the other
     // hook rules. https://react.dev/learn/you-might-not-need-an-effect

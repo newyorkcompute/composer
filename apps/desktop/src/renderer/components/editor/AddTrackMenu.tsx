@@ -24,8 +24,8 @@ export function AddTrackMenu({
 }: {
   onAddMidiTrack: () => void;
   onAddAudioTrack: () => void;
-  onImportMidi: () => void;
-  onImportAudio: () => void;
+  onImportMidi: () => void | Promise<void>;
+  onImportAudio: () => void | Promise<void>;
   /** Left out while there are no tracks. */
   /** Groups and shared effects need tracks to work on. */
   hasTracks: boolean;
