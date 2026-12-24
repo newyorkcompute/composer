@@ -2,7 +2,7 @@ import {
   soundsUnlikeItsFile,
   type AudioClip,
   type BarRange,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   mapReferenceConditioningSelectionToSourceRangeMs,
   resolveReferenceConditioningBarRangeForClip,

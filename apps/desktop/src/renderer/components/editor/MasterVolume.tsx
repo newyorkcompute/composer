@@ -8,9 +8,9 @@ import {
   formatTrackVolumeDb,
   formatTrackVolumeValue,
   linearTrackVolumeToDb,
-} from "@/lib/audio/track-volume";
-import { MASTER_CHANNEL_NAME } from "@composer/desktop/shared/mix-channels";
-import { activeInserts } from "@composer/desktop/shared/track-inserts";
+} from "@composer/song/track-volume";
+import { MASTER_CHANNEL_NAME } from "@composer/song/mix-channels";
+import { activeInserts } from "@composer/song/track-inserts";
 
 export function MasterVolume({ onOpenDevices }: { onOpenDevices: () => void }) {
   const { project, dispatch } = useProjectContent();

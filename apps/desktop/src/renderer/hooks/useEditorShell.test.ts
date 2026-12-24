@@ -15,7 +15,7 @@ import {
   pianoRollBounds,
 } from "@/lib/editor/panel-resize";
 import { DEFAULT_PIXELS_PER_BEAT, DEFAULT_TRACK_ROW_HEIGHT } from "@/lib/editor/zoom";
-import { DEMO_PROJECT } from "@/lib/project";
+import { DEMO_PROJECT } from "@composer/song";
 import { useEditorShell } from "./useEditorShell";
 
 const setMinPixelsPerBeat = vi.fn();

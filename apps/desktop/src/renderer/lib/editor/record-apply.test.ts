@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { DEMO_AUDIO_TRACK } from "@/lib/project/test-fixtures";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { DEMO_AUDIO_TRACK } from "@composer/song/test-fixtures";
 import {
   audioSampleCountToDurationBeats,
   buildRecordedAudioApply,

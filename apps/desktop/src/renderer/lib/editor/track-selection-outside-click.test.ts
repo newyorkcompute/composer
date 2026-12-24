@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
-import { DEMO_PROJECT } from "@/lib/project";
+import { DEMO_PROJECT } from "@composer/song";
 import {
   isPointerInsideSelectedTracks,
   isPointerInsideSelectionSafeChrome,

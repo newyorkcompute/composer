@@ -1,9 +1,9 @@
 "use client";
 
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, useLayoutEffect } from "react";
-import type { BarRange, Beat, ClipId, Selection } from "@/lib/project";
-import type { SnapMode } from "@/lib/editor/clip-edit";
+import type { BarRange, Beat, ClipId, Selection } from "@composer/song";
+import type { SnapMode } from "@composer/song/clip-edit";
 import type { QuantizeFeel } from "@/lib/editor/piano-roll-note-edit";
 import {
   barRangeToCycleRange,
@@ -14,10 +14,10 @@ import {
   type CycleRangeContext,
 } from "@/lib/editor/cycle-range-edit";
 import { selectionBarRangesEqual } from "@/lib/editor/scope-range-sync";
-import { resolveSnapMode } from "@/lib/editor/snap-grid";
+import { resolveSnapMode } from "@composer/song/snap-grid";
 import { useProjectContent, useProjectStore } from "./useProjectStore";
 
-export type { SnapMode } from "@/lib/editor/clip-edit";
+export type { SnapMode } from "@composer/song/clip-edit";
 
 export interface CycleEnableContext {
   playheadBeat: Beat;

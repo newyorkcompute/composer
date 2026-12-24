@@ -5,11 +5,11 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { TrackAutomationPopover } from "./TrackAutomationPopover";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
-import type { StoreAction, Track } from "@/lib/project";
-import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
+import type { StoreAction, Track } from "@composer/song";
+import { createTrackInsert } from "@composer/song/track-inserts";
 import { createMidiTrackFixture } from "./track-insert-test-fixtures";
 import { getAutomationLaneUiSnapshot, resetAutomationLaneUiStoreForTests } from "@/lib/editor/automation-lane-ui-store";
-import { upsertAutomationPoint } from "@composer/desktop/shared/track-automation";
+import { upsertAutomationPoint } from "@composer/song/track-automation";
 
 vi.mock("@/lib/audio/playback-engine", () => ({
   playbackEngine: {

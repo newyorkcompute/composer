@@ -1,4 +1,4 @@
-import type { Beat } from "@/lib/project";
+import type { Beat } from "@composer/song";
 import { cycleRangeLength, type CycleBeatRange } from "@/lib/editor/cycle-range-edit";
 
 export type { CycleBeatRange } from "@/lib/editor/cycle-range-edit";

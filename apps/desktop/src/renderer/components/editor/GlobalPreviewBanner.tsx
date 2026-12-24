@@ -6,8 +6,8 @@ import { Button } from "@/components/ui/button";
 import {
   formatPreviewAlignmentTimingLine,
   summarizePreview,
-} from "@/lib/project/preview-summary";
-import type { PreviewTransaction, Project } from "@/lib/project";
+} from "@composer/song/preview-summary";
+import type { PreviewTransaction, Project } from "@composer/song";
 import type { PreviewActionError } from "@/lib/preview/preview-actions";
 
 interface GlobalPreviewBannerProps {

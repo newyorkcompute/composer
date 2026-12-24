@@ -3,9 +3,9 @@ import {
   assembleClipGenerationMetadata,
   parseMusicGenerationSuccessMetadata,
   type MusicGenerationSuccessMetadata,
-} from "@composer/desktop/shared/music-generation-provenance";
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
-import type { AudioClip, BarRange, TrackId } from "@/lib/project";
+} from "@composer/song/music-generation-provenance";
+import type { CompositionPlan } from "@composer/song/composition-plan";
+import type { AudioClip, BarRange, TrackId } from "@composer/song";
 import type { GeneratedTake } from "./add-generated-take";
 
 export interface AudioInpaintTarget {

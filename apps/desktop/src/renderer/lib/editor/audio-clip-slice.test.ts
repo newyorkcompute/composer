@@ -4,7 +4,7 @@ import {
   DEFAULT_AUDIO_CLIP_FIELDS,
   reverseAudioClip,
   type AudioClip,
-} from "@/lib/project";
+} from "@composer/song";
 
 const { decodeMono, detectHits } = vi.hoisted(() => ({
   decodeMono: vi.fn(),

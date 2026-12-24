@@ -4,9 +4,9 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import type { StoreAction } from "@/lib/project";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
+import type { StoreAction } from "@composer/song";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { createTrackInsert } from "@composer/song/track-inserts";
 import { MasterVolume } from "./MasterVolume";
 
 const onOpenDevices = vi.fn();

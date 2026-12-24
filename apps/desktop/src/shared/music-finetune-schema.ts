@@ -4,7 +4,7 @@ import { musicRequestIdSchema } from "./music-generation-schema";
 import {
   ELEVENLABS_MUSIC_MODEL_ID,
   MAX_FINETUNE_ID_LENGTH,
-} from "./music-generation-provenance";
+} from "@composer/song/music-generation-provenance";
 import {
   DEFAULT_FINETUNE_PAGE_SIZE,
   DEFAULT_FINETUNE_STRENGTH,

@@ -1,6 +1,6 @@
 "use client";
 
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject, useLayoutEffect } from "react";
 import type { BeatRange, IndexRange } from "@/lib/editor/viewport-window";
 import { useClipDrag } from "@/hooks/useClipDrag";
@@ -13,7 +13,7 @@ import {
   snapBeatForMode,
   snapBeatsForMode,
   type ClipGroupItem,
-} from "@/lib/editor/clip-edit";
+} from "@composer/song/clip-edit";
 import {
   applyAudioClipControlKeyboard,
   parseAudioClipControlKeyboard,
@@ -27,14 +27,14 @@ import {
   setActiveEditingSurface,
 } from "@/lib/editor/active-editing-surface";
 import { pointerXToContentPx, pxToBeat } from "@/lib/editor/zoom";
-import { isPreviewOnlyClip } from "@/lib/project";
+import { isPreviewOnlyClip } from "@composer/song";
 import type {
   AudioClip,
   ClipId,
   MidiClip,
   Track,
   TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   applyClipClickSelection,
   buildClipGroupItems,

@@ -2,11 +2,11 @@
 import "../../../test/setup-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { createInitialStore } from "@/lib/project/store";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { createInitialStore } from "@composer/song/store";
 import { generateAudioPreviewFromCompositionPlan } from "./composition-plan-generation";
-import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE } from "@composer/desktop/shared/audio-clip-alignment";
+import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE } from "@composer/song/audio-clip-alignment";
 import { detectGeneratedAudioBeatEvidence } from "./generated-audio-beat-detection";
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";

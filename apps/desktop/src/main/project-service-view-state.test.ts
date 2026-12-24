@@ -14,7 +14,7 @@ vi.mock("electron", () => ({
   net: { fetch: vi.fn() },
 }));
 
-import { DEMO_PROJECT } from "../renderer/lib/project";
+import { DEMO_PROJECT } from "@composer/song";
 import { createTestProjectService } from "../test/project-service";
 import type { ProjectService } from "./project-service";
 import { VIEW_STATE_FILENAME } from "./project-view-state";

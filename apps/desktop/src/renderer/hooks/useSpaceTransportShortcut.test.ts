@@ -2,7 +2,7 @@
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEMO_PROJECT } from "@/lib/project";
+import { DEMO_PROJECT } from "@composer/song";
 import { useSpaceTransportShortcut } from "./useSpaceTransportShortcut";
 
 const {

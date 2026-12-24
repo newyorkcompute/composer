@@ -1,6 +1,6 @@
 import { ipcMain } from "electron";
 
-import { projectSchema } from "../../shared/project-file";
+import { projectSchema } from "@composer/song/project-file";
 import { projectViewStateSchema } from "../../shared/project-view-state";
 import { IPC_CHANNELS, type SaveProjectResult } from "../../shared/ipc";
 import { fileErrorMessage, projectOpenErrorMessage } from "../file-error-message";

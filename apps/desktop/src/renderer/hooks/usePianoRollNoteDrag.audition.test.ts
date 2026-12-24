@@ -2,8 +2,8 @@
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import type { MidiClip, Project } from "@/lib/project";
-import { DEMO_PROJECT } from "@/lib/project";
+import type { MidiClip, Project } from "@composer/song";
+import { DEMO_PROJECT } from "@composer/song";
 import { NOTE_DRAG_THRESHOLD_PX } from "@/lib/editor/piano-roll-note-edit";
 import { usePianoRollNoteDrag } from "./usePianoRollNoteDrag";
 

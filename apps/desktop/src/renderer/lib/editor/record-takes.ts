@@ -1,4 +1,4 @@
-import { MAX_CLIP_TAKES } from "@composer/desktop/shared/clip-take-assets";
+import { MAX_CLIP_TAKES } from "@composer/song/clip-take-assets";
 import type { CycleBeatRange } from "@/lib/audio/playback-cycle";
 import {
   activeTakeFit,
@@ -17,7 +17,7 @@ import {
   type ProjectPatch,
   type Selection,
   type TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import { buildRecordedAudioApply, buildRecordedMidiApply } from "./record-apply";
 

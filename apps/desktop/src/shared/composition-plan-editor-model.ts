@@ -8,7 +8,7 @@ import {
   MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH,
   type CompositionPlan,
   type CompositionPlanGenerationChunk,
-} from "./music-generation-schema";
+} from "@composer/song/composition-plan";
 
 export const MAX_CHUNK_TEXT_LENGTH = MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH;
 

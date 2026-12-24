@@ -4,7 +4,7 @@ import { describe, expect, it, beforeEach } from "vitest";
 import {
   createGenerationCompositionPlan,
   MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH,
-} from "./music-generation-schema";
+} from "@composer/song/composition-plan";
 import {
   collectDraftCompositionPlanSourceKeys,
   compositionPlanEditorReducer,

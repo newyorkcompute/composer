@@ -3,13 +3,13 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { EQ_BANDS, eqResponseDb } from "@/lib/audio/eq-bands";
 import { hzToPosition, positionToHz } from "@/lib/editor/hz-scale";
-import { formatTrackInsertParamValue } from "@composer/desktop/shared/track-insert-format";
+import { formatTrackInsertParamValue } from "@composer/song/track-insert-format";
 import { cn } from "@/lib/utils";
 import {
   TRACK_INSERT_PARAM_SPECS,
   type TrackInsertOf,
   type TrackInsertParams,
-} from "@composer/desktop/shared/track-inserts";
+} from "@composer/song/track-inserts";
 import { DeviceParamSlider } from "./DeviceParamSlider";
 import { EqSpectrum } from "./EqSpectrum";
 

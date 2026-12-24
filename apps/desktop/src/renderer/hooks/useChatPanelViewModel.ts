@@ -9,7 +9,7 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useComposerChat } from "@/hooks/useComposerChat";
-import { shouldAutoApplyAudio } from "@/lib/project/preview-apply";
+import { shouldAutoApplyAudio } from "@composer/song/preview-apply";
 import { usePreviewActions } from "@/hooks/PreviewActionsProvider";
 import { useChatPanelPlanEditor } from "@/hooks/useChatPanelPlanEditor";
 import { useStableChatToolDeps } from "@/hooks/useStableChatToolDeps";

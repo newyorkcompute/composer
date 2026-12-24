@@ -2,10 +2,10 @@
 import "../../test/setup-react";
 import { renderHook } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { MidiClip, Project } from "@/lib/project";
-import { DEMO_PROJECT, createInitialStore } from "@/lib/project";
+import type { MidiClip, Project } from "@composer/song";
+import { DEMO_PROJECT, createInitialStore } from "@composer/song";
 import { beatToPx } from "@/lib/editor/zoom";
-import { sourceDurationForMidiClip } from "@/lib/project";
+import { sourceDurationForMidiClip } from "@composer/song";
 import { usePianoRollClipContext } from "./usePianoRollClipContext";
 
 const testClip: MidiClip = {

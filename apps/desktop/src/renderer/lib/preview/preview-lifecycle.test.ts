@@ -2,7 +2,7 @@
 import "../../../test/setup-react";
 import { describe, expect, it, vi } from "vitest";
 
-import { createInitialStore, projectReducer } from "@/lib/project";
+import { createInitialStore, projectReducer } from "@composer/song";
 import {
   clearPendingPreviewAssets,
   getPendingPreviewAssetsSnapshot,

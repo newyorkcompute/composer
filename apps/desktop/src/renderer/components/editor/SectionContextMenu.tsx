@@ -16,8 +16,8 @@ import {
 import {
   planSectionInsertion,
   SECTION_COLOR_SWATCHES,
-} from "@/lib/editor/section-edit";
-import type { Bar, Section, SectionId } from "@/lib/project";
+} from "@composer/song/section-edit";
+import type { Bar, Section, SectionId } from "@composer/song";
 
 export type SectionContextMenuPayload = {
   sectionId: SectionId | null;

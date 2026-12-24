@@ -1,4 +1,4 @@
-import type { MidiNote, Project } from "@/lib/project";
+import type { MidiNote, Project } from "@composer/song";
 import type { NoteDragMode } from "./piano-roll-note-edit";
 
 /**

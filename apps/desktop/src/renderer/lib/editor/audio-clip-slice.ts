@@ -1,5 +1,5 @@
 import { projectSecondsPerBeat } from "@composer/desktop/shared/audio-clip-playback-timing";
-import { MAX_CLIPS_PER_TRACK } from "@composer/desktop/shared/project-file";
+import { MAX_CLIPS_PER_TRACK } from "@composer/song/project-file";
 import { detectHits } from "@/lib/audio/detect-hits";
 import {
   expandedAudioClipIterations,
@@ -9,8 +9,8 @@ import {
   type ClipId,
   type ProjectPatch,
   type TrackId,
-} from "@/lib/project";
-import { splitAudioClipAtBeat } from "./clip-edit";
+} from "@composer/song";
+import { splitAudioClipAtBeat } from "@composer/song/clip-edit";
 import { readClipPass } from "./clip-pass-audio";
 
 /** Shorter pieces are fragments of a sound, not something to rearrange. */

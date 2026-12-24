@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { playbackEngine } from "@/lib/audio/playback-engine";
-import type { DeviceChannel, StoreAction } from "@/lib/project";
-import { trackInsertsSignature, type TrackInserts } from "@composer/desktop/shared/track-inserts";
+import type { DeviceChannel, StoreAction } from "@composer/song";
+import { trackInsertsSignature, type TrackInserts } from "@composer/song/track-inserts";
 
 export interface InsertEditing {
   /** The devices as they sound now, with any change still being dragged. */

@@ -13,15 +13,15 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
+import { bootstrapProjectSession } from "@/lib/project/bootstrap-project-session";
 import {
-  bootstrapProjectSession,
   createInitialStore,
   EMPTY_PROJECT,
   projectReducer,
   resolveProject,
   type ProjectStore,
   type StoreAction,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   domElementToEditorKeyboardNode,
   isEditorTextEntryTarget,

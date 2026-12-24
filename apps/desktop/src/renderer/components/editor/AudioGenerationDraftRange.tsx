@@ -7,7 +7,7 @@ import {
 } from "@/lib/music/audio-generation-range";
 import { bindWindowPointerListeners } from "@/lib/editor/window-pointer-session";
 import { beatToPx, pointerXToContentPx, pxToBeat } from "@/lib/editor/zoom";
-import type { BarRange } from "@/lib/project";
+import type { BarRange } from "@composer/song";
 
 type AudioGenerationDraftDragState = {
   pointerId: number;

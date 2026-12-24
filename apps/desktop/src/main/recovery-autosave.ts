@@ -9,9 +9,9 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 
-import { clipAssetPaths } from "../shared/clip-take-assets";
-import { createProjectFile } from "../shared/project-file";
-import type { Project } from "../renderer/lib/project";
+import { clipAssetPaths } from "@composer/song/clip-take-assets";
+import { createProjectFile } from "@composer/song/project-file";
+import type { Project } from "@composer/song";
 import {
   assertRelativeAssetPath,
   AssetPathError,

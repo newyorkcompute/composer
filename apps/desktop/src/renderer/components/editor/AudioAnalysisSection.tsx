@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, RefreshCw, Square, AudioLines } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import type { AudioClip } from "@/lib/project";
+import type { AudioClip } from "@composer/song";
 import {
   audioAnalysisCache,
   createAudioAnalysisRequestKey,
@@ -12,7 +12,7 @@ import {
   type AudioAnalysisRequestKey,
 } from "@/lib/audio/audio-analysis-cache";
 import { analysisAsPlayed, audioAnalysisClipContext } from "@/lib/audio/audio-analysis-range";
-import type { BarRange } from "@/lib/project";
+import type { BarRange } from "@composer/song";
 import type { ScalarAnalysisField } from "@composer/desktop/shared/audio-analysis-schema";
 
 function formatScalarField(field: ScalarAnalysisField): string {

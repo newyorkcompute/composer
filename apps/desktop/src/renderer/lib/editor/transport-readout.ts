@@ -1,4 +1,4 @@
-import type { TimeSignature } from "@/lib/project";
+import type { TimeSignature } from "@composer/song";
 import { barAndBeat } from "./zoom";
 
 export type TransportBeatDigits = {

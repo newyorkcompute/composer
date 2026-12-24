@@ -2,7 +2,7 @@
 
 import type { RefObject } from "react";
 import { pitchToY } from "@/lib/editor/piano-roll";
-import type { MidiClip, MidiNote, NoteName, ScaleName } from "@/lib/project";
+import type { MidiClip, MidiNote, NoteName, ScaleName } from "@composer/song";
 import { cn } from "@/lib/utils";
 import { PianoRollNote } from "./PianoRollNote";
 import { PianoRollPlayhead } from "./PianoRollPlayhead";

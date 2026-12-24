@@ -13,7 +13,7 @@ vi.mock("electron", () => ({
   net: { fetch: vi.fn() },
 }));
 
-import { DEMO_PROJECT } from "../renderer/lib/project";
+import { DEMO_PROJECT } from "@composer/song";
 import { ProjectService } from "./project-service";
 import { freeProjectDirectory, ProjectsFolder } from "./projects-folder";
 import { PROJECT_FILENAME } from "./recovery-autosave";

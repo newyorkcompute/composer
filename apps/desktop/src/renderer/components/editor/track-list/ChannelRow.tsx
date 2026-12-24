@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { EditorButton, trackHeaderClassName } from "@/components/ui/editor-chrome";
 import { getTrackRowDensity } from "@/lib/editor/track-list";
-import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
+import type { TrackInserts } from "@composer/song/track-inserts";
 import { RowDevicesButton } from "./RowButtons";
 import { RowFader } from "./RowFader";
 

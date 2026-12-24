@@ -26,7 +26,7 @@ vi.mock("electron", () => ({
   net: { fetch: vi.fn() },
 }));
 
-import { DEMO_PROJECT } from "../renderer/lib/project";
+import { DEMO_PROJECT } from "@composer/song";
 import { MAX_IMPORT_FILE_BYTES } from "../shared/import-limits";
 import { ChatStore } from "./chat-store";
 import { createTestProjectService } from "../test/project-service";

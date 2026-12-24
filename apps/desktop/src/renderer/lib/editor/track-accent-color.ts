@@ -1,7 +1,5 @@
-import type { Project, Track } from "@/lib/project";
-
-/** Number of CSS `--track-N` accent slots defined in globals.css. */
-export const TRACK_ACCENT_SLOT_COUNT = 7;
+import type { Project, Track } from "@composer/song";
+import { TRACK_ACCENT_SLOT_COUNT } from "@composer/song/track-colors";
 
 /** CSS custom property for the track's saved color. The project store gives every track one. */
 export function resolveTrackAccentColor(track: { colorSlot?: number }): string {

@@ -1,8 +1,8 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
-import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
+import { barBeats } from "@composer/song/time-signature";
+import type { AudioClipAlignment } from "@composer/song/audio-clip-alignment";
 import { computeAudioClipPlaybackTiming } from "@composer/desktop/shared/audio-clip-playback-timing";
-import { MAX_CLIP_TAKES } from "@composer/desktop/shared/clip-take-assets";
-import type { AudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
+import { MAX_CLIP_TAKES } from "@composer/song/clip-take-assets";
+import type { AudioGenerationMetadata } from "@composer/song/music-generation-provenance";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
   activeTakeFit,
@@ -15,7 +15,7 @@ import {
   type AudioClip,
   type BarRange,
   type Project,
-} from "@/lib/project";
+} from "@composer/song";
 import { decodeAssetChannels, LYRIA_SAMPLE_RATE } from "./decode-asset-channels";
 import { findAudioClipById } from "./inpaint-source-stale";
 import type { MatchTakeGainInput } from "./match-take-gain";

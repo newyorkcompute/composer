@@ -1,9 +1,9 @@
-import { linearTrackVolumeToDb, TRACK_VOLUME_MAX_LINEAR } from "@/lib/audio/track-volume";
-import type { Project, Sends, SharedEffect, Track, TrackGroup } from "@/lib/project";
-import type { TrackAutomationTarget } from "@composer/desktop/shared/automation-targets";
-import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "@composer/desktop/shared/mix-channels";
-import { getAutomationLane, type TrackAutomation } from "@composer/desktop/shared/track-automation";
-import { activeInserts, type TrackInserts } from "@composer/desktop/shared/track-inserts";
+import { linearTrackVolumeToDb, TRACK_VOLUME_MAX_LINEAR } from "@composer/song/track-volume";
+import type { Project, Sends, SharedEffect, Track, TrackGroup } from "@composer/song";
+import type { TrackAutomationTarget } from "@composer/song/automation-targets";
+import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "@composer/song/mix-channels";
+import { getAutomationLane, type TrackAutomation } from "@composer/song/track-automation";
+import { activeInserts, type TrackInserts } from "@composer/song/track-inserts";
 
 /** A track, a group, a shared effect or the whole mix, as the chat agent mixes it. */
 export interface MixChannel {

@@ -1,6 +1,6 @@
 import { isBlackKey, isCNote } from "@/lib/editor/piano-roll";
 import { isPitchInScale } from "@/lib/music/scale";
-import type { NoteName, ScaleName } from "@/lib/project";
+import type { NoteName, ScaleName } from "@composer/song";
 import { cn } from "@/lib/utils";
 
 export const PIANO_GESTURE_HELP =

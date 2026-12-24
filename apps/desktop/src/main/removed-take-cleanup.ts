@@ -1,8 +1,8 @@
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { Project } from "../renderer/lib/project";
-import { parseProjectFile } from "../shared/project-file";
+import type { Project } from "@composer/song";
+import { parseProjectFile } from "@composer/song/project-file";
 import { checkpointsDirectory } from "./chat-checkpoints";
 import { deleteProjectAsset } from "./project-asset-write";
 import { manualBackupDirectory } from "./project-manual-backup";

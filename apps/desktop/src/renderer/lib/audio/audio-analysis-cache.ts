@@ -30,7 +30,7 @@ export type AudioAnalysisRequestKey = {
   assetPath: string;
   clipId: string;
   mappedRange: MappedAudioSourceRange;
-  usedBarRange: import("@/lib/project").BarRange | null;
+  usedBarRange: import("@composer/song").BarRange | null;
 };
 
 export type AudioAnalysisCacheEntry = {

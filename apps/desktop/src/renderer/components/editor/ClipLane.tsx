@@ -1,6 +1,6 @@
 "use client";
 
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { useMemo, useRef } from "react";
 import { useArrangementScrollViewport } from "@/hooks/useArrangementScrollViewport";
 import { useClipLaneInteraction } from "@/hooks/useClipLaneInteraction";
@@ -9,7 +9,7 @@ import { useSetSelectionBarRange } from "@/hooks/useArrangementSession";
 import { useProjectContent } from "@/hooks/useProjectStore";
 import { useTrackReorderPreview } from "@/hooks/useTrackReorderPreview";
 import { arrangementRows } from "@/lib/editor/arrangement-rows";
-import { projectEndBeat } from "@/lib/editor/clip-edit";
+import { projectEndBeat } from "@composer/song/clip-edit";
 import { clipsForTrackWithMovePreview } from "@/lib/editor/clip-track-move";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
@@ -23,8 +23,8 @@ import {
 } from "@/lib/editor/zoom";
 import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
 import { projectWithTrackReorderPreview } from "@/lib/editor/track-reorder";
-import { groupTracks, isPreviewOnlyClip } from "@/lib/project";
-import type { AudioClip, BarRange } from "@/lib/project";
+import { groupTracks, isPreviewOnlyClip } from "@composer/song";
+import type { AudioClip, BarRange } from "@composer/song";
 import { filterClipsInViewport } from "@/lib/editor/viewport-window";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ArrangementDropGuide } from "@/lib/editor/drop-import-options";

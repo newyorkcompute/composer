@@ -1,6 +1,6 @@
 "use client";
 
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useMemo, useRef } from "react";
 import {
   barToPx,
@@ -19,7 +19,7 @@ import { usePlayback } from "@/hooks/usePlayback";
 import { useImperativePlayhead } from "@/hooks/useImperativePlayhead";
 import { useTimelineRulerDrag } from "@/hooks/useTimelineRulerDrag";
 import { playbackEngine } from "@/lib/audio/playback-engine";
-import { barsToBeats, type TimeSignature } from "@/lib/project";
+import { barsToBeats, type TimeSignature } from "@composer/song";
 
 function TimelineRulerPlayhead({
   rulerRef,

@@ -1,6 +1,6 @@
 "use client";
 
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { arrangementRows } from "@/lib/editor/arrangement-rows";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
@@ -17,7 +17,7 @@ import {
   type ArrangementDropGuide,
   type DropImportOptions,
 } from "@/lib/editor/drop-import-options";
-import type { SnapMode } from "@/lib/editor/clip-edit";
+import type { SnapMode } from "@composer/song/clip-edit";
 import {
   bumpProjectGeneration,
   createImportGuard,

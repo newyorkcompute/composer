@@ -3,7 +3,7 @@ import "../../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
+import { createTrackInsert } from "@composer/song/track-inserts";
 import { TrackRow } from "./TrackRow";
 import { createMidiTrackFixture } from "./track-insert-test-fixtures";
 

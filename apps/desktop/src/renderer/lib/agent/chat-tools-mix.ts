@@ -5,14 +5,14 @@ import {
   summarizeMix,
   type MixChannel,
 } from "@/lib/agent/mix-channel";
-import { trackVolumeDbToLinear } from "@/lib/audio/track-volume";
+import { trackVolumeDbToLinear } from "@composer/song/track-volume";
 import {
   applyPatches,
   withSendAmount,
   type ChannelMix,
   type Project,
   type ProjectPatch,
-} from "@/lib/project";
+} from "@composer/song";
 import type { TrackMixChange } from "@composer/desktop/shared/agent-tools";
 import {
   createTrackInsert,
@@ -24,13 +24,13 @@ import {
   type TrackInsertParams,
   type TrackInserts,
   type TrackInsertType,
-} from "@composer/desktop/shared/track-inserts";
+} from "@composer/song/track-inserts";
 import {
   getAutomationTargetSpec,
   insertAutomationTarget,
   type TrackAutomationTarget,
-} from "@composer/desktop/shared/automation-targets";
-import { getAutomationLane } from "@composer/desktop/shared/track-automation";
+} from "@composer/song/automation-targets";
+import { getAutomationLane } from "@composer/song/track-automation";
 
 type MixResult = { ok: true; mix: ChannelMix } | { ok: false; error: string };
 

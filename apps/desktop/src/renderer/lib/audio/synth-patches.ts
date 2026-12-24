@@ -1,4 +1,4 @@
-import type { InstrumentId } from "./instruments";
+import type { InstrumentId } from "@composer/song/instruments";
 
 /** One oscillator of a voice. */
 export type PatchOscillator = {

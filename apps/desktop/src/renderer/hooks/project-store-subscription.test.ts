@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createInitialStore, DEMO_PROJECT, EMPTY_PROJECT, projectReducer } from "@/lib/project";
+import { createInitialStore, DEMO_PROJECT, EMPTY_PROJECT, projectReducer } from "@composer/song";
 import {
   ProjectStoreSubscriptions,
   contentSnapshotChanged,

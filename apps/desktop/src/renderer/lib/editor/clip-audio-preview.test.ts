@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AudioClip } from "@/lib/project";
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
+import type { AudioClip } from "@composer/song";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 import {
   AUDIO_CLIP_PREVIEW_ACTIVE_ATTR,
   AUDIO_CLIP_PREVIEW_DURATION_VAR,

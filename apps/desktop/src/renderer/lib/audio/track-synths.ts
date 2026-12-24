@@ -1,6 +1,6 @@
 import type * as Tone from "tone";
 import { DrumKit } from "./drum-kit";
-import type { InstrumentId } from "./instruments";
+import type { InstrumentId } from "@composer/song/instruments";
 import { NotePlayer } from "./note-player";
 
 /** Where a track's notes sound: its instrument and the channel they feed. */

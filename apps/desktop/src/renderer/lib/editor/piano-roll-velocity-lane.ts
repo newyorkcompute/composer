@@ -1,4 +1,4 @@
-import type { MidiNote } from "@/lib/project";
+import type { MidiNote } from "@composer/song";
 import { MIDI_VELOCITY_MAX } from "../music/validation";
 import { beatToPx } from "./zoom";
 

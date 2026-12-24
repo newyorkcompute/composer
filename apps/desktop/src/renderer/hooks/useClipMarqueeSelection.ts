@@ -11,7 +11,7 @@ import {
   getClipsInMarquee,
   normalizeBeatInterval,
   type ClipGroupItem,
-} from "@/lib/editor/clip-edit";
+} from "@composer/song/clip-edit";
 import {
   applyMarqueeClipSelection,
   normalizeMarqueeRect,
@@ -26,7 +26,7 @@ import {
   type Project,
   type ProjectStore,
   type TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWindowPointerSession";
 
 type MarqueeDragState = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Track, TrackGroup } from "@/lib/project";
+import type { Track, TrackGroup } from "@composer/song";
 import { isGroupAudible, isTrackAudible } from "./track-audible";
 
 function track(overrides: Partial<Track> & Pick<Track, "id">): Track {

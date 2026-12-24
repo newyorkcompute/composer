@@ -15,7 +15,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import type { QuantizeFeel } from "@/lib/editor/piano-roll-note-edit";
-import { SNAP_GRIDS, type SnapMode } from "@/lib/editor/snap-grid";
+import { SNAP_GRIDS, type SnapMode } from "@composer/song/snap-grid";
 
 export type QuantizeControlsProps = {
   noteLabel: string;

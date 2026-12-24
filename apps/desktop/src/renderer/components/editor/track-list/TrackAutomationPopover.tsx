@@ -1,6 +1,6 @@
 "use client";
 
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EditorButton } from "@/components/ui/editor-chrome";
@@ -16,26 +16,26 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { playbackEngine } from "@/lib/audio/playback-engine";
-import { projectEndBeat, snapBeatForMode } from "@/lib/editor/clip-edit";
+import { projectEndBeat, snapBeatForMode } from "@composer/song/clip-edit";
 import {
   hideAutomationLane,
   showAutomationLane,
   setAutomationPointSelection,
 } from "@/lib/editor/automation-lane-ui-store";
-import type { Project, StoreAction, Track } from "@/lib/project";
+import type { Project, StoreAction, Track } from "@composer/song";
 import {
   createAutomationPointId,
   evaluateAutomationAtBeat,
   findAutomationPointAtBeat,
   getAutomationLane,
   MAX_AUTOMATION_POINTS_PER_LANE,
-} from "@composer/desktop/shared/track-automation";
+} from "@composer/song/track-automation";
 import {
   automationBaseValue,
   getAutomationTargetSpec,
   listAutomationTargets,
   type TrackAutomationTarget,
-} from "@composer/desktop/shared/automation-targets";
+} from "@composer/song/automation-targets";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 
 function stopRowOverlay(event: { stopPropagation: () => void }) {

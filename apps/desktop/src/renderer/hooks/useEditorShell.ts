@@ -1,6 +1,6 @@
 "use client";
 
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import {
   useCallback,
   useEffect,
@@ -41,7 +41,7 @@ import {
   wheelZoomFactor,
 } from "@/lib/editor/zoom";
 import { createCoalescedHorizontalWheelZoom } from "@/lib/editor/wheel-zoom-coalescer";
-import { projectEndBeat } from "@/lib/editor/clip-edit";
+import { projectEndBeat } from "@composer/song/clip-edit";
 import { createArrangementScrollSync } from "@/lib/editor/arrangement-scroll-sync";
 import {
   isArrangementPointerDragActive,

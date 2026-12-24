@@ -1,9 +1,9 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import {
   buildImportedAudioApply,
   buildImportedMidiApply,
 } from "@/lib/editor/drop-import-apply";
-import { fitClipWithinProject } from "@/lib/editor/clip-edit";
+import { fitClipWithinProject } from "@composer/song/clip-edit";
 import {
   createClipId,
   type Beat,
@@ -12,7 +12,7 @@ import {
   type ProjectPatch,
   type Selection,
   type TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 
 export type RecordingKind = "audio" | "midi";

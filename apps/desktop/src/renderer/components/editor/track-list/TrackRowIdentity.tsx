@@ -8,8 +8,8 @@ import {
   INSTRUMENT_CATEGORY_LABELS,
   INSTRUMENTS,
   type InstrumentId,
-} from "@/lib/audio/instruments";
-import type { StoreAction, Track } from "@/lib/project";
+} from "@composer/song/instruments";
+import type { StoreAction, Track } from "@composer/song";
 
 function stopRowOverlay(event: { stopPropagation: () => void }) {
   event.stopPropagation();

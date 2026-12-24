@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitClipWithinProject } from "./clip-edit";
+import { fitClipWithinProject } from "@composer/song/clip-edit";
 import {
   createDropImportBatchState,
   recordBatchClipPlacement,

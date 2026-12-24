@@ -11,7 +11,7 @@ import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ArrangementDropGuide } from "@/lib/editor/drop-import-options";
-import type { BarRange } from "@/lib/project";
+import type { BarRange } from "@composer/song";
 import type { ChatRequest } from "@/lib/agent/chat-request";
 
 export function ArrangementGrid({

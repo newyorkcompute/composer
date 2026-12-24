@@ -1,9 +1,9 @@
 "use client";
 
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
-import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
-import { MAX_PITCH_SEMITONES } from "@composer/desktop/shared/project-file";
+import type { ClipTiming } from "@composer/song/clip-timing-schema";
+import { MAX_PITCH_SEMITONES } from "@composer/song/project-file";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import { audioSourceDurationBeats } from "@/lib/editor/audio-clip-edit";
 import {
@@ -13,7 +13,7 @@ import {
   type AudioClipTarget,
   type SlicePatchesResult,
 } from "@/lib/editor/audio-clip-slice";
-import { snapBeatsForMode } from "@/lib/editor/clip-edit";
+import { snapBeatsForMode } from "@composer/song/clip-edit";
 import {
   isPreviewOnlyClip,
   reverseAudioClip,
@@ -21,7 +21,7 @@ import {
   type ClipId,
   type Project,
   type ProjectStore,
-} from "@/lib/project";
+} from "@composer/song";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectStore } from "./useProjectStore";
 import { useTurnIntoNotes } from "./useTurnIntoNotes";

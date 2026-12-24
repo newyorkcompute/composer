@@ -2,7 +2,7 @@
 
 import { useState, type ComponentProps } from "react";
 import type { GroupTracksDialog } from "@/components/editor/GroupTracksDialog";
-import { createGroupId, type Project, type StoreAction } from "@/lib/project";
+import { createGroupId, type Project, type StoreAction } from "@composer/song";
 
 /** The dialog that makes a track group, or changes the one with `groupId`. */
 export function useTrackGroupDialog(

@@ -3,9 +3,9 @@ import { describe, expect, it } from "vitest";
 import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
-import { DEMO_PROJECT } from "@/lib/project";
-import { createInitialStore, projectReducer, resolveProject } from "@/lib/project/store";
-import type { Project, ProjectStore, StoreAction } from "@/lib/project/types";
+import { DEMO_PROJECT } from "@composer/song";
+import { createInitialStore, projectReducer, resolveProject } from "@composer/song/store";
+import type { Project, ProjectStore, StoreAction } from "@composer/song/types";
 
 function generativeLoopProject(): Project {
   const drumsTrack = DEMO_PROJECT.tracks.find((track) => track.id === "trk-drums");

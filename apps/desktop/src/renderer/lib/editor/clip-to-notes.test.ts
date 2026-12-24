@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_AUDIO_CLIP_FIELDS, reverseAudioClip, type AudioClip } from "@/lib/project";
+import { DEFAULT_AUDIO_CLIP_FIELDS, reverseAudioClip, type AudioClip } from "@composer/song";
 
 const { decodeMono, hearNotes } = vi.hoisted(() => ({
   decodeMono: vi.fn(),

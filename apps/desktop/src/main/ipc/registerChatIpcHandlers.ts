@@ -2,7 +2,7 @@ import { ipcMain } from "electron";
 
 import { checkpointIdSchema } from "../../shared/chat-file";
 import { IPC_CHANNELS } from "../../shared/ipc";
-import { projectSchema } from "../../shared/project-file";
+import { projectSchema } from "@composer/song/project-file";
 import { ChatStore, storedChatSchema } from "../chat-store";
 import type { TrustedWindow } from "./trusted-window";
 

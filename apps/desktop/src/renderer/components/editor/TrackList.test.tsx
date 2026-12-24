@@ -10,7 +10,7 @@ import {
 import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
 import { ProjectStoreProvider, useProjectStore } from "@/hooks/useProjectStore";
 import { resetAutomationLaneUiStoreForTests } from "@/lib/editor/automation-lane-ui-store";
-import { createEmptyMidiTrack } from "@/lib/project";
+import { createEmptyMidiTrack } from "@composer/song";
 import { TrackList } from "./TrackList";
 
 vi.mock("@/lib/audio/playback-engine", async (importOriginal) => {

@@ -1,4 +1,4 @@
-import type { AudioClip, MidiClip, MidiNote, Track } from "@/lib/project";
+import type { AudioClip, MidiClip, MidiNote, Track } from "@composer/song";
 import type { ClipBlockProps } from "./ClipBlock";
 
 export type ClipBlockTrackKind = Track["kind"];
@@ -38,7 +38,7 @@ function midiClipsAreVisuallyEqual(prev: MidiClip, next: MidiClip): boolean {
   );
 }
 
-import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
+import type { AudioClipAlignment } from "@composer/song/audio-clip-alignment";
 
 function alignmentFingerprint(alignment: AudioClipAlignment | undefined): string {
   if (!alignment) return "";

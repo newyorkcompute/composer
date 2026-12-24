@@ -4,8 +4,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AudioAnalysisSection } from "./AudioAnalysisSection";
-import type { AudioClip } from "@/lib/project";
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
+import type { AudioClip } from "@composer/song";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 
 const mocks = vi.hoisted(() => ({
   mockRetry: vi.fn(() => ({ state: "decoding" as const })),

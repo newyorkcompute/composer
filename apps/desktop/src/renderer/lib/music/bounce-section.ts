@@ -1,7 +1,7 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import { bounceProjectToWav } from "@/lib/audio/bounce-engine";
-import type { BarRange, Project, Track } from "@/lib/project";
+import type { BarRange, Project, Track } from "@composer/song";
 import { decodeChannels, LYRIA_SAMPLE_RATE } from "./decode-asset-channels";
 
 /** Matches clips that sound anywhere in the bars. */

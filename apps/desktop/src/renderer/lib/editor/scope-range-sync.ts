@@ -1,4 +1,4 @@
-import type { BarRange } from "@/lib/project";
+import type { BarRange } from "@composer/song";
 import { cycleRangeToBarRange, type CycleBeatRange } from "./cycle-range-edit";
 
 export function selectionBarRangesEqual(

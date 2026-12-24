@@ -14,7 +14,7 @@ import {
   normalizeContentRect,
   type ContentRect,
 } from "@/lib/editor/piano-roll-note-edit";
-import type { MidiClip, Project, StoreAction } from "@/lib/project";
+import type { MidiClip, Project, StoreAction } from "@composer/song";
 import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWindowPointerSession";
 
 type SelectedClipRef = RefObject<MidiClip | null>;

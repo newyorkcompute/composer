@@ -1,4 +1,4 @@
-import type { Project, SharedEffect, Track, TrackGroup, TrackId } from "@/lib/project";
+import type { Project, SharedEffect, Track, TrackGroup, TrackId } from "@composer/song";
 
 /** One line of the arrangement. A group has its own, above its tracks. Shared effects come last. */
 export type ArrangementRow = TrackOrGroupRow | { kind: "effect"; effect: SharedEffect };

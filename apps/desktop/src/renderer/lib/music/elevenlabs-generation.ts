@@ -1,5 +1,5 @@
-import { barBeats, timeSignatureLabel } from "@composer/desktop/shared/time-signature";
-import type { BarRange, Project } from "@/lib/project";
+import { barBeats, timeSignatureLabel } from "@composer/song/time-signature";
+import type { BarRange, Project } from "@composer/song";
 
 export const MIN_MUSIC_LENGTH_MS = 3_000;
 export const MAX_MUSIC_LENGTH_MS = 30_000;

@@ -1,5 +1,5 @@
 import * as Tone from "tone";
-import type { Sends } from "@/lib/project";
+import type { Sends } from "@composer/song";
 import { rampParam } from "./insert-nodes";
 import type { MixBus } from "./mix-bus";
 

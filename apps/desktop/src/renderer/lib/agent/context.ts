@@ -1,5 +1,5 @@
-import { timeSignatureLabel } from "@composer/desktop/shared/time-signature";
-import type { Project } from "@/lib/project";
+import { timeSignatureLabel } from "@composer/song/time-signature";
+import type { Project } from "@composer/song";
 import {
   composerProjectContextSchema,
   type ComposerProjectContext,

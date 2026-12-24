@@ -4,7 +4,7 @@ import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ConfirmAlertDialog } from "@/components/ui/alert-dialog";
-import { DEMO_PROJECT } from "@/lib/project/demo";
+import { DEMO_PROJECT } from "@composer/song/demo";
 import { useProjectExport } from "./useProjectExport";
 
 const bounceProjectToWav = vi.fn();

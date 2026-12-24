@@ -1,7 +1,8 @@
-import type { AudioClip, ClipId, MidiClip } from "@/lib/project";
-import type { ClipGroupItem } from "./clip-edit";
-import { MIN_CLIP_VISUAL_WIDTH_PX } from "./clip-edit";
+import type { AudioClip, ClipId, MidiClip } from "@composer/song";
+import type { ClipGroupItem } from "@composer/song/clip-edit";
 import { beatToPx, previewScaledCssPx } from "./zoom";
+
+export const MIN_CLIP_VISUAL_WIDTH_PX = 24;
 
 export type GeometricClipDragMode = "move" | "loop-end" | "content-end";
 

@@ -1,4 +1,4 @@
-import type { Beat } from "@/lib/project";
+import type { Beat } from "@composer/song";
 
 export const AUDIO_FADE_HANDLE_SIZE_PX = 10;
 export const AUDIO_TRIM_HANDLE_WIDTH_PX = 6;

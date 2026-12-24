@@ -7,13 +7,13 @@ import {
   utimes,
   writeFile,
 } from "node:fs/promises";
-import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
-import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createDefaultTrackInserts } from "@composer/song/track-inserts";
+import { createDefaultTrackAutomation } from "@composer/song/track-automation";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { DEMO_PROJECT, type AudioClip, type Project } from "../renderer/lib/project";
+import { DEMO_PROJECT, type AudioClip, type Project } from "@composer/song";
 import { writeProjectAsset } from "./project-asset-write";
 import {
   ASSETS_DIRECTORY,

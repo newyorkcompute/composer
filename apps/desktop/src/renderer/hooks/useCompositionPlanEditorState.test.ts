@@ -4,7 +4,10 @@ import { renderHook } from "@testing-library/react";
 import type { UIMessage } from "ai";
 import { describe, expect, it, beforeEach } from "vitest";
 
-import { createGenerationCompositionPlan, compositionPlanSchema } from "@composer/desktop/shared/music-generation-schema";
+import {
+  createGenerationCompositionPlan,
+  compositionPlanSchema,
+} from "@composer/song/composition-plan";
 import { resetCompositionPlanEditorIdsForTest } from "@composer/desktop/shared/composition-plan-editor-model";
 import { useCompositionPlanEditorState } from "./useCompositionPlanEditorState";
 

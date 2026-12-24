@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import {
   MAX_REFERENCE_CONDITIONING_OUTPUT_MS,
   MIN_REFERENCE_CONDITIONING_OUTPUT_MS,
@@ -8,8 +8,8 @@ import {
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
-} from "@/lib/project";
-import { createInitialStore } from "@/lib/project/store";
+} from "@composer/song";
+import { createInitialStore } from "@composer/song/store";
 import {
   clearPendingPreviewAssets,
   executeChatTool,

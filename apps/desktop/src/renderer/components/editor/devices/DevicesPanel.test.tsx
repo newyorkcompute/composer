@@ -16,13 +16,13 @@ import {
   projectReducer,
   type StoreAction,
   type Track,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   getAutomationLaneUiSnapshot,
   resetAutomationLaneUiStoreForTests,
 } from "@/lib/editor/automation-lane-ui-store";
-import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
-import { createTrackInsert, type TrackInserts } from "@composer/desktop/shared/track-inserts";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
+import { createTrackInsert, type TrackInserts } from "@composer/song/track-inserts";
 import { createMidiTrackFixture } from "../track-list/track-insert-test-fixtures";
 import { DevicesPanel } from "./DevicesPanel";
 

@@ -10,8 +10,8 @@ import {
 } from "@/hooks/useArrangementSession";
 import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
 import { ProjectStoreProvider, useProjectStore } from "@/hooks/useProjectStore";
-import { SECTION_COLOR_SWATCHES } from "@/lib/editor/section-edit";
-import { createSectionId } from "@/lib/project";
+import { SECTION_COLOR_SWATCHES } from "@composer/song/section-edit";
+import { createSectionId } from "@composer/song";
 import { SectionLane } from "./SectionLane";
 
 vi.mock("@/lib/audio/playback-engine", () => ({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import { getUnsupportedPlanMessage } from "@composer/desktop/shared/composition-plan-editor-model";
 import {
   applyPlanMountResultWithPolicy,

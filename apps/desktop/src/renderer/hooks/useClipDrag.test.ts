@@ -4,12 +4,12 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { buildClipGroupItems } from "@/lib/editor/clip-lane-selection";
 import { NOTE_DRAG_THRESHOLD_PX } from "@/lib/editor/piano-roll-note-edit";
-import type { SnapMode } from "@/lib/editor/clip-edit";
-import type { AudioClip, MidiClip, Project, StoreAction, Track } from "@/lib/project";
-import { addClipTake, DEMO_PROJECT } from "@/lib/project";
-import { createInitialStore, projectReducer } from "@/lib/project/store";
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
-import { DEMO_AUDIO_TRACK } from "@/lib/project/test-fixtures";
+import type { SnapMode } from "@composer/song/clip-edit";
+import type { AudioClip, MidiClip, Project, StoreAction, Track } from "@composer/song";
+import { addClipTake, DEMO_PROJECT } from "@composer/song";
+import { createInitialStore, projectReducer } from "@composer/song/store";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
+import { DEMO_AUDIO_TRACK } from "@composer/song/test-fixtures";
 import { useClipDrag, type UseClipDragOptions } from "./useClipDrag";
 
 const MOVE_CLIP: MidiClip = {

@@ -9,10 +9,8 @@ import {
 } from "react";
 import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWindowPointerSession";
 import { arrangementRows, resolveTrackDrop } from "@/lib/editor/arrangement-rows";
-import {
-  resolveTrackReorderTargetIndex,
-  trackIndexInOrder,
-} from "@/lib/editor/track-reorder";
+import { resolveTrackReorderTargetIndex } from "@/lib/editor/track-reorder";
+import { trackIndexInOrder } from "@composer/song/track-order";
 import {
   hideTrackReorderOverlay,
   paintTrackReorderOverlay,
@@ -22,7 +20,7 @@ import {
   clearTrackReorderPreview,
   setTrackReorderPreview,
 } from "@/lib/editor/track-reorder-ui-store";
-import type { Project, StoreAction, Track, TrackId } from "@/lib/project";
+import type { Project, StoreAction, Track, TrackId } from "@composer/song";
 
 const REORDER_DRAG_THRESHOLD_PX = 4;
 

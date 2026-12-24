@@ -1,11 +1,11 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import type { MusicStemSeparationSuccess } from "../../../shared/music-stem-separation-schema";
 import {
   assembleClipGenerationMetadata,
   ELEVENLABS_STEM_SEPARATION_OUTPUT_FORMAT,
   parseMusicGenerationSuccessMetadata,
   type MusicGenerationSuccessMetadata,
-} from "@composer/desktop/shared/music-generation-provenance";
+} from "@composer/song/music-generation-provenance";
 import {
   createClipId,
   createEmptyAudioTrack,
@@ -16,7 +16,7 @@ import {
   type Project,
   type ProjectPatch,
   type TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 
 export interface AudioStemSeparationTarget {
   clipId: string;

@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
-import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
-import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createDefaultTrackInserts } from "@composer/song/track-inserts";
+import { createDefaultTrackAutomation } from "@composer/song/track-automation";
 
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
-import { DEMO_PROJECT, type MidiClip, type MidiTrack, type Project } from "@/lib/project";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
+import { DEMO_PROJECT, type MidiClip, type MidiTrack, type Project } from "@composer/song";
 import { buildProjectOverview, OVERVIEW_MAX_TRACKS } from "@/lib/agent/project-overview";
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import { buildMidiExcerptResult, MAX_EXCERPT_TRACKS, MAX_NOTES_PER_TRACK } from "@/lib/agent/midi-excerpt";
-import { createInitialStore } from "@/lib/project/store";
+import { createInitialStore } from "@composer/song/store";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
 import { buildQueryFingerprint } from "@composer/desktop/shared/query-fingerprint";
 import {

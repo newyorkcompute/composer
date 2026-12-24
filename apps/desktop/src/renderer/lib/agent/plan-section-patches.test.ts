@@ -3,9 +3,9 @@ import {
   buildPlanSectionPatches,
   buildPlanSectionPatchesFromStore,
 } from "./plan-section-patches";
-import { createInitialStore } from "@/lib/project/store";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import type { Project, ProjectStore } from "@/lib/project/types";
+import { createInitialStore } from "@composer/song/store";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import type { Project, ProjectStore } from "@composer/song/types";
 
 const MS_PER_BAR = (4 * 60_000) / 128;
 

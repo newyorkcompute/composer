@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
 import { ChatPreviewControls } from "./ChatPreviewControls";
-import type { PreviewTransaction } from "@/lib/project";
+import type { PreviewTransaction } from "@composer/song";
 
 const multiTakePreview: PreviewTransaction = {
   takes: [

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MusicGenerationError } from "../../shared/music-generation-failure";
 import { MusicCancelledError } from "../../shared/music-errors";
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import { MusicRequestRegistry } from "../music-request-registry";
 import { StaleImportError } from "../project-service";

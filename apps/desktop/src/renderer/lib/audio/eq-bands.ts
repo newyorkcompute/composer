@@ -1,4 +1,4 @@
-import type { TrackInsertOf, TrackInsertParams } from "@composer/desktop/shared/track-inserts";
+import type { TrackInsertOf, TrackInsertParams } from "@composer/song/track-inserts";
 
 type EqParam = keyof TrackInsertParams<"eq">;
 

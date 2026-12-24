@@ -3,7 +3,7 @@ import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { describe, expect, it, vi } from "vitest";
-import type { MidiClip } from "@/lib/project";
+import type { MidiClip } from "@composer/song";
 import { usePianoRollVelocityDrag } from "./usePianoRollVelocityDrag";
 
 const clip: MidiClip = {

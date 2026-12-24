@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertImportFileSize, MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import {
   calculateComposeTimeoutMs,
   MAX_COMPOSE_TIMEOUT_MS,

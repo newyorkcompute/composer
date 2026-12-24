@@ -1,4 +1,4 @@
-import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
+import type { ClipTiming } from "@composer/song/clip-timing-schema";
 import { renderBufferInWorker } from "./render-buffer-in-worker";
 import type { RetimeInput } from "./retime-samples";
 

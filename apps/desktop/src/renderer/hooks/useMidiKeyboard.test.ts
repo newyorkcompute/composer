@@ -3,7 +3,7 @@ import "../../test/setup-react";
 import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MidiKeyEvent } from "@/lib/midi/midi-keyboards";
-import { DEMO_PROJECT } from "@/lib/project/demo";
+import { DEMO_PROJECT } from "@composer/song/demo";
 import { useMidiKeyboard } from "./useMidiKeyboard";
 
 const engine = vi.hoisted(() => ({

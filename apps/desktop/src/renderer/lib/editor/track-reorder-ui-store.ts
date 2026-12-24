@@ -1,4 +1,4 @@
-import type { TrackId } from "@/lib/project";
+import type { TrackId } from "@composer/song";
 
 export type TrackReorderPreviewSnapshot = {
   trackId: TrackId;

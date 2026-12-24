@@ -1,6 +1,6 @@
 "use client";
 
-import { barBeats, countedBeatLength } from "@composer/desktop/shared/time-signature";
+import { barBeats, countedBeatLength } from "@composer/song/time-signature";
 import { useMemo, type RefObject } from "react";
 import {
   isPreviewOnlyClip,
@@ -10,7 +10,7 @@ import {
   type Project,
   type ProjectStore,
   type TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   PIANO_PITCH_COUNT,
   pianoRollHeight,
@@ -23,7 +23,7 @@ import {
 } from "@/lib/editor/piano-roll-note-edit";
 import { pianoRollContentWidth } from "@/lib/editor/piano-roll-zoom";
 import { beatGridBackground, beatToPx } from "@/lib/editor/zoom";
-import { snapBeatsForMode, type SnapMode } from "@/lib/editor/clip-edit";
+import { snapBeatsForMode, type SnapMode } from "@composer/song/clip-edit";
 import {
   DEFAULT_OVERSCAN_BARS,
   filterNotesInVisibleBeatRange,

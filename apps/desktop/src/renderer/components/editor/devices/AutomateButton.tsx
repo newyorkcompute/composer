@@ -7,9 +7,9 @@ import { hideAutomationLane, showAutomationLane } from "@/lib/editor/automation-
 import {
   getAutomationTargetSpec,
   insertAutomationTarget,
-} from "@composer/desktop/shared/automation-targets";
-import { getAutomationLane, type TrackAutomation } from "@composer/desktop/shared/track-automation";
-import type { TrackInsert } from "@composer/desktop/shared/track-inserts";
+} from "@composer/song/automation-targets";
+import { getAutomationLane, type TrackAutomation } from "@composer/song/track-automation";
+import type { TrackInsert } from "@composer/song/track-inserts";
 
 /** Shows a setting's curve on its track, where it can be drawn. */
 export function AutomateButton({

@@ -3,7 +3,7 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { EditorButton } from "@/components/ui/editor-chrome";
 import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
-import type { StoreAction, TrackGroup } from "@/lib/project";
+import type { StoreAction, TrackGroup } from "@composer/song";
 import { ChannelRow, type ChannelRowProps } from "./ChannelRow";
 import { RowMixButton } from "./RowButtons";
 

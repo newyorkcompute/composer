@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
-import { DEMO_PROJECT } from "@/lib/project/demo";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
+import { DEMO_PROJECT } from "@composer/song/demo";
 import { preflightCompositionPlanGeneration } from "./composition-plan-preflight";
 
 describe("preflightCompositionPlanGeneration", () => {

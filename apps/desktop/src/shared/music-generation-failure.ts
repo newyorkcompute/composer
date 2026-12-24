@@ -1,4 +1,4 @@
-import type { CompositionPlan } from "./music-generation-schema";
+import type { CompositionPlan } from "@composer/song/composition-plan";
 import type { MusicProviderDiagnostics } from "./music-provider-diagnostics";
 
 export const MUSIC_PROVIDER_FAILURE_KIND = "music-provider-failure" as const;

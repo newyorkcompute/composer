@@ -226,9 +226,9 @@ vi.mock("tone", () => {
 });
 
 import * as Tone from "tone";
-import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
-import { cloneProject, createEmptyAudioTrack, DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project";
-import { DEMO_PROJECT } from "@/lib/project/demo";
+import { createTrackInsert } from "@composer/song/track-inserts";
+import { cloneProject, createEmptyAudioTrack, DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song";
+import { DEMO_PROJECT } from "@composer/song/demo";
 import {
   getTrackInsertWarnings,
   resetTrackInsertWarningStoreForTests,

@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 
-import { formatBarsLabel } from "@composer/desktop/shared/format-bars";
+import { formatBarsLabel } from "@composer/song/format-bars";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";

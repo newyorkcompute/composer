@@ -1,6 +1,6 @@
-import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
+import type { ClipTiming } from "@composer/song/clip-timing-schema";
 import { mapFileBeatsToSeconds } from "@composer/desktop/shared/audio-clip-playback-timing";
-import { isRetimed } from "@/lib/audio/clip-timing";
+import { isRetimed } from "@composer/song/clip-timing";
 import { decodeMono } from "@/lib/audio/decode-mono";
 import { retimeAudioBuffer } from "@/lib/audio/retime-audio-buffer";
 import {
@@ -8,7 +8,7 @@ import {
   sourceDurationForAudioClip,
   type AudioClip,
   type Beat,
-} from "@/lib/project";
+} from "@composer/song";
 
 /** The part of its file that a clip plays, once if it loops, in the file's direction. */
 export async function readClipPass(

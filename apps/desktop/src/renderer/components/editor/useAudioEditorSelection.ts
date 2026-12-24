@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { useProjectStore } from "@/hooks/useProjectStore";
-import { isPreviewOnlyClip } from "@/lib/project";
-import type { AudioClip, TrackId } from "@/lib/project";
+import { isPreviewOnlyClip } from "@composer/song";
+import type { AudioClip, TrackId } from "@composer/song";
 
 interface SelectedAudioClipContext {
   clip: AudioClip;

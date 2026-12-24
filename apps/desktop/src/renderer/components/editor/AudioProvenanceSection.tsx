@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { buildAudioProvenanceDisplay } from "@composer/desktop/shared/audio-provenance-display";
-import type { AudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
+import type { AudioGenerationMetadata } from "@composer/song/music-generation-provenance";
 
 interface AudioProvenanceSectionProps {
   generationMetadata: AudioGenerationMetadata;

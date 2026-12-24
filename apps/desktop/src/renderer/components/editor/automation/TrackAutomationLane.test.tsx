@@ -10,7 +10,7 @@ import {
   resetAutomationLaneUiStoreForTests,
   showAutomationLane,
 } from "@/lib/editor/automation-lane-ui-store";
-import { upsertAutomationPoint } from "@composer/desktop/shared/track-automation";
+import { upsertAutomationPoint } from "@composer/song/track-automation";
 
 function mockLaneLayout(element: HTMLElement) {
   element.getBoundingClientRect = () =>

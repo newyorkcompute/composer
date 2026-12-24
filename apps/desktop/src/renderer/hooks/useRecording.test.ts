@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { applyPatches, createEmptyAudioTrack, takeChoice, type Project } from "@/lib/project";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { applyPatches, createEmptyAudioTrack, takeChoice, type Project } from "@composer/song";
 import type { MidiKeyEvent } from "@/lib/midi/midi-keyboards";
 import { useRecording } from "./useRecording";
 

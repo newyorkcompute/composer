@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { resolvePianoRollAuditionTrackId } from "@/lib/editor/piano-roll-audition";
 import { midiKeyboards } from "@/lib/midi/midi-keyboards";
-import type { Project } from "@/lib/project";
+import type { Project } from "@composer/song";
 
 /** Plays the selected MIDI track's instrument from any connected MIDI keyboard. */
 export function useMidiKeyboard(project: Project): void {

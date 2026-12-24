@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/menu";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useProjectContent } from "@/hooks/useProjectStore";
-import { SNAP_GRIDS, snapModesFor, type SnapMode } from "@/lib/editor/snap-grid";
+import { SNAP_GRIDS, snapModesFor, type SnapMode } from "@composer/song/snap-grid";
 
 export function SnapMenu() {
   const { snapMode, setSnapMode } = useArrangementSession();

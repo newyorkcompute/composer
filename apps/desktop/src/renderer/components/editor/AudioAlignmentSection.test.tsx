@@ -8,7 +8,7 @@ import { AudioAlignmentSection } from "./AudioAlignmentSection";
 import {
   buildAudioClipAlignment,
   analyzeDurationDrift,
-} from "@composer/desktop/shared/audio-clip-alignment";
+} from "@composer/song/audio-clip-alignment";
 
 describe("AudioAlignmentSection", () => {
   it("shows requested, decoded, drift, and stretch playback notes", () => {

@@ -3,8 +3,8 @@ import {
   barBeats,
   parseTimeSignature,
   timeSignatureLabel,
-} from "@composer/desktop/shared/time-signature";
-import { MAX_NOTES_PER_CLIP } from "@composer/desktop/shared/project-file";
+} from "@composer/song/time-signature";
+import { MAX_NOTES_PER_CLIP } from "@composer/song/project-file";
 import {
   createNoteId,
   MAX_TEMPO,
@@ -14,7 +14,7 @@ import {
   type MidiNote,
   type Project,
   type TimeSignature,
-} from "@/lib/project";
+} from "@composer/song";
 
 const MIN_NOTE_BEATS = 0.0625;
 

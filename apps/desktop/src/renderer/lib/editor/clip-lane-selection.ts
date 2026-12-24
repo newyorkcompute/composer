@@ -1,5 +1,5 @@
 import type { AudioClipControlKind } from "@/lib/editor/audio-clip-control-keyboard";
-import type { ClipGroupItem } from "@/lib/editor/clip-edit";
+import type { ClipGroupItem } from "@composer/song/clip-edit";
 import type {
   AudioClip,
   ClipId,
@@ -7,7 +7,7 @@ import type {
   Selection,
   Track,
   TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 
 export type ClipDragMode =
   | "move"

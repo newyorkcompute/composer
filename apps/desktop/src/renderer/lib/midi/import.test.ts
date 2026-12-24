@@ -1,7 +1,7 @@
 import { Midi } from "@tonejs/midi";
 import { describe, expect, it } from "vitest";
-import { MAX_NOTES_PER_CLIP } from "@composer/desktop/shared/project-file";
-import { DEMO_PROJECT } from "@/lib/project";
+import { MAX_NOTES_PER_CLIP } from "@composer/song/project-file";
+import { DEMO_PROJECT } from "@composer/song";
 import { MidiImportError, readMidiFile } from "./import";
 
 const PPQ = 480;

@@ -1,4 +1,4 @@
-import { createTrackInsert, type TrackInserts } from "@composer/desktop/shared/track-inserts";
+import { createTrackInsert, type TrackInserts } from "@composer/song/track-inserts";
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import {
   clearAutomationPointSelection,

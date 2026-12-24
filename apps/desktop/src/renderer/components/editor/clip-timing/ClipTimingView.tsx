@@ -4,13 +4,13 @@ import { useId, useRef, type KeyboardEvent, type RefObject } from "react";
 import {
   countedBeatLength,
   type TimeSignature,
-} from "@composer/desktop/shared/time-signature";
+} from "@composer/song/time-signature";
 import type { ClipTimingEdits } from "@/hooks/useClipTiming";
 import type { ClipTimingZoom } from "@/hooks/useClipTimingZoom";
-import { isMoved, nearestLine } from "@/lib/audio/clip-timing";
+import { isMoved, nearestLine } from "@composer/song/clip-timing";
 import { hitPlace, type ClipTimeline } from "@/lib/editor/clip-timeline";
 import { beatGridBackground, beatToPx, pointerXToContentPx, pxToBeat } from "@/lib/editor/zoom";
-import type { AudioClip } from "@/lib/project";
+import type { AudioClip } from "@composer/song";
 import { AudioClipWaveform } from "../AudioClipWaveform";
 import { PianoRollPlayhead } from "../piano-roll/PianoRollPlayhead";
 import { ClipTimingRuler } from "./ClipTimingRuler";

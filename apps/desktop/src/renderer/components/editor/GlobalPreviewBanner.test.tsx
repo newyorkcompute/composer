@@ -8,8 +8,8 @@ import { GlobalPreviewBanner } from "./GlobalPreviewBanner";
 import {
   analyzeGridDurationDrift,
   buildAudioClipAlignment,
-} from "@composer/desktop/shared/audio-clip-alignment";
-import { DEMO_PROJECT, DEFAULT_AUDIO_CLIP_FIELDS, type PreviewTransaction } from "@/lib/project";
+} from "@composer/song/audio-clip-alignment";
+import { DEMO_PROJECT, DEFAULT_AUDIO_CLIP_FIELDS, type PreviewTransaction } from "@composer/song";
 
 function alignedPreview(): PreviewTransaction {
   const overrun = analyzeGridDurationDrift({

@@ -3,8 +3,8 @@ import "../../../test/setup-react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { SoftwareKeyboardState } from "@/hooks/useSoftwareKeyboard";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import type { Project } from "@/lib/project";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import type { Project } from "@composer/song";
 import { SoftwareKeyboard } from "./SoftwareKeyboard";
 
 let project: Project = DEMO_PROJECT;

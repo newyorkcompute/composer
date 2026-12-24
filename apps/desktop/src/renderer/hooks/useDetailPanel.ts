@@ -8,7 +8,7 @@ import {
   type DetailView,
 } from "@/lib/editor/detail-track";
 import { createSelectChannelSelection } from "@/lib/editor/track-list";
-import type { Project, StoreAction } from "@/lib/project";
+import type { Project, StoreAction } from "@composer/song";
 
 /** What the bottom panel shows, and whether it is open. */
 export function useDetailPanel(project: Project, dispatch: (action: StoreAction) => void) {

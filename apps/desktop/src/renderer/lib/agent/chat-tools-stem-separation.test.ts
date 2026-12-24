@@ -3,8 +3,8 @@ import {
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
-} from "@/lib/project";
-import { createInitialStore, resolveProject } from "@/lib/project/store";
+} from "@composer/song";
+import { createInitialStore, resolveProject } from "@composer/song/store";
 import {
   clearPendingPreviewAssets,
   executeChatTool,

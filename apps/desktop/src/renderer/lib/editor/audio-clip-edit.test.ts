@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { AudioClip } from "@/lib/project";
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
+import type { AudioClip } from "@composer/song";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 import {
   audioClipSourceEndBeats,
   audioClipSourceStartBeats,
@@ -16,7 +16,7 @@ import {
   trimAudioClipEnd,
   trimAudioClipStart,
 } from "./audio-clip-edit";
-import { CLIP_SNAP_BEATS } from "./clip-edit";
+import { CLIP_SNAP_BEATS } from "@composer/song/clip-edit";
 
 const baseClip: AudioClip = {
   id: "clip-audio",

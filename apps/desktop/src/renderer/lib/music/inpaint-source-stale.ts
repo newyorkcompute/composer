@@ -1,6 +1,6 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import type { InpaintClipContext } from "@composer/desktop/shared/music-inpaint-range";
-import type { AudioClip, Project } from "@/lib/project";
+import type { AudioClip, Project } from "@composer/song";
 import { toInpaintClipContext } from "./inpaint-selection";
 
 export interface InpaintSourceSnapshot extends InpaintClipContext {

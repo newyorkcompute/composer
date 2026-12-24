@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
-import { trackVolumeDbToLinear } from "@/lib/audio/track-volume";
-import { DEMO_PROJECT, type Track, type TrackAutomationLane } from "@/lib/project";
-import { createInitialStore, projectReducer } from "@/lib/project/store";
+import { trackVolumeDbToLinear } from "@composer/song/track-volume";
+import { DEMO_PROJECT, type Track, type TrackAutomationLane } from "@composer/song";
+import { createInitialStore, projectReducer } from "@composer/song/store";
 import { AGENT_TOOL_DEFINITIONS } from "@composer/desktop/shared/agent-tools";
-import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
+import { createTrackInsert } from "@composer/song/track-inserts";
 
 const DRUMS = "trk-drums";
 const CHORDS = "trk-chords";

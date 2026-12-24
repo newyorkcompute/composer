@@ -1,5 +1,5 @@
 import type { PreviewDiscardedByMainEvent } from "../../../shared/ipc";
-import type { StoreAction } from "@/lib/project";
+import type { StoreAction } from "@composer/song";
 import { discardActivePreviewInRenderer } from "./preview-actions";
 
 export function parsePreviewDiscardedByMainEvent(

@@ -2,7 +2,7 @@ import {
   barBeats,
   countedBeatLength,
   type TimeSignature,
-} from "@composer/desktop/shared/time-signature";
+} from "@composer/song/time-signature";
 
 export const DEFAULT_PIXELS_PER_BEAT = 24;
 export const DEFAULT_TRACK_ROW_HEIGHT = 60;

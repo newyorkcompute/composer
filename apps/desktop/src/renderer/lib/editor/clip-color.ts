@@ -1,5 +1,5 @@
-import type { ClipId, Project, ProjectPatch, TrackId } from "@/lib/project";
-import { SECTION_COLOR_SWATCHES } from "./section-edit";
+import type { ClipId, Project, ProjectPatch, TrackId } from "@composer/song";
+import { SECTION_COLOR_SWATCHES } from "@composer/song/section-edit";
 
 /** Arrangement clip / loop color swatches (same palette as sections). */
 export const CLIP_COLOR_SWATCHES = SECTION_COLOR_SWATCHES;

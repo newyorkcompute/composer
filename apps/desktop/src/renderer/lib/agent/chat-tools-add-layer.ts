@@ -1,21 +1,21 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import type { MusicLayerResult } from "@composer/desktop/shared/music-layer-schema";
 import {
   analyzeGridDurationDrift,
   buildAudioClipAlignment,
-} from "@composer/desktop/shared/audio-clip-alignment";
-import { formatBars } from "@composer/desktop/shared/format-bars";
+} from "@composer/song/audio-clip-alignment";
+import { formatBars } from "@composer/song/format-bars";
 import {
   assembleClipGenerationMetadata,
   MAX_GENERATION_PROMPT_LENGTH,
-} from "@composer/desktop/shared/music-generation-provenance";
+} from "@composer/song/music-generation-provenance";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import { MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { placeTake } from "@/lib/agent/chat-tools-takes";
-import { fitClipWithinProject } from "@/lib/editor/clip-edit";
-import { barRangesEqual } from "@/lib/editor/section-edit";
+import { fitClipWithinProject } from "@composer/song/clip-edit";
+import { barRangesEqual } from "@composer/song/section-edit";
 import { resolveTakeClip, takeBarRange } from "@/lib/music/add-generated-take";
 import type { CutLayer, CutLayerInput } from "@/lib/music/cut-layer";
 import {
@@ -44,9 +44,9 @@ import {
   type AudioClip,
   type BarRange,
   type Project,
-} from "@/lib/project";
-import { resolveProject } from "@/lib/project/store";
-import { mergeIntoPreview } from "@/lib/project/preview-transaction";
+} from "@composer/song";
+import { resolveProject } from "@composer/song/store";
+import { mergeIntoPreview } from "@composer/song/preview-transaction";
 
 const MAX_UNREPORTED_GAP_SECONDS = 0.25;
 /** A name that keeps the track out of later uploads, since Lyria refuses vocals. */

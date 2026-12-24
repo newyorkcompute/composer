@@ -3,7 +3,7 @@
 import {
   barBeats,
   type TimeSignature,
-} from "@composer/desktop/shared/time-signature";
+} from "@composer/song/time-signature";
 import {
   DEFAULT_AUDIO_GAIN,
   gainToDb,
@@ -12,7 +12,7 @@ import {
   forwardSourceOffsetBeats,
   isAudioClipLooping,
   type AudioClip,
-} from "@/lib/project";
+} from "@composer/song";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import { AudioClipWaveform } from "./AudioClipWaveform";
 import { ClipTimingEditor } from "./clip-timing/ClipTimingEditor";

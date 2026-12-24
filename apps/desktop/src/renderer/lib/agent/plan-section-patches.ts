@@ -1,10 +1,10 @@
 import {
   explainAddSectionRejection,
   type AddSectionRejectionReason,
-} from "@/lib/project/section-mutations";
-import { applyPatches, createSectionId } from "@/lib/project/helpers";
-import { getActiveTake } from "@/lib/project/store";
-import type { Bar, Project, ProjectPatch, ProjectStore } from "@/lib/project/types";
+} from "@composer/song/section-mutations";
+import { applyPatches, createSectionId } from "@composer/song/helpers";
+import { getActiveTake } from "@composer/song/store";
+import type { Bar, Project, ProjectPatch, ProjectStore } from "@composer/song/types";
 
 export interface PlanChunkInput {
   text: string;

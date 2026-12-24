@@ -1,6 +1,6 @@
 import { Midi } from "@tonejs/midi";
-import { expandedMidiClipNotes, type Project } from "@/lib/project";
-import { getInstrument, resolveTrackInstrumentId } from "@/lib/audio/instruments";
+import { expandedMidiClipNotes, type Project } from "@composer/song";
+import { getInstrument, resolveTrackInstrumentId } from "@composer/song/instruments";
 
 export function projectHasExportableMidi(project: Project): boolean {
   for (const track of project.tracks) {

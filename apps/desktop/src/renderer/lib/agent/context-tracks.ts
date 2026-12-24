@@ -1,5 +1,5 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
-import type { BarRange, Project, Track } from "@/lib/project";
+import { barBeats } from "@composer/song/time-signature";
+import type { BarRange, Project, Track } from "@composer/song";
 import type { TrackSummary } from "@composer/desktop/shared/project-context-schema";
 import {
   MAX_CONTEXT_TRACKS,

@@ -1,0 +1,99 @@
+import { describe, expect, it } from "vitest";
+import { createProjectFile, parseProjectFile } from "./project-file";
+import {
+  addMidiClipTake,
+  createEmptyMidiTrack,
+  DEMO_PROJECT,
+  duplicateTrack,
+  removeMidiClipTakes,
+  selectMidiClipTake,
+  type MidiClip,
+  type Project,
+} from "./index";
+import { moveMidiClip } from "./clip-edit";
+import { createInitialStore, projectReducer } from "./store";
+
+const note = (id: string, pitch: number, startBeat = 8) => ({
+  id,
+  pitch,
+  startBeat,
+  durationBeats: 1,
+  velocity: 90,
+});
+const original: MidiClip = {
+  id: "clip",
+  trackId: "track",
+  name: "Recording",
+  startBeat: 8,
+  durationBeats: 4,
+  locked: false,
+  notes: [note("a", 60)],
+};
+const clip = addMidiClipTake(addMidiClipTake(original, [note("b", 62)]), [
+  note("c", 64),
+  note("d", 65, 11),
+]);
+
+const track = { ...createEmptyMidiTrack("Keys"), id: "track", clips: [clip] };
+const project: Project = { ...DEMO_PROJECT, tracks: [track] };
+
+describe("MIDI clip takes", () => {
+  it("plays a new take and keeps the earlier ones, with their edits", () => {
+    expect(clip).toMatchObject({ take: { number: 3 }, notes: [{ id: "c" }, { id: "d" }] });
+    const edited = { ...clip, notes: [note("c", 70)] };
+    expect(selectMidiClipTake(selectMidiClipTake(edited, 1), 3).notes).toEqual(edited.notes);
+    expect(selectMidiClipTake(clip, 9)).toBe(clip);
+  });
+
+  it("moves other takes with the clip, and cuts them to its length", () => {
+    const moved = moveMidiClip(selectMidiClipTake(clip, 1), 8, 64);
+    expect(selectMidiClipTake(moved, 3).notes).toMatchObject([
+      { startBeat: 16 },
+      { startBeat: 19 },
+    ]);
+    const shorter = { ...moved, durationBeats: 3 };
+    expect(selectMidiClipTake(shorter, 3).notes).toMatchObject([{ startBeat: 16 }]);
+  });
+
+  it("moves to the newest take left when the playing one goes", () => {
+    expect(removeMidiClipTakes(clip, [3])).toMatchObject({
+      take: { number: 2 },
+      notes: [{ id: "b" }],
+      otherTakes: [{ number: 1 }],
+    });
+    expect(removeMidiClipTakes(clip, [1, 2]).otherTakes).toBeUndefined();
+    expect(removeMidiClipTakes(clip, [1, 2, 3])).toBe(clip);
+  });
+
+  it("gives a duplicated track note ids of its own", () => {
+    const copy = duplicateTrack(track, { includeContent: true });
+    const [copied] = copy.clips as MidiClip[];
+    expect(copied!.otherTakes!.map(({ notes }) => notes[0]!.id)).not.toEqual(["a", "b"]);
+  });
+
+  it("switches in the store without an undo step, and lets go of the old notes", () => {
+    const selection = { ...project.selection, clipIds: ["clip"], noteIds: ["c"] };
+    const store = createInitialStore({ ...project, selection });
+    const next = projectReducer(store, {
+      type: "SELECT_CLIP_TAKE",
+      clipId: "clip",
+      takeNumber: 2,
+    });
+    expect(next.committed.tracks[0]!.clips[0]).toMatchObject({ take: { number: 2 } });
+    expect(next.committed.selection).toMatchObject({ clipIds: ["clip"], noteIds: [] });
+    expect(next.past).toHaveLength(0);
+
+    const kept = projectReducer(next, {
+      type: "REMOVE_CLIP_TAKES",
+      clipId: "clip",
+      takeNumbers: [1, 3],
+    });
+    expect(kept.committed.tracks[0]!.clips[0]).toMatchObject({ notes: [{ id: "b" }] });
+    expect(kept.past).toHaveLength(1);
+  });
+
+  it("survives saving and opening", () => {
+    const opened = parseProjectFile(JSON.parse(JSON.stringify(createProjectFile(project))));
+    expect(opened.project.tracks[0]!.clips[0]).toEqual(clip);
+  });
+});

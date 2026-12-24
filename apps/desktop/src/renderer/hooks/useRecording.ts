@@ -1,6 +1,6 @@
 "use client";
 
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AudioRecorder } from "@/lib/audio/audio-recorder";
 import {

@@ -29,7 +29,7 @@ import {
   type ProjectPatch,
   type ProjectStore,
   type TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 
 export type { EditNotesOp };
 

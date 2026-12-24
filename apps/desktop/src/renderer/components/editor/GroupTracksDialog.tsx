@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { resolveTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
-import { groupTracks, type Project, type TrackGroup, type TrackId } from "@/lib/project";
+import { groupTracks, type Project, type TrackGroup, type TrackId } from "@composer/song";
 
 type GroupChoice = { name: string; trackIds: TrackId[] };
 

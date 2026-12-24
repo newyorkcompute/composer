@@ -1,10 +1,5 @@
 import { MAX_IMPORT_FILE_BYTES } from "./import-limits";
-
-/** Maximum length of provider-assigned song/request identifiers. */
-export const MAX_PROVIDER_ID_LENGTH = 128;
-
-/** Maximum word-timestamp entries per generation metadata payload. */
-export const MAX_WORD_TIMESTAMP_COUNT = 500;
+import { MAX_PROVIDER_ID_LENGTH, MAX_WORD_TIMESTAMP_COUNT } from "@composer/song/music-generation-provenance";
 
 /** Maximum base64 characters in a single audio chunk event. */
 export const MAX_DETAILED_STREAM_BASE64_CHUNK_CHARS = 8 * 1024 * 1024;
@@ -43,16 +38,6 @@ export const MAX_DETAILED_STREAM_DECODED_AUDIO_BYTES = MAX_IMPORT_FILE_BYTES;
 
 /** Maximum serialized composition plan JSON characters. */
 export const MAX_DETAILED_STREAM_PLAN_JSON_CHARS = 256 * 1024;
-
-/** Maximum waveform preview samples (4 samples/sec × 10 minutes). */
-export const MAX_DETAILED_STREAM_WAVEFORM_SAMPLES = 4 * 600;
-
-export const MAX_SONG_METADATA_TITLE_LENGTH = 200;
-export const MAX_SONG_METADATA_DESCRIPTION_LENGTH = 2_000;
-export const MAX_SONG_METADATA_GENRE_COUNT = 20;
-export const MAX_SONG_METADATA_GENRE_LENGTH = 64;
-export const MAX_SONG_METADATA_LANGUAGE_COUNT = 10;
-export const MAX_SONG_METADATA_LANGUAGE_LENGTH = 32;
 
 export const MAX_DETAILED_STREAM_WORD_TIMESTAMPS = MAX_WORD_TIMESTAMP_COUNT;
 

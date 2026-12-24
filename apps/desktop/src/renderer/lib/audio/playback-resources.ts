@@ -1,5 +1,5 @@
 import * as Tone from "tone";
-import type { AudioClip, Track } from "@/lib/project";
+import type { AudioClip, Track } from "@composer/song";
 import { assetByteCache } from "./asset-byte-cache";
 import {
   clipAudioRenderKey,

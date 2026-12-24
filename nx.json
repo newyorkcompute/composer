@@ -15,6 +15,7 @@
       "{workspaceRoot}/package.json",
       "{workspaceRoot}/package-lock.json",
       "{workspaceRoot}/tsconfig.base.json",
+      "{workspaceRoot}/eslint.shared.mjs",
       "{workspaceRoot}/components.json",
       "{workspaceRoot}/.nvmrc",
       "{workspaceRoot}/.github/workflows/desktop.yml",

@@ -17,8 +17,8 @@ vi.mock("electron", () => ({
   net: { fetch: vi.fn() },
 }));
 
-import { DEMO_PROJECT } from "../renderer/lib/project";
-import { createProjectFile } from "../shared/project-file";
+import { DEMO_PROJECT } from "@composer/song";
+import { createProjectFile } from "@composer/song/project-file";
 import { PROJECT_FILENAME } from "./recovery-autosave";
 import { createTestProjectService } from "../test/project-service";
 import { openRecentProject, markPreviewDiscardedOnMain } from "./open-recent-project";

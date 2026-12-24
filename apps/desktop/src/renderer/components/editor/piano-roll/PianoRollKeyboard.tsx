@@ -7,7 +7,7 @@ import {
   cNoteLabel,
   pitchToY,
 } from "@/lib/editor/piano-roll";
-import type { NoteName, ScaleName } from "@/lib/project";
+import type { NoteName, ScaleName } from "@composer/song";
 import { cn } from "@/lib/utils";
 import { pianoRollRowClassName } from "./piano-roll-ui";
 

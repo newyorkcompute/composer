@@ -15,7 +15,7 @@ import {
 } from "@/lib/editor/clip-context-menu-actions";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
-import type { AudioClip, Track } from "@/lib/project";
+import type { AudioClip, Track } from "@composer/song";
 import { ClipContextMenuAudioGroup } from "./ClipContextMenuAudioGroup";
 import { ClipContextMenuColorGroup } from "./ClipContextMenuColorGroup";
 import { ClipContextMenuEditGroup } from "./ClipContextMenuEditGroup";

@@ -1,5 +1,5 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
-import type { AudioClip, BarRange, Project, TrackId } from "@/lib/project";
+import { barBeats } from "@composer/song/time-signature";
+import type { AudioClip, BarRange, Project, TrackId } from "@composer/song";
 import type { AudioReferenceConditioningTarget } from "./audio-reference-conditioning-preview";
 import { resolveReferenceConditioningTargetForClip } from "./reference-conditioning-selection";
 

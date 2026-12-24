@@ -8,7 +8,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import type { AudioClip } from "@/lib/project";
+import type { AudioClip } from "@composer/song";
 
 interface AudioEditorHeaderProps {
   viewTabs: ReactNode;

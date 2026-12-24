@@ -17,7 +17,7 @@ import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
 import { isRecordActive } from "@/lib/audio/record-lock";
 import { ipcErrorMessage } from "@/lib/ipc-error-message";
 import { exportProjectMidi, projectHasExportableMidi } from "@/lib/midi/io";
-import { endAtLastClip } from "@/lib/project/song-end";
+import { endAtLastClip } from "@composer/song/song-end";
 import { assertExportStemBatch, assertExportWavSize } from "../../shared/import-limits";
 import { usePlayback } from "./usePlayback";
 import { useProjectContent } from "./useProjectStore";

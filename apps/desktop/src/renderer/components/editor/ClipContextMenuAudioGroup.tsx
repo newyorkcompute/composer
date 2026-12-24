@@ -10,8 +10,8 @@ import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import {
   formatSemitones,
 } from "@/lib/editor/audio-clip-edit-labels";
-import { SNAP_GRIDS } from "@/lib/editor/snap-grid";
-import type { AudioClip } from "@/lib/project";
+import { SNAP_GRIDS } from "@composer/song/snap-grid";
+import type { AudioClip } from "@composer/song";
 
 export function ClipContextMenuAudioGroup({
   clip,

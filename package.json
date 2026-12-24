@@ -20,19 +20,20 @@
   },
   "packageManager": "npm@11.21.3",
   "workspaces": [
-    "apps/*"
+    "apps/*",
+    "packages/*"
   ],
   "scripts": {
     "dev": "nx run desktop:dev",
     "build": "nx run desktop:package",
     "start": "nx run desktop:dev",
-    "lint": "nx run desktop:lint",
+    "lint": "nx run-many -t lint",
     "knip": "knip",
     "doctor": "nx run desktop:doctor",
-    "test": "nx run desktop:test",
-    "test:changed": "nx run desktop:test-changed --output-style=static",
-    "test:coverage": "nx run desktop:test-coverage",
-    "typecheck": "nx run desktop:typecheck",
+    "test": "nx run-many -t test",
+    "test:changed": "nx run-many -t test-changed --output-style=static",
+    "test:coverage": "nx run-many -t test-coverage",
+    "typecheck": "nx run-many -t typecheck",
     "doctor:changed": "nx run desktop:doctor-changed",
     "smoke": "nx run desktop:smoke",
     "smoke:packaged": "nx run desktop:smoke-packaged",
@@ -42,7 +43,8 @@
     "prepare": "husky"
   },
   "lint-staged": {
-    "apps/desktop/**/*.{ts,tsx,mjs,css}": "eslint --config apps/desktop/eslint.config.mjs --max-warnings=0"
+    "apps/desktop/**/*.{ts,tsx,mjs,css}": "eslint --config apps/desktop/eslint.config.mjs --max-warnings=0",
+    "packages/song/**/*.ts": "eslint --config packages/song/eslint.config.mjs --max-warnings=0"
   },
   "allowScripts": {
     "fs-xattr@0.3.1": true,

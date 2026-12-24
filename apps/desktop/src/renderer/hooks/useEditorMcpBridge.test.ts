@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { McpToolCallRequest } from "../../shared/mcp";
 import { getComposerChatBusy } from "@/lib/preview/composer-chat-activity";
-import { createInitialStore } from "@/lib/project";
+import { createInitialStore } from "@composer/song";
 import { useEditorMcpBridge } from "./useEditorMcpBridge";
 
 const dispatch = vi.fn();

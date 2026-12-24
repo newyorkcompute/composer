@@ -4,9 +4,9 @@ import type { KeyboardEvent, PointerEvent } from "react";
 import { GripVertical, Power, X } from "lucide-react";
 import { EditorButton } from "@/components/ui/editor-chrome";
 import { hzToPosition, positionToHz } from "@/lib/editor/hz-scale";
-import { formatTrackInsertParamValue } from "@composer/desktop/shared/track-insert-format";
+import { formatTrackInsertParamValue } from "@composer/song/track-insert-format";
 import { cn } from "@/lib/utils";
-import type { TrackAutomation } from "@composer/desktop/shared/track-automation";
+import type { TrackAutomation } from "@composer/song/track-automation";
 import {
   defaultInsertParams,
   TRACK_INSERT_LABELS,
@@ -14,7 +14,7 @@ import {
   updateTrackInsert,
   type TrackInsert,
   type TrackInsertParamSpec,
-} from "@composer/desktop/shared/track-inserts";
+} from "@composer/song/track-inserts";
 import { AutomateButton } from "./AutomateButton";
 import { DeviceParamSlider } from "./DeviceParamSlider";
 import { EqEditor } from "./EqEditor";

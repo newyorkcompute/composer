@@ -1,4 +1,4 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import {
   buildImportedAudioApply,
   buildMidiFileApply,
@@ -11,7 +11,7 @@ import {
   resolveBatchFileOptions,
 } from "@/lib/editor/drop-import-batch";
 import type { DropImportOptions } from "@/lib/editor/drop-import-options";
-import { fitClipWithinProject } from "@/lib/editor/clip-edit";
+import { fitClipWithinProject } from "@composer/song/clip-edit";
 import { matchLoopTempo } from "@/lib/editor/match-loop-tempo";
 import {
   isImportStale,
@@ -27,9 +27,9 @@ import {
   type ProjectPatch,
   type StoreAction,
   type TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import { classifyImportFileName, type ImportFileKind } from "../../../shared/import-file-types";
-import { MAX_PROJECT_TRACKS } from "../../../shared/project-file";
+import { MAX_PROJECT_TRACKS } from "@composer/song/project-file";
 import {
   assertImportBatchSize,
   assertImportFileSize,

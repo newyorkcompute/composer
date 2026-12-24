@@ -2,7 +2,7 @@ import {
   barBeats,
   parseTimeSignature,
   timeSignatureLabel,
-} from "@composer/desktop/shared/time-signature";
+} from "@composer/song/time-signature";
 import {
   isAgentToolName,
   type AgentToolCallName,
@@ -13,7 +13,7 @@ import { runWriteMidi, type WriteMidiInput } from "@/lib/agent/chat-tools-write-
 import { buildProjectOverview } from "@/lib/agent/project-overview";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
 import { buildQueryFingerprint } from "@composer/desktop/shared/query-fingerprint";
-import { findMidiClipById, findTrack } from "@/lib/project";
+import { findMidiClipById, findTrack } from "@composer/song";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import {
   buildElevenLabsMusicPrompt,
@@ -24,7 +24,7 @@ import {
 } from "@/lib/music/elevenlabs-generation";
 import { cutReferenceUpload } from "@/lib/music/cut-reference-upload";
 import { MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
-import type { CompositionPlan } from "../../../shared/music-generation-schema";
+import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
   invokeMusicGenerate,
   invokeMusicGenerateWithReference,
@@ -72,7 +72,7 @@ import {
 } from "@/lib/music/inpaint-source-stale";
 import { importSplicedInpaint } from "@/lib/music/import-spliced-inpaint";
 import { toInpaintClipContext } from "@/lib/music/inpaint-selection";
-import { mergeIntoPreview } from "@/lib/project/preview-transaction";
+import { mergeIntoPreview } from "@composer/song/preview-transaction";
 import {
   createEmptyAudioTrack,
   createEmptyMidiTrack,
@@ -88,7 +88,7 @@ import {
   soundsUnlikeItsFile,
   resolveProject,
   sourceDurationForAudioClip,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   buildClipDeletePatches,
   buildRepeatClipPatches,

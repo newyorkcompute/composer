@@ -1,4 +1,4 @@
-import type { BarRange } from "@/lib/project/types";
+import type { BarRange } from "@composer/song/types";
 
 const MAX_FINGERPRINT_LENGTH = 512;
 const FNV_OFFSET_BASIS_64 = 0xcbf29ce484222325n;

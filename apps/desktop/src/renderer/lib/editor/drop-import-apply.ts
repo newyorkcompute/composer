@@ -1,5 +1,5 @@
-import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
-import { instrumentIdForMidiFileTrack } from "@/lib/audio/instruments";
+import type { AudioClipAlignment } from "@composer/song/audio-clip-alignment";
+import { instrumentIdForMidiFileTrack } from "@composer/song/instruments";
 import type { MidiFilePart } from "@/lib/midi/import";
 import {
   createClipId,
@@ -14,7 +14,7 @@ import {
   type ProjectPatch,
   type Selection,
   type TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import type { DropImportOptions } from "./drop-import-options";
 
 /** Where a file landed. The track is left out when the file is spread over several. */

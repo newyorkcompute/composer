@@ -4,7 +4,7 @@ import {
   BEAT_DETECTION_HIGH_CONFIDENCE_THRESHOLD,
   BEAT_DETECTION_MIN_TRANSIENTS_FOR_STRETCH,
   UNAVAILABLE_BEAT_DETECTION_EVIDENCE,
-} from "@composer/desktop/shared/audio-clip-alignment";
+} from "@composer/song/audio-clip-alignment";
 import {
   createAudioAnalysisRequestKey,
   type AudioAnalysisCacheEntry,

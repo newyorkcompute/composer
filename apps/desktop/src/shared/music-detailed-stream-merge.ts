@@ -1,12 +1,12 @@
 import {
   MAX_DETAILED_STREAM_WAVEFORM_SAMPLES,
-  MAX_DETAILED_STREAM_WORD_TIMESTAMPS,
   MAX_SONG_METADATA_GENRE_COUNT,
   MAX_SONG_METADATA_GENRE_LENGTH,
   MAX_SONG_METADATA_LANGUAGE_COUNT,
   MAX_SONG_METADATA_LANGUAGE_LENGTH,
-} from "./music-detailed-stream-constants";
-import type { WordTimestamp } from "./music-generation-provenance";
+} from "@composer/song/music-generation-provenance";
+import { MAX_DETAILED_STREAM_WORD_TIMESTAMPS } from "./music-detailed-stream-constants";
+import type { WordTimestamp } from "@composer/song/music-generation-provenance";
 
 export type StreamSongMetadata = {
   title?: string;

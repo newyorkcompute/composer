@@ -1,14 +1,17 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
-import { fitClipWithinProject } from "@/lib/editor/clip-edit";
+import { barBeats } from "@composer/song/time-signature";
+import { fitClipWithinProject } from "@composer/song/clip-edit";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
-import type { BarRange, Project } from "@/lib/project";
+import type { BarRange, Project } from "@composer/song";
 import {
   estimateBarsFromDurationMs,
   exceedsPlacementBars,
   getUnsupportedPlanMessage,
   validateGenerationOnlyPlan,
 } from "@composer/desktop/shared/composition-plan-editor-model";
-import type { CompositionPlan, CompositionPlanGenerationChunk } from "@composer/desktop/shared/music-generation-schema";
+import type {
+  CompositionPlan,
+  CompositionPlanGenerationChunk,
+} from "@composer/song/composition-plan";
 
 export interface CompositionPlanPreflightInput {
   project: Project;

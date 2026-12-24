@@ -1,4 +1,4 @@
-import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
+import { createTrackInsert } from "@composer/song/track-inserts";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const transport = vi.hoisted(() => ({
@@ -129,9 +129,9 @@ import {
   evaluateAutomationAtBeat,
   MAX_AUTOMATION_POINTS_PER_LANE,
   MAX_AUTOMATION_SCHEDULE_POINTS,
-} from "@composer/desktop/shared/track-automation";
-import { cloneProject, barsToBeats } from "@/lib/project";
-import { DEMO_PROJECT } from "@/lib/project/demo";
+} from "@composer/song/track-automation";
+import { cloneProject, barsToBeats } from "@composer/song";
+import { DEMO_PROJECT } from "@composer/song/demo";
 import { buildBounceSchedule } from "./bounce-schedule";
 import { testCaptureBounceTrackAutomationEventsFromSchedule } from "./bounce-engine";
 import { playbackEngine } from "./playback-engine";

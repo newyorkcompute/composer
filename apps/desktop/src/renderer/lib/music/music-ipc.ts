@@ -1,5 +1,5 @@
+import type { CompositionPlan } from "@composer/song/composition-plan";
 import type {
-  CompositionPlan,
   MusicGenerationRequestInput,
   MusicPlanRequestInput,
 } from "../../../shared/music-generation-schema";

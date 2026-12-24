@@ -6,11 +6,11 @@ import userEvent from "@testing-library/user-event";
 import type { UIMessage } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
-import { compositionPlanSchema } from "@composer/desktop/shared/music-generation-schema";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
+import { compositionPlanSchema } from "@composer/song/composition-plan";
 import { resetMusicProviderSelectionForTest } from "@/hooks/music-provider-selection";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { createInitialStore } from "@/lib/project/store";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { createInitialStore } from "@composer/song/store";
 
 const mockUseComposerChat = vi.fn();
 const mockUseProjectStore = vi.fn();

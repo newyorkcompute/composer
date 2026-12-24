@@ -5,13 +5,13 @@ import type {
   MidiClip,
   ProjectPatch,
   Track,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   moveClipGroup,
   resolveDestinationTrack,
   type ClipGroupItem,
   type DestinationTrackRef,
-} from "./clip-edit";
+} from "@composer/song/clip-edit";
 import type { MovePreviewEntry } from "./clip-geometric-preview";
 
 export function destinationTracksFromProject(

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MidiClip, Track } from "@/lib/project";
+import type { MidiClip, Track } from "@composer/song";
 import {
   areTrackRowPropsEqual,
   createOpenTrackSelection,

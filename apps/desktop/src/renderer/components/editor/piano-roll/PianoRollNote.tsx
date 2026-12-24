@@ -8,7 +8,7 @@ import {
 import { midiPitchLabel, pitchToY } from "@/lib/editor/piano-roll";
 import { hitTestNoteEdge } from "@/lib/editor/piano-roll-note-edit";
 import { beatToPx } from "@/lib/editor/zoom";
-import type { MidiNote } from "@/lib/project";
+import type { MidiNote } from "@composer/song";
 import { cn } from "@/lib/utils";
 
 export type PianoRollNoteProps = {

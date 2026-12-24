@@ -1,6 +1,6 @@
 # Composer
 
-An AI desktop DAW: Electron, React, and Tone.js, in one app at `apps/desktop`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
+An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, and the song format with its editing rules is in `packages/song`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
 
 - Audio comes first. Don't expand the MIDI features unless asked.
 - Prefer a simple, smooth experience over more options.
@@ -27,7 +27,7 @@ Run tasks from the repo root with `npm run <task>`: `dev`, `test`, `typecheck`, 
 - **Commit:** lint on the staged files.
 - **Push:** `typecheck`, `knip`, `doctor:changed`, which blocks new React Doctor warnings, and `test:changed`, which runs the tests related to your changes.
 - **Pull request:** lint, the push checks, all unit tests and the song tests. This is what a merge waits for, because hooks can be skipped.
-- **Nightly on `main`, if it changed:** everything, plus `test:coverage`, which fails below the limits in `apps/desktop/vitest.config.ts`, and `audit:ui`. Merges to `main` don't start a run of their own.
+- **Nightly on `main`, if it changed:** everything, plus `test:coverage`, which fails below the limits in each project's `vitest.config.ts`, and `audit:ui`. Merges to `main` don't start a run of their own.
 
 `npm run knip` finds unused code. CI fails on unused files and on unused or unlisted dependencies. Unused exports only warn for now. Before deleting a finding, check that nothing loads it by name; if something does, tell Knip about it in `knip.jsonc`.
 
@@ -40,6 +40,14 @@ After a change to playback, export, import or project files, run `npm run test:s
 After an interface change, run `npm run audit:ui`. Pull requests don't run it, so a problem you miss shows up only that night. It scores accessibility and load speed with axe and Lighthouse and fails on new findings. The `ui-audit` skill explains the results. Add a scene for each new panel, menu or dialog.
 
 Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making real ones.
+
+# Song package
+
+`packages/song` holds the project file format, the `Project` type and the rules for editing a song. Import it as `@composer/song`, or one file as `@composer/song/<file>`.
+
+- It has to run in a browser, in Node and beside a native audio engine, so it has no React, Tone, DOM, Node or Electron code, and `zod` is its only dependency. Its type check has no types for those, so using them fails.
+- Pixels, pointers and CSS belong to the app. Split a function that mixes them with song rules.
+- The app imports the package, never the other way around. Lint checks that.
 
 # Colors
 

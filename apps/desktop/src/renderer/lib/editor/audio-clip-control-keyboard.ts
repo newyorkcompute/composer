@@ -1,4 +1,4 @@
-import { sourceDurationForAudioClip, type AudioClip, type Beat } from "@/lib/project";
+import { sourceDurationForAudioClip, type AudioClip, type Beat } from "@composer/song";
 import {
   MIN_CLIP_DURATION_BEATS,
   resizeAudioClipLoop,

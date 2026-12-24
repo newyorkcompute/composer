@@ -1,7 +1,7 @@
 import { trackAtRow, type ArrangementRow } from "@/lib/editor/arrangement-rows";
-import { projectEndBeat, snapBeatForMode, type SnapMode } from "@/lib/editor/clip-edit";
+import { projectEndBeat, snapBeatForMode, type SnapMode } from "@composer/song/clip-edit";
 import { resolveDropImportPlacement } from "@/lib/editor/drop-import-position";
-import type { Beat, ElevenLabsAudioGenerationMetadata, TrackId } from "@/lib/project";
+import type { Beat, ElevenLabsAudioGenerationMetadata, TrackId } from "@composer/song";
 
 export type ArrangementDropGuide = {
   startBeat: Beat;

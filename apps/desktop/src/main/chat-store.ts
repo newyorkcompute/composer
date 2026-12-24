@@ -1,7 +1,7 @@
 import { cp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { Project } from "../renderer/lib/project";
+import type { Project } from "@composer/song";
 
 import {
   storedChatSchema,

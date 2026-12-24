@@ -1,6 +1,6 @@
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
-import { resolveProject } from "@/lib/project";
-import { describeProjectChanges } from "@/lib/project/describe-changes";
+import { resolveProject } from "@composer/song";
+import { describeProjectChanges } from "@composer/song/describe-changes";
 
 /** One request can touch hundreds of clips, and the model reads this too. */
 const MAX_CHANGES = 12;

@@ -1,4 +1,4 @@
-import type { Track } from "@/lib/project/types";
+import type { Track } from "@composer/song/types";
 import type { BounceTrackChannel } from "./bounce-schedule";
 import {
   buildTrackAutomationSchedule,
@@ -6,7 +6,7 @@ import {
   type TrackAutomationLane,
   type TrackAutomationSchedule,
   type TrackAutomationScheduleKnotMethod,
-} from "@composer/desktop/shared/track-automation";
+} from "@composer/song/track-automation";
 
 export type AutomationParamKind = "volume" | "pan";
 

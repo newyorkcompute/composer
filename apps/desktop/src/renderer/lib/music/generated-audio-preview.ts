@@ -1,5 +1,5 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
-import { fitClipWithinProject } from "@/lib/editor/clip-edit";
+import { barBeats } from "@composer/song/time-signature";
+import { fitClipWithinProject } from "@composer/song/clip-edit";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
@@ -17,7 +17,7 @@ import {
   type AudioClipAlignmentMode,
   type BeatDetectionEvidence,
   type CompactAlignmentSummary,
-} from "@composer/desktop/shared/audio-clip-alignment";
+} from "@composer/song/audio-clip-alignment";
 import {
   detectGeneratedAudioBeatEvidence,
   type DetectGeneratedAudioBeatEvidenceInput,
@@ -32,9 +32,9 @@ import {
   type PreviewTake,
   type Project,
   type ProjectPatch,
-} from "@/lib/project";
-import { assembleClipGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+} from "@composer/song";
+import { assembleClipGenerationMetadata } from "@composer/song/music-generation-provenance";
+import type { CompositionPlan } from "@composer/song/composition-plan";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import { buildGenerationSuccessMetadata } from "@/lib/music/audio-generation-preview";
 import { registerPendingPreviewAsset } from "@/lib/music/pending-preview-assets";

@@ -2,7 +2,7 @@
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createInitialStore, DEMO_PROJECT } from "@/lib/project";
+import { createInitialStore, DEMO_PROJECT } from "@composer/song";
 import { usePlayback } from "./usePlayback";
 
 const {

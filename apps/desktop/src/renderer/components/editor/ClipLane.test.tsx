@@ -12,7 +12,7 @@ import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands
 import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
 import { PreviewActionsProvider } from "@/hooks/PreviewActionsProvider";
 import { ProjectStoreProvider, useProjectStore } from "@/hooks/useProjectStore";
-import { createEmptyMidiTrack, type MidiClip } from "@/lib/project";
+import { createEmptyMidiTrack, type MidiClip } from "@composer/song";
 import { ClipLane } from "./ClipLane";
 
 vi.mock("@/lib/audio/playback-engine", async (importOriginal) => {

@@ -1,4 +1,4 @@
-import { MAX_NOTES_PER_CLIP } from "@composer/desktop/shared/project-file";
+import { MAX_NOTES_PER_CLIP } from "@composer/song/project-file";
 import { hearNotes } from "@/lib/audio/hear-notes";
 import { PITCH_SAMPLE_RATE } from "@/lib/audio/pitch-track";
 import {
@@ -8,7 +8,7 @@ import {
   normalizeTrackName,
   type AudioClip,
   type MidiTrack,
-} from "@/lib/project";
+} from "@composer/song";
 import { readClipPass } from "./clip-pass-audio";
 
 const NOTE_VELOCITY = 90;

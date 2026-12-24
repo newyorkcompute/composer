@@ -1,6 +1,6 @@
 "use client";
 
-import { clipLyrics, type AudioClip } from "@/lib/project";
+import { clipLyrics, type AudioClip } from "@composer/song";
 
 /** The words sung in the take that is playing. */
 export function AudioEditorLyrics({ clip }: { clip: AudioClip }) {

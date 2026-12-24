@@ -1,5 +1,5 @@
 import * as Tone from "tone";
-import type { InstrumentId } from "./instruments";
+import type { InstrumentId } from "@composer/song/instruments";
 import { startPianoVoice, startSynthVoice, type NoteVoice } from "./note-voices";
 import { loadPiano } from "./piano-samples";
 import { SYNTH_PATCHES } from "./synth-patches";

@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import type { DetailView } from "@/lib/editor/detail-track";
-import type { DeviceChannel, Project, StoreAction, Track } from "@/lib/project";
+import type { DeviceChannel, Project, StoreAction, Track } from "@composer/song";
 import { AudioEditor } from "./AudioEditor";
 import { DetailViewTabs } from "./devices/DetailViewTabs";
 import { DevicesPanel } from "./devices/DevicesPanel";

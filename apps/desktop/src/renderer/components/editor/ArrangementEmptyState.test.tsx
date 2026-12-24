@@ -2,7 +2,7 @@
 import "../../../test/setup-react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { createEmptyAudioTrack, EMPTY_PROJECT, type Project } from "@/lib/project";
+import { createEmptyAudioTrack, EMPTY_PROJECT, type Project } from "@composer/song";
 import { ArrangementEmptyState } from "./ArrangementEmptyState";
 
 let project: Project = EMPTY_PROJECT;

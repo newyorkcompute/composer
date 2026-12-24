@@ -1,6 +1,6 @@
 "use client";
 
-import { barBeats, timeSignatureLabel } from "@composer/desktop/shared/time-signature";
+import { barBeats, timeSignatureLabel } from "@composer/song/time-signature";
 import { useMemo, useState } from "react";
 
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
@@ -16,8 +16,8 @@ import {
   type CompositionPlanEditorAction,
   type CompositionPlanEditorSession,
 } from "@composer/desktop/shared/composition-plan-editor-model";
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
-import type { Project } from "@/lib/project";
+import type { CompositionPlan } from "@composer/song/composition-plan";
+import type { Project } from "@composer/song";
 import { CompositionPlanChunkEditor } from "./CompositionPlanChunkEditor";
 import { CompositionPlanEditorAlerts } from "./CompositionPlanEditorAlerts";
 import { CompositionPlanEditorFooter } from "./CompositionPlanEditorFooter";

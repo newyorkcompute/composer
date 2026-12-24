@@ -11,7 +11,7 @@ import {
   projectPlaybackMixLoadKey,
   withRecordedTiming,
   type ProjectStore,
-} from "@/lib/project";
+} from "@composer/song";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectContent } from "./useProjectStore";
 

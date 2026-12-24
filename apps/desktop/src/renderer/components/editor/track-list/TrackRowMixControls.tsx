@@ -1,8 +1,8 @@
 "use client";
 
-import type { StoreAction, Track } from "@/lib/project";
+import type { StoreAction, Track } from "@composer/song";
 import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
-import { getAutomationLane } from "@composer/desktop/shared/track-automation";
+import { getAutomationLane } from "@composer/song/track-automation";
 import { PanKnob } from "./PanKnob";
 import { RowFader } from "./RowFader";
 

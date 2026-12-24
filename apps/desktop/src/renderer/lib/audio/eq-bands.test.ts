@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
+import { createTrackInsert } from "@composer/song/track-inserts";
 import { eqResponseDb } from "./eq-bands";
 
 const flat = createTrackInsert("eq", "eq");

@@ -12,19 +12,19 @@ import {
 import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWindowPointerSession";
 import {
   resizeSectionBounds,
-  resolveSectionReorderTargetIndex,
   sectionIndexInTimelineOrder,
   sectionRange,
   sortedProjectSections,
   type SectionResizeEdge,
-} from "@/lib/editor/section-edit";
+} from "@composer/song/section-edit";
+import { resolveSectionReorderTargetIndex } from "@/lib/editor/section-pointer";
 import {
   hideSectionReorderOverlay,
   paintSectionReorderOverlay,
   showSectionReorderOverlay,
 } from "@/lib/editor/section-reorder-overlay";
 import { pxToBeat } from "@/lib/editor/zoom";
-import type { Bar, Project, Section, SectionId, StoreAction } from "@/lib/project";
+import type { Bar, Project, Section, SectionId, StoreAction } from "@composer/song";
 
 const REORDER_DRAG_THRESHOLD_PX = 4;
 

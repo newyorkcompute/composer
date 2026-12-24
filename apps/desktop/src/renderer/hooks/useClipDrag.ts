@@ -9,15 +9,15 @@ import {
   type PointerEvent as ReactPointerEvent,
   type RefObject,
 } from "react";
+import { movePreviewFingerprint } from "@/lib/editor/move-preview-fingerprint";
 import {
-  movePreviewFingerprint,
   projectEndBeat,
   resizeMidiClipContent,
   resizeMidiClipLoop,
   snapBeatsForMode,
   type ClipGroupItem,
   type SnapMode,
-} from "@/lib/editor/clip-edit";
+} from "@composer/song/clip-edit";
 import {
   buildClipGroupArrangementMove,
   destinationTracksFromProject,
@@ -49,7 +49,7 @@ import type {
   StoreAction,
   Track,
   TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   buildBaselinePreviewMap,
   clearGeometricClipPreview,

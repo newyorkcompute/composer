@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@/lib/project";
+import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@composer/song";
 import { clipTimeline, formatPosition, hitPlace } from "./clip-timeline";
 
 const fourFour = { beatsPerBar: 4, beatUnit: 4 };

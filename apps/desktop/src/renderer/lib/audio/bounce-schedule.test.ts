@@ -1,9 +1,9 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { describe, expect, it } from "vitest";
-import { createDefaultTrackInserts, createTrackInsert } from "@composer/desktop/shared/track-inserts";
-import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
-import { createInitialStore, createSharedEffect, DEMO_PROJECT, projectReducer } from "@/lib/project";
-import type { AudioClip, Project } from "@/lib/project";
+import { createDefaultTrackInserts, createTrackInsert } from "@composer/song/track-inserts";
+import { createDefaultTrackAutomation } from "@composer/song/track-automation";
+import { createInitialStore, createSharedEffect, DEMO_PROJECT, projectReducer } from "@composer/song";
+import type { AudioClip, Project } from "@composer/song";
 import {
   computeAudioClipPlaybackTiming,
   timingWithinLiveBounceParity,

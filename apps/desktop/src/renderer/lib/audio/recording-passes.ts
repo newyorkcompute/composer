@@ -1,4 +1,4 @@
-import type { Beat, MidiNote } from "@/lib/project";
+import type { Beat, MidiNote } from "@composer/song";
 import { wrapBeatAtCycleEnd, type CycleBeatRange } from "./playback-cycle";
 import type { SongPosition } from "./playback-engine";
 

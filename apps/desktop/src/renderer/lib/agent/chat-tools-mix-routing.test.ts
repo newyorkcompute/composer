@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
-import { trackVolumeDbToLinear } from "@/lib/audio/track-volume";
-import { createInitialStore, DEMO_PROJECT, projectReducer } from "@/lib/project";
+import { trackVolumeDbToLinear } from "@composer/song/track-volume";
+import { createInitialStore, DEMO_PROJECT, projectReducer } from "@composer/song";
 import type { AgentToolCallName } from "@composer/desktop/shared/agent-tools";
 
 const DRUMS = "trk-drums";

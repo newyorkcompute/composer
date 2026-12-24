@@ -5,7 +5,7 @@ import {
   buildAlignmentDisplayRows,
   isStretchRateLimitedAtTempo,
   type AudioClipAlignment,
-} from "@composer/desktop/shared/audio-clip-alignment";
+} from "@composer/song/audio-clip-alignment";
 
 interface AudioAlignmentSectionProps {
   alignment: AudioClipAlignment;

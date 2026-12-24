@@ -1,7 +1,7 @@
 /** Pure min/max waveform peak generation for multi-resolution display. */
 
-import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
-import { recordedAt } from "./clip-timing";
+import type { ClipTiming } from "@composer/song/clip-timing-schema";
+import { recordedAt } from "@composer/song/clip-timing";
 
 export type PeakSample = { min: number; max: number };
 

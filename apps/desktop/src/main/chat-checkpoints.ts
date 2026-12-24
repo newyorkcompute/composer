@@ -1,9 +1,9 @@
 import { mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
-import type { Project } from "../renderer/lib/project";
+import type { Project } from "@composer/song";
 import { UNDONE_CHECKPOINT_ID } from "../shared/chat-file";
-import { createProjectFile, parseProjectFile } from "../shared/project-file";
+import { createProjectFile, parseProjectFile } from "@composer/song/project-file";
 
 /** Hidden directory inside each project with the song as it was before each chat request. */
 export const CHECKPOINTS_DIRECTORY = ".composer-checkpoints";

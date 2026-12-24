@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { ClipId, TrackId } from "@/lib/project";
-import { PALETTE } from "@/lib/ui/palette";
+import type { ClipId, TrackId } from "@composer/song";
+import { PALETTE } from "@composer/song/palette";
 import {
   CLIP_CONTEXT_MENU_RESET_COLOR,
   parseClipContextMenuColor,

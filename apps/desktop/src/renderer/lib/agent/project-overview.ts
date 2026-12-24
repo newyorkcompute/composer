@@ -1,5 +1,5 @@
-import { barBeats, timeSignatureLabel } from "@composer/desktop/shared/time-signature";
-import type { BarRange, Project } from "@/lib/project";
+import { barBeats, timeSignatureLabel } from "@composer/song/time-signature";
+import type { BarRange, Project } from "@composer/song";
 import { buildScopedOverview } from "@/lib/agent/scoped-overview";
 import {
   effectChannel,

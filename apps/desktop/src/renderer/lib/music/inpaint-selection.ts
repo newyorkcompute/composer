@@ -1,6 +1,6 @@
-import type { AudioClip, BarRange } from "@/lib/project";
-import { sourceDurationForAudioClip } from "@/lib/project/clip-loop";
-import { soundsUnlikeItsFile } from "@/lib/project/clip-reverse";
+import type { AudioClip, BarRange } from "@composer/song";
+import { sourceDurationForAudioClip } from "@composer/song/clip-loop";
+import { soundsUnlikeItsFile } from "@composer/song/clip-reverse";
 import {
   mapInpaintSelectionToSourceRangeMs,
   resolveInpaintBarRangeForClip,

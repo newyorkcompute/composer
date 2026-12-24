@@ -7,7 +7,7 @@ import {
   type MidiNote,
   type Project,
   type Track,
-} from "@/lib/project";
+} from "@composer/song";
 import { type MeterWaveformValue, type TrackMeterDisplay } from "./meter-levels";
 import { PlaybackMeters } from "./playback-meters";
 import { meterAnimationRunner } from "./meter-animation-runner";
@@ -15,7 +15,7 @@ import {
   getInstrument,
   resolveTrackInstrumentId,
   type InstrumentId,
-} from "./instruments";
+} from "@composer/song/instruments";
 import {
   changedClipKeys,
   playbackArrangement,
@@ -75,9 +75,9 @@ import {
 import { TrackPanner } from "./track-panner";
 import { ChannelSends } from "./channel-sends";
 import { MixBus, sharedEffectSound } from "./mix-bus";
-import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
-import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
-import { trackAutomationPlaybackSignature } from "@composer/desktop/shared/track-automation";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
+import type { TrackInserts } from "@composer/song/track-inserts";
+import { trackAutomationPlaybackSignature } from "@composer/song/track-automation";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import {
   applyTrackAutomationSchedule,

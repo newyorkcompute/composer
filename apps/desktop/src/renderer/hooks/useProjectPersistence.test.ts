@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEMO_PROJECT } from "@/lib/project";
+import { DEMO_PROJECT } from "@composer/song";
 import {
   PROJECT_AUTOSAVE_DEBOUNCE_MS,
   scheduleDebouncedProjectAutosave,

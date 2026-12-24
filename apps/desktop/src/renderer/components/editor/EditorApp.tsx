@@ -46,17 +46,17 @@ import {
   createEmptyMidiTrack,
   createSharedEffect,
   nextNumberedTrackName,
-} from "@/lib/project";
+} from "@composer/song";
 import { TRY_AGAIN_REQUEST, type ChatRequest } from "@/lib/agent/chat-request";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ExternalPlanOpenRequest } from "@/hooks/useCompositionPlanEditorState";
-import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
+import type { CompositionPlan } from "@composer/song/composition-plan";
 import { useClipTarget } from "@/hooks/useClipTarget";
 import { reconcileAudioInpaintTarget } from "@/lib/music/audio-inpaint-target";
 import { reconcileAudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-target";
 import { reconcileAudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-target";
-import { shouldAutoApplyAudio } from "@/lib/project/preview-apply";
+import { shouldAutoApplyAudio } from "@composer/song/preview-apply";
 import { usePreviewActions, PreviewActionsProvider } from "@/hooks/PreviewActionsProvider";
 import { useEditorMcpBridge } from "@/hooks/useEditorMcpBridge";
 import { GlobalPreviewBanner } from "./GlobalPreviewBanner";

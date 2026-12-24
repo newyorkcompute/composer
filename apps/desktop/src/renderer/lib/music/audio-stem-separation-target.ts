@@ -1,4 +1,4 @@
-import type { Project } from "@/lib/project";
+import type { Project } from "@composer/song";
 import type { AudioStemSeparationTarget } from "./audio-stem-separation-preview";
 import { findAudioClipOnProject } from "./audio-inpaint-target";
 

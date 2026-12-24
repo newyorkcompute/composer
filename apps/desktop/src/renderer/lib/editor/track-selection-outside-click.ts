@@ -1,4 +1,4 @@
-import type { Selection, TrackId } from "@/lib/project";
+import type { Selection, TrackId } from "@composer/song";
 
 /** UI that acts on the selection, so pressing it must not clear the selection. */
 const SELECTION_SAFE_CHROME = [

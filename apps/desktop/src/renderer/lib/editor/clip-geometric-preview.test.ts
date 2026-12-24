@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import type { AudioClip, MidiClip } from "@/lib/project";
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
-import type { ClipGroupItem } from "./clip-edit";
+import type { AudioClip, MidiClip } from "@composer/song";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
+import type { ClipGroupItem } from "@composer/song/clip-edit";
 import {
   buildBaselinePreviewMap,
   clearGeometricClipPreview,

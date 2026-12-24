@@ -3,8 +3,8 @@
 import { useCallback, useRef, useState, type RefObject } from "react";
 import type { UIMessage } from "ai";
 
-import { describeProjectChanges } from "@/lib/project/describe-changes";
-import type { Project, ProjectStore, StoreAction } from "@/lib/project";
+import { describeProjectChanges } from "@composer/song/describe-changes";
+import type { Project, ProjectStore, StoreAction } from "@composer/song";
 import {
   MAX_UNDONE_CHANGES,
   UNDONE_CHECKPOINT_ID,

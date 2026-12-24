@@ -1,10 +1,7 @@
 import type { MusicListenRequest, MusicListenResult } from "./music-listen-schema";
 import type { MusicLayerRequest, MusicLayerResult } from "./music-layer-schema";
-import type {
-  CompositionPlan,
-  MusicGenerationRequest,
-  MusicPlanRequest,
-} from "./music-generation-schema";
+import type { CompositionPlan } from "@composer/song/composition-plan";
+import type { MusicGenerationRequest, MusicPlanRequest } from "./music-generation-schema";
 import type { MusicProviderFailureEnvelope } from "./music-generation-failure";
 import type { MusicProgressEvent } from "./music-progress-schema";
 import type {
@@ -34,13 +31,13 @@ import type {
   McpToolCallRequest,
   McpToolCallResponse,
 } from "./mcp";
-import type { Project } from "../renderer/lib/project";
+import type { Project } from "@composer/song";
 import type { SyncPreviewManifestInput } from "./preview-manifest";
 import type { Appearance } from "./appearance";
 import type { InterfaceSize } from "./interface-size";
 import type { ProjectsFolderStatus } from "./projects-folder";
 import type { ProjectViewState } from "./project-view-state";
-import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
+import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 import type { MusicInpaintConfirmationRequiredEnvelope } from "@composer/desktop/shared/music-inpaint-schema";
 import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
 import type {

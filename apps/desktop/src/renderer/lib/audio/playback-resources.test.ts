@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AudioClip } from "@/lib/project";
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
-import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
-import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import type { AudioClip } from "@composer/song";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
+import { createDefaultTrackInserts } from "@composer/song/track-inserts";
+import { createDefaultTrackAutomation } from "@composer/song/track-automation";
 
 const mockDispose = vi.fn();
 const mockStop = vi.fn();

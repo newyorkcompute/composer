@@ -3,9 +3,9 @@ import {
   automationValueToHeight,
   getAutomationTargetSpec,
   type TrackAutomationTarget,
-} from "@composer/desktop/shared/automation-targets";
+} from "@composer/song/automation-targets";
 import { pointerXToContentPx, pxToBeat } from "@/lib/editor/zoom";
-import { snapBeatForMode, type SnapMode } from "@/lib/editor/clip-edit";
+import { snapBeatForMode, type SnapMode } from "@composer/song/clip-edit";
 
 export function valueFromLaneY(
   clientY: number,

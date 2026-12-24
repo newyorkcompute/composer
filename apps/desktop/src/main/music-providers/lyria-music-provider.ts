@@ -20,7 +20,7 @@ import type {
   MusicLayerResult,
 } from "@composer/desktop/shared/music-layer-schema";
 import type { MusicStemSeparationRequest } from "@composer/desktop/shared/music-stem-separation-schema";
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import type { CompositionPlan } from "@composer/song/composition-plan";
 
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";

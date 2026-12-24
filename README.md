@@ -87,7 +87,7 @@ Audio you import, record or generate is copied into `assets/`, so you can move o
 
 ## Development
 
-The app lives in `apps/desktop`.
+The app lives in `apps/desktop`, and the song format and editing rules in `packages/song`.
 
 ```bash
 npm test

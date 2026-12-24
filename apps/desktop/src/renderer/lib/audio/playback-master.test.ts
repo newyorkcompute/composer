@@ -65,7 +65,7 @@ vi.mock("./track-insert-chain", async (importActual) => ({
   },
 }));
 
-import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
+import { createTrackInsert } from "@composer/song/track-inserts";
 import { LOOKAHEAD_SECONDS } from "./lookahead-limiter";
 import { PlaybackMaster } from "./playback-master";
 import { COMPRESSOR_LATENCY_SECONDS } from "./track-insert-chain";

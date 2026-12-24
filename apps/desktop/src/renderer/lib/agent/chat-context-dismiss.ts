@@ -15,7 +15,7 @@ import {
   stemSeparationTargetMatchesClip,
   stemSeparationTargetMatchesTrack,
 } from "@/lib/music/audio-stem-separation-target";
-import type { Project, StoreAction } from "@/lib/project";
+import type { Project, StoreAction } from "@composer/song";
 
 export function dismissChatContextRef(input: {
   ref: AgentContextRef;

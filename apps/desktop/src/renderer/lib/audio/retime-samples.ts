@@ -1,5 +1,5 @@
-import type { TimedHit } from "@composer/desktop/shared/clip-timing";
-import { isMoved } from "./clip-timing";
+import type { TimedHit } from "@composer/song/clip-timing-schema";
+import { isMoved } from "@composer/song/clip-timing";
 import type { SamplesInput } from "./render-buffer-in-worker";
 import { renderStretch, type StretchStep } from "./stretch-samples";
 

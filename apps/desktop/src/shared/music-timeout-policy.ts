@@ -1,8 +1,6 @@
-import type {
-  CompositionPlan,
-  MusicGenerationRequest,
-} from "./music-generation-schema";
-import { getCompositionPlanChunkDurationMs } from "./music-generation-schema";
+import type { CompositionPlan } from "@composer/song/composition-plan";
+import type { MusicGenerationRequest } from "./music-generation-schema";
+import { getCompositionPlanChunkDurationMs } from "@composer/song/composition-plan";
 
 /** Minimum wall time for compose (fetch + body stream). */
 export const MIN_COMPOSE_TIMEOUT_MS = 90_000;

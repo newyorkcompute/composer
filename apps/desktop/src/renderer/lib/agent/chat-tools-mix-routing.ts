@@ -8,7 +8,7 @@ import {
   type Project,
   type ProjectPatch,
   type StoreAction,
-} from "@/lib/project";
+} from "@composer/song";
 import type { AgentToolInput } from "@composer/desktop/shared/agent-tools";
 
 type ToolResult = Record<string, unknown>;

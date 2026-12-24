@@ -1,6 +1,6 @@
-import { trackCrossfades, type CrossfadeCurve } from "@/lib/audio/clip-crossfades";
+import { trackCrossfades, type CrossfadeCurve } from "@composer/song/clip-crossfades";
 import { beatToPx, HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
-import type { AudioClip } from "@/lib/project";
+import type { AudioClip } from "@composer/song";
 
 /** Gain drawn from the bottom (silent) to the top (full) of a 100 by 100 box. */
 const CURVE_PATHS: Record<CrossfadeCurve, string> = {

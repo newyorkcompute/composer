@@ -2,7 +2,7 @@ import {
   analyzeGridDurationDrift,
   buildAudioClipAlignment,
   type AudioClipAlignment,
-} from "@composer/desktop/shared/audio-clip-alignment";
+} from "@composer/song/audio-clip-alignment";
 import { decodeMono } from "@/lib/audio/decode-mono";
 import {
   detectLoopTempo,
@@ -10,7 +10,7 @@ import {
   type LoopTempo,
 } from "@/lib/audio/loop-tempo";
 import { clampAudioClipFades } from "@/lib/editor/audio-clip-edit";
-import type { AudioClip, Beat } from "@/lib/project";
+import type { AudioClip, Beat } from "@composer/song";
 
 /** Longer files are songs, not loops, even with a BPM in the name. */
 const MAX_LOOP_SECONDS = 90;

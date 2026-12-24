@@ -9,9 +9,9 @@ import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview
 import {
   preflightCompositionPlanGeneration,
 } from "@/lib/music/composition-plan-preflight";
-import type { CompactAlignmentSummary } from "@composer/desktop/shared/audio-clip-alignment";
-import type { BarRange, TrackId } from "@/lib/project";
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import type { CompactAlignmentSummary } from "@composer/song/audio-clip-alignment";
+import type { BarRange, TrackId } from "@composer/song";
+import type { CompositionPlan } from "@composer/song/composition-plan";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
   invokeMusicGenerate,

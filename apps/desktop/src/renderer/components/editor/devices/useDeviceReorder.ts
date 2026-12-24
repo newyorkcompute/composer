@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
-import { moveTrackInsert, type TrackInserts } from "@composer/desktop/shared/track-inserts";
+import { moveTrackInsert, type TrackInserts } from "@composer/song/track-inserts";
 
 /** Drag a device along its row. The sound changes when it is dropped. */
 export function useDeviceReorder(inserts: TrackInserts, onMove: (next: TrackInserts) => void) {

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
-import { DEMO_PROJECT } from "../../renderer/lib/project";
+import { DEMO_PROJECT } from "@composer/song";
 import { IPC_CHANNELS } from "../../shared/ipc";
 
 const handlers = new Map<string, (...args: unknown[]) => unknown>();

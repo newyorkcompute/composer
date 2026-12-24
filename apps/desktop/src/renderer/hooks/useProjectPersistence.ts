@@ -5,7 +5,7 @@ import {
   type Project,
   type ProjectStore,
   type StoreAction,
-} from "@/lib/project";
+} from "@composer/song";
 import { discardActivePreview } from "@/lib/preview/preview-actions";
 
 export const PROJECT_AUTOSAVE_DEBOUNCE_MS = 1500;

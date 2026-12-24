@@ -1,4 +1,4 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   compactAnalysisForAgent,
@@ -9,7 +9,7 @@ import {
   createInitialStore,
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
-} from "@/lib/project";
+} from "@composer/song";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
   AudioAnalysisCache,

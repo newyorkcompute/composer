@@ -10,7 +10,7 @@ import {
   projectReducer,
   type Project,
   type TrackGroup,
-} from "@/lib/project";
+} from "@composer/song";
 import { GroupTracksDialog } from "./GroupTracksDialog";
 
 const plain: Project = {

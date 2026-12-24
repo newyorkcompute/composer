@@ -1,5 +1,5 @@
-import { formatBarsLabel } from "./format-bars";
-import type { AudioGenerationMetadata } from "./music-generation-provenance";
+import { formatBarsLabel } from "@composer/song/format-bars";
+import type { AudioGenerationMetadata } from "@composer/song/music-generation-provenance";
 
 export const ELEVENLABS_RIGHTS_NOTICE_TEXT =
   "Usage rights depend on your ElevenLabs plan and terms; Composer does not grant additional rights.";

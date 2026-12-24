@@ -9,7 +9,7 @@ import {
   type MidiNote,
   type MidiTrack,
   type Project,
-} from "@/lib/project";
+} from "@composer/song";
 
 export const MAX_EXCERPT_TRACKS = 16;
 export const MAX_NOTES_PER_TRACK = 128;

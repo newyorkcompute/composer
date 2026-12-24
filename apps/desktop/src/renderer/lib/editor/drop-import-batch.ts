@@ -1,4 +1,4 @@
-import type { Beat } from "@/lib/project";
+import type { Beat } from "@composer/song";
 import type { DropImportOptions } from "./drop-import-options";
 
 export type DropImportKind = "midi" | "audio";

@@ -2,9 +2,9 @@
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { MidiClip, Project } from "@/lib/project";
-import { DEMO_PROJECT, createInitialStore } from "@/lib/project";
-import type { ClipGroupItem } from "@/lib/editor/clip-edit";
+import type { MidiClip, Project } from "@composer/song";
+import { DEMO_PROJECT, createInitialStore } from "@composer/song";
+import type { ClipGroupItem } from "@composer/song/clip-edit";
 
 const { getCurrentBeat } = vi.hoisted(() => ({
   getCurrentBeat: vi.fn(() => 10),

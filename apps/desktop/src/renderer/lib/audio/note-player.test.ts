@@ -6,7 +6,7 @@ vi.mock("./piano-samples", async (importOriginal) => ({
   pianoLayers: () => piano.layers,
 }));
 
-import { INSTRUMENT_IDS } from "./instruments";
+import { INSTRUMENT_IDS } from "@composer/song/instruments";
 import { MAX_NOTES_PER_TRACK, NotePlayer, type PitchedInstrumentId } from "./note-player";
 
 const piano: { layers: unknown[] | null } = { layers: null };

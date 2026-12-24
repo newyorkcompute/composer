@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback } from "react";
-import type { StoreAction, Track } from "@/lib/project";
-import type { TrackAutomationTarget } from "@composer/desktop/shared/automation-targets";
-import { nudgeAutomationValue } from "@composer/desktop/shared/automation-targets";
+import type { StoreAction, Track } from "@composer/song";
+import type { TrackAutomationTarget } from "@composer/song/automation-targets";
+import { nudgeAutomationValue } from "@composer/song/automation-targets";
 import {
   computeBoundedGroupBeatDelta,
   getAutomationLane,
-} from "@composer/desktop/shared/track-automation";
-import { snapBeatForMode, snapBeatsForMode, type SnapMode } from "@/lib/editor/clip-edit";
+} from "@composer/song/track-automation";
+import { snapBeatForMode, snapBeatsForMode, type SnapMode } from "@composer/song/clip-edit";
 import {
   clearAutomationPointSelection,
   getActiveAutomationLaneUi,

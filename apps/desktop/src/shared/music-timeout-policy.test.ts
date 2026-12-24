@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import {
   calculateComposeTimeoutMs,
   calculatePlanDraftTimeoutMs,

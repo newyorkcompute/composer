@@ -15,10 +15,10 @@ import {
   expandedMidiClipNotesOverlappingRange,
   type MidiClip,
   type MidiNote,
-} from "@/lib/project";
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
-import { DEMO_AUDIO_TRACK } from "@/lib/project/test-fixtures";
-import { createInitialStore } from "@/lib/project/store";
+} from "@composer/song";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
+import { DEMO_AUDIO_TRACK } from "@composer/song/test-fixtures";
+import { createInitialStore } from "@composer/song/store";
 
 const drumsClipId = "clip-drums-drop1";
 const chordsClipId = "clip-chords-break";

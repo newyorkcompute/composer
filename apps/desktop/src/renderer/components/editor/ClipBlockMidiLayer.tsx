@@ -1,8 +1,8 @@
 "use client";
 
 import type { PointerEvent as ReactPointerEvent } from "react";
-import { getMidiClipMiniNoteRects } from "@/lib/editor/clip-edit";
-import { isMidiClipLooping, normalizeMidiClipLoop, type MidiClip } from "@/lib/project";
+import { getMidiClipMiniNoteRects } from "@/lib/editor/clip-mini-notes";
+import { isMidiClipLooping, normalizeMidiClipLoop, type MidiClip } from "@composer/song";
 import { ClipBlockRightEdgeHandles } from "./ClipBlockRightEdgeHandles";
 
 export type ClipBlockMidiLayerProps = {
