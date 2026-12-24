@@ -410,6 +410,13 @@
       "skillPath": "pstack/skills/setup-pstack/SKILL.md",
       "computedHash": "1780e98d1f917edd1b09986432cdad9dc4538c548337ce8ee97246c994d9e3f1"
     },
+    "shadcn": {
+      "source": "shadcn/ui",
+      "commit": "3f0c4acdb926c227e3d39f500802815f8de261c3",
+      "sourceType": "github",
+      "skillPath": "skills/shadcn/SKILL.md",
+      "computedHash": "837ecde5b9364a0fd9b8c422c00476e7b3e962d94d6380d6a203d5b6913463ed"
+    },
     "sharpen": {
       "source": "cursor/plugins",
       "ref": "main",

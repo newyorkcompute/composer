@@ -61,3 +61,13 @@ Skills live in `.agents/skills/<name>/SKILL.md` and subagents in `.agents/agents
 # UI SDK
 
 Before using `ui-sdk`, follow the `ui-sdk` skill and read `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `core.md` in that folder by heading, and read `rendering.md`.
+
+# shadcn
+
+The `shadcn` skill covers adding, updating and composing the components in `apps/desktop/src/renderer/components/ui`. Where it disagrees with this file, the `ui-sdk` skill or lint, those win. In this repo:
+
+- Add `-c apps/desktop` to every `shadcn` command. From the root the CLI stops with "Couldn't find tsconfig.json".
+- The base is `ui-sdk`, not Base UI or Radix. Follow the skill's `rules/ui-sdk.md`, and check props in the installed docs named above, since ui-sdk.dev may describe a newer version.
+- Our components have local changes. Preview with `add <name> --dry-run` and `--diff`, and don't use `--overwrite`.
+- After an `add`, check that `@ui-sdk/core` and `@ui-sdk/react` are still pinned to the same exact version, and that `globals.css` gained no colors that break the rules above.
+- `SKILL.md` has one local change: its `info` command targets `apps/desktop` and falls back to `components.json`, because a failed command stops the skill from loading. Put it back after updating the skill.
