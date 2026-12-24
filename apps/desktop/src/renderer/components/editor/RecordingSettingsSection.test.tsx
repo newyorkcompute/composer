@@ -6,9 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getRecordingInputId, setRecordingInputId } from "@/lib/audio/recording-input";
 import { RecordingSettingsSection } from "./RecordingSettingsSection";
 
+const getUserMedia = vi.fn();
+const stopTrack = vi.fn();
+
 describe("RecordingSettingsSection", () => {
   beforeEach(() => {
     const mediaDevices = {
+      getUserMedia,
       enumerateDevices: async () => [
         { kind: "audioinput", deviceId: "default", label: "Default" },
         { kind: "audioinput", deviceId: "usb", label: "USB interface" },
@@ -24,6 +28,9 @@ describe("RecordingSettingsSection", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllGlobals();
+    getUserMedia.mockReset();
+    stopTrack.mockReset();
     setRecordingInputId(null);
   });
 
@@ -48,5 +55,36 @@ describe("RecordingSettingsSection", () => {
     setRecordingInputId("gone");
     render(<RecordingSettingsSection />);
     expect(await screen.findByText("Not connected")).toBeInTheDocument();
+  });
+
+  it("opens the microphone only while the level is checked", async () => {
+    vi.stubGlobal(
+      "MediaStreamTrackProcessor",
+      class {
+        readable = new ReadableStream();
+      },
+    );
+    const track = { stop: stopTrack };
+    getUserMedia.mockResolvedValue({ getTracks: () => [track], getAudioTracks: () => [track] });
+    const user = userEvent.setup();
+    render(<RecordingSettingsSection />);
+    expect(getUserMedia).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: "Check level" }));
+    expect(screen.getByTitle("Input level")).toBeInTheDocument();
+    expect(getUserMedia).toHaveBeenCalledOnce();
+
+    await user.click(screen.getByRole("button", { name: "Stop" }));
+    expect(screen.queryByTitle("Input level")).toBeNull();
+    expect(stopTrack).toHaveBeenCalledOnce();
+  });
+
+  it("says why the microphone could not be opened", async () => {
+    getUserMedia.mockRejectedValue(new DOMException("no", "NotAllowedError"));
+    const user = userEvent.setup();
+    render(<RecordingSettingsSection />);
+    await user.click(screen.getByRole("button", { name: "Check level" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Microphone permission was denied.");
+    expect(screen.getByRole("button", { name: "Check level" })).toBeInTheDocument();
   });
 });

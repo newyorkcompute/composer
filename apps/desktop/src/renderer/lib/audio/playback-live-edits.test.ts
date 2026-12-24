@@ -206,6 +206,24 @@ describe("playbackEngine live edits", () => {
     expect(pendingTimes()).toEqual([6 * SECONDS_PER_BEAT]);
   });
 
+  it("fades a playing clip out when another is moved over its end", async () => {
+    const playing = { id: "playing", startBeat: 0, durationBeats: 8 };
+    await playThenReachBeat(
+      audioProject([[playing, { id: "next", startBeat: 8, durationBeats: 8 }]]),
+      2,
+    );
+
+    playbackEngine.loadProject(
+      audioProject([[playing, { id: "next", startBeat: 6, durationBeats: 8 }]]),
+    );
+    await settle();
+
+    expectTransportUntouched();
+    expect(fadeOutClip.mock.calls.map(([clipId]) => clipId)).toEqual(["playing", "next"]);
+    expect(pendingTimes()[0]).toBeCloseTo(2 * SECONDS_PER_BEAT + JOIN_LEAD_SECONDS, 6);
+    expect(pendingTimes()[1]).toBe(6 * SECONDS_PER_BEAT);
+  });
+
   it("joins a clip added under the playhead at the matching source position", async () => {
     await playThenReachBeat(audioProject([[]]), 2);
 

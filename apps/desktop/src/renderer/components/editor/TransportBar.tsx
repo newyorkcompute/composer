@@ -23,6 +23,7 @@ import { type RecordingNotice } from "@/hooks/useRecording";
 import { useProjectContent, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
 import { projectWindowTitle } from "@/lib/editor/project-window-title";
+import type { RecordingKind } from "@/lib/editor/record-apply";
 import { transportBeatDigits } from "@/lib/editor/transport-readout";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { compactScaleLabel, scaleLabel } from "@/lib/music/scale-labels";
@@ -46,6 +47,7 @@ interface TransportBarProps {
   onKeyboardToggle: () => void;
   recording: {
     isRecording: boolean;
+    recordingKind: RecordingKind | null;
     toggleRecording: () => Promise<void>;
     stopRecordingIfActive: () => Promise<boolean>;
     recordingNotice: RecordingNotice | null;
@@ -147,6 +149,7 @@ export function TransportBar({
   const { isPlaying, play, stop } = usePlayback();
   const {
     isRecording,
+    recordingKind,
     toggleRecording,
     stopRecordingIfActive,
     recordingNotice,
@@ -250,6 +253,7 @@ export function TransportBar({
         <div className="editor-transport-center">
           <TransportPlaybackCluster
             isRecording={isRecording}
+            showsInputLevel={recordingKind === "audio"}
             canRecord={canRecord}
             isPlaying={isPlaying}
             isBouncing={isBouncing}

@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AudioRecorder } from "./audio-recorder";
+import { inputLevel } from "./input-level";
 import {
-  AudioRecorder,
   AudioRecorderDeviceMissingError,
   AudioRecorderPermissionDeniedError,
   type CapturedChunk,
-} from "./audio-recorder";
+} from "./microphone";
 import { setRecordingInputId } from "./recording-input";
 
 const RATE = 1000;
@@ -138,6 +139,10 @@ describe("AudioRecorder", () => {
     const recorder = new AudioRecorder({ getUserMedia });
     await recorder.start();
     await vi.waitFor(() => expect(close).toHaveBeenCalledOnce());
+    const [left, right] = inputLevel.take();
+    expect(left.peak).toBeCloseTo(0.4);
+    expect(right.peak).toBeCloseTo(0.6);
+    expect(inputLevel.take()[0].peak).toBe(0);
 
     expect(samplesOf(recorder.stop(100))).toEqual([20, 60, 40, 0]);
     expect(track.stop).toHaveBeenCalledOnce();

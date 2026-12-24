@@ -28,6 +28,7 @@ import {
 } from "@/components/ui/tooltip";
 import { KEYBOARD_SHORTCUT_LABEL } from "@/lib/midi/typing-keys";
 import { playbackEngine } from "@/lib/audio/playback-engine";
+import { InputLevelMeter } from "./InputLevelMeter";
 
 export function TransportBrowserToggle({
   browserOpen,
@@ -62,6 +63,7 @@ export function TransportBrowserToggle({
 
 interface TransportPlaybackClusterProps {
   isRecording: boolean;
+  showsInputLevel: boolean;
   canRecord: boolean;
   isPlaying: boolean;
   isBouncing: boolean;
@@ -257,6 +259,7 @@ function KeyboardToggleButton({ open, onToggle }: { open: boolean; onToggle: () 
 
 export function TransportPlaybackCluster({
   isRecording,
+  showsInputLevel,
   canRecord,
   isPlaying,
   isBouncing,
@@ -273,6 +276,7 @@ export function TransportPlaybackCluster({
 }: TransportPlaybackClusterProps) {
   return (
     <div className="editor-transport-playback-cluster">
+      {showsInputLevel && <InputLevelMeter className="editor-transport-input-level" />}
       <RecordToggleButton
         isRecording={isRecording}
         canRecord={canRecord}

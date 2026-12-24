@@ -61,6 +61,7 @@ function MetronomeClusterHarness({
   return (
     <TransportPlaybackCluster
       isRecording={false}
+        showsInputLevel={false}
       canRecord
       isPlaying={false}
       isBouncing={bouncing}

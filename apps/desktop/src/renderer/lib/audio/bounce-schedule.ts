@@ -2,7 +2,6 @@ import {
   barsToBeats,
   expandedAudioClipIterations,
   expandedMidiClipNotes,
-  type AudioClip,
   type MidiClip,
   type Project,
   type Track,
@@ -21,6 +20,7 @@ import {
   buildClipEnvelopeAutomation,
   type EnvelopeAutomationPoint,
 } from "./clip-envelope";
+import { withCrossfades, type CrossfadedAudioClip } from "./clip-crossfades";
 import { resolveClipAudioRender, type ClipAudioRender } from "./clip-audio-render";
 import { resolveTrackInstrumentId } from "./instruments";
 import { isTrackAudible } from "./track-audible";
@@ -116,7 +116,7 @@ function scheduleMidiClip(
 
 function scheduleAudioClip(
   track: Track,
-  clip: AudioClip,
+  clip: CrossfadedAudioClip,
   secondsPerBeat: number,
   endBeat: number,
   events: BounceAudioEvent[],
@@ -211,7 +211,7 @@ export function buildBounceSchedule(
         scheduleMidiClip(track, clip, secondsPerBeat, endBeat, midiEvents);
       }
     } else {
-      for (const clip of track.clips) {
+      for (const clip of withCrossfades(track.clips)) {
         scheduleAudioClip(track, clip, secondsPerBeat, endBeat, audioEvents);
         if (clip.assetPath.trim().length > 0) assetPaths.add(clip.assetPath);
       }

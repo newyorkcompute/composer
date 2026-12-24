@@ -74,10 +74,12 @@ vi.mock("@/lib/audio/playback-engine", () => ({
 
 function defaultRecording(overrides: Partial<{
   isRecording: boolean;
+  recordingKind: "audio" | "midi" | null;
   canRecord: boolean;
 }> = {}) {
   return {
     isRecording: false,
+    recordingKind: null,
     toggleRecording,
     stopRecordingIfActive: vi.fn(),
     recordingNotice: null,
@@ -122,5 +124,23 @@ describe("TransportBar", () => {
       "aria-pressed",
       "true",
     );
+  });
+
+  it("shows the input level only while recording audio", () => {
+    const transportWith = (recordingKind: "audio" | "midi") => (
+      <TransportBar
+        composerOpen={false}
+        onComposerToggle={vi.fn()}
+        browserOpen={false}
+        keyboardOpen={false}
+        onKeyboardToggle={vi.fn()}
+        onBrowserToggle={vi.fn()}
+        recording={defaultRecording({ isRecording: true, recordingKind })}
+      />
+    );
+    const { rerender } = render(transportWith("midi"));
+    expect(screen.queryByTitle("Input level")).toBeNull();
+    rerender(transportWith("audio"));
+    expect(screen.getByTitle("Input level")).toBeInTheDocument();
   });
 });

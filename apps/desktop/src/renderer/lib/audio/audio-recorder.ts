@@ -1,26 +1,12 @@
 import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
-import { getRecordingInputId } from "./recording-input";
-
-export class AudioRecorderPermissionDeniedError extends Error {
-  constructor(message = "Microphone permission was denied.") {
-    super(message);
-    this.name = "AudioRecorderPermissionDeniedError";
-  }
-}
-
-export class AudioRecorderDeviceMissingError extends Error {
-  constructor(message = "No microphone input device is available.") {
-    super(message);
-    this.name = "AudioRecorderDeviceMissingError";
-  }
-}
-
-export type CapturedChunk = {
-  channels: Float32Array[];
-  sampleRate: number;
-  /** When the microphone picked up the first sample, on the `performance.now()` clock. */
-  capturedAtMs: number;
-};
+import { peakLevel } from "./input-level";
+import {
+  closeMicrophone,
+  openMicrophone,
+  readMicrophone,
+  type CapturedChunk,
+  type GetUserMedia,
+} from "./microphone";
 
 export type AudioCaptureSession = {
   chunks: readonly CapturedChunk[];
@@ -31,90 +17,14 @@ export type AudioCaptureSession = {
 export type RecordedStretch = { startMs: number; endMs: number };
 
 export type AudioRecorderDeps = {
-  getUserMedia?: (
-    constraints: MediaStreamConstraints,
-  ) => Promise<MediaStream>;
+  getUserMedia?: GetUserMedia;
   createCaptureSession?: (stream: MediaStream) => AudioCaptureSession;
 };
 
-/** Browsers clean up speech by default, which delays music and cuts parts of it out. */
-const MUSIC_INPUT: MediaTrackConstraints = {
-  echoCancellation: false,
-  noiseSuppression: false,
-  autoGainControl: false,
-  channelCount: { ideal: 2 },
-};
-
-function mapGetUserMediaError(error: unknown): Error {
-  if (!(error instanceof DOMException)) {
-    return error instanceof Error ? error : new Error("Could not access microphone.");
-  }
-  if (
-    error.name === "NotAllowedError" ||
-    error.name === "PermissionDeniedError"
-  ) {
-    return new AudioRecorderPermissionDeniedError();
-  }
-  if (error.name === "NotFoundError" || error.name === "DevicesNotFoundError") {
-    return new AudioRecorderDeviceMissingError();
-  }
-  if (error.name === "OverconstrainedError") {
-    return new AudioRecorderDeviceMissingError(
-      "The microphone chosen in Settings is not connected.",
-    );
-  }
-  return error;
-}
-
-/** Chromium has this, but TypeScript's DOM types do not. */
-declare const MediaStreamTrackProcessor: new (init: {
-  track: MediaStreamTrack;
-  maxBufferSize: number;
-}) => { readable: ReadableStream<AudioData> };
-
-/** Chunks held while the page is busy, about 10 seconds. Any more would be dropped. */
-const MAX_WAITING_CHUNKS = 1000;
-
-/**
- * Read the microphone directly rather than through an audio context: each chunk then
- * says when it was picked up, however long it took to get here.
- */
 function defaultCreateCaptureSession(stream: MediaStream): AudioCaptureSession {
-  const [track] = stream.getAudioTracks();
-  if (!track) throw new AudioRecorderDeviceMissingError();
-  const { readable } = new MediaStreamTrackProcessor({
-    track,
-    maxBufferSize: MAX_WAITING_CHUNKS,
-  });
   const chunks: CapturedChunk[] = [];
-  const capture = new WritableStream<AudioData>({
-    write(data) {
-      chunks.push({
-        channels: readChannels(data),
-        sampleRate: data.sampleRate,
-        capturedAtMs: data.timestamp / 1000,
-      });
-      data.close();
-    },
-  });
-  readable.pipeTo(capture).catch((error: unknown) => {
-    console.warn("Microphone capture ended early", error);
-  });
-
-  return {
-    chunks,
-    dispose() {
-      for (const streamTrack of stream.getTracks()) streamTrack.stop();
-    },
-  };
-}
-
-function readChannels(data: AudioData): Float32Array[] {
-  return Array.from({ length: data.numberOfChannels }, (_, planeIndex) => {
-    const channel = new Float32Array(data.numberOfFrames);
-    data.copyTo(channel, { planeIndex, format: "f32-planar" });
-    return channel;
-  });
+  readMicrophone(stream, (chunk) => chunks.push(chunk));
+  return { chunks, dispose: () => closeMicrophone(stream) };
 }
 
 /** Chunks used to time a take. A long one would mix in drift between device clocks. */
@@ -210,10 +120,6 @@ function withoutEmptyChannels(channels: Float32Array[]): Float32Array[] {
   return isMono ? [first] : [first, ...rest];
 }
 
-function peakLevel(channel: Float32Array): number {
-  return channel.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
-}
-
 function encodeTake(
   chunks: readonly CapturedChunk[],
   cut: (chunks: readonly CapturedChunk[]) => Float32Array[],
@@ -245,28 +151,13 @@ export class AudioRecorder {
   async start(): Promise<void> {
     if (this.session) return;
 
-    const getUserMedia =
-      this.deps.getUserMedia ??
-      navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
-
-    let stream: MediaStream;
-    try {
-      const inputId = getRecordingInputId();
-      stream = await getUserMedia({
-        audio: inputId ? { ...MUSIC_INPUT, deviceId: { exact: inputId } } : MUSIC_INPUT,
-      });
-    } catch (error) {
-      throw mapGetUserMediaError(error);
-    }
-
+    const stream = await openMicrophone(this.deps.getUserMedia);
     const createSession =
       this.deps.createCaptureSession ?? defaultCreateCaptureSession;
     try {
       this.session = createSession(stream);
     } catch (error) {
-      for (const track of stream.getTracks()) {
-        track.stop();
-      }
+      closeMicrophone(stream);
       throw error;
     }
   }
