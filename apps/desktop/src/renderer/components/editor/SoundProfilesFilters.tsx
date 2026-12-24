@@ -5,11 +5,9 @@ import { SelectField } from "@/components/ui/select-field";
 import type { MusicFinetuneListFilter } from "../../../shared/music-finetune-schema";
 
 export function SoundProfilesFilters({
-  enabled,
   filter,
   onFilterChange,
 }: {
-  enabled: boolean;
   filter: MusicFinetuneListFilter;
   onFilterChange: (next: MusicFinetuneListFilter) => void;
 }) {
@@ -37,7 +35,6 @@ export function SoundProfilesFilters({
                   : (event.target.value as typeof filter.createdBy),
             })
           }
-          disabled={!enabled}
           aria-label="Filter by creator"
         >
           <option value="">All creators</option>
@@ -63,7 +60,6 @@ export function SoundProfilesFilters({
                   : (event.target.value as typeof filter.visibility),
             })
           }
-          disabled={!enabled}
           aria-label="Filter by visibility"
         >
           <option value="">All visibility</option>
@@ -88,7 +84,6 @@ export function SoundProfilesFilters({
               sortDirection: sortDirection as typeof filter.sortDirection,
             });
           }}
-          disabled={!enabled}
           aria-label="Sort sound profiles"
         >
           <option value="created_at:desc">Newest first</option>

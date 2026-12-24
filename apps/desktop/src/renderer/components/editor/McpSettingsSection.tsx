@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Server } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,6 +9,7 @@ import {
   cursorMcpClientConfig,
   type McpServerStatus,
 } from "../../../shared/mcp";
+import { SettingsError, SettingsGroup, SettingsRow } from "./SettingsParts";
 
 function mcpStatusLabel(status: McpServerStatus | null): string {
   if (!status) return "Loading";
@@ -54,79 +54,50 @@ export function McpSettingsSection() {
   }, [config, status?.running]);
 
   return (
-    <section
-      className="rounded-lg border border-border bg-well p-4"
-      aria-labelledby="mcp-settings-title"
-    >
-      <div className="flex items-start gap-3">
-        <div className="mt-0.5 rounded-md border border-border bg-(--surface-control) p-2 text-muted-foreground">
-          <Server size={16} aria-hidden />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 id="mcp-settings-title" className="text-sm font-medium">
-              Local MCP
-            </h2>
-            <Badge variant={status?.running ? "secondary" : "outline"}>
-              {mcpStatusLabel(status)}
-            </Badge>
-          </div>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            External clients can control the open project with the same editor
-            tools as Composer chat. Connect to the localhost URL. The server
-            does not expose model API keys.
-          </p>
-        </div>
-      </div>
+    <SettingsGroup>
+      <SettingsRow
+        titleId="mcp-settings-title"
+        title="Local server"
+        description="Apps such as Cursor can control the open project with the same tools as Composer chat. They never see your API keys."
+        control={
+          <Badge variant={status?.running ? "secondary" : "outline"}>
+            {mcpStatusLabel(status)}
+          </Badge>
+        }
+      >
+        {status?.url && <p className="mt-2 font-mono text-xs">{status.url}</p>}
+        {loadError && <SettingsError>{loadError}</SettingsError>}
+      </SettingsRow>
 
-      {loadError ? (
-        <p role="alert" className="mt-4 text-xs text-destructive">
-          {loadError}
-        </p>
-      ) : null}
-
-      {status ? (
-        <div className="mt-4">
-          <p className="text-xs font-medium">
-            Endpoint{" "}
-            <span className="font-mono font-normal text-muted-foreground">
-              {status.url ?? "Not listening"}
-            </span>
-          </p>
-          <label
-            htmlFor="mcp-client-config"
-            className="mt-3 block text-xs font-medium"
-          >
-            Client configuration
-          </label>
-          <Textarea
-            id="mcp-client-config"
-            readOnly
-            spellCheck={false}
-            value={config}
-            mono
-            className="mt-2"
-          />
-          <div className="mt-3 flex items-center gap-3">
+      {status?.running && (
+        <SettingsRow
+          titleId="mcp-client-config-title"
+          title="Client configuration"
+          description="Paste this into the settings of the app you want to connect."
+          control={
             <Button
               type="button"
               variant="outline"
               size="sm"
-              disabled={!status.running}
-              onClick={() => {
-                void copyConfig();
-              }}
+              onClick={() => void copyConfig()}
             >
               {copyState === "copied" ? "Copied" : "Copy configuration"}
             </Button>
-            {copyState === "failed" ? (
-              <p role="alert" className="text-xs text-destructive">
-                Could not copy the configuration.
-              </p>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-    </section>
+          }
+        >
+          <Textarea
+            aria-labelledby="mcp-client-config-title"
+            readOnly
+            spellCheck={false}
+            value={config}
+            mono
+            className="mt-3"
+          />
+          {copyState === "failed" && (
+            <SettingsError>Could not copy the configuration.</SettingsError>
+          )}
+        </SettingsRow>
+      )}
+    </SettingsGroup>
   );
 }

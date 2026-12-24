@@ -7,7 +7,7 @@ import { DetailPanel } from "./DetailPanel";
 import { RightRail } from "./RightRail";
 import { LoopBrowserPanel } from "./LoopBrowserPanel";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
-import { AppSettingsDialog } from "./AppSettingsDialog";
+import { AppSettingsDialog, type SettingsPageId } from "./AppSettingsDialog";
 import { ImportNotice } from "./ImportNotice";
 import { AddTrackMenu } from "./AddTrackMenu";
 import { GroupTracksDialog } from "./GroupTracksDialog";
@@ -92,7 +92,10 @@ function EditorAppInner() {
   const clipCommands = useArrangementClipCommands();
   const audioClipEdits = useAudioClipEdits();
   const [composerOpen, setComposerOpen] = useState(COMPOSER_PANEL_DEFAULT_OPEN);
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settings, setSettings] = useState<{ open: boolean; page: SettingsPageId }>({
+    open: false,
+    page: "general",
+  });
   const [agentAvailabilityRefreshToken, setAgentAvailabilityRefreshToken] =
     useState(0);
   const [audioGenerationTarget, setAudioGenerationTarget] =
@@ -133,8 +136,8 @@ function EditorAppInner() {
   } = usePreviewActions();
   const preview = shouldAutoApplyAudio(store) ? null : store.preview;
 
-  const openSettings = useCallback(() => {
-    setSettingsOpen(true);
+  const openKeySettings = useCallback(() => {
+    setSettings({ open: true, page: "keys" });
   }, []);
 
   const clearAudioGenerationTarget = useCallback(() => {
@@ -185,7 +188,7 @@ function EditorAppInner() {
   useEffect(
     () =>
       window.composer.app.onMenuCommand((command) => {
-        if (command === "settings") setSettingsOpen(true);
+        if (command === "settings") setSettings({ open: true, page: "general" });
       }),
     [],
   );
@@ -567,13 +570,14 @@ function EditorAppInner() {
           onMobileHeightChange={setComposerPanelMobileHeight}
           mobileHeightBounds={composerMobileBounds}
           layoutBreakpoint={COMPOSER_LAYOUT_BREAKPOINT}
-          onOpenSettings={openSettings}
+          onOpenSettings={openKeySettings}
           agentAvailabilityRefreshToken={agentAvailabilityRefreshToken}
         />
       <GroupTracksDialog {...groupDialog.dialogProps} />
       <AppSettingsDialog
-        open={settingsOpen}
-        onOpenChange={setSettingsOpen}
+        open={settings.open}
+        initialPage={settings.page}
+        onOpenChange={(open) => setSettings((current) => ({ ...current, open }))}
         onChatSettingsChange={handleChatSettingsChange}
       />
     </div>

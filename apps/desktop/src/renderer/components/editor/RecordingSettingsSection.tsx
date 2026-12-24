@@ -11,6 +11,7 @@ import {
   setRecordingInputId,
 } from "@/lib/audio/recording-input";
 import { InputLevelMeter } from "./InputLevelMeter";
+import { SettingsError, SettingsGroup, SettingsRow } from "./SettingsParts";
 
 const SYSTEM_DEFAULT = "";
 
@@ -42,11 +43,14 @@ function InputLevelCheck({ inputId }: { inputId: string }) {
   }, [isChecking, inputId]);
 
   return (
-    <div className="mt-3 grid gap-2">
-      <div className="flex items-center gap-3">
+    <SettingsRow
+      titleId="input-level-settings-title"
+      title="Input level"
+      description="Play as loud as you will when recording. If the end of the meter turns red, turn your input down."
+      control={
         <Button
           type="button"
-          variant="secondary"
+          variant="outline"
           size="sm"
           onClick={() => {
             setError(null);
@@ -55,19 +59,11 @@ function InputLevelCheck({ inputId }: { inputId: string }) {
         >
           {isChecking ? "Stop" : "Check level"}
         </Button>
-        {isChecking && <InputLevelMeter className="editor-settings-input-level" />}
-      </div>
-      {isChecking && (
-        <p className="text-xs text-muted-foreground">
-          Play as loud as you will when recording. If the end turns red, turn your input down.
-        </p>
-      )}
-      {error && (
-        <p className="text-xs text-destructive" role="alert">
-          {error}
-        </p>
-      )}
-    </div>
+      }
+    >
+      {isChecking && <InputLevelMeter className="editor-settings-input-level" />}
+      {error && <SettingsError>{error}</SettingsError>}
+    </SettingsRow>
   );
 }
 
@@ -108,30 +104,29 @@ export function RecordingSettingsSection() {
     inputs.every(({ deviceId }) => deviceId !== selectedId);
 
   return (
-    <section
-      className="rounded-lg border border-border bg-well p-4"
-      aria-labelledby="recording-settings-title"
-    >
-      <h2 id="recording-settings-title" className="text-sm font-medium">
-        Recording
-      </h2>
-      <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">
-        Wear headphones, so the microphone doesn&apos;t pick up the song.
-      </p>
-      <SelectField
-        value={selectedId}
-        aria-label="Microphone"
-        onValueChange={select}
-      >
-        <option value={SYSTEM_DEFAULT}>System default</option>
-        {inputs?.map(({ deviceId, label }) => (
-          <option key={deviceId} value={deviceId}>
-            {label || "Unnamed microphone"}
-          </option>
-        ))}
-        {isDisconnected && <option value={selectedId}>Not connected</option>}
-      </SelectField>
+    <SettingsGroup>
+      <SettingsRow
+        titleId="microphone-settings-title"
+        title="Microphone"
+        description="Wear headphones, so the microphone doesn't pick up the song."
+        control={
+          <SelectField
+            value={selectedId}
+            className="max-w-56"
+            aria-labelledby="microphone-settings-title"
+            onValueChange={select}
+          >
+            <option value={SYSTEM_DEFAULT}>System default</option>
+            {inputs?.map(({ deviceId, label }) => (
+              <option key={deviceId} value={deviceId}>
+                {label || "Unnamed microphone"}
+              </option>
+            ))}
+            {isDisconnected && <option value={selectedId}>Not connected</option>}
+          </SelectField>
+        }
+      />
       <InputLevelCheck inputId={selectedId} />
-    </section>
+    </SettingsGroup>
   );
 }

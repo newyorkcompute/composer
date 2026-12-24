@@ -8,6 +8,7 @@ import {
   appearanceSchema,
   type Appearance,
 } from "../../../shared/appearance";
+import { SettingsRow } from "./SettingsParts";
 
 const APPEARANCE_LABELS: Record<Appearance, string> = {
   dark: "Dark",
@@ -29,27 +30,23 @@ export function AppearanceSettingsSection() {
   };
 
   return (
-    <section
-      className="rounded-lg border border-border bg-well p-4"
-      aria-labelledby="appearance-settings-title"
-    >
-      <h2 id="appearance-settings-title" className="text-sm font-medium">
-        Appearance
-      </h2>
-      <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">
-        Match system switches between light and dark with your computer.
-      </p>
-      <SelectField
-        value={appearance}
-        aria-labelledby="appearance-settings-title"
-        onValueChange={select}
-      >
-        {APPEARANCES.map((option) => (
-          <option key={option} value={option}>
-            {APPEARANCE_LABELS[option]}
-          </option>
-        ))}
-      </SelectField>
-    </section>
+    <SettingsRow
+      titleId="appearance-settings-title"
+      title="Appearance"
+      description="Match system switches between light and dark with your computer."
+      control={
+        <SelectField
+          value={appearance}
+          aria-labelledby="appearance-settings-title"
+          onValueChange={select}
+        >
+          {APPEARANCES.map((option) => (
+            <option key={option} value={option}>
+              {APPEARANCE_LABELS[option]}
+            </option>
+          ))}
+        </SelectField>
+      }
+    />
   );
 }

@@ -218,7 +218,32 @@ export const SCENES = [
   {
     id: "app-settings",
     open: (page) => press(page, "menuitem", "Add OpenAI, Claude, or ElevenLabs key…"),
-    shows: find("dialog", "Settings"),
+    shows: find("button", "Anthropic Claude"),
+  },
+  {
+    id: "app-settings-key",
+    open: (page) => press(page, "button", "OpenAI"),
+    shows: find("textbox", "Base URL (optional)"),
+  },
+  {
+    id: "app-settings-general",
+    open: (page) => press(page, "tab", "General"),
+    shows: find("combobox", "Appearance"),
+  },
+  {
+    id: "app-settings-music",
+    open: (page) => press(page, "tab", "Music"),
+    shows: find("combobox", "Music provider"),
+  },
+  {
+    id: "app-settings-recording",
+    open: (page) => press(page, "tab", "Recording"),
+    shows: find("button", "Check level"),
+  },
+  {
+    id: "app-settings-mcp",
+    open: (page) => press(page, "tab", "MCP server"),
+    shows: find("button", "Copy configuration"),
     close: escape,
   },
   {

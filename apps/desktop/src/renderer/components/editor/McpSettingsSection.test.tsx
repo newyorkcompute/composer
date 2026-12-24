@@ -35,7 +35,7 @@ describe("McpSettingsSection", () => {
 
     expect(await screen.findByText("http://127.0.0.1:47321/mcp")).toBeInTheDocument();
     expect(
-      (screen.getByLabelText("Client configuration") as HTMLTextAreaElement).value,
+      (screen.getByRole("textbox", { name: "Client configuration" }) as HTMLTextAreaElement).value,
     ).toContain("http://127.0.0.1:47321/mcp");
 
     await user.click(screen.getByRole("button", { name: "Copy configuration" }));

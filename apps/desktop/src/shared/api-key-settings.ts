@@ -7,6 +7,8 @@ export interface ApiKeySettingsStatus {
   configured: boolean;
   source: "stored" | "environment" | "none";
   secureStorageAvailable: boolean;
+  /** Why the saved settings can't be used. */
+  configurationError?: string;
 }
 
 export interface ApiKeyConnectionTestResult {

@@ -15,12 +15,10 @@ import {
 import type { CreateFormState } from "./sound-profiles-ui";
 
 export function SoundProfileCreateForm({
-  enabled,
   create,
   onFieldChange,
   onCreate,
 }: {
-  enabled: boolean;
   create: CreateFormState;
   onFieldChange: (
     field: keyof CreateFormState,
@@ -41,28 +39,28 @@ export function SoundProfileCreateForm({
           onChange={(event) => onFieldChange("name", event.target.value)}
           placeholder="Profile name (5–200 characters)"
           aria-label="New profile name"
-          disabled={!enabled || create.isCreating}
+          disabled={create.isCreating}
         />
         <Input
           value={create.genre}
           onChange={(event) => onFieldChange("genre", event.target.value)}
           placeholder="Primary genre"
           aria-label="Primary genre"
-          disabled={!enabled || create.isCreating}
+          disabled={create.isCreating}
         />
         <Textarea
           value={create.tags}
           onChange={(event) => onFieldChange("tags", event.target.value)}
           placeholder="Tags, comma separated (optional)"
           aria-label="Profile tags"
-          disabled={!enabled || create.isCreating}
+          disabled={create.isCreating}
         />
         <SelectField
           value={create.visibility}
           onChange={(event) =>
             onFieldChange("visibility", event.target.value)
           }
-          disabled={!enabled || create.isCreating}
+          disabled={create.isCreating}
           aria-label="Create visibility"
         >
           <option value="private">Private</option>
@@ -72,7 +70,7 @@ export function SoundProfileCreateForm({
           <Checkbox
             checked={create.confirmOwnership}
             onCheckedChange={(checked) => onFieldChange("confirmOwnership", checked)}
-            disabled={!enabled || create.isCreating}
+            disabled={create.isCreating}
           />
           <span>I own or have rights to the training audio I will upload.</span>
         </label>
@@ -80,7 +78,7 @@ export function SoundProfileCreateForm({
           <Checkbox
             checked={create.confirmTrainingCost}
             onCheckedChange={(checked) => onFieldChange("confirmTrainingCost", checked)}
-            disabled={!enabled || create.isCreating}
+            disabled={create.isCreating}
           />
           <span>{MUSIC_FINETUNE_CREATE_CONFIRMATION_MESSAGE}</span>
         </label>
@@ -89,7 +87,6 @@ export function SoundProfileCreateForm({
           size="sm"
           className="w-fit"
           disabled={
-            !enabled ||
             create.isCreating ||
             create.name.trim().length < 5 ||
             !create.genre.trim()

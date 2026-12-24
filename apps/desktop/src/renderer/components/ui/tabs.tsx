@@ -2,47 +2,31 @@
 
 import * as React from "react";
 import {
-  Tabs as UiTabs,
+  Tabs,
   TabsList as UiTabsList,
   TabsPanel as UiTabsPanel,
   TabsTab as UiTabsTab,
-  TabsTabIcon,
+  TabsTabIcon as UiTabsTabIcon,
 } from "@ui-sdk/react/tabs";
 
 import { mergePartClassName } from "@/components/ui/merge-part-class-name";
-import { cn } from "@/lib/utils";
 
-const Tabs = UiTabs;
+/* Tabs as a sidebar: a column of names with icons, beside the page of the selected one. */
 
-function TabsList({
-  className,
-  rail = false,
-  ...props
-}: React.ComponentProps<typeof UiTabsList> & { rail?: boolean }) {
+function TabsList({ className, ...props }: React.ComponentProps<typeof UiTabsList>) {
   return (
     <UiTabsList
-      className={mergePartClassName(
-        cn(rail && "editor-rail-tabs"),
-        className,
-      )}
+      className={mergePartClassName("flex flex-col gap-0.5", className)}
       {...props}
     />
   );
 }
 
-function TabsTab({
-  className,
-  rail = false,
-  selected = false,
-  ...props
-}: React.ComponentProps<typeof UiTabsTab> & {
-  rail?: boolean;
-  selected?: boolean;
-}) {
+function TabsTab({ className, ...props }: React.ComponentProps<typeof UiTabsTab>) {
   return (
     <UiTabsTab
       className={mergePartClassName(
-        cn(rail && "editor-rail-tab", selected && "is-selected"),
+        "flex min-h-8 w-full cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[0.8125rem] font-medium text-muted-foreground outline-none select-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-selected:bg-foreground/10 aria-selected:text-foreground",
         className,
       )}
       {...props}
@@ -50,15 +34,21 @@ function TabsTab({
   );
 }
 
-function TabsPanel({
-  className,
-  rail = false,
-  ...props
-}: React.ComponentProps<typeof UiTabsPanel> & { rail?: boolean }) {
+function TabsTabIcon({ className, ...props }: React.ComponentProps<typeof UiTabsTabIcon>) {
+  return (
+    <UiTabsTabIcon
+      className={mergePartClassName("shrink-0 [&_svg]:size-4", className)}
+      {...props}
+    />
+  );
+}
+
+/** Each page scrolls by itself. */
+function TabsPanel({ className, ...props }: React.ComponentProps<typeof UiTabsPanel>) {
   return (
     <UiTabsPanel
       className={mergePartClassName(
-        cn(rail && "editor-rail-panel"),
+        "h-full overflow-y-auto overscroll-contain p-6 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset",
         className,
       )}
       {...props}
