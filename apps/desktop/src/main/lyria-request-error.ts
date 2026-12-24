@@ -33,12 +33,17 @@ const UNEXPLAINED_CODES = new Set([
   "invalid_argument",
   "failed_precondition",
   "not_found",
+  "permission_denied",
 ]);
+
+const EXPIRED_SESSION_STATUSES = new Set([400, 403, 404]);
 
 export class LyriaRequestError extends MusicGenerationError {
   /**
    * Google does not document what it returns for an expired interaction, so any
-   * 400 or 404 on a chained request that names no other cause counts as one.
+   * 400, 403 or 404 on a chained request that names no other cause counts as one.
+   * Developers report a 403 for old interactions:
+   * https://discuss.ai.google.dev/t/174672
    */
   readonly mayBeExpiredSession: boolean;
   /** Google's copyright filter matched. Other wording often gets through. */
@@ -64,7 +69,8 @@ export class LyriaRequestError extends MusicGenerationError {
     this.mayBeExpiredSession =
       input.chained &&
       (code === undefined || UNEXPLAINED_CODES.has(code.toLowerCase())) &&
-      (input.httpStatus === 400 || input.httpStatus === 404) &&
+      input.httpStatus !== undefined &&
+      EXPIRED_SESSION_STATUSES.has(input.httpStatus) &&
       !/api key/i.test(input.message ?? "");
   }
 }

@@ -16,6 +16,7 @@ const generationSuccess = {
   provider: "lyria" as const,
   modelId: "lyria-4" as const,
   providerRequestId: "lyria-interaction",
+  providerSongId: "lyria-interaction",
 };
 const input = {
   sourceAssetPath: "assets/source.mp3",
@@ -23,10 +24,7 @@ const input = {
     name: "lyria-inpaint-1.mp3",
     assetPath: "assets/lyria-inpaint-1.mp3",
     url: "composer-asset://lyria-inpaint-1.mp3",
-    generationSuccess: {
-      ...generationSuccess,
-      providerSongId: "lyria-interaction",
-    },
+    generationSuccess,
   },
   replaceRangeMs: { startMs: 1_000, endMs: 4_000 },
   projectGeneration: 3,

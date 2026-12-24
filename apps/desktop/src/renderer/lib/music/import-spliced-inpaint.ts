@@ -43,11 +43,10 @@ export async function importSplicedInpaint(input: {
       wav,
       { projectGeneration: input.projectGeneration },
     );
-    // The song ID names Lyria's own full re-creation. Dropping it makes the next
-    // edit start from what the user actually hears.
-    const { providerSongId: _unsplicedSongId, ...generationSuccess } =
-      input.edited.generationSuccess;
-    return { ...spliced, generationSuccess };
+    // The song ID names Lyria's own full version, which can differ a little from
+    // this splice. The next edit still continues from it, because Lyria rejects
+    // uploads with vocals, and only the edited bars of that edit are used too.
+    return { ...spliced, generationSuccess: input.edited.generationSuccess };
   } catch (error) {
     const reason = error instanceof Error ? ` ${error.message}` : "";
     throw new MusicGenerationError(

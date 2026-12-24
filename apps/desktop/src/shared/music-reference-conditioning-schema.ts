@@ -57,6 +57,7 @@ export const musicReferenceConditioningRequestSchema = z
     projectGeneration: z.number().int().min(0),
     assetPath: audioAssetPathSchema,
     providerSongId: providerSongIdSchema.optional(),
+    sourceModelId: z.string().trim().min(1).max(64).optional(),
     referenceRangeMs: millisecondRangeSchema,
     outputDurationMs: z
       .number()

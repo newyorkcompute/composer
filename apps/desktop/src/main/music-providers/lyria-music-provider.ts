@@ -125,8 +125,8 @@ export class LyriaMusicProvider implements MusicAudioProvider {
       return {
         kind: MUSIC_INPAINT_CONFIRMATION_REQUIRED_KIND,
         message: songId
-          ? "Google could not continue this song's editing session, which it only keeps for a limited time. Upload the clip audio to make this edit as a new paid request? Lyria rejects uploads that contain vocals."
-          : "Lyria needs the source clip audio to edit this region. Continue to upload it for this paid request?",
+          ? "Google could not continue this song's editing session. It keeps one for 55 days at most, and less on a free plan. If the clip has vocals, Lyria can no longer edit it, because it rejects uploads that contain vocals. If it is instrumental, upload its audio to make this edit as a new paid request?"
+          : "Lyria has no editing session for this clip, so it needs the clip's audio to edit these bars. If the clip has vocals, Lyria cannot edit it, because it rejects uploads that contain vocals. If it is instrumental, upload its audio for this paid request?",
         requiresUpload: true,
       };
     }
