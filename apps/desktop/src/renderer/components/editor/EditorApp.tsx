@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { SoftwareKeyboard } from "./SoftwareKeyboard";
 import { TransportBar } from "./TransportBar";
 import { DetailPanel } from "./DetailPanel";
@@ -35,7 +35,6 @@ import {
   domElementToSpaceTransportNode,
   shouldHandleRecordShortcutKey,
 } from "@/lib/editor/space-transport-shortcut";
-import { resolveDetailTrack, type DetailView } from "@/lib/editor/detail-track";
 import { findTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
 import {
   COMPOSER_LAYOUT_BREAKPOINT,
@@ -60,7 +59,7 @@ import { useEditorMcpBridge } from "@/hooks/useEditorMcpBridge";
 import { GlobalPreviewBanner } from "./GlobalPreviewBanner";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { projectWindowTitle } from "@/lib/editor/project-window-title";
-import { useActiveEditingSurface } from "@/hooks/useActiveEditingSurface";
+import { useDetailPanel } from "@/hooks/useDetailPanel";
 import { useEditorFileImport } from "@/hooks/useEditorFileImport";
 import { useEditorShell } from "@/hooks/useEditorShell";
 import { cn } from "@/lib/utils";
@@ -116,8 +115,7 @@ function EditorAppInner() {
   const softwareKeyboard = useSoftwareKeyboard();
   const recording = useRecording({ prefersMidi: softwareKeyboard.open });
   useMidiKeyboard(project);
-  const [bottomEditorCollapsed, setBottomEditorCollapsed] = useState(true);
-  const [detailView, setDetailView] = useState<DetailView>("clip");
+  const detail = useDetailPanel(project, dispatch);
   const [planOpenRequest, setPlanOpenRequest] =
     useState<ExternalPlanOpenRequest | null>(null);
   const {
@@ -129,16 +127,6 @@ function EditorAppInner() {
     controlsDisabled,
   } = usePreviewActions();
   const preview = shouldAutoApplyAudio(store) ? null : store.preview;
-
-  const openClipEditor = useCallback(() => {
-    setDetailView("clip");
-    setBottomEditorCollapsed(false);
-  }, []);
-
-  const openDevices = useCallback(() => {
-    setDetailView("devices");
-    setBottomEditorCollapsed(false);
-  }, []);
 
   const openSettings = useCallback(() => {
     setSettingsOpen(true);
@@ -231,7 +219,7 @@ function EditorAppInner() {
   } = useEditorShell({
     composerOpen,
     browserOpen,
-    bottomEditorCollapsed,
+    bottomEditorCollapsed: detail.collapsed,
     arrangementReady: projectSessionReady,
   });
 
@@ -255,13 +243,6 @@ function EditorAppInner() {
   });
 
   useTrackKeyboardShortcuts({ onTrackSelected: revealSelectedTrack });
-
-  const detailTrack = useMemo(() => resolveDetailTrack(project), [project]);
-  const activeEditingSurface = useActiveEditingSurface();
-  const visualActiveEditingSurface =
-    detailView === "devices" || detailTrack?.kind === "audio"
-      ? "arrangement"
-      : activeEditingSurface;
 
   const handleArrangementPanePointerDownCapture = useCallback(() => {
     setActiveEditingSurface("arrangement");
@@ -433,8 +414,8 @@ function EditorAppInner() {
       ) : null}
       <main
         className="editor-main"
-        data-active-editing-surface={visualActiveEditingSurface}
-        style={{ "--track-accent": findTrackHeaderAccentColor(detailTrack?.id, project.tracks) }}
+        data-active-editing-surface={detail.editingSurface}
+        style={{ "--track-accent": findTrackHeaderAccentColor(detail.track?.id, project.tracks) }}
       >
         <div
           className={cn(
@@ -482,7 +463,7 @@ function EditorAppInner() {
                 }
                 footer={
                   <>
-                    <MasterVolume />
+                    <MasterVolume onOpenDevices={detail.openMasterDevices} />
                     {audioClipEdits.status && (
                       <span className="editor-arrangement-problem" role="status">
                         {audioClipEdits.status}
@@ -501,10 +482,10 @@ function EditorAppInner() {
                 audioGenerationDraft={audioGenerationTarget}
                 onAudioGenerationDraftRangeChange={handleAudioGenerationRangeChange}
                 onGenerateAudioHere={handleOpenAudioGeneration}
-                onClipOpen={openClipEditor}
+                onClipOpen={detail.openClipEditor}
                 onChatRequest={handleChatRequest}
-                onOpenTrack={openClipEditor}
-                onOpenDevices={openDevices}
+                onOpenTrack={detail.openClipEditor}
+                onOpenDevices={detail.openDevices}
                 trackHeaderWidth={trackHeaderWidth}
                 trackHeaderSizeBounds={trackHeaderSizeBounds}
                 onTrackHeaderWidthPreview={previewTrackHeaderWidth}
@@ -520,13 +501,14 @@ function EditorAppInner() {
           </div>
         </div>
 
-        {!bottomEditorCollapsed && (
+        {!detail.collapsed && (
           <DetailPanel
-            track={detailTrack}
-            view={detailView}
-            onViewChange={setDetailView}
+            track={detail.track}
+            mixChannel={detail.mixChannel}
+            view={detail.view}
+            onViewChange={detail.setView}
             dispatch={dispatch}
-            onCollapsedChange={setBottomEditorCollapsed}
+            onCollapsedChange={detail.setCollapsed}
             panelHeight={pianoRollExpandedHeight}
             onPanelHeightPreview={previewPianoRollHeight}
             onPanelHeightChange={setPianoRollPanelHeight}

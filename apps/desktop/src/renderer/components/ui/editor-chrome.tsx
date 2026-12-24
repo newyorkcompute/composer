@@ -17,6 +17,7 @@ const EDITOR_BUTTON_CLASS = {
   device: "editor-device-button",
   "device-power": "editor-device-button editor-device-power",
   "device-reset": "editor-device-button editor-device-reset",
+  "master-name": "editor-master-volume-label",
   "section-add": "editor-section-add",
   "transport-key":
     "editor-transport-readout-key-label text-muted-foreground transition-colors hover:text-foreground",

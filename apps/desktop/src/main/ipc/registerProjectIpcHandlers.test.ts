@@ -23,6 +23,7 @@ const PROJECT = {
   timeSignature: { beatsPerBar: 4, beatUnit: 4 },
   lengthBars: 8,
   masterVolume: 0.8,
+  masterInserts: [],
   tracks: [],
   sections: [],
   selection: {

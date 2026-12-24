@@ -379,14 +379,24 @@ describe("buildBounceSchedule", () => {
     expect(schedule.audioEvents).toHaveLength(0);
   });
 
+  it("runs the whole mix through its devices and leaves room for their tail", () => {
+    const delay = createTrackInsert("delay");
+    const plain = buildBounceSchedule(projectWithAudio());
+    const schedule = buildBounceSchedule(projectWithAudio({ masterInserts: [delay] }));
+    expect(schedule.masterInserts).toEqual([delay]);
+    expect(schedule.durationSeconds).toBeGreaterThan(plain.durationSeconds);
+  });
+
   it("can render pre-master schedules for stems", () => {
-    const schedule = buildBounceSchedule(projectWithAudio({ masterVolume: 0.4 }), {
+    const masterInserts = [createTrackInsert("delay")];
+    const schedule = buildBounceSchedule(projectWithAudio({ masterVolume: 0.4, masterInserts }), {
       includeTrackIds: ["trk-midi"],
       ignoreMixAudibility: true,
-      applyMasterVolume: false,
+      applyMaster: false,
     });
 
     expect(schedule.masterVolume).toBe(1);
+    expect(schedule.masterInserts).toEqual([]);
     expect(schedule.channels.map(({ trackId, volume, pan }) => ({ trackId, volume, pan }))).toEqual([
       { trackId: "trk-midi", volume: 1, pan: 0.25 },
     ]);

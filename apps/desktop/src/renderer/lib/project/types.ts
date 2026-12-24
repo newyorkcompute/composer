@@ -204,6 +204,8 @@ export interface Selection {
   clipIds: readonly ClipId[];
   noteIds: readonly NoteId[];
   barRange: BarRange | null;
+  /** The whole mix, when its devices are open instead of a track's. */
+  channelId?: string;
 }
 
 export interface Project {
@@ -215,6 +217,8 @@ export interface Project {
   timeSignature: TimeSignature;
   lengthBars: Bar;
   masterVolume: number;
+  /** Devices on the whole mix, before the master volume and the limiter. */
+  masterInserts: TrackInserts;
   tracks: readonly Track[];
   sections: readonly Section[];
   selection: Selection;
@@ -353,7 +357,8 @@ export type StoreAction =
   | { type: "SET_KEY"; key: NoteName }
   | { type: "SET_SCALE"; scale: ScaleName }
   | { type: "SET_LENGTH_BARS"; lengthBars: Bar }
-  | { type: "SET_TRACK_INSERTS"; trackId: TrackId; inserts: TrackInserts }
+  /** The channel is a track, or the whole mix. */
+  | { type: "SET_CHANNEL_INSERTS"; channelId: string; inserts: TrackInserts }
   | {
       type: "UPSERT_TRACK_AUTOMATION_POINT";
       trackId: TrackId;

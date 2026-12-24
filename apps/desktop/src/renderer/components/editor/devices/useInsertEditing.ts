@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { playbackEngine } from "@/lib/audio/playback-engine";
-import type { StoreAction, Track } from "@/lib/project";
+import type { DeviceChannel, StoreAction } from "@/lib/project";
 import { trackInsertsSignature, type TrackInserts } from "@composer/desktop/shared/track-inserts";
 
 export interface InsertEditing {
@@ -17,7 +17,7 @@ export interface InsertEditing {
 }
 
 export function useInsertEditing(
-  track: Track,
+  channel: DeviceChannel,
   dispatch: (action: StoreAction) => void,
 ): InsertEditing {
   const [draft, setDraft] = useState<TrackInserts | null>(null);
@@ -32,11 +32,11 @@ export function useInsertEditing(
   const commit = (next: TrackInserts | null = draftRef.current) => {
     isCancelledRef.current = false;
     if (draftRef.current) setCurrentDraft(null);
-    if (!next || trackInsertsSignature(next) === trackInsertsSignature(track.inserts)) return;
-    dispatch({ type: "SET_TRACK_INSERTS", trackId: track.id, inserts: next });
+    if (!next || trackInsertsSignature(next) === trackInsertsSignature(channel.inserts)) return;
+    dispatch({ type: "SET_CHANNEL_INSERTS", channelId: channel.id, inserts: next });
   };
 
-  // Closing the panel or picking another track mid-drag keeps the change.
+  // Closing the panel or picking another channel mid-drag keeps the change.
   const commitRef = useRef(commit);
   useEffect(() => {
     commitRef.current = commit;
@@ -44,21 +44,21 @@ export function useInsertEditing(
   useEffect(() => () => commitRef.current(), []);
 
   return {
-    inserts: draft ?? track.inserts,
+    inserts: draft ?? channel.inserts,
     begin() {
       isCancelledRef.current = false;
     },
     preview(next) {
-      if (isCancelledRef.current || track.locked) return;
+      if (isCancelledRef.current || channel.locked) return;
       setCurrentDraft(next);
-      playbackEngine.previewTrackInserts(track.id, next);
+      playbackEngine.previewInserts(channel.id, next);
     },
     commit,
     cancel() {
       if (!draftRef.current) return;
       isCancelledRef.current = true;
       setCurrentDraft(null);
-      playbackEngine.previewTrackInserts(track.id, track.inserts);
+      playbackEngine.previewInserts(channel.id, channel.inserts);
     },
   };
 }

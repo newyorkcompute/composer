@@ -1,3 +1,4 @@
+import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
 import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
 import { describe, expect, it } from "vitest";
 import { TRACK_VOLUME_MAX_LINEAR } from "@/lib/audio/track-volume";
@@ -1320,8 +1321,8 @@ describe("content revision dirty tracking", () => {
     const inserts = [createTrackInsert("eq")];
     const current = () => state.committed.tracks.find((t) => t.id === "trk-drums")!.inserts;
     let state = projectReducer(createInitialStore(), {
-      type: "SET_TRACK_INSERTS",
-      trackId: "trk-drums",
+      type: "SET_CHANNEL_INSERTS",
+      channelId: "trk-drums",
       inserts,
     });
     expect(current()).toEqual(inserts);
@@ -1329,6 +1330,28 @@ describe("content revision dirty tracking", () => {
     expect(current()).toEqual([]);
     state = projectReducer(state, { type: "REDO" });
     expect(current()).toEqual(inserts);
+  });
+
+  it("sets the devices on the whole mix with undo", () => {
+    const inserts = [createTrackInsert("reverb")];
+    let state = projectReducer(createInitialStore(), {
+      type: "SET_CHANNEL_INSERTS",
+      channelId: MASTER_CHANNEL_ID,
+      inserts,
+    });
+    expect(state.committed.masterInserts).toEqual(inserts);
+    state = projectReducer(state, { type: "UNDO" });
+    expect(state.committed.masterInserts).toEqual([]);
+  });
+
+  it("closes the mix when a track is selected", () => {
+    const select = (trackIds: string[]) =>
+      projectReducer(createInitialStore(), {
+        type: "SET_SELECTION",
+        selection: { trackIds, clipIds: [], noteIds: [], barRange: null, channelId: MASTER_CHANNEL_ID },
+      }).committed.selection;
+    expect(select([]).channelId).toBe(MASTER_CHANNEL_ID);
+    expect(select(["trk-drums"])).not.toHaveProperty("channelId");
   });
 
   it("ignores device edits that change nothing, or are on a missing or locked track", () => {
@@ -1340,7 +1363,7 @@ describe("content revision dirty tracking", () => {
       ),
     });
     const set = (trackId: string, next: typeof inserts) =>
-      projectReducer(state, { type: "SET_TRACK_INSERTS", trackId, inserts: next });
+      projectReducer(state, { type: "SET_CHANNEL_INSERTS", channelId: trackId, inserts: next });
     expect(set("trk-drums", inserts)).toBe(state);
     expect(set("missing-track", [])).toBe(state);
     expect(set("trk-bass", [{ ...inserts[0]! }])).toBe(state);

@@ -73,6 +73,9 @@ vi.mock("tone", () => {
     Panner: MockPanner,
     Signal: MockSignal,
     WaveShaper: MockWaveShaper,
+    Delay: class extends MockEffect {
+      delayTime = { value: 0 };
+    },
     Compressor: class extends MockEffect {
       threshold = { value: 0 };
       ratio = { value: 1 };

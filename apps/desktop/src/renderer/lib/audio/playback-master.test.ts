@@ -29,7 +29,13 @@ vi.mock("tone", () => {
   return {
     Volume: class extends MockNode {
       constructor() {
-        super("mix");
+        super("volume");
+      }
+    },
+    Delay: class extends MockNode {
+      delayTime = { value: 0 };
+      constructor() {
+        super("clickInput");
       }
     },
     Gain: class extends MockNode {
@@ -46,12 +52,30 @@ vi.mock("tone", () => {
   };
 });
 
-import { PlaybackMaster } from "./playback-master";
+vi.mock("./track-insert-chain", async (importActual) => ({
+  ...(await importActual<typeof import("./track-insert-chain")>()),
+  TrackInsertChain: class {
+    output = {
+      connect: ({ name }: { name: string }) => tone.edges.push(["devices", name]),
+    };
+    sync = vi.fn();
+    dispose() {
+      tone.edges = tone.edges.filter(([from]) => from !== "devices");
+    }
+  },
+}));
 
-const DIRECT = [
-  ["limiterInput", "destination"],
-  ["mix", "limiterInput"],
+import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
+import { LOOKAHEAD_SECONDS } from "./lookahead-limiter";
+import { PlaybackMaster } from "./playback-master";
+import { COMPRESSOR_LATENCY_SECONDS } from "./track-insert-chain";
+
+const MIX = [
+  ["devices", "volume"],
+  ["volume", "limiterInput"],
+  ["clickInput", "limiterInput"],
 ];
+const DIRECT = [["limiterInput", "destination"], ...MIX];
 
 describe("PlaybackMaster", () => {
   beforeEach(() => {
@@ -64,12 +88,12 @@ describe("PlaybackMaster", () => {
   });
 
   it("puts the limiter between the mix and the output once it loads", async () => {
-    const master = new PlaybackMaster();
+    const master = new PlaybackMaster([], 0.5);
     expect(tone.edges).toEqual(DIRECT);
 
     await master.ready;
     expect(tone.edges).toEqual([
-      ["mix", "limiterInput"],
+      ...MIX,
       ["limiter", "destination"],
       ["limiterInput", "limiter"],
     ]);
@@ -82,13 +106,25 @@ describe("PlaybackMaster", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     tone.addModule.mockRejectedValue(new Error("blocked"));
 
-    await new PlaybackMaster().ready;
+    await new PlaybackMaster([], 0.5).ready;
     expect(tone.edges).toEqual(DIRECT);
     expect(warn).toHaveBeenCalledOnce();
   });
 
+  it("holds the click back as long as the devices that are on hold back the mix", async () => {
+    const compressor = createTrackInsert("compressor");
+    const master = new PlaybackMaster([compressor, createTrackInsert("eq")], 0.5);
+    await master.ready;
+    expect(master.clickInput.delayTime.value).toBe(COMPRESSOR_LATENCY_SECONDS);
+    expect(master.latencySeconds).toBe(COMPRESSOR_LATENCY_SECONDS + LOOKAHEAD_SECONDS);
+
+    master.syncInserts([{ ...compressor, bypass: true }], 0.5);
+    expect(master.clickInput.delayTime.value).toBe(0);
+    expect(master.latencySeconds).toBe(LOOKAHEAD_SECONDS);
+  });
+
   it("adds nothing when disposed while loading", async () => {
-    const master = new PlaybackMaster();
+    const master = new PlaybackMaster([], 0.5);
     master.dispose();
     await master.ready;
     expect(tone.edges).toEqual([]);

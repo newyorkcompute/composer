@@ -6,8 +6,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
 import type { StoreAction } from "@/lib/project";
 import { DEMO_PROJECT } from "@/lib/project/demo";
+import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
 import { MasterVolume } from "./MasterVolume";
 
+const onOpenDevices = vi.fn();
 const dispatch = vi.fn<(action: StoreAction) => void>();
 let setMasterVolume: (volume: number) => void;
 
@@ -16,7 +18,7 @@ vi.mock("@/hooks/useProjectStore", () => ({
     const [masterVolume, setVolume] = useState(0.5);
     setMasterVolume = setVolume;
     return {
-      project: { ...DEMO_PROJECT, masterVolume },
+      project: { ...DEMO_PROJECT, masterVolume, masterInserts: [createTrackInsert("eq")] },
       dispatch: (action: StoreAction) => {
         dispatch(action);
         if (action.type === "SET_MASTER_VOLUME") setVolume(action.volume);
@@ -30,7 +32,7 @@ describe("MasterVolume", () => {
 
   it("shows the level in decibels and commits a change", async () => {
     const user = userEvent.setup();
-    render(<MasterVolume />);
+    render(<MasterVolume onOpenDevices={onOpenDevices} />);
     expect(screen.getByText("−6.0")).toBeInTheDocument();
 
     screen.getByRole("slider", { name: "Master volume" }).focus();
@@ -45,8 +47,14 @@ describe("MasterVolume", () => {
     expect(screen.getByText("−6.0")).toBeInTheDocument();
   });
 
+  it("shows how many effects are on and opens them", async () => {
+    render(<MasterVolume onOpenDevices={onOpenDevices} />);
+    await userEvent.click(screen.getByRole("button", { name: "Master FX 1 on" }));
+    expect(onOpenDevices).toHaveBeenCalledOnce();
+  });
+
   it("keeps an unfinished change when the saved level changes, and drops it on Escape", () => {
-    render(<MasterVolume />);
+    render(<MasterVolume onOpenDevices={onOpenDevices} />);
     const slider = screen.getByRole("slider", { name: "Master volume" });
     slider.focus();
     fireEvent.keyDown(slider, { key: "ArrowRight" });

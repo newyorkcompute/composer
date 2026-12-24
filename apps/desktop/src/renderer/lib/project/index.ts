@@ -5,6 +5,7 @@ export * from "./clip-reverse";
 export * from "./clip-takes";
 export * from "./bootstrap-project-session";
 export * from "./demo";
+export * from "./device-channel";
 export * from "./empty";
 export * from "./store";
 export * from "./preview-transaction";

@@ -1,4 +1,10 @@
-import type { Project, Track } from "@/lib/project";
+import {
+  findDeviceChannel,
+  withoutHiddenChannel,
+  type DeviceChannel,
+  type Project,
+  type Track,
+} from "@/lib/project";
 
 /** What the bottom panel shows for its track: the clip editor, or the track's devices. */
 export type DetailView = "clip" | "devices";
@@ -10,4 +16,10 @@ export function resolveDetailTrack(project: Project): Track | null {
     track.clips.some((clip) => clip.id === clipIds.at(-1)),
   );
   return clipTrack ?? project.tracks.find((track) => track.id === trackIds.at(-1)) ?? null;
+}
+
+/** The whole mix, when the bottom panel is about it. A selected track or clip comes first. */
+export function resolveMixChannel(project: Project): DeviceChannel | null {
+  const { channelId } = withoutHiddenChannel(project.selection);
+  return channelId === undefined ? null : findDeviceChannel(project, channelId);
 }

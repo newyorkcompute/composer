@@ -72,6 +72,7 @@ export type BounceSchedule = {
   effectTailSeconds: number;
   secondsPerBeat: number;
   masterVolume: number;
+  masterInserts: TrackInserts;
   channels: readonly BounceTrackChannel[];
   midiEvents: readonly BounceMidiEvent[];
   audioEvents: readonly BounceAudioEvent[];
@@ -173,7 +174,7 @@ export type BounceScheduleOptions = {
   /** When true, mute/solo are ignored and included tracks are always scheduled. */
   ignoreMixAudibility?: boolean;
   /** Stem renders stay pre-master so they can be balanced independently later. */
-  applyMasterVolume?: boolean;
+  applyMaster?: boolean;
 };
 
 /** Build a linear schedule of the audible mix from beat 0 through project end. */
@@ -221,17 +222,21 @@ export function buildBounceSchedule(
   midiEvents.sort((a, b) => a.startSeconds - b.startSeconds);
   audioEvents.sort((a, b) => a.startSeconds - b.startSeconds);
 
-  const effectTailSeconds = Math.max(
+  const isMastered = options.applyMaster !== false;
+  const masterInserts = isMastered ? cloneTrackInserts(project.masterInserts) : [];
+  const trackTailSeconds = Math.max(
     0,
     ...channels.map((channel) => insertTailSeconds(channel.inserts, secondsPerBeat)),
   );
+  const effectTailSeconds = trackTailSeconds + insertTailSeconds(masterInserts, secondsPerBeat);
 
   return {
     durationSeconds: projectDurationSeconds + effectTailSeconds,
     projectEndBeat: endBeat,
     effectTailSeconds,
     secondsPerBeat,
-    masterVolume: options.applyMasterVolume === false ? 1 : project.masterVolume,
+    masterVolume: isMastered ? project.masterVolume : 1,
+    masterInserts,
     channels,
     midiEvents,
     audioEvents,

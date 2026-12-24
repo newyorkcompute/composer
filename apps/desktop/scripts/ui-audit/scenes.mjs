@@ -128,6 +128,16 @@ export const SCENES = [
     close: (page) => press(page, "button", "Collapse devices"),
   },
   {
+    id: "master-devices",
+    open: async (page) => {
+      await press(page, "button", "Master FX 0 on");
+      await press(page, "button", "Add device");
+      await press(page, "menuitem", "Compressor");
+    },
+    shows: find("region", "Limiter"),
+    close: (page) => press(page, "button", "Collapse devices"),
+  },
+  {
     id: "on-screen-keyboard",
     open: (page) => press(page, "button", "On-screen keyboard"),
     shows: find("button", "Octave up"),

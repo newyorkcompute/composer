@@ -45,6 +45,15 @@ export function insertTailSeconds(inserts: TrackInserts, secondsPerBeat: number)
   );
 }
 
+/** The browser's compressor looks this far ahead, so its sound comes out later. */
+export const COMPRESSOR_LATENCY_SECONDS = 0.006;
+
+/** How long the devices that are on hold the sound back. */
+export function insertLatencySeconds(inserts: TrackInserts): number {
+  const compressors = activeInserts(inserts).filter(({ type }) => type === "compressor");
+  return compressors.length * COMPRESSOR_LATENCY_SECONDS;
+}
+
 /** Rewiring clicks, so the chain dips to silence for this long on each side of it. */
 const REWIRE_FADE_SECONDS = 0.008;
 /** Room for the audio thread to finish the fade before the wiring changes. */

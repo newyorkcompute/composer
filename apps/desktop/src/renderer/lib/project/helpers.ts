@@ -596,6 +596,7 @@ export function projectPlaybackMixLoadKey(store: ProjectStore): string {
   const { committed } = store;
   return JSON.stringify({
     masterVolume: committed.masterVolume,
+    masterInserts: trackInsertsSignature(committed.masterInserts),
     automation: projectPlaybackAutomationLoadKey(store),
     tracks: committed.tracks.map(({ id, volume, pan, mute, solo, inserts }) => ({
       id,

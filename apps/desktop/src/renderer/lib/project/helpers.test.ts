@@ -228,8 +228,8 @@ describe("playback load keys", () => {
     const mixBefore = projectPlaybackMixLoadKey(store);
 
     store = projectReducer(store, {
-      type: "SET_TRACK_INSERTS",
-      trackId: "trk-drums",
+      type: "SET_CHANNEL_INSERTS",
+      channelId: "trk-drums",
       inserts: [createTrackInsert("eq")],
     });
 
