@@ -353,6 +353,22 @@ describe("LyriaMusicProvider", () => {
       expect(solo!.prompt).toContain("exactly as it was sung, same notes, words");
     });
 
+    it("keeps the words, which only the first step returns", async () => {
+      const sung = reply(1, "arrangement");
+      generate
+        .mockResolvedValueOnce({
+          ...sung,
+          metadata: { ...sung.metadata, lyrics: "[Verse]\nFalling slow" },
+        })
+        .mockResolvedValueOnce(reply(2, "solo"));
+
+      const result = await addLayer({ part: "lead vocal", voice: {} });
+      expect(result.generationSuccess).toMatchObject({
+        providerSongId: "solo",
+        lyrics: "[Verse]\nFalling slow",
+      });
+    });
+
     it("rewords the second request once after a copyright block", async () => {
       generate
         .mockResolvedValueOnce(reply(1, "arrangement"))

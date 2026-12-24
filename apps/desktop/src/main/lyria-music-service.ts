@@ -9,6 +9,7 @@ import {
   LYRIA_SONG_MODEL_ID,
 } from "@composer/desktop/shared/music-provider";
 
+import { parseLyriaLyrics } from "./lyria-lyrics";
 import { LyriaRequestError } from "./lyria-request-error";
 import { MusicNotConfiguredError, type MusicGenerationResult } from "./music-service";
 
@@ -148,19 +149,15 @@ export function parseLyriaInteraction(
     response.output_audio ?? response.outputAudio,
   );
   let audio = convenience;
-  const lyricsParts: string[] = [];
-  const convenienceText = response.output_text ?? response.outputText;
-  if (convenienceText?.trim()) {
-    lyricsParts.push(convenienceText.trim());
-  }
+  const texts: string[] = [];
 
   for (const step of response.steps ?? []) {
     if (step.type !== "model_output") continue;
     for (const block of step.content ?? []) {
       if (block.type === "audio") {
         audio = readAudioBlock(block) ?? audio;
-      } else if (block.type === "text" && block.text?.trim()) {
-        lyricsParts.push(block.text.trim());
+      } else if (block.type === "text" && block.text) {
+        texts.push(block.text);
       }
     }
   }
@@ -173,7 +170,9 @@ export function parseLyriaInteraction(
     interactionId: response.id?.trim() || undefined,
     audio: decodeAudio(audio.data),
     mimeType: audio.mimeType,
-    lyrics: lyricsParts.length > 0 ? lyricsParts.join("\n") : undefined,
+    lyrics: parseLyriaLyrics(
+      texts.join("\n") || (response.output_text ?? response.outputText ?? ""),
+    ),
   };
 }
 
@@ -280,6 +279,7 @@ export async function generateLyriaMusic(
             ? "audio/wav"
             : "audio/mpeg",
         providerPrompt,
+        ...(parsed.lyrics ? { lyrics: parsed.lyrics } : {}),
         ...(parsed.interactionId
           ? {
               providerSongId: parsed.interactionId,

@@ -7,6 +7,7 @@ import {
   barRangeToBeatRange,
   beatsToBars,
   activeTakeFit,
+  clipLyrics,
   clipTakes,
   type AudioClip,
   type BarRange,
@@ -43,8 +44,10 @@ function describeClipTakes(clip: AudioClip) {
   );
   const generationPrompt =
     described?.generationMetadata?.prompt ?? clip.generationMetadata?.prompt;
+  const lyrics = clipLyrics(clip);
   return {
     ...(generationPrompt ? { generationPrompt } : {}),
+    ...(lyrics ? { lyrics } : {}),
     ...(takes.length > 1
       ? { playingTake, takeNumbers: takes.map(({ number }) => number) }
       : {}),

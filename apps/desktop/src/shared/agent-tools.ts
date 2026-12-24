@@ -467,7 +467,7 @@ export const AGENT_TOOL_DEFINITIONS = {
           "True when the new part is sung. Needs a range of at least 15 seconds.",
         ),
       lyrics: musicLayerVoiceSchema.shape.lyrics.describe(
-        "The words to sing, only when the user gave or asked you for some, with tags such as [Verse] and [Chorus] on their own lines. Leave it out to let Lyria write them.",
+        "The words to sing, only when the user gave or asked you for some, with tags such as [Verse] and [Chorus] on their own lines. Leave it out to let Lyria write them. To change some words of a sung clip, pass all of its lyrics with only those words changed.",
       ),
       barRange: optionalBarRange,
       newTakeOfClipId,

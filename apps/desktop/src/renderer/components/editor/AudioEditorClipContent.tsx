@@ -14,6 +14,7 @@ import { AudioClipWaveform } from "./AudioClipWaveform";
 import { AudioProvenanceSection } from "./AudioProvenanceSection";
 import { AudioAlignmentSection } from "./AudioAlignmentSection";
 import { AudioAnalysisSection } from "./AudioAnalysisSection";
+import { AudioEditorLyrics } from "./AudioEditorLyrics";
 import { AudioEditorTakes } from "./AudioEditorTakes";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import { AudioEditorClipEdits } from "./AudioEditorClipEdits";
@@ -104,6 +105,7 @@ export function AudioEditorClipContent({
           canEdit={clipEdits !== null}
           onTryAgain={onTryAgain}
         />
+        <AudioEditorLyrics clip={clip} />
         {clipEdits && <AudioEditorClipEdits clip={clip} edits={clipEdits} />}
         <AudioEditorClipActions
           tempoToggle={tempoToggle}

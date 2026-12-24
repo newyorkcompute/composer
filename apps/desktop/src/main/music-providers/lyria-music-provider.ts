@@ -277,10 +277,12 @@ export class LyriaMusicProvider implements MusicAudioProvider {
           `Remove ${otherParts} across the entire song, leaving only the ${part} unchanged. Those parts should be completely silent from start to finish. Do not add anything.`,
         );
       });
+      // Only the first step returns the words.
+      const lyrics = voice && (arrangement.metadata.lyrics ?? voice.lyrics);
       return {
         arrangement: arrangement.audio,
         layer: layer.audio,
-        generationSuccess: layer.metadata,
+        generationSuccess: { ...layer.metadata, ...(lyrics && { lyrics }) },
       };
     } catch (error) {
       if (error instanceof MusicCancelledError) throw error;

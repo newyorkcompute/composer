@@ -3729,17 +3729,28 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   word-break: break-word;
 }
 
-.editor-audio-editor-takes {
+.editor-audio-editor-takes,
+.editor-audio-editor-lyrics {
   margin-bottom: 0.75rem;
 }
 
-.editor-audio-editor-takes > h2 {
+.editor-audio-editor-takes > h2,
+.editor-audio-editor-lyrics > h2 {
   margin: 0 0 0.35rem;
   font-size: var(--type-caption-size);
   font-weight: inherit;
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--muted-foreground);
+}
+
+.editor-audio-editor-lyrics > p {
+  margin: 0;
+  font-size: var(--type-label-size);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
 }
 
 .editor-audio-editor-takes > div {
