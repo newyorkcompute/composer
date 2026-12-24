@@ -117,3 +117,32 @@ export function computeMagnitudeSpectrum(frame: Float32Array, applyWindow = true
   }
   return magnitudes;
 }
+
+/**
+ * Calls back with each peak of a spectrum and its frequency, placed between bins
+ * by a parabola through the log magnitudes.
+ */
+export function forEachSpectralPeak(
+  magnitudes: Float32Array,
+  { hzPerBin, minHz, maxHz }: { hzPerBin: number; minHz: number; maxHz: number },
+  visit: (frequency: number, magnitude: number) => void,
+): void {
+  const firstBin = Math.max(1, Math.ceil(minHz / hzPerBin));
+  const lastBin = Math.min(magnitudes.length - 2, Math.floor(maxHz / hzPerBin));
+  for (let bin = firstBin; bin <= lastBin; bin += 1) {
+    const magnitude = magnitudes[bin]!;
+    const below = magnitudes[bin - 1]!;
+    const above = magnitudes[bin + 1]!;
+    if (magnitude <= below || magnitude < above) continue;
+    visit((bin + peakOffset(below, magnitude, above)) * hzPerBin, magnitude);
+  }
+}
+
+/** Where a peak really sits between bins. */
+function peakOffset(below: number, peak: number, above: number): number {
+  const floor = peak * 1e-6;
+  const left = Math.log(Math.max(below, floor));
+  const center = Math.log(peak);
+  const right = Math.log(Math.max(above, floor));
+  return (left - right) / (2 * (left - 2 * center + right));
+}

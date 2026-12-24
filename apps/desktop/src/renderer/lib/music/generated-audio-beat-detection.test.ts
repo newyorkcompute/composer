@@ -65,6 +65,7 @@ function analysisResult(overrides: {
         method: "transient-bpm",
       } as const),
     key: { kind: "unknown", reason: "test" },
+    chords: { kind: "unknown", reason: "test" },
     spectralCentroidHz: { kind: "measured", value: 1200, unit: "Hz" },
     brightness: { kind: "unknown", reason: "test" },
     waveformLandmarks: [],

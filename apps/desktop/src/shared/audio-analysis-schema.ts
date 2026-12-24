@@ -1,14 +1,15 @@
+import { NOTE_NAMES } from "@composer/song/music-theory";
 import { z } from "zod";
 
 /** Bump when analysis algorithms or default options change. */
-export const AUDIO_ANALYSIS_ALGORITHM_VERSION = 4;
+export const AUDIO_ANALYSIS_ALGORITHM_VERSION = 5;
 
 export const MAX_ANALYSIS_DURATION_SECONDS = 120;
 export const MAX_ANALYSIS_SAMPLE_RATE = 22_050;
 export const MAX_SECTION_BOUNDARIES = 8;
 export const MAX_WAVEFORM_LANDMARKS = 16;
 export const MAX_TRANSIENT_REPORT_COUNT = 32;
-export const MAX_AGENT_ANALYSIS_JSON_CHARS = 8_192;
+export const MAX_AGENT_ANALYSIS_JSON_CHARS = 16_384;
 
 export const confidenceSchema = z.number().min(0).max(1);
 
@@ -118,6 +119,19 @@ export const vocalPresenceSchema = z.discriminatedUnion("kind", [
 
 export type VocalPresence = z.infer<typeof vocalPresenceSchema>;
 
+/** One chord held for a stretch of the file. Stretches with no clear chord are left out. */
+export const chordSpanSchema = z
+  .object({
+    root: z.enum(NOTE_NAMES),
+    quality: z.enum(["major", "minor"]),
+    startSeconds: z.number().min(0),
+    endSeconds: z.number().min(0),
+    confidence: confidenceSchema,
+  })
+  .strict();
+
+export type ChordSpan = z.infer<typeof chordSpanSchema>;
+
 export const audioAnalysisResultSchema = z
   .object({
     algorithmVersion: z.number().int().positive(),
@@ -149,6 +163,16 @@ export const audioAnalysisResultSchema = z
           reason: z.string().min(1).max(120),
         })
         .strict(),
+    ]),
+    chords: z.discriminatedUnion("kind", [
+      z
+        .object({
+          kind: z.literal("estimated"),
+          spans: z.array(chordSpanSchema).min(1),
+          method: z.string().min(1).max(64),
+        })
+        .strict(),
+      unknownValueSchema,
     ]),
     spectralCentroidHz: scalarAnalysisFieldSchema,
     brightness: z.union([

@@ -2,17 +2,22 @@ import type { AudioAnalysisResult } from "@composer/desktop/shared/audio-analysi
 import { transposeNoteName } from "@composer/song/music-theory";
 import {
   forwardSourceOffsetBeats,
+  isAudioClipLooping,
+  sourceDurationForAudioClip,
   type AudioClip,
   type BarRange,
 } from "@composer/song";
 
 export const MIN_ANALYSIS_DURATION_SECONDS = 0.05;
+const EPSILON_BEATS = 1e-6;
 
 export interface AudioAnalysisClipContext {
   clipId: string;
   startBeat: number;
   durationBeats: number;
   sourceOffsetBeats: number;
+  /** Set for looping clips, which play this much of their file again and again. */
+  loopLengthBeats?: number;
   /** Bars of a reversed clip cover its file from right to left. */
   isReversed?: boolean;
   /** Set for tempo-matched clips, whose beats do not follow the project tempo. */
@@ -56,7 +61,7 @@ function clampMs(value: number): number {
   return Math.max(0, value);
 }
 
-function sourceMsPerBeat(
+export function sourceMsPerBeat(
   clip: Pick<AudioAnalysisClipContext, "sourceSecondsPerBeat">,
   tempoBpm: number,
 ): number {
@@ -72,6 +77,7 @@ export function audioAnalysisClipContext(clip: AudioClip): AudioAnalysisClipCont
     startBeat: clip.startBeat,
     durationBeats: clip.durationBeats,
     sourceOffsetBeats: forwardSourceOffsetBeats(clip),
+    ...(isAudioClipLooping(clip) ? { loopLengthBeats: sourceDurationForAudioClip(clip) } : {}),
     ...(clip.reversedFromBeats === undefined ? {} : { isReversed: true }),
     ...(clip.alignment?.mode === "stretch"
       ? { sourceSecondsPerBeat: clip.alignment.sourceSecondsPerBeat }
@@ -79,30 +85,51 @@ export function audioAnalysisClipContext(clip: AudioClip): AudioAnalysisClipCont
   };
 }
 
-/** Files are analyzed as recorded, so the key of a repitched clip has to be moved. */
+/** Files are analyzed as recorded, so the key and chords of a repitched clip have to be moved. */
 export function analysisAsPlayed(
   result: AudioAnalysisResult,
   clip: AudioClip,
 ): AudioAnalysisResult {
-  const { key } = result;
-  if (key.kind !== "estimated" || !clip.pitchSemitones) return result;
+  const { key, chords } = result;
+  const semitones = clip.pitchSemitones;
+  if (!semitones) return result;
   return {
     ...result,
-    key: {
-      ...key,
-      pitchClass: transposeNoteName(key.pitchClass, clip.pitchSemitones),
-    },
+    key:
+      key.kind === "estimated"
+        ? { ...key, pitchClass: transposeNoteName(key.pitchClass, semitones) }
+        : key,
+    chords:
+      chords.kind === "estimated"
+        ? {
+            ...chords,
+            spans: chords.spans.map((span) => ({
+              ...span,
+              root: transposeNoteName(span.root, semitones),
+            })),
+          }
+        : chords,
   };
 }
 
+/** How much of its file a clip plays, once for a looping clip. */
+export function playedSourceBeats(
+  clip: Pick<AudioAnalysisClipContext, "durationBeats" | "loopLengthBeats">,
+): number {
+  return Math.min(clip.durationBeats, clip.loopLengthBeats ?? clip.durationBeats);
+}
+
 export function computeClipSourceWindowSeconds(
-  clip: Pick<AudioAnalysisClipContext, "sourceOffsetBeats" | "durationBeats" | "sourceSecondsPerBeat">,
+  clip: Pick<
+    AudioAnalysisClipContext,
+    "sourceOffsetBeats" | "durationBeats" | "loopLengthBeats" | "sourceSecondsPerBeat"
+  >,
   tempoBpm: number,
 ): MappedAudioSourceRange {
   const msPerBeat = sourceMsPerBeat(clip, tempoBpm);
   const startSeconds = clampMs(clip.sourceOffsetBeats * msPerBeat) / 1000;
   const endSeconds =
-    clampMs((clip.sourceOffsetBeats + clip.durationBeats) * msPerBeat) / 1000;
+    clampMs((clip.sourceOffsetBeats + playedSourceBeats(clip)) * msPerBeat) / 1000;
   return {
     startSeconds,
     endSeconds,
@@ -165,11 +192,18 @@ export function mapAudioAnalysisSourceRange(
   }
 
   const msPerBeat = sourceMsPerBeat(clip, timeline.tempoBpm);
+  const selectedBeats = selectionEndBeat - selectionStartBeat;
+  const passBeats = playedSourceBeats(clip);
+  const beatsIntoPass = (selectionStartBeat - clipStartBeat) % passBeats;
+  // Bars that run into the next pass of a loop can hold any part of it.
+  if (beatsIntoPass + selectedBeats > passBeats + EPSILON_BEATS) {
+    return { ok: true, range: sourceWindow, usedBarRange: barRange };
+  }
   const clipLocalStartBeat = clip.isReversed
-    ? clipEndBeat - selectionEndBeat
-    : selectionStartBeat - clipStartBeat;
+    ? passBeats - beatsIntoPass - selectedBeats
+    : beatsIntoPass;
   const clipLocalEndBeat =
-    clipLocalStartBeat + (selectionEndBeat - selectionStartBeat);
+    clipLocalStartBeat + selectedBeats;
   const startSeconds =
     clampMs((clip.sourceOffsetBeats + clipLocalStartBeat) * msPerBeat) / 1000;
   const endSeconds =

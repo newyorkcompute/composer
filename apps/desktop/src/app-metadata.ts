@@ -6,6 +6,6 @@ export const appMetadata = {
   copyright: "Copyright © 2026 New York Compute",
   /** Shown in the About window. These licences require the credit. */
   credits:
-    "Piano recordings adapted from the Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).\n\nNotes are found in audio with SwiftF0, copyright © 2025-2026 Lars Nieradzik, MIT License (https://github.com/lars76/swift-f0).\n\nThe knobs on devices are adapted from audio/ui, copyright © 2025 Ouest Labs, MIT License (https://github.com/ouestlabs/audio-ui).",
+    "Piano recordings adapted from the Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/).\n\nNotes are found in audio with SwiftF0, copyright © 2025-2026 Lars Nieradzik, MIT License (https://github.com/lars76/swift-f0).\n\nChords are found with weights learned from GuitarSet by Qingyang Xi and others (https://doi.org/10.5281/zenodo.3371780) and the Artificial Audio Multitracks Dataset by Fabian Ostermann and Igor Vatolkin (https://doi.org/10.5281/zenodo.6771120), CC BY 4.0, and the Schubert Winterreise Dataset by Christof Weiß and others (https://doi.org/10.5281/zenodo.10839767), CC BY 3.0.\n\nThe knobs on devices are adapted from audio/ui, copyright © 2025 Ouest Labs, MIT License (https://github.com/ouestlabs/audio-ui).",
   version: "0.1.0",
 } as const;
