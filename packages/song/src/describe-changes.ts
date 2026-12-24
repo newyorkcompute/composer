@@ -104,6 +104,18 @@ function insertChanges(before: TrackInsert, after: TrackInsert): string[] {
   ];
 }
 
+/** Says nothing while kept devices stay in order and new ones go last. */
+function insertOrderChange(before: TrackInserts, after: TrackInserts): string[] {
+  const has = (inserts: TrackInserts, id: string) => inserts.some((insert) => insert.id === id);
+  const expected = [
+    ...before.filter(({ id }) => has(after, id)),
+    ...after.filter(({ id }) => !has(before, id)),
+  ];
+  return after.every(({ id }, index) => id === expected[index].id)
+    ? []
+    : [`effects now run ${after.map(({ type }) => TRACK_INSERT_LABELS[type]).join(" → ")}`];
+}
+
 function automationChanges(before: TrackAutomation = [], after: TrackAutomation = []): string[] {
   const targets = new Set([...before, ...after].map(({ target }) => target));
   return [...targets].flatMap((target) => {
@@ -131,6 +143,7 @@ function channelChanges(before: Channel, after: Channel, effectNames: Map<string
       removed: ({ type }) => [`removed ${TRACK_INSERT_LABELS[type]}`],
       changed: insertChanges,
     }),
+    ...insertOrderChange(before.inserts, after.inserts),
     ...sendIds.flatMap((id) => {
       const [from, to] = [before, after].map(({ sends }) =>
         formatTrackInsertParamValue({ unit: "%", min: 0 }, sends?.[id] ?? 0),

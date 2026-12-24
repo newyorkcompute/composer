@@ -12,7 +12,11 @@ import { boundedNameSchema } from "./agent-bounds";
 import { INSTRUMENT_IDS } from "@composer/song/instrument-ids";
 import { NOTE_NAMES } from "@composer/song/music-theory";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
-import { insertParamsSchema } from "@composer/song/track-inserts";
+import {
+  insertParamsSchema,
+  MAX_TRACK_INSERTS,
+  TRACK_INSERT_TYPES,
+} from "@composer/song/track-inserts";
 import {
   barRangeSchema,
 } from "./project-context-schema";
@@ -85,6 +89,19 @@ const effectSwitch = {
     .min(1)
     .optional()
     .describe("Effect id from getProjectOverview. Only needed when the track has several of this type."),
+  addAnother: z
+    .literal(true)
+    .optional()
+    .describe("Adds a new effect of this type beside the one the track has. Leave out id."),
+  position: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_TRACK_INSERTS)
+    .optional()
+    .describe(
+      "Where the effect goes in the chain. 1 is first, and the sound runs through them in order. A new effect goes last without it. On its own it only moves the effect.",
+    ),
 };
 
 const sendAmount = z.number().min(0).max(1).describe("0 is none, 0.3 is a little, 1 is all.");
@@ -140,6 +157,14 @@ const trackMixChangeSchema = z
       .extend(effectSwitch)
       .optional()
       .describe("Removes everything below lowCutHz and above highCutHz. 20 and 20000 are fully open."),
+    removeEffects: z
+      .array(z.string().min(1))
+      .min(1)
+      .max(MAX_TRACK_INSERTS)
+      .optional()
+      .describe(
+        "Ids of effects to take off the track, with their automation. Use enabled: false to only switch one off.",
+      ),
     sends: z
       .array(z.object({ effectId: z.string().min(1), amount: sendAmount }))
       .min(1)
@@ -150,6 +175,11 @@ const trackMixChangeSchema = z
     ({ volumeDb, changeVolumeDb }) =>
       volumeDb === undefined || changeVolumeDb === undefined,
     { message: "Set volumeDb or changeVolumeDb, not both." },
+  )
+  .refine(
+    (change) =>
+      TRACK_INSERT_TYPES.every((type) => !(change[type]?.addAnother && change[type].id !== undefined)),
+    { message: "Set id or addAnother, not both." },
   )
   .refine(({ trackId: _trackId, ...changes }) => Object.keys(changes).length > 0, {
     message: "Give at least one thing to change on the track.",
@@ -657,7 +687,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   mixTracks: {
     description:
-      "Change the volume, pan and effects (EQ, compressor, reverb, delay, filter) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
+      "Change the volume, pan and effects (EQ, compressor, reverb, delay, filter) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
     inputSchema: z.object({
       tracks: z.array(trackMixChangeSchema).min(1).max(64),
     }),

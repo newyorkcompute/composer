@@ -3,7 +3,7 @@ import type { Project, Sends, SharedEffect, Track, TrackGroup } from "@composer/
 import type { TrackAutomationTarget } from "@composer/song/automation-targets";
 import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "@composer/song/mix-channels";
 import { getAutomationLane, type TrackAutomation } from "@composer/song/track-automation";
-import { activeInserts, type TrackInserts } from "@composer/song/track-inserts";
+import type { TrackInsert, TrackInserts } from "@composer/song/track-inserts";
 
 /** A track, a group, a shared effect or the whole mix, as the chat agent mixes it. */
 export interface MixChannel {
@@ -22,11 +22,14 @@ export interface MixChannel {
   mute?: boolean;
 }
 
+/** An effect's settings, and whether it is on, in the words mixTracks uses. */
+type EffectSummary = Omit<TrackInsert, "bypass"> & { enabled: boolean };
+
 export interface ChannelMixSummary {
   volumeDb: number;
   pan?: number;
-  /** Only the effects that are on, in the order the sound runs through them. */
-  effects: TrackInserts;
+  /** In the order the sound runs through them. */
+  effects: EffectSummary[];
   /** What an automation curve controls, so the fader or the effect's own setting does not. */
   automated: TrackAutomationTarget[];
   /** How much goes into each shared effect, 0 to 1. */
@@ -80,7 +83,7 @@ export function summarizeMix(channel: MixChannel): ChannelMixSummary {
   return {
     volumeDb: Math.round(linearTrackVolumeToDb(channel.volume) * 10) / 10,
     ...(channel.pan !== undefined && { pan: channel.pan }),
-    effects: activeInserts(channel.inserts),
+    effects: channel.inserts.map(({ bypass, ...effect }) => ({ ...effect, enabled: !bypass })),
     automated: channel.automation
       .map(({ target }) => target)
       .filter((target) => isAutomated(channel, target)),

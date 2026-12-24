@@ -45,6 +45,15 @@ describe("recordToolChanges", () => {
     ).toEqual(["Master: Filter high cut 8.0 kHz → 4.0 kHz"]);
   });
 
+  it("names the new order of effects", async () => {
+    const { run } = setup();
+    const trackId = "master";
+    await run("mixTracks", { tracks: [{ trackId, eq: { lowDb: 2 }, reverb: { wet: 0.1 } }] });
+    expect(await run("mixTracks", { tracks: [{ trackId, reverb: { position: 1 } }] })).toEqual([
+      "Master: effects now run Reverb → EQ",
+    ]);
+  });
+
   it("names tempo, key and sections", async () => {
     const { run } = setup();
     expect(await run("setTimeSignature", { timeSignature: "2/4" })).toContain(
