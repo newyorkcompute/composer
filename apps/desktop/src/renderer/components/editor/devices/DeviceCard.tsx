@@ -28,7 +28,7 @@ function sliderScale({ unit, min, max, step }: TrackInsertParamSpec, value: numb
 }
 
 export function DeviceCard({
-  trackId,
+  channelId,
   insert,
   editing,
   disabled,
@@ -37,7 +37,7 @@ export function DeviceCard({
   onGripPointerDown,
   onMoveBy,
 }: {
-  trackId: string;
+  channelId: string;
   insert: TrackInsert;
   editing: InsertEditing;
   disabled: boolean;
@@ -118,7 +118,7 @@ export function DeviceCard({
       ) : null}
       {insert.type === "eq" ? (
         <EqEditor
-          trackId={trackId}
+          channelId={channelId}
           insert={insert}
           disabled={disabled}
           onBegin={editing.begin}

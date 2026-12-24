@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import type { Project } from "@/lib/project";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
-import { resolveDetailTrack } from "./detail-track";
+import { resolveDetailTrack, resolveMixChannel } from "./detail-track";
+import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
 import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
 
@@ -54,6 +55,20 @@ describe("resolveDetailTrack", () => {
   });
 
   it("is empty when nothing is selected", () => {
+    expect(select({})).toBeUndefined();
+  });
+});
+
+describe("resolveMixChannel", () => {
+  const select = (selection: Partial<Project["selection"]>) =>
+    resolveMixChannel({
+      ...DEMO_PROJECT,
+      selection: { trackIds: [], clipIds: [], noteIds: [], barRange: null, ...selection },
+    })?.name;
+
+  it("is the whole mix while nothing else is selected", () => {
+    expect(select({ channelId: MASTER_CHANNEL_ID })).toBe("Master");
+    expect(select({ channelId: MASTER_CHANNEL_ID, trackIds: ["trk-drums"] })).toBeUndefined();
     expect(select({})).toBeUndefined();
   });
 });

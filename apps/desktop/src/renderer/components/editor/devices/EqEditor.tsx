@@ -45,7 +45,7 @@ function curvePath(insert: TrackInsertOf<"eq">): string {
 }
 
 export function EqEditor({
-  trackId,
+  channelId,
   insert,
   disabled,
   onBegin,
@@ -53,7 +53,7 @@ export function EqEditor({
   onCommit,
   onCancel,
 }: {
-  trackId: string;
+  channelId: string;
   insert: TrackInsertOf<"eq">;
   disabled: boolean;
   onBegin: () => void;
@@ -98,7 +98,7 @@ export function EqEditor({
               y2={dbToY(db)}
             />
           ))}
-          <EqSpectrum trackId={trackId} insertId={insert.id} />
+          <EqSpectrum channelId={channelId} insertId={insert.id} />
           <path className="editor-eq-area" d={`${curve}L100 50L0 50Z`} />
           <path className="editor-eq-curve" d={curve} />
         </svg>

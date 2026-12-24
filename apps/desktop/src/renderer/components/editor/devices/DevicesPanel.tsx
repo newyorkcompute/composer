@@ -9,7 +9,7 @@ import {
   subscribeTrackInsertWarnings,
 } from "@/lib/audio/track-insert-warning-store";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
-import type { StoreAction, Track } from "@/lib/project";
+import type { DeviceChannel, StoreAction } from "@/lib/project";
 import {
   createTrackInsert,
   MAX_TRACK_INSERTS,
@@ -17,24 +17,37 @@ import {
   TRACK_INSERT_LABELS,
   TRACK_INSERT_TYPES,
 } from "@composer/desktop/shared/track-inserts";
+import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
 import { PanelResizeSeparator } from "../PanelResizeSeparator";
 import { DeviceCard } from "./DeviceCard";
 import { useDeviceReorder } from "./useDeviceReorder";
 import { useInsertEditing } from "./useInsertEditing";
 
+/** The limiter every mix ends with. It has nothing to set. */
+function LimiterCard() {
+  return (
+    <section className="editor-device" aria-label="Limiter" data-device-type="limiter">
+      <header className="editor-device-header">
+        <h2>Limiter</h2>
+      </header>
+      <p>Always on and always last. It stops a loud mix from distorting.</p>
+    </section>
+  );
+}
+
 function DeviceRow({
-  track,
+  channel,
   dispatch,
 }: {
-  track: Track;
+  channel: DeviceChannel;
   dispatch: (action: StoreAction) => void;
 }) {
-  const editing = useInsertEditing(track, dispatch);
+  const editing = useInsertEditing(channel, dispatch);
   const { rowRef, beginDrag, draggedId, ordered } = useDeviceReorder(
     editing.inserts,
     editing.commit,
   );
-  const getWarnings = () => getTrackInsertWarnings(track.id);
+  const getWarnings = () => getTrackInsertWarnings(channel.id);
   const warnings = useSyncExternalStore(subscribeTrackInsertWarnings, getWarnings, getWarnings);
 
   return (
@@ -42,10 +55,10 @@ function DeviceRow({
       {ordered.map((insert, index) => (
         <DeviceCard
           key={insert.id}
-          trackId={track.id}
+          channelId={channel.id}
           insert={insert}
           editing={editing}
-          disabled={track.locked}
+          disabled={channel.locked}
           dragging={insert.id === draggedId}
           warning={warnings.find(({ insertId }) => insertId === insert.id)?.message ?? null}
           onGripPointerDown={(event) => beginDrag(event, insert.id)}
@@ -57,7 +70,7 @@ function DeviceRow({
       <div className="editor-device-add">
         <Menu>
           <MenuTrigger
-            disabled={track.locked || track.inserts.length >= MAX_TRACK_INSERTS}
+            disabled={channel.locked || channel.inserts.length >= MAX_TRACK_INSERTS}
           >
             <Plus size={14} aria-hidden />
             Add device
@@ -75,12 +88,13 @@ function DeviceRow({
           </MenuContent>
         </Menu>
       </div>
+      {channel.id === MASTER_CHANNEL_ID ? <LimiterCard /> : null}
     </div>
   );
 }
 
 export function DevicesPanel({
-  track,
+  channel,
   dispatch,
   viewTabs,
   onCollapsedChange,
@@ -89,7 +103,7 @@ export function DevicesPanel({
   onPanelHeightChange,
   panelHeightBounds,
 }: {
-  track: Track | null;
+  channel: DeviceChannel | null;
   dispatch: (action: StoreAction) => void;
   viewTabs: ReactNode;
   onCollapsedChange: (collapsed: boolean) => void;
@@ -98,6 +112,8 @@ export function DevicesPanel({
   onPanelHeightChange: (height: number) => void;
   panelHeightBounds: { min: number; max: number; default: number };
 }) {
+  const isMaster = channel?.id === MASTER_CHANNEL_ID;
+
   return (
     <div
       className="editor-piano-roll"
@@ -135,13 +151,16 @@ export function DevicesPanel({
           </Button>
           {viewTabs}
           <span className="truncate text-xs font-medium">
-            {track ? track.name : "No track selected"}
+            {channel ? channel.name : "No track selected"}
           </span>
-          {track?.locked ? <span className="editor-detail-meta">locked (read-only)</span> : null}
+          {isMaster ? (
+            <span className="editor-detail-meta">Effects on the whole mix</span>
+          ) : null}
+          {channel?.locked ? <span className="editor-detail-meta">locked (read-only)</span> : null}
         </div>
       </div>
-      {track ? (
-        <DeviceRow key={track.id} track={track} dispatch={dispatch} />
+      {channel ? (
+        <DeviceRow key={channel.id} channel={channel} dispatch={dispatch} />
       ) : (
         <div className="editor-audio-editor-empty">
           <span>Select a track to see its devices.</span>

@@ -102,6 +102,7 @@ export const selectionSchema = z.object({
   clipIds: z.array(idSchema).max(1024),
   noteIds: z.array(idSchema).max(4096),
   barRange: barRangeSchema.nullable(),
+  channelId: idSchema.optional(),
 });
 
 export const sectionSchema = z
@@ -407,6 +408,7 @@ export const projectSchema = z.object({
   timeSignature: timeSignatureSchema,
   lengthBars: z.number().int().min(1).max(10_000),
   masterVolume: z.number().finite().min(0).max(1),
+  masterInserts: trackInsertsSchema.default([]),
   tracks: z.array(trackSchema).max(MAX_PROJECT_TRACKS),
   sections: z.array(sectionSchema).max(256),
   selection: selectionSchema,
@@ -717,6 +719,7 @@ function migrateProjectToV10(project: LegacyV9Project): LegacyV10Project {
 function migrateProjectToV11(project: LegacyV10Project): LegacyV11Project {
   return {
     ...project,
+    masterInserts: [],
     tracks: project.tracks.map((track) => ({
       ...track,
       automation: [],
@@ -737,6 +740,7 @@ function migrateProjectToV12(project: LegacyV11Project): z.infer<typeof projectS
 function canonicalizeProjectForSave(project: Project): Project {
   return {
     ...project,
+    masterInserts: cloneTrackInserts(project.masterInserts),
     tracks: project.tracks.map((track) => {
       const inserts = cloneTrackInserts(track.inserts);
       const automation = cloneTrackAutomation(track.automation);

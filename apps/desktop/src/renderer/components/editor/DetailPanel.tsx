@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from "react";
 import type { DetailView } from "@/lib/editor/detail-track";
-import type { StoreAction, Track } from "@/lib/project";
+import type { DeviceChannel, StoreAction, Track } from "@/lib/project";
 import { AudioEditor } from "./AudioEditor";
 import { DetailViewTabs } from "./devices/DetailViewTabs";
 import { DevicesPanel } from "./devices/DevicesPanel";
@@ -10,14 +10,17 @@ import { PianoRoll } from "./PianoRoll";
 
 type DetailPanelProps = Omit<ComponentProps<typeof AudioEditor>, "viewTabs" | "collapsed"> & {
   track: Track | null;
+  /** The whole mix, when it is open instead of a track. It only has devices. */
+  mixChannel: DeviceChannel | null;
   view: DetailView;
   onViewChange: (view: DetailView) => void;
   dispatch: (action: StoreAction) => void;
 };
 
-/** The bottom panel: the selected track's devices, or the editor for its kind of clip. */
+/** The bottom panel: the devices of the selected track or the mix, or the editor for its kind of clip. */
 export function DetailPanel({
   track,
+  mixChannel,
   view,
   onViewChange,
   dispatch,
@@ -29,15 +32,15 @@ export function DetailPanel({
   ...audioEditorProps
 }: DetailPanelProps) {
   const panelProps = {
-    viewTabs: <DetailViewTabs view={view} onViewChange={onViewChange} />,
+    viewTabs: mixChannel ? null : <DetailViewTabs view={view} onViewChange={onViewChange} />,
     onCollapsedChange,
     panelHeight,
     onPanelHeightPreview,
     onPanelHeightChange,
     panelHeightBounds,
   };
-  if (view === "devices") {
-    return <DevicesPanel {...panelProps} track={track} dispatch={dispatch} />;
+  if (mixChannel || view === "devices") {
+    return <DevicesPanel {...panelProps} channel={mixChannel ?? track} dispatch={dispatch} />;
   }
   if (track?.kind === "audio") {
     return <AudioEditor {...panelProps} {...audioEditorProps} collapsed={false} />;

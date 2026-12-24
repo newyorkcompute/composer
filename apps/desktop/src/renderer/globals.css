@@ -667,8 +667,16 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-master-volume-label {
+  height: 1.5rem;
+  border-radius: var(--radius-control);
   font-size: 0.8125rem;
   font-weight: 600;
+  cursor: pointer;
+}
+
+.editor-master-volume-label:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 
 .editor-arrangement-problem {
@@ -2918,6 +2926,18 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-device[data-device-type="eq"] {
   width: 32rem;
+}
+
+.editor-device[data-device-type="limiter"] {
+  width: 12rem;
+  color: var(--text-muted);
+}
+
+.editor-device[data-device-type="limiter"] p {
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  font-size: var(--type-caption-size);
+  line-height: 1.4;
 }
 
 .editor-device.is-dragging {

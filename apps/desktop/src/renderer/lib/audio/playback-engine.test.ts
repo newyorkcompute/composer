@@ -98,6 +98,14 @@ vi.mock("tone", () => {
     dispose() {}
   }
 
+  class MockDelay {
+    delayTime = { value: 0 };
+    connect() {
+      return this;
+    }
+    dispose() {}
+  }
+
   class MockWaveShaper {
     connect() {
       return this;
@@ -159,6 +167,7 @@ vi.mock("tone", () => {
     Volume: MockVolume,
     Panner: MockPanner,
     Signal: MockSignal,
+    Delay: MockDelay,
     WaveShaper: MockWaveShaper,
     immediate: () => 0,
     BiquadFilter: MockBiquadFilter,
@@ -580,7 +589,7 @@ describe("playbackEngine insert chain wiring", () => {
     const sync = vi.spyOn(insertChain, "sync");
 
     const dragged = [{ ...createTrackInsert("eq", "eq"), lowDb: 5 }];
-    playbackEngine.previewTrackInserts(track.id, dragged);
+    playbackEngine.previewInserts(track.id, dragged);
     expect(sync).toHaveBeenLastCalledWith(dragged, 60 / project.tempo);
 
     playbackEngine.applyMix(project);

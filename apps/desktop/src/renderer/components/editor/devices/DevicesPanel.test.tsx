@@ -9,11 +9,12 @@ import {
   resetTrackInsertWarningStoreForTests,
 } from "@/lib/audio/track-insert-warning-store";
 import type { StoreAction, Track } from "@/lib/project";
+import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
 import { createTrackInsert, type TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { createMidiTrackFixture } from "../track-list/track-insert-test-fixtures";
 import { DevicesPanel } from "./DevicesPanel";
 
-const engine = vi.hoisted(() => ({ previewTrackInserts: vi.fn(), getInsertSpectrum: vi.fn() }));
+const engine = vi.hoisted(() => ({ previewInserts: vi.fn(), getInsertSpectrum: vi.fn() }));
 const meters = vi.hoisted(() => ({ register: vi.fn(), unregister: vi.fn() }));
 vi.mock("@/lib/audio/playback-engine", () => ({
   playbackEngine: engine,
@@ -24,18 +25,18 @@ const eq = createTrackInsert("eq", "eq");
 const compressor = createTrackInsert("compressor", "compressor");
 const reverb = createTrackInsert("reverb", "reverb");
 
-function show(inserts: TrackInserts, overrides: { locked?: boolean } = {}) {
+function show(inserts: TrackInserts, overrides: { id?: string; locked?: boolean } = {}) {
   const commits: TrackInserts[] = [];
   function Harness() {
     const [track, setTrack] = useState<Track>(createMidiTrackFixture({ inserts, ...overrides }));
     const dispatch = (action: StoreAction) => {
-      if (action.type !== "SET_TRACK_INSERTS") return;
+      if (action.type !== "SET_CHANNEL_INSERTS") return;
       commits.push(action.inserts);
       setTrack((current) => ({ ...current, inserts: action.inserts }));
     };
     return (
       <DevicesPanel
-        track={track}
+        channel={track}
         dispatch={dispatch}
         viewTabs={null}
         onCollapsedChange={vi.fn()}
@@ -56,7 +57,7 @@ const order = () =>
   );
 
 beforeEach(() => {
-  engine.previewTrackInserts.mockClear();
+  engine.previewInserts.mockClear();
   resetTrackInsertWarningStoreForTests();
   Element.prototype.setPointerCapture = vi.fn();
   // Each card is 100 wide in its place on the row. The EQ plot is 100 by 100.
@@ -71,6 +72,15 @@ afterEach(() => {
 });
 
 describe("DevicesPanel", () => {
+  it("shows the limiter last for the whole mix, and only there", () => {
+    const { unmount } = show([compressor], { id: MASTER_CHANNEL_ID });
+    expect(screen.getByText("Effects on the whole mix")).toBeInTheDocument();
+    expect(screen.getAllByRole("region").at(-1)).toHaveAccessibleName("Limiter");
+    unmount();
+    show([compressor]);
+    expect(screen.queryByText("Limiter")).not.toBeInTheDocument();
+  });
+
   it("adds, turns off, resets and removes devices", async () => {
     const user = userEvent.setup();
     const { commits } = show([{ ...compressor, ratio: 8 }]);
@@ -192,7 +202,7 @@ describe("EQ points", () => {
     fireEvent.pointerDown(point(), { button: 0, pointerId: 1, clientX: 40, clientY: 50 });
     fireEvent.pointerMove(point(), { pointerId: 1, clientX: 40, clientY: 40 });
     fireEvent.pointerMove(point(), { pointerId: 1, clientX: 50, clientY: 30 });
-    expect(engine.previewTrackInserts).toHaveBeenLastCalledWith("trk-test", [
+    expect(engine.previewInserts).toHaveBeenLastCalledWith("trk-test", [
       expect.objectContaining({ lowMidDb: 6, lowMidHz: expect.closeTo(698, 0) }),
     ]);
     expect(commits).toEqual([]);
@@ -207,7 +217,7 @@ describe("EQ points", () => {
     fireEvent.pointerDown(point(), { button: 0, pointerId: 1, clientX: 40, clientY: 50 });
     fireEvent.pointerMove(point(), { pointerId: 1, clientX: 40, clientY: 30 });
     fireEvent.keyDown(point(), { key: "Escape" });
-    expect(engine.previewTrackInserts).toHaveBeenLastCalledWith("trk-test", [eq]);
+    expect(engine.previewInserts).toHaveBeenLastCalledWith("trk-test", [eq]);
     fireEvent.pointerMove(point(), { pointerId: 1, clientX: 40, clientY: 20 });
     fireEvent.pointerUp(point(), { pointerId: 1 });
     expect(point()).toHaveAccessibleName("Low mid, band 2, 350 Hz, 0 dB");

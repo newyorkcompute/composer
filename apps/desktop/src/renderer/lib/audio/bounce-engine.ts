@@ -18,7 +18,12 @@ import {
 } from "./bounce-schedule";
 import { loadInstruments } from "./note-player";
 import type { Project } from "@/lib/project";
-import { TRACK_INSERT_LABELS, type TrackInsertType } from "@composer/desktop/shared/track-inserts";
+import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "@composer/desktop/shared/mix-channels";
+import {
+  TRACK_INSERT_LABELS,
+  type TrackInserts,
+  type TrackInsertType,
+} from "@composer/desktop/shared/track-inserts";
 import { TrackInsertChain } from "./track-insert-chain";
 import { TrackPanner } from "./track-panner";
 import { TrackSynths } from "./track-synths";
@@ -65,7 +70,10 @@ export function summarizeBounceEffectWarnings(
 ): string {
   if (warnings.length === 0) return "";
 
-  const trackNames = new Map(tracks.map((track) => [track.id, track.name]));
+  const trackNames = new Map([
+    [MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME],
+    ...tracks.map((track) => [track.id, track.name] as const),
+  ]);
   const parts = dedupeBounceEffectWarnings(warnings).map((warning) => {
     const trackName = trackNames.get(warning.trackId) ?? "Track";
     return `${TRACK_INSERT_LABELS[warning.type]} on ${trackName}`;
@@ -444,14 +452,16 @@ async function renderSchedule(
     ({ transport }) => {
       const master = new Tone.Volume(Tone.gainToDb(schedule.masterVolume)).toDestination();
       const destinations = new Map<string, Tone.ToneAudioNode>();
-      const insertChains: TrackInsertChain[] = [];
+      const createInsertChain = (channelId: string, inserts: TrackInserts) =>
+        new TrackInsertChain(inserts, schedule.secondsPerBeat, {
+          onInsertWarning: (warning) => warningCollector.onInsertWarning(channelId, warning),
+        });
+      const masterChain = createInsertChain(MASTER_CHANNEL_ID, schedule.masterInserts);
+      masterChain.output.connect(master);
+      const insertChains = [masterChain];
 
       for (const channel of schedule.channels) {
-        const insertChain = new TrackInsertChain(channel.inserts, schedule.secondsPerBeat, {
-          onInsertWarning: (warning) => {
-            warningCollector.onInsertWarning(channel.trackId, warning);
-          },
-        });
+        const insertChain = createInsertChain(channel.trackId, channel.inserts);
         insertChains.push(insertChain);
         const panner = new TrackPanner(channel.pan);
         const automationGain = new Tone.Gain(channel.volume);
@@ -459,7 +469,7 @@ async function renderSchedule(
         insertChain.output.connect(panner.input);
         panner.output.connect(automationGain);
         automationGain.connect(volume);
-        volume.connect(master);
+        volume.connect(masterChain.input);
         destinations.set(channel.trackId, insertChain.input);
         applyTrackAutomationSchedule({
           volumeParam: automationGain.gain,
@@ -758,7 +768,7 @@ export async function bounceProjectStemsToWav(
     const schedule = buildBounceSchedule(project, {
       includeTrackIds: [track.id],
       ignoreMixAudibility: true,
-      applyMasterVolume: false,
+      applyMaster: false,
     });
     return scheduleHasRenderableContent(schedule);
   });
@@ -771,7 +781,7 @@ export async function bounceProjectStemsToWav(
     const schedule = buildBounceSchedule(project, {
       includeTrackIds: [track.id],
       ignoreMixAudibility: true,
-      applyMasterVolume: false,
+      applyMaster: false,
     });
     schedules.set(track.id, schedule);
     for (const assetPath of schedule.requiredAssetPaths) {

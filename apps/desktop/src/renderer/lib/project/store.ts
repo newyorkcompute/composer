@@ -34,6 +34,8 @@ import { isInstrumentId } from "@/lib/audio/instruments";
 import { TRACK_VOLUME_MAX_LINEAR } from "@/lib/audio/track-volume";
 import { projectEndBeat } from "@/lib/editor/clip-edit";
 import { DEMO_PROJECT } from "./demo";
+import { findDeviceChannel, withoutHiddenChannel } from "./device-channel";
+import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
 import { trackInsertsSignature } from "@composer/desktop/shared/track-inserts";
 import {
   clearAutomationLane,
@@ -114,7 +116,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         ...state,
         committed: {
           ...state.committed,
-          selection: action.selection,
+          selection: withoutHiddenChannel(action.selection),
         },
       };
 
@@ -455,18 +457,21 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       return withCommitted(state, (project) => ({ ...project, lengthBars }));
     }
 
-    case "SET_TRACK_INSERTS": {
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || track.locked) return state;
-      if (trackInsertsSignature(action.inserts) === trackInsertsSignature(track.inserts)) {
-        return state;
-      }
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((t) =>
-          t.id === action.trackId ? { ...t, inserts: action.inserts } : t,
-        ),
-      }));
+    case "SET_CHANNEL_INSERTS": {
+      const { channelId, inserts } = action;
+      const channel = findDeviceChannel(state.committed, channelId);
+      if (!channel || channel.locked) return state;
+      if (trackInsertsSignature(inserts) === trackInsertsSignature(channel.inserts)) return state;
+      return withCommitted(state, (project) =>
+        channelId === MASTER_CHANNEL_ID
+          ? { ...project, masterInserts: inserts }
+          : {
+              ...project,
+              tracks: project.tracks.map((track) =>
+                track.id === channelId ? { ...track, inserts } : track,
+              ),
+            },
+      );
     }
 
     case "UPSERT_TRACK_AUTOMATION_POINT": {

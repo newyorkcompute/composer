@@ -122,6 +122,7 @@ test("a song survives import, edit, play, save, reopen and export", async () => 
     await session.reverseLoop();
     await session.panHardRight("Keys");
     await session.addDevice("Keys", "Delay");
+    await session.addDevice("Master", "Filter");
     await session.setTempo(120, 100);
     await session.muteAndUndo();
     await session.playToBarThree();
@@ -136,6 +137,7 @@ test("a song survives import, edit, play, save, reopen and export", async () => 
   assert.notEqual(loop.clips[0].reversedFromBeats, undefined);
   assert.equal(keys.pan, 1);
   assert.deepEqual(keys.inserts.map(({ type }) => type), ["delay"]);
+  assert.deepEqual(before.project.masterInserts.map(({ type }) => type), ["filter"]);
   assert.equal(keys.clips[0].notes.length, NOTES.length);
 
   // Moving the folder proves that the project carries its own audio.

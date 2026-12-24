@@ -72,6 +72,7 @@ import {
   publishTrackInsertWarning,
 } from "./track-insert-warning-store";
 import { TrackPanner } from "./track-panner";
+import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
 import { trackInsertsSignature, type TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { trackAutomationPlaybackSignature } from "@composer/desktop/shared/track-automation";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
@@ -191,6 +192,7 @@ class PlaybackEngine {
   private startBeat = 0;
   private endBeat = 0;
   private master: PlaybackMaster | null = null;
+  private masterInsertSignature = "";
   private trackChannels = new Map<string, PlaybackTrackChannel>();
   private meters = new PlaybackMeters();
   private trackInstrumentIds = new Map<string, InstrumentId>();
@@ -295,11 +297,19 @@ class PlaybackEngine {
   }
 
   private getMaster(): PlaybackMaster {
-    this.master ??= new PlaybackMaster();
+    if (!this.master) {
+      const inserts = this.project?.masterInserts ?? [];
+      this.master = new PlaybackMaster(
+        inserts,
+        this.secondsPerBeat,
+        this.insertChainOptions(MASTER_CHANNEL_ID),
+      );
+      this.masterInsertSignature = this.insertSignature(inserts);
+    }
     return this.master;
   }
 
-  private insertChainOptionsForTrack(trackId: string): TrackInsertChainOptions {
+  private insertChainOptions(trackId: string): TrackInsertChainOptions {
     return {
       onInsertWarning: ({ insertId, message }) => {
         publishTrackInsertWarning({ trackId, insertId, message });
@@ -317,7 +327,7 @@ class PlaybackEngine {
     const insertChain = new TrackInsertChain(
       track.inserts,
       this.secondsPerBeat,
-      this.insertChainOptionsForTrack(track.id),
+      this.insertChainOptions(track.id),
     );
     const panner = new TrackPanner(track.pan);
     const automationGain = new Tone.Gain(track.volume);
@@ -325,7 +335,7 @@ class PlaybackEngine {
     insertChain.output.connect(panner.input);
     panner.output.connect(automationGain);
     automationGain.connect(volume);
-    volume.connect(this.getMaster().mix);
+    volume.connect(this.getMaster().insertChain.input);
 
     const channel: PlaybackTrackChannel = {
       insertChain,
@@ -352,9 +362,22 @@ class PlaybackEngine {
     channel.insertChain.sync(inserts, this.secondsPerBeat);
   }
 
+  private syncMasterInserts(inserts: TrackInserts): void {
+    const master = this.getMaster();
+    const nextSignature = this.insertSignature(inserts);
+    if (nextSignature === this.masterInsertSignature) return;
+
+    this.masterInsertSignature = nextSignature;
+    master.syncInserts(inserts, this.secondsPerBeat);
+  }
+
   /** Play device settings that are still being dragged. The next project version replaces them. */
-  previewTrackInserts(trackId: string, inserts: TrackInserts): void {
-    const channel = this.trackChannels.get(trackId);
+  previewInserts(channelId: string, inserts: TrackInserts): void {
+    if (channelId === MASTER_CHANNEL_ID) {
+      this.syncMasterInserts(inserts);
+      return;
+    }
+    const channel = this.trackChannels.get(channelId);
     if (channel) this.syncChannelInserts(channel, inserts);
   }
 
@@ -399,9 +422,11 @@ class PlaybackEngine {
   }
 
   /** Null while nothing plays, or when the device is off. */
-  getInsertSpectrum(trackId: string, insertId: string): Spectrum | null {
+  getInsertSpectrum(channelId: string, insertId: string): Spectrum | null {
     if (this.state !== "playing") return null;
-    const db = this.trackChannels.get(trackId)?.insertChain.getSpectrum(insertId);
+    const channel =
+      channelId === MASTER_CHANNEL_ID ? this.master : this.trackChannels.get(channelId);
+    const db = channel?.insertChain.getSpectrum(insertId);
     return db ? { db, sampleRate: Tone.getContext().sampleRate } : null;
   }
 
@@ -457,7 +482,8 @@ class PlaybackEngine {
     project: Project,
     audibility: Map<string, boolean>,
   ): void {
-    this.getMaster().mix.volume.value = Tone.gainToDb(project.masterVolume);
+    this.getMaster().volume.volume.value = Tone.gainToDb(project.masterVolume);
+    this.syncMasterInserts(project.masterInserts);
     for (const track of project.tracks) {
       const channel = this.getChannel(track);
       channel.volume.volume.value = audibility.get(track.id) ? 0 : -Infinity;
@@ -976,7 +1002,7 @@ class PlaybackEngine {
 
   private scheduleClicks(clicks: readonly MetronomeClickEvent[]): number[] {
     if (clicks.length === 0) return [];
-    prepareMetronomeClickBus(this.getMaster().limiterInput);
+    prepareMetronomeClickBus(this.getMaster().clickInput);
     const playGeneration = this.activePlayGeneration;
     return clicks.map(({ accent, transportTimeSeconds }) => {
       const id = Tone.getTransport().scheduleOnce((time) => {

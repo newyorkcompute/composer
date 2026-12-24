@@ -10,6 +10,7 @@ export const EMPTY_PROJECT: Project = {
   timeSignature: { beatsPerBar: 4, beatUnit: 4 },
   lengthBars: 32,
   masterVolume: 1,
+  masterInserts: [],
   sections: [],
   selection: {
     trackIds: [],

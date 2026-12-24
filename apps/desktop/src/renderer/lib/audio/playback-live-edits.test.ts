@@ -45,6 +45,7 @@ vi.mock("tone", () => {
     gain = param();
     pan = param();
     volume = param();
+    delayTime = param();
     connect() {
       return this;
     }
@@ -66,6 +67,7 @@ vi.mock("tone", () => {
     Signal: MockSignal,
     WaveShaper: MockNode,
     Gain: MockNode,
+    Delay: MockNode,
     Analyser: MockNode,
     getTransport: () => tone.transport,
     gainToDb: (gain: number) => gain,
