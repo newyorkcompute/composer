@@ -1,6 +1,9 @@
-import { clampAutomationTargetValue } from "@composer/desktop/shared/automation-targets";
-import type { TrackAutomationTargetV11 } from "@composer/desktop/shared/automation-targets";
-import { getAutomationTargetSpec } from "@composer/desktop/shared/automation-targets";
+import {
+  automationHeightToValue,
+  automationValueToHeight,
+  getAutomationTargetSpec,
+  type TrackAutomationTarget,
+} from "@composer/desktop/shared/automation-targets";
 import { pointerXToContentPx, pxToBeat } from "@/lib/editor/zoom";
 import { snapBeatForMode, type SnapMode } from "@/lib/editor/clip-edit";
 
@@ -8,27 +11,18 @@ export function valueFromLaneY(
   clientY: number,
   laneTop: number,
   laneHeight: number,
-  target: TrackAutomationTargetV11,
+  target: TrackAutomationTarget,
 ): number {
-  const spec = getAutomationTargetSpec(target);
-  if (!spec || laneHeight <= 0) return spec?.default ?? 0;
-  const normalized = 1 - (clientY - laneTop) / laneHeight;
-  const clamped = Math.min(1, Math.max(0, normalized));
-  return clampAutomationTargetValue(target, spec.min + clamped * (spec.max - spec.min));
+  if (laneHeight <= 0) return getAutomationTargetSpec(target).default;
+  return automationHeightToValue(target, 1 - (clientY - laneTop) / laneHeight);
 }
 
 export function laneYFromValue(
   value: number,
   laneHeight: number,
-  target: TrackAutomationTargetV11,
+  target: TrackAutomationTarget,
 ): number {
-  const spec = getAutomationTargetSpec(target);
-  if (!spec) return laneHeight / 2;
-  const span = spec.max - spec.min;
-  if (span <= 0) return laneHeight / 2;
-  const clamped = clampAutomationTargetValue(target, value);
-  const normalized = (clamped - spec.min) / span;
-  return (1 - normalized) * laneHeight;
+  return (1 - automationValueToHeight(target, value)) * laneHeight;
 }
 
 /** Map pointer X to beat. `laneLeft` is getBoundingClientRect().left (scroll already applied). */

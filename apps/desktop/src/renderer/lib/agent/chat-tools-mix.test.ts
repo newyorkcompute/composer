@@ -149,12 +149,32 @@ describe("mixTracks", () => {
       { trackId: DRUMS, pan: 0 },
       /automation/i,
     ],
+    [
+      "an effect setting that a curve would override",
+      {
+        inserts: [createTrackInsert("filter", "sweep")],
+        automation: [curve("insert:filter:highCutHz:sweep", 500)],
+      },
+      { trackId: DRUMS, filter: { highCutHz: 900 } },
+      /Automation controls "Filter: High cut"/,
+    ],
   ])("changes nothing at all for %s", async (_name, drums, change, error) => {
     const { mix, store } = setup(drums);
     const before = store();
     const result = await mix({ trackId: CHORDS, pan: 0.5 }, change);
     expect(result).toMatchObject({ ok: false, error: expect.stringMatching(error) });
     expect(store()).toBe(before);
+  });
+
+  it("changes the settings beside one that a curve moves, and says what the curve moves", async () => {
+    const target = "insert:filter:highCutHz:sweep" as const;
+    const { mix, track } = setup({
+      inserts: [createTrackInsert("filter", "sweep")],
+      automation: [curve(target, 500)],
+    });
+    const result = await mix({ trackId: DRUMS, filter: { lowCutHz: 90 } });
+    expect(result).toMatchObject({ ok: true, tracks: [{ automated: [target] }] });
+    expect(track().inserts).toMatchObject([{ lowCutHz: 90 }]);
   });
 
   it("adds echoes and filters", async () => {

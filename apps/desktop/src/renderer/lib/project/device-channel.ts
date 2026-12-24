@@ -1,4 +1,5 @@
 import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "@composer/desktop/shared/mix-channels";
+import { withoutOrphanedLanes } from "@composer/desktop/shared/track-automation";
 import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { withoutDrySound } from "./shared-effects";
 import type { ChannelMix, Project, Selection } from "./types";
@@ -57,7 +58,11 @@ export function withChannelMix(project: Project, channelId: string, mix: Channel
   const bus = { ...(volume !== undefined && { volume }), ...(inserts && { inserts }) };
   return {
     ...project,
-    tracks: project.tracks.map((track) => set(track, mix)),
+    tracks: project.tracks.map((track) => {
+      if (track.id !== channelId) return track;
+      const mixed = { ...track, ...mix };
+      return { ...mixed, automation: withoutOrphanedLanes(mixed.automation, mixed.inserts) };
+    }),
     groups: project.groups.map((group) => set(group, { ...bus, ...(sends && { sends }) })),
     sharedEffects: project.sharedEffects.map((effect) =>
       set(effect, { ...bus, ...(inserts && { inserts: withoutDrySound(inserts) }) }),

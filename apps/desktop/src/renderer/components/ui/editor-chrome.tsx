@@ -15,6 +15,7 @@ const EDITOR_BUTTON_CLASS = {
   "browser-folder": "editor-browser-location-select",
   "detail-tab": "editor-detail-tab",
   device: "editor-device-button",
+  "device-automate": "editor-device-automate",
   "device-power": "editor-device-button editor-device-power",
   "device-reset": "editor-device-button editor-device-reset",
   "group-fold": "editor-group-fold",

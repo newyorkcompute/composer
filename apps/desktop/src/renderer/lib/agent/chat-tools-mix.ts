@@ -25,6 +25,11 @@ import {
   type TrackInserts,
   type TrackInsertType,
 } from "@composer/desktop/shared/track-inserts";
+import {
+  getAutomationTargetSpec,
+  insertAutomationTarget,
+  type TrackAutomationTarget,
+} from "@composer/desktop/shared/automation-targets";
 import { getAutomationLane } from "@composer/desktop/shared/track-automation";
 
 type MixResult = { ok: true; mix: ChannelMix } | { ok: false; error: string };
@@ -58,7 +63,31 @@ type EffectChange<T extends TrackInsertType> = Partial<TrackInsertParams<T>> & {
   id?: string;
 };
 
-/** Change the named effect, or the first of its type. A track without one gets it at the end. */
+/** The named effect, or the first of its type. */
+const findEffect = <T extends TrackInsertType>(inserts: TrackInserts, type: T, id?: string) =>
+  inserts.find(
+    (insert): insert is TrackInsert & TrackInsertOf<T> =>
+      insert.type === type && (id === undefined || insert.id === id),
+  );
+
+/** The first setting in the change that a curve moves, so the change would not be heard. */
+function findAutomatedTarget(
+  track: MixChannel,
+  change: TrackMixChange,
+): TrackAutomationTarget | undefined {
+  const targets = TRACK_INSERT_TYPES.flatMap((type) => {
+    const effect = change[type] && findEffect(track.inserts, type, change[type].id);
+    if (!effect) return [];
+    return Object.keys(change[type] ?? {}).flatMap(
+      (param) => insertAutomationTarget(effect, param) ?? [],
+    );
+  });
+  return [...(change.pan === undefined ? [] : (["track.pan"] as const)), ...targets].find(
+    (target) => isAutomated(track, target),
+  );
+}
+
+/** A track without the effect gets it at the end. */
 function changeEffect<T extends TrackInsertType>(
   inserts: TrackInserts,
   type: T,
@@ -66,9 +95,7 @@ function changeEffect<T extends TrackInsertType>(
 ): TrackInserts {
   if (!change) return inserts;
   const { enabled = true, id, ...params } = change;
-  const isTarget = (insert: TrackInsert): insert is TrackInsert & TrackInsertOf<T> =>
-    insert.type === type && (id === undefined || insert.id === id);
-  const current = inserts.find(isTarget);
+  const current = findEffect(inserts, type, id);
   if (!current && !enabled) return inserts;
   const target = current ?? createTrackInsert(type);
   return updateTrackInsert(
@@ -106,17 +133,16 @@ function changeMix(project: Project, track: MixChannel, change: TrackMixChange):
     ({ effectId }) => !project.sharedEffects.some(({ id }) => id === effectId),
   );
   if (unknown) return { ok: false, error: `Shared effect not found: ${unknown.effectId}.` };
-  if (pan !== undefined && isAutomated(track, "track.pan")) {
+  const automated = findAutomatedTarget(track, change);
+  if (automated) {
     return {
       ok: false,
-      error: `Automation controls the pan of "${track.name}". The user can edit it or turn it off in the track's automation lane.`,
+      error: `Automation controls "${getAutomationTargetSpec(automated).label}" on "${track.name}". The user can edit it or turn it off in the track's automation lane.`,
     };
   }
   for (const type of changedTypes) {
     const id = change[type]?.id;
-    if (id === undefined || track.inserts.some((insert) => insert.type === type && insert.id === id)) {
-      continue;
-    }
+    if (id === undefined || findEffect(track.inserts, type, id)) continue;
     return { ok: false, error: `"${track.name}" has no ${type} with id ${id}.` };
   }
   const inserts = changedTypes.reduce(

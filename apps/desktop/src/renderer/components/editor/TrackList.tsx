@@ -58,10 +58,7 @@ export function TrackList({
   });
   const automationUi = useAutomationLaneUi();
   useLayoutEffect(() => {
-    resetAutomationLaneUiForProject(
-      project.id,
-      project.tracks.map((track) => track.id),
-    );
+    resetAutomationLaneUiForProject(project.id, project.tracks);
   }, [project.id, project.tracks]);
   const selectedTrackIdSet = new Set(project.selection.trackIds);
   const reorderPreview = useTrackReorderPreview();

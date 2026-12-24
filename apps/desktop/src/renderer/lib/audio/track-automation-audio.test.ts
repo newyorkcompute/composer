@@ -37,6 +37,7 @@ function createMockParam(initial = 1): ToneLikeParam & {
         value,
       });
     },
+    exponentialRampToValueAtTime() {},
     linearRampToValueAtTime(value: number, time: number) {
       calls.push({
         kind: "volume",

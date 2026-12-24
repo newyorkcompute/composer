@@ -51,7 +51,7 @@ import {
   setAutomationEnabled,
   upsertAutomationPoint,
 } from "@composer/desktop/shared/track-automation";
-import { isV11AutomationTarget } from "@composer/desktop/shared/automation-targets";
+import { isAutomationTarget } from "@composer/desktop/shared/automation-targets";
 import type {
   HistoryEntry,
   PreviewTake,
@@ -513,7 +513,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     }
 
     case "UPSERT_TRACK_AUTOMATION_POINT": {
-      if (!isV11AutomationTarget(action.target)) return state;
+      if (!isAutomationTarget(action.target)) return state;
       const track = state.committed.tracks.find((t) => t.id === action.trackId);
       if (!track || track.locked) return state;
       const endBeat = projectEndBeat(
@@ -536,7 +536,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     }
 
     case "MOVE_TRACK_AUTOMATION_POINT": {
-      if (!isV11AutomationTarget(action.target)) return state;
+      if (!isAutomationTarget(action.target)) return state;
       const track = state.committed.tracks.find((t) => t.id === action.trackId);
       if (!track || track.locked) return state;
       const endBeat = projectEndBeat(
@@ -561,7 +561,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     }
 
     case "MOVE_TRACK_AUTOMATION_POINTS": {
-      if (!isV11AutomationTarget(action.target)) return state;
+      if (!isAutomationTarget(action.target)) return state;
       const track = state.committed.tracks.find((t) => t.id === action.trackId);
       if (!track || track.locked) return state;
       const endBeat = projectEndBeat(
@@ -584,7 +584,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     }
 
     case "DELETE_TRACK_AUTOMATION_POINTS": {
-      if (!isV11AutomationTarget(action.target)) return state;
+      if (!isAutomationTarget(action.target)) return state;
       const track = state.committed.tracks.find((t) => t.id === action.trackId);
       if (!track || track.locked) return state;
       const result = deleteAutomationPoints({
@@ -602,7 +602,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     }
 
     case "SET_TRACK_AUTOMATION_ENABLED": {
-      if (!isV11AutomationTarget(action.target)) return state;
+      if (!isAutomationTarget(action.target)) return state;
       const track = state.committed.tracks.find((t) => t.id === action.trackId);
       if (!track || track.locked) return state;
       const result = setAutomationEnabled({
@@ -620,7 +620,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     }
 
     case "CLEAR_TRACK_AUTOMATION_LANE": {
-      if (!isV11AutomationTarget(action.target)) return state;
+      if (!isAutomationTarget(action.target)) return state;
       const track = state.committed.tracks.find((t) => t.id === action.trackId);
       if (!track || track.locked) return state;
       const result = clearAutomationLane({

@@ -7,7 +7,10 @@ import {
   type TrackInserts,
   type TrackInsertType,
 } from "@composer/desktop/shared/track-inserts";
+import type { TrackAutomation } from "@composer/desktop/shared/track-automation";
+import { buildControlSchedule, windowFrom, type AutomationWindow } from "./insert-automation";
 import { createInsertNode, rampParam, type InsertNode } from "./insert-nodes";
+import { scheduleParam } from "./track-automation-audio";
 
 export type TrackInsertWarning = {
   insertId: string;
@@ -77,6 +80,8 @@ export class TrackInsertChain {
   private readonly nodes = new Map<string, InsertNode<TrackInsertType>>();
   /** Settings a device failed with. It is tried again when they change. */
   private readonly failed = new Map<string, string>();
+  /** The curves that move the devices' settings while the song plays. */
+  private curves: { automation: TrackAutomation; window: AutomationWindow } | null = null;
   private rewireTimer: ReturnType<typeof setTimeout> | undefined;
   private disposed = false;
 
@@ -97,7 +102,12 @@ export class TrackInsertChain {
     this.inserts = inserts;
     this.secondsPerBeat = secondsPerBeat;
     const wanted = this.wantedInserts();
-    for (const insert of wanted) this.nodes.get(insert.id)?.update(insert, secondsPerBeat);
+    for (const insert of wanted) {
+      const node = this.nodes.get(insert.id);
+      if (!node) continue;
+      node.update?.(insert, secondsPerBeat);
+      this.syncControls(node, insert);
+    }
     if (this.rewireTimer !== undefined) return;
     if (wanted.map(({ id }) => id).join() === this.wired.join()) return;
 
@@ -107,6 +117,16 @@ export class TrackInsertChain {
       this.rewire();
       rampParam(this.output.gain, 1, REWIRE_FADE_SECONDS, REWIRE_SETTLE_SECONDS);
     }, REWIRE_DELAY_MS);
+  }
+
+  /** Moves the devices' settings along their curves from here on. */
+  automate(automation: TrackAutomation, window: AutomationWindow): void {
+    this.setCurves({ automation, window });
+  }
+
+  /** Puts every setting back where the device has it. */
+  stopAutomation(): void {
+    this.setCurves(null);
   }
 
   /** The live spectrum of the sound that leaves a device. Null when it's off or draws none. */
@@ -123,6 +143,36 @@ export class TrackInsertChain {
     this.nodes.clear();
     this.input.dispose();
     this.output.dispose();
+  }
+
+  private setCurves(curves: typeof this.curves): void {
+    const previous = this.curves;
+    this.curves = curves;
+    for (const insert of this.inserts) {
+      for (const control of this.nodes.get(insert.id)?.controls ?? []) {
+        const scheduleOf = (from: typeof curves) =>
+          from && buildControlSchedule(control, insert, from.automation, from.window);
+        const schedule = scheduleOf(curves);
+        if (curves && schedule) {
+          scheduleParam(control.param, schedule, curves.window.audioStartTime);
+        } else if (scheduleOf(previous)) {
+          rampParam(control.param, control.value(insert));
+        }
+      }
+    }
+  }
+
+  /** A setting that follows a curve picks it up from the current moment. */
+  private syncControls(node: InsertNode<TrackInsertType>, insert: TrackInsert): void {
+    const window = this.curves && windowFrom(this.curves.window, Tone.now());
+    for (const control of node.controls) {
+      const schedule =
+        this.curves &&
+        window &&
+        buildControlSchedule(control, insert, this.curves.automation, window);
+      if (schedule) scheduleParam(control.param, schedule, window.audioStartTime);
+      else rampParam(control.param, control.value(insert));
+    }
   }
 
   /** Delays follow the tempo, so it counts as a change too. */
@@ -175,6 +225,7 @@ export class TrackInsertChain {
       return null;
     }
     this.nodes.set(insert.id, node);
+    if (this.curves) this.syncControls(node, insert);
     starting.push(
       node.ready.then(
         () => {

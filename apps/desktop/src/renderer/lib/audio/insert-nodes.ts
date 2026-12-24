@@ -2,9 +2,12 @@ import * as Tone from "tone";
 import {
   TRACK_INSERT_PARAM_SPECS,
   type TrackInsertOf,
+  type TrackInsertParams,
+  type TrackInsertParamSpec,
   type TrackInsertType,
 } from "@composer/desktop/shared/track-inserts";
 import { EQ_BANDS } from "./eq-bands";
+import type { SchedulableParam } from "./track-automation-audio";
 
 /** How long a changed setting takes to arrive, so a dragged control doesn't click. */
 const PARAM_RAMP_SECONDS = 0.02;
@@ -19,11 +22,25 @@ const ECHO_JUMP_SECONDS = 0.002;
 const REVERB_REBUILD_DELAY_MS = 120;
 const REVERB_CROSSFADE_SECONDS = 0.05;
 
+/** One audio setting that can move while the sound plays, by hand or along a curve. */
+export interface InsertControl<T extends TrackInsertType> {
+  param: SchedulableParam & RampableParam;
+  /** The device settings it depends on. */
+  follows: readonly (keyof TrackInsertParams<T> & string)[];
+  value(insert: TrackInsertOf<T>): number;
+  /** The shape it moves in while its settings follow a straight line on their lanes. */
+  curve: "linear" | "exponential";
+  /** Values of those settings at which that shape changes. */
+  bends?: Partial<Record<string, number>>;
+}
+
 /** The sound of one device. */
 export interface InsertNode<T extends TrackInsertType> {
   input: Tone.ToneAudioNode;
   output: Tone.ToneAudioNode;
-  update(insert: TrackInsertOf<T>, secondsPerBeat: number): void;
+  controls: readonly InsertControl<T>[];
+  /** For the settings that no control covers. */
+  update?(insert: TrackInsertOf<T>, secondsPerBeat: number): void;
   /** Settles once the device sounds as set. Rejects when it can't. */
   ready: Promise<void>;
   /** The sound that leaves the device, where its editor draws it. */
@@ -43,6 +60,22 @@ export function rampParam(
   delaySeconds = 0,
 ): void {
   param.linearRampTo(value, seconds, Tone.immediate() + delaySeconds);
+}
+
+/** A control that is one of the device's settings, as it is. */
+function settingControl<T extends TrackInsertType>(
+  type: T,
+  name: keyof TrackInsertParams<T> & string,
+  param: InsertControl<T>["param"],
+): InsertControl<T> {
+  const specs: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[type];
+  const isFrequency = specs.some((spec) => spec.name === name && spec.unit === "Hz");
+  return {
+    param,
+    follows: [name],
+    value: (insert) => (insert as TrackInsertParams<T>)[name],
+    curve: isFrequency ? "exponential" : "linear",
+  };
 }
 
 function createEq(insert: TrackInsertOf<"eq">): InsertNode<"eq"> {
@@ -68,13 +101,11 @@ function createEq(insert: TrackInsertOf<"eq">): InsertNode<"eq"> {
     output,
     analyser,
     ready: Promise.resolve(),
-    update(next) {
-      EQ_BANDS.forEach(({ hz, db, q }, index) => {
-        rampParam(filters[index].frequency, next[hz]);
-        rampParam(filters[index].gain, next[db]);
-        if (q) rampParam(filters[index].Q, next[q]);
-      });
-    },
+    controls: EQ_BANDS.flatMap(({ hz, db, q }, index) => [
+      settingControl("eq", hz, filters[index].frequency),
+      settingControl("eq", db, filters[index].gain),
+      ...(q ? [settingControl("eq", q, filters[index].Q)] : []),
+    ]),
     dispose() {
       for (const node of [...filters, output, analyser]) node.dispose();
     },
@@ -93,13 +124,13 @@ function createCompressor(insert: TrackInsertOf<"compressor">): InsertNode<"comp
     input: compressor,
     output: compressor,
     ready: Promise.resolve(),
-    update(next) {
-      rampParam(compressor.threshold, next.thresholdDb);
-      rampParam(compressor.ratio, next.ratio);
-      rampParam(compressor.attack, next.attackSeconds);
-      rampParam(compressor.release, next.releaseSeconds);
-      rampParam(compressor.knee, next.kneeDb);
-    },
+    controls: [
+      settingControl("compressor", "thresholdDb", compressor.threshold),
+      settingControl("compressor", "ratio", compressor.ratio),
+      settingControl("compressor", "attackSeconds", compressor.attack),
+      settingControl("compressor", "releaseSeconds", compressor.release),
+      settingControl("compressor", "kneeDb", compressor.knee),
+    ],
     dispose() {
       compressor.dispose();
     },
@@ -114,7 +145,8 @@ type ReverbVoice = { reverb: Tone.Reverb; level: Tone.Gain; tail: string };
  */
 function createReverb(insert: TrackInsertOf<"reverb">): InsertNode<"reverb"> {
   const input = new Tone.Gain(1);
-  const output = new Tone.Gain(1);
+  const mix = new Tone.CrossFade(insert.wet);
+  input.connect(mix.a);
   const tailOf = ({ decaySeconds, preDelaySeconds }: TrackInsertOf<"reverb">) =>
     `${decaySeconds}:${preDelaySeconds}`;
   const createVoice = (settings: TrackInsertOf<"reverb">, level: number): ReverbVoice => {
@@ -122,13 +154,13 @@ function createReverb(insert: TrackInsertOf<"reverb">): InsertNode<"reverb"> {
       reverb: new Tone.Reverb({
         decay: settings.decaySeconds,
         preDelay: settings.preDelaySeconds,
-        wet: settings.wet,
+        wet: 1,
       }),
       level: new Tone.Gain(level),
       tail: tailOf(settings),
     };
     voice.reverb.connect(voice.level);
-    voice.level.connect(output);
+    voice.level.connect(mix.b);
     return voice;
   };
   const disposeVoice = ({ reverb, level }: ReverbVoice) => {
@@ -158,7 +190,6 @@ function createReverb(insert: TrackInsertOf<"reverb">): InsertNode<"reverb"> {
     }
     const previous = current;
     current = next;
-    next.reverb.wet.value = settings.wet;
     input.connect(next.reverb);
     rampParam(next.level.gain, 1, REVERB_CROSSFADE_SECONDS);
     rampParam(previous.level.gain, 0, REVERB_CROSSFADE_SECONDS);
@@ -173,11 +204,11 @@ function createReverb(insert: TrackInsertOf<"reverb">): InsertNode<"reverb"> {
 
   return {
     input,
-    output,
+    output: mix.output,
     ready: current.reverb.ready,
+    controls: [settingControl("reverb", "wet", mix.fade)],
     update(next) {
       settings = next;
-      rampParam(current.reverb.wet, next.wet);
       clearTimeout(rebuildTimer);
       if (tailOf(next) !== current.tail) {
         rebuildTimer = setTimeout(() => void rebuild(), REVERB_REBUILD_DELAY_MS);
@@ -189,7 +220,7 @@ function createReverb(insert: TrackInsertOf<"reverb">): InsertNode<"reverb"> {
       for (const timer of retired.values()) clearTimeout(timer);
       for (const voice of [current, ...retired.keys()]) disposeVoice(voice);
       input.dispose();
-      output.dispose();
+      mix.dispose();
     },
   };
 }
@@ -229,6 +260,10 @@ function createDelay(insert: TrackInsertOf<"delay">, secondsPerBeat: number): In
     input,
     output: mix.output,
     ready: Promise.resolve(),
+    controls: [
+      settingControl("delay", "feedback", feedback.gain),
+      settingControl("delay", "wet", mix.fade),
+    ],
     update(next, nextSecondsPerBeat) {
       const time = times(next, nextSecondsPerBeat);
       if (time.echo !== echo) {
@@ -238,8 +273,6 @@ function createDelay(insert: TrackInsertOf<"delay">, secondsPerBeat: number): In
         rampParam(loopDelay.delayTime, loop, ECHO_JUMP_SECONDS, ECHO_FADE_SECONDS);
         rampParam(echoes.gain, 1, ECHO_FADE_SECONDS, ECHO_FADE_SECONDS + ECHO_JUMP_SECONDS);
       }
-      rampParam(feedback.gain, next.feedback);
-      rampParam(mix.fade, next.wet);
     },
     dispose() {
       for (const node of [input, firstEcho, echoes, feedback, loopDelay, mix]) node.dispose();
@@ -251,37 +284,51 @@ function createDelay(insert: TrackInsertOf<"delay">, secondsPerBeat: number): In
 const FLAT_CUT_Q_DB = -3;
 const [LOW_CUT_SPEC, HIGH_CUT_SPEC] = TRACK_INSERT_PARAM_SPECS.filter;
 
+/** Resonance comes in over this much of the range next to fully open. */
+const RESONANCE_FADE_OCTAVES = 0.25;
+
 /** A cut that is fully open has no resonance, or it would boost rumble or hiss. */
-function cutSettings({ lowCutHz, highCutHz, resonanceDb }: TrackInsertOf<"filter">) {
-  const settings = (frequency: number, openHz: number) => ({
-    frequency,
-    Q: FLAT_CUT_Q_DB + (frequency === openHz ? 0 : resonanceDb),
-  });
-  return {
-    low: settings(lowCutHz, LOW_CUT_SPEC.default),
-    high: settings(highCutHz, HIGH_CUT_SPEC.default),
-  };
+function cutQ(hz: number, openHz: number, resonanceDb: number): number {
+  const octavesClosed = Math.abs(Math.log2(hz / openHz));
+  return FLAT_CUT_Q_DB + resonanceDb * Math.min(1, octavesClosed / RESONANCE_FADE_OCTAVES);
 }
 
 function createFilter(insert: TrackInsertOf<"filter">): InsertNode<"filter"> {
-  const { low, high } = cutSettings(insert);
-  const lowCut = new Tone.BiquadFilter({ type: "highpass", ...low });
-  const highCut = new Tone.BiquadFilter({ type: "lowpass", ...high });
-  lowCut.connect(highCut);
+  const createCut = (
+    type: "highpass" | "lowpass",
+    name: "lowCutHz" | "highCutHz",
+    fullResonanceHz: number,
+    openHz: number,
+  ) => {
+    const q = (settings: TrackInsertOf<"filter">) =>
+      cutQ(settings[name], openHz, settings.resonanceDb);
+    const node = new Tone.BiquadFilter({ type, frequency: insert[name], Q: q(insert) });
+    const controls: InsertControl<"filter">[] = [
+      settingControl("filter", name, node.frequency),
+      {
+        param: node.Q,
+        follows: [name, "resonanceDb"],
+        value: q,
+        curve: "linear",
+        bends: { [name]: fullResonanceHz },
+      },
+    ];
+    return { node, controls };
+  };
+  const fade = 2 ** RESONANCE_FADE_OCTAVES;
+  const lowOpenHz = LOW_CUT_SPEC.default;
+  const highOpenHz = HIGH_CUT_SPEC.default;
+  const lowCut = createCut("highpass", "lowCutHz", lowOpenHz * fade, lowOpenHz);
+  const highCut = createCut("lowpass", "highCutHz", highOpenHz / fade, highOpenHz);
+  lowCut.node.connect(highCut.node);
   return {
-    input: lowCut,
-    output: highCut,
+    input: lowCut.node,
+    output: highCut.node,
     ready: Promise.resolve(),
-    update(next) {
-      const settings = cutSettings(next);
-      rampParam(lowCut.frequency, settings.low.frequency);
-      rampParam(lowCut.Q, settings.low.Q);
-      rampParam(highCut.frequency, settings.high.frequency);
-      rampParam(highCut.Q, settings.high.Q);
-    },
+    controls: [...lowCut.controls, ...highCut.controls],
     dispose() {
-      lowCut.dispose();
-      highCut.dispose();
+      lowCut.node.dispose();
+      highCut.node.dispose();
     },
   };
 }

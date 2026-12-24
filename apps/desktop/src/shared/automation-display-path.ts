@@ -1,4 +1,4 @@
-import type { TrackAutomationTargetV11 } from "./automation-targets";
+import type { TrackAutomationTarget } from "./automation-targets";
 import { clampAutomationTargetValue } from "./automation-targets";
 import {
   AUTOMATION_BEAT_EPSILON,
@@ -15,7 +15,7 @@ export function buildAutomationDisplayPolyline(input: {
   lane: TrackAutomationLane | undefined;
   baseValue: number;
   projectEndBeat: number;
-  target: TrackAutomationTargetV11;
+  target: TrackAutomationTarget;
 }): AutomationDisplayVertex[] {
   const endBeat = Math.max(0, input.projectEndBeat);
   const baseValue = clampAutomationTargetValue(input.target, input.baseValue);

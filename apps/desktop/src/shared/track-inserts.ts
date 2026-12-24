@@ -21,6 +21,8 @@ export interface TrackInsertParamSpec {
   step: number;
   default: number;
   unit: "" | "dB" | "Hz" | "s" | ":1" | "%" | "beats";
+  /** Can't change over time, because the device has to stop its sound to change it. */
+  isFixed?: boolean;
 }
 
 const bandHz = (label: string, defaultHz: number) =>
@@ -51,12 +53,12 @@ export const TRACK_INSERT_PARAM_SPECS = {
     { name: "kneeDb", label: "Knee", min: 0, max: 40, step: 0.5, default: 6, unit: "dB" },
   ],
   reverb: [
-    { name: "decaySeconds", label: "Decay", min: 0.1, max: 4, step: 0.05, default: 1.2, unit: "s" },
-    { name: "preDelaySeconds", label: "Pre-delay", min: 0, max: 0.1, step: 0.001, default: 0.01, unit: "s" },
+    { name: "decaySeconds", label: "Decay", min: 0.1, max: 4, step: 0.05, default: 1.2, unit: "s", isFixed: true },
+    { name: "preDelaySeconds", label: "Pre-delay", min: 0, max: 0.1, step: 0.001, default: 0.01, unit: "s", isFixed: true },
     { name: "wet", label: "Amount", min: 0, max: 1, step: 0.01, default: 0.2, unit: "%" },
   ],
   delay: [
-    { name: "timeBeats", label: "Time", min: 0.25, max: 2, step: 0.25, default: 0.5, unit: "beats" },
+    { name: "timeBeats", label: "Time", min: 0.25, max: 2, step: 0.25, default: 0.5, unit: "beats", isFixed: true },
     { name: "feedback", label: "Feedback", min: 0, max: 0.8, step: 0.01, default: 0.35, unit: "%" },
     { name: "wet", label: "Amount", min: 0, max: 1, step: 0.01, default: 0.25, unit: "%" },
   ],

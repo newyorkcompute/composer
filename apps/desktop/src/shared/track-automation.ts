@@ -1,9 +1,13 @@
 import { z } from "zod";
 import {
   clampAutomationTargetValue,
-  isV11AutomationTarget,
-  type TrackAutomationTargetV11,
+  getAutomationTargetSpec,
+  hasAutomationTarget,
+  interpolateAutomation,
+  isAutomationTarget,
+  type TrackAutomationTarget,
 } from "./automation-targets";
+import type { TrackInserts } from "./track-inserts";
 
 /**
  * Track automation lanes and points (project-persisted).
@@ -17,7 +21,7 @@ import {
  */
 
 export const MAX_AUTOMATION_POINTS_PER_LANE = 512;
-export const MAX_AUTOMATION_LANES_PER_TRACK = 2;
+export const MAX_AUTOMATION_LANES_PER_TRACK = 256;
 export const MAX_AUTOMATION_SCHEDULE_POINTS = 514;
 
 export const AUTOMATION_POINT_ID_PREFIX = "ap-";
@@ -45,7 +49,7 @@ export interface TrackAutomationPoint {
 }
 
 export interface TrackAutomationLane<
-  TTarget extends string = TrackAutomationTargetV11,
+  TTarget extends string = TrackAutomationTarget,
 > {
   target: TTarget;
   enabled: boolean;
@@ -55,9 +59,9 @@ export interface TrackAutomationLane<
 
 export type TrackAutomation = readonly TrackAutomationLane[];
 
-export type { TrackAutomationTargetV11 } from "./automation-targets";
+export type { TrackAutomationTarget } from "./automation-targets";
 
-export type TrackAutomationScheduleKnotMethod = "set" | "linear";
+export type TrackAutomationScheduleKnotMethod = "set" | "linear" | "exponential";
 
 export type TrackAutomationScheduleInitial = {
   timeSeconds: number;
@@ -96,7 +100,10 @@ export type AutomationMutationResult = {
   reason?: AutomationMutationReason;
 };
 
-const trackAutomationTargetV11Schema = z.enum(["track.volume", "track.pan"]);
+const trackAutomationTargetSchema = z.custom<TrackAutomationTarget>(
+  (target) => typeof target === "string" && isAutomationTarget(target),
+  { message: "unknown automation target" },
+);
 
 export const trackAutomationPointSchema = z
   .object({
@@ -106,7 +113,7 @@ export const trackAutomationPointSchema = z
   })
   .strict();
 
-function valueInRangeForTarget(target: TrackAutomationTargetV11, value: number): boolean {
+function valueInRangeForTarget(target: TrackAutomationTarget, value: number): boolean {
   if (!Number.isFinite(value)) return false;
   return clampAutomationTargetValue(target, value) === value;
 }
@@ -132,13 +139,13 @@ function pointIdsAreUnique(points: readonly TrackAutomationPoint[]): boolean {
 }
 
 function laneValuesInRange(lane: TrackAutomationLane): boolean {
-  if (!isV11AutomationTarget(lane.target)) return false;
+  if (!isAutomationTarget(lane.target)) return false;
   return lane.points.every((point) => valueInRangeForTarget(lane.target, point.value));
 }
 
 export const trackAutomationLaneSchema = z
   .object({
-    target: trackAutomationTargetV11Schema,
+    target: trackAutomationTargetSchema,
     enabled: z.boolean(),
     interpolation: z.literal("linear"),
     points: z.array(trackAutomationPointSchema).max(MAX_AUTOMATION_POINTS_PER_LANE),
@@ -213,8 +220,8 @@ function beatsEqual(left: number, right: number): boolean {
   return Math.abs(left - right) <= AUTOMATION_BEAT_EPSILON;
 }
 
-function resolveMutationTarget(target: string): TrackAutomationTargetV11 | null {
-  return isV11AutomationTarget(target) ? target : null;
+function resolveMutationTarget(target: string): TrackAutomationTarget | null {
+  return isAutomationTarget(target) ? target : null;
 }
 
 function resolveAuthoringBeat(beat: number, projectEndBeat: number): number | null {
@@ -223,7 +230,7 @@ function resolveAuthoringBeat(beat: number, projectEndBeat: number): number | nu
 }
 
 function resolveAuthoringValue(
-  target: TrackAutomationTargetV11,
+  target: TrackAutomationTarget,
   value: number,
 ): number | null {
   if (!Number.isFinite(value)) return null;
@@ -246,7 +253,7 @@ function sortAutomationPoints(
 }
 
 function normalizeLanePoints(
-  target: TrackAutomationTargetV11,
+  target: TrackAutomationTarget,
   points: readonly TrackAutomationPoint[],
 ): TrackAutomationPoint[] {
   const sorted = sortAutomationPoints(points);
@@ -273,7 +280,7 @@ function normalizeLanePoints(
 export function normalizeTrackAutomationLane(
   lane: TrackAutomationLane,
 ): TrackAutomationLane | null {
-  if (!isV11AutomationTarget(lane.target)) return null;
+  if (!isAutomationTarget(lane.target)) return null;
   return {
     target: lane.target,
     enabled: lane.enabled,
@@ -285,7 +292,7 @@ export function normalizeTrackAutomationLane(
 export function normalizeTrackAutomation(
   automation: TrackAutomation,
 ): TrackAutomation {
-  const byTarget = new Map<TrackAutomationTargetV11, TrackAutomationLane>();
+  const byTarget = new Map<TrackAutomationTarget, TrackAutomationLane>();
   for (const lane of automation) {
     const normalized = normalizeTrackAutomationLane(lane);
     if (normalized) byTarget.set(normalized.target, normalized);
@@ -293,9 +300,18 @@ export function normalizeTrackAutomation(
   return [...byTarget.values()].slice(0, MAX_AUTOMATION_LANES_PER_TRACK);
 }
 
+/** Drops the curves of devices that are gone. */
+export function withoutOrphanedLanes(
+  automation: TrackAutomation,
+  inserts: TrackInserts,
+): TrackAutomation {
+  const kept = automation.filter(({ target }) => hasAutomationTarget(inserts, target));
+  return kept.length === automation.length ? automation : kept;
+}
+
 export function getAutomationLane(
   automation: TrackAutomation,
-  target: TrackAutomationTargetV11,
+  target: TrackAutomationTarget,
 ): TrackAutomationLane | undefined {
   return automation.find((lane) => lane.target === target);
 }
@@ -310,7 +326,7 @@ export function evaluateAutomationAtBeat(input: {
   const beat = clampAutomationBeat(input.beat);
 
   if (!lane || lane.points.length === 0 || !lane.enabled) {
-    if (lane && isV11AutomationTarget(lane.target)) {
+    if (lane && isAutomationTarget(lane.target)) {
       return clampAutomationTargetValue(lane.target, baseValue);
     }
     return baseValue;
@@ -344,8 +360,7 @@ export function evaluateAutomationAtBeat(input: {
         return clampAutomationTargetValue(target, right.value);
       }
       const t = (beat - left.beat) / span;
-      const value = left.value + t * (right.value - left.value);
-      return clampAutomationTargetValue(target, value);
+      return interpolateAutomation(target, left.value, right.value, t);
     }
   }
 
@@ -386,10 +401,10 @@ function classifyScheduleKnotMethod(input: {
     baseValue: input.baseValue,
     beat: input.toBeat,
   });
-  const linearMid = fromValue + (toValue - fromValue) / 2;
-  return Math.abs(expectedMid - linearMid) <= AUTOMATION_SCHEDULE_PARITY_TOLERANCE
-    ? "linear"
-    : "set";
+  const { target } = input.lane;
+  const straightMid = interpolateAutomation(target, fromValue, toValue, 0.5);
+  if (Math.abs(expectedMid - straightMid) > AUTOMATION_SCHEDULE_PARITY_TOLERANCE) return "set";
+  return getAutomationTargetSpec(target).scale === "log" ? "exponential" : "linear";
 }
 
 export function buildTrackAutomationSchedule(input: {
@@ -483,7 +498,7 @@ function lanesEqual(left: TrackAutomation, right: TrackAutomation): boolean {
 
 function withLane(
   automation: TrackAutomation,
-  target: TrackAutomationTargetV11,
+  target: TrackAutomationTarget,
   nextLane: TrackAutomationLane | null,
 ): TrackAutomation {
   const remaining = automation.filter((lane) => lane.target !== target);
@@ -497,7 +512,7 @@ function withLane(
 
 function ensureLane(
   automation: TrackAutomation,
-  target: TrackAutomationTargetV11,
+  target: TrackAutomationTarget,
 ): { automation: TrackAutomation; lane: TrackAutomationLane; created: boolean } {
   const existing = getAutomationLane(automation, target);
   if (existing) {

@@ -1,10 +1,14 @@
-import type { TrackAutomationTargetV11 } from "@composer/desktop/shared/automation-targets";
+import {
+  hasAutomationTarget,
+  type TrackAutomationTarget,
+} from "@composer/desktop/shared/automation-targets";
+import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { MAX_AUTOMATION_POINTS_PER_LANE } from "@composer/desktop/shared/track-automation";
 
 export type AutomationLaneUiVisibleState = {
   visible: true;
   trackId: string;
-  target: TrackAutomationTargetV11;
+  target: TrackAutomationTarget;
   selectedPointIds: readonly string[];
 };
 
@@ -90,7 +94,7 @@ export function getAutomationLaneUiSnapshot(): AutomationLaneUiSnapshot {
 
 export function resetAutomationLaneUiForProject(
   projectId: string,
-  trackIds: readonly string[],
+  tracks: readonly { id: string; inserts: TrackInserts }[],
 ): void {
   const projectChanged = activeProjectId !== null && activeProjectId !== projectId;
   activeProjectId = projectId;
@@ -101,7 +105,9 @@ export function resetAutomationLaneUiForProject(
   }
 
   if (state.visible === false) return;
-  if (!trackIds.includes(state.trackId)) {
+  const { trackId, target } = state;
+  const track = tracks.find(({ id }) => id === trackId);
+  if (!track || !hasAutomationTarget(track.inserts, target)) {
     publish(HIDDEN_SNAPSHOT);
   }
 }
@@ -113,7 +119,7 @@ export function hideAutomationLane(): void {
 
 export function showAutomationLane(
   trackId: string,
-  target: TrackAutomationTargetV11,
+  target: TrackAutomationTarget,
   selectedPointIds: readonly string[] = [],
 ): void {
   publish({
@@ -124,7 +130,7 @@ export function showAutomationLane(
   });
 }
 
-export function setAutomationLaneTarget(target: TrackAutomationTargetV11): void {
+export function setAutomationLaneTarget(target: TrackAutomationTarget): void {
   if (state.visible === false) return;
   if (state.target === target) return;
   publish({

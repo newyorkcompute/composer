@@ -6,8 +6,9 @@ import {
   buildAutomationDisplayPolyline,
 } from "@composer/desktop/shared/automation-display-path";
 import {
+  automationBaseValue,
   getAutomationTargetSpec,
-  type TrackAutomationTargetV11,
+  type TrackAutomationTarget,
 } from "@composer/desktop/shared/automation-targets";
 import {
   createAutomationPointId,
@@ -36,9 +37,13 @@ function stopLaneBubble(event: { stopPropagation: () => void }) {
   event.stopPropagation();
 }
 
+/** The room that the value above a point needs. Near an edge of the lane it moves aside. */
+const POINT_VALUE_HEIGHT = 18;
+const POINT_VALUE_WIDTH = 44;
+
 type TrackAutomationLaneProps = {
   track: Track;
-  target: TrackAutomationTargetV11;
+  target: TrackAutomationTarget;
   projectEndBeat: number;
   pixelsPerBeat: number;
   trackRowHeight: number;
@@ -63,7 +68,7 @@ export function TrackAutomationLane({
   const [isEditingSurface, setIsEditingSurface] = useState(false);
   const lane = getAutomationLane(track.automation, target);
   const spec = getAutomationTargetSpec(target);
-  const baseValue = target === "track.volume" ? track.volume : track.pan;
+  const baseValue = automationBaseValue(track, target);
   const readOnly = track.locked;
   const enabled = lane?.enabled ?? true;
   const selectedPointIdSet = useMemo(
@@ -183,7 +188,7 @@ export function TrackAutomationLane({
     setAutomationPointSelection([id]);
   };
 
-  const targetLabel = spec?.label ?? target;
+  const targetLabel = spec.label;
   const ariaLabel = `${track.name} ${targetLabel} automation lane`;
 
   return (
@@ -191,7 +196,8 @@ export function TrackAutomationLane({
       ref={laneRef}
       className={cn(
         "editor-automation-lane",
-        target === "track.volume" ? "is-volume" : "is-pan",
+        target === "track.volume" && "is-volume",
+        target === "track.pan" && "is-pan",
         !enabled && "is-bypassed",
         isEditingSurface && "is-editing-surface",
       )}
@@ -221,6 +227,9 @@ export function TrackAutomationLane({
         Double-click to add a point. Drag points to edit. Arrow keys nudge. Delete removes selected
         points.
       </p>
+      <span className="editor-automation-lane-label" aria-hidden>
+        {targetLabel}
+      </span>
       <svg
         className="editor-automation-lane-path"
         width="100%"
@@ -233,13 +242,18 @@ export function TrackAutomationLane({
         const left = beatToPx(point.beat, pixelsPerBeat);
         const top = laneYFromValue(point.value, trackRowHeight, target);
         const selected = selectedPointIdSet.has(point.id);
-        const formatted = spec?.formatValue(point.value) ?? String(point.value);
+        const formatted = spec.formatValue(point.value);
         return (
           // eslint-disable-next-line no-restricted-syntax -- dragged on the automation lane
           <button
             key={point.id}
             type="button"
-            className={cn("editor-automation-point", selected && "is-selected")}
+            className={cn(
+              "editor-automation-point",
+              selected && "is-selected",
+              top < POINT_VALUE_HEIGHT && "is-near-top",
+              left < POINT_VALUE_WIDTH / 2 && "is-near-start",
+            )}
             style={{
               "--point-x": `${left}px`,
               "--point-y": `${top}px`,

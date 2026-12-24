@@ -1,5 +1,6 @@
 import { linearTrackVolumeToDb, TRACK_VOLUME_MAX_LINEAR } from "@/lib/audio/track-volume";
-import type { Project, Sends, SharedEffect, Track, TrackAutomationTargetV11, TrackGroup } from "@/lib/project";
+import type { Project, Sends, SharedEffect, Track, TrackGroup } from "@/lib/project";
+import type { TrackAutomationTarget } from "@composer/desktop/shared/automation-targets";
 import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "@composer/desktop/shared/mix-channels";
 import { getAutomationLane, type TrackAutomation } from "@composer/desktop/shared/track-automation";
 import { activeInserts, type TrackInserts } from "@composer/desktop/shared/track-inserts";
@@ -26,8 +27,8 @@ export interface ChannelMixSummary {
   pan?: number;
   /** Only the effects that are on, in the order the sound runs through them. */
   effects: TrackInserts;
-  /** What an automation curve controls, so the fader does not. */
-  automated: TrackAutomationTargetV11[];
+  /** What an automation curve controls, so the fader or the effect's own setting does not. */
+  automated: TrackAutomationTarget[];
   /** How much goes into each shared effect, 0 to 1. */
   sends?: Sends;
 }
@@ -68,7 +69,7 @@ export function findMixChannel(project: Project, channelId: string): MixChannel 
 
 export function isAutomated(
   { automation }: Pick<MixChannel, "automation">,
-  target: TrackAutomationTargetV11,
+  target: TrackAutomationTarget,
 ): boolean {
   const lane = getAutomationLane(automation, target);
   return Boolean(lane?.enabled && lane.points.length > 0);
@@ -80,9 +81,9 @@ export function summarizeMix(channel: MixChannel): ChannelMixSummary {
     volumeDb: Math.round(linearTrackVolumeToDb(channel.volume) * 10) / 10,
     ...(channel.pan !== undefined && { pan: channel.pan }),
     effects: activeInserts(channel.inserts),
-    automated: (["track.volume", "track.pan"] as const).filter((target) =>
-      isAutomated(channel, target),
-    ),
+    automated: channel.automation
+      .map(({ target }) => target)
+      .filter((target) => isAutomated(channel, target)),
     ...(channel.sends && { sends: channel.sends }),
   };
 }

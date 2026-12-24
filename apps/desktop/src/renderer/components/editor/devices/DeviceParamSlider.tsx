@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Slider } from "@/components/ui/slider";
 
 export function DeviceParamSlider({
@@ -11,6 +11,7 @@ export function DeviceParamSlider({
   max,
   step,
   disabled,
+  action,
   onBegin,
   onPreview,
   onCommit,
@@ -24,6 +25,8 @@ export function DeviceParamSlider({
   max: number;
   step: number;
   disabled: boolean;
+  /** A button beside the name. */
+  action?: ReactNode;
   onBegin: () => void;
   onPreview: (value: number) => void;
   onCommit: () => void;
@@ -34,6 +37,7 @@ export function DeviceParamSlider({
     <div className="editor-device-param">
       <div className="editor-device-param-header">
         <span id={labelId}>{label}</span>
+        {action}
         <span className="editor-device-value" aria-hidden>
           {text}
         </span>

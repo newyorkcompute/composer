@@ -4,8 +4,9 @@ import type { KeyboardEvent, PointerEvent } from "react";
 import { GripVertical, Power, X } from "lucide-react";
 import { EditorButton } from "@/components/ui/editor-chrome";
 import { hzToPosition, positionToHz } from "@/lib/editor/hz-scale";
-import { formatTrackInsertParamValue } from "@/lib/editor/track-insert-format";
+import { formatTrackInsertParamValue } from "@composer/desktop/shared/track-insert-format";
 import { cn } from "@/lib/utils";
+import type { TrackAutomation } from "@composer/desktop/shared/track-automation";
 import {
   defaultInsertParams,
   TRACK_INSERT_LABELS,
@@ -14,6 +15,7 @@ import {
   type TrackInsert,
   type TrackInsertParamSpec,
 } from "@composer/desktop/shared/track-inserts";
+import { AutomateButton } from "./AutomateButton";
 import { DeviceParamSlider } from "./DeviceParamSlider";
 import { EqEditor } from "./EqEditor";
 import type { InsertEditing } from "./useInsertEditing";
@@ -32,6 +34,7 @@ export function DeviceCard({
   insert,
   editing,
   isShared,
+  automation,
   disabled,
   dragging,
   warning,
@@ -43,6 +46,8 @@ export function DeviceCard({
   editing: InsertEditing;
   /** On a shared effect, which has no dry sound to mix with. */
   isShared: boolean;
+  /** The curves of the track. Null on a channel that has none. */
+  automation: TrackAutomation | null;
   disabled: boolean;
   dragging: boolean;
   warning: string | null;
@@ -55,6 +60,11 @@ export function DeviceCard({
   const specs: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[insert.type];
   const params = isShared ? specs.filter(({ name }) => name !== "wet") : specs;
   const values: Partial<Record<string, unknown>> = insert;
+
+  const automateButton = (param: string) =>
+    automation && (
+      <AutomateButton trackId={channelId} automation={automation} insert={insert} param={param} />
+    );
 
   const handleGripKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
@@ -125,6 +135,7 @@ export function DeviceCard({
           channelId={channelId}
           insert={insert}
           disabled={disabled}
+          automateButton={automateButton}
           onBegin={editing.begin}
           onPreview={(next) => editing.preview(change(next))}
           onCommit={(next) => editing.commit(next && change(next))}
@@ -139,6 +150,7 @@ export function DeviceCard({
               text={formatTrackInsertParamValue(spec, Number(values[spec.name]))}
               {...sliderScale(spec, Number(values[spec.name]))}
               disabled={disabled}
+              action={automateButton(spec.name)}
               onBegin={editing.begin}
               onPreview={(position) =>
                 editing.preview(

@@ -62,11 +62,11 @@ export const SCENES = [
   {
     id: "automation-menu",
     open: (page) => press(page, "button", "Keys automation"),
-    shows: "::-p-text(Show Volume)",
+    shows: find("button", "Pan"),
   },
   {
     id: "automation-lane",
-    open: (page) => press(page, "button", "Show Volume 0/512"),
+    open: (page) => press(page, "button", "Volume"),
     shows: ".editor-automation-lane",
     close: async (page) => {
       await press(page, "button", "Hide lane");
@@ -125,7 +125,20 @@ export const SCENES = [
       }
     },
     shows: find("button", "Remove Filter"),
-    close: (page) => press(page, "button", "Collapse devices"),
+  },
+  {
+    id: "device-automation",
+    open: async (page) => {
+      await press(page, "button", "Automate Filter: High cut");
+      await pointAt(page, ".editor-automation-lane", { count: 2 });
+      await press(page, "button", "Keys A 1, Filter: High cut automation");
+    },
+    shows: find("button", "High cut 1 point"),
+    close: async (page) => {
+      await press(page, "button", "Hide lane");
+      await escape(page);
+      await press(page, "button", "Collapse devices");
+    },
   },
   {
     id: "master-devices",

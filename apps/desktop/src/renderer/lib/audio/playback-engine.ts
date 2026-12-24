@@ -602,6 +602,12 @@ class PlaybackEngine {
         secondsPerBeat,
         audioStartTime,
       });
+      channel.insertChain.automate(track.automation, {
+        windowStartBeat,
+        windowEndBeat,
+        secondsPerBeat,
+        audioStartTime,
+      });
     }
   }
 
@@ -642,6 +648,7 @@ class PlaybackEngine {
         track,
         audioTime,
       });
+      channel.insertChain.stopAutomation();
     }
   }
 

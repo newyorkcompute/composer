@@ -122,6 +122,12 @@ vi.mock("tone", () => {
     BiquadFilter: fakeEffect("BiquadFilter"),
     Compressor: fakeEffect("Compressor"),
     Reverb: fakeEffect("Reverb"),
+    CrossFade: class {
+      a = { id: toneId("Dry") };
+      b = { id: toneId("Wet") };
+      output = new FakeEffect("Mix");
+      dispose() {}
+    },
     Analyser: class {
       id = toneId("Analyser");
       dispose() {}
@@ -1035,9 +1041,11 @@ describe("bounce insert chains", () => {
     expect(effectCreations).toEqual([
       ...Array(4).fill("BiquadFilter"),
       "Compressor",
+      "Mix",
       "Reverb",
       ...Array(4).fill("BiquadFilter"),
       "Compressor",
+      "Mix",
       "Reverb",
     ]);
   });
