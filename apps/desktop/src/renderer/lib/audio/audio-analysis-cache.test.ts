@@ -686,6 +686,7 @@ describe("AudioAnalysisCache", () => {
         endSample: SAMPLE_RATE * 2,
         algorithmVersion: 1,
       },
+      chords: { kind: "unknown", reason: "test" },
       result: {
         algorithmVersion: 1,
         sourceRange: requestKey.mappedRange,
@@ -715,6 +716,7 @@ describe("AudioAnalysisCache", () => {
         },
         bpm: { kind: "unknown" as const, reason: "test" },
         key: { kind: "unknown" as const, reason: "test" },
+        chords: { kind: "unknown" as const, reason: "test" },
         spectralCentroidHz: { kind: "measured" as const, value: 1200, unit: "Hz" },
         brightness: { kind: "unknown" as const, reason: "test" },
         waveformLandmarks: [],

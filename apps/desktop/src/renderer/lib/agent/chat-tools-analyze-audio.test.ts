@@ -1,4 +1,5 @@
 import { barBeats } from "@composer/song/time-signature";
+import { CHORD_SAMPLE_RATE, major, minor, renderChords } from "@composer/desktop/test/render-chords";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   compactAnalysisForAgent,
@@ -129,6 +130,7 @@ describe("compactAnalysisForAgent", () => {
         },
         bpm: { kind: "unknown", reason: "silent" },
         key: { kind: "unknown", reason: "silent" },
+        chords: { kind: "unknown", reason: "test" },
         spectralCentroidHz: { kind: "measured", value: 1200, unit: "Hz" },
         brightness: {
           kind: "estimated",
@@ -194,6 +196,7 @@ describe("compactAnalysisForAgent", () => {
           },
           bpm: { kind: "unknown", reason: "silent" },
           key: { kind: "unknown", reason: "silent" },
+          chords: { kind: "unknown", reason: "test" },
           spectralCentroidHz: { kind: "measured", value: 1200, unit: "Hz" },
           brightness: { kind: "unknown", reason: "silent" },
           waveformLandmarks: [],
@@ -232,6 +235,44 @@ describe("runAnalyzeAudioTool", () => {
     };
     const result = await runAnalyzeAudioTool({}, deps, cache);
     expect(result.ok).toBe(false);
+  });
+
+  it("tells the assistant the chords in each bar, as the user counts them", async () => {
+    // Two seconds a bar at 120 BPM: C, then Am with G from its third beat.
+    const chords = [major(60), major(60), minor(57), major(55)];
+    const wav = encodeWavMono(
+      renderChords(chords.map((notes) => [notes[0]! - 24, ...notes])),
+      CHORD_SAMPLE_RATE,
+    );
+    cache = new AudioAnalysisCache({
+      fetchImpl: vi.fn(async () => new Response(wav.slice(0), { status: 200 })) as typeof fetch,
+      decodeAudioData: makeDecode(),
+      scheduleIdle: (cb) => cb(),
+    });
+    const store = projectWithAudioClip({
+      startBeat: 8,
+      durationBeats: 8,
+      barRange: { startBar: 2, endBar: 4 },
+    });
+    const project = { ...store.committed, tempo: 120 };
+    const result = await runAnalyzeAudioTool(
+      {},
+      {
+        getStore: () => ({ ...store, committed: project }),
+        dispatch: () => undefined,
+        getProjectGeneration: () => 1,
+      },
+      cache,
+    );
+    expect(result).toMatchObject({
+      ok: true,
+      analysis: {
+        chords: [
+          { bar: 3, chords: expect.stringMatching(/^C \(0\.\d\d\)$/) },
+          { bar: 4, chords: expect.stringMatching(/^Am \(0\.\d\d\), G from beat 3 \(0\.\d\d\)$/) },
+        ],
+      },
+    });
   });
 
   it("cancels when selection bar range changes after analysis for implicit range", async () => {

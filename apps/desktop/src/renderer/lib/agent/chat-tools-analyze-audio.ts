@@ -21,6 +21,7 @@ import {
   audioAnalysisSourceSnapshotMatches,
   captureAudioAnalysisSourceSnapshot,
 } from "@/lib/audio/audio-analysis-source-stale";
+import { chordsByBar, type BarChords } from "@/lib/audio/chord-timeline";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
   AGENT_ANALYSIS_TIMEOUT_MS,
@@ -76,10 +77,22 @@ function applyMeasuredVocalPresence(
   };
 }
 
+/** One short text per bar: "Am (0.84), F from beat 3 (0.71)". */
+function chordText({ bar, changes }: BarChords): { bar: number; chords: string } {
+  const texts = changes.map(({ beat, chord }) => {
+    const from = beat === 1 ? "" : ` from beat ${beat}`;
+    return chord
+      ? `${chord.name}${from} (${chord.confidence.toFixed(2)})`
+      : `unknown${from}`;
+  });
+  return { bar, chords: texts.join(", ") };
+}
+
 export function compactAnalysisForAgent(
   result: AudioAnalysisResult,
   extras?: {
     clipName?: string;
+    chords?: BarChords[];
     songMetadata?: SongMetadata;
     wordTimestampSummary?: WordTimestampSummary;
   },
@@ -99,6 +112,8 @@ export function compactAnalysisForAgent(
       transientDensityPerSecond: result.transientDensityPerSecond,
       bpm: result.bpm,
       key: result.key,
+      chords:
+        result.chords.kind === "unknown" ? result.chords : (extras?.chords ?? []).map(chordText),
       spectralCentroidHz: result.spectralCentroidHz,
       brightness: result.brightness,
       landmarkCount: result.waveformLandmarks.length,
@@ -262,6 +277,11 @@ export async function runAnalyzeAudioTool(
   try {
     const compact = compactAnalysisForAgent(result, {
       clipName: freshClip.name,
+      chords: chordsByBar(result, freshClip, {
+        tempoBpm: freshProject.tempo,
+        beatsPerBar: barBeats(freshProject.timeSignature),
+        barRange,
+      }),
       songMetadata: elevenLabsMetadata?.songMetadata,
       wordTimestampSummary: wordSummary,
     });
@@ -270,7 +290,7 @@ export async function runAnalyzeAudioTool(
       status: "ready",
       ...compact,
       note:
-        "DSP estimates (BPM, key, brightness, approximate loudness) are not ground truth. Use measured fields and provenance timestamps when aligning edits.",
+        "DSP estimates (BPM, key, chords, brightness, approximate loudness) are not ground truth. Use measured fields and provenance timestamps when aligning edits.",
     };
   } catch (error) {
     return {

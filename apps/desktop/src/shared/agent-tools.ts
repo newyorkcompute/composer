@@ -184,7 +184,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   analyzeAudio: {
     description:
-      "Analyze a selected audio clip or explicit clipId with optional barRange. Returns compact structured DSP summary (levels, silence, tempo/key estimates with confidence, spectral character, landmarks). The key can name the relative major or minor, which has the same notes. No provider credits. Call before audio-aware edits or alignment; treat estimates as non-ground-truth.",
+      "Analyze a selected audio clip or explicit clipId with optional barRange. Returns compact structured DSP summary (levels, silence, tempo/key estimates with confidence, chords bar by bar, spectral character, landmarks). The key can name the relative major or minor, which has the same notes. Chords are named as major or minor only, so a seventh or suspended chord shows as the nearest of those. Each has a confidence, about how often such a chord is right, and stretches without a clear chord say unknown. Drums, single basslines and melodies have no chords. Bars and beats count from 1, as the user sees them, and assume the audio follows the project tempo. No provider credits. Call before audio-aware edits or alignment; treat estimates as non-ground-truth.",
     inputSchema: z.object({
       clipId: z
         .string()

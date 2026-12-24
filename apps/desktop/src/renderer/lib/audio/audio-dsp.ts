@@ -14,6 +14,7 @@ import {
   processFramesWithYield,
   type FrameLoopOptions,
 } from "./audio-spectrum";
+import { detectChords } from "./chord-detection";
 import { detectKey } from "./key-detection";
 import { measurePulse } from "./pulse";
 import { downsampleMono, mergeChannelsToMono } from "./waveform-peaks";
@@ -318,6 +319,10 @@ export async function runAudioDspAnalysis(
     kind: "unknown",
     reason: "No clear key.",
   };
+  let chordsField: AudioAnalysisResult["chords"] = {
+    kind: "unknown",
+    reason: "No clear chords.",
+  };
   let brightnessField: AudioAnalysisResult["brightness"] = {
     kind: "unknown",
     reason: "Spectral content insufficient.",
@@ -340,6 +345,19 @@ export async function runAudioDspAnalysis(
       keyField = { kind: "estimated", ...keyEstimate, method: "tuned-chroma-correlation" };
     }
 
+    const chords = await detectChords(workingMono, workingRate, options);
+    if (chords) {
+      chordsField = {
+        kind: "estimated",
+        spans: chords.map((chord) => ({
+          ...chord,
+          startSeconds: landmarkOffsetSeconds + chord.startSeconds,
+          endSeconds: landmarkOffsetSeconds + chord.endSeconds,
+        })),
+        method: "learned-chroma-weights",
+      };
+    }
+
     if (spectralCentroidHz > 0) {
       const brightness = brightnessDescriptor(spectralCentroidHz);
       brightnessField = {
@@ -352,6 +370,7 @@ export async function runAudioDspAnalysis(
   } else {
     bpmField = unknown("Audio is silent or near-silent.");
     keyField = { kind: "unknown", reason: "Audio is silent or near-silent." };
+    chordsField = { kind: "unknown", reason: "Audio is silent or near-silent." };
     brightnessField = { kind: "unknown", reason: "Audio is silent or near-silent." };
   }
 
@@ -429,6 +448,7 @@ export async function runAudioDspAnalysis(
     ),
     bpm: bpmField,
     key: keyField,
+    chords: chordsField,
     spectralCentroidHz: measured(Math.round(spectralCentroidHz), "Hz"),
     brightness: brightnessField,
     waveformLandmarks: landmarks,

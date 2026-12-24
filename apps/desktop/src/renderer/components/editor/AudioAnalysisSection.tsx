@@ -12,6 +12,7 @@ import {
   type AudioAnalysisRequestKey,
 } from "@/lib/audio/audio-analysis-cache";
 import { analysisAsPlayed, audioAnalysisClipContext } from "@/lib/audio/audio-analysis-range";
+import { chordsByBar, type BarChords } from "@/lib/audio/chord-timeline";
 import type { BarRange } from "@composer/song";
 import type { ScalarAnalysisField } from "@composer/desktop/shared/audio-analysis-schema";
 
@@ -36,6 +37,15 @@ function formatKey(
 ): string {
   if (key.kind === "unknown") return key.reason;
   return `${key.pitchClass} ${key.scale} (~${Math.round(key.confidence * 100)}%)`;
+}
+
+/** Like a chord chart: a line between bars, and a dash where no chord is clear. */
+function formatChords(bars: BarChords[]): string {
+  if (bars.length === 0) return "No clear chords.";
+  const chart = bars.map(({ changes }) =>
+    changes.map(({ chord }) => chord?.name ?? "–").join(" "),
+  );
+  return `From bar ${bars[0]!.bar}: ${chart.join(" | ")}`;
 }
 
 interface UseAudioAnalysisOptions {
@@ -143,6 +153,7 @@ export function AudioAnalysisSection({
 
   const isBusy = status.state === "decoding" || status.state === "analyzing";
   const result = status.state === "ready" ? analysisAsPlayed(status.entry.result, clip) : null;
+  const chords = result ? chordsByBar(result, clip, { tempoBpm, beatsPerBar, barRange }) : [];
 
   return (
     <section className="editor-audio-editor-analysis" aria-label="Audio analysis">
@@ -214,6 +225,12 @@ export function AudioAnalysisSection({
             <dd>{formatKey(result.key)}</dd>
           </div>
           <div>
+            <dt>Chords</dt>
+            <dd>
+              {result.chords.kind === "unknown" ? result.chords.reason : formatChords(chords)}
+            </dd>
+          </div>
+          <div>
             <dt>Transients</dt>
             <dd>{formatScalarField(result.transientDensityPerSecond)}</dd>
           </div>
@@ -243,7 +260,7 @@ export function AudioAnalysisSection({
 
       {status.state === "idle" && (
         <p className="editor-audio-editor-analysis-hint">
-          Run analysis to inspect level, tempo estimate, key estimate, and spectral character for this clip.
+          Run analysis to inspect level, tempo, key and chord estimates, and spectral character for this clip.
         </p>
       )}
     </section>

@@ -1,5 +1,7 @@
+import { NOTE_NAMES, type NoteName } from "@composer/song/music-theory";
 import {
   computeMagnitudeSpectrum,
+  forEachSpectralPeak,
   processFramesWithYield,
   type FrameLoopOptions,
 } from "./audio-spectrum";
@@ -18,7 +20,6 @@ const MIN_KEY_FIT = 0.7;
 /** How far the key must beat the next one, or neighbors a fifth apart get mixed up. */
 const MIN_KEY_LEAD = 0.06;
 
-const PITCH_CLASS_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"] as const;
 const PITCH_CLASS_OF_A = 9;
 const A4_HZ = 440;
 const CENTS_PER_OCTAVE = 1200;
@@ -31,7 +32,7 @@ const SCALE_WEIGHTS = {
 const SCALES = ["major", "minor"] as const;
 
 export interface KeyEstimate {
-  pitchClass: (typeof PITCH_CLASS_NAMES)[number];
+  pitchClass: NoteName;
   scale: (typeof SCALES)[number];
   confidence: number;
 }
@@ -55,7 +56,7 @@ export async function detectKey(
   if (best!.fit < MIN_KEY_FIT || lead < MIN_KEY_LEAD) return null;
 
   return {
-    pitchClass: PITCH_CLASS_NAMES[best!.tonic]!,
+    pitchClass: NOTE_NAMES[best!.tonic]!,
     scale: best!.scale,
     // Follows how often generated loops with a known key came out right at each lead.
     confidence: Math.min(0.95, 0.6 + 2 * lead),
@@ -69,34 +70,18 @@ async function collectPitchPeaks(
   options?: FrameLoopOptions,
 ): Promise<Float64Array> {
   const histogram = new Float64Array(CENTS_PER_OCTAVE);
-  const hzPerBin = sampleRate / FRAME_SIZE;
-  const firstBin = Math.ceil(MIN_NOTE_HZ / hzPerBin);
-  const lastBin = Math.floor(MAX_NOTE_HZ / hzPerBin);
+  const range = { hzPerBin: sampleRate / FRAME_SIZE, minHz: MIN_NOTE_HZ, maxHz: MAX_NOTE_HZ };
   const frameCount = Math.max(0, Math.floor((mono.length - FRAME_SIZE) / HOP_SIZE) + 1);
 
   await processFramesWithYield(frameCount, options, (frame) => {
     const start = frame * HOP_SIZE;
     const magnitudes = computeMagnitudeSpectrum(mono.subarray(start, start + FRAME_SIZE));
-    for (let bin = firstBin; bin <= lastBin; bin += 1) {
-      const magnitude = magnitudes[bin]!;
-      const below = magnitudes[bin - 1]!;
-      const above = magnitudes[bin + 1]!;
-      if (magnitude <= below || magnitude < above) continue;
-      const frequency = (bin + peakOffset(below, magnitude, above)) * hzPerBin;
+    forEachSpectralPeak(magnitudes, range, (frequency, magnitude) => {
       const cents = Math.round(CENTS_PER_OCTAVE * Math.log2(frequency / A4_HZ));
       histogram[modulo(cents, CENTS_PER_OCTAVE)]! += magnitude;
-    }
+    });
   });
   return histogram;
-}
-
-/** Where a peak really sits between bins, from a parabola through log magnitudes. */
-function peakOffset(below: number, peak: number, above: number): number {
-  const floor = peak * 1e-6;
-  const left = Math.log(Math.max(below, floor));
-  const center = Math.log(peak);
-  const right = Math.log(Math.max(above, floor));
-  return (left - right) / (2 * (left - 2 * center + right));
 }
 
 /** How far the audio is tuned from A440, and how well its peaks agree on that (0 to 1). */
