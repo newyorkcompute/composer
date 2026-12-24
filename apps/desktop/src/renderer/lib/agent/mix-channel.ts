@@ -1,8 +1,20 @@
 import { linearTrackVolumeToDb, TRACK_VOLUME_MAX_LINEAR } from "@composer/song/track-volume";
-import type { Project, Sends, SharedEffect, Track, TrackGroup } from "@composer/song";
-import type { TrackAutomationTarget } from "@composer/song/automation-targets";
+import {
+  beatsToBars,
+  type Project,
+  type Sends,
+  type SharedEffect,
+  type TimeSignature,
+  type Track,
+  type TrackGroup,
+} from "@composer/song";
+import { parseInsertTarget, type TrackAutomationTarget } from "@composer/song/automation-targets";
 import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "@composer/song/mix-channels";
-import { getAutomationLane, type TrackAutomation } from "@composer/song/track-automation";
+import {
+  getAutomationLane,
+  type TrackAutomation,
+  type TrackAutomationLane,
+} from "@composer/song/track-automation";
 import type { TrackInsert, TrackInserts } from "@composer/song/track-inserts";
 
 /** A track, a group, a shared effect or the whole mix, as the chat agent mixes it. */
@@ -25,13 +37,27 @@ export interface MixChannel {
 /** An effect's settings, and whether it is on, in the words mixTracks uses. */
 type EffectSummary = Omit<TrackInsert, "bypass"> & { enabled: boolean };
 
+interface CurveSummary {
+  /** As automateTracks names it, such as "volume" or "filter.highCutHz". */
+  setting: string;
+  effectId?: string;
+  enabled: boolean;
+  /** Bars count from 0, and values are in the units mixTracks uses. */
+  points: { bar: number; value: number }[];
+  /** How many points there are, when not all are listed. */
+  pointCount?: number;
+}
+
+/** Enough for a curve that was drawn on purpose, and short beside a recorded one. */
+const MAX_LISTED_POINTS = 32;
+
 export interface ChannelMixSummary {
   volumeDb: number;
   pan?: number;
   /** In the order the sound runs through them. */
   effects: EffectSummary[];
-  /** What an automation curve controls, so the fader or the effect's own setting does not. */
-  automated: TrackAutomationTarget[];
+  /** The curves that move a setting while they are on, in place of the fader or the effect's own value. */
+  automation: CurveSummary[];
   /** How much goes into each shared effect, 0 to 1. */
   sends?: Sends;
 }
@@ -78,15 +104,36 @@ export function isAutomated(
   return Boolean(lane?.enabled && lane.points.length > 0);
 }
 
-/** The mix of a channel in the units the chat agent uses. */
-export function summarizeMix(channel: MixChannel): ChannelMixSummary {
+const roundTo = (value: number, digits: number) => Number(value.toFixed(digits));
+
+const volumeInDb = (volume: number) => roundTo(linearTrackVolumeToDb(volume), 1);
+
+function summarizeCurve(
+  { target, enabled, points }: TrackAutomationLane,
+  timeSignature: TimeSignature,
+): CurveSummary {
+  const insert = parseInsertTarget(target);
   return {
-    volumeDb: Math.round(linearTrackVolumeToDb(channel.volume) * 10) / 10,
+    setting: insert ? `${insert.type}.${insert.param.name}` : target.replace("track.", ""),
+    ...(insert && { effectId: insert.insertId }),
+    enabled,
+    points: points.slice(0, MAX_LISTED_POINTS).map(({ beat, value }) => ({
+      bar: roundTo(beatsToBars(beat, timeSignature), 3),
+      value: target === "track.volume" ? volumeInDb(value) : roundTo(value, 3),
+    })),
+    ...(points.length > MAX_LISTED_POINTS && { pointCount: points.length }),
+  };
+}
+
+/** The mix of a channel in the units the chat agent uses. */
+export function summarizeMix(channel: MixChannel, timeSignature: TimeSignature): ChannelMixSummary {
+  return {
+    volumeDb: volumeInDb(channel.volume),
     ...(channel.pan !== undefined && { pan: channel.pan }),
     effects: channel.inserts.map(({ bypass, ...effect }) => ({ ...effect, enabled: !bypass })),
-    automated: channel.automation
-      .map(({ target }) => target)
-      .filter((target) => isAutomated(channel, target)),
+    automation: channel.automation
+      .filter(({ points }) => points.length > 0)
+      .map((lane) => summarizeCurve(lane, timeSignature)),
     ...(channel.sends && { sends: channel.sends }),
   };
 }

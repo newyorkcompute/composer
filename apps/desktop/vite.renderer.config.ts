@@ -18,6 +18,9 @@ export default defineConfig((env) => {
     server: {
       host: "127.0.0.1",
     },
+    // Vite would keep a stale copy of our own package, and a new export in it
+    // then leaves the window blank.
+    optimizeDeps: { exclude: ["@composer/song"] },
     root: path.join(desktopRoot, "src/renderer"),
     build: {
       outDir: path.join(desktopRoot, ".vite/renderer", name),

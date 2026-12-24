@@ -117,7 +117,7 @@ describe("mixTracks", () => {
       removeEffects: ["sweep"],
       filter: { highCutHz: 900 },
     });
-    expect(result).toMatchObject({ ok: true, tracks: [{ automated: ["track.pan"] }] });
+    expect(result).toMatchObject({ ok: true, tracks: [{ automation: [{ setting: "pan" }] }] });
     expect(track().inserts).toMatchObject([{ id: "tone" }, { type: "filter", highCutHz: 900 }]);
     deps.dispatch({ type: "UNDO" });
     expect(store().committed.tracks).toEqual(before);
@@ -216,7 +216,7 @@ describe("mixTracks", () => {
       automation: [curve(target, 500)],
     });
     const result = await mix({ trackId: DRUMS, filter: { lowCutHz: 90 } });
-    expect(result).toMatchObject({ ok: true, tracks: [{ automated: [target] }] });
+    expect(result).toMatchObject({ ok: true, tracks: [{ automation: [{ setting: "filter.highCutHz", effectId: "sweep" }] }] });
     expect(track().inserts).toMatchObject([{ lowCutHz: 90 }]);
   });
 
@@ -241,7 +241,7 @@ describe("mixTracks", () => {
         volumeDb: 0,
         pan: 0.5,
         effects: [{ type: "compressor", ratio: 4 }],
-        automated: ["track.volume"],
+        automation: [{ setting: "volume", enabled: true, points: [{ bar: 0, value: 0 }] }],
       },
     });
   });

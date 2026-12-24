@@ -12,6 +12,7 @@ import { boundedNameSchema } from "./agent-bounds";
 import { INSTRUMENT_IDS } from "@composer/song/instrument-ids";
 import { NOTE_NAMES } from "@composer/song/music-theory";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
+import { AUTOMATABLE_INSERT_SETTINGS } from "@composer/song/automation-targets";
 import {
   insertParamsSchema,
   MAX_TRACK_INSERTS,
@@ -186,6 +187,34 @@ const trackMixChangeSchema = z
   });
 
 export type TrackMixChange = z.infer<typeof trackMixChangeSchema>;
+
+const automationCurveSchema = z
+  .object({
+    trackId: z.string().min(1).describe("Track id. Groups, shared effects and the whole mix have no automation."),
+    setting: z.enum(["volume", "pan", ...AUTOMATABLE_INSERT_SETTINGS]),
+    effectId: z
+      .string()
+      .min(1)
+      .optional()
+      .describe("Effect id from getProjectOverview. Only needed when the track has several of this type."),
+    points: z
+      .array(
+        z.object({
+          bar: z.number().min(0).describe("0-based: bar 1 in the UI is 0. 4.5 is halfway through bar 5."),
+          value: z.number().describe("In the unit of the setting in mixTracks. Volume is the fader level in dB."),
+        }),
+      )
+      .min(1)
+      .max(64)
+      .optional()
+      .describe("The new curve. It replaces what is between its first and last point and keeps the rest."),
+    remove: z.literal(true).optional().describe("Takes the whole curve away instead."),
+  })
+  .refine(({ points, remove }) => (points === undefined) !== (remove === undefined), {
+    message: "Give points or remove, not both.",
+  });
+
+export type AutomationCurve = z.infer<typeof automationCurveSchema>;
 
 export const AGENT_TOOL_DEFINITIONS = {
   getProjectOverview: {
@@ -733,6 +762,13 @@ export const AGENT_TOOL_DEFINITIONS = {
       "Change the volume, pan and effects (EQ, compressor, reverb, delay, filter) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
     inputSchema: z.object({
       tracks: z.array(trackMixChangeSchema).min(1).max(64),
+    }),
+  },
+  automateTracks: {
+    description:
+      "Change the volume, pan or an effect setting of tracks over time, such as a filter sweep, a fade or a louder chorus. Each curve runs straight from point to point. Before its first point the track uses its own setting, and after its last point it stays there, so add a point to come back. For a jump, put two points 0.01 bar apart. The effect has to be on the track already. Put every curve of one request in one call. Applied immediately (undoable). Returns the new mix of each track.",
+    inputSchema: z.object({
+      curves: z.array(automationCurveSchema).min(1).max(64),
     }),
   },
   groupTracks: {
