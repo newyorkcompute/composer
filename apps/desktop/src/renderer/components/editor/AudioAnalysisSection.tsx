@@ -14,7 +14,10 @@ import {
 import { analysisAsPlayed, audioAnalysisClipContext } from "@/lib/audio/audio-analysis-range";
 import { chordsByBar, type BarChords } from "@/lib/audio/chord-timeline";
 import type { BarRange } from "@composer/song";
-import type { ScalarAnalysisField } from "@composer/desktop/shared/audio-analysis-schema";
+import type {
+  AudioAnalysisResult,
+  ScalarAnalysisField,
+} from "@composer/desktop/shared/audio-analysis-schema";
 
 function formatScalarField(field: ScalarAnalysisField): string {
   if (field.kind === "unknown") return field.reason;
@@ -128,6 +131,68 @@ export function useAudioAnalysis({
   return { status, requestKey, analyze, retry, cancel };
 }
 
+function AnalysisResult({ result, chords }: { result: AudioAnalysisResult; chords: BarChords[] }) {
+  return (
+    <dl className="editor-audio-editor-meta-list">
+      <div>
+        <dt>Peak</dt>
+        <dd>{formatScalarField(result.peakDbfs)}</dd>
+      </div>
+      <div>
+        <dt>RMS</dt>
+        <dd>{formatScalarField(result.rmsDbfs)}</dd>
+      </div>
+      <div>
+        <dt>Approx. loudness</dt>
+        <dd>{formatApproxLoudness(result.loudnessDb)}</dd>
+      </div>
+      <div>
+        <dt>Silence</dt>
+        <dd>{formatScalarField(result.silenceRatio)}</dd>
+      </div>
+      <div>
+        <dt>Tempo</dt>
+        <dd>{formatScalarField(result.bpm)}</dd>
+      </div>
+      <div>
+        <dt>Key</dt>
+        <dd>{formatKey(result.key)}</dd>
+      </div>
+      <div>
+        <dt>Chords</dt>
+        <dd>
+          {result.chords.kind === "unknown" ? result.chords.reason : formatChords(chords)}
+        </dd>
+      </div>
+      <div>
+        <dt>Transients</dt>
+        <dd>{formatScalarField(result.transientDensityPerSecond)}</dd>
+      </div>
+      <div>
+        <dt>Brightness</dt>
+        <dd>
+          {result.brightness.kind === "unknown"
+            ? result.brightness.reason
+            : `${result.brightness.descriptor} (~${Math.round(result.brightness.confidence * 100)}%)`}
+        </dd>
+      </div>
+      <div>
+        <dt>Source range</dt>
+        <dd>
+          {result.sourceRange.startSeconds.toFixed(2)}s–
+          {result.sourceRange.endSeconds.toFixed(2)}s
+        </dd>
+      </div>
+      {result.analyzedCoverage.method !== "full" && (
+        <div>
+          <dt>Coverage</dt>
+          <dd>{result.analyzedCoverage.limitation ?? result.analyzedCoverage.method}</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
+
 interface AudioAnalysisSectionProps {
   clip: AudioClip;
   tempoBpm: number;
@@ -198,65 +263,7 @@ export function AudioAnalysisSection({
         </p>
       )}
 
-      {result && (
-        <dl className="editor-audio-editor-meta-list">
-          <div>
-            <dt>Peak</dt>
-            <dd>{formatScalarField(result.peakDbfs)}</dd>
-          </div>
-          <div>
-            <dt>RMS</dt>
-            <dd>{formatScalarField(result.rmsDbfs)}</dd>
-          </div>
-          <div>
-            <dt>Approx. loudness</dt>
-            <dd>{formatApproxLoudness(result.loudnessDb)}</dd>
-          </div>
-          <div>
-            <dt>Silence</dt>
-            <dd>{formatScalarField(result.silenceRatio)}</dd>
-          </div>
-          <div>
-            <dt>Tempo</dt>
-            <dd>{formatScalarField(result.bpm)}</dd>
-          </div>
-          <div>
-            <dt>Key</dt>
-            <dd>{formatKey(result.key)}</dd>
-          </div>
-          <div>
-            <dt>Chords</dt>
-            <dd>
-              {result.chords.kind === "unknown" ? result.chords.reason : formatChords(chords)}
-            </dd>
-          </div>
-          <div>
-            <dt>Transients</dt>
-            <dd>{formatScalarField(result.transientDensityPerSecond)}</dd>
-          </div>
-          <div>
-            <dt>Brightness</dt>
-            <dd>
-              {result.brightness.kind === "unknown"
-                ? result.brightness.reason
-                : `${result.brightness.descriptor} (~${Math.round(result.brightness.confidence * 100)}%)`}
-            </dd>
-          </div>
-          <div>
-            <dt>Source range</dt>
-            <dd>
-              {result.sourceRange.startSeconds.toFixed(2)}s–
-              {result.sourceRange.endSeconds.toFixed(2)}s
-            </dd>
-          </div>
-          {result.analyzedCoverage.method !== "full" && (
-            <div>
-              <dt>Coverage</dt>
-              <dd>{result.analyzedCoverage.limitation ?? result.analyzedCoverage.method}</dd>
-            </div>
-          )}
-        </dl>
-      )}
+      {result && <AnalysisResult result={result} chords={chords} />}
 
       {status.state === "idle" && (
         <p className="editor-audio-editor-analysis-hint">
