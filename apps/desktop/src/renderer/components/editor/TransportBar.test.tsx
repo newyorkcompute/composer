@@ -6,15 +6,13 @@ import { describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { TransportBar } from "./TransportBar";
 
-const play = vi.fn();
-const stop = vi.fn();
+const toggle = vi.fn();
 const toggleRecording = vi.fn();
 
 vi.mock("@/hooks/usePlayback", () => ({
   usePlayback: () => ({
     isPlaying: false,
-    play,
-    stop,
+    toggle,
   }),
 }));
 
@@ -104,7 +102,7 @@ describe("TransportBar", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "Play" }));
-    expect(play).toHaveBeenCalledTimes(1);
+    expect(toggle).toHaveBeenCalledTimes(1);
   });
 
   it("shows stop recording on the record toggle while recording", () => {

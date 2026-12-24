@@ -2,7 +2,8 @@
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createInitialStore, DEMO_PROJECT } from "@composer/song";
+import { barsToBeats, createInitialStore, DEMO_PROJECT } from "@composer/song";
+import { songEndBeat } from "@composer/song/song-end";
 import { usePlayback } from "./usePlayback";
 
 const {
@@ -13,6 +14,7 @@ const {
   applyMix,
   setCycleConfig,
   getCurrentBeat,
+  isPlaying,
   engineMocks,
 } = vi.hoisted(() => {
   let subscribeCb:
@@ -25,6 +27,7 @@ const {
   const applyMix = vi.fn();
   const setCycleConfig = vi.fn();
   const getCurrentBeat = vi.fn(() => 4);
+  const isPlaying = vi.fn(() => false);
   const engineMocks = {
     get subscribeCb() {
       return subscribeCb;
@@ -44,6 +47,7 @@ const {
     applyMix,
     setCycleConfig,
     getCurrentBeat,
+    isPlaying,
     engineMocks,
   };
 });
@@ -71,6 +75,7 @@ vi.mock("@/lib/audio/playback-engine", () => ({
     stop,
     seek,
     getCurrentBeat,
+    isPlaying,
   },
 }));
 
@@ -166,5 +171,42 @@ describe("usePlayback", () => {
     expect(loadProject).toHaveBeenCalledTimes(1);
     expect(stop).not.toHaveBeenCalled();
     expect(result.current.isPlaying).toBe(true);
+  });
+
+  describe("toggle", () => {
+    const songEnd = songEndBeat(DEMO_PROJECT);
+    /** Plays from one beat, then stops at another. */
+    function playThenStop(from: number, to: number) {
+      const { result } = renderHook(() => usePlayback());
+      getCurrentBeat.mockReturnValue(from);
+      isPlaying.mockReturnValue(false);
+      act(() => result.current.toggle());
+      getCurrentBeat.mockReturnValue(to);
+      isPlaying.mockReturnValue(true);
+      act(() => result.current.toggle());
+    }
+
+    it("returns to where it started when stopped in the silence after the song", () => {
+      playThenStop(4, songEnd);
+      expect(play).toHaveBeenCalledWith(mockProject, 4, 0);
+      expect(stop).toHaveBeenCalledTimes(1);
+      expect(seek).toHaveBeenCalledWith(4);
+    });
+
+    it("stays where it stopped within the song, or when it started after it", () => {
+      playThenStop(4, songEnd - 1);
+      playThenStop(songEnd, songEnd + 2);
+      expect(seek).not.toHaveBeenCalled();
+    });
+
+    it("starts over from the end of the project", () => {
+      const { result } = renderHook(() => usePlayback());
+      isPlaying.mockReturnValue(false);
+      getCurrentBeat.mockReturnValue(
+        barsToBeats(DEMO_PROJECT.lengthBars, DEMO_PROJECT.timeSignature),
+      );
+      act(() => result.current.toggle());
+      expect(seek).toHaveBeenCalledWith(0);
+    });
   });
 });

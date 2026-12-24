@@ -37,6 +37,7 @@ function baseProps(clip: AudioClip, nextClip: AudioClip): [ClipBlockProps, ClipB
     isLocked: false,
     trackRowHeight: 80,
     pixelsPerBeat: 24,
+    beatsToNextClip: Infinity,
     tempoBpm: 120,
     cacheNamespace: "default",
     trackId: "trk-a",

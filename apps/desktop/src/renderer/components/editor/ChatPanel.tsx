@@ -116,6 +116,12 @@ export const ChatPanel = memo(function ChatPanel({
   });
   const lastMessage = viewModel.messages.at(-1);
   const handleRetry = agentSendBlocked ? undefined : viewModel.handleRetry;
+  const handleApprove = () => {
+    const typed = viewModel.prompt;
+    viewModel.handleSend("Yes, go ahead");
+    // Never lose what the user was typing.
+    viewModel.setPrompt(typed);
+  };
   const handleEdit = (text: string) => {
     // Never lose what the user was typing.
     const typed = viewModel.prompt.trim();
@@ -181,6 +187,9 @@ export const ChatPanel = memo(function ChatPanel({
                 isStreaming={viewModel.isBusy && message === lastMessage}
                 onRetry={
                   message === lastMessage && !viewModel.error ? handleRetry : undefined
+                }
+                onApprove={
+                  message === lastMessage && !inputDisabled ? handleApprove : undefined
                 }
               />
             )}

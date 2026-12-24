@@ -23,8 +23,10 @@ import { useProjectExport, type ExportNotice } from "@/hooks/useProjectExport";
 import { type RecordingNotice } from "@/hooks/useRecording";
 import { useProjectContent, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import { usePlayback } from "@/hooks/usePlayback";
+import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
 import { projectWindowTitle } from "@/lib/editor/project-window-title";
 import type { RecordingKind } from "@/lib/editor/record-apply";
+import { cycleFocusRange } from "@/lib/editor/cycle-focus-range";
 import { transportBeatDigits } from "@/lib/editor/transport-readout";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { compactScaleLabel, scaleLabel } from "@composer/song/scale-labels";
@@ -158,7 +160,7 @@ export function TransportBar({
 }: TransportBarProps) {
   const { store, project, dispatch, canUndo, canRedo } = useProjectContent();
   const { isContentDirty, isPreviewActive } = useProjectStoreMeta();
-  const { isPlaying, play, stop } = usePlayback();
+  const { isPlaying, toggle } = usePlayback();
   const {
     isRecording,
     recordingKind,
@@ -192,12 +194,9 @@ export function TransportBar({
       void stopRecordingIfActive();
       return;
     }
-    if (isPlaying) {
-      stop();
-      return;
-    }
-    void play();
+    toggle();
   };
+  useSpaceTransportShortcut(handleTransportToggle);
 
   const transportNotice: RecordingNotice | ExportNotice | null =
     recordingNotice ?? exportNotice;
@@ -274,7 +273,12 @@ export function TransportBar({
             projectEndBeat={projectEndBeat}
             onToggleRecording={() => void toggleRecording()}
             onTransportToggle={handleTransportToggle}
-            onToggleCycle={toggleCycle}
+            onToggleCycle={(context) =>
+              toggleCycle({
+                ...context,
+                focusRange: cycleFocusRange(project, context.playheadBeat),
+              })
+            }
             metronomeEnabled={metronomeEnabled}
             onMetronomeEnabledChange={(enabled) => {
               playbackEngine.setMetronomeEnabled(enabled);

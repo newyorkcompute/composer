@@ -4,6 +4,18 @@ import { beatToPx, previewScaledCssPx } from "./zoom";
 
 export const MIN_CLIP_VISUAL_WIDTH_PX = 24;
 
+/** From the start of a clip to the start of the next one in its track, or Infinity. */
+export function beatsToNextClip(
+  { startBeat }: Pick<MidiClip | AudioClip, "startBeat">,
+  clips: readonly Pick<MidiClip | AudioClip, "startBeat">[],
+): number {
+  return clips.reduce(
+    (nearest, other) =>
+      other.startBeat > startBeat ? Math.min(nearest, other.startBeat - startBeat) : nearest,
+    Infinity,
+  );
+}
+
 export type GeometricClipDragMode = "move" | "loop-end" | "content-end";
 
 export function isGeometricDragMode(mode: string): mode is GeometricClipDragMode {

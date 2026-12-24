@@ -29,6 +29,8 @@ export type ClipBlockProps = {
   isLocked: boolean;
   trackRowHeight: number;
   pixelsPerBeat: number;
+  /** From the start of this clip to the start of the next, or Infinity for the last. */
+  beatsToNextClip: number;
   tempoBpm: number;
   cacheNamespace?: string;
   projectMaxBeat: number;
@@ -61,6 +63,7 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
   const {
     left,
     width,
+    minWidthPx,
     clipWidthPx,
     midiClip,
     audioClip,
@@ -89,7 +92,7 @@ export const ClipBlock = memo(function ClipBlock(props: ClipBlockProps) {
       data-ai-generated={audioClip?.generationMetadata ? "true" : "false"}
       style={{
         "--clip-left": `calc(${left}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`,
-        "--clip-width": `max(calc(${width}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1)), 24px)`,
+        "--clip-width": `max(calc(${width}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1)), ${minWidthPx}px)`,
         "--clip-color": clipColor,
       }}
       data-clip-action="move"

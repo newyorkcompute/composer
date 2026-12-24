@@ -129,6 +129,27 @@ describe("chat message actions", () => {
     expect(screen.getByLabelText("Composer prompt")).toHaveValue("");
   });
 
+  it("says yes to a paid step with one click, and keeps what is typed", async () => {
+    const asking = {
+      ...mixStep,
+      type: "tool-addLayer",
+      output: { status: "confirmation-required", message: "About $0.20." },
+    };
+    chat.messages = [chat.messages[0], { id: "2", role: "assistant", parts: [asking] }];
+    const user = renderPanel();
+    const box = screen.getByLabelText("Composer prompt");
+    await user.type(box, "Then drums");
+    await user.click(button("Yes, go ahead")!);
+    expect(chat.sendChatMessage.mock.lastCall?.[0]).toBe("Yes, go ahead");
+    expect(box).toHaveValue("Then drums");
+  });
+
+  it("has nothing to approve after a step that worked", () => {
+    chat.messages = [chat.messages[0], { id: "2", role: "assistant", parts: [mixStep] }];
+    renderPanel();
+    expect(button("Yes, go ahead")).toBeNull();
+  });
+
   it("offers no way back while a reply is on its way", () => {
     chat.isBusy = true;
     renderPanel();

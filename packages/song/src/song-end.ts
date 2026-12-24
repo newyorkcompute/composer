@@ -1,5 +1,6 @@
 import { barBeats } from "./time-signature";
-import type { Project } from "./types";
+import { barsToBeats } from "./helpers";
+import type { Beat, Project } from "./types";
 
 /**
  * The project, ending on the bar line after its last clip. Muted tracks count too,
@@ -14,4 +15,9 @@ export function endAtLastClip(project: Project): Project {
     Math.max(...clipEnds) / barBeats(project.timeSignature) - 1e-6,
   );
   return { ...project, lengthBars: Math.min(project.lengthBars, lastBar) };
+}
+
+/** Where `endAtLastClip` ends the song. Without clips, that is the end of the project. */
+export function songEndBeat(project: Project): Beat {
+  return barsToBeats(endAtLastClip(project).lengthBars, project.timeSignature);
 }

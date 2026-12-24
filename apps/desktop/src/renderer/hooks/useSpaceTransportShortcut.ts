@@ -1,58 +1,55 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useEffectEvent } from "react";
 import { isBounceActive } from "@/lib/audio/bounce-lock";
-import { isRecordActive, requestRecordStop } from "@/lib/audio/record-lock";
-import { resolveTransportPlayStartBeat } from "@/lib/audio/playback-cycle";
-import { playbackEngine } from "@/lib/audio/playback-engine";
 import {
   domElementToSpaceTransportNode,
   shouldHandleSpaceTransportKey,
 } from "@/lib/editor/space-transport-shortcut";
-import { useArrangementSession } from "./useArrangementSession";
-import { useProjectStore } from "./useProjectStore";
 
-export function useSpaceTransportShortcut(): void {
-  const { project } = useProjectStore();
-  const { cycleEnabled, cycleRange } = useArrangementSession();
+const POPUPS = "[role=dialog], [role=alertdialog], [role=menu], [role=listbox]";
+
+/** The button that a click on `target` leaves focused, unless it is in a popup. */
+function clickedButton(target: EventTarget | null): Element | null {
+  if (!(target instanceof Element) || target.closest(POPUPS)) return null;
+  return target.closest("button");
+}
+
+/**
+ * Space plays and stops the song. A button reached with the keyboard keeps Space for
+ * itself, but one that was just clicked does not, or Space would press it again.
+ */
+export function useSpaceTransportShortcut(onToggle: () => void): void {
+  const toggle = useEffectEvent(onToggle);
 
   useEffect(() => {
-    playbackEngine.setCycleConfig(cycleEnabled, cycleRange);
-  }, [cycleEnabled, cycleRange]);
-
-  useEffect(() => {
+    let clicked: Element | null = null;
+    const onPointerDown = (event: PointerEvent) => {
+      clicked = clickedButton(event.target);
+    };
     const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Tab") clicked = null;
       if (isBounceActive()) return;
+      const target = event.target instanceof Element ? event.target : null;
       if (
         !shouldHandleSpaceTransportKey({
           key: event.key,
           repeat: event.repeat,
-          target: domElementToSpaceTransportNode(
-            event.target instanceof Element ? event.target : null,
-          ),
+          target: domElementToSpaceTransportNode(target === clicked ? null : target),
         })
       ) {
         return;
       }
 
       event.preventDefault();
-      if (isRecordActive()) {
-        requestRecordStop();
-        return;
-      }
-      if (playbackEngine.isPlaying()) {
-        playbackEngine.stop();
-      } else {
-        const fromBeat = resolveTransportPlayStartBeat(
-          playbackEngine.getCurrentBeat(),
-          cycleEnabled,
-          cycleRange,
-        );
-        void playbackEngine.play(project, fromBeat);
-      }
+      toggle();
     };
 
+    window.addEventListener("pointerdown", onPointerDown, { capture: true });
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [project, cycleEnabled, cycleRange]);
+    return () => {
+      window.removeEventListener("pointerdown", onPointerDown, { capture: true });
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, []);
 }

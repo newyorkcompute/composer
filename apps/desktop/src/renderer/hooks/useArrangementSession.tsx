@@ -8,6 +8,7 @@ import type { QuantizeFeel } from "@/lib/editor/piano-roll-note-edit";
 import {
   barRangeToCycleRange,
   createDefaultCycleRange,
+  cycleRangesOverlap,
   cycleRangeToBarRange,
   reconcileCycleRangeForProjectChange,
   type CycleBeatRange,
@@ -23,6 +24,8 @@ export interface CycleEnableContext {
   playheadBeat: Beat;
   beatsPerBar: number;
   projectEndBeat: Beat;
+  /** Cycle here, unless the cycle already covers part of it. */
+  focusRange?: CycleBeatRange | null;
 }
 
 type CycleRangeUpdater =
@@ -106,6 +109,8 @@ export function ArrangementSessionProvider({ children }: { children: ReactNode }
 
       if (nextEnabled) {
         setCycleRangeState((current) => {
+          const focus = context?.focusRange;
+          if (focus && !(current && cycleRangesOverlap(current, focus))) return focus;
           if (current) return current;
           if (!context) return null;
           return createDefaultCycleRange(

@@ -10,6 +10,7 @@ import { useProjectContent } from "@/hooks/useProjectStore";
 import { useTrackReorderPreview } from "@/hooks/useTrackReorderPreview";
 import { arrangementRows } from "@/lib/editor/arrangement-rows";
 import { projectEndBeat } from "@composer/song/clip-edit";
+import { beatsToNextClip } from "@/lib/editor/clip-geometric-preview";
 import { clipsForTrackWithMovePreview } from "@/lib/editor/clip-track-move";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
@@ -254,6 +255,7 @@ export function ClipLane({
                     isLocked={clip.locked}
                     trackRowHeight={trackRowHeight}
                     pixelsPerBeat={pixelsPerBeat}
+                    beatsToNextClip={beatsToNextClip(clip, visibleClips)}
                     tempoBpm={project.tempo}
                     cacheNamespace={waveformCacheNamespace}
                     projectMaxBeat={projectMaxBeat}

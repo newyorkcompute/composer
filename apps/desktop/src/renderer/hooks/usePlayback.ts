@@ -7,11 +7,13 @@ import {
   type PlaybackState,
 } from "@/lib/audio/playback-engine";
 import {
+  barsToBeats,
   projectPlaybackContentLoadKey,
   projectPlaybackMixLoadKey,
   withRecordedTiming,
   type ProjectStore,
 } from "@composer/song";
+import { songEndBeat } from "@composer/song/song-end";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectContent } from "./useProjectStore";
 
@@ -76,6 +78,30 @@ export function usePlayback() {
     playbackEngine.stop();
   }, []);
 
+  /** Set by `toggle`, to return there from the silence after the song. */
+  const startedFromRef = useRef(0);
+
+  /** The Play button and Space. */
+  const toggle = useCallback(() => {
+    if (playbackEngine.isPlaying()) {
+      playbackEngine.stop();
+      const songEnd = songEndBeat(project);
+      if (startedFromRef.current < songEnd && playbackEngine.getCurrentBeat() >= songEnd) {
+        playbackEngine.seek(startedFromRef.current);
+      }
+      return;
+    }
+    // Playback ends by itself at the end of the project, with nothing left to play.
+    const projectEnd = barsToBeats(project.lengthBars, project.timeSignature);
+    if (playbackEngine.getCurrentBeat() >= projectEnd) playbackEngine.seek(0);
+    startedFromRef.current = resolveTransportPlayStartBeat(
+      playbackEngine.getCurrentBeat(),
+      cycleEnabled,
+      cycleRange,
+    );
+    void play();
+  }, [project, cycleEnabled, cycleRange, play]);
+
   const seek = useCallback(
     (beat: number) => {
       playbackEngine.seek(beat);
@@ -87,6 +113,7 @@ export function usePlayback() {
     state,
     play,
     stop,
+    toggle,
     seek,
     isPlaying: state === "playing",
   };

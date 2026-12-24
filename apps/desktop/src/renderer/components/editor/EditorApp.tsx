@@ -26,7 +26,6 @@ import {
   useArrangementSessionProjectSync,
 } from "@/hooks/useArrangementSession";
 import { useClearTrackSelectionOnOutsideClick } from "@/hooks/useClearTrackSelectionOnOutsideClick";
-import { useSpaceTransportShortcut } from "@/hooks/useSpaceTransportShortcut";
 import { useSoftwareKeyboard } from "@/hooks/useSoftwareKeyboard";
 import { useMidiKeyboard } from "@/hooks/useMidiKeyboard";
 import { useRecording } from "@/hooks/useRecording";
@@ -87,7 +86,6 @@ function EditorAppInner() {
   const browserOpen = projectSessionReady && projectBrowserOpen;
   useArrangementSessionProjectSync();
   useClearTrackSelectionOnOutsideClick();
-  useSpaceTransportShortcut();
   const { snapMode } = useArrangementSession();
   const clipCommands = useArrangementClipCommands();
   const audioClipEdits = useAudioClipEdits();
@@ -222,6 +220,7 @@ function EditorAppInner() {
     revealSelectedTrack,
     handleClipScroll,
     handleTimelineScroll,
+    fitSong,
     pixelsPerBeat,
     trackRowHeight,
   } = useEditorShell({
@@ -486,7 +485,7 @@ function EditorAppInner() {
                         {audioClipEdits.status}
                       </span>
                     )}
-                    <ZoomControls />
+                    <ZoomControls onFitSong={fitSong} />
                   </>
                 }
                 timelineScrollRef={timelineScrollRef}

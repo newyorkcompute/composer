@@ -66,6 +66,10 @@ export function cycleRangesEqual(
   return a.startBeat === b.startBeat && a.endBeat === b.endBeat;
 }
 
+export function cycleRangesOverlap(a: CycleBeatRange, b: CycleBeatRange): boolean {
+  return a.startBeat < b.endBeat && b.startBeat < a.endBeat;
+}
+
 export function minCycleBeats(snapMode: SnapMode, beatsPerBar: number): Beat {
   return snapBeatsForMode(snapMode, beatsPerBar) ?? 1;
 }
