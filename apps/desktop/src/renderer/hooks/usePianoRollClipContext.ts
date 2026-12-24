@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats, countedBeatLength } from "@composer/desktop/shared/time-signature";
 import { useMemo, type RefObject } from "react";
 import {
   isPreviewOnlyClip,
@@ -263,8 +264,8 @@ export function usePianoRollClipContext(
   } = options;
 
   const snapBeats = useMemo(
-    () => snapBeatsForMode(snapMode, project.timeSignature.beatsPerBar),
-    [project.timeSignature.beatsPerBar, snapMode],
+    () => snapBeatsForMode(snapMode, barBeats(project.timeSignature)),
+    [project.timeSignature, snapMode],
   );
 
   const selectedClipContext = useMemo(() => findSelectedMidiClip(project), [project]);
@@ -353,14 +354,15 @@ export function usePianoRollClipContext(
       : shiftSelectedNotesVelocity(notes, selectedClipNoteIds, clampedVelocityDelta);
   }, [clampedVelocityDelta, selectedClip, selectedClipNoteIds]);
 
-  const rulerGridImage = beatGridBackground(pixelsPerBeat);
-  const noteGridImage = beatGridBackground(pixelsPerBeat, snapBeats);
+  const beatLength = countedBeatLength(project.timeSignature);
+  const rulerGridImage = beatGridBackground(pixelsPerBeat, beatLength);
+  const noteGridImage = beatGridBackground(pixelsPerBeat, beatLength, snapBeats);
 
   const rulerTicks = useMemo(
     () =>
       computeRulerTicks(
         selectedClip,
-        project.timeSignature.beatsPerBar,
+        barBeats(project.timeSignature),
         selectedSourceDuration,
         scrollLeft,
         viewportWidth,
@@ -368,7 +370,7 @@ export function usePianoRollClipContext(
       ),
     [
       pixelsPerBeat,
-      project.timeSignature.beatsPerBar,
+      project.timeSignature,
       scrollLeft,
       selectedClip,
       selectedSourceDuration,
@@ -387,7 +389,7 @@ export function usePianoRollClipContext(
         selectedClip,
         displayNotes,
         alwaysVisibleNoteIds,
-        beatsPerBar: project.timeSignature.beatsPerBar,
+        beatsPerBar: barBeats(project.timeSignature),
         scrollLeft,
         viewportWidth,
         pixelsPerBeat,
@@ -397,7 +399,7 @@ export function usePianoRollClipContext(
       alwaysVisibleNoteIds,
       displayNotes,
       pixelsPerBeat,
-      project.timeSignature.beatsPerBar,
+      project.timeSignature,
       scrollLeft,
       selectedClip,
       selectedSourceDuration,

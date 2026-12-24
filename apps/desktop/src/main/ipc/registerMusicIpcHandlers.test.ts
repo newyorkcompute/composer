@@ -1157,7 +1157,7 @@ describe("registerMusicIpcHandlers generate with reference", () => {
       requestId: REQUEST_ID,
       wav: new Uint8Array(100),
       tempoBpm: 120,
-      beatsPerBar: 4,
+      timeSignature: "4/4",
       bars: 2,
     };
     listen.mockResolvedValue({ summary: "A loop" });

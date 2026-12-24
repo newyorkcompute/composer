@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { fitClipWithinProject } from "@/lib/editor/clip-edit";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
@@ -138,7 +139,7 @@ function resolvePlacementLengthBars(
 ): number {
   if (!isLyriaTake(input)) return project.lengthBars;
   const sourceEndBar = Math.ceil(
-    sourceEndBeat / project.timeSignature.beatsPerBar,
+    sourceEndBeat / barBeats(project.timeSignature),
   );
   return Math.max(
     project.lengthBars,
@@ -247,7 +248,7 @@ async function resolveGeneratedAlignment(
       assetPath: input.imported.assetPath,
       sourceDurationBeats: sourceDurationBeatsForDetection,
       tempoBpm: tempoForBeatDetection,
-      beatsPerBar: projectForBeatDetection.timeSignature.beatsPerBar,
+      beatsPerBar: barBeats(projectForBeatDetection.timeSignature),
       clipId,
       generationAtStart,
       getProjectGeneration: deps.getProjectGeneration,
@@ -274,7 +275,7 @@ async function resolveGeneratedAlignment(
   const requestedDurationBeats =
     input.maxDurationBeats ??
     (input.barRange.endBar - input.barRange.startBar) *
-      projectAfterAwait.timeSignature.beatsPerBar;
+      barBeats(projectAfterAwait.timeSignature);
   const analysis = analyzeGridDurationDrift({
     sourceDurationBeats,
     requestedDurationBeats,
@@ -337,14 +338,14 @@ export async function placeGeneratedAudioPreview(
     input,
   );
   const startBeat =
-    input.barRange.startBar * projectAfterAwait.timeSignature.beatsPerBar;
+    input.barRange.startBar * barBeats(projectAfterAwait.timeSignature);
   const modeChoices = listAlignmentModeChoices(
     analysis,
     projectAfterAwait.tempo,
     placementBeatEvidence,
     defaultMode,
   );
-  const { beatsPerBar } = projectAfterAwait.timeSignature;
+  const beatsPerBar = barBeats(projectAfterAwait.timeSignature);
   const lengthBars = resolvePlacementLengthBars(
     input,
     projectAfterAwait,

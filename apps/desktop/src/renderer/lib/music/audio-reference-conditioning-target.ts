@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import type { AudioClip, BarRange, Project, TrackId } from "@/lib/project";
 import type { AudioReferenceConditioningTarget } from "./audio-reference-conditioning-preview";
 import { resolveReferenceConditioningTargetForClip } from "./reference-conditioning-selection";
@@ -43,7 +44,7 @@ export function reconcileAudioReferenceConditioningTarget(
   const synced = resolveReferenceConditioningTargetForClip({
     clip: located.clip,
     tempoBpm: project.tempo,
-    beatsPerBar: project.timeSignature.beatsPerBar,
+    beatsPerBar: barBeats(project.timeSignature),
     selectionBarRange: selection.barRange,
   });
   if (!synced) {

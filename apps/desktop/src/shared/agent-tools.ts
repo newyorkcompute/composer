@@ -1,4 +1,5 @@
 import { musicLayerPromptSchema, musicLayerVoiceSchema } from "./music-layer-schema";
+import { TIME_SIGNATURE_LABELS } from "./time-signature";
 import {
   LYRIA_MUSIC_PROVIDER_CAPABILITIES,
   LYRIA_SONG_MIN_MS,
@@ -700,6 +701,11 @@ export const AGENT_TOOL_DEFINITIONS = {
   setTempo: {
     description: "Set the project tempo in BPM (20-300). Applied immediately (undoable).",
     inputSchema: z.object({ tempo: z.number().min(20).max(300) }),
+  },
+  setTimeSignature: {
+    description:
+      "Set the project's time signature. Notes and audio stay where they are, and the bar lines move. The tempo keeps counting quarter notes. Applied immediately (undoable).",
+    inputSchema: z.object({ timeSignature: z.enum(TIME_SIGNATURE_LABELS) }),
   },
   setKey: {
     description: "Set the project key. Applied immediately (undoable).",

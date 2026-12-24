@@ -1,3 +1,4 @@
+import { barBeats, timeSignatureLabel } from "@composer/desktop/shared/time-signature";
 import { formatPan } from "@/lib/audio/format-pan";
 import { formatTrackVolumeDb, linearTrackVolumeToDb } from "@/lib/audio/track-volume";
 import { scaleLabel } from "@/lib/music/scale-labels";
@@ -162,8 +163,8 @@ const clipsOf = ({ tracks }: Project): Clip[] => tracks.flatMap((track) => [...t
 
 function clipBars({ startBeat, durationBeats }: Clip, { timeSignature }: Project): string {
   return formatBars({
-    startBar: Math.floor(startBeat / timeSignature.beatsPerBar),
-    endBar: Math.ceil((startBeat + durationBeats) / timeSignature.beatsPerBar),
+    startBar: Math.floor(startBeat / barBeats(timeSignature)),
+    endBar: Math.ceil((startBeat + durationBeats) / barBeats(timeSignature)),
   });
 }
 
@@ -203,11 +204,13 @@ function sectionChanges(before: Section, after: Section): string[] {
 }
 
 function songChanges(before: Project, after: Project): string[] {
+  const meters = [before, after].map(({ timeSignature }) => timeSignatureLabel(timeSignature));
   const keys = [before, after].map(({ key, scale }) => `${key} ${scaleLabel(scale)}`);
   return [
     ...(before.tempo === after.tempo
       ? []
       : [`Tempo ${fromTo(String(before.tempo), String(after.tempo))} BPM`]),
+    ...(meters[0] === meters[1] ? [] : [`Time signature ${fromTo(meters[0], meters[1])}`]),
     ...(keys[0] === keys[1] ? [] : [`Key ${fromTo(keys[0], keys[1])}`]),
     ...(before.lengthBars === after.lengthBars
       ? []

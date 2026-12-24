@@ -18,12 +18,12 @@ const MAX_ERROR_MESSAGE_CHARS = 240;
 
 function buildListenPrompt({
   bars,
-  beatsPerBar,
+  timeSignature,
   tempoBpm,
 }: MusicListenRequest): string {
   return [
     "Listen to this clip from a music project and report only what you hear.",
-    `It is ${bars} ${bars === 1 ? "bar" : "bars"} of ${beatsPerBar}/4 at ${Number(tempoBpm.toFixed(2))} BPM and starts on beat 1.`,
+    `It is ${bars} ${bars === 1 ? "bar" : "bars"} of ${timeSignature} at ${Number(tempoBpm.toFixed(2))} BPM (quarter notes) and starts on beat 1.`,
     'Use "unknown", or an empty list, for anything you cannot tell, and "unknown" for a bar where no chord can be heard. Do not guess.',
   ].join(" ");
 }

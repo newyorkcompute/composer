@@ -1,3 +1,4 @@
+import { timeSignatureLabel } from "@composer/desktop/shared/time-signature";
 import type { Project } from "@/lib/project";
 import {
   composerProjectContextSchema,
@@ -42,6 +43,7 @@ export function buildCompactProjectContext(project: Project): ComposerProjectCon
   const context = composerProjectContextSchema.parse({
     name: project.name,
     tempo: project.tempo,
+    timeSignature: timeSignatureLabel(project.timeSignature),
     key: project.key,
     scale: project.scale,
     barRange,

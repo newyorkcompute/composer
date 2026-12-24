@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { fitClipWithinProject } from "@/lib/editor/clip-edit";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { BarRange, Project } from "@/lib/project";
@@ -63,7 +64,7 @@ export function preflightCompositionPlanGeneration(
   }
 
   const totalMs = generationChunks.reduce((sum, chunk) => sum + chunk.durationMs, 0);
-  const beatsPerBar = project.timeSignature.beatsPerBar;
+  const beatsPerBar = barBeats(project.timeSignature);
   const msPerBar = (beatsPerBar * 60_000) / project.tempo;
   const totalBars = Math.max(1, Math.round(totalMs / msPerBar));
   const barRange: BarRange = { startBar, endBar: startBar + totalBars };

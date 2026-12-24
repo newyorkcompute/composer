@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { describe, expect, it, vi } from "vitest";
 
 import { DEMO_PROJECT, type MidiClip } from "@/lib/project";
@@ -41,7 +42,7 @@ describe("chat-tools-clip-edit", () => {
     const items = resolveClipGroupItems(store.committed, store);
     const maxBeat =
       store.committed.lengthBars *
-      store.committed.timeSignature.beatsPerBar;
+      barBeats(store.committed.timeSignature);
     let copyIndex = 0;
     const result = buildRepeatClipPatches({
       items,
@@ -121,7 +122,7 @@ describe("chat-tools-clip-edit", () => {
     const store = createInitialStore(projectWithChordsSelected());
     const items = resolveClipGroupItems(store.committed, store);
     const maxBeat =
-      store.committed.lengthBars * store.committed.timeSignature.beatsPerBar;
+      store.committed.lengthBars * barBeats(store.committed.timeSignature);
     const result = buildTrimClipPatches(items[0]!, 100, 120, maxBeat);
     expect(result.ok).toBe(true);
     if (!result.ok) return;

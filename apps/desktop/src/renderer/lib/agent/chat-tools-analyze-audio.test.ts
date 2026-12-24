@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   compactAnalysisForAgent,
@@ -296,7 +297,7 @@ describe("runAnalyzeAudioTool", () => {
       },
       timeline: {
         tempoBpm: store.committed.tempo,
-        beatsPerBar: store.committed.timeSignature.beatsPerBar,
+        beatsPerBar: barBeats(store.committed.timeSignature),
         barRange: { startBar: 0, endBar: 2 },
       },
     });

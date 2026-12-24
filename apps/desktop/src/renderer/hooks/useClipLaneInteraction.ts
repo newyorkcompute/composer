@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { useCallback, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent, type RefObject, useLayoutEffect } from "react";
 import type { BeatRange, IndexRange } from "@/lib/editor/viewport-window";
 import { useClipDrag } from "@/hooks/useClipDrag";
@@ -63,7 +64,7 @@ export function useClipLaneInteraction({
   const { snapMode } = useArrangementSession();
   const setSelectionBarRange = useSetSelectionBarRange();
   const { pixelsPerBeat, trackRowHeight } = useArrangementZoom();
-  const { beatsPerBar } = project.timeSignature;
+  const beatsPerBar = barBeats(project.timeSignature);
 
   const clipDragRef = useRef<unknown | null>(null);
   const suppressLaneClickRef = useRef(false);

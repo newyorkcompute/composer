@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { arrangementRows } from "@/lib/editor/arrangement-rows";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
@@ -132,7 +133,7 @@ export function useEditorFileImport(params: {
         pixelsPerBeat,
         trackRowHeight,
         lengthBars: store.committed.lengthBars,
-        beatsPerBar: store.committed.timeSignature.beatsPerBar,
+        beatsPerBar: barBeats(store.committed.timeSignature),
         rows: arrangementRows(project),
         snapMode,
       }),
@@ -142,7 +143,7 @@ export function useEditorFileImport(params: {
       project,
       snapMode,
       store.committed.lengthBars,
-      store.committed.timeSignature.beatsPerBar,
+      store.committed.timeSignature,
       trackRowHeight,
       trackScrollRef,
     ],

@@ -9,6 +9,7 @@ import type {
   TrackAutomation,
   TrackAutomationTarget,
 } from "@composer/desktop/shared/track-automation";
+import type { TimeSignature } from "@composer/desktop/shared/time-signature";
 import type { AudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
   NOTE_NAMES,
@@ -18,6 +19,7 @@ import {
 } from "@composer/desktop/shared/music-theory";
 
 export type { InstrumentId };
+export type { TimeSignature };
 export type { AudioGenerationMetadata };
 export type { ElevenLabsAudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 export type {
@@ -32,6 +34,7 @@ export type {
 export { NOTE_NAMES, SCALE_NAMES };
 export type { NoteName, ScaleName };
 
+/** A quarter note, in every time signature. */
 export type Beat = number;
 export type Bar = number;
 
@@ -42,10 +45,6 @@ export type SectionId = string;
 export type NoteId = string;
 export type TakeId = string;
 
-export interface TimeSignature {
-  beatsPerBar: number;
-  beatUnit: number;
-}
 
 export interface MidiNote {
   id: NoteId;
@@ -308,6 +307,7 @@ export type ProjectPatch =
   | { type: "setChannelMix"; channelId: string; mix: ChannelMix }
   | { type: "addSharedEffect"; effect: SharedEffect }
   | { type: "setTempo"; tempo: number }
+  | { type: "setTimeSignature"; timeSignature: TimeSignature }
   /** Never shortens the project. */
   | { type: "extendProject"; lengthBars: Bar };
 
@@ -426,6 +426,7 @@ export type StoreAction =
   | { type: "REMOVE_SECTION"; sectionId: SectionId }
   | { type: "REORDER_SECTIONS"; sectionId: SectionId; toIndex: number }
   | { type: "SET_TEMPO"; tempo: number }
+  | { type: "SET_TIME_SIGNATURE"; timeSignature: TimeSignature }
   | { type: "SET_KEY"; key: NoteName }
   | { type: "SET_SCALE"; scale: ScaleName }
   | { type: "SET_LENGTH_BARS"; lengthBars: Bar }

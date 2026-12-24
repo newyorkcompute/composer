@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import type { MusicLayerResult } from "@composer/desktop/shared/music-layer-schema";
 import {
   analyzeGridDurationDrift,
@@ -108,7 +109,7 @@ export async function runAddLayer(
   // A shorter section is repeated for Lyria, which would sing on past its end.
   if (isSung && sectionSeconds(project, barRange) < MIN_MIX_SECONDS) {
     const bars = Math.ceil(
-      (MIN_MIX_SECONDS * project.tempo) / 60 / project.timeSignature.beatsPerBar,
+      (MIN_MIX_SECONDS * project.tempo) / 60 / barBeats(project.timeSignature),
     );
     return {
       ok: false,
@@ -272,7 +273,7 @@ async function placeLayer({
       clip.startBeat,
       clip.durationBeats,
       current.lengthBars,
-      current.timeSignature.beatsPerBar,
+      barBeats(current.timeSignature),
     );
     if (!fitted) {
       throw new Error("The bars this layer was made for are no longer in the project.");
@@ -398,7 +399,7 @@ function buildLayer(
   imported: ImportedAudioFile,
   result: MusicLayerResult,
 ) {
-  const { beatsPerBar } = project.timeSignature;
+  const beatsPerBar = barBeats(project.timeSignature);
   const durationBeats = (barRange.endBar - barRange.startBar) * beatsPerBar;
   const name = input.part.charAt(0).toUpperCase() + input.part.slice(1);
   const track = createEmptyAudioTrack(name);

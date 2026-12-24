@@ -1,5 +1,7 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { withChannelMix } from "./device-channel";
 import { addSectionToProject } from "./section-mutations";
+import { withTimeSignature } from "./time-signature";
 import { withNewTrackColor } from "./track-colors";
 import { withNewTakeNoteIds } from "./midi-clip-takes";
 import type {
@@ -43,11 +45,11 @@ function getActiveTakeFromStore(state: ProjectStore): PreviewTake | null {
 }
 
 export function barsToBeats(bar: Bar, timeSignature: TimeSignature): Beat {
-  return bar * timeSignature.beatsPerBar;
+  return bar * barBeats(timeSignature);
 }
 
 export function beatsToBars(beat: Beat, timeSignature: TimeSignature): Bar {
-  return beat / timeSignature.beatsPerBar;
+  return beat / barBeats(timeSignature);
 }
 
 export function barRangeToBeatRange(
@@ -218,6 +220,8 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
       return { ...project, sharedEffects: [...project.sharedEffects, patch.effect] };
     case "setTempo":
       return { ...project, tempo: patch.tempo };
+    case "setTimeSignature":
+      return withTimeSignature(project, patch.timeSignature);
     case "extendProject":
       return {
         ...project,

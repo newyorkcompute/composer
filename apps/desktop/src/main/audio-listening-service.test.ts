@@ -17,7 +17,7 @@ const request: MusicListenRequest = {
   requestId: "00000000-0000-4000-8000-000000000001",
   wav: new Uint8Array([1, 2, 3]),
   tempoBpm: 92.504,
-  beatsPerBar: 3,
+  timeSignature: "3/4",
   bars: 4,
   confirmUpload: true,
 };

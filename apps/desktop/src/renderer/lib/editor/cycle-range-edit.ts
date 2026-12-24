@@ -217,8 +217,16 @@ export function reconcileCycleRangeForProjectChange(
     return { range: currentRange, resetCycle: false };
   }
 
+  // A loop that kept its beats would end in the middle of one of the new bars.
+  const range =
+    previous.beatsPerBar === next.beatsPerBar
+      ? currentRange
+      : barRangeToCycleRange(
+          cycleRangeToBarRange(currentRange, next.beatsPerBar),
+          next.beatsPerBar,
+        );
   return {
-    range: clampCycleRange(currentRange, {
+    range: clampCycleRange(range, {
       beatsPerBar: next.beatsPerBar,
       projectEndBeat: next.lengthBars * next.beatsPerBar,
       snapMode,

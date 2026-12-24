@@ -1,3 +1,9 @@
+import {
+  barBeats,
+  countedBeatLength,
+  type TimeSignature,
+} from "@composer/desktop/shared/time-signature";
+
 const CLICK_BEAT_EPSILON = 1e-4;
 
 export interface MetronomeClickEvent {
@@ -10,7 +16,7 @@ export function metronomeClicksInWindow(input: {
   transportOriginBeat: number;
   fromBeat: number;
   untilBeat: number;
-  beatsPerBar: number;
+  timeSignature: TimeSignature;
   secondsPerBeat: number;
   minimumTransportTimeSeconds?: number;
 }): MetronomeClickEvent[] {
@@ -18,19 +24,21 @@ export function metronomeClicksInWindow(input: {
     transportOriginBeat,
     fromBeat,
     untilBeat,
-    beatsPerBar,
+    timeSignature,
     secondsPerBeat,
     minimumTransportTimeSeconds,
   } = input;
-  if (!(beatsPerBar >= 1) || !(secondsPerBeat > 0) || !(untilBeat > fromBeat)) {
+  const barLength = barBeats(timeSignature);
+  if (!(barLength > 0) || !(secondsPerBeat > 0) || !(untilBeat > fromBeat)) {
     return [];
   }
 
   const clicks: MetronomeClickEvent[] = [];
-  const firstBeat = Math.ceil(fromBeat - CLICK_BEAT_EPSILON);
+  const step = countedBeatLength(timeSignature);
+  const firstBeat = Math.ceil((fromBeat - CLICK_BEAT_EPSILON) / step) * step;
   const lastBeat = untilBeat - CLICK_BEAT_EPSILON;
 
-  for (let beat = firstBeat; beat < lastBeat; beat += 1) {
+  for (let beat = firstBeat; beat < lastBeat; beat += step) {
     if (beat < fromBeat - CLICK_BEAT_EPSILON) continue;
     const rawTransportTimeSeconds = (beat - transportOriginBeat) * secondsPerBeat;
     const transportTimeSeconds = rawTransportTimeSeconds === 0 ? 0 : rawTransportTimeSeconds;
@@ -40,10 +48,10 @@ export function metronomeClicksInWindow(input: {
     ) {
       continue;
     }
-    const positionInBar = ((beat % beatsPerBar) + beatsPerBar) % beatsPerBar;
+    const positionInBar = ((beat % barLength) + barLength) % barLength;
     const accent =
       positionInBar <= CLICK_BEAT_EPSILON ||
-      beatsPerBar - positionInBar <= CLICK_BEAT_EPSILON;
+      barLength - positionInBar <= CLICK_BEAT_EPSILON;
     clicks.push({ transportTimeSeconds, accent });
   }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import {
@@ -203,7 +204,7 @@ export function useArrangementClipCommands() {
       ? copied.clipboard
       : null;
 
-  const { beatsPerBar } = project.timeSignature;
+  const beatsPerBar = barBeats(project.timeSignature);
   const maxBeat = projectEndBeat(project.lengthBars, beatsPerBar);
   const tracks = useMemo(() => destinationTracks(project), [project]);
 

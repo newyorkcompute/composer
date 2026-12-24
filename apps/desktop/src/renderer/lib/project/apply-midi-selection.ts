@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import {
   findMidiClip,
   findMidiClipById,
@@ -43,7 +44,7 @@ export function midiClipBarRange(
   clip: MidiClip,
   timeSignature: TimeSignature,
 ): BarRange {
-  const beatsPerBar = timeSignature.beatsPerBar;
+  const beatsPerBar = barBeats(timeSignature);
   const startBar = Math.floor(clip.startBeat / beatsPerBar);
   const endBar = Math.ceil((clip.startBeat + clip.durationBeats) / beatsPerBar);
   return { startBar, endBar };

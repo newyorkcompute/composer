@@ -41,7 +41,7 @@ describe("alignLoop", () => {
 describe("matchLoopTempo", () => {
   it("leaves a full song alone, even with a BPM in its name", async () => {
     const song = { name: "Track_128bpm", assetPath: "assets/a.wav", durationSeconds: 180 };
-    expect(await matchLoopTempo(song, 120)).toBeNull();
+    expect(await matchLoopTempo(song, 120, 4)).toBeNull();
   });
 });
 

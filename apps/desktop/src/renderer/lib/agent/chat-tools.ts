@@ -1,4 +1,9 @@
 import {
+  barBeats,
+  parseTimeSignature,
+  timeSignatureLabel,
+} from "@composer/desktop/shared/time-signature";
+import {
   isAgentToolName,
   type AgentToolCallName,
   type EditNotesOp,
@@ -318,7 +323,7 @@ async function runGenerateAudio(
   }
   const takeRange = takeSource && takeBarRange(takeSource, project);
   if (takeSource && takeRange) {
-    const { beatsPerBar } = project.timeSignature;
+    const beatsPerBar = barBeats(project.timeSignature);
     const neededBeats =
       takeSource.startBeat -
       takeRange.startBar * beatsPerBar +
@@ -408,7 +413,7 @@ async function runGenerateAudio(
     }
     const targetDurationBeats =
       (barRange.endBar - barRange.startBar) *
-      project.timeSignature.beatsPerBar;
+      barBeats(project.timeSignature);
     const preview = await placeGeneratedAudioPreview(
       {
         imported,
@@ -445,7 +450,7 @@ async function runGenerateAudio(
               endBar:
                 barRange.startBar +
                 Math.ceil(
-                  songBeats / placedProject.timeSignature.beatsPerBar,
+                  songBeats / barBeats(placedProject.timeSignature),
                 ),
             },
       targetTrack: preview.trackName,
@@ -483,7 +488,7 @@ async function runDraftCompositionPlan(
   const lengthBars =
     input.lengthBars ??
     (selection ? selection.endBar - selection.startBar : 32);
-  const beats = lengthBars * project.timeSignature.beatsPerBar;
+  const beats = lengthBars * barBeats(project.timeSignature);
   const musicLengthMs = Math.min(
     600_000,
     Math.max(3_000, Math.round((beats * 60_000) / project.tempo)),
@@ -551,7 +556,7 @@ async function runInpaintAudioSelection(
     toInpaintClipContext(sourceClip),
     {
       tempoBpm: project.tempo,
-      beatsPerBar: project.timeSignature.beatsPerBar,
+      beatsPerBar: barBeats(project.timeSignature),
       barRange,
     },
   );
@@ -776,7 +781,7 @@ async function runGenerateAudioWithReference(
 
   const outputDuration = resolveReferenceConditioningOutputDurationMs({
     tempoBpm: project.tempo,
-    beatsPerBar: project.timeSignature.beatsPerBar,
+    beatsPerBar: barBeats(project.timeSignature),
     barRange: outputBarRange,
   });
   if (!outputDuration.ok) {
@@ -801,7 +806,7 @@ async function runGenerateAudioWithReference(
     toInpaintClipContext(sourceClip),
     {
       tempoBpm: project.tempo,
-      beatsPerBar: project.timeSignature.beatsPerBar,
+      beatsPerBar: barBeats(project.timeSignature),
       barRange: referenceBarRange,
     },
   );
@@ -1449,6 +1454,19 @@ export async function executeChatTool(
       return { ok: true, tempo: deps.getStore().committed.tempo };
     }
 
+    case "setTimeSignature": {
+      const { timeSignature } = input as { timeSignature: string };
+      const parsed = parseTimeSignature(timeSignature);
+      if (!parsed) return { ok: false, error: `"${timeSignature}" is not a time signature.` };
+      deps.dispatch({ type: "SET_TIME_SIGNATURE", timeSignature: parsed });
+      const { committed } = deps.getStore();
+      return {
+        ok: true,
+        timeSignature: timeSignatureLabel(committed.timeSignature),
+        lengthBars: committed.lengthBars,
+      };
+    }
+
     case "setKey": {
       const { key } = input as { key: never };
       deps.dispatch({ type: "SET_KEY", key });
@@ -1474,7 +1492,7 @@ export async function executeChatTool(
         count,
         destinationTracks: destinationTracksFromProject(project),
         maxBeat:
-          project.lengthBars * project.timeSignature.beatsPerBar,
+          project.lengthBars * barBeats(project.timeSignature),
       });
       if (!result.ok) {
         return { ok: false, error: result.error };
@@ -1501,7 +1519,7 @@ export async function executeChatTool(
           error: "No clips to move (check clipIds or selection).",
         };
       }
-      const deltaBeats = deltaBars * project.timeSignature.beatsPerBar;
+      const deltaBeats = deltaBars * barBeats(project.timeSignature);
       const patches = buildMoveClipsPatches(items, deltaBeats, project);
       if (!patches || patches.length === 0) {
         return {
@@ -1573,7 +1591,7 @@ export async function executeChatTool(
       };
       const store = deps.getStore();
       const project = store.committed;
-      const bpb = project.timeSignature.beatsPerBar;
+      const bpb = barBeats(project.timeSignature);
       const splitBeat =
         atBeat !== undefined ? atBeat : (atBar as number) * bpb;
       const items = resolveClipGroupItems(project, store, clipIds);
@@ -1615,7 +1633,7 @@ export async function executeChatTool(
       };
       const store = deps.getStore();
       const project = store.committed;
-      const bpb = project.timeSignature.beatsPerBar;
+      const bpb = barBeats(project.timeSignature);
       const maxBeat = project.lengthBars * bpb;
       let newStartBeat: number;
       let newEndBeat: number;

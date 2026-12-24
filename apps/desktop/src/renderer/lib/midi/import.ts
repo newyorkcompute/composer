@@ -1,4 +1,9 @@
 import { Midi, type Track as MidiFileTrack } from "@tonejs/midi";
+import {
+  barBeats,
+  parseTimeSignature,
+  timeSignatureLabel,
+} from "@composer/desktop/shared/time-signature";
 import { MAX_NOTES_PER_CLIP } from "@composer/desktop/shared/project-file";
 import {
   createNoteId,
@@ -8,6 +13,7 @@ import {
   type Beat,
   type MidiNote,
   type Project,
+  type TimeSignature,
 } from "@/lib/project";
 
 const MIN_NOTE_BEATS = 0.0625;
@@ -34,6 +40,8 @@ export type MidiFileImport = {
   parts: MidiFilePart[];
   /** The tempo to play it at: the file's in an empty project, otherwise the project's. */
   tempo: number;
+  /** Chosen the same way as the tempo. */
+  timeSignature: TimeSignature;
   /** What the project can't hold, as sentences without their subject, which is the file. */
   caveats: string[];
 };
@@ -65,7 +73,7 @@ export function readMidiFile(
         notes,
         durationBeats: notes.reduce(
           (longest, note) => Math.max(longest, note.startBeat + note.durationBeats - startBeat),
-          project.timeSignature.beatsPerBar,
+          barBeats(project.timeSignature),
         ),
       };
     });
@@ -76,7 +84,12 @@ export function readMidiFile(
   const adoptsTempo =
     project.tracks.length === 0 && fileTempo >= MIN_TEMPO && fileTempo <= MAX_TEMPO;
   const tempo = adoptsTempo ? fileTempo : project.tempo;
-  return { parts, tempo, caveats: findCaveats(midi, { ...project, tempo }) };
+  const fileMeter = openingEvent(midi.header.timeSignatures)?.timeSignature.join("/");
+  const timeSignature =
+    (project.tracks.length === 0 && fileMeter && parseTimeSignature(fileMeter)) ||
+    project.timeSignature;
+  const caveats = findCaveats(midi, { tempo, timeSignature });
+  return { parts, tempo, timeSignature, caveats };
 }
 
 /**
@@ -113,8 +126,7 @@ function findCaveats(
     timeSignature.join("/"),
   );
   const projectTempo = String(roundTempo(project.tempo));
-  const { beatsPerBar, beatUnit } = project.timeSignature;
-  const projectMeter = `${beatsPerBar}/${beatUnit}`;
+  const projectMeter = timeSignatureLabel(project.timeSignature);
   const usesController = (number: number) =>
     tracks.some((track) => track.controlChanges[number]?.some(({ value }) => value > 0));
 

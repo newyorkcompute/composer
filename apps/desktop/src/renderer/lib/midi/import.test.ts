@@ -58,6 +58,7 @@ describe("readMidiFile", () => {
         expect.objectContaining({ name: "Kit", isDrums: true, durationBeats: 6.0625 }),
       ],
       tempo: 120,
+      timeSignature: { beatsPerBar: 4, beatUnit: 4 },
       caveats: [],
     });
   });
@@ -115,6 +116,17 @@ describe("readMidiFile", () => {
     expect(readMidiFile(data, { ...PROJECT, tracks: [] }, 0)).toMatchObject({
       tempo: 120,
       caveats: ["was written at 400 BPM and plays at your project's 120 BPM."],
+    });
+  });
+
+  it("takes a waltz into an empty project as a waltz", () => {
+    const data = createMidi((midi) => {
+      midi.header.timeSignatures = [{ ticks: 0, timeSignature: [3, 4] }];
+      midi.addTrack().addNote({ midi: 60, ticks: 0, durationTicks: PPQ });
+    });
+    expect(readMidiFile(data, { ...PROJECT, tracks: [] }, 0)).toMatchObject({
+      timeSignature: { beatsPerBar: 3, beatUnit: 4 },
+      caveats: [],
     });
   });
 

@@ -1,3 +1,4 @@
+import { barBeats, timeSignatureLabel } from "@composer/desktop/shared/time-signature";
 import type { BarRange, Project } from "@/lib/project";
 
 export const MIN_MUSIC_LENGTH_MS = 3_000;
@@ -34,7 +35,7 @@ export function resolveMusicGenerationTimingForRange(
   maxLengthMs = MAX_MUSIC_LENGTH_MS,
 ): MusicGenerationTiming {
   const barCount = Math.max(1, range.endBar - range.startBar);
-  const beatCount = barCount * project.timeSignature.beatsPerBar;
+  const beatCount = barCount * barBeats(project.timeSignature);
   const requestedLengthMs = Math.round(
     (beatCount * 60_000) / project.tempo,
   );
@@ -46,7 +47,7 @@ export function resolveMusicGenerationTimingForRange(
   return {
     musicLengthMs,
     requestedLengthMs,
-    startBeat: range.startBar * project.timeSignature.beatsPerBar,
+    startBeat: range.startBar * barBeats(project.timeSignature),
     barCount,
     wasClamped: musicLengthMs !== requestedLengthMs,
   };
@@ -59,7 +60,7 @@ export function resolveSongBarRange(
   songLengthSeconds: number,
 ): BarRange {
   const secondsPerBar =
-    (project.timeSignature.beatsPerBar * 60) / project.tempo;
+    (barBeats(project.timeSignature) * 60) / project.tempo;
   const barCount = Math.max(1, Math.floor(songLengthSeconds / secondsPerBar));
   return { startBar, endBar: startBar + barCount };
 }
@@ -86,7 +87,9 @@ function describeTempoAndKey(project: Project): string {
   const scale = project.scale
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .toLowerCase();
-  return `${project.tempo} BPM in ${project.key} ${scale}`;
+  const meter = timeSignatureLabel(project.timeSignature);
+  const inMeter = meter === "4/4" ? "" : `, in ${meter} time (the tempo counts quarter notes)`;
+  return `${project.tempo} BPM in ${project.key} ${scale}${inMeter}`;
 }
 
 export function buildSongPrompt(

@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import { bounceProjectToWav } from "@/lib/audio/bounce-engine";
 import type { BarRange, Project, Track } from "@/lib/project";
@@ -5,7 +6,7 @@ import { decodeChannels, LYRIA_SAMPLE_RATE } from "./decode-asset-channels";
 
 /** Matches clips that sound anywhere in the bars. */
 export function sectionFilter(project: Project, barRange: BarRange) {
-  const { beatsPerBar } = project.timeSignature;
+  const beatsPerBar = barBeats(project.timeSignature);
   return (clip: { startBeat: number; durationBeats: number }) =>
     clip.startBeat < barRange.endBar * beatsPerBar &&
     clip.startBeat + clip.durationBeats > barRange.startBar * beatsPerBar;
@@ -13,7 +14,7 @@ export function sectionFilter(project: Project, barRange: BarRange) {
 
 export function sectionSeconds(project: Project, barRange: BarRange): number {
   const beats =
-    (barRange.endBar - barRange.startBar) * project.timeSignature.beatsPerBar;
+    (barRange.endBar - barRange.startBar) * barBeats(project.timeSignature);
   return (beats * 60) / project.tempo;
 }
 

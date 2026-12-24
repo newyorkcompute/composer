@@ -231,7 +231,7 @@ describe("cycle-range-edit", () => {
     expect(result.range).toEqual({ startBeat: 47.75, endBeat: 48 });
   });
 
-  it("clamps cycle range when time signature changes", () => {
+  it("widens the cycle to whole bars when the time signature changes", () => {
     const current = { startBeat: 8, endBeat: 24 };
     const result = reconcileCycleRangeForProjectChange(
       { projectId: "a", lengthBars: 16, beatsPerBar: 4 },
@@ -241,7 +241,7 @@ describe("cycle-range-edit", () => {
     );
 
     expect(result.resetCycle).toBe(false);
-    expect(result.range?.endBeat).toBeLessThanOrEqual(48);
+    expect(result.range).toEqual({ startBeat: 6, endBeat: 24 });
   });
 
   describe("cycleRangeToBarRange", () => {

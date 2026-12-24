@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { fitClipWithinProject } from "@/lib/editor/clip-edit";
 import {
   analyzeGridDurationDrift,
@@ -125,7 +126,7 @@ export function buildAudioGenerationResult(input: {
 
   const requestedDurationBeats =
     (input.target.barRange.endBar - input.target.barRange.startBar) *
-    input.project.timeSignature.beatsPerBar;
+    barBeats(input.project.timeSignature);
   const beatEvidence =
     input.beatDetectionEvidence ?? UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
   const analysis = analyzeGridDurationDrift({
@@ -147,7 +148,7 @@ export function buildAudioGenerationResult(input: {
     input.timing.startBeat,
     targetDurationBeats,
     input.project.lengthBars,
-    input.project.timeSignature.beatsPerBar,
+    barBeats(input.project.timeSignature),
   );
   if (!fitted) {
     throw new Error("Generated audio does not fit in the project timeline.");

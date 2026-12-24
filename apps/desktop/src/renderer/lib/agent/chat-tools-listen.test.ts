@@ -129,7 +129,7 @@ describe("listenToAudio chat tool", () => {
     expect(bouncedTracks().map(({ name }) => name)).toEqual(["Keys", "Lead Vocal"]);
 
     const request = listen.mock.calls[0]![0];
-    expect(request).toMatchObject({ tempoBpm: 120, beatsPerBar: 4, bars: 2 });
+    expect(request).toMatchObject({ tempoBpm: 120, timeSignature: "4/4", bars: 2 });
     const wav = new DataView((request.wav as Uint8Array).buffer);
     // Four seconds of 16-bit mono after a 44-byte header.
     expect(wav.byteLength).toBe(44 + 4 * LISTEN_SAMPLE_RATE * 2);

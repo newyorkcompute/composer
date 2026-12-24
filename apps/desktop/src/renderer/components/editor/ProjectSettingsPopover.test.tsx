@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import type { NoteName, ScaleName, StoreAction } from "@/lib/project";
+import type { NoteName, ScaleName, StoreAction, TimeSignature } from "@/lib/project";
 import { ProjectSettingsPopover } from "./ProjectSettingsPopover";
 
 const dispatchMock = vi.fn<(action: StoreAction) => void>();
@@ -14,11 +14,13 @@ vi.mock("@/hooks/useProjectStore", () => ({
   useProjectStore: () => {
     const [project, setProject] = useState<{
       tempo: number;
+      timeSignature: TimeSignature;
       key: NoteName;
       scale: ScaleName;
       lengthBars: number;
     }>({
       tempo: 120,
+      timeSignature: { beatsPerBar: 4, beatUnit: 4 },
       key: "C",
       scale: "naturalMinor",
       lengthBars: 8,
@@ -31,6 +33,8 @@ vi.mock("@/hooks/useProjectStore", () => ({
         setProject((prev) => ({ ...prev, scale: action.scale }));
       } else if (action.type === "SET_TEMPO") {
         setProject((prev) => ({ ...prev, tempo: action.tempo }));
+      } else if (action.type === "SET_TIME_SIGNATURE") {
+        setProject((prev) => ({ ...prev, timeSignature: action.timeSignature }));
       } else if (action.type === "SET_LENGTH_BARS") {
         setProject((prev) => ({ ...prev, lengthBars: action.lengthBars }));
       }
@@ -42,6 +46,22 @@ vi.mock("@/hooks/useProjectStore", () => ({
 const agent = createAgent();
 
 describe("ProjectSettingsPopover", () => {
+  it("changes the time signature", async () => {
+    dispatchMock.mockReset();
+    const user = userEvent.setup();
+    render(<ProjectSettingsPopover />);
+    await user.click(screen.getByRole("button", { name: "Project settings" }));
+
+    await user.click(screen.getByRole("combobox", { name: "Time signature" }));
+    await user.click(screen.getByRole("option", { name: "6/8" }));
+
+    expect(dispatchMock).toHaveBeenCalledWith({
+      type: "SET_TIME_SIGNATURE",
+      timeSignature: { beatsPerBar: 6, beatUnit: 8 },
+    });
+    expect(screen.getByRole("combobox", { name: "Time signature" })).toHaveTextContent("6/8");
+  });
+
   it("opens, changes key/scale via nested SelectField without closing popover, and dismisses cleanly on Escape", async () => {
     dispatchMock.mockReset();
     const user = userEvent.setup();

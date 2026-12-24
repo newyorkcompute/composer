@@ -8,6 +8,7 @@ import {
   midiExcerptNoteSchema,
 } from "./agent-bounds";
 import { scopedOverviewSchema } from "./scoped-overview-schema";
+import { timeSignatureLabelSchema } from "./time-signature";
 
 export { barRangeSchema };
 
@@ -40,6 +41,7 @@ export const composerProjectContextSchema = z
   .object({
     name: boundedNameSchema,
     tempo: z.number().min(20).max(300),
+    timeSignature: timeSignatureLabelSchema,
     key: z.enum(NOTE_NAMES),
     scale: z.string().min(1).max(64),
     barRange: barRangeSchema.nullable(),

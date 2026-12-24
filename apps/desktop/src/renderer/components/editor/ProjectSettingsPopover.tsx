@@ -1,6 +1,11 @@
 "use client";
 
 import {
+  parseTimeSignature,
+  TIME_SIGNATURE_LABELS,
+  timeSignatureLabel,
+} from "@composer/desktop/shared/time-signature";
+import {
   isValidElement,
   useId,
   useRef,
@@ -119,6 +124,10 @@ export function ProjectSettingsPopover({
   const fieldId = useId();
   const keyId = `${fieldId}-key`;
   const scaleId = `${fieldId}-scale`;
+  const timeSignatureId = `${fieldId}-time-signature`;
+  const currentTimeSignature = timeSignatureLabel(project.timeSignature);
+  // One from a MIDI file may not be on the list.
+  const timeSignatures = [...new Set<string>([...TIME_SIGNATURE_LABELS, currentTimeSignature])];
   const tapTempo = useTapTempo((tempo) => dispatch({ type: "SET_TEMPO", tempo }));
 
   const handleOpenChange = (nextOpen: boolean) => {
@@ -184,6 +193,28 @@ export function ProjectSettingsPopover({
                 Tap
               </Button>
             </ProjectNumberField>
+
+            <div className="grid gap-1">
+              <label htmlFor={timeSignatureId} className="text-xs text-muted-foreground">
+                Time signature
+              </label>
+              <SelectField
+                id={timeSignatureId}
+                size="sm"
+                className="h-8 w-full"
+                value={currentTimeSignature}
+                onChange={(event) => {
+                  const timeSignature = parseTimeSignature(event.target.value);
+                  if (timeSignature) dispatch({ type: "SET_TIME_SIGNATURE", timeSignature });
+                }}
+              >
+                {timeSignatures.map((label) => (
+                  <option key={label} value={label}>
+                    {label}
+                  </option>
+                ))}
+              </SelectField>
+            </div>
 
             <div className="grid gap-1">
               <label htmlFor={keyId} className="text-xs text-muted-foreground">

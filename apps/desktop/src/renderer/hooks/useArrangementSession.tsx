@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode, useLayoutEffect } from "react";
 import type { BarRange, Beat, Selection } from "@/lib/project";
 import type { SnapMode } from "@/lib/editor/clip-edit";
@@ -13,7 +14,8 @@ import {
   type CycleRangeContext,
 } from "@/lib/editor/cycle-range-edit";
 import { selectionBarRangesEqual } from "@/lib/editor/scope-range-sync";
-import { useProjectStore } from "./useProjectStore";
+import { resolveSnapMode } from "@/lib/editor/snap-grid";
+import { useProjectContent, useProjectStore } from "./useProjectStore";
 
 export type { SnapMode } from "@/lib/editor/clip-edit";
 
@@ -59,7 +61,9 @@ function rangeContext(
 }
 
 export function ArrangementSessionProvider({ children }: { children: ReactNode }) {
-  const [snapMode, setSnapModeState] = useState<SnapMode>(DEFAULT_SNAP_MODE);
+  const { project } = useProjectContent();
+  const [chosenSnapMode, setSnapModeState] = useState<SnapMode>(DEFAULT_SNAP_MODE);
+  const snapMode = resolveSnapMode(chosenSnapMode, project.timeSignature);
   const [quantizeFeel, setQuantizeFeel] = useState(DEFAULT_QUANTIZE_FEEL);
   const [cycleEnabled, setCycleEnabledState] = useState(false);
   const [cycleRange, setCycleRangeState] = useState<CycleBeatRange | null>(null);
@@ -183,7 +187,7 @@ function useScopeRangeSyncValue(): ScopeRangeSyncContextValue {
     projectRef.current = project;
   });
   const projectIdRef = useRef(project.id);
-  const beatsPerBar = project.timeSignature.beatsPerBar;
+  const beatsPerBar = barBeats(project.timeSignature);
 
   const setSelectionBarRange = useCallback(
     (barRange: BarRange | null, selectionOverrides?: Partial<Selection>) => {
@@ -243,7 +247,7 @@ export function useArrangementSessionProjectSync() {
     const next = {
       projectId: project.id,
       lengthBars: project.lengthBars,
-      beatsPerBar: project.timeSignature.beatsPerBar,
+      beatsPerBar: barBeats(project.timeSignature),
     };
 
     if (!previous || previous.projectId !== next.projectId) {
@@ -270,7 +274,7 @@ export function useArrangementSessionProjectSync() {
     project.id,
     project.lengthBars,
     project.selection.barRange,
-    project.timeSignature.beatsPerBar,
+    project.timeSignature,
     setCycleEnabled,
     setCycleRange,
     snapMode,

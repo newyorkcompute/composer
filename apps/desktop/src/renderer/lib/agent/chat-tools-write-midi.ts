@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import type { InstrumentId } from "@composer/desktop/shared/instruments";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { parseNoteText } from "@/lib/music/note-text";
@@ -62,7 +63,7 @@ export function runWriteMidi(
   const lengthBeats = endBeat - startBeat;
   const written = parseNoteText(input.notes, {
     patternBeats:
-      Math.min(input.patternBars ?? bars, bars) * project.timeSignature.beatsPerBar,
+      Math.min(input.patternBars ?? bars, bars) * barBeats(project.timeSignature),
     lengthBeats,
   });
   if (!written.ok) {
@@ -159,7 +160,7 @@ function resolveTarget(
     }
     return { track, isNew: false, replaces: clip };
   }
-  const { beatsPerBar } = project.timeSignature;
+  const beatsPerBar = barBeats(project.timeSignature);
   const spans = overlapping
     .map(
       ({ startBeat: start, durationBeats }) =>

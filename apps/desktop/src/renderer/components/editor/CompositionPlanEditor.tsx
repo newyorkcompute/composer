@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats, timeSignatureLabel } from "@composer/desktop/shared/time-signature";
 import { useMemo, useState } from "react";
 
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
@@ -52,7 +53,7 @@ function buildSummary(
     session.chunks.length === 1 ? "" : "s"
   } · ${(totalDurationMs / 1000).toFixed(1)}s total · ~${estimatedBars.toFixed(1)} bars estimated at ${
     project.tempo
-  } BPM, ${project.timeSignature.beatsPerBar}/${project.timeSignature.beatUnit}`;
+  } BPM, ${timeSignatureLabel(project.timeSignature)}`;
 }
 
 export function CompositionPlanEditor({
@@ -84,9 +85,9 @@ export function CompositionPlanEditor({
       estimateBarsFromDurationMs(
         totalDurationMs,
         project.tempo,
-        project.timeSignature.beatsPerBar,
+        barBeats(project.timeSignature),
       ),
-    [project.tempo, project.timeSignature.beatsPerBar, totalDurationMs],
+    [project.tempo, project.timeSignature, totalDurationMs],
   );
 
   const startBar =

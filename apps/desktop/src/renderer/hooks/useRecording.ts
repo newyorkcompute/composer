@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AudioRecorder } from "@/lib/audio/audio-recorder";
 import {
@@ -175,7 +176,7 @@ export function useRecording({ prefersMidi = false } = {}): {
     const findPasses = () => {
       if (!cycle || !end || !isSameCycle(cycle, playbackEngine.getActiveCycle())) return null;
       const { tempo, timeSignature } = committed;
-      const span = { start, end, cycle, tempo, beatsPerBar: timeSignature.beatsPerBar };
+      const span = { start, end, cycle, tempo, beatsPerBar: barBeats(timeSignature) };
       if (!cameRound(span) && !retakenClipId) return null;
       const passes = recordingPasses(span)?.slice(-takeRoom(committed, retakenClipId));
       return passes ? { cycle, passes } : null;
@@ -352,7 +353,7 @@ export function useRecording({ prefersMidi = false } = {}): {
       playbackEngine.silenceClip(retakenClipIdRef.current);
       if (!playbackEngine.isPlaying()) {
         // One bar to get ready.
-        await play(project.timeSignature.beatsPerBar);
+        await play(barBeats(project.timeSignature));
       }
       const start = playbackEngine.getHeardPosition();
       if (!start) throw new Error("Playback stopped before recording began.");
