@@ -310,3 +310,22 @@ export function isMeterDisplaySilent(
     !display.clipped[1]
   );
 }
+
+export interface MeterFrame {
+  display: TrackMeterDisplay | null;
+  /** Whether the next frame may look different. */
+  active: boolean;
+}
+
+/** Follows one source for one meter on screen. */
+export function createMeterReader(
+  read: () => readonly [RawChannelLevels, RawChannelLevels],
+  isLive: () => boolean,
+): (deltaMs: number) => MeterFrame {
+  let state = createMeterBallisticsState();
+  return (deltaMs) => {
+    state = updateMeterBallistics(state, read(), deltaMs);
+    const display = meterDisplayFromState(state);
+    return { display, active: isLive() || !isMeterDisplaySilent(display) };
+  };
+}

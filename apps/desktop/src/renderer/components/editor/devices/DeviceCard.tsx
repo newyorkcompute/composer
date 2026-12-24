@@ -3,31 +3,19 @@
 import type { KeyboardEvent, PointerEvent } from "react";
 import { GripVertical, Power, X } from "lucide-react";
 import { EditorButton } from "@/components/ui/editor-chrome";
-import { hzToPosition, positionToHz } from "@/lib/editor/hz-scale";
-import { formatTrackInsertParamValue } from "@composer/song/track-insert-format";
 import { cn } from "@/lib/utils";
 import type { TrackAutomation } from "@composer/song/track-automation";
 import {
   defaultInsertParams,
   TRACK_INSERT_LABELS,
-  TRACK_INSERT_PARAM_SPECS,
   updateTrackInsert,
   type TrackInsert,
-  type TrackInsertParamSpec,
 } from "@composer/song/track-inserts";
 import { AutomateButton } from "./AutomateButton";
-import { DeviceParamSlider } from "./DeviceParamSlider";
-import { EqEditor } from "./EqEditor";
+import { DeviceControls } from "./DeviceControls";
 import type { InsertEditing } from "./useInsertEditing";
 
 type DeviceChange = Parameters<typeof updateTrackInsert>[2];
-
-/** Frequencies get the same room for every octave. */
-function sliderScale({ unit, min, max, step }: TrackInsertParamSpec, value: number) {
-  return unit === "Hz"
-    ? { value: hzToPosition(value), min: 0, max: 100, step: 0.5 }
-    : { value, min, max, step };
-}
 
 export function DeviceCard({
   channelId,
@@ -57,9 +45,6 @@ export function DeviceCard({
   const label = TRACK_INSERT_LABELS[insert.type];
   const isOn = !insert.bypass;
   const change = (next: DeviceChange) => updateTrackInsert(editing.inserts, insert, next);
-  const specs: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[insert.type];
-  const params = isShared ? specs.filter(({ name }) => name !== "wet") : specs;
-  const values: Partial<Record<string, unknown>> = insert;
 
   const automateButton = (param: string) =>
     automation && (
@@ -130,39 +115,14 @@ export function DeviceCard({
           {warning}
         </p>
       ) : null}
-      {insert.type === "eq" ? (
-        <EqEditor
-          channelId={channelId}
-          insert={insert}
-          disabled={disabled}
-          automateButton={automateButton}
-          onBegin={editing.begin}
-          onPreview={(next) => editing.preview(change(next))}
-          onCommit={(next) => editing.commit(next && change(next))}
-          onCancel={editing.cancel}
-        />
-      ) : (
-        <div className="editor-device-params">
-          {params.map((spec) => (
-            <DeviceParamSlider
-              key={spec.name}
-              label={spec.label}
-              text={formatTrackInsertParamValue(spec, Number(values[spec.name]))}
-              {...sliderScale(spec, Number(values[spec.name]))}
-              disabled={disabled}
-              action={automateButton(spec.name)}
-              onBegin={editing.begin}
-              onPreview={(position) =>
-                editing.preview(
-                  change({ [spec.name]: spec.unit === "Hz" ? positionToHz(position) : position }),
-                )
-              }
-              onCommit={() => editing.commit()}
-              onCancel={editing.cancel}
-            />
-          ))}
-        </div>
-      )}
+      <DeviceControls
+        channelId={channelId}
+        insert={insert}
+        editing={editing}
+        isShared={isShared}
+        disabled={disabled}
+        automateButton={automateButton}
+      />
     </section>
   );
 }

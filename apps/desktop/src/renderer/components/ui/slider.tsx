@@ -13,6 +13,7 @@ import { mergePartClassName } from "@/components/ui/merge-part-class-name";
 
 const SLIDER_EDITOR_CLASS = {
   master: "editor-master-volume-slider",
+  output: "editor-output-slider",
   zoom: "editor-zoom-slider",
   volume: "editor-track-volume-slider",
   velocity: "editor-velocity-slider",

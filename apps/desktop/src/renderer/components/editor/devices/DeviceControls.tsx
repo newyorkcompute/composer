@@ -1,0 +1,109 @@
+"use client";
+
+import { useState, type ReactNode } from "react";
+import { EQ_BANDS } from "@/lib/audio/eq-bands";
+import {
+  TRACK_INSERT_PARAM_SPECS,
+  updateTrackInsert,
+  type TrackInsert,
+  type TrackInsertParamSpec,
+} from "@composer/song/track-inserts";
+import { CompressorPlot } from "./CompressorPlot";
+import { DeviceKnob } from "./DeviceKnob";
+import { DelayPlot, ReverbPlot } from "./EchoPlots";
+import { EqPlot } from "./EqPlot";
+import { FilterPlot } from "./FilterPlot";
+import type { InsertEditing } from "./useInsertEditing";
+
+type DeviceChange = Parameters<typeof updateTrackInsert>[2];
+
+type Knob = { spec: TrackInsertParamSpec; name?: string };
+
+/** The knobs of one EQ band. Its name is shown above them, so they can be short. */
+function bandKnobs({ hz, db, q }: (typeof EQ_BANDS)[number]): Knob[] {
+  const names = new Map([[hz, "Freq"], [db, "Gain"], [q, "Q"]]);
+  return TRACK_INSERT_PARAM_SPECS.eq
+    .filter(({ name }) => names.has(name))
+    .map((spec) => ({ spec, name: names.get(spec.name) }));
+}
+
+function deviceKnobs(insert: TrackInsert, isShared: boolean): Knob[] {
+  const specs: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[insert.type];
+  return specs.filter(({ name }) => !(isShared && name === "wet")).map((spec) => ({ spec }));
+}
+
+/** A device's settings: a picture of what it does, and a knob for each. */
+export function DeviceControls({
+  channelId,
+  insert,
+  editing,
+  isShared,
+  disabled,
+  automateButton,
+}: {
+  channelId: string;
+  insert: TrackInsert;
+  editing: InsertEditing;
+  /** On a shared effect, which has no dry sound to mix with. */
+  isShared: boolean;
+  disabled: boolean;
+  automateButton: (param: string) => ReactNode;
+}) {
+  const [bandIndex, setBandIndex] = useState(0);
+  const band = insert.type === "eq" ? EQ_BANDS[bandIndex]! : null;
+  const values: Partial<Record<string, unknown>> = insert;
+  const change = (next: DeviceChange) => updateTrackInsert(editing.inserts, insert, next);
+  const plotProps = {
+    disabled,
+    onBegin: editing.begin,
+    onPreview: (next: DeviceChange) => editing.preview(change(next)),
+    onCommit: (next?: DeviceChange) => editing.commit(next && change(next)),
+    onCancel: editing.cancel,
+  };
+
+  const plot = () => {
+    switch (insert.type) {
+      case "eq":
+        return (
+          <EqPlot
+            {...plotProps}
+            channelId={channelId}
+            insert={insert}
+            selectedIndex={bandIndex}
+            onSelect={setBandIndex}
+          />
+        );
+      case "compressor":
+        return <CompressorPlot {...plotProps} insert={insert} />;
+      case "filter":
+        return <FilterPlot {...plotProps} insert={insert} />;
+      case "delay":
+        return <DelayPlot insert={insert} />;
+      case "reverb":
+        return <ReverbPlot insert={insert} />;
+    }
+  };
+
+  return (
+    <div className="editor-device-body">
+      {plot()}
+      <div className="editor-device-params">
+        {band ? <strong>{band.label}</strong> : null}
+        {(band ? bandKnobs(band) : deviceKnobs(insert, isShared)).map(({ spec, name }) => (
+          <DeviceKnob
+            key={spec.name}
+            spec={spec}
+            name={name}
+            value={Number(values[spec.name])}
+            disabled={disabled}
+            action={automateButton(spec.name)}
+            onBegin={editing.begin}
+            onPreview={(value) => editing.preview(change({ [spec.name]: value }))}
+            onCommit={() => editing.commit()}
+            onCancel={editing.cancel}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
