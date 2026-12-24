@@ -40,6 +40,7 @@ function appState(overrides: Partial<MainAppState> = {}): MainAppState {
     dirtyProjectGeneration: 1,
     dirtySequence: 0,
     forceClose: false,
+    quitting: false,
     menuCanUndo: false,
     menuCanRedo: false,
     ...overrides,

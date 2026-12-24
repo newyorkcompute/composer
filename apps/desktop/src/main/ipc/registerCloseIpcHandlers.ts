@@ -2,6 +2,7 @@ import type { BrowserWindow } from "electron";
 import { ipcMain } from "electron";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
+import { finishClosing } from "../finish-closing";
 import type { MainAppState } from "./types";
 import type { TrustedWindow } from "./trusted-window";
 
@@ -15,8 +16,9 @@ export function registerCloseIpcHandlers(
     const mainWindow = getMainWindow();
     if (saved === true && mainWindow) {
       appState.projectContentDirty = false;
-      appState.forceClose = true;
-      mainWindow.close();
+      finishClosing(mainWindow, appState);
+    } else {
+      appState.quitting = false;
     }
   });
 }

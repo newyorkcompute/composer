@@ -55,8 +55,9 @@ async function readDebugPort(userDataDir, child) {
 function stop(child) {
   if (child.exitCode !== null) return Promise.resolve();
   const exited = new Promise((resolve) => child.once("exit", resolve));
-  // The group holds xvfb-run, Xvfb and every Electron process.
-  process.kill(-child.pid, "SIGTERM");
+  // The group holds xvfb-run, Xvfb and every Electron process. On macOS a polite stop would
+  // ask about unsaved changes and wait for an answer.
+  process.kill(-child.pid, process.platform === "darwin" ? "SIGKILL" : "SIGTERM");
   return exited;
 }
 

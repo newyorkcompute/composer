@@ -22,6 +22,7 @@ import { ChatProviderService } from "./main/chat-provider-service";
 import { ChatStore } from "./main/chat-store";
 import { ElevenLabsCredentialStore } from "./main/elevenlabs-credential-store";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
+import { finishClosing } from "./main/finish-closing";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
 import { MusicProviderRegistry } from "./main/music-providers";
 import { OpenAiCredentialStore } from "./main/openai-credential-store";
@@ -69,6 +70,7 @@ const appState: MainAppState = {
   dirtyProjectGeneration: 0,
   dirtySequence: 0,
   forceClose: false,
+  quitting: false,
   menuCanUndo: false,
   menuCanRedo: false,
 };
@@ -482,6 +484,7 @@ const createWindow = () => {
     if (appState.forceClose || !mainWindow || !projectService) return;
     if (appState.previewActive) {
       event.preventDefault();
+      appState.quitting = false;
       void projectService.promptPreviewClose(mainWindow);
       return;
     }
@@ -491,10 +494,11 @@ const createWindow = () => {
       .promptClose(mainWindow)
       .then((choice) => {
         if (choice === "discard" && mainWindow) {
-          appState.forceClose = true;
-          mainWindow.close();
+          finishClosing(mainWindow, appState);
         } else if (choice === "save" && mainWindow) {
           mainWindow.webContents.send(IPC_CHANNELS.requestSaveBeforeClose);
+        } else {
+          appState.quitting = false;
         }
       });
   });
@@ -621,6 +625,10 @@ async function start(): Promise<void> {
   createWindow();
   await rebuildApplicationMenu();
   app.on("before-quit", () => {
+    appState.quitting = true;
+  });
+  // Not before-quit: the person can still cancel then, and Composer keeps running.
+  app.on("will-quit", () => {
     void mcpServer.stop().catch((error: unknown) => {
       const message = error instanceof Error ? error.message : "unknown error";
       console.error(`Composer MCP server failed to stop: ${message}`);
