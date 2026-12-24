@@ -574,7 +574,7 @@ app.whenReady().then(async () => {
     chatProvider,
     getActiveMusicProviderId: () => musicProviders.getActiveProviderId(),
   });
-  const chatStore = new ChatStore(() => projectService!.getCurrentProjectDirectory());
+  const chatStore = new ChatStore((task) => projectService!.withProjectFolder(task));
   const toolBridge = new RendererEditorToolBridge({
     getTarget: () => {
       if (!mainWindow || mainWindow.isDestroyed()) return null;

@@ -388,6 +388,8 @@ export type StoreAction =
   | { type: "REJECT_PREVIEW" }
   | { type: "UNDO" }
   | { type: "REDO" }
+  /** Puts back an earlier state of this song, as one edit. */
+  | { type: "RESTORE_PROJECT"; project: Project }
   | { type: "SELECT_CLIP_TAKE"; clipId: ClipId; takeNumber: number }
   | { type: "REMOVE_CLIP_TAKES"; clipId: ClipId; takeNumbers: readonly number[] }
   | {

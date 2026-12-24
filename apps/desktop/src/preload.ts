@@ -190,6 +190,9 @@ const api: ComposerDesktopApi = {
   chat: {
     load: () => ipcRenderer.invoke(IPC_CHANNELS.chatLoad),
     save: (chat) => ipcRenderer.invoke(IPC_CHANNELS.chatSave, chat),
+    saveCheckpoint: (id, project) =>
+      ipcRenderer.invoke(IPC_CHANNELS.chatSaveCheckpoint, id, project),
+    loadCheckpoint: (id) => ipcRenderer.invoke(IPC_CHANNELS.chatLoadCheckpoint, id),
   },
   mcp: {
     status: () => ipcRenderer.invoke(IPC_CHANNELS.mcpGetStatus),

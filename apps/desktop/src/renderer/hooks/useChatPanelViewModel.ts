@@ -90,6 +90,12 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     isBusy,
     sendChatMessage,
     retryLastTurn,
+    canGoBackTo,
+    goBackTo,
+    undone,
+    bringBackUndone,
+    restoreError,
+    clearRestoreError,
     stop,
     clearError,
   } = useComposerChat({
@@ -186,6 +192,9 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
       ? undefined
       : () => retryLastTurn(contextRefs);
 
+  // A preview belongs to the song as it is now, so it is settled first.
+  const canRestoreSong = !isBusy && !controlsDisabled && store.preview === null;
+
   const dismissContextRef = useCallback(
     (ref: AgentContextRef) => {
       dismissChatContextRef({
@@ -249,6 +258,13 @@ export function useChatPanelViewModel(options: UseChatPanelViewModelOptions) {
     planToolDeps,
     handleSend,
     handleRetry,
+    canRestoreSong,
+    canGoBackTo,
+    goBackTo,
+    undone,
+    bringBackUndone,
+    restoreError,
+    clearRestoreError,
     dismissContextRef,
     onAudioTargetClear,
     onAudioInpaintTargetClear,

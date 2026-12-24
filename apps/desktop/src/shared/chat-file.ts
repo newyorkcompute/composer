@@ -6,11 +6,31 @@ const uiMessageSchema = z.object({
   parts: z.array(z.unknown()),
 });
 
+const messagesSchema = z.array(uiMessageSchema).max(500);
+
+/** Names a saved state of the song: the request it was saved before, or `UNDONE_CHECKPOINT_ID`. */
+export const checkpointIdSchema = z.string().regex(/^[\w-]{1,64}$/);
+
+/** The song as it was when the user went back. */
+export const UNDONE_CHECKPOINT_ID = "undone-song";
+
+export const MAX_UNDONE_CHANGES = 12;
+
 export const storedChatSchema = z.object({
   version: z.literal(1),
   chatId: z.string(),
   updatedAt: z.string(),
-  messages: z.array(uiMessageSchema).max(500),
+  messages: messagesSchema,
+  /** What the user took out by going back, until they ask for something new. */
+  undone: z
+    .object({
+      messages: messagesSchema.min(1),
+      changes: z.array(z.string()).max(MAX_UNDONE_CHANGES + 1),
+    })
+    .optional(),
 });
 
 export type StoredChat = z.infer<typeof storedChatSchema>;
+
+/** `checkpointIds` are the requests the song can go back to. */
+export type LoadedChat = StoredChat & { checkpointIds: string[] };

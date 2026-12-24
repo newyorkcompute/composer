@@ -663,6 +663,17 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       };
     }
 
+    case "RESTORE_PROJECT":
+      return withCommitted(state, ({ id, name, removedTakeAssets = [] }) => ({
+        ...action.project,
+        // These follow the saved folder and its files, not the state of the song.
+        id,
+        name,
+        removedTakeAssets: [
+          ...new Set([...(action.project.removedTakeAssets ?? []), ...removedTakeAssets]),
+        ],
+      }));
+
     default: {
       const _exhaustive: never = action;
       return _exhaustive;
