@@ -12,8 +12,13 @@
       "!{projectRoot}/scripts/**"
     ],
     "sharedGlobals": [
+      "{workspaceRoot}/package.json",
       "{workspaceRoot}/package-lock.json",
-      "{workspaceRoot}/tsconfig.base.json"
+      "{workspaceRoot}/tsconfig.base.json",
+      "{workspaceRoot}/components.json",
+      "{workspaceRoot}/.nvmrc",
+      "{workspaceRoot}/.github/workflows/desktop.yml",
+      "{workspaceRoot}/.github/actions/**/*"
     ]
   },
   "targetDefaults": {
@@ -47,13 +52,20 @@
       ],
       "cache": true
     },
-    "package": {
+    "test-songs": {
       "inputs": [
-        "production",
+        "default",
+        "^production"
+      ],
+      "cache": true
+    },
+    "audit-ui": {
+      "inputs": [
+        "default",
         "^production"
       ],
       "outputs": [
-        "{projectRoot}/out"
+        "{projectRoot}/ui-audit-report"
       ],
       "cache": true
     }
