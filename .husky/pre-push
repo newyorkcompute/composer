@@ -1,2 +1,4 @@
 npm run typecheck
+npm run knip
 npm run doctor:changed
+npm run test:changed

@@ -94,7 +94,8 @@ describe("MusicFinetuneSelectionStore", () => {
     expect(await store.get()).toBeNull();
   });
 
-  it("continues accepting writes after a failed queued write", async () => {
+  // Root ignores file permissions, so this can only run as a normal user.
+  it.skipIf(process.getuid?.() === 0)("continues accepting writes after a failed queued write", async () => {
     const store = await createStore();
     const dir = tempDirs.at(-1)!;
     await store.set({ finetuneId: "ft_seed", strength: 0.1 });

@@ -30,6 +30,7 @@
     "knip": "knip",
     "doctor": "nx run desktop:doctor",
     "test": "nx run desktop:test",
+    "test:changed": "nx run desktop:test-changed --output-style=static",
     "test:coverage": "nx run desktop:test-coverage",
     "typecheck": "nx run desktop:typecheck",
     "doctor:changed": "nx run desktop:doctor-changed",
