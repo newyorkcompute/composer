@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import {
   buildAudioSplitPatches,
   buildClipDeletePatches,
@@ -151,7 +152,7 @@ export function buildRenameClipPatches(
 }
 
 export function projectMaxBeat(project: Project): Beat {
-  return projectEndBeat(project.lengthBars, project.timeSignature.beatsPerBar);
+  return projectEndBeat(project.lengthBars, barBeats(project.timeSignature));
 }
 
 export function buildMoveClipsPatches(

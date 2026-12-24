@@ -7,7 +7,7 @@ describe("metronomeClicksInWindow", () => {
       transportOriginBeat: 0,
       fromBeat: 0,
       untilBeat: 8,
-      beatsPerBar: 4,
+      timeSignature: { beatsPerBar: 4, beatUnit: 4 },
       secondsPerBeat: 0.5,
     });
 
@@ -19,12 +19,29 @@ describe("metronomeClicksInWindow", () => {
     ]);
   });
 
+  it("clicks eighth notes in 6/8, six to a bar", () => {
+    const clicks = metronomeClicksInWindow({
+      transportOriginBeat: 0,
+      fromBeat: 0.75,
+      untilBeat: 4,
+      timeSignature: { beatsPerBar: 6, beatUnit: 8 },
+      secondsPerBeat: 0.5,
+    });
+
+    expect(clicks.map((click) => click.transportTimeSeconds)).toEqual([
+      0.5, 0.75, 1, 1.25, 1.5, 1.75,
+    ]);
+    expect(clicks.map((click) => click.accent)).toEqual([
+      false, false, false, false, true, false,
+    ]);
+  });
+
   it("accents every beat when the bar is one beat long", () => {
     const clicks = metronomeClicksInWindow({
       transportOriginBeat: 0,
       fromBeat: 0,
       untilBeat: 3,
-      beatsPerBar: 1,
+      timeSignature: { beatsPerBar: 1, beatUnit: 4 },
       secondsPerBeat: 1,
     });
 
@@ -37,7 +54,7 @@ describe("metronomeClicksInWindow", () => {
       transportOriginBeat: 2.2,
       fromBeat: 2.2,
       untilBeat: 6,
-      beatsPerBar: 4,
+      timeSignature: { beatsPerBar: 4, beatUnit: 4 },
       secondsPerBeat: 0.5,
     });
 
@@ -52,7 +69,7 @@ describe("metronomeClicksInWindow", () => {
       transportOriginBeat: 16,
       fromBeat: 16,
       untilBeat: 20,
-      beatsPerBar: 4,
+      timeSignature: { beatsPerBar: 4, beatUnit: 4 },
       secondsPerBeat: 0.5,
     });
 
@@ -65,7 +82,7 @@ describe("metronomeClicksInWindow", () => {
       transportOriginBeat: 0,
       fromBeat: 0,
       untilBeat: 4,
-      beatsPerBar: 4,
+      timeSignature: { beatsPerBar: 4, beatUnit: 4 },
       secondsPerBeat: 0.5,
       minimumTransportTimeSeconds: 1,
     });
@@ -80,7 +97,7 @@ describe("metronomeClicksInWindow", () => {
         transportOriginBeat: 0,
         fromBeat: 4,
         untilBeat: 4,
-        beatsPerBar: 4,
+        timeSignature: { beatsPerBar: 4, beatUnit: 4 },
         secondsPerBeat: 0.5,
       }),
     ).toEqual([]);
@@ -89,7 +106,7 @@ describe("metronomeClicksInWindow", () => {
         transportOriginBeat: 0,
         fromBeat: 0,
         untilBeat: 4,
-        beatsPerBar: 0,
+        timeSignature: { beatsPerBar: 0, beatUnit: 4 },
         secondsPerBeat: 0.5,
       }),
     ).toEqual([]);
@@ -98,7 +115,7 @@ describe("metronomeClicksInWindow", () => {
         transportOriginBeat: 0,
         fromBeat: 0,
         untilBeat: 4,
-        beatsPerBar: 4,
+        timeSignature: { beatsPerBar: 4, beatUnit: 4 },
         secondsPerBeat: 0,
       }),
     ).toEqual([]);

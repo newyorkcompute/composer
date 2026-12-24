@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { useCallback, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EditorButton } from "@/components/ui/editor-chrome";
@@ -71,7 +72,7 @@ export function TrackAutomationPopover({
   const lockedNoteRef = useRef<HTMLParagraphElement>(null);
   const { snapMode } = useArrangementSession();
   const groups = listAutomationTargets(track.inserts);
-  const endBeat = projectEndBeat(project.lengthBars, project.timeSignature.beatsPerBar);
+  const endBeat = projectEndBeat(project.lengthBars, barBeats(project.timeSignature));
   const readOnly = track.locked;
 
   const getInitialFocus = useCallback(
@@ -87,7 +88,7 @@ export function TrackAutomationPopover({
       const beat = snapBeatForMode(
         Math.min(endBeat, Math.max(0, playbackEngine.getCurrentBeat())),
         snapMode,
-        project.timeSignature.beatsPerBar,
+        barBeats(project.timeSignature),
       );
       const baseValue = automationBaseValue(track, target);
       const value = evaluateAutomationAtBeat({
@@ -106,7 +107,7 @@ export function TrackAutomationPopover({
       });
       showAutomationLane(track.id, target, [pointId]);
     },
-    [dispatch, endBeat, project.timeSignature.beatsPerBar, readOnly, snapMode, track],
+    [dispatch, endBeat, project.timeSignature, readOnly, snapMode, track],
   );
 
   const shownTarget = isLaneVisible ? activeTarget : null;

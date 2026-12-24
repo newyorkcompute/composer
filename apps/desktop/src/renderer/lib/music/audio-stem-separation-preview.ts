@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import type { MusicStemSeparationSuccess } from "../../../shared/music-stem-separation-schema";
 import {
   assembleClipGenerationMetadata,
@@ -91,7 +92,7 @@ export function buildAudioStemSeparationPreviewResult(input: {
   const barRange = beatsToBarRange(
     input.sourceClip.startBeat,
     input.sourceClip.durationBeats,
-    input.project.timeSignature.beatsPerBar,
+    barBeats(input.project.timeSignature),
   );
   const musicLengthMs = beatsToMilliseconds(
     input.sourceClip.durationBeats,

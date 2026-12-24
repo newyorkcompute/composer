@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { describe, expect, it } from "vitest";
 import { createDefaultTrackInserts, createTrackInsert } from "@composer/desktop/shared/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
@@ -458,7 +459,7 @@ describe("buildBounceSchedule", () => {
     expect(event.playbackRate).toBeGreaterThan(1);
     expect(event.outputDurationSeconds).toBeLessThanOrEqual(event.requestedOutputDurationSeconds);
 
-    const projectEndBeat = project.lengthBars * project.timeSignature.beatsPerBar;
+    const projectEndBeat = project.lengthBars * barBeats(project.timeSignature);
     const liveEvent = audioLookaheadScheduleEvent(
       clip.startBeat,
       clip.durationBeats,

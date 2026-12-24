@@ -1080,7 +1080,7 @@ class PlaybackEngine {
         transportOriginBeat: window.originBeat - window.originSeconds / secondsPerBeat,
         fromBeat: window.fromBeat,
         untilBeat: window.untilBeat,
-        beatsPerBar: project.timeSignature.beatsPerBar,
+        timeSignature: project.timeSignature,
         secondsPerBeat,
         minimumTransportTimeSeconds: transport.seconds - 1e-4,
       }),
@@ -1095,7 +1095,7 @@ class PlaybackEngine {
         transportOriginBeat: 0,
         fromBeat: 0,
         untilBeat: beats,
-        beatsPerBar: project.timeSignature.beatsPerBar,
+        timeSignature: project.timeSignature,
         secondsPerBeat: 60 / project.tempo,
       }),
     );

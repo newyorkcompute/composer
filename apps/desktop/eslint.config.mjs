@@ -6,6 +6,13 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import { tailwind4 } from "tailwind-csstree";
 import tseslint from "typescript-eslint";
 
+// In 6/8 that field is 6, while a bar is 3 of the quarter notes positions are stored in.
+const barLengthFromField = [
+  "MemberExpression[property.name=beatsPerBar][object.property.name=timeSignature]",
+  "MemberExpression[property.name=beatsPerBar][object.name=timeSignature]",
+  "VariableDeclarator[init.property.name=timeSignature] > ObjectPattern > Property[key.name=beatsPerBar]",
+].map((selector) => ({ selector, message: "Use barBeats(timeSignature) for the length of a bar." }));
+
 export default defineConfig([
   {
     files: ["**/*.{js,mjs,ts,tsx}"],
@@ -82,6 +89,7 @@ export default defineConfig([
             "JSXOpeningElement[name.name=/^(button|input|select|textarea)$/]",
           message: "Use a component from @/components/ui instead.",
         },
+        ...barLengthFromField,
       ],
     },
   },
@@ -97,6 +105,7 @@ export default defineConfig([
             "Literal[value=/^(#([0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})|(rgb|hsl)a?[(](?!0 0 0|255 255 255).*)$/i]",
           message: "Read a color token from globals.css instead.",
         },
+        ...barLengthFromField,
       ],
     },
   },

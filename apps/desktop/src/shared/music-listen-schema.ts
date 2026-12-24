@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { musicRequestIdSchema } from "./music-generation-schema";
+import { timeSignatureLabelSchema } from "./time-signature";
 
 /** Gemini mixes to mono and lowers the quality anyway, so send no more than it uses. */
 export const LISTEN_SAMPLE_RATE = 24_000;
@@ -18,7 +19,7 @@ export const musicListenRequestSchema = z
       }),
     /** Gemini names chords well when it knows the grid, and guesses tempo badly. */
     tempoBpm: z.number().positive().max(400),
-    beatsPerBar: z.number().int().positive().max(32),
+    timeSignature: timeSignatureLabelSchema,
     bars: z.number().int().positive(),
     /** The user agreed to upload the audio and pay for the request. */
     confirmUpload: z.literal(true),

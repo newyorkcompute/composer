@@ -19,39 +19,45 @@ const beatTimes = (bpm: number, beats: number, offset = 0) =>
 
 describe("detectLoopTempo", () => {
   it("reads the tempo of a loop cut to whole bars from its length, even a pad", () => {
-    expect(detectLoopTempo(audio((16 * 60) / 123))).toEqual({ bpm: 123, beats: 16 });
-    expect(detectLoopTempo(audio((32 * 60) / 126))).toEqual({ bpm: 126, beats: 32 });
+    expect(detectLoopTempo(audio((16 * 60) / 123), 4)).toEqual({ bpm: 123, beats: 16 });
+    expect(detectLoopTempo(audio((32 * 60) / 126), 4)).toEqual({ bpm: 126, beats: 32 });
   });
 
   it("allows for MP3 padding when the hits agree with the length", () => {
     const loop = audio((16 * 60) / 123 + 0.05, beatTimes(123, 16, 0.025));
-    expect(detectLoopTempo(loop)).toEqual({ bpm: 123, beats: 16 });
+    expect(detectLoopTempo(loop, 4)).toEqual({ bpm: 123, beats: 16 });
   });
 
   it("leaves one-shots, round lengths and ragged recordings alone", () => {
-    expect(detectLoopTempo(audio(0))).toBeNull();
-    expect(detectLoopTempo(audio(0.6, [0]))).toBeNull();
+    expect(detectLoopTempo(audio(0), 4)).toBeNull();
+    expect(detectLoopTempo(audio(0.6, [0]), 4)).toBeNull();
     // One bar at 123 BPM, 10 and 7.5 seconds all match a whole BPM by chance.
-    expect(detectLoopTempo(audio((4 * 60) / 123, [0]))).toBeNull();
-    expect(detectLoopTempo(audio(10))).toBeNull();
-    expect(detectLoopTempo(audio(7.5))).toBeNull();
-    expect(detectLoopTempo(audio(5.3, beatTimes(123, 10)))).toBeNull();
+    expect(detectLoopTempo(audio((4 * 60) / 123, [0]), 4)).toBeNull();
+    expect(detectLoopTempo(audio(10), 4)).toBeNull();
+    expect(detectLoopTempo(audio(7.5), 4)).toBeNull();
+    expect(detectLoopTempo(audio(5.3, beatTimes(123, 10)), 4)).toBeNull();
   });
 
   it("accepts a one-bar or round-length loop when its hits keep time", () => {
-    expect(detectLoopTempo(audio((4 * 60) / 123, beatTimes(246, 8)))).toEqual({
+    expect(detectLoopTempo(audio((4 * 60) / 123, beatTimes(246, 8)), 4)).toEqual({
       bpm: 123,
       beats: 4,
     });
-    expect(detectLoopTempo(audio(8, beatTimes(120, 16)))).toEqual({ bpm: 120, beats: 16 });
+    expect(detectLoopTempo(audio(8, beatTimes(120, 16)), 4)).toEqual({ bpm: 120, beats: 16 });
+  });
+
+  it("reads a loop in 3/4 as bars of three beats", () => {
+    const loop = audio((12 * 60) / 123);
+    expect(detectLoopTempo(loop, 3)).toEqual({ bpm: 123, beats: 12 });
+    expect(detectLoopTempo(loop, 4)).not.toEqual({ bpm: 123, beats: 12 });
   });
 
   it("trusts a tempo in the name", () => {
-    expect(detectLoopTempo({ ...audio(7), name: "Drums_120bpm" })).toEqual({
+    expect(detectLoopTempo({ ...audio(7), name: "Drums_120bpm" }, 4)).toEqual({
       bpm: 120,
       beats: 14,
     });
-    expect(detectLoopTempo({ ...audio(0.4), name: "Kick 120 BPM" })).toBeNull();
+    expect(detectLoopTempo({ ...audio(0.4), name: "Kick 120 BPM" }, 4)).toBeNull();
   });
 });
 

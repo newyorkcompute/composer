@@ -1,3 +1,9 @@
+import {
+  barBeats,
+  countedBeatLength,
+  type TimeSignature,
+} from "@composer/desktop/shared/time-signature";
+
 export const DEFAULT_PIXELS_PER_BEAT = 24;
 export const DEFAULT_TRACK_ROW_HEIGHT = 60;
 
@@ -56,20 +62,31 @@ export function pointerToSeekBeat(
   return clampBeat(pxToBeat(contentPx, pixelsPerBeat), maxBeat);
 }
 
-export function formatSeekAriaValue(beat: number, beatsPerBar: number): string {
-  const bar = Math.floor(beat / beatsPerBar) + 1;
-  const beatInBar = Math.floor(beat % beatsPerBar) + 1;
-  return `Bar ${bar}, beat ${beatInBar}`;
+/** The bar and the beat in it, both counted from 1. */
+export function barAndBeat(
+  beat: number,
+  timeSignature: TimeSignature,
+): { bar: number; beat: number } {
+  const barLength = barBeats(timeSignature);
+  return {
+    bar: Math.floor(beat / barLength) + 1,
+    beat: Math.floor((beat % barLength) / countedBeatLength(timeSignature)) + 1,
+  };
+}
+
+export function formatSeekAriaValue(projectBeat: number, timeSignature: TimeSignature): string {
+  const { bar, beat } = barAndBeat(projectBeat, timeSignature);
+  return `Bar ${bar}, beat ${beat}`;
 }
 
 export function stepSeekBeat(
   currentBeat: number,
   direction: -1 | 1,
-  beatsPerBar: number,
+  timeSignature: TimeSignature,
   maxBeat: number,
   step: "beat" | "bar" = "beat",
 ): number {
-  const delta = step === "bar" ? beatsPerBar : 1;
+  const delta = step === "bar" ? barBeats(timeSignature) : countedBeatLength(timeSignature);
   return clampBeat(currentBeat + direction * delta, maxBeat);
 }
 
@@ -190,14 +207,15 @@ const MIN_GRID_STEP_PX = 6;
 /** Piano roll grid: a line per beat, and fainter lines for finer snap steps with room to show. */
 export function beatGridBackground(
   pixelsPerBeat: number,
+  beatLength: number,
   snapBeats: number | null = null,
 ): string {
   const gridLine = (period: number, color: string) => {
     const lineStart = Math.max(0, period - 1);
     return `repeating-linear-gradient(90deg, transparent 0, transparent ${lineStart}px, ${color} ${lineStart}px, ${color} ${period}px)`;
   };
-  const beatLines = gridLine(pixelsPerBeat, "var(--border-subtle)");
-  if (snapBeats === null || snapBeats >= 1) return beatLines;
+  const beatLines = gridLine(beatLength * pixelsPerBeat, "var(--border-subtle)");
+  if (snapBeats === null || snapBeats >= beatLength) return beatLines;
 
   const stepPx = snapBeats * pixelsPerBeat;
   if (stepPx < MIN_GRID_STEP_PX) return beatLines;
@@ -208,21 +226,21 @@ export function beatGridBackground(
   return `${beatLines}, ${stepLines}`;
 }
 
-export function barGridBackground(beatsPerBar: number, pixelsPerBeat: number): string {
+export function barGridBackground(timeSignature: TimeSignature, pixelsPerBeat: number): string {
   const gridLine = (period: number, color: string) => {
     const scaledPeriod = `calc(${period}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
     const lineStart = `calc(${period}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1) - 1px)`;
     return `repeating-linear-gradient(90deg, transparent 0, transparent ${lineStart}, ${color} ${lineStart}, ${color} ${scaledPeriod})`;
   };
 
-  const barPeriod = beatsPerBar * pixelsPerBeat;
-  const beatPeriod = pixelsPerBeat;
+  const barPeriod = barBeats(timeSignature) * pixelsPerBeat;
+  const beatPeriod = countedBeatLength(timeSignature) * pixelsPerBeat;
   const sixteenthPeriod = pixelsPerBeat / 4;
   const layers = [
     gridLine(barPeriod, "color-mix(in oklab, var(--color-grid-line) 48%, transparent)"),
   ];
 
-  if (pixelsPerBeat >= 12) {
+  if (beatPeriod >= 12) {
     layers.push(
       gridLine(beatPeriod, "color-mix(in oklab, var(--color-grid-line) 26%, transparent)"),
     );

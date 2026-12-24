@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { formatBars } from "@composer/desktop/shared/format-bars";
 import type { AudioClip, AudioTrack, BarRange, Project } from "@/lib/project";
 
@@ -34,7 +35,7 @@ export function layerBarRange(
   track: AudioTrack,
   project: Project,
 ): BarRange {
-  const { beatsPerBar } = project.timeSignature;
+  const beatsPerBar = barBeats(project.timeSignature);
   const barsOf = ({ startBeat, durationBeats }: AudioClip): BarRange => ({
     startBar: Math.floor(startBeat / beatsPerBar + 1e-6),
     endBar: Math.ceil((startBeat + durationBeats) / beatsPerBar - 1e-6),

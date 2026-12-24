@@ -59,6 +59,7 @@ const TOOL_LABELS: Record<string, string> = {
   updateSection: "Editing sections",
   removeSection: "Editing sections",
   setTempo: "Setting tempo",
+  setTimeSignature: "Setting time signature",
   setKey: "Setting key",
   setScale: "Setting scale",
 };

@@ -1,3 +1,4 @@
+import { barBeats, timeSignatureLabel } from "@composer/desktop/shared/time-signature";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import {
   LISTEN_MAX_SECONDS,
@@ -76,7 +77,7 @@ export async function runListenToAudio(
   const heard = await invokeMusicListen(
     {
       tempoBpm: project.tempo,
-      beatsPerBar: project.timeSignature.beatsPerBar,
+      timeSignature: timeSignatureLabel(project.timeSignature),
       bars: barRange.endBar - barRange.startBar,
       confirmUpload: true,
     },
@@ -128,7 +129,7 @@ function clipTarget(
   clipId: string,
   requested?: BarRange,
 ): ListenTarget | { error: string } {
-  const { beatsPerBar } = project.timeSignature;
+  const beatsPerBar = barBeats(project.timeSignature);
   for (const track of project.tracks) {
     if (track.kind !== "audio") continue;
     const clip = track.clips.find(({ id }) => id === clipId);

@@ -47,6 +47,12 @@ describe("recordToolChanges", () => {
 
   it("names tempo, key and sections", async () => {
     const { run } = setup();
+    expect(await run("setTimeSignature", { timeSignature: "2/4" })).toContain(
+      "Time signature 4/4 → 2/4",
+    );
+    expect(await run("setTimeSignature", { timeSignature: "4/4" })).toContain(
+      "Time signature 2/4 → 4/4",
+    );
     expect(await run("setTempo", { tempo: 93 })).toEqual([
       `Tempo ${DEMO_PROJECT.tempo} → 93 BPM`,
     ]);

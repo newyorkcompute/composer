@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
@@ -89,7 +90,7 @@ export function AudioEditor({
     return resolveInpaintTargetForClip({
       clip: selectedClip,
       tempoBpm: project.tempo,
-      beatsPerBar: project.timeSignature.beatsPerBar,
+      beatsPerBar: barBeats(project.timeSignature),
       selectionBarRange: project.selection.barRange,
     });
   }, [
@@ -97,7 +98,7 @@ export function AudioEditor({
     isPreviewClip,
     project.selection.barRange,
     project.tempo,
-    project.timeSignature.beatsPerBar,
+    project.timeSignature,
     selectedClip,
   ]);
 
@@ -112,7 +113,7 @@ export function AudioEditor({
     return resolveReferenceConditioningTargetForClip({
       clip: selectedClip,
       tempoBpm: project.tempo,
-      beatsPerBar: project.timeSignature.beatsPerBar,
+      beatsPerBar: barBeats(project.timeSignature),
       selectionBarRange: project.selection.barRange,
     });
   }, [
@@ -120,7 +121,7 @@ export function AudioEditor({
     isPreviewClip,
     project.selection.barRange,
     project.tempo,
-    project.timeSignature.beatsPerBar,
+    project.timeSignature,
     selectedClip,
   ]);
 
@@ -250,7 +251,7 @@ export function AudioEditor({
           <AudioEditorClipContent
             clip={selectedClip}
             tempoBpm={project.tempo}
-            beatsPerBar={project.timeSignature.beatsPerBar}
+            beatsPerBar={barBeats(project.timeSignature)}
             barRange={project.selection.barRange}
             accentColor={findTrackHeaderAccentColor(
               selectedClipContext?.trackId,

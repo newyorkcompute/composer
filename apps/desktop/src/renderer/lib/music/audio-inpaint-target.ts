@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import type { AudioClip, BarRange, Project, TrackId } from "@/lib/project";
 import type { AudioInpaintTarget } from "./audio-inpaint-preview";
 import { resolveInpaintTargetForClip } from "./inpaint-selection";
@@ -43,7 +44,7 @@ export function reconcileAudioInpaintTarget(
   const synced = resolveInpaintTargetForClip({
     clip: located.clip,
     tempoBpm: project.tempo,
-    beatsPerBar: project.timeSignature.beatsPerBar,
+    beatsPerBar: barBeats(project.timeSignature),
     selectionBarRange: selection.barRange,
   });
   if (!synced) {

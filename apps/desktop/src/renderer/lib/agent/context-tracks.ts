@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import type { BarRange, Project, Track } from "@/lib/project";
 import type { TrackSummary } from "@composer/desktop/shared/project-context-schema";
 import {
@@ -12,8 +13,8 @@ function clipOverlapsBarRange(
   timeSignature: Project["timeSignature"],
 ): boolean {
   const clipEnd = clipStartBeat + clipDurationBeats;
-  const startBeat = barRange.startBar * timeSignature.beatsPerBar;
-  const endBeat = barRange.endBar * timeSignature.beatsPerBar;
+  const startBeat = barRange.startBar * barBeats(timeSignature);
+  const endBeat = barRange.endBar * barBeats(timeSignature);
   return clipStartBeat < endBeat && clipEnd > startBeat;
 }
 

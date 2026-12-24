@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import type { Project } from "./types";
 
 /**
@@ -10,7 +11,7 @@ export function endAtLastClip(project: Project): Project {
   );
   if (clipEnds.length === 0) return project;
   const lastBar = Math.ceil(
-    Math.max(...clipEnds) / project.timeSignature.beatsPerBar - 1e-6,
+    Math.max(...clipEnds) / barBeats(project.timeSignature) - 1e-6,
   );
   return { ...project, lengthBars: Math.min(project.lengthBars, lastBar) };
 }

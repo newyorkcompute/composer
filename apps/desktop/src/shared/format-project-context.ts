@@ -107,6 +107,7 @@ export function formatProjectContext(
     `Current project snapshot (scope fingerprint=${context.scopeFingerprint}; prior tool outputs with a different fingerprint are stale—call getProjectOverview / getMidiNotes again before surgical edits):`,
     `Project: ${context.name}`,
     `Tempo: ${context.tempo} BPM`,
+    `Time signature: ${context.timeSignature}`,
     `Key/scale: ${context.key} ${context.scale}`,
     `Selection scope: ${scope}`,
     `Selected tracks: ${selectedTracks}${context.selectedTracksTruncated ? " (truncated)" : ""}`,

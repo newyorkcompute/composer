@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import {
   MAX_AGENT_ANALYSIS_JSON_CHARS,
   type AudioAnalysisResult,
@@ -162,7 +163,7 @@ export async function runAnalyzeAudioTool(
     clip: clipContext,
     timeline: {
       tempoBpm: project.tempo,
-      beatsPerBar: project.timeSignature.beatsPerBar,
+      beatsPerBar: barBeats(project.timeSignature),
       barRange,
     },
     namespace: cache.getNamespace(),
@@ -188,7 +189,7 @@ export async function runAnalyzeAudioTool(
         clip: clipContext,
         timeline: {
           tempoBpm: project.tempo,
-          beatsPerBar: project.timeSignature.beatsPerBar,
+          beatsPerBar: barBeats(project.timeSignature),
           barRange,
         },
         namespace: cache.getNamespace(),

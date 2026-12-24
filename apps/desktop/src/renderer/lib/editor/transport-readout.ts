@@ -1,4 +1,5 @@
-import { beatsToBars, type TimeSignature } from "@/lib/project";
+import type { TimeSignature } from "@/lib/project";
+import { barAndBeat } from "./zoom";
 
 export type TransportBeatDigits = {
   bar: string;
@@ -10,10 +11,6 @@ export function transportBeatDigits(
   projectBeat: number,
   timeSignature: TimeSignature,
 ): TransportBeatDigits {
-  const currentBar = Math.floor(beatsToBars(projectBeat, timeSignature));
-  const { beatsPerBar } = timeSignature;
-  return {
-    bar: String(currentBar + 1).padStart(2, "0"),
-    beat: String(Math.floor((projectBeat % beatsPerBar) + 1)).padStart(2, "0"),
-  };
+  const { bar, beat } = barAndBeat(projectBeat, timeSignature);
+  return { bar: String(bar).padStart(2, "0"), beat: String(beat).padStart(2, "0") };
 }

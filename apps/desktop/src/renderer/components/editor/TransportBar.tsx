@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats, timeSignatureLabel } from "@composer/desktop/shared/time-signature";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -27,7 +28,7 @@ import type { RecordingKind } from "@/lib/editor/record-apply";
 import { transportBeatDigits } from "@/lib/editor/transport-readout";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import { compactScaleLabel, scaleLabel } from "@/lib/music/scale-labels";
-import { barsToBeats } from "@/lib/project";
+import { barsToBeats, type TimeSignature } from "@/lib/project";
 import {
   TransportBounceProgress,
   TransportBrowserToggle,
@@ -69,7 +70,7 @@ function TransportBeatReadout({
   projectKey: string;
   scaleLabelText: string;
   compactScaleLabelText: string;
-  timeSignature: { beatsPerBar: number; beatUnit: number };
+  timeSignature: TimeSignature;
   settingsOpen: boolean;
   onTempoClick: () => void;
   onSettingsOpenChange: (open: boolean) => void;
@@ -77,6 +78,7 @@ function TransportBeatReadout({
   const barRef = useRef<HTMLSpanElement>(null);
   const beatRef = useRef<HTMLSpanElement>(null);
   const lastDigitsRef = useRef<{ bar: string; beat: string } | null>(null);
+  const meter = timeSignatureLabel(timeSignature);
   const initialDigits = transportBeatDigits(playbackEngine.getCurrentBeat(), timeSignature);
 
   useLayoutEffect(() => {
@@ -111,6 +113,16 @@ function TransportBeatReadout({
           aria-label={`Tempo ${tempo} BPM. Open project settings`}
         >
           {tempo} BPM
+        </EditorButton>
+        <span className="editor-transport-readout-sep" aria-hidden>
+          ·
+        </span>
+        <EditorButton
+          editor="transport-tempo"
+          onClick={onTempoClick}
+          aria-label={`Time signature ${meter}. Open project settings`}
+        >
+          {meter}
         </EditorButton>
       </span>
       <span className="editor-transport-readout-key">
@@ -172,7 +184,7 @@ export function TransportBar({
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
-  const { beatsPerBar } = project.timeSignature;
+  const beatsPerBar = barBeats(project.timeSignature);
   const projectEndBeat = barsToBeats(project.lengthBars, project.timeSignature);
 
   const handleTransportToggle = () => {

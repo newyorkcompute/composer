@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import type { InpaintClipContext } from "@composer/desktop/shared/music-inpaint-range";
 import type { AudioClip, Project } from "@/lib/project";
 import { toInpaintClipContext } from "./inpaint-selection";
@@ -16,7 +17,7 @@ export function captureInpaintSourceSnapshot(
     ...toInpaintClipContext(clip),
     assetPath: clip.assetPath,
     tempoBpm: project.tempo,
-    beatsPerBar: project.timeSignature.beatsPerBar,
+    beatsPerBar: barBeats(project.timeSignature),
   };
 }
 
@@ -35,7 +36,7 @@ export function inpaintSourceSnapshotMatches(
     snapshot.sourceOffsetBeats === current.sourceOffsetBeats &&
     snapshot.sourceSecondsPerBeat === current.sourceSecondsPerBeat &&
     snapshot.tempoBpm === project.tempo &&
-    snapshot.beatsPerBar === project.timeSignature.beatsPerBar
+    snapshot.beatsPerBar === barBeats(project.timeSignature)
   );
 }
 

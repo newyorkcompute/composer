@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import {
   buildImportedAudioApply,
   buildMidiFileApply,
@@ -96,7 +97,7 @@ function placeImport(
   fitted: { startBeat: Beat; durationBeats: Beat } | null;
   extend: ProjectPatch[];
 } {
-  const { beatsPerBar } = project.timeSignature;
+  const beatsPerBar = barBeats(project.timeSignature);
   const fitted = fitClipWithinProject(
     startBeat,
     durationBeats,
@@ -152,14 +153,14 @@ export function applyImportedMidi(
 
   const project = deps.getProject();
   const startBeat = importStartBeat(project, options);
-  const { parts, tempo, caveats } = readMidiFile(imported.data, project, startBeat);
+  const { parts, tempo, timeSignature, caveats } = readMidiFile(imported.data, project, startBeat);
   if (project.tracks.length + parts.length > MAX_PROJECT_TRACKS) {
     throw new MidiImportError(
       `"${imported.name}" has ${parts.length} tracks, and a project can hold ${MAX_PROJECT_TRACKS} in total.`,
     );
   }
   const { fitted, extend } = placeImport(
-    project,
+    { ...project, timeSignature },
     startBeat,
     Math.max(...parts.map((part) => part.durationBeats)),
   );
@@ -176,16 +177,23 @@ export function applyImportedMidi(
   });
   const setTempo: ProjectPatch[] =
     tempo === project.tempo ? [] : [{ type: "setTempo", tempo }];
+  const setTimeSignature: ProjectPatch[] =
+    timeSignature === project.timeSignature
+      ? []
+      : [{ type: "setTimeSignature", timeSignature }];
   deps.dispatch({
     type: "COMMIT_PATCHES",
-    patches: [...setTempo, ...extend, ...patches],
+    patches: [...setTempo, ...setTimeSignature, ...extend, ...patches],
   });
   deps.dispatch({ type: "SET_SELECTION", selection });
   return { placement, caveat: describeCaveats(imported.name, caveats) };
 }
 
 /** Measure staged audio and match it to the tempo if it is a loop. */
-async function measureImportedAudio(imported: ImportedAudioFile, tempo: number) {
+async function measureImportedAudio(
+  imported: ImportedAudioFile,
+  { tempo, timeSignature }: Pick<Project, "tempo" | "timeSignature">,
+) {
   let durationBeats: Beat;
   try {
     durationBeats = await loadAudioDurationBeats(imported.url, tempo);
@@ -203,6 +211,7 @@ async function measureImportedAudio(imported: ImportedAudioFile, tempo: number) 
       durationSeconds: (durationBeats * 60) / tempo,
     },
     tempo,
+    barBeats(timeSignature),
   ).catch(() => null);
   return {
     durationBeats: loop?.durationBeats ?? durationBeats,
@@ -217,7 +226,7 @@ export async function applyImportedAudio(
   deps: EditorFileImportDeps,
 ): Promise<{ trackId: TrackId; startBeat: Beat; durationBeats: Beat }> {
   try {
-    const audio = await measureImportedAudio(imported, deps.getProject().tempo);
+    const audio = await measureImportedAudio(imported, deps.getProject());
     assertNotStale(token, deps);
 
     const project = deps.getProject();

@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import {
   useCallback,
   useEffect,
@@ -334,7 +335,7 @@ export function useEditorShell(params: {
     if (!arrangementReady) return;
     const maxBeat = projectEndBeat(
       project.lengthBars,
-      project.timeSignature.beatsPerBar,
+      barBeats(project.timeSignature),
     );
     const clipViewportWidth = clipScrollRef.current?.clientWidth ?? 0;
     if (maxBeat <= 0 || clipViewportWidth <= 0) return;
@@ -351,7 +352,7 @@ export function useEditorShell(params: {
     composerOpen,
     composerWidth,
     project.lengthBars,
-    project.timeSignature.beatsPerBar,
+    project.timeSignature,
     setMinPixelsPerBeat,
     trackHeaderWidth,
     viewport.width,
@@ -390,12 +391,12 @@ export function useEditorShell(params: {
 
     const left = Math.max(
       0,
-      barToPx(startBar - 1, project.timeSignature.beatsPerBar, pixelsPerBeat),
+      barToPx(startBar - 1, barBeats(project.timeSignature), pixelsPerBeat),
     );
     if (timelineScrollRef.current) timelineScrollRef.current.scrollLeft = left;
     if (clipScrollRef.current) clipScrollRef.current.scrollLeft = left;
     didSetInitialScroll.current = true;
-  }, [project.selection.barRange, project.timeSignature.beatsPerBar, pixelsPerBeat]);
+  }, [project.selection.barRange, project.timeSignature, pixelsPerBeat]);
 
   useLayoutEffect(() => {
     const clipEl = clipScrollRef.current;

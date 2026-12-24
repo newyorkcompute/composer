@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
 import { computeAudioClipPlaybackTiming } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { MAX_CLIP_TAKES } from "@composer/desktop/shared/clip-take-assets";
@@ -52,7 +53,7 @@ export function resolveTakeClip(
 
 /** The whole bars a clip plays before it repeats. */
 export function takeBarRange(clip: AudioClip, project: Project): BarRange {
-  const { beatsPerBar } = project.timeSignature;
+  const beatsPerBar = barBeats(project.timeSignature);
   const endBeat = clip.startBeat + sourceDurationForAudioClip(clip);
   return {
     startBar: Math.floor(clip.startBeat / beatsPerBar + 1e-6),

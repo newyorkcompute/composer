@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import {
   alignmentModeLabel,
   formatSignedDriftLabel,
@@ -60,7 +61,7 @@ function summarizePatches(
   let clipCount = 0;
   let minBar: number | null = null;
   let maxBar: number | null = null;
-  const beatsPerBar = project.timeSignature.beatsPerBar;
+  const beatsPerBar = barBeats(project.timeSignature);
 
   for (const patch of patches) {
     if (

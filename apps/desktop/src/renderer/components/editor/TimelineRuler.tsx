@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { useCallback, useMemo, useRef } from "react";
 import {
   barToPx,
@@ -21,16 +22,16 @@ import { usePlayback } from "@/hooks/usePlayback";
 import { useImperativePlayhead } from "@/hooks/useImperativePlayhead";
 import { useTimelineRulerDrag } from "@/hooks/useTimelineRulerDrag";
 import { playbackEngine } from "@/lib/audio/playback-engine";
-import { barsToBeats } from "@/lib/project";
+import { barsToBeats, type TimeSignature } from "@/lib/project";
 
 function TimelineRulerPlayhead({
   rulerRef,
   pixelsPerBeat,
-  beatsPerBar,
+  timeSignature,
 }: {
   rulerRef: React.RefObject<HTMLDivElement | null>;
   pixelsPerBeat: number;
-  beatsPerBar: number;
+  timeSignature: TimeSignature;
 }) {
   const playheadRef = useRef<HTMLDivElement>(null);
   const onBeat = useCallback(
@@ -38,9 +39,9 @@ function TimelineRulerPlayhead({
       const el = rulerRef.current;
       if (!el) return;
       el.setAttribute("aria-valuenow", String(projectBeat));
-      el.setAttribute("aria-valuetext", formatSeekAriaValue(projectBeat, beatsPerBar));
+      el.setAttribute("aria-valuetext", formatSeekAriaValue(projectBeat, timeSignature));
     },
-    [beatsPerBar, rulerRef],
+    [rulerRef, timeSignature],
   );
   useImperativePlayhead(playheadRef, { pixelsPerBeat, onBeat });
 
@@ -63,8 +64,9 @@ export function TimelineRuler() {
     setCycleEnabled,
     toggleCycle,
   } = useArrangementSession();
-  const { beatsPerBar } = project.timeSignature;
-  const maxBeat = barsToBeats(project.lengthBars, project.timeSignature);
+  const { timeSignature } = project;
+  const beatsPerBar = barBeats(timeSignature);
+  const maxBeat = barsToBeats(project.lengthBars, timeSignature);
   const totalWidth = barToPx(project.lengthBars, beatsPerBar, pixelsPerBeat);
 
   const rulerRef = useRef<HTMLDivElement>(null);
@@ -143,7 +145,7 @@ export function TimelineRuler() {
           nextBeat = stepSeekBeat(
             playbackEngine.getCurrentBeat(),
             -1,
-            beatsPerBar,
+            timeSignature,
             maxBeat,
             e.shiftKey ? "bar" : "beat",
           );
@@ -152,7 +154,7 @@ export function TimelineRuler() {
           nextBeat = stepSeekBeat(
             playbackEngine.getCurrentBeat(),
             1,
-            beatsPerBar,
+            timeSignature,
             maxBeat,
             e.shiftKey ? "bar" : "beat",
           );
@@ -164,7 +166,7 @@ export function TimelineRuler() {
       e.preventDefault();
       seek(nextBeat);
     },
-    [beatsPerBar, maxBeat, seek],
+    [maxBeat, seek, timeSignature],
   );
 
   return (
@@ -181,7 +183,7 @@ export function TimelineRuler() {
         aria-valuemin={0}
         aria-valuemax={maxBeat}
         aria-valuenow={0}
-        aria-valuetext={formatSeekAriaValue(0, beatsPerBar)}
+        aria-valuetext={formatSeekAriaValue(0, timeSignature)}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -210,7 +212,7 @@ export function TimelineRuler() {
         <TimelineRulerPlayhead
           rulerRef={rulerRef}
           pixelsPerBeat={pixelsPerBeat}
-          beatsPerBar={beatsPerBar}
+          timeSignature={timeSignature}
         />
       </div>
 
@@ -246,7 +248,7 @@ export function TimelineRuler() {
             aria-valuemin={0}
             aria-valuemax={displayRange.endBeat}
             aria-valuenow={displayRange.startBeat}
-            aria-valuetext={formatSeekAriaValue(displayRange.startBeat, beatsPerBar)}
+            aria-valuetext={formatSeekAriaValue(displayRange.startBeat, timeSignature)}
             onPointerDown={(event) => beginCycleDrag(event, "start")}
             onKeyDown={(event) => handleCycleHandleKeyDown(event, "start")}
           />
@@ -273,7 +275,7 @@ export function TimelineRuler() {
             aria-valuemin={displayRange.startBeat}
             aria-valuemax={maxBeat}
             aria-valuenow={displayRange.endBeat}
-            aria-valuetext={formatSeekAriaValue(displayRange.endBeat, beatsPerBar)}
+            aria-valuetext={formatSeekAriaValue(displayRange.endBeat, timeSignature)}
             onPointerDown={(event) => beginCycleDrag(event, "end")}
             onKeyDown={(event) => handleCycleHandleKeyDown(event, "end")}
           />

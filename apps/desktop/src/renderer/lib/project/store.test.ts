@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
 import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
 import { describe, expect, it } from "vitest";
@@ -1542,7 +1543,7 @@ describe("track automation store actions", () => {
       point: { beat: 9999, value: 0.5 },
     });
     const endBeat =
-      state.committed.lengthBars * state.committed.timeSignature.beatsPerBar;
+      state.committed.lengthBars * barBeats(state.committed.timeSignature);
     expect(state.committed.tracks[0]?.automation[0]?.points[0]?.beat).toBe(endBeat);
   });
 

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -142,7 +143,7 @@ describe("useRecording", () => {
 
     const { result } = renderHook(() => useRecording());
     await act(() => result.current.toggleRecording());
-    expect(play).toHaveBeenCalledWith(DEMO_PROJECT.timeSignature.beatsPerBar);
+    expect(play).toHaveBeenCalledWith(barBeats(DEMO_PROJECT.timeSignature));
     expect(result.current.isRecording).toBe(true);
 
     await act(() => result.current.toggleRecording());

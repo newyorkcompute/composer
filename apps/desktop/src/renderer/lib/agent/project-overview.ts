@@ -1,3 +1,4 @@
+import { barBeats, timeSignatureLabel } from "@composer/desktop/shared/time-signature";
 import type { BarRange, Project } from "@/lib/project";
 import { buildScopedOverview } from "@/lib/agent/scoped-overview";
 import {
@@ -87,8 +88,8 @@ function clipOverlapsBarRange(
 ): boolean {
   const clipEnd = clipStartBeat + clipDurationBeats;
   const { startBeat, endBeat } = {
-    startBeat: barRange.startBar * timeSignature.beatsPerBar,
-    endBeat: barRange.endBar * timeSignature.beatsPerBar,
+    startBeat: barRange.startBar * barBeats(timeSignature),
+    endBeat: barRange.endBar * barBeats(timeSignature),
   };
   return clipStartBeat < endBeat && clipEnd > startBeat;
 }
@@ -279,7 +280,7 @@ export function buildProjectOverview(
     tempo: project.tempo,
     key: project.key,
     scale: project.scale,
-    timeSignature: `${project.timeSignature.beatsPerBar}/${project.timeSignature.beatUnit}`,
+    timeSignature: timeSignatureLabel(project.timeSignature),
     lengthBars: project.lengthBars,
     scopeFingerprint,
     scopedOverview: scopedOverviewSchema.parse(scopedOverview),

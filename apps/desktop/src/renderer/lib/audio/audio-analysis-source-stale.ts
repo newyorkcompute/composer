@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import type { BarRange } from "@/lib/project";
 import type { AudioClip, Project } from "@/lib/project";
 
@@ -26,7 +27,7 @@ export function captureAudioAnalysisSourceSnapshot(
     sourceOffsetBeats: clip.sourceOffsetBeats ?? 0,
     isReversed: clip.reversedFromBeats !== undefined,
     tempoBpm: project.tempo,
-    beatsPerBar: project.timeSignature.beatsPerBar,
+    beatsPerBar: barBeats(project.timeSignature),
     barRange: barRange ?? null,
   };
 }
@@ -51,7 +52,7 @@ export function audioAnalysisSourceSnapshotMatches(
     snapshot.sourceOffsetBeats === (clip.sourceOffsetBeats ?? 0) &&
     snapshot.isReversed === (clip.reversedFromBeats !== undefined) &&
     snapshot.tempoBpm === project.tempo &&
-    snapshot.beatsPerBar === project.timeSignature.beatsPerBar &&
+    snapshot.beatsPerBar === barBeats(project.timeSignature) &&
     barRangesEqual(snapshot.barRange, barRange ?? null)
   );
 }

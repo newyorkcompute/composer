@@ -17,9 +17,10 @@ export function projectHasExportableMidi(project: Project): boolean {
 export function exportProjectMidi(project: Project): ArrayBuffer {
   const midi = new Midi();
   midi.header.setTempo(project.tempo);
+  const written = project.timeSignature;
   midi.header.timeSignatures.push({
     ticks: 0,
-    timeSignature: [project.timeSignature.beatsPerBar, project.timeSignature.beatUnit],
+    timeSignature: [written.beatsPerBar, written.beatUnit],
     measures: 0,
   });
 

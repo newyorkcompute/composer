@@ -31,6 +31,9 @@ import {
   zoomPercent,
 } from "./zoom";
 
+const FOUR_FOUR = { beatsPerBar: 4, beatUnit: 4 };
+const SIX_EIGHT = { beatsPerBar: 6, beatUnit: 8 };
+
 describe("clampPixelsPerBeat", () => {
   it("clamps to the usable horizontal range", () => {
     expect(clampPixelsPerBeat(0.5)).toBe(MIN_PIXELS_PER_BEAT);
@@ -71,7 +74,7 @@ describe("beat/px conversions", () => {
 
 describe("beatGridBackground", () => {
   it("draws one vertical line per beat", () => {
-    const background = beatGridBackground(24);
+    const background = beatGridBackground(24, 1);
     expect(background).toContain("23px");
     expect(background).toContain("var(--border-subtle)");
     expect(background).toContain("repeating-linear-gradient");
@@ -81,9 +84,9 @@ describe("beatGridBackground", () => {
 describe("beatGridBackground with a snap grid", () => {
   it("adds lines for steps finer than a beat when they have room", () => {
     const lineCount = (snap: number, pixelsPerBeat = 48) =>
-      beatGridBackground(pixelsPerBeat, snap).match(/repeating-linear-gradient/g)?.length;
+      beatGridBackground(pixelsPerBeat, 1, snap).match(/repeating-linear-gradient/g)?.length;
     expect(lineCount(1 / 3)).toBe(2);
-    expect(beatGridBackground(48, 1 / 3)).toContain("16px");
+    expect(beatGridBackground(48, 1, 1 / 3)).toContain("16px");
     expect(lineCount(1)).toBe(1);
     expect(lineCount(1 / 8, 24)).toBe(1);
   });
@@ -91,7 +94,7 @@ describe("beatGridBackground with a snap grid", () => {
 
 describe("barGridBackground", () => {
   it("draws bar, beat, and sixteenth-note layers at normal zoom", () => {
-    const background = barGridBackground(4, 24);
+    const background = barGridBackground(FOUR_FOUR, 24);
 
     expect(background).toContain("96px");
     expect(background).toContain("24px");
@@ -100,10 +103,16 @@ describe("barGridBackground", () => {
     expect(background.match(/repeating-linear-gradient/g)).toHaveLength(3);
   });
 
+  it("draws 6/8 bars three quarter notes apart, with a line for each eighth", () => {
+    const background = barGridBackground(SIX_EIGHT, 24);
+    expect(background).toContain("72px");
+    expect(background).toContain("12px");
+  });
+
   it("removes fine grid layers while zooming out", () => {
-    const mediumZoom = barGridBackground(4, 16);
-    const farZoom = barGridBackground(4, 8);
-    const overviewZoom = barGridBackground(4, 1);
+    const mediumZoom = barGridBackground(FOUR_FOUR, 16);
+    const farZoom = barGridBackground(FOUR_FOUR, 8);
+    const overviewZoom = barGridBackground(FOUR_FOUR, 1);
 
     expect(mediumZoom.match(/repeating-linear-gradient/g)).toHaveLength(2);
     expect(farZoom.match(/repeating-linear-gradient/g)).toHaveLength(1);
@@ -250,16 +259,19 @@ describe("pointerToSeekBeat", () => {
 
 describe("stepSeekBeat", () => {
   it("steps by beat or bar within bounds", () => {
-    expect(stepSeekBeat(8, 1, 4, 32, "beat")).toBe(9);
-    expect(stepSeekBeat(8, -1, 4, 32, "bar")).toBe(4);
-    expect(stepSeekBeat(30, 1, 4, 32, "bar")).toBe(32);
-    expect(stepSeekBeat(1, -1, 4, 32, "beat")).toBe(0);
+    expect(stepSeekBeat(8, 1, FOUR_FOUR, 32, "beat")).toBe(9);
+    expect(stepSeekBeat(8, -1, FOUR_FOUR, 32, "bar")).toBe(4);
+    expect(stepSeekBeat(30, 1, FOUR_FOUR, 32, "bar")).toBe(32);
+    expect(stepSeekBeat(1, -1, FOUR_FOUR, 32, "beat")).toBe(0);
+    expect(stepSeekBeat(3, 1, SIX_EIGHT, 32, "beat")).toBe(3.5);
+    expect(stepSeekBeat(3, 1, SIX_EIGHT, 32, "bar")).toBe(6);
   });
 });
 
 describe("formatSeekAriaValue", () => {
   it("formats bar and beat for assistive text", () => {
-    expect(formatSeekAriaValue(0, 4)).toBe("Bar 1, beat 1");
-    expect(formatSeekAriaValue(9, 4)).toBe("Bar 3, beat 2");
+    expect(formatSeekAriaValue(0, FOUR_FOUR)).toBe("Bar 1, beat 1");
+    expect(formatSeekAriaValue(9, FOUR_FOUR)).toBe("Bar 3, beat 2");
+    expect(formatSeekAriaValue(5.5, SIX_EIGHT)).toBe("Bar 2, beat 6");
   });
 });

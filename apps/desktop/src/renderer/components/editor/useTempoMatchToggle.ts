@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { useCallback } from "react";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { projectEndBeat } from "@/lib/editor/clip-edit";
@@ -15,7 +16,7 @@ export function useTempoMatchToggle(
   const onToggleTempoMatch = useCallback(() => {
     if (!selected) return;
     const { clip, trackId } = selected;
-    const endBeat = projectEndBeat(lengthBars, timeSignature.beatsPerBar);
+    const endBeat = projectEndBeat(lengthBars, barBeats(timeSignature));
     dispatch({
       type: "COMMIT_PATCHES",
       patches: [
@@ -27,7 +28,7 @@ export function useTempoMatchToggle(
         },
       ],
     });
-  }, [dispatch, lengthBars, selected, tempo, timeSignature.beatsPerBar]);
+  }, [dispatch, lengthBars, selected, tempo, timeSignature]);
 
   return {
     tempoToggle: selected && isEditable ? tempoMatchToggle(selected.clip, tempo) : null,

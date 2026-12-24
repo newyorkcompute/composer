@@ -1,4 +1,10 @@
 import {
+  barBeats,
+  parseTimeSignature,
+  timeSignatureLabel,
+} from "@composer/desktop/shared/time-signature";
+import { withTimeSignature } from "./time-signature";
+import {
   applyPatches,
   cloneProject,
   insertTrackAfter,
@@ -485,6 +491,15 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       return withCommitted(state, (project) => ({ ...project, tempo }));
     }
 
+    case "SET_TIME_SIGNATURE": {
+      const label = timeSignatureLabel(action.timeSignature);
+      const timeSignature = parseTimeSignature(label);
+      if (!timeSignature || timeSignatureLabel(state.committed.timeSignature) === label) {
+        return state;
+      }
+      return withCommitted(state, (project) => withTimeSignature(project, timeSignature));
+    }
+
     case "SET_KEY": {
       if (!(NOTE_NAMES as readonly string[]).includes(action.key)) return state;
       if (state.committed.key === action.key) return state;
@@ -518,7 +533,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       if (!track || track.locked) return state;
       const endBeat = projectEndBeat(
         state.committed.lengthBars,
-        state.committed.timeSignature.beatsPerBar,
+        barBeats(state.committed.timeSignature),
       );
       const result = upsertAutomationPoint({
         automation: track.automation,
@@ -541,7 +556,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       if (!track || track.locked) return state;
       const endBeat = projectEndBeat(
         state.committed.lengthBars,
-        state.committed.timeSignature.beatsPerBar,
+        barBeats(state.committed.timeSignature),
       );
       const result = moveAutomationPoint({
         automation: track.automation,
@@ -566,7 +581,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       if (!track || track.locked) return state;
       const endBeat = projectEndBeat(
         state.committed.lengthBars,
-        state.committed.timeSignature.beatsPerBar,
+        barBeats(state.committed.timeSignature),
       );
       const result = moveAutomationPoints({
         automation: track.automation,

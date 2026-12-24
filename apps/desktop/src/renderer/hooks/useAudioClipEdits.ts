@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { MAX_PITCH_SEMITONES } from "@composer/desktop/shared/project-file";
 import { waveformCache } from "@/lib/audio/waveform-cache";
@@ -122,7 +123,7 @@ export function useAudioClipEdits() {
     [dispatch, reportProblem],
   );
 
-  const gridBeats = snapBeatsForMode(snapMode, project.timeSignature.beatsPerBar);
+  const gridBeats = snapBeatsForMode(snapMode, barBeats(project.timeSignature));
   const sliceOnGrid = useCallback(
     (clipId: ClipId) => {
       if (gridBeats === null) return;

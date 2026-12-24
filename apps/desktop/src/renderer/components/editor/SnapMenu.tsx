@@ -9,10 +9,12 @@ import {
   MenuTrigger,
 } from "@/components/ui/menu";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
-import { SNAP_GRIDS, SNAP_MODES, type SnapMode } from "@/lib/editor/snap-grid";
+import { useProjectContent } from "@/hooks/useProjectStore";
+import { SNAP_GRIDS, snapModesFor, type SnapMode } from "@/lib/editor/snap-grid";
 
 export function SnapMenu() {
   const { snapMode, setSnapMode } = useArrangementSession();
+  const { project } = useProjectContent();
 
   return (
     <Menu>
@@ -27,7 +29,7 @@ export function SnapMenu() {
           onValueChange={(next) => setSnapMode(next as SnapMode)}
           tight
         >
-          {SNAP_MODES.map((mode) => (
+          {snapModesFor(project.timeSignature).map((mode) => (
             <MenuRadioItem
               key={mode}
               value={mode}

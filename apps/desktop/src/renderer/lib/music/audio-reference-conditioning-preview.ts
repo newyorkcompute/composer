@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
   assembleClipGenerationMetadata,
@@ -45,7 +46,7 @@ export function buildAudioReferenceConditioningPreviewResult(input: {
   conditionStrength: ConditioningReferenceStrength;
   generatedAt?: string;
 }): AudioReferenceConditioningPreviewResult {
-  const beatsPerBar = input.project.timeSignature.beatsPerBar;
+  const beatsPerBar = barBeats(input.project.timeSignature);
   const startBeat = input.outputBarRange.startBar * beatsPerBar;
   const targetDurationBeats =
     (input.outputBarRange.endBar - input.outputBarRange.startBar) * beatsPerBar;

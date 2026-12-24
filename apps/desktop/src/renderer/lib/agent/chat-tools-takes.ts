@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { buildGenerationSuccessMetadata } from "@/lib/music/audio-generation-preview";
 import {
@@ -69,7 +70,7 @@ export async function placeGeneratedAudioTake(
 ): Promise<Record<string, unknown>> {
   const { source, imported, providerPrompt } = input;
   // The new audio starts on a bar line. The clip may start later in that bar.
-  const { beatsPerBar } = deps.getStore().committed.timeSignature;
+  const beatsPerBar = barBeats(deps.getStore().committed.timeSignature);
   const sourceOffsetBeats = Math.max(
     0,
     source.startBeat - input.barRange.startBar * beatsPerBar,

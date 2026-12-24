@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { useMemo, useRef } from "react";
 import { useArrangementScrollViewport } from "@/hooks/useArrangementScrollViewport";
 import { useClipLaneInteraction } from "@/hooks/useClipLaneInteraction";
@@ -68,7 +69,7 @@ export function ClipLane({
   const { project: viewportProject } = useProjectContent();
   const { pixelsPerBeat: viewportPixelsPerBeat, trackRowHeight: viewportTrackRowHeight } =
     useArrangementZoom();
-  const viewportBeatsPerBar = viewportProject.timeSignature.beatsPerBar;
+  const viewportBeatsPerBar = barBeats(viewportProject.timeSignature);
 
   const viewport = useArrangementScrollViewport(clipAreaRef, ".editor-clip-scroll-wrap", {
     trackRowHeight: viewportTrackRowHeight,
@@ -115,7 +116,7 @@ export function ClipLane({
   });
 
   const totalWidth = barToPx(project.lengthBars, beatsPerBar, pixelsPerBeat);
-  const gridBackground = barGridBackground(beatsPerBar, pixelsPerBeat);
+  const gridBackground = barGridBackground(project.timeSignature, pixelsPerBeat);
   const reorderPreview = useTrackReorderPreview();
   const displayProject = useMemo(
     () => projectWithTrackReorderPreview(project, reorderPreview),

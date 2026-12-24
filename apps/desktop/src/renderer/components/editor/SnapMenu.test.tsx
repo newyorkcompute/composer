@@ -3,19 +3,25 @@ import "../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ArrangementSessionProvider } from "@/hooks/useArrangementSession";
 import { SnapMenu } from "./SnapMenu";
 
+const project = vi.hoisted(() => ({ timeSignature: { beatsPerBar: 4, beatUnit: 4 } }));
+vi.mock("@/hooks/useProjectStore", () => ({ useProjectContent: () => ({ project }) }));
+
+beforeEach(() => {
+  project.timeSignature = { beatsPerBar: 4, beatUnit: 4 };
+});
+
 const agent = createAgent();
 
-function renderMenu() {
-  return render(
-    <ArrangementSessionProvider>
-      <SnapMenu />
-    </ArrangementSessionProvider>,
-  );
-}
+const menu = () => (
+  <ArrangementSessionProvider>
+    <SnapMenu />
+  </ArrangementSessionProvider>
+);
+const renderMenu = () => render(menu());
 
 describe("SnapMenu", () => {
   it("selects snap modes through the radio menu and closes on select", async () => {
@@ -26,7 +32,7 @@ describe("SnapMenu", () => {
     await user.click(trigger);
 
     expect(
-      screen.getByRole("menuitemradio", { name: /4 steps per beat/ }),
+      screen.getByRole("menuitemradio", { name: /Sixteenth notes/ }),
     ).toHaveAttribute("aria-checked", "true");
 
     await user.click(screen.getByRole("menuitemradio", { name: /^Bar/ }));
@@ -34,6 +40,19 @@ describe("SnapMenu", () => {
     expect(
       screen.getByRole("button", { name: "Snap Bar" }),
     ).toBeInTheDocument();
+  });
+
+  it("snaps to eighth notes, the beat of 6/8, when set to beats", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderMenu();
+    await user.click(screen.getByRole("button", { name: "Snap 1/16" }));
+    await user.click(screen.getByRole("menuitemradio", { name: /^Beat/ }));
+
+    project.timeSignature = { beatsPerBar: 6, beatUnit: 8 };
+    rerender(menu());
+    await user.click(screen.getByRole("button", { name: "Snap 1/8" }));
+
+    expect(screen.queryByRole("menuitemradio", { name: /^Beat/ })).not.toBeInTheDocument();
   });
 
   it("supports keyboard navigation across snap options", async () => {

@@ -24,10 +24,11 @@ export interface MatchedLoop {
 export async function matchLoopTempo(
   file: { name: string; assetPath: string; durationSeconds: number },
   projectBpm: number,
+  beatsPerBar: number,
 ): Promise<MatchedLoop | null> {
   if (file.durationSeconds > MAX_LOOP_SECONDS) return null;
   const audio = await decodeMono(file.assetPath);
-  const loop = detectLoopTempo({ name: file.name, ...audio });
+  const loop = detectLoopTempo({ name: file.name, ...audio }, beatsPerBar);
   return loop && alignLoop(loop, audio.durationSeconds, projectBpm);
 }
 

@@ -5,7 +5,17 @@ import { MAX_PULSE_BPM, MIN_PULSE_BPM, measurePulse } from "./pulse";
  * reliably than its transients do. Transients only break ties here.
  */
 
-const LOOP_LENGTHS_IN_BEATS = [4, 8, 16, 32, 64, 128];
+const MIN_LOOP_BEATS = 3;
+const MAX_LOOP_BEATS = 128;
+
+/** Loops run for 1, 2, 4, 8 or more bars, so a bar's length decides which lengths to try. */
+function loopLengthsInBeats(beatsPerBar: number): number[] {
+  const lengths: number[] = [];
+  for (let beats = beatsPerBar; beats <= MAX_LOOP_BEATS; beats *= 2) {
+    if (beats >= MIN_LOOP_BEATS) lengths.push(beats);
+  }
+  return lengths;
+}
 
 /** A few samples: how far a loop cut to whole bars strays from the exact length. */
 const EXACT_LENGTH_TOLERANCE_SECONDS = 0.0001;
@@ -29,21 +39,22 @@ export interface LoopAudio {
 }
 
 /** Tempo of a loop, or null when it is unclear and the audio should be left alone. */
-export function detectLoopTempo(audio: LoopAudio): LoopTempo | null {
+export function detectLoopTempo(audio: LoopAudio, beatsPerBar: number): LoopTempo | null {
   const { durationSeconds } = audio;
   if (!(durationSeconds > 0)) return null;
 
+  const loopLengths = loopLengthsInBeats(beatsPerBar);
   const named = tempoFromName(audio.name);
   if (named !== null) {
     const beats = (durationSeconds * named) / 60;
-    const loopBeats = LOOP_LENGTHS_IN_BEATS.find(
+    const loopBeats = loopLengths.find(
       (length) => Math.abs(beats / length - 1) <= PADDED_LENGTH_TOLERANCE,
     );
     if (loopBeats) return { bpm: named, beats: loopBeats };
-    if (beats >= LOOP_LENGTHS_IN_BEATS[0]!) return { bpm: named, beats };
+    if (beats >= loopLengths[0]!) return { bpm: named, beats };
   }
 
-  const candidates = LOOP_LENGTHS_IN_BEATS.flatMap((beats) => {
+  const candidates = loopLengths.flatMap((beats) => {
     const exactBpm = (beats * 60) / durationSeconds;
     const bpm = Math.round(exactBpm);
     return bpm >= MIN_PULSE_BPM && bpm <= MAX_PULSE_BPM

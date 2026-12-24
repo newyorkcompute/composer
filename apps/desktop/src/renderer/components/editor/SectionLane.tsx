@@ -1,5 +1,6 @@
 "use client";
 
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
@@ -138,7 +139,7 @@ function useSectionInsertion() {
 
 export function SectionAddButton() {
   const { project, insertSectionAtBar } = useSectionInsertion();
-  const { beatsPerBar } = project.timeSignature;
+  const beatsPerBar = barBeats(project.timeSignature);
 
   const handleAddSection = () => {
     const currentBar = barFromBeat(
@@ -166,7 +167,7 @@ export function SectionLane() {
   const { project, dispatch, insertSectionAtBar } = useSectionInsertion();
   const setSelectionBarRange = useSetSelectionBarRange();
   const { pixelsPerBeat } = useArrangementZoom();
-  const { beatsPerBar } = project.timeSignature;
+  const beatsPerBar = barBeats(project.timeSignature);
   const totalWidth = barToPxZoom(project.lengthBars, beatsPerBar, pixelsPerBeat);
   const laneRef = useRef<HTMLDivElement>(null);
   const skipBlurCommitRef = useRef(false);

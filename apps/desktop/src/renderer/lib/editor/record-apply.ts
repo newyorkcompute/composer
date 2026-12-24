@@ -1,3 +1,4 @@
+import { barBeats } from "@composer/desktop/shared/time-signature";
 import {
   buildImportedAudioApply,
   buildImportedMidiApply,
@@ -61,7 +62,7 @@ export function buildRecordedAudioApply(args: {
     startBeat,
     durationBeats,
     committed.lengthBars,
-    committed.timeSignature.beatsPerBar,
+    barBeats(committed.timeSignature),
   );
   if (!fitted) {
     throw new Error("Recorded audio does not fit in the project timeline.");
@@ -98,7 +99,7 @@ export function buildRecordedMidiApply(args: {
   // With the cycle on, a take can wrap round to before the beat it started on.
   const startBeat = Math.min(args.startBeat, ...notes.map((note) => note.startBeat));
   const endBeat = Math.max(
-    args.endBeat ?? startBeat + committed.timeSignature.beatsPerBar,
+    args.endBeat ?? startBeat + barBeats(committed.timeSignature),
     ...notes.map((note) => note.startBeat + note.durationBeats),
   );
   const durationBeats = endBeat - startBeat;
@@ -117,7 +118,7 @@ export function buildRecordedMidiApply(args: {
     startBeat,
     durationBeats,
     committed.lengthBars,
-    committed.timeSignature.beatsPerBar,
+    barBeats(committed.timeSignature),
   );
   if (!fitted) {
     throw new Error("Recorded MIDI does not fit in the project timeline.");
