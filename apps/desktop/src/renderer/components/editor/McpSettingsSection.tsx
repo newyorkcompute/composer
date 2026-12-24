@@ -55,7 +55,7 @@ export function McpSettingsSection() {
 
   return (
     <section
-      className="rounded-lg border border-border bg-black/15 p-4"
+      className="rounded-lg border border-border bg-well p-4"
       aria-labelledby="mcp-settings-title"
     >
       <div className="flex items-start gap-3">

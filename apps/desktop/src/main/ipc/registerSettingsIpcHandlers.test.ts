@@ -31,6 +31,8 @@ const setAnthropicApiKey = vi.fn();
 const getActiveProviderId = vi.fn();
 const selectMusicProvider = vi.fn();
 const selectChatProvider = vi.fn();
+const getAppearance = vi.fn();
+const setAppearance = vi.fn();
 const getProjectsFolder = vi.fn();
 const chooseProjectsFolder = vi.fn();
 const resetProjectsFolder = vi.fn();
@@ -143,6 +145,7 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
         choose: chooseProjectsFolder,
         reset: resetProjectsFolder,
       } as never,
+      { get: getAppearance, set: setAppearance } as never,
     );
   });
 
@@ -282,6 +285,17 @@ describe("registerSettingsIpcHandlers OpenAI boundary", () => {
     await handlers.get(IPC_CHANNELS.settingsSetAnthropic)!({}, "sk-ant-test");
     expect(setAnthropicApiKey).toHaveBeenCalledExactlyOnceWith("sk-ant-test");
     expect(setGeminiApiKey).not.toHaveBeenCalled();
+  });
+
+  it("reads the appearance and sets only one it offers", () => {
+    trustedWindow.mockReturnValue({});
+    getAppearance.mockReturnValue("system");
+    const set = handlers.get(IPC_CHANNELS.settingsSetAppearance)!;
+
+    expect(handlers.get(IPC_CHANNELS.settingsGetAppearance)!({})).toBe("system");
+    set({}, "light");
+    expect(() => set({}, "sepia")).toThrow();
+    expect(setAppearance).toHaveBeenCalledExactlyOnceWith("light");
   });
 
   it("reads the interface size and sets only a size it offers", () => {

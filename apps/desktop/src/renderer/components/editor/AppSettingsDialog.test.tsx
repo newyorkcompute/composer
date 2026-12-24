@@ -67,6 +67,8 @@ function createComposerMock(): ComposerDesktopApi {
       },
     },
     settings: {
+      getAppearance: vi.fn().mockResolvedValue("dark"),
+      setAppearance: vi.fn(),
       getInterfaceSize: vi.fn().mockResolvedValue(100),
       setInterfaceSize: vi.fn(),
       getProjectsFolder: vi.fn().mockResolvedValue({ path: "/Music/Composer", isDefault: true }),

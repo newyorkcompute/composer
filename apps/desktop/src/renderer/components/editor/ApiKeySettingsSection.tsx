@@ -57,8 +57,8 @@ function FeedbackLine({ feedback: { tone, message } }: { feedback: Feedback }) {
     <div
       className={
         succeeded
-          ? "mt-3 flex items-start gap-2 text-xs text-(--green)"
-          : "mt-3 text-xs text-(--red)"
+          ? "mt-3 flex items-start gap-2 text-xs text-success"
+          : "mt-3 text-xs text-danger"
       }
       role="status"
     >
@@ -158,7 +158,7 @@ export function ApiKeySettingsSection({
 
   return (
     <section
-      className="rounded-lg border border-border bg-black/15 p-4"
+      className="rounded-lg border border-border bg-well p-4"
       aria-labelledby={`${id}-settings-title`}
     >
       <div className="flex items-start gap-3">
@@ -207,7 +207,7 @@ export function ApiKeySettingsSection({
         }}
       />
       {storageUnavailable && (
-        <p className="mt-2 text-xs text-(--red)">
+        <p className="mt-2 text-xs text-danger">
           Secure operating-system storage is unavailable. Composer will not save
           the key as plaintext.
         </p>

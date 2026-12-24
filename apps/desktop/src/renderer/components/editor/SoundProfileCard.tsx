@@ -51,7 +51,7 @@ function SoundProfileCardMetadata({
         </p>
       )}
       {failureReason && (
-        <p className="mt-1 flex items-start gap-1 text-xs text-(--red)">
+        <p className="mt-1 flex items-start gap-1 text-xs text-danger">
           <AlertTriangle size={12} className="mt-px shrink-0" />
           <span>{failureReason}</span>
         </p>
@@ -159,7 +159,7 @@ export function SoundProfileCard({
 
   return (
     <article
-      className="rounded-md border border-border bg-black/10 p-3"
+      className="rounded-md border border-border bg-well p-3"
       aria-label={`Sound profile ${profile.name}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">

@@ -435,7 +435,7 @@ export function SectionLane() {
         const chipStyle = {
           "--section-left": previewScaledCssPx(left),
           "--section-width": previewScaledCssPx(width),
-          "--section-color": section.color ?? "var(--gray-500)",
+          "--section-color": section.color ?? "var(--color-uncolored-muted)",
         };
         const chipChildren = (
           <>

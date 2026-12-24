@@ -9,7 +9,7 @@ description: "Score Composer's accessibility, best practices and load speed with
 npm run audit:ui
 ```
 
-This packages the app, opens it on an empty profile, and walks it through the scenes in `apps/desktop/scripts/ui-audit/scenes.mjs`. It takes about 90 seconds, and CI runs it in `verify`. On Linux without a display it starts `xvfb-run` itself. It sends no paid requests.
+This packages the app, opens it on an empty profile, and walks it through the scenes in `apps/desktop/scripts/ui-audit/scenes.mjs`. It goes through them twice, in dark and in light mode, which takes about four minutes. To check one, build with `npx nx run desktop:package` and run `node apps/desktop/scripts/ui-audit/run.mjs light`. CI runs it nightly. On Linux without a display it starts `xvfb-run` itself. It sends no paid requests.
 
 Each scene gets a contrast check of its text as drawn, every axe rule and a Lighthouse snapshot of the window as it stands, so an open menu counts. The last row, `app-load`, times a real load in the app's own window. Reports and a screenshot per scene land in `apps/desktop/ui-audit-report`.
 

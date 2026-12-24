@@ -188,7 +188,7 @@ export function SoundProfilesSection({ enabled }: SoundProfilesSectionProps) {
 
   return (
     <section
-      className="mt-5 rounded-lg border border-border bg-black/15 p-4"
+      className="mt-5 rounded-lg border border-border bg-well p-4"
       aria-labelledby="sound-profiles-settings-title"
     >
       <SoundProfilesSectionHeader
@@ -271,7 +271,7 @@ export function SoundProfilesSection({ enabled }: SoundProfilesSectionProps) {
 
       {(error || ui.feedback) && (
         <p
-          className={`mt-3 text-xs ${error ? "text-(--red)" : "text-muted-foreground"}`}
+          className={`mt-3 text-xs ${error ? "text-danger" : "text-muted-foreground"}`}
           role="status"
         >
           {error ?? ui.feedback}

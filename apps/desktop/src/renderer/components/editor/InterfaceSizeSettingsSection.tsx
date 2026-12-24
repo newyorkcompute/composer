@@ -28,7 +28,7 @@ export function InterfaceSizeSettingsSection() {
 
   return (
     <section
-      className="rounded-lg border border-border bg-black/15 p-4"
+      className="rounded-lg border border-border bg-well p-4"
       aria-labelledby="interface-size-settings-title"
     >
       <h2 id="interface-size-settings-title" className="text-sm font-medium">

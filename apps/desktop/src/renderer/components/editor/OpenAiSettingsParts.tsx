@@ -84,13 +84,13 @@ export function OpenAiApiKeyField({
         }}
       />
       {status?.secureStorageAvailable === false && (
-        <p className="mt-2 text-xs text-(--red)">
+        <p className="mt-2 text-xs text-danger">
           Secure operating-system storage is unavailable. Composer will not save
           the key as plaintext.
         </p>
       )}
       {status?.configurationError && (
-        <p className="mt-2 text-xs text-(--red)">{status.configurationError}</p>
+        <p className="mt-2 text-xs text-danger">{status.configurationError}</p>
       )}
     </>
   );
@@ -169,8 +169,8 @@ export function OpenAiSettingsFeedbackBanner({
     <div
       className={
         feedback.tone === "success"
-          ? "mt-3 flex items-start gap-2 text-xs text-(--green)"
-          : "mt-3 text-xs text-(--red)"
+          ? "mt-3 flex items-start gap-2 text-xs text-success"
+          : "mt-3 text-xs text-danger"
       }
       role="status"
       aria-live="polite"

@@ -51,6 +51,7 @@ describe("registerIpcHandlers", () => {
       appState,
       projectService: {} as never,
       projectsFolder: {} as never,
+      appearance: {} as never,
       sampleLibrary: {} as never,
       settings: {} as never,
       geminiSettings: {} as never,

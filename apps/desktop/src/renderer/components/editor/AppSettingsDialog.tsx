@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { AnthropicSettingsSection } from "./AnthropicSettingsSection";
+import { AppearanceSettingsSection } from "./AppearanceSettingsSection";
 import { ElevenLabsSettingsSection } from "./ElevenLabsSettingsSection";
 import { GeminiSettingsSection } from "./GeminiSettingsSection";
 import { InterfaceSizeSettingsSection } from "./InterfaceSizeSettingsSection";
@@ -60,6 +61,7 @@ export function AppSettingsDialog({
         </div>
 
         <div className="space-y-4 p-5">
+          <AppearanceSettingsSection />
           <InterfaceSizeSettingsSection />
           <OpenAiSettingsSection onChange={onChatSettingsChange} />
           <AnthropicSettingsSection onKeyChange={onChatSettingsChange} />

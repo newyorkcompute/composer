@@ -1,10 +1,12 @@
 import { ipcMain } from "electron";
 
 import { chatModelChoiceSchema } from "../../shared/chat-provider";
+import { appearanceSchema } from "../../shared/appearance";
 import { interfaceSizeSchema } from "../../shared/interface-size";
 import { musicProviderIdSchema } from "../../shared/music-provider-settings";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import type { AnthropicSettingsService } from "../anthropic-settings-service";
+import type { AppearanceSetting } from "../appearance-setting";
 import type { ChatProviderService } from "../chat-provider-service";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { GeminiSettingsService } from "../gemini-settings-service";
@@ -23,6 +25,7 @@ export function registerSettingsIpcHandlers(
   musicProviders: MusicProviderRegistry,
   chatProvider: ChatProviderService,
   projectsFolder: ProjectsFolder,
+  appearance: AppearanceSetting,
 ): void {
   ipcMain.handle(IPC_CHANNELS.settingsGetElevenLabs, (event) => {
     trustedWindow(event);
@@ -115,6 +118,15 @@ export function registerSettingsIpcHandlers(
       return chatProvider.select(chatModelChoiceSchema.parse(choice));
     },
   );
+
+  ipcMain.handle(IPC_CHANNELS.settingsGetAppearance, (event) => {
+    trustedWindow(event);
+    return appearance.get();
+  });
+  ipcMain.handle(IPC_CHANNELS.settingsSetAppearance, (event, choice: unknown) => {
+    trustedWindow(event);
+    return appearance.set(appearanceSchema.parse(choice));
+  });
 
   ipcMain.handle(IPC_CHANNELS.settingsGetInterfaceSize, (event) =>
     getInterfaceSize(trustedWindow(event).webContents),

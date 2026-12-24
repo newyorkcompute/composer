@@ -44,9 +44,11 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 # Colors
 
 - Every color is a token in `:root` of `apps/desktop/src/renderer/globals.css`, written in `oklch()`. Lint rejects hex and other raw colors elsewhere.
+- Dark and light share every rule. The `prefers-color-scheme: light` block in `globals.css` changes only role tokens, so give a new role token a light value too, and check both.
+- Track colors are bright fills in both modes. For text in a track color use `--track-ink`, and for lines and meters `--track-line`, which are darker in light mode.
 - Rules use tokens named for their role, such as `--color-text-secondary`. Lint rejects ramp steps such as `--neutral-500` there. If a role has no token, add one.
 - Track colors stay in one lightness band so dark text reads on them. `palette.test.ts` checks that, and that `PALETTE`, the hex copy saved in projects, matches. Songs keep the hex they were saved with, so a changed value does not reach them.
-- `npm run audit:ui` measures the contrast of text as drawn, at WCAG AA. For anything it can't see, follow the `better-colors` skill.
+- `npm run audit:ui` measures the contrast of text as drawn, in dark and light, at WCAG AA. For anything it can't see, follow the `better-colors` skill.
 
 # Agent delegation
 

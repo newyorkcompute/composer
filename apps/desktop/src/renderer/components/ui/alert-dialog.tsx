@@ -30,7 +30,7 @@ function AlertDialogBackdrop({
   return (
     <UiAlertDialogBackdrop
       className={mergePartClassName(
-        "fixed inset-0 z-70 m-0 size-auto border-0 p-0 overscroll-contain bg-black/65 backdrop-blur-[2px] transition-opacity duration-150 ease-(--ease-out) data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
+        "fixed inset-0 z-70 m-0 size-auto border-0 p-0 overscroll-contain bg-overlay backdrop-blur-[2px] transition-opacity duration-150 ease-(--ease-out) data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none",
         className,
       )}
       {...props}

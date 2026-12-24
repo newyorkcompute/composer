@@ -37,8 +37,8 @@ export function paintPreviewWaveform(
   ctx.clearRect(0, 0, width, height);
 
   const styles = getComputedStyle(canvas);
-  const played = styles.getPropertyValue("--clip-audio").trim();
-  const rest = "rgb(255 255 255 / 32%)";
+  const played = styles.getPropertyValue("--color-clip-audio-ink").trim();
+  const rest = styles.getPropertyValue("--color-waveform-rest").trim();
   const peakCount = peaks ? peaks.length / 2 : 0;
   if (!peaks || peakCount === 0) {
     ctx.fillStyle = rest;

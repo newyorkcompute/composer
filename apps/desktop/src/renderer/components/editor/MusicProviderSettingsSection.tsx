@@ -14,7 +14,7 @@ export function MusicProviderSettingsSection() {
 
   return (
     <section
-      className="rounded-lg border border-border bg-black/15 p-4"
+      className="rounded-lg border border-border bg-well p-4"
       aria-labelledby="music-provider-settings-title"
     >
       <h2 id="music-provider-settings-title" className="text-sm font-medium">
@@ -45,7 +45,7 @@ export function MusicProviderSettingsSection() {
         </Button>
       </div>
       {error && (
-        <p className="mt-3 text-xs text-(--red)" role="status">
+        <p className="mt-3 text-xs text-danger" role="status">
           {error}
         </p>
       )}

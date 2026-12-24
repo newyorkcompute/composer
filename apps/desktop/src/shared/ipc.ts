@@ -36,6 +36,7 @@ import type {
 } from "./mcp";
 import type { Project } from "../renderer/lib/project";
 import type { SyncPreviewManifestInput } from "./preview-manifest";
+import type { Appearance } from "./appearance";
 import type { InterfaceSize } from "./interface-size";
 import type { ProjectsFolderStatus } from "./projects-folder";
 import type { ProjectViewState } from "./project-view-state";
@@ -109,6 +110,8 @@ export const IPC_CHANNELS = {
   settingsSetOpenAi: "settings:openai:set",
   settingsRemoveOpenAi: "settings:openai:remove",
   settingsTestOpenAi: "settings:openai:test",
+  settingsGetAppearance: "settings:appearance:get",
+  settingsSetAppearance: "settings:appearance:set",
   settingsGetInterfaceSize: "settings:interface-size:get",
   settingsSetInterfaceSize: "settings:interface-size:set",
   settingsGetProjectsFolder: "settings:projects-folder:get",
@@ -348,6 +351,8 @@ export interface ComposerDesktopApi {
     setMusicProvider(
       providerId: MusicProviderId,
     ): Promise<MusicProviderSettingsStatus>;
+    getAppearance(): Promise<Appearance>;
+    setAppearance(appearance: Appearance): Promise<void>;
     getInterfaceSize(): Promise<InterfaceSize>;
     setInterfaceSize(size: InterfaceSize): Promise<void>;
     getProjectsFolder(): Promise<ProjectsFolderStatus>;

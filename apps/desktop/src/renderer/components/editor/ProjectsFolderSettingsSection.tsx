@@ -40,7 +40,7 @@ export function ProjectsFolderSettingsSection() {
 
   return (
     <section
-      className="rounded-lg border border-border bg-black/15 p-4"
+      className="rounded-lg border border-border bg-well p-4"
       aria-labelledby="projects-folder-settings-title"
     >
       <h2 id="projects-folder-settings-title" className="text-sm font-medium">
@@ -76,7 +76,7 @@ export function ProjectsFolderSettingsSection() {
         )}
       </div>
       {error && (
-        <p className="mt-3 text-xs text-(--red)" role="alert">
+        <p className="mt-3 text-xs text-danger" role="alert">
           {error}
         </p>
       )}

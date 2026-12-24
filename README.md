@@ -67,6 +67,8 @@ npm install
 npm run dev
 ```
 
+Composer is dark by default. Choose light, or match your computer, under **Settings → Appearance**.
+
 ## AI setup
 
 Open **Composer → Settings…** (`Cmd/Ctrl+,`) to add keys. They are encrypted with your operating system's storage, and saved keys are never sent back to the editor window. In development, you can copy `.env.example` to `.env` instead.

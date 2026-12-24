@@ -4,10 +4,11 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (@media (prefers-color-scheme: dark));
 
 :root {
-  color-scheme: dark;
+  /* The Appearance setting picks one of these through Electron, so CSS only asks the system. */
+  color-scheme: light dark;
 
   --cursor-clip-loop: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'24'%20height%3D'24'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%3E%3Cpath%20d%3D'M18.3%2013.7A6.5%206.5%200%201%201%2017%207.8L17.8%208.6M17.8%204.4V8.6H13.6'%20stroke%3D'%230b0c0e'%20stroke-width%3D'4.2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%2F%3E%3Cpath%20d%3D'M18.3%2013.7A6.5%206.5%200%201%201%2017%207.8L17.8%208.6M17.8%204.4V8.6H13.6'%20stroke%3D'%23ffffff'%20stroke-width%3D'2'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%2F%3E%3C%2Fsvg%3E") 12 12, ew-resize;
   --cursor-clip-trim: url("data:image/svg+xml,%3Csvg%20xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'%20width%3D'24'%20height%3D'24'%20viewBox%3D'0%200%2024%2024'%20fill%3D'none'%3E%3Cpath%20d%3D'M12%205V19M8.5%2012H4M6.5%209.5L4%2012L6.5%2014.5M15.5%2012H20M17.5%209.5L20%2012L17.5%2014.5'%20stroke%3D'%230b0c0e'%20stroke-width%3D'3.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%2F%3E%3Cpath%20d%3D'M12%205V19M8.5%2012H4M6.5%209.5L4%2012L6.5%2014.5M15.5%2012H20M17.5%209.5L20%2012L17.5%2014.5'%20stroke%3D'%23ffffff'%20stroke-width%3D'1.8'%20stroke-linecap%3D'round'%20stroke-linejoin%3D'round'%2F%3E%3C%2Fsvg%3E") 12 12, ew-resize;
@@ -20,6 +21,7 @@
    * Track colors share a lightness band, so dark text reads on every one.
    * Neutrals carry all of the chrome: near-black panels on a darker ground,
    * separated by gaps. Bright color is kept for the music, one hue per track.
+   * These are the dark values. The light mode block below changes semantics only.
    */
 
   --neutral-50: oklch(0.944 0.004 286);
@@ -36,15 +38,20 @@
 
   --green-400: oklch(0.722 0.1869 135.5);
   --green-500: oklch(0.743 0.219 135.4);
+  --green-700: oklch(0.5 0.14 140);
 
   --yellow-400: oklch(0.884 0.125 98.5);
   --yellow-500: oklch(0.85 0.16 98.4);
+  --yellow-600: oklch(0.7 0.145 85);
+  --yellow-700: oklch(0.49 0.1 80);
   --yellow-800: oklch(0.4 0.051 98);
 
   --red-400: oklch(0.676 0.194 32);
   --red-500: oklch(0.652 0.228 32.2);
+  --red-700: oklch(0.52 0.195 29);
 
   --pink-500: oklch(0.826 0.11 352);
+  --pink-700: oklch(0.55 0.19 352);
 
   --track-0: oklch(0.779 0.145 72);
   --track-1: oklch(0.712 0.152 28.7);
@@ -61,13 +68,17 @@
   --color-bg-sunken: var(--neutral-950);
   --color-bg-hover: var(--neutral-600);
   --color-bg-selected: oklch(0.25 0.009 286);
-  --color-bg-overlay: color-mix(in oklab, var(--neutral-950) 72%, transparent);
+  --color-bg-ruler: color-mix(in oklab, var(--color-bg-raised) 88%, black 12%);
+  --color-bg-waveform: color-mix(in oklab, var(--color-bg-raised) 80%, black);
+  --color-bg-well: rgb(0 0 0 / 15%);
+  --color-scrim: rgb(0 0 0 / 65%);
 
   --color-text-primary: var(--neutral-50);
   --color-text-secondary: var(--neutral-300);
   --color-text-disabled: var(--neutral-400);
-  --color-text-inverse: var(--neutral-900);
   --color-text-on-accent: var(--neutral-900);
+  /* On track colors, yellow and white keys, which stay bright in both modes. */
+  --color-text-on-bright: var(--neutral-900);
 
   --color-border-subtle: oklch(0.229 0.01 286);
   --color-border: oklch(0.271 0.011 286);
@@ -99,28 +110,44 @@
 
   --color-selection: var(--neutral-100);
   --color-clip-dimmed-base: var(--neutral-700);
+
+  --color-key-white: var(--neutral-200);
+  --color-key-white-pressed: var(--neutral-300);
+  --color-key-black: var(--neutral-600);
+  --color-key-black-deep: var(--neutral-700);
+  --color-key-black-pressed: var(--neutral-500);
+  --color-key-black-label: var(--neutral-50);
+  --color-key-black-label-muted: var(--neutral-300);
+  --color-key-line: var(--neutral-500);
   --color-key-edge: var(--neutral-950);
+
+  --color-control-fill: color-mix(in oklab, var(--neutral-200) 86%, var(--neutral-300));
+  --color-control-thumb: color-mix(in oklab, var(--neutral-200) 72%, var(--neutral-500));
+  --color-scrollbar: var(--neutral-500);
+  --color-scrollbar-hover: var(--neutral-400);
+  --color-cycle-off: var(--neutral-500);
   --color-grid-line: oklch(0.394 0.015 286);
   --color-ruler-mark: var(--neutral-400);
   --color-lane-volume: var(--track-4);
   --color-lane-pan: var(--track-3);
   --color-clip-midi: var(--track-2);
   --color-clip-audio: var(--track-4);
+  --color-generating: var(--pink-500);
+  --color-waveform-rest: rgb(255 255 255 / 32%);
+  /* For a track or section without a color of its own. */
+  --color-uncolored: var(--neutral-400);
+  --color-uncolored-muted: var(--neutral-500);
+  /* The controls of a track that is muted or not soloed. */
+  --inaudible-opacity: 0.75;
 
-  /* Legacy aliases so existing rules keep resolving through the new ramps. */
-  --base-black: var(--neutral-900);
-  --base-white: var(--neutral-50);
-  --gray-100: var(--neutral-100);
-  --gray-200: var(--neutral-200);
-  --gray-300: var(--neutral-300);
-  --gray-400: var(--neutral-400);
-  --gray-500: var(--neutral-500);
-  --gray-600: var(--neutral-600);
-  --gray-700: var(--neutral-700);
-  --green: var(--green-500);
-  --yellow: var(--yellow-500);
-  --red: var(--red-500);
-  --pink: var(--pink-500);
+  /*
+   * Track colors are fills. On a panel, text in one reads --track-ink, and lines
+   * and meters read --track-line. Neither is lighter than its limit here.
+   */
+  --track-ink-max-lightness: 1;
+  --track-line-max-lightness: 1;
+  --color-clip-midi-ink: oklch(from var(--color-clip-midi) min(l, var(--track-ink-max-lightness)) c h);
+  --color-clip-audio-ink: oklch(from var(--color-clip-audio) min(l, var(--track-ink-max-lightness)) c h);
 
   /* shadcn aliases — `--accent` is a muted surface here, not the brand hue. */
   --background: var(--color-bg-page);
@@ -132,7 +159,7 @@
   --primary: var(--color-accent-solid);
   --primary-foreground: var(--color-text-on-accent);
   --secondary: var(--color-bg-hover);
-  --secondary-foreground: var(--neutral-200);
+  --secondary-foreground: var(--color-accent-solid-hover);
   --muted: var(--color-bg-hover);
   --muted-foreground: var(--color-text-secondary);
   --accent: var(--color-bg-hover);
@@ -145,12 +172,12 @@
 
   /* Editor chrome — third-tier aliases of the semantic roles. */
   --surface-canvas: var(--color-bg-page);
-  --surface-chrome: var(--neutral-800);
+  --surface-chrome: var(--color-bg-surface);
   --surface-chrome-elevated: var(--color-bg-raised);
   --surface-control: var(--color-bg-sunken);
   --surface-lane: var(--color-bg-lane);
   --surface-control-hover: var(--color-bg-hover);
-  --surface-floating: color-mix(in oklab, var(--color-bg-hover) 90%, var(--neutral-950));
+  --surface-floating: color-mix(in oklab, var(--color-bg-hover) 90%, var(--color-bg-sunken));
   --surface-1: var(--surface-chrome);
   --surface-2: var(--surface-chrome-elevated);
   --surface-3: var(--surface-control-hover);
@@ -166,12 +193,11 @@
   --accent-cycle: var(--color-warning-solid);
   --clip-midi: var(--color-clip-midi);
   --clip-audio: var(--color-clip-audio);
-  --playhead: var(--base-white);
+  --playhead: var(--color-text-primary);
   --clip-preview: color-mix(in oklab, var(--color-accent-solid) 20%, transparent);
   --material-chrome: color-mix(in oklab, var(--surface-chrome) 88%, transparent);
   --material-floating: color-mix(in oklab, var(--surface-floating) 92%, transparent);
   --shadow-floating: 0 14px 34px rgb(0 0 0 / 46%);
-  --shadow-control-inset: inset 0 1px 2px rgb(0 0 0 / 70%), 0 1px 0 rgb(255 255 255 / 5%);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -197,6 +223,67 @@
   --font-family-mono: "Geist Mono Variable", ui-monospace, monospace;
 }
 
+/* Light mode: white panels on a gray ground, with the same bright clips. */
+@media (prefers-color-scheme: light) {
+  :root {
+    --color-bg-page: oklch(0.915 0.004 286);
+    --color-bg-lane: oklch(0.96 0.003 286);
+    --color-bg-surface: oklch(0.985 0.002 286);
+    --color-bg-raised: oklch(1 0 0);
+    --color-bg-sunken: oklch(0.945 0.003 286);
+    --color-bg-hover: oklch(0.905 0.005 286);
+    --color-bg-selected: oklch(0.94 0.006 286);
+    --color-bg-ruler: oklch(0.965 0.003 286);
+    --color-bg-waveform: oklch(0.965 0.003 286);
+    --color-bg-well: rgb(0 0 0 / 3%);
+    --color-scrim: rgb(0 0 0 / 35%);
+
+    --color-text-primary: oklch(0.21 0.008 286);
+    --color-text-secondary: oklch(0.42 0.012 286);
+    --color-text-disabled: oklch(0.5 0.013 286);
+    --color-text-on-accent: oklch(0.985 0.002 286);
+
+    --color-border-subtle: oklch(0.895 0.005 286);
+    --color-border: oklch(0.865 0.006 286);
+    --color-border-strong: oklch(0.815 0.008 286);
+    --color-border-focus: oklch(0.32 0.011 286);
+
+    --color-accent-solid: oklch(0.21 0.008 286);
+    --color-accent-solid-hover: oklch(0.34 0.011 286);
+
+    --color-success-solid: var(--green-700);
+    --color-warning-text: var(--yellow-700);
+    --color-warning-shade: var(--yellow-600);
+    --color-danger-solid: var(--red-700);
+
+    --color-selection: oklch(0.32 0.011 286);
+    --color-clip-dimmed-base: oklch(0.93 0.004 286);
+    --color-grid-line: oklch(0.72 0.012 286);
+    --color-ruler-mark: oklch(0.48 0.013 286);
+    --color-generating: var(--pink-700);
+    --color-waveform-rest: rgb(0 0 0 / 32%);
+    --track-ink-max-lightness: 0.48;
+    --track-line-max-lightness: 0.64;
+    --inaudible-opacity: 0.92;
+
+    --input: var(--color-border-strong);
+    --surface-canvas: var(--color-bg-lane);
+    --surface-floating: var(--color-bg-raised);
+
+    --color-key-white: oklch(0.995 0.001 286);
+    --color-key-white-pressed: oklch(0.86 0.006 286);
+    --color-key-line: oklch(0.76 0.01 286);
+
+    --color-control-fill: oklch(0.42 0.012 286);
+    --color-control-thumb: oklch(1 0 0);
+    --color-scrollbar: oklch(0.72 0.012 286);
+    --color-scrollbar-hover: oklch(0.6 0.013 286);
+    --color-cycle-off: oklch(0.72 0.012 286);
+
+    --shadow-floating: 0 14px 34px rgb(0 0 0 / 16%), 0 2px 6px rgb(0 0 0 / 8%);
+  }
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -217,6 +304,8 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-success: var(--color-success-solid);
+  --color-well: var(--color-bg-well);
+  --color-overlay: var(--color-scrim);
   --text-caption: var(--type-caption-size);
   --color-warning: var(--color-warning-solid);
   --color-danger: var(--color-danger-solid);
@@ -614,7 +703,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-transport-readout-sep {
   margin: 0 0.375rem;
   color: var(--text-muted);
-  opacity: 0.7;
+  opacity: 0.85;
 }
 
 .editor-project-settings-popover {
@@ -639,12 +728,12 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-track-menu-heading[data-track-kind="midi"] {
-  color: color-mix(in oklab, var(--clip-midi) 82%, var(--color-text-primary));
+  color: color-mix(in oklab, var(--color-clip-midi-ink) 82%, var(--color-text-primary));
 }
 
 .editor-track-menu-heading[data-track-kind="audio"] {
   margin-top: 0.5rem;
-  color: color-mix(in oklab, var(--clip-audio) 82%, var(--color-text-primary));
+  color: color-mix(in oklab, var(--color-clip-audio-ink) 82%, var(--color-text-primary));
 }
 
 .editor-arrangement-footer {
@@ -711,19 +800,19 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-zoom-slider [data-slot="slider-track"] {
   height: 4px;
-  background: color-mix(in oklab, var(--base-white) 22%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--base-black) 28%, transparent);
+  background: color-mix(in oklab, var(--foreground) 22%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--background) 28%, transparent);
 }
 
 .editor-zoom-slider [data-slot="slider-indicator"] {
-  background: color-mix(in oklab, var(--gray-200) 86%, var(--gray-300));
+  background: var(--color-control-fill);
 }
 
 .editor-zoom-slider [data-slot="slider-thumb"] {
   width: 14px;
   height: 14px;
-  border-color: color-mix(in oklab, var(--base-white) 26%, transparent);
-  background: color-mix(in oklab, var(--gray-200) 72%, var(--gray-500));
+  border-color: color-mix(in oklab, var(--foreground) 26%, transparent);
+  background: var(--color-control-thumb);
   box-shadow:
     0 1px 2px rgb(0 0 0 / 55%),
     inset 0 1px rgb(255 255 255 / 18%);
@@ -778,10 +867,10 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   background: var(--surface-1);
 }
 
-/* Compact dark scrollbars for the arrangement viewport */
+/* Compact scrollbars for the arrangement viewport */
 .editor-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: var(--gray-500) transparent;
+  scrollbar-color: var(--color-scrollbar) transparent;
 }
 
 .editor-scrollbar::-webkit-scrollbar {
@@ -794,14 +883,14 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-scrollbar::-webkit-scrollbar-thumb {
-  background: var(--gray-500);
+  background: var(--color-scrollbar);
   border-radius: 5px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
 
 .editor-scrollbar::-webkit-scrollbar-thumb:hover {
-  background-color: var(--gray-400);
+  background-color: var(--color-scrollbar-hover);
 }
 
 .editor-scrollbar::-webkit-scrollbar-corner {
@@ -844,14 +933,14 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-section-chip.is-selected {
   opacity: 1;
-  outline: 1px solid color-mix(in oklab, var(--base-white) 72%, transparent);
+  outline: 1px solid color-mix(in oklab, var(--foreground) 72%, transparent);
   outline-offset: -1px;
 }
 
 @media (hover: hover) and (pointer: fine) {
   .editor-section-chip:hover {
     opacity: 1;
-    outline: 1px solid color-mix(in oklab, var(--base-white) 52%, transparent);
+    outline: 1px solid color-mix(in oklab, var(--foreground) 52%, transparent);
     outline-offset: -1px;
   }
 }
@@ -867,7 +956,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   opacity: 1;
   box-shadow:
     0 4px 12px rgb(0 0 0 / 35%),
-    inset 0 0 0 1px rgb(255 255 255 / 28%);
+    inset 0 0 0 1px color-mix(in oklab, var(--foreground) 28%, transparent);
 }
 
 .editor-section-chip.is-drag-source {
@@ -875,7 +964,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   opacity: 0.2;
   color: transparent;
   box-shadow: none;
-  outline: 1px dashed color-mix(in oklab, var(--base-white) 48%, transparent);
+  outline: 1px dashed color-mix(in oklab, var(--foreground) 48%, transparent);
   outline-offset: -1px;
   background-color: color-mix(in oklab, var(--section-color) 22%, transparent);
 }
@@ -888,7 +977,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   width: 3px;
   margin-left: -1px;
   border-radius: 2px;
-  background: color-mix(in oklab, var(--accent-selection) 92%, var(--base-white));
+  background: color-mix(in oklab, var(--accent-selection) 92%, var(--foreground));
   box-shadow:
     0 0 0 1px color-mix(in oklab, var(--accent-selection) 55%, transparent),
     0 0 14px color-mix(in oklab, var(--accent-selection) 45%, transparent);
@@ -908,7 +997,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   border: none;
   border-radius: var(--radius-control);
   background-color: color-mix(in oklab, var(--section-color) 32%, var(--surface-2));
-  color: var(--base-white);
+  color: var(--foreground);
   font-size: var(--type-caption-size);
   font-weight: 600;
   letter-spacing: 0.05em;
@@ -918,7 +1007,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   box-shadow:
     0 10px 28px rgb(0 0 0 / 42%),
     0 2px 6px rgb(0 0 0 / 28%),
-    inset 0 0 0 1px rgb(255 255 255 / 30%);
+    inset 0 0 0 1px color-mix(in oklab, var(--foreground) 30%, transparent);
   transform: translate3d(0, 0, 0);
   will-change: transform;
 }
@@ -951,16 +1040,16 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-section-resize-handle:hover {
-  background: rgb(255 255 255 / 18%);
+  background: color-mix(in oklab, var(--foreground) 18%, transparent);
 }
 
 .editor-section-rename-input {
   width: 100%;
   height: 1.25rem;
   min-width: 0;
-  border-color: rgb(255 255 255 / 45%);
+  border-color: color-mix(in oklab, var(--foreground) 45%, transparent);
   background: color-mix(in oklab, var(--color-bg-page) 70%, transparent);
-  color: var(--base-white);
+  color: var(--foreground);
   font-size: var(--type-caption-size);
   font-weight: 600;
   text-align: center;
@@ -985,7 +1074,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-section-add:hover,
 .editor-section-add:focus-visible {
-  border-color: var(--gray-400);
+  border-color: var(--color-ruler-mark);
   color: var(--foreground);
   outline: none;
   box-shadow: 0 0 0 2px color-mix(in oklab, var(--ring) 24%, transparent);
@@ -1090,9 +1179,9 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   inset: 2px 0;
   margin: 0;
   padding: 0;
-  border: 1px solid color-mix(in oklab, var(--gray-400) 46%, transparent);
+  border: 1px solid color-mix(in oklab, var(--color-ruler-mark) 46%, transparent);
   border-radius: 2px;
-  background: color-mix(in oklab, var(--gray-500) 62%, var(--surface-1));
+  background: color-mix(in oklab, var(--color-cycle-off) 62%, var(--surface-1));
   cursor: grab;
   touch-action: none;
   transition:
@@ -1102,7 +1191,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-cycle-body:focus-visible {
-  outline: 2px solid var(--yellow);
+  outline: 2px solid var(--color-warning-text);
   outline-offset: 1px;
 }
 
@@ -1131,7 +1220,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   bottom: 4px;
   width: 2px;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--gray-300) 72%, var(--text-muted));
+  background: var(--text-muted);
 }
 
 .editor-cycle-band.is-enabled .editor-cycle-handle::after {
@@ -1148,11 +1237,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-cycle-handle:hover::after,
 .editor-cycle-handle:focus-visible::after {
-  background: var(--yellow);
+  background: var(--color-warning-text);
 }
 
 .editor-cycle-handle:focus-visible {
-  outline: 2px solid var(--yellow);
+  outline: 2px solid var(--color-warning-text);
   outline-offset: -1px;
 }
 
@@ -1218,7 +1307,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
       transparent 6px 12px
     ),
     var(--color-bg-selected);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, white 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 12%, transparent);
 }
 
 .editor-track-header.is-dragging * {
@@ -1252,7 +1341,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-track-reorder-overlay .editor-track-color-bar {
-  --track-accent: var(--gray-500);
+  --track-accent: var(--color-uncolored-muted);
 }
 
 .editor-track-reorder-overlay-label {
@@ -1272,12 +1361,12 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-track-header.is-inaudible .editor-track-fx,
 .editor-track-header.is-inaudible .editor-track-ms,
 .editor-track-header.is-inaudible .editor-track-mix-controls {
-  opacity: 0.75;
+  opacity: var(--inaudible-opacity);
 }
 
-/* The darker track colors need some white to stay readable at that opacity. */
+/* Some track colors need some of the text color to stay readable at that opacity. */
 .editor-track-header.is-inaudible :is(.editor-track-fx-btn, .editor-track-automation-btn).is-active {
-  color: color-mix(in oklab, var(--track-accent) 60%, var(--foreground));
+  color: color-mix(in oklab, var(--track-ink) 60%, var(--foreground));
 }
 
 .editor-track-header.is-inaudible .editor-track-identity {
@@ -1568,9 +1657,30 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   --chip-inset: 4px;
 }
 
+.editor-track-fx-btn,
+.editor-track-automation-btn,
+.editor-device-automate,
+.editor-composer-chip {
+  --track-ink: oklch(
+    from var(--track-accent, var(--foreground)) min(l, var(--track-ink-max-lightness)) c h
+  );
+}
+
+.editor-level-meter-fill,
+.editor-audio-editor-waveform-canvas,
+.editor-eq-curve,
+.editor-eq-point,
+.editor-device [data-slot="slider-indicator"],
+.editor-velocity-bar,
+.editor-note {
+  --track-line: oklch(
+    from var(--track-accent, var(--foreground)) min(l, var(--track-line-max-lightness)) c h
+  );
+}
+
 .editor-track-fx-btn.is-active,
 .editor-track-automation-btn.is-active {
-  color: var(--track-accent);
+  color: var(--track-ink);
 }
 
 .editor-track-fx {
@@ -1893,8 +2003,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-track-ms-btn.is-solo[aria-pressed="true"] {
-  background-color: var(--yellow);
-  color: var(--color-text-inverse);
+  background-color: var(--color-warning-solid);
+  color: var(--color-text-on-bright);
 }
 
 .editor-track-mix-controls {
@@ -2020,7 +2130,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   position: absolute;
   inset: 0 auto 0 0;
   width: 100%;
-  background: var(--track-accent);
+  background: var(--track-line);
   transform: scaleX(var(--meter-left));
   transform-origin: left center;
 }
@@ -2044,7 +2154,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-level-meter[data-clipped-left="true"] .is-left,
 .editor-level-meter[data-clipped-right="true"] .is-right {
-  box-shadow: inset -2px 0 0 var(--red);
+  box-shadow: inset -2px 0 0 var(--color-danger-solid);
 }
 
 /* Too loud can't be undone in a recording, so the input says it louder than a track does. */
@@ -2053,7 +2163,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
     [data-clipped-right="true"]
   )
   .editor-level-meter-channel {
-  box-shadow: inset -8px 0 0 var(--red);
+  box-shadow: inset -8px 0 0 var(--color-danger-solid);
 }
 
 .editor-level-meter[data-clipped-left="true"] .is-left .editor-level-meter-peak,
@@ -2191,7 +2301,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
       transparent 6px 12px
     ),
     color-mix(in oklab, var(--color-bg-selected) 22%, var(--color-bg-page));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, white 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent);
 }
 
 .editor-clip-row.is-dragging * {
@@ -2206,17 +2316,17 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   bottom: 4px;
   z-index: 7;
   min-width: 2px;
-  border: 1px solid color-mix(in oklab, var(--pink) 78%, var(--color-text-primary) 8%);
+  border: 1px solid color-mix(in oklab, var(--color-generating) 78%, var(--color-text-primary) 8%);
   border-radius: var(--radius);
   background:
     repeating-linear-gradient(
       -45deg,
-      color-mix(in oklab, var(--pink) 14%, transparent) 0 6px,
-      color-mix(in oklab, var(--pink) 5%, transparent) 6px 12px
+      color-mix(in oklab, var(--color-generating) 14%, transparent) 0 6px,
+      color-mix(in oklab, var(--color-generating) 5%, transparent) 6px 12px
     ),
-    color-mix(in oklab, var(--pink) 8%, var(--surface-1));
+    color-mix(in oklab, var(--color-generating) 8%, var(--surface-1));
   box-shadow:
-    inset 0 0 0 1px color-mix(in oklab, var(--pink) 12%, transparent),
+    inset 0 0 0 1px color-mix(in oklab, var(--color-generating) 12%, transparent),
     0 0 0 1px rgb(0 0 0 / 18%);
   pointer-events: none;
   overflow: visible;
@@ -2231,14 +2341,14 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   gap: 4px;
   max-width: calc(100% - 14px);
   overflow: hidden;
-  color: color-mix(in oklab, var(--pink) 72%, var(--color-text-primary));
+  color: color-mix(in oklab, var(--color-generating) 72%, var(--color-text-primary));
   font-size: var(--type-caption-size);
   font-weight: 600;
   letter-spacing: 0.01em;
   line-height: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
-  text-shadow: 0 1px 1px rgb(0 0 0 / 40%);
+  text-shadow: 0 1px 1px color-mix(in oklab, var(--background) 40%, transparent);
 }
 
 .editor-audio-generation-draft-handle {
@@ -2269,7 +2379,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   bottom: 5px;
   width: 3px;
   border-radius: 999px;
-  background: color-mix(in oklab, var(--pink) 80%, var(--color-text-primary));
+  background: color-mix(in oklab, var(--color-generating) 80%, var(--color-text-primary));
   box-shadow: 0 0 0 1px rgb(0 0 0 / 26%);
   content: "";
 }
@@ -2283,7 +2393,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-audio-generation-draft-handle:focus-visible {
-  outline: 2px solid var(--pink);
+  outline: 2px solid var(--color-generating);
   outline-offset: 1px;
 }
 
@@ -2331,7 +2441,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-clip.is-selected {
-  outline: 2px solid var(--base-white);
+  outline: 2px solid var(--foreground);
   outline-offset: -2px;
   opacity: 1;
   z-index: 2;
@@ -2455,8 +2565,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   bottom: 0;
   left: var(--drop-left);
   width: 2px;
-  background: var(--clip-audio);
-  box-shadow: 0 0 0 1px color-mix(in oklab, var(--clip-audio) 35%, transparent);
+  background: var(--color-clip-audio-ink);
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-clip-audio-ink) 35%, transparent);
 }
 
 .editor-clip.is-preview {
@@ -2592,7 +2702,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   left: var(--crossfade-left);
   width: var(--crossfade-width);
   background: rgb(0 0 0 / 45%);
-  color: var(--base-white);
+  color: white;
   pointer-events: none;
 }
 
@@ -2631,7 +2741,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-waveform.editor-audio-editor-waveform-canvas {
   position: absolute;
   inset: 0;
-  color: var(--track-accent, var(--foreground));
+  color: var(--track-line);
   pointer-events: none;
 }
 
@@ -2680,7 +2790,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-clip-fade-handle:focus-visible,
 .editor-clip-edge-handle:focus-visible,
 .editor-clip:focus-visible {
-  outline: 2px solid var(--base-white);
+  outline: 2px solid var(--foreground);
   outline-offset: 1px;
 }
 
@@ -3158,8 +3268,9 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-device-header .editor-device-power[aria-pressed="true"] {
-  background-color: var(--track-accent, var(--primary));
-  color: var(--color-text-inverse);
+  --power-fill: var(--track-accent, var(--primary));
+  background-color: var(--power-fill);
+  color: contrast-color(var(--power-fill));
 }
 
 .editor-device-header .editor-device-reset {
@@ -3170,7 +3281,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-device-warning {
   margin: 0;
   padding: 0.25rem 0.5rem;
-  background: color-mix(in oklab, var(--yellow) 12%, var(--surface-2));
+  background: color-mix(in oklab, var(--color-warning-solid) 12%, var(--surface-2));
   font-size: var(--type-caption-size);
   line-height: 1.3;
 }
@@ -3225,7 +3336,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-device-automate.is-selected {
-  color: var(--track-accent, var(--foreground));
+  color: var(--track-ink);
 }
 
 .editor-device-add {
@@ -3298,7 +3409,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-eq-curve {
   fill: none;
-  stroke: var(--track-accent, var(--foreground));
+  stroke: var(--track-line);
   stroke-width: 2;
 }
 
@@ -3336,7 +3447,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   justify-content: center;
   width: 1.125rem;
   height: 1.125rem;
-  border: 2px solid var(--track-accent, var(--foreground));
+  border: 2px solid var(--track-line);
   border-radius: 999px;
   background: var(--surface-canvas);
   font-size: var(--type-caption-size);
@@ -3351,12 +3462,12 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-eq-point.is-selected {
-  background: var(--track-accent, var(--foreground));
-  color: var(--surface-canvas);
+  background: var(--track-line);
+  color: contrast-color(var(--track-line));
 }
 
 .editor-device [data-slot="slider-indicator"] {
-  background: var(--track-accent, var(--primary));
+  background: var(--track-line);
 }
 
 .editor-eq-readout {
@@ -3398,7 +3509,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-detail-notice.is-warning {
-  color: var(--yellow);
+  color: var(--color-warning-text);
 }
 
 .editor-piano-roll-velocity {
@@ -3469,13 +3580,13 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   width: 5px;
   height: var(--bar-height);
   border-radius: 2px 2px 0 0;
-  background: var(--track-accent, var(--primary));
+  background: var(--track-line);
   pointer-events: none;
 }
 
 .editor-velocity-bar.is-selected {
   z-index: 1;
-  background: var(--base-white);
+  background: var(--foreground);
 }
 
 /* A short panel keeps its room for notes. */
@@ -3502,7 +3613,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   min-width: 0;
   overflow: hidden;
   border-bottom: 1px solid var(--border-subtle);
-  background: color-mix(in oklab, var(--surface-2) 88%, black 12%);
+  background: var(--color-bg-ruler);
 }
 
 .editor-piano-roll-ruler {
@@ -3511,7 +3622,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   transform: var(--ruler-shift);
   background-image: var(--ruler-grid);
   height: 24px;
-  background-color: color-mix(in oklab, var(--surface-2) 88%, black 12%);
+  background-color: var(--color-bg-ruler);
   background-repeat: repeat;
   will-change: transform;
 }
@@ -3566,7 +3677,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   margin: 0.5rem;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-surface);
-  background: color-mix(in oklab, var(--surface-2) 80%, black);
+  background: var(--color-bg-waveform);
   overflow: hidden;
 }
 
@@ -3745,36 +3856,36 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-piano-key.is-pressed.is-white {
-  background: var(--gray-300);
+  background: var(--color-key-white-pressed);
 }
 
 .editor-piano-key.is-pressed.is-black {
-  background: var(--gray-500);
+  background: var(--color-key-black-pressed);
 }
 
 .editor-piano-key.is-white {
-  background: var(--gray-200);
+  background: var(--color-key-white);
 }
 
 .editor-piano-key.is-black {
-  background: var(--gray-600);
+  background: var(--color-key-black);
   left: auto;
   width: 68%;
-  border-left: 1px solid var(--gray-500);
+  border-left: 1px solid var(--color-key-line);
   box-shadow: -2px 1px 2px rgba(0, 0, 0, 0.3);
   z-index: 1;
 }
 
 .editor-piano-key.is-c-note {
-  border-bottom-color: var(--gray-400);
+  border-bottom-color: var(--color-ruler-mark);
 }
 
 .editor-piano-key.is-in-scale.is-white {
-  background: var(--gray-200);
+  background: var(--color-key-white);
 }
 
 .editor-piano-key.is-in-scale.is-black {
-  background: var(--gray-600);
+  background: var(--color-key-black);
 }
 
 .editor-piano-key.is-in-scale {
@@ -3794,13 +3905,13 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   transform: translateY(-50%);
   font-size: min(var(--type-caption-size), var(--key-height));
   font-family: var(--font-family-mono);
-  color: var(--color-text-inverse);
+  color: var(--color-text-on-bright);
   line-height: 1;
   pointer-events: none;
 }
 
 .editor-piano-key.is-black .editor-piano-key-label {
-  color: var(--gray-300);
+  color: var(--color-key-black-label-muted);
 }
 
 /* On-screen keyboard */
@@ -3870,9 +3981,9 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-software-key.is-white {
   flex: 1;
   min-width: 0;
-  border-right: 1px solid var(--gray-500);
-  background: var(--gray-200);
-  color: var(--color-text-inverse);
+  border-right: 1px solid var(--color-key-line);
+  background: var(--color-key-white);
+  color: var(--color-text-on-bright);
 }
 
 .editor-software-key.is-black {
@@ -3885,13 +3996,13 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   transform: translateX(-50%);
   border: 1px solid var(--color-key-edge);
   border-top: 0;
-  background: var(--gray-700);
-  color: var(--color-text-primary);
+  background: var(--color-key-black-deep);
+  color: var(--color-key-black-label);
 }
 
 .editor-software-key.is-pressed {
-  background: var(--track-accent, var(--gray-400));
-  color: var(--color-text-inverse);
+  background: var(--track-accent, var(--color-uncolored));
+  color: var(--color-text-on-bright);
 }
 
 .editor-piano-roll-grid-scroll {
@@ -3937,7 +4048,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-piano-roll-lane.is-c-note {
-  border-bottom: 1px solid var(--gray-500);
+  border-bottom: 1px solid var(--color-key-line);
 }
 
 .editor-piano-roll-lane.is-in-scale.is-white {
@@ -4010,7 +4121,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   /* Black on loud notes, white on soft ones, which are drawn darker. */
   --note-ink: contrast-color(var(--note-fill));
   background: var(--note-fill);
-  border: 1px solid var(--track-accent, var(--primary));
+  border: 1px solid var(--track-line);
   border-radius: 3px;
   padding: 0;
   overflow: hidden;
@@ -4044,7 +4155,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-note:focus-visible {
-  outline: 2px solid var(--base-white);
+  outline: 2px solid var(--foreground);
   outline-offset: 1px;
 }
 
@@ -4059,20 +4170,20 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-note-grip.is-start {
   left: 0;
-  border-left: 2px solid color-mix(in oklab, var(--base-white) 70%, transparent);
+  border-left: 2px solid color-mix(in oklab, var(--foreground) 70%, transparent);
 }
 
 .editor-note-grip.is-end {
   right: 0;
-  border-right: 2px solid color-mix(in oklab, var(--base-white) 70%, transparent);
+  border-right: 2px solid color-mix(in oklab, var(--foreground) 70%, transparent);
 }
 
 .editor-note.is-selected .editor-note-grip.is-start {
-  border-left-color: var(--color-text-inverse);
+  border-left-color: var(--color-text-on-accent);
 }
 
 .editor-note.is-selected .editor-note-grip.is-end {
-  border-right-color: var(--color-text-inverse);
+  border-right-color: var(--color-text-on-accent);
 }
 
 .editor-note-label {
@@ -4089,8 +4200,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-note.is-selected {
-  --note-fill: var(--base-white);
-  border-color: var(--base-white);
+  --note-fill: var(--foreground);
+  border-color: var(--foreground);
 }
 
 .editor-piano-roll-marquee {
@@ -4362,7 +4473,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-browser-chip.is-selected {
   background: var(--foreground);
-  color: var(--color-text-inverse);
+  color: var(--color-text-on-accent);
 }
 
 .editor-browser-location-select {
@@ -4520,12 +4631,12 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-browser-index-bar::-webkit-progress-value {
-  background: var(--clip-audio);
+  background: var(--color-clip-audio-ink);
   border-radius: 999px;
 }
 
 .editor-browser-index-bar::-moz-progress-bar {
-  background: var(--clip-audio);
+  background: var(--color-clip-audio-ink);
   border-radius: 999px;
 }
 
@@ -4533,7 +4644,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   background-image: linear-gradient(
     90deg,
     transparent 0%,
-    var(--clip-audio) 50%,
+    var(--color-clip-audio-ink) 50%,
     transparent 100%
   );
   background-size: 40% 100%;
@@ -4590,7 +4701,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 
 .editor-browser-file-icon {
   flex-shrink: 0;
-  color: var(--clip-audio);
+  color: var(--color-clip-audio-ink);
 }
 
 .editor-browser-row-name {
@@ -4776,7 +4887,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 .editor-composer-chip[data-context-kind] {
   border-color: transparent;
   background: color-mix(in oklab, var(--track-accent, var(--foreground)) 18%, var(--surface-1));
-  color: color-mix(in oklab, var(--track-accent, var(--foreground)) 82%, var(--foreground));
+  color: color-mix(in oklab, var(--track-ink) 82%, var(--foreground));
 }
 
 .editor-composer-messages {
@@ -5117,7 +5228,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 @media (prefers-contrast: more) {
   :root {
     --color-border-subtle: var(--color-border-strong);
-    --color-text-secondary: var(--neutral-200);
+    --color-text-secondary: var(--color-accent-solid-hover);
     --border-subtle: var(--color-border-strong);
     --text-muted: var(--color-text-secondary);
   }

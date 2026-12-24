@@ -69,7 +69,7 @@ export function TrackList({
   const rows = useMemo(() => arrangementRows(displayProject), [displayProject]);
   const resolveAccentColor = useCallback(
     (trackId: TrackId) =>
-      findTrackHeaderAccentColor(trackId, tracksRef.current) ?? "var(--gray-500)",
+      findTrackHeaderAccentColor(trackId, tracksRef.current) ?? "var(--color-uncolored-muted)",
     [],
   );
   const { beginTrackDrag } = useTrackReorder({

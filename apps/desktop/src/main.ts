@@ -11,6 +11,7 @@ import {
 } from "electron";
 
 import { appMetadata } from "./app-metadata";
+import { AppearanceSetting } from "./main/appearance-setting";
 import { AgentService } from "./main/agent-service";
 import { AudioListeningService } from "./main/audio-listening-service";
 import { AnthropicSettingsService } from "./main/anthropic-settings-service";
@@ -513,6 +514,8 @@ app.setAboutPanelOptions({
 app.whenReady().then(async () => {
   loadDevelopmentEnvironment();
   setDevelopmentDockIcon();
+  const appearance = new AppearanceSetting(app.getPath("userData"));
+  await appearance.restore();
   const projectsFolder = new ProjectsFolder(
     app.getPath("userData"),
     path.join(app.getPath("music"), appMetadata.productName),
@@ -595,6 +598,7 @@ app.whenReady().then(async () => {
     appState,
     projectService,
     projectsFolder,
+    appearance,
     sampleLibrary,
     settings: settingsService,
     geminiSettings: geminiSettingsService,

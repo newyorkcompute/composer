@@ -132,7 +132,7 @@ export function ElevenLabsSettingsSection({
 
   return (
     <section
-      className="rounded-lg border border-border bg-black/15 p-4"
+      className="rounded-lg border border-border bg-well p-4"
       aria-labelledby="elevenlabs-settings-title"
     >
       <ElevenLabsSettingsHeader status={status} />

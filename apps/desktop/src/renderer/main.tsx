@@ -9,7 +9,7 @@ import "@fontsource-variable/geist/index.css";
 import "@fontsource-variable/geist-mono/index.css";
 import "./globals.css";
 
-document.documentElement.classList.add("dark", "h-full", "antialiased");
+document.documentElement.classList.add("h-full", "antialiased");
 document.body.classList.add("h-full", "overflow-hidden");
 
 const root = document.getElementById("root");
