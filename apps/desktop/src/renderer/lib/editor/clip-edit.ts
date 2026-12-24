@@ -37,11 +37,6 @@ export interface BeatInterval {
   endBeat: Beat;
 }
 
-export interface TrackIndexInterval {
-  startIndex: number;
-  endIndex: number;
-}
-
 export interface ClipGroupItem {
   kind: "midi" | "audio";
   trackId: TrackId;
@@ -356,16 +351,6 @@ export function normalizeBeatInterval(startBeat: Beat, endBeat: Beat): BeatInter
   };
 }
 
-export function normalizeTrackIndexInterval(
-  startIndex: number,
-  endIndex: number,
-): TrackIndexInterval {
-  return {
-    startIndex: Math.min(startIndex, endIndex),
-    endIndex: Math.max(startIndex, endIndex),
-  };
-}
-
 export function clipIntersectsBeatInterval(
   clip: Pick<MidiClip | AudioClip, "startBeat" | "durationBeats">,
   beatInterval: BeatInterval,
@@ -377,21 +362,14 @@ export function clipIntersectsBeatInterval(
   );
 }
 
-export function trackIndexInInterval(
-  trackIndex: number,
-  trackInterval: TrackIndexInterval,
-): boolean {
-  return trackIndex >= trackInterval.startIndex && trackIndex <= trackInterval.endIndex;
-}
-
 export function getClipsInMarquee(
   items: readonly ClipGroupItem[],
   beatInterval: BeatInterval,
-  trackInterval: TrackIndexInterval,
+  trackIds: ReadonlySet<TrackId | null>,
 ): ClipGroupItem[] {
   return items.filter(
     (item) =>
-      trackIndexInInterval(item.trackIndex, trackInterval) &&
+      trackIds.has(item.trackId) &&
       clipIntersectsBeatInterval(item.clip, beatInterval),
   );
 }

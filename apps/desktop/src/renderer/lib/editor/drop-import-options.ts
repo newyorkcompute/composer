@@ -1,3 +1,4 @@
+import { trackAtRow, type ArrangementRow } from "@/lib/editor/arrangement-rows";
 import { projectEndBeat, snapBeatForMode, type SnapMode } from "@/lib/editor/clip-edit";
 import { resolveDropImportPlacement } from "@/lib/editor/drop-import-position";
 import type { Beat, ElevenLabsAudioGenerationMetadata, TrackId } from "@/lib/project";
@@ -5,7 +6,7 @@ import type { Beat, ElevenLabsAudioGenerationMetadata, TrackId } from "@/lib/pro
 export type ArrangementDropGuide = {
   startBeat: Beat;
   /** Null when the pointer is below existing rows and the drop creates a track. */
-  trackIndex: number | null;
+  rowIndex: number | null;
 };
 
 export type DropImportOptions = {
@@ -33,7 +34,7 @@ export function resolveArrangementDrop(
     trackRowHeight: number;
     lengthBars: number;
     beatsPerBar: number;
-    tracks: ReadonlyArray<{ id: TrackId }>;
+    rows: readonly ArrangementRow[];
     snapMode: SnapMode;
   },
 ): { options: DropImportOptions; guide: ArrangementDropGuide | null } {
@@ -43,11 +44,11 @@ export function resolveArrangementDrop(
     pixelsPerBeat: params.pixelsPerBeat,
     trackRowHeight: params.trackRowHeight,
     maxBeat: projectEndBeat(params.lengthBars, params.beatsPerBar),
-    trackCount: params.tracks.length,
+    rowCount: params.rows.length,
   });
 
   // The first sound starts the song, wherever in the empty grid it lands.
-  const isFirstSound = params.tracks.length === 0 && placement.overArrangement;
+  const isFirstSound = params.rows.length === 0 && placement.overArrangement;
   const startBeat = isFirstSound
     ? 0
     : placement.startBeat === null
@@ -60,24 +61,24 @@ export function resolveArrangementDrop(
 
   const guide: ArrangementDropGuide | null =
     placement.overArrangement && startBeat !== undefined
-      ? { startBeat, trackIndex: placement.trackIndex }
+      ? { startBeat, rowIndex: placement.rowIndex }
       : null;
 
   if (!placement.overArrangement) {
     return { options: { startBeat }, guide };
   }
 
-  if (placement.trackIndex === null) {
+  if (placement.rowIndex === null) {
     return { options: { startBeat, forceNewTrack: true }, guide };
   }
 
-  const track = params.tracks[placement.trackIndex];
+  const track = trackAtRow(params.rows, placement.rowIndex);
   return {
     options: {
       startBeat,
       preferTrackId: track?.id,
       // Wrong kind under the pointer → create a matching new track.
-      forceNewTrack: track === undefined,
+      forceNewTrack: track === null,
     },
     guide,
   };

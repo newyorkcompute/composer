@@ -9,7 +9,14 @@ import {
   subscribeTrackInsertWarnings,
 } from "@/lib/audio/track-insert-warning-store";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
-import type { DeviceChannel, StoreAction } from "@/lib/project";
+import { createSelectTrackSelection } from "@/lib/editor/track-list";
+import {
+  describeChannel,
+  groupTracks,
+  type DeviceChannel,
+  type Project,
+  type StoreAction,
+} from "@/lib/project";
 import {
   createTrackInsert,
   MAX_TRACK_INSERTS,
@@ -93,7 +100,41 @@ function DeviceRow({
   );
 }
 
+function GroupActions({
+  project,
+  groupId,
+  onEdit,
+  dispatch,
+}: {
+  project: Project;
+  groupId: string;
+  onEdit: () => void;
+  dispatch: (action: StoreAction) => void;
+}) {
+  const ungroup = () => {
+    const [firstTrack] = groupTracks(project, groupId);
+    dispatch({ type: "UNGROUP_TRACKS", groupId });
+    if (!firstTrack) return;
+    dispatch({
+      type: "SET_SELECTION",
+      selection: createSelectTrackSelection(firstTrack.id, project.selection.barRange),
+    });
+  };
+  return (
+    <div className="flex shrink-0 items-center gap-1">
+      <Button type="button" variant="ghost" size="xs" onClick={onEdit}>
+        Edit tracks
+      </Button>
+      <Button type="button" variant="ghost" size="xs" onClick={ungroup}>
+        Ungroup
+      </Button>
+    </div>
+  );
+}
+
 export function DevicesPanel({
+  project,
+  onEditGroup,
   channel,
   dispatch,
   viewTabs,
@@ -103,6 +144,8 @@ export function DevicesPanel({
   onPanelHeightChange,
   panelHeightBounds,
 }: {
+  project: Project;
+  onEditGroup: (groupId: string) => void;
   channel: DeviceChannel | null;
   dispatch: (action: StoreAction) => void;
   viewTabs: ReactNode;
@@ -112,7 +155,7 @@ export function DevicesPanel({
   onPanelHeightChange: (height: number) => void;
   panelHeightBounds: { min: number; max: number; default: number };
 }) {
-  const isMaster = channel?.id === MASTER_CHANNEL_ID;
+  const group = project.groups.find(({ id }) => id === channel?.id);
 
   return (
     <div
@@ -153,11 +196,19 @@ export function DevicesPanel({
           <span className="truncate text-xs font-medium">
             {channel ? channel.name : "No track selected"}
           </span>
-          {isMaster ? (
-            <span className="editor-detail-meta">Effects on the whole mix</span>
+          {channel ? (
+            <span className="editor-detail-meta">{describeChannel(project, channel.id)}</span>
           ) : null}
           {channel?.locked ? <span className="editor-detail-meta">locked (read-only)</span> : null}
         </div>
+        {group ? (
+          <GroupActions
+            project={project}
+            groupId={group.id}
+            onEdit={() => onEditGroup(group.id)}
+            dispatch={dispatch}
+          />
+        ) : null}
       </div>
       {channel ? (
         <DeviceRow key={channel.id} channel={channel} dispatch={dispatch} />

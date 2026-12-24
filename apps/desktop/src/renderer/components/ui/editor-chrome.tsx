@@ -17,7 +17,9 @@ const EDITOR_BUTTON_CLASS = {
   device: "editor-device-button",
   "device-power": "editor-device-button editor-device-power",
   "device-reset": "editor-device-button editor-device-reset",
+  "group-fold": "editor-group-fold",
   "master-name": "editor-master-volume-label",
+  "row-select": "editor-track-select-overlay",
   "section-add": "editor-section-add",
   "transport-key":
     "editor-transport-readout-key-label text-muted-foreground transition-colors hover:text-foreground",
@@ -40,6 +42,31 @@ function EditorButton({
       className={cn(EDITOR_BUTTON_CLASS[editor], active && "is-selected", className)}
       {...props}
     />
+  );
+}
+
+/** The look of a row in the track list. */
+function trackHeaderClassName({
+  selected = false,
+  dragging = false,
+  inaudible = false,
+  grouped = false,
+  density,
+}: {
+  selected?: boolean;
+  dragging?: boolean;
+  inaudible?: boolean;
+  grouped?: boolean;
+  density?: "compact" | "default" | "spacious";
+}) {
+  return cn(
+    "editor-track-header",
+    selected && "is-selected",
+    dragging && "is-dragging",
+    inaudible && "is-inaudible",
+    grouped && "is-grouped",
+    density === "compact" && "is-row-compact",
+    density === "spacious" && "is-row-spacious",
   );
 }
 
@@ -116,6 +143,7 @@ function ClipEdgeHandle({
 export {
   ClipEdgeHandle,
   EditorButton,
+  trackHeaderClassName,
   TrackDevicesButton,
   TrackMixButton,
   TrackPanControl,

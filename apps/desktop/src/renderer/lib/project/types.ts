@@ -181,6 +181,8 @@ export interface TrackBase {
   automation: TrackAutomation;
   /** Which `--track-N` color it has. The store fills it in when the track arrives. */
   colorSlot?: number;
+  /** The group it plays through, if any. The tracks of a group are next to each other. */
+  groupId?: string;
 }
 
 export type TrackMix = Pick<TrackBase, "volume" | "pan" | "inserts" | "automation">;
@@ -197,6 +199,19 @@ export interface AudioTrack extends TrackBase {
 }
 
 export type Track = MidiTrack | AudioTrack;
+
+/** Tracks that share one fader and one set of devices. */
+export interface TrackGroup {
+  id: string;
+  name: string;
+  mute: boolean;
+  solo: boolean;
+  volume: number;
+  inserts: TrackInserts;
+  colorSlot: number;
+  /** Shows as one row, without its tracks. */
+  collapsed: boolean;
+}
 
 export interface Section {
   id: SectionId;
@@ -216,7 +231,7 @@ export interface Selection {
   clipIds: readonly ClipId[];
   noteIds: readonly NoteId[];
   barRange: BarRange | null;
-  /** The whole mix, when its devices are open instead of a track's. */
+  /** The whole mix or a group, when its devices are open instead of a track's. */
   channelId?: string;
 }
 
@@ -232,6 +247,7 @@ export interface Project {
   /** Devices on the whole mix, before the master volume and the limiter. */
   masterInserts: TrackInserts;
   tracks: readonly Track[];
+  groups: readonly TrackGroup[];
   sections: readonly Section[];
   selection: Selection;
   /** Files of takes the user removed, deleted once nothing can bring them back. */
@@ -319,7 +335,21 @@ export type StoreAction =
   | { type: "RENAME_PROJECT"; name: string }
   | { type: "SET_SELECTION"; selection: Selection }
   | { type: "SET_TRACK_MUTE"; trackId: TrackId; mute: boolean }
-  | { type: "SET_TRACK_SOLO"; trackId: TrackId; solo: boolean }
+  /** The channel is a track or a group. */
+  | { type: "SET_CHANNEL_SOLO"; channelId: string; solo: boolean }
+  /** Creates the group, or renames it and changes which tracks it has. */
+  | {
+      type: "SAVE_TRACK_GROUP";
+      group: Pick<TrackGroup, "id" | "name">;
+      trackIds: readonly TrackId[];
+    }
+  | {
+      type: "UPDATE_TRACK_GROUP";
+      groupId: string;
+      changes: Partial<Pick<TrackGroup, "name" | "volume" | "mute">>;
+    }
+  | { type: "SET_GROUP_COLLAPSED"; groupId: string; collapsed: boolean }
+  | { type: "UNGROUP_TRACKS"; groupId: string }
   | { type: "SET_TRACK_VOLUME"; trackId: TrackId; volume: number }
   | { type: "SET_TRACK_PAN"; trackId: TrackId; pan: number }
   | { type: "SET_MASTER_VOLUME"; volume: number }
@@ -344,7 +374,8 @@ export type StoreAction =
   | { type: "ADD_AUDIO_CLIP"; trackId: TrackId; clip: AudioClip }
   | { type: "RENAME_TRACK"; trackId: TrackId; name: string }
   | { type: "REMOVE_TRACKS"; trackIds: TrackId[] }
-  | { type: "REORDER_TRACKS"; trackId: TrackId; toIndex: number }
+  /** Without a group, the track leaves the one it is in. */
+  | { type: "REORDER_TRACKS"; trackId: TrackId; toIndex: number; groupId?: string }
   | {
       type: "ADD_SECTION";
       section: Pick<Section, "id" | "name" | "startBar" | "endBar" | "color">;
@@ -369,7 +400,7 @@ export type StoreAction =
   | { type: "SET_KEY"; key: NoteName }
   | { type: "SET_SCALE"; scale: ScaleName }
   | { type: "SET_LENGTH_BARS"; lengthBars: Bar }
-  /** The channel is a track, or the whole mix. */
+  /** The channel is a track, a group, or the whole mix. */
   | { type: "SET_CHANNEL_INSERTS"; channelId: string; inserts: TrackInserts }
   | {
       type: "UPSERT_TRACK_AUTOMATION_POINT";

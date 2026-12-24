@@ -278,9 +278,12 @@ const legacyV10TrackBaseSchema = trackBaseSchema.extend({
   inserts: legacyTrackInsertsSchema,
 });
 
+const colorSlotSchema = z.number().int().min(0).max(255);
+
 const currentTrackBaseSchema = trackBaseSchema.extend({
   automation: trackAutomationSchema,
-  colorSlot: z.number().int().min(0).max(255).optional(),
+  colorSlot: colorSlotSchema.optional(),
+  groupId: idSchema.optional(),
 });
 
 const legacyV10MidiTrackSchema = legacyV10TrackBaseSchema.extend({
@@ -409,6 +412,17 @@ const legacyV10ProjectSchema = z.object({
   selection: selectionSchema,
 });
 
+const trackGroupSchema = z.object({
+  id: idSchema,
+  name: nameSchema,
+  mute: z.boolean(),
+  solo: z.boolean(),
+  volume: z.number().finite().min(0).max(2),
+  inserts: trackInsertsSchema,
+  colorSlot: colorSlotSchema,
+  collapsed: z.boolean(),
+});
+
 export const projectSchema = z.object({
   id: idSchema,
   name: nameSchema,
@@ -420,6 +434,7 @@ export const projectSchema = z.object({
   masterVolume: z.number().finite().min(0).max(1),
   masterInserts: trackInsertsSchema.default([]),
   tracks: z.array(trackSchema).max(MAX_PROJECT_TRACKS),
+  groups: z.array(trackGroupSchema).max(MAX_PROJECT_TRACKS).default([]),
   sections: z.array(sectionSchema).max(256),
   selection: selectionSchema,
   removedTakeAssets: z.array(audioAssetPathSchema).max(10_000).optional(),
@@ -730,6 +745,7 @@ function migrateProjectToV11(project: LegacyV10Project): LegacyV11Project {
   return {
     ...project,
     masterInserts: [],
+    groups: [],
     tracks: project.tracks.map((track) => ({
       ...track,
       automation: [],
@@ -751,6 +767,7 @@ function canonicalizeProjectForSave(project: Project): Project {
   return {
     ...project,
     masterInserts: cloneTrackInserts(project.masterInserts),
+    groups: project.groups.map((group) => ({ ...group, inserts: cloneTrackInserts(group.inserts) })),
     tracks: project.tracks.map((track) => {
       const inserts = cloneTrackInserts(track.inserts);
       const automation = cloneTrackAutomation(track.automation);

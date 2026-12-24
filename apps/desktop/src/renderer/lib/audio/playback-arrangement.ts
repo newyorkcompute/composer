@@ -67,7 +67,7 @@ function clipSignature(clip: MidiClip | AudioClip, endBeat: number, instrumentId
 export function playbackArrangement(project: Project, endBeat: number): PlaybackArrangement {
   const arrangement: PlaybackArrangement = new Map();
   for (const track of project.tracks) {
-    if (!isTrackAudible(track, project.tracks)) continue;
+    if (!isTrackAudible(track, project)) continue;
     if (track.kind === "midi") {
       const instrumentId = resolveTrackInstrumentId(track);
       for (const clip of track.clips) {

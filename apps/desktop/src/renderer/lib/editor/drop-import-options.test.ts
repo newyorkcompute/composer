@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { createEmptyAudioTrack } from "@/lib/project";
+import { arrangementRows } from "./arrangement-rows";
 import { resolveArrangementDrop, resolveDropImportOptions } from "./drop-import-options";
 
 function fakeScroll(opts: {
@@ -37,7 +39,10 @@ describe("resolveDropImportOptions", () => {
     trackRowHeight: 56,
     lengthBars: 16,
     beatsPerBar: 4,
-    tracks: [{ id: "trk-a" }, { id: "trk-b" }],
+    rows: arrangementRows({
+      tracks: ["trk-a", "trk-b"].map((id) => ({ ...createEmptyAudioTrack(id), id })),
+      groups: [],
+    }),
     snapMode: "beat" as const,
   };
 
@@ -81,15 +86,15 @@ describe("resolveDropImportOptions", () => {
 
   it("returns a grid guide for the track and beat under the pointer", () => {
     const { guide } = resolveArrangementDrop(400, 130, baseParams);
-    expect(guide).toEqual({ startBeat: 8, trackIndex: 0 });
+    expect(guide).toEqual({ startBeat: 8, rowIndex: 0 });
   });
 
   it("starts the song with the first sound, wherever it is dropped", () => {
     const { guide, options } = resolveArrangementDrop(400, 130, {
       ...baseParams,
-      tracks: [],
+      rows: [],
     });
-    expect(guide).toEqual({ startBeat: 0, trackIndex: null });
+    expect(guide).toEqual({ startBeat: 0, rowIndex: null });
     expect(options.startBeat).toBe(0);
   });
 

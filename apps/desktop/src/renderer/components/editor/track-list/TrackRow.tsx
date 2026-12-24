@@ -6,27 +6,17 @@ import {
   Menu,
   MenuContextTrigger,
 } from "@/components/ui/menu";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import {
   areTrackRowPropsEqual,
   getTrackRowDensity,
   type TrackRowProps,
 } from "@/lib/editor/track-list";
-import { TrackDevicesButton, TrackMixButton } from "@/components/ui/editor-chrome";
-import { activeInserts } from "@composer/desktop/shared/track-inserts";
+import { RowDevicesButton, RowMixButton } from "./RowButtons";
 import { TrackAutomationPopover } from "./TrackAutomationPopover";
 import { TrackRowContextMenu } from "./TrackRowContextMenu";
 import { TrackRowIdentity } from "./TrackRowIdentity";
 import { TrackRowMixControls } from "./TrackRowMixControls";
-
-function stopRowOverlay(event: { stopPropagation: () => void }) {
-  event.stopPropagation();
-}
 
 export const TrackRow = memo(function TrackRow({
   track,
@@ -35,6 +25,7 @@ export const TrackRow = memo(function TrackRow({
   isDragging,
   isAudible,
   accentColor,
+  groupColor,
   trackRowHeight,
   dispatch,
   onSelectTrack,
@@ -49,7 +40,6 @@ export const TrackRow = memo(function TrackRow({
   project,
 }: TrackRowProps) {
   const rowDensity = getTrackRowDensity(trackRowHeight);
-  const activeInsertCount = activeInserts(track.inserts).length;
   const [menuController] = useState(() => createMenuController());
   const [isRenaming, setIsRenaming] = useState(false);
   const [draftName, setDraftName] = useState(track.name);
@@ -116,8 +106,13 @@ export const TrackRow = memo(function TrackRow({
         selected={isSelected}
         dragging={isDragging}
         inaudible={!isAudible}
+        grouped={groupColor !== undefined}
         density={rowDensity}
-        style={{ "--track-row-height": `${trackRowHeight}px`, "--track-accent": accentColor }}
+        style={{
+          "--track-row-height": `${trackRowHeight}px`,
+          "--track-accent": accentColor,
+          "--group-accent": groupColor,
+        }}
         role="group"
         tabIndex={0}
         aria-label={`${track.name} track`}
@@ -148,46 +143,22 @@ export const TrackRow = memo(function TrackRow({
         />
 
         <div className="editor-track-ms">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <TrackMixButton
-                  kind="mute"
-                  onClick={(event) => {
-                    stopRowOverlay(event);
-                    dispatch({ type: "SET_TRACK_MUTE", trackId: track.id, mute: !track.mute });
-                  }}
-                  onPointerDown={stopRowOverlay}
-                  onDoubleClick={stopRowOverlay}
-                  aria-label={track.mute ? "Unmute track" : "Mute track"}
-                  aria-pressed={track.mute}
-                />
-              }
-            >
-              M
-            </TooltipTrigger>
-            <TooltipContent>{track.mute ? "Unmute" : "Mute"}</TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <TrackMixButton
-                  kind="solo"
-                  onClick={(event) => {
-                    stopRowOverlay(event);
-                    dispatch({ type: "SET_TRACK_SOLO", trackId: track.id, solo: !track.solo });
-                  }}
-                  onPointerDown={stopRowOverlay}
-                  onDoubleClick={stopRowOverlay}
-                  aria-label={track.solo ? "Unsolo track" : "Solo track"}
-                  aria-pressed={track.solo}
-                />
-              }
-            >
-              S
-            </TooltipTrigger>
-            <TooltipContent>{track.solo ? "Unsolo" : "Solo"}</TooltipContent>
-          </Tooltip>
+          <RowMixButton
+            kind="mute"
+            noun="track"
+            pressed={track.mute}
+            onToggle={() =>
+              dispatch({ type: "SET_TRACK_MUTE", trackId: track.id, mute: !track.mute })
+            }
+          />
+          <RowMixButton
+            kind="solo"
+            noun="track"
+            pressed={track.solo}
+            onToggle={() =>
+              dispatch({ type: "SET_CHANNEL_SOLO", channelId: track.id, solo: !track.solo })
+            }
+          />
         </div>
 
         <div className="editor-track-fx">
@@ -198,25 +169,7 @@ export const TrackRow = memo(function TrackRow({
             activeTarget={automationUi.visible ? automationUi.target : null}
             isLaneVisible={automationUi.visible && automationUi.trackId === track.id}
           />
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <TrackDevicesButton
-                  active={activeInsertCount > 0}
-                  onClick={(event) => {
-                    stopRowOverlay(event);
-                    onOpenDevices(track.id);
-                  }}
-                  onPointerDown={stopRowOverlay}
-                  onDoubleClick={stopRowOverlay}
-                  aria-label={`${track.name} FX ${activeInsertCount} on`}
-                />
-              }
-            >
-              FX{activeInsertCount > 0 ? ` ${activeInsertCount}` : null}
-            </TooltipTrigger>
-            <TooltipContent>Devices</TooltipContent>
-          </Tooltip>
+          <RowDevicesButton channel={track} onOpen={() => onOpenDevices(track.id)} />
         </div>
 
         <TrackRowMixControls

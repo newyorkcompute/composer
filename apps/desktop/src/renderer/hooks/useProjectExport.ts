@@ -152,7 +152,7 @@ export function useProjectExport(): {
           title: "Save WAV with bypassed effects?",
           description: summarizeBounceEffectWarnings(
             result.effectWarnings,
-            store.committed.tracks,
+            [...store.committed.tracks, ...store.committed.groups],
           ),
           confirmLabel: "Save WAV anyway",
         });
@@ -229,7 +229,7 @@ export function useProjectExport(): {
           title: "Save stems with bypassed effects?",
           description: summarizeBounceEffectWarnings(
             effectWarnings,
-            store.committed.tracks,
+            [...store.committed.tracks, ...store.committed.groups],
           ),
           confirmLabel: "Save stems anyway",
         });

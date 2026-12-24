@@ -78,7 +78,7 @@ export function useEditorShell(params: {
   timelineScrollRef: RefObject<HTMLDivElement | null>;
   clipScrollRef: RefObject<HTMLDivElement | null>;
   trackScrollRef: RefObject<HTMLDivElement | null>;
-  revealSelectedTrack: (trackIndex: number) => void;
+  revealSelectedTrack: (rowIndex: number) => void;
   handleClipScroll: (e: React.UIEvent<HTMLDivElement>) => void;
   handleTimelineScroll: (e: React.UIEvent<HTMLDivElement>) => void;
   pixelsPerBeat: number;
@@ -215,11 +215,11 @@ export function useEditorShell(params: {
     }));
   }
   const revealSelectedTrack = useCallback(
-    (trackIndex: number) => {
+    (rowIndex: number) => {
       const clipScroll = clipScrollRef.current;
       if (!clipScroll) return;
 
-      const trackTop = trackIndex * trackRowHeight;
+      const trackTop = rowIndex * trackRowHeight;
       const trackBottom = trackTop + trackRowHeight;
       const viewportTop = clipScroll.scrollTop;
       const viewportBottom = viewportTop + clipScroll.clientHeight;

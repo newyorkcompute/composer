@@ -45,14 +45,14 @@ describe("resolveTrackReorderTargetIndex", () => {
 
 describe("projectWithTrackReorderPreview", () => {
   it("returns the original project when preview is inactive", () => {
-    expect(projectWithTrackReorderPreview(DEMO_PROJECT, null, null)).toBe(DEMO_PROJECT);
-    expect(projectWithTrackReorderPreview(DEMO_PROJECT, "trk-drums", null)).toBe(
-      DEMO_PROJECT,
-    );
+    expect(projectWithTrackReorderPreview(DEMO_PROJECT, null)).toBe(DEMO_PROJECT);
   });
 
   it("previews a reorder without mutating the source project", () => {
-    const preview = projectWithTrackReorderPreview(DEMO_PROJECT, "trk-drums", 2);
+    const preview = projectWithTrackReorderPreview(DEMO_PROJECT, {
+      trackId: "trk-drums",
+      toIndex: 2,
+    });
     expect(preview.tracks.map((track) => track.id)[2]).toBe("trk-drums");
     expect(DEMO_PROJECT.tracks[0]!.id).toBe("trk-drums");
   });

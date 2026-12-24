@@ -69,8 +69,8 @@ describe("projectReducer", () => {
     expect(DEMO_PROJECT.tracks.find((t) => t.id === "trk-drums")?.mute).toBe(false);
 
     state = projectReducer(state, {
-      type: "SET_TRACK_SOLO",
-      trackId: "trk-bass",
+      type: "SET_CHANNEL_SOLO",
+      channelId: "trk-bass",
       solo: true,
     });
     expect(state.committed.tracks.find((t) => t.id === "trk-bass")?.solo).toBe(true);
@@ -302,8 +302,8 @@ describe("projectReducer", () => {
       mute: true,
     });
     state = projectReducer(state, {
-      type: "SET_TRACK_SOLO",
-      trackId: "trk-bass",
+      type: "SET_CHANNEL_SOLO",
+      channelId: "trk-bass",
       solo: true,
     });
     expect(projectPlaybackContentLoadKey(state)).toBe(before);

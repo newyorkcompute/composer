@@ -316,7 +316,7 @@ describe("audioClipsForPlaybackSegment", () => {
     ];
 
     expect(
-      audioClipsForPlaybackSegment(tracks, 16, 16, 32, 32, true, cycle).map(
+      audioClipsForPlaybackSegment({ tracks, groups: [] }, 16, 16, 32, 32, true, cycle).map(
         (clip) => clip.id,
       ),
     ).toEqual(["clip-a"]);
@@ -334,7 +334,7 @@ describe("audioClipsForPlaybackSegment", () => {
     ];
 
     expect(
-      audioClipsForPlaybackSegment(tracks, 16, 16, 32, 32, true, cycle),
+      audioClipsForPlaybackSegment({ tracks, groups: [] }, 16, 16, 32, 32, true, cycle),
     ).toHaveLength(1);
   });
 
@@ -344,7 +344,7 @@ describe("audioClipsForPlaybackSegment", () => {
     ];
 
     expect(
-      audioClipsForPlaybackSegment(tracks, 16, 16, 32, 32, true, cycle),
+      audioClipsForPlaybackSegment({ tracks, groups: [] }, 16, 16, 32, 32, true, cycle),
     ).toEqual([]);
   });
 
@@ -356,7 +356,7 @@ describe("audioClipsForPlaybackSegment", () => {
     const tracks: Track[] = [audioTrack([loopedClip])];
 
     expect(
-      audioClipsForPlaybackSegment(tracks, 16, 16, 32, 32, true, cycle).map(
+      audioClipsForPlaybackSegment({ tracks, groups: [] }, 16, 16, 32, 32, true, cycle).map(
         (clip) => clip.id,
       ),
     ).toEqual(["looped"]);

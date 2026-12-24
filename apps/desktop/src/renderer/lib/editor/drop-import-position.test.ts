@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   beatFromClipScrollDrop,
   resolveDropImportPlacement,
-  trackIndexFromScrollDrop,
+  rowIndexFromScrollDrop,
 } from "./drop-import-position";
 
 function fakeScroll(opts: {
@@ -69,7 +69,7 @@ describe("beatFromClipScrollDrop", () => {
   });
 });
 
-describe("trackIndexFromScrollDrop", () => {
+describe("rowIndexFromScrollDrop", () => {
   it("returns the track row under the pointer", () => {
     const scroll = fakeScroll({
       left: 0,
@@ -79,8 +79,8 @@ describe("trackIndexFromScrollDrop", () => {
       scrollTop: 0,
     });
 
-    expect(trackIndexFromScrollDrop(130, scroll, 56, 3)).toBe(0);
-    expect(trackIndexFromScrollDrop(170, scroll, 56, 3)).toBe(1);
+    expect(rowIndexFromScrollDrop(130, scroll, 56, 3)).toBe(0);
+    expect(rowIndexFromScrollDrop(170, scroll, 56, 3)).toBe(1);
   });
 
   it("returns null below existing tracks so callers can create a new track", () => {
@@ -93,7 +93,7 @@ describe("trackIndexFromScrollDrop", () => {
     });
 
     // 3 tracks × 56 = 168px of rows; y=100+200 = contentPy 200 → index 3
-    expect(trackIndexFromScrollDrop(300, scroll, 56, 3)).toBeNull();
+    expect(rowIndexFromScrollDrop(300, scroll, 56, 3)).toBeNull();
   });
 
   it("accounts for vertical scroll", () => {
@@ -106,12 +106,12 @@ describe("trackIndexFromScrollDrop", () => {
     });
 
     // contentPy = (130 - 100) + 56 = 86 → index 1
-    expect(trackIndexFromScrollDrop(130, scroll, 56, 4)).toBe(1);
+    expect(rowIndexFromScrollDrop(130, scroll, 56, 4)).toBe(1);
   });
 });
 
 describe("resolveDropImportPlacement", () => {
-  it("marks drops below tracks as outside existing tracks", () => {
+  it("marks drops below tracks as outside existing rows", () => {
     const clipScroll = fakeScroll({
       left: 200,
       top: 100,
@@ -125,11 +125,11 @@ describe("resolveDropImportPlacement", () => {
       pixelsPerBeat: 24,
       trackRowHeight: 56,
       maxBeat: 64,
-      trackCount: 2,
+      rowCount: 2,
     });
 
     expect(placement.overArrangement).toBe(true);
-    expect(placement.trackIndex).toBeNull();
+    expect(placement.rowIndex).toBeNull();
     expect(placement.startBeat).toBeCloseTo((400 - 200) / 24);
   });
 });

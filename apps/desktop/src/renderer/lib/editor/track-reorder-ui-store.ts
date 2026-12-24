@@ -4,6 +4,7 @@ export type TrackReorderPreviewSnapshot = {
   trackId: TrackId;
   fromIndex: number;
   toIndex: number;
+  groupId?: string;
 } | null;
 
 let state: TrackReorderPreviewSnapshot = null;
@@ -22,7 +23,8 @@ function publish(next: TrackReorderPreviewSnapshot): void {
     next !== null &&
     state.trackId === next.trackId &&
     state.fromIndex === next.fromIndex &&
-    state.toIndex === next.toIndex
+    state.toIndex === next.toIndex &&
+    state.groupId === next.groupId
   ) {
     return;
   }

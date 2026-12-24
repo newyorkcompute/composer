@@ -165,7 +165,7 @@ function flushRaf(): Promise<void> {
 }
 
 const viewportBeatRange: BeatRange = { startBeat: 0, endBeat: 64 };
-const viewportTrackIndexRange: IndexRange = { startIndex: 0, endIndex: 8 };
+const viewportRowRange: IndexRange = { startIndex: 0, endIndex: 8 };
 
 describe("useClipLaneInteraction", () => {
   beforeEach(() => {
@@ -192,7 +192,7 @@ describe("useClipLaneInteraction", () => {
       useClipLaneInteraction({
         clipAreaRef,
         viewportBeatRange,
-        viewportTrackIndexRange,
+        viewportRowRange,
       }),
     );
 
@@ -264,7 +264,7 @@ describe("useClipLaneInteraction", () => {
       useClipLaneInteraction({
         clipAreaRef,
         viewportBeatRange,
-        viewportTrackIndexRange,
+        viewportRowRange,
       }),
     );
 
@@ -297,7 +297,7 @@ describe("useClipLaneInteraction", () => {
         clipAreaRef,
         onClipOpen,
         viewportBeatRange,
-        viewportTrackIndexRange,
+        viewportRowRange,
       }),
     );
 
@@ -333,7 +333,7 @@ describe("useClipLaneInteraction", () => {
       useClipLaneInteraction({
         clipAreaRef,
         viewportBeatRange,
-        viewportTrackIndexRange,
+        viewportRowRange,
       }),
     );
 
@@ -363,7 +363,7 @@ describe("useClipLaneInteraction", () => {
       useClipLaneInteraction({
         clipAreaRef,
         viewportBeatRange,
-        viewportTrackIndexRange,
+        viewportRowRange,
       }),
     );
 
@@ -398,7 +398,6 @@ describe("useClipLaneInteraction", () => {
           preventDefault: vi.fn(),
           stopPropagation: vi.fn(),
         } as unknown as React.PointerEvent<HTMLDivElement>,
-        0,
         "trk-drums",
       );
     });
@@ -451,7 +450,7 @@ describe("useClipLaneInteraction", () => {
       useClipLaneInteraction({
         clipAreaRef,
         viewportBeatRange,
-        viewportTrackIndexRange,
+        viewportRowRange,
       }),
     );
 
@@ -492,7 +491,7 @@ describe("useClipLaneInteraction", () => {
       useClipLaneInteraction({
         clipAreaRef,
         viewportBeatRange,
-        viewportTrackIndexRange,
+        viewportRowRange,
       }),
     );
 

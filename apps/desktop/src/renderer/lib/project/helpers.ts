@@ -307,6 +307,10 @@ export function createTrackId(prefix = "trk"): TrackId {
   return `${prefix}-${crypto.randomUUID()}`;
 }
 
+export function createGroupId(prefix = "grp"): string {
+  return `${prefix}-${crypto.randomUUID()}`;
+}
+
 export function createSectionId(prefix = "section"): SectionId {
   return `${prefix}-${crypto.randomUUID()}`;
 }
@@ -445,7 +449,9 @@ export function insertTrackAfter<T extends Track>(
   if (!afterTrackId) return [...tracks, track];
   const index = tracks.findIndex((candidate) => candidate.id === afterTrackId);
   if (index < 0) return [...tracks, track];
-  return [...tracks.slice(0, index + 1), track, ...tracks.slice(index + 1)];
+  // Beside a track in a group, it belongs to the group too.
+  const added = { ...track, groupId: tracks[index]!.groupId };
+  return [...tracks.slice(0, index + 1), added, ...tracks.slice(index + 1)];
 }
 
 export function unusedTrackIds(tracks: readonly Track[]): TrackId[] {
@@ -599,9 +605,17 @@ export function projectPlaybackMixLoadKey(store: ProjectStore): string {
   return JSON.stringify({
     masterVolume: committed.masterVolume,
     masterInserts: trackInsertsSignature(committed.masterInserts),
-    automation: projectPlaybackAutomationLoadKey(store),
-    tracks: committed.tracks.map(({ id, volume, pan, mute, solo, inserts }) => ({
+    groups: committed.groups.map(({ id, volume, mute, solo, inserts }) => ({
       id,
+      volume,
+      mute,
+      solo,
+      inserts: trackInsertsSignature(inserts),
+    })),
+    automation: projectPlaybackAutomationLoadKey(store),
+    tracks: committed.tracks.map(({ id, groupId, volume, pan, mute, solo, inserts }) => ({
+      id,
+      groupId,
       volume,
       pan,
       mute,

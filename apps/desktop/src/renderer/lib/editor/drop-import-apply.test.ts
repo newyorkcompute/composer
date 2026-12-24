@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@/lib/project/demo";
 import { DEMO_AUDIO_TRACK } from "@/lib/project/test-fixtures";
+import { createEmptyAudioTrack } from "@/lib/project";
 import type { MidiClip, Selection } from "@/lib/project";
+import { arrangementRows } from "./arrangement-rows";
 import {
   buildImportedAudioApply,
   buildImportedMidiApply,
@@ -269,7 +271,10 @@ describe("resolveDropImportOptions", () => {
     trackRowHeight: 56,
     lengthBars: 16,
     beatsPerBar: 4,
-    tracks: [{ id: "trk-a" }, { id: "trk-b" }],
+    rows: arrangementRows({
+      tracks: ["trk-a", "trk-b"].map((id) => ({ ...createEmptyAudioTrack(id), id })),
+      groups: [],
+    }),
     snapMode: "beat" as const,
   };
 

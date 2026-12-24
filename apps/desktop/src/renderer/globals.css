@@ -1311,6 +1311,112 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   pointer-events: none;
 }
 
+/* A track in a group: moved in, beside a line in the group's color. */
+.editor-track-header.is-grouped {
+  padding-left: 1.5rem;
+}
+
+.editor-track-header.is-grouped::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--group-accent);
+  content: "";
+  pointer-events: none;
+}
+
+.editor-track-header.is-grouped .editor-track-color-bar {
+  left: 0.75rem;
+  border-radius: 3px;
+}
+
+.editor-group-fold {
+  z-index: 1;
+  display: grid;
+  flex-shrink: 0;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin-block: -0.1875rem;
+  margin-left: -0.375rem;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text-muted);
+  pointer-events: auto;
+}
+
+.editor-group-fold:hover {
+  color: var(--foreground);
+}
+
+.editor-group-fold:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.editor-group-lane {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding-block: 5px;
+  gap: 2px;
+}
+
+.editor-group-lane-track {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.editor-group-lane-track > span {
+  position: absolute;
+  inset-block: 0;
+  left: var(--group-clip-left);
+  width: var(--group-clip-width);
+  border-radius: 2px;
+  background: color-mix(in oklab, var(--track-accent) 70%, var(--surface-1));
+}
+
+.editor-group-lane.is-inaudible .editor-group-lane-track {
+  opacity: 0.4;
+}
+
+.editor-group-lane-count {
+  position: sticky;
+  left: 0.75rem;
+  width: max-content;
+  color: var(--text-muted);
+  font-size: var(--type-caption-size);
+}
+
+.editor-group-choices {
+  max-height: 16rem;
+  overflow-y: auto;
+  font-size: var(--type-body-size);
+}
+
+.editor-group-choices > label {
+  display: flex;
+  min-height: 2rem;
+  align-items: center;
+  gap: 0.5rem;
+  padding-inline: 0.375rem;
+  border-radius: var(--radius-control);
+}
+
+.editor-group-choices > label:hover {
+  background: var(--color-bg-selected);
+}
+
+.editor-group-choice-color {
+  flex-shrink: 0;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--track-accent);
+}
+
 .editor-track-identity {
   position: relative;
   grid-area: name;

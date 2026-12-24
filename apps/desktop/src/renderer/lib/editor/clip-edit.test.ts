@@ -21,7 +21,6 @@ import {
   movePreviewFingerprint,
   normalizeBeatInterval,
   normalizeClipsForClipboard,
-  normalizeTrackIndexInterval,
   resizeMidiClipContent,
   resizeMidiClipLoop,
   snapBeatForwardForMode,
@@ -238,16 +237,12 @@ describe("clip-edit", () => {
 
   it("normalizes marquee intervals and selects intersecting clips", () => {
     expect(normalizeBeatInterval(12, 4)).toEqual({ startBeat: 4, endBeat: 12 });
-    expect(normalizeTrackIndexInterval(3, 1)).toEqual({
-      startIndex: 1,
-      endIndex: 3,
-    });
 
     const items = [midiItem(midiClip, 0), audioItem(audioClip, 1)];
     const hits = getClipsInMarquee(
       items,
       { startBeat: 7, endBeat: 13 },
-      { startIndex: 0, endIndex: 1 },
+      new Set(items.map((item) => item.trackId)),
     );
 
     expect(hits.map((item) => item.clip.id)).toEqual(["clip-midi", "clip-audio"]);
@@ -255,7 +250,7 @@ describe("clip-edit", () => {
       clipIntersectsBeatInterval(midiClip, { startBeat: 11.5, endBeat: 12 }),
     ).toBe(true);
     expect(
-      getClipsInMarquee(items, { startBeat: 0, endBeat: 1 }, { startIndex: 0, endIndex: 0 }),
+      getClipsInMarquee(items, { startBeat: 0, endBeat: 1 }, new Set([midiClip.trackId])),
     ).toEqual([]);
   });
 

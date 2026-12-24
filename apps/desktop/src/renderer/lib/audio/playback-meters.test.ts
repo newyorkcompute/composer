@@ -5,8 +5,8 @@ describe("PlaybackMeters", () => {
   it("returns null meter reads for unknown tracks", () => {
     const meters = new PlaybackMeters();
 
-    expect(meters.readTrackWaveform("missing-track")).toBeNull();
-    expect(meters.getTrackMeterLevels("missing-track")).toBeNull();
-    expect(meters.advanceTrackMeter("missing-track", 16, true)).toBe(false);
+    expect(meters.readWaveform("missing-track")).toBeNull();
+    expect(meters.getLevels("missing-track")).toBeNull();
+    expect(meters.advance("missing-track", 16, true)).toBe(false);
   });
 });

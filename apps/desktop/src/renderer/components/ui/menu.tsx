@@ -23,6 +23,7 @@ import {
 } from "@ui-sdk/react/menu";
 
 import { buttonVariants } from "@/components/ui/button";
+import { trackHeaderClassName } from "@/components/ui/editor-chrome";
 import { mergePartClassName } from "@/components/ui/merge-part-class-name";
 import { cn } from "@/lib/utils";
 
@@ -56,28 +57,18 @@ function MenuTrigger({
 
 function MenuContextTrigger({
   className,
-  selected = false,
-  dragging = false,
-  inaudible = false,
+  selected,
+  dragging,
+  inaudible,
+  grouped,
   density,
   ...props
-}: React.ComponentProps<typeof UiMenuContextTrigger> & {
-  selected?: boolean;
-  dragging?: boolean;
-  inaudible?: boolean;
-  density?: "compact" | "default" | "spacious";
-}) {
+}: React.ComponentProps<typeof UiMenuContextTrigger> &
+  Parameters<typeof trackHeaderClassName>[0]) {
   return (
     <UiMenuContextTrigger
       className={mergePartClassName(
-        cn(
-          "editor-track-header",
-          selected && "is-selected",
-          dragging && "is-dragging",
-          inaudible && "is-inaudible",
-          density === "compact" && "is-row-compact",
-          density === "spacious" && "is-row-spacious",
-        ),
+        trackHeaderClassName({ selected, dragging, inaudible, grouped, density }),
         className,
       )}
       {...props}

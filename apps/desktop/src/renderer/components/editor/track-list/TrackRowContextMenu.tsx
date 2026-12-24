@@ -173,8 +173,8 @@ export function TrackRowContextMenu({
         compact
         onSelect={() =>
           dispatch({
-            type: "SET_TRACK_SOLO",
-            trackId: track.id,
+            type: "SET_CHANNEL_SOLO",
+            channelId: track.id,
             solo: !track.solo,
           })
         }

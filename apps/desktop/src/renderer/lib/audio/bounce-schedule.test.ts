@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultTrackInserts, createTrackInsert } from "@composer/desktop/shared/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
-import { DEMO_PROJECT } from "@/lib/project";
+import { createInitialStore, DEMO_PROJECT, projectReducer } from "@/lib/project";
 import type { AudioClip, Project } from "@/lib/project";
 import {
   computeAudioClipPlaybackTiming,
@@ -385,6 +385,30 @@ describe("buildBounceSchedule", () => {
     const schedule = buildBounceSchedule(projectWithAudio({ masterInserts: [delay] }));
     expect(schedule.masterInserts).toEqual([delay]);
     expect(schedule.durationSeconds).toBeGreaterThan(plain.durationSeconds);
+  });
+
+  it("runs grouped tracks through their group, but not in stems", () => {
+    const { committed: project } = projectReducer(createInitialStore(projectWithAudio()), {
+      type: "SAVE_TRACK_GROUP",
+      group: { id: "group", name: "Group" },
+      trackIds: ["trk-midi"],
+    });
+    const groups = project.groups.map((group) => ({
+      ...group,
+      inserts: [createTrackInsert("delay")],
+    }));
+    const plain = buildBounceSchedule(projectWithAudio());
+    const song = buildBounceSchedule({ ...project, groups });
+    expect(song.groups).toEqual(groups);
+    expect(song.channels.find(({ trackId }) => trackId === "trk-midi")?.groupId).toBe("group");
+    expect(song.durationSeconds).toBeGreaterThan(plain.durationSeconds);
+
+    const stem = buildBounceSchedule(
+      { ...project, groups },
+      { includeTrackIds: ["trk-midi"], ignoreMixAudibility: true, applyMaster: false },
+    );
+    expect(stem.groups).toEqual([]);
+    expect(stem.channels[0]?.groupId).toBeUndefined();
   });
 
   it("can render pre-master schedules for stems", () => {

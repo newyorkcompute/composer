@@ -5,6 +5,7 @@ import {
   getActiveEditingSurface,
   setActiveEditingSurface,
 } from "@/lib/editor/active-editing-surface";
+import { arrangementRows, rowOfTrack } from "@/lib/editor/arrangement-rows";
 import { domElementToEditorKeyboardNode } from "@/lib/editor/editor-history-shortcut";
 import {
   resolveExtendedTrackSelection,
@@ -15,7 +16,7 @@ import { selectionAfterClearingTrackSelection } from "@/lib/editor/track-selecti
 import { useProjectStore } from "./useProjectStore";
 
 interface UseTrackKeyboardShortcutsOptions {
-  onTrackSelected?: (trackIndex: number) => void;
+  onTrackSelected?: (rowIndex: number) => void;
 }
 
 export function useTrackKeyboardShortcuts(
@@ -25,6 +26,9 @@ export function useTrackKeyboardShortcuts(
   const { onTrackSelected } = options;
 
   useEffect(() => {
+    const rows = arrangementRows(project);
+    const trackIds = rows.flatMap((row) => (row.kind === "track" ? [row.track.id] : []));
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
 
@@ -90,8 +94,8 @@ export function useTrackKeyboardShortcuts(
           });
         } else {
           dispatch({
-            type: "SET_TRACK_SOLO",
-            trackId: selectedTrack.id,
+            type: "SET_CHANNEL_SOLO",
+            channelId: selectedTrack.id,
             solo: !selectedTrack.solo,
           });
         }
@@ -99,7 +103,6 @@ export function useTrackKeyboardShortcuts(
       }
 
       if (action === "extend-previous" || action === "extend-next") {
-        const trackIds = project.tracks.map((track) => track.id);
         const nextTrackIds = resolveExtendedTrackSelection({
           trackIds,
           selectedTrackIds: project.selection.trackIds,
@@ -118,22 +121,20 @@ export function useTrackKeyboardShortcuts(
             noteIds: [],
           },
         });
-        const leadIndex = trackIds.indexOf(
-          nextTrackIds[nextTrackIds.length - 1]!,
-        );
-        if (leadIndex !== -1) onTrackSelected?.(leadIndex);
+        const leadRow = rowOfTrack(rows, nextTrackIds[nextTrackIds.length - 1]!);
+        if (leadRow !== -1) onTrackSelected?.(leadRow);
         return;
       }
 
       const trackIndex = resolveNextTrackIndex({
-        trackIds: project.tracks.map((track) => track.id),
+        trackIds,
         selectedTrackIds: project.selection.trackIds,
         direction: action === "select-next" ? "next" : "previous",
       });
       if (trackIndex === null) return;
 
-      const track = project.tracks[trackIndex];
-      if (!track) return;
+      const trackId = trackIds[trackIndex];
+      if (!trackId) return;
 
       event.preventDefault();
       setActiveEditingSurface("arrangement");
@@ -141,12 +142,12 @@ export function useTrackKeyboardShortcuts(
         type: "SET_SELECTION",
         selection: {
           ...project.selection,
-          trackIds: [track.id],
+          trackIds: [trackId],
           clipIds: [],
           noteIds: [],
         },
       });
-      onTrackSelected?.(trackIndex);
+      onTrackSelected?.(rowOfTrack(rows, trackId));
     };
 
     window.addEventListener("keydown", onKeyDown);

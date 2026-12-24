@@ -44,14 +44,14 @@ describe("useArrangementScrollViewport", () => {
       useArrangementScrollViewport(contentRef, ".editor-clip-scroll", {
         trackRowHeight: 28,
         pixelsPerBeat: 12,
-        trackCount: 8,
+        rowCount: 8,
         maxBeat: 32,
       }),
     );
 
     expect(result.current.metrics.clientWidth).toBe(0);
     expect(result.current.metrics.clientHeight).toBe(0);
-    expect(result.current.trackIndexRange.startIndex).toBe(0);
+    expect(result.current.rowRange.startIndex).toBe(0);
   });
 
   it("updates beatRange when the scroll parent scrolls horizontally", async () => {
@@ -61,7 +61,7 @@ describe("useArrangementScrollViewport", () => {
       useArrangementScrollViewport(contentRef, ".editor-clip-scroll", {
         trackRowHeight: 28,
         pixelsPerBeat: 12,
-        trackCount: 8,
+        rowCount: 8,
         maxBeat: 64,
       }),
     );
@@ -80,21 +80,21 @@ describe("useArrangementScrollViewport", () => {
     expect(result.current.beatRange.startBeat).toBeGreaterThan(initialStart);
   });
 
-  it("updates trackIndexRange when the scroll parent scrolls vertically", async () => {
+  it("updates rowRange when the scroll parent scrolls vertically", async () => {
     const { contentRef, scrollParent } = mountScrollTree();
 
     const { result } = renderHook(() =>
       useArrangementScrollViewport(contentRef, ".editor-clip-scroll", {
         trackRowHeight: 28,
         pixelsPerBeat: 12,
-        trackCount: 12,
+        rowCount: 12,
         maxBeat: 64,
       }),
     );
 
     await flushRaf();
 
-    const initialEndIndex = result.current.trackIndexRange.endIndex;
+    const initialEndIndex = result.current.rowRange.endIndex;
 
     act(() => {
       scrollParent.scrollTop = 84;
@@ -103,7 +103,7 @@ describe("useArrangementScrollViewport", () => {
     await flushRaf();
 
     expect(result.current.metrics.scrollTop).toBe(84);
-    expect(result.current.trackIndexRange.endIndex).toBeGreaterThan(
+    expect(result.current.rowRange.endIndex).toBeGreaterThan(
       initialEndIndex,
     );
   });

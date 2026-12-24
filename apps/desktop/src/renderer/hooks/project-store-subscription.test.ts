@@ -42,6 +42,22 @@ describe("project store subscriptions", () => {
     expect(contentSnapshotChanged(blank, next)).toBe(true);
   });
 
+  it("detects folding a group, which has no content revision of its own", () => {
+    const store = createInitialStore(DEMO_PROJECT);
+    const grouped = projectReducer(store, {
+      type: "SAVE_TRACK_GROUP",
+      group: { id: "group", name: "Group" },
+      trackIds: [store.committed.tracks[0]!.id],
+    });
+    const folded = projectReducer(grouped, {
+      type: "SET_GROUP_COLLAPSED",
+      groupId: "group",
+      collapsed: true,
+    });
+    expect(folded.contentRevision).toBe(grouped.contentRevision);
+    expect(contentSnapshotChanged(grouped, folded)).toBe(true);
+  });
+
   it("notifies only selection listeners for SET_SELECTION", () => {
     const store = createInitialStore();
     const subscriptions = new ProjectStoreSubscriptions(store, false, false);

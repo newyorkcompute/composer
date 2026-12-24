@@ -7,6 +7,7 @@ import {
   type MidiNote,
   type Project,
   type Track,
+  type TrackGroup,
 } from "@/lib/project";
 import { type MeterWaveformValue, type TrackMeterDisplay } from "./meter-levels";
 import { PlaybackMeters } from "./playback-meters";
@@ -73,8 +74,9 @@ import {
   publishTrackInsertWarning,
 } from "./track-insert-warning-store";
 import { TrackPanner } from "./track-panner";
+import { GroupBus } from "./group-bus";
 import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
-import { trackInsertsSignature, type TrackInserts } from "@composer/desktop/shared/track-inserts";
+import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { trackAutomationPlaybackSignature } from "@composer/desktop/shared/track-automation";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import {
@@ -141,14 +143,15 @@ type PlaybackTrackChannel = {
   panner: TrackPanner;
   automationGain: Tone.Gain;
   volume: Tone.Volume;
-  insertSignature: string;
+  /** Where it plays into: its group, or the whole mix. */
+  destination: Tone.ToneAudioNode;
 };
 
 function trackAudibilityById(project: Project | null): Map<string, boolean> {
   const audibility = new Map<string, boolean>();
   if (!project) return audibility;
   for (const track of project.tracks) {
-    audibility.set(track.id, isTrackAudible(track, project.tracks));
+    audibility.set(track.id, isTrackAudible(track, project));
   }
   return audibility;
 }
@@ -195,8 +198,8 @@ class PlaybackEngine {
   private startBeat = 0;
   private endBeat = 0;
   private master: PlaybackMaster | null = null;
-  private masterInsertSignature = "";
   private trackChannels = new Map<string, PlaybackTrackChannel>();
+  private groupBuses = new Map<string, GroupBus>();
   private meters = new PlaybackMeters();
   private trackInstrumentIds = new Map<string, InstrumentId>();
   private synths = new TrackSynths();
@@ -302,15 +305,11 @@ class PlaybackEngine {
   }
 
   private getMaster(): PlaybackMaster {
-    if (!this.master) {
-      const inserts = this.project?.masterInserts ?? [];
-      this.master = new PlaybackMaster(
-        inserts,
-        this.secondsPerBeat,
-        this.insertChainOptions(MASTER_CHANNEL_ID),
-      );
-      this.masterInsertSignature = this.insertSignature(inserts);
-    }
+    this.master ??= new PlaybackMaster(
+      this.project?.masterInserts ?? [],
+      this.secondsPerBeat,
+      this.insertChainOptions(MASTER_CHANNEL_ID),
+    );
     return this.master;
   }
 
@@ -340,50 +339,77 @@ class PlaybackEngine {
     insertChain.output.connect(panner.input);
     panner.output.connect(automationGain);
     automationGain.connect(volume);
-    volume.connect(this.getMaster().insertChain.input);
+    const destination = this.trackDestination(track);
+    volume.connect(destination);
 
     const channel: PlaybackTrackChannel = {
       insertChain,
       panner,
       automationGain,
       volume,
-      insertSignature: this.insertSignature(track.inserts),
+      destination,
     };
     this.trackChannels.set(track.id, channel);
-    this.meters.attachToTrackVolume(track.id, volume);
+    this.meters.attach(track.id, volume);
     return channel;
   }
 
-  /** Delays follow the tempo, so it counts as a change too. */
-  private insertSignature(inserts: TrackInserts): string {
-    return `${this.secondsPerBeat}:${trackInsertsSignature(inserts)}`;
+  private trackDestination(track: Track): Tone.ToneAudioNode {
+    const bus = track.groupId === undefined ? undefined : this.groupBuses.get(track.groupId);
+    return (bus ?? this.getMaster()).insertChain.input;
   }
 
-  private syncChannelInserts(channel: PlaybackTrackChannel, inserts: TrackInserts): void {
-    const nextSignature = this.insertSignature(inserts);
-    if (nextSignature === channel.insertSignature) return;
-
-    channel.insertSignature = nextSignature;
-    channel.insertChain.sync(inserts, this.secondsPerBeat);
+  private syncTrackDestination(channel: PlaybackTrackChannel, track: Track): void {
+    const destination = this.trackDestination(track);
+    if (destination === channel.destination) return;
+    channel.volume.disconnect(channel.destination);
+    channel.volume.connect(destination);
+    channel.destination = destination;
   }
 
-  private syncMasterInserts(inserts: TrackInserts): void {
-    const master = this.getMaster();
-    const nextSignature = this.insertSignature(inserts);
-    if (nextSignature === this.masterInsertSignature) return;
+  private syncGroupBuses(groups: readonly TrackGroup[]): void {
+    for (const group of groups) {
+      const bus = this.groupBuses.get(group.id);
+      if (bus) {
+        bus.sync(group, this.secondsPerBeat);
+        continue;
+      }
+      const newBus = new GroupBus(
+        group,
+        this.secondsPerBeat,
+        this.getMaster().insertChain.input,
+        this.insertChainOptions(group.id),
+      );
+      this.groupBuses.set(group.id, newBus);
+      this.meters.attach(group.id, newBus.output);
+    }
+  }
 
-    this.masterInsertSignature = nextSignature;
-    master.syncInserts(inserts, this.secondsPerBeat);
+  /** Once their tracks have moved elsewhere. */
+  private disposeUnusedGroupBuses(groups: readonly TrackGroup[]): void {
+    const kept = new Set(groups.map(({ id }) => id));
+    for (const [id, bus] of this.groupBuses) {
+      if (kept.has(id)) continue;
+      this.meters.dispose(id);
+      bus.dispose();
+      this.groupBuses.delete(id);
+      clearTrackInsertWarningsForTrack(id);
+    }
+  }
+
+  /** Anything with devices: a track, a group, or the whole mix. */
+  private findChannel(channelId: string): { insertChain: TrackInsertChain } | null {
+    if (channelId === MASTER_CHANNEL_ID) return this.master;
+    return this.trackChannels.get(channelId) ?? this.groupBuses.get(channelId) ?? null;
   }
 
   /** Play device settings that are still being dragged. The next project version replaces them. */
   previewInserts(channelId: string, inserts: TrackInserts): void {
     if (channelId === MASTER_CHANNEL_ID) {
-      this.syncMasterInserts(inserts);
+      this.getMaster().syncInserts(inserts, this.secondsPerBeat);
       return;
     }
-    const channel = this.trackChannels.get(channelId);
-    if (channel) this.syncChannelInserts(channel, inserts);
+    this.findChannel(channelId)?.insertChain.sync(inserts, this.secondsPerBeat);
   }
 
   /** A failure leaves only that instrument silent, so the rest of the song still plays. */
@@ -396,7 +422,7 @@ class PlaybackEngine {
   }
 
   private disposeTrackResources(trackId: string): void {
-    this.meters.disposeTrack(trackId);
+    this.meters.dispose(trackId);
     clearTrackInsertWarningsForTrack(trackId);
 
     const channel = this.trackChannels.get(trackId);
@@ -414,24 +440,23 @@ class PlaybackEngine {
   }
 
   readTrackWaveform(trackId: string): MeterWaveformValue {
-    return this.meters.readTrackWaveform(trackId);
+    return this.meters.readWaveform(trackId);
   }
 
-  getTrackMeterLevels(trackId: string): TrackMeterDisplay | null {
-    return this.meters.getTrackMeterLevels(trackId);
+  getMeterLevels(channelId: string): TrackMeterDisplay | null {
+    return this.meters.getLevels(channelId);
   }
 
-  advanceTrackMeter(trackId: string, deltaMs: number): boolean {
-    const sampleAudio = this.state === "playing" && this.isTrackAudibleById(trackId);
-    return this.meters.advanceTrackMeter(trackId, deltaMs, sampleAudio);
+  advanceMeter(channelId: string, deltaMs: number): boolean {
+    const isHeard = this.groupBuses.has(channelId) || this.isTrackAudibleById(channelId);
+    const sampleAudio = this.state === "playing" && isHeard;
+    return this.meters.advance(channelId, deltaMs, sampleAudio);
   }
 
   /** Null while nothing plays, or when the device is off. */
   getInsertSpectrum(channelId: string, insertId: string): Spectrum | null {
     if (this.state !== "playing") return null;
-    const channel =
-      channelId === MASTER_CHANNEL_ID ? this.master : this.trackChannels.get(channelId);
-    const db = channel?.insertChain.getSpectrum(insertId);
+    const db = this.findChannel(channelId)?.insertChain.getSpectrum(insertId);
     return db ? { db, sampleRate: Tone.getContext().sampleRate } : null;
   }
 
@@ -439,7 +464,7 @@ class PlaybackEngine {
     if (!this.project) return false;
     const track = this.project.tracks.find((candidate) => candidate.id === trackId);
     if (!track) return false;
-    return isTrackAudible(track, this.project.tracks);
+    return isTrackAudible(track, this.project);
   }
 
   private trackVoice(track: Track): TrackVoice {
@@ -493,12 +518,15 @@ class PlaybackEngine {
     audibility: Map<string, boolean>,
   ): void {
     this.getMaster().volume.volume.value = Tone.gainToDb(project.masterVolume);
-    this.syncMasterInserts(project.masterInserts);
+    this.getMaster().syncInserts(project.masterInserts, this.secondsPerBeat);
+    this.syncGroupBuses(project.groups);
     for (const track of project.tracks) {
       const channel = this.getChannel(track);
       channel.volume.volume.value = audibility.get(track.id) ? 0 : -Infinity;
-      this.syncChannelInserts(channel, track.inserts);
+      channel.insertChain.sync(track.inserts, this.secondsPerBeat);
+      this.syncTrackDestination(channel, track);
     }
+    this.disposeUnusedGroupBuses(project.groups);
     if (this.state !== "playing") {
       const audioTime = Tone.now();
       for (const track of project.tracks) {
@@ -1040,10 +1068,6 @@ class PlaybackEngine {
     });
   }
 
-  private isAudible(track: Track, tracks: readonly Track[]): boolean {
-    return isTrackAudible(track, tracks);
-  }
-
   private resolvePlaybackStart(requestedBeat: number): number {
     return resolveActivePlaybackStartBeat(
       requestedBeat,
@@ -1310,7 +1334,7 @@ class PlaybackEngine {
     );
     const clips = windows.flatMap((window) =>
       audioClipsForPlaybackSegment(
-        project.tracks,
+        project,
         window.originBeat,
         window.fromBeat,
         window.untilBeat,
@@ -1456,7 +1480,7 @@ class PlaybackEngine {
     if (!this.project) return;
     const track = this.project.tracks.find((candidate) => candidate.id === trackId);
     if (!track || track.kind !== "midi") return;
-    if (!this.isAudible(track, this.project.tracks)) return;
+    if (!isTrackAudible(track, this.project)) return;
 
     // Not awaited: a note released before audio starts would otherwise never end.
     void Tone.start();
@@ -1496,6 +1520,7 @@ class PlaybackEngine {
     this.stop();
     disposeMetronomeClickBus();
     for (const trackId of [...this.trackChannels.keys()]) this.disposeTrackResources(trackId);
+    this.disposeUnusedGroupBuses([]);
     this.resources.disposeAll();
     clearAllTrackInsertWarnings();
     this.master?.dispose();

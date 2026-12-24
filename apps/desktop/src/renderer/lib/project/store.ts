@@ -33,8 +33,14 @@ import { isInstrumentId } from "@/lib/audio/instruments";
 import { TRACK_VOLUME_MAX_LINEAR } from "@/lib/audio/track-volume";
 import { projectEndBeat } from "@/lib/editor/clip-edit";
 import { DEMO_PROJECT } from "./demo";
-import { findDeviceChannel, withoutHiddenChannel } from "./device-channel";
-import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
+import { findDeviceChannel, withChannelInserts, withoutHiddenChannel } from "./device-channel";
+import {
+  saveTrackGroup,
+  ungroupTracks,
+  updateTrackGroup,
+  withSolo,
+  withTidyGroups,
+} from "./track-groups";
 import { trackInsertsSignature } from "@composer/desktop/shared/track-inserts";
 import {
   clearAutomationLane,
@@ -59,7 +65,7 @@ const MAX_HISTORY = 50;
 
 export function createInitialStore(project: Project = DEMO_PROJECT): ProjectStore {
   return {
-    committed: withSavedTrackColors(cloneProject(project)),
+    committed: withTidyGroups(withSavedTrackColors(cloneProject(project))),
     contentRevision: 0,
     past: [],
     future: [],
@@ -127,15 +133,41 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         ),
       }));
 
-    case "SET_TRACK_SOLO":
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((track) => {
-          if (track.id === action.trackId) return { ...track, solo: action.solo };
-          if (action.solo) return { ...track, solo: false };
-          return track;
-        }),
-      }));
+    case "SET_CHANNEL_SOLO":
+      return withCommitted(state, (project) => withSolo(project, action.channelId, action.solo));
+
+    case "SAVE_TRACK_GROUP": {
+      const name = normalizeTrackName(action.group.name);
+      if (!name || action.trackIds.length === 0) return state;
+      return withCommitted(state, (project) =>
+        saveTrackGroup(project, { id: action.group.id, name }, action.trackIds),
+      );
+    }
+
+    case "UPDATE_TRACK_GROUP": {
+      const { groupId, changes } = action;
+      const name = changes.name === undefined ? undefined : normalizeTrackName(changes.name);
+      if (name === null) return state;
+      return withCommitted(state, (project) =>
+        updateTrackGroup(project, groupId, { ...changes, ...(name && { name }) }),
+      );
+    }
+
+    // Folding changes the view, not the song. It holds for the whole history, or undo would unfold.
+    case "SET_GROUP_COLLAPSED": {
+      const fold = (project: Project) =>
+        updateTrackGroup(project, action.groupId, { collapsed: action.collapsed });
+      const foldEntry = (entry: HistoryEntry) => ({ ...entry, project: fold(entry.project) });
+      return {
+        ...state,
+        committed: fold(state.committed),
+        past: state.past.map(foldEntry),
+        future: state.future.map(foldEntry),
+      };
+    }
+
+    case "UNGROUP_TRACKS":
+      return withCommitted(state, (project) => ungroupTracks(project, action.groupId));
 
     case "SET_TRACK_VOLUME":
       return withCommitted(state, (project) => ({
@@ -212,7 +244,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
         take.patches,
         nextProject,
       );
-      const next = { ...nextProject, selection };
+      const next = withTidyGroups({ ...nextProject, selection });
       return {
         committed: next,
         contentRevision: nextRevision(state),
@@ -312,11 +344,11 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
           resolvedRemoved,
         );
       }
-      const next = {
+      const next = withTidyGroups({
         ...state.committed,
         tracks: state.committed.tracks.filter((t) => !ids.has(t.id)),
         selection,
-      };
+      });
       return {
         committed: next,
         contentRevision: nextRevision(state),
@@ -329,7 +361,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     case "REORDER_TRACKS": {
       const fromIndex = trackIndexInOrder(state.committed.tracks, action.trackId);
       if (fromIndex < 0) return state;
-      const next = reorderProjectTracks(state.committed, fromIndex, action.toIndex);
+      const next = reorderProjectTracks(state.committed, fromIndex, action.toIndex, action.groupId);
       if (!next) return state;
       return withCommitted(state, () => next);
     }
@@ -457,16 +489,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       const channel = findDeviceChannel(state.committed, channelId);
       if (!channel || channel.locked) return state;
       if (trackInsertsSignature(inserts) === trackInsertsSignature(channel.inserts)) return state;
-      return withCommitted(state, (project) =>
-        channelId === MASTER_CHANNEL_ID
-          ? { ...project, masterInserts: inserts }
-          : {
-              ...project,
-              tracks: project.tracks.map((track) =>
-                track.id === channelId ? { ...track, inserts } : track,
-              ),
-            },
-      );
+      return withCommitted(state, (project) => withChannelInserts(project, channelId, inserts));
     }
 
     case "UPSERT_TRACK_AUTOMATION_POINT": {
@@ -649,7 +672,7 @@ function withCommitted(
   state: ProjectStore,
   fn: (project: Project) => Project,
 ): ProjectStore {
-  const next = fn(state.committed);
+  const next = withTidyGroups(fn(state.committed));
   if (next === state.committed) return state;
   return {
     committed: next,

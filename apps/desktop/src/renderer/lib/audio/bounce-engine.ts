@@ -24,7 +24,8 @@ import {
   type TrackInserts,
   type TrackInsertType,
 } from "@composer/desktop/shared/track-inserts";
-import { TrackInsertChain } from "./track-insert-chain";
+import { GroupBus } from "./group-bus";
+import { TrackInsertChain, type TrackInsertChainOptions } from "./track-insert-chain";
 import { TrackPanner } from "./track-panner";
 import { TrackSynths } from "./track-synths";
 import { applyTrackAutomationSchedule, captureBounceTrackAutomationEvents, type AppliedAutomationEvent } from "./track-automation-audio";
@@ -66,16 +67,16 @@ export function dedupeBounceEffectWarnings(
 /** Safe user-facing summary for export confirm dialogs. */
 export function summarizeBounceEffectWarnings(
   warnings: readonly BounceEffectWarning[],
-  tracks: readonly { id: string; name: string }[],
+  channels: readonly { id: string; name: string }[],
 ): string {
   if (warnings.length === 0) return "";
 
-  const trackNames = new Map([
+  const channelNames = new Map([
     [MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME],
-    ...tracks.map((track) => [track.id, track.name] as const),
+    ...channels.map(({ id, name }) => [id, name] as const),
   ]);
   const parts = dedupeBounceEffectWarnings(warnings).map((warning) => {
-    const trackName = trackNames.get(warning.trackId) ?? "Track";
+    const trackName = channelNames.get(warning.trackId) ?? "Track";
     return `${TRACK_INSERT_LABELS[warning.type]} on ${trackName}`;
   });
   const uniqueParts = [...new Set(parts)];
@@ -452,13 +453,26 @@ async function renderSchedule(
     ({ transport }) => {
       const master = new Tone.Volume(Tone.gainToDb(schedule.masterVolume)).toDestination();
       const destinations = new Map<string, Tone.ToneAudioNode>();
+      const insertChainOptions = (channelId: string): TrackInsertChainOptions => ({
+        onInsertWarning: (warning) => warningCollector.onInsertWarning(channelId, warning),
+      });
       const createInsertChain = (channelId: string, inserts: TrackInserts) =>
-        new TrackInsertChain(inserts, schedule.secondsPerBeat, {
-          onInsertWarning: (warning) => warningCollector.onInsertWarning(channelId, warning),
-        });
+        new TrackInsertChain(inserts, schedule.secondsPerBeat, insertChainOptions(channelId));
       const masterChain = createInsertChain(MASTER_CHANNEL_ID, schedule.masterInserts);
       masterChain.output.connect(master);
       const insertChains = [masterChain];
+
+      const groupInputs = new Map<string | undefined, Tone.ToneAudioNode>();
+      for (const group of schedule.groups) {
+        const bus = new GroupBus(
+          group,
+          schedule.secondsPerBeat,
+          masterChain.input,
+          insertChainOptions(group.id),
+        );
+        insertChains.push(bus.insertChain);
+        groupInputs.set(group.id, bus.insertChain.input);
+      }
 
       for (const channel of schedule.channels) {
         const insertChain = createInsertChain(channel.trackId, channel.inserts);
@@ -469,7 +483,7 @@ async function renderSchedule(
         insertChain.output.connect(panner.input);
         panner.output.connect(automationGain);
         automationGain.connect(volume);
-        volume.connect(masterChain.input);
+        volume.connect(groupInputs.get(channel.groupId) ?? masterChain.input);
         destinations.set(channel.trackId, insertChain.input);
         applyTrackAutomationSchedule({
           volumeParam: automationGain.gain,

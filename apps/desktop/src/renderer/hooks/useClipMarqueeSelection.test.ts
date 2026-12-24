@@ -161,7 +161,6 @@ describe("useClipMarqueeSelection", () => {
     act(() => {
       result.current.handleRowPointerDown(
         rowPointerDownEvent(row, 0, { clientX: startX, clientY: startY }),
-        0,
         "trk-drums",
       );
     });
@@ -234,7 +233,6 @@ describe("useClipMarqueeSelection", () => {
     act(() => {
       result.current.handleRowPointerDown(
         rowPointerDownEvent(row, 1, { clientX: 40, clientY: 72 }),
-        1,
         "trk-bass",
       );
     });
@@ -284,7 +282,6 @@ describe("useClipMarqueeSelection", () => {
     act(() => {
       result.current.handleRowPointerDown(
         rowPointerDownEvent(row, 0, { clientX: 10, clientY: 10 }),
-        0,
         "trk-drums",
       );
     });

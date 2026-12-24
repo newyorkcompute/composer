@@ -7,8 +7,8 @@ import {
   resolveMixChannel,
   type DetailView,
 } from "@/lib/editor/detail-track";
+import { createSelectChannelSelection } from "@/lib/editor/track-list";
 import type { Project, StoreAction } from "@/lib/project";
-import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
 
 /** What the bottom panel shows, and whether it is open. */
 export function useDetailPanel(project: Project, dispatch: (action: StoreAction) => void) {
@@ -25,19 +25,18 @@ export function useDetailPanel(project: Project, dispatch: (action: StoreAction)
   }, []);
   const openClipEditor = useCallback(() => open("clip"), [open]);
   const openDevices = useCallback(() => open("devices"), [open]);
-  const openMasterDevices = () => {
-    dispatch({
-      type: "SET_SELECTION",
-      selection: {
-        trackIds: [],
-        clipIds: [],
-        noteIds: [],
-        barRange: project.selection.barRange,
-        channelId: MASTER_CHANNEL_ID,
-      },
-    });
-    openDevices();
-  };
+  const { barRange } = project.selection;
+  /** For a group or the whole mix, which cannot be selected like a track. */
+  const openChannelDevices = useCallback(
+    (channelId: string) => {
+      dispatch({
+        type: "SET_SELECTION",
+        selection: createSelectChannelSelection(channelId, barRange),
+      });
+      openDevices();
+    },
+    [barRange, dispatch, openDevices],
+  );
 
   return {
     collapsed,
@@ -50,6 +49,6 @@ export function useDetailPanel(project: Project, dispatch: (action: StoreAction)
     editingSurface: showsNotes ? activeEditingSurface : "arrangement",
     openClipEditor,
     openDevices,
-    openMasterDevices,
+    openChannelDevices,
   };
 }

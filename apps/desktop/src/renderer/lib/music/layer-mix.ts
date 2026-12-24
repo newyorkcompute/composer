@@ -46,7 +46,7 @@ export function layerTracks(project: Project, barRange: BarRange): LayerTracks {
   const playsInSection = sectionFilter(project, barRange);
   const heard = project.tracks.filter(
     (track) =>
-      isTrackAudible(track, project.tracks) && track.clips.some(playsInSection),
+      isTrackAudible(track, project) && track.clips.some(playsInSection),
   );
   const isVocal = (track: Track) =>
     track.kind === "audio" &&
