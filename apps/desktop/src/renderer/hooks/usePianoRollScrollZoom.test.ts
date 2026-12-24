@@ -6,6 +6,7 @@ import {
   MAX_PIANO_PIXELS_PER_BEAT,
   MIN_PIANO_ROW_HEIGHT,
 } from "@/lib/editor/piano-roll-zoom";
+import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
 import { usePianoRollScrollZoom } from "./usePianoRollScrollZoom";
 
 function createGridElements() {
@@ -32,8 +33,12 @@ function createGridElements() {
     }),
     configurable: true,
   });
-  document.body.append(gridScroll, keyboardScroll);
+  const ruler = document.createElement("div");
+  const velocityLane = document.createElement("div");
+  document.body.append(gridScroll, keyboardScroll, ruler, velocityLane);
   return {
+    rulerRef: { current: ruler },
+    velocityLaneRef: { current: velocityLane },
     gridScrollRef: { current: gridScroll },
     gridContentRef: { current: gridContent },
     keyboardScrollRef: { current: keyboardScroll },
@@ -62,14 +67,11 @@ describe("usePianoRollScrollZoom", () => {
 
   it("commits horizontal wheel zoom after preview coalescing", async () => {
     const setPixelsPerBeat = vi.fn();
-    const { gridScrollRef, gridContentRef, keyboardScrollRef, gridScroll } =
-      createGridElements();
+    const { gridScroll, ...refs } = createGridElements();
 
     renderHook(() =>
       usePianoRollScrollZoom({
-        gridScrollRef,
-        gridContentRef,
-        keyboardScrollRef,
+        ...refs,
         selectedClip: null,
         selectedSourceDuration: 4,
         viewportWidth: 400,
@@ -97,7 +99,14 @@ describe("usePianoRollScrollZoom", () => {
     });
 
     await flushRaf();
-    expect(gridContentRef.current?.style.transform).toContain("scaleX");
+    expect(refs.gridContentRef.current.style.transform).toContain("scaleX");
+    const scale = refs.gridContentRef.current.style.transform.match(/scaleX\((.+)\)/)?.[1];
+    for (const follower of [refs.rulerRef.current, refs.velocityLaneRef.current]) {
+      expect(follower.style.getPropertyValue(HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR)).toBe(scale);
+      expect(follower.style.getPropertyValue("--time-scroll-x")).toBe(
+        `${-gridScroll.scrollLeft}px`,
+      );
+    }
 
     act(() => {
       vi.advanceTimersByTime(80);
@@ -108,14 +117,11 @@ describe("usePianoRollScrollZoom", () => {
   });
 
   it("syncs keyboard scroll when the grid scrolls", () => {
-    const { gridScrollRef, gridContentRef, keyboardScrollRef, keyboardScroll } =
-      createGridElements();
+    const { keyboardScroll, ...refs } = createGridElements();
 
     const { result } = renderHook(() =>
       usePianoRollScrollZoom({
-        gridScrollRef,
-        gridContentRef,
-        keyboardScrollRef,
+        ...refs,
         selectedClip: null,
         selectedSourceDuration: 4,
         viewportWidth: 400,
@@ -142,14 +148,11 @@ describe("usePianoRollScrollZoom", () => {
 
   it("ignores alt-wheel row zoom when row height is already at the minimum", () => {
     const setRowHeight = vi.fn();
-    const { gridScrollRef, gridContentRef, keyboardScrollRef, gridScroll } =
-      createGridElements();
+    const { gridScroll, ...refs } = createGridElements();
 
     renderHook(() =>
       usePianoRollScrollZoom({
-        gridScrollRef,
-        gridContentRef,
-        keyboardScrollRef,
+        ...refs,
         selectedClip: null,
         selectedSourceDuration: 4,
         viewportWidth: 400,
@@ -181,14 +184,11 @@ describe("usePianoRollScrollZoom", () => {
 
   it("does not change pixels per beat when horizontal zoom is already at the maximum", async () => {
     const setPixelsPerBeat = vi.fn();
-    const { gridScrollRef, gridContentRef, keyboardScrollRef, gridScroll } =
-      createGridElements();
+    const { gridScroll, ...refs } = createGridElements();
 
     renderHook(() =>
       usePianoRollScrollZoom({
-        gridScrollRef,
-        gridContentRef,
-        keyboardScrollRef,
+        ...refs,
         selectedClip: null,
         selectedSourceDuration: 4,
         viewportWidth: 400,

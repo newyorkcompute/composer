@@ -20,6 +20,7 @@ import { centeredPianoScrollTop } from "@/lib/editor/piano-roll";
 import {
   applyShiftWheelHorizontalScroll,
   HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR,
+  HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
   isTimeZoomWheelEvent,
 } from "@/lib/editor/zoom";
 import type { MidiClip } from "@/lib/project";
@@ -28,6 +29,8 @@ export type UsePianoRollScrollZoomOptions = {
   gridScrollRef: RefObject<HTMLDivElement | null>;
   gridContentRef: RefObject<HTMLDivElement | null>;
   keyboardScrollRef: RefObject<HTMLDivElement | null>;
+  rulerRef: RefObject<HTMLDivElement | null>;
+  velocityLaneRef: RefObject<HTMLDivElement | null>;
   selectedClip: MidiClip | null;
   selectedSourceDuration: number;
   viewportWidth: number;
@@ -46,6 +49,8 @@ export function usePianoRollScrollZoom({
   gridScrollRef,
   gridContentRef,
   keyboardScrollRef,
+  rulerRef,
+  velocityLaneRef,
   selectedClip,
   selectedSourceDuration,
   viewportWidth,
@@ -92,6 +97,22 @@ export function usePianoRollScrollZoom({
     setPixelsPerBeatRef.current = applyUserPixelsPerBeat;
   });
 
+  const previewScaleRef = useRef(1);
+
+  /** Move the ruler and the velocity lane with the grid, in the same frame. */
+  const syncTimeFollowers = useCallback(() => {
+    const grid = gridScrollRef.current;
+    if (!grid) return;
+    for (const follower of [rulerRef.current, velocityLaneRef.current]) {
+      if (!follower) continue;
+      follower.style.setProperty("--time-scroll-x", `${-grid.scrollLeft}px`);
+      follower.style.setProperty(
+        HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
+        String(previewScaleRef.current),
+      );
+    }
+  }, [gridScrollRef, rulerRef, velocityLaneRef]);
+
   const previewHorizontalZoom = useCallback(
     (scale: number, scrollLeft: number) => {
       const gridScroll = gridScrollRef.current;
@@ -107,8 +128,10 @@ export function usePianoRollScrollZoom({
       gridContent.style.willChange = "transform";
       gridContent.style.transform = `scaleX(${scale})`;
       gridScroll.scrollLeft = scrollLeft;
+      previewScaleRef.current = scale;
+      syncTimeFollowers();
     },
-    [gridContentRef, gridScrollRef],
+    [gridContentRef, gridScrollRef, syncTimeFollowers],
   );
 
   const clearHorizontalZoomPreview = useCallback(() => {
@@ -126,7 +149,9 @@ export function usePianoRollScrollZoom({
       );
       gridScroll.dispatchEvent(new Event("scroll"));
     }
-  }, [gridContentRef, gridScrollRef]);
+    previewScaleRef.current = 1;
+    syncTimeFollowers();
+  }, [gridContentRef, gridScrollRef, syncTimeFollowers]);
 
   const syncKeyboardScroll = useCallback(
     (scrollTop: number) => {
@@ -273,8 +298,9 @@ export function usePianoRollScrollZoom({
   const handleGridScroll = useCallback(
     (e: React.UIEvent<HTMLDivElement>) => {
       syncKeyboardScroll(e.currentTarget.scrollTop);
+      syncTimeFollowers();
     },
-    [syncKeyboardScroll],
+    [syncKeyboardScroll, syncTimeFollowers],
   );
 
   useLayoutEffect(() => {
@@ -296,6 +322,14 @@ export function usePianoRollScrollZoom({
   useLayoutEffect(() => {
     horizontalWheelZoomRef.current?.syncPixelsPerBeat(pixelsPerBeat);
   }, [pixelsPerBeat]);
+
+  // After the effects above, which can move the grid, and for a velocity lane that just appeared.
+  useLayoutEffect(syncTimeFollowers, [
+    syncTimeFollowers,
+    selectedClip?.id,
+    pixelsPerBeat,
+    contentWidth,
+  ]);
 
   useEffect(() => {
     const gridEl = gridScrollRef.current;

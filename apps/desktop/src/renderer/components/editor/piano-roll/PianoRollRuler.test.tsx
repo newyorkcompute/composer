@@ -9,8 +9,8 @@ function renderRuler(
   overrides: Partial<React.ComponentProps<typeof PianoRollRuler>> = {},
 ) {
   const props = {
+    rulerRef: { current: null },
     contentWidth: 800,
-    scrollLeft: 50,
     beatGridBackgroundImage: "linear-gradient(red, blue)",
     hasSelectedClip: false,
     rulerTicks: [],
@@ -52,10 +52,9 @@ describe("PianoRollRuler", () => {
     );
   });
 
-  it("applies scroll transform and layout styles", () => {
+  it("applies layout styles", () => {
     const { ruler } = renderRuler({
       contentWidth: 960,
-      scrollLeft: 120,
       beatGridBackgroundImage: "url(grid.png)",
     });
     const gutter = document.querySelector(
@@ -65,10 +64,7 @@ describe("PianoRollRuler", () => {
     expect(gutter.style.getPropertyValue("--keyboard-width")).toBe(
       `${PIANO_KEYBOARD_WIDTH}px`,
     );
-    expect(ruler.style.getPropertyValue("--ruler-width")).toBe("960px");
-    expect(ruler.style.getPropertyValue("--ruler-shift")).toBe(
-      "translateX(-120px)",
-    );
+    expect(ruler.style.getPropertyValue("--ruler-width")).toContain("960px");
     expect(ruler.style.getPropertyValue("--ruler-grid")).toContain("grid.png");
   });
 });

@@ -6,13 +6,13 @@ import {
 
 describe("needsScrollSync", () => {
   it("skips updates within the sync epsilon", () => {
-    expect(needsScrollSync(100, 100.4)).toBe(false);
-    expect(needsScrollSync(100, 99.6)).toBe(false);
+    expect(needsScrollSync(100, 100.04)).toBe(false);
+    expect(needsScrollSync(100, 99.96)).toBe(false);
   });
 
   it("applies updates beyond the sync epsilon", () => {
-    expect(needsScrollSync(100, 100.6)).toBe(true);
-    expect(needsScrollSync(100, 99.4)).toBe(true);
+    expect(needsScrollSync(100, 100.5)).toBe(true);
+    expect(needsScrollSync(100, 99.5)).toBe(true);
   });
 });
 
@@ -113,6 +113,31 @@ describe("createArrangementScrollSync", () => {
     sync.handleTimelineScroll(64);
     frames.shift()?.();
     expect(clip.scrollLeft).toBe(64);
+
+    sync.cancel();
+    vi.unstubAllGlobals();
+  });
+
+  it("drops a queued position once a newer one is applied", () => {
+    const timeline = { scrollLeft: 0 } as HTMLDivElement;
+    const track = { scrollTop: 0 } as HTMLDivElement;
+    const clip = { scrollLeft: 0, scrollTop: 0 } as HTMLDivElement;
+    const frames: Array<() => void> = [];
+
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+      frames.push(cb as () => void);
+      return frames.length;
+    });
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+
+    const sync = createArrangementScrollSync(() => ({ clip, timeline, track }));
+
+    // While zooming, last frame's scroll event arrives just before the next zoom step.
+    sync.handleClipScroll(40, 0);
+    sync.applyFollowersFromClip(90, 0);
+    frames.shift()?.();
+
+    expect(timeline.scrollLeft).toBe(90);
 
     sync.cancel();
     vi.unstubAllGlobals();

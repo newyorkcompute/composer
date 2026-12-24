@@ -63,6 +63,8 @@ export function PianoRoll({
   const gridScrollRef = useRef<HTMLDivElement>(null);
   const gridContentRef = useRef<HTMLDivElement>(null);
   const keyboardScrollRef = useRef<HTMLDivElement>(null);
+  const rulerRef = useRef<HTMLDivElement>(null);
+  const velocityLaneRef = useRef<HTMLDivElement>(null);
   const noteDragRef = useRef<unknown | null>(null);
   const suppressGridClickRef = useRef(false);
   const selectedClipRef = useRef<MidiClip | null>(null);
@@ -104,7 +106,6 @@ export function PianoRoll({
     selectedSourceDuration,
     selectedSourceBounds,
     clipPixelWidth,
-    scrollLeft,
     viewportWidth,
     contentWidth,
     rollHeight,
@@ -217,6 +218,8 @@ export function PianoRoll({
       gridScrollRef,
       gridContentRef,
       keyboardScrollRef,
+      rulerRef,
+      velocityLaneRef,
       selectedClip,
       selectedSourceDuration,
       viewportWidth,
@@ -325,8 +328,8 @@ export function PianoRoll({
         inert={collapsed}
       >
         <PianoRollRuler
+          rulerRef={rulerRef}
           contentWidth={contentWidth}
-          scrollLeft={scrollLeft}
           beatGridBackgroundImage={rulerGridImage}
           hasSelectedClip={Boolean(selectedClip)}
           rulerTicks={rulerTicks}
@@ -383,12 +386,12 @@ export function PianoRoll({
 
         {selectedClip && (
           <PianoRollVelocityLane
+            laneRef={velocityLaneRef}
             notes={velocityLaneNotes}
             selectedNoteIdSet={displaySelectedNoteIdSet}
             clipStartBeat={selectedClip.startBeat}
             pixelsPerBeat={pixelsPerBeat}
             contentWidth={contentWidth}
-            scrollLeft={scrollLeft}
             beatGridImage={noteGridImage}
             isNotesEditable={isNotesEditable}
             onPointerDown={isPreviewClip ? undefined : handleVelocityLanePointerDown}

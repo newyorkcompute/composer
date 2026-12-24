@@ -1,4 +1,4 @@
-export const SCROLL_SYNC_EPSILON = 0.5;
+export const SCROLL_SYNC_EPSILON = 0.05;
 
 export function needsScrollSync(
   current: number,
@@ -35,6 +35,9 @@ export function createArrangementScrollSync(
   };
 
   const applyFollowersFromClip = (scrollLeft: number, scrollTop: number) => {
+    // A position queued earlier is out of date now, and would pull the ruler back to it.
+    pendingFromClip = null;
+    pendingFromTimeline = null;
     const { timeline, track } = getElements();
 
     if (
@@ -54,8 +57,6 @@ export function createArrangementScrollSync(
 
     if (pendingFromClip) {
       const { scrollLeft, scrollTop } = pendingFromClip;
-      pendingFromClip = null;
-      pendingFromTimeline = null;
       applyFollowersFromClip(scrollLeft, scrollTop);
       return;
     }
@@ -69,6 +70,8 @@ export function createArrangementScrollSync(
         clip.scrollLeft = scrollLeft;
         suppressedClipScrollLeft = clip.scrollLeft;
       }
+      // The ruler can scroll a little past the last bar, where the clips stop.
+      if (clip) applyFollowersFromClip(clip.scrollLeft, clip.scrollTop);
     }
   };
 

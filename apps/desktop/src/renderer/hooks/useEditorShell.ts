@@ -279,7 +279,6 @@ export function useEditorShell(params: {
       }
       if (clipScroll) clipScroll.dataset.zoomPreview = "true";
       if (timelineScroll) {
-        timelineScroll.dataset.zoomPreview = "true";
         timelineScroll.style.setProperty(
           HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
           String(scale),
@@ -288,8 +287,9 @@ export function useEditorShell(params: {
 
       if (clipScroll) {
         clipScroll.scrollLeft = scrollLeft;
+        // Read back, because the browser limits and rounds it.
         scrollSyncRef.current!.applyFollowersFromClip(
-          scrollLeft,
+          clipScroll.scrollLeft,
           clipScroll.scrollTop,
         );
       } else if (timelineScroll) {
@@ -312,10 +312,9 @@ export function useEditorShell(params: {
     if (timelineScroll) {
       timelineScroll.style.removeProperty(HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR);
     }
-    for (const scrollElement of [clipScroll, timelineScroll]) {
-      if (!scrollElement?.dataset.zoomPreview) continue;
-      delete scrollElement.dataset.zoomPreview;
-      scrollElement.dispatchEvent(new Event("scroll", { bubbles: true }));
+    if (clipScroll?.dataset.zoomPreview) {
+      delete clipScroll.dataset.zoomPreview;
+      clipScroll.dispatchEvent(new Event("scroll", { bubbles: true }));
     }
   }, []);
 
@@ -434,7 +433,7 @@ export function useEditorShell(params: {
 
     clipEl.scrollLeft = scrollLeft;
     clipEl.scrollTop = scrollTop;
-    scrollSyncRef.current!.applyFollowersFromClip(scrollLeft, scrollTop);
+    scrollSyncRef.current!.applyFollowersFromClip(clipEl.scrollLeft, clipEl.scrollTop);
     pendingZoomScroll.current = null;
     prevZoom.current = { pixelsPerBeat, trackRowHeight };
   }, [pixelsPerBeat, trackRowHeight]);

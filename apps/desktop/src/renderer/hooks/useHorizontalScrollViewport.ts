@@ -6,11 +6,7 @@ export type HorizontalScrollViewport = {
 };
 
 type UseHorizontalScrollViewportOptions = {
-  /** Direct scroll container ref (e.g. piano roll grid scroll). */
-  scrollRef?: RefObject<HTMLElement | null>;
-  /** Content element used to locate a scroll ancestor (e.g. timeline ruler). */
-  contentRef?: RefObject<HTMLElement | null>;
-  scrollParentSelector?: string;
+  scrollRef: RefObject<HTMLElement | null>;
 };
 
 function bindScrollElementViewport(
@@ -26,37 +22,22 @@ function bindScrollElementViewport(
   };
 }
 
-function resolveScrollElement({
-  scrollRef,
-  contentRef,
-  scrollParentSelector = ".editor-timeline-scroll",
-}: UseHorizontalScrollViewportOptions): HTMLElement | null {
-  if (scrollRef?.current) return scrollRef.current;
-  const content = contentRef?.current;
-  if (!content) return null;
-  return content.closest(scrollParentSelector) ?? content.parentElement;
-}
-
 /** RAF-coalesced horizontal scroll viewport metrics for virtualized timeline content. */
-export function useHorizontalScrollViewport(
-  options: UseHorizontalScrollViewportOptions,
-): HorizontalScrollViewport {
+export function useHorizontalScrollViewport({
+  scrollRef,
+}: UseHorizontalScrollViewportOptions): HorizontalScrollViewport {
   const [viewport, setViewport] = useState<HorizontalScrollViewport>({
     scrollLeft: 0,
     viewportWidth: 0,
   });
   const rafRef = useRef<number | null>(null);
-  const optionsRef = useRef(options);
-  useLayoutEffect(() => {
-    optionsRef.current = options;
-  });
 
   useLayoutEffect(() => {
     let cancelled = false;
     let detach: (() => void) | null = null;
 
     const update = () => {
-      const scrollEl = resolveScrollElement(optionsRef.current);
+      const scrollEl = scrollRef.current;
       if (!scrollEl) return;
       setViewport((prev) => {
         const next = {
@@ -74,7 +55,7 @@ export function useHorizontalScrollViewport(
     };
 
     const scheduleUpdate = () => {
-      const scrollEl = resolveScrollElement(optionsRef.current);
+      const scrollEl = scrollRef.current;
       if (scrollEl?.dataset.zoomPreview === "true") return;
       if (rafRef.current !== null) return;
       rafRef.current = requestAnimationFrame(() => {
@@ -84,7 +65,7 @@ export function useHorizontalScrollViewport(
     };
 
     const attach = () => {
-      const scrollEl = resolveScrollElement(optionsRef.current);
+      const scrollEl = scrollRef.current;
       if (!scrollEl) {
         if (!cancelled) {
           rafRef.current = requestAnimationFrame(() => {
@@ -110,7 +91,7 @@ export function useHorizontalScrollViewport(
         rafRef.current = null;
       }
     };
-  }, [options.contentRef, options.scrollRef, options.scrollParentSelector]);
+  }, [scrollRef]);
 
   return viewport;
 }
