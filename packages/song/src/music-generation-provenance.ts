@@ -704,9 +704,7 @@ export function buildLyriaGenerationMetadata(input: {
     input.success.modelId === "lyria-4" ||
     input.success.modelId === "lyria-3-clip-preview"
       ? input.success.modelId
-      : input.musicLengthMs <= 30_000
-        ? "lyria-3-clip-preview"
-        : "lyria-4";
+      : "lyria-4";
   return parseAudioGenerationMetadata({
     provider: "lyria",
     modelId,

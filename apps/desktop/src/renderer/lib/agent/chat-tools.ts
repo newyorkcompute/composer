@@ -23,7 +23,10 @@ import {
   DEFAULT_MUSIC_BAR_COUNT,
 } from "@/lib/music/elevenlabs-generation";
 import { cutReferenceUpload } from "@/lib/music/cut-reference-upload";
-import { MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
+import {
+  LYRIA_SONG_MIN_MS,
+  MUSIC_PROVIDER_CAPABILITIES,
+} from "@composer/desktop/shared/music-provider";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
   invokeMusicGenerate,
@@ -373,12 +376,19 @@ async function runGenerateAudio(
       promptPathMaxMs,
     );
   }
+  // Lyria writes about 45 seconds or more, and a short part is cut out of that.
+  const promptBarCount = isLyria
+    ? Math.max(
+        timing.barCount,
+        Math.ceil((timing.barCount * LYRIA_SONG_MIN_MS) / timing.requestedLengthMs),
+      )
+    : timing.barCount;
   const enrichedPrompt = songLengthSeconds
     ? buildSongPrompt(input.prompt, project, timing.barCount, instrumental)
     : buildElevenLabsMusicPrompt(
         input.prompt,
         project,
-        timing.barCount,
+        promptBarCount,
         isLyria ? instrumental : undefined,
       );
 
