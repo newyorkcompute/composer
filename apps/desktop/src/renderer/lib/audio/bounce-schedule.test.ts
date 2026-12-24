@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultTrackInserts, createTrackInsert } from "@composer/desktop/shared/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
-import { createInitialStore, DEMO_PROJECT, projectReducer } from "@/lib/project";
+import { createInitialStore, createSharedEffect, DEMO_PROJECT, projectReducer } from "@/lib/project";
 import type { AudioClip, Project } from "@/lib/project";
 import {
   computeAudioClipPlaybackTiming,
@@ -409,6 +409,28 @@ describe("buildBounceSchedule", () => {
     );
     expect(stem.groups).toEqual([]);
     expect(stem.channels[0]?.groupId).toBeUndefined();
+  });
+
+  it("plays tracks into the shared effects they use, but not in stems", () => {
+    const [used, unused, muted] = ["used", "unused", "muted"].map((id) => ({
+      ...createSharedEffect("delay", []),
+      id,
+      mute: id === "muted",
+    }));
+    const plain = projectWithAudio();
+    const project = {
+      ...plain,
+      tracks: plain.tracks.map((track) => ({ ...track, sends: { used: 0.5, muted: 0.5 } })),
+      sharedEffects: [used!, unused!, muted!],
+    };
+    const song = buildBounceSchedule(project);
+    expect(song.sharedEffects).toEqual([used]);
+    expect(song.channels[0]?.sends).toEqual({ used: 0.5, muted: 0.5 });
+    expect(song.durationSeconds).toBeGreaterThan(buildBounceSchedule(plain).durationSeconds);
+
+    const stem = buildBounceSchedule(project, { applyMaster: false });
+    expect(stem.sharedEffects).toEqual([]);
+    expect(stem.channels[0]?.sends).toBeUndefined();
   });
 
   it("can render pre-master schedules for stems", () => {

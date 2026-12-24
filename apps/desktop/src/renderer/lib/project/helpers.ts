@@ -501,6 +501,7 @@ export function duplicateTrack(
     pan: track.pan,
     locked: false,
     inserts: cloneTrackInserts(track.inserts),
+    sends: track.sends,
     automation: cloneAutomationWithFreshPointIds(track.automation),
   };
   if (track.kind === "midi") {
@@ -605,17 +606,20 @@ export function projectPlaybackMixLoadKey(store: ProjectStore): string {
   return JSON.stringify({
     masterVolume: committed.masterVolume,
     masterInserts: trackInsertsSignature(committed.masterInserts),
-    groups: committed.groups.map(({ id, volume, mute, solo, inserts }) => ({
+    groups: committed.groups.map(({ id, sends, volume, mute, solo, inserts }) => ({
       id,
+      sends,
       volume,
       mute,
       solo,
       inserts: trackInsertsSignature(inserts),
     })),
     automation: projectPlaybackAutomationLoadKey(store),
-    tracks: committed.tracks.map(({ id, groupId, volume, pan, mute, solo, inserts }) => ({
+    sharedEffects: committed.sharedEffects,
+    tracks: committed.tracks.map(({ id, groupId, sends, volume, pan, mute, solo, inserts }) => ({
       id,
       groupId,
+      sends,
       volume,
       pan,
       mute,

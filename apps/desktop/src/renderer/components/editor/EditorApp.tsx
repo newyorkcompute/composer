@@ -44,6 +44,7 @@ import {
 import {
   createEmptyAudioTrack,
   createEmptyMidiTrack,
+  createSharedEffect,
   nextNumberedTrackName,
 } from "@/lib/project";
 import { TRY_AGAIN_REQUEST, type ChatRequest } from "@/lib/agent/chat-request";
@@ -275,6 +276,12 @@ function EditorAppInner() {
     });
   };
 
+  const handleAddSharedEffect = (type: Parameters<typeof createSharedEffect>[0]) => {
+    const effect = createSharedEffect(type, project.sharedEffects);
+    dispatch({ type: "ADD_SHARED_EFFECT", effect });
+    detail.openChannelDevices(effect.id);
+  };
+
   /** "Generate audio here" now routes into the unified chat as attached context. */
   const handleOpenAudioGeneration = useCallback(
     (target: AudioGenerationTarget) => {
@@ -461,7 +468,9 @@ function EditorAppInner() {
                       onAddAudioTrack={handleAddAudioTrack}
                       onImportMidi={handleMidiImport}
                       onImportAudio={handleAudioImport}
-                      onGroupTracks={project.tracks.length > 0 ? groupDialog.newGroup : undefined}
+                      hasTracks={project.tracks.length > 0}
+                      onAddSharedEffect={handleAddSharedEffect}
+                      onGroupTracks={groupDialog.newGroup}
                     />
                     <SnapMenu />
                   </>
@@ -491,7 +500,7 @@ function EditorAppInner() {
                 onChatRequest={handleChatRequest}
                 onOpenTrack={detail.openClipEditor}
                 onOpenDevices={detail.openDevices}
-                onOpenGroup={detail.openChannelDevices}
+                onOpenChannel={detail.openChannelDevices}
                 trackHeaderWidth={trackHeaderWidth}
                 trackHeaderSizeBounds={trackHeaderSizeBounds}
                 onTrackHeaderWidthPreview={previewTrackHeaderWidth}

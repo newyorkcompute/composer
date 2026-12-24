@@ -1,16 +1,26 @@
-import type { Project, Track, TrackGroup, TrackId } from "@/lib/project";
+import type { Project, SharedEffect, Track, TrackGroup, TrackId } from "@/lib/project";
 
-/** One line of the arrangement. A group has its own, above those of its tracks. */
-export type ArrangementRow =
+/** One line of the arrangement. A group has its own, above its tracks. Shared effects come last. */
+export type ArrangementRow = TrackOrGroupRow | { kind: "effect"; effect: SharedEffect };
+
+type TrackOrGroupRow =
   | { kind: "group"; group: TrackGroup }
   | { kind: "track"; track: Track; trackIndex: number; group?: TrackGroup };
 
+type TracksAndGroups = Pick<Project, "tracks" | "groups">;
+
 /** What the arrangement shows, top to bottom. The tracks of a folded group are left out. */
-export function arrangementRows({
-  tracks,
-  groups,
-}: Pick<Project, "tracks" | "groups">): ArrangementRow[] {
-  const rows: ArrangementRow[] = [];
+export function arrangementRows(
+  project: TracksAndGroups & Pick<Project, "sharedEffects">,
+): ArrangementRow[] {
+  return [
+    ...trackAndGroupRows(project),
+    ...project.sharedEffects.map((effect) => ({ kind: "effect" as const, effect })),
+  ];
+}
+
+function trackAndGroupRows({ tracks, groups }: TracksAndGroups): TrackOrGroupRow[] {
+  const rows: TrackOrGroupRow[] = [];
   const shown = new Set<string>();
   tracks.forEach((track, trackIndex) => {
     const group = groups.find(({ id }) => id === track.groupId);
@@ -37,18 +47,21 @@ export type TrackDrop = { toIndex: number; groupId?: string };
 
 /**
  * Where a track lands when it is dropped on a row. Between the tracks of a group it joins
- * the group. Under the last one it stays out, unless it came from that group.
+ * the group. Under the last one it stays out, unless it came from that group. Below all
+ * the tracks, beside the shared effects, it becomes the last track.
  */
 export function resolveTrackDrop(
-  project: Pick<Project, "tracks" | "groups">,
+  project: TracksAndGroups,
   trackId: TrackId,
   rowIndex: number,
 ): TrackDrop {
-  const rows = arrangementRows(project);
   const dragged = project.tracks.find(({ id }) => id === trackId);
-  const otherRows = rows.filter((row) => row.kind === "group" || row.track.id !== trackId);
-  const above = otherRows[rowIndex - 1];
-  const below = otherRows[rowIndex];
+  const otherRows = trackAndGroupRows(project).filter(
+    (row) => row.kind !== "track" || row.track.id !== trackId,
+  );
+  const slot = Math.min(rowIndex, otherRows.length);
+  const above = otherRows[slot - 1];
+  const below = otherRows[slot];
 
   const otherTracks = project.tracks.filter(({ id }) => id !== trackId);
   const firstBelow =

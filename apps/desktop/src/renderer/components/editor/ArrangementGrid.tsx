@@ -31,7 +31,7 @@ export function ArrangementGrid({
   onChatRequest,
   onOpenTrack,
   onOpenDevices,
-  onOpenGroup,
+  onOpenChannel,
   trackHeaderWidth,
   trackHeaderSizeBounds,
   onTrackHeaderWidthPreview,
@@ -57,7 +57,8 @@ export function ArrangementGrid({
   onChatRequest: (request: ChatRequest) => void;
   onOpenTrack: () => void;
   onOpenDevices: () => void;
-  onOpenGroup: (groupId: string) => void;
+  /** For a group or a shared effect. */
+  onOpenChannel: (channelId: string) => void;
   trackHeaderWidth: number;
   trackHeaderSizeBounds: { min: number; max: number; default: number };
   onTrackHeaderWidthPreview: (width: number) => void;
@@ -91,7 +92,7 @@ export function ArrangementGrid({
             <TrackList
               onOpenTrack={onOpenTrack}
               onOpenDevices={onOpenDevices}
-              onOpenGroup={onOpenGroup}
+              onOpenChannel={onOpenChannel}
             />
           </div>
         </div>

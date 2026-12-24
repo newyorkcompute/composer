@@ -35,6 +35,7 @@ import { ClipLaneContextMenu } from "./ClipLaneContextMenu";
 import { ClipContextMenu } from "./ClipContextMenu";
 import { GroupLane } from "./GroupLane";
 import { ClipLanePlayhead } from "./ClipLanePlayhead";
+import { SharedEffectLane } from "./SharedEffectLane";
 import { TrackAutomationLane } from "./automation/TrackAutomationLane";
 import { ClipLaneTrackRow, resolveClipLaneAutomationActive } from "./ClipLaneTrackRow";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
@@ -162,6 +163,17 @@ export function ClipLane({
                 isSelected={project.selection.channelId === row.group.id}
                 trackRowHeight={trackRowHeight}
                 pixelsPerBeat={pixelsPerBeat}
+              />
+            );
+          }
+          if (row.kind === "effect") {
+            return (
+              <SharedEffectLane
+                key={row.effect.id}
+                effect={row.effect}
+                project={displayProject}
+                isSelected={project.selection.channelId === row.effect.id}
+                trackRowHeight={trackRowHeight}
               />
             );
           }

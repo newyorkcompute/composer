@@ -31,6 +31,7 @@ export function DeviceCard({
   channelId,
   insert,
   editing,
+  isShared,
   disabled,
   dragging,
   warning,
@@ -40,6 +41,8 @@ export function DeviceCard({
   channelId: string;
   insert: TrackInsert;
   editing: InsertEditing;
+  /** On a shared effect, which has no dry sound to mix with. */
+  isShared: boolean;
   disabled: boolean;
   dragging: boolean;
   warning: string | null;
@@ -49,7 +52,8 @@ export function DeviceCard({
   const label = TRACK_INSERT_LABELS[insert.type];
   const isOn = !insert.bypass;
   const change = (next: DeviceChange) => updateTrackInsert(editing.inserts, insert, next);
-  const params: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[insert.type];
+  const specs: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[insert.type];
+  const params = isShared ? specs.filter(({ name }) => name !== "wet") : specs;
   const values: Partial<Record<string, unknown>> = insert;
 
   const handleGripKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {

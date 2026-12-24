@@ -25,6 +25,7 @@ const PROJECT = {
   masterVolume: 0.8,
   masterInserts: [],
   groups: [],
+  sharedEffects: [],
   tracks: [],
   sections: [],
   selection: {

@@ -8,13 +8,25 @@ import {
   publishTrackInsertWarning,
   resetTrackInsertWarningStoreForTests,
 } from "@/lib/audio/track-insert-warning-store";
-import { EMPTY_PROJECT, type StoreAction, type Track } from "@/lib/project";
+import {
+  createInitialStore,
+  createSharedEffect,
+  EMPTY_PROJECT,
+  findDeviceChannel,
+  projectReducer,
+  type StoreAction,
+  type Track,
+} from "@/lib/project";
 import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
 import { createTrackInsert, type TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { createMidiTrackFixture } from "../track-list/track-insert-test-fixtures";
 import { DevicesPanel } from "./DevicesPanel";
 
-const engine = vi.hoisted(() => ({ previewInserts: vi.fn(), getInsertSpectrum: vi.fn() }));
+const engine = vi.hoisted(() => ({
+  previewInserts: vi.fn(),
+  previewSend: vi.fn(),
+  getInsertSpectrum: vi.fn(),
+}));
 const meters = vi.hoisted(() => ({ register: vi.fn(), unregister: vi.fn() }));
 vi.mock("@/lib/audio/playback-engine", () => ({
   playbackEngine: engine,
@@ -50,6 +62,35 @@ function show(inserts: TrackInserts, overrides: { id?: string; locked?: boolean 
     );
   }
   return { commits, ...render(<Harness />) };
+}
+
+/** A track called Keys and a shared reverb, with the panel open on one of them. */
+function showShared(channelId: "keys" | "reverb") {
+  const effect = { ...createSharedEffect("reverb", []), id: "reverb" };
+  const track = { ...createMidiTrackFixture({ inserts: [] }), id: "keys", name: "Keys" };
+  let store = createInitialStore({ ...EMPTY_PROJECT, tracks: [track], sharedEffects: [effect] });
+  function Harness() {
+    const [{ committed: project }, setStore] = useState(store);
+    return (
+      <DevicesPanel
+        project={project}
+        onEditGroup={vi.fn()}
+        channel={findDeviceChannel(project, project.selection.channelId ?? channelId)}
+        dispatch={(action) => {
+          store = projectReducer(store, action);
+          setStore(store);
+        }}
+        viewTabs={null}
+        onCollapsedChange={vi.fn()}
+        panelHeight={200}
+        onPanelHeightPreview={vi.fn()}
+        onPanelHeightChange={vi.fn()}
+        panelHeightBounds={{ min: 140, max: 400, default: 200 }}
+      />
+    );
+  }
+  render(<Harness />);
+  return () => store.committed;
 }
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
@@ -242,5 +283,31 @@ describe("EQ points", () => {
     fireEvent.pointerMove(point(), { pointerId: 1, clientX: 40, clientY: 30 });
     unmount();
     expect(commits).toHaveLength(1);
+  });
+});
+
+describe("shared effects", () => {
+  it.each([
+    ["keys", "Shared reverb"],
+    ["reverb", "Keys"],
+  ] as const)("sets from %s how much of the track goes in", async (channelId, label) => {
+    const project = showShared(channelId);
+    screen.getByRole("slider", { name: label }).focus();
+    await userEvent.keyboard("{End}");
+    expect(engine.previewSend).toHaveBeenLastCalledWith("keys", "reverb", 1);
+    expect(project().tracks[0]!.sends).toEqual({ reverb: 1 });
+  });
+
+  it("has no dry sound to mix with", () => {
+    showShared("reverb");
+    expect(screen.getByRole("region", { name: "Reverb" })).toBeInTheDocument();
+    expect(screen.queryByRole("slider", { name: /amount/i })).toBeNull();
+  });
+
+  it("opens the whole mix when one is removed", async () => {
+    const project = showShared("reverb");
+    await userEvent.click(button("Remove"));
+    expect(project().sharedEffects).toEqual([]);
+    expect(screen.getByRole("region", { name: "Limiter" })).toBeInTheDocument();
   });
 });

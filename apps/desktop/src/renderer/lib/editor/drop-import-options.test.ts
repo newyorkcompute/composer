@@ -42,6 +42,7 @@ describe("resolveDropImportOptions", () => {
     rows: arrangementRows({
       tracks: ["trk-a", "trk-b"].map((id) => ({ ...createEmptyAudioTrack(id), id })),
       groups: [],
+      sharedEffects: [],
     }),
     snapMode: "beat" as const,
   };

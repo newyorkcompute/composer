@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   createEmptyAudioTrack,
   createInitialStore,
+  createSharedEffect,
   EMPTY_PROJECT,
   projectReducer,
   type Project,
@@ -24,7 +25,10 @@ function song({ collapsed = false, members = ["kick", "snare"] } = {}): Project 
 }
 
 const rowIds = (project: Project) =>
-  arrangementRows(project).map((row) => (row.kind === "group" ? row.group.id : row.track.id));
+  arrangementRows(project).map((row) => {
+    if (row.kind === "track") return row.track.id;
+    return row.kind === "group" ? row.group.id : row.effect.id;
+  });
 
 /** The rows after dropping a track, with the tracks of the group marked. */
 function drop(project: Project, trackId: string, rowIndex: number) {
@@ -39,6 +43,12 @@ function drop(project: Project, trackId: string, rowIndex: number) {
 describe("arrangementRows", () => {
   it("gives a group its own row above its tracks", () => {
     expect(rowIds(song())).toEqual(["keys", "drums", "kick", "snare", "bass"]);
+  });
+
+  it("puts shared effects last, where a dropped track ends up above them", () => {
+    const project = { ...song(), sharedEffects: [{ ...createSharedEffect("delay", []), id: "fx" }] };
+    expect(rowIds(project)).toEqual(["keys", "drums", "kick", "snare", "bass", "fx"]);
+    expect(drop(project, "keys", 5)).toEqual(["drums/kick", "drums/snare", "bass", "keys"]);
   });
 
   it("leaves out the tracks of a folded group", () => {

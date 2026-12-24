@@ -32,16 +32,17 @@ import {
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
 import { resetAutomationLaneUiForProject } from "@/lib/editor/automation-lane-ui-store";
 import { GroupRow } from "./track-list/GroupRow";
+import { SharedEffectRow } from "./track-list/SharedEffectRow";
 import { TrackRow } from "./track-list/TrackRow";
 
 export function TrackList({
   onOpenTrack,
   onOpenDevices,
-  onOpenGroup,
+  onOpenChannel,
 }: {
   onOpenTrack?: () => void;
   onOpenDevices?: () => void;
-  onOpenGroup?: (groupId: string) => void;
+  onOpenChannel?: (channelId: string) => void;
 } = {}) {
   const { project, dispatch } = useProjectStoreWithSelection();
   const { trackRowHeight } = useArrangementZoom();
@@ -192,7 +193,19 @@ export function TrackList({
                 isAudible={isGroupAudible(row.group, displayProject)}
                 trackRowHeight={trackRowHeight}
                 dispatch={dispatch}
-                onOpenDevices={(groupId) => onOpenGroup?.(groupId)}
+                onOpenDevices={(groupId) => onOpenChannel?.(groupId)}
+              />
+            );
+          }
+          if (row.kind === "effect") {
+            return (
+              <SharedEffectRow
+                key={row.effect.id}
+                effect={row.effect}
+                isSelected={project.selection.channelId === row.effect.id}
+                trackRowHeight={trackRowHeight}
+                dispatch={dispatch}
+                onOpenDevices={(effectId) => onOpenChannel?.(effectId)}
               />
             );
           }
