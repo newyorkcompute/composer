@@ -21,7 +21,7 @@ export function SharedEffectRow({
       {...row}
       channel={effect}
       label={`${effect.name} effect`}
-      accentColor="var(--gray-400)"
+      accentColor="var(--color-uncolored)"
       isAudible={!effect.mute}
       mixButtons={
         <RowMixButton

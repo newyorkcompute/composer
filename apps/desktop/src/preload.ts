@@ -107,6 +107,9 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.settingsGetMusicProvider),
     setMusicProvider: (providerId) =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsSetMusicProvider, providerId),
+    getAppearance: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGetAppearance),
+    setAppearance: (appearance) =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsSetAppearance, appearance),
     getInterfaceSize: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsGetInterfaceSize),
     setInterfaceSize: (size) =>

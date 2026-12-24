@@ -109,7 +109,7 @@ export function RecordingSettingsSection() {
 
   return (
     <section
-      className="rounded-lg border border-border bg-black/15 p-4"
+      className="rounded-lg border border-border bg-well p-4"
       aria-labelledby="recording-settings-title"
     >
       <h2 id="recording-settings-title" className="text-sm font-medium">

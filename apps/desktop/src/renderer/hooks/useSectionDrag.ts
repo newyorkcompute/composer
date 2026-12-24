@@ -175,7 +175,7 @@ export function useSectionDrag({
         fromIndex,
         grabOffsetX,
         label: section.name,
-        color: section.color ?? "var(--gray-500)",
+        color: section.color ?? "var(--color-uncolored-muted)",
         chipWidth: chipRect.width,
         chipHeight: chipRect.height,
         chipTop: chipRect.top,

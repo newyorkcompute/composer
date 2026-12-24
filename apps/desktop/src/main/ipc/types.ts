@@ -2,6 +2,7 @@ import type { BrowserWindow } from "electron";
 
 import type { AgentService } from "../agent-service";
 import type { AnthropicSettingsService } from "../anthropic-settings-service";
+import type { AppearanceSetting } from "../appearance-setting";
 import type { ChatProviderService } from "../chat-provider-service";
 import type { AudioListeningService } from "../audio-listening-service";
 import type { ChatStore } from "../chat-store";
@@ -34,6 +35,7 @@ export interface RegisterIpcHandlersDeps {
   appState: MainAppState;
   projectService: ProjectService;
   projectsFolder: ProjectsFolder;
+  appearance: AppearanceSetting;
   sampleLibrary: SampleLibraryService;
   settings: ElevenLabsSettingsService;
   geminiSettings: GeminiSettingsService;

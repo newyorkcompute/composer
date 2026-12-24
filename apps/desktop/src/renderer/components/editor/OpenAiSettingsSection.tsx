@@ -174,7 +174,7 @@ export function OpenAiSettingsSection({
 
   return (
     <section
-      className="rounded-lg border border-border bg-black/15 p-4"
+      className="rounded-lg border border-border bg-well p-4"
       aria-labelledby="openai-settings-title"
     >
       <OpenAiSettingsHeader status={status} />

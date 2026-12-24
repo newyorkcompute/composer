@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
 import { paintPreviewWaveform } from "@/lib/audio/sample-preview-waveform";
+import { subscribeColorScheme } from "@/lib/ui/color-scheme";
 
 export function SamplePreviewWaveform({
   peaks,
@@ -29,7 +30,10 @@ export function SamplePreviewWaveform({
     const canvas = canvasRef.current;
     const wrap = wrapRef.current;
     if (!canvas || !wrap) return;
-    paintPreviewWaveform(canvas, wrap.clientWidth, wrap.clientHeight, peaks, progress);
+    const paint = () =>
+      paintPreviewWaveform(canvas, wrap.clientWidth, wrap.clientHeight, peaks, progress);
+    paint();
+    return subscribeColorScheme(paint);
   }, [peaks, progress, width]);
 
   return (

@@ -11,6 +11,7 @@ import {
   intersectWithViewport,
   mapVisibleRegionToSource,
 } from "@/lib/audio/waveform-viewport";
+import { subscribeColorScheme } from "@/lib/ui/color-scheme";
 import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
 import {
   mapClipBeatsToSourceSeconds,
@@ -371,6 +372,8 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
   }, [accentColor, redraw]);
 
   useEffect(() => subscribeWaveformViewport(redraw), [redraw]);
+
+  useEffect(() => subscribeColorScheme(redraw), [redraw]);
 
   useEffect(() => {
     if (!clipId) return;

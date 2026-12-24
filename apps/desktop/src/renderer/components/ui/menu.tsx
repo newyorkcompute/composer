@@ -176,7 +176,7 @@ function MenuItem({
           // background is more specific than the swatch fill and would cover it.
           !swatch && "data-highlighted:bg-muted",
           swatch &&
-            "h-5 min-h-0 justify-center rounded-[3px] border border-(--base-white)/20 bg-(--menu-swatch) p-0 data-highlighted:ring-2 data-highlighted:ring-ring data-highlighted:ring-offset-1 data-highlighted:ring-offset-popover",
+            "h-5 min-h-0 justify-center rounded-[3px] border border-foreground/20 bg-(--menu-swatch) p-0 data-highlighted:ring-2 data-highlighted:ring-ring data-highlighted:ring-offset-1 data-highlighted:ring-offset-popover",
         ),
         className,
       )}

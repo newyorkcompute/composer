@@ -15,6 +15,8 @@ import { runDrawnContrast } from "./contrast.mjs";
 import { LOOP_FILE } from "./fixtures.mjs";
 import { SCENES } from "./scenes.mjs";
 
+/** Every scene runs in each, or only in the one named on the command line. */
+const APPEARANCES = process.argv[2] ? [process.argv[2]] : ["dark", "light"];
 const MIN_PERFORMANCE = 90;
 /** Long enough for the slowest entrance animation, so contrast is read at rest. */
 const SETTLE_MS = 400;
@@ -34,20 +36,21 @@ function seedSampleLibrary(userDataDir) {
   );
 }
 
-async function auditScene(page, scene) {
+async function auditScene(page, scene, appearance) {
+  const name = `${scene.id}-${appearance}`;
   await scene.open(page);
   await page.waitForSelector(scene.shows, { visible: true });
   await new Promise((resolve) => setTimeout(resolve, SETTLE_MS));
-  await page.screenshot({ path: path.join(outputDir, `${scene.id}.png`) });
+  await page.screenshot({ path: path.join(outputDir, `${name}.png`) });
   const contrast = await runDrawnContrast(page);
   const axe = await runAxe(page);
   const lighthouse = await runLighthouseSnapshot(page);
   // Lighthouse must have scored the surface, not the window after it closed.
   if (!(await page.$(scene.shows))) throw new Error("The surface closed during the audit.");
-  fs.writeFileSync(path.join(outputDir, `${scene.id}.html`), lighthouse.report);
+  fs.writeFileSync(path.join(outputDir, `${name}.html`), lighthouse.report);
   await scene.close?.(page);
   return {
-    name: scene.id,
+    name,
     scores: lighthouse.scores,
     needsReview: axe.needsReview,
     problems: [...contrast.problems, ...axe.problems, ...lighthouse.problems],
@@ -101,17 +104,29 @@ function listProblems(results) {
 fs.rmSync(outputDir, { recursive: true, force: true });
 fs.mkdirSync(outputDir, { recursive: true });
 
-const results = await withComposer(async (page) => {
-  const audited = [];
-  for (const scene of SCENES) {
-    try {
-      audited.push(await auditScene(page, scene));
-    } catch (error) {
-      throw new Error(`Scene ${scene.id} could not be audited.`, { cause: error });
+async function auditAppearance(appearance) {
+  return withComposer(async (page) => {
+    const audited = [];
+    for (const scene of SCENES) {
+      try {
+        audited.push(await auditScene(page, scene, appearance));
+      } catch (error) {
+        throw new Error(`Scene ${scene.id} could not be audited in ${appearance}.`, { cause: error });
+      }
     }
-  }
-  return [...audited, await auditLoad(page)];
-}, { seedProfile: seedSampleLibrary });
+    // Colors do not affect the load time, so once is enough.
+    if (appearance === APPEARANCES[0]) audited.push(await auditLoad(page));
+    return audited;
+  }, {
+    seedProfile: (userDataDir) => {
+      seedSampleLibrary(userDataDir);
+      fs.writeFileSync(path.join(userDataDir, "appearance.json"), JSON.stringify({ appearance }));
+    },
+  });
+}
+
+const results = [];
+for (const appearance of APPEARANCES) results.push(...(await auditAppearance(appearance)));
 
 const problems = listProblems(results);
 const summary = [

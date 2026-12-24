@@ -65,6 +65,10 @@ if (typeof globalThis.CSS === "undefined") {
   globalThis.CSS.supports = () => false;
 }
 
+if (typeof window !== "undefined") {
+  window.matchMedia ??= () => new EventTarget() as MediaQueryList;
+}
+
 afterEach(() => {
   cleanup();
 });
