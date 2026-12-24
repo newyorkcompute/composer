@@ -81,6 +81,27 @@ describe("ProjectSettingsPopover", () => {
     expect(trigger).toHaveFocus();
   });
 
+  it("saves a typed tempo, and drops it on Escape or when it is empty", async () => {
+    dispatchMock.mockReset();
+    const user = userEvent.setup();
+    render(<ProjectSettingsPopover open />);
+    const tempo = screen.getByRole("spinbutton", { name: "Tempo in BPM" });
+
+    await user.clear(tempo);
+    await user.type(tempo, "90{Enter}");
+    expect(dispatchMock).toHaveBeenCalledExactlyOnceWith({ type: "SET_TEMPO", tempo: 90 });
+    expect(tempo).toHaveValue(90);
+
+    await user.clear(tempo);
+    await user.type(tempo, "70{Escape}");
+    expect(tempo).toHaveValue(90);
+
+    await user.clear(tempo);
+    await user.tab();
+    expect(tempo).toHaveValue(90);
+    expect(dispatchMock).toHaveBeenCalledOnce();
+  });
+
   it("supports a custom trigger element like TransportBar", async () => {
     const user = userEvent.setup();
     render(

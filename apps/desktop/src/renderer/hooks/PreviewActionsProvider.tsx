@@ -54,7 +54,6 @@ export function PreviewActionsProvider({ children }: { children: ReactNode }) {
   const [isRejecting, setIsRejecting] = useState(false);
   const [isComposerBusy, setIsComposerBusy] = useState(getComposerChatBusy);
   const manifestSyncTimeoutRef = useRef<number | null>(null);
-  const activePreviewIdRef = useRef<string | null>(null);
 
   useLayoutEffect(() => {
     storeRef.current = store;
@@ -72,15 +71,14 @@ export function PreviewActionsProvider({ children }: { children: ReactNode }) {
     setRejectError(null);
   }, []);
 
-  useEffect(() => {
-    const previewKey = store.preview
-      ? `${store.preview.activeTakeId}:${store.preview.takes.length}`
-      : null;
-    if (previewKey !== activePreviewIdRef.current) {
-      activePreviewIdRef.current = previewKey;
-      clearActionErrors();
-    }
-  }, [store.preview, clearActionErrors]);
+  const previewKey = store.preview
+    ? `${store.preview.activeTakeId}:${store.preview.takes.length}`
+    : null;
+  const [errorsPreviewKey, setErrorsPreviewKey] = useState(previewKey);
+  if (previewKey !== errorsPreviewKey) {
+    setErrorsPreviewKey(previewKey);
+    clearActionErrors();
+  }
 
   const syncManifest = useCallback(() => {
     if (manifestSyncTimeoutRef.current !== null) {
@@ -145,6 +143,7 @@ export function PreviewActionsProvider({ children }: { children: ReactNode }) {
   // A chat turn can append more tracks. Only commit once its final scope is known.
   const autoApply = shouldAutoApplyAudio(store);
   useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- applies the preview to the project, and only keeps an error if that fails
     if (autoApply && !isComposerBusy && !isRejecting) applyPreview();
   }, [autoApply, isComposerBusy, isRejecting, applyPreview]);
 
