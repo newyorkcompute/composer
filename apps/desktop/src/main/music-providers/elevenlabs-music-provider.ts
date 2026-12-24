@@ -4,6 +4,7 @@ import type {
   MusicGenerationRequest,
   MusicPlanRequest,
 } from "@composer/desktop/shared/music-generation-schema";
+import type { MusicExtendRequest } from "@composer/desktop/shared/music-extend-schema";
 import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
 import type { MusicReferenceConditioningRequest } from "@composer/desktop/shared/music-reference-conditioning-schema";
 import type { MusicStemSeparationRequest } from "@composer/desktop/shared/music-stem-separation-schema";
@@ -12,6 +13,7 @@ import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
 import type { MusicFinetuneSelectionService } from "../music-finetune-selection-service";
 import {
   draftCompositionPlan,
+  extendMusic,
   generateMusicWithDetailedStream,
   generateMusicWithReference,
   inpaintMusic,
@@ -83,6 +85,17 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
   ): Promise<MusicInpaintOutcome> {
     const musicDeps = await this.buildServiceDeps(session);
     return inpaintMusic(withOwnSongId(request), {
+      ...musicDeps,
+      ...(session.readAsset ? { readAsset: session.readAsset } : {}),
+    });
+  }
+
+  async extend(
+    request: MusicExtendRequest,
+    session: MusicProviderSession,
+  ): Promise<MusicInpaintOutcome> {
+    const musicDeps = await this.buildServiceDeps(session);
+    return extendMusic(withOwnSongId(request), {
       ...musicDeps,
       ...(session.readAsset ? { readAsset: session.readAsset } : {}),
     });

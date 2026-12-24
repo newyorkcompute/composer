@@ -44,14 +44,18 @@ const LYRIA_PROMPT_GUIDANCE = `
   - Leave tempo and key out of generateAudio and addLayer prompts, because Composer adds them.
   - Fill in detail the user left open, but never against what they asked for.`;
 
+const EXTEND_GUIDANCE = `
+- To make a song or clip longer, add an intro, or insert a section such as a breakdown, use extendAudioClip once per new part. It works on songs with vocals too, as long as the service that made them still has them. Never use generateAudio or inpaintAudioSelection for this. Pick 8 or 16 bars if the user gives no length. Tell the user if addedBars is less than they asked for, if replacedEndingBars says that the old ending gave way, or if other tracks have a gap over the new bars. If joinConfirmed is false, ask them to listen to where the new part joins.`;
+
 const LAYER_GUIDANCE = `
 - When something is already playing in the selected bars and the user wants a new part to go with it, use addLayer: Google Lyria hears those bars and the part lands on its own track. It writes one part per call. For singing over the user's track, set vocals:true, and pass lyrics when the user has some. Google rejects uploaded audio that contains vocals or speech, so change a sung layer with addLayer and newTakeOfClipId, never with inpaintAudioSelection. Say that this sings the whole part again. The selected clip lists its sung lyrics, so a small change to the words can keep the rest.`;
 
 const STEMS_GUIDANCE = `
 - To split an audio clip into separate tracks, or to take its vocals out, use separateAudioStems on the selected clip. ElevenLabs does this for any clip, whoever made it.`;
 
-/** Jobs that only one provider does, whichever one is active. */
+/** Jobs that work the same whichever provider is active. */
 const SHARED_JOBS = [
+  { capability: "inpaint", tools: "extendAudioClip", guidance: EXTEND_GUIDANCE },
   { capability: "addLayer", tools: "addLayer", guidance: LAYER_GUIDANCE },
   { capability: "stemSeparation", tools: "separateAudioStems", guidance: STEMS_GUIDANCE },
   {

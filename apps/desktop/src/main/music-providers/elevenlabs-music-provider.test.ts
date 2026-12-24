@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const generateMusicWithDetailedStream = vi.fn();
 const draftCompositionPlan = vi.fn();
 const inpaintMusic = vi.fn();
+const extendMusic = vi.fn();
 const generateMusicWithReference = vi.fn();
 const separateMusicStems = vi.fn();
 
@@ -13,6 +14,7 @@ vi.mock("../music-service", async (importOriginal) => {
     generateMusicWithDetailedStream,
     draftCompositionPlan,
     inpaintMusic,
+    extendMusic,
     generateMusicWithReference,
     separateMusicStems,
   };
@@ -117,9 +119,10 @@ describe("ElevenLabsMusicProvider", () => {
     const source = { providerSongId: "stored-song", sourceModelId: model };
 
     await provider.inpaint(source as never, session);
+    await provider.extend(source as never, session);
     await provider.generateWithReference(source as never, session);
 
-    for (const call of [inpaintMusic, generateMusicWithReference]) {
+    for (const call of [inpaintMusic, extendMusic, generateMusicWithReference]) {
       expect(call.mock.lastCall![0].providerSongId).toBe(songId);
     }
   });

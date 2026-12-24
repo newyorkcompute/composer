@@ -75,6 +75,7 @@ import {
   findAudioClipById,
   inpaintSourceSnapshotMatches,
 } from "@/lib/music/inpaint-source-stale";
+import { runExtendAudioClip } from "@/lib/agent/chat-tools-extend";
 import { importSplicedInpaint } from "@/lib/music/import-spliced-inpaint";
 import { toInpaintClipContext } from "@/lib/music/inpaint-selection";
 import { mergeIntoPreview } from "@composer/song/preview-transaction";
@@ -1355,6 +1356,25 @@ export async function executeChatTool(
         input as Parameters<typeof runInpaintAudioSelection>[0],
         deps,
       );
+
+    case "extendAudioClip":
+      try {
+        return await runExtendAudioClip(
+          input as Parameters<typeof runExtendAudioClip>[0],
+          deps,
+        );
+      } catch (error) {
+        if (
+          isMusicCancelledError(error) ||
+          isGeneratedAudioPreviewStaleError(error)
+        ) {
+          return MUSIC_CANCELLED_RESULT;
+        }
+        if (error instanceof MusicGenerationError) {
+          return musicProviderFailureResult(error);
+        }
+        throw error;
+      }
 
     case "generateAudioWithReference":
       return await runGenerateAudioWithReference(

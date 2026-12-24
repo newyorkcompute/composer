@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { toElevenLabsCompositionPlan } from "./music-composition-plan-mapping";
 import {
+  buildExtendCompositionPlan,
   buildInpaintCompositionPlan,
   InpaintPlanError,
 } from "./music-inpaint-plan";
@@ -107,6 +108,32 @@ describe("buildInpaintCompositionPlan", () => {
           range: { start_ms: 6_000, end_ms: 10_000 },
         },
       ],
+    });
+  });
+});
+
+describe("buildExtendCompositionPlan", () => {
+  it.each([
+    ["start", 2_000, ["new", [2_000, 12_000]]],
+    ["middle", 6_000, [[2_000, 6_000], "new", [6_000, 12_000]]],
+    ["end", 12_000, [[2_000, 12_000], "new"]],
+  ] as const)("keeps the clip's audio around a new part at the %s", (place, atMs, expected) => {
+    const { chunks } = buildExtendCompositionPlan("song-1", {
+      place,
+      atMs,
+      sourceWindowMs: { startMs: 2_000, endMs: 12_000 },
+      addedMs: 8_000,
+      prompt: "[Breakdown] only pads",
+      lyrics: "Stay a while",
+    });
+    expect(
+      chunks.map((chunk) =>
+        chunk.kind === "generation" ? "new" : [chunk.rangeMs.startMs, chunk.rangeMs.endMs],
+      ),
+    ).toEqual(expected);
+    expect(chunks.find(({ kind }) => kind === "generation")).toMatchObject({
+      durationMs: 8_000,
+      text: "[Breakdown] only pads\nStay a while",
     });
   });
 });

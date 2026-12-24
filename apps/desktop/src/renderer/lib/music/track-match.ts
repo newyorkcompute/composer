@@ -1,12 +1,19 @@
 /** Finds how late Lyria's re-creation of a recording runs. */
 
-const MAX_LAG_SECONDS = 0.2;
+export const MAX_LAG_SECONDS = 0.2;
 const COARSE_STEP = 8;
 const MIN_MATCH_CORRELATION = 0.2;
 /** Offsets this close to the best one belong to the same peak. */
 const PEAK_WIDTH_SECONDS = 0.008;
 /** A runner-up this strong means the best offset could be a coincidence. */
 const MAX_RUNNER_UP_RATIO = 0.7;
+
+/** Lyria's versions differ a little in level. More than this is a wrong match. */
+const MAX_LEVEL_CORRECTION = 10 ** (4 / 20);
+
+export function clampLevelMatch(gain: number): number {
+  return Math.min(MAX_LEVEL_CORRECTION, Math.max(1 / MAX_LEVEL_CORRECTION, gain));
+}
 
 export type SampleWindow = { start: number; end: number };
 
@@ -17,7 +24,20 @@ export interface TrackMatch {
   gain: number;
   /** False when another offset fits almost as well. */
   certain: boolean;
+  /** How alike the two are, up to 1. */
+  correlation: number;
 }
+
+/** Which offsets to try. */
+export interface LagSearch {
+  centerSamples: number;
+  radiusSeconds: number;
+}
+
+const NEAR_THE_SAME_TIME: LagSearch = {
+  centerSamples: 0,
+  radiusSeconds: MAX_LAG_SECONDS,
+};
 
 type LagScore = { lag: number; gain: number; correlation: number };
 
@@ -91,8 +111,10 @@ export function matchTracks(
   copy: Float32Array,
   windows: readonly SampleWindow[],
   sampleRate: number,
+  search = NEAR_THE_SAME_TIME,
 ): TrackMatch | null {
-  const maxLag = Math.round((MAX_LAG_SECONDS * sampleRate) / COARSE_STEP);
+  const maxLag = Math.round((search.radiusSeconds * sampleRate) / COARSE_STEP);
+  const coarseCenter = Math.round(search.centerSamples / COARSE_STEP);
   const coarse = scoreLags(
     decimate(original, COARSE_STEP),
     decimate(copy, COARSE_STEP),
@@ -100,8 +122,8 @@ export function matchTracks(
       start: Math.floor(window.start / COARSE_STEP),
       end: Math.floor(window.end / COARSE_STEP),
     })),
-    -maxLag,
-    maxLag,
+    coarseCenter - maxLag,
+    coarseCenter + maxLag,
   );
   const best = strongest(coarse);
   if (!best || best.correlation < MIN_MATCH_CORRELATION) return null;
@@ -123,6 +145,7 @@ export function matchTracks(
   return {
     lag: fine.lag,
     gain: fine.gain,
+    correlation: fine.correlation,
     certain:
       !runnerUp ||
       runnerUp.correlation < best.correlation * MAX_RUNNER_UP_RATIO,

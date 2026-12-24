@@ -74,6 +74,13 @@ describe("which provider makes music", () => {
     expect((await registry.getFor(job)).id).toBe(expected);
   });
 
+  it("lets the service that made a song continue it, if it has a key", async () => {
+    const both = createRegistry({ elevenlabs: true, lyria: true }, "elevenlabs");
+    expect((await both.getFor("inpaint", "lyria")).id).toBe("lyria");
+    const one = createRegistry({ elevenlabs: true, lyria: false });
+    expect((await one.getFor("inpaint", "lyria")).id).toBe("elevenlabs");
+  });
+
   it("does not hand a job to a provider without a key", async () => {
     const registry = createRegistry({ elevenlabs: false, lyria: true });
     const provider = await registry.getFor("stemSeparation");

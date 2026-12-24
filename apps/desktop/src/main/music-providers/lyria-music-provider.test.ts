@@ -285,6 +285,62 @@ describe("LyriaMusicProvider", () => {
     });
   });
 
+  describe("making a song longer", () => {
+    const extend = (overrides: object) =>
+      new LyriaMusicProvider({
+        settings: { resolveApiKey: vi.fn().mockResolvedValue("gem-test") } as never,
+      }).extend(
+        {
+          requestId: "00000000-0000-4000-8000-000000000010",
+          projectGeneration: 1,
+          assetPath: "assets/song.wav",
+          providerSongId: "song",
+          sourceModelId: "lyria-4",
+          sourceProviderId: "lyria",
+          place: "end",
+          atMs: 90_000,
+          sourceWindowMs: { startMs: 0, endMs: 90_000 },
+          fileMs: 91_000,
+          addedMs: 15_360,
+          prompt: "a final chorus",
+          confirmUploadCost: false,
+          ...overrides,
+        },
+        { signal },
+      );
+
+    it.each([
+      [{}, "Extend the song by 16 seconds with this, carrying straight on from 1:30"],
+      [{ place: "start", atMs: 0 }, "Add this as an intro of 16 seconds before 0:00"],
+      [{ place: "middle", atMs: 32_000 }, "Insert this as a new 16-second section at 0:32"],
+      // The clip plays only part of its file, so Lyria's version has more music there.
+      [{ atMs: 40_000 }, "Insert this as a new 16-second section at 0:40"],
+      [{ place: "start", atMs: 20_000 }, "Insert this as a new 16-second section at 0:20"],
+    ])("continues Lyria's own version: %o", async (overrides, instruction) => {
+      generate.mockResolvedValueOnce({ audio: new Uint8Array([1]), metadata: {} } as never);
+      await extend(overrides);
+      const input = generate.mock.calls[0]![0];
+      expect(input.prompt).toMatch(/^a final chorus\n/);
+      expect(input.prompt).toContain(instruction);
+      expect(input.previousInteractionId).toBe("song");
+      expect(input.audioReference).toBeUndefined();
+    });
+
+    it("says how much still fits before spending anything", async () => {
+      await expect(extend({ fileMs: 290_000 })).rejects.toThrow("add up to 10 seconds");
+      await expect(extend({ fileMs: 299_000 })).rejects.toThrow("cannot add more");
+      expect(generate).not.toHaveBeenCalled();
+    });
+
+    it("asks before uploading a clip that Lyria did not make", async () => {
+      expect(await extend({ providerSongId: undefined })).toMatchObject({
+        requiresUpload: true,
+        message: expect.stringContaining("needs the clip's audio to make it longer"),
+      });
+      expect(generate).not.toHaveBeenCalled();
+    });
+  });
+
   describe("addLayer", () => {
     const request = {
       requestId: "00000000-0000-4000-8000-000000000009",

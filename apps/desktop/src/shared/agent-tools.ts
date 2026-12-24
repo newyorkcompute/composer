@@ -440,6 +440,49 @@ export const AGENT_TOOL_DEFINITIONS = {
         ),
     }),
   },
+  extendAudioClip: {
+    description:
+      "Make a song or an audio clip longer: carry on after its end, put an intro before its start, or insert a new section inside it. The new part is a new clip beside the existing audio, which is not changed. Uses the service that made the clip if it has a key, and otherwise the active one. Whatever comes after an inserted part moves later on every track, and one Undo takes it all back. Requires confirmUploadCost:true before uploading a clip that lacks a stored provider song ID (including imported or recorded audio).",
+    inputSchema: z.object({
+      clipId: optionalTrackId.describe(
+        "Audio clip to make longer. Defaults to the sole selected audio clip. When a song is already several clips in a row, use the last one for its end, the first one for an intro, and the one that plays at atBar for a new section.",
+      ),
+      place: z
+        .enum(["end", "start", "middle"])
+        .describe("end carries on after the clip, start adds an intro, middle inserts at atBar."),
+      atBar: z
+        .number()
+        .int()
+        .min(0)
+        .optional()
+        .describe(
+          "For middle only: the bar the new part starts at. 0-based, so bar 1 is 0. Take it from the project's sections or the selection, and ask if you don't know where a part of the song starts.",
+        ),
+      lengthBars: z.number().int().min(1).max(64).describe("Length of the new part, in bars."),
+      prompt: z
+        .string()
+        .min(1)
+        .max(2000)
+        .describe(
+          "What happens in the new part, as a noun phrase: a sparse 8-bar breakdown with only pads and a filtered kick, building back up at the end.",
+        ),
+      lyrics: musicLyricsSchema
+        .optional()
+        .describe("The words to sing in the new part, only when the user gave or asked you for some."),
+      sectionName: z
+        .string()
+        .min(1)
+        .max(60)
+        .optional()
+        .describe("Set this when the new part is a section of the song, such as Intro, Breakdown or Outro."),
+      confirmUploadCost: z
+        .boolean()
+        .optional()
+        .describe(
+          "Must be true before uploading source audio when no provider song ID is stored.",
+        ),
+    }),
+  },
   generateAudioWithReference: {
     description:
       "Generate a new audio layer conditioned on a selected owned clip or short range using the active music provider. The source clip stays unchanged; output is a separate undoable audio clip. Requires confirmUploadCost:true before uploading clips without a stored provider song ID. Never silently falls back to text-only generation.",

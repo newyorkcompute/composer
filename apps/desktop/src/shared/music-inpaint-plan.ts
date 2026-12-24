@@ -6,6 +6,7 @@ import type {
   CompositionPlan,
   CompositionPlanAudioReferenceChunk,
 } from "@composer/song/composition-plan";
+import type { MusicExtendRequest } from "./music-extend-schema";
 import type { InpaintMillisecondRange } from "./music-inpaint-range";
 
 export interface BuildInpaintPlanInput {
@@ -116,4 +117,29 @@ export function buildInpaintCompositionPlan(
   }
 
   return { chunks };
+}
+
+/** Builds a plan that keeps the clip's audio and writes a new part before, inside or after it. */
+export function buildExtendCompositionPlan(
+  songId: string,
+  request: Pick<
+    MusicExtendRequest,
+    "place" | "atMs" | "sourceWindowMs" | "addedMs" | "prompt" | "lyrics"
+  >,
+): CompositionPlan {
+  const { place, atMs, sourceWindowMs, prompt, lyrics } = request;
+  const added: CompositionPlan["chunks"][number] = {
+    kind: "generation",
+    text: lyrics ? `${prompt}\n${lyrics}` : prompt,
+    durationMs: request.addedMs,
+    positiveStyles: [],
+    negativeStyles: [],
+  };
+  return {
+    chunks: [
+      ...(place === "start" ? [] : [referenceChunk(songId, sourceWindowMs.startMs, atMs)]),
+      added,
+      ...(place === "end" ? [] : [referenceChunk(songId, atMs, sourceWindowMs.endMs)]),
+    ],
+  };
 }

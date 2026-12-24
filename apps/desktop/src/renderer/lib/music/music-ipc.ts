@@ -17,6 +17,7 @@ import {
   isMusicInpaintConfirmationRequiredEnvelope,
   type MusicInpaintRequestInput,
 } from "../../../shared/music-inpaint-schema";
+import type { MusicExtendRequest } from "../../../shared/music-extend-schema";
 import type {
   MusicLayerRequest,
   MusicLayerResult,
@@ -131,17 +132,31 @@ export async function invokeMusicPlan(
   });
 }
 
-export async function invokeMusicInpaint(
+type ClipEditResult =
+  ImportedAudioFile | { requiresUploadConfirmation: true; message: string };
+
+export function invokeMusicInpaint(
   request: MusicInpaintRequestInput,
-): Promise<
-  ImportedAudioFile | { requiresUploadConfirmation: true; message: string }
-> {
+): Promise<ClipEditResult> {
+  return invokeClipEdit((requestId) =>
+    window.composer.music.inpaint({ ...request, requestId }),
+  );
+}
+
+export function invokeMusicExtend(
+  request: Omit<MusicExtendRequest, "requestId">,
+): Promise<ClipEditResult> {
+  return invokeClipEdit((requestId) =>
+    window.composer.music.extend({ ...request, requestId }),
+  );
+}
+
+async function invokeClipEdit(
+  send: (requestId: string) => Promise<unknown>,
+): Promise<ClipEditResult> {
   const requestId = createMusicRequestId();
   return invokeTrackedMusicRequest(requestId, async () => {
-    const result = await window.composer.music.inpaint({
-      ...request,
-      requestId,
-    });
+    const result = await send(requestId);
     if (isMusicInpaintConfirmationRequiredEnvelope(result)) {
       return {
         requiresUploadConfirmation: true,

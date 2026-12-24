@@ -314,7 +314,16 @@ export type ProjectPatch =
   | { type: "setKey"; key: NoteName; scale: ScaleName }
   | { type: "setTimeSignature"; timeSignature: TimeSignature }
   /** Never shortens the project. */
-  | { type: "extendProject"; lengthBars: Bar };
+  | { type: "extendProject"; lengthBars: Bar }
+  | {
+      type: "insertBars";
+      atBar: Bar;
+      bars: number;
+      /** Starts the ids of the clips, notes and points that a cut adds. */
+      idSeed: string;
+      /** Cut the section around this bar in two, to make room for a new one. */
+      splitsSection: boolean;
+    };
 
 export const MIN_TEMPO = 20;
 export const MAX_TEMPO = 300;

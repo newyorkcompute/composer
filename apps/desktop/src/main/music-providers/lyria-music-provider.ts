@@ -15,6 +15,10 @@ import {
   MUSIC_REFERENCE_CONDITIONING_CONFIRMATION_REQUIRED_KIND,
   type MusicReferenceConditioningRequest,
 } from "@composer/desktop/shared/music-reference-conditioning-schema";
+import {
+  MIN_EXTENSION_MS,
+  type MusicExtendRequest,
+} from "@composer/desktop/shared/music-extend-schema";
 import type {
   MusicLayerRequest,
   MusicLayerResult,
@@ -68,6 +72,27 @@ function formatPaddedEditRange(range: { startMs: number; endMs: number }): strin
   return `${formatMs(startMs)} and ${formatMs(endMs)}`;
 }
 
+/** This little left at either end of a file is its fade, not more of the song. */
+const FILE_EDGE_MS = 2_000;
+
+/** Worded like Google's examples: https://aistudio.google.com/docs/lyria-prompt-guide.md */
+function extendInstruction({
+  place,
+  atMs,
+  fileMs,
+  addedMs,
+}: MusicExtendRequest): string {
+  const seconds = Math.ceil(addedMs / 1000);
+  const keep = "Keep the tempo and leave the existing song unchanged";
+  if (place === "start" && atMs <= FILE_EDGE_MS) {
+    return `Add this as an intro of ${seconds} seconds before 0:00. ${keep} after it.`;
+  }
+  if (place === "end" && fileMs - atMs <= FILE_EDGE_MS) {
+    return `Extend the song by ${seconds} seconds with this, carrying straight on from ${formatMs(atMs)}. ${keep} before it.`;
+  }
+  return `Insert this as a new ${seconds}-second section at ${formatMs(atMs)}. ${keep} before and after it.`;
+}
+
 function isPromptGenerationRequest(
   request: MusicGenerationRequest,
 ): request is Extract<MusicGenerationRequest, { prompt: string }> {
@@ -105,15 +130,90 @@ export class LyriaMusicProvider implements MusicAudioProvider {
     request: MusicInpaintRequest,
     session: MusicProviderSession,
   ): Promise<MusicInpaintOutcome> {
+    const prompt = [
+      request.replacement.text.trim(),
+      `Between ${formatPaddedEditRange(request.replaceRangeMs)}, replace this section while keeping the rest of the song identical.`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    return this.editSong(
+      request,
+      session,
+      {
+        prompt,
+        musicLengthMs:
+          request.sourceWindowMs.endMs - request.sourceWindowMs.startMs,
+      },
+      "edit these bars",
+    );
+  }
+
+  async extend(
+    request: MusicExtendRequest,
+    session: MusicProviderSession,
+  ): Promise<MusicInpaintOutcome> {
+    const { fileMs, addedMs } = request;
+    const { maxMs } = this.capabilities.duration;
+    if (fileMs + addedMs > maxMs) {
+      const roomSeconds = Math.floor((maxMs - fileMs) / 1000);
+      throw new MusicGenerationError(
+        `Lyria makes songs of up to ${maxMs / 60_000} minutes, and this clip's audio is ${formatMs(fileMs)} long. ${
+          roomSeconds * 1000 >= MIN_EXTENSION_MS
+            ? `It can add up to ${roomSeconds} seconds.`
+            : "It cannot add more to it."
+        }`,
+      );
+    }
+    return this.editSong(
+      request,
+      session,
+      {
+        prompt: `${request.prompt.trim()}\n${extendInstruction(request)}`,
+        musicLengthMs: fileMs + addedMs,
+        lyrics: request.lyrics,
+      },
+      "make it longer",
+    );
+  }
+
+  /** Continues Lyria's own version of a clip, or uploads the clip if there is none. */
+  private async editSong(
+    request: Pick<
+      MusicInpaintRequest,
+      "requestId" | "assetPath" | "providerSongId" | "sourceModelId" | "confirmUploadCost"
+    >,
+    session: MusicProviderSession,
+    edit: Pick<LyriaGenerateInput, "prompt" | "musicLengthMs" | "lyrics">,
+    purpose: string,
+  ): Promise<MusicInpaintOutcome> {
+    const send = async (
+      source: Pick<
+        LyriaGenerateInput,
+        "previousInteractionId" | "audioReference"
+      >,
+    ) =>
+      generateLyriaMusic(
+        {
+          requestId: request.requestId,
+          ...edit,
+          forceInstrumental: false,
+          ...source,
+          generationMode: "inpaint",
+          includeDurationHint: false,
+        },
+        {
+          apiKey: await this.deps.settings.resolveApiKey(),
+          signal: session.signal,
+        },
+      );
+
     const songId =
       request.sourceModelId === LYRIA_SONG_MODEL_ID
         ? request.providerSongId
         : undefined;
     if (songId) {
       try {
-        return await this.requestEdit(request, session, {
-          previousInteractionId: songId,
-        });
+        return await send({ previousInteractionId: songId });
       } catch (error) {
         const expired =
           error instanceof LyriaRequestError && error.mayBeExpiredSession;
@@ -125,51 +225,20 @@ export class LyriaMusicProvider implements MusicAudioProvider {
       return {
         kind: MUSIC_INPAINT_CONFIRMATION_REQUIRED_KIND,
         message: songId
-          ? "Google could not continue this song's editing session. It keeps one for 55 days at most, and less on a free plan. If the clip has vocals, Lyria can no longer edit it, because it rejects uploads that contain vocals. If it is instrumental, upload its audio to make this edit as a new paid request?"
-          : "Lyria has no editing session for this clip, so it needs the clip's audio to edit these bars. If the clip has vocals, Lyria cannot edit it, because it rejects uploads that contain vocals. If it is instrumental, upload its audio for this paid request?",
+          ? `Google could not continue this song's editing session. It keeps one for 55 days at most, and less on a free plan. If the clip has vocals, Lyria can no longer edit it, because it rejects uploads that contain vocals. If it is instrumental, upload its audio to ${purpose} as a new paid request?`
+          : `Lyria has no editing session for this clip, so it needs the clip's audio to ${purpose}. If the clip has vocals, Lyria cannot edit it, because it rejects uploads that contain vocals. If it is instrumental, upload its audio for this paid request?`,
         requiresUpload: true,
       };
     }
     if (!session.readAsset) {
       throw new MusicCapabilityUnsupportedError(this.id, "inpaint");
     }
-    return this.requestEdit(request, session, {
+    return send({
       audioReference: {
         bytes: await session.readAsset(request.assetPath, session.signal),
         mimeType: mimeTypeFromAssetPath(request.assetPath),
       },
     });
-  }
-
-  private async requestEdit(
-    request: MusicInpaintRequest,
-    session: MusicProviderSession,
-    source: Pick<
-      LyriaGenerateInput,
-      "previousInteractionId" | "audioReference"
-    >,
-  ): Promise<MusicGenerationResult> {
-    const apiKey = await this.deps.settings.resolveApiKey();
-    const prompt = [
-      request.replacement.text.trim(),
-      `Between ${formatPaddedEditRange(request.replaceRangeMs)}, replace this section while keeping the rest of the song identical.`,
-    ]
-      .filter(Boolean)
-      .join("\n");
-
-    return generateLyriaMusic(
-      {
-        requestId: request.requestId,
-        prompt,
-        musicLengthMs:
-          request.sourceWindowMs.endMs - request.sourceWindowMs.startMs,
-        forceInstrumental: false,
-        ...source,
-        generationMode: "inpaint",
-        includeDurationHint: false,
-      },
-      { apiKey, signal: session.signal },
-    );
   }
 
   async generateWithReference(

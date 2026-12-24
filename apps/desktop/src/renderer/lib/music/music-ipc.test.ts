@@ -23,6 +23,7 @@ function installComposerMock(): void {
         generate: vi.fn(),
         generateWithReference: vi.fn(),
         inpaint: vi.fn(),
+        extend: vi.fn(),
         plan: vi.fn(),
         cancel: vi.fn().mockResolvedValue(undefined),
         onProgress: vi.fn(() => () => {}),
