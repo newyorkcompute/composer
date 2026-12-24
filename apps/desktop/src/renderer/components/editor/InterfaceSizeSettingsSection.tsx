@@ -8,6 +8,7 @@ import {
   interfaceSizeSchema,
   type InterfaceSize,
 } from "../../../shared/interface-size";
+import { SettingsRow } from "./SettingsParts";
 
 export function InterfaceSizeSettingsSection() {
   const [size, setSize] = useState<InterfaceSize>(100);
@@ -27,27 +28,23 @@ export function InterfaceSizeSettingsSection() {
   };
 
   return (
-    <section
-      className="rounded-lg border border-border bg-well p-4"
-      aria-labelledby="interface-size-settings-title"
-    >
-      <h2 id="interface-size-settings-title" className="text-sm font-medium">
-        Interface size
-      </h2>
-      <p className="mt-1 mb-3 text-xs leading-relaxed text-muted-foreground">
-        Makes all text and controls larger or smaller.
-      </p>
-      <SelectField
-        value={String(size)}
-        aria-labelledby="interface-size-settings-title"
-        onValueChange={select}
-      >
-        {INTERFACE_SIZES.map((option) => (
-          <option key={option} value={option}>
-            {`${option}%`}
-          </option>
-        ))}
-      </SelectField>
-    </section>
+    <SettingsRow
+      titleId="interface-size-settings-title"
+      title="Interface size"
+      description="Makes all text and controls larger or smaller."
+      control={
+        <SelectField
+          value={String(size)}
+          aria-labelledby="interface-size-settings-title"
+          onValueChange={select}
+        >
+          {INTERFACE_SIZES.map((option) => (
+            <option key={option} value={option}>
+              {`${option}%`}
+            </option>
+          ))}
+        </SelectField>
+      }
+    />
   );
 }

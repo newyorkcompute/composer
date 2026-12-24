@@ -10,7 +10,6 @@ import type {
 
 export function SoundProfilesList({
   profiles,
-  enabled,
   loadState,
   selectionFinetuneId,
   busyProfileId,
@@ -25,7 +24,6 @@ export function SoundProfilesList({
   onCancelEdit,
 }: {
   profiles: MusicFinetune[];
-  enabled: boolean;
   loadState: SoundProfilesLoadState;
   selectionFinetuneId: string | undefined;
   busyProfileId: string | null;
@@ -54,7 +52,6 @@ export function SoundProfilesList({
         <SoundProfileCard
           key={profile.id}
           profile={profile}
-          enabled={enabled}
           selectionFinetuneId={selectionFinetuneId}
           busyProfileId={busyProfileId}
           editingId={editingId}

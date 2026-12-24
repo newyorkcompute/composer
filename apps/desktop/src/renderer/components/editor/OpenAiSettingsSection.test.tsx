@@ -154,18 +154,20 @@ describe("OpenAiSettingsSection", () => {
 
   it("loads status without displaying a stored key", async () => {
     render(<OpenAiSettingsSection />);
+    await userEvent.click(screen.getByRole("button", { name: "OpenAI" }));
 
     await waitFor(() => {
-      expect(screen.getByText("Not configured")).toBeInTheDocument();
+      expect(screen.getByText("No key")).toBeInTheDocument();
     });
     expect(screen.queryByDisplayValue(/sk-/)).not.toBeInTheDocument();
   });
 
   it("does not notify configured change on initial load", async () => {
     const onChange = vi.fn();
-    render(<OpenAiSettingsSection onChange={onChange} />);
+    render(<OpenAiSettingsSection onKeyChange={onChange} />);
+    await userEvent.click(screen.getByRole("button", { name: "OpenAI" }));
 
-    await screen.findByText("Not configured");
+    await screen.findByText("No key");
     expect(onChange).not.toHaveBeenCalled();
     expect(window.composer.settings.getOpenAi).toHaveBeenCalledTimes(1);
   });
@@ -180,8 +182,9 @@ describe("OpenAiSettingsSection", () => {
       customBaseUrl: true,
     });
     render(<OpenAiSettingsSection />);
+    await userEvent.click(screen.getByRole("button", { name: "OpenAI" }));
 
-    await screen.findByText("Saved key");
+    await screen.findByText("Key saved");
     expect(screen.getByLabelText("Base URL (optional)")).toHaveValue(
       "https://proxy.example.com/v1",
     );
@@ -193,7 +196,8 @@ describe("OpenAiSettingsSection", () => {
   it("saves a key and clears the input afterward", async () => {
     const user = userEvent.setup();
     render(<OpenAiSettingsSection />);
-    await screen.findByText("Not configured");
+    await userEvent.click(screen.getByRole("button", { name: "OpenAI" }));
+    await screen.findByText("No key");
 
     await user.type(screen.getByLabelText("API key"), "sk-test-key");
     await user.click(screen.getByRole("button", { name: "Save key" }));
@@ -220,7 +224,8 @@ describe("OpenAiSettingsSection", () => {
     });
     const user = userEvent.setup();
     render(<OpenAiSettingsSection />);
-    await screen.findByText("Saved key");
+    await userEvent.click(screen.getByRole("button", { name: "OpenAI" }));
+    await screen.findByText("Key saved");
 
     await user.clear(screen.getByLabelText("Base URL (optional)"));
     await user.clear(screen.getByLabelText("Model (optional)"));
@@ -237,8 +242,9 @@ describe("OpenAiSettingsSection", () => {
   it("notifies configured change only after a successful save changes source", async () => {
     const onChange = vi.fn();
     const user = userEvent.setup();
-    render(<OpenAiSettingsSection onChange={onChange} />);
-    await screen.findByText("Not configured");
+    render(<OpenAiSettingsSection onKeyChange={onChange} />);
+    await userEvent.click(screen.getByRole("button", { name: "OpenAI" }));
+    await screen.findByText("No key");
 
     await user.type(screen.getByLabelText("API key"), "sk-test-key");
     await user.click(screen.getByRole("button", { name: "Save key" }));
@@ -268,14 +274,15 @@ describe("OpenAiSettingsSection", () => {
     });
     const user = userEvent.setup();
     render(<OpenAiSettingsSection />);
-    await screen.findByText("Saved key");
+    await userEvent.click(screen.getByRole("button", { name: "OpenAI" }));
+    await screen.findByText("Key saved");
 
     await user.click(screen.getByRole("button", { name: "Remove key" }));
 
     await waitFor(() => {
       expect(
         screen.getByText(
-          "Saved key removed. Composer is using the environment variable.",
+          "Saved key removed. Composer is using the development .env key.",
         ),
       ).toBeInTheDocument();
     });
@@ -295,6 +302,7 @@ describe("OpenAiSettingsSection", () => {
       customBaseUrl: false,
     });
     render(<OpenAiSettingsSection />);
+    await userEvent.click(screen.getByRole("button", { name: "OpenAI" }));
 
     await screen.findByText(/Secure operating-system storage is unavailable/i);
     expect(screen.getByRole("button", { name: "Save key" })).toBeDisabled();
@@ -314,7 +322,8 @@ describe("OpenAiSettingsSection", () => {
     );
     const user = userEvent.setup();
     render(<OpenAiSettingsSection />);
-    await screen.findByText("Saved key");
+    await userEvent.click(screen.getByRole("button", { name: "OpenAI" }));
+    await screen.findByText("Key saved");
 
     await user.click(screen.getByRole("button", { name: "Test connection" }));
 
@@ -331,7 +340,8 @@ describe("OpenAiSettingsSection", () => {
     );
     const user = userEvent.setup();
     render(<OpenAiSettingsSection />);
-    await screen.findByText("Not configured");
+    await userEvent.click(screen.getByRole("button", { name: "OpenAI" }));
+    await screen.findByText("No key");
 
     await user.type(screen.getByLabelText("API key"), "sk-test-key");
     await user.click(screen.getByRole("button", { name: "Save key" }));
@@ -339,6 +349,6 @@ describe("OpenAiSettingsSection", () => {
     await waitFor(() => {
       expect(screen.getByText("Could not save API key.")).toBeInTheDocument();
     });
-    expect(screen.getByRole("status")).toHaveAttribute("aria-live", "polite");
+    expect(screen.getByRole("status")).toHaveTextContent("Could not save API key.");
   });
 });

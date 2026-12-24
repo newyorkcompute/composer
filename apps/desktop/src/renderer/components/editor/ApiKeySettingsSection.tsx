@@ -1,15 +1,15 @@
 "use client";
 
-import { CheckCircle2, KeyRound, Loader2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { CheckCircle2, Loader2 } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
 
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type {
   ApiKeyConnectionTestResult,
   ApiKeySettingsStatus,
 } from "../../../shared/api-key-settings";
+import { SettingsDisclosure } from "./SettingsParts";
 
 interface ApiKeySettingsSectionProps {
   /** Prefixes the ids of the elements inside. */
@@ -18,14 +18,18 @@ interface ApiKeySettingsSectionProps {
   /** The service in messages, such as "Gemini". */
   serviceName: string;
   description: string;
-  testDescription: string;
-  /** Must not change between renders. */
+  testLabel?: string;
+  /** Small print below the buttons. */
+  note: string;
   api: {
-    get(): Promise<ApiKeySettingsStatus>;
-    set(apiKey: string): Promise<ApiKeySettingsStatus>;
-    remove(): Promise<ApiKeySettingsStatus>;
-    test(): Promise<ApiKeyConnectionTestResult>;
+    /** Must not change between renders, or the status loads again. */
+    get: () => Promise<ApiKeySettingsStatus>;
+    set: (apiKey: string) => Promise<ApiKeySettingsStatus>;
+    remove: () => Promise<ApiKeySettingsStatus>;
+    test: () => Promise<ApiKeyConnectionTestResult>;
   };
+  /** More fields, which `api.set` saves with the key. */
+  children?: ReactNode;
   /** The key was saved or removed. */
   onKeyChange?: () => void;
 }
@@ -39,9 +43,10 @@ interface Feedback {
 
 function statusLabel(status: ApiKeySettingsStatus | null): string {
   if (!status) return "Checking…";
-  if (status.source === "stored") return "Saved securely";
+  if (status.configurationError) return "Needs attention";
+  if (status.source === "stored") return "Key saved";
   if (status.source === "environment") return "Using .env";
-  return "Not configured";
+  return "No key";
 }
 
 function failure(error: unknown, fallbackMessage: string): Feedback {
@@ -70,14 +75,16 @@ function FeedbackLine({ feedback: { tone, message } }: { feedback: Feedback }) {
   );
 }
 
-/** Settings of a service that needs nothing but an API key. */
+/** Settings of a service that needs an API key. */
 export function ApiKeySettingsSection({
   id,
   title,
   serviceName,
   description,
-  testDescription,
+  testLabel = "Test connection",
+  note,
   api,
+  children,
   onKeyChange,
 }: ApiKeySettingsSectionProps) {
   const [status, setStatus] = useState<ApiKeySettingsStatus | null>(null);
@@ -85,14 +92,14 @@ export function ApiKeySettingsSection({
   const [running, setRunning] = useState<Action | null>(null);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
+  const { get } = api;
   useEffect(() => {
-    void api
-      .get()
+    void get()
       .then(setStatus)
       .catch((error: unknown) => {
         setFeedback(failure(error, `Could not load ${serviceName} settings.`));
       });
-  }, [api, serviceName]);
+  }, [get, serviceName]);
 
   const busy = running !== null;
   const storageUnavailable = status?.secureStorageAvailable === false;
@@ -157,101 +164,83 @@ export function ApiKeySettingsSection({
     );
 
   return (
-    <section
-      className="rounded-lg border border-border bg-well p-4"
-      aria-labelledby={`${id}-settings-title`}
+    <SettingsDisclosure
+      titleId={`${id}-settings-title`}
+      title={title}
+      description={description}
+      status={statusLabel(status)}
+      isActive={status?.configured ?? false}
     >
-      <div className="flex items-start gap-3">
-        <div className="mt-0.5 rounded-md border border-border bg-(--surface-control) p-2 text-muted-foreground">
-          <KeyRound size={16} aria-hidden />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 id={`${id}-settings-title`} className="text-sm font-medium">
-              {title}
-            </h2>
-            <Badge variant={status?.configured ? "secondary" : "outline"}>
-              {statusLabel(status)}
-            </Badge>
-          </div>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-            {description} Your key is encrypted by the operating system and is
-            never saved in a Composer project.
-          </p>
-        </div>
-      </div>
-
-      <label htmlFor={`${id}-api-key`} className="mt-4 block text-xs font-medium">
-        API key
-      </label>
-      <Input
-        id={`${id}-api-key`}
-        type="password"
-        value={apiKey}
-        onChange={(event) => setApiKey(event.target.value)}
-        placeholder={
-          status?.configured
-            ? "Enter a new key to replace the current key"
-            : `Paste your ${serviceName} API key`
-        }
-        autoComplete="off"
-        spellCheck={false}
-        disabled={busy || storageUnavailable}
-        mono
-        className="mt-2"
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            saveApiKey();
-          }
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          saveApiKey();
         }}
-      />
-      {storageUnavailable && (
-        <p className="mt-2 text-xs text-danger">
-          Secure operating-system storage is unavailable. Composer will not save
-          the key as plaintext.
-        </p>
-      )}
+      >
+        <fieldset disabled={busy}>
+          <label htmlFor={`${id}-api-key`} className="block text-xs font-medium">
+            API key
+          </label>
+          <Input
+            id={`${id}-api-key`}
+            type="password"
+            value={apiKey}
+            onChange={(event) => setApiKey(event.target.value)}
+            placeholder={
+              status?.configured
+                ? "Enter a new key to replace the current key"
+                : `Paste your ${serviceName} API key`
+            }
+            autoComplete="off"
+            spellCheck={false}
+            disabled={storageUnavailable}
+            mono
+            className="mt-2"
+          />
+          {storageUnavailable && (
+            <p className="mt-2 text-xs text-danger">
+              Secure operating-system storage is unavailable. Composer will not
+              save the key as plaintext.
+            </p>
+          )}
+          {status?.configurationError && (
+            <p className="mt-2 text-xs text-danger">{status.configurationError}</p>
+          )}
+          {children}
 
-      {feedback && <FeedbackLine feedback={feedback} />}
+          {feedback && <FeedbackLine feedback={feedback} />}
 
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Button
-          type="button"
-          size="sm"
-          onClick={saveApiKey}
-          disabled={!canSave}
-        >
-          {running === "save" && <Loader2 className="animate-spin" />}
-          Save key
-        </Button>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={testConnection}
-          disabled={busy || !status?.configured}
-        >
-          {running === "test" && <Loader2 className="animate-spin" />}
-          Test connection
-        </Button>
-        {status?.source === "stored" && (
-          <Button
-            type="button"
-            variant="destructive"
-            size="sm"
-            className="ml-auto"
-            onClick={removeApiKey}
-            disabled={busy}
-          >
-            {running === "remove" && <Loader2 className="animate-spin" />}
-            Remove key
-          </Button>
-        )}
-      </div>
-      <p className="mt-3 text-caption text-muted-foreground">
-        {testDescription}
-      </p>
-    </section>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button type="submit" size="sm" disabled={!canSave}>
+              {running === "save" && <Loader2 className="animate-spin" />}
+              Save key
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={testConnection}
+              disabled={!status?.configured}
+            >
+              {running === "test" && <Loader2 className="animate-spin" />}
+              {testLabel}
+            </Button>
+            {status?.source === "stored" && (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                className="ml-auto"
+                onClick={removeApiKey}
+              >
+                {running === "remove" && <Loader2 className="animate-spin" />}
+                Remove key
+              </Button>
+            )}
+          </div>
+        </fieldset>
+      </form>
+      <p className="mt-3 text-caption text-muted-foreground">{note}</p>
+    </SettingsDisclosure>
   );
 }

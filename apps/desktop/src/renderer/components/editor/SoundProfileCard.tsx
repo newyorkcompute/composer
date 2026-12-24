@@ -62,7 +62,6 @@ function SoundProfileCardMetadata({
 
 function SoundProfileCardActions({
   profile,
-  enabled,
   selectable,
   owned,
   isSelected,
@@ -72,7 +71,6 @@ function SoundProfileCardActions({
   onDelete,
 }: {
   profile: MusicFinetune;
-  enabled: boolean;
   selectable: boolean;
   owned: boolean;
   isSelected: boolean;
@@ -87,7 +85,7 @@ function SoundProfileCardActions({
         type="button"
         size="sm"
         variant={isSelected ? "default" : "outline"}
-        disabled={!enabled || !selectable || busy}
+        disabled={!selectable || busy}
         onClick={() => onSelect(profile)}
       >
         {isSelected ? "Selected" : "Select"}
@@ -98,7 +96,7 @@ function SoundProfileCardActions({
             type="button"
             size="sm"
             variant="outline"
-            disabled={!enabled || busy}
+            disabled={busy}
             onClick={() => onEdit(profile)}
           >
             Edit
@@ -107,7 +105,7 @@ function SoundProfileCardActions({
             type="button"
             size="sm"
             variant="destructive"
-            disabled={!enabled || busy}
+            disabled={busy}
             onClick={() => onDelete(profile)}
             aria-label={`Delete ${profile.name}`}
           >
@@ -121,7 +119,6 @@ function SoundProfileCardActions({
 
 export function SoundProfileCard({
   profile,
-  enabled,
   selectionFinetuneId,
   busyProfileId,
   editingId,
@@ -135,7 +132,6 @@ export function SoundProfileCard({
   onCancelEdit,
 }: {
   profile: MusicFinetune;
-  enabled: boolean;
   selectionFinetuneId: string | undefined;
   busyProfileId: string | null;
   editingId: string | null;
@@ -166,7 +162,6 @@ export function SoundProfileCard({
         <SoundProfileCardMetadata profile={profile} statusLabels={statusLabels} />
         <SoundProfileCardActions
           profile={profile}
-          enabled={enabled}
           selectable={selectable}
           owned={owned}
           isSelected={isSelected}

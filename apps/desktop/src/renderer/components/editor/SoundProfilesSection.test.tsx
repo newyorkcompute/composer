@@ -66,7 +66,7 @@ describe("SoundProfilesSection delete confirmation", () => {
     const windowConfirmSpy = vi.spyOn(window, "confirm");
     const { deleteMock, clearSelectionMock } = setupComposerFinetunesMock();
 
-    render(<SoundProfilesSection enabled />);
+    render(<SoundProfilesSection enabled onAddKey={vi.fn()} />);
 
     const deleteButton = await screen.findByRole("button", {
       name: "Delete Analog Warmth",
@@ -110,7 +110,7 @@ describe("SoundProfilesSection delete confirmation", () => {
         <DialogBackdrop />
         <DialogContent>
           <DialogTitle>Settings</DialogTitle>
-          <SoundProfilesSection enabled />
+          <SoundProfilesSection enabled onAddKey={vi.fn()} />
         </DialogContent>
       </Dialog>,
     );

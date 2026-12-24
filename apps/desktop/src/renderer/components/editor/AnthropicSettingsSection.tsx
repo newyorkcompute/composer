@@ -22,7 +22,7 @@ export function AnthropicSettingsSection({
       title="Anthropic Claude"
       serviceName="Claude"
       description="For Claude in chat. Listening to your audio still needs a Gemini key."
-      testDescription="The connection test lists Claude models and costs nothing."
+      note="The connection test lists Claude models and costs nothing."
       api={api}
       onKeyChange={onKeyChange}
     />

@@ -1,211 +1,93 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useState } from "react";
 
+import { Input } from "@/components/ui/input";
 import {
+  DEFAULT_OPENAI_BASE_URL,
+  DEFAULT_OPENAI_MODEL,
   type OpenAiSettingsStatus,
 } from "../../../shared/openai-settings";
-import type { OpenAiSettingsFeedback } from "./openai-settings-ui";
-import {
-  OpenAiApiKeyField,
-  OpenAiOptionalFields,
-  OpenAiSettingsActions,
-  OpenAiSettingsFeedbackBanner,
-  OpenAiSettingsHeader,
-} from "./OpenAiSettingsParts";
+import { ApiKeySettingsSection } from "./ApiKeySettingsSection";
 
 interface OpenAiSettingsSectionProps {
-  onChange?: () => void;
+  onKeyChange?: () => void;
 }
 
-function hydrateOptionalFields(
-  status: OpenAiSettingsStatus,
-  setBaseURL: (value: string) => void,
-  setModel: (value: string) => void,
-) {
-  setBaseURL(status.baseURL);
-  setModel(status.model);
-}
-
-export function OpenAiSettingsSection({
-  onChange,
-}: OpenAiSettingsSectionProps) {
-  const [status, setStatus] = useState<OpenAiSettingsStatus | null>(null);
-  const [apiKey, setApiKey] = useState("");
+export function OpenAiSettingsSection({ onKeyChange }: OpenAiSettingsSectionProps) {
   const [baseURL, setBaseURL] = useState("");
   const [model, setModel] = useState("");
-  const [isSaving, setIsSaving] = useState(false);
-  const [isTesting, setIsTesting] = useState(false);
-  const [isRemoving, setIsRemoving] = useState(false);
-  const [feedback, setFeedback] = useState<OpenAiSettingsFeedback | null>(null);
-  const statusRef = useRef<OpenAiSettingsStatus | null>(null);
 
-  const notifyEffectiveChange = useCallback(
-    (nextStatus: OpenAiSettingsStatus) => {
-      const previous = statusRef.current;
-      if (
-        previous?.configured !== nextStatus.configured ||
-        previous?.source !== nextStatus.source ||
-        previous?.model !== nextStatus.model ||
-        previous?.baseURL !== nextStatus.baseURL
-      ) {
-        onChange?.();
-      }
-      statusRef.current = nextStatus;
-    },
-    [onChange],
+  const showFields = useCallback((status: OpenAiSettingsStatus) => {
+    setBaseURL(status.baseURL);
+    setModel(status.model);
+    return status;
+  }, []);
+  const get = useCallback(
+    async () => showFields(await window.composer.settings.getOpenAi()),
+    [showFields],
   );
 
-  const applyStatus = useCallback((nextStatus: OpenAiSettingsStatus) => {
-    setStatus(nextStatus);
-    hydrateOptionalFields(nextStatus, setBaseURL, setModel);
-  }, []);
-
-  const loadStatus = useCallback(async () => {
-    const nextStatus = await window.composer.settings.getOpenAi();
-    applyStatus(nextStatus);
-    statusRef.current = nextStatus;
-    return nextStatus;
-  }, [applyStatus]);
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- only sets state once the main process answers
-    void loadStatus().catch((error: unknown) => {
-      setFeedback({
-        tone: "error",
-        message:
-          error instanceof Error
-            ? error.message
-            : "Could not load OpenAI settings.",
-      });
-    });
-  }, [loadStatus]);
-
-  const busy = isSaving || isTesting || isRemoving;
-
-  const buildOptionalSaveFields = () => {
-    const trimmedBaseURL = baseURL.trim();
-    const trimmedModel = model.trim();
-    return {
-      ...(trimmedBaseURL ? { baseURL: trimmedBaseURL } : {}),
-      ...(trimmedModel ? { model: trimmedModel } : {}),
-    };
-  };
-
-  const saveConfig = async () => {
-    const trimmedKey = apiKey.trim();
-    if (!trimmedKey || busy) return;
-    setIsSaving(true);
-    setFeedback(null);
-    try {
-      const nextStatus = await window.composer.settings.setOpenAi({
-        apiKey: trimmedKey,
-        ...buildOptionalSaveFields(),
-      });
-      applyStatus(nextStatus);
-      notifyEffectiveChange(nextStatus);
-      setApiKey("");
-      setFeedback({
-        tone: "success",
-        message: "API key saved in encrypted local storage.",
-      });
-    } catch (error) {
-      setFeedback({
-        tone: "error",
-        message:
-          error instanceof Error ? error.message : "Could not save API key.",
-      });
-    } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const testConnection = async () => {
-    if (!status?.configured || busy) return;
-    setIsTesting(true);
-    setFeedback(null);
-    try {
-      await window.composer.settings.testOpenAi();
-      setFeedback({
-        tone: "success",
-        message: "OpenAI connection test succeeded.",
-      });
-    } catch (error) {
-      setFeedback({
-        tone: "error",
-        message:
-          error instanceof Error
-            ? error.message
-            : "OpenAI connection test failed.",
-      });
-    } finally {
-      setIsTesting(false);
-    }
-  };
-
-  const removeConfig = async () => {
-    if (status?.source !== "stored" || busy) return;
-    setIsRemoving(true);
-    setFeedback(null);
-    try {
-      const nextStatus = await window.composer.settings.removeOpenAi();
-      applyStatus(nextStatus);
-      notifyEffectiveChange(nextStatus);
-      setApiKey("");
-      setFeedback({
-        tone: "success",
-        message:
-          nextStatus.source === "environment"
-            ? "Saved key removed. Composer is using the environment variable."
-            : "Saved API key removed.",
-      });
-    } catch (error) {
-      setFeedback({
-        tone: "error",
-        message:
-          error instanceof Error
-            ? error.message
-            : "Could not remove API key.",
-      });
-    } finally {
-      setIsRemoving(false);
-    }
-  };
-
   return (
-    <section
-      className="rounded-lg border border-border bg-well p-4"
-      aria-labelledby="openai-settings-title"
+    <ApiKeySettingsSection
+      id="openai"
+      title="OpenAI"
+      serviceName="OpenAI"
+      description="For GPT models in chat. Listening to your audio still needs a Gemini key."
+      note="Custom endpoints receive your API key. HTTP is allowed only for localhost loopback hosts; all other endpoints must use HTTPS."
+      api={{
+        get,
+        set: async (apiKey) =>
+          showFields(
+            await window.composer.settings.setOpenAi({
+              apiKey,
+              ...(baseURL.trim() ? { baseURL: baseURL.trim() } : {}),
+              ...(model.trim() ? { model: model.trim() } : {}),
+            }),
+          ),
+        remove: async () => showFields(await window.composer.settings.removeOpenAi()),
+        test: () => window.composer.settings.testOpenAi(),
+      }}
+      onKeyChange={onKeyChange}
     >
-      <OpenAiSettingsHeader status={status} />
-      <OpenAiApiKeyField
-        apiKey={apiKey}
-        status={status}
-        busy={busy}
-        onApiKeyChange={setApiKey}
-        onSubmit={() => void saveConfig()}
-      />
-      <OpenAiOptionalFields
-        baseURL={baseURL}
-        model={model}
-        busy={busy}
-        onBaseUrlChange={setBaseURL}
-        onModelChange={setModel}
-      />
-      <OpenAiSettingsFeedbackBanner feedback={feedback} />
-      <OpenAiSettingsActions
-        status={status}
-        busy={busy}
-        isSaving={isSaving}
-        isTesting={isTesting}
-        isRemoving={isRemoving}
-        canSave={
-          Boolean(apiKey.trim()) && status?.secureStorageAvailable !== false
-        }
-        onSave={() => void saveConfig()}
-        onTest={() => void testConnection()}
-        onRemove={() => void removeConfig()}
-      />
-    </section>
+      <div className="mt-4 grid grid-cols-2 gap-4">
+        <div>
+          <label htmlFor="openai-base-url" className="block text-xs font-medium">
+            Base URL (optional)
+          </label>
+          <Input
+            id="openai-base-url"
+            value={baseURL}
+            onChange={(event) => setBaseURL(event.target.value)}
+            placeholder={DEFAULT_OPENAI_BASE_URL}
+            autoComplete="off"
+            spellCheck={false}
+            mono
+            textSize="sm"
+            className="mt-2"
+          />
+        </div>
+        <div>
+          <label htmlFor="openai-model" className="block text-xs font-medium">
+            Model (optional)
+          </label>
+          <Input
+            id="openai-model"
+            value={model}
+            onChange={(event) => setModel(event.target.value)}
+            placeholder={DEFAULT_OPENAI_MODEL}
+            aria-describedby="openai-model-hint"
+            autoComplete="off"
+            spellCheck={false}
+            mono
+            textSize="sm"
+            className="mt-2"
+          />
+          <p id="openai-model-hint" className="mt-2 text-caption text-muted-foreground">
+            Listed first under OpenAI in the chat model picker.
+          </p>
+        </div>
+      </div>
+    </ApiKeySettingsSection>
   );
 }
