@@ -39,6 +39,7 @@ import type { ProjectsFolderStatus } from "./projects-folder";
 import type { ProjectViewState } from "./project-view-state";
 import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 import type { MusicInpaintConfirmationRequiredEnvelope } from "@composer/desktop/shared/music-inpaint-schema";
+import type { MusicExtendRequest } from "@composer/desktop/shared/music-extend-schema";
 import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
 import type {
   MusicReferenceConditioningConfirmationRequiredEnvelope,
@@ -72,6 +73,7 @@ export const IPC_CHANNELS = {
   ...AGENT_IPC_CHANNELS,
   musicGenerate: "music:generate",
   musicInpaint: "music:inpaint",
+  musicExtend: "music:extend",
   musicGenerateWithReference: "music:generate-with-reference",
   musicAddLayer: "music:add-layer",
   musicListen: "music:listen",
@@ -253,6 +255,14 @@ export interface ComposerDesktopApi {
     ): Promise<ImportedAudioFile | MusicProviderFailureEnvelope>;
     inpaint(
       request: MusicInpaintRequest,
+    ): Promise<
+      | ImportedAudioFile
+      | MusicProviderFailureEnvelope
+      | MusicInpaintConfirmationRequiredEnvelope
+    >;
+    /** Returns the clip's audio with a new part before, inside or after it. */
+    extend(
+      request: MusicExtendRequest,
     ): Promise<
       | ImportedAudioFile
       | MusicProviderFailureEnvelope

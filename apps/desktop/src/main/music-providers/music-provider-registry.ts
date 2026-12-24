@@ -41,10 +41,18 @@ export class MusicProviderRegistry {
 
   /**
    * The provider that does a job. When none can, the active one is returned and
-   * says so itself.
+   * says so itself. `madeBy` goes first if it has a key, since a service knows its
+   * own songs and can continue them without an upload.
    */
-  async getFor(capability: MusicProviderCapability): Promise<MusicAudioProvider> {
-    const status = await this.getStatus();
+  async getFor(
+    capability: MusicProviderCapability,
+    madeBy?: MusicProviderId,
+  ): Promise<MusicAudioProvider> {
+    const saved = await this.getStatus();
+    const status =
+      madeBy && saved.configuredProviderIds.includes(madeBy)
+        ? { ...saved, activeProviderId: madeBy }
+        : saved;
     return this.providers[
       musicProviderFor(status, capability) ?? status.activeProviderId
     ];

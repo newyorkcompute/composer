@@ -13,6 +13,7 @@ import {
   isMusicInpaintConfirmationRequiredEnvelope,
   musicInpaintRequestSchema,
 } from "@composer/desktop/shared/music-inpaint-schema";
+import { musicExtendRequestSchema } from "@composer/desktop/shared/music-extend-schema";
 import {
   musicLayerRequestSchema,
   type MusicLayerResult,
@@ -40,12 +41,15 @@ import {
 import { IPC_CHANNELS } from "../../shared/ipc";
 import {
   MusicCapabilityUnsupportedError,
+  type MusicAudioProvider,
+  type MusicProviderSession,
   type MusicProviderRegistry,
 } from "../music-providers";
 import { createMusicProgressEmitter } from "../music-progress-emitter";
 import { MusicRequestRegistry } from "../music-request-registry";
 import {
   MusicNotConfiguredError,
+  type MusicInpaintOutcome,
   type MusicStemSeparationResult,
 } from "../music-service";
 import type { AudioListeningService } from "../audio-listening-service";
@@ -238,13 +242,20 @@ export function registerMusicIpcHandlers(
     }
   });
 
-  ipcMain.handle(IPC_CHANNELS.musicInpaint, async (event, input: unknown) => {
-    trustedWindow(event);
-    const request = musicInpaintRequestSchema.parse(input);
+  /** Changes a clip's own audio, and imports the version that comes back. */
+  const editClipAudio = async (
+    request: { requestId: string; projectGeneration: number },
+    kind: "inpaint" | "extend",
+    getProvider: () => Promise<MusicAudioProvider>,
+    edit: (
+      provider: MusicAudioProvider,
+      session: MusicProviderSession,
+    ) => Promise<MusicInpaintOutcome>,
+  ) => {
     const signal = registry.register(request.requestId);
-    const provider = await musicProviders.getFor("inpaint");
     try {
-      const outcome = await provider.inpaint(request, {
+      const provider = await getProvider();
+      const outcome = await edit(provider, {
         signal,
         readAsset: (assetPath, readSignal) =>
           service.readProjectAssetBytes(
@@ -260,7 +271,7 @@ export function registerMusicIpcHandlers(
         throw new MusicCancelledError();
       }
       const imported = await service.importAudioFromBytes(
-        assetBasename(provider.id, "inpaint", outcome.audio),
+        assetBasename(provider.id, kind, outcome.audio),
         outcome.audio,
         request.projectGeneration,
       );
@@ -286,6 +297,28 @@ export function registerMusicIpcHandlers(
     } finally {
       registry.release(request.requestId);
     }
+  };
+
+  ipcMain.handle(IPC_CHANNELS.musicInpaint, async (event, input: unknown) => {
+    trustedWindow(event);
+    const request = musicInpaintRequestSchema.parse(input);
+    return editClipAudio(
+      request,
+      "inpaint",
+      () => musicProviders.getFor("inpaint"),
+      (provider, session) => provider.inpaint(request, session),
+    );
+  });
+
+  ipcMain.handle(IPC_CHANNELS.musicExtend, async (event, input: unknown) => {
+    trustedWindow(event);
+    const request = musicExtendRequestSchema.parse(input);
+    return editClipAudio(
+      request,
+      "extend",
+      () => musicProviders.getFor("inpaint", request.sourceProviderId),
+      (provider, session) => provider.extend(request, session),
+    );
   });
 
   ipcMain.handle(

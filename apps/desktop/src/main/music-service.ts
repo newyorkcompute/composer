@@ -13,6 +13,7 @@ import {
   MusicGenerationError,
   musicProviderFailureDetailsFromDiagnostics,
 } from "@composer/desktop/shared/music-generation-failure";
+import type { MusicExtendRequest } from "@composer/desktop/shared/music-extend-schema";
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import {
   formatMusicProviderErrorMessage,
@@ -65,7 +66,10 @@ import {
   MusicStemZipError,
   type ExtractedStemEntry,
 } from "./music-stem-zip";
-import { buildInpaintCompositionPlan } from "@composer/desktop/shared/music-inpaint-plan";
+import {
+  buildExtendCompositionPlan,
+  buildInpaintCompositionPlan,
+} from "@composer/desktop/shared/music-inpaint-plan";
 import {
   calculateMusicUploadTimeoutMs,
 } from "@composer/desktop/shared/music-inpaint-constants";
@@ -793,6 +797,39 @@ export async function inpaintMusic(
   deps: MusicInpaintDeps = {},
 ): Promise<MusicInpaintOutcome> {
   const parsed = musicInpaintRequestSchema.parse(request);
+  return composeAroundSourceSong(
+    parsed,
+    (songId) =>
+      buildInpaintCompositionPlan({
+        songId,
+        sourceWindowMs: parsed.sourceWindowMs,
+        replaceRangeMs: parsed.replaceRangeMs,
+        generationChunk: parsed.replacement,
+      }),
+    deps,
+  );
+}
+
+export async function extendMusic(
+  request: MusicExtendRequest,
+  deps: MusicInpaintDeps = {},
+): Promise<MusicInpaintOutcome> {
+  return composeAroundSourceSong(
+    request,
+    (songId) => buildExtendCompositionPlan(songId, request),
+    deps,
+  );
+}
+
+/** Composes a plan that reuses parts of a clip, uploading the clip first if needed. */
+async function composeAroundSourceSong(
+  parsed: Pick<
+    MusicInpaintRequest,
+    "requestId" | "projectGeneration" | "assetPath" | "providerSongId" | "confirmUploadCost"
+  >,
+  buildPlan: (songId: string) => CompositionPlan,
+  deps: MusicInpaintDeps,
+): Promise<MusicInpaintOutcome> {
   const apiKey = getApiKey(deps.env);
   if (!apiKey) {
     throw new MusicNotConfiguredError();
@@ -818,12 +855,7 @@ export async function inpaintMusic(
   const { songId: sourceSongId, sourceProviderSongId } =
     sourceResolution as MusicSourceSongResolutionResult;
 
-  const compositionPlan = buildInpaintCompositionPlan({
-    songId: sourceSongId,
-    sourceWindowMs: parsed.sourceWindowMs,
-    replaceRangeMs: parsed.replaceRangeMs,
-    generationChunk: parsed.replacement,
-  });
+  const compositionPlan = buildPlan(sourceSongId);
 
   return composeMusicFromPlan(
     compositionPlan,

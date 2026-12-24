@@ -11,6 +11,7 @@ import {
   isReversedOrRepitched,
   mergeIntoPreview,
   resolveProject,
+  soundsUnlikeItsFile,
   sourceDurationForAudioClip,
   type AudioClip,
   type BarRange,
@@ -33,6 +34,18 @@ export class TakeClipChangedError extends Error {
 
 export const UNLIKE_ITS_FILE_ERROR =
   "That clip is reversed, repitched or has its timing changed, and AI edits work on its original audio. Ask the user to undo that on the clip first, or make a new clip.";
+
+/** The clip an AI edit is for, or why it cannot have one. */
+export function resolveEditableClip(
+  project: Project,
+  clipId: string,
+): { clip: AudioClip } | { error: string } {
+  const clip = findAudioClipById(project, clipId);
+  if (!clip) return { error: `There is no audio clip with id ${clipId}.` };
+  if (clip.locked) return { error: "That clip is locked. Unlock it first." };
+  if (soundsUnlikeItsFile(clip)) return { error: UNLIKE_ITS_FILE_ERROR };
+  return { clip };
+}
 
 /** The clip a new take is for, or why it cannot have one. */
 export function resolveTakeClip(

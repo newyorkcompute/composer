@@ -3,6 +3,7 @@ import type {
   MusicGenerationRequest,
   MusicPlanRequest,
 } from "@composer/desktop/shared/music-generation-schema";
+import type { MusicExtendRequest } from "@composer/desktop/shared/music-extend-schema";
 import type { MusicInpaintRequest } from "@composer/desktop/shared/music-inpaint-schema";
 import type {
   MusicLayerRequest,
@@ -67,6 +68,12 @@ export interface MusicAudioProvider {
 
   inpaint(
     request: MusicInpaintRequest,
+    session: MusicProviderSession,
+  ): Promise<MusicInpaintOutcome>;
+
+  /** Returns the clip's audio with a new part before, inside or after it. */
+  extend(
+    request: MusicExtendRequest,
     session: MusicProviderSession,
   ): Promise<MusicInpaintOutcome>;
 

@@ -1,4 +1,4 @@
-import { matchTracks, mixToMono, type SampleWindow } from "./track-match";
+import { clampLevelMatch, matchTracks, mixToMono, type SampleWindow } from "./track-match";
 
 /**
  * Lyria re-creates the whole track when it edits a section, so audio outside the
@@ -11,7 +11,6 @@ const CONTEXT_SECONDS = 6;
 const MIN_CONTEXT_SECONDS = 2;
 /** Audio this close to the edit may have been changed by the padded request. */
 const CONTEXT_GUARD_SECONDS = 1.5;
-const MAX_LEVEL_CORRECTION = 10 ** (4 / 20);
 const MAX_MISSING_SECONDS = 0.25;
 
 export class IncompleteEditError extends Error {
@@ -82,10 +81,7 @@ export function matchEditToOriginal(input: SpliceEditedRangeInput): EditMatch {
   if (!match) return UNMATCHED;
   return {
     lag: match.lag,
-    gain: Math.min(
-      MAX_LEVEL_CORRECTION,
-      Math.max(1 / MAX_LEVEL_CORRECTION, match.gain),
-    ),
+    gain: clampLevelMatch(match.gain),
   };
 }
 

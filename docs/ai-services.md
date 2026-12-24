@@ -23,13 +23,14 @@ Until you pick Lyria or ElevenLabs, Composer uses whichever has a key, and Lyria
 | Add a layer that fits | Yes | No |
 | Sing over your track | Yes | No |
 | Edit selected bars | Yes | Yes, 3 seconds or more |
+| Make a song longer, or add an intro or section | Yes, up to 5 minutes in all | Yes, 3 seconds or more |
 | Use a clip as a reference | Yes | Yes |
 | Split into stems, or take the vocals out | No | Yes |
 | Composition plans, up to 10 minutes | No | Yes |
 | Sound Profiles | No | Yes |
 | List price | $0.10 per request | $0.15 per minute of music |
 
-A generated clip lands right on the timeline, with undo. Stems and combined results wait for **Apply** or **Reject**.
+A generated clip lands right on the timeline, with undo. A new intro or section moves everything after it later, on every track, unless there are enough empty bars for it. Stems and combined results wait for **Apply** or **Reject**.
 
 ## Uploads and cost
 
