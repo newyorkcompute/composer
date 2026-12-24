@@ -107,6 +107,7 @@ describe("LyriaMusicProvider", () => {
         assetPath: "assets/song.mp3",
         providerSongId: "song-interaction",
         sourceModelId: "lyria-4",
+        sourceLyrics: "[Verse]\nPaper boats",
         sourceWindowMs: { startMs: 0, endMs: 90_000 },
         replaceRangeMs: { startMs: 40_000, endMs: 55_000 },
         replacement: {
@@ -122,6 +123,7 @@ describe("LyriaMusicProvider", () => {
     expect(generate).toHaveBeenCalledWith(
       expect.objectContaining({
         previousInteractionId: "song-interaction",
+        sourceLyrics: "[Verse]\nPaper boats",
         prompt: expect.stringContaining("Between 0:39 and 0:56, replace"),
         generationMode: "inpaint",
       }),

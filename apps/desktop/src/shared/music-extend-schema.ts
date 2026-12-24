@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_PROVIDER_ID_LENGTH } from "@composer/song/music-generation-provenance";
+import { lyricsSchema, MAX_PROVIDER_ID_LENGTH } from "@composer/song/music-generation-provenance";
 import { audioAssetPathSchema } from "@composer/song/project-file";
 import { musicLyricsSchema, musicRequestIdSchema } from "./music-generation-schema";
 import {
@@ -21,6 +21,8 @@ export const musicExtendRequestSchema = z
     assetPath: audioAssetPathSchema,
     providerSongId: z.string().trim().min(1).max(MAX_PROVIDER_ID_LENGTH).optional(),
     sourceModelId: z.string().trim().min(1).max(64).optional(),
+    /** The words of a clip from Lyria, which does not repeat those it keeps. */
+    sourceLyrics: lyricsSchema.optional(),
     /** The service that made the clip. It can continue without an upload. */
     sourceProviderId: z.enum(MUSIC_PROVIDER_IDS).optional(),
     /** Whether the new part goes before, inside or after the part of the file that plays. */

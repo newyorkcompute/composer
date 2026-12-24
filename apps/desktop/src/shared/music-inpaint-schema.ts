@@ -2,7 +2,7 @@ import { z } from "zod";
 import { audioAssetPathSchema } from "@composer/song/project-file";
 import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "@composer/song/composition-plan";
 import { musicRequestIdSchema } from "./music-generation-schema";
-import { MAX_PROVIDER_ID_LENGTH } from "@composer/song/music-generation-provenance";
+import { lyricsSchema, MAX_PROVIDER_ID_LENGTH } from "@composer/song/music-generation-provenance";
 
 const millisecondRangeSchema = z
   .object({
@@ -33,6 +33,8 @@ export const musicInpaintRequestSchema = z
     assetPath: audioAssetPathSchema,
     providerSongId: providerSongIdSchema.optional(),
     sourceModelId: z.string().trim().min(1).max(64).optional(),
+    /** The words of a clip from Lyria, which does not repeat those it keeps. */
+    sourceLyrics: lyricsSchema.optional(),
     sourceWindowMs: millisecondRangeSchema,
     replaceRangeMs: millisecondRangeSchema,
     replacement: musicInpaintReplacementSchema,

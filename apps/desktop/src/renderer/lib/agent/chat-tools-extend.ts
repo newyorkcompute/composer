@@ -98,6 +98,8 @@ export async function runExtendAudioClip(
     assetPath: clip.assetPath,
     providerSongId: generationMetadata?.providerSongId,
     sourceModelId: generationMetadata?.modelId,
+    sourceLyrics:
+      generationMetadata?.provider === "lyria" ? generationMetadata.lyrics : undefined,
     sourceProviderId: generationMetadata?.provider,
     place: join.place,
     atMs,
