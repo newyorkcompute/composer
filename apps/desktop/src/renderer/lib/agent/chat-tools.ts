@@ -291,6 +291,7 @@ async function runGenerateAudio(
     barRange?: BarRange;
     trackId?: string;
     vocals?: boolean;
+    lyrics?: string;
     songLengthSeconds?: number;
     newTakeOfClipId?: string;
   },
@@ -302,6 +303,15 @@ async function runGenerateAudio(
     return MUSIC_CANCELLED_RESULT;
   }
   const isLyria = activeProviderId === "lyria";
+  const { lyrics } = input;
+  if (lyrics && !isLyria) {
+    return {
+      ok: false,
+      error:
+        "ElevenLabs takes lyrics in a composition plan. Use draftCompositionPlan, put the user's words in its sections, then generateAudioFromPlan.",
+    };
+  }
+  const instrumental = !input.vocals && !lyrics;
   const { promptPathMaxMs } =
     MUSIC_PROVIDER_CAPABILITIES[activeProviderId].duration;
   const { songLengthSeconds } = input;
@@ -364,12 +374,12 @@ async function runGenerateAudio(
     );
   }
   const enrichedPrompt = songLengthSeconds
-    ? buildSongPrompt(input.prompt, project, timing.barCount, !input.vocals)
+    ? buildSongPrompt(input.prompt, project, timing.barCount, instrumental)
     : buildElevenLabsMusicPrompt(
         input.prompt,
         project,
         timing.barCount,
-        isLyria ? !input.vocals : undefined,
+        isLyria ? instrumental : undefined,
       );
 
   let imported;
@@ -377,7 +387,8 @@ async function runGenerateAudio(
     imported = await invokeMusicGenerate({
       prompt: enrichedPrompt,
       musicLengthMs: timing.musicLengthMs,
-      forceInstrumental: !input.vocals,
+      forceInstrumental: instrumental,
+      lyrics,
       projectGeneration: generationAtStart,
     });
   } catch (error) {

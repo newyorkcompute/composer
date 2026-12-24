@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   compositionPlanSchema,
+  MAX_LYRICS_LENGTH,
   type CompositionPlan,
 } from "./music-generation-schema";
 import {
@@ -51,7 +52,6 @@ export const ELEVENLABS_MUSIC_OUTPUT_FORMATS = [
 
 export const MAX_GENERATION_PROMPT_LENGTH = 1_600;
 export const MAX_PROVIDER_PROMPT_LENGTH = 4_000;
-export const MAX_LYRICS_LENGTH = 4_000;
 export const MAX_FINETUNE_ID_LENGTH = 128;
 export const MAX_CONDITIONING_REFERENCE_ID_LENGTH = 128;
 export const MAX_WORD_TIMESTAMP_TEXT_LENGTH = 200;

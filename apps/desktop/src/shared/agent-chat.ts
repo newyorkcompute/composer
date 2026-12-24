@@ -17,7 +17,7 @@ import {
 } from "./project-context-schema";
 import type { ChatModelOption, ChatProviderId } from "./chat-provider";
 import { MAX_CLIP_TAKES } from "./clip-take-assets";
-import { MAX_LYRICS_LENGTH } from "./music-generation-provenance";
+import { MAX_LYRICS_LENGTH } from "./music-generation-schema";
 
 /**
  * Wire protocol for the unified Composer chat agent.
