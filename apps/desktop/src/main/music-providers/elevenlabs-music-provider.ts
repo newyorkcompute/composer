@@ -1,3 +1,4 @@
+import { lyriaMusicModelIdSchema } from "@composer/song/music-generation-provenance";
 import { ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
 import type {
   MusicGenerationRequest,
@@ -31,6 +32,15 @@ export type ElevenLabsMusicProviderDeps = {
   settings: ElevenLabsSettingsService;
   finetuneSelection: MusicFinetuneSelectionService;
 };
+
+/** A clip made with Lyria carries an ID that ElevenLabs does not know. */
+function withOwnSongId<
+  T extends { providerSongId?: string; sourceModelId?: string },
+>(request: T): T {
+  return lyriaMusicModelIdSchema.safeParse(request.sourceModelId).success
+    ? { ...request, providerSongId: undefined }
+    : request;
+}
 
 export class ElevenLabsMusicProvider implements MusicAudioProvider {
   readonly id = "elevenlabs" as const;
@@ -72,7 +82,7 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
     session: MusicProviderSession,
   ): Promise<MusicInpaintOutcome> {
     const musicDeps = await this.buildServiceDeps(session);
-    return inpaintMusic(request, {
+    return inpaintMusic(withOwnSongId(request), {
       ...musicDeps,
       ...(session.readAsset ? { readAsset: session.readAsset } : {}),
     });
@@ -83,7 +93,7 @@ export class ElevenLabsMusicProvider implements MusicAudioProvider {
     session: MusicProviderSession,
   ): Promise<MusicReferenceConditioningOutcome> {
     const musicDeps = await this.buildServiceDeps(session);
-    return generateMusicWithReference(request, {
+    return generateMusicWithReference(withOwnSongId(request), {
       ...musicDeps,
       ...(session.readAsset ? { readAsset: session.readAsset } : {}),
     });

@@ -35,6 +35,7 @@ A generated clip lands right on the timeline, with undo. Stems and combined resu
 - Chat asks before it uploads your audio.
 - Generating from a prompt costs money too, but starts without asking.
 - Tracks named as vocals are left out of layer uploads, because Lyria rejects vocals.
+- A Lyria song with vocals can be edited again and again, as long as Google keeps its editing session: 55 days at most, 1 day on the free plan. Songs of 30 seconds or less have no session, so with vocals they can only be made again as a new take.
 
 ## Custom OpenAI endpoints
 

@@ -100,4 +100,27 @@ describe("ElevenLabsMusicProvider", () => {
     expect(separateMusicStems).toHaveBeenCalledOnce();
     expect(draftCompositionPlan).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    ["lyria-4", undefined],
+    ["music_v2_5", "stored-song"],
+    [undefined, "stored-song"],
+  ])("for a clip made with %s, uses the song ID %s", async (model, songId) => {
+    const { ElevenLabsMusicProvider } = await import(
+      "./elevenlabs-music-provider"
+    );
+    const provider = new ElevenLabsMusicProvider({
+      settings: { resolveApiKey: vi.fn() } as never,
+      finetuneSelection: { resolveForGeneration: vi.fn() } as never,
+    });
+    const session = { signal: new AbortController().signal };
+    const source = { providerSongId: "stored-song", sourceModelId: model };
+
+    await provider.inpaint(source as never, session);
+    await provider.generateWithReference(source as never, session);
+
+    for (const call of [inpaintMusic, generateMusicWithReference]) {
+      expect(call.mock.lastCall![0].providerSongId).toBe(songId);
+    }
+  });
 });

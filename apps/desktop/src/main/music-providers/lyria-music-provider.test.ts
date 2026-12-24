@@ -80,6 +80,7 @@ describe("LyriaMusicProvider", () => {
       ),
     ).resolves.toMatchObject({
       kind: "music-inpaint-confirmation-required",
+      message: expect.stringContaining("has vocals, Lyria cannot edit it"),
       requiresUpload: true,
     });
     expect(generate).not.toHaveBeenCalled();
@@ -263,7 +264,9 @@ describe("LyriaMusicProvider", () => {
       generate.mockRejectedValueOnce(failure());
       expect(await edit(false)).toMatchObject({
         requiresUpload: true,
-        message: expect.stringContaining("editing session"),
+        message: expect.stringMatching(
+          /55 days.*has vocals, Lyria can no longer edit it/,
+        ),
       });
       expect(readAsset).not.toHaveBeenCalled();
       expect(generate).toHaveBeenCalledOnce();

@@ -7,7 +7,7 @@ import {
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
 } from "@composer/song";
-import { createInitialStore } from "@composer/song/store";
+import { createInitialStore, projectReducer } from "@composer/song/store";
 import {
   clearPendingPreviewAssets,
   executeChatTool,
@@ -480,11 +480,8 @@ describe("inpaintAudioSelection chat tool", () => {
         providerSongId: "lyria-interaction",
       },
     };
-    const { providerSongId: _unspliced, ...splicedSuccess } =
-      lyriaEdit.generationSuccess;
     const spliced = {
       ...lyriaEdit,
-      generationSuccess: splicedSuccess,
       name: "lyria-inpaint-1.wav",
       assetPath: "assets/lyria-inpaint-1.wav",
     };
@@ -528,7 +525,51 @@ describe("inpaintAudioSelection chat tool", () => {
         sourceOffsetBeats: 4,
         generationMetadata: { provider: "lyria", outputFormat: "audio/wav" },
       });
-      expect(clip.generationMetadata).not.toHaveProperty("providerSongId");
+    });
+
+    it("continues each edit from the one before it", async () => {
+      let store = projectWithGeneratedAudioClip();
+      const dispatch: ChatToolDeps["dispatch"] = (action) => {
+        store = projectReducer(store, action);
+      };
+      for (const number of [1, 2, 3]) {
+        const generationSuccess = {
+          ...lyriaEdit.generationSuccess,
+          providerSongId: `lyria-edit-${number}`,
+        };
+        invokeMusicInpaint.mockResolvedValueOnce({
+          ...lyriaEdit,
+          generationSuccess,
+        });
+        importSplicedInpaint.mockResolvedValueOnce({
+          ...spliced,
+          assetPath: `assets/spliced-${number}.wav`,
+          generationSuccess,
+        });
+        const result = await executeChatTool(
+          "inpaintAudioSelection",
+          { prompt: "Warmer tone", barRange: { startBar: 2, endBar: 4 } },
+          { getStore: () => store, dispatch, getProjectGeneration: () => 0 },
+        );
+        expect(result).toMatchObject({ takeNumber: number + 1 });
+      }
+
+      expect(
+        invokeMusicInpaint.mock.calls.slice(1).map(([request]) => request),
+      ).toMatchObject([
+        {
+          assetPath: "assets/spliced-1.wav",
+          providerSongId: "lyria-edit-1",
+          sourceModelId: "lyria-4",
+          confirmUploadCost: false,
+        },
+        {
+          assetPath: "assets/spliced-2.wav",
+          providerSongId: "lyria-edit-2",
+          sourceModelId: "lyria-4",
+          confirmUploadCost: false,
+        },
+      ]);
     });
 
     it("edits the take that was sent, even if another is playing by then", async () => {

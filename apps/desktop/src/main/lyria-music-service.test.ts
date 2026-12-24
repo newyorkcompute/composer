@@ -249,6 +249,16 @@ describe("lyria-music-service", () => {
         await fail(404, { code: "not_found" }, chained),
       ).toMatchObject({ mayBeExpiredSession: true });
       expect(
+        await fail(
+          403,
+          {
+            code: "permission_denied",
+            message: "You do not have permission to access the content.",
+          },
+          chained,
+        ),
+      ).toMatchObject({ mayBeExpiredSession: true });
+      expect(
         await fail(400, { code: "jailbreak", message: "Blocked." }, chained),
       ).toMatchObject({ message: "Blocked.", mayBeExpiredSession: false });
       expect(

@@ -841,6 +841,7 @@ async function runGenerateAudioWithReference(
       {
         assetPath: sourceClip.assetPath,
         providerSongId: sourceClip.generationMetadata?.providerSongId,
+        sourceModelId: sourceClip.generationMetadata?.modelId,
         referenceRangeMs,
         outputDurationMs,
         generation: {
