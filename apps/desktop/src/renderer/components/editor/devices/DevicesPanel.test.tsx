@@ -21,6 +21,7 @@ import {
   getAutomationLaneUiSnapshot,
   resetAutomationLaneUiStoreForTests,
 } from "@/lib/editor/automation-lane-ui-store";
+import { linearTrackVolumeToDb } from "@composer/song/track-volume";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { createTrackInsert, type TrackInserts } from "@composer/song/track-inserts";
 import { createMidiTrackFixture } from "../track-list/track-insert-test-fixtures";
@@ -30,6 +31,8 @@ const engine = vi.hoisted(() => ({
   previewInserts: vi.fn(),
   previewSend: vi.fn(),
   getInsertSpectrum: vi.fn(),
+  readTrackWaveform: vi.fn(() => []),
+  isPlaying: vi.fn(() => false),
 }));
 const meters = vi.hoisted(() => ({ register: vi.fn(), unregister: vi.fn() }));
 vi.mock("@/lib/audio/playback-engine", () => ({
@@ -52,7 +55,7 @@ function show(inserts: TrackInserts, overrides: { id?: string; locked?: boolean 
     };
     return (
       <DevicesPanel
-        project={{ ...EMPTY_PROJECT, tracks: [track] }}
+        project={{ ...EMPTY_PROJECT, tracks: track.id === MASTER_CHANNEL_ID ? [] : [track] }}
         onEditGroup={vi.fn()}
         channel={track}
         dispatch={dispatch}
@@ -208,25 +211,105 @@ describe("DevicesPanel", () => {
   });
 });
 
-describe("filter", () => {
-  it("gives every octave the same room on its sliders", async () => {
+describe("knobs", () => {
+  const filter = createTrackInsert("filter", "filter");
+  const threshold = () => screen.getByRole("slider", { name: "Threshold" });
+  const at = (clientY: number, more = {}) => ({ button: 0, pointerId: 1, clientX: 0, clientY, ...more });
+
+  it("are heard while dragged, and commit once on release", () => {
+    const { commits } = show([{ ...compressor, thresholdDb: -30 }]);
+    fireEvent.pointerDown(threshold(), at(100));
+    fireEvent.pointerMove(threshold(), at(66));
+    // A fifth of the way up its 60 dB.
+    expect(engine.previewInserts).toHaveBeenLastCalledWith("trk-test", [
+      expect.objectContaining({ thresholdDb: -18 }),
+    ]);
+    fireEvent.pointerMove(threshold(), at(32, { shiftKey: true }));
+    expect(commits).toEqual([]);
+    fireEvent.pointerUp(threshold(), { pointerId: 1 });
+    expect(commits).toEqual([[expect.objectContaining({ thresholdDb: -15 })]]);
+  });
+
+  it("go back on Escape, and stay there for the rest of the drag", () => {
+    const { commits } = show([compressor]);
+    fireEvent.pointerDown(threshold(), at(100));
+    fireEvent.pointerMove(threshold(), at(60));
+    fireEvent.keyDown(threshold(), { key: "Escape" });
+    expect(engine.previewInserts).toHaveBeenLastCalledWith("trk-test", [compressor]);
+    fireEvent.pointerMove(threshold(), at(20));
+    fireEvent.pointerUp(threshold(), { pointerId: 1 });
+    expect(commits).toEqual([]);
+  });
+
+  it("reset on a double-click", () => {
+    const { commits } = show([{ ...compressor, thresholdDb: -50 }]);
+    fireEvent.doubleClick(threshold());
+    expect(commits.at(-1)).toEqual([compressor]);
+  });
+
+  it("take a typed value, and ignore one that makes no sense", async () => {
     const user = userEvent.setup();
-    const { commits } = show([createTrackInsert("filter", "filter")]);
-    const lowCut = screen.getByRole("slider", { name: "Low cut" });
-    act(() => lowCut.focus());
-    await user.keyboard("{End}");
-    expect(commits.at(-1)).toMatchObject([{ lowCutHz: 20_000 }]);
-    // One step of 200 is a twentieth of an octave.
-    await user.keyboard("{ArrowLeft}");
-    expect(commits.at(-1)).toMatchObject([{ lowCutHz: expect.closeTo(19_321, 0) }]);
+    const { commits } = show([filter]);
+    const type = async (text: string) => {
+      await user.click(button(/type High cut$/));
+      await user.keyboard(text);
+    };
+    await type("2.5k{Enter}");
+    expect(commits.at(-1)).toMatchObject([{ highCutHz: 2500 }]);
+    await type("loud{Enter}");
+    await type("300{Escape}");
+    expect(commits).toHaveLength(1);
+  });
+
+  it("give every octave the same room", async () => {
+    const user = userEvent.setup();
+    const { commits } = show([filter]);
+    act(() => screen.getByRole("slider", { name: "Low cut" }).focus());
+    const hz = () => (commits.at(-1)![0] as typeof filter).lowCutHz;
+    await user.keyboard("{End}{PageDown}");
+    const ratio = 20_000 / hz();
+    const high = hz();
+    await user.keyboard("{PageDown}{PageDown}");
+    expect(high / hz()).toBeCloseTo(ratio ** 2, 1);
+  });
+});
+
+describe("output", () => {
+  const fader = () => screen.getByRole("slider", { name: "Keys output volume" });
+
+  it("sets the track's volume, down to silence", async () => {
+    const project = showShared("keys");
+    act(() => fader().focus());
+    await userEvent.keyboard("{End}");
+    expect(linearTrackVolumeToDb(project().tracks[0]!.volume)).toBeCloseTo(6);
+    await userEvent.keyboard("{Home}");
+    expect(project().tracks[0]!.volume).toBeCloseTo(0, 4);
+    fireEvent.doubleClick(fader());
+    expect(project().tracks[0]!.volume).toBe(1);
+  });
+
+  it("sets a shared effect's volume", async () => {
+    const project = showShared("reverb");
+    act(() => screen.getByRole("slider", { name: /output volume$/ }).focus());
+    await userEvent.keyboard("{Home}");
+    expect(project().sharedEffects[0]!.volume).toBeCloseTo(0, 4);
+  });
+
+  it("is left to the master fader for the whole mix", () => {
+    showShared("reverb");
+    expect(screen.getByRole("region", { name: "Output" })).toBeInTheDocument();
+    fireEvent.click(button("Remove"));
+    expect(screen.queryByRole("region", { name: "Output" })).toBeNull();
   });
 });
 
 describe("EQ spectrum", () => {
   it("is drawn while the track plays, and cleared when it stops", () => {
     const { unmount } = show([eq]);
-    const [key, onFrame] = meters.register.mock.lastCall as [string, () => boolean];
-    const drawn = () => document.querySelector(".editor-eq-spectrum")?.getAttribute("d");
+    const [key, onFrame] = meters.register.mock.calls.findLast(([id]) =>
+      id.startsWith("spectrum:"),
+    ) as [string, () => boolean];
+    const drawn = () => document.querySelector(".editor-plot-spectrum")?.getAttribute("d");
 
     engine.getInsertSpectrum.mockReturnValue({ db: new Float32Array(64).fill(-40), sampleRate: 48_000 });
     expect(onFrame()).toBe(true);

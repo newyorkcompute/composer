@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
 import { meterAnimationRunner } from "@/lib/audio/meter-animation-runner";
-import type { TrackMeterDisplay } from "@/lib/audio/meter-levels";
+import type { MeterFrame, TrackMeterDisplay } from "@/lib/audio/meter-levels";
 
 function meterRatio(value: number): string {
   return String(Math.max(0, Math.min(1, value)));
@@ -16,12 +16,6 @@ function paintMeter(root: HTMLDivElement, display: TrackMeterDisplay): void {
   root.style.setProperty("--meter-peak-right", meterRatio(display.peaks[1]));
   root.dataset.clippedLeft = String(display.clipped[0]);
   root.dataset.clippedRight = String(display.clipped[1]);
-}
-
-export interface MeterFrame {
-  display: TrackMeterDisplay | null;
-  /** Whether the next frame may look different. */
-  active: boolean;
 }
 
 /** A left and a right bar. `readFrame` must keep its identity while the meter stays the same. */

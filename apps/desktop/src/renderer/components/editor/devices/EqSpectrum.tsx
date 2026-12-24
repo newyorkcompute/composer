@@ -18,5 +18,5 @@ export function EqSpectrum({ channelId, insertId }: { channelId: string; insertI
     return () => meterAnimationRunner.unregister(key);
   }, [channelId, insertId]);
 
-  return <path ref={pathRef} className="editor-eq-spectrum" />;
+  return <path ref={pathRef} className="editor-plot-spectrum" />;
 }

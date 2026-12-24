@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useDraftValue } from "@/hooks/useDraftValue";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import type { StoreAction } from "@composer/song";
-import { DeviceParamSlider } from "./DeviceParamSlider";
+import { DeviceKnob } from "./DeviceKnob";
 
 export type Send = {
   channelId: string;
@@ -13,44 +13,32 @@ export type Send = {
   amount: number;
 };
 
-function SendSlider({
+const SEND_SCALE = { min: 0, max: 1, step: 0.01, default: 0, unit: "%" } as const;
+
+function SendKnob({
   send: { channelId, effectId, label, amount },
   dispatch,
 }: {
   send: Send;
   dispatch: (action: StoreAction) => void;
 }) {
-  const [draft, setDraft] = useState<number | null>(null);
-  const isCancelledRef = useRef(false);
-  const shown = draft ?? amount;
-
+  const { value, setDraft, clearDraft } = useDraftValue(amount);
   return (
-    <DeviceParamSlider
-      label={label}
-      text={`${Math.round(shown * 100)}%`}
-      value={shown}
-      min={0}
-      max={1}
-      step={0.01}
+    <DeviceKnob
+      spec={{ ...SEND_SCALE, label }}
+      value={value}
       disabled={false}
-      onBegin={() => {
-        isCancelledRef.current = false;
-      }}
+      onBegin={clearDraft}
       onPreview={(next) => {
-        if (isCancelledRef.current) return;
         setDraft(next);
         playbackEngine.previewSend(channelId, effectId, next);
       }}
-      onCommit={() => {
-        isCancelledRef.current = false;
-        setDraft(null);
-        if (draft === null || draft === amount) return;
-        dispatch({ type: "SET_SEND", channelId, effectId, amount: draft });
+      onCommit={(next) => {
+        clearDraft();
+        if (next !== amount) dispatch({ type: "SET_SEND", channelId, effectId, amount: next });
       }}
       onCancel={() => {
-        if (draft === null) return;
-        isCancelledRef.current = true;
-        setDraft(null);
+        clearDraft();
         playbackEngine.previewSend(channelId, effectId, amount);
       }}
     />
@@ -74,7 +62,7 @@ export function SendsCard({
       </header>
       <div className="editor-device-params">
         {sends.map((send) => (
-          <SendSlider
+          <SendKnob
             key={`${send.channelId}:${send.effectId}`}
             send={send}
             dispatch={dispatch}

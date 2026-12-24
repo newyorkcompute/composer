@@ -34,3 +34,27 @@ export function formatTrackInsertParamValue(
       return String(Number(value.toFixed(1)));
   }
 }
+
+/** Read a device setting that someone typed. A number alone is in the unit it is shown in. */
+export function parseTrackInsertParamValue(
+  { unit, min, max }: Pick<TrackInsertParamSpec, "unit" | "min" | "max">,
+  text: string,
+  shown: number,
+): number | null {
+  const typed = text.trim().toLowerCase();
+  const note = Object.entries(NOTE_LENGTHS).find(([, name]) => name === typed);
+  if (unit === "beats" && note) return Number(note[0]);
+
+  const match = /^([+-]?(?:\d+\.?\d*|\.\d+))\s*(k?hz|k|ms|s|db|%|:1|beats)?$/.exec(
+    typed.replace(",", ".").replace("\u2212", "-"),
+  );
+  if (!match) return null;
+  const [, digits, suffix] = match;
+  const isMilliseconds = suffix === "ms" || (suffix === undefined && shown < 0.1);
+  const scale =
+    unit === "%" ? 0.01
+    : unit === "s" && isMilliseconds ? 0.001
+    : unit === "Hz" && suffix?.startsWith("k") ? 1000
+    : 1;
+  return Math.min(max, Math.max(min, Number(digits) * scale));
+}

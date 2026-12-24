@@ -7,6 +7,7 @@ import {
   type TrackInsertType,
 } from "@composer/song/track-inserts";
 import { EQ_BANDS } from "./eq-bands";
+import { cutQ, HIGH_CUT_OPEN_HZ, LOW_CUT_OPEN_HZ, RESONANCE_FADE_OCTAVES } from "./filter-cuts";
 import type { SchedulableParam } from "./track-automation-audio";
 
 /** How long a changed setting takes to arrive, so a dragged control doesn't click. */
@@ -280,19 +281,6 @@ function createDelay(insert: TrackInsertOf<"delay">, secondsPerBeat: number): In
   };
 }
 
-/** The Q, in dB, at which a cut has no bump of its own. */
-const FLAT_CUT_Q_DB = -3;
-const [LOW_CUT_SPEC, HIGH_CUT_SPEC] = TRACK_INSERT_PARAM_SPECS.filter;
-
-/** Resonance comes in over this much of the range next to fully open. */
-const RESONANCE_FADE_OCTAVES = 0.25;
-
-/** A cut that is fully open has no resonance, or it would boost rumble or hiss. */
-function cutQ(hz: number, openHz: number, resonanceDb: number): number {
-  const octavesClosed = Math.abs(Math.log2(hz / openHz));
-  return FLAT_CUT_Q_DB + resonanceDb * Math.min(1, octavesClosed / RESONANCE_FADE_OCTAVES);
-}
-
 function createFilter(insert: TrackInsertOf<"filter">): InsertNode<"filter"> {
   const createCut = (
     type: "highpass" | "lowpass",
@@ -316,10 +304,8 @@ function createFilter(insert: TrackInsertOf<"filter">): InsertNode<"filter"> {
     return { node, controls };
   };
   const fade = 2 ** RESONANCE_FADE_OCTAVES;
-  const lowOpenHz = LOW_CUT_SPEC.default;
-  const highOpenHz = HIGH_CUT_SPEC.default;
-  const lowCut = createCut("highpass", "lowCutHz", lowOpenHz * fade, lowOpenHz);
-  const highCut = createCut("lowpass", "highCutHz", highOpenHz / fade, highOpenHz);
+  const lowCut = createCut("highpass", "lowCutHz", LOW_CUT_OPEN_HZ * fade, LOW_CUT_OPEN_HZ);
+  const highCut = createCut("lowpass", "highCutHz", HIGH_CUT_OPEN_HZ / fade, HIGH_CUT_OPEN_HZ);
   lowCut.node.connect(highCut.node);
   return {
     input: lowCut.node,

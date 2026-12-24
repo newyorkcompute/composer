@@ -28,6 +28,7 @@ import {
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { PanelResizeSeparator } from "../PanelResizeSeparator";
 import { DeviceCard } from "./DeviceCard";
+import { OutputCard } from "./OutputCard";
 import { SendsCard } from "./SendsCard";
 import { useDeviceReorder } from "./useDeviceReorder";
 import { useInsertEditing } from "./useInsertEditing";
@@ -277,7 +278,15 @@ export function DevicesPanel({
         ) : null}
       </div>
       {channel ? (
-        <DeviceRow key={channel.id} project={project} channel={channel} dispatch={dispatch} />
+        <div key={channel.id} className="editor-device-panel">
+          <DeviceRow project={project} channel={channel} dispatch={dispatch} />
+          <OutputCard
+            project={project}
+            channelId={channel.id}
+            channelName={channel.name}
+            dispatch={dispatch}
+          />
+        </div>
       ) : (
         <div className="editor-audio-editor-empty">
           <span>Select a track to see its devices.</span>
