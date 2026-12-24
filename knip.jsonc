@@ -1,0 +1,20 @@
+{
+  "$schema": "./node_modules/knip/schema-jsonc.json",
+  "ignoreExportsUsedInFile": true,
+  "rules": {
+    // Reported but not blocking until the existing ones are cleaned up.
+    "exports": "warn",
+    "types": "warn",
+    "duplicates": "warn"
+  },
+  // Agent skills are standalone scripts, mostly copied from elsewhere.
+  "ignore": [".agents/**"],
+  "workspaces": {
+    "apps/desktop": {
+      // The shadcn components are a kit: parts the app doesn't use yet are fine.
+      "entry": ["src/renderer/components/ui/*.tsx"],
+      // Vite's root is src/renderer, so PostCSS reads its config from there.
+      "postcss": { "config": ["src/renderer/postcss.config.mjs"] }
+    }
+  }
+}

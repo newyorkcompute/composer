@@ -47,6 +47,8 @@ jobs:
           cache: npm
       - uses: ./.github/actions/cache-electron
       - run: npm ci
+      - name: Check for unused files and dependencies
+        run: npm run knip
       # Coverage is part of verify on every event. The suite is about 25s,
       # and vitest thresholds in apps/desktop/vitest.config.ts fail the job
       # if line, statement, function, or branch coverage drops.

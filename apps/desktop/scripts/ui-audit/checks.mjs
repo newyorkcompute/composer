@@ -1,14 +1,14 @@
 import fs from "node:fs";
 import http from "node:http";
-import { createRequire } from "node:module";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { navigation, snapshot } from "lighthouse";
 
 import { desktopRoot } from "../composer-app/app.mjs";
 import { ACCEPTED_AUDITS, ACCEPTED_ELEMENTS } from "./accepted.mjs";
 
 const axeSource = fs.readFileSync(
-  createRequire(import.meta.url).resolve("axe-core/axe.min.js"),
+  fileURLToPath(import.meta.resolve("axe-core/axe.min.js")),
   "utf8",
 );
 
