@@ -180,7 +180,12 @@ export class LyriaMusicProvider implements MusicAudioProvider {
   private async editSong(
     request: Pick<
       MusicInpaintRequest,
-      "requestId" | "assetPath" | "providerSongId" | "sourceModelId" | "confirmUploadCost"
+      | "requestId"
+      | "assetPath"
+      | "providerSongId"
+      | "sourceModelId"
+      | "sourceLyrics"
+      | "confirmUploadCost"
     >,
     session: MusicProviderSession,
     edit: Pick<LyriaGenerateInput, "prompt" | "musicLengthMs" | "lyrics">,
@@ -196,6 +201,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
         {
           requestId: request.requestId,
           ...edit,
+          sourceLyrics: request.sourceLyrics,
           forceInstrumental: false,
           ...source,
           generationMode: "inpaint",

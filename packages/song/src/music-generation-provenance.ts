@@ -62,7 +62,7 @@ const CREDENTIAL_LIKE_KEY_PATTERN =
   /^(api[_-]?key|authorization|xi-api-key|bearer|token|secret|password)$/i;
 
 /** Each section under its name, such as `[Verse]`. */
-const lyricsSchema = z.string().trim().min(1).max(MAX_LYRICS_LENGTH);
+export const lyricsSchema = z.string().trim().min(1).max(MAX_LYRICS_LENGTH);
 const providerIdSchema = z.string().trim().min(1).max(MAX_PROVIDER_ID_LENGTH);
 const clientRequestIdSchema = z.string().uuid();
 

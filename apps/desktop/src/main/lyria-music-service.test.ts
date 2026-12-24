@@ -22,7 +22,7 @@ describe("lyria-music-service", () => {
       forceInstrumental: false,
       lyrics: "Paper boats",
     });
-    expect(prompt).toContain("Sing everything in the first 16 seconds");
+    expect(prompt).toContain("Sing everything in the first 14 seconds. End the last word there");
     expect(prompt.endsWith("Lyrics:\nPaper boats")).toBe(true);
   });
 

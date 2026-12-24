@@ -29,6 +29,8 @@ export type LyriaGenerateInput = {
   forceInstrumental?: boolean;
   /** Words to sing. */
   lyrics?: string;
+  /** The words of the song being edited. Lyria does not repeat those it keeps. */
+  sourceLyrics?: string;
   previousInteractionId?: string;
   audioReference?: {
     bytes: Uint8Array;
@@ -63,6 +65,9 @@ type LyriaInteractionResponse = {
   errors?: Array<{ code?: string; message?: string }>;
 };
 
+/** Lyria can sing past the time it is given, so it is given less than the clip. */
+const SUNG_SHARE = 7 / 8;
+
 export function buildLyriaPrompt(input: {
   prompt: string;
   musicLengthMs: number;
@@ -76,9 +81,9 @@ export function buildLyriaPrompt(input: {
   if (input.includeDurationHint !== false) {
     lines.push(`Create a ${Math.round(lengthMs / 1000)}-second track.`);
     if (input.forceInstrumental === false && input.musicLengthMs < lengthMs) {
-      const sungSeconds = Math.floor(input.musicLengthMs / 1000);
+      const sungSeconds = Math.floor((input.musicLengthMs * SUNG_SHARE) / 1000);
       lines.push(
-        `Sing everything in the first ${sungSeconds} seconds, then play on without vocals.`,
+        `Sing everything in the first ${sungSeconds} seconds. End the last word there, without holding it, then play on without vocals.`,
       );
     }
   }
@@ -128,6 +133,7 @@ function firstError(response: LyriaInteractionResponse) {
 export function parseLyriaInteraction(
   payload: unknown,
   request = { uploadedAudio: false, chained: false },
+  sourceLyrics?: string,
 ): {
   interactionId?: string;
   audio: Uint8Array;
@@ -170,6 +176,7 @@ export function parseLyriaInteraction(
     mimeType: audio.mimeType,
     lyrics: parseLyriaLyrics(
       texts.join("\n") || (response.output_text ?? response.outputText ?? ""),
+      sourceLyrics,
     ),
   };
 }
@@ -255,7 +262,11 @@ export async function generateLyriaMusic(
       });
     }
 
-    const parsed = parseLyriaInteraction(await response.json(), request);
+    const parsed = parseLyriaInteraction(
+      await response.json(),
+      request,
+      input.sourceLyrics,
+    );
     const providerPrompt = buildLyriaPrompt({
       prompt: input.prompt,
       musicLengthMs: input.musicLengthMs,

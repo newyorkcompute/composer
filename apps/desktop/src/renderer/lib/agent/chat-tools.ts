@@ -592,6 +592,10 @@ async function runInpaintAudioSelection(
       assetPath: sourceClip.assetPath,
       providerSongId: sourceClip.generationMetadata?.providerSongId,
       sourceModelId: sourceClip.generationMetadata?.modelId,
+      sourceLyrics:
+        sourceClip.generationMetadata?.provider === "lyria"
+          ? sourceClip.generationMetadata.lyrics
+          : undefined,
       sourceWindowMs: mapped.range.sourceWindowMs,
       replaceRangeMs: mapped.range.replaceRangeMs,
       replacement: {
