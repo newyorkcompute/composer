@@ -65,6 +65,12 @@ describe("AgentService", () => {
     expect(prompt).not.toContain("MUSIC_PROVIDER_GUIDANCE");
   });
 
+  it("explains how to write Lyria prompts only when Lyria is active", () => {
+    const heading = "How to write prompts for Lyria";
+    expect(buildAgentSystemPrompt("lyria")).toContain(heading);
+    expect(buildAgentSystemPrompt("elevenlabs")).not.toContain(heading);
+  });
+
   it("sends the active music provider guidance on stream", async () => {
     const streamText = vi.fn().mockReturnValue(streamResult([textDelta]));
     const service = new AgentService({

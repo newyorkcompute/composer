@@ -259,6 +259,21 @@ describe("generateAudio chat tool", () => {
       });
     });
 
+    it("sings the user's lyrics, also when vocals is left out", async () => {
+      invokeMusicGenerate.mockRejectedValue(new MusicGenerationError("stop"));
+      const lyrics = "[Verse 1]\nPaper boats";
+      await executeChatTool(
+        "generateAudio",
+        { prompt: "Indie folk", songLengthSeconds: 180, lyrics },
+        lyriaDeps().deps,
+      );
+
+      const request = invokeMusicGenerate.mock.calls[0]![0];
+      expect(request).toMatchObject({ lyrics, forceInstrumental: false });
+      expect(request.prompt).toContain("song with vocals");
+      expect(request.prompt).not.toContain("Paper boats");
+    });
+
     it("reports the song length at the tempo it was placed at", async () => {
       vi.mocked(loadAudioDurationBeats).mockImplementation(
         async (_url, tempo) => (180 * tempo) / 60,
@@ -299,6 +314,22 @@ describe("generateAudio chat tool", () => {
       const patches = dispatch.mock.calls[0]![0].transaction.takes[0].patches;
       expect(patches.at(-1).clip.durationBeats).toBe(16);
     });
+  });
+
+  it("sends lyrics for ElevenLabs to a composition plan", async () => {
+    const result = await executeChatTool(
+      "generateAudio",
+      { prompt: "Indie folk", lyrics: "Paper boats" },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch: vi.fn(),
+        getProjectGeneration: () => 0,
+      },
+    );
+
+    expect(result).toMatchObject({ ok: false });
+    expect(result.error).toContain("draftCompositionPlan");
+    expect(invokeMusicGenerate).not.toHaveBeenCalled();
   });
 
   it("caps a Lyria range at five minutes before generating", async () => {

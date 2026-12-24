@@ -6,7 +6,10 @@ import {
 } from "./music-provider";
 import { z } from "zod";
 
-import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "./music-generation-schema";
+import {
+  MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH,
+  musicLyricsSchema,
+} from "./music-generation-schema";
 import { boundedNameSchema } from "./agent-bounds";
 import { INSTRUMENT_IDS } from "./instruments";
 import { NOTE_NAMES } from "./music-theory";
@@ -320,6 +323,11 @@ export const AGENT_TOOL_DEFINITIONS = {
         .boolean()
         .optional()
         .describe("True to allow vocals. Defaults to instrumental."),
+      lyrics: musicLyricsSchema
+        .optional()
+        .describe(
+          "Google Lyria only. The words to sing, only when the user gave or asked you for some, with tags such as [Verse 1] and [Chorus] on their own lines and backing vocals in (round brackets). Leave it out to let Lyria write them.",
+        ),
     }),
   },
   draftCompositionPlan: {

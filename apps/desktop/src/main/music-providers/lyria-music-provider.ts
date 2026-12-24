@@ -94,6 +94,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
         prompt: request.prompt,
         musicLengthMs: request.musicLengthMs,
         forceInstrumental: request.forceInstrumental,
+        lyrics: request.lyrics,
         generationMode: "prompt",
       },
       { apiKey, signal: session.signal },
@@ -242,11 +243,9 @@ export class LyriaMusicProvider implements MusicAudioProvider {
     const arrangement = await generateLyriaMusic(
       {
         ...shared,
-        prompt: [
-          `Keep this instrumental recording intact on its exact timeline, unchanged, and add one new part: ${request.description}. ${request.tempoBpm} BPM, in the key of the recording. Start on the first beat and keep the same length and tempo. Add ${voice ? "no other instruments" : "nothing else"}.`,
-          ...(voice?.lyrics ? [`Lyrics:\n${voice.lyrics}`] : []),
-        ].join("\n\n"),
+        prompt: `Keep this instrumental recording intact on its exact timeline, unchanged, and add one new part: ${request.description}. ${request.tempoBpm} BPM, in the key of the recording. Start on the first beat and keep the same length and tempo. Add ${voice ? "no other instruments" : "nothing else"}.`,
         forceInstrumental: !voice,
+        lyrics: voice?.lyrics,
         audioReference: { bytes: request.wav, mimeType: "audio/wav" },
       },
       deps,
@@ -278,7 +277,7 @@ export class LyriaMusicProvider implements MusicAudioProvider {
         );
       });
       // Only the first step returns the words.
-      const lyrics = voice && (arrangement.metadata.lyrics ?? voice.lyrics);
+      const lyrics = voice && arrangement.metadata.lyrics;
       return {
         arrangement: arrangement.audio,
         layer: layer.audio,

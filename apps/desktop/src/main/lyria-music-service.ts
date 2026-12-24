@@ -31,6 +31,8 @@ export type LyriaGenerateInput = {
   prompt: string;
   musicLengthMs: number;
   forceInstrumental?: boolean;
+  /** Words to sing. */
+  lyrics?: string;
   previousInteractionId?: string;
   audioReference?: {
     bytes: Uint8Array;
@@ -77,6 +79,7 @@ export function buildLyriaPrompt(input: {
   musicLengthMs: number;
   forceInstrumental?: boolean;
   includeDurationHint?: boolean;
+  lyrics?: string;
 }): string {
   // lyria-4 songs start at about 45 seconds; Composer trims to the range.
   const lengthMs =
@@ -90,6 +93,10 @@ export function buildLyriaPrompt(input: {
   }
   if (input.forceInstrumental !== false) {
     lines.push("Instrumental only, no vocals.");
+  }
+  // Last, so that Lyria does not take an instruction for a line to sing.
+  if (input.lyrics) {
+    lines.push(`\nLyrics:\n${input.lyrics}`);
   }
   return lines.join("\n");
 }
@@ -182,6 +189,7 @@ function toLyriaInput(input: LyriaGenerateInput): unknown {
     musicLengthMs: input.musicLengthMs,
     forceInstrumental: input.forceInstrumental,
     includeDurationHint: input.includeDurationHint,
+    lyrics: input.lyrics,
   });
   if (!input.audioReference) {
     return text;
@@ -267,6 +275,8 @@ export async function generateLyriaMusic(
       forceInstrumental: input.forceInstrumental,
       includeDurationHint: input.includeDurationHint,
     });
+    // Kept apart from the prompt, which has a length limit of its own.
+    const lyrics = parsed.lyrics ?? input.lyrics;
     return {
       audio: parsed.audio,
       metadata: {
@@ -279,7 +289,7 @@ export async function generateLyriaMusic(
             ? "audio/wav"
             : "audio/mpeg",
         providerPrompt,
-        ...(parsed.lyrics ? { lyrics: parsed.lyrics } : {}),
+        ...(lyrics ? { lyrics } : {}),
         ...(parsed.interactionId
           ? {
               providerSongId: parsed.interactionId,

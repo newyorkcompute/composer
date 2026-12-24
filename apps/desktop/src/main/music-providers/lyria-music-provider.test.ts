@@ -338,9 +338,9 @@ describe("LyriaMusicProvider", () => {
     });
 
     it.each([
-      ["the user's lyrics", { lyrics: "[Verse]\nPaper boats" }, /\n\nLyrics:\n\[Verse\]\nPaper boats$/],
-      ["lyrics of its own", {}, /Add no other instruments\.$/],
-    ])("sings %s", async (_, voice, ending) => {
+      ["the user's lyrics", { lyrics: "[Verse]\nPaper boats" }, "[Verse]\nPaper boats"],
+      ["lyrics of its own", {}, undefined],
+    ])("sings %s", async (_, voice, lyrics) => {
       generate
         .mockResolvedValueOnce(reply(1, "arrangement"))
         .mockResolvedValueOnce(reply(2, "solo"));
@@ -349,7 +349,8 @@ describe("LyriaMusicProvider", () => {
 
       const [add, solo] = generate.mock.calls.map(([input]) => input);
       expect(add!.forceInstrumental).toBe(false);
-      expect(add!.prompt).toMatch(ending);
+      expect(add!.lyrics).toBe(lyrics);
+      expect(add!.prompt).toMatch(/Add no other instruments\.$/);
       expect(solo!.prompt).toContain("exactly as it was sung, same notes, words");
     });
 

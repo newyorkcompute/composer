@@ -149,10 +149,15 @@ const MAX_PROMPT_MUSIC_LENGTH_MS = Math.max(
   ),
 );
 
+export const MAX_LYRICS_LENGTH = 4_000;
+export const musicLyricsSchema = z.string().trim().min(1).max(MAX_LYRICS_LENGTH);
+
 const promptBasedMusicGenerationRequestSchema = z.object({
   prompt: z.string().trim().min(1).max(2000),
   musicLengthMs: z.number().int().min(3000).max(MAX_PROMPT_MUSIC_LENGTH_MS),
   forceInstrumental: z.boolean().optional(),
+  /** Words to sing. Lyria only. */
+  lyrics: musicLyricsSchema.optional(),
   projectGeneration: z.number().int().min(0),
   requestId: musicRequestIdSchema,
 });

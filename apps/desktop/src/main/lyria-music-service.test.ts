@@ -22,6 +22,44 @@ describe("lyria-music-service", () => {
     ).toContain("Instrumental only, no vocals.");
   });
 
+  it("puts the words to sing after every instruction", () => {
+    expect(
+      buildLyriaPrompt({
+        prompt: "Indie folk",
+        musicLengthMs: 180_000,
+        forceInstrumental: false,
+        lyrics: "[Verse 1]\nPaper boats (paper boats)",
+      }),
+    ).toBe(
+      "Indie folk\nCreate a 180-second track.\n\nLyrics:\n[Verse 1]\nPaper boats (paper boats)",
+    );
+  });
+
+  it("keeps the requested words, apart from the prompt, when Lyria returns none", async () => {
+    const lyrics = "la ".repeat(1_300).trim();
+    const fetchImpl = vi.fn().mockResolvedValue(
+      Response.json({
+        id: "song",
+        output_audio: { data: Buffer.from("abc").toString("base64") },
+      }),
+    );
+    const { metadata } = await generateLyriaMusic(
+      {
+        requestId: "00000000-0000-4000-8000-000000000004",
+        prompt: "Indie folk",
+        musicLengthMs: 180_000,
+        forceInstrumental: false,
+        lyrics,
+        generationMode: "prompt",
+      },
+      { apiKey: "key", fetch: fetchImpl },
+    );
+
+    expect(JSON.parse(fetchImpl.mock.calls[0]![1].body).input).toContain(lyrics);
+    expect(metadata.lyrics).toBe(lyrics);
+    expect(metadata.providerPrompt).not.toContain("la la");
+  });
+
   it("parses audio from interaction steps", () => {
     const audio = Buffer.from("abc").toString("base64");
     const parsed = parseLyriaInteraction({

@@ -68,15 +68,30 @@ const ELEVENLABS_MUSIC_GUIDANCE = `- The active music provider is ElevenLabs. ge
 
 const LYRIA_MUSIC_GUIDANCE = `- The active music provider is Google Lyria. When something is already playing in the selected bars and the user wants a new part to go with it, use addLayer: Lyria hears those bars and the part lands on its own track. It writes one part per call. For singing over the user's track, set vocals:true, and pass lyrics when the user has some. Use generateAudio for full songs up to 5 minutes, with or without vocals, and when there is nothing to fit. For a full song, set songLengthSeconds (about 180 unless the user gives a length) and describe the sections in the prompt. Otherwise, use the bar range. Do not call draftCompositionPlan, generateAudioFromPlan, or separateAudioStems; those tools are ElevenLabs-only. Lyria can isolate, remove, add, or swap one instrument per request: use inpaintAudioSelection on the bars to change, which replaces the clip's audio there. Tell the user isolation is hit or miss and other parts may bleed through. For stems on separate tracks or sound profiles, offer switching the Music provider to ElevenLabs. generateAudioWithReference always uploads the selected audio, so always ask first. Lyria rejects uploaded audio that contains vocals or speech, so change a sung layer with addLayer and newTakeOfClipId, never with inpaintAudioSelection. Say that this sings the whole part again. The selected clip lists its sung lyrics, so a small change to the words can keep the rest. If Google blocks a request, tell the user the reason from the message and suggest a reworded prompt or another clip instead of retrying the same request.`;
 
+/**
+ * From Google's prompt guide for Lyria, cut to what the chat can act on:
+ * https://aistudio.google.com/docs/lyria-prompt-guide.md
+ */
+const LYRIA_PROMPT_GUIDANCE = `
+- How to write prompts for Lyria:
+  - Use descriptive sentences, not a list of keywords. Start with the genre and its era or region (early 90s boom-bap hip-hop, Berlin minimal techno), then the mood.
+  - Name the instruments, how each is played and how it sounds (fingerpicked nylon guitar, close and dry), and how they work together (a distorted 303 bassline under tight hi-hats). For a single part, describe only that instrument.
+  - For a full song, give the sections in order and what changes in each, with times that fit songLengthSeconds: a sparse piano intro, drums enter at 0:20, the full chorus lands at 0:50.
+  - For singing, give the voice's range, tone, delivery and language: a warm, breathy female alto singing in Spanish. For a voice without words, ask for humming or wordless vocals.
+  - Put words to sing in lyrics, never in prompt: [Verse 1] and [Chorus] on their own lines, backing vocals in (round brackets). When the user has no words, describe what the song is about and Lyria writes them.
+  - For inpaintAudioSelection, ask for one change and name what must stay, such as the melody or the drums. Composer adds the times. Changes shorter than about 10 seconds can join roughly: if the user hears that, offer to redo it over more bars.
+  - Leave tempo and key out of generateAudio and addLayer prompts, because Composer adds them.
+  - Fill in detail the user left open, but never against what they asked for.`;
+
 const TAKES_GUIDANCE = `
-- An audio clip keeps every version of itself as takes. When the user wants another go at a clip ("try again", "give me another one"), call the tool that made it again with newTakeOfClipId: addLayer if other parts play in those bars and Lyria is active, otherwise generateAudio. Reuse the prompt the clip was originally generated from, and set songLengthSeconds again for a full song. When the user wants the same thing changed ("less busy", "darker"), use inpaintAudioSelection over the whole clip, or only the bars they mean. Use switchTake to go back to an earlier take. Never add a second clip for a new version unless the user asks for one.`;
+- An audio clip keeps every version of itself as takes. When the user wants another go at a clip ("try again", "give me another one"), call the tool that made it again with newTakeOfClipId: addLayer if other parts play in those bars and Lyria is active, otherwise generateAudio. Reuse the prompt the clip was originally generated from, and set songLengthSeconds again for a full song and lyrics again for a sung one. When the user wants the same thing changed ("less busy", "darker"), use inpaintAudioSelection over the whole clip, or only the bars they mean. Use switchTake to go back to an earlier take. Never add a second clip for a new version unless the user asks for one.`;
 
 export function buildAgentSystemPrompt(
   musicProviderId: MusicProviderId = "elevenlabs",
 ): string {
   const guidance =
     musicProviderId === "lyria"
-      ? LYRIA_MUSIC_GUIDANCE
+      ? LYRIA_MUSIC_GUIDANCE + LYRIA_PROMPT_GUIDANCE
       : ELEVENLABS_MUSIC_GUIDANCE;
   return SYSTEM_PROMPT.replace(
     "MUSIC_PROVIDER_GUIDANCE",
