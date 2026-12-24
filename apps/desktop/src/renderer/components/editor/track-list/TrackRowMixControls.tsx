@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { TrackVolumeControl } from "@/components/ui/editor-chrome";
 import { Slider } from "@/components/ui/slider";
 import {
@@ -17,6 +17,7 @@ import {
   TRACK_VOLUME_MIN_DB,
   trackVolumeDbToLinear,
 } from "@/lib/audio/track-volume";
+import { useDraftValue } from "@/hooks/useDraftValue";
 import type { StoreAction, Track } from "@/lib/project";
 import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
 import { getAutomationLane } from "@composer/desktop/shared/track-automation";
@@ -47,37 +48,30 @@ function baselineTooltip(
 }
 
 export function TrackRowMixControls({ track, dispatch, automationUi }: TrackRowMixControlsProps) {
-  const [draftVolumeDb, setDraftVolumeDb] = useState(() =>
-    linearTrackVolumeToDb(track.volume),
-  );
+  const {
+    value: shownVolumeDb,
+    setDraft: setDraftVolumeDb,
+    clearDraft: clearDraftVolume,
+  } = useDraftValue(linearTrackVolumeToDb(track.volume));
   const [isVolumeHovered, setIsVolumeHovered] = useState(false);
   const [isVolumeFocused, setIsVolumeFocused] = useState(false);
   const [isDraggingVolume, setIsDraggingVolume] = useState(false);
-  const isDraggingVolumeRef = useRef(false);
   const isVolumeTooltipOpen =
     isVolumeHovered || isVolumeFocused || isDraggingVolume;
 
-  useEffect(() => {
-    if (isDraggingVolumeRef.current) return;
-    setDraftVolumeDb(linearTrackVolumeToDb(track.volume));
-  }, [track.volume]);
-
   const beginVolumeDrag = (event: { stopPropagation: () => void }) => {
     stopRowOverlay(event);
-    isDraggingVolumeRef.current = true;
     setIsDraggingVolume(true);
   };
 
   const cancelVolumeDrag = () => {
-    isDraggingVolumeRef.current = false;
     setIsDraggingVolume(false);
-    setDraftVolumeDb(linearTrackVolumeToDb(track.volume));
+    clearDraftVolume();
   };
 
   const commitVolume = ([volumeDb]: number[]) => {
-    isDraggingVolumeRef.current = false;
     setIsDraggingVolume(false);
-    setDraftVolumeDb(volumeDb);
+    clearDraftVolume();
     dispatch({
       type: "SET_TRACK_VOLUME",
       trackId: track.id,
@@ -110,15 +104,12 @@ export function TrackRowMixControls({ track, dispatch, automationUi }: TrackRowM
             min={TRACK_VOLUME_MIN_DB}
             max={TRACK_VOLUME_MAX_DB}
             step={TRACK_VOLUME_DB_STEP}
-            value={[draftVolumeDb]}
+            value={[shownVolumeDb]}
             onValueChange={([volumeDb]) => setDraftVolumeDb(volumeDb)}
             onValueCommit={commitVolume}
             onPointerDown={beginVolumeDrag}
             onDoubleClick={stopRowOverlay}
-            onPointerUp={() => {
-              isDraggingVolumeRef.current = false;
-              setIsDraggingVolume(false);
-            }}
+            onPointerUp={() => setIsDraggingVolume(false)}
             onKeyDown={(event) => {
               event.stopPropagation();
               if (event.key === "Escape") {
@@ -128,15 +119,15 @@ export function TrackRowMixControls({ track, dispatch, automationUi }: TrackRowM
             }}
             onBlur={cancelVolumeDrag}
             aria-label={`${track.name} volume`}
-            aria-valuetext={formatTrackVolumeDb(draftVolumeDb)}
+            aria-valuetext={formatTrackVolumeDb(shownVolumeDb)}
           />
         </TooltipTrigger>
         <TooltipContent side="top" sideOffset={5}>
-          {baselineTooltip(track, "track.volume", automationUi) ?? formatTrackVolumeDb(draftVolumeDb)}
+          {baselineTooltip(track, "track.volume", automationUi) ?? formatTrackVolumeDb(shownVolumeDb)}
         </TooltipContent>
       </Tooltip>
       <span className="editor-track-volume-value" aria-hidden>
-        {formatTrackVolumeValue(draftVolumeDb)}
+        {formatTrackVolumeValue(shownVolumeDb)}
       </span>
       <PanKnob
         label={`${track.name} pan`}

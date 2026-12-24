@@ -67,6 +67,7 @@ export function OpenAiSettingsSection({
   }, [applyStatus]);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- only sets state once the main process answers
     void loadStatus().catch((error: unknown) => {
       setFeedback({
         tone: "error",

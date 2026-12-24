@@ -355,6 +355,7 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
       clearPollTimer();
       return;
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- fetches the profiles, and shows that they are loading
     void refresh(false);
     void loadSelection();
   }, [enabled, filter, refresh, loadSelection, clearPollTimer]);

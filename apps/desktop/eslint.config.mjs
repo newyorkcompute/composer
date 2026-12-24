@@ -1,6 +1,7 @@
 import css from "@eslint/css";
 import js from "@eslint/js";
 import { plugin as shadcn } from "@shadcn/lint";
+import reactHooks from "eslint-plugin-react-hooks";
 import { defineConfig, globalIgnores } from "eslint/config";
 import { tailwind4 } from "tailwind-csstree";
 import tseslint from "typescript-eslint";
@@ -38,6 +39,15 @@ export default defineConfig([
       "shadcn/require-static-classes": "error",
       "shadcn/no-unknown-classes": "error",
     },
+  },
+  {
+    // Copying props or state into more state renders twice and can go stale.
+    // Compute the value while rendering instead. React Doctor covers the other
+    // hook rules. https://react.dev/learn/you-might-not-need-an-effect
+    files: ["src/renderer/**/*.{ts,tsx}", "**/src/renderer/**/*.{ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    plugins: { "react-hooks": reactHooks },
+    rules: { "react-hooks/set-state-in-effect": "error" },
   },
   {
     // Design-system components own their appearance. The official setup

@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { Slider } from "@/components/ui/slider";
+import { useDraftValue } from "@/hooks/useDraftValue";
 import { useProjectContent } from "@/hooks/useProjectStore";
 import {
   formatTrackVolumeDb,
@@ -11,18 +11,8 @@ import {
 
 export function MasterVolume() {
   const { project, dispatch } = useProjectContent();
-  const [draft, setDraft] = useState(project.masterVolume);
-  const isDraggingRef = useRef(false);
-  const draftDb = linearTrackVolumeToDb(draft);
-
-  useEffect(() => {
-    if (!isDraggingRef.current) setDraft(project.masterVolume);
-  }, [project.masterVolume]);
-
-  const cancelDrag = () => {
-    isDraggingRef.current = false;
-    setDraft(project.masterVolume);
-  };
+  const { value, setDraft, clearDraft } = useDraftValue(project.masterVolume);
+  const valueDb = linearTrackVolumeToDb(value);
 
   return (
     <div className="editor-master-volume">
@@ -32,29 +22,25 @@ export function MasterVolume() {
         min={0}
         max={1}
         step={0.01}
-        value={[draft]}
+        value={[value]}
         onValueChange={([volume]) => setDraft(volume)}
         onValueCommit={([volume]) => {
-          isDraggingRef.current = false;
-          setDraft(volume);
+          clearDraft();
           dispatch({ type: "SET_MASTER_VOLUME", volume });
-        }}
-        onPointerDown={() => {
-          isDraggingRef.current = true;
         }}
         onKeyDown={(event) => {
           event.stopPropagation();
           if (event.key === "Escape") {
             event.preventDefault();
-            cancelDrag();
+            clearDraft();
           }
         }}
-        onBlur={cancelDrag}
+        onBlur={clearDraft}
         aria-label="Master volume"
-        aria-valuetext={formatTrackVolumeDb(draftDb)}
+        aria-valuetext={formatTrackVolumeDb(valueDb)}
       />
       <span className="editor-track-volume-value" aria-hidden>
-        {formatTrackVolumeValue(draftDb)}
+        {formatTrackVolumeValue(valueDb)}
       </span>
     </div>
   );
