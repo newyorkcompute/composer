@@ -107,6 +107,10 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.settingsGetMusicProvider),
     setMusicProvider: (providerId) =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsSetMusicProvider, providerId),
+    getInterfaceSize: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsGetInterfaceSize),
+    setInterfaceSize: (size) =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsSetInterfaceSize, size),
     getProjectsFolder: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsGetProjectsFolder),
     chooseProjectsFolder: () =>
