@@ -1,42 +1,37 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { addTap, TAP_PAUSE_MS, tempoFromTaps } from "@/lib/music/tap-tempo";
 
 /**
- * Tempo from tapping along. `onTempo` follows every tap, and `onDone` gets the result once
+ * Tempo from tapping along. `tempo` follows every tap, and `onDone` gets the result once
  * the tapping stops, so that a song that is playing changes tempo only once.
  */
-export function useTapTempo({
-  onTempo,
-  onDone,
-}: {
-  onTempo: (tempo: number) => void;
-  onDone: (tempo: number) => void;
-}) {
+export function useTapTempo(onDone: (tempo: number) => void) {
+  const [tempo, setTempo] = useState<number | null>(null);
   const tapsRef = useRef<number[]>([]);
   const timerRef = useRef<number | undefined>(undefined);
 
-  const cancel = useCallback(() => {
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
+
+  const cancel = () => {
     window.clearTimeout(timerRef.current);
     tapsRef.current = [];
-  }, []);
-
-  useEffect(() => cancel, [cancel]);
+    setTempo(null);
+  };
 
   const finish = () => {
-    const tempo = tempoFromTaps(tapsRef.current);
+    const tapped = tempoFromTaps(tapsRef.current);
     cancel();
-    if (tempo !== null) onDone(tempo);
+    if (tapped !== null) onDone(tapped);
   };
 
   const tap = (atMs: number) => {
     window.clearTimeout(timerRef.current);
     tapsRef.current = addTap(tapsRef.current, atMs);
-    const tempo = tempoFromTaps(tapsRef.current);
-    if (tempo !== null) onTempo(tempo);
+    setTempo(tempoFromTaps(tapsRef.current));
     timerRef.current = window.setTimeout(finish, TAP_PAUSE_MS);
   };
 
-  return { tap, finish, cancel };
+  return { tempo, tap, finish, cancel };
 }

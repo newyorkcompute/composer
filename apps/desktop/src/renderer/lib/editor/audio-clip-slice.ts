@@ -1,14 +1,8 @@
-import {
-  mapFileBeatsToSeconds,
-  projectSecondsPerBeat,
-} from "@composer/desktop/shared/audio-clip-playback-timing";
+import { projectSecondsPerBeat } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { MAX_CLIPS_PER_TRACK } from "@composer/desktop/shared/project-file";
-import { decodeMono } from "@/lib/audio/decode-mono";
 import { detectHits } from "@/lib/audio/detect-hits";
 import {
   expandedAudioClipIterations,
-  forwardSourceOffsetBeats,
-  sourceDurationForAudioClip,
   type AudioClip,
   type AudioTrack,
   type Beat,
@@ -17,6 +11,7 @@ import {
   type TrackId,
 } from "@/lib/project";
 import { splitAudioClipAtBeat } from "./clip-edit";
+import { readClipPass } from "./clip-pass-audio";
 
 /** Shorter pieces are fragments of a sound, not something to rearrange. */
 const MIN_SLICE_SECONDS = 0.04;
@@ -57,15 +52,11 @@ export async function hitCutBeats(
   clip: AudioClip,
   tempoBpm: number,
 ): Promise<Beat[]> {
-  const { mono, sampleRate } = await decodeMono(clip.assetPath);
-  const toSample = (beats: Beat) =>
-    Math.round(mapFileBeatsToSeconds(beats, tempoBpm, clip.alignment) * sampleRate);
-  const passBeats = sourceDurationForAudioClip(clip);
-  const start = forwardSourceOffsetBeats(clip);
-  const played = mono.subarray(toSample(start), toSample(start + passBeats));
-
-  const secondsPerBeat = mapFileBeatsToSeconds(1, tempoBpm, clip.alignment);
-  const hits = detectHits(played, sampleRate).map((seconds) => {
+  const { samples, sampleRate, passBeats, secondsPerBeat } = await readClipPass(
+    clip,
+    tempoBpm,
+  );
+  const hits = detectHits(samples, sampleRate).map((seconds) => {
     const beats = seconds / secondsPerBeat;
     return clip.reversedFromBeats === undefined ? beats : passBeats - beats;
   });

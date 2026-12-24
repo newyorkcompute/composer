@@ -50,9 +50,10 @@ import { TRY_AGAIN_REQUEST, type ChatRequest } from "@/lib/agent/chat-request";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ExternalPlanOpenRequest } from "@/hooks/useCompositionPlanEditorState";
 import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
-import { useAudioInpaintTarget } from "@/hooks/useAudioInpaintTarget";
-import { useAudioReferenceConditioningTarget } from "@/hooks/useAudioReferenceConditioningTarget";
-import { useAudioStemSeparationTarget } from "@/hooks/useAudioStemSeparationTarget";
+import { useClipTarget } from "@/hooks/useClipTarget";
+import { reconcileAudioInpaintTarget } from "@/lib/music/audio-inpaint-target";
+import { reconcileAudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-target";
+import { reconcileAudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-target";
 import { shouldAutoApplyAudio } from "@/lib/project/preview-apply";
 import { usePreviewActions, PreviewActionsProvider } from "@/hooks/PreviewActionsProvider";
 import { useEditorMcpBridge } from "@/hooks/useEditorMcpBridge";
@@ -94,20 +95,20 @@ function EditorAppInner() {
   const [audioGenerationTarget, setAudioGenerationTarget] =
     useState<AudioGenerationTarget | null>(null);
   const {
-    audioInpaintTarget,
-    openAudioInpaintTarget,
-    clearAudioInpaintTarget,
-  } = useAudioInpaintTarget();
+    target: audioInpaintTarget,
+    openTarget: openAudioInpaintTarget,
+    clearTarget: clearAudioInpaintTarget,
+  } = useClipTarget(reconcileAudioInpaintTarget);
   const {
-    audioReferenceConditioningTarget,
-    openAudioReferenceConditioningTarget,
-    clearAudioReferenceConditioningTarget,
-  } = useAudioReferenceConditioningTarget();
+    target: audioReferenceConditioningTarget,
+    openTarget: openAudioReferenceConditioningTarget,
+    clearTarget: clearAudioReferenceConditioningTarget,
+  } = useClipTarget(reconcileAudioReferenceConditioningTarget);
   const {
-    audioStemSeparationTarget,
-    openAudioStemSeparationTarget,
-    clearAudioStemSeparationTarget,
-  } = useAudioStemSeparationTarget();
+    target: audioStemSeparationTarget,
+    openTarget: openAudioStemSeparationTarget,
+    clearTarget: clearAudioStemSeparationTarget,
+  } = useClipTarget(reconcileAudioStemSeparationTarget);
   useEditorMcpBridge({
     audioStemSeparationTarget,
     audioReferenceConditioningTarget,
@@ -482,9 +483,9 @@ function EditorAppInner() {
                 footer={
                   <>
                     <MasterVolume />
-                    {audioClipEdits.problem && (
+                    {audioClipEdits.status && (
                       <span className="editor-arrangement-problem" role="status">
-                        {audioClipEdits.problem}
+                        {audioClipEdits.status}
                       </span>
                     )}
                     <ZoomControls />

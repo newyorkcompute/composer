@@ -22,6 +22,7 @@ import {
 } from "@/lib/project";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectStore } from "./useProjectStore";
+import { useTurnIntoNotes } from "./useTurnIntoNotes";
 
 const SLICE_PROBLEMS = {
   "no-cuts": "Nothing to slice there",
@@ -80,6 +81,11 @@ export function useAudioClipEdits() {
   const [problem, setProblem] = useState<{ text: string; project: Project } | null>(
     null,
   );
+  const reportProblem = useCallback(
+    (text: string, project: Project) => setProblem({ text, project }),
+    [],
+  );
+  const { turnIntoNotes, isFindingNotes } = useTurnIntoNotes(reportProblem);
 
   const updateClips = useCallback(
     (clipId: ClipId, update: (clip: AudioClip, tempoBpm: number) => AudioClip) => {
@@ -99,7 +105,7 @@ export function useAudioClipEdits() {
     (result: SlicePatchesResult) => {
       const { project } = latest.current;
       if (!result.ok) {
-        setProblem({ text: SLICE_PROBLEMS[result.reason], project });
+        reportProblem(SLICE_PROBLEMS[result.reason], project);
         return;
       }
       dispatch({ type: "COMMIT_PATCHES", patches: result.patches });
@@ -113,7 +119,7 @@ export function useAudioClipEdits() {
         },
       });
     },
-    [dispatch],
+    [dispatch, reportProblem],
   );
 
   const gridBeats = snapBeatsForMode(snapMode, project.timeSignature.beatsPerBar);
@@ -144,13 +150,10 @@ export function useAudioClipEdits() {
         if (latest.current.project !== project) return;
         commitSlices(buildSlicePatches(targets, project.tempo));
       } catch {
-        setProblem({
-          text: "Could not read this clip's audio",
-          project: latest.current.project,
-        });
+        reportProblem("Could not read this clip's audio", latest.current.project);
       }
     },
-    [commitSlices],
+    [commitSlices, reportProblem],
   );
 
   return {
@@ -163,7 +166,14 @@ export function useAudioClipEdits() {
         updateClips(clipId, (clip) => shiftPitch(clip, semitones)),
       [updateClips],
     ),
-    problem: problem?.project === project ? problem.text : null,
+    turnIntoNotes,
+    isFindingNotes,
+    /** What the last edit has to say, or null. */
+    status: isFindingNotes
+      ? "Finding the notes…"
+      : problem?.project === project
+        ? problem.text
+        : null,
   };
 }
 

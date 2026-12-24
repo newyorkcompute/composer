@@ -46,6 +46,15 @@ export function AudioEditorClipEdits({
       >
         Reverse
       </Button>
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        disabled={edits.isFindingNotes}
+        onClick={() => void edits.turnIntoNotes(clip.trackId, clip.id)}
+      >
+        Turn into notes
+      </Button>
       <div className="flex items-center gap-1" role="group" aria-label="Pitch">
         <Button
           type="button"

@@ -188,6 +188,37 @@ describe("LoopBrowserPanel", () => {
     expect(removeRoot).toHaveBeenCalledWith("/samples/kits");
   });
 
+  it("shows a folder once it is added", async () => {
+    const user = userEvent.setup();
+    listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
+    listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
+    render(<LoopBrowserPanel active />);
+    await screen.findByText("Kick 01");
+
+    const added = { path: "/samples/bass", name: "bass" };
+    addRoot.mockResolvedValue(added);
+    listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }, added]);
+    listEntries.mockResolvedValue({ entries: [kick, subLoop], truncated: false, rootCount: 2 });
+    await user.click(screen.getByRole("button", { name: "Add sample folder" }));
+
+    expect(await screen.findByText("Sub Loop")).toBeInTheDocument();
+    expect(screen.queryByText("Kick 01")).not.toBeInTheDocument();
+  });
+
+  it("stops the preview when a search hides its sample", async () => {
+    const user = userEvent.setup();
+    listRoots.mockResolvedValue([{ path: "/samples/kits", name: "kits" }]);
+    listEntries.mockResolvedValue({ entries: [kick], truncated: false, rootCount: 1 });
+    render(<LoopBrowserPanel active />);
+    await user.click(await screen.findByText("Kick 01"));
+    await waitFor(() => expect(previewMock.play).toHaveBeenCalled());
+    previewMock.stop.mockClear();
+
+    await user.type(screen.getByRole("textbox", { name: "Search samples" }), "bass");
+    expect(previewMock.stop).toHaveBeenCalled();
+    expect(screen.getByText("Select a sample to preview")).toBeInTheDocument();
+  });
+
   it("previews a sample and drags its library id", async () => {
     const user = userEvent.setup();
     listRoots.mockResolvedValue([

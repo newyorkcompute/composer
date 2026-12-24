@@ -50,6 +50,8 @@ type BrowserSelection =
   | { type: "instrument"; tag: SampleLibraryInstrumentTag }
   | { type: "location"; rootPath: string; directory: string };
 
+const ALL_SAMPLES: BrowserSelection = { type: "all" };
+
 function selectionKey(selection: BrowserSelection): string {
   switch (selection.type) {
     case "all":
@@ -391,22 +393,21 @@ function BrowserPreview({
   onPlay: (entry: SampleLibraryEntry) => void;
 }) {
   const [preview, setPreview] = useState(samplePreviewPlayer.snapshot);
-  const [peaks, setPeaks] = useState<Float32Array | null>(null);
+  const [loaded, setLoaded] = useState<{ entryId: string; peaks: Float32Array } | null>(
+    null,
+  );
+  const peaks = loaded && loaded.entryId === entry?.id ? loaded.peaks : null;
   useEffect(() => samplePreviewPlayer.subscribe(setPreview), []);
   useEffect(() => {
-    if (!entry) {
-      setPeaks(null);
-      return;
-    }
+    if (!entry) return;
     let cancelled = false;
-    setPeaks(null);
     void (async () => {
       try {
         const { data } = await window.composer.library.readFile(entry.id);
         const next = await loadPreviewPeaks(entry.id, data);
-        if (!cancelled) setPeaks(next);
+        if (!cancelled) setLoaded({ entryId: entry.id, peaks: next });
       } catch {
-        if (!cancelled) setPeaks(null);
+        if (!cancelled) setLoaded(null);
       }
     })();
     return () => {
@@ -489,7 +490,13 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
   );
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [selection, setSelection] = useState<BrowserSelection>({ type: "all" });
+  const [chosenSelection, setSelection] = useState<BrowserSelection>(ALL_SAMPLES);
+  // A folder that was removed, or is still being added, shows every sample.
+  const selection =
+    chosenSelection.type === "location" &&
+    !roots.some((root) => root.path === chosenSelection.rootPath)
+      ? ALL_SAMPLES
+      : chosenSelection;
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [previewVolume, setPreviewVolume] = useState(0.8);
   const previewRequestRef = useRef(0);
@@ -585,15 +592,6 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
     };
   }, []);
 
-  useEffect(() => {
-    if (
-      selection.type === "location" &&
-      !roots.some((root) => root.path === selection.rootPath)
-    ) {
-      setSelection({ type: "all" });
-    }
-  }, [roots, selection]);
-
   const filtered = useMemo(() => {
     const filters = filtersFor(selection);
     const directory = selection.type === "location" ? selection.directory : "";
@@ -616,12 +614,14 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
     setSelection({ type: "location", rootPath, directory });
   }, []);
 
+  const selectedEntry = useMemo(
+    () => filtered.find((entry) => entry.id === selectedId) ?? null,
+    [filtered, selectedId],
+  );
+  const hasSelectedEntry = selectedEntry !== null;
   useEffect(() => {
-    if (selectedId && !filtered.some((entry) => entry.id === selectedId)) {
-      setSelectedId(null);
-      samplePreviewPlayer.stop();
-    }
-  }, [filtered, selectedId]);
+    if (!hasSelectedEntry) samplePreviewPlayer.stop();
+  }, [hasSelectedEntry]);
 
   const handleAddFolder = useCallback(async () => {
     setError(null);
@@ -678,10 +678,6 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
   );
 
   const activeKey = selectionKey(selection);
-  const selectedEntry = useMemo(
-    () => entries.find((entry) => entry.id === selectedId) ?? null,
-    [entries, selectedId],
-  );
 
   return (
     <div className="editor-browser-panel">
@@ -739,7 +735,7 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
             <BrowserFilterChip
               selected={activeKey === "all"}
               label="All"
-              onClick={() => setSelection({ type: "all" })}
+              onClick={() => setSelection(ALL_SAMPLES)}
             />
             <BrowserFilterChip
               selected={activeKey === "kind:loop"}
@@ -800,7 +796,7 @@ export const LoopBrowserPanel = memo(function LoopBrowserPanel({ active }: { act
               filtered={filtered}
               search={search}
               selection={selection}
-              selectedId={selectedId}
+              selectedId={selectedEntry?.id ?? null}
               onDragStart={handleDragStart}
               onPreview={(entry) => void handlePreview(entry)}
             />
