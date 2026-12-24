@@ -2,6 +2,11 @@
 
 Add keys under **Settings → API keys**. They are encrypted with your operating system's storage, and saved keys are never sent back to the editor window. In development, you can copy `.env.example` to `.env` instead.
 
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="assets/screenshots/api-keys-light.png" />
+  <img src="assets/screenshots/api-keys-dark.png" alt="The API keys page in Settings, with a row each for OpenAI, Anthropic, Google and ElevenLabs" width="720" />
+</picture>
+
 ## Chat
 
 One menu in the message box picks the chat model and the music service. It lists the chat models of each service that has a key, and you can switch in the middle of a conversation. Until you pick one, Composer uses GPT-6.2 Sol, Gemini 4 Neon or Claude Opus 5.6, the first of these that has a key.
