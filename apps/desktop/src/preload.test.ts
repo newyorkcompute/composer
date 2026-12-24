@@ -88,6 +88,8 @@ describe("preload IPC bridge", () => {
     await api.library.importEntry("12345678", context);
     await api.chat.load();
     await api.chat.save(chat as never);
+    await api.chat.saveCheckpoint("m1", project as never);
+    await api.chat.loadCheckpoint("m1");
     await api.app.setHistoryState(history);
     await api.app.respondToClose(true);
 
@@ -135,6 +137,8 @@ describe("preload IPC bridge", () => {
       [IPC_CHANNELS.libraryImportEntry, "12345678", context],
       [IPC_CHANNELS.chatLoad],
       [IPC_CHANNELS.chatSave, chat],
+      [IPC_CHANNELS.chatSaveCheckpoint, "m1", project],
+      [IPC_CHANNELS.chatLoadCheckpoint, "m1"],
       [IPC_CHANNELS.menuSetHistoryState, history],
       [IPC_CHANNELS.closeResponse, true],
     ]);

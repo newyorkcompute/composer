@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ZodError } from "zod";
 
+import { DEMO_PROJECT } from "../../renderer/lib/project";
 import { IPC_CHANNELS } from "../../shared/ipc";
 
 const handlers = new Map<string, (...args: unknown[]) => unknown>();
@@ -16,6 +17,8 @@ vi.mock("electron", () => ({
 const trustedWindow = vi.fn();
 const load = vi.fn();
 const save = vi.fn();
+const saveCheckpoint = vi.fn();
+const loadCheckpoint = vi.fn();
 
 const CHAT = {
   version: 1 as const,
@@ -37,7 +40,7 @@ describe("registerChatIpcHandlers", () => {
     trustedWindow.mockReturnValue({ id: "main" });
 
     const { registerChatIpcHandlers } = await import("./registerChatIpcHandlers");
-    registerChatIpcHandlers(trustedWindow, { load, save } as never);
+    registerChatIpcHandlers(trustedWindow, { load, save, saveCheckpoint, loadCheckpoint } as never);
   });
 
   it("loads the stored chat for a trusted renderer", async () => {
@@ -68,6 +71,22 @@ describe("registerChatIpcHandlers", () => {
       }),
     ).rejects.toBeInstanceOf(ZodError);
     expect(save).not.toHaveBeenCalled();
+  });
+
+  it("saves and loads a song state, but only by a plain id", async () => {
+    loadCheckpoint.mockReturnValue(DEMO_PROJECT);
+    await invoke(IPC_CHANNELS.chatSaveCheckpoint, "m1", DEMO_PROJECT);
+    expect(saveCheckpoint).toHaveBeenCalledWith("m1", DEMO_PROJECT);
+    await expect(invoke(IPC_CHANNELS.chatLoadCheckpoint, "m1")).resolves.toEqual(DEMO_PROJECT);
+
+    for (const id of ["../m1", "a/b", ""]) {
+      await expect(
+        invoke(IPC_CHANNELS.chatSaveCheckpoint, id, DEMO_PROJECT),
+      ).rejects.toBeInstanceOf(ZodError);
+      await expect(invoke(IPC_CHANNELS.chatLoadCheckpoint, id)).rejects.toBeInstanceOf(ZodError);
+    }
+    expect(saveCheckpoint).toHaveBeenCalledOnce();
+    expect(loadCheckpoint).toHaveBeenCalledOnce();
   });
 
   it("rejects untrusted chat load and save", async () => {

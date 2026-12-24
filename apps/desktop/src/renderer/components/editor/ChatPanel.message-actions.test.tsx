@@ -16,6 +16,10 @@ const chat = vi.hoisted(() => ({
   retryLastTurn: vi.fn(),
   stop: vi.fn(),
   clearError: vi.fn(),
+  canGoBackTo: (id: string) => id === "1",
+  goBackTo: vi.fn(),
+  undone: null as unknown,
+  bringBackUndone: vi.fn(),
 }));
 
 vi.mock("@/hooks/useComposerChat", () => ({ useComposerChat: () => ({ ...chat }) }));
@@ -67,6 +71,7 @@ describe("chat message actions", () => {
     chat.messages = [words("1", "user", "Add drums"), words("2", "assistant", "Which **kind**?")];
     chat.error = undefined;
     chat.isBusy = false;
+    chat.undone = null;
     chat.retryLastTurn.mockReset();
   });
 
@@ -107,5 +112,39 @@ describe("chat message actions", () => {
     const bar = screen.getByText("The network is down").parentElement!;
     await user.click(within(bar).getByRole("button", { name: "Retry" }));
     expect(chat.retryLastTurn).toHaveBeenCalledOnce();
+  });
+
+  it("goes back to before a request and puts its words in the box", async () => {
+    chat.goBackTo.mockResolvedValue(true);
+    const user = renderPanel();
+    await user.click(button("Go back to before this")!);
+    expect(chat.goBackTo).toHaveBeenCalledExactlyOnceWith("1");
+    expect(screen.getByLabelText("Composer prompt")).toHaveValue("Add drums");
+  });
+
+  it("leaves the box empty when going back failed", async () => {
+    chat.goBackTo.mockResolvedValue(false);
+    const user = renderPanel();
+    await user.click(button("Go back to before this")!);
+    expect(screen.getByLabelText("Composer prompt")).toHaveValue("");
+  });
+
+  it("offers no way back while a reply is on its way", () => {
+    chat.isBusy = true;
+    renderPanel();
+    expect(button("Go back to before this")).toBeDisabled();
+  });
+
+  it("shows what going back took out, and brings it back", async () => {
+    chat.undone = { messages: chat.messages, changes: ["Removed track “Drums”"] };
+    chat.messages = [];
+    const user = renderPanel();
+    const card = within(screen.getByRole("region", { name: "Undone requests" }));
+    expect(card.getByText("You went back to before “Add drums”")).toBeVisible();
+    expect(card.getByText("Removed track “Drums”")).toBeVisible();
+    await user.click(card.getByRole("button", { name: "Show 1 undone request" }));
+    expect(card.getByRole("listitem")).toHaveTextContent("Add drums");
+    await user.click(card.getByRole("button", { name: "Bring it all back" }));
+    expect(chat.bringBackUndone).toHaveBeenCalledOnce();
   });
 });

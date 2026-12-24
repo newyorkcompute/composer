@@ -2,7 +2,7 @@
 
 import type { ReactNode, Ref } from "react";
 import type { UIMessage } from "ai";
-import { ArrowUp, Square } from "lucide-react";
+import { ArrowUp, Square, Undo2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -65,10 +65,15 @@ export function UserMessageBubble({
   message,
   disabled,
   onEdit,
+  goBackDisabled,
+  onGoBack,
 }: {
   message: UIMessage;
   disabled?: boolean;
   onEdit?: (text: string) => void;
+  goBackDisabled?: boolean;
+  /** Returns the song to how it was before this message. */
+  onGoBack?: (text: string) => void;
 }) {
   let text = "";
   for (const part of message.parts) {
@@ -85,7 +90,21 @@ export function UserMessageBubble({
         <Bubble variant="secondary" align="end">
           <BubbleContent>{text}</BubbleContent>
         </Bubble>
-        <ChatMessageActions text={text} disabled={disabled} onEdit={onEdit} />
+        <div data-slot="message-footer" className="flex items-center gap-2">
+          <ChatMessageActions text={text} disabled={disabled} onEdit={onEdit} />
+          {onGoBack && (
+            <Button
+              type="button"
+              variant="quiet"
+              size="xs"
+              disabled={goBackDisabled}
+              onClick={() => onGoBack(text)}
+            >
+              <Undo2 data-icon="inline-start" />
+              Go back to before this
+            </Button>
+          )}
+        </div>
       </MessageContent>
     </Message>
   );

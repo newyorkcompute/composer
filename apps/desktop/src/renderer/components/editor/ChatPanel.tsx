@@ -1,7 +1,6 @@
 "use client";
 
 import { memo, useEffect, useEffectEvent, useRef } from "react";
-import { Button } from "@/components/ui/button";
 import {
   MessageScroller,
   MessageScrollerProvider,
@@ -15,8 +14,10 @@ import type { ChatRequest } from "@/lib/agent/chat-request";
 import { cn } from "@/lib/utils";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
+import { ChatErrorBar } from "./ChatErrorBar";
 import { ChatMessageLog } from "./ChatMessageLog";
 import { ChatPreviewControls } from "./ChatPreviewControls";
+import { ChatUndoneCard } from "./ChatUndoneCard";
 import { ModelPicker } from "./ModelPicker";
 import { MusicGenerationProgressMarker } from "./MusicGenerationProgress";
 import {
@@ -123,6 +124,14 @@ export const ChatPanel = memo(function ChatPanel({
     }
     promptRef.current?.focus();
   };
+  const { undone } = viewModel;
+  const handleGoBack = async (messageId: string, text: string) => {
+    if (await viewModel.goBackTo(messageId)) handleEdit(text);
+  };
+  const handleBringBack = async (request: string) => {
+    if (!(await viewModel.bringBackUndone())) return;
+    if (viewModel.prompt.trim() === request) viewModel.setPrompt("");
+  };
   const isAgentLoading = availability.status === "loading";
   useEffect(() => {
     if (chatRequest && !isAgentLoading) handleChatRequest(chatRequest);
@@ -143,11 +152,26 @@ export const ChatPanel = memo(function ChatPanel({
             isBusy={viewModel.isBusy}
             showThinking={viewModel.showThinking}
             onSuggestionSelect={guardedHandleSend}
+            footer={
+              undone && (
+                <ChatUndoneCard
+                  undone={undone}
+                  disabled={!viewModel.canRestoreSong}
+                  onBringBack={(request) => void handleBringBack(request)}
+                />
+              )
+            }
             renderUserMessage={(message) => (
               <UserMessageBubble
                 message={message}
                 disabled={inputDisabled}
                 onEdit={handleEdit}
+                goBackDisabled={!viewModel.canRestoreSong}
+                onGoBack={
+                  viewModel.canGoBackTo(message.id)
+                    ? (text) => void handleGoBack(message.id, text)
+                    : undefined
+                }
               />
             )}
             renderAssistantMessage={(message) => (
@@ -170,22 +194,17 @@ export const ChatPanel = memo(function ChatPanel({
       </MessageScrollerProvider>
 
       {viewModel.error && (
-        <div className="flex items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-destructive">
-          <span className="min-w-0 flex-1">{viewModel.error.message}</span>
-          {handleRetry && (
-            <Button type="button" variant="outline" size="xs" onClick={handleRetry}>
-              Retry
-            </Button>
-          )}
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            onClick={viewModel.clearError}
-          >
-            Dismiss
-          </Button>
-        </div>
+        <ChatErrorBar
+          message={viewModel.error.message}
+          onRetry={handleRetry}
+          onDismiss={viewModel.clearError}
+        />
+      )}
+      {viewModel.restoreError && (
+        <ChatErrorBar
+          message={viewModel.restoreError}
+          onDismiss={viewModel.clearRestoreError}
+        />
       )}
 
       {viewModel.preview && (

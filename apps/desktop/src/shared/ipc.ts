@@ -28,7 +28,7 @@ import type {
   AgentStreamRequest,
 } from "./agent-chat";
 import { AGENT_IPC_CHANNELS } from "./agent-chat";
-import type { StoredChat } from "./chat-file";
+import type { LoadedChat, StoredChat } from "./chat-file";
 import type {
   McpServerStatus,
   McpToolCallRequest,
@@ -149,6 +149,8 @@ export const IPC_CHANNELS = {
   closeResponse: "app:close-response",
   chatLoad: "chat:load",
   chatSave: "chat:save",
+  chatSaveCheckpoint: "chat:save-checkpoint",
+  chatLoadCheckpoint: "chat:load-checkpoint",
   mcpGetStatus: "mcp:get-status",
   mcpSetReady: "mcp:set-ready",
   mcpToolCall: "mcp:tool-call",
@@ -419,8 +421,11 @@ export interface ComposerDesktopApi {
     respondToClose(saved: boolean): Promise<void>;
   };
   chat: {
-    load(): Promise<StoredChat | null>;
+    load(): Promise<LoadedChat | null>;
     save(chat: StoredChat): Promise<boolean>;
+    /** Keeps a state of the song in its folder, for `loadCheckpoint` with the same id. */
+    saveCheckpoint(id: string, project: Project): Promise<void>;
+    loadCheckpoint(id: string): Promise<Project | null>;
   };
   mcp: {
     status(): Promise<McpServerStatus>;

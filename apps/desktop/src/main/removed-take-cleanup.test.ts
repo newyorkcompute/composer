@@ -9,6 +9,7 @@ import {
   type Project,
 } from "../renderer/lib/project";
 import { createProjectFile } from "../shared/project-file";
+import { writeCheckpoint } from "./chat-checkpoints";
 import { createManualBackupFilename } from "./project-manual-backup";
 import { deleteRemovedTakes } from "./removed-take-cleanup";
 
@@ -68,6 +69,16 @@ describe("deleteRemovedTakes", () => {
       "unlisted.wav",
     ]);
     expect(cleaned).not.toHaveProperty("removedTakeAssets");
+  });
+
+  it("keeps a file while the chat can go back to a song that plays it", async () => {
+    await writeCheckpoint(directory, "m1", projectPlaying("assets/removed.wav"));
+    const cleaned = await deleteRemovedTakes(directory, {
+      ...projectPlaying("assets/playing.wav"),
+      removedTakeAssets: ["assets/removed.wav", "assets/other.wav"],
+    });
+    expect((await files()).sort()).toEqual(["playing.wav", "removed.wav", "unlisted.wav"]);
+    expect(cleaned.removedTakeAssets).toEqual(["assets/removed.wav"]);
   });
 
   it("keeps a file while a backup still plays it", async () => {

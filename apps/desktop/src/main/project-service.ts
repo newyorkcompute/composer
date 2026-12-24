@@ -55,6 +55,7 @@ import {
 } from "./projects-folder";
 import { runManualSaveWithBackup } from "./project-manual-backup";
 import { readProjectViewState, VIEW_STATE_FILENAME } from "./project-view-state";
+import { copyChatFiles } from "./chat-store";
 import { deleteRemovedTakes } from "./removed-take-cleanup";
 import {
   collectReferencedAudioAssetPaths,
@@ -235,6 +236,11 @@ export class ProjectService {
     });
   }
 
+  /** Runs between other file operations, in the folder the open project works from, saved or not. */
+  withProjectFolder<T>(task: (directory: string) => Promise<T>): Promise<T> {
+    return this.enqueueOperation(() => task(this.assetRoot));
+  }
+
   getCurrentProjectDirectory(): string | null {
     return this.currentProjectDirectory;
   }
@@ -404,6 +410,7 @@ export class ProjectService {
       const oldAssetRoot = this.assetRoot;
       await mkdir(targetDirectory, { recursive: true });
       await this.copyAssets(oldAssetRoot, targetDirectory);
+      await copyChatFiles(oldAssetRoot, targetDirectory);
       this.currentProjectDirectory = targetDirectory;
       this.assetRoot = targetDirectory;
       this.migrateStagedAssets(

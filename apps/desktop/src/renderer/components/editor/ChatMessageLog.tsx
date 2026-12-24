@@ -22,6 +22,8 @@ interface ChatMessageLogProps {
   messages: UIMessage[];
   isBusy: boolean;
   showThinking: boolean;
+  /** Shown after the last message. */
+  footer?: ReactNode;
   onSuggestionSelect: (suggestion: string) => void;
   renderUserMessage: (message: UIMessage) => ReactNode;
   renderAssistantMessage: (message: UIMessage) => ReactNode;
@@ -31,6 +33,7 @@ export function ChatMessageLog({
   messages,
   isBusy,
   showThinking,
+  footer,
   onSuggestionSelect,
   renderUserMessage,
   renderAssistantMessage,
@@ -43,7 +46,7 @@ export function ChatMessageLog({
           role="log"
           aria-live="polite"
         >
-          {messages.length === 0 ? (
+          {messages.length === 0 && !footer ? (
             <div className="flex min-h-full flex-col items-center justify-center gap-4 py-8 text-center">
               <div className="grid max-w-sm gap-1">
                 <p className="text-sm font-medium">Composer</p>
@@ -87,6 +90,8 @@ export function ChatMessageLog({
               return null;
             })
           )}
+
+          {footer && <MessageScrollerItem>{footer}</MessageScrollerItem>}
 
           {showThinking && (
             <MessageScrollerItem>

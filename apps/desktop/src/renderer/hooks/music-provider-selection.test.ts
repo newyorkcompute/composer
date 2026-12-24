@@ -124,6 +124,8 @@ function createComposerMock(): ComposerDesktopApi {
     chat: {
       load: vi.fn(),
       save: vi.fn(),
+      saveCheckpoint: vi.fn(),
+      loadCheckpoint: vi.fn(),
     },
     mcp: {
       status: vi.fn(),

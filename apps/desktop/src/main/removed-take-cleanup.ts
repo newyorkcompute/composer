@@ -3,13 +3,13 @@ import path from "node:path";
 
 import type { Project } from "../renderer/lib/project";
 import { parseProjectFile } from "../shared/project-file";
+import { checkpointsDirectory } from "./chat-checkpoints";
 import { deleteProjectAsset } from "./project-asset-write";
 import { manualBackupDirectory } from "./project-manual-backup";
 import { collectReferencedAudioAssetPaths } from "./recovery-autosave";
 
-/** Audio the project's backups play. Throws if any backup cannot be read. */
-async function assetsUsedByBackups(projectDirectory: string): Promise<string[]> {
-  const directory = manualBackupDirectory(projectDirectory);
+/** Audio that the song files in a directory play. Throws if any cannot be read. */
+async function assetsUsedIn(directory: string): Promise<string[]> {
   const names = await readdir(directory).catch((error: NodeJS.ErrnoException) => {
     if (error.code === "ENOENT") return [];
     throw error;
@@ -28,7 +28,8 @@ async function assetsUsedByBackups(projectDirectory: string): Promise<string[]> 
 
 /**
  * Deletes the files of takes the user removed. Runs when a project opens, because
- * undo cannot bring a take back after that. Files a backup still plays are kept.
+ * undo cannot bring a take back after that. Files are kept while a backup plays them,
+ * or a state of the song that the chat can go back to.
  */
 export async function deleteRemovedTakes(
   projectDirectory: string,
@@ -39,11 +40,15 @@ export async function deleteRemovedTakes(
   try {
     const inUse = new Set(collectReferencedAudioAssetPaths(project));
     const removed = removedTakeAssets.filter((asset) => !inUse.has(asset));
-    const inBackups = new Set(await assetsUsedByBackups(projectDirectory));
-    const kept = removed.filter((asset) => inBackups.has(asset));
+    const olderVersions = [
+      manualBackupDirectory(projectDirectory),
+      checkpointsDirectory(projectDirectory),
+    ];
+    const inOlderVersions = new Set((await Promise.all(olderVersions.map(assetsUsedIn))).flat());
+    const kept = removed.filter((asset) => inOlderVersions.has(asset));
     await Promise.all(
       removed
-        .filter((asset) => !inBackups.has(asset))
+        .filter((asset) => !inOlderVersions.has(asset))
         .map((asset) => deleteProjectAsset(projectDirectory, asset)),
     );
     return kept.length > 0 ? { ...rest, removedTakeAssets: kept } : rest;

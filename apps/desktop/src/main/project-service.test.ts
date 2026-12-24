@@ -28,6 +28,7 @@ vi.mock("electron", () => ({
 
 import { DEMO_PROJECT } from "../renderer/lib/project";
 import { MAX_IMPORT_FILE_BYTES } from "../shared/import-limits";
+import { ChatStore } from "./chat-store";
 import { createTestProjectService } from "../test/project-service";
 
 const tempDirs: string[] = [];
@@ -272,5 +273,37 @@ describe("ProjectService asset operation serialization", () => {
     // Generation 1 is stale now, but still identifies this exact staged asset.
     await service.deleteStagedAsset(imported.assetPath, 1);
     await expect(readFile(copiedPath)).rejects.toThrow();
+  });
+});
+
+describe("ProjectService chat files", () => {
+  it("takes the chat and its song states along when an unsaved song is saved", async () => {
+    const userData = await makeTempDir();
+    const target = path.join(await makeTempDir(), "Song");
+    const replaced = path.join(target, ".composer-checkpoints", "old.composer");
+    await mkdir(path.dirname(replaced), { recursive: true });
+    await writeFile(replaced, "{}");
+    const service = createTestProjectService(userData);
+    await service.initialize();
+    const chat = new ChatStore((task) => service.withProjectFolder(task));
+    await chat.saveCheckpoint("m1", DEMO_PROJECT);
+    await chat.save({
+      version: 1,
+      chatId: DEMO_PROJECT.id,
+      updatedAt: "2026-12-24T00:00:00.000Z",
+      messages: [{ id: "m1", role: "user", parts: [{ type: "text", text: "Add bass" }] }],
+    });
+
+    showSaveDialog.mockResolvedValue({ canceled: false, filePath: target });
+    await service.saveAs({} as never, DEMO_PROJECT);
+    await service.startNew();
+    await expect(chat.load()).resolves.toBeNull();
+
+    await service.openPath(path.join(target, "project.composer"));
+    await expect(chat.load()).resolves.toMatchObject({
+      messages: [{ id: "m1" }],
+      checkpointIds: ["m1"],
+    });
+    await expect(chat.loadCheckpoint("m1")).resolves.toEqual(DEMO_PROJECT);
   });
 });

@@ -25,6 +25,7 @@ import { clearTrackedMusicProgress } from "@/lib/music/music-ipc";
 import { clearPreviewRegistryOnProjectLoad } from "@/lib/preview/preview-actions";
 import { setComposerChatBusy } from "@/lib/preview/composer-chat-activity";
 import { useProjectStore } from "@/hooks/useProjectStore";
+import { useSongCheckpoints, type UndoneRequests } from "@/hooks/useSongCheckpoints";
 
 export interface ComposerChatHelpers {
   messages: UIMessage[];
@@ -34,6 +35,15 @@ export interface ComposerChatHelpers {
   sendChatMessage(text: string, contextRefs?: AgentContextRef[]): void;
   /** Runs the last request again, in place of its reply. */
   retryLastTurn(contextRefs?: AgentContextRef[]): void;
+  /** Whether the song can return to how it was before this message. */
+  canGoBackTo(messageId: string): boolean;
+  /** Returns the song and the chat to before a message. Resolves to whether that worked. */
+  goBackTo(messageId: string): Promise<boolean>;
+  /** What going back took out, until the next request. */
+  undone: UndoneRequests | null;
+  bringBackUndone(): Promise<boolean>;
+  restoreError: string | null;
+  clearRestoreError(): void;
   stop(): void;
   clearError(): void;
 }
@@ -134,6 +144,14 @@ export function useComposerChat(
 
   const { sendMessage, regenerate, stop, clearError, status, messages, error, setMessages } =
     chat;
+  const checkpoints = useSongCheckpoints({
+    storeRef,
+    generationRef,
+    dispatch,
+    messages,
+    setMessages,
+  });
+  const { reset: resetCheckpoints, save: saveCheckpoint, forgetUndone, undone } = checkpoints;
 
   // Persist chat history as a chat.json sidecar in the project directory.
   // Reload whenever the project session changes (open/new project).
@@ -149,22 +167,22 @@ export function useComposerChat(
       .load()
       .then((stored) => {
         if (cancelled || loadedKeyRef.current !== persistenceKey) return;
-        setMessages(
-          stored && stored.chatId === projectId
-            ? (stored.messages as UIMessage[])
-            : [],
-        );
+        const loaded = stored?.chatId === projectId ? stored : null;
+        setMessages((loaded?.messages ?? []) as UIMessage[]);
+        resetCheckpoints(loaded);
       })
       .catch(() => {
-        if (!cancelled) setMessages([]);
+        if (cancelled) return;
+        setMessages([]);
+        resetCheckpoints(null);
       });
     return () => {
       cancelled = true;
     };
-  }, [persistenceKey, projectId, setMessages]);
+  }, [persistenceKey, projectId, resetCheckpoints, setMessages]);
 
   useEffect(() => {
-    if (status !== "ready" || messages.length === 0) return;
+    if (status !== "ready" || (messages.length === 0 && !undone)) return;
     if (loadedKeyRef.current !== persistenceKey) return;
     const timeout = window.setTimeout(() => {
       void window.composer.chat
@@ -173,13 +191,12 @@ export function useComposerChat(
           chatId: projectId,
           updatedAt: new Date().toISOString(),
           messages: messages as StoredChat["messages"],
+          ...(undone && { undone: undone as StoredChat["undone"] }),
         })
-        .catch(() => {
-          // Unsaved projects have no sidecar; ignore.
-        });
+        .catch(console.error);
     }, 1000);
     return () => window.clearTimeout(timeout);
-  }, [messages, persistenceKey, projectId, status]);
+  }, [messages, persistenceKey, projectId, status, undone]);
 
   // The SDK can briefly report ready between automatic tool continuations.
   const [turnPending, setTurnPending] = useState(false);
@@ -189,15 +206,23 @@ export function useComposerChat(
       contextRefs?: AgentContextRef[],
     ) => {
       setTurnPending(true);
+      forgetUndone();
       const body = contextRefs?.length ? { contextRefs } : {};
       void start({ body }).finally(() => setTurnPending(false));
     },
-    [],
+    [forgetUndone],
   );
   const sendChatMessage = useCallback(
-    (text: string, contextRefs?: AgentContextRef[]) =>
-      runTurn((options) => sendMessage({ text }, options), contextRefs),
-    [runTurn, sendMessage],
+    (text: string, contextRefs?: AgentContextRef[]) => {
+      const id = crypto.randomUUID();
+      saveCheckpoint(id);
+      runTurn(
+        (options) =>
+          sendMessage({ id, role: "user", parts: [{ type: "text", text }] }, options),
+        contextRefs,
+      );
+    },
+    [runTurn, saveCheckpoint, sendMessage],
   );
   const retryLastTurn = useCallback(
     (contextRefs?: AgentContextRef[]) => runTurn(regenerate, contextRefs),
@@ -218,6 +243,16 @@ export function useComposerChat(
     isBusy,
     sendChatMessage,
     retryLastTurn,
+    canGoBackTo: (messageId) => checkpoints.ids.has(messageId),
+    goBackTo: async (messageId) => {
+      const isBack = await checkpoints.goBack(messageId);
+      if (isBack) clearError();
+      return isBack;
+    },
+    undone,
+    bringBackUndone: checkpoints.bringBack,
+    restoreError: checkpoints.error,
+    clearRestoreError: checkpoints.clearError,
     stop: () => {
       cancelTrackedMusicRequests();
       clearTrackedMusicProgress();

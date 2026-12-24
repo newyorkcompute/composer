@@ -200,6 +200,17 @@ export const SCENES = [
     shows: find("button", "Hide Composer"),
   },
   {
+    id: "chat-went-back",
+    // The audit's key is not real, so the request is stopped instead of answered.
+    open: async (page) => {
+      await press(page, "button", "Send message");
+      await press(page, "button", "Stop generation");
+      await press(page, "button", "Go back to before this");
+      await press(page, "button", "Show 1 undone request");
+    },
+    shows: find("button", "Bring it all back"),
+  },
+  {
     id: "model-menu",
     open: (page) => press(page, "button", "Models: Gemini 4 Neon · Lyria"),
     shows: find("menuitemradio", "Gemini Helium"),
