@@ -2,104 +2,24 @@
 
 import type { ReactNode, Ref } from "react";
 import type { UIMessage } from "ai";
-import { ArrowUp, Check, Square } from "lucide-react";
+import { ArrowUp, Square } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Message, MessageContent, MessageGroup } from "@/components/ui/message";
 import { Bubble, BubbleContent } from "@/components/ui/bubble";
-import { Marker, MarkerContent, MarkerIcon } from "@/components/ui/marker";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { AgentContextRef } from "../../../shared/agent-chat";
-import { isToolRunning, toolNameOfPart } from "@/lib/agent/tool-parts";
+import { readToolStep } from "@/lib/agent/tool-parts";
 import type { Track } from "@/lib/project";
 import { AGENT_AVAILABILITY_MESSAGE_ID } from "./AgentAvailabilityBanner";
 import { ChatMarkdown } from "./ChatMarkdown";
-import { ToolElapsedTime } from "./ToolElapsedTime";
+import { ChatToolStep } from "./ChatToolStep";
 import { ChatContextChips } from "./ChatContextChips";
 import { ChatMusicProviderPicker } from "./ChatMusicProviderPicker";
-
-const TOOL_LABELS: Record<string, string> = {
-  getProjectOverview: "Reading project",
-  getMidiNotes: "Reading MIDI",
-  editNotes: "Editing notes",
-  writeMidi: "Writing MIDI",
-  // Tools that older saved chats used.
-  generateMidiChords: "Writing MIDI chords",
-  generateMidiBass: "Writing MIDI bass",
-  generateMidiDrums: "Writing MIDI drums",
-  generateMidiMelody: "Writing a MIDI melody",
-  generateMidiDropPack: "Writing a MIDI drop pack",
-  generateChords: "Writing MIDI chords",
-  generateBass: "Writing MIDI bass",
-  generateDrums: "Writing MIDI drums",
-  generateMelodyContinuation: "Writing a MIDI melody",
-  generateDropPack: "Writing a MIDI drop pack",
-  generateAudio: "Composing audio",
-  draftCompositionPlan: "Drafting composition plan",
-  generateAudioFromPlan: "Composing full arrangement",
-  inpaintAudioSelection: "Regenerating audio selection",
-  generateAudioWithReference: "Generating audio with reference conditioning",
-  listenToAudio: "Listening",
-  addLayer: "Writing a layer that fits",
-  switchTake: "Switching takes",
-  separateAudioStems: "Separating audio stems",
-  createTrack: "Creating track",
-  repeatClips: "Repeating clips",
-  moveClips: "Moving clips",
-  deleteClips: "Deleting clips",
-  renameClip: "Renaming clip",
-  splitClips: "Splitting clips",
-  trimClip: "Trimming clip",
-  moveClipsToTrack: "Moving clips to track",
-  setTrackMute: "Updating track mute",
-  setTrackSolo: "Updating track solo",
-  mixTracks: "Adjusting the mix",
-  groupTracks: "Grouping tracks",
-  addSharedEffect: "Adding a shared effect",
-  removeGroupOrEffect: "Adjusting the mix",
-  addSection: "Editing sections",
-  updateSection: "Editing sections",
-  removeSection: "Editing sections",
-  setTempo: "Setting tempo",
-  setKey: "Setting key",
-  setScale: "Setting scale",
-};
-
-function ToolMarker({
-  part,
-  partKey,
-}: {
-  part: UIMessage["parts"][number];
-  partKey: string;
-}) {
-  const toolName = toolNameOfPart(part);
-  if (!toolName || !("state" in part)) return null;
-
-  const label = TOOL_LABELS[toolName] ?? toolName;
-  const state = part.state as string;
-  const isInProgress = isToolRunning(part);
-  const isDone = state === "output-available";
-  const isError = state === "output-error";
-  const errorText = isError && "errorText" in part ? part.errorText : undefined;
-
-  return (
-    <Marker key={partKey} caption>
-      {isDone && (
-        <MarkerIcon>
-          <Check className="size-3.5 text-muted-foreground" />
-        </MarkerIcon>
-      )}
-      <MarkerContent shimmer={isInProgress} tone={isError ? "destructive" : undefined}>
-        {isError && errorText ? `${label}: ${errorText}` : label}
-      </MarkerContent>
-      {isInProgress && <ToolElapsedTime toolName={toolName} />}
-    </Marker>
-  );
-}
 
 export function AssistantMessageParts({ message }: { message: UIMessage }) {
   return (
@@ -116,11 +36,8 @@ export function AssistantMessageParts({ message }: { message: UIMessage }) {
           return null;
         }
 
-        if (toolNameOfPart(part)) {
-          return <ToolMarker key={partKey} part={part} partKey={partKey} />;
-        }
-
-        return null;
+        const step = readToolStep(part);
+        return step && <ChatToolStep key={partKey} step={step} />;
       })}
     </MessageGroup>
   );

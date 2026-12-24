@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { UIMessage } from "ai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -18,6 +18,15 @@ const runningTool = (name: string) =>
     toolCallId: "call",
     state: "input-available",
     input: {},
+  }) as UIMessage["parts"][number];
+
+const finishedTool = (output: unknown) =>
+  ({
+    type: "tool-mixTracks",
+    toolCallId: "call",
+    state: "output-available",
+    input: {},
+    output,
   }) as UIMessage["parts"][number];
 
 describe("AssistantMessageParts", () => {
@@ -42,5 +51,31 @@ describe("AssistantMessageParts", () => {
     act(() => vi.advanceTimersByTime(65_000));
     expect(screen.getByText(/usually about a minute/)).toBeVisible();
     expect(screen.getByText("1:05")).toBeVisible();
+  });
+
+  it("opens a step to show what it changed", () => {
+    renderParts(finishedTool({ ok: true, changes: ["Bass: volume 0.0 dB → −3.0 dB"] }));
+    const step = screen.getByRole("button", { name: "Adjusting the mix" });
+    expect(screen.queryByText(/Bass: volume/)).toBeNull();
+    fireEvent.click(step);
+    expect(step).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByText("Bass: volume 0.0 dB → −3.0 dB")).toBeVisible();
+  });
+
+  it.each([
+    [{ ok: false, error: "Track not found" }, "Didn’t work", "Track not found"],
+    [{ status: "music-provider-error", message: "Out of credits" }, "Didn’t work", "Out of credits"],
+    [{ status: "cancelled", reason: "It was stopped." }, "Stopped", "It was stopped."],
+    [{ status: "confirmation-required", message: "Costs $0.20" }, "Needs your OK", "Costs $0.20"],
+  ])("says so when a step did not go through: %o", (output, status, why) => {
+    renderParts(finishedTool(output));
+    fireEvent.click(screen.getByRole("button", { name: `Adjusting the mix ${status}` }));
+    expect(screen.getByText(why)).toBeVisible();
+  });
+
+  it("has nothing to open on a step without changes", () => {
+    renderParts(finishedTool({ tempo: 120 }));
+    expect(screen.getByText("Adjusting the mix")).toBeVisible();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
