@@ -1,6 +1,6 @@
 import { projectSecondsPerBeat } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { MAX_CLIPS_PER_TRACK } from "@composer/song/project-file";
-import { detectHits } from "@/lib/audio/detect-hits";
+import { detectHits } from "@composer/listen/detect-hits";
 import {
   expandedAudioClipIterations,
   type AudioClip,

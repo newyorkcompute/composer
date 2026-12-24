@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { bpmMatchesWithinOctave } from "@/lib/music/generated-audio-beat-detection";
+import { bpmMatchesWithinOctave } from "./tempo-octave";
 import {
   classifyNearSilence,
   computePeakDbfs,

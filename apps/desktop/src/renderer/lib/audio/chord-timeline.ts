@@ -1,4 +1,4 @@
-import type { AudioAnalysisResult, ChordSpan } from "@composer/desktop/shared/audio-analysis-schema";
+import type { AudioAnalysisResult, ChordSpan } from "@composer/listen/audio-analysis-schema";
 import type { AudioClip } from "@composer/song";
 import {
   audioAnalysisClipContext,

@@ -1,5 +1,5 @@
 import { EMPTY_PROJECT, type Project, type ProjectPatch } from "@composer/song";
-import { readAsSongTempo } from "@/lib/audio/loop-tempo";
+import { readAsSongTempo } from "@composer/listen/loop-tempo";
 import type { ImportedLoop } from "@/lib/editor/match-loop-tempo";
 
 /**

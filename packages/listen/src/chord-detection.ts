@@ -1,6 +1,6 @@
-import type { ChordSpan } from "@composer/desktop/shared/audio-analysis-schema";
+import type { ChordSpan } from "./audio-analysis-schema";
 import { NOTE_NAMES } from "@composer/song/music-theory";
-import model from "@/assets/chord-weights/weights.json";
+import model from "./chord-weights/weights.json";
 import {
   computeMagnitudeSpectrum,
   forEachSpectralPeak,
@@ -11,7 +11,7 @@ import {
 /**
  * Names the chords in audio. Each window of about 0.28 s is described by how strong
  * the twelve notes are in it and around it, and weights learned from recordings with
- * known chords turn that into a score per chord. `assets/chord-weights` says how they
+ * known chords turn that into a score per chord. `chord-weights` says how they
  * were made, how accurate they are, and that the constants here must match them.
  */
 

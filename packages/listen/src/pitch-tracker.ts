@@ -1,4 +1,4 @@
-import model from "@/assets/swift-f0/model.json";
+import model from "./swift-f0/model.json";
 import { computeMagnitudeSpectrum } from "./audio-spectrum";
 import {
   createGrid,
@@ -39,7 +39,7 @@ const BANDS = FILTER_BANKS[0]!.bands.length;
 
 /**
  * Follow the pitch of one voice or instrument, from audio at `PITCH_SAMPLE_RATE`.
- * This runs the SwiftF0 model, credited in `assets/swift-f0`. It is small enough that
+ * This runs the SwiftF0 model, credited in `swift-f0`. It is small enough that
  * plain code beats shipping a general runtime a hundred times its size.
  */
 export function trackPitch(samples: Float32Array, pieceFrames = PIECE_FRAMES): PitchTrack {

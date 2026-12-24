@@ -1,5 +1,5 @@
 import { barBeats } from "@composer/song/time-signature";
-import { CHORD_SAMPLE_RATE, major, minor, renderChords } from "@composer/desktop/test/render-chords";
+import { CHORD_SAMPLE_RATE, major, minor, renderChords } from "@composer/listen/test-fixtures";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   compactAnalysisForAgent,

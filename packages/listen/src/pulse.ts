@@ -1,4 +1,4 @@
-import { downsampleMono } from "./waveform-peaks";
+import { downsampleMono } from "./mono";
 
 export const MIN_PULSE_BPM = 70;
 export const MAX_PULSE_BPM = 180;

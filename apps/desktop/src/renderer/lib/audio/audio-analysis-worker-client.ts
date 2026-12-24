@@ -1,5 +1,5 @@
-import type { AudioAnalysisResult } from "@composer/desktop/shared/audio-analysis-schema";
-import { runAudioDspAnalysis } from "./audio-dsp";
+import type { AudioAnalysisResult } from "@composer/listen/audio-analysis-schema";
+import { runAudioDspAnalysis } from "@composer/listen/audio-dsp";
 import {
   serializeAnalysisRequest,
   validateWorkerResponseAgainstRequest,

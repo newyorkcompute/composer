@@ -2,7 +2,7 @@ import {
   analyzeGridDurationDrift,
   type AudioClipAlignmentMode,
 } from "@composer/song/audio-clip-alignment";
-import type { BeatGrid } from "@/lib/audio/fit-beat-grid";
+import type { BeatGrid } from "@composer/listen/fit-beat-grid";
 
 /** Closer than this over the whole part, stretching would cost more than it gains. */
 const MAX_TEMPO_DRIFT_SECONDS = 0.01;

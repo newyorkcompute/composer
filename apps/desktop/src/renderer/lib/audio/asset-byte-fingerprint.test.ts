@@ -3,7 +3,7 @@ import {
   buildAnalysisCacheKeyParts,
   fallbackFingerprint,
 } from "./asset-byte-fingerprint";
-import { AUDIO_ANALYSIS_ALGORITHM_VERSION } from "@composer/desktop/shared/audio-analysis-schema";
+import { AUDIO_ANALYSIS_ALGORITHM_VERSION } from "@composer/listen/audio-analysis-schema";
 
 describe("asset-byte-fingerprint", () => {
   it("builds deterministic cache key parts", () => {

@@ -1,5 +1,3 @@
-import { DRUM_SAMPLE_RATE, renderDrum } from "@/lib/audio/drum-sounds";
-
 export const CHORD_SAMPLE_RATE = 22_050;
 
 /** Each chord held for a second, with overtones and a decay like a plucked string. */
@@ -24,20 +22,3 @@ export function renderChords(chords: number[][], detuneCents = 0): Float32Array 
 
 export const major = (root: number) => [root, root + 4, root + 7];
 export const minor = (root: number) => [root, root + 3, root + 7];
-
-/** Eight seconds of kick, snare and hat, at `DRUM_SAMPLE_RATE`. */
-export function drumLoop(): Float32Array {
-  const loop = new Float32Array(DRUM_SAMPLE_RATE * 8);
-  const mix = (sound: Float32Array, seconds: number) => {
-    const start = Math.round(seconds * DRUM_SAMPLE_RATE);
-    for (let i = 0; i < sound.length && start + i < loop.length; i += 1) {
-      loop[start + i]! += sound[i]!;
-    }
-  };
-  const [kick, snare, hat] = [36, 38, 42].map((pitch) => renderDrum(pitch));
-  for (let beat = 0; beat < 16; beat += 1) {
-    mix(beat % 2 === 0 ? kick! : snare!, beat / 2);
-    mix(hat!, beat / 2 + 0.25);
-  }
-  return loop;
-}

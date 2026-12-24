@@ -1,6 +1,6 @@
 # Chord weights
 
-`weights.json` holds 218 numbers that `lib/audio/chord-detection.ts` uses to name
+`weights.json` holds 218 numbers that `../chord-detection.ts` uses to name
 major and minor chords. For each chord type there is one row per part of its input
 (bass, middle, treble, all three, then the windows 1 before, 1 after, 2 before and
 2 after) with a weight for each semitone above the root. They were fitted by logistic

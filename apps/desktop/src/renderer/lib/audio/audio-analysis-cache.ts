@@ -1,8 +1,7 @@
 import {
   AUDIO_ANALYSIS_ALGORITHM_VERSION,
-  MAX_ANALYSIS_DURATION_SECONDS,
   type AudioAnalysisResult,
-} from "@composer/desktop/shared/audio-analysis-schema";
+} from "@composer/listen/audio-analysis-schema";
 import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import { assetUrl } from "./asset-url";
 import { fingerprintAssetBytes } from "./asset-byte-fingerprint";
@@ -15,6 +14,9 @@ import {
   type MappedAudioSourceRange,
 } from "./audio-analysis-range";
 import { analyzeAudioWithWorker } from "./audio-analysis-worker-client";
+
+/** Longer clips are only analyzed this far. */
+export const MAX_ANALYSIS_DURATION_SECONDS = 120;
 
 /** Exact cache identity for a completed analysis result. */
 export type AudioAnalysisCacheKey = {

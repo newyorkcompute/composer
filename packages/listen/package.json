@@ -1,0 +1,16 @@
+{
+  "name": "@composer/listen",
+  "version": "0.1.0",
+  "private": true,
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@composer/song": "0.1.0",
+    "zod": "^4.6.7"
+  }
+}

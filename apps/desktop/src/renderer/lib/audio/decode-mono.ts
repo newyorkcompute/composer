@@ -1,5 +1,5 @@
 import { assetByteCache } from "./asset-byte-cache";
-import { mergeChannelsToMono } from "./waveform-peaks";
+import { mergeChannelsToMono } from "@composer/listen/mono";
 
 const DEFAULT_SAMPLE_RATE = 44_100;
 

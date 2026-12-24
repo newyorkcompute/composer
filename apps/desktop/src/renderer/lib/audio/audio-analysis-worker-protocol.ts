@@ -4,7 +4,7 @@ import {
   audioAnalysisResultSchema,
   audioSourceRangeSchema,
   type AudioAnalysisResult,
-} from "@composer/desktop/shared/audio-analysis-schema";
+} from "@composer/listen/audio-analysis-schema";
 
 export type AudioAnalysisWorkerRequest = {
   id: number;

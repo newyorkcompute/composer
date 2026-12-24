@@ -1,4 +1,4 @@
-import type { AudioAnalysisResult } from "@composer/desktop/shared/audio-analysis-schema";
+import type { AudioAnalysisResult } from "@composer/listen/audio-analysis-schema";
 import { transposeNoteName } from "@composer/song/music-theory";
 import {
   forwardSourceOffsetBeats,

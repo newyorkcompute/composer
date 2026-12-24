@@ -10,7 +10,7 @@ import {
 import {
   AUDIO_ANALYSIS_ALGORITHM_VERSION,
   type AudioAnalysisResult,
-} from "@composer/desktop/shared/audio-analysis-schema";
+} from "@composer/listen/audio-analysis-schema";
 
 const workerState = vi.hoisted(() => ({
   mode: "success" as "success" | "error" | "hang" | "wrong-id" | "malformed",
@@ -99,7 +99,7 @@ function minimalAnalysisResult(): AudioAnalysisResult {
 
 const fallbackSpy = vi.hoisted(() => vi.fn(async () => minimalAnalysisResult()));
 
-vi.mock("./audio-dsp", () => ({
+vi.mock("@composer/listen/audio-dsp", () => ({
   runAudioDspAnalysis: fallbackSpy,
 }));
 

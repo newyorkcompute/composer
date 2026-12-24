@@ -1,4 +1,4 @@
-import model from "@/assets/swift-f0/model.json";
+import model from "./swift-f0/model.json";
 
 /** Values by channel, then row, then frame. */
 export interface Grid {

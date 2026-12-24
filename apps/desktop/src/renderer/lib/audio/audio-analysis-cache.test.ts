@@ -1,6 +1,7 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import {
   AudioAnalysisCache,
+  MAX_ANALYSIS_DURATION_SECONDS,
   buildAnalyzedCoverage,
   buildResultCacheId,
   createAudioAnalysisRequestKey,
@@ -9,7 +10,6 @@ import {
   type AudioAnalysisCacheStatus,
   type AudioAnalysisRequestKey,
 } from "./audio-analysis-cache";
-import { MAX_ANALYSIS_DURATION_SECONDS } from "@composer/desktop/shared/audio-analysis-schema";
 import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import { fallbackFingerprint } from "./asset-byte-fingerprint";
 import { AssetByteCache, assetByteCache } from "./asset-byte-cache";

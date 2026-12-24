@@ -27,7 +27,7 @@ export interface HeardNote {
 /**
  * Split a pitch track into notes and gaps, at the least total cost of starting notes,
  * frames off their note's pitch, and frames without a clear pitch. Adapted from
- * SwiftF0's `segment_notes`, credited in `assets/swift-f0`.
+ * SwiftF0's `segment_notes`, credited in `swift-f0`.
  */
 export function findNotes({ pitches, confidences, loudnessDb }: PitchTrack): HeardNote[] {
   const frameCount = pitches.length;

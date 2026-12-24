@@ -11,7 +11,7 @@ const { decodeMono, detectHits } = vi.hoisted(() => ({
   detectHits: vi.fn(),
 }));
 vi.mock("@/lib/audio/decode-mono", () => ({ decodeMono }));
-vi.mock("@/lib/audio/detect-hits", () => ({ detectHits }));
+vi.mock("@composer/listen/detect-hits", () => ({ detectHits }));
 
 import {
   buildSlicePatches,

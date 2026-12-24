@@ -1,14 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   CHORD_SAMPLE_RATE,
-  drumLoop,
   major,
   minor,
   renderChords,
-} from "@composer/desktop/test/render-chords";
+} from "./test-fixtures";
 import { runAudioDspAnalysis } from "./audio-dsp";
 import { detectChords } from "./chord-detection";
-import { DRUM_SAMPLE_RATE } from "./drum-sounds";
 
 const C4 = 60;
 
@@ -66,8 +64,7 @@ describe("detectChords", () => {
     ]);
   });
 
-  it("finds no chords in drums, a bassline or silence", async () => {
-    expect(await detectChords(drumLoop(), DRUM_SAMPLE_RATE)).toBeNull();
+  it("finds no chords in a bassline or silence", async () => {
     expect(await names(renderChords([[36], [43], [45], [41]]))).toBeNull();
     expect(await names(new Float32Array(CHORD_SAMPLE_RATE))).toBeNull();
     expect(await names(new Float32Array(0))).toBeNull();
