@@ -85,7 +85,7 @@ export const TrackRow = memo(function TrackRow({
     if (isRenaming) return;
     if (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) {
       event.preventDefault();
-      menuController.open({ anchor: event.currentTarget, focus: "first" });
+      void menuController.open({ anchor: event.currentTarget, focus: "first" });
     }
   };
 

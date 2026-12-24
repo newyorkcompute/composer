@@ -64,7 +64,7 @@ export function ArrangementGrid({
   onTrackHeaderWidthPreview: (width: number) => void;
   onTrackHeaderWidthChange: (width: number) => void;
   dropGuide: ArrangementDropGuide | null;
-  onImportAudio: () => void;
+  onImportAudio: () => void | Promise<void>;
 }) {
   return (
     <div className="editor-arrangement-content">
