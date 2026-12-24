@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
 import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComposerDesktopApi } from "../../../shared/ipc";
 import { resetMusicProviderSelectionForTest } from "@/hooks/music-provider-selection";
@@ -41,7 +42,11 @@ function createComposerMock(): ComposerDesktopApi {
       getProjectsFolder: vi.fn().mockResolvedValue({ path: "/Music/Composer", isDefault: true }),
       chooseProjectsFolder: vi.fn(),
       resetProjectsFolder: vi.fn(),
-      setChatProvider: vi.fn(),
+      setChatModel: vi.fn(),
+      getAnthropic: vi.fn(),
+      setAnthropic: vi.fn(),
+      removeAnthropic: vi.fn(),
+      testAnthropic: vi.fn(),
       getOpenAi: vi.fn(),
       setOpenAi: vi.fn(),
       removeOpenAi: vi.fn(),
@@ -155,5 +160,32 @@ describe("GeminiSettingsSection", () => {
     expect(
       screen.getByRole("button", { name: "Test connection" }),
     ).not.toBeDisabled();
+  });
+
+  it("saves, tests and removes a key, and shows why a step failed", async () => {
+    const onKeyChange = vi.fn();
+    const { settings } = window.composer;
+    render(<GeminiSettingsSection onKeyChange={onKeyChange} />);
+    await screen.findByText("Not configured");
+
+    await userEvent.type(screen.getByLabelText("API key"), " gem-key ");
+    await userEvent.click(screen.getByRole("button", { name: "Save key" }));
+    expect(await screen.findByText(/API key saved/)).toBeInTheDocument();
+    expect(settings.setGemini).toHaveBeenCalledWith("gem-key");
+    expect(screen.getByLabelText("API key")).toHaveValue("");
+    expect(onKeyChange).toHaveBeenCalledOnce();
+
+    vi.mocked(settings.testGemini).mockRejectedValue(new Error("Gemini API returned HTTP 400."));
+    await userEvent.click(screen.getByRole("button", { name: "Test connection" }));
+    expect(await screen.findByText("Gemini API returned HTTP 400.")).toBeInTheDocument();
+
+    vi.mocked(settings.removeGemini).mockResolvedValue({
+      configured: false,
+      source: "none",
+      secureStorageAvailable: true,
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Remove key" }));
+    expect(await screen.findByText("Saved API key removed.")).toBeInTheDocument();
+    expect(onKeyChange).toHaveBeenCalledTimes(2);
   });
 });

@@ -46,7 +46,11 @@ function createComposerMock(): ComposerDesktopApi {
       getProjectsFolder: vi.fn().mockResolvedValue({ path: "/Music/Composer", isDefault: true }),
       chooseProjectsFolder: vi.fn(),
       resetProjectsFolder: vi.fn(),
-      setChatProvider: vi.fn(),
+      setChatModel: vi.fn(),
+      getAnthropic: vi.fn(),
+      setAnthropic: vi.fn(),
+      removeAnthropic: vi.fn(),
+      testAnthropic: vi.fn(),
       getOpenAi: vi.fn().mockResolvedValue({
         configured: false,
         source: "none",
@@ -152,11 +156,11 @@ describe("OpenAiSettingsSection", () => {
   });
 
   it("does not notify configured change on initial load", async () => {
-    const onConfiguredChange = vi.fn();
-    render(<OpenAiSettingsSection onConfiguredChange={onConfiguredChange} />);
+    const onChange = vi.fn();
+    render(<OpenAiSettingsSection onChange={onChange} />);
 
     await screen.findByText("Not configured");
-    expect(onConfiguredChange).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
     expect(window.composer.settings.getOpenAi).toHaveBeenCalledTimes(1);
   });
 
@@ -225,18 +229,18 @@ describe("OpenAiSettingsSection", () => {
   });
 
   it("notifies configured change only after a successful save changes source", async () => {
-    const onConfiguredChange = vi.fn();
+    const onChange = vi.fn();
     const user = userEvent.setup();
-    render(<OpenAiSettingsSection onConfiguredChange={onConfiguredChange} />);
+    render(<OpenAiSettingsSection onChange={onChange} />);
     await screen.findByText("Not configured");
 
     await user.type(screen.getByLabelText("API key"), "sk-test-key");
     await user.click(screen.getByRole("button", { name: "Save key" }));
 
     await waitFor(() => {
-      expect(onConfiguredChange).toHaveBeenCalledWith(true);
+      expect(onChange).toHaveBeenCalled();
     });
-    expect(onConfiguredChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 
   it("hydrates env fallback after remove and shows the remove message", async () => {

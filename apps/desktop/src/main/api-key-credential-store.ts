@@ -12,8 +12,7 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 
-export const GEMINI_CREDENTIALS_FILENAME = "gemini-credentials.json";
-export const GEMINI_CREDENTIALS_VERSION = 1;
+const CREDENTIALS_VERSION = 1;
 
 export type SafeStorageAdapter = {
   isAsyncEncryptionAvailable(): Promise<boolean>;
@@ -24,10 +23,10 @@ export type SafeStorageAdapter = {
   }>;
 };
 
-export class GeminiCredentialStoreError extends Error {
+export class ApiKeyCredentialStoreError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "GeminiCredentialStoreError";
+    this.name = "ApiKeyCredentialStoreError";
   }
 }
 
@@ -36,15 +35,11 @@ type StoredCredentialsDocument = {
   encryptedPayload: string;
 };
 
-function credentialFilePath(userDataDirectory: string): string {
-  return path.join(userDataDirectory, GEMINI_CREDENTIALS_FILENAME);
-}
-
 async function assertEncryptionAvailable(
   safeStorage: SafeStorageAdapter,
 ): Promise<void> {
   if (!(await safeStorage.isAsyncEncryptionAvailable())) {
-    throw new GeminiCredentialStoreError(
+    throw new ApiKeyCredentialStoreError(
       "Secure encryption is not available.",
     );
   }
@@ -52,13 +47,14 @@ async function assertEncryptionAvailable(
 
 function parseStoredCredentialsDocument(
   rawContents: string,
+  service: string,
 ): StoredCredentialsDocument {
   let parsed: unknown;
   try {
     parsed = JSON.parse(rawContents);
   } catch {
-    throw new GeminiCredentialStoreError(
-      "Gemini credentials file is missing required fields.",
+    throw new ApiKeyCredentialStoreError(
+      `${service} credentials file is missing required fields.`,
     );
   }
 
@@ -69,15 +65,15 @@ function parseStoredCredentialsDocument(
     typeof (parsed as StoredCredentialsDocument).encryptedPayload !== "string" ||
     !(parsed as StoredCredentialsDocument).encryptedPayload
   ) {
-    throw new GeminiCredentialStoreError(
-      "Gemini credentials file is missing required fields.",
+    throw new ApiKeyCredentialStoreError(
+      `${service} credentials file is missing required fields.`,
     );
   }
 
   const document = parsed as StoredCredentialsDocument;
-  if (document.version !== GEMINI_CREDENTIALS_VERSION) {
-    throw new GeminiCredentialStoreError(
-      "Unsupported Gemini credentials version.",
+  if (document.version !== CREDENTIALS_VERSION) {
+    throw new ApiKeyCredentialStoreError(
+      `Unsupported ${service} credentials version.`,
     );
   }
 
@@ -93,15 +89,19 @@ async function fileExists(filePath: string): Promise<boolean> {
   }
 }
 
-export class GeminiCredentialStore {
+/** Keeps one service's API key in a file that the operating system encrypts. */
+export class ApiKeyCredentialStore {
   private readonly credentialPath: string;
   private writeChain: Promise<void> = Promise.resolve();
 
   constructor(
     private readonly userDataDirectory: string,
     private readonly safeStorage: SafeStorageAdapter,
+    filename: string,
+    /** Named in errors, such as "Gemini". */
+    private readonly service: string,
   ) {
-    this.credentialPath = credentialFilePath(userDataDirectory);
+    this.credentialPath = path.join(userDataDirectory, filename);
   }
 
   isEncryptionAvailable(): Promise<boolean> {
@@ -116,20 +116,20 @@ export class GeminiCredentialStore {
     await assertEncryptionAvailable(this.safeStorage);
 
     const rawContents = await readFile(this.credentialPath, "utf8");
-    const document = parseStoredCredentialsDocument(rawContents);
+    const document = parseStoredCredentialsDocument(rawContents, this.service);
 
     let encryptedBuffer: Buffer;
     try {
       encryptedBuffer = Buffer.from(document.encryptedPayload, "base64");
     } catch {
-      throw new GeminiCredentialStoreError(
-        "Stored Gemini credentials could not be decrypted.",
+      throw new ApiKeyCredentialStoreError(
+        `Stored ${this.service} credentials could not be decrypted.`,
       );
     }
 
     if (encryptedBuffer.length === 0) {
-      throw new GeminiCredentialStoreError(
-        "Stored Gemini credentials could not be decrypted.",
+      throw new ApiKeyCredentialStoreError(
+        `Stored ${this.service} credentials could not be decrypted.`,
       );
     }
 
@@ -137,8 +137,8 @@ export class GeminiCredentialStore {
     try {
       decrypted = await this.safeStorage.decryptStringAsync(encryptedBuffer);
     } catch {
-      throw new GeminiCredentialStoreError(
-        "Stored Gemini credentials could not be decrypted.",
+      throw new ApiKeyCredentialStoreError(
+        `Stored ${this.service} credentials could not be decrypted.`,
       );
     }
 
@@ -154,8 +154,8 @@ export class GeminiCredentialStore {
   async set(apiKey: string): Promise<void> {
     const trimmedApiKey = apiKey.trim();
     if (!trimmedApiKey) {
-      throw new GeminiCredentialStoreError(
-        "Gemini API key must be a non-empty string.",
+      throw new ApiKeyCredentialStoreError(
+        `${this.service} API key must be a non-empty string.`,
       );
     }
 
@@ -165,7 +165,7 @@ export class GeminiCredentialStore {
       await this.safeStorage.encryptStringAsync(trimmedApiKey)
     ).toString("base64");
     const document: StoredCredentialsDocument = {
-      version: GEMINI_CREDENTIALS_VERSION,
+      version: CREDENTIALS_VERSION,
       encryptedPayload,
     };
     const contents = JSON.stringify(document);
@@ -205,7 +205,7 @@ export class GeminiCredentialStore {
         await this.safeStorage.encryptStringAsync(plainText)
       ).toString("base64");
       const document: StoredCredentialsDocument = {
-        version: GEMINI_CREDENTIALS_VERSION,
+        version: CREDENTIALS_VERSION,
         encryptedPayload,
       };
       await mkdir(this.userDataDirectory, { recursive: true });

@@ -1,7 +1,7 @@
 import { createGoogle } from "@ai-sdk/google";
 import { generateText, Output } from "ai";
 
-import { GEMINI_CHAT_MODEL } from "@composer/desktop/shared/chat-provider";
+import { LISTENING_MODEL } from "@composer/desktop/shared/chat-provider";
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import {
@@ -44,7 +44,7 @@ export class AudioListeningService {
     try {
       const { output } = await generateText({
         model: createGoogle({ apiKey, fetch: this.fetchImpl })(
-          GEMINI_CHAT_MODEL,
+          LISTENING_MODEL,
         ),
         providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
         output: Output.object({ schema: musicListenResultSchema }),

@@ -53,9 +53,9 @@ export function ChatMusicProviderPicker({
     hasLoaded && settingsAvailable && !configured && error == null;
 
   return (
-    <div className="editor-composer-music-provider">
-      <div className="editor-composer-music-provider-row">
-        <span className="editor-composer-music-provider-label">Music</span>
+    <div className="editor-composer-provider">
+      <div className="editor-composer-provider-row">
+        <span className="editor-composer-provider-label">Music</span>
         <SelectField
           size="sm"
           value={activeProviderId}
@@ -71,7 +71,7 @@ export function ChatMusicProviderPicker({
         </SelectField>
       </div>
       {showUnconfiguredHint && (
-        <div className="editor-composer-music-provider-hint">
+        <div className="editor-composer-provider-hint">
           <span>{unconfiguredHint(activeProviderId)}</span>
           {onOpenSettings ? (
             <Button
@@ -86,7 +86,7 @@ export function ChatMusicProviderPicker({
         </div>
       )}
       {error ? (
-        <p className="editor-composer-music-provider-error" role="status">
+        <p className="editor-composer-provider-error" role="status">
           {error}
         </p>
       ) : null}

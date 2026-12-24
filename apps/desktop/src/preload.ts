@@ -74,8 +74,8 @@ const api: ComposerDesktopApi = {
     },
   },
   settings: {
-    setChatProvider: (providerId) =>
-      ipcRenderer.invoke(IPC_CHANNELS.settingsSetChatProvider, providerId),
+    setChatModel: (choice) =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsSetChatModel, choice),
     getOpenAi: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGetOpenAi),
     setOpenAi: (input) =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsSetOpenAi, input),
@@ -90,6 +90,14 @@ const api: ComposerDesktopApi = {
       ipcRenderer.invoke(IPC_CHANNELS.settingsRemoveElevenLabs),
     testElevenLabs: () =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsTestElevenLabs),
+    getAnthropic: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsGetAnthropic),
+    setAnthropic: (apiKey) =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsSetAnthropic, apiKey),
+    removeAnthropic: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsRemoveAnthropic),
+    testAnthropic: () =>
+      ipcRenderer.invoke(IPC_CHANNELS.settingsTestAnthropic),
     getGemini: () => ipcRenderer.invoke(IPC_CHANNELS.settingsGetGemini),
     setGemini: (apiKey) =>
       ipcRenderer.invoke(IPC_CHANNELS.settingsSetGemini, apiKey),

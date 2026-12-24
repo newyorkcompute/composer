@@ -42,7 +42,11 @@ function createComposerMock(): ComposerDesktopApi {
       getProjectsFolder: vi.fn().mockResolvedValue({ path: "/Music/Composer", isDefault: true }),
       chooseProjectsFolder: vi.fn(),
       resetProjectsFolder: vi.fn(),
-      setChatProvider: vi.fn(),
+      setChatModel: vi.fn(),
+      getAnthropic: vi.fn(),
+      setAnthropic: vi.fn(),
+      removeAnthropic: vi.fn(),
+      testAnthropic: vi.fn(),
       getOpenAi: vi.fn(),
       setOpenAi: vi.fn(),
       removeOpenAi: vi.fn(),
@@ -112,16 +116,18 @@ function createComposerMock(): ComposerDesktopApi {
   };
 }
 
+const agentStatus = (
+  providerId: AgentStatus["providerId"],
+  configured: boolean,
+): AgentStatus => ({ providerId, modelId: null, configured, providers: [] });
+
 describe("useAgentAvailability", () => {
   beforeEach(() => {
     window.composer = createComposerMock();
   });
 
   it("starts in loading and resolves configured status on mount", async () => {
-    vi.mocked(window.composer.agent.status).mockResolvedValue({
-      providerId: "openai",
-      configured: true,
-    });
+    vi.mocked(window.composer.agent.status).mockResolvedValue(agentStatus("openai", true));
 
     const { result } = renderHook(() => useAgentAvailability());
 
@@ -132,10 +138,7 @@ describe("useAgentAvailability", () => {
   });
 
   it("resolves unconfigured status on mount", async () => {
-    vi.mocked(window.composer.agent.status).mockResolvedValue({
-      providerId: "gemini",
-      configured: false,
-    });
+    vi.mocked(window.composer.agent.status).mockResolvedValue(agentStatus("gemini", false));
 
     const { result } = renderHook(() => useAgentAvailability());
 
@@ -163,10 +166,7 @@ describe("useAgentAvailability", () => {
   });
 
   it("refreshes when the refresh token changes", async () => {
-    vi.mocked(window.composer.agent.status).mockResolvedValue({
-      providerId: "openai",
-      configured: true,
-    });
+    vi.mocked(window.composer.agent.status).mockResolvedValue(agentStatus("openai", true));
 
     const { rerender } = renderHook(
       ({ refreshToken }) => useAgentAvailability(refreshToken),
@@ -191,7 +191,7 @@ describe("useAgentAvailability", () => {
     });
     vi.mocked(window.composer.agent.status)
       .mockImplementationOnce(() => first)
-      .mockResolvedValueOnce({ providerId: "openai", configured: true });
+      .mockResolvedValueOnce(agentStatus("openai", true));
 
     const { result, rerender } = renderHook(
       ({ refreshToken }) => useAgentAvailability(refreshToken),
@@ -208,10 +208,30 @@ describe("useAgentAvailability", () => {
     });
 
     await act(async () => {
-      resolveFirst?.({ providerId: null, configured: false });
+      resolveFirst?.(agentStatus(null, false));
       await first;
     });
 
     expect(result.current.availability).toEqual({ status: "configured" });
+  });
+
+  it("switches model without going back to loading, and keeps the old one when that fails", async () => {
+    vi.mocked(window.composer.agent.status).mockResolvedValue(agentStatus("openai", true));
+    const { result } = renderHook(() => useAgentAvailability());
+    await waitFor(() => expect(result.current.agentStatus?.providerId).toBe("openai"));
+
+    const choice = { providerId: "anthropic", modelId: "claude-opus-5-6" } as const;
+    vi.mocked(window.composer.settings.setChatModel).mockResolvedValueOnce(
+      agentStatus("anthropic", true),
+    );
+    await act(() => result.current.selectModel(choice));
+    expect(window.composer.settings.setChatModel).toHaveBeenCalledWith(choice);
+    expect(result.current.agentStatus?.providerId).toBe("anthropic");
+    expect(result.current.availability).toEqual({ status: "configured" });
+
+    vi.mocked(window.composer.settings.setChatModel).mockRejectedValueOnce(new Error("disk full"));
+    await act(() => result.current.selectModel({ providerId: "gemini", modelId: "gemini-helium" }));
+    expect(result.current.agentStatus?.providerId).toBe("anthropic");
+    expect(result.current.selectError).toBe("Could not change the chat model.");
   });
 });

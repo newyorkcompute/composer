@@ -30,6 +30,7 @@ function keylessEnvironment() {
   const env = { ...process.env, GEMINI_API_KEY: "placeholder" };
   delete env.ELEVENLABS_API_KEY;
   delete env.OPENAI_API_KEY;
+  delete env.ANTHROPIC_API_KEY;
   delete env.COMPOSER_DESKTOP_SMOKE;
   return env;
 }

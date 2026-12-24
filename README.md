@@ -72,11 +72,12 @@ Open **Composer → Settings…** (`Cmd/Ctrl+,`) to add keys. They are encrypted
 
 | Service | Used for | `.env` key |
 | --- | --- | --- |
-| Google Gemini | Composer chat (Gemini 4 Neon), listening to your audio, and Lyria music generation, all with one paid key | `GEMINI_API_KEY` |
-| OpenAI | Composer chat, instead of Gemini | `OPENAI_API_KEY` |
+| Google Gemini | Gemini models in chat, listening to your audio, and Lyria music generation, all with one paid key | `GEMINI_API_KEY` |
+| OpenAI | GPT models in chat | `OPENAI_API_KEY` |
+| Anthropic | Claude models in chat | `ANTHROPIC_API_KEY` |
 | ElevenLabs | Music generation. Needs a paid account | `ELEVENLABS_API_KEY` |
 
-Pick Gemini or OpenAI for chat in Settings. Until you pick one, Composer uses whichever has a key, and OpenAI if both do. MCP clients and the composition plan editor need neither.
+Pick the model under the chat box. It lists the models of each service that has a key, and you can switch in the middle of a conversation. Until you pick one, Composer uses GPT-6.2 Sol, Gemini 4 Neon or Claude Opus 5.6, the first of these that has a key. MCP clients and the composition plan editor need none of them.
 
 Pick Lyria or ElevenLabs for music in Settings or in the chat panel. Until you pick one, Composer uses whichever has a key, and Lyria if both do.
 
@@ -94,7 +95,7 @@ Chat asks before it uploads your audio. Listening always goes to Google Gemini, 
 
 ### Custom OpenAI endpoints
 
-You can set a different base URL and model in Settings. The endpoint receives your API key, so it must use HTTPS unless it runs on localhost.
+You can set a different base URL and model in Settings. With a different base URL, the model picker lists only that model for OpenAI. The endpoint receives your API key, so it must use HTTPS unless it runs on localhost.
 
 ### MCP server
 

@@ -11,7 +11,7 @@ import {
 describe("openai-settings schema", () => {
   it("uses secure defaults", () => {
     expect(DEFAULT_OPENAI_BASE_URL).toBe("https://api.openai.com/v1");
-    expect(DEFAULT_OPENAI_MODEL).toBe("gpt-5.4-mini");
+    expect(DEFAULT_OPENAI_MODEL).toBe("gpt-6.2-sol");
   });
 
   it("accepts loopback HTTP and rejects remote HTTP", () => {

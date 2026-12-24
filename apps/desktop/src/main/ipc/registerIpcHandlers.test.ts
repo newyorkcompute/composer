@@ -54,6 +54,7 @@ describe("registerIpcHandlers", () => {
       sampleLibrary: {} as never,
       settings: {} as never,
       geminiSettings: {} as never,
+      anthropicSettings: {} as never,
       musicProviders: {} as never,
       chatProvider: {} as never,
       audioListening: {} as never,

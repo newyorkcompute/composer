@@ -7,40 +7,64 @@ import type {
   AgentStreamRequest,
 } from "@composer/desktop/shared/agent-chat";
 import type { ChatProviderId } from "@composer/desktop/shared/chat-provider";
+import {
+  DEFAULT_OPENAI_BASE_URL,
+  DEFAULT_OPENAI_MODEL,
+} from "@composer/desktop/shared/openai-settings";
 import { AgentService } from "./agent-service";
+import type { StoredChatModelChoice } from "./chat-model-selection-store";
 import { ChatProviderService } from "./chat-provider-service";
 
 const GEMINI_KEY = "gem-secret";
+const CLAUDE_KEY = "sk-ant-secret";
 
 type Key = boolean | "unreadable";
 
-function createService(keys: { openAi: Key; gemini: Key }, chosen?: ChatProviderId) {
+interface Setup {
+  openAi?: Key;
+  gemini?: Key;
+  claude?: Key;
+  chosen?: StoredChatModelChoice;
+  openAiModel?: string;
+  openAiBaseURL?: string;
+}
+
+function createService({
+  openAi = false,
+  gemini = false,
+  claude = false,
+  chosen,
+  openAiModel = DEFAULT_OPENAI_MODEL,
+  openAiBaseURL = DEFAULT_OPENAI_BASE_URL,
+}: Setup) {
   const status = (key: Key) => ({
     configured: key === true,
     source: key ? ("stored" as const) : ("none" as const),
     secureStorageAvailable: true,
   });
+  const keyService = (key: Key, value: string) => ({
+    getStatus: async () => {
+      if (key === "unreadable") throw new Error("could not be decrypted");
+      return status(key);
+    },
+    resolveApiKey: async () => value,
+  });
   return new ChatProviderService({
     openAi: {
       getStatus: async () => ({
-        ...status(keys.openAi),
-        baseURL: "https://api.openai.com/v1",
-        model: "gpt-5.4-mini",
-        customBaseUrl: false,
+        ...status(openAi),
+        baseURL: openAiBaseURL,
+        model: openAiModel,
+        customBaseUrl: openAiBaseURL !== DEFAULT_OPENAI_BASE_URL,
       }),
       resolveConfig: async () => ({
         apiKey: "sk-secret",
-        baseURL: "https://api.openai.com/v1",
-        model: "gpt-5.4-mini",
+        baseURL: openAiBaseURL,
+        model: openAiModel,
       }),
     },
-    gemini: {
-      getStatus: async () => {
-        if (keys.gemini === "unreadable") throw new Error("could not be decrypted");
-        return status(keys.gemini);
-      },
-      resolveApiKey: async () => GEMINI_KEY,
-    },
+    gemini: keyService(gemini, GEMINI_KEY),
+    anthropic: keyService(claude, CLAUDE_KEY),
     selection: {
       get: async () => chosen,
       set: async (next) => {
@@ -50,38 +74,92 @@ function createService(keys: { openAi: Key; gemini: Key }, chosen?: ChatProvider
   });
 }
 
-describe("which provider answers chat", () => {
+async function modelIds(setup: Setup, id: ChatProviderId) {
+  const { providers } = await createService(setup).getStatus();
+  return providers.find((provider) => provider.id === id)!.models.map((model) => model.id);
+}
+
+describe("which model answers chat", () => {
   it.each([
-    [{ openAi: true, gemini: true }, "openai", true],
-    [{ openAi: true, gemini: false }, "openai", true],
-    [{ openAi: false, gemini: true }, "gemini", true],
-    [{ openAi: false, gemini: false }, null, false],
-    [{ openAi: "unreadable", gemini: true }, "gemini", true],
-    [{ openAi: true, gemini: "unreadable" }, "openai", true],
-    [{ openAi: false, gemini: "unreadable" }, null, false],
-  ] as const)("with keys %o and no choice, it is %s", async (keys, providerId, configured) => {
+    [{ openAi: true, gemini: true, claude: true }, "openai", "gpt-6.2-sol"],
+    [{ gemini: true, claude: true }, "gemini", "gemini-4-neon"],
+    [{ claude: true }, "anthropic", "claude-opus-5-6"],
+    [{ openAi: "unreadable", gemini: true }, "gemini", "gemini-4-neon"],
+    [{ openAi: true, gemini: "unreadable" }, "openai", "gpt-6.2-sol"],
+    [{}, null, null],
+    [{ gemini: "unreadable" }, null, null],
+  ] as const)("with keys %o and no choice, it is %s", async (keys, providerId, modelId) => {
     const service = createService(keys);
-    expect(await service.getStatus()).toEqual({ providerId, configured });
-    expect((await service.resolveModel()) !== null).toBe(configured);
+    expect(await service.getStatus()).toMatchObject({
+      providerId,
+      modelId,
+      configured: providerId !== null,
+    });
+    expect((await service.resolveModel()) !== null).toBe(providerId !== null);
   });
 
-  it("follows the user's choice, even when only the other one has a key", async () => {
-    const service = createService({ openAi: true, gemini: false });
-    expect(await service.select("gemini")).toEqual({
+  it.each([
+    ["openai", "gpt-6.3-astra"],
+    ["anthropic", "claude-haiku-5-5"],
+    ["gemini", "gemini-helium"],
+  ] as const)("uses the %s model the user picked", async (providerId, modelId) => {
+    const service = createService({ openAi: true, gemini: true, claude: true });
+    expect(await service.select({ providerId, modelId })).toMatchObject({
+      providerId,
+      modelId,
+      configured: true,
+    });
+    expect((await service.resolveModel())!.model).toMatchObject({ modelId });
+  });
+
+  it("keeps the user's choice when its key is gone, instead of paying another provider", async () => {
+    const service = createService({
+      openAi: true,
+      gemini: "unreadable",
+      chosen: { providerId: "gemini", modelId: "gemini-helium" },
+    });
+    expect(await service.getStatus()).toMatchObject({
       providerId: "gemini",
       configured: false,
     });
     expect(await service.resolveModel()).toBeNull();
+    expect(
+      await service.select({ providerId: "openai", modelId: "gpt-6-luna" }),
+    ).toMatchObject({ providerId: "openai", configured: true });
   });
 
-  it("lets the user switch away from a provider whose saved key can't be read", async () => {
-    const service = createService({ openAi: true, gemini: "unreadable" }, "gemini");
-    expect(await service.getStatus()).toEqual({ providerId: "gemini", configured: false });
-    expect(await service.select("openai")).toEqual({ providerId: "openai", configured: true });
+  it.each([undefined, "retired-model"])(
+    "falls back to the provider's default when the saved model is %s",
+    async (modelId) => {
+      const service = createService({
+        openAi: true,
+        gemini: true,
+        chosen: { providerId: "gemini", modelId },
+      });
+      expect(await service.getStatus()).toMatchObject({
+        providerId: "gemini",
+        modelId: "gemini-4-neon",
+      });
+    },
+  );
+
+  it("offers the OpenAI model named in Settings, and nothing else on a custom endpoint", async () => {
+    expect(await modelIds({ openAi: true, openAiModel: "my-model" }, "openai")).toEqual([
+      "my-model",
+      "gpt-6.2-sol",
+      "gpt-6.3-astra",
+      "gpt-6-luna",
+    ]);
+    expect(
+      await modelIds(
+        { openAi: true, openAiModel: "my-model", openAiBaseURL: "http://localhost:1234/v1" },
+        "openai",
+      ),
+    ).toEqual(["my-model"]);
   });
 });
 
-describe("a chat turn on Gemini", () => {
+describe("a chat turn", () => {
   const fetchMock = vi.fn<typeof fetch>();
   beforeEach(() => vi.stubGlobal("fetch", fetchMock));
   afterEach(() => {
@@ -90,10 +168,13 @@ describe("a chat turn on Gemini", () => {
     vi.restoreAllMocks();
   });
 
-  async function runTurn(messages: AgentStreamRequest["messages"]) {
+  async function runTurn(
+    messages: AgentStreamRequest["messages"],
+    setup: Setup = { gemini: true },
+  ) {
     const sent: AgentChunkEnvelope[] = [];
     await new AgentService({
-      chatProvider: createService({ openAi: false, gemini: true }),
+      chatProvider: createService(setup),
     }).stream(
       {
         requestId: "r",
@@ -166,6 +247,81 @@ describe("a chat turn on Gemini", () => {
         input: { key: "A" },
         // Google rejects the next step if this does not come back to it.
         providerMetadata: { google: { thoughtSignature: "sig" } },
+      }),
+    );
+  });
+
+  it("calls the picked Claude model with every tool, after a turn on Gemini", async () => {
+    const events = [
+      { type: "message_start", message: { id: "m", model: "claude-sonnet-5-6", role: "assistant", content: [], usage: { input_tokens: 1, output_tokens: 1 } } },
+      { type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "toolu_1", name: "setKey", input: {} } },
+      { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: '{"key":"A"}' } },
+      { type: "content_block_stop", index: 0 },
+      { type: "message_delta", delta: { stop_reason: "tool_use" }, usage: { output_tokens: 5 } },
+      { type: "message_stop" },
+    ];
+    fetchMock.mockResolvedValue(
+      new Response(
+        events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join(""),
+        { headers: { "content-type": "text/event-stream" } },
+      ),
+    );
+
+    const chunks = await runTurn(
+      [
+        ask,
+        {
+          id: "2",
+          role: "assistant",
+          parts: [
+            { type: "reasoning", text: "Thinking.", state: "done" },
+            {
+              type: "tool-setTempo",
+              toolCallId: "gemini-call-1",
+              state: "output-available",
+              input: { tempo: 100 },
+              output: { ok: true, tempo: 100 },
+              callProviderMetadata: { google: { thoughtSignature: "sig" } },
+            },
+          ],
+        },
+        { ...ask, id: "3" },
+      ],
+      { claude: true, chosen: { providerId: "anthropic", modelId: "claude-sonnet-5-6" } },
+    );
+
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(String(url)).toBe("https://api.anthropic.com/v1/messages");
+    expect(new Headers(init!.headers).get("x-api-key")).toBe(CLAUDE_KEY);
+    const body = JSON.parse(String(init!.body));
+    expect(body).toMatchObject({
+      model: "claude-sonnet-5-6",
+      output_config: { effort: "medium" },
+      thinking: {
+        type: "adaptive",
+        block_binding: { prefix_mismatch_behavior: "drop_block" },
+      },
+    });
+    // Only the part that never changes is cached.
+    expect(body.system).toHaveLength(2);
+    expect(body.system[0].cache_control).toEqual({ type: "ephemeral" });
+    expect(body.system[1].cache_control).toBeUndefined();
+    for (const { name, input_schema } of body.tools) {
+      // Claude rejects a tool whose input is not a plain object.
+      expect(input_schema.type, name).toBe("object");
+      expect(Object.keys(input_schema), name).not.toEqual(
+        expect.arrayContaining([expect.stringMatching(/^(anyOf|oneOf|allOf)$/)]),
+      );
+    }
+    expect(body.tools.map(({ name }: { name: string }) => name)).toEqual(
+      expect.arrayContaining(["generateAudio", "addLayer", "setKey"]),
+    );
+    expect(JSON.stringify(body.messages)).not.toContain("Thinking.");
+    expect(chunks).toContainEqual(
+      expect.objectContaining({
+        type: "tool-input-available",
+        toolName: "setKey",
+        input: { key: "A" },
       }),
     );
   });

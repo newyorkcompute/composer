@@ -13,11 +13,13 @@ import {
 import { appMetadata } from "./app-metadata";
 import { AgentService } from "./main/agent-service";
 import { AudioListeningService } from "./main/audio-listening-service";
+import { AnthropicSettingsService } from "./main/anthropic-settings-service";
+import { ApiKeyCredentialStore } from "./main/api-key-credential-store";
+import { ChatModelSelectionStore } from "./main/chat-model-selection-store";
 import { ChatProviderService } from "./main/chat-provider-service";
 import { ChatStore } from "./main/chat-store";
 import { ElevenLabsCredentialStore } from "./main/elevenlabs-credential-store";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
-import { GeminiCredentialStore } from "./main/gemini-credential-store";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
 import { MusicProviderRegistry } from "./main/music-providers";
 import { OpenAiCredentialStore } from "./main/openai-credential-store";
@@ -26,7 +28,6 @@ import { ProviderSelectionStore } from "./main/provider-selection-store";
 import { MusicFinetuneSelectionService } from "./main/music-finetune-selection-service";
 import { MusicFinetuneSelectionStore } from "./main/music-finetune-selection-store";
 import { MusicFinetuneService } from "./main/music-finetune-service";
-import { chatProviderIdSchema } from "./shared/chat-provider";
 import { musicProviderIdSchema } from "./shared/music-provider-settings";
 import { registerIpcHandlers, type MainAppState } from "./main/ipc";
 import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
@@ -430,13 +431,17 @@ const createWindow = () => {
          typeof window.composer?.settings?.setElevenLabs === "function" &&
          typeof window.composer?.settings?.removeElevenLabs === "function" &&
          typeof window.composer?.settings?.testElevenLabs === "function" &&
+         typeof window.composer?.settings?.getAnthropic === "function" &&
+         typeof window.composer?.settings?.setAnthropic === "function" &&
+         typeof window.composer?.settings?.removeAnthropic === "function" &&
+         typeof window.composer?.settings?.testAnthropic === "function" &&
          typeof window.composer?.settings?.getGemini === "function" &&
          typeof window.composer?.settings?.setGemini === "function" &&
          typeof window.composer?.settings?.removeGemini === "function" &&
          typeof window.composer?.settings?.testGemini === "function" &&
          typeof window.composer?.settings?.getMusicProvider === "function" &&
          typeof window.composer?.settings?.setMusicProvider === "function" &&
-         typeof window.composer?.settings?.setChatProvider === "function" &&
+         typeof window.composer?.settings?.setChatModel === "function" &&
          typeof window.composer?.settings?.getOpenAi === "function" &&
          typeof window.composer?.settings?.setOpenAi === "function" &&
          typeof window.composer?.settings?.removeOpenAi === "function" &&
@@ -506,11 +511,22 @@ app.whenReady().then(async () => {
     safeStorage,
   );
   const settingsService = new ElevenLabsSettingsService(credentialStore);
-  const geminiCredentialStore = new GeminiCredentialStore(
-    app.getPath("userData"),
-    safeStorage,
+  const geminiSettingsService = new GeminiSettingsService(
+    new ApiKeyCredentialStore(
+      app.getPath("userData"),
+      safeStorage,
+      "gemini-credentials.json",
+      "Gemini",
+    ),
   );
-  const geminiSettingsService = new GeminiSettingsService(geminiCredentialStore);
+  const anthropicSettingsService = new AnthropicSettingsService(
+    new ApiKeyCredentialStore(
+      app.getPath("userData"),
+      safeStorage,
+      "anthropic-credentials.json",
+      "Claude",
+    ),
+  );
   const openAiCredentialStore = new OpenAiCredentialStore(
     app.getPath("userData"),
     safeStorage,
@@ -536,9 +552,9 @@ app.whenReady().then(async () => {
   const chatProvider = new ChatProviderService({
     openAi: openAiSettingsService,
     gemini: geminiSettingsService,
-    selection: new ProviderSelectionStore(
+    anthropic: anthropicSettingsService,
+    selection: new ChatModelSelectionStore(
       path.join(app.getPath("userData"), "chat-provider-selection.json"),
-      chatProviderIdSchema,
     ),
   });
   const agentService = new AgentService({
@@ -569,6 +585,7 @@ app.whenReady().then(async () => {
     sampleLibrary,
     settings: settingsService,
     geminiSettings: geminiSettingsService,
+    anthropicSettings: anthropicSettingsService,
     musicProviders,
     chatProvider,
     audioListening: new AudioListeningService(geminiSettingsService),

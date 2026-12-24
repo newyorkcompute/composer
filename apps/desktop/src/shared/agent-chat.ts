@@ -15,7 +15,7 @@ import {
   composerProjectContextSchema,
   type ComposerProjectContext,
 } from "./project-context-schema";
-import type { ChatProviderId } from "./chat-provider";
+import type { ChatModelOption, ChatProviderId } from "./chat-provider";
 import { MAX_CLIP_TAKES } from "./clip-take-assets";
 
 /**
@@ -161,10 +161,21 @@ export type AgentChunkEnvelope =
   | { requestId: string; type: "done" }
   | { requestId: string; type: "error"; message: string };
 
-export interface AgentStatus {
-  /** Null when the user has picked no provider and has no key for one. */
-  providerId: ChatProviderId | null;
+export interface ChatProviderStatus {
+  id: ChatProviderId;
+  /** Whether it has a key. */
   configured: boolean;
+  /** The first is the default. */
+  models: readonly ChatModelOption[];
+}
+
+export interface AgentStatus {
+  /** Null when the user has picked no model and has no key for one. */
+  providerId: ChatProviderId | null;
+  modelId: string | null;
+  /** Whether the active provider has a key. */
+  configured: boolean;
+  providers: readonly ChatProviderStatus[];
 }
 
 const MAX_AGENT_MESSAGES = 200;

@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import type { ChatProviderId } from "../../shared/chat-provider";
+import type { AgentStatus } from "../../shared/agent-chat";
+import type { ChatModelChoice, ChatProviderId } from "../../shared/chat-provider";
 
 export type AgentAvailabilityState =
   | { status: "loading" }
@@ -10,10 +11,19 @@ export type AgentAvailabilityState =
   | { status: "unconfigured"; providerId: ChatProviderId | null }
   | { status: "error"; message: string };
 
+function toAvailability(status: AgentStatus): AgentAvailabilityState {
+  return status.configured
+    ? { status: "configured" }
+    : { status: "unconfigured", providerId: status.providerId };
+}
+
 export function useAgentAvailability(refreshToken = 0) {
   const [availability, setAvailability] = useState<AgentAvailabilityState>({
     status: "loading",
   });
+  /** The last one that loaded, so the model picker stays put while it is checked again. */
+  const [agentStatus, setAgentStatus] = useState<AgentStatus | null>(null);
+  const [selectError, setSelectError] = useState<string | null>(null);
   const requestIdRef = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -24,11 +34,8 @@ export function useAgentAvailability(refreshToken = 0) {
       if (requestId !== requestIdRef.current) {
         return;
       }
-      setAvailability(
-        status.configured
-          ? { status: "configured" }
-          : { status: "unconfigured", providerId: status.providerId },
-      );
+      setAgentStatus(status);
+      setAvailability(toAvailability(status));
     } catch (error) {
       if (requestId !== requestIdRef.current) {
         return;
@@ -43,10 +50,24 @@ export function useAgentAvailability(refreshToken = 0) {
     }
   }, []);
 
+  const selectModel = useCallback(async (choice: ChatModelChoice) => {
+    const requestId = ++requestIdRef.current;
+    setSelectError(null);
+    try {
+      const status = await window.composer.settings.setChatModel(choice);
+      if (requestId !== requestIdRef.current) return;
+      setAgentStatus(status);
+      setAvailability(toAvailability(status));
+    } catch {
+      if (requestId !== requestIdRef.current) return;
+      setSelectError("Could not change the chat model.");
+    }
+  }, []);
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- asks the main process, and shows that it is loading
     void refresh();
   }, [refresh, refreshToken]);
 
-  return { availability, refresh };
+  return { availability, agentStatus, selectError, refresh, selectModel };
 }

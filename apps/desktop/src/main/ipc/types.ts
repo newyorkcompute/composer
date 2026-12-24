@@ -1,6 +1,7 @@
 import type { BrowserWindow } from "electron";
 
 import type { AgentService } from "../agent-service";
+import type { AnthropicSettingsService } from "../anthropic-settings-service";
 import type { ChatProviderService } from "../chat-provider-service";
 import type { AudioListeningService } from "../audio-listening-service";
 import type { ChatStore } from "../chat-store";
@@ -36,6 +37,7 @@ export interface RegisterIpcHandlersDeps {
   sampleLibrary: SampleLibraryService;
   settings: ElevenLabsSettingsService;
   geminiSettings: GeminiSettingsService;
+  anthropicSettings: AnthropicSettingsService;
   musicProviders: MusicProviderRegistry;
   chatProvider: ChatProviderService;
   audioListening: AudioListeningService;

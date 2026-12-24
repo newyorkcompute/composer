@@ -1,6 +1,6 @@
 "use client";
 
-import type { Ref } from "react";
+import type { ReactNode, Ref } from "react";
 import type { UIMessage } from "ai";
 import { ArrowUp, Check, Square } from "lucide-react";
 
@@ -171,6 +171,7 @@ interface ChatPanelComposerFormProps {
   onAudioReferenceConditioningTargetClear: () => void;
   onAudioStemSeparationTargetClear: () => void;
   onOpenSettings?: () => void;
+  modelPicker?: ReactNode;
 }
 
 export function ChatPanelComposerForm({
@@ -197,6 +198,7 @@ export function ChatPanelComposerForm({
   onAudioReferenceConditioningTargetClear,
   onAudioStemSeparationTargetClear,
   onOpenSettings,
+  modelPicker,
 }: ChatPanelComposerFormProps) {
   return (
     <form
@@ -269,7 +271,10 @@ export function ChatPanelComposerForm({
           </Button>
         )}
       </div>
-      <ChatMusicProviderPicker onOpenSettings={onOpenSettings} />
+      <div className="editor-composer-providers">
+        {modelPicker}
+        <ChatMusicProviderPicker onOpenSettings={onOpenSettings} />
+      </div>
     </form>
   );
 }

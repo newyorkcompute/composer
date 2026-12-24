@@ -151,7 +151,8 @@ interface SelectFieldProps {
   name?: string;
   form?: string;
   className?: string;
-  value?: string | number | readonly string[];
+  /** Null shows the placeholder. */
+  value?: string | number | readonly string[] | null;
   defaultValue?: string | number | readonly string[];
   placeholder?: string;
   disabled?: boolean;
@@ -170,9 +171,9 @@ interface SelectFieldProps {
 }
 
 function normalizeSelectValue(
-  raw: string | number | readonly string[] | undefined,
-): string | undefined {
-  if (raw === undefined) return undefined;
+  raw: string | number | readonly string[] | null | undefined,
+): string | null | undefined {
+  if (raw === undefined || raw === null) return raw;
   if (Array.isArray(raw)) return raw[0] !== undefined ? String(raw[0]) : undefined;
   return String(raw);
 }
@@ -255,7 +256,7 @@ function SelectField({
       </UiSelectTrigger>
       <UiSelectContent
         sideOffset={4}
-        className="z-50 m-0 min-w-(--anchor-width) max-h-[min(18rem,var(--available-height))] overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none"
+        className="z-50 m-0 min-w-(--anchor-width) max-h-[min(24rem,var(--available-height))] overflow-y-auto overscroll-contain rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-(--shadow-floating) outline-none origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-(--ease-out) data-starting-style:scale-[0.98] data-starting-style:opacity-0 data-ending-style:scale-[0.98] data-ending-style:opacity-0 motion-reduce:transition-none"
         onClick={(event) => {
           // Prevent a wrapping <label> from activating the trigger when an option is clicked.
           event.preventDefault();

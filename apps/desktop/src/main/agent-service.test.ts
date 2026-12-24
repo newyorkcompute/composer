@@ -34,7 +34,12 @@ const chatModel = {
   redact: (text: string) => text.replaceAll("sk-super-secret", "[REDACTED]"),
 };
 const chatProvider = {
-  getStatus: async () => ({ providerId: "openai" as const, configured: true }),
+  getStatus: async () => ({
+    providerId: "openai" as const,
+    modelId: "gpt-6.2-sol",
+    configured: true,
+    providers: [],
+  }),
   resolveModel: async () => chatModel,
 };
 
@@ -76,7 +81,11 @@ describe("AgentService", () => {
 
     expect(streamText).toHaveBeenCalledWith(
       expect.objectContaining({
-        instructions: expect.stringContaining("Google Lyria"),
+        instructions: expect.arrayContaining([
+          expect.objectContaining({
+            content: expect.stringContaining("Google Lyria"),
+          }),
+        ]),
       }),
     );
   });

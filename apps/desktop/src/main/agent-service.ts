@@ -138,7 +138,7 @@ function buildAgentTools(request: AgentStreamRequest): ToolSet {
 export class AgentNotConfiguredError extends Error {
   constructor() {
     super(
-      "No API key is configured for chat. Open Settings (Cmd/Ctrl+,) and add a Gemini or OpenAI API key to use Composer chat.",
+      "No API key is configured for chat. Open Settings (Cmd/Ctrl+,) and add an OpenAI, Claude or Gemini API key to use Composer chat.",
     );
     this.name = "AgentNotConfiguredError";
   }
@@ -196,7 +196,20 @@ export class AgentService {
       const result = this.runStreamText({
         model: chatModel.model,
         providerOptions: chatModel.providerOptions,
-        instructions: `${buildAgentSystemPrompt(await this.getActiveMusicProviderId())}\n\n${formatProjectContext(request.context, request.contextRefs)}`,
+        instructions: [
+          {
+            role: "system",
+            content: buildAgentSystemPrompt(await this.getActiveMusicProviderId()),
+            // Claude rereads the tools and these instructions at a tenth of the price.
+            providerOptions: {
+              anthropic: { cacheControl: { type: "ephemeral" } },
+            },
+          },
+          {
+            role: "system",
+            content: formatProjectContext(request.context, request.contextRefs),
+          },
+        ],
         messages: await convertToModelMessages(request.messages as UIMessage[], {
           ignoreIncompleteToolCalls: true,
         }),

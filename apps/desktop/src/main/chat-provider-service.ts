@@ -1,19 +1,30 @@
+import { createAnthropic } from "@ai-sdk/anthropic";
 import { createGoogle } from "@ai-sdk/google";
 import type { LanguageModel, streamText } from "ai";
 
-import type { AgentStatus } from "@composer/desktop/shared/agent-chat";
+import type {
+  AgentStatus,
+  ChatProviderStatus,
+} from "@composer/desktop/shared/agent-chat";
 import {
-  GEMINI_CHAT_MODEL,
+  CHAT_MODELS,
+  CHAT_PROVIDER_IDS,
+  type ChatModelChoice,
+  type ChatModelOption,
   type ChatProviderId,
 } from "@composer/desktop/shared/chat-provider";
 
+import {
+  ANTHROPIC_BASE_URL,
+  type AnthropicSettingsService,
+} from "./anthropic-settings-service";
+import type { ChatModelSelectionStore } from "./chat-model-selection-store";
 import type { GeminiSettingsService } from "./gemini-settings-service";
 import {
   createOpenAiProviderFromConfig,
   redactSensitiveText,
   type OpenAiSettingsService,
 } from "./openai-settings-service";
-import type { ProviderSelectionStore } from "./provider-selection-store";
 
 export interface ChatModel {
   model: LanguageModel;
@@ -25,63 +36,126 @@ export interface ChatModel {
 export interface ChatProviderServiceDeps {
   openAi: Pick<OpenAiSettingsService, "getStatus" | "resolveConfig">;
   gemini: Pick<GeminiSettingsService, "getStatus" | "resolveApiKey">;
-  selection: Pick<ProviderSelectionStore<ChatProviderId>, "get" | "set">;
+  anthropic: Pick<AnthropicSettingsService, "getStatus" | "resolveApiKey">;
+  selection: Pick<ChatModelSelectionStore, "get" | "set">;
 }
 
-/** Decides which service answers chat, and builds its model. */
+/** Which provider answers until the user picks a model, if several have a key. */
+const DEFAULT_ORDER: readonly ChatProviderId[] = ["openai", "gemini", "anthropic"];
+
+/** Decides which model answers chat, and builds it. */
 export class ChatProviderService {
   constructor(private readonly deps: ChatProviderServiceDeps) {}
 
-  /** Uses the provider the user picked, or else whichever one has a key. */
+  /** Uses the model the user picked, or else the default of a provider that has a key. */
   async getStatus(): Promise<AgentStatus> {
-    const chosen = await this.deps.selection.get();
-    if (chosen) {
-      return { providerId: chosen, configured: await this.hasKey(chosen) };
+    const [chosen, ...providers] = await Promise.all([
+      this.deps.selection.get(),
+      ...CHAT_PROVIDER_IDS.map((id) => this.getProviderStatus(id)),
+    ]);
+    const activeId =
+      chosen?.providerId ??
+      DEFAULT_ORDER.find((id) =>
+        providers.some((provider) => provider.id === id && provider.configured),
+      );
+    const active = providers.find(({ id }) => id === activeId);
+    if (!active) {
+      return { providerId: null, modelId: null, configured: false, providers };
     }
-    for (const providerId of ["openai", "gemini"] as const) {
-      if (await this.hasKey(providerId)) return { providerId, configured: true };
-    }
-    return { providerId: null, configured: false };
+    const model =
+      active.models.find(({ id }) => id === chosen?.modelId) ?? active.models[0]!;
+    return {
+      providerId: active.id,
+      modelId: model.id,
+      configured: active.configured,
+      providers,
+    };
   }
 
-  /** A saved key that can't be read counts as none, so it can't block the other provider. */
-  private async hasKey(providerId: ChatProviderId): Promise<boolean> {
-    const settings = providerId === "gemini" ? this.deps.gemini : this.deps.openAi;
-    try {
-      return (await settings.getStatus()).configured;
-    } catch {
-      return false;
-    }
-  }
-
-  async select(providerId: ChatProviderId): Promise<AgentStatus> {
-    await this.deps.selection.set(providerId);
+  async select(choice: ChatModelChoice): Promise<AgentStatus> {
+    await this.deps.selection.set(choice);
     return this.getStatus();
   }
 
   /** Null when the active provider has no usable key. */
   async resolveModel(): Promise<ChatModel | null> {
-    const { providerId, configured } = await this.getStatus();
-    if (!configured) return null;
-    return providerId === "gemini" ? this.geminiModel() : this.openAiModel();
+    const { providerId, modelId, configured } = await this.getStatus();
+    if (!configured || !providerId || !modelId) return null;
+    switch (providerId) {
+      case "openai":
+        return this.openAiModel(modelId);
+      case "anthropic":
+        return this.claudeModel(modelId);
+      case "gemini":
+        return this.geminiModel(modelId);
+    }
   }
 
-  private async geminiModel(): Promise<ChatModel> {
+  /** A saved key that can't be read counts as none, so it can't block the other providers. */
+  private async getProviderStatus(id: ChatProviderId): Promise<ChatProviderStatus> {
+    try {
+      if (id === "openai") {
+        const status = await this.deps.openAi.getStatus();
+        return { id, configured: status.configured, models: openAiModels(status) };
+      }
+      const { configured } = await this.deps[id].getStatus();
+      return { id, configured, models: CHAT_MODELS[id] };
+    } catch {
+      return { id, configured: false, models: CHAT_MODELS[id] };
+    }
+  }
+
+  private async geminiModel(modelId: string): Promise<ChatModel> {
     const apiKey = await this.deps.gemini.resolveApiKey();
     return {
-      model: createGoogle({ apiKey })(GEMINI_CHAT_MODEL),
+      model: createGoogle({ apiKey })(modelId),
       // The model thinks hard by default, which makes simple requests slow.
       providerOptions: { google: { thinkingConfig: { thinkingLevel: "low" } } },
       redact: (text) => redactSensitiveText(text, apiKey),
     };
   }
 
-  private async openAiModel(): Promise<ChatModel | null> {
-    const config = await this.deps.openAi.resolveConfig();
-    if (!config) return null;
+  private async claudeModel(modelId: string): Promise<ChatModel> {
+    const apiKey = await this.deps.anthropic.resolveApiKey();
     return {
-      model: createOpenAiProviderFromConfig(config)(config.model),
+      model: createAnthropic({ apiKey, baseURL: ANTHROPIC_BASE_URL })(modelId),
+      providerOptions: {
+        anthropic: {
+          effort: "medium",
+          thinking: {
+            type: "adaptive",
+            // Claude can reject its earlier thinking once the instructions change, and
+            // ours describe the project, which every edit changes. This drops it instead.
+            blockBinding: { prefixMismatchBehavior: "drop_block" },
+          },
+        },
+      },
+      redact: (text) => redactSensitiveText(text, apiKey),
+    };
+  }
+
+  private async openAiModel(modelId: string): Promise<ChatModel> {
+    const config = await this.deps.openAi.resolveConfig();
+    return {
+      model: createOpenAiProviderFromConfig(config)(modelId),
       redact: (text) => redactSensitiveText(text, config.apiKey, config.baseURL),
     };
   }
+}
+
+/** The model named in Settings comes first. A custom endpoint may have no other. */
+function openAiModels({
+  model,
+  customBaseUrl,
+}: {
+  model: string;
+  customBaseUrl: boolean;
+}): ChatModelOption[] {
+  const fromSettings = CHAT_MODELS.openai.find(({ id }) => id === model) ?? {
+    id: model,
+    name: model,
+  };
+  return customBaseUrl
+    ? [fromSettings]
+    : [fromSettings, ...CHAT_MODELS.openai.filter(({ id }) => id !== model)];
 }
