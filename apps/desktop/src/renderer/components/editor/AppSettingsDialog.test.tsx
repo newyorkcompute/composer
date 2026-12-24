@@ -67,6 +67,8 @@ function createComposerMock(): ComposerDesktopApi {
       },
     },
     settings: {
+      getInterfaceSize: vi.fn().mockResolvedValue(100),
+      setInterfaceSize: vi.fn(),
       getProjectsFolder: vi.fn().mockResolvedValue({ path: "/Music/Composer", isDefault: true }),
       chooseProjectsFolder: vi.fn(),
       resetProjectsFolder: vi.fn(),
@@ -199,7 +201,7 @@ describe("AppSettingsDialog OpenAI stability", () => {
     await screen.findByText("Saved key");
     const dialog = screen.getByRole("dialog", { name: "Settings" });
     expect(dialog).toHaveAccessibleDescription(
-      "Configure providers, recording, projects and local editor control.",
+      "Configure the interface, providers, recording, projects and local editor control.",
     );
 
     await user.click(screen.getByRole("button", { name: "Close settings" }));

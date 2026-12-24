@@ -136,7 +136,7 @@ function SelectFieldOptionItem({ option }: { option: ParsedOption }) {
       value={option.value}
       label={option.label}
       disabled={option.disabled}
-      className="flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[0.8rem] font-medium outline-none select-none transition-colors data-selected:bg-secondary data-selected:text-secondary-foreground data-highlighted:bg-muted data-highlighted:text-foreground data-disabled:opacity-50"
+      className="flex w-full cursor-default items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[0.8125rem] font-medium outline-none select-none transition-colors data-selected:bg-secondary data-selected:text-secondary-foreground data-highlighted:bg-muted data-highlighted:text-foreground data-disabled:opacity-50"
     >
       <span className="min-w-0 flex-1 truncate">{option.label}</span>
       <UiSelectItemIndicator className="ml-auto inline-flex shrink-0 items-center">

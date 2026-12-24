@@ -13,6 +13,7 @@ import {
 import { AnthropicSettingsSection } from "./AnthropicSettingsSection";
 import { ElevenLabsSettingsSection } from "./ElevenLabsSettingsSection";
 import { GeminiSettingsSection } from "./GeminiSettingsSection";
+import { InterfaceSizeSettingsSection } from "./InterfaceSizeSettingsSection";
 import { McpSettingsSection } from "./McpSettingsSection";
 import { MusicProviderSettingsSection } from "./MusicProviderSettingsSection";
 import { OpenAiSettingsSection } from "./OpenAiSettingsSection";
@@ -45,7 +46,7 @@ export function AppSettingsDialog({
           <div>
             <DialogTitle>Settings</DialogTitle>
             <DialogDescription>
-              Configure providers, recording, projects and local editor control.
+              Configure the interface, providers, recording, projects and local editor control.
             </DialogDescription>
           </div>
           <DialogClose
@@ -59,6 +60,7 @@ export function AppSettingsDialog({
         </div>
 
         <div className="space-y-4 p-5">
+          <InterfaceSizeSettingsSection />
           <OpenAiSettingsSection onChange={onChatSettingsChange} />
           <AnthropicSettingsSection onKeyChange={onChatSettingsChange} />
           <GeminiSettingsSection onKeyChange={onChatSettingsChange} />

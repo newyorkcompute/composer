@@ -29,6 +29,7 @@ import { MusicFinetuneSelectionService } from "./main/music-finetune-selection-s
 import { MusicFinetuneSelectionStore } from "./main/music-finetune-selection-store";
 import { MusicFinetuneService } from "./main/music-finetune-service";
 import { musicProviderIdSchema } from "./shared/music-provider-settings";
+import { setInterfaceSize, stepInterfaceSize } from "./main/interface-size";
 import { registerIpcHandlers, type MainAppState } from "./main/ipc";
 import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
 import { RendererEditorToolBridge } from "./main/mcp/renderer-tool-bridge";
@@ -247,9 +248,21 @@ async function rebuildApplicationMenu(): Promise<void> {
         { role: "reload" },
         { role: "toggleDevTools" },
         { type: "separator" },
-        { role: "resetZoom" },
-        { role: "zoomIn" },
-        { role: "zoomOut" },
+        {
+          label: "Actual Size",
+          accelerator: "CmdOrCtrl+0",
+          click: () => mainWindow && setInterfaceSize(mainWindow.webContents, 100),
+        },
+        {
+          label: "Zoom In",
+          accelerator: "CmdOrCtrl+Plus",
+          click: () => mainWindow && stepInterfaceSize(mainWindow.webContents, 1),
+        },
+        {
+          label: "Zoom Out",
+          accelerator: "CmdOrCtrl+-",
+          click: () => mainWindow && stepInterfaceSize(mainWindow.webContents, -1),
+        },
         { type: "separator" },
         { role: "togglefullscreen" },
       ],
