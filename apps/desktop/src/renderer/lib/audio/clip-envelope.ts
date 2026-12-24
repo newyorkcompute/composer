@@ -1,3 +1,5 @@
+import type { CrossfadeRamp } from "./clip-crossfades";
+
 export type ClipEnvelopeParams = {
   durationBeats: number;
   gain?: number;
@@ -8,6 +10,9 @@ export type ClipEnvelopeParams = {
   fadeInOffsetBeats?: number;
   fadeOutOffsetBeats?: number;
   fadeOutAnchorBeats?: number;
+  /** Set where the clip overlaps its neighbour. */
+  crossfadeIn?: CrossfadeRamp;
+  crossfadeOut?: CrossfadeRamp;
 };
 
 type NormalizedClipEnvelope = {
@@ -55,6 +60,32 @@ function normalizeClipEnvelope(clip: ClipEnvelopeParams): NormalizedClipEnvelope
   return { durationBeats, gain, fadeIn, fadeOut, fadeInOffset, fadeOutOffset, fadeOutAnchor };
 }
 
+/** Straight lines between this many points follow the curve to within 0.05 dB. */
+const CROSSFADE_STEPS = 8;
+
+function rampGain({ beats, curve }: CrossfadeRamp, beatsFromSilence: number): number {
+  const progress = Math.min(1, Math.max(0, beatsFromSilence / beats));
+  return curve === "equal-gain" ? progress : Math.sin((progress * Math.PI) / 2);
+}
+
+function crossfadeGainAtBeat(clip: ClipEnvelopeParams, beatWithinClip: number): number {
+  const { crossfadeIn, crossfadeOut, durationBeats } = clip;
+  return (
+    (crossfadeIn ? rampGain(crossfadeIn, beatWithinClip) : 1) *
+    (crossfadeOut ? rampGain(crossfadeOut, durationBeats - beatWithinClip) : 1)
+  );
+}
+
+function crossfadeBeats({ crossfadeIn, crossfadeOut, durationBeats }: ClipEnvelopeParams): number[] {
+  const steps = Array.from({ length: CROSSFADE_STEPS + 1 }, (_, step) => step / CROSSFADE_STEPS);
+  return [
+    ...(crossfadeIn ? steps.map((step) => step * crossfadeIn.beats) : []),
+    ...(crossfadeOut
+      ? steps.map((step) => durationBeats - (1 - step) * crossfadeOut.beats)
+      : []),
+  ];
+}
+
 /**
  * Linear gain at a position within the clip (beats from clip start).
  */
@@ -62,6 +93,10 @@ export function clipEnvelopeGainAtBeat(
   clip: ClipEnvelopeParams,
   beatWithinClip: number,
 ): number {
+  return fadeGainAtBeat(clip, beatWithinClip) * crossfadeGainAtBeat(clip, beatWithinClip);
+}
+
+function fadeGainAtBeat(clip: ClipEnvelopeParams, beatWithinClip: number): number {
   const { durationBeats, gain, fadeIn, fadeOut, fadeInOffset, fadeOutOffset, fadeOutAnchor } =
     normalizeClipEnvelope(clip);
 
@@ -107,6 +142,8 @@ export function buildClipEnvelopeAutomation(
     fadeInOffsetBeats: normalized.fadeInOffset,
     fadeOutOffsetBeats: normalized.fadeOutOffset,
     fadeOutAnchorBeats: normalized.fadeOutAnchor,
+    crossfadeIn: clip.crossfadeIn,
+    crossfadeOut: clip.crossfadeOut,
   };
 
   const windowStart = timelineOffsetBeats;
@@ -130,7 +167,7 @@ export function buildClipEnvelopeAutomation(
   const fadeOutHold = fadeOutAnchor;
   const fadeOutEnd = fadeOutAnchor + fadeOut;
 
-  const boundaryBeats = new Set<number>();
+  const boundaryBeats = new Set<number>(crossfadeBeats(envelopeClip));
   if (fadeIn > 0) boundaryBeats.add(fadeInEnd);
   if (fadeOut > 0) {
     boundaryBeats.add(fadeOutHold);
@@ -143,7 +180,7 @@ export function buildClipEnvelopeAutomation(
   const endTime = beatToTime(windowEnd);
   if (endTime > 0) {
     const endGain =
-      fadeOut > 0 && windowEnd >= durationBeats
+      (fadeOut > 0 || clip.crossfadeOut) && windowEnd >= durationBeats
         ? 0
         : clipEnvelopeGainAtBeat(
             envelopeClip,

@@ -508,6 +508,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
 }
 
 .editor-transport-playback-cluster {
+  position: relative;
   display: flex;
   flex-shrink: 0;
   align-items: center;
@@ -1811,14 +1812,12 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   cursor: grabbing;
 }
 
-.editor-track-meter {
+.editor-level-meter {
   --meter-left: 0;
   --meter-right: 0;
   --meter-peak-left: 0;
   --meter-peak-right: 0;
 
-  position: absolute;
-  inset: 5px 2px;
   display: grid;
   grid-template-rows: repeat(2, minmax(0, 1fr));
   gap: 0;
@@ -1827,7 +1826,29 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   pointer-events: none;
 }
 
-.editor-track-meter-channel {
+.editor-track-meter {
+  position: absolute;
+  inset: 5px 2px;
+}
+
+/* Beside the controls rather than among them, so Record stays under the pointer. */
+.editor-transport-input-level {
+  --track-accent: var(--foreground);
+
+  position: absolute;
+  right: calc(100% + 0.5rem);
+  width: 5rem;
+  height: 0.625rem;
+}
+
+.editor-settings-input-level {
+  --track-accent: var(--foreground);
+
+  flex: 1;
+  height: 0.75rem;
+}
+
+.editor-level-meter-channel {
   position: relative;
   min-height: 0;
   overflow: hidden;
@@ -1835,7 +1856,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   container-type: inline-size;
 }
 
-.editor-track-meter-fill {
+.editor-level-meter-fill {
   position: absolute;
   inset: 0 auto 0 0;
   width: 100%;
@@ -1844,11 +1865,11 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   transform-origin: left center;
 }
 
-.editor-track-meter-channel.is-right .editor-track-meter-fill {
+.editor-level-meter-channel.is-right .editor-level-meter-fill {
   transform: scaleX(var(--meter-right));
 }
 
-.editor-track-meter-peak {
+.editor-level-meter-peak {
   position: absolute;
   inset-block: 0;
   left: 0;
@@ -1857,17 +1878,26 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   transform: translateX(calc(var(--meter-peak-left) * (100cqw - 1px)));
 }
 
-.editor-track-meter-channel.is-right .editor-track-meter-peak {
+.editor-level-meter-channel.is-right .editor-level-meter-peak {
   transform: translateX(calc(var(--meter-peak-right) * (100cqw - 1px)));
 }
 
-.editor-track-meter[data-clipped-left="true"] .is-left,
-.editor-track-meter[data-clipped-right="true"] .is-right {
+.editor-level-meter[data-clipped-left="true"] .is-left,
+.editor-level-meter[data-clipped-right="true"] .is-right {
   box-shadow: inset -2px 0 0 var(--red);
 }
 
-.editor-track-meter[data-clipped-left="true"] .is-left .editor-track-meter-peak,
-.editor-track-meter[data-clipped-right="true"] .is-right .editor-track-meter-peak {
+/* Too loud can't be undone in a recording, so the input says it louder than a track does. */
+:is(.editor-transport-input-level, .editor-settings-input-level):is(
+    [data-clipped-left="true"],
+    [data-clipped-right="true"]
+  )
+  .editor-level-meter-channel {
+  box-shadow: inset -8px 0 0 var(--red);
+}
+
+.editor-level-meter[data-clipped-left="true"] .is-left .editor-level-meter-peak,
+.editor-level-meter[data-clipped-right="true"] .is-right .editor-level-meter-peak {
   background: color-mix(in oklab, var(--color-danger-solid) 82%, var(--color-text-primary));
 }
 
@@ -2391,6 +2421,30 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   transform: scaleX(var(--editor-horizontal-zoom-preview-scale, 1));
   transform-origin: left top;
   will-change: transform;
+}
+
+/* Lies over the clips, so it shows whichever of the two is on top. */
+.editor-clip-crossfade {
+  position: absolute;
+  z-index: 3;
+  top: 17px;
+  bottom: 4px;
+  left: var(--crossfade-left);
+  width: var(--crossfade-width);
+  background: rgb(0 0 0 / 45%);
+  color: var(--base-white);
+  pointer-events: none;
+}
+
+.editor-clip-crossfade svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* The clip's edge follows the pointer while the song still holds the old one. */
+.editor-clip-row:has([data-audio-clip-preview-active]) .editor-clip-crossfade {
+  display: none;
 }
 
 .editor-waveform.is-loading {

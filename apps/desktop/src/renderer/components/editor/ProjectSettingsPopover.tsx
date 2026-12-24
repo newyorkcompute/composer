@@ -7,6 +7,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -17,6 +18,7 @@ import {
 import { SelectField } from "@/components/ui/select-field";
 import { useDraftValue } from "@/hooks/useDraftValue";
 import { useProjectStore } from "@/hooks/useProjectStore";
+import { useTapTempo } from "@/hooks/useTapTempo";
 import { scaleLabel } from "@/lib/music/scale-labels";
 import {
   NOTE_NAMES,
@@ -34,6 +36,8 @@ function ProjectNumberField({
   max,
   saved,
   onCommit,
+  onEdit,
+  children,
 }: {
   label: string;
   ariaLabel: string;
@@ -43,6 +47,10 @@ function ProjectNumberField({
   max: number;
   saved: number;
   onCommit: (value: number) => void;
+  /** Called when the user types a value, or drops it with Escape. */
+  onEdit?: () => void;
+  /** Shown after the unit. */
+  children?: ReactNode;
 }) {
   const id = useId();
   const { value, setDraft, clearDraft } = useDraftValue(String(saved));
@@ -60,6 +68,7 @@ function ProjectNumberField({
     if (event.key === "Escape") {
       event.preventDefault();
       skipBlurCommitRef.current = true;
+      onEdit?.();
     }
     event.currentTarget.blur();
   };
@@ -80,12 +89,16 @@ function ProjectNumberField({
           mono
           numeric
           value={value}
-          onChange={(event) => setDraft(event.target.value)}
+          onChange={(event) => {
+            onEdit?.();
+            setDraft(event.target.value);
+          }}
           onBlur={handleBlur}
           onKeyDown={handleKeyDown}
           aria-label={ariaLabel}
         />
         <span className="shrink-0 text-xs text-muted-foreground">{unit}</span>
+        {children}
       </div>
     </div>
   );
@@ -106,9 +119,15 @@ export function ProjectSettingsPopover({
   const fieldId = useId();
   const keyId = `${fieldId}-key`;
   const scaleId = `${fieldId}-scale`;
+  const tapTempo = useTapTempo((tempo) => dispatch({ type: "SET_TEMPO", tempo }));
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen) tapTempo.finish();
+    onOpenChange?.(nextOpen);
+  };
 
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
+    <Popover open={open} onOpenChange={handleOpenChange}>
       {trigger !== null &&
         (isValidElement(trigger) ? (
           <PopoverTrigger render={trigger} />
@@ -143,9 +162,28 @@ export function ProjectSettingsPopover({
               inputMode="decimal"
               min={20}
               max={300}
-              saved={project.tempo}
+              saved={tapTempo.tempo ?? project.tempo}
               onCommit={(tempo) => dispatch({ type: "SET_TEMPO", tempo })}
-            />
+              onEdit={tapTempo.cancel}
+            >
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                title="Tap along with the beat, at least 4 times"
+                aria-label="Tap tempo"
+                // Pressing is closer to the beat than letting go.
+                onPointerDown={(event) => {
+                  if (event.button === 0) tapTempo.tap(event.timeStamp);
+                }}
+                // A click without a pointer comes from the keyboard.
+                onClick={(event) => {
+                  if (event.detail === 0) tapTempo.tap(event.timeStamp);
+                }}
+              >
+                Tap
+              </Button>
+            </ProjectNumberField>
 
             <div className="grid gap-1">
               <label htmlFor={keyId} className="text-xs text-muted-foreground">

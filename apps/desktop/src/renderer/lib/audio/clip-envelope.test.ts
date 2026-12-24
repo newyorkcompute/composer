@@ -276,3 +276,48 @@ describe("envelopeGainAtEventTime", () => {
     );
   });
 });
+
+describe("crossfades", () => {
+  const outgoing = {
+    durationBeats: 8,
+    gain: 0.5,
+    crossfadeOut: { beats: 2, curve: "equal-power" as const },
+  };
+  const incoming = {
+    durationBeats: 8,
+    gain: 0.5,
+    crossfadeIn: { beats: 2, curve: "equal-power" as const },
+  };
+
+  it("keeps two different sounds as loud together as apart", () => {
+    for (const beat of [0, 0.5, 1, 1.5, 1.999]) {
+      const power =
+        clipEnvelopeGainAtBeat(outgoing, 6 + beat) ** 2 + clipEnvelopeGainAtBeat(incoming, beat) ** 2;
+      expect(power).toBeCloseTo(0.25);
+    }
+  });
+
+  it("adds up to the clip's own gain when both play the same sound", () => {
+    const sameSound = { beats: 2, curve: "equal-gain" as const };
+    for (const beat of [0, 0.5, 1, 1.5]) {
+      const total =
+        clipEnvelopeGainAtBeat({ ...outgoing, crossfadeOut: sameSound }, 6 + beat) +
+        clipEnvelopeGainAtBeat({ ...incoming, crossfadeIn: sameSound }, beat);
+      expect(total).toBeCloseTo(0.5);
+    }
+  });
+
+  it("schedules the curve, from full to silent", () => {
+    const { initialGain, points } = buildClipEnvelopeAutomation(outgoing, 0, 8, SECONDS_PER_BEAT);
+    expect(initialGain).toBe(0.5);
+    expect(points[0]).toEqual({ timeSeconds: 3, gain: 0.5 });
+    expect(points.find(({ timeSeconds }) => timeSeconds === 3.5)?.gain).toBeCloseTo(0.5 * Math.SQRT1_2);
+    expect(points.at(-1)).toEqual({ timeSeconds: 4, gain: 0 });
+  });
+
+  it("starts partway up when playback joins inside a crossfade", () => {
+    const { initialGain, points } = buildClipEnvelopeAutomation(incoming, 1, 7, SECONDS_PER_BEAT);
+    expect(initialGain).toBeCloseTo(0.5 * Math.SQRT1_2);
+    expect(points.at(-1)).toEqual({ timeSeconds: 0.5, gain: 0.5 });
+  });
+});

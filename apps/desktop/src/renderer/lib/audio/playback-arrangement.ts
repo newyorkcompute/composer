@@ -7,6 +7,7 @@ import {
   type Track,
 } from "@/lib/project";
 import { clipAudioRenderKey, resolveClipAudioRender } from "./clip-audio-render";
+import { withCrossfades, type CrossfadedAudioClip } from "./clip-crossfades";
 import { resolveTrackInstrumentId, type InstrumentId } from "./instruments";
 import { isTrackAudible } from "./track-audible";
 
@@ -36,7 +37,7 @@ export interface ScheduledMidiClip extends ScheduledClipBase {
 
 export interface ScheduledAudioClip extends ScheduledClipBase {
   kind: "audio";
-  clip: AudioClip;
+  clip: CrossfadedAudioClip;
   /** Part of the clip was due before its audio had loaded, so the next sync retries it. */
   missedSource: boolean;
 }
@@ -81,7 +82,7 @@ export function playbackArrangement(project: Project, endBeat: number): Playback
         });
       }
     } else {
-      for (const clip of track.clips) {
+      for (const clip of withCrossfades(track.clips)) {
         const signature = clipSignature(clip, endBeat);
         arrangement.set(`${track.id}:${clip.id}`, {
           kind: "audio",

@@ -80,6 +80,38 @@ test("an exported song has the right length, timing, loudness and stereo", async
   assert.ok(peak(keysLeft) < INAUDIBLE, `Piano panned right leaks ${peak(keysLeft)} to the left`);
 });
 
+test("two clips that overlap on a track crossfade", async () => {
+  const saved = path.join(workDir, "Crossfade.composer-project");
+  const file = path.join(saved, "project.composer");
+
+  const whole = await openSession(async (session) => {
+    await session.importSong();
+    await session.saveAs(saved);
+    return session.exportSong("whole.wav");
+  });
+
+  // The loop in two parts that share a beat, which should add up to the loop again.
+  const contents = JSON.parse(fs.readFileSync(file, "utf8"));
+  const [track] = contents.project.tracks;
+  const [clip] = track.clips;
+  track.clips = [
+    { ...clip, durationBeats: 4.5 },
+    { ...clip, id: "second-part", startBeat: 3.5, sourceOffsetBeats: 3.5, durationBeats: 4.5 },
+  ];
+  fs.writeFileSync(file, JSON.stringify(contents));
+
+  const joined = await openSession(async (session) => {
+    await session.open(saved);
+    return session.exportSong("joined.wav");
+  });
+
+  whole.channels.forEach((channel, index) => {
+    assert.ok(peak(channel) > 0.1, `Channel ${index} is silent`);
+    const difference = largestDifference(channel, joined.channels[index]);
+    assert.ok(difference < INAUDIBLE, `Channel ${index} changed by ${difference} at the crossfade`);
+  });
+});
+
 test("a song survives import, edit, play, save, reopen and export", async () => {
   const saved = path.join(workDir, "Demo.composer-project");
   const moved = path.join(workDir, "moved", "Demo.composer-project");
