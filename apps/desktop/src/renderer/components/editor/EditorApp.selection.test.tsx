@@ -4,7 +4,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectStoreProvider, useProjectStore } from "@/hooks/useProjectStore";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import { createEmptyMidiTrack, type AudioClip, type MidiClip } from "@composer/song";
 import { EditorApp } from "./EditorApp";
 
@@ -87,7 +87,7 @@ async function renderWithSelectedClip() {
 
 describe("EditorApp clip selection", () => {
   beforeEach(() => {
-    vi.spyOn(playbackEngine, "getCurrentBeat").mockReturnValue(8);
+    vi.spyOn(audioEngine, "getCurrentBeat").mockReturnValue(8);
     window.composer = {
       projects: {
         getGeneration: vi.fn().mockResolvedValue(1),

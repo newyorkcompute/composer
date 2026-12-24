@@ -10,8 +10,8 @@ import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
 import { ProjectStoreProvider } from "@/hooks/useProjectStore";
 import { TimelineRuler } from "./TimelineRuler";
 
-vi.mock("@/lib/audio/playback-engine", () => ({
-  playbackEngine: {
+vi.mock("@/lib/audio/audio-engine", () => ({
+  audioEngine: {
     getCurrentBeat: () => 0,
     subscribe: () => () => undefined,
   },

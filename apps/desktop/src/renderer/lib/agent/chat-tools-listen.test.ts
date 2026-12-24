@@ -10,10 +10,12 @@ import {
 } from "@composer/song";
 import { createInitialStore } from "@composer/song/store";
 
-const { bounceProjectToWav } = vi.hoisted(() => ({
-  bounceProjectToWav: vi.fn(),
+const { exportSong } = vi.hoisted(() => ({
+  exportSong: vi.fn(),
 }));
-vi.mock("@/lib/audio/bounce-engine", () => ({ bounceProjectToWav }));
+vi.mock("@/lib/audio/audio-engine", () => ({
+  audioEngine: { exportSong },
+}));
 
 function audioTrack(name: string, startBeat = 0, durationBeats = 64) {
   const track = createEmptyAudioTrack(name);
@@ -64,13 +66,13 @@ describe("listenToAudio chat tool", () => {
     } as never);
   };
   const bouncedTracks = () =>
-    (bounceProjectToWav.mock.calls[0]![0] as Project).tracks;
+    (exportSong.mock.calls[0]![0] as Project).tracks;
 
   beforeEach(() => {
     vi.clearAllMocks();
     sample = 0.5;
     getGemini.mockResolvedValue({ configured: true });
-    bounceProjectToWav.mockResolvedValue({
+    exportSong.mockResolvedValue({
       wav: new Uint8Array(4),
       missingAssets: [],
     });
@@ -112,7 +114,7 @@ describe("listenToAudio chat tool", () => {
       barRange: { startBar: 2, endBar: 4 },
       uploads: ["Keys", "Lead Vocal"],
     });
-    expect(bounceProjectToWav).not.toHaveBeenCalled();
+    expect(exportSong).not.toHaveBeenCalled();
     expect(listen).not.toHaveBeenCalled();
   });
 
@@ -184,7 +186,7 @@ describe("listenToAudio chat tool", () => {
     expect(await run(agreed)).toMatchObject({
       message: expect.stringContaining("silent"),
     });
-    bounceProjectToWav.mockResolvedValue({
+    exportSong.mockResolvedValue({
       wav: new Uint8Array(4),
       missingAssets: ["assets/Keys.wav"],
     });
@@ -196,7 +198,7 @@ describe("listenToAudio chat tool", () => {
 
   it("reports a stop, a project switch and a failure", async () => {
     const cancelled = { status: "cancelled", reason: "Listening was stopped." };
-    bounceProjectToWav.mockImplementationOnce(async () => {
+    exportSong.mockImplementationOnce(async () => {
       cancelTrackedMusicRequests();
       return { wav: new Uint8Array(4), missingAssets: [] };
     });

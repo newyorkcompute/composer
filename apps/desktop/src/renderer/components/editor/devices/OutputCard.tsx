@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Slider } from "@/components/ui/slider";
 import { useDraftValue } from "@/hooks/useDraftValue";
 import { createMeterReader, normalizeMeterSamples } from "@/lib/audio/meter-levels";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import type { Project, StoreAction } from "@composer/song";
 import {
   formatTrackVolumeDb,
@@ -61,8 +61,8 @@ function findOutput(project: Project, channelId: string): Output | null {
 function OutputMeter({ channelId }: { channelId: string }) {
   const [readFrame] = useState(() =>
     createMeterReader(
-      () => normalizeMeterSamples(playbackEngine.readTrackWaveform(channelId)),
-      () => playbackEngine.isPlaying(),
+      () => normalizeMeterSamples(audioEngine.readTrackWaveform(channelId)),
+      () => audioEngine.isPlaying(),
     ),
   );
   return (

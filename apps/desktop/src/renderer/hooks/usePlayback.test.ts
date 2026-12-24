@@ -60,8 +60,8 @@ const mockSession = {
 let mockStore = createInitialStore(DEMO_PROJECT);
 const mockProject = DEMO_PROJECT;
 
-vi.mock("@/lib/audio/playback-engine", () => ({
-  playbackEngine: {
+vi.mock("@/lib/audio/audio-engine", () => ({
+  audioEngine: {
     subscribe: (cb: (snapshot: { state: "stopped" | "playing" }) => void) => {
       engineMocks.setSubscribeCb(cb);
       return () => {
@@ -116,7 +116,7 @@ describe("usePlayback", () => {
     expect(result.current.state).toBe("playing");
   });
 
-  it("calls playbackEngine.play with the project and resolved start beat", () => {
+  it("calls audioEngine.play with the project and resolved start beat", () => {
     getCurrentBeat.mockReturnValue(8);
     const { result } = renderHook(() => usePlayback());
 

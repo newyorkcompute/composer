@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEmptyAudioTrack, DEMO_PROJECT } from "@composer/song";
 import type { Project } from "@composer/song";
-import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, dedupeBounceEffectWarnings, getStemBounceConcurrency, prepareEventSources, sanitizeStemFilePart, scheduleAudioEvents, scheduleMidiEvents, summarizeBounceEffectWarnings } from "./bounce-engine";
+import { bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, getStemBounceConcurrency, prepareEventSources, sanitizeStemFilePart, scheduleAudioEvents, scheduleMidiEvents } from "./bounce-engine";
+import { BounceCancelledError, dedupeBounceEffectWarnings, summarizeBounceEffectWarnings } from "./song-export";
 import {
   getTrackInsertWarnings,
   publishTrackInsertWarning,

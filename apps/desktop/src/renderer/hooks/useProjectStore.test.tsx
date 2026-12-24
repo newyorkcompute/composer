@@ -12,7 +12,7 @@ import {
 } from "./useProjectStore";
 
 const engine = vi.hoisted(() => ({ stop: vi.fn() }));
-vi.mock("@/lib/audio/playback-engine", () => ({ playbackEngine: engine }));
+vi.mock("@/lib/audio/audio-engine", () => ({ audioEngine: engine }));
 
 function setupWindowComposerMock() {
   window.composer = {

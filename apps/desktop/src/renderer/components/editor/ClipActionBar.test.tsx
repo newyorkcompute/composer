@@ -29,7 +29,7 @@ vi.mock("@/hooks/useProjectStore", () => ({
   },
 }));
 vi.mock("@/hooks/PreviewActionsProvider", () => ({ usePreviewActions: () => chat }));
-vi.mock("@/lib/audio/playback-engine", () => ({ playbackEngine: { preloadTakes } }));
+vi.mock("@/lib/audio/audio-engine", () => ({ audioEngine: { preloadTakes } }));
 
 const imported: AudioClip = {
   id: "clip",

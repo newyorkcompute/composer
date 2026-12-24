@@ -28,7 +28,7 @@ import {
   resolveEditorMenuHistoryTarget,
 } from "@/lib/editor/editor-history-shortcut";
 import "@/lib/audio/asset-byte-cache";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import { resetWaveformCacheForSession } from "@/lib/audio/waveform-cache";
 import { resetAudioAnalysisCacheForSession } from "@/lib/audio/audio-analysis-cache";
 import {
@@ -238,7 +238,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
   const openLoadedProject = useCallback(
     (opened: OpenProjectResult) => {
       // Songs can share an id, so the engine can't tell this from an edit to the one that plays.
-      playbackEngine.stop();
+      audioEngine.stop();
       loadProject(opened);
       setSavedRevision(0);
     },
@@ -259,7 +259,7 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
     if (!(await confirmReplacement())) return;
     try {
       const result = await window.composer.projects.startNew();
-      playbackEngine.stop();
+      audioEngine.stop();
       dispatch({ type: "LOAD_PROJECT", project: EMPTY_PROJECT });
       startSession(EMPTY_PROJECT.id, result);
       setSavedRevision(0);

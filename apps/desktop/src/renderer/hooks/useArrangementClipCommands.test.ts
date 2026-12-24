@@ -13,8 +13,8 @@ const { getCurrentBeat } = vi.hoisted(() => ({
 let dispatch = vi.fn();
 let project: Project;
 
-vi.mock("@/lib/audio/playback-engine", () => ({
-  playbackEngine: {
+vi.mock("@/lib/audio/audio-engine", () => ({
+  audioEngine: {
     getCurrentBeat,
   },
 }));

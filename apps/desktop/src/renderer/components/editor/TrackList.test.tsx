@@ -13,12 +13,12 @@ import { resetAutomationLaneUiStoreForTests } from "@/lib/editor/automation-lane
 import { createEmptyMidiTrack } from "@composer/song";
 import { TrackList } from "./TrackList";
 
-vi.mock("@/lib/audio/playback-engine", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/lib/audio/playback-engine")>();
+vi.mock("@/lib/audio/audio-engine", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/audio/audio-engine")>();
   return {
     ...actual,
-    playbackEngine: {
-      ...actual.playbackEngine,
+    audioEngine: {
+      ...actual.audioEngine,
       getCurrentBeat: () => 0,
       subscribe: () => () => undefined,
     },

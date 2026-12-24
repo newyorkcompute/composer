@@ -3,7 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from "react";
 import type { Project } from "@composer/song";
 import { resolvePianoRollAuditionTrackId } from "@/lib/editor/piano-roll-audition";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 
 type UsePianoRollKeyboardAuditionOptions = {
   project: Project;
@@ -25,7 +25,7 @@ export function usePianoRollKeyboardAudition({
   const releaseAudition = useCallback(
     (pitch: number) => {
       if (!auditionTrackId) return;
-      playbackEngine.auditionMidiNoteOff(auditionTrackId, pitch);
+      audioEngine.auditionMidiNoteOff(auditionTrackId, pitch);
       setPressedPitch((current) => (current === pitch ? null : current));
     },
     [auditionTrackId],
@@ -38,7 +38,7 @@ export function usePianoRollKeyboardAudition({
       event.currentTarget.setPointerCapture(event.pointerId);
       activePointerIdRef.current = event.pointerId;
       setPressedPitch(pitch);
-      playbackEngine.auditionMidiNoteOn(auditionTrackId, pitch);
+      audioEngine.auditionMidiNoteOn(auditionTrackId, pitch);
     },
     [auditionTrackId],
   );
@@ -72,7 +72,7 @@ export function usePianoRollKeyboardAudition({
     (pitch: number, velocity = 100) => {
       if (!auditionTrackId) return;
       setPressedPitch(pitch);
-      playbackEngine.auditionMidiNoteOn(auditionTrackId, pitch, velocity);
+      audioEngine.auditionMidiNoteOn(auditionTrackId, pitch, velocity);
     },
     [auditionTrackId],
   );

@@ -61,8 +61,8 @@ vi.mock("@/hooks/useProjectExport", () => ({
   }),
 }));
 
-vi.mock("@/lib/audio/playback-engine", () => ({
-  playbackEngine: {
+vi.mock("@/lib/audio/audio-engine", () => ({
+  audioEngine: {
     getCurrentBeat: () => 0,
     subscribe: () => () => undefined,
     isMetronomeEnabled: () => false,

@@ -15,7 +15,7 @@ import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useSetSelectionBarRange } from "@/hooks/useArrangementSession";
 import { useSectionDrag } from "@/hooks/useSectionDrag";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import { getActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import {
   domElementToEditorKeyboardNode,
@@ -143,7 +143,7 @@ export function SectionAddButton() {
 
   const handleAddSection = () => {
     const currentBar = barFromBeat(
-      playbackEngine.getCurrentBeat(),
+      audioEngine.getCurrentBeat(),
       beatsPerBar,
       project.lengthBars,
     );

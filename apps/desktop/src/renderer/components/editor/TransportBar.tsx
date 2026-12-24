@@ -28,7 +28,7 @@ import { projectWindowTitle } from "@/lib/editor/project-window-title";
 import type { RecordingKind } from "@/lib/editor/record-apply";
 import { cycleFocusRange } from "@/lib/editor/cycle-focus-range";
 import { transportBeatDigits } from "@/lib/editor/transport-readout";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import { compactScaleLabel, scaleLabel } from "@composer/song/scale-labels";
 import { barsToBeats, type TimeSignature } from "@composer/song";
 import {
@@ -81,7 +81,7 @@ function TransportBeatReadout({
   const beatRef = useRef<HTMLSpanElement>(null);
   const lastDigitsRef = useRef<{ bar: string; beat: string } | null>(null);
   const meter = timeSignatureLabel(timeSignature);
-  const initialDigits = transportBeatDigits(playbackEngine.getCurrentBeat(), timeSignature);
+  const initialDigits = transportBeatDigits(audioEngine.getCurrentBeat(), timeSignature);
 
   useLayoutEffect(() => {
     const paintBeat = (projectBeat: number) => {
@@ -93,8 +93,8 @@ function TransportBeatReadout({
       if (beatRef.current) beatRef.current.textContent = digits.beat;
     };
 
-    paintBeat(playbackEngine.getCurrentBeat());
-    return playbackEngine.subscribe((snapshot) => {
+    paintBeat(audioEngine.getCurrentBeat());
+    return audioEngine.subscribe((snapshot) => {
       paintBeat(snapshot.currentBeat);
     });
   }, [timeSignature]);
@@ -182,7 +182,7 @@ export function TransportBar({
     exportConfirmController,
   } = useProjectExport();
   const [metronomeEnabled, setMetronomeEnabled] = useState(() =>
-    playbackEngine.isMetronomeEnabled(),
+    audioEngine.isMetronomeEnabled(),
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -281,7 +281,7 @@ export function TransportBar({
             }
             metronomeEnabled={metronomeEnabled}
             onMetronomeEnabledChange={(enabled) => {
-              playbackEngine.setMetronomeEnabled(enabled);
+              audioEngine.setMetronomeEnabled(enabled);
               setMetronomeEnabled(enabled);
             }}
             keyboardOpen={keyboardOpen}

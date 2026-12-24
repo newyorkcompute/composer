@@ -2,7 +2,7 @@
 
 import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import {
   buildAudioSplitPatches,
   buildClipDeletePatches,
@@ -169,7 +169,7 @@ export function resolveSplitBeatAtActionTime(
   beatsPerBar: number,
 ): number {
   return snapBeatForMode(
-    playbackEngine.getCurrentBeat(),
+    audioEngine.getCurrentBeat(),
     snapMode,
     beatsPerBar,
   );
@@ -217,7 +217,7 @@ export function useArrangementClipCommands() {
     [selectedItems],
   );
 
-  // Split eligibility is checked at action time via playbackEngine.getCurrentBeat()
+  // Split eligibility is checked at action time via audioEngine.getCurrentBeat()
   // so this hook does not subscribe to the 60fps playhead (which would re-render EditorApp).
   const canCopy = selectedItems.length > 0;
   const canPaste = clipboard !== null;
@@ -278,7 +278,7 @@ export function useArrangementClipCommands() {
   }, [beatsPerBar, clipboard, maxBeat, snapMode, tracks]);
 
   const paste = useCallback(() => {
-    const anchorBeat = playbackEngine.getCurrentBeat();
+    const anchorBeat = audioEngine.getCurrentBeat();
     return pasteAt(anchorBeat, pasteAnchorTrackIndex(project, selectedItems));
   }, [pasteAt, project, selectedItems]);
 

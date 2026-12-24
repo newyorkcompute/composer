@@ -34,8 +34,8 @@ vi.mock("@/lib/audio/bounce-lock", () => ({
   isBounceActive: () => false,
 }));
 
-vi.mock("@/lib/audio/playback-engine", () => ({
-  playbackEngine: {
+vi.mock("@/lib/audio/audio-engine", () => ({
+  audioEngine: {
     getCurrentBeat: () => 8,
     ...engine,
   },

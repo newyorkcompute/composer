@@ -235,7 +235,8 @@ import {
 } from "./track-insert-warning-store";
 import { PlaybackRequestState } from "./playback-request-state";
 import { PlaybackResourceCache } from "./playback-resources";
-import { meterAnimationRunner, playbackEngine } from "./playback-engine";
+import { meterAnimationRunner } from "./meter-animation-runner";
+import { playbackEngine } from "./playback-engine";
 
 transport.scheduleOnce.mockImplementation((callback: (time: number) => void, time?: number) => {
   const id = playbackToneState.nextScheduleId++;

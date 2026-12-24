@@ -14,8 +14,8 @@ import { SECTION_COLOR_SWATCHES } from "@composer/song/section-edit";
 import { createSectionId } from "@composer/song";
 import { SectionLane } from "./SectionLane";
 
-vi.mock("@/lib/audio/playback-engine", () => ({
-  playbackEngine: {
+vi.mock("@/lib/audio/audio-engine", () => ({
+  audioEngine: {
     getCurrentBeat: () => 0,
     subscribe: () => () => undefined,
   },
