@@ -2,6 +2,7 @@
 
 import { barBeats } from "@composer/desktop/shared/time-signature";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
 import { MAX_PITCH_SEMITONES } from "@composer/desktop/shared/project-file";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import { audioSourceDurationBeats } from "@/lib/editor/audio-clip-edit";
@@ -165,6 +166,12 @@ export function useAudioClipEdits() {
     shiftPitch: useCallback(
       (clipId: ClipId, semitones: number) =>
         updateClips(clipId, (clip) => shiftPitch(clip, semitones)),
+      [updateClips],
+    ),
+    /** Move hits of a clip's recording, or put every hit back with undefined. */
+    setTiming: useCallback(
+      (clipId: ClipId, timing: ClipTiming | undefined) =>
+        updateClips(clipId, (clip) => ({ ...clip, timing })),
       [updateClips],
     ),
     turnIntoNotes,

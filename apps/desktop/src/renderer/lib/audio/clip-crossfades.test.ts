@@ -39,6 +39,8 @@ describe("trackCrossfades", () => {
     expect(curveWith({})).toBe("equal-gain");
     expect(curveWith({ sourceOffsetBeats: 0 })).toBe("equal-power");
     expect(curveWith({ pitchSemitones: 2 })).toBe("equal-power");
+    const timing = { fileSeconds: 8, tightened: 0, hits: [{ at: 1, to: 1.1 }] };
+    expect(curveWith({ timing })).toBe("equal-power");
   });
 });
 

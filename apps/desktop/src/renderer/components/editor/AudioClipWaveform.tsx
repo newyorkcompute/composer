@@ -3,7 +3,12 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { waveformCache, type WaveformCacheStatus } from "@/lib/audio/waveform-cache";
 import { drawLoopedWaveform, drawWaveform, type LoopedWaveformSegment } from "@/lib/audio/waveform-draw";
-import { getPeaksForDisplay, reverseWaveformPeaks } from "@/lib/audio/waveform-peaks";
+import { isRetimed } from "@/lib/audio/clip-timing";
+import {
+  getPeaksForDisplay,
+  retimeWaveformPeaks,
+  reverseWaveformPeaks,
+} from "@/lib/audio/waveform-peaks";
 import { subscribeWaveformViewport } from "@/lib/audio/waveform-viewport-scheduler";
 import { readAudioClipPreviewOverrides, subscribeAudioClipPreview } from "@/lib/editor/clip-audio-preview";
 import {
@@ -18,6 +23,7 @@ import {
   mapFileBeatsToSeconds,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
 import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
+import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
 
 const WAVEFORM_CANVAS_LEFT_VAR = "--editor-waveform-canvas-left";
 
@@ -30,6 +36,8 @@ type AudioClipWaveformProps = {
   sourceOffsetBeats?: number;
   /** Draws the audio backwards from this position in the file. */
   reversedFromBeats?: number;
+  /** Draws hits where they play instead of where they were recorded. */
+  timing?: ClipTiming;
   durationBeats: number;
   loopLengthBeats?: number;
   tempoBpm: number;
@@ -60,6 +68,7 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
   cacheNamespace,
   sourceOffsetBeats = 0,
   reversedFromBeats,
+  timing,
   durationBeats,
   loopLengthBeats,
   tempoBpm,
@@ -152,13 +161,16 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
 
   const peaks = useMemo(() => {
     if (status.state !== "ready") return null;
+    const timedPeaks = isRetimed(timing)
+      ? retimeWaveformPeaks(status.entry.peaks, timing)
+      : status.entry.peaks;
     return reversedFromBeats === undefined
-      ? status.entry.peaks
+      ? timedPeaks
       : reverseWaveformPeaks(
-          status.entry.peaks,
+          timedPeaks,
           mapFileBeatsToSeconds(reversedFromBeats, tempoBpm, alignment),
         );
-  }, [alignment, reversedFromBeats, status, tempoBpm]);
+  }, [alignment, reversedFromBeats, status, tempoBpm, timing]);
 
   const redraw = useCallback(() => {
     const canvas = canvasRef.current;

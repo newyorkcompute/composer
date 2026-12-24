@@ -137,6 +137,7 @@ export function buildAudioStemSeparationPreviewResult(input: {
       sourceOffsetBeats: input.sourceClip.sourceOffsetBeats ?? 0,
       reversedFromBeats: input.sourceClip.reversedFromBeats,
       pitchSemitones: input.sourceClip.pitchSemitones,
+      timing: input.sourceClip.timing,
       // Stems have the source's length and timing, so they must play like it.
       alignment: input.sourceClip.alignment,
       loopLengthBeats: input.sourceClip.loopLengthBeats,

@@ -1,6 +1,7 @@
 export * from "./types";
 export * from "./helpers";
 export * from "./clip-loop";
+export * from "./clip-recorded-timing";
 export * from "./clip-reverse";
 export * from "./clip-takes";
 export * from "./midi-clip-takes";

@@ -1,3 +1,4 @@
+import { isRetimed } from "@/lib/audio/clip-timing";
 import { sourceDurationForAudioClip } from "./clip-loop";
 import type { AudioClip, Beat } from "./types";
 
@@ -37,7 +38,12 @@ export function reverseAudioClip(
   };
 }
 
-/** Whether a clip sounds different from its file, so AI edits of the file would not fit it. */
+/** A new take of such a clip would be turned around or repitched too. */
 export function isReversedOrRepitched(clip: AudioClip): boolean {
   return clip.reversedFromBeats !== undefined || Boolean(clip.pitchSemitones);
+}
+
+/** Whether a clip sounds different from its file, so AI edits of the file would not fit it. */
+export function soundsUnlikeItsFile(clip: AudioClip): boolean {
+  return isReversedOrRepitched(clip) || isRetimed(clip.timing);
 }

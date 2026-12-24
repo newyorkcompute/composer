@@ -48,6 +48,11 @@ const {
   };
 });
 
+const mockSession = {
+  cycleEnabled: false,
+  cycleRange: null,
+  clipHeardAsRecorded: null as string | null,
+};
 let mockStore = createInitialStore(DEMO_PROJECT);
 const mockProject = DEMO_PROJECT;
 
@@ -70,10 +75,7 @@ vi.mock("@/lib/audio/playback-engine", () => ({
 }));
 
 vi.mock("./useArrangementSession", () => ({
-  useArrangementSession: () => ({
-    cycleEnabled: false,
-    cycleRange: null,
-  }),
+  useArrangementSession: () => mockSession,
 }));
 
 vi.mock("./useProjectStore", () => ({
@@ -118,6 +120,16 @@ describe("usePlayback", () => {
     });
 
     expect(play).toHaveBeenCalledWith(mockProject, 8, 0);
+  });
+
+  it("plays a clip with its recorded timing while comparing", () => {
+    const { rerender } = renderHook(() => usePlayback());
+    expect(loadProject).toHaveBeenCalledTimes(1);
+    mockSession.clipHeardAsRecorded = "any";
+    rerender();
+    mockSession.clipHeardAsRecorded = null;
+    rerender();
+    expect(loadProject).toHaveBeenCalledTimes(3);
   });
 
   it("forwards stop and seek to the playback engine", () => {

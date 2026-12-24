@@ -1,5 +1,5 @@
 import {
-  isReversedOrRepitched,
+  soundsUnlikeItsFile,
   type AudioClip,
   type BarRange,
 } from "@/lib/project";
@@ -41,5 +41,5 @@ export function isReferenceConditioningEligibleClip(
   clip: AudioClip,
   isPreviewClip: boolean,
 ): boolean {
-  return !isPreviewClip && !isReversedOrRepitched(clip);
+  return !isPreviewClip && !soundsUnlikeItsFile(clip);
 }
