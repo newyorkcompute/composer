@@ -51,7 +51,7 @@ export function formatContextRef(ref: AgentContextRef): string {
         ref.takeNumbers ? `, playing take ${ref.playingTake} of takes ${ref.takeNumbers.join(", ")}` : ""
       }${
         ref.generationPrompt ? ` originally generated from prompt: "${ref.generationPrompt}"` : ""
-      }`;
+      }${ref.lyrics ? `, sung lyrics: ${JSON.stringify(ref.lyrics)}` : ""}`;
     }
     case "midiClip": {
       const range = formatBeatScope(ref.scopeStartBeat, ref.scopeEndBeat, ref.scopeBarRange, ref.scopeHasOverlap);

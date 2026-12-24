@@ -51,6 +51,7 @@ export const ELEVENLABS_MUSIC_OUTPUT_FORMATS = [
 
 export const MAX_GENERATION_PROMPT_LENGTH = 1_600;
 export const MAX_PROVIDER_PROMPT_LENGTH = 4_000;
+export const MAX_LYRICS_LENGTH = 4_000;
 export const MAX_FINETUNE_ID_LENGTH = 128;
 export const MAX_CONDITIONING_REFERENCE_ID_LENGTH = 128;
 export const MAX_WORD_TIMESTAMP_TEXT_LENGTH = 200;
@@ -59,6 +60,8 @@ export const MAX_RIGHTS_NOTICE_VERSION_LENGTH = 32;
 const CREDENTIAL_LIKE_KEY_PATTERN =
   /^(api[_-]?key|authorization|xi-api-key|bearer|token|secret|password)$/i;
 
+/** Each section under its name, such as `[Verse]`. */
+const lyricsSchema = z.string().trim().min(1).max(MAX_LYRICS_LENGTH);
 const providerIdSchema = z.string().trim().min(1).max(MAX_PROVIDER_ID_LENGTH);
 const clientRequestIdSchema = z.string().uuid();
 
@@ -399,6 +402,7 @@ export const lyriaAudioGenerationMetadataSchema = z
     providerRequestId: providerIdSchema.optional(),
     clientRequestId: clientRequestIdSchema.optional(),
     sourceClipId: providerIdSchema.optional(),
+    lyrics: lyricsSchema.optional(),
   })
   .strict();
 
@@ -432,6 +436,7 @@ export const musicGenerationSuccessMetadataSchema = z
       .max(MAX_PROVIDER_PROMPT_LENGTH)
       .optional(),
     lyriaOutputFormat: z.enum(LYRIA_MUSIC_OUTPUT_FORMATS).optional(),
+    lyrics: lyricsSchema.optional(),
     submittedCompositionPlan: compositionPlanSchema.optional(),
     providerCompositionPlan: compositionPlanSchema.optional(),
     songMetadata: songMetadataSchema.optional(),
@@ -780,6 +785,7 @@ export function buildLyriaGenerationMetadata(input: {
     ...(input.success.providerRequestId
       ? { providerRequestId: input.success.providerRequestId }
       : {}),
+    ...(input.success.lyrics ? { lyrics: input.success.lyrics } : {}),
   }) as LyriaAudioGenerationMetadata;
 }
 

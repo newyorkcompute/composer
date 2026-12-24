@@ -19,7 +19,7 @@
 Most AI music tools are one-shot generators: you get a clip, and then you're stuck. Composer is a desktop DAW you can stay inside. Bring your own audio, ask for a part that fits it, change a few bars, and keep going.
 
 - **Layers that fit:** select some bars, ask for "a warm bassline", and get it on its own track, in time (with Google Lyria)
-- **Singing on your track:** ask for a voice over your own instrumental, with your lyrics or new ones (with Google Lyria)
+- **Singing on your track:** ask for a voice over your own instrumental, with your lyrics or new ones, and read the words in the audio editor (with Google Lyria)
 - **A second pair of ears:** ask what the chords are, or what a loop is missing, and Gemini listens to the bars you select
 - **Takes:** say "try again" or "less busy" and the clip keeps every version. Switch between them while the song plays, at matched loudness
 - **Edits that stay put:** regenerate only the bars you select and keep the rest of the clip

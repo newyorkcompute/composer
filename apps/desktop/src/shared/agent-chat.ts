@@ -17,6 +17,7 @@ import {
 } from "./project-context-schema";
 import type { ChatModelOption, ChatProviderId } from "./chat-provider";
 import { MAX_CLIP_TAKES } from "./clip-take-assets";
+import { MAX_LYRICS_LENGTH } from "./music-generation-provenance";
 
 /**
  * Wire protocol for the unified Composer chat agent.
@@ -98,6 +99,7 @@ const audioClipRefSchema = z
     scopeBarRange: optionalScopeBarRangeSchema,
     scopeHasOverlap: z.boolean().optional(),
     generationPrompt: boundedPromptSchema.optional(),
+    lyrics: z.string().min(1).max(MAX_LYRICS_LENGTH).optional(),
     playingTake: z.number().int().positive().optional(),
     takeNumbers: z.array(z.number().int().positive()).max(MAX_CLIP_TAKES).optional(),
   })

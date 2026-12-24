@@ -4,6 +4,10 @@ import {
   clearPendingPreviewAssets,
   executeChatTool,
 } from "@/lib/agent/chat-tools";
+import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
+import { agentContextRefsSchema } from "@composer/desktop/shared/agent-chat";
+import { formatContextRef } from "@composer/desktop/shared/format-project-context";
+import { projectSchema } from "@composer/desktop/shared/project-file";
 import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
 import { cutLayer, type CutLayerInput } from "@/lib/music/cut-layer";
 import {
@@ -39,7 +43,7 @@ function audioTrack(name: string) {
         name,
         startBeat: 0,
         durationBeats: 64,
-        assetPath: `assets/${name}.wav`,
+        assetPath: `assets/${name.replace(" ", "-")}.wav`,
         locked: false,
         ...DEFAULT_AUDIO_CLIP_FIELDS,
       },
@@ -322,6 +326,24 @@ describe("addLayer chat tool", () => {
           prompt: `a warm female lead vocal\n\nLyrics:\n${lyrics}`,
         },
       });
+    });
+
+    it("saves the words Lyria wrote, and shows them to the chat", async () => {
+      const lyrics = "[Verse]\nFalling slow";
+      const reply = addLayer.getMockImplementation()!;
+      addLayer.mockImplementation(async (request) => {
+        const result = await reply(request);
+        return { ...result, generationSuccess: { ...result.generationSuccess, lyrics } };
+      });
+      const editor = setup();
+      await editor.run(sung);
+
+      const saved = projectSchema.parse(JSON.parse(JSON.stringify(editor.applyPreview())));
+      expect(saved.tracks[2]!.clips[0]).toMatchObject({ generationMetadata: { lyrics } });
+      const refs = agentContextRefsSchema.parse(buildChatContextRefs(editor.current()));
+      expect(refs.map(formatContextRef).join("\n")).toContain(
+        'sung lyrics: "[Verse]\\nFalling slow"',
+      );
     });
 
     it("keeps the voice out of the next layer's upload", async () => {

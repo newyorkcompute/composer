@@ -30,7 +30,7 @@ describe("lyria-music-service", () => {
         {
           type: "model_output",
           content: [
-            { type: "text", text: "Verse" },
+            { type: "text", text: "# Rain\n\n## Verse\n\nFalling slow" },
             { type: "audio", data: audio, mime_type: "audio/mpeg" },
           ],
         },
@@ -38,7 +38,7 @@ describe("lyria-music-service", () => {
     });
     expect(parsed.interactionId).toBe("interaction-1");
     expect(Buffer.from(parsed.audio).toString()).toBe("abc");
-    expect(parsed.lyrics).toBe("Verse");
+    expect(parsed.lyrics).toBe("[Verse]\nFalling slow");
   });
 
   it("posts to the v1beta interactions endpoint", async () => {
