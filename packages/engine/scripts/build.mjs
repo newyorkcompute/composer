@@ -27,9 +27,10 @@ export function buildEngine({ arch = process.arch } = {}) {
     fs.statSync(enginePath).mtimeMs > newestSourceMs();
   if (isBuilt) return enginePath;
 
+  const otherOutput = isMac ? "output-none.cpp" : "output-mac.cpp";
   const sources = fs
     .readdirSync(nativeDir)
-    .filter((name) => name.endsWith(".cpp") && (isMac || name !== "output-mac.cpp"))
+    .filter((name) => name.endsWith(".cpp") && name !== otherOutput)
     .map((name) => path.join(nativeDir, name));
   const platformFlags = isMac
     ? ["-arch", arch === "x64" ? "x86_64" : arch, "-mmacosx-version-min=12.0"]
