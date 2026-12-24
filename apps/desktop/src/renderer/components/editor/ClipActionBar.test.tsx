@@ -4,11 +4,14 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   addClipTake,
+  addMidiClipTake,
   createEmptyAudioTrack,
+  createEmptyMidiTrack,
   createInitialStore,
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
   type AudioClip,
+  type MidiClip,
 } from "@/lib/project";
 import { mockAudioClipEdits } from "../../../test/audio-clip-edits";
 import { ClipActionBar } from "./ClipActionBar";
@@ -47,10 +50,14 @@ const withTakes = addClipTake(
   { assetPath: "assets/three.wav", gain: 1, shiftBeats: 0 },
 );
 
-function show(clip: AudioClip, { hidden = false, clipIds = ["clip"] } = {}) {
+function show(clip: AudioClip | MidiClip, { hidden = false, clipIds = ["clip"] } = {}) {
   state.store = createInitialStore({
     ...DEMO_PROJECT,
-    tracks: [{ ...createEmptyAudioTrack("Audio"), id: "track", clips: [clip] }],
+    tracks: [
+      "notes" in clip
+        ? { ...createEmptyMidiTrack("MIDI"), id: "track", clips: [clip] }
+        : { ...createEmptyAudioTrack("Audio"), id: "track", clips: [clip] },
+    ],
     selection: { ...DEMO_PROJECT.selection, clipIds, trackIds: ["track"] },
   });
   const edits = mockAudioClipEdits();
@@ -129,6 +136,28 @@ describe("ClipActionBar", () => {
       { type: "SELECT_CLIP_TAKE", clipId: "clip", takeNumber: 1 },
       { type: "REMOVE_CLIP_TAKES", clipId: "clip", takeNumbers: [1, 2] },
     ]);
+  });
+
+  it("switches between the takes of a MIDI clip, which has nothing else to offer", () => {
+    const midiClip: MidiClip = {
+      id: "clip",
+      trackId: "track",
+      name: "Recording",
+      startBeat: 0,
+      durationBeats: 4,
+      locked: false,
+      notes: [],
+    };
+    show(midiClip);
+    expect(screen.queryByRole("toolbar")).toBeNull();
+    show(addMidiClipTake(midiClip, []));
+    expect(screen.getAllByRole("button")).toHaveLength(3);
+    press("Previous take");
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SELECT_CLIP_TAKE",
+      clipId: "clip",
+      takeNumber: 1,
+    });
   });
 
   it("stays away while dragging, for locked clips and for several clips", () => {

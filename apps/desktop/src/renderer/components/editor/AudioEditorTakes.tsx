@@ -21,6 +21,7 @@ export function AudioEditorTakes({
   const takes = clipTakes(clip);
   const playing = activeTakeFit(clip).number;
   const hasChoice = takes.length > 1;
+  const hasGeneratedTake = takes.some((take) => take.generationMetadata);
 
   if (!canEdit || (!hasChoice && !clip.generationMetadata)) return null;
 
@@ -41,7 +42,7 @@ export function AudioEditorTakes({
                 variant={number === playing ? "default" : "secondary"}
                 aria-label={`Take ${number}`}
                 aria-pressed={number === playing}
-                title={generationMetadata?.prompt ?? "Original audio"}
+                title={generationMetadata?.prompt ?? (hasGeneratedTake ? "Original audio" : undefined)}
                 onClick={() =>
                   dispatch({
                     type: "SELECT_CLIP_TAKE",

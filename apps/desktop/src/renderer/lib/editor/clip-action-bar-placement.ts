@@ -1,11 +1,11 @@
-import type { AudioClip, Track } from "@/lib/project";
+import type { AudioClip, MidiClip, Track } from "@/lib/project";
 
 /** About as wide as the bar gets, so it can avoid covering another clip. */
 const BAR_WIDTH_PX = 460;
 
 /** Under the clip, unless that covers another clip and there is room above. */
 export function clipActionBarSide(
-  clip: AudioClip,
+  clip: MidiClip | AudioClip,
   tracks: readonly Track[],
   pixelsPerBeat: number,
 ): "above" | "below" {

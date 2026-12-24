@@ -30,7 +30,8 @@ function sing(pitches: readonly number[]): Float32Array {
 
 const hear = (samples: Float32Array) => roundToKey(findNotes(trackPitch(samples)));
 
-describe("trackPitch", () => {
+// The pitch model runs for real here, which takes 4 to 5 seconds a test on a CI runner.
+describe("trackPitch", { timeout: 30_000 }, () => {
   it("hears a tune with a repeated note, on time", () => {
     const tune = [60, 64, 64, 62];
     const notes = hear(sing(tune));

@@ -3,6 +3,7 @@ export * from "./helpers";
 export * from "./clip-loop";
 export * from "./clip-reverse";
 export * from "./clip-takes";
+export * from "./midi-clip-takes";
 export * from "./bootstrap-project-session";
 export * from "./demo";
 export * from "./device-channel";

@@ -1,6 +1,12 @@
 import { clipAssetPaths } from "@composer/desktop/shared/clip-take-assets";
 import { reverseAudioClip } from "./clip-reverse";
-import type { AudioClip, ClipTake, ClipTakeFit, Project } from "./types";
+import {
+  activeMidiTakeNumber,
+  midiClipTakes,
+  removeMidiClipTakes,
+  selectMidiClipTake,
+} from "./midi-clip-takes";
+import type { AudioClip, ClipTake, ClipTakeFit, MidiClip, Project } from "./types";
 
 const MIN_BEATS = 0.001;
 const FIRST_TAKE: ClipTakeFit = { number: 1, gain: 1, shiftBeats: 0 };
@@ -125,23 +131,54 @@ export function removeClipTakes(
   };
 }
 
-export function updateAudioClip(
+/** The takes to choose from on any clip, oldest first, and the one it is playing. */
+export function takeChoice(clip: MidiClip | AudioClip): { numbers: number[]; playing: number } {
+  const [takes, playing] =
+    "notes" in clip
+      ? [midiClipTakes(clip), activeMidiTakeNumber(clip)]
+      : [clipTakes(clip), activeTakeFit(clip).number];
+  return { numbers: takes.map(({ number }) => number), playing };
+}
+
+function updateClip(
   project: Project,
   clipId: string,
-  update: (clip: AudioClip) => AudioClip,
+  updateAudio: (clip: AudioClip) => AudioClip,
+  updateMidi: (clip: MidiClip) => MidiClip,
 ): Project {
   let changed = false;
-  const tracks = project.tracks.map((track) => {
-    if (track.kind !== "audio") return track;
-    const clips = track.clips.map((clip) => {
+  const updateIn = <T extends AudioClip | MidiClip>(
+    clips: readonly T[],
+    update: (clip: T) => T,
+  ): T[] =>
+    clips.map((clip) => {
       if (clip.id !== clipId) return clip;
       const next = update(clip);
       changed ||= next !== clip;
       return next;
     });
-    return { ...track, clips };
-  });
-  return changed ? { ...project, tracks } : project;
+  const tracks = project.tracks.map((track) =>
+    track.kind === "audio"
+      ? { ...track, clips: updateIn(track.clips, updateAudio) }
+      : { ...track, clips: updateIn(track.clips, updateMidi) },
+  );
+  if (!changed) return project;
+  // Notes of the take that played before can no longer be selected.
+  return { ...project, tracks, selection: { ...project.selection, noteIds: [] } };
+}
+
+/** Play another take of a clip. The project stays the same object if nothing changes. */
+export function selectTakeInProject(
+  project: Project,
+  clipId: string,
+  takeNumber: number,
+): Project {
+  return updateClip(
+    project,
+    clipId,
+    (clip) => selectClipTake(clip, takeNumber),
+    (clip) => selectMidiClipTake(clip, takeNumber),
+  );
 }
 
 /** Remove takes from a clip and note their files, which are deleted later. */
@@ -151,12 +188,17 @@ export function removeTakesFromProject(
   takeNumbers: readonly number[],
 ): Project {
   let removedPaths: string[] = [];
-  const next = updateAudioClip(project, clipId, (clip) => {
-    const updated = removeClipTakes(clip, takeNumbers);
-    const kept = new Set(clipAssetPaths(updated));
-    removedPaths = clipAssetPaths(clip).filter((path) => !kept.has(path));
-    return updated;
-  });
+  const next = updateClip(
+    project,
+    clipId,
+    (clip) => {
+      const updated = removeClipTakes(clip, takeNumbers);
+      const kept = new Set(clipAssetPaths(updated));
+      removedPaths = clipAssetPaths(clip).filter((path) => !kept.has(path));
+      return updated;
+    },
+    (clip) => removeMidiClipTakes(clip, takeNumbers),
+  );
   if (removedPaths.length === 0) return next;
   return {
     ...next,

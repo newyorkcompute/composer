@@ -1,7 +1,9 @@
 import {
   expandedMidiClipNotes,
   normalizeMidiClipLoop,
+  selectMidiClipTake,
   sourceDurationForMidiClip,
+  withNewTakeNoteIds,
   type AudioClip,
   type Beat,
   type ClipId,
@@ -69,6 +71,8 @@ export interface ClipClipboardMidiEntry {
   loopLengthBeats?: Beat;
   locked: boolean;
   notes: readonly ClipClipboardMidiNoteEntry[];
+  take?: MidiClip["take"];
+  otherTakes?: MidiClip["otherTakes"];
 }
 
 export interface ClipClipboardAudioEntry {
@@ -421,6 +425,8 @@ export function normalizeClipsForClipboard(
           durationBeats: note.durationBeats,
           velocity: note.velocity,
         })),
+        take: clip.take,
+        otherTakes: clip.otherTakes,
       };
     }
 
@@ -514,6 +520,8 @@ export function buildPasteClipPatches(input: {
           durationBeats: note.durationBeats,
           velocity: note.velocity,
         })),
+        take: entry.take,
+        otherTakes: withNewTakeNoteIds(entry.otherTakes, nextNoteId),
       };
       patches.push({ type: "addMidiClip", trackId: destinationTrackId, clip });
       continue;
@@ -655,6 +663,21 @@ export function buildClipDeletePatches(
   return { patches, removedClipIds, skippedLockedClipIds };
 }
 
+function splitMidiNotesAtBeat(
+  clip: MidiClip,
+  splitBeat: Beat,
+  nextNoteId: () => NoteId,
+): { leftNotes: MidiNote[]; rightNotes: MidiNote[] } {
+  const leftNotes: MidiNote[] = [];
+  const rightNotes: MidiNote[] = [];
+  for (const note of expandedMidiClipNotes(clip)) {
+    const { left, right } = partitionNoteAtBeat(note, splitBeat);
+    if (left && left.durationBeats > EPSILON) leftNotes.push(left);
+    if (right && right.durationBeats > EPSILON) rightNotes.push({ ...right, id: nextNoteId() });
+  }
+  return { leftNotes, rightNotes };
+}
+
 export function splitMidiClipAtBeat(
   clip: MidiClip,
   splitBeat: Beat,
@@ -674,22 +697,11 @@ export function splitMidiClipAtBeat(
     return null;
   }
 
-  const sourceNotes = expandedMidiClipNotes(clip);
-  const leftNotes: MidiNote[] = [];
-  const rightNotes: MidiNote[] = [];
-
-  for (const note of sourceNotes) {
-    const parts = partitionNoteAtBeat(note, splitBeat);
-    if (parts.left && parts.left.durationBeats > EPSILON) {
-      leftNotes.push(parts.left);
-    }
-    if (parts.right && parts.right.durationBeats > EPSILON) {
-      rightNotes.push({
-        ...parts.right,
-        id: nextNoteId(),
-      });
-    }
-  }
+  const { leftNotes, rightNotes } = splitMidiNotesAtBeat(clip, splitBeat, nextNoteId);
+  const otherTakes = clip.otherTakes?.map(({ number }) => ({
+    number,
+    ...splitMidiNotesAtBeat(selectMidiClipTake(clip, number), splitBeat, nextNoteId),
+  }));
 
   const leftDuration = splitBeat - clip.startBeat;
   const rightDuration = clipEnd - splitBeat;
@@ -703,6 +715,11 @@ export function splitMidiClipAtBeat(
       startBeat: clip.startBeat,
       durationBeats: leftDuration,
       notes: leftNotes,
+      otherTakes: otherTakes?.map((take) => ({
+        number: take.number,
+        startBeat: clip.startBeat,
+        notes: take.leftNotes,
+      })),
       loopOffsetBeats: undefined,
       loopLengthBeats: undefined,
     },
@@ -712,6 +729,11 @@ export function splitMidiClipAtBeat(
       startBeat: splitBeat,
       durationBeats: rightDuration,
       notes: rightNotes,
+      otherTakes: otherTakes?.map((take) => ({
+        number: take.number,
+        startBeat: splitBeat,
+        notes: take.rightNotes,
+      })),
       loopOffsetBeats: undefined,
       loopLengthBeats: undefined,
     },

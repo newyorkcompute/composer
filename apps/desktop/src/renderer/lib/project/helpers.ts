@@ -1,5 +1,6 @@
 import { addSectionToProject } from "./section-mutations";
 import { withNewTrackColor } from "./track-colors";
+import { withNewTakeNoteIds } from "./midi-clip-takes";
 import type {
   AudioClip,
   AudioTrack,
@@ -467,6 +468,7 @@ function cloneMidiClipsForTrack(clips: readonly MidiClip[], trackId: TrackId): M
     id: createClipId(),
     trackId,
     notes: clip.notes.map((note) => ({ ...note, id: createNoteId() })),
+    otherTakes: withNewTakeNoteIds(clip.otherTakes, createNoteId),
   }));
 }
 

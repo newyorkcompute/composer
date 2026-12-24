@@ -13,6 +13,9 @@ export type AudioCaptureSession = {
   dispose: () => void;
 };
 
+/** Part of a recording, on the `performance.now()` clock. */
+export type RecordedStretch = { startMs: number; endMs: number };
+
 export type AudioRecorderDeps = {
   getUserMedia?: GetUserMedia;
   createCaptureSession?: (stream: MediaStream) => AudioCaptureSession;
@@ -40,26 +43,59 @@ function captureStartMs(chunks: readonly CapturedChunk[]): number {
 }
 
 /**
- * Each channel from `startMs` on: earlier sound is dropped, a late start is silent.
+ * Each channel from `startMs` on: earlier sound is dropped, a late start is silent. Runs to
+ * the end of the recording unless `frames` is given, which also fills a short one with silence.
  */
-function takeFrom(chunks: readonly CapturedChunk[], startMs: number): Float32Array[] {
+function takeFrom(
+  chunks: readonly CapturedChunk[],
+  startMs: number,
+  frames?: number,
+): Float32Array[] {
   const [first] = chunks;
   if (!first) return [];
   const lateMs = captureStartMs(chunks) - startMs;
   const firstOffset = Math.round((lateMs / 1000) * first.sampleRate);
-  const length = chunks.reduce((total, chunk) => total + frameCount(chunk), firstOffset);
+  const length =
+    frames ?? chunks.reduce((total, chunk) => total + frameCount(chunk), firstOffset);
   if (length <= 0) return [];
 
   return first.channels.map((_, channelIndex) => {
     const take = new Float32Array(length);
     let offset = firstOffset;
     for (const chunk of chunks) {
-      const kept = chunk.channels[channelIndex]?.subarray(Math.max(0, -offset));
+      const kept = chunk.channels[channelIndex]?.subarray(
+        Math.max(0, -offset),
+        Math.max(0, length - offset),
+      );
       if (kept?.length) take.set(kept, Math.max(0, offset));
       offset += frameCount(chunk);
     }
     return take;
   });
+}
+
+/** Chunks this close to a stretch of time may belong to it, as their times are rough. */
+const CHUNK_TIME_MARGIN_MS = 100;
+
+/**
+ * Exactly `startMs` to `endMs`. Timed by the chunks picked up around then, so that clocks
+ * drifting apart over a long recording do not move it.
+ */
+function takeBetween(
+  chunks: readonly CapturedChunk[],
+  { startMs, endMs }: RecordedStretch,
+): Float32Array[] {
+  const [first] = chunks;
+  if (!first) return [];
+  const nearby = chunks.filter(
+    ({ capturedAtMs }) =>
+      capturedAtMs >= startMs - CHUNK_TIME_MARGIN_MS &&
+      capturedAtMs <= endMs + CHUNK_TIME_MARGIN_MS,
+  );
+  const frames = Math.round(((endMs - startMs) / 1000) * first.sampleRate);
+  return nearby.length > 0
+    ? takeFrom(nearby, startMs, frames)
+    : [new Float32Array(frames)];
 }
 
 function frameCount({ channels }: CapturedChunk): number {
@@ -82,6 +118,22 @@ function withoutEmptyChannels(channels: Float32Array[]): Float32Array[] {
     channel.every((sample, index) => Math.abs(sample - first[index]!) <= threshold),
   );
   return isMono ? [first] : [first, ...rest];
+}
+
+function encodeTake(
+  chunks: readonly CapturedChunk[],
+  cut: (chunks: readonly CapturedChunk[]) => Float32Array[],
+): Uint8Array {
+  const [first] = chunks;
+  const channelData = withoutEmptyChannels(cut(chunks));
+  if (!first || channelData.length === 0) {
+    throw new Error("The recording was too short to keep.");
+  }
+  return encodeWavFromChannels({
+    sampleRate: first.sampleRate,
+    numberOfChannels: channelData.length,
+    channelData,
+  });
 }
 
 export class AudioRecorder {
@@ -112,22 +164,24 @@ export class AudioRecorder {
 
   /** Stop, and return a WAV of what was played from `startMs` on. */
   stop(startMs: number): Uint8Array {
+    return encodeTake(this.finish(), (chunks) => takeFrom(chunks, startMs));
+  }
+
+  /** Stop, and return a WAV of each stretch, with silence where nothing was recorded. */
+  stopInStretches(stretches: readonly RecordedStretch[]): Uint8Array[] {
+    const recorded = this.finish();
+    return stretches.map((stretch) =>
+      encodeTake(recorded, (chunks) => takeBetween(chunks, stretch)),
+    );
+  }
+
+  private finish(): readonly CapturedChunk[] {
     const session = this.session;
     if (!session) {
       throw new Error("Audio recording is not active.");
     }
     this.cancel();
-
-    const [first] = session.chunks;
-    const channelData = withoutEmptyChannels(takeFrom(session.chunks, startMs));
-    if (!first || channelData.length === 0) {
-      throw new Error("The recording was too short to keep.");
-    }
-    return encodeWavFromChannels({
-      sampleRate: first.sampleRate,
-      numberOfChannels: channelData.length,
-      channelData,
-    });
+    return session.chunks;
   }
 
   cancel(): void {

@@ -1,0 +1,86 @@
+import type { Beat, MidiClip, MidiClipTake, MidiNote } from "./types";
+
+const EPSILON = 1e-6;
+
+/** The number of the take a clip is playing. */
+export function activeMidiTakeNumber(clip: MidiClip): number {
+  return clip.take?.number ?? 1;
+}
+
+/** Every take of a clip, including the one it is playing, oldest first. */
+export function midiClipTakes(clip: MidiClip): MidiClipTake[] {
+  const playing: MidiClipTake = {
+    number: activeMidiTakeNumber(clip),
+    startBeat: clip.startBeat,
+    notes: clip.notes,
+  };
+  return [playing, ...(clip.otherTakes ?? [])].sort(
+    (left, right) => left.number - right.number,
+  );
+}
+
+/** The notes of a take where the clip is now, cut to its length. */
+function notesInClip(clip: MidiClip, take: MidiClipTake): MidiNote[] {
+  const shift = clip.startBeat - take.startBeat;
+  return notesWithin(
+    take.notes.map((note) => ({ ...note, startBeat: note.startBeat + shift })),
+    clip.startBeat,
+    clip.startBeat + clip.durationBeats,
+  );
+}
+
+function notesWithin(notes: readonly MidiNote[], startBeat: Beat, endBeat: Beat): MidiNote[] {
+  return notes.flatMap((note) => {
+    const from = Math.max(note.startBeat, startBeat);
+    const until = Math.min(note.startBeat + note.durationBeats, endBeat);
+    return until - from > EPSILON
+      ? [{ ...note, startBeat: from, durationBeats: until - from }]
+      : [];
+  });
+}
+
+function playMidiTake(clip: MidiClip, take: MidiClipTake, takes: readonly MidiClipTake[]): MidiClip {
+  const otherTakes = takes.filter(({ number }) => number !== take.number);
+  return {
+    ...clip,
+    notes: notesInClip(clip, take),
+    take: { number: take.number },
+    otherTakes: otherTakes.length > 0 ? otherTakes : undefined,
+  };
+}
+
+/** Play another take in the same place. */
+export function selectMidiClipTake(clip: MidiClip, takeNumber: number): MidiClip {
+  const next = clip.otherTakes?.find(({ number }) => number === takeNumber);
+  return next ? playMidiTake(clip, next, midiClipTakes(clip)) : clip;
+}
+
+/** Add a take and play it. The clip keeps every earlier one. */
+export function addMidiClipTake(clip: MidiClip, notes: readonly MidiNote[]): MidiClip {
+  const takes = midiClipTakes(clip);
+  const take = { number: takes.at(-1)!.number + 1, startBeat: clip.startBeat, notes };
+  return playMidiTake(clip, take, takes);
+}
+
+/** Drop takes, moving to the newest one left if the playing one goes. */
+export function removeMidiClipTakes(
+  clip: MidiClip,
+  takeNumbers: readonly number[],
+): MidiClip {
+  const removed = new Set(takeNumbers);
+  const kept = midiClipTakes(clip).filter(({ number }) => !removed.has(number));
+  const playing =
+    kept.find(({ number }) => number === activeMidiTakeNumber(clip)) ?? kept.at(-1);
+  return playing ? playMidiTake(clip, playing, kept) : clip;
+}
+
+/** For a copy of a clip, since no two notes in a project share an id. */
+export function withNewTakeNoteIds(
+  takes: readonly MidiClipTake[] | undefined,
+  nextNoteId: () => string,
+): MidiClipTake[] | undefined {
+  return takes?.map((take) => ({
+    ...take,
+    notes: take.notes.map((note) => ({ ...note, id: nextNoteId() })),
+  }));
+}
