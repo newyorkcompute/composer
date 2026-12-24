@@ -1,6 +1,6 @@
 # Composer
 
-An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, and the sound of our own effects is in `packages/effects`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
+An AI desktop DAW: Electron, React, and Tone.js. The app is in `apps/desktop`, the song format with its editing rules is in `packages/song`, the code that listens to audio is in `packages/listen`, the sound of our own effects is in `packages/effects`, and the native audio engine is in `packages/engine`. The aim is a "Cursor for music": drag in audio, loop it, generate with AI, and keep refining.
 
 - Audio comes first. Don't expand the MIDI features unless asked.
 - Prefer a simple, smooth experience over more options.
@@ -63,6 +63,15 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 
 - After changing the C++, run `npx nx run effects:build-wasm` and commit `effects.wasm`. A test fails if they don't match.
 - Use only float arithmetic and square roots, no library functions, and keep `-ffp-contract=off`. Otherwise the two engines sound different.
+
+# Engine package
+
+`packages/engine` is a C++ audio engine that runs in a process of its own. Its README explains how it works and what it can play. It is off by default, and Composer falls back to the browser's engine for the rest.
+
+- The interface reaches both engines only through `audioEngine` in `lib/audio/audio-engine.ts`.
+- `Engine::render` runs on the audio thread, so nothing it calls may allocate, free, lock or wait.
+- Both engines have to sound the same. A change to how one plays clips, volume, pan or the limiter belongs in the other too.
+- Set `COMPOSER_ENGINE_OUTPUT=muted` to run the app with the engine but without its sound.
 
 # Colors
 

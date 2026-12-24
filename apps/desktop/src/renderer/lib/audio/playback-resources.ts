@@ -27,7 +27,7 @@ const CLIP_FADE_OUT_SECONDS = 0.01;
 const CLIP_RELEASE_MS = 250;
 
 /** About eleven minutes of stereo audio at 48 kHz. */
-const MAX_PRELOADED_BYTES = 256 * 1024 * 1024;
+export const MAX_PRELOADED_BYTES = 256 * 1024 * 1024;
 
 export interface ActiveAudioClipResource {
   assetPath: string;
@@ -47,12 +47,13 @@ function sameResource(
   );
 }
 
-function bufferKey({ assetPath, render }: ActiveAudioClipResource): string {
+/** Equal for clips that can share one decoded and rendered buffer. */
+export function clipAudioKey({ assetPath, render }: ActiveAudioClipResource): string {
   // Another project can use the same asset path for different audio.
   return `${assetByteCache.getNamespace()}:${clipAudioRenderKey(render)}:${assetPath}`;
 }
 
-function clipResource(
+export function clipResource(
   clip: ClipAudioFields,
   tempoBpm: number,
 ): ActiveAudioClipResource {
@@ -60,6 +61,16 @@ function clipResource(
     assetPath: clip.assetPath,
     render: resolveClipAudioRender(clip, tempoBpm),
   };
+}
+
+/** Decode a clip's file at the sample rate of live playback, and render it as the clip plays it. */
+export async function loadClipAudio({
+  assetPath,
+  render,
+}: ActiveAudioClipResource): Promise<AudioBuffer> {
+  const bytes = await assetByteCache.fetchBytes(assetByteCache.getNamespace(), assetPath);
+  const decoded = await Tone.getContext().decodeAudioData(bytes);
+  return renderClipAudio(decoded, render);
 }
 
 /**
@@ -165,7 +176,7 @@ export class PlaybackResourceCache {
     }
 
     const activeBuffers = new Set(
-      [...activeClips.values(), ...this.preloaded].map(bufferKey),
+      [...activeClips.values(), ...this.preloaded].map(clipAudioKey),
     );
     for (const key of this.buffers.keys()) {
       if (!activeBuffers.has(key)) this.buffers.delete(key);
@@ -294,8 +305,8 @@ export class PlaybackResourceCache {
     tempoBpm: number,
   ): void {
     const wanted = takes.map((take) => clipResource(take, tempoBpm));
-    if (wanted.map(bufferKey).join() === this.preloadKeys) return;
-    this.preloadKeys = wanted.map(bufferKey).join();
+    if (wanted.map(clipAudioKey).join() === this.preloadKeys) return;
+    this.preloadKeys = wanted.map(clipAudioKey).join();
     this.preloaded = wanted;
     void this.loadWithinLimit(wanted);
   }
@@ -321,18 +332,11 @@ export class PlaybackResourceCache {
   }
 
   private loadBuffer(resource: ActiveAudioClipResource): Promise<AudioBuffer> {
-    const key = bufferKey(resource);
+    const key = clipAudioKey(resource);
     const existing = this.buffers.get(key);
     if (existing) return existing;
 
-    const loading = (async () => {
-      const bytes = await assetByteCache.fetchBytes(
-        assetByteCache.getNamespace(),
-        resource.assetPath,
-      );
-      const decoded = await Tone.getContext().decodeAudioData(bytes);
-      return renderClipAudio(decoded, resource.render);
-    })();
+    const loading = loadClipAudio(resource);
     this.buffers.set(key, loading);
     loading.catch(() => {
       // Let the next load retry.

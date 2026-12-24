@@ -1,0 +1,405 @@
+#include "engine.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace composer {
+
+namespace {
+
+/// Every change is a crossfade from the old sound to the new, so nothing clicks.
+constexpr double CHANGE_FADE_SECONDS = 0.01;
+/// Short enough to keep an attack sharp, long enough to hide a cut. Same as the app's.
+constexpr double CUT_FADE_SECONDS = 0.003;
+
+struct PanGains {
+  float leftToLeft, rightToLeft, leftToRight, rightToRight;
+};
+
+/// The browser's stereo panner with its extra loudness taken back, as in TrackPanner.
+PanGains panGains(float pan) {
+  const double quarter = std::acos(-1.0) / 2;
+  const double level = 0.5 / std::cos(quarter / 2 * (1 - std::fabs(pan)));
+  const double turn = (pan <= 0 ? pan + 1 : pan) * quarter;
+  const float kept = static_cast<float>(level);
+  const float cosine = static_cast<float>(std::cos(turn) * level);
+  const float sine = static_cast<float>(std::sin(turn) * level);
+  return pan <= 0 ? PanGains{kept, cosine, 0, sine} : PanGains{cosine, 0, sine, kept};
+}
+
+void raise(std::atomic<float>& peak, float level) {
+  float known = peak.load(std::memory_order_relaxed);
+  while (level > known && !peak.compare_exchange_weak(known, level, std::memory_order_relaxed)) {
+  }
+}
+
+}  // namespace
+
+/// A score being played from somewhere. The audio thread owns it once it is taken on.
+struct Engine::Plan {
+  enum class Action { CONTINUE, PLAY, STOP };
+
+  Action action;
+  std::shared_ptr<const Score> score;
+  std::shared_ptr<Meters> meters;
+  std::vector<PanGains> pans;
+  Play play;
+
+  bool isPlaying = false;
+  /// Playback began at this song frame, at this time on the engine's clock.
+  double startFrame = 0;
+  double startTime = 0;
+
+  std::vector<float> track[2];
+  std::vector<std::vector<float>> groups[2];
+  std::vector<float> mix[2];
+
+  Plan(Action action, std::shared_ptr<const Score> song, std::shared_ptr<Meters> levels)
+      : action(action), score(std::move(song)), meters(std::move(levels)) {
+    for (const auto& track : score->tracks) pans.push_back(panGains(track.pan));
+    for (int side = 0; side < 2; side += 1) {
+      track[side].resize(MAX_BLOCK_FRAMES);
+      mix[side].resize(MAX_BLOCK_FRAMES);
+      groups[side].assign(score->groupGains.size(), std::vector<float>(MAX_BLOCK_FRAMES));
+    }
+  }
+
+  /// Where a pass through the song ends: the cycle's end, or else the song's.
+  double passEnd() const {
+    return std::max(startFrame, score->cycle ? score->cycle->end : score->end);
+  }
+
+  /// Song frame at a time on the engine's clock.
+  double frameAt(double time) const {
+    const double frame = startFrame + std::max(0.0, time - startTime);
+    if (!score->cycle || frame < passEnd()) return frame;
+    const auto [start, end] = *score->cycle;
+    return start + std::fmod(frame - end, end - start);
+  }
+
+  void start(double frame, double time) {
+    const auto& cycle = score->cycle;
+    const bool isOutside = cycle && (frame < cycle->start || frame >= cycle->end);
+    startFrame = isOutside ? cycle->start : frame;
+    startTime = time;
+    isPlaying = true;
+  }
+
+  /// Play on from where `other` is, which may be in another tempo or cycle.
+  void continueFrom(Plan& other, long long clock, double lead) {
+    // Nothing may be freed on the audio thread, so the two swap their clicks.
+    play.countIn = other.play.countIn;
+    std::swap(play.countInClicks, other.play.countInClicks);
+
+    const double toNewTempo = score->framesPerBeat / other.score->framesPerBeat;
+    if (clock < other.startTime) {
+      start(other.startFrame * toNewTempo, other.startTime);
+      return;
+    }
+    if (toNewTempo == 1 && score->cycle == other.score->cycle) {
+      start(other.startFrame, other.startTime);
+      return;
+    }
+    const double frame = other.frameAt(static_cast<double>(clock)) * toNewTempo;
+    start(frame, static_cast<double>(clock));
+    // After a jump the first beat waits, so that it is heard in full.
+    if (std::fabs(startFrame - frame) > 0.5) startTime += lead;
+  }
+
+  void render(long long clock, int frames, double sampleRate);
+
+ private:
+  struct Pass {
+    /// Song frames, and the time the first one plays.
+    double start, end, time;
+  };
+
+  void addRegion(const Region& region, const Pass& pass, long long clock, int frames, long long cutFade);
+  void addClick(const Click& click, double time, long long clock, int frames);
+  void mixTrack(size_t index, int frames);
+  void mixGroups(int frames);
+};
+
+void Engine::Plan::render(long long clock, int frames, double sampleRate) {
+  for (auto& side : mix) std::fill_n(side.begin(), frames, 0.f);
+  if (!isPlaying) return;
+  const long long cutFade = std::llround(CUT_FADE_SECONDS * sampleRate);
+
+  // Passes overlap by the fades at their ends, so a few can sound in one block.
+  Pass passes[4];
+  int passCount = 0;
+  const auto addPass = [&](Pass pass) {
+    const double endTime = pass.time + pass.end - pass.start;
+    if (pass.time - cutFade >= clock + frames || endTime + cutFade <= clock) return;
+    if (passCount < 4) passes[passCount++] = pass;
+  };
+  const double firstEndTime = startTime + passEnd() - startFrame;
+  addPass({startFrame, passEnd(), startTime});
+  if (score->cycle) {
+    const auto [start, end] = *score->cycle;
+    // Each pass is placed from the first one, so rounding never adds up over many passes.
+    const double length = end - start;
+    const double now = std::max(0.0, std::floor((clock - firstEndTime) / length) - 1);
+    for (int next = 0; next < 4; next += 1) {
+      addPass({start, end, firstEndTime + (now + next) * length});
+    }
+  }
+
+  for (auto& side : groups) {
+    for (auto& group : side) std::fill_n(group.begin(), frames, 0.f);
+  }
+  for (size_t index = 0; index < score->tracks.size(); index += 1) {
+    for (auto& side : track) std::fill_n(side.begin(), frames, 0.f);
+    for (const auto& region : score->regions) {
+      if (region.track != static_cast<int>(index) || score->tracks[index].gain == 0) continue;
+      for (int pass = 0; pass < passCount; pass += 1) {
+        addRegion(region, passes[pass], clock, frames, cutFade);
+      }
+    }
+    mixTrack(index, frames);
+  }
+  mixGroups(frames);
+
+  for (auto& side : mix) {
+    for (int index = 0; index < frames; index += 1) side[index] *= score->masterGain;
+  }
+  for (const auto& click : play.countInClicks) {
+    addClick(click, startTime - play.countIn + click.at, clock, frames);
+  }
+  if (score->isMetronomeOn) {
+    for (const auto& click : score->clicks) {
+      for (int index = 0; index < passCount; index += 1) {
+        const auto& pass = passes[index];
+        if (click.at < pass.start - 0.5 || click.at >= pass.end - 0.5) continue;
+        addClick(click, pass.time + click.at - pass.start, clock, frames);
+      }
+    }
+  }
+}
+
+/// The same cuts, fades and rounding as startPlaybackSource in the app: slices that touch
+/// crossfade into the uncut audio, and everything lands on whole samples.
+void Engine::Plan::addRegion(
+    const Region& region, const Pass& pass, long long clock, int frames, long long cutFade) {
+  const double from = std::max(region.start, pass.start);
+  const double until = std::min(region.start + region.length, pass.end);
+  if (until <= from) return;
+
+  const long long clipStart = std::llround(pass.time + from - pass.start);
+  const long long clipEnd = std::llround(pass.time + until - pass.start);
+  const long long clipOffset = std::llround(region.offset + from - region.start);
+  const long long available = region.audio->frames();
+  const bool endsInCut = clipOffset + clipEnd - clipStart < available - 2;
+
+  const long long fadeIn = std::min(cutFade, clipOffset);
+  const long long fadeOut = endsInCut ? cutFade : 0;
+  const long long start = region.isReversed ? clipStart : clipStart - fadeIn;
+  const long long end = std::min(
+      region.isReversed ? clipEnd + fadeOut : clipEnd, clipStart - clipOffset + available);
+
+  const long long first = std::max(clock, start);
+  const long long last = std::min(clock + frames, end);
+  if (first >= last) return;
+
+  const auto& left = region.audio->sides.front();
+  const auto& right = region.audio->sides.back();
+  const double intoRegion = from - region.start;
+  const auto& points = region.points;
+  size_t next = 0;
+  for (long long time = first; time < last; time += 1) {
+    const double at = std::max(0.0, intoRegion + static_cast<double>(time - clipStart));
+    while (next < points.size() && points[next].at <= at) next += 1;
+    const double lineStart = next == 0 ? 0 : points[next - 1].at;
+    double gain = next == 0 ? region.initialGain : points[next - 1].gain;
+    if (next < points.size()) {
+      gain += (points[next].gain - gain) * (at - lineStart) / (points[next].at - lineStart);
+    }
+    if (time < start + fadeIn) gain *= static_cast<double>(time - start) / fadeIn;
+    if (time >= end - fadeOut) gain *= static_cast<double>(end - time) / fadeOut;
+
+    const auto source = static_cast<size_t>(clipOffset + time - clipStart);
+    track[0][time - clock] += static_cast<float>(left[source] * gain);
+    track[1][time - clock] += static_cast<float>(right[source] * gain);
+  }
+}
+
+void Engine::Plan::addClick(const Click& click, double time, long long clock, int frames) {
+  const auto& sound = click.isAccent ? score->accentSound : score->pulseSound;
+  if (!sound) return;
+  const long long start = std::llround(time);
+  const long long first = std::max(clock, start);
+  const long long last = std::min(clock + frames, start + sound->frames());
+  for (long long now = first; now < last; now += 1) {
+    mix[0][now - clock] += sound->sides.front()[now - start];
+    mix[1][now - clock] += sound->sides.back()[now - start];
+  }
+}
+
+void Engine::Plan::mixTrack(size_t index, int frames) {
+  const auto& [gain, pan, group] = score->tracks[index];
+  const auto& pans = this->pans[index];
+  float* left = group < 0 ? mix[0].data() : groups[0][group].data();
+  float* right = group < 0 ? mix[1].data() : groups[1][group].data();
+  float peakLeft = 0;
+  float peakRight = 0;
+  for (int frame = 0; frame < frames; frame += 1) {
+    const float l = track[0][frame];
+    const float r = track[1][frame];
+    const float outLeft = (l * pans.leftToLeft + r * pans.rightToLeft) * gain;
+    const float outRight = (l * pans.leftToRight + r * pans.rightToRight) * gain;
+    peakLeft = std::max(peakLeft, std::fabs(outLeft));
+    peakRight = std::max(peakRight, std::fabs(outRight));
+    left[frame] += outLeft;
+    right[frame] += outRight;
+  }
+  raise(meters->channels[index].left, peakLeft);
+  raise(meters->channels[index].right, peakRight);
+}
+
+void Engine::Plan::mixGroups(int frames) {
+  for (size_t group = 0; group < score->groupGains.size(); group += 1) {
+    float peaks[2] = {0, 0};
+    for (int side = 0; side < 2; side += 1) {
+      for (int frame = 0; frame < frames; frame += 1) {
+        const float level = groups[side][group][frame] * score->groupGains[group];
+        peaks[side] = std::max(peaks[side], std::fabs(level));
+        mix[side][frame] += level;
+      }
+    }
+    auto& channel = meters->channels[score->tracks.size() + group];
+    raise(channel.left, peaks[0]);
+    raise(channel.right, peaks[1]);
+  }
+}
+
+Engine::Engine(double sampleRate)
+    : sampleRate_(sampleRate), limiter_(sampleRate), score_(std::make_shared<Score>()) {
+  current_ = new Plan(Plan::Action::STOP, score_, nullptr);
+  for (auto& side : scratch_) side.resize(MAX_BLOCK_FRAMES);
+}
+
+Engine::~Engine() {
+  for (Plan* plan : {current_, previous_, next_.load(), retired_.load()}) delete plan;
+}
+
+void Engine::setScore(std::shared_ptr<const Score> score) {
+  score_ = std::move(score);
+  meters_ = std::make_shared<Meters>(Meters{
+      score_->revision, std::vector<Peaks>(score_->tracks.size() + score_->groupGains.size())});
+  submit(std::make_unique<Plan>(Plan::Action::CONTINUE, score_, meters_));
+}
+
+void Engine::play(Play play) {
+  if (!meters_) return;
+  auto plan = std::make_unique<Plan>(Plan::Action::PLAY, score_, meters_);
+  plan->play = std::move(play);
+  submit(std::move(plan));
+}
+
+void Engine::stop() {
+  if (!meters_) return;
+  submit(std::make_unique<Plan>(Plan::Action::STOP, score_, meters_));
+}
+
+void Engine::submit(std::unique_ptr<Plan> plan) {
+  collect();
+  // Replaces a plan that the audio thread has not taken on, but not what it was asked to do.
+  const std::unique_ptr<Plan> waiting(next_.exchange(nullptr, std::memory_order_acq_rel));
+  if (waiting && plan->action == Plan::Action::CONTINUE) {
+    plan->action = waiting->action;
+    plan->play = std::move(waiting->play);
+  }
+  next_.store(plan.release(), std::memory_order_release);
+}
+
+void Engine::collect() {
+  delete retired_.exchange(nullptr, std::memory_order_acq_rel);
+}
+
+void Engine::takeNextPlan() {
+  if (previous_) return;
+  Plan* next = next_.exchange(nullptr, std::memory_order_acq_rel);
+  if (!next) return;
+
+  // A start waits for the old sound to fade out, so that its first beat is heard in full.
+  const double lead = std::ceil((CHANGE_FADE_SECONDS + CUT_FADE_SECONDS) * sampleRate_);
+  if (next->action == Plan::Action::PLAY) {
+    next->start(next->play.from, clock_ + lead + next->play.countIn);
+  } else if (next->action == Plan::Action::CONTINUE) {
+    next->play.id = current_->play.id;
+    if (current_->isPlaying) next->continueFrom(*current_, clock_, lead);
+  }
+  previous_ = current_;
+  current_ = next;
+  fadedFrames_ = 0;
+}
+
+void Engine::renderBlock(float* left, float* right, int frames) {
+  takeNextPlan();
+  current_->render(clock_, frames, sampleRate_);
+  std::copy_n(current_->mix[0].begin(), frames, left);
+  std::copy_n(current_->mix[1].begin(), frames, right);
+
+  if (previous_) {
+    const int fadeFrames = static_cast<int>(CHANGE_FADE_SECONDS * sampleRate_);
+    previous_->render(clock_, frames, sampleRate_);
+    for (int frame = 0; frame < frames; frame += 1) {
+      const float share = std::min(1.f, static_cast<float>(fadedFrames_ + frame) / fadeFrames);
+      left[frame] = left[frame] * share + previous_->mix[0][frame] * (1 - share);
+      right[frame] = right[frame] * share + previous_->mix[1][frame] * (1 - share);
+    }
+    fadedFrames_ = std::min(fadeFrames, fadedFrames_ + frames);
+    if (fadedFrames_ == fadeFrames) {
+      Plan* none = nullptr;
+      // While the last one waits to be freed, this one waits too, and so do further changes.
+      if (retired_.compare_exchange_strong(none, previous_, std::memory_order_acq_rel)) {
+        previous_ = nullptr;
+      }
+    }
+  }
+  clock_ += frames;
+
+  const double endTime = current_->startTime + current_->passEnd() - current_->startFrame;
+  const double tail = CUT_FADE_SECONDS * sampleRate_;
+  if (!current_->score->cycle && clock_ >= endTime + tail) current_->isPlaying = false;
+  limiter_.process(left, right, frames);
+}
+
+void Engine::render(float* left, float* right, int frames, double heardAtMs) {
+  publish(heardAtMs);
+  for (int done = 0; done < frames; done += MAX_BLOCK_FRAMES) {
+    renderBlock(left + done, right + done, std::min(MAX_BLOCK_FRAMES, frames - done));
+  }
+}
+
+/// Describes the plan as it stood before this block, whose first frame is heard at `heardAtMs`.
+void Engine::publish(double heardAtMs) {
+  const double untilStart = current_->startTime + limiter_.latency() - static_cast<double>(clock_);
+  positionVersion_.fetch_add(1, std::memory_order_acq_rel);
+  positionPlay_.store(current_->play.id, std::memory_order_relaxed);
+  positionRevision_.store(current_->score->revision, std::memory_order_relaxed);
+  positionIsPlaying_.store(current_->isPlaying, std::memory_order_relaxed);
+  positionStartFrame_.store(current_->startFrame, std::memory_order_relaxed);
+  positionStartsAtMs_.store(heardAtMs + untilStart * 1000 / sampleRate_, std::memory_order_relaxed);
+  positionVersion_.fetch_add(1, std::memory_order_release);
+}
+
+Position Engine::position() const {
+  while (true) {
+    const unsigned before = positionVersion_.load(std::memory_order_acquire);
+    const Position position{
+        positionPlay_.load(std::memory_order_relaxed),
+        positionRevision_.load(std::memory_order_relaxed),
+        positionIsPlaying_.load(std::memory_order_relaxed),
+        positionStartFrame_.load(std::memory_order_relaxed),
+        positionStartsAtMs_.load(std::memory_order_relaxed),
+    };
+    std::atomic_thread_fence(std::memory_order_acquire);
+    if (before % 2 == 0 && positionVersion_.load(std::memory_order_relaxed) == before) {
+      return position;
+    }
+  }
+}
+
+}  // namespace composer

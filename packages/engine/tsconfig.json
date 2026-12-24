@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // Node's types are for the build and the tests. The rest runs in the app's window too.
+    "lib": ["ESNext"],
+    "types": ["node"],
+    "target": "ESNext",
+    "module": "ESNext"
+  },
+  "include": ["src", "vitest.config.ts"]
+}

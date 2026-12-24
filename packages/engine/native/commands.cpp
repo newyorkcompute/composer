@@ -1,0 +1,190 @@
+#include "commands.h"
+
+#include <algorithm>
+#include <cstring>
+#include <stdexcept>
+#include <string>
+
+namespace composer {
+
+namespace {
+constexpr uint32_t MAX_SIDES = 2;
+/// An hour at 192 kHz.
+constexpr uint32_t MAX_AUDIO_FRAMES = 192000u * 3600u;
+
+void require(bool isTrue, const char* problem) {
+  if (!isTrue) throw std::runtime_error(problem);
+}
+}  // namespace
+
+/// Reads little-endian values one after the other, as every machine we build for stores them.
+class Commands::Reader {
+ public:
+  explicit Reader(const std::vector<char>& bytes) : bytes_(bytes) {}
+
+  template <typename Value>
+  Value next() {
+    Value value;
+    copy(&value, sizeof(Value));
+    return value;
+  }
+
+  void copy(void* target, size_t size) {
+    require(size <= remaining(), "message too short");
+    std::memcpy(target, bytes_.data() + at_, size);
+    at_ += size;
+  }
+
+  /// How many items follow, checked so that a bad message can't ask for all the memory.
+  uint32_t count(size_t bytesPerItem) {
+    const auto count = next<uint32_t>();
+    require(count <= remaining() / bytesPerItem, "message too short");
+    return count;
+  }
+
+  size_t remaining() const { return bytes_.size() - at_; }
+
+ private:
+  const std::vector<char>& bytes_;
+  size_t at_ = 0;
+};
+
+Engine& Commands::ready() {
+  require(engine_ != nullptr, "not configured");
+  return *engine_;
+}
+
+std::shared_ptr<Audio>& Commands::findAudio(uint32_t id) {
+  const auto found = audio_.find(id);
+  require(found != audio_.end(), "unknown audio");
+  return found->second;
+}
+
+AudioRef Commands::useAudio(uint32_t id) {
+  const auto& audio = findAudio(id);
+  audio->isInUse = true;
+  return audio;
+}
+
+void Commands::run(Type type, const std::vector<char>& payload) {
+  Reader reader(payload);
+  switch (type) {
+    case Type::CONFIGURE: {
+      const auto sampleRate = reader.next<double>();
+      require(!engine_, "already configured");
+      require(sampleRate >= 8000 && sampleRate <= 384000, "unsupported sample rate");
+      engine_ = std::make_unique<Engine>(sampleRate);
+      return;
+    }
+    case Type::ADD_AUDIO: {
+      const auto id = reader.next<uint32_t>();
+      const auto sides = reader.next<uint32_t>();
+      const auto frames = reader.next<uint32_t>();
+      require(sides >= 1 && sides <= MAX_SIDES, "unsupported number of channels");
+      require(frames >= 1 && frames <= MAX_AUDIO_FRAMES, "unsupported length");
+      auto audio = std::make_shared<Audio>();
+      audio->sides.assign(sides, std::vector<float>(frames));
+      audio_[id] = std::move(audio);
+      return;
+    }
+    case Type::WRITE_AUDIO: {
+      auto& audio = *findAudio(reader.next<uint32_t>());
+      const auto side = reader.next<uint32_t>();
+      const auto offset = reader.next<uint32_t>();
+      const size_t frames = reader.remaining() / sizeof(float);
+      require(!audio.isInUse, "audio is in use");
+      require(side < audio.sides.size(), "no such channel");
+      auto& samples = audio.sides[side];
+      require(offset <= samples.size() && frames <= samples.size() - offset, "audio too long");
+      reader.copy(samples.data() + offset, frames * sizeof(float));
+      return;
+    }
+    case Type::REMOVE_AUDIO:
+      audio_.erase(reader.next<uint32_t>());
+      return;
+    case Type::SET_SCORE:
+      setScore(reader);
+      return;
+    case Type::PLAY: {
+      Play play;
+      play.id = reader.next<uint32_t>();
+      play.from = std::max(0.0, reader.next<double>());
+      play.countIn = std::max(0.0, reader.next<double>());
+      play.countInClicks.resize(reader.count(12));
+      for (auto& click : play.countInClicks) {
+        click.at = reader.next<double>();
+        click.isAccent = reader.next<uint32_t>() != 0;
+      }
+      ready().play(std::move(play));
+      return;
+    }
+    case Type::STOP:
+      ready().stop();
+      return;
+    case Type::RENDER:
+      break;
+  }
+  throw std::runtime_error("unknown message");
+}
+
+void Commands::setScore(Reader& reader) {
+  auto& engine = ready();
+  auto score = std::make_shared<Score>();
+  score->revision = reader.next<uint32_t>();
+  score->framesPerBeat = reader.next<double>();
+  require(score->framesPerBeat > 0, "bad tempo");
+  score->end = reader.next<double>();
+  const bool hasCycle = reader.next<uint32_t>() != 0;
+  const auto cycleStart = reader.next<double>();
+  const auto cycleEnd = reader.next<double>();
+  if (hasCycle) {
+    require(cycleStart >= 0 && cycleEnd - cycleStart >= 1, "bad cycle");
+    score->cycle = Cycle{cycleStart, cycleEnd};
+  }
+  score->masterGain = reader.next<float>();
+  score->isMetronomeOn = reader.next<uint32_t>() != 0;
+  score->pulseSound = useAudio(reader.next<uint32_t>());
+  score->accentSound = useAudio(reader.next<uint32_t>());
+
+  score->groupGains.resize(reader.count(4));
+  for (auto& gain : score->groupGains) gain = reader.next<float>();
+  const auto groupCount = static_cast<int>(score->groupGains.size());
+
+  score->tracks.resize(reader.count(12));
+  for (auto& track : score->tracks) {
+    track.gain = reader.next<float>();
+    track.pan = std::clamp(reader.next<float>(), -1.f, 1.f);
+    track.group = reader.next<int32_t>();
+    require(track.group >= -1 && track.group < groupCount, "no such group");
+  }
+
+  score->clicks.resize(reader.count(12));
+  for (auto& click : score->clicks) {
+    click.at = reader.next<double>();
+    click.isAccent = reader.next<uint32_t>() != 0;
+  }
+
+  score->regions.resize(reader.count(44));
+  for (auto& region : score->regions) {
+    region.track = reader.next<int32_t>();
+    require(region.track >= 0 && region.track < static_cast<int>(score->tracks.size()), "no such track");
+    region.audio = useAudio(reader.next<uint32_t>());
+    region.start = reader.next<double>();
+    region.length = reader.next<double>();
+    region.offset = reader.next<double>();
+    require(region.start >= 0 && region.length >= 0 && region.offset >= 0, "bad clip");
+    region.isReversed = reader.next<uint32_t>() != 0;
+    region.initialGain = reader.next<float>();
+    region.points.resize(reader.count(12));
+    double previous = 0;
+    for (auto& point : region.points) {
+      point.at = reader.next<double>();
+      point.gain = reader.next<float>();
+      require(point.at >= previous, "fades out of order");
+      previous = point.at;
+    }
+  }
+  engine.setScore(std::move(score));
+}
+
+}  // namespace composer

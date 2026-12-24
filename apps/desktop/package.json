@@ -14,6 +14,7 @@
     "@ai-sdk/openai": "^4.0.143",
     "@ai-sdk/react": "^4.0.214",
     "@composer/effects": "0.1.0",
+    "@composer/engine": "0.1.0",
     "@composer/listen": "0.1.0",
     "@composer/song": "0.1.0",
     "@fontsource-variable/geist": "^5.3.1",

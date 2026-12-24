@@ -33,7 +33,9 @@ import type {
 } from "./mcp";
 import type { Project } from "@composer/song";
 import type { SyncPreviewManifestInput } from "./preview-manifest";
+import type { EngineStatus } from "@composer/engine";
 import type { Appearance } from "./appearance";
+import type { NativeEngineSetting } from "./native-engine";
 import type { InterfaceSize } from "./interface-size";
 import type { ProjectsFolderStatus } from "./projects-folder";
 import type { ProjectViewState } from "./project-view-state";
@@ -116,6 +118,12 @@ export const IPC_CHANNELS = {
   settingsGetProjectsFolder: "settings:projects-folder:get",
   settingsChooseProjectsFolder: "settings:projects-folder:choose",
   settingsResetProjectsFolder: "settings:projects-folder:reset",
+  nativeEngineGetSetting: "native-engine:get-setting",
+  nativeEngineSetEnabled: "native-engine:set-enabled",
+  nativeEngineStart: "native-engine:start",
+  nativeEngineSend: "native-engine:send",
+  nativeEngineStatus: "native-engine:status",
+  nativeEngineExit: "native-engine:exit",
   projectOpen: "project:open",
   projectSave: "project:save",
   projectSaveAs: "project:save-as",
@@ -368,6 +376,17 @@ export interface ComposerDesktopApi {
     /** Asks the user for a folder. Null if they cancel. */
     chooseProjectsFolder(): Promise<ProjectsFolderStatus | null>;
     resetProjectsFolder(): Promise<ProjectsFolderStatus>;
+  };
+  nativeEngine: {
+    getSetting(): Promise<NativeEngineSetting>;
+    setEnabled(enabled: boolean): Promise<void>;
+    /** Starts the engine afresh. */
+    start(): Promise<void>;
+    /** Passes on a message from `EngineCommands`. */
+    send(message: Uint8Array): Promise<void>;
+    onStatus(listener: (status: EngineStatus) => void): () => void;
+    /** The engine crashed or could not start. */
+    onExit(listener: () => void): () => void;
   };
   projects: {
     open(): Promise<OpenProjectResult | null>;

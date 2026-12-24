@@ -1,0 +1,78 @@
+#pragma once
+
+#include <memory>
+#include <optional>
+#include <vector>
+
+namespace composer {
+
+/// Decoded audio, already stretched, pitched or reversed by the app.
+struct Audio {
+  /// One or two sides, equally long.
+  std::vector<std::vector<float>> sides;
+  /// Set once a score uses it. From then on the audio thread may read it, so it never changes.
+  bool isInUse = false;
+
+  long long frames() const { return static_cast<long long>(sides.front().size()); }
+};
+
+using AudioRef = std::shared_ptr<const Audio>;
+
+struct EnvelopePoint {
+  /// Frames after the region starts.
+  double at;
+  float gain;
+};
+
+/// A stretch of audio on a track. Times are frames from the start of the song.
+struct Region {
+  int track;
+  AudioRef audio;
+  double start;
+  double length;
+  /// Where in the audio the region starts.
+  double offset;
+  bool isReversed;
+  float initialGain;
+  /// Straight lines from `initialGain` at the start through each point.
+  std::vector<EnvelopePoint> points;
+};
+
+struct Track {
+  /// Zero when muted.
+  float gain;
+  /// From -1, left, to 1, right.
+  float pan;
+  /// The group it plays through, or -1.
+  int group;
+};
+
+struct Click {
+  double at;
+  bool isAccent;
+};
+
+struct Cycle {
+  double start;
+  double end;
+
+  bool operator==(const Cycle&) const = default;
+};
+
+/// A version of the song. Never changes once the audio thread has it.
+struct Score {
+  unsigned revision = 0;
+  double framesPerBeat = 1;
+  double end = 0;
+  std::optional<Cycle> cycle;
+  float masterGain = 1;
+  bool isMetronomeOn = false;
+  AudioRef pulseSound;
+  AudioRef accentSound;
+  std::vector<float> groupGains;
+  std::vector<Track> tracks;
+  std::vector<Click> clicks;
+  std::vector<Region> regions;
+};
+
+}  // namespace composer

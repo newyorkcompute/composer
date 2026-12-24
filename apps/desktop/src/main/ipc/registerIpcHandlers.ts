@@ -6,6 +6,7 @@ import { registerImportExportIpcHandlers } from "./registerImportExportIpcHandle
 import { registerMusicFinetuneIpcHandlers } from "./registerMusicFinetuneIpcHandlers";
 import { registerMcpIpcHandlers } from "./registerMcpIpcHandlers";
 import { registerMusicIpcHandlers } from "./registerMusicIpcHandlers";
+import { registerNativeEngineIpcHandlers } from "./registerNativeEngineIpcHandlers";
 import { registerProjectIpcHandlers } from "./registerProjectIpcHandlers";
 import { registerSampleLibraryIpcHandlers } from "./registerSampleLibraryIpcHandlers";
 import { registerSettingsIpcHandlers } from "./registerSettingsIpcHandlers";
@@ -37,6 +38,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.projectsFolder,
     deps.appearance,
   );
+  registerNativeEngineIpcHandlers(trustedWindow, deps.nativeEngine);
   registerProjectIpcHandlers(
     trustedWindow,
     deps.projectService,
