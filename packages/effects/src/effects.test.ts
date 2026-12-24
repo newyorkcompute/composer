@@ -226,6 +226,69 @@ describe("tremolo", () => {
   });
 });
 
+describe("phaser", () => {
+  it("cuts three notches, which feedback leaves where they are", () => {
+    // Six stages turn the phase half around at 15, 45 and 75 degrees each.
+    for (const degrees of [15, 45, 75]) {
+      const notch = 800 * Math.tan((degrees * Math.PI) / 180);
+      expect(levelAt(render("phaser", [0.05, 0, 0, 0.5], sine(notch))[0], notch)).toBeLessThan(0.02);
+      expect(levelAt(render("phaser", [0.05, 0, 0.7, 0.5], sine(notch))[0], notch)).toBeLessThan(0.25);
+    }
+    const open = 800 * Math.tan(Math.PI / 6);
+    expect(levelAt(render("phaser", [0.05, 0, 0, 0.5], sine(open))[0], open)).toBeGreaterThan(0.45);
+  });
+
+  it("sweeps its notches at its rate, with the sides a quarter of a cycle apart", () => {
+    const quietest = (side: Float32Array) => {
+      const levels = Array.from({ length: 50 }, (_, part) =>
+        loudness(side.subarray((part * SECOND) / 50, ((part + 1) * SECOND) / 50)),
+      );
+      return levels.indexOf(Math.min(...levels)) / 50;
+    };
+    // At full depth, the middle notch is at 3.2 kHz a quarter into the left side's cycle.
+    const [left, right] = render("phaser", [1, 1, 0, 0.5], sine(3200));
+    expect(quietest(left)).toBeCloseTo(0.25, 1);
+    const fromStart = quietest(right);
+    expect(Math.min(fromStart, 1 - fromStart)).toBeLessThan(0.05);
+  });
+
+  it("feeds back without getting much louder, and dies away", () => {
+    const voice = new EffectVoices(module).start("phaser", RATE);
+    const [loud] = run(voice, [0.4, 1, 0.9, 1], noise());
+    expect(Math.abs(inDb(loudness(loud) / Math.sqrt(1 / 3)))).toBeLessThan(1);
+    const [after] = run(voice, [0.4, 1, 0.9, 1], () => 0, 3 * SECOND);
+    expect(Math.max(...after.subarray(SECOND).map(Math.abs))).toBeLessThan(0.001);
+    expect(after.at(-1)).toBe(0);
+  });
+});
+
+describe("bitcrusher", () => {
+  const FULL_RATE = 40_000;
+
+  it("leaves only as many levels as its bits", () => {
+    const [left] = render("bitcrusher", [3, FULL_RATE, 1], sine(100, 1));
+    const steps = [...new Set(left)].sort((a, b) => a - b);
+    expect(steps).toHaveLength(9);
+    steps.forEach((step, index) => expect(step).toBeCloseTo(index / 4 - 1, 4));
+  });
+
+  it("is hard to tell from the sound at 16 bits", () => {
+    const signal = sine(100);
+    const [left] = render("bitcrusher", [16, FULL_RATE, 1], signal);
+    const difference = left.map((sample, index) => Math.abs(sample - signal(index)));
+    // The sound moves this far in one sample, which is how long it can be held.
+    expect(Math.max(...difference)).toBeLessThan(0.35 * Math.sin((2 * Math.PI * 100) / RATE) + 2 ** -15);
+  });
+
+  it("holds each sample for as long as its rate says", () => {
+    const [left] = render("bitcrusher", [16, 1000, 1], sine(50, 1));
+    const changes = left.reduce((count, sample, at) => count + Number(at > 0 && sample !== left[at - 1]), 0);
+    // Two of the twenty samples in each wave can repeat the one before, at its top and bottom.
+    expect(changes).toBeGreaterThan(890);
+    expect(changes).toBeLessThanOrEqual(1000);
+  });
+});
+
 describe("EffectVoices", () => {
   it("keeps voices apart, and starts a reused one clean", () => {
     const voices = new EffectVoices(module);

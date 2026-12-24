@@ -35,6 +35,7 @@ const DELAY_TAIL_GAIN = 0.001;
 /** The longest delays in the effects package's effects.cpp. */
 const CHORUS_DELAY_SECONDS = 0.02;
 const FLANGER_DELAY_SECONDS = 0.0075;
+const PHASER_DELAY_SECONDS = 0.01;
 
 /** How many echoes can be heard after the first. */
 const repeatsOf = (feedback: number) =>
@@ -51,6 +52,9 @@ function tailSeconds(insert: TrackInsert, secondsPerBeat: number): number {
   if (insert.type === "chorus" && insert.wet > 0) return CHORUS_DELAY_SECONDS;
   if (insert.type === "flanger" && insert.wet > 0) {
     return (1 + repeatsOf(insert.feedback)) * FLANGER_DELAY_SECONDS;
+  }
+  if (insert.type === "phaser" && insert.wet > 0) {
+    return (1 + repeatsOf(insert.feedback)) * PHASER_DELAY_SECONDS;
   }
   return 0;
 }

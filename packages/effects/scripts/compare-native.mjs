@@ -19,6 +19,8 @@ const SETTINGS = {
   chorus: [1.3, 0.8, 0.5],
   flanger: [0.4, 0.9, 0.8, 0.5],
   tremolo: [5.5, 0.7, 0.4],
+  phaser: [0.7, 0.9, 0.7, 0.5],
+  bitcrusher: [5, 7000, 0.8],
 };
 
 const settings = EFFECT_TYPES.map((type) =>

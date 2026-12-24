@@ -2,10 +2,13 @@ import { describe, expect, it } from "vitest";
 import { createTrackInsert } from "@composer/song/track-inserts";
 import {
   compressorOutputDb,
+  crushedLevel,
   delayEchoes,
   distortedLevel,
   flangerDelaySeconds,
   flangerGainDb,
+  phaserGainDb,
+  phaserNotchHz,
   reverbTailLevel,
   saturatedLevel,
   tremoloLevel,
@@ -78,4 +81,18 @@ it("draws the tremolo's sides apart by its spread", () => {
   const tremolo = { ...createTrackInsert("tremolo"), rateHz: 1, depth: 1, spread: 1 };
   expect(tremoloLevel(tremolo, 0.25, "left")).toBeCloseTo(1);
   expect(tremoloLevel(tremolo, 0.25, "right")).toBeCloseTo(0);
+});
+
+it("draws the phaser's three notches around the middle one", () => {
+  const phaser = { ...createTrackInsert("phaser"), feedback: 0, depth: 1 };
+  expect(phaserNotchHz(phaser, -1)).toBe(200);
+  expect(phaserNotchHz(phaser, 1)).toBe(3200);
+  for (const hz of [214.4, 800, 2985.6]) expect(phaserGainDb(phaser, 800, hz)).toBeLessThan(-45);
+  expect(phaserGainDb(phaser, 800, 20)).toBeGreaterThan(2);
+});
+
+it("draws the bitcrusher's steps", () => {
+  const crusher = { ...createTrackInsert("bitcrusher"), bits: 2 };
+  expect(crushedLevel(crusher, 0.6, 0.3)).toBe(0.5);
+  expect(crushedLevel({ ...crusher, wet: 0 }, 0.6, 0.3)).toBe(0.6);
 });
