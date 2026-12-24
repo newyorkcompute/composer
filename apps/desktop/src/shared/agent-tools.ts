@@ -9,6 +9,7 @@ import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "./music-gener
 import { boundedNameSchema } from "./agent-bounds";
 import { INSTRUMENT_IDS } from "./instruments";
 import { NOTE_NAMES } from "./music-theory";
+import { MASTER_CHANNEL_ID } from "./mix-channels";
 import { insertParamsSchema } from "./track-inserts";
 import {
   barRangeSchema,
@@ -84,9 +85,16 @@ const effectSwitch = {
     .describe("Effect id from getProjectOverview. Only needed when the track has several of this type."),
 };
 
+const sendAmount = z.number().min(0).max(1).describe("0 is none, 0.3 is a little, 1 is all.");
+
 const trackMixChangeSchema = z
   .object({
-    trackId: z.string().min(1).describe("Track id from getProjectOverview."),
+    trackId: z
+      .string()
+      .min(1)
+      .describe(
+        `Id from getProjectOverview of a track, a group or a shared effect, or "${MASTER_CHANNEL_ID}" for the whole mix.`,
+      ),
     changeVolumeDb: z
       .number()
       .min(-60)
@@ -106,7 +114,7 @@ const trackMixChangeSchema = z
       .min(-1)
       .max(1)
       .optional()
-      .describe("-1 is full left, 0 is center, 1 is full right."),
+      .describe("Tracks only. -1 is full left, 0 is center, 1 is full right."),
     eq: insertParamsSchema("eq")
       .partial()
       .extend(effectSwitch)
@@ -119,7 +127,7 @@ const trackMixChangeSchema = z
       .partial()
       .extend(effectSwitch)
       .optional()
-      .describe("wet is the amount: 0 is dry, 1 is only reverb."),
+      .describe("wet is the amount: 0 is dry, 1 is only reverb. Shared effects are always at 1."),
     delay: insertParamsSchema("delay")
       .partial()
       .extend(effectSwitch)
@@ -130,6 +138,11 @@ const trackMixChangeSchema = z
       .extend(effectSwitch)
       .optional()
       .describe("Removes everything below lowCutHz and above highCutHz. 20 and 20000 are fully open."),
+    sends: z
+      .array(z.object({ effectId: z.string().min(1), amount: sendAmount }))
+      .min(1)
+      .optional()
+      .describe("Tracks and groups only. How much goes into each named shared effect. Others stay as they are."),
   })
   .refine(
     ({ volumeDb, changeVolumeDb }) =>
@@ -603,7 +616,7 @@ export const AGENT_TOOL_DEFINITIONS = {
     }),
   },
   setTrackMute: {
-    description: "Mute or unmute a track. Applied immediately (undoable).",
+    description: "Mute or unmute a track, a group or a shared effect. Applied immediately (undoable).",
     inputSchema: z.object({
       trackId: optionalTrackId.describe(
         "Track id. Defaults to the first selected track.",
@@ -612,7 +625,7 @@ export const AGENT_TOOL_DEFINITIONS = {
     }),
   },
   setTrackSolo: {
-    description: "Solo or unsolo a track. Applied immediately (undoable).",
+    description: "Solo or unsolo a track or a group. Applied immediately (undoable).",
     inputSchema: z.object({
       trackId: optionalTrackId.describe(
         "Track id. Defaults to the first selected track.",
@@ -622,10 +635,35 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   mixTracks: {
     description:
-      "Change the volume, pan and effects (EQ, compressor, reverb, delay, filter) of whole tracks. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
+      "Change the volume, pan and effects (EQ, compressor, reverb, delay, filter) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
     inputSchema: z.object({
       tracks: z.array(trackMixChangeSchema).min(1).max(64),
     }),
+  },
+  groupTracks: {
+    description:
+      "Put tracks in a group, so one fader and one set of effects works on all of them, such as all the drums. Give groupId to rename an existing group or change its tracks. Applied immediately (undoable). Returns the group id for mixTracks.",
+    inputSchema: z.object({
+      groupId: z.string().min(1).optional().describe("Leave out for a new group."),
+      name: z.string().trim().min(1).max(64),
+      trackIds: z.array(z.string().min(1)).min(1).max(64).describe("Every track the group should have."),
+    }),
+  },
+  addSharedEffect: {
+    description:
+      "Add one reverb or delay that several tracks or groups share, so they sound like they are in the same space. Applied immediately (undoable). Returns the effect id for mixTracks, which changes its settings.",
+    inputSchema: z.object({
+      type: z.enum(["reverb", "delay"]),
+      sends: z
+        .array(z.object({ channelId: z.string().min(1).describe("Track or group id."), amount: sendAmount }))
+        .min(1)
+        .max(64),
+    }),
+  },
+  removeGroupOrEffect: {
+    description:
+      "Ungroup a group, which keeps its tracks, or remove a shared effect. Applied immediately (undoable).",
+    inputSchema: z.object({ id: z.string().min(1).describe("Group or shared effect id.") }),
   },
   addSection: {
     description:
@@ -677,6 +715,10 @@ export const AGENT_TOOL_DEFINITIONS = {
 } as const;
 
 export type AgentToolCallName = keyof typeof AGENT_TOOL_DEFINITIONS;
+
+export type AgentToolInput<Name extends AgentToolCallName> = z.infer<
+  (typeof AGENT_TOOL_DEFINITIONS)[Name]["inputSchema"]
+>;
 
 export const AGENT_TOOL_NAMES = Object.keys(
   AGENT_TOOL_DEFINITIONS,

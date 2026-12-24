@@ -1,6 +1,13 @@
 import type { BarRange, Project } from "@/lib/project";
 import { buildScopedOverview } from "@/lib/agent/scoped-overview";
-import { summarizeTrackMix, type TrackMixSummary } from "@/lib/agent/track-mix-summary";
+import {
+  effectChannel,
+  groupChannel,
+  masterChannel,
+  summarizeMix,
+  trackChannel,
+  type ChannelMixSummary,
+} from "@/lib/agent/mix-channel";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
 import {
   MAX_OVERVIEW_SELECTION_CLIP_IDS,
@@ -29,7 +36,9 @@ export interface OverviewTrackSummary {
   kind: "midi" | "audio";
   mute: boolean;
   solo: boolean;
-  mix: TrackMixSummary;
+  /** The group it plays through. */
+  groupId?: string;
+  mix: ChannelMixSummary;
   selected: boolean;
   clipCount: number;
   clipsTruncated: boolean;
@@ -47,6 +56,10 @@ export interface ProjectOverviewResult {
   scopedOverview: ScopedOverview;
   tracks: OverviewTrackSummary[];
   tracksTruncated: boolean;
+  groups: Array<{ id: string; name: string; mute: boolean; solo: boolean; mix: ChannelMixSummary }>;
+  sharedEffects: Array<{ id: string; name: string; mute: boolean; mix: ChannelMixSummary }>;
+  /** The mix of the whole song. */
+  master: ChannelMixSummary;
   sections: Array<{
     id: string;
     name: string;
@@ -221,7 +234,8 @@ export function buildProjectOverview(
       kind: track.kind,
       mute: track.mute,
       solo: track.solo,
-      mix: summarizeTrackMix(track),
+      groupId: track.groupId,
+      mix: summarizeMix(trackChannel(track)),
       selected: selectedTrackIds.has(track.id),
       clipCount: track.clips.length,
       clipsTruncated,
@@ -271,6 +285,20 @@ export function buildProjectOverview(
     scopedOverview: scopedOverviewSchema.parse(scopedOverview),
     tracks,
     tracksTruncated,
+    groups: project.groups.map((group) => ({
+      id: group.id,
+      name: group.name,
+      mute: group.mute,
+      solo: group.solo,
+      mix: summarizeMix(groupChannel(group)),
+    })),
+    sharedEffects: project.sharedEffects.map((effect) => ({
+      id: effect.id,
+      name: effect.name,
+      mute: effect.mute,
+      mix: summarizeMix(effectChannel(effect)),
+    })),
+    master: summarizeMix(masterChannel(project)),
     sections,
     sectionsTruncated,
     selection: {

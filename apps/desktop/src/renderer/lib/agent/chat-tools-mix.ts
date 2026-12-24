@@ -1,12 +1,17 @@
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
-import { isAutomated, summarizeTrackMix } from "@/lib/agent/track-mix-summary";
-import { TRACK_VOLUME_MAX_LINEAR, trackVolumeDbToLinear } from "@/lib/audio/track-volume";
+import {
+  findMixChannel,
+  isAutomated,
+  summarizeMix,
+  type MixChannel,
+} from "@/lib/agent/mix-channel";
+import { trackVolumeDbToLinear } from "@/lib/audio/track-volume";
 import {
   applyPatches,
-  findTrack,
+  withSendAmount,
+  type ChannelMix,
+  type Project,
   type ProjectPatch,
-  type Track,
-  type TrackMix,
 } from "@/lib/project";
 import type { TrackMixChange } from "@composer/desktop/shared/agent-tools";
 import {
@@ -22,18 +27,18 @@ import {
 } from "@composer/desktop/shared/track-inserts";
 import { getAutomationLane } from "@composer/desktop/shared/track-automation";
 
-type MixResult = { ok: true; mix: TrackMix } | { ok: false; error: string };
+type MixResult = { ok: true; mix: ChannelMix } | { ok: false; error: string };
 
 /**
  * An active automation curve moves with the fader, or it would undo the change.
  * A boost stops when the loudest point reaches the top, so the curve keeps its shape.
  */
-function scaleVolume(track: Track, changeDb: number): Pick<TrackMix, "volume" | "automation"> {
+function scaleVolume(track: MixChannel, changeDb: number) {
   const curve = isAutomated(track, "track.volume")
     ? getAutomationLane(track.automation, "track.volume")
     : undefined;
   const loudest = Math.max(track.volume, ...(curve?.points ?? []).map(({ value }) => value));
-  const headroom = Math.max(1, TRACK_VOLUME_MAX_LINEAR / loudest);
+  const headroom = Math.max(1, track.maxVolume / loudest);
   const factor = Math.min(headroom, 10 ** (changeDb / 20));
   return {
     volume: track.volume * factor,
@@ -73,8 +78,8 @@ function changeEffect<T extends TrackInsertType>(
   );
 }
 
-function changeMix(track: Track, change: TrackMixChange): MixResult {
-  const { volumeDb, changeVolumeDb, pan } = change;
+function changeMix(project: Project, track: MixChannel, change: TrackMixChange): MixResult {
+  const { volumeDb, changeVolumeDb, pan, sends } = change;
   const changedTypes = TRACK_INSERT_TYPES.filter((type) => change[type]);
   if (track.locked && changedTypes.length > 0) {
     return { ok: false, error: `"${track.name}" is locked, so its effects can't change.` };
@@ -91,6 +96,16 @@ function changeMix(track: Track, change: TrackMixChange): MixResult {
       error: `Automation controls the volume of "${track.name}". Use changeVolumeDb, which moves the whole curve.`,
     };
   }
+  if (pan !== undefined && track.pan === undefined) {
+    return { ok: false, error: `"${track.name}" has no pan. Only tracks do.` };
+  }
+  if (sends && !track.sends) {
+    return { ok: false, error: `"${track.name}" can't go into a shared effect.` };
+  }
+  const unknown = sends?.find(
+    ({ effectId }) => !project.sharedEffects.some(({ id }) => id === effectId),
+  );
+  if (unknown) return { ok: false, error: `Shared effect not found: ${unknown.effectId}.` };
   if (pan !== undefined && isAutomated(track, "track.pan")) {
     return {
       ok: false,
@@ -115,10 +130,19 @@ function changeMix(track: Track, change: TrackMixChange): MixResult {
   return {
     ok: true,
     mix: {
-      volume: volumeDb === undefined ? volume : trackVolumeDbToLinear(volumeDb),
+      volume:
+        volumeDb === undefined
+          ? volume
+          : Math.min(track.maxVolume, trackVolumeDbToLinear(volumeDb)),
       automation,
       pan: pan ?? track.pan,
       inserts,
+      ...(sends && {
+        sends: sends.reduce(
+          (current, { effectId, amount }) => withSendAmount(current, effectId, amount),
+          track.sends ?? {},
+        ),
+      }),
     },
   };
 }
@@ -131,18 +155,18 @@ export function runMixTracks(
   let project = deps.getStore().committed;
   const patches: ProjectPatch[] = [];
   for (const change of changes) {
-    const track = findTrack(project, change.trackId);
+    const track = findMixChannel(project, change.trackId);
     if (!track) {
       return {
         ok: false,
         error: `Nothing changed. Track not found: ${change.trackId}. A track that is still in a preview can be mixed after Apply.`,
       };
     }
-    const result = changeMix(track, change);
+    const result = changeMix(project, track, change);
     if (!result.ok) return { ok: false, error: `Nothing changed. ${result.error}` };
     const patch: ProjectPatch = {
-      type: "setTrackMix",
-      trackId: track.id,
+      type: "setChannelMix",
+      channelId: track.id,
       mix: result.mix,
     };
     patches.push(patch);
@@ -150,17 +174,17 @@ export function runMixTracks(
   }
   deps.dispatch({ type: "COMMIT_PATCHES", patches });
 
-  const changedIds = new Set(changes.map(({ trackId }) => trackId));
+  const changed = [...new Set(changes.map(({ trackId }) => trackId))].flatMap(
+    (id) => findMixChannel(project, id) ?? [],
+  );
   return {
     ok: true,
-    tracks: project.tracks
-      .filter(({ id }) => changedIds.has(id))
-      .map((track) => ({
-        id: track.id,
-        name: track.name,
-        mute: track.mute,
-        ...summarizeTrackMix(track),
-      })),
+    tracks: changed.map((channel) => ({
+      id: channel.id,
+      name: channel.name,
+      mute: channel.mute,
+      ...summarizeMix(channel),
+    })),
     note: "Changed the mix (undoable).",
   };
 }
