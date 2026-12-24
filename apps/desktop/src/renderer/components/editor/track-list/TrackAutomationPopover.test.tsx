@@ -11,8 +11,8 @@ import { createMidiTrackFixture } from "./track-insert-test-fixtures";
 import { getAutomationLaneUiSnapshot, resetAutomationLaneUiStoreForTests } from "@/lib/editor/automation-lane-ui-store";
 import { upsertAutomationPoint } from "@composer/song/track-automation";
 
-vi.mock("@/lib/audio/playback-engine", () => ({
-  playbackEngine: {
+vi.mock("@/lib/audio/audio-engine", () => ({
+  audioEngine: {
     getCurrentBeat: () => 4,
   },
 }));

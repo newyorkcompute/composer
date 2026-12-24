@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { meterAnimationRunner, playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
+import { meterAnimationRunner } from "@/lib/audio/meter-animation-runner";
 import { spectrumPath } from "@/lib/audio/spectrum-path";
 
 /** The sound that leaves an EQ, drawn live behind its curve. Empty while nothing plays. */
@@ -11,7 +12,7 @@ export function EqSpectrum({ channelId, insertId }: { channelId: string; insertI
   useEffect(() => {
     const key = `spectrum:${insertId}`;
     meterAnimationRunner.register(key, () => {
-      const spectrum = playbackEngine.getInsertSpectrum(channelId, insertId);
+      const spectrum = audioEngine.getInsertSpectrum(channelId, insertId);
       pathRef.current?.setAttribute("d", spectrum ? spectrumPath(spectrum) : "");
       return spectrum !== null;
     });

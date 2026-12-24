@@ -8,7 +8,7 @@ import { useProjectStoreWithSelection } from "@/hooks/useProjectStore";
 import { useTrackReorder } from "@/hooks/useTrackReorder";
 import { useTrackReorderPreview } from "@/hooks/useTrackReorderPreview";
 import { isGroupAudible, isTrackAudible } from "@/lib/audio/track-audible";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import { arrangementRows } from "@/lib/editor/arrangement-rows";
 import {
   createOpenTrackSelection,
@@ -101,7 +101,7 @@ export function TrackList({
         selection: createOpenTrackSelection(
           track,
           selectionBarRangeRef.current,
-          playbackEngine.getCurrentBeat(),
+          audioEngine.getCurrentBeat(),
         ),
       });
       onOpenTrack?.();

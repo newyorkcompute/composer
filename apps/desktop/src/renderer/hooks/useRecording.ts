@@ -10,7 +10,7 @@ import {
 import { isBounceActive } from "@/lib/audio/bounce-lock";
 import { setRecordActive, setRecordStopHandler } from "@/lib/audio/record-lock";
 import type { CycleBeatRange } from "@/lib/audio/playback-cycle";
-import { playbackEngine, type SongPosition } from "@/lib/audio/playback-engine";
+import { audioEngine, type SongPosition } from "@/lib/audio/audio-engine";
 import {
   cameRound,
   mergePasses,
@@ -157,9 +157,9 @@ export function useRecording({ prefersMidi = false } = {}): {
     stopInFlightRef.current = true;
 
     const start = startRef.current;
-    const end = playbackEngine.getHeardPosition();
+    const end = audioEngine.getHeardPosition();
     // At once, as saving many takes can take a moment.
-    if (playbackEngine.isPlaying()) stopPlayback();
+    if (audioEngine.isPlaying()) stopPlayback();
     const cycle = cycleRef.current;
     const retakenClipId = retakenClipIdRef.current;
     const kind = recordingKindRef.current;
@@ -174,7 +174,7 @@ export function useRecording({ prefersMidi = false } = {}): {
 
     /** One for each time round the cycle, or null for a recording that is one piece. */
     const findPasses = () => {
-      if (!cycle || !end || !isSameCycle(cycle, playbackEngine.getActiveCycle())) return null;
+      if (!cycle || !end || !isSameCycle(cycle, audioEngine.getActiveCycle())) return null;
       const { tempo, timeSignature } = committed;
       const span = { start, end, cycle, tempo, beatsPerBar: barBeats(timeSignature) };
       if (!cameRound(span) && !retakenClipId) return null;
@@ -239,7 +239,7 @@ export function useRecording({ prefersMidi = false } = {}): {
     };
 
     const finishMidi = (): FinishedRecording | null => {
-      const endBeat = end?.unwrappedBeat ?? playbackEngine.getCurrentBeat();
+      const endBeat = end?.unwrappedBeat ?? audioEngine.getCurrentBeat();
       const notes = midiRecorderRef.current?.finish(endBeat) ?? [];
       if (notes.length === 0) return null;
       const looped = findPasses();
@@ -247,7 +247,7 @@ export function useRecording({ prefersMidi = false } = {}): {
         return {
           ...buildRecordedMidiApply({
             ...target,
-            notes: mergePasses(notes, cycle ?? playbackEngine.getActiveCycle()),
+            notes: mergePasses(notes, cycle ?? audioEngine.getActiveCycle()),
             startBeat: start.beat,
           }),
           takeCount: 1,
@@ -297,7 +297,7 @@ export function useRecording({ prefersMidi = false } = {}): {
       setRecordActive(false);
       setRecordingKind(null);
       stopInFlightRef.current = false;
-      playbackEngine.silenceClip(null);
+      audioEngine.silenceClip(null);
     }
   }, [dispatch, getAudioRecorder, getImportGuard, stopPlayback, store]);
 
@@ -333,7 +333,7 @@ export function useRecording({ prefersMidi = false } = {}): {
     importTokenRef.current = batch.token;
 
     midiRecorderRef.current = new MidiInputRecorder(
-      (atMs) => playbackEngine.getHeardPosition(atMs)?.unwrappedBeat ?? null,
+      (atMs) => audioEngine.getHeardPosition(atMs)?.unwrappedBeat ?? null,
     );
 
     try {
@@ -347,22 +347,22 @@ export function useRecording({ prefersMidi = false } = {}): {
       const retaken = findClipToRetake(
         project,
         targetTrackIdRef.current,
-        playbackEngine.getActiveCycle(),
+        audioEngine.getActiveCycle(),
       );
       retakenClipIdRef.current = retaken?.id ?? null;
-      playbackEngine.silenceClip(retakenClipIdRef.current);
-      if (!playbackEngine.isPlaying()) {
+      audioEngine.silenceClip(retakenClipIdRef.current);
+      if (!audioEngine.isPlaying()) {
         // One bar to get ready.
         await play(barBeats(project.timeSignature));
       }
-      const start = playbackEngine.getHeardPosition();
+      const start = audioEngine.getHeardPosition();
       if (!start) throw new Error("Playback stopped before recording began.");
       startRef.current = start;
-      cycleRef.current = playbackEngine.getActiveCycle();
+      cycleRef.current = audioEngine.getActiveCycle();
     } catch (error) {
       getAudioRecorder().cancel();
       midiRecorderRef.current.cancel();
-      playbackEngine.silenceClip(null);
+      audioEngine.silenceClip(null);
       importTokenRef.current = null;
       startInFlightRef.current = false;
       setRecordingNotice({

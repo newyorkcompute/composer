@@ -23,10 +23,12 @@ import {
   resolveProject,
 } from "@composer/song/store";
 
-const { bounceProjectToWav } = vi.hoisted(() => ({
-  bounceProjectToWav: vi.fn(),
+const { exportSong } = vi.hoisted(() => ({
+  exportSong: vi.fn(),
 }));
-vi.mock("@/lib/audio/bounce-engine", () => ({ bounceProjectToWav }));
+vi.mock("@/lib/audio/audio-engine", () => ({
+  audioEngine: { exportSong },
+}));
 
 const RATE = 48_000;
 /** Two seconds per bar. */
@@ -119,7 +121,7 @@ describe("addLayer chat tool", () => {
       activeProviderId: "lyria",
       configuredProviderIds: ["lyria"],
     });
-    bounceProjectToWav.mockResolvedValue({
+    exportSong.mockResolvedValue({
       wav: encoded(song),
       missingAssets: [],
     });
@@ -181,7 +183,7 @@ describe("addLayer chat tool", () => {
       uploads: ["Loop"],
       leftOutOfUpload: ["Lead Vocal"],
     });
-    expect(bounceProjectToWav).not.toHaveBeenCalled();
+    expect(exportSong).not.toHaveBeenCalled();
     expect(addLayer).not.toHaveBeenCalled();
   });
 
@@ -238,7 +240,7 @@ describe("addLayer chat tool", () => {
 
   it("uploads the selected bars without vocals, repeated to 15 seconds", async () => {
     await setup().run();
-    const bounced = bounceProjectToWav.mock.calls[0]![0] as Project;
+    const bounced = exportSong.mock.calls[0]![0] as Project;
     expect(bounced.lengthBars).toBe(4);
     expect(bounced.tracks.map(({ name }) => name)).toEqual(["Loop"]);
     // Four seconds, four times.
@@ -254,7 +256,7 @@ describe("addLayer chat tool", () => {
     const tracks = [audioTrack("Loop"), audioTrack(name), audioTrack("Bass")];
     const soloed = tracks.map((track, index) => ({ ...track, solo: index < 2 }));
     await setup({ ...project, tracks: soloed }).run();
-    const bounced = bounceProjectToWav.mock.calls[0]![0] as Project;
+    const bounced = exportSong.mock.calls[0]![0] as Project;
     expect(bounced.tracks.map((track) => track.name)).toEqual(["Loop"]);
   });
 
@@ -285,7 +287,7 @@ describe("addLayer chat tool", () => {
   it("ignores missing audio outside the selected bars", async () => {
     const loop = audioTrack("Loop");
     const later = { ...loop.clips[0]!, id: "later", startBeat: 32, durationBeats: 4, assetPath: "assets/later.wav" };
-    bounceProjectToWav.mockResolvedValue({
+    exportSong.mockResolvedValue({
       wav: encoded(song),
       missingAssets: [later.assetPath],
     });
@@ -385,7 +387,7 @@ describe("addLayer chat tool", () => {
     const editor = setup();
     await editor.run();
     await editor.run({ part: "pad" });
-    const bounced = bounceProjectToWav.mock.calls[1]![0] as Project;
+    const bounced = exportSong.mock.calls[1]![0] as Project;
     expect(bounced.tracks.map(({ name }) => name)).toEqual(["Loop", "Synth bass"]);
   });
 
@@ -407,14 +409,14 @@ describe("addLayer chat tool", () => {
     ["an empty section", { wav: encoded(new Float32Array(song.length)), missingAssets: [] }],
     ["missing audio", { wav: encoded(song), missingAssets: ["assets/Loop.wav"] }],
   ])("sends nothing for %s", async (_, bounce) => {
-    bounceProjectToWav.mockResolvedValue(bounce);
+    exportSong.mockResolvedValue(bounce);
     const result = await setup().run();
     expect(result).toMatchObject({ status: "music-provider-error" });
     expect(addLayer).not.toHaveBeenCalled();
   });
 
   it("sends nothing when stopped while the mix is being made", async () => {
-    bounceProjectToWav.mockImplementation(async () => {
+    exportSong.mockImplementation(async () => {
       cancelTrackedMusicRequests();
       return { wav: encoded(song), missingAssets: [] };
     });
@@ -515,7 +517,7 @@ describe("addLayer chat tool", () => {
           otherTakes: [{ assetPath: "assets/bass.wav" }],
         },
       ]);
-      expect(bounceProjectToWav.mock.calls[0]![0].tracks).toHaveLength(1);
+      expect(exportSong.mock.calls[0]![0].tracks).toHaveLength(1);
     });
 
     it("asks again if the clip moved after the user agreed", async () => {

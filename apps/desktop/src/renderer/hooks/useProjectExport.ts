@@ -5,14 +5,13 @@ import {
   createConfirm,
   type ConfirmAlertDialogPayload,
 } from "@/components/ui/alert-dialog";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import {
   BounceCancelledError,
-  bounceProjectStemsToWav,
-  bounceProjectToWav,
   summarizeBounceEffectWarnings,
   dedupeBounceEffectWarnings,
   type BounceProgress,
-} from "@/lib/audio/bounce-engine";
+} from "@/lib/audio/song-export";
 import { isBounceActive, setBounceActive } from "@/lib/audio/bounce-lock";
 import { isRecordActive } from "@/lib/audio/record-lock";
 import { ipcErrorMessage } from "@/lib/ipc-error-message";
@@ -130,7 +129,7 @@ export function useProjectExport(): {
     setBounceProgress({ phase: "loading", progress: 0, missingAssets: [] });
 
     try {
-      const result = await bounceProjectToWav(endAtLastClip(store.committed), {
+      const result = await audioEngine.exportSong(endAtLastClip(store.committed), {
         signal: controller.signal,
         onProgress: setBounceProgress,
       });
@@ -197,7 +196,7 @@ export function useProjectExport(): {
     setBounceProgress({ phase: "loading", progress: 0, missingAssets: [] });
 
     try {
-      const stems = await bounceProjectStemsToWav(endAtLastClip(store.committed), {
+      const stems = await audioEngine.exportStems(endAtLastClip(store.committed), {
         signal: controller.signal,
         onProgress: setBounceProgress,
       });

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import { activeTakeFit, selectClipTake, type AudioClip, type ClipTake } from "@composer/song";
 
 /**
@@ -12,16 +12,16 @@ import { activeTakeFit, selectClipTake, type AudioClip, type ClipTake } from "@c
 export function usePreloadTakes(clip: AudioClip | null): void {
   useEffect(() => {
     if (!clip) {
-      playbackEngine.preloadTakes([]);
+      audioEngine.preloadTakes([]);
       return;
     }
     const playing = activeTakeFit(clip).number;
     const distance = (take: ClipTake) => Math.abs(take.number - playing);
-    playbackEngine.preloadTakes(
+    audioEngine.preloadTakes(
       [...(clip.otherTakes ?? [])]
         .sort((a, b) => distance(a) - distance(b))
         .map(({ number }) => selectClipTake(clip, number)),
     );
   }, [clip]);
-  useEffect(() => () => playbackEngine.preloadTakes([]), []);
+  useEffect(() => () => audioEngine.preloadTakes([]), []);
 }

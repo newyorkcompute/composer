@@ -27,7 +27,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { KEYBOARD_SHORTCUT_LABEL } from "@/lib/midi/typing-keys";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import { InputLevelMeter } from "./InputLevelMeter";
 
 export function TransportBrowserToggle({
@@ -292,7 +292,7 @@ export function TransportPlaybackCluster({
         disabled={isBouncing || isRecording}
         onClick={() =>
           onToggleCycle({
-            playheadBeat: playbackEngine.getCurrentBeat(),
+            playheadBeat: audioEngine.getCurrentBeat(),
             beatsPerBar,
             projectEndBeat,
           })

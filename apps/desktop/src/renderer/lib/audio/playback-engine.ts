@@ -1,5 +1,12 @@
 import * as Tone from "tone";
 import { clampBeat } from "@/lib/editor/zoom";
+import type {
+  AudioEngine,
+  PlaybackSnapshot,
+  PlaybackState,
+  SongPosition,
+} from "./audio-engine-types";
+import { bounceProjectStemsToWav, bounceProjectToWav } from "./bounce-engine";
 import {
   barsToBeats,
   expandedAudioClipIterations,
@@ -93,39 +100,6 @@ import {
 } from "./metronome-click";
 import { metronomeClicksInWindow, type MetronomeClickEvent } from "./metronome-schedule";
 
-export type { TrackMeterDisplay } from "./meter-levels";
-export { isTrackAudible } from "./track-audible";
-export { meterAnimationRunner };
-export type {
-  NormalizedCycleConfig,
-  PlaybackScheduleEvent,
-} from "./playback-schedule";
-export {
-  audioClipsForPlaybackSegment,
-  audioLookaheadScheduleEvent,
-  midiLookaheadScheduleEvent,
-  midiNotesForPlayback,
-  midiPlaybackDurationSeconds,
-  normalizeActiveCycleRange,
-  playbackScheduleEvent,
-  resolveActivePlaybackStartBeat,
-} from "./playback-schedule";
-
-export type PlaybackState = "stopped" | "playing" | "paused";
-
-export interface PlaybackSnapshot {
-  state: PlaybackState;
-  currentBeat: number;
-}
-
-/** A beat, and when it comes out of the speakers, on the `performance.now()` clock. */
-export interface SongPosition {
-  beat: number;
-  /** The beat if a cycle ran on past its end instead of jumping back to its start. */
-  unwrappedBeat: number;
-  heardAtMs: number;
-}
-
 type Listener = (snapshot: PlaybackSnapshot) => void;
 
 /**
@@ -189,7 +163,9 @@ function hasMissedSource(arrangement: PlaybackArrangement | null): boolean {
 /** How long a restart may stay silent while audio loads. */
 const RESTART_LOAD_WAIT_MS = 150;
 
-class PlaybackEngine {
+class PlaybackEngine implements AudioEngine {
+  readonly exportSong = bounceProjectToWav;
+  readonly exportStems = bounceProjectStemsToWav;
   private listeners = new Set<Listener>();
   private state: PlaybackState = "stopped";
   private rafId: number | null = null;

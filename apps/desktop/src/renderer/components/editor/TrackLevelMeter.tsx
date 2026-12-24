@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback } from "react";
-import { playbackEngine } from "@/lib/audio/playback-engine";
+import { audioEngine } from "@/lib/audio/audio-engine";
 import type { MeterFrame } from "@/lib/audio/meter-levels";
 import { LevelMeter } from "./LevelMeter";
 
@@ -14,10 +14,10 @@ export function TrackLevelMeter({
 }) {
   const readFrame = useCallback(
     (deltaMs: number): MeterFrame => {
-      const moving = playbackEngine.advanceMeter(trackId, deltaMs);
+      const moving = audioEngine.advanceMeter(trackId, deltaMs);
       return {
-        display: playbackEngine.getMeterLevels(trackId),
-        active: playbackEngine.isPlaying() || moving,
+        display: audioEngine.getMeterLevels(trackId),
+        active: audioEngine.isPlaying() || moving,
       };
     },
     [trackId],

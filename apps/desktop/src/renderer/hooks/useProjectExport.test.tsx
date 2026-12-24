@@ -7,21 +7,17 @@ import { ConfirmAlertDialog } from "@/components/ui/alert-dialog";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { useProjectExport } from "./useProjectExport";
 
-const bounceProjectToWav = vi.fn();
-const bounceProjectStemsToWav = vi.fn();
+const { exportSong, exportStems } = vi.hoisted(() => ({
+  exportSong: vi.fn(),
+  exportStems: vi.fn(),
+}));
 
-vi.mock("@/lib/audio/bounce-engine", async () => {
-  const actual = await vi.importActual<typeof import("@/lib/audio/bounce-engine")>(
-    "@/lib/audio/bounce-engine",
-  );
-  return {
-    ...actual,
-    bounceProjectToWav: (...args: Parameters<typeof actual.bounceProjectToWav>) =>
-      bounceProjectToWav(...args),
-    bounceProjectStemsToWav: (...args: Parameters<typeof actual.bounceProjectStemsToWav>) =>
-      bounceProjectStemsToWav(...args),
-  };
-});
+vi.mock("@/lib/audio/audio-engine", () => ({
+  audioEngine: {
+    exportSong,
+    exportStems,
+  },
+}));
 
 vi.mock("@/lib/audio/bounce-lock", () => ({
   isBounceActive: () => false,
@@ -65,8 +61,8 @@ function ExportHarness() {
 
 describe("useProjectExport", () => {
   beforeEach(() => {
-    bounceProjectToWav.mockReset();
-    bounceProjectStemsToWav.mockReset();
+    exportSong.mockReset();
+    exportStems.mockReset();
     window.composer = {
       files: {
         exportWav: vi.fn().mockResolvedValue(true),
@@ -79,7 +75,7 @@ describe("useProjectExport", () => {
   it("confirms via AlertDialog before saving WAV when bounce reports effect warnings", async () => {
     const user = userEvent.setup();
     const windowConfirmSpy = vi.spyOn(window, "confirm");
-    bounceProjectToWav.mockResolvedValue({
+    exportSong.mockResolvedValue({
       wav: new Uint8Array(48000),
       durationSeconds: 1,
       missingAssets: [],
@@ -114,7 +110,7 @@ describe("useProjectExport", () => {
 
   it("skips saving WAV when effect warning AlertDialog is declined via Cancel or Escape", async () => {
     const user = userEvent.setup();
-    bounceProjectToWav.mockResolvedValue({
+    exportSong.mockResolvedValue({
       wav: new Uint8Array(48000),
       durationSeconds: 1,
       missingAssets: [],
@@ -144,7 +140,7 @@ describe("useProjectExport", () => {
 
   it("confirms sequentially when WAV bounce reports both missing assets and effect warnings", async () => {
     const user = userEvent.setup();
-    bounceProjectToWav.mockResolvedValue({
+    exportSong.mockResolvedValue({
       wav: new Uint8Array(48000),
       durationSeconds: 1,
       missingAssets: ["missing-a.wav"],
@@ -181,7 +177,7 @@ describe("useProjectExport", () => {
 
   it("aggregates stem effect warnings before confirming via AlertDialog", async () => {
     const user = userEvent.setup();
-    bounceProjectStemsToWav.mockResolvedValue([
+    exportStems.mockResolvedValue([
       {
         trackId: DEMO_PROJECT.tracks[0]!.id,
         fileName: "demo-drums.wav",
