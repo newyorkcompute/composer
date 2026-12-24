@@ -1,3 +1,4 @@
+import { findMusicEnd, findMusicStart, musicLevel } from "./music-edges";
 import {
   clampLevelMatch,
   matchTracks,
@@ -22,8 +23,11 @@ const CONTEXT_GUARD_SECONDS = 1.5;
 const MAX_LENGTH_ERROR_SECONDS = 6;
 /** Below this, the two are not the same recording. */
 const SAME_MUSIC_CORRELATION = 0.5;
+/** Enough for music that was played again, if it is right where it should be. */
+const PLAYED_AGAIN_CORRELATION = 0.4;
+const IN_PLACE_SECONDS = 0.01;
 const MAX_REPLACED_ENDING_BARS = 8;
-/** A new part may fall this much short of its last bar line. */
+/** A new part may fall this much short of its last bar line, and a song may pause this long. */
 const BAR_TOLERANCE = 0.25;
 const CROSSFADE_SECONDS = 0.01;
 
@@ -96,6 +100,8 @@ function wholeBars({ barSamples, bars }: JoinExtensionInput, samples: number): n
 /**
  * A finished song has an ending, which the service may rewrite so that the music goes
  * on. The new part then starts at the last bar line up to which both are the same.
+ * Or the service keeps the ending and writes the new part after it. The new part then
+ * starts at the last bar line before the song goes quiet, so that it leaves no gap.
  */
 function locateEnding(input: JoinExtensionInput, mono: Mono): Location {
   const { at, window, barSamples, sampleRate, resultStartsAt } = input;
@@ -103,8 +109,17 @@ function locateEnding(input: JoinExtensionInput, mono: Mono): Location {
     CONTEXT_SECONDS * sampleRate,
     Math.max(MIN_CONTEXT_SECONDS * sampleRate, barSamples),
   );
+  // A clip can play on after its file has ended.
+  const played = {
+    start: Math.round(window.start),
+    end: Math.min(mono.original.length, Math.round(at)),
+  };
+  const usualLevel = musicLevel(mono.original, played);
+  const musicEnd = findMusicEnd(mono.original, played, usualLevel, sampleRate);
+  // Silence is the same everywhere, so it cannot be matched.
+  const keptUntil = (replacedBars: number) => Math.min(musicEnd, at - replacedBars * barSamples);
   const matchAfter = (replacedBars: number) => {
-    const end = at - replacedBars * barSamples;
+    const end = keptUntil(replacedBars);
     const near = (start: number) =>
       findNear(input, mono, { start: Math.max(window.start, start), end }, -resultStartsAt);
     // A half that was kept must not hide one that was rewritten.
@@ -118,7 +133,14 @@ function locateEnding(input: JoinExtensionInput, mono: Mono): Location {
   }
   if (!match) replacedBars = 0;
 
-  const start = Math.round(at - replacedBars * barSamples) + (match?.lag ?? -resultStartsAt);
+  let start = Math.round(at - replacedBars * barSamples) + (match?.lag ?? -resultStartsAt);
+  const keptEnd = Math.round(keptUntil(replacedBars)) + (match?.lag ?? 0);
+  const newMusicStart = match && findMusicStart(mono.extended, keptEnd, usualLevel, sampleRate);
+  if (newMusicStart !== null && newMusicStart - keptEnd > BAR_TOLERANCE * barSamples) {
+    const silentBars = Math.ceil((at - musicEnd) / barSamples - BAR_TOLERANCE);
+    replacedBars = Math.min(Math.max(replacedBars, silentBars), input.maxReplacedBars);
+    start = newMusicStart;
+  }
   const bars =
     Math.min(
       input.bars + replacedBars,
@@ -194,8 +216,14 @@ function findClipAudioAfter(
   const expectedLag = Math.round(unmovedLag + input.bars * input.barSamples);
   const asExpected = findNear(input, mono, window, expectedLag);
   if (asExpected) return asExpected;
+  const nearby = findNear(input, mono, window, expectedLag, {
+    radiusSeconds: MAX_LENGTH_ERROR_SECONDS,
+    minCorrelation: PLAYED_AGAIN_CORRELATION,
+  });
+  const isInPlace =
+    nearby && Math.abs(nearby.lag - expectedLag) <= IN_PLACE_SECONDS * input.sampleRate;
   return [
-    findNear(input, mono, window, expectedLag, MAX_LENGTH_ERROR_SECONDS),
+    nearby && (isInPlace || nearby.correlation >= SAME_MUSIC_CORRELATION) ? nearby : null,
     // Nothing was added, so the clip's audio is still where it was.
     findNear(input, mono, window, unmovedLag),
   ].reduce(
@@ -209,7 +237,7 @@ function findNear(
   mono: Mono,
   window: SampleWindow,
   lag: number,
-  radiusSeconds = MAX_LAG_SECONDS,
+  { radiusSeconds = MAX_LAG_SECONDS, minCorrelation = SAME_MUSIC_CORRELATION } = {},
 ): TrackMatch | null {
   const rounded = { start: Math.round(window.start), end: Math.round(window.end) };
   if (rounded.end - rounded.start < MIN_MATCH_SECONDS * sampleRate) return null;
@@ -217,7 +245,7 @@ function findNear(
     centerSamples: lag,
     radiusSeconds,
   });
-  return match && match.correlation >= SAME_MUSIC_CORRELATION ? match : null;
+  return match && match.correlation >= minCorrelation ? match : null;
 }
 
 /**

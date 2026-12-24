@@ -66,6 +66,72 @@ describe("joinExtension", () => {
     expect(result.replacedBars).toBe(3);
   });
 
+  describe("when the song goes quiet before its file ends", () => {
+    const stop = song.length - 0.9 * BAR;
+    const finished = joined(song.slice(0, stop), silence(song.length - stop));
+    const lateBy = 0.12 * BAR;
+
+    it("starts the new part on the last bar line before the silence", () => {
+      const result = join(joined(finished, silence(lateBy), added.slice(0, 5 * BAR)), {
+        original: [finished],
+      });
+      expect(result).toMatchObject({ bars: 4, replacedBars: 1, length: 5 * BAR });
+      expect(Math.abs(result.start - (finished.length + lateBy))).toBeLessThanOrEqual(FADE);
+    });
+
+    it("does not count the replaced bar as a new one", () => {
+      const result = join(joined(finished, silence(lateBy), added.slice(0, 4 * BAR)), {
+        original: [finished],
+      });
+      expect(result).toMatchObject({ bars: 3, replacedBars: 1, length: 4 * BAR });
+    });
+
+    it("keeps the silence of a clip that cannot lose a bar, but starts on the beat", () => {
+      const result = join(joined(finished, silence(lateBy), added.slice(0, 5 * BAR)), {
+        original: [finished],
+        maxReplacedBars: 0,
+      });
+      expect(result).toMatchObject({ bars: 4, replacedBars: 0 });
+      expect(Math.abs(result.start - (finished.length + lateBy))).toBeLessThanOrEqual(FADE);
+    });
+
+    it("does the same when the clip plays on after its file has ended", () => {
+      const ended = song.slice(0, stop);
+      const result = join(joined(ended, silence(BAR), added.slice(0, 5 * BAR)), {
+        original: [ended],
+      });
+      expect(result).toMatchObject({ bars: 4, replacedBars: 1, joinConfirmed: true });
+      expect(Math.abs(result.start - (ended.length + BAR))).toBeLessThanOrEqual(FADE);
+    });
+
+    it("leaves a short pause before the new part alone", () => {
+      const paused = joined(song.slice(0, song.length - 0.2 * BAR), silence(0.2 * BAR));
+      const result = join(joined(paused, added.slice(0, 5 * BAR)), { original: [paused] });
+      expect(result).toMatchObject({ start: song.length, bars: 4, replacedBars: 0 });
+    });
+  });
+
+  describe("when the song was played again after an inserted section", () => {
+    const at = 6 * BAR;
+    // Shares about 0.45 of its sound with the song.
+    const replayed = (bars: number) =>
+      joined(
+        song.slice(0, at),
+        added.slice(0, bars * BAR),
+        music(32, 5).map((value, index) => value * 0.89 + song[index]! * 0.45).slice(at),
+      );
+
+    it("confirms the join if the song is right where it should be", () => {
+      const result = join(replayed(3), { place: "middle", at, bars: 3 });
+      expect(result).toMatchObject({ bars: 3, joinConfirmed: true });
+    });
+
+    it("does not confirm it anywhere else", () => {
+      const result = join(replayed(2), { place: "middle", at, bars: 3 });
+      expect(result).toMatchObject({ bars: 3, joinConfirmed: false });
+    });
+  });
+
   it("uses only whole bars when less was written than asked for", () => {
     expect(join(joined(song, added.slice(0, 2.5 * BAR))).bars).toBe(2);
     expect(join(joined(song, added.slice(0, 3.9 * BAR))).bars).toBe(4);
