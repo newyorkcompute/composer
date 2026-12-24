@@ -80,6 +80,57 @@ test("an exported song has the right length, timing, loudness and stereo", async
   assert.ok(peak(keysLeft) < INAUDIBLE, `Piano panned right leaks ${peak(keysLeft)} to the left`);
 });
 
+test("a filter sweep closes over the loop, and the rest of the song keeps its sound", async () => {
+  const saved = path.join(workDir, "Sweep.composer-project");
+  const file = path.join(saved, "project.composer");
+
+  const plain = await openSession(async (session) => {
+    await session.importSong();
+    await session.addDevice("Loop", "Filter");
+    await session.saveAs(saved);
+    return session.exportSong("plain.wav");
+  });
+
+  const contents = JSON.parse(fs.readFileSync(file, "utf8"));
+  const [track] = contents.project.tracks;
+  const cutoffAt = (beat) => 20_000 * (27.5 / 20_000) ** (beat / 8);
+  // Over the two bars of the loop, from open to four octaves below its left hits.
+  const points = [0, 8].map((beat) => [beat, cutoffAt(beat)]);
+  track.automation = [
+    {
+      target: `insert:filter:highCutHz:${track.inserts[0].id}`,
+      enabled: true,
+      interpolation: "linear",
+      points: points.map(([beat, value], index) => ({ id: `ap-${index}`, beat, value })),
+    },
+  ];
+  fs.writeFileSync(file, JSON.stringify(contents));
+
+  const swept = await openSession(async (session) => {
+    await session.open(saved);
+    return session.exportSong("swept.wav");
+  });
+
+  const levelAt = (song, start) => {
+    const [left] = song.channels;
+    // Past the click that each hit starts with, which has every frequency in it.
+    return peak(left.slice((start + 0.01) * song.sampleRate, (start + 0.4) * song.sampleRate));
+  };
+  for (const start of LEFT_HITS) {
+    const level = levelAt(swept, start) / levelAt(plain, start);
+    // What a two-pole low-pass leaves of a hit at 440 Hz.
+    const expected = 1 / Math.hypot(1, (440 / cutoffAt(start / 0.5)) ** 2);
+    assert.ok(
+      Math.abs(level - expected) < 0.05,
+      `The hit at ${start} s should keep ${expected} of its level, but keeps ${level}`,
+    );
+  }
+
+  const notesFrom = (song) => song.channels[0].slice(NOTES[0] * song.sampleRate + song.sampleRate / 4);
+  const difference = largestDifference(notesFrom(plain), notesFrom(swept));
+  assert.ok(difference < INAUDIBLE, `The piano changed by ${difference}`);
+});
+
 test("two clips that overlap on a track crossfade", async () => {
   const saved = path.join(workDir, "Crossfade.composer-project");
   const file = path.join(saved, "project.composer");
@@ -122,6 +173,7 @@ test("a song survives import, edit, play, save, reopen and export", async () => 
     await session.reverseLoop();
     await session.panHardRight("Keys");
     await session.addDevice("Keys", "Delay");
+    await session.drawCurve("Delay: Amount", [[0.05, 0.9], [0.1, 0.5]]);
     await session.groupAllTracks();
     await session.addDevice("Group 1", "Filter");
     await session.addSharedDelay("Group 1");
@@ -140,6 +192,10 @@ test("a song survives import, edit, play, save, reopen and export", async () => 
   assert.notEqual(loop.clips[0].reversedFromBeats, undefined);
   assert.equal(keys.pan, 1);
   assert.deepEqual(keys.inserts.map(({ type }) => type), ["delay"]);
+  const [curve] = keys.automation;
+  assert.equal(curve.target, `insert:delay:wet:${keys.inserts[0].id}`);
+  assert.equal(curve.points.length, 2);
+  assert.ok(curve.points[1].value > curve.points[0].value);
   const [group] = before.project.groups;
   assert.deepEqual([loop.groupId, keys.groupId], [group.id, group.id]);
   assert.deepEqual(group.inserts.map(({ type }) => type), ["filter"]);

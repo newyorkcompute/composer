@@ -495,15 +495,19 @@ async function renderSchedule(
         volume.connect(groupInputs.get(channel.groupId) ?? masterChain.input);
         new ChannelSends(volume).sync(channel.sends, effectBuses);
         destinations.set(channel.trackId, insertChain.input);
-        applyTrackAutomationSchedule({
-          volumeParam: automationGain.gain,
-          panParam: panner.pan,
-          track: channel,
+        const automationWindow = {
           windowStartBeat: 0,
           windowEndBeat: schedule.projectEndBeat,
           secondsPerBeat: schedule.secondsPerBeat,
           audioStartTime: 0,
+        };
+        applyTrackAutomationSchedule({
+          volumeParam: automationGain.gain,
+          panParam: panner.pan,
+          track: channel,
+          ...automationWindow,
         });
+        insertChain.automate(channel.automation, automationWindow);
       }
 
       scheduleMidiEvents(schedule.midiEvents, destinations, transport);

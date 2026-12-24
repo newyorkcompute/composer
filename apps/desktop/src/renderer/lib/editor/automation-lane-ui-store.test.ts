@@ -1,3 +1,4 @@
+import { createTrackInsert, type TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import {
   clearAutomationPointSelection,
@@ -12,6 +13,8 @@ import {
   subscribeAutomationLaneUi,
   toggleAutomationPointSelection,
 } from "./automation-lane-ui-store";
+
+const track = (id: string, inserts: TrackInserts = []) => ({ id, inserts });
 
 describe("automation lane ui store", () => {
   beforeEach(() => {
@@ -76,17 +79,17 @@ describe("automation lane ui store", () => {
   });
 
   it("resets on project id change even when track ids are reused", () => {
-    resetAutomationLaneUiForProject("project-a", ["trk-1"]);
+    resetAutomationLaneUiForProject("project-a", [track("trk-1")]);
     showAutomationLane("trk-1", "track.volume", ["p1"]);
-    resetAutomationLaneUiForProject("project-b", ["trk-1"]);
+    resetAutomationLaneUiForProject("project-b", [track("trk-1")]);
     expect(getAutomationLaneUiSnapshot()).toEqual({ visible: false });
     expect(getAutomationLaneUiProjectIdForTests()).toBe("project-b");
   });
 
   it("keeps lane visible on same project when track still exists", () => {
-    resetAutomationLaneUiForProject("project-a", ["trk-1"]);
+    resetAutomationLaneUiForProject("project-a", [track("trk-1")]);
     showAutomationLane("trk-1", "track.volume", ["p1"]);
-    resetAutomationLaneUiForProject("project-a", ["trk-1", "trk-2"]);
+    resetAutomationLaneUiForProject("project-a", [track("trk-1"), track("trk-2")]);
     expect(getAutomationLaneUiSnapshot()).toMatchObject({
       visible: true,
       trackId: "trk-1",
@@ -95,9 +98,19 @@ describe("automation lane ui store", () => {
   });
 
   it("hides lane when active track is removed within the same project", () => {
-    resetAutomationLaneUiForProject("project-a", ["trk-1"]);
+    resetAutomationLaneUiForProject("project-a", [track("trk-1")]);
     showAutomationLane("trk-1", "track.volume", ["p1"]);
-    resetAutomationLaneUiForProject("project-a", ["trk-2"]);
+    resetAutomationLaneUiForProject("project-a", [track("trk-2")]);
+    expect(getAutomationLaneUiSnapshot()).toEqual({ visible: false });
+  });
+
+  it("hides the lane of a device that is removed", () => {
+    const filter = createTrackInsert("filter", "filter");
+    resetAutomationLaneUiForProject("project-a", [track("trk-1", [filter])]);
+    showAutomationLane("trk-1", "insert:filter:highCutHz:filter");
+    resetAutomationLaneUiForProject("project-a", [track("trk-1", [filter])]);
+    expect(getAutomationLaneUiSnapshot().visible).toBe(true);
+    resetAutomationLaneUiForProject("project-a", [track("trk-1")]);
     expect(getAutomationLaneUiSnapshot()).toEqual({ visible: false });
   });
 

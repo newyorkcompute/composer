@@ -1,0 +1,136 @@
+import {
+  AUTOMATION_BEAT_EPSILON,
+  AUTOMATION_SCHEDULE_PARITY_TOLERANCE,
+  evaluateAutomationAtBeat,
+  getAutomationLane,
+  type TrackAutomation,
+  type TrackAutomationLane,
+  type TrackAutomationSchedule,
+  type TrackAutomationSchedulePoint,
+} from "@composer/desktop/shared/track-automation";
+import {
+  automationValueToHeight,
+  insertAutomationTarget,
+} from "@composer/desktop/shared/automation-targets";
+import type { TrackInsert, TrackInserts, TrackInsertType } from "@composer/desktop/shared/track-inserts";
+import type { InsertControl } from "./insert-nodes";
+
+/** The stretch of the song that a set of curves is scheduled for. */
+export interface AutomationWindow {
+  windowStartBeat: number;
+  windowEndBeat: number;
+  secondsPerBeat: number;
+  audioStartTime: number;
+}
+
+/** A curve that moves one of a device's settings. */
+interface InsertCurve {
+  name: string;
+  baseValue: number;
+  lane: TrackAutomationLane;
+}
+
+const settingOf = (insert: TrackInsert, name: string): number =>
+  Number((insert as unknown as Record<string, unknown>)[name]);
+
+function insertCurves(
+  insert: TrackInsert,
+  names: readonly string[],
+  automation: TrackAutomation,
+): InsertCurve[] {
+  return names.flatMap((name) => {
+    const target = insertAutomationTarget(insert, name);
+    const lane = target ? getAutomationLane(automation, target) : undefined;
+    if (!lane?.enabled || lane.points.length === 0) return [];
+    return [{ name, lane, baseValue: settingOf(insert, name) }];
+  });
+}
+
+/** The beats where a curve passes a value on its way between two points. */
+function crossings({ lane }: InsertCurve, value: number): number[] {
+  const height = (at: number) => automationValueToHeight(lane.target, at);
+  return lane.points.slice(1).flatMap((right, index) => {
+    const left = lane.points[index]!;
+    const rise = height(right.value) - height(left.value);
+    const fraction = (height(value) - height(left.value)) / rise;
+    return fraction > 0 && fraction < 1
+      ? [left.beat + fraction * (right.beat - left.beat)]
+      : [];
+  });
+}
+
+/** How one of a device's audio settings moves in the window. Null when no curve moves it. */
+export function buildControlSchedule(
+  control: InsertControl<TrackInsertType>,
+  insert: TrackInsert,
+  automation: TrackAutomation,
+  { windowStartBeat, windowEndBeat, secondsPerBeat }: AutomationWindow,
+): TrackAutomationSchedule | null {
+  const curves = insertCurves(insert, control.follows, automation);
+  if (curves.length === 0) return null;
+
+  const valueWith = (settingAt: (curve: InsertCurve) => number) =>
+    control.value({
+      ...insert,
+      ...Object.fromEntries(curves.map((curve) => [curve.name, settingAt(curve)])),
+    });
+  const settingAt = ({ lane, baseValue }: InsertCurve, beat: number) =>
+    evaluateAutomationAtBeat({ lane, baseValue, beat });
+  /** A curve jumps from the setting's own value to its first point. */
+  const settingBefore = (curve: InsertCurve, beat: number) =>
+    Math.abs(curve.lane.points[0]!.beat - beat) <= AUTOMATION_BEAT_EPSILON
+      ? curve.baseValue
+      : settingAt(curve, beat);
+
+  const bends = control.bends ?? {};
+  const beats = curves.flatMap((curve) => [
+    ...curve.lane.points.map(({ beat }) => beat),
+    ...(curve.name in bends ? crossings(curve, bends[curve.name]!) : []),
+  ]);
+  const knots = [...new Set([...beats, windowEndBeat])]
+    .filter((beat) => beat > windowStartBeat && beat <= windowEndBeat)
+    .sort((left, right) => left - right);
+
+  const points = knots.flatMap((beat): TrackAutomationSchedulePoint[] => {
+    const timeSeconds = (beat - windowStartBeat) * secondsPerBeat;
+    const arriving = valueWith((curve) => settingBefore(curve, beat));
+    const value = valueWith((curve) => settingAt(curve, beat));
+    const ramp = { timeSeconds, value: arriving, method: control.curve };
+    return Math.abs(value - arriving) <= AUTOMATION_SCHEDULE_PARITY_TOLERANCE
+      ? [ramp]
+      : [ramp, { timeSeconds, value, method: "set" }];
+  });
+  return {
+    initial: {
+      timeSeconds: 0,
+      value: valueWith((curve) => settingAt(curve, windowStartBeat)),
+    },
+    points,
+  };
+}
+
+/** The rest of a window, from a moment inside it. */
+export function windowFrom(window: AutomationWindow, audioTime: number): AutomationWindow {
+  const audioStartTime = Math.max(audioTime, window.audioStartTime);
+  const passedBeats = (audioStartTime - window.audioStartTime) / window.secondsPerBeat;
+  return { ...window, audioStartTime, windowStartBeat: window.windowStartBeat + passedBeats };
+}
+
+/** Each device at the highest its settings get, for working out how long it can ring on. */
+export function insertsAtTheirPeak(
+  inserts: TrackInserts,
+  automation: TrackAutomation,
+): TrackInserts {
+  return inserts.map((insert) => {
+    const curves = insertCurves(insert, Object.keys(insert), automation);
+    return {
+      ...insert,
+      ...Object.fromEntries(
+        curves.map(({ name, baseValue, lane }) => [
+          name,
+          Math.max(baseValue, ...lane.points.map(({ value }) => value)),
+        ]),
+      ),
+    };
+  });
+}

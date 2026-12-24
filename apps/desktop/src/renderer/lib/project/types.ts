@@ -7,7 +7,7 @@ import type {
 } from "@composer/desktop/shared/track-inserts";
 import type {
   TrackAutomation,
-  TrackAutomationTargetV11,
+  TrackAutomationTarget,
 } from "@composer/desktop/shared/track-automation";
 import type { AudioGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
 import {
@@ -27,7 +27,7 @@ export type {
   TrackAutomation,
   TrackAutomationLane,
   TrackAutomationPoint,
-  TrackAutomationTargetV11,
+  TrackAutomationTarget,
 } from "@composer/desktop/shared/track-automation";
 export { NOTE_NAMES, SCALE_NAMES };
 export type { NoteName, ScaleName };
@@ -428,13 +428,13 @@ export type StoreAction =
   | {
       type: "UPSERT_TRACK_AUTOMATION_POINT";
       trackId: TrackId;
-      target: TrackAutomationTargetV11;
+      target: TrackAutomationTarget;
       point: { id?: string; beat: Beat; value: number };
     }
   | {
       type: "MOVE_TRACK_AUTOMATION_POINT";
       trackId: TrackId;
-      target: TrackAutomationTargetV11;
+      target: TrackAutomationTarget;
       pointId: string;
       beat: Beat;
       value?: number;
@@ -442,23 +442,23 @@ export type StoreAction =
   | {
       type: "MOVE_TRACK_AUTOMATION_POINTS";
       trackId: TrackId;
-      target: TrackAutomationTargetV11;
+      target: TrackAutomationTarget;
       moves: readonly { pointId: string; beat: Beat; value?: number }[];
     }
   | {
       type: "DELETE_TRACK_AUTOMATION_POINTS";
       trackId: TrackId;
-      target: TrackAutomationTargetV11;
+      target: TrackAutomationTarget;
       pointIds: string[];
     }
   | {
       type: "SET_TRACK_AUTOMATION_ENABLED";
       trackId: TrackId;
-      target: TrackAutomationTargetV11;
+      target: TrackAutomationTarget;
       enabled: boolean;
     }
   | {
       type: "CLEAR_TRACK_AUTOMATION_LANE";
       trackId: TrackId;
-      target: TrackAutomationTargetV11;
+      target: TrackAutomationTarget;
     };

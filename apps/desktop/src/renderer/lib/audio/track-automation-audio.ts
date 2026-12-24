@@ -5,30 +5,42 @@ import {
   getAutomationLane,
   type TrackAutomationLane,
   type TrackAutomationSchedule,
+  type TrackAutomationScheduleKnotMethod,
 } from "@composer/desktop/shared/track-automation";
 
 export type AutomationParamKind = "volume" | "pan";
 
-export type AppliedAutomationEvent = {
-  kind: AutomationParamKind;
-  method: "cancelAndHoldAtTime" | "setValueAtTime" | "linearRampToValueAtTime";
+type ScheduledMethod =
+  | "setValueAtTime"
+  | "linearRampToValueAtTime"
+  | "exponentialRampToValueAtTime";
+
+type ParamEvent = {
+  method: "cancelAndHoldAtTime" | ScheduledMethod;
   time: number;
   value: number;
 };
 
+export type AppliedAutomationEvent = ParamEvent & { kind: AutomationParamKind };
+
 export type NormalizedAutomationEvent = {
   kind: AutomationParamKind;
-  method: "setValueAtTime" | "linearRampToValueAtTime";
+  method: ScheduledMethod;
   timeSeconds: number;
   value: number;
 };
 
-/** Minimal AudioParam surface used by Tone nodes. */
-export type ToneLikeParam = {
-  cancelScheduledValues(time: number): void;
+/** What a curve needs from a param. */
+export type SchedulableParam = {
   cancelAndHoldAtTime(time: number): void;
   setValueAtTime(value: number, time: number): void;
   linearRampToValueAtTime(value: number, time: number): void;
+  exponentialRampToValueAtTime(value: number, time: number): void;
+};
+
+/** Minimal AudioParam surface used by Tone nodes. */
+export type ToneLikeParam = SchedulableParam & {
+  cancelScheduledValues(time: number): void;
   value: number;
 };
 
@@ -40,11 +52,35 @@ export function resolvePanAutomationLane(track: Track): TrackAutomationLane | un
   return getAutomationLane(track.automation, "track.pan");
 }
 
-function pushEvent(
-  captured: AppliedAutomationEvent[],
-  event: AppliedAutomationEvent,
-): void {
-  captured.push(event);
+const KNOT_METHODS: Record<TrackAutomationScheduleKnotMethod, ScheduledMethod> = {
+  set: "setValueAtTime",
+  linear: "linearRampToValueAtTime",
+  exponential: "exponentialRampToValueAtTime",
+};
+
+/** Moves a param along a schedule that starts at this audio time. */
+export function scheduleParam(
+  param: SchedulableParam,
+  schedule: TrackAutomationSchedule,
+  audioStartTime: number,
+): ParamEvent[] {
+  const { value } = schedule.initial;
+  const events: ParamEvent[] = [
+    // Hold, not just cancel: a ramp still running into this time, such as the end of the
+    // previous cycle pass, would otherwise snap back to the value it started from.
+    { method: "cancelAndHoldAtTime", time: audioStartTime, value },
+    { method: "setValueAtTime", time: audioStartTime, value },
+    ...schedule.points.map((knot) => ({
+      method: KNOT_METHODS[knot.method],
+      time: audioStartTime + knot.timeSeconds,
+      value: knot.value,
+    })),
+  ];
+  for (const event of events) {
+    if (event.method === "cancelAndHoldAtTime") param.cancelAndHoldAtTime(event.time);
+    else param[event.method](event.value, event.time);
+  }
+  return events;
 }
 
 export function applyAutomationScheduleToParam(input: {
@@ -54,48 +90,10 @@ export function applyAutomationScheduleToParam(input: {
   kind: AutomationParamKind;
   events?: AppliedAutomationEvent[];
 }): AppliedAutomationEvent[] {
-  const captured = input.events ?? [];
-  const { param, schedule, audioStartTime, kind } = input;
-
-  // Hold, not just cancel: a ramp still running into this time, such as the end of the
-  // previous cycle pass, would otherwise snap back to the value it started from.
-  param.cancelAndHoldAtTime(audioStartTime);
-  pushEvent(captured, {
-    kind,
-    method: "cancelAndHoldAtTime",
-    time: audioStartTime,
-    value: schedule.initial.value,
-  });
-
-  param.setValueAtTime(schedule.initial.value, audioStartTime);
-  pushEvent(captured, {
-    kind,
-    method: "setValueAtTime",
-    time: audioStartTime,
-    value: schedule.initial.value,
-  });
-
-  for (const knot of schedule.points) {
-    const time = audioStartTime + knot.timeSeconds;
-    if (knot.method === "linear") {
-      param.linearRampToValueAtTime(knot.value, time);
-      pushEvent(captured, {
-        kind,
-        method: "linearRampToValueAtTime",
-        time,
-        value: knot.value,
-      });
-    } else {
-      param.setValueAtTime(knot.value, time);
-      pushEvent(captured, {
-        kind,
-        method: "setValueAtTime",
-        time,
-        value: knot.value,
-      });
-    }
+  const { param, schedule, audioStartTime, kind, events: captured = [] } = input;
+  for (const event of scheduleParam(param, schedule, audioStartTime)) {
+    captured.push({ kind, ...event });
   }
-
   return captured;
 }
 
@@ -174,7 +172,7 @@ export function normalizeAutomationEvents(
   return events
     .filter(
       (event): event is AppliedAutomationEvent & {
-        method: "setValueAtTime" | "linearRampToValueAtTime";
+        method: ScheduledMethod;
       } => event.method !== "cancelAndHoldAtTime",
     )
     .map((event) => ({
@@ -204,6 +202,7 @@ export function createTrackAutomationCaptureParams(): {
       this.value = value;
     },
     linearRampToValueAtTime(_value: number, _time: number) {},
+    exponentialRampToValueAtTime(_value: number, _time: number) {},
   });
   return {
     volumeParam: createParam(1),

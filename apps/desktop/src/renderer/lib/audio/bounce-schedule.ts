@@ -27,6 +27,7 @@ import { withCrossfades, type CrossfadedAudioClip } from "./clip-crossfades";
 import { resolveClipAudioRender, type ClipAudioRender } from "./clip-audio-render";
 import { resolveTrackInstrumentId } from "./instruments";
 import { isTrackAudible } from "./track-audible";
+import { insertsAtTheirPeak } from "./insert-automation";
 import { insertTailSeconds } from "./track-insert-chain";
 
 export type BounceMidiEvent = {
@@ -242,8 +243,9 @@ export function buildBounceSchedule(
   const trackTailSeconds = Math.max(
     0,
     ...channels.map(
-      ({ inserts, groupId = "" }) =>
-        insertTailSeconds(inserts, secondsPerBeat) + (groupTails.get(groupId) ?? 0),
+      ({ inserts, automation, groupId = "" }) =>
+        insertTailSeconds(insertsAtTheirPeak(inserts, automation), secondsPerBeat) +
+        (groupTails.get(groupId) ?? 0),
     ),
   );
   const sharedEffects = project.sharedEffects.filter(

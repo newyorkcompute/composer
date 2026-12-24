@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import "../../../../test/setup-react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { TrackAutomationPopover } from "./TrackAutomationPopover";
+import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
+import type { StoreAction, Track } from "@/lib/project";
+import { createTrackInsert } from "@composer/desktop/shared/track-inserts";
 import { createMidiTrackFixture } from "./track-insert-test-fixtures";
 import { getAutomationLaneUiSnapshot, resetAutomationLaneUiStoreForTests } from "@/lib/editor/automation-lane-ui-store";
 import { upsertAutomationPoint } from "@composer/desktop/shared/track-automation";
@@ -18,6 +21,20 @@ vi.mock("@/hooks/useArrangementSession", () => ({
   useArrangementSession: () => ({ snapMode: "1/16" as const }),
 }));
 
+/** The popover as a track row shows it, following the lane that is open. */
+function TrackPopover({ track, dispatch }: { track: Track; dispatch: (action: StoreAction) => void }) {
+  const laneUi = useAutomationLaneUi();
+  return (
+    <TrackAutomationPopover
+      track={track}
+      project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
+      dispatch={dispatch}
+      activeTarget={laneUi.visible ? laneUi.target : null}
+      isLaneVisible={laneUi.visible && laneUi.trackId === track.id}
+    />
+  );
+}
+
 describe("TrackAutomationPopover", () => {
   beforeEach(() => {
     resetAutomationLaneUiStoreForTests();
@@ -29,21 +46,12 @@ describe("TrackAutomationPopover", () => {
     const track = createMidiTrackFixture();
 
     render(
-      <TrackAutomationPopover
-        track={track}
-        project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
-        dispatch={dispatch}
-        activeTarget={null}
-        isLaneVisible={false}
-      />,
+      <TrackPopover track={track} dispatch={dispatch} />,
     );
 
     await user.click(screen.getByRole("button", { name: /automation/i }));
-    const showVolume = screen.getByRole("button", { name: /Show Volume/i });
-    expect(showVolume.querySelector(".editor-track-automation-meta")).toHaveTextContent(
-      "0/512",
-    );
-    await user.click(showVolume);
+    expect(screen.queryByRole("button", { name: "Hide lane" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Volume" }));
     expect(getAutomationLaneUiSnapshot()).toMatchObject({
       visible: true,
       trackId: track.id,
@@ -59,17 +67,12 @@ describe("TrackAutomationPopover", () => {
     const track = createMidiTrackFixture();
 
     render(
-      <TrackAutomationPopover
-        track={track}
-        project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
-        dispatch={dispatch}
-        activeTarget={null}
-        isLaneVisible={false}
-      />,
+      <TrackPopover track={track} dispatch={dispatch} />,
     );
 
     await user.click(screen.getByRole("button", { name: /automation/i }));
-    await user.click(screen.getAllByRole("button", { name: /Add point at playhead/i })[0]!);
+    await user.click(screen.getByRole("button", { name: "Volume" }));
+    await user.click(screen.getByRole("button", { name: "Add point at playhead" }));
 
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -82,6 +85,37 @@ describe("TrackAutomationPopover", () => {
       visible: true,
       target: "track.volume",
     });
+  });
+
+  it("lists the settings of each device that can change over time", async () => {
+    const user = userEvent.setup();
+    const dispatch = vi.fn();
+    const track = createMidiTrackFixture({
+      inserts: [
+        { ...createTrackInsert("filter", "a"), highCutHz: 500 },
+        createTrackInsert("filter", "b"),
+        createTrackInsert("reverb", "c"),
+      ],
+    });
+    render(<TrackPopover track={track} dispatch={dispatch} />);
+
+    await user.click(screen.getByRole("button", { name: /automation/i }));
+    const settings = (device: string) =>
+      within(screen.getByRole("group", { name: device }))
+        .getAllByRole("button")
+        .map((button) => button.textContent);
+    expect(settings("Filter")).toEqual(["Low cut", "High cut", "Resonance"]);
+    expect(settings("Filter 2")).toEqual(settings("Filter"));
+    expect(settings("Reverb")).toEqual(["Amount"]);
+
+    await user.click(within(screen.getByRole("group", { name: "Filter" })).getByText("High cut"));
+    await user.click(screen.getByRole("button", { name: "Add point at playhead" }));
+    expect(dispatch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        target: "insert:filter:highCutHz:a",
+        point: expect.objectContaining({ beat: 4, value: 500 }),
+      }),
+    );
   });
 
   it("reuses an existing point id when adding at playhead on the same beat", async () => {
@@ -97,17 +131,12 @@ describe("TrackAutomationPopover", () => {
     track = { ...track, automation: upserted.automation };
 
     render(
-      <TrackAutomationPopover
-        track={track}
-        project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
-        dispatch={dispatch}
-        activeTarget={null}
-        isLaneVisible={false}
-      />,
+      <TrackPopover track={track} dispatch={dispatch} />,
     );
 
     await user.click(screen.getByRole("button", { name: /automation/i }));
-    await user.click(screen.getAllByRole("button", { name: /Add point at playhead/i })[0]!);
+    await user.click(screen.getByRole("button", { name: /^Volume/ }));
+    await user.click(screen.getByRole("button", { name: "Add point at playhead" }));
 
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -126,22 +155,16 @@ describe("TrackAutomationPopover", () => {
     const track = createMidiTrackFixture({ locked: true });
 
     render(
-      <TrackAutomationPopover
-        track={track}
-        project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
-        dispatch={dispatch}
-        activeTarget={null}
-        isLaneVisible={false}
-      />,
+      <TrackPopover track={track} dispatch={dispatch} />,
     );
 
     await user.click(screen.getByRole("button", { name: /automation/i }));
-    await user.click(screen.getByRole("button", { name: /Show Volume/i }));
+    await user.click(screen.getByRole("button", { name: "Volume" }));
     expect(getAutomationLaneUiSnapshot()).toMatchObject({
       visible: true,
       target: "track.volume",
     });
-    expect(screen.getAllByRole("button", { name: /Add point at playhead/i })[0]).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Add point at playhead" })).toBeDisabled();
     expect(dispatch).not.toHaveBeenCalled();
   });
 
@@ -151,18 +174,13 @@ describe("TrackAutomationPopover", () => {
     const track = createMidiTrackFixture({ locked: true });
 
     render(
-      <TrackAutomationPopover
-        track={track}
-        project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
-        dispatch={dispatch}
-        activeTarget={null}
-        isLaneVisible={false}
-      />,
+      <TrackPopover track={track} dispatch={dispatch} />,
     );
 
     await user.click(screen.getByRole("button", { name: /automation/i }));
     expect(screen.getByText(/read-only/i)).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: /Add point at playhead/i })[0]).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Volume" }));
+    expect(screen.getByRole("button", { name: "Add point at playhead" })).toBeDisabled();
     expect(dispatch).not.toHaveBeenCalled();
   });
 
@@ -171,32 +189,20 @@ describe("TrackAutomationPopover", () => {
     const track = createMidiTrackFixture();
 
     const { rerender } = render(
-      <TrackAutomationPopover
-        track={track}
-        project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
-        dispatch={vi.fn()}
-        activeTarget={null}
-        isLaneVisible={false}
-      />,
+      <TrackPopover track={track} dispatch={vi.fn()} />,
     );
 
     const trigger = screen.getByRole("button", { name: /automation/i });
     trigger.focus();
     await user.keyboard("{Enter}");
-    expect(screen.getByRole("button", { name: /Show Volume/i })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Volume" })).toHaveFocus();
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
 
     rerender(
-      <TrackAutomationPopover
-        track={createMidiTrackFixture({ locked: true })}
-        project={{ lengthBars: 4, timeSignature: { beatsPerBar: 4, beatUnit: 4 } }}
-        dispatch={vi.fn()}
-        activeTarget={null}
-        isLaneVisible={false}
-      />,
+      <TrackPopover track={createMidiTrackFixture({ locked: true })} dispatch={vi.fn()} />,
     );
 
     trigger.focus();

@@ -1,5 +1,5 @@
 import { linearTrackVolumeToDb } from "@/lib/audio/track-volume";
-import type { Track, TrackAutomationTargetV11 } from "@/lib/project/types";
+import type { Track, TrackAutomationTarget } from "@/lib/project/types";
 import { getAutomationLane } from "@composer/desktop/shared/track-automation";
 import { activeInserts, type TrackInserts } from "@composer/desktop/shared/track-inserts";
 
@@ -9,10 +9,10 @@ export interface TrackMixSummary {
   /** Only the effects that are on, in the order the sound runs through them. */
   effects: TrackInserts;
   /** What an automation curve controls, so the fader does not. */
-  automated: TrackAutomationTargetV11[];
+  automated: TrackAutomationTarget[];
 }
 
-export function isAutomated(track: Track, target: TrackAutomationTargetV11): boolean {
+export function isAutomated(track: Track, target: TrackAutomationTarget): boolean {
   const lane = getAutomationLane(track.automation, target);
   return Boolean(lane?.enabled && lane.points.length > 0);
 }

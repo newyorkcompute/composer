@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { EQ_BANDS, eqResponseDb } from "@/lib/audio/eq-bands";
 import { hzToPosition, positionToHz } from "@/lib/editor/hz-scale";
-import { formatTrackInsertParamValue } from "@/lib/editor/track-insert-format";
+import { formatTrackInsertParamValue } from "@composer/desktop/shared/track-insert-format";
 import { cn } from "@/lib/utils";
 import {
   TRACK_INSERT_PARAM_SPECS,
@@ -48,6 +48,7 @@ export function EqEditor({
   channelId,
   insert,
   disabled,
+  automateButton,
   onBegin,
   onPreview,
   onCommit,
@@ -56,6 +57,7 @@ export function EqEditor({
   channelId: string;
   insert: TrackInsertOf<"eq">;
   disabled: boolean;
+  automateButton: (param: keyof TrackInsertParams<"eq">) => ReactNode;
   onBegin: () => void;
   onPreview: (change: Partial<TrackInsertParams<"eq">>) => void;
   onCommit: (change?: Partial<TrackInsertParams<"eq">>) => void;
@@ -181,8 +183,14 @@ export function EqEditor({
       </div>
       <div className="editor-eq-readout">
         <strong>{selected.label}</strong>
-        <span className="editor-device-value">{hzText(insert[selected.hz])}</span>
-        <span className="editor-device-value">{dbText(insert[selected.db])}</span>
+        <span className="editor-eq-value">
+          <span className="editor-device-value">{hzText(insert[selected.hz])}</span>
+          {automateButton(selected.hz)}
+        </span>
+        <span className="editor-eq-value">
+          <span className="editor-device-value">{dbText(insert[selected.db])}</span>
+          {automateButton(selected.db)}
+        </span>
         {selected.q ? (
           <DeviceParamSlider
             label="Width"
@@ -192,6 +200,7 @@ export function EqEditor({
             max={1}
             step={0.01}
             disabled={disabled}
+            action={automateButton(selected.q)}
             onBegin={onBegin}
             onPreview={(width) => selected.q && onPreview({ [selected.q]: widthToQ(width) })}
             onCommit={() => onCommit()}

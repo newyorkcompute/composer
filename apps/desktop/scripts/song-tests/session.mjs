@@ -58,6 +58,22 @@ export async function withSongSession({ executable, workDir }, use) {
           await page.waitForSelector(find("button", `Remove ${device}`));
         },
 
+        /** Adds points to the curve of a device's setting. Places run from 0 to 1, from the top left. */
+        async drawCurve(setting, points) {
+          await press(page, "button", `Automate ${setting}`);
+          const lane = await page.waitForSelector(".editor-automation-lane");
+          const { width, height } = await lane.boundingBox();
+          for (const [index, [x, y]] of points.entries()) {
+            await lane.click({ count: 2, offset: { x: x * width, y: y * height } });
+            await page.waitForFunction(
+              (count) => document.querySelectorAll(".editor-automation-point").length === count,
+              {},
+              index + 1,
+            );
+          }
+          await press(page, "button", `Automate ${setting}`);
+        },
+
         /** Puts every track in one group, called Group 1. */
         async groupAllTracks() {
           await press(page, "button", "Add track or import");

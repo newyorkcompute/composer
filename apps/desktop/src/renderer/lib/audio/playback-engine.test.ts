@@ -154,8 +154,20 @@ vi.mock("tone", () => {
     }
   }
 
+  class MockCrossFade {
+    fade = param();
+    output = new MockEffect("Mix");
+    a = new MockEffect("Dry");
+    b = new MockEffect("Wet");
+    constructor() {
+      this.output.id = toneId("Mix");
+      this.a.id = toneId("Dry");
+      this.a.connect(this.output);
+    }
+    dispose() {}
+  }
+
   class MockReverb extends MockEffect {
-    wet = param();
     ready = Promise.resolve();
     constructor() {
       super("Reverb");
@@ -173,6 +185,7 @@ vi.mock("tone", () => {
     BiquadFilter: MockBiquadFilter,
     Compressor: MockCompressor,
     Reverb: MockReverb,
+    CrossFade: MockCrossFade,
     Gain: class MockGain {
       id = toneId("Gain");
       gain = {
@@ -587,10 +600,11 @@ describe("playbackEngine insert chain wiring", () => {
       const next = connectEdges.find((edge) => edge.from === id)?.to;
       return next ? [next.split("-")[0]!, ...follow(next)] : [];
     };
-    expect(follow(trackInputId!).filter((kind) => kind !== "Gain").slice(0, 7)).toEqual([
+    expect(follow(trackInputId!).filter((kind) => kind !== "Gain").slice(0, 8)).toEqual([
       ...Array(4).fill("BiquadFilter"),
       "Compressor",
-      "Reverb",
+      "Dry",
+      "Mix",
       "Panner",
     ]);
   });

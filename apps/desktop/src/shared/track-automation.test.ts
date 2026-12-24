@@ -669,3 +669,37 @@ describe("trackAutomationSchema", () => {
     ).toBe(false);
   });
 });
+
+describe("a curve on a frequency", () => {
+  const lane = {
+    target: "insert:filter:highCutHz:filter" as const,
+    enabled: true,
+    interpolation: "linear" as const,
+    points: [
+      { id: "ap-1", beat: 0, value: 200 },
+      { id: "ap-2", beat: 4, value: 3200 },
+    ],
+  };
+
+  it("is saved, unless the setting can't change over time", () => {
+    expect(trackAutomationSchema.safeParse([lane]).success).toBe(true);
+    const fixed = { ...lane, target: "insert:reverb:decaySeconds:reverb" };
+    expect(trackAutomationSchema.safeParse([fixed]).success).toBe(false);
+  });
+
+  it("passes each octave in the same time", () => {
+    const at = (beat: number) => evaluateAutomationAtBeat({ lane, baseValue: 20_000, beat });
+    expect([1, 2, 3].map((beat) => Math.round(at(beat)))).toEqual([400, 800, 1600]);
+  });
+
+  it("is scheduled as an exponential ramp", () => {
+    const { points } = buildTrackAutomationSchedule({
+      lane,
+      baseValue: 20_000,
+      windowStartBeat: 0,
+      windowEndBeat: 8,
+      secondsPerBeat: 0.5,
+    });
+    expect(points).toEqual([{ timeSeconds: 2, value: 3200, method: "exponential" }]);
+  });
+});

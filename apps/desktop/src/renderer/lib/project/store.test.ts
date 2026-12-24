@@ -1332,6 +1332,32 @@ describe("content revision dirty tracking", () => {
     expect(current()).toEqual(inserts);
   });
 
+  it("removes a device's curves with it, and brings them back with undo", () => {
+    const inserts = [createTrackInsert("filter", "filter")];
+    const automation = () =>
+      state.committed.tracks.find((t) => t.id === "trk-drums")!.automation.map(({ target }) => target);
+    const target = "insert:filter:highCutHz:filter";
+    let state = createInitialStore();
+    state = projectReducer(state, { type: "SET_CHANNEL_INSERTS", channelId: "trk-drums", inserts });
+    for (const to of ["track.volume", target] as const) {
+      state = projectReducer(state, {
+        type: "UPSERT_TRACK_AUTOMATION_POINT",
+        trackId: "trk-drums",
+        target: to,
+        point: { beat: 0, value: 1 },
+      });
+    }
+    expect(automation()).toEqual(["track.volume", target]);
+    state = projectReducer(state, {
+      type: "SET_CHANNEL_INSERTS",
+      channelId: "trk-drums",
+      inserts: [],
+    });
+    expect(automation()).toEqual(["track.volume"]);
+    state = projectReducer(state, { type: "UNDO" });
+    expect(automation()).toEqual(["track.volume", target]);
+  });
+
   it("sets the devices on the whole mix with undo", () => {
     const inserts = [createTrackInsert("reverb")];
     let state = projectReducer(createInitialStore(), {

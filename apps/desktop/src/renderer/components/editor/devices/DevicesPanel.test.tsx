@@ -17,6 +17,10 @@ import {
   type StoreAction,
   type Track,
 } from "@/lib/project";
+import {
+  getAutomationLaneUiSnapshot,
+  resetAutomationLaneUiStoreForTests,
+} from "@/lib/editor/automation-lane-ui-store";
 import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
 import { createTrackInsert, type TrackInserts } from "@composer/desktop/shared/track-inserts";
 import { createMidiTrackFixture } from "../track-list/track-insert-test-fixtures";
@@ -309,5 +313,43 @@ describe("shared effects", () => {
     await userEvent.click(button("Remove"));
     expect(project().sharedEffects).toEqual([]);
     expect(screen.getByRole("region", { name: "Limiter" })).toBeInTheDocument();
+  });
+});
+
+describe("automation", () => {
+  beforeEach(() => resetAutomationLaneUiStoreForTests());
+
+  it("shows and hides a setting's curve on the track", async () => {
+    const user = userEvent.setup();
+    show([createTrackInsert("filter", "filter")]);
+    const automate = screen.getByRole("button", { name: "Automate Filter: High cut" });
+    await user.click(automate);
+    expect(automate).toHaveAttribute("aria-pressed", "true");
+    expect(getAutomationLaneUiSnapshot()).toMatchObject({
+      trackId: "trk-test",
+      target: "insert:filter:highCutHz:filter",
+    });
+    await user.click(automate);
+    expect(getAutomationLaneUiSnapshot()).toEqual({ visible: false });
+  });
+
+  it("covers the EQ band that is selected", () => {
+    show([eq]);
+    const names = () =>
+      screen.getAllByRole("button", { name: /^Automate/ }).map((button) => button.ariaLabel);
+    expect(names()).toEqual(["Automate EQ: Low frequency", "Automate EQ: Low gain"]);
+    fireEvent.focus(screen.getByRole("button", { name: /band 2/ }));
+    expect(names()).toEqual([
+      "Automate EQ: Low mid frequency",
+      "Automate EQ: Low mid gain",
+      "Automate EQ: Low mid Q",
+    ]);
+  });
+
+  it("is only offered for what can change over time, on a track", () => {
+    show([reverb]);
+    expect(screen.getAllByRole("button", { name: /^Automate/ })).toHaveLength(1);
+    showShared("reverb");
+    expect(screen.getAllByRole("button", { name: /^Automate/ })).toHaveLength(1);
   });
 });

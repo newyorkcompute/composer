@@ -1,52 +1,83 @@
 import { describe, expect, it } from "vitest";
 import {
+  automationBaseValue,
+  automationHeightToValue,
+  automationValueToHeight,
   clampAutomationTargetValue,
   getAutomationTargetSpec,
-  listV11AutomationTargetSpecs,
-  type AutomationTargetSpec,
+  hasAutomationTarget,
+  insertAutomationTarget,
+  isAutomationTarget,
+  listAutomationTargets,
+  nudgeAutomationValue,
+  parseInsertTarget,
 } from "./automation-targets";
+import { createTrackInsert } from "./track-inserts";
+
+const filter = createTrackInsert("filter", "insert-1:a");
+const highCut = insertAutomationTarget(filter, "highCutHz")!;
 
 describe("automation targets", () => {
-  it("exposes v11 volume and pan specs", () => {
-    const specs = listV11AutomationTargetSpecs();
-    expect(specs.map((spec) => spec.target)).toEqual(["track.volume", "track.pan"]);
-    expect(getAutomationTargetSpec("track.volume")).toMatchObject({
-      min: 0,
-      max: 2,
-    });
-    expect(getAutomationTargetSpec("track.pan")).toMatchObject({
-      min: -1,
-      max: 1,
-    });
-  });
-
   it("clamps finite out-of-range values and defaults non-finite runtime values", () => {
     expect(clampAutomationTargetValue("track.volume", Number.NaN)).toBe(1);
     expect(clampAutomationTargetValue("track.volume", 9)).toBe(2);
     expect(clampAutomationTargetValue("track.pan", -4)).toBe(-1);
+    expect(clampAutomationTargetValue(highCut, 5)).toBe(20);
   });
 
-  it("returns immutable registry copies that callers cannot mutate", () => {
-    const listed = listV11AutomationTargetSpecs();
-    expect(Object.isFrozen(listed)).toBe(true);
-    expect(() => {
-      (listed as AutomationTargetSpec[]).push({
-        target: "track.volume",
-        label: "Hacked",
-        min: 0,
-        max: 1,
-        step: 1,
-        default: 0,
-        unit: "",
-          formatValue: () => "",
-      });
-    }).toThrow();
+  it("names a device's setting, whatever the device's id", () => {
+    expect(parseInsertTarget(highCut)).toMatchObject({
+      insertId: "insert-1:a",
+      type: "filter",
+      param: { name: "highCutHz" },
+    });
+    expect(getAutomationTargetSpec(highCut)).toMatchObject({
+      label: "Filter: High cut",
+      min: 20,
+      max: 20_000,
+    });
+  });
 
-    const spec = getAutomationTargetSpec("track.volume");
-    expect(spec).toBeDefined();
-    expect(() => {
-      (spec as { label: string }).label = "Hacked";
-    }).toThrow();
-    expect(getAutomationTargetSpec("track.volume")?.label).toBe("Volume");
+  it.each([
+    "track.mute",
+    "insert:filter:highCutHz:",
+    "insert:filter:wet:a",
+    "insert:toString:wet:a",
+    "insert:reverb:decaySeconds:a",
+    "insert:delay:timeBeats:a",
+  ])("rejects %s", (target) => {
+    expect(isAutomationTarget(target)).toBe(false);
+  });
+
+  it("offers only the settings that can change while the sound plays", () => {
+    const groups = listAutomationTargets([createTrackInsert("delay", "d"), filter]);
+    expect(groups.map(({ label, targets }) => [label, targets.map((target) => target.label)])).toEqual([
+      ["Track", ["Volume", "Pan"]],
+      ["Delay", ["Feedback", "Amount"]],
+      ["Filter", ["Low cut", "High cut", "Resonance"]],
+    ]);
+  });
+
+  it("knows whether the device is still there, and what it is set to", () => {
+    expect(hasAutomationTarget([filter], highCut)).toBe(true);
+    expect(hasAutomationTarget([], highCut)).toBe(false);
+    expect(hasAutomationTarget([], "track.pan")).toBe(true);
+    const track = { volume: 0.5, pan: -1, inserts: [{ ...filter, highCutHz: 900 }] };
+    expect(automationBaseValue(track, highCut)).toBe(900);
+    expect(automationBaseValue(track, "track.volume")).toBe(0.5);
+  });
+
+  it("gives every octave of a frequency the same height", () => {
+    const height = (hz: number) => automationValueToHeight(highCut, hz);
+    expect(height(20)).toBe(0);
+    expect(height(20_000)).toBe(1);
+    expect(height(400) - height(200)).toBeCloseTo(height(8000) - height(4000));
+    expect(automationHeightToValue(highCut, height(440))).toBeCloseTo(440);
+    expect(automationHeightToValue("track.volume", 0.25)).toBe(0.5);
+  });
+
+  it("nudges a frequency by semitones and other values by their step", () => {
+    expect(nudgeAutomationValue(highCut, 440, 12)).toBeCloseTo(880);
+    expect(nudgeAutomationValue("track.volume", 1, -4)).toBeCloseTo(0.96);
   });
 });

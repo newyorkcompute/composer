@@ -2,7 +2,7 @@
 
 import { useCallback, useRef, useState } from "react";
 import type { StoreAction, Track } from "@/lib/project";
-import type { TrackAutomationTargetV11 } from "@composer/desktop/shared/automation-targets";
+import type { TrackAutomationTarget } from "@composer/desktop/shared/automation-targets";
 import { getAutomationLane } from "@composer/desktop/shared/track-automation";
 import type { SnapMode } from "@/lib/editor/clip-edit";
 import {
@@ -18,7 +18,7 @@ export type AutomationPointDragDraft = {
 
 type UseAutomationPointDragInput = {
   track: Track;
-  target: TrackAutomationTargetV11;
+  target: TrackAutomationTarget;
   dispatch: (action: StoreAction) => void;
   pixelsPerBeat: number;
   snapMode: SnapMode;

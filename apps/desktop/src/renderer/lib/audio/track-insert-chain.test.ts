@@ -3,20 +3,38 @@ import {
   createTrackInsert,
   type TrackInsertOf,
   type TrackInserts,
+  type TrackInsertType,
 } from "@composer/desktop/shared/track-inserts";
+import { insertAutomationTarget } from "@composer/desktop/shared/automation-targets";
 
 const tone = vi.hoisted(() => ({
   /** Kinds whose constructor throws. */
   broken: new Set<string>(),
+  now: 0,
   reverbReady: [] as { resolve: () => void; reject: (reason: Error) => void }[],
   created: [] as { kind: string; disposed: boolean }[],
 }));
 
 vi.mock("tone", () => {
   class Param {
+    /** What is scheduled from the last hold on. */
+    schedule: [string, number, number][] = [];
     constructor(public value: number) {}
     linearRampTo(value: number) {
       this.value = value;
+      this.schedule = [];
+    }
+    cancelAndHoldAtTime() {
+      this.schedule = [];
+    }
+    setValueAtTime(value: number, time: number) {
+      this.schedule.push(["set", value, time]);
+    }
+    linearRampToValueAtTime(value: number, time: number) {
+      this.schedule.push(["linear", value, time]);
+    }
+    exponentialRampToValueAtTime(value: number, time: number) {
+      this.schedule.push(["exponential", value, time]);
     }
   }
   class Node {
@@ -40,6 +58,7 @@ vi.mock("tone", () => {
   }
   return {
     immediate: () => 0,
+    now: () => tone.now,
     Gain: class extends Node {
       gain: Param;
       constructor(value = 1) {
@@ -101,12 +120,10 @@ vi.mock("tone", () => {
       }
     },
     Reverb: class extends Node {
-      wet: Param;
       decay: number;
       ready = new Promise<void>((resolve, reject) => tone.reverbReady.push({ resolve, reject }));
-      constructor(options: { decay: number; wet: number }) {
+      constructor(options: { decay: number }) {
         super("Reverb");
-        this.wet = new Param(options.wet);
         this.decay = options.decay;
       }
     },
@@ -115,15 +132,17 @@ vi.mock("tone", () => {
 
 import { insertTailSeconds, TrackInsertChain } from "./track-insert-chain";
 
+type FakeParam = { value: number; schedule: [string, number, number][] };
+
 type FakeNode = {
   kind: string;
   disposed: boolean;
   targets: Set<FakeNode>;
   delayTime: { value: number };
-  gain: { value: number };
-  frequency: { value: number };
-  Q: { value: number };
-  wet: { value: number };
+  gain: FakeParam;
+  frequency: FakeParam;
+  Q: FakeParam;
+  fade: FakeParam;
   decay: number;
 };
 
@@ -141,6 +160,7 @@ function paths(chain: TrackInsertChain): string[] {
 const created = (kind: string) =>
   (tone.created as FakeNode[]).filter((node) => node.kind === kind);
 
+const REVERB_PATHS = ["Dry > Mix", "Reverb > Wet > Mix"];
 const EQ_PATH = "lowshelf > peaking > peaking > highshelf";
 const eq = createTrackInsert("eq", "eq");
 const compressor = createTrackInsert("compressor", "compressor");
@@ -153,6 +173,7 @@ const BEAT = 0.5;
 beforeEach(() => {
   vi.useFakeTimers();
   tone.broken.clear();
+  tone.now = 0;
   tone.reverbReady.length = 0;
   tone.created.length = 0;
 });
@@ -321,7 +342,7 @@ describe("reverb", () => {
     const chain = await start();
     chain.sync([{ ...reverb, wet: 0.7 }], BEAT);
     await vi.runAllTimersAsync();
-    expect(created("Reverb").map(({ wet }) => wet.value)).toEqual([0.7]);
+    expect(created("CrossFade").map(({ fade }) => fade.value)).toEqual([0.7]);
   });
 
   it("keeps the old tail until a dragged decay rests and the new one is made", async () => {
@@ -330,12 +351,12 @@ describe("reverb", () => {
     chain.sync([{ ...reverb, decaySeconds: 3 }], BEAT);
     await vi.runAllTimersAsync();
     expect(created("Reverb").map(({ decay }) => decay)).toEqual([1.2, 3]);
-    expect(paths(chain)).toEqual(["Reverb"]);
+    expect(paths(chain)).toEqual(REVERB_PATHS);
     expect(created("Reverb")[0]!.disposed).toBe(false);
 
     tone.reverbReady[1]!.resolve();
     await vi.runAllTimersAsync();
-    expect(paths(chain)).toEqual(["Reverb"]);
+    expect(paths(chain)).toEqual(REVERB_PATHS);
     expect(created("Reverb").map(({ disposed }) => disposed)).toEqual([true, false]);
   });
 
@@ -347,6 +368,71 @@ describe("reverb", () => {
     tone.reverbReady[1]!.resolve();
     await vi.runAllTimersAsync();
     expect(created("Reverb").map(({ disposed }) => disposed)).toEqual([false, true]);
+  });
+});
+
+describe("automation", () => {
+  const lane = (type: TrackInsertType, name: string, points: [beat: number, value: number][]) => ({
+    target: insertAutomationTarget({ id: type, type }, name)!,
+    enabled: true,
+    interpolation: "linear" as const,
+    points: points.map(([beat, value]) => ({ id: `ap-${beat}`, beat, value })),
+  });
+  const sweep = [lane("filter", "highCutHz", [[0, 200], [4, 3200]])];
+  const window = { windowStartBeat: 0, windowEndBeat: 8, secondsPerBeat: BEAT, audioStartTime: 10 };
+  const cutoff = () => created("lowpass").at(-1)!.frequency;
+
+  it("sweeps a cut along its curve", () => {
+    const chain = new TrackInsertChain([filter], BEAT);
+    chain.automate(sweep, window);
+    expect(cutoff().schedule).toEqual([
+      ["set", 200, 10],
+      ["exponential", 3200, 12],
+      ["exponential", 3200, 14],
+    ]);
+    expect(created("highpass")[0]!.frequency.schedule).toEqual([]);
+  });
+
+  it("keeps sweeping while another setting is dragged", () => {
+    const chain = new TrackInsertChain([filter], BEAT);
+    chain.automate(sweep, window);
+    tone.now = 11;
+    chain.sync([{ ...filter, resonanceDb: 6 }], BEAT);
+    const [start, end] = cutoff().schedule;
+    expect(start![0]).toBe("set");
+    expect(start![1]).toBeCloseTo(800);
+    expect(start![2]).toBe(11);
+    expect(end).toEqual(["exponential", 3200, 12]);
+    expect(created("lowpass")[0]!.Q.schedule[0]).toEqual(["set", 3, 11]);
+  });
+
+  it("picks the curve up when a device is turned on partway", () => {
+    const chain = new TrackInsertChain([{ ...filter, bypass: true }], BEAT);
+    chain.automate(sweep, window);
+    tone.now = 11;
+    chain.sync([filter], BEAT);
+    vi.runAllTimers();
+    expect(cutoff().schedule[0]![1]).toBeCloseTo(800);
+  });
+
+  it("goes back to the device's own setting without the curve, or when playback stops", () => {
+    const chain = new TrackInsertChain([filter], BEAT);
+    for (const stop of [() => chain.automate([], window), () => chain.stopAutomation()]) {
+      chain.automate(sweep, window);
+      cutoff().value = 200;
+      stop();
+      expect(cutoff()).toMatchObject({ value: 20_000, schedule: [] });
+    }
+  });
+
+  it("keeps a reverb's curve while a new tail is made", async () => {
+    const chain = new TrackInsertChain([reverb], BEAT);
+    chain.automate([lane("reverb", "wet", [[0, 0], [4, 1]])], window);
+    chain.sync([{ ...reverb, decaySeconds: 3 }], BEAT);
+    tone.reverbReady[0]!.resolve();
+    await vi.runAllTimersAsync();
+    expect(created("CrossFade")).toHaveLength(1);
+    expect(created("CrossFade")[0]!.fade.schedule).toContainEqual(["linear", 1, 12]);
   });
 });
 

@@ -2,8 +2,8 @@
 
 import { useCallback } from "react";
 import type { StoreAction, Track } from "@/lib/project";
-import type { TrackAutomationTargetV11 } from "@composer/desktop/shared/automation-targets";
-import { getAutomationTargetSpec, clampAutomationTargetValue } from "@composer/desktop/shared/automation-targets";
+import type { TrackAutomationTarget } from "@composer/desktop/shared/automation-targets";
+import { nudgeAutomationValue } from "@composer/desktop/shared/automation-targets";
 import {
   computeBoundedGroupBeatDelta,
   getAutomationLane,
@@ -17,7 +17,7 @@ import {
 
 type UseAutomationLaneKeyboardInput = {
   track: Track;
-  target: TrackAutomationTargetV11;
+  target: TrackAutomationTarget;
   dispatch: (action: StoreAction) => void;
   snapMode: SnapMode;
   beatsPerBar: number;
@@ -84,16 +84,17 @@ export function useAutomationLaneKeyboard(input: UseAutomationLaneKeyboardInput)
   const nudgeValue = useCallback(
     (direction: 1 | -1, multiplier = 1) => {
       if (input.disabled || input.selectedPointIds.length === 0) return false;
-      const spec = getAutomationTargetSpec(input.target);
-      if (!spec) return false;
       const lane = getAutomationLane(input.track.automation, input.target);
       if (!lane) return false;
-      const delta = spec.step * multiplier * direction;
       const moves = input.selectedPointIds
         .map((pointId) => lane.points.find((candidate) => candidate.id === pointId))
         .filter((point): point is NonNullable<typeof point> => point !== undefined)
         .map((point) => {
-          const nextValue = clampAutomationTargetValue(input.target, point.value + delta);
+          const nextValue = nudgeAutomationValue(
+            input.target,
+            point.value,
+            multiplier * direction,
+          );
           return {
             pointId: point.id,
             beat: point.beat,
