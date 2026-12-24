@@ -5,7 +5,10 @@ import type { MainAppState } from "./types";
 
 const handlers = new Map<string, (...args: unknown[]) => unknown>();
 
+const { quit } = vi.hoisted(() => ({ quit: vi.fn() }));
+
 vi.mock("electron", () => ({
+  app: { quit },
   ipcMain: {
     handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
       handlers.set(channel, handler);
@@ -24,6 +27,7 @@ function createAppState(): MainAppState {
     dirtyProjectGeneration: 2,
     dirtySequence: 1,
     forceClose: false,
+    quitting: false,
     menuCanUndo: false,
     menuCanRedo: false,
   };
@@ -59,6 +63,28 @@ describe("registerCloseIpcHandlers", () => {
     expect(appState.projectContentDirty).toBe(false);
     expect(appState.forceClose).toBe(true);
     expect(close).toHaveBeenCalledOnce();
+    expect(quit).not.toHaveBeenCalled();
+  });
+
+  it("quits after a save when quitting closed the window", async () => {
+    const close = vi.fn();
+    getMainWindow.mockReturnValue({ close });
+    appState.quitting = true;
+
+    await invoke(true);
+
+    expect(appState.forceClose).toBe(true);
+    expect(quit).toHaveBeenCalledOnce();
+  });
+
+  it("forgets the quit when the save was cancelled", async () => {
+    getMainWindow.mockReturnValue({ close: vi.fn() });
+    appState.quitting = true;
+
+    await invoke(false);
+
+    expect(appState.quitting).toBe(false);
+    expect(quit).not.toHaveBeenCalled();
   });
 
   it("leaves the window open when the renderer did not save", async () => {

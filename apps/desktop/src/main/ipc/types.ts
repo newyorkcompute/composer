@@ -26,6 +26,8 @@ export interface MainAppState {
   dirtyProjectGeneration: number;
   dirtySequence: number;
   forceClose: boolean;
+  /** The window is closing because Composer is quitting. */
+  quitting: boolean;
   menuCanUndo: boolean;
   menuCanRedo: boolean;
 }

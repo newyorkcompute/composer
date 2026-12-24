@@ -36,6 +36,7 @@ const appState: MainAppState = {
   dirtyProjectGeneration: 0,
   dirtySequence: 0,
   forceClose: false,
+  quitting: false,
   menuCanUndo: false,
   menuCanRedo: false,
 };
