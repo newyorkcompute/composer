@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import {
   MAX_DETAILED_STREAM_BASE64_CHUNK_CHARS,
   MAX_DETAILED_STREAM_JSON_CHARS,
   MAX_DETAILED_STREAM_LINE_BYTES,
-  MAX_DETAILED_STREAM_WAVEFORM_SAMPLES,
 } from "@composer/desktop/shared/music-detailed-stream-constants";
+import { MAX_DETAILED_STREAM_WAVEFORM_SAMPLES } from "@composer/song/music-generation-provenance";
 import {
   consumeDetailedMusicStream,
   createDetailedStreamAccumulatorWithFeed,

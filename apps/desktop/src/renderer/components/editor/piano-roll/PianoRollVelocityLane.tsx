@@ -6,7 +6,7 @@ import {
   velocityToBarHeight,
 } from "@/lib/editor/piano-roll-velocity-lane";
 import { beatToPx, previewScaledCssPx } from "@/lib/editor/zoom";
-import type { MidiNote } from "@/lib/project";
+import type { MidiNote } from "@composer/song";
 import { cn } from "@/lib/utils";
 
 export type PianoRollVelocityLaneProps = {

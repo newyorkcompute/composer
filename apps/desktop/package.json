@@ -13,6 +13,7 @@
     "@ai-sdk/google": "^4.0.148",
     "@ai-sdk/openai": "^4.0.143",
     "@ai-sdk/react": "^4.0.214",
+    "@composer/song": "0.1.0",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
     "@shadcn/react": "^0.3.1",

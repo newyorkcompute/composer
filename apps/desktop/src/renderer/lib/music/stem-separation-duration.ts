@@ -1,4 +1,4 @@
-import type { AudioClip } from "@/lib/project";
+import type { AudioClip } from "@composer/song";
 
 /** MP3 frame padding tolerance when comparing returned stem lengths. */
 export const STEM_SEPARATION_DURATION_TOLERANCE_BEATS = 0.75;

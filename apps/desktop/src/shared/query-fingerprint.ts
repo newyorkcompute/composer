@@ -1,4 +1,4 @@
-import type { BarRange } from "@/lib/project/types";
+import type { BarRange } from "@composer/song/types";
 import { buildScopeFingerprint, type ScopeFingerprintInput } from "./scope-fingerprint";
 
 export interface QueryFingerprintInput {

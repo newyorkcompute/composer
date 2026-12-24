@@ -1,5 +1,5 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
-import { fitClipWithinProject } from "@/lib/editor/clip-edit";
+import { barBeats } from "@composer/song/time-signature";
+import { fitClipWithinProject } from "@composer/song/clip-edit";
 import {
   analyzeGridDurationDrift,
   buildAudioClipAlignment,
@@ -7,7 +7,7 @@ import {
   resolveDefaultAlignmentMode,
   UNAVAILABLE_BEAT_DETECTION_EVIDENCE,
   type BeatDetectionEvidence,
-} from "@composer/desktop/shared/audio-clip-alignment";
+} from "@composer/song/audio-clip-alignment";
 import {
   createClipId,
   DEFAULT_AUDIO_CLIP_FIELDS,
@@ -16,14 +16,14 @@ import {
   type Project,
   type ProjectPatch,
   type TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
   assembleClipGenerationMetadata,
   parseMusicGenerationSuccessMetadata,
   type MusicGenerationSuccessMetadata,
-} from "@composer/desktop/shared/music-generation-provenance";
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+} from "@composer/song/music-generation-provenance";
+import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
   DEFAULT_MUSIC_BAR_COUNT,
   type MusicGenerationTiming,

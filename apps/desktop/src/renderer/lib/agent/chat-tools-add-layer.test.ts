@@ -7,7 +7,7 @@ import {
 import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
 import { agentContextRefsSchema } from "@composer/desktop/shared/agent-chat";
 import { formatContextRef } from "@composer/desktop/shared/format-project-context";
-import { projectSchema } from "@composer/desktop/shared/project-file";
+import { projectSchema } from "@composer/song/project-file";
 import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
 import { cutLayer, type CutLayerInput } from "@/lib/music/cut-layer";
 import {
@@ -16,12 +16,12 @@ import {
   DEMO_PROJECT,
   type AudioClip,
   type Project,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   createInitialStore,
   projectReducer,
   resolveProject,
-} from "@/lib/project/store";
+} from "@composer/song/store";
 
 const { bounceProjectToWav } = vi.hoisted(() => ({
   bounceProjectToWav: vi.fn(),

@@ -2,7 +2,7 @@
 import "../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
-import type { AudioClip } from "@/lib/project";
+import type { AudioClip } from "@composer/song";
 import { AudioEditorLyrics } from "./AudioEditorLyrics";
 
 const clip = (generationMetadata?: object) => ({ generationMetadata }) as AudioClip;

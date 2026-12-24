@@ -17,7 +17,7 @@ import {
   type ClipId,
   type Track,
   type TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   ClipContextMenu,
   type ClipContextMenuState,

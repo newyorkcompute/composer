@@ -5,7 +5,7 @@ import {
   type TrackInsertParams,
   type TrackInsertParamSpec,
   type TrackInsertType,
-} from "@composer/desktop/shared/track-inserts";
+} from "@composer/song/track-inserts";
 import { EQ_BANDS } from "./eq-bands";
 import type { SchedulableParam } from "./track-automation-audio";
 

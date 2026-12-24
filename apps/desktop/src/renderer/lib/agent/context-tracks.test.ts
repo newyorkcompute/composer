@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DEMO_PROJECT, type MidiTrack, type Project } from "@/lib/project";
+import { DEMO_PROJECT, type MidiTrack, type Project } from "@composer/song";
 import { buildContextTrackSummaries } from "@/lib/agent/context-tracks";
 import { MAX_CONTEXT_TRACKS } from "@composer/desktop/shared/agent-bounds";
 

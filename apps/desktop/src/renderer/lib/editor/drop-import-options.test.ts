@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEmptyAudioTrack } from "@/lib/project";
+import { createEmptyAudioTrack } from "@composer/song";
 import { arrangementRows } from "./arrangement-rows";
 import { resolveArrangementDrop, resolveDropImportOptions } from "./drop-import-options";
 

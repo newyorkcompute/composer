@@ -1,4 +1,4 @@
-import type { Beat, MidiNote } from "@/lib/project";
+import type { Beat, MidiNote } from "@composer/song";
 
 /** A note before it has an id. */
 export type WrittenNote = Omit<MidiNote, "id">;

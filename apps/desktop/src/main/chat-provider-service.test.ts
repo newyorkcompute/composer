@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { buildCompactProjectContext } from "@/lib/agent/context";
-import { DEMO_PROJECT } from "@/lib/project/demo";
+import { DEMO_PROJECT } from "@composer/song/demo";
 import type {
   AgentChunkEnvelope,
   AgentStreamRequest,

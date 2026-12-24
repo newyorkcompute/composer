@@ -2,8 +2,8 @@ import { computeAudioClipPlaybackTiming, type AudioClipPlaybackTiming } from "@c
 import {
   buildClipEnvelopeAutomation,
   type EnvelopeAutomationPoint,
-} from "./clip-envelope";
-import type { CrossfadedAudioClip } from "./clip-crossfades";
+} from "@composer/song/clip-envelope";
+import type { CrossfadedAudioClip } from "@composer/song/clip-crossfades";
 import type { PlaybackScheduleEvent } from "./playback-schedule";
 
 export type LiveAudioClipSchedule = {

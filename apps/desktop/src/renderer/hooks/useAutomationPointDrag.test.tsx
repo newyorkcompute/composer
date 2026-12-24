@@ -4,7 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { useAutomationPointDrag } from "./useAutomationPointDrag";
 import { createMidiTrackFixture } from "@/components/editor/track-list/track-insert-test-fixtures";
-import { upsertAutomationPoint } from "@composer/desktop/shared/track-automation";
+import { upsertAutomationPoint } from "@composer/song/track-automation";
 
 function mockLaneRect(element: HTMLElement) {
   element.getBoundingClientRect = () =>

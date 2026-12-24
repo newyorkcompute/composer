@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 
-import { formatBarsLabel } from "@composer/desktop/shared/format-bars";
+import { formatBarsLabel } from "@composer/song/format-bars";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { AgentContextRef } from "../../../shared/agent-chat";
@@ -12,7 +12,7 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { chatContextRefKey, formatContextRefLabel } from "@/lib/agent/chat-context-refs";
 import { findTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
-import type { Track } from "@/lib/project";
+import type { Track } from "@composer/song";
 import { InpaintContextChip } from "./InpaintContextChip";
 import { ReferenceConditioningContextChip } from "./ReferenceConditioningContextChip";
 

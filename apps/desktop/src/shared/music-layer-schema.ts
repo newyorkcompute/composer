@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import type { MusicGenerationSuccessMetadata } from "./music-generation-provenance";
+import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 import { musicRequestIdSchema } from "./music-generation-schema";
 import { LYRIA_MAX_UPLOAD_MS, LYRIA_MIN_UPLOAD_MS } from "./music-provider";
 

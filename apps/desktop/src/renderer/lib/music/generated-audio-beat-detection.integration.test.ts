@@ -5,7 +5,7 @@ import {
   BEAT_DETECTION_MIN_TRANSIENTS_FOR_STRETCH,
   analyzeGridDurationDrift,
   resolveDefaultAlignmentMode,
-} from "@composer/desktop/shared/audio-clip-alignment";
+} from "@composer/song/audio-clip-alignment";
 import { runAudioDspAnalysis } from "@/lib/audio/audio-dsp";
 import { bpmMatchesWithinOctave, deriveBeatDetectionEvidence } from "./generated-audio-beat-detection";
 

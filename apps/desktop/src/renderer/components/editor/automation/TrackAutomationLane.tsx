@@ -9,13 +9,13 @@ import {
   automationBaseValue,
   getAutomationTargetSpec,
   type TrackAutomationTarget,
-} from "@composer/desktop/shared/automation-targets";
+} from "@composer/song/automation-targets";
 import {
   createAutomationPointId,
   findAutomationPointAtBeat,
   getAutomationLane,
   MAX_AUTOMATION_POINTS_PER_LANE,
-} from "@composer/desktop/shared/track-automation";
+} from "@composer/song/track-automation";
 import { beatToPx } from "@/lib/editor/zoom";
 import {
   beatFromLaneElementPointer,
@@ -29,8 +29,8 @@ import {
 } from "@/lib/editor/automation-lane-ui-store";
 import { useAutomationPointDrag } from "@/hooks/useAutomationPointDrag";
 import { useAutomationLaneKeyboard } from "@/hooks/useAutomationLaneKeyboard";
-import type { StoreAction, Track } from "@/lib/project";
-import type { SnapMode } from "@/lib/editor/clip-edit";
+import type { StoreAction, Track } from "@composer/song";
+import type { SnapMode } from "@composer/song/clip-edit";
 import { cn } from "@/lib/utils";
 
 function stopLaneBubble(event: { stopPropagation: () => void }) {

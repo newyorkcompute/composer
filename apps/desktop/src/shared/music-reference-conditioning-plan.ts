@@ -4,7 +4,7 @@ import {
   MAX_REFERENCE_CONDITIONING_OUTPUT_MS,
   MIN_REFERENCE_CONDITIONING_OUTPUT_MS,
 } from "./music-reference-conditioning-constants";
-import type { CompositionPlan } from "./music-generation-schema";
+import type { CompositionPlan } from "@composer/song/composition-plan";
 import type { InpaintMillisecondRange } from "./music-inpaint-range";
 
 export type ConditioningReferenceStrength = "low" | "medium" | "high" | "xhigh";

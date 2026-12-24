@@ -5,7 +5,7 @@ import {
 import type {
   CompositionPlan,
   CompositionPlanAudioReferenceChunk,
-} from "./music-generation-schema";
+} from "@composer/song/composition-plan";
 import type { InpaintMillisecondRange } from "./music-inpaint-range";
 
 export interface BuildInpaintPlanInput {

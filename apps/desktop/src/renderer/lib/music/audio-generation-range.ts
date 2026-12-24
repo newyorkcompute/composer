@@ -1,4 +1,4 @@
-import type { BarRange } from "@/lib/project";
+import type { BarRange } from "@composer/song";
 
 export const AUDIO_GENERATION_BAR_PRESETS = [2, 4, 8, 16] as const;
 

@@ -2,7 +2,7 @@ import {
   barBeats,
   countedBeatLength,
   type TimeSignature,
-} from "@composer/desktop/shared/time-signature";
+} from "@composer/song/time-signature";
 import type { ClipTimingZoom } from "@/hooks/useClipTimingZoom";
 import { formatPosition } from "@/lib/editor/clip-timeline";
 import { beatToPx, pxToBeat, rulerLabelStep } from "@/lib/editor/zoom";

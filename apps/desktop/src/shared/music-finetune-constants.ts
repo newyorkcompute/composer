@@ -1,4 +1,4 @@
-import { MAX_FINETUNE_ID_LENGTH } from "./music-generation-provenance";
+import { MAX_FINETUNE_ID_LENGTH } from "@composer/song/music-generation-provenance";
 
 export const ELEVENLABS_MUSIC_FINETUNES_URL =
   "https://api.elevenlabs.io/v1/music/finetunes";

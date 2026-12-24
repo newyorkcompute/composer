@@ -5,8 +5,8 @@ import userEvent from "@testing-library/user-event";
 import type { UIMessage } from "ai";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { createInitialStore } from "@/lib/project/store";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { createInitialStore } from "@composer/song/store";
 
 const chat = vi.hoisted(() => ({
   messages: [] as unknown[],

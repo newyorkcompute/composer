@@ -4,8 +4,8 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
-import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@/lib/project";
+import type { ClipTiming } from "@composer/song/clip-timing-schema";
+import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@composer/song";
 import { ClipTimingEditor } from "./ClipTimingEditor";
 
 const { session, findFileHits } = vi.hoisted(() => ({

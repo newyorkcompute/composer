@@ -7,8 +7,8 @@ import {
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
   type Project,
-} from "../renderer/lib/project";
-import { createProjectFile } from "../shared/project-file";
+} from "@composer/song";
+import { createProjectFile } from "@composer/song/project-file";
 import { writeCheckpoint } from "./chat-checkpoints";
 import { createManualBackupFilename } from "./project-manual-backup";
 import { deleteRemovedTakes } from "./removed-take-cleanup";

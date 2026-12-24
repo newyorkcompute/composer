@@ -1,4 +1,4 @@
-import { createNoteId, type Beat, type MidiNote } from "@/lib/project";
+import { createNoteId, type Beat, type MidiNote } from "@composer/song";
 import type { MidiKeyboards, MidiKeyEvent } from "./midi-keyboards";
 
 type ActiveNote = {

@@ -5,7 +5,7 @@ import {
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import { isTrackAudible } from "@/lib/audio/track-audible";
 import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
-import type { BarRange, Project, Track } from "@/lib/project";
+import type { BarRange, Project, Track } from "@composer/song";
 import {
   bounceSection,
   isSilent,

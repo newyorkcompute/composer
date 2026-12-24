@@ -1,4 +1,4 @@
-import { MAX_LYRICS_LENGTH } from "@composer/desktop/shared/music-generation-schema";
+import { MAX_LYRICS_LENGTH } from "@composer/song/music-generation-provenance";
 
 /**
  * The words from the text Lyria returns with its audio, each section under its

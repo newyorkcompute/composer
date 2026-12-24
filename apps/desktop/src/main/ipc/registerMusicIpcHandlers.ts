@@ -8,7 +8,7 @@ import {
   type MusicProviderFailureEnvelope,
 } from "@composer/desktop/shared/music-generation-failure";
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
   isMusicInpaintConfirmationRequiredEnvelope,
   musicInpaintRequestSchema,
@@ -31,7 +31,7 @@ import {
   type MusicStemSeparationSuccess,
 } from "@composer/desktop/shared/music-stem-separation-schema";
 import type { ImportedAudioFile } from "../../shared/ipc";
-import { parseMusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
+import { parseMusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 import {
   musicGenerationRequestSchema,
   musicPlanRequestSchema,

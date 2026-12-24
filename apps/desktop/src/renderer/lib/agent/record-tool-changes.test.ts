@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import { recordToolChanges } from "@/lib/agent/record-tool-changes";
-import { DEMO_PROJECT, type StoreAction } from "@/lib/project";
-import { createInitialStore, projectReducer } from "@/lib/project/store";
+import { DEMO_PROJECT, type StoreAction } from "@composer/song";
+import { createInitialStore, projectReducer } from "@composer/song/store";
 
 const DRUMS = DEMO_PROJECT.tracks.find(({ id }) => id === "trk-drums")!;
 const CHORDS = DEMO_PROJECT.tracks.find(({ id }) => id === "trk-chords")!;

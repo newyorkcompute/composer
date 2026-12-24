@@ -1,4 +1,4 @@
-import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
+import type { ClipTiming } from "@composer/song/clip-timing-schema";
 
 /** How much the sound on either side of a moved hit is stretched. */
 export function HitStretch({

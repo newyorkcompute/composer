@@ -1,5 +1,5 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
-import type { InstrumentId } from "@composer/desktop/shared/instruments";
+import { barBeats } from "@composer/song/time-signature";
+import type { InstrumentId } from "@composer/song/instrument-ids";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { parseNoteText } from "@/lib/music/note-text";
 import {
@@ -16,12 +16,12 @@ import {
   type PreviewTake,
   type Project,
   type ProjectPatch,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   buildAffectedMidiClips,
   buildFollowUpScope,
-} from "@/lib/project/apply-midi-selection";
-import { mergeIntoPreview } from "@/lib/project/preview-transaction";
+} from "@composer/song/apply-midi-selection";
+import { mergeIntoPreview } from "@composer/song/preview-transaction";
 
 const MAX_PART_BARS = 128;
 

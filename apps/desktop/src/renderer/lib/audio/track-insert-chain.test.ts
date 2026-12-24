@@ -4,8 +4,8 @@ import {
   type TrackInsertOf,
   type TrackInserts,
   type TrackInsertType,
-} from "@composer/desktop/shared/track-inserts";
-import { insertAutomationTarget } from "@composer/desktop/shared/automation-targets";
+} from "@composer/song/track-inserts";
+import { insertAutomationTarget } from "@composer/song/automation-targets";
 
 const tone = vi.hoisted(() => ({
   /** Kinds whose constructor throws. */

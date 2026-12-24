@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { TRACK_ACCENT_SLOT_COUNT } from "@/lib/editor/track-accent-color";
-import { PALETTE } from "./palette";
+import { TRACK_ACCENT_SLOT_COUNT } from "@composer/song/track-colors";
+import { PALETTE } from "@composer/song/palette";
 
 interface Oklch {
   lightness: number;

@@ -17,15 +17,15 @@ import {
   type DeviceChannel,
   type Project,
   type StoreAction,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   createTrackInsert,
   MAX_TRACK_INSERTS,
   moveTrackInsert,
   TRACK_INSERT_LABELS,
   TRACK_INSERT_TYPES,
-} from "@composer/desktop/shared/track-inserts";
-import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
+} from "@composer/song/track-inserts";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { PanelResizeSeparator } from "../PanelResizeSeparator";
 import { DeviceCard } from "./DeviceCard";
 import { SendsCard } from "./SendsCard";

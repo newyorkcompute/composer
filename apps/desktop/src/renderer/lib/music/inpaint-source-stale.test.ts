@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { DEFAULT_AUDIO_CLIP_FIELDS, createEmptyAudioTrack } from "@/lib/project";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { DEFAULT_AUDIO_CLIP_FIELDS, createEmptyAudioTrack } from "@composer/song";
 import {
   captureInpaintSourceSnapshot,
   findAudioClipById,

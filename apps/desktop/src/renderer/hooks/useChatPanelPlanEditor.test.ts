@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   compositionPlanSchema,
   createGenerationCompositionPlan,
-} from "@composer/desktop/shared/music-generation-schema";
+} from "@composer/song/composition-plan";
 import { resetCompositionPlanEditorIdsForTest } from "@composer/desktop/shared/composition-plan-editor-model";
 import { useChatPanelPlanEditor } from "./useChatPanelPlanEditor";
 

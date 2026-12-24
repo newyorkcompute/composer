@@ -1,5 +1,5 @@
 import { tryMapElevenLabsCompositionPlanBody } from "./music-composition-plan-mapping";
-import type { CompositionPlan } from "./music-generation-schema";
+import type { CompositionPlan } from "@composer/song/composition-plan";
 import { parseRetryAfterMs } from "./music-retry-policy";
 
 export const MAX_PROVIDER_ERROR_MESSAGE_LENGTH = 2_000;

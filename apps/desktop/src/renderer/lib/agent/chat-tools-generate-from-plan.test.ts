@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { createInitialStore } from "@/lib/project/store";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { createInitialStore } from "@composer/song/store";
 import { MusicGenerationError } from "@/lib/music/music-ipc";
 import { executeChatTool } from "./chat-tools";
 

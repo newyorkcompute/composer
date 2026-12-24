@@ -2,10 +2,10 @@ import {
   mapFileBeatsToSeconds,
   projectSecondsPerBeat,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
-import { barBeats, type TimeSignature } from "@composer/desktop/shared/time-signature";
-import { lineForHit, nearestLine, type FileGrid } from "@/lib/audio/clip-timing";
-import { sourceDurationForAudioClip, type AudioClip, type Beat } from "@/lib/project";
-import { snapBeatsForMode, type SnapMode } from "./snap-grid";
+import { barBeats, type TimeSignature } from "@composer/song/time-signature";
+import { lineForHit, nearestLine, type FileGrid } from "@composer/song/clip-timing";
+import { sourceDurationForAudioClip, type AudioClip, type Beat } from "@composer/song";
+import { snapBeatsForMode, type SnapMode } from "@composer/song/snap-grid";
 import { barAndBeat } from "./zoom";
 
 /** Hits further off than this are worth pointing out. */

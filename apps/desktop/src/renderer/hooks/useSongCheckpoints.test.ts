@@ -5,7 +5,7 @@ import type { UIMessage } from "ai";
 import { useLayoutEffect, useReducer, useRef, useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { DEMO_PROJECT, createInitialStore, projectReducer, type Project } from "@/lib/project";
+import { DEMO_PROJECT, createInitialStore, projectReducer, type Project } from "@composer/song";
 import { useSongCheckpoints } from "./useSongCheckpoints";
 
 const files = new Map<string, Project>();

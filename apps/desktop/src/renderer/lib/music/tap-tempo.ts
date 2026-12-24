@@ -1,4 +1,4 @@
-import { MAX_TEMPO, MIN_TEMPO } from "@/lib/project";
+import { MAX_TEMPO, MIN_TEMPO } from "@composer/song";
 
 /** A longer gap than this starts a new count. */
 export const TAP_PAUSE_MS = 2000;

@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import type { AudioClipTrimOptions } from "@/lib/editor/audio-clip-control-keyboard";
 import { clipAccessibilitySemantics } from "@/lib/editor/clip-accessibility";
 import { beatToPx } from "@/lib/editor/zoom";
-import type { AudioClip, MidiClip } from "@/lib/project";
+import type { AudioClip, MidiClip } from "@composer/song";
 
 type UseClipBlockViewModelInput = {
   clip: MidiClip | AudioClip;

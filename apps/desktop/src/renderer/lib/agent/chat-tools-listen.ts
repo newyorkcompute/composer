@@ -1,10 +1,10 @@
-import { barBeats, timeSignatureLabel } from "@composer/desktop/shared/time-signature";
+import { barBeats, timeSignatureLabel } from "@composer/song/time-signature";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import {
   LISTEN_MAX_SECONDS,
   LISTEN_SAMPLE_RATE,
 } from "@composer/desktop/shared/music-listen-schema";
-import { formatBars } from "@composer/desktop/shared/format-bars";
+import { formatBars } from "@composer/song/format-bars";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
 import { isTrackAudible } from "@/lib/audio/track-audible";
@@ -15,8 +15,8 @@ import {
   sectionSeconds,
 } from "@/lib/music/bounce-section";
 import { invokeMusicListen, MusicCancelledError } from "@/lib/music/music-ipc";
-import type { BarRange, Project, Track } from "@/lib/project";
-import { resolveProject } from "@/lib/project/store";
+import type { BarRange, Project, Track } from "@composer/song";
+import { resolveProject } from "@composer/song/store";
 
 type ListenInput = {
   clipId?: string;

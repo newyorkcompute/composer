@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_CLIP_TAKES } from "@composer/desktop/shared/clip-take-assets";
+import { MAX_CLIP_TAKES } from "@composer/song/clip-take-assets";
 import {
   addClipTake,
   createEmptyAudioTrack,
@@ -8,7 +8,7 @@ import {
   removeClipTakes,
   type AudioClip,
   type Project,
-} from "@/lib/project";
+} from "@composer/song";
 import { findClipToRetake, takeRoom } from "./record-takes";
 
 const cycle = { startBeat: 8, endBeat: 16 };

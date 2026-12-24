@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
-import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@/lib/project";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
+import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@composer/song";
 import { buildInpaintTake } from "./audio-inpaint-preview";
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";

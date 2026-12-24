@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createInitialStore } from "@/lib/project";
+import { createInitialStore } from "@composer/song";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { executeEditorControl } from "./execute-editor-control";
 

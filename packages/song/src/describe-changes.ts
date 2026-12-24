@@ -1,0 +1,258 @@
+import { barBeats, timeSignatureLabel } from "./time-signature";
+import { formatPan } from "./format-pan";
+import { formatTrackVolumeDb, linearTrackVolumeToDb } from "./track-volume";
+import { scaleLabel } from "./scale-labels";
+import { getAutomationTargetSpec } from "./automation-targets";
+import { formatBars } from "./format-bars";
+import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "./mix-channels";
+import { formatTrackInsertParamValue } from "./track-insert-format";
+import {
+  TRACK_INSERT_LABELS,
+  TRACK_INSERT_PARAM_SPECS,
+  createTrackInsert,
+  type TrackInsert,
+  type TrackInsertParamSpec,
+  type TrackInserts,
+} from "./track-inserts";
+import { activeTakeFit } from "./clip-takes";
+import { activeMidiTakeNumber } from "./midi-clip-takes";
+import type {
+  AudioClip,
+  MidiClip,
+  Project,
+  Sends,
+  Section,
+  Track,
+  TrackAutomation,
+} from "./types";
+
+type Clip = AudioClip | MidiClip;
+
+/** Whatever has a fader. Only some have the optional parts. */
+interface Channel {
+  id: string;
+  name: string;
+  volume: number;
+  inserts: TrackInserts;
+  mute?: boolean;
+  solo?: boolean;
+  pan?: number;
+  sends?: Sends;
+  automation?: TrackAutomation;
+}
+
+const quote = (name: string) => `“${name}”`;
+
+const fromTo = (before: string, after: string) => `${before} → ${after}`;
+
+/** The store copies what it didn't change, so the same object isn't enough to go by. */
+const isSame = (before: unknown, after: unknown) =>
+  before === after || JSON.stringify(before) === JSON.stringify(after);
+
+/** A line for every item that came, went or changed, found by id. */
+function compareById<T extends { id: string }>(
+  before: readonly T[],
+  after: readonly T[],
+  describe: {
+    added: (item: T) => string[];
+    removed: (item: T) => string[];
+    changed: (before: T, after: T) => string[];
+  },
+): string[] {
+  if (before === after) return [];
+  const old = new Map(before.map((item) => [item.id, item]));
+  const kept = new Set(after.map(({ id }) => id));
+  return [
+    ...after.flatMap((item) => {
+      const previous = old.get(item.id);
+      if (!previous) return describe.added(item);
+      return previous === item ? [] : describe.changed(previous, item);
+    }),
+    ...before.filter(({ id }) => !kept.has(id)).flatMap(describe.removed),
+  ];
+}
+
+const insertParamValues = (insert: TrackInsert) => {
+  const specs: readonly TrackInsertParamSpec[] = TRACK_INSERT_PARAM_SPECS[insert.type];
+  const values = insert as unknown as Record<string, number>;
+  return specs.map((spec) => ({
+    label: `${TRACK_INSERT_LABELS[insert.type]} ${spec.label.toLowerCase()}`,
+    value: formatTrackInsertParamValue(spec, values[spec.name]),
+  }));
+};
+
+/** The settings that were moved away from where a new device starts. */
+function addedInsertLines(insert: TrackInsert): string[] {
+  const defaults = insertParamValues(createTrackInsert(insert.type));
+  return [
+    `added ${TRACK_INSERT_LABELS[insert.type]}`,
+    ...insertParamValues(insert).flatMap(({ label, value }, index) =>
+      value === defaults[index].value ? [] : [`${label} ${value}`],
+    ),
+  ];
+}
+
+function insertChanges(before: TrackInsert, after: TrackInsert): string[] {
+  const old = insertParamValues(before);
+  return [
+    ...(before.bypass === after.bypass
+      ? []
+      : [`${TRACK_INSERT_LABELS[after.type]} ${after.bypass ? "off" : "on"}`]),
+    ...insertParamValues(after).flatMap(({ label, value }, index) =>
+      value === old[index].value ? [] : [`${label} ${fromTo(old[index].value, value)}`],
+    ),
+  ];
+}
+
+function automationChanges(before: TrackAutomation = [], after: TrackAutomation = []): string[] {
+  const targets = new Set([...before, ...after].map(({ target }) => target));
+  return [...targets].flatMap((target) => {
+    const isTarget = (lane: TrackAutomation[number]) => lane.target === target;
+    return isSame(before.find(isTarget), after.find(isTarget))
+      ? []
+      : [`${getAutomationTargetSpec(target).label} automation changed`];
+  });
+}
+
+function channelChanges(before: Channel, after: Channel, effectNames: Map<string, string>) {
+  const volumes = [before, after].map(({ volume }) =>
+    formatTrackVolumeDb(linearTrackVolumeToDb(volume)),
+  );
+  const pans = [before, after].map(({ pan = 0 }) => formatPan(pan));
+  const sendIds = Object.keys({ ...before.sends, ...after.sends });
+  const lines = [
+    ...(before.name === after.name ? [] : [`renamed from ${quote(before.name)}`]),
+    ...(volumes[0] === volumes[1] ? [] : [`volume ${fromTo(volumes[0], volumes[1])}`]),
+    ...(pans[0] === pans[1] ? [] : [`pan ${fromTo(pans[0], pans[1])}`]),
+    ...(before.mute === after.mute ? [] : [after.mute ? "muted" : "unmuted"]),
+    ...(before.solo === after.solo ? [] : [after.solo ? "soloed" : "solo off"]),
+    ...compareById(before.inserts, after.inserts, {
+      added: addedInsertLines,
+      removed: ({ type }) => [`removed ${TRACK_INSERT_LABELS[type]}`],
+      changed: insertChanges,
+    }),
+    ...sendIds.flatMap((id) => {
+      const [from, to] = [before, after].map(({ sends }) =>
+        formatTrackInsertParamValue({ unit: "%", min: 0 }, sends?.[id] ?? 0),
+      );
+      const name = effectNames.get(id);
+      return !name || from === to ? [] : [`${name} send ${fromTo(from, to)}`];
+    }),
+    ...automationChanges(before.automation, after.automation),
+  ];
+  return lines.map((line) => `${after.name}: ${line}`);
+}
+
+const masterChannel = ({ masterVolume, masterInserts }: Project): Channel => ({
+  id: MASTER_CHANNEL_ID,
+  name: MASTER_CHANNEL_NAME,
+  volume: masterVolume,
+  inserts: masterInserts,
+});
+
+const namesById = (items: readonly { id: string; name: string }[]) =>
+  new Map(items.map(({ id, name }) => [id, name]));
+
+function groupChange(before: Track, after: Track, groupNames: Map<string, string>): string[] {
+  if (before.groupId === after.groupId) return [];
+  const name = groupNames.get(after.groupId ?? "");
+  return [`${after.name}: ${name ? `now in group ${quote(name)}` : "no longer in a group"}`];
+}
+
+const clipsOf = ({ tracks }: Project): Clip[] => tracks.flatMap((track) => [...track.clips]);
+
+function clipBars({ startBeat, durationBeats }: Clip, { timeSignature }: Project): string {
+  return formatBars({
+    startBar: Math.floor(startBeat / barBeats(timeSignature)),
+    endBar: Math.ceil((startBeat + durationBeats) / barBeats(timeSignature)),
+  });
+}
+
+const takeNumber = (clip: Clip) =>
+  "notes" in clip ? activeMidiTakeNumber(clip) : activeTakeFit(clip).number;
+
+function noteChange(before: Clip, after: Clip): string[] {
+  if (!("notes" in before && "notes" in after) || isSame(before.notes, after.notes)) return [];
+  const [from, to] = [before.notes.length, after.notes.length];
+  return [from === to ? "notes edited" : `notes ${fromTo(String(from), String(to))}`];
+}
+
+function clipChanges(before: Clip, after: Clip, was: Project, now: Project): string[] {
+  const bars = [clipBars(before, was), clipBars(after, now)];
+  const hasMoved =
+    before.startBeat !== after.startBeat || before.durationBeats !== after.durationBeats;
+  const takes = [takeNumber(before), takeNumber(after)];
+  return [
+    ...(before.name === after.name ? [] : [`renamed from ${quote(before.name)}`]),
+    ...(before.trackId === after.trackId
+      ? []
+      : [`moved to ${namesById(now.tracks).get(after.trackId)}`]),
+    ...(hasMoved
+      ? [bars[0] === bars[1] ? `moved within ${bars[1]}` : fromTo(bars[0], bars[1])]
+      : []),
+    ...(takes[0] === takes[1] ? [] : [`take ${fromTo(String(takes[0]), String(takes[1]))}`]),
+    ...noteChange(before, after),
+  ].map((line) => `${quote(after.name)}: ${line}`);
+}
+
+function sectionChanges(before: Section, after: Section): string[] {
+  const bars = [formatBars(before), formatBars(after)];
+  return [
+    ...(before.name === after.name ? [] : [`renamed from ${quote(before.name)}`]),
+    ...(bars[0] === bars[1] ? [] : [fromTo(bars[0], bars[1])]),
+  ].map((line) => `Section ${quote(after.name)}: ${line}`);
+}
+
+function songChanges(before: Project, after: Project): string[] {
+  const meters = [before, after].map(({ timeSignature }) => timeSignatureLabel(timeSignature));
+  const keys = [before, after].map(({ key, scale }) => `${key} ${scaleLabel(scale)}`);
+  return [
+    ...(before.tempo === after.tempo
+      ? []
+      : [`Tempo ${fromTo(String(before.tempo), String(after.tempo))} BPM`]),
+    ...(meters[0] === meters[1] ? [] : [`Time signature ${fromTo(meters[0], meters[1])}`]),
+    ...(keys[0] === keys[1] ? [] : [`Key ${fromTo(keys[0], keys[1])}`]),
+    ...(before.lengthBars === after.lengthBars
+      ? []
+      : [`Song length ${fromTo(String(before.lengthBars), String(after.lengthBars))} bars`]),
+  ];
+}
+
+/** What differs between two versions of a song, one line each, in the user's words. */
+export function describeProjectChanges(before: Project, after: Project): string[] {
+  const effectNames = namesById(after.sharedEffects);
+  const groupNames = namesById(after.groups);
+  const trackNames = namesById(after.tracks);
+  const compareChannels = (from: Channel, to: Channel) => channelChanges(from, to, effectNames);
+  return [
+    ...songChanges(before, after),
+    ...compareById(before.groups, after.groups, {
+      added: ({ name }) => [`New group ${quote(name)}`],
+      removed: ({ name }) => [`Removed group ${quote(name)}`],
+      changed: compareChannels,
+    }),
+    ...compareById(before.sharedEffects, after.sharedEffects, {
+      added: ({ name }) => [`New shared effect ${quote(name)}`],
+      removed: ({ name }) => [`Removed shared effect ${quote(name)}`],
+      changed: compareChannels,
+    }),
+    ...compareById(before.tracks, after.tracks, {
+      added: ({ name }) => [`New track ${quote(name)}`],
+      removed: ({ name }) => [`Removed track ${quote(name)}`],
+      changed: (from, to) => [...compareChannels(from, to), ...groupChange(from, to, groupNames)],
+    }),
+    ...compareChannels(masterChannel(before), masterChannel(after)),
+    ...compareById(clipsOf(before), clipsOf(after), {
+      added: (clip) => [
+        `Added ${quote(clip.name)} to ${trackNames.get(clip.trackId)}, ${clipBars(clip, after)}`,
+      ],
+      removed: ({ name }) => [`Removed ${quote(name)}`],
+      changed: (from, to) => clipChanges(from, to, before, after),
+    }),
+    ...compareById(before.sections, after.sections, {
+      added: (section) => [`Added section ${quote(section.name)}, ${formatBars(section)}`],
+      removed: ({ name }) => [`Removed section ${quote(name)}`],
+      changed: sectionChanges,
+    }),
+  ];
+}

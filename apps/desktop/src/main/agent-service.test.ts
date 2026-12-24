@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { AgentStreamRequest } from "@composer/desktop/shared/agent-chat";
 import { buildCompactProjectContext } from "@/lib/agent/context";
-import { DEMO_PROJECT } from "@/lib/project/demo";
+import { DEMO_PROJECT } from "@composer/song/demo";
 import {
   AgentNotConfiguredError,
   AgentService,

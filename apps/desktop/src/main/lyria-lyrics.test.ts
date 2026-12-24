@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_LYRICS_LENGTH } from "@composer/desktop/shared/music-generation-schema";
+import { MAX_LYRICS_LENGTH } from "@composer/song/music-generation-provenance";
 import { parseLyriaLyrics } from "./lyria-lyrics";
 
 describe("parseLyriaLyrics", () => {

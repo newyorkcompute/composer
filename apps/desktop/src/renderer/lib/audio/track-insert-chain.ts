@@ -6,8 +6,8 @@ import {
   type TrackInsert,
   type TrackInserts,
   type TrackInsertType,
-} from "@composer/desktop/shared/track-inserts";
-import type { TrackAutomation } from "@composer/desktop/shared/track-automation";
+} from "@composer/song/track-inserts";
+import type { TrackAutomation } from "@composer/song/track-automation";
 import { buildControlSchedule, windowFrom, type AutomationWindow } from "./insert-automation";
 import { createInsertNode, rampParam, type InsertNode } from "./insert-nodes";
 import { scheduleParam } from "./track-automation-audio";

@@ -1,10 +1,10 @@
-import type { Track } from "@/lib/project";
-import { withDefaultTrackInserts } from "@/lib/project/test-fixtures";
-import type { InstrumentId } from "@/lib/audio/instruments";
+import type { Track } from "@composer/song";
+import { withDefaultTrackInserts } from "@composer/song/test-fixtures";
+import type { InstrumentId } from "@composer/song/instruments";
 import {
   createDefaultTrackInserts,
   type TrackInserts,
-} from "@composer/desktop/shared/track-inserts";
+} from "@composer/song/track-inserts";
 
 /** MIDI track fixture for insert UI tests. */
 export function createMidiTrackFixture(

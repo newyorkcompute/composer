@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { AudioClipAlignment } from "./audio-clip-alignment";
+import type { AudioClipAlignment } from "@composer/song/audio-clip-alignment";
 import {
   computeAudioClipPlaybackTiming,
   LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS,

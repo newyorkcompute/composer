@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { NOTE_NAMES } from "./music-theory";
+import { NOTE_NAMES } from "@composer/song/music-theory";
 import {
   barRangeSchema,
   boundedIdSchema,
@@ -8,7 +8,7 @@ import {
   midiExcerptNoteSchema,
 } from "./agent-bounds";
 import { scopedOverviewSchema } from "./scoped-overview-schema";
-import { timeSignatureLabelSchema } from "./time-signature";
+import { timeSignatureLabelSchema } from "@composer/song/time-signature";
 
 export { barRangeSchema };
 

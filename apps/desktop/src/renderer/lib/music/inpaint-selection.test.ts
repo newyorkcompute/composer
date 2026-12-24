@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_AUDIO_CLIP_FIELDS,
   createEmptyAudioTrack,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   isGeneratedInpaintEligibleClip,
   resolveInpaintTargetForClip,

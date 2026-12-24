@@ -2,7 +2,7 @@
 import "../../../../test/setup-react";
 import { render } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import type { NoteName, ScaleName } from "@/lib/project";
+import type { NoteName, ScaleName } from "@composer/song";
 import { PianoRollGrid } from "./PianoRollGrid";
 
 const pitches = [60, 61, 62, 63, 64, 65, 66];

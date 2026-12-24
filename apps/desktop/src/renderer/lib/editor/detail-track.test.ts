@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import type { Project } from "@/lib/project";
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import type { Project } from "@composer/song";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 import { resolveDetailTrack, resolveMixChannel } from "./detail-track";
-import { MASTER_CHANNEL_ID } from "@composer/desktop/shared/mix-channels";
-import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
-import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
+import { createDefaultTrackInserts } from "@composer/song/track-inserts";
+import { createDefaultTrackAutomation } from "@composer/song/track-automation";
 
 const PROJECT_WITH_AUDIO: Project = {
   ...DEMO_PROJECT,

@@ -15,7 +15,7 @@ import {
   type MidiClip,
   type Project,
   type Track,
-} from "@/lib/project";
+} from "@composer/song";
 
 export const MAX_CLIP_SUMMARIES = 8;
 export const MAX_SECTION_SUMMARIES = 4;

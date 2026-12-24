@@ -4,7 +4,7 @@ import {
   type DeviceChannel,
   type Project,
   type Track,
-} from "@/lib/project";
+} from "@composer/song";
 
 /** What the bottom panel shows for its track: the clip editor, or the track's devices. */
 export type DetailView = "clip" | "devices";

@@ -4,8 +4,8 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildClipGroupItems } from "@/lib/editor/clip-lane-selection";
 import { NOTE_DRAG_THRESHOLD_PX } from "@/lib/editor/piano-roll-note-edit";
-import type { MidiClip, Project } from "@/lib/project";
-import { DEMO_PROJECT, createInitialStore } from "@/lib/project";
+import type { MidiClip, Project } from "@composer/song";
+import { DEMO_PROJECT, createInitialStore } from "@composer/song";
 import { useClipMarqueeSelection } from "./useClipMarqueeSelection";
 
 const MARQUEE_CLIP_A: MidiClip = {

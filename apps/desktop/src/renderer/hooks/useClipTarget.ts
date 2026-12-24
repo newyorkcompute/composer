@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 
 import { useProjectStore } from "@/hooks/useProjectStore";
-import type { BarRange, Project, TrackId } from "@/lib/project";
+import type { BarRange, Project, TrackId } from "@composer/song";
 
 type ClipTarget = { clipId: string; trackId: TrackId; barRange?: BarRange };
 

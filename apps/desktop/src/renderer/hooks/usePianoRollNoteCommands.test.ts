@@ -3,8 +3,8 @@ import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { useReducer } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { MidiClip, Project } from "@/lib/project";
-import { createInitialStore, DEMO_PROJECT, projectReducer } from "@/lib/project";
+import type { MidiClip, Project } from "@composer/song";
+import { createInitialStore, DEMO_PROJECT, projectReducer } from "@composer/song";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { usePianoRollNoteCommands } from "./usePianoRollNoteCommands";
 

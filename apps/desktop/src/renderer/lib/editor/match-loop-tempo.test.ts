@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { audioClipSchema } from "@composer/desktop/shared/project-file";
-import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@/lib/project";
+import { audioClipSchema } from "@composer/song/project-file";
+import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@composer/song";
 import { alignLoop, matchLoopTempo, tempoMatchToggle, toggleTempoMatch } from "./match-loop-tempo";
 
 const LOOP_SECONDS = (16 * 60) / 123;

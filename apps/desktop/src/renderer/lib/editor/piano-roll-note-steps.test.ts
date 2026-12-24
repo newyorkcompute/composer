@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MidiNote } from "@/lib/project";
+import type { MidiNote } from "@composer/song";
 import { buildDuplicatedNotes, nudgeSelectedNotes } from "./piano-roll-note-steps";
 
 const bounds = { clipStartBeat: 4, clipEndBeat: 12 };

@@ -9,7 +9,7 @@ import {
   discardActivePreviewInRenderer,
   rejectPreviewTransaction,
 } from "./preview-actions";
-import { createInitialStore, projectReducer } from "@/lib/project";
+import { createInitialStore, projectReducer } from "@composer/song";
 import {
   clearPendingPreviewAssets,
   getPendingPreviewAssetsSnapshot,

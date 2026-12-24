@@ -10,8 +10,8 @@ import {
   MenuItemIcon,
   MenuTrigger,
 } from "@/components/ui/menu";
-import { SHARED_EFFECT_TYPES } from "@/lib/project";
-import { TRACK_INSERT_LABELS } from "@composer/desktop/shared/track-inserts";
+import { SHARED_EFFECT_TYPES } from "@composer/song";
+import { TRACK_INSERT_LABELS } from "@composer/song/track-inserts";
 
 export function AddTrackMenu({
   onAddMidiTrack,

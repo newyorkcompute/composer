@@ -1,9 +1,9 @@
 import {
   hasAutomationTarget,
   type TrackAutomationTarget,
-} from "@composer/desktop/shared/automation-targets";
-import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
-import { MAX_AUTOMATION_POINTS_PER_LANE } from "@composer/desktop/shared/track-automation";
+} from "@composer/song/automation-targets";
+import type { TrackInserts } from "@composer/song/track-inserts";
+import { MAX_AUTOMATION_POINTS_PER_LANE } from "@composer/song/track-automation";
 
 export type AutomationLaneUiVisibleState = {
   visible: true;

@@ -1,7 +1,7 @@
 "use client";
 
 import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from "react";
-import { audioClipLoopSeparatorBeats, type AudioClip } from "@/lib/project";
+import { audioClipLoopSeparatorBeats, type AudioClip } from "@composer/song";
 import {
   audioFadeInSliderBounds,
   audioFadeOutSliderBounds,

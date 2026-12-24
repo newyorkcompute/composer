@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { createClipId } from "@/lib/project";
-import { PALETTE } from "@/lib/ui/palette";
-import { applyPatches } from "@/lib/project/helpers";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { createClipId } from "@composer/song";
+import { PALETTE } from "@composer/song/palette";
+import { applyPatches } from "@composer/song/helpers";
 import { buildSetClipColorPatches } from "./clip-color";
 
 describe("buildSetClipColorPatches", () => {

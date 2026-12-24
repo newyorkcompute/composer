@@ -1,5 +1,5 @@
-import { commitPreviewWhenAllowed } from "@/lib/project/preview-apply";
-import type { ProjectStore, StoreAction } from "@/lib/project";
+import { commitPreviewWhenAllowed } from "@composer/song/preview-apply";
+import type { ProjectStore, StoreAction } from "@composer/song";
 import {
   clearPendingPreviewAssets,
   takePendingPreviewAssetsForGeneration,

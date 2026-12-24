@@ -1,4 +1,4 @@
-import type { BarRange } from "@/lib/project";
+import type { BarRange } from "@composer/song";
 import type { AudioReferenceConditioningTarget } from "./audio-reference-conditioning-preview";
 
 export function resolveReferenceConditioningClipId(input: {

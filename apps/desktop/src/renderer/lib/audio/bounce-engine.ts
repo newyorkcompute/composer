@@ -17,13 +17,13 @@ import {
   type BounceSchedule,
 } from "./bounce-schedule";
 import { loadInstruments } from "./note-player";
-import type { Project } from "@/lib/project";
-import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "@composer/desktop/shared/mix-channels";
+import type { Project } from "@composer/song";
+import { MASTER_CHANNEL_ID, MASTER_CHANNEL_NAME } from "@composer/song/mix-channels";
 import {
   TRACK_INSERT_LABELS,
   type TrackInserts,
   type TrackInsertType,
-} from "@composer/desktop/shared/track-inserts";
+} from "@composer/song/track-inserts";
 import { ChannelSends } from "./channel-sends";
 import { MixBus } from "./mix-bus";
 import { TrackInsertChain, type TrackInsertChainOptions } from "./track-insert-chain";

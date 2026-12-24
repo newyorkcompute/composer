@@ -1,9 +1,9 @@
 import { Midi } from "@tonejs/midi";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { EMPTY_PROJECT } from "@/lib/project/empty";
-import { createProjectFile } from "@composer/desktop/shared/project-file";
-import { applyPatches, createEmptyMidiTrack, type Project, type StoreAction } from "@/lib/project";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { EMPTY_PROJECT } from "@composer/song/empty";
+import { createProjectFile } from "@composer/song/project-file";
+import { applyPatches, createEmptyMidiTrack, type Project, type StoreAction } from "@composer/song";
 import { bumpProjectGeneration, createImportGuard } from "./import-guard";
 import {
   applyImportedAudio,

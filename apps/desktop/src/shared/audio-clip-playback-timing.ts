@@ -1,9 +1,9 @@
-import type { AudioClipAlignment } from "./audio-clip-alignment";
+import type { AudioClipAlignment } from "@composer/song/audio-clip-alignment";
 import {
   beatsToDurationSeconds,
   SUPPORTED_STRETCH_PLAYBACK_RATE_MAX,
   SUPPORTED_STRETCH_PLAYBACK_RATE_MIN,
-} from "./audio-clip-alignment";
+} from "@composer/song/audio-clip-alignment";
 
 /** Live schedule and offline bounce must agree within this window. */
 export const LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS = 0.5;
@@ -14,7 +14,7 @@ export {
   isStretchPlaybackRateSupported,
   isStretchSupportedAtTempo,
   stretchPlaybackRateAtTempo,
-} from "./audio-clip-alignment";
+} from "@composer/song/audio-clip-alignment";
 
 /** Below about 1 ms of drift in 10 minutes, so not worth stretching. */
 const NATURAL_RATE_TOLERANCE = 1e-6;

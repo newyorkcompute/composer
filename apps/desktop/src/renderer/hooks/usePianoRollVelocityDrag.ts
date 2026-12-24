@@ -5,7 +5,7 @@ import {
   dragToVelocityDelta,
   velocityNoteAtPoint,
 } from "@/lib/editor/piano-roll-velocity-lane";
-import type { MidiClip, MidiNote } from "@/lib/project";
+import type { MidiClip, MidiNote } from "@composer/song";
 import { useRafCoalescedWindowPointerSession } from "./useRafCoalescedWindowPointerSession";
 
 type UsePianoRollVelocityDragOptions = {

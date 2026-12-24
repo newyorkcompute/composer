@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { PALETTE } from "@/lib/ui/palette";
+import { PALETTE } from "@composer/song/palette";
 import {
   deriveTrackHeaderAccentFromClips,
   resolveTrackAccentColor,
   resolveTrackHeaderAccentColor,
-  TRACK_ACCENT_SLOT_COUNT,
 } from "./track-accent-color";
+import { TRACK_ACCENT_SLOT_COUNT } from "@composer/song/track-colors";
 
 describe("resolveTrackAccentColor", () => {
   it("returns the CSS custom property of the track's color", () => {

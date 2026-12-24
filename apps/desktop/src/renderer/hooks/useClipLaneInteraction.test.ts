@@ -6,10 +6,10 @@ import { NOTE_DRAG_THRESHOLD_PX } from "@/lib/editor/piano-roll-note-edit";
 import type { BeatRange, IndexRange } from "@/lib/editor/viewport-window";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { AUDIO_CLIP_KEYBOARD_STEP_BEATS } from "@/lib/editor/audio-clip-control-keyboard";
-import type { AudioClip, MidiClip, Project } from "@/lib/project";
-import { DEMO_PROJECT, createInitialStore } from "@/lib/project";
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
-import { DEMO_AUDIO_TRACK } from "@/lib/project/test-fixtures";
+import type { AudioClip, MidiClip, Project } from "@composer/song";
+import { DEMO_PROJECT, createInitialStore } from "@composer/song";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
+import { DEMO_AUDIO_TRACK } from "@composer/song/test-fixtures";
 import { useClipLaneInteraction } from "./useClipLaneInteraction";
 
 const LANE_CLIP: MidiClip = {

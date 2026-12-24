@@ -7,12 +7,12 @@ import {
   type TrackAutomationLane,
   type TrackAutomationSchedule,
   type TrackAutomationSchedulePoint,
-} from "@composer/desktop/shared/track-automation";
+} from "@composer/song/track-automation";
 import {
   automationValueToHeight,
   insertAutomationTarget,
-} from "@composer/desktop/shared/automation-targets";
-import type { TrackInsert, TrackInserts, TrackInsertType } from "@composer/desktop/shared/track-inserts";
+} from "@composer/song/automation-targets";
+import type { TrackInsert, TrackInserts, TrackInsertType } from "@composer/song/track-inserts";
 import type { InsertControl } from "./insert-nodes";
 
 /** The stretch of the song that a set of curves is scheduled for. */

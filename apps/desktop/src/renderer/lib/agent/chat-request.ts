@@ -1,6 +1,6 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
-import { formatBars } from "@composer/desktop/shared/format-bars";
-import type { AudioClip, AudioTrack, BarRange, Project } from "@/lib/project";
+import { barBeats } from "@composer/song/time-signature";
+import { formatBars } from "@composer/song/format-bars";
+import type { AudioClip, AudioTrack, BarRange, Project } from "@composer/song";
 
 /** A chat message that a button outside the chat asks for. */
 export interface ChatRequest {

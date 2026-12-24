@@ -8,8 +8,8 @@ import {
   type MidiTrack,
   type Project,
   type ProjectStore,
-} from "@/lib/project";
-import { createInitialStore, projectReducer } from "@/lib/project/store";
+} from "@composer/song";
+import { createInitialStore, projectReducer } from "@composer/song/store";
 
 const FOUR_BARS = { startBar: 4, endBar: 8 };
 

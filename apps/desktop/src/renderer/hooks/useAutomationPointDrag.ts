@@ -1,10 +1,10 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import type { StoreAction, Track } from "@/lib/project";
-import type { TrackAutomationTarget } from "@composer/desktop/shared/automation-targets";
-import { getAutomationLane } from "@composer/desktop/shared/track-automation";
-import type { SnapMode } from "@/lib/editor/clip-edit";
+import type { StoreAction, Track } from "@composer/song";
+import type { TrackAutomationTarget } from "@composer/song/automation-targets";
+import { getAutomationLane } from "@composer/song/track-automation";
+import type { SnapMode } from "@composer/song/clip-edit";
 import {
   beatFromLaneElementPointer,
   valueFromLaneY,

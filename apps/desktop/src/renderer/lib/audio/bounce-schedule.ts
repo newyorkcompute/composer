@@ -8,24 +8,24 @@ import {
   type TrackGroup,
   type Sends,
   type SharedEffect,
-} from "@/lib/project";
-import type { InstrumentId } from "@composer/desktop/shared/instruments";
-import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
-import { cloneTrackInserts } from "@composer/desktop/shared/track-inserts";
+} from "@composer/song";
+import type { InstrumentId } from "@composer/song/instrument-ids";
+import type { TrackInserts } from "@composer/song/track-inserts";
+import { cloneTrackInserts } from "@composer/song/track-inserts";
 import {
   cloneTrackAutomation,
   type TrackAutomation,
-} from "@composer/desktop/shared/track-automation";
+} from "@composer/song/track-automation";
 import {
   computeAudioClipPlaybackTiming,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
 import {
   buildClipEnvelopeAutomation,
   type EnvelopeAutomationPoint,
-} from "./clip-envelope";
-import { withCrossfades, type CrossfadedAudioClip } from "./clip-crossfades";
+} from "@composer/song/clip-envelope";
+import { withCrossfades, type CrossfadedAudioClip } from "@composer/song/clip-crossfades";
 import { resolveClipAudioRender, type ClipAudioRender } from "./clip-audio-render";
-import { resolveTrackInstrumentId } from "./instruments";
+import { resolveTrackInstrumentId } from "@composer/song/instruments";
 import { isTrackAudible } from "./track-audible";
 import { insertsAtTheirPeak } from "./insert-automation";
 import { insertTailSeconds } from "./track-insert-chain";

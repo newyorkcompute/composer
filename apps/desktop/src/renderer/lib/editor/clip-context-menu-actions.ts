@@ -1,4 +1,4 @@
-import type { ClipId, TrackId } from "@/lib/project";
+import type { ClipId, TrackId } from "@composer/song";
 import { CLIP_COLOR_SWATCHES } from "./clip-color";
 
 export type ClipContextMenuPayload = {

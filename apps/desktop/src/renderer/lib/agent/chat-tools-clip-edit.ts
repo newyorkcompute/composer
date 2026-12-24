@@ -1,4 +1,4 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import {
   buildAudioSplitPatches,
   buildClipDeletePatches,
@@ -10,7 +10,7 @@ import {
   splitMidiClipAtBeat,
   type ClipGroupItem,
   type DestinationTrackRef,
-} from "@/lib/editor/clip-edit";
+} from "@composer/song/clip-edit";
 import {
   MIN_CLIP_DURATION_BEATS,
   trimAudioClipEnd,
@@ -27,8 +27,8 @@ import {
   type Project,
   type ProjectPatch,
   type ProjectStore,
-} from "@/lib/project";
-import { createClipId, createNoteId } from "@/lib/project/helpers";
+} from "@composer/song";
+import { createClipId, createNoteId } from "@composer/song/helpers";
 
 export type { ClipGroupItem };
 

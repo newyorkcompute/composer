@@ -4,7 +4,7 @@ import {
   type MidiNote,
   type MidiTrack,
   type Project,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   resolvePianoRollAuditionTrackId,
   syncNoteDragPitchAudition,

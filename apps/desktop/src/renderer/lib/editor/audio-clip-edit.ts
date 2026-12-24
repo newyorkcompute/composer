@@ -1,10 +1,10 @@
-import { sourceDurationForAudioClip, type AudioClip, type Beat } from "@/lib/project";
-import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
+import { sourceDurationForAudioClip, type AudioClip, type Beat } from "@composer/song";
+import type { AudioClipAlignment } from "@composer/song/audio-clip-alignment";
 import {
   alignmentMaxSourceBeatExtent,
   resolveAudioClipSourceDurationBeats,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
-import { snapClipBeat } from "./clip-edit";
+import { snapClipBeat } from "@composer/song/clip-edit";
 
 export const DEFAULT_AUDIO_GAIN = 1;
 export const MIN_AUDIO_GAIN = 0;

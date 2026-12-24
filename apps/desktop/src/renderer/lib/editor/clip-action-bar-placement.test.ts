@@ -4,7 +4,7 @@ import {
   DEFAULT_AUDIO_CLIP_FIELDS,
   type AudioClip,
   type AudioTrack,
-} from "@/lib/project";
+} from "@composer/song";
 import { arrangementRows } from "./arrangement-rows";
 import { clipActionBarSide } from "./clip-action-bar-placement";
 

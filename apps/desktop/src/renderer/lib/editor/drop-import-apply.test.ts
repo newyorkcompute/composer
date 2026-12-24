@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { DEMO_AUDIO_TRACK } from "@/lib/project/test-fixtures";
-import { createEmptyAudioTrack } from "@/lib/project";
-import type { MidiClip, Selection } from "@/lib/project";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { DEMO_AUDIO_TRACK } from "@composer/song/test-fixtures";
+import { createEmptyAudioTrack } from "@composer/song";
+import type { MidiClip, Selection } from "@composer/song";
 import { arrangementRows } from "./arrangement-rows";
 import {
   buildImportedAudioApply,

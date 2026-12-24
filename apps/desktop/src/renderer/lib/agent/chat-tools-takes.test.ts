@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE } from "@composer/desktop/shared/audio-clip-alignment";
+import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE } from "@composer/song/audio-clip-alignment";
 import {
   clipTakes,
   createEmptyAudioTrack,
@@ -7,12 +7,12 @@ import {
   DEMO_PROJECT,
   type AudioClip,
   type Project,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   createInitialStore,
   projectReducer,
   resolveProject,
-} from "@/lib/project/store";
+} from "@composer/song/store";
 import type { MatchTakeGainInput } from "@/lib/music/match-take-gain";
 import { executeChatTool } from "./chat-tools";
 

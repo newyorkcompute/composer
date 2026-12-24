@@ -1,4 +1,4 @@
-import { resolveProject, type Project, type ProjectStore, type Selection } from "@/lib/project";
+import { resolveProject, type Project, type ProjectStore, type Selection } from "@composer/song";
 
 export type ProjectContentSnapshot = {
   readonly version: number;

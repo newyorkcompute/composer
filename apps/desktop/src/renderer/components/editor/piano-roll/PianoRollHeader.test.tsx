@@ -3,7 +3,7 @@ import "../../../../test/setup-react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import type { MidiClip } from "@/lib/project";
+import type { MidiClip } from "@composer/song";
 import { PianoRollHeader } from "./PianoRollHeader";
 
 const selectedClip: MidiClip = {

@@ -3,7 +3,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { waveformCache, type WaveformCacheStatus } from "@/lib/audio/waveform-cache";
 import { drawLoopedWaveform, drawWaveform, type LoopedWaveformSegment } from "@/lib/audio/waveform-draw";
-import { isRetimed } from "@/lib/audio/clip-timing";
+import { isRetimed } from "@composer/song/clip-timing";
 import {
   getPeaksForDisplay,
   retimeWaveformPeaks,
@@ -22,8 +22,8 @@ import {
   mapClipBeatsToSourceSeconds,
   mapFileBeatsToSeconds,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
-import type { AudioClipAlignment } from "@composer/desktop/shared/audio-clip-alignment";
-import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
+import type { AudioClipAlignment } from "@composer/song/audio-clip-alignment";
+import type { ClipTiming } from "@composer/song/clip-timing-schema";
 
 const WAVEFORM_CANVAS_LEFT_VAR = "--editor-waveform-canvas-left";
 

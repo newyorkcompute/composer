@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "./music-generation-schema";
+import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "@composer/song/composition-plan";
 import { tryMapElevenLabsCompositionPlanBody } from "./music-composition-plan-mapping";
 
 describe("tryMapElevenLabsCompositionPlanBody", () => {

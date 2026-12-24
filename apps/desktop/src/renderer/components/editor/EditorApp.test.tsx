@@ -5,7 +5,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectStoreProvider } from "@/hooks/useProjectStore";
-import { DEMO_PROJECT } from "@/lib/project";
+import { DEMO_PROJECT } from "@composer/song";
 import type { OpenProjectResult } from "../../../shared/ipc";
 import { EditorApp } from "./EditorApp";
 

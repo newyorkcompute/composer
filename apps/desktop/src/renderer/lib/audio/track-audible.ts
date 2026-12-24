@@ -1,4 +1,4 @@
-import type { Project, Track, TrackGroup } from "@/lib/project";
+import type { Project, Track, TrackGroup } from "@composer/song";
 
 /** Whether a track is heard under standard mute/solo rules. A group's M and S count for its tracks. */
 export function isTrackAudible(

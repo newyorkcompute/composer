@@ -1,4 +1,4 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import {
   MAX_AGENT_ANALYSIS_JSON_CHARS,
   type AudioAnalysisResult,
@@ -8,8 +8,8 @@ import {
   isElevenLabsAudioGenerationMetadata,
   type SongMetadata,
   type WordTimestamp,
-} from "@composer/desktop/shared/music-generation-provenance";
-import type { BarRange, Project } from "@/lib/project";
+} from "@composer/song/music-generation-provenance";
+import type { BarRange, Project } from "@composer/song";
 import { findAudioClipById } from "@/lib/music/inpaint-source-stale";
 import {
   audioAnalysisCache,

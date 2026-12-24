@@ -13,7 +13,7 @@ import {
   TRACK_VOLUME_MAX_DB,
   TRACK_VOLUME_MIN_DB,
   trackVolumeDbToLinear,
-} from "@/lib/audio/track-volume";
+} from "@composer/song/track-volume";
 import { TrackLevelMeter } from "../TrackLevelMeter";
 
 function stopRowOverlay(event: { stopPropagation: () => void }) {

@@ -2,7 +2,7 @@
 import "../../../test/setup-react";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { addClipTake, DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@/lib/project";
+import { addClipTake, DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@composer/song";
 import { AudioEditorTakes } from "./AudioEditorTakes";
 
 const { chat, dispatch } = vi.hoisted(() => ({

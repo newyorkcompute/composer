@@ -1,7 +1,7 @@
 import { detectAudioSignature } from "@composer/desktop/shared/import-file-signatures";
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
-import type { MusicGenerationSuccessMetadata } from "@composer/desktop/shared/music-generation-provenance";
+import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 import {
   LYRIA_CLIP_MAX_MS,
   LYRIA_CLIP_MODEL_ID,

@@ -11,8 +11,8 @@ import {
 } from "@/components/ui/tooltip";
 import { pitchRangeLabel } from "@/lib/editor/piano-roll";
 import type { QuantizeFeel } from "@/lib/editor/piano-roll-note-edit";
-import { SNAP_GRIDS, type SnapMode } from "@/lib/editor/snap-grid";
-import type { MidiClip } from "@/lib/project";
+import { SNAP_GRIDS, type SnapMode } from "@composer/song/snap-grid";
+import type { MidiClip } from "@composer/song";
 import { ZoomGroup } from "../ZoomGroup";
 import { PIANO_GESTURE_HELP } from "./piano-roll-ui";
 import { QuantizeControls } from "./QuantizeControls";

@@ -1,11 +1,11 @@
 "use client";
 
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useMemo, type ReactNode } from "react";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import { waveformCache } from "@/lib/audio/waveform-cache";
-import type { AudioClip } from "@/lib/project";
+import type { AudioClip } from "@composer/song";
 import { cn } from "@/lib/utils";
 import { AudioEditorClipContent } from "./AudioEditorClipContent";
 import { AudioEditorHeader } from "./AudioEditorHeader";
@@ -16,7 +16,7 @@ import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import { findTrackHeaderAccentColor } from "@/lib/editor/track-accent-color";
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
   isGeneratedInpaintEligibleClip,
   resolveInpaintTargetForClip,

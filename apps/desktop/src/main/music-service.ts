@@ -30,10 +30,10 @@ import {
 import {
   musicGenerationRequestSchema,
   musicPlanRequestSchema,
-  type CompositionPlan,
   type MusicGenerationRequest,
   type MusicPlanRequest,
 } from "@composer/desktop/shared/music-generation-schema";
+import { type CompositionPlan } from "@composer/song/composition-plan";
 import {
   musicInpaintRequestSchema,
   type MusicInpaintConfirmationRequiredEnvelope,
@@ -77,9 +77,11 @@ import { normalizeMusicLocalError } from "./music-local-errors";
 import {
   ELEVENLABS_MUSIC_MODEL_ID,
   ELEVENLABS_MUSIC_OUTPUT_FORMAT,
-  extractMusicGenerationResponseMetadata,
   type MusicGenerationSuccessMetadata,
-} from "@composer/desktop/shared/music-generation-provenance";
+} from "@composer/song/music-generation-provenance";
+import {
+  extractMusicGenerationResponseMetadata,
+} from "@composer/desktop/shared/music-response-headers";
 import {
   calculateComposeTimeoutMs,
   calculatePlanDraftTimeoutMs,
@@ -92,7 +94,7 @@ import {
   mergeDetailedStreamProviderSongId,
   type DetailedStreamSongMetadata,
 } from "./music-detailed-stream-parser";
-import type { SongMetadata } from "@composer/desktop/shared/music-generation-provenance";
+import type { SongMetadata } from "@composer/song/music-generation-provenance";
 import type { MusicFinetuneSelection } from "@composer/desktop/shared/music-finetune-schema";
 import {
   finetuneSelectionToProviderFields,

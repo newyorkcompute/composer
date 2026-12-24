@@ -1,4 +1,4 @@
-import type { NoteName, ScaleName } from "@/lib/project";
+import type { NoteName, ScaleName } from "@composer/song";
 
 export const SCALE_INTERVALS: Record<ScaleName, readonly number[]> = {
   major: [0, 2, 4, 5, 7, 9, 11],

@@ -3,7 +3,7 @@ import {
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   reconcileAudioStemSeparationTarget,
   resolveStemSeparationClipId,

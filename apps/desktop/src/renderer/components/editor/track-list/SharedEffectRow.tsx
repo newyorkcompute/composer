@@ -1,6 +1,6 @@
 "use client";
 
-import type { SharedEffect, StoreAction } from "@/lib/project";
+import type { SharedEffect, StoreAction } from "@composer/song";
 import { ChannelRow, type ChannelRowProps } from "./ChannelRow";
 import { RowMixButton } from "./RowButtons";
 

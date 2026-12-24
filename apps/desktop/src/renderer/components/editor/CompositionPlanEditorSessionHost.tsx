@@ -12,8 +12,8 @@ import {
   createInitialEditorSession,
   type PlanEditorMountSource,
 } from "@/hooks/useCompositionPlanEditorState";
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
-import type { Project } from "@/lib/project";
+import type { CompositionPlan } from "@composer/song/composition-plan";
+import type { Project } from "@composer/song";
 import { CompositionPlanEditor } from "./CompositionPlanEditor";
 
 export interface CompositionPlanEditorSessionHostProps {

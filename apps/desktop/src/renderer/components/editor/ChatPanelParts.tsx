@@ -15,7 +15,7 @@ import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separatio
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import { messageText } from "@/lib/agent/chat-retry";
 import { readToolStep } from "@/lib/agent/tool-parts";
-import type { Track } from "@/lib/project";
+import type { Track } from "@composer/song";
 import { AGENT_AVAILABILITY_MESSAGE_ID } from "./AgentAvailabilityBanner";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMessageActions } from "./ChatMessageActions";

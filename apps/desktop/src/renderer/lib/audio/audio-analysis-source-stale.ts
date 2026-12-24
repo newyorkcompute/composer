@@ -1,6 +1,6 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
-import type { BarRange } from "@/lib/project";
-import type { AudioClip, Project } from "@/lib/project";
+import { barBeats } from "@composer/song/time-signature";
+import type { BarRange } from "@composer/song";
+import type { AudioClip, Project } from "@composer/song";
 
 export interface AudioAnalysisSourceSnapshot {
   clipId: string;

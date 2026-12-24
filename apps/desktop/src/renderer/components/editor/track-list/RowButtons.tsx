@@ -2,7 +2,7 @@
 
 import { TrackDevicesButton, TrackMixButton } from "@/components/ui/editor-chrome";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { activeInserts, type TrackInserts } from "@composer/desktop/shared/track-inserts";
+import { activeInserts, type TrackInserts } from "@composer/song/track-inserts";
 
 function stopRowOverlay(event: { stopPropagation: () => void }) {
   event.stopPropagation();

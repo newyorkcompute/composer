@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createEmptyAudioTrack, DEMO_PROJECT } from "@/lib/project";
-import type { Project } from "@/lib/project";
+import { createEmptyAudioTrack, DEMO_PROJECT } from "@composer/song";
+import type { Project } from "@composer/song";
 import { BounceCancelledError, bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, dedupeBounceEffectWarnings, getStemBounceConcurrency, prepareEventSources, sanitizeStemFilePart, scheduleAudioEvents, scheduleMidiEvents, summarizeBounceEffectWarnings } from "./bounce-engine";
 import {
   getTrackInsertWarnings,
@@ -14,8 +14,8 @@ import { buildBounceSchedule } from "./bounce-schedule";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import { audioLookaheadScheduleEvent } from "./playback-schedule";
 import { timingWithinLiveBounceParity } from "@composer/desktop/shared/audio-clip-playback-timing";
-import { createDefaultTrackInserts, createTrackInsert } from "@composer/desktop/shared/track-inserts";
-import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createDefaultTrackInserts, createTrackInsert } from "@composer/song/track-inserts";
+import { createDefaultTrackAutomation } from "@composer/song/track-automation";
 
 const bounceToneState = vi.hoisted(() => ({
   Offline: vi.fn(),

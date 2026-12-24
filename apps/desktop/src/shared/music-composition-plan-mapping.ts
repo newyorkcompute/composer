@@ -2,7 +2,7 @@ import {
   compositionPlanSchema,
   normalizeCompositionPlanChunks,
   type CompositionPlan,
-} from "./music-generation-schema";
+} from "@composer/song/composition-plan";
 
 type ElevenLabsGenerationChunk = {
   text?: unknown;

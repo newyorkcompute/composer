@@ -6,7 +6,7 @@ import {
   EMPTY_PROJECT,
   projectReducer,
   type Project,
-} from "@/lib/project";
+} from "@composer/song";
 import { arrangementRows, resolveTrackDrop } from "./arrangement-rows";
 
 /** Kick and Snare in Drums, between Keys and Bass. */

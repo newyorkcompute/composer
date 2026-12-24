@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createGenerationCompositionPlan } from "./music-generation-schema";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import { parseDetailedStreamProviderError } from "./music-detailed-stream-provider-error";
 
 const API_KEY = "sk-test-api-key-1234567890";

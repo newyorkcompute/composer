@@ -5,8 +5,8 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { createMenuController } from "@/components/ui/menu";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import type { Track, TrackId } from "@/lib/project";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import type { Track, TrackId } from "@composer/song";
 import {
   ClipLaneContextMenu,
   type LaneContextMenuState,

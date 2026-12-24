@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
-import type { AudioClip } from "@/lib/project";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
+import type { AudioClip } from "@composer/song";
 import type { ClipBlockProps } from "./ClipBlock";
 import { clipBlockPropsAreEqual } from "./clip-block-memo";
 

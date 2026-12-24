@@ -1,20 +1,18 @@
 import { musicLayerPromptSchema, musicLayerVoiceSchema } from "./music-layer-schema";
-import { TIME_SIGNATURE_LABELS } from "./time-signature";
+import { TIME_SIGNATURE_LABELS } from "@composer/song/time-signature";
 import {
   LYRIA_MUSIC_PROVIDER_CAPABILITIES,
   LYRIA_SONG_MIN_MS,
 } from "./music-provider";
 import { z } from "zod";
 
-import {
-  MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH,
-  musicLyricsSchema,
-} from "./music-generation-schema";
+import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "@composer/song/composition-plan";
+import { musicLyricsSchema } from "./music-generation-schema";
 import { boundedNameSchema } from "./agent-bounds";
-import { INSTRUMENT_IDS } from "./instruments";
-import { NOTE_NAMES } from "./music-theory";
-import { MASTER_CHANNEL_ID } from "./mix-channels";
-import { insertParamsSchema } from "./track-inserts";
+import { INSTRUMENT_IDS } from "@composer/song/instrument-ids";
+import { NOTE_NAMES } from "@composer/song/music-theory";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
+import { insertParamsSchema } from "@composer/song/track-inserts";
 import {
   barRangeSchema,
 } from "./project-context-schema";

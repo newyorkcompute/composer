@@ -3,7 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { TrackPanControl } from "@/components/ui/editor-chrome";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { formatPan } from "@/lib/audio/format-pan";
+import { formatPan } from "@composer/song/format-pan";
 
 /** Pointer travel, in pixels, from hard left to hard right. */
 const PAN_DRAG_RANGE_PX = 120;

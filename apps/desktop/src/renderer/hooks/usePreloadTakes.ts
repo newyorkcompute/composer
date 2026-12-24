@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { playbackEngine } from "@/lib/audio/playback-engine";
-import { activeTakeFit, selectClipTake, type AudioClip, type ClipTake } from "@/lib/project";
+import { activeTakeFit, selectClipTake, type AudioClip, type ClipTake } from "@composer/song";
 
 /**
  * Loads the selected clip's other takes ahead of time, so switching is instant while

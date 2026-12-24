@@ -1,6 +1,6 @@
 "use client";
 
-import { barBeats, timeSignatureLabel } from "@composer/desktop/shared/time-signature";
+import { barBeats, timeSignatureLabel } from "@composer/song/time-signature";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -27,8 +27,8 @@ import { projectWindowTitle } from "@/lib/editor/project-window-title";
 import type { RecordingKind } from "@/lib/editor/record-apply";
 import { transportBeatDigits } from "@/lib/editor/transport-readout";
 import { playbackEngine } from "@/lib/audio/playback-engine";
-import { compactScaleLabel, scaleLabel } from "@/lib/music/scale-labels";
-import { barsToBeats, type TimeSignature } from "@/lib/project";
+import { compactScaleLabel, scaleLabel } from "@composer/song/scale-labels";
+import { barsToBeats, type TimeSignature } from "@composer/song";
 import {
   TransportBounceProgress,
   TransportBrowserToggle,
@@ -37,7 +37,7 @@ import {
   TransportProjectStatus,
 } from "./TransportBarSections";
 
-import { shouldAutoApplyAudio } from "@/lib/project/preview-apply";
+import { shouldAutoApplyAudio } from "@composer/song/preview-apply";
 
 interface TransportBarProps {
   composerOpen: boolean;

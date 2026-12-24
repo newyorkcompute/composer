@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import type { Project } from "@/lib/project";
+import type { Project } from "@composer/song";
 import { resolvePianoRollAuditionTrackId } from "@/lib/editor/piano-roll-audition";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 

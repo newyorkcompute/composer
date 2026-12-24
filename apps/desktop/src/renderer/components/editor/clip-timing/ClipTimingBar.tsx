@@ -1,12 +1,12 @@
 "use client";
 
 import { ArrowLeftRight } from "lucide-react";
-import type { TimeSignature } from "@composer/desktop/shared/time-signature";
+import type { TimeSignature } from "@composer/song/time-signature";
 import { Button } from "@/components/ui/button";
 import { Slider } from "@/components/ui/slider";
 import type { ClipTimingEdits } from "@/hooks/useClipTiming";
 import type { ClipTimingZoom } from "@/hooks/useClipTimingZoom";
-import { isMoved, isRetimed } from "@/lib/audio/clip-timing";
+import { isMoved, isRetimed } from "@composer/song/clip-timing";
 import { hitPlace, type ClipTimeline } from "@/lib/editor/clip-timeline";
 import { cn } from "@/lib/utils";
 import { ZoomGroup } from "../ZoomGroup";

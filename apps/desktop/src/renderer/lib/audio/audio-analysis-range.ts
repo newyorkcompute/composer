@@ -1,10 +1,10 @@
 import type { AudioAnalysisResult } from "@composer/desktop/shared/audio-analysis-schema";
-import { transposeNoteName } from "@composer/desktop/shared/music-theory";
+import { transposeNoteName } from "@composer/song/music-theory";
 import {
   forwardSourceOffsetBeats,
   type AudioClip,
   type BarRange,
-} from "@/lib/project";
+} from "@composer/song";
 
 export const MIN_ANALYSIS_DURATION_SECONDS = 0.05;
 

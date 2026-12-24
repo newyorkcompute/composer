@@ -7,7 +7,7 @@ import type {
   StoreAction,
   Track,
   TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import type { AutomationLaneUiSnapshot } from "@/lib/editor/automation-lane-ui-store";
 
 export type TrackRowDensity = "compact" | "default" | "spacious";

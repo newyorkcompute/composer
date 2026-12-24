@@ -1,4 +1,4 @@
-import type { MidiNote } from "@/lib/project";
+import type { MidiNote } from "@composer/song";
 import { PIANO_HIGH_PITCH, PIANO_LOW_PITCH, PIANO_SNAP_BEATS } from "./piano-roll";
 import {
   applyMoveEdit,

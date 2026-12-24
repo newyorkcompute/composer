@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createDefaultTrackInserts } from '@composer/desktop/shared/track-inserts';
-import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
+import { createDefaultTrackInserts } from "@composer/song/track-inserts";
+import { createDefaultTrackAutomation } from "@composer/song/track-automation";
 
-import { createEmptyAudioTrack } from "@/lib/project";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { DEFAULT_AUDIO_CLIP_FIELDS, type Project } from "@/lib/project/types";
+import { createEmptyAudioTrack } from "@composer/song";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { DEFAULT_AUDIO_CLIP_FIELDS, type Project } from "@composer/song/types";
 import {
   buildChatContextRefs,
   chatContextRefKey,

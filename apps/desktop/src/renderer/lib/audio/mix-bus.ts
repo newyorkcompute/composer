@@ -1,6 +1,6 @@
 import * as Tone from "tone";
-import type { SharedEffect } from "@/lib/project";
-import type { TrackInserts } from "@composer/desktop/shared/track-inserts";
+import type { SharedEffect } from "@composer/song";
+import type { TrackInserts } from "@composer/song/track-inserts";
 import { rampParam } from "./insert-nodes";
 import { TrackInsertChain, type TrackInsertChainOptions } from "./track-insert-chain";
 

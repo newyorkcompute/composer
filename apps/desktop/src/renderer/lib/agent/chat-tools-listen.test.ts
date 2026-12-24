@@ -7,8 +7,8 @@ import {
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
   type Project,
-} from "@/lib/project";
-import { createInitialStore } from "@/lib/project/store";
+} from "@composer/song";
+import { createInitialStore } from "@composer/song/store";
 
 const { bounceProjectToWav } = vi.hoisted(() => ({
   bounceProjectToWav: vi.fn(),

@@ -3,7 +3,7 @@
 import { Check, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import type { PreviewTransaction } from "@/lib/project";
+import type { PreviewTransaction } from "@composer/song";
 
 interface ChatPreviewControlsProps {
   preview: PreviewTransaction;

@@ -6,7 +6,7 @@ import {
   getTrackReorderPreviewSnapshot,
   resetTrackReorderPreviewStoreForTests,
 } from "@/lib/editor/track-reorder-ui-store";
-import { DEMO_PROJECT } from "@/lib/project";
+import { DEMO_PROJECT } from "@composer/song";
 import { useTrackReorder } from "./useTrackReorder";
 
 vi.mock("@/lib/editor/track-reorder-overlay", () => ({

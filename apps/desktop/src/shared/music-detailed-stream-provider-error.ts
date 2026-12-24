@@ -1,6 +1,6 @@
 import { tryMapElevenLabsCompositionPlanBody } from "./music-composition-plan-mapping";
-import type { CompositionPlan } from "./music-generation-schema";
-import { MAX_PROVIDER_ID_LENGTH } from "./music-generation-provenance";
+import type { CompositionPlan } from "@composer/song/composition-plan";
+import { MAX_PROVIDER_ID_LENGTH } from "@composer/song/music-generation-provenance";
 
 const MAX_PROVIDER_ERROR_MESSAGE_LENGTH = 2_000;
 const MAX_PROMPT_SUGGESTION_LENGTH = 4_000;

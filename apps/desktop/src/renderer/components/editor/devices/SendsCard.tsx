@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { playbackEngine } from "@/lib/audio/playback-engine";
-import type { StoreAction } from "@/lib/project";
+import type { StoreAction } from "@composer/song";
 import { DeviceParamSlider } from "./DeviceParamSlider";
 
 export type Send = {

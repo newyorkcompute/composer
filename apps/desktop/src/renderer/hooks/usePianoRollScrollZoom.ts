@@ -23,7 +23,7 @@ import {
   HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
   isTimeZoomWheelEvent,
 } from "@/lib/editor/zoom";
-import type { MidiClip } from "@/lib/project";
+import type { MidiClip } from "@composer/song";
 
 export type UsePianoRollScrollZoomOptions = {
   gridScrollRef: RefObject<HTMLDivElement | null>;

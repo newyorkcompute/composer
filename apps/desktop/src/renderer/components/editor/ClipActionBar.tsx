@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Plus, SlidersHorizontal } from "lucide-react";
 import { Toolbar, ToolbarButton, ToolbarSeparator } from "@ui-sdk/react/toolbar";
-import { formatBars } from "@composer/desktop/shared/format-bars";
+import { formatBars } from "@composer/song/format-bars";
 import { Button } from "@/components/ui/button";
 import {
   Menu,
@@ -34,7 +34,7 @@ import {
   takeChoice,
   type AudioClip,
   type MidiClip,
-} from "@/lib/project";
+} from "@composer/song";
 import { useAudioEditorSelection } from "./useAudioEditorSelection";
 
 interface ClipActionBarProps {

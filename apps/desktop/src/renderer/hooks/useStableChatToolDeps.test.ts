@@ -3,8 +3,8 @@ import "../../test/setup-react";
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { createInitialStore } from "@/lib/project/store";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { createInitialStore } from "@composer/song/store";
 import { useStableChatToolDeps } from "./useStableChatToolDeps";
 
 describe("useStableChatToolDeps", () => {

@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { DEMO_PROJECT } from "../renderer/lib/project";
+import { DEMO_PROJECT } from "@composer/song";
 import { UNDONE_CHECKPOINT_ID, type StoredChat } from "../shared/chat-file";
 import { ChatStore } from "./chat-store";
 

@@ -30,7 +30,7 @@ import {
   FINETUNE_CREATE_TIMEOUT_MS,
   FINETUNE_REQUEST_TIMEOUT_MS,
 } from "@composer/desktop/shared/music-finetune-constants";
-import { ELEVENLABS_MUSIC_MODEL_ID } from "@composer/desktop/shared/music-generation-provenance";
+import { ELEVENLABS_MUSIC_MODEL_ID } from "@composer/song/music-generation-provenance";
 import {
   FinetuneTrainingValidationError,
   validateFinetuneTrainingFiles,

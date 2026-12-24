@@ -1,9 +1,9 @@
-import type { TrackAutomationTarget } from "./automation-targets";
-import { clampAutomationTargetValue } from "./automation-targets";
+import type { TrackAutomationTarget } from "@composer/song/automation-targets";
+import { clampAutomationTargetValue } from "@composer/song/automation-targets";
 import {
   AUTOMATION_BEAT_EPSILON,
   type TrackAutomationLane,
-} from "./track-automation";
+} from "@composer/song/track-automation";
 
 export type AutomationDisplayVertex = {
   beat: number;

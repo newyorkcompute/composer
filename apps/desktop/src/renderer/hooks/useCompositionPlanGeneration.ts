@@ -14,7 +14,7 @@ import {
   validateGenerationOnlyPlan,
 } from "@composer/desktop/shared/composition-plan-editor-model";
 import type { CompositionPlanEditorSourceKind } from "@composer/desktop/shared/composition-plan-editor-model";
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
   cancelMusicRequest,
   invokeMusicPlan,

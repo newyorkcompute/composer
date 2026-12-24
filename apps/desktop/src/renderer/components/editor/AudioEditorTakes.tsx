@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { usePreviewActions } from "@/hooks/PreviewActionsProvider";
 import { useProjectStore } from "@/hooks/useProjectStore";
-import { activeTakeFit, clipTakes, type AudioClip } from "@/lib/project";
+import { activeTakeFit, clipTakes, type AudioClip } from "@composer/song";
 
 interface AudioEditorTakesProps {
   clip: AudioClip;

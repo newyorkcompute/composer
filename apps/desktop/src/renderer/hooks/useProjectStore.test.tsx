@@ -4,7 +4,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { OpenProjectResult } from "../../shared/ipc";
-import { DEMO_PROJECT, EMPTY_PROJECT } from "@/lib/project";
+import { DEMO_PROJECT, EMPTY_PROJECT } from "@composer/song";
 import {
   ProjectStoreProvider,
   useProjectStore,

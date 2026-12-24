@@ -3,8 +3,8 @@ import "../../../test/setup-react";
 import { render, cleanup, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
-import type { AudioClip, MidiClip } from "@/lib/project";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
+import type { AudioClip, MidiClip } from "@composer/song";
 import { ClipBlock } from "./ClipBlock";
 
 vi.mock("./AudioClipWaveform", () => ({

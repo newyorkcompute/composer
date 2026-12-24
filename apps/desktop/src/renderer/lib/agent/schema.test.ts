@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import type { Project } from "@/lib/project";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import type { Project } from "@composer/song";
 import { buildCompactProjectContext } from "@/lib/agent/context";
 import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
 import { parseAgentStreamRequest } from "@composer/desktop/shared/agent-chat";

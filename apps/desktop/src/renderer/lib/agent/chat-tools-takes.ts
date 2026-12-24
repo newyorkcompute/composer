@@ -1,4 +1,4 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { buildGenerationSuccessMetadata } from "@/lib/music/audio-generation-preview";
 import {
@@ -15,9 +15,9 @@ import {
   sourceDurationForAudioClip,
   type AudioClip,
   type BarRange,
-} from "@/lib/project";
+} from "@composer/song";
 import { findAudioClipById } from "@/lib/music/inpaint-source-stale";
-import { assembleClipGenerationMetadata } from "@composer/desktop/shared/music-generation-provenance";
+import { assembleClipGenerationMetadata } from "@composer/song/music-generation-provenance";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 
 /** Matches a take's loudness, adds it to its clip and describes the result. */

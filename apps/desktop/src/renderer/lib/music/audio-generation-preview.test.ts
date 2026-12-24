@@ -1,15 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import {
   createEmptyAudioTrack,
   DEMO_PROJECT,
   type Project,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   buildAudioGenerationResult,
   resolveAudioGenerationBarRange,
 } from "./audio-generation-preview";
-import { beatsToDurationSeconds } from "@composer/desktop/shared/audio-clip-alignment";
+import { beatsToDurationSeconds } from "@composer/song/audio-clip-alignment";
 
 const REQUEST_ID = "00000000-0000-4000-8000-000000000001";
 

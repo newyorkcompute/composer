@@ -4,8 +4,8 @@ import {
   evaluateAutomationAtBeat,
   MAX_AUTOMATION_POINTS_PER_LANE,
   MAX_AUTOMATION_SCHEDULE_POINTS,
-} from "@composer/desktop/shared/track-automation";
-import type { Track } from "@/lib/project/types";
+} from "@composer/song/track-automation";
+import type { Track } from "@composer/song/types";
 import {
   applyTrackAutomationSchedule,
   evaluateCapturedAutomationAtTime,

@@ -28,7 +28,7 @@ import {
   nextNumberedTrackName,
   unusedTrackIds,
   type TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import { useAutomationLaneUi } from "@/hooks/useAutomationLaneUi";
 import { resetAutomationLaneUiForProject } from "@/lib/editor/automation-lane-ui-store";
 import { GroupRow } from "./track-list/GroupRow";

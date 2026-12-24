@@ -11,8 +11,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createProjectFile } from "../shared/project-file";
-import { DEMO_PROJECT } from "../renderer/lib/project";
+import { createProjectFile } from "@composer/song/project-file";
+import { DEMO_PROJECT } from "@composer/song";
 import {
   backupExistingProjectDocument,
   createManualBackupFilename,

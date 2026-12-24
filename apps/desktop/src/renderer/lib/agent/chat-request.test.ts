@@ -4,7 +4,7 @@ import {
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
   type AudioClip,
-} from "@/lib/project";
+} from "@composer/song";
 import { addLayerRequest, layerBarRange } from "./chat-request";
 
 const clip = (startBeat: number, durationBeats: number): AudioClip => ({

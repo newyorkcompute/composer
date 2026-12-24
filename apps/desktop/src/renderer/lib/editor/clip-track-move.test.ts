@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { AudioClip, MidiClip } from "@/lib/project";
-import { createEmptyMidiTrack } from "@/lib/project/helpers";
-import { DEMO_AUDIO_TRACK } from "@/lib/project/test-fixtures";
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
-import type { ClipGroupItem, DestinationTrackRef } from "./clip-edit";
+import type { AudioClip, MidiClip } from "@composer/song";
+import { createEmptyMidiTrack } from "@composer/song/helpers";
+import { DEMO_AUDIO_TRACK } from "@composer/song/test-fixtures";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
+import type { ClipGroupItem, DestinationTrackRef } from "@composer/song/clip-edit";
 import {
   applyClipGroupTrackOffset,
   buildClipGroupArrangementMove,

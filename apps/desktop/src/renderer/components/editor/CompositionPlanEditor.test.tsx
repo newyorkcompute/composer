@@ -5,7 +5,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import {
   compositionPlanEditorReducer,
   createEditorSession,
@@ -14,8 +14,8 @@ import {
 } from "@composer/desktop/shared/composition-plan-editor-model";
 import { CompositionPlanEditor } from "./CompositionPlanEditor";
 import { CompositionPlanEditorSessionHost } from "./CompositionPlanEditorSessionHost";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { createInitialStore } from "@/lib/project/store";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { createInitialStore } from "@composer/song/store";
 
 const invokeMusicGenerate = vi.fn();
 

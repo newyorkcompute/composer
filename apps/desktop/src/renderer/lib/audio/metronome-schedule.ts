@@ -2,7 +2,7 @@ import {
   barBeats,
   countedBeatLength,
   type TimeSignature,
-} from "@composer/desktop/shared/time-signature";
+} from "@composer/song/time-signature";
 
 const CLICK_BEAT_EPSILON = 1e-4;
 

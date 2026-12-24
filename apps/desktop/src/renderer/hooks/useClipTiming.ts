@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
+import type { ClipTiming } from "@composer/song/clip-timing-schema";
 import {
   addHit,
   isMoved,
@@ -10,10 +10,10 @@ import {
   resetHit,
   tightenHits,
   untouchedTiming,
-} from "@/lib/audio/clip-timing";
+} from "@composer/song/clip-timing";
 import { findFileHits, type FileHits } from "@/lib/audio/file-hits";
 import type { ClipTimeline } from "@/lib/editor/clip-timeline";
-import type { AudioClip } from "@/lib/project";
+import type { AudioClip } from "@composer/song";
 
 /** Undefined while the file is searched, and null when it could not be read. */
 function useFileHits(assetPath: string): FileHits | null | undefined {

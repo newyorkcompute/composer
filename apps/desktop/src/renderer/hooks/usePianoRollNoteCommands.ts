@@ -8,7 +8,7 @@ import {
   type Project,
   type StoreAction,
   type TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import { pointToPitch } from "@/lib/editor/piano-roll";
 import {
   getActiveEditingSurface,
@@ -35,7 +35,7 @@ import {
   type PianoRollNoteClipboard,
   type QuantizeFeel,
 } from "@/lib/editor/piano-roll-note-edit";
-import { SNAP_GRIDS, type SnapMode } from "@/lib/editor/snap-grid";
+import { SNAP_GRIDS, type SnapMode } from "@composer/song/snap-grid";
 
 type UsePianoRollNoteCommandsOptions = {
   project: Project;

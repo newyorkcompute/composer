@@ -25,7 +25,7 @@ import {
   type PreviewActionError,
 } from "@/lib/preview/preview-actions";
 import { nextPreviewManifestSyncToken } from "@/lib/preview/preview-manifest-sync-token";
-import { shouldAutoApplyAudio } from "@/lib/project/preview-apply";
+import { shouldAutoApplyAudio } from "@composer/song/preview-apply";
 import { useProjectStore } from "@/hooks/useProjectStore";
 
 const MANIFEST_SYNC_DEBOUNCE_MS = 300;

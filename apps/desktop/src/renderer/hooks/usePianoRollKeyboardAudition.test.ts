@@ -2,8 +2,8 @@
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { Project } from "@/lib/project";
-import { DEMO_PROJECT } from "@/lib/project";
+import type { Project } from "@composer/song";
+import { DEMO_PROJECT } from "@composer/song";
 import { usePianoRollKeyboardAudition } from "./usePianoRollKeyboardAudition";
 
 const { auditionMidiNoteOn, auditionMidiNoteOff } = vi.hoisted(() => ({

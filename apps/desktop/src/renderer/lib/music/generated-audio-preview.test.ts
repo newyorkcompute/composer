@@ -2,11 +2,11 @@
 import "../../../test/setup-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { createGenerationCompositionPlan } from "@composer/desktop/shared/music-generation-schema";
-import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE, type BeatDetectionEvidence } from "@composer/desktop/shared/audio-clip-alignment";
-import { DEMO_PROJECT, createEmptyAudioTrack, DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project";
-import { createInitialStore, projectReducer } from "@/lib/project/store";
-import type { ProjectPatch, StoreAction } from "@/lib/project";
+import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
+import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE, type BeatDetectionEvidence } from "@composer/song/audio-clip-alignment";
+import { DEMO_PROJECT, createEmptyAudioTrack, DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song";
+import { createInitialStore, projectReducer } from "@composer/song/store";
+import type { ProjectPatch, StoreAction } from "@composer/song";
 import { placeGeneratedAudioPreview } from "./generated-audio-preview";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import { detectGeneratedAudioBeatEvidence } from "./generated-audio-beat-detection";

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { OpenProjectResult } from "@composer/desktop/shared/ipc";
 
-import { DEMO_PROJECT } from "./demo";
+import { DEMO_PROJECT } from "@composer/song/demo";
 import {
   bootstrapProjectSession,
   resetBootstrapProjectSessionForTests,

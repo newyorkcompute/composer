@@ -1,6 +1,6 @@
 "use client";
 
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { playbackEngine } from "@/lib/audio/playback-engine";
 import {
@@ -19,7 +19,7 @@ import {
   type ClipGroupItem,
   type DestinationTrackRef,
   type SnapMode,
-} from "@/lib/editor/clip-edit";
+} from "@composer/song/clip-edit";
 import {
   domElementToEditorKeyboardNode,
   shouldHandleArrangementClipKey,
@@ -36,7 +36,7 @@ import {
   type ProjectPatch,
   type ProjectStore,
   type TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectStore } from "./useProjectStore";
 

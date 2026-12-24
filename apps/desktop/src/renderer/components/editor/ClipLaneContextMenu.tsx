@@ -7,7 +7,7 @@ import {
   MenuSeparator,
   type MenuController,
 } from "@/components/ui/menu";
-import type { BarRange, Track, TrackId } from "@/lib/project";
+import type { BarRange, Track, TrackId } from "@composer/song";
 import {
   resolveAudioGenerationBarRange,
   type AudioGenerationTarget,

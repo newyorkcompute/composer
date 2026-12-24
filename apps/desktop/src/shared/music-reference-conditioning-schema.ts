@@ -1,10 +1,8 @@
 import { z } from "zod";
-import { audioAssetPathSchema } from "./project-file";
-import {
-  MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH,
-  musicRequestIdSchema,
-} from "./music-generation-schema";
-import { MAX_PROVIDER_ID_LENGTH } from "./music-generation-provenance";
+import { audioAssetPathSchema } from "@composer/song/project-file";
+import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "@composer/song/composition-plan";
+import { musicRequestIdSchema } from "./music-generation-schema";
+import { MAX_PROVIDER_ID_LENGTH } from "@composer/song/music-generation-provenance";
 import {
   MAX_CONDITIONING_REFERENCE_RANGE_MS,
   MAX_REFERENCE_CONDITIONING_OUTPUT_MS,

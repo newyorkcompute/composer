@@ -1,4 +1,4 @@
-import type { AudioClip, MidiClip } from "@/lib/project";
+import type { AudioClip, MidiClip } from "@composer/song";
 import { rowOfTrack, trackAtRow, type ArrangementRow } from "./arrangement-rows";
 
 /** About as wide as the bar gets, so it can avoid covering another clip. */

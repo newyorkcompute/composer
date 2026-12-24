@@ -2,7 +2,7 @@ import * as Tone from "tone";
 import { liveAudioContext } from "./live-audio-context";
 import { LOOKAHEAD_SECONDS } from "./lookahead-limiter";
 import limiterWorkletUrl from "./master-limiter.worklet?worker&url";
-import { MAX_TRACK_INSERTS, type TrackInserts } from "@composer/desktop/shared/track-inserts";
+import { MAX_TRACK_INSERTS, type TrackInserts } from "@composer/song/track-inserts";
 import {
   COMPRESSOR_LATENCY_SECONDS,
   insertLatencySeconds,

@@ -6,7 +6,7 @@ import {
   BPM_OCTAVE_MATCH_TOLERANCE,
   UNAVAILABLE_BEAT_DETECTION_EVIDENCE,
   type BeatDetectionEvidence,
-} from "@composer/desktop/shared/audio-clip-alignment";
+} from "@composer/song/audio-clip-alignment";
 import {
   audioAnalysisCache,
   createAudioAnalysisRequestKey,

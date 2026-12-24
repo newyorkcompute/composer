@@ -5,7 +5,7 @@ import {
   type AudioClip,
   type MidiClip,
   type Project,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   clipScheduleWindowsForPlayback,
   resolvePlaybackStartBeat,

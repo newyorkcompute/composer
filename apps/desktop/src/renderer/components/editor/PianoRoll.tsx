@@ -17,8 +17,8 @@ import { usePianoRollNoteDrag } from "@/hooks/usePianoRollNoteDrag";
 import { usePianoRollVelocityDrag } from "@/hooks/usePianoRollVelocityDrag";
 import { usePianoRollScrollZoom } from "@/hooks/usePianoRollScrollZoom";
 import { usePianoRollKeyboardAudition } from "@/hooks/usePianoRollKeyboardAudition";
-import { getInstrument, resolveTrackInstrumentId } from "@/lib/audio/instruments";
-import { type MidiClip, type MidiNote } from "@/lib/project";
+import { getInstrument, resolveTrackInstrumentId } from "@composer/song/instruments";
+import { type MidiClip, type MidiNote } from "@composer/song";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { cn } from "@/lib/utils";
 

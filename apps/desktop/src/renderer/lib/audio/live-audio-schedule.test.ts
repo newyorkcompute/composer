@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { createDefaultTrackInserts } from "@composer/desktop/shared/track-inserts";
-import { createDefaultTrackAutomation } from "@composer/desktop/shared/track-automation";
-import type { AudioClip, Project } from "@/lib/project";
-import { DEMO_PROJECT } from "@/lib/project/demo";
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "@/lib/project/types";
+import { createDefaultTrackInserts } from "@composer/song/track-inserts";
+import { createDefaultTrackAutomation } from "@composer/song/track-automation";
+import type { AudioClip, Project } from "@composer/song";
+import { DEMO_PROJECT } from "@composer/song/demo";
+import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 import {
   LIVE_BOUNCE_TIMING_PARITY_TOLERANCE_MS,
   computeAudioClipPlaybackTiming,

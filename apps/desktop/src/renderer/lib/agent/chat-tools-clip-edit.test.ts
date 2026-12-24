@@ -1,8 +1,8 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { describe, expect, it, vi } from "vitest";
 
-import { DEMO_PROJECT, type MidiClip } from "@/lib/project";
-import { createInitialStore } from "@/lib/project/store";
+import { DEMO_PROJECT, type MidiClip } from "@composer/song";
+import { createInitialStore } from "@composer/song/store";
 import {
   buildClipDeletePatches,
   buildMoveClipsPatches,

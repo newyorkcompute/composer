@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { insertAutomationTarget } from "@composer/desktop/shared/automation-targets";
-import type { TrackAutomationLane } from "@composer/desktop/shared/track-automation";
-import { createTrackInsert, type TrackInsert } from "@composer/desktop/shared/track-inserts";
+import { insertAutomationTarget } from "@composer/song/automation-targets";
+import type { TrackAutomationLane } from "@composer/song/track-automation";
+import { createTrackInsert, type TrackInsert } from "@composer/song/track-inserts";
 import { buildControlSchedule, insertsAtTheirPeak, windowFrom } from "./insert-automation";
 import type { InsertControl } from "./insert-nodes";
 

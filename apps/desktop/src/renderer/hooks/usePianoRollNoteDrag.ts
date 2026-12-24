@@ -13,7 +13,7 @@ import { resolveClipDragFlushClient } from "@/lib/editor/clip-drag-flush";
 import { bindWindowPointerListeners } from "@/lib/editor/window-pointer-session";
 import { paintNoteDragPreviewStyles } from "@/lib/editor/piano-roll-drag-preview";
 import { syncNoteDragPitchAudition } from "@/lib/editor/piano-roll-audition";
-import type { MidiClip, MidiNote, Project, StoreAction } from "@/lib/project";
+import type { MidiClip, MidiNote, Project, StoreAction } from "@composer/song";
 
 type NoteDragState = {
   mode: NoteDragMode;

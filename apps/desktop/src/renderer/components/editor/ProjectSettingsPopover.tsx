@@ -4,7 +4,7 @@ import {
   parseTimeSignature,
   TIME_SIGNATURE_LABELS,
   timeSignatureLabel,
-} from "@composer/desktop/shared/time-signature";
+} from "@composer/song/time-signature";
 import {
   isValidElement,
   useId,
@@ -24,13 +24,13 @@ import { SelectField } from "@/components/ui/select-field";
 import { useDraftValue } from "@/hooks/useDraftValue";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { useTapTempo } from "@/hooks/useTapTempo";
-import { scaleLabel } from "@/lib/music/scale-labels";
+import { scaleLabel } from "@composer/song/scale-labels";
 import {
   NOTE_NAMES,
   SCALE_NAMES,
   type NoteName,
   type ScaleName,
-} from "@/lib/project";
+} from "@composer/song";
 
 function ProjectNumberField({
   label,

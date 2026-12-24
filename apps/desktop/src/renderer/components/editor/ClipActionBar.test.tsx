@@ -12,7 +12,7 @@ import {
   DEMO_PROJECT,
   type AudioClip,
   type MidiClip,
-} from "@/lib/project";
+} from "@composer/song";
 import { mockAudioClipEdits } from "../../../test/audio-clip-edits";
 import { ClipActionBar } from "./ClipActionBar";
 

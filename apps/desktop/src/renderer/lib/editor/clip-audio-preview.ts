@@ -1,9 +1,9 @@
-import type { AudioClip, ClipId } from "@/lib/project";
+import type { AudioClip, ClipId } from "@composer/song";
 import {
   audioFadeInHandleLeftPx,
   audioFadeOutHandleRightPx,
 } from "./audio-clip-control-layout";
-import { MIN_CLIP_VISUAL_WIDTH_PX } from "./clip-edit";
+import { MIN_CLIP_VISUAL_WIDTH_PX } from "./clip-geometric-preview";
 import { clipPreviewWidthStyle } from "./clip-geometric-preview";
 import { beatToPx, HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "./zoom";
 

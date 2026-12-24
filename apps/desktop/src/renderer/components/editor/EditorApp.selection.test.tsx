@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProjectStoreProvider, useProjectStore } from "@/hooks/useProjectStore";
 import { playbackEngine } from "@/lib/audio/playback-engine";
-import { createEmptyMidiTrack, type AudioClip, type MidiClip } from "@/lib/project";
+import { createEmptyMidiTrack, type AudioClip, type MidiClip } from "@composer/song";
 import { EditorApp } from "./EditorApp";
 
 // The clip commands and the outside-click hook are real here, so a

@@ -2,7 +2,7 @@
 import "../../../test/setup-react";
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
-import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@/lib/project";
+import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@composer/song";
 import { ClipCrossfades } from "./ClipCrossfades";
 
 it("marks the overlap between two clips", () => {

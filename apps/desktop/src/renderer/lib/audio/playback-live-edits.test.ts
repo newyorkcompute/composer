@@ -81,9 +81,9 @@ import {
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
   type Track,
-} from "@/lib/project";
+} from "@composer/song";
 import { CUT_FADE_SECONDS } from "@composer/desktop/shared/audio-clip-playback-timing";
-import { DEMO_PROJECT } from "@/lib/project/demo";
+import { DEMO_PROJECT } from "@composer/song/demo";
 import { playbackEngine } from "./playback-engine";
 import { PlaybackResourceCache } from "./playback-resources";
 

@@ -1,6 +1,6 @@
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import { MAX_CONTEXT_REFS } from "@composer/desktop/shared/agent-bounds";
-import { formatBarsLabel } from "@composer/desktop/shared/format-bars";
+import { formatBarsLabel } from "@composer/song/format-bars";
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import {
@@ -15,7 +15,7 @@ import {
   type MidiClip,
   type Project,
   type Track,
-} from "@/lib/project";
+} from "@composer/song";
 import { buildScopedOverview, resolveEffectiveScope } from "@/lib/agent/scoped-overview";
 
 function findClipOnProject(

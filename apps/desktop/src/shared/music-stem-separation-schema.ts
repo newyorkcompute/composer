@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { audioAssetPathSchema } from "./project-file";
+import { audioAssetPathSchema } from "@composer/song/project-file";
 import { musicRequestIdSchema } from "./music-generation-schema";
-import { MAX_PROVIDER_ID_LENGTH } from "./music-generation-provenance";
+import { MAX_PROVIDER_ID_LENGTH } from "@composer/song/music-generation-provenance";
 import { MAX_STEM_LABEL_LENGTH } from "./music-stem-separation-constants";
 
 export const musicStemSeparationRequestSchema = z

@@ -3,7 +3,7 @@
 import { useCallback, useMemo } from "react";
 import type { UIMessage } from "ai";
 
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
   createEditorSession,
   extractLatestDraftCompositionPlan,

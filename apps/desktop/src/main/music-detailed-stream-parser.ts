@@ -14,15 +14,17 @@ import {
   MAX_DETAILED_STREAM_PLAN_JSON_CHARS,
   MAX_DETAILED_STREAM_SSE_EVENT_ID_LENGTH,
   MAX_DETAILED_STREAM_SSE_EVENT_IDS,
-  MAX_DETAILED_STREAM_WAVEFORM_SAMPLES,
   MAX_DETAILED_STREAM_WORD_TIMESTAMPS,
+} from "@composer/desktop/shared/music-detailed-stream-constants";
+import {
+  MAX_DETAILED_STREAM_WAVEFORM_SAMPLES,
   MAX_SONG_METADATA_DESCRIPTION_LENGTH,
   MAX_SONG_METADATA_GENRE_COUNT,
   MAX_SONG_METADATA_GENRE_LENGTH,
   MAX_SONG_METADATA_LANGUAGE_COUNT,
   MAX_SONG_METADATA_LANGUAGE_LENGTH,
   MAX_SONG_METADATA_TITLE_LENGTH,
-} from "@composer/desktop/shared/music-detailed-stream-constants";
+} from "@composer/song/music-generation-provenance";
 import {
   mergeStreamSongMetadata,
   mergeStreamWaveformVisual,
@@ -32,8 +34,8 @@ import {
 } from "@composer/desktop/shared/music-detailed-stream-merge";
 import { parseDetailedStreamProviderError } from "@composer/desktop/shared/music-detailed-stream-provider-error";
 import { tryMapElevenLabsCompositionPlanBody } from "@composer/desktop/shared/music-composition-plan-mapping";
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
-import { wordTimestampSchema } from "@composer/desktop/shared/music-generation-provenance";
+import type { CompositionPlan } from "@composer/song/composition-plan";
+import { wordTimestampSchema } from "@composer/song/music-generation-provenance";
 import type { z } from "zod";
 
 type WordTimestamp = z.infer<typeof wordTimestampSchema>;

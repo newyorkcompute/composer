@@ -1,4 +1,4 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
   assembleClipGenerationMetadata,
@@ -6,20 +6,20 @@ import {
   parseMusicGenerationSuccessMetadata,
   type ConditioningReferenceStrength,
   type MusicGenerationSuccessMetadata,
-} from "@composer/desktop/shared/music-generation-provenance";
-import type { CompositionPlan } from "@composer/desktop/shared/music-generation-schema";
+} from "@composer/song/music-generation-provenance";
+import type { CompositionPlan } from "@composer/song/composition-plan";
 import type {
   AudioClip,
   BarRange,
   Project,
   ProjectPatch,
   TrackId,
-} from "@/lib/project";
+} from "@composer/song";
 import {
   createClipId,
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
-} from "@/lib/project";
+} from "@composer/song";
 
 export interface AudioReferenceConditioningTarget {
   clipId: string;

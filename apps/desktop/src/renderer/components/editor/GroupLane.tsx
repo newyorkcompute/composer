@@ -2,7 +2,7 @@
 
 import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
 import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
-import type { Track, TrackGroup } from "@/lib/project";
+import type { Track, TrackGroup } from "@composer/song";
 import { cn } from "@/lib/utils";
 
 const zoomedPx = (px: number) => `calc(${px}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;

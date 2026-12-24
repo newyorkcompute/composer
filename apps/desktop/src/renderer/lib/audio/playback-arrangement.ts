@@ -5,10 +5,10 @@ import {
   type MidiNote,
   type Project,
   type Track,
-} from "@/lib/project";
+} from "@composer/song";
 import { clipAudioRenderKey, resolveClipAudioRender } from "./clip-audio-render";
-import { withCrossfades, type CrossfadedAudioClip } from "./clip-crossfades";
-import { resolveTrackInstrumentId, type InstrumentId } from "./instruments";
+import { withCrossfades, type CrossfadedAudioClip } from "@composer/song/clip-crossfades";
+import { resolveTrackInstrumentId, type InstrumentId } from "@composer/song/instruments";
 import { isTrackAudible } from "./track-audible";
 
 /** One thing a clip plays, in transport time. A cycle schedules it again for each pass. */

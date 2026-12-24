@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { AgentContextRef } from "../../../shared/agent-chat";
 import { dismissChatContextRef } from "./chat-context-dismiss";
-import { DEMO_PROJECT } from "@/lib/project/demo";
+import { DEMO_PROJECT } from "@composer/song/demo";
 
 function audioClipRef(
   clipId: string,

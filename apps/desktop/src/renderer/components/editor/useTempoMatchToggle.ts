@@ -1,9 +1,9 @@
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { useCallback } from "react";
 import { useProjectStore } from "@/hooks/useProjectStore";
-import { projectEndBeat } from "@/lib/editor/clip-edit";
+import { projectEndBeat } from "@composer/song/clip-edit";
 import { tempoMatchToggle, toggleTempoMatch } from "@/lib/editor/match-loop-tempo";
-import type { AudioClip, TrackId } from "@/lib/project";
+import type { AudioClip, TrackId } from "@composer/song";
 
 /** Switches the selected clip between its original speed and the project tempo. */
 export function useTempoMatchToggle(

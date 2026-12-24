@@ -12,8 +12,8 @@ import {
   type AudioClip,
   type ProjectStore,
   type StoreAction,
-} from "@/lib/project";
-import type { SnapMode } from "@/lib/editor/clip-edit";
+} from "@composer/song";
+import type { SnapMode } from "@composer/song/clip-edit";
 
 const { hitCutBeats } = vi.hoisted(() => ({ hitCutBeats: vi.fn() }));
 vi.mock("@/lib/editor/audio-clip-slice", async (importOriginal) => ({

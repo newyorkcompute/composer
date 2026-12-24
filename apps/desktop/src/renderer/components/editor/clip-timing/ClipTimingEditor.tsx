@@ -1,13 +1,13 @@
 "use client";
 
 import { useEffect, useMemo, useRef } from "react";
-import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
-import type { TimeSignature } from "@composer/desktop/shared/time-signature";
+import type { ClipTiming } from "@composer/song/clip-timing-schema";
+import type { TimeSignature } from "@composer/song/time-signature";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
 import { useClipTiming } from "@/hooks/useClipTiming";
 import { useClipTimingZoom } from "@/hooks/useClipTimingZoom";
 import { clipTimeline } from "@/lib/editor/clip-timeline";
-import type { AudioClip } from "@/lib/project";
+import type { AudioClip } from "@composer/song";
 import { ClipTimingBar } from "./ClipTimingBar";
 import { ClipTimingView } from "./ClipTimingView";
 

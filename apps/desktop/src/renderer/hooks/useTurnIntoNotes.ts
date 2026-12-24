@@ -2,7 +2,7 @@
 
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { turnClipIntoNotes } from "@/lib/editor/clip-to-notes";
-import { findAudioClip, type ClipId, type Project, type TrackId } from "@/lib/project";
+import { findAudioClip, type ClipId, type Project, type TrackId } from "@composer/song";
 import { useProjectStore } from "./useProjectStore";
 
 /** Adds a track with the melody of an audio clip, in one undo step. */

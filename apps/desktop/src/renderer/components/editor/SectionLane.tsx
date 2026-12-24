@@ -1,6 +1,6 @@
 "use client";
 
-import { barBeats } from "@composer/desktop/shared/time-signature";
+import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Plus } from "lucide-react";
@@ -22,7 +22,6 @@ import {
 } from "@/lib/editor/editor-history-shortcut";
 import {
   barFromBeat,
-  barFromLaneClientX,
   defaultSectionInsertionColor,
   defaultSectionInsertionName,
   planSectionInsertion,
@@ -31,7 +30,8 @@ import {
   sectionReorderDropIndicatorBar,
   type SectionInsertionPlan,
   type SectionResizeEdge,
-} from "@/lib/editor/section-edit";
+} from "@composer/song/section-edit";
+import { barFromLaneClientX } from "@/lib/editor/section-pointer";
 import { bindSectionReorderOverlay } from "@/lib/editor/section-reorder-overlay";
 import { shouldHandleSectionDeleteKey } from "@/lib/editor/section-keyboard-shortcut";
 import {
@@ -45,7 +45,7 @@ import {
   type Section,
   type SectionId,
   type Selection,
-} from "@/lib/project";
+} from "@composer/song";
 
 type RenameSectionEventDetail = {
   sectionId: SectionId;

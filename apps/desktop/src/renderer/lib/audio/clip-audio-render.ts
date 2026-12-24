@@ -2,9 +2,9 @@ import {
   mapFileBeatsToSeconds,
   resolveAudioClipStretchRate,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
-import type { ClipTiming } from "@composer/desktop/shared/clip-timing";
-import type { AudioClip } from "@/lib/project";
-import { clipTimingKey, isRetimed } from "./clip-timing";
+import type { ClipTiming } from "@composer/song/clip-timing-schema";
+import type { AudioClip } from "@composer/song";
+import { clipTimingKey, isRetimed } from "@composer/song/clip-timing";
 import { retimeAudioBuffer } from "./retime-audio-buffer";
 import { stretchAudioBuffer } from "./stretch-audio-buffer";
 

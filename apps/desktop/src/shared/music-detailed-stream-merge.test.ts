@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   MAX_DETAILED_STREAM_WAVEFORM_SAMPLES,
-  MAX_DETAILED_STREAM_WORD_TIMESTAMPS,
   MAX_SONG_METADATA_GENRE_COUNT,
   MAX_SONG_METADATA_LANGUAGE_COUNT,
-} from "./music-detailed-stream-constants";
+} from "@composer/song/music-generation-provenance";
+import { MAX_DETAILED_STREAM_WORD_TIMESTAMPS } from "./music-detailed-stream-constants";
 import {
   mergeStreamSongMetadata,
   mergeStreamWaveformVisual,

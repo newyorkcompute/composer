@@ -24,12 +24,12 @@ import {
 import {
   createProjectFile,
   parseProjectFile,
-} from "../shared/project-file";
+} from "@composer/song/project-file";
 import {
   DEFAULT_PROJECT_VIEW_STATE,
   type ProjectViewState,
 } from "../shared/project-view-state";
-import type { Project } from "../renderer/lib/project";
+import type { Project } from "@composer/song";
 import type {
   ImportedAudioFile,
   ImportedMidiFile,

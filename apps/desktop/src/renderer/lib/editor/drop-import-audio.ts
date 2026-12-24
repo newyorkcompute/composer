@@ -1,4 +1,4 @@
-import type { Beat } from "@/lib/project";
+import type { Beat } from "@composer/song";
 
 export class AudioMetadataError extends Error {
   constructor(message: string) {

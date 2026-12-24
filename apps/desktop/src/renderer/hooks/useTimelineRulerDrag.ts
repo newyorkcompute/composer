@@ -15,7 +15,7 @@ import {
   type CycleRangeContext,
 } from "@/lib/editor/cycle-range-edit";
 import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWindowPointerSession";
-import type { SnapMode } from "@/lib/editor/clip-edit";
+import type { SnapMode } from "@composer/song/clip-edit";
 import { pointerToSeekBeat, pxToBeat } from "@/lib/editor/zoom";
 import {
   beginArrangementPointerDrag,
