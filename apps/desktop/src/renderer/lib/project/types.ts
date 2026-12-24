@@ -189,7 +189,10 @@ export interface TrackBase {
   sends?: Sends;
 }
 
-export type TrackMix = Pick<TrackBase, "volume" | "pan" | "inserts" | "automation">;
+/** What can change in the mix of a track. Other channels have only some of it. */
+export type ChannelMix = Partial<
+  Pick<TrackBase, "volume" | "pan" | "inserts" | "automation" | "sends">
+>;
 
 export interface MidiTrack extends TrackBase {
   kind: "midi";
@@ -302,7 +305,8 @@ export type ProjectPatch =
       section: Pick<Section, "id" | "name" | "startBar" | "endBar" | "color">;
     }
   | { type: "setTrackMute"; trackId: TrackId; mute: boolean }
-  | { type: "setTrackMix"; trackId: TrackId; mix: TrackMix }
+  | { type: "setChannelMix"; channelId: string; mix: ChannelMix }
+  | { type: "addSharedEffect"; effect: SharedEffect }
   | { type: "setTempo"; tempo: number }
   /** Never shortens the project. */
   | { type: "extendProject"; lengthBars: Bar };

@@ -59,6 +59,11 @@ export function updateSharedEffect(
   };
 }
 
+export function withSendAmount(sends: Sends = {}, effectId: string, amount: number): Sends {
+  const { [effectId]: _previous, ...others } = sends;
+  return amount > 0 ? { ...others, [effectId]: Math.min(1, amount) } : others;
+}
+
 /** Sets how much of a track or a group goes into a shared effect. Zero ends the send. */
 export function withSend(
   project: Project,
@@ -66,14 +71,10 @@ export function withSend(
   effectId: string,
   amount: number,
 ): Project {
-  const set = <T extends { id: string; sends?: Sends }>(channel: T): T => {
-    if (channel.id !== channelId) return channel;
-    const { [effectId]: _previous, ...others } = channel.sends ?? {};
-    return {
-      ...channel,
-      sends: amount > 0 ? { ...others, [effectId]: Math.min(1, amount) } : others,
-    };
-  };
+  const set = <T extends { id: string; sends?: Sends }>(channel: T): T =>
+    channel.id === channelId
+      ? { ...channel, sends: withSendAmount(channel.sends, effectId, amount) }
+      : channel;
   return { ...project, tracks: project.tracks.map(set), groups: project.groups.map(set) };
 }
 

@@ -102,6 +102,13 @@ import {
   runAddLayer,
 } from "@/lib/agent/chat-tools-add-layer";
 import { runMixTracks } from "@/lib/agent/chat-tools-mix";
+import {
+  muteAction,
+  runAddSharedEffect,
+  runGroupTracks,
+  runRemoveGroupOrEffect,
+} from "@/lib/agent/chat-tools-mix-routing";
+import { findMixChannel } from "@/lib/agent/mix-channel";
 import { runAnalyzeAudioTool } from "@/lib/agent/chat-tools-analyze-audio";
 import { runListenToAudio } from "@/lib/agent/chat-tools-listen";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
@@ -1671,16 +1678,28 @@ export async function executeChatTool(
         mute: boolean;
       };
       const project = deps.getStore().committed;
-      const trackId = resolveTrackIdOrDefault(project, rawTrackId);
+      const trackId =
+        findMixChannel(project, rawTrackId ?? "")?.mute === undefined
+          ? resolveTrackIdOrDefault(project, rawTrackId)
+          : rawTrackId;
       if (!trackId) {
         return { ok: false, error: "No track found (provide trackId or select a track)." };
       }
-      deps.dispatch({ type: "SET_TRACK_MUTE", trackId, mute });
+      deps.dispatch(muteAction(project, trackId, mute));
       return { ok: true, trackId, mute, note: "Updated track mute (undoable)." };
     }
 
     case "mixTracks":
       return runMixTracks(input as Parameters<typeof runMixTracks>[0], deps);
+
+    case "groupTracks":
+      return runGroupTracks(input as Parameters<typeof runGroupTracks>[0], deps);
+
+    case "addSharedEffect":
+      return runAddSharedEffect(input as Parameters<typeof runAddSharedEffect>[0], deps);
+
+    case "removeGroupOrEffect":
+      return runRemoveGroupOrEffect(input as Parameters<typeof runRemoveGroupOrEffect>[0], deps);
 
     case "setTrackSolo": {
       const { trackId: rawTrackId, solo } = input as {
@@ -1688,7 +1707,9 @@ export async function executeChatTool(
         solo: boolean;
       };
       const project = deps.getStore().committed;
-      const trackId = resolveTrackIdOrDefault(project, rawTrackId);
+      const trackId = project.groups.some(({ id }) => id === rawTrackId)
+        ? rawTrackId
+        : resolveTrackIdOrDefault(project, rawTrackId);
       if (!trackId) {
         return { ok: false, error: "No track found (provide trackId or select a track)." };
       }

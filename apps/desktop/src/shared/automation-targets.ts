@@ -8,14 +8,14 @@ import {
   type TrackInsertType,
 } from "./track-inserts";
 
-/** What a curve on a track can move: its fader, its pan, or one setting of one of its devices. */
-export const TRACK_MIX_TARGETS = ["track.volume", "track.pan"] as const;
+const TRACK_MIX_TARGETS = ["track.volume", "track.pan"] as const;
 
 type TrackMixTarget = (typeof TRACK_MIX_TARGETS)[number];
 
 /** The device's type, its setting, then the device's id. */
 export type InsertAutomationTarget = `insert:${TrackInsertType}:${string}:${string}`;
 
+/** What a curve on a track can move: its fader, its pan, or one setting of one of its devices. */
 export type TrackAutomationTarget = TrackMixTarget | InsertAutomationTarget;
 
 export interface AutomationTargetSpec {
