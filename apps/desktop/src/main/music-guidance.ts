@@ -1,0 +1,93 @@
+import {
+  missingMusicProviderMessage,
+  musicProviderFor,
+  type MusicProviderId,
+  type MusicProviderStatus,
+} from "@composer/desktop/shared/music-provider";
+
+const ELEVENLABS_GUIDANCE = `- The active music provider is ElevenLabs. Use generateAudio for single parts and for full songs up to 10 minutes, with or without vocals. For a full song, set songLengthSeconds (about 180 unless the user gives a length), and pass lyrics when the user has some. Otherwise, use the bar range. ElevenLabs charges about $0.15 per minute of music. Its songs can be edited with inpaintAudioSelection as many times as the user likes, vocals included, on at least 3 seconds at a time.`;
+
+/**
+ * From ElevenLabs' prompting guide, cut to what the chat can act on:
+ * https://elevenlabs.io/docs/overview/capabilities/music/best-practices
+ */
+const ELEVENLABS_PROMPT_GUIDANCE = `
+- How to write prompts for ElevenLabs:
+  - Give the genre, the mood, the instruments and how they are played. Never name an artist, a band or a song: ElevenLabs rejects those. Describe the sound instead.
+  - For a single part, put "solo" before the instrument (solo electric guitar, solo piano), so that nothing else plays. For a voice alone, write "a cappella" before the vocal description.
+  - For a full song, tell the arrangement in order (start with, then, bring in), with times where they matter: vocals begin at 0:15, instrumental only after 1:45. Say where there should be silence, or it gets filled.
+  - For singing, set vocals:true and describe the delivery: raw, breathy, belted, whispered, stacked harmonies. Give the language if it is not English.
+  - Put words to sing in lyrics, never in prompt: [Verse 1] and [Chorus] on their own lines. When the user has no words, say what the song is about and ElevenLabs writes them. The prompt and lyrics together can be about 4,000 characters. Put longer lyrics in a composition plan.
+  - Leave tempo and key out of generateAudio prompts, because Composer adds them.
+  - Fill in detail the user left open, but never against what they asked for.`;
+
+const PLAN_GUIDANCE = `
+- When the user wants control over each section of a song, or a song longer than the active music provider can write from a prompt, use draftCompositionPlan (free). Show the sections and the price, and call generateAudioFromPlan once the user is happy. ElevenLabs makes these, up to 10 minutes. In a plan:
+  - Styles are in English, and lyrics can be in any language. Put genre, instruments, voice, tempo ("80 BPM") and key ("D minor") in positiveStyles. The first section sets the tone of the whole song, so give it at least 6 or 7 specific styles.
+  - Use negativeStyles freely, such as "vocals" in an instrumental section.
+  - In text, the section name goes in [square brackets], lyrics on their own lines, sounds in (round brackets) and short cues in {curly braces}, such as {guitar solo}.`;
+
+const LYRIA_GUIDANCE = `- The active music provider is Google Lyria. Use generateAudio for full songs up to 5 minutes, with or without vocals, and when there is nothing to fit. For a full song, set songLengthSeconds (about 180 unless the user gives a length) and describe the sections in the prompt. Otherwise, use the bar range. Google charges about $0.10 per Lyria request, however short the part. Lyria can isolate, remove, add, or swap one instrument per request: use inpaintAudioSelection on the bars to change, which replaces the clip's audio there. Tell the user isolation is hit or miss and other parts may bleed through. generateAudioWithReference always uploads the selected audio, so always ask first. A song or part with vocals from generateAudio can be edited: Lyria continues from its own earlier version without an upload, so change its bars with inpaintAudioSelection, as many times as the user likes. If it then asks for an upload, the clip has no such version, so make a new take of it instead. If Google blocks a request, tell the user the reason from the message and suggest a reworded prompt or another clip instead of retrying the same request.`;
+
+/**
+ * From Google's prompt guide for Lyria, cut to what the chat can act on:
+ * https://aistudio.google.com/docs/lyria-prompt-guide.md
+ */
+const LYRIA_PROMPT_GUIDANCE = `
+- How to write prompts for Lyria:
+  - Use descriptive sentences, not a list of keywords. Start with the genre and its era or region (early 90s boom-bap hip-hop, Berlin minimal techno), then the mood.
+  - Name the instruments, how each is played and how it sounds (fingerpicked nylon guitar, close and dry), and how they work together (a distorted 303 bassline under tight hi-hats). For a single part, describe only that instrument.
+  - For a full song, give the sections in order and what changes in each, with times that fit songLengthSeconds: a sparse piano intro, drums enter at 0:20, the full chorus lands at 0:50.
+  - For singing, give the voice's range, tone, delivery and language: a warm, breathy female alto singing in Spanish. For a voice without words, ask for humming or wordless vocals.
+  - Put words to sing in lyrics, never in prompt: [Verse 1] and [Chorus] on their own lines, backing vocals in (round brackets). When the user has no words, describe what the song is about and Lyria writes them.
+  - For inpaintAudioSelection, ask for one change and name what must stay, such as the melody or the drums. Composer adds the times. Changes shorter than about 10 seconds can join roughly: if the user hears that, offer to redo it over more bars.
+  - Leave tempo and key out of generateAudio and addLayer prompts, because Composer adds them.
+  - Fill in detail the user left open, but never against what they asked for.`;
+
+const LAYER_GUIDANCE = `
+- When something is already playing in the selected bars and the user wants a new part to go with it, use addLayer: Google Lyria hears those bars and the part lands on its own track. It writes one part per call. For singing over the user's track, set vocals:true, and pass lyrics when the user has some. Google rejects uploaded audio that contains vocals or speech, so change a sung layer with addLayer and newTakeOfClipId, never with inpaintAudioSelection. Say that this sings the whole part again. The selected clip lists its sung lyrics, so a small change to the words can keep the rest.`;
+
+const STEMS_GUIDANCE = `
+- To split an audio clip into separate tracks, or to take its vocals out, use separateAudioStems on the selected clip. ElevenLabs does this for any clip, whoever made it.`;
+
+/** Jobs that only one provider does, whichever one is active. */
+const SHARED_JOBS = [
+  { capability: "addLayer", tools: "addLayer", guidance: LAYER_GUIDANCE },
+  { capability: "stemSeparation", tools: "separateAudioStems", guidance: STEMS_GUIDANCE },
+  {
+    capability: "compositionPlan",
+    tools: "draftCompositionPlan or generateAudioFromPlan",
+    guidance: PLAN_GUIDANCE,
+  },
+] as const;
+
+const SERVICE_GUIDANCE = `
+- Each tool picks the service that can do the job, so never ask the user to switch the music provider. Results say which service made them and the price in madeWith. If that is not the active provider, mention it in a few words.`;
+
+const TAKES_GUIDANCE = `
+- An audio clip keeps every version of itself as takes. When the user wants another go at a clip ("try again", "give me another one"), call the tool that made it again with newTakeOfClipId: addLayer if it is a layer that was written to fit other parts, otherwise generateAudio. Reuse the prompt the clip was originally generated from, and set songLengthSeconds again for a full song and lyrics again for a sung one. When the user wants the same thing changed ("less busy", "darker"), use inpaintAudioSelection over the whole clip, or only the bars they mean. Use switchTake to go back to an earlier take. Never add a second clip for a new version unless the user asks for one.`;
+
+const PROVIDER_GUIDANCE: Record<MusicProviderId, string> = {
+  elevenlabs: ELEVENLABS_GUIDANCE + ELEVENLABS_PROMPT_GUIDANCE,
+  lyria: LYRIA_GUIDANCE + LYRIA_PROMPT_GUIDANCE,
+};
+
+/** What the chat needs to know to make music with the keys that are saved. */
+export function buildMusicGuidance(
+  providers: MusicProviderStatus = {
+    activeProviderId: "elevenlabs",
+    configuredProviderIds: [],
+  },
+): string {
+  const jobs = SHARED_JOBS.map(({ capability, tools, guidance }) =>
+    musicProviderFor(providers, capability)
+      ? guidance
+      : `\n- Do not call ${tools}. If the user needs it, tell them: ${missingMusicProviderMessage(capability)}`,
+  );
+  return [
+    PROVIDER_GUIDANCE[providers.activeProviderId],
+    ...jobs,
+    SERVICE_GUIDANCE,
+    TAKES_GUIDANCE,
+  ].join("");
+}

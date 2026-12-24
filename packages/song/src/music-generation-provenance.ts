@@ -5,7 +5,7 @@ import { compositionPlanSchema, type CompositionPlan } from "./composition-plan"
 export const MAX_PROVIDER_ID_LENGTH = 128;
 
 /** Maximum word-timestamp entries per generation metadata payload. */
-export const MAX_WORD_TIMESTAMP_COUNT = 500;
+export const MAX_WORD_TIMESTAMP_COUNT = 3_000;
 
 /** Maximum waveform preview samples (4 samples/sec × 10 minutes). */
 export const MAX_DETAILED_STREAM_WAVEFORM_SAMPLES = 4 * 600;

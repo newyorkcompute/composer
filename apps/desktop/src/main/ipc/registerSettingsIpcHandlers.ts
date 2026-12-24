@@ -98,17 +98,16 @@ export function registerSettingsIpcHandlers(
     return anthropicSettings.testConnection();
   });
 
-  ipcMain.handle(IPC_CHANNELS.settingsGetMusicProvider, async (event) => {
+  ipcMain.handle(IPC_CHANNELS.settingsGetMusicProvider, (event) => {
     trustedWindow(event);
-    return { activeProviderId: await musicProviders.getActiveProviderId() };
+    return musicProviders.getStatus();
   });
   ipcMain.handle(
     IPC_CHANNELS.settingsSetMusicProvider,
     async (event, providerId: unknown) => {
       trustedWindow(event);
-      const activeProviderId = musicProviderIdSchema.parse(providerId);
-      await musicProviders.select(activeProviderId);
-      return { activeProviderId };
+      await musicProviders.select(musicProviderIdSchema.parse(providerId));
+      return musicProviders.getStatus();
     },
   );
   ipcMain.handle(

@@ -75,7 +75,7 @@ const OUTCOMES: Record<
 };
 
 /** One thing the assistant did. Opens to show what changed, or why nothing did. */
-export function ChatToolStep({ step: { toolName, outcome, details } }: { step: ToolStep }) {
+export function ChatToolStep({ step: { toolName, outcome, details, madeWith } }: { step: ToolStep }) {
   const label = TOOL_LABELS[toolName] ?? toolName;
   if (outcome === "running") {
     return (
@@ -92,6 +92,7 @@ export function ChatToolStep({ step: { toolName, outcome, details } }: { step: T
       <TraceIcon>{icon}</TraceIcon>
       <TraceTitle>{label}</TraceTitle>{" "}
       {status}
+      {madeWith && <TraceStatus>{madeWith}</TraceStatus>}
     </>
   );
   if (details.length === 0) return <TraceLine>{line}</TraceLine>;

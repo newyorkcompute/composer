@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import type { MusicProviderStatus } from "../../shared/music-provider";
 import "../../test/setup-react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComposerDesktopApi } from "../../shared/ipc";
@@ -188,6 +189,7 @@ describe("music-provider-selection", () => {
   it("still shows the active provider when the other key can't be read", async () => {
     vi.mocked(window.composer.settings.getMusicProvider).mockResolvedValue({
       activeProviderId: "lyria",
+      configuredProviderIds: ["lyria"],
     });
     vi.mocked(window.composer.settings.getElevenLabs).mockRejectedValue(
       new Error("could not be decrypted"),
@@ -263,7 +265,7 @@ describe("music-provider-selection", () => {
 
   it("does not let an in-flight load overwrite a newer selection", async () => {
     let resolveProvider:
-      | ((value: { activeProviderId: "elevenlabs" | "lyria" }) => void)
+      | ((value: MusicProviderStatus) => void)
       | undefined;
     let providerReads = 0;
     vi.mocked(window.composer.settings.getMusicProvider).mockImplementation(
@@ -274,13 +276,19 @@ describe("music-provider-selection", () => {
             resolveProvider = resolve;
           });
         }
-        return Promise.resolve({ activeProviderId: "lyria" });
+        return Promise.resolve({
+          activeProviderId: "lyria" as const,
+          configuredProviderIds: [],
+        });
       },
     );
 
     const load = loadMusicProviderSelection();
     await selectMusicProvider("lyria");
-    resolveProvider?.({ activeProviderId: "elevenlabs" });
+    resolveProvider?.({
+      activeProviderId: "elevenlabs",
+      configuredProviderIds: [],
+    });
     await load;
 
     expect(getMusicProviderSelectionSnapshot()).toMatchObject({

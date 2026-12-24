@@ -81,12 +81,13 @@ const INPAINT_INPUT = {
 async function registerHandlers(registry: MusicRequestRegistry) {
   const { registerMusicIpcHandlers } = await import("./registerMusicIpcHandlers");
   const { MusicProviderRegistry } = await import("../music-providers");
+  const noKey = { getStatus: async () => ({ configured: false }) };
   registerMusicIpcHandlers(
     trustedWindow,
     { importAudioFromBytes, deleteStagedAsset } as never,
     new MusicProviderRegistry({
-      elevenLabsSettings: { resolveApiKey } as never,
-      geminiSettings: {} as never,
+      elevenLabsSettings: { ...noKey, resolveApiKey } as never,
+      geminiSettings: noKey as never,
       finetuneSelection: { resolveForGeneration } as never,
       selection: { get: async () => "elevenlabs", set: vi.fn() },
     }),
@@ -1140,15 +1141,17 @@ describe("registerMusicIpcHandlers generate with reference", () => {
   });
 
   it("rejects a prompt request longer than the provider allows", async () => {
-    await handlers.get(IPC_CHANNELS.musicGenerate)!(
-      { sender: {} },
-      {
-        prompt: "Warm pads",
-        musicLengthMs: 180_000,
-        projectGeneration: 0,
-        requestId: REQUEST_ID,
-      },
-    );
+    await expect(
+      handlers.get(IPC_CHANNELS.musicGenerate)!(
+        { sender: {} },
+        {
+          prompt: "Warm pads",
+          musicLengthMs: 600_001,
+          projectGeneration: 0,
+          requestId: REQUEST_ID,
+        },
+      ),
+    ).rejects.toThrow();
     expect(generateMusicWithDetailedStream).not.toHaveBeenCalled();
   });
 

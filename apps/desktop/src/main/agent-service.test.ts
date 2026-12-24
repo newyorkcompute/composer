@@ -48,34 +48,55 @@ describe("AgentService", () => {
     vi.restoreAllMocks();
   });
 
-  it("describes ElevenLabs plan and stem tools by default", () => {
-    expect(buildAgentSystemPrompt()).toContain("ElevenLabs");
-    expect(buildAgentSystemPrompt()).toContain("draftCompositionPlan");
-    expect(buildAgentSystemPrompt()).not.toContain("Google Lyria");
-  });
+  describe("music guidance", () => {
+    const both = ["lyria", "elevenlabs"] as const;
 
-  it.each(["elevenlabs", "lyria"] as const)("prefers audio over MIDI with %s", (id) => {
-    expect(buildAgentSystemPrompt(id)).toContain("Audio comes first.");
-  });
+    it.each(both)("covers every job with %s active and both keys", (activeProviderId) => {
+      const prompt = buildAgentSystemPrompt({
+        activeProviderId,
+        configuredProviderIds: both,
+      });
+      expect(prompt).toContain("Audio comes first.");
+      expect(prompt).not.toContain("MUSIC_PROVIDER_GUIDANCE");
+      expect(prompt).not.toContain("Do not call");
+      expect(prompt).toContain("use addLayer");
+      expect(prompt).toContain("use separateAudioStems");
+      expect(prompt).toContain("use draftCompositionPlan");
+    });
 
-  it("tells the agent to avoid ElevenLabs-only tools when Lyria is active", () => {
-    const prompt = buildAgentSystemPrompt("lyria");
-    expect(prompt).toContain("Google Lyria");
-    expect(prompt).toContain("Do not call draftCompositionPlan");
-    expect(prompt).not.toContain("MUSIC_PROVIDER_GUIDANCE");
-  });
+    it.each([
+      ["lyria", ["separateAudioStems", "draftCompositionPlan"]],
+      ["elevenlabs", ["addLayer"]],
+    ] as const)("says which key is missing with only %s", (id, tools) => {
+      const prompt = buildAgentSystemPrompt({
+        activeProviderId: id,
+        configuredProviderIds: [id],
+      });
+      for (const tool of tools) expect(prompt).toContain(`Do not call ${tool}`);
+      expect(prompt).toContain("Settings → API keys");
+    });
 
-  it("explains how to write Lyria prompts only when Lyria is active", () => {
-    const heading = "How to write prompts for Lyria";
-    expect(buildAgentSystemPrompt("lyria")).toContain(heading);
-    expect(buildAgentSystemPrompt("elevenlabs")).not.toContain(heading);
+    it("explains how to write prompts for the active provider only", () => {
+      const lyria = buildAgentSystemPrompt({
+        activeProviderId: "lyria",
+        configuredProviderIds: both,
+      });
+      expect(lyria).toContain("How to write prompts for Lyria");
+      expect(lyria).not.toContain("How to write prompts for ElevenLabs");
+      const elevenLabs = buildAgentSystemPrompt();
+      expect(elevenLabs).toContain("How to write prompts for ElevenLabs");
+      expect(elevenLabs).not.toContain("How to write prompts for Lyria");
+    });
   });
 
   it("sends the active music provider guidance on stream", async () => {
     const streamText = vi.fn().mockReturnValue(streamResult([textDelta]));
     const service = new AgentService({
       chatProvider,
-      getActiveMusicProviderId: async () => "lyria",
+      getMusicProviders: async () => ({
+        activeProviderId: "lyria",
+        configuredProviderIds: ["lyria"],
+      }),
       streamText,
     });
 

@@ -1,7 +1,10 @@
 import {
   DEFAULT_MUSIC_PROVIDER_ID,
+  musicProviderFor,
   MUSIC_PROVIDER_PREFERENCE,
+  type MusicProviderCapability,
   type MusicProviderId,
+  type MusicProviderStatus,
 } from "@composer/desktop/shared/music-provider";
 
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
@@ -36,18 +39,30 @@ export class MusicProviderRegistry {
     };
   }
 
-  async getActive(): Promise<MusicAudioProvider> {
-    return this.providers[await this.getActiveProviderId()];
+  /**
+   * The provider that does a job. When none can, the active one is returned and
+   * says so itself.
+   */
+  async getFor(capability: MusicProviderCapability): Promise<MusicAudioProvider> {
+    const status = await this.getStatus();
+    return this.providers[
+      musicProviderFor(status, capability) ?? status.activeProviderId
+    ];
   }
 
-  /** The provider the user picked, or else the preferred one that has a key. */
-  async getActiveProviderId(): Promise<MusicProviderId> {
-    const chosen = await this.deps.selection.get();
-    if (chosen) return chosen;
-    for (const providerId of MUSIC_PROVIDER_PREFERENCE) {
-      if (await this.hasKey(providerId)) return providerId;
-    }
-    return DEFAULT_MUSIC_PROVIDER_ID;
+  async getStatus(): Promise<MusicProviderStatus> {
+    const [chosen, hasKeys] = await Promise.all([
+      this.deps.selection.get(),
+      Promise.all(MUSIC_PROVIDER_PREFERENCE.map((id) => this.hasKey(id))),
+    ]);
+    const configuredProviderIds = MUSIC_PROVIDER_PREFERENCE.filter(
+      (_id, index) => hasKeys[index],
+    );
+    return {
+      activeProviderId:
+        chosen ?? configuredProviderIds[0] ?? DEFAULT_MUSIC_PROVIDER_ID,
+      configuredProviderIds,
+    };
   }
 
   async select(providerId: MusicProviderId): Promise<void> {

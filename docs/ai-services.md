@@ -15,18 +15,19 @@ Listening to your audio always uses Gemini, whichever chat model you pick, and i
 
 ## Music
 
-Until you pick Lyria or ElevenLabs, Composer uses whichever has a key, and Lyria if both do.
+Until you pick Lyria or ElevenLabs, Composer uses whichever has a key, and Lyria if both do. If the one you picked can't do a job, such as splitting stems with Lyria, Composer uses the other one when it has a key. Each finished step in chat says which service made it, with the price where it is published.
 
 | | Google Lyria | ElevenLabs |
 | --- | --- | --- |
-| Longest generation from a prompt | 5 minutes | 30 seconds |
+| Songs, with your own lyrics if you like | Up to 5 minutes | Up to 10 minutes |
 | Add a layer that fits | Yes | No |
 | Sing over your track | Yes | No |
-| Edit selected bars | Yes | Yes |
+| Edit selected bars | Yes | Yes, 3 seconds or more |
 | Use a clip as a reference | Yes | Yes |
-| Split into stems | No | Yes |
+| Split into stems, or take the vocals out | No | Yes |
 | Composition plans, up to 10 minutes | No | Yes |
 | Sound Profiles | No | Yes |
+| List price | $0.10 per request | $0.15 per minute of music |
 
 A generated clip lands right on the timeline, with undo. Stems and combined results wait for **Apply** or **Reject**.
 

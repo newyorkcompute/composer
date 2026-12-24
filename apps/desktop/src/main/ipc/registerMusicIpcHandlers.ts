@@ -179,7 +179,9 @@ export function registerMusicIpcHandlers(
       requestId: request.requestId,
       channel: IPC_CHANNELS.musicProgress,
     });
-    const provider = await musicProviders.getActive();
+    const provider = await musicProviders.getFor(
+      "prompt" in request ? "promptGenerate" : "compositionPlan",
+    );
     try {
       const { promptPathMaxMs } = provider.capabilities.duration;
       if ("prompt" in request && request.musicLengthMs > promptPathMaxMs) {
@@ -240,7 +242,7 @@ export function registerMusicIpcHandlers(
     trustedWindow(event);
     const request = musicInpaintRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
-    const provider = await musicProviders.getActive();
+    const provider = await musicProviders.getFor("inpaint");
     try {
       const outcome = await provider.inpaint(request, {
         signal,
@@ -292,7 +294,7 @@ export function registerMusicIpcHandlers(
       trustedWindow(event);
       const request = musicReferenceConditioningRequestSchema.parse(input);
       const signal = registry.register(request.requestId);
-      const provider = await musicProviders.getActive();
+      const provider = await musicProviders.getFor("referenceConditioning");
       try {
         const outcome = await provider.generateWithReference(request, {
           signal,
@@ -344,7 +346,7 @@ export function registerMusicIpcHandlers(
     const request = musicLayerRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
     try {
-      const provider = await musicProviders.getActive();
+      const provider = await musicProviders.getFor("addLayer");
       return await provider.addLayer(request, { signal });
     } catch (error) {
       if (
@@ -382,7 +384,7 @@ export function registerMusicIpcHandlers(
     trustedWindow(event);
     const request = musicStemSeparationRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
-    const provider = await musicProviders.getActive();
+    const provider = await musicProviders.getFor("stemSeparation");
     try {
       const outcome = await provider.separateStems(request, {
         signal,
@@ -425,7 +427,7 @@ export function registerMusicIpcHandlers(
     trustedWindow(event);
     const request = musicPlanRequestSchema.parse(input);
     const signal = registry.register(request.requestId);
-    const provider = await musicProviders.getActive();
+    const provider = await musicProviders.getFor("compositionPlan");
     try {
       const plan = await provider.draftPlan(request, { signal });
       if (signal.aborted) {

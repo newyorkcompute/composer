@@ -10,6 +10,8 @@ export const musicStemSeparationRequestSchema = z
     projectGeneration: z.number().int().min(0),
     assetPath: audioAssetPathSchema,
     confirmCost: z.boolean(),
+    /** Two stems, the vocals and the rest, instead of one per instrument group. */
+    vocalsOnly: z.boolean().optional(),
   })
   .strict();
 

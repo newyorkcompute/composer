@@ -1,8 +1,8 @@
 import { musicLayerPromptSchema, musicLayerVoiceSchema } from "./music-layer-schema";
 import { TIME_SIGNATURE_LABELS } from "@composer/song/time-signature";
 import {
-  LYRIA_MUSIC_PROVIDER_CAPABILITIES,
   LYRIA_SONG_MIN_MS,
+  MAX_PROMPT_MUSIC_LENGTH_MS,
 } from "./music-provider";
 import { z } from "zod";
 
@@ -298,7 +298,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudio: {
     description:
-      "Generate an audio layer with the active music provider and place it on the timeline with Undo for standalone generation. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. A bar range can be up to 30 seconds with ElevenLabs or 5 minutes with Google Lyria. A Lyria part is cut to the bars and, when its beat is clear, matched to the project tempo, which also reports stretch. Takes roughly 15-60 seconds, or longer for a full song. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default alignment. Report autoSelectedStretch accurately.",
+      "Generate an audio layer with the active music provider and place it on the timeline with Undo for standalone generation. Describe genre, instrumentation, mood, and energy in the prompt; the project tempo/key are appended automatically. It can be up to 10 minutes long with ElevenLabs or 5 minutes with Google Lyria. A Lyria part is cut to the bars and, when its beat is clear, matched to the project tempo, which also reports stretch. Takes roughly 15-60 seconds, or longer for a full song. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default alignment. Report autoSelectedStretch accurately.",
     inputSchema: z.object({
       prompt: z
         .string()
@@ -310,10 +310,10 @@ export const AGENT_TOOL_DEFINITIONS = {
         .number()
         .int()
         .min(LYRIA_SONG_MIN_MS / 1000)
-        .max(LYRIA_MUSIC_PROVIDER_CAPABILITIES.duration.maxMs / 1000)
+        .max(MAX_PROMPT_MUSIC_LENGTH_MS / 1000)
         .optional()
         .describe(
-          "Google Lyria only. Set this when the user asks for a full song rather than a layer for a bar range. The song starts at barRange.startBar or the selection, keeps its whole length, and the project grows to fit it.",
+          "Set this when the user asks for a full song rather than a layer for a bar range. The song starts at barRange.startBar or the selection, keeps its whole length, and the project grows to fit it.",
         ),
       trackId: optionalTrackId,
       newTakeOfClipId,
@@ -324,13 +324,13 @@ export const AGENT_TOOL_DEFINITIONS = {
       lyrics: musicLyricsSchema
         .optional()
         .describe(
-          "Google Lyria only. The words to sing, only when the user gave or asked you for some, with tags such as [Verse 1] and [Chorus] on their own lines and backing vocals in (round brackets). Leave it out to let Lyria write them.",
+          "The words to sing, only when the user gave or asked you for some, with tags such as [Verse 1] and [Chorus] on their own lines and backing vocals in (round brackets). Leave it out to have them written.",
         ),
     }),
   },
   draftCompositionPlan: {
     description:
-      "Draft an ElevenLabs composition plan (ordered song sections with styles, lyrics, and durations) from a prompt. ElevenLabs only. Free to call. Use for multi-section songs; review/edit the returned chunks, discuss with the user, then generate with generateAudioFromPlan.",
+      "Draft an ElevenLabs composition plan (ordered song sections with styles, lyrics, and durations) from a prompt. Always uses ElevenLabs. Free to call. Use for multi-section songs; review/edit the returned chunks, discuss with the user, then generate with generateAudioFromPlan.",
     inputSchema: z.object({
       prompt: z
         .string()
@@ -350,7 +350,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   generateAudioFromPlan: {
     description:
-      "Generate audio from an ElevenLabs composition plan (from draftCompositionPlan, optionally edited) and place it on the timeline with Undo for standalone generation. ElevenLabs only. Vocals vs instrumental is controlled by section text and styles in the plan—not a separate flag. When syncSections is enabled (default), matching timeline sections are added with the clip. Supports up to 10 minutes. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default alignment. Report autoSelectedStretch accurately.",
+      "Generate audio from an ElevenLabs composition plan (from draftCompositionPlan, optionally edited) and place it on the timeline with Undo for standalone generation. Always uses ElevenLabs. Vocals vs instrumental is controlled by section text and styles in the plan—not a separate flag. When syncSections is enabled (default), matching timeline sections are added with the clip. Supports up to 10 minutes. Results include structured alignment (signed drift, defaultMode, beatDetection, autoSelectedStretch). High-confidence local beat analysis matching project tempo may auto-select stretch as the default alignment. Report autoSelectedStretch accurately.",
     inputSchema: z.object({
       compositionPlan: z.object({
         chunks: z
@@ -444,7 +444,7 @@ export const AGENT_TOOL_DEFINITIONS = {
         .boolean()
         .optional()
         .describe(
-          "Google Lyria only. True to allow vocals. Defaults to instrumental.",
+          "True to allow vocals. Defaults to instrumental.",
         ),
       confirmUploadCost: z
         .boolean()
@@ -456,7 +456,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   addLayer: {
     description:
-      "Google Lyria only. Write one new part that fits what is already playing in the selected bars, such as a bassline, pad, drums or a sung lead vocal, and put it on its own new track. Lyria hears a mix of those bars. The user's audio is never changed. Makes two paid requests, so call it without confirmUploadCost first to get the message to show the user.",
+      "Always uses Google Lyria. Write one new part that fits what is already playing in the selected bars, such as a bassline, pad, drums or a sung lead vocal, and put it on its own new track. Lyria hears a mix of those bars. The user's audio is never changed. Makes two paid requests, so call it without confirmUploadCost first to get the message to show the user.",
     inputSchema: z.object({
       prompt: musicLayerPromptSchema.shape.description.describe(
         "The new part, starting with an article: its instrument, character and rhythm. For example: a warm, round, syncopated analog bassline. For singing, describe the voice and delivery, and what the song is about if there are no lyrics: a smoky, laid-back female alto lead vocal singing about late trains.",
@@ -498,11 +498,17 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   separateAudioStems: {
     description:
-      "Separate one selected audio clip into provider-returned stems on new tracks using ElevenLabs stem separation. ElevenLabs only. Requires confirmCost:true before any upload or paid API call. Never silently falls back.",
+      "Separate one selected audio clip into provider-returned stems on new tracks using ElevenLabs stem separation, whichever clip it is and whoever made it. Always uses ElevenLabs. Requires confirmCost:true before any upload or paid API call.",
     inputSchema: z.object({
       clipId: optionalTrackId.describe(
         "Audio clip to separate. Defaults to the sole selected audio clip.",
       ),
+      vocalsOnly: z
+        .boolean()
+        .optional()
+        .describe(
+          "True for just two stems, the vocals and everything else. Use it to take the vocals out of a clip or get them on their own. Leave it out for a stem per instrument group.",
+        ),
       confirmCost: z
         .boolean()
         .optional()

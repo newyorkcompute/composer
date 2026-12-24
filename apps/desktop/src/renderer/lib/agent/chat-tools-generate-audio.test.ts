@@ -320,22 +320,6 @@ describe("generateAudio chat tool", () => {
     });
   });
 
-  it("sends lyrics for ElevenLabs to a composition plan", async () => {
-    const result = await executeChatTool(
-      "generateAudio",
-      { prompt: "Indie folk", lyrics: "Paper boats" },
-      {
-        getStore: () => createInitialStore(DEMO_PROJECT),
-        dispatch: vi.fn(),
-        getProjectGeneration: () => 0,
-      },
-    );
-
-    expect(result).toMatchObject({ ok: false });
-    expect(result.error).toContain("draftCompositionPlan");
-    expect(invokeMusicGenerate).not.toHaveBeenCalled();
-  });
-
   it("caps a Lyria range at five minutes before generating", async () => {
     getMusicProvider.mockResolvedValue({ activeProviderId: "lyria" });
     invokeMusicGenerate.mockRejectedValue(new MusicGenerationError("stop"));
@@ -351,31 +335,6 @@ describe("generateAudio chat tool", () => {
     const request = invokeMusicGenerate.mock.calls[0]![0];
     expect(request.musicLengthMs).toBeLessThanOrEqual(300_000);
     expect(request.prompt).not.toContain("900 bars");
-  });
-
-  it("does not lengthen the project for an ElevenLabs range", async () => {
-    invokeMusicGenerate.mockResolvedValue({
-      assetPath: "assets/generated.mp3",
-      url: "composer-asset://generated.mp3",
-      name: "generated.mp3",
-      generationSuccess: {
-        clientRequestId: REQUEST_ID,
-        generationMode: "prompt",
-        providerPrompt: "Warm pad",
-      },
-    });
-    const dispatch = vi.fn();
-    await executeChatTool(
-      "generateAudio",
-      { prompt: "Pad", barRange: { startBar: 0, endBar: 200 } },
-      {
-        getStore: () => createInitialStore(DEMO_PROJECT),
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
-    );
-    const { takes } = dispatch.mock.calls[0]![0].transaction;
-    expect(JSON.stringify(takes)).not.toContain("extendProject");
   });
 
   it("does not generate when the project changes during the provider lookup", async () => {
@@ -397,10 +356,58 @@ describe("generateAudio chat tool", () => {
     expect(invokeMusicGenerate).not.toHaveBeenCalled();
   });
 
-  it("does not send a full song request to ElevenLabs", async () => {
+  it("writes a full song with the user's words on ElevenLabs", async () => {
+    invokeMusicGenerate.mockResolvedValue({
+      assetPath: "assets/generated.mp3",
+      url: "composer-asset://generated.mp3",
+      name: "generated.mp3",
+      generationSuccess: {
+        clientRequestId: REQUEST_ID,
+        generationMode: "prompt",
+        providerPrompt: "Indie folk",
+      },
+    });
+    // Eight minutes, far past the end of the project.
+    const songBeats = (480 * DEMO_PROJECT.tempo) / 60;
+    vi.mocked(loadAudioDurationBeats).mockResolvedValue(songBeats);
+    const dispatch = vi.fn();
+
     const result = await executeChatTool(
       "generateAudio",
-      { prompt: "Melodic house", songLengthSeconds: 180 },
+      {
+        prompt: "Indie folk",
+        lyrics: "Paper boats",
+        songLengthSeconds: 480,
+        barRange: { startBar: 0, endBar: 4 },
+      },
+      {
+        getStore: () => createInitialStore(DEMO_PROJECT),
+        dispatch,
+        getProjectGeneration: () => 0,
+      },
+    );
+
+    expect(invokeMusicGenerate.mock.calls[0]![0]).toMatchObject({
+      lyrics: "Paper boats",
+      forceInstrumental: false,
+    });
+    expect(result).toMatchObject({
+      status: "audio-generated",
+      seconds: 480,
+      madeWith: "ElevenLabs · about $1.20",
+    });
+    const { patches } = dispatch.mock.calls[0]![0].transaction.takes[0];
+    expect(patches[0]).toEqual({
+      type: "extendProject",
+      lengthBars: Math.ceil(songBeats / 4),
+    });
+  });
+
+  it("points a song that is too long for Lyria to a composition plan", async () => {
+    getMusicProvider.mockResolvedValue({ activeProviderId: "lyria" });
+    const result = await executeChatTool(
+      "generateAudio",
+      { prompt: "Melodic house", songLengthSeconds: 480 },
       {
         getStore: () => createInitialStore(DEMO_PROJECT),
         dispatch: vi.fn(),
@@ -408,7 +415,7 @@ describe("generateAudio chat tool", () => {
       },
     );
 
-    expect(result).toMatchObject({ ok: false });
+    expect(result.error).toContain("draftCompositionPlan");
     expect(invokeMusicGenerate).not.toHaveBeenCalled();
   });
 });

@@ -115,7 +115,10 @@ describe("addLayer chat tool", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     clearPendingPreviewAssets();
-    getMusicProvider.mockResolvedValue({ activeProviderId: "lyria" });
+    getMusicProvider.mockResolvedValue({
+      activeProviderId: "lyria",
+      configuredProviderIds: ["lyria"],
+    });
     bounceProjectToWav.mockResolvedValue({
       wav: encoded(song),
       missingAssets: [],
@@ -525,9 +528,15 @@ describe("addLayer chat tool", () => {
     });
   });
 
-  it("needs Lyria", async () => {
-    getMusicProvider.mockResolvedValue({ activeProviderId: "elevenlabs" });
-    expect(await setup().run()).toMatchObject({ ok: false });
+  it.each([
+    [["elevenlabs"], { ok: false, error: expect.stringContaining("Only Google Lyria") }],
+    [["lyria", "elevenlabs"], { status: "confirmation-required" }],
+  ])("with ElevenLabs chosen and keys for %o", async (configuredProviderIds, expected) => {
+    getMusicProvider.mockResolvedValue({
+      activeProviderId: "elevenlabs",
+      configuredProviderIds,
+    });
+    expect(await setup().run({ confirmUploadCost: undefined })).toMatchObject(expected);
     expect(addLayer).not.toHaveBeenCalled();
   });
 });

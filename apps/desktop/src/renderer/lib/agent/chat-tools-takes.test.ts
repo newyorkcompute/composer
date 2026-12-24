@@ -235,45 +235,24 @@ describe("generateAudio with newTakeOfClipId", () => {
     expect(invokeMusicGenerate).not.toHaveBeenCalled();
   });
 
-  it("refuses a take that exceeds the active provider's prompt length limit", async () => {
-    vi.stubGlobal("window", {
-      composer: {
-        settings: { getMusicProvider: async () => ({ activeProviderId: "elevenlabs" }) },
-        files: { deleteStagedAsset },
-      },
-    });
-    const longClip: AudioClip = { ...clip, startBeat: 0, durationBeats: 64 };
-    const result = await setup({
-      ...project,
-      lengthBars: 32,
-      tracks: [{ ...track, clips: [longClip] }],
-    }).run("generateAudio", tryAgain);
-
-    expect(result).toMatchObject({
-      ok: false,
-      error: expect.stringContaining("30 seconds"),
-    });
-    expect(invokeMusicGenerate).not.toHaveBeenCalled();
-  });
-
   it("still redoes a clip that fills the provider's limit but ends mid-bar", async () => {
     vi.stubGlobal("window", {
       composer: {
-        settings: { getMusicProvider: async () => ({ activeProviderId: "elevenlabs" }) },
+        settings: { getMusicProvider: async () => ({ activeProviderId: "lyria" }) },
         files: { deleteStagedAsset },
       },
     });
-    // 30 seconds is 12.5 bars at 100 BPM.
-    const fullClip: AudioClip = { ...clip, startBeat: 0, durationBeats: 50 };
+    // Five minutes is 131.25 bars at 105 BPM.
+    const fullClip: AudioClip = { ...clip, startBeat: 0, durationBeats: 525 };
     await setup({
       ...project,
-      tempo: 100,
-      lengthBars: 32,
+      tempo: 105,
+      lengthBars: 200,
       tracks: [{ ...track, clips: [fullClip] }],
     }).run("generateAudio", tryAgain);
 
     expect(invokeMusicGenerate.mock.calls[0]![0]).toMatchObject({
-      musicLengthMs: 30_000,
+      musicLengthMs: 300_000,
     });
   });
 

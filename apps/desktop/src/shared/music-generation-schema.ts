@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { compositionPlanGenerationChunkSchema, compositionPlanSchema } from "@composer/song/composition-plan";
 import { MAX_LYRICS_LENGTH } from "@composer/song/music-generation-provenance";
-import { MUSIC_PROVIDER_CAPABILITIES } from "./music-provider";
+import { MAX_PROMPT_MUSIC_LENGTH_MS } from "./music-provider";
 
 const musicRequestIdSchema = z.string().uuid();
 
@@ -35,20 +35,13 @@ export const musicPlanRequestSchema = z.object({
 
 export type MusicPlanRequest = z.infer<typeof musicPlanRequestSchema>;
 
-/** Longest prompt request of any provider; each provider has its own cap. */
-const MAX_PROMPT_MUSIC_LENGTH_MS = Math.max(
-  ...Object.values(MUSIC_PROVIDER_CAPABILITIES).map(
-    (capabilities) => capabilities.duration.promptPathMaxMs,
-  ),
-);
-
 export const musicLyricsSchema = z.string().trim().min(1).max(MAX_LYRICS_LENGTH);
 
 const promptBasedMusicGenerationRequestSchema = z.object({
   prompt: z.string().trim().min(1).max(2000),
   musicLengthMs: z.number().int().min(3000).max(MAX_PROMPT_MUSIC_LENGTH_MS),
   forceInstrumental: z.boolean().optional(),
-  /** Words to sing. Lyria only. */
+  /** Words to sing. */
   lyrics: musicLyricsSchema.optional(),
   projectGeneration: z.number().int().min(0),
   requestId: musicRequestIdSchema,
@@ -56,7 +49,6 @@ const promptBasedMusicGenerationRequestSchema = z.object({
 
 const planBasedMusicGenerationRequestSchema = z.object({
   compositionPlan: compositionPlanSchema,
-  forceInstrumental: z.boolean().optional(),
   projectGeneration: z.number().int().min(0),
   requestId: musicRequestIdSchema,
 });

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { assertImportFileSize, MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import type { MusicGenerationRequest } from "@composer/desktop/shared/music-generation-schema";
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import {
   calculateComposeTimeoutMs,
@@ -13,6 +14,7 @@ import {
   generateMusic,
   generateMusicDetailed,
   composeMusicWithDetailedStream,
+  generateMusicWithDetailedStream,
   generateMusicWithReference,
   inpaintMusic,
   MusicNotConfiguredError,
@@ -952,7 +954,6 @@ describe("generateMusic", () => {
         ]),
         projectGeneration: 2,
         requestId: REQUEST_ID,
-        forceInstrumental: false,
       },
       {
         env: { ELEVENLABS_API_KEY: "test-key" },
@@ -964,6 +965,7 @@ describe("generateMusic", () => {
     const [, options] = fetchMusic.mock.calls[0] as [string, RequestInit];
     const requestBody = JSON.parse(String(options.body)) as Record<string, unknown>;
     expect(requestBody).toEqual({
+      store_for_inpainting: true,
       composition_plan: {
         chunks: [
           {
@@ -983,7 +985,6 @@ describe("generateMusic", () => {
       },
       model_id: "music_v2_5",
     });
-    expect(requestBody).not.toHaveProperty("store_for_inpainting");
     expect(requestBody).not.toHaveProperty("force_instrumental");
     expect(requestBody).not.toHaveProperty("prompt");
     expect(requestBody).not.toHaveProperty("music_length_ms");
@@ -1062,6 +1063,59 @@ describe("generateMusic", () => {
   });
 });
 
+describe("generateMusicWithDetailedStream", () => {
+  async function requestBodyFor(request: object) {
+    const fetchMusic = vi.fn().mockResolvedValue(
+      detailedMusicStreamResponse(Uint8Array.from([9, 8, 7])),
+    );
+    const result = await generateMusicWithDetailedStream(
+      { projectGeneration: 0, requestId: REQUEST_ID, ...request } as MusicGenerationRequest,
+      { env: { ELEVENLABS_API_KEY: "test-key" }, fetch: fetchMusic as typeof fetch },
+    );
+    const [, options] = fetchMusic.mock.calls[0] as [string, RequestInit];
+    return { result, body: JSON.parse(String(options.body)) };
+  }
+
+  it("puts lyrics after the prompt, and keeps them out of the saved prompt", async () => {
+    const { result, body } = await requestBodyFor({
+      prompt: "Indie folk",
+      lyrics: "[Verse 1]\nPaper boats",
+      musicLengthMs: 480_000,
+      forceInstrumental: false,
+    });
+    expect(body).toMatchObject({
+      prompt: "Indie folk\n\nLyrics:\n[Verse 1]\nPaper boats",
+      music_length_ms: 480_000,
+      force_instrumental: false,
+    });
+    expect(result.metadata.providerPrompt).toBe("Indie folk");
+  });
+
+  it("sends nothing when the prompt and lyrics are too long together", async () => {
+    await expect(
+      requestBodyFor({
+        prompt: "a".repeat(1_000),
+        lyrics: "b".repeat(3_500),
+        musicLengthMs: 60_000,
+      }),
+    ).rejects.toThrow("Nothing was generated");
+  });
+
+  it("does not make a plan with vocals instrumental", async () => {
+    const { body } = await requestBodyFor({
+      compositionPlan: createGenerationCompositionPlan([
+        {
+          text: "[Verse]\nPaper boats",
+          durationMs: 5000,
+          positiveStyles: ["folk"],
+          negativeStyles: [],
+        },
+      ]),
+    });
+    expect(body).not.toHaveProperty("force_instrumental");
+  });
+});
+
 describe("composeMusicWithDetailedStream", () => {
   afterEach(() => {
     vi.restoreAllMocks();
@@ -1104,6 +1158,7 @@ describe("composeMusicWithDetailedStream", () => {
       force_instrumental: true,
       with_timestamps: true,
       with_waveform_visual: true,
+      store_for_inpainting: true,
     });
     expect(result.audio).toEqual(Uint8Array.from([9, 8, 7]));
   });
@@ -2430,7 +2485,7 @@ describe("generateMusicWithReference", () => {
     expect(readAsset).not.toHaveBeenCalled();
   });
 
-  it("sends conditioning_ref on a single generation chunk without prompt or store_for_inpainting", async () => {
+  it("sends conditioning_ref on a single generation chunk and stores the result for later edits", async () => {
     const fetchMusic = mockReferenceFetch({
       upload: new Response(JSON.stringify({ song_id: "uploaded-song" }), {
         status: 200,
@@ -2458,7 +2513,7 @@ describe("generateMusicWithReference", () => {
     const requestBody = JSON.parse(String(options.body)) as Record<string, unknown>;
     expect(requestBody.prompt).toBeUndefined();
     expect(requestBody.force_instrumental).toBeUndefined();
-    expect(requestBody.store_for_inpainting).toBeUndefined();
+    expect(requestBody.store_for_inpainting).toBe(true);
     expect(requestBody.composition_plan).toEqual({
       chunks: [
         {

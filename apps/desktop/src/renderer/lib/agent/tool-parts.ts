@@ -21,6 +21,8 @@ export interface ToolStep {
   outcome: ToolOutcome;
   /** What it changed, or why it changed nothing. */
   details: string[];
+  /** The music service that did it, with the price where known. */
+  madeWith?: string;
 }
 
 const OUTCOME_BY_STATUS: Record<string, ToolOutcome> = {
@@ -31,13 +33,14 @@ const OUTCOME_BY_STATUS: Record<string, ToolOutcome> = {
 
 /** A tool that turns a request down still returns normally, and says so in its result. */
 function readToolResult(result: unknown): Omit<ToolStep, "toolName"> {
-  const { ok, status, error, message, reason, changes } = (result ?? {}) as Record<string, unknown>;
+  const { ok, status, error, message, reason, changes, madeWith } = (result ?? {}) as Record<string, unknown>;
   const outcome = ok === false ? "failed" : (OUTCOME_BY_STATUS[String(status)] ?? "done");
   const details =
     outcome === "done" ? (Array.isArray(changes) ? changes : []) : [error ?? message ?? reason];
   return {
     outcome,
     details: details.filter((detail): detail is string => typeof detail === "string"),
+    ...(outcome === "done" && typeof madeWith === "string" && { madeWith }),
   };
 }
 

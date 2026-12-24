@@ -13,7 +13,7 @@ export function MusicProviderSettingsSection() {
     <SettingsRow
       titleId="music-provider-settings-title"
       title="Music provider"
-      description="Generates and edits audio. Until you pick one, Composer uses whichever has a key."
+      description="Generates and edits audio. When it can’t do something, Composer uses the other one if it has a key."
       control={
         <SelectField
           value={activeProviderId}

@@ -16,9 +16,10 @@ import {
 } from "@composer/desktop/shared/agent-chat";
 import { AGENT_TOOL_DEFINITIONS } from "@composer/desktop/shared/agent-tools";
 import { formatProjectContext } from "@composer/desktop/shared/format-project-context";
-import type { MusicProviderId } from "@composer/desktop/shared/music-provider";
+import type { MusicProviderStatus } from "@composer/desktop/shared/music-provider";
 
 import type { ChatModel, ChatProviderService } from "./chat-provider-service";
+import { buildMusicGuidance } from "./music-guidance";
 
 const SYSTEM_PROMPT = `You are Composer, an AI copilot inside a desktop music DAW. You help the user write songs by reading the project and calling tools that edit the timeline.
 
@@ -58,44 +59,13 @@ export type StreamTextFn = typeof streamText;
 
 export interface AgentServiceDeps {
   chatProvider: Pick<ChatProviderService, "getStatus" | "resolveModel">;
-  getActiveMusicProviderId?: () => Promise<MusicProviderId>;
+  getMusicProviders?: () => Promise<MusicProviderStatus>;
   streamText?: StreamTextFn;
 }
 
-const ELEVENLABS_MUSIC_GUIDANCE = `- The active music provider is ElevenLabs. generateAudio is best for single layers up to 30 seconds.
-- For full songs or multi-section pieces, use draftCompositionPlan first (free), present the section structure to the user for feedback, then generateAudioFromPlan. Put genre/instrumentation/vocal style in positive_styles (6-7 styles on the first chunk set the overall tone); use negative_styles liberally; section labels go in [brackets] inside text.
-- To split one audio clip into provider stems on separate tracks, use separateAudioStems on the selected clip. Ask for confirmCost:true before any paid upload.`;
-
-const LYRIA_MUSIC_GUIDANCE = `- The active music provider is Google Lyria. When something is already playing in the selected bars and the user wants a new part to go with it, use addLayer: Lyria hears those bars and the part lands on its own track. It writes one part per call. For singing over the user's track, set vocals:true, and pass lyrics when the user has some. Use generateAudio for full songs up to 5 minutes, with or without vocals, and when there is nothing to fit. For a full song, set songLengthSeconds (about 180 unless the user gives a length) and describe the sections in the prompt. Otherwise, use the bar range. Google charges about $0.10 per Lyria request, however short the part. Do not call draftCompositionPlan, generateAudioFromPlan, or separateAudioStems; those tools are ElevenLabs-only. Lyria can isolate, remove, add, or swap one instrument per request: use inpaintAudioSelection on the bars to change, which replaces the clip's audio there. Tell the user isolation is hit or miss and other parts may bleed through. For stems on separate tracks or sound profiles, offer switching the Music provider to ElevenLabs. generateAudioWithReference always uploads the selected audio, so always ask first. Lyria rejects uploaded audio that contains vocals or speech, so change a sung layer with addLayer and newTakeOfClipId, never with inpaintAudioSelection. Say that this sings the whole part again. A song or part with vocals from generateAudio is different: Lyria continues from its own earlier version without an upload, so change its bars with inpaintAudioSelection, as many times as the user likes. If it then asks for an upload, the clip has no such version, so make a new take of it instead. The selected clip lists its sung lyrics, so a small change to the words can keep the rest. If Google blocks a request, tell the user the reason from the message and suggest a reworded prompt or another clip instead of retrying the same request.`;
-
-/**
- * From Google's prompt guide for Lyria, cut to what the chat can act on:
- * https://aistudio.google.com/docs/lyria-prompt-guide.md
- */
-const LYRIA_PROMPT_GUIDANCE = `
-- How to write prompts for Lyria:
-  - Use descriptive sentences, not a list of keywords. Start with the genre and its era or region (early 90s boom-bap hip-hop, Berlin minimal techno), then the mood.
-  - Name the instruments, how each is played and how it sounds (fingerpicked nylon guitar, close and dry), and how they work together (a distorted 303 bassline under tight hi-hats). For a single part, describe only that instrument.
-  - For a full song, give the sections in order and what changes in each, with times that fit songLengthSeconds: a sparse piano intro, drums enter at 0:20, the full chorus lands at 0:50.
-  - For singing, give the voice's range, tone, delivery and language: a warm, breathy female alto singing in Spanish. For a voice without words, ask for humming or wordless vocals.
-  - Put words to sing in lyrics, never in prompt: [Verse 1] and [Chorus] on their own lines, backing vocals in (round brackets). When the user has no words, describe what the song is about and Lyria writes them.
-  - For inpaintAudioSelection, ask for one change and name what must stay, such as the melody or the drums. Composer adds the times. Changes shorter than about 10 seconds can join roughly: if the user hears that, offer to redo it over more bars.
-  - Leave tempo and key out of generateAudio and addLayer prompts, because Composer adds them.
-  - Fill in detail the user left open, but never against what they asked for.`;
-
-const TAKES_GUIDANCE = `
-- An audio clip keeps every version of itself as takes. When the user wants another go at a clip ("try again", "give me another one"), call the tool that made it again with newTakeOfClipId: addLayer if other parts play in those bars and Lyria is active, otherwise generateAudio. Reuse the prompt the clip was originally generated from, and set songLengthSeconds again for a full song and lyrics again for a sung one. When the user wants the same thing changed ("less busy", "darker"), use inpaintAudioSelection over the whole clip, or only the bars they mean. Use switchTake to go back to an earlier take. Never add a second clip for a new version unless the user asks for one.`;
-
-export function buildAgentSystemPrompt(
-  musicProviderId: MusicProviderId = "elevenlabs",
-): string {
-  const guidance =
-    musicProviderId === "lyria"
-      ? LYRIA_MUSIC_GUIDANCE + LYRIA_PROMPT_GUIDANCE
-      : ELEVENLABS_MUSIC_GUIDANCE;
-  return SYSTEM_PROMPT.replace(
-    "MUSIC_PROVIDER_GUIDANCE",
-    guidance + TAKES_GUIDANCE,
+export function buildAgentSystemPrompt(providers?: MusicProviderStatus): string {
+  return SYSTEM_PROMPT.replace("MUSIC_PROVIDER_GUIDANCE", () =>
+    buildMusicGuidance(providers),
   );
 }
 
@@ -175,13 +145,12 @@ function toSafeErrorMessage(error: unknown, { redact }: ChatModel): string {
 export class AgentService {
   private readonly activeRequests = new Map<string, AbortController>();
   private readonly chatProvider: AgentServiceDeps["chatProvider"];
-  private readonly getActiveMusicProviderId: () => Promise<MusicProviderId>;
+  private readonly getMusicProviders: AgentServiceDeps["getMusicProviders"];
   private readonly runStreamText: StreamTextFn;
 
   constructor(deps: AgentServiceDeps) {
     this.chatProvider = deps.chatProvider;
-    this.getActiveMusicProviderId =
-      deps.getActiveMusicProviderId ?? (async () => "elevenlabs");
+    this.getMusicProviders = deps.getMusicProviders;
     this.runStreamText = deps.streamText ?? streamText;
   }
 
@@ -214,7 +183,7 @@ export class AgentService {
         instructions: [
           {
             role: "system",
-            content: buildAgentSystemPrompt(await this.getActiveMusicProviderId()),
+            content: buildAgentSystemPrompt(await this.getMusicProviders?.()),
             // Claude rereads the tools and these instructions at a tenth of the price.
             providerOptions: {
               anthropic: { cacheControl: { type: "ephemeral" } },
