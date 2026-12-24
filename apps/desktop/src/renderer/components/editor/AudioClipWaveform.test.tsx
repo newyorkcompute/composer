@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "../../../test/setup-react";
-import { render, waitFor } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { drawLoopedWaveform, drawWaveform } from "@/lib/audio/waveform-draw";
 import { AudioClipWaveform } from "./AudioClipWaveform";
@@ -55,19 +55,36 @@ function stubCanvasContext() {
   return { fillRect, setTransform };
 }
 
+const READY_STATUS = {
+  state: "ready",
+  entry: {
+    namespace: "test-ns",
+    assetPath: "assets/kick.wav",
+    durationSeconds: 2,
+    peaks: {
+      sampleRate: 48_000,
+      durationSeconds: 2,
+      channelCount: 1,
+      levels: [
+        {
+          samplesPerPeak: 256,
+          peaks: new Float32Array([0, 1, -0.5, 0.5]),
+        },
+      ],
+    },
+  },
+};
+
+/** What the element measures, and a way to tell the component that it changed. */
+let clipWidth = 320;
+let reportResize = () => {};
+
 describe("AudioClipWaveform", () => {
   beforeEach(() => {
-    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
-      top: 0,
-      left: 0,
-      width: 320,
-      height: 48,
-      right: 320,
-      bottom: 48,
-      x: 0,
-      y: 0,
-      toJSON: () => ({}),
-    });
+    clipWidth = 320;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      () => new DOMRect(0, 0, clipWidth, 48),
+    );
     vi.mocked(drawWaveform).mockClear();
     vi.mocked(drawLoopedWaveform).mockClear();
     mockGetStatus.mockReset();
@@ -96,16 +113,9 @@ describe("AudioClipWaveform", () => {
       constructor(callback: ResizeObserverCallback) {
         this.callback = callback;
       }
-      observe = (target: Element) => {
-        this.callback(
-          [
-            {
-              target,
-              contentRect: { width: 320, height: 48 } as DOMRectReadOnly,
-            } as ResizeObserverEntry,
-          ],
-          this as unknown as ResizeObserver,
-        );
+      observe = () => {
+        reportResize = () => this.callback([], this as unknown as ResizeObserver);
+        reportResize();
       };
       disconnect = vi.fn();
       unobserve = vi.fn();
@@ -116,25 +126,7 @@ describe("AudioClipWaveform", () => {
   it("requests waveform data when visible and draws when peaks are ready", async () => {
     stubCanvasContext();
     mockGetStatus.mockReturnValue({ state: "idle" });
-    mockRequest.mockReturnValue({
-      state: "ready",
-      entry: {
-        namespace: "test-ns",
-        assetPath: "assets/kick.wav",
-        durationSeconds: 2,
-        peaks: {
-          sampleRate: 48_000,
-          durationSeconds: 2,
-          channelCount: 1,
-          levels: [
-            {
-              samplesPerPeak: 256,
-              peaks: new Float32Array([0, 1, -0.5, 0.5]),
-            },
-          ],
-        },
-      },
-    });
+    mockRequest.mockReturnValue(READY_STATUS);
 
     render(
       <AudioClipWaveform
@@ -150,6 +142,19 @@ describe("AudioClipWaveform", () => {
     await waitFor(() => {
       expect(drawWaveform).toHaveBeenCalled();
     });
+  });
+
+  it("draws again when only the width changes, as when the whole song is fit in view", async () => {
+    stubCanvasContext();
+    mockGetStatus.mockReturnValue(READY_STATUS);
+    render(<AudioClipWaveform assetPath="assets/kick.wav" durationBeats={8} tempoBpm={120} />);
+    await waitFor(() => expect(drawWaveform).toHaveBeenCalled());
+    vi.mocked(drawWaveform).mockClear();
+
+    clipWidth = 160;
+    act(() => reportResize());
+
+    expect(drawWaveform).toHaveBeenCalled();
   });
 
   it("renders a canvas without error chrome while waveform data is still idle", () => {

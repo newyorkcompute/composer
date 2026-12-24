@@ -367,9 +367,10 @@ export const AudioClipWaveform = memo(function AudioClipWaveform({
     alignment,
   ]);
 
+  // The width changes when the timeline zooms, and not every zoom also scrolls.
   useEffect(() => {
     redraw();
-  }, [accentColor, redraw]);
+  }, [accentColor, redraw, size.width]);
 
   useEffect(() => subscribeWaveformViewport(redraw), [redraw]);
 
