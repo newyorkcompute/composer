@@ -42,16 +42,16 @@ describe("which provider makes music", () => {
     [{ elevenlabs: true, lyria: "unreadable" }, "elevenlabs"],
   ] as const)("with keys %o and no choice, it is %s", async (keys, providerId) => {
     const registry = createRegistry(keys);
-    expect(await registry.getActiveProviderId()).toBe(providerId);
-    expect((await registry.getActive()).id).toBe(providerId);
+    expect((await registry.getStatus()).activeProviderId).toBe(providerId);
+    expect((await registry.getFor("inpaint")).id).toBe(providerId);
   });
 
   it("uses a key saved while the app is open", async () => {
     const keys = { elevenlabs: false, lyria: false };
     const registry = createRegistry(keys);
-    expect((await registry.getActive()).id).toBe("elevenlabs");
+    expect((await registry.getFor("inpaint")).id).toBe("elevenlabs");
     keys.lyria = true;
-    expect((await registry.getActive()).id).toBe("lyria");
+    expect((await registry.getFor("inpaint")).id).toBe("lyria");
   });
 
   it("keeps the user's choice, whichever keys are saved", async () => {
@@ -60,6 +60,26 @@ describe("which provider makes music", () => {
     await registry.select("elevenlabs");
     keys.lyria = true;
     keys.elevenlabs = false;
-    expect((await registry.getActive()).id).toBe("elevenlabs");
+    expect((await registry.getFor("inpaint")).id).toBe("elevenlabs");
+  });
+
+  it.each([
+    ["lyria", "stemSeparation", "elevenlabs"],
+    ["lyria", "compositionPlan", "elevenlabs"],
+    ["lyria", "promptGenerate", "lyria"],
+    ["elevenlabs", "addLayer", "lyria"],
+    ["elevenlabs", "inpaint", "elevenlabs"],
+  ] as const)("with %s chosen and both keys, %s uses %s", async (chosen, job, expected) => {
+    const registry = createRegistry({ elevenlabs: true, lyria: true }, chosen);
+    expect((await registry.getFor(job)).id).toBe(expected);
+  });
+
+  it("does not hand a job to a provider without a key", async () => {
+    const registry = createRegistry({ elevenlabs: false, lyria: true });
+    const provider = await registry.getFor("stemSeparation");
+    expect(provider.id).toBe("lyria");
+    await expect(provider.separateStems({} as never, {} as never)).rejects.toThrow(
+      "Only ElevenLabs can do this, and it has no key yet.",
+    );
   });
 });

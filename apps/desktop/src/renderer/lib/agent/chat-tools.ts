@@ -25,7 +25,9 @@ import {
 import { cutReferenceUpload } from "@/lib/music/cut-reference-upload";
 import {
   LYRIA_SONG_MIN_MS,
+  madeWith,
   MUSIC_PROVIDER_CAPABILITIES,
+  musicPrice,
 } from "@composer/desktop/shared/music-provider";
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import {
@@ -305,15 +307,7 @@ async function runGenerateAudio(
   if (deps.getProjectGeneration() !== generationAtStart) {
     return MUSIC_CANCELLED_RESULT;
   }
-  const isLyria = activeProviderId === "lyria";
   const { lyrics } = input;
-  if (lyrics && !isLyria) {
-    return {
-      ok: false,
-      error:
-        "ElevenLabs takes lyrics in a composition plan. Use draftCompositionPlan, put the user's words in its sections, then generateAudioFromPlan.",
-    };
-  }
   const instrumental = !input.vocals && !lyrics;
   const { promptPathMaxMs } =
     MUSIC_PROVIDER_CAPABILITIES[activeProviderId].duration;
@@ -321,7 +315,7 @@ async function runGenerateAudio(
   if (songLengthSeconds && songLengthSeconds * 1000 > promptPathMaxMs) {
     return {
       ok: false,
-      error: `The active music provider can generate up to ${promptPathMaxMs / 1000} seconds from a prompt. Use draftCompositionPlan for a full song.`,
+      error: `The active music provider can generate up to ${promptPathMaxMs / 1000} seconds from a prompt. Use draftCompositionPlan for a longer song.`,
     };
   }
 
@@ -364,7 +358,7 @@ async function runGenerateAudio(
   );
   const wasShortenedToProviderLimit =
     timing.requestedLengthMs > promptPathMaxMs;
-  if (isLyria && !takeSource && wasShortenedToProviderLimit) {
+  if (!takeSource && wasShortenedToProviderLimit) {
     barRange = resolveSongBarRange(
       project,
       barRange.startBar,
@@ -377,7 +371,7 @@ async function runGenerateAudio(
     );
   }
   // Lyria writes about 45 seconds or more, and a short part is cut out of that.
-  const promptBarCount = isLyria
+  const promptBarCount = activeProviderId === "lyria"
     ? Math.max(
         timing.barCount,
         Math.ceil((timing.barCount * LYRIA_SONG_MIN_MS) / timing.requestedLengthMs),
@@ -389,7 +383,7 @@ async function runGenerateAudio(
         input.prompt,
         project,
         promptBarCount,
-        isLyria ? instrumental : undefined,
+        instrumental,
       );
 
   let imported;
@@ -416,9 +410,10 @@ async function runGenerateAudio(
     return MUSIC_CANCELLED_RESULT;
   }
 
+  const service = madeWith(activeProviderId, { lengthMs: timing.musicLengthMs });
   try {
     if (takeSource) {
-      return await placeGeneratedAudioTake(
+      const placed = await placeGeneratedAudioTake(
         {
           source: takeSource,
           imported,
@@ -431,6 +426,7 @@ async function runGenerateAudio(
         },
         deps,
       );
+      return { ...placed, madeWith: service };
     }
     const targetDurationBeats =
       (barRange.endBar - barRange.startBar) *
@@ -450,13 +446,14 @@ async function runGenerateAudio(
       },
       deps,
     );
-    // A full song keeps the length Lyria chose, so report what was placed.
-    // The tempo may have changed while Lyria was working.
+    // A full song keeps the length it was written with, so report what was placed.
+    // The tempo may have changed meanwhile.
     const songBeats = songLengthSeconds ? preview.clip.durationBeats : null;
     const placedProject = deps.getStore().committed;
     return {
       status: "audio-generated",
       tool: "generateAudio",
+      madeWith: service,
       seconds: Math.round(
         songBeats === null
           ? timing.musicLengthMs / 1000
@@ -536,7 +533,8 @@ async function runDraftCompositionPlan(
     plan,
     requestedLengthBars: lengthBars,
     requestedLengthMs: musicLengthMs,
-    note: "Draft plan only — nothing was generated. Review and edit the chunks (styles, lyrics, durations), summarize the structure for the user, and call generateAudioFromPlan when they are happy.",
+    price: musicPrice("elevenlabs", { lengthMs: musicLengthMs }),
+    note: "Draft plan only — nothing was generated. Review and edit the chunks (styles, lyrics, durations), summarize the structure and the price for the user, and call generateAudioFromPlan when they are happy.",
   };
 }
 
@@ -674,6 +672,7 @@ async function runInpaintAudioSelection(
   const { replaceRangeMs, sourceWindowMs } = mapped.range;
   try {
     return {
+      madeWith: madeWith(isLyria ? "lyria" : "elevenlabs"),
       ...(await placeTake(
         {
           tool: "inpaintAudioSelection",
@@ -962,6 +961,7 @@ async function runGenerateAudioWithReference(
     return {
       status: "audio-generated",
       tool: "generateAudioWithReference",
+      madeWith: madeWith(isLyria ? "lyria" : "elevenlabs"),
       sourceClipId: freshClip.id,
       referenceBarRange,
       outputBarRange,
@@ -983,6 +983,7 @@ async function runGenerateAudioWithReference(
 async function runSeparateAudioStems(
   input: {
     clipId?: string;
+    vocalsOnly?: boolean;
     confirmCost?: boolean;
   },
   deps: ChatToolDeps,
@@ -1015,6 +1016,7 @@ async function runSeparateAudioStems(
   try {
     separation = await invokeMusicSeparateStems({
       assetPath: sourceClip.assetPath,
+      vocalsOnly: input.vocalsOnly,
       confirmCost: input.confirmCost ?? false,
       projectGeneration: generationAtStart,
     });
@@ -1113,6 +1115,7 @@ async function runSeparateAudioStems(
     return {
       status: "preview-created",
       tool: "separateAudioStems",
+      madeWith: madeWith("elevenlabs"),
       clipId: freshClip.id,
       stemCount: separation.stems.length,
       stemLabels: separation.stems.map((stem) => stem.stemLabel),
@@ -1189,6 +1192,7 @@ async function runGenerateAudioFromPlan(
   return {
     status: "audio-generated",
     tool: "generateAudioFromPlan",
+    madeWith: madeWith("elevenlabs", { lengthMs: totalMs }),
     seconds: Math.round(totalMs / 1000),
     barRange: result.barRange,
     targetTrack: result.trackName,

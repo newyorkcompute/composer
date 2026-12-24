@@ -109,6 +109,9 @@ export type MusicStemSeparationDeps = MusicServiceDeps & {
   readAsset?: (assetPath: string, signal?: AbortSignal) => Promise<Uint8Array>;
 };
 
+/** Most styles ElevenLabs takes in one list of a plan section. */
+const MAX_PLAN_STYLES = 50;
+
 const defaultMusicUploadCache = createMusicUploadCache();
 
 export interface MusicGenerationResult {
@@ -822,7 +825,7 @@ export async function inpaintMusic(
     generationChunk: parsed.replacement,
   });
 
-  const generationResult = await composeMusicFromPlan(
+  return composeMusicFromPlan(
     compositionPlan,
     {
       clientRequestId: parsed.requestId,
@@ -831,15 +834,25 @@ export async function inpaintMusic(
       sourceProviderSongId,
     },
     deps,
-    { storeForInpainting: true },
   );
-
-  return generationResult;
 }
 
 export type MusicReferenceConditioningOutcome =
   | MusicGenerationResult
   | MusicReferenceConditioningConfirmationRequiredEnvelope;
+
+/** A plan has no instrumental switch, so vocals are named as a style to avoid. */
+function withoutVocals(
+  generation: MusicReferenceConditioningRequest["generation"],
+): MusicReferenceConditioningRequest["generation"] {
+  return {
+    ...generation,
+    negativeStyles: [
+      "vocals",
+      ...generation.negativeStyles.slice(0, MAX_PLAN_STYLES - 1),
+    ],
+  };
+}
 
 export async function generateMusicWithReference(
   request: MusicReferenceConditioningRequest,
@@ -875,7 +888,9 @@ export async function generateMusicWithReference(
     songId: sourceSongId,
     referenceRangeMs: parsed.referenceRangeMs,
     outputDurationMs: parsed.outputDurationMs,
-    generation: parsed.generation,
+    generation: parsed.forceInstrumental
+      ? withoutVocals(parsed.generation)
+      : parsed.generation,
     conditionStrength: parsed.conditionStrength,
   });
 
@@ -907,7 +922,6 @@ async function composeMusicFromPlan(
     | "sourceProviderSongId"
   >,
   deps: MusicServiceDeps,
-  options: { storeForInpainting?: boolean } = {},
 ): Promise<MusicGenerationResult> {
   const apiKey = getApiKey(deps.env);
   if (!apiKey) {
@@ -934,7 +948,7 @@ async function composeMusicFromPlan(
     {
       composition_plan: toElevenLabsCompositionPlan(compositionPlan),
       model_id: ELEVENLABS_MUSIC_MODEL_ID,
-      ...(options.storeForInpainting ? { store_for_inpainting: true } : {}),
+      store_for_inpainting: true,
     },
     deps,
   );
@@ -987,7 +1001,7 @@ async function composeMusicFromPlan(
       deps,
     );
 
-    if (options.storeForInpainting && !metadata.providerSongId) {
+    if (metadata.generationMode === "inpaint" && !metadata.providerSongId) {
       throw new MusicGenerationError(
         "ElevenLabs inpainting succeeded but did not return a reusable song ID.",
       );
@@ -1285,6 +1299,23 @@ async function composeMusicFromPrompt(
   }
 }
 
+/** Longest prompt ElevenLabs accepts, with any lyrics. */
+const MAX_ELEVENLABS_PROMPT_LENGTH = 4_100;
+
+function buildElevenLabsPrompt({
+  prompt,
+  lyrics,
+}: Extract<MusicGenerationRequest, { prompt: string }>): string {
+  if (!lyrics) return prompt;
+  const withLyrics = `${prompt}\n\nLyrics:\n${lyrics}`;
+  if (withLyrics.length > MAX_ELEVENLABS_PROMPT_LENGTH) {
+    throw new MusicGenerationError(
+      `ElevenLabs takes a prompt and lyrics of ${MAX_ELEVENLABS_PROMPT_LENGTH} characters together, and these are ${withLyrics.length}. Nothing was generated. Put the lyrics in the sections of a composition plan instead.`,
+    );
+  }
+  return withLyrics;
+}
+
 export async function composeMusicWithDetailedStream(
   requestBody: Record<string, unknown>,
   metadataBase: Pick<
@@ -1325,6 +1356,8 @@ export async function composeMusicWithDetailedStream(
             {
               ...requestBody,
               model_id: ELEVENLABS_MUSIC_MODEL_ID,
+              // Later edits name the song by its ID, which works only if it is stored.
+              store_for_inpainting: true,
               with_timestamps: true,
               with_waveform_visual: true,
             },
@@ -1474,7 +1507,6 @@ export async function generateMusicWithDetailedStream(
     return composeMusicWithDetailedStream(
       {
         composition_plan: toElevenLabsCompositionPlan(parsed.compositionPlan),
-        force_instrumental: parsed.forceInstrumental ?? true,
       },
       {
         clientRequestId: parsed.requestId,
@@ -1491,7 +1523,7 @@ export async function generateMusicWithDetailedStream(
 
   return composeMusicWithDetailedStream(
     {
-      prompt: parsed.prompt,
+      prompt: buildElevenLabsPrompt(parsed),
       music_length_ms: parsed.musicLengthMs,
       force_instrumental: parsed.forceInstrumental ?? true,
     },
@@ -1596,6 +1628,10 @@ export async function separateMusicStems(
     "file",
     new Blob([Buffer.from(audio)], { type: mimeType }),
     filename,
+  );
+  formData.append(
+    "stem_variation_id",
+    parsed.vocalsOnly ? "two_stems_v1" : "six_stems_v1",
   );
 
   let disposeResponseAbort = () => {};

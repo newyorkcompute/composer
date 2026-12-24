@@ -149,13 +149,12 @@ async function findLyriaBeatGrid(
   }
 }
 
-/** Project length needed to hold the take. Only Lyria takes lengthen it. */
+/** Project length needed to hold the take. */
 function resolvePlacementLengthBars(
   input: PlaceGeneratedAudioPreviewInput,
   project: Project,
   sourceEndBeat: number,
 ): number {
-  if (!isLyriaTake(input)) return project.lengthBars;
   const sourceEndBar = Math.ceil(
     sourceEndBeat / barBeats(project.timeSignature),
   );

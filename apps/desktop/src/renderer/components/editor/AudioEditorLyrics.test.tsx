@@ -21,3 +21,24 @@ it("shows the words of a sung clip, and nothing for other clips", () => {
     "[Verse] Falling slow",
   );
 });
+
+it("reads the words of an ElevenLabs song from its sections", () => {
+  const song = {
+    provider: "elevenlabs",
+    generationMode: "prompt",
+    providerCompositionPlan: {
+      chunks: [
+        { kind: "generation", text: "[Verse]\nFalling slow" },
+        { kind: "generation", text: "[Chorus]\nHold on" },
+      ],
+    },
+  };
+  const { container, rerender } = render(<AudioEditorLyrics clip={clip(song)} />);
+  expect(container).toBeEmptyDOMElement();
+
+  const wordTimestamps = [{ word: "Falling", startMs: 0, endMs: 300 }];
+  rerender(<AudioEditorLyrics clip={clip({ ...song, wordTimestamps })} />);
+  expect(screen.getByRole("region", { name: "Lyrics" })).toHaveTextContent(
+    "[Verse] Falling slow [Chorus] Hold on",
+  );
+});

@@ -10,7 +10,12 @@ import {
   MAX_GENERATION_PROMPT_LENGTH,
 } from "@composer/song/music-generation-provenance";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
-import { MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
+import {
+  madeWith,
+  musicPrice,
+  missingMusicProviderMessage,
+  musicProviderFor,
+} from "@composer/desktop/shared/music-provider";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { placeTake } from "@/lib/agent/chat-tools-takes";
@@ -52,6 +57,9 @@ const MAX_UNREPORTED_GAP_SECONDS = 0.25;
 /** A name that keeps the track out of later uploads, since Lyria refuses vocals. */
 const VOCAL_PART = "lead vocal";
 
+/** One request writes the part and a second one returns it on its own. */
+const LAYER_JOB = { requests: 2 };
+
 type AddLayerInput = {
   prompt: string;
   part: string;
@@ -70,13 +78,9 @@ export async function runAddLayer(
   toolInput: AddLayerInput,
   deps: ChatToolDeps,
 ): Promise<Record<string, unknown>> {
-  const { activeProviderId } = await window.composer.settings.getMusicProvider();
-  if (!MUSIC_PROVIDER_CAPABILITIES[activeProviderId].addLayer) {
-    return {
-      ok: false,
-      error:
-        "Only Google Lyria can write a layer that fits the selected bars. Use generateAudio, or ask the user to switch the music provider to Google Lyria.",
-    };
+  const providers = await window.composer.settings.getMusicProvider();
+  if (!musicProviderFor(providers, "addLayer")) {
+    return { ok: false, error: missingMusicProviderMessage("addLayer") };
   }
 
   const projectGeneration = deps.getProjectGeneration();
@@ -141,7 +145,7 @@ export async function runAddLayer(
     return {
       status: "confirmation-required",
       requiresUpload: true,
-      message: `Composer will upload a mix of ${formatBars(barRange)} to Google and make two paid Lyria requests, about $0.20 in total. It takes about a minute.`,
+      message: `Composer will upload a mix of ${formatBars(barRange)} to Google and make two paid Google Lyria requests, ${musicPrice("lyria", LAYER_JOB)} in total. It takes about a minute.`,
       barRange,
       uploads: tracks.mixed.map(({ name }) => name),
       leftOutOfUpload,
@@ -261,6 +265,7 @@ async function placeLayer({
       );
       return {
         ...placed,
+        madeWith: madeWith("lyria", LAYER_JOB),
         barRange,
         timingConfirmed,
         note: [placed.note, ...notes].join(" "),
@@ -310,6 +315,7 @@ async function placeLayer({
     return {
       status: "audio-generated",
       tool: "addLayer",
+      madeWith: madeWith("lyria", LAYER_JOB),
       barRange,
       targetTrack: track.name,
       timingConfirmed,

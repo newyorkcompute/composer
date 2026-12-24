@@ -35,9 +35,22 @@ export function clipTakes(clip: AudioClip): ClipTake[] {
 
 /** The words sung in the take a clip is playing, when the music service returned them. */
 export function clipLyrics({ generationMetadata }: AudioClip): string | undefined {
-  return generationMetadata?.provider === "lyria"
-    ? generationMetadata.lyrics
-    : undefined;
+  if (generationMetadata?.provider !== "elevenlabs") {
+    return generationMetadata?.lyrics;
+  }
+  // ElevenLabs returns the words in the sections of its plan. An instrumental has
+  // sections too, but no timed words. An edit's plan holds only the edited bars.
+  const { generationMode, wordTimestamps } = generationMetadata;
+  const isWholeSong =
+    generationMode === "prompt" || generationMode === "compositionPlan";
+  if (!isWholeSong || !wordTimestamps?.length) return undefined;
+  const plan =
+    generationMetadata.providerCompositionPlan ??
+    generationMetadata.submittedCompositionPlan;
+  return plan?.chunks
+    .flatMap((chunk) => (chunk.kind === "generation" ? [chunk.text.trim()] : []))
+    .filter(Boolean)
+    .join("\n\n");
 }
 
 /** The clip's bounds before the take it plays hid the start of it. */

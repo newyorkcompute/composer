@@ -16,22 +16,24 @@ REST endpoints default to `music_v1`. All examples below pass `music_v2_5`, the 
 
 ## Provider boundary
 
-Composer routes music IPC through `MusicProviderRegistry` → `MusicAudioProvider` (`apps/desktop/src/main/music-providers/`). ElevenLabs (`ElevenLabsMusicProvider` wraps `music-service.ts`) is the default. Lyria (`LyriaMusicProvider` + `lyria-music-service.ts`) uses the Gemini Interactions API at `v1beta` with `GEMINI_API_KEY` / Settings. Prompt-path Lyria generations use `lyria-3-clip-preview`; longer Lyria songs use `lyria-4`. Capability flags live in `apps/desktop/src/shared/music-provider.ts`. Do not call provider URLs from the renderer; keep adding backends as new `MusicAudioProvider` implementations.
+Composer routes music IPC through `MusicProviderRegistry` → `MusicAudioProvider` (`apps/desktop/src/main/music-providers/`). ElevenLabs (`ElevenLabsMusicProvider` wraps `music-service.ts`) is one. Lyria (`LyriaMusicProvider` + `lyria-music-service.ts`) uses the Gemini Interactions API at `v1beta` with `GEMINI_API_KEY` / Settings. It uses `lyria-4`. `MusicProviderRegistry.getFor(capability)` picks the provider for a job: the chosen one if it can do it, or else another that can and has a key. Capability flags and prices live in `apps/desktop/src/shared/music-provider.ts`, and what the chat is told about each provider in `apps/desktop/src/main/music-guidance.ts`. Do not call provider URLs from the renderer; keep adding backends as new `MusicAudioProvider` implementations.
 
 ## Composer support matrix (current implementation)
 
-As of 2026-12-19, verified against `apps/desktop/src/main/music-service.ts`, `apps/desktop/src/main/music-providers/`, `apps/desktop/src/main/music-finetune-service.ts`, `apps/desktop/src/main/ipc/registerMusicFinetuneIpcHandlers.ts`, and `apps/desktop/src/main/music-finetune-selection-service.ts`:
+As of 2026-12-24, verified against `apps/desktop/src/main/music-service.ts`, `apps/desktop/src/main/music-providers/`, `apps/desktop/src/main/music-finetune-service.ts`, `apps/desktop/src/main/ipc/registerMusicFinetuneIpcHandlers.ts`, and `apps/desktop/src/main/music-finetune-selection-service.ts`:
 
 | Area | Status |
 |------|--------|
 | Direct main-process REST (`POST /v1/music/detailed/stream` compose, `POST /v1/music/plan` draft) | **Implemented** — no ElevenLabs JS SDK in Electron main process |
 | Credentials via `ElevenLabsSettingsService` (secure store + env fallback) | **Implemented** — never expose keys in renderer/tests |
 | Gemini / Lyria credentials via `GeminiSettingsService` (`GEMINI_API_KEY` or `GOOGLE_API_KEY`) | **Implemented** — Settings stores the key; Lyria uses Interactions API `v1beta` |
-| Active music provider selection (`elevenlabs` \| `lyria`) | **Implemented** — Settings and the model menu in the chat box; ElevenLabs remains the default |
+| Active music provider selection (`elevenlabs` \| `lyria`) | **Implemented** — Settings and the model menu in the chat box; Lyria until the user picks, if both have a key |
 | Prompt compose | **Implemented** |
-| Composition-plan draft + compose | **Implemented** — ElevenLabs only; Lyria returns unsupported |
+| Composition-plan draft + compose | **Implemented** — always ElevenLabs, also when Lyria is chosen |
 | `music_v2_5` + `mp3_48000_192` output | **Implemented** — new generations use `music_v2_5`; stored project clips may still show historical `modelId` `music_v2` |
-| Prompt UI path duration cap | **30 seconds** (`MAX_MUSIC_LENGTH_MS`) |
+| Prompt path duration cap | **10 minutes** (Lyria: 5 minutes) |
+| Lyrics on the prompt path | **Implemented** — appended under `Lyrics:`; prompt and lyrics share the API's 4,100 characters |
+| `store_for_inpainting` | **Implemented** — always sent, because later edits name the song by its ID |
 | Composition-plan path duration cap | **10 minutes** (3 s–600 s total across chunks) |
 | User prompt length (UI) | **1,600 characters** before DAW-context wrapping |
 | `force_instrumental` on prompt path | **Implemented** — Composer defaults to `true` unless explicitly disabled (`forceInstrumental: false`); ElevenLabs REST default is `false`. Not sent for plan-based compose. |
@@ -41,7 +43,7 @@ As of 2026-12-19, verified against `apps/desktop/src/main/music-service.ts`, `ap
 | Upload for inpainting (main-process only; no general upload UI) | **Implemented** — paid upload happens only inside inpaint when no stored provider song ID |
 | Selected-clip inpainting (`music:inpaint`) | **Implemented** — requires upload-cost confirmation when needed |
 | Selected-clip reference conditioning (`music:generate-with-reference`) | **Implemented** — upload confirmation when needed; separate generation billing |
-| Provider stem separation (`/v1/music/stem-separation`) | **Implemented** — ElevenLabs only; Lyria stem edits are prompt turns, not ZIP separation |
+| Provider stem separation (`/v1/music/stem-separation`) | **Implemented** — always ElevenLabs, also when Lyria is chosen; six stems, or two with `vocalsOnly` |
 | Detailed SSE progress + stream metadata (composition plan, song metadata, word timestamps, waveform visual) | **Implemented** — ordinary prompt/plan generation |
 | Raw `music.stream`, multipart `compose_detailed` | **Not implemented** |
 | Music finetunes / Sound Profiles (`finetune_id`, `finetune_strength`) | **Implemented** — Settings list/create/get/update/delete, main-process training file picker, status polling, completed-only selection + strength (`finetune_strength` greater than 0 up to 1, default 1), injected into prompt/plan/inpaint/reference generation. Tier, copyright, and training limits are provider-enforced. |
@@ -156,7 +158,7 @@ Set `output_format` as a query parameter. With `auto`, `music_v1` selects `mp3_4
 
 ## Stem Separation
 
-[`POST /v1/music/stem-separation`](https://elevenlabs.io/docs/api-reference/music/separate-stems) accepts an audio file and returns a ZIP of stems. Composer omits `stem_variation_id` and uses the provider default layout because allowed enum values are not published. Latency scales with file length. Apply mutes the original track and adds one track per stem; one Undo restores the original.
+[`POST /v1/music/stem-separation`](https://elevenlabs.io/docs/api-reference/music/separate-stems) accepts an audio file and returns a ZIP of stems. `stem_variation_id` is `six_stems_v1` (default) or `two_stems_v1`. Latency scales with file length. Apply mutes the original track and adds one track per stem; one Undo restores the original.
 
 ## Content Restrictions
 

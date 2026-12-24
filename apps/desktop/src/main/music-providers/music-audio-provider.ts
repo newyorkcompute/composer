@@ -9,9 +9,11 @@ import type {
   MusicLayerResult,
 } from "@composer/desktop/shared/music-layer-schema";
 import type { MusicProgressPhase } from "@composer/desktop/shared/music-progress-schema";
-import type {
-  MusicProviderCapabilities,
-  MusicProviderId,
+import {
+  missingMusicProviderMessage,
+  type MusicProviderCapabilities,
+  type MusicProviderCapability,
+  type MusicProviderId,
 } from "@composer/desktop/shared/music-provider";
 import type { MusicReferenceConditioningRequest } from "@composer/desktop/shared/music-reference-conditioning-schema";
 import type { MusicStemSeparationRequest } from "@composer/desktop/shared/music-stem-separation-schema";
@@ -25,12 +27,10 @@ import type {
 
 export class MusicCapabilityUnsupportedError extends Error {
   readonly providerId: MusicProviderId;
-  readonly capability: string;
+  readonly capability: MusicProviderCapability;
 
-  constructor(providerId: MusicProviderId, capability: string) {
-    super(
-      `Music provider "${providerId}" does not support capability "${capability}".`,
-    );
+  constructor(providerId: MusicProviderId, capability: MusicProviderCapability) {
+    super(missingMusicProviderMessage(capability));
     this.name = "MusicCapabilityUnsupportedError";
     this.providerId = providerId;
     this.capability = capability;

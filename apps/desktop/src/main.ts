@@ -576,7 +576,7 @@ async function start(): Promise<void> {
   });
   const agentService = new AgentService({
     chatProvider,
-    getActiveMusicProviderId: () => musicProviders.getActiveProviderId(),
+    getMusicProviders: () => musicProviders.getStatus(),
   });
   const chatStore = new ChatStore((task) => projectService!.withProjectFolder(task));
   const toolBridge = new RendererEditorToolBridge({

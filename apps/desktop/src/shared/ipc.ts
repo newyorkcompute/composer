@@ -14,7 +14,7 @@ import type {
 } from "./api-key-settings";
 import type { ChatModelChoice } from "./chat-provider";
 import type { MusicProviderId } from "./music-provider";
-import type { MusicProviderSettingsStatus } from "./music-provider-settings";
+import type { MusicProviderStatus } from "./music-provider";
 import type {
   OpenAiConnectionTestResult,
   OpenAiSettingsStatus,
@@ -346,10 +346,10 @@ export interface ComposerDesktopApi {
     setGemini(apiKey: string): Promise<ApiKeySettingsStatus>;
     removeGemini(): Promise<ApiKeySettingsStatus>;
     testGemini(): Promise<ApiKeyConnectionTestResult>;
-    getMusicProvider(): Promise<MusicProviderSettingsStatus>;
+    getMusicProvider(): Promise<MusicProviderStatus>;
     setMusicProvider(
       providerId: MusicProviderId,
-    ): Promise<MusicProviderSettingsStatus>;
+    ): Promise<MusicProviderStatus>;
     getAppearance(): Promise<Appearance>;
     setAppearance(appearance: Appearance): Promise<void>;
     getInterfaceSize(): Promise<InterfaceSize>;
