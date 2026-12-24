@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { detectLoopTempo, foldTempoToward } from "./loop-tempo";
+import { detectLoopTempo, foldTempoToward, readAsSongTempo } from "./loop-tempo";
 
 const SAMPLE_RATE = 22_050;
 
@@ -66,5 +66,14 @@ describe("foldTempoToward", () => {
     expect(foldTempoToward({ bpm: 174, beats: 32 }, 90)).toEqual({ bpm: 87, beats: 16 });
     expect(foldTempoToward({ bpm: 80, beats: 8 }, 150)).toEqual({ bpm: 160, beats: 16 });
     expect(foldTempoToward({ bpm: 123, beats: 16 }, 120)).toEqual({ bpm: 123, beats: 16 });
+  });
+});
+
+describe("readAsSongTempo", () => {
+  it("keeps the tempo in the name, and otherwise picks a common one", () => {
+    expect(readAsSongTempo({ bpm: 174, beats: 32 }, "Break 174bpm")).toEqual({ bpm: 174, beats: 32 });
+    expect(readAsSongTempo({ bpm: 168, beats: 32 }, "Loop")).toEqual({ bpm: 84, beats: 16 });
+    expect(readAsSongTempo({ bpm: 124, beats: 32 }, "Loop")).toEqual({ bpm: 124, beats: 32 });
+    expect(readAsSongTempo({ bpm: 140, beats: 32 }, "Loop")).toEqual({ bpm: 140, beats: 32 });
   });
 });

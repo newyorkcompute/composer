@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { EMPTY_PROJECT } from "@composer/song/empty";
 import { createProjectFile } from "@composer/song/project-file";
-import { applyPatches, createEmptyMidiTrack, type Project, type StoreAction } from "@composer/song";
+import { applyPatches, createEmptyMidiTrack, type AudioClip, type Project, type StoreAction } from "@composer/song";
+import { tempoMatchToggle } from "./match-loop-tempo";
 import { bumpProjectGeneration, createImportGuard } from "./import-guard";
 import {
   applyImportedAudio,
@@ -16,8 +17,19 @@ import {
 const loadAudioDurationBeats = vi.hoisted(() => vi.fn());
 vi.mock("./drop-import-audio", () => ({ loadAudioDurationBeats }));
 
-const matchLoopTempo = vi.hoisted(() => vi.fn());
-vi.mock("./match-loop-tempo", () => ({ matchLoopTempo }));
+const readLoop = vi.hoisted(() => vi.fn());
+vi.mock("./match-loop-tempo", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./match-loop-tempo")>()),
+  readLoop,
+}));
+
+/** Four bars at 90 BPM in G minor, read in double time. */
+const LOOP = {
+  name: "loop.wav",
+  durationSeconds: (16 * 60) / 90,
+  tempo: { bpm: 180, beats: 32 },
+  key: { pitchClass: "G", scale: "minor", confidence: 0.9 },
+};
 
 function createValidMidiBytes(): Uint8Array {
   const midi = new Midi();
@@ -80,7 +92,7 @@ function wavFile(name: string): File {
 }
 
 beforeEach(() => {
-  matchLoopTempo.mockReset().mockResolvedValue(null);
+  readLoop.mockReset().mockResolvedValue(null);
   loadAudioDurationBeats.mockReset().mockResolvedValue(8);
 });
 
@@ -204,15 +216,39 @@ describe("applyImportedAudio", () => {
   });
 
   it("places a matched loop in one commit, and still imports audio it cannot match", async () => {
-    const alignment = { mode: "stretch" };
-    matchLoopTempo.mockResolvedValueOnce({ durationBeats: 16, alignment });
+    readLoop.mockResolvedValueOnce(LOOP);
     const { deps, committedPatches } = createDeps();
+    expect((await importStem(deps)).durationBeats).toBe(32);
+    expect(committedPatches()).toHaveLength(1);
+    expect(committedPatches()[0]?.at(-1)).toMatchObject({
+      clip: { alignment: { mode: "stretch" } },
+    });
+
+    readLoop.mockRejectedValueOnce(new Error("Cannot decode"));
+    expect((await importStem(deps)).durationBeats).toBe(8);
+  });
+
+  it("lets the first loop set the tempo and key, in the same undo step", async () => {
+    readLoop.mockResolvedValue(LOOP);
+    const { deps, committedPatches } = createDeps(EMPTY_PROJECT);
     expect((await importStem(deps)).durationBeats).toBe(16);
     expect(committedPatches()).toHaveLength(1);
-    expect(committedPatches()[0]?.at(-1)).toMatchObject({ clip: { alignment } });
+    const song = applyPatches(EMPTY_PROJECT, committedPatches()[0]!);
+    expect(song).toMatchObject({ tempo: 90, key: "G", scale: "naturalMinor" });
+    expect(tempoMatchToggle(song.tracks[0]!.clips[0] as AudioClip, song.tempo)).toBeNull();
+  });
 
-    matchLoopTempo.mockRejectedValueOnce(new Error("Cannot decode"));
-    expect((await importStem(deps)).durationBeats).toBe(8);
+  it("keeps a tempo or key that was chosen, and follows a song that has clips", async () => {
+    readLoop.mockResolvedValue(LOOP);
+    const chosen = createDeps({ ...EMPTY_PROJECT, tempo: 100, key: "D" });
+    expect((await importStem(chosen.deps)).durationBeats).toBe(16);
+    const started = createDeps({ ...DEMO_PROJECT, tempo: 120, key: "C", scale: "major" });
+    await importStem(started.deps);
+    for (const { committedPatches } of [chosen, started]) {
+      const types = committedPatches()[0]!.map(({ type }) => type);
+      expect(types).not.toContain("setTempo");
+      expect(types).not.toContain("setKey");
+    }
   });
 
   it("makes the project long enough for a whole song, in the same undo step", async () => {

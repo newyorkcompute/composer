@@ -311,6 +311,7 @@ export type ProjectPatch =
   | { type: "setChannelMix"; channelId: string; mix: ChannelMix }
   | { type: "addSharedEffect"; effect: SharedEffect }
   | { type: "setTempo"; tempo: number }
+  | { type: "setKey"; key: NoteName; scale: ScaleName }
   | { type: "setTimeSignature"; timeSignature: TimeSignature }
   /** Never shortens the project. */
   | { type: "extendProject"; lengthBars: Bar };

@@ -16,8 +16,8 @@ export function ArrangementEmptyState({
     <div className="editor-arrangement-empty">
       <strong>Drop in audio</strong>
       <span>
-        Drag a loop, song or recording here. Loops are matched to your tempo. You can also
-        ask Composer to make a sound.
+        Drag a loop, song or recording here. Your first loop sets the tempo, and later
+        loops follow it. You can also ask Composer to make a sound.
       </span>
       <Button type="button" variant="outline" size="sm" onClick={() => void onImportAudio()}>
         <FileAudio size={14} aria-hidden />
