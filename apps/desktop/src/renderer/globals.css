@@ -193,7 +193,7 @@
   --type-title-size: 0.875rem;
 
   /* Typography */
-  --font-family-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-family-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
   --font-family-mono: "Geist Mono Variable", ui-monospace, monospace;
 }
 
