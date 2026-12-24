@@ -12,7 +12,7 @@ import {
 import { MAX_ANALYSIS_DURATION_SECONDS } from "@composer/desktop/shared/audio-analysis-schema";
 import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import { fallbackFingerprint } from "./asset-byte-fingerprint";
-import { AssetByteCache } from "./asset-byte-cache";
+import { AssetByteCache, assetByteCache } from "./asset-byte-cache";
 import {
   bindWaveformAssetByteCache,
   getSharedByteCache,
@@ -203,7 +203,7 @@ describe("AudioAnalysisCache", () => {
   });
 
   afterEach(() => {
-    bindWaveformAssetByteCache(null);
+    bindWaveformAssetByteCache(assetByteCache);
     vi.restoreAllMocks();
   });
 
