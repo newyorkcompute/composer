@@ -167,7 +167,6 @@ export class LyriaMusicProvider implements MusicAudioProvider {
         ...source,
         generationMode: "inpaint",
         includeDurationHint: false,
-        model: LYRIA_SONG_MODEL_ID,
       },
       { apiKey, signal: session.signal },
     );
@@ -212,7 +211,6 @@ export class LyriaMusicProvider implements MusicAudioProvider {
         forceInstrumental: request.forceInstrumental,
         audioReference: { bytes: wav, mimeType: "audio/wav" },
         generationMode: "referenceConditioning",
-        model: LYRIA_SONG_MODEL_ID,
       },
       { apiKey, signal: session.signal },
     );
@@ -235,7 +233,6 @@ export class LyriaMusicProvider implements MusicAudioProvider {
       musicLengthMs: request.durationMs,
       generationMode: "referenceConditioning",
       includeDurationHint: false,
-      model: LYRIA_SONG_MODEL_ID,
     } as const;
 
     const { part, otherParts, voice } = request;

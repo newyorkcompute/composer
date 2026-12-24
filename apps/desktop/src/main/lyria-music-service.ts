@@ -3,8 +3,6 @@ import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
 import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 import {
-  LYRIA_CLIP_MAX_MS,
-  LYRIA_CLIP_MODEL_ID,
   LYRIA_SONG_MIN_MS,
   LYRIA_SONG_MODEL_ID,
 } from "@composer/desktop/shared/music-provider";
@@ -17,8 +15,6 @@ export const LYRIA_INTERACTIONS_URL =
   "https://generativelanguage.googleapis.com/v1beta/interactions";
 export const LYRIA_API_REVISION = "2026-05-20";
 export const LYRIA_REQUEST_TIMEOUT_MS = 300_000;
-
-export type LyriaModelId = typeof LYRIA_CLIP_MODEL_ID | typeof LYRIA_SONG_MODEL_ID;
 
 export type LyriaMusicServiceDeps = {
   apiKey?: string;
@@ -39,7 +35,6 @@ export type LyriaGenerateInput = {
     mimeType: "audio/mpeg" | "audio/wav";
   };
   generationMode: MusicGenerationSuccessMetadata["generationMode"];
-  model?: LyriaModelId;
   /** Names the length in the prompt. Off when Lyria should follow its input. */
   includeDurationHint?: boolean;
 };
@@ -68,12 +63,6 @@ type LyriaInteractionResponse = {
   errors?: Array<{ code?: string; message?: string }>;
 };
 
-export function selectLyriaModel(musicLengthMs: number): LyriaModelId {
-  return musicLengthMs <= LYRIA_CLIP_MAX_MS
-    ? LYRIA_CLIP_MODEL_ID
-    : LYRIA_SONG_MODEL_ID;
-}
-
 export function buildLyriaPrompt(input: {
   prompt: string;
   musicLengthMs: number;
@@ -81,15 +70,17 @@ export function buildLyriaPrompt(input: {
   includeDurationHint?: boolean;
   lyrics?: string;
 }): string {
-  // lyria-4 songs start at about 45 seconds; Composer trims to the range.
-  const lengthMs =
-    selectLyriaModel(input.musicLengthMs) === LYRIA_SONG_MODEL_ID
-      ? Math.max(input.musicLengthMs, LYRIA_SONG_MIN_MS)
-      : input.musicLengthMs;
-  const seconds = Math.max(1, Math.round(lengthMs / 1000));
+  // Lyria returns about 45 seconds or more; Composer trims to the range.
+  const lengthMs = Math.max(input.musicLengthMs, LYRIA_SONG_MIN_MS);
   const lines = [input.prompt.trim()];
   if (input.includeDurationHint !== false) {
-    lines.push(`Create a ${seconds}-second track.`);
+    lines.push(`Create a ${Math.round(lengthMs / 1000)}-second track.`);
+    if (input.forceInstrumental === false && input.musicLengthMs < lengthMs) {
+      const sungSeconds = Math.floor(input.musicLengthMs / 1000);
+      lines.push(
+        `Sing everything in the first ${sungSeconds} seconds, then play on without vocals.`,
+      );
+    }
   }
   if (input.forceInstrumental !== false) {
     lines.push("Instrumental only, no vocals.");
@@ -227,7 +218,6 @@ export async function generateLyriaMusic(
     throw new MusicCancelledError();
   }
 
-  const model = input.model ?? selectLyriaModel(input.musicLengthMs);
   const timeout = createTimeoutSignal(deps.signal, LYRIA_REQUEST_TIMEOUT_MS);
   const fetchImpl = deps.fetch ?? fetch;
   const request = {
@@ -244,15 +234,12 @@ export async function generateLyriaMusic(
         "x-goog-api-key": apiKey,
       },
       body: JSON.stringify({
-        model,
+        model: LYRIA_SONG_MODEL_ID,
         input: toLyriaInput(input),
         ...(input.previousInteractionId
           ? { previous_interaction_id: input.previousInteractionId }
           : {}),
-        // The clip model only returns MP3.
-        ...(model === LYRIA_SONG_MODEL_ID
-          ? { response_format: { type: "audio", mime_type: "audio/wav" } }
-          : {}),
+        response_format: { type: "audio", mime_type: "audio/wav" },
       }),
       signal: timeout.signal,
     });
@@ -283,7 +270,7 @@ export async function generateLyriaMusic(
         clientRequestId: input.requestId,
         generationMode: input.generationMode,
         provider: "lyria",
-        modelId: model,
+        modelId: LYRIA_SONG_MODEL_ID,
         lyriaOutputFormat:
           detectAudioSignature(parsed.audio) === "wav"
             ? "audio/wav"

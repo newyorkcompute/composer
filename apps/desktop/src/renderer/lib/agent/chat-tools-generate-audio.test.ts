@@ -313,6 +313,10 @@ describe("generateAudio chat tool", () => {
       expect(result.alignment).toMatchObject({ defaultMode: "trim" });
       const patches = dispatch.mock.calls[0]![0].transaction.takes[0].patches;
       expect(patches.at(-1).clip.durationBeats).toBe(16);
+      // The prompt describes all of the 45 seconds that Lyria writes.
+      const { prompt } = invokeMusicGenerate.mock.calls[0]![0];
+      const bars = Math.ceil((45 * DEMO_PROJECT.tempo) / 240);
+      expect(prompt).toContain(`${bars} bars`);
     });
   });
 

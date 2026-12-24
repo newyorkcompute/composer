@@ -123,14 +123,13 @@ describe("LyriaMusicProvider", () => {
       expect.objectContaining({
         previousInteractionId: "song-interaction",
         prompt: expect.stringContaining("Between 0:39 and 0:56, replace"),
-        model: "lyria-4",
         generationMode: "inpaint",
       }),
       expect.objectContaining({ apiKey: "gem-test" }),
     );
   });
 
-  it("edits a 30s clip with lyria-4 because clip models cannot take audio", async () => {
+  it("uploads a clip from the older model, which has no session to continue", async () => {
     generate.mockResolvedValue({
       audio: new Uint8Array([1, 2, 3]),
       metadata: {
@@ -168,7 +167,6 @@ describe("LyriaMusicProvider", () => {
 
     expect(generate).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: "lyria-4",
         generationMode: "inpaint",
         musicLengthMs: 30_000,
       }),
@@ -217,7 +215,6 @@ describe("LyriaMusicProvider", () => {
 
     expect(generate).toHaveBeenCalledWith(
       expect.objectContaining({
-        model: "lyria-4",
         generationMode: "referenceConditioning",
         musicLengthMs: 45_000,
       }),
@@ -330,7 +327,6 @@ describe("LyriaMusicProvider", () => {
         audioReference: { bytes: request.wav, mimeType: "audio/wav" },
         includeDurationHint: false,
         forceInstrumental: true,
-        model: "lyria-4",
       });
       expect(add!.prompt).toContain(
         "add one new part: a warm analog bassline. 123 BPM, in the key of the recording.",

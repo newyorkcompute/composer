@@ -85,7 +85,7 @@ export const ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities =
   };
 
 /**
- * Lyria Interactions API (`lyria-4` / `lyria-3-clip-preview`).
+ * Lyria Interactions API (`lyria-4`).
  * @see https://aistudio.google.com/docs/music-generation
  */
 export const LYRIA_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
@@ -99,8 +99,7 @@ export const LYRIA_MUSIC_PROVIDER_CAPABILITIES: MusicProviderCapabilities = {
   progressStreaming: false,
   multiTurnEdit: true,
   duration: {
-    // Up to 30s uses lyria-3-clip-preview. Longer uses lyria-4 (~45s–5min).
-    minMs: 30_000,
+    minMs: 45_000,
     maxMs: 300_000,
     promptPathMaxMs: 300_000,
   },
@@ -114,9 +113,8 @@ export const MUSIC_PROVIDER_CAPABILITIES: Record<
   lyria: LYRIA_MUSIC_PROVIDER_CAPABILITIES,
 };
 
-export const LYRIA_CLIP_MODEL_ID = "lyria-3-clip-preview" as const;
 export const LYRIA_SONG_MODEL_ID = "lyria-4" as const;
-export const LYRIA_CLIP_MAX_MS = 30_000;
+/** Lyria returns about this much or more. Composer cuts shorter parts out of it. */
 export const LYRIA_SONG_MIN_MS = 45_000;
 /** Longest audio Lyria accepts as an upload or returns. */
 export const LYRIA_MAX_UPLOAD_MS = 300_000;

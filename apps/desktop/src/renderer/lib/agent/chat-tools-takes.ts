@@ -75,7 +75,7 @@ export async function placeGeneratedAudioTake(
     0,
     source.startBeat - input.barRange.startBar * beatsPerBar,
   );
-  const alignment = await alignGeneratedTake(
+  const { alignment, firstBeatOffset } = await alignGeneratedTake(
     {
       ...input,
       maxDurationBeats: sourceOffsetBeats + sourceDurationForAudioClip(source),
@@ -89,7 +89,7 @@ export async function placeGeneratedAudioTake(
       source,
       take: {
         assetPath: imported.assetPath,
-        sourceOffsetBeats,
+        sourceOffsetBeats: sourceOffsetBeats + firstBeatOffset,
         alignment,
         generationMetadata: assembleClipGenerationMetadata({
           userPrompt: input.prompt.trim(),

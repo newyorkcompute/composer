@@ -1,5 +1,7 @@
 import { barBeats } from "@composer/song/time-signature";
 import { fitClipWithinProject } from "@composer/song/clip-edit";
+import { findFileHits } from "@/lib/audio/file-hits";
+import { fitBeatGrid, type BeatGrid } from "@/lib/audio/fit-beat-grid";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import {
@@ -37,6 +39,7 @@ import { assembleClipGenerationMetadata } from "@composer/song/music-generation-
 import type { CompositionPlan } from "@composer/song/composition-plan";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import { buildGenerationSuccessMetadata } from "@/lib/music/audio-generation-preview";
+import { placeOnBeatGrid } from "@/lib/music/place-on-beat-grid";
 import { registerPendingPreviewAsset } from "@/lib/music/pending-preview-assets";
 import {
   assertGeneratedAudioPreviewGenerationFresh,
@@ -131,6 +134,21 @@ function isLyriaTake(
   return input.imported.generationSuccess?.provider === "lyria";
 }
 
+/** Where the beats are in a Lyria part for a bar range, or null when it is unclear. */
+async function findLyriaBeatGrid(
+  input: AlignmentInput,
+  tempoBpm: number,
+): Promise<BeatGrid | null> {
+  if (input.fullSong || !isLyriaTake(input)) return null;
+  try {
+    const { hits } = await findFileHits(input.imported.assetPath);
+    return fitBeatGrid(hits, tempoBpm);
+  } catch {
+    // The user has paid for this part, so add it even if it cannot be measured.
+    return null;
+  }
+}
+
 /** Project length needed to hold the take. Only Lyria takes lengthen it. */
 function resolvePlacementLengthBars(
   input: PlaceGeneratedAudioPreviewInput,
@@ -150,7 +168,7 @@ function resolvePlacementLengthBars(
 }
 
 /**
- * Lyria picks its own length (a clip is always 30 seconds), so a take made for
+ * Lyria picks its own length, about 45 seconds or more, so a take made for
  * a bar range is cut to that range. The rest stays in the clip's source.
  */
 function resolvePlacementMode(
@@ -203,6 +221,7 @@ export interface PlaceGeneratedAudioPreviewDeps extends ChatToolDeps {
   detectBeatEvidence?: (
     input: DetectGeneratedAudioBeatEvidenceInput,
   ) => Promise<BeatDetectionEvidence>;
+  findBeatGrid?: typeof findLyriaBeatGrid;
 }
 
 type AlignmentInput = Pick<
@@ -242,9 +261,8 @@ async function resolveGeneratedAlignment(
   );
 
   const detectBeatEvidence = deps.detectBeatEvidence ?? detectGeneratedAudioBeatEvidence;
-  let beatEvidence: BeatDetectionEvidence;
-  try {
-    beatEvidence = await detectBeatEvidence({
+  const [beatEvidence, beatGrid] = await Promise.all([
+    detectBeatEvidence({
       assetPath: input.imported.assetPath,
       sourceDurationBeats: sourceDurationBeatsForDetection,
       tempoBpm: tempoForBeatDetection,
@@ -252,10 +270,9 @@ async function resolveGeneratedAlignment(
       clipId,
       generationAtStart,
       getProjectGeneration: deps.getProjectGeneration,
-    });
-  } catch {
-    beatEvidence = UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
-  }
+    }).catch(() => UNAVAILABLE_BEAT_DETECTION_EVIDENCE),
+    (deps.findBeatGrid ?? findLyriaBeatGrid)(input, tempoForBeatDetection),
+  ]);
 
   assertGeneratedAudioPreviewGenerationFresh(
     generationAtStart,
@@ -276,6 +293,24 @@ async function resolveGeneratedAlignment(
     input.maxDurationBeats ??
     (input.barRange.endBar - input.barRange.startBar) *
       barBeats(projectAfterAwait.timeSignature);
+  const placedOnGrid =
+    beatGrid &&
+    placeOnBeatGrid({
+      beatGrid,
+      sourceDurationSeconds,
+      requestedDurationBeats,
+      tempoBpm: projectAfterAwait.tempo,
+      beatsPerBar: barBeats(projectAfterAwait.timeSignature),
+      // Skipping the start of a sung part would lose its first words.
+      canSkipStart: !input.imported.generationSuccess?.lyrics,
+    });
+  if (placedOnGrid) {
+    return {
+      projectAfterAwait,
+      placementBeatEvidence,
+      ...placedOnGrid,
+    };
+  }
   const analysis = analyzeGridDurationDrift({
     sourceDurationBeats,
     requestedDurationBeats,
@@ -295,6 +330,13 @@ async function resolveGeneratedAlignment(
     requestedDurationBeats,
     analysis,
     defaultMode,
+    modeChoices: listAlignmentModeChoices(
+      analysis,
+      projectAfterAwait.tempo,
+      placementBeatEvidence,
+      defaultMode,
+    ),
+    firstBeatOffset: 0,
   };
 }
 
@@ -303,16 +345,24 @@ export async function alignGeneratedTake(
   input: AlignmentInput,
   clipId: string,
   deps: PlaceGeneratedAudioPreviewDeps,
-): Promise<AudioClipAlignment> {
-  const { projectAfterAwait, placementBeatEvidence, analysis, defaultMode } =
-    await resolveGeneratedAlignment(input, clipId, deps);
-  return buildAudioClipAlignment(
-    defaultMode,
-    analysis,
-    projectAfterAwait.tempo,
-    false,
+): Promise<{ alignment: AudioClipAlignment; firstBeatOffset: number }> {
+  const {
+    projectAfterAwait,
     placementBeatEvidence,
-  );
+    analysis,
+    defaultMode,
+    firstBeatOffset,
+  } = await resolveGeneratedAlignment(input, clipId, deps);
+  return {
+    alignment: buildAudioClipAlignment(
+      defaultMode,
+      analysis,
+      projectAfterAwait.tempo,
+      false,
+      placementBeatEvidence,
+    ),
+    firstBeatOffset,
+  };
 }
 
 /**
@@ -332,19 +382,17 @@ export async function placeGeneratedAudioPreview(
     requestedDurationBeats,
     analysis,
     defaultMode,
+    modeChoices,
+    firstBeatOffset,
   } = await resolveGeneratedAlignment(input, clipId, deps);
+  // Audio that starts after its first beat leaves a moment of silence.
+  const silentBeats = Math.max(0, -firstBeatOffset);
   const { trackId, trackName, needsNewTrack, newTrack } = resolvePlacementTarget(
     projectAfterAwait,
     input,
   );
   const startBeat =
     input.barRange.startBar * barBeats(projectAfterAwait.timeSignature);
-  const modeChoices = listAlignmentModeChoices(
-    analysis,
-    projectAfterAwait.tempo,
-    placementBeatEvidence,
-    defaultMode,
-  );
   const beatsPerBar = barBeats(projectAfterAwait.timeSignature);
   const lengthBars = resolvePlacementLengthBars(
     input,
@@ -371,10 +419,10 @@ export async function placeGeneratedAudioPreview(
 
   for (const mode of modeChoices) {
     const fitted = fitAlignedClip(
-      startBeat,
+      startBeat + silentBeats,
       mode,
       sourceDurationBeats,
-      requestedDurationBeats,
+      requestedDurationBeats - silentBeats,
       lengthBars,
       beatsPerBar,
     );
@@ -399,6 +447,7 @@ export async function placeGeneratedAudioPreview(
       assetPath: input.imported.assetPath,
       locked: false,
       ...DEFAULT_AUDIO_CLIP_FIELDS,
+      sourceOffsetBeats: Math.max(0, firstBeatOffset),
       generationMetadata,
       alignment,
     };

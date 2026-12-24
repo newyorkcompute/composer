@@ -529,6 +529,77 @@ describe("placeGeneratedAudioPreview", () => {
     expect(preview.transaction.activeTakeId).toContain("-keep-");
   });
 
+  describe("with a short Lyria part", () => {
+    const SPARE_SECONDS = 45;
+    const { tempo } = DEMO_PROJECT;
+
+    async function place(
+      grid: { bpm: number; firstBeatSeconds: number } | null,
+      lyrics?: string,
+    ) {
+      vi.mocked(loadAudioDurationBeats).mockResolvedValue(
+        (SPARE_SECONDS * tempo) / 60,
+      );
+      const imported = generationImported();
+      const { deps } = depsFor();
+      const { clip } = await placeGeneratedAudioPreview(
+        {
+          imported: {
+            ...imported,
+            generationSuccess: {
+              ...imported.generationSuccess,
+              provider: "lyria" as const,
+              modelId: "lyria-4" as const,
+              lyrics,
+            },
+          },
+          clipName: "Bass",
+          userPrompt: "Bass",
+          musicLengthMs: msForBeats(16),
+          barRange: { startBar: 1, endBar: 5 },
+          description: "Prompt layer",
+        },
+        { ...deps, findBeatGrid: async () => grid },
+      );
+      return clip;
+    }
+
+    it("plays a part that is too fast at the project tempo, from its first beat", async () => {
+      const bpm = tempo * 1.02;
+      const clip = await place({ bpm, firstBeatSeconds: 0.03 });
+
+      expect(clip.alignment?.mode).toBe("stretch");
+      expect(clip.alignment?.sourceSecondsPerBeat).toBeCloseTo(60 / bpm, 6);
+      expect(clip).toMatchObject({ startBeat: 4, durationBeats: 16 });
+      expect(clip.sourceOffsetBeats).toBeCloseTo((0.03 * bpm) / 60, 6);
+    });
+
+    it("starts four bars in when the audio starts after its first beat", async () => {
+      const clip = await place({ bpm: tempo, firstBeatSeconds: -0.05 });
+
+      expect(clip.alignment?.mode).toBe("trim");
+      expect(clip).toMatchObject({ startBeat: 4, durationBeats: 16 });
+      expect(clip.sourceOffsetBeats).toBeCloseTo(16 - (0.05 * tempo) / 60, 6);
+    });
+
+    it("keeps the first words of a sung part, starting late instead", async () => {
+      const clip = await place({ bpm: tempo, firstBeatSeconds: -0.05 }, "Paper boats");
+
+      expect(clip.sourceOffsetBeats).toBe(0);
+      expect(clip.startBeat).toBeCloseTo(4 + (0.05 * tempo) / 60, 6);
+      expect(clip.startBeat + clip.durationBeats).toBeCloseTo(20, 6);
+    });
+
+    it("only cuts a part without a clear beat", async () => {
+      expect(await place(null)).toMatchObject({
+        startBeat: 4,
+        durationBeats: 16,
+        sourceOffsetBeats: 0,
+        alignment: { mode: "trim" },
+      });
+    });
+  });
+
   it("still places preview when beat detection throws", async () => {
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(20);
     vi.mocked(detectGeneratedAudioBeatEvidence).mockRejectedValue(

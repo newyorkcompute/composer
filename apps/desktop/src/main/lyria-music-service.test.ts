@@ -4,22 +4,26 @@ import {
   buildLyriaPrompt,
   generateLyriaMusic,
   parseLyriaInteraction,
-  selectLyriaModel,
 } from "./lyria-music-service";
 
 describe("lyria-music-service", () => {
-  it("selects the clip model for Composer prompt-path durations", () => {
-    expect(selectLyriaModel(30_000)).toBe("lyria-3-clip-preview");
-    expect(selectLyriaModel(45_000)).toBe("lyria-4");
+  it("asks for the shortest length Lyria writes when a part is shorter", () => {
+    expect(
+      buildLyriaPrompt({ prompt: "Warm analog pads", musicLengthMs: 16_000 }),
+    ).toBe(
+      "Warm analog pads\nCreate a 45-second track.\nInstrumental only, no vocals.",
+    );
   });
 
-  it("builds an instrumental prompt with a duration hint", () => {
-    expect(
-      buildLyriaPrompt({
-        prompt: "Warm analog pads",
-        musicLengthMs: 30_000,
-      }),
-    ).toContain("Instrumental only, no vocals.");
+  it("keeps the singing inside a short part", () => {
+    const prompt = buildLyriaPrompt({
+      prompt: "Soul hook",
+      musicLengthMs: 16_500,
+      forceInstrumental: false,
+      lyrics: "Paper boats",
+    });
+    expect(prompt).toContain("Sing everything in the first 16 seconds");
+    expect(prompt.endsWith("Lyrics:\nPaper boats")).toBe(true);
   });
 
   it("puts the words to sing after every instruction", () => {
@@ -105,7 +109,7 @@ describe("lyria-music-service", () => {
     expect((init.headers as Record<string, string>)["x-goog-api-key"]).toBe(
       "gem-test",
     );
-    expect(JSON.parse(String(init.body)).model).toBe("lyria-3-clip-preview");
+    expect(JSON.parse(String(init.body)).model).toBe("lyria-4");
     expect(result.metadata.provider).toBe("lyria");
     expect(result.metadata.providerSongId).toBe("interaction-2");
   });
@@ -129,7 +133,6 @@ describe("lyria-music-service", () => {
         forceInstrumental: false,
         previousInteractionId: "interaction-2",
         generationMode: "inpaint",
-        model: "lyria-4",
       },
       { apiKey: "gem-test", fetch: fetchImpl as unknown as typeof fetch },
     );
@@ -141,7 +144,7 @@ describe("lyria-music-service", () => {
     expect(result.metadata.sourceProviderSongId).toBe("interaction-2");
   });
 
-  it("requests WAV from lyria-4 and MP3 from the clip model", async () => {
+  it("requests WAV from lyria-4, also for a short part", async () => {
     const wav = Buffer.from("RIFF0000WAVEfmt ").toString("base64");
     const fetchImpl = vi.fn().mockResolvedValue({
       ok: true,
@@ -164,18 +167,12 @@ describe("lyria-music-service", () => {
     const bodies = fetchImpl.mock.calls.map(([, init]) =>
       JSON.parse(String(init.body)),
     );
-    expect(bodies[0]).toMatchObject({
+    const wavFromLyria4 = {
       model: "lyria-4",
       response_format: { type: "audio", mime_type: "audio/wav" },
-    });
-    expect(bodies[1].response_format).toBeUndefined();
+    };
+    expect(bodies).toMatchObject([wavFromLyria4, wavFromLyria4]);
     expect(song.metadata.lyriaOutputFormat).toBe("audio/wav");
-  });
-
-  it("asks lyria-4 for at least its shortest song", () => {
-    expect(
-      buildLyriaPrompt({ prompt: "Pads", musicLengthMs: 36_000 }),
-    ).toContain("Create a 45-second track.");
   });
 
   describe("failed requests", () => {
