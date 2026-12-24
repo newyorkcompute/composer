@@ -1,7 +1,7 @@
-import "csstype";
+import "react";
 
-declare module "csstype" {
-  interface Properties {
+declare module "react" {
+  interface CSSProperties {
     [key: `--${string}`]: string | number | undefined;
   }
 }

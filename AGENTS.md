@@ -22,7 +22,9 @@ GitHub does not enforce any of this, so check it yourself.
 
 # Commands
 
-Run tasks from the repo root with `npm run <task>`: `dev`, `test`, `typecheck`, `lint`, `doctor:changed`. CI runs `test:coverage`, which is slower and fails if coverage drops below the limits in `apps/desktop/vitest.config.ts`. Pushing runs `typecheck` and `doctor:changed`, which blocks new React Doctor warnings.
+Run tasks from the repo root with `npm run <task>`: `dev`, `test`, `typecheck`, `lint`, `knip`, `doctor:changed`. CI runs `test:coverage`, which is slower and fails if coverage drops below the limits in `apps/desktop/vitest.config.ts`. Pushing runs `typecheck` and `doctor:changed`, which blocks new React Doctor warnings.
+
+`npm run knip` finds unused code. CI fails on unused files and on unused or unlisted dependencies. Unused exports only warn for now. Before deleting a finding, check that nothing loads it by name; if something does, tell Knip about it in `knip.jsonc`.
 
 # Verification
 
