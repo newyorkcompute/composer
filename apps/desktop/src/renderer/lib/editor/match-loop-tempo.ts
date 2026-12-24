@@ -4,32 +4,45 @@ import {
   type AudioClipAlignment,
 } from "@composer/song/audio-clip-alignment";
 import { decodeMono } from "@/lib/audio/decode-mono";
+import { detectKey, type KeyEstimate } from "@/lib/audio/key-detection";
 import {
   detectLoopTempo,
   foldTempoToward,
   type LoopTempo,
 } from "@/lib/audio/loop-tempo";
+import { downsampleMono } from "@/lib/audio/waveform-peaks";
 import { clampAudioClipFades } from "@/lib/editor/audio-clip-edit";
 import type { AudioClip, Beat } from "@composer/song";
+import { MAX_ANALYSIS_SAMPLE_RATE } from "@composer/desktop/shared/audio-analysis-schema";
 
 /** Longer files are songs, not loops, even with a BPM in the name. */
 const MAX_LOOP_SECONDS = 90;
+
+export interface ImportedLoop {
+  name: string;
+  durationSeconds: number;
+  tempo: LoopTempo;
+  key: KeyEstimate | null;
+}
 
 export interface MatchedLoop {
   durationBeats: Beat;
   alignment: AudioClipAlignment;
 }
 
-/** Fit an imported loop to the project tempo, or null to leave it as recorded. */
-export async function matchLoopTempo(
+/** Measure an imported loop, or null for anything that should stay as recorded. */
+export async function readLoop(
   file: { name: string; assetPath: string; durationSeconds: number },
-  projectBpm: number,
   beatsPerBar: number,
-): Promise<MatchedLoop | null> {
+): Promise<ImportedLoop | null> {
   if (file.durationSeconds > MAX_LOOP_SECONDS) return null;
-  const audio = await decodeMono(file.assetPath);
-  const loop = detectLoopTempo({ name: file.name, ...audio }, beatsPerBar);
-  return loop && alignLoop(loop, audio.durationSeconds, projectBpm);
+  const { mono, sampleRate, durationSeconds } = await decodeMono(file.assetPath);
+  const { name } = file;
+  const tempo = detectLoopTempo({ name, mono, sampleRate, durationSeconds }, beatsPerBar);
+  if (!tempo) return null;
+  const analysisRate = Math.min(sampleRate, MAX_ANALYSIS_SAMPLE_RATE);
+  const key = await detectKey(downsampleMono(mono, sampleRate, analysisRate), analysisRate);
+  return { name, durationSeconds, tempo, key };
 }
 
 export function alignLoop(
@@ -68,10 +81,10 @@ export function tempoMatchToggle(
   const { alignment, generationMetadata, otherTakes } = clip;
   // Changing the speed of one take would move it out of line with the others.
   if (generationMetadata || otherTakes) return null;
-  if (alignment?.mode === "stretch") return "original";
-  if (alignment?.mode !== "keep") return null;
+  if (alignment?.mode !== "stretch" && alignment?.mode !== "keep") return null;
   const ratio = originalBeatsPerMatchedBeat(alignment, projectBpm);
-  return Math.abs(ratio - 1) > 0.002 ? "match" : null;
+  if (Math.abs(ratio - 1) <= 0.002) return null;
+  return alignment.mode === "stretch" ? "original" : "match";
 }
 
 /** Switch a clip between its original speed and the project tempo, playing the same audio. */

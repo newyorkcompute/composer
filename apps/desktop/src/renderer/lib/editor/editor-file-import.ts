@@ -12,7 +12,8 @@ import {
 } from "@/lib/editor/drop-import-batch";
 import type { DropImportOptions } from "@/lib/editor/drop-import-options";
 import { fitClipWithinProject } from "@composer/song/clip-edit";
-import { matchLoopTempo } from "@/lib/editor/match-loop-tempo";
+import { startSongFromLoop } from "@/lib/editor/first-loop";
+import { alignLoop, readLoop } from "@/lib/editor/match-loop-tempo";
 import {
   isImportStale,
   type ImportGuardSnapshot,
@@ -20,6 +21,7 @@ import {
 import { errorMessage } from "@/lib/ipc-error-message";
 import { MidiImportError, readMidiFile } from "@/lib/midi/import";
 import {
+  applyPatches,
   barsToBeats,
   MAX_PROJECT_BARS,
   type Beat,
@@ -189,14 +191,14 @@ export function applyImportedMidi(
   return { placement, caveat: describeCaveats(imported.name, caveats) };
 }
 
-/** Measure staged audio and match it to the tempo if it is a loop. */
+/** Measure staged audio, and read its tempo and key if it is a loop. */
 async function measureImportedAudio(
   imported: ImportedAudioFile,
   { tempo, timeSignature }: Pick<Project, "tempo" | "timeSignature">,
 ) {
-  let durationBeats: Beat;
+  let durationSeconds: number;
   try {
-    durationBeats = await loadAudioDurationBeats(imported.url, tempo);
+    durationSeconds = ((await loadAudioDurationBeats(imported.url, tempo)) * 60) / tempo;
   } catch (error) {
     throw new Error(
       `Composer could not read "${imported.name}". Export it as WAV or MP3, then try again.`,
@@ -204,19 +206,11 @@ async function measureImportedAudio(
     );
   }
   // Matching is a convenience, so audio it cannot read still imports as recorded.
-  const loop = await matchLoopTempo(
-    {
-      name: imported.name,
-      assetPath: imported.assetPath,
-      durationSeconds: (durationBeats * 60) / tempo,
-    },
-    tempo,
+  const loop = await readLoop(
+    { name: imported.name, assetPath: imported.assetPath, durationSeconds },
     barBeats(timeSignature),
   ).catch(() => null);
-  return {
-    durationBeats: loop?.durationBeats ?? durationBeats,
-    alignment: loop?.alignment,
-  };
+  return { durationSeconds, loop };
 }
 
 export async function applyImportedAudio(
@@ -226,14 +220,16 @@ export async function applyImportedAudio(
   deps: EditorFileImportDeps,
 ): Promise<{ trackId: TrackId; startBeat: Beat; durationBeats: Beat }> {
   try {
-    const audio = await measureImportedAudio(imported, deps.getProject());
+    const { durationSeconds, loop } = await measureImportedAudio(imported, deps.getProject());
     assertNotStale(token, deps);
 
-    const project = deps.getProject();
+    const startSong = loop ? startSongFromLoop(deps.getProject(), loop) : [];
+    const project = applyPatches(deps.getProject(), startSong);
+    const matched = loop && alignLoop(loop.tempo, loop.durationSeconds, project.tempo);
     const { fitted, extend } = placeImport(
       project,
       importStartBeat(project, options),
-      audio.durationBeats,
+      matched?.durationBeats ?? (durationSeconds * project.tempo) / 60,
     );
     if (!fitted) throw new Error(`"${imported.name}" has no sound to import.`);
 
@@ -241,13 +237,13 @@ export async function applyImportedAudio(
       importedName: imported.name,
       assetPath: imported.assetPath,
       fitted,
-      alignment: audio.alignment,
+      alignment: matched?.alignment,
       options,
       tracks: project.tracks,
       selectedTrackIds: project.selection.trackIds,
       selection: project.selection,
     });
-    deps.dispatch({ type: "COMMIT_PATCHES", patches: [...extend, ...result.patches] });
+    deps.dispatch({ type: "COMMIT_PATCHES", patches: [...startSong, ...extend, ...result.patches] });
     deps.dispatch({ type: "SET_SELECTION", selection: result.selection });
     return result.placement;
   } catch (error) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { audioClipSchema } from "@composer/song/project-file";
 import { DEFAULT_AUDIO_CLIP_FIELDS, type AudioClip } from "@composer/song";
-import { alignLoop, matchLoopTempo, tempoMatchToggle, toggleTempoMatch } from "./match-loop-tempo";
+import { alignLoop, readLoop, tempoMatchToggle, toggleTempoMatch } from "./match-loop-tempo";
 
 const LOOP_SECONDS = (16 * 60) / 123;
 
@@ -38,10 +38,10 @@ describe("alignLoop", () => {
   });
 });
 
-describe("matchLoopTempo", () => {
+describe("readLoop", () => {
   it("leaves a full song alone, even with a BPM in its name", async () => {
     const song = { name: "Track_128bpm", assetPath: "assets/a.wav", durationSeconds: 180 };
-    expect(await matchLoopTempo(song, 120, 4)).toBeNull();
+    expect(await readLoop(song, 4)).toBeNull();
   });
 });
 
@@ -85,6 +85,12 @@ describe("toggleTempoMatch", () => {
     expect(original).toMatchObject({ durationBeats: 20, fadeOutBeats: 20 });
     expect(original.loopLengthBeats).toBeUndefined();
     expect(audioClipSchema.safeParse(original).success).toBe(true);
+  });
+
+  it("has nothing to offer when the loop already plays at its own speed", () => {
+    const clip = matchedClip(alignLoop({ bpm: 123, beats: 16 }, LOOP_SECONDS, 123));
+    expect(tempoMatchToggle(clip, 123)).toBeNull();
+    expect(tempoMatchToggle(clip, 100)).toBe("original");
   });
 
   it("does not offer a tempo for generated clips", () => {

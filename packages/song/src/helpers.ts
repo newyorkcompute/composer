@@ -220,6 +220,8 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
       return { ...project, sharedEffects: [...project.sharedEffects, patch.effect] };
     case "setTempo":
       return { ...project, tempo: patch.tempo };
+    case "setKey":
+      return { ...project, key: patch.key, scale: patch.scale };
     case "setTimeSignature":
       return withTimeSignature(project, patch.timeSignature);
     case "extendProject":

@@ -99,6 +99,14 @@ export function foldTempoToward(loop: LoopTempo, projectBpm: number): LoopTempo 
   return { bpm: loop.bpm * factor, beats: loop.beats * factor };
 }
 
+/** Halfway between slow and fast songs, by ratio. */
+const TYPICAL_SONG_BPM = 100;
+
+/** The loop as the first one in a song reads it: at the tempo in its name, or at a common one. */
+export function readAsSongTempo(loop: LoopTempo, name: string): LoopTempo {
+  return tempoFromName(name) === loop.bpm ? loop : foldTempoToward(loop, TYPICAL_SONG_BPM);
+}
+
 function tempoFromName(name: string): number | null {
   const match = /(?<!\d)(\d{2,3})[ _-]?bpm/i.exec(name);
   if (!match) return null;
