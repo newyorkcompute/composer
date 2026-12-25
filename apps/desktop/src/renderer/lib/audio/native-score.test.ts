@@ -11,7 +11,6 @@ import {
 } from "./native-score";
 import { audioClip, audioSong, pluginSong } from "./native-test-song";
 
-const compressor = createTrackInsert("compressor");
 const midiTrack = DEMO_PROJECT.tracks.find(
   (track) => track.kind === "midi" && track.clips.some(({ notes }) => notes.length > 0),
 )!;
@@ -37,15 +36,13 @@ describe("canPlayNatively", () => {
     expect(canPlay(audioSong())).toBe(true);
   });
 
-  it("takes the devices that the engine has", () => {
-    const [chorus, eq] = [createTrackInsert("chorus"), createTrackInsert("eq")];
-    expect(canPlay(audioSong({ inserts: [chorus, eq] }, { masterInserts: [chorus] }))).toBe(true);
+  it("takes devices on tracks and on the whole mix", () => {
+    const [chorus, compressor] = [createTrackInsert("chorus"), createTrackInsert("compressor")];
+    expect(canPlay(audioSong({ inserts: [chorus, compressor] }, { masterInserts: [chorus] }))).toBe(true);
   });
 
-  it("leaves notes, other devices and automation to the browser", () => {
+  it("leaves notes, shared effects and automation to the browser", () => {
     expect(canPlay(withTrack(midiTrack))).toBe(false);
-    expect(canPlay(audioSong({ inserts: [compressor] }))).toBe(false);
-    expect(canPlay(audioSong({}, { masterInserts: [compressor] }))).toBe(false);
     expect(canPlay(audioSong({ automation: [volumeLane(true)] }))).toBe(false);
   });
 
@@ -58,7 +55,6 @@ describe("canPlayNatively", () => {
     const muted = withTrack(midiTrack);
     muted.tracks[1] = { ...muted.tracks[1]!, mute: true };
     expect(canPlay(muted)).toBe(true);
-    expect(canPlay(audioSong({ inserts: [{ ...compressor, bypass: true }] }))).toBe(true);
     expect(canPlay(audioSong({ automation: [volumeLane(false)] }))).toBe(true);
   });
 });

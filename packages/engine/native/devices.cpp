@@ -8,6 +8,8 @@ std::unique_ptr<DeviceSound> createSound(const Device& device, double sampleRate
     case EQ: return createEq(device, sampleRate);
     case FILTER: return createFilter(device, sampleRate);
     case DELAY: return createDelay(device, sampleRate, framesPerBeat);
+    case COMPRESSOR: return createCompressor(device, sampleRate);
+    case REVERB: return createReverb(device, sampleRate);
     default: return createEffect(device, sampleRate);
   }
 }

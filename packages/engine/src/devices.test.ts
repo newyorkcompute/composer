@@ -163,8 +163,12 @@ it("puts a moving device at its place in the song each time a cycle starts over"
 /** What `record-devices` in the app recorded from the browser's engine. */
 interface Recording {
   secondsPerBeat: number;
+  /** How long each device ran before the input began. */
+  leadFrames: number;
   input: string[];
   devices: { type: EngineDevice["type"]; settings: number[]; output: string[] }[];
+  /** Its tail is random noise, so this is only how loud it is over time, after a click. */
+  reverb: { settings: number[]; levelFrames: number; levels: number[] };
 }
 
 const recording: Recording = JSON.parse(
@@ -173,15 +177,72 @@ const recording: Recording = JSON.parse(
 const samplesOf = (base64: string) => new Float32Array(Uint8Array.from(Buffer.from(base64, "base64")).buffer);
 
 it.each(recording.devices)("sounds the same as the $type recorded in the browser", (recorded) => {
-  const { secondsPerBeat, input } = recording;
-  const song = { ...withDevices({ id: 1, ...recorded }), secondsPerBeat };
+  const { secondsPerBeat, leadFrames, input } = recording;
   const sides = input.map(samplesOf);
-  const seconds = sides[0]!.length / SAMPLE_RATE;
-  const wet = renderSong(song, { audio: setUp(sides), seconds });
-  for (const side of [0, 1] as const) {
-    expect(largestDifference(wet[side], sides[side]!)).toBeGreaterThan(0.02);
-    expect(largestDifference(wet[side], samplesOf(recorded.output[side]!))).toBeLessThan(1e-5);
+  const frames = sides[0]!.length;
+  // A compressor takes a while to settle, so it has to run for as long as in the recording.
+  const wait = leadFrames - (START_FRAMES - 0.005 * SAMPLE_RATE);
+  const regions = [region({ startSeconds: wait / SAMPLE_RATE })];
+  const song = { ...withDevices({ id: 1, ...recorded }), secondsPerBeat, regions };
+  const rendered = renderSong(song, { audio: setUp(sides), seconds: (frames + wait) / SAMPLE_RATE });
+  const wet = rendered.map((side) => side.subarray(wait));
+  for (const side of [0, 1]) {
+    expect(largestDifference(wet[side]!, sides[side]!)).toBeGreaterThan(0.02);
+    expect(largestDifference(wet[side]!, samplesOf(recorded.output[side]!))).toBeLessThan(1e-5);
   }
+});
+
+describe("the reverb", () => {
+  const { settings, levelFrames, levels } = recording.reverb;
+  const reverb = (changes: Partial<EngineDevice> = {}) =>
+    withDevices({ id: 1, type: "reverb", settings, ...changes });
+  const level = (samples: Float32Array) =>
+    Math.sqrt(samples.reduce((sum, sample) => sum + sample ** 2, 0) / samples.length);
+  /** The first samples of a clip fade in, so the click comes a little later. */
+  const CLICK_AT = 480;
+  const click = setUp(Float32Array.from({ length: SAMPLE_RATE }, (_, frame) => (frame === CLICK_AT ? 1 : 0)));
+
+  it("is as loud as the browser's all the way", () => {
+    const sides = renderSong(reverb(), { audio: click, seconds: 0.7 });
+    for (const side of sides) {
+      for (const [index, expected] of levels.entries()) {
+        const at = CLICK_AT + index * levelFrames;
+        const ratio = (level(side.subarray(at, at + levelFrames)) + 1e-6) / (expected + 1e-6);
+        expect(Math.abs(ratio - 1)).toBeLessThan(0.2);
+      }
+    }
+    expect(largestDifference(...sides)).toBeGreaterThan(1e-3);
+  });
+
+  it("answers any sound with the tail of each of its samples", () => {
+    const [tail] = renderSong(reverb(), { audio: click, seconds: 0.7 });
+    const at = [480, 481, 700, 1503, 9000];
+    const clicks = Float32Array.from({ length: SAMPLE_RATE }, (_, frame) => (at.includes(frame) ? 0.5 : 0));
+    const [left] = renderSong(reverb(), { audio: setUp(clicks), seconds: 0.7 });
+    const expected = left.map((_, frame) =>
+      at.reduce((sum, start) => sum + 0.5 * (tail[frame - start + CLICK_AT] ?? 0), 0),
+    );
+    expect(largestDifference(left, expected, CLICK_AT)).toBeLessThan(1e-5);
+  });
+
+  it("keeps ringing through an edit, also with another tail", () => {
+    const ring = (edited: EngineScore) =>
+      renderOffline([
+        ...click,
+        commands.setScore(reverb()),
+        play(),
+        commands.render(0.15),
+        commands.setScore({ ...edited, revision: 2 }),
+        commands.render(0.2),
+      ])[0].subarray(0.15 * SAMPLE_RATE);
+    const untouched = ring(reverb());
+    expect(level(untouched)).toBeGreaterThan(1e-4);
+    expect(largestDifference(ring({ ...reverb(), masterGain: 1 }), untouched)).toBeLessThan(1e-6);
+    const longer = ring(reverb({ settings: [2, 0.03, 1] }));
+    expect(level(longer.subarray(0.05 * SAMPLE_RATE))).toBeGreaterThan(1e-4);
+    const shorter = ring(reverb({ settings: [0.3, 0.03, 1] }));
+    expect(level(shorter.subarray(0, 0.05 * SAMPLE_RATE))).toBeGreaterThan(1e-4);
+  });
 });
 
 it("keeps the echoes of a delay when its time or the tempo changes", () => {

@@ -5,8 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 type Sent = { type: string; [key: string]: unknown };
 const loadClipAudio = vi.hoisted(() => vi.fn());
 
-vi.mock("@composer/engine", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@composer/engine")>()),
+vi.mock("@composer/engine", () => ({
   EngineCommands: class {
     configure = () => ({ type: "configure" });
     addAudio = (id: number) => [{ type: "addAudio", id }];
