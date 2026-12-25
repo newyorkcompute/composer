@@ -8976,10 +8976,38 @@ async function elevenlabs() {
 		log(`  saved stem ${stem.label} (${stem.fileName}), ${stem.bytes.byteLength} bytes`);
 	}
 }
+async function vocals() {
+	const deps = {
+		apiKey: process.env.ELEVENLABS_API_KEY,
+		fetch: countingFetch("elevenlabs")
+	};
+	log("ElevenLabs: sung song");
+	const result = await generateElevenLabsMusic({
+		requestId: crypto.randomUUID(),
+		prompt: "Upbeat indie pop at 120 BPM with a clear female lead vocal, drums, bass and guitar",
+		lyrics: "Turn it up, let it play\nWe are building songs today",
+		forceInstrumental: false,
+		musicLengthMs: 3e4
+	}, deps);
+	save("vocals-1-song", result);
+	log("ElevenLabs: split into two stems");
+	const { stems } = await splitElevenLabsStems({
+		requestId: crypto.randomUUID(),
+		bytes: result.audio,
+		mimeType: "audio/mpeg",
+		filename: "song.mp3",
+		vocalsOnly: true
+	}, deps);
+	for (const stem of stems) {
+		writeFileSync(join(out, `vocals-2-${stem.fileName}`), stem.bytes);
+		log(`  saved stem ${stem.label} (${stem.fileName}), ${stem.bytes.byteLength} bytes`);
+	}
+}
 let failed = false;
 for (const [name, run] of Object.entries({
 	lyria,
-	elevenlabs
+	elevenlabs,
+	vocals
 })) {
 	if (!steps.includes(name)) continue;
 	try {
