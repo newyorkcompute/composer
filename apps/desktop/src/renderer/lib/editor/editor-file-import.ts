@@ -54,7 +54,7 @@ export type EditorFileImportDeps = {
   getProject: () => Project;
   dispatch: (action: StoreAction) => void;
   /** Best-effort staged asset cleanup */
-  cleanupStagedAsset: (assetPath: string, token: ImportGuardSnapshot) => Promise<void>;
+  cleanupStagedAsset: (assetPath: string, projectGeneration: number) => Promise<void>;
   /** IPC: stage dropped audio bytes. Optional if missing → throw the existing restart message */
   importAudioData?: (
     name: string,
@@ -63,20 +63,6 @@ export type EditorFileImportDeps = {
   ) => Promise<ImportedAudioFile>;
   importContext: () => ImportContext;
 };
-
-export async function cleanupStagedAsset(
-  assetPath: string,
-  token: ImportGuardSnapshot,
-): Promise<void> {
-  if (typeof window.composer.files.deleteStagedAsset !== "function") return;
-  try {
-    await window.composer.files.deleteStagedAsset(assetPath, {
-      projectGeneration: token.projectGeneration,
-    });
-  } catch {
-    // Best-effort cleanup for abandoned imports.
-  }
-}
 
 /** Another project was opened while a file was loading, so there is nowhere to put it. */
 export class ImportCancelledError extends Error {
@@ -247,7 +233,7 @@ export async function applyImportedAudio(
     deps.dispatch({ type: "SET_SELECTION", selection: result.selection });
     return result.placement;
   } catch (error) {
-    await deps.cleanupStagedAsset(imported.assetPath, token);
+    await deps.cleanupStagedAsset(imported.assetPath, token.projectGeneration);
     throw error;
   }
 }

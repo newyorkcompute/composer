@@ -11,7 +11,7 @@ import { musicLyricsSchema } from "./music-generation-schema";
 import { boundedNameSchema } from "./agent-bounds";
 import { MAX_GENERATION_PROMPT_LENGTH } from "@composer/song/music-generation-provenance";
 import { INSTRUMENT_IDS } from "@composer/song/instrument-ids";
-import { NOTE_NAMES } from "@composer/song/music-theory";
+import { NOTE_NAMES, SCALE_NAMES } from "@composer/song/music-theory";
 import { PALETTE } from "@composer/song/palette";
 import type { SectionColor } from "@composer/song/section-edits";
 import { MAX_TRACK_NAME_LENGTH } from "@composer/song/helpers";
@@ -940,17 +940,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   setScale: {
     description: "Set the project scale. Applied immediately (undoable).",
     inputSchema: z.object({
-      scale: z.enum([
-        "major",
-        "naturalMinor",
-        "dorian",
-        "mixolydian",
-        "phrygian",
-        "lydian",
-        "locrian",
-        "harmonicMinor",
-        "melodicMinor",
-      ]),
+      scale: z.enum(SCALE_NAMES),
     }),
   },
 } as const;

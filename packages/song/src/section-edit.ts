@@ -38,8 +38,9 @@ export type SectionInsertionPlan =
   | { kind: "split"; sectionId: SectionId; bar: Bar }
   | { kind: "add"; startBar: Bar; endBar: Bar };
 
-export function barRangesEqual(a: BarRange | null, b: BarRange): boolean {
-  return a?.startBar === b.startBar && a.endBar === b.endBar;
+export function barRangesEqual(a: BarRange | null, b: BarRange | null): boolean {
+  if (a === null || b === null) return a === b;
+  return a.startBar === b.startBar && a.endBar === b.endBar;
 }
 
 export function sectionMatchingBarRange(

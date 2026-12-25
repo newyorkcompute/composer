@@ -1,5 +1,6 @@
 import { useLayoutEffect, useState, type RefObject } from "react";
-import { visibleBarRange, type BarRange } from "@/lib/editor/viewport-window";
+import type { BarRange } from "@composer/song";
+import { visibleBarRange } from "@/lib/editor/viewport-window";
 import { rulerLabelStep } from "@/lib/editor/zoom";
 
 type VisibleRulerBars = { barRange: BarRange; labelStep: number };

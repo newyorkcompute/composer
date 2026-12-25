@@ -107,12 +107,7 @@ export const vocalPresenceSchema = z.discriminatedUnion("kind", [
       method: z.string().min(1).max(64),
     })
     .strict(),
-  z
-    .object({
-      kind: z.literal("unknown"),
-      reason: z.string().min(1).max(120),
-    })
-    .strict(),
+  unknownValueSchema,
 ]);
 
 export type VocalPresence = z.infer<typeof vocalPresenceSchema>;
@@ -155,12 +150,7 @@ export const audioAnalysisResultSchema = z
           method: z.string().min(1).max(64),
         })
         .strict(),
-      z
-        .object({
-          kind: z.literal("unknown"),
-          reason: z.string().min(1).max(120),
-        })
-        .strict(),
+      unknownValueSchema,
     ]),
     chords: z.discriminatedUnion("kind", [
       z
@@ -182,12 +172,7 @@ export const audioAnalysisResultSchema = z
           method: z.string().min(1).max(64),
         })
         .strict(),
-      z
-        .object({
-          kind: z.literal("unknown"),
-          reason: z.string().min(1).max(120),
-        })
-        .strict(),
+      unknownValueSchema,
     ]),
     waveformLandmarks: z.array(waveformLandmarkSchema).max(MAX_WAVEFORM_LANDMARKS),
     sectionBoundaries: z.array(sectionBoundarySchema).max(MAX_SECTION_BOUNDARIES),

@@ -101,13 +101,7 @@ export const openAiStoredConfigSchema = z
 
 export type OpenAiStoredConfig = z.infer<typeof openAiStoredConfigSchema>;
 
-export const openAiSetInputSchema = z
-  .object({
-    apiKey: openAiApiKeySchema,
-    baseURL: openAiBaseUrlSchema.optional(),
-    model: openAiModelSchema.optional(),
-  })
-  .strict();
+export const openAiSetInputSchema = openAiStoredConfigSchema;
 
 export type OpenAiCredentialSource = "stored" | "environment" | "none";
 

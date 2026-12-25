@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { compositionPlanSchema, type CompositionPlan } from "./composition-plan";
+import {
+  compositionPlanSchema,
+  conditioningReferenceStrengthSchema,
+  type CompositionPlan,
+} from "./composition-plan";
 
 /** Maximum length of provider-assigned song/request identifiers. */
 export const MAX_PROVIDER_ID_LENGTH = 128;
@@ -16,7 +20,7 @@ export const MAX_SONG_METADATA_LANGUAGE_LENGTH = 32;
 
 export const MAX_LYRICS_LENGTH = 4_000;
 
-const barSchema = z.number().int().min(0).max(100_000);
+export const barSchema = z.number().int().min(0).max(100_000);
 
 export const barRangeSchema = z
   .object({
@@ -58,7 +62,7 @@ const CREDENTIAL_LIKE_KEY_PATTERN =
 
 /** Each section under its name, such as `[Verse]`. */
 export const lyricsSchema = z.string().trim().min(1).max(MAX_LYRICS_LENGTH);
-const providerIdSchema = z.string().trim().min(1).max(MAX_PROVIDER_ID_LENGTH);
+export const providerIdSchema = z.string().trim().min(1).max(MAX_PROVIDER_ID_LENGTH);
 const clientRequestIdSchema = z.string().uuid();
 
 export const generationModeSchema = z.enum([
@@ -67,13 +71,6 @@ export const generationModeSchema = z.enum([
   "inpaint",
   "referenceConditioning",
   "stemSeparation",
-]);
-
-export const conditioningReferenceStrengthSchema = z.enum([
-  "low",
-  "medium",
-  "high",
-  "xhigh",
 ]);
 
 export type ConditioningReferenceStrength = z.infer<

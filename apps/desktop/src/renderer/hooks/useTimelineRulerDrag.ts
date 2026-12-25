@@ -281,17 +281,9 @@ export function useTimelineRulerDrag({
 
   const seekFromPointer = useCallback(
     (clientX: number) => {
-      const el = rulerRef.current;
-      if (!el) return;
-      const beat = pointerToSeekBeat(
-        clientX,
-        el.getBoundingClientRect().left,
-        pixelsPerBeatRef.current,
-        maxBeatRef.current,
-      );
-      seek(beat);
+      if (rulerRef.current) seek(beatFromClientX(clientX));
     },
-    [rulerRef, seek],
+    [beatFromClientX, rulerRef, seek],
   );
 
   const applyPointerSeek = useCallback(

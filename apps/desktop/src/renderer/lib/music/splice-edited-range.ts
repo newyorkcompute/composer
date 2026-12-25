@@ -1,4 +1,5 @@
-import { clampLevelMatch, matchTracks, mixToMono, type SampleWindow } from "./track-match";
+import { mergeChannelsToMono } from "@composer/listen/mono";
+import { clampLevelMatch, matchTracks, type SampleWindow } from "./track-match";
 
 /**
  * Lyria re-creates the whole track when it edits a section, so audio outside the
@@ -65,8 +66,8 @@ function matchWindows(
 
 export function matchEditToOriginal(input: SpliceEditedRangeInput): EditMatch {
   const { sampleRate } = input;
-  const original = mixToMono(input.original);
-  const edited = mixToMono(input.edited);
+  const original = mergeChannelsToMono(input.original);
+  const edited = mergeChannelsToMono(input.edited);
   const match = matchTracks(
     original,
     edited,
@@ -115,7 +116,7 @@ export function spliceEditedRange(
   const fadeInStart = Math.max(0, start - fade);
   const fadeOutStart = end < originalLength ? end - fade : end;
   const editedMono =
-    input.original.length === 1 ? mixToMono(input.edited) : null;
+    input.original.length === 1 ? mergeChannelsToMono(input.edited) : null;
 
   return input.original.map((originalChannel, channelIndex) => {
     const editedChannel =

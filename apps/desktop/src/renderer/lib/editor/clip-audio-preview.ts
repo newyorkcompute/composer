@@ -3,9 +3,8 @@ import {
   audioFadeInHandleLeftPx,
   audioFadeOutHandleRightPx,
 } from "./audio-clip-control-layout";
-import { MIN_CLIP_VISUAL_WIDTH_PX } from "./clip-geometric-preview";
-import { clipPreviewWidthStyle } from "./clip-geometric-preview";
-import { beatToPx, HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "./zoom";
+import { clipPreviewWidthStyle, MIN_CLIP_VISUAL_WIDTH_PX } from "./clip-geometric-preview";
+import { beatToPx, previewScaledCssPx } from "./zoom";
 
 export type AudioClipDragMode = "trim-start" | "trim-end" | "fade-in" | "fade-out";
 
@@ -27,15 +26,6 @@ type AudioClipPreviewListener = () => void;
 const listenersByClipId = new Map<ClipId, Set<AudioClipPreviewListener>>();
 const deferredClearGenerationByElement = new WeakMap<HTMLElement, number>();
 let nextDeferredClearGeneration = 0;
-
-function previewScaledLeftStyle(startBeat: number, pixelsPerBeat: number): string {
-  const leftPx = beatToPx(startBeat, pixelsPerBeat);
-  return `calc(${leftPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
-}
-
-function previewScaledFadeHandleOffsetStyle(offsetPx: number): string {
-  return `calc(${offsetPx}px * var(${HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR}, 1))`;
-}
 
 function clipVisualWidthPx(durationBeats: number, pixelsPerBeat: number): number {
   return Math.max(beatToPx(durationBeats, pixelsPerBeat), MIN_CLIP_VISUAL_WIDTH_PX);
@@ -71,7 +61,7 @@ function paintFadeHandles(
     );
     fadeInHandle.style.setProperty(
       "--fade-in-left",
-      previewScaledFadeHandleOffsetStyle(fadeInLeftPx),
+      previewScaledCssPx(fadeInLeftPx),
     );
   }
 
@@ -83,7 +73,7 @@ function paintFadeHandles(
     );
     fadeOutHandle.style.setProperty(
       "--fade-out-right",
-      previewScaledFadeHandleOffsetStyle(fadeOutRightPx),
+      previewScaledCssPx(fadeOutRightPx),
     );
   }
 }
@@ -212,7 +202,7 @@ function restoreClipGeometry(
 ): void {
   element.style.setProperty(
     "--clip-left",
-    previewScaledLeftStyle(clip.startBeat, pixelsPerBeat),
+    previewScaledCssPx(beatToPx(clip.startBeat, pixelsPerBeat)),
   );
   element.style.setProperty(
     "--clip-width",

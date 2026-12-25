@@ -265,7 +265,7 @@ describe("applyImportedAudio", () => {
     loadAudioDurationBeats.mockRejectedValue(new Error("Could not decode"));
 
     await expect(importStem(deps)).rejects.toThrow(/"stem.wav".*Export it as WAV or MP3/);
-    expect(cleanupStagedAsset).toHaveBeenCalledWith("assets/stem.wav", deps.getGuard());
+    expect(cleanupStagedAsset).toHaveBeenCalledWith("assets/stem.wav", deps.getGuard().projectGeneration);
   });
 
   it("removes the staged file if another project is opened meanwhile", async () => {
@@ -279,7 +279,7 @@ describe("applyImportedAudio", () => {
     await expect(applyImportedAudio(STEM, {}, token, deps)).rejects.toThrow(
       ImportCancelledError,
     );
-    expect(cleanupStagedAsset).toHaveBeenCalledWith("assets/stem.wav", token);
+    expect(cleanupStagedAsset).toHaveBeenCalledWith("assets/stem.wav", token.projectGeneration);
     expect(dispatch).not.toHaveBeenCalled();
   });
 });

@@ -1,5 +1,6 @@
+import { mergeChannelsToMono } from "@composer/listen/mono";
 import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
-import { matchTracks, mixToMono } from "./track-match";
+import { matchTracks } from "./track-match";
 
 const FADE_SECONDS = 0.005;
 const MATCH_WINDOW_SECONDS = 6;
@@ -40,10 +41,10 @@ function matchWindows(length: number, sampleRate: number) {
  */
 export function cutLayer(input: CutLayerInput): CutLayer {
   const { sampleRate, length } = input;
-  const mix = mixToMono(input.mix);
+  const mix = mergeChannelsToMono(input.mix);
   const match = matchTracks(
     mix,
-    mixToMono(input.arrangement),
+    mergeChannelsToMono(input.arrangement),
     matchWindows(mix.length, sampleRate),
     sampleRate,
   );

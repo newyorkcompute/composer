@@ -1,3 +1,5 @@
+import { clipNameFromPrompt } from "@/lib/music/clip-name";
+import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import {
   buildPlanSectionPatchesFromStore,
@@ -60,23 +62,6 @@ export type CompositionPlanGenerationResult =
   | CompositionPlanGenerationFailure
   | CompositionPlanGenerationCancelled
   | CompositionPlanGenerationPreflightFailure;
-
-function clipNameFromPrompt(prompt: string): string {
-  const normalized = prompt.trim().replace(/\s+/g, " ");
-  if (normalized.length <= 44) return normalized;
-  return `${normalized.slice(0, 43).trimEnd()}…`;
-}
-
-async function cleanupStagedAsset(
-  assetPath: string,
-  projectGeneration: number,
-): Promise<void> {
-  await window.composer.files
-    .deleteStagedAsset(assetPath, { projectGeneration })
-    .catch(() => {
-      // Best-effort cleanup.
-    });
-}
 
 function resolveStartBar(
   deps: ChatToolDeps,

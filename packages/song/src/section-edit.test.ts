@@ -4,6 +4,7 @@ import type { Bar, Section } from "./types";
 import { PALETTE } from "./palette";
 import {
   barFromBeat,
+  barRangesEqual,
   clampSectionBounds,
   moveSectionBounds,
   planSectionInsertion,
@@ -34,6 +35,15 @@ describe("section-edit helpers", () => {
     expect(sectionMatchingBarRange(DEMO_PROJECT.sections, { startBar: 8, endBar: 20 }))
       .toBeUndefined();
     expect(sectionMatchingBarRange(DEMO_PROJECT.sections, null)).toBeUndefined();
+  });
+
+  it("compares bar ranges, and takes no range as equal only to no range", () => {
+    const range = { startBar: 8, endBar: 16 };
+    expect(barRangesEqual(range, { ...range })).toBe(true);
+    expect(barRangesEqual(range, { startBar: 8, endBar: 20 })).toBe(false);
+    expect(barRangesEqual(null, null)).toBe(true);
+    expect(barRangesEqual(range, null)).toBe(false);
+    expect(barRangesEqual(null, range)).toBe(false);
   });
 
   it("clamps section bounds to neighbors with a one-bar minimum", () => {

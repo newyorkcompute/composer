@@ -1,3 +1,4 @@
+import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import { computeInpaintSourceWindowMs, sourceMsPerBeat } from "@composer/desktop/shared/music-inpaint-range";
 import {
   MAX_EXTENSION_MS,
@@ -166,9 +167,7 @@ export async function runExtendAudioClip(
       note: "The new part is its own clip beside the existing audio, and is selected. One Undo takes everything back. To carry on after a new ending, call this again with the new clip.",
     };
   } catch (error) {
-    await window.composer.files
-      .deleteStagedAsset(file.assetPath, { projectGeneration })
-      .catch(() => undefined);
+    await cleanupStagedAsset(file.assetPath, projectGeneration);
     throw error;
   }
 }

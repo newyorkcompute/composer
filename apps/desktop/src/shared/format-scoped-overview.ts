@@ -1,6 +1,6 @@
 import type { ScopedOverview } from "./scoped-overview-schema";
 
-function formatBarRangeUi(startBar: number, endBar: number): string {
+export function formatBarRangeUi(startBar: number, endBar: number): string {
   return `bars ${startBar + 1}–${endBar} (startBar=${startBar}, endBar=${endBar})`;
 }
 

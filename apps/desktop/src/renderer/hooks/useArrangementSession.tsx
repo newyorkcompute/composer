@@ -14,7 +14,7 @@ import {
   type CycleBeatRange,
   type CycleRangeContext,
 } from "@/lib/editor/cycle-range-edit";
-import { selectionBarRangesEqual } from "@/lib/editor/scope-range-sync";
+import { barRangesEqual } from "@composer/song/section-edit";
 import { resolveSnapMode } from "@composer/song/snap-grid";
 import { useProjectContent, useProjectStore } from "./useProjectStore";
 
@@ -206,7 +206,7 @@ function useScopeRangeSyncValue(): ScopeRangeSyncContextValue {
       const current = projectRef.current;
       const selection = { ...current.selection, ...selectionOverrides, barRange };
 
-      if (selectionBarRangesEqual(current.selection.barRange, barRange)) {
+      if (barRangesEqual(current.selection.barRange, barRange)) {
         const hasOverrides =
           selectionOverrides !== undefined && Object.keys(selectionOverrides).length > 0;
         if (!hasOverrides) return;
@@ -232,7 +232,7 @@ function useScopeRangeSyncValue(): ScopeRangeSyncContextValue {
 
     const current = projectRef.current;
     const nextBarRange = cycleRangeToBarRange(cycleRange, beatsPerBar);
-    if (selectionBarRangesEqual(current.selection.barRange, nextBarRange)) {
+    if (barRangesEqual(current.selection.barRange, nextBarRange)) {
       return;
     }
 

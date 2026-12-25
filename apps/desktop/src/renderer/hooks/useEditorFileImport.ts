@@ -1,12 +1,12 @@
 "use client";
 
+import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import { barBeats } from "@composer/song/time-signature";
 import { arrangementRows } from "@/lib/editor/arrangement-rows";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import {
   applyImportedAudio,
   applyImportedMidi,
-  cleanupStagedAsset,
   importDroppedFiles,
   importReport,
   type EditorFileImportDeps,

@@ -1,5 +1,6 @@
 "use client";
 
+import { stopRowOverlay } from "./stop-row-overlay";
 import { useState } from "react";
 import { TrackVolumeControl } from "@/components/ui/editor-chrome";
 import { Slider } from "@/components/ui/slider";
@@ -15,10 +16,6 @@ import {
   trackVolumeDbToLinear,
 } from "@composer/song/track-volume";
 import { TrackLevelMeter } from "../TrackLevelMeter";
-
-function stopRowOverlay(event: { stopPropagation: () => void }) {
-  event.stopPropagation();
-}
 
 /** The volume slider of a track or a group, over its level meter. */
 export function RowFader({

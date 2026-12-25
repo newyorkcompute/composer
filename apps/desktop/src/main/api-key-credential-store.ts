@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import {
-  access,
   mkdir,
   open,
   readFile,
@@ -11,6 +10,7 @@ import {
   type FileHandle,
 } from "node:fs/promises";
 import path from "node:path";
+import { pathExists } from "./path-exists";
 
 const CREDENTIALS_VERSION = 1;
 
@@ -80,15 +80,6 @@ function parseStoredCredentialsDocument(
   return document;
 }
 
-async function fileExists(filePath: string): Promise<boolean> {
-  try {
-    await access(filePath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** Keeps one service's API key in a file that the operating system encrypts. */
 export class ApiKeyCredentialStore {
   private readonly credentialPath: string;
@@ -109,7 +100,7 @@ export class ApiKeyCredentialStore {
   }
 
   async get(): Promise<string | null> {
-    if (!(await fileExists(this.credentialPath))) {
+    if (!(await pathExists(this.credentialPath))) {
       return null;
     }
 
@@ -178,7 +169,7 @@ export class ApiKeyCredentialStore {
 
   async remove(): Promise<void> {
     await this.runExclusiveWrite(async () => {
-      if (!(await fileExists(this.credentialPath))) {
+      if (!(await pathExists(this.credentialPath))) {
         return;
       }
 
@@ -191,7 +182,7 @@ export class ApiKeyCredentialStore {
     plainText: string,
   ): Promise<void> {
     await this.runExclusiveWrite(async () => {
-      if (!(await fileExists(this.credentialPath))) {
+      if (!(await pathExists(this.credentialPath))) {
         return;
       }
       const currentContents = await readFile(this.credentialPath, "utf8");

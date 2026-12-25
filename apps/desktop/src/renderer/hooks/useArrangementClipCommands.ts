@@ -4,11 +4,9 @@ import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useEffect, useMemo, useRef, useState, useLayoutEffect } from "react";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import {
-  buildAudioSplitPatches,
   buildClipDeletePatches,
   buildDuplicateClipPatches,
   buildEmptyMidiClipPatch,
-  buildMidiSplitPatches,
   buildPasteClipPatches,
   canPasteClipClipboardAt,
   normalizeClipsForClipboard,
@@ -17,69 +15,25 @@ import {
   snapBeatForMode,
   type ClipClipboard,
   type ClipGroupItem,
-  type DestinationTrackRef,
   type SnapMode,
 } from "@composer/song/clip-edit";
 import {
   domElementToEditorKeyboardNode,
   shouldHandleArrangementClipKey,
 } from "@/lib/editor/editor-history-shortcut";
+import { buildSplitClipsPatches, resolveClipGroupItems } from "@/lib/editor/clip-group";
 import { getActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import {
   createClipId,
   createNoteId,
-  isPreviewOnlyClip,
-  type AudioClip,
-  type ClipId,
-  type MidiClip,
   type Project,
-  type ProjectPatch,
-  type ProjectStore,
   type TrackId,
 } from "@composer/song";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectStore } from "./useProjectStore";
 
-const EPSILON = 1e-6;
-
-function buildSelectedClipGroupItems(
-  project: Project,
-  store: ProjectStore,
-): ClipGroupItem[] {
-  const selectedIds = new Set(project.selection.clipIds);
-  if (selectedIds.size === 0) return [];
-
-  const items: ClipGroupItem[] = [];
-  project.tracks.forEach((track, trackIndex) => {
-    const clips =
-      track.kind === "midi"
-        ? track.clips
-        : track.kind === "audio"
-          ? track.clips
-          : [];
-    for (const clip of clips) {
-      if (!selectedIds.has(clip.id)) continue;
-      if (isPreviewOnlyClip(store, track.id, clip.id)) continue;
-      items.push({
-        kind: track.kind,
-        trackId: track.id,
-        trackIndex,
-        clip,
-      });
-    }
-  });
-  return items;
-}
-
 function editableSelectedItems(items: readonly ClipGroupItem[]): ClipGroupItem[] {
   return items.filter((item) => !item.clip.locked);
-}
-
-function destinationTracks(project: Project): DestinationTrackRef[] {
-  return project.tracks.map((track) => ({
-    id: track.id,
-    kind: track.kind,
-  }));
 }
 
 function duplicateAnchor(
@@ -117,52 +71,6 @@ function pasteAnchorTrackIndex(
   return 0;
 }
 
-export function buildSplitPatches(
-  items: readonly ClipGroupItem[],
-  splitBeat: number,
-): { patches: ProjectPatch[]; newClipIds: ClipId[] } {
-  const patches: ProjectPatch[] = [];
-  const newClipIds: ClipId[] = [];
-
-  for (const item of items) {
-    if (item.clip.locked) continue;
-
-    const clipEnd = item.clip.startBeat + item.clip.durationBeats;
-    if (
-      splitBeat <= item.clip.startBeat + EPSILON ||
-      splitBeat >= clipEnd - EPSILON
-    ) {
-      continue;
-    }
-
-    const splitPatches =
-      item.kind === "midi"
-        ? buildMidiSplitPatches(
-            item.trackId,
-            item.clip as MidiClip,
-            splitBeat,
-            { createClipId, createNoteId },
-          )
-        : buildAudioSplitPatches(
-            item.trackId,
-            item.clip as AudioClip,
-            splitBeat,
-            createClipId,
-          );
-
-    if (!splitPatches) continue;
-
-    patches.push(...splitPatches);
-    for (const patch of splitPatches) {
-      if (patch.type === "addMidiClip" || patch.type === "addAudioClip") {
-        newClipIds.push(patch.clip.id);
-      }
-    }
-  }
-
-  return { patches, newClipIds };
-}
-
 /** Reads playhead beat from the engine at action time (no React subscription). */
 export function resolveSplitBeatAtActionTime(
   snapMode: SnapMode,
@@ -192,10 +100,10 @@ export function useArrangementClipCommands() {
 
   const beatsPerBar = barBeats(project.timeSignature);
   const maxBeat = projectEndBeat(project.lengthBars, beatsPerBar);
-  const tracks = useMemo(() => destinationTracks(project), [project]);
+  const { tracks } = project;
 
   const selectedItems = useMemo(
-    () => buildSelectedClipGroupItems(project, store),
+    () => resolveClipGroupItems(project, store),
     [project, store],
   );
   const editableItems = useMemo(
@@ -352,7 +260,7 @@ export function useArrangementClipCommands() {
 
   const split = useCallback(() => {
     const splitBeat = resolveSplitBeatAtActionTime(snapMode, beatsPerBar);
-    const { patches, newClipIds } = buildSplitPatches(editableItems, splitBeat);
+    const { patches, newClipIds } = buildSplitClipsPatches(editableItems, splitBeat);
     if (patches.length === 0) return;
 
     dispatch({ type: "COMMIT_PATCHES", patches });

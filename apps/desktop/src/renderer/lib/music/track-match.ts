@@ -41,17 +41,6 @@ const NEAR_THE_SAME_TIME: LagSearch = {
 
 type LagScore = { lag: number; gain: number; correlation: number };
 
-export function mixToMono(channels: readonly Float32Array[]): Float32Array {
-  if (channels.length === 1) return channels[0]!;
-  const mono = new Float32Array(channels[0]!.length);
-  for (const channel of channels) {
-    for (let index = 0; index < mono.length; index += 1) {
-      mono[index]! += channel[index]! / channels.length;
-    }
-  }
-  return mono;
-}
-
 function decimate(samples: Float32Array, step: number): Float32Array {
   const result = new Float32Array(Math.floor(samples.length / step));
   for (let index = 0; index < result.length; index += 1) {

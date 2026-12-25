@@ -11,18 +11,13 @@ import {
   PopoverTrigger as UiPopoverTrigger,
 } from "@ui-sdk/react/popover";
 
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
 import { mergePartClassName } from "@/components/ui/merge-part-class-name";
 import { cn } from "@/lib/utils";
 
 const Popover = UiPopover;
 const PopoverClose = UiPopoverClose;
 const PopoverArrow = UiPopoverArrow;
-
-type ButtonVariant = NonNullable<
-  Parameters<typeof buttonVariants>[0]
->["variant"];
-type ButtonSize = NonNullable<Parameters<typeof buttonVariants>[0]>["size"];
 
 function PopoverTrigger({
   className,

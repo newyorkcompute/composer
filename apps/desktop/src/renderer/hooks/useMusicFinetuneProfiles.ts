@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/ipc-error-message";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
@@ -183,11 +184,7 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
       }
     } catch (loadError) {
       if (!mountedRef.current) return;
-      setError(
-        loadError instanceof Error
-          ? loadError.message
-          : "Could not load selected sound profile.",
-      );
+      setError(errorMessage(loadError, "Could not load selected sound profile."));
     }
   }, [clearStrengthDebounceTimer]);
 
@@ -223,11 +220,7 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
         await loadSelection();
       } catch (refreshError) {
         if (!mountedRef.current) return;
-        setError(
-          refreshError instanceof Error
-            ? refreshError.message
-            : "Could not load sound profiles.",
-        );
+        setError(errorMessage(refreshError, "Could not load sound profiles."));
       } finally {
         if (mountedRef.current) {
           setLoadState("idle");
@@ -269,11 +262,7 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
         if (!isCurrentSelectionMutation(mutationVersion)) {
           return;
         }
-        setError(
-          clearError instanceof Error
-            ? clearError.message
-            : "Could not clear sound profile selection.",
-        );
+        setError(errorMessage(clearError, "Could not clear sound profile selection."));
       }
     },
     [
@@ -400,11 +389,7 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
           return false;
         }
         setStrengthSaveState("error");
-        setError(
-          selectError instanceof Error
-            ? selectError.message
-            : "Could not save sound profile selection.",
-        );
+        setError(errorMessage(selectError, "Could not save sound profile selection."));
         return false;
       }
     },
@@ -455,11 +440,7 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
               return;
             }
             setStrengthSaveState("error");
-            setError(
-              persistError instanceof Error
-                ? persistError.message
-                : "Could not save sound profile strength.",
-            );
+            setError(errorMessage(persistError, "Could not save sound profile strength."));
           }
         })();
       }, FINETUNE_SELECTION_STRENGTH_DEBOUNCE_MS);
@@ -490,11 +471,7 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
       if (!isCurrentSelectionMutation(mutationVersion)) {
         return;
       }
-      setError(
-        clearError instanceof Error
-          ? clearError.message
-          : "Could not clear sound profile selection.",
-      );
+      setError(errorMessage(clearError, "Could not clear sound profile selection."));
     }
   }, [
     beginSelectionMutation,

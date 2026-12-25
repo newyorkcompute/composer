@@ -7,6 +7,7 @@ import { withTimeSignature } from "./change-time-signature";
 import {
   applyPatches,
   cloneProject,
+  getActiveTake,
   insertTrackAfter,
   normalizeSectionName,
   normalizeTrackName,
@@ -690,13 +691,6 @@ export function resolveProject(state: ProjectStore): Project {
   const take = getActiveTake(state);
   if (!take) return state.committed;
   return applyPatches(state.committed, take.patches);
-}
-
-export function getActiveTake(state: ProjectStore): PreviewTake | null {
-  if (!state.preview) return null;
-  return (
-    state.preview.takes.find((t) => t.id === state.preview!.activeTakeId) ?? null
-  );
 }
 
 /** Visible preview patches plus commit-only patches applied together on Apply. */

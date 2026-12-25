@@ -6,13 +6,13 @@ import { TRACK_VOLUME_MAX_LINEAR } from "./track-volume";
 import { DEMO_PROJECT } from "./demo";
 import {
   createInitialStore,
-  getActiveTake,
   isProjectContentDirty,
   projectReducer,
   resolveProject,
 } from "./store";
 import {
   duplicateTrack,
+  getActiveTake,
   projectPlaybackContentLoadKey,
   projectPlaybackMixLoadKey,
 } from "./helpers";

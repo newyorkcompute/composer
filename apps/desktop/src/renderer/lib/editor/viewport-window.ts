@@ -1,3 +1,4 @@
+import type { BarRange } from "@composer/song";
 import { pxToBeat } from "./zoom";
 
 export const DEFAULT_OVERSCAN_BARS = 2;
@@ -5,11 +6,6 @@ export const DEFAULT_OVERSCAN_BARS = 2;
 export type BeatRange = {
   startBeat: number;
   endBeat: number;
-};
-
-export type BarRange = {
-  startBar: number;
-  endBar: number;
 };
 
 export type IndexRange = {

@@ -52,10 +52,6 @@ describe("assertSupportedAudioBytes", () => {
 });
 
 describe("assertSupportedAudioUpload", () => {
-  function asciiBytes(value: string): Uint8Array {
-    return Uint8Array.from(value, (char) => char.charCodeAt(0));
-  }
-
   it("returns MIME types for each supported audio signature", () => {
     expect(
       assertSupportedAudioUpload(asciiBytes("RIFF----WAVE"), "drums.wav"),

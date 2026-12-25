@@ -929,10 +929,3 @@ export function trackAutomationSignature(automation: TrackAutomation): string {
 export function trackAutomationPlaybackSignature(automation: TrackAutomation): string {
   return trackAutomationSignature(normalizeTrackAutomation(automation));
 }
-
-export function trackAutomationEqual(
-  left: TrackAutomation,
-  right: TrackAutomation,
-): boolean {
-  return trackAutomationSignature(left) === trackAutomationSignature(right);
-}

@@ -1,4 +1,4 @@
-export function mergeChannelsToMono(channelData: Float32Array[]): Float32Array {
+export function mergeChannelsToMono(channelData: readonly Float32Array[]): Float32Array {
   if (channelData.length === 0) {
     return new Float32Array(0);
   }

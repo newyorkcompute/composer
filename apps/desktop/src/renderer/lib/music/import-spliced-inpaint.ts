@@ -1,3 +1,4 @@
+import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import type { InpaintMillisecondRange } from "@composer/desktop/shared/music-inpaint-range";
@@ -78,10 +79,6 @@ export async function replaceEditedAudio<Reworked extends { wav: Uint8Array }>(i
     const reason = error instanceof Error ? ` ${error.message}` : "";
     throw new MusicGenerationError(`${input.failure}${reason}`);
   } finally {
-    await window.composer.files
-      .deleteStagedAsset(input.edited.assetPath, {
-        projectGeneration: input.projectGeneration,
-      })
-      .catch(() => undefined);
+    await cleanupStagedAsset(input.edited.assetPath, input.projectGeneration);
   }
 }

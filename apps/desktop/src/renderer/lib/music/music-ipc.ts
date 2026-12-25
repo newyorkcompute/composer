@@ -65,7 +65,7 @@ export function cancelMusicRequest(requestId: string): void {
   cancelTrackedMusicRequest(requestId);
 }
 
-async function invokeTrackedMusicRequest<T>(
+export async function invokeTrackedMusicRequest<T>(
   requestId: string,
   invoke: () => Promise<T>,
   options?: { trackProgress?: boolean },
@@ -93,7 +93,7 @@ export function clearTrackedMusicProgress(): void {
   clearMusicProgressOwnership();
 }
 
-function unwrapMusicIpcResult<T>(result: unknown): T {
+export function unwrapMusicIpcResult<T>(result: unknown): T {
   if (isMusicProviderFailureEnvelope(result)) {
     throw MusicGenerationError.fromEnvelope(result);
   }

@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import {
-  access,
   mkdir,
   open,
   rename,
@@ -9,6 +8,7 @@ import {
   type FileHandle,
 } from "node:fs/promises";
 import path from "node:path";
+import { pathExists } from "./path-exists";
 
 import {
   MUSIC_FINETUNE_SELECTION_FILENAME,
@@ -27,15 +27,6 @@ type StoredSelectionDocument = {
 
 function selectionFilePath(userDataDirectory: string): string {
   return path.join(userDataDirectory, MUSIC_FINETUNE_SELECTION_FILENAME);
-}
-
-async function fileExists(filePath: string): Promise<boolean> {
-  try {
-    await access(filePath);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 function parseStoredSelectionDocument(
@@ -91,7 +82,7 @@ export class MusicFinetuneSelectionStore {
   }
 
   async get(): Promise<MusicFinetuneSelection | null> {
-    if (!(await fileExists(this.filePath))) {
+    if (!(await pathExists(this.filePath))) {
       return null;
     }
 

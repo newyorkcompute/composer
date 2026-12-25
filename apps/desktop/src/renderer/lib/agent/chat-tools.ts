@@ -1,3 +1,6 @@
+import { buildSplitClipsPatches, resolveClipGroupItems } from "@/lib/editor/clip-group";
+import { clipNameFromPrompt } from "@/lib/music/clip-name";
+import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import { LYRIA_SONG_MIN_MS } from "@composer/ai-music/lyria-limits";
 import {
@@ -94,13 +97,10 @@ import {
   buildClipDeletePatches,
   buildRepeatClipPatches,
   buildRenameClipPatches,
-  buildSplitClipsPatches,
   buildTrimClipPatches,
   buildMoveClipsToTrackPatches,
   resolveTrackIdOrDefault,
-  destinationTracksFromProject,
   buildMoveClipsPatches,
-  resolveClipGroupItems,
 } from "@/lib/agent/chat-tools-clip-edit";
 import { buildEditNotesResult } from "@/lib/agent/chat-tools-note-edit";
 import {
@@ -262,19 +262,6 @@ function runEditNotesTool(
     targetTracks: describePatchTargets(store, result.patches),
     note: PREVIEW_NOTE,
   };
-}
-
-async function cleanupStagedAsset(
-  assetPath: string,
-  projectGeneration: number,
-): Promise<void> {
-  try {
-    await window.composer.files.deleteStagedAsset(assetPath, {
-      projectGeneration,
-    });
-  } catch {
-    // Best-effort cleanup of abandoned generations.
-  }
 }
 
 async function runGenerateAudio(
@@ -1191,12 +1178,6 @@ async function runGenerateAudioFromPlan(
   };
 }
 
-function clipNameFromPrompt(prompt: string): string {
-  const normalized = prompt.trim().replace(/\s+/g, " ");
-  if (normalized.length <= 44) return normalized;
-  return `${normalized.slice(0, 43).trimEnd()}…`;
-}
-
 function projectOverview(deps: ChatToolDeps): ToolResult {
   const project = deps.getStore().committed;
   return { ...buildProjectOverview(project, deps.getStore().preview !== null) };
@@ -1488,7 +1469,7 @@ export async function executeChatTool(
       const result = buildRepeatClipPatches({
         items,
         count,
-        destinationTracks: destinationTracksFromProject(project),
+        destinationTracks: project.tracks,
         maxBeat:
           project.lengthBars * barBeats(project.timeSignature),
       });

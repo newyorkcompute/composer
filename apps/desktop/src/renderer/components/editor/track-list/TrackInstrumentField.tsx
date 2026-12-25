@@ -1,5 +1,6 @@
 "use client";
 
+import { stopRowOverlay } from "./stop-row-overlay";
 import { AppWindow } from "lucide-react";
 import { TrackPluginButton } from "@/components/ui/editor-chrome";
 import { SelectField } from "@/components/ui/select-field";
@@ -15,10 +16,6 @@ import type { MidiTrack, StoreAction } from "@composer/song";
 
 /** Tells a plugin apart from a built-in instrument in the list. */
 const PLUGIN_PREFIX = "plugin:";
-
-function stopRowOverlay(event: { stopPropagation: () => void }) {
-  event.stopPropagation();
-}
 
 /** What plays a track's notes. A plugin also gets a button for its window. */
 export function TrackInstrumentField({

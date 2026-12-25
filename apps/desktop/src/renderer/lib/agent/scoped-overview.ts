@@ -32,7 +32,7 @@ interface LocatedClip {
   clip: AudioClip | MidiClip;
 }
 
-function findClipOnProject(project: Project, clipId: string): LocatedClip | null {
+export function findClipOnProject(project: Project, clipId: string): LocatedClip | null {
   for (const track of project.tracks) {
     const clip = track.clips.find((candidate) => candidate.id === clipId);
     if (clip) {

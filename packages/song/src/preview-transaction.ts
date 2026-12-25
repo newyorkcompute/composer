@@ -1,4 +1,4 @@
-import { getActiveTake } from "./store";
+import { getActiveTake } from "./helpers";
 import type { PreviewTake, PreviewTransaction, ProjectStore } from "./types";
 
 /** Merges active preview patches onto new takes so layered requests accumulate. */

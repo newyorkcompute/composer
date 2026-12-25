@@ -77,14 +77,6 @@ export function snapBeat(
   return Math.round(beat / snap) * snap;
 }
 
-export function snapBeatDelta(
-  delta: number,
-  snap: number | null = PIANO_SNAP_BEATS,
-): number {
-  if (snap === null || snap <= 0) return delta;
-  return Math.round(delta / snap) * snap;
-}
-
 export function snapPitchDelta(delta: number): number {
   return Math.round(delta);
 }
@@ -159,7 +151,7 @@ export function clampMoveDelta(
   const aggregate = getNoteAggregateBounds(selected);
   if (!aggregate) return { beatDelta: 0, pitchDelta: 0 };
 
-  let beatDelta = snapBeatDelta(rawBeatDelta, snapBeats);
+  let beatDelta = snapBeat(rawBeatDelta, snapBeats);
   let pitchDelta = snapPitchDelta(rawPitchDelta);
 
   if (aggregate.minStartBeat + beatDelta < bounds.clipStartBeat) {
@@ -303,7 +295,7 @@ export function applyNoteDragEdit(input: {
   if (mode === "resize-start") {
     const updated = applyResizeStartEdit(
       grabbed,
-      grabbed.startBeat + snapBeatDelta(rawBeatDelta, snapBeats),
+      grabbed.startBeat + snapBeat(rawBeatDelta, snapBeats),
       bounds,
       snapBeats,
     );
@@ -312,7 +304,7 @@ export function applyNoteDragEdit(input: {
 
   const updated = applyResizeEndEdit(
     grabbed,
-    noteEndBeat(grabbed) + snapBeatDelta(rawBeatDelta, snapBeats),
+    noteEndBeat(grabbed) + snapBeat(rawBeatDelta, snapBeats),
     bounds,
     snapBeats,
   );

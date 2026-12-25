@@ -98,3 +98,7 @@ function Button({
 }
 
 export { Button, buttonVariants }
+
+type ButtonStyle = NonNullable<Parameters<typeof buttonVariants>[0]>
+export type ButtonVariant = ButtonStyle["variant"]
+export type ButtonSize = ButtonStyle["size"]

@@ -14,12 +14,6 @@ import {
 } from "@composer/song/clip-edit";
 import type { MovePreviewEntry } from "./clip-geometric-preview";
 
-export function destinationTracksFromProject(
-  tracks: readonly Track[],
-): DestinationTrackRef[] {
-  return tracks.map((track) => ({ id: track.id, kind: track.kind }));
-}
-
 export function resolveClipGroupTrackOffset(
   items: readonly ClipGroupItem[],
   anchorClipId: ClipId,
