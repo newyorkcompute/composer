@@ -3,9 +3,8 @@
 import { compressorOutputDb } from "@/lib/audio/effect-shapes";
 import { formatTrackInsertParamValue } from "@composer/song/track-insert-format";
 import { TRACK_INSERT_PARAM_SPECS } from "@composer/song/track-inserts";
+import { curvePath, gridPath, Plot, PlotPoint } from "@composer/ui";
 import type { DevicePlotProps } from "./device-plot-props";
-import { curvePath, DevicePlot, gridPath } from "./DevicePlot";
-import { PlotPoint } from "./PlotPoint";
 
 const [THRESHOLD] = TRACK_INSERT_PARAM_SPECS.compressor;
 const FLOOR_DB = THRESHOLD.min;
@@ -32,7 +31,7 @@ export function CompressorPlot({
 }: DevicePlotProps<"compressor">) {
   const { thresholdDb } = insert;
   return (
-    <DevicePlot
+    <Plot
       grid={GRID}
       baseline="M0 100L100 0"
       curve={curvePath((x) => dbToY(compressorOutputDb(insert, xToDb(x))))}
@@ -51,6 +50,6 @@ export function CompressorPlot({
         onCommit={() => onCommit()}
         onCancel={onCancel}
       />
-    </DevicePlot>
+    </Plot>
   );
 }

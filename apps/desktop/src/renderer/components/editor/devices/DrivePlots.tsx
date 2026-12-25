@@ -1,6 +1,6 @@
 import { crushedLevel, distortedLevel, saturatedLevel } from "@/lib/audio/effect-shapes";
 import type { TrackInsertOf } from "@composer/song/track-inserts";
-import { curvePath, DevicePlot, gridPath } from "./DevicePlot";
+import { curvePath, gridPath, Plot } from "@composer/ui";
 
 const GRID = gridPath([25, 50, 75], [50]);
 
@@ -18,7 +18,7 @@ function DrivenWavePlot({
   const wave = (x: number) => peak * Math.sin((x / 100) * 4 * Math.PI);
   const levelToY = (level: number) => 50 - level * height;
   return (
-    <DevicePlot
+    <Plot
       grid={GRID}
       baseline={curvePath((x) => levelToY(wave(x)))}
       curve={curvePath((x) => levelToY(driven(wave(x))))}
@@ -46,7 +46,7 @@ export function BitcrusherPlot({ insert }: { insert: TrackInsertOf<"bitcrusher">
   const heldFor = (100 * CRUSHED_WAVE_HZ) / insert.sampleRateHz;
   const held = (x: number) => wave(Math.floor(x / heldFor) * heldFor);
   return (
-    <DevicePlot
+    <Plot
       grid={GRID}
       baseline={curvePath((x) => levelToY(wave(x)))}
       curve={curvePath((x) => levelToY(crushedLevel(insert, wave(x), held(x))), 500)}

@@ -1,5 +1,5 @@
 import type { CycleBeatRange } from "./playback-cycle";
-import type { MeterWaveformValue, TrackMeterDisplay } from "./meter-levels";
+import type { MeterWaveformValue, TrackMeterDisplay } from "@composer/ui/meter-levels";
 import type { ClipAudioFields } from "./playback-resources";
 import type { BounceResult, SongExportOptions, StemBounceResult } from "./song-export";
 import type { Spectrum } from "./spectrum-path";

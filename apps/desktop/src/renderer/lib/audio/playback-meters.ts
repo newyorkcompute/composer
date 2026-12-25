@@ -8,7 +8,7 @@ import {
   type MeterBallisticsState,
   type MeterWaveformValue,
   type TrackMeterDisplay,
-} from "./meter-levels";
+} from "@composer/ui/meter-levels";
 
 /**
  * Owns the Tone.Analyser nodes and meter ballistics state of tracks and groups.

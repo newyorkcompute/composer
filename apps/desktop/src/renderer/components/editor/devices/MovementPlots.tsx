@@ -7,7 +7,7 @@ import {
 } from "@/lib/audio/effect-shapes";
 import { positionToHz } from "@/lib/editor/hz-scale";
 import type { TrackInsertOf } from "@composer/song/track-inserts";
-import { curvePath, DevicePlot, gridPath } from "./DevicePlot";
+import { curvePath, gridPath, Plot } from "@composer/ui";
 import { HZ_COLUMNS, HZ_LABELS } from "./frequency-axis";
 
 /** Enough for the fastest movement and the narrowest notches. */
@@ -26,7 +26,7 @@ export function ChorusPlot({ insert: { rateHz, depth } }: { insert: TrackInsertO
       return 50 - depth * 42 * Math.sin(2 * Math.PI * turns);
     }, FINE_STEPS);
   return (
-    <DevicePlot
+    <Plot
       grid={CHORUS_GRID}
       baseline={sweep(0.25)}
       curve={sweep(0)}
@@ -52,7 +52,7 @@ export function FlangerPlot({ insert }: { insert: TrackInsertOf<"flanger"> }) {
     );
   };
   return (
-    <DevicePlot
+    <Plot
       grid={FLANGER_GRID}
       baseline={notches(0.12)}
       curve={notches(0.05)}
@@ -71,7 +71,7 @@ export function PhaserPlot({ insert }: { insert: TrackInsertOf<"phaser"> }) {
     return curvePath((x) => gainToY(phaserGainDb(insert, middle, positionToHz(x))), FINE_STEPS);
   };
   return (
-    <DevicePlot
+    <Plot
       grid={PHASER_GRID}
       baseline={notches(0.4)}
       curve={notches(-0.4)}
@@ -92,7 +92,7 @@ export function TremoloPlot({ insert }: { insert: TrackInsertOf<"tremolo"> }) {
       FINE_STEPS,
     );
   return (
-    <DevicePlot
+    <Plot
       grid={TREMOLO_GRID}
       baseline={insert.spread > 0 ? level("right") : undefined}
       curve={level("left")}

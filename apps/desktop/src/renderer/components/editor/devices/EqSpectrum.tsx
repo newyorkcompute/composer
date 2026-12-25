@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { audioEngine } from "@/lib/audio/audio-engine";
-import { meterAnimationRunner } from "@/lib/audio/meter-animation-runner";
+import { meterAnimationRunner } from "@composer/ui";
 import { spectrumPath } from "@/lib/audio/spectrum-path";
 
 /** The sound that leaves an EQ, drawn live behind its curve. Empty while nothing plays. */

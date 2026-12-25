@@ -236,7 +236,7 @@ import {
 } from "./track-insert-warning-store";
 import { PlaybackRequestState } from "./playback-request-state";
 import { PlaybackResourceCache } from "./playback-resources";
-import { meterAnimationRunner } from "./meter-animation-runner";
+import { meterAnimationRunner } from "@composer/ui/meter-animation-runner";
 import { playbackEngine } from "./playback-engine";
 
 transport.scheduleOnce.mockImplementation((callback: (time: number) => void, time?: number) => {

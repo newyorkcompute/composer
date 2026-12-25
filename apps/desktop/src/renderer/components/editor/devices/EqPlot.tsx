@@ -4,11 +4,10 @@ import { EQ_BANDS, eqResponseDb } from "@/lib/audio/eq-bands";
 import { hzToPosition, positionToHz } from "@/lib/editor/hz-scale";
 import { formatTrackInsertParamValue } from "@composer/song/track-insert-format";
 import { TRACK_INSERT_PARAM_SPECS } from "@composer/song/track-inserts";
+import { curvePath, gridPath, Plot, PlotPoint } from "@composer/ui";
 import type { DevicePlotProps } from "./device-plot-props";
-import { curvePath, DevicePlot, gridPath } from "./DevicePlot";
 import { EqSpectrum } from "./EqSpectrum";
 import { HZ_COLUMNS, HZ_LABELS, KEY_HZ_RATIO } from "./frequency-axis";
-import { PlotPoint } from "./PlotPoint";
 
 /** A little more than a band can reach, so its point stays inside the plot. */
 const PLOT_DB = 15;
@@ -42,7 +41,7 @@ export function EqPlot({
   onSelect: (index: number) => void;
 }) {
   return (
-    <DevicePlot
+    <Plot
       grid={GRID}
       baseline="M0 50H100"
       curve={curvePath((x) => dbToY(eqResponseDb(insert, positionToHz(x))))}
@@ -84,6 +83,6 @@ export function EqPlot({
           />
         );
       })}
-    </DevicePlot>
+    </Plot>
   );
 }

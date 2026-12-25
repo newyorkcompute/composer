@@ -1,5 +1,5 @@
 /**
- * The music colors, matching `--track-0` to `--track-6` in `globals.css`.
+ * The music colors, matching `--track-0` to `--track-6` in `packages/ui/src/theme.css`.
  * Use these only for persisted project data (clip and section colors) that
  * cannot store `var(--token)` values. UI chrome should read CSS semantic tokens.
  */

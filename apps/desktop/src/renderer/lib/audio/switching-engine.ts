@@ -5,7 +5,7 @@ import type {
   PlaybackSnapshot,
   SongPosition,
 } from "./audio-engine-types";
-import type { MeterWaveformValue, TrackMeterDisplay } from "./meter-levels";
+import type { MeterWaveformValue, TrackMeterDisplay } from "@composer/ui/meter-levels";
 import type { NativeEngine } from "./native-engine";
 import { canPlayNatively } from "./native-score";
 import type { CycleBeatRange } from "./playback-cycle";
