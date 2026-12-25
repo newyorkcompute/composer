@@ -14,7 +14,7 @@ import { buildEngine } from "@composer/engine/build";
 import { copyInspectableApp } from "../composer-app/main-process.mjs";
 import { withSongSession } from "./session.mjs";
 import { HIT_LEVEL, LEFT_HITS, NOTES, RIGHT_HITS, SONG_SECONDS } from "./song.mjs";
-import { findStarts, largestDifference, peak } from "./wav.mjs";
+import { decodeWav, findStarts, largestDifference, peak } from "./wav.mjs";
 
 /** A new track's volume, and the 3 dB that a centered track loses so panning keeps its loudness. */
 const TRACK_LEVEL = 0.85 * Math.SQRT1_2;
@@ -319,6 +319,32 @@ test("the native engine exports the same song", async () => {
     assert.ok(difference < INAUDIBLE, `Channel ${index} differs by ${difference}`);
   });
 });
+
+for (const usesNativeEngine of [false, true]) {
+  const engine = usesNativeEngine ? "native" : "browser's";
+  test(`a recording made with the ${engine} engine starts with the song`, async () => {
+    const saved = path.join(workDir, `Recording ${usesNativeEngine}.composer-project`);
+    const project = await openSession(
+      async (session) => {
+        assert.equal(await session.usesNativeEngine(), usesNativeEngine);
+        await session.importSong();
+        await session.recordOneBar("Loop");
+        return session.saveAs(saved);
+      },
+      { usesNativeEngine },
+    );
+
+    const clip = project.tracks[0].clips.find(({ name }) => name.startsWith("recording-"));
+    assert.equal(clip.startBeat, 0);
+    // Without the bar to get ready. How soon it stops after bar 1 depends on the computer.
+    assert.ok(
+      clip.durationBeats >= 4 && clip.durationBeats < 7,
+      `The recording lasts ${clip.durationBeats} beats`,
+    );
+    const { channels } = decodeWav(fs.readFileSync(path.join(saved, clip.assetPath)));
+    assert.ok(peak(channels[0]) > 0.1, "The recording is silent");
+  });
+}
 
 test("a hit moved inside a recording is exported where it was moved to", async () => {
   const saved = path.join(workDir, "Timing.composer-project");

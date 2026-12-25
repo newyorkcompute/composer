@@ -134,6 +134,19 @@ export async function withSongSession({ executable, workDir, usesNativeEngine = 
           await page.waitForSelector(find("button", "Play"));
         },
 
+        /** Records on a track from the start, after a bar to get ready, until the song is in bar 2. */
+        async recordOneBar(track) {
+          await pointAt(page, find("group", `${track} track`));
+          await press(page, "button", "Record");
+          await page.waitForSelector(find("button", "Stop recording"));
+          await page.waitForFunction(
+            () => document.querySelector(".editor-transport-readout-fixed").textContent.startsWith("02"),
+            { timeout: PLAY_TIMEOUT_MS },
+          );
+          await press(page, "button", "Stop recording");
+          await page.waitForSelector('[aria-label^="recording-"]');
+        },
+
         /** Saves a copy in a new folder and returns what was written. */
         async saveAs(directory) {
           await native.answerFileDialogs(directory);
@@ -166,7 +179,8 @@ export async function withSongSession({ executable, workDir, usesNativeEngine = 
       }),
     {
       executable,
-      extraArgs: [`--inspect=127.0.0.1:${port}`],
+      // The made-up microphone beeps about twice a second.
+      extraArgs: [`--inspect=127.0.0.1:${port}`, "--use-fake-device-for-media-stream"],
       // Keeps Composer from making its folder in the real Music folder.
       seedProfile: (profile) => {
         const write = (name, setting) =>
