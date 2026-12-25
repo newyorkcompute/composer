@@ -29,10 +29,25 @@ const bounceToneState = vi.hoisted(() => ({
   eqConstructorReject: false,
 }));
 
+type BuildGraph = (context: unknown, schedule: () => void) => void | Promise<void>;
+
 const { Offline, trackPans, volumeDbs, playerStarts, effectCreations, connectEdges } =
   bounceToneState;
 
-vi.mock("./render-offline", () => ({ renderOffline: bounceToneState.Offline }));
+vi.mock("./clip-source", () => ({
+  ClipSource: class {
+    context = { sampleRate: 48_000 };
+    constructor(readonly buffer: AudioBuffer) {}
+    start(...args: unknown[]) {
+      bounceToneState.playerStarts.push({ buffer: this.buffer, args });
+    }
+  },
+}));
+
+vi.mock("./render-offline", () => ({
+  renderOffline: bounceToneState.Offline,
+  nativeInput: (node: unknown) => node,
+}));
 
 vi.mock("tone", () => {
   let nodeCounter = 0;
@@ -150,16 +165,6 @@ vi.mock("tone", () => {
       disconnect() {}
       dispose() {}
     },
-    Player: class FakePlayer {
-      context = { sampleRate: 48_000 };
-      constructor(private buffer?: AudioBuffer) {}
-      connect() {
-        return this;
-      }
-      start(...args: unknown[]) {
-        bounceToneState.playerStarts.push({ buffer: this.buffer, args });
-      }
-    },
     gainToDb: (gain: number) => 20 * Math.log10(Math.max(gain, 1e-6)),
   };
 });
@@ -267,13 +272,8 @@ afterEach(() => {
 describe("bounceProjectToWav", () => {
   it("encodes offline render output and reports missing assets", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void | Promise<void>) => {
-      await callback({
-        transport: {
-          scheduleOnce: () => 1,
-          start: () => undefined,
-        },
-      });
+    Offline.mockImplementation(async (callback: BuildGraph) => {
+      await callback({}, () => undefined);
       return {
         get: () => buffer,
       };
@@ -313,13 +313,8 @@ describe("bounceProjectToWav", () => {
 
   it("cancels after encoding when abort fires before return", async () => {
     const controller = new AbortController();
-    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
-      await callback({
-        transport: {
-          scheduleOnce: () => 1,
-          start: () => undefined,
-        },
-      });
+    Offline.mockImplementation(async (callback: BuildGraph) => {
+      await callback({}, () => undefined);
       return { get: () => fakeAudioBuffer() };
     });
 
@@ -389,13 +384,8 @@ describe("buildStemFileNames", () => {
 describe("bounceProjectStemsToWav", () => {
   it("renders one stem per track with content and skips empty tracks", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
-      await callback({
-        transport: {
-          scheduleOnce: () => 1,
-          start: () => undefined,
-        },
-      });
+    Offline.mockImplementation(async (callback: BuildGraph) => {
+      await callback({}, () => undefined);
       return { get: () => buffer };
     });
 
@@ -443,15 +433,10 @@ describe("bounceProjectStemsToWav", () => {
   it("throws when aborted between stems", async () => {
     const controller = new AbortController();
     let renderCount = 0;
-    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
+    Offline.mockImplementation(async (callback: BuildGraph) => {
       renderCount += 1;
       if (renderCount === 2) controller.abort();
-      await callback({
-        transport: {
-          scheduleOnce: () => 1,
-          start: () => undefined,
-        },
-      });
+      await callback({}, () => undefined);
       return { get: () => fakeAudioBuffer() };
     });
 
@@ -498,16 +483,11 @@ describe("bounceProjectStemsToWav", () => {
     let activeRenders = 0;
     let maxActiveRenders = 0;
 
-    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
+    Offline.mockImplementation(async (callback: BuildGraph) => {
       activeRenders += 1;
       maxActiveRenders = Math.max(maxActiveRenders, activeRenders);
       await new Promise((resolve) => setTimeout(resolve, 10));
-      await callback({
-        transport: {
-          scheduleOnce: () => 1,
-          start: () => undefined,
-        },
-      });
+      await callback({}, () => undefined);
       activeRenders -= 1;
       return { get: () => buffer };
     });
@@ -569,13 +549,8 @@ describe("bounceProjectStemsToWav", () => {
 
   it("matches sequential stem output when rendered in parallel", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
-      await callback({
-        transport: {
-          scheduleOnce: () => 1,
-          start: () => undefined,
-        },
-      });
+    Offline.mockImplementation(async (callback: BuildGraph) => {
+      await callback({}, () => undefined);
       return { get: () => buffer };
     });
 
@@ -641,14 +616,9 @@ describe("bounceProjectStemsToWav", () => {
 
   it("reports monotonic progress while stems render in parallel", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
+    Offline.mockImplementation(async (callback: BuildGraph) => {
       await new Promise((resolve) => setTimeout(resolve, 5));
-      await callback({
-        transport: {
-          scheduleOnce: () => 1,
-          start: () => undefined,
-        },
-      });
+      await callback({}, () => undefined);
       return { get: () => buffer };
     });
 
@@ -672,16 +642,11 @@ describe("bounceProjectStemsToWav", () => {
     const buffer = fakeAudioBuffer();
     let activeRenders = 0;
 
-    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
+    Offline.mockImplementation(async (callback: BuildGraph) => {
       activeRenders += 1;
       if (activeRenders >= 2) controller.abort();
       await new Promise((resolve) => setTimeout(resolve, 20));
-      await callback({
-        transport: {
-          scheduleOnce: () => 1,
-          start: () => undefined,
-        },
-      });
+      await callback({}, () => undefined);
       activeRenders -= 1;
       return { get: () => buffer };
     });
@@ -758,7 +723,7 @@ describe("scheduleMidiEvents", () => {
         { ...note, pitch: 64, startSeconds: 1 },
       ] as never,
       new Map([["keys", {}]]) as never,
-      { scheduleOnce: (callback, time) => (callback(time), 0), start: () => undefined },
+      (_time, run) => run(),
     );
 
     expect(calls).toEqual([
@@ -779,7 +744,7 @@ describe("scheduleMidiEvents", () => {
         { ...drum, pitch: 38, startSeconds: 1, velocity: 0.5 },
       ] as never,
       new Map([["drums", {}]]) as never,
-      { scheduleOnce: (callback, time) => (callback(time), 0), start: () => undefined },
+      (_time, run) => run(),
     );
 
     expect(hit.mock.calls).toEqual([
@@ -835,22 +800,22 @@ describe("scheduleAudioEvents stretch integration", () => {
       [
         "trk-vox",
         {
-          connect: vi.fn().mockReturnThis(),
+          context: {
+            createGain: () => ({
+              connect: vi.fn(),
+              gain: { setValueAtTime: vi.fn(), linearRampToValueAtTime: vi.fn() },
+            }),
+          },
         },
       ],
     ]);
-    const callbacks: Array<(time: number) => void> = [];
-    const transport = {
-      scheduleOnce: (callback: (time: number) => void) => {
-        callbacks.push(callback);
-        return callbacks.length;
-      },
-      start: () => undefined,
-    };
+    const callbacks: Array<() => void> = [];
+    const during = (_time: number, run: () => void) => void callbacks.push(run);
 
     const stretched = fakeAudioBuffer();
     const stretch = vi.fn(async () => stretched);
-    const events = [...schedule.audioEvents, ...schedule.audioEvents];
+    const atStart = schedule.audioEvents.map((event) => ({ ...event, startSeconds: 0 }));
+    const events = [...atStart, ...atStart];
     scheduleAudioEvents(
       events,
       channels as never,
@@ -859,9 +824,9 @@ describe("scheduleAudioEvents stretch integration", () => {
         new Map([[stretchClip.assetPath, buffer]]),
         stretch,
       ),
-      transport,
+      during,
     );
-    callbacks[0]?.(0);
+    callbacks[0]?.();
 
     expect(stretch).toHaveBeenCalledTimes(1);
     expect(stretch).toHaveBeenCalledWith(buffer, schedule.audioEvents[0]!.render);
@@ -899,13 +864,8 @@ describe("scheduleAudioEvents stretch integration", () => {
 
   it("uses the shared stem render path for stretch clips", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback: (ctx: { transport: { scheduleOnce: () => number; start: () => void } }) => void) => {
-      await callback({
-        transport: {
-          scheduleOnce: () => 1,
-          start: () => undefined,
-        },
-      });
+    Offline.mockImplementation(async (callback: BuildGraph) => {
+      await callback({}, () => undefined);
       return { get: () => buffer };
     });
 
@@ -933,7 +893,7 @@ describe("scheduleAudioEvents stretch integration", () => {
   it("stretches a loop once when several stems use it", async () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback) => {
-      await callback({ transport: { scheduleOnce: () => 1, start: () => undefined } });
+      await callback({}, () => undefined);
       return { get: () => buffer };
     });
     const track = (id: string) => ({
@@ -955,7 +915,7 @@ describe("scheduleAudioEvents stretch integration", () => {
   it("caps concurrent stretches across parallel stems", async () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback) => {
-      await callback({ transport: { scheduleOnce: () => 1, start: () => undefined } });
+      await callback({}, () => undefined);
       return { get: () => buffer };
     });
 
@@ -999,9 +959,7 @@ describe("bounce insert chains", () => {
   it("creates no effect nodes for all-bypass migrated projects", async () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback) => {
-      await callback({
-        transport: { scheduleOnce: () => 1, start: () => undefined },
-      });
+      await callback({}, () => undefined);
       return { get: () => buffer };
     });
 
@@ -1016,9 +974,7 @@ describe("bounce insert chains", () => {
     // Long enough for the lead-in that comes before a compressor.
     const buffer = fakeAudioBuffer(44_100, 2);
     Offline.mockImplementation(async (callback) => {
-      await callback({
-        transport: { scheduleOnce: () => 1, start: () => undefined },
-      });
+      await callback({}, () => undefined);
       return { get: () => buffer };
     });
 
@@ -1057,9 +1013,7 @@ describe("bounce insert chains", () => {
     let renderDuration = 0;
     Offline.mockImplementation(async (callback, duration) => {
       renderDuration = duration as number;
-      await callback({
-        transport: { scheduleOnce: () => 1, start: () => undefined },
-      });
+      await callback({}, () => undefined);
       return { get: () => buffer };
     });
 
@@ -1088,9 +1042,7 @@ describe("bounce insert chains", () => {
   it("applies stem bounce effects while ignoring mute/solo", async () => {
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback) => {
-      await callback({
-        transport: { scheduleOnce: () => 1, start: () => undefined },
-      });
+      await callback({}, () => undefined);
       return { get: () => buffer };
     });
 
@@ -1125,9 +1077,7 @@ describe("bounce insert chains", () => {
 
     const buffer = fakeAudioBuffer();
     Offline.mockImplementation(async (callback) => {
-      await callback({
-        transport: { scheduleOnce: () => 1, start: () => undefined },
-      });
+      await callback({}, () => undefined);
       return { get: () => buffer };
     });
 

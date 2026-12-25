@@ -1,5 +1,6 @@
 import * as Tone from "tone";
 import { DRUM_SAMPLE_RATE, renderDrum } from "./drum-sounds";
+import type { NoteDestination } from "./note-player";
 
 /** Fade applied when a sounding hit is cut by stopping playback. */
 const STOP_FADE_SECONDS = 0.01;
@@ -18,24 +19,34 @@ function drumBuffer(pitch: number): AudioBuffer {
 
 /** The drum kit for one track, in live playback and in export. Hits overlap and ring out. */
 export class DrumKit {
-  private readonly sounding = new Set<Tone.ToneBufferSource>();
+  private readonly sounding = new Map<AudioBufferSourceNode, GainNode>();
 
-  constructor(private readonly destination: Tone.ToneAudioNode) {}
+  constructor(private readonly destination: NoteDestination) {}
 
   hit(pitch: number, time: number, velocity: number): void {
-    const source = new Tone.ToneBufferSource({
-      // During an export, Tone's current context is still the live one.
-      context: this.destination.context,
-      url: drumBuffer(pitch),
-      fadeOut: STOP_FADE_SECONDS,
-      onended: () => this.sounding.delete(source),
-    }).connect(this.destination);
-    this.sounding.add(source);
-    source.start(time, 0, undefined, velocity);
+    // During an export, Tone's current context is still the live one.
+    const { context } = this.destination;
+    const source = context.createBufferSource();
+    source.buffer = drumBuffer(pitch);
+    const level = context.createGain();
+    level.gain.value = velocity;
+    source.connect(level);
+    Tone.connect(level, this.destination);
+    this.sounding.set(source, level);
+    source.onended = () => {
+      this.sounding.delete(source);
+      level.disconnect();
+    };
+    source.start(time);
   }
 
   /** Silence every hit, including any scheduled just ahead. */
   stop(): void {
-    for (const source of this.sounding) source.stop();
+    const now = this.destination.context.currentTime;
+    for (const [source, { gain }] of this.sounding) {
+      gain.setValueAtTime(gain.value, now);
+      gain.linearRampToValueAtTime(0, now + STOP_FADE_SECONDS);
+      source.stop(now + STOP_FADE_SECONDS);
+    }
   }
 }

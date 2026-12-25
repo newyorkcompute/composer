@@ -9,18 +9,19 @@ import {
   type ClipAudioRender,
 } from "./clip-audio-render";
 import { limitChannels } from "./lookahead-limiter";
-import { renderOffline } from "./render-offline";
+import { nativeInput, renderOffline, type ScheduleDuringRender } from "./render-offline";
 import {
   buildBounceSchedule,
   type BounceAudioEvent,
   type BounceMidiEvent,
   type BounceSchedule,
 } from "./bounce-schedule";
-import { loadInstruments } from "./note-player";
+import { loadInstruments, type NoteDestination } from "./note-player";
 import type { Project } from "@composer/song";
 import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
 import { lineUpMix } from "@composer/song/mix-timing";
 import type { TrackInserts, TrackInsertType } from "@composer/song/track-inserts";
+import { ClipSource } from "./clip-source";
 import { ChannelSends } from "./channel-sends";
 import { HoldBack } from "./hold-back";
 import { MixBus } from "./mix-bus";
@@ -144,12 +145,6 @@ async function defaultLoadAudioBuffer(assetPath: string): Promise<AudioBuffer | 
   }
 }
 
-type BounceTransport = {
-  /** Not `schedule`: Tone can fire that twice when an event falls right between two audio blocks. */
-  scheduleOnce: (callback: (time: number) => void, time: number) => number;
-  start: (time?: number) => unknown;
-};
-
 function createEmptyOfflineBuffer(
   length: number,
   numberOfChannels: number,
@@ -206,11 +201,12 @@ async function loadAssetBuffers(
   return { buffers, missingAssets };
 }
 
-/** Notes start mid-render, which works because the instruments use their destination's context. */
+/** Notes start mid-render, `leadInSeconds` later than in the song. */
 export function scheduleMidiEvents(
   events: readonly BounceMidiEvent[],
-  destinations: Map<string, Tone.ToneAudioNode>,
-  transport: BounceTransport,
+  destinations: ReadonlyMap<string, NoteDestination>,
+  schedule: ScheduleDuringRender,
+  leadInSeconds = 0,
 ): void {
   const synths = new TrackSynths();
 
@@ -218,12 +214,12 @@ export function scheduleMidiEvents(
     const destination = destinations.get(event.trackId);
     if (!destination) continue;
     const { durationSeconds, instrumentId, pitch, startSeconds, trackId, velocity } = event;
-    transport.scheduleOnce((time) => {
-      synths.noteOn({ trackId, instrumentId, destination }, pitch, time, velocity);
-    }, startSeconds);
-    transport.scheduleOnce((time) => {
-      synths.releaseNote(trackId, pitch, time);
-    }, startSeconds + durationSeconds);
+    const start = leadInSeconds + startSeconds;
+    const end = start + durationSeconds;
+    schedule(start, () => {
+      synths.noteOn({ trackId, instrumentId, destination }, pitch, start, velocity);
+    });
+    schedule(end, () => synths.releaseNote(trackId, pitch, end));
   }
 }
 
@@ -306,29 +302,27 @@ export async function prepareEventSources(
 
 export function scheduleAudioEvents(
   events: readonly BounceAudioEvent[],
-  destinations: Map<string, Tone.ToneAudioNode>,
+  destinations: ReadonlyMap<string, AudioNode>,
   buffers: Map<string, AudioBuffer>,
-  transport: BounceTransport,
+  schedule: ScheduleDuringRender,
+  leadInSeconds = 0,
 ): void {
   for (const event of events) {
     const destination = destinations.get(event.trackId);
     const audioBuffer = buffers.get(eventSourceKey(event));
     if (!destination || !audioBuffer) continue;
 
-    const source = new Tone.Player(audioBuffer);
-    const clipGain = new Tone.Gain(1);
-    source.connect(clipGain);
-    clipGain.connect(destination);
-
-    transport.scheduleOnce((time) => {
-      const startTime = startPlaybackSource(source, event, time);
-      clipGain.gain.cancelScheduledValues(startTime);
+    const time = leadInSeconds + event.startSeconds;
+    schedule(time, () => {
+      const clipGain = destination.context.createGain();
+      clipGain.connect(destination);
+      const startTime = startPlaybackSource(new ClipSource(audioBuffer, clipGain), event, time);
       clipGain.gain.setValueAtTime(event.initialGain, startTime);
       for (const point of event.points) {
         if (point.timeSeconds <= 0) continue;
         clipGain.gain.linearRampToValueAtTime(point.gain, time + point.timeSeconds);
       }
-    }, event.startSeconds);
+    });
   }
 }
 
@@ -391,9 +385,9 @@ async function renderSchedule(
     timing.waitBetween(fromId, toId) / sampleRate;
 
   const rendered = await renderOffline(
-    ({ transport }) => {
+    (_context, scheduleDuringRender) => {
       const master = new Tone.Volume(Tone.gainToDb(schedule.masterVolume)).toDestination();
-      const destinations = new Map<string, Tone.ToneAudioNode>();
+      const destinations = new Map<string, GainNode>();
       const insertChainOptions = (channelId: string): TrackInsertChainOptions => ({
         onInsertWarning: (warning) => warningCollector.onInsertWarning(channelId, warning),
       });
@@ -454,7 +448,7 @@ async function renderSchedule(
         const sends = new ChannelSends(volume);
         sends.lineUp((effectId) => waitSeconds(channel.trackId, effectId));
         sends.sync(channel.sends, effectBuses);
-        destinations.set(channel.trackId, insertChain.input);
+        destinations.set(channel.trackId, nativeInput(insertChain.input));
         applyTrackAutomationSchedule({
           volumeParam: automationGain.gain,
           panParam: panner.pan,
@@ -464,15 +458,15 @@ async function renderSchedule(
         insertChain.automate(channel.automation, automationWindow);
       }
 
-      scheduleMidiEvents(schedule.midiEvents, destinations, transport);
+      scheduleMidiEvents(schedule.midiEvents, destinations, scheduleDuringRender, leadInSeconds);
       scheduleAudioEvents(
         schedule.audioEvents,
         destinations,
         sources,
-        transport,
+        scheduleDuringRender,
+        leadInSeconds,
       );
 
-      transport.start(leadInSeconds);
       return Promise.all(insertChains.map((chain) => chain.ready));
     },
     leadInSeconds + durationSeconds + timing.latency / sampleRate,

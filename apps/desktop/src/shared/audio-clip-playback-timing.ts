@@ -239,7 +239,7 @@ export function startPlaybackSource(
     buffer: { duration: number };
     fadeIn: unknown;
     fadeOut: unknown;
-    start: (time?: number, offset?: number, duration?: number) => unknown;
+    start: (time: number, offset: number, duration: number) => unknown;
   },
   timing: Pick<
     AudioClipPlaybackTiming,

@@ -1,8 +1,11 @@
-import type * as Tone from "tone";
 import { pianoLayers, pianoRegion } from "./piano-samples";
 import type { PatchOscillator, SynthPatch } from "./synth-patches";
 
-type VoiceContext = Tone.BaseContext;
+/** One of Tone's contexts, or the browser's own. */
+export type VoiceContext = Pick<
+  BaseAudioContext,
+  "currentTime" | "createBiquadFilter" | "createBufferSource" | "createGain" | "createOscillator"
+>;
 type VoiceSource = OscillatorNode | AudioBufferSourceNode;
 
 /** One sounding note, before the fade that ends it. */
