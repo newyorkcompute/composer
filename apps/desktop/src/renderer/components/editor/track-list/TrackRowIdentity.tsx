@@ -1,13 +1,10 @@
 "use client";
 
+import { stopRowOverlay } from "./stop-row-overlay";
 import { useEffect, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import type { StoreAction, Track } from "@composer/song";
 import { TrackInstrumentField } from "./TrackInstrumentField";
-
-function stopRowOverlay(event: { stopPropagation: () => void }) {
-  event.stopPropagation();
-}
 
 type TrackRowIdentityProps = {
   track: Track;

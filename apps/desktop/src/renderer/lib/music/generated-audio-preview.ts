@@ -18,6 +18,7 @@ import {
   type AlignmentAnalysis,
   type AudioClipAlignment,
   type AudioClipAlignmentMode,
+  beatsToDurationSeconds,
   type BeatDetectionEvidence,
   type CompactAlignmentSummary,
 } from "@composer/song/audio-clip-alignment";
@@ -104,13 +105,6 @@ function buildPreviewTakeId(
   mode: AudioClipAlignmentMode,
 ): string {
   return `take-audio-align-${mode}-${clipId}`;
-}
-
-function sourceDurationSecondsFromBeats(
-  durationBeats: number,
-  tempoBpm: number,
-): number {
-  return (durationBeats * 60) / tempoBpm;
 }
 
 function sourceDurationBeatsFromSeconds(
@@ -252,7 +246,7 @@ async function resolveGeneratedAlignment(
     input.imported.url,
     initialTempo,
   );
-  const sourceDurationSeconds = sourceDurationSecondsFromBeats(
+  const sourceDurationSeconds = beatsToDurationSeconds(
     sourceDurationBeatsAtInitialTempo,
     initialTempo,
   );

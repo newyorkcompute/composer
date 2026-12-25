@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { lyricsSchema, MAX_PROVIDER_ID_LENGTH } from "@composer/song/music-generation-provenance";
+import { lyricsSchema, providerIdSchema } from "@composer/song/music-generation-provenance";
 import { audioAssetPathSchema } from "@composer/song/project-file";
 import { musicLyricsSchema, musicRequestIdSchema } from "./music-generation-schema";
 import {
@@ -19,7 +19,7 @@ export const musicExtendRequestSchema = z
     requestId: musicRequestIdSchema,
     projectGeneration: z.number().int().min(0),
     assetPath: audioAssetPathSchema,
-    providerSongId: z.string().trim().min(1).max(MAX_PROVIDER_ID_LENGTH).optional(),
+    providerSongId: providerIdSchema.optional(),
     sourceModelId: z.string().trim().min(1).max(64).optional(),
     /** The words of a clip from Lyria, which does not repeat those it keeps. */
     sourceLyrics: lyricsSchema.optional(),

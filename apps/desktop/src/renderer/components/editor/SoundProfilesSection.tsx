@@ -1,5 +1,6 @@
 "use client";
 
+import { errorMessage } from "@/lib/ipc-error-message";
 import { useMemo, useReducer, useState } from "react";
 import { Loader2, RefreshCw } from "lucide-react";
 
@@ -86,11 +87,10 @@ export function SoundProfilesSection({ enabled, onAddKey }: SoundProfilesSection
         confirmOwnership: ui.create.confirmOwnership,
         confirmTrainingCost: ui.create.confirmTrainingCost,
       });
-      if (isMusicFinetuneCreateConfirmationRequiredEnvelope(response)) {
-        dispatch({ type: "set-feedback", message: response.message });
-        return;
-      }
-      if (isMusicFinetuneCreateCancelledEnvelope(response)) {
+      if (
+        isMusicFinetuneCreateConfirmationRequiredEnvelope(response) ||
+        isMusicFinetuneCreateCancelledEnvelope(response)
+      ) {
         dispatch({ type: "set-feedback", message: response.message });
         return;
       }
@@ -105,11 +105,7 @@ export function SoundProfilesSection({ enabled, onAddKey }: SoundProfilesSection
       dispatch({ type: "reset-create-form" });
       await refresh();
     } catch (createError) {
-      setError(
-        createError instanceof Error
-          ? createError.message
-          : "Could not create sound profile.",
-      );
+      setError(errorMessage(createError, "Could not create sound profile."));
     } finally {
       clearCreateRequest();
       dispatch({ type: "set-creating", value: false });
@@ -134,11 +130,7 @@ export function SoundProfilesSection({ enabled, onAddKey }: SoundProfilesSection
       dispatch({ type: "cancel-edit" });
       await refresh();
     } catch (updateError) {
-      setError(
-        updateError instanceof Error
-          ? updateError.message
-          : "Could not update sound profile.",
-      );
+      setError(errorMessage(updateError, "Could not update sound profile."));
     } finally {
       dispatch({ type: "set-busy-profile", profileId: null });
     }
@@ -165,11 +157,7 @@ export function SoundProfilesSection({ enabled, onAddKey }: SoundProfilesSection
       }
       await refresh();
     } catch (deleteError) {
-      setError(
-        deleteError instanceof Error
-          ? deleteError.message
-          : "Could not delete sound profile.",
-      );
+      setError(errorMessage(deleteError, "Could not delete sound profile."));
     } finally {
       dispatch({ type: "set-busy-profile", profileId: null });
     }

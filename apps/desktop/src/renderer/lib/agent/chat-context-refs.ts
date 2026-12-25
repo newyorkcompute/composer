@@ -5,7 +5,6 @@ import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separatio
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import {
   barRangeToBeatRange,
-  beatsToBars,
   activeTakeFit,
   clipLyrics,
   clipTakes,
@@ -14,22 +13,13 @@ import {
   type Beat,
   type MidiClip,
   type Project,
-  type Track,
 } from "@composer/song";
-import { buildScopedOverview, resolveEffectiveScope } from "@/lib/agent/scoped-overview";
-
-function findClipOnProject(
-  project: Project,
-  clipId: string,
-): { track: Track; clip: AudioClip | MidiClip } | null {
-  for (const track of project.tracks) {
-    const clip = track.clips.find((c) => c.id === clipId);
-    if (clip) {
-      return { track, clip };
-    }
-  }
-  return null;
-}
+import {
+  beatRangeToBarRange,
+  buildScopedOverview,
+  findClipOnProject,
+  resolveEffectiveScope,
+} from "@/lib/agent/scoped-overview";
 
 /** What a clip was generated from, and its takes when there is a choice. */
 function describeClipTakes(clip: AudioClip) {
@@ -52,16 +42,6 @@ function describeClipTakes(clip: AudioClip) {
       ? { playingTake, takeNumbers: takes.map(({ number }) => number) }
       : {}),
   };
-}
-
-function beatRangeToBarRange(
-  startBeat: Beat,
-  endBeat: Beat,
-  timeSignature: Project["timeSignature"],
-): BarRange {
-  const startBar = Math.max(0, Math.floor(beatsToBars(startBeat, timeSignature)));
-  const endBar = Math.max(startBar + 1, Math.ceil(beatsToBars(endBeat, timeSignature)));
-  return { startBar, endBar };
 }
 
 function effectiveClipScope(

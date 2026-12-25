@@ -11,16 +11,11 @@ import {
   DialogTrigger as UiDialogTrigger,
 } from "@ui-sdk/react/dialog";
 
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
 import { mergePartClassName } from "@/components/ui/merge-part-class-name";
 
 const Dialog = UiDialog;
 const DialogTrigger = UiDialogTrigger;
-
-type ButtonVariant = NonNullable<
-  Parameters<typeof buttonVariants>[0]
->["variant"];
-type ButtonSize = NonNullable<Parameters<typeof buttonVariants>[0]>["size"];
 
 function DialogClose({
   className,
@@ -34,7 +29,7 @@ function DialogClose({
   return (
     <UiDialogClose
       className={mergePartClassName(
-        variant ? (buttonVariants({ variant, size }) ?? "") : "",
+        variant ? buttonVariants({ variant, size }) : "",
         className,
       )}
       {...props}

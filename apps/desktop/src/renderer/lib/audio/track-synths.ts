@@ -1,3 +1,4 @@
+import { getOrCreate } from "./get-or-create";
 import { DrumKit } from "./drum-kit";
 import type { InstrumentId } from "@composer/song/instruments";
 import { NotePlayer, type NoteDestination } from "./note-player";
@@ -45,12 +46,4 @@ export class TrackSynths {
     this.drums.get(trackId)?.stop();
     this.drums.delete(trackId);
   }
-}
-
-function getOrCreate<T>(map: Map<string, T>, key: string, create: () => T): T {
-  const existing = map.get(key);
-  if (existing) return existing;
-  const created = create();
-  map.set(key, created);
-  return created;
 }

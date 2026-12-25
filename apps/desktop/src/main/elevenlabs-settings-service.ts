@@ -5,7 +5,7 @@ import {
   type ElevenLabsConnectionTestResult,
   type ElevenLabsSettingsStatus,
 } from "@composer/desktop/shared/elevenlabs-settings";
-import { ElevenLabsCredentialStore } from "./elevenlabs-credential-store";
+import type { ApiKeyCredentialStore } from "./api-key-credential-store";
 
 type GenerateMusic = typeof generateElevenLabsMusic;
 
@@ -16,7 +16,7 @@ export interface ElevenLabsSettingsServiceDeps {
 
 export class ElevenLabsSettingsService {
   constructor(
-    private readonly credentialStore: ElevenLabsCredentialStore,
+    private readonly credentialStore: ApiKeyCredentialStore,
     private readonly deps: ElevenLabsSettingsServiceDeps = {},
   ) {}
 

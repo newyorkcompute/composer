@@ -20,7 +20,6 @@ import { ApiKeyCredentialStore } from "./main/api-key-credential-store";
 import { ChatModelSelectionStore } from "./main/chat-model-selection-store";
 import { ChatProviderService } from "./main/chat-provider-service";
 import { ChatStore } from "./main/chat-store";
-import { ElevenLabsCredentialStore } from "./main/elevenlabs-credential-store";
 import { ElevenLabsSettingsService } from "./main/elevenlabs-settings-service";
 import { finishClosing } from "./main/finish-closing";
 import { GeminiSettingsService } from "./main/gemini-settings-service";
@@ -540,9 +539,11 @@ async function start(): Promise<void> {
   );
   projectService = new ProjectService(app.getPath("userData"), projectsFolder);
   const sampleLibrary = new SampleLibraryService(app.getPath("userData"));
-  const credentialStore = new ElevenLabsCredentialStore(
+  const credentialStore = new ApiKeyCredentialStore(
     app.getPath("userData"),
     safeStorage,
+    "elevenlabs-credentials.json",
+    "ElevenLabs",
   );
   const settingsService = new ElevenLabsSettingsService(credentialStore);
   const geminiSettingsService = new GeminiSettingsService(

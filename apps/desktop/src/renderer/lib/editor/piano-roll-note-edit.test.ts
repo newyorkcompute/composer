@@ -31,7 +31,6 @@ import {
   setSelectedNotesVelocity,
   shiftSelectedNotesVelocity,
   snapBeat,
-  snapBeatDelta,
   snapBeatWithSwing,
   snapPitchDelta,
 } from "./piano-roll-note-edit";
@@ -52,10 +51,10 @@ describe("piano-roll-note-edit helpers", () => {
   it("snaps beats and deltas to the piano grid", () => {
     expect(snapBeat(32.1)).toBe(32);
     expect(snapBeat(32.13)).toBe(32.25);
-    expect(snapBeatDelta(0.37)).toBe(0.25);
-    expect(snapBeatDelta(-0.37)).toBe(-0.25);
+    expect(snapBeat(0.37)).toBe(0.25);
+    expect(snapBeat(-0.37)).toBe(-0.25);
     expect(snapBeat(32.6, 1)).toBe(33);
-    expect(snapBeatDelta(0.37, null)).toBe(0.37);
+    expect(snapBeat(0.37, null)).toBe(0.37);
     expect(snapPitchDelta(1.6)).toBe(2);
     expect(snapPitchDelta(-0.4)).toBe(-0);
   });

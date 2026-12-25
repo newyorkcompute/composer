@@ -1,7 +1,6 @@
-import type { AudioClip, MidiClip, MidiNote, Track } from "@composer/song";
-import type { ClipBlockProps } from "./ClipBlock";
-
-export type ClipBlockTrackKind = Track["kind"];
+import type { AudioClip, MidiClip, MidiNote } from "@composer/song";
+import type { AudioClipAlignment } from "@composer/song/audio-clip-alignment";
+import type { ClipBlockProps, ClipBlockTrackKind } from "./ClipBlock";
 
 function midiNotesAreEqual(
   prev: readonly MidiNote[],
@@ -38,8 +37,6 @@ function midiClipsAreVisuallyEqual(prev: MidiClip, next: MidiClip): boolean {
   );
 }
 
-import type { AudioClipAlignment } from "@composer/song/audio-clip-alignment";
-
 function alignmentFingerprint(alignment: AudioClipAlignment | undefined): string {
   if (!alignment) return "";
   return JSON.stringify(alignment);
@@ -70,7 +67,6 @@ function clipsAreVisuallyEqual(
   next: MidiClip | AudioClip,
   trackKind: ClipBlockTrackKind,
 ): boolean {
-  if (prev.id !== next.id) return false;
   if (trackKind === "midi") {
     return midiClipsAreVisuallyEqual(prev as MidiClip, next as MidiClip);
   }

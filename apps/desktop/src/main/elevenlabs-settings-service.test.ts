@@ -4,9 +4,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  ElevenLabsCredentialStore,
+  ApiKeyCredentialStore,
   type SafeStorageAdapter,
-} from "./elevenlabs-credential-store";
+} from "./api-key-credential-store";
 import { ElevenLabsSettingsService } from "./elevenlabs-settings-service";
 
 const tempDirectories: string[] = [];
@@ -27,9 +27,11 @@ async function createService(
       shouldReEncrypt: false,
     }),
   };
-  const credentialStore = new ElevenLabsCredentialStore(
+  const credentialStore = new ApiKeyCredentialStore(
     directory,
     safeStorage,
+    "elevenlabs-credentials.json",
+    "ElevenLabs",
   );
   return {
     credentialStore,

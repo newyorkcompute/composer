@@ -1,3 +1,4 @@
+import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import { barBeats } from "@composer/song/time-signature";
 import type { MusicLayerResult } from "@composer/desktop/shared/music-layer-schema";
 import {
@@ -328,9 +329,7 @@ async function placeLayer({
       ].join(" "),
     };
   } catch (error) {
-    await window.composer.files
-      .deleteStagedAsset(imported.assetPath, { projectGeneration })
-      .catch(() => undefined);
+    await cleanupStagedAsset(imported.assetPath, projectGeneration);
     throw error;
   }
 }

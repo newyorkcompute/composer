@@ -14,9 +14,8 @@ import { beatsToNextClip } from "@/lib/editor/clip-geometric-preview";
 import { clipsForTrackWithMovePreview } from "@/lib/editor/clip-track-move";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
-import { audioSourceDurationBeats } from "@/lib/editor/audio-clip-edit";
 import { isGroupAudible, isTrackAudible } from "@/lib/audio/track-audible";
-import { waveformCache } from "@/lib/audio/waveform-cache";
+import { cachedSourceDurationBeats } from "@/lib/editor/cached-source-duration";
 import {
   barToPx,
   barGridBackground,
@@ -228,18 +227,10 @@ export function ClipLane({
                 const isPreview = isPreviewOnlyClip(store, track.id, clip.id);
                 const displayClip = resolveDisplayClip(clip);
                 const isSelected = selectedClipIdSet.has(clip.id);
-                let clipSourceDurationBeats: number | null = null;
-                if (track.kind === "audio" && isSelected && !isPreview && !clip.locked) {
-                  const audioClip = clip as AudioClip;
-                  const cacheStatus = waveformCache.getStatus(audioClip.assetPath);
-                  if (cacheStatus.state === "ready") {
-                    clipSourceDurationBeats = audioSourceDurationBeats(
-                      cacheStatus.entry.durationSeconds,
-                      project.tempo,
-                      audioClip.alignment,
-                    );
-                  }
-                }
+                const clipSourceDurationBeats =
+                  track.kind === "audio" && isSelected && !isPreview && !clip.locked
+                    ? cachedSourceDurationBeats(clip as AudioClip, project.tempo)
+                    : null;
 
                 return (
                   <ClipBlock

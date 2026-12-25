@@ -38,7 +38,7 @@ import {
   type TrackAutomation,
 } from "./track-automation";
 
-function getActiveTakeFromStore(state: ProjectStore): PreviewTake | null {
+export function getActiveTake(state: ProjectStore): PreviewTake | null {
   if (!state.preview) return null;
   return (
     state.preview.takes.find((t) => t.id === state.preview!.activeTakeId) ?? null
@@ -538,7 +538,7 @@ export function isPreviewOnlyClip(
     findAudioTrack(store.committed, trackId)?.clips.some((c) => c.id === clipId) ?? false;
   if (inCommittedMidi || inCommittedAudio) return false;
   if (!store.preview) return false;
-  const take = getActiveTakeFromStore(store);
+  const take = getActiveTake(store);
   if (!take) return false;
   return take.patches.some((patch) => {
     if (patch.type === "addMidiClip" && patch.clip.id === clipId) return true;

@@ -1,20 +1,11 @@
 import { z } from "zod";
 import { audioAssetPathSchema } from "@composer/song/project-file";
-import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "@composer/song/composition-plan";
+import {
+  MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH,
+  millisecondRangeSchema,
+} from "@composer/song/composition-plan";
 import { musicRequestIdSchema } from "./music-generation-schema";
-import { lyricsSchema, MAX_PROVIDER_ID_LENGTH } from "@composer/song/music-generation-provenance";
-
-const millisecondRangeSchema = z
-  .object({
-    startMs: z.number().int().min(0).max(600_000),
-    endMs: z.number().int().min(0).max(600_000),
-  })
-  .strict()
-  .refine((range) => range.endMs > range.startMs, {
-    message: "endMs must be greater than startMs",
-  });
-
-const providerSongIdSchema = z.string().trim().min(1).max(MAX_PROVIDER_ID_LENGTH);
+import { lyricsSchema, providerIdSchema } from "@composer/song/music-generation-provenance";
 
 export const musicInpaintReplacementSchema = z
   .object({
@@ -31,7 +22,7 @@ export const musicInpaintRequestSchema = z
     requestId: musicRequestIdSchema,
     projectGeneration: z.number().int().min(0),
     assetPath: audioAssetPathSchema,
-    providerSongId: providerSongIdSchema.optional(),
+    providerSongId: providerIdSchema.optional(),
     sourceModelId: z.string().trim().min(1).max(64).optional(),
     /** The words of a clip from Lyria, which does not repeat those it keeps. */
     sourceLyrics: lyricsSchema.optional(),

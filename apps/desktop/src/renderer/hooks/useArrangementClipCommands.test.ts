@@ -2,9 +2,8 @@
 import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { MidiClip, Project } from "@composer/song";
+import type { Project } from "@composer/song";
 import { DEMO_PROJECT, createInitialStore } from "@composer/song";
-import type { ClipGroupItem } from "@composer/song/clip-edit";
 
 const { getCurrentBeat } = vi.hoisted(() => ({
   getCurrentBeat: vi.fn(() => 10),
@@ -45,32 +44,8 @@ vi.mock("@/lib/editor/active-editing-surface", async (importOriginal) => {
 
 import {
   resolveSplitBeatAtActionTime,
-  buildSplitPatches,
   useArrangementClipCommands,
 } from "./useArrangementClipCommands";
-
-const midiClip: MidiClip = {
-  id: "clip-1",
-  trackId: "trk-1",
-  name: "Clip",
-  startBeat: 8,
-  durationBeats: 4,
-  locked: false,
-  notes: [],
-};
-
-function midiItem(
-  clip: MidiClip,
-  overrides: Partial<ClipGroupItem> = {},
-): ClipGroupItem {
-  return {
-    kind: "midi",
-    trackId: clip.trackId,
-    trackIndex: 0,
-    clip,
-    ...overrides,
-  };
-}
 
 describe("resolveSplitBeatAtActionTime", () => {
   it("reads the engine beat at call time without a React subscription", () => {
@@ -81,29 +56,6 @@ describe("resolveSplitBeatAtActionTime", () => {
     getCurrentBeat.mockReturnValue(11.7);
     expect(resolveSplitBeatAtActionTime("beat", 4)).toBe(12);
     expect(getCurrentBeat).toHaveBeenCalledTimes(2);
-  });
-});
-
-describe("buildSplitPatches", () => {
-  it("splits only unlocked clips whose interior contains the split beat", () => {
-    const items = [
-      midiItem(midiClip),
-      midiItem({ ...midiClip, id: "clip-2", locked: true }),
-      midiItem({
-        ...midiClip,
-        id: "clip-3",
-        startBeat: 0,
-        durationBeats: 4,
-      }),
-    ];
-
-    const splitClipIds = (splitBeat: number) =>
-      buildSplitPatches(items, splitBeat).patches.flatMap((patch) =>
-        patch.type === "replaceMidiClip" ? [patch.clip.id] : [],
-      );
-    expect(splitClipIds(10)).toEqual(["clip-1"]);
-    expect(splitClipIds(8)).toEqual([]);
-    expect(splitClipIds(12)).toEqual([]);
   });
 });
 

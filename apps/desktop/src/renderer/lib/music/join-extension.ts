@@ -1,9 +1,9 @@
+import { mergeChannelsToMono } from "@composer/listen/mono";
 import { findMusicEnd, findMusicStart, musicLevel } from "./music-edges";
 import {
   clampLevelMatch,
   matchTracks,
   MAX_LAG_SECONDS,
-  mixToMono,
   type SampleWindow,
   type TrackMatch,
 } from "./track-match";
@@ -83,8 +83,8 @@ type Location = Pick<
 
 export function joinExtension(input: JoinExtensionInput): JoinedExtension {
   const mono = {
-    original: mixToMono(input.original),
-    extended: mixToMono(input.extended),
+    original: mergeChannelsToMono(input.original),
+    extended: mergeChannelsToMono(input.extended),
   };
   const location =
     input.place === "end" ? locateEnding(input, mono) : locateBeforeClipAudio(input, mono);
@@ -259,7 +259,7 @@ function blendJoins(input: JoinExtensionInput, location: Location): Float32Array
   const end = start + length;
   const firstInFile = Math.round(input.at - replacedBars * barSamples);
   const fileLength = original[0]!.length;
-  const originalMono = extended.length === 1 ? mixToMono(original) : null;
+  const originalMono = extended.length === 1 ? mergeChannelsToMono(original) : null;
 
   return extended.map((channel, channelIndex) => {
     const file = originalMono ?? original[Math.min(channelIndex, original.length - 1)]!;

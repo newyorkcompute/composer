@@ -11,6 +11,7 @@ import {
   type FileHandle,
 } from "node:fs/promises";
 import path from "node:path";
+import { pathExists } from "./path-exists";
 
 import {
   openAiStoredConfigSchema,
@@ -139,15 +140,6 @@ function parseDecryptedConfig(plainText: string): OpenAiStoredConfig {
   return result.data;
 }
 
-async function fileExists(filePath: string): Promise<boolean> {
-  try {
-    await access(filePath);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 async function assertSafeFinalPath(filePath: string): Promise<void> {
   const stats = await lstat(filePath);
   if (!stats.isFile()) {
@@ -266,7 +258,7 @@ export class OpenAiCredentialStore {
 
   async remove(): Promise<void> {
     await this.runExclusiveWrite(async () => {
-      if (!(await fileExists(this.credentialPath))) {
+      if (!(await pathExists(this.credentialPath))) {
         return;
       }
       await unlink(this.credentialPath);
@@ -364,7 +356,7 @@ export class OpenAiCredentialStore {
       await temporaryHandle.close();
       temporaryHandle = null;
 
-      if (await fileExists(this.credentialPath)) {
+      if (await pathExists(this.credentialPath)) {
         await assertSafeFinalPath(this.credentialPath);
       }
 

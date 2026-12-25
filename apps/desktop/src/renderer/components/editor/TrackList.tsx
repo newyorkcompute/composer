@@ -115,15 +115,6 @@ export function TrackList({
     },
     [onOpenDevices, onSelectTrack],
   );
-  const selectCreatedTrack = useCallback(
-    (trackId: TrackId) => {
-      dispatch({
-        type: "SET_SELECTION",
-        selection: createSelectTrackSelection(trackId, selectionBarRangeRef.current),
-      });
-    },
-    [dispatch],
-  );
   const handleCreateTrack = useCallback(
     (afterTrackId: TrackId, kind: "midi" | "audio") => {
       const tracks = tracksRef.current;
@@ -131,14 +122,14 @@ export function TrackList({
       if (kind === "midi") {
         const track = createEmptyMidiTrack(name);
         dispatch({ type: "ADD_MIDI_TRACK", track, afterTrackId });
-        selectCreatedTrack(track.id);
+        onSelectTrack(track.id);
         return;
       }
       const track = createEmptyAudioTrack(name);
       dispatch({ type: "ADD_AUDIO_TRACK", track, afterTrackId });
-      selectCreatedTrack(track.id);
+      onSelectTrack(track.id);
     },
-    [dispatch, selectCreatedTrack],
+    [dispatch, onSelectTrack],
   );
   const handleDuplicateTrack = useCallback(
     (trackId: TrackId, includeContent: boolean) => {
@@ -150,9 +141,9 @@ export function TrackList({
       } else {
         dispatch({ type: "ADD_AUDIO_TRACK", track, afterTrackId: source.id });
       }
-      selectCreatedTrack(track.id);
+      onSelectTrack(track.id);
     },
-    [dispatch, selectCreatedTrack],
+    [dispatch, onSelectTrack],
   );
   const handleDeleteUnusedTracks = useCallback(() => {
     const trackIds = unusedTrackIds(tracksRef.current);

@@ -5,14 +5,14 @@ export const MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH = 6_132;
 
 const MAX_CONDITIONING_REFERENCE_ID_LENGTH = 128;
 
-const conditioningReferenceStrengthSchema = z.enum([
+export const conditioningReferenceStrengthSchema = z.enum([
   "low",
   "medium",
   "high",
   "xhigh",
 ]);
 
-const millisecondRangeSchema = z
+export const millisecondRangeSchema = z
   .object({
     startMs: z.number().int().min(0).max(600_000),
     endMs: z.number().int().min(0).max(600_000),

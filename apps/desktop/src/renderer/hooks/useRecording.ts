@@ -19,7 +19,7 @@ import {
   type RecordingPass,
 } from "@/lib/audio/recording-passes";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
-import { cleanupStagedAsset } from "@/lib/editor/editor-file-import";
+import { cleanupStagedAsset } from "@/lib/music/cleanup-staged-asset";
 import {
   beginImportBatch,
   bumpProjectGeneration,
@@ -76,7 +76,7 @@ function recordingErrorMessage(error: unknown, kind: RecordingKind): string {
 type ImportToken = ReturnType<typeof beginImportBatch>["token"];
 
 async function cleanupStagedAssets(assetPaths: readonly string[], token: ImportToken) {
-  await Promise.all(assetPaths.map((assetPath) => cleanupStagedAsset(assetPath, token)));
+  await Promise.all(assetPaths.map((assetPath) => cleanupStagedAsset(assetPath, token.projectGeneration)));
 }
 
 function isSameCycle(cycle: CycleBeatRange, other: CycleBeatRange | null): boolean {

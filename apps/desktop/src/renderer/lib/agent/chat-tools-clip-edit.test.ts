@@ -7,11 +7,9 @@ import { createInitialStore } from "@composer/song/store";
 import {
   buildMoveClipsToTrackPatches,
   buildRepeatClipPatches,
-  buildSplitClipsPatches,
   buildTrimClipPatches,
-  destinationTracksFromProject,
-  resolveClipGroupItems,
 } from "@/lib/agent/chat-tools-clip-edit";
+import { buildSplitClipsPatches, resolveClipGroupItems } from "@/lib/editor/clip-group";
 import { executeChatTool } from "@/lib/agent/chat-tools";
 
 describe("chat-tools-clip-edit", () => {
@@ -37,7 +35,7 @@ describe("chat-tools-clip-edit", () => {
     const result = buildRepeatClipPatches({
       items,
       count: 3,
-      destinationTracks: destinationTracksFromProject(store.committed),
+      destinationTracks: store.committed.tracks,
       maxBeat,
       createClipId: () => `clip-copy-${++copyIndex}` as never,
       createNoteId: () => `note-copy-${copyIndex}` as never,

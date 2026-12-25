@@ -20,12 +20,10 @@ import {
 } from "@composer/song/clip-edit";
 import {
   buildClipGroupArrangementMove,
-  destinationTracksFromProject,
   previewMapFromClipGroupItems,
   resolveClipGroupTrackOffset,
 } from "@/lib/editor/clip-track-move";
 import {
-  audioSourceDurationBeats,
   resizeAudioClipLoop,
   setAudioClipFadeIn,
   setAudioClipFadeOut,
@@ -36,7 +34,7 @@ import {
   applyActiveClipDragCursor,
   clearActiveClipDragCursor,
 } from "@/lib/editor/clip-cursors";
-import { waveformCache } from "@/lib/audio/waveform-cache";
+import { cachedSourceDurationBeats } from "@/lib/editor/cached-source-duration";
 import { resolveClipDragFlushClient } from "@/lib/editor/clip-drag-flush";
 import { setActiveEditingSurface } from "@/lib/editor/active-editing-surface";
 import { hasExceededDragThreshold } from "@/lib/editor/piano-roll-note-edit";
@@ -296,7 +294,7 @@ export function useClipDrag({
         return;
       }
 
-      const destinationTracks = destinationTracksFromProject(currentProject.tracks);
+      const destinationTracks = currentProject.tracks;
       const trackOffset = resolveClipGroupTrackOffset(
         drag.moveItems,
         drag.clipId,
@@ -438,9 +436,7 @@ export function useClipDrag({
               ...item,
               clip: findAudioClipById(currentProject, item.clip.id) ?? item.clip,
             }));
-            const destinationTracks = destinationTracksFromProject(
-              currentProject.tracks,
-            );
+            const destinationTracks = currentProject.tracks;
             const trackOffset = resolveClipGroupTrackOffset(
               moveItems,
               drag.clipId,
@@ -539,17 +535,10 @@ export function useClipDrag({
         applyActiveClipDragCursor(mode);
       }
 
-      let sourceDurationBeats: number | null = null;
-      if (isAudioEditMode(mode) && track.kind === "audio") {
-        const cacheStatus = waveformCache.getStatus((clip as AudioClip).assetPath);
-        if (cacheStatus.state === "ready") {
-          sourceDurationBeats = audioSourceDurationBeats(
-            cacheStatus.entry.durationSeconds,
-            currentProject.tempo,
-            (clip as AudioClip).alignment,
-          );
-        }
-      }
+      const sourceDurationBeats =
+        isAudioEditMode(mode) && track.kind === "audio"
+          ? cachedSourceDurationBeats(clip as AudioClip, currentProject.tempo)
+          : null;
 
       const isMidiEdgeDrag =
         track.kind === "midi" && isMidiEdgeEditMode(mode);

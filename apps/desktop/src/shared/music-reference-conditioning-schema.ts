@@ -1,28 +1,18 @@
 import { z } from "zod";
 import { audioAssetPathSchema } from "@composer/song/project-file";
-import { MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH } from "@composer/song/composition-plan";
+import {
+  MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH,
+  conditioningReferenceStrengthSchema,
+  millisecondRangeSchema,
+} from "@composer/song/composition-plan";
 import { musicRequestIdSchema } from "./music-generation-schema";
-import { MAX_PROVIDER_ID_LENGTH } from "@composer/song/music-generation-provenance";
+import { providerIdSchema } from "@composer/song/music-generation-provenance";
 import {
   MAX_CONDITIONING_REFERENCE_RANGE_MS,
   MAX_REFERENCE_CONDITIONING_OUTPUT_MS,
   MIN_CONDITIONING_REFERENCE_RANGE_MS,
   MIN_REFERENCE_CONDITIONING_OUTPUT_MS,
 } from "./music-reference-conditioning-constants";
-
-const millisecondRangeSchema = z
-  .object({
-    startMs: z.number().int().min(0).max(600_000),
-    endMs: z.number().int().min(0).max(600_000),
-  })
-  .strict()
-  .refine((range) => range.endMs > range.startMs, {
-    message: "endMs must be greater than startMs",
-  });
-
-const providerSongIdSchema = z.string().trim().min(1).max(MAX_PROVIDER_ID_LENGTH);
-
-const conditioningStrengthSchema = z.enum(["low", "medium", "high", "xhigh"]);
 
 export const musicReferenceConditioningGenerationSchema = z
   .object({
@@ -56,7 +46,7 @@ export const musicReferenceConditioningRequestSchema = z
     requestId: musicRequestIdSchema,
     projectGeneration: z.number().int().min(0),
     assetPath: audioAssetPathSchema,
-    providerSongId: providerSongIdSchema.optional(),
+    providerSongId: providerIdSchema.optional(),
     sourceModelId: z.string().trim().min(1).max(64).optional(),
     referenceRangeMs: millisecondRangeSchema,
     outputDurationMs: z
@@ -65,7 +55,7 @@ export const musicReferenceConditioningRequestSchema = z
       .min(MIN_REFERENCE_CONDITIONING_OUTPUT_MS)
       .max(MAX_REFERENCE_CONDITIONING_OUTPUT_MS),
     generation: musicReferenceConditioningGenerationSchema,
-    conditionStrength: conditioningStrengthSchema,
+    conditionStrength: conditioningReferenceStrengthSchema,
     forceInstrumental: z.boolean().optional(),
     confirmUploadCost: z.boolean(),
     /** Only the selected audio. Lyria needs it; ElevenLabs reads the asset. */

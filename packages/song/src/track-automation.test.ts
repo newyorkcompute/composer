@@ -15,7 +15,6 @@ import {
   computeBoundedGroupBeatDelta,
   normalizeTrackAutomation,
   setAutomationEnabled,
-  trackAutomationEqual,
   trackAutomationLaneSchema,
   trackAutomationPointSchema,
   trackAutomationSchema,
@@ -513,7 +512,7 @@ describe("track automation mutations", () => {
       projectEndBeat: PROJECT_END_BEAT,
     }).automation;
     const clone = cloneTrackAutomation(source);
-    expect(trackAutomationEqual(source, clone)).toBe(true);
+    expect(clone).toEqual(source);
     expect(clone).not.toBe(source);
     expect(clone[0]?.points).not.toBe(source[0]?.points);
     clone[0]!.points[0]!.value = 0.1;

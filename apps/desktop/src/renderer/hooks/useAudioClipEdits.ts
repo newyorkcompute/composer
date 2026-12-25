@@ -4,8 +4,7 @@ import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import type { ClipTiming } from "@composer/song/clip-timing-schema";
 import { MAX_PITCH_SEMITONES } from "@composer/song/project-file";
-import { waveformCache } from "@/lib/audio/waveform-cache";
-import { audioSourceDurationBeats } from "@/lib/editor/audio-clip-edit";
+import { cachedSourceDurationBeats } from "@/lib/editor/cached-source-duration";
 import {
   buildSlicePatches,
   gridCutBeats,
@@ -52,15 +51,7 @@ function editTargets(
 }
 
 function reverse(clip: AudioClip, tempoBpm: number): AudioClip {
-  const waveform = waveformCache.getStatus(clip.assetPath);
-  return reverseAudioClip(
-    clip,
-    audioSourceDurationBeats(
-      waveform.state === "ready" ? waveform.entry.durationSeconds : null,
-      tempoBpm,
-      clip.alignment,
-    ),
-  );
+  return reverseAudioClip(clip, cachedSourceDurationBeats(clip, tempoBpm));
 }
 
 function shiftPitch(clip: AudioClip, semitones: number): AudioClip {

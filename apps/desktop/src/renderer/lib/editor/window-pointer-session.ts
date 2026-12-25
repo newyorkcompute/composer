@@ -18,9 +18,6 @@ export type WindowPointerSessionOptions = {
 };
 
 export type WindowPointerSession = {
-  readonly didExceedThreshold: boolean;
-  /** End session: remove listeners, cancel RAF, optionally flush pending coalesced move, then invoke nothing further from listeners. */
-  end: (options?: { flushPending?: boolean }) => void;
   dispose: () => void;
 };
 
@@ -82,19 +79,13 @@ export function createWindowPointerSession(
     onMoveCoalesced?.(client);
   };
 
-  const removeListeners = () => {
-    window.removeEventListener("pointermove", handleMove, moveListenerOptions);
-    window.removeEventListener("pointerup", handleUp);
-    window.removeEventListener("pointercancel", handleCancel);
-  };
-
   const cleanup = ({
     flushPending: shouldFlush = false,
   }: { flushPending?: boolean } = {}) => {
     if (disposed) return;
     disposed = true;
     cancelRaf();
-    removeListeners();
+    unbind();
     if (shouldFlush && coalesceMoves) {
       flushPending();
     } else {
@@ -163,17 +154,12 @@ export function createWindowPointerSession(
   if (capturePointer) {
     captureTarget.setPointerCapture(pointerId);
   }
-  window.addEventListener("pointermove", handleMove, moveListenerOptions);
-  window.addEventListener("pointerup", handleUp);
-  window.addEventListener("pointercancel", handleCancel);
+  const unbind = bindWindowPointerListeners(
+    { move: handleMove, up: handleUp, cancel: handleCancel },
+    { moveListenerOptions },
+  );
 
   return {
-    get didExceedThreshold() {
-      return thresholdExceeded;
-    },
-    end: (endOptions) => {
-      cleanup({ flushPending: endOptions?.flushPending ?? false });
-    },
     dispose: () => {
       cleanup({ flushPending: false });
     },

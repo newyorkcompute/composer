@@ -1,5 +1,6 @@
 "use client";
 
+import { stopRowOverlay } from "./stop-row-overlay";
 import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -37,10 +38,6 @@ import {
   type TrackAutomationTarget,
 } from "@composer/song/automation-targets";
 import { useArrangementSession } from "@/hooks/useArrangementSession";
-
-function stopRowOverlay(event: { stopPropagation: () => void }) {
-  event.stopPropagation();
-}
 
 type TrackAutomationPopoverProps = {
   track: Track;

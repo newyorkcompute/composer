@@ -1,3 +1,4 @@
+import { getOrCreate } from "./get-or-create";
 import * as Tone from "tone";
 import { startPlaybackSource } from "@composer/desktop/shared/audio-clip-playback-timing";
 import { assetByteCache } from "./asset-byte-cache";
@@ -217,14 +218,6 @@ export function scheduleMidiEvents(
     });
     schedule(end, () => synths.releaseNote(trackId, pitch, end));
   }
-}
-
-function getOrCreate<T>(items: Map<string, T>, key: string, create: () => T): T {
-  const existing = items.get(key);
-  if (existing) return existing;
-  const created = create();
-  items.set(key, created);
-  return created;
 }
 
 function eventSourceKey(event: BounceAudioEvent): string {

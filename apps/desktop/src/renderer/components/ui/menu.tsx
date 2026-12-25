@@ -22,18 +22,13 @@ import {
   type MenuController,
 } from "@ui-sdk/react/menu";
 
-import { buttonVariants } from "@/components/ui/button";
+import { buttonVariants, type ButtonSize, type ButtonVariant } from "@/components/ui/button";
 import { trackHeaderClassName } from "@/components/ui/editor-chrome";
 import { mergePartClassName } from "@/components/ui/merge-part-class-name";
 import { cn } from "@/lib/utils";
 
 const Menu = UiMenu;
 const MenuItemIndicator = UiMenuItemIndicator;
-
-type ButtonVariant = NonNullable<
-  Parameters<typeof buttonVariants>[0]
->["variant"];
-type ButtonSize = NonNullable<Parameters<typeof buttonVariants>[0]>["size"];
 
 function MenuTrigger({
   className,
@@ -47,7 +42,7 @@ function MenuTrigger({
   return (
     <UiMenuTrigger
       className={mergePartClassName(
-        variant ? (buttonVariants({ variant, size }) ?? "") : "",
+        variant ? buttonVariants({ variant, size }) : "",
         className,
       )}
       {...props}

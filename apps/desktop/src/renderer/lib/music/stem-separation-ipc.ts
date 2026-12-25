@@ -1,19 +1,10 @@
-import type { MusicStemSeparationSuccess } from "../../../shared/music-stem-separation-schema";
-import {
-  isMusicCancelledError,
-  isMusicProviderFailureEnvelope,
-  MusicCancelledError,
-  MusicGenerationError,
-} from "@composer/ai-music/errors";
 import {
   isMusicStemSeparationConfirmationRequiredEnvelope,
   musicStemSeparationSuccessSchema,
   type MusicStemSeparationRequestInput,
+  type MusicStemSeparationSuccess,
 } from "../../../shared/music-stem-separation-schema";
-import {
-  trackMusicRequest,
-  untrackMusicRequest,
-} from "./music-request-tracker";
+import { invokeTrackedMusicRequest, unwrapMusicIpcResult } from "./music-ipc";
 
 export async function invokeMusicSeparateStems(
   request: MusicStemSeparationRequestInput,
@@ -22,8 +13,7 @@ export async function invokeMusicSeparateStems(
   | { requiresCostConfirmation: true; message: string }
 > {
   const requestId = crypto.randomUUID();
-  trackMusicRequest(requestId);
-  try {
+  return invokeTrackedMusicRequest(requestId, async () => {
     const result = await window.composer.music.separateStems({
       ...request,
       requestId,
@@ -34,18 +24,6 @@ export async function invokeMusicSeparateStems(
         message: result.message,
       };
     }
-    if (isMusicProviderFailureEnvelope(result)) {
-      throw MusicGenerationError.fromEnvelope(result);
-    }
-    return musicStemSeparationSuccessSchema.parse(result);
-  } catch (error) {
-    if (isMusicCancelledError(error)) {
-      throw new MusicCancelledError();
-    }
-    throw error;
-  } finally {
-    untrackMusicRequest(requestId);
-  }
+    return musicStemSeparationSuccessSchema.parse(unwrapMusicIpcResult(result));
+  });
 }
-
-export type { MusicStemSeparationSuccess };

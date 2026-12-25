@@ -7,6 +7,8 @@ import {
   INSTRUMENT_IDS,
 } from "./instrument-ids";
 import {
+  barRangeSchema,
+  barSchema,
   credentialSafeAudioGenerationMetadataSchema,
   credentialSafeElevenLabsAudioGenerationMetadataSchema,
   credentialSafeElevenLabsAudioGenerationMetadataV7Schema,
@@ -54,7 +56,6 @@ const MAX_PLUGIN_STATE_LENGTH = 1 << 26;
 const idSchema = z.string().trim().min(1).max(128);
 const nameSchema = z.string().trim().min(1).max(200);
 const beatSchema = z.number().finite().min(0).max(1_000_000);
-const barSchema = z.number().int().min(0).max(100_000);
 
 export const persistedHexColorSchema = z
   .string()
@@ -94,15 +95,6 @@ export const timeSignatureSchema = z.object({
   beatsPerBar: z.number().int().min(1).max(32),
   beatUnit: z.number().int().min(1).max(32),
 });
-
-export const barRangeSchema = z
-  .object({
-    startBar: barSchema,
-    endBar: barSchema,
-  })
-  .refine((range) => range.endBar > range.startBar, {
-    message: "endBar must be greater than startBar",
-  });
 
 export const selectionSchema = z.object({
   trackIds: z.array(idSchema).max(MAX_PROJECT_TRACKS),

@@ -20,7 +20,7 @@ import {
   type AudioClipControlKind,
   type AudioClipTrimOptions,
 } from "@/lib/editor/audio-clip-control-keyboard";
-import { audioSourceDurationBeats } from "@/lib/editor/audio-clip-edit";
+import { cachedSourceDurationBeats } from "@/lib/editor/cached-source-duration";
 import { waveformCache } from "@/lib/audio/waveform-cache";
 import {
   focusClipById,
@@ -484,15 +484,7 @@ export function useClipLaneInteraction({
       const currentProject = projectRef.current;
       const maxBeat = projectEndBeat(currentProject.lengthBars, beatsPerBar);
       const snap = snapBeatsForMode(snapModeRef.current, beatsPerBar);
-      let sourceDurationBeats: number | null = null;
-      const cacheStatus = waveformCache.getStatus(clip.assetPath);
-      if (cacheStatus.state === "ready") {
-        sourceDurationBeats = audioSourceDurationBeats(
-          cacheStatus.entry.durationSeconds,
-          currentProject.tempo,
-          clip.alignment,
-        );
-      }
+      const sourceDurationBeats = cachedSourceDurationBeats(clip, currentProject.tempo);
 
       const options: AudioClipTrimOptions = {
         maxBeat,

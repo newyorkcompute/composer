@@ -1,3 +1,4 @@
+import { barRangesEqual } from "@composer/song/section-edit";
 import { barBeats } from "@composer/song/time-signature";
 import type { BarRange } from "@composer/song";
 import type { AudioClip, Project } from "@composer/song";
@@ -30,12 +31,6 @@ export function captureAudioAnalysisSourceSnapshot(
     beatsPerBar: barBeats(project.timeSignature),
     barRange: barRange ?? null,
   };
-}
-
-function barRangesEqual(a: BarRange | null, b: BarRange | null): boolean {
-  if (a === null && b === null) return true;
-  if (a === null || b === null) return false;
-  return a.startBar === b.startBar && a.endBar === b.endBar;
 }
 
 export function audioAnalysisSourceSnapshotMatches(

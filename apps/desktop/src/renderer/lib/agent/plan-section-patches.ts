@@ -3,7 +3,7 @@ import {
   type AddSectionRejectionReason,
 } from "@composer/song/section-mutations";
 import { applyPatches, createSectionId } from "@composer/song/helpers";
-import { getActiveTake } from "@composer/song/store";
+import { getActiveTake } from "@composer/song/helpers";
 import type { Bar, Project, ProjectPatch, ProjectStore } from "@composer/song/types";
 
 export interface PlanChunkInput {
