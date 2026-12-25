@@ -745,7 +745,9 @@ describe("project file document schema", () => {
     expect(document.formatVersion).toBe(PROJECT_FILE_FORMAT_VERSION);
     const parsed = safeParseProjectFile(document);
     expect(parsed.success && parsed.data.project.tracks[0]!.inserts).toEqual(inserts);
-    expect(safeParseProjectFile({ ...document, formatVersion: 12 })).toEqual(parsed);
+    for (const formatVersion of [12, 13]) {
+      expect(safeParseProjectFile({ ...document, formatVersion })).toEqual(parsed);
+    }
   });
 
   it("rejects a project with a device setting out of range", () => {

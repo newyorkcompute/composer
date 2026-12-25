@@ -348,8 +348,10 @@ const CREATE_NODE: {
   filter: createFilter,
   distortion: createEffect,
   saturator: createEffect,
+  bitcrusher: createEffect,
   chorus: createEffect,
   flanger: createEffect,
+  phaser: createEffect,
   tremolo: createEffect,
 };
 

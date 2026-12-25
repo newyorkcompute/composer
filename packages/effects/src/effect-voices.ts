@@ -1,5 +1,13 @@
 /** In the order of the Effect enum in effects.h. */
-export const EFFECT_TYPES = ["distortion", "saturator", "chorus", "flanger", "tremolo"] as const;
+export const EFFECT_TYPES = [
+  "distortion",
+  "saturator",
+  "chorus",
+  "flanger",
+  "tremolo",
+  "phaser",
+  "bitcrusher",
+] as const;
 
 export type EffectType = (typeof EFFECT_TYPES)[number];
 

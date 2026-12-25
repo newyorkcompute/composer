@@ -83,13 +83,8 @@ export function saturatedLevel(
 export const flangerDelaySeconds = ({ depth }: TrackInsertOf<"flanger">, place: number) =>
   0.0005 + depth * 0.007 * place;
 
-/** How loud a frequency is, in dB, when the sound meets its own delayed copy. */
-export function flangerGainDb(
-  { feedback, wet }: TrackInsertOf<"flanger">,
-  delaySeconds: number,
-  hz: number,
-): number {
-  const angle = 2 * Math.PI * hz * delaySeconds;
+/** How loud a frequency is, in dB, when it meets a copy of itself that is behind by an angle. */
+function gainWithCopyDb({ feedback, wet }: { feedback: number; wet: number }, angle: number): number {
   const mix = wetMix(wet);
   const copy = mix.wet * Math.sqrt(1 - feedback ** 2);
   // The copy is e^-ja / (1 - feedback * e^-ja).
@@ -97,6 +92,29 @@ export function flangerGainDb(
   const real = mix.dry + (copy * (Math.cos(angle) - feedback)) / size;
   const imaginary = (copy * -Math.sin(angle)) / size;
   return 10 * Math.log10(real ** 2 + imaginary ** 2 + 1e-6);
+}
+
+/** How loud the flanger leaves a frequency, in dB, at one moment in its sweep. */
+export const flangerGainDb = (insert: TrackInsertOf<"flanger">, delaySeconds: number, hz: number) =>
+  gainWithCopyDb(insert, 2 * Math.PI * hz * delaySeconds);
+
+/** The phaser's middle notch at a place in its sweep, from its lowest at -1 to its highest at 1. */
+export const phaserNotchHz = ({ depth }: TrackInsertOf<"phaser">, place: number) =>
+  800 * 2 ** (2 * depth * place);
+
+/** How loud the phaser leaves a frequency, in dB, at one moment in its sweep. */
+export const phaserGainDb = (insert: TrackInsertOf<"phaser">, notchHz: number, hz: number) =>
+  // Each of its six stages turns the phase by up to half a cycle.
+  gainWithCopyDb(insert, 6 * 2 * Math.atan(hz / notchHz));
+
+/** What the bitcrusher makes of a level between -1 and 1. The held level is from a moment before. */
+export function crushedLevel(
+  { bits, wet }: TrackInsertOf<"bitcrusher">,
+  level: number,
+  heldLevel: number,
+): number {
+  const steps = 2 ** (bits - 1);
+  return mixed(wet, level, Math.round(heldLevel * steps) / steps);
 }
 
 /** How loud the tremolo leaves the sound. The right side can be up to half a cycle ahead. */

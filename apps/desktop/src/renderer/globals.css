@@ -3232,7 +3232,7 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   width: 24rem;
 }
 
-.editor-device[data-device-type="flanger"] {
+.editor-device:is([data-device-type="flanger"], [data-device-type="phaser"]) {
   width: 18rem;
 }
 
@@ -3365,7 +3365,8 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   gap: 0.25rem;
 }
 
-.editor-device[data-device-type="flanger"] .editor-device-params {
+.editor-device:is([data-device-type="flanger"], [data-device-type="phaser"])
+  .editor-device-params {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 

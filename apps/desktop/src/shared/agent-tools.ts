@@ -172,6 +172,13 @@ const trackMixChangeSchema = z
       .describe(
         "Gentle warmth and grit, for example to bring out a bass on small speakers. warmth rounds the sound more on one side, like a tube.",
       ),
+    bitcrusher: insertParamsSchema("bitcrusher")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe(
+        "Coarse, old digital sound, like early samplers and game consoles. Fewer bits are noisier, and a lower sampleRateHz is duller and more metallic. 12 bits is subtle, 4 is extreme.",
+      ),
     chorus: insertParamsSchema("chorus")
       .partial()
       .extend(effectSwitch)
@@ -182,6 +189,11 @@ const trackMixChangeSchema = z
       .extend(effectSwitch)
       .optional()
       .describe("A jet-like sweep. More feedback rings more. wet 0.5 is the strongest effect."),
+    phaser: insertParamsSchema("phaser")
+      .partial()
+      .extend(effectSwitch)
+      .optional()
+      .describe("A soft, swirling sweep for keys, guitars and pads. More feedback is sharper. wet 0.5 is the strongest effect."),
     tremolo: insertParamsSchema("tremolo")
       .partial()
       .extend(effectSwitch)
@@ -790,7 +802,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   mixTracks: {
     description:
-      "Change the volume, pan and effects (EQ, compressor, reverb, delay, filter, distortion, saturator, chorus, flanger, tremolo) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
+      "Change the volume, pan and effects (EQ, compressor, reverb, delay, filter, distortion, saturator, bitcrusher, chorus, flanger, phaser, tremolo) of whole tracks, groups, shared effects or the whole mix, and how much of a track goes into shared effects. Also adds, removes and reorders effects. Put every track of one request in one call, so that one Undo reverts it all. Settings left out stay as they are. Applied immediately (undoable). Returns the new mix of each track.",
     inputSchema: z.object({
       tracks: z.array(trackMixChangeSchema).min(1).max(64),
     }),

@@ -15,13 +15,15 @@
 namespace composer {
 
 // The order matches EFFECT_TYPES in effect-voices.ts.
-enum Effect { DISTORTION, SATURATOR, CHORUS, FLANGER, TREMOLO };
+enum Effect { DISTORTION, SATURATOR, CHORUS, FLANGER, TREMOLO, PHASER, BITCRUSHER };
 
 // The settings of each effect, in the order of its knobs (TRACK_INSERT_PARAM_SPECS).
 enum DriveSetting { DRIVE_DB, TONE_HZ, WARMTH = TONE_HZ, DRIVE_WET };
 enum ChorusSetting { CHORUS_RATE_HZ, CHORUS_DEPTH, CHORUS_WET };
 enum FlangerSetting { FLANGER_RATE_HZ, FLANGER_DEPTH, FLANGER_FEEDBACK, FLANGER_WET };
 enum TremoloSetting { TREMOLO_RATE_HZ, TREMOLO_DEPTH, TREMOLO_SPREAD };
+enum PhaserSetting { PHASER_RATE_HZ, PHASER_DEPTH, PHASER_FEEDBACK, PHASER_WET };
+enum BitcrusherSetting { BITS, HELD_RATE_HZ, BITCRUSHER_WET };
 constexpr int MAX_SETTINGS = 4;
 
 struct Voice;

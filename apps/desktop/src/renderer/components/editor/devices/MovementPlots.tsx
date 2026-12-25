@@ -1,6 +1,14 @@
-import { flangerDelaySeconds, flangerGainDb, tremoloLevel } from "@/lib/audio/effect-shapes";
+import {
+  flangerDelaySeconds,
+  flangerGainDb,
+  phaserGainDb,
+  phaserNotchHz,
+  tremoloLevel,
+} from "@/lib/audio/effect-shapes";
+import { positionToHz } from "@/lib/editor/hz-scale";
 import type { TrackInsertOf } from "@composer/song/track-inserts";
 import { curvePath, DevicePlot, gridPath } from "./DevicePlot";
+import { HZ_COLUMNS, HZ_LABELS } from "./frequency-axis";
 
 /** Enough for the fastest movement and the narrowest notches. */
 const FINE_STEPS = 400;
@@ -50,6 +58,25 @@ export function FlangerPlot({ insert }: { insert: TrackInsertOf<"flanger"> }) {
       curve={notches(0.05)}
       areaTo={100}
       labels={[{ text: `${FLANGER_HZ / 1000} kHz`, x: 100, y: 100, side: "left" }]}
+    />
+  );
+}
+
+const PHASER_GRID = gridPath(HZ_COLUMNS);
+
+/** The three notches that sweep through the sound, at two moments in the sweep. */
+export function PhaserPlot({ insert }: { insert: TrackInsertOf<"phaser"> }) {
+  const notches = (place: number) => {
+    const middle = phaserNotchHz(insert, place);
+    return curvePath((x) => gainToY(phaserGainDb(insert, middle, positionToHz(x))), FINE_STEPS);
+  };
+  return (
+    <DevicePlot
+      grid={PHASER_GRID}
+      baseline={notches(0.4)}
+      curve={notches(-0.4)}
+      areaTo={100}
+      labels={HZ_LABELS}
     />
   );
 }
