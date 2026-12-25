@@ -692,7 +692,7 @@ export const AGENT_TOOL_DEFINITIONS = {
       confirmCost: z
         .boolean()
         .optional()
-        .describe("With useElevenLabs, must be true before the paid upload starts."),
+        .describe("With useElevenLabs, must be true before the paid upload starts. Needs clipId."),
     }),
   },
   createTrack: {

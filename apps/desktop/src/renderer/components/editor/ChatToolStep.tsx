@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/trace";
 import type { ToolOutcome, ToolStep } from "@/lib/agent/tool-parts";
 import { ComposingWave } from "./ComposingWave";
-import { StemProgressStatus } from "./StemProgressStatus";
+import { StemProgressLabel } from "./StemProgressStatus";
 import { ToolElapsedTime } from "./ToolElapsedTime";
 
 const TOOL_LABELS: Record<string, string> = {
@@ -102,7 +102,7 @@ export function ChatToolStep({ step: { toolName, outcome, details, madeWith } }:
           <ToolElapsedTime toolName={toolName} />
         </TraceLine>
         {COMPOSING_TOOLS.has(toolName) && <ComposingWave />}
-        {toolName === "separateAudioStems" && <StemProgressStatus />}
+        {toolName === "separateAudioStems" && <StemProgressLabel />}
       </>
     );
   }

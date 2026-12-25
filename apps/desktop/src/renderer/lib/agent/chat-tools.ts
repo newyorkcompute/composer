@@ -973,6 +973,11 @@ async function runSeparateAudioStems(
     };
   }
 
+  if (input.useElevenLabs && input.confirmCost && !input.clipId) {
+    // The selection can change while the user decides, and another clip would be paid for.
+    return { ok: false, error: "Pass the clipId that the user agreed to pay for." };
+  }
+
   const sourceClip = findAudioClipById(project, clipId);
   if (!sourceClip) {
     return { ok: false, error: "The selected audio clip is no longer available." };
@@ -1004,8 +1009,9 @@ async function runSeparateAudioStems(
       status: "confirmation-required",
       requiresPaidOperation: true,
       message: separation.message,
+      clipId,
       note:
-        "Ask the user to confirm the paid stem separation cost, then call separateAudioStems again with useElevenLabs:true and confirmCost:true.",
+        "Ask the user to confirm the paid stem separation cost, then call separateAudioStems again with this clipId, useElevenLabs:true and confirmCost:true.",
     };
   }
 
