@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
+import composerMark from "@/assets/composer-mark.svg";
 import { Button } from "@/components/ui/button";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
@@ -113,6 +114,7 @@ export function RightRail({
 
       <div className="flex min-h-0 flex-1 flex-col">
         <header className="editor-composer-header">
+          <img src={composerMark} alt="" className="size-5 shrink-0" />
           <h2 className="truncate text-sm font-medium">Composer</h2>
           {onClose && (
             <Button
