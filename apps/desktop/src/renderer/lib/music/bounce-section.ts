@@ -2,6 +2,7 @@ import { barBeats } from "@composer/song/time-signature";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import type { BarRange, Project, Track } from "@composer/song";
+import { isSpliceAsset, SPLICE_AI_REFUSAL } from "@composer/desktop/shared/splice";
 import { decodeChannels, LYRIA_SAMPLE_RATE } from "./decode-asset-channels";
 
 /** Matches clips that sound anywhere in the bars. */
@@ -18,7 +19,22 @@ export function sectionSeconds(project: Project, barRange: BarRange): number {
   return (beats * 60) / project.tempo;
 }
 
+/** Splice's terms keep its sounds away from generative AI. */
+export function hasSpliceAudio(
+  project: Project,
+  tracks: readonly Track[],
+  barRange: BarRange,
+): boolean {
+  const playsInSection = sectionFilter(project, barRange);
+  return tracks.some(
+    (track) =>
+      track.kind === "audio" &&
+      track.clips.some((clip) => playsInSection(clip) && isSpliceAsset(clip.assetPath)),
+  );
+}
+
 /**
+ * Renders audio to send to an AI model.
  * Renders exactly the given tracks over the bars, whatever is muted or soloed.
  * Every channel is exactly as long as the bars.
  */
@@ -28,6 +44,9 @@ export async function bounceSection(
   barRange: BarRange,
   sampleRate: number,
 ): Promise<Float32Array[]> {
+  if (hasSpliceAudio(project, tracks, barRange)) {
+    throw new MusicGenerationError(SPLICE_AI_REFUSAL);
+  }
   const bounce = await audioEngine.exportSong(
     {
       ...project,

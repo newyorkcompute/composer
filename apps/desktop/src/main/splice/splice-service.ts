@@ -1,0 +1,177 @@
+import { auth, createMCPClient, UnauthorizedError, type MCPClient } from "@ai-sdk/mcp";
+
+import { detectAudioSignature } from "../../shared/import-file-signatures";
+import { extensionOf } from "../../shared/import-file-types";
+import { assertImportFileSize } from "../../shared/import-limits";
+import type {
+  SpliceSearchRequest,
+  SpliceSearchResult,
+  SpliceSoundRef,
+  SpliceStatus,
+} from "../../shared/splice";
+import { parseSpliceDownloadUrl, parseSpliceSearch } from "./parse-splice-results";
+import {
+  createSpliceAuthProvider,
+  listenForSignIn,
+  type SpliceCredentialStore,
+  SpliceSignInRequiredError,
+} from "./splice-oauth";
+
+export const SPLICE_MCP_URL = "https://mcp.splice.com/mcp";
+const REQUEST_TIMEOUT_MS = 30_000;
+
+export interface SpliceServiceOptions {
+  credentials: SpliceCredentialStore;
+  openInBrowser: (url: string) => Promise<void>;
+  serverUrl?: string;
+}
+
+/** Searches and downloads from Splice with the person's own account. */
+export class SpliceService {
+  private readonly serverUrl: string;
+  private client: Promise<MCPClient> | null = null;
+  private signIn: AbortController | null = null;
+
+  constructor(private readonly options: SpliceServiceOptions) {
+    this.serverUrl = options.serverUrl ?? SPLICE_MCP_URL;
+  }
+
+  async getStatus(): Promise<SpliceStatus> {
+    const { tokens } = await this.options.credentials.load();
+    return { connected: tokens !== undefined };
+  }
+
+  /** Signs in through the browser. A second call replaces the first. */
+  async connect(): Promise<SpliceStatus> {
+    this.signIn?.abort();
+    const signIn = new AbortController();
+    this.signIn = signIn;
+    const listener = await listenForSignIn(signIn.signal);
+    try {
+      const provider = createSpliceAuthProvider(
+        {},
+        async (credentials) => {
+          if (!signIn.signal.aborted) await this.options.credentials.save(credentials);
+        },
+        {
+          redirectUrl: listener.redirectUrl,
+          open: (url) => this.options.openInBrowser(url.toString()),
+        },
+      );
+      await auth(provider, { serverUrl: this.serverUrl });
+      const { code, state, issuer } = await listener.callback;
+      await auth(provider, {
+        serverUrl: this.serverUrl,
+        authorizationCode: code,
+        callbackState: state,
+        callbackIssuer: issuer,
+      });
+    } finally {
+      listener.close();
+      if (this.signIn === signIn) this.signIn = null;
+    }
+    await this.closeClient();
+    return this.getStatus();
+  }
+
+  cancelConnect(): void {
+    this.signIn?.abort();
+  }
+
+  async disconnect(): Promise<SpliceStatus> {
+    this.cancelConnect();
+    await this.closeClient();
+    await this.options.credentials.clear();
+    return { connected: false };
+  }
+
+  async search({ query, kind, page }: SpliceSearchRequest): Promise<SpliceSearchResult> {
+    const text = await this.callTool("describe_a_sound", {
+      query,
+      page,
+      ...(kind ? { type: kind === "loop" ? "loop" : "oneshot" } : {}),
+    });
+    return parseSpliceSearch(text);
+  }
+
+  /** Splice sends no audio with a search, so listening happens on its own site. */
+  openSoundPage(page: string): Promise<void> {
+    return this.options.openInBrowser(page);
+  }
+
+  /** Costs the person one credit, unless they downloaded the sound before. */
+  async download({ id, name }: SpliceSoundRef): Promise<{ name: string; data: Uint8Array }> {
+    const text = await this.callTool("download_asset", { asset_uuid: id });
+    const url = parseSpliceDownloadUrl(text);
+    if (!url) throw new Error(`Splice did not send “${name}”. ${plainText(text)}`.trim());
+    const response = await fetch(url, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+    if (!response.ok) throw new Error(`“${name}” could not be downloaded from Splice.`);
+    assertImportFileSize(Number(response.headers.get("content-length") ?? 1), name);
+    const data = new Uint8Array(await response.arrayBuffer());
+    return { name: withAudioExtension(name, data), data };
+  }
+
+  private async callTool(name: string, input: Record<string, unknown>): Promise<string> {
+    try {
+      const client = await this.openClient();
+      const result = await client.callTool({
+        name,
+        arguments: input,
+        options: { timeout: REQUEST_TIMEOUT_MS },
+      });
+      const parts = Array.isArray(result.content) ? result.content : [];
+      const text = parts
+        .map((part) => (part.type === "text" && "text" in part ? String(part.text) : ""))
+        .join("\n");
+      if (result.isError) throw new Error(plainText(text) || "Splice could not do that.");
+      return text;
+    } catch (error) {
+      if (needsSignIn(error)) {
+        await this.disconnect();
+        throw new SpliceSignInRequiredError();
+      }
+      // A dropped connection must not be used again.
+      await this.closeClient();
+      throw error;
+    }
+  }
+
+  private openClient(): Promise<MCPClient> {
+    this.client ??= (async () => {
+      const credentials = await this.options.credentials.load();
+      if (!credentials.tokens) throw new SpliceSignInRequiredError();
+      return createMCPClient({
+        clientName: "Composer",
+        transport: {
+          type: "http",
+          url: this.serverUrl,
+          authProvider: createSpliceAuthProvider(credentials, (next) =>
+            this.options.credentials.save(next),
+          ),
+        },
+      });
+    })();
+    return this.client;
+  }
+
+  private async closeClient(): Promise<void> {
+    const client = this.client;
+    this.client = null;
+    await client?.then((open) => open.close()).catch(() => undefined);
+  }
+}
+
+function needsSignIn(error: unknown): boolean {
+  for (let cause = error; cause instanceof Error; cause = cause.cause) {
+    if (cause instanceof SpliceSignInRequiredError || cause instanceof UnauthorizedError) return true;
+  }
+  return false;
+}
+
+const plainText = (markdown: string): string =>
+  markdown.replace(/[*#]+/g, "").replace(/\s+/g, " ").trim().slice(0, 300);
+
+function withAudioExtension(name: string, data: Uint8Array): string {
+  const extension = detectAudioSignature(data);
+  return !extension || extensionOf(name) ? name : `${name}.${extension}`;
+}

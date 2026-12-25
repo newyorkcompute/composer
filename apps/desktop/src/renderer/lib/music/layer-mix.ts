@@ -2,9 +2,11 @@ import { LYRIA_MAX_UPLOAD_MS, LYRIA_MIN_UPLOAD_MS } from "@composer/ai-music/lyr
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import { isTrackAudible } from "@/lib/audio/track-audible";
 import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
+import { SPLICE_AI_REFUSAL } from "@composer/desktop/shared/splice";
 import type { BarRange, Project, Track } from "@composer/song";
 import {
   bounceSection,
+  hasSpliceAudio,
   isSilent,
   sectionFilter,
   sectionSeconds,
@@ -61,7 +63,9 @@ export function layerSectionProblem(
 ): string | null {
   const seconds = sectionSeconds(project, barRange);
   if (seconds <= 0) return "Select the bars the new layer should fit.";
-  if (layerTracks(project, barRange).mixed.length === 0) {
+  const { mixed } = layerTracks(project, barRange);
+  if (hasSpliceAudio(project, mixed, barRange)) return SPLICE_AI_REFUSAL;
+  if (mixed.length === 0) {
     return "Nothing but muted or vocal tracks is playing in the selected bars. Use generateAudio to start from scratch.";
   }
   if (seconds * 1000 > LYRIA_MAX_UPLOAD_MS) {

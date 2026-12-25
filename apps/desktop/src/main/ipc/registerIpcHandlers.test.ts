@@ -58,6 +58,7 @@ describe("registerIpcHandlers", () => {
       appearance: {} as never,
       nativeEngine: {} as never,
       sampleLibrary: {} as never,
+      splice: {} as never,
       settings: {} as never,
       geminiSettings: {} as never,
       anthropicSettings: {} as never,

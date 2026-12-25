@@ -79,6 +79,13 @@ describe("preload IPC bridge", () => {
     await api.library.listEntries(true);
     await api.library.readFile("12345678");
     await api.library.importEntry("12345678", context);
+    await api.splice.status();
+    await api.splice.connect();
+    await api.splice.cancelConnect();
+    await api.splice.disconnect();
+    await api.splice.search({ query: "drums", page: 1 });
+    await api.splice.openSoundPage("sound-1");
+    await api.splice.importSound({ id: "sound-1", name: "a.wav" }, context);
     await api.chat.load();
     await api.chat.save(chat as never);
     await api.chat.saveCheckpoint("m1", project as never);
@@ -128,6 +135,13 @@ describe("preload IPC bridge", () => {
       [IPC_CHANNELS.libraryListEntries, true],
       [IPC_CHANNELS.libraryReadFile, "12345678"],
       [IPC_CHANNELS.libraryImportEntry, "12345678", context],
+      [IPC_CHANNELS.spliceStatus],
+      [IPC_CHANNELS.spliceConnect],
+      [IPC_CHANNELS.spliceCancelConnect],
+      [IPC_CHANNELS.spliceDisconnect],
+      [IPC_CHANNELS.spliceSearch, { query: "drums", page: 1 }],
+      [IPC_CHANNELS.spliceOpenSoundPage, "sound-1"],
+      [IPC_CHANNELS.spliceImportSound, { id: "sound-1", name: "a.wav" }, context],
       [IPC_CHANNELS.chatLoad],
       [IPC_CHANNELS.chatSave, chat],
       [IPC_CHANNELS.chatSaveCheckpoint, "m1", project],

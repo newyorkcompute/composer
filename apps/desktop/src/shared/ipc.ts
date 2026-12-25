@@ -70,6 +70,12 @@ import type {
   SampleLibraryScanProgress,
   SampleLibraryScanResult,
 } from "./sample-library";
+import type {
+  SpliceSearchRequest,
+  SpliceSearchResult,
+  SpliceSoundRef,
+  SpliceStatus,
+} from "./splice";
 
 export const IPC_CHANNELS = {
   ...AGENT_IPC_CHANNELS,
@@ -155,6 +161,13 @@ export const IPC_CHANNELS = {
   libraryScanProgress: "library:scan-progress",
   libraryReadFile: "library:read-file",
   libraryImportEntry: "library:import-entry",
+  spliceStatus: "splice:status",
+  spliceConnect: "splice:connect",
+  spliceCancelConnect: "splice:cancel-connect",
+  spliceDisconnect: "splice:disconnect",
+  spliceSearch: "splice:search",
+  spliceOpenSoundPage: "splice:open-sound-page",
+  spliceImportSound: "splice:import-sound",
   projectGetGeneration: "project:get-generation",
   menuCommand: "menu:command",
   menuSetHistoryState: "menu:set-history-state",
@@ -456,6 +469,17 @@ export interface ComposerDesktopApi {
       entryId: string,
       context: ImportContext,
     ): Promise<ImportedAudioFile>;
+  };
+  splice: {
+    status(): Promise<SpliceStatus>;
+    /** Signs in through the browser, and settles once the person is back. */
+    connect(): Promise<SpliceStatus>;
+    cancelConnect(): Promise<void>;
+    disconnect(): Promise<SpliceStatus>;
+    search(request: SpliceSearchRequest): Promise<SpliceSearchResult>;
+    openSoundPage(page: string): Promise<void>;
+    /** Downloads a sound into the current project. A new one costs a Splice credit. */
+    importSound(sound: SpliceSoundRef, context: ImportContext): Promise<ImportedAudioFile>;
   };
   app: {
     onMenuCommand(listener: (command: MenuCommand) => void): () => void;

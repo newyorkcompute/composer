@@ -9,6 +9,7 @@ import {
   nativeImage,
   protocol,
   safeStorage,
+  shell,
 } from "electron";
 
 import { appMetadata } from "./app-metadata";
@@ -37,6 +38,8 @@ import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
 import { RendererEditorToolBridge } from "./main/mcp/renderer-tool-bridge";
 import { NativeEngineService } from "./main/native-engine-service";
 import { SampleLibraryService } from "./main/sample-library-service";
+import { SpliceCredentialStore } from "./main/splice/splice-oauth";
+import { SpliceService } from "./main/splice/splice-service";
 import { ProjectsFolder } from "./main/projects-folder";
 import { ProjectService } from "./main/project-service";
 import { configureMediaPermissions } from "./main/media-permission";
@@ -526,6 +529,19 @@ async function start(): Promise<void> {
   );
   projectService = new ProjectService(app.getPath("userData"), projectsFolder);
   const sampleLibrary = new SampleLibraryService(app.getPath("userData"));
+  const splice = new SpliceService({
+    credentials: new SpliceCredentialStore(
+      new ApiKeyCredentialStore(
+        app.getPath("userData"),
+        safeStorage,
+        "splice-credentials.json",
+        "Splice",
+      ),
+    ),
+    openInBrowser: (url) => shell.openExternal(url),
+    // A stand-in for Splice, to try this without an account.
+    serverUrl: app.isPackaged ? undefined : process.env.COMPOSER_SPLICE_URL,
+  });
   const credentialStore = new ApiKeyCredentialStore(
     app.getPath("userData"),
     safeStorage,
@@ -607,6 +623,7 @@ async function start(): Promise<void> {
     appearance,
     nativeEngine,
     sampleLibrary,
+    splice,
     settings: settingsService,
     geminiSettings: geminiSettingsService,
     anthropicSettings: anthropicSettingsService,

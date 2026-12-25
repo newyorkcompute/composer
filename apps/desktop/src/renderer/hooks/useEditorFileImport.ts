@@ -27,11 +27,14 @@ import {
 import { errorMessage } from "@/lib/ipc-error-message";
 import type { ImportContext } from "../../shared/ipc";
 import { LIBRARY_SAMPLE_MIME } from "../../shared/sample-library";
+import { SPLICE_SOUND_MIME, spliceSoundRefSchema, type SpliceSoundRef } from "../../shared/splice";
 import { useProjectStore } from "./useProjectStore";
 
 function isImportDrag(types: readonly string[]): boolean {
   return (
-    types.includes("Files") || types.includes(LIBRARY_SAMPLE_MIME)
+    types.includes("Files") ||
+    types.includes(LIBRARY_SAMPLE_MIME) ||
+    types.includes(SPLICE_SOUND_MIME)
   );
 }
 
@@ -244,13 +247,23 @@ export function useEditorFileImport(params: {
     [getImportDeps, importContext, runImport],
   );
 
+  const handleSpliceSoundDrop = useCallback(
+    (sound: SpliceSoundRef, dropOptions: DropImportOptions) =>
+      runImport(async (showProgress, token) => {
+        showProgress(`Downloading ${sound.name} from Splice…`);
+        const imported = await window.composer.splice.importSound(sound, importContext());
+        await applyImportedAudio(imported, dropOptions, token, getImportDeps());
+      }, "Splice import failed."),
+    [getImportDeps, importContext, runImport],
+  );
+
   const noteImportDrag = useCallback(
     (event: React.DragEvent<HTMLDivElement>) => {
       const types = event.dataTransfer.types;
       if (!isImportDrag(types)) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = "copy";
-      const nextKind = types.includes(LIBRARY_SAMPLE_MIME) ? "library" : "files";
+      const nextKind = types.includes("Files") ? "files" : "library";
       setDragKind((current) => (current === nextKind ? current : nextKind));
       const nextGuide = resolveDrop(event.clientX, event.clientY).guide;
       setDropGuide((current) => (sameDropGuide(current, nextGuide) ? current : nextGuide));
@@ -282,11 +295,17 @@ export function useEditorFileImport(params: {
         void handleLibrarySampleDrop(libraryEntryId, dropOptions);
         return;
       }
+      const spliceSound = event.dataTransfer.getData(SPLICE_SOUND_MIME);
+      if (spliceSound) {
+        const sound = spliceSoundRefSchema.parse(JSON.parse(spliceSound));
+        void handleSpliceSoundDrop(sound, dropOptions);
+        return;
+      }
       if (event.dataTransfer.files.length > 0) {
         void handleDroppedFiles(event.dataTransfer.files, dropOptions);
       }
     },
-    [handleDroppedFiles, handleLibrarySampleDrop, resolveDrop],
+    [handleDroppedFiles, handleLibrarySampleDrop, handleSpliceSoundDrop, resolveDrop],
   );
 
   const progress = [...runningImports.values()].at(-1);

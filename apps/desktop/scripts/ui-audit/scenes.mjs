@@ -21,6 +21,12 @@ export const SCENES = [
     shows: find("button", "Add track or import"),
   },
   {
+    id: "splice-sign-in",
+    open: (page) => press(page, "button", "Splice"),
+    shows: find("button", "Connect Splice"),
+    close: (page) => press(page, "button", "My samples"),
+  },
+  {
     id: "add-track-menu",
     open: (page) => press(page, "button", "Add track or import"),
     shows: find("menuitem", "New MIDI track"),

@@ -4,6 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createInitialStore } from "@composer/song";
 import { LIBRARY_SAMPLE_MIME } from "../../shared/sample-library";
+import { SPLICE_SOUND_MIME } from "../../shared/splice";
 import { useEditorFileImport } from "./useEditorFileImport";
 
 const dispatch = vi.fn();
@@ -48,6 +49,7 @@ function createDragEvent(
   overrides: Partial<{
     files: File[];
     libraryEntryId: string;
+    spliceSound: string;
     clientX: number;
     clientY: number;
     relatedTarget: Node | null;
@@ -58,7 +60,9 @@ function createDragEvent(
     dropEffect: "",
     files: overrides.files ?? [],
     getData: (mime: string) =>
-      mime === LIBRARY_SAMPLE_MIME ? (overrides.libraryEntryId ?? "") : "",
+      (mime === LIBRARY_SAMPLE_MIME && overrides.libraryEntryId) ||
+      (mime === SPLICE_SOUND_MIME && overrides.spliceSound) ||
+      "",
   };
 
   return {
@@ -114,6 +118,30 @@ describe("useEditorFileImport", () => {
       { preferTrackId: "trk-1" },
       expect.any(Object),
       expect.any(Function),
+    );
+  });
+
+  it("downloads a dropped Splice sound and places it where it landed", async () => {
+    const sound = { id: "acceda74-af55-443a-ae22-5b56172fca3e", name: "loop.wav" };
+    const imported = { name: "loop.wav", assetPath: "assets/splice/loop.wav", url: "" };
+    const importSound = vi.fn(async () => imported);
+    Object.assign(window.composer, { splice: { importSound } });
+    const { result } = renderHook(() => useEditorFileImport(hookParams));
+
+    await act(async () => {
+      await result.current.handleFileDrop(
+        createDragEvent(document.createElement("div"), [SPLICE_SOUND_MIME], {
+          spliceSound: JSON.stringify(sound),
+        }),
+      );
+    });
+
+    expect(importSound).toHaveBeenCalledExactlyOnceWith(sound, { projectGeneration: 1 });
+    expect(applyImportedAudio).toHaveBeenCalledWith(
+      imported,
+      { preferTrackId: "trk-1" },
+      expect.anything(),
+      expect.any(Object),
     );
   });
 

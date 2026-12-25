@@ -138,6 +138,15 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       readFile: vi.fn(),
       importEntry: vi.fn(),
     },
+    splice: {
+      status: vi.fn(async () => ({ connected: false })),
+      connect: vi.fn(),
+      cancelConnect: vi.fn(),
+      disconnect: vi.fn(async () => ({ connected: false })),
+      search: vi.fn(),
+      openSoundPage: vi.fn(),
+      importSound: vi.fn(),
+    },
     app: {
       onMenuCommand: vi.fn(() => () => undefined),
       setHistoryState: vi.fn().mockResolvedValue(undefined),
