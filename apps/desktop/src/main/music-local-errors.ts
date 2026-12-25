@@ -1,4 +1,4 @@
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicGenerationError } from "@composer/ai-music/errors";
 import { AssetPathError } from "./project-asset-write";
 
 export const STALE_PROJECT_GENERATION_MESSAGE =

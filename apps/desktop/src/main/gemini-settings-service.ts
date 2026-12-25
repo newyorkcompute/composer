@@ -1,6 +1,6 @@
+import { MusicNotConfiguredError } from "@composer/ai-music/errors";
 import type { ApiKeyCredentialStore } from "./api-key-credential-store";
 import { ApiKeySettingsService } from "./api-key-settings-service";
-import { MusicNotConfiguredError } from "./music-service";
 
 export type GeminiServiceEnvironment = {
   GEMINI_API_KEY?: string;

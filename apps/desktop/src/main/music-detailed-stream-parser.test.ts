@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicCancelledError, MusicGenerationError } from "@composer/ai-music/errors";
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import {
   MAX_DETAILED_STREAM_BASE64_CHUNK_CHARS,

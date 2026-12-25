@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
+import { MusicCancelledError } from "@composer/ai-music/errors";
 import {
   createMusicFinetuneCreateCancelledEnvelope,
   createMusicFinetuneCreateConfirmationRequiredEnvelope,

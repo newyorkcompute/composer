@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { MusicGenerationError } from "../../shared/music-generation-failure";
-import { MusicCancelledError } from "../../shared/music-errors";
+import { MusicCancelledError, MusicGenerationError } from "@composer/ai-music/errors";
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import { IPC_CHANNELS } from "../../shared/ipc";
 import { MusicRequestRegistry } from "../music-request-registry";
@@ -552,7 +551,7 @@ describe("registerMusicIpcHandlers inpaint", () => {
   it("does not import when inpaint compose lacks a reusable song ID", async () => {
     const handler = handlers.get(IPC_CHANNELS.musicInpaint);
     const { MusicGenerationError } = await import(
-      "@composer/desktop/shared/music-generation-failure"
+      "@composer/ai-music/errors"
     );
     inpaintMusic.mockRejectedValue(
       new MusicGenerationError(
@@ -573,7 +572,7 @@ describe("registerMusicIpcHandlers inpaint", () => {
   it("returns structured local asset read failures without importing audio", async () => {
     const handler = handlers.get(IPC_CHANNELS.musicInpaint);
     const { MusicGenerationError } = await import(
-      "@composer/desktop/shared/music-generation-failure"
+      "@composer/ai-music/errors"
     );
     inpaintMusic.mockRejectedValue(
       new MusicGenerationError("Audio asset file is empty."),

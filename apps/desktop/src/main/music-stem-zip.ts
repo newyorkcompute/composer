@@ -13,7 +13,7 @@ import {
   MAX_STEM_ZIP_TOTAL_UNCOMPRESSED_BYTES,
   SUPPORTED_STEM_AUDIO_EXTENSIONS,
 } from "@composer/desktop/shared/music-stem-separation-constants";
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
+import { MusicCancelledError } from "@composer/ai-music/errors";
 
 export class MusicStemZipError extends Error {
   constructor(message: string) {

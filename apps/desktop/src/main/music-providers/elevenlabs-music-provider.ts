@@ -1,3 +1,4 @@
+import type { MusicGenerationResult } from "@composer/ai-music/result";
 import { lyriaMusicModelIdSchema } from "@composer/song/music-generation-provenance";
 import { ELEVENLABS_MUSIC_PROVIDER_CAPABILITIES } from "@composer/desktop/shared/music-provider";
 import type {
@@ -18,7 +19,6 @@ import {
   generateMusicWithReference,
   inpaintMusic,
   separateMusicStems,
-  type MusicGenerationResult,
   type MusicInpaintOutcome,
   type MusicReferenceConditioningOutcome,
   type MusicServiceDeps,

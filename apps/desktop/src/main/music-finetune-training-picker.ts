@@ -9,8 +9,7 @@ import {
   MAX_FINETUNE_TRAINING_FILE_BYTES,
   MAX_FINETUNE_TRAINING_FILES,
 } from "@composer/desktop/shared/music-finetune-constants";
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicCancelledError, MusicGenerationError } from "@composer/ai-music/errors";
 import {
   assertFinetuneTrainingFileBytes,
   FinetuneTrainingValidationError,

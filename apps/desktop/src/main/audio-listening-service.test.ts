@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { isMusicCancelledError } from "@composer/desktop/shared/music-errors";
+import { isMusicCancelledError } from "@composer/ai-music/errors";
 import type { MusicListenRequest } from "@composer/desktop/shared/music-listen-schema";
 import { AudioListeningService } from "./audio-listening-service";
 

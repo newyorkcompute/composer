@@ -1,5 +1,5 @@
 import { barBeats, timeSignatureLabel } from "@composer/song/time-signature";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicGenerationError } from "@composer/ai-music/errors";
 import {
   LISTEN_MAX_SECONDS,
   LISTEN_SAMPLE_RATE,

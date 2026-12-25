@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // No DOM or Electron types: it calls paid services with a secret key, so it runs on a server or in the main process.
+    "lib": ["ESNext"],
+    "types": ["node"],
+    "target": "ESNext",
+    "module": "ESNext"
+  },
+  "include": ["src", "vitest.config.ts"]
+}

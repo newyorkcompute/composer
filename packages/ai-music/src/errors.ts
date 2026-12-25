@@ -1,5 +1,4 @@
 import type { CompositionPlan } from "@composer/song/composition-plan";
-import type { MusicProviderDiagnostics } from "./music-provider-diagnostics";
 
 export const MUSIC_PROVIDER_FAILURE_KIND = "music-provider-failure" as const;
 
@@ -75,15 +74,30 @@ export function toMusicProviderFailureEnvelope(
   };
 }
 
-export function musicProviderFailureDetailsFromDiagnostics(
-  diagnostics: MusicProviderDiagnostics,
-): MusicProviderFailureDetails {
-  return {
-    requestId: diagnostics.requestId,
-    promptSuggestion: diagnostics.promptSuggestion,
-    compositionPlanSuggestion: diagnostics.compositionPlanSuggestion,
-    retryAfterMs: diagnostics.retryAfterMs,
-    compositionPlanSuggestionUnusable:
-      diagnostics.compositionPlanSuggestionUnusable,
-  };
+export class MusicCancelledError extends Error {
+  constructor(message = "Music generation was cancelled.") {
+    super(message);
+    this.name = "MusicCancelledError";
+  }
+}
+
+export function isMusicCancelledError(error: unknown): boolean {
+  if (error instanceof MusicCancelledError) {
+    return true;
+  }
+  if (error instanceof Error) {
+    if (error.name === "MusicCancelledError") {
+      return true;
+    }
+    return error.message.includes("Music generation was cancelled");
+  }
+  return false;
+}
+
+/** The service has no API key. */
+export class MusicNotConfiguredError extends Error {
+  constructor(message = "ELEVENLABS_API_KEY is not configured") {
+    super(message);
+    this.name = "MusicNotConfiguredError";
+  }
 }

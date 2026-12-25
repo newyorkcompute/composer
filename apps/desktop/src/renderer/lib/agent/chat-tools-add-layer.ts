@@ -9,7 +9,7 @@ import {
   assembleClipGenerationMetadata,
   MAX_GENERATION_PROMPT_LENGTH,
 } from "@composer/song/music-generation-provenance";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicGenerationError } from "@composer/ai-music/errors";
 import {
   madeWith,
   musicPrice,

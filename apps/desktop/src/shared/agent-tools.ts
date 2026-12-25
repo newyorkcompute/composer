@@ -1,7 +1,7 @@
+import { LYRIA_SONG_MIN_MS } from "@composer/ai-music/lyria-limits";
 import { musicLayerPromptSchema, musicLayerVoiceSchema } from "./music-layer-schema";
 import { TIME_SIGNATURE_LABELS } from "@composer/song/time-signature";
 import {
-  LYRIA_SONG_MIN_MS,
   MAX_PROMPT_MUSIC_LENGTH_MS,
 } from "./music-provider";
 import { z } from "zod";

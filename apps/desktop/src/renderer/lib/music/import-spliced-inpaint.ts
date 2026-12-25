@@ -1,5 +1,5 @@
 import type { ImportedAudioFile } from "../../../shared/ipc";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicGenerationError } from "@composer/ai-music/errors";
 import type { InpaintMillisecondRange } from "@composer/desktop/shared/music-inpaint-range";
 import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 import {

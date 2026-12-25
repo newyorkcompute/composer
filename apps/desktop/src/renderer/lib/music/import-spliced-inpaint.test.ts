@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicGenerationError } from "@composer/ai-music/errors";
 import { spliceEditedRangeToWav } from "./splice-edited-range-to-wav";
 import { importSplicedInpaint } from "./import-spliced-inpaint";
 

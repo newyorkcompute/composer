@@ -1,5 +1,8 @@
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import {
+  MusicCancelledError,
+  MusicGenerationError,
+  MusicNotConfiguredError,
+} from "@composer/ai-music/errors";
 import {
   extractRequestId,
   formatMusicProviderErrorMessage,
@@ -36,7 +39,6 @@ import {
   validateFinetuneTrainingFiles,
 } from "@composer/desktop/shared/music-finetune-training-validation";
 import type { ElevenLabsSettingsService } from "./elevenlabs-settings-service";
-import { MusicNotConfiguredError } from "./music-service";
 import type { FinetuneTrainingFile } from "./music-finetune-training-picker";
 
 export type MusicFinetuneServiceDeps = {

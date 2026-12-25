@@ -5,13 +5,11 @@ import type {
 } from "../../../shared/music-generation-schema";
 import { musicRequestIdSchema } from "../../../shared/music-generation-schema";
 import {
-  isMusicProviderFailureEnvelope,
-  MusicGenerationError,
-} from "../../../shared/music-generation-failure";
-import {
   isMusicCancelledError,
+  isMusicProviderFailureEnvelope,
   MusicCancelledError,
-} from "../../../shared/music-errors";
+  MusicGenerationError,
+} from "@composer/ai-music/errors";
 import type { ImportedAudioFile } from "../../../shared/ipc";
 import {
   isMusicInpaintConfirmationRequiredEnvelope,
@@ -46,7 +44,6 @@ import {
 export {
   isMusicCancelledError,
   MusicCancelledError,
-  MusicGenerationError,
 };
 
 export type MusicIpcOptions = {

@@ -1,8 +1,5 @@
-import {
-  LYRIA_MAX_UPLOAD_MS,
-  LYRIA_MIN_UPLOAD_MS,
-} from "@composer/desktop/shared/music-provider";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { LYRIA_MAX_UPLOAD_MS, LYRIA_MIN_UPLOAD_MS } from "@composer/ai-music/lyria-limits";
+import { MusicGenerationError } from "@composer/ai-music/errors";
 import { isTrackAudible } from "@/lib/audio/track-audible";
 import { encodeWavFromChannels } from "@/lib/audio/encode-wav";
 import type { BarRange, Project, Track } from "@composer/song";

@@ -1,12 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
+import { MusicCancelledError, MusicNotConfiguredError } from "./errors";
 import {
   buildLyriaPrompt,
   generateLyriaMusic,
   parseLyriaInteraction,
-} from "./lyria-music-service";
+} from "./lyria";
 
-describe("lyria-music-service", () => {
+describe("lyria", () => {
   it("asks for the shortest length Lyria writes when a part is shorter", () => {
     expect(
       buildLyriaPrompt({ prompt: "Warm analog pads", musicLengthMs: 16_000 }),
@@ -173,6 +174,44 @@ describe("lyria-music-service", () => {
     };
     expect(bodies).toMatchObject([wavFromLyria4, wavFromLyria4]);
     expect(song.metadata.lyriaOutputFormat).toBe("audio/wav");
+  });
+
+  it("asks nothing of Google without a key, or once it is cancelled", async () => {
+    const fetchImpl = vi.fn();
+    const input = {
+      requestId: "00000000-0000-4000-8000-000000000005",
+      prompt: "Night drive",
+      musicLengthMs: 60_000,
+      generationMode: "prompt" as const,
+    };
+    await expect(generateLyriaMusic(input, { fetch: fetchImpl })).rejects.toBeInstanceOf(
+      MusicNotConfiguredError,
+    );
+    await expect(
+      generateLyriaMusic(input, { apiKey: "key", fetch: fetchImpl, signal: AbortSignal.abort() }),
+    ).rejects.toBeInstanceOf(MusicCancelledError);
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("stops a running request when it is cancelled", async () => {
+    const controller = new AbortController();
+    const fetchImpl = vi.fn(
+      (_url: unknown, init?: RequestInit) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+        }),
+    );
+    const running = generateLyriaMusic(
+      {
+        requestId: "00000000-0000-4000-8000-000000000006",
+        prompt: "Night drive",
+        musicLengthMs: 60_000,
+        generationMode: "prompt",
+      },
+      { apiKey: "key", fetch: fetchImpl as typeof fetch, signal: controller.signal },
+    );
+    controller.abort();
+    await expect(running).rejects.toBeInstanceOf(MusicCancelledError);
   });
 
   describe("failed requests", () => {

@@ -1,8 +1,8 @@
+import { LYRIA_MAX_UPLOAD_MS, LYRIA_MIN_UPLOAD_MS } from "@composer/ai-music/lyria-limits";
 import { z } from "zod";
 
 import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
 import { musicRequestIdSchema } from "./music-generation-schema";
-import { LYRIA_MAX_UPLOAD_MS, LYRIA_MIN_UPLOAD_MS } from "./music-provider";
 
 /** 48 kHz 16-bit stereo, with room for the header. */
 const MAX_LAYER_UPLOAD_BYTES = (LYRIA_MAX_UPLOAD_MS / 1000) * 48_000 * 4 + 1024;

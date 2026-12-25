@@ -1,9 +1,9 @@
+import { MusicGenerationError } from "@composer/ai-music/errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { createInitialStore } from "@composer/song/store";
-import { MusicGenerationError } from "@/lib/music/music-ipc";
 import { executeChatTool } from "./chat-tools";
 
 const invokeMusicGenerate = vi.fn();

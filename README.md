@@ -87,7 +87,7 @@ Audio you import, record or generate is copied into `assets/`, so you can move o
 
 ## Development
 
-The app lives in `apps/desktop`, the song format and editing rules in `packages/song`, and the code that finds tempo, key, chords and notes in audio in `packages/listen`. The knobs, faders, meters and colors are in `packages/ui`. An early native audio engine is in `packages/engine`.
+The app lives in `apps/desktop`, the song format and editing rules in `packages/song`, and the code that finds tempo, key, chords and notes in audio in `packages/listen`. The code that calls Google's Lyria is in `packages/ai-music`. The knobs, faders, meters and colors are in `packages/ui`. An early native audio engine is in `packages/engine`.
 
 ```bash
 npm test

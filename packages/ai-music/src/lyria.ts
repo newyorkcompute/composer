@@ -1,22 +1,17 @@
-import { detectAudioSignature } from "@composer/desktop/shared/import-file-signatures";
-import { MusicCancelledError } from "@composer/desktop/shared/music-errors";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
 import type { MusicGenerationSuccessMetadata } from "@composer/song/music-generation-provenance";
-import {
-  LYRIA_SONG_MIN_MS,
-  LYRIA_SONG_MODEL_ID,
-} from "@composer/desktop/shared/music-provider";
 
+import { MusicCancelledError, MusicGenerationError, MusicNotConfiguredError } from "./errors";
+import { LYRIA_SONG_MIN_MS, LYRIA_SONG_MODEL_ID } from "./lyria-limits";
 import { parseLyriaLyrics } from "./lyria-lyrics";
 import { LyriaRequestError } from "./lyria-request-error";
-import { MusicNotConfiguredError, type MusicGenerationResult } from "./music-service";
+import type { MusicGenerationResult } from "./result";
 
 export const LYRIA_INTERACTIONS_URL =
   "https://generativelanguage.googleapis.com/v1beta/interactions";
 export const LYRIA_API_REVISION = "2026-05-20";
 export const LYRIA_REQUEST_TIMEOUT_MS = 300_000;
 
-export type LyriaMusicServiceDeps = {
+export type LyriaDeps = {
   apiKey?: string;
   fetch?: typeof fetch;
   signal?: AbortSignal;
@@ -75,7 +70,7 @@ export function buildLyriaPrompt(input: {
   includeDurationHint?: boolean;
   lyrics?: string;
 }): string {
-  // Lyria returns about 45 seconds or more; Composer trims to the range.
+  // Lyria returns about 45 seconds or more, so the caller cuts out shorter parts.
   const lengthMs = Math.max(input.musicLengthMs, LYRIA_SONG_MIN_MS);
   const lines = [input.prompt.trim()];
   if (input.includeDurationHint !== false) {
@@ -114,6 +109,11 @@ function createTimeoutSignal(
 
 function decodeAudio(data: string): Uint8Array {
   return Uint8Array.from(Buffer.from(data, "base64"));
+}
+
+/** Lyria can answer with another format than the one it was asked for. */
+function isWav(bytes: Uint8Array): boolean {
+  return Buffer.from(bytes.subarray(0, 12)).toString("latin1").match(/^RIFF.{4}WAVE$/s) !== null;
 }
 
 function readAudioBlock(
@@ -215,7 +215,7 @@ async function readError(
 
 export async function generateLyriaMusic(
   input: LyriaGenerateInput,
-  deps: LyriaMusicServiceDeps = {},
+  deps: LyriaDeps = {},
 ): Promise<MusicGenerationResult> {
   const apiKey = deps.apiKey?.trim();
   if (!apiKey) {
@@ -283,7 +283,7 @@ export async function generateLyriaMusic(
         provider: "lyria",
         modelId: LYRIA_SONG_MODEL_ID,
         lyriaOutputFormat:
-          detectAudioSignature(parsed.audio) === "wav"
+          isWav(parsed.audio)
             ? "audio/wav"
             : "audio/mpeg",
         providerPrompt,
@@ -310,10 +310,4 @@ export async function generateLyriaMusic(
   } finally {
     timeout.dispose();
   }
-}
-
-export function mimeTypeFromAssetPath(
-  assetPath: string,
-): "audio/mpeg" | "audio/wav" {
-  return assetPath.toLowerCase().endsWith(".wav") ? "audio/wav" : "audio/mpeg";
 }

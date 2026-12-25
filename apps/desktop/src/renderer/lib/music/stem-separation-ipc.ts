@@ -1,12 +1,10 @@
 import type { ImportedStemFile, MusicStemSeparationSuccess } from "../../../shared/music-stem-separation-schema";
 import {
-  isMusicProviderFailureEnvelope,
-  MusicGenerationError,
-} from "../../../shared/music-generation-failure";
-import {
   isMusicCancelledError,
+  isMusicProviderFailureEnvelope,
   MusicCancelledError,
-} from "../../../shared/music-errors";
+  MusicGenerationError,
+} from "@composer/ai-music/errors";
 import {
   isMusicStemSeparationConfirmationRequiredEnvelope,
   musicStemSeparationSuccessSchema,

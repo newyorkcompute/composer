@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicGenerationError } from "@composer/ai-music/errors";
 import { AssetPathError } from "./project-asset-write";
 import { StaleImportError } from "./project-service";
 

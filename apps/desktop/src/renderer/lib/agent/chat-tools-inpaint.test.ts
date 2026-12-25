@@ -13,7 +13,7 @@ import {
   executeChatTool,
   type ChatToolDeps,
 } from "@/lib/agent/chat-tools";
-import { MusicGenerationError } from "@composer/desktop/shared/music-generation-failure";
+import { MusicGenerationError } from "@composer/ai-music/errors";
 
 const { importSplicedInpaint, invokeMusicInpaint } = vi.hoisted(() => ({
   importSplicedInpaint: vi.fn(),
