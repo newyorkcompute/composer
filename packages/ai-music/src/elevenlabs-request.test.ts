@@ -60,6 +60,13 @@ describe("requests to ElevenLabs", () => {
     expect(fetchMusic).toHaveBeenCalledTimes(2);
   });
 
+  it("does not wait for a rate limit that lasts longer than it may wait", async () => {
+    fetchMusic.mockResolvedValueOnce(failure(429, { "retry-after": "90" }));
+    await expect(request("compose")).rejects.toThrow("Try again in 90 seconds.");
+    expect(sleep).not.toHaveBeenCalled();
+    expect(fetchMusic).toHaveBeenCalledOnce();
+  });
+
   it("gives up after four rate limits, and says when to try again", async () => {
     fetchMusic.mockImplementation(async () =>
       failure(429, { "retry-after": "1", "request-id": "request-1" }),

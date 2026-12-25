@@ -12,9 +12,9 @@ export default defineConfig({
       reportsDirectory: "./coverage",
       reporter: ["text", "text-summary", "html", "json-summary", "lcov"],
       include: ["src/**/*.ts"],
-      exclude: ["src/**/*.test.ts", "src/index.ts"],
-      // Floor from the run that added the ElevenLabs stream reader.
-      thresholds: { lines: 88, statements: 88, functions: 95, branches: 78 },
+      exclude: ["src/**/*.test.ts", "src/**/*.test-helpers.ts", "src/index.ts"],
+      // Floor from the run that trimmed the ElevenLabs stream reader.
+      thresholds: { lines: 89, statements: 89, functions: 95, branches: 78 },
     },
   },
 });

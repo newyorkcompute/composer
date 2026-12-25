@@ -45,6 +45,15 @@ describe("elevenlabs-stream-error", () => {
     expect(JSON.stringify(details)).not.toContain(API_KEY);
   });
 
+  it("says when a corrected plan can't be used", () => {
+    expect(
+      parseDetailedStreamProviderError({
+        message: "Invalid composition plan",
+        composition_plan_suggestion: { chunks: [{ text: "No length" }] },
+      }),
+    ).toMatchObject({ compositionPlanSuggestionUnusable: true });
+  });
+
   it("bounds extracted fields and omits non-allowlisted payload keys", () => {
     const details = parseDetailedStreamProviderError({
       message: "quota exceeded",

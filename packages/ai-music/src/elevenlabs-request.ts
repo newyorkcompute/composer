@@ -2,7 +2,6 @@ import { MusicCancelledError, MusicGenerationError } from "./errors";
 import {
   formatMusicProviderErrorMessage,
   type MusicProviderDiagnostics,
-  musicProviderFailureDetailsFromDiagnostics,
   parseMusicProviderDiagnostics,
 } from "./elevenlabs-diagnostics";
 import {
@@ -14,10 +13,7 @@ import {
 } from "./elevenlabs-retry";
 
 function responseError(diagnostics: MusicProviderDiagnostics): MusicGenerationError {
-  return new MusicGenerationError(
-    formatMusicProviderErrorMessage(diagnostics),
-    musicProviderFailureDetailsFromDiagnostics(diagnostics),
-  );
+  return new MusicGenerationError(formatMusicProviderErrorMessage(diagnostics), diagnostics);
 }
 
 function createFetchAbortSignal(

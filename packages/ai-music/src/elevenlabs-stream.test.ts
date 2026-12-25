@@ -9,11 +9,10 @@ import {
 import { MAX_DETAILED_STREAM_WAVEFORM_SAMPLES } from "@composer/song/music-generation-provenance";
 import {
   consumeDetailedMusicStream,
-  createDetailedStreamAccumulatorWithFeed,
-  encodeNdjsonEvent,
-  encodeSseFrame,
+  createDetailedStreamAccumulator,
   mergeDetailedStreamProviderSongId,
 } from "./elevenlabs-stream";
+import { encodeNdjsonEvent, encodeSseFrame } from "./elevenlabs-stream.test-helpers";
 
 function splitEvery(value: string, size: number): Uint8Array[] {
   const chunks: Uint8Array[] = [];
@@ -50,7 +49,7 @@ function completionFrame() {
 }
 
 function feedString(
-  accumulator: ReturnType<typeof createDetailedStreamAccumulatorWithFeed>,
+  accumulator: ReturnType<typeof createDetailedStreamAccumulator>,
   value: string,
   chunkSize = 1024,
 ): void {
@@ -92,7 +91,7 @@ describe("elevenlabs-stream", () => {
       completionFrame(),
     ].join("");
 
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulator();
     feedString(accumulator, payload, 3);
     accumulator.finish();
 
@@ -117,7 +116,7 @@ describe("elevenlabs-stream", () => {
       encodeNdjsonEvent({ event: "completed" }),
     ].join("");
 
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulator();
     feedString(accumulator, payload, 5);
     accumulator.finish();
 
@@ -139,7 +138,7 @@ describe("elevenlabs-stream", () => {
       completionFrame(),
     ].join("");
 
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulator();
     feedString(accumulator, payload);
     accumulator.finish();
 
@@ -147,7 +146,7 @@ describe("elevenlabs-stream", () => {
     expect(accumulator.finalize()).toEqual(audio);
   });
 
-  it("counts unknown well-formed events without failing", () => {
+  it("skips unknown well-formed events", () => {
     const audio = Uint8Array.from([1]);
     const payload = [
       encodeSseFrame({
@@ -158,16 +157,15 @@ describe("elevenlabs-stream", () => {
       completionFrame(),
     ].join("");
 
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulator();
     feedString(accumulator, payload);
     accumulator.finish();
 
-    expect(accumulator.unknownEventCount).toBe(1);
     expect(accumulator.finalize()).toEqual(audio);
   });
 
   it("rejects malformed recognized audio events and invalid base64", () => {
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulator();
     expect(() => {
       feedString(
         accumulator,
@@ -181,7 +179,7 @@ describe("elevenlabs-stream", () => {
       accumulator.finish();
     }).toThrow(/invalid stream audio/i);
 
-    const badPadding = createDetailedStreamAccumulatorWithFeed();
+    const badPadding = createDetailedStreamAccumulator();
     expect(() => {
       feedString(
         badPadding,
@@ -208,7 +206,7 @@ describe("elevenlabs-stream", () => {
       line.repeat(repeatCount)
       + audioChunkEvent(Uint8Array.from([1]))
       + completionFrame();
-    const accumulator = createDetailedStreamAccumulatorWithFeed({ maxLineBytes });
+    const accumulator = createDetailedStreamAccumulator({ maxLineBytes });
     feedString(accumulator, payload, 16_384);
     accumulator.finish();
 
@@ -227,7 +225,7 @@ describe("elevenlabs-stream", () => {
     expect(lineBytes).toBeLessThanOrEqual(MAX_DETAILED_STREAM_LINE_BYTES);
     expect((dataLine ?? "").length).toBeLessThanOrEqual(MAX_DETAILED_STREAM_JSON_CHARS);
 
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulator();
     feedString(accumulator, payload, 16_384);
     accumulator.finish();
 
@@ -249,7 +247,7 @@ describe("elevenlabs-stream", () => {
     const firstChunk = payload.slice(0, splitAt);
     const secondChunk = payload.slice(splitAt);
 
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulator();
     accumulator.feed(new TextEncoder().encode(firstChunk));
     accumulator.feed(new TextEncoder().encode(secondChunk));
     accumulator.finish();
@@ -260,7 +258,7 @@ describe("elevenlabs-stream", () => {
   it("rejects oversized complete lines and multibyte lines by UTF-8 byte length", () => {
     const maxLineBytes = 64 * 1024;
     const oversizedCompleteLine = `data: ${"a".repeat(maxLineBytes)}\n`;
-    const completeLineAccumulator = createDetailedStreamAccumulatorWithFeed({
+    const completeLineAccumulator = createDetailedStreamAccumulator({
       maxLineBytes,
     });
     expect(() => {
@@ -274,7 +272,7 @@ describe("elevenlabs-stream", () => {
       maxLineBytes,
     );
     expect(multibyteLine.length - 1).toBeLessThan(maxLineBytes);
-    const multibyteAccumulator = createDetailedStreamAccumulatorWithFeed({
+    const multibyteAccumulator = createDetailedStreamAccumulator({
       maxLineBytes,
     });
     expect(() => {
@@ -287,14 +285,14 @@ describe("elevenlabs-stream", () => {
     const oversizedChunk = new TextEncoder().encode(
       "data: " + "a".repeat(maxLineBytes),
     );
-    const singleChunkAccumulator = createDetailedStreamAccumulatorWithFeed({
+    const singleChunkAccumulator = createDetailedStreamAccumulator({
       maxLineBytes,
     });
     expect(() => {
       singleChunkAccumulator.feed(oversizedChunk);
     }).toThrow(/oversized stream line/i);
 
-    const dripAccumulator = createDetailedStreamAccumulatorWithFeed({
+    const dripAccumulator = createDetailedStreamAccumulator({
       maxLineBytes,
     });
     const payload = "data: " + "a".repeat(maxLineBytes);
@@ -349,7 +347,7 @@ describe("elevenlabs-stream", () => {
   it("enforces parser bounds for lines, frames, events, and json", () => {
     const maxLineBytes = 64 * 1024;
     const longLine = `data: ${"a".repeat(maxLineBytes + 1)}`;
-    const lineAccumulator = createDetailedStreamAccumulatorWithFeed({ maxLineBytes });
+    const lineAccumulator = createDetailedStreamAccumulator({ maxLineBytes });
     expect(() => {
       feedString(lineAccumulator, `${longLine}\n\n`);
       lineAccumulator.finish();
@@ -362,7 +360,7 @@ describe("elevenlabs-stream", () => {
       "",
       "",
     ].join("\n");
-    const frameAccumulator = createDetailedStreamAccumulatorWithFeed({
+    const frameAccumulator = createDetailedStreamAccumulator({
       maxLineBytes: maxFrameBytes,
       maxFrameBytes,
     });
@@ -371,7 +369,7 @@ describe("elevenlabs-stream", () => {
       frameAccumulator.finish();
     }).toThrow(/oversized stream frame/i);
 
-    const jsonAccumulator = createDetailedStreamAccumulatorWithFeed({
+    const jsonAccumulator = createDetailedStreamAccumulator({
       maxJsonChars: 32,
     });
     expect(() => {
@@ -393,7 +391,7 @@ describe("elevenlabs-stream", () => {
       });
     }
     manyEvents += `${audioChunkEvent(Uint8Array.from([1]))}${completionFrame()}`;
-    const eventsAccumulator = createDetailedStreamAccumulatorWithFeed({
+    const eventsAccumulator = createDetailedStreamAccumulator({
       maxEvents: 3,
     });
     expect(() => {
@@ -404,7 +402,7 @@ describe("elevenlabs-stream", () => {
 
   it("rejects oversized encoded audio chunks and decoded totals", () => {
     const oversizedChunk = "A".repeat(12);
-    const chunkAccumulator = createDetailedStreamAccumulatorWithFeed({
+    const chunkAccumulator = createDetailedStreamAccumulator({
       maxBase64ChunkChars: 8,
     });
     expect(() => {
@@ -421,7 +419,7 @@ describe("elevenlabs-stream", () => {
       chunkAccumulator.finish();
     }).toThrow(/oversized stream audio/i);
 
-    const badPadding = createDetailedStreamAccumulatorWithFeed();
+    const badPadding = createDetailedStreamAccumulator();
     expect(() => {
       feedString(
         badPadding,
@@ -436,7 +434,7 @@ describe("elevenlabs-stream", () => {
       badPadding.finish();
     }).toThrow(/invalid stream audio/i);
 
-    const totalAccumulator = createDetailedStreamAccumulatorWithFeed({
+    const totalAccumulator = createDetailedStreamAccumulator({
       maxDecodedAudioBytes: 3,
     });
     expect(() => {
@@ -455,7 +453,7 @@ describe("elevenlabs-stream", () => {
       "[DONE]\n",
     ].join("");
 
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulator();
     feedString(accumulator, payload);
     accumulator.finish();
 
@@ -492,7 +490,7 @@ describe("elevenlabs-stream", () => {
       completionFrame(),
     ].join("");
 
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulator();
     feedString(accumulator, payload);
     accumulator.finish();
 
@@ -520,7 +518,7 @@ describe("elevenlabs-stream", () => {
       completionFrame(),
     ].join("");
 
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulator();
     feedString(accumulator, payload);
     accumulator.finish();
 
@@ -596,7 +594,7 @@ describe("elevenlabs-stream", () => {
       completionFrame(),
     ].join("");
 
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulator();
     feedString(accumulator, payload);
     accumulator.finish();
 
@@ -702,7 +700,7 @@ describe("elevenlabs-stream", () => {
 
   it("rejects completion when decoded audio bytes are zero", () => {
     const payload = completionFrame();
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulator();
     feedString(accumulator, payload);
     expect(() => accumulator.finish()).toThrow(/empty or invalid/i);
   });
@@ -718,7 +716,7 @@ describe("elevenlabs-stream", () => {
     ],
     ["song_id", { song_id: 7 }],
   ])("keeps the paid song when its %s can't be read", (event, payload) => {
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulator();
     feedString(
       accumulator,
       `${encodeSseFrame({ event, data: JSON.stringify(payload) })}${audioChunkEvent(
@@ -726,12 +724,11 @@ describe("elevenlabs-stream", () => {
       )}${completionFrame()}`,
     );
     accumulator.finish();
-    expect(accumulator.unknownEventCount).toBe(1);
     expect(accumulator.finalize()).toEqual(Uint8Array.from([1, 2]));
   });
 
   it("ignores feed chunks after cancel", () => {
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
+    const accumulator = createDetailedStreamAccumulator();
     feedString(accumulator, audioChunkEvent(Uint8Array.from([1])));
     accumulator.cancel();
     expect(() => accumulator.feed(new Uint8Array([9, 9]))).not.toThrow();
@@ -756,5 +753,30 @@ describe("elevenlabs-stream", () => {
       name: "MusicGenerationError",
       message: "ElevenLabs music generation timed out.",
     });
+  });
+
+  it("forgets the id of a frame without data", () => {
+    const frame = (byte: number) => audioChunkEvent(Uint8Array.from([byte]));
+    const accumulator = createDetailedStreamAccumulator();
+    feedString(accumulator, `id: 7\n\n${frame(1)}id: 7\n\n${frame(2)}${completionFrame()}`);
+    accumulator.finish();
+    expect(accumulator.finalize()).toEqual(Uint8Array.from([1, 2]));
+  });
+
+  it.each([
+    ["AQ", true],
+    ["AQI", true],
+    ["AQ==", true],
+    ["AQ=", false],
+    ["AQIDB", false],
+    ["==", false],
+  ])("reads base64 with or without its padding: %s", (audio, valid) => {
+    const feed = () =>
+      feedString(
+        createDetailedStreamAccumulator(),
+        encodeSseFrame({ event: "audio_chunk", data: JSON.stringify({ audio_base64: audio }) }),
+      );
+    if (valid) expect(feed).not.toThrow();
+    else expect(feed).toThrow("invalid stream audio");
   });
 });
