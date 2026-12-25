@@ -171,6 +171,7 @@ describe("a chat turn", () => {
   async function runTurn(
     messages: AgentStreamRequest["messages"],
     setup: Setup = { gemini: true },
+    project = DEMO_PROJECT,
   ) {
     const sent: AgentChunkEnvelope[] = [];
     await new AgentService({
@@ -180,7 +181,7 @@ describe("a chat turn", () => {
         requestId: "r",
         chatId: "c",
         messages,
-        context: buildCompactProjectContext(DEMO_PROJECT),
+        context: buildCompactProjectContext(project),
       },
       { send: (envelope) => sent.push(envelope) },
     );
@@ -302,10 +303,10 @@ describe("a chat turn", () => {
         block_binding: { prefix_mismatch_behavior: "drop_block" },
       },
     });
-    // Only the part that never changes is cached.
-    expect(body.system).toHaveLength(2);
-    expect(body.system[0].cache_control).toEqual({ type: "ephemeral" });
-    expect(body.system[1].cache_control).toBeUndefined();
+    // On the instructions and the last two messages from the user, not on the project
+    // snapshot, which costs extra to store and is out of date after the next edit.
+    expect(JSON.stringify(body).split('"cache_control"')).toHaveLength(4);
+    expect(body.messages.at(-1).content.at(-1).cache_control).toBeUndefined();
     for (const { name, input_schema } of body.tools) {
       // Claude rejects a tool whose input is not a plain object.
       expect(input_schema.type, name).toBe("object");
@@ -324,6 +325,83 @@ describe("a chat turn", () => {
         input: { key: "A" },
       }),
     );
+  });
+
+  describe("after an edit", () => {
+    const reply = {
+      id: "2",
+      role: "assistant" as const,
+      parts: [{ type: "text" as const, text: "Done." }],
+    };
+    const MARK = /,"(?:cache_control|prompt_cache_breakpoint)":\{[^}]*\}/g;
+
+    /** What a provider reads, in the order it reads it. */
+    function promptOf(body: Record<string, unknown>): string {
+      const { tools, system, systemInstruction, input, messages, contents } = body;
+      return JSON.stringify([tools, system ?? systemInstruction, input ?? messages ?? contents]);
+    }
+
+    it.each([
+      ["openai", { openAi: true }],
+      ["anthropic", { claude: true }],
+      ["gemini", { gemini: true }],
+    ] as const)("repeats the conversation to %s word for word", async (_id, setup) => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      fetchMock.mockImplementation(async () => new Response("{}", { status: 400 }));
+      await runTurn([ask], setup);
+      await runTurn([ask, reply, { ...ask, id: "3" }], setup, { ...DEMO_PROJECT, tempo: 97 });
+
+      const [first, second] = fetchMock.mock.calls.map(([, init]) =>
+        promptOf(JSON.parse(String(init!.body))),
+      );
+      const stable = first!.replace(MARK, "").split("<project_snapshot>\\n")[0]!;
+      expect(stable).toContain("Set the key to A");
+      const beforeSnapshot = stable.slice(0, stable.lastIndexOf("Set the key to A") + 16);
+      expect(second!.replace(MARK, "").startsWith(beforeSnapshot)).toBe(true);
+      expect(second!.split("<project_snapshot>\\n")).toHaveLength(2);
+      expect(second).toContain("Tempo: 97 BPM");
+    });
+
+    it.each([
+      ["openai", { openAi: true }],
+      ["anthropic", { claude: true }],
+      ["gemini", { gemini: true }],
+    ] as const)("shows %s the project after the tool call that changed it", async (_id, setup) => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      fetchMock.mockImplementation(async () => new Response("{}", { status: 400 }));
+      const call = {
+        id: "2",
+        role: "assistant" as const,
+        parts: [
+          {
+            type: "tool-setTempo" as const,
+            toolCallId: "call-1",
+            state: "output-available" as const,
+            input: { tempo: 97 },
+            output: { status: "tempo-changed" },
+          },
+        ],
+      };
+      await runTurn([ask, call], setup, { ...DEMO_PROJECT, tempo: 97 });
+      const prompt = promptOf(JSON.parse(String(fetchMock.mock.calls[0]![1]!.body)));
+      const result = prompt.lastIndexOf("tempo-changed");
+      expect(result).toBeGreaterThan(prompt.lastIndexOf("Set the key to A"));
+      expect(prompt.lastIndexOf("Tempo: 97 BPM")).toBeGreaterThan(result);
+      expect(prompt.split("Tempo: 97 BPM")).toHaveLength(2);
+    });
+
+    it("marks what OpenAI should store, but not for another endpoint", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      fetchMock.mockImplementation(async () => new Response("{}", { status: 400 }));
+      const messages = [ask, reply, { ...ask, id: "3" }];
+      await runTurn(messages, { openAi: true });
+      await runTurn(messages, { openAi: true, openAiBaseURL: "http://localhost:1234/v1" });
+
+      const [openAi, other] = fetchMock.mock.calls.map(([, init]) => String(init!.body));
+      // OpenAI takes four at most, and adds one at the end by itself.
+      expect(openAi!.split('"prompt_cache_breakpoint"')).toHaveLength(4);
+      expect(other).not.toContain("prompt_cache_breakpoint");
+    });
   });
 
   it("shows Google's reason for a failure without the key", async () => {

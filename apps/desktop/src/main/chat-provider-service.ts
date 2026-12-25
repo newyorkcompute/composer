@@ -13,6 +13,7 @@ import {
   type ChatModelOption,
   type ChatProviderId,
 } from "@composer/desktop/shared/chat-provider";
+import { DEFAULT_OPENAI_BASE_URL } from "@composer/desktop/shared/openai-settings";
 
 import {
   ANTHROPIC_BASE_URL,
@@ -26,9 +27,17 @@ import {
   type OpenAiSettingsService,
 } from "./openai-settings-service";
 
+type ProviderOptions = Parameters<typeof streamText>[0]["providerOptions"];
+
 export interface ChatModel {
   model: LanguageModel;
-  providerOptions?: Parameters<typeof streamText>[0]["providerOptions"];
+  providerOptions?: ProviderOptions;
+  /**
+   * Goes on the end of a stretch that later requests repeat, so the provider stores
+   * it and rereads it cheaply. Gemini needs no mark. Claude takes four per request, and
+   * OpenAI three.
+   */
+  cachePoint?: ProviderOptions;
   /** Removes the API key from text that is logged or shown. */
   redact(text: string): string;
 }
@@ -124,12 +133,13 @@ export class ChatProviderService {
           effort: "medium",
           thinking: {
             type: "adaptive",
-            // Claude can reject its earlier thinking once the instructions change, and
-            // ours describe the project, which every edit changes. This drops it instead.
+            // Claude can reject its earlier thinking once anything before it changes, and
+            // the project snapshot does with every edit. This drops it instead.
             blockBinding: { prefixMismatchBehavior: "drop_block" },
           },
         },
       },
+      cachePoint: { anthropic: { cacheControl: { type: "ephemeral" } } },
       redact: (text) => redactSensitiveText(text, apiKey),
     };
   }
@@ -138,6 +148,10 @@ export class ChatProviderService {
     const config = await this.deps.openAi.resolveConfig();
     return {
       model: createOpenAiProviderFromConfig(config)(modelId),
+      // Another endpoint may reject a request with a mark it does not know.
+      ...(config.baseURL === DEFAULT_OPENAI_BASE_URL && {
+        cachePoint: { openai: { promptCacheBreakpoint: { mode: "explicit" } } },
+      }),
       redact: (text) => redactSensitiveText(text, config.apiKey, config.baseURL),
     };
   }

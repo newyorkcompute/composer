@@ -108,11 +108,9 @@ describe("AgentService", () => {
 
     expect(streamText).toHaveBeenCalledWith(
       expect.objectContaining({
-        instructions: expect.arrayContaining([
-          expect.objectContaining({
-            content: expect.stringContaining("Google Lyria"),
-          }),
-        ]),
+        instructions: expect.objectContaining({
+          content: expect.stringContaining("Google Lyria"),
+        }),
       }),
     );
   });
