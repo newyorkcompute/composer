@@ -43,6 +43,16 @@
       ],
       "cache": true
     },
+    "test-changed": {
+      "inputs": [
+        "default",
+        "^production",
+        {
+          "runtime": "git merge-base HEAD origin/main"
+        }
+      ],
+      "cache": true
+    },
     "test-coverage": {
       "inputs": [
         "default",

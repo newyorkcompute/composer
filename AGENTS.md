@@ -25,7 +25,7 @@ GitHub does not enforce any of this, so check it yourself.
 Run tasks from the repo root with `npm run <task>`: `dev`, `test`, `typecheck`, `lint`, `knip`, `doctor:changed`. Checks run in stages, to save CI minutes:
 
 - **Commit:** lint on the staged files.
-- **Push:** `typecheck`, `knip`, `doctor:changed`, which blocks new React Doctor warnings, and `test:changed`, which runs the tests related to your changes.
+- **Push:** `typecheck`, `knip`, `doctor:changed`, which blocks new React Doctor warnings, and `test:changed`, which runs the tests related to your changes. Checks that passed on the same files are not run again.
 - **Pull request:** lint, the push checks, all unit tests and the song tests. This is what a merge waits for, because hooks can be skipped.
 - **Nightly on `main`, if it changed:** everything, plus `test:coverage`, which fails below the limits in each project's `vitest.config.ts`, and `audit:ui`. Merges to `main` don't start a run of their own.
 
