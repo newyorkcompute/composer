@@ -10,6 +10,12 @@
   // Agent skills are standalone scripts, mostly copied from elsewhere.
   "ignore": [".agents/**"],
   "workspaces": {
+    ".": {
+      // The runner loads the cases by folder name and copies the stand-in for GitHub.
+      "entry": ["evals/run.mjs", "evals/github-stand-in.mjs", "evals/cases/*/case.mjs"],
+      // Runs the `--jq` option of the stand-in.
+      "ignoreBinaries": ["jq"]
+    },
     "apps/desktop": {
       // The shadcn components are a kit: parts the app doesn't use yet are fine.
       // Knip doesn't read index.html, so it can't find globals.css on its own.
