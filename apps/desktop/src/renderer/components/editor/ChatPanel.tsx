@@ -12,6 +12,8 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { ChatRequest } from "@/lib/agent/chat-request";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
+import { useDictation } from "@/hooks/useDictation";
+import { dictationProvider } from "../../../shared/dictation";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
 import { ChatErrorBar } from "./ChatErrorBar";
 import { ChatMessageLog } from "./ChatMessageLog";
@@ -26,6 +28,8 @@ import {
 import { ChatPanelPlanSections } from "./ChatPanelPlanSections";
 
 export interface ChatPanelProps {
+  /** The panel stays mounted while it is hidden. */
+  isOpen?: boolean;
   /** Set when the user chose "Generate audio here" on a track lane. */
   audioTarget: AudioGenerationTarget | null;
   /** Set when the user chose "Regenerate selection" on an audio clip. */
@@ -47,6 +51,7 @@ export interface ChatPanelProps {
 
 /** Memoized so that zooming the arrangement does not redraw it. */
 export const ChatPanel = memo(function ChatPanel({
+  isOpen = true,
   audioTarget,
   audioInpaintTarget,
   audioReferenceConditioningTarget,
@@ -114,6 +119,15 @@ export const ChatPanel = memo(function ChatPanel({
     }
     promptRef.current?.focus();
   };
+  const dictation = useDictation({
+    isAvailable: agentStatus != null && dictationProvider(agentStatus) !== null,
+    isChatOpen: isOpen,
+    names: viewModel.store.committed.tracks.map(({ name }) => name),
+    onText: (text) => {
+      viewModel.setPrompt((typed) => (typed.trim() ? `${typed.trimEnd()} ${text}` : text));
+      promptRef.current?.focus();
+    },
+  });
   const { undone } = viewModel;
   const handleGoBack = async (messageId: string, text: string) => {
     if (await viewModel.goBackTo(messageId)) handleEdit(text);
@@ -194,6 +208,14 @@ export const ChatPanel = memo(function ChatPanel({
         />
       )}
 
+      {dictation.error && (
+        <ChatErrorBar
+          message={dictation.error}
+          onRetry={dictation.retry}
+          onDismiss={dictation.clearError}
+        />
+      )}
+
       <ChatPanelPlanSections
         canOpenAvailableChatDraft={viewModel.canOpenAvailableChatDraft}
         planUnsupportedMessage={viewModel.planUnsupportedMessage}
@@ -221,6 +243,7 @@ export const ChatPanel = memo(function ChatPanel({
 
       <ChatPanelComposerForm
         promptRef={promptRef}
+        dictation={dictation}
         prompt={viewModel.prompt}
         inputDisabled={inputDisabled}
         agentSendBlocked={agentSendBlocked}

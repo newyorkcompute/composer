@@ -28,6 +28,7 @@ Most AI music tools make one clip, and then you're stuck with it. Composer is a 
 - **Keep every take:** say "try again" or "less busy" and switch between versions while the song plays, at matched loudness.
 - **Change only some bars:** regenerate the bars you select and leave the rest of the clip alone.
 - **Ask what it hears:** Gemini listens to the bars you select and tells you the chords, or what is missing.
+- **Say it instead:** press the microphone in the chat box, speak, and your words appear there to check and send. Needs an OpenAI or Gemini key.
 - **Go back:** return the song to how it was before any of your last 50 chat requests.
 
 ### Work with your own audio

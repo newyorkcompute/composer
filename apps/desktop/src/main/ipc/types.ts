@@ -6,6 +6,7 @@ import type { AppearanceSetting } from "../appearance-setting";
 import type { ChatProviderService } from "../chat-provider-service";
 import type { AudioListeningService } from "../audio-listening-service";
 import type { ChatStore } from "../chat-store";
+import type { DictationService } from "../dictation-service";
 import type { EditorMcpServer } from "../mcp/editor-mcp-server";
 import type { RendererEditorToolBridge } from "../mcp/renderer-tool-bridge";
 import type { ElevenLabsSettingsService } from "../elevenlabs-settings-service";
@@ -47,6 +48,7 @@ export interface RegisterIpcHandlersDeps {
   musicProviders: MusicProviderRegistry;
   chatProvider: ChatProviderService;
   audioListening: AudioListeningService;
+  dictation: DictationService;
   openAiSettings: OpenAiSettingsService;
   finetuneService: MusicFinetuneService;
   finetuneSelection: MusicFinetuneSelectionService;

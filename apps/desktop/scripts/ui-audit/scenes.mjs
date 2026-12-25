@@ -230,6 +230,12 @@ export const SCENES = [
     shows: find("button", "Hide Composer"),
   },
   {
+    id: "dictation",
+    open: (page) => press(page, "button", "Dictate"),
+    shows: find("button", "Finish dictation"),
+    close: (page) => press(page, "button", "Cancel dictation"),
+  },
+  {
     id: "chat-went-back",
     // The audit's key is not real, so the request is stopped instead of answered.
     open: async (page) => {

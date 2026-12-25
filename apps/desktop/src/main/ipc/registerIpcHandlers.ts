@@ -2,6 +2,7 @@ import { createTrustedWindow } from "./trusted-window";
 import { registerAgentIpcHandlers } from "./registerAgentIpcHandlers";
 import { registerChatIpcHandlers } from "./registerChatIpcHandlers";
 import { registerCloseIpcHandlers } from "./registerCloseIpcHandlers";
+import { registerDictationIpcHandlers } from "./registerDictationIpcHandlers";
 import { registerImportExportIpcHandlers } from "./registerImportExportIpcHandlers";
 import { registerMusicFinetuneIpcHandlers } from "./registerMusicFinetuneIpcHandlers";
 import { registerMcpIpcHandlers } from "./registerMcpIpcHandlers";
@@ -16,6 +17,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
   const trustedWindow = createTrustedWindow(deps.getMainWindow);
 
   registerAgentIpcHandlers(trustedWindow, deps.agentService);
+  registerDictationIpcHandlers(trustedWindow, deps.dictation);
   registerMusicIpcHandlers(
     trustedWindow,
     deps.projectService,

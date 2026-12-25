@@ -21,6 +21,8 @@ import { ChatMarkdown } from "./ChatMarkdown";
 import { ChatMessageActions } from "./ChatMessageActions";
 import { ChatToolStep } from "./ChatToolStep";
 import { ChatContextChips } from "./ChatContextChips";
+import { DictateButton, DictationBar } from "./ChatDictation";
+import type { Dictation } from "@/hooks/useDictation";
 
 export function AssistantMessageParts({
   message,
@@ -120,6 +122,7 @@ export function UserMessageBubble({
 
 interface ChatPanelComposerFormProps {
   promptRef?: Ref<HTMLTextAreaElement>;
+  dictation: Dictation;
   prompt: string;
   inputDisabled: boolean;
   agentSendBlocked: boolean;
@@ -146,6 +149,7 @@ interface ChatPanelComposerFormProps {
 
 export function ChatPanelComposerForm({
   promptRef,
+  dictation,
   prompt,
   inputDisabled,
   agentSendBlocked,
@@ -218,31 +222,34 @@ export function ChatPanelComposerForm({
             }
           }}
         />
-        <div className="editor-composer-bar">
-          {modelPicker}
-          {isBusy ? (
-            <Button
-              type="button"
-              variant="outline"
-              size="icon-sm"
-              className="ms-auto"
-              onClick={onStop}
-              aria-label="Stop generation"
-            >
-              <Square size={14} />
-            </Button>
-          ) : (
-            <Button
-              type="submit"
-              size="icon-sm"
-              className="ms-auto"
-              disabled={!prompt.trim() || inputDisabled}
-              aria-label="Send message"
-            >
-              <ArrowUp size={14} />
-            </Button>
-          )}
-        </div>
+        {dictation.status === "listening" || dictation.status === "transcribing" ? (
+          <DictationBar dictation={dictation} />
+        ) : (
+          <div className="editor-composer-bar">
+            {modelPicker}
+            <DictateButton dictation={dictation} disabled={agentSendBlocked} />
+            {isBusy ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon-sm"
+                onClick={onStop}
+                aria-label="Stop generation"
+              >
+                <Square size={14} />
+              </Button>
+            ) : (
+              <Button
+                type="submit"
+                size="icon-sm"
+                disabled={!prompt.trim() || inputDisabled}
+                aria-label="Send message"
+              >
+                <ArrowUp size={14} />
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </form>
   );

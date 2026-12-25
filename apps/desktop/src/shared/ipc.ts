@@ -26,6 +26,7 @@ import type {
 } from "./agent-chat";
 import { AGENT_IPC_CHANNELS } from "./agent-chat";
 import type { LoadedChat, StoredChat } from "./chat-file";
+import type { DictationRequest } from "./dictation";
 import type {
   McpServerStatus,
   McpToolCallRequest,
@@ -73,6 +74,7 @@ import type {
 
 export const IPC_CHANNELS = {
   ...AGENT_IPC_CHANNELS,
+  dictationTranscribe: "dictation:transcribe",
   musicGenerate: "music:generate",
   musicInpaint: "music:inpaint",
   musicExtend: "music:extend",
@@ -264,6 +266,10 @@ export interface ComposerDesktopApi {
     abort(requestId: string): Promise<void>;
     status(): Promise<AgentStatus>;
     onChunk(listener: (envelope: AgentChunkEnvelope) => void): () => void;
+  };
+  dictation: {
+    /** Uploads speech and returns its words, or an empty text if there were none. */
+    transcribe(request: DictationRequest): Promise<string>;
   };
   music: {
     generate(

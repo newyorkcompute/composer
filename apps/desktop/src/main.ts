@@ -15,6 +15,7 @@ import { appMetadata } from "./app-metadata";
 import { AppearanceSetting } from "./main/appearance-setting";
 import { AgentService } from "./main/agent-service";
 import { AudioListeningService } from "./main/audio-listening-service";
+import { DictationService } from "./main/dictation-service";
 import { AnthropicSettingsService } from "./main/anthropic-settings-service";
 import { ApiKeyCredentialStore } from "./main/api-key-credential-store";
 import { ChatModelSelectionStore } from "./main/chat-model-selection-store";
@@ -613,6 +614,11 @@ async function start(): Promise<void> {
     musicProviders,
     chatProvider,
     audioListening: new AudioListeningService(geminiSettingsService),
+    dictation: new DictationService({
+      chatProvider,
+      openAi: openAiSettingsService,
+      gemini: geminiSettingsService,
+    }),
     openAiSettings: openAiSettingsService,
     finetuneService,
     finetuneSelection: finetuneSelectionService,

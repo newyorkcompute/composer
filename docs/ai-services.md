@@ -13,6 +13,12 @@ One menu in the message box picks the chat model and the music service. It lists
 
 Listening to your audio always uses Gemini, whichever chat model you pick, and includes vocals. Gemini can mishear, and does not notice wrong notes or bad timing.
 
+### Dictation
+
+The microphone in the message box turns up to five minutes of speech into text, for you to check before you send it. OpenAI (`gpt-transcribe`) or Gemini (`gemini-transcribe-1`) does this, whichever answers the chat. Claude can't, so with a Claude model Composer uses one of those two if it has a key.
+
+The recording is uploaded when you press the check mark, along with the names of your tracks so that they are spelled right. Cancel uploads nothing, and neither does a recording without sound. Both services charge less than one cent a minute.
+
 ## Music
 
 Until you pick Lyria or ElevenLabs, Composer uses whichever has a key, and Lyria if both do. If the one you picked can't do a job, such as splitting stems with Lyria, Composer uses the other one when it has a key. Each finished step in chat says which service made it, with the price where it is published.
@@ -34,7 +40,7 @@ Everything the chat makes or changes lands right on the timeline, with undo. A n
 
 ## Uploads and cost
 
-- Chat asks before it uploads your audio.
+- Chat asks before it uploads your audio. Dictation uploads your speech when you finish it.
 - Generating from a prompt costs money too, but starts without asking. Google charges $0.10 for each Lyria request, however short the part, and a layer takes two.
 - Tracks named as vocals are left out of layer uploads, because Lyria rejects vocals.
 - A Lyria song with vocals can be edited again and again, as long as Google keeps its editing session: 55 days at most, 1 day on the free plan. Parts of 30 seconds or less from before Composer used Lyria 4 for them have no session, so with vocals they can only be made again as a new take.
