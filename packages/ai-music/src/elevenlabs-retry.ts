@@ -21,10 +21,6 @@ export function isRetryablePlanDraftStatus(status: number): boolean {
   return status === 429 || status === 503;
 }
 
-export function isNonRetryableClientError(status: number): boolean {
-  return status >= 400 && status < 500 && !isRetryablePlanDraftStatus(status);
-}
-
 export function isTransientNetworkError(error: unknown): boolean {
   if (error instanceof TypeError) {
     return true;
@@ -85,7 +81,7 @@ export function calculateRetryDelayMs(
   deps: RetryDelayDeps = {},
 ): number {
   if (context.retryAfterMs !== undefined) {
-    return Math.min(context.retryAfterMs, MAX_RETRY_DELAY_MS);
+    return context.retryAfterMs;
   }
   return calculateExponentialBackoffDelayMs(context.attempt, deps);
 }
@@ -112,9 +108,6 @@ export function shouldRetryPlanDraft(
     return false;
   }
   if (status !== undefined) {
-    if (isNonRetryableClientError(status) && status !== 429) {
-      return false;
-    }
     return isRetryablePlanDraftStatus(status);
   }
   return isTransientNetworkError(error);

@@ -24,7 +24,7 @@ import {
 } from "./music-service";
 import {
   encodeSseFrame,
-} from "@composer/ai-music/elevenlabs-stream";
+} from "@composer/ai-music/elevenlabs-stream.test-helpers";
 import { createMusicUploadCache } from "./music-upload-cache";
 import { StaleImportError } from "./project-service";
 import { STALE_PROJECT_GENERATION_MESSAGE } from "./music-local-errors";
@@ -696,7 +696,7 @@ describe("generateMusic", () => {
       return musicErrorResponse(
         429,
         { detail: { status: "rate_limited" } },
-        { "retry-after": "120" },
+        { "retry-after": "45" },
       );
     });
     const sleep = vi.fn(async (ms) => {

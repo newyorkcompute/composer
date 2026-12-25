@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   calculateExponentialBackoffDelayMs,
   calculateRetryDelayMs,
-  isNonRetryableClientError,
   isRetryableComposeStatus,
   isRetryablePlanDraftStatus,
   isTransientNetworkError,
@@ -46,12 +45,6 @@ describe("retry policy helpers", () => {
     expect(isRetryablePlanDraftStatus(429)).toBe(true);
     expect(isRetryablePlanDraftStatus(503)).toBe(true);
     expect(isRetryablePlanDraftStatus(500)).toBe(false);
-  });
-
-  it("treats other 4xx as non-retryable", () => {
-    expect(isNonRetryableClientError(422)).toBe(true);
-    expect(isNonRetryableClientError(401)).toBe(true);
-    expect(isNonRetryableClientError(429)).toBe(false);
   });
 
   it("detects transient network failures", () => {

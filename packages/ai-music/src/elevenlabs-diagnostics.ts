@@ -6,14 +6,7 @@ import { parseRetryAfterMs } from "./elevenlabs-retry";
 export const MAX_PROVIDER_ERROR_MESSAGE_LENGTH = 2_000;
 export const MAX_PROMPT_SUGGESTION_LENGTH = 500;
 
-export type MusicProviderDiagnostics = {
-  status: number;
-  requestId?: string;
-  promptSuggestion?: string;
-  compositionPlanSuggestion?: CompositionPlan;
-  compositionPlanSuggestionUnusable?: boolean;
-  retryAfterMs?: number;
-};
+export type MusicProviderDiagnostics = MusicProviderFailureDetails & { status: number };
 
 function readRecord(value: unknown): Record<string, unknown> | undefined {
   if (!value || typeof value !== "object") {
@@ -180,17 +173,4 @@ export function redactApiKey(message: string, apiKey: string): string {
     return message;
   }
   return message.split(apiKey).join("[REDACTED]");
-}
-
-export function musicProviderFailureDetailsFromDiagnostics(
-  diagnostics: MusicProviderDiagnostics,
-): MusicProviderFailureDetails {
-  return {
-    requestId: diagnostics.requestId,
-    promptSuggestion: diagnostics.promptSuggestion,
-    compositionPlanSuggestion: diagnostics.compositionPlanSuggestion,
-    retryAfterMs: diagnostics.retryAfterMs,
-    compositionPlanSuggestionUnusable:
-      diagnostics.compositionPlanSuggestionUnusable,
-  };
 }

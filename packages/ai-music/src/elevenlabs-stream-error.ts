@@ -10,6 +10,7 @@ export type DetailedStreamProviderErrorDetails = {
   requestId?: string;
   promptSuggestion?: string;
   compositionPlanSuggestion?: CompositionPlan;
+  compositionPlanSuggestionUnusable?: boolean;
   status?: number;
 };
 
@@ -86,7 +87,10 @@ function readPromptSuggestion(record: Record<string, unknown>): string | undefin
 
 function readCompositionPlanSuggestion(
   record: Record<string, unknown>,
-): CompositionPlan | undefined {
+): Pick<
+  DetailedStreamProviderErrorDetails,
+  "compositionPlanSuggestion" | "compositionPlanSuggestionUnusable"
+> {
   const raw =
     record.composition_plan_suggestion
     ?? record.compositionPlanSuggestion
@@ -94,11 +98,13 @@ function readCompositionPlanSuggestion(
     ?? readNestedRecord(record.detail)?.compositionPlanSuggestion;
 
   if (!raw) {
-    return undefined;
+    return {};
   }
 
   const mapped = tryMapElevenLabsCompositionPlanBody(raw);
-  return mapped.ok ? mapped.plan : undefined;
+  return mapped.ok
+    ? { compositionPlanSuggestion: mapped.plan }
+    : { compositionPlanSuggestionUnusable: mapped.unusable };
 }
 
 export function parseDetailedStreamProviderError(
@@ -125,7 +131,7 @@ export function parseDetailedStreamProviderError(
       ?? readRequestId(readNestedRecord(record.detail)?.request_id)
       ?? readRequestId(readNestedRecord(record.detail)?.requestId),
     promptSuggestion: readPromptSuggestion(record),
-    compositionPlanSuggestion: readCompositionPlanSuggestion(record),
+    ...readCompositionPlanSuggestion(record),
     status:
       readStatus(record.status)
       ?? readStatus(readNestedRecord(record.detail)?.status),

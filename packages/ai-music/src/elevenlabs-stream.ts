@@ -57,15 +57,16 @@ export type DetailedStreamAccumulatorState = {
   decodedAudioBytes: number;
   audioChunkCount: number;
   completed: boolean;
-  unknownEventCount: number;
 };
 
 export type DetailedStreamAccumulator = DetailedStreamAccumulatorState & {
+  feed(chunk: Uint8Array): void;
+  cancel(): void;
+  finish(): void;
   finalize(): Uint8Array;
 };
 
 const BASE64_ALPHABET = /^[A-Za-z0-9+/]*={0,2}$/;
-const DATA_URL_PATTERN = /^data:/i;
 
 const EVENT_TYPE_ALIASES: Record<string, DetailedStreamRecognizedEventType> = {
   composition_plan: "composition_plan",
@@ -340,63 +341,22 @@ function parseCompositionPlanPayload(payload: unknown): CompositionPlan {
   return mapped.plan;
 }
 
-function decodeBase64Audio(
-  encoded: string,
-  options: {
-    maxBase64ChunkChars?: number;
-    maxDecodedAudioBytes?: number;
-  } = {},
-): Uint8Array {
-  const maxBase64ChunkChars =
-    options.maxBase64ChunkChars ?? MAX_DETAILED_STREAM_BASE64_CHUNK_CHARS;
-  const maxDecodedAudioBytes =
-    options.maxDecodedAudioBytes ?? MAX_DETAILED_STREAM_DECODED_AUDIO_BYTES;
+function decodeBase64Audio(encoded: string, maxChars: number): Uint8Array {
   const trimmed = encoded.trim();
-  if (!trimmed || DATA_URL_PATTERN.test(trimmed)) {
-    throw new MusicDetailedStreamParserError(
-      "ElevenLabs returned invalid stream audio.",
-    );
-  }
-  if (trimmed.length > maxBase64ChunkChars) {
+  if (trimmed.length > maxChars) {
     throw new MusicDetailedStreamParserError(
       "ElevenLabs returned oversized stream audio.",
     );
   }
-  if (!BASE64_ALPHABET.test(trimmed)) {
+  const digits = trimmed.replace(/=+$/, "").length;
+  // Padding may be left out, but what is there has to fit.
+  const isWhole = digits % 4 !== 1 && (digits === trimmed.length || trimmed.length % 4 === 0);
+  if (digits === 0 || !isWhole || !BASE64_ALPHABET.test(trimmed)) {
     throw new MusicDetailedStreamParserError(
       "ElevenLabs returned invalid stream audio.",
     );
   }
-  const padding = trimmed.endsWith("==")
-    ? 2
-    : trimmed.endsWith("=")
-      ? 1
-      : 0;
-  const decodedSize = Math.floor((trimmed.length * 3) / 4) - padding;
-  if (
-    decodedSize <= 0 ||
-    decodedSize > maxDecodedAudioBytes
-  ) {
-    throw new MusicDetailedStreamParserError(
-      "ElevenLabs returned invalid stream audio.",
-    );
-  }
-
-  let binary: string;
-  try {
-    binary = atob(trimmed);
-  } catch {
-    throw new MusicDetailedStreamParserError(
-      "ElevenLabs returned invalid stream audio.",
-    );
-  }
-  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
-  if (bytes.byteLength !== decodedSize) {
-    throw new MusicDetailedStreamParserError(
-      "ElevenLabs returned invalid stream audio.",
-    );
-  }
-  return bytes;
+  return Uint8Array.from(Buffer.from(trimmed, "base64"));
 }
 
 function readAudioBase64(payload: unknown): string | undefined {
@@ -534,6 +494,7 @@ function parseProviderError(payload: unknown): never {
     requestId: details.requestId,
     promptSuggestion: details.promptSuggestion,
     compositionPlanSuggestion: details.compositionPlanSuggestion,
+    compositionPlanSuggestionUnusable: details.compositionPlanSuggestionUnusable,
   });
 }
 
@@ -591,7 +552,6 @@ export function createDetailedStreamAccumulator(
     decodedAudioBytes: 0,
     audioChunkCount: 0,
     completed: false,
-    unknownEventCount: 0,
   };
   let totalBase64Chars = 0;
   let eventCount = 0;
@@ -676,10 +636,7 @@ export function createDetailedStreamAccumulator(
             "ElevenLabs returned oversized stream audio.",
           );
         }
-        const bytes = decodeBase64Audio(encoded, {
-          maxBase64ChunkChars,
-          maxDecodedAudioBytes,
-        });
+        const bytes = decodeBase64Audio(encoded, maxBase64ChunkChars);
         const nextTotal = state.decodedAudioBytes + bytes.byteLength;
         if (nextTotal > maxDecodedAudioBytes) {
           throw new MusicDetailedStreamParserError(
@@ -704,16 +661,13 @@ export function createDetailedStreamAccumulator(
         try {
           readSongDetail(type, payload);
         } catch {
-          state.unknownEventCount += 1;
+          // Left out of the result.
         }
     }
   };
 
   const handleFrame = (frame: SseFrame): void => {
     if (frame.eventId && rememberSseEventId(seenEventIds, frame.eventId)) {
-      return;
-    }
-    if (frame.dataLines.length === 0) {
       return;
     }
     const rawData = frame.dataLines.join("\n");
@@ -729,7 +683,6 @@ export function createDetailedStreamAccumulator(
 
     const eventType = normalizeEventType(frame.eventName, payload);
     if (eventType === "unknown") {
-      state.unknownEventCount += 1;
       return;
     }
     handleRecognizedEvent(eventType, payload);
@@ -739,7 +692,6 @@ export function createDetailedStreamAccumulator(
     const payload = parseJsonPayload(line, maxJsonChars);
     const eventType = normalizeEventType(undefined, payload);
     if (eventType === "unknown") {
-      state.unknownEventCount += 1;
       return;
     }
     handleRecognizedEvent(eventType, payload);
@@ -753,9 +705,21 @@ export function createDetailedStreamAccumulator(
   let currentFrameBytes = 0;
   let cancelled = false;
 
-  const resetFrame = () => {
+  /** Ends a frame. One without data does nothing, and its name and id end with it. */
+  const flushFrame = (): void => {
+    const frame = currentFrame;
     currentFrame = { dataLines: [] };
     currentFrameBytes = 0;
+    if (frame.dataLines.length === 0) {
+      return;
+    }
+    frameCount += 1;
+    if (frameCount > MAX_DETAILED_STREAM_FRAMES) {
+      throw new MusicDetailedStreamParserError(
+        "ElevenLabs returned too many stream frames.",
+      );
+    }
+    handleFrame(frame);
   };
 
   const assertPartialLineWithinBounds = (): void => {
@@ -766,7 +730,7 @@ export function createDetailedStreamAccumulator(
     }
   };
 
-  const processLine = (line: string, isFinal: boolean): void => {
+  const processLine = (line: string): void => {
     lineCount += 1;
     if (lineCount > MAX_DETAILED_STREAM_LINES) {
       throw new MusicDetailedStreamParserError(
@@ -780,21 +744,8 @@ export function createDetailedStreamAccumulator(
       );
     }
 
-    if (!isFinal && line === "" && currentFrame.dataLines.length === 0) {
-      return;
-    }
-
     if (line === "") {
-      if (currentFrame.dataLines.length > 0 || currentFrame.eventName || currentFrame.eventId) {
-        frameCount += 1;
-        if (frameCount > MAX_DETAILED_STREAM_FRAMES) {
-          throw new MusicDetailedStreamParserError(
-            "ElevenLabs returned too many stream frames.",
-          );
-        }
-        handleFrame(currentFrame);
-        resetFrame();
-      }
+      flushFrame();
       return;
     }
 
@@ -865,7 +816,7 @@ export function createDetailedStreamAccumulator(
       if (line.endsWith("\r")) {
         line = line.slice(0, -1);
       }
-      processLine(line, false);
+      processLine(line);
     }
 
     assertPartialLineWithinBounds();
@@ -882,19 +833,10 @@ export function createDetailedStreamAccumulator(
       assertPartialLineWithinBounds();
     }
     if (lineBuffer.length > 0) {
-      processLine(lineBuffer, true);
+      processLine(lineBuffer);
       lineBuffer = "";
     }
-    if (currentFrame.dataLines.length > 0 || currentFrame.eventName || currentFrame.eventId) {
-      frameCount += 1;
-      if (frameCount > MAX_DETAILED_STREAM_FRAMES) {
-        throw new MusicDetailedStreamParserError(
-          "ElevenLabs returned too many stream frames.",
-        );
-      }
-      handleFrame(currentFrame);
-      resetFrame();
-    }
+    flushFrame();
     if (!state.completed) {
       throw new MusicDetailedStreamParserError(
         "ElevenLabs music stream ended before completion.",
@@ -923,18 +865,6 @@ export function createDetailedStreamAccumulator(
   });
 }
 
-export type DetailedStreamAccumulatorWithFeed = DetailedStreamAccumulator & {
-  feed(chunk: Uint8Array): void;
-  cancel(): void;
-  finish(): void;
-};
-
-export function createDetailedStreamAccumulatorWithFeed(
-  limits?: DetailedStreamLimits,
-): DetailedStreamAccumulatorWithFeed {
-  return createDetailedStreamAccumulator(limits) as DetailedStreamAccumulatorWithFeed;
-}
-
 export async function consumeDetailedMusicStream(
   stream: ReadableStream<Uint8Array>,
   options?: {
@@ -944,7 +874,7 @@ export async function consumeDetailedMusicStream(
     maxDecodedAudioBytes?: number;
   },
 ): Promise<DetailedStreamAccumulator> {
-  const accumulator = createDetailedStreamAccumulatorWithFeed({
+  const accumulator = createDetailedStreamAccumulator({
     maxDecodedAudioBytes: options?.maxDecodedAudioBytes,
   });
   const reader = stream.getReader();
@@ -1043,27 +973,4 @@ export function mergeDetailedStreamProviderSongId(input: {
     ...(streamSongId ? { streamProviderSongId: streamSongId } : {}),
     providerSongIdConflict: false,
   };
-}
-
-export function encodeSseFrame(input: {
-  event?: string;
-  data: string;
-  id?: string;
-}): string {
-  const lines = [];
-  if (input.id) {
-    lines.push(`id: ${input.id}`);
-  }
-  if (input.event) {
-    lines.push(`event: ${input.event}`);
-  }
-  for (const dataLine of input.data.split("\n")) {
-    lines.push(`data: ${dataLine}`);
-  }
-  lines.push("", "");
-  return lines.join("\n");
-}
-
-export function encodeNdjsonEvent(payload: unknown): string {
-  return `${JSON.stringify(payload)}\n`;
 }

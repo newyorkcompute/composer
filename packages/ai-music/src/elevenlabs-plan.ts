@@ -143,14 +143,6 @@ export function tryMapElevenLabsCompositionPlanBody(
   }
 }
 
-export function mapElevenLabsCompositionPlanBody(body: unknown): CompositionPlan {
-  const result = tryMapElevenLabsCompositionPlanBody(body);
-  if (result.ok) {
-    return result.plan;
-  }
-  throw new Error("invalid composition plan");
-}
-
 export function toElevenLabsCompositionPlan(plan: CompositionPlan) {
   return {
     chunks: plan.chunks.map((chunk) => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractMusicGenerationResponseMetadata, redactDisallowedProviderHeaders } from "./elevenlabs-headers";
+import { extractMusicGenerationResponseMetadata } from "./elevenlabs-headers";
 
 describe("music response headers", () => {
   it("extracts allowlisted provider response metadata only", () => {
@@ -16,11 +16,6 @@ describe("music response headers", () => {
       providerRequestId: "req-123",
       providerTraceId: "trace-456",
       providerSongId: "song-789",
-    });
-    expect(redactDisallowedProviderHeaders(headers)).toEqual({
-      "request-id": "req-123",
-      "x-trace-id": "trace-456",
-      "song-id": "song-789",
     });
   });
 });
