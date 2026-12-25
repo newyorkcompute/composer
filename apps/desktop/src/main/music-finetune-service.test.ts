@@ -272,6 +272,24 @@ describe("MusicFinetuneService", () => {
     await expect(promise).resolves.toBeInstanceOf(MusicCancelledError);
   });
 
+  it("accepts the empty answer to a delete", async () => {
+    const service = new MusicFinetuneService({ resolveApiKey: async () => "test-key" } as never, {
+      fetch: async () => new Response(null, { status: 204 }),
+    });
+    await expect(service.deleteFinetune("ft_123")).resolves.toEqual({ deleted: true });
+  });
+
+  it("never shows the API key when a request fails", async () => {
+    const service = new MusicFinetuneService({ resolveApiKey: async () => "test-key" } as never, {
+      fetch: async () => {
+        throw new TypeError("Invalid header value: test-key");
+      },
+    });
+    await expect(service.getFinetune("ft_123")).resolves.toMatchObject({
+      message: "ElevenLabs sound profile request failed.",
+    });
+  });
+
   it("treats delete 404 as idempotent success", async () => {
     const fetchMock = vi.fn(async () => new Response(null, { status: 404 }));
     const settings = {

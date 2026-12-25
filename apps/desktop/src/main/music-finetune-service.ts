@@ -1,7 +1,9 @@
 import {
-  MusicCancelledError,
-  MusicGenerationError,
-} from "@composer/ai-music/errors";
+  createFetchAbortSignal,
+  readResponseJsonWithAbort,
+  throwIfMusicCancelled,
+} from "@composer/ai-music/elevenlabs-request";
+import { MusicCancelledError } from "@composer/ai-music/errors";
 import {
   extractRequestId,
   formatMusicProviderErrorMessage,
@@ -39,96 +41,7 @@ import type { FinetuneTrainingFile } from "./music-finetune-training-picker";
 export type MusicFinetuneServiceDeps = {
   fetch?: typeof fetch;
   signal?: AbortSignal;
-  now?: () => number;
 };
-
-const FINETUNE_TIMEOUT_MESSAGE = "ElevenLabs sound profile request timed out.";
-
-function throwIfCancelled(signal?: AbortSignal): void {
-  if (signal?.aborted) {
-    throw new MusicCancelledError();
-  }
-}
-
-function createFetchAbortSignal(
-  externalSignal: AbortSignal | undefined,
-  timeoutMs: number,
-): { signal: AbortSignal; dispose: () => void } {
-  const timeoutController = new AbortController();
-  const timeout = setTimeout(() => timeoutController.abort(), timeoutMs);
-  const signals: AbortSignal[] = [timeoutController.signal];
-  if (externalSignal) {
-    signals.push(externalSignal);
-  }
-  return {
-    signal: AbortSignal.any(signals),
-    dispose: () => clearTimeout(timeout),
-  };
-}
-
-function throwIfConsumingAborted(
-  abortSignal: AbortSignal,
-  externalSignal?: AbortSignal,
-): void {
-  if (externalSignal?.aborted) {
-    throw new MusicCancelledError();
-  }
-  if (abortSignal.aborted) {
-    throw new MusicGenerationError(FINETUNE_TIMEOUT_MESSAGE);
-  }
-}
-
-async function readResponseJsonWithAbort(
-  response: Response,
-  abortSignal: AbortSignal,
-  externalSignal?: AbortSignal,
-): Promise<unknown> {
-  throwIfConsumingAborted(abortSignal, externalSignal);
-
-  return await new Promise<unknown>((resolve, reject) => {
-    let settled = false;
-    const settle = (handler: () => void) => {
-      if (settled) {
-        return;
-      }
-      settled = true;
-      cleanup();
-      handler();
-    };
-
-    const onAbort = () => {
-      void response.body?.cancel().catch(() => {});
-      if (externalSignal?.aborted) {
-        settle(() => reject(new MusicCancelledError()));
-        return;
-      }
-      settle(() => reject(new MusicGenerationError(FINETUNE_TIMEOUT_MESSAGE)));
-    };
-
-    const cleanup = () => {
-      abortSignal.removeEventListener("abort", onAbort);
-      externalSignal?.removeEventListener("abort", onAbort);
-    };
-
-    abortSignal.addEventListener("abort", onAbort);
-    externalSignal?.addEventListener("abort", onAbort);
-
-    void response.text().then(
-      (text) => {
-        if (!text.trim()) {
-          settle(() => resolve(undefined));
-          return;
-        }
-        try {
-          settle(() => resolve(JSON.parse(text)));
-        } catch {
-          settle(() => resolve(undefined));
-        }
-      },
-      (error) => settle(() => reject(error)),
-    );
-  });
-}
 
 function toFinetuneFailure(
   message: string,
@@ -137,94 +50,70 @@ function toFinetuneFailure(
   return createMusicFinetuneProviderFailureEnvelope(message, options);
 }
 
-function resolveFinetuneFetchError(
-  error: unknown,
-  externalSignal: AbortSignal | undefined,
-  apiKey: string,
-): MusicFinetuneProviderFailureEnvelope | MusicCancelledError {
-  if (externalSignal?.aborted) {
-    return new MusicCancelledError();
-  }
-  if (error instanceof MusicCancelledError) {
-    return error;
-  }
-  if (
-    error instanceof MusicGenerationError &&
-    error.message === FINETUNE_TIMEOUT_MESSAGE
-  ) {
-    return toFinetuneFailure(FINETUNE_TIMEOUT_MESSAGE, {
-      requestId: error.requestId,
-    });
-  }
-  if (error instanceof DOMException && error.name === "AbortError") {
-    return toFinetuneFailure(FINETUNE_TIMEOUT_MESSAGE);
-  }
-  if (error instanceof MusicGenerationError) {
-    return toFinetuneFailure(redactApiKey(error.message, apiKey), {
-      requestId: error.requestId,
-    });
-  }
-  return toFinetuneFailure("ElevenLabs sound profile request failed.");
-}
-
-async function fetchFinetuneJson(
-  url: string,
-  init: RequestInit,
-  options: {
-    apiKey: string;
-    signal?: AbortSignal;
-    timeoutMs?: number;
-    fetch?: typeof fetch;
-  },
-): Promise<
+type FinetuneResult =
   | { ok: true; body: unknown; headers: Headers }
   | { ok: false; failure: MusicFinetuneProviderFailureEnvelope }
-  | MusicCancelledError
-> {
-  const fetchFn = options.fetch ?? fetch;
-  const timeoutMs = options.timeoutMs ?? FINETUNE_REQUEST_TIMEOUT_MS;
-  const { signal, dispose } = createFetchAbortSignal(options.signal, timeoutMs);
+  | MusicCancelledError;
 
+async function requestFinetunes(
+  path: string,
+  init: { method: string; headers?: Record<string, string>; body?: string | FormData },
+  apiKey: string,
+  deps: MusicFinetuneServiceDeps,
+  timeoutMs = FINETUNE_REQUEST_TIMEOUT_MS,
+): Promise<FinetuneResult> {
+  const { signal, dispose } = createFetchAbortSignal(deps.signal, timeoutMs);
   try {
-    throwIfCancelled(options.signal);
-    const response = await fetchFn(url, { ...init, signal });
-    throwIfCancelled(options.signal);
-
-    if (response.ok) {
-      const body = await readResponseJsonWithAbort(
-        response,
-        signal,
-        options.signal,
-      );
-      return { ok: true, body, headers: response.headers };
-    }
-
-    const errorBody = await readResponseJsonWithAbort(
-      response,
+    throwIfMusicCancelled(deps.signal);
+    const response = await (deps.fetch ?? fetch)(`${ELEVENLABS_MUSIC_FINETUNES_URL}${path}`, {
+      ...init,
+      headers: { ...init.headers, "xi-api-key": apiKey },
       signal,
-      options.signal,
+    });
+    const body = await readResponseJsonWithAbort(response, signal, deps.signal).catch(
+      (error: unknown) => {
+        // Deleting answers with an empty body.
+        if (error instanceof SyntaxError) return undefined;
+        throw error;
+      },
     );
-    const diagnostics = parseMusicProviderDiagnostics(
-      response.status,
-      errorBody,
-      response.headers,
-    );
+    if (response.ok) return { ok: true, body, headers: response.headers };
+
+    const diagnostics = parseMusicProviderDiagnostics(response.status, body, response.headers);
     return {
       ok: false,
-      failure: toFinetuneFailure(formatMusicProviderErrorMessage(diagnostics), {
-        requestId: diagnostics.requestId,
-        httpStatus: diagnostics.status,
-      }),
+      failure: toFinetuneFailure(
+        redactApiKey(formatMusicProviderErrorMessage(diagnostics), apiKey),
+        { requestId: diagnostics.requestId, httpStatus: diagnostics.status },
+      ),
     };
-  } catch (error) {
-    const resolved = resolveFinetuneFetchError(error, options.signal, options.apiKey);
-    if (resolved instanceof MusicCancelledError) {
-      return resolved;
-    }
-    return { ok: false, failure: resolved };
+  } catch {
+    // The error's own text could contain the API key, so it is never shown.
+    if (deps.signal?.aborted) return new MusicCancelledError();
+    return {
+      ok: false,
+      failure: toFinetuneFailure(
+        signal.aborted
+          ? "ElevenLabs sound profile request timed out."
+          : "ElevenLabs sound profile request failed.",
+      ),
+    };
   } finally {
     dispose();
   }
+}
+
+function readFinetune(
+  result: FinetuneResult,
+): MusicFinetune | MusicFinetuneProviderFailureEnvelope | MusicCancelledError {
+  if (result instanceof MusicCancelledError) return result;
+  if (!result.ok) return result.failure;
+  return (
+    mapProviderFinetune(result.body) ??
+    toFinetuneFailure("ElevenLabs returned an invalid sound profile.", {
+      requestId: extractRequestId(result.body, result.headers),
+    })
+  );
 }
 
 export class MusicFinetuneService {
@@ -246,19 +135,11 @@ export class MusicFinetuneService {
     const apiKey = await this.settings.resolveApiKey();
 
     const query = buildFinetuneListQuery(filter);
-    const result = await fetchFinetuneJson(
-      `${ELEVENLABS_MUSIC_FINETUNES_URL}?${query.toString()}`,
-      {
-        method: "GET",
-        headers: {
-          "xi-api-key": apiKey,
-        },
-      },
-      {
-        apiKey,
-        signal: this.deps.signal,
-        fetch: this.deps.fetch,
-      },
+    const result = await requestFinetunes(
+      `?${query.toString()}`,
+      { method: "GET" },
+      apiKey,
+      this.deps,
     );
 
     if (result instanceof MusicCancelledError) {
@@ -287,39 +168,14 @@ export class MusicFinetuneService {
   > {
     const apiKey = await this.settings.resolveApiKey();
 
-    const trimmedId = id.trim();
-    const result = await fetchFinetuneJson(
-      `${ELEVENLABS_MUSIC_FINETUNES_URL}/${encodeURIComponent(trimmedId)}`,
-      {
-        method: "GET",
-        headers: {
-          "xi-api-key": apiKey,
-        },
-      },
-      {
-        apiKey,
-        signal: this.deps.signal,
-        fetch: this.deps.fetch,
-      },
+    const result = await requestFinetunes(
+      `/${encodeURIComponent(id.trim())}`,
+      { method: "GET" },
+      apiKey,
+      this.deps,
     );
 
-    if (result instanceof MusicCancelledError) {
-      return result;
-    }
-    if (!result.ok) {
-      return result.failure;
-    }
-
-    const finetune = mapProviderFinetune(result.body);
-    if (!finetune) {
-      return toFinetuneFailure(
-        "ElevenLabs returned an invalid sound profile.",
-        {
-          requestId: extractRequestId(result.body, result.headers),
-        },
-      );
-    }
-    return finetune;
+    return readFinetune(result);
   }
 
   async updateFinetune(
@@ -344,40 +200,18 @@ export class MusicFinetuneService {
       body.visibility = request.visibility;
     }
 
-    const result = await fetchFinetuneJson(
-      `${ELEVENLABS_MUSIC_FINETUNES_URL}/${encodeURIComponent(request.id)}`,
+    const result = await requestFinetunes(
+      `/${encodeURIComponent(request.id)}`,
       {
         method: "PATCH",
-        headers: {
-          "Content-Type": "application/json",
-          "xi-api-key": apiKey,
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       },
-      {
-        apiKey,
-        signal: this.deps.signal,
-        fetch: this.deps.fetch,
-      },
+      apiKey,
+      this.deps,
     );
 
-    if (result instanceof MusicCancelledError) {
-      return result;
-    }
-    if (!result.ok) {
-      return result.failure;
-    }
-
-    const finetune = mapProviderFinetune(result.body);
-    if (!finetune) {
-      return toFinetuneFailure(
-        "ElevenLabs returned an invalid sound profile.",
-        {
-          requestId: extractRequestId(result.body, result.headers),
-        },
-      );
-    }
-    return finetune;
+    return readFinetune(result);
   }
 
   async deleteFinetune(
@@ -387,19 +221,11 @@ export class MusicFinetuneService {
   > {
     const apiKey = await this.settings.resolveApiKey();
 
-    const result = await fetchFinetuneJson(
-      `${ELEVENLABS_MUSIC_FINETUNES_URL}/${encodeURIComponent(id.trim())}`,
-      {
-        method: "DELETE",
-        headers: {
-          "xi-api-key": apiKey,
-        },
-      },
-      {
-        apiKey,
-        signal: this.deps.signal,
-        fetch: this.deps.fetch,
-      },
+    const result = await requestFinetunes(
+      `/${encodeURIComponent(id.trim())}`,
+      { method: "DELETE" },
+      apiKey,
+      this.deps,
     );
 
     if (result instanceof MusicCancelledError) {
@@ -459,63 +285,14 @@ export class MusicFinetuneService {
       );
     }
 
-    const { signal, dispose } = createFetchAbortSignal(
-      this.deps.signal,
-      FINETUNE_CREATE_TIMEOUT_MS,
+    return readFinetune(
+      await requestFinetunes(
+        "",
+        { method: "POST", body: formData },
+        apiKey,
+        this.deps,
+        FINETUNE_CREATE_TIMEOUT_MS,
+      ),
     );
-
-    try {
-      throwIfCancelled(this.deps.signal);
-      const fetchFn = this.deps.fetch ?? fetch;
-      const response = await fetchFn(ELEVENLABS_MUSIC_FINETUNES_URL, {
-        method: "POST",
-        headers: {
-          "xi-api-key": apiKey,
-        },
-        body: formData,
-        signal,
-      });
-      throwIfCancelled(this.deps.signal);
-
-      if (!response.ok) {
-        const errorBody = await readResponseJsonWithAbort(
-          response,
-          signal,
-          this.deps.signal,
-        );
-        const diagnostics = parseMusicProviderDiagnostics(
-          response.status,
-          errorBody,
-          response.headers,
-        );
-        return toFinetuneFailure(
-          formatMusicProviderErrorMessage(diagnostics),
-          {
-            requestId: diagnostics.requestId,
-            httpStatus: diagnostics.status,
-          },
-        );
-      }
-
-      const body = await readResponseJsonWithAbort(
-        response,
-        signal,
-        this.deps.signal,
-      );
-      const finetune = mapProviderFinetune(body);
-      if (!finetune) {
-        return toFinetuneFailure(
-          "ElevenLabs returned an invalid sound profile.",
-          {
-            requestId: extractRequestId(body, response.headers),
-          },
-        );
-      }
-      return finetune;
-    } catch (error) {
-      return resolveFinetuneFetchError(error, this.deps.signal, apiKey);
-    } finally {
-      dispose();
-    }
   }
 }
