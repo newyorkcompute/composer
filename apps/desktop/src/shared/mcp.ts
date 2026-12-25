@@ -25,6 +25,7 @@ export const EDITOR_MCP_INSTRUCTIONS = [
   "Standalone audio generation and inpainting are undoable. MIDI generation, editNotes, stems and combined edits create a preview. Call applyPreview to keep it or rejectPreview to discard it.",
   "Many tools default to the on-screen selection. Pass explicit ids from getProjectOverview when you need a specific target.",
   "Paid audio tools still require confirmCost or confirmUploadCost.",
+  "Making audio can take several minutes, and Composer finishes it even if your call times out or is cancelled. Then check getProjectOverview before calling again, because every call is charged.",
 ].join(" ");
 
 const previewInputSchema = z.object({});

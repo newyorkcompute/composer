@@ -346,7 +346,7 @@ describe("music-detailed-stream-parser", () => {
     });
   });
 
-  it("enforces parser bounds for lines, frames, events, json, and waveform samples", () => {
+  it("enforces parser bounds for lines, frames, events, and json", () => {
     const maxLineBytes = 64 * 1024;
     const longLine = `data: ${"a".repeat(maxLineBytes + 1)}`;
     const lineAccumulator = createDetailedStreamAccumulatorWithFeed({ maxLineBytes });
@@ -384,24 +384,6 @@ describe("music-detailed-stream-parser", () => {
       );
       jsonAccumulator.finish();
     }).toThrow(/oversized stream metadata/i);
-
-    const oversizedWaveform = encodeSseFrame({
-      event: "waveform_visual",
-      data: JSON.stringify({
-        waveform_visual: Array.from(
-          { length: MAX_DETAILED_STREAM_WAVEFORM_SAMPLES + 1 },
-          () => 1,
-        ),
-      }),
-    });
-    const waveformAccumulator = createDetailedStreamAccumulatorWithFeed();
-    expect(() => {
-      feedString(
-        waveformAccumulator,
-        `${oversizedWaveform}${audioChunkEvent(Uint8Array.from([1]))}${completionFrame()}`,
-      );
-      waveformAccumulator.finish();
-    }).toThrow(/oversized waveform/i);
 
     let manyEvents = "";
     for (let index = 0; index <= 3; index += 1) {
@@ -725,30 +707,27 @@ describe("music-detailed-stream-parser", () => {
     expect(() => accumulator.finish()).toThrow(/empty or invalid/i);
   });
 
-  it("rejects doubly-encoded JSON string metadata", () => {
+  it.each([
+    ["song_metadata", JSON.stringify("metadata-only-string")],
+    ["song_metadata", { genres: Array.from({ length: 200 }, (_, i) => `genre ${i}`) }],
+    ["composition_plan", { composition_plan: { chunks: "none" } }],
+    ["word_timestamps", { words_timestamps: [{ word: "la", start_ms: 900, end_ms: -1 }] }],
+    [
+      "waveform_visual",
+      { waveform_visual: Array(MAX_DETAILED_STREAM_WAVEFORM_SAMPLES + 1).fill(1) },
+    ],
+    ["song_id", { song_id: 7 }],
+  ])("keeps the paid song when its %s can't be read", (event, payload) => {
     const accumulator = createDetailedStreamAccumulatorWithFeed();
-    expect(() => {
-      feedString(
-        accumulator,
-        encodeSseFrame({
-          event: "song_metadata",
-          data: JSON.stringify(JSON.stringify("{not-json")),
-        }),
-      );
-    }).toThrow(/invalid song metadata/i);
-  });
-
-  it("rejects non-object song_metadata payloads", () => {
-    const accumulator = createDetailedStreamAccumulatorWithFeed();
-    expect(() => {
-      feedString(
-        accumulator,
-        encodeSseFrame({
-          event: "song_metadata",
-          data: JSON.stringify("metadata-only-string"),
-        }),
-      );
-    }).toThrow(/invalid song metadata/i);
+    feedString(
+      accumulator,
+      `${encodeSseFrame({ event, data: JSON.stringify(payload) })}${audioChunkEvent(
+        Uint8Array.from([1, 2]),
+      )}${completionFrame()}`,
+    );
+    accumulator.finish();
+    expect(accumulator.unknownEventCount).toBe(1);
+    expect(accumulator.finalize()).toEqual(Uint8Array.from([1, 2]));
   });
 
   it("ignores feed chunks after cancel", () => {
