@@ -90,7 +90,7 @@ describe("the mix", () => {
     [1, 0, 0.25],
   ])("pans a sound that is the same on both sides to %d", (pan, left, right) => {
     const steady = new Float32Array(SAMPLE_RATE).fill(0.25);
-    const sides = renderSong(score({ tracks: [{ gain: 1, pan, group: null }] }), {
+    const sides = renderSong(score({ tracks: [{ gain: 1, pan, group: null, devices: [] }] }), {
       audio: setUp(steady),
       seconds: 0.5,
     });
@@ -102,8 +102,8 @@ describe("the mix", () => {
     const steady = new Float32Array(SAMPLE_RATE).fill(0.5);
     const song = score({
       masterGain: 0.5,
-      groupGains: [1, 0.5],
-      tracks: [{ gain: 0.5 * Math.SQRT2, pan: 0, group: 1 }],
+      groups: [1, 0.5].map((gain) => ({ gain, devices: [] })),
+      tracks: [{ gain: 0.5 * Math.SQRT2, pan: 0, group: 1, devices: [] }],
     });
     const [left] = renderSong(song, { audio: setUp(steady), seconds: 0.5 });
     expect(left[1000]).toBeCloseTo(0.0625, 5);

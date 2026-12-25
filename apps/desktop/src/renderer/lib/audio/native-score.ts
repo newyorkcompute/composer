@@ -1,14 +1,34 @@
-import type { EngineClick, EngineRegion, EngineScore } from "@composer/engine";
+import {
+  EFFECT_TYPES,
+  effectLatencyFrames,
+  type EffectType,
+} from "@composer/effects/effect-voices";
+import type { EngineClick, EngineDevice, EngineRegion, EngineScore } from "@composer/engine";
 import type { Project } from "@composer/song";
-import { activeInserts } from "@composer/song/track-inserts";
+import { MASTER_CHANNEL_ID } from "@composer/song/mix-channels";
+import {
+  activeInserts,
+  TRACK_INSERT_PARAM_SPECS,
+  type TrackInsert,
+  type TrackInsertOf,
+  type TrackInserts,
+} from "@composer/song/track-inserts";
 import { buildBounceSchedule, type BounceAudioEvent, type BounceSchedule } from "./bounce-schedule";
 import { metronomeClicksInWindow } from "./metronome-schedule";
 import type { CycleBeatRange } from "./playback-cycle";
 import { isTrackAudible } from "./track-audible";
 
+/** At any rate, the same effects play late. */
+const SOME_SAMPLE_RATE = 48_000;
+
+/** It has our own effects, but can't make other channels wait for one that plays late. */
+const isNativeDevice = (insert: TrackInsert): insert is TrackInsertOf<EffectType> =>
+  EFFECT_TYPES.some((type) => type === insert.type) &&
+  effectLatencyFrames(insert.type, SOME_SAMPLE_RATE) === 0;
+
 /**
  * Whether the native engine can play all that is heard: so far clips, notes for plugins, volume,
- * pan and groups.
+ * pan, groups and some devices.
  */
 export function canPlayNatively(project: Project, hasPlugin: (name: string) => boolean): boolean {
   const { channels, groups, sharedEffects, masterInserts, midiEvents } = buildBounceSchedule(project);
@@ -21,7 +41,7 @@ export function canPlayNatively(project: Project, hasPlugin: (name: string) => b
     midiEvents.every(({ trackId }) => pluginTrackIds.has(trackId)) &&
     sharedEffects.length === 0 &&
     [...channels, ...groups, { inserts: masterInserts }].every(
-      ({ inserts }) => activeInserts(inserts).length === 0,
+      ({ inserts }) => activeInserts(inserts).every(isNativeDevice),
     ) &&
     channels.every(({ automation }) =>
       automation.every(({ enabled, points }) => !enabled || points.length === 0),
@@ -95,12 +115,36 @@ export function nativeClicks(
   }));
 }
 
+/** What the engine calls the plugins and devices of the song. */
+export interface NativeIds {
+  pluginIdOf: (trackId: string) => number | undefined;
+  /** Every device needs one, and keeps it, so that its sound carries over from edit to edit. */
+  deviceIdOf: (channelId: string, insertId: string) => number;
+}
+
+function nativeDevices(
+  channelId: string,
+  inserts: TrackInserts,
+  { deviceIdOf }: NativeIds,
+): EngineDevice[] {
+  return activeInserts(inserts)
+    .filter(isNativeDevice)
+    .map((insert) => {
+      const values = insert as unknown as Readonly<Record<string, number>>;
+      return {
+        id: deviceIdOf(channelId, insert.id),
+        type: insert.type,
+        settings: TRACK_INSERT_PARAM_SPECS[insert.type].map(({ name }) => values[name]!),
+      };
+    });
+}
+
 /** The mix and the timing of the song. The caller adds the regions whose audio is ready. */
 export function nativeSongSettings(
   project: Project,
   endBeat: number,
   cycle: CycleBeatRange | null,
-  pluginIdOf: (trackId: string) => number | undefined,
+  ids: NativeIds,
 ): Omit<EngineScore, "revision" | "regions" | "isMetronomeOn" | "pulseAudioId" | "accentAudioId"> {
   const secondsPerBeat = 60 / project.tempo;
   return {
@@ -111,17 +155,22 @@ export function nativeSongSettings(
       endSeconds: cycle.endBeat * secondsPerBeat,
     },
     masterGain: project.masterVolume,
-    groupGains: project.groups.map(({ volume }) => volume),
+    masterDevices: nativeDevices(MASTER_CHANNEL_ID, project.masterInserts, ids),
+    groups: project.groups.map(({ id, volume, inserts }) => ({
+      gain: volume,
+      devices: nativeDevices(id, inserts, ids),
+    })),
     tracks: project.tracks.map((track) => {
       const group = project.groups.findIndex(({ id }) => id === track.groupId);
       return {
         gain: isTrackAudible(track, project) ? track.volume : 0,
         pan: track.pan,
         group: group === -1 ? null : group,
-        pluginId: pluginIdOf(track.id),
+        pluginId: ids.pluginIdOf(track.id),
+        devices: nativeDevices(track.id, track.inserts, ids),
       };
     }),
-    notes: nativeNotes(project, pluginIdOf),
+    notes: nativeNotes(project, ids.pluginIdOf),
     clicks: nativeClicks(project, endBeat),
   };
 }

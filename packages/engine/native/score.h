@@ -4,6 +4,7 @@
 #include <optional>
 #include <vector>
 
+#include "devices.h"
 #include "instrument.h"
 
 namespace composer {
@@ -57,6 +58,15 @@ struct Track {
   /// Plays the notes. Null on a track without any.
   std::shared_ptr<Instrument> instrument;
   std::vector<Note> notes;
+  /// Before the gain and the pan.
+  Devices devices;
+};
+
+struct Group {
+  /// Zero when muted.
+  float gain;
+  /// Before the gain.
+  Devices devices;
 };
 
 struct Click {
@@ -81,7 +91,9 @@ struct Score {
   bool isMetronomeOn = false;
   AudioRef pulseSound;
   AudioRef accentSound;
-  std::vector<float> groupGains;
+  /// For the whole mix, before its gain. The clicks go around them.
+  Devices masterDevices;
+  std::vector<Group> groups;
   std::vector<Track> tracks;
   std::vector<Click> clicks;
   std::vector<Region> regions;

@@ -1,4 +1,5 @@
 import type { Project, TrackPlugin } from "@composer/song";
+import { withChannelMix } from "@composer/song/device-channel";
 import type { TrackInserts } from "@composer/song/track-inserts";
 import type {
   AudioEngine,
@@ -216,6 +217,9 @@ export class SwitchingEngine implements AudioEngine {
 
   previewInserts(channelId: string, inserts: TrackInserts): void {
     this.browser.previewInserts(channelId, inserts);
+    if (this.project && this.native.isActive()) {
+      this.native.loadProject(withChannelMix(this.project, channelId, { inserts }));
+    }
   }
 
   // Meters

@@ -16,6 +16,7 @@ function fakeEngine(beat: number) {
     seek: vi.fn(),
     loadProject: vi.fn(),
     applyMix: vi.fn(),
+    previewInserts: vi.fn(),
     loadPlugins: vi.fn(),
     openPlugin: vi.fn(),
     isActive: () => isActive,
@@ -135,5 +136,19 @@ describe("SwitchingEngine", () => {
     expect(native.loadPlugins).toHaveBeenCalledWith(withPlugin);
     engine.openPlugin("lead");
     expect(native.openPlugin).toHaveBeenCalledWith(withPlugin, "lead");
+  });
+
+  it("lets a device be heard while its knob is turned, wherever the song plays", async () => {
+    const chorus = createTrackInsert("chorus");
+    const withChorus = audioSong({ inserts: [chorus] });
+    const turned = [{ ...chorus, depth: 0.9 }];
+    engine.loadProject(withChorus);
+    engine.previewInserts("track", turned);
+    expect(native.loadProject).not.toHaveBeenCalled();
+
+    await engine.play(withChorus);
+    engine.previewInserts("track", turned);
+    expect(browser.previewInserts).toHaveBeenCalledTimes(2);
+    expect(native.loadProject).toHaveBeenCalledExactlyOnceWith(audioSong({ inserts: turned }));
   });
 });

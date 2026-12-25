@@ -1,4 +1,4 @@
-import type { EngineScore, EngineStatus, PluginReport } from "@composer/engine";
+import type { EngineDevice, EngineScore, EngineStatus, PluginReport } from "@composer/engine";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** Commands stay readable here: each message is the call that made it. */
@@ -31,6 +31,7 @@ vi.mock("./playback-resources", async (importOriginal) => ({
 }));
 
 import { NativeEngine } from "./native-engine";
+import { createTrackInsert } from "@composer/song/track-inserts";
 import { audioClip, audioSong, pluginSong } from "./native-test-song";
 import { plugins } from "./plugins";
 
@@ -223,6 +224,17 @@ describe("NativeEngine", () => {
     await start();
     expect(sent[0]).toEqual({ type: "configure" });
     expect(lastScore().regions).toHaveLength(1);
+  });
+
+  it("knows a device by the same number after an edit, and gives each its own", async () => {
+    const [one, two] = [createTrackInsert("chorus", "one"), createTrackInsert("tremolo", "two")];
+    await start(audioSong({ inserts: [one] }));
+    const [{ id }] = lastScore().tracks[0]!.devices as [EngineDevice];
+    engine.loadProject(audioSong({ inserts: [two, { ...one, depth: 0.9 }] }, { masterInserts: [one] }));
+    await Promise.resolve();
+    const { tracks, masterDevices } = lastScore();
+    expect(tracks[0]!.devices[1]).toMatchObject({ id, type: "chorus" });
+    expect(new Set([...tracks[0]!.devices, ...masterDevices].map((device) => device.id)).size).toBe(3);
   });
 
   describe("with a plugin", () => {

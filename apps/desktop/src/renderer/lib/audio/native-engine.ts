@@ -63,6 +63,8 @@ interface Session {
   library: NativeAudioLibrary;
   rack: NativePluginRack;
   clicks: { pulse: number; accent: number } | null;
+  /** What the engine calls each device, by channel and insert. */
+  deviceIds: Map<string, number>;
   scores: Map<number, SentScore>;
   /** What each clip last played, to carry on with while its new audio loads. */
   regions: Map<string, { secondsPerBeat: number; regions: Regions }>;
@@ -321,6 +323,7 @@ export class NativeEngine {
         (name) => plugins.find(name),
       ),
       clicks: null,
+      deviceIds: new Map(),
       scores: new Map(),
       regions: new Map(),
     };
@@ -408,9 +411,15 @@ export class NativeEngine {
       this.cycleRange,
       this.endBeat,
     );
-    const settings = nativeSongSettings(project, this.endBeat, cycleRange, (trackId) =>
-      session.rack.idOf(trackId),
-    );
+    const settings = nativeSongSettings(project, this.endBeat, cycleRange, {
+      pluginIdOf: (trackId) => session.rack.idOf(trackId),
+      deviceIdOf: (channelId, insertId) => {
+        const key = `${channelId}/${insertId}`;
+        const id = session.deviceIds.get(key) ?? session.deviceIds.size + 1;
+        session.deviceIds.set(key, id);
+        return id;
+      },
+    });
     const { secondsPerBeat } = settings;
 
     this.updateRegions(session, project, secondsPerBeat);

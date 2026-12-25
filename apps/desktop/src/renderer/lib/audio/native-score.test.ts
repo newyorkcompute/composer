@@ -2,7 +2,13 @@ import { DEMO_PROJECT, type Project, type Track } from "@composer/song";
 import { createTrackInsert } from "@composer/song/track-inserts";
 import { describe, expect, it } from "vitest";
 
-import { canPlayNatively, nativeAudioEvents, nativeRegion, nativeSongSettings } from "./native-score";
+import {
+  canPlayNatively,
+  nativeAudioEvents,
+  nativeRegion,
+  nativeSongSettings,
+  type NativeIds,
+} from "./native-score";
 import { audioClip, audioSong, pluginSong } from "./native-test-song";
 
 const compressor = createTrackInsert("compressor");
@@ -31,7 +37,13 @@ describe("canPlayNatively", () => {
     expect(canPlay(audioSong())).toBe(true);
   });
 
-  it("leaves notes, devices and automation to the browser", () => {
+  it("takes our own effects, but not ones that play late", () => {
+    const [chorus, limiter] = [createTrackInsert("chorus"), createTrackInsert("limiter")];
+    expect(canPlay(audioSong({ inserts: [chorus] }, { masterInserts: [chorus] }))).toBe(true);
+    expect(canPlay(audioSong({ inserts: [chorus, limiter] }))).toBe(false);
+  });
+
+  it("leaves notes, other devices and automation to the browser", () => {
     expect(canPlay(withTrack(midiTrack))).toBe(false);
     expect(canPlay(audioSong({ inserts: [compressor] }))).toBe(false);
     expect(canPlay(audioSong({}, { masterInserts: [compressor] }))).toBe(false);
@@ -52,16 +64,30 @@ describe("canPlayNatively", () => {
   });
 });
 
-const noPlugin = () => undefined;
+const ids: NativeIds = {
+  pluginIdOf: (trackId) => (trackId === "lead" ? 7 : undefined),
+  deviceIdOf: (channelId) => (channelId === "track" ? 1 : 2),
+};
+const noPlugin: NativeIds = { ...ids, pluginIdOf: () => undefined };
 
 describe("the score", () => {
   it("has the notes of tracks with a plugin", () => {
-    const settings = nativeSongSettings(pluginSong(), 16, null, (id) => (id === "lead" ? 7 : undefined));
+    const settings = nativeSongSettings(pluginSong(), 16, null, ids);
     expect(settings.tracks[1]).toMatchObject({ pluginId: 7 });
     expect(settings.notes).toEqual([
       { track: 1, startSeconds: 0.5, durationSeconds: 1, pitch: 60, velocity: 1 },
     ]);
     expect(nativeSongSettings(pluginSong(), 16, null, noPlugin).notes).toEqual([]);
+  });
+
+  it("has the devices that are on, with their settings in the order of the knobs", () => {
+    const tremolo = { ...createTrackInsert("tremolo", "a"), rateHz: 2, depth: 0.5, spread: 0.25 };
+    const off = { ...createTrackInsert("chorus", "b"), bypass: true };
+    const song = audioSong({ inserts: [off, tremolo] }, { masterInserts: [tremolo] });
+    const { tracks, masterDevices } = nativeSongSettings(song, 16, null, ids);
+    const device = { type: "tremolo", settings: [2, 0.5, 0.25] };
+    expect(tracks[0]!.devices).toEqual([{ ...device, id: 1 }]);
+    expect(masterDevices).toEqual([{ ...device, id: 2 }]);
   });
 
   it("places a clip in seconds, with its gain and fades", () => {
@@ -84,7 +110,7 @@ describe("the score", () => {
     const song = audioSong({ mute: true });
     expect(nativeAudioEvents(song)).toHaveLength(1);
     expect(nativeSongSettings(song, 16, null, noPlugin).tracks).toEqual([
-      { gain: 0, pan: -0.25, group: null },
+      { gain: 0, pan: -0.25, group: null, devices: [] },
     ]);
   });
 
@@ -97,7 +123,8 @@ describe("the score", () => {
       endSeconds: 8,
       cycle: { startSeconds: 2, endSeconds: 4 },
       masterGain: 0.9,
-      groupGains: [0.7],
+      groups: [{ gain: 0.7, devices: [] }],
+      masterDevices: [],
       tracks: [{ gain: 0.5, pan: -0.25, group: 0 }],
     });
     expect(settings.clicks).toHaveLength(16);

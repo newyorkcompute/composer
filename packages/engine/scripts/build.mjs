@@ -4,12 +4,17 @@ import path from "node:path";
 
 const root = path.resolve(import.meta.dirname, "..");
 const nativeDir = path.join(root, "native");
+/** Our own effects are written once, for this engine and the browser's. */
+const effectsDir = path.join(root, "../effects/src");
+const effectsSource = path.join(effectsDir, "effects.cpp");
 
 /** Where the program is after a build. */
 export const enginePath = path.join(root, "build/composer-engine");
 
 function newestSourceMs() {
-  const files = fs.readdirSync(nativeDir).map((name) => path.join(nativeDir, name));
+  const files = [nativeDir, effectsDir].flatMap((folder) =>
+    fs.readdirSync(folder).map((name) => path.join(folder, name)),
+  );
   return Math.max(...[...files, import.meta.filename].map((file) => fs.statSync(file).mtimeMs));
 }
 
@@ -33,7 +38,8 @@ export function buildEngine({ arch = process.arch } = {}) {
   const sources = fs
     .readdirSync(nativeDir)
     .filter((name) => /\.(cpp|mm)$/.test(name) && !otherPlatform.includes(name))
-    .map((name) => path.join(nativeDir, name));
+    .map((name) => path.join(nativeDir, name))
+    .concat(effectsSource);
   const platformFlags = isMac
     ? ["-arch", arch === "x64" ? "x86_64" : arch, "-mmacosx-version-min=12.0", "-fobjc-arc"]
     : ["-pthread"];

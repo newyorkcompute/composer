@@ -6,6 +6,8 @@
 //   composer-engine --output=clock      Runs in real time without a device.
 //   composer-engine --offline           Makes sound only when told to render, and writes that to
 //                                       standard output, as 32-bit floats, left and right in turn.
+//   composer-engine --is-instrument PLUGIN   Only says, with its exit code, whether it can play notes
+//                                       through that VST3 plugin.
 
 #include <algorithm>
 #include <cstdio>

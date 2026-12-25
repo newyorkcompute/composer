@@ -1,8 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    // Node's types are for the build and the tests. The rest runs in the app's window too.
-    "lib": ["ESNext"],
+    // The DOM types are only for WebAssembly, which the effects package names. Node's types are for the build and the tests. The rest runs in the app's window too.
+    "lib": ["ESNext", "DOM"],
     "types": ["node"],
     "target": "ESNext",
     "module": "ESNext"

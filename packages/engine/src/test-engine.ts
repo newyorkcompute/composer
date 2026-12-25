@@ -45,9 +45,10 @@ export function score(changes: Partial<EngineScore> = {}): EngineScore {
     endSeconds: 4,
     cycle: null,
     masterGain: 1,
-    groupGains: [],
+    masterDevices: [],
+    groups: [],
     // The panner turns the center down by 3 dB. This takes it back.
-    tracks: [{ gain: Math.SQRT2, pan: 0, group: null }],
+    tracks: [{ gain: Math.SQRT2, pan: 0, group: null, devices: [] }],
     regions: [region()],
     notes: [],
     isMetronomeOn: false,
