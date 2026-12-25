@@ -10,6 +10,7 @@ import {
   clearPendingPreviewAssets,
   takePendingPreviewAssetsForGeneration,
 } from "@/lib/music/pending-preview-assets";
+import { chatToolDeps } from "../../../test/chat-tool-deps";
 
 const { invokeMusicSeparateStems } = vi.hoisted(() => ({
   invokeMusicSeparateStems: vi.fn(),
@@ -181,11 +182,7 @@ describe("separateAudioStems chat tool", () => {
     const result = await executeChatTool(
       "separateAudioStems",
       { confirmCost: true },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
     expect(result).toMatchObject({
       status: "stems-added",
@@ -240,7 +237,7 @@ describe("separateAudioStems chat tool", () => {
     const result = await executeChatTool(
       "separateAudioStems",
       { confirmCost: true },
-      { getStore: () => store, dispatch, getProjectGeneration: () => 0 },
+      chatToolDeps(store, dispatch),
     );
     expect(result).toMatchObject({ status: "stems-added" });
     const { transaction } = dispatch.mock.calls[0]![0];
@@ -302,11 +299,7 @@ describe("separateAudioStems chat tool", () => {
     await executeChatTool(
       "separateAudioStems",
       { confirmCost: true },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
     const previewAction = dispatch.mock.calls.find(
       ([action]) => action.type === "START_PREVIEW",
@@ -337,11 +330,7 @@ describe("separateAudioStems chat tool", () => {
     const result = await executeChatTool(
       "separateAudioStems",
       { confirmCost: true },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
     expect(result).toMatchObject({
       status: "stems-added",
