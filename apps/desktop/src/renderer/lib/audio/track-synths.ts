@@ -1,13 +1,12 @@
-import type * as Tone from "tone";
 import { DrumKit } from "./drum-kit";
 import type { InstrumentId } from "@composer/song/instruments";
-import { NotePlayer } from "./note-player";
+import { NotePlayer, type NoteDestination } from "./note-player";
 
 /** Where a track's notes sound: its instrument and the channel they feed. */
 export interface TrackVoice {
   trackId: string;
   instrumentId: InstrumentId;
-  destination: Tone.ToneAudioNode;
+  destination: NoteDestination;
 }
 
 /** Owns the instruments behind MIDI tracks and routes each note to the right one. */

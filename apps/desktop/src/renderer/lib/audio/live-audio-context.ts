@@ -5,6 +5,11 @@ export function nativeAudioContext({ rawContext }: Tone.BaseContext): BaseAudioC
   return (rawContext as unknown as { _nativeContext: BaseAudioContext })._nativeContext;
 }
 
+/** The browser's own node behind one of Tone's. */
+export function nativeAudioNode<Node extends AudioNode>(node: Node): Node {
+  return (node as unknown as { _nativeAudioNode: Node })._nativeAudioNode;
+}
+
 export function liveAudioContext(): AudioContext {
   return nativeAudioContext(Tone.getContext()) as AudioContext;
 }

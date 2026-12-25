@@ -1,6 +1,6 @@
 import * as Tone from "tone";
 import type { InstrumentId } from "@composer/song/instruments";
-import { startPianoVoice, startSynthVoice, type NoteVoice } from "./note-voices";
+import { startPianoVoice, startSynthVoice, type NoteVoice, type VoiceContext } from "./note-voices";
 import { loadPiano } from "./piano-samples";
 import { SYNTH_PATCHES } from "./synth-patches";
 
@@ -21,6 +21,9 @@ type PlayingNote = {
   fade: GainNode;
 };
 
+/** Where notes sound: a Tone node in live playback, one of the browser's own in an export. */
+export type NoteDestination = (Tone.ToneAudioNode | AudioNode) & { context: VoiceContext };
+
 export type PitchedInstrumentId = Exclude<InstrumentId, "drum-kit">;
 
 /** Wait for the recordings an instrument needs. Until then its notes are silent. */
@@ -35,7 +38,7 @@ export class NotePlayer {
 
   constructor(
     private readonly instrumentId: PitchedInstrumentId,
-    private readonly destination: Tone.ToneAudioNode,
+    private readonly destination: NoteDestination,
   ) {}
 
   /** Start a note that lasts until {@link noteOff}. */
