@@ -53,6 +53,15 @@ describe("AssistantMessageParts", () => {
     expect(screen.getByText("1:05")).toBeVisible();
   });
 
+  it.each([
+    ["generateAudio", true],
+    ["addLayer", true],
+    ["createTrack", false],
+  ])("shows a waveform while music is being made: %s", (toolName, isShown) => {
+    const { container } = renderParts(runningTool(toolName));
+    expect(container.querySelector(".editor-composing-wave") !== null).toBe(isShown);
+  });
+
   it("opens a step to show what it changed", () => {
     renderParts(finishedTool({ ok: true, changes: ["Bass: volume 0.0 dB → −3.0 dB"] }));
     const step = screen.getByRole("button", { name: "Adjusting the mix" });
