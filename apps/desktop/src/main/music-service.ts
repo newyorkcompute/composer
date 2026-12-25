@@ -34,17 +34,19 @@ import {
 } from "@composer/desktop/shared/music-generation-schema";
 import { type CompositionPlan } from "@composer/song/composition-plan";
 import {
+  createMusicInpaintConfirmationRequiredEnvelope,
   musicInpaintRequestSchema,
   type MusicInpaintConfirmationRequiredEnvelope,
   type MusicInpaintRequest,
 } from "@composer/desktop/shared/music-inpaint-schema";
 import {
+  createMusicReferenceConditioningConfirmationRequiredEnvelope,
   musicReferenceConditioningRequestSchema,
   type MusicReferenceConditioningConfirmationRequiredEnvelope,
   type MusicReferenceConditioningRequest,
 } from "@composer/desktop/shared/music-reference-conditioning-schema";
+import { MUSIC_REFERENCE_CONDITIONING_UPLOAD_CONFIRMATION_MESSAGE } from "@composer/desktop/shared/music-reference-conditioning-constants";
 import { buildReferenceConditioningCompositionPlan } from "@composer/desktop/shared/music-reference-conditioning-plan";
-import { resolveMusicSourceSongId, type MusicSourceSongResolutionResult } from "./music-source-song-resolution";
 import {
   createMusicStemSeparationConfirmationRequiredEnvelope,
   musicStemSeparationRequestSchema,
@@ -70,10 +72,13 @@ import {
 } from "@composer/desktop/shared/music-inpaint-plan";
 import {
   MAX_GENERATION_CHUNK_MS,
+  MUSIC_INPAINT_CONFIRMATION_MESSAGE,
   calculateMusicUploadTimeoutMs,
 } from "@composer/desktop/shared/music-inpaint-constants";
 import {
   createMusicUploadCache,
+  fingerprint,
+  normalizeUploadAssetPath,
   type MusicUploadCache,
 } from "./music-upload-cache";
 import { normalizeMusicLocalError } from "./music-local-errors";
@@ -89,6 +94,7 @@ import {
   calculateComposeTimeoutMs,
   calculatePlanDraftTimeoutMs,
   getComposeAudioDurationMs,
+  getCompositionPlanTotalDurationMs,
 } from "@composer/desktop/shared/music-timeout-policy";
 import type { MusicProgressPhase } from "@composer/desktop/shared/music-progress-schema";
 import { createReceivingAudioProgressThrottler } from "@composer/desktop/shared/music-progress-throttle";
@@ -165,20 +171,13 @@ function applySelectedFinetuneToMetadata(
   };
 }
 
-function getApiKey(env: MusicServiceEnvironment | undefined): string | null {
-  const apiKey = env?.ELEVENLABS_API_KEY ?? process.env.ELEVENLABS_API_KEY;
-  const trimmed = apiKey?.trim();
-  return trimmed ? trimmed : null;
-}
-
-function throwMusicFetchError(
-  error: unknown,
-  externalSignal: AbortSignal | undefined,
-): never {
-  if (externalSignal?.aborted) {
-    throw new MusicCancelledError();
+function requireApiKey({ env, signal }: MusicServiceDeps): string {
+  const apiKey = (env?.ELEVENLABS_API_KEY ?? process.env.ELEVENLABS_API_KEY)?.trim();
+  if (!apiKey) {
+    throw new MusicNotConfiguredError();
   }
-  throw normalizeMusicProviderError(error);
+  throwIfMusicCancelled(signal);
+  return apiKey;
 }
 
 export function normalizeMusicProviderError(
@@ -215,7 +214,8 @@ function rethrowMusicServiceError(
   if (localError) {
     throw localError;
   }
-  throwMusicFetchError(error, signal);
+  throwIfMusicCancelled(signal);
+  throw normalizeMusicProviderError(error);
 }
 
 export type StreamSizeValidator = (byteLength: number) => void;
@@ -413,39 +413,69 @@ export type MusicInpaintOutcome =
   | MusicGenerationResult
   | MusicInpaintConfirmationRequiredEnvelope;
 
-function createSourceSongResolutionDeps(
+/**
+ * Returns the ID of the song in ElevenLabs, uploading the clip if it has none.
+ * Returns null when the upload still needs the user's consent.
+ */
+async function resolveSourceSongId(
+  request: Pick<
+    MusicInpaintRequest,
+    "projectGeneration" | "assetPath" | "providerSongId" | "confirmUploadCost"
+  >,
+  apiKey: string,
   deps: MusicInpaintDeps,
-): Parameters<typeof resolveMusicSourceSongId>[2] {
-  return {
-    ...deps,
-    uploadCache: deps.uploadCache ?? defaultMusicUploadCache,
-    uploadMusicAsset,
-    pathBasename,
-    rethrowMusicServiceError,
-    throwIfMusicCancelled,
+): Promise<string | null> {
+  if (request.providerSongId) {
+    return request.providerSongId;
+  }
+  if (!request.confirmUploadCost) {
+    return null;
+  }
+  if (!deps.readAsset) {
+    throw new MusicGenerationError(
+      "Audio upload is unavailable for this music request.",
+    );
+  }
+
+  const audio = await readSourceAudio(request.assetPath, deps.readAsset, deps.signal);
+  const uploadCache = deps.uploadCache ?? defaultMusicUploadCache;
+  const cacheKey = {
+    accountFingerprint: fingerprint(apiKey),
+    projectGeneration: request.projectGeneration,
+    assetPath: normalizeUploadAssetPath(request.assetPath),
+    contentFingerprint: fingerprint(audio),
   };
+  const cachedSongId = uploadCache.get(cacheKey);
+  if (cachedSongId) {
+    return cachedSongId;
+  }
+
+  const songId = await uploadMusicAsset(
+    audio,
+    pathBasename(request.assetPath),
+    apiKey,
+    deps,
+  );
+  uploadCache.set(cacheKey, songId);
+  throwIfMusicCancelled(deps.signal);
+  return songId;
 }
 
-function isInpaintConfirmationEnvelope(
-  value: unknown,
-): value is MusicInpaintConfirmationRequiredEnvelope {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as MusicInpaintConfirmationRequiredEnvelope).kind ===
-      "music-inpaint-confirmation-required"
-  );
-}
-
-function isReferenceConditioningConfirmationEnvelope(
-  value: unknown,
-): value is MusicReferenceConditioningConfirmationRequiredEnvelope {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    (value as MusicReferenceConditioningConfirmationRequiredEnvelope).kind ===
-      "music-reference-conditioning-confirmation-required"
-  );
+async function readSourceAudio(
+  assetPath: string,
+  readAsset: NonNullable<MusicInpaintDeps["readAsset"]>,
+  signal: AbortSignal | undefined,
+): Promise<Uint8Array> {
+  try {
+    const audio = await readAsset(assetPath, signal);
+    throwIfMusicCancelled(signal);
+    return audio;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new MusicCancelledError();
+    }
+    rethrowMusicServiceError(error, signal);
+  }
 }
 
 export async function inpaintMusic(
@@ -504,30 +534,14 @@ async function composeAroundSourceSong(
   buildPlan: (songId: string) => CompositionPlan,
   deps: MusicInpaintDeps,
 ): Promise<MusicInpaintOutcome> {
-  const apiKey = getApiKey(deps.env);
-  if (!apiKey) {
-    throw new MusicNotConfiguredError();
-  }
-  if (deps.signal?.aborted) {
-    throw new MusicCancelledError();
-  }
+  const apiKey = requireApiKey(deps);
 
-  const sourceResolution = await resolveMusicSourceSongId(
-    {
-      projectGeneration: parsed.projectGeneration,
-      assetPath: parsed.assetPath,
-      providerSongId: parsed.providerSongId,
-      confirmUploadCost: parsed.confirmUploadCost,
-      purpose: "inpaint",
-    },
-    apiKey,
-    createSourceSongResolutionDeps(deps),
-  );
-  if (isInpaintConfirmationEnvelope(sourceResolution)) {
-    return sourceResolution;
+  const sourceSongId = await resolveSourceSongId(parsed, apiKey, deps);
+  if (!sourceSongId) {
+    return createMusicInpaintConfirmationRequiredEnvelope(
+      MUSIC_INPAINT_CONFIRMATION_MESSAGE,
+    );
   }
-  const { songId: sourceSongId, sourceProviderSongId } =
-    sourceResolution as MusicSourceSongResolutionResult;
 
   const compositionPlan = buildPlan(sourceSongId);
 
@@ -537,7 +551,7 @@ async function composeAroundSourceSong(
       clientRequestId: parsed.requestId,
       generationMode: "inpaint",
       submittedCompositionPlan: compositionPlan,
-      sourceProviderSongId,
+      sourceProviderSongId: sourceSongId,
     },
     deps,
   );
@@ -565,30 +579,14 @@ export async function generateMusicWithReference(
   deps: MusicInpaintDeps = {},
 ): Promise<MusicReferenceConditioningOutcome> {
   const parsed = musicReferenceConditioningRequestSchema.parse(request);
-  const apiKey = getApiKey(deps.env);
-  if (!apiKey) {
-    throw new MusicNotConfiguredError();
-  }
-  if (deps.signal?.aborted) {
-    throw new MusicCancelledError();
-  }
+  const apiKey = requireApiKey(deps);
 
-  const sourceResolution = await resolveMusicSourceSongId(
-    {
-      projectGeneration: parsed.projectGeneration,
-      assetPath: parsed.assetPath,
-      providerSongId: parsed.providerSongId,
-      confirmUploadCost: parsed.confirmUploadCost,
-      purpose: "referenceConditioning",
-    },
-    apiKey,
-    createSourceSongResolutionDeps(deps),
-  );
-  if (isReferenceConditioningConfirmationEnvelope(sourceResolution)) {
-    return sourceResolution;
+  const sourceSongId = await resolveSourceSongId(parsed, apiKey, deps);
+  if (!sourceSongId) {
+    return createMusicReferenceConditioningConfirmationRequiredEnvelope(
+      MUSIC_REFERENCE_CONDITIONING_UPLOAD_CONFIRMATION_MESSAGE,
+    );
   }
-  const { songId: sourceSongId, sourceProviderSongId } =
-    sourceResolution as MusicSourceSongResolutionResult;
 
   const compositionPlan = buildReferenceConditioningCompositionPlan({
     songId: sourceSongId,
@@ -606,7 +604,7 @@ export async function generateMusicWithReference(
       clientRequestId: parsed.requestId,
       generationMode: "referenceConditioning",
       submittedCompositionPlan: compositionPlan,
-      sourceProviderSongId,
+      sourceProviderSongId: sourceSongId,
     },
     deps,
   );
@@ -629,26 +627,13 @@ async function composeMusicFromPlan(
   >,
   deps: MusicServiceDeps,
 ): Promise<MusicGenerationResult> {
-  const apiKey = getApiKey(deps.env);
-  if (!apiKey) {
-    throw new MusicNotConfiguredError();
-  }
-  if (deps.signal?.aborted) {
-    throw new MusicCancelledError();
-  }
+  const apiKey = requireApiKey(deps);
 
   const fetchMusic = deps.fetch ?? fetch;
   const now = deps.now ?? Date.now;
   const deadlineMs =
     now() +
-    calculateComposeTimeoutMs(
-      compositionPlan.chunks.reduce((sum, chunk) => {
-        if (chunk.kind === "audioReference") {
-          return sum + (chunk.rangeMs.endMs - chunk.rangeMs.startMs);
-        }
-        return sum + chunk.durationMs;
-      }, 0),
-    );
+    calculateComposeTimeoutMs(getCompositionPlanTotalDurationMs(compositionPlan));
 
   const requestBody = applySelectedFinetuneToBody(
     {
@@ -714,17 +699,7 @@ async function composeMusicFromPlan(
 
     return { audio, metadata };
   } catch (error) {
-    if (
-      error instanceof MusicNotConfiguredError ||
-      error instanceof ImportSizeError ||
-      error instanceof MusicCancelledError
-    ) {
-      throw error;
-    }
-    if (error instanceof MusicGenerationError) {
-      throw error;
-    }
-    throwMusicFetchError(error, deps.signal);
+    rethrowMusicServiceError(error, deps.signal);
   } finally {
     disposeResponseAbort();
   }
@@ -735,13 +710,7 @@ export async function draftCompositionPlan(
   deps: MusicServiceDeps = {},
 ): Promise<CompositionPlan> {
   const parsed = musicPlanRequestSchema.parse(request);
-  const apiKey = getApiKey(deps.env);
-  if (!apiKey) {
-    throw new MusicNotConfiguredError();
-  }
-  if (deps.signal?.aborted) {
-    throw new MusicCancelledError();
-  }
+  const apiKey = requireApiKey(deps);
 
   const fetchMusic = deps.fetch ?? fetch;
   const now = deps.now ?? Date.now;
@@ -806,14 +775,7 @@ export async function draftCompositionPlan(
       abort.dispose();
     }
   } catch (error) {
-    if (
-      error instanceof MusicNotConfiguredError ||
-      error instanceof MusicGenerationError ||
-      error instanceof MusicCancelledError
-    ) {
-      throw error;
-    }
-    throwMusicFetchError(error, deps.signal);
+    rethrowMusicServiceError(error, deps.signal);
   }
 }
 
@@ -912,13 +874,7 @@ async function composeMusicFromPrompt(
   parsed: Extract<MusicGenerationRequest, { prompt: string }>,
   deps: MusicServiceDeps,
 ): Promise<MusicGenerationResult> {
-  const apiKey = getApiKey(deps.env);
-  if (!apiKey) {
-    throw new MusicNotConfiguredError();
-  }
-  if (deps.signal?.aborted) {
-    throw new MusicCancelledError();
-  }
+  const apiKey = requireApiKey(deps);
 
   const fetchMusic = deps.fetch ?? fetch;
   const now = deps.now ?? Date.now;
@@ -986,17 +942,7 @@ async function composeMusicFromPrompt(
 
     return { audio, metadata };
   } catch (error) {
-    if (
-      error instanceof MusicNotConfiguredError ||
-      error instanceof ImportSizeError ||
-      error instanceof MusicCancelledError
-    ) {
-      throw error;
-    }
-    if (error instanceof MusicGenerationError) {
-      throw error;
-    }
-    throwMusicFetchError(error, deps.signal);
+    rethrowMusicServiceError(error, deps.signal);
   } finally {
     disposeResponseAbort();
   }
@@ -1032,13 +978,7 @@ export async function composeMusicWithDetailedStream(
   deps: MusicServiceDeps,
   deadlineMs: number,
 ): Promise<MusicGenerationResult> {
-  const apiKey = getApiKey(deps.env);
-  if (!apiKey) {
-    throw new MusicNotConfiguredError();
-  }
-  if (deps.signal?.aborted) {
-    throw new MusicCancelledError();
-  }
+  const apiKey = requireApiKey(deps);
 
   const fetchMusic = deps.fetch ?? fetch;
   let disposeResponseAbort = () => {};
@@ -1174,17 +1114,12 @@ export async function composeMusicWithDetailedStream(
 
     return { audio, metadata, streamMetrics };
   } catch (error) {
-    if (
-      error instanceof MusicNotConfiguredError ||
-      error instanceof ImportSizeError ||
-      error instanceof MusicCancelledError
-    ) {
-      throw error;
-    }
-    if (error instanceof MusicGenerationError) {
-      throw redactMusicGenerationError(error, apiKey);
-    }
-    throwMusicFetchError(error, deps.signal);
+    rethrowMusicServiceError(
+      error instanceof MusicGenerationError
+        ? redactMusicGenerationError(error, apiKey)
+        : error,
+      deps.signal,
+    );
   } finally {
     disposeResponseAbort();
   }
@@ -1196,17 +1131,10 @@ export async function generateMusicWithDetailedStream(
 ): Promise<MusicGenerationResult> {
   const parsed = musicGenerationRequestSchema.parse(request);
   const now = deps.now ?? Date.now;
+  const deadlineMs =
+    now() + calculateComposeTimeoutMs(getComposeAudioDurationMs(parsed));
 
   if ("compositionPlan" in parsed) {
-    const musicLengthMs = parsed.compositionPlan.chunks.reduce((sum, chunk) => {
-      if (chunk.kind === "audioReference") {
-        return sum + (chunk.rangeMs.endMs - chunk.rangeMs.startMs);
-      }
-      return sum + chunk.durationMs;
-    }, 0);
-    const deadlineMs =
-      now() + calculateComposeTimeoutMs(musicLengthMs);
-
     return composeMusicWithDetailedStream(
       {
         composition_plan: toElevenLabsCompositionPlan(parsed.compositionPlan),
@@ -1220,9 +1148,6 @@ export async function generateMusicWithDetailedStream(
       deadlineMs,
     );
   }
-
-  const deadlineMs =
-    now() + calculateComposeTimeoutMs(getComposeAudioDurationMs(parsed));
 
   return composeMusicWithDetailedStream(
     {
@@ -1245,13 +1170,6 @@ export async function generateMusicDetailed(
   deps: MusicServiceDeps = {},
 ): Promise<MusicGenerationResult> {
   const parsed = musicGenerationRequestSchema.parse(request);
-  const apiKey = getApiKey(deps.env);
-  if (!apiKey) {
-    throw new MusicNotConfiguredError();
-  }
-  if (deps.signal?.aborted) {
-    throw new MusicCancelledError();
-  }
 
   if ("compositionPlan" in parsed) {
     return composeMusicFromPlan(
@@ -1290,13 +1208,7 @@ export async function separateMusicStems(
   deps: MusicStemSeparationDeps = {},
 ): Promise<MusicStemSeparationOutcome> {
   const parsed = musicStemSeparationRequestSchema.parse(request);
-  const apiKey = getApiKey(deps.env);
-  if (!apiKey) {
-    throw new MusicNotConfiguredError();
-  }
-  if (deps.signal?.aborted) {
-    throw new MusicCancelledError();
-  }
+  const apiKey = requireApiKey(deps);
 
   if (!parsed.confirmCost) {
     return createMusicStemSeparationConfirmationRequiredEnvelope(
@@ -1311,35 +1223,27 @@ export async function separateMusicStems(
   }
 
   const filename = pathBasename(parsed.assetPath);
-  let audio: Uint8Array;
-  try {
-    audio = await deps.readAsset(parsed.assetPath, deps.signal);
-  } catch (error) {
-    if (error instanceof DOMException && error.name === "AbortError") {
-      throw new MusicCancelledError();
-    }
-    rethrowMusicServiceError(error, deps.signal);
-  }
-  throwIfMusicCancelled(deps.signal);
+  const audio = await readSourceAudio(parsed.assetPath, deps.readAsset, deps.signal);
 
   const fetchMusic = deps.fetch ?? fetch;
   const now = deps.now ?? Date.now;
   const deadlineMs = now() + calculateStemSeparationTimeoutMs(audio.byteLength);
-  const formData = new FormData();
-  const { mimeType } = assertSupportedAudioUpload(audio, filename);
-  formData.append(
-    "file",
-    new Blob([Buffer.from(audio)], { type: mimeType }),
-    filename,
-  );
-  formData.append(
-    "stem_variation_id",
-    parsed.vocalsOnly ? "two_stems_v1" : "six_stems_v1",
-  );
 
   let disposeResponseAbort = () => {};
 
   try {
+    const formData = new FormData();
+    const { mimeType } = assertSupportedAudioUpload(audio, filename);
+    formData.append(
+      "file",
+      new Blob([Buffer.from(audio)], { type: mimeType }),
+      filename,
+    );
+    formData.append(
+      "stem_variation_id",
+      parsed.vocalsOnly ? "two_stems_v1" : "six_stems_v1",
+    );
+
     const { response, abort } = await fetchMusicWithRetries(
       `${ELEVENLABS_STEM_SEPARATION_URL}?output_format=${MUSIC_STEM_SEPARATION_OUTPUT_FORMAT}`,
       {
@@ -1395,15 +1299,7 @@ export async function separateMusicStems(
 
     return { stems, metadata };
   } catch (error) {
-    if (
-      error instanceof MusicNotConfiguredError ||
-      error instanceof ImportSizeError ||
-      error instanceof MusicCancelledError ||
-      error instanceof MusicGenerationError
-    ) {
-      throw error;
-    }
-    throwMusicFetchError(error, deps.signal);
+    rethrowMusicServiceError(error, deps.signal);
   } finally {
     disposeResponseAbort();
   }
