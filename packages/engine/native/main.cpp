@@ -97,16 +97,20 @@ void writeBase64(const std::vector<char>& bytes) {
 }
 
 void writePluginReports(Commands& commands) {
-  for (const auto& [id, problem, isLoaded, state] : commands.takePluginReports()) {
+  for (const auto& [id, problem, isLoaded, latencySeconds, state] : commands.takePluginReports()) {
     std::fprintf(replies, "{\"plugin\":{\"id\":%u,", id);
-    if (problem.empty()) {
-      std::fputs("\"state\":\"", replies);
-      writeBase64(state);
-    } else {
+    if (!problem.empty()) {
       std::fprintf(replies, "\"isLoaded\":%s,\"problem\":\"", isLoaded ? "true" : "false");
       writeText(problem);
+      std::fputs("\"", replies);
+    } else if (latencySeconds) {
+      std::fprintf(replies, "\"latencySeconds\":%.9f", *latencySeconds);
+    } else {
+      std::fputs("\"state\":\"", replies);
+      writeBase64(state);
+      std::fputs("\"", replies);
     }
-    std::fputs("\"}}\n", replies);
+    std::fputs("}}\n", replies);
   }
   std::fflush(replies);
 }

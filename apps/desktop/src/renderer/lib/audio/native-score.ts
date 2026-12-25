@@ -97,6 +97,8 @@ export function nativeClicks(
 export interface NativeContext {
   sampleRate: number;
   instrumentIdOf: (trackId: string) => number | undefined;
+  /** How many seconds late the instrument of a track sounds. Zero for any other channel. */
+  instrumentLatencyOf: (channelId: string) => number;
   /** Every device needs one, and keeps it, so that its sound carries over from edit to edit. */
   deviceIdOf: (channelId: string, insertId: string) => number;
 }
@@ -180,7 +182,8 @@ export function nativeSongSettings(
     }));
   const timing = lineUpMix(
     project,
-    (inserts) => insertLatencyFrames(inserts, sampleRate) / sampleRate,
+    (inserts, channelId) =>
+      context.instrumentLatencyOf(channelId) + insertLatencyFrames(inserts, sampleRate) / sampleRate,
   );
   return {
     secondsPerBeat,

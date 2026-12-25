@@ -22,6 +22,7 @@ const lane = (target: TrackAutomationTarget, ...points: [beat: number, value: nu
 const context: NativeContext = {
   sampleRate: 48_000,
   instrumentIdOf: (trackId) => (trackId === "lead" ? 7 : undefined),
+  instrumentLatencyOf: () => 0,
   deviceIdOf: (channelId) => (channelId === "track" ? 1 : 2),
 };
 
@@ -135,6 +136,13 @@ describe("the score", () => {
     const { points } = nativeRegion(event!, 9);
     expect(points[0]!.atSeconds).toBeGreaterThan(0);
     expect(points.find(({ gain }) => gain === 0.5)?.atSeconds).toBeCloseTo(0.5);
+  });
+
+  it("lets the rest of the song wait for an instrument that sounds late", () => {
+    const late = { ...context, instrumentLatencyOf: (id: string) => (id === "lead" ? 0.02 : 0) };
+    const settings = nativeSongSettings(pluginSong(), 16, null, late);
+    expect(settings.latencySeconds).toBe(0.02);
+    expect(settings.tracks.map((track) => track.holdBackSeconds)).toEqual([0.02, 0]);
   });
 
   it("keeps muted tracks, silent, so that they can be unmuted at once", () => {

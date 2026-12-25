@@ -14,6 +14,15 @@ describe("lineUpMix", () => {
     expect(timing.latency).toBe(0);
   });
 
+  it("asks how late each channel is", () => {
+    const timing = lineUpMix(
+      { ...empty, tracks: [{ id: "a", inserts: [] }, { id: "b", inserts: [] }] },
+      (_, channelId) => (channelId === "a" ? 3 : 0),
+    );
+    expect(timing.waitBetween("b", MASTER_CHANNEL_ID)).toBe(3);
+    expect(timing.latency).toBe(3);
+  });
+
   it("makes the other tracks wait for a late one", () => {
     const timing = lineUpMix(
       { ...empty, tracks: [{ id: "a", inserts: late }, { id: "b", inserts: [] }], masterInserts: late },

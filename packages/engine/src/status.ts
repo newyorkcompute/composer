@@ -33,6 +33,8 @@ export const pluginReportSchema = z.object({
   plugin: z.union([
     /** All its settings, as base64, once they have changed. */
     z.object({ id: z.number(), state: z.string() }),
+    /** How late its sound comes, once that isn't zero, and whenever it changes. */
+    z.object({ id: z.number(), latencySeconds: z.number().nonnegative() }),
     /** It could not be loaded, or it was, but its window could not be opened. */
     z.object({ id: z.number(), problem: z.string(), isLoaded: z.boolean() }),
   ]),

@@ -14,6 +14,8 @@ interface LoadedPlugin {
   state: string | undefined;
   /** Settings the plugin has reported since, on their way into the song. */
   reported: string[];
+  /** How late its sound comes. */
+  latencySeconds: number;
 }
 
 interface LoadedBuiltIn {
@@ -53,6 +55,12 @@ export class NativeInstrumentRack {
   /** The engine's name for the instrument of a track. */
   idOf(trackId: string): number | undefined {
     return this.loaded.get(trackId)?.id;
+  }
+
+  /** How many seconds late the instrument of a track sounds. */
+  latencyOf(trackId: string): number {
+    const instrument = this.loaded.get(trackId);
+    return instrument?.kind === "plugin" ? instrument.latencySeconds : 0;
   }
 
   pluginIdOf(trackId: string): number | undefined {
@@ -96,6 +104,7 @@ export class NativeInstrumentRack {
     for (const [trackId, plugin] of this.loaded) {
       if (plugin.id !== report.id || plugin.kind !== "plugin") continue;
       if ("state" in report) plugin.reported.push(report.state);
+      if ("latencySeconds" in report) plugin.latencySeconds = report.latencySeconds;
       return { trackId, name: plugin.name };
     }
     return null;
@@ -107,7 +116,7 @@ export class NativeInstrumentRack {
     this.retire(trackId);
     const id = this.nextId++;
     this.send(this.commands.addPlugin(id, path, state ? fromBase64(state) : undefined));
-    this.loaded.set(trackId, { kind: "plugin", id, name, state, reported: [] });
+    this.loaded.set(trackId, { kind: "plugin", id, name, state, reported: [], latencySeconds: 0 });
   }
 
   private loadBuiltIn(track: MidiTrack): void {

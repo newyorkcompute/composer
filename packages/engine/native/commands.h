@@ -2,6 +2,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -12,13 +13,15 @@
 
 namespace composer {
 
-/// What the app needs to know about a plugin: that it could not do something, or its new settings.
+/// What the app needs to know about a plugin: that it could not do something, how late it sounds,
+/// or its new settings.
 struct PluginReport {
-  uint32_t id;
-  std::string problem;
+  uint32_t id = 0;
+  std::string problem = {};
   /// Whether it can play in spite of its problem.
-  bool isLoaded;
-  std::vector<char> state;
+  bool isLoaded = true;
+  std::optional<double> latencySeconds = {};
+  std::vector<char> state = {};
 };
 
 /// Carries out what the app asks for. The messages are written by src/commands.ts.

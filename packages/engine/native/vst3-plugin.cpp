@@ -23,6 +23,8 @@ constexpr int32_t REALTIME = 0;
 constexpr int32_t FLOAT_SAMPLES = 0;
 constexpr int MAX_BUSES = 32;
 constexpr int MAX_EVENTS = 1024;
+/// More than any instrument needs. Everything else in the song has to wait this long.
+constexpr double MAX_LATENCY_SECONDS = 1;
 constexpr auto REST_AFTER_CHANGE = std::chrono::milliseconds(500);
 
 void check(Result result, const char* step) {
@@ -386,6 +388,14 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     return true;
   }
 
+  std::optional<double> takeLatency() override {
+    if (!mayHaveNewLatency_.exchange(false)) return std::nullopt;
+    const double latency = std::min(processor_->getLatencySamples() / sampleRate_, MAX_LATENCY_SECONDS);
+    if (latency == latency_) return std::nullopt;
+    latency_ = latency;
+    return latency;
+  }
+
   void openWindow(const std::string& title) override {
     if (window_) return window_->bringToFront();
     View* view = controller_->createView("editor");
@@ -484,7 +494,8 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
     return OK;
   }
   /// Comes when a preset is picked, among others.
-  Result restartComponent(int32_t) override {
+  Result restartComponent(int32_t flags) override {
+    if (flags & LATENCY_CHANGED) mayHaveNewLatency_ = true;
     noteChange();
     return OK;
   }
@@ -503,6 +514,8 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
   bool hasChanged_ = false;
   bool isHeld_ = false;
   SteadyClock::time_point changedAt_;
+  double latency_ = 0;
+  std::atomic<bool> mayHaveNewLatency_{true};
   KnobMoves moves_;
 
   // Audio thread.
