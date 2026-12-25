@@ -205,6 +205,8 @@ export interface ProjectSessionResult {
 
 export interface OpenProjectResult extends ProjectSessionResult {
   project: Project;
+  /** Set for a song from crash recovery, which no project folder holds yet. */
+  isUnsaved?: boolean;
 }
 
 export interface ImportContext {

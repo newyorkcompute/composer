@@ -380,9 +380,9 @@ export function ProjectStoreProvider({ children }: { children: ReactNode }) {
       .then((bootstrap) => {
         if (cancelled || startupBootstrapApplied) return;
         startupBootstrapApplied = true;
-        if (bootstrap.kind === "recovered") {
+        if (bootstrap.kind === "opened") {
           loadProject(bootstrap.opened);
-          setSavedRevision(-1);
+          setSavedRevision(bootstrap.opened.isUnsaved ? -1 : 0);
         } else {
           startSession(EMPTY_PROJECT.id, bootstrap.session);
         }

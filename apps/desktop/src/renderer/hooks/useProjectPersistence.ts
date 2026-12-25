@@ -74,35 +74,25 @@ export function useProjectPersistence({
 
   const dirtySnapshot = getProjectDirtySnapshot(store, savedRevision);
 
-  const saveProject = useCallback(async (): Promise<boolean> => {
-    try {
-      const result = await window.composer.projects.save(
-        storeRef.current.committed,
-      );
-      if (!result) return false;
-      dispatch({ type: "RENAME_PROJECT", name: result.name });
-      setSavedRevision(storeRef.current.contentRevision);
-      return true;
-    } catch (error) {
-      console.error("Could not save Composer project:", error);
-      return false;
-    }
-  }, [dispatch, storeRef]);
-
-  const saveProjectAs = useCallback(async (): Promise<boolean> => {
-    try {
-      const result = await window.composer.projects.saveAs(
-        storeRef.current.committed,
-      );
-      if (!result) return false;
-      dispatch({ type: "RENAME_PROJECT", name: result.name });
-      setSavedRevision(storeRef.current.contentRevision);
-      return true;
-    } catch (error) {
-      console.error("Could not save Composer project:", error);
-      return false;
-    }
-  }, [dispatch, storeRef]);
+  const writeProject = useCallback(
+    async (method: "save" | "saveAs"): Promise<boolean> => {
+      // The song can change while it is being written. Only this version is saved.
+      const { committed, contentRevision } = storeRef.current;
+      try {
+        const result = await window.composer.projects[method](committed);
+        if (!result) return false;
+        dispatch({ type: "RENAME_PROJECT", name: result.name });
+        setSavedRevision(contentRevision);
+        return true;
+      } catch (error) {
+        console.error("Could not save Composer project:", error);
+        return false;
+      }
+    },
+    [dispatch, storeRef],
+  );
+  const saveProject = useCallback(() => writeProject("save"), [writeProject]);
+  const saveProjectAs = useCallback(() => writeProject("saveAs"), [writeProject]);
 
   const confirmReplacement = useCallback(async (): Promise<boolean> => {
     const current = storeRef.current;

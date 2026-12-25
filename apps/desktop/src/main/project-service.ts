@@ -29,6 +29,7 @@ import {
   DEFAULT_PROJECT_VIEW_STATE,
   type ProjectViewState,
 } from "../shared/project-view-state";
+import { EMPTY_PROJECT } from "@composer/song/empty";
 import type { Project } from "@composer/song";
 import type {
   ImportedAudioFile,
@@ -117,7 +118,7 @@ export class ProjectService {
   private previewManifestSyncToken = 0;
   private previewClosePromptOpen = false;
   private pendingBootstrapSession: ProjectSessionResult | null = null;
-  /** Coalesces Strict Mode / duplicate IPC so the recovery dialog shows once. */
+  /** The offer in progress, so calls at the same time share one recovery dialog. */
   private recoveryOffer: Promise<OpenProjectResult | null> | null = null;
 
   constructor(
@@ -451,11 +452,29 @@ export class ProjectService {
     });
   }
 
+  /**
+   * What a page that just loaded should show: recovered work, or else the song
+   * that is already open. A reloaded page starts empty, and saving that would
+   * overwrite the open song.
+   */
   async loadRecovery(parent: BrowserWindow): Promise<OpenProjectResult | null> {
-    if (!this.recoveryOffer) {
-      this.recoveryOffer = this.offerRecoveryOnce(parent);
-    }
+    this.recoveryOffer ??= this.offerRecoveryOnce(parent)
+      .then((recovered) => recovered ?? this.reopenCurrentProject())
+      .finally(() => {
+        this.recoveryOffer = null;
+      });
     return this.recoveryOffer;
+  }
+
+  private async reopenCurrentProject(): Promise<OpenProjectResult | null> {
+    const directory = this.currentProjectDirectory;
+    if (!directory) return null;
+    try {
+      return await this.openPath(path.join(directory, PROJECT_FILENAME));
+    } catch (error) {
+      console.error("Could not reopen the Composer project:", error);
+      return { ...(await this.startNew()), project: EMPTY_PROJECT };
+    }
   }
 
   private async offerRecoveryOnce(
@@ -494,6 +513,7 @@ export class ProjectService {
       );
       return {
         project: document.project,
+        isUnsaved: true,
         projectGeneration: generation,
         viewState: this.viewState,
         ...this.sessionCleanupTotals(cleanup),
