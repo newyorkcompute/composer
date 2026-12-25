@@ -1,4 +1,5 @@
 import { MAX_CLIP_TAKES } from "@composer/song/clip-take-assets";
+import { alignAtNaturalSpeed } from "@composer/song/audio-clip-alignment";
 import type { CycleBeatRange } from "@/lib/audio/playback-cycle";
 import {
   activeTakeFit,
@@ -18,8 +19,11 @@ import {
   type Selection,
   type TrackId,
 } from "@composer/song";
-import type { ImportedAudioFile } from "../../../shared/ipc";
-import { buildRecordedAudioApply, buildRecordedMidiApply } from "./record-apply";
+import {
+  buildRecordedAudioApply,
+  buildRecordedMidiApply,
+  type RecordedFile,
+} from "./record-apply";
 
 const EPSILON = 1e-6;
 
@@ -70,7 +74,7 @@ function isRecorded(clip: AudioClip): boolean {
   return (
     !isReversedOrRepitched(clip) &&
     clip.loopLengthBeats === undefined &&
-    clipTakes(clip).every((take) => !take.generationMetadata && !take.alignment)
+    clipTakes(clip).every((take) => !take.generationMetadata)
   );
 }
 
@@ -86,14 +90,17 @@ export function takeRoom(project: Project, clipId: ClipId | null): number {
 export function buildRecordedAudioTakes({
   imported,
   ...input
-}: RecordedTakesInput & { imported: readonly ImportedAudioFile[] }): RecordedTakesApply {
+}: RecordedTakesInput & { imported: readonly RecordedFile[] }): RecordedTakesApply {
   const { committed, cycle, selection, preferTrackId } = input;
-  const addTakes = (clip: AudioClip, files: readonly ImportedAudioFile[]) =>
+  const addTakes = (clip: AudioClip, files: readonly RecordedFile[]) =>
     files.reduce(
-      (current, { assetPath }) =>
+      (current, { assetPath, sourceSeconds }) =>
         addClipTake(current, {
           assetPath,
           gain: 1,
+          // A clip recorded before clips had this plays all its takes at their own speed.
+          alignment:
+            clip.alignment && alignAtNaturalSpeed("stretch", sourceSeconds, committed.tempo),
           // Every file starts where the clip does.
           shiftBeats: activeTakeFit(current).shiftBeats - current.sourceOffsetBeats,
         }),

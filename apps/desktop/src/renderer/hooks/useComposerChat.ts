@@ -13,15 +13,12 @@ import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separatio
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import { dispatchAndRender } from "@/hooks/dispatch-and-render";
 import { buildCompactProjectContext } from "@/lib/agent/context";
-import {
-  executeChatTool,
-  type ChatToolDeps,
-} from "@/lib/agent/chat-tools";
+import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
+import { executeChatTool } from "@/lib/agent/chat-tools";
 import { recordToolChanges } from "@/lib/agent/record-tool-changes";
 import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
 import { IpcChatTransport, type AgentSendBody } from "@/lib/agent/ipc-transport";
 import { cancelTrackedMusicRequests } from "@/lib/music/music-request-tracker";
-import { clearTrackedMusicProgress } from "@/lib/music/music-ipc";
 import { clearPreviewRegistryOnProjectLoad } from "@/lib/preview/preview-actions";
 import { setComposerChatBusy } from "@/lib/preview/composer-chat-activity";
 import { useProjectStore } from "@/hooks/useProjectStore";
@@ -160,7 +157,6 @@ export function useComposerChat(
 
   useEffect(() => {
     cancelTrackedMusicRequests();
-    clearTrackedMusicProgress();
     void stopRef.current();
   }, [projectGeneration]);
 
@@ -279,7 +275,6 @@ export function useComposerChat(
     clearRestoreError: checkpoints.clearError,
     stop: () => {
       cancelTrackedMusicRequests();
-      clearTrackedMusicProgress();
       void stop();
     },
     clearError,

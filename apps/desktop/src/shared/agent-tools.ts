@@ -925,7 +925,8 @@ export const AGENT_TOOL_DEFINITIONS = {
       }),
   },
   setTempo: {
-    description: "Set the project tempo in BPM (20-300). Applied immediately (undoable).",
+    description: 
+      "Set the project tempo in BPM (20-300). Notes, recordings, matched loops and generated audio follow and keep their pitch. Other imports keep their speed. Applied immediately (undoable).",
     inputSchema: z.object({ tempo: z.number().min(20).max(300) }),
   },
   setTimeSignature: {

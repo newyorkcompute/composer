@@ -2,6 +2,7 @@ import { barBeats } from "./time-signature";
 import { withChannelMix } from "./device-channel";
 import { withSections } from "./section-edits";
 import { addSectionToProject } from "./section-mutations";
+import { withTempo } from "./change-tempo";
 import { withTimeSignature } from "./change-time-signature";
 import { insertBars } from "./insert-bars";
 import { withNewTrackColor } from "./track-colors";
@@ -233,7 +234,7 @@ export function applyPatch(project: Project, patch: ProjectPatch): Project {
     case "addSharedEffect":
       return { ...project, sharedEffects: [...project.sharedEffects, patch.effect] };
     case "setTempo":
-      return { ...project, tempo: patch.tempo };
+      return withTempo(project, patch.tempo);
     case "setKey":
       return { ...project, key: patch.key, scale: patch.scale };
     case "setTimeSignature":

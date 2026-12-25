@@ -351,8 +351,6 @@ export function TransportBounceProgress({
 }
 
 interface TransportEndControlsProps {
-  exportOpen: boolean;
-  onExportOpenChange: (open: boolean) => void;
   canExportMidi: boolean;
   onExportWav: () => void;
   onExportMidi: () => void;
@@ -362,8 +360,6 @@ interface TransportEndControlsProps {
 }
 
 export function TransportEndControls({
-  exportOpen,
-  onExportOpenChange,
   canExportMidi,
   onExportWav,
   onExportMidi,
@@ -374,8 +370,6 @@ export function TransportEndControls({
   return (
     <>
       <Menu
-        open={exportOpen}
-        onOpenChange={onExportOpenChange}
         onAction={(value) => {
           switch (value) {
             case "wav":

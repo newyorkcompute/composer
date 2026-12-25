@@ -3,7 +3,7 @@ import type { Project } from "@composer/song";
 import {
   composerProjectContextSchema,
   type ComposerProjectContext,
-} from "@/lib/agent/schema";
+} from "@composer/desktop/shared/project-context-schema";
 import {
   buildMidiExcerptResult,
   CONTEXT_MAX_EXCERPT_TRACKS,

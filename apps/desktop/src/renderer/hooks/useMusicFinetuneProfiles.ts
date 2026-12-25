@@ -6,8 +6,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   FINETUNE_LIST_POLL_INTERVAL_MS,
   FINETUNE_SELECTION_STRENGTH_DEBOUNCE_MS,
-  FINETUNE_STATUS_LABELS,
-  MUSIC_FINETUNE_FEATURE_UNAVAILABLE_MESSAGE,
 } from "../../shared/music-finetune-constants";
 import {
   isFinetuneFeatureUnavailableFailure,
@@ -504,7 +502,6 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
     error,
     setError,
     featureAvailability,
-    featureUnavailableMessage: MUSIC_FINETUNE_FEATURE_UNAVAILABLE_MESSAGE,
     strengthSaveState,
     refresh: () => refresh(false),
     loadMore,
@@ -515,7 +512,6 @@ export function useMusicFinetuneProfiles(enabled: boolean) {
     registerCreateRequest,
     clearCreateRequest,
     cancelActiveCreate,
-    statusLabels: FINETUNE_STATUS_LABELS,
   };
 }
 

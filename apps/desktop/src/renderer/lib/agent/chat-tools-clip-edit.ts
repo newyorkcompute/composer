@@ -1,6 +1,5 @@
 import { barBeats } from "@composer/song/time-signature";
 import {
-  buildClipDeletePatches,
   buildClipGroupMovePatches,
   buildDuplicateClipPatches,
   projectEndBeat,
@@ -25,8 +24,6 @@ import {
   type ProjectPatch,
 } from "@composer/song";
 import { createClipId, createNoteId } from "@composer/song/helpers";
-
-export type { ClipGroupItem };
 
 export type RepeatClipPatchesResult =
   | { ok: true; patches: ProjectPatch[]; newClipIds: ClipId[] }
@@ -130,7 +127,6 @@ export function buildMoveClipsPatches(
   );
 }
 
-export { buildClipDeletePatches };
 
 const EPSILON = 1e-6;
 

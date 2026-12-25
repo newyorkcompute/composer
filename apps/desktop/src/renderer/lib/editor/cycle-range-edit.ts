@@ -5,8 +5,6 @@ import {
   type SnapMode,
 } from "@composer/song/clip-edit";
 
-export type { SnapMode } from "@composer/song/clip-edit";
-export { snapBeatForMode, snapBeatsForMode } from "@composer/song/clip-edit";
 
 export const DEFAULT_CYCLE_BAR_COUNT = 4;
 export const CYCLE_RANGE_HORIZONTAL_DRAG_THRESHOLD_PX = 3;

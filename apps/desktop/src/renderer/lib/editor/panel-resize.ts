@@ -47,34 +47,17 @@ export function clampDimension(value: number, min: number, max: number): number 
   return Math.max(min, Math.min(max, value));
 }
 
-/** Top-edge vertical drag: upward pointer movement increases size. */
-export function applyVerticalTopEdgeDrag(
+/** Moves the panel's edge with the pointer: a top or left edge grows the panel upward or leftward. */
+export function applySeparatorDrag(
   current: number,
-  deltaY: number,
+  delta: number,
+  orientation: ResizeOrientation,
   min: number,
   max: number,
+  edge: ResizeEdge = "start",
 ): number {
-  return clampDimension(current - deltaY, min, max);
-}
-
-/** Left-edge horizontal drag: leftward pointer movement increases size. */
-export function applyHorizontalLeftEdgeDrag(
-  current: number,
-  deltaX: number,
-  min: number,
-  max: number,
-): number {
-  return clampDimension(current - deltaX, min, max);
-}
-
-/** Right-edge horizontal drag: rightward pointer movement increases size. */
-export function applyHorizontalRightEdgeDrag(
-  current: number,
-  deltaX: number,
-  min: number,
-  max: number,
-): number {
-  return clampDimension(current + deltaX, min, max);
+  const growth = orientation === "vertical" && edge === "end" ? delta : -delta;
+  return clampDimension(current + growth, min, max);
 }
 
 export function applySeparatorKeyboardResize(
@@ -184,15 +167,11 @@ export function clampToBounds(
   return clampDimension(value, bounds.min, bounds.max);
 }
 
-export function formatPanelCssVarValue(valuePx: number): string {
-  return `${valuePx}px`;
-}
-
 export function setEditorShellCssVar(
   shell: HTMLElement | null,
   varName: string,
   valuePx: number,
 ): void {
   if (!shell) return;
-  shell.style.setProperty(varName, formatPanelCssVarValue(valuePx));
+  shell.style.setProperty(varName, `${valuePx}px`);
 }

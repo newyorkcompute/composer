@@ -4,7 +4,6 @@ import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const cancelTrackedMusicRequests = vi.fn();
-const clearTrackedMusicProgress = vi.fn();
 const stopChat = vi.fn();
 const addToolResult = vi.fn();
 const dispatch = vi.fn();
@@ -54,17 +53,11 @@ vi.mock("@/lib/music/music-request-tracker", () => ({
     cancelTrackedMusicRequests(...args),
 }));
 
-vi.mock("@/lib/music/music-ipc", () => ({
-  clearTrackedMusicProgress: (...args: unknown[]) =>
-    clearTrackedMusicProgress(...args),
-}));
-
 import { useComposerChat } from "./useComposerChat";
 
 describe("useComposerChat stop", () => {
   beforeEach(() => {
     cancelTrackedMusicRequests.mockReset();
-    clearTrackedMusicProgress.mockReset();
     stopChat.mockReset();
     Object.assign(globalThis.window, {
       composer: {
@@ -83,13 +76,11 @@ describe("useComposerChat stop", () => {
     const { result } = renderHook(() => useComposerChat({}));
 
     cancelTrackedMusicRequests.mockClear();
-    clearTrackedMusicProgress.mockClear();
     stopChat.mockClear();
 
     result.current.stop();
 
     expect(cancelTrackedMusicRequests).toHaveBeenCalledOnce();
-    expect(clearTrackedMusicProgress).toHaveBeenCalledOnce();
     expect(stopChat).toHaveBeenCalledOnce();
   });
 

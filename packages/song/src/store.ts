@@ -3,6 +3,7 @@ import {
   parseTimeSignature,
   timeSignatureLabel,
 } from "./time-signature";
+import { withTempo } from "./change-tempo";
 import { withTimeSignature } from "./change-time-signature";
 import {
   applyPatches,
@@ -31,7 +32,7 @@ import {
   splitSectionAtBar,
   syncSelectionAfterSectionUpdate,
 } from "./section-edit";
-import { reorderProjectTracks, trackIndexInOrder } from "./track-order";
+import { reorderProjectTracks } from "./track-order";
 import { isInstrumentId } from "./instruments";
 import { TRACK_VOLUME_MAX_LINEAR } from "./track-volume";
 import { projectEndBeat } from "./clip-edit";
@@ -368,8 +369,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
     }
 
     case "REORDER_TRACKS": {
-      const fromIndex = trackIndexInOrder(state.committed.tracks, action.trackId);
-      if (fromIndex < 0) return state;
+      const fromIndex = state.committed.tracks.findIndex(({ id }) => id === action.trackId);
       const next = reorderProjectTracks(state.committed, fromIndex, action.toIndex, action.groupId);
       if (!next) return state;
       return withCommitted(state, () => next);
@@ -471,7 +471,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       if (!Number.isFinite(action.tempo)) return state;
       const tempo = clamp(action.tempo, MIN_TEMPO, MAX_TEMPO);
       if (state.committed.tempo === tempo) return state;
-      return withCommitted(state, (project) => ({ ...project, tempo }));
+      return withCommitted(state, (project) => withTempo(project, tempo));
     }
 
     case "SET_TIME_SIGNATURE": {

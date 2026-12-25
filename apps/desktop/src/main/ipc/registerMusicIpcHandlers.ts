@@ -57,10 +57,6 @@ import type { TrustedWindow } from "./trusted-window";
 
 const defaultMusicRequestRegistry = new MusicRequestRegistry();
 
-function parseMusicCancelRequestId(requestId: unknown): string {
-  return musicRequestIdSchema.parse(requestId);
-}
-
 async function discardImportedAudioIfCancelled(
   service: ProjectService,
   signal: AbortSignal,
@@ -440,6 +436,6 @@ export function registerMusicIpcHandlers(
 
   ipcMain.handle(IPC_CHANNELS.musicCancel, async (event, requestId: unknown) => {
     trustedWindow(event);
-    registry.cancel(parseMusicCancelRequestId(requestId));
+    registry.cancel(musicRequestIdSchema.parse(requestId));
   });
 }

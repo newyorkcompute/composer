@@ -28,6 +28,7 @@ describe("buildRecordedAudioApply", () => {
         name: "recording.wav",
         assetPath: "assets/recording.wav",
         url: "composer-asset://recording",
+        sourceSeconds: 2,
       },
       startBeat: 8,
       durationBeats: 4,
@@ -39,7 +40,14 @@ describe("buildRecordedAudioApply", () => {
       expect.arrayContaining([
         expect.objectContaining({
           type: "addAudioClip",
-          clip: expect.objectContaining({ startBeat: 8, durationBeats: 4 }),
+          clip: expect.objectContaining({
+            startBeat: 8,
+            durationBeats: 4,
+            alignment: expect.objectContaining({
+              mode: "stretch",
+              sourceSecondsPerBeat: expect.closeTo(60 / DEMO_PROJECT.tempo, 10),
+            }),
+          }),
         }),
       ]),
     );
@@ -60,6 +68,7 @@ describe("buildRecordedAudioApply", () => {
         name: "recording.wav",
         assetPath: "assets/recording.wav",
         url: "composer-asset://recording",
+        sourceSeconds: 1,
       },
       startBeat: 4,
       durationBeats: 2,

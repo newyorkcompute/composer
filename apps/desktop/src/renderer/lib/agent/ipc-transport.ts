@@ -5,7 +5,7 @@ import {
   type AgentContextRef,
   type AgentStreamRequest,
 } from "../../../shared/agent-chat";
-import type { ComposerProjectContext } from "@/lib/agent/schema";
+import type { ComposerProjectContext } from "@composer/desktop/shared/project-context-schema";
 
 /** Per-send options passed through `sendMessage(..., { body })`. */
 export interface AgentSendBody {

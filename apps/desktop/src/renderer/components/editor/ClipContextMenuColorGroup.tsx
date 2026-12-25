@@ -7,10 +7,8 @@ import {
   MenuGroupLabel,
   MenuItem,
 } from "@/components/ui/menu";
-import {
-  CLIP_COLOR_SWATCHES,
-  type ClipContextMenuColorAction,
-} from "@/lib/editor/clip-context-menu-actions";
+import { CLIP_COLOR_SWATCHES } from "@/lib/editor/clip-color";
+import type { ClipContextMenuColorAction } from "@/lib/editor/clip-context-menu-actions";
 
 export function ClipContextMenuColorGroup() {
   return (

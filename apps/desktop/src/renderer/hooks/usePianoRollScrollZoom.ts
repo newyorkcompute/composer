@@ -8,10 +8,7 @@ import {
   type RefObject,
 } from "react";
 import {
-  clampScrollOffset,
   computeFittedPianoPixelsPerBeat,
-  computeHorizontalZoomScroll,
-  computeVerticalZoomScroll,
   pianoWheelZoomPixelsPerBeat,
   pianoWheelZoomRowHeight,
 } from "@/lib/editor/piano-roll-zoom";
@@ -19,6 +16,9 @@ import { createCoalescedHorizontalWheelZoom } from "@/lib/editor/wheel-zoom-coal
 import { centeredPianoScrollTop } from "@/lib/editor/piano-roll";
 import {
   applyShiftWheelHorizontalScroll,
+  clampScrollOffset,
+  computeHorizontalZoomScroll,
+  computeVerticalZoomScroll,
   HORIZONTAL_ZOOM_PREVIEW_INVERSE_SCALE_VAR,
   HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR,
   isTimeZoomWheelEvent,

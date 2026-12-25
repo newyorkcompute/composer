@@ -16,7 +16,7 @@ import {
 
 const invokeMusicGenerate = vi.fn();
 const invokeMusicPlan = vi.fn();
-const cancelMusicRequest = vi.fn();
+const cancelTrackedMusicRequest = vi.fn();
 
 vi.mock("@/lib/music/music-ipc", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/music/music-ipc")>();
@@ -24,11 +24,15 @@ vi.mock("@/lib/music/music-ipc", async (importOriginal) => {
     ...actual,
     invokeMusicGenerate: (...args: unknown[]) => invokeMusicGenerate(...args),
     invokeMusicPlan: (...args: unknown[]) => invokeMusicPlan(...args),
-    cancelMusicRequest: (...args: unknown[]) => cancelMusicRequest(...args),
     isMusicCancelledError: (error: unknown) =>
       error instanceof Error && error.name === "MusicCancelledError",
   };
 });
+
+vi.mock("@/lib/music/music-request-tracker", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/music/music-request-tracker")>()),
+  cancelTrackedMusicRequest: (...args: unknown[]) => cancelTrackedMusicRequest(...args),
+}));
 
 vi.mock("@/lib/editor/drop-import-audio", () => ({
   loadAudioDurationBeats: vi.fn().mockResolvedValue(16),
@@ -107,7 +111,7 @@ describe("useCompositionPlanGeneration", () => {
     installComposerMock();
     invokeMusicGenerate.mockReset();
     invokeMusicPlan.mockReset();
-    cancelMusicRequest.mockReset();
+    cancelTrackedMusicRequest.mockReset();
   });
 
   it("surfaces preflight failures without calling the provider", async () => {
@@ -216,7 +220,7 @@ describe("useCompositionPlanGeneration", () => {
     );
 
     unmount();
-    expect(cancelMusicRequest).not.toHaveBeenCalled();
+    expect(cancelTrackedMusicRequest).not.toHaveBeenCalled();
   });
 
   it("cancels only the active generate request id when stopped", async () => {
@@ -248,9 +252,9 @@ describe("useCompositionPlanGeneration", () => {
       result.current.cancel();
     });
 
-    expect(cancelMusicRequest).toHaveBeenCalledOnce();
-    expect(cancelMusicRequest).toHaveBeenCalledWith(capturedRequestId);
-    expect(cancelMusicRequest).not.toHaveBeenCalledWith(OTHER_REQUEST_ID);
+    expect(cancelTrackedMusicRequest).toHaveBeenCalledOnce();
+    expect(cancelTrackedMusicRequest).toHaveBeenCalledWith(capturedRequestId);
+    expect(cancelTrackedMusicRequest).not.toHaveBeenCalledWith(OTHER_REQUEST_ID);
   });
 
   it("cancels only the active revise request id when stopped", async () => {
@@ -283,8 +287,8 @@ describe("useCompositionPlanGeneration", () => {
       result.current.cancel();
     });
 
-    expect(cancelMusicRequest).toHaveBeenCalledOnce();
-    expect(cancelMusicRequest).toHaveBeenCalledWith(capturedRequestId);
+    expect(cancelTrackedMusicRequest).toHaveBeenCalledOnce();
+    expect(cancelTrackedMusicRequest).toHaveBeenCalledWith(capturedRequestId);
   });
 
   it("cancels the active operation when the generation host unmounts mid-flight", async () => {
@@ -321,7 +325,7 @@ describe("useCompositionPlanGeneration", () => {
     });
 
     unmount();
-    expect(cancelMusicRequest).toHaveBeenCalledOnce();
-    expect(cancelMusicRequest).toHaveBeenCalledWith(capturedRequestId);
+    expect(cancelTrackedMusicRequest).toHaveBeenCalledOnce();
+    expect(cancelTrackedMusicRequest).toHaveBeenCalledWith(capturedRequestId);
   });
 });
