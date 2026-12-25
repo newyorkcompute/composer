@@ -258,6 +258,10 @@ export class SwitchingEngine implements AudioEngine {
     return this.browser.getInsertSpectrum(channelId, insertId);
   }
 
+  readMixBands(count: number): number[] | null {
+    return this.active.readMixBands(count);
+  }
+
   // Export
 
   exportSong(project: Project, options?: SongExportOptions) {

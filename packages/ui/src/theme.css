@@ -53,6 +53,21 @@
   --track-5: oklch(0.742 0.147 348.4);
   --track-6: oklch(0.833 0.152 119.4);
 
+  /* The slices of Composer's logo, from the bottom end of the C to its top. */
+  --logo-0: oklch(0.89 0.2 118);
+  --logo-1: oklch(0.843 0.2 138.1);
+  --logo-2: oklch(0.821 0.169 165.1);
+  --logo-3: oklch(0.82 0.13 199.9);
+  --logo-4: oklch(0.701 0.15 235.7);
+  --logo-5: oklch(0.613 0.207 265.5);
+  --logo-6: oklch(0.56 0.25 288.1);
+  --logo-7: oklch(0.613 0.257 312.5);
+  --logo-8: oklch(0.65 0.246 342.8);
+  --logo-9: oklch(0.671 0.216 18);
+  --logo-10: oklch(0.729 0.175 44.4);
+  --logo-11: oklch(0.794 0.162 67.9);
+  --logo-12: oklch(0.859 0.166 88);
+
   --color-bg-page: var(--neutral-900);
   --color-bg-lane: oklch(0.165 0.006 286);
   --color-bg-surface: var(--neutral-800);
@@ -207,6 +222,15 @@
 /* Light mode: white panels on a gray ground, with the same bright clips. */
 @media (prefers-color-scheme: light) {
   :root {
+    /* The bright slices would fade on white. */
+    --logo-0: oklch(0.701 0.161 118.3);
+    --logo-1: oklch(0.699 0.2 137.9);
+    --logo-2: oklch(0.7 0.145 165.2);
+    --logo-3: oklch(0.7 0.118 199.8);
+    --logo-10: oklch(0.7 0.187 44.4);
+    --logo-11: oklch(0.7 0.15 68.3);
+    --logo-12: oklch(0.7 0.142 88.1);
+
     --color-bg-page: oklch(0.915 0.004 286);
     --color-bg-lane: oklch(0.96 0.003 286);
     --color-bg-surface: oklch(0.985 0.002 286);

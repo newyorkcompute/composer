@@ -295,6 +295,13 @@ export class NativeEngine {
     return peaks ? peaks.map((peak) => Float32Array.of(peak)) : null;
   }
 
+  /** The loudest channel stands in for the mix, which the engine doesn't measure. */
+  readMixBands(count: number): number[] | null {
+    if (this.state !== "playing") return null;
+    const loudest = Math.max(0, ...[...this.peaks.values()].flat());
+    return new Array<number>(count).fill(20 * Math.log10(loudest));
+  }
+
   private snapshot(): PlaybackSnapshot {
     return {
       state: this.state,

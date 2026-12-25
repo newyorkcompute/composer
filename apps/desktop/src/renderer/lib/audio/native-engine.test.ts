@@ -201,7 +201,11 @@ describe("NativeEngine", () => {
     status({}, [[0.5, 0.25]]);
     expect(engine.readTrackWaveform("track")).toEqual([Float32Array.of(0.5), Float32Array.of(0.25)]);
     expect(engine.advanceMeter("track", 16)).toBe(true);
+    const [low, high] = engine.readMixBands(2)!;
+    expect(low).toBeCloseTo(-6, 1);
+    expect(high).toBe(low);
     engine.stop();
+    expect(engine.readMixBands(2)).toBeNull();
     expect(engine.readTrackWaveform("track")).toBeNull();
   });
 
