@@ -13,6 +13,7 @@ import {
   TraceTrigger,
 } from "@/components/ui/trace";
 import type { ToolOutcome, ToolStep } from "@/lib/agent/tool-parts";
+import { ComposingWave } from "./ComposingWave";
 import { ToolElapsedTime } from "./ToolElapsedTime";
 
 const TOOL_LABELS: Record<string, string> = {
@@ -69,6 +70,16 @@ const TOOL_LABELS: Record<string, string> = {
   setScale: "Setting scale",
 };
 
+/** The tools that wait for a music service to make new sound. */
+const COMPOSING_TOOLS = new Set([
+  "generateAudio",
+  "generateAudioFromPlan",
+  "generateAudioWithReference",
+  "inpaintAudioSelection",
+  "extendAudioClip",
+  "addLayer",
+]);
+
 const OUTCOMES: Record<
   Exclude<ToolOutcome, "running">,
   { icon: ReactNode; status?: ReactNode }
@@ -84,10 +95,13 @@ export function ChatToolStep({ step: { toolName, outcome, details, madeWith } }:
   const label = TOOL_LABELS[toolName] ?? toolName;
   if (outcome === "running") {
     return (
-      <TraceLine>
-        <TraceTitle running>{label}</TraceTitle>
-        <ToolElapsedTime toolName={toolName} />
-      </TraceLine>
+      <>
+        <TraceLine>
+          <TraceTitle running>{label}</TraceTitle>
+          <ToolElapsedTime toolName={toolName} />
+        </TraceLine>
+        {COMPOSING_TOOLS.has(toolName) && <ComposingWave />}
+      </>
     );
   }
 

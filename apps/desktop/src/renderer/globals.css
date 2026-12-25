@@ -2010,6 +2010,74 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   visibility: hidden !important;
 }
 
+/* In the chat while music is being made. The bars keep their shape, and the light moves. */
+.editor-composing-wave {
+  --wave-ground: var(--color-bg-sunken);
+  position: relative;
+  flex-shrink: 0;
+  overflow: hidden;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--radius-surface);
+  background: var(--wave-ground);
+}
+
+.editor-composing-wave svg {
+  display: block;
+  width: 100%;
+}
+
+.editor-composing-wave rect {
+  /* x is the middle of the bar. */
+  translate: -50% 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: editor-composing-wave-bar 320ms var(--ease-out) backwards;
+  animation-delay: calc(var(--bar) * 9ms);
+}
+
+/* A shade in the color of the ground, with a clear window every half of its width. */
+.editor-composing-wave::after {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 240%;
+  background: linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--wave-ground) 78%, transparent) 20%,
+      transparent 50% 58%,
+      color-mix(in oklab, var(--wave-ground) 78%, transparent) 70%
+    )
+    0 0 / 50% 100%;
+  animation: editor-composing-wave-light 2.6s linear infinite;
+  content: "";
+}
+
+@keyframes editor-composing-wave-bar {
+  from {
+    opacity: 0;
+    transform: scaleY(0.1);
+  }
+}
+
+@keyframes editor-composing-wave-light {
+  from {
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor-composing-wave rect {
+    animation: none;
+  }
+
+  /* Without the moving light, every bar is lit. */
+  .editor-composing-wave::after {
+    content: none;
+  }
+}
+
 .editor-audio-generation-draft {
   position: absolute;
   left: var(--draft-left);
