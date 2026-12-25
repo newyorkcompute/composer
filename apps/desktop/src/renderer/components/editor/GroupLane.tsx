@@ -1,5 +1,6 @@
 "use client";
 
+import type { PointerEventHandler } from "react";
 import { resolveTrackAccentColor } from "@/lib/editor/track-accent-color";
 import { HORIZONTAL_ZOOM_PREVIEW_SCALE_VAR } from "@/lib/editor/zoom";
 import type { Track, TrackGroup } from "@composer/song";
@@ -14,6 +15,7 @@ export function GroupLane({
   isAudible,
   isSelected,
   trackRowHeight,
+  onPointerDown,
   pixelsPerBeat,
 }: {
   group: TrackGroup;
@@ -21,6 +23,7 @@ export function GroupLane({
   isAudible: boolean;
   isSelected: boolean;
   trackRowHeight: number;
+  onPointerDown: PointerEventHandler<HTMLDivElement>;
   pixelsPerBeat: number;
 }) {
   return (
@@ -35,6 +38,7 @@ export function GroupLane({
         "--track-accent": resolveTrackAccentColor(group),
       }}
       role="group"
+      onPointerDown={onPointerDown}
       aria-label={`${group.name} lane`}
       data-group-id={group.id}
     >
