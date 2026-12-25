@@ -116,6 +116,20 @@ describe("deleteProjectAsset", () => {
 });
 
 describe("copyProjectAsset", () => {
+  it("copies an asset, replacing an older copy", async () => {
+    const sourceRoot = await makeTempDir();
+    const targetRoot = await makeTempDir();
+    await writeProjectAsset(targetRoot, "assets/take.wav", Uint8Array.from([9]));
+    await writeProjectAsset(sourceRoot, "assets/take.wav", Uint8Array.from([1, 2, 3]));
+
+    await copyProjectAsset(sourceRoot, targetRoot, "assets/take.wav");
+
+    expect(Array.from(await readProjectAsset(targetRoot, "assets/take.wav", 1024))).toEqual([
+      1, 2, 3,
+    ]);
+    expect(await readdir(path.join(targetRoot, "assets"))).toEqual(["take.wav"]);
+  });
+
   it("removes its private temporary file when atomic replacement fails", async () => {
     const sourceRoot = await makeTempDir();
     const targetRoot = await makeTempDir();
