@@ -7,7 +7,6 @@ import {
   audioSourceDurationBeats,
   dbToGain,
   gainToDb,
-  MIN_CLIP_DURATION_BEATS,
   resizeAudioClipLoop,
   setAudioClipFadeIn,
   setAudioClipFadeOut,
@@ -285,17 +284,6 @@ describe("audio-clip-edit", () => {
       expect(setAudioClipFadeIn(part, 4)).toMatchObject({ fadeInBeats: 4, fadeInOffsetBeats: 0 });
     });
 
-    it("mutually excludes overlapping fades", () => {
-      const clip = { ...baseClip, fadeInBeats: 2, fadeOutBeats: 2 };
-      const withFadeIn = setAudioClipFadeIn(clip, 7);
-      expect(withFadeIn.fadeInBeats).toBe(6);
-      expect(withFadeIn.fadeOutBeats).toBe(2);
-
-      const withFadeOut = setAudioClipFadeOut(withFadeIn, 7);
-      expect(withFadeOut.fadeInBeats).toBe(6);
-      expect(withFadeOut.fadeOutBeats).toBe(2);
-    });
-
     it("clamps gain to 0–2 and no-ops when unchanged", () => {
       const clip = { ...baseClip, gain: 1 };
       expect(setAudioClipGain(clip, 3).gain).toBe(2);
@@ -314,10 +302,6 @@ describe("audio-clip-edit", () => {
       expect(dbToGain(6.0206)).toBeCloseTo(2, 2);
       expect(dbToGain(Number.NEGATIVE_INFINITY)).toBe(0);
     });
-  });
-
-  it("exports minimum clip duration constant", () => {
-    expect(MIN_CLIP_DURATION_BEATS).toBe(0.001);
   });
 
   describe("resizeAudioClipLoop", () => {

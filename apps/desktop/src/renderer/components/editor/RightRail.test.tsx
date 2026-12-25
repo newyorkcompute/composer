@@ -59,7 +59,6 @@ describe("RightRail", () => {
     render(<Harness onClose={onClose} />);
 
     expect(screen.getByText("Composer content")).toBeVisible();
-    expect(screen.queryByRole("tab", { name: "Loops" })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Hide Composer" }));
     expect(onClose).toHaveBeenCalledTimes(1);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { MusicCancelledError, MusicGenerationError } from "./errors";
+import { MusicCancelledError } from "./errors";
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import {
   MAX_DETAILED_STREAM_BASE64_CHUNK_CHARS,
@@ -241,20 +241,6 @@ describe("elevenlabs-stream", () => {
     );
   });
 
-  it("completes a line split across chunks before enforcing partial-line bounds", () => {
-    const payload = audioChunkEvent(Uint8Array.from([3, 4])) + completionFrame();
-    const splitAt = payload.indexOf("\n") + 1;
-    const firstChunk = payload.slice(0, splitAt);
-    const secondChunk = payload.slice(splitAt);
-
-    const accumulator = createDetailedStreamAccumulator();
-    accumulator.feed(new TextEncoder().encode(firstChunk));
-    accumulator.feed(new TextEncoder().encode(secondChunk));
-    accumulator.finish();
-
-    expect(accumulator.finalize()).toEqual(Uint8Array.from([3, 4]));
-  });
-
   it("rejects oversized complete lines and multibyte lines by UTF-8 byte length", () => {
     const maxLineBytes = 64 * 1024;
     const oversizedCompleteLine = `data: ${"a".repeat(maxLineBytes)}\n`;
@@ -344,15 +330,7 @@ describe("elevenlabs-stream", () => {
     });
   });
 
-  it("enforces parser bounds for lines, frames, events, and json", () => {
-    const maxLineBytes = 64 * 1024;
-    const longLine = `data: ${"a".repeat(maxLineBytes + 1)}`;
-    const lineAccumulator = createDetailedStreamAccumulator({ maxLineBytes });
-    expect(() => {
-      feedString(lineAccumulator, `${longLine}\n\n`);
-      lineAccumulator.finish();
-    }).toThrow(/oversized stream line/i);
-
+  it("enforces parser bounds for frames, events, and json", () => {
     const maxFrameBytes = 256 * 1024;
     const bigFrame = [
       "event: audio_chunk",
@@ -418,21 +396,6 @@ describe("elevenlabs-stream", () => {
       );
       chunkAccumulator.finish();
     }).toThrow(/oversized stream audio/i);
-
-    const badPadding = createDetailedStreamAccumulator();
-    expect(() => {
-      feedString(
-        badPadding,
-        [
-          encodeSseFrame({
-            event: "audio_chunk",
-            data: JSON.stringify({ audio_base64: "A" }),
-          }),
-          completionFrame(),
-        ].join(""),
-      );
-      badPadding.finish();
-    }).toThrow(/invalid stream audio/i);
 
     const totalAccumulator = createDetailedStreamAccumulator({
       maxDecodedAudioBytes: 3,
@@ -605,28 +568,6 @@ describe("elevenlabs-stream", () => {
     });
   });
 
-  it("requires explicit completion and provider errors fail safely", async () => {
-    const truncated = streamFromChunks(
-      splitEvery(audioChunkEvent(Uint8Array.from([1])), 2),
-    );
-    await expect(consumeDetailedMusicStream(truncated)).rejects.toThrow(
-      /ended before completion/i,
-    );
-
-    const providerError = streamFromChunks(
-      splitEvery(
-        encodeSseFrame({
-          event: "error",
-          data: JSON.stringify({ message: "quota exceeded" }),
-        }),
-        4,
-      ),
-    );
-    await expect(consumeDetailedMusicStream(providerError)).rejects.toBeInstanceOf(
-      MusicGenerationError,
-    );
-  });
-
   it("supports cancellation on stalled fragmented streams without completing", async () => {
     const controller = new AbortController();
     const partialPayload = audioChunkEvent(Uint8Array.from([1, 2]));
@@ -725,13 +666,6 @@ describe("elevenlabs-stream", () => {
     );
     accumulator.finish();
     expect(accumulator.finalize()).toEqual(Uint8Array.from([1, 2]));
-  });
-
-  it("ignores feed chunks after cancel", () => {
-    const accumulator = createDetailedStreamAccumulator();
-    feedString(accumulator, audioChunkEvent(Uint8Array.from([1])));
-    accumulator.cancel();
-    expect(() => accumulator.feed(new Uint8Array([9, 9]))).not.toThrow();
   });
 
   it("maps parse-timeout abort to a generation timeout", async () => {

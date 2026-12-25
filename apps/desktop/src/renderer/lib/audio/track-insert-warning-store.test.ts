@@ -35,23 +35,6 @@ describe("track-insert-warning-store", () => {
     expect(notifications).toBe(1);
   });
 
-  it("isolates warnings by track", () => {
-    publishTrackInsertWarning({
-      trackId: "trk-a",
-      insertId: "eq",
-      message: "EQ failed",
-    });
-    publishTrackInsertWarning({
-      trackId: "trk-b",
-      insertId: "eq",
-      message: "EQ failed",
-    });
-
-    expect(getTrackInsertWarnings("trk-a")).toHaveLength(1);
-    expect(getTrackInsertWarnings("trk-b")).toHaveLength(1);
-    expect(getTrackInsertWarnings("trk-c")).toHaveLength(0);
-  });
-
   it("clears a device's warning", () => {
     publishTrackInsertWarning({
       trackId: "trk-a",

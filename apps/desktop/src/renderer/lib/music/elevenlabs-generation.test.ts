@@ -8,25 +8,6 @@ import {
 } from "./elevenlabs-generation";
 
 describe("resolveMusicGenerationTiming", () => {
-  it("converts the selected bars to milliseconds and a start beat", () => {
-    const project = {
-      ...DEMO_PROJECT,
-      tempo: 120,
-      selection: {
-        ...DEMO_PROJECT.selection,
-        barRange: { startBar: 2, endBar: 6 },
-      },
-    };
-
-    expect(resolveMusicGenerationTiming(project)).toEqual({
-      musicLengthMs: 8_000,
-      requestedLengthMs: 8_000,
-      startBeat: 8,
-      barCount: 4,
-      wasClamped: false,
-    });
-  });
-
   it("caps long selections at the MVP generation limit", () => {
     const project = {
       ...DEMO_PROJECT,

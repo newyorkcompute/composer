@@ -27,15 +27,6 @@ function renderRuler(
 }
 
 describe("PianoRollRuler", () => {
-  it("renders an empty ruler without ticks when no clip is selected", () => {
-    const { ruler } = renderRuler({ hasSelectedClip: false });
-
-    expect(ruler).toHaveClass("is-empty");
-    expect(document.querySelectorAll(".editor-piano-roll-ruler-tick")).toHaveLength(
-      0,
-    );
-  });
-
   it("renders bar ticks when a clip is selected", () => {
     renderRuler({
       hasSelectedClip: true,

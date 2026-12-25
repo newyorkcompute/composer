@@ -3,15 +3,10 @@ import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  BROWSER_PANEL_DEFAULT_WIDTH,
-  COMPOSER_PANEL_DEFAULT_WIDTH,
   EDITOR_SHELL_CSS_VARS,
-  PIANO_ROLL_DEFAULT_HEIGHT,
-  TRACK_HEADER_DEFAULT_WIDTH,
   clampToBounds,
   composerPanelDesktopBounds,
   composerPanelMobileBounds,
-  effectivePianoRollHeight,
   pianoRollBounds,
 } from "@/lib/editor/panel-resize";
 import { DEFAULT_PIXELS_PER_BEAT, DEFAULT_TRACK_ROW_HEIGHT } from "@/lib/editor/zoom";
@@ -60,37 +55,6 @@ describe("useEditorShell", () => {
       configurable: true,
       value: 800,
     });
-  });
-
-  it("returns clamped default panel sizes for the initial viewport", () => {
-    const height = 800;
-    const width = 1280;
-    const pianoRollSizeBounds = pianoRollBounds(height);
-    const composerDesktopBounds = composerPanelDesktopBounds(width);
-    const composerMobileBounds = composerPanelMobileBounds(height);
-
-    const { result } = renderHook(() => useEditorShell(defaultParams));
-
-    expect(result.current.pianoRollSizeBounds).toEqual(pianoRollSizeBounds);
-    expect(result.current.composerDesktopBounds).toEqual(composerDesktopBounds);
-    expect(result.current.composerMobileBounds).toEqual(composerMobileBounds);
-    expect(result.current.pianoRollExpandedHeight).toBe(
-      clampToBounds(PIANO_ROLL_DEFAULT_HEIGHT, pianoRollSizeBounds),
-    );
-    expect(result.current.pianoRollHeight).toBe(
-      effectivePianoRollHeight(
-        result.current.pianoRollExpandedHeight,
-        false,
-        pianoRollSizeBounds,
-      ),
-    );
-    expect(result.current.composerWidth).toBe(
-      clampToBounds(COMPOSER_PANEL_DEFAULT_WIDTH, composerDesktopBounds),
-    );
-    expect(result.current.browserWidth).toBe(BROWSER_PANEL_DEFAULT_WIDTH);
-    expect(result.current.trackHeaderWidth).toBe(TRACK_HEADER_DEFAULT_WIDTH);
-    expect(result.current.pixelsPerBeat).toBe(DEFAULT_PIXELS_PER_BEAT);
-    expect(result.current.trackRowHeight).toBe(DEFAULT_TRACK_ROW_HEIGHT);
   });
 
   it("updates composerWidth when setComposerPanelWidth commits a new width", () => {

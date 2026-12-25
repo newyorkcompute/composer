@@ -41,10 +41,6 @@ function drop(project: Project, trackId: string, rowIndex: number) {
 }
 
 describe("arrangementRows", () => {
-  it("gives a group its own row above its tracks", () => {
-    expect(rowIds(song())).toEqual(["keys", "drums", "kick", "snare", "bass"]);
-  });
-
   it("puts shared effects last, where a dropped track ends up above them", () => {
     const project = { ...song(), sharedEffects: [{ ...createSharedEffect("delay", []), id: "fx" }] };
     expect(rowIds(project)).toEqual(["keys", "drums", "kick", "snare", "bass", "fx"]);

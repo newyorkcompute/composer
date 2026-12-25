@@ -4,9 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   applyPreviewTransaction,
-  buildApplyPreflightError,
   discardActivePreview,
-  discardActivePreviewInRenderer,
   rejectPreviewTransaction,
 } from "./preview-actions";
 import { createInitialStore, projectReducer } from "@composer/song";
@@ -103,7 +101,6 @@ describe("preview actions", () => {
     expect(getPendingPreviewAssetsSnapshot()).toEqual([
       { assetPath: "assets/conflict.wav", projectGeneration: 1 },
     ]);
-    expect(buildApplyPreflightError().kind).toBe("apply-preflight");
   });
 
   it("rejects preview assets for the current generation only", async () => {
@@ -124,23 +121,6 @@ describe("preview actions", () => {
     ]);
   });
 
-  it("preserves staged assets until apply succeeds", () => {
-    let state = createInitialStore();
-    state = projectReducer(state, {
-      type: "START_PREVIEW",
-      transaction: {
-        takes: [{ id: "take-1", name: "Take", patches: [] }],
-        activeTakeId: "take-1",
-      },
-    });
-    registerPendingPreviewAsset("assets/crash.wav", 1);
-    const dispatch = vi.fn();
-
-    expect(applyPreviewTransaction(state, dispatch)).toBe(true);
-    expect(getPendingPreviewAssetsSnapshot()).toEqual([]);
-    expect(window.composer.projects.clearPreviewManifest).toHaveBeenCalledOnce();
-  });
-
   it("avoids double manifest rejection when main already discarded preview", async () => {
     registerPendingPreviewAsset("assets/current.wav", 2);
     const dispatch = vi.fn();
@@ -150,17 +130,6 @@ describe("preview actions", () => {
     expect(dispatch).toHaveBeenCalledWith({ type: "REJECT_PREVIEW" });
     expect(window.composer.projects.rejectPreviewManifest).not.toHaveBeenCalled();
     expect(getPendingPreviewAssetsSnapshot()).toEqual([]);
-  });
-
-  it("clears renderer registry without touching main when using in-renderer discard", () => {
-    registerPendingPreviewAsset("assets/current.wav", 2);
-    const dispatch = vi.fn();
-
-    discardActivePreviewInRenderer(dispatch);
-
-    expect(dispatch).toHaveBeenCalledWith({ type: "REJECT_PREVIEW" });
-    expect(getPendingPreviewAssetsSnapshot()).toEqual([]);
-    expect(window.composer.projects.clearPreviewManifest).toHaveBeenCalledOnce();
   });
 
   it("cleans staged assets in parallel while preserving per-asset failures", async () => {

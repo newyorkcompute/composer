@@ -122,6 +122,8 @@ describe("extractStemZipEntries", () => {
     expect(fourStems).toHaveLength(4);
   });
 
+  // yauzl refuses parent and absolute paths, and turns backslashes into slashes,
+  // before our own checks see them.
   it("rejects parent traversal segments without blocking dotted filenames", async () => {
     await expect(
       extractStemZipEntries(
@@ -129,7 +131,7 @@ describe("extractStemZipEntries", () => {
       ),
     ).rejects.toMatchObject({
       name: "MusicStemZipError",
-      message: /path traversal/i,
+      message: expect.stringMatching(/malformed/i),
     });
 
     const dotted = await extractStemZipEntries(
@@ -145,7 +147,7 @@ describe("extractStemZipEntries", () => {
       ),
     ).rejects.toMatchObject({
       name: "MusicStemZipError",
-      message: /absolute path/i,
+      message: expect.stringMatching(/malformed/i),
     });
   });
 
@@ -156,7 +158,7 @@ describe("extractStemZipEntries", () => {
       ),
     ).rejects.toMatchObject({
       name: "MusicStemZipError",
-      message: /backslashes/i,
+      message: expect.stringMatching(/nested paths/i),
     });
 
     await expect(
@@ -167,7 +169,7 @@ describe("extractStemZipEntries", () => {
       ),
     ).rejects.toMatchObject({
       name: "MusicStemZipError",
-      message: /nested paths/i,
+      message: expect.stringMatching(/nested paths/i),
     });
   });
 
@@ -181,7 +183,7 @@ describe("extractStemZipEntries", () => {
       ),
     ).rejects.toMatchObject({
       name: "MusicStemZipError",
-      message: /duplicate/i,
+      message: expect.stringMatching(/duplicate/i),
     });
 
     await expect(
@@ -190,7 +192,7 @@ describe("extractStemZipEntries", () => {
       ),
     ).rejects.toMatchObject({
       name: "MusicStemZipError",
-      message: /unsupported audio/i,
+      message: expect.stringMatching(/unsupported audio/i),
     });
   });
 
@@ -203,7 +205,7 @@ describe("extractStemZipEntries", () => {
     ]);
     await expect(extractStemZipEntries(zipBombEntry)).rejects.toMatchObject({
       name: "MusicStemZipError",
-      message: /per-file import limit/i,
+      message: expect.stringMatching(/per-file import limit/i),
     });
 
     const tooMany = Array.from({ length: MAX_STEM_ZIP_ENTRIES + 1 }, (_, index) => ({
@@ -212,18 +214,18 @@ describe("extractStemZipEntries", () => {
     }));
     await expect(extractStemZipEntries(buildStoreOnlyZip(tooMany))).rejects.toMatchObject({
       name: "MusicStemZipError",
-      message: /too many entries/i,
+      message: expect.stringMatching(/too many entries/i),
     });
 
     const oversizedZip = new Uint8Array(MAX_STEM_ZIP_COMPRESSED_BYTES + 1);
     await expect(extractStemZipEntries(oversizedZip)).rejects.toMatchObject({
       name: "MusicStemZipError",
-      message: /compressed size limit/i,
+      message: expect.stringMatching(/compressed size limit/i),
     });
 
     await expect(extractStemZipEntries(new Uint8Array([1, 2, 3, 4]))).rejects.toMatchObject({
       name: "MusicStemZipError",
-      message: /malformed/i,
+      message: expect.stringMatching(/malformed/i),
     });
   });
 
@@ -240,7 +242,7 @@ describe("extractStemZipEntries", () => {
       ),
     ).rejects.toMatchObject({
       name: "MusicStemZipError",
-      message: /CRC validation/i,
+      message: expect.stringMatching(/CRC validation/i),
     });
   });
 
@@ -359,7 +361,7 @@ describe("extractStemZipEntries", () => {
     expect(stems.map((stem) => stem.stemLabel)).toEqual(["vocals", "vocals 1"]);
   });
 
-  it("wraps parser failures as MusicStemZipError", async () => {
+  it("rejects an empty archive", async () => {
     await expect(extractStemZipEntries(new Uint8Array())).rejects.toBeInstanceOf(
       MusicStemZipError,
     );

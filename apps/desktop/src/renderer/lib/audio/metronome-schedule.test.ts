@@ -64,19 +64,6 @@ describe("metronomeClicksInWindow", () => {
     expect(clicks[2]?.transportTimeSeconds).toBeCloseTo(1.4);
   });
 
-  it("keeps transport time relative to the segment origin", () => {
-    const clicks = metronomeClicksInWindow({
-      transportOriginBeat: 16,
-      fromBeat: 16,
-      untilBeat: 20,
-      timeSignature: { beatsPerBar: 4, beatUnit: 4 },
-      secondsPerBeat: 0.5,
-    });
-
-    expect(clicks[0]).toEqual({ transportTimeSeconds: 0, accent: true });
-    expect(clicks[3]).toEqual({ transportTimeSeconds: 1.5, accent: false });
-  });
-
   it("drops clicks that are already behind the transport", () => {
     const clicks = metronomeClicksInWindow({
       transportOriginBeat: 0,

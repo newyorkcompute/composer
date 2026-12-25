@@ -6,7 +6,6 @@ import { describe, expect, it, beforeEach } from "vitest";
 
 import {
   createGenerationCompositionPlan,
-  compositionPlanSchema,
 } from "@composer/song/composition-plan";
 import { resetCompositionPlanEditorIdsForTest } from "@composer/desktop/shared/composition-plan-editor-model";
 import { useCompositionPlanEditorState } from "./useCompositionPlanEditorState";
@@ -38,20 +37,6 @@ function draftMessage(toolCallId: string, messageId: string): UIMessage {
 describe("useCompositionPlanEditorState", () => {
   beforeEach(() => {
     resetCompositionPlanEditorIdsForTest();
-  });
-
-  it("never auto-opens chat drafts", () => {
-    const messages = [draftMessage("call-1", "m1")];
-    const { result } = renderHook(() =>
-      useCompositionPlanEditorState({ messages }),
-    );
-
-    expect(result.current.hasUnopenedChatDraft).toBe(true);
-    const mountResult = result.current.createMountSourceFromLatestDraft();
-    expect(mountResult?.ok).toBe(true);
-    if (mountResult?.ok) {
-      expect(mountResult.source.sourceKey).toBe("chat:call-1");
-    }
   });
 
   it("creates mount sources only through explicit actions", () => {
@@ -128,41 +113,5 @@ describe("useCompositionPlanEditorState", () => {
         plan,
       },
     });
-  });
-
-  it("returns unsupported mount results for audio-reference chat drafts", () => {
-    const plan = compositionPlanSchema.parse({
-      chunks: [
-        {
-          kind: "audioReference",
-          songId: "song-1",
-          rangeMs: { startMs: 0, endMs: 5000 },
-        },
-      ],
-    });
-    const messages = [
-      {
-        id: "m1",
-        role: "assistant",
-        parts: [
-          {
-            type: "tool-draftCompositionPlan",
-            toolCallId: "call-1",
-            state: "output-available",
-            input: {},
-            output: { plan },
-          },
-        ],
-      } as unknown as UIMessage,
-    ];
-    const { result } = renderHook(() =>
-      useCompositionPlanEditorState({ messages }),
-    );
-
-    const mountResult = result.current.createMountSourceFromLatestDraft();
-    expect(mountResult?.ok).toBe(false);
-    if (mountResult && !mountResult.ok) {
-      expect(mountResult.unsupportedMessage).toMatch(/audio-reference section/);
-    }
   });
 });

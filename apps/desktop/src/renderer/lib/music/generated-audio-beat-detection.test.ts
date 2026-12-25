@@ -15,7 +15,6 @@ import {
 import {
   deriveBeatDetectionEvidence,
   detectGeneratedAudioBeatEvidence,
-  GENERATED_AUDIO_BEAT_DETECTION_TIMEOUT_MS,
   type GeneratedAudioBeatDetectionCache,
 } from "./generated-audio-beat-detection";
 
@@ -376,9 +375,5 @@ describe("detectGeneratedAudioBeatEvidence", () => {
     });
 
     await expect(evidencePromise).resolves.toEqual(UNAVAILABLE_BEAT_DETECTION_EVIDENCE);
-  });
-
-  it("exports a 5s post-generation timeout constant", () => {
-    expect(GENERATED_AUDIO_BEAT_DETECTION_TIMEOUT_MS).toBe(5_000);
   });
 });

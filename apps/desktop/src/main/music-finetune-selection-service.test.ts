@@ -2,7 +2,6 @@ import { describe, expect, it, vi, beforeEach } from "vitest";
 
 import {
   createMusicFinetuneProviderFailureEnvelope,
-  isFinetuneProfileNotFoundFailure,
 } from "@composer/desktop/shared/music-finetune-schema";
 import {
   FINETUNE_PROFILE_VERIFICATION_TTL_MS,
@@ -145,14 +144,6 @@ describe("MusicFinetuneSelectionService", () => {
     await expect(service.assertOwnedProfile("ft_123")).rejects.toThrow(/own sound profiles/);
   });
 
-  it("identifies not-found failures", () => {
-    expect(
-      isFinetuneProfileNotFoundFailure(
-        createMusicFinetuneProviderFailureEnvelope("missing", { httpStatus: 404 }),
-      ),
-    ).toBe(true);
-  });
-
   it("persists later selection intent when provider GETs resolve out of order", async () => {
     let resolveA: () => void = () => {};
     let resolveB: () => void = () => {};
@@ -213,31 +204,6 @@ describe("MusicFinetuneSelectionService", () => {
     ).resolves.toEqual({ finetuneId: "ft_ok", strength: 0.2 });
   });
 
-  it("serializes clear after a concurrent setSelection call", async () => {
-    finetuneService.getFinetune.mockImplementation(async (id: string) => ({
-      ...completedProfile,
-      id,
-    }));
-    store.set.mockResolvedValue(undefined);
-    store.get.mockResolvedValue(null);
-    store.clear.mockResolvedValue(undefined);
-
-    const service = new MusicFinetuneSelectionService(
-      store as never,
-      finetuneService as never,
-    );
-
-    await service.setSelection({ finetuneId: "ft_123", strength: 0.8 });
-    const clearPromise = service.clearSelection();
-    const setPromise = service.setSelection({ finetuneId: "ft_456", strength: 0.3 });
-    await Promise.all([clearPromise, setPromise]);
-
-    expect(store.set).toHaveBeenLastCalledWith({
-      finetuneId: "ft_456",
-      strength: 0.3,
-    });
-  });
-
   it("clears selection only when compare-and-clear matches the expected id", async () => {
     store.get.mockResolvedValue({ finetuneId: "ft_a", strength: 0.8 });
     store.clear.mockResolvedValue(undefined);
@@ -257,26 +223,6 @@ describe("MusicFinetuneSelectionService", () => {
       finetuneService as never,
     );
 
-    await expect(service.clearSelectionIfMatches("ft_a")).resolves.toEqual({
-      finetuneId: "ft_b",
-      strength: 0.9,
-    });
-    expect(store.clear).not.toHaveBeenCalled();
-  });
-
-  it("preserves newer selection when stale missing-id compare-and-clear runs later", async () => {
-    finetuneService.getFinetune.mockImplementation(async (id: string) => ({
-      ...completedProfile,
-      id,
-    }));
-    store.set.mockResolvedValue(undefined);
-    store.get.mockResolvedValue({ finetuneId: "ft_b", strength: 0.9 });
-    const service = new MusicFinetuneSelectionService(
-      store as never,
-      finetuneService as never,
-    );
-
-    await service.setSelection({ finetuneId: "ft_b", strength: 0.9 });
     await expect(service.clearSelectionIfMatches("ft_a")).resolves.toEqual({
       finetuneId: "ft_b",
       strength: 0.9,

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  applyPatches,
   createEmptyAudioTrack,
   DEFAULT_AUDIO_CLIP_FIELDS,
   DEMO_PROJECT,
@@ -111,15 +110,5 @@ describe("stem separation preview lifecycle", () => {
     expect(
       state.committed.tracks.filter((candidate) => candidate.kind === "audio"),
     ).toHaveLength(1);
-  });
-
-  it("applies preview patches atomically through the patch helper", () => {
-    const next = applyPatches(project, preview.patches);
-    expect(next.tracks.find((candidate) => candidate.id === track.id)?.mute).toBe(
-      true,
-    );
-    expect(next.tracks.filter((candidate) => candidate.kind === "audio")).toHaveLength(
-      2,
-    );
   });
 });

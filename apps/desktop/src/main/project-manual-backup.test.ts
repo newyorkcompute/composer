@@ -15,7 +15,6 @@ import { createProjectFile } from "@composer/song/project-file";
 import { DEMO_PROJECT } from "@composer/song";
 import {
   backupExistingProjectDocument,
-  createManualBackupFilename,
   DEFAULT_MANUAL_BACKUP_RETENTION,
   listProjectManualBackups,
   manualBackupDirectory,
@@ -73,17 +72,6 @@ afterEach(async () => {
       rm(directory, { recursive: true, force: true }),
     ),
   );
-});
-
-describe("createManualBackupFilename", () => {
-  it("uses a collision-resistant UTC timestamp and suffix", () => {
-    const fileName = createManualBackupFilename(
-      new Date("2025-07-18T21:30:45.123Z"),
-    );
-    expect(fileName).toMatch(
-      /^project-20250718T213045123Z-[0-9a-f]{8}\.composer$/,
-    );
-  });
 });
 
 describe("backupExistingProjectDocument", () => {

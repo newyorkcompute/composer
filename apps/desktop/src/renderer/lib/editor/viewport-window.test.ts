@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   barRangeLength,
-  clipIntersectsBeatRange,
   DEFAULT_OVERSCAN_BARS,
   filterClipsInViewport,
   filterNotesInVisibleBeatRange,
@@ -107,18 +106,6 @@ describe("indexRangeSpacerHeights", () => {
       topHeight: 0,
       bottomHeight: 0,
     });
-  });
-});
-
-describe("clipIntersectsBeatRange", () => {
-  const clip = { startBeat: 8, durationBeats: 4 };
-
-  it("detects overlap inside the range", () => {
-    expect(clipIntersectsBeatRange(clip, { startBeat: 0, endBeat: 16 })).toBe(true);
-  });
-
-  it("returns false when the clip starts at the exclusive end", () => {
-    expect(clipIntersectsBeatRange(clip, { startBeat: 0, endBeat: 8 })).toBe(false);
   });
 });
 

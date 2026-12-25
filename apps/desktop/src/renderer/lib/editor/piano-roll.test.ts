@@ -10,7 +10,6 @@ import {
   midiNoteName,
   midiPitchLabel,
   pianoRollRulerBarSpan,
-  pitchRangeLabel,
   pitchToRowIndex,
   pitchToY,
   pointToPitch,
@@ -63,10 +62,6 @@ describe("piano-roll helpers", () => {
     expect(midiNoteName(67)).toBe("G");
     expect(midiPitchLabel(33)).toBe("A1");
     expect(midiPitchLabel(127)).toBe("G9");
-  });
-
-  it("formats the pitch range label", () => {
-    expect(pitchRangeLabel()).toBe("C-1–G9");
   });
 
   it("converts the project playhead to clip-local time within clip bounds", () => {

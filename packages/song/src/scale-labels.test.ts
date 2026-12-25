@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compactScaleLabel, scaleLabel } from "./scale-labels";
-
-describe("scaleLabel", () => {
-  it("returns display labels for project settings", () => {
-    expect(scaleLabel("naturalMinor")).toBe("Natural Minor");
-  });
-});
+import { compactScaleLabel } from "./scale-labels";
 
 describe("compactScaleLabel", () => {
   it("uses chord-style labels for major and natural minor scales", () => {

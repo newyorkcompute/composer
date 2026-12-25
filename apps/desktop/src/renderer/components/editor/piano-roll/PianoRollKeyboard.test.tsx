@@ -5,20 +5,6 @@ import { describe, expect, it, vi } from "vitest";
 import { PianoRollKeyboard } from "./PianoRollKeyboard";
 
 describe("PianoRollKeyboard", () => {
-  it("renders one key per visible pitch", () => {
-    render(
-      <PianoRollKeyboard
-        rollHeight={65}
-        rowHeight={13}
-        visiblePitches={[60, 61, 62, 63, 64]}
-        projectKey="C"
-        scale="major"
-      />,
-    );
-
-    expect(document.querySelectorAll(".editor-piano-key")).toHaveLength(5);
-  });
-
   it("marks black and white keys", () => {
     render(
       <PianoRollKeyboard

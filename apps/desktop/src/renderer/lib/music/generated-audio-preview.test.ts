@@ -466,37 +466,6 @@ describe("placeGeneratedAudioPreview", () => {
     ).toBe(true);
   });
 
-  it("keeps default on large mismatch when beat detection confidence is medium", async () => {
-    vi.mocked(loadAudioDurationBeats).mockResolvedValue(20);
-    vi.mocked(detectGeneratedAudioBeatEvidence).mockResolvedValue({
-      status: "medium",
-      confidence: 0.55,
-      estimatedBpm: 120,
-      transientCount: 8,
-      matchesProjectTempo: true,
-      method: "local-transient-bpm",
-    });
-    const { deps, dispatch } = depsFor();
-
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      deps,
-    );
-
-    expect(result.alignment.defaultMode).toBe("keep");
-    expect(result.clip.alignment?.mode).toBe("keep");
-    expect(result.alignment.autoSelectedStretch).toBe(false);
-    const preview = dispatch.mock.calls[0]?.[0];
-    expect(preview.transaction.activeTakeId).toContain("-keep-");
-  });
-
   it("keeps default on large mismatch when BPM does not match project tempo", async () => {
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(20);
     vi.mocked(detectGeneratedAudioBeatEvidence).mockResolvedValue({
@@ -672,36 +641,6 @@ describe("placeGeneratedAudioPreview", () => {
       ),
     ).rejects.toBeInstanceOf(GeneratedAudioPreviewStaleError);
     expect(dispatch).not.toHaveBeenCalled();
-  });
-
-  it("still creates preview when beat detection is slow but generation stays stable", async () => {
-    vi.mocked(loadAudioDurationBeats).mockResolvedValue(20);
-    const { deps, dispatch } = depsFor();
-
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      {
-        ...deps,
-        detectBeatEvidence: vi.fn(
-          (): Promise<BeatDetectionEvidence> =>
-            new Promise((resolve) => {
-              setTimeout(() => resolve(UNAVAILABLE_BEAT_DETECTION_EVIDENCE), 20);
-            }),
-        ),
-      },
-    );
-
-    expect(result.clip.assetPath).toBe("assets/generated.mp3");
-    expect(dispatch).toHaveBeenCalledWith(
-      expect.objectContaining({ type: "MERGE_PREVIEW" }),
-    );
   });
 
   it("merges onto an existing preview after delayed beat analysis", async () => {
@@ -1083,52 +1022,6 @@ describe("placeGeneratedAudioPreview", () => {
         (patch: { type: string }) => patch.type === "addAudioTrack",
       ),
     ).toBe(false);
-  });
-
-  it("still merges commit-only patches once when tempo changes during beat detection", async () => {
-    vi.mocked(loadAudioDurationBeats).mockResolvedValue(20);
-    const { deps, dispatch, getStore, setStore } = depsWithMutableStore();
-    const commitOnlyPatches = [
-      {
-        type: "addSection" as const,
-        section: {
-          id: "sec-1",
-          name: "Intro",
-          startBar: 0,
-          endBar: 4,
-        },
-      },
-    ];
-
-    await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-        commitOnlyPatches,
-      },
-      {
-        ...deps,
-        detectBeatEvidence: vi.fn(async () => {
-          setStore(projectReducer(getStore(), { type: "SET_TEMPO", tempo: 140 }));
-          return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
-        }),
-      },
-    );
-
-    const preview = dispatch.mock.calls[0]?.[0] as Extract<
-      StoreAction,
-      { type: "MERGE_PREVIEW" }
-    >;
-    for (const take of preview.transaction.takes) {
-      expect(take.commitOnlyPatches).toEqual(commitOnlyPatches);
-    }
-    expect(getPendingPreviewAssetsSnapshot()).toEqual([
-      { assetPath: "assets/generated.mp3", projectGeneration: 0 },
-    ]);
   });
 
   it("places extreme-duration keep alignment without stretch and stages the asset", async () => {

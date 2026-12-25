@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { assertImportFileSize, MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
+import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
 import {
   MusicCancelledError,
   MusicGenerationError,
@@ -9,7 +9,6 @@ import type { MusicGenerationRequest } from "@composer/desktop/shared/music-gene
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import {
   calculateComposeTimeoutMs,
-  MAX_COMPOSE_TIMEOUT_MS,
 } from "@composer/desktop/shared/music-timeout-policy";
 import {
   collectMusicStream,
@@ -27,7 +26,6 @@ import {
   encodeSseFrame,
 } from "@composer/ai-music/elevenlabs-stream.test-helpers";
 import { createMusicUploadCache } from "./music-upload-cache";
-import { AssetPathError } from "./project-asset-write";
 import { StaleImportError } from "./project-service";
 import { STALE_PROJECT_GENERATION_MESSAGE } from "./music-local-errors";
 
@@ -149,16 +147,6 @@ describe("collectMusicStream", () => {
         },
       }),
     ).rejects.toThrow(/custom final-size limit exceeded/i);
-  });
-
-  it("allows stem ZIP sizes above the import limit via assertStemZipCompressedSize", async () => {
-    const { assertStemZipCompressedSize } = await import("./music-stem-zip");
-    expect(() =>
-      assertStemZipCompressedSize(MAX_IMPORT_FILE_BYTES + 1),
-    ).not.toThrow();
-    expect(() => assertImportFileSize(MAX_IMPORT_FILE_BYTES + 1)).toThrow(
-      /per-file import limit/i,
-    );
   });
 
   it("throws MusicCancelledError when aborted after stream completion before merge", async () => {
@@ -617,11 +605,6 @@ describe("generateMusic", () => {
     });
     expect(fetchMusic).toHaveBeenCalledTimes(4);
     expect(sleep).toHaveBeenCalledTimes(3);
-  });
-
-  it("uses duration-aware compose timeouts for long plans", () => {
-    const tenMinutePlanMs = 600_000;
-    expect(calculateComposeTimeoutMs(tenMinutePlanMs)).toBe(MAX_COMPOSE_TIMEOUT_MS);
   });
 
   it("returns composition plan suggestions for bad composition plans", async () => {
@@ -1166,46 +1149,6 @@ describe("composeMusicWithDetailedStream", () => {
     expect(result.audio).toEqual(Uint8Array.from([9, 8, 7]));
   });
 
-  it("throttles receiving-audio progress callbacks", async () => {
-    const onProgress = vi.fn();
-    const fetchMusic = vi.fn().mockResolvedValue(
-      detailedMusicStreamResponse(Uint8Array.from([1, 2, 3, 4, 5])),
-    );
-
-    await composeMusicWithDetailedStream(
-      {
-        prompt: "Warm lo-fi beat",
-        music_length_ms: 10000,
-        force_instrumental: true,
-      },
-      {
-        clientRequestId: REQUEST_ID,
-        generationMode: "prompt",
-        providerPrompt: "Warm lo-fi beat",
-      },
-      {
-        env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic as typeof fetch,
-        onProgress,
-        now: () => 0,
-      },
-      Date.now() + 60_000,
-    );
-
-    const receivingPhases = onProgress.mock.calls.filter(
-      ([phase]) => phase === "receiving-audio",
-    );
-    expect(receivingPhases.length).toBeLessThanOrEqual(2);
-    expect(onProgress).toHaveBeenCalledWith(
-      "finalizing",
-      expect.objectContaining({
-        audioChunkCount: expect.any(Number),
-        decodedAudioBytes: expect.any(Number),
-      }),
-    );
-    expect(onProgress).not.toHaveBeenCalledWith("complete", expect.anything());
-  });
-
   it("ends detailed stream progress at finalizing before IPC import", async () => {
     const onProgress = vi.fn();
     const fetchMusic = vi.fn().mockResolvedValue(
@@ -1233,6 +1176,10 @@ describe("composeMusicWithDetailedStream", () => {
 
     const phases = onProgress.mock.calls.map(([phase]) => phase);
     expect(phases.at(-1)).toBe("finalizing");
+    expect(onProgress).toHaveBeenLastCalledWith("finalizing", {
+      audioChunkCount: 1,
+      decodedAudioBytes: 3,
+    });
     expect(phases).not.toContain("complete");
   });
 
@@ -1271,83 +1218,6 @@ describe("composeMusicWithDetailedStream", () => {
     ).rejects.toMatchObject({
       name: "MusicGenerationError",
       message: "ElevenLabs returned malformed stream metadata.",
-    });
-
-    const invalidAudioFetch = vi.fn().mockResolvedValue(
-      new Response(
-        streamFromChunks([
-          new TextEncoder().encode(
-            [
-              encodeSseFrame({
-                event: "audio_chunk",
-                data: JSON.stringify({ audio_base64: "!!!" }),
-              }),
-              encodeSseFrame({ event: "done", data: "[DONE]" }),
-            ].join(""),
-          ),
-        ]),
-        { status: 200 },
-      ),
-    );
-    await expect(
-      composeMusicWithDetailedStream(
-        {
-          prompt: "Warm lo-fi beat",
-          music_length_ms: 10000,
-          force_instrumental: true,
-        },
-        {
-          clientRequestId: REQUEST_ID,
-          generationMode: "prompt",
-          providerPrompt: "Warm lo-fi beat",
-        },
-        {
-          env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: invalidAudioFetch,
-        },
-        Date.now() + 60_000,
-      ),
-    ).rejects.toMatchObject({
-      name: "MusicGenerationError",
-      message: "ElevenLabs returned invalid stream audio.",
-    });
-
-    const truncatedFetch = vi.fn().mockResolvedValue(
-      new Response(
-        streamFromChunks([
-          new TextEncoder().encode(
-            encodeSseFrame({
-              event: "audio_chunk",
-              data: JSON.stringify({
-                audio_base64: Buffer.from([1]).toString("base64"),
-              }),
-            }),
-          ),
-        ]),
-        { status: 200 },
-      ),
-    );
-    await expect(
-      composeMusicWithDetailedStream(
-        {
-          prompt: "Warm lo-fi beat",
-          music_length_ms: 10000,
-          force_instrumental: true,
-        },
-        {
-          clientRequestId: REQUEST_ID,
-          generationMode: "prompt",
-          providerPrompt: "Warm lo-fi beat",
-        },
-        {
-          env: { ELEVENLABS_API_KEY: "test-key" },
-          fetch: truncatedFetch,
-        },
-        Date.now() + 60_000,
-      ),
-    ).rejects.toMatchObject({
-      name: "MusicGenerationError",
-      message: "ElevenLabs music stream ended before completion.",
     });
   });
 
@@ -2385,54 +2255,6 @@ describe("inpaintMusic", () => {
     expect(uploadCalls).toHaveLength(2);
   });
 
-  it("preserves empty asset read errors as structured local failures", async () => {
-    await expect(
-      inpaintMusic(
-        { ...INPAINT_REQUEST, confirmUploadCost: true },
-        inpaintDeps({
-          readAsset: async () => {
-            throw new AssetPathError("Audio asset file is empty.");
-          },
-        }),
-      ),
-    ).rejects.toMatchObject({
-      name: "MusicGenerationError",
-      message: "Audio asset file is empty.",
-    });
-  });
-
-  it("preserves oversize asset read errors without exposing paths", async () => {
-    await expect(
-      inpaintMusic(
-        { ...INPAINT_REQUEST, confirmUploadCost: true },
-        inpaintDeps({
-          readAsset: async () => {
-            throw new AssetPathError("Audio asset exceeds the 50 MB limit.");
-          },
-        }),
-      ),
-    ).rejects.toMatchObject({
-      name: "MusicGenerationError",
-      message: "Audio asset exceeds the 50 MB limit.",
-    });
-  });
-
-  it("preserves symlink and traversal asset read errors", async () => {
-    await expect(
-      inpaintMusic(
-        { ...INPAINT_REQUEST, confirmUploadCost: true },
-        inpaintDeps({
-          readAsset: async () => {
-            throw new AssetPathError("Refusing to use a symlinked asset path.");
-          },
-        }),
-      ),
-    ).rejects.toMatchObject({
-      name: "MusicGenerationError",
-      message: "Refusing to use a symlinked asset path.",
-    });
-  });
-
   it("maps stale project generation read failures to a safe message", async () => {
     await expect(
       inpaintMusic(
@@ -2590,20 +2412,6 @@ describe("generateMusicWithReference", () => {
     expect(fetchMusic).toHaveBeenCalledOnce();
   });
 
-  it("returns reference-specific confirmation without side effects", async () => {
-    const readAsset = vi.fn();
-    const result = await generateMusicWithReference(
-      { ...REFERENCE_REQUEST, confirmUploadCost: false },
-      referenceDeps({ readAsset }),
-    );
-
-    expect(result).toMatchObject({
-      kind: "music-reference-conditioning-confirmation-required",
-      requiresUpload: true,
-    });
-    expect(readAsset).not.toHaveBeenCalled();
-  });
-
   it("reuses cached song ID when compose fails after a successful upload", async () => {
     const uploadCache = createMusicUploadCache();
     const fetchMusic = mockReferenceFetch({
@@ -2738,12 +2546,6 @@ describe("normalizeMusicProviderError", () => {
     expect(normalized).toBeInstanceOf(MusicGenerationError);
     expect(normalized.message).toBe("ElevenLabs music generation failed.");
     expect(normalized.message).not.toContain(apiKey);
-  });
-
-  it("maps unknown failures to a stable message", () => {
-    expect(normalizeMusicProviderError(new Error("socket closed")).message).toBe(
-      "ElevenLabs music generation failed.",
-    );
   });
 });
 

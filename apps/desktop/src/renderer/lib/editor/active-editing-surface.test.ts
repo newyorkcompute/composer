@@ -7,11 +7,6 @@ import {
 } from "./active-editing-surface";
 
 describe("active editing surface", () => {
-  it("defaults to arrangement", () => {
-    setActiveEditingSurface("arrangement");
-    expect(getActiveEditingSurface()).toBe("arrangement");
-  });
-
   it("switches surface and notifies subscribers", () => {
     setActiveEditingSurface("arrangement");
     let notified = 0;

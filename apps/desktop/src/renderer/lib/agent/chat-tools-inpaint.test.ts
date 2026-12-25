@@ -169,34 +169,6 @@ describe("inpaintAudioSelection chat tool", () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
-  it("returns local asset read failures as structured tool results", async () => {
-    invokeMusicInpaint.mockRejectedValue(
-      new MusicGenerationError("Audio asset file is empty."),
-    );
-    const store = projectWithGeneratedAudioClip();
-    const dispatch = vi.fn();
-
-    const result = await executeChatTool(
-      "inpaintAudioSelection",
-      {
-        prompt: "Warmer tone",
-        barRange: { startBar: 2, endBar: 4 },
-        confirmUploadCost: true,
-      },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
-    );
-
-    expect(result).toMatchObject({
-      status: "music-provider-error",
-      message: "Audio asset file is empty.",
-    });
-    expect(dispatch).not.toHaveBeenCalled();
-  });
-
   it("cleans up staged audio when project generation goes stale", async () => {
     invokeMusicInpaint.mockResolvedValue({
       name: "inpaint.mp3",

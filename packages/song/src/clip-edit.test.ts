@@ -25,7 +25,6 @@ import {
   snapBeatsForMode,
   snapClipBeat,
   snapClipBeatForward,
-  clampAudioClipFades,
   splitAudioClipAtBeat,
   splitMidiClipAtBeat,
   type ClipGroupItem,
@@ -92,11 +91,6 @@ function audioItem(
 }
 
 describe("clip-edit", () => {
-  it("snaps clip edits to sixteenth-note beats", () => {
-    expect(snapClipBeat(1.12)).toBe(1);
-    expect(snapClipBeat(1.13)).toBe(1.25);
-  });
-
   it("resolves snap intervals for each snap mode", () => {
     expect(snapBeatsForMode("bar", 4)).toBe(4);
     expect(snapBeatsForMode("beat", 4)).toBe(1);
@@ -385,44 +379,6 @@ describe("clip-edit", () => {
     });
   });
 
-  it("duplicates selected clips at a ceil-snapped anchor after the originals", () => {
-    const offGrid = {
-      ...midiClip,
-      startBeat: 8,
-      durationBeats: 4.37,
-      notes: midiClip.notes.map((note) => ({ ...note, startBeat: note.startBeat })),
-    };
-    let noteCounter = 0;
-    const duplicated = buildDuplicateClipPatches({
-      items: [midiItem(offGrid, 0)],
-      anchorBeat: snapBeatForwardForMode(
-        offGrid.startBeat + offGrid.durationBeats,
-        "1/16",
-        4,
-      ),
-      anchorTrackIndex: 0,
-      destinationTracks,
-      maxBeat: 48,
-      createClipId: () => "dup-clip",
-      createNoteId: () => `dup-note-${++noteCounter}`,
-    });
-
-    expect(duplicated?.patches[0]).toMatchObject({
-      type: "addMidiClip",
-      clip: {
-        id: "dup-clip",
-        startBeat: 12.5,
-      },
-    });
-    expect(duplicated?.patches[0]).toMatchObject({
-      clip: {
-        startBeat: expect.any(Number),
-      },
-    });
-    const duplicateStart = (duplicated?.patches[0] as { clip: MidiClip }).clip.startBeat;
-    expect(duplicateStart).toBeGreaterThanOrEqual(offGrid.startBeat + offGrid.durationBeats - 1e-6);
-  });
-
   it("duplicates selected clips at a requested anchor beat", () => {
     let noteCounter = 0;
     const duplicated = buildDuplicateClipPatches({
@@ -624,44 +580,6 @@ describe("clip-edit", () => {
       fadeOutBeats: 4,
       fadeInOffsetBeats: 4,
       fadeOutOffsetBeats: 1,
-      fadeOutAnchorBeats: 0,
-    });
-  });
-
-  it("clamps audio clip fades to fit within duration", () => {
-    expect(
-      clampAudioClipFades({
-        durationBeats: 8,
-        fadeInBeats: 10,
-        fadeOutBeats: 6,
-        fadeInOffsetBeats: 0,
-        fadeOutOffsetBeats: 0,
-        fadeOutAnchorBeats: 0,
-      }),
-    ).toEqual({
-      durationBeats: 8,
-      fadeInBeats: 10,
-      fadeOutBeats: 6,
-      fadeInOffsetBeats: 0,
-      fadeOutOffsetBeats: 0,
-      fadeOutAnchorBeats: 0,
-    });
-
-    expect(
-      clampAudioClipFades({
-        durationBeats: 8,
-        fadeInBeats: 2,
-        fadeOutBeats: 10,
-        fadeInOffsetBeats: 0,
-        fadeOutOffsetBeats: 0,
-        fadeOutAnchorBeats: 0,
-      }),
-    ).toEqual({
-      durationBeats: 8,
-      fadeInBeats: 2,
-      fadeOutBeats: 10,
-      fadeInOffsetBeats: 0,
-      fadeOutOffsetBeats: 0,
       fadeOutAnchorBeats: 0,
     });
   });

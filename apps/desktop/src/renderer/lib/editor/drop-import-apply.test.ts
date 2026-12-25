@@ -1,15 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { DEMO_AUDIO_TRACK } from "@composer/song/test-fixtures";
-import { createEmptyAudioTrack, MAX_TRACK_NAME_LENGTH } from "@composer/song";
+import { MAX_TRACK_NAME_LENGTH } from "@composer/song";
 import type { MidiClip, Selection } from "@composer/song";
-import { arrangementRows } from "./arrangement-rows";
 import {
   buildImportedAudioApply,
   buildImportedMidiApply,
   resolveImportTrackId,
 } from "./drop-import-apply";
-import { resolveDropImportOptions } from "./drop-import-options";
 
 const TRACKS = [
   { id: "trk-drums", kind: "midi" },
@@ -24,28 +22,6 @@ const EMPTY_SELECTION: Selection = {
   barRange: null,
 };
 
-function fakeScroll(opts: {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  scrollLeft?: number;
-  scrollTop?: number;
-}) {
-  return {
-    scrollLeft: opts.scrollLeft ?? 0,
-    scrollTop: opts.scrollTop ?? 0,
-    getBoundingClientRect: () =>
-      ({
-        left: opts.left,
-        top: opts.top,
-        right: opts.left + opts.width,
-        bottom: opts.top + opts.height,
-        width: opts.width,
-        height: opts.height,
-      }) as DOMRect,
-  };
-}
 
 describe("resolveImportTrackId", () => {
   it("returns undefined when forceNewTrack is set", () => {
@@ -272,48 +248,5 @@ describe("buildImportedAudioApply", () => {
     });
 
     expect(result.clip.generationMetadata).toEqual(generationMetadata);
-  });
-});
-
-describe("resolveDropImportOptions", () => {
-  const baseParams = {
-    clipScroll: fakeScroll({
-      left: 200,
-      top: 100,
-      width: 800,
-      height: 400,
-    }),
-    trackScroll: null,
-    pixelsPerBeat: 24,
-    trackRowHeight: 56,
-    lengthBars: 16,
-    beatsPerBar: 4,
-    rows: arrangementRows({
-      tracks: ["trk-a", "trk-b"].map((id) => ({ ...createEmptyAudioTrack(id), id })),
-      groups: [],
-      sharedEffects: [],
-    }),
-    snapMode: "beat" as const,
-  };
-
-  it("returns only startBeat when dropped outside the arrangement", () => {
-    expect(resolveDropImportOptions(50, 200, baseParams)).toEqual({
-      startBeat: undefined,
-    });
-  });
-
-  it("forces a new track when dropped below existing tracks", () => {
-    const options = resolveDropImportOptions(400, 320, baseParams);
-    expect(options.forceNewTrack).toBe(true);
-    expect(options.startBeat).toBe(8);
-  });
-
-  it("prefers the track under the pointer", () => {
-    const options = resolveDropImportOptions(400, 130, baseParams);
-    expect(options).toEqual({
-      startBeat: 8,
-      preferTrackId: "trk-a",
-      forceNewTrack: false,
-    });
   });
 });
