@@ -31,7 +31,7 @@ describe("ChatStore", () => {
     const store = storeIn(directory);
     const chat = sampleChat(2);
 
-    await expect(store.save(chat)).resolves.toBe(true);
+    await store.save(chat);
     await expect(store.load()).resolves.toEqual({ ...chat, checkpointIds: [] });
   });
 
@@ -43,12 +43,13 @@ describe("ChatStore", () => {
     await expect(store.load()).resolves.toBeNull();
   });
 
-  it("rejects saves with more than 500 messages", async () => {
-    const directory = await makeTempDir();
-    const store = storeIn(directory);
+  it("keeps every message of a chat with thousands of messages and over 5 MB", async () => {
+    const store = storeIn(await makeTempDir());
+    const chat = sampleChat(3000);
+    for (const message of chat.messages) message.parts.push({ type: "text", text: "x".repeat(2000) });
 
-    await expect(store.save(sampleChat(501))).resolves.toBe(false);
-    await expect(store.load()).resolves.toBeNull();
+    await store.save(chat);
+    await expect(store.load()).resolves.toEqual({ ...chat, checkpointIds: [] });
   });
 
   it("returns null before a chat was saved", async () => {

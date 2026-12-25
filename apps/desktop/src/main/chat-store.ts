@@ -19,7 +19,6 @@ import {
 export { storedChatSchema, type StoredChat };
 
 const CHAT_FILENAME = "chat.json";
-const MAX_SERIALIZED_BYTES = 5 * 1024 * 1024;
 /** How many requests the song can go back to. Each keeps a copy of the song, without its audio. */
 const MAX_CHECKPOINTS = 50;
 
@@ -49,19 +48,16 @@ export class ChatStore {
     });
   }
 
-  save(chat: StoredChat): Promise<boolean> {
+  save(chat: StoredChat): Promise<void> {
     return this.inProjectFolder(async (directory) => {
-      const isSaved = await this.write(directory, chat);
-      if (isSaved) {
-        const requests = [...chat.messages, ...(chat.undone?.messages ?? [])].filter(
-          ({ role }) => role === "user",
-        );
-        await deleteCheckpointsExcept(
-          directory,
-          requests.slice(-MAX_CHECKPOINTS).map(({ id }) => id),
-        );
-      }
-      return isSaved;
+      await this.write(directory, chat);
+      const requests = [...chat.messages, ...(chat.undone?.messages ?? [])].filter(
+        ({ role }) => role === "user",
+      );
+      await deleteCheckpointsExcept(
+        directory,
+        requests.slice(-MAX_CHECKPOINTS).map(({ id }) => id),
+      );
     });
   }
 
@@ -94,25 +90,11 @@ export class ChatStore {
     return result.data;
   }
 
-  private async write(projectDirectory: string, chat: StoredChat): Promise<boolean> {
-    const validation = storedChatSchema.safeParse(chat);
-    if (!validation.success) {
-      console.warn("Chat save rejected: invalid stored chat shape.");
-      return false;
-    }
-
-    const contents = JSON.stringify(validation.data, null, 2);
-    if (Buffer.byteLength(contents, "utf8") > MAX_SERIALIZED_BYTES) {
-      console.warn(
-        `Chat save rejected: serialized size exceeds ${MAX_SERIALIZED_BYTES} bytes.`,
-      );
-      return false;
-    }
-
+  /** Keeps the whole chat, however long it is. */
+  private async write(projectDirectory: string, chat: StoredChat): Promise<void> {
     const filePath = path.join(projectDirectory, CHAT_FILENAME);
     const temporaryPath = `${filePath}.tmp`;
-    await writeFile(temporaryPath, contents, "utf8");
+    await writeFile(temporaryPath, JSON.stringify(chat), "utf8");
     await rename(temporaryPath, filePath);
-    return true;
   }
 }
