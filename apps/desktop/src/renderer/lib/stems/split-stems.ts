@@ -61,6 +61,8 @@ export async function splitStems(
   const { mean, deviation } = measureLevel(mix);
   // Silence, or the same sound on both sides with one turned upside down.
   const scale = deviation > 1e-6 ? deviation : 1;
+  // Meta's code gives every stem the whole offset, so its stems add up to four of them.
+  const stemMean = mean / MODEL_STEMS.length;
 
   /** What the segment before left for the start of the next. */
   let tail: StereoAudio[] = [];
@@ -106,7 +108,7 @@ export async function splitStems(
         const before = tail[stem]?.[side];
         const audio = new Float32Array(samples);
         for (let index = 0; index < samples; index += 1) {
-          const sample = channel[lead + index]! * scale + mean;
+          const sample = channel[lead + index]! * scale + stemMean;
           audio[index] = sample * segmentWeight(index) + (before?.[index] ?? 0);
         }
         return audio;

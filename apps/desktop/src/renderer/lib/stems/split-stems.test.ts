@@ -47,32 +47,41 @@ describe("stem spectrogram", () => {
 });
 
 describe("splitStems", () => {
-  /** Puts the mix in Bass as a waveform and in Vocals as a spectrum. */
-  const copyMix: RunStemModel = async ({ waveform, spectrum }) => {
+  /** Puts half the mix in Bass as a waveform and the other half in Vocals as a spectrum. */
+  const halveMix: RunStemModel = async ({ waveform, spectrum }) => {
     const output = {
       waveform: new Float32Array(4 * waveform.length),
       spectrum: new Float32Array(4 * SPECTRUM_SIZE),
     };
-    output.waveform.set(waveform, waveform.length);
-    output.spectrum.set(spectrum, 3 * SPECTRUM_SIZE);
+    output.waveform.set(
+      waveform.map((sample) => sample / 2),
+      waveform.length,
+    );
+    output.spectrum.set(
+      spectrum.map((value) => value / 2),
+      3 * SPECTRUM_SIZE,
+    );
     return output;
   };
+  const addUp = (stems: Float32Array[][], side: number) =>
+    stems[0]![side]!.map((_, index) => stems.reduce((sum, stem) => sum + stem[side]![index]!, 0));
 
-  it("joins the stretches of a song without a seam", async () => {
+  it("joins the stretches without a seam, into stems that add up to the song", async () => {
     const length = Math.floor(SEGMENT_SAMPLES * 1.9);
     const mix = [tone(length, 0.05), tone(length, 0.21)] as const;
-    const { stems, starts } = await split(mix, copyMix);
+    const { stems, starts } = await split(mix, halveMix);
     expect(starts).toEqual([0, 257_985, 515_970]);
-    for (const stem of [1, 3]) {
-      expect(largestDifference(stems[stem]![0]!, mix[0])).toBeLessThan(1e-3);
-      expect(largestDifference(stems[stem]![1]!, mix[1])).toBeLessThan(1e-3);
+    for (const side of [0, 1] as const) {
+      expect(largestDifference(addUp(stems, side), mix[side])).toBeLessThan(1e-3);
+      expect(largestDifference(stems[1]![side]!, stems[3]![side]!)).toBeLessThan(1e-3);
     }
   });
 
   it("splits a clip shorter than one stretch, and silence", async () => {
     const short = [tone(1_000, 0.05), tone(1_000, 0.05)] as const;
-    expect(largestDifference((await split(short, copyMix)).stems[1]![0]!, short[0], 0)).toBeLessThan(1e-3);
+    const { stems } = await split(short, halveMix);
+    expect(largestDifference(addUp(stems, 0), short[0], 0)).toBeLessThan(1e-3);
     const silence = [new Float32Array(1_000), new Float32Array(1_000)] as const;
-    expect((await split(silence, copyMix)).stems[3]![0]).toEqual(silence[0]);
+    expect((await split(silence, halveMix)).stems[3]![0]).toEqual(silence[0]);
   });
 });
