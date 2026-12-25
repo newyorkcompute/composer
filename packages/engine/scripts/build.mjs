@@ -27,15 +27,19 @@ export function buildEngine({ arch = process.arch } = {}) {
     fs.statSync(enginePath).mtimeMs > newestSourceMs();
   if (isBuilt) return enginePath;
 
-  const otherOutput = isMac ? "output-none.cpp" : "output-mac.cpp";
+  const otherPlatform = isMac
+    ? ["output-none.cpp", "platform-other.cpp"]
+    : ["output-mac.cpp", "platform-mac.mm"];
   const sources = fs
     .readdirSync(nativeDir)
-    .filter((name) => name.endsWith(".cpp") && name !== otherOutput)
+    .filter((name) => /\.(cpp|mm)$/.test(name) && !otherPlatform.includes(name))
     .map((name) => path.join(nativeDir, name));
   const platformFlags = isMac
-    ? ["-arch", arch === "x64" ? "x86_64" : arch, "-mmacosx-version-min=12.0"]
+    ? ["-arch", arch === "x64" ? "x86_64" : arch, "-mmacosx-version-min=12.0", "-fobjc-arc"]
     : ["-pthread"];
-  const libraries = isMac ? ["-framework", "AudioToolbox", "-framework", "CoreAudio"] : [];
+  const libraries = isMac
+    ? ["AudioToolbox", "CoreAudio", "Cocoa"].flatMap((name) => ["-framework", name])
+    : ["-ldl"];
 
   fs.mkdirSync(path.dirname(enginePath), { recursive: true });
   // Under another name first, so that a build that fails or overlaps leaves no broken program.

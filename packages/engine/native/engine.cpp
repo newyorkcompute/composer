@@ -47,6 +47,8 @@ struct Engine::Plan {
   Play play;
 
   bool isPlaying = false;
+  /// Until its first block.
+  bool isNew = true;
   /// Playback began at this song frame, at this time on the engine's clock.
   double startFrame = 0;
   double startTime = 0;
@@ -108,12 +110,33 @@ struct Engine::Plan {
   }
 
   void render(long long clock, int frames, double sampleRate);
+  /// Let the instruments that `playNotes` of a newer version has not reached end their notes.
+  void endNotes(long long clock, int frames, double sampleRate);
+  /// Let the instruments play this block. Has to come before `render`.
+  void playNotes(long long clock, int frames, double sampleRate);
 
  private:
   struct Pass {
     /// Song frames, and the time the first one plays.
     double start, end, time;
   };
+  /// Passes overlap by the fades at their ends, so a few can sound in one block.
+  struct Passes {
+    Pass items[4];
+    int count = 0;
+    const Pass* begin() const { return items; }
+    const Pass* end() const { return items + count; }
+  };
+
+  static bool startsIn(const Note& note, const Pass& pass) {
+    return note.start >= pass.start - 0.5 && note.start < pass.end - 0.5;
+  }
+
+  /// The ones that play in this block, or up to `margin` frames before or after it.
+  Passes passesAt(long long clock, int frames, long long margin) const;
+  /// End the notes this version doesn't hold at `clock`. After an edit, a stop or a jump, nothing
+  /// else would.
+  void endOldNotes(const Track& track, long long clock) const;
 
   void addRegion(const Region& region, const Pass& pass, long long clock, int frames, long long cutFade);
   void addClick(const Click& click, double time, long long clock, int frames);
@@ -121,30 +144,97 @@ struct Engine::Plan {
   void mixGroups(int frames);
 };
 
-void Engine::Plan::render(long long clock, int frames, double sampleRate) {
-  for (auto& side : mix) std::fill_n(side.begin(), frames, 0.f);
-  if (!isPlaying) return;
-  const long long cutFade = std::llround(CUT_FADE_SECONDS * sampleRate);
-
-  // Passes overlap by the fades at their ends, so a few can sound in one block.
-  Pass passes[4];
-  int passCount = 0;
-  const auto addPass = [&](Pass pass) {
+Engine::Plan::Passes Engine::Plan::passesAt(long long clock, int frames, long long margin) const {
+  Passes passes;
+  if (!isPlaying) return passes;
+  const auto add = [&](Pass pass) {
     const double endTime = pass.time + pass.end - pass.start;
-    if (pass.time - cutFade >= clock + frames || endTime + cutFade <= clock) return;
-    if (passCount < 4) passes[passCount++] = pass;
+    if (pass.time - margin >= clock + frames || endTime + margin <= clock) return;
+    if (passes.count < 4) passes.items[passes.count++] = pass;
   };
   const double firstEndTime = startTime + passEnd() - startFrame;
-  addPass({startFrame, passEnd(), startTime});
+  add({startFrame, passEnd(), startTime});
   if (score->cycle) {
     const auto [start, end] = *score->cycle;
     // Each pass is placed from the first one, so rounding never adds up over many passes.
     const double length = end - start;
     const double now = std::max(0.0, std::floor((clock - firstEndTime) / length) - 1);
     for (int next = 0; next < 4; next += 1) {
-      addPass({start, end, firstEndTime + (now + next) * length});
+      add({start, end, firstEndTime + (now + next) * length});
     }
   }
+  return passes;
+}
+
+void Engine::Plan::endOldNotes(const Track& track, long long clock) const {
+  const auto now = static_cast<double>(clock);
+  const bool hasBegun = isPlaying && now >= startTime;
+  const double frame = frameAt(now);
+  for (int pitch = 0; pitch < 128; pitch += 1) {
+    if (!track.instrument->isHeld(pitch)) continue;
+    const auto sounds = [&](const Note& note) {
+      return note.pitch == pitch && note.start <= frame && frame < note.end;
+    };
+    const auto& notes = track.notes;
+    if (!hasBegun || std::none_of(notes.begin(), notes.end(), sounds)) {
+      track.instrument->plan({0, false, pitch, 0});
+    }
+  }
+}
+
+void Engine::Plan::playNotes(long long clock, int frames, double sampleRate) {
+  // A note that ends with a pass may end on the frame after it.
+  const auto passes = passesAt(clock, frames, 2);
+  const double frame = isPlaying ? frameAt(static_cast<double>(clock)) : startFrame;
+  const double beat = frame / score->framesPerBeat;
+  const double tempo = 60 * sampleRate / score->framesPerBeat;
+
+  for (const auto& track : score->tracks) {
+    if (!track.instrument || track.instrument->hasRendered(clock)) continue;
+    if (isNew) endOldNotes(track, clock);
+    const auto plan = [&](long long offset, bool isOn, const Note& note) {
+      if (offset < 0 || offset >= frames) return;
+      track.instrument->plan({static_cast<int>(offset), isOn, note.pitch, note.velocity});
+    };
+    for (const auto& pass : passes) {
+      const auto startsHere = [&pass](const Note& note) {
+        return note.start >= pass.start - 0.5 && note.start < pass.end - 0.5;
+      };
+      for (const auto& note : track.notes) {
+        if (!startsHere(note)) continue;
+        const double noteEnd = std::min(note.end, pass.end);
+        const auto start = std::llround(pass.time + note.start - pass.start) - clock;
+        const auto end = std::max(start + 1, std::llround(pass.time + noteEnd - pass.start) - clock);
+        plan(start, true, note);
+        if (end < 0 || end >= frames) continue;
+        // Where two notes of one pitch overlap, the sound goes on until the last one ends.
+        const auto outlasts = [&](const Note& other) {
+          return other.pitch == note.pitch && startsHere(other) && other.start < noteEnd &&
+                 std::min(other.end, pass.end) > noteEnd;
+        };
+        if (std::none_of(track.notes.begin(), track.notes.end(), outlasts)) plan(end, false, note);
+      }
+    }
+    track.instrument->render(clock, frames, isPlaying, beat, tempo);
+  }
+  isNew = false;
+}
+
+void Engine::Plan::endNotes(long long clock, int frames, double sampleRate) {
+  for (const auto& track : score->tracks) {
+    const auto& instrument = track.instrument;
+    if (!instrument || instrument->hasRendered(clock)) continue;
+    for (int pitch = 0; pitch < 128; pitch += 1) {
+      if (instrument->isHeld(pitch)) instrument->plan({0, false, pitch, 0});
+    }
+    instrument->render(clock, frames, false, 0, 60 * sampleRate / score->framesPerBeat);
+  }
+}
+
+void Engine::Plan::render(long long clock, int frames, double sampleRate) {
+  for (auto& side : mix) std::fill_n(side.begin(), frames, 0.f);
+  const long long cutFade = std::llround(CUT_FADE_SECONDS * sampleRate);
+  const auto passes = passesAt(clock, frames, cutFade);
 
   for (auto& side : groups) {
     for (auto& group : side) std::fill_n(group.begin(), frames, 0.f);
@@ -153,8 +243,13 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
     for (auto& side : track) std::fill_n(side.begin(), frames, 0.f);
     for (const auto& region : score->regions) {
       if (region.track != static_cast<int>(index) || score->tracks[index].gain == 0) continue;
-      for (int pass = 0; pass < passCount; pass += 1) {
-        addRegion(region, passes[pass], clock, frames, cutFade);
+      for (const auto& pass : passes) addRegion(region, pass, clock, frames, cutFade);
+    }
+    // Also when stopped, so that the last notes can ring out.
+    if (const auto& instrument = score->tracks[index].instrument) {
+      for (int side = 0; side < 2; side += 1) {
+        const float* sound = instrument->side(side);
+        for (int frame = 0; frame < frames; frame += 1) track[side][frame] += sound[frame];
       }
     }
     mixTrack(index, frames);
@@ -164,13 +259,13 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
   for (auto& side : mix) {
     for (int index = 0; index < frames; index += 1) side[index] *= score->masterGain;
   }
+  if (!isPlaying) return;
   for (const auto& click : play.countInClicks) {
     addClick(click, startTime - play.countIn + click.at, clock, frames);
   }
   if (score->isMetronomeOn) {
     for (const auto& click : score->clicks) {
-      for (int index = 0; index < passCount; index += 1) {
-        const auto& pass = passes[index];
+      for (const auto& pass : passes) {
         if (click.at < pass.start - 0.5 || click.at >= pass.end - 0.5) continue;
         addClick(click, pass.time + click.at - pass.start, clock, frames);
       }
@@ -237,7 +332,8 @@ void Engine::Plan::addClick(const Click& click, double time, long long clock, in
 }
 
 void Engine::Plan::mixTrack(size_t index, int frames) {
-  const auto& [gain, pan, group] = score->tracks[index];
+  const float gain = score->tracks[index].gain;
+  const int group = score->tracks[index].group;
   const auto& pans = this->pans[index];
   float* left = group < 0 ? mix[0].data() : groups[0][group].data();
   float* right = group < 0 ? mix[1].data() : groups[1][group].data();
@@ -337,6 +433,9 @@ void Engine::takeNextPlan() {
 
 void Engine::renderBlock(float* left, float* right, int frames) {
   takeNextPlan();
+  current_->playNotes(clock_, frames, sampleRate_);
+  // What only the old version uses fades out with it.
+  if (previous_) previous_->endNotes(clock_, frames, sampleRate_);
   current_->render(clock_, frames, sampleRate_);
   std::copy_n(current_->mix[0].begin(), frames, left);
   std::copy_n(current_->mix[1].begin(), frames, right);

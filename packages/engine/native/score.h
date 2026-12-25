@@ -4,6 +4,8 @@
 #include <optional>
 #include <vector>
 
+#include "instrument.h"
+
 namespace composer {
 
 /// Decoded audio, already stretched, pitched or reversed by the app.
@@ -38,6 +40,13 @@ struct Region {
   std::vector<EnvelopePoint> points;
 };
 
+struct Note {
+  double start;
+  double end;
+  int pitch;
+  float velocity;
+};
+
 struct Track {
   /// Zero when muted.
   float gain;
@@ -45,6 +54,9 @@ struct Track {
   float pan;
   /// The group it plays through, or -1.
   int group;
+  /// Plays the notes. Null on a track without any.
+  std::shared_ptr<Instrument> instrument;
+  std::vector<Note> notes;
 };
 
 struct Click {

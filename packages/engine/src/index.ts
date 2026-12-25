@@ -1,3 +1,8 @@
 export { EngineCommands } from "./commands";
 export type * from "./score";
-export { engineStatusSchema, type EngineStatus } from "./status";
+export {
+  engineReportSchema,
+  engineStatusSchema,
+  type EngineStatus,
+  type PluginReport,
+} from "./status";

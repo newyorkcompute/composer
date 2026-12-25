@@ -27,3 +27,18 @@ export const engineStatusSchema = z.object({
 });
 
 export type EngineStatus = z.infer<typeof engineStatusSchema>;
+
+/** Sent when something happens to a plugin. */
+export const pluginReportSchema = z.object({
+  plugin: z.union([
+    /** All its settings, as base64, once they have changed. */
+    z.object({ id: z.number(), state: z.string() }),
+    /** It could not be loaded, or its window could not be opened. */
+    z.object({ id: z.number(), problem: z.string() }),
+  ]),
+});
+
+export type PluginReport = z.infer<typeof pluginReportSchema>["plugin"];
+
+/** Any line the engine writes. */
+export const engineReportSchema = z.union([engineStatusSchema, pluginReportSchema]);

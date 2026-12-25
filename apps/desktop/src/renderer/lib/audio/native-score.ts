@@ -92,6 +92,7 @@ export function nativeSongSettings(
         group: group === -1 ? null : group,
       };
     }),
+    notes: [],
     clicks: nativeClicks(project, endBeat),
   };
 }

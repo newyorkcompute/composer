@@ -28,6 +28,19 @@ export interface EngineTrack {
   pan: number;
   /** Index into the score's groups, or null when it plays into the whole mix. */
   group: number | null;
+  /** The plugin that plays its notes, if any. */
+  pluginId?: number;
+}
+
+export interface EngineNote {
+  /** Index into the score's tracks. */
+  track: number;
+  startSeconds: number;
+  durationSeconds: number;
+  /** A MIDI note number. */
+  pitch: number;
+  /** From 0 to 1. */
+  velocity: number;
 }
 
 export interface EngineClick {
@@ -46,6 +59,8 @@ export interface EngineScore {
   groupGains: readonly number[];
   tracks: readonly EngineTrack[];
   regions: readonly EngineRegion[];
+  /** Only tracks with a plugin play notes. */
+  notes: readonly EngineNote[];
   isMetronomeOn: boolean;
   clicks: readonly EngineClick[];
   pulseAudioId: number;
