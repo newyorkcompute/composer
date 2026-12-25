@@ -74,9 +74,6 @@ export const compositionPlanChunkSchema = z.discriminatedUnion("kind", [
 
 export type CompositionPlanChunk = z.infer<typeof compositionPlanChunkSchema>;
 
-/** @deprecated Use {@link CompositionPlanGenerationChunk} for generation-only chunks. */
-export type LegacyCompositionPlanChunk = CompositionPlanGenerationChunk;
-
 export function getCompositionPlanChunkDurationMs(
   chunk: CompositionPlanChunk,
 ): number {

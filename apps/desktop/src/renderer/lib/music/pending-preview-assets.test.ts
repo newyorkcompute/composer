@@ -5,7 +5,7 @@ import {
   getPendingPreviewAssetsSnapshot,
   registerPendingPreviewAsset,
   subscribePendingPreviewAssets,
-  takePendingPreviewAssets,
+  takePendingPreviewAssetsForGeneration,
 } from "./pending-preview-assets";
 
 describe("pending preview asset registry", () => {
@@ -21,7 +21,7 @@ describe("pending preview asset registry", () => {
     ]);
 
     registerPendingPreviewAsset("assets/b.wav", 2);
-    expect(takePendingPreviewAssets(1)).toEqual([
+    expect(takePendingPreviewAssetsForGeneration(1)).toEqual([
       { assetPath: "assets/a.wav", projectGeneration: 1 },
     ]);
     expect(getPendingPreviewAssetsSnapshot()).toEqual([

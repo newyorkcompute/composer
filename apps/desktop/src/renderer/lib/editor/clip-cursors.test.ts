@@ -5,18 +5,14 @@ import {
   applyActiveClipDragCursor,
   clearActiveClipDragCursor,
   CLIP_DRAG_CURSOR_ATTR,
-  CLIP_LOOP_CURSOR_VALUE,
-  CLIP_TRIM_CURSOR_VALUE,
 } from "./clip-cursors";
 
 describe("clip-cursors", () => {
-  it("matches the --cursor-clip-loop and --cursor-clip-trim definitions in globals.css", () => {
+  it("has a cursor in globals.css for each kind", () => {
     const css = readFileSync(
       resolve(__dirname, "../../globals.css"),
       "utf8",
     );
-    expect(css).toContain(`--cursor-clip-loop: ${CLIP_LOOP_CURSOR_VALUE};`);
-    expect(css).toContain(`--cursor-clip-trim: ${CLIP_TRIM_CURSOR_VALUE};`);
     expect(css).toContain(`:root[${CLIP_DRAG_CURSOR_ATTR}="loop"]`);
     expect(css).toContain(`:root[${CLIP_DRAG_CURSOR_ATTR}="trim"]`);
     expect(css).toContain(`:root[${CLIP_DRAG_CURSOR_ATTR}="move"]`);

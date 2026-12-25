@@ -8,8 +8,6 @@ import { clipFadeOutPlacement, fadesAfterTrim } from "@composer/song/clip-envelo
 import { snapClipBeat } from "@composer/song/clip-edit";
 
 export const DEFAULT_AUDIO_GAIN = 1;
-export const MIN_AUDIO_GAIN = 0;
-export const MAX_AUDIO_GAIN = 2;
 export const MIN_CLIP_DURATION_BEATS = 0.001;
 
 const EPSILON = 1e-6;
@@ -75,11 +73,6 @@ export function clampAudioClipFades(clip: AudioClip): AudioClip {
     fadeInOffsetBeats: fadeInOffset,
     fadeOutOffsetBeats: fadeOutOffset,
   };
-}
-
-/** Source extent of the clip window within the file, in beats */
-export function audioClipSourceStartBeats(clip: AudioClip): Beat {
-  return sourceOffsetBeats(clip);
 }
 
 export function audioClipSourceEndBeats(clip: AudioClip): Beat {
@@ -290,23 +283,7 @@ export function setAudioClipFadeOut(clip: AudioClip, fadeOutBeats: Beat): AudioC
   };
 }
 
-export function setAudioClipGain(clip: AudioClip, gain: number): AudioClip {
-  const clampedGain = clampRange(gain, MIN_AUDIO_GAIN, MAX_AUDIO_GAIN);
-  const currentGain = clip.gain ?? DEFAULT_AUDIO_GAIN;
-  if (Math.abs(clampedGain - currentGain) < EPSILON) {
-    return clip;
-  }
-  return { ...clip, gain: clampedGain };
-}
-
 export function gainToDb(gain: number): number {
   if (gain <= 0) return Number.NEGATIVE_INFINITY;
   return 20 * Math.log10(gain);
-}
-
-export function dbToGain(db: number): number {
-  if (!Number.isFinite(db) || db === Number.NEGATIVE_INFINITY) {
-    return 0;
-  }
-  return 10 ** (db / 20);
 }

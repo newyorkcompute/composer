@@ -11,11 +11,6 @@ import type { BarRange } from "@composer/song";
 
 type AudioGenerationDraftDragState = {
   pointerId: number;
-  handlers: {
-    move: (event: PointerEvent) => void;
-    up: (event: PointerEvent) => void;
-    cancel: (event: PointerEvent) => void;
-  };
   unbindWindowListeners: () => void;
 };
 
@@ -113,7 +108,6 @@ export function AudioGenerationDraftRange({
 
       dragRef.current = {
         pointerId,
-        handlers,
         unbindWindowListeners: bindWindowPointerListeners(handlers, {
           moveListenerOptions: { passive: false },
         }),

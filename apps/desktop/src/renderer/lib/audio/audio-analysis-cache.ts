@@ -766,7 +766,3 @@ export const audioAnalysisCache = new AudioAnalysisCache();
 export function resetAudioAnalysisCacheForSession(namespace: string): void {
   audioAnalysisCache.setNamespace(namespace, { clear: true });
 }
-
-export function clearAudioAnalysisCache(namespace?: string): void {
-  audioAnalysisCache.clear(namespace);
-}

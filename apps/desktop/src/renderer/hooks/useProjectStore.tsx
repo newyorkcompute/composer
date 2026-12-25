@@ -537,24 +537,3 @@ export function useProjectStore(): ProjectStoreContextValue {
     [runtime.dispatch, meta, content, selection],
   );
 }
-
-export function useProjectDispatch(): (action: StoreAction) => void {
-  return useProjectStoreRuntime().dispatch;
-}
-
-export function useSelectionActions() {
-  const { selection } = useProjectSelection();
-  const dispatch = useProjectDispatch();
-
-  const setSelection = useCallback(
-    (partial: Partial<typeof selection>) => {
-      dispatch({
-        type: "SET_SELECTION",
-        selection: { ...selection, ...partial },
-      });
-    },
-    [dispatch, selection],
-  );
-
-  return { setSelection };
-}

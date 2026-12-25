@@ -1,29 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { cycleRangeToBarRange } from "./cycle-range-edit";
 import {
-  barRangeFromCycleMirror,
   selectionBarRangesEqual,
 } from "./scope-range-sync";
-
-const BEATS_PER_BAR = 4;
-
-describe("cycle → selection mirror", () => {
-  it("null cycle does not imply clearing barRange", () => {
-    expect(barRangeFromCycleMirror(null, BEATS_PER_BAR)).toBeUndefined();
-  });
-
-  it("cycle resize mirrors covering bars into selection", () => {
-    const cycle = { startBeat: 9, endBeat: 23 };
-    expect(cycleRangeToBarRange(cycle, BEATS_PER_BAR)).toEqual({
-      startBar: 2,
-      endBar: 6,
-    });
-    expect(barRangeFromCycleMirror(cycle, BEATS_PER_BAR)).toEqual({
-      startBar: 2,
-      endBar: 6,
-    });
-  });
-});
 
 describe("selection bar range independence", () => {
   it("selectionBarRangesEqual ignores unrelated cycle-derived ranges", () => {

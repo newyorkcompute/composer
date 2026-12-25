@@ -3,14 +3,11 @@ import type { AudioClip } from "@composer/song";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 import {
   audioClipSourceEndBeats,
-  audioClipSourceStartBeats,
   audioSourceDurationBeats,
-  dbToGain,
   gainToDb,
   resizeAudioClipLoop,
   setAudioClipFadeIn,
   setAudioClipFadeOut,
-  setAudioClipGain,
   sourceDurationSecondsToBeats,
   trimAudioClipEnd,
   trimAudioClipStart,
@@ -30,14 +27,6 @@ const baseClip: AudioClip = {
 
 describe("audio-clip-edit", () => {
   describe("source extent helpers", () => {
-    it("reads source start and end from clip offsets", () => {
-      const clip = { ...baseClip, sourceOffsetBeats: 4 };
-      expect(audioClipSourceStartBeats(clip)).toBe(4);
-      expect(audioClipSourceEndBeats(clip)).toBe(12);
-      expect(audioClipSourceStartBeats(baseClip)).toBe(0);
-      expect(audioClipSourceEndBeats(baseClip)).toBe(8);
-    });
-
     it("converts source duration seconds to beats", () => {
       expect(sourceDurationSecondsToBeats(60, 120)).toBe(120);
       expect(sourceDurationSecondsToBeats(30, 120)).toBe(60);
@@ -283,13 +272,6 @@ describe("audio-clip-edit", () => {
       expect(setAudioClipFadeOut(part, 4)).toMatchObject({ fadeOutBeats: 4, fadeOutAnchorBeats: 0 });
       expect(setAudioClipFadeIn(part, 4)).toMatchObject({ fadeInBeats: 4, fadeInOffsetBeats: 0 });
     });
-
-    it("clamps gain to 0–2 and no-ops when unchanged", () => {
-      const clip = { ...baseClip, gain: 1 };
-      expect(setAudioClipGain(clip, 3).gain).toBe(2);
-      expect(setAudioClipGain(clip, -1).gain).toBe(0);
-      expect(Object.is(setAudioClipGain(clip, 1), clip)).toBe(true);
-    });
   });
 
   describe("gain display helpers", () => {
@@ -297,10 +279,6 @@ describe("audio-clip-edit", () => {
       expect(gainToDb(1)).toBeCloseTo(0);
       expect(gainToDb(2)).toBeCloseTo(6.0206, 3);
       expect(gainToDb(0)).toBe(Number.NEGATIVE_INFINITY);
-
-      expect(dbToGain(0)).toBeCloseTo(1);
-      expect(dbToGain(6.0206)).toBeCloseTo(2, 2);
-      expect(dbToGain(Number.NEGATIVE_INFINITY)).toBe(0);
     });
   });
 

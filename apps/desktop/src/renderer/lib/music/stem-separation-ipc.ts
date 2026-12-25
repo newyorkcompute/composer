@@ -1,4 +1,4 @@
-import type { ImportedStemFile, MusicStemSeparationSuccess } from "../../../shared/music-stem-separation-schema";
+import type { MusicStemSeparationSuccess } from "../../../shared/music-stem-separation-schema";
 import {
   isMusicCancelledError,
   isMusicProviderFailureEnvelope,
@@ -48,4 +48,4 @@ export async function invokeMusicSeparateStems(
   }
 }
 
-export type { ImportedStemFile, MusicStemSeparationSuccess };
+export type { MusicStemSeparationSuccess };

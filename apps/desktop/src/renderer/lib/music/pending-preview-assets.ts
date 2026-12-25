@@ -24,18 +24,13 @@ export function subscribePendingPreviewAssets(listener: () => void): () => void 
 export function takePendingPreviewAssetsForGeneration(
   projectGeneration: number,
 ): PendingPreviewAsset[] {
-  const assets = [...pendingPreviewAssets.values()].filter(
-    (asset) => asset.projectGeneration === projectGeneration,
-  );
+  const assets = [...getPendingPreviewAssetsForGeneration(projectGeneration)];
   for (const asset of assets) {
     pendingPreviewAssets.delete(asset.assetPath);
   }
   if (assets.length > 0) notify();
   return assets;
 }
-
-/** @deprecated Use takePendingPreviewAssetsForGeneration */
-export const takePendingPreviewAssets = takePendingPreviewAssetsForGeneration;
 
 export function getPendingPreviewAssetsForGeneration(
   projectGeneration: number,

@@ -26,7 +26,6 @@ type CycleDragMode = "start" | "end" | "move" | "draw";
 
 type CycleDragState = {
   mode: CycleDragMode;
-  pointerId: number;
   startClientX: number;
   startRange: CycleBeatRange;
   /** Fixed beat the range grows from when drawing a new cycle range. */
@@ -269,7 +268,6 @@ export function useTimelineRulerDrag({
       setCyclePreview(initialPreview);
       beginCyclePointerSession(event, {
         mode,
-        pointerId: event.pointerId,
         startClientX: event.clientX,
         startRange: initialPreview,
       });
@@ -350,7 +348,6 @@ export function useTimelineRulerDrag({
           e,
           {
             mode: "draw",
-            pointerId: e.pointerId,
             startClientX: e.clientX,
             startRange: { startBeat: anchorBeat, endBeat: anchorBeat },
             anchorBeat,
@@ -471,6 +468,5 @@ export function useTimelineRulerDrag({
     beginCycleDrag,
     handleCycleHandleKeyDown,
     handleCycleBodyClick,
-    isCycleTarget,
   };
 }

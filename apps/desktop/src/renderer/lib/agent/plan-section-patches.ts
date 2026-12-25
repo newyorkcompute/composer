@@ -22,22 +22,6 @@ export interface PlanSectionPatchResult {
   skipped: SkippedPlanSection[];
 }
 
-const REJECTION_LABELS: Record<SkippedPlanSection["reason"], string> = {
-  "past-project-end": "past project end",
-  "empty-name": "empty name",
-  "duplicate-id": "duplicate section id",
-  "invalid-bounds": "invalid bounds",
-  "out-of-bounds": "out of project bounds",
-  overlap: "overlaps an existing section",
-  "duplicate-start": "section already starts at this bar",
-};
-
-export function planSectionSkipReasonLabel(
-  reason: SkippedPlanSection["reason"],
-): string {
-  return REJECTION_LABELS[reason];
-}
-
 export function chunkSectionName(chunk: PlanChunkInput, index: number): string {
   const match = chunk.text.match(/^\s*\[([^\]]+)\]/);
   return match ? match[1].trim() : `Section ${index + 1}`;

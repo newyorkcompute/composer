@@ -25,14 +25,12 @@ type ArrangementZoomContextValue = {
   pixelsPerBeat: number;
   trackRowHeight: number;
   minPixelsPerBeat: number;
-  horizontalZoomPercent: number;
   verticalZoomPercent: number;
   setPixelsPerBeat: (value: number) => void;
   setMinPixelsPerBeat: (value: number) => void;
   setTrackRowHeight: (value: number) => void;
   zoomHorizontal: (direction: "in" | "out") => void;
   zoomVertical: (direction: "in" | "out") => void;
-  resetHorizontalZoom: () => void;
   resetVerticalZoom: () => void;
 };
 
@@ -46,10 +44,7 @@ export function ArrangementZoomProvider({ children }: { children: ReactNode }) {
   const [minPixelsPerBeat, setMinPixelsPerBeatState] = useState(MIN_PIXELS_PER_BEAT);
 
   const setPixelsPerBeat = useCallback((value: number) => {
-    setPixelsPerBeatState((current) => {
-      const next = Math.max(minPixelsPerBeat, clampPixelsPerBeat(value));
-      return next === current ? current : next;
-    });
+    setPixelsPerBeatState(Math.max(minPixelsPerBeat, clampPixelsPerBeat(value)));
   }, [minPixelsPerBeat]);
 
   const setMinPixelsPerBeat = useCallback((value: number) => {
@@ -74,10 +69,6 @@ export function ArrangementZoomProvider({ children }: { children: ReactNode }) {
     );
   }, []);
 
-  const resetHorizontalZoom = useCallback(() => {
-    setPixelsPerBeatState(DEFAULT_PIXELS_PER_BEAT);
-  }, []);
-
   const resetVerticalZoom = useCallback(() => {
     setTrackRowHeightState(DEFAULT_TRACK_ROW_HEIGHT);
   }, []);
@@ -87,14 +78,12 @@ export function ArrangementZoomProvider({ children }: { children: ReactNode }) {
       pixelsPerBeat,
       trackRowHeight,
       minPixelsPerBeat,
-      horizontalZoomPercent: zoomPercent(pixelsPerBeat, DEFAULT_PIXELS_PER_BEAT),
       verticalZoomPercent: zoomPercent(trackRowHeight, DEFAULT_TRACK_ROW_HEIGHT),
       setPixelsPerBeat,
       setMinPixelsPerBeat,
       setTrackRowHeight,
       zoomHorizontal,
       zoomVertical,
-      resetHorizontalZoom,
       resetVerticalZoom,
     }),
     [
@@ -106,7 +95,6 @@ export function ArrangementZoomProvider({ children }: { children: ReactNode }) {
       setTrackRowHeight,
       zoomHorizontal,
       zoomVertical,
-      resetHorizontalZoom,
       resetVerticalZoom,
     ],
   );

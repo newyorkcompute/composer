@@ -1,5 +1,4 @@
 import type { BarRange } from "@composer/song/types";
-import { buildScopeFingerprint, type ScopeFingerprintInput } from "./scope-fingerprint";
 
 export interface QueryFingerprintInput {
   barRange: BarRange;
@@ -16,5 +15,3 @@ export function buildQueryFingerprint(input: QueryFingerprintInput): string {
   const track = input.trackId ?? "";
   return `br:${input.barRange.startBar}-${input.barRange.endBar};c:${clip};t:${track}`;
 }
-
-export { buildScopeFingerprint, type ScopeFingerprintInput };

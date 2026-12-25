@@ -128,7 +128,6 @@ export function RightRail({
           )}
         </header>
         <ChatPanel
-          embedded
           audioTarget={audioTarget}
           audioInpaintTarget={audioInpaintTarget}
           audioReferenceConditioningTarget={audioReferenceConditioningTarget}

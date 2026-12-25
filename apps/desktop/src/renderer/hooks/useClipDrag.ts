@@ -52,7 +52,6 @@ import type {
 } from "@composer/song";
 import {
   buildBaselinePreviewMap,
-  clearGeometricClipPreview,
   isGeometricDragMode,
   previewClipIdKey,
   type MovePreviewEntry,
@@ -478,14 +477,6 @@ export function useClipDrag({
         }
       } else {
         setClipSelection(drag.clipId, drag.trackId, drag.additive);
-      }
-
-      if (isGeometricDragMode(drag.mode)) {
-        for (const clipId of drag.previewByClipId.keys()) {
-          const element = clipElementsByIdRef.current.get(clipId);
-          if (!element) continue;
-          clearGeometricClipPreview(element);
-        }
       }
 
       if (isAudioEditMode(drag.mode) && drag.audioSourceClip) {

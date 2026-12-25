@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createEmptyAudioTrack } from "@composer/song";
 import { arrangementRows } from "./arrangement-rows";
-import { resolveArrangementDrop, resolveDropImportOptions } from "./drop-import-options";
+import { resolveArrangementDrop } from "./drop-import-options";
 
 function fakeScroll(opts: {
   left: number;
@@ -26,7 +26,7 @@ function fakeScroll(opts: {
   };
 }
 
-describe("resolveDropImportOptions", () => {
+describe("resolveArrangementDrop", () => {
   const baseParams = {
     clipScroll: fakeScroll({
       left: 200,
@@ -48,20 +48,20 @@ describe("resolveDropImportOptions", () => {
   };
 
   it("returns only startBeat when dropped outside the arrangement", () => {
-    expect(resolveDropImportOptions(50, 200, baseParams)).toEqual({
+    expect(resolveArrangementDrop(50, 200, baseParams).options).toEqual({
       startBeat: undefined,
     });
   });
 
   it("forces a new track when dropped below existing tracks", () => {
-    const options = resolveDropImportOptions(400, 320, baseParams);
+    const options = resolveArrangementDrop(400, 320, baseParams).options;
     expect(options.forceNewTrack).toBe(true);
     expect(options.preferTrackId).toBeUndefined();
     expect(options.startBeat).toBe(8);
   });
 
   it("prefers the track under the pointer when over the arrangement", () => {
-    const options = resolveDropImportOptions(400, 130, baseParams);
+    const options = resolveArrangementDrop(400, 130, baseParams).options;
     expect(options).toEqual({
       startBeat: 8,
       preferTrackId: "trk-a",
@@ -70,17 +70,17 @@ describe("resolveDropImportOptions", () => {
   });
 
   it("snaps startBeat according to snapMode", () => {
-    const barSnapped = resolveDropImportOptions(425, 130, {
+    const barSnapped = resolveArrangementDrop(425, 130, {
       ...baseParams,
       snapMode: "bar",
-    });
+    }).options;
     // raw beat ≈ 9.375 → nearest bar (4 beats) = 8
     expect(barSnapped.startBeat).toBe(8);
 
-    const quarterSnapped = resolveDropImportOptions(425, 130, {
+    const quarterSnapped = resolveArrangementDrop(425, 130, {
       ...baseParams,
       snapMode: "1/16",
-    });
+    }).options;
     // raw beat ≈ 9.375 → nearest quarter beat = 9.5
     expect(quarterSnapped.startBeat).toBe(9.5);
   });

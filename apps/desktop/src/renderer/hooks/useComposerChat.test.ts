@@ -46,7 +46,7 @@ vi.mock("@/hooks/useProjectStore", () => ({
 vi.mock("@/lib/agent/chat-tools", () => ({
   clearPendingPreviewAssets: vi.fn(),
   executeChatTool: (...args: unknown[]) => executeChatTool(...args),
-  takePendingPreviewAssets: vi.fn(() => []),
+  takePendingPreviewAssetsForGeneration: vi.fn(() => []),
 }));
 
 vi.mock("@/lib/music/music-request-tracker", () => ({

@@ -4,13 +4,9 @@ import { z } from "zod";
 import {
   compositionPlanGenerationChunkSchema,
   compositionPlanSchema,
-  getCompositionPlanChunkDurationMs,
-  MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH,
   type CompositionPlan,
   type CompositionPlanGenerationChunk,
 } from "@composer/song/composition-plan";
-
-export const MAX_CHUNK_TEXT_LENGTH = MAX_COMPOSITION_PLAN_GENERATION_CHUNK_TEXT_LENGTH;
 
 export const MIN_PLAN_CHUNK_DURATION_MS = 3_000;
 export const MAX_PLAN_CHUNK_DURATION_MS = 120_000;
@@ -568,10 +564,4 @@ export function exceedsPlacementBars(input: {
     return true;
   }
   return false;
-}
-
-export function summarizePlanChunkDuration(
-  chunk: CompositionPlanGenerationChunk,
-): number {
-  return getCompositionPlanChunkDurationMs(chunk);
 }

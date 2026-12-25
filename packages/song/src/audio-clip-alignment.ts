@@ -331,10 +331,6 @@ export function resolveDefaultAlignmentMode(
   return "keep";
 }
 
-export function isLargeAlignmentMismatch(analysis: AlignmentAnalysis): boolean {
-  return !analysis.isExact && !analysis.isWithinTolerance;
-}
-
 export function beatDetectionEvidenceToAlignmentFields(
   evidence: BeatDetectionEvidence,
 ): Pick<

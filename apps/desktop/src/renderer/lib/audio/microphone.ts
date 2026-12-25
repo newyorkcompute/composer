@@ -34,13 +34,10 @@ function mapGetUserMediaError(error: unknown): Error {
   if (!(error instanceof DOMException)) {
     return error instanceof Error ? error : new Error("Could not access microphone.");
   }
-  if (
-    error.name === "NotAllowedError" ||
-    error.name === "PermissionDeniedError"
-  ) {
+  if (error.name === "NotAllowedError") {
     return new AudioRecorderPermissionDeniedError();
   }
-  if (error.name === "NotFoundError" || error.name === "DevicesNotFoundError") {
+  if (error.name === "NotFoundError") {
     return new AudioRecorderDeviceMissingError();
   }
   if (error.name === "OverconstrainedError") {

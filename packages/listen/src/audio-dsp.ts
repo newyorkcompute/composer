@@ -128,25 +128,6 @@ export async function computeFrameEnergiesAsync(
   return energies;
 }
 
-export function computeFrameEnergies(
-  mono: Float32Array,
-  frameSize = ANALYSIS_FRAME_SIZE,
-  hopSize = ANALYSIS_HOP_SIZE,
-): Float32Array {
-  const frameCount = Math.max(0, Math.floor((mono.length - frameSize) / hopSize) + 1);
-  const energies = new Float32Array(frameCount);
-  for (let frame = 0; frame < frameCount; frame += 1) {
-    const start = frame * hopSize;
-    let sum = 0;
-    for (let i = 0; i < frameSize; i += 1) {
-      const sample = mono[start + i] ?? 0;
-      sum += sample * sample;
-    }
-    energies[frame] = sum / frameSize;
-  }
-  return energies;
-}
-
 export function detectOnsetFrames(energies: Float32Array, thresholdRatio = 1.4): number[] {
   if (energies.length < 3) return [];
   const onsets: number[] = [];

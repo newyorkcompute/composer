@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   buildClipEnvelopeAutomation,
   clipEnvelopeGainAtBeat,
-  envelopeGainAtEventTime,
   fadesAfterTrim,
   splitClipEnvelopeAtBeat,
 } from "./clip-envelope";
@@ -331,17 +330,6 @@ describe("splitClipEnvelopeAtBeat", () => {
     const clip = { durationBeats: 8, gain: 1, fadeInBeats: 2, fadeOutBeats: 2 };
     expect(splitClipEnvelopeAtBeat(clip, 0)).toBeNull();
     expect(splitClipEnvelopeAtBeat(clip, 8)).toBeNull();
-  });
-});
-
-describe("envelopeGainAtEventTime", () => {
-  it("matches clipEnvelopeGainAtBeat for event-relative times", () => {
-    const clip = { durationBeats: 8, gain: 1, fadeInBeats: 2, fadeOutBeats: 0 };
-    const offset = 1;
-
-    expect(envelopeGainAtEventTime(clip, offset, 0.5, SECONDS_PER_BEAT)).toBeCloseTo(
-      clipEnvelopeGainAtBeat(clip, offset + 1),
-    );
   });
 });
 

@@ -109,8 +109,6 @@ export const openAiSetInputSchema = z
   })
   .strict();
 
-export type OpenAiSetInput = z.infer<typeof openAiSetInputSchema>;
-
 export type OpenAiCredentialSource = "stored" | "environment" | "none";
 
 export interface OpenAiSettingsStatus {

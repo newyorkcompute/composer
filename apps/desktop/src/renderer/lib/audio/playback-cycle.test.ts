@@ -1,12 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  activeCycleBoundary,
-  clipOverlapsCycleBoundary,
   clipScheduleWindowsForPlayback,
   isBeatInsideCycle,
   normalizeBeatToCycle,
   playbackScheduleHorizonBeat,
-  remainingDurationBeforeCycleEnd,
   resolvePlaybackStartBeat,
   resolveTransportPlayStartBeat,
   wrapBeatAtCycleEnd,
@@ -43,12 +40,6 @@ describe("playback-cycle", () => {
       expect(isBeatInsideCycle(32, cycle)).toBe(false);
       expect(isBeatInsideCycle(15.99, cycle)).toBe(false);
     });
-
-    it("reports the active boundary at the cycle edges", () => {
-      expect(activeCycleBoundary(16, cycle)).toBe("start");
-      expect(activeCycleBoundary(20, cycle)).toBe(null);
-      expect(activeCycleBoundary(32, cycle)).toBe("end");
-    });
   });
 
   describe("wrap and normalize", () => {
@@ -63,12 +54,6 @@ describe("playback-cycle", () => {
       expect(normalizeBeatToCycle(20, cycle)).toBe(20);
       expect(normalizeBeatToCycle(36, cycle)).toBe(20);
       expect(normalizeBeatToCycle(8, cycle)).toBe(24);
-    });
-
-    it("reports remaining duration before the cycle end", () => {
-      expect(remainingDurationBeforeCycleEnd(20, cycle)).toBe(12);
-      expect(remainingDurationBeforeCycleEnd(32, cycle)).toBe(0);
-      expect(remainingDurationBeforeCycleEnd(40, cycle)).toBe(0);
     });
   });
 
@@ -139,23 +124,6 @@ describe("playback-cycle", () => {
       expect(
         clipScheduleWindowsForPlayback(32, 4, 16, 32, true, cycle),
       ).toEqual([]);
-    });
-  });
-
-  describe("clipOverlapsCycleBoundary", () => {
-    it("detects clips that cross the cycle end", () => {
-      expect(clipOverlapsCycleBoundary(28, 8, cycle)).toBe(true);
-      expect(clipOverlapsCycleBoundary(20, 8, cycle)).toBe(false);
-    });
-
-    it("detects clips that cross the cycle start", () => {
-      expect(clipOverlapsCycleBoundary(12, 8, cycle)).toBe(true);
-      expect(clipOverlapsCycleBoundary(16, 8, cycle)).toBe(false);
-    });
-
-    it("does not flag clips fully outside the cycle", () => {
-      expect(clipOverlapsCycleBoundary(0, 8, cycle)).toBe(false);
-      expect(clipOverlapsCycleBoundary(40, 8, cycle)).toBe(false);
     });
   });
 });

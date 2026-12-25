@@ -12,10 +12,8 @@ import {
   isFinetuneFeatureUnavailableFailure,
   isFinetuneProfileNotFoundFailure,
   isMusicFinetuneProviderFailureEnvelope,
-  isMusicFinetuneTerminalStatus,
   type MusicFinetune,
   type MusicFinetuneListFilter,
-  type MusicFinetuneListPage,
   type MusicFinetuneSelection,
   type MusicFinetuneProviderFailureEnvelope,
 } from "../../shared/music-finetune-schema";
@@ -577,9 +575,3 @@ export function describeMusicFinetuneCreator(
       return createdBy;
   }
 }
-
-export function isProfilePollingCandidate(profile: MusicFinetune): boolean {
-  return !isMusicFinetuneTerminalStatus(profile.status);
-}
-
-export type { MusicFinetuneListPage };

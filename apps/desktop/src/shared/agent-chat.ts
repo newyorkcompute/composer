@@ -3,12 +3,10 @@ import { z } from "zod";
 
 import {
   barRangeSchema,
-  beatSpanSchema,
   boundedIdSchema,
   boundedNameSchema,
   boundedPromptSchema,
   boundedSectionNameSchema,
-  clipBeatSpanSchema,
   MAX_CONTEXT_REFS,
 } from "./agent-bounds";
 import {
@@ -214,5 +212,3 @@ export function parseAgentStreamRequest(input: unknown): AgentStreamRequest {
   }
   return parsed.data as AgentStreamRequest;
 }
-
-export { beatSpanSchema, clipBeatSpanSchema };

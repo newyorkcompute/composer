@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@composer/song/demo";
 import { DEMO_AUDIO_TRACK } from "@composer/song/test-fixtures";
 import {
-  audioSampleCountToDurationBeats,
   buildRecordedAudioApply,
   buildRecordedMidiApply,
   resolveRecordingTargetKind,
@@ -119,11 +118,5 @@ describe("buildRecordedMidiApply with the cycle on", () => {
     });
 
     expect(placement).toMatchObject({ startBeat: 4, durationBeats: 4 });
-  });
-});
-
-describe("audioSampleCountToDurationBeats", () => {
-  it("converts sample count to beats", () => {
-    expect(audioSampleCountToDurationBeats(44100, 44100, 120)).toBe(2);
   });
 });

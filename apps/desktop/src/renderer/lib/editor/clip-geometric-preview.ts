@@ -22,44 +22,8 @@ export function isGeometricDragMode(mode: string): mode is GeometricClipDragMode
   return mode === "move" || mode === "loop-end" || mode === "content-end";
 }
 
-export type ClipGeometricPreview = Pick<MidiClip | AudioClip, "startBeat" | "durationBeats">;
-
 export function clipPreviewWidthStyle(durationBeats: number, pixelsPerBeat: number): string {
   return `max(${previewScaledCssPx(beatToPx(durationBeats, pixelsPerBeat))}, ${MIN_CLIP_VISUAL_WIDTH_PX}px)`;
-}
-
-export function paintGeometricClipPreview(
-  element: HTMLElement,
-  previewClip: ClipGeometricPreview,
-  baselineClip: ClipGeometricPreview,
-  pixelsPerBeat: number,
-  mode: GeometricClipDragMode,
-): void {
-  if (mode === "move") {
-    const deltaStartPx = beatToPx(
-      previewClip.startBeat - baselineClip.startBeat,
-      pixelsPerBeat,
-    );
-    if (deltaStartPx === 0) {
-      element.style.removeProperty("transform");
-    } else {
-      element.style.transform = `translate3d(${previewScaledCssPx(deltaStartPx)}, 0, 0)`;
-    }
-    element.style.removeProperty("--clip-width");
-  } else {
-    element.style.setProperty(
-      "--clip-width",
-      clipPreviewWidthStyle(previewClip.durationBeats, pixelsPerBeat),
-    );
-    element.style.removeProperty("transform");
-  }
-  element.classList.add("is-dragging");
-}
-
-/** Clears imperative drag chrome only — clip left/width are React-owned. */
-export function clearGeometricClipPreview(element: HTMLElement): void {
-  element.style.removeProperty("transform");
-  element.classList.remove("is-dragging");
 }
 
 export type MovePreviewEntry = {

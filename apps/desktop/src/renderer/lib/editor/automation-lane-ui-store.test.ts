@@ -2,7 +2,6 @@ import { createTrackInsert, type TrackInserts } from "@composer/song/track-inser
 import { describe, expect, it, beforeEach, vi } from "vitest";
 import {
   clearAutomationPointSelection,
-  getAutomationLaneUiProjectIdForTests,
   getAutomationLaneUiSnapshot,
   hideAutomationLane,
   reconcileAutomationPointSelection,
@@ -83,7 +82,6 @@ describe("automation lane ui store", () => {
     showAutomationLane("trk-1", "track.volume", ["p1"]);
     resetAutomationLaneUiForProject("project-b", [track("trk-1")]);
     expect(getAutomationLaneUiSnapshot()).toEqual({ visible: false });
-    expect(getAutomationLaneUiProjectIdForTests()).toBe("project-b");
   });
 
   it("keeps lane visible on same project when track still exists", () => {

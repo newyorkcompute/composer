@@ -15,9 +15,6 @@ export const MAX_EXPORT_WAV_BYTES = 500 * 1024 * 1024;
 /** Maximum stems in a single batch export. */
 export const MAX_EXPORT_STEM_COUNT = 64;
 
-/** Maximum total bytes across a stem batch export. */
-export const MAX_EXPORT_STEM_BATCH_BYTES = MAX_EXPORT_WAV_BYTES * MAX_EXPORT_STEM_COUNT;
-
 export class ImportSizeError extends Error {
   constructor(message: string) {
     super(message);
@@ -102,15 +99,8 @@ export function assertExportStemBatch(
       `Stem export exceeds the ${MAX_EXPORT_STEM_COUNT} file limit.`,
     );
   }
-  let totalBytes = 0;
   for (const stem of stems) {
     assertExportWavSize(stem.data.byteLength);
-    totalBytes += stem.data.byteLength;
-  }
-  if (totalBytes > MAX_EXPORT_STEM_BATCH_BYTES) {
-    throw new ExportSizeError(
-      `Stem batch exceeds the ${formatMegabytes(MAX_EXPORT_STEM_BATCH_BYTES)} size limit.`,
-    );
   }
 }
 

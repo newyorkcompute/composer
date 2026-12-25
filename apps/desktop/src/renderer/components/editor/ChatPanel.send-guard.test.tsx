@@ -60,7 +60,6 @@ describe("ChatPanel send guard", () => {
       rejectPreview: vi.fn(),
       applyError: null,
       rejectError: null,
-      clearActionErrors: vi.fn(),
       isRejecting: true,
       isComposerBusy: false,
       controlsDisabled: true,

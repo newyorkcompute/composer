@@ -24,19 +24,3 @@ export function fallbackFingerprint(data: Uint8Array): string {
   const hashPart = (hash >>> 0).toString(16).padStart(8, "0");
   return `fnv1a-${lengthPart}-${hashPart}`;
 }
-
-export function buildAnalysisCacheKeyParts(input: {
-  namespace: string;
-  fingerprint: string;
-  startSample: number;
-  endSample: number;
-  algorithmVersion: number;
-}): string {
-  return [
-    input.namespace,
-    input.fingerprint,
-    String(input.startSample),
-    String(input.endSample),
-    String(input.algorithmVersion),
-  ].join("\0");
-}

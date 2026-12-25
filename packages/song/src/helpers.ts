@@ -13,7 +13,6 @@ import type {
   Beat,
   ClipId,
   MidiClip,
-  MidiNote,
   MidiTrack,
   NoteId,
   Project,
@@ -441,19 +440,6 @@ export function createEmptyAudioTrack(name: string): AudioTrack {
 
 export const MAX_TRACK_NAME_LENGTH = 80;
 
-/**
- * Copy a track for paste/move while giving inserts and automation a fresh nested object graph.
- *
- * Clip copy/paste does not include track-level automation; only track clone helpers copy lanes.
- */
-export function copyTrackWithFreshInserts<T extends Track>(track: T): T {
-  return {
-    ...track,
-    inserts: cloneTrackInserts(track.inserts),
-    automation: cloneTrackAutomation(track.automation),
-  };
-}
-
 export function nextNumberedTrackName(
   tracks: readonly Pick<Track, "kind">[],
   kind: Track["kind"],
@@ -539,20 +525,6 @@ export function duplicateTrack(
     kind: "audio",
     clips: options.includeContent ? cloneAudioClipsForTrack(track.clips, id) : [],
   };
-}
-
-export function sortNotes(notes: readonly MidiNote[]): MidiNote[] {
-  return notes.toSorted((a, b) => a.startBeat - b.startBeat || a.pitch - b.pitch);
-}
-
-export function notesInBeatRange(
-  notes: readonly MidiNote[],
-  startBeat: Beat,
-  endBeat: Beat,
-): MidiNote[] {
-  return notes.filter(
-    (n) => n.startBeat < endBeat && n.startBeat + n.durationBeats > startBeat,
-  );
 }
 
 export function isPreviewOnlyClip(
@@ -649,9 +621,4 @@ export function projectPlaybackMixLoadKey(store: ProjectStore): string {
       inserts: trackInsertsSignature(inserts),
     })),
   });
-}
-
-/** @deprecated Prefer {@link projectPlaybackContentLoadKey} or {@link projectPlaybackMixLoadKey}. */
-export function projectPlaybackLoadKey(store: ProjectStore): string {
-  return projectPlaybackContentLoadKey(store);
 }

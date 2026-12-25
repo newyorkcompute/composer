@@ -8,7 +8,6 @@ export const MAX_AGENT_NOTE_DURATION = 65_536;
 export const MAX_CONTEXT_TRACKS = 64;
 export const MAX_SELECTED_TRACK_IDS = 32;
 export const MAX_CONTEXT_REFS = 64;
-export const MAX_MIDI_EXCERPT_NOTES = 128;
 export const MAX_OVERVIEW_SELECTION_TRACK_IDS = 64;
 export const MAX_OVERVIEW_SELECTION_CLIP_IDS = 64;
 export const MAX_OVERVIEW_SELECTION_NOTE_IDS = 256;
@@ -56,28 +55,3 @@ export const midiExcerptNoteSchema = z
     velocity: z.number().int().min(1).max(127),
   })
   .strict();
-
-export function isValidBarRange(value: { startBar: number; endBar: number }): boolean {
-  return (
-    Number.isInteger(value.startBar) &&
-    Number.isInteger(value.endBar) &&
-    value.startBar >= 0 &&
-    value.endBar >= 1 &&
-    value.endBar > value.startBar
-  );
-}
-
-export function isValidBeatSpan(startBeat: number, endBeat: number): boolean {
-  return (
-    Number.isFinite(startBeat) &&
-    Number.isFinite(endBeat) &&
-    startBeat >= 0 &&
-    endBeat >= startBeat &&
-    startBeat <= MAX_AGENT_BEAT &&
-    endBeat <= MAX_AGENT_BEAT
-  );
-}
-
-export function isValidClipBeatSpan(startBeat: number, endBeat: number): boolean {
-  return isValidBeatSpan(startBeat, endBeat) && endBeat > startBeat;
-}

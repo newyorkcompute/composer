@@ -15,8 +15,6 @@ import {
 import { MusicFinetuneService } from "./music-finetune-service";
 import { MusicFinetuneSelectionStore } from "./music-finetune-selection-store";
 
-export type ResolvedMusicFinetuneSelection = MusicFinetuneSelection;
-
 type VerificationCacheEntry = {
   verifiedAt: number;
   profile: MusicFinetune;
@@ -259,16 +257,3 @@ export function finetuneSelectionToProviderFields(
     finetune_strength: normalizeFinetuneStrength(selection.strength),
   };
 }
-
-export function finetuneSelectionToSuccessMetadata(
-  selection: MusicFinetuneSelection | null | undefined,
-): Pick<MusicFinetuneSelection, "finetuneId" | "strength"> | undefined {
-  if (!selection) {
-    return undefined;
-  }
-  return {
-    finetuneId: selection.finetuneId,
-    strength: normalizeFinetuneStrength(selection.strength),
-  };
-}
-

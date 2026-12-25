@@ -10,10 +10,6 @@ export const CLIP_CONTEXT_MENU_RESET_COLOR = "reset-color" as const;
 
 export type ClipContextMenuColorAction = `color:${string}`;
 
-export type ClipContextMenuAction =
-  | typeof CLIP_CONTEXT_MENU_RESET_COLOR
-  | ClipContextMenuColorAction;
-
 export function isClipContextMenuColorAction(
   value: string,
 ): value is ClipContextMenuColorAction {

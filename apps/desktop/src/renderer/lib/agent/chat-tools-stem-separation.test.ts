@@ -5,11 +5,11 @@ import {
   DEMO_PROJECT,
 } from "@composer/song";
 import { createInitialStore, resolveProject } from "@composer/song/store";
+import { executeChatTool } from "@/lib/agent/chat-tools";
 import {
   clearPendingPreviewAssets,
-  executeChatTool,
-  takePendingPreviewAssets,
-} from "@/lib/agent/chat-tools";
+  takePendingPreviewAssetsForGeneration,
+} from "@/lib/music/pending-preview-assets";
 
 const { invokeMusicSeparateStems } = vi.hoisted(() => ({
   invokeMusicSeparateStems: vi.fn(),
@@ -196,7 +196,7 @@ describe("separateAudioStems chat tool", () => {
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({ type: "START_PREVIEW" }),
     );
-    expect(takePendingPreviewAssets(0)).toEqual([
+    expect(takePendingPreviewAssetsForGeneration(0)).toEqual([
       { assetPath: "assets/vocals.mp3", projectGeneration: 0 },
       { assetPath: "assets/drums.mp3", projectGeneration: 0 },
     ]);

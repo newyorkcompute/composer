@@ -1,9 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MusicGenerationError } from "@composer/ai-music/errors";
-import {
-  clearPendingPreviewAssets,
-  executeChatTool,
-} from "@/lib/agent/chat-tools";
+import { executeChatTool } from "@/lib/agent/chat-tools";
+import { clearPendingPreviewAssets } from "@/lib/music/pending-preview-assets";
 import { buildChatContextRefs } from "@/lib/agent/chat-context-refs";
 import { agentContextRefsSchema } from "@composer/desktop/shared/agent-chat";
 import { formatContextRef } from "@composer/desktop/shared/format-project-context";

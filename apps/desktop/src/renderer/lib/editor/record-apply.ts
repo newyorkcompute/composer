@@ -37,14 +37,6 @@ export function resolveRecordingTargetTrackId(
   });
 }
 
-export function audioSampleCountToDurationBeats(
-  sampleCount: number,
-  sampleRate: number,
-  tempo: number,
-): Beat {
-  return ((sampleCount / sampleRate) * tempo) / 60;
-}
-
 export function buildRecordedAudioApply(args: {
   committed: Project;
   imported: ImportedAudioFile;

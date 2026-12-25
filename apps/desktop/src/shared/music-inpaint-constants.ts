@@ -7,9 +7,6 @@ export const MIN_INPAINT_REPLACEMENT_MS = 3_000;
 /** Maximum generation chunk duration (ms). */
 export const MAX_GENERATION_CHUNK_MS = 120_000;
 
-/** Maximum total composition-plan duration (ms). */
-export const MAX_COMPOSITION_PLAN_TOTAL_MS = 600_000;
-
 /** Minimum wall time for music upload (fetch + body). */
 export const MIN_MUSIC_UPLOAD_TIMEOUT_MS = 60_000;
 

@@ -34,7 +34,6 @@ vi.mock("@/hooks/PreviewActionsProvider", () => ({
     rejectPreview: vi.fn(),
     applyError: null,
     rejectError: null,
-    clearActionErrors: vi.fn(),
     isRejecting: false,
     isComposerBusy: false,
     controlsDisabled: false,

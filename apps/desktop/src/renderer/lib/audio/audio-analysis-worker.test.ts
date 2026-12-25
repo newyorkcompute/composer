@@ -5,7 +5,6 @@ import {
 } from "./audio-analysis-worker-protocol";
 import {
   analyzeAudioWithWorker,
-  resetAudioAnalysisWorkerClientForTests,
 } from "./audio-analysis-worker-client";
 import {
   AUDIO_ANALYSIS_ALGORITHM_VERSION,
@@ -141,7 +140,6 @@ describe("analyzeAudioWithWorker", () => {
     workerState.instances.length = 0;
     workerState.requestIds.length = 0;
     fallbackSpy.mockClear();
-    resetAudioAnalysisWorkerClientForTests();
     vi.stubGlobal("Worker", MockWorker);
   });
 
@@ -226,9 +224,3 @@ describe("analyzeAudioWithWorker", () => {
     expect(fallbackSpy).not.toHaveBeenCalled();
   });
 });
-
-function resetWaveAnalysisWorkerClientForTests(): void {
-  resetAudioAnalysisWorkerClientForTests();
-}
-
-export { resetWaveAnalysisWorkerClientForTests };
