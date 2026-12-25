@@ -476,6 +476,24 @@ describe("piano-roll-note-edit helpers", () => {
     expect(noteEndBeat(clamped[1]!)).toBeLessThanOrEqual(48);
   });
 
+  it("pastes notes longer than the clip from its start, and cuts them at its end", () => {
+    const clipboard = normalizeNotesForClipboard([
+      note("first", 64, 0, 1),
+      note("across-end", 62, 14, 4),
+      note("past-end", 60, 20, 1),
+    ]);
+    const pasted = buildPastedNotes({
+      clipboard: clipboard!,
+      anchorBeat: 40,
+      anchorPitch: 64,
+      bounds,
+    });
+    expect(pasted.map(({ startBeat, durationBeats }) => [startBeat, durationBeats])).toEqual([
+      [32, 1],
+      [46, 2],
+    ]);
+  });
+
   it("snaps grid pointer positions to beat and pitch", () => {
     expect(
       gridContentPointToSnappedBeatPitch({

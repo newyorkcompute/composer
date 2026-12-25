@@ -17,6 +17,9 @@ export type NoteDragMode = "move" | "resize-start" | "resize-end";
 /** Longest note a click adds. A finer grid adds one step instead. */
 const MAX_NEW_NOTE_BEATS = 0.5;
 export const MIN_NOTE_DURATION_BEATS = PIANO_SNAP_BEATS;
+
+/** Absorbs rounding, so a third of a beat taken three times still counts as one beat. */
+export const BEAT_TOLERANCE = 1e-6;
 export const NOTE_EDGE_GRIP_PX = 8;
 export const NOTE_DRAG_THRESHOLD_PX = 3;
 export const MIN_NOTE_VISUAL_WIDTH_PX = 6;
@@ -575,6 +578,7 @@ export function normalizeNotesForClipboard(
   };
 }
 
+/** Moves the notes together so that they fit. A group longer than the clip starts with it. */
 export function clampNoteGroupToBounds<T extends NotePosition>(
   notes: readonly T[],
   bounds: ClipBounds,
@@ -585,11 +589,11 @@ export function clampNoteGroupToBounds<T extends NotePosition>(
   let beatDelta = 0;
   let pitchDelta = 0;
 
-  if (aggregate.minStartBeat < bounds.clipStartBeat) {
-    beatDelta = bounds.clipStartBeat - aggregate.minStartBeat;
-  }
-  if (aggregate.maxEndBeat + beatDelta > bounds.clipEndBeat) {
+  if (aggregate.maxEndBeat > bounds.clipEndBeat) {
     beatDelta = bounds.clipEndBeat - aggregate.maxEndBeat;
+  }
+  if (aggregate.minStartBeat + beatDelta < bounds.clipStartBeat) {
+    beatDelta = bounds.clipStartBeat - aggregate.minStartBeat;
   }
   if (aggregate.minPitch + pitchDelta < PIANO_LOW_PITCH) {
     pitchDelta = PIANO_LOW_PITCH - aggregate.minPitch;
@@ -607,6 +611,18 @@ export function clampNoteGroupToBounds<T extends NotePosition>(
   }));
 }
 
+/** Shortens notes that run past the end of the clip, and leaves out those that start there. */
+export function trimNotesToClipEnd<T extends NotePosition>(
+  notes: readonly T[],
+  { clipEndBeat }: ClipBounds,
+): T[] {
+  return notes.flatMap((note) => {
+    if (note.startBeat >= clipEndBeat - BEAT_TOLERANCE) return [];
+    if (noteEndBeat(note) <= clipEndBeat) return [note];
+    return [{ ...note, durationBeats: clipEndBeat - note.startBeat }];
+  });
+}
+
 export function buildPastedNotes(input: {
   clipboard: PianoRollNoteClipboard;
   anchorBeat: number;
@@ -620,7 +636,7 @@ export function buildPastedNotes(input: {
     velocity: entry.velocity,
   }));
 
-  return clampNoteGroupToBounds(draft, input.bounds);
+  return trimNotesToClipEnd(clampNoteGroupToBounds(draft, input.bounds), input.bounds);
 }
 
 export function clientPointToGridContent(input: {

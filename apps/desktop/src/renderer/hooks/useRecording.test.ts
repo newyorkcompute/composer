@@ -135,6 +135,33 @@ describe("useRecording", () => {
     expect(result.current.isRecording).toBe(false);
   });
 
+  it("keeps what was recorded when the microphone is unplugged, and says so", async () => {
+    const { AudioRecorder } = await import("@/lib/audio/audio-recorder");
+    const start = vi.spyOn(AudioRecorder.prototype, "start").mockResolvedValue(undefined);
+    vi.spyOn(AudioRecorder.prototype, "stop").mockReturnValue(new Uint8Array([0, 1, 2]));
+
+    const { result } = renderHook(() => useRecording());
+    await act(() => result.current.toggleRecording());
+    await act(async () => start.mock.calls[0]![0]!());
+
+    expect(dispatch).toHaveBeenCalledWith(expect.objectContaining({ type: "COMMIT_PATCHES" }));
+    expect(result.current.isRecording).toBe(false);
+    expect(result.current.recordingNotice?.message).toMatch(/microphone was disconnected/);
+  });
+
+  it("does not record when the microphone is unplugged before recording begins", async () => {
+    const { AudioRecorder } = await import("@/lib/audio/audio-recorder");
+    vi.spyOn(AudioRecorder.prototype, "start").mockImplementation(async (onMicrophoneLost) =>
+      onMicrophoneLost?.(),
+    );
+
+    const { result } = renderHook(() => useRecording());
+    await act(() => result.current.toggleRecording());
+
+    expect(result.current.isRecording).toBe(false);
+    expect(result.current.recordingNotice?.message).toMatch(/microphone was disconnected/);
+  });
+
   it("counts in for a bar, and keeps nothing when stopped before it ends", async () => {
     const { AudioRecorder } = await import("@/lib/audio/audio-recorder");
     engine.getHeardPosition.mockReturnValue(heardAt(8, performance.now() + 60_000));

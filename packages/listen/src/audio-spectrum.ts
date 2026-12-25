@@ -16,25 +16,15 @@ export async function processFramesWithYield(
   options: FrameLoopOptions | undefined,
   processFrame: (frame: number) => void,
   frameStep = 1,
-  startFrame = 0,
 ): Promise<void> {
-  if (startFrame >= frameCount) return;
-  assertNotAborted(options?.shouldAbort);
-  if (
-    startFrame > 0 &&
-    startFrame % DSP_YIELD_EVERY_FRAMES === 0 &&
-    options?.scheduleYield
-  ) {
-    await options.scheduleYield();
+  for (let frame = 0; frame < frameCount; frame += frameStep) {
+    assertNotAborted(options?.shouldAbort);
+    if (frame > 0 && frame % DSP_YIELD_EVERY_FRAMES === 0 && options?.scheduleYield) {
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- pauses so the page stays responsive
+      await options.scheduleYield();
+    }
+    processFrame(frame);
   }
-  processFrame(startFrame);
-  return processFramesWithYield(
-    frameCount,
-    options,
-    processFrame,
-    frameStep,
-    startFrame + frameStep,
-  );
 }
 
 function applyHannWindow(frame: Float32Array): Float32Array {

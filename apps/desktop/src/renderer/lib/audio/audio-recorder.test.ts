@@ -48,6 +48,18 @@ describe("AudioRecorder", () => {
     expect(samplesOf(wav)).toEqual([30, 40, 50, 60]);
   });
 
+  it("reports a microphone that is unplugged while recording", async () => {
+    const track = new EventTarget();
+    const recorder = new AudioRecorder({
+      getUserMedia: vi.fn().mockResolvedValue({ getTracks: () => [track] }),
+      createCaptureSession: () => ({ chunks: [], dispose: vi.fn() }),
+    });
+    const onMicrophoneLost = vi.fn();
+    await recorder.start(onMicrophoneLost);
+    track.dispatchEvent(new Event("ended"));
+    expect(onMicrophoneLost).toHaveBeenCalledOnce();
+  });
+
   it("drops whole chunks from before the requested moment", async () => {
     const recorder = await record([
       chunk(100, [0.1, 0.2]),

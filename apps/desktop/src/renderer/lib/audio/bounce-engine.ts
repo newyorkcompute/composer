@@ -87,20 +87,18 @@ export function buildStemFileNames(
   tracks: readonly { trackId: string; trackName: string }[],
 ): Map<string, string> {
   const projectPart = sanitizeStemFilePart(projectName);
-  const usedCounts = new Map<string, number>();
+  const usedNames = new Set<string>();
   const fileNames = new Map<string, string>();
 
   for (const { trackId, trackName } of tracks) {
     const trackPart = sanitizeStemFilePart(trackName);
-    const base = `${projectPart}-${trackPart}.wav`;
-    const key = base.toLowerCase();
-    const count = usedCounts.get(key) ?? 0;
-    usedCounts.set(key, count + 1);
-    if (count === 0) {
-      fileNames.set(trackId, base);
-    } else {
-      fileNames.set(trackId, `${projectPart}-${trackPart}-${count + 1}.wav`);
+    let fileName = `${projectPart}-${trackPart}.wav`;
+    // Ignoring case, as most Macs do.
+    for (let copy = 2; usedNames.has(fileName.toLowerCase()); copy += 1) {
+      fileName = `${projectPart}-${trackPart}-${copy}.wav`;
     }
+    usedNames.add(fileName.toLowerCase());
+    fileNames.set(trackId, fileName);
   }
 
   return fileNames;
