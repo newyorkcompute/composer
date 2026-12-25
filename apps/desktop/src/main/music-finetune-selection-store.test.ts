@@ -1,4 +1,4 @@
-import { chmod, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -66,15 +66,7 @@ describe("MusicFinetuneSelectionStore", () => {
       store.set({ finetuneId: "ft_a", strength: 0.2 }),
       store.set({ finetuneId: "ft_b", strength: 0.8 }),
     ]);
-    const selection = await store.get();
-    expect(selection?.finetuneId === "ft_a" || selection?.finetuneId === "ft_b").toBe(
-      true,
-    );
-    const raw = await readFile(
-      path.join(tempDirs.at(-1)!, MUSIC_FINETUNE_SELECTION_FILENAME),
-      "utf8",
-    );
-    expect(raw).toContain('"finetuneId"');
+    expect(await store.get()).toMatchObject({ finetuneId: "ft_b", strength: 0.8 });
   });
 
   it("reads via no-follow handle and ignores symlinked selection files", async () => {

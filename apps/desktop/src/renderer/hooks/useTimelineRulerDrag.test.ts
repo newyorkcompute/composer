@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { CYCLE_LANE_HEIGHT_PX } from "@/lib/editor/cycle-range-edit";
 import type { CycleBeatRange, CycleRangeContext } from "@/lib/editor/cycle-range-edit";
 import { useTimelineRulerDrag } from "./useTimelineRulerDrag";
+import { flushRaf } from "../../test/flush-raf";
 
 const rangeContext: CycleRangeContext = {
   beatsPerBar: 4,
@@ -13,14 +14,6 @@ const rangeContext: CycleRangeContext = {
 };
 
 const cycleRange: CycleBeatRange = { startBeat: 8, endBeat: 16 };
-
-function flushRaf(): Promise<void> {
-  return act(async () => {
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => resolve());
-    });
-  });
-}
 
 function createHookOptions(
   rulerRef: { current: HTMLDivElement | null },

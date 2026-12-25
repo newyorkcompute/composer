@@ -13,60 +13,9 @@ import {
   type AudioAnalysisRequestKey,
 } from "@/lib/audio/audio-analysis-cache";
 import type { AudioAnalysisResult } from "@composer/listen/audio-analysis-schema";
+import { encodeWavMono, makeDecode } from "../../../test/analysis-audio";
 
 const SAMPLE_RATE = 48_000;
-
-function encodeWavMono(samples: Float32Array, sampleRate = SAMPLE_RATE): ArrayBuffer {
-  const dataSize = samples.length * 2;
-  const buffer = new ArrayBuffer(44 + dataSize);
-  const view = new DataView(buffer);
-  const writeString = (offset: number, value: string) => {
-    for (let i = 0; i < value.length; i += 1) {
-      view.setUint8(offset + i, value.charCodeAt(i));
-    }
-  };
-  writeString(0, "RIFF");
-  view.setUint32(4, 36 + dataSize, true);
-  writeString(8, "WAVE");
-  writeString(12, "fmt ");
-  view.setUint32(16, 16, true);
-  view.setUint16(20, 1, true);
-  view.setUint16(22, 1, true);
-  view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate * 2, true);
-  view.setUint16(32, 2, true);
-  view.setUint16(34, 16, true);
-  writeString(36, "data");
-  view.setUint32(40, dataSize, true);
-  let offset = 44;
-  for (let i = 0; i < samples.length; i += 1) {
-    const sample = Math.max(-1, Math.min(1, samples[i] ?? 0));
-    view.setInt16(offset, sample * 0x7fff, true);
-    offset += 2;
-  }
-  return buffer;
-}
-
-function makeDecode(): (arrayBuffer: ArrayBuffer) => Promise<AudioBuffer> {
-  return async (arrayBuffer: ArrayBuffer) => {
-    const view = new DataView(arrayBuffer);
-    const sampleRate = view.getUint32(24, true);
-    const sampleCount = (arrayBuffer.byteLength - 44) / 2;
-    const channel = new Float32Array(sampleCount);
-    for (let i = 0; i < sampleCount; i += 1) {
-      channel[i] = view.getInt16(44 + i * 2, true) / 0x7fff;
-    }
-    return {
-      numberOfChannels: 1,
-      length: sampleCount,
-      sampleRate,
-      duration: sampleCount / sampleRate,
-      getChannelData: () => channel,
-      copyFromChannel: () => undefined,
-      copyToChannel: () => undefined,
-    } as AudioBuffer;
-  };
-}
 
 function minimalResult(sourceRange: {
   startSeconds: number;
@@ -177,6 +126,20 @@ const clip = {
 };
 const timeline = { tempoBpm: 120, beatsPerBar: 4 };
 
+function requestKeyFor({
+  namespace = "wait",
+  barRange,
+}: { namespace?: string; barRange?: { startBar: number; endBar: number } } = {}) {
+  const created = createAudioAnalysisRequestKey({
+    namespace,
+    assetPath: "assets/a.wav",
+    clip,
+    timeline: { ...timeline, barRange },
+  });
+  if (!created.ok) throw new Error(created.message);
+  return created.requestKey;
+}
+
 describe("waitForAnalysisWithRequest", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -186,15 +149,7 @@ describe("waitForAnalysisWithRequest", () => {
   describe("controlled cache timing", () => {
     it("resolves when already ready before startRequest (no missed fast completion)", async () => {
       const cache = new ControllableWaitCache();
-      const created = createAudioAnalysisRequestKey({
-        namespace: "wait",
-        assetPath: "assets/a.wav",
-        clip,
-        timeline,
-      });
-      expect(created.ok).toBe(true);
-      if (!created.ok) return;
-      const { requestKey } = created;
+      const requestKey = requestKeyFor();
       cache.setStatus(requestKey, {
         state: "ready",
         entry: makeReadyEntry(requestKey, "fp-ready"),
@@ -216,14 +171,7 @@ describe("waitForAnalysisWithRequest", () => {
 
     it("resolves ready emitted immediately after subscribe via startRequest re-check", async () => {
       const cache = new ControllableWaitCache();
-      const created = createAudioAnalysisRequestKey({
-        namespace: "wait",
-        assetPath: "assets/a.wav",
-        clip,
-        timeline,
-      });
-      if (!created.ok) return;
-      const { requestKey } = created;
+      const requestKey = requestKeyFor();
 
       const startRequest = vi.fn(() => {
         cache.setStatus(requestKey, {
@@ -252,14 +200,7 @@ describe("waitForAnalysisWithRequest", () => {
 
     it("does not short-circuit on cached errors so startRequest can retry", async () => {
       const cache = new ControllableWaitCache();
-      const created = createAudioAnalysisRequestKey({
-        namespace: "wait",
-        assetPath: "assets/a.wav",
-        clip,
-        timeline,
-      });
-      if (!created.ok) return;
-      const { requestKey } = created;
+      const requestKey = requestKeyFor();
 
       cache.setStatus(requestKey, {
         state: "error",
@@ -287,14 +228,7 @@ describe("waitForAnalysisWithRequest", () => {
 
     it("rejects actionable cache errors", async () => {
       const cache = new ControllableWaitCache();
-      const created = createAudioAnalysisRequestKey({
-        namespace: "wait",
-        assetPath: "assets/a.wav",
-        clip,
-        timeline,
-      });
-      if (!created.ok) return;
-      const { requestKey } = created;
+      const requestKey = requestKeyFor();
 
       const startRequest = vi.fn(() => {
         cache.setStatus(requestKey, {
@@ -323,14 +257,7 @@ describe("waitForAnalysisWithRequest", () => {
     it("times out and cleans up when no cache events arrive", async () => {
       vi.useFakeTimers();
       const cache = new ControllableWaitCache();
-      const created = createAudioAnalysisRequestKey({
-        namespace: "wait",
-        assetPath: "assets/a.wav",
-        clip,
-        timeline,
-      });
-      if (!created.ok) return;
-      const { requestKey } = created;
+      const requestKey = requestKeyFor();
 
       cache.setStatus(requestKey, { state: "decoding" });
       const startRequest = vi.fn();
@@ -357,14 +284,7 @@ describe("waitForAnalysisWithRequest", () => {
     it("cancels when projectGeneration changes without cache events", async () => {
       vi.useFakeTimers();
       const cache = new ControllableWaitCache();
-      const created = createAudioAnalysisRequestKey({
-        namespace: "wait",
-        assetPath: "assets/a.wav",
-        clip,
-        timeline,
-      });
-      if (!created.ok) return;
-      const { requestKey } = created;
+      const requestKey = requestKeyFor();
 
       cache.setStatus(requestKey, { state: "analyzing" });
       let generation = 1;
@@ -391,40 +311,29 @@ describe("waitForAnalysisWithRequest", () => {
 
     it("does not cross-resolve concurrent waits for different exact ranges", async () => {
       const cache = new ControllableWaitCache();
-      const full = createAudioAnalysisRequestKey({
-        namespace: "wait",
-        assetPath: "assets/a.wav",
-        clip,
-        timeline,
-      });
-      const partial = createAudioAnalysisRequestKey({
-        namespace: "wait",
-        assetPath: "assets/a.wav",
-        clip,
-        timeline: { ...timeline, barRange: { startBar: 0, endBar: 1 } },
-      });
-      if (!full.ok || !partial.ok) return;
+      const full = requestKeyFor();
+      const partial = requestKeyFor({ barRange: { startBar: 0, endBar: 1 } });
 
       const startFull = vi.fn(() => {
         queueMicrotask(() => {
-          cache.setStatus(full.requestKey, {
+          cache.setStatus(full, {
             state: "ready",
-            entry: makeReadyEntry(full.requestKey, "fp-full"),
+            entry: makeReadyEntry(full, "fp-full"),
           });
         });
       });
       const startPartial = vi.fn(() => {
         queueMicrotask(() => {
-          cache.setStatus(partial.requestKey, {
+          cache.setStatus(partial, {
             state: "ready",
-            entry: makeReadyEntry(partial.requestKey, "fp-partial"),
+            entry: makeReadyEntry(partial, "fp-partial"),
           });
         });
       });
 
       const [fullResult, partialResult] = await Promise.all([
-        waitForAnalysisWithRequest(cache, full.requestKey, startFull, 1, () => 1, 5_000),
-        waitForAnalysisWithRequest(cache, partial.requestKey, startPartial, 1, () => 1, 5_000),
+        waitForAnalysisWithRequest(cache, full, startFull, 1, () => 1, 5_000),
+        waitForAnalysisWithRequest(cache, partial, startPartial, 1, () => 1, 5_000),
       ]);
 
       expect(fullResult.state).toBe("ready");
@@ -433,7 +342,7 @@ describe("waitForAnalysisWithRequest", () => {
         expect(fullResult.entry.result.sourceRange.endSeconds).toBe(4);
         expect(partialResult.entry.result.sourceRange.endSeconds).toBe(2);
         expect(
-          requestKeysMatch(full.requestKey, partial.requestKey),
+          requestKeysMatch(full, partial),
         ).toBe(false);
       }
     });
@@ -453,14 +362,7 @@ describe("waitForAnalysisWithRequest", () => {
     });
 
     it("completes through real cache load with exact-range ready result", async () => {
-      const created = createAudioAnalysisRequestKey({
-        namespace: "real-wait",
-        assetPath: "assets/a.wav",
-        clip,
-        timeline,
-      });
-      if (!created.ok) return;
-      const { requestKey } = created;
+      const requestKey = requestKeyFor({ namespace: "real-wait" });
 
       const result = await waitForAnalysisWithRequest(
         cache,

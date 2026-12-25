@@ -10,56 +10,10 @@ import {
   useProjectStore,
   useProjectStoreMeta,
 } from "./useProjectStore";
+import { mockComposerApi } from "../../test/composer-api";
 
 const engine = vi.hoisted(() => ({ stop: vi.fn() }));
 vi.mock("@/lib/audio/audio-engine", () => ({ audioEngine: engine }));
-
-function setupWindowComposerMock() {
-  window.composer = {
-    nativeEngine: {
-      getSetting: vi.fn().mockResolvedValue({ isAvailable: false, isEnabled: false }),
-      setEnabled: vi.fn(),
-      start: vi.fn(),
-      send: vi.fn(),
-      onStatus: vi.fn(() => () => undefined),
-      onPlugin: vi.fn(),
-      listPlugins: vi.fn(async () => []),
-      startOffline: vi.fn(),
-      sendOffline: vi.fn(),
-      stopOffline: vi.fn(),
-      onExit: vi.fn(() => () => undefined),
-    },
-    projects: {
-      open: vi.fn(),
-      save: vi.fn(),
-      saveAs: vi.fn(),
-      startNew: vi.fn(),
-      getGeneration: vi.fn().mockResolvedValue({
-        projectGeneration: 1,
-        viewState: { browserOpen: true },
-      }),
-      autosave: vi.fn().mockResolvedValue(undefined),
-      loadRecovery: vi.fn().mockResolvedValue(null),
-      setDirty: vi.fn().mockResolvedValue(undefined),
-      setViewState: vi.fn().mockResolvedValue(undefined),
-      syncPreviewManifest: vi.fn().mockResolvedValue(undefined),
-      clearPreviewManifest: vi.fn().mockResolvedValue(undefined),
-      rejectPreviewManifest: vi.fn().mockResolvedValue(undefined),
-      confirmDiscard: vi.fn().mockResolvedValue(true),
-    },
-    app: {
-      onMenuCommand: vi.fn(() => () => undefined),
-      setHistoryState: vi.fn().mockResolvedValue(undefined),
-      onProjectOpened: vi.fn(() => () => undefined),
-      onPreviewDiscardedByMain: vi.fn(() => () => undefined),
-      onSaveBeforeClose: vi.fn(() => () => undefined),
-      respondToClose: vi.fn(),
-    },
-    files: {
-      deleteStagedAsset: vi.fn().mockResolvedValue(undefined),
-    },
-  } as unknown as typeof window.composer;
-}
 
 function wrapper({ children }: { children: ReactNode }) {
   return <ProjectStoreProvider>{children}</ProjectStoreProvider>;
@@ -67,7 +21,7 @@ function wrapper({ children }: { children: ReactNode }) {
 
 describe("useProjectStore", () => {
   beforeEach(() => {
-    setupWindowComposerMock();
+    window.composer = mockComposerApi();
   });
 
   // Startup runs once per module load, so the test that waits for it goes first.

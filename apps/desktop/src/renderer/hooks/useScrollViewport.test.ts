@@ -3,14 +3,7 @@ import "../../test/setup-react";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { useScrollViewport } from "./useScrollViewport";
-
-function flushRaf(): Promise<void> {
-  return act(async () => {
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => resolve());
-    });
-  });
-}
+import { flushRaf } from "../../test/flush-raf";
 
 describe("useScrollViewport", () => {
   it("reads the position and size from scrollRef", async () => {

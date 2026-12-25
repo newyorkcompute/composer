@@ -1,14 +1,4 @@
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  readdir,
-  rm,
-  writeFile,
-} from "node:fs/promises";
-import { createDefaultTrackInserts } from "@composer/song/track-inserts";
-import { createDefaultTrackAutomation } from "@composer/song/track-automation";
-import os from "node:os";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -26,7 +16,7 @@ vi.mock("electron", () => ({
   net: { fetch: vi.fn() },
 }));
 
-import { DEMO_PROJECT, type AudioClip, type Project } from "@composer/song";
+import { DEMO_PROJECT } from "@composer/song";
 import { createProjectFile } from "@composer/song/project-file";
 import {
   DEFAULT_MANUAL_BACKUP_RETENTION,
@@ -38,14 +28,10 @@ import {
   ASSETS_DIRECTORY,
   PROJECT_FILENAME,
 } from "./recovery-autosave";
+import { audioClip, projectWithAudioClips, wavBytes } from "../test/audio-project";
+import { tempDirMaker } from "../test/temp-dirs";
 
-const tempDirs: string[] = [];
-
-async function makeTempDir(): Promise<string> {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "composer-service-manual-"));
-  tempDirs.push(directory);
-  return directory;
-}
+const makeTempDir = tempDirMaker();
 
 function projectDocument(name: string): string {
   return JSON.stringify(
@@ -55,62 +41,8 @@ function projectDocument(name: string): string {
   );
 }
 
-function wavBytes(size = 12): Uint8Array {
-  const bytes = new Uint8Array(size);
-  bytes.set(Buffer.from("RIFF"), 0);
-  bytes.set(Buffer.from("WAVE"), 8);
-  return bytes;
-}
-
-function audioClip(assetPath: string): AudioClip {
-  return {
-    id: "clip-audio",
-    trackId: "trk-audio",
-    name: "Take",
-    startBeat: 0,
-    durationBeats: 4,
-    assetPath,
-    sourceOffsetBeats: 0,
-    gain: 1,
-    fadeInBeats: 0,
-    fadeOutBeats: 0,
-    fadeInOffsetBeats: 0,
-    fadeOutOffsetBeats: 0,
-    fadeOutAnchorBeats: 0,
-    locked: false,
-  };
-}
-
-function projectWithAudio(assetPath: string, name = DEMO_PROJECT.name): Project {
-  return {
-    ...DEMO_PROJECT,
-    name,
-    tracks: [
-      ...DEMO_PROJECT.tracks,
-      {
-        id: "trk-audio",
-        name: "Audio",
-        kind: "audio",
-        mute: false,
-        solo: false,
-        volume: 1,
-        pan: 0,
-        locked: false,
-        inserts: createDefaultTrackInserts(),
-        automation: createDefaultTrackAutomation(),
-        clips: [audioClip(assetPath)],
-      },
-    ],
-  };
-}
-
-afterEach(async () => {
+afterEach(() => {
   showSaveDialog.mockReset();
-  await Promise.all(
-    tempDirs.splice(0).map((directory) =>
-      rm(directory, { recursive: true, force: true }),
-    ),
-  );
 });
 
 describe("ProjectService manual save backups", () => {
@@ -188,7 +120,10 @@ describe("ProjectService manual save backups", () => {
       wavBytes(64),
       1,
     );
-    const project = projectWithAudio(imported.assetPath, "With Audio");
+    const project = {
+      ...projectWithAudioClips(audioClip(imported.assetPath)),
+      name: "With Audio",
+    };
     const target = path.join(await makeTempDir(), "audio-project");
     showSaveDialog.mockResolvedValue({ canceled: false, filePath: target });
 
@@ -218,7 +153,7 @@ describe("ProjectService manual save backups", () => {
       {} as never,
       { ...DEMO_PROJECT, name: "Version 0" },
     );
-    for (let index = 1; index <= DEFAULT_MANUAL_BACKUP_RETENTION; index += 1) {
+    for (let index = 1; index <= DEFAULT_MANUAL_BACKUP_RETENTION + 1; index += 1) {
       await service.save(
         {} as never,
         { ...DEMO_PROJECT, name: `Version ${index}` },
@@ -228,10 +163,10 @@ describe("ProjectService manual save backups", () => {
     const backups = await listProjectManualBackups(target);
     expect(backups).toHaveLength(DEFAULT_MANUAL_BACKUP_RETENTION);
     expect(await readFile(backups[0]!.filePath, "utf8")).toBe(
-      projectDocument("Version 0"),
+      projectDocument("Version 1"),
     );
     expect(await readFile(backups.at(-1)!.filePath, "utf8")).toBe(
-      projectDocument("Version 9"),
+      projectDocument(`Version ${DEFAULT_MANUAL_BACKUP_RETENTION}`),
     );
   });
 
@@ -244,7 +179,7 @@ describe("ProjectService manual save backups", () => {
       wavBytes(32),
       1,
     );
-    const project = projectWithAudio(imported.assetPath);
+    const project = projectWithAudioClips(audioClip(imported.assetPath));
     const target = path.join(await makeTempDir(), "autosave-project");
     showSaveDialog.mockResolvedValue({ canceled: false, filePath: target });
 

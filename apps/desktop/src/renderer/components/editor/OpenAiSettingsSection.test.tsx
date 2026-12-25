@@ -8,162 +8,25 @@ import {
   DEFAULT_OPENAI_BASE_URL,
   DEFAULT_OPENAI_MODEL,
 } from "../../../shared/openai-settings";
-import type { ComposerDesktopApi } from "../../../shared/ipc";
 import { OpenAiSettingsSection } from "./OpenAiSettingsSection";
+import { mockComposerApi, NO_KEY, STORED_KEY } from "../../../test/composer-api";
 
-function createComposerMock(): ComposerDesktopApi {
-  return {
-    version: "test",
-    agent: {
-      stream: vi.fn(),
-      abort: vi.fn(),
-      status: vi.fn(),
-      onChunk: vi.fn(() => () => undefined),
-    },
-    music: {
-      generate: vi.fn(),
-      inpaint: vi.fn(),
-      extend: vi.fn(),
-      generateWithReference: vi.fn(),
-      addLayer: vi.fn(),
-      listen: vi.fn(),
-      separateStems: vi.fn(),
-      plan: vi.fn(),
-      cancel: vi.fn(),
-      onProgress: vi.fn(() => () => undefined),
-      finetunes: {
-        list: vi.fn(),
-        get: vi.fn(),
-        create: vi.fn(),
-        update: vi.fn(),
-        delete: vi.fn(),
-        getSelection: vi.fn(),
-        setSelection: vi.fn(),
-        clearSelection: vi.fn(),
-        cancel: vi.fn(),
-      },
-    },
-    settings: {
-      getAppearance: vi.fn().mockResolvedValue("dark"),
-      setAppearance: vi.fn(),
-      getInterfaceSize: vi.fn().mockResolvedValue(100),
-      setInterfaceSize: vi.fn(),
-      getProjectsFolder: vi.fn().mockResolvedValue({ path: "/Music/Composer", isDefault: true }),
-      chooseProjectsFolder: vi.fn(),
-      resetProjectsFolder: vi.fn(),
-      setChatModel: vi.fn(),
-      getAnthropic: vi.fn(),
-      setAnthropic: vi.fn(),
-      removeAnthropic: vi.fn(),
-      testAnthropic: vi.fn(),
-      getOpenAi: vi.fn().mockResolvedValue({
-        configured: false,
-        source: "none",
-        secureStorageAvailable: true,
-        baseURL: DEFAULT_OPENAI_BASE_URL,
-        model: DEFAULT_OPENAI_MODEL,
-        customBaseUrl: false,
-      }),
-      setOpenAi: vi.fn().mockResolvedValue({
-        configured: true,
-        source: "stored",
-        secureStorageAvailable: true,
-        baseURL: DEFAULT_OPENAI_BASE_URL,
-        model: DEFAULT_OPENAI_MODEL,
-        customBaseUrl: false,
-      }),
-      removeOpenAi: vi.fn().mockResolvedValue({
-        configured: false,
-        source: "none",
-        secureStorageAvailable: true,
-        baseURL: DEFAULT_OPENAI_BASE_URL,
-        model: DEFAULT_OPENAI_MODEL,
-        customBaseUrl: false,
-      }),
-      testOpenAi: vi.fn().mockResolvedValue({ ok: true }),
-      getElevenLabs: vi.fn(),
-      setElevenLabs: vi.fn(),
-      removeElevenLabs: vi.fn(),
-      testElevenLabs: vi.fn(),
-      getGemini: vi.fn(),
-      setGemini: vi.fn(),
-      removeGemini: vi.fn(),
-      testGemini: vi.fn(),
-      getMusicProvider: vi.fn(),
-      setMusicProvider: vi.fn(),
-    },
-    nativeEngine: {
-      getSetting: vi.fn().mockResolvedValue({ isAvailable: false, isEnabled: false }),
-      setEnabled: vi.fn(),
-      start: vi.fn(),
-      send: vi.fn(),
-      onStatus: vi.fn(() => () => undefined),
-      onPlugin: vi.fn(),
-      listPlugins: vi.fn(async () => []),
-      startOffline: vi.fn(),
-      sendOffline: vi.fn(),
-      stopOffline: vi.fn(),
-      onExit: vi.fn(() => () => undefined),
-    },
-    projects: {
-      open: vi.fn(),
-      save: vi.fn(),
-      saveAs: vi.fn(),
-      startNew: vi.fn(),
-      getGeneration: vi.fn(),
-      autosave: vi.fn(),
-      loadRecovery: vi.fn(),
-      setDirty: vi.fn(),
-      setViewState: vi.fn(),
-      syncPreviewManifest: vi.fn(),
-      clearPreviewManifest: vi.fn(),
-      rejectPreviewManifest: vi.fn(),
-      confirmDiscard: vi.fn(),
-    },
-    files: {
-      importMidi: vi.fn(),
-      importAudio: vi.fn(),
-      importAudioData: vi.fn(),
-      deleteStagedAsset: vi.fn(),
-      exportMidi: vi.fn(),
-      exportWav: vi.fn(),
-      exportWavStems: vi.fn(),
-    },
-    library: {
-      listRoots: vi.fn(),
-      addRoot: vi.fn(),
-      removeRoot: vi.fn(),
-      listEntries: vi.fn(),
-      onScanProgress: vi.fn(() => () => undefined),
-      readFile: vi.fn(),
-      importEntry: vi.fn(),
-    },
-    app: {
-      onMenuCommand: vi.fn(() => () => undefined),
-      setHistoryState: vi.fn(),
-      onProjectOpened: vi.fn(() => () => undefined),
-      onPreviewDiscardedByMain: vi.fn(() => () => undefined),
-      onSaveBeforeClose: vi.fn(() => () => undefined),
-      respondToClose: vi.fn(),
-    },
-    chat: {
-      load: vi.fn(),
-      save: vi.fn(),
-      saveCheckpoint: vi.fn(),
-      loadCheckpoint: vi.fn(),
-    },
-    mcp: {
-      status: vi.fn(),
-      setReady: vi.fn(),
-      onToolCall: vi.fn(() => () => undefined),
-      complete: vi.fn(),
-    },
-  };
-}
+const DEFAULT_ENDPOINT = {
+  baseURL: DEFAULT_OPENAI_BASE_URL,
+  model: DEFAULT_OPENAI_MODEL,
+  customBaseUrl: false,
+};
 
 describe("OpenAiSettingsSection", () => {
   beforeEach(() => {
-    window.composer = createComposerMock();
+    window.composer = mockComposerApi({
+      settings: {
+        getOpenAi: vi.fn().mockResolvedValue({ ...NO_KEY, ...DEFAULT_ENDPOINT }),
+        setOpenAi: vi.fn().mockResolvedValue({ ...STORED_KEY, ...DEFAULT_ENDPOINT }),
+        removeOpenAi: vi.fn().mockResolvedValue({ ...NO_KEY, ...DEFAULT_ENDPOINT }),
+        testOpenAi: vi.fn().mockResolvedValue({ ok: true }),
+      },
+    });
   });
 
   it("loads status without displaying a stored key", async () => {

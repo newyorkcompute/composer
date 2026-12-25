@@ -1,7 +1,6 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { writeFile } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   DEFAULT_OPENAI_BASE_URL,
@@ -17,8 +16,9 @@ import {
   OpenAiSettingsService,
   STORED_OPENAI_CREDENTIAL_READ_ERROR,
 } from "./openai-settings-service";
+import { tempDirMaker } from "../test/temp-dirs";
 
-const tempDirectories: string[] = [];
+const makeTempDir = tempDirMaker();
 
 async function createService(options?: {
   env?: {
@@ -29,10 +29,7 @@ async function createService(options?: {
   fetch?: typeof fetch;
   connectionTestTimeoutMs?: number;
 }) {
-  const directory = await mkdtemp(
-    path.join(os.tmpdir(), "composer-openai-settings-"),
-  );
-  tempDirectories.push(directory);
+  const directory = await makeTempDir();
   const safeStorage: SafeStorageAdapter = {
     isAsyncEncryptionAvailable: async () => true,
     encryptStringAsync: async (value) => Buffer.from(`encrypted:${value}`),
@@ -55,14 +52,6 @@ async function createService(options?: {
     }),
   };
 }
-
-afterEach(async () => {
-  await Promise.all(
-    tempDirectories.splice(0).map((directory) =>
-      rm(directory, { recursive: true, force: true }),
-    ),
-  );
-});
 
 describe("OpenAiSettingsService", () => {
   it("reports when no API key is configured", async () => {
@@ -298,10 +287,7 @@ describe("OpenAiSettingsService", () => {
   });
 
   it("reports corrupt stored credentials without falling back to environment", async () => {
-    const directory = await mkdtemp(
-      path.join(os.tmpdir(), "composer-openai-corrupt-"),
-    );
-    tempDirectories.push(directory);
+    const directory = await makeTempDir();
     const store = new OpenAiCredentialStore(directory, {
       isAsyncEncryptionAvailable: async () => true,
       encryptStringAsync: async (value) => Buffer.from(`encrypted:${value}`),

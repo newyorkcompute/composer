@@ -100,7 +100,6 @@ npm run knip            # unused files, dependencies and exports
 npm run doctor:changed  # React Doctor, new issues only
 npm run test:songs      # makes, exports and reopens songs in the real app
 npm run audit:ui        # accessibility and Lighthouse scores for each screen
-npm run smoke
 npm run build           # unsigned local .app
 npm run package:mac     # unsigned DMG and ZIP
 ```

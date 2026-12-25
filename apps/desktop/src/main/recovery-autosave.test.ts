@@ -1,19 +1,7 @@
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  symlink,
-  utimes,
-  writeFile,
-} from "node:fs/promises";
-import { createDefaultTrackInserts } from "@composer/song/track-inserts";
-import { createDefaultTrackAutomation } from "@composer/song/track-automation";
-import os from "node:os";
+import { mkdir, readFile, symlink, utimes, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { DEMO_PROJECT, type AudioClip, type Project } from "@composer/song";
 import { writeProjectAsset } from "./project-asset-write";
 import {
   ASSETS_DIRECTORY,
@@ -27,62 +15,10 @@ import {
   runRecoveryAutosave,
   type AssetFingerprint,
 } from "./recovery-autosave";
+import { audioClip, projectWithAudioClips, wavBytes } from "../test/audio-project";
+import { tempDirMaker } from "../test/temp-dirs";
 
-const tempDirs: string[] = [];
-
-async function makeTempDir(): Promise<string> {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "composer-recovery-"));
-  tempDirs.push(directory);
-  return directory;
-}
-
-function wavBytes(size = 12): Uint8Array {
-  const bytes = new Uint8Array(size);
-  bytes.set(Buffer.from("RIFF"), 0);
-  bytes.set(Buffer.from("WAVE"), 8);
-  return bytes;
-}
-
-function audioClip(assetPath: string, id = "clip-audio"): AudioClip {
-  return {
-    id,
-    trackId: "trk-audio",
-    name: "Take",
-    startBeat: 0,
-    durationBeats: 4,
-    assetPath,
-    sourceOffsetBeats: 0,
-    gain: 1,
-    fadeInBeats: 0,
-    fadeOutBeats: 0,
-    fadeInOffsetBeats: 0,
-    fadeOutOffsetBeats: 0,
-    fadeOutAnchorBeats: 0,
-    locked: false,
-  };
-}
-
-function projectWithAudioClips(...clips: AudioClip[]): Project {
-  return {
-    ...DEMO_PROJECT,
-    tracks: [
-      ...DEMO_PROJECT.tracks,
-      {
-        id: "trk-audio",
-        name: "Audio",
-        kind: "audio",
-        mute: false,
-        solo: false,
-        volume: 1,
-        pan: 0,
-        locked: false,
-        inserts: createDefaultTrackInserts(),
-        automation: createDefaultTrackAutomation(),
-        clips,
-      },
-    ],
-  };
-}
+const makeTempDir = tempDirMaker();
 
 async function writeAsset(
   assetRoot: string,
@@ -91,14 +27,6 @@ async function writeAsset(
 ): Promise<void> {
   await writeProjectAsset(assetRoot, relativePath, data);
 }
-
-afterEach(async () => {
-  await Promise.all(
-    tempDirs.splice(0).map((directory) =>
-      rm(directory, { recursive: true, force: true }),
-    ),
-  );
-});
 
 describe("collectReferencedAudioAssetPaths", () => {
   it("collects normalized audio clip asset paths", () => {

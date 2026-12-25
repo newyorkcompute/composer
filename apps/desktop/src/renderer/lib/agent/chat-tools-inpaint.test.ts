@@ -12,6 +12,7 @@ import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { executeChatTool } from "@/lib/agent/chat-tools";
 import { clearPendingPreviewAssets } from "@/lib/music/pending-preview-assets";
 import { MusicGenerationError } from "@composer/ai-music/errors";
+import { chatToolDeps } from "../../../test/chat-tool-deps";
 
 const { importSplicedInpaint, invokeMusicInpaint } = vi.hoisted(() => ({
   importSplicedInpaint: vi.fn(),
@@ -120,11 +121,7 @@ describe("inpaintAudioSelection chat tool", () => {
         prompt: "Warmer tone",
         barRange: { startBar: 2, endBar: 4 },
       },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({
@@ -151,11 +148,7 @@ describe("inpaintAudioSelection chat tool", () => {
         barRange: { startBar: 2, endBar: 4 },
         confirmUploadCost: true,
       },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({
@@ -198,11 +191,7 @@ describe("inpaintAudioSelection chat tool", () => {
         barRange: { startBar: 2, endBar: 4 },
         confirmUploadCost: true,
       },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => generation++,
-      },
+      chatToolDeps(store, dispatch, { getProjectGeneration: () => generation++ }),
     );
 
     expect(result).toMatchObject({ status: "cancelled" });
@@ -244,11 +233,7 @@ describe("inpaintAudioSelection chat tool", () => {
         barRange: { startBar: 2, endBar: 4 },
         confirmUploadCost: true,
       },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({
@@ -290,11 +275,7 @@ describe("inpaintAudioSelection chat tool", () => {
         barRange: { startBar: 2, endBar: 4 },
         confirmUploadCost: true,
       },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({
@@ -337,11 +318,7 @@ describe("inpaintAudioSelection chat tool", () => {
         barRange: { startBar: 2, endBar: 4 },
         confirmUploadCost: true,
       },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({ status: "audio-generated" });
@@ -370,11 +347,7 @@ describe("inpaintAudioSelection chat tool", () => {
         barRange: { startBar: 2, endBar: 4 },
         confirmUploadCost: true,
       },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({ status: "audio-generated" });
@@ -420,11 +393,7 @@ describe("inpaintAudioSelection chat tool", () => {
         barRange: { startBar: 2, endBar: 4 },
         confirmUploadCost: true,
       },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({ status: "audio-generated" });

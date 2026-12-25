@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { createDefaultTrackInserts, createTrackInsert } from "@composer/song/track-inserts";
+import {
+  createDefaultTrackInserts,
+  createTrackInsert,
+} from "@composer/song/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/song/track-automation";
-import { createInitialStore, createSharedEffect, DEMO_PROJECT, projectReducer } from "@composer/song";
+import {
+  createInitialStore,
+  createSharedEffect,
+  DEMO_PROJECT,
+  projectReducer,
+} from "@composer/song";
 import type { AudioClip, Project } from "@composer/song";
 import { buildBounceSchedule, withOnlyTrack } from "./bounce-schedule";
 
@@ -84,59 +92,17 @@ function projectWithAudio(overrides?: Partial<Project>): Project {
 const stemOf = (project: Project, trackId: string) =>
   withOnlyTrack(project, project.tracks.find(({ id }) => id === trackId)!);
 
+function withTrack(id: string, changes: object): Project {
+  const project = projectWithAudio();
+  return {
+    ...project,
+    tracks: project.tracks.map((track) => (track.id === id ? { ...track, ...changes } : track)),
+  };
+}
+
 describe("buildBounceSchedule instrumentId", () => {
   it("uses explicit instrumentId instead of name heuristics", () => {
-    const schedule = buildBounceSchedule(
-      projectWithAudio({
-        tracks: [
-          {
-            id: "trk-audio",
-            name: "Vocals",
-            kind: "audio",
-            mute: false,
-            solo: false,
-            volume: 0.8,
-            pan: -0.25,
-            locked: false,
-            inserts: createDefaultTrackInserts(),
-            automation: createDefaultTrackAutomation(),
-            clips: [silentAudioClip()],
-          },
-          {
-            id: "trk-midi",
-            name: "Bass",
-            kind: "midi",
-            instrumentId: "piano",
-            mute: false,
-            solo: false,
-            volume: 1,
-            pan: 0.25,
-            locked: false,
-            inserts: createDefaultTrackInserts(),
-            automation: createDefaultTrackAutomation(),
-            clips: [
-              {
-                id: "clip-bass",
-                trackId: "trk-midi",
-                name: "Bass",
-                startBeat: 0,
-                durationBeats: 4,
-                locked: false,
-                notes: [
-                  {
-                    id: "n1",
-                    pitch: 36,
-                    startBeat: 0,
-                    durationBeats: 1,
-                    velocity: 100,
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      }),
-    );
+    const schedule = buildBounceSchedule(withTrack("trk-midi", { instrumentId: "piano" }));
     expect(schedule.midiEvents[0]?.instrumentId).toBe("piano");
   });
 });
@@ -161,114 +127,14 @@ describe("buildBounceSchedule", () => {
   });
 
   it("respects mute", () => {
-    const schedule = buildBounceSchedule(
-      projectWithAudio({
-        tracks: [
-          {
-            id: "trk-audio",
-            name: "Vocals",
-            kind: "audio",
-            mute: true,
-            solo: false,
-            volume: 0.8,
-            pan: -0.25,
-            locked: false,
-            inserts: createDefaultTrackInserts(),
-            automation: createDefaultTrackAutomation(),
-            clips: [silentAudioClip()],
-          },
-          {
-            id: "trk-midi",
-            name: "Bass",
-            kind: "midi",
-            instrumentId: "sub-bass",
-            mute: false,
-            solo: false,
-            volume: 1,
-            pan: 0.25,
-            locked: false,
-            inserts: createDefaultTrackInserts(),
-            automation: createDefaultTrackAutomation(),
-            clips: [
-              {
-                id: "clip-bass",
-                trackId: "trk-midi",
-                name: "Bass",
-                startBeat: 0,
-                durationBeats: 4,
-                locked: false,
-                notes: [
-                  {
-                    id: "n1",
-                    pitch: 36,
-                    startBeat: 0,
-                    durationBeats: 1,
-                    velocity: 100,
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      }),
-    );
+    const schedule = buildBounceSchedule(withTrack("trk-audio", { mute: true }));
     expect(schedule.channels.map((c) => c.trackId)).toEqual(["trk-midi"]);
     expect(schedule.audioEvents).toHaveLength(0);
     expect(schedule.midiEvents).toHaveLength(1);
   });
 
   it("respects solo", () => {
-    const schedule = buildBounceSchedule(
-      projectWithAudio({
-        tracks: [
-          {
-            id: "trk-audio",
-            name: "Vocals",
-            kind: "audio",
-            mute: false,
-            solo: true,
-            volume: 0.8,
-            pan: -0.25,
-            locked: false,
-            inserts: createDefaultTrackInserts(),
-            automation: createDefaultTrackAutomation(),
-            clips: [silentAudioClip()],
-          },
-          {
-            id: "trk-midi",
-            name: "Bass",
-            kind: "midi",
-            instrumentId: "sub-bass",
-            mute: false,
-            solo: false,
-            volume: 1,
-            pan: 0.25,
-            locked: false,
-            inserts: createDefaultTrackInserts(),
-            automation: createDefaultTrackAutomation(),
-            clips: [
-              {
-                id: "clip-bass",
-                trackId: "trk-midi",
-                name: "Bass",
-                startBeat: 0,
-                durationBeats: 4,
-                locked: false,
-                notes: [
-                  {
-                    id: "n1",
-                    pitch: 36,
-                    startBeat: 0,
-                    durationBeats: 1,
-                    velocity: 100,
-                  },
-                ],
-              },
-            ],
-          },
-        ],
-      }),
-    );
+    const schedule = buildBounceSchedule(withTrack("trk-audio", { solo: true }));
     expect(schedule.channels.map((c) => c.trackId)).toEqual(["trk-audio"]);
     expect(schedule.midiEvents).toHaveLength(0);
     expect(schedule.audioEvents).toHaveLength(1);
@@ -276,29 +142,8 @@ describe("buildBounceSchedule", () => {
 
   it("applies clip envelopes and source offsets on audio events", () => {
     const schedule = buildBounceSchedule(
-      projectWithAudio({
-        tracks: [
-          {
-            id: "trk-audio",
-            name: "Vocals",
-            kind: "audio",
-            mute: false,
-            solo: false,
-            volume: 1,
-            pan: -0.25,
-            locked: false,
-            inserts: createDefaultTrackInserts(),
-            automation: createDefaultTrackAutomation(),
-            clips: [
-              silentAudioClip({
-                gain: 0.5,
-                fadeInBeats: 1,
-                sourceOffsetBeats: 2,
-                durationBeats: 4,
-              }),
-            ],
-          },
-        ],
+      withTrack("trk-audio", {
+        clips: [silentAudioClip({ gain: 0.5, fadeInBeats: 1, sourceOffsetBeats: 2 })],
       }),
     );
     const event = schedule.audioEvents[0]!;

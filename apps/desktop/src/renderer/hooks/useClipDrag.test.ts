@@ -11,6 +11,7 @@ import { createInitialStore, projectReducer } from "@composer/song/store";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 import { DEMO_AUDIO_TRACK } from "@composer/song/test-fixtures";
 import { useClipDrag, type UseClipDragOptions } from "./useClipDrag";
+import { flushRaf } from "../../test/flush-raf";
 
 const MOVE_CLIP: MidiClip = {
   id: "clip-move-test",
@@ -100,14 +101,6 @@ function createBeginEvent(
     preventDefault: vi.fn(),
     stopPropagation: vi.fn(),
   } as unknown as React.PointerEvent<HTMLElement>;
-}
-
-function flushRaf(): Promise<void> {
-  return act(async () => {
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => resolve());
-    });
-  });
 }
 
 function createHookOptions(

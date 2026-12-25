@@ -1,7 +1,16 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createEmptyAudioTrack, DEMO_PROJECT } from "@composer/song";
 import type { Project } from "@composer/song";
-import { bounceProjectStemsToWav, bounceProjectToWav, buildStemFileNames, getStemBounceConcurrency, prepareEventSources, sanitizeStemFilePart, scheduleAudioEvents, scheduleMidiEvents } from "./bounce-engine";
+import {
+  bounceProjectStemsToWav,
+  bounceProjectToWav,
+  buildStemFileNames,
+  getStemBounceConcurrency,
+  prepareEventSources,
+  sanitizeStemFilePart,
+  scheduleAudioEvents,
+  scheduleMidiEvents,
+} from "./bounce-engine";
 import { BounceCancelledError, summarizeBounceEffectWarnings } from "./song-export";
 import {
   getTrackInsertWarnings,
@@ -15,7 +24,10 @@ import { buildBounceSchedule } from "./bounce-schedule";
 import { buildLiveAudioClipSchedule } from "./live-audio-schedule";
 import { audioLookaheadScheduleEvent } from "./playback-schedule";
 import { timingWithinLiveBounceParity } from "@composer/desktop/shared/audio-clip-playback-timing";
-import { createDefaultTrackInserts, createTrackInsert } from "@composer/song/track-inserts";
+import {
+  createDefaultTrackInserts,
+  createTrackInsert,
+} from "@composer/song/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/song/track-automation";
 
 const bounceToneState = vi.hoisted(() => ({
@@ -25,7 +37,6 @@ const bounceToneState = vi.hoisted(() => ({
   playerStarts: [] as Array<{ buffer: unknown; args: unknown[] }>,
   effectCreations: [] as string[],
   connectEdges: [] as Array<{ from: string; to: string }>,
-  reverbGenerateCalls: 0,
   eqConstructorReject: false,
 }));
 
@@ -265,19 +276,21 @@ afterEach(() => {
   playerStarts.length = 0;
   effectCreations.length = 0;
   connectEdges.length = 0;
-  bounceToneState.reverbGenerateCalls = 0;
   bounceToneState.eqConstructorReject = false;
 });
+
+/** Builds the graph, then hands back this audio as the render. */
+function renderTo(buffer: AudioBuffer): void {
+  Offline.mockImplementation(async (callback: BuildGraph) => {
+    await callback({}, () => undefined);
+    return { get: () => buffer };
+  });
+}
 
 describe("bounceProjectToWav", () => {
   it("encodes offline render output and reports missing assets", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback: BuildGraph) => {
-      await callback({}, () => undefined);
-      return {
-        get: () => buffer,
-      };
-    });
+    renderTo(buffer);
 
     const phases: string[] = [];
     const result = await bounceProjectToWav(shortProject(), {
@@ -313,10 +326,7 @@ describe("bounceProjectToWav", () => {
 
   it("cancels after encoding when abort fires before return", async () => {
     const controller = new AbortController();
-    Offline.mockImplementation(async (callback: BuildGraph) => {
-      await callback({}, () => undefined);
-      return { get: () => fakeAudioBuffer() };
-    });
+    renderTo(fakeAudioBuffer());
 
     await expect(
       bounceProjectToWav(shortProject(), {
@@ -397,10 +407,7 @@ describe("buildStemFileNames", () => {
 describe("bounceProjectStemsToWav", () => {
   it("renders one stem per track with content and skips empty tracks", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback: BuildGraph) => {
-      await callback({}, () => undefined);
-      return { get: () => buffer };
-    });
+    renderTo(buffer);
 
     const project: Project = {
       ...shortProject(),
@@ -802,10 +809,7 @@ describe("scheduleAudioEvents stretch integration", () => {
 
   it("stretches a loop once when several stems use it", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback) => {
-      await callback({}, () => undefined);
-      return { get: () => buffer };
-    });
+    renderTo(buffer);
     const track = (id: string) => ({
       ...createEmptyAudioTrack(id),
       id,
@@ -824,10 +828,7 @@ describe("scheduleAudioEvents stretch integration", () => {
 
   it("caps concurrent stretches across parallel stems", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback) => {
-      await callback({}, () => undefined);
-      return { get: () => buffer };
-    });
+    renderTo(buffer);
 
     const tracks = Array.from({ length: 4 }, (_, trackIndex) => ({
       ...createEmptyAudioTrack(`trk-${trackIndex}`),
@@ -869,10 +870,7 @@ describe("bounce insert chains", () => {
   it("creates the devices of every track, in order", async () => {
     // Long enough for the lead-in that comes before a compressor.
     const buffer = fakeAudioBuffer(44_100, 2);
-    Offline.mockImplementation(async (callback) => {
-      await callback({}, () => undefined);
-      return { get: () => buffer };
-    });
+    renderTo(buffer);
 
     const inserts = [
       createTrackInsert("eq"),
@@ -937,10 +935,7 @@ describe("bounce insert chains", () => {
 
   it("applies stem bounce effects while ignoring mute/solo", async () => {
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback) => {
-      await callback({}, () => undefined);
-      return { get: () => buffer };
-    });
+    renderTo(buffer);
 
     const inserts = [createTrackInsert("eq")];
 
@@ -972,10 +967,7 @@ describe("bounce insert chains", () => {
     });
 
     const buffer = fakeAudioBuffer();
-    Offline.mockImplementation(async (callback) => {
-      await callback({}, () => undefined);
-      return { get: () => buffer };
-    });
+    renderTo(buffer);
 
     bounceToneState.eqConstructorReject = true;
     const inserts = [createTrackInsert("eq")];

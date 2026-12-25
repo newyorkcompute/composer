@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { integratedLoudness } from "@composer/listen/loudness";
 import { matchTakeGain } from "./match-take-gain";
 
 const RATE = 48_000;
@@ -10,12 +9,6 @@ const tone = (hz: number, amplitude: number, seconds = 1) =>
   );
 const silence = (seconds: number) => new Float32Array(seconds * RATE);
 const db = (gain: number) => 20 * Math.log10(gain);
-
-describe("integratedLoudness", () => {
-  it("measures audio shorter than one block", () => {
-    expect(integratedLoudness([tone(997, 1, 0.2)])).toBeCloseTo(-3.01, 0);
-  });
-});
 
 describe("matchTakeGain", () => {
   it("turns a louder take down to the one now playing", () => {

@@ -11,6 +11,7 @@ import { DEMO_PROJECT, createInitialStore } from "@composer/song";
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 import { DEMO_AUDIO_TRACK } from "@composer/song/test-fixtures";
 import { useClipLaneInteraction } from "./useClipLaneInteraction";
+import { flushRaf } from "../../test/flush-raf";
 
 const LANE_CLIP: MidiClip = {
   id: "clip-lane-move",
@@ -154,14 +155,6 @@ function clipKeyboardEvent(
     preventDefault: vi.fn(),
     stopPropagation: vi.fn(),
   } as unknown as React.KeyboardEvent<HTMLElement>;
-}
-
-function flushRaf(): Promise<void> {
-  return act(async () => {
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => resolve());
-    });
-  });
 }
 
 const viewportBeatRange: BeatRange = { startBeat: 0, endBeat: 64 };

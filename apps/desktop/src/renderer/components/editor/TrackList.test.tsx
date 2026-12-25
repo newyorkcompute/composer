@@ -12,6 +12,7 @@ import { ProjectStoreProvider, useProjectStore } from "@/hooks/useProjectStore";
 import { resetAutomationLaneUiStoreForTests } from "@/lib/editor/automation-lane-ui-store";
 import { createEmptyMidiTrack } from "@composer/song";
 import { TrackList } from "./TrackList";
+import { mockComposerApi } from "../../../test/composer-api";
 
 vi.mock("@/lib/audio/audio-engine", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/audio/audio-engine")>();
@@ -65,34 +66,7 @@ function TrackListHarness({ seedName }: { seedName?: string }) {
 describe("TrackList", () => {
   beforeEach(() => {
     resetAutomationLaneUiStoreForTests();
-    window.composer = {
-      projects: {
-        getGeneration: vi.fn().mockResolvedValue({
-        projectGeneration: 1,
-        viewState: { browserOpen: true },
-      }),
-        autosave: vi.fn().mockResolvedValue(undefined),
-        loadRecovery: vi.fn().mockResolvedValue(null),
-        setDirty: vi.fn().mockResolvedValue(undefined),
-        setViewState: vi.fn().mockResolvedValue(undefined),
-        syncPreviewManifest: vi.fn().mockResolvedValue(undefined),
-        clearPreviewManifest: vi.fn().mockResolvedValue(undefined),
-        rejectPreviewManifest: vi.fn().mockResolvedValue(undefined),
-        confirmDiscard: vi.fn().mockResolvedValue(true),
-        open: vi.fn(),
-        save: vi.fn(),
-        saveAs: vi.fn(),
-        startNew: vi.fn(),
-      },
-      app: {
-        onMenuCommand: vi.fn(() => () => undefined),
-        setHistoryState: vi.fn().mockResolvedValue(undefined),
-        onProjectOpened: vi.fn(() => () => undefined),
-        onPreviewDiscardedByMain: vi.fn(() => () => undefined),
-        onSaveBeforeClose: vi.fn(() => () => undefined),
-        respondToClose: vi.fn(),
-      },
-    } as unknown as typeof window.composer;
+    window.composer = mockComposerApi();
   });
 
   it("lists the track table without rows for an empty project", () => {

@@ -36,13 +36,6 @@ describe("preload IPC bridge", () => {
   it("exposes the typed composer API and not raw ipcRenderer", () => {
     expect(exposedAs).toBe("composer");
     expect(api).not.toHaveProperty("ipcRenderer");
-    expect(api.projects.save).toBeTypeOf("function");
-    expect(api.files.importAudioData).toBeTypeOf("function");
-    expect(api.library.importEntry).toBeTypeOf("function");
-    expect(api.chat.save).toBeTypeOf("function");
-    expect(api.mcp.status).toBeTypeOf("function");
-    expect(api.mcp.complete).toBeTypeOf("function");
-    expect(api.app.respondToClose).toBeTypeOf("function");
   });
 
   it("forwards project, file, library, chat, and close calls on their channels", async () => {

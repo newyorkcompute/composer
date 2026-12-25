@@ -23,7 +23,7 @@ type PluginChangeListener = (trackId: string, plugin: TrackPlugin) => void;
  * The browser's engine always follows the song, because it takes over when the native one fails.
  */
 export class SwitchingEngine implements AudioEngine {
-  private isNativeEnabled = false;
+  private isEnabled = false;
   /** The one that plays, or that played last. */
   private active: AudioEngine | NativeEngine;
   private readonly native: NativeEngine;
@@ -42,8 +42,7 @@ export class SwitchingEngine implements AudioEngine {
     this.native = createNative({
       onFailure: (beat) => {
         console.error("The native audio engine ended, so the browser's engine takes over.");
-        this.isNativeEnabled = false;
-        plugins.setAvailable([]);
+        this.turnNativeOff();
         if (beat !== null) this.continueInBrowser(beat);
       },
       onPluginReport: (trackId, name, report) => {
@@ -64,9 +63,19 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   /** Applies to notes played by hand, and from the next time playback starts. */
+  get isNativeEnabled(): boolean {
+    return this.isEnabled;
+  }
+
   setNativeEnabled(enabled: boolean): void {
-    this.isNativeEnabled = enabled;
+    if (enabled) this.isEnabled = true;
+    else this.turnNativeOff();
     this.loadInstruments();
+  }
+
+  private turnNativeOff(): void {
+    this.isEnabled = false;
+    plugins.setAvailable([]);
   }
 
   /** Bring the native engine's instruments up to date with the song and the plugins there are. */

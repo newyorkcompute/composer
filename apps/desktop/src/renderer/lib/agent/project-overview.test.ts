@@ -3,10 +3,22 @@ import { createDefaultTrackInserts } from "@composer/song/track-inserts";
 import { createDefaultTrackAutomation } from "@composer/song/track-automation";
 
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
-import { DEMO_PROJECT, type MidiClip, type MidiTrack, type Project } from "@composer/song";
-import { buildProjectOverview, OVERVIEW_MAX_TRACKS } from "@/lib/agent/project-overview";
+import {
+  DEMO_PROJECT,
+  type MidiClip,
+  type MidiTrack,
+  type Project,
+} from "@composer/song";
+import {
+  buildProjectOverview,
+  OVERVIEW_MAX_TRACKS,
+} from "@/lib/agent/project-overview";
 import { executeChatTool } from "@/lib/agent/chat-tools";
-import { buildMidiExcerptResult, MAX_EXCERPT_TRACKS, MAX_NOTES_PER_TRACK } from "@/lib/agent/midi-excerpt";
+import {
+  buildMidiExcerptResult,
+  MAX_EXCERPT_TRACKS,
+  MAX_NOTES_PER_TRACK,
+} from "@/lib/agent/midi-excerpt";
 import { createInitialStore } from "@composer/song/store";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
 import { buildQueryFingerprint } from "@composer/desktop/shared/query-fingerprint";
@@ -29,6 +41,41 @@ function note(id: string, startBeat: number): MidiClip["notes"][number] {
     startBeat,
     durationBeats: 0.25,
     velocity: 100,
+  };
+}
+
+/** A track with one clip in bars 8 to 16. */
+function midiTrack(id: string, noteCount: number): MidiTrack {
+  return {
+    ...(DEMO_PROJECT.tracks[0] as MidiTrack),
+    id,
+    name: id,
+    clips: [
+      {
+        id: `clip-${id}`,
+        trackId: id,
+        name: id,
+        startBeat: 32,
+        durationBeats: 32,
+        locked: false,
+        notes: Array.from({ length: noteCount }, (_, index) =>
+          note(`n-${id}-${index}`, 32 + index * 0.01),
+        ),
+      },
+    ],
+  };
+}
+
+function projectInBars8To16(tracks: Project["tracks"]): Project {
+  return {
+    ...DEMO_PROJECT,
+    tracks,
+    selection: {
+      barRange: { startBar: 8, endBar: 16 },
+      trackIds: [],
+      clipIds: [],
+      noteIds: [],
+    },
   };
 }
 
@@ -237,49 +284,17 @@ describe("buildMidiExcerptResult truncation metadata", () => {
       name: `Empty ${index}`,
       clips: [],
     }));
-    const project: Project = {
-      ...DEMO_PROJECT,
-      tracks: [...DEMO_PROJECT.tracks, ...emptyTracks],
-      selection: {
-        barRange: { startBar: 8, endBar: 16 },
-        trackIds: [],
-        clipIds: [],
-        noteIds: [],
-      },
-    };
+    const project = projectInBars8To16([...DEMO_PROJECT.tracks, ...emptyTracks]);
 
     const result = buildMidiExcerptResult(project, { startBar: 8, endBar: 16 });
     expect(result.tracksTruncated).toBe(false);
   });
 
   it("does not mark tracksTruncated at exactly the eligible track cap", () => {
-    const template = DEMO_PROJECT.tracks[0] as MidiTrack;
-    const tracks = Array.from({ length: MAX_EXCERPT_TRACKS }, (_, index) => ({
-      ...template,
-      id: `trk-${index}`,
-      name: `Track ${index}`,
-      clips: [
-        {
-          id: `clip-${index}`,
-          trackId: `trk-${index}`,
-          name: `Clip ${index}`,
-          startBeat: 32,
-          durationBeats: 32,
-          locked: false,
-          notes: [note(`n-${index}`, 32)],
-        },
-      ],
-    }));
-    const project: Project = {
-      ...DEMO_PROJECT,
-      tracks,
-      selection: {
-        barRange: { startBar: 8, endBar: 16 },
-        trackIds: [],
-        clipIds: [],
-        noteIds: [],
-      },
-    };
+    const tracks = Array.from({ length: MAX_EXCERPT_TRACKS }, (_, index) =>
+      midiTrack(`trk-${index}`, 1),
+    );
+    const project = projectInBars8To16(tracks);
 
     const result = buildMidiExcerptResult(project, { startBar: 8, endBar: 16 });
     expect(result.tracks.length).toBe(MAX_EXCERPT_TRACKS);
@@ -287,33 +302,10 @@ describe("buildMidiExcerptResult truncation metadata", () => {
   });
 
   it("marks tracksTruncated when one more eligible track exists beyond the cap", () => {
-    const template = DEMO_PROJECT.tracks[0] as MidiTrack;
-    const tracks = Array.from({ length: MAX_EXCERPT_TRACKS + 1 }, (_, index) => ({
-      ...template,
-      id: `trk-${index}`,
-      name: `Track ${index}`,
-      clips: [
-        {
-          id: `clip-${index}`,
-          trackId: `trk-${index}`,
-          name: `Clip ${index}`,
-          startBeat: 32,
-          durationBeats: 32,
-          locked: false,
-          notes: [note(`n-${index}`, 32)],
-        },
-      ],
-    }));
-    const project: Project = {
-      ...DEMO_PROJECT,
-      tracks,
-      selection: {
-        barRange: { startBar: 8, endBar: 16 },
-        trackIds: [],
-        clipIds: [],
-        noteIds: [],
-      },
-    };
+    const tracks = Array.from({ length: MAX_EXCERPT_TRACKS + 1 }, (_, index) =>
+      midiTrack(`trk-${index}`, 1),
+    );
+    const project = projectInBars8To16(tracks);
 
     const result = buildMidiExcerptResult(project, { startBar: 8, endBar: 16 });
     expect(result.tracks.length).toBe(MAX_EXCERPT_TRACKS);
@@ -321,39 +313,11 @@ describe("buildMidiExcerptResult truncation metadata", () => {
   });
 
   it("does not mark notesTruncated when only an omitted eligible track exceeds the note cap", () => {
-    const template = DEMO_PROJECT.tracks[0] as MidiTrack;
-    const buildTrack = (id: string, name: string, noteCount: number) => ({
-      ...template,
-      id,
-      name,
-      clips: [
-        {
-          id: `clip-${id}`,
-          trackId: id,
-          name: `Clip ${name}`,
-          startBeat: 32,
-          durationBeats: 32,
-          locked: false,
-          notes: Array.from({ length: noteCount }, (_, index) =>
-            note(`n-${id}-${index}`, 32 + index * 0.01),
-          ),
-        },
-      ],
-    });
-    const project: Project = {
-      ...DEMO_PROJECT,
-      tracks: [
-        buildTrack("trk-0", "Track 0", 1),
-        buildTrack("trk-1", "Track 1", 1),
-        buildTrack("trk-2", "Track 2", MAX_NOTES_PER_TRACK + 1),
-      ],
-      selection: {
-        barRange: { startBar: 8, endBar: 16 },
-        trackIds: [],
-        clipIds: [],
-        noteIds: [],
-      },
-    };
+    const project = projectInBars8To16([
+      midiTrack("trk-0", 1),
+      midiTrack("trk-1", 1),
+      midiTrack("trk-2", MAX_NOTES_PER_TRACK + 1),
+    ]);
 
     const result = buildMidiExcerptResult(project, { startBar: 8, endBar: 16 }, {
       maxTracks: 2,
@@ -365,39 +329,11 @@ describe("buildMidiExcerptResult truncation metadata", () => {
   });
 
   it("emits track-cap and note-cap warnings only when the matching truncation flag is set", () => {
-    const template = DEMO_PROJECT.tracks[0] as MidiTrack;
-    const buildTrack = (id: string, name: string, noteCount: number) => ({
-      ...template,
-      id,
-      name,
-      clips: [
-        {
-          id: `clip-${id}`,
-          trackId: id,
-          name: `Clip ${name}`,
-          startBeat: 32,
-          durationBeats: 32,
-          locked: false,
-          notes: Array.from({ length: noteCount }, (_, index) =>
-            note(`n-${id}-${index}`, 32 + index * 0.01),
-          ),
-        },
-      ],
-    });
-    const omittedNoteTruncationProject: Project = {
-      ...DEMO_PROJECT,
-      tracks: [
-        buildTrack("trk-0", "Track 0", 1),
-        buildTrack("trk-1", "Track 1", 1),
-        buildTrack("trk-2", "Track 2", MAX_NOTES_PER_TRACK + 1),
-      ],
-      selection: {
-        barRange: { startBar: 8, endBar: 16 },
-        trackIds: [],
-        clipIds: [],
-        noteIds: [],
-      },
-    };
+    const omittedNoteTruncationProject = projectInBars8To16([
+      midiTrack("trk-0", 1),
+      midiTrack("trk-1", 1),
+      midiTrack("trk-2", MAX_NOTES_PER_TRACK + 1),
+    ]);
     const omittedNoteTruncation = buildMidiExcerptResult(
       omittedNoteTruncationProject,
       { startBar: 8, endBar: 16 },
@@ -414,16 +350,9 @@ describe("buildMidiExcerptResult truncation metadata", () => {
       "Some notes were omitted from the excerpt (note cap).",
     );
 
-    const includedNoteTruncationProject: Project = {
-      ...DEMO_PROJECT,
-      tracks: [buildTrack("trk-overflow", "Overflow", MAX_NOTES_PER_TRACK + 1)],
-      selection: {
-        barRange: { startBar: 8, endBar: 16 },
-        trackIds: [],
-        clipIds: [],
-        noteIds: [],
-      },
-    };
+    const includedNoteTruncationProject = projectInBars8To16([
+      midiTrack("trk-overflow", MAX_NOTES_PER_TRACK + 1),
+    ]);
     const includedNoteTruncation = buildMidiExcerptResult(
       includedNoteTruncationProject,
       { startBar: 8, endBar: 16 },
@@ -486,33 +415,8 @@ describe("getMidiNotes tool", () => {
   });
 
   it("sets truncated when tracks are omitted", async () => {
-    const template = DEMO_PROJECT.tracks[0] as MidiTrack;
-    const tracks = Array.from({ length: 20 }, (_, index) => ({
-      ...template,
-      id: `trk-${index}`,
-      name: `Track ${index}`,
-      clips: [
-        {
-          id: `clip-${index}`,
-          trackId: `trk-${index}`,
-          name: `Clip ${index}`,
-          startBeat: 32,
-          durationBeats: 32,
-          locked: false,
-          notes: [note(`n-${index}`, 32)],
-        },
-      ],
-    }));
-    const project: Project = {
-      ...DEMO_PROJECT,
-      tracks,
-      selection: {
-        barRange: { startBar: 8, endBar: 16 },
-        trackIds: [],
-        clipIds: [],
-        noteIds: [],
-      },
-    };
+    const tracks = Array.from({ length: 20 }, (_, index) => midiTrack(`trk-${index}`, 1));
+    const project = projectInBars8To16(tracks);
     const deps = makeDeps(project);
     const result = await executeChatTool(
       "getMidiNotes",

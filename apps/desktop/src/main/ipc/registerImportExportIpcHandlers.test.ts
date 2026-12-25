@@ -1,15 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { IPC_CHANNELS } from "../../shared/ipc";
+import { handlers, invoke, rejectUntrusted } from "../../test/ipc-handlers";
 
-const handlers = new Map<string, (...args: unknown[]) => unknown>();
-
-vi.mock("electron", () => ({
-  ipcMain: {
-    handle: (channel: string, handler: (...args: unknown[]) => unknown) => {
-      handlers.set(channel, handler);
-    },
-  },
+vi.mock("electron", async () => ({
+  ipcMain: (await import("../../test/ipc-handlers")).ipcMain,
 }));
 
 const mainWindow = { id: "main" };
@@ -24,12 +19,6 @@ const exportWavStems = vi.fn();
 
 const CONTEXT = { projectGeneration: 4 };
 const AUDIO = new Uint8Array([1, 2, 3, 4]);
-
-async function invoke(channel: string, ...args: unknown[]): Promise<unknown> {
-  const handler = handlers.get(channel);
-  expect(handler, channel).toBeTypeOf("function");
-  return handler?.({}, ...args);
-}
 
 describe("registerImportExportIpcHandlers", () => {
   beforeEach(async () => {
@@ -203,9 +192,7 @@ describe("registerImportExportIpcHandlers", () => {
   });
 
   it("rejects untrusted import and export invocations", async () => {
-    trustedWindow.mockImplementation(() => {
-      throw new Error("Rejected IPC from an untrusted renderer.");
-    });
+    rejectUntrusted(trustedWindow);
     const cases: Array<[string, unknown[]]> = [
       [IPC_CHANNELS.importMidi, []],
       [IPC_CHANNELS.importAudio, []],

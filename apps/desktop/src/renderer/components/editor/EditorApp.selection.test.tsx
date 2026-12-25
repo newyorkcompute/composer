@@ -7,6 +7,7 @@ import { ProjectStoreProvider, useProjectStore } from "@/hooks/useProjectStore";
 import { audioEngine } from "@/lib/audio/audio-engine";
 import { createEmptyMidiTrack, type AudioClip, type MidiClip } from "@composer/song";
 import { EditorApp } from "./EditorApp";
+import { mockComposerApi } from "../../../test/composer-api";
 
 // The clip commands and the outside-click hook are real here, so a
 // mouse press goes through the same listeners as in the app.
@@ -88,23 +89,7 @@ async function renderWithSelectedClip() {
 describe("EditorApp clip selection", () => {
   beforeEach(() => {
     vi.spyOn(audioEngine, "getCurrentBeat").mockReturnValue(8);
-    window.composer = {
-      projects: {
-        getGeneration: vi.fn().mockResolvedValue(1),
-        autosave: vi.fn().mockResolvedValue(undefined),
-        loadRecovery: vi.fn().mockResolvedValue(null),
-        setDirty: vi.fn().mockResolvedValue(undefined),
-        syncPreviewManifest: vi.fn().mockResolvedValue(undefined),
-        clearPreviewManifest: vi.fn().mockResolvedValue(undefined),
-      },
-      app: {
-        onMenuCommand: vi.fn(() => () => undefined),
-        setHistoryState: vi.fn().mockResolvedValue(undefined),
-        onProjectOpened: vi.fn(() => () => undefined),
-        onPreviewDiscardedByMain: vi.fn(() => () => undefined),
-        onSaveBeforeClose: vi.fn(() => () => undefined),
-      },
-    } as unknown as typeof window.composer;
+    window.composer = mockComposerApi();
   });
 
   it("splits the selected clip at the playhead", async () => {

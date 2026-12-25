@@ -1,15 +1,15 @@
-import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
-import os from "node:os";
+import { readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { DEMO_PROJECT } from "@composer/song";
 import { UNDONE_CHECKPOINT_ID, type StoredChat } from "../shared/chat-file";
 import { ChatStore } from "./chat-store";
+import { tempDirMaker } from "../test/temp-dirs";
 
 const storeIn = (directory: string) => new ChatStore((task) => task(directory));
 
-const tempDirectories: string[] = [];
+const makeTempDir = tempDirMaker();
 
 function sampleChat(messageCount = 1): StoredChat {
   const messages = Array.from({ length: messageCount }, (_, index) => ({
@@ -24,20 +24,6 @@ function sampleChat(messageCount = 1): StoredChat {
     messages,
   };
 }
-
-async function makeTempDir(): Promise<string> {
-  const directory = await mkdtemp(path.join(os.tmpdir(), "composer-chat-store-"));
-  tempDirectories.push(directory);
-  return directory;
-}
-
-afterEach(async () => {
-  await Promise.all(
-    tempDirectories.splice(0).map((directory) =>
-      rm(directory, { recursive: true, force: true }),
-    ),
-  );
-});
 
 describe("ChatStore", () => {
   it("roundtrips save and load", async () => {
