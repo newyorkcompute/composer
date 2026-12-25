@@ -14,6 +14,7 @@ import { executeChatTool } from "@/lib/agent/chat-tools";
 import { clearPendingPreviewAssets } from "@/lib/music/pending-preview-assets";
 import { MusicGenerationError } from "@composer/ai-music/errors";
 import * as referencePreview from "@/lib/music/audio-reference-conditioning-preview";
+import { chatToolDeps } from "../../../test/chat-tool-deps";
 
 const { invokeMusicGenerateWithReference } = vi.hoisted(() => ({
   invokeMusicGenerateWithReference: vi.fn(),
@@ -117,11 +118,7 @@ describe("generateAudioWithReference chat tool", () => {
     const result = await executeChatTool(
       "generateAudioWithReference",
       { prompt: "Driving drums" },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({
@@ -142,11 +139,7 @@ describe("generateAudioWithReference chat tool", () => {
         prompt: "Driving drums",
         outputBarRange: { startBar: 0, endBar: 1 },
       },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({
@@ -174,11 +167,7 @@ describe("generateAudioWithReference chat tool", () => {
         prompt: "Driving drums",
         outputBarRange: { startBar: 0, endBar: 61 },
       },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({
@@ -198,11 +187,7 @@ describe("generateAudioWithReference chat tool", () => {
         prompt: "Driving drums",
         outputBarRange: { startBar: 44, endBar: 49 },
       },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({
@@ -226,11 +211,7 @@ describe("generateAudioWithReference chat tool", () => {
         outputBarRange: { startBar: 2, endBar: 4 },
         trackId: midiTrackId,
       },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({
@@ -252,11 +233,7 @@ describe("generateAudioWithReference chat tool", () => {
         prompt: "Driving drums",
         outputBarRange: { startBar: 46, endBar: 48 },
       },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({
@@ -281,11 +258,7 @@ describe("generateAudioWithReference chat tool", () => {
       executeChatTool(
         "generateAudioWithReference",
         { prompt: "Driving drums", outputBarRange: { startBar: 2, endBar: 4 } },
-        {
-          getStore: () => store,
-          dispatch,
-          getProjectGeneration: () => 0,
-        },
+        chatToolDeps(store, dispatch),
       ),
     ).rejects.toThrow("Preview construction failed.");
 
@@ -340,11 +313,7 @@ describe("generateAudioWithReference chat tool", () => {
     const result = await executeChatTool(
       "generateAudioWithReference",
       { prompt: "Driving drums", outputBarRange: { startBar: 2, endBar: 4 } },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({
@@ -374,11 +343,7 @@ describe("generateAudioWithReference chat tool", () => {
     const result = await executeChatTool(
       "generateAudioWithReference",
       { prompt: "Driving drums", outputBarRange: { startBar: 2, endBar: 4 } },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => generation++,
-      },
+      chatToolDeps(store, dispatch, { getProjectGeneration: () => generation++ }),
     );
 
     expect(result).toMatchObject({
@@ -424,11 +389,7 @@ describe("generateAudioWithReference chat tool", () => {
     const result = await executeChatTool(
       "generateAudioWithReference",
       { prompt: "Driving drums", outputBarRange: { startBar: 2, endBar: 4 } },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
 
     expect(result).toMatchObject({

@@ -19,6 +19,7 @@ import {
 import { DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song/types";
 import { DEMO_AUDIO_TRACK } from "@composer/song/test-fixtures";
 import { createInitialStore } from "@composer/song/store";
+import { chatToolDeps } from "../../../test/chat-tool-deps";
 
 const drumsClipId = "clip-drums-drop1";
 const chordsClipId = "clip-chords-break";
@@ -683,11 +684,7 @@ describe("executeChatTool editNotes", () => {
         pitchMax: 42,
         ops: [{ type: "scaleVelocity", factor: 0.5 }],
       },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
     expect(result.status).toBe("notes-edited");
     expect(result.tool).toBe("editNotes");
@@ -717,11 +714,7 @@ describe("executeChatTool editNotes", () => {
     const result = await executeChatTool(
       "editNotes",
       { ops: [{ type: "delete" }] },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
     expect(result.ok).toBe(false);
     expect(dispatch).not.toHaveBeenCalled();

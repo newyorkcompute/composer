@@ -11,6 +11,7 @@ import {
 } from "@/lib/agent/chat-tools-clip-edit";
 import { buildSplitClipsPatches, resolveClipGroupItems } from "@/lib/editor/clip-group";
 import { executeChatTool } from "@/lib/agent/chat-tools";
+import { chatToolDeps } from "../../../test/chat-tool-deps";
 
 describe("chat-tools-clip-edit", () => {
   const chordsClipId = "clip-chords-break";
@@ -127,11 +128,7 @@ describe("executeChatTool clip edits", () => {
     const result = await executeChatTool(
       "repeatClips",
       { count: 3 },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
     expect(result.ok).toBe(true);
     expect(dispatch).toHaveBeenCalledWith({
@@ -154,11 +151,7 @@ describe("executeChatTool clip edits", () => {
     const result = await executeChatTool(
       "deleteClips",
       {},
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
     expect(result.ok).toBe(true);
     expect(dispatch).toHaveBeenCalledWith({
@@ -185,11 +178,7 @@ describe("executeChatTool clip edits", () => {
     const result = await executeChatTool(
       "splitClips",
       { atBar: 28 },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
     expect(result.ok).toBe(true);
     expect(dispatch).toHaveBeenCalledWith({
@@ -213,11 +202,7 @@ describe("executeChatTool clip edits", () => {
     const result = await executeChatTool(
       "setTrackMute",
       { mute: true },
-      {
-        getStore: () => store,
-        dispatch,
-        getProjectGeneration: () => 0,
-      },
+      chatToolDeps(store, dispatch),
     );
     expect(result.ok).toBe(true);
     expect(dispatch).toHaveBeenCalledWith({
@@ -284,7 +269,7 @@ describe("clip edits of several clips", () => {
 
   it("repeats the clips of a track as one phrase", async () => {
     const dispatch = vi.fn();
-    const deps = { getStore: () => store, dispatch, getProjectGeneration: () => 0 };
+    const deps = chatToolDeps(store, dispatch);
     await executeChatTool("repeatClips", { ...input, count: 3 }, deps);
     const { patches } = dispatch.mock.calls[0]![0] as { patches: { clip: MidiClip }[] };
     expect(patches.map(({ clip }) => clip.startBeat)).toEqual([8, 12, 16, 20]);
@@ -292,7 +277,7 @@ describe("clip edits of several clips", () => {
 
   it("leaves locked clips where they are", async () => {
     const dispatch = vi.fn();
-    const deps = { getStore: () => store, dispatch, getProjectGeneration: () => 0 };
+    const deps = chatToolDeps(store, dispatch);
     expect(await executeChatTool("moveClips", { ...input, deltaBars: 1 }, deps)).toMatchObject({
       ok: true,
       movedClipIds: ["clip-a"],

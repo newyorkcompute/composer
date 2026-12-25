@@ -3,8 +3,15 @@ import "../../../test/setup-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
-import { UNAVAILABLE_BEAT_DETECTION_EVIDENCE, type BeatDetectionEvidence } from "@composer/song/audio-clip-alignment";
-import { DEMO_PROJECT, createEmptyAudioTrack, DEFAULT_AUDIO_CLIP_FIELDS } from "@composer/song";
+import {
+  UNAVAILABLE_BEAT_DETECTION_EVIDENCE,
+  type BeatDetectionEvidence,
+} from "@composer/song/audio-clip-alignment";
+import {
+  DEMO_PROJECT,
+  createEmptyAudioTrack,
+  DEFAULT_AUDIO_CLIP_FIELDS,
+} from "@composer/song";
 import { createInitialStore, projectReducer } from "@composer/song/store";
 import type { ProjectPatch, StoreAction } from "@composer/song";
 import { placeGeneratedAudioPreview } from "./generated-audio-preview";
@@ -85,6 +92,27 @@ function depsWithMutableStore(
   };
 }
 
+type PlaceInput = Parameters<typeof placeGeneratedAudioPreview>[0];
+
+/** Places the usual four-bar part, with what a test changes. */
+function place(
+  overrides: Partial<PlaceInput>,
+  deps: Parameters<typeof placeGeneratedAudioPreview>[1],
+) {
+  return placeGeneratedAudioPreview(
+    {
+      imported: generationImported(),
+      clipName: "Warm pad",
+      userPrompt: "Warm pad",
+      musicLengthMs: msForBeats(16),
+      barRange: { startBar: 0, endBar: 4 },
+      description: "Prompt layer",
+      ...overrides,
+    },
+    deps,
+  );
+}
+
 describe("placeGeneratedAudioPreview", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -98,18 +126,7 @@ describe("placeGeneratedAudioPreview", () => {
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(16);
     const { deps, dispatch } = depsFor();
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        providerPrompt: "Warm pad enriched",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    const result = await place({ providerPrompt: "Warm pad enriched" }, deps);
 
     expect(result.clip.durationBeats).toBe(16);
     expect(result.clip.alignment?.mode).toBe("keep");
@@ -125,17 +142,7 @@ describe("placeGeneratedAudioPreview", () => {
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(16);
     const { deps } = depsFor();
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: 30_000,
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    const result = await place({ musicLengthMs: 30_000 }, deps);
 
     expect(result.clip.alignment?.mode).toBe("keep");
     expect(result.alignment.defaultMode).toBe("keep");
@@ -148,17 +155,10 @@ describe("placeGeneratedAudioPreview", () => {
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(16);
     const { deps } = depsFor();
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: 30_000,
-        barRange: { startBar: 0, endBar: 8 },
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    const result = await place({
+      musicLengthMs: 30_000,
+      barRange: { startBar: 0, endBar: 8 },
+    }, deps);
 
     expect(result.alignment.defaultMode).toBe("keep");
     expect(result.clip.alignment?.driftBeats).toBe(-16);
@@ -169,17 +169,7 @@ describe("placeGeneratedAudioPreview", () => {
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(16.05);
     const { deps, dispatch } = depsFor();
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    const result = await place({}, deps);
 
     expect(result.clip.alignment?.mode).toBe("trim");
     expect(result.alignment.defaultMode).toBe("trim");
@@ -197,17 +187,7 @@ describe("placeGeneratedAudioPreview", () => {
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(20);
     const { deps } = depsFor();
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    const result = await place({}, deps);
 
     expect(result.clip.durationBeats).toBe(20);
     expect(result.clip.alignment?.mode).toBe("keep");
@@ -218,17 +198,7 @@ describe("placeGeneratedAudioPreview", () => {
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(12);
     const { deps } = depsFor();
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    const result = await place({}, deps);
 
     expect(result.clip.durationBeats).toBe(12);
     expect(result.clip.alignment?.mode).toBe("keep");
@@ -240,17 +210,11 @@ describe("placeGeneratedAudioPreview", () => {
     const shortProject = { ...DEMO_PROJECT, lengthBars: 8 };
     const { deps } = depsFor(shortProject);
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Long layer",
-        userPrompt: "Long layer",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 4, endBar: 8 },
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    const result = await place({
+      clipName: "Long layer",
+      userPrompt: "Long layer",
+      barRange: { startBar: 4, endBar: 8 },
+    }, deps);
 
     expect(result.clip.durationBeats).toBeLessThan(40);
     expect(result.clip.alignment?.timelineClamped).toBe(true);
@@ -261,17 +225,7 @@ describe("placeGeneratedAudioPreview", () => {
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(20);
     const { deps, dispatch } = depsFor();
 
-    await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    await place({}, deps);
 
     const preview = dispatch.mock.calls[0]?.[0];
     const trackIds = preview.transaction.takes.flatMap((take: { patches: Array<{ type: string; track?: { id: string } }> }) =>
@@ -297,18 +251,7 @@ describe("placeGeneratedAudioPreview", () => {
       },
     ];
 
-    await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-        commitOnlyPatches,
-      },
-      deps,
-    );
+    await place({ commitOnlyPatches }, deps);
 
     const preview = dispatch.mock.calls[0]?.[0];
     for (const take of preview.transaction.takes) {
@@ -325,18 +268,7 @@ describe("placeGeneratedAudioPreview", () => {
     };
     const { deps, dispatch } = depsFor(project);
 
-    await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        trackId: track.id,
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    await place({ trackId: track.id }, deps);
 
     const preview = dispatch.mock.calls[0]?.[0];
     const addTrackPatches = preview.transaction.takes.flatMap(
@@ -358,26 +290,22 @@ describe("placeGeneratedAudioPreview", () => {
       },
     ]);
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: {
-          ...generationImported(),
-          generationSuccess: {
-            clientRequestId: REQUEST_ID,
-            generationMode: "compositionPlan",
-            submittedCompositionPlan: plan,
-            providerRequestId: "req-123",
-          },
+    const result = await place({
+      imported: {
+        ...generationImported(),
+        generationSuccess: {
+          clientRequestId: REQUEST_ID,
+          generationMode: "compositionPlan",
+          submittedCompositionPlan: plan,
+          providerRequestId: "req-123",
         },
-        clipName: "Intro",
-        userPrompt: "Composition plan: Intro",
-        compositionPlan: plan,
-        musicLengthMs: 5000,
-        barRange: { startBar: 0, endBar: 4 },
-        description: "ElevenLabs Music v2 composition",
       },
-      deps,
-    );
+      clipName: "Intro",
+      userPrompt: "Composition plan: Intro",
+      compositionPlan: plan,
+      musicLengthMs: 5000,
+      description: "ElevenLabs Music v2 composition",
+    }, deps);
 
     expect(
       result.clip.generationMetadata &&
@@ -401,17 +329,7 @@ describe("placeGeneratedAudioPreview", () => {
     });
     const { deps, dispatch } = depsFor();
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    const result = await place({}, deps);
 
     expect(result.alignment.defaultMode).toBe("stretch");
     expect(result.clip.alignment?.mode).toBe("stretch");
@@ -441,17 +359,7 @@ describe("placeGeneratedAudioPreview", () => {
     });
     const { deps, dispatch } = depsFor();
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    const result = await place({}, deps);
 
     expect(result.alignment.defaultMode).toBe("keep");
     expect(result.clip.alignment?.mode).toBe("keep");
@@ -478,17 +386,7 @@ describe("placeGeneratedAudioPreview", () => {
     });
     const { deps, dispatch } = depsFor();
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    const result = await place({}, deps);
 
     expect(result.alignment.defaultMode).toBe("keep");
     expect(result.clip.alignment?.mode).toBe("keep");
@@ -502,7 +400,7 @@ describe("placeGeneratedAudioPreview", () => {
     const SPARE_SECONDS = 45;
     const { tempo } = DEMO_PROJECT;
 
-    async function place(
+    async function placeLyria(
       grid: { bpm: number; firstBeatSeconds: number } | null,
       lyrics?: string,
     ) {
@@ -511,31 +409,26 @@ describe("placeGeneratedAudioPreview", () => {
       );
       const imported = generationImported();
       const { deps } = depsFor();
-      const { clip } = await placeGeneratedAudioPreview(
-        {
-          imported: {
-            ...imported,
-            generationSuccess: {
-              ...imported.generationSuccess,
-              provider: "lyria" as const,
-              modelId: "lyria-4" as const,
-              lyrics,
-            },
+      const { clip } = await place({
+        imported: {
+          ...imported,
+          generationSuccess: {
+            ...imported.generationSuccess,
+            provider: "lyria" as const,
+            modelId: "lyria-4" as const,
+            lyrics,
           },
-          clipName: "Bass",
-          userPrompt: "Bass",
-          musicLengthMs: msForBeats(16),
-          barRange: { startBar: 1, endBar: 5 },
-          description: "Prompt layer",
         },
-        { ...deps, findBeatGrid: async () => grid },
-      );
+        clipName: "Bass",
+        userPrompt: "Bass",
+        barRange: { startBar: 1, endBar: 5 },
+      }, { ...deps, findBeatGrid: async () => grid });
       return clip;
     }
 
     it("plays a part that is too fast at the project tempo, from its first beat", async () => {
       const bpm = tempo * 1.02;
-      const clip = await place({ bpm, firstBeatSeconds: 0.03 });
+      const clip = await placeLyria({ bpm, firstBeatSeconds: 0.03 });
 
       expect(clip.alignment?.mode).toBe("stretch");
       expect(clip.alignment?.sourceSecondsPerBeat).toBeCloseTo(60 / bpm, 6);
@@ -544,7 +437,7 @@ describe("placeGeneratedAudioPreview", () => {
     });
 
     it("starts four bars in when the audio starts after its first beat", async () => {
-      const clip = await place({ bpm: tempo, firstBeatSeconds: -0.05 });
+      const clip = await placeLyria({ bpm: tempo, firstBeatSeconds: -0.05 });
 
       expect(clip.alignment?.mode).toBe("trim");
       expect(clip).toMatchObject({ startBeat: 4, durationBeats: 16 });
@@ -552,7 +445,7 @@ describe("placeGeneratedAudioPreview", () => {
     });
 
     it("keeps the first words of a sung part, starting late instead", async () => {
-      const clip = await place({ bpm: tempo, firstBeatSeconds: -0.05 }, "Paper boats");
+      const clip = await placeLyria({ bpm: tempo, firstBeatSeconds: -0.05 }, "Paper boats");
 
       expect(clip.sourceOffsetBeats).toBe(0);
       expect(clip.startBeat).toBeCloseTo(4 + (0.05 * tempo) / 60, 6);
@@ -560,7 +453,7 @@ describe("placeGeneratedAudioPreview", () => {
     });
 
     it("only cuts a part without a clear beat", async () => {
-      expect(await place(null)).toMatchObject({
+      expect(await placeLyria(null)).toMatchObject({
         startBeat: 4,
         durationBeats: 16,
         sourceOffsetBeats: 0,
@@ -576,17 +469,7 @@ describe("placeGeneratedAudioPreview", () => {
     );
     const { deps, dispatch } = depsFor();
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    const result = await place({}, deps);
 
     expect(result.clip.assetPath).toBe("assets/generated.mp3");
     expect(result.clip.alignment?.beatDetectionStatus).toBe("unavailable");
@@ -597,17 +480,7 @@ describe("placeGeneratedAudioPreview", () => {
     vi.mocked(loadAudioDurationBeats).mockResolvedValue(20);
     const { deps } = depsFor();
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    const result = await place({}, deps);
 
     expect(result.clip.assetPath).toBe("assets/generated.mp3");
     expect(result.clip.alignment?.beatDetectionStatus).toBe("unavailable");
@@ -622,23 +495,13 @@ describe("placeGeneratedAudioPreview", () => {
     const { deps, dispatch } = depsFor(DEMO_PROJECT, () => projectGeneration);
 
     await expect(
-      placeGeneratedAudioPreview(
-        {
-          imported: generationImported(),
-          clipName: "Warm pad",
-          userPrompt: "Warm pad",
-          musicLengthMs: msForBeats(16),
-          barRange: { startBar: 0, endBar: 4 },
-          description: "Prompt layer",
-        },
-        {
+      place({}, {
           ...deps,
           detectBeatEvidence: vi.fn(async () => {
             projectGeneration = 1;
             return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
           }),
-        },
-      ),
+        }),
     ).rejects.toBeInstanceOf(GeneratedAudioPreviewStaleError);
     expect(dispatch).not.toHaveBeenCalled();
   });
@@ -680,17 +543,7 @@ describe("placeGeneratedAudioPreview", () => {
       },
     });
 
-    await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        trackId: track.id,
-        description: "Prompt layer",
-      },
-      {
+    await place({ trackId: track.id }, {
         ...deps,
         detectBeatEvidence: vi.fn(
           (): Promise<BeatDetectionEvidence> =>
@@ -698,8 +551,7 @@ describe("placeGeneratedAudioPreview", () => {
               setTimeout(() => resolve(UNAVAILABLE_BEAT_DETECTION_EVIDENCE), 20);
             }),
         ),
-      },
-    );
+      });
 
     const store = getStore();
     const activeTake = store.preview?.takes.find(
@@ -810,16 +662,7 @@ describe("placeGeneratedAudioPreview", () => {
       },
     });
 
-    await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      {
+    await place({}, {
         ...deps,
         detectBeatEvidence: vi.fn(async () => {
           setStore(
@@ -830,8 +673,7 @@ describe("placeGeneratedAudioPreview", () => {
           );
           return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
         }),
-      },
-    );
+      });
 
     const store = getStore();
     const activeTake = store.preview?.takes.find(
@@ -860,16 +702,7 @@ describe("placeGeneratedAudioPreview", () => {
     });
     const { deps, dispatch, getStore, setStore } = depsWithMutableStore();
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      {
+    const result = await place({}, {
         ...deps,
         detectBeatEvidence: vi.fn(async (): Promise<BeatDetectionEvidence> => {
           setStore(projectReducer(getStore(), { type: "SET_TEMPO", tempo: 140 }));
@@ -882,8 +715,7 @@ describe("placeGeneratedAudioPreview", () => {
             method: "local-transient-bpm",
           };
         }),
-      },
-    );
+      });
 
     expect(result.clip.durationBeats).toBeCloseTo((20 * 140) / DEMO_PROJECT.tempo, 5);
     expect(result.alignment.defaultMode).toBe("keep");
@@ -911,16 +743,7 @@ describe("placeGeneratedAudioPreview", () => {
     };
     const { deps, dispatch, getStore, setStore } = depsWithMutableStore(project);
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        description: "Prompt layer",
-      },
-      {
+    const result = await place({}, {
         ...deps,
         detectBeatEvidence: vi.fn(async () => {
           setStore(
@@ -960,8 +783,7 @@ describe("placeGeneratedAudioPreview", () => {
           );
           return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
         }),
-      },
-    );
+      });
 
     expect(result.trackName).toBe("Renamed Pads");
     expect(result.clip.assetPath).toBe("assets/generated.mp3");
@@ -987,17 +809,7 @@ describe("placeGeneratedAudioPreview", () => {
     };
     const { deps, dispatch, getStore, setStore } = depsWithMutableStore(project);
 
-    await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Warm pad",
-        userPrompt: "Warm pad",
-        musicLengthMs: msForBeats(16),
-        barRange: { startBar: 0, endBar: 4 },
-        trackId: removedTrack.id,
-        description: "Prompt layer",
-      },
-      {
+    await place({ trackId: removedTrack.id }, {
         ...deps,
         detectBeatEvidence: vi.fn(async () => {
           setStore(
@@ -1008,8 +820,7 @@ describe("placeGeneratedAudioPreview", () => {
           );
           return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
         }),
-      },
-    );
+      });
 
     const preview = dispatch.mock.calls[0]?.[0] as Extract<
       StoreAction,
@@ -1032,18 +843,13 @@ describe("placeGeneratedAudioPreview", () => {
     const project = { ...DEMO_PROJECT, tempo: 120 };
     const { deps, dispatch } = depsWithMutableStore(project);
 
-    const result = await placeGeneratedAudioPreview(
-      {
-        imported: generationImported(),
-        clipName: "Long one-beat layer",
-        userPrompt: "Long one-beat layer",
-        musicLengthMs: 3000,
-        barRange: { startBar: 0, endBar: 1 },
-        maxDurationBeats: 1,
-        description: "Prompt layer",
-      },
-      deps,
-    );
+    const result = await place({
+      clipName: "Long one-beat layer",
+      userPrompt: "Long one-beat layer",
+      musicLengthMs: 3000,
+      barRange: { startBar: 0, endBar: 1 },
+      maxDurationBeats: 1,
+    }, deps);
 
     expect(result.clip.alignment?.mode).toBe("keep");
     expect(result.clip.alignment?.sourceSecondsPerBeat).toBeCloseTo(120, 5);
