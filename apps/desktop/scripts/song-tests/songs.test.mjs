@@ -336,9 +336,10 @@ for (const usesNativeEngine of [false, true]) {
 
     const clip = project.tracks[0].clips.find(({ name }) => name.startsWith("recording-"));
     assert.equal(clip.startBeat, 0);
-    // Without the bar to get ready. How soon it stops after bar 1 depends on the computer.
+    // Without the bar to get ready. The position is shown a little before it is heard, and how soon
+    // the recording stops after that depends on the computer.
     assert.ok(
-      clip.durationBeats >= 4 && clip.durationBeats < 7,
+      clip.durationBeats > 3 && clip.durationBeats < 7,
       `The recording lasts ${clip.durationBeats} beats`,
     );
     const { channels } = decodeWav(fs.readFileSync(path.join(saved, clip.assetPath)));
