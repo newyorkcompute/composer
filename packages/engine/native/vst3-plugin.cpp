@@ -1,0 +1,515 @@
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <map>
+#include <stdexcept>
+
+#include "engine.h"
+#include "platform.h"
+#include "plugin.h"
+#include "vst3.h"
+
+namespace composer {
+
+namespace {
+
+using namespace vst3;
+using SteadyClock = std::chrono::steady_clock;
+
+constexpr int MAX_BUSES = 32;
+constexpr int MAX_EVENTS = 1024;
+constexpr auto REST_AFTER_CHANGE = std::chrono::milliseconds(500);
+
+void check(Result result, const char* step) {
+  if (result != OK) throw std::runtime_error(std::string("the plugin failed at ") + step);
+}
+
+/// A reference to a plugin's object, counted the plugin's way.
+template <typename T>
+class Ref {
+ public:
+  Ref() = default;
+  Ref(const Ref&) = delete;
+  Ref& operator=(const Ref&) = delete;
+  ~Ref() {
+    if (object_) object_->release();
+  }
+  /// For functions that hand out an object. Holds nothing before.
+  void** out() { return reinterpret_cast<void**>(&object_); }
+  T* operator->() const { return object_; }
+  T* get() const { return object_; }
+  explicit operator bool() const { return object_ != nullptr; }
+
+ private:
+  T* object_ = nullptr;
+};
+
+/// An object that belongs to the host and outlives the plugin's use of it.
+template <typename Interface>
+class Hosted : public Interface {
+ public:
+  Result queryInterface(const Id id, void** object) override {
+    const bool isKnown = Interface::ID.is(id) || Unknown::ID.is(id);
+    *object = isKnown ? this : nullptr;
+    if (isKnown) this->addRef();
+    return isKnown ? OK : NO_INTERFACE;
+  }
+  uint32_t addRef() override { return 1; }
+  uint32_t release() override { return 1; }
+};
+
+/// An object the plugin asks for, which goes when the plugin is done with it.
+template <typename Interface>
+class Counted : public Hosted<Interface> {
+ public:
+  virtual ~Counted() = default;
+  uint32_t addRef() override { return ++references_; }
+  uint32_t release() override {
+    const uint32_t left = --references_;
+    if (left == 0) delete this;
+    return left;
+  }
+
+ private:
+  std::atomic<uint32_t> references_{1};
+};
+
+class Bytes : public Hosted<Stream> {
+ public:
+  Bytes() = default;
+  explicit Bytes(std::vector<char> data) : data(std::move(data)) {}
+
+  Result read(void* buffer, int32_t size, int32_t* done) override {
+    if (size < 0) return FALSE_RESULT;
+    const size_t count = std::min<size_t>(size, data.size() - std::min(at_, data.size()));
+    if (count > 0) std::memcpy(buffer, data.data() + at_, count);
+    at_ += count;
+    if (done) *done = static_cast<int32_t>(count);
+    return OK;
+  }
+  Result write(void* buffer, int32_t size, int32_t* done) override {
+    if (size < 0) return FALSE_RESULT;
+    if (at_ + size > data.size()) data.resize(at_ + size);
+    if (size > 0) std::memcpy(data.data() + at_, buffer, size);
+    at_ += size;
+    if (done) *done = size;
+    return OK;
+  }
+  Result seek(int64_t position, int32_t from, int64_t* result) override {
+    const int64_t base = from == 1 ? static_cast<int64_t>(at_) : from == 2 ? static_cast<int64_t>(data.size()) : 0;
+    if (base + position < 0) return FALSE_RESULT;
+    at_ = static_cast<size_t>(base + position);
+    return tell(result);
+  }
+  Result tell(int64_t* position) override {
+    if (position) *position = static_cast<int64_t>(at_);
+    return OK;
+  }
+
+  std::vector<char> data;
+
+ private:
+  size_t at_ = 0;
+};
+
+class Attributes : public Counted<AttributeList> {
+ public:
+  Result setInt(const char* id, int64_t value) override { return ints_[id] = value, OK; }
+  Result getInt(const char* id, int64_t& value) override { return find(ints_, id, value); }
+  Result setFloat(const char* id, double value) override { return floats_[id] = value, OK; }
+  Result getFloat(const char* id, double& value) override { return find(floats_, id, value); }
+  Result setString(const char* id, const char16_t* value) override { return strings_[id] = value, OK; }
+  Result getString(const char* id, char16_t* text, uint32_t bytes) override {
+    std::u16string value;
+    if (bytes < 2 || find(strings_, id, value) != OK) return FALSE_RESULT;
+    const size_t length = std::min<size_t>(value.size(), bytes / 2 - 1);
+    std::copy_n(value.begin(), length, text);
+    text[length] = 0;
+    return OK;
+  }
+  Result setBinary(const char* id, const void* bytes, uint32_t size) override {
+    const auto* first = static_cast<const char*>(bytes);
+    binaries_[id].assign(first, first + size);
+    return OK;
+  }
+  Result getBinary(const char* id, const void*& bytes, uint32_t& size) override {
+    const auto found = binaries_.find(id);
+    if (found == binaries_.end()) return FALSE_RESULT;
+    bytes = found->second.data();
+    size = static_cast<uint32_t>(found->second.size());
+    return OK;
+  }
+
+ private:
+  template <typename Value>
+  static Result find(const std::map<std::string, Value>& values, const char* id, Value& value) {
+    const auto found = values.find(id);
+    if (found == values.end()) return FALSE_RESULT;
+    value = found->second;
+    return OK;
+  }
+
+  std::map<std::string, int64_t> ints_;
+  std::map<std::string, double> floats_;
+  std::map<std::string, std::u16string> strings_;
+  std::map<std::string, std::vector<char>> binaries_;
+};
+
+class HostMessage : public Counted<Message> {
+ public:
+  ~HostMessage() override { attributes_->release(); }
+  const char* getMessageId() override { return id_.c_str(); }
+  void setMessageId(const char* id) override { id_ = id ? id : ""; }
+  AttributeList* getAttributes() override { return attributes_; }
+
+ private:
+  std::string id_;
+  Attributes* attributes_ = new Attributes;
+};
+
+class Host : public Hosted<HostApplication> {
+ public:
+  Result getName(String128 name) override {
+    std::memcpy(name, u"Composer", sizeof(u"Composer"));
+    return OK;
+  }
+  Result createInstance(Id classId, Id, void** object) override {
+    if (Message::ID.is(classId)) return *object = static_cast<Message*>(new HostMessage), OK;
+    if (AttributeList::ID.is(classId)) return *object = static_cast<AttributeList*>(new Attributes), OK;
+    *object = nullptr;
+    return NO_INTERFACE;
+  }
+};
+
+Host host;
+
+class NoteList : public Hosted<EventList> {
+ public:
+  NoteList() { events_.reserve(MAX_EVENTS); }
+
+  void fill(const std::vector<NoteEvent>& notes) {
+    events_.clear();
+    for (const auto& note : notes) {
+      Event event{};
+      event.offset = note.offset;
+      const auto pitch = static_cast<int16_t>(note.pitch);
+      if (note.isOn) {
+        event.type = Event::NOTE_ON;
+        event.on = {0, pitch, 0, note.velocity, 0, -1};
+      } else {
+        event.type = Event::NOTE_OFF;
+        event.off = {0, pitch, 0, -1, 0};
+      }
+      addEvent(event);
+    }
+  }
+  void clear() { events_.clear(); }
+
+  int32_t getEventCount() override { return static_cast<int32_t>(events_.size()); }
+  Result getEvent(int32_t index, Event& event) override {
+    if (index < 0 || index >= getEventCount()) return FALSE_RESULT;
+    event = events_[index];
+    return OK;
+  }
+  Result addEvent(Event& event) override {
+    if (events_.size() == MAX_EVENTS) return FALSE_RESULT;
+    events_.push_back(event);
+    return OK;
+  }
+
+ private:
+  std::vector<Event> events_;
+};
+
+struct KnobMove {
+  uint32_t id;
+  double value;
+};
+
+/// Carries moves of the plugin's knobs from its window to its sound without a lock.
+class KnobMoves {
+ public:
+  void push(KnobMove move) {
+    const size_t end = end_.load(std::memory_order_relaxed);
+    if (end - start_.load(std::memory_order_acquire) == moves_.size()) return;
+    moves_[end % moves_.size()] = move;
+    end_.store(end + 1, std::memory_order_release);
+  }
+  bool pop(KnobMove& move) {
+    const size_t start = start_.load(std::memory_order_relaxed);
+    if (start == end_.load(std::memory_order_acquire)) return false;
+    move = moves_[start % moves_.size()];
+    start_.store(start + 1, std::memory_order_release);
+    return true;
+  }
+
+ private:
+  std::array<KnobMove, 4096> moves_;
+  std::atomic<size_t> start_{0};
+  std::atomic<size_t> end_{0};
+};
+
+class KnobQueue : public Hosted<ParameterQueue> {
+ public:
+  uint32_t getParameterId() override { return move.id; }
+  int32_t getPointCount() override { return 1; }
+  Result getPoint(int32_t index, int32_t& offset, double& value) override {
+    if (index != 0) return FALSE_RESULT;
+    offset = 0;
+    value = move.value;
+    return OK;
+  }
+  Result addPoint(int32_t, double value, int32_t& index) override {
+    move.value = value;
+    index = 0;
+    return OK;
+  }
+
+  KnobMove move{};
+};
+
+/// One value for each knob that moved in a block. Never grows, since it is used on the audio thread.
+class KnobChanges : public Hosted<ParameterChanges> {
+ public:
+  void take(KnobMoves& moves) {
+    count_ = 0;
+    KnobMove move;
+    while (count_ < static_cast<int32_t>(queues_.size()) && moves.pop(move)) {
+      int32_t index;
+      static_cast<KnobQueue*>(addParameterData(move.id, index))->move = move;
+    }
+  }
+  void clear() { count_ = 0; }
+
+  int32_t getParameterCount() override { return count_; }
+  ParameterQueue* getParameterData(int32_t index) override {
+    return index >= 0 && index < count_ ? &queues_[index] : nullptr;
+  }
+  ParameterQueue* addParameterData(const uint32_t& id, int32_t& index) override {
+    for (index = 0; index < count_; index += 1) {
+      if (queues_[index].move.id == id) return &queues_[index];
+    }
+    if (count_ == static_cast<int32_t>(queues_.size())) return nullptr;
+    queues_[index].move = {id, 0};
+    count_ += 1;
+    return &queues_[index];
+  }
+
+ private:
+  std::array<KnobQueue, 128> queues_;
+  int32_t count_ = 0;
+};
+
+class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
+ public:
+  Vst3Plugin(const std::string& path, double sampleRate, const std::vector<char>& state)
+      : sampleRate_(sampleRate) {
+    create(*openPluginModule(path));
+    if (!state.empty()) restore(state);
+    else copyStateToController();
+    start();
+  }
+
+  ~Vst3Plugin() override {
+    window_.reset();
+    processor_->setProcessing(0);
+    component_->setActive(0);
+    if (componentEnd_ && controllerEnd_) {
+      componentEnd_->disconnect(controllerEnd_.get());
+      controllerEnd_->disconnect(componentEnd_.get());
+    }
+    controller_->setComponentHandler(nullptr);
+    if (!isOneObject_) controller_->terminate();
+    component_->terminate();
+  }
+
+  void process(const PluginBlock& block, float* left, float* right) override {
+    // Only the first output is heard. The others need somewhere to go.
+    float* main[2] = {left, right};
+    float* spare[2] = {spare_[0].data(), spare_[1].data()};
+    float* silent[2] = {silence_.data(), silence_.data()};
+    for (int bus = 0; bus < inputCount_; bus += 1) inputs_[bus] = {2, 3, silent};
+    for (int bus = 0; bus < outputCount_; bus += 1) outputs_[bus] = {2, 0, bus == 0 ? main : spare};
+
+    Context context{};
+    context.state = Context::HAS_BEAT | Context::HAS_TEMPO | (block.isPlaying ? Context::PLAYING : 0u);
+    context.sampleRate = sampleRate_;
+    context.beat = block.beat;
+    context.tempo = block.tempo;
+    context.songFrame = std::llround(block.beat * 60 / block.tempo * sampleRate_);
+
+    notes_.fill(block.events);
+    changes_.take(moves_);
+    outputNotes_.clear();
+    outputChanges_.clear();
+    ProcessData data{0,        0,         block.frames,    inputCount_, outputCount_, inputs_, outputs_,
+                     &changes_, &outputChanges_, &notes_, &outputNotes_, &context};
+    if (processor_->process(data) == OK) return;
+    std::fill_n(left, block.frames, 0.f);
+    std::fill_n(right, block.frames, 0.f);
+  }
+
+  /// The size of the sound's part, that part, then the controller's part.
+  std::vector<char> state() override {
+    Bytes sound, controls;
+    if (component_->getState(&sound) != OK) return {};
+    if (controller_->getState(&controls) != OK) controls.data.clear();
+    const auto soundSize = static_cast<uint32_t>(sound.data.size());
+    std::vector<char> state(sizeof(soundSize));
+    std::memcpy(state.data(), &soundSize, sizeof(soundSize));
+    state.insert(state.end(), sound.data.begin(), sound.data.end());
+    state.insert(state.end(), controls.data.begin(), controls.data.end());
+    return state;
+  }
+
+  bool takeChange() override {
+    if (!hasChanged_ || isHeld_ || SteadyClock::now() - changedAt_ < REST_AFTER_CHANGE) return false;
+    hasChanged_ = false;
+    return true;
+  }
+
+  void openWindow(const std::string& title) override {
+    if (window_) return window_->bringToFront();
+    View* view = controller_->createView("editor");
+    if (!view) throw std::runtime_error("the plugin has no window");
+    window_ = openPluginWindow(view, title, [this] { window_.reset(); });
+  }
+
+ private:
+  void create(Factory& factory) {
+    ClassInfo info{};
+    int32_t index = 0;
+    const int32_t count = factory.countClasses();
+    while (index < count && (factory.getClassInfo(index, &info) != OK ||
+                             std::strcmp(info.category, "Audio Module Class") != 0)) {
+      index += 1;
+    }
+    if (index == count) throw std::runtime_error("not an instrument");
+    const auto make = [&factory](const Id& classId, const Uid& interfaceId, void** object) {
+      return factory.createInstance(
+          reinterpret_cast<const char*>(classId), reinterpret_cast<const char*>(interfaceId.bytes), object);
+    };
+    check(make(info.id, Component::ID, component_.out()), "creating it");
+    check(component_->initialize(&host), "starting it");
+    check(component_->queryInterface(AudioProcessor::ID.bytes, processor_.out()), "finding its sound");
+
+    isOneObject_ = component_->queryInterface(Controller::ID.bytes, controller_.out()) == OK && controller_;
+    if (!isOneObject_) {
+      Id controllerId;
+      check(component_->getControllerClassId(controllerId), "finding its controls");
+      check(make(controllerId, Controller::ID, controller_.out()), "creating its controls");
+      check(controller_->initialize(&host), "starting its controls");
+      if (component_->queryInterface(ConnectionPoint::ID.bytes, componentEnd_.out()) == OK &&
+          controller_->queryInterface(ConnectionPoint::ID.bytes, controllerEnd_.out()) == OK) {
+        componentEnd_->connect(controllerEnd_.get());
+        controllerEnd_->connect(componentEnd_.get());
+      }
+    }
+    controller_->setComponentHandler(this);
+
+    if (component_->getBusCount(EVENTS, INPUT) == 0) throw std::runtime_error("not an instrument");
+    inputCount_ = std::min(component_->getBusCount(AUDIO, INPUT), MAX_BUSES);
+    outputCount_ = std::min(component_->getBusCount(AUDIO, OUTPUT), MAX_BUSES);
+    if (outputCount_ == 0) throw std::runtime_error("the plugin makes no sound");
+  }
+
+  void start() {
+    constexpr uint64_t STEREO = 3;
+    std::vector<uint64_t> ins(inputCount_, STEREO), outs(outputCount_, STEREO);
+    // A plugin may turn this down and keep its own. All that matters is that the first is stereo.
+    processor_->setBusArrangements(ins.data(), inputCount_, outs.data(), outputCount_);
+    uint64_t first = 0;
+    if (processor_->getBusArrangement(OUTPUT, 0, first) == OK && first != STEREO) {
+      throw std::runtime_error("the plugin has no stereo output");
+    }
+    Setup setup{0, 0, MAX_BLOCK_FRAMES, sampleRate_};
+    check(processor_->setupProcessing(setup), "setting up its sound");
+    component_->activateBus(AUDIO, OUTPUT, 0, 1);
+    component_->activateBus(EVENTS, INPUT, 0, 1);
+    check(component_->setActive(1), "turning it on");
+    // Many plugins answer that they don't care.
+    processor_->setProcessing(1);
+  }
+
+  void copyStateToController() {
+    Bytes sound;
+    if (component_->getState(&sound) != OK) return;
+    Bytes copy(std::move(sound.data));
+    controller_->setComponentState(&copy);
+  }
+
+  void restore(const std::vector<char>& state) {
+    uint32_t soundSize = 0;
+    if (state.size() < sizeof(soundSize)) throw std::runtime_error("the plugin's saved sound is damaged");
+    std::memcpy(&soundSize, state.data(), sizeof(soundSize));
+    if (soundSize > state.size() - sizeof(soundSize)) {
+      throw std::runtime_error("the plugin's saved sound is damaged");
+    }
+    const auto soundStart = state.begin() + sizeof(soundSize);
+    const std::vector<char> sound(soundStart, soundStart + soundSize);
+    Bytes forComponent(sound), forController(sound);
+    check(component_->setState(&forComponent), "loading its saved sound");
+    controller_->setComponentState(&forController);
+    Bytes controls(std::vector<char>(soundStart + soundSize, state.end()));
+    if (!controls.data.empty()) controller_->setState(&controls);
+  }
+
+  void noteChange() {
+    hasChanged_ = true;
+    changedAt_ = SteadyClock::now();
+  }
+
+  // The plugin's window reports what the user does.
+  Result beginEdit(uint32_t) override { return isHeld_ = true, OK; }
+  Result performEdit(uint32_t id, double value) override {
+    moves_.push({id, value});
+    noteChange();
+    return OK;
+  }
+  Result endEdit(uint32_t) override {
+    isHeld_ = false;
+    noteChange();
+    return OK;
+  }
+  /// Comes when a preset is picked, among others.
+  Result restartComponent(int32_t) override {
+    noteChange();
+    return OK;
+  }
+
+  const double sampleRate_;
+  Ref<Component> component_;
+  Ref<AudioProcessor> processor_;
+  Ref<Controller> controller_;
+  Ref<ConnectionPoint> componentEnd_;
+  Ref<ConnectionPoint> controllerEnd_;
+  bool isOneObject_ = false;
+  int32_t inputCount_ = 0;
+  int32_t outputCount_ = 0;
+  std::unique_ptr<PluginWindow> window_;
+
+  bool hasChanged_ = false;
+  bool isHeld_ = false;
+  SteadyClock::time_point changedAt_;
+  KnobMoves moves_;
+
+  // Audio thread.
+  NoteList notes_, outputNotes_;
+  KnobChanges changes_, outputChanges_;
+  AudioBus inputs_[MAX_BUSES]{};
+  AudioBus outputs_[MAX_BUSES]{};
+  std::vector<float> silence_ = std::vector<float>(MAX_BLOCK_FRAMES);
+  std::vector<float> spare_[2] = {std::vector<float>(MAX_BLOCK_FRAMES), std::vector<float>(MAX_BLOCK_FRAMES)};
+};
+
+}  // namespace
+
+std::unique_ptr<Plugin> loadPlugin(
+    const std::string& path, double sampleRate, const std::vector<char>& state) {
+  return std::make_unique<Vst3Plugin>(path, sampleRate, state);
+}
+
+}  // namespace composer

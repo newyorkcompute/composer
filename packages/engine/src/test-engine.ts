@@ -1,10 +1,11 @@
 import { spawn, spawnSync } from "node:child_process";
+import path from "node:path";
 import { createInterface } from "node:readline";
 
 import { enginePath } from "../scripts/build.mjs";
 import { EngineCommands } from "./commands";
 import type { EngineRegion, EngineScore } from "./score";
-import { engineStatusSchema, type EngineStatus } from "./status";
+import { engineReportSchema, type EngineStatus, type PluginReport } from "./status";
 
 export const SAMPLE_RATE = 48_000;
 /** How long after a start the first beat comes out: the change fade, a cut's fade, the limiter. */
@@ -12,6 +13,8 @@ export const START_FRAMES = Math.ceil(0.013 * SAMPLE_RATE) + 0.005 * SAMPLE_RATE
 
 export const CLICK_ID = 1;
 export const TONE_ID = 2;
+export const PLUGIN_ID = 1;
+export const testPluginPath = path.join(path.dirname(enginePath), "test-plugin.vst3");
 
 export const commands = new EngineCommands(SAMPLE_RATE);
 
@@ -46,6 +49,7 @@ export function score(changes: Partial<EngineScore> = {}): EngineScore {
     // The panner turns the center down by 3 dB. This takes it back.
     tracks: [{ gain: Math.SQRT2, pan: 0, group: null }],
     regions: [region()],
+    notes: [],
     isMetronomeOn: false,
     clicks: [],
     pulseAudioId: CLICK_ID,
@@ -97,13 +101,17 @@ export function renderSong(
 export function startLiveEngine() {
   const child = spawn(enginePath, ["--output=clock"], { stdio: ["pipe", "pipe", "pipe"] });
   const exitCode = new Promise<number | null>((resolve) => child.once("exit", resolve));
+  const plugins: PluginReport[] = [];
   const listeners = new Set<(status: EngineStatus) => void>();
   createInterface(child.stdout).on("line", (line) => {
-    const status = engineStatusSchema.parse(JSON.parse(line));
-    for (const listener of listeners) listener(status);
+    const report = engineReportSchema.parse(JSON.parse(line));
+    if ("plugin" in report) plugins.push(report.plugin);
+    else for (const listener of listeners) listener(report);
   });
   return {
     exitCode,
+    /** Everything it has said about plugins. */
+    plugins,
     send: (...messages: Uint8Array[]) => {
       for (const message of messages) child.stdin.write(message);
     },

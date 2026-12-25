@@ -4,6 +4,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace composer {
 
@@ -40,6 +41,18 @@ class Commands::Reader {
     const auto count = next<uint32_t>();
     require(count <= remaining() / bytesPerItem, "message too short");
     return count;
+  }
+
+  std::string text() {
+    std::string text(count(1), '\0');
+    copy(text.data(), text.size());
+    return text;
+  }
+
+  std::vector<char> rest() {
+    const auto start = bytes_.begin() + static_cast<std::ptrdiff_t>(at_);
+    at_ = bytes_.size();
+    return {start, bytes_.end()};
   }
 
   size_t remaining() const { return bytes_.size() - at_; }
@@ -121,10 +134,60 @@ void Commands::run(Type type, const std::vector<char>& payload) {
     case Type::STOP:
       ready().stop();
       return;
+    case Type::ADD_PLUGIN:
+      addPlugin(reader);
+      return;
+    case Type::REMOVE_PLUGIN:
+      plugins_.erase(reader.next<uint32_t>());
+      return;
+    case Type::OPEN_PLUGIN:
+      openPlugin(reader);
+      return;
     case Type::RENDER:
       break;
   }
   throw std::runtime_error("unknown message");
+}
+
+/// A plugin that fails is reported instead of ending the engine, so the rest of the song plays on.
+void Commands::addPlugin(Reader& reader) {
+  const double sampleRate = ready().sampleRate();
+  const auto id = reader.next<uint32_t>();
+  const auto path = reader.text();
+  auto& instrument = plugins_[id];
+  try {
+    instrument = std::make_shared<Instrument>(loadPlugin(path, sampleRate, reader.rest()));
+  } catch (const std::exception& error) {
+    instrument = nullptr;
+    reports_.push_back({id, error.what(), {}});
+  }
+}
+
+void Commands::openPlugin(Reader& reader) {
+  const auto id = reader.next<uint32_t>();
+  const auto title = reader.text();
+  const auto instrument = findPlugin(id);
+  if (!instrument) return;
+  try {
+    instrument->plugin().openWindow(title);
+  } catch (const std::exception& error) {
+    reports_.push_back({id, error.what(), {}});
+  }
+}
+
+std::shared_ptr<Instrument> Commands::findPlugin(uint32_t id) {
+  const auto found = plugins_.find(id);
+  require(found != plugins_.end(), "unknown plugin");
+  return found->second;
+}
+
+std::vector<PluginReport> Commands::takePluginReports() {
+  for (const auto& [id, instrument] : plugins_) {
+    if (instrument && instrument->plugin().takeChange()) {
+      reports_.push_back({id, "", instrument->plugin().state()});
+    }
+  }
+  return std::exchange(reports_, {});
 }
 
 void Commands::setScore(Reader& reader) {
@@ -150,12 +213,14 @@ void Commands::setScore(Reader& reader) {
   for (auto& gain : score->groupGains) gain = reader.next<float>();
   const auto groupCount = static_cast<int>(score->groupGains.size());
 
-  score->tracks.resize(reader.count(12));
+  score->tracks.resize(reader.count(16));
   for (auto& track : score->tracks) {
     track.gain = reader.next<float>();
     track.pan = std::clamp(reader.next<float>(), -1.f, 1.f);
     track.group = reader.next<int32_t>();
     require(track.group >= -1 && track.group < groupCount, "no such group");
+    // Zero for none.
+    if (const auto plugin = reader.next<uint32_t>()) track.instrument = findPlugin(plugin);
   }
 
   score->clicks.resize(reader.count(12));
@@ -183,6 +248,20 @@ void Commands::setScore(Reader& reader) {
       require(point.at >= previous, "fades out of order");
       previous = point.at;
     }
+  }
+
+  score->notes.resize(reader.count(28));
+  double previousStart = 0;
+  for (auto& note : score->notes) {
+    note.track = reader.next<int32_t>();
+    require(note.track >= 0 && note.track < static_cast<int>(score->tracks.size()), "no such track");
+    note.start = reader.next<double>();
+    note.end = reader.next<double>();
+    require(note.start >= previousStart && note.end >= note.start, "notes out of order");
+    previousStart = note.start;
+    note.pitch = reader.next<int32_t>();
+    require(note.pitch >= 0 && note.pitch < 128, "no such pitch");
+    note.velocity = std::clamp(reader.next<float>(), 0.f, 1.f);
   }
   engine.setScore(std::move(score));
 }

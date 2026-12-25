@@ -8,28 +8,35 @@
 //                                       standard output, as 32-bit floats, left and right in turn.
 
 #include <algorithm>
-#include <chrono>
-#include <condition_variable>
 #include <cstdio>
 #include <cstring>
 #include <exception>
-#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <thread>
 #include <vector>
 
+#include <unistd.h>
+
 #include "commands.h"
 #include "output.h"
+#include "platform.h"
 
 using namespace composer;
 
 namespace {
 
-constexpr auto STATUS_INTERVAL = std::chrono::milliseconds(16);
 constexpr int STATUSES_PER_REFRESH = 60;
 /// More than the app ever sends at once.
 constexpr uint32_t MAX_MESSAGE_BYTES = 256u << 20;
+
+/// The app reads this. Plugins may print to the usual output, which goes to the errors instead.
+std::FILE* replies = nullptr;
+
+void keepRepliesApart() {
+  replies = fdopen(dup(STDOUT_FILENO), "w");
+  dup2(STDERR_FILENO, STDOUT_FILENO);
+}
 
 /// False at the end of the input.
 bool readMessage(Commands::Type& type, std::vector<char>& payload) {
@@ -43,26 +50,66 @@ bool readMessage(Commands::Type& type, std::vector<char>& payload) {
 
 void writeStatus(Engine& engine) {
   const auto position = engine.position();
-  std::printf(
+  std::fprintf(
+      replies,
       "{\"position\":{\"play\":%u,\"revision\":%u,\"isPlaying\":%s,\"startFrame\":%.3f,"
       "\"startsAtMs\":%.3f}",
       position.play, position.revision, position.isPlaying ? "true" : "false", position.startFrame,
       position.startsAtMs);
   if (auto* meters = engine.meters()) {
-    std::printf(",\"levels\":{\"revision\":%u,\"peaks\":[", meters->revision);
+    std::fprintf(replies, ",\"levels\":{\"revision\":%u,\"peaks\":[", meters->revision);
     const char* separator = "";
     for (auto& channel : meters->channels) {
-      std::printf(
+      std::fprintf(
+      replies,
           "%s[%.5f,%.5f]", separator, channel.left.exchange(0), channel.right.exchange(0));
       separator = ",";
     }
-    std::printf("]}");
+    std::fprintf(replies, "]}");
   }
-  std::printf("}\n");
-  std::fflush(stdout);
+  std::fprintf(replies, "}\n");
+  std::fflush(replies);
 }
 
-void renderToStdout(Commands& commands, const std::vector<char>& payload) {
+void writeText(const std::string& text) {
+  for (const char letter : text) {
+    const auto code = static_cast<unsigned char>(letter);
+    if (letter == '"' || letter == '\\') std::fprintf(replies, "\\%c", letter);
+    else if (code < 0x20) std::fputc(' ', replies);
+    else std::fputc(letter, replies);
+  }
+}
+
+void writeBase64(const std::vector<char>& bytes) {
+  constexpr char DIGITS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  for (size_t at = 0; at < bytes.size(); at += 3) {
+    const size_t count = std::min<size_t>(3, bytes.size() - at);
+    uint32_t word = 0;
+    for (size_t index = 0; index < 3; index += 1) {
+      word = word << 8 | (index < count ? static_cast<unsigned char>(bytes[at + index]) : 0u);
+    }
+    for (size_t digit = 0; digit < 4; digit += 1) {
+      std::fputc(digit <= count ? DIGITS[word >> (18 - 6 * digit) & 63] : '=', replies);
+    }
+  }
+}
+
+void writePluginReports(Commands& commands) {
+  for (const auto& [id, problem, state] : commands.takePluginReports()) {
+    std::fprintf(replies, "{\"plugin\":{\"id\":%u,", id);
+    if (problem.empty()) {
+      std::fputs("\"state\":\"", replies);
+      writeBase64(state);
+    } else {
+      std::fputs("\"problem\":\"", replies);
+      writeText(problem);
+    }
+    std::fputs("\"}}\n", replies);
+  }
+  std::fflush(replies);
+}
+
+void renderToReplies(Commands& commands, const std::vector<char>& payload) {
   uint32_t frames = 0;
   if (!commands.engine() || payload.size() != sizeof(frames)) throw std::runtime_error("cannot render");
   std::memcpy(&frames, payload.data(), sizeof(frames));
@@ -73,57 +120,68 @@ void renderToStdout(Commands& commands, const std::vector<char>& payload) {
     engine.render(left.data(), right.data(), count, 0);
     for (int frame = 0; frame < count; frame += 1) {
       const float both[2] = {left[frame], right[frame]};
-      std::fwrite(both, sizeof(both), 1, stdout);
+      std::fwrite(both, sizeof(both), 1, replies);
     }
     engine.collect();
   }
 }
 
 int runLive(const std::string& outputName) {
+  // Used only on the main thread, where plugins insist on being too.
   Commands commands;
   std::unique_ptr<Output> output;
-  std::mutex mutex;
-  std::condition_variable ended;
-  bool isEnding = false;
+  int exitCode = 0;
 
-  // Everything outside the audio thread takes turns, so the engine sees one control thread.
-  std::thread status([&] {
-    std::unique_lock lock(mutex);
-    for (int count = 0; !ended.wait_for(lock, STATUS_INTERVAL, [&] { return isEnding; }); count += 1) {
-      auto* engine = commands.engine();
-      if (!engine) continue;
-      engine->collect();
-      if (output && count % STATUSES_PER_REFRESH == 0) output->refresh();
-      writeStatus(*engine);
+  const auto run = [&](Commands::Type type, const std::vector<char>& payload) {
+    commands.run(type, payload);
+    if (output || !commands.engine()) return;
+    auto& engine = *commands.engine();
+    const auto render = [&engine](float* left, float* right, int frames, double heardAtMs) {
+      engine.render(left, right, frames, heardAtMs);
+    };
+    output = outputName == "clock"
+                 ? openClock(engine.sampleRate(), render)
+                 : openSpeakers(engine.sampleRate(), outputName == "muted", render);
+  };
+
+  std::thread input([&] {
+    bool isEnding = false;
+    while (!isEnding) {
+      Commands::Type type;
+      std::vector<char> payload;
+      std::string problem;
+      try {
+        isEnding = !readMessage(type, payload);
+      } catch (const std::exception& error) {
+        problem = error.what();
+      }
+      runOnMain([&] {
+        try {
+          if (!isEnding && problem.empty()) run(type, payload);
+        } catch (const std::exception& error) {
+          problem = error.what();
+        }
+        if (!problem.empty()) {
+          std::fprintf(stderr, "composer-engine: %s\n", problem.c_str());
+          exitCode = 1;
+          isEnding = true;
+        }
+        if (isEnding) endMainLoop();
+      });
     }
   });
 
-  int exitCode = 0;
-  try {
-    Commands::Type type;
-    std::vector<char> payload;
-    while (readMessage(type, payload)) {
-      std::scoped_lock lock(mutex);
-      commands.run(type, payload);
-      if (output || !commands.engine()) continue;
-      auto& engine = *commands.engine();
-      const auto render = [&engine](float* left, float* right, int frames, double heardAtMs) {
-        engine.render(left, right, frames, heardAtMs);
-      };
-      output = outputName == "clock"
-                   ? openClock(engine.sampleRate(), render)
-                   : openSpeakers(engine.sampleRate(), outputName == "muted", render);
-    }
-  } catch (const std::exception& error) {
-    std::fprintf(stderr, "composer-engine: %s\n", error.what());
-    exitCode = 1;
-  }
-  {
-    std::scoped_lock lock(mutex);
-    isEnding = true;
-  }
-  ended.notify_all();
-  status.join();
+  int count = 0;
+  runMainLoop([&] {
+    auto* engine = commands.engine();
+    if (!engine) return;
+    engine->collect();
+    if (output && count % STATUSES_PER_REFRESH == 0) output->refresh();
+    count += 1;
+    writeStatus(*engine);
+    writePluginReports(commands);
+  });
+  input.join();
   output.reset();
   return exitCode;
 }
@@ -134,9 +192,13 @@ int runOffline() {
     Commands::Type type;
     std::vector<char> payload;
     while (readMessage(type, payload)) {
-      if (type == Commands::Type::RENDER) renderToStdout(commands, payload);
+      if (type == Commands::Type::RENDER) renderToReplies(commands, payload);
       else commands.run(type, payload);
+      for (const auto& report : commands.takePluginReports()) {
+        if (!report.problem.empty()) throw std::runtime_error(report.problem);
+      }
     }
+    std::fflush(replies);
     return 0;
   } catch (const std::exception& error) {
     std::fprintf(stderr, "composer-engine: %s\n", error.what());
@@ -148,6 +210,7 @@ int runOffline() {
 
 int main(int argc, char** argv) {
   const std::string option = argc == 2 ? argv[1] : "";
+  keepRepliesApart();
   if (option == "--offline") return runOffline();
   if (option == "--output=speakers" || option == "--output=muted" || option == "--output=clock") {
     return runLive(option.substr(9));

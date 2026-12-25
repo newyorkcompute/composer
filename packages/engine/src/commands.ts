@@ -10,12 +10,16 @@ const COMMANDS = [
   "play",
   "stop",
   "render",
+  "addPlugin",
+  "removePlugin",
+  "openPlugin",
 ] as const;
 
 const HEADER_BYTES = 8;
 /** Keeps each message small enough to pass between processes without holding up the window. */
 const MAX_SAMPLES_PER_MESSAGE = 1 << 20;
 const NO_GROUP = -1;
+const NO_PLUGIN = 0;
 
 type Field = readonly [type: "u32" | "i32" | "f32" | "f64", value: number];
 
@@ -29,10 +33,10 @@ const flag = (value: boolean): Field => u32(value ? 1 : 0);
 function message(
   command: (typeof COMMANDS)[number],
   fields: readonly Field[],
-  samples: Float32Array = new Float32Array(0),
+  rest: Float32Array | Uint8Array = new Uint8Array(0),
 ): Uint8Array {
   const fieldBytes = fields.reduce((sum, [type]) => sum + (type === "f64" ? 8 : 4), 0);
-  const bytes = new Uint8Array(HEADER_BYTES + fieldBytes + samples.byteLength);
+  const bytes = new Uint8Array(HEADER_BYTES + fieldBytes + rest.byteLength);
   const view = new DataView(bytes.buffer);
   view.setUint32(0, COMMANDS.indexOf(command), true);
   view.setUint32(4, bytes.length - HEADER_BYTES, true);
@@ -45,8 +49,15 @@ function message(
     at += type === "f64" ? 8 : 4;
   }
   // Every computer Composer runs on is little-endian, so samples are copied as they are.
-  bytes.set(new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength), at);
+  bytes.set(new Uint8Array(rest.buffer, rest.byteOffset, rest.byteLength), at);
   return bytes;
+}
+
+function concat(first: Uint8Array, second: Uint8Array): Uint8Array {
+  const joined = new Uint8Array(first.length + second.length);
+  joined.set(first);
+  joined.set(second, first.length);
+  return joined;
 }
 
 /** Writes what the engine is told to do, for an engine that runs at one sample rate. */
@@ -75,9 +86,30 @@ export class EngineCommands {
     return message("removeAudio", [u32(id)]);
   }
 
+  /**
+   * Loads a VST3 instrument, for tracks that name it. `state` is what the engine last reported for
+   * it. If it can't be loaded, the engine says so, and those tracks stay silent.
+   */
+  addPlugin(id: number, path: string, state: Uint8Array = new Uint8Array(0)): Uint8Array {
+    const pathBytes = new TextEncoder().encode(path);
+    return message("addPlugin", [u32(id), u32(pathBytes.length)], concat(pathBytes, state));
+  }
+
+  /** A score that still uses the plugin keeps it until the next one. */
+  removePlugin(id: number): Uint8Array {
+    return message("removePlugin", [u32(id)]);
+  }
+
+  /** Shows the plugin's own window. */
+  openPlugin(id: number, title: string): Uint8Array {
+    const titleBytes = new TextEncoder().encode(title);
+    return message("openPlugin", [u32(id), u32(titleBytes.length)], titleBytes);
+  }
+
   /** Playback carries on from the same beat in the new score. */
   setScore(score: EngineScore): Uint8Array {
     const { cycle, groupGains, tracks, regions } = score;
+    const notes = score.notes.toSorted((a, b) => a.startSeconds - b.startSeconds);
     return message("setScore", [
       u32(score.revision),
       this.frames(score.secondsPerBeat),
@@ -92,7 +124,12 @@ export class EngineCommands {
       u32(groupGains.length),
       ...groupGains.map(f32),
       u32(tracks.length),
-      ...tracks.flatMap(({ gain, pan, group }) => [f32(gain), f32(pan), i32(group ?? NO_GROUP)]),
+      ...tracks.flatMap(({ gain, pan, group, pluginId }) => [
+        f32(gain),
+        f32(pan),
+        i32(group ?? NO_GROUP),
+        u32(pluginId ?? NO_PLUGIN),
+      ]),
       ...this.clicks(score.clicks),
       u32(regions.length),
       ...regions.flatMap((region) => [
@@ -105,6 +142,14 @@ export class EngineCommands {
         f32(region.initialGain),
         u32(region.points.length),
         ...region.points.flatMap(({ atSeconds, gain }) => [this.frames(atSeconds), f32(gain)]),
+      ]),
+      u32(notes.length),
+      ...notes.flatMap((note) => [
+        i32(note.track),
+        this.frames(note.startSeconds),
+        this.frames(note.startSeconds + note.durationSeconds),
+        i32(note.pitch),
+        f32(note.velocity),
       ]),
     ]);
   }
