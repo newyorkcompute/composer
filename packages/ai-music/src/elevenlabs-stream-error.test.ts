@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
-import { parseDetailedStreamProviderError } from "./music-detailed-stream-provider-error";
+import { parseDetailedStreamProviderError } from "./elevenlabs-stream-error";
 
 const API_KEY = "sk-test-api-key-1234567890";
 
-describe("music-detailed-stream-provider-error", () => {
+describe("elevenlabs-stream-error", () => {
   it("extracts allowlisted provider error fields from nested payloads", () => {
     const correctedPlan = createGenerationCompositionPlan([
       {
