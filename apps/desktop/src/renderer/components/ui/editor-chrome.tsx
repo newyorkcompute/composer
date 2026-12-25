@@ -102,6 +102,10 @@ function TrackDevicesButton({
   );
 }
 
+function TrackPluginButton({ className, ...props }: EditorChromeButtonProps) {
+  return <UiButton className={cn("editor-track-plugin-btn", className)} {...props} />;
+}
+
 function TrackVolumeControl({
   dragging = false,
   className,
@@ -147,6 +151,7 @@ export {
   EditorButton,
   trackHeaderClassName,
   TrackDevicesButton,
+  TrackPluginButton,
   TrackMixButton,
   TrackPanControl,
   TrackVolumeControl,

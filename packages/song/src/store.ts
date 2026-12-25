@@ -57,6 +57,7 @@ import {
 import { isAutomationTarget } from "./automation-targets";
 import type {
   HistoryEntry,
+  MidiTrack,
   PreviewTake,
   Project,
   ProjectPatch,
@@ -221,19 +222,14 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
 
     case "SET_TRACK_INSTRUMENT": {
       if (!isInstrumentId(action.instrumentId)) return state;
-      const track = state.committed.tracks.find((t) => t.id === action.trackId);
-      if (!track || track.kind !== "midi" || track.instrumentId === action.instrumentId) {
-        return state;
-      }
-      return withCommitted(state, (project) => ({
-        ...project,
-        tracks: project.tracks.map((t) =>
-          t.id === action.trackId && t.kind === "midi"
-            ? { ...t, instrumentId: action.instrumentId }
-            : t,
-        ),
-      }));
+      return withMidiTrack(state, action.trackId, ({ plugin, ...track }) =>
+        plugin || track.instrumentId !== action.instrumentId
+          ? { ...track, instrumentId: action.instrumentId }
+          : null,
+      );
     }
+    case "SET_TRACK_PLUGIN":
+      return withMidiTrack(state, action.trackId, (track) => ({ ...track, plugin: action.plugin }));
 
     case "START_PREVIEW":
       return {
@@ -709,6 +705,21 @@ export function getActiveTake(state: ProjectStore): PreviewTake | null {
 /** Visible preview patches plus commit-only patches applied together on Apply. */
 export function patchesForPreviewApply(take: PreviewTake): readonly ProjectPatch[] {
   return [...take.patches, ...(take.commitOnlyPatches ?? [])];
+}
+
+/** `change` returns null to leave the track as it is. */
+function withMidiTrack(
+  state: ProjectStore,
+  trackId: string,
+  change: (track: MidiTrack) => MidiTrack | null,
+): ProjectStore {
+  const track = state.committed.tracks.find(({ id }) => id === trackId);
+  const changed = track?.kind === "midi" ? change(track) : null;
+  if (!changed) return state;
+  return withCommitted(state, (project) => ({
+    ...project,
+    tracks: project.tracks.map((other) => (other === track ? changed : other)),
+  }));
 }
 
 function withCommitted(

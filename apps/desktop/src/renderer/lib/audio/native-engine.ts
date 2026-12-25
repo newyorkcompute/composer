@@ -1,4 +1,9 @@
-import { EngineCommands, type EngineRegion, type EngineStatus } from "@composer/engine";
+import {
+  EngineCommands,
+  type EngineRegion,
+  type EngineStatus,
+  type PluginReport,
+} from "@composer/engine";
 import { barsToBeats, type Project } from "@composer/song";
 import * as Tone from "tone";
 import { clampBeat } from "@/lib/editor/zoom";
@@ -18,8 +23,10 @@ import {
 } from "./meter-levels";
 import { renderMetronomeClick } from "./metronome-click";
 import { NativeAudioLibrary } from "./native-audio-library";
+import { NativePluginRack } from "./native-plugin-rack";
 import { nativeAudioEvents, nativeClicks, nativeRegion, nativeSongSettings } from "./native-score";
 import type { CycleBeatRange } from "./playback-cycle";
+import { plugins } from "./plugins";
 import { clipResource, type ClipAudioFields } from "./playback-resources";
 import { normalizeActiveCycleRange, resolveActivePlaybackStartBeat } from "./playback-schedule";
 import {
@@ -29,6 +36,12 @@ import {
 } from "./playback-timeline";
 
 type Host = ComposerDesktopApi["nativeEngine"];
+export interface NativeEngineListeners {
+  /** The engine ended. Gets the beat to carry on from in another one. */
+  onFailure: (beat: number) => void;
+  onPluginReport: (trackId: string, pluginName: string, report: PluginReport) => void;
+}
+
 type Regions = readonly Omit<EngineRegion, "track">[];
 
 /** Clips that start sooner than this have to be ready before playback starts. */
@@ -48,6 +61,7 @@ interface Session {
   commands: EngineCommands;
   sampleRate: number;
   library: NativeAudioLibrary;
+  rack: NativePluginRack;
   clicks: { pulse: number; accent: number } | null;
   scores: Map<number, SentScore>;
   /** What each clip last played, to carry on with while its new audio loads. */
@@ -78,6 +92,8 @@ export class NativeEngine {
   /** Whether the engine was told to play, so that it needs every change from then on. */
   private isStarted = false;
   private isSyncQueued = false;
+  /** Its plugin's window opens as soon as the plugin is there. */
+  private trackToOpen: string | null = null;
   private timeline: PlaybackTimeline | null = null;
   /** When the timeline's start is heard, on the `performance.now()` clock. */
   private startHeardAtMs = 0;
@@ -86,12 +102,12 @@ export class NativeEngine {
   private peaks = new Map<string, readonly [number, number]>();
   private meters = new Map<string, MeterBallisticsState>();
 
-  /** `onFailure` gets the beat to carry on from in another engine. */
   constructor(
     private readonly host: Host,
-    private readonly onFailure: (beat: number) => void,
+    private readonly on: NativeEngineListeners,
   ) {
     host.onStatus((status) => this.handleStatus(status));
+    host.onPlugin((report) => this.handlePluginReport(report));
     host.onExit(() => this.handleExit());
   }
 
@@ -133,6 +149,20 @@ export class NativeEngine {
     this.sync();
   }
 
+  /** While nothing plays, plugins still have to follow the song, for their windows. */
+  loadPlugins(project: Project): void {
+    if (this.session && !(this.session.rack.isEmpty && this.trackToOpen === null)) {
+      this.loadProject(project);
+    }
+  }
+
+  /** Show the window of the plugin that the track uses, now or in the next version of the song. */
+  openPlugin(project: Project, trackId: string): void {
+    this.session ??= this.startSession();
+    this.trackToOpen = trackId;
+    this.loadProject(project);
+  }
+
   setCycleConfig(cycleEnabled: boolean, cycleRange: CycleBeatRange | null): void {
     this.cycleEnabled = cycleEnabled;
     this.cycleRange = cycleRange;
@@ -171,6 +201,7 @@ export class NativeEngine {
 
     // The song or the cycle may have changed while loading.
     this.startBeat = this.resolveStart(clampBeat(this.startBeat, this.endBeat));
+    session.rack.follow(this.project);
     this.sendScore(session);
     const secondsPerBeat = 60 / this.project.tempo;
     this.send(
@@ -284,6 +315,11 @@ export class NativeEngine {
       commands,
       sampleRate,
       library,
+      rack: new NativePluginRack(
+        commands,
+        (message) => this.send(message),
+        (name) => plugins.find(name),
+      ),
       clicks: null,
       scores: new Map(),
       regions: new Map(),
@@ -299,6 +335,7 @@ export class NativeEngine {
       ),
     );
     session.clicks = { pulse: pulse!, accent: accent! };
+    this.sync();
     this.checkWaiting();
   }
 
@@ -319,10 +356,22 @@ export class NativeEngine {
     this.isSyncQueued = true;
     queueMicrotask(() => {
       this.isSyncQueued = false;
-      if (!this.isRequested || !this.session) return;
-      this.wantAudio(this.session);
-      if (this.isStarted) this.sendScore(this.session);
+      const { session } = this;
+      if (!session || !this.project) return;
+      if (this.isRequested) this.wantAudio(session);
+      session.rack.follow(this.project);
+      // Plugins sound without playback too, from the keyboard in their window.
+      if (this.isStarted || !session.rack.isEmpty) this.sendScore(session);
+      this.openWantedPlugin(session);
     });
+  }
+
+  private openWantedPlugin({ commands, rack }: Session): void {
+    const track = this.project?.tracks.find(({ id }) => id === this.trackToOpen);
+    const pluginId = track && rack.idOf(track.id);
+    if (pluginId === undefined) return;
+    this.trackToOpen = null;
+    this.send(commands.openPlugin(pluginId, track!.name));
   }
 
   /** The clips from the playhead on come first, then the ones before it, then other takes. */
@@ -359,7 +408,9 @@ export class NativeEngine {
       this.cycleRange,
       this.endBeat,
     );
-    const settings = nativeSongSettings(project, this.endBeat, cycleRange);
+    const settings = nativeSongSettings(project, this.endBeat, cycleRange, (trackId) =>
+      session.rack.idOf(trackId),
+    );
     const { secondsPerBeat } = settings;
 
     this.updateRegions(session, project, secondsPerBeat);
@@ -390,6 +441,7 @@ export class NativeEngine {
     // Also what a silenced clip last played, since it can come back at any time.
     const kept = [...session.regions.values()].flatMap(({ regions }) => regions);
     session.library.prune(new Set(kept.map(({ audioId }) => audioId)));
+    session.rack.prune();
   }
 
   /** A clip whose new audio is still loading keeps its old sound, unless the tempo changed. */
@@ -439,12 +491,17 @@ export class NativeEngine {
     this.checkWaiting();
   }
 
+  private handlePluginReport(report: PluginReport): void {
+    const user = this.session?.rack.handleReport(report);
+    if (user) this.on.onPluginReport(user.trackId, user.name, report);
+  }
+
   private handleExit(): void {
     const wasActive = this.isRequested;
     const beat = this.getCurrentBeat();
     this.session = null;
     this.halt();
-    if (wasActive) this.onFailure(beat);
+    if (wasActive) this.on.onFailure(beat);
   }
 
   private until(isReady: () => boolean): Promise<void> {

@@ -1,16 +1,24 @@
 import type { EngineClick, EngineRegion, EngineScore } from "@composer/engine";
 import type { Project } from "@composer/song";
 import { activeInserts } from "@composer/song/track-inserts";
-import { buildBounceSchedule, type BounceAudioEvent } from "./bounce-schedule";
+import { buildBounceSchedule, type BounceAudioEvent, type BounceSchedule } from "./bounce-schedule";
 import { metronomeClicksInWindow } from "./metronome-schedule";
 import type { CycleBeatRange } from "./playback-cycle";
 import { isTrackAudible } from "./track-audible";
 
-/** Whether the native engine can play all that is heard: so far clips, volume, pan and groups. */
-export function canPlayNatively(project: Project): boolean {
+/**
+ * Whether the native engine can play all that is heard: so far clips, notes for plugins, volume,
+ * pan and groups.
+ */
+export function canPlayNatively(project: Project, hasPlugin: (name: string) => boolean): boolean {
   const { channels, groups, sharedEffects, masterInserts, midiEvents } = buildBounceSchedule(project);
+  const pluginTrackIds = new Set(
+    project.tracks.flatMap((track) =>
+      track.kind === "midi" && track.plugin && hasPlugin(track.plugin.name) ? [track.id] : [],
+    ),
+  );
   return (
-    midiEvents.length === 0 &&
+    midiEvents.every(({ trackId }) => pluginTrackIds.has(trackId)) &&
     sharedEffects.length === 0 &&
     [...channels, ...groups, { inserts: masterInserts }].every(
       ({ inserts }) => activeInserts(inserts).length === 0,
@@ -22,15 +30,34 @@ export function canPlayNatively(project: Project): boolean {
 }
 
 /** Asked for several times for each version of a song. */
-const eventsByProject = new WeakMap<Project, readonly BounceAudioEvent[]>();
+const schedules = new WeakMap<Project, BounceSchedule>();
 
-/** Every stretch of audio in the song, also on muted tracks, which can be unmuted at any time. */
-export function nativeAudioEvents(project: Project): readonly BounceAudioEvent[] {
-  const known = eventsByProject.get(project);
+/** All of the song, also on muted tracks, which can be unmuted at any time. */
+function fullSchedule(project: Project): BounceSchedule {
+  const known = schedules.get(project);
   if (known) return known;
-  const { audioEvents } = buildBounceSchedule(project, { ignoreMixAudibility: true });
-  eventsByProject.set(project, audioEvents);
-  return audioEvents;
+  const schedule = buildBounceSchedule(project, { ignoreMixAudibility: true });
+  schedules.set(project, schedule);
+  return schedule;
+}
+
+/** Every stretch of audio in the song. */
+export function nativeAudioEvents(project: Project): readonly BounceAudioEvent[] {
+  return fullSchedule(project).audioEvents;
+}
+
+/** The notes of the tracks that play through a plugin. */
+function nativeNotes(project: Project, pluginIdOf: (trackId: string) => number | undefined) {
+  const trackIndexes = new Map(project.tracks.map(({ id }, index) => [id, index]));
+  return fullSchedule(project)
+    .midiEvents.filter(({ trackId }) => pluginIdOf(trackId) !== undefined)
+    .map(({ trackId, startSeconds, durationSeconds, pitch, velocity }) => ({
+      track: trackIndexes.get(trackId)!,
+      startSeconds,
+      durationSeconds,
+      pitch,
+      velocity,
+    }));
 }
 
 /** The same start, cuts and fades that `startPlaybackSource` is given, but for a whole region. */
@@ -73,6 +100,7 @@ export function nativeSongSettings(
   project: Project,
   endBeat: number,
   cycle: CycleBeatRange | null,
+  pluginIdOf: (trackId: string) => number | undefined,
 ): Omit<EngineScore, "revision" | "regions" | "isMetronomeOn" | "pulseAudioId" | "accentAudioId"> {
   const secondsPerBeat = 60 / project.tempo;
   return {
@@ -90,9 +118,10 @@ export function nativeSongSettings(
         gain: isTrackAudible(track, project) ? track.volume : 0,
         pan: track.pan,
         group: group === -1 ? null : group,
+        pluginId: pluginIdOf(track.id),
       };
     }),
-    notes: [],
+    notes: nativeNotes(project, pluginIdOf),
     clicks: nativeClicks(project, endBeat),
   };
 }

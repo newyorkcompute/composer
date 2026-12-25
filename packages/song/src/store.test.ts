@@ -12,10 +12,11 @@ import {
   resolveProject,
 } from "./store";
 import {
+  duplicateTrack,
   projectPlaybackContentLoadKey,
   projectPlaybackMixLoadKey,
 } from "./helpers";
-import { DEFAULT_AUDIO_CLIP_FIELDS } from "./types";
+import { DEFAULT_AUDIO_CLIP_FIELDS, type MidiTrack, type ProjectStore } from "./types";
 import { createDefaultTrackInserts } from "./track-inserts";
 import { createDefaultTrackAutomation } from "./track-automation";
 
@@ -112,6 +113,23 @@ describe("projectReducer", () => {
     if (bass?.kind === "midi") {
       expect(bass.instrumentId).toBe("piano");
     }
+  });
+
+  it("gives a track a plugin until it gets a built-in instrument, and keeps it in a copy", () => {
+    const plugin = { name: "Serum", state: "c291bmQ=" };
+    const bass = (store: ProjectStore) =>
+      store.committed.tracks.find((track) => track.id === "trk-bass") as MidiTrack;
+    const before = createInitialStore();
+    const { instrumentId } = bass(before);
+    const chosen = projectReducer(before, { type: "SET_TRACK_PLUGIN", trackId: "trk-bass", plugin });
+    expect(bass(chosen)).toMatchObject({ plugin, instrumentId });
+    expect(duplicateTrack(bass(chosen), { includeContent: false })).toMatchObject({ plugin });
+    const back = projectReducer(chosen, {
+      type: "SET_TRACK_INSTRUMENT",
+      trackId: "trk-bass",
+      instrumentId,
+    });
+    expect(bass(back).plugin).toBeUndefined();
   });
 
   it("ignores invalid instrument ids", () => {

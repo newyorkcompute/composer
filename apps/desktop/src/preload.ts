@@ -1,4 +1,4 @@
-import type { EngineStatus } from "@composer/engine";
+import type { EngineStatus, PluginReport } from "@composer/engine";
 import { contextBridge, ipcRenderer } from "electron";
 
 import {
@@ -137,6 +137,14 @@ const api: ComposerDesktopApi = {
       return () =>
         ipcRenderer.removeListener(IPC_CHANNELS.nativeEngineStatus, wrapped);
     },
+    onPlugin: (listener) => {
+      const wrapped = (_event: Electron.IpcRendererEvent, report: PluginReport) =>
+        listener(report);
+      ipcRenderer.on(IPC_CHANNELS.nativeEnginePlugin, wrapped);
+      return () =>
+        ipcRenderer.removeListener(IPC_CHANNELS.nativeEnginePlugin, wrapped);
+    },
+    listPlugins: () => ipcRenderer.invoke(IPC_CHANNELS.nativeEngineListPlugins),
     onExit: (listener) => {
       const wrapped = () => listener();
       ipcRenderer.on(IPC_CHANNELS.nativeEngineExit, wrapped);

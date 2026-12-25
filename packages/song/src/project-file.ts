@@ -46,6 +46,8 @@ export const MAX_PITCH_SEMITONES = 24;
 export const MAX_CLIPS_PER_TRACK = 1024;
 export const MAX_NOTES_PER_CLIP = 10_000;
 export const MAX_PROJECT_TRACKS = 256;
+/** Some plugins keep their samples in there. */
+const MAX_PLUGIN_STATE_LENGTH = 1 << 26;
 
 const idSchema = z.string().trim().min(1).max(128);
 const nameSchema = z.string().trim().min(1).max(200);
@@ -310,10 +312,16 @@ const legacyV10TrackSchema = z.discriminatedUnion("kind", [
   legacyV10AudioTrackSchema,
 ]);
 
+const trackPluginSchema = z.object({
+  name: nameSchema,
+  state: z.base64().max(MAX_PLUGIN_STATE_LENGTH).optional(),
+});
+
 export const midiTrackSchema = currentTrackBaseSchema.extend({
   kind: z.literal("midi"),
   clips: z.array(midiClipSchema).max(1024),
   instrumentId: instrumentIdSchema,
+  plugin: trackPluginSchema.optional(),
 });
 
 const legacyV9MidiTrackSchema = legacyV9TrackBaseSchema.extend({

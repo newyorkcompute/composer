@@ -1,13 +1,21 @@
 // @vitest-environment jsdom
 import "../../../../test/setup-react";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createAgent } from "@ui-sdk/react/agent";
+import type { MidiTrack } from "@composer/song";
 import { describe, expect, it, vi } from "vitest";
+import { plugins } from "@/lib/audio/plugins";
 import { TrackRow } from "./TrackRow";
 import { createMidiTrackFixture } from "./track-insert-test-fixtures";
 
 const agent = createAgent();
+
+const openTrackPlugin = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/audio/audio-engine", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  openTrackPlugin,
+}));
 
 vi.mock("@/hooks/useArrangementSession", () => ({
   useArrangementSession: () => ({ snapMode: "1/16" as const }),
@@ -27,7 +35,7 @@ function renderTrackRow(
   const onOpenTrack = vi.fn();
   const track = overrides.track ?? createMidiTrackFixture();
 
-  const view = render(
+  const row = (changes: typeof overrides) => (
     <TrackRow
       track={track}
       index={0}
@@ -44,10 +52,13 @@ function renderTrackRow(
       automationUi={automationHidden}
       project={projectFixture}
       {...overrides}
-    />,
+      {...changes}
+    />
   );
+  const view = render(row({}));
+  const rerenderWith = (changes: typeof overrides) => view.rerender(row(changes));
 
-  return { dispatch, onSelectTrack, onOpenTrack, track, ...view };
+  return { dispatch, onSelectTrack, onOpenTrack, track, rerenderWith, ...view };
 }
 
 describe("TrackRowContextMenu", () => {
@@ -194,6 +205,33 @@ describe("TrackRowContextMenu", () => {
       trackId: track.id,
       instrumentId: "drum-kit",
     });
+  });
+
+  it("offers installed plugins, opens the chosen one, and shows one that is missing", async () => {
+    plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3" }]);
+    const user = userEvent.setup();
+    const { dispatch, track, rerenderWith } = renderTrackRow({ trackRowHeight: 80 });
+    await user.click(screen.getByRole("combobox", { name: `${track.name} instrument` }));
+    await user.click(await screen.findByRole("option", { name: "Serum" }));
+    expect(dispatch).toHaveBeenCalledWith({
+      type: "SET_TRACK_PLUGIN",
+      trackId: track.id,
+      plugin: { name: "Serum" },
+    });
+    expect(openTrackPlugin).toHaveBeenCalledExactlyOnceWith(track.id);
+
+    rerenderWith({ track: { ...track, plugin: { name: "Serum" } } as MidiTrack });
+    await user.click(screen.getByRole("button", { name: `Open Serum for ${track.name}` }));
+    expect(openTrackPlugin).toHaveBeenCalledTimes(2);
+
+    const trackRow = screen.getByRole("group", { name: `${track.name} track` });
+    await user.pointer({ target: trackRow, keys: "[MouseRight]" });
+    await user.click(await screen.findByRole("menuitem", { name: "Open Serum" }));
+    expect(openTrackPlugin).toHaveBeenCalledTimes(3);
+
+    act(() => plugins.setAvailable([]));
+    expect(screen.queryByRole("button", { name: /^Open Serum/ })).toBeNull();
+    expect(screen.getByRole("combobox")).toHaveTextContent("Serum (not available)");
   });
 
   it("exposes the track context menu to the UI SDK agent", async () => {

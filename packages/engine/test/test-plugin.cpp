@@ -103,9 +103,13 @@ class TestPlugin final : public Component, public AudioProcessor, public Control
   float held_[128] = {};
 };
 
-class TestFactory : public Factory {
+class TestFactory : public Factory2 {
  public:
-  Result queryInterface(const Id, void**) override { return NO_INTERFACE; }
+  Result queryInterface(const Id id, void** object) override {
+    const bool isKnown = Factory2::ID.is(id);
+    *object = isKnown ? this : nullptr;
+    return isKnown ? OK : NO_INTERFACE;
+  }
   uint32_t addRef() override { return 1; }
   uint32_t release() override { return 1; }
   Result getFactoryInfo(FactoryInfo*) override { return FALSE_RESULT; }
@@ -116,6 +120,11 @@ class TestFactory : public Factory {
     std::strcpy(info->category, "Audio Module Class");
     std::strcpy(info->name, "Composer test");
     return OK;
+  }
+  Result getClassInfo2(int32_t index, ClassInfo2* info) override {
+    *info = {};
+    std::strcpy(info->subCategories, "Instrument|Synth");
+    return getClassInfo(index, info);
   }
   Result createInstance(const char*, const char*, void** object) override {
     *object = static_cast<Component*>(new TestPlugin);

@@ -732,6 +732,20 @@ describe("project file document schema", () => {
     expect(unused!.inserts).toEqual([]);
   });
 
+  it("round-trips a plugin with its settings, and refuses settings that aren't base64", () => {
+    const state = "c291bmQ=";
+    const tracks = DEMO_PROJECT.tracks.map((track) =>
+      track.kind === "midi" ? { ...track, plugin: { name: "Serum", state } } : track,
+    );
+    const saved = JSON.stringify(createProjectFileDocument({ ...DEMO_PROJECT, tracks }));
+    expect(safeParseProjectFile(JSON.parse(saved))).toMatchObject({
+      success: true,
+      data: { project: { tracks } },
+    });
+    const damaged = JSON.parse(saved.replaceAll(state, "not base64!"));
+    expect(safeParseProjectFile(damaged).success).toBe(false);
+  });
+
   it("round-trips devices and their order", () => {
     const inserts = [
       { ...createTrackInsert("reverb"), wet: 0.35 },

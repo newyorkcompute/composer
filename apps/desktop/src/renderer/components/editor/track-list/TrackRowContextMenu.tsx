@@ -17,9 +17,92 @@ import {
   INSTRUMENT_CATEGORIES,
   INSTRUMENT_CATEGORY_LABELS,
   INSTRUMENTS,
-  type InstrumentId,
 } from "@composer/song/instruments";
-import type { StoreAction, Track } from "@composer/song";
+import { useTrackPlugins } from "@/hooks/useTrackPlugins";
+import type { MidiTrack, StoreAction, Track } from "@composer/song";
+
+/** Brings the current choice into view when the menu opens. */
+function scrollIntoView(node: HTMLElement | null) {
+  if (node) requestAnimationFrame(() => node.scrollIntoView({ block: "nearest" }));
+}
+
+function ReassignMenu({
+  track,
+  dispatch,
+}: {
+  track: MidiTrack;
+  dispatch: (action: StoreAction) => void;
+}) {
+  const { options, choose } = useTrackPlugins(track, dispatch);
+  const groups = [
+    {
+      label: "Plugins",
+      items: options.map(({ name, label }) => ({
+        value: `plugin-${name}`,
+        label,
+        isCurrent: track.plugin?.name === name,
+        onSelect: () => choose(name),
+      })),
+    },
+    ...INSTRUMENT_CATEGORIES.map((category) => ({
+      label: INSTRUMENT_CATEGORY_LABELS[category],
+      items: INSTRUMENTS.filter((instrument) => instrument.category === category).map(
+        ({ id, label }) => ({
+          value: `instrument-${id}`,
+          label,
+          isCurrent: !track.plugin && track.instrumentId === id,
+          onSelect: () =>
+            dispatch({ type: "SET_TRACK_INSTRUMENT", trackId: track.id, instrumentId: id }),
+        }),
+      ),
+    })),
+  ].filter(({ items }) => items.length > 0);
+
+  return (
+    <MenuSubContent
+      editor="track"
+      aria-label={`Reassign ${track.name}`}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      {groups.map(({ label, items }) => (
+        <MenuGroup key={label}>
+          <MenuGroupLabel>{label}</MenuGroupLabel>
+          {items.map((item) => (
+            <MenuItem
+              key={item.value}
+              value={item.value}
+              compact
+              disabled={track.locked}
+              ref={item.isCurrent ? scrollIntoView : undefined}
+              onSelect={item.onSelect}
+            >
+              <span className="editor-track-menu-check" aria-hidden>
+                {item.isCurrent ? <Check size={12} strokeWidth={2.5} /> : null}
+              </span>
+              {item.label}
+            </MenuItem>
+          ))}
+        </MenuGroup>
+      ))}
+    </MenuSubContent>
+  );
+}
+
+function OpenPluginItem({
+  track,
+  dispatch,
+}: {
+  track: MidiTrack;
+  dispatch: (action: StoreAction) => void;
+}) {
+  const { openCurrent } = useTrackPlugins(track, dispatch);
+  if (!openCurrent) return null;
+  return (
+    <MenuItem value="open-plugin" compact onSelect={openCurrent}>
+      Open {track.plugin!.name}
+    </MenuItem>
+  );
+}
 
 export type TrackRowContextMenuProps = {
   track: Track;
@@ -55,57 +138,14 @@ export function TrackRowContextMenu({
       aria-label={`${track.name} track actions`}
       onContextMenu={(event) => event.preventDefault()}
     >
+      {track.kind === "midi" ? <OpenPluginItem track={track} dispatch={dispatch} /> : null}
       <MenuSub>
         <MenuSubTrigger disabled={!canReassign}>
           <span>Reassign Track</span>
           <ChevronRight className="editor-track-menu-chevron" aria-hidden />
         </MenuSubTrigger>
         {track.kind === "midi" ? (
-          <MenuSubContent
-            editor="track"
-            aria-label={`Reassign ${track.name}`}
-            onContextMenu={(event) => event.preventDefault()}
-          >
-            {INSTRUMENT_CATEGORIES.map((category) => (
-              <MenuGroup key={category}>
-                <MenuGroupLabel>{INSTRUMENT_CATEGORY_LABELS[category]}</MenuGroupLabel>
-                {INSTRUMENTS.filter((instrument) => instrument.category === category).map(
-                  (instrument) => (
-                    <MenuItem
-                      key={instrument.id}
-                      value={`instrument-${instrument.id}`}
-                      compact
-                      disabled={track.locked}
-                      ref={
-                        track.instrumentId === instrument.id
-                          ? (node: HTMLElement | null) => {
-                              if (!node) return;
-                              requestAnimationFrame(() => {
-                                node.scrollIntoView({ block: "nearest" });
-                              });
-                            }
-                          : undefined
-                      }
-                      onSelect={() => {
-                        dispatch({
-                          type: "SET_TRACK_INSTRUMENT",
-                          trackId: track.id,
-                          instrumentId: instrument.id as InstrumentId,
-                        });
-                      }}
-                    >
-                      <span className="editor-track-menu-check" aria-hidden>
-                        {track.instrumentId === instrument.id ? (
-                          <Check size={12} strokeWidth={2.5} />
-                        ) : null}
-                      </span>
-                      {instrument.label}
-                    </MenuItem>
-                  ),
-                )}
-              </MenuGroup>
-            ))}
-          </MenuSubContent>
+          <ReassignMenu track={track} dispatch={dispatch} />
         ) : null}
       </MenuSub>
       <MenuSeparator />

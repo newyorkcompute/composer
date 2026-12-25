@@ -33,9 +33,9 @@ import type {
 } from "./mcp";
 import type { Project } from "@composer/song";
 import type { SyncPreviewManifestInput } from "./preview-manifest";
-import type { EngineStatus } from "@composer/engine";
+import type { EngineStatus, PluginReport } from "@composer/engine";
 import type { Appearance } from "./appearance";
-import type { NativeEngineSetting } from "./native-engine";
+import type { InstalledPlugin, NativeEngineSetting } from "./native-engine";
 import type { InterfaceSize } from "./interface-size";
 import type { ProjectsFolderStatus } from "./projects-folder";
 import type { ProjectViewState } from "./project-view-state";
@@ -124,6 +124,8 @@ export const IPC_CHANNELS = {
   nativeEngineSend: "native-engine:send",
   nativeEngineStatus: "native-engine:status",
   nativeEngineExit: "native-engine:exit",
+  nativeEnginePlugin: "native-engine:plugin",
+  nativeEngineListPlugins: "native-engine:list-plugins",
   projectOpen: "project:open",
   projectSave: "project:save",
   projectSaveAs: "project:save-as",
@@ -385,6 +387,9 @@ export interface ComposerDesktopApi {
     /** Passes on a message from `EngineCommands`. */
     send(message: Uint8Array): Promise<void>;
     onStatus(listener: (status: EngineStatus) => void): () => void;
+    /** Something happened to a plugin that `EngineCommands` added. */
+    onPlugin(listener: (report: PluginReport) => void): () => void;
+    listPlugins(): Promise<InstalledPlugin[]>;
     /** The engine crashed or could not start. */
     onExit(listener: () => void): () => void;
   };

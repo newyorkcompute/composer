@@ -25,6 +25,7 @@ const RENDERER_PUSH_CHANNELS = new Set<string>([
   IPC_CHANNELS.menuCommand,
   IPC_CHANNELS.nativeEngineStatus,
   IPC_CHANNELS.nativeEngineExit,
+  IPC_CHANNELS.nativeEnginePlugin,
   IPC_CHANNELS.projectOpened,
   IPC_CHANNELS.previewDiscardedByMain,
   IPC_CHANNELS.requestSaveBeforeClose,

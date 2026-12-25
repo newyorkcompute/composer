@@ -95,13 +95,13 @@ void writeBase64(const std::vector<char>& bytes) {
 }
 
 void writePluginReports(Commands& commands) {
-  for (const auto& [id, problem, state] : commands.takePluginReports()) {
+  for (const auto& [id, problem, isLoaded, state] : commands.takePluginReports()) {
     std::fprintf(replies, "{\"plugin\":{\"id\":%u,", id);
     if (problem.empty()) {
       std::fputs("\"state\":\"", replies);
       writeBase64(state);
     } else {
-      std::fputs("\"problem\":\"", replies);
+      std::fprintf(replies, "\"isLoaded\":%s,\"problem\":\"", isLoaded ? "true" : "false");
       writeText(problem);
     }
     std::fputs("\"}}\n", replies);
@@ -206,15 +206,27 @@ int runOffline() {
   }
 }
 
+/// Answers with the exit code, since that is also how a crash shows.
+int isInstrument(const std::string& path) {
+  try {
+    return isInstrumentPlugin(path) ? 0 : 1;
+  } catch (const std::exception& error) {
+    std::fprintf(stderr, "composer-engine: %s\n", error.what());
+    return 1;
+  }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
-  const std::string option = argc == 2 ? argv[1] : "";
+  const std::string option = argc > 1 ? argv[1] : "";
   keepRepliesApart();
+  if (option == "--is-instrument" && argc == 3) return isInstrument(argv[2]);
   if (option == "--offline") return runOffline();
   if (option == "--output=speakers" || option == "--output=muted" || option == "--output=clock") {
     return runLive(option.substr(9));
   }
-  std::fprintf(stderr, "usage: composer-engine --output=speakers|muted|clock or --offline\n");
+  std::fprintf(stderr, "usage: composer-engine --output=speakers|muted|clock or --offline\n"
+               "       composer-engine --is-instrument PLUGIN\n");
   return 2;
 }

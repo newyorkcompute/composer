@@ -197,9 +197,18 @@ export type ChannelMix = Partial<
   Pick<TrackBase, "volume" | "pan" | "inserts" | "automation" | "sends">
 >;
 
+/** An instrument from outside Composer, such as a VST3 plugin. */
+export interface TrackPlugin {
+  name: string;
+  /** All its settings, as base64 that only the plugin understands. Without it, it sounds as it comes. */
+  state?: string;
+}
+
 export interface MidiTrack extends TrackBase {
   kind: "midi";
+  /** Also plays the notes where the plugin can't. */
   instrumentId: InstrumentId;
+  plugin?: TrackPlugin;
   clips: readonly MidiClip[];
 }
 
@@ -394,7 +403,9 @@ export type StoreAction =
   | { type: "SET_TRACK_VOLUME"; trackId: TrackId; volume: number }
   | { type: "SET_TRACK_PAN"; trackId: TrackId; pan: number }
   | { type: "SET_MASTER_VOLUME"; volume: number }
+  /** Takes the place of the track's plugin, if any. */
   | { type: "SET_TRACK_INSTRUMENT"; trackId: TrackId; instrumentId: InstrumentId }
+  | { type: "SET_TRACK_PLUGIN"; trackId: TrackId; plugin: TrackPlugin }
   | { type: "START_PREVIEW"; transaction: PreviewTransaction }
   | { type: "MERGE_PREVIEW"; transaction: PreviewTransaction }
   | { type: "SET_ACTIVE_TAKE"; takeId: TakeId }

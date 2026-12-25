@@ -1,25 +1,34 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 
-import { engineStatusSchema, type EngineStatus } from "@composer/engine";
+import { engineReportSchema, type EngineStatus, type PluginReport } from "@composer/engine";
 import { z } from "zod";
 
-import type { NativeEngineSetting } from "../shared/native-engine";
+import type { InstalledPlugin, NativeEngineSetting } from "../shared/native-engine";
+import { findPlugins } from "./find-plugins";
 
 const storedSettingSchema = z.object({ enabled: z.boolean() });
+
+/** Where macOS keeps VST3 plugins, for everyone and for this user. */
+const PLUGIN_FOLDERS = ["/", os.homedir()].map((root) =>
+  path.join(root, "Library/Audio/Plug-Ins/VST3"),
+);
 
 interface NativeEngineServiceOptions {
   userDataDirectory: string;
   enginePath: string;
   /** `muted` and `clock` make no sound, for tests. */
   output?: string;
+  pluginFolders?: readonly string[];
 }
 
 interface EngineListeners {
   onStatus: (status: EngineStatus) => void;
+  onPlugin: (report: PluginReport) => void;
   /** It has crashed, or could not start. */
   onExit: () => void;
 }
@@ -29,12 +38,20 @@ export class NativeEngineService {
   private readonly settingFile: string;
   private readonly enginePath: string;
   private readonly output: string;
+  private readonly pluginFolders: readonly string[];
+  private plugins: Promise<InstalledPlugin[]> | null = null;
   private child: ChildProcessWithoutNullStreams | null = null;
 
-  constructor({ userDataDirectory, enginePath, output = "speakers" }: NativeEngineServiceOptions) {
+  constructor({
+    userDataDirectory,
+    enginePath,
+    output = "speakers",
+    pluginFolders = PLUGIN_FOLDERS,
+  }: NativeEngineServiceOptions) {
     this.settingFile = path.join(userDataDirectory, "native-engine.json");
     this.enginePath = enginePath;
     this.output = output;
+    this.pluginFolders = pluginFolders;
   }
 
   async getSetting(): Promise<NativeEngineSetting> {
@@ -45,6 +62,12 @@ export class NativeEngineService {
   async setEnabled(enabled: boolean): Promise<void> {
     await mkdir(path.dirname(this.settingFile), { recursive: true });
     await writeFile(this.settingFile, JSON.stringify({ version: 1, enabled }), "utf8");
+  }
+
+  /** Looks once, since each plugin takes a moment. New ones show up after a restart. */
+  listPlugins(): Promise<InstalledPlugin[]> {
+    this.plugins ??= findPlugins(this.enginePath, this.pluginFolders);
+    return this.plugins;
   }
 
   /** Does nothing if the engine has ended, which the window hears about on its own. */
@@ -59,13 +82,15 @@ export class NativeEngineService {
   }
 
   /** Ends the engine that is running, if any. */
-  start({ onStatus, onExit }: EngineListeners): void {
+  start({ onStatus, onPlugin, onExit }: EngineListeners): void {
     this.stop();
     const child = spawn(this.enginePath, [`--output=${this.output}`], { stdio: "pipe" });
     createInterface(child.stdout).on("line", (line) => {
       if (this.child !== child) return;
       try {
-        onStatus(engineStatusSchema.parse(JSON.parse(line)));
+        const report = engineReportSchema.parse(JSON.parse(line));
+        if ("plugin" in report) onPlugin(report.plugin);
+        else onStatus(report);
       } catch (error) {
         console.error("The audio engine sent a report that makes no sense.", error);
         child.kill();

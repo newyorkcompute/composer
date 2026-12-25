@@ -306,6 +306,15 @@ class KnobChanges : public Hosted<ParameterChanges> {
   int32_t count_ = 0;
 };
 
+/// The index of the class that makes the sound. The others are controls.
+int32_t findSoundClass(Factory& factory, ClassInfo& info) {
+  for (int32_t index = 0; index < factory.countClasses(); index += 1) {
+    if (factory.getClassInfo(index, &info) != OK) continue;
+    if (std::strcmp(info.category, "Audio Module Class") == 0) return index;
+  }
+  throw std::runtime_error("the plugin makes no sound");
+}
+
 class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
  public:
   Vst3Plugin(const std::string& path, double sampleRate, const std::vector<char>& state)
@@ -387,13 +396,7 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
  private:
   void create(Factory& factory) {
     ClassInfo info{};
-    int32_t index = 0;
-    const int32_t count = factory.countClasses();
-    while (index < count && (factory.getClassInfo(index, &info) != OK ||
-                             std::strcmp(info.category, "Audio Module Class") != 0)) {
-      index += 1;
-    }
-    if (index == count) throw std::runtime_error("not an instrument");
+    findSoundClass(factory, info);
     const auto make = [&factory](const Id& classId, const Uid& interfaceId, void** object) {
       return factory.createInstance(
           reinterpret_cast<const char*>(classId), reinterpret_cast<const char*>(interfaceId.bytes), object);
@@ -516,6 +519,16 @@ class Vst3Plugin : public Plugin, private Hosted<ComponentHandler> {
 std::unique_ptr<Plugin> loadPlugin(
     const std::string& path, double sampleRate, const std::vector<char>& state) {
   return std::make_unique<Vst3Plugin>(path, sampleRate, state);
+}
+
+bool isInstrumentPlugin(const std::string& path) {
+  Factory& factory = *openPluginModule(path);
+  Ref<Factory2> described;
+  if (factory.queryInterface(Factory2::ID.bytes, described.out()) != OK) return false;
+  ClassInfo info{};
+  ClassInfo2 details{};
+  return described->getClassInfo2(findSoundClass(factory, info), &details) == OK &&
+         std::strstr(details.subCategories, "Instrument") != nullptr;
 }
 
 }  // namespace composer
