@@ -612,17 +612,13 @@ export function createDetailedStreamAccumulator(
   const maxFrameBytes = limits.maxFrameBytes ?? MAX_DETAILED_STREAM_FRAME_BYTES;
   const seenEventIds: string[] = [];
 
-  const handleRecognizedEvent = (
-    type: DetailedStreamRecognizedEventType,
+  const readSongDetail = (
+    type: Exclude<
+      DetailedStreamRecognizedEventType,
+      "audio_chunk" | "error" | "completion"
+    >,
     payload: unknown,
   ): void => {
-    eventCount += 1;
-    if (eventCount > maxEvents) {
-      throw new MusicDetailedStreamParserError(
-        "ElevenLabs returned too many stream events.",
-      );
-    }
-
     switch (type) {
       case "composition_plan":
         state.providerCompositionPlan = parseCompositionPlanPayload(payload);
@@ -638,6 +634,42 @@ export function createDetailedStreamAccumulator(
           sanitizeSongMetadata(payload as Record<string, unknown>),
         );
         return;
+      case "word_timestamps": {
+        const incoming = parseWordTimestamps(payload);
+        state.wordTimestamps = mergeStreamWordTimestamps(
+          state.wordTimestamps,
+          incoming,
+          { snapshot: readSnapshotFlag(payload) },
+        );
+        return;
+      }
+      case "waveform_visual": {
+        const incoming = parseWaveformVisual(payload);
+        state.waveformVisual = mergeStreamWaveformVisual(
+          state.waveformVisual,
+          incoming,
+          { snapshot: readSnapshotFlag(payload) },
+        );
+        return;
+      }
+      case "song_id":
+        state.providerSongId = parseProviderSongId(payload);
+        return;
+    }
+  };
+
+  const handleRecognizedEvent = (
+    type: DetailedStreamRecognizedEventType,
+    payload: unknown,
+  ): void => {
+    eventCount += 1;
+    if (eventCount > maxEvents) {
+      throw new MusicDetailedStreamParserError(
+        "ElevenLabs returned too many stream events.",
+      );
+    }
+
+    switch (type) {
       case "audio_chunk": {
         const encoded = readAudioBase64(payload);
         if (!encoded) {
@@ -668,27 +700,6 @@ export function createDetailedStreamAccumulator(
         state.audioChunkCount += 1;
         return;
       }
-      case "word_timestamps": {
-        const incoming = parseWordTimestamps(payload);
-        state.wordTimestamps = mergeStreamWordTimestamps(
-          state.wordTimestamps,
-          incoming,
-          { snapshot: readSnapshotFlag(payload) },
-        );
-        return;
-      }
-      case "waveform_visual": {
-        const incoming = parseWaveformVisual(payload);
-        state.waveformVisual = mergeStreamWaveformVisual(
-          state.waveformVisual,
-          incoming,
-          { snapshot: readSnapshotFlag(payload) },
-        );
-        return;
-      }
-      case "song_id":
-        state.providerSongId = parseProviderSongId(payload);
-        return;
       case "error":
         parseProviderError(payload);
         return;
@@ -696,7 +707,12 @@ export function createDetailedStreamAccumulator(
         state.completed = true;
         return;
       default:
-        return;
+        // The song is already paid for, so details that can't be read don't cost it.
+        try {
+          readSongDetail(type, payload);
+        } catch {
+          state.unknownEventCount += 1;
+        }
     }
   };
 
