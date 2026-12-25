@@ -5,7 +5,7 @@ export type ArrangementClipColorOverride = string | null | undefined;
 
 /**
  * Defaults for a clip without its own color or a track color: MIDI teal, audio sky.
- * Values mirror `--color-clip-midi` / `--color-clip-audio` in globals.css.
+ * Values mirror `--color-clip-midi` / `--color-clip-audio` in theme.css.
  */
 export const ARRANGEMENT_CLIP_BACKGROUND_COLORS = {
   midi: "var(--clip-midi)",

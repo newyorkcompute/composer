@@ -47,7 +47,8 @@
     "packages/effects/**/*.{ts,mjs}": "eslint --config packages/effects/eslint.config.mjs --max-warnings=0",
     "packages/engine/**/*.ts": "eslint --config packages/engine/eslint.config.mjs --max-warnings=0",
     "packages/listen/**/*.ts": "eslint --config packages/listen/eslint.config.mjs --max-warnings=0",
-    "packages/song/**/*.ts": "eslint --config packages/song/eslint.config.mjs --max-warnings=0"
+    "packages/song/**/*.ts": "eslint --config packages/song/eslint.config.mjs --max-warnings=0",
+    "packages/ui/**/*.{ts,tsx,css}": "eslint --config packages/ui/eslint.config.mjs --max-warnings=0"
   },
   "allowScripts": {
     "fs-xattr@0.3.1": true,

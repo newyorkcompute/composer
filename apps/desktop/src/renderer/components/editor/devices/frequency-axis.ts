@@ -1,5 +1,5 @@
 import { hzToPosition } from "@/lib/editor/hz-scale";
-import type { PlotLabel } from "./DevicePlot";
+import type { PlotLabel } from "@composer/ui";
 
 /** The frequency lines and names that every plot of frequencies shares. */
 export const HZ_COLUMNS = [50, 100, 200, 500, 1000, 2000, 5000, 10_000].map(hzToPosition);

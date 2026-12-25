@@ -2,8 +2,7 @@
 
 import { useId, useState } from "react";
 import { inputLevel } from "@/lib/audio/input-level";
-import { createMeterReader } from "@/lib/audio/meter-levels";
-import { LevelMeter } from "./LevelMeter";
+import { createMeterReader, LevelMeter } from "@composer/ui";
 
 const readInput = () => inputLevel.take();
 const isAlwaysLive = () => true;

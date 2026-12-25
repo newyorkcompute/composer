@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { cn } from "@/lib/utils";
-import { meterAnimationRunner } from "@/lib/audio/meter-animation-runner";
-import type { MeterFrame, TrackMeterDisplay } from "@/lib/audio/meter-levels";
+import { clsx } from "clsx";
+import { meterAnimationRunner } from "./meter-animation-runner";
+import type { MeterFrame, TrackMeterDisplay } from "./meter-levels";
 
 function meterRatio(value: number): string {
   return String(Math.max(0, Math.min(1, value)));
@@ -18,17 +18,19 @@ function paintMeter(root: HTMLDivElement, display: TrackMeterDisplay): void {
   root.dataset.clippedRight = String(display.clipped[1]);
 }
 
-/** A left and a right bar. `readFrame` must keep its identity while the meter stays the same. */
+/** A left and a right bar, or two standing ones for beside a fader. `readFrame` must keep its identity while the meter stays the same. */
 export function LevelMeter({
   meterId,
   readFrame,
   title,
+  orientation = "horizontal",
   className,
 }: {
   meterId: string;
   readFrame: (deltaMs: number) => MeterFrame;
   title: string;
-  className: string;
+  orientation?: "horizontal" | "vertical";
+  className?: string;
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -42,7 +44,16 @@ export function LevelMeter({
   }, [meterId, readFrame]);
 
   return (
-    <div ref={rootRef} className={cn("editor-level-meter", className)} title={title} aria-hidden>
+    <div
+      ref={rootRef}
+      className={clsx(
+        "editor-level-meter",
+        orientation === "vertical" && "editor-output-meter",
+        className,
+      )}
+      title={title}
+      aria-hidden
+    >
       <div className="editor-level-meter-channel is-left">
         <span className="editor-level-meter-fill" />
         <span className="editor-level-meter-peak" />

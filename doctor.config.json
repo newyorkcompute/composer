@@ -1,12 +1,12 @@
 {
   "$schema": "https://react.doctor/schema/config.json",
-  "projects": ["apps/desktop"],
+  "projects": ["apps/desktop", "packages/ui"],
   // Electron/Vite entry graph is not visible to dead-code analysis (flags main.tsx,
   // EditorApp, etc. as unused). Keep lint/rules; skip dead-code only.
   "deadCode": false,
   "ignore": {
     "files": [
-      // Paths are relative to the scanned project (apps/desktop).
+      // Paths are relative to the scanned project.
       "src/main/**",
       "src/shared/**",
       "src/preload.ts",

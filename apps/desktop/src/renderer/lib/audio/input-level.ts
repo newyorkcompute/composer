@@ -1,4 +1,4 @@
-import type { RawChannelLevels } from "./meter-levels";
+import type { RawChannelLevels } from "@composer/ui/meter-levels";
 
 /** The loudest the microphone has been, on each side, since the last time it was read. */
 class InputLevel {
