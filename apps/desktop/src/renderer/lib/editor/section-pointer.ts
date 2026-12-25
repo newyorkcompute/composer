@@ -13,16 +13,15 @@ export function barFromLaneClientX(
   return barFromBeat(beat, beatsPerBar, lengthBars);
 }
 
+/** The index a dragged section gets when it is dropped here. */
 export function resolveSectionReorderTargetIndex(
   project: Project,
+  sectionId: string,
   clientX: number,
   laneRectLeft: number,
   pixelsPerBeat: number,
   beatsPerBar: number,
 ): number {
-  const sorted = sortedProjectSections(project.sections);
-  if (sorted.length === 0) return 0;
-
   const bar = barFromLaneClientX(
     clientX,
     laneRectLeft,
@@ -31,11 +30,7 @@ export function resolveSectionReorderTargetIndex(
     project.lengthBars,
   );
 
-  for (let index = 0; index < sorted.length; index += 1) {
-    const section = sorted[index]!;
-    const midpoint = (section.startBar + section.endBar) / 2;
-    if (bar < midpoint) return index;
-  }
-
-  return sorted.length - 1;
+  return sortedProjectSections(project.sections).filter(
+    ({ id, startBar, endBar }) => id !== sectionId && bar >= (startBar + endBar) / 2,
+  ).length;
 }

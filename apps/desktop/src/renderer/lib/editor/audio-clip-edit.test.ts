@@ -273,6 +273,18 @@ describe("audio-clip-edit", () => {
       expect(Object.is(setAudioClipFadeOut(clip, 0), clip)).toBe(true);
     });
 
+    it("sets a new fade on a clip that a split left part of one", () => {
+      const part = {
+        ...baseClip,
+        fadeInBeats: 1,
+        fadeInOffsetBeats: 1,
+        fadeOutBeats: 5,
+        fadeOutAnchorBeats: 6,
+      };
+      expect(setAudioClipFadeOut(part, 4)).toMatchObject({ fadeOutBeats: 4, fadeOutAnchorBeats: 0 });
+      expect(setAudioClipFadeIn(part, 4)).toMatchObject({ fadeInBeats: 4, fadeInOffsetBeats: 0 });
+    });
+
     it("mutually excludes overlapping fades", () => {
       const clip = { ...baseClip, fadeInBeats: 2, fadeOutBeats: 2 };
       const withFadeIn = setAudioClipFadeIn(clip, 7);
@@ -353,6 +365,20 @@ describe("audio-clip-edit", () => {
       });
       expect(trimmed.durationBeats).toBe(12);
       expect(trimmed.loopLengthBeats).toBeUndefined();
+    });
+
+    it("starts a loop at one of its rounds when it is trimmed past the first", () => {
+      const looped = { ...baseClip, durationBeats: 24, loopLengthBeats: 8 };
+      const options = { maxBeat: 48, sourceDurationBeats: 8 };
+      expect(trimAudioClipStart(looped, 17, options)).toMatchObject({
+        startBeat: 16,
+        durationBeats: 16,
+        loopLengthBeats: 8,
+        sourceOffsetBeats: 0,
+      });
+      const lastRound = trimAudioClipStart(looped, 24, options);
+      expect(lastRound).toMatchObject({ startBeat: 24, durationBeats: 8, sourceOffsetBeats: 0 });
+      expect(lastRound.loopLengthBeats).toBeUndefined();
     });
 
     it("updates loopLengthBeats cleanly when trimming start on a looped audio clip", () => {

@@ -78,6 +78,16 @@ describe("meter ballistics", () => {
     expect(afterRelease.peaks[0]).toBeGreaterThanOrEqual(afterRelease.bars[0]);
   });
 
+  it("lets the peak marker fall to the level of a steady sound", () => {
+    const loud = { peak: 0.9, rms: 0.9 };
+    const steady = { peak: 0.0316, rms: 0.0316 };
+    let state = updateMeterBallistics(createMeterBallisticsState(), [loud, loud], 16);
+    for (let frame = 0; frame < 600; frame += 1) {
+      state = updateMeterBallistics(state, [steady, steady], 16);
+    }
+    expect(state.peakHold[0]).toBeCloseTo(state.barLevel[0], 2);
+  });
+
   it("holds clip indicators after peaks exceed threshold", () => {
     let state = createMeterBallisticsState();
     state = updateMeterBallistics(

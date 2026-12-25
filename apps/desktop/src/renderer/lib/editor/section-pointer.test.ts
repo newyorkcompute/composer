@@ -1,42 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@composer/song/demo";
+import { reorderProjectSections, sortedProjectSections } from "@composer/song/section-edit";
 import { barFromLaneClientX, resolveSectionReorderTargetIndex } from "./section-pointer";
 
 describe("section pointer positions", () => {
-  it("resolves reorder drop index from lane pointer position", () => {
-  const laneLeft = 100;
-  const pixelsPerBeat = 24;
-  const beatsPerBar = 4;
-  // Intro (bars 0–8) at bar 2 → index 0
-  expect(
-    resolveSectionReorderTargetIndex(
-      DEMO_PROJECT,
-      laneLeft + 2 * beatsPerBar * pixelsPerBeat,
-      laneLeft,
-      pixelsPerBeat,
-      beatsPerBar,
-    ),
-  ).toBe(0);
-  // Left half of drop1 (bars 8–24) at bar 12 → index 1 (insert before drop1)
-  expect(
-    resolveSectionReorderTargetIndex(
-      DEMO_PROJECT,
-      laneLeft + 12 * beatsPerBar * pixelsPerBeat,
-      laneLeft,
-      pixelsPerBeat,
-      beatsPerBar,
-    ),
-  ).toBe(1);
-  // At drop1 midpoint (bar 16) the pointer is in the right half → index 2 (insert after drop1)
-  expect(
-    resolveSectionReorderTargetIndex(
-      DEMO_PROJECT,
-      laneLeft + 16 * beatsPerBar * pixelsPerBeat,
-      laneLeft,
-      pixelsPerBeat,
-      beatsPerBar,
-    ),
-  ).toBe(2);
+  const section = (id: string, startBar: number) => ({ id, name: id, startBar, endBar: startBar + 8 });
+  const project = {
+    ...DEMO_PROJECT,
+    lengthBars: 32,
+    sections: [section("a", 0), section("b", 8), section("c", 16), section("d", 24)],
+  };
+
+  it.each([
+    ["a", 6, "abcd"],
+    ["a", 14, "bacd"],
+    ["a", 21, "bcad"],
+    ["b", 14, "abcd"],
+    ["c", 11, "acbd"],
+    ["d", 1, "dabc"],
+    ["a", 31, "bcda"],
+  ])("puts section %s dropped at bar %d where the pointer is", (id, bar, expected) => {
+    const toIndex = resolveSectionReorderTargetIndex(project, id, 100 + bar * 4 * 24, 100, 24, 4);
+    const fromIndex = project.sections.findIndex((item) => item.id === id);
+    const sections =
+      reorderProjectSections(project, fromIndex, toIndex)?.sections ?? project.sections;
+    expect(sortedProjectSections(sections).map((item) => item.id).join("")).toBe(expected);
   });
 
   it("converts lane client X to the clicked bar", () => {

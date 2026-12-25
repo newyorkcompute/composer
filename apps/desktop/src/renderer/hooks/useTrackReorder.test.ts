@@ -139,7 +139,8 @@ describe("useTrackReorder", () => {
     );
 
     const startY = SCROLL_VIEWPORT_TOP + 10;
-    const dropY = SCROLL_VIEWPORT_TOP + TRACK_ROW_HEIGHT * 2 + 10;
+    // The lower half of the third row, so the track lands below it.
+    const dropY = SCROLL_VIEWPORT_TOP + TRACK_ROW_HEIGHT * 3 - 10;
 
     act(() => {
       result.current.beginTrackDrag(createPointerDownEvent(handle, startY), track);

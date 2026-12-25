@@ -9,7 +9,7 @@ import {
 } from "react";
 import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWindowPointerSession";
 import { arrangementRows, resolveTrackDrop } from "@/lib/editor/arrangement-rows";
-import { resolveTrackReorderTargetIndex } from "@/lib/editor/track-reorder";
+import { resolveTrackReorderSlot } from "@/lib/editor/track-reorder";
 import { trackIndexInOrder } from "@composer/song/track-order";
 import {
   hideTrackReorderOverlay,
@@ -112,14 +112,16 @@ export function useTrackReorder({
   const resolveDrop = useCallback(
     (trackId: TrackId, clientY: number) => {
       const metrics = resolveScrollMetrics();
-      const rowIndex = resolveTrackReorderTargetIndex(
+      const rows = arrangementRows(projectRef.current);
+      const slot = resolveTrackReorderSlot(
         clientY,
         metrics.top,
         metrics.scrollTop,
         trackRowHeightRef.current,
-        arrangementRows(projectRef.current).length,
+        rows.length,
+        rows.findIndex((row) => row.kind === "track" && row.track.id === trackId),
       );
-      return resolveTrackDrop(projectRef.current, trackId, rowIndex);
+      return resolveTrackDrop(projectRef.current, trackId, slot);
     },
     [resolveScrollMetrics],
   );

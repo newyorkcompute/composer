@@ -4,6 +4,7 @@ import {
   alignmentMaxSourceBeatExtent,
   resolveAudioClipSourceDurationBeats,
 } from "@composer/desktop/shared/audio-clip-playback-timing";
+import { clipFadeOutPlacement, fadesAfterTrim } from "@composer/song/clip-envelope";
 import { snapClipBeat } from "@composer/song/clip-edit";
 
 export const DEFAULT_AUDIO_GAIN = 1;
@@ -34,6 +35,9 @@ function audioClipUnchanged(clip: AudioClip, next: AudioClip): boolean {
     (next.sourceOffsetBeats ?? 0) === (clip.sourceOffsetBeats ?? 0) &&
     (next.fadeInBeats ?? 0) === (clip.fadeInBeats ?? 0) &&
     (next.fadeOutBeats ?? 0) === (clip.fadeOutBeats ?? 0) &&
+    (next.fadeInOffsetBeats ?? 0) === (clip.fadeInOffsetBeats ?? 0) &&
+    (next.fadeOutOffsetBeats ?? 0) === (clip.fadeOutOffsetBeats ?? 0) &&
+    (next.fadeOutAnchorBeats ?? 0) === (clip.fadeOutAnchorBeats ?? 0) &&
     (next.gain ?? DEFAULT_AUDIO_GAIN) === (clip.gain ?? DEFAULT_AUDIO_GAIN) &&
     next.alignment === clip.alignment
   );
@@ -151,33 +155,37 @@ export function trimAudioClipStart(
     }
   }
 
-  const deltaStart = newStart - clip.startBeat;
-  if (Math.abs(deltaStart) < EPSILON) {
-    const clamped = clampAudioClipFades(clip);
-    return audioClipUnchanged(clip, clamped) ? clip : clamped;
-  }
+  // Past its first round, a loop can only start where one of its rounds does.
+  const { loopLengthBeats } = clip;
+  const roundsCut = loopLengthBeats
+    ? Math.floor((newStart - clip.startBeat + EPSILON) / loopLengthBeats)
+    : 0;
+  if (loopLengthBeats && roundsCut > 0) newStart = clip.startBeat + roundsCut * loopLengthBeats;
 
-  const newSourceOffset = sourceOffset + deltaStart;
+  const deltaStart = newStart - clip.startBeat;
+  if (Math.abs(deltaStart) < EPSILON) return clip;
+
+  const newSourceOffset = roundsCut > 0 ? sourceOffset : sourceOffset + deltaStart;
   const newDuration = rightEdge - newStart;
-  let nextLoopLength = clip.loopLengthBeats;
+  let nextLoopLength = loopLengthBeats;
   if (nextLoopLength != null) {
-    const adjusted = nextLoopLength - deltaStart;
+    const adjusted = roundsCut > 0 ? nextLoopLength : nextLoopLength - deltaStart;
     nextLoopLength =
       adjusted >= MIN_CLIP_DURATION_BEATS && adjusted < newDuration - EPSILON
         ? adjusted
         : undefined;
   }
 
-  let next = withSourceOffset(
+  const next = withSourceOffset(
     {
       ...clip,
+      ...fadesAfterTrim(clip, { startDelta: deltaStart, durationBeats: newDuration }),
       startBeat: newStart,
       durationBeats: newDuration,
       loopLengthBeats: nextLoopLength,
     },
     newSourceOffset,
   );
-  next = clampAudioClipFades(next);
   return audioClipUnchanged(clip, next) ? clip : next;
 }
 
@@ -220,15 +228,15 @@ export function trimAudioClipEnd(
     Math.abs(newDuration - clip.durationBeats) < EPSILON &&
     clip.loopLengthBeats == null
   ) {
-    const clamped = clampAudioClipFades(clip);
-    return audioClipUnchanged(clip, clamped) ? clip : clamped;
+    return clip;
   }
 
-  const next = clampAudioClipFades({
+  const next = {
     ...clip,
+    ...fadesAfterTrim(clip, { startDelta: 0, durationBeats: newDuration }),
     durationBeats: newDuration,
     loopLengthBeats: undefined,
-  });
+  };
   return audioClipUnchanged(clip, next) ? clip : next;
 }
 
@@ -247,25 +255,21 @@ export function resizeAudioClipLoop(
   const nextLoopLength =
     durationBeats > sourceCycle + EPSILON ? sourceCycle : undefined;
 
-  const next = clampAudioClipFades({
+  const next = {
     ...clip,
+    ...fadesAfterTrim(clip, { startDelta: 0, durationBeats }),
     durationBeats,
     loopLengthBeats: nextLoopLength,
-  });
+  };
   return audioClipUnchanged(clip, next) ? clip : next;
 }
 
 export function setAudioClipFadeIn(clip: AudioClip, fadeInBeats: Beat): AudioClip {
-  const fadeOut = clip.fadeOutBeats ?? 0;
-  const clampedFadeIn = clampRange(
-    fadeInBeats,
-    0,
-    Math.max(0, clip.durationBeats - fadeOut),
-  );
+  const clampedFadeIn = clampRange(fadeInBeats, 0, clipFadeOutPlacement(clip).startBeat);
   if (Math.abs(clampedFadeIn - (clip.fadeInBeats ?? 0)) < EPSILON) {
     return clip;
   }
-  return { ...clip, fadeInBeats: clampedFadeIn };
+  return { ...clip, fadeInBeats: clampedFadeIn, fadeInOffsetBeats: 0 };
 }
 
 export function setAudioClipFadeOut(clip: AudioClip, fadeOutBeats: Beat): AudioClip {
@@ -278,7 +282,12 @@ export function setAudioClipFadeOut(clip: AudioClip, fadeOutBeats: Beat): AudioC
   if (Math.abs(clampedFadeOut - (clip.fadeOutBeats ?? 0)) < EPSILON) {
     return clip;
   }
-  return { ...clip, fadeOutBeats: clampedFadeOut };
+  return {
+    ...clip,
+    fadeOutBeats: clampedFadeOut,
+    fadeOutOffsetBeats: 0,
+    fadeOutAnchorBeats: 0,
+  };
 }
 
 export function setAudioClipGain(clip: AudioClip, gain: number): AudioClip {

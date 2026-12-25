@@ -60,6 +60,11 @@ function normalizeClipEnvelope(clip: ClipEnvelopeParams): NormalizedClipEnvelope
   return { durationBeats, gain, fadeIn, fadeOut, fadeInOffset, fadeOutOffset, fadeOutAnchor };
 }
 
+/** Whether a split cut the clip off before its fade-out was done. */
+function outlastsClip({ durationBeats, fadeOut, fadeOutAnchor }: NormalizedClipEnvelope): boolean {
+  return fadeOutAnchor + fadeOut > durationBeats + 1e-6;
+}
+
 /** Straight lines between this many points follow the curve to within 0.05 dB. */
 const CROSSFADE_STEPS = 8;
 
@@ -153,16 +158,21 @@ export function buildClipEnvelopeAutomation(
   const points: EnvelopeAutomationPoint[] = [];
   const beatToTime = (beat: number) => (beat - windowStart) * secondsPerBeat;
 
+  const { fadeIn, fadeOut, fadeOutAnchor, durationBeats } = normalized;
+  const endsSilent =
+    clip.crossfadeOut !== undefined || (fadeOut > 0 && !outlastsClip(normalized));
+  /** At its very end, a clip cut inside a fade is as loud as just before it. */
+  const gainAt = (beat: number) => {
+    if (beat < durationBeats) return clipEnvelopeGainAtBeat(envelopeClip, beat);
+    return endsSilent ? 0 : clipEnvelopeGainAtBeat(envelopeClip, durationBeats - 1e-9);
+  };
+
   const addPoint = (beat: number) => {
     const timeSeconds = beatToTime(beat);
     if (timeSeconds <= 0) return;
-    points.push({
-      timeSeconds,
-      gain: clipEnvelopeGainAtBeat(envelopeClip, beat),
-    });
+    points.push({ timeSeconds, gain: gainAt(beat) });
   };
 
-  const { fadeIn, fadeOut, fadeOutAnchor, durationBeats } = normalized;
   const fadeInEnd = fadeIn;
   const fadeOutHold = fadeOutAnchor;
   const fadeOutEnd = fadeOutAnchor + fadeOut;
@@ -179,13 +189,7 @@ export function buildClipEnvelopeAutomation(
 
   const endTime = beatToTime(windowEnd);
   if (endTime > 0) {
-    const endGain =
-      (fadeOut > 0 || clip.crossfadeOut) && windowEnd >= durationBeats
-        ? 0
-        : clipEnvelopeGainAtBeat(
-            envelopeClip,
-            Math.min(windowEnd, durationBeats - 1e-9),
-          );
+    const endGain = gainAt(windowEnd);
     const lastGain =
       points.length > 0 ? points[points.length - 1]!.gain : initialGain;
     if (endGain !== lastGain) {
@@ -261,7 +265,7 @@ export function splitClipEnvelopeAtBeat(
     const rampTotal = fadeOut + fadeOutOffset;
     const consumedAtSplit = Math.min(
       rampTotal,
-      Math.max(0, splitOffsetBeats - fadeOutAnchor + fadeOutOffset),
+      Math.max(0, splitOffsetBeats - fadeOutAnchor) + fadeOutOffset,
     );
 
     if (fadeOutAnchor < leftDuration) {
@@ -272,7 +276,10 @@ export function splitClipEnvelopeAtBeat(
 
     rightFadeOut = rampTotal - consumedAtSplit;
     rightFadeOutOffset = consumedAtSplit;
-    rightFadeOutAnchor = 0;
+    // 0 puts the fade at the end of the clip, where it belongs unless it goes on past that.
+    rightFadeOutAnchor = outlastsClip(normalized)
+      ? Math.max(0, fadeOutAnchor - splitOffsetBeats)
+      : 0;
   }
 
   return {
@@ -294,6 +301,75 @@ export function splitClipEnvelopeAtBeat(
       fadeOutOffsetBeats: rightFadeOutOffset,
       fadeOutAnchorBeats: rightFadeOutAnchor,
     },
+  };
+}
+
+export type ClipFades = {
+  fadeInBeats: number;
+  fadeOutBeats: number;
+  fadeInOffsetBeats: number;
+  fadeOutOffsetBeats: number;
+  fadeOutAnchorBeats: number;
+};
+
+/** Where a clip's fade-out begins, and whether a split left only part of it. */
+export function clipFadeOutPlacement(clip: ClipEnvelopeParams): {
+  startBeat: number;
+  isPartial: boolean;
+} {
+  const normalized = normalizeClipEnvelope(clip);
+  const isPartial =
+    normalized.fadeOut > 0 && (normalized.fadeOutOffset > 0 || outlastsClip(normalized));
+  return { startBeat: normalized.fadeOutAnchor, isPartial };
+}
+
+/**
+ * Fades after an edge of the clip moved. A whole fade moves with its edge. Part of one, left
+ * by a split, stays on the sound it was on, and is whole again once its edge moves out.
+ */
+export function fadesAfterTrim(
+  clip: ClipEnvelopeParams,
+  { startDelta, durationBeats }: { startDelta: number; durationBeats: number },
+): ClipFades {
+  const before = normalizeClipEnvelope(clip);
+  let { fadeIn, fadeInOffset, fadeOut, fadeOutOffset } = before;
+
+  if (fadeInOffset > 0) {
+    const cut = Math.min(fadeIn, Math.max(-fadeInOffset, startDelta));
+    fadeIn -= cut;
+    fadeInOffset = fadeIn > 0 ? fadeInOffset + cut : 0;
+  } else if (fadeIn <= before.durationBeats) {
+    fadeIn = Math.min(fadeIn, durationBeats);
+  }
+
+  const endDelta = durationBeats + startDelta - before.durationBeats;
+  if (clipFadeOutPlacement(clip).isPartial && endDelta <= 1e-9) {
+    const movedAnchor = before.fadeOutAnchor - startDelta;
+    // The part of the fade before the clip's start: more of it when the start moves in.
+    const cut = Math.max(-fadeOutOffset, -movedAnchor);
+    const shift = fadeOutOffset > 0 || movedAnchor < 0 ? cut : 0;
+    fadeOut -= shift;
+    fadeOutOffset += shift;
+    const fadeOutAnchor = Math.max(0, movedAnchor + shift);
+    if (fadeOut > 0 && fadeOutAnchor < durationBeats) {
+      return {
+        fadeInBeats: fadeIn,
+        fadeInOffsetBeats: fadeInOffset,
+        fadeOutBeats: fadeOut,
+        fadeOutOffsetBeats: fadeOutOffset,
+        fadeOutAnchorBeats: fadeOutAnchor,
+      };
+    }
+    fadeOut = 0;
+    fadeOutOffset = 0;
+  }
+
+  return {
+    fadeInBeats: fadeIn,
+    fadeInOffsetBeats: fadeInOffset,
+    fadeOutBeats: Math.max(0, Math.min(fadeOut + fadeOutOffset, durationBeats - fadeIn)),
+    fadeOutOffsetBeats: 0,
+    fadeOutAnchorBeats: 0,
   };
 }
 

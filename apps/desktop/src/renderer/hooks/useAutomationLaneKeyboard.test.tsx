@@ -65,4 +65,44 @@ describe("useAutomationLaneKeyboard", () => {
     });
     expect(prevented).toHaveBeenCalled();
   });
+
+  it.each([
+    ["ArrowRight", "1/16", [2.25, 2.3]],
+    ["Home", "1/16", [0, 0.05]],
+    ["End", "1/16", [15.95, 16]],
+    ["ArrowRight", "bar", [8, 8.05]],
+  ] as const)("keeps points apart on %s with %s snap", (key, snapMode, expected) => {
+    let track = createMidiTrackFixture({ id: "trk-test" });
+    for (const [id, beat] of [["p1", 2.05], ["p2", 2.1]] as const) {
+      const { automation } = upsertAutomationPoint({
+        automation: track.automation,
+        target: "track.volume",
+        point: { id, beat, value: 0.5 },
+        projectEndBeat: 16,
+      });
+      track = { ...track, automation };
+    }
+    showAutomationLane(track.id, "track.volume", ["p1", "p2"]);
+    const dispatch = vi.fn();
+    const { result } = renderHook(() =>
+      useAutomationLaneKeyboard({
+        track,
+        target: "track.volume",
+        dispatch,
+        snapMode,
+        beatsPerBar: 4,
+        maxBeat: 16,
+        selectedPointIds: ["p1", "p2"],
+      }),
+    );
+    result.current.handleKeyDown({
+      key,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    } as unknown as React.KeyboardEvent<HTMLElement>);
+
+    const beats = dispatch.mock.calls[0]![0].moves.map(({ beat }: { beat: number }) => beat);
+    expect(beats[0]).toBeCloseTo(expected[0]);
+    expect(beats[1]).toBeCloseTo(expected[1]);
+  });
 });

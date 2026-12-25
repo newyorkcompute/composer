@@ -200,6 +200,8 @@ class PlaybackEngine implements AudioEngine {
   private metronomeEnabled = false;
   private playRequests = new PlaybackRequestState();
   private segmentState = new SegmentGenerationState();
+  /** As asked for, which may reach past the end of the song. */
+  private requestedCycle: CycleBeatRange | null = null;
   private cycleEnabled = false;
   private cycleRange: CycleBeatRange | null = null;
   private activePlayGeneration: number | null = null;
@@ -512,11 +514,13 @@ class PlaybackEngine implements AudioEngine {
     this.resources.stopPlayers();
   }
 
-  private applyNormalizedCycleConfig(
-    cycleEnabled: boolean,
-    cycleRange: CycleBeatRange | null,
-  ): boolean {
-    const normalized = normalizeActiveCycleRange(cycleEnabled, cycleRange, this.endBeat);
+  /** Fits the requested cycle into the song. */
+  private applyRequestedCycle(): boolean {
+    const normalized = normalizeActiveCycleRange(
+      this.requestedCycle !== null,
+      this.requestedCycle,
+      this.endBeat,
+    );
     const changed =
       this.cycleEnabled !== normalized.cycleEnabled ||
       this.cycleRange?.startBeat !== normalized.cycleRange?.startBeat ||
@@ -528,7 +532,8 @@ class PlaybackEngine implements AudioEngine {
   }
 
   setCycleConfig(cycleEnabled: boolean, cycleRange: CycleBeatRange | null): void {
-    const changed = this.applyNormalizedCycleConfig(cycleEnabled, cycleRange);
+    this.requestedCycle = cycleEnabled ? cycleRange : null;
+    const changed = this.applyRequestedCycle();
 
     if (changed && this.state === "playing") this.retimeline();
   }
@@ -727,7 +732,7 @@ class PlaybackEngine implements AudioEngine {
     Tone.getTransport().bpm.value = project.tempo;
     this.secondsPerBeat = 60 / project.tempo;
     this.endBeat = barsToBeats(project.lengthBars, project.timeSignature);
-    const cycleChanged = this.applyNormalizedCycleConfig(this.cycleEnabled, this.cycleRange);
+    const cycleChanged = this.applyRequestedCycle();
 
     if (isLiveEdit) {
       this.releaseReplacedSources(project);

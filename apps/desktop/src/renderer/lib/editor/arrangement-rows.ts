@@ -46,20 +46,20 @@ export function trackAtRow(rows: readonly ArrangementRow[], rowIndex: number): T
 export type TrackDrop = { toIndex: number; groupId?: string };
 
 /**
- * Where a track lands when it is dropped on a row. Between the tracks of a group it joins
- * the group. Under the last one it stays out, unless it came from that group. Below all
- * the tracks, beside the shared effects, it becomes the last track.
+ * Where a track lands when it is dropped below `slotBelow` other rows. Between the tracks of
+ * a group it joins the group. Under the last one it stays out, unless it came from that
+ * group. Below all the tracks, beside the shared effects, it becomes the last track.
  */
 export function resolveTrackDrop(
   project: TracksAndGroups,
   trackId: TrackId,
-  rowIndex: number,
+  slotBelow: number,
 ): TrackDrop {
   const dragged = project.tracks.find(({ id }) => id === trackId);
   const otherRows = trackAndGroupRows(project).filter(
     (row) => row.kind !== "track" || row.track.id !== trackId,
   );
-  const slot = Math.min(rowIndex, otherRows.length);
+  const slot = Math.min(slotBelow, otherRows.length);
   const above = otherRows[slot - 1];
   const below = otherRows[slot];
 

@@ -38,53 +38,13 @@ export interface ClipGroupMoveResult {
   deltaBeats: Beat;
 }
 
-export interface ClipClipboardMidiNoteEntry {
-  beatOffset: Beat;
-  pitch: number;
-  durationBeats: Beat;
-  velocity: number;
-}
-
-export interface ClipClipboardMidiEntry {
-  kind: "midi";
+interface ClipClipboardPlace {
   trackOffset: number;
   beatOffset: Beat;
-  name: string;
-  durationBeats: Beat;
-  loopOffsetBeats?: Beat;
-  loopLengthBeats?: Beat;
-  locked: boolean;
-  notes: readonly ClipClipboardMidiNoteEntry[];
-  take?: MidiClip["take"];
-  otherTakes?: MidiClip["otherTakes"];
 }
 
-export interface ClipClipboardAudioEntry {
-  kind: "audio";
-  trackOffset: number;
-  beatOffset: Beat;
-  name: string;
-  durationBeats: Beat;
-  loopLengthBeats?: Beat;
-  assetPath: string;
-  sourceOffsetBeats: Beat;
-  reversedFromBeats?: Beat;
-  pitchSemitones?: number;
-  timing?: AudioClip["timing"];
-  gain: number;
-  fadeInBeats: Beat;
-  fadeOutBeats: Beat;
-  fadeInOffsetBeats: Beat;
-  fadeOutOffsetBeats: Beat;
-  fadeOutAnchorBeats: Beat;
-  locked: boolean;
-  alignment?: AudioClip["alignment"];
-  generationMetadata?: AudioClip["generationMetadata"];
-  take?: AudioClip["take"];
-  otherTakes?: AudioClip["otherTakes"];
-}
-
-export type ClipClipboardEntry = ClipClipboardMidiEntry | ClipClipboardAudioEntry;
+export type ClipClipboardEntry = ClipClipboardPlace &
+  ({ kind: "midi"; clip: MidiClip } | { kind: "audio"; clip: AudioClip });
 
 export interface ClipClipboard {
   entries: readonly ClipClipboardEntry[];
@@ -332,53 +292,9 @@ export function normalizeClipsForClipboard(
     const beatOffset = item.clip.startBeat - anchorBeat;
     const trackOffset = item.trackIndex - anchorTrackIndex;
 
-    if (item.kind === "midi") {
-      const clip = item.clip as MidiClip;
-      return {
-        kind: "midi",
-        trackOffset,
-        beatOffset,
-        name: clip.name,
-        durationBeats: clip.durationBeats,
-        loopOffsetBeats: clip.loopOffsetBeats,
-        loopLengthBeats: clip.loopLengthBeats,
-        locked: clip.locked,
-        notes: clip.notes.map((note) => ({
-          beatOffset: note.startBeat - clip.startBeat,
-          pitch: note.pitch,
-          durationBeats: note.durationBeats,
-          velocity: note.velocity,
-        })),
-        take: clip.take,
-        otherTakes: clip.otherTakes,
-      };
-    }
-
-    const clip = item.clip as AudioClip;
-    return {
-      kind: "audio",
-      trackOffset,
-      beatOffset,
-      name: clip.name,
-      durationBeats: clip.durationBeats,
-      loopLengthBeats: clip.loopLengthBeats,
-      assetPath: clip.assetPath,
-      sourceOffsetBeats: clip.sourceOffsetBeats,
-      reversedFromBeats: clip.reversedFromBeats,
-      pitchSemitones: clip.pitchSemitones,
-      timing: clip.timing,
-      gain: clip.gain,
-      fadeInBeats: clip.fadeInBeats,
-      fadeOutBeats: clip.fadeOutBeats,
-      fadeInOffsetBeats: clip.fadeInOffsetBeats,
-      fadeOutOffsetBeats: clip.fadeOutOffsetBeats,
-      fadeOutAnchorBeats: clip.fadeOutAnchorBeats,
-      locked: clip.locked,
-      alignment: clip.alignment,
-      generationMetadata: clip.generationMetadata,
-      take: clip.take,
-      otherTakes: clip.otherTakes,
-    };
+    return item.kind === "midi"
+      ? { kind: "midi", trackOffset, beatOffset, clip: item.clip as MidiClip }
+      : { kind: "audio", trackOffset, beatOffset, clip: item.clip as AudioClip };
   });
 
   return { entries };
@@ -406,7 +322,7 @@ export function buildPasteClipPatches(input: {
     if (!destinationTrackId) return null;
 
     const startBeat = input.anchorBeat + entry.beatOffset;
-    const endBeat = startBeat + entry.durationBeats;
+    const endBeat = startBeat + entry.clip.durationBeats;
     if (startBeat < 0 || endBeat > input.maxBeat + EPSILON) {
       return null;
     }
@@ -428,54 +344,24 @@ export function buildPasteClipPatches(input: {
     const clipId = nextClipId();
     newClipIds.push(clipId);
 
+    const place = { id: clipId, trackId: destinationTrackId, startBeat };
     if (entry.kind === "midi") {
+      const shift = startBeat - entry.clip.startBeat;
       const clip: MidiClip = {
-        id: clipId,
-        trackId: destinationTrackId,
-        name: entry.name,
-        startBeat,
-        durationBeats: entry.durationBeats,
-        loopOffsetBeats: entry.loopOffsetBeats,
-        loopLengthBeats: entry.loopLengthBeats,
-        locked: entry.locked,
-        notes: entry.notes.map((note) => ({
+        ...entry.clip,
+        ...place,
+        notes: entry.clip.notes.map((note) => ({
+          ...note,
           id: nextNoteId(),
-          pitch: note.pitch,
-          startBeat: startBeat + note.beatOffset,
-          durationBeats: note.durationBeats,
-          velocity: note.velocity,
+          startBeat: note.startBeat + shift,
         })),
-        take: entry.take,
-        otherTakes: withNewTakeNoteIds(entry.otherTakes, nextNoteId),
+        otherTakes: withNewTakeNoteIds(entry.clip.otherTakes, nextNoteId),
       };
       patches.push({ type: "addMidiClip", trackId: destinationTrackId, clip });
       continue;
     }
 
-    const clip: AudioClip = {
-      id: clipId,
-      trackId: destinationTrackId,
-      name: entry.name,
-      startBeat,
-      durationBeats: entry.durationBeats,
-      loopLengthBeats: entry.loopLengthBeats,
-      assetPath: entry.assetPath,
-      sourceOffsetBeats: entry.sourceOffsetBeats,
-      reversedFromBeats: entry.reversedFromBeats,
-      pitchSemitones: entry.pitchSemitones,
-      timing: entry.timing,
-      gain: entry.gain,
-      fadeInBeats: entry.fadeInBeats,
-      fadeOutBeats: entry.fadeOutBeats,
-      fadeInOffsetBeats: entry.fadeInOffsetBeats,
-      fadeOutOffsetBeats: entry.fadeOutOffsetBeats,
-      fadeOutAnchorBeats: entry.fadeOutAnchorBeats,
-      locked: entry.locked,
-      alignment: entry.alignment,
-      generationMetadata: entry.generationMetadata,
-      take: entry.take,
-      otherTakes: entry.otherTakes,
-    };
+    const clip: AudioClip = { ...entry.clip, ...place };
     patches.push({ type: "addAudioClip", trackId: destinationTrackId, clip });
   }
 
@@ -500,7 +386,7 @@ export function canPasteClipClipboardAt(input: {
     if (!destinationTrackId) return false;
 
     const startBeat = input.anchorBeat + entry.beatOffset;
-    const endBeat = startBeat + entry.durationBeats;
+    const endBeat = startBeat + entry.clip.durationBeats;
     if (startBeat < 0 || endBeat > input.maxBeat + EPSILON) {
       return false;
     }
