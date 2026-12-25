@@ -193,6 +193,7 @@ export function useClipLaneInteraction({
     marqueePreviewClipIds,
     handleRowPointerDown,
     handleSpacerPointerDown,
+    handleBackgroundPointerDown,
     resolveTrackIndexFromClientY,
   } = useClipMarqueeSelection({
     clipAreaRef,
@@ -602,6 +603,7 @@ export function useClipLaneInteraction({
     marqueeRect,
     handleRowPointerDown,
     handleSpacerPointerDown,
+    handleBackgroundPointerDown,
     handleSpacerContextMenu,
     openLaneContextMenu,
     movePreviewByClipId,

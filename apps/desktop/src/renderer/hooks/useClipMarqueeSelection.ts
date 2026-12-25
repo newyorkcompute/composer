@@ -31,9 +31,9 @@ import { useRafCoalescedWindowPointerSession } from "@/hooks/useRafCoalescedWind
 
 type MarqueeDragState = {
   pointerId: number;
-  startClientX: number;
-  startClientY: number;
-  startBeat: number;
+  /** From the corner of the clip area, so that it stays in place while the view scrolls. */
+  startX: number;
+  startY: number;
   additive: boolean;
   preSelection: readonly ClipId[];
   previewClipIds: ClipId[];
@@ -86,8 +86,7 @@ export function useClipMarqueeSelection({
       const rect = area.getBoundingClientRect();
       const x = clientX - rect.left;
       const y = clientY - rect.top;
-      const startX = marquee.startClientX - rect.left;
-      const startY = marquee.startClientY - rect.top;
+      const { startX, startY } = marquee;
 
       const nextRect = normalizeMarqueeRect(startX, startY, x, y, {
         width: rect.width,
@@ -142,21 +141,19 @@ export function useClipMarqueeSelection({
     [clipAreaRef, projectRef, trackRowHeightRef],
   );
 
-  const handleRowPointerDown = useCallback(
-    (event: ReactPointerEvent<HTMLDivElement>, trackId: TrackId) => {
-      if (event.button !== 0 || clipDragRef.current || marqueeDragRef.current) return;
-      if (event.target !== event.currentTarget) return;
+  /** Pass no track for empty space that belongs to none: a drag draws a box, a click does nothing. */
+  const beginMarquee = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>, trackId: TrackId | null) => {
+      const area = clipAreaRef.current;
+      if (!area || event.button !== 0 || clipDragRef.current || marqueeDragRef.current) return;
 
       setActiveEditingSurface("arrangement");
 
+      const areaRect = area.getBoundingClientRect();
       const marqueeState: MarqueeDragState = {
         pointerId: event.pointerId,
-        startClientX: event.clientX,
-        startClientY: event.clientY,
-        startBeat: pxToBeat(
-          pointerXToContentPx(event.clientX, event.currentTarget.getBoundingClientRect().left),
-          pixelsPerBeatRef.current,
-        ),
+        startX: pointerXToContentPx(event.clientX, areaRect.left),
+        startY: event.clientY - areaRect.top,
         additive: event.shiftKey || event.metaKey || event.ctrlKey,
         preSelection: projectRef.current.selection.clipIds,
         previewClipIds: [...projectRef.current.selection.clipIds],
@@ -175,8 +172,8 @@ export function useClipMarqueeSelection({
           const active = marqueeDragRef.current;
           if (!active) return;
 
-          if (!ctx.didExceedThreshold && !suppressLaneClickRef.current) {
-            handleLaneClick(active.startBeat, trackId);
+          if (!ctx.didExceedThreshold && !suppressLaneClickRef.current && trackId !== null) {
+            handleLaneClick(pxToBeat(active.startX, pixelsPerBeatRef.current), trackId);
           }
 
           if (ctx.didExceedThreshold) {
@@ -198,6 +195,7 @@ export function useClipMarqueeSelection({
       applyMarqueeAtClientPoint,
       beginWindowPointerSession,
       clearMarqueeState,
+      clipAreaRef,
       clipDragRef,
       handleLaneClick,
       pixelsPerBeatRef,
@@ -207,16 +205,30 @@ export function useClipMarqueeSelection({
     ],
   );
 
+  const handleRowPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>, trackId: TrackId | null) => {
+      if (event.target === event.currentTarget) beginMarquee(event, trackId);
+    },
+    [beginMarquee],
+  );
+
   const handleSpacerPointerDown = useCallback(
     (event: ReactPointerEvent<HTMLDivElement>) => {
-      if (event.target !== event.currentTarget) return;
       const trackIndex = resolveTrackIndexFromClientY(event.clientY);
-      if (trackIndex === null) return;
-      const track = projectRef.current.tracks[trackIndex];
-      if (!track) return;
-      handleRowPointerDown(event, track.id);
+      const track = trackIndex === null ? undefined : projectRef.current.tracks[trackIndex];
+      handleRowPointerDown(event, track?.id ?? null);
     },
     [handleRowPointerDown, projectRef, resolveTrackIndexFromClientY],
+  );
+
+  /** The space below the tracks and after the end of the song. */
+  const handleBackgroundPointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      if (event.target === event.currentTarget || event.target === clipAreaRef.current) {
+        beginMarquee(event, null);
+      }
+    },
+    [beginMarquee, clipAreaRef],
   );
 
   return {
@@ -225,6 +237,7 @@ export function useClipMarqueeSelection({
     marqueePreviewClipIds,
     handleRowPointerDown,
     handleSpacerPointerDown,
+    handleBackgroundPointerDown,
     resolveTrackIndexFromClientY,
   };
 }

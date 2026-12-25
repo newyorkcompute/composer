@@ -1,5 +1,6 @@
 "use client";
 
+import type { PointerEventHandler } from "react";
 import { sendersOf, type Project, type SharedEffect } from "@composer/song";
 import { cn } from "@/lib/utils";
 
@@ -9,11 +10,13 @@ export function SharedEffectLane({
   project,
   isSelected,
   trackRowHeight,
+  onPointerDown,
 }: {
   effect: SharedEffect;
   project: Project;
   isSelected: boolean;
   trackRowHeight: number;
+  onPointerDown: PointerEventHandler<HTMLDivElement>;
 }) {
   const users = sendersOf(project).filter(({ sends }) => sends?.[effect.id]);
   return (
@@ -21,6 +24,7 @@ export function SharedEffectLane({
       className={cn("editor-clip-row editor-group-lane", isSelected && "is-selected")}
       style={{ "--clip-row-height": `${trackRowHeight}px` }}
       role="group"
+      onPointerDown={onPointerDown}
       aria-label={`${effect.name} lane`}
     >
       <span className="editor-group-lane-count">
