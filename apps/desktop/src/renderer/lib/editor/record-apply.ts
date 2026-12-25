@@ -1,3 +1,4 @@
+import { alignAtNaturalSpeed } from "@composer/song/audio-clip-alignment";
 import { barBeats } from "@composer/song/time-signature";
 import {
   buildImportedAudioApply,
@@ -14,6 +15,9 @@ import {
   type TrackId,
 } from "@composer/song";
 import type { ImportedAudioFile } from "../../../shared/ipc";
+
+/** A recording that was saved, and its length. */
+export type RecordedFile = ImportedAudioFile & { sourceSeconds: number };
 
 export type RecordingKind = "audio" | "midi";
 
@@ -39,7 +43,7 @@ export function resolveRecordingTargetTrackId(
 
 export function buildRecordedAudioApply(args: {
   committed: Project;
-  imported: ImportedAudioFile;
+  imported: RecordedFile;
   startBeat: Beat;
   durationBeats: Beat;
   selection: Selection;
@@ -64,6 +68,7 @@ export function buildRecordedAudioApply(args: {
     importedName: imported.name,
     assetPath: imported.assetPath,
     fitted,
+    alignment: alignAtNaturalSpeed("stretch", imported.sourceSeconds, committed.tempo),
     options: { startBeat, preferTrackId: args.preferTrackId },
     tracks: committed.tracks,
     selectedTrackIds: args.preferTrackId ? [args.preferTrackId] : [],

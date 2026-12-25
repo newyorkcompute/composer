@@ -48,33 +48,6 @@ function withSourceOffset(clip: AudioClip, offset: Beat): AudioClip {
   return { ...clip, sourceOffsetBeats: offset };
 }
 
-export function clampAudioClipFades(clip: AudioClip): AudioClip {
-  const fadeIn = Math.max(0, Math.min(clip.fadeInBeats ?? 0, clip.durationBeats));
-  const fadeInOffset = Math.max(0, Math.min(clip.fadeInOffsetBeats ?? 0, fadeIn));
-  const fadeOut = Math.max(
-    0,
-    Math.min(clip.fadeOutBeats ?? 0, clip.durationBeats - fadeIn),
-  );
-  const fadeOutOffset = Math.max(0, Math.min(clip.fadeOutOffsetBeats ?? 0, fadeOut));
-
-  if (
-    fadeIn === (clip.fadeInBeats ?? 0) &&
-    fadeOut === (clip.fadeOutBeats ?? 0) &&
-    fadeInOffset === (clip.fadeInOffsetBeats ?? 0) &&
-    fadeOutOffset === (clip.fadeOutOffsetBeats ?? 0)
-  ) {
-    return clip;
-  }
-
-  return {
-    ...clip,
-    fadeInBeats: fadeIn,
-    fadeOutBeats: fadeOut,
-    fadeInOffsetBeats: fadeInOffset,
-    fadeOutOffsetBeats: fadeOutOffset,
-  };
-}
-
 export function audioClipSourceEndBeats(clip: AudioClip): Beat {
   return sourceOffsetBeats(clip) + clip.durationBeats;
 }

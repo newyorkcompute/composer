@@ -3,6 +3,7 @@ import {
   parseTimeSignature,
   timeSignatureLabel,
 } from "./time-signature";
+import { withTempo } from "./change-tempo";
 import { withTimeSignature } from "./change-time-signature";
 import {
   applyPatches,
@@ -479,7 +480,7 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       if (!Number.isFinite(action.tempo)) return state;
       const tempo = clamp(action.tempo, MIN_TEMPO, MAX_TEMPO);
       if (state.committed.tempo === tempo) return state;
-      return withCommitted(state, (project) => ({ ...project, tempo }));
+      return withCommitted(state, (project) => withTempo(project, tempo));
     }
 
     case "SET_TIME_SIGNATURE": {

@@ -4,6 +4,7 @@ import {
   buildMidiFileApply,
   type ImportPlacement,
 } from "@/lib/editor/drop-import-apply";
+import { alignAtNaturalSpeed } from "@composer/song/audio-clip-alignment";
 import { loadAudioDurationBeats } from "@/lib/editor/drop-import-audio";
 import {
   createDropImportBatchState,
@@ -223,7 +224,10 @@ export async function applyImportedAudio(
       importedName: imported.name,
       assetPath: imported.assetPath,
       fitted,
-      alignment: matched?.alignment,
+      // Audio without a clear beat keeps its speed until the user matches it.
+      alignment: matched
+        ? matched.alignment
+        : alignAtNaturalSpeed("keep", durationSeconds, project.tempo),
       options,
       tracks: project.tracks,
       selectedTrackIds: project.selection.trackIds,

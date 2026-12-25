@@ -192,7 +192,7 @@ export function buildImportedAudioApply(args: {
   importedName: string;
   assetPath: string;
   fitted: { startBeat: Beat; durationBeats: Beat };
-  /** Set when the audio is a loop matched to the project tempo. */
+  /** How the audio follows the tempo. Without one, it keeps its speed. */
   alignment?: AudioClipAlignment;
   options: DropImportOptions;
   tracks: ReadonlyArray<{ id: string; kind: string }>;

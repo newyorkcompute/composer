@@ -39,7 +39,7 @@ Run this against both `npm run dev` and the packaged macOS application.
 - [ ] **Fit song** shows the whole song, and the waveforms follow the new zoom.
 - [ ] Recording with the cycle on makes one clip with a take for each pass.
 - [ ] A loop dragged in from the Browser matches the project tempo, and **Original speed** switches it back.
-- [ ] A matched loop follows a project tempo change.
+- [ ] A matched loop, a recording and a generated song follow a project tempo change. An import without a clear beat keeps its speed.
 - [ ] A cycled loop repeats without a gap or drift.
 - [ ] Moving, trimming, and splitting clips during playback does not stop the music.
 

@@ -7,6 +7,7 @@ import {
   createClipId,
   createSectionId,
   DEFAULT_AUDIO_CLIP_FIELDS,
+  followsTempo,
   isAudioClipLooping,
   sourceDurationForAudioClip,
   type AudioClip,
@@ -180,12 +181,14 @@ export function buildExtensionPatches({
     ...(join.place === "end" && { fadeOutBeats: clip.fadeOutBeats }),
     locked: false,
     ...(clip.color && { color: clip.color }),
-    ...(clip.alignment?.mode === "stretch" && {
+    ...(followsTempo(clip) && {
       alignment: buildAudioClipAlignment(
         "stretch",
         analyzeGridDurationDrift({
           sourceDurationBeats:
-            durationBeats * clip.alignment.sourceSecondsPerBeat * (project.tempo / 60),
+            clip.alignment?.mode === "stretch"
+              ? durationBeats * clip.alignment.sourceSecondsPerBeat * (project.tempo / 60)
+              : durationBeats,
           requestedDurationBeats: durationBeats,
           tempoBpm: project.tempo,
         }),

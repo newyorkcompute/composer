@@ -1,5 +1,6 @@
 "use client";
 
+import { beatsToDurationSeconds } from "@composer/song/audio-clip-alignment";
 import { barBeats } from "@composer/song/time-signature";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AudioRecorder } from "@/lib/audio/audio-recorder";
@@ -218,6 +219,12 @@ export function useRecording({ prefersMidi = false } = {}): {
       const failure = results.find((result) => result.status === "rejected");
       if (failure) throw failure.reason;
       if (isImportStale(getImportGuard(), token)) return null;
+      const measured = await Promise.all(
+        files.map(async (file) => {
+          const beats = await loadAudioDurationBeats(file.url, committed.tempo);
+          return { ...file, sourceSeconds: beatsToDurationSeconds(beats, committed.tempo) };
+        }),
+      );
       if (looped) {
         const playIndex = takeToPlay(looped.passes);
         return {
@@ -225,20 +232,19 @@ export function useRecording({ prefersMidi = false } = {}): {
             ...target,
             cycle: looped.cycle,
             retakenClipId,
-            imported: files,
+            imported: measured,
             playIndex,
           }),
           takeCount: files.length,
         };
       }
-      const imported = files[0]!;
-      const durationBeats = await loadAudioDurationBeats(imported.url, committed.tempo);
+      const imported = measured[0]!;
       return {
         ...buildRecordedAudioApply({
           ...target,
           imported,
           startBeat: start.beat,
-          durationBeats,
+          durationBeats: (imported.sourceSeconds * committed.tempo) / 60,
         }),
         takeCount: 1,
       };
