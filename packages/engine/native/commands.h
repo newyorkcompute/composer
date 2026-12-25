@@ -4,6 +4,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <variant>
 #include <vector>
 
 #include "engine.h"
@@ -12,13 +13,23 @@
 
 namespace composer {
 
-/// What the app needs to know about a plugin: that it could not do something, or its new settings.
+/// Something a plugin could not do.
+struct PluginProblem {
+  std::string text;
+  /// Whether it can play in spite of this.
+  bool isLoaded;
+};
+struct PluginState {
+  std::vector<char> bytes;
+};
+struct PluginLatency {
+  double seconds;
+};
+
+/// What the app needs to know about a plugin.
 struct PluginReport {
   uint32_t id;
-  std::string problem;
-  /// Whether it can play in spite of its problem.
-  bool isLoaded;
-  std::vector<char> state;
+  std::variant<PluginProblem, PluginState, PluginLatency> news;
 };
 
 /// Carries out what the app asks for. The messages are written by src/commands.ts.

@@ -7,6 +7,7 @@ import {
   commands,
   play,
   PLUGIN_ID,
+  region,
   renderOffline,
   renderSong,
   SAMPLE_RATE,
@@ -35,13 +36,15 @@ function notesSong(notes: EngineNote[], changes: Partial<EngineScore> = {}): Eng
   });
 }
 
-function level(value: number): Uint8Array {
-  const state = Buffer.alloc(12);
+/** The test plugin's settings: its level, and how many frames late it sounds if that isn't zero. */
+function level(value: number, latencyFrames = 0): Uint8Array {
+  const own = Buffer.alloc(latencyFrames > 0 ? 8 : 4);
+  own.writeFloatLE(value);
+  if (latencyFrames > 0) own.writeUInt32LE(latencyFrames, 4);
+  const length = Buffer.alloc(4);
+  length.writeUInt32LE(own.length);
   // How long the sound's part is, that part, then the controls' part, which is the same here.
-  state.writeUInt32LE(4, 0);
-  state.writeFloatLE(value, 4);
-  state.writeFloatLE(value, 8);
-  return state;
+  return Buffer.concat([length, own, own]);
 }
 
 const audio = [...setUp(), commands.addPlugin(PLUGIN_ID, testPluginPath)];
@@ -254,6 +257,40 @@ describe("plugins", () => {
     expect(plugins).toEqual([
       { id: PLUGIN_ID, problem: "the plugin has no window", isLoaded: true },
       { id: PLUGIN_ID, state: Buffer.from(level(0.5)).toString("base64") },
+    ]);
+  });
+
+  it("report how late they sound, at the start and when it changes", async () => {
+    engine = startLiveEngine();
+    const { plugins } = engine;
+    engine.send(...setUp(), commands.addPlugin(PLUGIN_ID, testPluginPath, level(1, 480)));
+    await vi.waitFor(() => expect(plugins).toEqual([{ id: PLUGIN_ID, latencySeconds: 0.01 }]), 5000);
+    // It then doubles.
+    engine.send(commands.openPlugin(PLUGIN_ID, "Test"));
+    await vi.waitFor(
+      () => expect(plugins).toContainEqual({ id: PLUGIN_ID, latencySeconds: 0.02 }),
+      5000,
+    );
+  });
+
+  it("stay in time with a track that waits for them", () => {
+    const late = 480 / SAMPLE_RATE;
+    const [left] = renderSong(
+      notesSong([note({ track: 1 })], {
+        tracks: [track({ holdBackSeconds: late }), track({ instrumentId: PLUGIN_ID })],
+        regions: [region({ startSeconds: 0.25, durationSeconds: 0.25 })],
+        latencySeconds: late,
+      }),
+      {
+        audio: [
+          ...setUp(new Float32Array(SAMPLE_RATE / 4).fill(0.25)),
+          commands.addPlugin(PLUGIN_ID, testPluginPath, level(1, 480)),
+        ],
+      },
+    );
+    expect(steps(left)).toEqual([
+      [frames(0.25 + late), 0.75],
+      [frames(0.5 + late), 0],
     ]);
   });
 

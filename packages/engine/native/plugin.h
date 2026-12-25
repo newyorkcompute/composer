@@ -1,6 +1,7 @@
 #pragma once
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -15,6 +16,8 @@ class Plugin : public NoteSource {
   virtual std::vector<char> state() = 0;
   /// True once after its settings have changed and then come to rest.
   virtual bool takeChange() = 0;
+  /// How many seconds its sound comes late, once after it loads or that changes. Often it is zero.
+  virtual std::optional<double> takeLatency() = 0;
 
   /// Shows its own window, or brings it to the front.
   virtual void openWindow(const std::string& title) = 0;

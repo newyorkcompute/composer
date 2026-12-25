@@ -23,7 +23,8 @@ them:
 4. `play` and `stop`.
 5. `addPlugin` loads a VST3 instrument, for tracks to name in the score, and `openPlugin` shows its
    window. When someone changes its sound, the engine reports the plugin's settings. Hand them to
-   `addPlugin` the next time, and it sounds the same.
+   `addPlugin` the next time, and it sounds the same. It also reports how late the plugin sounds, if
+   it does. Let the other tracks wait that long in the next score, with `holdBackSeconds`.
 6. `addSynth` and `addSampler` make instruments that tracks can name too. `addSample` gives a
    sampler a recording for one pitch, also while it plays.
 7. `noteOn` and `noteOff` play such an instrument by hand, whether or not the song plays. `stop`

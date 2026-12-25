@@ -272,6 +272,18 @@ describe("NativeEngine", () => {
       expect(lastScore().notes).toHaveLength(1);
     });
 
+    it("lets the rest of the song wait for it as soon as it says that it sounds late", async () => {
+      await start(withState("a"));
+      expect(lastScore().latencySeconds).toBe(0);
+      reportPlugin({ id: 1, latencySeconds: 0.02 });
+      await Promise.resolve();
+      expect(lastScore()).toMatchObject({
+        latencySeconds: 0.02,
+        tracks: [{ holdBackSeconds: 0.02 }, { holdBackSeconds: 0 }],
+      });
+      expect(onPluginReport).not.toHaveBeenCalled();
+    });
+
     it("keeps it when its own changes come back with the song, and reloads it after an undo", async () => {
       await start(withState("a"));
       reportPlugin({ id: 1, state: btoa("b") });

@@ -97,16 +97,21 @@ void writeBase64(const std::vector<char>& bytes) {
 }
 
 void writePluginReports(Commands& commands) {
-  for (const auto& [id, problem, isLoaded, state] : commands.takePluginReports()) {
+  for (const auto& [id, news] : commands.takePluginReports()) {
     std::fprintf(replies, "{\"plugin\":{\"id\":%u,", id);
-    if (problem.empty()) {
+    if (const auto* state = std::get_if<PluginState>(&news)) {
       std::fputs("\"state\":\"", replies);
-      writeBase64(state);
+      writeBase64(state->bytes);
+      std::fputs("\"", replies);
+    } else if (const auto* latency = std::get_if<PluginLatency>(&news)) {
+      std::fprintf(replies, "\"latencySeconds\":%.9f", latency->seconds);
     } else {
+      const auto& [text, isLoaded] = std::get<PluginProblem>(news);
       std::fprintf(replies, "\"isLoaded\":%s,\"problem\":\"", isLoaded ? "true" : "false");
-      writeText(problem);
+      writeText(text);
+      std::fputs("\"", replies);
     }
-    std::fputs("\"}}\n", replies);
+    std::fputs("}}\n", replies);
   }
   std::fflush(replies);
 }
@@ -198,7 +203,8 @@ int runOffline() {
       if (type == Commands::Type::RENDER) renderToReplies(commands, payload);
       else commands.run(type, payload);
       for (const auto& report : commands.takePluginReports()) {
-        if (!report.problem.empty()) throw std::runtime_error(report.problem);
+        const auto* problem = std::get_if<PluginProblem>(&report.news);
+        if (problem) throw std::runtime_error(problem->text);
       }
     }
     std::fflush(replies);

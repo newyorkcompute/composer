@@ -36,11 +36,14 @@ import {
   type PlaybackTimeline,
 } from "./playback-timeline";
 
+/** What the rest of the app has to know about a plugin. How late it sounds stays in here. */
+type PluginNews = Exclude<PluginReport, { latencySeconds: number }>;
+
 type Host = ComposerDesktopApi["nativeEngine"];
 export interface NativeEngineListeners {
   /** The engine ended. If it was playing, this gets the beat to carry on from in another one. */
   onFailure: (beat: number | null) => void;
-  onPluginReport: (trackId: string, pluginName: string, report: PluginReport) => void;
+  onPluginReport: (trackId: string, pluginName: string, report: PluginNews) => void;
 }
 
 /** A key that someone presses, or lets go of if there is no velocity. */
@@ -469,6 +472,7 @@ export class NativeEngine {
     const settings = nativeSongSettings(project, this.endBeat, cycleRange, {
       sampleRate: session.sampleRate,
       instrumentIdOf: (trackId) => session.rack.idOf(trackId),
+      instrumentLatencyOf: (channelId) => session.rack.latencyOf(channelId),
       deviceIdOf: (channelId, insertId) => {
         const key = `${channelId}/${insertId}`;
         const id = session.deviceIds.get(key) ?? session.deviceIds.size + 1;
@@ -558,7 +562,10 @@ export class NativeEngine {
 
   private handlePluginReport(report: PluginReport): void {
     const user = this.session?.rack.handleReport(report);
-    if (user) this.on.onPluginReport(user.trackId, user.name, report);
+    if (!user) return;
+    // The rest of the song has to wait for it.
+    if ("latencySeconds" in report) this.sync();
+    else this.on.onPluginReport(user.trackId, user.name, report);
   }
 
   private handleExit(): void {

@@ -18,20 +18,21 @@ export interface MixTiming {
 }
 
 /**
- * Some devices hold their sound back, to look ahead in it. This finds how long everything else
- * has to wait, so that all channels stay in time wherever they meet. The times are in the unit of
- * `latencyOf`, which tells how long devices in a row hold their sound back in the engine at hand.
+ * Some devices and instruments hold their sound back, to look ahead in it. This finds how long
+ * everything else has to wait, so that all channels stay in time wherever they meet. The times are
+ * in the unit of `latencyOf`, which tells how long a channel with these devices holds its sound
+ * back in the engine at hand.
  */
 export function lineUpMix(
   { tracks, groups, sharedEffects, masterInserts }: MixPaths,
-  latencyOf: (inserts: TrackInserts) => number,
+  latencyOf: (inserts: TrackInserts, channelId: string) => number,
 ): MixTiming {
   const arrivals = new Map<string, number>();
   const departures = new Map<string, number>();
   const arrivalAt = (id: string) => arrivals.get(id) ?? 0;
 
   const pass = (id: string, inserts: TrackInserts, targets: readonly string[]) => {
-    const departure = arrivalAt(id) + latencyOf(inserts);
+    const departure = arrivalAt(id) + latencyOf(inserts, id);
     departures.set(id, departure);
     for (const target of targets) arrivals.set(target, Math.max(arrivalAt(target), departure));
     return departure;

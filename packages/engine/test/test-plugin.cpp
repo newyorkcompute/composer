@@ -1,5 +1,6 @@
 // A tiny VST3 instrument for the tests. While notes are held it puts out the sum of their
-// velocities, times a level that is all it saves.
+// velocities, times a level. That is all it saves, unless it is told to put its sound out some
+// frames late, as plugins do that look ahead.
 //
 // It is its own controller, so both ask it for the same state.
 
@@ -44,19 +45,24 @@ class TestPlugin final : public Component, public AudioProcessor, public Control
   Result setActive(uint8_t) override { return OK; }
   Result setState(Stream* stream) override { 
     float level = 1;
+    uint32_t latency = 0;
     const Result result = stream->read(&level, sizeof(level), nullptr);
+    stream->read(&latency, sizeof(latency), nullptr);
     level_ = level;
+    latency_ = latency % MAX_LATENCY;
     return result;
   }
   Result getState(Stream* stream) override {
     float level = level_;
-    return stream->write(&level, sizeof(level), nullptr);
+    uint32_t latency = latency_;
+    const Result result = stream->write(&level, sizeof(level), nullptr);
+    return latency > 0 ? stream->write(&latency, sizeof(latency), nullptr) : result;
   }
 
   Result setBusArrangements(uint64_t*, int32_t, uint64_t*, int32_t) override { return OK; }
   Result getBusArrangement(int32_t, int32_t, uint64_t& speakers) override { return speakers = 3, OK; }
   Result canProcessSampleSize(int32_t) override { return OK; }
-  uint32_t getLatencySamples() override { return 0; }
+  uint32_t getLatencySamples() override { return latency_; }
   Result setupProcessing(Setup&) override { return OK; }
   Result setProcessing(uint8_t) override { return OK; }
   uint32_t getTailSamples() override { return 0; }
@@ -72,7 +78,10 @@ class TestPlugin final : public Component, public AudioProcessor, public Control
       }
       float sum = 0;
       for (const float velocity : held_) sum += velocity;
-      for (int side = 0; side < 2; side += 1) data.outputs[0].buffers[side][frame] = sum * level_;
+      sums_[now_ % MAX_LATENCY] = sum;
+      const float late = sums_[(now_ + MAX_LATENCY - latency_) % MAX_LATENCY];
+      now_ += 1;
+      for (int side = 0; side < 2; side += 1) data.outputs[0].buffers[side][frame] = late * level_;
     }
     return OK;
   }
@@ -87,20 +96,30 @@ class TestPlugin final : public Component, public AudioProcessor, public Control
   double getParamNormalized(uint32_t) override { return 0; }
   Result setParamNormalized(uint32_t, double) override { return OK; }
   Result setComponentHandler(ComponentHandler* handler) override { return handler_ = handler, OK; }
-  /// Stands in for a user who opens the window and turns the level down by half.
+  /// Stands in for a user who opens the window and turns the level down by half, which also
+  /// doubles how late the sound comes.
   View* createView(const char*) override {
     handler_->beginEdit(0);
     level_ = level_ / 2;
     handler_->performEdit(0, level_);
     handler_->endEdit(0);
+    if (latency_ > 0) {
+      latency_ = 2 * latency_ % MAX_LATENCY;
+      handler_->restartComponent(ComponentHandler::LATENCY_CHANGED);
+    }
     return nullptr;
   }
 
  private:
+  static constexpr uint32_t MAX_LATENCY = 4096;
+
   std::atomic<uint32_t> references_{1};
   ComponentHandler* handler_ = nullptr;
   std::atomic<float> level_{1};
+  std::atomic<uint32_t> latency_{0};
   float held_[128] = {};
+  float sums_[MAX_LATENCY] = {};
+  uint32_t now_ = 0;
 };
 
 class TestFactory : public Factory2 {
