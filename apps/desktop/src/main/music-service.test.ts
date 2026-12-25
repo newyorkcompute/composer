@@ -2733,7 +2733,7 @@ describe("normalizeMusicProviderError", () => {
     const apiKey = "super-secret-key";
     const error = new Error(`Request failed for key ${apiKey}`);
 
-    const normalized = normalizeMusicProviderError(error, apiKey);
+    const normalized = normalizeMusicProviderError(error);
 
     expect(normalized).toBeInstanceOf(MusicGenerationError);
     expect(normalized.message).toBe("ElevenLabs music generation failed.");
@@ -2741,7 +2741,7 @@ describe("normalizeMusicProviderError", () => {
   });
 
   it("maps unknown failures to a stable message", () => {
-    expect(normalizeMusicProviderError(new Error("socket closed"), "test-key").message).toBe(
+    expect(normalizeMusicProviderError(new Error("socket closed")).message).toBe(
       "ElevenLabs music generation failed.",
     );
   });

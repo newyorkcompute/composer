@@ -11,7 +11,7 @@ import {
   parseRetryAfterMs,
   shouldRetryCompose,
   shouldRetryPlanDraft,
-} from "./music-retry-policy";
+} from "./elevenlabs-retry";
 
 describe("parseRetryAfterMs", () => {
   it("parses Retry-After seconds", () => {

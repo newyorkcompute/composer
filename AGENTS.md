@@ -59,11 +59,12 @@ Gemini, Lyria, ElevenLabs, and OpenAI requests cost money. Ask before making rea
 
 # AI music package
 
-`packages/ai-music` calls the services that make music, so far only Google's Lyria. It follows the same rules as the song package, and may use `@composer/song` and Node.
+`packages/ai-music` calls the services that make music, so far Google's Lyria and the groundwork for ElevenLabs. It follows the same rules as the song package, and may use `@composer/song` and Node.
 
 - Its tests pass a stand-in `fetch`. Never let one reach a paid service.
 - `errors` and `lyria-limits` are also used in the window, so keep Node out of them.
-- The rest is still in the app: ElevenLabs in `src/main/music-service.ts`, and picking a service, previews and takes.
+- A paid request to ElevenLabs is only repeated after a 429, because any other failure may have been charged.
+- The rest is still in the app: composing with ElevenLabs in `src/main/music-service.ts`, and picking a service, previews and takes.
 
 # Interface package
 

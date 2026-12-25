@@ -1,7 +1,7 @@
-import { tryMapElevenLabsCompositionPlanBody } from "./music-composition-plan-mapping";
+import { tryMapElevenLabsCompositionPlanBody } from "./elevenlabs-plan";
 import type { CompositionPlan } from "@composer/song/composition-plan";
-import type { MusicProviderFailureDetails } from "@composer/ai-music/errors";
-import { parseRetryAfterMs } from "./music-retry-policy";
+import type { MusicProviderFailureDetails } from "./errors";
+import { parseRetryAfterMs } from "./elevenlabs-retry";
 
 export const MAX_PROVIDER_ERROR_MESSAGE_LENGTH = 2_000;
 export const MAX_PROMPT_SUGGESTION_LENGTH = 500;

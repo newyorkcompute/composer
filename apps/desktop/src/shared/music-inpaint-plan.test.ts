@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toElevenLabsCompositionPlan } from "./music-composition-plan-mapping";
+import { toElevenLabsCompositionPlan } from "@composer/ai-music/elevenlabs-plan";
 import {
   buildExtendCompositionPlan,
   buildInpaintCompositionPlan,
