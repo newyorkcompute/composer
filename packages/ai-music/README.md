@@ -39,8 +39,9 @@ const { audio, metadata } = await generateElevenLabsMusic(
 ```
 
 - `audio` holds an MP3. Making music and uploading a song cost money. A paid request is only repeated after a rate limit, because any other failure may have been charged.
+- Songs are instrumental unless you pass `lyrics` or set `forceInstrumental: false`. The same goes for `generateLyriaMusic`.
 - Pass a `compositionPlan` instead of a prompt to set each section's words, length and styles. `draftElevenLabsPlan` writes a plan from a prompt.
-- To change a song, use `replaceElevenLabsSection` or `extendElevenLabsSong` with its `metadata.providerSongId`. For any other song, get an ID from `uploadElevenLabsSong` first. ElevenLabs may reject an upload for copyright.
+- To change a song, use `replaceElevenLabsSection` or `extendElevenLabsSong` with its `metadata.providerSongId`. For any other song, get an ID from `uploadElevenLabsSong` first. ElevenLabs may reject an upload for copyright. The parts it keeps can come back slightly different, so cut the new part out and place it in the original.
 - `followElevenLabsReference` writes new music that follows up to 30 seconds of a song.
 - `splitElevenLabsStems` splits a recording into vocals and the rest, or into up to six instruments. It checks the ZIP it gets back, but not that each stem is the audio its name says.
 - `finetune` uses a sound that you trained at ElevenLabs.

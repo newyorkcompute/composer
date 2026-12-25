@@ -53,7 +53,6 @@ describe("lyria", () => {
         requestId: "00000000-0000-4000-8000-000000000004",
         prompt: "Indie folk",
         musicLengthMs: 180_000,
-        forceInstrumental: false,
         lyrics,
         generationMode: "prompt",
       },
@@ -61,6 +60,7 @@ describe("lyria", () => {
     );
 
     expect(JSON.parse(fetchImpl.mock.calls[0]![1].body).input).toContain(lyrics);
+    expect(metadata.providerPrompt).not.toContain("Instrumental only");
     expect(metadata.lyrics).toBe(lyrics);
     expect(metadata.providerPrompt).not.toContain("la la");
   });
