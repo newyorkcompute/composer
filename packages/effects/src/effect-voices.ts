@@ -7,9 +7,18 @@ export const EFFECT_TYPES = [
   "tremolo",
   "phaser",
   "bitcrusher",
+  "limiter",
+  "gate",
 ] as const;
 
 export type EffectType = (typeof EFFECT_TYPES)[number];
+
+/**
+ * How many samples late an effect plays, because it looks ahead. The same as `latencyFrames` in
+ * effects.cpp, for code that has no instance of it. Other devices are not late.
+ */
+export const effectLatencyFrames = (type: string, sampleRate: number) =>
+  type === "limiter" || type === "gate" ? Math.floor(sampleRate / 200) : 0;
 
 /** The most settings an effect has. */
 export const MAX_EFFECT_SETTINGS = 4;

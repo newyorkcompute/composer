@@ -90,7 +90,9 @@ export function createEffectNode(insert: TrackInsertOf<EffectType>) {
     moveTo(turns: number, audioTime: number): void {
       // The whole part only tells one move from the next, also when both go to the same place.
       moves = (moves % MAX_MOVES) + 1;
-      place.setValueAtTime(moves + (turns % 1), audioTime);
+      // The audio thread looks once per block. Half a sample early, rounding can't make it a block late.
+      const time = Math.max(0, audioTime - 0.5 / context.sampleRate);
+      place.setValueAtTime(moves + (turns % 1), time);
     },
     dispose(): void {
       disposed = true;

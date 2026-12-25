@@ -343,6 +343,8 @@ const CREATE_NODE: {
 } = {
   eq: createEq,
   compressor: createCompressor,
+  limiter: createEffect,
+  gate: createEffect,
   reverb: createReverb,
   delay: createDelay,
   filter: createFilter,
