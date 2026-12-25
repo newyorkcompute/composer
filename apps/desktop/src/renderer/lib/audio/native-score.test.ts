@@ -1,4 +1,5 @@
 import { DEMO_PROJECT, type Project, type Track } from "@composer/song";
+import { createSharedEffect } from "@composer/song/shared-effects";
 import { createTrackInsert } from "@composer/song/track-inserts";
 import { describe, expect, it } from "vitest";
 
@@ -41,7 +42,7 @@ describe("canPlayNatively", () => {
     expect(canPlay(audioSong({ inserts: [chorus, compressor] }, { masterInserts: [chorus] }))).toBe(true);
   });
 
-  it("leaves notes, shared effects and automation to the browser", () => {
+  it("leaves notes and automation to the browser", () => {
     expect(canPlay(withTrack(midiTrack))).toBe(false);
     expect(canPlay(audioSong({ automation: [volumeLane(true)] }))).toBe(false);
   });
@@ -109,6 +110,30 @@ describe("the score", () => {
     expect(latencySeconds).toBeCloseTo(0.01);
   });
 
+  it("sends tracks and groups to shared effects, in time with each other", () => {
+    const limiter = createTrackInsert("limiter");
+    const reverb = createSharedEffect("reverb", []);
+    const muted = { ...createSharedEffect("delay", []), mute: true };
+    const sends = { [reverb.id]: 0.25 };
+    const group = { ...DEMO_PROJECT.groups[0]!, id: "group", inserts: [], sends };
+    const song = audioSong(
+      { inserts: [limiter], sends: { ...sends, [muted.id]: 1, gone: 1 } },
+      { groups: [group], sharedEffects: [muted, reverb] },
+    );
+    expect(canPlay(song)).toBe(true);
+    const settings = nativeSongSettings(song, 16, null, context);
+    expect(settings.effects).toMatchObject([
+      { gain: 0, devices: [{ type: "delay" }] },
+      { gain: reverb.volume, devices: [{ type: "reverb" }], holdBackSeconds: 0 },
+    ]);
+    // The limiter makes the track late, so the group waits on its way into the reverb.
+    expect(settings.tracks[0]!.sends).toEqual([
+      { effect: 0, gain: 1, holdBackSeconds: 0 },
+      { effect: 1, gain: 0.125, holdBackSeconds: 0 },
+    ]);
+    expect(settings.groups[0]!.sends).toEqual([{ effect: 1, gain: 0.125, holdBackSeconds: 0.005 }]);
+  });
+
   it("places a clip in seconds, with its gain and fades", () => {
     const clip = audioClip("clip", { startBeat: 2, gain: 0.5, fadeInBeats: 1 });
     const [event] = nativeAudioEvents(audioSong({ clips: [clip] }));
@@ -129,7 +154,7 @@ describe("the score", () => {
     const song = audioSong({ mute: true });
     expect(nativeAudioEvents(song)).toHaveLength(1);
     expect(nativeSongSettings(song, 16, null, noPlugin).tracks).toEqual([
-      { gain: 0, pan: -0.25, group: null, devices: [], holdBackSeconds: 0 },
+      { gain: 0, pan: -0.25, group: null, devices: [], holdBackSeconds: 0, sends: [] },
     ]);
   });
 

@@ -73,6 +73,28 @@ class Commands::Reader {
     return devices;
   }
 
+  std::vector<Send> sends(size_t effectCount) {
+    std::vector<Send> sends(count(16));
+    for (auto& send : sends) {
+      send.effect = next<int32_t>();
+      require(send.effect >= 0 && static_cast<size_t>(send.effect) < effectCount, "no such effect");
+      send.gain = next<float>();
+      send.holdBack = wait();
+    }
+    return sends;
+  }
+
+  std::vector<Bus> buses(size_t effectCount) {
+    std::vector<Bus> buses(count(20));
+    for (auto& bus : buses) {
+      bus.gain = next<float>();
+      bus.devices = devices();
+      bus.holdBack = wait();
+      bus.sends = sends(effectCount);
+    }
+    return buses;
+  }
+
   std::vector<char> rest() {
     const auto start = bytes_.begin() + static_cast<std::ptrdiff_t>(at_);
     at_ = bytes_.size();
@@ -235,15 +257,11 @@ void Commands::setScore(Reader& reader) {
 
   score->masterDevices = reader.devices();
   score->latency = reader.wait();
-  score->groups.resize(reader.count(16));
-  for (auto& group : score->groups) {
-    group.gain = reader.next<float>();
-    group.devices = reader.devices();
-    group.holdBack = reader.wait();
-  }
+  score->effects = reader.buses(0);
+  score->groups = reader.buses(score->effects.size());
   const auto groupCount = static_cast<int>(score->groups.size());
 
-  score->tracks.resize(reader.count(28));
+  score->tracks.resize(reader.count(32));
   for (auto& track : score->tracks) {
     track.gain = reader.next<float>();
     track.pan = std::clamp(reader.next<float>(), -1.f, 1.f);
@@ -253,6 +271,7 @@ void Commands::setScore(Reader& reader) {
     if (const auto plugin = reader.next<uint32_t>()) track.instrument = findPlugin(plugin);
     track.devices = reader.devices();
     track.holdBack = reader.wait();
+    track.sends = reader.sends(score->effects.size());
   }
 
   score->clicks.resize(reader.count(12));

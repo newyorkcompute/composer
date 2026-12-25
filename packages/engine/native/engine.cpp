@@ -55,34 +55,49 @@ struct Engine::Plan {
   double startFrame = 0;
   double startTime = 0;
 
-  std::vector<float> track[2];
-  std::vector<std::vector<float>> groups[2];
-  std::vector<float> mix[2];
-  /// The rows are the tracks, then the groups, then the whole mix.
+  /// Room for one block of both sides.
+  struct Sound {
+    std::vector<float> sides[2] = {
+        std::vector<float>(MAX_BLOCK_FRAMES),
+        std::vector<float>(MAX_BLOCK_FRAMES),
+    };
+    void clear(int frames) {
+      for (auto& side : sides) std::fill_n(side.begin(), frames, 0.f);
+    }
+  };
+  Sound track;
+  std::vector<Sound> groups;
+  std::vector<Sound> effects;
+  Sound send;
+  Sound mix;
+
+  // Channels are the tracks, then the groups, then the shared effects.
+  /// By channel. The last row is for the whole mix.
   DeviceRack devices;
-  /// For the tracks, then the groups.
   std::vector<HoldBack> holdBacks;
+  /// For each send of each channel.
+  std::vector<std::vector<HoldBack>> sendHoldBacks;
 
   Plan(Action action, std::shared_ptr<const Score> song, std::shared_ptr<Meters> levels, double sampleRate)
       : action(action),
         score(std::move(song)),
         meters(std::move(levels)),
+        groups(score->groups.size()),
+        effects(score->effects.size()),
         devices(sampleRate, score->framesPerBeat) {
+    const auto addChannel = [this](const auto& channel) {
+      devices.addRow(channel.devices);
+      holdBacks.emplace_back(channel.holdBack);
+      auto& waits = sendHoldBacks.emplace_back();
+      for (const auto& send : channel.sends) waits.emplace_back(send.holdBack);
+    };
     for (const auto& track : score->tracks) {
       pans.push_back(panGains(track.pan));
-      devices.addRow(track.devices);
-      holdBacks.emplace_back(track.holdBack);
+      addChannel(track);
     }
-    for (const auto& group : score->groups) {
-      devices.addRow(group.devices);
-      holdBacks.emplace_back(group.holdBack);
-    }
+    for (const auto& group : score->groups) addChannel(group);
+    for (const auto& effect : score->effects) addChannel(effect);
     devices.addRow(score->masterDevices);
-    for (int side = 0; side < 2; side += 1) {
-      track[side].resize(MAX_BLOCK_FRAMES);
-      mix[side].resize(MAX_BLOCK_FRAMES);
-      groups[side].assign(score->groups.size(), std::vector<float>(MAX_BLOCK_FRAMES));
-    }
   }
 
   /// Where a pass through the song ends: the cycle's end, or else the song's.
@@ -157,11 +172,14 @@ struct Engine::Plan {
   void endOldNotes(const Track& track, long long clock) const;
 
   /// Run a row of devices. They pick up their place in the song where a pass begins.
-  void runDevices(size_t row, float* left, float* right, long long clock, int frames);
+  void runDevices(size_t row, Sound& sound, long long clock, int frames);
   void addRegion(const Region& region, const Pass& pass, long long clock, int frames, long long cutFade);
   void addClick(const Click& click, double time, long long clock, int frames);
-  void mixTrack(size_t index, int frames);
-  void mixGroups(int frames);
+  void panTrack(size_t index, int frames);
+  /// The devices and the fader of a group or a shared effect, and on to the whole mix.
+  void mixBus(size_t channel, const Bus& bus, Sound& sound, long long clock, int frames);
+  /// Play what leaves the fader of a channel into the shared effects, and into `target`.
+  void passOn(size_t channel, const std::vector<Send>& sends, Sound& sound, Sound& target, int frames);
 };
 
 Engine::Plan::Passes Engine::Plan::passesAt(long long clock, int frames, long long margin) const {
@@ -252,15 +270,14 @@ void Engine::Plan::endNotes(long long clock, int frames, double sampleRate) {
 }
 
 void Engine::Plan::render(long long clock, int frames, double sampleRate) {
-  for (auto& side : mix) std::fill_n(side.begin(), frames, 0.f);
+  mix.clear(frames);
+  for (auto& group : groups) group.clear(frames);
+  for (auto& effect : effects) effect.clear(frames);
   const long long cutFade = std::llround(CUT_FADE_SECONDS * sampleRate);
   const auto passes = passesAt(clock, frames, cutFade);
 
-  for (auto& side : groups) {
-    for (auto& group : side) std::fill_n(group.begin(), frames, 0.f);
-  }
   for (size_t index = 0; index < score->tracks.size(); index += 1) {
-    for (auto& side : track) std::fill_n(side.begin(), frames, 0.f);
+    track.clear(frames);
     for (const auto& region : score->regions) {
       if (region.track != static_cast<int>(index) || score->tracks[index].gain == 0) continue;
       for (const auto& pass : passes) addRegion(region, pass, clock, frames, cutFade);
@@ -269,23 +286,26 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
     if (const auto& instrument = score->tracks[index].instrument) {
       for (int side = 0; side < 2; side += 1) {
         const float* sound = instrument->side(side);
-        for (int frame = 0; frame < frames; frame += 1) track[side][frame] += sound[frame];
+        for (int frame = 0; frame < frames; frame += 1) track.sides[side][frame] += sound[frame];
       }
     }
-    runDevices(index, track[0].data(), track[1].data(), clock, frames);
-    mixTrack(index, frames);
+    runDevices(index, track, clock, frames);
+    panTrack(index, frames);
+    const int group = score->tracks[index].group;
+    Sound& target = group < 0 ? mix : groups[static_cast<size_t>(group)];
+    passOn(index, score->tracks[index].sends, track, target, frames);
   }
-  const size_t firstGroupRow = score->tracks.size();
-  const size_t masterRow = firstGroupRow + score->groups.size();
-  for (size_t group = 0; group < score->groups.size(); group += 1) {
-    float* left = groups[0][group].data();
-    float* right = groups[1][group].data();
-    runDevices(firstGroupRow + group, left, right, clock, frames);
+  // Groups play into the effects, so they come first.
+  size_t channel = score->tracks.size();
+  for (size_t group = 0; group < groups.size(); group += 1) {
+    mixBus(channel++, score->groups[group], groups[group], clock, frames);
   }
-  mixGroups(frames);
-  runDevices(masterRow, mix[0].data(), mix[1].data(), clock, frames);
+  for (size_t effect = 0; effect < effects.size(); effect += 1) {
+    mixBus(channel++, score->effects[effect], effects[effect], clock, frames);
+  }
+  runDevices(channel, mix, clock, frames);
 
-  for (auto& side : mix) {
+  for (auto& side : mix.sides) {
     for (int index = 0; index < frames; index += 1) side[index] *= score->masterGain;
   }
   if (!isPlaying) return;
@@ -304,7 +324,9 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
   }
 }
 
-void Engine::Plan::runDevices(size_t row, float* left, float* right, long long clock, int frames) {
+void Engine::Plan::runDevices(size_t row, Sound& sound, long long clock, int frames) {
+  float* left = sound.sides[0].data();
+  float* right = sound.sides[1].data();
   int done = 0;
   for (const auto& pass : passesAt(clock, frames, 0)) {
     const auto begins = std::llround(pass.time) - clock;
@@ -358,8 +380,8 @@ void Engine::Plan::addRegion(
     if (time >= end - fadeOut) gain *= static_cast<double>(end - time) / fadeOut;
 
     const auto source = static_cast<size_t>(clipOffset + time - clipStart);
-    track[0][time - clock] += static_cast<float>(left[source] * gain);
-    track[1][time - clock] += static_cast<float>(right[source] * gain);
+    track.sides[0][time - clock] += static_cast<float>(left[source] * gain);
+    track.sides[1][time - clock] += static_cast<float>(right[source] * gain);
   }
 }
 
@@ -370,57 +392,57 @@ void Engine::Plan::addClick(const Click& click, double time, long long clock, in
   const long long first = std::max(clock, start);
   const long long last = std::min(clock + frames, start + sound->frames());
   for (long long now = first; now < last; now += 1) {
-    mix[0][now - clock] += sound->sides.front()[now - start];
-    mix[1][now - clock] += sound->sides.back()[now - start];
+    mix.sides[0][now - clock] += sound->sides.front()[now - start];
+    mix.sides[1][now - clock] += sound->sides.back()[now - start];
   }
 }
 
-void Engine::Plan::mixTrack(size_t index, int frames) {
+void Engine::Plan::panTrack(size_t index, int frames) {
   const float gain = score->tracks[index].gain;
-  const int group = score->tracks[index].group;
   const auto& pans = this->pans[index];
-  float* left = group < 0 ? mix[0].data() : groups[0][group].data();
-  float* right = group < 0 ? mix[1].data() : groups[1][group].data();
-  float peakLeft = 0;
-  float peakRight = 0;
+  auto& [left, right] = track.sides;
   for (int frame = 0; frame < frames; frame += 1) {
-    const float l = track[0][frame];
-    const float r = track[1][frame];
-    track[0][frame] = (l * pans.leftToLeft + r * pans.rightToLeft) * gain;
-    track[1][frame] = (l * pans.leftToRight + r * pans.rightToRight) * gain;
-    peakLeft = std::max(peakLeft, std::fabs(track[0][frame]));
-    peakRight = std::max(peakRight, std::fabs(track[1][frame]));
+    const float l = left[frame];
+    const float r = right[frame];
+    left[frame] = (l * pans.leftToLeft + r * pans.rightToLeft) * gain;
+    right[frame] = (l * pans.leftToRight + r * pans.rightToRight) * gain;
   }
-  holdBacks[index].process(track[0].data(), track[1].data(), frames);
-  for (int frame = 0; frame < frames; frame += 1) {
-    left[frame] += track[0][frame];
-    right[frame] += track[1][frame];
-  }
-  raise(meters->channels[index].left, peakLeft);
-  raise(meters->channels[index].right, peakRight);
 }
 
-void Engine::Plan::mixGroups(int frames) {
-  for (size_t group = 0; group < score->groups.size(); group += 1) {
-    float peaks[2] = {0, 0};
+void Engine::Plan::mixBus(size_t channel, const Bus& bus, Sound& sound, long long clock, int frames) {
+  runDevices(channel, sound, clock, frames);
+  for (auto& side : sound.sides) {
+    for (int frame = 0; frame < frames; frame += 1) side[frame] *= bus.gain;
+  }
+  passOn(channel, bus.sends, sound, mix, frames);
+}
+
+void Engine::Plan::passOn(
+    size_t channel, const std::vector<Send>& sends, Sound& sound, Sound& target, int frames) {
+  float peaks[2] = {0, 0};
+  for (int side = 0; side < 2; side += 1) {
+    for (int frame = 0; frame < frames; frame += 1) {
+      peaks[side] = std::max(peaks[side], std::fabs(sound.sides[side][frame]));
+    }
+  }
+  raise(meters->channels[channel].left, peaks[0]);
+  raise(meters->channels[channel].right, peaks[1]);
+
+  const auto play = [frames](HoldBack& holdBack, Sound& from, Sound& to) {
+    holdBack.process(from.sides[0].data(), from.sides[1].data(), frames);
+    for (int side = 0; side < 2; side += 1) {
+      for (int frame = 0; frame < frames; frame += 1) to.sides[side][frame] += from.sides[side][frame];
+    }
+  };
+  for (size_t index = 0; index < sends.size(); index += 1) {
     for (int side = 0; side < 2; side += 1) {
       for (int frame = 0; frame < frames; frame += 1) {
-        float& level = groups[side][group][frame];
-        level *= score->groups[group].gain;
-        peaks[side] = std::max(peaks[side], std::fabs(level));
+        send.sides[side][frame] = sound.sides[side][frame] * sends[index].gain;
       }
     }
-    float* left = groups[0][group].data();
-    float* right = groups[1][group].data();
-    holdBacks[score->tracks.size() + group].process(left, right, frames);
-    for (int frame = 0; frame < frames; frame += 1) {
-      mix[0][frame] += left[frame];
-      mix[1][frame] += right[frame];
-    }
-    auto& channel = meters->channels[score->tracks.size() + group];
-    raise(channel.left, peaks[0]);
-    raise(channel.right, peaks[1]);
+    play(sendHoldBacks[channel][index], send, effects[static_cast<size_t>(sends[index].effect)]);
   }
+  play(holdBacks[channel], sound, target);
 }
 
 Engine::Engine(double sampleRate)
@@ -436,7 +458,8 @@ Engine::~Engine() {
 void Engine::setScore(std::shared_ptr<const Score> score) {
   score_ = std::move(score);
   meters_ = std::make_shared<Meters>(Meters{
-      score_->revision, std::vector<Peaks>(score_->tracks.size() + score_->groups.size())});
+      score_->revision,
+      std::vector<Peaks>(score_->tracks.size() + score_->groups.size() + score_->effects.size())});
   submit(std::make_unique<Plan>(Plan::Action::CONTINUE, score_, meters_, sampleRate_));
 }
 
@@ -493,16 +516,16 @@ void Engine::renderBlock(float* left, float* right, int frames) {
   // What only the old version uses fades out with it.
   if (previous_) previous_->endNotes(clock_, frames, sampleRate_);
   current_->render(clock_, frames, sampleRate_);
-  std::copy_n(current_->mix[0].begin(), frames, left);
-  std::copy_n(current_->mix[1].begin(), frames, right);
+  std::copy_n(current_->mix.sides[0].begin(), frames, left);
+  std::copy_n(current_->mix.sides[1].begin(), frames, right);
 
   if (previous_) {
     const int fadeFrames = static_cast<int>(CHANGE_FADE_SECONDS * sampleRate_);
     previous_->render(clock_, frames, sampleRate_);
     for (int frame = 0; frame < frames; frame += 1) {
       const float share = std::clamp(static_cast<float>(fadedFrames_ + frame) / fadeFrames, 0.f, 1.f);
-      left[frame] = left[frame] * share + previous_->mix[0][frame] * (1 - share);
-      right[frame] = right[frame] * share + previous_->mix[1][frame] * (1 - share);
+      left[frame] = left[frame] * share + previous_->mix.sides[0][frame] * (1 - share);
+      right[frame] = right[frame] * share + previous_->mix.sides[1][frame] * (1 - share);
     }
     fadedFrames_ = std::min(fadeFrames, fadedFrames_ + frames);
     if (fadedFrames_ == fadeFrames) {

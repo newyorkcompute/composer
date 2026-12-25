@@ -48,6 +48,15 @@ struct Note {
   float velocity;
 };
 
+/// What a track or a group plays into a shared effect, on top of its own sound.
+struct Send {
+  int effect;
+  /// On top of the gain of the channel.
+  float gain;
+  /// Frames to wait, to be in time with the others that play into the effect.
+  size_t holdBack;
+};
+
 struct Track {
   /// Zero when muted.
   float gain;
@@ -62,15 +71,19 @@ struct Track {
   Devices devices;
   /// Frames to wait after them, for channels whose devices look ahead.
   size_t holdBack;
+  std::vector<Send> sends;
 };
 
-struct Group {
+/// Where several channels come together: a group, or a shared effect.
+struct Bus {
   /// Zero when muted.
   float gain;
   /// Before the gain.
   Devices devices;
   /// As on a track.
   size_t holdBack;
+  /// Only from a group.
+  std::vector<Send> sends;
 };
 
 struct Click {
@@ -99,7 +112,8 @@ struct Score {
   Devices masterDevices;
   /// How many frames late devices make the whole mix. The clicks wait as long.
   size_t latency = 0;
-  std::vector<Group> groups;
+  std::vector<Bus> groups;
+  std::vector<Bus> effects;
   std::vector<Track> tracks;
   std::vector<Click> clicks;
   std::vector<Region> regions;

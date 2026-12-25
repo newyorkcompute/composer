@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import {
+  bus,
   CLICK_ID,
   commands,
   countingAudio,
@@ -103,7 +104,7 @@ describe("the mix", () => {
     const steady = new Float32Array(SAMPLE_RATE).fill(0.5);
     const song = score({
       masterGain: 0.5,
-      groups: [1, 0.5].map((gain) => ({ gain, devices: [], holdBackSeconds: 0 })),
+      groups: [1, 0.5].map((gain) => bus({ gain })),
       tracks: [track({ gain: 0.5 * Math.SQRT2, group: 1 })],
     });
     const [left] = renderSong(song, { audio: setUp(steady), seconds: 0.5 });

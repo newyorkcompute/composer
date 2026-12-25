@@ -1,5 +1,6 @@
 import type { Project, TrackPlugin } from "@composer/song";
 import { withChannelMix } from "@composer/song/device-channel";
+import { withSend } from "@composer/song/shared-effects";
 import type { TrackInserts } from "@composer/song/track-inserts";
 import type {
   AudioEngine,
@@ -213,6 +214,9 @@ export class SwitchingEngine implements AudioEngine {
 
   previewSend(channelId: string, effectId: string, amount: number): void {
     this.browser.previewSend(channelId, effectId, amount);
+    if (this.project && this.native.isActive()) {
+      this.native.loadProject(withSend(this.project, channelId, effectId, amount));
+    }
   }
 
   previewInserts(channelId: string, inserts: TrackInserts): void {

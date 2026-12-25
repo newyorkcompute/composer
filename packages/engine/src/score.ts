@@ -35,12 +35,25 @@ export interface EngineDevice {
   settings: readonly number[];
 }
 
-export interface EngineGroup {
+/** What a track or a group plays into a shared effect, on top of its own sound. */
+export interface EngineSend {
+  /** Index into the score's effects. */
+  effect: number;
+  /** On top of the gain of the channel. */
+  gain: number;
+  /** As on a track, to be in time with the others that play into the effect. */
+  holdBackSeconds: number;
+}
+
+/** Where several channels come together: a group, or a shared effect. */
+export interface EngineBus {
   /** Zero when muted. */
   gain: number;
   devices: readonly EngineDevice[];
   /** As on a track. */
   holdBackSeconds: number;
+  /** Only from a group. */
+  sends: readonly EngineSend[];
 }
 
 export interface EngineTrack {
@@ -56,6 +69,7 @@ export interface EngineTrack {
   devices: readonly EngineDevice[];
   /** Some devices look ahead, so they play late. Other channels wait this long to stay in time. */
   holdBackSeconds: number;
+  sends: readonly EngineSend[];
 }
 
 export interface EngineNote {
@@ -86,7 +100,9 @@ export interface EngineScore {
   masterDevices: readonly EngineDevice[];
   /** How late the whole mix comes out, because of devices that look ahead. */
   latencySeconds: number;
-  groups: readonly EngineGroup[];
+  groups: readonly EngineBus[];
+  /** Tracks and groups send sound to them. */
+  effects: readonly EngineBus[];
   tracks: readonly EngineTrack[];
   regions: readonly EngineRegion[];
   /** Only tracks with a plugin play notes. */
