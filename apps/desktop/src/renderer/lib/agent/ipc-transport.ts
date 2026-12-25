@@ -1,8 +1,9 @@
 import type { ChatTransport, UIMessage, UIMessageChunk } from "ai";
 
-import type {
-  AgentContextRef,
-  AgentStreamRequest,
+import {
+  newestAgentMessages,
+  type AgentContextRef,
+  type AgentStreamRequest,
 } from "../../../shared/agent-chat";
 import type { ComposerProjectContext } from "@/lib/agent/schema";
 
@@ -34,7 +35,7 @@ export class IpcChatTransport implements ChatTransport<UIMessage> {
     const request: AgentStreamRequest = {
       requestId,
       chatId,
-      messages,
+      messages: newestAgentMessages(messages),
       context: this.options.getContext(),
       ...(sendBody.contextRefs && sendBody.contextRefs.length > 0
         ? { contextRefs: sendBody.contextRefs }

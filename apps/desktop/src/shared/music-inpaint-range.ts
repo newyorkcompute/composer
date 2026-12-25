@@ -181,8 +181,10 @@ export function mapInpaintSelectionToSourceRangeMs(
   const replaceStartMs = clampMs(
     (clip.sourceOffsetBeats + clipLocalStartBeat) * msPerBeat,
   );
-  const replaceEndMs = clampMs(
-    (clip.sourceOffsetBeats + clipLocalEndBeat) * msPerBeat,
+  // Rounding can put the end a millisecond past the clip's.
+  const replaceEndMs = Math.min(
+    clampMs((clip.sourceOffsetBeats + clipLocalEndBeat) * msPerBeat),
+    sourceWindowMs.endMs,
   );
 
   if (replaceEndMs - replaceStartMs < MIN_INPAINT_REPLACEMENT_MS) {
@@ -190,17 +192,6 @@ export function mapInpaintSelectionToSourceRangeMs(
       ok: false,
       code: "range-too-short",
       message: `Selected range must cover at least ${MIN_INPAINT_REPLACEMENT_MS / 1000} seconds of source audio.`,
-    };
-  }
-
-  if (
-    replaceStartMs < sourceWindowMs.startMs ||
-    replaceEndMs > sourceWindowMs.endMs
-  ) {
-    return {
-      ok: false,
-      code: "partial-overlap",
-      message: "Replacement range exceeds the clip source window.",
     };
   }
 

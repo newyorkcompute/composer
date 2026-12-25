@@ -181,6 +181,17 @@ export interface AgentStatus {
 }
 
 const MAX_AGENT_MESSAGES = 200;
+const TRIMMED_AT_ONCE = 50;
+
+/**
+ * The newest messages of a long chat, from a request of the user on. Older ones go many at
+ * a time, because models only reuse what they have read while a chat starts the same way.
+ */
+export function newestAgentMessages<T extends { role: string }>(messages: readonly T[]): T[] {
+  const excess = Math.max(0, messages.length - MAX_AGENT_MESSAGES);
+  const kept = messages.slice(Math.ceil(excess / TRIMMED_AT_ONCE) * TRIMMED_AT_ONCE);
+  return kept.slice(Math.max(0, kept.findIndex(({ role }) => role === "user")));
+}
 
 const agentStreamRequestSchema = z
   .object({

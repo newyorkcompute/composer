@@ -130,6 +130,30 @@ describe("LyriaMusicProvider", () => {
     );
   });
 
+  it.each([
+    ["fLaC", "audio/flac"],
+    ["OggS", "audio/ogg"],
+    ["ID3 ", "audio/mpeg"],
+  ])("says what kind of file it uploads: %s", async (signature, mimeType) => {
+    generate.mockResolvedValue({ audio: new Uint8Array(), metadata: {} } as never);
+    const provider = new LyriaMusicProvider({
+      settings: { resolveApiKey: vi.fn().mockResolvedValue("gem-test") } as never,
+    });
+    await provider.inpaint(
+      {
+        requestId: "00000000-0000-4000-8000-000000000007",
+        projectGeneration: 1,
+        assetPath: "assets/clip.any",
+        sourceWindowMs: { startMs: 0, endMs: 30_000 },
+        replaceRangeMs: { startMs: 5_000, endMs: 10_000 },
+        replacement: { text: "Warmer tone", positiveStyles: [], negativeStyles: [] },
+        confirmUploadCost: true,
+      },
+      { signal, readAsset: vi.fn().mockResolvedValue(Buffer.from(signature)) },
+    );
+    expect(generate.mock.calls[0]![0].audioReference?.mimeType).toBe(mimeType);
+  });
+
   it("uploads a clip from the older model, which has no session to continue", async () => {
     generate.mockResolvedValue({
       audio: new Uint8Array([1, 2, 3]),
@@ -255,7 +279,7 @@ describe("LyriaMusicProvider", () => {
       });
 
     beforeEach(() => {
-      readAsset.mockReset().mockResolvedValue(new Uint8Array([9]));
+      readAsset.mockReset().mockResolvedValue(Buffer.from("RIFF....WAVE"));
     });
 
     it("asks before uploading the clip", async () => {

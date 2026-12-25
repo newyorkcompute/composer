@@ -1,3 +1,4 @@
+import { detectAudioSignature } from "@composer/desktop/shared/import-file-signatures";
 import type { MusicGenerationResult } from "@composer/ai-music/result";
 import { LYRIA_SONG_MODEL_ID } from "@composer/ai-music/lyria-limits";
 import {
@@ -172,10 +173,8 @@ export class LyriaMusicProvider implements MusicAudioProvider {
       if (!readAsset) {
         throw new MusicCapabilityUnsupportedError(this.id, "inpaint");
       }
-      return {
-        bytes: await readAsset(assetPath, signal),
-        mimeType: mimeTypeFromAssetPath(assetPath),
-      };
+      const bytes = await readAsset(assetPath, signal);
+      return { bytes, mimeType: lyriaMimeType(bytes) };
     };
     try {
       return await edit({
@@ -257,8 +256,8 @@ export class LyriaMusicProvider implements MusicAudioProvider {
   }
 }
 
-function mimeTypeFromAssetPath(
-  assetPath: string,
-): "audio/mpeg" | "audio/wav" {
-  return assetPath.toLowerCase().endsWith(".wav") ? "audio/wav" : "audio/mpeg";
+/** Files that Composer imports keep their format. An unknown one is most likely a plain MP3. */
+function lyriaMimeType(bytes: Uint8Array) {
+  const signature = detectAudioSignature(bytes) ?? "mp3";
+  return `audio/${signature === "mp3" ? "mpeg" : signature}` as const;
 }

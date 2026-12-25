@@ -230,7 +230,8 @@ export function buildMidiExcerptResult(
       track,
       startBeat,
       endBeat,
-      selected.has(track.id),
+      // What was asked for by id always gets an answer, even without notes in these bars.
+      selected.has(track.id) || filterTrackId !== undefined || filterClipId !== undefined,
       maxNotesPerTrack,
     );
     if (excerpt) {

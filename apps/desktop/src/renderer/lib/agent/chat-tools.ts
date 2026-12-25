@@ -1215,13 +1215,13 @@ function runGetMidiNotes(
 ): ToolResult {
   const store = deps.getStore();
   const project = store.committed;
-  const barRange = resolveBarRange(store, input);
   const scopeFingerprint = buildScopeFingerprint({
     trackIds: project.selection.trackIds,
     clipIds: project.selection.clipIds,
     noteIds: project.selection.noteIds,
     barRange: project.selection.barRange,
   });
+  let clipBars: BarRange | undefined;
 
   if (input.trackId) {
     const track = findTrack(project, input.trackId);
@@ -1262,8 +1262,15 @@ function runGetMidiNotes(
         error: `Clip ${input.clipId} is on track ${located.trackId}, not ${input.trackId}.`,
       };
     }
+    const { startBeat, durationBeats } = located.clip;
+    const beatsPerBar = barBeats(project.timeSignature);
+    clipBars = {
+      startBar: Math.floor(startBeat / beatsPerBar),
+      endBar: Math.ceil((startBeat + durationBeats) / beatsPerBar),
+    };
   }
 
+  const barRange = input.barRange ?? clipBars ?? resolveBarRange(store, input);
   const excerpt = buildMidiExcerptResult(project, barRange, {
     clipId: input.clipId,
     trackId: input.trackId,
@@ -1510,11 +1517,16 @@ export async function executeChatTool(
       };
       const store = deps.getStore();
       const project = store.committed;
-      const items = resolveClipGroupItems(project, store, clipIds);
+      const requested = resolveClipGroupItems(project, store, clipIds);
+      const locked = requested.filter(({ clip }) => clip.locked);
+      const items = requested.filter(({ clip }) => !clip.locked);
       if (items.length === 0) {
         return {
           ok: false,
-          error: "No clips to move (check clipIds or selection).",
+          error:
+            locked.length > 0
+              ? "Every one of these clips is locked."
+              : "No clips to move (check clipIds or selection).",
         };
       }
       const deltaBeats = deltaBars * barBeats(project.timeSignature);
@@ -1531,6 +1543,7 @@ export async function executeChatTool(
         deltaBars,
         deltaBeats,
         movedClipIds: items.map((item) => item.clip.id),
+        ...(locked.length > 0 && { skippedLockedClipIds: locked.map(({ clip }) => clip.id) }),
         note: "Moved clip(s) immediately (undoable).",
       };
     }

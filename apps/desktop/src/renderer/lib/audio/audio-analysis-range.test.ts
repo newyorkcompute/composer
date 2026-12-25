@@ -25,6 +25,14 @@ describe("mapAudioAnalysisSourceRange", () => {
     expect(result.usedBarRange).toBeNull();
   });
 
+  it("accepts the last bar of a clip that starts off the grid", () => {
+    const result = mapAudioAnalysisSourceRange(
+      { ...clip, startBeat: 1 / 3, durationBeats: 11 + 2 / 3 },
+      { tempoBpm: 90, beatsPerBar: 4, barRange: { startBar: 2, endBar: 3 } },
+    );
+    expect(result.ok).toBe(true);
+  });
+
   it("maps selected bar range fully inside clip", () => {
     const result = mapAudioAnalysisSourceRange(clip, {
       tempoBpm: 120,

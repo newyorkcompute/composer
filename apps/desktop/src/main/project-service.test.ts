@@ -2,6 +2,7 @@ import {
   mkdtemp,
   mkdir,
   readFile,
+  rename,
   rm,
   stat,
   truncate,
@@ -76,6 +77,17 @@ describe("ProjectService path imports", () => {
 
     await expect(operation).rejects.toThrow(/per-file import limit/i);
   });
+
+  it.each([
+    ["Wait….wav", /^assets\/Wait\.-\w{8}\.wav$/],
+    ["Song (feat...).wav", /^assets\/Song-feat\.-\w{8}\.wav$/],
+    ["TAKE.WAV", /^assets\/TAKE-\w{8}\.wav$/],
+  ])("imports a file named %s", async (name, assetPath) => {
+    const service = createTestProjectService(await makeTempDir());
+    await service.initialize();
+    const imported = await service.importAudioFromBytes(name, wavBytes(), 1);
+    expect(imported.assetPath).toMatch(assetPath);
+  });
 });
 
 describe("ProjectService exportWav", () => {
@@ -143,6 +155,27 @@ describe("ProjectService exportWavStems", () => {
   });
 });
 
+describe("ProjectService openPath", () => {
+  it("opens a project even if the list of recent ones can't be written", async () => {
+    const userData = await makeTempDir();
+    const service = createTestProjectService(userData);
+    await service.initialize();
+    const directory = path.join(await makeTempDir(), "Other");
+    showSaveDialog.mockResolvedValue({ canceled: false, filePath: directory });
+    await service.saveAs({} as never, DEMO_PROJECT);
+    await service.startNew();
+
+    await rm(path.join(userData, "recent-projects.json"));
+    await mkdir(path.join(userData, "recent-projects.json"));
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const opened = await service.openPath(path.join(directory, "project.composer"));
+    expect(opened.project.name).toBe("Other");
+    expect(service.getCurrentProjectDirectory()).toBe(directory);
+    expect(logged).toHaveBeenCalledOnce();
+    logged.mockRestore();
+  });
+});
+
 describe("ProjectService recent", () => {
   it("returns available projects in file order and filters missing paths", async () => {
     const userData = await makeTempDir();
@@ -190,6 +223,22 @@ describe("ProjectService recent", () => {
         openedAt: "2025-01-03T00:00:00.000Z",
       },
     ]);
+  });
+
+  it("remembers projects on a drive that is away", async () => {
+    const service = createTestProjectService(await makeTempDir());
+    await service.initialize();
+    const parent = await makeTempDir();
+    const saveTo = async (directory: string) => {
+      showSaveDialog.mockResolvedValue({ canceled: false, filePath: path.join(parent, directory) });
+      await service.saveAs({} as never, DEMO_PROJECT);
+    };
+    await saveTo("Drive");
+    await rename(path.join(parent, "Drive"), path.join(parent, "Away"));
+    await saveTo("Local");
+    expect((await service.recent()).map(({ name }) => name)).toEqual(["Local"]);
+    await rename(path.join(parent, "Away"), path.join(parent, "Drive"));
+    expect((await service.recent()).map(({ name }) => name)).toEqual(["Local", "Drive"]);
   });
 
   it("limits results to 10 available projects after filtering", async () => {

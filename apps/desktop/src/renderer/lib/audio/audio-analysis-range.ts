@@ -206,8 +206,11 @@ export function mapAudioAnalysisSourceRange(
     clipLocalStartBeat + selectedBeats;
   const startSeconds =
     clampMs((clip.sourceOffsetBeats + clipLocalStartBeat) * msPerBeat) / 1000;
-  const endSeconds =
-    clampMs((clip.sourceOffsetBeats + clipLocalEndBeat) * msPerBeat) / 1000;
+  // Rounding can put the end just past the clip's.
+  const endSeconds = Math.min(
+    clampMs((clip.sourceOffsetBeats + clipLocalEndBeat) * msPerBeat) / 1000,
+    sourceWindow.endSeconds,
+  );
   const durationSeconds = Math.max(0, endSeconds - startSeconds);
 
   if (durationSeconds < MIN_ANALYSIS_DURATION_SECONDS) {
@@ -215,17 +218,6 @@ export function mapAudioAnalysisSourceRange(
       ok: false,
       code: "range-too-short",
       message: "Selected range is too short to analyze.",
-    };
-  }
-
-  if (
-    startSeconds < sourceWindow.startSeconds ||
-    endSeconds > sourceWindow.endSeconds
-  ) {
-    return {
-      ok: false,
-      code: "partial-overlap",
-      message: "Analysis range exceeds the clip source window.",
     };
   }
 

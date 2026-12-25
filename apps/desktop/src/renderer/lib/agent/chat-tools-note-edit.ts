@@ -362,7 +362,7 @@ export function applyEditNotesOps(
         break;
       case "shorten":
         next = next.map((note) =>
-          selected.has(note.id)
+          selected.has(note.id) && note.startBeat + note.durationBeats > op.endBeat
             ? applyResizeEndEdit(note, op.endBeat, bounds, null)
             : note,
         );

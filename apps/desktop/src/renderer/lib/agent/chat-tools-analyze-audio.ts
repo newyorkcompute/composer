@@ -46,8 +46,6 @@ interface WordTimestampSummary {
   spanEndMs?: number;
 }
 
-const MAX_AGENT_ANALYSIS_JSON_CHARS = 16_384;
-
 function buildWordTimestampSummary(
   timestamps: WordTimestamp[] | undefined,
   rangeStartMs: number,
@@ -101,7 +99,7 @@ export function compactAnalysisForAgent(
     wordTimestampSummary?: WordTimestampSummary;
   },
 ): Record<string, unknown> {
-  const payload: Record<string, unknown> = {
+  return {
     analysis: {
       sourceRangeSeconds: result.sourceRange,
       analyzedCoverage: result.analyzedCoverage,
@@ -136,15 +134,6 @@ export function compactAnalysisForAgent(
       : undefined,
     wordTimestamps: extras?.wordTimestampSummary,
   };
-
-  const serialized = JSON.stringify(payload);
-  if (serialized.length > MAX_AGENT_ANALYSIS_JSON_CHARS) {
-    throw new Error("Analysis summary exceeds agent context limits.");
-  }
-  if (/assetPath|\/Users\/|\\Users\\|[A-Za-z]:\\|\\\\|apiKey|fingerprint|cacheId|\bsamples\b/i.test(serialized)) {
-    throw new Error("Analysis summary contains forbidden fields.");
-  }
-  return payload;
 }
 
 export async function runAnalyzeAudioTool(
@@ -278,28 +267,21 @@ export async function runAnalyzeAudioTool(
     wordSummary,
   );
 
-  try {
-    const compact = compactAnalysisForAgent(result, {
-      clipName: freshClip.name,
-      chords: chordsByBar(result, freshClip, {
-        tempoBpm: freshProject.tempo,
-        beatsPerBar: barBeats(freshProject.timeSignature),
-        barRange,
-      }),
-      songMetadata: elevenLabsMetadata?.songMetadata,
-      wordTimestampSummary: wordSummary,
-    });
-    return {
-      ok: true,
-      status: "ready",
-      ...compact,
-      note:
-        "DSP estimates (BPM, key, chords, brightness, approximate loudness) are not ground truth. Use measured fields and provenance timestamps when aligning edits.",
-    };
-  } catch (error) {
-    return {
-      ok: false,
-      error: error instanceof Error ? error.message : "Analysis summary could not be serialized.",
-    };
-  }
+  const compact = compactAnalysisForAgent(result, {
+    clipName: freshClip.name,
+    chords: chordsByBar(result, freshClip, {
+      tempoBpm: freshProject.tempo,
+      beatsPerBar: barBeats(freshProject.timeSignature),
+      barRange,
+    }),
+    songMetadata: elevenLabsMetadata?.songMetadata,
+    wordTimestampSummary: wordSummary,
+  });
+  return {
+    ok: true,
+    status: "ready",
+    ...compact,
+    note:
+      "DSP estimates (BPM, key, chords, brightness, approximate loudness) are not ground truth. Use measured fields and provenance timestamps when aligning edits.",
+  };
 }

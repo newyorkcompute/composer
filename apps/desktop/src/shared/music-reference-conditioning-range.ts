@@ -87,8 +87,10 @@ export function mapReferenceConditioningSelectionToSourceRangeMs(
   const referenceStartMs = clampMs(
     (clip.sourceOffsetBeats + clipLocalStartBeat) * msPerBeat,
   );
-  const referenceEndMs = clampMs(
-    (clip.sourceOffsetBeats + clipLocalEndBeat) * msPerBeat,
+  // Rounding can put the end a millisecond past the clip's.
+  const referenceEndMs = Math.min(
+    clampMs((clip.sourceOffsetBeats + clipLocalEndBeat) * msPerBeat),
+    sourceWindowMs.endMs,
   );
   const referenceDurationMs = referenceEndMs - referenceStartMs;
 
@@ -105,17 +107,6 @@ export function mapReferenceConditioningSelectionToSourceRangeMs(
       ok: false,
       code: "range-too-long",
       message: `Selected reference range must be at most ${MAX_CONDITIONING_REFERENCE_RANGE_MS / 1000} seconds of source audio.`,
-    };
-  }
-
-  if (
-    referenceStartMs < sourceWindowMs.startMs ||
-    referenceEndMs > sourceWindowMs.endMs
-  ) {
-    return {
-      ok: false,
-      code: "partial-overlap",
-      message: "Reference range exceeds the clip source window.",
     };
   }
 

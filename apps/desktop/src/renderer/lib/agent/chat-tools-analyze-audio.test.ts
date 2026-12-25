@@ -99,7 +99,7 @@ function projectWithAudioClip(options?: {
 }
 
 describe("compactAnalysisForAgent", () => {
-  it("omits forbidden fields and stays compact", () => {
+  it("keeps the names of clips and the times of words", () => {
     const payload = compactAnalysisForAgent(
       {
         algorithmVersion: 2,
@@ -145,12 +145,11 @@ describe("compactAnalysisForAgent", () => {
         vocalPresence: { kind: "unknown", reason: "no timestamps" },
       },
       {
-        clipName: "Layer",
+        clipName: "Drum Samples",
         wordTimestampSummary: { wordCount: 3, spanStartMs: 0, spanEndMs: 500 },
       },
     );
-    const serialized = JSON.stringify(payload);
-    expect(serialized).not.toMatch(/assetPath|\/Users\/|apiKey|fingerprint|cacheId|\bsamples\b/i);
+    expect(payload.clipName).toBe("Drum Samples");
     expect(payload.wordTimestamps).toEqual({
       wordCount: 3,
       spanStartMs: 0,
@@ -162,50 +161,6 @@ describe("compactAnalysisForAgent", () => {
     expect(
       (payload.analysis as Record<string, unknown>).sectionBoundaries,
     ).toEqual([{ timeSeconds: 0.75, confidence: 0.6 }]);
-  });
-
-  it("rejects windows-style paths and backslashes in compact payloads", () => {
-    expect(() =>
-      compactAnalysisForAgent(
-        {
-          algorithmVersion: 2,
-          sourceRange: { startSeconds: 0, endSeconds: 1, durationSeconds: 1 },
-          analyzedCoverage: {
-            requestedDurationSeconds: 1,
-            analyzedDurationSeconds: 1,
-            method: "full",
-          },
-          channels: 1,
-          sampleRate: 48_000,
-          analyzedSampleRate: 22_050,
-          peakDbfs: { kind: "measured", value: -6, unit: "dBFS" },
-          rmsDbfs: { kind: "measured", value: -12, unit: "dBFS" },
-          loudnessDb: {
-            kind: "estimated",
-            value: -8,
-            unit: "dB",
-            confidence: 0.5,
-            method: "C:\\Users\\secret\\rms-offset",
-          },
-          silenceRatio: { kind: "measured", value: 0.1, unit: "ratio" },
-          transientCount: { kind: "measured", value: 4, unit: "count" },
-          transientDensityPerSecond: {
-            kind: "measured",
-            value: 4,
-            unit: "transients/s",
-          },
-          bpm: { kind: "unknown", reason: "silent" },
-          key: { kind: "unknown", reason: "silent" },
-          chords: { kind: "unknown", reason: "test" },
-          spectralCentroidHz: { kind: "measured", value: 1200, unit: "Hz" },
-          brightness: { kind: "unknown", reason: "silent" },
-          waveformLandmarks: [],
-          sectionBoundaries: [],
-          vocalPresence: { kind: "unknown", reason: "no timestamps" },
-        },
-        { clipName: "Layer" },
-      ),
-    ).toThrow(/forbidden fields/i);
   });
 });
 
