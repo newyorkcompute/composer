@@ -4,6 +4,8 @@ export type * from "./score";
 export {
   engineReportSchema,
   engineStatusSchema,
+  OfflineReplyReader,
   type EngineStatus,
+  type OfflineReply,
   type PluginReport,
 } from "./status";

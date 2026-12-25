@@ -1,0 +1,138 @@
+import type { EngineScore, OfflineReply, PluginReport } from "@composer/engine";
+import type { MidiTrack } from "@composer/song";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+/** Commands stay readable here: each message is the call that made it. */
+type Sent = { type: string; [key: string]: unknown };
+
+vi.mock("@composer/engine", () => ({
+  EngineCommands: class {
+    constructor(private readonly sampleRate: number) {}
+    configure = () => ({ type: "configure", sampleRate: this.sampleRate });
+    addAudio = (id: number, { sides }: { sides: Float32Array[] }) => [{ type: "addAudio", id, sides }];
+    addPlugin = (id: number, path: string) => ({ type: "addPlugin", id, path });
+    addSynth = (id: number) => ({ type: "addSynth", id });
+    removeInstrument = (id: number) => ({ type: "removeInstrument", id });
+    setScore = (score: unknown) => ({ type: "setScore", score });
+    startOffline = () => ({ type: "startOffline" });
+    render = (seconds: number) => ({ type: "render", frames: Math.round(seconds * this.sampleRate) });
+  },
+}));
+
+import { nativeExports } from "./native-bounce";
+import { audioSong, pluginSong } from "./native-test-song";
+import { plugins } from "./plugins";
+import { BounceCancelledError } from "./song-export";
+
+const SAMPLE_RATE = 1000;
+const options = {
+  sampleRate: SAMPLE_RATE,
+  loadAudioBuffer: async () =>
+    ({ numberOfChannels: 1, length: 2000, getChannelData: () => new Float32Array(2000) }) as unknown as AudioBuffer,
+};
+
+describe("nativeExports", () => {
+  let sent: Sent[];
+  /** What the engine has to say about a message. */
+  let report: (message: Sent) => PluginReport[];
+  let beforeReply: (message: Sent) => void;
+  let isStopped: boolean;
+  const host = { startOffline: vi.fn(), sendOffline: vi.fn(), stopOffline: vi.fn() };
+  const { exportSong, exportStems } = nativeExports(
+    host as unknown as Parameters<typeof nativeExports>[0],
+  );
+  const all = (type: string) => sent.filter((message) => message.type === type);
+  const scores = () => all("setScore").map(({ score }) => score as EngineScore);
+
+  beforeEach(() => {
+    sent = [];
+    report = () => [];
+    beforeReply = () => {};
+    isStopped = false;
+    vi.clearAllMocks();
+    plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3" }]);
+    host.startOffline.mockResolvedValue(3);
+    host.stopOffline.mockImplementation(async () => void (isStopped = true));
+    host.sendOffline.mockImplementation(async (id: number, message: Sent): Promise<OfflineReply> => {
+      expect(id).toBe(3);
+      sent.push(message);
+      beforeReply(message);
+      if (isStopped) throw new Error("The audio engine has ended.");
+      const samples = new Float32Array(2 * ((message.frames as number | undefined) ?? 0));
+      return { plugins: report(message), samples: samples.map((_, index) => (index % 2 ? -0.25 : 0.5)) };
+    });
+  });
+
+  it("renders the whole song from its first beat, and ends the engine", async () => {
+    const song = audioSong({}, { lengthBars: 6 });
+    const { wav, missingAssets } = await exportSong(song, options);
+    expect(missingAssets).toEqual([]);
+    expect(all("configure")).toEqual([{ type: "configure", sampleRate: SAMPLE_RATE }]);
+    expect(scores()[0]!.regions).toHaveLength(1);
+    expect(sent.at(-3)!.type).toBe("startOffline");
+    // Twelve seconds, in parts.
+    expect(sent.slice(-2)).toEqual([
+      { type: "render", frames: 10_000 },
+      { type: "render", frames: 2000 },
+    ]);
+    const samples = new Int16Array(wav.slice(44).buffer);
+    expect(samples).toHaveLength(2 * 12_000);
+    expect(samples.at(-2)! / 32_768).toBeCloseTo(0.5, 2);
+    expect(samples.at(-1)! / 32_768).toBeCloseTo(-0.25, 2);
+    expect(host.stopOffline).toHaveBeenCalledExactlyOnceWith(3);
+  });
+
+  it("plays plugins, and lines the song up with one that is late", async () => {
+    report = ({ type, id }) => (type === "addPlugin" ? [{ id: id as number, latencySeconds: 0.05 }] : []);
+    await exportSong(pluginSong(), options);
+    expect(all("addPlugin")).toMatchObject([{ path: "/Serum.vst3" }]);
+    const [score] = scores();
+    expect(score!.latencySeconds).toBeCloseTo(0.05);
+    expect(score!.tracks[0]!.holdBackSeconds).toBeCloseTo(0.05);
+    expect(score!.notes).toHaveLength(1);
+  });
+
+  it("plays the built-in instrument when a plugin can't be loaded", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    report = ({ type, id }) =>
+      type === "addPlugin" ? [{ id: id as number, problem: "gone", isLoaded: false }] : [];
+    await exportSong(pluginSong(), options);
+    expect(all("addSynth")).toHaveLength(1);
+    expect(scores()[0]!.tracks[1]!.instrumentId).toBe(all("addSynth")[0]!.id);
+    // This is how the message after an export knows.
+    expect(plugins.find("Serum")).toBeUndefined();
+  });
+
+  it("renders each stem on its own, without the whole mix, in one engine", async () => {
+    const song = { ...pluginSong(undefined), masterVolume: 0.5 };
+    const muted = { ...song, tracks: song.tracks.map((track) => ({ ...track, mute: true }) as MidiTrack) };
+    const stems = await exportStems(muted, options);
+    expect(stems.map(({ trackId }) => trackId)).toEqual(["track", "lead"]);
+    expect(host.startOffline).toHaveBeenCalledOnce();
+    expect(scores().map(({ tracks, regions, notes, masterGain }) => ({
+      tracks: tracks.length, regions: regions.length, notes: notes.length, masterGain,
+    }))).toEqual([
+      { tracks: 1, regions: 1, notes: 0, masterGain: 1 },
+      { tracks: 1, regions: 0, notes: 1, masterGain: 1 },
+    ]);
+    expect(scores().map(({ revision }) => revision)).toEqual([1, 2]);
+  });
+
+  it("ends the engine as soon as an export is cancelled", async () => {
+    const controller = new AbortController();
+    beforeReply = ({ type }) => {
+      if (type === "startOffline") controller.abort();
+    };
+    const cancelled = exportSong(audioSong(), { ...options, signal: controller.signal });
+    await expect(cancelled).rejects.toBeInstanceOf(BounceCancelledError);
+    expect(sent.at(-1)!.type).toBe("startOffline");
+  });
+
+  it("says so when the engine fails", async () => {
+    beforeReply = ({ type }) => {
+      if (type === "startOffline") isStopped = true;
+    };
+    await expect(exportSong(audioSong(), options)).rejects.toThrow("The audio engine has ended.");
+    expect(host.stopOffline).toHaveBeenCalledOnce();
+  });
+});

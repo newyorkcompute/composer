@@ -5,7 +5,12 @@ import { createInterface } from "node:readline";
 import { enginePath } from "../scripts/build.mjs";
 import { EngineCommands } from "./commands";
 import type { EngineBus, EngineRegion, EngineScore, EngineTrack } from "./score";
-import { engineReportSchema, type EngineStatus, type PluginReport } from "./status";
+import {
+  engineReportSchema,
+  OfflineReplyReader,
+  type EngineStatus,
+  type PluginReport,
+} from "./status";
 
 export const SAMPLE_RATE = 48_000;
 /** How long after a start the first beat comes out: the change fade, a cut's fade, the limiter. */
@@ -89,7 +94,11 @@ export function renderOffline(messages: readonly Uint8Array[]): [Float32Array, F
     maxBuffer: 1 << 28,
   });
   if (status !== 0) throw new Error(stderr.toString());
-  const samples = new Float32Array(new Uint8Array(stdout).buffer);
+  const replies = new OfflineReplyReader().read(new Uint8Array(stdout));
+  for (const report of replies.flatMap(({ plugins }) => plugins)) {
+    if ("problem" in report) throw new Error(report.problem);
+  }
+  const samples = Float32Array.from(replies.flatMap((reply) => [...reply.samples]));
   return [samples.filter((_, index) => index % 2 === 0), samples.filter((_, index) => index % 2 === 1)];
 }
 

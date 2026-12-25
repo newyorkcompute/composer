@@ -11,7 +11,7 @@ import {
   projectReducer,
 } from "@composer/song";
 import type { AudioClip, Project } from "@composer/song";
-import { buildBounceSchedule } from "./bounce-schedule";
+import { buildBounceSchedule, withOnlyTrack } from "./bounce-schedule";
 
 const silentAudioClip = (overrides: Partial<AudioClip> = {}): AudioClip => ({
   id: "clip-audio",
@@ -89,6 +89,9 @@ function projectWithAudio(overrides?: Partial<Project>): Project {
   };
 }
 
+const stemOf = (project: Project, trackId: string) =>
+  withOnlyTrack(project, project.tracks.find(({ id }) => id === trackId)!);
+
 function withTrack(id: string, changes: object): Project {
   const project = projectWithAudio();
   return {
@@ -160,16 +163,6 @@ describe("buildBounceSchedule", () => {
     expect(schedule.audioEvents).toHaveLength(0);
   });
 
-  it("isolates a single track when includeTrackIds is set", () => {
-    const schedule = buildBounceSchedule(projectWithAudio(), {
-      includeTrackIds: ["trk-midi"],
-      ignoreMixAudibility: true,
-    });
-    expect(schedule.channels.map((channel) => channel.trackId)).toEqual(["trk-midi"]);
-    expect(schedule.midiEvents).toHaveLength(1);
-    expect(schedule.audioEvents).toHaveLength(0);
-  });
-
   it("runs the whole mix through its devices and leaves room for their tail", () => {
     const delay = createTrackInsert("delay");
     const plain = buildBounceSchedule(projectWithAudio());
@@ -194,10 +187,7 @@ describe("buildBounceSchedule", () => {
     expect(song.channels.find(({ trackId }) => trackId === "trk-midi")?.groupId).toBe("group");
     expect(song.durationSeconds).toBeGreaterThan(plain.durationSeconds);
 
-    const stem = buildBounceSchedule(
-      { ...project, groups },
-      { includeTrackIds: ["trk-midi"], ignoreMixAudibility: true, applyMaster: false },
-    );
+    const stem = buildBounceSchedule(stemOf({ ...project, groups }, "trk-midi"));
     expect(stem.groups).toEqual([]);
     expect(stem.channels[0]?.groupId).toBeUndefined();
   });
@@ -219,19 +209,19 @@ describe("buildBounceSchedule", () => {
     expect(song.channels[0]?.sends).toEqual({ used: 0.5, muted: 0.5 });
     expect(song.durationSeconds).toBeGreaterThan(buildBounceSchedule(plain).durationSeconds);
 
-    const stem = buildBounceSchedule(project, { applyMaster: false });
+    const stem = buildBounceSchedule(stemOf(project, "trk-midi"));
     expect(stem.sharedEffects).toEqual([]);
     expect(stem.channels[0]?.sends).toBeUndefined();
   });
 
   it("can render pre-master schedules for stems", () => {
     const masterInserts = [createTrackInsert("delay")];
-    const schedule = buildBounceSchedule(projectWithAudio({ masterVolume: 0.4, masterInserts }), {
-      includeTrackIds: ["trk-midi"],
-      ignoreMixAudibility: true,
-      applyMaster: false,
-    });
+    const project = projectWithAudio({ masterVolume: 0.4, masterInserts });
+    const muted = { ...project, tracks: project.tracks.map((track) => ({ ...track, mute: true })) };
+    const schedule = buildBounceSchedule(stemOf(muted, "trk-midi"));
 
+    expect(schedule.midiEvents).toHaveLength(1);
+    expect(schedule.audioEvents).toHaveLength(0);
     expect(schedule.masterVolume).toBe(1);
     expect(schedule.masterInserts).toEqual([]);
     expect(schedule.channels.map(({ trackId, volume, pan }) => ({ trackId, volume, pan }))).toEqual([

@@ -112,10 +112,9 @@ export function useProjectExport(): {
     }
   };
 
-  /** Exports go through the browser's engine, which can't play plugins. */
   const exportedMessage = (done: string) => {
     const standIns = pluginStandIns(store.committed);
-    return standIns ? `${done} Exports can’t use plugins yet. ${standIns}` : done;
+    return standIns ? `${done} ${standIns}` : done;
   };
 
   const cancelBounce = () => {

@@ -48,16 +48,10 @@ class Plugins {
 
 export const plugins = new Plugins();
 
-/**
- * Says which built-in instruments stand in for the plugins of a song, or null if none do. The
- * browser's engine has no plugins at all.
- */
-export function pluginStandIns(
-  project: Project,
-  hasPlugin: (name: string) => boolean = () => false,
-): string | null {
+/** Says which built-in instruments stand in for the plugins of a song, or null if none do. */
+export function pluginStandIns(project: Project): string | null {
   const standIns = project.tracks.flatMap((track) =>
-    track.kind === "midi" && track.plugin && !hasPlugin(track.plugin.name) && track.clips.length > 0
+    track.kind === "midi" && track.plugin && !plugins.find(track.plugin.name) && track.clips.length > 0
       ? [`${getInstrument(resolveTrackInstrumentId(track)).label} plays “${track.name}” instead of ${track.plugin.name}`]
       : [],
   );

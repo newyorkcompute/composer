@@ -96,60 +96,49 @@ void writeBase64(const std::vector<char>& bytes) {
   }
 }
 
-void writePluginReports(Commands& commands) {
-  for (const auto& [id, problem, isLoaded, latencySeconds, state] : commands.takePluginReports()) {
-    std::fprintf(replies, "{\"plugin\":{\"id\":%u,", id);
-    if (!problem.empty()) {
-      std::fprintf(replies, "\"isLoaded\":%s,\"problem\":\"", isLoaded ? "true" : "false");
-      writeText(problem);
-      std::fputs("\"", replies);
-    } else if (latencySeconds) {
-      std::fprintf(replies, "\"latencySeconds\":%.9f", *latencySeconds);
-    } else {
-      std::fputs("\"state\":\"", replies);
-      writeBase64(state);
-      std::fputs("\"", replies);
-    }
-    std::fputs("}}\n", replies);
+void writePluginReport(const PluginReport& report) {
+  const auto& [id, problem, isLoaded, latencySeconds, state] = report;
+  std::fprintf(replies, "{\"id\":%u,", id);
+  if (!problem.empty()) {
+    std::fprintf(replies, "\"isLoaded\":%s,\"problem\":\"", isLoaded ? "true" : "false");
+    writeText(problem);
+    std::fputs("\"", replies);
+  } else if (latencySeconds) {
+    std::fprintf(replies, "\"latencySeconds\":%.9f", *latencySeconds);
+  } else {
+    std::fputs("\"state\":\"", replies);
+    writeBase64(state);
+    std::fputs("\"", replies);
   }
-  std::fflush(replies);
+  std::fputs("}", replies);
 }
 
-void renderToReplies(Commands& commands, const std::vector<char>& payload) {
+/// Both sides in turn.
+std::vector<float> render(Engine& engine, const std::vector<char>& payload) {
   uint32_t frames = 0;
-  if (!commands.engine() || payload.size() != sizeof(frames)) throw std::runtime_error("cannot render");
+  if (payload.size() != sizeof(frames)) throw std::runtime_error("cannot render");
   std::memcpy(&frames, payload.data(), sizeof(frames));
-  auto& engine = *commands.engine();
+  std::vector<float> samples;
+  samples.reserve(2 * size_t{frames});
   std::vector<float> left(MAX_BLOCK_FRAMES), right(MAX_BLOCK_FRAMES);
   for (uint32_t done = 0; done < frames; done += MAX_BLOCK_FRAMES) {
     const int count = static_cast<int>(std::min<uint32_t>(MAX_BLOCK_FRAMES, frames - done));
     engine.render(left.data(), right.data(), count, 0);
     for (int frame = 0; frame < count; frame += 1) {
-      const float both[2] = {left[frame], right[frame]};
-      std::fwrite(both, sizeof(both), 1, replies);
+      samples.push_back(left[frame]);
+      samples.push_back(right[frame]);
     }
     engine.collect();
   }
+  return samples;
 }
 
-int runLive(const std::string& outputName) {
-  // Used only on the main thread, where plugins insist on being too.
-  Commands commands;
-  std::unique_ptr<Output> output;
+/// Hands each message to `handle` until the input ends or a message makes no sense. `handle` and
+/// `tick` run on the main thread, where plugins insist on being too.
+int runMessages(
+    const std::function<void(Commands::Type, const std::vector<char>&)>& handle,
+    std::function<void()> tick) {
   int exitCode = 0;
-
-  const auto run = [&](Commands::Type type, const std::vector<char>& payload) {
-    commands.run(type, payload);
-    if (output || !commands.engine()) return;
-    auto& engine = *commands.engine();
-    const auto render = [&engine](float* left, float* right, int frames, double heardAtMs) {
-      engine.render(left, right, frames, heardAtMs);
-    };
-    output = outputName == "clock"
-                 ? openClock(engine.sampleRate(), render)
-                 : openSpeakers(engine.sampleRate(), outputName == "muted", render);
-  };
-
   std::thread input([&] {
     bool isEnding = false;
     while (!isEnding) {
@@ -163,7 +152,7 @@ int runLive(const std::string& outputName) {
       }
       runOnMain([&] {
         try {
-          if (!isEnding && problem.empty()) run(type, payload);
+          if (!isEnding && problem.empty()) handle(type, payload);
         } catch (const std::exception& error) {
           problem = error.what();
         }
@@ -176,41 +165,67 @@ int runLive(const std::string& outputName) {
       });
     }
   });
+  runMainLoop(std::move(tick));
+  input.join();
+  return exitCode;
+}
+
+int runLive(const std::string& outputName) {
+  Commands commands(false);
+  std::unique_ptr<Output> output;
+
+  const auto handle = [&](Commands::Type type, const std::vector<char>& payload) {
+    commands.run(type, payload);
+    if (output || !commands.engine()) return;
+    auto& engine = *commands.engine();
+    const auto render = [&engine](float* left, float* right, int frames, double heardAtMs) {
+      engine.render(left, right, frames, heardAtMs);
+    };
+    output = outputName == "clock"
+                 ? openClock(engine.sampleRate(), render)
+                 : openSpeakers(engine.sampleRate(), outputName == "muted", render);
+  };
 
   int count = 0;
-  runMainLoop([&] {
+  const auto tick = [&] {
     auto* engine = commands.engine();
     if (!engine) return;
     engine->collect();
     if (output && count % STATUSES_PER_REFRESH == 0) output->refresh();
     count += 1;
     // First, so that by the time a song is heard, the app knows which of its plugins are missing.
-    writePluginReports(commands);
+    for (const auto& report : commands.takePluginReports()) {
+      std::fputs("{\"plugin\":", replies);
+      writePluginReport(report);
+      std::fputs("}\n", replies);
+    }
     writeStatus(*engine);
-  });
-  input.join();
+  };
+  const int exitCode = runMessages(handle, tick);
   output.reset();
   return exitCode;
 }
 
+/// Answers each message with a line about it, and then with the samples if it asked for any.
 int runOffline() {
-  try {
-    Commands commands;
-    Commands::Type type;
-    std::vector<char> payload;
-    while (readMessage(type, payload)) {
-      if (type == Commands::Type::RENDER) renderToReplies(commands, payload);
-      else commands.run(type, payload);
-      for (const auto& report : commands.takePluginReports()) {
-        if (!report.problem.empty()) throw std::runtime_error(report.problem);
-      }
+  Commands commands(true);
+  const auto handle = [&](Commands::Type type, const std::vector<char>& payload) {
+    std::vector<float> samples;
+    if (type == Commands::Type::RENDER && commands.engine()) samples = render(*commands.engine(), payload);
+    else commands.run(type, payload);
+
+    std::fputs("{\"plugins\":[", replies);
+    const char* separator = "";
+    for (const auto& report : commands.takePluginReports()) {
+      std::fputs(separator, replies);
+      writePluginReport(report);
+      separator = ",";
     }
+    std::fprintf(replies, "],\"frames\":%zu}\n", samples.size() / 2);
+    std::fwrite(samples.data(), sizeof(float), samples.size(), replies);
     std::fflush(replies);
-    return 0;
-  } catch (const std::exception& error) {
-    std::fprintf(stderr, "composer-engine: %s\n", error.what());
-    return 1;
-  }
+  };
+  return runMessages(handle, [] {});
 }
 
 /// Answers with the exit code, since that is also how a crash shows.

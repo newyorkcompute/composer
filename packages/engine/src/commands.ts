@@ -30,6 +30,7 @@ const COMMANDS = [
   "removeInstrument",
   "noteOn",
   "noteOff",
+  "startOffline",
 ] as const;
 
 const HEADER_BYTES = 8;
@@ -247,7 +248,15 @@ export class EngineCommands {
     return message("stop", []);
   }
 
-  /** Only for an engine that runs offline. */
+  /**
+   * Only for an engine that runs offline: play the song from its start, so that the next `render`
+   * begins with its first beat. From here on the limiter at the end is left out.
+   */
+  startOffline(): Uint8Array {
+    return message("startOffline", []);
+  }
+
+  /** Only for an engine that runs offline, which answers with the sound. */
   render(seconds: number): Uint8Array {
     return message("render", [u32(Math.round(seconds * this.sampleRate))]);
   }

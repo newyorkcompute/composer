@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+const NEWLINE = 10;
+
 const positionSchema = z.object({
   /** The playback this is about, or 0 before the first. */
   play: z.number(),
@@ -28,19 +30,79 @@ export const engineStatusSchema = z.object({
 
 export type EngineStatus = z.infer<typeof engineStatusSchema>;
 
-/** Sent when something happens to a plugin. */
-export const pluginReportSchema = z.object({
-  plugin: z.union([
-    /** All its settings, as base64, once they have changed. */
-    z.object({ id: z.number(), state: z.string() }),
-    /** How late its sound comes, once that isn't zero, and whenever it changes. */
-    z.object({ id: z.number(), latencySeconds: z.number().nonnegative() }),
-    /** It could not be loaded, or it was, but its window could not be opened. */
-    z.object({ id: z.number(), problem: z.string(), isLoaded: z.boolean() }),
-  ]),
+/** Something happened to a plugin. */
+const pluginReportSchema = z.union([
+  /** All its settings, as base64, once they have changed. */
+  z.object({ id: z.number(), state: z.string() }),
+  /** How late its sound comes, once that isn't zero, and whenever it changes. */
+  z.object({ id: z.number(), latencySeconds: z.number().nonnegative() }),
+  /** It could not be loaded, or it was, but its window could not be opened. */
+  z.object({ id: z.number(), problem: z.string(), isLoaded: z.boolean() }),
+]);
+
+export type PluginReport = z.infer<typeof pluginReportSchema>;
+
+/** Any line the engine writes while it runs live. */
+export const engineReportSchema = z.union([
+  engineStatusSchema,
+  z.object({ plugin: pluginReportSchema }),
+]);
+
+/** What an engine that runs offline answers to a message. */
+export interface OfflineReply {
+  /** What has happened to plugins since the last one. */
+  plugins: PluginReport[];
+  /** What `render` asked for: a sample of the left side, then one of the right, and so on. */
+  samples: Float32Array<ArrayBuffer>;
+}
+
+const offlineHeaderSchema = z.object({
+  plugins: z.array(pluginReportSchema),
+  frames: z.number().int().nonnegative(),
 });
 
-export type PluginReport = z.infer<typeof pluginReportSchema>["plugin"];
+/** Puts the answers of an engine that runs offline together again from its output. */
+export class OfflineReplyReader {
+  private parts: Uint8Array[] = [];
+  private length = 0;
+  private header: z.infer<typeof offlineHeaderSchema> | null = null;
 
-/** Any line the engine writes. */
-export const engineReportSchema = z.union([engineStatusSchema, pluginReportSchema]);
+  /** Takes the next bytes, and returns the answers that they complete. */
+  read(bytes: Uint8Array): OfflineReply[] {
+    this.parts.push(bytes);
+    this.length += bytes.length;
+    const replies: OfflineReply[] = [];
+    while (true) {
+      if (!this.header) {
+        const all = this.join();
+        const end = all.indexOf(NEWLINE);
+        if (end === -1) break;
+        this.header = offlineHeaderSchema.parse(JSON.parse(new TextDecoder().decode(all.subarray(0, end))));
+        this.keep(all.subarray(end + 1));
+      }
+      const size = this.header.frames * 2 * Float32Array.BYTES_PER_ELEMENT;
+      if (this.length < size) break;
+      const all = this.join();
+      // A copy, since numbers have to start at a multiple of their size.
+      replies.push({ plugins: this.header.plugins, samples: new Float32Array(all.slice(0, size).buffer) });
+      this.header = null;
+      this.keep(all.subarray(size));
+    }
+    return replies;
+  }
+
+  private join(): Uint8Array<ArrayBuffer> {
+    const all = new Uint8Array(this.length);
+    let at = 0;
+    for (const part of this.parts) {
+      all.set(part, at);
+      at += part.length;
+    }
+    return all;
+  }
+
+  private keep(rest: Uint8Array): void {
+    this.parts = rest.length > 0 ? [rest] : [];
+    this.length = rest.length;
+  }
+}

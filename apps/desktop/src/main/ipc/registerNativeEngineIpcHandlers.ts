@@ -5,6 +5,8 @@ import { IPC_CHANNELS } from "../../shared/ipc";
 import type { NativeEngineService } from "../native-engine-service";
 import type { TrustedWindow } from "./trusted-window";
 
+const messageSchema = z.instanceof(Uint8Array);
+
 export function registerNativeEngineIpcHandlers(
   trustedWindow: TrustedWindow,
   engine: NativeEngineService,
@@ -23,8 +25,19 @@ export function registerNativeEngineIpcHandlers(
   });
   ipcMain.handle(IPC_CHANNELS.nativeEngineSend, (event, message: unknown) => {
     trustedWindow(event);
-    if (!(message instanceof Uint8Array)) throw new Error("Invalid engine message.");
-    engine.send(message);
+    engine.send(messageSchema.parse(message));
+  });
+  ipcMain.handle(IPC_CHANNELS.nativeEngineStartOffline, (event) => {
+    trustedWindow(event);
+    return engine.startOffline();
+  });
+  ipcMain.handle(IPC_CHANNELS.nativeEngineSendOffline, (event, id: unknown, message: unknown) => {
+    trustedWindow(event);
+    return engine.sendOffline(z.number().parse(id), messageSchema.parse(message));
+  });
+  ipcMain.handle(IPC_CHANNELS.nativeEngineStopOffline, (event, id: unknown) => {
+    trustedWindow(event);
+    engine.stopOffline(z.number().parse(id));
   });
   ipcMain.handle(IPC_CHANNELS.nativeEngineStart, (event) => {
     const { webContents } = trustedWindow(event);

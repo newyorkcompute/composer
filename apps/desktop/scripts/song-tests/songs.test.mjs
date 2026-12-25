@@ -9,6 +9,8 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 
+import { buildEngine } from "@composer/engine/build";
+
 import { copyInspectableApp } from "../composer-app/main-process.mjs";
 import { withSongSession } from "./session.mjs";
 import { HIT_LEVEL, LEFT_HITS, NOTES, RIGHT_HITS, SONG_SECONDS } from "./song.mjs";
@@ -32,6 +34,11 @@ let workDir;
 
 before(async () => {
   app = await copyInspectableApp();
+  // Only the Mac app comes with the native engine, but it can export on any system.
+  if (process.platform !== "darwin") {
+    const resources = path.join(path.dirname(app.executable), "resources");
+    fs.copyFileSync(buildEngine(), path.join(resources, "composer-engine"));
+  }
   workDir = fs.mkdtempSync(path.join(os.tmpdir(), "composer-songs-"));
 });
 
@@ -40,7 +47,8 @@ after(() => {
   if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
 });
 
-const openSession = (use) => withSongSession({ executable: app.executable, workDir }, use);
+const openSession = (use, options) =>
+  withSongSession({ executable: app.executable, workDir, ...options }, use);
 
 function assertStarts(actual, expected, tolerance, what) {
   const matches =
@@ -282,6 +290,33 @@ test("tracks stay in time when devices hold some of them back", async () => {
     assert.ok(peak(channel) > 0.1, `Channel ${index} is silent`);
     const difference = largestDifference(channel, free.channels[index]);
     assert.ok(difference < INAUDIBLE, `Channel ${index} is off by ${difference}`);
+  });
+});
+
+test("the native engine exports the same song", async () => {
+  const saved = path.join(workDir, "Engines.composer-project");
+  const browser = await openSession(async (session) => {
+    await session.importSong();
+    await session.panHardRight("Keys");
+    await session.groupAllTracks();
+    await session.addSharedDelay("Group 1");
+    await session.saveAs(saved);
+    return session.exportSong("browser.wav");
+  });
+  const native = await openSession(
+    async (session) => {
+      assert.ok(await session.usesNativeEngine(), "The native engine is off");
+      await session.open(saved);
+      return session.exportSong("native.wav");
+    },
+    { usesNativeEngine: true },
+  );
+
+  assert.equal(native.seconds, browser.seconds);
+  native.channels.forEach((channel, index) => {
+    assert.ok(peak(channel) > 0.1, `Channel ${index} is silent`);
+    const difference = largestDifference(channel, browser.channels[index]);
+    assert.ok(difference < INAUDIBLE, `Channel ${index} differs by ${difference}`);
   });
 });
 
