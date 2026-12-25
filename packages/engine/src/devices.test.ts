@@ -8,7 +8,7 @@ import {
 } from "@composer/effects/effect-voices";
 import { describe, expect, it } from "vitest";
 
-import type { EngineDevice, EngineScore } from "./score";
+import type { EngineCurve, EngineDevice, EngineScore, EngineSetting, EngineTrack } from "./score";
 import {
   bus,
   commands,
@@ -23,6 +23,8 @@ import {
   startLiveEngine,
   track,
 } from "./test-engine";
+
+type CurveShape = EngineCurve["points"][number]["shape"];
 
 const SETTINGS: Record<EffectType, readonly number[]> = {
   distortion: [24, 5000, 1],
@@ -93,6 +95,93 @@ it.each(EFFECT_TYPES)(
   },
 );
 
+describe("knobs that move", () => {
+  const curve = (base: number, ...points: [atSeconds: number, value: number, shape: CurveShape][]) => ({
+    base,
+    points: points.map(([atSeconds, value, shape]) => ({ atSeconds, value, shape })),
+  });
+
+  it("move the effects of the effects package as in the browser's engine", () => {
+    const moving = { id: 1, type: "distortion" as const, settings: [curve(24, [0, 0, "set"], [0.4, 30, "linear"]), 5000, 1] };
+    const [wet] = renderSong(withDevices(moving), { audio, seconds: 0.4 });
+    const dry = renderSong(withDevices(), { audio, seconds: 0.4 });
+    const voice = new EffectVoices(wasm).start("distortion", SAMPLE_RATE);
+    const expected = dry.map(({ length }) => new Float32Array(length));
+    for (let at = 0; at < expected[0]!.length; at += BLOCK_FRAMES) {
+      const block = (side: Float32Array) => side.subarray(at, at + BLOCK_FRAMES);
+      voice.process([(30 * at) / (0.4 * SAMPLE_RATE), 5000, 1], dry.map(block), expected.map(block));
+    }
+    expect(largestDifference(wet, dry[0], SAMPLE_RATE * 0.1)).toBeGreaterThan(0.1);
+    // Its blocks don't begin at the same frames.
+    expect(largestDifference(wet, expected[0]!, 1000)).toBeLessThan(0.01);
+  });
+
+  it("put a device that moves by itself where it would be from the start of the song", () => {
+    const rates = {
+      "in jumps": curve(1, [0.2, 3, "set"], [0.6, 2, "set"]),
+      "in a straight line": curve(1, [0, 1, "set"], [0.8, 5, "linear"]),
+      "in octaves": curve(1, [0, 1, "set"], [0.8, 4, "exponential"], [0.8, 2, "set"]),
+    };
+    const steady = setUp(new Float32Array(2 * SAMPLE_RATE).fill(0.4));
+    for (const rate of Object.values(rates)) {
+      const song = withDevices({ id: 1, type: "tremolo", settings: [rate, 1, 0] });
+      const [whole] = renderSong(song, { audio: steady, seconds: 0.95 });
+      expect(loudest(whole) - Math.min(...whole.subarray(1000))).toBeGreaterThan(0.2);
+      for (const fromSeconds of [0.4, 0.7]) {
+        const [part] = renderSong(song, { audio: steady, fromSeconds, seconds: 0.2 });
+        // After the cut has faded in, and the device has glided to its place.
+        const settled = 0.05 * SAMPLE_RATE;
+        const same = whole.subarray(Math.round(fromSeconds * SAMPLE_RATE));
+        // It follows the curve block by block, so it falls behind by a hair.
+        expect(largestDifference(part, same, settled)).toBeLessThan(0.015);
+      }
+    }
+  });
+
+  it("start over with the cycle, and rest while stopped", () => {
+    const gain = curve(0, [0.5, 0, "set"], [0.7, Math.SQRT2, "linear"]);
+    const cycle = { startSeconds: 0.5, endSeconds: 0.7 };
+    const steady = setUp(new Float32Array(2 * SAMPLE_RATE).fill(0.4));
+    const song = score({ cycle, tracks: [track({ gain })] });
+    const [left] = renderSong(song, { audio: steady, fromSeconds: 0.5, seconds: 0.6 });
+    for (const pass of [0, 1, 2]) {
+      expect(left[Math.round((0.2 * pass + 0.1) * SAMPLE_RATE)]).toBeCloseTo(0.2, 3);
+      expect(left[Math.round((0.2 * pass + 0.15) * SAMPLE_RATE)]).toBeCloseTo(0.3, 3);
+    }
+
+    // Its echo is only heard while the curve plays.
+    const wet = curve(0, [0, 1, "set"]);
+    const echoing = withDevices({ id: 1, type: "delay", settings: [0.2, 0.9, wet] });
+    const [stopped] = renderOffline([
+      ...steady,
+      commands.setScore(echoing),
+      play(),
+      commands.render(0.5),
+      commands.stop(),
+      commands.render(0.5),
+    ]);
+    expect(loudest(stopped.subarray(0.3 * SAMPLE_RATE, 0.5 * SAMPLE_RATE))).toBeGreaterThan(0.3);
+    expect(loudest(stopped.subarray(0.55 * SAMPLE_RATE))).toBeLessThan(1e-4);
+  });
+
+  it("stay where they are when the song ends, while echoes ring on", () => {
+    const fadeOut = curve(Math.SQRT2, [0, Math.SQRT2, "set"], [0.5, 0, "linear"]);
+    const echo = { id: 1, type: "delay" as const, settings: [0.2, 0.9, 1] };
+    const song = score({ endSeconds: 0.5, tracks: [track({ gain: fadeOut, devices: [echo] })] });
+    const [left] = renderSong(song, { audio, seconds: 1 });
+    expect(loudest(left.subarray(0, 0.4 * SAMPLE_RATE))).toBeGreaterThan(0.1);
+    expect(loudest(left.subarray(0.5 * SAMPLE_RATE))).toBeLessThan(0.001);
+  });
+
+  it.each([
+    ["curve out of order", [[0.2, 1, "set"], [0.1, 1, "set"]]],
+    ["bad curve", [[0, 0, "set"], [0.1, 1, "exponential"]]],
+  ] as const)("stop the engine at a %s", (problem, points) => {
+    const song = score({ tracks: [track({ gain: curve(1, ...points.map((point) => [...point] as [number, number, CurveShape])) })] });
+    expect(() => renderSong(song, { audio })).toThrow(problem);
+  });
+});
+
 it("runs devices in their order, before the volume of their track", () => {
   const [distorted, crushed] = [device("distortion"), device("bitcrusher", undefined, 2)];
   const [one] = renderSong(withDevices(distorted, crushed), { audio });
@@ -161,15 +250,21 @@ it("puts a moving device at its place in the song each time a cycle starts over"
   expect(Math.abs(left[0.95 * pass]! - left[0.5 * pass]!)).toBeGreaterThan(0.01);
 });
 
+type RecordedDevice = Omit<EngineDevice, "id"> & { output: string[] };
+
 /** What `record-devices` in the app recorded from the browser's engine. */
 interface Recording {
   secondsPerBeat: number;
   /** How long each device ran before the input began. */
   leadFrames: number;
   input: string[];
-  devices: { type: EngineDevice["type"]; settings: number[]; output: string[] }[];
+  devices: RecordedDevice[];
+  /** Their knobs move along curves, which start with the input. */
+  movingDevices: RecordedDevice[];
+  /** The volume and the pan of a track, which move too. */
+  mix: Pick<EngineTrack, "gain" | "pan"> & { output: string[] };
   /** Its tail is random noise, so this is only how loud it is over time, after a click. */
-  reverb: { settings: number[]; levelFrames: number; levels: number[] };
+  reverb: { settings: EngineDevice["settings"]; levelFrames: number; levels: number[] };
 }
 
 const recording: Recording = JSON.parse(
@@ -177,20 +272,43 @@ const recording: Recording = JSON.parse(
 );
 const samplesOf = (base64: string) => new Float32Array(Uint8Array.from(Buffer.from(base64, "base64")).buffer);
 
-it.each(recording.devices)("sounds the same as the $type recorded in the browser", (recorded) => {
-  const { secondsPerBeat, leadFrames, input } = recording;
-  const sides = input.map(samplesOf);
-  const frames = sides[0]!.length;
+describe("next to a recording of the browser's engine", () => {
+  const { secondsPerBeat, leadFrames, input, devices, movingDevices, mix } = recording;
+  const dry = input.map(samplesOf);
+  const frames = dry[0]!.length;
   // A compressor takes a while to settle, so it has to run for as long as in the recording.
   const wait = leadFrames - (START_FRAMES - 0.005 * SAMPLE_RATE);
-  const regions = [region({ startSeconds: wait / SAMPLE_RATE })];
-  const song = { ...withDevices({ id: 1, ...recorded }), secondsPerBeat, regions };
-  const rendered = renderSong(song, { audio: setUp(sides), seconds: (frames + wait) / SAMPLE_RATE });
-  const wet = rendered.map((side) => side.subarray(wait));
-  for (const side of [0, 1]) {
-    expect(largestDifference(wet[side]!, sides[side]!)).toBeGreaterThan(0.02);
-    expect(largestDifference(wet[side]!, samplesOf(recorded.output[side]!))).toBeLessThan(1e-5);
-  }
+  const startSeconds = wait / SAMPLE_RATE;
+  /** Curves start with the input. */
+  const later = (setting: EngineSetting): EngineSetting =>
+    typeof setting === "number"
+      ? setting
+      : {
+          ...setting,
+          points: setting.points.map((point) => ({ ...point, atSeconds: point.atSeconds + startSeconds })),
+        };
+
+  const expectSame = (changes: Partial<EngineTrack>, output: string[], tolerance: number) => {
+    const song = score({ secondsPerBeat, regions: [region({ startSeconds })], tracks: [track(changes)] });
+    const rendered = renderSong(song, { audio: setUp(dry), seconds: (frames + wait) / SAMPLE_RATE });
+    for (const side of [0, 1]) {
+      const wet = rendered[side]!.subarray(wait);
+      expect(largestDifference(wet, dry[side]!)).toBeGreaterThan(0.02);
+      expect(largestDifference(wet, samplesOf(output[side]!))).toBeLessThan(tolerance);
+    }
+  };
+
+  it.each(devices)("the $type sounds the same", ({ output, ...device }) => {
+    expectSame({ devices: [{ id: 1, ...device }] }, output, 1e-5);
+  });
+
+  it.each(movingDevices)("the $type sounds the same while its knobs move", ({ type, settings, output }) => {
+    expectSame({ devices: [{ id: 1, type, settings: settings.map(later) }] }, output, 1e-5);
+  });
+
+  it("a track sounds the same while its volume and pan move", () => {
+    expectSame({ gain: later(mix.gain), pan: later(mix.pan) }, mix.output, 1e-5);
+  });
 });
 
 describe("the reverb", () => {

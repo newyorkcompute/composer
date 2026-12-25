@@ -28,19 +28,24 @@ class DeviceRack {
   void continueFrom(const DeviceRack& other);
   /// Puts the devices of a row that move by themselves where they are at this frame of the song.
   void moveTo(size_t row, double frame);
-  void process(size_t row, float* left, float* right, int frames);
+  void process(size_t row, float* left, float* right, int frames, const Place& place);
 
  private:
-  struct Known {
-    int type;
-    DeviceSound* sound;
+  struct Running {
+    Device device;
+    std::unique_ptr<DeviceSound> sound;
+    /// The knobs may not be where they were last set.
+    bool hasMoved = true;
+
+    void set(const Place& place);
+    void process(float* left, float* right, int frames, const Place& place);
   };
 
   double sampleRate_;
   double framesPerBeat_;
-  std::vector<std::vector<std::unique_ptr<DeviceSound>>> rows_;
+  std::vector<std::vector<std::unique_ptr<Running>>> rows_;
   /// By the id of the device.
-  std::unordered_map<unsigned, Known> known_;
+  std::unordered_map<unsigned, Running*> known_;
 };
 
 }  // namespace composer

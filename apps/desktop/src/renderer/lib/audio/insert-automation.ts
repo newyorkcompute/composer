@@ -13,7 +13,7 @@ import {
   insertAutomationTarget,
 } from "@composer/song/automation-targets";
 import type { TrackInsert, TrackInserts, TrackInsertType } from "@composer/song/track-inserts";
-import type { InsertControl } from "./insert-nodes";
+import type { ControlRule } from "./device-controls";
 
 /** The stretch of the song that a set of curves is scheduled for. */
 export interface AutomationWindow {
@@ -61,10 +61,10 @@ function crossings({ lane }: InsertCurve, value: number): number[] {
 
 /** How one of a device's audio settings moves in the window. Null when no curve moves it. */
 export function buildControlSchedule(
-  control: InsertControl<TrackInsertType>,
+  control: ControlRule<TrackInsertType>,
   insert: TrackInsert,
   automation: TrackAutomation,
-  { windowStartBeat, windowEndBeat, secondsPerBeat }: AutomationWindow,
+  { windowStartBeat, windowEndBeat, secondsPerBeat }: Omit<AutomationWindow, "audioStartTime">,
 ): TrackAutomationSchedule | null {
   const curves = insertCurves(insert, control.follows, automation);
   if (curves.length === 0) return null;
@@ -114,7 +114,7 @@ export function buildControlSchedule(
  * of the window. With it, the song sounds the same wherever playback starts, and in an export.
  */
 export function turnsBefore(
-  rate: InsertControl<TrackInsertType>,
+  rate: ControlRule<TrackInsertType>,
   insert: TrackInsert,
   automation: TrackAutomation,
   window: AutomationWindow,

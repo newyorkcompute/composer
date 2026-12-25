@@ -31,17 +31,8 @@ function fakeEngine(beat: number) {
 }
 
 const song = audioSong();
-/** The native engine has no automation yet. */
-const withAutomation = audioSong({
-  automation: [
-    {
-      target: "track.volume",
-      enabled: true,
-      interpolation: "linear",
-      points: [{ id: "point", beat: 0, value: 1 }],
-    },
-  ],
-});
+/** The native engine has no built-in instruments yet. */
+const withInstrument = pluginSong(undefined, { plugin: undefined });
 
 describe("SwitchingEngine", () => {
   let browser: ReturnType<typeof fakeEngine>;
@@ -62,8 +53,8 @@ describe("SwitchingEngine", () => {
   });
 
   it("uses the browser's engine unless the native one is on and can play the song", async () => {
-    await engine.play(withAutomation, 3);
-    expect(browser.play).toHaveBeenCalledWith(withAutomation, 3, undefined);
+    await engine.play(withInstrument, 3);
+    expect(browser.play).toHaveBeenCalledWith(withInstrument, 3, undefined);
     engine.setNativeEnabled(false);
     await engine.play(song);
     expect(native.play).not.toHaveBeenCalled();
@@ -93,9 +84,9 @@ describe("SwitchingEngine", () => {
 
   it("plays on in the browser after an edit the native engine can't play", async () => {
     await engine.play(song);
-    engine.loadProject(withAutomation);
+    engine.loadProject(withInstrument);
     expect(native.stop).toHaveBeenCalled();
-    expect(browser.play).toHaveBeenCalledExactlyOnceWith(withAutomation, 2);
+    expect(browser.play).toHaveBeenCalledExactlyOnceWith(withInstrument, 2);
     expect(engine.getCurrentBeat()).toBe(1);
   });
 

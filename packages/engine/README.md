@@ -6,9 +6,9 @@ stutter, and it can host plugins, which a browser can't.
 It plays audio clips with their cuts, fades and gain, track and group volume, pan, sends to shared
 effects, the cycle, the metronome with a count-in, and the limiter at the end. It plays notes
 through VST3 instruments. It runs Composer's own devices, and lets the other channels wait for the
-ones that look ahead. It doesn't play Composer's own instruments or automation yet. It uses no
-libraries, only the computer's own audio output. So far that is macOS. Elsewhere it runs without
-sound, which is enough for the tests.
+ones that look ahead. Volume, pan and knobs can move along curves. It doesn't play Composer's own
+instruments yet. It uses no libraries, only the computer's own audio output. So far that is macOS.
+Elsewhere it runs without sound, which is enough for the tests.
 
 ## How it works
 
@@ -37,6 +37,7 @@ through that VST3 plugin.
 - `node packages/engine/scripts/build.mjs` compiles it, with any C++20 compiler. Starting,
   packaging and testing do that for you.
 - `npx nx run engine:test` checks the samples it makes.
+- `native/setting.cpp` says where a volume, a pan or a knob is at each frame of the song.
 - `native/devices.cpp` runs Composer's own devices. Each version of the song starts with a copy of
   their memory, so an edit doesn't cut off an echo. `effect.cpp` takes its sound straight from
   `packages/effects/src/effects.cpp`. The EQ and the filter (`biquads.cpp`), the delay, the

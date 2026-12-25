@@ -10,8 +10,6 @@ namespace composer {
 
 namespace {
 
-/// As in the app's audio worklet, since settings glide to their new values over one block.
-constexpr int EFFECT_BLOCK_FRAMES = 128;
 constexpr std::align_val_t VOICE_ALIGNMENT{16};
 
 static_assert(MAX_SETTINGS <= MAX_DEVICE_SETTINGS);
@@ -24,7 +22,7 @@ struct FreeVoice {
 /// The sound comes from the effects package, as in the browser's engine.
 class EffectSound : public DeviceSound {
  public:
-  EffectSound(const Device& device, float sampleRate) : device_(device) {
+  EffectSound(const Device& device, float sampleRate) : device_(device), sampleRate_(sampleRate) {
     void* memory = ::operator new(static_cast<size_t>(composer_voice_bytes()), VOICE_ALIGNMENT);
     voice_.reset(static_cast<Voice*>(memory));
     composer_start(voice_.get(), device.type, sampleRate);
@@ -35,21 +33,26 @@ class EffectSound : public DeviceSound {
     std::memcpy(static_cast<void*>(voice_.get()), voice, static_cast<size_t>(composer_voice_bytes()));
   }
 
-  void moveTo(double seconds) override {
+  void moveTo(double frame) override {
     const int type = device_.type;
     const bool isMoving = type == CHORUS || type == FLANGER || type == PHASER || type == TREMOLO;
     if (!isMoving) return;
     // The first setting of these is how often they move back and forth each second.
-    composer_move_to(voice_.get(), static_cast<float>(std::fmod(device_.settings[0] * seconds, 1)));
+    composer_move_to(voice_.get(), static_cast<float>(std::fmod(device_.settings[0].sumUntil(frame) / sampleRate_, 1)));
   }
 
+  void set(const float* settings) override { std::copy_n(settings, MAX_SETTINGS, settings_); }
+
+  /// They glide to their new values over a block, as in the app's audio worklet.
+  int framesPerSet() const override { return BROWSER_BLOCK_FRAMES; }
+
   void process(float* left, float* right, int frames) override {
-    alignas(16) float block[2 * EFFECT_BLOCK_FRAMES];
-    for (int done = 0; done < frames; done += EFFECT_BLOCK_FRAMES) {
-      const int count = std::min(EFFECT_BLOCK_FRAMES, frames - done);
+    alignas(16) float block[2 * BROWSER_BLOCK_FRAMES];
+    for (int done = 0; done < frames; done += BROWSER_BLOCK_FRAMES) {
+      const int count = std::min(BROWSER_BLOCK_FRAMES, frames - done);
       std::copy_n(left + done, count, block);
       std::copy_n(right + done, count, block + count);
-      composer_process(voice_.get(), device_.settings, block, block, count);
+      composer_process(voice_.get(), settings_, block, block, count);
       std::copy_n(block, count, left + done);
       std::copy_n(block + count, count, right + done);
     }
@@ -57,6 +60,8 @@ class EffectSound : public DeviceSound {
 
  private:
   Device device_;
+  double sampleRate_;
+  float settings_[MAX_SETTINGS] = {};
   std::unique_ptr<Voice, FreeVoice> voice_;
 };
 

@@ -1,3 +1,4 @@
+import type { TrackAutomationTarget } from "@composer/song/automation-targets";
 import { DEMO_PROJECT, type Project, type Track } from "@composer/song";
 import { createSharedEffect } from "@composer/song/shared-effects";
 import { createTrackInsert } from "@composer/song/track-inserts";
@@ -23,11 +24,11 @@ const withTrack = (track: Track) => {
     tracks: [...song.tracks, { ...track, solo: false, mute: false }],
   };
 };
-const volumeLane = (enabled: boolean) => ({
-  target: "track.volume" as const,
-  enabled,
+const lane = (target: TrackAutomationTarget, ...points: [beat: number, value: number][]) => ({
+  target,
+  enabled: true,
   interpolation: "linear" as const,
-  points: [{ id: "ap-1", beat: 0, value: 1 }],
+  points: points.map(([beat, value], index) => ({ id: `ap-${index}`, beat, value })),
 });
 
 const canPlay = (song: Project) => canPlayNatively(song, (name) => name === "Serum");
@@ -42,9 +43,8 @@ describe("canPlayNatively", () => {
     expect(canPlay(audioSong({ inserts: [chorus, compressor] }, { masterInserts: [chorus] }))).toBe(true);
   });
 
-  it("leaves notes and automation to the browser", () => {
+  it("leaves the notes of built-in instruments to the browser", () => {
     expect(canPlay(withTrack(midiTrack))).toBe(false);
-    expect(canPlay(audioSong({ automation: [volumeLane(true)] }))).toBe(false);
   });
 
   it("takes notes for a plugin that is there", () => {
@@ -52,11 +52,10 @@ describe("canPlayNatively", () => {
     expect(canPlay(pluginSong({ name: "Massive" }))).toBe(false);
   });
 
-  it("looks past what is switched off or can't be heard", () => {
+  it("looks past what can't be heard", () => {
     const muted = withTrack(midiTrack);
     muted.tracks[1] = { ...muted.tracks[1]!, mute: true };
     expect(canPlay(muted)).toBe(true);
-    expect(canPlay(audioSong({ automation: [volumeLane(false)] }))).toBe(true);
   });
 });
 
@@ -91,6 +90,37 @@ describe("the score", () => {
     const filter = { ...createTrackInsert("filter"), highCutHz: 1000, resonanceDb: 9 };
     const { tracks } = nativeSongSettings(audioSong({ inserts: [filter] }), 16, null, context);
     expect(tracks[0]!.devices[0]!.settings).toEqual([20, -3, 1000, 6]);
+  });
+
+  it("moves the volume, the pan and the knobs of a track along its curves", () => {
+    const filter = { ...createTrackInsert("filter", "a"), highCutHz: 1000 };
+    const song = audioSong({
+      inserts: [filter],
+      automation: [
+        lane("track.volume", [2, 1], [4, 0]),
+        { ...lane("track.pan", [0, 1]), enabled: false },
+        lane("insert:filter:lowCutHz:a", [0, 100], [4, 400]),
+      ],
+    });
+    const [track] = nativeSongSettings(song, 16, null, context).tracks;
+    expect(track!.gain).toEqual({
+      base: 0.5,
+      points: [
+        { atSeconds: 0, value: 0.5, shape: "set" },
+        { atSeconds: 1, value: 1, shape: "set" },
+        { atSeconds: 2, value: 0, shape: "linear" },
+      ],
+    });
+    expect(track!.pan).toBe(-0.25);
+    const [lowCut, , highCut] = track!.devices[0]!.settings;
+    expect(lowCut).toMatchObject({
+      base: 20,
+      points: [{ value: 100 }, { atSeconds: 2, value: 400, shape: "exponential" }, { value: 400 }],
+    });
+    expect(highCut).toBe(1000);
+
+    const muted = { ...song, tracks: [{ ...song.tracks[0]!, mute: true }] };
+    expect(nativeSongSettings(muted, 16, null, context).tracks[0]!.gain).toBe(0);
   });
 
   it("lets a track and a group wait for devices that play late", () => {

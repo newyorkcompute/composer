@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "device-sound.h"
+#include "dry-wet.h"
 
 namespace composer {
 
@@ -13,12 +14,8 @@ constexpr double MAX_DELAY_SECONDS = 6;
 
 class Delay : public DeviceSound {
  public:
-  Delay(double frames, float feedback, float amount)
-      : feedback_(feedback),
-        // The browser's crossfade, which keeps the loudness about the same.
-        dry_(static_cast<float>(std::cos(amount * std::acos(0.0)))),
-        wet_(static_cast<float>(std::sin(amount * std::acos(0.0)))),
-        wholeFrames_(static_cast<size_t>(frames)),
+  explicit Delay(double frames)
+      : wholeFrames_(static_cast<size_t>(frames)),
         share_(static_cast<float>(frames - std::floor(frames))) {
     for (auto& side : line_) side.resize(wholeFrames_ + 2);
   }
@@ -40,6 +37,11 @@ class Delay : public DeviceSound {
     next_ = 0;
   }
 
+  void set(const float* settings) override {
+    feedback_ = std::clamp(settings[1], 0.f, 1.f);
+    mix_ = DryWet(settings[2]);
+  }
+
   void process(float* left, float* right, int frames) override {
     const size_t size = line_[0].size();
     for (int frame = 0; frame < frames; frame += 1) {
@@ -52,16 +54,15 @@ class Delay : public DeviceSound {
         const float next = sample + feedback_ * echo;
         // Numbers this small would slow the processor down while the echoes die away.
         line[next_] = std::fabs(next) < 1e-20f ? 0 : next;
-        sample = dry_ * sample + wet_ * echo;
+        sample = mix_.dry * sample + mix_.wet * echo;
       }
       next_ = (next_ + 1) % size;
     }
   }
 
  private:
-  float feedback_;
-  float dry_;
-  float wet_;
+  float feedback_ = 0;
+  DryWet mix_{0};
   /// How far back the echo is: whole frames, and a share of one more.
   size_t wholeFrames_;
   float share_;
@@ -72,9 +73,8 @@ class Delay : public DeviceSound {
 }  // namespace
 
 std::unique_ptr<DeviceSound> createDelay(const Device& device, double sampleRate, double framesPerBeat) {
-  const auto& settings = device.settings;
-  const double frames = std::clamp(settings[0] * framesPerBeat, 1.0, MAX_DELAY_SECONDS * sampleRate);
-  return std::make_unique<Delay>(frames, std::clamp(settings[1], 0.f, 1.f), settings[2]);
+  const double frames = std::clamp(device.settings[0].base * framesPerBeat, 1.0, MAX_DELAY_SECONDS * sampleRate);
+  return std::make_unique<Delay>(frames);
 }
 
 }  // namespace composer
