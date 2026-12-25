@@ -30,6 +30,7 @@ const RENDERER_PUSH_CHANNELS = new Set<string>([
   IPC_CHANNELS.previewDiscardedByMain,
   IPC_CHANNELS.requestSaveBeforeClose,
   IPC_CHANNELS.mcpToolCall,
+  IPC_CHANNELS.libraryGeneratedChanged,
 ]);
 
 const appState: MainAppState = {
@@ -58,6 +59,7 @@ describe("registerIpcHandlers", () => {
       appearance: {} as never,
       nativeEngine: {} as never,
       sampleLibrary: {} as never,
+      generatedLibrary: {} as never,
       settings: {} as never,
       geminiSettings: {} as never,
       anthropicSettings: {} as never,

@@ -21,6 +21,15 @@ export const SCENES = [
     shows: find("button", "Add track or import"),
   },
   {
+    id: "generated-audio",
+    open: async (page) => {
+      await press(page, "button", "Generated");
+      await pointAt(page, "::-p-text(Warm pads)");
+    },
+    shows: "::-p-text(Warm pads)",
+    close: (page) => press(page, "button", "All"),
+  },
+  {
     id: "add-track-menu",
     open: (page) => press(page, "button", "Add track or import"),
     shows: find("menuitem", "New MIDI track"),

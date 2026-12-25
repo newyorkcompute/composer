@@ -21,6 +21,8 @@ const removeRoot = vi.fn();
 const listEntries = vi.fn();
 const readFile = vi.fn();
 const importAudioFromBytes = vi.fn();
+const listGenerated = vi.fn();
+const readGenerated = vi.fn();
 
 const ENTRY_ID = "12345678";
 const CONTEXT = { projectGeneration: 2 };
@@ -31,6 +33,7 @@ describe("registerSampleLibraryIpcHandlers", () => {
     vi.clearAllMocks();
     isDestroyed.mockReturnValue(false);
     trustedWindow.mockReturnValue(mainWindow);
+    readGenerated.mockResolvedValue(null);
 
     const { registerSampleLibraryIpcHandlers } = await import(
       "./registerSampleLibraryIpcHandlers"
@@ -44,6 +47,7 @@ describe("registerSampleLibraryIpcHandlers", () => {
         listEntries,
         readFile,
       } as never,
+      { list: listGenerated, readFile: readGenerated },
       { importAudioFromBytes } as never,
     );
   });
@@ -163,6 +167,16 @@ describe("registerSampleLibraryIpcHandlers", () => {
     expect(importAudioFromBytes).toHaveBeenCalledWith("kick.wav", data, 2);
   });
 
+  it("imports generated audio without looking in the sample folders", async () => {
+    const data = new Uint8Array([4, 5]);
+    readGenerated.mockResolvedValue({ name: "Warm pads.mp3", data });
+
+    await invoke(IPC_CHANNELS.libraryImportEntry, ENTRY_ID, CONTEXT);
+
+    expect(importAudioFromBytes).toHaveBeenCalledWith("Warm pads.mp3", data, 2);
+    expect(readFile).not.toHaveBeenCalled();
+  });
+
   it("does not read a library file when the import context is invalid", async () => {
     await expect(
       invoke(IPC_CHANNELS.libraryImportEntry, "short", CONTEXT),
@@ -182,6 +196,7 @@ describe("registerSampleLibraryIpcHandlers", () => {
       [IPC_CHANNELS.libraryAddRoot, []],
       [IPC_CHANNELS.libraryRemoveRoot, ["/samples"]],
       [IPC_CHANNELS.libraryListEntries, [true]],
+      [IPC_CHANNELS.libraryListGenerated, []],
       [IPC_CHANNELS.libraryReadFile, [ENTRY_ID]],
       [IPC_CHANNELS.libraryImportEntry, [ENTRY_ID, CONTEXT]],
     ];

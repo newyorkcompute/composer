@@ -179,6 +179,8 @@ const api: ComposerDesktopApi = {
     listEntries: (forceRefresh) =>
       ipcRenderer.invoke(IPC_CHANNELS.libraryListEntries, forceRefresh),
     onScanProgress: subscribe(IPC_CHANNELS.libraryScanProgress),
+    listGenerated: () => ipcRenderer.invoke(IPC_CHANNELS.libraryListGenerated),
+    onGeneratedChanged: subscribe(IPC_CHANNELS.libraryGeneratedChanged),
     readFile: (entryId) =>
       ipcRenderer.invoke(IPC_CHANNELS.libraryReadFile, entryId),
     importEntry: (entryId, context) =>
