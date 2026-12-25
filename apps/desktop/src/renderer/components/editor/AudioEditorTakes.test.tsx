@@ -10,7 +10,7 @@ const { chat, dispatch } = vi.hoisted(() => ({
   dispatch: vi.fn(),
 }));
 vi.mock("@/hooks/useProjectStore", () => ({ useProjectStore: () => ({ dispatch }) }));
-vi.mock("@/hooks/PreviewActionsProvider", () => ({ usePreviewActions: () => chat }));
+vi.mock("@/hooks/useComposerBusy", () => ({ useComposerBusy: () => chat.controlsDisabled }));
 
 const single: AudioClip = {
   id: "clip",

@@ -1,4 +1,3 @@
-import { commitPreviewWhenAllowed } from "@composer/song/preview-apply";
 import type { ProjectStore, StoreAction } from "@composer/song";
 import {
   clearPendingPreviewAssets,
@@ -6,17 +5,12 @@ import {
 } from "@/lib/music/pending-preview-assets";
 import { nextPreviewManifestSyncToken } from "@/lib/preview/preview-manifest-sync-token";
 
-export type PreviewActionError = {
-  kind: "apply-preflight" | "reject-cleanup";
-  message: string;
-};
-
 export type RejectPreviewResult = {
   cleanupFailures: string[];
 };
 
 export function requestClearPreviewManifest(): void {
-  if (typeof window.composer?.projects?.clearPreviewManifest !== "function") {
+  if (typeof globalThis.window?.composer?.projects?.clearPreviewManifest !== "function") {
     return;
   }
   void window.composer.projects
@@ -31,14 +25,15 @@ export function clearPreviewRegistryOnProjectLoad(): void {
   requestClearPreviewManifest();
 }
 
-export function applyPreviewTransaction(
+/** Commits what the chat has staged so far as one undo step, and keeps its audio files. */
+export function commitStagedEdits(
   state: ProjectStore,
   dispatch: (action: StoreAction) => void,
-): boolean {
-  return commitPreviewWhenAllowed(state, dispatch, () => {
-    clearPendingPreviewAssets();
-    requestClearPreviewManifest();
-  });
+): void {
+  if (!state.preview) return;
+  dispatch({ type: "APPLY_PREVIEW" });
+  clearPendingPreviewAssets();
+  requestClearPreviewManifest();
 }
 
 export async function rejectPreviewTransaction(
@@ -93,24 +88,4 @@ export async function discardActivePreview(
     return { cleanupFailures: [] };
   }
   return rejectPreviewTransaction(dispatch, projectGeneration);
-}
-
-export function buildApplyPreflightError(): PreviewActionError {
-  return {
-    kind: "apply-preflight",
-    message:
-      "Cannot apply this preview because timeline sections conflict with the committed project. Reject the preview or resolve the section overlap in Composer.",
-  };
-}
-
-export function buildRejectCleanupError(
-  failures: readonly string[],
-): PreviewActionError {
-  return {
-    kind: "reject-cleanup",
-    message:
-      failures.length === 1
-        ? `Preview was rejected, but one staged file could not be deleted (${failures[0]}).`
-        : `Preview was rejected, but ${failures.length} staged files could not be deleted.`,
-  };
 }

@@ -56,5 +56,5 @@ Add one when you add a panel, menu or dialog. Give it an `open` step, a `shows` 
 ## Not covered
 
 - Contrast of shapes without text: waveforms, meters, slider tracks, grid lines and focus rings.
-- Chat replies, generation progress, the preview banner and the composition plan editor, because they need a paid request.
+- Chat replies, generation progress and the composition plan editor, because they need a paid request.
 - Tab order, focus rings and what a screen reader says. Check those by hand with `better-accessibility`.

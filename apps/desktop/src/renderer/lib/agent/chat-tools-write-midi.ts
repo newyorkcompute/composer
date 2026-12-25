@@ -25,8 +25,8 @@ import { mergeIntoPreview } from "@composer/song/preview-transaction";
 
 const MAX_PART_BARS = 128;
 
-const PREVIEW_NOTE =
-  "Created a non-destructive preview. The user must click Apply to keep it, and can then refine the selected clip in chat (e.g. quieter hats). Reject discards it. affectedClips/followUpScope clipIds are preview-only: do not call editNotes on them until Apply.";
+const MIDI_NOTE =
+  "The part is on the timeline, with Undo. To refine it, call editNotes with its clipId.";
 
 export type WriteMidiInput = {
   part: string;
@@ -37,13 +37,13 @@ export type WriteMidiInput = {
   trackId?: string;
 };
 
-/** Adds the notes the assistant wrote as a preview, after checking them. */
+/** Adds the notes the assistant wrote, after checking them. */
 export function runWriteMidi(
   input: WriteMidiInput,
   deps: ChatToolDeps,
 ): Record<string, unknown> {
   const store = deps.getStore();
-  // Includes parts written earlier in the same turn, which are still a preview.
+  // Includes parts written earlier in the same turn, which are still staged.
   const project = resolveProject(store);
   const { barRange } = input;
   const name = normalizeTrackName(input.part) ?? "MIDI";
@@ -110,14 +110,14 @@ export function runWriteMidi(
 
   const affectedClips = buildAffectedMidiClips(patches, applyPatches(project, patches));
   return {
-    status: "preview-created",
+    status: "midi-added",
     tool: "writeMidi",
     barRange,
     track: { id: track.id, name: track.name, isNew },
     noteCount: clip.notes.length,
     affectedClips,
     followUpScope: buildFollowUpScope(affectedClips),
-    note: PREVIEW_NOTE,
+    note: MIDI_NOTE,
   };
 }
 

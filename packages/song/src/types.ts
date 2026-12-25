@@ -358,9 +358,8 @@ export interface PreviewTake {
   selection?: Selection;
 }
 
+/** What a chat turn has added so far. It is committed as one undo step when the turn ends. */
 export interface PreviewTransaction {
-  /** Only standalone audio qualifies. Merging another edit drops this flag. */
-  autoApply?: boolean;
   takes: readonly PreviewTake[];
   activeTakeId: TakeId;
 }
@@ -415,7 +414,6 @@ export type StoreAction =
   | { type: "SET_TRACK_PLUGIN"; trackId: TrackId; plugin: TrackPlugin }
   | { type: "START_PREVIEW"; transaction: PreviewTransaction }
   | { type: "MERGE_PREVIEW"; transaction: PreviewTransaction }
-  | { type: "SET_ACTIVE_TAKE"; takeId: TakeId }
   | { type: "APPLY_PREVIEW" }
   | { type: "REJECT_PREVIEW" }
   | { type: "UNDO" }

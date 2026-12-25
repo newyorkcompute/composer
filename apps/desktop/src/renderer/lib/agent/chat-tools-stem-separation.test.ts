@@ -174,7 +174,7 @@ describe("separateAudioStems chat tool", () => {
     });
   });
 
-  it("creates a preview that mutes the source track and tracks staged assets", async () => {
+  it("stages stems that mute the source clip and tracks staged assets", async () => {
     invokeMusicSeparateStems.mockResolvedValue(stemSuccess());
     const store = projectWithAudioClip();
     const dispatch = vi.fn();
@@ -188,11 +188,11 @@ describe("separateAudioStems chat tool", () => {
       },
     );
     expect(result).toMatchObject({
-      status: "preview-created",
+      status: "stems-added",
       tool: "separateAudioStems",
       stemCount: 2,
     });
-    expect(result.note).toMatch(/muted.*Apply|Apply.*muted/i);
+    expect(result.note).toMatch(/original clip.*muted/i);
     expect(dispatch).toHaveBeenCalledWith(
       expect.objectContaining({ type: "START_PREVIEW" }),
     );
@@ -242,7 +242,7 @@ describe("separateAudioStems chat tool", () => {
       { confirmCost: true },
       { getStore: () => store, dispatch, getProjectGeneration: () => 0 },
     );
-    expect(result).toMatchObject({ status: "preview-created" });
+    expect(result).toMatchObject({ status: "stems-added" });
     const { transaction } = dispatch.mock.calls[0]![0];
     const stems = transaction.takes[0].patches.filter(
       ({ type }: { type: string }) => type === "addAudioClip",
@@ -275,7 +275,7 @@ describe("separateAudioStems chat tool", () => {
       { confirmCost: true },
       { getStore: () => store, dispatch: vi.fn(), getProjectGeneration: () => 0 },
     );
-    expect(result).toMatchObject({ status: "preview-created" });
+    expect(result).toMatchObject({ status: "stems-added" });
   });
 
   it("cleans up all stems when decoded durations fail validation", async () => {
@@ -344,7 +344,7 @@ describe("separateAudioStems chat tool", () => {
       },
     );
     expect(result).toMatchObject({
-      status: "preview-created",
+      status: "stems-added",
       tool: "separateAudioStems",
     });
     const previewAction = dispatch.mock.calls.find(

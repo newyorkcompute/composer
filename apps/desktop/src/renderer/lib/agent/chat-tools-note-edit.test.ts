@@ -77,7 +77,7 @@ function projectWithLockedDrumsAndUnlockedOverlap() {
 describe("resolveTargetMidiClip", () => {
   it("uses the single selected MIDI clip when clipId omitted", () => {
     const store = createInitialStore(projectWithClipSelected(drumsClipId));
-    const result = resolveTargetMidiClip(store.committed, store);
+    const result = resolveTargetMidiClip(store.committed);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.clip.id).toBe(drumsClipId);
@@ -93,7 +93,7 @@ describe("resolveTargetMidiClip", () => {
         barRange: null,
       },
     });
-    const result = resolveTargetMidiClip(store.committed, store);
+    const result = resolveTargetMidiClip(store.committed);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toMatch(/No MIDI clip selected/);
@@ -101,7 +101,7 @@ describe("resolveTargetMidiClip", () => {
 
   it("resolves an explicit clipId", () => {
     const store = createInitialStore(DEMO_PROJECT);
-    const result = resolveTargetMidiClip(store.committed, store, chordsClipId);
+    const result = resolveTargetMidiClip(store.committed, chordsClipId);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.trackId).toBe("trk-chords");
@@ -111,7 +111,6 @@ describe("resolveTargetMidiClip", () => {
     const store = createInitialStore(DEMO_PROJECT);
     const result = resolveTargetMidiClip(
       store.committed,
-      store,
       chordsClipId,
       "trk-drums",
     );
@@ -131,7 +130,6 @@ describe("resolveTargetMidiClip", () => {
     });
     const result = resolveTargetMidiClip(
       store.committed,
-      store,
       undefined,
       "trk-drums",
       { startBar: 8, endBar: 16 },
@@ -145,7 +143,6 @@ describe("resolveTargetMidiClip", () => {
     const store = createInitialStore(DEMO_PROJECT);
     const result = resolveTargetMidiClip(
       store.committed,
-      store,
       undefined,
       undefined,
       { startBar: 0, endBar: 48 },
@@ -165,7 +162,7 @@ describe("resolveTargetMidiClip", () => {
         barRange: { startBar: 20, endBar: 24 },
       },
     });
-    const result = resolveTargetMidiClip(store.committed, store);
+    const result = resolveTargetMidiClip(store.committed);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.clip.id).toBe(drumsClipId);
@@ -198,10 +195,10 @@ describe("resolveTargetMidiClip", () => {
         barRange: { startBar: 8, endBar: 16 },
       },
     });
-    const result = resolveTargetMidiClip(store.committed, store);
+    const result = resolveTargetMidiClip(store.committed);
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.error).toMatch(/not a committed MIDI clip/);
+    expect(result.error).toMatch(/not a MIDI clip/);
   });
 
   it("uses bar-range fallback on trackId when audio is selected", () => {
@@ -233,7 +230,6 @@ describe("resolveTargetMidiClip", () => {
     });
     const result = resolveTargetMidiClip(
       store.committed,
-      store,
       undefined,
       "trk-drums",
     );
@@ -251,15 +247,15 @@ describe("resolveTargetMidiClip", () => {
         barRange: { startBar: 8, endBar: 16 },
       },
     });
-    const result = resolveTargetMidiClip(store.committed, store);
+    const result = resolveTargetMidiClip(store.committed);
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.error).toMatch(/not a committed MIDI clip/);
+    expect(result.error).toMatch(/not a MIDI clip/);
   });
 
   it("errors when the only selected MIDI clip is locked instead of falling back", () => {
     const store = createInitialStore(projectWithLockedDrumsAndUnlockedOverlap());
-    const result = resolveTargetMidiClip(store.committed, store);
+    const result = resolveTargetMidiClip(store.committed);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toMatch(/Drop Drums.*is locked/);
@@ -269,7 +265,6 @@ describe("resolveTargetMidiClip", () => {
     const store = createInitialStore(projectWithLockedDrumsAndUnlockedOverlap());
     const result = resolveTargetMidiClip(
       store.committed,
-      store,
       undefined,
       "trk-drums",
     );
@@ -298,7 +293,6 @@ describe("resolveTargetMidiClip", () => {
     const store = createInitialStore(project);
     const result = resolveTargetMidiClip(
       store.committed,
-      store,
       undefined,
       "trk-drums",
     );
@@ -332,7 +326,7 @@ describe("resolveTargetMidiClip", () => {
         barRange: { startBar: 8, endBar: 16 },
       },
     });
-    const result = resolveTargetMidiClip(store.committed, store);
+    const result = resolveTargetMidiClip(store.committed);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toMatch(/locked/);
@@ -361,7 +355,7 @@ describe("resolveTargetMidiClip", () => {
         barRange: { startBar: 8, endBar: 16 },
       },
     });
-    const result = resolveTargetMidiClip(store.committed, store);
+    const result = resolveTargetMidiClip(store.committed);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.clip.id).toBe(drumsClipId);
@@ -377,7 +371,7 @@ describe("resolveTargetMidiClip", () => {
           : track,
       ),
     });
-    const result = resolveTargetMidiClip(store.committed, store, drumsClipId);
+    const result = resolveTargetMidiClip(store.committed, drumsClipId);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.error).toMatch(/Drop Drums.*is locked/);
@@ -695,7 +689,7 @@ describe("executeChatTool editNotes", () => {
         getProjectGeneration: () => 0,
       },
     );
-    expect(result.status).toBe("preview-created");
+    expect(result.status).toBe("notes-edited");
     expect(result.tool).toBe("editNotes");
     expect(result.editedNoteCount).toBe(2);
     expect(dispatch).toHaveBeenCalledWith({

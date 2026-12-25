@@ -26,7 +26,6 @@ export interface CompositionPlanEditorSessionHostProps {
   canUseLatestChatDraft?: boolean;
   onUseLatestChatDraft?: () => void;
   composerBusy?: boolean;
-  previewActive?: boolean;
 }
 
 export function CompositionPlanEditorSessionHost({
@@ -39,7 +38,6 @@ export function CompositionPlanEditorSessionHost({
   canUseLatestChatDraft,
   onUseLatestChatDraft,
   composerBusy,
-  previewActive,
 }: CompositionPlanEditorSessionHostProps) {
   const [session, dispatch] = useReducer(
     compositionPlanEditorReducer,
@@ -71,7 +69,6 @@ export function CompositionPlanEditorSessionHost({
       onUseLatestChatDraft={onUseLatestChatDraft}
       onProviderSuggestionApplied={handleProviderSuggestionApplied}
       composerBusy={composerBusy}
-      previewActive={previewActive}
     />
   );
 }

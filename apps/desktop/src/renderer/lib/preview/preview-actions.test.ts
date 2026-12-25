@@ -3,7 +3,7 @@ import "../../../test/setup-react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
-  applyPreviewTransaction,
+  commitStagedEdits,
   discardActivePreview,
   rejectPreviewTransaction,
 } from "./preview-actions";
@@ -32,7 +32,7 @@ describe("preview actions", () => {
     });
   });
 
-  it("dispatches apply before clearing registry and manifest", () => {
+  it("commits before clearing registry and manifest", () => {
     let state = createInitialStore();
     state = projectReducer(state, {
       type: "START_PREVIEW",
@@ -47,60 +47,11 @@ describe("preview actions", () => {
     });
     registerPendingPreviewAsset("assets/take.wav", 1);
 
-    applyPreviewTransaction(state, dispatch);
+    commitStagedEdits(state, dispatch);
 
     expect(order).toEqual(["dispatch"]);
     expect(getPendingPreviewAssetsSnapshot()).toEqual([]);
     expect(window.composer.projects.clearPreviewManifest).toHaveBeenCalledOnce();
-  });
-
-  it("keeps preview assets when preflight fails", () => {
-    let state = createInitialStore();
-    state = {
-      ...state,
-      committed: { ...state.committed, sections: [] },
-    };
-    state = projectReducer(state, {
-      type: "START_PREVIEW",
-      transaction: {
-        takes: [
-          {
-            id: "take-1",
-            name: "Take",
-            patches: [],
-            commitOnlyPatches: [
-              {
-                type: "addSection",
-                section: {
-                  id: "sec-1",
-                  name: "Verse",
-                  startBar: 0,
-                  endBar: 8,
-                },
-              },
-            ],
-          },
-        ],
-        activeTakeId: "take-1",
-      },
-    });
-    state = projectReducer(state, {
-      type: "ADD_SECTION",
-      section: {
-        id: "sec-existing",
-        name: "Existing",
-        startBar: 0,
-        endBar: 4,
-      },
-    });
-    registerPendingPreviewAsset("assets/conflict.wav", 1);
-    const dispatch = vi.fn();
-
-    expect(applyPreviewTransaction(state, dispatch)).toBe(false);
-    expect(dispatch).not.toHaveBeenCalled();
-    expect(getPendingPreviewAssetsSnapshot()).toEqual([
-      { assetPath: "assets/conflict.wav", projectGeneration: 1 },
-    ]);
   });
 
   it("rejects preview assets for the current generation only", async () => {

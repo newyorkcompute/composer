@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 import type { McpToolCallRequest } from "../../shared/mcp";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
 import { withEditorToolLock } from "@/lib/agent/editor-tool-lock";
-import { executeEditorControl } from "@/lib/agent/execute-editor-control";
+import { executeChatTool } from "@/lib/agent/chat-tools";
 import { dispatchAndRender } from "@/hooks/dispatch-and-render";
 import { useProjectStore, useProjectStoreMeta } from "@/hooks/useProjectStore";
 import {
@@ -76,7 +76,7 @@ async function runEditorMcpCall(
   deps: ChatToolDeps,
 ): Promise<void> {
   try {
-    const output = await executeEditorControl(
+    const output = await executeChatTool(
       request.name,
       request.arguments,
       deps,

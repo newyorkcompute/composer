@@ -15,7 +15,6 @@ import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import { AgentAvailabilityBanner } from "./AgentAvailabilityBanner";
 import { ChatErrorBar } from "./ChatErrorBar";
 import { ChatMessageLog } from "./ChatMessageLog";
-import { ChatPreviewControls } from "./ChatPreviewControls";
 import { ChatUndoneCard } from "./ChatUndoneCard";
 import { ModelPicker } from "./ModelPicker";
 import { MusicGenerationProgressMarker } from "./MusicGenerationProgress";
@@ -195,21 +194,6 @@ export const ChatPanel = memo(function ChatPanel({
         />
       )}
 
-      {viewModel.preview && (
-        <ChatPreviewControls
-          preview={viewModel.preview}
-          isBusy={viewModel.controlsDisabled}
-          actionError={
-            viewModel.applyError?.message ?? viewModel.rejectError?.message ?? null
-          }
-          onSelectTake={(takeId) =>
-            viewModel.dispatch({ type: "SET_ACTIVE_TAKE", takeId })
-          }
-          onApply={viewModel.applyPreview}
-          onReject={viewModel.rejectPreview}
-        />
-      )}
-
       <ChatPanelPlanSections
         canOpenAvailableChatDraft={viewModel.canOpenAvailableChatDraft}
         planUnsupportedMessage={viewModel.planUnsupportedMessage}
@@ -220,7 +204,6 @@ export const ChatPanel = memo(function ChatPanel({
         audioTarget={audioTarget}
         planToolDeps={viewModel.planToolDeps}
         isBusy={viewModel.isBusy}
-        previewActive={viewModel.preview != null}
         canUseLatestChatDraft={viewModel.canUseLatestChatDraft(
           viewModel.mountedPlanSource,
         )}

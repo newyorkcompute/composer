@@ -15,7 +15,6 @@ import { PIANO_SNAP_BEATS } from "@/lib/editor/piano-roll";
 import {
   barRangeToBeatRange,
   findMidiClipById,
-  isPreviewOnlyClip,
   midiClipOverlapsBarRange,
   resolveProject,
   sourceNoteIdsOverlappingRange,
@@ -51,26 +50,17 @@ function formatClipCandidates(candidates: readonly MidiClipCandidate[]): string 
 }
 
 function validateEditableMidiClip(
-  store: ProjectStore,
   trackId: TrackId,
   clip: MidiClip,
 ): ResolveTargetMidiClipResult {
   if (clip.locked) {
     return { ok: false, error: `Clip "${clip.name}" is locked.` };
   }
-  if (isPreviewOnlyClip(store, trackId, clip.id)) {
-    return {
-      ok: false,
-      error:
-        "Cannot edit notes on a preview-only clip. Apply or reject the preview first.",
-    };
-  }
   return { ok: true, trackId, clip };
 }
 
-function listCommittedMidiClips(
+function listMidiClips(
   project: Project,
-  store: ProjectStore,
   trackId?: string,
 ): MidiClipCandidate[] {
   const candidates: MidiClipCandidate[] = [];
@@ -79,7 +69,6 @@ function listCommittedMidiClips(
     if (trackId && track.id !== trackId) continue;
     for (const clip of track.clips) {
       if (clip.locked) continue;
-      if (isPreviewOnlyClip(store, track.id, clip.id)) continue;
       candidates.push({ clipId: clip.id, trackId: track.id, name: clip.name });
     }
   }
@@ -88,7 +77,6 @@ function listCommittedMidiClips(
 
 export function resolveTargetMidiClip(
   project: Project,
-  store: ProjectStore,
   clipId?: string,
   trackId?: string,
   barRange?: BarRange | null,
@@ -104,12 +92,11 @@ export function resolveTargetMidiClip(
         error: `Clip "${clipId}" is not on track "${trackId}".`,
       };
     }
-    return validateEditableMidiClip(store, found.trackId, found.clip);
+    return validateEditableMidiClip(found.trackId, found.clip);
   }
 
   const validFromSelection: MidiClipCandidate[] = [];
   const lockedFromSelection: MidiClipCandidate[] = [];
-  let previewOnlySelected = false;
 
   for (const selectedId of project.selection.clipIds) {
     const found = findMidiClipById(project, selectedId);
@@ -122,10 +109,6 @@ export function resolveTargetMidiClip(
         trackId: found.trackId,
         name: clip.name,
       });
-      continue;
-    }
-    if (isPreviewOnlyClip(store, found.trackId, clip.id)) {
-      previewOnlySelected = true;
       continue;
     }
     validFromSelection.push({
@@ -144,14 +127,6 @@ export function resolveTargetMidiClip(
     return {
       ok: false,
       error: `Multiple MIDI clips selected. Pass clipId (and optional trackId): ${formatClipCandidates(validFromSelection)}`,
-    };
-  }
-
-  if (previewOnlySelected) {
-    return {
-      ok: false,
-      error:
-        "Cannot edit notes on a preview-only clip. Apply or reject the preview first.",
     };
   }
 
@@ -174,7 +149,7 @@ export function resolveTargetMidiClip(
     return {
       ok: false,
       error:
-        "Selected clip is not a committed MIDI clip. Pass clipId for a MIDI clip, or trackId with barRange to target by scope.",
+        "Selected clip is not a MIDI clip. Pass clipId for a MIDI clip, or trackId with barRange to target by scope.",
     };
   }
 
@@ -187,7 +162,7 @@ export function resolveTargetMidiClip(
     };
   }
 
-  const overlapping = listCommittedMidiClips(project, store, trackId).filter(
+  const overlapping = listMidiClips(project, trackId).filter(
     (candidate) => {
       const found = findMidiClipById(project, candidate.clipId);
       return (
@@ -205,7 +180,7 @@ export function resolveTargetMidiClip(
   if (overlapping.length === 0) {
     return {
       ok: false,
-      error: `No committed MIDI clip overlaps bars ${effectiveBarRange.startBar + 1}–${effectiveBarRange.endBar}. Pass clipId or trackId.`,
+      error: `No MIDI clip overlaps bars ${effectiveBarRange.startBar + 1}–${effectiveBarRange.endBar}. Pass clipId or trackId.`,
     };
   }
 
@@ -423,7 +398,6 @@ export function buildEditNotesResult(input: {
   const project = resolveProject(input.store);
   const resolved = resolveTargetMidiClip(
     project,
-    input.store,
     input.clipId,
     input.trackId,
     input.barRange,

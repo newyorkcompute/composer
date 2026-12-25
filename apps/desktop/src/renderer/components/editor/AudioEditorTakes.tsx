@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { usePreviewActions } from "@/hooks/PreviewActionsProvider";
+import { useComposerBusy } from "@/hooks/useComposerBusy";
 import { useProjectStore } from "@/hooks/useProjectStore";
 import { activeTakeFit, clipTakes, type AudioClip } from "@composer/song";
 
@@ -17,7 +17,7 @@ export function AudioEditorTakes({
   onTryAgain,
 }: AudioEditorTakesProps) {
   const { dispatch } = useProjectStore();
-  const { controlsDisabled } = usePreviewActions();
+  const controlsDisabled = useComposerBusy();
   const takes = clipTakes(clip);
   const playing = activeTakeFit(clip).number;
   const hasChoice = takes.length > 1;

@@ -30,7 +30,7 @@ export interface CompositionPlanGenerationInput {
 }
 
 export interface CompositionPlanGenerationSuccess {
-  status: "preview-created";
+  status: "audio-generated";
   trackName: string;
   barRange: BarRange;
   alignment: CompactAlignmentSummary;
@@ -177,7 +177,7 @@ export async function generateAudioPreviewFromCompositionPlan(
     );
 
     return {
-      status: "preview-created",
+      status: "audio-generated",
       trackName: preview.trackName,
       barRange,
       alignment: preview.alignment,

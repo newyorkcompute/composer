@@ -823,7 +823,10 @@ describe("placeGeneratedAudioPreview", () => {
         ...deps,
         detectBeatEvidence: vi.fn(async () => {
           setStore(
-            projectReducer(getStore(), { type: "SET_ACTIVE_TAKE", takeId: "take-a" }),
+            projectReducer(getStore(), {
+              type: "START_PREVIEW",
+              transaction: { takes: getStore().preview!.takes, activeTakeId: "take-a" },
+            }),
           );
           return UNAVAILABLE_BEAT_DETECTION_EVIDENCE;
         }),

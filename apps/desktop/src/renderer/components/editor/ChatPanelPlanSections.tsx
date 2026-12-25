@@ -18,7 +18,6 @@ interface ChatPanelPlanSectionsProps {
     typeof CompositionPlanEditorSessionHost
   >[0]["toolDeps"];
   isBusy: boolean;
-  previewActive: boolean;
   canUseLatestChatDraft: boolean;
   onOpenAvailableChatDraft: () => void;
   onDismissUnsupportedMessage: () => void;
@@ -36,7 +35,6 @@ export function ChatPanelPlanSections({
   audioTarget,
   planToolDeps,
   isBusy,
-  previewActive,
   canUseLatestChatDraft,
   onOpenAvailableChatDraft,
   onDismissUnsupportedMessage,
@@ -97,7 +95,6 @@ export function ChatPanelPlanSections({
             canUseLatestChatDraft={canUseLatestChatDraft}
             onUseLatestChatDraft={onUseLatestChatDraft}
             composerBusy={isBusy}
-            previewActive={previewActive}
           />
         </>
       )}

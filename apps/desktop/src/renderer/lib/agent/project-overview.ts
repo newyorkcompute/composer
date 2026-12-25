@@ -77,7 +77,6 @@ export interface ProjectOverviewResult {
     clipIdsTruncated: boolean;
     noteIdsTruncated: boolean;
   };
-  activePreview: boolean;
 }
 
 function clipOverlapsBarRange(
@@ -172,10 +171,7 @@ function capSelectionIds(ids: readonly string[], max: number): {
   };
 }
 
-export function buildProjectOverview(
-  project: Project,
-  activePreview: boolean,
-): ProjectOverviewResult {
+export function buildProjectOverview(project: Project): ProjectOverviewResult {
   const scopedOverview = buildScopedOverview(project);
   const scopeFingerprint = buildScopeFingerprint({
     trackIds: project.selection.trackIds,
@@ -311,6 +307,5 @@ export function buildProjectOverview(
       clipIdsTruncated: cappedClipIds.truncated,
       noteIdsTruncated: cappedNoteIds.truncated,
     },
-    activePreview,
   };
 }

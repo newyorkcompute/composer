@@ -108,10 +108,10 @@ let startupBootstrapApplied = false;
 function stalePreviewNoticeMessage(removedCount?: number): string {
   if (removedCount != null && removedCount > 0) {
     return removedCount === 1
-      ? "Discarded 1 unfinished preview file from the previous session."
-      : `Discarded ${removedCount} unfinished preview files from the previous session.`;
+      ? "Deleted 1 unfinished AI file from the previous session."
+      : `Deleted ${removedCount} unfinished AI files from the previous session.`;
   }
-  return "Discarded an unfinished preview from the previous session.";
+  return "Deleted unfinished AI files from the previous session.";
 }
 
 function activateWaveformSession(projectId: string, generation: number): void {

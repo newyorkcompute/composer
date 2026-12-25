@@ -31,8 +31,8 @@ Run this against both `npm run dev` and the packaged macOS application.
 - [ ] Dark, Light and Match system change the whole window, waveforms included.
 - [ ] Track automation (A button): show a volume, pan or effect setting lane, add at playhead, double-click lane, drag/nudge/delete points, lane enable/bypass, save/reopen preserves lanes, live playback and WAV/stem bounce follow automation.
 - [ ] Enabled insert settings affect live playback on slider release and are included in WAV bounce and stem export.
-- [ ] Composer previews can be generated, switched, applied, rejected, and regenerated.
-- [ ] After applying MIDI generation, the generated clip and bar range stay selected for follow-up `editNotes` refinements (e.g. quieter hats).
+- [ ] Everything the chat makes or changes (MIDI, note edits, audio, stems, several layers at once) lands on the timeline when its reply ends, with no Apply step, and one Undo takes it back.
+- [ ] After the chat writes MIDI, the new clip and bar range stay selected for follow-up `editNotes` refinements (e.g. quieter hats).
 
 ## Loops and playback
 

@@ -28,7 +28,7 @@ vi.mock("@/hooks/useProjectStore", () => ({
     return { project: store.committed, store, dispatch };
   },
 }));
-vi.mock("@/hooks/PreviewActionsProvider", () => ({ usePreviewActions: () => chat }));
+vi.mock("@/hooks/useComposerBusy", () => ({ useComposerBusy: () => chat.controlsDisabled }));
 vi.mock("@/lib/audio/audio-engine", () => ({ audioEngine: { preloadTakes } }));
 
 const imported: AudioClip = {

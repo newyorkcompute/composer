@@ -10,7 +10,7 @@ import { createInitialStore } from "@composer/song/store";
 
 const mockUseComposerChat = vi.fn();
 const mockUseProjectStore = vi.fn();
-const mockUsePreviewActions = vi.fn();
+const mockUseComposerBusy = vi.fn();
 const mockUseAgentAvailability = vi.fn();
 
 vi.mock("@/hooks/useComposerChat", () => ({
@@ -21,8 +21,8 @@ vi.mock("@/hooks/useProjectStore", () => ({
   useProjectStore: (...args: unknown[]) => mockUseProjectStore(...args),
 }));
 
-vi.mock("@/hooks/PreviewActionsProvider", () => ({
-  usePreviewActions: (...args: unknown[]) => mockUsePreviewActions(...args),
+vi.mock("@/hooks/useComposerBusy", () => ({
+  useComposerBusy: () => mockUseComposerBusy(),
 }));
 
 vi.mock("@/hooks/useAgentAvailability", () => ({
@@ -51,15 +51,7 @@ describe("ChatPanel agent availability", () => {
       dispatch: vi.fn(),
       projectGeneration: 1,
     });
-    mockUsePreviewActions.mockReturnValue({
-      applyPreview: vi.fn(),
-      rejectPreview: vi.fn(),
-      applyError: null,
-      rejectError: null,
-      isRejecting: false,
-      isComposerBusy: false,
-      controlsDisabled: false,
-    });
+    mockUseComposerBusy.mockReturnValue(false);
     mockUseAgentAvailability.mockReturnValue({
       availability: { status: "unconfigured", providerId: "gemini" },
       refresh: vi.fn(),

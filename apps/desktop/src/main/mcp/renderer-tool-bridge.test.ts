@@ -46,7 +46,7 @@ describe("RendererEditorToolBridge", () => {
     });
     bridge.setReady(true);
 
-    const failed = bridge.call("applyPreview", {});
+    const failed = bridge.call("setTempo", {});
     const failedRequest = editor.send.mock.calls[0]?.[1] as McpToolCallRequest;
     bridge.settle({
       id: failedRequest.id,

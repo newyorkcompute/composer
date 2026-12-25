@@ -10,7 +10,7 @@ import { createInitialStore } from "@composer/song/store";
 
 const mockUseComposerChat = vi.fn();
 const mockUseProjectStore = vi.fn();
-const mockUsePreviewActions = vi.fn();
+const mockUseComposerBusy = vi.fn();
 const mockUseAgentAvailability = vi.fn();
 
 vi.mock("@/hooks/useComposerChat", () => ({
@@ -21,8 +21,8 @@ vi.mock("@/hooks/useProjectStore", () => ({
   useProjectStore: (...args: unknown[]) => mockUseProjectStore(...args),
 }));
 
-vi.mock("@/hooks/PreviewActionsProvider", () => ({
-  usePreviewActions: (...args: unknown[]) => mockUsePreviewActions(...args),
+vi.mock("@/hooks/useComposerBusy", () => ({
+  useComposerBusy: () => mockUseComposerBusy(),
 }));
 
 vi.mock("@/hooks/useAgentAvailability", () => ({
@@ -55,18 +55,10 @@ describe("ChatPanel send guard", () => {
       dispatch: vi.fn(),
       projectGeneration: 1,
     });
-    mockUsePreviewActions.mockReturnValue({
-      applyPreview: vi.fn(),
-      rejectPreview: vi.fn(),
-      applyError: null,
-      rejectError: null,
-      isRejecting: true,
-      isComposerBusy: false,
-      controlsDisabled: true,
-    });
+    mockUseComposerBusy.mockReturnValue(true);
   });
 
-  it("blocks sending, but not writing, while preview rejection is in flight", () => {
+  it("blocks sending, but not writing, while another tool call works on the song", () => {
     render(
       <ChatPanel
         audioTarget={null}
@@ -94,11 +86,7 @@ describe("ChatPanel send guard", () => {
       stop: vi.fn(),
       clearError: vi.fn(),
     });
-    mockUsePreviewActions.mockReturnValue({
-      ...mockUsePreviewActions(),
-      isRejecting: false,
-      controlsDisabled: false,
-    });
+    mockUseComposerBusy.mockReturnValue(false);
     const panel = (chatRequest: ChatRequest | null) => (
       <ChatPanel
         audioTarget={null}
@@ -125,11 +113,7 @@ describe("ChatPanel send guard", () => {
       ...mockUseComposerChat(),
       sendChatMessage,
     });
-    mockUsePreviewActions.mockReturnValue({
-      ...mockUsePreviewActions(),
-      isRejecting: false,
-      controlsDisabled: false,
-    });
+    mockUseComposerBusy.mockReturnValue(false);
     render(
       <ChatPanel
         audioTarget={null}

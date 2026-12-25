@@ -379,24 +379,47 @@ describe("projectReducer", () => {
     const afterPreviewContentKey = projectPlaybackContentLoadKey(state);
     expect(afterPreviewContentKey).not.toBe(projectPlaybackContentLoadKey(createInitialStore()));
 
-    state = projectReducer(state, { type: "SET_ACTIVE_TAKE", takeId: "b" });
+    state = projectReducer(state, {
+      type: "START_PREVIEW",
+      transaction: { takes: state.preview!.takes, activeTakeId: "b" },
+    });
     expect(projectPlaybackContentLoadKey(state)).not.toBe(afterPreviewContentKey);
   });
 
-  it("switches active preview take", () => {
-    let state = createInitialStore();
+  it("keeps generated music when a section was added in its bars meanwhile", () => {
+    let state = createInitialStore({ ...DEMO_PROJECT, sections: [], lengthBars: 4 });
+    const section = (id: string, startBar: number, endBar: number) => ({
+      type: "addSection" as const,
+      section: { id, name: id, startBar, endBar },
+    });
     state = projectReducer(state, {
       type: "START_PREVIEW",
       transaction: {
         takes: [
-          { id: "a", name: "A", patches: [] },
-          { id: "b", name: "B", patches: [] },
+          {
+            id: "plan",
+            name: "Plan",
+            patches: [
+              { type: "extendProject", lengthBars: 12 },
+              { type: "addMidiClip", trackId: "trk-drums", clip: previewMidiClip("clip-plan") },
+            ],
+            commitOnlyPatches: [section("Verse", 0, 4), section("Chorus", 8, 12)],
+          },
         ],
-        activeTakeId: "a",
+        activeTakeId: "plan",
       },
     });
-    state = projectReducer(state, { type: "SET_ACTIVE_TAKE", takeId: "b" });
-    expect(getActiveTake(state)?.id).toBe("b");
+    state = projectReducer(state, {
+      type: "ADD_SECTION",
+      section: { id: "mine", name: "Mine", startBar: 0, endBar: 4 },
+    });
+
+    state = projectReducer(state, { type: "APPLY_PREVIEW" });
+
+    expect(state.preview).toBeNull();
+    expect(state.committed.sections.map(({ name }) => name)).toEqual(["Mine", "Chorus"]);
+    const drums = state.committed.tracks.find(({ id }) => id === "trk-drums");
+    expect(drums?.clips.map(({ id }) => id)).toContain("clip-plan");
   });
 
   it("merges preview transactions onto the active take atomically", () => {

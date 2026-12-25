@@ -14,7 +14,7 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "@/components/ui/menu";
-import { usePreviewActions } from "@/hooks/PreviewActionsProvider";
+import { useComposerBusy } from "@/hooks/useComposerBusy";
 import type { AudioClipEdits } from "@/hooks/useAudioClipEdits";
 import { usePreloadTakes } from "@/hooks/usePreloadTakes";
 import { useProjectStore } from "@/hooks/useProjectStore";
@@ -84,7 +84,7 @@ function AudioClipActionBar({
   const { selectedClip: clip, isPreviewClip, isLocked } =
     useAudioEditorSelection();
   usePreloadTakes(clip);
-  const { controlsDisabled } = usePreviewActions();
+  const controlsDisabled = useComposerBusy();
 
   if (!clip || hidden || isPreviewClip || isLocked) return null;
 

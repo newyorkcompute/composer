@@ -309,28 +309,16 @@ export function TransportPlaybackCluster({
 }
 
 interface TransportProjectStatusProps {
-  isPreviewActive: boolean;
   isContentDirty: boolean;
 }
 
-export function TransportProjectStatus({
-  isPreviewActive,
-  isContentDirty,
-}: TransportProjectStatusProps) {
-  if (!isPreviewActive && !isContentDirty) return null;
+export function TransportProjectStatus({ isContentDirty }: TransportProjectStatusProps) {
+  if (!isContentDirty) return null;
 
   return (
-    <>
-      {isPreviewActive ? (
-        <span className="editor-transport-status editor-transport-status-preview">
-          Unapplied preview
-        </span>
-      ) : (
-        <span className="editor-transport-status editor-transport-status-dirty">
-          Unsaved changes
-        </span>
-      )}
-    </>
+    <span className="editor-transport-status editor-transport-status-dirty">
+      Unsaved changes
+    </span>
   );
 }
 

@@ -56,12 +56,6 @@ export async function runExtendAudioClip(
   if (!clipId) {
     return { ok: false, error: "Select exactly one audio clip to make longer, or pass clipId." };
   }
-  if (store.preview) {
-    return {
-      ok: false,
-      error: "The song has a preview that is not applied yet. Ask the user to apply or reject it first, because this can move the rest of the song.",
-    };
-  }
   const editable = resolveEditableClip(project, clipId);
   if ("error" in editable) return { ok: false, error: editable.error };
   const { clip } = editable;

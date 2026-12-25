@@ -10,7 +10,6 @@ import {
 } from "@/hooks/useArrangementSession";
 import type { ArrangementClipCommands } from "@/hooks/useArrangementClipCommands";
 import { ArrangementZoomProvider } from "@/hooks/useArrangementZoom";
-import { PreviewActionsProvider } from "@/hooks/PreviewActionsProvider";
 import { ProjectStoreProvider, useProjectStore } from "@/hooks/useProjectStore";
 import { createEmptyMidiTrack, type MidiClip } from "@composer/song";
 import { ClipLane } from "./ClipLane";
@@ -80,7 +79,6 @@ function ClipLaneHarness({ seeded }: { seeded?: boolean }) {
       <ArrangementSessionProvider>
         <ScopeRangeSyncProvider>
           <ArrangementZoomProvider>
-            <PreviewActionsProvider>
               {seeded ? <SeedMidiClip /> : null}
               <div
                 ref={scrollRef}
@@ -92,7 +90,6 @@ function ClipLaneHarness({ seeded }: { seeded?: boolean }) {
                   onChatRequest={vi.fn()}
                 />
               </div>
-            </PreviewActionsProvider>
           </ArrangementZoomProvider>
         </ScopeRangeSyncProvider>
       </ArrangementSessionProvider>
