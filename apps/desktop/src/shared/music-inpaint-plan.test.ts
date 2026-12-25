@@ -3,7 +3,6 @@ import { toElevenLabsCompositionPlan } from "@composer/ai-music/elevenlabs-plan"
 import {
   buildExtendCompositionPlan,
   buildInpaintCompositionPlan,
-  InpaintPlanError,
 } from "./music-inpaint-plan";
 import { mapInpaintSelectionToSourceRangeMs } from "./music-inpaint-range";
 
@@ -65,7 +64,7 @@ describe("buildInpaintCompositionPlan", () => {
           negativeStyles: [],
         },
       }),
-    ).toThrow(InpaintPlanError);
+    ).toThrow(/too short to keep unchanged/);
   });
 
   it("serializes nonzero source offsets through provider payload mapping", () => {

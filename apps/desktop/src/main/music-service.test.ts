@@ -2196,6 +2196,33 @@ describe("inpaintMusic", () => {
     expect(uploadCalls).toHaveLength(1);
   });
 
+  it("uploads again for another ElevenLabs account", async () => {
+    let uploads = 0;
+    const fetchMusic = mockInpaintFetch({
+      upload: () => {
+        uploads += 1;
+        return new Response(JSON.stringify({ song_id: `song-${uploads}` }));
+      },
+      compose: () =>
+        new Response(streamFromChunks([Uint8Array.from([1])]), {
+          headers: { "song-id": "new-song" },
+        }),
+    });
+    const uploadCache = createMusicUploadCache();
+    for (const key of ["key-a", "key-a", "key-b"]) {
+      await inpaintMusic(
+        { ...INPAINT_REQUEST, confirmUploadCost: true },
+        inpaintDeps({
+          env: { ELEVENLABS_API_KEY: key },
+          fetch: fetchMusic as typeof fetch,
+          uploadCache,
+          readAsset: async () => MP3_BYTES,
+        }),
+      );
+    }
+    expect(uploads).toBe(2);
+  });
+
   it("re-uploads when asset bytes change", async () => {
     const uploadCache = createMusicUploadCache();
     let bytes = MP3_BYTES;
@@ -2608,6 +2635,25 @@ describe("separateMusicStems", () => {
     expect(result.stems).toHaveLength(2);
     expect(result.metadata.providerRequestId).toBe("provider-req-1");
     expect(result.metadata.generationMode).toBe("stemSeparation");
+  });
+
+  it("explains when the file's contents don't match its name", async () => {
+    const fetchMusic = vi.fn();
+    const { separateMusicStems } = await import("./music-service");
+    await expect(
+      separateMusicStems(
+        { ...STEM_REQUEST, confirmCost: true },
+        {
+          env: { ELEVENLABS_API_KEY: "test-key" },
+          fetch: fetchMusic as typeof fetch,
+          readAsset: async () => new TextEncoder().encode("RIFF0000WAVEfmt "),
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: expect.stringMatching(/does not match file contents/),
+    });
+    expect(fetchMusic).not.toHaveBeenCalled();
   });
 
   it("retries only 429 responses for paid stem separation", async () => {

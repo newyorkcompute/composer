@@ -3,6 +3,8 @@ import { createHash } from "node:crypto";
 export const DEFAULT_MUSIC_UPLOAD_CACHE_MAX_ENTRIES = 32;
 
 export type MusicUploadCacheKey = {
+  /** Song IDs belong to the account that uploaded them. */
+  accountFingerprint: string;
   projectGeneration: number;
   assetPath: string;
   contentFingerprint: string;
@@ -18,12 +20,12 @@ export function normalizeUploadAssetPath(assetPath: string): string {
   return assetPath.replaceAll("\\", "/");
 }
 
-export function fingerprintAudioBytes(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
+export function fingerprint(data: Uint8Array | string): string {
+  return createHash("sha256").update(data).digest("hex");
 }
 
 function serializeUploadCacheKey(key: MusicUploadCacheKey): string {
-  return `${key.projectGeneration}:${key.assetPath}:${key.contentFingerprint}`;
+  return `${key.accountFingerprint}:${key.projectGeneration}:${key.assetPath}:${key.contentFingerprint}`;
 }
 
 export function createMusicUploadCache(
