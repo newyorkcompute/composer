@@ -9,6 +9,8 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
 
+import { buildEngine } from "@composer/engine/build";
+
 import { copyInspectableApp } from "../composer-app/main-process.mjs";
 import { withSongSession } from "./session.mjs";
 import { HIT_LEVEL, LEFT_HITS, NOTES, RIGHT_HITS, SONG_SECONDS } from "./song.mjs";
@@ -32,6 +34,11 @@ let workDir;
 
 before(async () => {
   app = await copyInspectableApp();
+  // Only the Mac app comes with the native engine, but it can export on any system.
+  if (process.platform !== "darwin") {
+    const resources = path.join(path.dirname(app.executable), "resources");
+    fs.copyFileSync(buildEngine(), path.join(resources, "composer-engine"));
+  }
   workDir = fs.mkdtempSync(path.join(os.tmpdir(), "composer-songs-"));
 });
 
