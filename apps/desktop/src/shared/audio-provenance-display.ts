@@ -153,13 +153,6 @@ export function buildAudioProvenanceDisplay(
     });
   }
 
-  if (metadata.waveformVisual && metadata.waveformVisual.length > 0) {
-    rows.push({
-      label: "Waveform samples",
-      value: String(metadata.waveformVisual.length),
-    });
-  }
-
   if (metadata.providerRequestId) {
     rows.push({
       label: "Provider request ID",

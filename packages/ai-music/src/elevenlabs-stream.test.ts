@@ -6,7 +6,6 @@ import {
   MAX_DETAILED_STREAM_JSON_CHARS,
   MAX_DETAILED_STREAM_LINE_BYTES,
 } from "./elevenlabs-stream-limits";
-import { MAX_DETAILED_STREAM_WAVEFORM_SAMPLES } from "@composer/song/music-generation-provenance";
 import {
   consumeDetailedMusicStream,
   createDetailedStreamAccumulator,
@@ -131,8 +130,8 @@ describe("elevenlabs-stream", () => {
     const audio = Uint8Array.from([7]);
     const payload = [
       encodeSseFrame({
-        event: "waveform_visual",
-        data: JSON.stringify({ type: "ignored", waveform_visual: [1, 2, 3] }),
+        event: "song_id",
+        data: JSON.stringify({ type: "ignored", song_id: "song-1" }),
       }),
       audioChunkEvent(audio, "audio"),
       completionFrame(),
@@ -142,7 +141,7 @@ describe("elevenlabs-stream", () => {
     feedString(accumulator, payload);
     accumulator.finish();
 
-    expect(accumulator.waveformVisual).toEqual([1, 2, 3]);
+    expect(accumulator.providerSongId).toBe("song-1");
     expect(accumulator.finalize()).toEqual(audio);
   });
 
@@ -651,10 +650,6 @@ describe("elevenlabs-stream", () => {
     ["song_metadata", { genres: Array.from({ length: 200 }, (_, i) => `genre ${i}`) }],
     ["composition_plan", { composition_plan: { chunks: "none" } }],
     ["word_timestamps", { words_timestamps: [{ word: "la", start_ms: 900, end_ms: -1 }] }],
-    [
-      "waveform_visual",
-      { waveform_visual: Array(MAX_DETAILED_STREAM_WAVEFORM_SAMPLES + 1).fill(1) },
-    ],
     ["song_id", { song_id: 7 }],
   ])("keeps the paid song when its %s can't be read", (event, payload) => {
     const accumulator = createDetailedStreamAccumulator();

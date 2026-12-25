@@ -299,7 +299,7 @@ export async function generateElevenLabsMusic(
     {
       headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
       body: composeBody(
-        { ...request.body, with_timestamps: true, with_waveform_visual: true },
+        { ...request.body, with_timestamps: true },
         deps,
       ),
     },
@@ -366,7 +366,6 @@ export async function generateElevenLabsMusic(
         ...(songIds.providerSongIdConflict ? { providerSongIdConflict: true as const } : {}),
         ...(songMetadata ? { songMetadata } : {}),
         ...(song.wordTimestamps ? { wordTimestamps: song.wordTimestamps } : {}),
-        ...(song.waveformVisual ? { waveformVisual: song.waveformVisual } : {}),
         ...(streamPlan && planChanged ? { providerCompositionPlan: streamPlan } : {}),
         ...finetuneMetadata(deps),
       };

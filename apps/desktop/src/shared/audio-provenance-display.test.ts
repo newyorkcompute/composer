@@ -69,7 +69,6 @@ describe("buildAudioProvenanceDisplay", () => {
           explicit: false,
         },
         wordTimestamps: [{ word: "drive", startMs: 0, endMs: 500 }],
-        waveformVisual: [1, 2, 3],
         providerCompositionPlan: VALID_PLAN,
       }),
     );
@@ -79,7 +78,6 @@ describe("buildAudioProvenanceDisplay", () => {
     expect(display.rows.some((row) => row.label === "Languages")).toBe(true);
     expect(display.rows.some((row) => row.label === "Explicit")).toBe(true);
     expect(display.rows.some((row) => row.label === "Word timestamps")).toBe(true);
-    expect(display.rows.some((row) => row.label === "Waveform samples")).toBe(true);
     expect(display.rows.some((row) => row.value.includes("drive"))).toBe(false);
     expect(
       display.rows.find((row) => row.label === "Word timestamps")?.value,

@@ -1013,7 +1013,6 @@ describe("generateElevenLabsMusic stream", () => {
       model_id: "music_v2_5",
       force_instrumental: true,
       with_timestamps: true,
-      with_waveform_visual: true,
       store_for_inpainting: true,
     });
     expect(result.audio).toEqual(Uint8Array.from([9, 8, 7]));
