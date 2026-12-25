@@ -1,6 +1,6 @@
 # @composer/ai-music
 
-Makes music with Google's Lyria and with ElevenLabs: write a song or a part from a prompt, sing given lyrics, follow a piece of audio, and change or extend a song. Lyria can also add one new part to a mix, and ElevenLabs can compose from a plan with sections. It is not published yet.
+Makes music with Google's Lyria and with ElevenLabs: write a song or a part from a prompt, sing given lyrics, follow a piece of audio, and change or extend a song. Lyria can also add one new part to a mix, and ElevenLabs can compose from a plan with sections and split a recording into stems. It is not published yet.
 
 ## Lyria
 
@@ -42,6 +42,7 @@ const { audio, metadata } = await generateElevenLabsMusic(
 - Pass a `compositionPlan` instead of a prompt to set each section's words, length and styles. `draftElevenLabsPlan` writes a plan from a prompt.
 - To change a song, use `replaceElevenLabsSection` or `extendElevenLabsSong` with its `metadata.providerSongId`. For any other song, get an ID from `uploadElevenLabsSong` first. ElevenLabs may reject an upload for copyright.
 - `followElevenLabsReference` writes new music that follows up to 30 seconds of a song.
+- `splitElevenLabsStems` splits a recording into vocals and the rest, or into up to six instruments. It checks the ZIP it gets back, but not that each stem is the audio its name says.
 - `finetune` uses a sound that you trained at ElevenLabs.
 
 `MusicGenerationError` explains what went wrong, with a corrected prompt or plan when ElevenLabs suggests one.

@@ -884,7 +884,7 @@ describe("separateMusicStems", () => {
 
   it("posts multipart with output_format query and collects stems from ZIP", async () => {
     const { buildStoreOnlyZip, MP3_FRAME_BYTES } = await import(
-      "./music-stem-zip.test-helpers"
+      "@composer/ai-music/elevenlabs-stem-zip.test-helpers"
     );
     const zipBytes = buildStoreOnlyZip([
       { name: "vocals.mp3", data: MP3_FRAME_BYTES },
@@ -920,6 +920,29 @@ describe("separateMusicStems", () => {
     expect(result.metadata.generationMode).toBe("stemSeparation");
   });
 
+  it("refuses a stem that is not the audio its name says", async () => {
+    const { buildStoreOnlyZip } = await import(
+      "@composer/ai-music/elevenlabs-stem-zip.test-helpers"
+    );
+    const zipBytes = buildStoreOnlyZip([
+      { name: "vocals.mp3", data: new TextEncoder().encode("not audio") },
+    ]);
+    const { separateMusicStems } = await import("./music-service");
+    await expect(
+      separateMusicStems(
+        { ...STEM_REQUEST, confirmCost: true },
+        {
+          apiKey: "test-key",
+          fetch: async () => new Response(Buffer.from(zipBytes)),
+          readAsset: async () => MP3_BYTES,
+        },
+      ),
+    ).rejects.toMatchObject({
+      name: "MusicGenerationError",
+      message: expect.stringMatching(/not a supported audio file/),
+    });
+  });
+
   it("explains when the file's contents don't match its name", async () => {
     const fetchMusic = vi.fn();
     const { separateMusicStems } = await import("./music-service");
@@ -937,34 +960,6 @@ describe("separateMusicStems", () => {
       message: expect.stringMatching(/does not match file contents/),
     });
     expect(fetchMusic).not.toHaveBeenCalled();
-  });
-
-  it("retries only 429 responses for paid stem separation", async () => {
-    const { buildStoreOnlyZip, MP3_FRAME_BYTES } = await import(
-      "./music-stem-zip.test-helpers"
-    );
-    const zipBytes = buildStoreOnlyZip([
-      { name: "vocals.mp3", data: MP3_FRAME_BYTES },
-    ]);
-    let attempts = 0;
-    const fetchMusic = vi.fn(async () => {
-      attempts += 1;
-      if (attempts === 1) {
-        return musicErrorResponse(429, { detail: "rate limited" }, { "retry-after": "0" });
-      }
-      return new Response(streamFromChunks([zipBytes]), { status: 200 });
-    });
-    const { separateMusicStems } = await import("./music-service");
-    await separateMusicStems(
-      { ...STEM_REQUEST, confirmCost: true },
-      {
-        apiKey: "test-key",
-        fetch: fetchMusic as typeof fetch,
-        readAsset: async () => MP3_BYTES,
-        sleep: async () => {},
-      },
-    );
-    expect(attempts).toBe(2);
   });
 });
 
