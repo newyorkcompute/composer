@@ -2,21 +2,24 @@ import { describe, expect, it } from "vitest";
 import { DEMO_PROJECT } from "@composer/song";
 import {
   projectWithTrackReorderPreview,
-  resolveTrackReorderTargetIndex,
+  resolveTrackReorderSlot,
 } from "./track-reorder";
 
-describe("resolveTrackReorderTargetIndex", () => {
-  it("resolves drop index from lane pointer position", () => {
-    const rowHeight = 56;
-    expect(resolveTrackReorderTargetIndex(10, 0, 0, rowHeight, 5)).toBe(0);
-    expect(resolveTrackReorderTargetIndex(rowHeight + 10, 0, 0, rowHeight, 5)).toBe(1);
-    expect(resolveTrackReorderTargetIndex(rowHeight * 4 + 40, 0, 0, rowHeight, 5)).toBe(4);
+describe("resolveTrackReorderSlot", () => {
+  it.each([
+    ["the lower half of its own row", 0, 40, 0],
+    ["the upper half of the row below", 0, 60, 0],
+    ["the lower half of the row below", 0, 100, 1],
+    ["the upper half of the row above", 2, 60, 1],
+    ["below every row", 0, 999, 4],
+    ["above every row", 2, -20, 0],
+  ])("in %s", (_, ownRow, y, slot) => {
+    expect(resolveTrackReorderSlot(y, 0, 0, 56, 5, ownRow)).toBe(slot);
   });
 
   it("accounts for scroll offset and viewport top", () => {
-    const rowHeight = 40;
-    // clientY 110, viewport top 100, scrollTop 80 → content y=90 → before midpoint 100 → index 2
-    expect(resolveTrackReorderTargetIndex(110, 100, 80, rowHeight, 5)).toBe(2);
+    // clientY 110, viewport top 100, scrollTop 80 is 90 px down: in the upper half of row 2.
+    expect(resolveTrackReorderSlot(110, 100, 80, 40, 5, 4)).toBe(2);
   });
 });
 

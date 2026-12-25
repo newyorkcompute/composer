@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  hasOwnTextUndo,
   isEditorTextEntryTarget,
   resolveArrangementClipAction,
   resolveEditorHistoryAction,
@@ -159,6 +160,17 @@ describe("resolveEditorMenuHistoryTarget", () => {
         canRedo: false,
       }),
     ).toBeNull();
+  });
+});
+
+describe("hasOwnTextUndo", () => {
+  it.each([
+    ["text", true],
+    ["number", true],
+    ["range", false],
+    ["checkbox", false],
+  ])("for an input of type %s is %s", (inputType, expected) => {
+    expect(hasOwnTextUndo({ ...node("INPUT"), inputType })).toBe(expected);
   });
 });
 

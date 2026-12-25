@@ -2,6 +2,8 @@ import type { EditorEditingSurface } from "./active-editing-surface";
 
 export interface EditorKeyboardDomNode {
   tagName: string;
+  /** The `type` of an input. */
+  inputType?: string;
   isContentEditable: boolean;
   parent: EditorKeyboardDomNode | null;
 }
@@ -13,6 +15,7 @@ export function domElementToEditorKeyboardNode(
   const htmlElement = element instanceof HTMLElement ? element : null;
   return {
     tagName: element.tagName,
+    inputType: element instanceof HTMLInputElement ? element.type : undefined,
     isContentEditable: htmlElement?.isContentEditable ?? false,
     parent: domElementToEditorKeyboardNode(element.parentElement),
   };
@@ -29,6 +32,15 @@ export function isEditorTextEntryTarget(
     current = current.parent;
   }
   return false;
+}
+
+/** Inputs such as sliders, which have no text of their own to undo. */
+const TEXTLESS_INPUT_TYPES = new Set(["range", "checkbox", "radio", "button"]);
+
+/** Whether undo belongs to the text being typed rather than to the song. */
+export function hasOwnTextUndo(target: EditorKeyboardDomNode | null): boolean {
+  if (target?.inputType && TEXTLESS_INPUT_TYPES.has(target.inputType)) return false;
+  return isEditorTextEntryTarget(target);
 }
 
 export type EditorHistoryAction = "undo" | "redo";
@@ -60,7 +72,7 @@ export function shouldHandleEditorHistoryKey(input: {
   canRedo: boolean;
 }): EditorHistoryAction | null {
   if (input.repeat) return null;
-  if (isEditorTextEntryTarget(input.target)) return null;
+  if (hasOwnTextUndo(input.target)) return null;
 
   const action = resolveEditorHistoryAction(input);
   if (!action) return null;

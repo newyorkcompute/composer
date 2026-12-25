@@ -23,6 +23,8 @@ type NoteDragState = {
   startClientX: number;
   startClientY: number;
   additive: boolean;
+  /** Whether the note was selected before the click. */
+  wasSelected: boolean;
   didDrag: boolean;
   pointerId: number;
   previewNotes: readonly MidiNote[] | null;
@@ -255,7 +257,7 @@ export function usePianoRollNoteDrag({
         } else {
           paintImperativeNoteDragPreview(drag.startNotes, drag.selectedIds);
         }
-      } else if (!drag.didDrag) {
+      } else if (!drag.additive || drag.wasSelected) {
         handleNoteSelection(drag.noteId, drag.additive);
       }
 
@@ -340,11 +342,16 @@ export function usePianoRollNoteDrag({
       }
 
       const isSelected = noteIds.includes(noteId);
-      const nextSelectedIds = isSelected ? noteIds : [noteId];
+      const additive = event.metaKey || event.ctrlKey;
+      const nextSelectedIds = isSelected
+        ? noteIds
+        : additive
+          ? [...noteIds, noteId]
+          : [noteId];
       if (!isSelected) {
         dispatchRef.current({
           type: "SET_SELECTION",
-          selection: { ...currentProject.selection, noteIds: [noteId] },
+          selection: { ...currentProject.selection, noteIds: nextSelectedIds },
         });
       }
 
@@ -361,7 +368,8 @@ export function usePianoRollNoteDrag({
         startNotes: clip.notes,
         startClientX: event.clientX,
         startClientY: event.clientY,
-        additive: event.metaKey || event.ctrlKey,
+        additive,
+        wasSelected: isSelected,
         didDrag: false,
         pointerId: event.pointerId,
         previewNotes: null,

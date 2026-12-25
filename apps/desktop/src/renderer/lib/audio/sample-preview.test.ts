@@ -32,7 +32,8 @@ const toneMock = vi.hoisted(() => {
     }
 
     stop(): void {
-      this.onstop();
+      // Like Tone, tells late.
+      setTimeout(() => this.onstop(), 0);
     }
 
     dispose(): void {
@@ -131,6 +132,7 @@ describe("samplePreviewPlayer", () => {
 
     toneMock.setNow(0.4);
     samplePreviewPlayer.pause();
+    await new Promise((resolve) => setTimeout(resolve, 1));
     expect(samplePreviewPlayer.snapshot).toMatchObject({
       entryId: "kick",
       playing: false,
@@ -146,6 +148,11 @@ describe("samplePreviewPlayer", () => {
     expect(toneMock.players[0].startOffset).toBe(1.25);
     expect(samplePreviewPlayer.snapshot.playing).toBe(true);
 
+    samplePreviewPlayer.seek(0.5);
+    await new Promise((resolve) => setTimeout(resolve, 1));
+    expect(samplePreviewPlayer.snapshot).toMatchObject({ playing: true, currentTime: 0.5 });
+
+    toneMock.setNow(1.9);
     toneMock.players[0].onstop();
     expect(samplePreviewPlayer.snapshot).toMatchObject({
       entryId: "kick",

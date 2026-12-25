@@ -3,6 +3,7 @@ import {
   buildClipEnvelopeAutomation,
   clipEnvelopeGainAtBeat,
   envelopeGainAtEventTime,
+  fadesAfterTrim,
   splitClipEnvelopeAtBeat,
 } from "./clip-envelope";
 
@@ -127,6 +128,57 @@ describe("buildClipEnvelopeAutomation", () => {
   });
 });
 
+describe("fadesAfterTrim", () => {
+  const clip = { durationBeats: 8, fadeInBeats: 2, fadeOutBeats: 2 };
+  const trim = (
+    original: Parameters<typeof fadesAfterTrim>[0],
+    startDelta: number,
+    durationBeats: number,
+  ) => ({ ...original, ...fadesAfterTrim(original, { startDelta, durationBeats }), durationBeats });
+
+  it("moves whole fades with the edges", () => {
+    const trimmed = trim(clip, 1, 5);
+    expect(clipEnvelopeGainAtBeat(trimmed, 1)).toBeCloseTo(0.5);
+    expect(clipEnvelopeGainAtBeat(trimmed, 4)).toBeCloseTo(0.5);
+  });
+
+  it.each([
+    ["the first part's end", 1, "left", 0, 0.5],
+    ["the last part's start", 1, "right", 0.5, 6.5],
+    ["the first part's end", 7, "left", 0, 6.5],
+    ["the last part's start", 7, "right", 0.5, 0.5],
+  ] as const)("keeps the sound's own fade when trimming %s, split at %d", (_, at, side, delta, length) => {
+    const part = splitClipEnvelopeAtBeat(clip, at)![side];
+    const trimmed = trim(part, delta, length);
+    const offset = delta + (side === "right" ? at : 0);
+    for (const beat of [0, length / 2, length - 0.01]) {
+      expect(clipEnvelopeGainAtBeat(trimmed, beat)).toBeCloseTo(
+        clipEnvelopeGainAtBeat(clip, beat + offset),
+      );
+    }
+  });
+
+  it("puts a whole fade at the end again when a part is made longer", () => {
+    const { left, right } = splitClipEnvelopeAtBeat(clip, 7)!;
+    for (const part of [left, right]) {
+      const longer = trim(part, 0, 10);
+      expect(clipEnvelopeGainAtBeat(longer, 7.9)).toBe(1);
+      expect(clipEnvelopeGainAtBeat(longer, 9)).toBeCloseTo(0.5);
+    }
+  });
+
+  it("restores the start of a fade when its clip is pulled out again", () => {
+    const { left, right } = splitClipEnvelopeAtBeat(clip, 7)!;
+    expect(left.fadeOutBeats).toBe(2);
+    const restored = trim(right, -7, 8);
+    for (const beat of [5, 6, 7, 7.5]) {
+      expect(clipEnvelopeGainAtBeat(restored, beat)).toBeCloseTo(
+        clipEnvelopeGainAtBeat({ durationBeats: 8, fadeOutBeats: 2 }, beat),
+      );
+    }
+  });
+});
+
 describe("splitClipEnvelopeAtBeat", () => {
   const expectSplitPreservesEnvelope = (
     clip: Parameters<typeof splitClipEnvelopeAtBeat>[0],
@@ -171,7 +223,23 @@ describe("splitClipEnvelopeAtBeat", () => {
     );
     expect(childWindow.initialGain).toBeCloseTo(parentWindow.initialGain, 5);
     expect(childWindow.points).toEqual(parentWindow.points);
+
+    // The first half must not dive to silence at the cut.
+    const leftWindow = buildClipEnvelopeAutomation(split.left, 0, splitBeat, SECONDS_PER_BEAT);
+    const lastGain = leftWindow.points.at(-1)?.gain ?? leftWindow.initialGain;
+    expect(lastGain).toBeCloseTo(boundaryGain, 5);
   };
+
+  it("keeps the fade in place when a clip cut inside it is split again", () => {
+    const clip = { durationBeats: 8, fadeOutBeats: 5 };
+    const left = splitClipEnvelopeAtBeat(clip, 4)!.left;
+    const middle = splitClipEnvelopeAtBeat(left, 2)!.right;
+    for (const beat of [0, 0.5, 1, 1.5]) {
+      expect(clipEnvelopeGainAtBeat(middle, beat)).toBeCloseTo(
+        clipEnvelopeGainAtBeat(clip, beat + 2),
+      );
+    }
+  });
 
   it("preserves the boundary value when splitting within fade-in", () => {
     const clip = {

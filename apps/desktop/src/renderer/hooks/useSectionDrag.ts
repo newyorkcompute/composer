@@ -210,6 +210,7 @@ export function useSectionDrag({
 
             const toIndex = resolveSectionReorderTargetIndex(
               projectRef.current,
+              drag.sectionId,
               client.clientX,
               laneRectLeft(),
               pixelsPerBeatRef.current,
@@ -256,6 +257,7 @@ export function useSectionDrag({
 
             const toIndex = resolveSectionReorderTargetIndex(
               projectRef.current,
+              drag.sectionId,
               client.clientX,
               laneRectLeft(),
               pixelsPerBeatRef.current,

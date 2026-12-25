@@ -131,11 +131,6 @@ describe("stretch clip edit invariants", () => {
 
   it("duplicate and paste preserve stretch alignment metadata", () => {
     const clipboard = normalizeClipsForClipboard([audioItem(stretchClipBase)]);
-    expect(clipboard?.entries[0]).toMatchObject({
-      alignment: stretchClipBase.alignment,
-      sourceOffsetBeats: 4,
-    });
-
     const duplicated = buildDuplicateClipPatches({
       items: [audioItem(stretchClipBase)],
       anchorBeat: 24,

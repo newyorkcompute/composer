@@ -307,6 +307,15 @@ describe("playbackEngine heard position", () => {
     playbackEngine.setCycleConfig(false, null);
   });
 
+  it("gets its whole cycle back when a shortened song is made longer again", () => {
+    const project = cloneProject(DEMO_PROJECT);
+    const cycle = { startBeat: 16, endBeat: 32 };
+    playbackEngine.setCycleConfig(true, cycle);
+    for (const lengthBars of [4, 6, 8]) playbackEngine.loadProject({ ...project, lengthBars });
+    expect(playbackEngine.getActiveCycle()).toEqual(cycle);
+    playbackEngine.setCycleConfig(false, null);
+  });
+
   it("waits at the start until the start is heard", async () => {
     vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
     vi.stubGlobal("cancelAnimationFrame", vi.fn());
