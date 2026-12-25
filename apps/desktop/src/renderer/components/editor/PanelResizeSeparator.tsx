@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   applySeparatorDrag,
   applySeparatorKeyboardResize,
@@ -47,91 +47,76 @@ export function PanelResizeSeparator({
   const commitValue = onCommit ?? onChange;
   const displayValue = dragPreviewValue ?? value;
 
-  const endDrag = useCallback((target: HTMLElement, pointerId: number) => {
+  const endDrag = (target: HTMLElement, pointerId: number) => {
     dragStartRef.current = null;
     if (target.hasPointerCapture(pointerId)) {
       target.releasePointerCapture(pointerId);
     }
     setIsActive(false);
-  }, []);
+  };
 
-  const handlePointerDown = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      if (hidden || e.button !== 0) return;
-      dragStartRef.current = {
-        value,
-        pointer: orientation === "horizontal" ? e.clientY : e.clientX,
-      };
-      lastDragValueRef.current = null;
-      setDragPreviewValue(null);
-      setIsActive(true);
-      e.currentTarget.setPointerCapture(e.pointerId);
-      e.preventDefault();
-    },
-    [hidden, orientation, value],
-  );
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (hidden || e.button !== 0) return;
+    dragStartRef.current = {
+      value,
+      pointer: orientation === "horizontal" ? e.clientY : e.clientX,
+    };
+    lastDragValueRef.current = null;
+    setDragPreviewValue(null);
+    setIsActive(true);
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  };
 
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      const start = dragStartRef.current;
-      if (!start || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const start = dragStartRef.current;
+    if (!start || !e.currentTarget.hasPointerCapture(e.pointerId)) return;
 
-      const delta =
-        orientation === "horizontal" ? e.clientY - start.pointer : e.clientX - start.pointer;
-      const next = applySeparatorDrag(start.value, delta, orientation, min, max, edge);
+    const delta =
+      orientation === "horizontal" ? e.clientY - start.pointer : e.clientX - start.pointer;
+    const next = applySeparatorDrag(start.value, delta, orientation, min, max, edge);
 
-      lastDragValueRef.current = next;
-      setDragPreviewValue(next);
-      onChange(next);
-    },
-    [edge, max, min, onChange, orientation],
-  );
+    lastDragValueRef.current = next;
+    setDragPreviewValue(next);
+    onChange(next);
+  };
 
-  const handlePointerUp = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      if (dragStartRef.current && lastDragValueRef.current !== null) {
-        commitValue(lastDragValueRef.current);
-      }
-      lastDragValueRef.current = null;
-      setDragPreviewValue(null);
-      endDrag(e.currentTarget, e.pointerId);
-    },
-    [commitValue, endDrag],
-  );
+  const handlePointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragStartRef.current && lastDragValueRef.current !== null) {
+      commitValue(lastDragValueRef.current);
+    }
+    lastDragValueRef.current = null;
+    setDragPreviewValue(null);
+    endDrag(e.currentTarget, e.pointerId);
+  };
 
-  const handlePointerCancel = useCallback(
-    (e: React.PointerEvent<HTMLDivElement>) => {
-      if (dragStartRef.current) {
-        onChange(value);
-      }
-      lastDragValueRef.current = null;
-      setDragPreviewValue(null);
-      endDrag(e.currentTarget, e.pointerId);
-    },
-    [endDrag, onChange, value],
-  );
+  const handlePointerCancel = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragStartRef.current) {
+      onChange(value);
+    }
+    lastDragValueRef.current = null;
+    setDragPreviewValue(null);
+    endDrag(e.currentTarget, e.pointerId);
+  };
 
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLDivElement>) => {
-      const next = applySeparatorKeyboardResize(
-        value,
-        e.key,
-        e.shiftKey,
-        orientation,
-        min,
-        max,
-        edge,
-      );
-      if (next === null) return;
-      e.preventDefault();
-      commitValue(next);
-    },
-    [commitValue, edge, max, min, orientation, value],
-  );
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const next = applySeparatorKeyboardResize(
+      value,
+      e.key,
+      e.shiftKey,
+      orientation,
+      min,
+      max,
+      edge,
+    );
+    if (next === null) return;
+    e.preventDefault();
+    commitValue(next);
+  };
 
-  const handleDoubleClick = useCallback(() => {
+  const handleDoubleClick = () => {
     commitValue(defaultValue);
-  }, [commitValue, defaultValue]);
+  };
 
   return (
     <div

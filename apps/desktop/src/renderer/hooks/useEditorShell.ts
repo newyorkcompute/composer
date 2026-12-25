@@ -7,7 +7,6 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type RefObject,
 } from "react";
 import { useArrangementZoom } from "@/hooks/useArrangementZoom";
 import { useProjectStore } from "@/hooks/useProjectStore";
@@ -54,39 +53,7 @@ export function useEditorShell(params: {
   browserOpen: boolean;
   bottomEditorCollapsed: boolean;
   arrangementReady: boolean;
-}): {
-  shellRef: RefObject<HTMLDivElement | null>;
-  pianoRollExpandedHeight: number;
-  pianoRollSizeBounds: ReturnType<typeof pianoRollBounds>;
-  composerWidth: number;
-  composerDesktopBounds: ReturnType<typeof composerPanelDesktopBounds>;
-  composerMobileHeight: number;
-  composerMobileBounds: ReturnType<typeof composerPanelMobileBounds>;
-  browserWidth: number;
-  browserDesktopBounds: ReturnType<typeof browserPanelBounds>;
-  trackHeaderWidth: number;
-  trackHeaderSizeBounds: ReturnType<typeof trackHeaderBounds>;
-  pianoRollHeight: number;
-  setPianoRollPanelHeight: React.Dispatch<React.SetStateAction<number>>;
-  setComposerPanelWidth: React.Dispatch<React.SetStateAction<number>>;
-  setComposerPanelMobileHeight: React.Dispatch<React.SetStateAction<number>>;
-  setBrowserPanelWidth: React.Dispatch<React.SetStateAction<number>>;
-  setTrackHeaderPanelWidth: React.Dispatch<React.SetStateAction<number>>;
-  previewPianoRollHeight: (height: number) => void;
-  previewComposerPanelWidth: (width: number) => void;
-  previewComposerPanelMobileHeight: (height: number) => void;
-  previewBrowserPanelWidth: (width: number) => void;
-  previewTrackHeaderWidth: (width: number) => void;
-  timelineScrollRef: RefObject<HTMLDivElement | null>;
-  clipScrollRef: RefObject<HTMLDivElement | null>;
-  trackScrollRef: RefObject<HTMLDivElement | null>;
-  revealSelectedTrack: (rowIndex: number) => void;
-  fitSong: () => void;
-  handleClipScroll: (e: React.UIEvent<HTMLDivElement>) => void;
-  handleTimelineScroll: (e: React.UIEvent<HTMLDivElement>) => void;
-  pixelsPerBeat: number;
-  trackRowHeight: number;
-} {
+}) {
   const { composerOpen, browserOpen, bottomEditorCollapsed, arrangementReady } = params;
 
   const shellRef = useRef<HTMLDivElement>(null);
@@ -147,50 +114,18 @@ export function useEditorShell(params: {
     trackHeaderSizeBounds,
   );
 
-  const previewShellPanelSize = useCallback(
-    (varName: string, valuePx: number) => {
-      setEditorShellCssVar(shellRef.current, varName, valuePx);
-    },
-    [],
-  );
-
-  const previewPianoRollHeight = useCallback(
-    (height: number) => {
-      previewShellPanelSize(EDITOR_SHELL_CSS_VARS.pianoRollHeight, height);
-    },
-    [previewShellPanelSize],
-  );
-
-  const previewComposerPanelWidth = useCallback(
-    (width: number) => {
-      previewShellPanelSize(EDITOR_SHELL_CSS_VARS.composerPanelWidth, width);
-    },
-    [previewShellPanelSize],
-  );
-
-  const previewComposerPanelMobileHeight = useCallback(
-    (height: number) => {
-      previewShellPanelSize(
-        EDITOR_SHELL_CSS_VARS.composerPanelMobileHeight,
-        height,
-      );
-    },
-    [previewShellPanelSize],
-  );
-
-  const previewBrowserPanelWidth = useCallback(
-    (width: number) => {
-      previewShellPanelSize(EDITOR_SHELL_CSS_VARS.browserPanelWidth, width);
-    },
-    [previewShellPanelSize],
-  );
-
-  const previewTrackHeaderWidth = useCallback(
-    (width: number) => {
-      previewShellPanelSize(EDITOR_SHELL_CSS_VARS.trackHeaderWidth, width);
-    },
-    [previewShellPanelSize],
-  );
+  // Resizes a panel while it is dragged, without a render.
+  const [panelPreviews] = useState(() => {
+    const preview = (panel: keyof typeof EDITOR_SHELL_CSS_VARS) => (sizePx: number) =>
+      setEditorShellCssVar(shellRef.current, EDITOR_SHELL_CSS_VARS[panel], sizePx);
+    return {
+      previewPianoRollHeight: preview("pianoRollHeight"),
+      previewComposerPanelWidth: preview("composerPanelWidth"),
+      previewComposerPanelMobileHeight: preview("composerPanelMobileHeight"),
+      previewBrowserPanelWidth: preview("browserPanelWidth"),
+      previewTrackHeaderWidth: preview("trackHeaderWidth"),
+    };
+  });
 
   const { project } = useProjectStore();
   const {
@@ -245,17 +180,9 @@ export function useEditorShell(params: {
     scrollTop?: number;
   } | null>(null);
   const prevZoom = useRef({ pixelsPerBeat, trackRowHeight });
-  const pixelsPerBeatRef = useRef(pixelsPerBeat);
+  const latest = useRef({ pixelsPerBeat, minPixelsPerBeat, setPixelsPerBeat });
   useLayoutEffect(() => {
-    pixelsPerBeatRef.current = pixelsPerBeat;
-  });
-  const minPixelsPerBeatRef = useRef(minPixelsPerBeat);
-  useLayoutEffect(() => {
-    minPixelsPerBeatRef.current = minPixelsPerBeat;
-  });
-  const setPixelsPerBeatRef = useRef(setPixelsPerBeat);
-  useLayoutEffect(() => {
-    setPixelsPerBeatRef.current = setPixelsPerBeat;
+    latest.current = { pixelsPerBeat, minPixelsPerBeat, setPixelsPerBeat };
   });
   const horizontalWheelZoomRef = useRef<ReturnType<
     typeof createCoalescedHorizontalWheelZoom
@@ -359,11 +286,11 @@ export function useEditorShell(params: {
 
   useLayoutEffect(() => {
     const zoom = createCoalescedHorizontalWheelZoom({
-      getPixelsPerBeat: () => pixelsPerBeatRef.current,
-      setPixelsPerBeat: (value) => setPixelsPerBeatRef.current(value),
+      getPixelsPerBeat: () => latest.current.pixelsPerBeat,
+      setPixelsPerBeat: (value) => latest.current.setPixelsPerBeat(value),
       applyWheelDelta: (current, delta) =>
         Math.max(
-          minPixelsPerBeatRef.current,
+          latest.current.minPixelsPerBeat,
           clampPixelsPerBeat(current * wheelZoomFactor(delta)),
         ),
       pendingZoomScroll,
@@ -540,11 +467,7 @@ export function useEditorShell(params: {
     setComposerPanelMobileHeight,
     setBrowserPanelWidth,
     setTrackHeaderPanelWidth,
-    previewPianoRollHeight,
-    previewComposerPanelWidth,
-    previewComposerPanelMobileHeight,
-    previewBrowserPanelWidth,
-    previewTrackHeaderWidth,
+    ...panelPreviews,
     timelineScrollRef,
     clipScrollRef,
     trackScrollRef,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { StoreAction, Track } from "@composer/song";
 import type { TrackAutomationTarget } from "@composer/song/automation-targets";
 import { getAutomationLane } from "@composer/song/track-automation";
@@ -48,101 +48,82 @@ export function useAutomationPointDrag(input: UseAutomationPointDragInput) {
   const pointerIdRef = useRef<number | null>(null);
   const captureTargetRef = useRef<EventTarget | null>(null);
 
-  const cancelDrag = useCallback(() => {
+  const cancelDrag = () => {
     releasePointerCaptureSafe(captureTargetRef.current, pointerIdRef.current);
     captureTargetRef.current = null;
     draftRef.current = null;
     setDraft(null);
     pointerIdRef.current = null;
-  }, []);
+  };
 
-  const beginDrag = useCallback(
-    (
-      event: React.PointerEvent<HTMLElement>,
-      pointId: string,
-      beat: number,
-      value: number,
-    ) => {
-      if (input.disabled) return;
-      event.stopPropagation();
-      event.preventDefault();
-      pointerIdRef.current = event.pointerId;
-      captureTargetRef.current = event.currentTarget;
-      event.currentTarget.setPointerCapture(event.pointerId);
-      const initial = { pointId, beat, value };
-      draftRef.current = initial;
-      setDraft(initial);
-    },
-    [input.disabled],
-  );
+  const beginDrag = (
+    event: React.PointerEvent<HTMLElement>,
+    pointId: string,
+    beat: number,
+    value: number,
+  ) => {
+    if (input.disabled) return;
+    event.stopPropagation();
+    event.preventDefault();
+    pointerIdRef.current = event.pointerId;
+    captureTargetRef.current = event.currentTarget;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    const initial = { pointId, beat, value };
+    draftRef.current = initial;
+    setDraft(initial);
+  };
 
-  const handlePointerMove = useCallback(
-    (event: React.PointerEvent<HTMLElement>) => {
-      if (pointerIdRef.current !== event.pointerId || !draftRef.current) return;
-      const lane = input.laneRef.current;
-      if (!lane) return;
-      const laneRect = lane.getBoundingClientRect();
-      const beat = beatFromLaneElementPointer({
-        event,
-        element: lane,
-        pixelsPerBeat: input.pixelsPerBeat,
-        snapMode: input.snapMode,
-        beatsPerBar: input.beatsPerBar,
-        maxBeat: input.maxBeat,
-      });
-      const value = valueFromLaneY(event.clientY, laneRect.top, laneRect.height, input.target);
-      const next = { ...draftRef.current, beat, value };
-      draftRef.current = next;
-      setDraft(next);
-    },
-    [input.beatsPerBar, input.laneRef, input.maxBeat, input.pixelsPerBeat, input.snapMode, input.target],
-  );
+  const handlePointerMove = (event: React.PointerEvent<HTMLElement>) => {
+    if (pointerIdRef.current !== event.pointerId || !draftRef.current) return;
+    const lane = input.laneRef.current;
+    if (!lane) return;
+    const laneRect = lane.getBoundingClientRect();
+    const beat = beatFromLaneElementPointer({
+      event,
+      element: lane,
+      pixelsPerBeat: input.pixelsPerBeat,
+      snapMode: input.snapMode,
+      beatsPerBar: input.beatsPerBar,
+      maxBeat: input.maxBeat,
+    });
+    const value = valueFromLaneY(event.clientY, laneRect.top, laneRect.height, input.target);
+    const next = { ...draftRef.current, beat, value };
+    draftRef.current = next;
+    setDraft(next);
+  };
 
-  const commitDrag = useCallback(
-    (event: React.PointerEvent<HTMLElement>) => {
-      if (pointerIdRef.current !== event.pointerId) return;
-      const moving = draftRef.current;
-      releasePointerCaptureSafe(event.currentTarget, event.pointerId);
-      captureTargetRef.current = null;
-      draftRef.current = null;
-      setDraft(null);
-      pointerIdRef.current = null;
-      if (!moving || input.disabled) return;
-      const lane = getAutomationLane(input.track.automation, input.target);
-      const original = lane?.points.find((point) => point.id === moving.pointId);
-      if (!original) return;
-      if (
-        Math.abs(original.beat - moving.beat) <= 1e-9 &&
-        Math.abs(original.value - moving.value) <= 1e-6
-      ) {
-        return;
-      }
-      input.dispatch({
-        type: "MOVE_TRACK_AUTOMATION_POINT",
-        trackId: input.track.id,
-        target: input.target,
-        pointId: moving.pointId,
-        beat: moving.beat,
-        value: moving.value,
-      });
-    },
-    [input],
-  );
+  const handlePointerUp = (event: React.PointerEvent<HTMLElement>) => {
+    if (pointerIdRef.current !== event.pointerId) return;
+    const moving = draftRef.current;
+    releasePointerCaptureSafe(event.currentTarget, event.pointerId);
+    captureTargetRef.current = null;
+    draftRef.current = null;
+    setDraft(null);
+    pointerIdRef.current = null;
+    if (!moving || input.disabled) return;
+    const lane = getAutomationLane(input.track.automation, input.target);
+    const original = lane?.points.find((point) => point.id === moving.pointId);
+    if (!original) return;
+    if (
+      Math.abs(original.beat - moving.beat) <= 1e-9 &&
+      Math.abs(original.value - moving.value) <= 1e-6
+    ) {
+      return;
+    }
+    input.dispatch({
+      type: "MOVE_TRACK_AUTOMATION_POINT",
+      trackId: input.track.id,
+      target: input.target,
+      pointId: moving.pointId,
+      beat: moving.beat,
+      value: moving.value,
+    });
+  };
 
-  const handlePointerUp = useCallback(
-    (event: React.PointerEvent<HTMLElement>) => {
-      commitDrag(event);
-    },
-    [commitDrag],
-  );
-
-  const handlePointerCancel = useCallback(
-    (event: React.PointerEvent<HTMLElement>) => {
-      if (pointerIdRef.current !== event.pointerId) return;
-      cancelDrag();
-    },
-    [cancelDrag],
-  );
+  const handlePointerCancel = (event: React.PointerEvent<HTMLElement>) => {
+    if (pointerIdRef.current !== event.pointerId) return;
+    cancelDrag();
+  };
 
   return {
     draft,

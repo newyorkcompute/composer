@@ -18,10 +18,7 @@ export type AutomationLaneUiSnapshot =
 
 const HIDDEN_SNAPSHOT: AutomationLaneUiSnapshot = { visible: false };
 
-type VisibleState = AutomationLaneUiVisibleState;
-
 let state: AutomationLaneUiSnapshot = HIDDEN_SNAPSHOT;
-let cachedSnapshot: AutomationLaneUiSnapshot = HIDDEN_SNAPSHOT;
 let activeProjectId: string | null = null;
 const listeners = new Set<() => void>();
 
@@ -35,15 +32,6 @@ function normalizeSelectedPointIds(pointIds: readonly string[]): string[] {
     if (next.length >= MAX_AUTOMATION_POINTS_PER_LANE) break;
   }
   return next;
-}
-
-function cloneVisibleState(next: VisibleState): AutomationLaneUiVisibleState {
-  return {
-    visible: true,
-    trackId: next.trackId,
-    target: next.target,
-    selectedPointIds: [...next.selectedPointIds],
-  };
 }
 
 function visibleStatesEqual(
@@ -69,8 +57,6 @@ function publish(next: AutomationLaneUiSnapshot): void {
   }
 
   state = next;
-  cachedSnapshot =
-    next.visible === false ? HIDDEN_SNAPSHOT : cloneVisibleState(next);
 
   for (const listener of listeners) {
     try {
@@ -89,7 +75,7 @@ export function subscribeAutomationLaneUi(listener: () => void): () => void {
 }
 
 export function getAutomationLaneUiSnapshot(): AutomationLaneUiSnapshot {
-  return cachedSnapshot;
+  return state;
 }
 
 export function resetAutomationLaneUiForProject(
@@ -113,7 +99,6 @@ export function resetAutomationLaneUiForProject(
 }
 
 export function hideAutomationLane(): void {
-  if (state.visible === false) return;
   publish(HIDDEN_SNAPSHOT);
 }
 
@@ -131,73 +116,34 @@ export function showAutomationLane(
 }
 
 export function clearAutomationPointSelection(): void {
-  if (state.visible === false || state.selectedPointIds.length === 0) return;
-  publish({
-    visible: true,
-    trackId: state.trackId,
-    target: state.target,
-    selectedPointIds: [],
-  });
+  if (state.visible === false) return;
+  publish({ ...state, selectedPointIds: [] });
 }
 
 export function setAutomationPointSelection(pointIds: readonly string[]): void {
   if (state.visible === false) return;
-  publish({
-    visible: true,
-    trackId: state.trackId,
-    target: state.target,
-    selectedPointIds: normalizeSelectedPointIds(pointIds),
-  });
+  publish({ ...state, selectedPointIds: normalizeSelectedPointIds(pointIds) });
 }
 
 export function reconcileAutomationPointSelection(validPointIds: readonly string[]): void {
-  if (state.visible === false || state.selectedPointIds.length === 0) return;
-  const visible = state;
+  if (state.visible === false) return;
   const valid = new Set(validPointIds);
-  const next = normalizeSelectedPointIds(
-    visible.selectedPointIds.filter((pointId) => valid.has(pointId)),
-  );
-  if (
-    next.length === visible.selectedPointIds.length &&
-    next.every((pointId, index) => pointId === visible.selectedPointIds[index])
-  ) {
-    return;
-  }
   publish({
-    visible: true,
-    trackId: visible.trackId,
-    target: visible.target,
-    selectedPointIds: next,
+    ...state,
+    selectedPointIds: state.selectedPointIds.filter((pointId) => valid.has(pointId)),
   });
 }
 
-export function toggleAutomationPointSelection(
-  pointId: string,
-  shiftKey = false,
-): void {
+export function toggleAutomationPointSelection(pointId: string, shiftKey = false): void {
   if (state.visible === false) return;
   const current = state.selectedPointIds;
   if (!shiftKey) {
-    if (current.length === 1 && current[0] === pointId) return;
-    publish({
-      visible: true,
-      trackId: state.trackId,
-      target: state.target,
-      selectedPointIds: [pointId],
-    });
-    return;
+    publish({ ...state, selectedPointIds: [pointId] });
+  } else if (current.includes(pointId)) {
+    publish({ ...state, selectedPointIds: current.filter((id) => id !== pointId) });
+  } else {
+    publish({ ...state, selectedPointIds: normalizeSelectedPointIds([...current, pointId]) });
   }
-
-  const exists = current.includes(pointId);
-  const next = exists
-    ? current.filter((id) => id !== pointId)
-    : normalizeSelectedPointIds([...current, pointId]);
-  publish({
-    visible: true,
-    trackId: state.trackId,
-    target: state.target,
-    selectedPointIds: next,
-  });
 }
 
 export function getActiveAutomationLaneUi(): AutomationLaneUiVisibleState | null {
@@ -208,5 +154,4 @@ export function getActiveAutomationLaneUi(): AutomationLaneUiVisibleState | null
 export function resetAutomationLaneUiStoreForTests(): void {
   activeProjectId = null;
   state = HIDDEN_SNAPSHOT;
-  cachedSnapshot = HIDDEN_SNAPSHOT;
 }

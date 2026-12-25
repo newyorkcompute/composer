@@ -69,27 +69,17 @@ export function useClipLaneInteraction({
   const clipDragRef = useRef<unknown | null>(null);
   const suppressLaneClickRef = useRef(false);
   const projectRef = useRef(project);
-  useLayoutEffect(() => {
-    projectRef.current = project;
-  });
   const storeRef = useRef(store);
-  useLayoutEffect(() => {
-    storeRef.current = store;
-  });
   const dispatchRef = useRef(dispatch);
-  useLayoutEffect(() => {
-    dispatchRef.current = dispatch;
-  });
   const pixelsPerBeatRef = useRef(pixelsPerBeat);
-  useLayoutEffect(() => {
-    pixelsPerBeatRef.current = pixelsPerBeat;
-  });
   const trackRowHeightRef = useRef(trackRowHeight);
-  useLayoutEffect(() => {
-    trackRowHeightRef.current = trackRowHeight;
-  });
   const snapModeRef = useRef(snapMode);
   useLayoutEffect(() => {
+    projectRef.current = project;
+    storeRef.current = store;
+    dispatchRef.current = dispatch;
+    pixelsPerBeatRef.current = pixelsPerBeat;
+    trackRowHeightRef.current = trackRowHeight;
     snapModeRef.current = snapMode;
   });
 
@@ -510,19 +500,13 @@ export function useClipLaneInteraction({
   );
 
   const beginClipDragRef = useRef(beginClipDrag);
-  useLayoutEffect(() => {
-    beginClipDragRef.current = beginClipDrag;
-  });
   const handleClipDoubleClickRef = useRef(handleClipDoubleClick);
-  useLayoutEffect(() => {
-    handleClipDoubleClickRef.current = handleClipDoubleClick;
-  });
   const handleAudioControlKeyDownRef = useRef(handleAudioControlKeyDown);
-  useLayoutEffect(() => {
-    handleAudioControlKeyDownRef.current = handleAudioControlKeyDown;
-  });
   const setClipSelectionRef = useRef(setClipSelection);
   useLayoutEffect(() => {
+    beginClipDragRef.current = beginClipDrag;
+    handleClipDoubleClickRef.current = handleClipDoubleClick;
+    handleAudioControlKeyDownRef.current = handleAudioControlKeyDown;
     setClipSelectionRef.current = setClipSelection;
   });
 
