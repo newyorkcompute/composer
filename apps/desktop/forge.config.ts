@@ -20,7 +20,7 @@ const config: ForgeConfig = {
     appCategoryType: appMetadata.appCategoryType,
     appCopyright: appMetadata.copyright,
     icon: "assets/Composer.icns",
-    extraResource: hasNativeEngine ? [enginePath] : [],
+    extraResource: [...(hasNativeEngine ? [enginePath] : []), "../../THIRD_PARTY_NOTICES.md"],
     extendInfo: {
       NSAppTransportSecurity: {
         NSAllowsArbitraryLoads: false,
