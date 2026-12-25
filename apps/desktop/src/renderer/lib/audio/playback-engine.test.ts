@@ -287,6 +287,41 @@ describe("playbackEngine heard position", () => {
       unwrappedBeat: 9,
       heardAtMs: 5000,
     });
+    expect(playbackEngine.getCurrentBeat()).toBe(9);
+  });
+
+  it("stops where the listener has got to", async () => {
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    await playbackEngine.play({ ...cloneProject(DEMO_PROJECT), tempo: 120 }, 4);
+    transport.getSecondsAtTime.mockReturnValue(0.5);
+
+    playbackEngine.stop();
+
+    expect(playbackEngine.getCurrentBeat()).toBe(9);
+  });
+
+  it("ends at the end of the song, though its last moment is still to be heard", async () => {
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    await playbackEngine.play({ ...cloneProject(DEMO_PROJECT), tempo: 120, lengthBars: 4 }, 4);
+    transport.getSecondsAtTime.mockReturnValue(3.5);
+    const end = playbackToneState.scheduledEvents.findLast(({ time }) => time === 6)!;
+
+    end.callback(6);
+
+    expect(playbackEngine.isPlaying()).toBe(false);
+    expect(playbackEngine.getCurrentBeat()).toBe(16);
+  });
+
+  it("waits at the start while the speakers have not had any sound yet", async () => {
+    vi.stubGlobal("requestAnimationFrame", vi.fn(() => 1));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    Object.assign(outputTimestamp, { contextTime: 0, performanceTime: 0 });
+
+    await playbackEngine.play({ ...cloneProject(DEMO_PROJECT), tempo: 120 }, 4);
+
+    expect(playbackEngine.getCurrentBeat()).toBe(4);
   });
 
   it("counts on past the end of a cycle", async () => {
