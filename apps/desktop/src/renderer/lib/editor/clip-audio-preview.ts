@@ -228,9 +228,7 @@ function finishAudioClipPreviewClear(
 export function paintAudioClipPreview(
   element: HTMLElement,
   previewClip: AudioClip,
-  _baselineClip: AudioClip,
   pixelsPerBeat: number,
-  _mode: AudioClipDragMode,
 ): void {
   cancelDeferredClears(element);
   restoreClipGeometry(element, previewClip, pixelsPerBeat);
@@ -252,7 +250,6 @@ export function clearAudioClipPreview(
   element: HTMLElement,
   baseline: AudioClip | null,
   pixelsPerBeat: number,
-  _mode: AudioClipDragMode,
   options?: ClearAudioClipPreviewOptions,
 ): void {
   cancelDeferredClears(element);

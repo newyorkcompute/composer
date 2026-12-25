@@ -430,7 +430,6 @@ export type StoreAction =
     }
   | { type: "ADD_MIDI_TRACK"; track: MidiTrack; afterTrackId?: TrackId }
   | { type: "ADD_AUDIO_TRACK"; track: AudioTrack; afterTrackId?: TrackId }
-  | { type: "ADD_AUDIO_CLIP"; trackId: TrackId; clip: AudioClip }
   | { type: "RENAME_TRACK"; trackId: TrackId; name: string }
   | { type: "REMOVE_TRACKS"; trackIds: TrackId[] }
   /** Without a group, the track leaves the one it is in. */

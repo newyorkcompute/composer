@@ -471,7 +471,7 @@ function cloneAutomationWithFreshPointIds(automation: TrackAutomation): TrackAut
     ...lane,
     points: lane.points.map((point) => ({
       ...point,
-      id: createAutomationPointId() ?? point.id,
+      id: createAutomationPointId(),
     })),
   }));
 }

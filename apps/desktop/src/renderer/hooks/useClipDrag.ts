@@ -160,9 +160,7 @@ export function useClipDrag({
           paintAudioClipPreview(
             element,
             entry.clip as AudioClip,
-            baseline,
             pixelsPerBeat,
-            audioDragMode,
           );
         }
       };
@@ -477,7 +475,6 @@ export function useClipDrag({
             element,
             restoreClip,
             pixelsPerBeat,
-            drag.mode as AudioClipDragMode,
             restoreFromPreview ? { deferWaveformClear: true } : undefined,
           );
         }

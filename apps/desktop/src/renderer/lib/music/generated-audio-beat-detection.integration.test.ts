@@ -50,7 +50,6 @@ async function analyzeClickTrack(tempoBpm: number, durationSeconds: number) {
       method: "full",
     },
     channelCount: 1,
-    sourceSampleRate: SAMPLE_RATE,
   });
 }
 

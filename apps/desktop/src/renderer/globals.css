@@ -2759,14 +2759,6 @@ button[data-slot="button"][data-variant="outline"]:hover:not(:disabled) {
   pointer-events: none;
 }
 
-.editor-piano-roll.is-collapsed .editor-piano-roll-header {
-  border-bottom: none;
-}
-
-.editor-piano-roll.is-collapsed .editor-piano-roll-body {
-  display: none;
-}
-
 .editor-piano-roll-header {
   display: flex;
   align-items: center;

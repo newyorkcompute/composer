@@ -33,7 +33,6 @@ async function runMainThreadFallback(
     sourceRange: options.sourceRange,
     analyzedCoverage: options.analyzedCoverage,
     channelCount: options.channelCount,
-    sourceSampleRate: sampleRate,
     landmarkOffsetSeconds: options.landmarkOffsetSeconds,
     shouldAbort: combineAbortChecks(options.signal, options.shouldAbort),
     scheduleYield: options.scheduleYield,

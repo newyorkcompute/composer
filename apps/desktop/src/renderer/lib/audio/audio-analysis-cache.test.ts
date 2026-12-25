@@ -11,7 +11,6 @@ import {
   type AudioAnalysisRequestKey,
 } from "./audio-analysis-cache";
 import { MAX_IMPORT_FILE_BYTES } from "@composer/desktop/shared/import-limits";
-import { fallbackFingerprint } from "./asset-byte-fingerprint";
 import { AssetByteCache, assetByteCache } from "./asset-byte-cache";
 import {
   bindWaveformAssetByteCache,
@@ -548,7 +547,7 @@ describe("AudioAnalysisCache", () => {
     if (!created.ok) return;
 
     const requestKey = created.requestKey;
-    const fingerprint = fallbackFingerprint(new Uint8Array([9, 9, 9]));
+    const fingerprint = "999";
     (cache as unknown as { fingerprintByAsset: Map<string, string> }).fingerprintByAsset.set(
       `${requestKey.namespace}\0${requestKey.assetPath}`,
       fingerprint,

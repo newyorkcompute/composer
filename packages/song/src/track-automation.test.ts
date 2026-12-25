@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   AUTOMATION_BEAT_EPSILON,
-  AUTOMATION_POINT_ID_PREFIX,
   AUTOMATION_SCHEDULE_PARITY_TOLERANCE,
   buildTrackAutomationSchedule,
   clearAutomationLane,
   cloneTrackAutomation,
-  createAutomationPointId,
   createDefaultTrackAutomation,
   deleteAutomationPoints,
   evaluateAutomationAtBeat,
@@ -213,9 +211,8 @@ describe("track automation mutations", () => {
     const first = upsertAutomationPoint({
       automation,
       target: "track.volume",
-      point: { beat: 1, value: 0.4 },
+      point: { id: "first", beat: 1, value: 0.4 },
       projectEndBeat: LARGE_PROJECT_END,
-      createId: () => "uuid-1",
     });
     expect(first.changed).toBe(true);
     automation = first.automation;
@@ -225,11 +222,10 @@ describe("track automation mutations", () => {
       target: "track.volume",
       point: { beat: 1, value: 0.9 },
       projectEndBeat: LARGE_PROJECT_END,
-      createId: () => "uuid-2",
     });
     expect(sameBeat.changed).toBe(true);
     expect(sameBeat.automation[0]?.points).toHaveLength(1);
-    expect(sameBeat.automation[0]?.points[0]?.id).toBe("ap-uuid-1");
+    expect(sameBeat.automation[0]?.points[0]?.id).toBe("first");
 
     const oversized = {
       target: "track.volume" as const,
@@ -345,9 +341,8 @@ describe("track automation mutations", () => {
           projectEndBeat: PROJECT_END_BEAT,
         }).automation,
         target: "track.volume",
-        point: { beat: 2, value: 0.5 },
+        point: { id: "ap-fixed", beat: 2, value: 0.5 },
         projectEndBeat: PROJECT_END_BEAT,
-        createId: () => "fixed",
       }).reason,
     ).toBe("duplicate_id");
 
@@ -488,15 +483,6 @@ describe("track automation mutations", () => {
     });
     expect(cleared.changed).toBe(true);
     expect(cleared.automation).toEqual([]);
-  });
-
-  it("uses injectable ids with prefix bounds and truncation", () => {
-    expect(createAutomationPointId(() => "fixed")).toBe(`${AUTOMATION_POINT_ID_PREFIX}fixed`);
-    expect(createAutomationPointId(() => "   ")).toBeNull();
-    const longCore = "x".repeat(200);
-    const truncated = createAutomationPointId(() => longCore);
-    expect(truncated?.length).toBeLessThanOrEqual(128);
-    expect(truncated?.startsWith(AUTOMATION_POINT_ID_PREFIX)).toBe(true);
   });
 
   it("deep-clones automation graphs independently", () => {

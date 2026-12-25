@@ -89,19 +89,6 @@ interface ProjectStoreMetaContextValue {
 const ProjectStoreRuntimeContext = createContext<ProjectStoreRuntimeContextValue | null>(null);
 const ProjectStoreMetaContext = createContext<ProjectStoreMetaContextValue | null>(null);
 
-const SERVER_CONTENT_SNAPSHOT: ProjectContentSnapshot = {
-  version: 0,
-  store: createInitialStore(EMPTY_PROJECT),
-  project: EMPTY_PROJECT,
-  canUndo: false,
-  canRedo: false,
-};
-
-const SERVER_SELECTION_SNAPSHOT: ProjectSelectionSnapshot = {
-  version: 0,
-  selection: EMPTY_PROJECT.selection,
-};
-
 /** Process-wide: Strict Mode remount must not apply bootstrap twice. */
 let startupBootstrapApplied = false;
 
@@ -134,20 +121,12 @@ export function useProjectStoreMeta(): ProjectStoreMetaContextValue {
 
 function useProjectContentSnapshot(): ProjectContentSnapshot {
   const runtime = useProjectStoreRuntime();
-  return useSyncExternalStore(
-    runtime.subscribeContent,
-    runtime.getContentSnapshot,
-    () => SERVER_CONTENT_SNAPSHOT,
-  );
+  return useSyncExternalStore(runtime.subscribeContent, runtime.getContentSnapshot);
 }
 
 function useProjectSelectionSnapshot(): ProjectSelectionSnapshot {
   const runtime = useProjectStoreRuntime();
-  return useSyncExternalStore(
-    runtime.subscribeSelection,
-    runtime.getSelectionSnapshot,
-    () => SERVER_SELECTION_SNAPSHOT,
-  );
+  return useSyncExternalStore(runtime.subscribeSelection, runtime.getSelectionSnapshot);
 }
 
 function createEmptyProjectStore(): ProjectStore {

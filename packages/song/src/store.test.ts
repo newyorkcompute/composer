@@ -527,9 +527,8 @@ describe("projectReducer", () => {
       ...DEFAULT_AUDIO_CLIP_FIELDS,
     };
     state = projectReducer(state, {
-      type: "ADD_AUDIO_CLIP",
-      trackId: "trk-new-audio",
-      clip,
+      type: "COMMIT_PATCHES",
+      patches: [{ type: "addAudioClip", trackId: "trk-new-audio", clip }],
     });
     const audio = state.committed.tracks.find((t) => t.id === "trk-new-audio");
     expect(audio?.kind).toBe("audio");

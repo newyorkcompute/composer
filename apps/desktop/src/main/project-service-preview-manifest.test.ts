@@ -340,9 +340,7 @@ describe("scanStaleWorkingProjectManifests", () => {
     await mkdir(linkTarget, { recursive: true });
     await symlink(linkTarget, path.join(workingRoot, "linked-root"));
 
-    const result = await scanStaleWorkingProjectManifests(userData, currentRoot);
-    expect(result.discardedStalePreview).toBe(true);
-    expect(result.removedAssetCount).toBe(1);
+    expect(await scanStaleWorkingProjectManifests(userData, currentRoot)).toBe(1);
     await expect(
       access(path.join(staleRoot, "assets/orphan.wav")),
     ).rejects.toThrow();

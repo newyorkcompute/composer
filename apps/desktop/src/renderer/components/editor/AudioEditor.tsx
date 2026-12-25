@@ -30,7 +30,6 @@ interface AudioEditorProps {
   /** Switches the bottom panel to the track's devices and back. */
   viewTabs: ReactNode;
   clipEdits: AudioClipEdits;
-  collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   panelHeight: number;
   onPanelHeightPreview: (height: number) => void;
@@ -57,7 +56,6 @@ function submittedCompositionPlan(clip: AudioClip | null): CompositionPlan | nul
 export function AudioEditor({
   viewTabs,
   clipEdits,
-  collapsed,
   onCollapsedChange,
   panelHeight,
   onPanelHeightPreview,
@@ -210,7 +208,6 @@ export function AudioEditor({
       className={cn(
         "editor-piano-roll editor-audio-editor",
         isDisabled && "is-disabled",
-        collapsed && "is-collapsed",
       )}
       role="region"
       aria-label="Audio editor"
@@ -218,23 +215,20 @@ export function AudioEditor({
         setActiveEditingSurface("arrangement");
       }}
     >
-      {!collapsed && (
-        <PanelResizeSeparator
-          orientation="horizontal"
-          value={panelHeight}
-          min={panelHeightBounds.min}
-          max={panelHeightBounds.max}
-          defaultValue={panelHeightBounds.default}
-          onChange={onPanelHeightPreview}
-          onCommit={onPanelHeightChange}
-          className="editor-resize-handle-piano"
-          label="Resize audio editor. Drag up to expand, down to shrink. Double-click to reset."
-        />
-      )}
+      <PanelResizeSeparator
+        orientation="horizontal"
+        value={panelHeight}
+        min={panelHeightBounds.min}
+        max={panelHeightBounds.max}
+        defaultValue={panelHeightBounds.default}
+        onChange={onPanelHeightPreview}
+        onCommit={onPanelHeightChange}
+        className="editor-resize-handle-piano"
+        label="Resize audio editor. Drag up to expand, down to shrink. Double-click to reset."
+      />
 
       <AudioEditorHeader
         viewTabs={viewTabs}
-        collapsed={collapsed}
         onCollapsedChange={onCollapsedChange}
         selectedClip={selectedClip}
         trackName={selectedClipContext?.trackName}
@@ -242,11 +236,7 @@ export function AudioEditor({
         isLocked={isLocked}
       />
 
-      <div
-        className="editor-piano-roll-body editor-audio-editor-body"
-        hidden={collapsed}
-        inert={collapsed}
-      >
+      <div className="editor-piano-roll-body editor-audio-editor-body">
         {selectedClip ? (
           <AudioEditorClipContent
             clip={selectedClip}

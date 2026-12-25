@@ -3,7 +3,6 @@ export type MeterFrameCallback = (deltaMs: number) => boolean;
 export interface MeterAnimationRunnerDeps {
   requestAnimationFrame: (callback: (timestamp: number) => void) => number;
   cancelAnimationFrame: (id: number) => void;
-  now: () => number;
 }
 
 export interface MeterAnimationRunnerOptions {
@@ -13,29 +12,10 @@ export interface MeterAnimationRunnerOptions {
 
 const DEFAULT_IDLE_FRAMES = 45;
 
-function defaultDeps(): MeterAnimationRunnerDeps {
-  const raf = globalThis.requestAnimationFrame?.bind(globalThis);
-  const cancel = globalThis.cancelAnimationFrame?.bind(globalThis);
-  const now = globalThis.performance?.now?.bind(globalThis.performance) ?? (() => Date.now());
-
-  if (!raf || !cancel) {
-    return {
-      requestAnimationFrame: (callback) => {
-        const id = now();
-        callback(id);
-        return id;
-      },
-      cancelAnimationFrame: () => undefined,
-      now,
-    };
-  }
-
-  return {
-    requestAnimationFrame: raf,
-    cancelAnimationFrame: cancel,
-    now,
-  };
-}
+const defaultDeps: MeterAnimationRunnerDeps = {
+  requestAnimationFrame: (callback) => requestAnimationFrame(callback),
+  cancelAnimationFrame: (id) => cancelAnimationFrame(id),
+};
 
 export class MeterAnimationRunner {
   private readonly deps: MeterAnimationRunnerDeps;
@@ -48,7 +28,7 @@ export class MeterAnimationRunner {
 
   constructor(options: MeterAnimationRunnerOptions = {}) {
     this.idleFrames = options.idleFrames ?? DEFAULT_IDLE_FRAMES;
-    this.deps = { ...defaultDeps(), ...options.deps };
+    this.deps = { ...defaultDeps, ...options.deps };
   }
 
   register(trackId: string, onFrame: MeterFrameCallback): void {
