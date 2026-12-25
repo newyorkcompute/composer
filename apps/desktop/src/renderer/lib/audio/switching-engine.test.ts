@@ -24,6 +24,8 @@ function fakeEngine(beat: number) {
     auditionMidiNoteOn: vi.fn(),
     auditionMidiNoteOff: vi.fn(),
     openPlugin: vi.fn(),
+    exportSong: vi.fn(),
+    exportStems: vi.fn(),
     isActive: () => isActive,
     getCurrentBeat: () => beat,
     subscribe: (listener: (snapshot: PlaybackSnapshot) => void) => {
@@ -41,6 +43,7 @@ describe("SwitchingEngine", () => {
   let native: ReturnType<typeof fakeEngine>;
   let engine: SwitchingEngine;
   let listeners: NativeEngineListeners;
+  const nativeExports = { exportSong: vi.fn(), exportStems: vi.fn() };
 
   beforeEach(() => {
     plugins.setAvailable([{ name: "Serum", path: "/Serum.vst3" }]);
@@ -50,7 +53,7 @@ describe("SwitchingEngine", () => {
     engine = new SwitchingEngine(browser as unknown as AudioEngine, (on) => {
       listeners = on;
       return native as unknown as NativeEngine;
-    });
+    }, nativeExports);
     engine.setNativeEnabled(true);
   });
 
@@ -170,6 +173,18 @@ describe("SwitchingEngine", () => {
     expect(browser.play).not.toHaveBeenCalled();
     engine.auditionMidiNoteOn("lead", 60);
     expect(browser.auditionMidiNoteOn).toHaveBeenCalledOnce();
+  });
+
+  it("exports through the engine that is on", () => {
+    vi.clearAllMocks();
+    void engine.exportSong(song);
+    void engine.exportStems(song);
+    expect(nativeExports.exportSong).toHaveBeenCalledExactlyOnceWith(song, undefined);
+    expect(nativeExports.exportStems).toHaveBeenCalledExactlyOnceWith(song, undefined);
+    expect(browser.exportSong).not.toHaveBeenCalled();
+    engine.setNativeEnabled(false);
+    void engine.exportSong(song);
+    expect(browser.exportSong).toHaveBeenCalledExactlyOnceWith(song, undefined);
   });
 
   it("lets a device be heard while its knob is turned, wherever the song plays", async () => {

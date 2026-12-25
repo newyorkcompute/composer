@@ -26,8 +26,11 @@ async function readWhenWritten(file) {
   return fs.readFileSync(file, "utf8");
 }
 
+/** Keeps the native engine from needing a sound card, or making a sound. */
+process.env.COMPOSER_ENGINE_OUTPUT = "clock";
+
 /** Runs `use` with the app open and the steps of making a song. Files land in `workDir`. */
-export async function withSongSession({ executable, workDir }, use) {
+export async function withSongSession({ executable, workDir, usesNativeEngine = false }, use) {
   const port = await findFreePort();
   const native = nativeControls(port);
 
@@ -145,6 +148,11 @@ export async function withSongSession({ executable, workDir }, use) {
           await page.waitForSelector(find("group", "Keys track"));
         },
 
+        async usesNativeEngine() {
+          const { isEnabled } = await page.evaluate(() => window.composer.nativeEngine.getSetting());
+          return isEnabled;
+        },
+
         async exportSong(name) {
           const file = path.join(workDir, name);
           await native.answerFileDialogs(file);
@@ -160,11 +168,12 @@ export async function withSongSession({ executable, workDir }, use) {
       executable,
       extraArgs: [`--inspect=127.0.0.1:${port}`],
       // Keeps Composer from making its folder in the real Music folder.
-      seedProfile: (profile) =>
-        fs.writeFileSync(
-          path.join(profile, "projects-folder.json"),
-          JSON.stringify({ version: 1, path: workDir }),
-        ),
+      seedProfile: (profile) => {
+        const write = (name, setting) =>
+          fs.writeFileSync(path.join(profile, name), JSON.stringify({ version: 1, ...setting }));
+        write("projects-folder.json", { path: workDir });
+        write("native-engine.json", { enabled: usesNativeEngine });
+      },
     },
   );
 }

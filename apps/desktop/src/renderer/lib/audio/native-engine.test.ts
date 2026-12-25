@@ -82,6 +82,9 @@ describe("NativeEngine", () => {
           return () => {};
         },
         listPlugins: vi.fn(),
+        startOffline: vi.fn(),
+        sendOffline: vi.fn(),
+        stopOffline: vi.fn(),
         onPlugin: (listener) => {
           reportPlugin = listener;
           return () => {};

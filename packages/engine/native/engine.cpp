@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
 #include <utility>
 
 #include "hold-back.h"
@@ -172,8 +173,9 @@ struct Engine::Plan {
   struct Part {
     int offset, frames;
     Place place;
-    /// Whether playback starts or the cycle starts over here.
-    bool begins;
+    /// Set where devices pick up their place in the song: as soon as playback is asked for, in
+    /// time to get there by the first beat, and wherever a pass begins.
+    std::optional<double> movesTo;
   };
   /// The passes that begin in a block split it. None begin so close together that there are more.
   struct Parts {
@@ -187,7 +189,7 @@ struct Engine::Plan {
   /// else would.
   void endOldNotes(const Track& track, long long clock) const;
 
-  /// Run a row of devices. They pick up their place in the song where a pass begins.
+  /// Run a row of devices.
   void runDevices(size_t row, Sound& sound, const Parts& parts);
   void addRegion(const Region& region, const Pass& pass, long long clock, int frames, long long cutFade);
   void addClick(const Click& click, double time, long long clock, int frames);
@@ -278,7 +280,6 @@ void Engine::Plan::playNotes(long long clock, int frames, double sampleRate) {
     }
     track.instrument->render(clock, frames, isPlaying, beat, tempo);
   }
-  isNew = false;
 }
 
 void Engine::Plan::endNotes(long long clock, int frames, double sampleRate) {
@@ -329,6 +330,7 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
     mixBus(channel++, score->effects[effect], effects[effect], parts, frames);
   }
   runDevices(channel, mix, parts);
+  isNew = false;
 
   for (auto& side : mix.sides) {
     for (int index = 0; index < frames; index += 1) side[index] *= score->masterGain;
@@ -352,22 +354,23 @@ void Engine::Plan::render(long long clock, int frames, double sampleRate) {
 Engine::Plan::Parts Engine::Plan::partsAt(long long clock, int frames) const {
   Parts parts;
   const auto now = static_cast<double>(clock);
-  Part part{0, frames, {hasStarted ? frameAt(now) : 0, isPlaying && now >= startTime, hasStarted}, false};
+  Part part{0, frames, {hasStarted ? frameAt(now) : 0, isPlaying && now >= startTime, hasStarted}, {}};
+  if (isNew && isPlaying && now < startTime) part.movesTo = startFrame + now - startTime;
   for (const auto& pass : passesAt(clock, frames, 0)) {
     const auto begins = std::llround(pass.time) - clock;
     if (begins < part.offset || begins >= frames) continue;
     const int offset = static_cast<int>(begins);
     part.frames = offset - part.offset;
     if (part.frames > 0) parts.items[parts.count++] = part;
-    part = {offset, frames - offset, {pass.start, true, true}, true};
+    part = {offset, frames - offset, {pass.start, true, true}, pass.start};
   }
   parts.items[parts.count++] = part;
   return parts;
 }
 
 void Engine::Plan::runDevices(size_t row, Sound& sound, const Parts& parts) {
-  for (const auto& [offset, count, place, begins] : parts) {
-    if (begins) devices.moveTo(row, place.frame);
+  for (const auto& [offset, count, place, movesTo] : parts) {
+    if (movesTo) devices.moveTo(row, *movesTo);
     devices.process(row, sound.sides[0].data() + offset, sound.sides[1].data() + offset, count, place);
   }
 }
@@ -586,7 +589,7 @@ void Engine::renderBlock(float* left, float* right, int frames) {
   const double endTime = current_->startTime + current_->passEnd() - current_->startFrame;
   const double tail = CUT_FADE_SECONDS * sampleRate_ + static_cast<double>(current_->score->latency);
   if (!current_->score->cycle && clock_ >= endTime + tail) current_->isPlaying = false;
-  limiter_.process(left, right, frames);
+  if (isLimited_) limiter_.process(left, right, frames);
 }
 
 void Engine::render(float* left, float* right, int frames, double heardAtMs) {
@@ -596,16 +599,37 @@ void Engine::render(float* left, float* right, int frames, double heardAtMs) {
   }
 }
 
+double Engine::framesUntilStart() const {
+  const double limiterLatency = isLimited_ ? limiter_.latency() : 0;
+  return current_->startTime + limiterLatency + static_cast<double>(current_->score->latency) -
+         static_cast<double>(clock_);
+}
+
+void Engine::skip(long long frames) {
+  for (; frames > 0; frames -= MAX_BLOCK_FRAMES) {
+    const int count = static_cast<int>(std::min<long long>(MAX_BLOCK_FRAMES, frames));
+    renderBlock(scratch_[0].data(), scratch_[1].data(), count);
+    collect();
+  }
+}
+
+void Engine::startOffline() {
+  isLimited_ = false;
+  Play play;
+  play.countIn = sampleRate_;
+  this->play(std::move(play));
+  skip(1);
+  skip(std::llround(framesUntilStart()));
+}
+
 /// Describes the plan as it stood before this block, whose first frame is heard at `heardAtMs`.
 void Engine::publish(double heardAtMs) {
-  const double latency = limiter_.latency() + static_cast<double>(current_->score->latency);
-  const double untilStart = current_->startTime + latency - static_cast<double>(clock_);
   positionVersion_.fetch_add(1, std::memory_order_acq_rel);
   positionPlay_.store(current_->play.id, std::memory_order_relaxed);
   positionRevision_.store(current_->score->revision, std::memory_order_relaxed);
   positionIsPlaying_.store(current_->isPlaying, std::memory_order_relaxed);
   positionStartFrame_.store(current_->startFrame, std::memory_order_relaxed);
-  positionStartsAtMs_.store(heardAtMs + untilStart * 1000 / sampleRate_, std::memory_order_relaxed);
+  positionStartsAtMs_.store(heardAtMs + framesUntilStart() * 1000 / sampleRate_, std::memory_order_relaxed);
   positionVersion_.fetch_add(1, std::memory_order_release);
 }
 

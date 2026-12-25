@@ -5,11 +5,17 @@ import os from "node:os";
 import path from "node:path";
 import { createInterface } from "node:readline";
 
-import { engineReportSchema, type EngineStatus, type PluginReport } from "@composer/engine";
+import {
+  engineReportSchema,
+  type EngineStatus,
+  type OfflineReply,
+  type PluginReport,
+} from "@composer/engine";
 import { z } from "zod";
 
 import type { InstalledPlugin, NativeEngineSetting } from "../shared/native-engine";
 import { findPlugins } from "./find-plugins";
+import { OfflineEngine } from "./offline-engine";
 
 const storedSettingSchema = z.object({ enabled: z.boolean() });
 
@@ -41,6 +47,9 @@ export class NativeEngineService {
   private readonly pluginFolders: readonly string[];
   private plugins: Promise<InstalledPlugin[]> | null = null;
   private child: ChildProcessWithoutNullStreams | null = null;
+  /** For exports, which run beside the one that plays. */
+  private offline = new Map<number, OfflineEngine>();
+  private nextOfflineId = 1;
 
   constructor({
     userDataDirectory,
@@ -75,15 +84,38 @@ export class NativeEngineService {
     this.child?.stdin.write(message);
   }
 
+  /** Ends all engines. */
   stop(): void {
+    this.stopLive();
+    for (const id of this.offline.keys()) this.stopOffline(id);
+  }
+
+  startOffline(): number {
+    const id = this.nextOfflineId++;
+    this.offline.set(id, new OfflineEngine(this.enginePath));
+    return id;
+  }
+
+  async sendOffline(id: number, message: Uint8Array): Promise<OfflineReply> {
+    const engine = this.offline.get(id);
+    if (!engine) throw new Error("That audio engine has been stopped.");
+    return engine.send(message);
+  }
+
+  stopOffline(id: number): void {
+    this.offline.get(id)?.stop();
+    this.offline.delete(id);
+  }
+
+  private stopLive(): void {
     const child = this.child;
     this.child = null;
     child?.kill();
   }
 
-  /** Ends the engine that is running, if any. */
+  /** Ends the live engine that is running, if any. */
   start({ onStatus, onPlugin, onExit }: EngineListeners): void {
-    this.stop();
+    this.stopLive();
     const child = spawn(this.enginePath, [`--output=${this.output}`], { stdio: "pipe" });
     createInterface(child.stdout).on("line", (line) => {
       if (this.child !== child) return;

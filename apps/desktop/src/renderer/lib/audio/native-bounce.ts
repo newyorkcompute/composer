@@ -1,0 +1,200 @@
+import { EngineCommands, type OfflineReply, type PluginReport } from "@composer/engine";
+import type { Project } from "@composer/song";
+import type { ComposerDesktopApi } from "../../../shared/ipc";
+import type { AudioEngine } from "./audio-engine-types";
+import {
+  bounceProjectStemsToWav,
+  bounceProjectToWav,
+  createEmptyOfflineBuffer,
+  DEFAULT_SAMPLE_RATE,
+  eventSourceKey,
+  type BounceOptions,
+  type LoadedSong,
+  type RenderSong,
+} from "./bounce-engine";
+import { NativeInstrumentRack } from "./native-instrument-rack";
+import { NativeRecordings } from "./native-recordings";
+import { deviceNumbers, nativeRegion, nativeSongSettings } from "./native-score";
+import { plugins } from "./plugins";
+import { BounceCancelledError } from "./song-export";
+import { isTrackAudible } from "./track-audible";
+
+type Host = ComposerDesktopApi["nativeEngine"];
+
+/** How much is rendered at a time. A cancelled export stops after at most this much. */
+const PART_SECONDS = 10;
+
+/** Renders songs through a native engine of its own, one after the other, as fast as it can. */
+class NativeBounce {
+  private readonly commands: EngineCommands;
+  private readonly recordings: NativeRecordings;
+  private readonly rack: NativeInstrumentRack;
+  private readonly deviceIdOf = deviceNumbers();
+  private nextAudioId = 1;
+  private audioIds = new Map<AudioBuffer, number>();
+  private revision = 0;
+  /** Counts what the rack has sent. */
+  private rackMessages = 0;
+  private onRecording = () => {};
+
+  constructor(
+    private readonly host: Host,
+    private readonly engineId: number,
+    sampleRate: number,
+  ) {
+    this.commands = new EngineCommands(sampleRate);
+    this.recordings = new NativeRecordings(
+      (sides) => this.addAudio(sides),
+      () => this.onRecording(),
+    );
+    this.rack = new NativeInstrumentRack(
+      this.commands,
+      (message) => {
+        this.rackMessages += 1;
+        // If this fails, the engine has ended, so whatever is awaited next fails too.
+        this.send(message).catch(() => {});
+      },
+      (name) => plugins.find(name),
+      this.recordings,
+      sampleRate,
+    );
+    this.send(this.commands.configure()).catch(() => {});
+  }
+
+  readonly render: RenderSong = async ({ project, schedule, sources, sampleRate }) => {
+    const heard = { ...project, tracks: project.tracks.filter((track) => isTrackAudible(track, project)) };
+    await this.loadInstruments(heard);
+    const silenceId = await this.addAudio([new Float32Array(1)]);
+    this.revision += 1;
+    await this.send(
+      this.commands.setScore({
+        ...nativeSongSettings(heard, schedule.projectEndBeat, null, {
+          sampleRate,
+          instrumentIdOf: (trackId) => this.rack.idOf(trackId),
+          instrumentLatencyOf: (channelId) => this.rack.latencyOf(channelId),
+          deviceIdOf: this.deviceIdOf,
+        }),
+        revision: this.revision,
+        regions: await this.loadRegions(heard, schedule, sources),
+        isMetronomeOn: false,
+        clicks: [],
+        pulseAudioId: silenceId,
+        accentAudioId: silenceId,
+      }),
+    );
+    this.rack.prune();
+    await this.send(this.commands.startOffline());
+
+    const length = Math.floor(schedule.durationSeconds * sampleRate);
+    const audioBuffer = createEmptyOfflineBuffer(length, 2, sampleRate);
+    const sides = [audioBuffer.getChannelData(0), audioBuffer.getChannelData(1)];
+    const partFrames = PART_SECONDS * sampleRate;
+    for (let start = 0; start < length; start += partFrames) {
+      const frames = Math.min(partFrames, length - start);
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- the parts follow each other
+      const { samples } = await this.send(this.commands.render(frames / sampleRate));
+      for (let frame = 0; frame < frames; frame += 1) {
+        sides[0]![start + frame] = samples[2 * frame]!;
+        sides[1]![start + frame] = samples[2 * frame + 1]!;
+      }
+    }
+    return { audioBuffer, effectWarnings: [] };
+  };
+
+  /**
+   * Each round can call for another one: samples follow their recordings, and a built-in
+   * instrument stands in for a plugin that turned out not to work.
+   */
+  private async loadInstruments(project: Project): Promise<void> {
+    let known: number;
+    do {
+      known = this.rackMessages;
+      this.rack.follow(project);
+      // react-doctor-disable-next-line react-doctor/async-await-in-loop -- see above
+      await this.recordingsSettled();
+      // Once this is answered, so is all that was sent before.
+      await this.send(this.commands.render(0));
+    } while (this.rackMessages > known);
+  }
+
+  private recordingsSettled(): Promise<void> {
+    return new Promise((resolve) => {
+      this.onRecording = () => {
+        if (this.recordings.isSettled) resolve();
+      };
+      this.onRecording();
+    });
+  }
+
+  private async loadRegions(
+    project: Project,
+    { audioEvents }: LoadedSong["schedule"],
+    sources: LoadedSong["sources"],
+  ) {
+    const trackIndexes = new Map(project.tracks.map(({ id }, index) => [id, index]));
+    const regions = [];
+    for (const event of audioEvents) {
+      const buffer = sources.get(eventSourceKey(event));
+      if (!buffer) continue;
+      let audioId = this.audioIds.get(buffer);
+      if (audioId === undefined) {
+        const sides = Array.from({ length: Math.min(2, buffer.numberOfChannels) }, (_, side) =>
+          buffer.getChannelData(side),
+        );
+        // react-doctor-disable-next-line react-doctor/async-await-in-loop -- more would fill the memory
+        audioId = await this.addAudio(sides);
+        this.audioIds.set(buffer, audioId);
+      }
+      regions.push({ ...nativeRegion(event, audioId), track: trackIndexes.get(event.trackId)! });
+    }
+    return regions;
+  }
+
+  private async addAudio(sides: readonly Float32Array[]): Promise<number> {
+    const id = this.nextAudioId++;
+    // react-doctor-disable-next-line react-doctor/async-await-in-loop -- more would fill the memory
+    for (const message of this.commands.addAudio(id, { sides })) await this.send(message);
+    return id;
+  }
+
+  private async send(message: Uint8Array): Promise<OfflineReply> {
+    const reply = await this.host.sendOffline(this.engineId, message);
+    for (const report of reply.plugins) this.handlePluginReport(report);
+    return reply;
+  }
+
+  private handlePluginReport(report: PluginReport): void {
+    const user = this.rack.handleReport(report);
+    if (!user || !("problem" in report)) return;
+    console.error(`${user.name} couldn’t be loaded for an export: ${report.problem}`);
+    plugins.drop(user.name);
+  }
+}
+
+/** Exports through the native engine, so that songs sound as they do when it plays them. */
+export function nativeExports(host: Host): Pick<AudioEngine, "exportSong" | "exportStems"> {
+  const withEngine = async <Result>(
+    options: BounceOptions,
+    run: (options: BounceOptions) => Promise<Result>,
+  ): Promise<Result> => {
+    const engineId = await host.startOffline();
+    const stop = () => void host.stopOffline(engineId);
+    options.signal?.addEventListener("abort", stop);
+    try {
+      const bounce = new NativeBounce(host, engineId, options.sampleRate ?? DEFAULT_SAMPLE_RATE);
+      return await run({ ...options, renderSong: bounce.render, stemConcurrency: 1 });
+    } catch (error) {
+      // Cancelling ends the engine, which shows up as a failure.
+      throw options.signal?.aborted ? new BounceCancelledError() : error;
+    } finally {
+      options.signal?.removeEventListener("abort", stop);
+      stop();
+    }
+  };
+  return {
+    exportSong: (project, options = {}) =>
+      withEngine(options, (native) => bounceProjectToWav(project, native)),
+    exportStems: (project, options = {}) =>
+      withEngine(options, (native) => bounceProjectStemsToWav(project, native)),
+  };
+}

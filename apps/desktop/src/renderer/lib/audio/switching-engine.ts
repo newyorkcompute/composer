@@ -15,15 +15,15 @@ import type { ClipAudioFields } from "./playback-resources";
 import type { SongExportOptions } from "./song-export";
 import type { Spectrum } from "./spectrum-path";
 
+type Exports = Pick<AudioEngine, "exportSong" | "exportStems">;
 type PluginChangeListener = (trackId: string, plugin: TrackPlugin) => void;
 
 /**
  * Plays songs through the native engine if that is on, and through the browser's engine otherwise.
- * The browser's engine always follows the song, because it also exports, and takes over when the
- * native one fails.
+ * The browser's engine always follows the song, because it takes over when the native one fails.
  */
 export class SwitchingEngine implements AudioEngine {
-  private isNativeEnabled = false;
+  private isEnabled = false;
   /** The one that plays, or that played last. */
   private active: AudioEngine | NativeEngine;
   private readonly native: NativeEngine;
@@ -36,12 +36,13 @@ export class SwitchingEngine implements AudioEngine {
   constructor(
     private readonly browser: AudioEngine,
     createNative: (on: NativeEngineListeners) => NativeEngine,
+    private readonly nativeExports: Exports,
   ) {
     this.active = browser;
     this.native = createNative({
       onFailure: (beat) => {
         console.error("The native audio engine ended, so the browser's engine takes over.");
-        this.isNativeEnabled = false;
+        this.turnNativeOff();
         if (beat !== null) this.continueInBrowser(beat);
       },
       onPluginReport: (trackId, name, report) => {
@@ -62,9 +63,19 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   /** Applies to notes played by hand, and from the next time playback starts. */
+  get isNativeEnabled(): boolean {
+    return this.isEnabled;
+  }
+
   setNativeEnabled(enabled: boolean): void {
-    this.isNativeEnabled = enabled;
+    if (enabled) this.isEnabled = true;
+    else this.turnNativeOff();
     this.loadInstruments();
+  }
+
+  private turnNativeOff(): void {
+    this.isEnabled = false;
+    plugins.setAvailable([]);
   }
 
   /** Bring the native engine's instruments up to date with the song and the plugins there are. */
@@ -115,8 +126,7 @@ export class SwitchingEngine implements AudioEngine {
   }
 
   private explainStandIns(): void {
-    const hasPlugin = (name: string) => this.isNativeEnabled && plugins.find(name) !== undefined;
-    const standIns = this.project && pluginStandIns(this.project, hasPlugin);
+    const standIns = this.project && pluginStandIns(this.project);
     if (!standIns) return;
     const reason = this.isNativeEnabled
       ? "Some plugins aren’t available."
@@ -251,10 +261,14 @@ export class SwitchingEngine implements AudioEngine {
   // Export
 
   exportSong(project: Project, options?: SongExportOptions) {
-    return this.browser.exportSong(project, options);
+    return this.exporter().exportSong(project, options);
   }
 
   exportStems(project: Project, options?: SongExportOptions) {
-    return this.browser.exportStems(project, options);
+    return this.exporter().exportStems(project, options);
+  }
+
+  private exporter(): Exports {
+    return this.isNativeEnabled ? this.nativeExports : this.browser;
   }
 }

@@ -34,7 +34,13 @@ About 60 times a second the engine writes a line of JSON with the position and t
 `engineReportSchema` reads, as it does what the engine has to say about plugins. It ends when its input does.
 
 `composer-engine --output=muted` plays to the output device in silence, `--output=clock` keeps time
-without a device, and `--offline` writes the samples to standard output when it gets `render`.
+without a device.
+
+`composer-engine --offline` renders as fast as it can, for exports. It answers each message with a
+line of JSON, and then with the samples if the message was `render`. `OfflineReplyReader` reads
+that. `startOffline` starts the song so that the next `render` begins with its first beat, and
+leaves out the limiter.
+
 `composer-engine --is-instrument PLUGIN` only says, with exit code 0, whether it can play notes
 through that VST3 plugin.
 

@@ -103,6 +103,17 @@ export interface NativeContext {
   deviceIdOf: (channelId: string, insertId: string) => number;
 }
 
+/** Numbers devices by their channel and insert. */
+export function deviceNumbers(): NativeContext["deviceIdOf"] {
+  const ids = new Map<string, number>();
+  return (channelId, insertId) => {
+    const key = `${channelId}/${insertId}`;
+    const id = ids.get(key) ?? ids.size + 1;
+    ids.set(key, id);
+    return id;
+  };
+}
+
 /** The whole song, which every curve is worked out for. */
 interface SongLength {
   endBeat: number;
