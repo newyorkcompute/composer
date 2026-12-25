@@ -20,7 +20,11 @@ export function spectrumPath({ db, sampleRate }: Spectrum): string {
     const to = Math.min(db.length - 1, toHz / binHz);
     // Low notes: less than one bin per step, so blend the two around it.
     const low = Math.min(db.length - 2, Math.floor(from));
-    let level = db[low]! + (db[low + 1]! - db[low]!) * Math.min(1, from - low);
+    const rise = db[low + 1]! - db[low]!;
+    // Silence is minus infinity, which can't be blended.
+    let level = Number.isFinite(rise)
+      ? db[low]! + rise * Math.min(1, from - low)
+      : Math.max(db[low]!, db[low + 1]!);
     for (let bin = Math.ceil(from); bin <= to; bin += 1) level = Math.max(level, db[bin]!);
     return level;
   };

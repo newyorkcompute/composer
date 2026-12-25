@@ -23,4 +23,10 @@ describe("spectrumPath", () => {
     const [x] = points(tone).reduce((top, point) => (point[1] < top[1] ? point : top));
     expect(Math.abs(x - hzToPosition(hz))).toBeLessThan(1.5);
   });
+
+  it("shows a tone that has complete silence around it", () => {
+    const tone = new Float32Array(BINS).fill(-Infinity);
+    tone[171] = -30;
+    expect(Math.min(...points(tone).map(([, y]) => y))).toBeLessThan(50);
+  });
 });
