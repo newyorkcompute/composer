@@ -236,8 +236,8 @@ function shortProject(): Project {
   };
 }
 
-function fakeAudioBuffer(sampleRate = 44100): AudioBuffer {
-  const length = Math.ceil(sampleRate * 0.1);
+function fakeAudioBuffer(sampleRate = 44100, seconds = 0.1): AudioBuffer {
+  const length = Math.ceil(sampleRate * seconds);
   const left = new Float32Array(length);
   const right = new Float32Array(length);
   left[0] = 0.25;
@@ -1013,7 +1013,8 @@ describe("bounce insert chains", () => {
   });
 
   it("creates the devices of every track, in order", async () => {
-    const buffer = fakeAudioBuffer();
+    // Long enough for the lead-in that comes before a compressor.
+    const buffer = fakeAudioBuffer(44_100, 2);
     Offline.mockImplementation(async (callback) => {
       await callback({
         transport: { scheduleOnce: () => 1, start: () => undefined },

@@ -171,6 +171,53 @@ test("Composer's own effects start in an export, and a tremolo follows the song"
   assert.ok(difference > 0.05, `The distortion changed the piano by only ${difference}`);
 });
 
+test("tracks stay in time when devices hold some of them back", async () => {
+  const saved = path.join(workDir, "Late.composer-project");
+  const file = path.join(saved, "project.composer");
+
+  await openSession(async (session) => {
+    await session.importSong();
+    await session.groupAllTracks();
+    await session.addSharedDelay("Group 1");
+    await session.saveAs(saved);
+  });
+
+  const contents = JSON.parse(fs.readFileSync(file, "utf8"));
+  const { project } = contents;
+  // They change nothing about the sound, but the browser's compressor plays it 6 ms late.
+  const late = (id) => ({
+    ...{ id, type: "compressor", bypass: false, thresholdDb: 0, ratio: 1, kneeDb: 0 },
+    ...{ attackSeconds: 0.01, releaseSeconds: 0.2 },
+  });
+  const [loop, keys] = project.tracks;
+  const [effect] = project.sharedEffects;
+  // A clip that starts later than the song loses its first sample, so both exports need one.
+  loop.clips[0].startBeat = 0.125;
+  loop.inserts = [late("a"), late("b")];
+  delete keys.groupId;
+  keys.sends = { [effect.id]: 0.5 };
+  project.groups[0].inserts = [late("c")];
+  project.masterInserts = [late("d")];
+  const exportWith = async (name) => {
+    fs.writeFileSync(file, JSON.stringify(contents));
+    return openSession(async (session) => {
+      await session.open(saved);
+      return session.exportSong(name);
+    });
+  };
+  const held = await exportWith("held-back.wav");
+  for (const channel of [loop, project.groups[0]]) channel.inserts = [];
+  project.masterInserts = [];
+  const free = await exportWith("free.wav");
+
+  assert.equal(held.seconds, free.seconds);
+  held.channels.forEach((channel, index) => {
+    assert.ok(peak(channel) > 0.1, `Channel ${index} is silent`);
+    const difference = largestDifference(channel, free.channels[index]);
+    assert.ok(difference < INAUDIBLE, `Channel ${index} is off by ${difference}`);
+  });
+});
+
 test("a hit moved inside a recording is exported where it was moved to", async () => {
   const saved = path.join(workDir, "Timing.composer-project");
   const file = path.join(saved, "project.composer");

@@ -1,0 +1,55 @@
+import { MASTER_CHANNEL_ID } from "./mix-channels";
+import type { Sends, SharedEffect, TrackGroup } from "./types";
+import type { TrackInserts } from "./track-inserts";
+
+/** Everything that decides which way sound takes to the whole mix. */
+export interface MixPaths {
+  tracks: readonly { id: string; inserts: TrackInserts; groupId?: string; sends?: Sends }[];
+  groups: readonly Pick<TrackGroup, "id" | "inserts" | "sends">[];
+  sharedEffects: readonly Pick<SharedEffect, "id" | "inserts">[];
+  masterInserts: TrackInserts;
+}
+
+export interface MixTiming {
+  /** How long to hold back what one channel plays into another, so that it is in time there. */
+  waitBetween(fromId: string, toId: string): number;
+  /** How late the whole mix comes out. */
+  latency: number;
+}
+
+/**
+ * Some devices hold their sound back, to look ahead in it. This finds how long everything else
+ * has to wait, so that all channels stay in time wherever they meet. The times are in the unit of
+ * `latencyOf`, which tells how long devices in a row hold their sound back in the engine at hand.
+ */
+export function lineUpMix(
+  { tracks, groups, sharedEffects, masterInserts }: MixPaths,
+  latencyOf: (inserts: TrackInserts) => number,
+): MixTiming {
+  const arrivals = new Map<string, number>();
+  const departures = new Map<string, number>();
+  const arrivalAt = (id: string) => arrivals.get(id) ?? 0;
+
+  const pass = (id: string, inserts: TrackInserts, targets: readonly string[]) => {
+    const departure = arrivalAt(id) + latencyOf(inserts);
+    departures.set(id, departure);
+    for (const target of targets) arrivals.set(target, Math.max(arrivalAt(target), departure));
+    return departure;
+  };
+
+  // Each kind only plays into the ones after it, so its own arrival is known by its turn.
+  const groupIds = new Set(groups.map(({ id }) => id));
+  for (const { id, inserts, groupId, sends } of tracks) {
+    const destination = groupId !== undefined && groupIds.has(groupId) ? groupId : MASTER_CHANNEL_ID;
+    pass(id, inserts, [destination, ...Object.keys(sends ?? {})]);
+  }
+  for (const { id, inserts, sends } of groups) {
+    pass(id, inserts, [MASTER_CHANNEL_ID, ...Object.keys(sends ?? {})]);
+  }
+  for (const { id, inserts } of sharedEffects) pass(id, inserts, [MASTER_CHANNEL_ID]);
+
+  return {
+    waitBetween: (fromId, toId) => Math.max(0, arrivalAt(toId) - (departures.get(fromId) ?? 0)),
+    latency: pass(MASTER_CHANNEL_ID, masterInserts, []),
+  };
+}
