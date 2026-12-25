@@ -24,6 +24,12 @@ export class ProjectsFolder {
     return { path: chosen ?? this.defaultPath, isDefault: chosen === null };
   }
 
+  /** Where projects may be: the chosen folder, and the default that `prepare` falls back to. */
+  async locations(): Promise<string[]> {
+    const { path: current } = await this.getStatus();
+    return [...new Set([current, this.defaultPath])];
+  }
+
   /** Null if the user cancels. Existing projects are not moved. */
   async choose(parent: BrowserWindow): Promise<ProjectsFolderStatus | null> {
     const { path: current } = await this.getStatus();

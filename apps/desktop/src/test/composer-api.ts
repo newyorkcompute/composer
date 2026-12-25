@@ -135,6 +135,8 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       removeRoot: vi.fn(),
       listEntries: vi.fn(),
       onScanProgress: vi.fn(() => () => undefined),
+      listGenerated: vi.fn().mockResolvedValue([]),
+      onGeneratedChanged: vi.fn(() => () => undefined),
       readFile: vi.fn(),
       importEntry: vi.fn(),
     },

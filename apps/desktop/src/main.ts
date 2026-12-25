@@ -37,6 +37,7 @@ import { registerIpcHandlers, type MainAppState } from "./main/ipc";
 import { EditorMcpServer } from "./main/mcp/editor-mcp-server";
 import { RendererEditorToolBridge } from "./main/mcp/renderer-tool-bridge";
 import { NativeEngineService } from "./main/native-engine-service";
+import { GeneratedLibrary } from "./main/generated-library";
 import { SampleLibraryService } from "./main/sample-library-service";
 import { ProjectsFolder } from "./main/projects-folder";
 import { ProjectService } from "./main/project-service";
@@ -527,6 +528,9 @@ async function start(): Promise<void> {
   );
   projectService = new ProjectService(app.getPath("userData"), projectsFolder);
   const sampleLibrary = new SampleLibraryService(app.getPath("userData"));
+  const generatedLibrary = new GeneratedLibrary(projectsFolder, () => {
+    mainWindow?.webContents.send(IPC_CHANNELS.libraryGeneratedChanged);
+  });
   const credentialStore = new ApiKeyCredentialStore(
     app.getPath("userData"),
     safeStorage,
@@ -614,6 +618,7 @@ async function start(): Promise<void> {
     appearance,
     nativeEngine,
     sampleLibrary,
+    generatedLibrary,
     settings: settingsService,
     geminiSettings: geminiSettingsService,
     anthropicSettings: anthropicSettingsService,

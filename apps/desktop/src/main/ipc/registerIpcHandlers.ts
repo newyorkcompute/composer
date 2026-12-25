@@ -21,6 +21,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
     deps.projectService,
     deps.musicProviders,
     deps.audioListening,
+    deps.generatedLibrary,
   );
   registerMusicFinetuneIpcHandlers(
     trustedWindow,
@@ -51,6 +52,7 @@ export function registerIpcHandlers(deps: RegisterIpcHandlersDeps): void {
   registerSampleLibraryIpcHandlers(
     trustedWindow,
     deps.sampleLibrary,
+    deps.generatedLibrary,
     deps.projectService,
   );
   registerCloseIpcHandlers(

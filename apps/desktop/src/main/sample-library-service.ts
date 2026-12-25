@@ -68,6 +68,26 @@ export function isPathInsideRoot(root: string, candidate: string): boolean {
   );
 }
 
+/** Reads a sample whose path was already checked. */
+export async function readSampleFile(
+  absolutePath: string,
+): Promise<{ name: string; data: Uint8Array }> {
+  const name = path.basename(absolutePath);
+  const handle = await open(absolutePath, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    const fileStat = await handle.stat();
+    if (!fileStat.isFile()) {
+      throw new Error("Sample library path is not a regular file.");
+    }
+    assertImportFileSize(fileStat.size, name);
+    const data = new Uint8Array(await handle.readFile());
+    assertSupportedAudioBytes(data, name);
+    return { name, data };
+  } finally {
+    await handle.close();
+  }
+}
+
 export class SampleLibraryService {
   private cache: SampleLibraryScanResult | null = null;
   private cacheKey: string | null = null;
@@ -243,24 +263,7 @@ export class SampleLibraryService {
   }
 
   async readFile(entryId: string): Promise<{ name: string; data: Uint8Array }> {
-    const absolutePath = await this.resolveEntryPath(entryId);
-    const originalName = path.basename(absolutePath);
-    const handle = await open(
-      absolutePath,
-      constants.O_RDONLY | constants.O_NOFOLLOW,
-    );
-    try {
-      const fileStat = await handle.stat();
-      if (!fileStat.isFile()) {
-        throw new Error("Sample library path is not a regular file.");
-      }
-      assertImportFileSize(fileStat.size, originalName);
-      const data = new Uint8Array(await handle.readFile());
-      assertSupportedAudioBytes(data, originalName);
-      return { name: originalName, data };
-    } finally {
-      await handle.close();
-    }
+    return readSampleFile(await this.resolveEntryPath(entryId));
   }
 
   /**
