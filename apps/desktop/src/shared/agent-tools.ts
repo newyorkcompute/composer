@@ -672,7 +672,7 @@ export const AGENT_TOOL_DEFINITIONS = {
   },
   separateAudioStems: {
     description:
-      "Separate one selected audio clip into provider-returned stems on new tracks using ElevenLabs stem separation, whichever clip it is and whoever made it. Always uses ElevenLabs. Requires confirmCost:true before any upload or paid API call.",
+      "Split one audio clip into stems on new tracks: drums, bass, vocals and everything else. Works on any clip, on the user's own computer: free, and nothing is uploaded, so never ask first. The first time, it downloads a 126 MB model.",
     inputSchema: z.object({
       clipId: optionalTrackId.describe(
         "Audio clip to separate. Defaults to the sole selected audio clip.",
@@ -681,12 +681,18 @@ export const AGENT_TOOL_DEFINITIONS = {
         .boolean()
         .optional()
         .describe(
-          "True for just two stems, the vocals and everything else. Use it to take the vocals out of a clip or get them on their own. Leave it out for a stem per instrument group.",
+          "True for just two stems, the vocals and everything else. Use it to take the vocals out of a clip or get them on their own.",
+        ),
+      useElevenLabs: z
+        .boolean()
+        .optional()
+        .describe(
+          "True to upload the clip to ElevenLabs instead, which costs money. Only for separate guitar and piano stems, for files too long for this computer, or when the user asks for ElevenLabs.",
         ),
       confirmCost: z
         .boolean()
         .optional()
-        .describe("Must be true before starting paid stem separation."),
+        .describe("With useElevenLabs, must be true before the paid upload starts."),
     }),
   },
   createTrack: {

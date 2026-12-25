@@ -57,7 +57,6 @@ describe("useEditorMcpBridge", () => {
   it("marks the editor ready and returns a tool result", async () => {
     renderHook(() =>
       useEditorMcpBridge({
-        audioStemSeparationTarget: null,
         audioReferenceConditioningTarget: null,
       }),
     );
@@ -86,7 +85,6 @@ describe("useEditorMcpBridge", () => {
     projectSessionReady = false;
     const view = renderHook(() =>
       useEditorMcpBridge({
-        audioStemSeparationTarget: null,
         audioReferenceConditioningTarget: null,
       }),
     );

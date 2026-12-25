@@ -57,7 +57,6 @@ function renderPanel() {
       onAudioTargetClear={noop}
       onAudioInpaintTargetClear={noop}
       onAudioReferenceConditioningTargetClear={noop}
-      onAudioStemSeparationTargetClear={noop}
     />,
   );
   return userEvent.setup();

@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
 import {
   copyFile,
@@ -6,8 +5,6 @@ import {
   readdir,
   readFile,
   realpath,
-  rename,
-  rm,
   stat,
   writeFile,
 } from "node:fs/promises";
@@ -24,6 +21,7 @@ import {
   type SampleLibraryEntry,
 } from "../shared/sample-library";
 import { pathExists } from "./path-exists";
+import { placeFile } from "./place-file";
 import type { ProjectsFolder } from "./projects-folder";
 import { readSampleFile, sampleLibraryEntryId } from "./sample-library-service";
 
@@ -60,20 +58,6 @@ async function readDetails(audioPath: string): Promise<GeneratedSampleDetails> {
       durationMs: null,
       createdAt: (await stat(audioPath)).mtime.toISOString(),
     };
-  }
-}
-
-/** Writes a file whole or not at all. */
-async function placeFile(
-  target: string,
-  write: (temporaryPath: string) => Promise<void>,
-): Promise<void> {
-  const temporaryPath = path.join(path.dirname(target), `.${randomUUID()}.tmp`);
-  try {
-    await write(temporaryPath);
-    await rename(temporaryPath, target);
-  } finally {
-    await rm(temporaryPath, { force: true });
   }
 }
 

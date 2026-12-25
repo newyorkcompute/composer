@@ -40,6 +40,7 @@ import { RendererEditorToolBridge } from "./main/mcp/renderer-tool-bridge";
 import { NativeEngineService } from "./main/native-engine-service";
 import { GeneratedLibrary } from "./main/generated-library";
 import { SampleLibraryService } from "./main/sample-library-service";
+import { StemModelStore } from "./main/stem-model-store";
 import { ProjectsFolder } from "./main/projects-folder";
 import { ProjectService } from "./main/project-service";
 import { configureMediaPermissions } from "./main/media-permission";
@@ -620,6 +621,7 @@ async function start(): Promise<void> {
     nativeEngine,
     sampleLibrary,
     generatedLibrary,
+    stemModel: new StemModelStore(app.getPath("userData")),
     settings: settingsService,
     geminiSettings: geminiSettingsService,
     anthropicSettings: anthropicSettingsService,

@@ -56,6 +56,7 @@ import {
   runSwitchTake,
 } from "@/lib/agent/chat-tools-takes";
 import { invokeMusicSeparateStems } from "@/lib/music/stem-separation-ipc";
+import { splitOnComputer } from "@/lib/stems/split-on-computer";
 import { mapInpaintSelectionToSourceRangeMs } from "@composer/desktop/shared/music-inpaint-range";
 import { mapReferenceConditioningSelectionToSourceRangeMs } from "@composer/desktop/shared/music-reference-conditioning-range";
 import { buildInpaintTake } from "@/lib/music/audio-inpaint-preview";
@@ -75,7 +76,6 @@ import {
   validateStemSeparationDurations,
 } from "@/lib/music/stem-separation-duration";
 import { sourceDurationSecondsToBeats } from "@/lib/editor/audio-clip-edit";
-import { resolveStemSeparationClipId } from "@/lib/music/audio-stem-separation-target";
 import { findAudioClipById } from "@/lib/music/find-audio-clip";
 import { runExtendAudioClip } from "@/lib/agent/chat-tools-extend";
 import { importSplicedInpaint } from "@/lib/music/import-spliced-inpaint";
@@ -955,6 +955,7 @@ async function runSeparateAudioStems(
   input: {
     clipId?: string;
     vocalsOnly?: boolean;
+    useElevenLabs?: boolean;
     confirmCost?: boolean;
   },
   deps: ChatToolDeps,
@@ -962,12 +963,8 @@ async function runSeparateAudioStems(
   const store = deps.getStore();
   const project = store.committed;
 
-  const boundStemTarget = deps.getAudioStemSeparationTarget?.() ?? null;
-  const clipId = resolveStemSeparationClipId({
-    explicitClipId: input.clipId,
-    attachedTarget: boundStemTarget,
-    selectedClipIds: project.selection.clipIds,
-  });
+  const { clipIds } = project.selection;
+  const clipId = input.clipId ?? (clipIds.length === 1 ? clipIds[0] : undefined);
   if (!clipId) {
     return {
       ok: false,
@@ -984,12 +981,14 @@ async function runSeparateAudioStems(
   const generationAtStart = deps.getProjectGeneration();
   let separation;
   try {
-    separation = await invokeMusicSeparateStems({
+    const request = {
       assetPath: sourceClip.assetPath,
       vocalsOnly: input.vocalsOnly,
-      confirmCost: input.confirmCost ?? false,
       projectGeneration: generationAtStart,
-    });
+    };
+    separation = input.useElevenLabs
+      ? await invokeMusicSeparateStems({ ...request, confirmCost: input.confirmCost ?? false })
+      : await splitOnComputer(request);
   } catch (error) {
     if (isMusicCancelledError(error)) {
       return MUSIC_CANCELLED_RESULT;
@@ -1006,7 +1005,7 @@ async function runSeparateAudioStems(
       requiresPaidOperation: true,
       message: separation.message,
       note:
-        "Ask the user to confirm the paid stem separation cost, then call separateAudioStems again with confirmCost:true.",
+        "Ask the user to confirm the paid stem separation cost, then call separateAudioStems again with useElevenLabs:true and confirmCost:true.",
     };
   }
 
@@ -1067,6 +1066,7 @@ async function runSeparateAudioStems(
       project: freshProject,
       sourceClip: freshClip,
       separation,
+      splitBy: input.useElevenLabs ? "elevenlabs" : "computer",
       clientRequestId: separation.clientRequestId,
     });
 
@@ -1088,7 +1088,7 @@ async function runSeparateAudioStems(
     return {
       status: "stems-added",
       tool: "separateAudioStems",
-      madeWith: madeWith("elevenlabs"),
+      madeWith: input.useElevenLabs ? madeWith("elevenlabs") : "On this computer · free",
       clipId: freshClip.id,
       stemCount: separation.stems.length,
       stemLabels: separation.stems.map((stem) => stem.stemLabel),

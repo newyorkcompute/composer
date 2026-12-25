@@ -20,8 +20,9 @@ export function AudioEditorClipHints({
       )}
       {canSeparateStems && (
         <p className="editor-audio-editor-hint">
-          Separating stems opens Composer without spending credits. Apply mutes
-          this track and adds stem tracks; one Undo restores the original.
+          Separating stems is free and happens on this computer. It mutes this
+          track and adds one each for drums, bass, vocals and the rest. The first
+          time, it downloads a 126 MB model.
         </p>
       )}
       <p className="editor-audio-editor-hint">

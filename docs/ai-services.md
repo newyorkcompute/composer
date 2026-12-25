@@ -21,7 +21,7 @@ The recording is uploaded when you press the check mark, along with the names of
 
 ## Music
 
-Until you pick Lyria or ElevenLabs, Composer uses whichever has a key, and Lyria if both do. If the one you picked can't do a job, such as splitting stems with Lyria, Composer uses the other one when it has a key. Each finished step in chat says which service made it, with the price where it is published.
+Until you pick Lyria or ElevenLabs, Composer uses whichever has a key, and Lyria if both do. If the one you picked can't do a job, such as adding a layer with ElevenLabs, Composer uses the other one when it has a key. Each finished step in chat says which service made it, with the price where it is published.
 
 | | Google Lyria | ElevenLabs |
 | --- | --- | --- |
@@ -31,12 +31,18 @@ Until you pick Lyria or ElevenLabs, Composer uses whichever has a key, and Lyria
 | Edit selected bars | Yes | Yes, 3 seconds or more |
 | Make a song longer, or add an intro or section | Yes, up to 5 minutes in all | Yes, 3 seconds or more |
 | Use a clip as a reference | Yes | Yes |
-| Split into stems, or take the vocals out | No | Yes |
+| Separate guitar and piano stems | No | Yes |
 | Composition plans, up to 10 minutes | No | Yes |
 | Sound Profiles | No | Yes |
 | List price | $0.10 per request | $0.15 per minute of music |
 
 Everything the chat makes or changes lands right on the timeline, with undo. A new intro or section moves everything after it later, on every track, unless there are enough empty bars for it. Stems get their own tracks, and the original clip is muted.
+
+### Splitting stems
+
+Composer splits a clip into drums, bass, vocals and everything else on your own computer, or into just the vocals and the rest. This is free, needs no key and uploads nothing. Press **Separate stems** in the audio editor, or ask the chat.
+
+The first time, Composer downloads the model, [HTDemucs](https://huggingface.co/monteslu/htdemucs-web-onnx) (126 MB), and keeps it. It runs on the graphics card. Without one that it can use, it still works, but takes several times as long as the song. A file can be up to 6 minutes long. For longer ones, and for guitar and piano on their own tracks, ask the chat to use ElevenLabs, which costs money.
 
 ## Uploads and cost
 

@@ -61,6 +61,7 @@ describe("registerIpcHandlers", () => {
       nativeEngine: {} as never,
       sampleLibrary: {} as never,
       generatedLibrary: {} as never,
+      stemModel: {} as never,
       settings: {} as never,
       geminiSettings: {} as never,
       anthropicSettings: {} as never,

@@ -12,6 +12,7 @@ export function mockAudioClipEdits(
     shiftPitch: vi.fn(),
     setTiming: vi.fn(),
     turnIntoNotes: vi.fn(async () => undefined),
+    separateStems: vi.fn(async () => undefined),
     isFindingNotes: false,
     status: null,
     ...overrides,

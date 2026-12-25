@@ -23,6 +23,7 @@ import {
 } from "@composer/song";
 import { useArrangementSession } from "./useArrangementSession";
 import { useProjectStore } from "./useProjectStore";
+import { useSplitStems } from "./useSplitStems";
 import { useTurnIntoNotes } from "./useTurnIntoNotes";
 
 const SLICE_PROBLEMS = {
@@ -79,6 +80,7 @@ export function useAudioClipEdits() {
     [],
   );
   const { turnIntoNotes, isFindingNotes } = useTurnIntoNotes(reportProblem);
+  const separateStems = useSplitStems(reportProblem);
 
   const updateClips = useCallback(
     (clipId: ClipId, update: (clip: AudioClip, tempoBpm: number) => AudioClip) => {
@@ -166,6 +168,7 @@ export function useAudioClipEdits() {
       [updateClips],
     ),
     turnIntoNotes,
+    separateStems,
     isFindingNotes,
     /** What the last edit has to say, or null. */
     status: isFindingNotes

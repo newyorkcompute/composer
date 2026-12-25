@@ -72,7 +72,7 @@ The editor works without any keys. To use AI, open **Settings → API keys** (`C
 | Google Gemini | Gemini in chat, listening to your audio, and music from Lyria. One paid key covers all three |
 | OpenAI | GPT in chat |
 | Anthropic | Claude in chat |
-| ElevenLabs | Music and stem splitting. Needs a paid account |
+| ElevenLabs | Music, and stems for guitar and piano. Needs a paid account |
 
 A Gemini key is the best one to start with. [AI services](docs/ai-services.md) explains what each can do, what gets uploaded, what costs money, and how to control Composer from other AI apps.
 

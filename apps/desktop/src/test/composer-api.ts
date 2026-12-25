@@ -40,6 +40,7 @@ export function mockComposerApi(overrides: Overrides = {}): ComposerDesktopApi {
       addLayer: vi.fn(),
       listen: vi.fn(),
       separateStems: vi.fn(),
+      stemModelFile: vi.fn(),
       plan: vi.fn(),
       cancel: vi.fn(),
       onProgress: vi.fn(() => () => undefined),

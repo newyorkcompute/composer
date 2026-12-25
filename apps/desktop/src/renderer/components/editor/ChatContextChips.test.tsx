@@ -17,14 +17,12 @@ function renderChips(contextRefs: AgentContextRef[]) {
       audioTarget={null}
       audioInpaintTarget={null}
       audioReferenceConditioningTarget={null}
-      audioStemSeparationTarget={null}
       audioTrack={null}
       tracks={[]}
       onDismissContextRef={noop}
       onAudioTargetClear={noop}
       onAudioInpaintTargetClear={noop}
       onAudioReferenceConditioningTargetClear={noop}
-      onAudioStemSeparationTargetClear={noop}
     />,
   );
 }
@@ -68,14 +66,12 @@ describe("ChatContextChips", () => {
         audioTarget={null}
         audioInpaintTarget={null}
         audioReferenceConditioningTarget={null}
-        audioStemSeparationTarget={null}
         audioTrack={null}
         tracks={[]}
         onDismissContextRef={onDismiss}
         onAudioTargetClear={noop}
         onAudioInpaintTargetClear={noop}
         onAudioReferenceConditioningTargetClear={noop}
-        onAudioStemSeparationTargetClear={noop}
       />,
     );
 

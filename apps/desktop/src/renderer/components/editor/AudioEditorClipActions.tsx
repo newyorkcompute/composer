@@ -1,6 +1,8 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { cancelTrackedMusicRequest } from "@/lib/music/music-request-tracker";
+import { useStemProgress } from "@/lib/stems/stem-progress";
 
 interface AudioEditorClipActionsProps {
   tempoToggle: "original" | "match" | null;
@@ -9,7 +11,6 @@ interface AudioEditorClipActionsProps {
   onRegenerateSelection?: () => void;
   canUseAsReference: boolean;
   onUseAsReference?: () => void;
-  canSeparateStems: boolean;
   onSeparateStems?: () => void;
   canEditPlan: boolean;
   onEditPlan?: () => void;
@@ -25,6 +26,8 @@ type ClipAction = {
 export function AudioEditorClipActions(props: AudioEditorClipActionsProps) {
   const tempoLabel =
     props.tempoToggle === "match" ? "Match project tempo" : "Original speed";
+  const stemProgress = useStemProgress();
+  const stemLabel = stemProgress ? "Stop splitting" : "Separate stems";
   const actions: ClipAction[] = [
     {
       enabled: props.tempoToggle !== null,
@@ -51,10 +54,12 @@ export function AudioEditorClipActions(props: AudioEditorClipActionsProps) {
       ariaLabel: "Edit composition plan in Composer",
     },
     {
-      enabled: props.canSeparateStems,
-      onClick: props.onSeparateStems,
-      label: "Separate stems",
-      ariaLabel: "Separate stems in Composer",
+      enabled: props.onSeparateStems !== undefined,
+      onClick: stemProgress
+        ? () => cancelTrackedMusicRequest(stemProgress.requestId)
+        : props.onSeparateStems,
+      label: stemLabel,
+      ariaLabel: stemLabel,
     },
   ];
 

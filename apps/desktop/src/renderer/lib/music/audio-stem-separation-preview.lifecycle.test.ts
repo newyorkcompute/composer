@@ -30,6 +30,7 @@ describe("stem separation preview lifecycle", () => {
   const preview = buildAudioStemSeparationPreviewResult({
     project,
     sourceClip: clip,
+    splitBy: "elevenlabs",
     clientRequestId: "00000000-0000-4000-8000-000000000001",
     separation: {
       clientRequestId: "00000000-0000-4000-8000-000000000001",

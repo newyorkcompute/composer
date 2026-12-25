@@ -10,7 +10,6 @@ import {
 import type { AgentContextRef } from "../../shared/agent-chat";
 import type { StoredChat } from "../../shared/chat-file";
 import { hasCost, NO_COST, type SessionCost } from "../../shared/session-cost";
-import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
 import { dispatchAndRender } from "@/hooks/dispatch-and-render";
 import { buildCompactProjectContext } from "@/lib/agent/context";
@@ -51,7 +50,6 @@ export interface ComposerChatHelpers {
 }
 
 export interface UseComposerChatOptions {
-  getAudioStemSeparationTarget?: () => AudioStemSeparationTarget | null;
   getAudioReferenceConditioningTarget?: () => AudioReferenceConditioningTarget | null;
 }
 
@@ -63,16 +61,9 @@ export function useComposerChat(
   options: UseComposerChatOptions = {},
 ): ComposerChatHelpers {
   const { store, dispatch, projectGeneration } = useProjectStore();
-  const getAudioStemSeparationTargetRef = useRef(
-    options.getAudioStemSeparationTarget,
-  );
   const getAudioReferenceConditioningTargetRef = useRef(
     options.getAudioReferenceConditioningTarget,
   );
-  useLayoutEffect(() => {
-    getAudioStemSeparationTargetRef.current =
-      options.getAudioStemSeparationTarget;
-  });
   useLayoutEffect(() => {
     getAudioReferenceConditioningTargetRef.current =
       options.getAudioReferenceConditioningTarget;
@@ -118,8 +109,6 @@ export function useComposerChat(
             dispatchAndRender(dispatch, action);
           },
           getProjectGeneration: () => generationRef.current,
-          getAudioStemSeparationTarget: () =>
-            getAudioStemSeparationTargetRef.current?.() ?? null,
           getAudioReferenceConditioningTarget: () =>
             getAudioReferenceConditioningTargetRef.current?.() ?? null,
         };

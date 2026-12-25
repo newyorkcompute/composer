@@ -9,7 +9,6 @@ import { useChatPanelViewModel } from "@/hooks/useChatPanelViewModel";
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { AudioInpaintTarget } from "@/lib/music/audio-inpaint-preview";
 import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-reference-conditioning-preview";
-import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { ChatRequest } from "@/lib/agent/chat-request";
 import { useAgentAvailability } from "@/hooks/useAgentAvailability";
 import { useDictation } from "@/hooks/useDictation";
@@ -35,11 +34,9 @@ export interface ChatPanelProps {
   /** Set when the user chose "Regenerate selection" on an audio clip. */
   audioInpaintTarget?: AudioInpaintTarget | null;
   audioReferenceConditioningTarget?: AudioReferenceConditioningTarget | null;
-  audioStemSeparationTarget?: AudioStemSeparationTarget | null;
   onAudioTargetClear: () => void;
   onAudioInpaintTargetClear: () => void;
   onAudioReferenceConditioningTargetClear: () => void;
-  onAudioStemSeparationTargetClear: () => void;
   /** A message another panel wants sent. */
   chatRequest?: ChatRequest | null;
   onChatRequestHandled?: () => void;
@@ -55,11 +52,9 @@ export const ChatPanel = memo(function ChatPanel({
   audioTarget,
   audioInpaintTarget,
   audioReferenceConditioningTarget,
-  audioStemSeparationTarget,
   onAudioTargetClear,
   onAudioInpaintTargetClear,
   onAudioReferenceConditioningTargetClear,
-  onAudioStemSeparationTargetClear,
   chatRequest,
   onChatRequestHandled,
   planOpenRequest,
@@ -77,11 +72,9 @@ export const ChatPanel = memo(function ChatPanel({
     audioTarget,
     audioInpaintTarget,
     audioReferenceConditioningTarget,
-    audioStemSeparationTarget,
     onAudioTargetClear,
     onAudioInpaintTargetClear,
     onAudioReferenceConditioningTargetClear,
-    onAudioStemSeparationTargetClear,
     planOpenRequest,
     onPlanOpenRequestHandled,
   });
@@ -252,11 +245,9 @@ export const ChatPanel = memo(function ChatPanel({
         audioTarget={audioTarget}
         audioInpaintTarget={audioInpaintTarget}
         audioReferenceConditioningTarget={audioReferenceConditioningTarget}
-        audioStemSeparationTarget={audioStemSeparationTarget}
         audioTrack={viewModel.audioTrack}
         tracks={viewModel.store.committed.tracks}
         referenceConditioningClipName={viewModel.referenceConditioningClip?.name}
-        stemSeparationClipName={viewModel.stemSeparationClip?.name}
         onPromptChange={viewModel.setPrompt}
         onSend={guardedHandleSend}
         onStop={viewModel.stop}
@@ -266,7 +257,6 @@ export const ChatPanel = memo(function ChatPanel({
         onAudioReferenceConditioningTargetClear={
           onAudioReferenceConditioningTargetClear
         }
-        onAudioStemSeparationTargetClear={onAudioStemSeparationTargetClear}
         cost={viewModel.cost}
         modelPicker={
           <ModelPicker
