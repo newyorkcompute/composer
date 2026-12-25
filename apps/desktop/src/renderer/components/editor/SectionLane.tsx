@@ -246,12 +246,9 @@ export function SectionLane() {
     });
   };
 
-  const removeSection = useCallback(
-    (sectionId: SectionId) => {
-      dispatch({ type: "REMOVE_SECTION", sectionId });
-    },
-    [dispatch],
-  );
+  const removeSection = (sectionId: SectionId) => {
+    dispatch({ type: "REMOVE_SECTION", sectionId });
+  };
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -284,12 +281,12 @@ export function SectionLane() {
       }
 
       event.preventDefault();
-      removeSection(selectedSection!.id);
+      dispatch({ type: "REMOVE_SECTION", sectionId: selectedSection!.id });
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [editingSectionId, project, removeSection]);
+  }, [dispatch, editingSectionId, project]);
 
   const startRename = (section: Section) => {
     skipMenuFinalFocusRef.current = true;
