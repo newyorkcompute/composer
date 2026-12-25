@@ -190,6 +190,8 @@ export function buildClipEnvelopeAutomation(
 }
 
 export type SplitClipEnvelope = ClipEnvelopeParams & {
+  fadeInBeats: number;
+  fadeOutBeats: number;
   fadeInOffsetBeats: number;
   fadeOutOffsetBeats: number;
   fadeOutAnchorBeats: number;

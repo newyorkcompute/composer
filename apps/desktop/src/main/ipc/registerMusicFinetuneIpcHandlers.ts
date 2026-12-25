@@ -3,11 +3,11 @@ import { ipcMain } from "electron";
 import {
   isMusicGenerationError,
   MusicCancelledError,
-  MusicNotConfiguredError,
 } from "@composer/ai-music/errors";
 import {
   createMusicFinetuneCreateCancelledEnvelope,
   createMusicFinetuneCreateConfirmationRequiredEnvelope,
+  createMusicFinetuneProviderFailureEnvelope,
   isFinetuneProfileNotFoundFailure,
   isMusicFinetuneProviderFailureEnvelope,
   musicFinetuneClearSelectionRequestSchema,
@@ -24,6 +24,14 @@ import { MusicRequestRegistry } from "../music-request-registry";
 import type { TrustedWindow } from "./trusted-window";
 
 const defaultFinetuneRequestRegistry = new MusicRequestRegistry();
+
+/** The provider's own failures go back as an answer. Anything else is thrown. */
+function toFinetuneFailure(error: unknown) {
+  if (!isMusicGenerationError(error)) throw error;
+  return createMusicFinetuneProviderFailureEnvelope(error.message, {
+    requestId: error.requestId,
+  });
+}
 
 function parseFinetuneRequestId(requestId: unknown): string {
   return musicRequestIdSchema.parse(requestId);
@@ -70,7 +78,7 @@ export function registerMusicFinetuneIpcHandlers(
   ipcMain.handle(
     IPC_CHANNELS.musicFinetuneCreate,
     async (event, input: unknown) => {
-      trustedWindow(event);
+      const parent = trustedWindow(event);
       const request = musicFinetuneCreateRequestSchema.parse(input);
       const signal = registry.register(request.requestId);
       try {
@@ -78,12 +86,8 @@ export function registerMusicFinetuneIpcHandlers(
           return createMusicFinetuneCreateConfirmationRequiredEnvelope();
         }
 
-        const parent = trustedWindow(event);
         const trainingFiles = await pickFinetuneTrainingFiles(parent, { signal });
-        if (signal.aborted) {
-          return createMusicFinetuneCreateCancelledEnvelope();
-        }
-        if (trainingFiles === null) {
+        if (signal.aborted || trainingFiles === null) {
           return createMusicFinetuneCreateCancelledEnvelope();
         }
 
@@ -98,17 +102,7 @@ export function registerMusicFinetuneIpcHandlers(
         if (error instanceof MusicCancelledError) {
           return createMusicFinetuneCreateCancelledEnvelope();
         }
-        if (error instanceof MusicNotConfiguredError) {
-          throw error;
-        }
-        if (isMusicGenerationError(error)) {
-          return {
-            kind: "music-finetune-provider-failure" as const,
-            message: error.message,
-            requestId: error.requestId,
-          };
-        }
-        throw error;
+        return toFinetuneFailure(error);
       } finally {
         registry.release(request.requestId);
       }
@@ -154,7 +148,7 @@ export function registerMusicFinetuneIpcHandlers(
       }
       if (isMusicFinetuneProviderFailureEnvelope(owned)) {
         if (isFinetuneProfileNotFoundFailure(owned)) {
-          await selectionService.clearSelectionIfDeleted(trimmedId);
+          await selectionService.clearSelectionIfMatches(trimmedId);
           selectionService.invalidateVerification(trimmedId);
           return { deleted: true };
         }
@@ -168,7 +162,7 @@ export function registerMusicFinetuneIpcHandlers(
       if (isMusicFinetuneProviderFailureEnvelope(outcome)) {
         return outcome;
       }
-      await selectionService.clearSelectionIfDeleted(trimmedId);
+      await selectionService.clearSelectionIfMatches(trimmedId);
       selectionService.invalidateVerification(trimmedId);
       return outcome;
     },
@@ -186,17 +180,7 @@ export function registerMusicFinetuneIpcHandlers(
       try {
         return await selectionService.setSelection(input);
       } catch (error) {
-        if (error instanceof MusicNotConfiguredError) {
-          throw error;
-        }
-        if (isMusicGenerationError(error)) {
-          return {
-            kind: "music-finetune-provider-failure" as const,
-            message: error.message,
-            requestId: error.requestId,
-          };
-        }
-        throw error;
+        return toFinetuneFailure(error);
       }
     },
   );

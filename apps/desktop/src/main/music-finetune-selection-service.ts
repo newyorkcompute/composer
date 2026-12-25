@@ -169,34 +169,17 @@ export class MusicFinetuneSelectionService {
     return this.readCurrentSelectionIfUnchanged(requestedId);
   }
 
-  async clearSelectionIfDeleted(finetuneId: string): Promise<void> {
-    await this.clearSelectionIfMatches(finetuneId);
-  }
-
-  async reconcileSelectionAfterSuccessfulList(): Promise<boolean> {
+  async reconcileSelectionAfterSuccessfulList(): Promise<void> {
     await this.waitForMutations();
     const selection = await this.store.get();
-    if (!selection) {
-      return false;
-    }
+    if (!selection) return;
 
     const profile = await this.finetuneService.getFinetune(selection.finetuneId);
-    if (profile instanceof MusicCancelledError) {
-      return false;
-    }
+    if (profile instanceof MusicCancelledError) return;
     if (isMusicFinetuneProviderFailureEnvelope(profile)) {
-      if (!isFinetuneProfileNotFoundFailure(profile)) {
-        return false;
-      }
-      return this.enqueueMutation(async () => {
-        const current = await this.store.get();
-        if (current?.finetuneId !== selection.finetuneId) {
-          return false;
-        }
-        this.verificationCache.delete(selection.finetuneId);
-        await this.store.clear();
-        return true;
-      });
+      if (!isFinetuneProfileNotFoundFailure(profile)) return;
+      await this.clearSelectionIfMatches(selection.finetuneId);
+      return;
     }
 
     if (isMusicFinetuneSelectable(profile)) {
@@ -207,7 +190,6 @@ export class MusicFinetuneSelectionService {
     } else {
       this.verificationCache.delete(selection.finetuneId);
     }
-    return false;
   }
 
   async assertOwnedProfile(

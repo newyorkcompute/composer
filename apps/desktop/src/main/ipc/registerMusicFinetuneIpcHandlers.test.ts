@@ -38,7 +38,6 @@ describe("registerMusicFinetuneIpcHandlers", () => {
     setSelection: vi.fn(),
     clearSelection: vi.fn(),
     clearSelectionIfMatches: vi.fn(),
-    clearSelectionIfDeleted: vi.fn(),
     assertOwnedProfile: vi.fn(),
     invalidateVerification: vi.fn(),
   };
@@ -148,7 +147,7 @@ describe("registerMusicFinetuneIpcHandlers", () => {
     const outcome = await deleteHandler({}, "ft_missing");
     expect(outcome).toEqual({ deleted: true });
     expect(finetuneService.deleteFinetune).not.toHaveBeenCalled();
-    expect(selectionService.clearSelectionIfDeleted).toHaveBeenCalledWith(
+    expect(selectionService.clearSelectionIfMatches).toHaveBeenCalledWith(
       "ft_missing",
     );
     expect(selectionService.invalidateVerification).toHaveBeenCalledWith(
@@ -167,7 +166,7 @@ describe("registerMusicFinetuneIpcHandlers", () => {
     const outcome = await deleteHandler({}, "ft_forbidden");
     expect(outcome).toMatchObject({ httpStatus: 403 });
     expect(finetuneService.deleteFinetune).not.toHaveBeenCalled();
-    expect(selectionService.clearSelectionIfDeleted).not.toHaveBeenCalled();
+    expect(selectionService.clearSelectionIfMatches).not.toHaveBeenCalled();
   });
 
   it("clears selection when delete returns idempotent success", async () => {
@@ -187,7 +186,7 @@ describe("registerMusicFinetuneIpcHandlers", () => {
 
     const outcome = await deleteHandler({}, "ft_owned");
     expect(outcome).toEqual({ deleted: true });
-    expect(selectionService.clearSelectionIfDeleted).toHaveBeenCalledWith(
+    expect(selectionService.clearSelectionIfMatches).toHaveBeenCalledWith(
       "ft_owned",
     );
   });

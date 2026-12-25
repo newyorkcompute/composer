@@ -792,15 +792,7 @@ describe("scheduleAudioEvents stretch integration", () => {
     const live = buildLiveAudioClipSchedule(stretchClip, liveEvent!, 0.5);
     const bounceEvent = schedule.audioEvents[0]!;
 
-    expect(timingWithinLiveBounceParity(live.timing, {
-      sourceOffsetSeconds: bounceEvent.sourceOffsetSeconds,
-      sourceDurationSeconds: bounceEvent.sourceDurationSeconds,
-      requestedOutputDurationSeconds: bounceEvent.requestedOutputDurationSeconds,
-      outputDurationSeconds: bounceEvent.outputDurationSeconds,
-      playbackRate: bounceEvent.playbackRate,
-      playbackRateLimited: bounceEvent.playbackRateLimited,
-      isReversed: bounceEvent.isReversed,
-    })).toBe(true);
+    expect(timingWithinLiveBounceParity(live.timing, bounceEvent)).toBe(true);
     expect(playerStarts[0]?.args).toEqual([
       0,
       bounceEvent.sourceOffsetSeconds / bounceEvent.playbackRate,
