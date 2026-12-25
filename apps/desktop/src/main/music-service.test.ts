@@ -13,8 +13,6 @@ import {
 import {
   collectMusicStream,
   draftCompositionPlan,
-  generateMusic,
-  generateMusicDetailed,
   composeMusicWithDetailedStream,
   generateMusicWithDetailedStream,
   generateMusicWithReference,
@@ -77,13 +75,6 @@ function streamFromChunks(chunks: Uint8Array[]): ReadableStream<Uint8Array> {
       index += 1;
     },
   });
-}
-
-function musicResponse(
-  chunks: Uint8Array[],
-  status = 200,
-): Response {
-  return new Response(streamFromChunks(chunks), { status });
 }
 
 function musicErrorResponse(
@@ -202,14 +193,20 @@ describe("collectMusicStream", () => {
   });
 });
 
-describe("generateMusic", () => {
+async function generateAudio(
+  ...args: Parameters<typeof generateMusicWithDetailedStream>
+): Promise<Uint8Array> {
+  return (await generateMusicWithDetailedStream(...args)).audio;
+}
+
+describe("generateMusicWithDetailedStream requests", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
   it("throws when the API key is missing", async () => {
     await expect(
-      generateMusic(
+      generateAudio(
         {
           prompt: "Ambient pads",
           musicLengthMs: 5000,
@@ -221,12 +218,12 @@ describe("generateMusic", () => {
     ).rejects.toBeInstanceOf(MusicNotConfiguredError);
   });
 
-  it("calls ElevenLabs with music_v2_5 options on the raw compose path", async () => {
+  it("sends the prompt, trimmed, with the API key", async () => {
     const fetchMusic = vi.fn().mockResolvedValue(
-      musicResponse([Uint8Array.from([9, 8, 7])]),
+      detailedMusicStreamResponse(Uint8Array.from([9, 8, 7])),
     );
 
-    const data = await generateMusic(
+    const data = await generateAudio(
       {
         prompt: "  Warm lo-fi beat  ",
         musicLengthMs: 10000,
@@ -241,9 +238,7 @@ describe("generateMusic", () => {
 
     expect(fetchMusic).toHaveBeenCalledOnce();
     const [url, options] = fetchMusic.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe(
-      "https://api.elevenlabs.io/v1/music?output_format=mp3_48000_192",
-    );
+    expect(url).toBe(DETAILED_STREAM_URL);
     expect(options).toMatchObject({
       method: "POST",
       headers: {
@@ -252,31 +247,27 @@ describe("generateMusic", () => {
       },
     });
     const requestBody = JSON.parse(String(options.body)) as Record<string, unknown>;
-    expect(requestBody).toEqual({
+    expect(requestBody).toMatchObject({
       prompt: "Warm lo-fi beat",
       music_length_ms: 10000,
       model_id: "music_v2_5",
       force_instrumental: true,
     });
     expect(requestBody).not.toHaveProperty("composition_plan");
-    expect(requestBody).not.toHaveProperty("with_timestamps");
     expect(data).toEqual(Uint8Array.from([9, 8, 7]));
   });
 
-  it("returns bounded provider metadata and client request id from generateMusicDetailed", async () => {
+  it("returns bounded provider metadata and client request id", async () => {
     const fetchMusic = vi.fn().mockResolvedValue(
-      new Response(streamFromChunks([Uint8Array.from([9, 8, 7])]), {
-        status: 200,
-        headers: {
-          "request-id": "req-123",
-          "x-trace-id": "trace-456",
-          "song-id": "song-789",
-          authorization: "Bearer secret",
-        },
+      detailedMusicStreamResponse(Uint8Array.from([9, 8, 7]), [], 200, {
+        "request-id": "req-123",
+        "x-trace-id": "trace-456",
+        "song-id": "song-789",
+        authorization: "Bearer secret",
       }),
     );
 
-    const result = await generateMusicDetailed(
+    const result = await generateMusicWithDetailedStream(
       {
         prompt: "Warm lo-fi beat",
         musicLengthMs: 10000,
@@ -310,10 +301,10 @@ describe("generateMusic", () => {
       },
     ]);
     const fetchMusic = vi.fn().mockResolvedValue(
-      musicResponse([Uint8Array.from([1])]),
+      detailedMusicStreamResponse(Uint8Array.from([1])),
     );
 
-    const result = await generateMusicDetailed(
+    const result = await generateMusicWithDetailedStream(
       {
         compositionPlan: plan,
         projectGeneration: 0,
@@ -335,10 +326,10 @@ describe("generateMusic", () => {
 
   it("sends force_instrumental false when forceInstrumental is false", async () => {
     const fetchMusic = vi.fn().mockResolvedValue(
-      musicResponse([Uint8Array.from([1])]),
+      detailedMusicStreamResponse(Uint8Array.from([1])),
     );
 
-    await generateMusic(
+    await generateAudio(
       {
         prompt: "Vocal hook",
         musicLengthMs: 5000,
@@ -371,7 +362,7 @@ describe("generateMusic", () => {
     );
 
     await expect(
-      generateMusic(
+      generateAudio(
         {
           prompt: "A song like The Beatles",
           musicLengthMs: 8000,
@@ -398,7 +389,7 @@ describe("generateMusic", () => {
     );
 
     await expect(
-      generateMusic(
+      generateAudio(
         {
           prompt: "Copy a famous funk band",
           musicLengthMs: 8000,
@@ -423,7 +414,7 @@ describe("generateMusic", () => {
     );
 
     await expect(
-      generateMusic(
+      generateAudio(
         {
           prompt: "Invalid prompt",
           musicLengthMs: 8000,
@@ -453,10 +444,10 @@ describe("generateMusic", () => {
           headers: { "retry-after": "2" },
         }),
       )
-      .mockResolvedValue(musicResponse([Uint8Array.from([1])]));
+      .mockResolvedValue(detailedMusicStreamResponse(Uint8Array.from([1])));
 
     const sleep = vi.fn().mockResolvedValue(undefined);
-    const data = await generateMusic(
+    const data = await generateAudio(
       {
         prompt: "Driving techno",
         musicLengthMs: 8000,
@@ -487,18 +478,15 @@ describe("generateMusic", () => {
         ),
       )
       .mockResolvedValueOnce(
-        new Response(streamFromChunks([Uint8Array.from([1])]), {
-          status: 200,
-          headers: {
-            "request-id": "req-success",
-            "x-trace-id": "trace-success",
-            "song-id": "song-success",
-          },
+        detailedMusicStreamResponse(Uint8Array.from([1]), [], 200, {
+          "request-id": "req-success",
+          "x-trace-id": "trace-success",
+          "song-id": "song-success",
         }),
       );
 
     const sleep = vi.fn().mockResolvedValue(undefined);
-    const result = await generateMusicDetailed(
+    const result = await generateMusicWithDetailedStream(
       {
         prompt: "Driving techno",
         musicLengthMs: 8000,
@@ -528,7 +516,7 @@ describe("generateMusic", () => {
   it("does not retry paid compose on 503 or network failures", async () => {
     const fetchMusic = vi.fn().mockResolvedValue(musicErrorResponse(503));
     await expect(
-      generateMusic(
+      generateAudio(
         {
           prompt: "Driving techno",
           musicLengthMs: 8000,
@@ -550,7 +538,7 @@ describe("generateMusic", () => {
       .fn()
       .mockRejectedValue(new TypeError("fetch failed"));
     await expect(
-      generateMusic(
+      generateAudio(
         {
           prompt: "Driving techno",
           musicLengthMs: 8000,
@@ -583,7 +571,7 @@ describe("generateMusic", () => {
     const sleep = vi.fn().mockResolvedValue(undefined);
 
     await expect(
-      generateMusic(
+      generateAudio(
         {
           prompt: "Driving techno",
           musicLengthMs: 8000,
@@ -628,7 +616,7 @@ describe("generateMusic", () => {
     );
 
     await expect(
-      generateMusic(
+      generateAudio(
         {
           prompt: "Beatles-style intro",
           musicLengthMs: 8000,
@@ -671,7 +659,7 @@ describe("generateMusic", () => {
     });
 
     await expect(
-      generateMusic(
+      generateAudio(
         {
           prompt: "Driving techno",
           musicLengthMs: 8000,
@@ -704,7 +692,7 @@ describe("generateMusic", () => {
     });
 
     await expect(
-      generateMusic(
+      generateAudio(
         {
           prompt: "Driving techno",
           musicLengthMs: 8000,
@@ -736,7 +724,7 @@ describe("generateMusic", () => {
     });
 
     await expect(
-      generateMusic(
+      generateAudio(
         {
           prompt: "Beatles-style beat",
           musicLengthMs: 8000,
@@ -769,7 +757,7 @@ describe("generateMusic", () => {
         ),
       );
 
-      const promise = generateMusic(
+      const promise = generateAudio(
         {
           prompt: "Beatles-style beat",
           musicLengthMs: 8000,
@@ -805,7 +793,7 @@ describe("generateMusic", () => {
       },
     } as unknown as Response);
 
-    const promise = generateMusic(
+    const promise = generateAudio(
       {
         prompt: "Beatles-style beat",
         musicLengthMs: 8000,
@@ -837,7 +825,7 @@ describe("generateMusic", () => {
     );
 
     await expect(
-      generateMusic(
+      generateAudio(
         {
           prompt: "Beatles-style intro",
           musicLengthMs: 8000,
@@ -864,10 +852,10 @@ describe("generateMusic", () => {
       .mockResolvedValueOnce(
         musicErrorResponse(429, {}, { "retry-after": "0" }),
       )
-      .mockResolvedValue(musicResponse([Uint8Array.from([1])]));
+      .mockResolvedValue(detailedMusicStreamResponse(Uint8Array.from([1])));
     const sleep = vi.fn();
 
-    const data = await generateMusic(
+    const data = await generateAudio(
       {
         prompt: "Driving techno",
         musicLengthMs: 8000,
@@ -895,7 +883,7 @@ describe("generateMusic", () => {
     });
 
     await expect(
-      generateMusic(
+      generateAudio(
         {
           prompt: "Driving techno",
           musicLengthMs: 8000,
@@ -918,10 +906,10 @@ describe("generateMusic", () => {
 
   it("sends composition_plan without music_length_ms for plan-based requests", async () => {
     const fetchMusic = vi.fn().mockResolvedValue(
-      musicResponse([Uint8Array.from([4, 5, 6])]),
+      detailedMusicStreamResponse(Uint8Array.from([4, 5, 6])),
     );
 
-    const data = await generateMusic(
+    const data = await generateAudio(
       {
         compositionPlan: createGenerationCompositionPlan([
           {
@@ -950,7 +938,7 @@ describe("generateMusic", () => {
     expect(fetchMusic).toHaveBeenCalledOnce();
     const [, options] = fetchMusic.mock.calls[0] as [string, RequestInit];
     const requestBody = JSON.parse(String(options.body)) as Record<string, unknown>;
-    expect(requestBody).toEqual({
+    expect(requestBody).toMatchObject({
       store_for_inpainting: true,
       composition_plan: {
         chunks: [
@@ -983,7 +971,7 @@ describe("generateMusic", () => {
     const fetchMusic = vi.fn();
 
     await expect(
-      generateMusic(
+      generateAudio(
         {
           prompt: "Warm pads",
           musicLengthMs: 5000,
@@ -1003,10 +991,10 @@ describe("generateMusic", () => {
   it("throws MusicCancelledError when the external signal aborts during body read", async () => {
     const controller = new AbortController();
     const fetchMusic = vi.fn().mockResolvedValue(
-      musicResponse([Uint8Array.from([1, 2, 3])]),
+      detailedMusicStreamResponse(Uint8Array.from([1, 2, 3])),
     );
 
-    const promise = generateMusic(
+    const promise = generateAudio(
       {
         prompt: "Warm pads",
         musicLengthMs: 5000,
@@ -1027,10 +1015,10 @@ describe("generateMusic", () => {
   it("throws MusicCancelledError when aborted after stream completion before returning bytes", async () => {
     const controller = new AbortController();
     const fetchMusic = vi.fn().mockResolvedValue(
-      musicResponse([Uint8Array.from([1, 2, 3])]),
+      detailedMusicStreamResponse(Uint8Array.from([1, 2, 3])),
     );
 
-    const promise = generateMusic(
+    const promise = generateAudio(
       {
         prompt: "Warm pads",
         musicLengthMs: 5000,
@@ -2760,38 +2748,6 @@ describe("selected finetune injection", () => {
     strength: 0.65,
   };
 
-  it("includes finetune fields in raw prompt compose requests and metadata", async () => {
-    const fetchMusic = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      const body = JSON.parse(String(init?.body));
-      expect(body).toMatchObject({
-        prompt: "Warm lo-fi beat",
-        finetune_id: "ft_123",
-        finetune_strength: 0.65,
-      });
-      return musicResponse([Uint8Array.from([9, 8, 7])]);
-    });
-
-    const result = await generateMusicDetailed(
-      {
-        prompt: "Warm lo-fi beat",
-        musicLengthMs: 10_000,
-        projectGeneration: 0,
-        requestId: REQUEST_ID,
-      },
-      {
-        env: { ELEVENLABS_API_KEY: "test-key" },
-        fetch: fetchMusic as typeof fetch,
-        selectedFinetune: SELECTED_FINETUNE,
-      },
-    );
-
-    expect(result.metadata).toMatchObject({
-      finetuneId: "ft_123",
-      finetuneStrength: 0.65,
-    });
-    expect(fetchMusic).toHaveBeenCalledOnce();
-  });
-
   it("includes finetune fields in composition-plan compose requests and metadata", async () => {
     const plan = createGenerationCompositionPlan([
       {
@@ -2809,10 +2765,10 @@ describe("selected finetune injection", () => {
       });
       expect(body.composition_plan).toBeDefined();
       expect(body.prompt).toBeUndefined();
-      return musicResponse([Uint8Array.from([1])]);
+      return detailedMusicStreamResponse(Uint8Array.from([1]));
     });
 
-    const result = await generateMusicDetailed(
+    const result = await generateMusicWithDetailedStream(
       {
         compositionPlan: plan,
         projectGeneration: 0,

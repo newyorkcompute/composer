@@ -870,84 +870,6 @@ function redactMusicGenerationError(
   );
 }
 
-async function composeMusicFromPrompt(
-  parsed: Extract<MusicGenerationRequest, { prompt: string }>,
-  deps: MusicServiceDeps,
-): Promise<MusicGenerationResult> {
-  const apiKey = requireApiKey(deps);
-
-  const fetchMusic = deps.fetch ?? fetch;
-  const now = deps.now ?? Date.now;
-  const deadlineMs =
-    now() + calculateComposeTimeoutMs(getComposeAudioDurationMs(parsed));
-
-  const requestBody = applySelectedFinetuneToBody(
-    {
-      prompt: parsed.prompt,
-      music_length_ms: parsed.musicLengthMs,
-      model_id: ELEVENLABS_MUSIC_MODEL_ID,
-      force_instrumental: parsed.forceInstrumental ?? true,
-    },
-    deps,
-  );
-
-  let disposeResponseAbort = () => {};
-
-  try {
-    const { response, abort } = await fetchMusicWithRetries(
-      `${ELEVENLABS_MUSIC_URL}?output_format=${ELEVENLABS_MUSIC_OUTPUT_FORMAT}`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "xi-api-key": apiKey,
-        },
-        body: JSON.stringify(requestBody),
-      },
-      {
-        mode: "compose",
-        externalSignal: deps.signal,
-        deadlineMs,
-        fetchMusic,
-        retryDelayDeps: deps.retryDelayDeps,
-        sleep: deps.sleep,
-        now,
-      },
-    );
-    disposeResponseAbort = abort.dispose;
-
-    if (!response.body) {
-      throw new MusicGenerationError(
-        "ElevenLabs returned an empty music response.",
-      );
-    }
-
-    const audio = await collectMusicStream(response.body, MAX_IMPORT_FILE_BYTES, {
-      signal: abort.signal,
-      externalSignal: deps.signal,
-    });
-
-    const responseMetadata = extractMusicGenerationResponseMetadata(
-      response.headers,
-    );
-    const metadata: MusicGenerationSuccessMetadata = applySelectedFinetuneToMetadata(
-      {
-        clientRequestId: parsed.requestId,
-        generationMode: "prompt",
-        providerPrompt: parsed.prompt,
-        ...responseMetadata,
-      },
-      deps,
-    );
-
-    return { audio, metadata };
-  } catch (error) {
-    rethrowMusicServiceError(error, deps.signal);
-  } finally {
-    disposeResponseAbort();
-  }
-}
-
 /** Longest prompt ElevenLabs accepts, with any lyrics. */
 const MAX_ELEVENLABS_PROMPT_LENGTH = 4_100;
 
@@ -1163,35 +1085,6 @@ export async function generateMusicWithDetailedStream(
     deps,
     deadlineMs,
   );
-}
-
-export async function generateMusicDetailed(
-  request: MusicGenerationRequest,
-  deps: MusicServiceDeps = {},
-): Promise<MusicGenerationResult> {
-  const parsed = musicGenerationRequestSchema.parse(request);
-
-  if ("compositionPlan" in parsed) {
-    return composeMusicFromPlan(
-      parsed.compositionPlan,
-      {
-        clientRequestId: parsed.requestId,
-        generationMode: "compositionPlan",
-        submittedCompositionPlan: parsed.compositionPlan,
-      },
-      deps,
-    );
-  }
-
-  return composeMusicFromPrompt(parsed, deps);
-}
-
-export async function generateMusic(
-  request: MusicGenerationRequest,
-  deps: MusicServiceDeps = {},
-): Promise<Uint8Array> {
-  const result = await generateMusicDetailed(request, deps);
-  return result.audio;
 }
 
 export interface MusicStemSeparationResult {
