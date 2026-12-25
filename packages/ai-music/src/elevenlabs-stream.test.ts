@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { MusicCancelledError } from "@composer/ai-music/errors";
+import { MusicCancelledError } from "./errors";
 import { createGenerationCompositionPlan } from "@composer/song/composition-plan";
 import {
   MAX_DETAILED_STREAM_BASE64_CHUNK_CHARS,
   MAX_DETAILED_STREAM_JSON_CHARS,
   MAX_DETAILED_STREAM_LINE_BYTES,
-} from "@composer/desktop/shared/music-detailed-stream-constants";
+} from "./elevenlabs-stream-limits";
 import { MAX_DETAILED_STREAM_WAVEFORM_SAMPLES } from "@composer/song/music-generation-provenance";
 import {
   consumeDetailedMusicStream,
@@ -13,7 +13,7 @@ import {
   encodeNdjsonEvent,
   encodeSseFrame,
   mergeDetailedStreamProviderSongId,
-} from "./music-detailed-stream-parser";
+} from "./elevenlabs-stream";
 
 function splitEvery(value: string, size: number): Uint8Array[] {
   const chunks: Uint8Array[] = [];
@@ -59,7 +59,7 @@ function feedString(
   }
 }
 
-describe("music-detailed-stream-parser", () => {
+describe("elevenlabs-stream", () => {
   it("parses fragmented SSE frames with CRLF, comments, multiline data, and UTF-8 splits", () => {
     const plan = createGenerationCompositionPlan([
       {

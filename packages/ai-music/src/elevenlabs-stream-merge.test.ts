@@ -4,14 +4,14 @@ import {
   MAX_SONG_METADATA_GENRE_COUNT,
   MAX_SONG_METADATA_LANGUAGE_COUNT,
 } from "@composer/song/music-generation-provenance";
-import { MAX_DETAILED_STREAM_WORD_TIMESTAMPS } from "./music-detailed-stream-constants";
+import { MAX_DETAILED_STREAM_WORD_TIMESTAMPS } from "./elevenlabs-stream-limits";
 import {
   mergeStreamSongMetadata,
   mergeStreamWaveformVisual,
   mergeStreamWordTimestamps,
-} from "./music-detailed-stream-merge";
+} from "./elevenlabs-stream-merge";
 
-describe("music-detailed-stream-merge", () => {
+describe("elevenlabs-stream-merge", () => {
   it("caps and dedupes genres and languages across repeated metadata events", () => {
     let metadata = mergeStreamSongMetadata(undefined, {
       title: "First Title",

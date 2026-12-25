@@ -1,7 +1,8 @@
-import {
-  MUSIC_RECEIVING_AUDIO_PROGRESS_MIN_BYTES,
-  MUSIC_RECEIVING_AUDIO_PROGRESS_MIN_INTERVAL_MS,
-} from "./music-detailed-stream-constants";
+/** Minimum decoded-byte delta before emitting another receiving-audio progress event. */
+const MUSIC_RECEIVING_AUDIO_PROGRESS_MIN_BYTES = 256 * 1024;
+
+/** Minimum elapsed time before emitting another receiving-audio progress event. */
+const MUSIC_RECEIVING_AUDIO_PROGRESS_MIN_INTERVAL_MS = 200;
 
 export type ReceivingAudioProgressMetrics = {
   audioChunkCount: number;

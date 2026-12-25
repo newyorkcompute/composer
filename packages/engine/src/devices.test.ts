@@ -56,7 +56,8 @@ const wasm = new WebAssembly.Module(
 );
 
 /** What the browser's engine makes of the same sound, from `FROM_SECONDS` of the song on. */
-function renderInBrowser({ type, settings }: EngineDevice, dry: readonly Float32Array[]) {
+function renderInBrowser(type: EffectType, dry: readonly Float32Array[]) {
+  const settings = SETTINGS[type];
   const voice = new EffectVoices(wasm).start(type, SAMPLE_RATE);
   if (["chorus", "flanger", "tremolo", "phaser"].includes(type)) voice.moveTo(settings[0]! * FROM_SECONDS);
   const wet = dry.map(({ length }) => new Float32Array(length));
@@ -82,7 +83,7 @@ it.each(EFFECT_TYPES)(
     const options = { audio, fromSeconds: FROM_SECONDS, seconds };
     const dry = renderSong(withDevices(), options);
     const wet = renderSong(withDevices(device(type)), options);
-    const expected = renderInBrowser(device(type), dry);
+    const expected = renderInBrowser(type, dry);
     const end = Math.floor((seconds * SAMPLE_RATE) / BLOCK_FRAMES) * BLOCK_FRAMES;
     for (const side of [0, 1] as const) {
       expect(largestDifference(wet[side], dry[side], SETTLED, end)).toBeGreaterThan(0.01);
@@ -157,6 +158,54 @@ it("puts a moving device at its place in the song each time a cycle starts over"
     expect(left[at + 2 * pass]).toBeCloseTo(left[at]!, 3);
   }
   expect(Math.abs(left[0.95 * pass]! - left[0.5 * pass]!)).toBeGreaterThan(0.01);
+});
+
+/** What `record-devices` in the app recorded from the browser's engine. */
+interface Recording {
+  secondsPerBeat: number;
+  input: string[];
+  devices: { type: EngineDevice["type"]; settings: number[]; output: string[] }[];
+}
+
+const recording: Recording = JSON.parse(
+  fs.readFileSync(new URL("browser-devices.json", import.meta.url), "utf8"),
+);
+const samplesOf = (base64: string) => new Float32Array(Uint8Array.from(Buffer.from(base64, "base64")).buffer);
+
+it.each(recording.devices)("sounds the same as the $type recorded in the browser", (recorded) => {
+  const { secondsPerBeat, input } = recording;
+  const song = { ...withDevices({ id: 1, ...recorded }), secondsPerBeat };
+  const sides = input.map(samplesOf);
+  const seconds = sides[0]!.length / SAMPLE_RATE;
+  const wet = renderSong(song, { audio: setUp(sides), seconds });
+  for (const side of [0, 1] as const) {
+    expect(largestDifference(wet[side], sides[side]!)).toBeGreaterThan(0.02);
+    expect(largestDifference(wet[side], samplesOf(recorded.output[side]!))).toBeLessThan(1e-5);
+  }
+});
+
+it("keeps the echoes of a delay when its time or the tempo changes", () => {
+  const pulse = Float32Array.from({ length: SAMPLE_RATE }, (_, frame) => (frame >= 480 && frame < 960 ? 0.5 : 0));
+  const echoing = (beats: number) => ({
+    ...withDevices({ id: 1, type: "delay" as const, settings: [beats, 0, 1] }),
+    regions: [region({ durationSeconds: 0.1 })],
+  });
+  /** Where the pulse of 10 ms comes back, from the first beat on. */
+  const echoAt = (edited: EngineScore) => {
+    const [left] = renderOffline([
+      ...setUp(pulse),
+      commands.setScore(echoing(0.5)),
+      play(),
+      commands.render(0.1),
+      commands.setScore({ ...edited, revision: 2 }),
+      commands.render(0.5),
+    ]);
+    return (left.findIndex((sample) => sample > 0.4) - START_FRAMES) / SAMPLE_RATE;
+  };
+  expect(echoAt(echoing(0.5))).toBeCloseTo(0.26, 2);
+  expect(echoAt(echoing(0.4))).toBeCloseTo(0.21, 2);
+  expect(echoAt(echoing(0.75))).toBeCloseTo(0.385, 2);
+  expect(echoAt({ ...echoing(0.5), secondsPerBeat: 0.4 })).toBeCloseTo(0.21, 2);
 });
 
 describe("devices that look ahead", () => {

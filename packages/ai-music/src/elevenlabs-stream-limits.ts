@@ -1,4 +1,3 @@
-import { MAX_IMPORT_FILE_BYTES } from "./import-limits";
 import { MAX_PROVIDER_ID_LENGTH, MAX_WORD_TIMESTAMP_COUNT } from "@composer/song/music-generation-provenance";
 
 /** Maximum base64 characters in a single audio chunk event. */
@@ -33,8 +32,8 @@ export const MAX_DETAILED_STREAM_JSON_CHARS = MAX_DETAILED_STREAM_LINE_BYTES;
 /** Maximum total base64 characters across all audio chunk events. */
 export const MAX_DETAILED_STREAM_BASE64_TOTAL_CHARS = 72 * 1024 * 1024;
 
-/** Maximum decoded audio bytes (matches import cap). */
-export const MAX_DETAILED_STREAM_DECODED_AUDIO_BYTES = MAX_IMPORT_FILE_BYTES;
+/** Maximum decoded audio bytes, unless the caller sets its own. */
+export const MAX_DETAILED_STREAM_DECODED_AUDIO_BYTES = 64 * 1024 * 1024;
 
 /** Maximum serialized composition plan JSON characters. */
 export const MAX_DETAILED_STREAM_PLAN_JSON_CHARS = 256 * 1024;
@@ -46,9 +45,3 @@ export const MAX_DETAILED_STREAM_SSE_EVENT_IDS = 1_000;
 
 /** Maximum length of a single SSE event id field. */
 export const MAX_DETAILED_STREAM_SSE_EVENT_ID_LENGTH = MAX_PROVIDER_ID_LENGTH;
-
-/** Minimum decoded-byte delta before emitting another receiving-audio progress event. */
-export const MUSIC_RECEIVING_AUDIO_PROGRESS_MIN_BYTES = 256 * 1024;
-
-/** Minimum elapsed time before emitting another receiving-audio progress event. */
-export const MUSIC_RECEIVING_AUDIO_PROGRESS_MIN_INTERVAL_MS = 200;

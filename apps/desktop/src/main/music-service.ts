@@ -96,7 +96,7 @@ import {
   consumeDetailedMusicStream,
   mergeDetailedStreamProviderSongId,
   type DetailedStreamSongMetadata,
-} from "./music-detailed-stream-parser";
+} from "@composer/ai-music/elevenlabs-stream";
 import type { SongMetadata } from "@composer/song/music-generation-provenance";
 import type { MusicFinetuneSelection } from "@composer/desktop/shared/music-finetune-schema";
 import {
@@ -1095,6 +1095,7 @@ export async function composeMusicWithDetailedStream(
     const accumulator = await consumeDetailedMusicStream(response.body, {
       signal: abort.signal,
       externalSignal: deps.signal,
+      maxDecodedAudioBytes: MAX_IMPORT_FILE_BYTES,
       onEvent: (state) => {
         if (state.providerCompositionPlan && !planReadyEmitted) {
           planReadyEmitted = true;
