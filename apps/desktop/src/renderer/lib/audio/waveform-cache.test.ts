@@ -166,32 +166,40 @@ describe("WaveformCache", () => {
     expect(cache.getStatus("assets/audio/c.wav").state).toBe("ready");
   });
 
-  it("notifies subscribers when entries are evicted", async () => {
+  it("keeps every waveform that is on screen, however many there are", async () => {
+    const paths = ["a", "b", "c", "d"].map((name) => `assets/audio/${name}.wav`);
+    const decodeAudioData = mockDecode();
     const cache = new WaveformCache({
       maxEntries: 1,
-      fetchImpl: mockFetchForPaths({
-        "assets/audio/a.wav": { data: new ArrayBuffer(8) },
-        "assets/audio/b.wav": { data: new ArrayBuffer(8) },
-      }),
-      decodeAudioData: mockDecode(),
+      fetchImpl: mockFetchForPaths(
+        Object.fromEntries(paths.map((path) => [path, { data: new ArrayBuffer(8) }])),
+      ),
+      decodeAudioData,
       scheduleIdle: (cb) => cb(),
       generateWaveformPeaks: mainThreadPeakGenerator(),
     });
+    const states: WaveformCacheStatus["state"][] = [];
+    const shown = paths.slice(0, 3);
+    const [hideFirst] = shown.map((path) =>
+      cache.subscribe(path, ({ state }) => states.push(state)),
+    );
+    const load = async (path: string) => {
+      cache.request(path);
+      await waitForStatus(cache, path, (s) => s.state === "ready");
+    };
 
-    const evicted: WaveformCacheStatus["state"][] = [];
-    cache.subscribe((key, status) => {
-      if (key.assetPath === "assets/audio/a.wav") {
-        evicted.push(status.state);
-      }
-    });
+    for (const path of shown) await load(path);
+    expect(states).not.toContain("idle");
+    expect(decodeAudioData).toHaveBeenCalledTimes(3);
 
-    cache.request("assets/audio/a.wav");
-    await waitForStatus(cache, "assets/audio/a.wav", (s) => s.state === "ready");
-
-    cache.request("assets/audio/b.wav");
-    await waitForStatus(cache, "assets/audio/b.wav", (s) => s.state === "ready");
-
-    expect(evicted).toContain("idle");
+    hideFirst!();
+    await load(paths[3]!);
+    expect(paths.map((path) => cache.getStatus(path).state)).toEqual([
+      "idle",
+      "ready",
+      "ready",
+      "ready",
+    ]);
   });
 
   it("reports fetch failures and allows retry", async () => {
@@ -269,9 +277,7 @@ describe("WaveformCache", () => {
     });
 
     const updates: WaveformCacheStatus["state"][] = [];
-    cache.subscribe((key, status) => {
-      if (key.assetPath === "assets/audio/sub.wav") updates.push(status.state);
-    });
+    cache.subscribe("assets/audio/sub.wav", (status) => updates.push(status.state));
 
     cache.request("assets/audio/sub.wav");
     await waitForStatus(cache, "assets/audio/sub.wav", (s) => s.state === "ready");
@@ -448,9 +454,7 @@ describe("WaveformCache", () => {
     });
 
     const cleared: WaveformCacheStatus["state"][] = [];
-    cache.subscribe((key, status) => {
-      if (key.assetPath === "assets/audio/clear-me.wav") cleared.push(status.state);
-    });
+    cache.subscribe("assets/audio/clear-me.wav", (status) => cleared.push(status.state));
 
     cache.request("assets/audio/clear-me.wav");
     await waitForStatus(cache, "assets/audio/clear-me.wav", (s) => s.state === "ready");

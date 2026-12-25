@@ -15,11 +15,6 @@ export type GenerateWaveformPeaksFn = (
   options?: GenerateWaveformPeaksOptions,
 ) => Promise<WaveformPeaks>;
 
-export type WaveformCacheKey = {
-  namespace: string;
-  assetPath: string;
-};
-
 export type WaveformCacheEntry = {
   namespace: string;
   assetPath: string;
@@ -33,7 +28,7 @@ export type WaveformCacheStatus =
   | { state: "ready"; entry: WaveformCacheEntry }
   | { state: "error"; error: string; canRetry: boolean };
 
-export type WaveformCacheListener = (key: WaveformCacheKey, status: WaveformCacheStatus) => void;
+export type WaveformCacheListener = (status: WaveformCacheStatus) => void;
 
 type InternalState =
   | { kind: "idle" }
@@ -82,10 +77,6 @@ function toPublicStatus(state: InternalState | undefined): WaveformCacheStatus {
   return { state: "error", error: state.error, canRetry: true };
 }
 
-function toCacheKey(namespace: string, assetPath: string): WaveformCacheKey {
-  return { namespace, assetPath };
-}
-
 export class WaveformCache {
   private readonly maxEntries: number;
   private readonly fetchImpl: typeof fetch;
@@ -98,7 +89,7 @@ export class WaveformCache {
   private readonly states = new Map<string, InternalState>();
   private readonly lruOrder: string[] = [];
   private readonly inFlight = new Set<string>();
-  private readonly listeners = new Set<WaveformCacheListener>();
+  private readonly listeners = new Map<string, Set<WaveformCacheListener>>();
 
   constructor(options?: {
     maxEntries?: number;
@@ -180,9 +171,19 @@ export class WaveformCache {
     return this.request(assetPath, { namespace });
   }
 
-  subscribe(listener: WaveformCacheListener): () => void {
-    this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+  /** Follow one file. Its waveform stays in the cache for as long as anyone does. */
+  subscribe(
+    assetPath: string,
+    listener: WaveformCacheListener,
+    options?: { namespace?: string },
+  ): () => void {
+    const id = cacheId(normalizeNamespace(options?.namespace ?? this.activeNamespace), assetPath);
+    const listeners = this.listeners.get(id) ?? new Set();
+    this.listeners.set(id, listeners.add(listener));
+    return () => {
+      listeners.delete(listener);
+      if (listeners.size === 0 && this.listeners.get(id) === listeners) this.listeners.delete(id);
+    };
   }
 
   /**
@@ -314,7 +315,9 @@ export class WaveformCache {
 
   private evictIfNeeded(): void {
     while (this.lruOrder.length > this.maxEntries) {
-      const evictIndex = this.lruOrder.findIndex((path) => !this.inFlight.has(path));
+      const evictIndex = this.lruOrder.findIndex(
+        (id) => !this.inFlight.has(id) && !this.listeners.has(id),
+      );
       if (evictIndex < 0) break;
 
       const [evicted] = this.lruOrder.splice(evictIndex, 1);
@@ -326,19 +329,12 @@ export class WaveformCache {
   }
 
   private notify(namespace: string, assetPath: string): void {
-    const key = toCacheKey(namespace, assetPath);
-    const status = this.getStatus(assetPath, { namespace });
-    for (const listener of this.listeners) {
-      listener(key, status);
-    }
+    this.notifyId(cacheId(namespace, assetPath));
   }
 
   private notifyId(id: string): void {
-    const separatorIndex = id.indexOf("\0");
-    if (separatorIndex < 0) return;
-    const namespace = id.slice(0, separatorIndex);
-    const assetPath = id.slice(separatorIndex + 1);
-    this.notify(namespace, assetPath);
+    const status = toPublicStatus(this.states.get(id));
+    for (const listener of this.listeners.get(id) ?? []) listener(status);
   }
 }
 
