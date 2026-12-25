@@ -160,7 +160,7 @@ export async function runAnalyzeAudioTool(
 
   const explicitBarRange = input.barRange;
   const barRange = explicitBarRange ?? project.selection.barRange ?? undefined;
-  const created = createAudioAnalysisRequestKey({
+  const request = {
     assetPath: clip.assetPath,
     clip: clipContext,
     timeline: {
@@ -169,7 +169,8 @@ export async function runAnalyzeAudioTool(
       barRange,
     },
     namespace: cache.getNamespace(),
-  });
+  };
+  const created = createAudioAnalysisRequestKey(request);
   if (!created.ok) {
     return { ok: false, error: created.message, code: created.code };
   }
@@ -186,16 +187,7 @@ export async function runAnalyzeAudioTool(
         cache.retry(requestKey);
         return;
       }
-      cache.request({
-        assetPath: clip.assetPath,
-        clip: clipContext,
-        timeline: {
-          tempoBpm: project.tempo,
-          beatsPerBar: barBeats(project.timeSignature),
-          barRange,
-        },
-        namespace: cache.getNamespace(),
-      });
+      cache.request(request);
     },
     generationAtStart,
     deps.getProjectGeneration,

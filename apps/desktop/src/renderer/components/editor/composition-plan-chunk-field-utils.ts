@@ -3,7 +3,6 @@ import {
   MIN_PLAN_CHUNK_DURATION_MS,
   parseDurationSecondsInput,
   parseStyleCsv,
-  validateStyleCsvDraft,
   type PlanChunkFieldError,
   type PlanChunkValidation,
 } from "@composer/desktop/shared/composition-plan-editor-model";
@@ -35,40 +34,19 @@ export function commitDurationDraft(
   chunk: EditablePlanChunk,
   value: string,
   onUpdate: (patch: Partial<EditablePlanChunk>) => void,
-): boolean {
+): void {
   const durationMs = parseDurationSecondsInput(value);
-  if (durationMs == null || durationMs === chunk.durationMs) {
-    return true;
-  }
+  if (durationMs == null || durationMs === chunk.durationMs) return;
   onUpdate({ durationMs });
-  return true;
 }
 
-export function commitPositiveStylesDraft(
+export function commitStylesDraft(
+  field: "positiveStyles" | "negativeStyles",
   chunk: EditablePlanChunk,
   value: string,
   onUpdate: (patch: Partial<EditablePlanChunk>) => void,
-): boolean {
-  const parsed = parseStyleCsv(value);
-  if (parsed.join("\0") === chunk.positiveStyles.join("\0")) {
-    return true;
-  }
-  onUpdate({ positiveStyles: parsed });
-  return true;
+): void {
+  const styles = parseStyleCsv(value);
+  if (styles.join("\0") === (chunk[field] ?? []).join("\0")) return;
+  onUpdate({ [field]: styles });
 }
-
-export function commitNegativeStylesDraft(
-  chunk: EditablePlanChunk,
-  value: string,
-  onUpdate: (patch: Partial<EditablePlanChunk>) => void,
-): boolean {
-  const parsed = parseStyleCsv(value);
-  const committed = chunk.negativeStyles ?? [];
-  if (parsed.join("\0") === committed.join("\0")) {
-    return true;
-  }
-  onUpdate({ negativeStyles: parsed });
-  return true;
-}
-
-export { validateStyleCsvDraft };

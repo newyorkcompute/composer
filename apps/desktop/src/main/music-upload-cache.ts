@@ -46,17 +46,10 @@ export function createMusicUploadCache(
     },
     set(key, songId) {
       const serialized = serializeUploadCacheKey(key);
-      if (entries.has(serialized)) {
-        entries.delete(serialized);
-      }
+      // Deleted first, so that a renewed entry counts as the newest.
+      entries.delete(serialized);
       entries.set(serialized, songId);
-      while (entries.size > maxEntries) {
-        const oldest = entries.keys().next().value;
-        if (oldest === undefined) {
-          break;
-        }
-        entries.delete(oldest);
-      }
+      if (entries.size > maxEntries) entries.delete(entries.keys().next().value!);
     },
     size() {
       return entries.size;

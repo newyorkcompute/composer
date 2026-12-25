@@ -4,10 +4,7 @@ import { useCallback, useReducer } from "react";
 
 import type { AudioGenerationTarget } from "@/lib/music/audio-generation-preview";
 import type { ChatToolDeps } from "@/lib/agent/chat-tool-deps";
-import {
-  compositionPlanEditorReducer,
-  type CompositionPlanEditorAction,
-} from "@composer/desktop/shared/composition-plan-editor-model";
+import { compositionPlanEditorReducer } from "@composer/desktop/shared/composition-plan-editor-model";
 import {
   createInitialEditorSession,
   type PlanEditorMountSource,
@@ -42,7 +39,7 @@ export function CompositionPlanEditorSessionHost({
   const [session, dispatch] = useReducer(
     compositionPlanEditorReducer,
     source,
-    (mountSource) => createInitialEditorSession(mountSource),
+    createInitialEditorSession,
   );
 
   const handleProviderSuggestionApplied = useCallback(
@@ -52,10 +49,6 @@ export function CompositionPlanEditorSessionHost({
     [],
   );
 
-  const handleDispatch = useCallback((action: CompositionPlanEditorAction) => {
-    dispatch(action);
-  }, []);
-
   return (
     <CompositionPlanEditor
       session={session}
@@ -63,7 +56,7 @@ export function CompositionPlanEditorSessionHost({
       projectGeneration={projectGeneration}
       audioTarget={audioTarget}
       toolDeps={toolDeps}
-      dispatch={handleDispatch}
+      dispatch={dispatch}
       onClose={onClose}
       canUseLatestChatDraft={canUseLatestChatDraft}
       onUseLatestChatDraft={onUseLatestChatDraft}

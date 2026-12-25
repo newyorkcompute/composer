@@ -32,7 +32,6 @@ export type AudioClipTrimOptions = {
 export function parseAudioClipControlKeyboard(
   key: string,
   shiftKey: boolean,
-  _control: AudioClipControlKind,
 ): AudioClipControlKeyboardInput | null {
   const beatStep = shiftKey
     ? AUDIO_CLIP_KEYBOARD_SHIFT_STEP_BEATS
@@ -47,9 +46,6 @@ export function parseAudioClipControlKeyboard(
       return { kind: "delta-beats", deltaBeats: -beatStep };
     case "ArrowRight":
       return { kind: "delta-beats", deltaBeats: beatStep };
-    case "ArrowUp":
-    case "ArrowDown":
-      return null;
     default:
       return null;
   }
@@ -140,44 +136,20 @@ export function applyAudioClipControlKeyboard(
   options: AudioClipTrimOptions,
 ): AudioClip | null {
   if (input.kind === "extremum") {
+    const { extremum } = input;
     switch (control) {
-      case "trim-start": {
-        const { min, max } = audioTrimStartSliderBounds(clip, options);
-        return trimAudioClipStart(
-          clip,
-          input.extremum === "min" ? min : max,
-          options,
-        );
-      }
-      case "trim-end": {
-        const { min, max } = audioTrimEndSliderBounds(clip, options);
-        return trimAudioClipEnd(
-          clip,
-          input.extremum === "min" ? min : max,
-          options,
-        );
-      }
+      case "trim-start":
+        return trimAudioClipStart(clip, audioTrimStartSliderBounds(clip, options)[extremum], options);
+      case "trim-end":
+        return trimAudioClipEnd(clip, audioTrimEndSliderBounds(clip, options)[extremum], options);
       case "loop-end": {
-        const { min, max } = audioLoopEndSliderBounds(clip, options);
-        const targetEnd = input.extremum === "min" ? min : max;
-        return resizeAudioClipLoop(clip, targetEnd - clip.startBeat, options);
+        const end = audioLoopEndSliderBounds(clip, options)[extremum];
+        return resizeAudioClipLoop(clip, end - clip.startBeat, options);
       }
-      case "fade-in": {
-        const { min, max } = audioFadeInSliderBounds(clip);
-        return setAudioClipFadeIn(
-          clip,
-          input.extremum === "min" ? min : max,
-        );
-      }
-      case "fade-out": {
-        const { min, max } = audioFadeOutSliderBounds(clip);
-        return setAudioClipFadeOut(
-          clip,
-          input.extremum === "min" ? min : max,
-        );
-      }
-      default:
-        return null;
+      case "fade-in":
+        return setAudioClipFadeIn(clip, audioFadeInSliderBounds(clip)[extremum]);
+      case "fade-out":
+        return setAudioClipFadeOut(clip, audioFadeOutSliderBounds(clip)[extremum]);
     }
   }
 

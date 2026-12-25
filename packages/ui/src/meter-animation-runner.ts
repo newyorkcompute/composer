@@ -90,11 +90,8 @@ export class MeterAnimationRunner {
     this.rafId = this.deps.requestAnimationFrame(this.tick);
   }
 
-  tickFrame(timestamp: number): void {
-    this.runFrame(timestamp);
-  }
-
-  private runFrame(timestamp: number): boolean {
+  /** Moves every meter by one frame. Returns whether another frame is needed. */
+  tickFrame(timestamp: number): boolean {
     const deltaMs =
       this.lastTimestamp === null ? 16 : Math.max(0, timestamp - this.lastTimestamp);
     this.lastTimestamp = timestamp;
@@ -114,7 +111,7 @@ export class MeterAnimationRunner {
   }
 
   private tick = (timestamp: number): void => {
-    if (!this.runFrame(timestamp)) {
+    if (!this.tickFrame(timestamp)) {
       this.stop();
       return;
     }

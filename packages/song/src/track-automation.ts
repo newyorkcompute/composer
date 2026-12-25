@@ -15,9 +15,6 @@ import type { TrackInserts } from "./track-inserts";
  * Empty lanes (zero points) always evaluate to the track base value regardless of
  * `enabled`; the flag only affects lanes that contain points. Authoring may persist
  * an enabled empty lane until points are added or the lane is cleared.
- *
- * Phase 3 will keep automation point selection and the active visible lane in renderer
- * session state only — not in persisted project Selection.
  */
 
 export const MAX_AUTOMATION_POINTS_PER_LANE = 512;

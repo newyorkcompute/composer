@@ -46,14 +46,7 @@ export function paintPreviewWaveform(
     return;
   }
 
-  let peakAbs = 0;
-  for (let index = 0; index < peakCount; index += 1) {
-    peakAbs = Math.max(
-      peakAbs,
-      Math.abs(peaks[index * 2] ?? 0),
-      Math.abs(peaks[index * 2 + 1] ?? 0),
-    );
-  }
+  const peakAbs = peaks.reduce((max, peak) => Math.max(max, Math.abs(peak)), 0);
   const scale = (height / 2) * 0.86 * (peakAbs > 1e-6 ? 1 / peakAbs : 1);
   const centerY = height / 2;
   const barWidth = width / peakCount;

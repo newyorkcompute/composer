@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import {
   buildAlignmentDisplayRows,
   isStretchRateLimitedAtTempo,
@@ -18,14 +17,8 @@ export function AudioAlignmentSection({
   isImportedLoop,
   tempoBpm,
 }: AudioAlignmentSectionProps) {
-  const rows = useMemo(
-    () => buildAlignmentDisplayRows(alignment, { isImportedLoop }),
-    [alignment, isImportedLoop],
-  );
-  const stretchRateLimited = useMemo(
-    () => isStretchRateLimitedAtTempo(alignment, tempoBpm),
-    [alignment, tempoBpm],
-  );
+  const rows = buildAlignmentDisplayRows(alignment, { isImportedLoop });
+  const stretchRateLimited = isStretchRateLimitedAtTempo(alignment, tempoBpm);
 
   return (
     <section

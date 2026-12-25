@@ -38,14 +38,8 @@ export function manualBackupDirectory(projectDirectory: string): string {
 }
 
 export function createManualBackupFilename(now = new Date()): string {
-  const year = now.getUTCFullYear();
-  const month = String(now.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(now.getUTCDate()).padStart(2, "0");
-  const hours = String(now.getUTCHours()).padStart(2, "0");
-  const minutes = String(now.getUTCMinutes()).padStart(2, "0");
-  const seconds = String(now.getUTCSeconds()).padStart(2, "0");
-  const millis = String(now.getUTCMilliseconds()).padStart(3, "0");
-  return `project-${year}${month}${day}T${hours}${minutes}${seconds}${millis}Z-${randomUUID().slice(0, 8)}.composer`;
+  const timestamp = now.toISOString().replace(/[-:.]/g, "");
+  return `project-${timestamp}-${randomUUID().slice(0, 8)}.composer`;
 }
 
 function isManualBackupFilename(filename: string): boolean {

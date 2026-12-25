@@ -464,11 +464,7 @@ export function useClipLaneInteraction({
         return;
       }
 
-      const input = parseAudioClipControlKeyboard(
-        event.key,
-        event.shiftKey,
-        kind,
-      );
+      const input = parseAudioClipControlKeyboard(event.key, event.shiftKey);
       if (!input) return;
 
       const currentProject = projectRef.current;
@@ -540,7 +536,7 @@ export function useClipLaneInteraction({
   const handleClipKeyDown = useCallback((event: ReactKeyboardEvent<HTMLElement>) => {
     const action = event.currentTarget.dataset.clipAction;
     if (action && isAudioClipControlKind(action)) {
-      const input = parseAudioClipControlKeyboard(event.key, event.shiftKey, action);
+      const input = parseAudioClipControlKeyboard(event.key, event.shiftKey);
       if (!input) return;
       event.preventDefault();
       event.stopPropagation();
