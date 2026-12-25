@@ -29,6 +29,8 @@ vi.mock("@/hooks/useProjectStore", () => ({
       dispatchMock(action);
       if (action.type === "SET_KEY") {
         setProject((prev) => ({ ...prev, key: action.key }));
+      } else if (action.type === "MOVE_TO_KEY") {
+        setProject((prev) => ({ ...prev, key: action.key, scale: action.scale }));
       } else if (action.type === "SET_SCALE") {
         setProject((prev) => ({ ...prev, scale: action.scale }));
       } else if (action.type === "SET_TEMPO") {
@@ -46,6 +48,23 @@ vi.mock("@/hooks/useProjectStore", () => ({
 const agent = createAgent();
 
 describe("ProjectSettingsPopover", () => {
+  it("moves the music with the key only when asked to", async () => {
+    dispatchMock.mockReset();
+    const user = userEvent.setup();
+    render(<ProjectSettingsPopover />);
+    await user.click(screen.getByRole("button", { name: "Project settings" }));
+    await user.click(screen.getByRole("checkbox", { name: "Move the music to a new key" }));
+
+    await user.click(screen.getByRole("combobox", { name: "Key" }));
+    await user.click(screen.getByRole("option", { name: "D" }));
+
+    expect(dispatchMock).toHaveBeenLastCalledWith({
+      type: "MOVE_TO_KEY",
+      key: "D",
+      scale: "naturalMinor",
+    });
+  });
+
   it("changes the time signature", async () => {
     dispatchMock.mockReset();
     const user = userEvent.setup();

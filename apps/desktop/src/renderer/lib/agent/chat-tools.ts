@@ -12,8 +12,10 @@ import {
   isAgentToolName,
   type AgentToolCallName,
   type EditNotesOp,
+  type AgentToolInput,
 } from "../../../shared/agent-tools";
 import { buildMidiExcerptResult } from "@/lib/agent/midi-excerpt";
+import { runSetKey } from "@/lib/agent/chat-tools-key";
 import { runWriteMidi, type WriteMidiInput } from "@/lib/agent/chat-tools-write-midi";
 import { buildProjectOverview } from "@/lib/agent/project-overview";
 import { buildScopeFingerprint } from "@composer/desktop/shared/scope-fingerprint";
@@ -1444,17 +1446,8 @@ export async function executeChatTool(
       };
     }
 
-    case "setKey": {
-      const { key } = input as { key: never };
-      deps.dispatch({ type: "SET_KEY", key });
-      return { ok: true, key: deps.getStore().committed.key };
-    }
-
-    case "setScale": {
-      const { scale } = input as { scale: never };
-      deps.dispatch({ type: "SET_SCALE", scale });
-      return { ok: true, scale: deps.getStore().committed.scale };
-    }
+    case "setKey":
+      return runSetKey(input as AgentToolInput<"setKey">, deps);
 
     case "repeatClips": {
       const { clipIds, count } = input as {

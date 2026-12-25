@@ -3,6 +3,7 @@ import {
   parseTimeSignature,
   timeSignatureLabel,
 } from "./time-signature";
+import { moveToKey } from "./change-key";
 import { withTempo } from "./change-tempo";
 import { withTimeSignature } from "./change-time-signature";
 import {
@@ -490,6 +491,12 @@ export function projectReducer(state: ProjectStore, action: StoreAction): Projec
       }
       return withCommitted(state, (project) => withTimeSignature(project, timeSignature));
     }
+
+    case "MOVE_TO_KEY":
+      if (state.committed.key === action.key && state.committed.scale === action.scale) {
+        return state;
+      }
+      return withCommitted(state, (project) => moveToKey(project, action).project);
 
     case "SET_KEY": {
       if (!(NOTE_NAMES as readonly string[]).includes(action.key)) return state;
