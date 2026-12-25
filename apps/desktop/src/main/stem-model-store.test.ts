@@ -42,6 +42,27 @@ describe("StemModelStore", () => {
     expect(Buffer.from(await new StemModelStore(directory, fetchFile).read(0, signal))).toEqual(MODEL);
   });
 
+  it("tries again when a download stops moving", async () => {
+    vi.useFakeTimers();
+    try {
+      fetchFile.mockImplementationOnce(async (_url, init) => {
+        const body = new ReadableStream({
+          start(controller) {
+            controller.enqueue(MODEL.subarray(0, 2));
+            init!.signal!.addEventListener("abort", () => controller.error(init!.signal!.reason));
+          },
+        });
+        return new Response(body);
+      });
+      const reading = new StemModelStore(directory, fetchFile).read(0, signal);
+      await vi.waitFor(() => expect(fetchFile).toHaveBeenCalledOnce());
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(Buffer.from(await reading)).toEqual(MODEL);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("replaces a damaged file", async () => {
     const store = new StemModelStore(directory, fetchFile);
     await store.read(0, signal);

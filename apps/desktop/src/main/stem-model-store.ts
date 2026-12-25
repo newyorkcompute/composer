@@ -7,6 +7,8 @@ import { STEM_MODEL_FILES, STEM_MODEL_REVISION } from "../shared/stem-model";
 import { placeFile } from "./place-file";
 
 const DOWNLOAD_ATTEMPTS = 3;
+/** A connection that died, for example while the computer slept, sends nothing and no error. */
+const STALL_MS = 20_000;
 
 /** Keeps the model that splits stems on this computer, and downloads what is missing. */
 export class StemModelStore {
@@ -46,15 +48,25 @@ export class StemModelStore {
   }
 
   private async download(name: string, signal: AbortSignal): Promise<Uint8Array | null> {
+    const stalled = new AbortController();
+    const timer = setTimeout(() => stalled.abort(), STALL_MS);
     try {
       const response = await this.fetchFile(
         `https://huggingface.co/monteslu/htdemucs-web-onnx/resolve/${STEM_MODEL_REVISION}/${name}`,
-        { signal },
+        { signal: AbortSignal.any([signal, stalled.signal]) },
       );
-      return response.ok ? new Uint8Array(await response.arrayBuffer()) : null;
+      if (!response.ok || !response.body) return null;
+      const chunks: Uint8Array[] = [];
+      for await (const chunk of response.body) {
+        timer.refresh();
+        chunks.push(chunk);
+      }
+      return new Uint8Array(Buffer.concat(chunks));
     } catch {
       if (signal.aborted) throw new MusicCancelledError();
       return null;
+    } finally {
+      clearTimeout(timer);
     }
   }
 }

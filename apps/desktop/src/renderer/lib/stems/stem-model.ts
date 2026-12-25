@@ -34,6 +34,8 @@ const WAVEFORM_OUTPUT = "xt";
 export async function startStemModel(files: readonly Uint8Array[]): Promise<RunStemModel> {
   ort.env.wasm.wasmPaths = { wasm: runtimeUrl };
   ort.env.wasm.numThreads = 1;
+  // Its warnings land in the console as errors, though nothing is wrong.
+  ort.env.logLevel = "error";
   const hasGpu = Boolean(await navigator.gpu?.requestAdapter());
 
   const sessions: ort.InferenceSession[] = [];
