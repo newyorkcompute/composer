@@ -28,24 +28,14 @@ import type { ProjectsFolder } from "./projects-folder";
 import { readSampleFile, sampleLibraryEntryId } from "./sample-library-service";
 
 const FOLDER_NAME = "Generated";
-/** Beside the audio, so that the prompts move along with it. */
-const DETAILS_FILENAME = ".generated.json";
 const MAX_NAME_CHARACTERS = 60;
 
-const detailsFileSchema = z.object({
-  version: z.literal(1),
-  files: z.record(
-    z.string(),
-    z.object({
-      prompt: z.string(),
-      providerId: z.enum(MUSIC_PROVIDER_IDS).nullable(),
-      durationMs: z.number().nullable(),
-      createdAt: z.string().datetime(),
-    }),
-  ),
+const detailsSchema = z.object({
+  prompt: z.string(),
+  providerId: z.enum(MUSIC_PROVIDER_IDS).nullable(),
+  durationMs: z.number().nullable(),
+  createdAt: z.string().datetime(),
 });
-
-type DetailsByFile = Record<string, GeneratedSampleDetails>;
 
 export interface GeneratedAudio {
   audio: Uint8Array;
@@ -55,13 +45,21 @@ export interface GeneratedAudio {
   sourceFile?: string;
 }
 
-async function readDetails(folder: string): Promise<DetailsByFile> {
+/** A hidden file beside each audio file, so that one damaged file can't affect the others. */
+function detailsPath(audioPath: string): string {
+  return path.join(path.dirname(audioPath), `.${path.basename(audioPath)}.json`);
+}
+
+async function readDetails(audioPath: string): Promise<GeneratedSampleDetails> {
   try {
-    const contents = await readFile(path.join(folder, DETAILS_FILENAME), "utf8");
-    return detailsFileSchema.parse(JSON.parse(contents)).files;
+    return detailsSchema.parse(JSON.parse(await readFile(detailsPath(audioPath), "utf8")));
   } catch {
-    // The audio is still listed, under its file names.
-    return {};
+    return {
+      prompt: path.parse(audioPath).name,
+      providerId: null,
+      durationMs: null,
+      createdAt: (await stat(audioPath)).mtime.toISOString(),
+    };
   }
 }
 
@@ -99,40 +97,35 @@ async function freeFileName(folder: string, stem: string, extension: string): Pr
   return name;
 }
 
+async function readEntry(root: string, fileName: string): Promise<SampleLibraryEntry> {
+  const absolutePath = path.join(root, fileName);
+  const generated = await readDetails(absolutePath);
+  return {
+    id: sampleLibraryEntryId(absolutePath),
+    name: generated.prompt,
+    absolutePath,
+    relativePath: fileName,
+    rootPath: root,
+    tags: inferSampleTags(generated.prompt),
+    extension: extensionOf(fileName),
+    generated,
+  };
+}
+
+/** Leaves out what can't be read, so that it can't get in the way of other samples. */
 async function listFolder(folder: string): Promise<SampleLibraryEntry[]> {
-  let root: string;
   try {
-    root = await realpath(folder);
+    const root = await realpath(folder);
+    const files = await readdir(root, { withFileTypes: true });
+    const entries = await Promise.allSettled(
+      files
+        .filter((file) => file.isFile() && !file.name.startsWith(".") && isAudioFileName(file.name))
+        .map((file) => readEntry(root, file.name)),
+    );
+    return entries.flatMap((entry) => (entry.status === "fulfilled" ? [entry.value] : []));
   } catch {
     return []; // Nothing was generated yet, or its drive is disconnected.
   }
-  const [files, details] = await Promise.all([
-    readdir(root, { withFileTypes: true }),
-    readDetails(root),
-  ]);
-  return Promise.all(
-    files
-      .filter((file) => file.isFile() && !file.name.startsWith(".") && isAudioFileName(file.name))
-      .map(async ({ name: fileName }): Promise<SampleLibraryEntry> => {
-        const absolutePath = path.join(root, fileName);
-        const generated = details[fileName] ?? {
-          prompt: path.parse(fileName).name,
-          providerId: null,
-          durationMs: null,
-          createdAt: (await stat(absolutePath)).mtime.toISOString(),
-        };
-        return {
-          id: sampleLibraryEntryId(absolutePath),
-          name: generated.prompt,
-          absolutePath,
-          relativePath: fileName,
-          rootPath: root,
-          tags: inferSampleTags(generated.prompt),
-          extension: extensionOf(fileName),
-          generated,
-        };
-      }),
-  );
 }
 
 /** Audio generated in any project, kept in one folder that outlives the projects. */
@@ -144,7 +137,7 @@ export class GeneratedLibrary {
     private readonly onChange: () => void,
   ) {}
 
-  /** One at a time, so that two files can't take the same name or drop each other's details. */
+  /** One at a time, so that two files can't take the same name. */
   keep(generation: GeneratedAudio): Promise<void> {
     const kept = this.writes.then(() => this.write(generation));
     this.writes = kept.catch(() => undefined);
@@ -172,7 +165,18 @@ export class GeneratedLibrary {
     await mkdir(folder, { recursive: true });
     const extension = detectAudioSignature(audio) ?? "mp3";
     const fileName = await freeFileName(folder, fileStem(prompt), extension);
-    await placeFile(path.join(folder, fileName), async (temporaryPath) => {
+    const audioPath = path.join(folder, fileName);
+    const details: GeneratedSampleDetails = {
+      prompt: prompt.replace(/\s+/g, " ").trim() || path.parse(fileName).name,
+      providerId,
+      durationMs: mp3DurationMs(audio),
+      createdAt: new Date().toISOString(),
+    };
+    // First, so that the audio is never listed without them.
+    await placeFile(detailsPath(audioPath), (temporaryPath) =>
+      writeFile(temporaryPath, JSON.stringify(details, null, 2), "utf8"),
+    );
+    await placeFile(audioPath, async (temporaryPath) => {
       const copied =
         sourceFile !== undefined &&
         (await copyFile(sourceFile, temporaryPath, constants.COPYFILE_FICLONE).then(
@@ -181,19 +185,6 @@ export class GeneratedLibrary {
         ));
       if (!copied) await writeFile(temporaryPath, audio);
     });
-
-    const files: DetailsByFile = {
-      ...(await readDetails(folder)),
-      [fileName]: {
-        prompt: prompt.replace(/\s+/g, " ").trim() || path.parse(fileName).name,
-        providerId,
-        durationMs: mp3DurationMs(audio),
-        createdAt: new Date().toISOString(),
-      },
-    };
-    await placeFile(path.join(folder, DETAILS_FILENAME), (temporaryPath) =>
-      writeFile(temporaryPath, JSON.stringify({ version: 1, files }, null, 2), "utf8"),
-    );
     this.onChange();
   }
 }

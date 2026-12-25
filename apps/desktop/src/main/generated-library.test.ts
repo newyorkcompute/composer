@@ -48,7 +48,7 @@ describe("GeneratedLibrary", () => {
       data: MP3,
     });
     expect((await readdir(path.join(folder, "Generated"))).sort()).toEqual([
-      ".generated.json",
+      ".Deep house bass, 122 BPM.mp3.json",
       "Deep house bass, 122 BPM.mp3",
     ]);
     expect(onChange).toHaveBeenCalledOnce();
@@ -105,13 +105,13 @@ describe("GeneratedLibrary", () => {
     expect(await readdir(folder)).toEqual(["Generated"]);
   });
 
-  it("still lists audio whose details are gone, and drops audio that was deleted", async () => {
+  it("still lists audio whose details are damaged, and drops audio that was deleted", async () => {
     const { folder, library } = await makeLibrary();
     await library.keep(bass);
     await library.keep({ ...bass, prompt: "Deleted" });
     const generated = path.join(folder, "Generated");
     await rm(path.join(generated, "Deleted.mp3"));
-    await writeFile(path.join(generated, ".generated.json"), "not JSON");
+    await writeFile(path.join(generated, ".Deep house bass, 122 BPM.mp3.json"), "not JSON");
 
     const entries = await library.list();
     expect(entries).toHaveLength(1);
@@ -129,6 +129,13 @@ describe("GeneratedLibrary", () => {
       vi.fn(),
     );
     await expect(library.list()).resolves.toHaveLength(2);
+  });
+
+  it("lists nothing when its folder can't be read, so other samples still work", async () => {
+    const { folder, library } = await makeLibrary();
+    await writeFile(path.join(folder, "Generated"), "in the way");
+    await expect(library.list()).resolves.toEqual([]);
+    await expect(library.readFile("some other sample")).resolves.toBeNull();
   });
 
   it("reports a failure, and keeps the next one", async () => {
