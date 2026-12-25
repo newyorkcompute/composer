@@ -4,12 +4,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const transport = vi.hoisted(() => ({
   bpm: { value: 120 },
   seconds: 0,
+  getSecondsAtTime: () => transport.seconds,
   position: 0,
   stop: vi.fn(),
   cancel: vi.fn(),
   start: vi.fn(),
   scheduleOnce: vi.fn(() => 1),
   clear: vi.fn(),
+}));
+
+vi.mock("./live-audio-context", () => ({
+  liveAudioContext: () => ({
+    getOutputTimestamp: () => ({ contextTime: 0, performanceTime: performance.now() }),
+  }),
 }));
 
 vi.mock("tone", () => {
