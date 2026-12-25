@@ -761,7 +761,10 @@ class PlaybackEngine implements AudioEngine {
 
     this.applyMixLevels(project, trackAudibilityById(project));
 
-    if (!isLiveEdit) return;
+    if (!isLiveEdit) {
+      this.preloadForPlay();
+      return;
+    }
     if (previousTempo !== project.tempo) {
       this.rescheduleFromCurrentBeat();
     } else if (cycleChanged) {
@@ -1559,7 +1562,15 @@ class PlaybackEngine implements AudioEngine {
 
     if (shouldResume && this.project) {
       void this.play(this.project, clampedBeat);
+    } else {
+      this.preloadForPlay();
     }
+  }
+
+  /** Load what Play needs from the playhead on, so that it starts at once. */
+  private preloadForPlay(): void {
+    if (!this.project) return;
+    void this.preloadWindowAudio(this.project, this.createTimeline(this.project, 0), 0);
   }
 
   private startRaf(): void {
