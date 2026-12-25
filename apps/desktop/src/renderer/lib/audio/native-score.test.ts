@@ -37,9 +37,9 @@ describe("canPlayNatively", () => {
     expect(canPlay(audioSong())).toBe(true);
   });
 
-  it("takes our own effects", () => {
-    const [chorus, limiter] = [createTrackInsert("chorus"), createTrackInsert("limiter")];
-    expect(canPlay(audioSong({ inserts: [chorus, limiter] }, { masterInserts: [chorus] }))).toBe(true);
+  it("takes the devices that the engine has", () => {
+    const [chorus, eq] = [createTrackInsert("chorus"), createTrackInsert("eq")];
+    expect(canPlay(audioSong({ inserts: [chorus, eq] }, { masterInserts: [chorus] }))).toBe(true);
   });
 
   it("leaves notes, other devices and automation to the browser", () => {
@@ -88,6 +88,12 @@ describe("the score", () => {
     const device = { type: "tremolo", settings: [2, 0.5, 0.25] };
     expect(tracks[0]!.devices).toEqual([{ ...device, id: 1 }]);
     expect(masterDevices).toEqual([{ ...device, id: 2 }]);
+  });
+
+  it("gives each cut of a filter its own resonance, and none to one that is open", () => {
+    const filter = { ...createTrackInsert("filter"), highCutHz: 1000, resonanceDb: 9 };
+    const { tracks } = nativeSongSettings(audioSong({ inserts: [filter] }), 16, null, context);
+    expect(tracks[0]!.devices[0]!.settings).toEqual([20, -3, 1000, 6]);
   });
 
   it("lets a track and a group wait for devices that play late", () => {

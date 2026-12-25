@@ -1,4 +1,4 @@
-import { EFFECT_TYPES, MAX_EFFECT_SETTINGS } from "@composer/effects/effect-voices";
+import { ENGINE_DEVICE_TYPES } from "./device-types";
 import type { EngineAudio, EngineClick, EngineDevice, EnginePlay, EngineScore } from "./score";
 
 /** The order matches Commands::Type in native/commands.h. */
@@ -35,8 +35,9 @@ function deviceFields(devices: readonly EngineDevice[]): Field[] {
     u32(devices.length),
     ...devices.flatMap(({ id, type, settings }) => [
       u32(id),
-      i32(EFFECT_TYPES.indexOf(type)),
-      ...Array.from({ length: MAX_EFFECT_SETTINGS }, (_, index) => f32(settings[index] ?? 0)),
+      i32(ENGINE_DEVICE_TYPES.indexOf(type)),
+      u32(settings.length),
+      ...settings.map(f32),
     ]),
   ];
 }

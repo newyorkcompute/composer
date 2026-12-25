@@ -60,12 +60,15 @@ class Commands::Reader {
   }
 
   Devices devices() {
-    Devices devices(count(8 + sizeof(Device::settings)));
+    Devices devices(count(12));
     for (auto& device : devices) {
       device.id = next<uint32_t>();
-      device.effect = next<int32_t>();
-      require(device.effect >= 0 && device.effect <= GATE, "unknown device");
-      copy(device.settings, sizeof(device.settings));
+      device.type = next<int32_t>();
+      require(device.type >= 0 && device.type < DEVICE_TYPE_COUNT, "unknown device");
+      const auto settings = count(sizeof(float));
+      require(settings <= MAX_DEVICE_SETTINGS, "too many settings");
+      std::fill_n(device.settings, MAX_DEVICE_SETTINGS, 0.f);
+      copy(device.settings, settings * sizeof(float));
     }
     return devices;
   }
