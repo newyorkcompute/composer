@@ -332,6 +332,91 @@ void tremble(Tremolo& tremolo, Movement& movement, const float* settings, float 
   }
 }
 
+constexpr int PHASER_STAGES = 6;
+constexpr float PHASER_MIDDLE_HZ = 800;
+/// How far it moves either way from the middle at full depth.
+constexpr float PHASER_OCTAVES = 2;
+
+struct Phaser {
+  float stages[SIDES][PHASER_STAGES] = {};
+  float last[SIDES] = {};
+  Glide octaves, feedback, level;
+  Mix mix;
+};
+
+/// Shifts the phase more the higher the sound, and moves where it does. Mixed with the sound
+/// itself, that cuts three notches that sweep up and down.
+void phase(Phaser& phaser, Movement& movement, const float* settings, float sampleRate, const float* input,
+           float* output, int frames) {
+  const float feedback = settings[PHASER_FEEDBACK];
+  movement.begin(settings[PHASER_RATE_HZ], sampleRate, frames);
+  phaser.octaves.begin(settings[PHASER_DEPTH] * PHASER_OCTAVES, frames);
+  phaser.feedback.begin(feedback, frames);
+  // As in the flanger.
+  phaser.level.begin(squareRoot(1 - feedback * feedback), frames);
+  phaser.mix.begin(settings[PHASER_WET], frames);
+  for (int i = 0; i < frames; i++) {
+    const float turns = movement.next();
+    const float octaves = phaser.octaves.next(), back = phaser.feedback.next(), loudness = phaser.level.next();
+    const float dry = phaser.mix.dry.next(), wet = phaser.mix.wet.next() * loudness;
+    for (int side = 0; side < SIDES; side++) {
+      const int at = side * frames + i;
+      const float x = keepSound(input[at]);
+      const float sweep = sineOfTurns(turns + SIDE_TURNS * static_cast<float>(side));
+      const float hz = PHASER_MIDDLE_HZ * powerOfTwo(octaves * sweep);
+      const float halfTurn = 0.5f * hz / sampleRate;
+      const float tangent = sineOfTurns(halfTurn) / sineOfTurns(halfTurn + 0.25f);
+      const float coefficient = (tangent - 1) / (tangent + 1);
+      float shifted = x + back * phaser.last[side];
+      for (float& stage : phaser.stages[side]) {
+        const float y = coefficient * shifted + stage;
+        stage = keepSound(shifted - coefficient * y);
+        shifted = y;
+      }
+      phaser.last[side] = keepSound(shifted);
+      output[at] = dry * x + wet * shifted;
+    }
+  }
+}
+
+// ---- Coarse digital sound ----
+
+/// Far above any real level. It keeps the steps countable.
+constexpr float LOUDEST = 16;
+
+struct Bitcrusher {
+  float held[SIDES] = {};
+  float passed = 1;
+  Glide steps, rate;
+  Mix mix;
+};
+
+/// Rounds the sound to a few levels, and holds each sample until the next is due.
+void crush(Bitcrusher& crusher, const float* settings, float sampleRate, const float* input, float* output,
+           int frames) {
+  const float rate = settings[HELD_RATE_HZ] / sampleRate;
+  // One bit is the sign.
+  crusher.steps.begin(powerOfTwo(settings[BITS] - 1), frames);
+  crusher.rate.begin(rate < 1 ? rate : 1, frames);
+  crusher.mix.begin(settings[BITCRUSHER_WET], frames);
+  for (int i = 0; i < frames; i++) {
+    const float steps = crusher.steps.next(), step = crusher.rate.next();
+    const float dry = crusher.mix.dry.next(), wet = crusher.mix.wet.next();
+    const bool isDue = crusher.passed >= 1;
+    if (isDue) crusher.passed -= 1;
+    crusher.passed += step;
+    for (int side = 0; side < SIDES; side++) {
+      const int at = side * frames + i;
+      const float x = keepSound(input[at]);
+      if (isDue) {
+        const float level = clamp(x, -LOUDEST, LOUDEST) * steps;
+        crusher.held[side] = static_cast<float>(static_cast<int>(level + (level < 0 ? -0.5f : 0.5f))) / steps;
+      }
+      output[at] = dry * x + wet * crusher.held[side];
+    }
+  }
+}
+
 }  // namespace
 
 // ---- One effect on one channel ----
@@ -343,6 +428,8 @@ struct alignas(16) Voice {
   Drive drive;
   SweptDelay delay;
   Tremolo tremolo;
+  Phaser phaser;
+  Bitcrusher crusher;
 };
 
 int composer_voice_bytes() { return sizeof(Voice); }
@@ -356,13 +443,15 @@ void composer_start(Voice* voice, int effect, float sampleRate) {
 void composer_move_to(Voice* voice, float turns) { voice->movement.moveTo(turns); }
 
 void composer_process(Voice* voice, const float* settings, const float* input, float* output, int frames) {
-  auto& [effect, sampleRate, movement, drive, delay, tremolo] = *voice;
+  auto& [effect, sampleRate, movement, drive, delay, tremolo, phaser, crusher] = *voice;
   switch (effect) {
     case DISTORTION: return distort(drive, settings, sampleRate, input, output, frames);
     case SATURATOR: return saturate(drive, settings, sampleRate, input, output, frames);
     case CHORUS: return chorus(delay, movement, settings, sampleRate, input, output, frames);
     case FLANGER: return flange(delay, movement, settings, sampleRate, input, output, frames);
     case TREMOLO: return tremble(tremolo, movement, settings, sampleRate, input, output, frames);
+    case PHASER: return phase(phaser, movement, settings, sampleRate, input, output, frames);
+    case BITCRUSHER: return crush(crusher, settings, sampleRate, input, output, frames);
   }
 }
 

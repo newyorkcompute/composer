@@ -9,8 +9,10 @@ export const TRACK_INSERT_TYPES = [
   "filter",
   "distortion",
   "saturator",
+  "bitcrusher",
   "chorus",
   "flanger",
+  "phaser",
   "tremolo",
 ] as const;
 
@@ -24,8 +26,10 @@ export const TRACK_INSERT_LABELS: Record<TrackInsertType, string> = {
   filter: "Filter",
   distortion: "Distortion",
   saturator: "Saturator",
+  bitcrusher: "Bitcrusher",
   chorus: "Chorus",
   flanger: "Flanger",
+  phaser: "Phaser",
   tremolo: "Tremolo",
 };
 
@@ -96,6 +100,11 @@ export const TRACK_INSERT_PARAM_SPECS = {
     { name: "warmth", ...percent("Warmth", 0.3) },
     { name: "wet", ...percent("Amount", 1) },
   ],
+  bitcrusher: [
+    { name: "bits", label: "Bits", min: 2, max: 16, step: 1, default: 6, unit: "" },
+    { name: "sampleRateHz", label: "Sample rate", min: 1000, max: 40_000, step: 100, default: 8000, unit: "Hz" },
+    { name: "wet", ...percent("Amount", 1) },
+  ],
   chorus: [
     { name: "rateHz", label: "Rate", min: 0.1, max: 5, step: 0.05, default: 0.8, unit: "Hz" },
     { name: "depth", ...percent("Depth", 0.4) },
@@ -105,6 +114,12 @@ export const TRACK_INSERT_PARAM_SPECS = {
     { name: "rateHz", label: "Rate", min: 0.05, max: 5, step: 0.01, default: 0.25, unit: "Hz" },
     { name: "depth", ...percent("Depth", 0.7) },
     { name: "feedback", ...percent("Feedback", 0.5), max: 0.9 },
+    { name: "wet", ...percent("Amount", 0.5) },
+  ],
+  phaser: [
+    { name: "rateHz", label: "Rate", min: 0.05, max: 5, step: 0.01, default: 0.4, unit: "Hz" },
+    { name: "depth", ...percent("Depth", 0.7) },
+    { name: "feedback", ...percent("Feedback", 0.3), max: 0.9 },
     { name: "wet", ...percent("Amount", 0.5) },
   ],
   tremolo: [
@@ -165,8 +180,10 @@ export const trackInsertsSchema = z
       insertSchema("filter"),
       insertSchema("distortion"),
       insertSchema("saturator"),
+      insertSchema("bitcrusher"),
       insertSchema("chorus"),
       insertSchema("flanger"),
+      insertSchema("phaser"),
       insertSchema("tremolo"),
     ]),
   )

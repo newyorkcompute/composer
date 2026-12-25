@@ -138,7 +138,15 @@ export const SCENES = [
   {
     id: "drive-and-movement-devices",
     open: async (page) => {
-      for (const device of ["Distortion", "Saturator", "Chorus", "Flanger", "Tremolo"]) {
+      for (const device of [
+        "Distortion",
+        "Saturator",
+        "Bitcrusher",
+        "Chorus",
+        "Flanger",
+        "Phaser",
+        "Tremolo",
+      ]) {
         await press(page, "button", "Add device");
         await press(page, "menuitem", device);
         await page.waitForSelector(find("button", `Remove ${device}`));

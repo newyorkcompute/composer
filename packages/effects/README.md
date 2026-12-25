@@ -1,6 +1,7 @@
 # @composer/effects
 
-The sound of Composer's own distortion, saturator, chorus, flanger and tremolo, in C++.
+The sound of Composer's own distortion, saturator, bitcrusher, chorus,
+flanger, phaser and tremolo, in C++.
 
 It is written once for two engines. The app runs it as WebAssembly in an audio worklet, through
 `effect-voices.ts`. A native engine can compile `effects.cpp` and use `effects.h`. Both give the
