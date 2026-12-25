@@ -10,7 +10,6 @@ import type { AudioReferenceConditioningTarget } from "@/lib/music/audio-referen
 import type { AudioStemSeparationTarget } from "@/lib/music/audio-stem-separation-preview";
 import type { ChatRequest } from "@/lib/agent/chat-request";
 import { ChatPanel } from "./ChatPanel";
-import { ComposerLogo } from "./ComposerLogo";
 import { PanelResizeSeparator } from "./PanelResizeSeparator";
 
 export interface RightRailProps {
@@ -114,7 +113,6 @@ export function RightRail({
 
       <div className="flex min-h-0 flex-1 flex-col">
         <header className="editor-composer-header">
-          <ComposerLogo className="size-6 shrink-0" />
           <h2 className="truncate text-sm font-medium">Composer</h2>
           {onClose && (
             <Button

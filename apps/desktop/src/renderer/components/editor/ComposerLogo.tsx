@@ -3,17 +3,15 @@
 import { useEffect, useId, useRef } from "react";
 import { meterAnimationRunner } from "@composer/ui";
 import { audioEngine } from "@/lib/audio/audio-engine";
-import { LOGO_SLICES, LogoMotion, logoSlicePath } from "@/lib/ui/logo-motion";
-
-const SLICES = Array.from({ length: LOGO_SLICES }, (_, index) => index);
+import { LOGO_SLICE_PATHS, LOGO_SLICES, LogoMotion } from "@/lib/ui/logo-motion";
 
 /**
- * The sliced C. Its slices follow the song like a level meter, low notes at the bottom end, and
- * rest while nothing plays or when the system asks for less motion.
+ * The sliced C. Its slices light up with the song, low notes at the bottom end, and stay fully
+ * lit while nothing plays or when the system asks for less motion.
  */
 export function ComposerLogo({ className }: { className?: string }) {
   const key = `logo:${useId()}`;
-  const slicesRef = useRef<SVGSVGElement>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
 
   useEffect(() => {
     const motion = new LogoMotion();
@@ -21,8 +19,8 @@ export function ComposerLogo({ className }: { className?: string }) {
     meterAnimationRunner.register(key, (deltaMs) => {
       const bands = reducedMotion.matches ? null : audioEngine.readMixBands(LOGO_SLICES);
       const isMoving = motion.advance(bands, deltaMs);
-      motion.lengths.forEach((length, index) => {
-        slicesRef.current?.children[index]?.setAttribute("d", logoSlicePath(index, length));
+      motion.lights.forEach((light, index) => {
+        svgRef.current?.children[index]?.setAttribute("opacity", light.toFixed(3));
       });
       return isMoving;
     });
@@ -37,9 +35,9 @@ export function ComposerLogo({ className }: { className?: string }) {
   }, [key]);
 
   return (
-    <svg ref={slicesRef} viewBox="9 9 82 82" overflow="visible" aria-hidden className={className}>
-      {SLICES.map((index) => (
-        <path key={index} fill={`var(--logo-${index})`} d={logoSlicePath(index)} />
+    <svg ref={svgRef} viewBox="9 9 82 82" aria-hidden className={className}>
+      {LOGO_SLICE_PATHS.map((path, index) => (
+        <path key={path} fill={`var(--logo-${index})`} d={path} />
       ))}
     </svg>
   );

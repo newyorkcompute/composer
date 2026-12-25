@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOGO_SLICES, LogoMotion, logoSlicePath } from "./logo-motion";
+import { LOGO_SLICES, LogoMotion } from "./logo-motion";
 
 const bands = (level: number) => new Array<number>(LOGO_SLICES).fill(level);
 const play = (motion: LogoMotion, levels: number[] | null, frames: number) => {
@@ -7,42 +7,43 @@ const play = (motion: LogoMotion, levels: number[] | null, frames: number) => {
 };
 
 describe("LogoMotion", () => {
-  it("makes the slice of a loud band longer than the slice of a band gone quiet", () => {
+  it("lights the slice of a loud band and dims the slice of a band gone quiet", () => {
     const motion = new LogoMotion();
     play(motion, bands(-20), 20);
     const lowOnly = bands(-60);
     lowOnly[0] = -20;
     play(motion, lowOnly, 60);
-    expect(motion.lengths[0]).toBeGreaterThan(1.2);
-    expect(motion.lengths[1]).toBeLessThan(0.5);
+    expect(motion.lights[0]).toBeGreaterThan(0.95);
+    expect(motion.lights[1]).toBeLessThan(0.3);
   });
 
-  it("moves as much for a quiet mix as for a loud one", () => {
+  it("lights up as much for a quiet mix as for a loud one", () => {
     const [quiet, loud] = [-50, -10].map((level) => {
       const motion = new LogoMotion();
       play(motion, bands(level), 60);
-      return motion.lengths[0]!;
+      return motion.lights[0]!;
     });
     expect(quiet).toBeCloseTo(loud!);
+  });
+
+  it("lights up for a quiet song played after a loud one", () => {
+    const motion = new LogoMotion();
+    play(motion, bands(-10), 20);
+    play(motion, null, 120);
+    play(motion, bands(-50), 20);
+    expect(motion.lights[0]).toBeGreaterThan(0.95);
   });
 
   it.each([
     ["playback stops", null],
     ["the song goes silent", bands(-Infinity)],
-  ])("settles into the even C when %s, then reports rest", (_, levels) => {
+  ])("lights every slice again when %s, then reports rest", (_, levels) => {
     const motion = new LogoMotion();
     play(motion, bands(-20), 20);
+    play(motion, bands(-60), 20);
     expect(motion.advance(levels, 16)).toBe(true);
     play(motion, levels, 120);
-    expect(motion.lengths).toEqual(bands(1));
+    expect(motion.lights).toEqual(bands(1));
     expect(motion.advance(levels, 16)).toBe(false);
-  });
-});
-
-describe("logoSlicePath", () => {
-  it("leaves the inside of the C where it is when a slice grows", () => {
-    const [short, long] = [0.5, 1.2].map((length) => logoSlicePath(3, length));
-    expect(short).not.toBe(long);
-    expect(short!.split("L")[0]).toBe(long!.split("L")[0]);
   });
 });

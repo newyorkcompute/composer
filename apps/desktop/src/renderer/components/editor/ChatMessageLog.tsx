@@ -10,7 +10,6 @@ import {
   MessageScrollerItem,
   MessageScrollerViewport,
 } from "@/components/ui/message-scroller";
-import { ComposerLogo } from "./ComposerLogo";
 
 const SUGGESTIONS = [
   "Make a dreamy synth pad",
@@ -49,7 +48,6 @@ export function ChatMessageLog({
         >
           {messages.length === 0 && !footer ? (
             <div className="flex min-h-full flex-col items-center justify-center gap-4 py-8 text-center">
-              <ComposerLogo className="size-14" />
               <div className="grid max-w-sm gap-1">
                 <p className="text-sm font-medium">Composer</p>
                 <p className="text-sm text-pretty text-muted-foreground">

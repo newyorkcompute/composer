@@ -542,7 +542,7 @@ export class NativeEngine {
     const { session } = this;
     if (!session || !this.isRequested) return;
     const channelIds = levels && session.scores.get(levels.revision)?.channelIds;
-    channelIds?.forEach((id, index) => this.peaks.set(id, levels!.peaks[index]!));
+    if (channelIds) this.peaks = new Map(channelIds.map((id, index) => [id, levels!.peaks[index]!]));
 
     if (position.play !== this.playId) return;
     if (!position.isPlaying) {
